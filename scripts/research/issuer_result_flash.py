@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import time
 import urllib.error
 import urllib.request
@@ -2153,17 +2154,58 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
                     and json.loads(old['payload']).get('publishedAt') == payload['publishedAt']:
                 continue
             with db:
+                # A correction (a newer parser reading the same release, Nov 29) replaces the figures but keeps published_at and
+                # processing_ms: they are when the site first had this result and how long that took. Overwriting them made
+                # CrowdStrike's 33-second flash of Nov 23 read 11.4 hours late after the evening deploy re-read it.
                 db.execute('''INSERT INTO issuer_result_publications VALUES(?,?,?,?,?,?,?,?,?)
-                  ON CONFLICT(key) DO UPDATE SET payload=excluded.payload,observed_at=excluded.observed_at,published_at=excluded.published_at,
-                  processing_ms=excluded.processing_ms,version=excluded.version''',
+                  ON CONFLICT(key) DO UPDATE SET payload=excluded.payload,observed_at=excluded.observed_at,version=excluded.version''',
                            (key, ticker, url, parsed['period'], json.dumps(payload, ensure_ascii=False),
                             stamp(observed), stamp(), round((time.monotonic() - started) * 1000), VERSION))
+            log_timing(db, key, ticker, url, parsed['period'], corrected=old is not None)
             changed += 1
             try:
                 result_fallback.replace_with_flash(db, ticker, observed)  # the parser's figures always win over the fallback
             except Exception:
                 print('issuer-result-fallback-replace-unavailable', flush=True)
     return changed
+
+
+# The SEC's acceptance instant is the earliest time the release is known to exist; a longer gap is not a detection delay.
+MAX_SOURCE_TO_DETECTION_SECONDS = 7 * 24 * 60 * 60  # the news feed's own bound on a duration (lib/research/market-results.ts)
+
+
+def source_acceptance(db, url):
+    """The SEC acceptance time the monitor stored for this source (EDGAR's own clock), or None (a company page, or not stored)."""
+    try:
+        row = db.execute('SELECT sec_acceptance_datetime FROM sources WHERE url=?', (url,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return row[0] if row and row[0] else None
+
+
+def source_to_detection_ms(acceptance, observed_at):
+    """Milliseconds from the SEC's acceptance to the monitor's detection; None without an acceptance time or when it is later."""
+    if not acceptance:
+        return None
+    return monitor.stored_latency_ms(acceptance, observed_at, maximum_seconds=MAX_SOURCE_TO_DETECTION_SECONDS)
+
+
+def log_timing(db, key, ticker, url, period, corrected=False):
+    """One JSON line per stored flash (Nov 29: the logs had no line saying when a result reached the site, and the stored time was
+    overwritten by corrections): SEC acceptance -> detection -> first public, in milliseconds. Codes and times only."""
+    try:
+        row = db.execute('SELECT observed_at,published_at FROM issuer_result_publications WHERE key=?', (key,)).fetchone()
+        if row is None:
+            return
+        acceptance = source_acceptance(db, url)
+        print(json.dumps({'event': 'earnings-flash-timing', 'ticker': ticker, 'ref': key[:12], 'period': period,
+                          'corrected': bool(corrected), 'acceptedAt': acceptance, 'observedAt': row['observed_at'],
+                          'publicAt': row['published_at'],
+                          'sourceToDetectionMs': source_to_detection_ms(acceptance, row['observed_at']),
+                          'detectionToPublicMs': monitor.stored_latency_ms(row['observed_at'], row['published_at'])},
+                         ensure_ascii=False), flush=True)
+    except Exception:  # noqa: BLE001 - a log line never stops the flash
+        print('earnings-flash-timing-unavailable', flush=True)
 
 
 def remember(db, ticker, url, state, reason, period=None):
@@ -2180,13 +2222,14 @@ def public_feed(db, cutoff, until=None):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='issuer_result_publications'").fetchone():
         return []
     items = []
-    for row in db.execute('SELECT payload,observed_at,published_at,processing_ms FROM issuer_result_publications '
+    for row in db.execute('SELECT url,payload,observed_at,published_at,processing_ms FROM issuer_result_publications '
                           'WHERE julianday(observed_at)>=julianday(?) AND julianday(observed_at)<julianday(?) '
-                          'ORDER BY julianday(observed_at) DESC', (cutoff, until or '9999-12-31T00:00:00+00:00')):
+                          'ORDER BY julianday(observed_at) DESC', (cutoff, until or '9999-12-31T00:00:00+00:00')).fetchall():
         item = json.loads(row['payload'])
         item['publicAt'] = row['published_at']
         item['processingMs'] = row['processing_ms']
-        item['sourceToDetectionMs'] = None
+        # publishedAt/observedAt are the monitor's detection time; the SEC's acceptance time says how late that detection was.
+        item['sourceToDetectionMs'] = source_to_detection_ms(source_acceptance(db, row['url']), row['observed_at'])
         item['detectionToPublicMs'] = monitor.stored_latency_ms(row['observed_at'], row['published_at'])
         items.append(item)
     return items

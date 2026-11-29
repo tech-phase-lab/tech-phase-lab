@@ -199,8 +199,9 @@ def publish(path, number, parsed, now):
         key_, payload = flash.build(TICKER, url, parsed, flash.stamp(now))
         payload['publisher'] = 'SK hynix IR (DART)'
         with db:
+            # a correction keeps when the site first had the result (published_at) and how long that took (issuer_result_flash, Nov 29)
             db.execute('''INSERT INTO issuer_result_publications VALUES(?,?,?,?,?,?,?,?,?)
-              ON CONFLICT(key) DO UPDATE SET payload=excluded.payload,published_at=excluded.published_at,processing_ms=excluded.processing_ms,version=excluded.version''',
+              ON CONFLICT(key) DO UPDATE SET payload=excluded.payload,version=excluded.version''',
                        (key_, TICKER, url, parsed['period'], json.dumps(payload, ensure_ascii=False), flash.stamp(now), flash.stamp(),
                         round((time.monotonic() - started) * 1000), flash.VERSION))
 
