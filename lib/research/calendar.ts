@@ -27,6 +27,7 @@ export type DateOnlyCalendarEvent = {
 
 export const calendarReviewedOn = "2026-10-31";
 const blsUrl = "https://www.bls.gov/schedule/2026/";
+const monthsEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // BLS's 2027 schedule (bls.gov/schedule/2027/home.htm, read 2026-11-28) for the releases from January 2027.
 const blsUrl2027 = "https://www.bls.gov/schedule/2027/home.htm";
 const labels: Record<string, Copy> = {
@@ -90,7 +91,7 @@ export const calendarEvents: CalendarEvent[] = [
   // (Jan 8, Feb 5), as ADP's calendar page is drawn by script and could not be read (2026-11-28).
   ...[["10", "2026-11-04T08:15:00-05:00"], ["11", "2026-12-02T08:15:00-05:00"], ["12", "2027-01-06T08:15:00-05:00"], ["1", "2027-02-03T08:15:00-05:00"]].map(([month, startsAt]) => ({
     id: `adp-${startsAt.slice(0, 10)}`, kind: "economic" as const,
-    title: { ja: `ADP雇用統計（${month}月）`, en: `ADP employment report (${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][Number(month) - 1]})` },
+    title: { ja: `ADP雇用統計（${month}月）`, en: `ADP employment report (${monthsEn[Number(month) - 1]})` },
     startsAt, sourceTimezone: "America/New_York", sourceName: "ADP", sourceUrl: "https://mediacenter.adp.com/",
     note: { ja: "民間企業の雇用者数の変化です。BLSの雇用統計（金曜）の2日前、米東部時間8:15に発表されます。発表日は例年の並びに合わせています。", en: "Change in private-sector employment. It comes two days before the BLS jobs report, at 8:15 a.m. ET; the date follows ADP's usual rhythm." },
   })),
@@ -104,7 +105,7 @@ export const calendarEvents: CalendarEvent[] = [
     ["2027-01", "2027-02-25T08:30:00-05:00"],
   ].map(([period, startsAt]) => ({
     id: `pce-${period}`, kind: "economic" as const,
-    title: { ja: `米国PCE物価指数（${Number(period.slice(5))}月）`, en: `U.S. PCE price index (${period})` },
+    title: { ja: `米国PCE物価指数（${Number(period.slice(5))}月）`, en: `U.S. PCE price index (${monthsEn[Number(period.slice(5)) - 1]})` },
     startsAt, sourceTimezone: "America/New_York", sourceName: "BEA",
     sourceUrl: "https://www.bea.gov/news/schedule/full",
     note: { ja: "個人所得・消費支出の発表に含まれます。総合・コアの前月比と前年比を確認します。", en: "Part of Personal Income and Outlays. Check headline and core monthly and annual changes." },
@@ -557,7 +558,7 @@ export const economicResults = [{
   sourceUrl: "https://www.bls.gov/news.release/archives/ppi_10152026.htm",
   verifiedOn: "2026-11-28",
 }, {
-  id: "pce-2026-09", title: { ja: "米国PCE物価指数（9月）", en: "U.S. PCE price index (2026-09)" },
+  id: "pce-2026-09", title: { ja: "米国PCE物価指数（9月）", en: "U.S. PCE price index (September)" },
   sourceName: "BEA", releasedAt: "2026-10-29T08:30:00-04:00",
   result: { ja: "総合：前月比+0.5%・前年比+3.6%", en: "Headline: +0.5% month over month; +3.6% year over year" },
   detail: { ja: "コア（食品・エネルギー除く）：前月比+0.3%・前年比+3.1%。BEA公式発表を確認して掲載。", en: "Core (excluding food and energy): +0.3% month over month; +3.1% year over year. Checked against the official BEA release." },
