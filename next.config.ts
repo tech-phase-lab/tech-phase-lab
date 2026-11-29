@@ -21,7 +21,9 @@ const cached = [
 
 const nextConfig: NextConfig = {
   // The company pages read lib/research/dives/<TICKER>.json at request time (lib/research/company-dive-loader.ts).
-  outputFileTracingIncludes: { "/research/companies/*": ["./lib/research/dives/*.json"], "/api/research/company-earnings": ["./lib/research/dives/*.json"] },
+  outputFileTracingIncludes: { "/research/companies/*": ["./lib/research/dives/*.json"], "/api/research/company-earnings": ["./lib/research/dives/*.json"],
+    // Apple Pay domain association (PayPal's file, added by the owner; served only with RESOLUTE_APPLE_PAY_ENABLED=true).
+    "/.well-known/apple-developer-merchantid-domain-association": ["./lib/resolute/apple-pay/*"] },
   // The sign-in-free start page for the LINE broadcast (owner, Nov 9): a single static file, opened at /start (Next.js also sends /start/ to it).
   async rewrites() {
     return { beforeFiles: [{ source: "/start", destination: "/start/index.html" }], afterFiles: [], fallback: [] };

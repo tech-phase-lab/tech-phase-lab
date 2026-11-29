@@ -33,9 +33,9 @@ const errors: Record<string,[string,string]> = {
 // After these the server still holds the same open order, so the next press reuses it (same request key).
 const KEEP_ORDER=["CARD_FIELDS_INVALID","CARD_AUTHENTICATION_REQUIRED","PAYMENT_UNAVAILABLE","PAYPAL_UNAVAILABLE","RATE_LIMITED"];
 const METHOD_LABEL:Record<PaymentMethod,[string,string]>={card:["クレジットカード","Credit card"],paypal:["PayPal","PayPal"],google_pay:["Google Pay","Google Pay"],apple_pay:["Apple Pay","Apple Pay"]};
-export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,navigate=url=>window.location.assign(url),methods=null,loadSdk}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void;
+export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,navigate=url=>window.location.assign(url),methods=null,loadSdk,loadGooglePay}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void;
  /** In-page payment methods (page.tsx checkoutMethods; null = today's PayPal redirect). */
- methods?:CheckoutMethods|null;loadSdk?:(options:PaypalSdkOptions)=>Promise<unknown>}) {
+ methods?:CheckoutMethods|null;loadSdk?:(options:PaypalSdkOptions)=>Promise<unknown>;loadGooglePay?:()=>Promise<void>}) {
  // No purchase-type choice here (owner, Nov 2026). Renewal by hand (Nov 19) is opened from the account screen's
  // 「通知サービスを更新」 button (?kind=renewal, signed-in members only) and reuses this screen's words.
  // One tick, one press (owner, Nov 24): the tick right above the button that created the order is the consent. Back from
@@ -203,7 +203,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    {salesEnabled && <ConsentCheck en={en} consent={consent} />}
    {inPage && methods ? <InPagePayment en={en} kind={kind} methods={methods} disabled={busy || inPageBusy || !salesEnabled}
      requireConsent={()=>consent.require()} start={startInPage} finish={finishInPage} onError={inPageError}
-     onFallback={()=>setFallback(true)} onBusy={setInPageBusy} loadSdk={loadSdk} /> : <>
+     onFallback={()=>setFallback(true)} onBusy={setInPageBusy} loadSdk={loadSdk} loadGooglePay={loadGooglePay} /> : <>
     <button className={styles.pay} disabled={busy || !salesEnabled} onClick={()=>void act("create")}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
     {salesEnabled && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
    </>}

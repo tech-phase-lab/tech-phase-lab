@@ -187,3 +187,36 @@ test('the SDK failing to load brings back today\'s redirect button', async t => 
   assert.ok(s2.button('PayPalで支払う'));
   assert.equal(document.querySelector('[data-in-page]'), null);
 });
+
+test('Google Pay (own flag): the tick first, Google\'s sheet, a google_pay order, 3-D Secure if asked, capture; never saved', async t => {
+  const s = await screen(t);
+  const gp = { confirms: 0, payerActions: 0, sheets: 0 };
+  s.sdk.Googlepay = () => ({
+    config: async () => ({ isEligible: true, apiVersion: 2, apiVersionMinor: 0, allowedPaymentMethods: [{ type: 'CARD' }], merchantInfo: { merchantId: 'X' }, countryCode: 'JP' }),
+    confirmOrder: async ({ orderId }) => { gp.confirms++; assert.equal(orderId, 'CARDORDER0001'); return { status: 'PAYER_ACTION_REQUIRED' }; },
+    initiatePayerAction: async () => { gp.payerActions++; },
+  });
+  window.google = { payments: { api: { PaymentsClient: class {
+    constructor(options) { assert.equal(options.environment, 'PRODUCTION'); }
+    async isReadyToPay() { return { result: true }; }
+    createButton({ onClick }) { const b = document.createElement('button'); b.textContent = 'Google Pay'; b.addEventListener('click', onClick); return b; }
+    async loadPaymentData(request) { gp.sheets++; gp.request = request; return { paymentMethodData: { tokenizationData: { token: 'opaque' } } }; }
+  } } } };
+  await s.render({ methods: { ...s.props.methods, googlePay: true }, loadGooglePay: async () => {} });
+  await s.React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  assert.deepEqual(s.sdk.options.components, ['buttons', 'card-fields', 'googlepay']);
+  assert.ok(document.querySelector('[data-google-pay]:not([hidden]) button'));
+  assert.ok(s.text().includes('Apple Pay・Google Payでのお支払いは自動更新の対象外です'));
+  await s.click('Google Pay');
+  assert.equal(gp.sheets, 0, 'no sheet without the tick'); assert.ok(document.querySelector('[data-consent-error]'));
+  await s.tick();
+  await s.click('Google Pay');
+  assert.equal(gp.sheets, 1);
+  assert.deepEqual({ currency: gp.request.transactionInfo.currencyCode, total: gp.request.transactionInfo.totalPrice, status: gp.request.transactionInfo.totalPriceStatus },
+    { currency: 'JPY', total: '7980', status: 'FINAL' });
+  assert.equal(s.api.bodies.find(b => b.method).method, 'google_pay');
+  assert.equal(gp.confirms, 1); assert.equal(gp.payerActions, 1);
+  assert.ok(s.api.calls.includes('capture'));
+  assert.ok(s.text().includes('ご購入ありがとうございます'));
+  delete window.google;
+});
