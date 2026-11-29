@@ -14,6 +14,46 @@ NAMES = {
 }
 
 
+# PRO audit, Nov 29 (follow-up): one Japanese spelling per person the headlines often name. ハイテク速報 showed both
+# 「ジェンセン・ファン」 and 「ジェンセン・フアン」 for Nvidia's CEO; the Japanese press writes ジェンセン・フアン. Each entry is the
+# spelling to use and the variants that are rewritten to it (person_spelling) or found in a stored translation (person_variant).
+PEOPLE = {
+    'Jensen Huang': ('ジェンセン・フアン', ('ジェンセン・ファン', 'ジェンスン・フアン', 'ジェンスン・ファン', 'ジェンセン・ホアン', 'ジェンセン・フワン')),
+    'Lisa Su': ('リサ・スー', ()),
+    'Satya Nadella': ('サティア・ナデラ', ('サティヤ・ナデラ', 'サトヤ・ナデラ')),
+    'Sundar Pichai': ('スンダー・ピチャイ', ('サンダー・ピチャイ', 'スンダル・ピチャイ')),
+    'Hock Tan': ('ホック・タン', ()),
+    'Alex Karp': ('アレックス・カープ', ()),
+    'Sam Altman': ('サム・アルトマン', ('サム・オルトマン',)),
+    'Elon Musk': ('イーロン・マスク', ()),
+    'Rene Haas': ('ルネ・ハース', ('レネ・ハース',)),
+    'Jayshree Ullal': ('ジェイシュリー・ウラル', ('ジャイシュリー・ウラル', 'ジェイシュリー・ウラール')),
+}
+
+
+def people_line():
+    pairs = ', '.join(f'{english} = {japanese}' for english, (japanese, _) in PEOPLE.items())
+    return (' Always write these people in Japanese exactly as follows (one spelling each; a surname alone keeps the same katakana,'
+            ' e.g. Huang = フアン): ' + pairs + '.')
+
+
+def person_spelling(ja):
+    """``ja`` with every known variant spelling of a listed person's full name replaced by the one spelling."""
+    for spelling, variants in PEOPLE.values():
+        for variant in variants:
+            ja = ja.replace(variant, spelling)
+    return ja
+
+
+def person_variant(ja):
+    """The first variant spelling of a listed person in ``ja``, or None."""
+    for _, variants in PEOPLE.values():
+        for variant in variants:
+            if variant in (ja or ''):
+                return variant
+    return None
+
+
 def policy_line():
     pairs = ', '.join(f'{english} = {japanese}' for english, japanese in NAMES.items())
-    return ('Always write these companies in Japanese exactly as follows (one spelling each): ' + pairs + '.')
+    return ('Always write these companies in Japanese exactly as follows (one spelling each): ' + pairs + '.' + people_line())

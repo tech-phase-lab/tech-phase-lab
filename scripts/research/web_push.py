@@ -96,10 +96,15 @@ def member_expiry(owner):
         return 0
 
 
-# The nine indicators a member can switch (Nov 4); the first six start on, the last three off.
+# The ten indicators a member can switch (Nov 4; PPI added Nov 13).
 ECON_KINDS = ('jobs', 'cpi', 'ppi', 'pce', 'fomc', 'adp', 'ism', 'gdp', 'retail', 'claims')
 ECON_DEFAULT_BEFORE_PPI = ['jobs', 'cpi', 'pce', 'fomc', 'adp', 'ism']
-ECON_DEFAULT_ON = ['jobs', 'cpi', 'ppi', 'pce', 'fomc', 'adp', 'ism']
+# The starting set from Nov 13 to Nov 29: what the schema default stores for devices registered in that time, and what a device that
+# never changed the list since Nov 4 reads as (economic_kinds).
+ECON_DEFAULT_SEVEN = ['jobs', 'cpi', 'ppi', 'pce', 'fomc', 'adp', 'ism']
+# Owner, Nov 29: a new device starts with all ten on, so 「雇用統計やCPIなど、重要な指標すべて」 is true. Devices already registered keep
+# the list they have stored, whether chosen or the earlier default: a saved setting is never overwritten.
+ECON_DEFAULT_ON = list(ECON_KINDS)
 QUESTION_OWNER = re.compile(r'[a-f0-9]{64}')
 QUESTION_ID = re.compile(r'q-[a-f0-9]{32}')
 
@@ -136,7 +141,7 @@ def connect(path):
         db.execute("ALTER TABLE push_devices ADD COLUMN note_posts INTEGER NOT NULL DEFAULT 0")
     for column, definition in (
             # Economic-indicator notices (Nov 4): on, for the six kinds the owner chose as the starting set.
-            ('econ', 'INTEGER NOT NULL DEFAULT 1'), ('econ_kinds', f"TEXT NOT NULL DEFAULT '{json.dumps(ECON_DEFAULT_ON)}'"),
+            ('econ', 'INTEGER NOT NULL DEFAULT 1'), ('econ_kinds', f"TEXT NOT NULL DEFAULT '{json.dumps(ECON_DEFAULT_SEVEN)}'"),
             # "週刊PRO" (a new issue is out) and "リゼルに聞く" (your question was answered): off until turned on.
             ('weekly_issue', 'INTEGER NOT NULL DEFAULT 0'), ('answer_posts', 'INTEGER NOT NULL DEFAULT 0'),
             # おやすみモード: on, 23:00 to 07:00 Japan time, unless changed.
@@ -353,7 +358,7 @@ def economic_kinds(device):
     try:
         kinds = json.loads(device['econ_kinds'])
         if kinds == ECON_DEFAULT_BEFORE_PPI:
-            kinds = ECON_DEFAULT_ON  # Nov 13: a device that never changed the list also gets the PPI notice
+            kinds = ECON_DEFAULT_SEVEN  # Nov 13: a device that never changed the list also gets the PPI notice
         return [k for k in ECON_KINDS if k in kinds]
     except (TypeError, ValueError):
         return list(ECON_DEFAULT_ON)
@@ -543,10 +548,11 @@ def register(db, payload, allowed, now=None, device_limit=DEVICE_LIMIT):
             raise ValueError('pilot-device-limit')
         # Updating preferences resets the baseline, never backfills old alerts.
         # A new device starts its おやすみモード in the site's zone; an existing one keeps the zone it has.
-        db.execute('''INSERT INTO push_devices (id,subscription,tickers,language,since,active,quiet_zone) VALUES(?,?,?,?,?,1,?)
+        # A new device starts with today's indicator set; re-registering a device keeps its stored list (econ_kinds is not updated).
+        db.execute('''INSERT INTO push_devices (id,subscription,tickers,language,since,active,quiet_zone,econ_kinds) VALUES(?,?,?,?,?,1,?,?)
             ON CONFLICT(id) DO UPDATE SET subscription=excluded.subscription,
             tickers=excluded.tickers,language=excluded.language,since=excluded.since,active=1''',
-            (device, json.dumps(subscription), json.dumps(sorted(set(tickers))), lang, now, quiet_zone_for(lang)))
+            (device, json.dumps(subscription), json.dumps(sorted(set(tickers))), lang, now, quiet_zone_for(lang), json.dumps(ECON_DEFAULT_ON)))
     return {'registered': True}
 
 
@@ -585,11 +591,12 @@ def register_member(db, payload, allowed, now=None):
         resolute_until = resolute if 'resoluteUntil' in payload else (existing['resolute_until'] if existing else None)
         # A new device starts its おやすみモード (23:00 to 07:00) in the site's zone: ET from the English site, Japan time from the
         # Japanese one. An existing device keeps the zone it has, whichever language it registers in again.
-        db.execute("""INSERT INTO push_devices (id,subscription,tickers,language,since,active,owner_id,access_until,weekly_notebook,quiet_zone,resolute_until)
-          VALUES(?,?,?,?,?,1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET tickers=excluded.tickers,
+        # A new device starts with today's indicator set; re-registering a device keeps its stored list (econ_kinds is not updated).
+        db.execute("""INSERT INTO push_devices (id,subscription,tickers,language,since,active,owner_id,access_until,weekly_notebook,quiet_zone,resolute_until,econ_kinds)
+          VALUES(?,?,?,?,?,1,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET tickers=excluded.tickers,
           language=excluded.language,since=excluded.since,active=1,owner_id=excluded.owner_id,access_until=excluded.access_until,
           weekly_notebook=excluded.weekly_notebook,resolute_until=excluded.resolute_until""",
-          (device,json.dumps(sub),json.dumps(sorted(set(tickers))),lang,now,owner,until,weekly,quiet_zone_for(lang),resolute_until))
+          (device,json.dumps(sub),json.dumps(sorted(set(tickers))),lang,now,owner,until,weekly,quiet_zone_for(lang),resolute_until,json.dumps(ECON_DEFAULT_ON)))
         remember_question_owner(db, device, payload)
         if 'preferences' in payload:
             if not pro and set(validate_preferences(payload['preferences'])) - RESOLUTE_ONLY_PREFERENCES:

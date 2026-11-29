@@ -46,7 +46,8 @@ class Defaults(Base):
     def test_new_settings_start_as_the_owner_decided(self):
         prefs = push.member_preferences(self.db, self.payload, now=self.now)['preferences']
         self.assertTrue(prefs['economic'])
-        self.assertEqual(prefs['economicKinds'], ['jobs', 'cpi', 'ppi', 'pce', 'fomc', 'adp', 'ism'])
+        # Owner, Nov 29: a new device starts with all ten indicators on.
+        self.assertEqual(prefs['economicKinds'], ['jobs', 'cpi', 'ppi', 'pce', 'fomc', 'adp', 'ism', 'gdp', 'retail', 'claims'])
         self.assertFalse(prefs['weeklyIssue']); self.assertFalse(prefs['rizelAnswer'])
         self.assertEqual(prefs['quiet'], {'on': True, 'start': 23, 'end': 7, 'zone': 'Asia/Tokyo'})
 

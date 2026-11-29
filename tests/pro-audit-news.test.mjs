@@ -116,7 +116,7 @@ test("the shopping-deal pattern is the same on the site and in the collector", (
   const block = python.match(/RETAIL_DEAL_EN = \(\n([\s\S]*?)\n\)/)[1];
   const pattern = [...block.matchAll(/r'((?:[^'\\]|\\.)*)'/g)].map(match => match[1]).join("");
   assert.equal(pattern, RETAIL_DEAL.source);
-  assert.match(python, /\(RETAIL_DEAL_EN, re\.I\),\n\)\)/);
+  assert.match(python, /\n    \(RETAIL_DEAL_EN, re\.I\),\n/);
 });
 
 test("one issuer article posted at two addresses is one 速報 row (production, Nov 23: Gemini API file slicing twice)", async () => {

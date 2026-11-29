@@ -13,7 +13,8 @@ let source=await readFile(new URL('../app/research/research-pulse.tsx',import.me
 source=source.replace('import { newsSnapshot, serverNewsSnapshot, subscribeNews } from "@/lib/research/news-snapshot";',
   'const newsSnapshot = () => globalThis.__pulseTestSnapshot; const serverNewsSnapshot = newsSnapshot; const subscribeNews = () => () => {};');
 source=source.replace('import { WATCH_TICKERS } from "@/lib/research/flash-rows";','const WATCH_TICKERS = new Set(["MU", "NVDA", "APH"]);');
-for (const name of ['news-pulse-items','news-time','news-band','company-wire','wire-store','news-startup']) {
+source=source.replace('import { useFullReread } from "./use-full-alerts";','const useFullReread=()=>()=>{};'); // the full-access re-read (PRO audit, Nov 29) is tested elsewhere
+for (const name of ['news-pulse-items','news-time','news-band','company-wire','wire-store','news-startup','alerts-access']) {
   source=source.replace(`"@/lib/research/${name}"`,JSON.stringify(new URL(`../lib/research/${name}.ts`,import.meta.url).href));
 }
 source=source.replace('const [wireSettled, setWireSettled] = useState(false);','const [wireSettled, setWireSettled] = useState(true);').replace('const [gaveUp, setGaveUp] = useState(false);','const [gaveUp, setGaveUp] = useState(true);');
