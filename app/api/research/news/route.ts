@@ -1,6 +1,6 @@
 import { buildPublicNews } from "@/lib/research/public-news-response";
 import { parseCompanyWire } from "@/lib/research/company-wire";
-import { freeTechSelection, projectFreeNews } from "@/lib/research/tech-news-access";
+import { alertsAccessHeader, freeTechSelection, projectFreeNews } from "@/lib/research/tech-news-access";
 import { PRIVATE_HEADERS, readMonitor, viewerHasFullNews } from "@/lib/research/tech-news-server";
 
 export const runtime = "nodejs";
@@ -38,7 +38,7 @@ export async function GET() {
       const wire = (await freeWire) ?? {};
       feed = projectFreeNews(feed, freeTechSelection(feed, wire));
     }
-    return Response.json(feed, { headers: { ...headers,
+    return Response.json(feed, { headers: { ...headers, ...alertsAccessHeader(full),
       "Server-Timing": `upstream;dur=${upstreamMs.toFixed(1)},total;dur=${(performance.now() - startedAt).toFixed(1)}`,
     } });
   } catch {

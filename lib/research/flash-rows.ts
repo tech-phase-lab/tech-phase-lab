@@ -32,6 +32,17 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
   const watched = (tickers: string[]) => tickers.filter(ticker => WATCH_TICKERS.has(ticker));
   const official = Array.isArray(feed?.officialUpdates) ? feed.officialUpdates : [];
   const briefs = Array.isArray(feed?.resultBriefs) ? feed.resultBriefs : [];
+  // PRO audit, Nov 29: Google posted one article at two addresses (…/developers-tools/file-slicing-controls/ and
+  // …/gemini-models/file-slicing-controls/), and 速報 listed it twice. One issuer story on one site under the same final path name, the
+  // same day, is one row; the copy with a stated time (or the first) is kept.
+  const officialRow = new Map<string, number>();
+  const sameStory = (url: string, publisher: string, day: string) => {
+    try {
+      const { hostname, pathname } = new URL(url);
+      const slug = pathname.split("/").filter(Boolean).pop();
+      return slug && slug.length >= 12 ? `${publisher}|${hostname}|${slug}|${day}` : null;
+    } catch { return null; }
+  };
   for (const item of official) {
     try {
       const tickers = watched(item.tickers);
@@ -42,8 +53,16 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
       const display = officialNewsDisplay(item, lang, briefs);
       // A date-only source shows (and sorts by) when the monitor first saw it that day (owner, Nov 26).
       const found = time.kind === "date" ? firstSeenOnDay(time.at, item.observedAt) : null;
-      rows.push({ id: `official:${item.id}`, kind: "news", tickers, title: display.title, body: display.body ?? undefined, at: found ?? time.at,
-        timeKind: found ? "found" : time.kind === "date" ? "date" : "published", observedAt: item.observedAt, source: item.publisher });
+      const row: FlashRow = { id: `official:${item.id}`, kind: "news", tickers, title: display.title, body: display.body ?? undefined, at: found ?? time.at,
+        timeKind: found ? "found" : time.kind === "date" ? "date" : "published", observedAt: item.observedAt, source: item.publisher };
+      const key = sameStory(item.url, item.publisher, time.at.slice(0, 10));
+      const earlier = key === null ? undefined : officialRow.get(key);
+      if (earlier !== undefined) {
+        if (rows[earlier].timeKind !== "published" && row.timeKind === "published") rows[earlier] = row;
+        continue;
+      }
+      if (key !== null) officialRow.set(key, rows.length);
+      rows.push(row);
     } catch { /* One malformed row never hides the others. */ }
   }
   for (const item of Array.isArray(feed?.analystUpdates) ? feed.analystUpdates : []) {
