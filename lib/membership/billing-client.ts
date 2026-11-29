@@ -53,7 +53,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "account", "create", "reconcile", "cancel"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "create", "reconcile", "cancel", "card-config", "card-create", "card-capture"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -102,5 +102,24 @@ export async function billingRequest(action: string, body?: Record<string, unkno
     if (!["verified", "payment-pending", "review-required"].includes(result.status)) throw Error("billing-unavailable");
     billingSummary({ ...result, subscription: null }, mode);
   }
+  if (action === "card-config") cardConfig(result, mode);
+  if (action === "card-create" && (typeof result.id !== "string" || !uuid.test(result.id) || typeof result.orderId !== "string" || !/^[A-Z0-9]{8,32}$/.test(result.orderId))) throw Error("billing-unavailable");
+  if (action === "card-capture") {
+    if (!CARD_RESULTS.includes(result.status)) throw Error("billing-unavailable");
+    billingSummary({ ...result, subscription: null }, mode);
+  }
   return result;
+}
+
+// ---- Card payments (services/tech-phase-billing/card-*.mjs). Off unless the server's card flag is on.
+export type CardResult = "verified" | "payment-pending" | "review-required" | "declined" | "authentication-failed" | "card-currency-unavailable";
+export const CARD_RESULTS: readonly string[] = ["verified", "payment-pending", "review-required", "declined", "authentication-failed", "card-currency-unavailable"];
+export type CardConfig = { enabled: false } | { enabled: true; environment: "sandbox" | "live"; clientId: string; currencies: ("JPY" | "USD")[] };
+/** card-config: {enabled:false}, or the public client id for the PayPal JS SDK and the currencies offered for cards. */
+export function cardConfig(value: unknown, mode: "sandbox" | "live"): CardConfig {
+  const v = value as Record<string, unknown> | null;
+  if (v?.enabled === false) return { enabled: false };
+  const currencies = Array.isArray(v?.currencies) ? v.currencies.filter((c): c is "JPY" | "USD" => c === "JPY" || c === "USD") : [];
+  if (v?.enabled !== true || v.environment !== mode || typeof v.clientId !== "string" || !/^[A-Za-z0-9_-]{10,128}$/.test(v.clientId) || !currencies.length) throw Error("billing-unavailable");
+  return { enabled: true, environment: mode, clientId: v.clientId, currencies };
 }

@@ -11,8 +11,8 @@ export type Contract = {
   unavailableFields: string[];
   /** When the PayPal subscription started; null when PayPal did not say. */
   startedAt: string | null;
-  /** PayPal is the only way to pay. brand/last4 only when PayPal itself returns the card (never made up). */
-  paymentMethod: { provider: "paypal"; brand: string | null; last4: string | null } | null;
+  /** "paypal": a PayPal Subscriptions contract (card shown only when PayPal returns one); "card": a card contract (PayPal card fields). */
+  paymentMethod: { provider: "paypal" | "card"; brand: string | null; last4: string | null } | null;
   /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
   payments: Payment[] | null;
 };
@@ -36,9 +36,9 @@ export function readContract(value: unknown): Contract {
 }
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
-  if (!v || v.provider !== "paypal") return null;
+  if (!v || (v.provider !== "paypal" && v.provider !== "card")) return null;
   const last4 = typeof v.last4 === "string" && /^\d{4}$/.test(v.last4) ? v.last4 : null;
-  return { provider: "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };
+  return { provider: v.provider === "card" ? "card" : "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };
 }
 /** A malformed row is dropped, never repaired; a missing list stays null (unknown), never an empty "no payments". */
 function readPayments(value: unknown): Payment[] | null {

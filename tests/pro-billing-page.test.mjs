@@ -77,7 +77,9 @@ test('the card digits appear only when PayPal returned them; the change link is 
   assert.equal(data.paypalAutopayUrl('sandbox'), 'https://www.sandbox.paypal.com/myaccount/autopay/');
   // The browser parser drops anything malformed rather than repairing it.
   assert.equal(contract({paymentMethod: {provider: 'paypal', brand: 'VISA', last4: '42'}}).paymentMethod.last4, null);
-  assert.equal(contract({paymentMethod: {provider: 'card', last4: '4242'}}).paymentMethod, null);
+  // A card contract (PayPal card fields) shows the card itself; a malformed provider is dropped.
+  assert.deepEqual(contract({paymentMethod: {provider: 'card', last4: '4242'}}).paymentMethod, {provider: 'card', brand: null, last4: '4242'});
+  assert.equal(contract({paymentMethod: {provider: 'bank', last4: '4242'}}).paymentMethod, null);
 });
 
 test('payment history: a missing list stays unknown (null), never "no payments"; malformed rows are dropped', () => {

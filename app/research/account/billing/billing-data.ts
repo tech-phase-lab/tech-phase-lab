@@ -63,10 +63,14 @@ export function historyDate(iso: string, ja: boolean, now = Date.now()) {
 const BRANDS: Record<string, string> = { VISA: "VISA", MASTERCARD: "Mastercard", AMEX: "American Express", JCB: "JCB", DISCOVER: "Discover", DINERS: "Diners Club" };
 /** 「PayPal（VISA ••••4242）」 only when PayPal returned the card; otherwise just 「PayPal」. */
 export function methodLabel(method: Contract["paymentMethod"], ja: boolean) {
-  if (!method?.last4) return "PayPal";
-  const card = `${method.brand ? `${BRANDS[method.brand] ?? method.brand} ` : ""}••••${method.last4}`;
+  const card = method?.last4 ? `${method.brand ? `${BRANDS[method.brand] ?? method.brand} ` : ""}••••${method.last4}` : null;
+  // A card contract (paid with the card form, saved card charged each period): the card itself, 「VISA ••••4242」.
+  if (method?.provider === "card") return card ?? (ja ? "カード" : "Card");
+  if (!card) return "PayPal";
   return ja ? `PayPal（${card}）` : `PayPal (${card})`;
 }
+/** A card contract's card cannot be changed at PayPal's autopay page (it is saved for us, not a PayPal subscription). */
+export const methodChangeable = (method: Contract["paymentMethod"]) => method?.provider !== "card";
 /** PayPal's own page for automatic payments (where a subscriber changes the card or bank used for this subscription). */
 export const paypalAutopayUrl = (mode: BillingMode) => mode === "live" ? "https://www.paypal.com/myaccount/autopay/" : "https://www.sandbox.paypal.com/myaccount/autopay/";
 

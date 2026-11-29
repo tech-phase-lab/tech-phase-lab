@@ -34,6 +34,15 @@
 .proCard .includes + .group { margin-top:14px; }
 .notice { margin:12px 0 0; font-size:12px; line-height:1.6; color:#c9c3b3; }
 .notice a { color:#f0d79a; }
+/* Card payment under the PayPal button (card-pay.tsx). Only shown when the billing service offers cards for the currency. */
+.cardPay { margin-top:10px; }
+.cardToggle { display:block; width:100%; min-height:44px; margin:0; padding:0; border:none; background:none; color:#e7c982; font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.cardToggle:disabled { opacity:.55; cursor:default; }
+.cardFields { display:grid; gap:8px; margin-top:12px; }
+.cardRow { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.cardField { min-height:48px; border:1px solid rgba(217,178,95,.35); border-radius:10px; background:rgba(255,255,255,.04); overflow:hidden; }
+.cardPay .paypal { margin-top:12px; }
+.cardNote { margin:10px 0 0; font-size:12px; line-height:1.6; color:#e6b4a8; }
 .freeCard h3 { margin:20px 0 4px; font-size:19px; font-weight:700; color:#f1f4f9; line-height:1.5; }
 .group { margin-top:18px; }
 .group h4 { display:flex; align-items:center; gap:10px; margin:0 0 8px; font-size:12px; font-weight:500; letter-spacing:.18em; }

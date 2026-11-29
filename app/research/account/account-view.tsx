@@ -223,6 +223,8 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const planCard = effective === "free"
     ? <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")}
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
+        // Card payment (PayPal card fields) under the PayPal button, only when the billing service offers it (default off).
+        card={mode && !preview ? { mode, onPaid: () => { void refresh(true); recheck(); }, onExisting: () => setCheckout({ busy: false, error: "existing" }) } : undefined}
         notice={<>
           {freeUnverified && <div className={styles.ctaNote} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")} <button type="button" className={styles.link} style={{ display: "inline", width: "auto", margin: 0, padding: "0 0 0 6px", color: "#e7c982" }} onClick={recheck}>{t("再確認", "Check again")}</button></div>}
           {!freeUnverified && !mode && !preview && <div className={styles.ctaNote}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</div>}
