@@ -1,5 +1,5 @@
 "use client";
-import { useMemberDisplay, useOwnerAccount } from "../member-display-provider";
+import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "../member-display-provider";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
@@ -23,10 +23,12 @@ function money(f: Fact | null, lang: string) { return f ? `${new Intl.NumberForm
 export default function ComparisonScreen() {
   const memberPlan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
+  const settled = useMemberSettled();
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
-  const membership = ownerAccount ? "pro" : memberPlan ?? "loading";
+  // A signed-out visitor reads as FREE once the check has answered (it stayed on 「会員情報を確認中…」 forever, site sweep Nov 29).
+  const membership = ownerAccount ? "pro" : memberPlan ?? (settled ? "free" : "loading");
   const [queries, setQueries] = useState(["", "", ""]);
   const [suggestions, setSuggestions] = useState<{ ticker: string; name: string }[][]>([[], [], []]);
   const [activeTicker, setActiveTicker] = useState<string | null>(null);
