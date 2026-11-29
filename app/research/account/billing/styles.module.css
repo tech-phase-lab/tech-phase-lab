@@ -1,2 +1,44 @@
-.card{max-width:620px;margin:28px auto;padding:24px;border:1px solid #304449;border-radius:12px;background:#101e24;color:#eaf3f1}
-.card p{line-height:1.7}.card fieldset{margin:20px 0;padding:16px;border:1px solid #55717c}.card button,.card select{padding:10px 14px;margin:8px 8px 8px 0;border:1px solid #55717c;border-radius:6px;background:#172d35;color:#eaf3f1;font:inherit}.card button{cursor:pointer}.card button:disabled{opacity:.5;cursor:default}.card a{display:block;color:#94d8c1;margin-top:24px}.check{display:flex;align-items:flex-start;gap:10px;margin:16px 0;line-height:1.6}.check input{margin-top:6px;flex-shrink:0}.card select{display:block}.card :focus-visible{outline:2px solid #94d8c1;outline-offset:3px}
+/* The PRO plan page (owner pack, Nov 29). It sits inside the account page's .page (account.module.css): the same width,
+   gold card, tags, buttons, heading and type scale; only what that page does not have is defined here. */
+.wrap{padding-bottom:110px}
+.wrap .card{margin-top:22px;padding:18px;border-radius:20px}
+.wrap .dim{border-color:#4a3f24;box-shadow:0 0 22px rgba(217,181,106,.05)}
+.wrap .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.wrap .crown{flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(140deg,var(--gold-l),var(--gold-d));display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px rgba(217,181,106,.25)}
+.wrap .name{flex:1 0 auto;margin:0;font:600 18px "Noto Sans JP",system-ui,sans-serif;color:#e8edf3;white-space:nowrap}
+.wrap .name b{font-weight:600;color:var(--gold)}
+.wrap .tag{flex:none;margin-left:auto;letter-spacing:.04em}
+.wrap .untilTag{color:#f0d796;border-color:#8a6f33;background:rgba(217,181,106,.10)}
+.wrap .price{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin:18px 0 0}
+.wrap .price b{font-size:34px;font-weight:700;line-height:1.15;color:#f2f5f8;letter-spacing:.01em}
+.wrap .price span{font-size:13px;color:#8697ab}
+.wrap .price .or{margin-left:8px}
+.wrap .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;margin-top:16px}
+.wrap .box{display:flex;flex-direction:column;gap:4px;min-width:0;padding:11px 14px;border-radius:14px;border:1px solid #2c2a22;background:rgba(10,13,18,.55)}
+.wrap .box span{font-size:11.5px;color:#8697ab}
+.wrap .box b{font-size:16px;font-weight:700;color:#f2f5f8;white-space:nowrap}
+.wrap .oneLine{margin:14px 0 0;font-size:12.5px;line-height:1.6;color:#c9d3df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap .features{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:16px 0 0;padding:0;list-style:none}
+.wrap .features li{display:flex;align-items:baseline;gap:7px;min-width:0;font-size:13.5px;color:#e1e7ee}
+.wrap .features li::before{content:"✦";flex:none;font-size:12px;color:var(--gold)}
+.wrap .label{margin:26px 2px 10px;font-size:13px;font-weight:700;letter-spacing:.06em;color:#8697ab}
+.wrap .method{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 16px;border-radius:16px;border:1px solid #1e2a3a;background:#0e1520}
+.wrap .pp{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:26px;border-radius:6px;background:#1d3a66;color:#e8f0ff;font:700 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.04em}
+.wrap .methodText{flex:1;min-width:0;font-size:14px;color:#e8edf3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap .method a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-size:13px;color:#e7c982;text-decoration:none}
+.wrap .history{margin:0;padding:0;list-style:none;border-radius:16px;border:1px solid #1e2a3a;background:#0e1520}
+.wrap .history li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;min-height:52px;padding:0 16px;border-bottom:1px solid #1a2330;font-size:13.5px}
+.wrap .history li:last-child{border-bottom:0}
+.wrap .history time{min-width:3.4em;color:#8697ab;font-variant-numeric:tabular-nums}
+.wrap .history b{font-weight:700;color:#e8edf3;white-space:nowrap}
+.wrap .history span{font-size:12.5px;white-space:nowrap;text-align:right}
+.wrap .paid{color:#7ad8ab}
+.wrap .adverse{color:#f0c27a}
+.wrap .empty{margin:0;padding:15px 16px;border-radius:16px;border:1px solid #1e2a3a;background:#0e1520;font-size:13.5px;color:#8697ab}
+.wrap .cta{margin-top:22px}
+.wrap .cancel{display:block;width:fit-content;margin:18px auto 0;padding:10px 4px;font-size:13px;color:#8697ab;text-decoration:underline;text-underline-offset:4px}
+.wrap .back{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-top:20px;font-size:14px;color:#5de0b0;text-decoration:none}
+.wrap .notice{margin:14px 0 0;padding:10px 14px;border-radius:12px;border:1px solid #2c5a4a;background:rgba(122,216,171,.06);font-size:12.5px;line-height:1.6;color:#bfe9d6}
+.wrap .problem{margin:14px 0 0;font-size:13px;line-height:1.7;color:#c9d3df}
+.wrap .back:focus-visible,.wrap .cancel:focus-visible,.wrap .method a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:374px){.wrap .card{padding:16px}.wrap .head{column-gap:10px}.wrap .crown{width:36px;height:36px}.wrap .name{font-size:16.5px}.wrap .price b{font-size:30px}.wrap .box{padding:10px 12px}.wrap .history li{gap:8px;padding:0 12px}}

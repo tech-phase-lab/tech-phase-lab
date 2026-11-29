@@ -186,8 +186,9 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
     if (action === "delete" && !window.confirm("この下書きを消します。よろしいですか?")) return;
     setBusy(true); setError("");
     const saved = action === "delete" ? { ok: true } : await send("draft", body());
-    const result = saved.ok ? (action === "draft" ? saved : await send(action, { id: value.id })) : saved;
+    const result = saved.ok ? (action === "draft" ? saved : action === "publish" ? await publishOnce(value.id) : await send(action, { id: value.id })) : saved;
     setBusy(false);
+    if ((result as { data?: { error?: string } }).data?.error === "weekly-cancelled") return;
     if (!result.ok) { setError("保存できませんでした。文字数や空欄を確認してください。"); return; }
     onDone(message);
   };
@@ -234,35 +235,74 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
   </details>;
 }
 
+/** Publish one draft. Owner, Nov 29: one published issue per week. When the week already has one, the monitor refuses
+ * (weekly-week-published); the owner is asked, and only a "replace" answer publishes this draft in its place. The replaced issue goes to the
+ * archive, where it can be brought back. */
+async function publishOnce(id: string) {
+  const first = await send("publish", { id });
+  if (first.data?.error !== "weekly-week-published") return first;
+  if (!window.confirm("この週の号は、すでに公開されています。この下書きで置き換えますか?\n前の号は読者から見えなくなり、アーカイブに残ります。あとで戻せます。")) return { ok: false, data: { error: "weekly-cancelled" } };
+  return send("publish", { id, replace: true });
+}
+
 /** Save a draft as it stands, then publish it (the same two steps as the draft card's 公開). */
 async function publishDraft(value: Issue) {
   const saved = await send("draft", { id: value.id, date: value.date, headline: value.headline, lead: value.lead, parts: value.parts, sources: value.sources, notes: value.notes ?? [] });
-  return saved.ok ? send("publish", { id: value.id }) : saved;
+  return saved.ok ? publishOnce(value.id) : saved;
 }
+
+type Existing = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; createdAt: string };
 
 /** Owner, Nov 21: 「下書きを作る」 sits at the top of the page. The settings (自動公開, the Saturday run) stay at the bottom. */
 function GenerateNow({ generation, onWatch }: { generation: OwnerState["generation"]; onWatch: () => void }) {
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [found, setFound] = useState<{ date: string; existing: Existing[] } | null>(null);
+  const request = async (confirm: boolean) => {
+    setBusy(true); setError("");
+    const result = await send("generate", confirm ? { confirm: true } : {});
+    setBusy(false);
+    // Owner, Nov 29: the week already has a draft or an issue. Nothing is made yet: what is there is shown, and the owner decides.
+    if (result.data?.error === "weekly-exists" && Array.isArray(result.data.existing)) { setFound({ date: String(result.data.date ?? ""), existing: result.data.existing }); return; }
+    if (!result.ok) { setError(result.data?.error === "weekly-not-configured" ? "AIの設定がまだ終わっていません(監視サービスの設定が必要です)" : result.data?.error === "weekly-already-running" ? "いま作っています。しばらくお待ちください。" : "始められませんでした。"); return; }
+    setFound(null);
+    onWatch();
+  };
   // Owner, Nov 15 (cost): the Saturday run is the only automatic one; another draft costs one more AI request, so it is asked first.
   const makeNow = async () => {
     if (!window.confirm("AIに下書きをもう1つ作らせます。AIの利用料金(1回分)がかかります。よろしいですか?")) return;
-    setBusy(true); setError("");
-    const result = await send("generate", {});
-    setBusy(false);
-    if (!result.ok) { setError(result.data?.error === "weekly-not-configured" ? "AIの設定がまだ終わっていません(監視サービスの設定が必要です)" : result.data?.error === "weekly-already-running" ? "いま作っています。しばらくお待ちください。" : "始められませんでした。"); return; }
-    onWatch();
+    setBusy(true);
+    await request(false);
+  };
+  // Asked again, with what is there in view: the new draft is added next to it; nothing existing is changed or published.
+  const makeAnyway = async () => {
+    if (!window.confirm("この週の下書きを、もう1つ作ります。いまある下書き・号はそのまま残り、新しい下書きは自動では公開されません。AIの利用料金(1回分)がかかります。よろしいですか?")) return;
+    await request(true);
   };
   return <div className={`${styles.owner} ${styles.ownerTop}`}>
     <button type="button" disabled={busy || generation.running || !generation.configured} onClick={() => void makeNow()}>{generation.running ? "作っています…(数分かかります)" : "今すぐ下書きを作る"}</button>
+    {found && <div className={styles.exists} role="alert">
+      <p><b>{shortDate(found.date)}号は、すでにあります。</b>まだ何も作っていません。下の一覧で内容を確認できます。</p>
+      <ul>{found.existing.map(item => <li key={item.id}><span>{item.status === "published" ? `公開中 · 第${item.number}号` : "下書き"}</span><b>{item.headline}</b>{item.createdAt && <small>{item.createdAt.slice(5, 16).replace("-", "/").replace("T", " ")}作成</small>}</li>)}</ul>
+      <div className={styles.actions}>
+        <button type="button" disabled={busy} onClick={() => setFound(null)}>作らない</button>
+        <button type="button" disabled={busy} onClick={() => void makeAnyway()}>それでも新しく作る</button>
+      </div>
+    </div>}
     {!generation.configured && <p className={styles.empty}>AIの設定がまだ終わっていません。終わるまで、自動でも手動でも作れません。</p>}
     {generation.lastOk === false && <p role="alert" className={styles.error}>前回は作れませんでした({generation.lastError || "原因不明"})</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </div>;
 }
 
-/** One folded line per old draft (superseded by a newer draft of the same date, or dated on or before the latest published issue). */
-function OldDraft({ draft, onChanged }: { draft: Issue; onChanged: (message: string) => void }) {
+/** One folded line per old draft (superseded by a newer draft of the same date, or dated on or before the latest published issue), or per
+ * archived draft. 「この版に戻す」 makes it the week's draft again (owner, Nov 29); the week's other drafts go to the archive, nothing is lost. */
+function OldDraft({ draft, onChanged, onPreview }: { draft: Issue; onChanged: (message: string) => void; onPreview: (issue: Issue) => void }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const bringBack = async () => {
+    setBusy(true); setError("");
+    const result = await send("restore", { id: draft.id });
+    setBusy(false);
+    if (!result.ok) setError("戻せませんでした。"); else onChanged("この版を確認待ちの下書きに戻しました");
+  };
   const remove = async () => {
     if (!window.confirm(`${shortDate(draft.date)}の古い下書き「${draft.headline}」を消します。よろしいですか?`)) return;
     setBusy(true); setError("");
@@ -271,12 +311,16 @@ function OldDraft({ draft, onChanged }: { draft: Issue; onChanged: (message: str
     if (!result.ok) setError("消せませんでした。"); else onChanged("古い下書きを消しました");
   };
   return <li><span><b>{draft.headline}</b><small>{shortDate(draft.date)}{draft.createdAt ? ` · ${draft.createdAt.slice(5, 16).replace("-", "/").replace("T", " ")}作成` : ""}</small></span>
-    <button type="button" className={styles.danger} disabled={busy} onClick={() => void remove()}>削除</button>
+    <span className={styles.oldActions}>
+      <button type="button" disabled={busy} onClick={() => onPreview(draft)}>見る</button>
+      <button type="button" disabled={busy} onClick={() => void bringBack()}>この版に戻す</button>
+      <button type="button" className={styles.danger} disabled={busy} onClick={() => void remove()}>削除</button>
+    </span>
     {error && <p role="alert" className={styles.error}>{error}</p>}</li>;
 }
 
 function OwnerPanel({ owner, onChanged, shown, latestPublished, onPreview }: { owner: OwnerState; onChanged: (message: string) => void; shown: Issue | null; latestPublished: string | null; onPreview: (issue: Issue) => void }) {
-  const { drafts, autoPublish, generateEnabled, generateHour } = owner;
+  const { drafts, archive = [], autoPublish, generateEnabled, generateHour } = owner;
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const { current, older } = arrangeDrafts(drafts, latestPublished);
   const toggleGenerate = async () => { setBusy(true); const result = await send("settings", { generateEnabled: !generateEnabled }); setBusy(false); if (!result.ok) setError("切り替えられませんでした。"); else onChanged(!generateEnabled ? "毎週の自動作成をオンにしました" : "毎週の自動作成をオフにしました"); };
@@ -294,13 +338,18 @@ function OwnerPanel({ owner, onChanged, shown, latestPublished, onPreview }: { o
     {current.length === 0 ? <p className={styles.empty}>確認待ちの下書きはありません。</p> : current.map(draft => <Draft key={draft.id} draft={draft} onDone={onChanged} onPreview={onPreview} />)}
     {older.length > 0 && <details className={styles.oldDrafts}>
       <summary>過去の下書き（{older.length}件）</summary>
-      <ul>{older.map(draft => <OldDraft key={draft.id} draft={draft} onChanged={onChanged} />)}</ul>
+      <ul>{older.map(draft => <OldDraft key={draft.id} draft={draft} onChanged={onChanged} onPreview={onPreview} />)}</ul>
+    </details>}
+    {/* Owner, Nov 29: drafts of a week that has been published, drafts older than four weeks and replaced issues, out of the way. */}
+    {archive.length > 0 && <details className={styles.oldDrafts}>
+      <summary>アーカイブ（{archive.length}件）</summary>
+      <ul>{archive.map(draft => <OldDraft key={draft.id} draft={draft} onChanged={onChanged} onPreview={onPreview} />)}</ul>
     </details>}
     <h3 className={styles.ownerHeading}>設定</h3>
     <label className={styles.switch}><input type="checkbox" role="switch" checked={autoPublish} disabled={busy} onChange={() => void toggle()} /><span>確認なしで自動公開</span><small>{autoPublish ? "オン: 作られた号はすぐ公開されます" : "オフ: 下書きを確認してから公開します"}</small></label>
     <div className={styles.generate}>
       <label className={styles.switch}><input type="checkbox" role="switch" checked={generateEnabled} disabled={busy} onChange={() => void toggleGenerate()} /><span>毎週土曜に下書きを自動で作る</span><small>{generateEnabled ? `オン: 毎週土曜の${generateHour}時(日本時間)に、下書きを1つ作ります` : "オフ: 自動では作りません"}</small></label>
-      <label className={styles.hour}><span>作る時刻(土曜・日本時間)</span><select value={generateHour} disabled={busy} onChange={event => void changeHour(Number(event.target.value))}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{hour}時</option>)}</select></label>
+      <div className={styles.hour}><span id="weekly-generate-hour">作る時刻(土曜・日本時間)</span><select aria-labelledby="weekly-generate-hour" value={generateHour} disabled={busy} onChange={event => void changeHour(Number(event.target.value))}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{hour}時</option>)}</select></div>
     </div>
     {shown && <button type="button" className={styles.danger} disabled={busy} onClick={() => void remove()}>この号(第{shown.number}号)を消す</button>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -379,6 +428,7 @@ export default function WeeklyIssues({ initial, initialOwner, standby = false }:
     setPublishing(true); setPublishError("");
     const result = await publishDraft(reviewing);
     setPublishing(false);
+    if (result.data?.error === "weekly-cancelled") return;
     if (!result.ok) { setPublishError("保存できませんでした。文字数や空欄を確認してください。"); return; }
     changed("公開しました");
   };

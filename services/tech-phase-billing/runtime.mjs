@@ -6,6 +6,7 @@ import { billingStore } from './store.mjs';
 import { checkoutService } from './checkout.mjs';
 import { reconciliationService } from './settlement.mjs';
 import { webhookService } from './webhook.mjs';
+import { accountContract } from './account-view.mjs';
 export function billingRuntime(env,ownerId) {
   let cached,pool;
   return {
@@ -15,7 +16,7 @@ export function billingRuntime(env,ownerId) {
       pool=new Pool(sandboxDatabaseConfig(env));
       const store=billingStore(pool),paypal=createPaypal(config);
       const reconciliation=reconciliationService({store,paypal,plans:config.plans});
-      cached={store,reconciliation,checkout:checkoutService({store,paypal,termsVersion:'sandbox-v1'}),webhook:webhookService({store,paypal,reconciliation,ownerId,allowedUser:userId=>sandboxMemberAllowed(env,ownerId,userId)})};
+      cached={accountContract:userId=>accountContract({store,paypal,plans:config.plans},userId),store,reconciliation,checkout:checkoutService({store,paypal,termsVersion:'sandbox-v1'}),webhook:webhookService({store,paypal,reconciliation,ownerId,allowedUser:userId=>sandboxMemberAllowed(env,ownerId,userId)})};
       return cached;
     },
     async close(){await pool?.end();}

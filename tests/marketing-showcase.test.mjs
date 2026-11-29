@@ -95,7 +95,7 @@ test('a headline filed under a company it does not name, naming another roster c
   assert.equal(offSubject('AVGO', "TSMC CoWoS Fully Booked as Orders Overflow; ASE and Amkor's Demand to Surge", 'gnews'), true);
   assert.equal(offSubject('NVDA', 'Michael Burry Says He’s Shorting The Market’s ‘Generals’ As Apple Flashes A Warning', 'yahoo'), true);
   assert.equal(offSubject('MU', 'Nvidia, Micron and Oracle Shares Fall as AI Sell-Off Continues', 'gnews'), false);
-  assert.equal(offSubject('GOOGL', 'Fed holds rates steady', 'gnews'), false); // names no company: not judged
+  assert.equal(offSubject('GOOGL', 'Fed holds rates steady', 'gnews'), true); // names no company: not this company's (PRO audit, Nov 29)
   assert.equal(offSubject('KXHCF', 'Kioxia and NVIDIA Collaborate', 'gnews'), false); // a ticker outside the roster is not judged
   // The Stock News API files a story under the companies it is about; its rows (and rows of unknown source) are not judged.
   assert.equal(offSubject('GOOGL', "Nvidia to expand King's Cross hub in London", 'stocknews'), false);

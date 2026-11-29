@@ -77,9 +77,10 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.equal(agree.PRO_CHECKOUT_LINE.ja, "月額・年額とも解約するまで自動更新。いつでも解約できます。");
   const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server");
   const ja = renderToStaticMarkup(createElement(agree.default, { en: false, onClick: () => {} })), en = renderToStaticMarkup(createElement(agree.default, { en: true, onClick: () => {} }));
-  assert.match(ja, /^<button type="button" aria-label="利用規約に同意して申し込む"><span role="link" data-href="\/terms"[^>]*>利用規約<\/span>に同意して申し込む<\/button>$/);
-  assert.match(en, /^<button type="button" aria-label="Agree to the Terms and buy">Agree to the <span role="link" data-href="\/terms\?lang=en"[^>]*>Terms<\/span> and buy<\/button>$/);
-  assert.match(read("../app/legal/agree-button.tsx"), /window\.open\(href, "_blank", "noopener"\)/);
+  // Owner, Nov 29: no underlined link inside the button; the terms are linked in the consent line right above it.
+  assert.equal(ja, '<button type="button" aria-label="利用規約に同意して申し込む">利用規約に同意して申し込む</button>');
+  assert.equal(en, '<button type="button" aria-label="Agree to the Terms and buy">Agree to the Terms and buy</button>');
+  assert.doesNotMatch(read("../app/legal/agree-button.tsx"), /role="link"|textDecoration/);
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 24 (one tick, one press): no final button after PayPal any more — coming back completes the payment with the
   // consent ticked on the buy button. Where this screen still sends a buyer on (creating an order, or an order not yet
@@ -92,8 +93,9 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.match(live, /href=\{termsHref\(en\)\} target="_blank"/); assert.match(live, /href=\{`\/commerce\$\{en/);
 });
 
-test("3: PRO — the final button (account card, resume sheet, live billing page) carries the same wording and the renewal line", () => {
-  for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx", "../app/research/account/billing/screen.tsx"]) {
+test("3: PRO — the final button (account card, resume sheet) carries the same wording and the renewal line; the plan page sells nothing", () => {
+  assert.doesNotMatch(read("../app/research/account/billing/screen.tsx"), /<AgreeButton|<ConsentCheck|<select|<fieldset/);
+  for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) {
     const src = read(file);
     assert.match(src, /<CheckoutLines lines=\{\[ja \? PRO_CHECKOUT_LINE\.ja : PRO_CHECKOUT_LINE\.en\]\}[^>]*\/>/, file);
     assert.match(src, /<AgreeButton en=\{!ja\}/, file);

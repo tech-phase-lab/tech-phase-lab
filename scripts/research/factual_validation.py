@@ -564,7 +564,36 @@ MEANING_POLICY = (' Never reverse a direction: rise/increase/raise/beat/upgrade/
                   '上昇・増加・引き上げ・上回る・格上げ・黒字・獲得・承認 (and fall/decrease/cut/miss/downgrade/loss/lose/reject '
                   'must stay 下落・減少・引き下げ・下回る・格下げ・赤字・失う・却下), and keep each direction attached to its own '
                   'metric (revenue, margin, EPS, guidance, shares). Keep every negation (not, no, never, fails to, denies) '
-                  'as a negation. Keep company names, tickers and person names exactly as written in the source.')
+                  'as a negation. Keep company names, tickers and person names exactly as written in the source.'
+                  + ' ' + 'Translate every clause, including a reversal or contrast ("days after saying it wouldn\'t", "despite",'
+                  ' "but"): "X does Y days after saying it wouldn\'t" = 「Yしないと述べた数日後に一転してYする」, never only 「数日でY」.'
+                  ' Translate idioms by their meaning, not word by word: "a (market) reckoning" = 市場の厳しい調整 (a painful correction),'
+                  ' never 市場評価.')
+
+# PRO audit, Nov 29 (follow-up): two company headlines lost their meaning in Japanese. "Nvidia Brings Back Jensen Huang as CEO, Days
+# After Saying It Wouldn't" became 「エヌビディア、わずか数日でジェンセン・ファンCEO復帰を発表」 (the reversal gone), and "…can't save the
+# AI trade from a market reckoning" became 「…市場評価から救えない」 (a reckoning is a painful correction, not a valuation). The prompt
+# lines above say how to translate both; these checks reject a translation that drops the reversal or keeps the word-for-word idiom.
+REVERSAL_EN = re.compile(r"\b(?:hours?|days?|weeks?|months?)\s+after\s+(?:saying|insisting|vowing|denying|ruling\s+out|pledging)\b"
+                         r"|\bafter\s+(?:saying|insisting|vowing)\s+(?:it|he|she|they|the\s+\w+)\s+(?:would\s*n['’]?t|wo\s*n['’]?t|would\s+not|will\s+not)\b"
+                         r"|\breverses?\s+course\b|\bU-turn\b|\bbacktrack(?:s|ed|ing)?\b|\breversal\b", re.I)
+REVERSAL_JA = re.compile(r'一転|翻意|撤回|覆|方針転換|反転|転換|と(?:述べ|言っ|表明し|否定し)てい?た|しないと(?:述べ|言っ|表明)|否定した(?:数日|直後|後)|前言')
+IDIOM_RULES = (
+    # (English idiom, a Japanese rendering that keeps the literal word and loses the meaning)
+    (re.compile(r'\breckoning\b', re.I), re.compile(r'市場評価|評価から')),
+)
+
+
+def validate_reversal(text, evidence):
+    """A headline that reports a reversal ("days after saying it wouldn't") keeps it in the translation."""
+    if REVERSAL_EN.search(evidence or '') and not REVERSAL_JA.search(text or ''):
+        raise ValueError('invalid-copy')
+
+
+def validate_idioms(text, evidence):
+    for english, literal in IDIOM_RULES:
+        if english.search(evidence or '') and literal.search(text or ''):
+            raise ValueError('invalid-copy')
 
 # Each family is (up English, up Japanese, down English, down Japanese). A
 # family only rejects copy that introduces a direction the source contradicts;

@@ -5,6 +5,7 @@ import { calendarEvents, dateOnlyEarnings } from "./calendar.ts";
 import { CONTRIBUTOR_OPINION_EN } from "./contributor-opinion.ts";
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from "./marketing-showcase.ts";
 import { offSubject } from "./company-subjects.ts";
+import companySubjects from "./company-subjects.json" with { type: "json" };
 
 /** Company headlines as stories (owner, Oct 17): the same story arrives for several companies and from
  * several publishers, and the lists showed it five times. One story is one row, listing every company it
@@ -24,6 +25,20 @@ export const RETAIL_DEAL = new RegExp([
   String.raw`|\b(?:drops?|falls?|down) (?:to|by) (?:its |an? )?(?:lowest price|all-time low|\$\d[\d.,]*)\b.{0,40}`,
   String.raw`\b(?:on Amazon|at (?:Amazon|Best Buy|Walmart|Target)|for (?:Black Friday|Cyber Monday|Prime Day))\b`,
   String.raw`|\blowest price (?:yet|ever)\b|\ball-time low on (?:Amazon|Best Buy|Walmart|Target)\b|\bis on sale (?:at|for) \$`,
+].join(""), "i");
+
+/** PRO audit, Nov 29 (follow-up): MarketBeat's filing templates filled ハイテク速報 with fund position changes ("19,257 Broadcom Inc. $AVGO
+ * Shares Bought by WCG Wealth Advisors LLC", "Unisphere Establishment Sells 13,600 Shares of Broadcom Inc. $AVGO", "Broadcom Inc. $AVGO
+ * Stock Holdings Reduced by Inspire Advisors LLC") and a moving-average template ("Share Price Crosses Above 200-Day Moving Average"):
+ * not news about the company. Only those templates are caught: an insider's sale ("Palantir CEO Alexander Karp Sold $75.12 Million in
+ * Shares") and reports on funds as a group ("Hedge Funds Boost Micron Stakes Amid Chip Selloff") are kept. The same pattern is
+ * FUND_HOLDINGS_EN in scripts/research/company_wire.py, which drops such headlines before translation; keep the two in step (a test
+ * compares them). */
+export const FUND_HOLDINGS = new RegExp([
+  String.raw`\b(?:Shares|Stake|Position|Holdings)\s+(?:Bought|Purchased|Acquired|Newly Acquired|Sold|Lifted|Increased|Raised|Boosted|Reduced|Lowered|Trimmed|Cut|Decreased)\s+by\b`,
+  String.raw`|\b(?:LLC|L\.?P\.?|Management|Advisors|Advisers|Partners|Capital|Investments?|Wealth|Trust|Establishment)\s+(?:Acquires|Buys|Purchases|Sells|Trims|Boosts|Raises|Lifts|Increases|Reduces|Lowers|Cuts)`,
+  String.raw`\s+(?:(?:New\s+)?\d[\d,]*\s+Shares|(?:Its\s+|New\s+)?(?:Stake|Position|Holdings))\b`,
+  String.raw`|\bShare Price Crosses (?:Above|Below)\b.{0,40}\bMoving Average\b`,
 ].join(""), "i");
 
 /** A law firm advertising a shareholder investigation or class action is not news, whatever the firm (owner, Nov 15: 注目トピック showed
@@ -185,6 +200,7 @@ const NOT_NEWS = [
   /\b(?:IDBI Capital|Motilal Oswal|ICICI Securities|Kotak Securities|Axis Securities|Nirmal Bang|Anand Rathi|HDFC Securities|Sharekhan|Emkay Global|Prabhudas Lilladher|Navin Fluorine|GE Vernova T&D India)\b|IDBIキャピタル|モティラル・オスワル|ICICIセキュリティーズ|コタック証券|ナビンフルオライド|(?:修正|改定)目標株価をチェック|\bcheck (?:out )?(?:the )?(?:revised|updated) target price\b/i, // Indian-market broker target pages, not news about the US company (owner, Nov 2)
   /(?:^|\s)#[A-Za-z0-9_]{3,}\s*$/, // a social-media hashtag glued on the end: promotional text, not a headline (owner, Nov 2)
   RETAIL_DEAL, // shopping deals on a company's products (PRO audit, Nov 29)
+  FUND_HOLDINGS, // fund position-change and moving-average templates (PRO audit, Nov 29)
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs, and a link from any feed to GuruFocus, a social-media post or an options-chain page, are not
@@ -371,9 +387,45 @@ function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Languag
     // The company's own wire text wins over a third party's rewording of it.
     if (entry.item.origin === "wire" && cluster.best.item.origin !== "wire") cluster.best = entry;
   }
-  return clusters.map(({ tickers, best, first }) => ({
+  return topicGroups(clusters.map(({ tickers, best, first, actions }) => ({ tickers, best, first, topic: actions.size || BROKER.test(best.item.titleEn) ? new Set<string>() : topicWords(best.item.titleEn, tickers) }))).map(({ tickers, best, first }) => ({
     id: best.item.id, tickers: primaryTickers([...tickers].sort()), title: best.title, url: best.item.url, publisher: best.item.publisher,
     origin: best.item.origin, at: new Date(first).toISOString(), short: ja ? best.item.shortJa ?? undefined : undefined,
     ...(best.item.sentiment ? { sentiment: best.item.sentiment } : {}),
   })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** PRO audit, Nov 29 (follow-up: TSMC's A14 roadmap four times, ASML and the MATCH Act four, Trump at TSMC Arizona three, Palantir and
+ * Poland three): outlets reword one story so differently that the half-the-words rule above does not join them. Stories of the same
+ * company within 24 hours are one topic when their English headlines share at least TOPIC_SHARED rare words: words (not the company's own
+ * names, not common or market words, not numbers or dates) that appear in at most TOPIC_RARE of the stories listed now. The topic is
+ * shown once, as its newest report (title, link and time), naming every company of its stories; older reports are left out. Two of
+ * the company's stories that share only one rare word (the two TWSE weekly reports share only "TWSE") stay separate, so a follow-up is not lost by accident.
+ * A broker's action (a firm named) is never joined by topic: the broker-action rule above decides it. */
+const TOPIC_SHARED = 2, TOPIC_RARE = 6;
+const TOPIC_STOP = new Set(("the and for with from that this into over after amid its new stock stocks shares share says said will could may than more most year "
+  + "week weekly month what how why who are has have was were not but out off per via inc corp ltd plc llc group holdings company companies market markets "
+  + "technology technologies maintains maintained reiterates reiterated keeps upgrade upgrades downgrade downgrades "
+  + "investors analyst analysts price target rating buy sell hold rises rise falls fall jumps jump surges surge drops drop gains gain report reports "
+  + "january february march april may june july august september october november december nov dec oct").split(" "));
+function topicWords(titleEn: string, tickers: readonly string[]) {
+  const own = new Set(tickers.flatMap(ticker => [ticker.toLowerCase(), ...((companySubjects as Record<string, string[]>)[ticker] ?? []).flatMap(name => name.toLowerCase().split(/\s+/))]));
+  return new Set((titleEn.toLowerCase().match(/[a-z0-9]+(?:['’][a-z]+)?/g) ?? []).map(word => word.replace(/['’]s$/, ""))
+    .filter(word => word.length >= 3 && !TOPIC_STOP.has(word) && !own.has(word) && !/^\d+(?:st|nd|rd|th)?$/.test(word)));
+}
+type TopicEntry<T> = { tickers: string[]; best: T; first: number; topic: Set<string> };
+export function topicGroups<T>(entries: TopicEntry<T>[]): TopicEntry<T>[] {
+  const df = new Map<string, number>();
+  for (const entry of entries) for (const word of entry.topic) df.set(word, (df.get(word) ?? 0) + 1);
+  const rare = (word: string) => (df.get(word) ?? 0) <= TOPIC_RARE;
+  type Group = { start: number; members: TopicEntry<T>[] };
+  const groups: Group[] = [];
+  for (const entry of [...entries].sort((a, b) => a.first - b.first)) {
+    const group = groups.find(g => entry.first - g.start <= WINDOW_MS && g.members.some(m => m.tickers.some(ticker => ticker !== "MKT" && entry.tickers.includes(ticker)))
+      && [...entry.topic].filter(word => rare(word) && g.members.some(m => m.topic.has(word))).length >= TOPIC_SHARED);
+    if (group) group.members.push(entry); else groups.push({ start: entry.first, members: [entry] });
+  }
+  return groups.map(({ members }) => {
+    const newest = members[members.length - 1];
+    return { ...newest, tickers: [...new Set(members.flatMap(m => m.tickers))] };
+  });
 }

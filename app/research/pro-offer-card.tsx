@@ -31,6 +31,9 @@ function remembered(): { currency?: OfferCurrency; period?: OfferPeriod } {
   } catch { return {}; }
 }
 function remember(value: { currency: OfferCurrency | null; period: OfferPeriod | null }) { try { sessionStorage.setItem(KEY, JSON.stringify(value)); } catch { /* optional */ } }
+/** The PRO plan page sends a member with an interrupted checkout here with that checkout's currency and period already chosen,
+ * so the card's PayPal button resumes the same subscription (the server reuses an open one only for the same currency and period). */
+export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => remember({ currency, period });
 
 /**
  * The PRO introduction card (docs/design/pro-card-pack): JPY/USD and monthly/yearly switch on the card, price, a PayPal button

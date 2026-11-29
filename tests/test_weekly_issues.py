@@ -65,8 +65,8 @@ class WeeklyTests(unittest.TestCase):
         weekly.save_draft(self.db, {**issue(), "parts": [{"type": "text", "heading": "本文だけ", "body": "数字が1つもない号です。"}]})
 
     def test_publishing_numbers_the_issue_one_higher_each_time_and_a_published_issue_is_closed_for_editing(self):
-        first = weekly.save_draft(self.db, issue("一つ目"))["item"]
-        second = weekly.save_draft(self.db, issue("二つ目"))["item"]
+        first = weekly.save_draft(self.db, issue("一つ目", date="2026-08-01"))["item"]
+        second = weekly.save_draft(self.db, issue("二つ目", date="2026-08-08"))["item"]
         self.assertEqual(weekly.publish(self.db, {"id": first["id"]})["item"]["number"], 1)
         self.assertEqual(weekly.publish(self.db, {"id": second["id"]})["item"]["number"], 2)
         with self.assertRaisesRegex(ValueError, "weekly-already-published"):
@@ -74,12 +74,12 @@ class WeeklyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "weekly-already-published"):
             weekly.save_draft(self.db, {**issue("直す"), "id": first["id"]})
         weekly.save_settings(self.db, {"nextNumber": 41})
-        third = weekly.save_draft(self.db, issue("三つ目"))["item"]
+        third = weekly.save_draft(self.db, issue("三つ目", date="2026-08-15"))["item"]
         self.assertEqual(weekly.publish(self.db, {"id": third["id"]})["item"]["number"], 41)
         with self.assertRaisesRegex(ValueError, "invalid-weekly-settings"):
             weekly.save_settings(self.db, {"nextNumber": 3})
         weekly.delete(self.db, {"id": third["id"]})
-        fourth = weekly.save_draft(self.db, issue("四つ目"))["item"]
+        fourth = weekly.save_draft(self.db, issue("四つ目", date="2026-08-22"))["item"]
         self.assertEqual(weekly.publish(self.db, {"id": fourth["id"]})["item"]["number"], 42, "a deleted number is not used again")
 
     def test_the_owner_fixes_a_draft_and_publishes_it_and_members_read_newest_first_in_pages(self):
@@ -87,7 +87,8 @@ class WeeklyTests(unittest.TestCase):
         fixed = weekly.save_draft(self.db, {**issue("直した見出し"), "id": draft["id"]})["item"]
         self.assertEqual((fixed["id"], fixed["headline"]), (draft["id"], "直した見出し"))
         for index in range(7):
-            item = weekly.save_draft(self.db, issue(f"号{index}"))["item"]
+            # One issue per week (owner, Nov 29): each published issue is dated in its own week.
+            item = weekly.save_draft(self.db, issue(f"号{index}", date=f"2026-08-{8 + 7 * index:02d}" if index < 4 else f"2026-09-{8 + 7 * index - 31:02d}"))["item"]
             weekly.publish(self.db, {"id": item["id"]})
         page = weekly.member_issues(self.db, limit=5)
         self.assertEqual([row["number"] for row in page["issues"]], [7, 6, 5, 4, 3])
@@ -147,9 +148,110 @@ class WeeklyTests(unittest.TestCase):
                     self.assertTrue(call("/admin/weekly/generate", "editor-api-token", {})["ok"])
                     self.assertTrue(started.wait(5))
                 self.assertIn("running", call("/admin/weekly", "editor-api-token")["generation"])
+                # Owner, Nov 29: a week that already has a draft answers with what is there; only a confirmed press starts another draft.
+                week_day = datetime.fromtimestamp(service.weekly_generator.issue_moment(service.time.time(), 8), service.weekly_generator.JST).date().isoformat()
+                there = call("/admin/weekly/draft", "editor-api-token", issue("土曜の下書き", date=week_day))["item"]
+                asked = []
+                with patch.object(service.weekly_generator, "configuration", return_value=("k", "m")), \
+                     patch.object(service.weekly_generator, "generate_now", side_effect=lambda *args, **kwargs: asked.append(kwargs)):
+                    with self.assertRaises(HTTPError) as exists:
+                        call("/admin/weekly/generate", "editor-api-token", {})
+                    self.assertEqual(exists.exception.code, 409)
+                    answer = json.load(exists.exception)
+                    self.assertEqual((answer["error"], answer["date"], [item["id"] for item in answer["existing"]]), ("weekly-exists", week_day, [there["id"]]))
+                    self.assertTrue(call("/admin/weekly/generate", "editor-api-token", {"confirm": True})["ok"])
+                    for _ in range(50):
+                        if asked: break
+                        threading.Event().wait(0.1)
+                self.assertEqual(asked, [{"confirmed": True}])
+                self.assertIn("archive", call("/admin/weekly", "editor-api-token"))
                 self.assertTrue(call("/admin/weekly/settings", "editor-api-token", {"generateEnabled": True, "generateHour": 9})["settings"]["generateEnabled"])
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
+
+
+class OneIssuePerWeekTests(unittest.TestCase):
+    """Owner, Nov 29: a second draft for the week ending 11/28 was made by hand; there must never be two published issues for one week, the
+    button's drafts never publish themselves, and the drafts left over once a week is published leave the panel for a restorable archive."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = weekly.connect(Path(self.temp.name) / "weekly.sqlite")
+
+    def tearDown(self):
+        self.db.close(); self.temp.cleanup()
+
+    def draft(self, headline, day, **over):
+        return weekly.save_draft(self.db, {**issue(headline, date=day), **over})["item"]
+
+    def test_the_week_of_an_issue_date_is_the_trading_week_before_it(self):
+        self.assertEqual({weekly.week_of(day) for day in ("2026-11-28", "2026-11-29", "2026-12-02", "2026-12-04")}, {"2026-11-27"})
+        self.assertEqual(weekly.week_of("2026-12-05"), "2026-12-04")
+
+    def test_a_second_issue_for_the_same_week_is_refused_unless_the_owner_replaces_and_the_old_one_stays_restorable(self):
+        saturday = self.draft("土曜の下書き", "2026-11-28")
+        weekly.publish(self.db, {"id": saturday["id"]})
+        sunday = self.draft("日曜の下書き", "2026-11-29")
+        with self.assertRaisesRegex(ValueError, "weekly-week-published"):
+            weekly.publish(self.db, {"id": sunday["id"]})
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["headline"], "土曜の下書き", "nothing changed for readers")
+        replaced = weekly.publish(self.db, {"id": sunday["id"], "replace": True})["item"]
+        self.assertEqual(replaced["number"], 1, "the replacement keeps the issue number")
+        page = weekly.member_issues(self.db)
+        self.assertEqual([row["headline"] for row in page["issues"]], ["日曜の下書き"], "never two published issues for one week")
+        view = weekly.owner_view(self.db, "2026-11-29")
+        old = next(item for item in view["archive"] if item["id"] == saturday["id"])
+        self.assertEqual((old["status"], old["number"]), ("draft", None))
+        # ... and it can be brought back and published again in place of the replacement.
+        weekly.restore(self.db, {"id": saturday["id"]})
+        weekly.publish(self.db, {"id": saturday["id"], "replace": True})
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["headline"], "土曜の下書き")
+        with self.assertRaisesRegex(ValueError, "invalid-weekly-replace"):
+            weekly.publish(self.db, {"id": self.draft("x", "2026-12-05")["id"], "replace": "yes"})
+
+    def test_automatic_publication_is_only_for_the_saturday_draft_and_once_a_week(self):
+        weekly.save_settings(self.db, {"autoPublish": True})
+        first = self.draft("土曜の自動", "2026-11-28", auto=True)
+        self.assertEqual(first["status"], "published")
+        again = self.draft("もう一度の自動", "2026-11-28", auto=True)
+        self.assertEqual(again["status"], "draft", "the week already has an issue: the switch does not publish a second one")
+        manual = self.draft("今すぐ作る", "2026-12-05", auto=True, publishNow=False)
+        self.assertEqual(manual["status"], "draft", "the owner's button never publishes by itself")
+        self.assertEqual(len(weekly.member_issues(self.db)["issues"]), 1)
+
+    def test_publishing_a_week_archives_its_other_drafts_and_old_drafts_are_archived_too(self):
+        keep = self.draft("来週の下書き", "2026-12-05")
+        stale = self.draft("5週間前の下書き", "2026-10-24")
+        a, b = self.draft("版A", "2026-11-28"), self.draft("版B", "2026-11-29")
+        weekly.publish(self.db, {"id": a["id"]})
+        view = weekly.owner_view(self.db, "2026-11-29")
+        self.assertEqual([item["id"] for item in view["drafts"]], [keep["id"]], "the panel shows only what still needs the owner")
+        self.assertEqual({item["id"] for item in view["archive"]}, {b["id"], stale["id"]})
+        with self.assertRaisesRegex(ValueError, "weekly-archived"):
+            weekly.publish(self.db, {"id": b["id"]})
+        with self.assertRaisesRegex(ValueError, "weekly-archived"):
+            weekly.save_draft(self.db, {**issue("直す", date="2026-11-29"), "id": b["id"]})
+        weekly.delete(self.db, {"id": stale["id"]})
+        self.assertEqual([item["id"] for item in weekly.owner_view(self.db, "2026-11-29")["archive"]], [b["id"]], "an archived draft can be deleted")
+        self.assertEqual([row["id"] for row in weekly.recent_drafts(self.db, hours=100000)], [keep["id"]], "no notice for archived drafts")
+
+    def test_bringing_a_version_back_archives_the_weeks_other_draft_and_changes_nothing_else(self):
+        saturday = self.draft("土曜の良い下書き", "2026-11-28")
+        sunday = self.draft("日曜の薄い下書き", "2026-11-28")
+        restored = weekly.restore(self.db, {"id": saturday["id"]})["item"]
+        self.assertEqual((restored["headline"], restored["parts"]), (saturday["headline"], saturday["parts"]))
+        view = weekly.owner_view(self.db, "2026-11-29")
+        self.assertEqual([item["id"] for item in view["drafts"]], [saturday["id"]])
+        self.assertEqual([item["id"] for item in view["archive"]], [sunday["id"]], "the other version is kept in the archive")
+
+    def test_a_draft_written_after_publication_to_replace_the_issue_stays_on_the_panel(self):
+        published = self.draft("公開した号", "2026-11-28")
+        weekly.publish(self.db, {"id": published["id"]})
+        fix = self.draft("直した号", "2026-11-28")
+        self.assertEqual([item["id"] for item in weekly.owner_view(self.db, "2026-11-29")["drafts"]], [fix["id"]])
+        # A draft left from before the publication of its week (made before this rule existed) is tidied away.
+        self.db.execute("UPDATE weekly_issues SET updated_at='2026-01-01T00:00:00.000+00:00' WHERE id=?", (fix["id"],)); self.db.commit()
+        self.assertEqual(weekly.owner_view(self.db, "2026-11-29")["drafts"], [])
 
 
 class DraftNoticeTests(unittest.TestCase):

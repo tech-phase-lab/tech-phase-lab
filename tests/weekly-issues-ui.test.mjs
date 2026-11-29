@@ -32,7 +32,7 @@ test("the weekly route is PRO-only for reading, owner-only for drafts and action
 test("the screen has the past-issues list, one closed source fold, and an off-by-default auto switch", () => {
   const screen = read("app/research/weekly/issues.tsx");
   for (const text of ["これまでの号", "さらに前の号を見る", "最新", "今週のひとこと", "確認なしで自動公開", "<details className={styles.sources}>"]) assert.ok(screen.includes(text), text);
-  assert.equal((screen.match(/<details/g) ?? []).length, 4, "the sources, the owner's draft, its closed review memo fold and the closed old-drafts fold");
+  assert.equal((screen.match(/<details/g) ?? []).length, 5, "the sources, the owner's draft, its closed review memo fold, the closed old-drafts fold and the closed archive");
   assert.ok(!screen.includes("毎週木曜"));
 });
 test("the weekly-draft notice setting is the owner's alone", () => {
@@ -151,4 +151,23 @@ test("prices keep two decimals and the week's moves are drawn around zero (owner
   assert.equal(signedPercent(3), "+3.0%");
   const screen = read("app/research/weekly/issues.tsx");
   for (const text of ['part.type === "moves"', "<svg", "formatNumber(card.value, card.digits)", "aria-label"]) assert.ok(screen.includes(text), text);
+});
+
+test("one published issue per week: publishing asks before replacing, the archive restores and deletes (owner, Nov 29)", async () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  const once = screen.slice(screen.indexOf("async function publishOnce"), screen.indexOf("async function publishDraft"));
+  assert.match(once, /error !== "weekly-week-published"\) return first;/, "an ordinary publish goes through unchanged");
+  assert.match(once, /window\.confirm\("この週の号は、すでに公開されています。[^"]*アーカイブに残り[^"]*"\)/, "replacing is the owner's explicit choice");
+  assert.match(once, /send\("publish", \{ id, replace: true \}\)/);
+  assert.match(screen, /await publishOnce\(value\.id\)/, "the draft card's 公開 uses the same check");
+  assert.match(screen, /return saved\.ok \? publishOnce\(value\.id\) : saved;/, "and so does the 公開 above the issue");
+  const panel = screen.slice(screen.indexOf("function OwnerPanel"), screen.indexOf("export default function WeeklyIssues"));
+  assert.ok(panel.indexOf("過去の下書き") < panel.indexOf("アーカイブ（{archive.length}件）") && panel.indexOf("アーカイブ（") < panel.indexOf("毎週土曜に下書きを自動で作る"));
+  const line = screen.slice(screen.indexOf("function OldDraft"), screen.indexOf("function OwnerPanel"));
+  for (const text of ['send("restore", { id: draft.id })', "この版に戻す", "見る", "削除"]) assert.ok(line.includes(text), text);
+  const route = read("app/api/research/weekly-issues/route.ts");
+  assert.match(route, /restore: "\/admin\/weekly\/restore"/);
+  const { ownerState } = await import("../app/research/weekly/owner-state.ts");
+  assert.deepEqual(ownerState({ drafts: [], settings: {} }).archive, [], "an older monitor without an archive still loads");
+  assert.deepEqual(ownerState({ drafts: [], archive: [{ id: "x" }], settings: {} }).archive, [{ id: "x" }]);
 });

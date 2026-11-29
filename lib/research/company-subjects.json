@@ -5,7 +5,7 @@
   "ARM": ["Arm", "ARM"], "TSM": ["TSMC", "Taiwan Semiconductor"], "ASML": ["ASML"], "MRVL": ["Marvell"], "ANET": ["Arista"],
   "CRDO": ["Credo"], "CRWV": ["CoreWeave"], "VRT": ["Vertiv"], "GEV": ["GE Vernova", "Vernova"], "DELL": ["Dell"], "PLTR": ["Palantir"],
   "MSFT": ["Microsoft", "Azure", "Copilot", "Xbox", "LinkedIn", "Nadella", "Bing", "Windows", "GitHub", "Activision", "OpenAI"],
-  "BE": ["Bloom Energy"],
+  "BE": ["Bloom Energy", "Bloom"],
   "GOOGL": ["Alphabet", "Google", "Gemini", "YouTube", "Waymo", "DeepMind", "Android", "Pixel", "Chrome", "Pichai", "TPU", "TPUs", "Fitbit", "Gmail", "Wiz"],
   "GOOG": ["Alphabet", "Google", "Gemini", "YouTube", "Waymo", "DeepMind", "Android", "Pixel", "Chrome", "Pichai", "TPU", "TPUs", "Fitbit", "Gmail", "Wiz"],
   "ORCL": ["Oracle", "Larry Ellison"], "AAPL": ["Apple", "iPhone", "iPad", "Tim Cook"], "AMZN": ["Amazon", "AWS", "Alexa"],
