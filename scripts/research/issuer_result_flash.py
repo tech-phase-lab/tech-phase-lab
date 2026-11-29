@@ -420,12 +420,18 @@ def parse_statement(text, cfg):
 
         def equity_ok(i):
             gap = col('cont', i) - (col('pretax', i) - col('tax', i))
+            if not cfg['rows'].get('equity'):  # no equity-method line in this chain (Broadcom)
+                return abs(gap) <= cfg['tol']
             if col('equity', i) is not None:
                 return abs(gap - col('equity', i)) <= cfg['tol']
             return equity_cells is not None and -cfg['tol'] <= gap <= max(equity_cells) + cfg['tol']
-        net_ok = all(None not in (col('pretax', i), col('tax', i), col('cont', i), col('disc', i), col('net', i))
+        # cfg 'disc-optional': a discontinued line with a blank cell (Broadcom FY25 Q4: "— 119 — (273)" over five columns) cannot be
+        # placed; then net income is read only where it equals continuing income (nothing discontinued in that column)
+        def disc(i):
+            return col('disc', i) if col('disc', i) is not None else (Decimal(0) if cfg.get('disc-optional') else None)
+        net_ok = all(None not in (col('pretax', i), col('tax', i), col('cont', i), disc(i), col('net', i))
                      and equity_ok(i)
-                     and abs(col('cont', i) + col('disc', i) - col('net', i)) <= cfg['tol'] for i in (0, ago))
+                     and abs(col('cont', i) + disc(i) - col('net', i)) <= cfg['tol'] for i in (0, ago))
     elif cfg.get('net-chain') == 'additive':  # tax and equity-method activity are printed with their sign: pretax + tax + equity = net income
         optional_equity = 'equity' not in cfg['rows']   # Arm has no equity-method line in this chain
         net_ok = all(None not in (col('pretax', i), col('tax', i), col('net', i)) and (optional_equity or col('equity', i) is not None)
@@ -466,6 +472,24 @@ def first_layout(text, *layouts):
         except ValueError as exc:
             errors.append(exc)
     raise errors[0]
+
+
+def fullest_layout(text, *layouts):
+    """The reading with the most figures among a company's statement layouts (Broadcom: the plain layout reads revenue and operating
+    income from a statement that still carries discontinued operations, the continuing layout also its net income and EPS). The first
+    layout's error is raised when none reads it."""
+    best, errors = None, []
+    for cfg in layouts:
+        try:
+            parsed = parse_statement(text, cfg)
+        except ValueError as exc:
+            errors.append(exc)
+            continue
+        if best is None or len(parsed['facts']) > len(best['facts']):
+            best = parsed
+    if best is None:
+        raise errors[0]
+    return best
 
 
 STATEMENT = {
@@ -598,11 +622,12 @@ STATEMENT = {
                       'net': r'Net income \(loss\)', 'nci': r'Net income \(loss\) attributable to non-controlling interest', 'attrib': r'Net income \(loss\) attributable to CrowdStrike',
                       'eps': r'common stockholders: Basic (?:\$ ' + AMT + r' ){4}Diluted', 'shares': r'common stockholders: Basic ' + (AMT + ' ') * 4 + 'Diluted'}},
     'SNOW': {'identity': 'snowflake', 'heading': 'Condensed Consolidated Statements of Operations(in thousands', 'units': 'in thousands', 'scale': Decimal('0.001'),
-             'tol': Decimal(1), 'columns': 4, 'year-ago': 1, 'growth': r'Revenue of \$[\d.]+ billion in the (?:first|second|third|fourth) quarter, representing (\d+)% year-over-year growth',
+             'tol': Decimal(1), 'columns': 4, 'year-ago': 1, 'growth': r'Revenue (?:of \$[\d.]+ billion in the (?:first|second|third|fourth) quarter|for the quarter was \$[\d.]+ billion), representing (\d+)% year-over-year growth',
              'period-re': r'Financial Results for the (First|Second|Third|Fourth) Quarter of Fiscal (20\d\d)', 'period': lambda q, y: f'Q{q} FY{y}',
              'rows': {'revenue': 'Revenue', 'cost': 'Cost of revenue', 'gross': 'Gross profit', 'opex': 'Total operating expenses', 'operating': 'Operating loss',
                       'pretax': 'Loss before income taxes', 'tax': 'Provision for income taxes', 'net': 'Net loss',
-                      'nci': 'Less: net income attributable to noncontrolling interest', 'attrib': r'Net loss attributable to Snowflake Inc\.',
+                      # Q3 FY26 (Dec 3, 2025): "net income (loss) attributable to noncontrolling interest" (a loss in one column)
+                      'nci': r'Less: net income(?: \(loss\))? attributable to noncontrolling interest', 'attrib': r'Net loss attributable to Snowflake Inc\.',
                       'eps': r'Net loss per share attributable to Snowflake Inc\. common stockholders—basic and diluted',
                       'shares': r'Weighted-average shares used in computing net loss per share attributable to Snowflake Inc\. common stockholders—basic and diluted'}},
     'CRM': {'identity': 'salesforce', 'heading': 'Condensed Consolidated Statements of Operations(in millions', 'end': 'Amounts include amortization', 'units': 'in millions', 'scale': Decimal(1), 'tol': Decimal(1),
@@ -614,7 +639,7 @@ STATEMENT = {
     'ADBE': {'identity': 'adobe', 'heading': 'Condensed Consolidated Statements of Income (In millions', 'end': 'Condensed Consolidated Balance Sheets', 'units': 'in millions',
              'scale': Decimal(1), 'tol': Decimal(1), 'columns': 4, 'year-ago': 1,
              'growth': r'record revenue of \$[\d.]+ billion in its (?:first|second|third|fourth) quarter of FY\d{4}, which represents (\d+)% year-over-year growth',
-             'period-re': r'reported financial results for its (first|second|third|fourth) quarter FY(20\d\d)', 'period': lambda q, y: f'Q{q} FY{y}',
+             'period-re': r'reported financial results for its (first|second|third|fourth) quarter (?:and )?FY(20\d\d)', 'period': lambda q, y: f'Q{q} FY{y}',
              'rows': {'revenue': 'Total revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
                       'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': 'Provision for income taxes', 'net': 'Net income',
                       'eps': 'Diluted net income per share', 'shares': 'Shares used to compute diluted net income per share'}},
@@ -680,16 +705,21 @@ STATEMENT = {
              'tol': Decimal('0.15'), 'columns': 5, 'year-ago': 2, 'growth': r'grew by (\d+)% year-on-year', 'period': lambda q, y: f'Q{q} FY{y}',
              'rows': {'revenue': 'Net revenue', 'cost': 'Cost of goods sold', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
                       # Q1 FY27 (May 27): "Provision (benefit) for income taxes"; a first quarter prints three columns
-                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': r'Provision(?: \(benefit\))? for income taxes',
-                      'net': 'Net income', 'eps': 'Net income per share — diluted',
-                      'shares': r'preferred stock assuming conversion: Basic ' + AMT + ' (?:' + AMT + ' ){2,4}Diluted'}},
+                      # Q3 FY26 (Dec 2, 2025): "(loss)" in every label (a loss in the year-earlier column) and "Weighted-average shares: Basic"
+                      'operating': r'Operating income(?: \(loss\))?', 'pretax': r'Income(?: \(loss\))? before income taxes',
+                      'tax': r'Provision(?: \(benefit\))? for income taxes',
+                      'net': r'Net income(?: \(loss\))?', 'eps': r'Net income(?: \(loss\))? per share — diluted',
+                      'shares': r'(?:preferred stock assuming conversion|Weighted-average shares): Basic ' + AMT + ' (?:' + AMT + ' ){2,4}Diluted'}},
     'CRDO': {'identity': 'credo', 'heading': 'Condensed Consolidated Statements of Operations', 'units': 'in thousands', 'scale': Decimal('0.001'),
              'tol': Decimal(1), 'columns': 3, 'year-ago': 2, 'growth': r'quarter over quarter and (\d+(?:\.\d+)?)% year over year', 'period': lambda q, y: f'Q{q} FY{y}',
-             'rows': {'revenue': 'Revenue', 'cost': 'Cost of revenue', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
+             # Q2 FY26 (Dec 1, 2025): revenue split into product and IP lines under 'Total revenue', '(loss)' labels for the loss in the
+             # year-earlier column and 'Provision for income taxes'
+             'rows': {'revenue': '(?:Total r|R)evenue', 'cost': 'Cost of revenue', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
                       # Q4 FY26 (Jun 1): "Provision (benefits) for income taxes" and the fiscal-year columns (five values per row)
-                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': r'Provision \(benefits?\) for income taxes',
-                      'net': 'Net income', 'eps': r'Net income per share: Basic \$ [\d.]+ (?:\$ [\d.]+ ){2,4}Diluted',
-                      'shares': r'computing net income per share: Basic ' + AMT + ' ' + AMT + ' ' + AMT + ' (?:' + AMT + ' ){0,2}Diluted'}},
+                      'operating': r'Operating income(?: \(loss\))?', 'pretax': r'Income(?: \(loss\))? before income taxes',
+                      'tax': r'Provision (?:\(benefits?\) )?for income taxes', 'net': r'Net income(?: \(loss\))?',
+                      'eps': r'Net income(?: \(loss\))? per share: Basic \$ \(?[\d.]+\)? (?:\$ \(?[\d.]+\)? ){2,4}Diluted',
+                      'shares': r'computing net income(?: \(loss\))? per share: Basic ' + AMT + ' ' + AMT + ' ' + AMT + ' (?:' + AMT + ' ){0,2}Diluted'}},
     'AVGO': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
              'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
              'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion',
@@ -697,6 +727,19 @@ STATEMENT = {
                       'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': 'Provision for income taxes',
                       'net': 'Net income', 'eps': r'Net income per share: Basic \$ [\d.]+ (?:\$ [\d.]+ ){4}Diluted',
                       'shares': r'per share calculations: Basic ' + AMT + ' (?:' + AMT + ' ){4}Diluted'}},
+    # Broadcom's statement while a column still carries discontinued operations (FY25 Q4, Dec 11, 2025: continuing-operations labels,
+    # "Provision for (benefit from) income taxes" and per-share lines split into continuing / discontinued). The fiscal-year columns of
+    # the FY26 Q4 release still include FY25's discontinued line, so this layout is tried when the plain one does not read.
+    'AVGO-CONT': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
+                  'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
+                  'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion', 'net-chain': 'continuing', 'disc-optional': True,
+                  'rows': {'revenue': 'Net revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross margin', 'opex': 'Total operating expenses',
+                           'operating': 'Operating income', 'pretax': 'Income from continuing operations before income taxes',
+                           'tax': r'Provision for (?:\(benefit from\) )?income taxes', 'cont': 'Income from continuing operations',
+                           'disc': r'Income \(loss\) from discontinued operations, net of income taxes', 'net': 'Net income',
+                           'eps': r'Diluted income per share: Income per share from continuing operations (?:\$ ' + AMT + ' ){5}'
+                                  r'Income \(loss\) per share from discontinued operations (?:' + AMT + ' ){1,5}Net income per share',
+                           'shares': r'per share calculations: Basic ' + AMT + ' (?:' + AMT + ' ){4}Diluted'}},
     'ANET': {'identity': 'arista', 'heading': 'Condensed Consolidated Income Statements', 'units': 'in millions', 'scale': Decimal(1),
              'tol': Decimal('0.15'), 'columns': 4, 'year-ago': 1, 'growth': r'(?:growing|and an increase of) (\d+(?:\.\d+)?)%(?! compared)',  # Q2 2026: '..., and an increase of 37.7% from the second quarter of 2025'
              'period-re': r'Reports (First|Second|Third|Fourth) Quarter (20\d\d) Financial Results', 'period': lambda q, y: f'Q{q} {y}',
@@ -789,6 +832,9 @@ def parse_oracle(text, url=None):
         if (abs(net[0] - Decimal(preferred[0].replace(',', '')) - income[0]) <= Decimal(1) and diluted[0] > 0 and diluted[1] > 0
                 and all(abs(income[i] / diluted[i] - reported[i]) <= Decimal('0.015') + reported[i] * Decimal('0.02') for i in (0, 1))):
             facts.append(('eps', per_share(reported[0]), per_share(reported[1])))
+            # Owner, Nov 29: the net income shown is the line available to common shareholders (after preferred dividends), as for
+            # Alphabet, so this parser and the generic exhibit reader always give the same figure
+            facts = [('net-income', money_millions(income[0]), money_millions(income[1])) if f[0] == 'net-income' else f for f in facts]
     order = {k: i for i, k in enumerate(ORDER)}
     facts.sort(key=lambda f: order[f[0]])
     return {'period': f'Q{quarter} FY{fiscal_year}', 'facts': facts}
@@ -1043,7 +1089,10 @@ def parse_micron(text, url=None):
     block = t[start:start + 2400]
     if 'in millions' not in block[:200].lower():
         raise ValueError('units-unrecognized')
-    row = lambda label, n=5: statement_row(block, label, n)
+    # A first fiscal quarter prints three columns (this quarter, previous quarter, a year earlier) and no year to date (Q1 FY26,
+    # Dec 17, 2025); every later quarter adds the six-month, nine-month or fiscal-year columns.
+    columns = 5 if re.search(r'(?i)\b(?:six|nine|twelve) months ended|\byears? ended|\bfiscal year', block[:400]) else 3
+    row = lambda label, n=columns: statement_row(block, label, n)
     revenue, cost, gross, op, net = row('Revenue'), row('Cost of goods sold'), row('Gross margin'), row('Operating income'), row('Net income')
     if not revenue or revenue[0] <= 0 or revenue[2] <= 0:
         raise ValueError('revenue-row-unrecognized')
@@ -1058,8 +1107,8 @@ def parse_micron(text, url=None):
     if gross and cost and all(abs(revenue[i] - cost[i] - gross[i]) <= 1 for i in (0, 2)) and op and all(expenses) \
             and all(abs(gross[i] - sum(e[i] for e in expenses) - op[i]) <= 1 for i in (0, 2)):
         metrics['operating-income'] = (op[0], op[2])
-    eps = statement_row(block, r'Earnings per share Basic (?:\$ [\d.]+ ){5}Diluted', 5)
-    shares = statement_row(block, r'Number of shares used in per share calculations Basic [\d,]+ (?:[\d,]+ ){4}Diluted', 5)
+    eps = statement_row(block, r'Earnings per share Basic (?:\$ [\d.]+ ){%d}Diluted' % columns, columns)
+    shares = statement_row(block, r'Number of shares used in per share calculations Basic [\d,]+ (?:[\d,]+ ){%d}Diluted' % (columns - 1), columns)
     facts = []
     net_ok = bool(net and eps and shares and all(shares[i] > 0 and abs(net[i] / shares[i] - eps[i]) <= Decimal('0.015') + abs(eps[i]) * Decimal('0.02') for i in (0, 2)))
     stated_net = re.findall(r'(?<![-\w])GAAP net income of \$(\d+(?:\.\d+)?) billion, or \$(\d+(?:\.\d+)?) per diluted share', t[:3000])
@@ -1938,7 +1987,7 @@ PROFILES = {
              'marker': STATEMENT['MRVL']['heading']},
     'CRDO': {'publisher': 'Credo IR (SEC 8-K)', 'parse': lambda t, u=None: parse_statement(t, STATEMENT['CRDO']),
              'marker': STATEMENT['CRDO']['heading']},
-    'AVGO': {'publisher': 'Broadcom IR (SEC 8-K)', 'parse': lambda t, u=None: parse_statement(t, STATEMENT['AVGO']),
+    'AVGO': {'publisher': 'Broadcom IR (SEC 8-K)', 'parse': lambda t, u=None: fullest_layout(t, STATEMENT['AVGO'], STATEMENT['AVGO-CONT']),
              'marker': STATEMENT['AVGO']['heading']},
     'QCOM': {'publisher': 'Qualcomm IR (SEC 8-K)', 'parse': parse_qualcomm,
              'marker': 'GAAP Non-GAAP (in millions, except per share data and percentages)'},
@@ -2167,6 +2216,12 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
                 result_fallback.replace_with_flash(db, ticker, observed)  # the parser's figures always win over the fallback
             except Exception:
                 print('issuer-result-fallback-replace-unavailable', flush=True)
+            try:
+                import generic_results  # imported here: it imports this module
+                with db:
+                    generic_results.replace_with_flash(db, ticker, key, observed)  # ... and over the generic exhibit reader
+            except Exception:
+                print('issuer-result-generic-replace-unavailable', flush=True)
     return changed
 
 
@@ -2251,5 +2306,10 @@ def diagnostics(db):
     if not waiting:  # after a restart the in-memory outcome is gone; the stored one still says why
         waiting = [{'ticker': a['ticker'], 'state': a['state'], 'reason': a['reason'], 'at': a['changedAt']}
                    for a in persisted['attempts'] if a['state'] != 'published'][:10]
+    try:
+        import generic_results
+        generic = generic_results.diagnostics(db)
+    except Exception:  # noqa: BLE001 - /health never fails on this
+        generic = {'readings': [], 'error': 'unavailable'}
     return {'status': 'running', 'published': stored, 'latest': latest, 'waiting': waiting,
-            'attempts': persisted['attempts'], 'fallbacks': persisted['fallbacks'], 'gaps': persisted.get('gaps', [])}
+            'attempts': persisted['attempts'], 'fallbacks': persisted['fallbacks'], 'gaps': persisted.get('gaps', []), 'generic': generic}

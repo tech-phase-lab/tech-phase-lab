@@ -1,0 +1,39 @@
+{
+ "MRVL": {
+  "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000193/q326_8kx1112025ex-991.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000193/mrvl-20251202.htm",
+  "accepted": "2025-12-02T21:11:39+00:00",
+  "form": "8-K"
+ },
+ "SNOW": {
+  "url": "https://www.sec.gov/Archives/edgar/data/1640147/000164014725000207/fy2026q3earnings.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/1640147/000164014725000207/snow-20251203.htm",
+  "accepted": "2025-12-03T21:06:11+00:00",
+  "form": "8-K"
+ },
+ "AVGO": {
+  "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000116/avgo-11022025x8kxex99.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000116/avgo-20251211.htm",
+  "accepted": "2025-12-11T21:17:37+00:00",
+  "form": "8-K"
+ },
+ "ADBE": {
+  "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634325000135/adbeex991q425.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/796343/000079634325000135/adbe-20251210.htm",
+  "accepted": "2025-12-10T21:05:55+00:00",
+  "form": "8-K"
+ },
+ "MU": {
+  "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000044/a2026q1ex991-pressrelease.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000044/mu-20251217.htm",
+  "accepted": "2025-12-17T21:03:26+00:00",
+  "form": "8-K"
+ },
+ "CRDO": {
+  "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828025054428/credoq22026ex-991.htm",
+  "primary": "https://www.sec.gov/Archives/edgar/data/1807794/000162828025054428/crdo-20251201.htm",
+  "accepted": "2025-12-01T21:07:48+00:00",
+  "form": "8-K",
+  "items": "9.01"
+ }
+}

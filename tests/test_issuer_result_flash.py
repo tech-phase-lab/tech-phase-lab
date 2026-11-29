@@ -327,7 +327,8 @@ class Parsers(unittest.TestCase):
         text=fixture('oracle-results-q1fy27.txt')
         parsed=flash.PROFILES['ORCL']['parse'](text)
         self.assertEqual(parsed['period'],'Q1 FY2027')
-        self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],[('revenue','$19.345B','$14.926B'),('eps','$1.56','$1.01'),('net-income','$4.76B','$2.927B'),('operating-income','$6.728B','$4.277B')])
+        self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],[('revenue','$19.345B','$14.926B'),('eps','$1.56','$1.01'),('net-income','$4.679B','$2.927B'),('operating-income','$6.728B','$4.277B')])
+        # owner, Nov 29: net income available to common shareholders (after $81M preferred dividends), as for Alphabet
         keys=lambda x:[f[0] for f in flash.PROFILES['ORCL']['parse'](x)['facts']]
         with self.assertRaises(ValueError): flash.PROFILES['ORCL']['parse'](text.replace('Total revenues 19,345','Total revenues 21,345'))
         with self.assertRaises(ValueError): flash.PROFILES['ORCL']['parse'](text.replace('Total Revenues up 30%','Total Revenues up 40%'))

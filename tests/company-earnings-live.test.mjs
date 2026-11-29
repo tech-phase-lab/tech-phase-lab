@@ -61,6 +61,8 @@ test('accuracy: anything not read from the release table, or read uncertainly, i
  assert.equal(held({...NVDA,researchId:'ir-announce-1',facts:[]}).hold,'not-issuer-table');
  assert.equal(held({...NVDA,researchId:'ir-fallback-1',method:'deep-analysis-verified-figures'}).hold,'not-issuer-table','figures read back from a model-written article');
  assert.equal(held({...NVDA,method:'issuer-highlight-sentences'}).hold,'not-issuer-table');
+ // the generic SEC table reader (generic_results.py) reads the filing's own statement: shown like the company parser's figures
+ assert.equal(held({...NVDA,method:'generic-sec-table'}).hold,null);
  assert.equal(held({...NVDA,period:'third quarter'}).hold,'period-unreadable');
  assert.equal(held({...NVDA,url:'https://example.com/nvda.htm'}).hold,'source-host');
  assert.equal(held({...NVDA,url:'http://www.sec.gov/x.htm'}).hold,'source-host');
