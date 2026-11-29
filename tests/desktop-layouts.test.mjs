@@ -16,19 +16,27 @@ test("header: 「ログイン」 right of JA/EN when signed out, the account ini
   assert.match(header, /if \(signedIn === true\) return <AccountInitial ja=\{ja\} \/>;/);
   assert.match(header, /<Link href="\/research\/account" className=\{styles\.signIn\}>\{ja \? "ログイン" : "Sign in"\}<\/Link>/);
   assert.match(header, /className=\{styles\.accountIcon\} aria-label=\{ja \? "マイアカウント" : "My account"\}/);
-  assert.match(read("app/research/site-header.module.css"), /\.signIn \{ display:inline-flex;[^}]*background:#3fdcb0;/);
+  const css = read("app/research/site-header.module.css");
+  assert.match(css, /\.signIn \{ display:inline-flex;[^}]*background:#3fdcb0;/);
+  // menu-account-1129 (correction): a phone's header gets no button and no icon; signed in, an 18px initial over the menu button's corner.
+  assert.match(css, /@media \(max-width:760px\) \{ \.signIn, \.accountIcon \{ display:none; \} \}/);
+  assert.match(css, /\.menuInitial \{ position:absolute; right:-5px; bottom:-4px;[^}]*width:18px; height:18px;[^}]*font-size:9\.5px; font-weight:800;[^}]*box-shadow:0 0 0 2px #0d1218;/);
+  assert.match(css, /\.menuInitial\[data-gold\] \{ background:linear-gradient\(135deg,#f3d98b,#c9a14e\); color:#1a1305; \}/);
+  assert.match(css, /@media \(min-width:761px\) \{ \.menuInitial \{ display:none; \} \}/);
+  assert.match(header, /\{signedIn === true && <MenuInitial gold=\{member\} \/>\}\n        <\/button>/);
+  assert.match(css, /\.sheet \.cardFree \+ \.grp \{ margin-top:var\(--free-card-gap, 18px\); \}/);
 });
 
 test("watchlist: the signed-out note (shorter second line on a phone), the PC table, 「押すと」 on a PC", () => {
   const list = read("app/research/watchlist/watchlist.tsx");
   assert.match(list, /\{signedIn === false && <p className=\{styles\.deviceNote\}><span>\{t\("今はこの端末にだけ保存されています。", "Saved on this device only\."\)\}<\/span>/);
   assert.match(list, /t\("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in \(top right\) to keep it and see it on your other devices\."\)/);
-  assert.match(list, /t\("右上の「ログイン」から、ほかの端末でも見られます。"/);
+  assert.match(list, /t\("メニュー下の「アカウント」からログインすると、ほかの端末でも見られます。", "Sign in from Account at the bottom of the menu to see it on your other devices\."\)/);
   for (const head of ["銘柄", "1日の動き", "株価", "前日比", "時間外", "時価総額"]) assert.ok(list.includes(`t("${head}"`), head);
   assert.match(list, /<CapCell ticker=\{ticker\} className=\{styles\.pcCap\} \/>/);
   const css = after(read("app/research/watchlist/watchlist.module.css"), "@media (min-width:1024px)");
   assert.match(css, /\.tableHead, \.page \.rowMain \{ display:grid;grid-template-columns:30px minmax\(160px,1\.5fr\) 180px repeat\(4,minmax\(84px,1fr\)\);/);
-  assert.match(css, /\.notePc \{ display:inline; \}\n  \.notePhone \{ display:none; \}/);
+  assert.match(read("app/research/watchlist/watchlist.module.css"), /@media \(min-width:761px\) \{ \.notePc \{ display:inline; \} \.notePhone \{ display:none; \} \}/);
   assert.match(read("app/research/watchlist/empty-watchlist.tsx"), /`押すと、\$\{listName\}に追加されます`/);
   // Phones never ask for the market-cap column.
   assert.match(read("app/research/watchlist/desktop-table.tsx"), /const QUERY = "\(min-width:1024px\)";/);

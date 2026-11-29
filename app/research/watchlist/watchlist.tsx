@@ -165,7 +165,7 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
       {/* Signed out (owner, Nov 29): where the list is kept, and that 「ログイン」 at the top right keeps it. No button here (the header has it). */}
       {signedIn === false && <p className={styles.deviceNote}><span>{t("今はこの端末にだけ保存されています。", "Saved on this device only.")}</span>
         <span className={styles.notePc}>{t("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span>
-        <span className={styles.notePhone}>{t("右上の「ログイン」から、ほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span></p>}
+        <span className={styles.notePhone}>{t("メニュー下の「アカウント」からログインすると、ほかの端末でも見られます。", "Sign in from Account at the bottom of the menu to see it on your other devices.")}</span></p>}
       {listAction && <form className={styles.listForm} onSubmit={event => {
         event.preventDefault();
         const name = listName.trim(); if (!name || Array.from(name).length > LIST_NAME_LIMIT) return;

@@ -106,13 +106,13 @@
 /* Signed out (owner, Nov 29): two lines in a pale mint frame under the heading. The second line is shorter on a phone. */
 .deviceNote { display:flex;flex-direction:column;gap:2px;margin:-4px 0 0;padding:10px 14px;border:1px solid #2f5a4c;border-radius:12px;background:#0f1d1a;color:#d4e4dd;font-size:12.5px;line-height:1.6; }
 .notePc { display:none; }
+/* The PC line names the header's 「ログイン」, which shows from 761px (the phone header has none). */
+@media (min-width:761px) { .notePc { display:inline; } .notePhone { display:none; } }
 .tableHead, .pcPrice, .pcRate, .pcExt, .pcCap { display:none; }
 
 /* PC (1024px and wider; owner's sample 1, Nov 29): the heading, search and list picker on one line, and the list as a table across the width:
    stock / 1-day move / price / change / extended hours / market cap, numbers right-aligned. Phones keep the rows above. */
 @media (min-width:1024px) {
-  .notePc { display:inline; }
-  .notePhone { display:none; }
   .page { max-width:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:16px;row-gap:14px;align-items:center; }
   .page > * { grid-column:1 / -1; }
   .heading { display:contents; }

@@ -385,13 +385,11 @@
   .signIn { min-height:36px; padding:0 16px; border-radius:10px; font-size:13px; }
   .accountIcon { width:36px; height:36px; font-size:14px; }
 }
-/* A phone with 「ログイン」 added: the tools close up a little so the brand's two lines still show whole (360px and up). */
-@media (max-width:420px) {
-  .header:has(.signIn) { gap:6px; padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
-  .header:has(.signIn) .tools { gap:3px; }
-  .header:has(.signIn) .name { letter-spacing:.06em; }
-  .header:has(.signIn) .sub { letter-spacing:.06em; }
-  .header:has(.signIn) .lang button { padding:3px 5px; }
-  .signIn { padding:0 8px; font-size:11.5px; }
-}
-@media (max-width:360px) { .signIn { padding:0 6px; font-size:11px; } .header:has(.signIn) .name { font-size:12px; } .header:has(.signIn) .lang button { padding:3px 4px; } .header:has(.signIn) { gap:4px; } }
+/* A phone's header has no sign-in button or account icon (owner, menu-account-1129): signed in, a small initial sits on the menu button. */
+@media (max-width:760px) { .signIn, .accountIcon { display:none; } }
+.menuBtn { position:relative; }
+.menuInitial { position:absolute; right:-5px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#2fbf8f; color:#fff; font-size:9.5px; font-weight:800; line-height:1; box-shadow:0 0 0 2px #0d1218; pointer-events:none; }
+.menuInitial[data-gold] { background:linear-gradient(135deg,#f3d98b,#c9a14e); color:#1a1305; }
+@media (min-width:761px) { .menuInitial { display:none; } }
+/* FREE menu: 18px between the gold 「PROで、もっと深く」 card and the 「PRO機能体験」 row (owner, menu-account-1129). */
+.sheet .cardFree + .grp { margin-top:var(--free-card-gap, 18px); }

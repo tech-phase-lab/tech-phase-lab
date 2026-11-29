@@ -63,6 +63,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   const menuMember = member || (!settled && hint !== "");
   const menuOwner = ownerAccount || (!settled && hint === "owner");
   const pro = useProIntroduction();
+  const signedIn = useIdentitySignedIn();
   const [menu, setMenu] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
@@ -127,6 +128,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           : <button type="button" className={styles.pro} aria-label={ja ? "PROを見る" : "Explore PRO"} aria-expanded={pro.open} onClick={() => pro.toggle()}>PRO</button>}
         <button type="button" className={`${styles.ico} ${styles.menuBtn}`} aria-label={ja ? "メニュー" : "Menu"} aria-expanded={menu} aria-controls="site-menu" onClick={() => { if (!menu) window.dispatchEvent(new Event("tech-phase:menu-open")); setMenu(value => !value); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          {signedIn === true && <MenuInitial gold={member} />}
         </button>
       </div>
     </header>
@@ -135,19 +137,30 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   </>;
 }
 
-/** The sign-in entry (owner, Nov 29): signed out, a filled 「ログイン」 button to the sign-in screen, right of JA/EN; signed in, a round
- * account icon with the name's first letter, to My account. While the identity SDK is still loading the place is kept, empty. */
+/** The sign-in entry on a PC (owner, Nov 29, pc-login-1129): signed out, a filled 「ログイン」 button to the sign-in screen, right of JA/EN;
+ * signed in, a round account icon with the name's first letter, to My account. While the identity SDK is still loading the place is kept, empty.
+ * A phone's header has neither (menu-account-1129): only the small initial on the menu button once signed in (MenuInitial). */
 function SignInEntry({ ja }: { ja: boolean }) {
   const signedIn = useIdentitySignedIn();
   if (signedIn === true) return <AccountInitial ja={ja} />;
   if (signedIn === null) return <span className={`${styles.signIn} ${styles.signInWait}`} aria-hidden="true">{ja ? "ログイン" : "Sign in"}</span>;
   return <Link href="/research/account" className={styles.signIn}>{ja ? "ログイン" : "Sign in"}</Link>;
 }
-/** Rendered only when the identity SDK says someone is signed in, so its provider is always present here. */
-function AccountInitial({ ja }: { ja: boolean }) {
+/** The signed-in name's first letter (display name, else the e-mail address); rendered only when the identity SDK says someone is signed in,
+ * so its provider is always present. An avatar picked from the presets does not change it. */
+function useInitial() {
   const { user } = useUser();
   const name = user?.fullName || user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "";
-  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "";
+  return Array.from(name.trim())[0]?.toUpperCase() ?? "";
+}
+/** Phone, signed in (owner, menu-account-1129): an 18px circle with the initial over the menu button's lower right corner — mint for FREE,
+ * the header's gold for PRO. The button still just opens the menu. */
+function MenuInitial({ gold }: { gold: boolean }) {
+  const initial = useInitial();
+  return initial ? <span className={styles.menuInitial} data-gold={gold || undefined} aria-hidden="true">{initial}</span> : null;
+}
+function AccountInitial({ ja }: { ja: boolean }) {
+  const initial = useInitial();
   return <Link href="/research/account" className={styles.accountIcon} aria-label={ja ? "マイアカウント" : "My account"}>{initial || <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>}</Link>;
 }
 
