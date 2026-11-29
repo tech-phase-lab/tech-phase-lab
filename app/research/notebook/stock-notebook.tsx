@@ -26,6 +26,8 @@ const dayKey = (value: string, lang: Language) => displayDayKey(value, lang);
 const dayHeading = (value: string, lang: Language) =>
   `${formatDisplay(value, lang, { month: "numeric", day: "numeric" }, "en-US")} ${formatDisplay(value, lang, { weekday: "short" })}`;
 const clock = (value: string, lang: Language) => displayClock(value, lang);
+/** On a computer each entry is one line with its date and time on the left (owner pack pc-3pages-1129, section 3). */
+const monthDay = (value: string, lang: Language) => formatDisplay(value, lang, { month: "numeric", day: "numeric" }, "en-US");
 
 /** The entries of the notebook, newest first. News from investment firms buying or selling shares are folded into one line per day. */
 export function notebookEntries(notebook: Notebook, lang: Language): Entry[] {
@@ -92,7 +94,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
     {state === "failed" && <p role="alert" className={styles.note}>{t("ニュースと決算を取得できませんでした。しばらくしてからもう一度お試しください。", "News and earnings could not be loaded. Please try again shortly.")}</p>}
     {notebook && <>
       <div className={styles.chips} role="group" aria-label={t("種類で絞り込み", "Filter")}>
-        {chips.map(chip => <button type="button" key={chip.key} aria-pressed={filter === chip.key} className={filter === chip.key ? styles.on : ""} onClick={() => setFilter(chip.key)}>{chip.label}<small>{chip.count}</small></button>)}
+        {chips.map(chip => <button type="button" key={chip.key} aria-pressed={filter === chip.key} data-chip={chip.key} className={filter === chip.key ? styles.on : ""} onClick={() => setFilter(chip.key)}>{chip.label}<small>{chip.count}</small></button>)}
       </div>
       {full ? <div className={styles.details}>
         {days.map(day => <section key={day} className={styles.day}>
@@ -111,7 +113,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
             const kind: Kind = entry.kind;
             const change = entry.kind === "targets" && entry.previous > 0 ? (entry.latest / entry.previous - 1) * 100 : null;
             return <li key={entry.id} className={styles.entry} data-kind={kind}>
-              <div className={styles.entryTop}><i className={styles.dot} aria-hidden="true" /><b>{entry.ticker}</b><span className={styles.tag}>{label(kind)}</span><time dateTime={entry.at}>{clock(entry.at, lang)}</time></div>
+              <div className={styles.entryTop}><i className={styles.dot} aria-hidden="true" /><b>{entry.ticker}</b><span className={styles.tag}>{label(kind)}</span><time dateTime={entry.at}><span className={styles.deskDate}>{monthDay(entry.at, lang)} </span>{clock(entry.at, lang)}</time></div>
               {entry.kind === "targets" ? <>
                 <p>{entry.firm}</p>
                 <div className={styles.facts}><span>{usd(entry.previous)} → {usd(entry.latest)}</span>{change !== null && <span className={change >= 0 ? styles.rise : styles.fall}>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change).toFixed(1)}%</span>}</div>

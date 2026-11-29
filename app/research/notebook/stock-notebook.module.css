@@ -36,3 +36,28 @@
 .lock b { margin-right:8px; padding:2px 9px; border-radius:999px; background:#d9b56a; color:#1a1405; font-size:10.5px; letter-spacing:.1em; }
 .lock a { color:#e6cf9a; text-decoration:underline; text-underline-offset:3px; }
 .fine { margin:14px 2px 0; font-size:10.5px; color:#5d6c80; line-height:1.7; }
+
+/* Computers, 1024px and wider (owner pack pc-3pages-1129, section 3): the filters read すべて・ニュース・決算・目標株価, then one entry per line,
+ * newest first: the date and time on the left; the ticker, the kind and the whole headline on the right (never cut with 「…」). Phones
+ * keep the day headings and the ruled paper above. */
+.deskDate { display:none; }
+@media (min-width:1024px) {
+  .notebook { margin:0; }
+  .chips { padding-bottom:10px; border-bottom:1px solid rgba(140,170,190,.1); }
+  .chips button[data-chip=all] { order:1; }
+  .chips button[data-chip=news] { order:2; }
+  .chips button[data-chip=earnings] { order:3; }
+  .chips button[data-chip=targets] { order:4; }
+  .details { padding:0; border:0; border-radius:0; background:none; }
+  .details::before { display:none; }
+  .day h3 { display:none; }
+  .entry { display:grid; grid-template-columns:104px auto auto minmax(0,1fr); column-gap:10px; row-gap:4px; align-items:center; padding:14px 0; }
+  .entryTop { display:contents; }
+  .dot { display:none; }
+  .entryTop time { grid-column:1; grid-row:1 / span 3; align-self:start; margin:2px 0 0; font-size:11.5px; color:#8697ab; }
+  .deskDate { display:inline; }
+  .entryTop b { grid-column:2; grid-row:1; }
+  .tag { grid-column:3; grid-row:1; justify-self:start; }
+  .entry p, .entry .facts { grid-column:2 / -1; margin:0; }
+  .fold { padding:10px 0 10px 114px; }
+}
