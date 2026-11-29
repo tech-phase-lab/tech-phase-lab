@@ -42,6 +42,17 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now, c
     },
     async cancel(userId, id) {
       const row = await store.get(userId,id);
+      if (row?.kind === 'card') {
+        // Card contract: stop scheduling at once (no PayPal call needed for that), keep access until the paid period
+        // ends, then delete the saved card at PayPal. If that fails, the renewal job deletes it on its next run.
+        const before = cards && await cards.stop(userId,id,now());
+        if (!before) throw Error('SUBSCRIPTION_NOT_FOUND');
+        if (before.vault_id) {
+          try { await paypal.deletePaymentToken(before.vault_id); await cards.tokenGone(before.vault_id,'MEMBER_CANCELLED',now()); }
+          catch { /* token_delete_pending stays set */ }
+        }
+        return { status: 'cancelled' };
+      }
       if (!row?.paypal_id) throw Error('SUBSCRIPTION_NOT_FOUND');
       const remote = await paypal.get(row.paypal_id);
       if (remote.id !== row.paypal_id || remote.custom_id !== row.id) throw Error('SUBSCRIPTION_MISMATCH');

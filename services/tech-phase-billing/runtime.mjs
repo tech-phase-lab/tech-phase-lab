@@ -6,9 +6,10 @@ import { billingStore } from './store.mjs';
 import { checkoutService } from './checkout.mjs';
 import { reconciliationService } from './settlement.mjs';
 import { webhookService } from './webhook.mjs';
-import { accountContract } from './account-view.mjs';
 import { cardStore } from './card-store.mjs';
-import { cardCheckoutService, cardSalesEnabled, cardCurrencies, contractReconciler } from './card-checkout.mjs';
+import { cardCheckoutService, cardSalesEnabled, cardCurrencies, cardNotificationsEnabled, contractReconciler } from './card-checkout.mjs';
+import { cardWebhook } from './card-webhook.mjs';
+import { accountContract } from './account-view.mjs';
 export function billingRuntime(env,ownerId) {
   let cached,pool;
   return {
@@ -19,7 +20,8 @@ export function billingRuntime(env,ownerId) {
       const store=billingStore(pool),paypal=createPaypal(config);
       const reconciliation=reconciliationService({store,paypal,plans:config.plans});
       const cards=cardStore(pool),card=cardCheckoutService({store,cards,paypal,termsVersion:'sandbox-v1',enabled:()=>cardSalesEnabled(env),currencies:()=>cardCurrencies(env)});
-      cached={accountContract:userId=>accountContract({store,paypal,plans:config.plans},userId),store,reconciliation,cards,card,reconcile:contractReconciler({store,reconciliation,card}),checkout:checkoutService({store,paypal,cards,termsVersion:'sandbox-v1'}),webhook:webhookService({store,paypal,reconciliation,ownerId,allowedUser:userId=>sandboxMemberAllowed(env,ownerId,userId)})};
+      cached={accountContract:userId=>accountContract({store,paypal,plans:config.plans,cards},userId),store,reconciliation,cards,card,reconcile:contractReconciler({store,reconciliation,card}),checkout:checkoutService({store,paypal,cards,termsVersion:'sandbox-v1'}),webhook:webhookService({store,paypal,reconciliation,ownerId,cards,allowedUser:userId=>sandboxMemberAllowed(env,ownerId,userId),
+        card:cardNotificationsEnabled(env)?cardWebhook({store,cards,paypal,allowedUser:userId=>sandboxMemberAllowed(env,ownerId,userId)}):null})};
       return cached;
     },
     async close(){await pool?.end();}
