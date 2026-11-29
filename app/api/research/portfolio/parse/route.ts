@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { getMembership } from "@/lib/membership/server";
+import { proPageAllowed } from "@/lib/membership/pro-access";
 import { readHoldings, decodeImage, visionConfigured } from "@/lib/portfolio/vision";
 import { takeRead } from "@/lib/portfolio/limit";
 import { reconcile } from "@/lib/portfolio/parse";
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
   const { userId } = await auth();
   if (!userId) return json({ error: "sign-in" }, 401);
   // PRO members only (the owner counts as PRO): the reading costs money and the feature is part of PRO.
-  if ((await getMembership()).plan !== "pro") return json({ error: "pro-only" }, 403);
+  if (!proPageAllowed(await getMembership())) return json({ error: "pro-only" }, 403);
   if (!visionConfigured()) return json({ error: "not-configured" }, 503);
   let image;
   try { image = decodeImage((await request.json())?.image); } catch { image = null; }
