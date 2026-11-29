@@ -49,8 +49,12 @@ def connect(path):
         if column not in have:
             db.execute(f"ALTER TABLE weekly_settings ADD COLUMN {column} {definition}")
     # The archive (owner, Nov 29): a draft (or a replaced issue) the panel no longer shows, kept so it can be brought back.
-    if "archived_at" not in {row[1] for row in db.execute("PRAGMA table_info(weekly_issues)")}:
+    columns = {row[1] for row in db.execute("PRAGMA table_info(weekly_issues)")}
+    if "archived_at" not in columns:
         db.execute("ALTER TABLE weekly_issues ADD COLUMN archived_at TEXT")
+    # The owner's request for a remade draft (owner, Nov 29: 「直してほしいところ」), shown with the draft. Never shown to readers.
+    if "owner_request" not in columns:
+        db.execute("ALTER TABLE weekly_issues ADD COLUMN owner_request TEXT NOT NULL DEFAULT ''")
     db.commit()
     return db
 
@@ -222,7 +226,7 @@ def _issue(row, owner=False):
              "parts": json.loads(row["parts"]), "sources": json.loads(row["sources"])}
     if owner:
         value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"],
-                     archivedAt=row["archived_at"])
+                     archivedAt=row["archived_at"], request=row["owner_request"])
     return value
 
 
@@ -339,9 +343,11 @@ def save_draft(db, payload):
         db.execute("BEGIN IMMEDIATE")
         if payload.get("id") is None:
             issue_id = str(uuid.uuid4())
-            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,created_at,updated_at) VALUES(?,'draft',?,?,?,?,?,?,?,?,?)",
+            # The request is the generator's record of what the owner asked for; a person's later edit of the draft never changes it.
+            request = _text(payload.get("request"), "request", 200, False) if payload.get("auto") is True else ""
+            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,owner_request,created_at,updated_at) VALUES(?,'draft',?,?,?,?,?,?,?,?,?,?)",
                        (issue_id, value["date"], value["headline"], value["lead"], json.dumps(value["parts"], ensure_ascii=False), json.dumps(value["sources"], ensure_ascii=False),
-                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), now, now))
+                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), request, now, now))
             # Automatic publication (owner, Nov 29): only the Saturday run's draft, and only when the week has no published issue yet.
             if (payload.get("auto") is True and payload.get("publishNow", True) is True and settings(db)["autoPublish"]
                     and not same_week(db, value["date"], "published")):
