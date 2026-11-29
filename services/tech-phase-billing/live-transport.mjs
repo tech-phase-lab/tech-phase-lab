@@ -1,8 +1,10 @@
 import {timingSafeEqual} from 'node:crypto';
 import {bounded} from './transport.mjs';
 import {liveEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
+import {CARD_ACTIONS,cardMethod} from './card-http.mjs';
+import {cardSalesEnabled} from './card-checkout.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
-const actions=new Set(['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile']);
+const actions=new Set(['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile',...CARD_ACTIONS]);
 const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43,128}$/.test(value);
 export function liveTransportConfig(env){
  const token=env.TECH_PHASE_BILLING_LIVE_SERVICE_TOKEN;
@@ -15,7 +17,9 @@ export function liveGateway({env,identity,fetcher=fetch}){
  return async(request,action)=>{
   if(!liveEnabled(env))return reply({error:'billing-disabled'},503);
   if(!actions.has(action))return reply({error:'not-found'},404);
-  if(request.method!==(['status','account','deletion-check','readiness','entitlement'].includes(action)?'GET':'POST'))return reply({error:'method'},405);
+  if(request.method!==(CARD_ACTIONS.includes(action)?cardMethod(action):['status','account','deletion-check','readiness','entitlement'].includes(action)?'GET':'POST'))return reply({error:'method'},405);
+  // Card payments stay closed at the gateway too until live sales and TECH_PHASE_CARD_BILLING_ENABLED are on (default off).
+  if(CARD_ACTIONS.includes(action)&&!(liveSalesEnabled(env)&&cardSalesEnabled(env)))return action==='card-config'?reply({enabled:false}):reply({error:'billing-disabled'},503);
   try{
    const config=liveTransportConfig(env);
    if(new URL(request.url).origin!==config.origin||(request.method==='POST'&&request.headers.get('origin')!==config.origin))return reply({error:'origin'},403);

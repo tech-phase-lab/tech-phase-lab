@@ -9,12 +9,24 @@ export function consentTime(value, now) {
 }
 // Internal authenticated-service API, not a public HTTP handler. userId must come
 // from verified Clerk authentication. No return-page input can grant membership.
-export function checkoutService({ store, paypal, termsVersion, now = Date.now }) {
+export function checkoutService({ store, paypal, termsVersion, now = Date.now, cards = null }) {
+  // A card checkout that never moved money (db/tech-phase/011_card_billing.sql) gives way when the member chooses
+  // PayPal instead; one that is paid or may still be paying keeps EXISTING_SUBSCRIPTION. Without card rows (or the
+  // card store) this is the PayPal Subscriptions checkout exactly as before.
+  async function reserve(userId, currency, period, agreedAt) {
+    let row;
+    try { row = await store.reserve(userId, currency, termsVersion, period, agreedAt); }
+    catch (error) { if (error?.message !== 'EXISTING_SUBSCRIPTION' || !cards || !await cards.release(userId, now())) throw error; return store.reserve(userId, currency, termsVersion, period, agreedAt); }
+    if (row.kind !== 'card') return row;
+    if (!cards || !await cards.release(userId, now())) throw Error('EXISTING_SUBSCRIPTION');
+    return store.reserve(userId, currency, termsVersion, period, agreedAt);
+  }
   return {
     async start(userId, currency, acceptedTerms, period = 'month', consentAt) {
       if (!termsVersion || acceptedTerms !== termsVersion) throw Error('TERMS_REQUIRED');
       const agreedAt = consentTime(consentAt, now());
-      let row = await store.reserve(userId, currency, termsVersion, period, agreedAt);
+      let row = await reserve(userId, currency, period, agreedAt);
+      if (row.kind === 'card') throw Error('EXISTING_SUBSCRIPTION');
       if (!row.paypal_id) {
         // PayPal retains create keys for 72h. Never blindly retry after that window.
         const age = now() - new Date(row.created_at).getTime();

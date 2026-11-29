@@ -107,3 +107,57 @@ export function reconciliationService({ store, paypal, plans, now = Date.now }) 
     },
   };
 }
+
+// ---- Card contracts (Orders v2 + saved card). Same rule as above: only a completed capture of the exact server
+// price for one of our orders grants a period; order status, dates or browser input alone never do.
+const CAPTURE_ID = /^[A-Za-z0-9-]{3,50}$/;
+const SKEW = 5 * 60000;
+/** 3-D Secure gate before the first capture (https://developer.paypal.com/expanded/3d-secure): continue only when the
+ * liability shifts (POSSIBLE or YES). NO, UNKNOWN or a missing result never captures (Japan requires 3-D Secure). */
+export const LIABILITY_SHIFT_OK = Object.freeze(['POSSIBLE', 'YES']);
+export function cardAuthentication(remote) {
+  return LIABILITY_SHIFT_OK.includes(remote?.payment_source?.card?.authentication_result?.liability_shift) ? 'passed' : 'failed';
+}
+/** Period n of a card contract (0 = first), each boundary from the original anchor with monthlyBoundary:
+ * monthly Jan 31 -> Feb 28 -> Mar 31; yearly Feb 29 -> Feb 28 -> Feb 29. Same rule for JPY and USD. */
+export function cardPeriod(anchor, index, period) {
+  const months = MONTHS[period];
+  if (!months || !Number.isInteger(index) || index < 0) reject();
+  return { periodStart: monthlyBoundary(anchor, index * months), periodEnd: monthlyBoundary(anchor, (index + 1) * months) };
+}
+const text = (value, pattern) => typeof value === 'string' && pattern.test(value) ? value : null;
+/**
+ * What an Orders v2 answer (create, get or capture) says about one of our card orders. Any mismatch with the order we
+ * created (PayPal order id, intent, our id, currency, server price, more than one unit or capture) needs review.
+ * Returns {state:'paid'|'pending'|'declined'|'adverse'|'not-captured', ...}; never the payer's name or address.
+ */
+export function cardOrderOutcome(local, remote, now = Date.now()) {
+  if (!local?.paypal_order_id || remote?.id !== local.paypal_order_id || remote.intent !== 'CAPTURE') reject();
+  const q = offer(local.currency, periodOfMinor(local.currency, local.minor)), units = remote.purchase_units;
+  if (q.minor !== local.minor || !Array.isArray(units) || units.length !== 1) reject();
+  const unit = units[0], captures = unit.payments?.captures ?? [];
+  if ((unit.amount !== undefined && amountMinor(unit.amount, q.currency) !== q.minor) ||
+      (unit.custom_id !== undefined && unit.custom_id !== local.id) || !Array.isArray(captures) || captures.length > 1) reject();
+  const capture = captures[0];
+  if (!capture) {
+    if (remote.status === 'VOIDED') return { state: 'declined', failure: 'ORDER_VOIDED' };
+    if (['CREATED', 'SAVED', 'APPROVED', 'PAYER_ACTION_REQUIRED'].includes(remote.status) && unit.custom_id === local.id) return { state: 'not-captured', status: remote.status };
+    reject();
+  }
+  if (!CAPTURE_ID.test(capture.id ?? '') || amountMinor(capture.amount, q.currency) !== q.minor ||
+      (capture.custom_id !== undefined && capture.custom_id !== local.id) || (unit.custom_id !== local.id && capture.custom_id !== local.id)) reject();
+  const captureId = capture.id;
+  if (capture.status === 'PENDING') return { state: 'pending', captureId };
+  if (['DECLINED', 'FAILED'].includes(capture.status)) return { state: 'declined', captureId, failure: `CAPTURE_${capture.status}` };
+  if (!['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(capture.status)) reject();
+  const paid = Date.parse(capture.create_time ?? capture.update_time), created = Date.parse(local.created_at);
+  if (!Number.isFinite(paid) || paid > now + SKEW || (Number.isFinite(created) && paid < created - SKEW)) reject();
+  const card = remote.payment_source?.card ?? {}, vault = card.attributes?.vault, network = capture.network_transaction_reference;
+  const result = { state: capture.status === 'COMPLETED' ? 'paid' : 'adverse', captureId, currency: q.currency, minor: q.minor,
+    paidAt: new Date(paid).toISOString(),
+    card: { brand: text(card.brand, /^[A-Z][A-Z_]{1,24}$/), last4: text(card.last_digits, /^[0-9]{4}$/), expiry: text(card.expiry, /^[0-9]{4}-(0[1-9]|1[0-2])$/) },
+    vault: { id: text(vault?.id, /^[A-Za-z0-9_-]{1,64}$/), status: text(vault?.status, /^[A-Z_]{1,24}$/), customerId: text(vault?.customer?.id, /^[A-Za-z0-9_-]{1,64}$/) },
+    network: { id: text(network?.id, /^[A-Za-z0-9_.:-]{1,64}$/), date: text(network?.date, /^[0-9]{4}$/), network: text(network?.network, /^[A-Z][A-Z_]{1,24}$/) } };
+  if (result.state === 'adverse') result.reason = capture.status;
+  return result;
+}

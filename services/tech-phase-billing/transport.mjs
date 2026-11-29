@@ -2,9 +2,11 @@ import { sandboxMemberAllowed } from './access.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { RETURN_URL } from './paypal.mjs';
 import { sandboxHandler, sandboxEnabled } from './http.mjs';
+import { CARD_ACTIONS, cardMethod } from './card-http.mjs';
+import { cardSalesEnabled } from './card-checkout.mjs';
 const origin = new URL(RETURN_URL).origin;
 const reply = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
-const actions = new Set(['readiness','status','account','create','cancel','reconcile','webhook']);
+const actions = new Set(['readiness','status','account','create','cancel','reconcile','webhook',...CARD_ACTIONS]);
 export function transportConfig(env) {
   const token=env.TECH_PHASE_BILLING_SERVICE_TOKEN;
   if(typeof token!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(token)) throw Error('INVALID_TRANSPORT');
@@ -24,7 +26,9 @@ export function billingGateway({env,identity,ownerId,fetcher=fetch}) {
     const notificationsEnabled=action==='webhook'&&env.TECH_PHASE_PAYPAL_ENV==='sandbox'&&env.TECH_PHASE_BILLING_SANDBOX_WEBHOOK_ENABLED==='true';
     if(env.VERCEL_ENV!=='preview'||(action!=='readiness'&&!sandboxEnabled(env)&&!notificationsEnabled))return reply({error:'billing-disabled'},503);
     if(!actions.has(action))return reply({error:'not-found'},404);
-    if(request.method!==(['status','account','readiness'].includes(action)?'GET':'POST'))return reply({error:'method'},405);
+    if(request.method!==(CARD_ACTIONS.includes(action)?cardMethod(action):['status','account','readiness'].includes(action)?'GET':'POST'))return reply({error:'method'},405);
+    // Card payments stay closed at the gateway too until TECH_PHASE_CARD_BILLING_ENABLED is "true" here (default off).
+    if(CARD_ACTIONS.includes(action)&&!cardSalesEnabled(env))return action==='card-config'?reply({enabled:false}):reply({error:'billing-disabled'},503);
     try {
       let userId='';
       if(action!=='webhook') {

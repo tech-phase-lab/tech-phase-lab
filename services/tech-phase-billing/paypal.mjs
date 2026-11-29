@@ -50,6 +50,28 @@ class ProviderUnavailable extends Error {
   }
 }
 const unavailable = (stage, status) => { throw new ProviderUnavailable(stage, status); };
+// Card path (Orders v2 / vault): a 4xx answer to a capture or a merchant-initiated charge is PayPal's final refusal
+// (nothing was captured), unless it is auth, not found, idempotency in progress or rate limiting. Only PayPal's short
+// issue code (e.g. INSTRUMENT_DECLINED) is kept, never the body. A 404 on a vault token or order read is "not found".
+class ProviderDeclined extends Error {
+  constructor(status, issue) {
+    super('PAYPAL_DECLINED');
+    this.detail = Object.freeze({ stage: 'request', status, ...(typeof issue === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(issue) ? { issue } : {}) });
+  }
+}
+class ProviderNotFound extends Error {
+  constructor() { super('PAYPAL_RESOURCE_NOT_FOUND'); }
+}
+async function issueOf(response) {
+  const reader = response.body?.getReader(); if (!reader) return undefined;
+  try {
+    const chunks = []; let size = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > 16384) return undefined; chunks.push(value); }
+    const issue = JSON.parse(Buffer.concat(chunks).toString('utf8'))?.details?.[0]?.issue;
+    return typeof issue === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(issue) ? issue : undefined;
+  } catch { return undefined; }
+  finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+}
 const failureStage = error => error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'network';
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const yearlyPlans = (jpy, usd) => ({ ...(jpy === undefined || jpy === '' ? {} : { JPY_YEAR: planId(jpy) }),
@@ -151,7 +173,7 @@ export function createPaypal(config, fetcher = fetch) {
     })().finally(() => { tokenRequest = undefined; });
     return tokenRequest;
   }
-  async function call(path, method = 'GET', body, key, subscriptionRead = false) {
+  async function call(path, method = 'GET', body, key, subscriptionRead = false, { definite = false, notFound = false } = {}) {
     try {
       const credential = await authorize();
       const res = await fetcher(base + path, { method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000),
@@ -160,19 +182,23 @@ export function createPaypal(config, fetcher = fetch) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       if (!res.ok) {
         if (res.status === 401 && token === credential) token = undefined;
+        if (definite && res.status >= 400 && res.status < 500 && ![401, 403, 404, 408, 409, 429].includes(res.status)) throw new ProviderDeclined(res.status, await issueOf(res));
         await res.body?.cancel();
         if (subscriptionRead && res.status === 404) throw new ProviderSubscriptionNotFound();
+        if (notFound && res.status === 404) throw new ProviderNotFound();
         unavailable('request', res.status);
       }
       if (res.status === 204) return null;
       try { return await json(res); } catch { unavailable('response', res.status); }
     } catch (error) {
-      if (error instanceof ProviderSubscriptionNotFound || error instanceof ProviderUnavailable) throw error;
+      if (error instanceof ProviderSubscriptionNotFound || error instanceof ProviderUnavailable ||
+          error instanceof ProviderDeclined || error instanceof ProviderNotFound) throw error;
       unavailable(failureStage(error));
     } // Never expose provider error bodies, credentials or buyer details.
   }
   return {
     environment:mode,
+    ...cardApi({ call, returnUrl, clientId }),
     async create({ id, currency, period = 'month' }) {
       requestId(id); const q = offer(currency, period);
       const plan = plans[planKey(currency, period)];
@@ -208,6 +234,71 @@ export function createPaypal(config, fetcher = fetch) {
       if (cert.protocol !== 'https:' || !profile.certHosts.includes(cert.hostname) ||
           cert.port || cert.username || cert.password || cert.search || cert.hash || !/^\/v1\/notifications\/certs\/[A-Za-z0-9-]+$/.test(cert.pathname)) return false;
       return (await call('/v1/notifications/verify-webhook-signature', 'POST', data))?.verification_status === 'SUCCESS';
+    },
+  };
+}
+
+// ---- Card path (PayPal Expanded Checkout card fields + vault). The Subscriptions calls above are unchanged.
+// Japan requires 3-D Secure, which Subscriptions v1 cannot do with card fields, so a card contract is a first Orders v2
+// payment with 3-D Secure that saves the card, then merchant-initiated renewals on the saved card that we schedule.
+// https://developer.paypal.com/docs/checkout/save-payment-methods/during-purchase/js-sdk/cards/
+// https://developer.paypal.com/docs/checkout/save-payment-methods/purchase-later/payment-tokens-api/cards/
+// https://developer.paypal.com/expanded/3d-secure
+export const PAYPAL_ORDER = /^[A-Z0-9]{8,32}$/;
+export const VAULT_TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
+const paypalOrderId = value => matches(value, PAYPAL_ORDER) ? value : fail('INVALID_ORDER');
+const vaultToken = value => matches(value, VAULT_TOKEN) ? value : fail('INVALID_TOKEN');
+/** The purchase unit of every card order (first period and renewals): our order id as custom_id and invoice_id, the
+ * server price for the contract's currency and period, digital goods. Nothing in it comes from the browser. */
+export function cardUnit(order) {
+  requestId(order?.id);
+  const q = offer(order.currency, periodOfMinor(order.currency, order.minor));
+  const amount = { currency_code: q.currency, value: q.value };
+  const name = q.period === 'year' ? 'Tech Phase PRO (yearly)' : 'Tech Phase PRO (monthly)';
+  // soft_descriptor: what the card statement shows (PayPal cuts it at 22 characters; this one is 14).
+  return { reference_id: 'TECH_PHASE_PRO', custom_id: order.id, invoice_id: `TPP-${order.id}`, description: name, soft_descriptor: 'TECH PHASE PRO',
+    amount: { ...amount, breakdown: { item_total: amount } },
+    items: [{ name, quantity: '1', category: 'DIGITAL_GOODS', unit_amount: amount }] };
+}
+function cardApi({ call, returnUrl, clientId }) {
+  return {
+    /** Public client id for the browser's PayPal JS SDK (card fields). Not a secret. */
+    cardClientId: () => clientId,
+    /** First period, member present: 3-D Secure always, save the card on success, customer-initiated FIRST recurring
+     * transaction. The browser's card fields attach the card to this order; no card data ever reaches this service. */
+    async createCardOrder(order) {
+      if (order?.purpose !== 'first') fail('INVALID_ORDER');
+      const result = await call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', purchase_units: [cardUnit(order)],
+        payment_source: { card: {
+          attributes: { verification: { method: 'SCA_ALWAYS' }, vault: { store_in_vault: 'ON_SUCCESS' } },
+          stored_credential: { payment_initiator: 'CUSTOMER', payment_type: 'RECURRING', usage: 'FIRST' },
+          experience_context: { shipping_preference: 'NO_SHIPPING', return_url: `${returnUrl}?card=${order.id}`, cancel_url: `${returnUrl}?card=${order.id}&cancel=1` },
+        } } }, order.id, false, { definite: true });
+      // With SCA_ALWAYS PayPal answers 201 PAYER_ACTION_REQUIRED (3-D Secure still to do in the card fields).
+      if (!result || !['CREATED', 'PAYER_ACTION_REQUIRED'].includes(result.status)) fail();
+      return { id: paypalOrderId(result.id), status: result.status };
+    },
+    getOrder: async id => call(`/v2/checkout/orders/${paypalOrderId(id)}`, 'GET', undefined, undefined, false, { notFound: true }),
+    /** Capture the first period after 3-D Secure. The same PayPal-Request-Id on a retry: a lost answer never charges twice. */
+    captureOrder: async (id, key) => call(`/v2/checkout/orders/${paypalOrderId(id)}/capture`, 'POST', {}, key, false, { definite: true }),
+    /** Renewal: merchant-initiated SUBSEQUENT recurring charge on the saved card (no CVV, payer not present), linked to the
+     * first charge by its network transaction reference. Our order id is the PayPal-Request-Id, so a retry after a lost
+     * answer returns the same PayPal order instead of charging again. */
+    async chargeVault(order, contract) {
+      if (order?.purpose !== 'renewal') fail('INVALID_ORDER');
+      const reference = contract?.network_reference_id ? { id: contract.network_reference_id,
+        ...(contract.network_reference_date ? { date: contract.network_reference_date } : {}),
+        ...(contract.network ? { network: contract.network } : {}) } : undefined;
+      return call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', purchase_units: [cardUnit(order)],
+        payment_source: { card: { vault_id: vaultToken(contract?.vault_id),
+          stored_credential: { payment_initiator: 'MERCHANT', payment_type: 'RECURRING', usage: 'SUBSEQUENT',
+            ...(reference ? { previous_network_transaction_reference: reference } : {}) } } } }, order.id, false, { definite: true });
+    },
+    getPaymentToken: async id => call(`/v3/vault/payment-tokens/${vaultToken(id)}`, 'GET', undefined, undefined, false, { notFound: true }),
+    /** Remove the saved card at PayPal (auto-renew off, renewals that could not be paid, erasure). 204, or 404 when gone. */
+    async deletePaymentToken(id) {
+      try { await call(`/v3/vault/payment-tokens/${vaultToken(id)}`, 'DELETE', undefined, undefined, false, { notFound: true }); return 'deleted'; }
+      catch (error) { if (error?.message === 'PAYPAL_RESOURCE_NOT_FOUND') return 'already-deleted'; throw error; }
     },
   };
 }
