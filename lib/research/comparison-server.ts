@@ -160,8 +160,11 @@ export async function pendingRelease(ticker: string, now = Date.now()): Promise<
 }
 
 /** The price series, forward P/E and price-to-sales from the provider beside the filing's figures (no change to the filing's own numbers). */
-async function withMarketFactors(ticker: string, sec: Financials, start: number, inputs?: ReturnType<typeof loadMarketInputs>): Promise<Financials> {
+async function withMarketFactors(ticker: string, filing: Financials, start: number, inputs?: ReturnType<typeof loadMarketInputs>): Promise<Financials> {
   const { series, statistics } = await (inputs ?? loadMarketInputs(ticker));
+  // No stored price series yet (the background job fills it in the company's own minute of the day): momentum says so, rather than "not
+  // enough price history", which is only true of a recent listing (HQ audit, Nov 29: FITB, KEY, PNC).
+  const sec: Financials = series ? filing : { ...filing, priceSeries: "missing" };
   // A series read just now is stamped after this request began; the evidence is judged at the time it arrived (a stamp later than "now" is
   // rejected as invalid, which left momentum empty on the first comparison of a company).
   const now = Math.max(start, Date.now());

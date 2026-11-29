@@ -35,7 +35,7 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "resources", id: "copper", ja: "銅・レアメタル", en: "Copper & critical metals", tickers: ["FCX", "SCCO", "MP", "ALB", "TECK"] },
   { group: "resources", id: "oil-major", ja: "石油メジャー", en: "Oil majors", tickers: ["XOM", "CVX", "COP", "OXY", "EOG"] },
   { group: "resources", id: "oil-service", ja: "石油サービス", en: "Oilfield services", tickers: ["SLB", "HAL", "BKR"] },
-  { group: "resources", id: "gas", ja: "天然ガス・LNG", en: "Natural gas & LNG", tickers: ["LNG", "EQT", "EXE", "AR"] },
+  { group: "resources", id: "gas", ja: "天然ガス・LNG", en: "Natural gas & LNG", tickers: ["LNG", "EQT", "EXE", "AR", "DVN"] },
   { group: "resources", id: "nuclear", ja: "原子力・ウラン", en: "Nuclear power & uranium", tickers: ["OKLO", "SMR", "NNE", "LEU", "CCJ"] },
   { group: "resources", id: "solar", ja: "太陽光・再エネ", en: "Solar & renewables", tickers: ["FSLR", "ENPH", "NEE", "RUN", "SEDG"] },
   // Finance
@@ -64,10 +64,10 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "defensive", id: "utilities", ja: "公益", en: "Utilities", tickers: ["SO", "DUK", "NEE", "D", "AEP"] },
   { group: "defensive", id: "reits", ja: "REIT", en: "REITs", tickers: ["O", "PLD", "SPG", "AMT", "PSA"] },
   { group: "defensive", id: "telecom-tobacco", ja: "通信・タバコ", en: "Telecom & tobacco", tickers: ["T", "VZ", "MO", "PM"] },
-  { group: "industrials", id: "defense", ja: "防衛・航空宇宙", en: "Defense & aerospace", tickers: ["LMT", "RTX", "NOC", "GD", "LHX"] },
+  { group: "industrials", id: "defense", ja: "防衛・航空宇宙", en: "Defense & aerospace", tickers: ["LMT", "RTX", "NOC", "GD", "LHX", "GE"] },
   { group: "industrials", id: "rails-logistics", ja: "鉄道・物流", en: "Rails & logistics", tickers: ["UNP", "CSX", "NSC", "UPS", "FDX"] },
   { group: "industrials", id: "infrastructure", ja: "建設・インフラ", en: "Construction & infrastructure", tickers: ["PWR", "EME", "VMC", "MLM", "URI"] },
-  { group: "industrials", id: "machinery", ja: "重工業・機械", en: "Heavy industry & machinery", tickers: ["CAT", "DE", "HON", "GE", "ETN"] },
+  { group: "industrials", id: "machinery", ja: "重工業・機械", en: "Heavy industry & machinery", tickers: ["CAT", "DE", "HON", "ETN"] },
 ];
 
 export const themesOf = (group: GroupId) => THEMES.filter(theme => theme.group === group);

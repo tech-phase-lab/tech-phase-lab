@@ -36,8 +36,13 @@ test("a complete comparison: every factor present, the card's strengths and weak
     assert.ok(c.strengths.length <= 4 && c.weaknesses.length <= 4);
   }
   const [a, b] = result.companies;
-  assert.equal(a.strengths.length, 4, "the card shows at most four strengths; the fifth (valuation) is cut there too");
-  assert.ok(b.weaknesses.some(l => l.id === "valuation"), "40% above its average is a weakness");
+  // 20% below and 40% above the average stay in the valuation score; neither is a strength or weakness (owner, Nov 29).
+  for (const c of result.companies) {
+    assert.ok(![...c.strengths, ...c.weaknesses].some(l => l.id === "valuation" || l.id === "momentum"), c.ticker);
+    assert.deepEqual(c.priceTalk, [], c.ticker);
+    assert.deepEqual(c.unexplained, [], c.ticker);
+  }
+  assert.ok(a.strengths.length <= 4 && b.weaknesses.length <= 4);
   // The same bullets as the card (CompanyScoreCard) picks.
   const traits = cardTraits(pair()[0], now);
   assert.deepEqual(a.strengths.map(l => l.id), traits.strengths.map(i => i.id));
@@ -111,7 +116,7 @@ test("route: the token gets the pairs, no-store and no CORS header", async () =>
   const body = await response.json();
   assert.equal(body.ok, true); assert.equal(typeof body.generatedAt, "string"); assert.equal(body.pairs.length, 2);
   const [first] = body.pairs;
-  assert.deepEqual(Object.keys(first.companies[0]).sort(), ["factors", "invalid", "status", "strengths", "ticker", "weaknesses"]);
+  assert.deepEqual(Object.keys(first.companies[0]).sort(), ["factors", "invalid", "priceTalk", "status", "strengths", "ticker", "unexplained", "weaknesses", "why"]);
   assert.deepEqual(Object.keys(first.companies[0].factors).sort(), ["kinds", "missing", "present"]);
   assert.doesNotMatch(JSON.stringify(body), /user_|email|clerk|membership/i, "no member data");
   delete process.env.COMPARISON_WARM_SECRET;

@@ -47,6 +47,8 @@ export type Financials = {
   dataWarnings?: Copy[];
   /** Set only for this answer (never cached): the provider was too busy this minute and no other source had the company. */
   busy?: true;
+  /** Set only for this answer: no price series is stored for the company yet, so price momentum is "not loaded yet", not "short history". */
+  priceSeries?: "missing";
   preparedAnalysis?: PreparedComparisonAnalysis;
   revenue: Fact | null; previousRevenue: Fact | null; operatingIncome: Fact | null;
   operatingCash: Fact | null; capex: Fact | null; cash: Fact | null;
@@ -405,8 +407,24 @@ const tags = {
   "ifrs-full": { revenue: ["Revenue", "RevenueFromContractsWithCustomers", "RevenueFromSaleOfGoods", IFRS_BANK_REVENUE, "InsuranceRevenue", IFRS_SOLE_REVENUE, "RevenueAndOperatingIncome"], operatingIncome: ["ProfitLossFromOperatingActivities", DERIVED_PRETAX], operatingCash: ["CashFlowsFromUsedInOperatingActivities", "CashFlowsFromUsedInOperatingActivitiesContinuingOperations"], capex: ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment", "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"], cash: ["CashAndCashEquivalents"], stockCompensation: [], dilutedShares: ["AdjustedWeightedAverageShares"] },
 } as const;
 const REVENUE_TOTALS = ["Revenues", "Revenue", "RegulatedAndUnregulatedOperatingRevenue", "RevenuesNetOfInterestExpense"];
+/** SEC code 6199 ("finance services") is also the code of bitcoin miners and AI data-centre operators (HQ production audit, Nov 29: IREN,
+ *  CIFR, WULF, RIOT, MARA, HUT and CLSK were measured as lenders, so IREN's $9.9bn of debt against $3.5bn of cash scored as a 24.8% equity
+ *  ratio and their free cash flow was never scored). A lender's balance sheet is not split into current and non-current items; a 6199 filer
+ *  whose newest balance sheet is (current assets and current liabilities filed at the same date as its total assets) runs an ordinary
+ *  business and is measured as one, unless its current liabilities are over half its assets: customer money it holds (Circle's USDC
+ *  reserves, $73.8bn of current liabilities in $77bn of assets) keeps it on the financial yardstick. Every other finance code keeps its own. */
+export function operatingFinanceServices(sic: string | undefined, usGaap: Record<string, unknown>): boolean {
+  if (sic !== "6199") return false;
+  const rows = (tag: string) => Object.values(obj(obj(usGaap[tag]).units)).flatMap(v => Array.isArray(v) ? v as RawFact[] : [])
+    .filter(f => !f.start && typeof f.val === "number" && /^\d{4}-\d{2}-\d{2}$/.test(f.end));
+  const newest = (tag: string) => rows(tag).reduce((m, f) => f.end > m ? f.end : m, "");
+  const at = (tag: string, end: string) => rows(tag).filter(f => f.end === end).sort((a, b) => b.filed.localeCompare(a.filed))[0]?.val;
+  const end = newest("Assets"), assets = at("Assets", end), current = at("LiabilitiesCurrent", end);
+  return !!end && newest("AssetsCurrent") === end && newest("LiabilitiesCurrent") === end && !!assets && assets > 0 && current !== undefined && current <= assets / 2;
+}
 /** Standard consolidated facts. Annual and standalone-quarter periods remain separate. */
 export function extractFinancials(ticker: string, cik: string, payload: unknown, now = Date.now(), reportingCurrency?: string, primaryRevenueTag?: string, quarterRevenueTag?: string, sic?: string): Financials {
+  if (operatingFinanceServices(sic, obj(obj(obj(payload).facts)["us-gaap"]))) sic = undefined;
   // A bank, broker or insurer (finance SIC, not a REIT): carried on every answer so that figures from the provider are withheld the same way
   // (reviewer, Nov 26: the provider's statements bypassed the filing's withholding).
   const result: Financials = { ...emptyFinancials(ticker, "unsupported", new Date(now).toISOString()), ...(financeSic(sic) && sic !== "6798" ? { financeSic: true as const } : {}),
