@@ -1,4 +1,5 @@
 import { marketPhase } from "./us-market-session.ts";
+import { EXTENDED_MIN_PERCENT } from "./market-quote.ts";
 import { displayClock, formatDisplay, zoneLabel } from "./display-time.ts";
 /** マーケット「レバETF」tab (owner, Nov 25): long 2x / 3x ETFs on the stocks Tech Phase follows. Every ticker below was checked against the
  * provider on Nov 25, 2026 (Twelve Data's own fund name says "2X Long <underlying>" / "Bull 2X" / "UltraPro"); one that the provider cannot serve is
@@ -80,11 +81,12 @@ export function leveragedRows(quotes: Record<string, LeveragedQuote | undefined>
     const session = day(q.session), underlyingSession = day(u?.session);
     const old = (own: string | null, other: string | null) => own !== null && ((today !== null && own < today) || (phase !== "pre" && other !== null && own < other));
     if (old(session, underlyingSession) || old(underlyingSession, session)) return [];
-    const ext = q.extended;
+    // A ±0.00% move is no pre-market / after-hours line (owner, Nov 28); the route already drops prints from inside the regular session (toFavoriteQuote).
+    const ext = q.extended && q.extended.live && Number.isFinite(q.extended.price) && q.extended.price > 0 && q.extended.percentChange !== null && Number.isFinite(q.extended.percentChange) && Math.abs(q.extended.percentChange) >= EXTENDED_MIN_PERCENT ? { ...q.extended, percentChange: q.extended.percentChange } : null;
     const last = time(q.lastTradeAt), stockLast = time(u?.lastTradeAt);
     const lag = phase === "regular" && last !== null && stockLast !== null && now - last > LEVERAGED_LAG_MS && stockLast > last;
     return [{ ...item, price: q.price, percentChange: q.percentChange ?? null, volume: q.volume ?? null, underlyingChange: u?.percentChange ?? null,
-      extended: ext && ext.live && Number.isFinite(ext.price) && ext.price > 0 && ext.percentChange !== null && Number.isFinite(ext.percentChange) ? { price: ext.price, percentChange: ext.percentChange, session: ext.session } : null,
+      extended: ext ? { price: ext.price, percentChange: ext.percentChange, session: ext.session } : null,
       session, lastTradeAt: last === null ? null : new Date(last).toISOString(), underlyingSession, underlyingLastTradeAt: stockLast === null ? null : new Date(stockLast).toISOString(),
       stale: lag ? "lag" as const : null }];
   });
