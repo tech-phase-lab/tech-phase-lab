@@ -7,7 +7,7 @@ import { FLASH_TICKERS, flashRows } from "./flash-rows";
 import type { Bar, MarketQuote } from "./market-quote";
 import { loadSnapshotDailyBars, loadSnapshotQuotes } from "./market-data";
 import { buildPublicNews } from "./public-news-response";
-import { FOCUS_BARS, FOCUS_LIVE_PER_MINUTE, earningsOn, etDate, flashOn, focusDue, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession, validTicker, type FocusFlags, type FocusLive, type FocusRow, type FocusStat } from "./search-focus";
+import { FOCUS_BARS, FOCUS_LIVE_PER_MINUTE, FOCUS_ROWS_PC, earningsOn, etDate, flashOn, focusDue, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession, validTicker, type FocusFlags, type FocusLive, type FocusRow, type FocusStat } from "./search-focus";
 import { THEME_NAMES, THEME_TICKERS } from "./search-themes";
 import { readMonitor } from "./tech-news-server";
 import { STALE_LIMIT_MS, type ReadSpec, type Result } from "./twelve-budget";
@@ -139,7 +139,7 @@ export function refreshFocusSnapshot(now = Date.now()): Promise<{ spent: number;
     if (shown && (snap.flags.session !== shown || now - snap.flags.at >= FLAGS_EVERY_MS)) {
       snap.flags = { session: shown, at: now, ...await readFlags(shown).catch(() => ({ earnings: snap.flags.session === shown ? snap.flags.earnings : [], flash: snap.flags.session === shown ? snap.flags.flash : [] })) };
     }
-    snap.rows = rankFocus(snap.liveSession ? liveStats(snap.stats, live, snap.liveSession) : snap.stats, snap.flags, shown, focusName);
+    snap.rows = rankFocus(snap.liveSession ? liveStats(snap.stats, live, snap.liveSession) : snap.stats, snap.flags, shown, focusName, FOCUS_ROWS_PC);
     const times = (snap.rows.length ? snap.rows.map(row => live[row.ticker]?.at) : Object.values(live).filter(entry => entry.date === snap.liveSession).map(entry => entry.at))
       .filter((at): at is number => typeof at === "number");
     snap.liveAt = snap.liveSession && times.length ? Math.min(...times) : null;

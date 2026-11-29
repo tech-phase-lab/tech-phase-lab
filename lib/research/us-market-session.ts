@@ -101,6 +101,21 @@ export function closedDayClose(at: Date): ClosedDay | null {
   const d = new Date(day);
   return { month: d.getUTCMonth() + 1, day: d.getUTCDate(), weekday: d.getUTCDay() };
 }
+/** The trading day whose close is the latest price while nothing trades (owner, Nov 29): `marketPhase(at)` is "closed" (a weekend, an NYSE
+ * holiday, or a weekday before 04:00 or after the after-hours session). After the evening session it is that day; otherwise the trading day before. */
+export function lastCloseDay(at: Date): ClosedDay {
+  const now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
+  let day = tradingDate(noon) && now.minutes >= regularCloseMinutes(now.date) ? noon : noon - DAY_MS;
+  while (!tradingDate(day)) day -= DAY_MS;
+  const d = new Date(day);
+  return { month: d.getUTCMonth() + 1, day: d.getUTCDate(), weekday: d.getUTCDay() };
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "11/28（金）の終値" / "Close · Fri, Nov 28": the watchlist's line while the market is closed, the clock stopped (owner, Nov 29). */
+export function closeOfDayLabel(close: ClosedDay, ja: boolean): string {
+  return ja ? `${close.month}/${close.day}（${"日月火水木金土"[close.weekday]}）の終値` : `Close · ${WEEKDAYS[close.weekday]}, ${MONTHS[close.month - 1]} ${close.day}`;
+}
+
 /** "休場 ・ 米国 11/13(金) の終値" / "Closed · U.S. close of Fri 11/13": no read time while the market is shut for the day. */
 export function closedDayLine(close: ClosedDay, ja: boolean): string {
   const date = `${close.month}/${close.day}`;

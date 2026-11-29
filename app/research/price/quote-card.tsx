@@ -9,6 +9,8 @@ import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, show
 import { useResearchLanguage } from "../use-research-language";
 import StarButton from "./star-button";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
+import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
+import { useMinute } from "./use-minute";
 import styles from "./price.module.css";
 
 export type DetailOrigin = "watchlist" | "watch" | "search" | "market";
@@ -31,6 +33,12 @@ export function Tile({ ticker, size = "gauge" }: { ticker: string; size?: "gauge
 /** `updatedAt` (a stock page): the time this page last received the price, instead of the quote's own time. */
 export function Status({ quote, ja, update, updatedAt }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null }) {
   const open = quote.session === "regular";
+  const now = useMinute();
+  // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
+  if (!open && now !== null && marketPhase(new Date(now)) === "closed") {
+    const close = lastCloseDay(new Date(now));
+    return <><span className={styles.dot} data-open={false} aria-hidden="true" /><span>{ja ? `取引終了・${closeOfDayLabel(close, true)}` : `Closed · ${closeOfDayLabel(close, false).replace("Close · ", "")} close`}</span></>;
+  }
   return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span>{open ? (ja ? "取引中" : "Open") : (ja ? "取引終了" : "Closed")}{ja ? " ・ " : " · "}{clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} {zoneLabel(ja ? "ja" : "en")}{update ? (ja ? " 更新" : " updated") : ""}</span></>;
 }
 /** The pre-market / after-hours line: the label, a pulsing point and the time of the latest extended quote, then its price and its move from the close. */
