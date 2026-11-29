@@ -1031,7 +1031,7 @@
   "ALGN": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "HEARTLAND",
@@ -1069,7 +1069,17 @@
      "label": "Align Technology 8-K (November 2026)"
     }
    ],
-   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected"
+   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected",
+   "added_2026_11_29": [
+    {
+     "id": "STMN",
+     "name": "Straumann",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1097149/000109714926000014/algn-20251231.htm",
+     "label": "Align Technology 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Straumann, which it sued with its ClearCorrect unit for patent infringement in April 2024 (own 10-K FY2025)."
   },
   "ALGT": {
    "companies": 6,
@@ -3665,7 +3675,7 @@
   "CAKE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "FOXRESTAURANT",
@@ -3717,7 +3727,10 @@
      "label": "The Cheesecake Factory 8-K (March 2026)"
     }
    ],
-   "review_2026_11_29": "Re-research Nov 29: added Nathan's Famous, which supplies Cheesecake Factory through its Branded Product Program (Nathan's 10-K FY ended March 2026)."
+   "review_2026_11_29": "Re-research Nov 29: added Nathan's Famous (supplier). Removed Macerich, which only lists it among mall tenants; the map goes back under review until a fourth core relationship is verified.",
+   "removed_2026_11_29": [
+    "Macerich (Lists it as a mall tenant)"
+   ]
   },
   "CALM": {
    "companies": 5,
@@ -3778,7 +3791,7 @@
   "CASY": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -3829,7 +3842,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/726958/000072695823000059/casy-20230430.htm",
      "label": "Casey's 10-K (FY ended Apr 2023)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "CPAY",
+     "name": "Corpay",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1175454/000117545426000018/flt-20251231.htm",
+     "label": "Corpay 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Corpay, which names Casey's among the fuel partners whose branded fuel card programs it runs (Corpay 10-K FY2025)."
   },
   "CAT": {
    "companies": 13,
@@ -7880,7 +7903,7 @@
   "FELE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 10,
    "added_2026_11_26": [
     {
      "id": "PUMPENG",
@@ -7924,7 +7947,38 @@
      "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
      "label": "Franklin Electric 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PNR",
+     "name": "Pentair",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "XYL",
+     "name": "Xylem",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "VNT",
+     "name": "Vontier",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "DOV",
+     "name": "Dover",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Pentair, Xylem, Vontier and Dover, named as principal competitors in its own 10-K (FY2025)."
   },
   "FERG": {
    "companies": 5,
@@ -13279,7 +13333,7 @@
   "MRP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "LEN",
@@ -13316,7 +13370,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/2017206/000201720626000002/ck0002017206-20251231.htm",
      "label": "Millrose Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NEWHOMECO",
+     "name": "The New Home Company",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/2017206/000201720626000002/ck0002017206-20251231.htm",
+     "label": "Millrose Properties 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added The New Home Company, to which it committed up to $700 million of land banking capital in May 2025 (own 10-K FY2025)."
   },
   "MRSH": {
    "status": "ready",
@@ -18975,7 +19039,7 @@
   "SR": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "DUK",
@@ -19019,7 +19083,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1126956/000119312526465248/sr-20260930.htm",
      "label": "Spire 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BP",
+     "name": "BP",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1126956/000119312526465248/sr-20260930.htm",
+     "label": "Spire 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added BP, the primary natural gas supplier of its Spire Gulf utility (own 10-K FY ended September 2026)."
   },
   "SRE": {
    "companies": 10,

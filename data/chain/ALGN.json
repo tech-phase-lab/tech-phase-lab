@@ -20,7 +20,8 @@
     }
   ],
   "rivals": [
-    "SOLV"
+    "SOLV",
+    "STMN"
   ],
   "companies": [
     {
@@ -149,6 +150,32 @@
             "level": "official",
             "date": "2026-11-06",
             "quote": "On November 5, 2026, Align Technology, Inc., a Delaware corporation (the \"Company\"), entered into an accelerated share repurchase agreement (the \"ASR Contract\") with Goldman Sachs & Co. LLC (\"Goldman Sachs\") to repurchase $270 million of the Company's common stock authorized under the Company's $1.0 billion stock repurchase program approved by the Company's Board of Directors in April 2025 (the \"Stock Repurchase Program\")."
+          }
+        }
+      ]
+    },
+    {
+      "id": "STMN",
+      "ticker": "STMN",
+      "name": "ストローマン",
+      "name_en": "Straumann",
+      "sub": "歯科インプラント・矯正(スイス)",
+      "sub_en": "Dental implants & aligners (Switzerland)",
+      "sub_short": "歯科",
+      "sub_short_en": "Dental",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "2024年4月に、傘下のクリアコレクトとともに特許侵害で提訴した相手",
+          "text_en": "Sued it and its ClearCorrect unit for patent infringement in April 2024",
+          "source": {
+            "label": "アライン 10-K(2025年度)",
+            "label_en": "Align Technology 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1097149/000109714926000014/algn-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "On April 11, 2024, we filed a lawsuit in the U.S. District Court for the Western District of Texas against ClearCorrect Operating, LLC, ClearCorrect Holdings, Inc. and Institut Straumann AG, (collectively the \"Defendants\")."
           }
         }
       ]

@@ -13,6 +13,10 @@
     {
       "ja": "買収した店舗網",
       "en": "Acquired store networks"
+    },
+    {
+      "ja": "提携",
+      "en": "Partners"
     }
   ],
   "rivals": [],
@@ -195,6 +199,32 @@
             "level": "official",
             "date": "2023-06-23",
             "quote": "the acquisition of Buchanan Energy during the prior fiscal year resulted in the addition of several subsidiaries to the Company’s corporate structure"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CPAY",
+      "ticker": "CPAY",
+      "name": "コーペイ",
+      "name_en": "Corpay",
+      "sub": "法人向け決済・燃料カード",
+      "sub_en": "Business payments & fuel cards",
+      "sub_short": "決済",
+      "sub_short_en": "Pay",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "燃料カード事業の提携先の1社として、ケイシーズを挙げている",
+          "text_en": "Names Casey's among the fuel partners whose branded fuel card programs it runs",
+          "source": {
+            "label": "コーペイ 10-K(2025年度)",
+            "label_en": "Corpay 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1175454/000117545426000018/flt-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Our fuel partners include Arco, Speedway, Casey's and fuel marketers of all sizes."
           }
         }
       ]
