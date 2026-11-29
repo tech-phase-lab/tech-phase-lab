@@ -57,6 +57,7 @@ import x_preflight_service
 import x_stream_trial_service
 import market_results
 import issuer_result_flash
+import generic_results
 import earnings_patrol
 import earnings_dive_generate
 import earnings_reconcile
@@ -1146,6 +1147,12 @@ class AutomaticMonitor:
                 issuer_result_flash.run_once(self.db_path)
             except Exception:
                 print("issuer-result-flash-unavailable", flush=True)
+            try:
+                # Still no figures a minute after the release was detected (or no parser for the company): the core figures read from
+                # the SEC filing's results exhibit by the generic table reader, only when its own checks pass (owner, Nov 29).
+                generic_results.run_once(self.db_path)
+            except Exception:
+                print("issuer-result-generic-unavailable", flush=True)
             try:
                 # Where the parser could not read the table: figures of the release's deep analysis, verified against the stored release.
                 result_fallback.run_once(self.db_path)
@@ -2456,6 +2463,10 @@ class AutomaticMonitor:
             deep_issue = deep_analysis.sync_incident(db)
             if deep_issue:
                 issues.append(deep_issue)
+            # Owner, Nov 29: a results release still without figures three minutes after detection pushes an alert at once.
+            figures_issue = generic_results.sync_incident(db)
+            if figures_issue:
+                issues.append(figures_issue)
             cost_issue = llm_cost.sync_incident(db)  # a warning only: counting the cost never stops or delays a publication
             if cost_issue:
                 issues.append(cost_issue)

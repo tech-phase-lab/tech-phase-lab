@@ -98,6 +98,14 @@ def segment_ok(head, match):
     span = match.group(0)
     if NOT_QUARTER.search(span) or OUTLOOK.search(sentence[:len(span)]) or OUTLOOK.search(before.split('•')[-1].split('.')[-1]):
         return False
+    # Bloom Energy's Q2 2026 release (Jul 28): "... increasing its financial guidance for full-year 2026 as follows: •Revenue: $3.9B -
+    # $4.2B" was read as the quarter's revenue. A range is an outlook, never a reported figure, and so is a bullet whose lead-in names
+    # the outlook or a full year.
+    if re.match(r'\s*(?:-|\u2013|\u2014|to)\s*\$?\d', head[match.end():match.end() + 12]):
+        return False
+    lead = before.split('.')[-1]
+    if '\u2022' in lead and (OUTLOOK.search(lead) or NOT_QUARTER.search(lead)):
+        return False
     return not (re.search(r'(?i)\bfiscal (?:year )?20\d\d\b', span) and not re.search(r'(?i)quarter|\bQ[1-4]\b', span))
 
 

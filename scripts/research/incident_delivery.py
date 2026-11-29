@@ -154,6 +154,9 @@ def push_message(claim):
             return {"title": "🚨 %sの決算の深掘りが2時間たっても完成していません" % (ticker or "?"),
                     "body": "落ちた検査: %s。決算は発表済みで、深掘りだけが出ていません。監視の状態を確認してください。" % (check or "不明"),
                     "tag": "incident-" + claim["key"], "url": "/research"}
+    figures = figures_message(claim, code)
+    if figures:
+        return figures
     news = news_message(claim, code)
     if news:
         return news
@@ -164,6 +167,29 @@ def push_message(claim):
     if claim["transition"] == "resolved":
         return {"title": "✅ 復旧しました", "body": "監視の異常が解消しました。", "tag": "incident-" + claim["key"], "url": "/research"}
     return {"title": "🚨 " + title, "body": body, "tag": "incident-" + claim["key"], "url": "/research"}
+
+
+FIGURES_CAUSE = {
+    "sec-exhibit-not-stored": "SECの決算資料（EX-99.1）がまだ取り込まれていません",
+    "not-attempted": "専用パーサーが資料を読んでいません",
+    "no-parser": "この会社の専用パーサーがありません",
+}
+
+
+def figures_message(claim, code):
+    """Owner, Nov 29: a results release without figures 3 minutes after detection (generic_results.sync_incident), by company."""
+    if claim.get("category") != "earnings-figures":
+        return None
+    ticker = str(claim.get("subject") or "?")
+    tag = "incident-" + claim["key"]
+    if claim["transition"] == "resolved":
+        return {"title": "✅ %sの決算の数値がサイトに出ました" % ticker, "body": "「決算を発表しました」から数値つきの表示に変わりました。",
+                "tag": tag, "url": "/research"}
+    reason = code.split(":", 2)[2] if code.count(":") >= 2 else ""
+    cause = FIGURES_CAUSE.get(reason) or "検査で止まった理由: %s" % (reason or "不明")
+    return {"title": "🚨 %sの決算の数値が3分たっても出ていません" % ticker,
+            "body": "専用パーサーも汎用リーダーも数値を出せず、サイトは「決算を発表しました」のままです。%s。" % cause,
+            "tag": tag, "url": "/research"}
 
 
 TRANSLATION_CAUSE = {
