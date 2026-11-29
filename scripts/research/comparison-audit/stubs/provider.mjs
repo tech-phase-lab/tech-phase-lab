@@ -30,3 +30,7 @@ export const weeklyNote = () => ({ read: async () => null, write: async () => nu
 export const warmStatistics = async () => null, warmSeries = async () => null, warmStatements = async () => null;
 export const hasStatisticsToday = async () => false, hasSeriesToday = async () => false;
 export const fetching = read => read();
+// The provider's statements read after an earnings release (twelve-store.ts): none in the audit.
+export const RELEASE_ATTEMPTS = 2;
+export async function releaseStatements() { return null; }
+export const warmReleaseStatements = async () => null;

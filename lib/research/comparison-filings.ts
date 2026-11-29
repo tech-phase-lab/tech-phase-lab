@@ -19,6 +19,10 @@ export function financialFilings(payload: unknown, cik: string, now = Date.now()
  *  "net (loss) income" or "net income (loss)" (Nov 28 audit: CRC's statement says "NET (LOSS) INCOME", so its revenue line was never named
  *  and its quarter, where total revenues of $421m sit below $1,002m of sales after derivative losses, was held as a conflict). */
 const INCOME_STATEMENT_NET = /net\s*\(?\s*(?:income|loss|earnings)/i;
+/** A company's own capital-spending line, named plainly as payments for property and equipment (UFPT: PaymentsToAcquirePropertyAndEquipmentNet;
+ *  Dominion, HQ audit Nov 29: PaymentsToAcquirePropertyPlantAndEquipmentIncludingNuclearFuel, its "plant construction and other property
+ *  additions (including nuclear fuel)"). A line that adds investments or acquisitions (COP's productive assets and investments) is not one. */
+export const EXTENSION_CAPEX_NAME = /^PaymentsToAcquirePropert(?:y|ies)(?:Plant)?AndEquipment(?:Net|IncludingNuclearFuel)?$/;
 type SecValue = { val: number; start?: string; end: string; filed: string; accn: string; form: string };
 export type SecFacts = { cik: number; facts: Record<string, Record<string, { units: Record<string, SecValue[]> }>>; primaryRevenueTag?: string };
 /** Read consolidated, standard-taxonomy facts from the original inline filing.
@@ -50,7 +54,7 @@ export function inlineFinancialFacts(html: string, cik: string, filing: Financia
     const attrs = node.attributes, name = attrs.name?.split(":"), context = contexts.get(attrs.contextRef), unit = units.get(attrs.unitRef);
     // A company's own capital-spending line, named plainly (UFPT: ufpt:PaymentsToAcquirePropertyAndEquipmentNet), is read under one
     // reserved name (EXTENSION_CAPEX in comparison.ts), used only when no standard capital-spending line exists.
-    const extensionCapex = !!name && name.length === 2 && !["us-gaap","ifrs-full","dei","srt"].includes(name[0]) && /^PaymentsToAcquirePropert(?:y|ies)(?:Plant)?AndEquipment(?:Net)?$/.test(name[1]);
+    const extensionCapex = !!name && name.length === 2 && !["us-gaap","ifrs-full","dei","srt"].includes(name[0]) && EXTENSION_CAPEX_NAME.test(name[1]);
     if (!name || name.length !== 2 || (!["us-gaap","ifrs-full"].includes(name[0]) && !extensionCapex) || !context || !unit || attrs["xsi:nil"] === "true" || attrs.continuedAt || node.querySelector("ix\\:exclude")) continue;
     const format = attrs.format?.split(":")[1];
     if (format && !["num-dot-decimal", "numdotdecimal", "num-comma-decimal", "numcommadecimal", "zerodash", "fixed-zero"].includes(format)) continue;
@@ -201,7 +205,7 @@ export function inlineFinancialFactsText(html: string, cik: string, filing: Fina
   }
   for (const m of facts.map(([attrs, body]) => [undefined, attrs, "", body] as const)) {
     const attrs = tagAttributes(m[1]), name = attrs.name?.split(":"), context = contexts.get(attrs.contextRef), unit = units.get(attrs.unitRef);
-    const extensionCapex = !!name && name.length === 2 && !["us-gaap","ifrs-full","dei","srt"].includes(name[0]) && /^PaymentsToAcquirePropert(?:y|ies)(?:Plant)?AndEquipment(?:Net)?$/.test(name[1]);
+    const extensionCapex = !!name && name.length === 2 && !["us-gaap","ifrs-full","dei","srt"].includes(name[0]) && EXTENSION_CAPEX_NAME.test(name[1]);
     if (!name || name.length !== 2 || (!["us-gaap","ifrs-full"].includes(name[0]) && !extensionCapex) || !context || !unit || attrs["xsi:nil"] === "true" || attrs.continuedAt || /<ix:exclude\b/i.test(m[3])) continue;
     const format = attrs.format?.split(":")[1];
     if (format && !["num-dot-decimal", "numdotdecimal", "num-comma-decimal", "numcommadecimal", "zerodash", "fixed-zero"].includes(format)) continue;

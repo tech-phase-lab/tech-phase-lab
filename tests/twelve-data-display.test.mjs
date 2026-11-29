@@ -32,7 +32,8 @@ test("provider responses reach the exact production radar/bar/JA/EN contract wit
   assert.ok(comparisonScores(v,now).every((s,i)=>radarPoint(s.value,i,7)!==null));
   assert.equal(comparisonMetric(v,"valuation","ja",now),"5年平均より20%安い");
   assert.equal(comparisonMetric(v,"valuation","en",now),"20% below its 5-year average");
-  assert.ok(v.preparedAnalysis.items.some(i=>i.id==="valuation" && i.kind==="strength"));
+  // A score and a snapshot line only: never a strength or weakness (owner, Nov 29).
+  assert.ok(!v.preparedAnalysis.items.some(i=>i.id==="valuation"));
   assert.equal(c.preparedAnalysis.method,"deterministic");
   assert.ok(currentComparisonAnalysis(c,now));
 });
