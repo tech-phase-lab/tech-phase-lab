@@ -17,10 +17,6 @@
     {
       "ja": "競合",
       "en": "Competitors"
-    },
-    {
-      "ja": "本社の家主",
-      "en": "Headquarters landlord"
     }
   ],
   "rivals": [
@@ -154,32 +150,6 @@
             "level": "official",
             "date": "2026-02-27",
             "quote": "Pizza Hut primarily competes with western CDR brands, including Domino’s and Papa John’s, as well as other domestic CDR brands in China."
-          }
-        }
-      ]
-    },
-    {
-      "id": "BATRA",
-      "ticker": "BATRA",
-      "name": "アトランタ・ブレーブス・ホールディングス",
-      "name_en": "Atlanta Braves Holdings",
-      "sub": "プロ野球・不動産",
-      "sub_en": "Baseball & real estate",
-      "sub_short": "野球",
-      "sub_short_en": "Baseball",
-      "row": 3,
-      "relations": [
-        {
-          "type": "up",
-          "text": "球場隣接の複合施設の「スリー・ボールパーク・センター」がパパ・ジョンズの世界本社だと記載している",
-          "text_en": "States that Three Ballpark Center in its mixed-use complex is Papa John's global headquarters",
-          "source": {
-            "label": "ブレーブス 10-K(2025年度)",
-            "label_en": "Atlanta Braves Holdings 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1958140/000110465926020650/batra-20251231x10k.htm",
-            "level": "official",
-            "date": "2026-02-26",
-            "quote": "Three Ballpark Center, which serves as the global headquarters of Papa John's International, Inc. and the North American headquarters of TK Elevator"
           }
         }
       ]

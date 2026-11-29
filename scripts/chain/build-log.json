@@ -2,8 +2,8 @@
  "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
  "updated": "2026-11-29",
  "counts": {
-  "ready": 1446,
-  "ready_four": 10,
+  "ready": 1445,
+  "ready_four": 11,
   "below_five": 0,
   "skipped": 21,
   "not_attempted": 0
@@ -2912,7 +2912,7 @@
   "BJ": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "COST",
@@ -2949,24 +2949,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1531152/000153115226000007/bj-20260131.htm",
      "label": "BJ's Wholesale Club 10-K (FY ended Jan 2026)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "KIM",
-     "name": "Kimco Realty",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
-     "label": "Kimco property list filed with its 10-K (FY2025)"
-    },
-    {
-     "id": "MAC",
-     "name": "Macerich",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/912242/000091224226000016/mac-20251231.htm",
-     "label": "Macerich 10-K (FY2025)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added landlords Kimco and Macerich, whose filings list BJ's Wholesale Club as a tenant (FY2025)."
+   ]
   },
   "BJRI": {
    "status": "ready",
@@ -3734,16 +3717,7 @@
      "label": "The Cheesecake Factory 8-K (March 2026)"
     }
    ],
-   "added_2026_11_29": [
-    {
-     "id": "REG",
-     "name": "Regency Centers",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
-     "label": "Regency Centers 10-K (FY2025)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added Regency Centers, which lists The Cheesecake Factory as a tenant (Regency 10-K FY2025)."
+   "review_2026_11_29": "Re-research Nov 29: added Nathan's Famous, which supplies Cheesecake Factory through its Branded Product Program (Nathan's 10-K FY ended March 2026)."
   },
   "CALM": {
    "companies": 5,
@@ -7823,7 +7797,7 @@
   "FCPT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "DRI",
@@ -7860,31 +7834,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1650132/000119312526048898/fcpt-20251231.htm",
      "label": "Four Corners Property Trust 10-K (FY2025)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "BJRI",
-     "name": "BJ's Restaurants",
-     "type": "down",
-     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
-     "label": "Four Corners Property Trust 10-K (FY2023)"
-    },
-    {
-     "id": "DIN",
-     "name": "Dine Brands Global",
-     "type": "down",
-     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
-     "label": "Four Corners Property Trust 10-K (FY2023)"
-    },
-    {
-     "id": "AAP",
-     "name": "Advance Auto Parts",
-     "type": "down",
-     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
-     "label": "Four Corners Property Trust 10-K (FY2023)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added BJ's Restaurants, Dine Brands (Applebee's) and Advance Auto Parts, listed among its tenants in its Schedule III (10-K FY2023; later 10-Ks no longer list tenant brands)."
+   ]
   },
   "FCX": {
    "companies": 8,
@@ -10553,7 +10503,7 @@
   "IESC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "DBMGLOBAL",
@@ -10590,17 +10540,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
      "label": "IES Holdings 10-K (FY ended Sep 2026)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "TONTINE",
-     "name": "Tontine Associates",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
-     "label": "IES Holdings 10-K (FY ended September 2026)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added Tontine Associates, which subleases it office space in Greenwich, Connecticut (own 10-K FY ended September 2026)."
+   ]
   },
   "IEX": {
    "status": "ready",
@@ -16940,7 +16880,7 @@
   "PZZA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -16977,17 +16917,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1673358/000119312526082824/yumc-20251231.htm",
      "label": "Yum China 10-K (FY2025)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "BATRA",
-     "name": "Atlanta Braves Holdings",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/1958140/000110465926020650/batra-20251231x10k.htm",
-     "label": "Atlanta Braves Holdings 10-K (FY2025)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added Atlanta Braves Holdings, whose Battery Atlanta complex houses Papa John's global headquarters (Braves 10-K FY2025)."
+   ]
   },
   "Q": {
    "companies": 7,
@@ -20637,7 +20567,7 @@
   "TXRH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "PARAGON",
@@ -20674,17 +20604,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1289460/000110465926021292/txrh-20251230x10k.htm",
      "label": "Texas Roadhouse 10-K (FY2025)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "BRX",
-     "name": "Brixmor Property Group",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
-     "label": "Brixmor property list filed with its 10-K (FY2025)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added Brixmor, which lists Texas Roadhouse as a tenant (Brixmor property list FY2025)."
+   ]
   },
   "TXT": {
    "companies": 9,
@@ -22307,9 +22227,10 @@
    ]
   },
   "WING": {
-   "status": "ready",
+   "status": "ready_four",
    "in_universe": true,
-   "companies": 7,
+   "companies": 4,
+   "upgrade_target": 5,
    "added_2026_11_28": [
     {
      "id": "MS",
@@ -22339,31 +22260,7 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1636222/000163622217000011/a10-k2016.htm",
      "label": "Wingstop 10-K (FY2016)"
     }
-   ],
-   "added_2026_11_29": [
-    {
-     "id": "BFS",
-     "name": "Saul Centers",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/907254/000090725426000006/bfs-20251231.htm",
-     "label": "Saul Centers 10-K (FY2025)"
-    },
-    {
-     "id": "AKR",
-     "name": "Acadia Realty Trust",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/899629/000119312526051677/akr-20251231.htm",
-     "label": "Acadia Realty Trust 10-K (FY2025)"
-    },
-    {
-     "id": "TKO",
-     "name": "TKO Group",
-     "type": "up",
-     "source": "https://www.sec.gov/Archives/edgar/data/1973266/000119312526071651/tko-20251231.htm",
-     "label": "TKO Group 10-K (FY2025)"
-    }
-   ],
-   "review_2026_11_29": "Re-research Nov 29: added landlords Saul Centers and Acadia Realty (their 10-Ks list Wingstop as a tenant) and TKO Group (names Wingstop among its brand partners)."
+   ]
   },
   "WK": {
    "companies": 5,
