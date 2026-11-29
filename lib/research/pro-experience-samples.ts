@@ -6,8 +6,9 @@ export const SAMPLE_TIME = { ja: "2035/03/12 09:00 時点", en: "As of 2035/03/1
 /** The last U.S. close before that moment (2035-03-12 is a Monday): the date the samples' prices are "as of". */
 export const SAMPLE_CLOSE_DAY = "2035-03-09";
 /** The features that show a sample instead of a video. Phone notifications keep the video; RIZEL'S DESK has its sample since Nov 17;
- * トレジャーハント and クジラの足あと since Nov 22. */
-export const SAMPLE_FEATURES = ["relation-map", "compare", "theme-ranking", "treasure-hunt", "whale-tracks", "watch-22", "rizels-desk", "financial-radar", "us-portfolio"] as const;
+ * トレジャーハント and クジラの足あと since Nov 22. 米国株の資産管理 has none and is not in the tour at all: the policy says FREE shows no portfolio,
+ * not even a sample (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md, 「FREEには載せない・見本も出さない」; removed Nov 29). */
+export const SAMPLE_FEATURES = ["relation-map", "compare", "theme-ranking", "treasure-hunt", "whale-tracks", "watch-22", "rizels-desk", "financial-radar"] as const;
 export type SampleFeature = typeof SAMPLE_FEATURES[number];
 /** Samples whose 「サンプル」 mark sits inside the PRO card, beside 「PRO機能体験」, with the dates of their own data in place of the frame's
  * one time line (owner's mockups, Nov 22). */
@@ -38,7 +39,6 @@ export const SAMPLE_HINTS: Record<SampleFeature, { ja: string; en: string }> = {
   "whale-tracks": { ja: "4つのタブを切り替えて、並び替えも試せます", en: "Switch between the four tabs and try the sort buttons" },
   "watch-22": { ja: "NVDAとAMDを切り替えて、決算の深掘りを読めます", en: "Switch between NVDA and AMD to read their earnings deep dive" },
   "financial-radar": { ja: "半導体6社を、稼ぐ力と守る力の点数で順位付けしています", en: "Six chipmakers, ranked by their cash-generation and resilience scores" },
-  "us-portfolio": { ja: "押すと読み取りの動きのあと、サンプルの持ち株が表示されます", en: "Press it to watch the reading, then see the sample holdings" },
   "rizels-desk": { ja: "☺を押して、リアクションしてみましょう", en: "Tap ☺ to react to a note" },
 };
 /** RIZEL'S DESK has three tabs, each with its own line under the sample (owner's spec, Nov 17; the weekly line is not in the spec). */

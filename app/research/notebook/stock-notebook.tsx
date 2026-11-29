@@ -73,7 +73,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
   }, []);
 
   const notebook = useMemo(() => state === "ready" && now ? buildNotebook({
-    tickers, now: now - weeksBack * 7 * 86_400_000, lang, rows: flashRows(feed, wire, lang), targets: targets ?? [], events: calendarEvents,
+    tickers, now: now - weeksBack * 7 * 86_400_000, clock: now, lang, rows: flashRows(feed, wire, lang), targets: targets ?? [], events: calendarEvents,
   }) : null, [state, now, weeksBack, tickers, lang, feed, wire, targets]);
   const entries = useMemo(() => notebook ? notebookEntries(notebook, lang) : [], [notebook, lang]);
   const counts = { earnings: notebook?.earnings.length ?? 0, targets: notebook?.targets.length ?? 0, news: notebook?.news.length ?? 0 };

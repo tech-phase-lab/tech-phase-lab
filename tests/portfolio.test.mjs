@@ -295,3 +295,11 @@ test("the check screen, source sheet and list follow the owner's design (Nov 2)"
   assert.match(manual, /source === MANUAL/);
   assert.match(await src("../lib/portfolio/parse.ts"), /broker は証券会社の名前/);
 });
+
+test("desktop sidebar: 資産管理 for PRO members and the owner accounts, as in the phone menu; not for FREE", async () => {
+  const sidebar = await src("../app/research/home-sidebar.tsx");
+  assert.match(sidebar, /\.\.\.\(member \? \[\{ key: "portfolio", icon: icons\.wallet, label: t\("資産管理", "Portfolio"\), href: "\/research\/portfolio" \}\] : \[\]\)/);
+  // member: the owner accounts, a PRO plan, or (before the check answers) the remembered member hint.
+  assert.match(sidebar, /const member = ownerAccount \|\| plan === "pro" \|\| \(!settled && hint !== ""\);/);
+  assert.ok(sidebar.indexOf(`key: "portfolio"`) < sidebar.indexOf(`key: "watchlist"`), "the phone menu order: 資産管理, ウォッチリスト, 銘柄手帳");
+});

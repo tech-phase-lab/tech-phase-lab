@@ -48,11 +48,6 @@ const ICONS: Record<string, ReactNode> = {
     <path d="M12 50H54M12 50V12" stroke="#3a4656" />
     {([[22, 40, MINT], [30, 26, G], [40, 32, MINT], [46, 18, G], [34, 44, RED]] as const).map(([cx, cy, fill]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3.2" fill={fill} />)}
   </>,
-  "us-portfolio": <>
-    <circle cx="32" cy="32" r="16" fill="none" stroke="#2a3542" strokeWidth="7" />
-    <circle cx="32" cy="32" r="16" fill="none" stroke={G} strokeWidth="7" strokeDasharray="40 101" transform="rotate(-90 32 32)" />
-    <circle cx="32" cy="32" r="16" fill="none" stroke={MINT} strokeWidth="7" strokeDasharray="28 101" strokeDashoffset="-42" transform="rotate(-90 32 32)" />
-  </>,
   "phone-alerts": <>
     <path d="M22 40V31a10 10 0 0120 0v9l3 3H19z" fill="none" stroke={G} strokeWidth="2" strokeLinejoin="round" />
     <path d="M29 47h6" stroke={G} strokeWidth="2" strokeLinecap="round" />
