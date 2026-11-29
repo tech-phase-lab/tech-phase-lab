@@ -116,6 +116,68 @@ class NextQuarterDive(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM sqlite_master WHERE name='generated_dives'").fetchone()[0], 0)
 
 
+class MarvellNextQuarter(unittest.TestCase):
+    """Owner, Nov 29: will MRVL's dive update when its fiscal Q3 results come out on Dec 1? Marvell's newest Item 2.02 8-K today is the
+    Nov 2 Lumentum announcement with only a preliminary revenue line: it must be skipped, so nothing is built before Dec 1. When a full
+    results 8-K follows, the next quarter's dive is built from it, with the Nov 2 deal 8-K read as the quarter's event, checked, and
+    served as passed. The full release stands in as Marvell's own Q2 release over its Q1 file (the same format the Dec 1 release uses)."""
+    HAND = json.loads((ROOT / 'lib/research/dives/MRVL.json').read_text(encoding='utf-8'))
+    TEXT = gzip.open(ROOT / 'tests/fixtures/latest-releases/MRVL.txt.gz', 'rt').read()
+    NOTICE = gzip.open(ROOT / 'tests/fixtures/dive-filings/MRVL-8k-2026-11-02.txt.gz', 'rt').read()
+    NOTICE_URL = 'https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm'
+    PRELIMINARY = ('8-K', '2026-11-02T13:06:00.000Z', '1.01,2.02,7.01,9.01', '0001193125-26-442714')
+    RESULTS = ('8-K', '2026-12-01T21:05:00.000Z', '2.02,9.01', 'mrvl-results-dec-1')
+    EARLIER = ('8-K', '2026-08-27T20:05:00.000Z', '2.02,9.01', '0001835632-26-000022')
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dives = Path(tmp.name) / 'dives'
+        self.dives.mkdir()
+        self.db_path = Path(tmp.name) / 'db.sqlite'
+        patcher = mock.patch.object(gen, 'DIVES', self.dives)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_patrol(self, rows, now):
+        texts = {self.PRELIMINARY[3]: (self.NOTICE_URL, self.NOTICE), self.RESULTS[3]: (self.HAND['sources'][0]['url'], self.TEXT),
+                 self.EARLIER[3]: (self.HAND['sources'][0]['url'], self.TEXT)}
+
+        def read_release(ticker, filings, at):
+            return patrol.latest_release(ticker, filings, at, exhibit=lambda cik, accession, numbers: texts[accession], primary=lambda *a: None)
+        section = {'from': 'dive', 'period': self.HAND['period'], 'releasedOn': self.HAND['releasedOn'], 'hold': None, 'tiles': [], 'checks': {}}
+        return patrol.patrol(now, tickers=['MRVL'], fetch_json=lambda url: submissions(*rows), read_release=read_release,
+                             sections={'MRVL': section})[0]
+
+    def test_before_dec_1_the_preliminary_notice_is_skipped_and_nothing_is_due(self):
+        (self.dives / 'MRVL.json').write_text(json.dumps(self.HAND, ensure_ascii=False), encoding='utf-8')
+        results = self.run_patrol([self.PRELIMINARY, self.EARLIER], datetime(2026, 11, 29, 12, tzinfo=timezone.utc))
+        self.assertEqual(results['MRVL:release']['accession'], self.EARLIER[3])
+        with monitor.connect(self.db_path) as db:
+            self.assertEqual(gen.due(results, db), [])
+            self.assertEqual(patrol.draft_dives(db, results, datetime(2026, 11, 29, 12, tzinfo=timezone.utc), env={}), [])
+
+    def test_a_full_results_8k_builds_checks_and_serves_the_next_quarter_with_the_deal_8k(self):
+        previous = previous_file(self.HAND)
+        previous['period'] = 'Q1 FY2027'
+        (self.dives / 'MRVL.json').write_text(json.dumps(previous, ensure_ascii=False), encoding='utf-8')
+        now = datetime(2026, 12, 1, 21, 20, tzinfo=timezone.utc)
+        results = self.run_patrol([self.RESULTS, self.PRELIMINARY, self.EARLIER], now)
+        release = results['MRVL:release']
+        self.assertEqual((release['accession'], gen.normalize_period(release['period'])), (self.RESULTS[3], self.HAND['period']))
+        deal = {'url': self.NOTICE_URL, 'text': self.NOTICE, 'accepted': datetime(2026, 11, 2, 13, 6, tzinfo=timezone.utc),
+                'form': '8-K', 'accession': self.PRELIMINARY[3]}
+        with monitor.connect(self.db_path) as db:
+            self.assertEqual(gen.due(results, db), ['MRVL'])
+            self.assertEqual(patrol.draft_dives(db, results, now, env={}, extras={'MRVL': (None, [deal])}), [('MRVL', 'passed')])
+            served = gen.published(db)['MRVL']
+        self.assertEqual((served['period'], served['releasedOn']), (self.HAND['period'], '2026-12-01'))
+        self.assertEqual(served['numbers']['revenue'], self.HAND['numbers']['revenue'])
+        self.assertEqual(served['numbers']['adjustedEPS'], self.HAND['numbers']['adjustedEPS'])
+        self.assertEqual(served['numbers']['guidance'], self.HAND['numbers']['guidance'])
+        self.assertTrue(any(e['url'] == self.NOTICE_URL for e in served['evidence']), 'the Lumentum deal 8-K is read for the dive')
+
+
 class DealWindow(unittest.TestCase):
     """A deal 8-K filed on the previous release's own day (Marvell agreeing to buy Lumentum, Nov 2, 2026, the day of Lumentum's results)
     is read for the next dive; that day's results 8-K is not."""

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { GroupFilter } from "@/lib/research/theme-definitions";
 import { PERIODS, type Period, type StockReturns } from "@/lib/research/theme-ranking";
 import { formatDisplay } from "@/lib/research/display-time";
+import { isLiveBasis, liveBasisClock } from "@/lib/research/theme-basis";
 import { THEME_REQUEST_MS, fetchThemeData } from "@/lib/research/theme-fetch";
 import { useIdentityRefresh } from "../identity-provider";
 import styles from "./themes.module.css";
@@ -86,13 +87,19 @@ export function DataProblem({ ja, onRetry }: { state: "error" | "sign-in" | "pro
   </div>;
 }
 
-/** Which day the numbers are as of (owner, Nov 11: "no date, so I can't tell when this is"): the last close, with the period it is measured over. */
+/** Which day the numbers are as of (owner, Nov 11: "no date, so I can't tell when this is"): the last close, with the period it is measured over.
+ * During the regular session the numbers are live prices, so the line gives the time they were read instead (owner, Nov 29):
+ * "00:45 JST 時点（取引中）" / "As of 10:45 ET (market open)", the same clock and zone as the market board. */
 export function BasisLine({ data, period, ja }: { data: ThemeData | null; period: Period; ja: boolean }) {
   const m = data?.asOf.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;
   const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   const label = ja ? `${Number(m[2])}/${Number(m[3])}(${"日月火水木金土"[day.getUTCDay()]})` : day.toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" });
   const unit = period === "1d" ? (ja ? "前営業日の終値からの騰落" : "change from the previous close") : (ja ? `${periodLabel(period, true)}の騰落` : `${periodLabel(period, false)} change`);
+  if (data && isLiveBasis(data.asOf, data.fetchedAt)) {
+    const clock = liveBasisClock(data.fetchedAt, ja ? "ja" : "en");
+    return <p className={styles.basis}>{ja ? <><b>{clock}</b> 時点（取引中） ・ {unit}</> : <>As of <b>{clock}</b> (market open) · {unit}</>}</p>;
+  }
   return <p className={styles.basis}>{ja ? <><b>{label}</b> の終値時点 ・ {unit}</> : <>As of the close on <b>{label}</b> · {unit}</>}</p>;
 }
 
