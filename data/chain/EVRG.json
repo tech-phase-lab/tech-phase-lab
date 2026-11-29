@@ -228,6 +228,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "TRANSOURCE",
+      "ticker": "Transource",
+      "name": "トランスソース・エナジー",
+      "name_en": "Transource Energy",
+      "sub": "送電(合弁)",
+      "sub_en": "Transmission (joint venture)",
+      "sub_short": "送電",
+      "sub_short_en": "Grid",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "子会社のエバジー・トランスミッションが13.5%を保有する送電会社",
+          "text_en": "Transmission company 13.5% owned by its Evergy Transmission Company unit",
+          "source": {
+            "label": "エバジー 10-K(2025年度)",
+            "label_en": "Evergy 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1711269/000171126926000017/evrg-20251231.htm",
+            "level": "official",
+            "date": "2026-02-19",
+            "quote": "Transource | Transource Energy, LLC and its subsidiaries, 13.5% owned by Evergy Transmission Company"
+          }
+        }
+      ]
     }
   ],
   "far": [],

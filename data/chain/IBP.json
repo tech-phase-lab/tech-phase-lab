@@ -13,6 +13,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "主な仕入れ先",
+      "en": "Main suppliers"
     }
   ],
   "rivals": [],
@@ -169,6 +173,110 @@
             "level": "official",
             "date": "2026-02-26",
             "quote": "Credit Agreement, dated January 21, 2026, among Installed Building Product, Inc., the guarantors party thereto, the lenders party thereto and Bank of America, N.A., as issuing bank, swing bank, administrative agent, joint-lead arranger and joint-lead bookrunner, with JPMorgan Chase Bank, N.A, RBC Capital Markets and KeyBank National Association, each as a joint-lead arranger and a joint book runner and U.S. Bank National Association, as the syndication agent,"
+          }
+        }
+      ]
+    },
+    {
+      "id": "OC",
+      "ticker": "OC",
+      "name": "オーウェンス・コーニング",
+      "name_en": "Owens Corning",
+      "sub": "断熱材・屋根材",
+      "sub_en": "Insulation & roofing",
+      "sub_short": "断熱材",
+      "sub_short_en": "Insulation",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "グラスウール断熱材の大手4社の1社で、20年以上取引し大量に仕入れている",
+          "text_en": "One of the four major fiberglass insulation makers it buys significant volume from, with relationships of more than two decades",
+          "source": {
+            "label": "IBP 10-K(2025年度)",
+            "label_en": "Installed Building Products 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "The fiberglass insulation manufacturing market is highly consolidated and primarily served by four major manufacturers (Owens Corning, Knauf Insulation, CertainTeed and Johns Manville). We buy significant volume from all four manufacturers and have relationships with each company spanning more than two decades."
+          }
+        }
+      ]
+    },
+    {
+      "id": "KNAUF",
+      "ticker": "Knauf",
+      "name": "クナウフ・インシュレーション",
+      "name_en": "Knauf Insulation",
+      "sub": "断熱材(非上場)",
+      "sub_en": "Insulation (private)",
+      "sub_short": "断熱材",
+      "sub_short_en": "Insulation",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "グラスウール断熱材の大手4社の1社で、20年以上取引し大量に仕入れている",
+          "text_en": "One of the four major fiberglass insulation makers it buys significant volume from, with relationships of more than two decades",
+          "source": {
+            "label": "IBP 10-K(2025年度)",
+            "label_en": "Installed Building Products 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "The fiberglass insulation manufacturing market is highly consolidated and primarily served by four major manufacturers (Owens Corning, Knauf Insulation, CertainTeed and Johns Manville). We buy significant volume from all four manufacturers and have relationships with each company spanning more than two decades."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CERTAINTEED",
+      "ticker": "CertainTeed",
+      "name": "サーテンティード(サンゴバン傘下)",
+      "name_en": "CertainTeed (Saint-Gobain)",
+      "sub": "建材",
+      "sub_en": "Building materials",
+      "sub_short": "断熱材",
+      "sub_short_en": "Insulation",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "グラスウール断熱材の大手4社の1社で、20年以上取引し大量に仕入れている",
+          "text_en": "One of the four major fiberglass insulation makers it buys significant volume from, with relationships of more than two decades",
+          "source": {
+            "label": "IBP 10-K(2025年度)",
+            "label_en": "Installed Building Products 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "The fiberglass insulation manufacturing market is highly consolidated and primarily served by four major manufacturers (Owens Corning, Knauf Insulation, CertainTeed and Johns Manville). We buy significant volume from all four manufacturers and have relationships with each company spanning more than two decades."
+          }
+        }
+      ]
+    },
+    {
+      "id": "JOHNSMANVILLE",
+      "ticker": "Johns Manville",
+      "name": "ジョンズ・マンビル(バークシャー傘下)",
+      "name_en": "Johns Manville (Berkshire Hathaway)",
+      "sub": "断熱材・建材",
+      "sub_en": "Insulation & building products",
+      "sub_short": "断熱材",
+      "sub_short_en": "Insulation",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "グラスウール断熱材の大手4社の1社で、20年以上取引し大量に仕入れている",
+          "text_en": "One of the four major fiberglass insulation makers it buys significant volume from, with relationships of more than two decades",
+          "source": {
+            "label": "IBP 10-K(2025年度)",
+            "label_en": "Installed Building Products 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "The fiberglass insulation manufacturing market is highly consolidated and primarily served by four major manufacturers (Owens Corning, Knauf Insulation, CertainTeed and Johns Manville). We buy significant volume from all four manufacturers and have relationships with each company spanning more than two decades."
           }
         }
       ]

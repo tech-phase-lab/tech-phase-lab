@@ -7,12 +7,16 @@
   },
   "rows": [
     {
-      "ja": "資金調達",
+      "ja": "融資",
       "en": "Financing"
     },
     {
-      "ja": "提携・出資・買収",
+      "ja": "提携・出資・取引",
       "en": "Partners, stakes & deals"
+    },
+    {
+      "ja": "ホテルのブランド",
+      "en": "Hotel brands"
     }
   ],
   "rivals": [],
@@ -169,6 +173,58 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "Loan Agreement, dated as of October 7, 2016, among S.F. Hilton LLC and P55 Hotel Owner LLC, collectively, as Borrowers and JPMorgan Chase Bank, National Association, Deutsche Bank, AG, New York Branch, Goldman Sachs Mortgage Company, Barclays Bank PLC and Morgan Stanley Bank, N.A., collectively, as Lenders and the other parties thereto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "H",
+      "ticker": "H",
+      "name": "ハイアット・ホテルズ",
+      "name_en": "Hyatt Hotels",
+      "sub": "ホテル",
+      "sub_en": "Hotels",
+      "sub_short": "ホテル",
+      "sub_short_en": "Hotels",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "保有する中核ホテルのうち2軒がハイアット・リージェンシーのブランドで営業している",
+          "text_en": "Two of its core hotels operate under the Hyatt Regency brand",
+          "source": {
+            "label": "パーク・ホテルズ 10-K(2025年度)",
+            "label_en": "Park Hotels & Resorts 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Hyatt Regency | Upper Upscale | 2 | 940"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MAR",
+      "ticker": "MAR",
+      "name": "マリオット・インターナショナル",
+      "name_en": "Marriott International",
+      "sub": "ホテル",
+      "sub_en": "Hotels",
+      "sub_short": "ホテル",
+      "sub_short_en": "Hotels",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "保有する中核ホテルがJWマリオットとトリビュート・ポートフォリオ(マリオット)のブランドで営業している",
+          "text_en": "Core hotels operate under the JW Marriott and Marriott Tribute Portfolio brands",
+          "source": {
+            "label": "パーク・ホテルズ 10-K(2025年度)",
+            "label_en": "Park Hotels & Resorts 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Marriott Tribute Portfolio | Upper Upscale | 1 | 393 | JW Marriott | Luxury | 1 | 344"
           }
         }
       ]

@@ -18,7 +18,8 @@
   "rivals": [
     "PSA",
     "EXR",
-    "UHAL"
+    "UHAL",
+    "NSA"
   ],
   "companies": [
     {
@@ -173,6 +174,32 @@
             "level": "official",
             "date": "2025-08-12",
             "quote": "(the \"Operating Partnership\") and CubeSmart (the \"Company\") executed and delivered an underwriting agreement (the \"Underwriting Agreement\"), by and among the Company, the Operating Partnership and Wells Fargo Securities, LLC, BofA Securities, Inc. and PNC Capital Markets LLC, as representatives of the several underwriters named in Exhibit A thereto (collectively, the \"Underwriters\"), relating to the public offering of $450.0 million in aggregate principal amount of the"
+          }
+        }
+      ]
+    },
+    {
+      "id": "NSA",
+      "ticker": "NSA",
+      "name": "ナショナル・ストレージ・アフィリエイツ",
+      "name_en": "National Storage Affiliates",
+      "sub": "トランクルームREIT",
+      "sub_en": "Self-storage REIT",
+      "sub_short": "倉庫",
+      "sub_short_en": "Storage",
+      "row": 1,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "主な競合として挙げている上場トランクルームREITの1社",
+          "text_en": "One of the public self-storage REITs it names as key competitors",
+          "source": {
+            "label": "キューブスマート 10-K(2025年度)",
+            "label_en": "CubeSmart 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1298675/000129867526000010/cube-20251231x10k.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Our key competitors include local and regional operators as well as other public self-storage REITs, including, but not limited to, Public Storage, Extra Space Storage Inc., and National Storage Affiliates Trust."
           }
         }
       ]

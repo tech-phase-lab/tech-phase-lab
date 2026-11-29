@@ -13,6 +13,10 @@
     {
       "ja": "顧客・取引先",
       "en": "Customers & clients"
+    },
+    {
+      "ja": "子会社(上場)",
+      "en": "Listed subsidiary"
     }
   ],
   "rivals": [],
@@ -143,6 +147,32 @@
             "level": "official",
             "date": "2026-11-18",
             "quote": "Credit Agreement, dated August 16, 2018, among Forestar Group Inc., the lenders party thereto and JPMorgan Chase Bank, N.A., as administrative agent"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FOR",
+      "ticker": "FOR",
+      "name": "フォレスター・グループ",
+      "name_en": "Forestar Group",
+      "sub": "宅地開発",
+      "sub_en": "Residential lot development",
+      "sub_short": "宅地",
+      "sub_short_en": "Lots",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "過半数を保有する上場の宅地開発会社で、住宅事業の戦略の要と位置づけている",
+          "text_en": "Majority-owned, publicly traded lot developer that it calls a key part of its homebuilding strategy",
+          "source": {
+            "label": "D.R.ホートン 10-K(2026年9月期)",
+            "label_en": "D.R. Horton 10-K (FY ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/882184/000088218426000157/dhi-20260930.htm",
+            "level": "official",
+            "date": "2026-11-18",
+            "quote": "We are the majority owner of Forestar Group Inc. (Forestar), a publicly traded residential lot development company listed on the NYSE and NYSE Texas under the ticker symbol \"FOR.\""
           }
         }
       ]
