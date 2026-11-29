@@ -17,6 +17,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "供給元",
+      "en": "Suppliers"
     }
   ],
   "rivals": [],
@@ -147,6 +151,32 @@
             "level": "official",
             "date": "2026-03-24",
             "quote": "Credit Agreement, dated as of August 1, 2017, by and among Core & Main LP, as borrower, JPMorgan Chase Bank, N.A., as administrative agent and collateral agent, and the other financial institutions and lenders from time to time party thereto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "WMS",
+      "ticker": "WMS",
+      "name": "アドバンスト・ドレナージ・システムズ",
+      "name_en": "Advanced Drainage Systems",
+      "sub": "排水管・雨水処理",
+      "sub_en": "Drainage pipe & stormwater",
+      "sub_short": "排水管",
+      "sub_short_en": "Drainage",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "コア&メインが売上高の12.8%を占める主要顧客だと記載している(2026年3月期)",
+          "text_en": "Names Core & Main as a major customer, 12.8% of its net sales in fiscal 2026",
+          "source": {
+            "label": "ADS 10-K(2026年3月期)",
+            "label_en": "Advanced Drainage Systems 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+            "level": "official",
+            "date": "2026-05-21",
+            "quote": "Ferguson Enterprises (\"Ferguson\") accounted for 13.1% and Core & Main, Inc. (\"Core & Main\") accounted for 12.8% of fiscal 2026 net sales."
           }
         }
       ]

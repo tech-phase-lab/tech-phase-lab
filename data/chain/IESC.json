@@ -13,6 +13,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "本社の家主",
+      "en": "Office landlord"
     }
   ],
   "rivals": [],
@@ -143,6 +147,32 @@
             "level": "official",
             "date": "2026-11-20",
             "quote": "Security Agreement, dated April 28, 2022 by and among IES Holdings, Inc., each of the other Borrowers and Guarantors named therein, Wells Fargo Bank, National Association, as Administrative Agent, and Fifth Third Bank, National Association"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TONTINE",
+      "ticker": "Tontine",
+      "name": "トンティン・アソシエイツ",
+      "name_en": "Tontine Associates",
+      "sub": "投資会社(非上場)",
+      "sub_en": "Investment firm (private)",
+      "sub_short": "投資",
+      "sub_short_en": "Investor",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "コネチカット州グリニッジの本社オフィスを転貸している(大株主でもある)",
+          "text_en": "Subleases it corporate office space in Greenwich, Connecticut (it is also its largest owner)",
+          "source": {
+            "label": "IES 10-K(2026年9月期)",
+            "label_en": "IES Holdings 10-K (FY ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
+            "level": "official",
+            "date": "2026-11-20",
+            "quote": "The Company is a party to a sublease agreement with Tontine Associates, for corporate office space in Greenwich, Connecticut."
           }
         }
       ]

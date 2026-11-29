@@ -2110,9 +2110,33 @@
    "in_universe": true
   },
   "AVT": {
-   "companies": 5,
+   "companies": 8,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "added_2026_11_29": [
+    {
+     "id": "POWI",
+     "name": "Power Integrations",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/833640/000083364026000037/powi-20251231x10k.htm",
+     "label": "Power Integrations 10-K (FY2025)"
+    },
+    {
+     "id": "GSIT",
+     "name": "GSI Technology",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1126741/000110465926070962/gsit-20260331x10k.htm",
+     "label": "GSI Technology 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "DGII",
+     "name": "Digi International",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/854775/000085477526000031/dgii-20260930.htm",
+     "label": "Digi International 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added suppliers Power Integrations (Avnet 32% of revenue), GSI Technology (63.7%) and Digi International (a larger distributor), from their 10-Ks."
   },
   "AVTR": {
    "companies": 5,
@@ -4728,7 +4752,7 @@
   "CNM": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "HD",
@@ -4765,7 +4789,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1856525/000185652526000031/cnm-20260201.htm",
      "label": "Core & Main 10-K (FY ended Feb 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "WMS",
+     "name": "Advanced Drainage Systems",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Advanced Drainage Systems, which names Core & Main as a 12.8% customer (ADS 10-K FY ended March 2026)."
   },
   "CNP": {
    "companies": 6,
@@ -5998,7 +6032,7 @@
   "DHI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "FNMA",
@@ -6035,7 +6069,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/882184/000088218426000157/dhi-20260930.htm",
      "label": "D.R. Horton 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FOR",
+     "name": "Forestar Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/882184/000088218426000157/dhi-20260930.htm",
+     "label": "D.R. Horton 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Forestar Group, the majority-owned lot developer (own 10-K FY ended September 2026)."
   },
   "DINO": {
    "companies": 5,
@@ -7335,7 +7379,7 @@
   "EVRG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "AEP",
@@ -7393,7 +7437,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1711269/000171126926000017/evrg-20251231.htm",
      "label": "Evergy 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "TRANSOURCE",
+     "name": "Transource Energy",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1711269/000171126926000017/evrg-20251231.htm",
+     "label": "Evergy 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Transource Energy, 13.5% owned by its Evergy Transmission Company unit (own 10-K FY2025)."
   },
   "EW": {
    "companies": 5,
@@ -10331,7 +10385,7 @@
   "IBP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 10,
    "added_2026_11_26": [
     {
      "id": "CAROLINAPF",
@@ -10375,7 +10429,38 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
      "label": "Installed Building Products 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "OC",
+     "name": "Owens Corning",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "KNAUF",
+     "name": "Knauf Insulation",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "CERTAINTEED",
+     "name": "CertainTeed (Saint-Gobain)",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "JOHNSMANVILLE",
+     "name": "Johns Manville (Berkshire Hathaway)",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Owens Corning, Knauf Insulation, CertainTeed and Johns Manville, the four fiberglass makers it buys from (own 10-K FY2025)."
   },
   "ICE": {
    "companies": 6,
@@ -10468,7 +10553,7 @@
   "IESC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "DBMGLOBAL",
@@ -10505,7 +10590,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
      "label": "IES Holdings 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "TONTINE",
+     "name": "Tontine Associates",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
+     "label": "IES Holdings 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Tontine Associates, which subleases it office space in Greenwich, Connecticut (own 10-K FY ended September 2026)."
   },
   "IEX": {
    "status": "ready",
