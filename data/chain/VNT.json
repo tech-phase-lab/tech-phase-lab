@@ -13,9 +13,16 @@
     {
       "ja": "融資団",
       "en": "Lenders"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "DOV",
+    "FELE"
+  ],
   "companies": [
     {
       "id": "FTV",
@@ -195,6 +202,58 @@
             "level": "official",
             "date": "2025-02-13",
             "quote": "THE TORONTO-DOMINION BANK, NEW YORK BRANCH, CITIBANK, N.A., JPMORGAN CHASE BANK, N.A., and THE BANK OF NOVA SCOTIA, as Syndication Agents"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DOV",
+      "ticker": "DOV",
+      "name": "ドーバー",
+      "name_en": "Dover",
+      "sub": "産業機器",
+      "sub_en": "Industrial equipment",
+      "sub_short": "産業",
+      "sub_short_en": "Industrial",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "給油機器事業の主な競合として、ボンティア(ギルバーコ・ビーダールートなど)を挙げている",
+          "text_en": "Names Vontier (Gilbarco Veeder-Root, DRB) as a key competitor of its Clean Energy & Fueling segment",
+          "source": {
+            "label": "ドーバー 10-K(2025年度)",
+            "label_en": "Dover 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/29905/000002990526000009/dov-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "Clean Energy & Fueling | Vontier (Gilbarco Veeder-Root, DRB), Tatsuno, Franklin Electric, Verifone, Elaflex, PDI Technologies, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "FELE",
+      "ticker": "FELE",
+      "name": "フランクリン・エレクトリック",
+      "name_en": "Franklin Electric",
+      "sub": "ポンプ・給油機器",
+      "sub_en": "Pumps & fueling equipment",
+      "sub_short": "ポンプ",
+      "sub_short_en": "Pumps",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "石油関連機器の主な競合として、ボンティアを挙げている",
+          "text_en": "Names Vontier as a principal competitor in petroleum equipment",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the petroleum equipment industry are Vontier Corporation and Dover Corporation."
           }
         }
       ]
