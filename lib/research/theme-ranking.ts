@@ -27,7 +27,29 @@ export function yearToDateReturn(closes: readonly number[], dates: readonly stri
   return Number.isFinite(latest) && Number.isFinite(base) && base > 0 ? (latest / base - 1) * 100 : null;
 }
 
-export function stockReturns(series: CloseSeries): StockReturns {
+/**
+ * Corporate actions the price source has not adjusted for, checked against the issuer's filing and a second price source. Every close
+ * dated before `before` is multiplied by `factor`, so a period that spans the event compares like with like.
+ *
+ * HON, June 29, 2026 (Form 8-K filed that day, Items 2.01 and 5.03): Honeywell spun off Honeywell Aerospace (HONA, one share for every two
+ * HON shares) and did a one-for-two reverse split the same morning. Twelve Data's history keeps the pre-event closes as traded, so the
+ * 6-month, year-to-date and 1-year returns read about 5 points too high (YTD +17.1% against +11.7% at the Nov 27, 2026 close). The factor is
+ * the reverse split (2) times the usual spin-off adjustment, 1 − 221.01 / 464.42: HONA's last when-issued close (221.01) against the
+ * Jun 26 close of two old HON shares (2 × 232.21 = 464.42).
+ */
+export const UNADJUSTED_ACTIONS: Readonly<Record<string, readonly { before: string; factor: number }[]>> = {
+  HON: [{ before: "2026-06-29", factor: 2 * (1 - 221.01 / 464.42) }],
+};
+/** The series with UNADJUSTED_ACTIONS applied; a series without dates, or with no action, is returned as it is. */
+export function adjustedSeries(series: CloseSeries): CloseSeries {
+  const actions = UNADJUSTED_ACTIONS[series.ticker];
+  if (!actions?.length || !series.dates || series.dates.length !== series.closes.length) return series;
+  const dates = series.dates;
+  return { ...series, closes: series.closes.map((close, i) => actions.reduce((value, action) => dates[i] < action.before ? value * action.factor : value, close)) };
+}
+
+export function stockReturns(raw: CloseSeries): StockReturns {
+  const series = adjustedSeries(raw);
   const returns: Partial<Record<Period, number>> = {};
   for (const period of PERIODS) {
     const value = period === "ytd" ? yearToDateReturn(series.closes, series.dates) : periodReturn(series.closes, PERIOD_DAYS[period]);

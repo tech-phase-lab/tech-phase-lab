@@ -35,7 +35,7 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "resources", id: "copper", ja: "銅・レアメタル", en: "Copper & critical metals", tickers: ["FCX", "SCCO", "MP", "ALB", "TECK"] },
   { group: "resources", id: "oil-major", ja: "石油メジャー", en: "Oil majors", tickers: ["XOM", "CVX", "COP", "OXY", "EOG"] },
   { group: "resources", id: "oil-service", ja: "石油サービス", en: "Oilfield services", tickers: ["SLB", "HAL", "BKR"] },
-  { group: "resources", id: "gas", ja: "天然ガス・LNG", en: "Natural gas & LNG", tickers: ["LNG", "EQT", "EXE", "AR", "CTRA"] },
+  { group: "resources", id: "gas", ja: "天然ガス・LNG", en: "Natural gas & LNG", tickers: ["LNG", "EQT", "EXE", "AR"] },
   { group: "resources", id: "nuclear", ja: "原子力・ウラン", en: "Nuclear power & uranium", tickers: ["OKLO", "SMR", "NNE", "LEU", "CCJ"] },
   { group: "resources", id: "solar", ja: "太陽光・再エネ", en: "Solar & renewables", tickers: ["FSLR", "ENPH", "NEE", "RUN", "SEDG"] },
   // Finance

@@ -108,7 +108,7 @@
         "segment": null
       },
       "caution": {
-        "headline": {"ja": "設備投資は売上の約2.6倍、借入は約2.2倍に", "en": "Capex was about 2.6× revenue; debt roughly doubled"},
+        "headline": {"ja": "設備投資は売上の約2.6倍、借入は約2.2倍に", "en": "Capex was about 2.6× revenue; debt rose about 2.2-fold"},
         "chips": [
           {"tone": "down", "text": {"ja": "3か月の設備投資 94.41億ドル", "en": "Quarterly capex $9.44B"}},
           {"tone": "down", "text": {"ja": "借入 213.73億 → 468.73億ドル", "en": "Debt $21.37B → $46.87B"}}

@@ -4,6 +4,7 @@ import { GROUPS, tickersOf, type GroupFilter, type GroupId } from "./theme-defin
 import { createBatcher } from "../portfolio/quote-batcher.ts";
 import { providerLimited, reserveCredits } from "./twelve-gateway";
 import { stockReturns, type CloseSeries, type StockReturns } from "./theme-ranking.ts";
+import { marketPhase } from "./us-market-session.ts";
 
 /** Server-side Twelve Data collector for the Theme Ranking. The key lives only in the environment
  * (TWELVE_DATA_API_KEY); without it nothing is invented, the screen simply says the data is not connected yet. */
@@ -81,12 +82,10 @@ async function collectList(tickers: string[]): Promise<GroupReturns> {
   return { stocks: series.map(stockReturns), asOf: series.map(item => item.asOf).sort().at(-1)!, fetchedAt: Date.now() };
 }
 
-/** The regular U.S. session, Monday to Friday 9:30-16:00 Eastern (holidays are not tracked: the cache only decides how often to refresh). */
+/** The regular U.S. session from the NYSE calendar (lib/research/us-market-session.ts): holidays and 13:00 early closes included, so the
+ * note under the chart never says 取引中 on Thanksgiving or after an early close. It also decides how often the cache refreshes. */
 export function usMarketOpen(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
-  const get = (type: string) => parts.find(part => part.type === type)?.value ?? "";
-  const minutes = Number(get("hour")) % 24 * 60 + Number(get("minute"));
-  return !["Sat", "Sun"].includes(get("weekday")) && minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+  return marketPhase(now) === "regular";
 }
 
 /** Ten minutes while the market is open, an hour once it is closed (the last close does not change), shared by every reader and
