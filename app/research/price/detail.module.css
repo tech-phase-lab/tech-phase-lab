@@ -69,3 +69,40 @@
 
 /* While the price is on its way: the price block's own height (48px price, change chip, state row), so the chart below does not jump when it arrives. */
 .priceHold{display:flex;align-items:center;min-height:126px}
+
+/* The price board's wrappers draw nothing on a phone, so the page is one column exactly as before. */
+.board, .boardLeft, .boardRight, .periodRow { display:contents; }
+.pcOnly, .whoState, .modePc { display:none; }
+
+/* PC (1024px and wider; owner's sample 2, Nov 29): no tabs, one page from the top. Two framed cards of the same height, about 3:2 —
+   left: logo, name, state and ★; price and change; the extended-hours line; periods with candles / line; the chart.
+   right: price alert, today's and the 52-week range, the figures in two columns, the credit. */
+@media (min-width:1024px){
+  .page{max-width:none;gap:24px}
+  .tabs{display:none}
+  .board{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:20px;align-items:stretch}
+  .boardLeft,.boardRight{display:flex;flex-direction:column;gap:14px;min-width:0;padding:20px;border:1px solid #1f2a38;border-radius:18px;background:linear-gradient(170deg,#0d141d,#090d13)}
+  .head,.priceBlock{padding:0}
+  .who{gap:4px}
+  .whoState{display:flex;justify-content:flex-start}
+  .priceBlock{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+  .priceBlock .stateRow{display:none}
+  .changeLine{align-self:auto}
+  .pcOnly{display:block}
+  .priceBlock .pcOnly{flex-basis:100%}
+  .phoneOnly{display:none}
+  .chartBlock{gap:10px}
+  .periodRow{display:flex;align-items:center;justify-content:space-between;gap:12px;order:-1;padding-top:12px;border-top:1px solid rgba(217,180,106,.14)}
+  .periodRow>:first-child{flex:1;min-width:0}
+  .modePc{display:flex;margin:0}
+  .alert{margin:0}
+  .info{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .info .rowGauge{grid-column:1/-1;order:-1;padding:2px 0 6px;border-top:0}
+  .info .row{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;padding:10px 12px;border:1px solid #1f2a38 !important;border-radius:10px;background:#0e1520}
+  .info .row dt{font-size:12px}
+  .info .row dd{font-size:16px}
+  .boardRight .credit{margin-top:auto;padding:0;text-align:right}
+  /* The company introduction follows the board directly (its own 「企業を知る」 heading names it). */
+  .board + .section > h2{display:none}
+  .section{margin:0}
+}

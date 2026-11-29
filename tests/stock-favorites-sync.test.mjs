@@ -14,6 +14,8 @@ const target = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(id => {
   if (id === '@/lib/research/favorite-lists') return favoriteLists;
   if (id === '@/lib/research/favorites') return { toggleFavoriteStock };
+  if (id === './identity-provider') return { useIdentitySignedIn: () => true };
+  if (id === './first-star-prompt') return { announceFirstStar: () => {} };
   if (id === './watchlist/use-favorite-lists') return { useFavoriteLists: () => ({ ...state, update: change => {
     writes++;
     state = { ...state, ...change(state) };

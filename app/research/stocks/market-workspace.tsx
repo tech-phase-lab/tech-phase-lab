@@ -1,3 +1,4 @@
+"use client";
 import type { ReactNode } from "react";
 import type { CompanyIntroduction } from "@/lib/research/company-introductions";
 import type { CompanyNetwork } from "@/lib/research/company-network";
@@ -5,6 +6,9 @@ import { CompanyIntroductionPanel } from "./company-introduction";
 import { CompanyNetworkMap } from "./chain-map";
 import { MergedSources } from "./source-list";
 import QuoteCard from "../price/quote-card";
+import QuoteDetail from "../price/quote-detail";
+import { useDesktopTable } from "../watchlist/desktop-table";
+import { shortName } from "../price/use-market";
 import styles from "./market-workspace.module.css";
 
 type MarketWorkspaceProps = {
@@ -20,12 +24,14 @@ type MarketWorkspaceProps = {
 };
 
 export function MarketWorkspace({ ticker, name, lang, introduction, network, asOf }: MarketWorkspaceProps) {
+  // PC (1024px+, owner's sample 2, Nov 29): the same price board as the stock page (price and chart, alert and figures); phones keep the card.
+  const desktop = useDesktopTable();
   return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
 
-    <div className={styles.chartSlot}>
+    {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name)} embedded /></div> : <div className={styles.chartSlot}>
       <QuoteCard ticker={ticker} variant="dial" from="search" name={name} star />
       {asOf && <p className={styles.asOf}>{asOf}</p>}
-    </div>
+    </div>}
 
     {/* The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25). */}
     {introduction && <CompanyIntroductionPanel introduction={introduction} network={network} lang={lang} note={false} />}

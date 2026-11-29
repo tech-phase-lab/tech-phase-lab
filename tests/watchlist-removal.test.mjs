@@ -27,6 +27,11 @@ function harness(lang='ja', editable=true, ready=true, status='synced') {
   if(id==='@/lib/research/watchlist-freshness')return freshness;
   if(id==='@/lib/research/watchlist-session')return {quoteForSession:()=>null};
   if(id==='./use-quote-clock')return {useQuoteClock:()=>Date.now()};
+  if(id==='../price/use-minute')return {useMinute:()=>null};
+  if(id==='../identity-provider')return {useIdentitySignedIn:()=>true};
+  if(id==='./desktop-table')return {useDesktopTable:()=>false,CapCell:()=>null};
+  if(id==='@/lib/research/market-quote')return {shownExtended:()=>null};
+  if(id==='@/lib/research/us-market-session')return {marketPhase:()=>'regular',lastCloseDay:()=>null,closeOfDayLabel:()=>''};
   if(id==='./use-watchlist-snapshot')return {useWatchlistSnapshot:()=>({quotes:{},owner:null,lists:null}),saveWatchlistQuotes:()=>{}};
   if(id==='./use-watchlist-sectors')return {useWatchlistSectors:()=>({})};
   if(id==='@/lib/research/watchlist-sector')return {watchlistSector:()=>null};

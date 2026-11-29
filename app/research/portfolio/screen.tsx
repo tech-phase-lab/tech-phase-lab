@@ -169,7 +169,7 @@ export default function PortfolioScreen() {
   const pick = (event: React.ChangeEvent<HTMLInputElement>) => { void read(event.target.files?.[0]); event.target.value = ""; };
   const ja = lang === "ja";
 
-  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={ja ? "米国株の資産管理" : "US stock portfolio"} description="">
+  return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={ja ? "米国株の資産管理" : "US stock portfolio"} description="">
     <div className={s.page}>
       {manual ? <ManualForm ja={ja} onCancel={() => setManual(false)} onAdd={h => { writeHoldings([...current.holdings.filter(x => !(x.source === MANUAL && x.ticker === h.ticker)), stamp({ ...h, source: MANUAL })]); setManual(false); setProblem(null); }} />
         : review ? <ReviewScreen ja={ja} review={review} setReview={setReview} existing={current.holdings} day={day} />

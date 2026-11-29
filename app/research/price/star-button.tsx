@@ -4,6 +4,7 @@ import { useResearchLanguage } from "../use-research-language";
 import { useEffect, useState } from "react";
 import styles from "./price.module.css";
 import toastStyles from "../stocks/search-redesign.module.css";
+import { firstStarPromptOpen } from "../first-star-prompt";
 
 const TOAST_EVENT = "tech-phase:watch-toast";
 /** A short message at the bottom of the screen ("ウォッチリストに追加しました"), gone after two seconds. */
@@ -12,7 +13,7 @@ export function WatchToast() {
   const [message, setMessage] = useState("");
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const show = (event: Event) => { setMessage(String((event as CustomEvent).detail ?? "")); clearTimeout(timer); timer = setTimeout(() => setMessage(""), 2000); };
+    const show = (event: Event) => { if (firstStarPromptOpen()) return; setMessage(String((event as CustomEvent).detail ?? "")); clearTimeout(timer); timer = setTimeout(() => setMessage(""), 2000); };
     window.addEventListener(TOAST_EVENT, show);
     return () => { window.removeEventListener(TOAST_EVENT, show); clearTimeout(timer); };
   }, []);

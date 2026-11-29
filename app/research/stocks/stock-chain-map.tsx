@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CHAIN_TAGS, chainAbove, chainCounts, chainLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
 import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } from "@/lib/research/chain-map-core";
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
@@ -12,6 +12,11 @@ const CARD = "chain-card-";
 const RIVAL_FOLD = 6;
 /** A map row with more chips than this folds to MAP_KEEP chips plus a "＋" chip. */
 const MAP_FOLD = 8, MAP_KEEP = 6;
+/** PC (1024px+, owner Nov 29): the wider map shows more companies on a row before the 「＋」 chip. */
+const MAP_FOLD_PC = 16, MAP_KEEP_PC = 14;
+const PC_QUERY = "(min-width:1024px)";
+const subscribePc = (notify: () => void) => { const media = window.matchMedia(PC_QUERY); media.addEventListener("change", notify); return () => media.removeEventListener("change", notify); };
+const useDesktopTable = () => useSyncExternalStore(subscribePc, () => window.matchMedia(PC_QUERY).matches, () => false);
 /** A list group of other kinds folds after this many cards. */
 const GROUP_FOLD = 8, GROUP_KEEP = 5;
 /** The main rivals first, topped up to five from the rest of the group. */
@@ -67,6 +72,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const t = (jaText: string, enText: string) => ja ? jaText : enText;
   const [sel, setSel] = useState<string | null>(null);
   const [openRows, setOpenRows] = useState<number[]>([]);
+  const desktop = useDesktopTable();
   const [lines, setLines] = useState<Line[]>([]);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const map = useRef<HTMLDivElement>(null);
@@ -117,7 +123,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
     setLines(out);
   }, [data, sel, root, byId]);
 
-  useEffect(() => { draw(); }, [draw, lang, openRows]);
+  useEffect(() => { draw(); }, [draw, lang, openRows, desktop]);
   useEffect(() => {
     const board = map.current;
     if (!board) return;
@@ -143,9 +149,10 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   // A crowded row shows its main companies and a "＋" chip for the rest, so the map stays readable (owner, Oct 19).
   const rowChips = (row: number) => {
     const all = data.companies.filter(company => company.row === row);
-    if (all.length <= MAP_FOLD || openRows.includes(row)) return <>{all.map(chipOf)}{all.length > MAP_FOLD && <button type="button" className={styles.more} onClick={() => setOpenRows(openRows.filter(index => index !== row))}>{t("閉じる", "Fold")}</button>}</>;
+    const fold = desktop ? MAP_FOLD_PC : MAP_FOLD, keepCount = desktop ? MAP_KEEP_PC : MAP_KEEP;
+    if (all.length <= fold || openRows.includes(row)) return <>{all.map(chipOf)}{all.length > fold && <button type="button" className={styles.more} onClick={() => setOpenRows(openRows.filter(index => index !== row))}>{t("閉じる", "Fold")}</button>}</>;
     const first = all.filter(company => data.rivals.includes(company.id)), rest = all.filter(company => !data.rivals.includes(company.id));
-    const keep = [...first, ...rest].slice(0, MAP_KEEP);
+    const keep = [...first, ...rest].slice(0, keepCount);
     return <>{keep.map(chipOf)}<button type="button" className={styles.more} onClick={() => setOpenRows([...openRows, row])}>{ja ? `＋${all.length - keep.length}社` : `+${all.length - keep.length}`}</button></>;
   };
 

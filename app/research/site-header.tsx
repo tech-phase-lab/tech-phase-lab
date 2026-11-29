@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Language } from "@/lib/research/data";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
+import { useIdentitySignedIn } from "./identity-provider";
+import { useUser } from "@clerk/nextjs";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
 import { useProIntroduction } from "./header-pro";
@@ -61,6 +63,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   const menuMember = member || (!settled && hint !== "");
   const menuOwner = ownerAccount || (!settled && hint === "owner");
   const pro = useProIntroduction();
+  const signedIn = useIdentitySignedIn();
   const [menu, setMenu] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
@@ -110,6 +113,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           <button type="button" aria-pressed={ja} onClick={() => setLang("ja")}>JA</button>
           <button type="button" aria-pressed={!ja} onClick={() => setLang("en")}>EN</button>
         </div>
+        <SignInEntry ja={ja} />
         {member
           ? <button type="button" className={`${styles.ring} ${refreshing ? styles.spinOnce : ""}`} aria-label={ja ? "再読み込み" : "Refresh"} aria-busy={refreshing} onClick={refresh}>
               <svg className={styles.ringTrack} viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /></svg>
@@ -124,12 +128,40 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           : <button type="button" className={styles.pro} aria-label={ja ? "PROを見る" : "Explore PRO"} aria-expanded={pro.open} onClick={() => pro.toggle()}>PRO</button>}
         <button type="button" className={`${styles.ico} ${styles.menuBtn}`} aria-label={ja ? "メニュー" : "Menu"} aria-expanded={menu} aria-controls="site-menu" onClick={() => { if (!menu) window.dispatchEvent(new Event("tech-phase:menu-open")); setMenu(value => !value); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          {signedIn === true && <MenuInitial gold={member} />}
         </button>
       </div>
     </header>
     <RefreshNote updating={refreshing} ja={ja} />
     {menu && <SiteMenu lang={lang} member={menuMember} ownerAccount={menuOwner} onClose={closeMenu} onRefresh={refresh} onPro={() => pro.toggle(true)} />}
   </>;
+}
+
+/** The sign-in entry on a PC (owner, Nov 29, pc-login-1129): signed out, a filled 「ログイン」 button to the sign-in screen, right of JA/EN;
+ * signed in, a round account icon with the name's first letter, to My account. While the identity SDK is still loading the place is kept, empty.
+ * A phone's header has neither (menu-account-1129): only the small initial on the menu button once signed in (MenuInitial). */
+function SignInEntry({ ja }: { ja: boolean }) {
+  const signedIn = useIdentitySignedIn();
+  if (signedIn === true) return <AccountInitial ja={ja} />;
+  if (signedIn === null) return <span className={`${styles.signIn} ${styles.signInWait}`} aria-hidden="true">{ja ? "ログイン" : "Sign in"}</span>;
+  return <Link href="/research/account" className={styles.signIn}>{ja ? "ログイン" : "Sign in"}</Link>;
+}
+/** The signed-in name's first letter (display name, else the e-mail address); rendered only when the identity SDK says someone is signed in,
+ * so its provider is always present. An avatar picked from the presets does not change it. */
+function useInitial() {
+  const { user } = useUser();
+  const name = user?.fullName || user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "";
+  return Array.from(name.trim())[0]?.toUpperCase() ?? "";
+}
+/** Phone, signed in (owner, menu-account-1129): an 18px circle with the initial over the menu button's lower right corner — mint for FREE,
+ * the header's gold for PRO. The button still just opens the menu. */
+function MenuInitial({ gold }: { gold: boolean }) {
+  const initial = useInitial();
+  return initial ? <span className={styles.menuInitial} data-gold={gold || undefined} aria-hidden="true">{initial}</span> : null;
+}
+function AccountInitial({ ja }: { ja: boolean }) {
+  const initial = useInitial();
+  return <Link href="/research/account" className={styles.accountIcon} aria-label={ja ? "マイアカウント" : "My account"}>{initial || <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>}</Link>;
 }
 
 type MenuIcon = keyof typeof menuIcons;
