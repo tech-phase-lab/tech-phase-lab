@@ -197,8 +197,9 @@ test("the portfolio screen never rewrites saved holdings for a split by itself (
   const screen = readFileSync(new URL("../app/research/portfolio/screen.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(screen, /applySplits|SPLIT_ADJUSTMENT_PAUSED/);
   const writes = screen.split("\n").filter(line => line.includes("writeHoldings("));
-  assert.equal(writes.length, 4);
-  for (const [i, word] of ["chooseReading(lots, lot, reading", "onAdd={h =>", "onClear={", "replaceSource(existing"].entries()) assert.ok(writes[i].includes(word), word);
+  // Nov 29: the purchase dates the member enters for lots saved before (the yen gain from that day's USD/JPY close) are a fifth write, on a tap.
+  assert.equal(writes.length, 5);
+  for (const [i, word] of ["chooseReading(lots, lot, reading", "onAdd={h =>", "onSave={days =>", "onClear={", "replaceSource(existing"].entries()) assert.ok(writes[i].includes(word), word);
   assert.match(screen, /const current = useMemo\(\(\) => adjustForSplits\(/);
 });
 test("owner wording (Nov 21): the split check says what happened in plain Japanese, with ドル and one line per choice", async () => {
