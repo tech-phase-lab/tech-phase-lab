@@ -28,10 +28,10 @@ export type LiveDecision = { release: LiveRelease | null; hold: string | null };
 const DAY = 86_400_000;
 /** The same release, seen a day apart in two time zones, is not a newer one (lib/research/dive-staleness.ts uses the same week). */
 const SAME_RELEASE_DAYS = 7;
-const FLASH_ID = /^ir-flash-\d{1,20}$/;
+export const FLASH_ID = /^ir-flash-\d{1,20}$/;
 // "generic-sec-table": read from the SEC filing's own statement by the generic table reader when the company's parser yields nothing
 // (scripts/research/generic_results.py, Nov 29): the same filing, with its own unit, column and EPS checks.
-const DETERMINISTIC = new Set<string | null | undefined>([undefined, null, "deterministic-issuer-table", "generic-sec-table"]);
+export const DETERMINISTIC = new Set<string | null | undefined>([undefined, null, "deterministic-issuer-table", "generic-sec-table"]);
 const HOSTS = new Map((registry as { ticker: string; allowedHosts?: string[] }[]).map(p => [p.ticker, new Set(p.allowedHosts ?? [])]));
 
 /** "Q2 FYE27" / "Q3 FY2027" / "Q3 2026" → the dive files' own labels ("Q2 FY2027", "Q3 2026"); null for anything else. */
@@ -97,7 +97,7 @@ export function releaseDay(iso: string): string | null {
   return /T00:00:00(?:\.000)?(?:Z|\+00:00)$/.test(iso) ? iso.slice(0, 10) : newYorkDate(iso);
 }
 
-function hostAllowed(ticker: string, url: string): boolean {
+export function hostAllowed(ticker: string, url: string): boolean {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return false; }
   return parsed.protocol === "https:" && !parsed.username && !parsed.password && (HOSTS.get(ticker)?.has(parsed.hostname) ?? false);

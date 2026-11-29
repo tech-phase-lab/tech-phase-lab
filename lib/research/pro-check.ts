@@ -1,6 +1,6 @@
 import { validSyncToken } from "../membership/sync-auth.ts";
 import type { ComparisonResult, Financials } from "./comparison.ts";
-import { balanceDebt, comparableQuarters, comparisonMetric, comparisonScores, detailTraits, hasRecentBalance, hasRecentQuarter, listedTraits, type ScoreId } from "./comparison-scorecard.ts";
+import { balanceDebt, comparableQuarters, comparisonMetric, comparisonScores, detailTraits, hasRecentBalance, hasRecentQuarter, listedTraits, overallComparison, type ScoreId } from "./comparison-scorecard.ts";
 import { mentionsSharePrice } from "./comparison-price-talk.ts";
 import rotation from "./pro-check-rotation.json" with { type: "json" };
 
@@ -98,7 +98,7 @@ export type ProCheckCompany = {
   /** Ids of the card's or the detail panel's bullets that talk about the share price (owner, Nov 29: never). Empty when the rule holds. */
   priceTalk: string[];
 };
-export type ProCheckPair = ({ tickers: string[]; ok: true; comparable: boolean; companies: ProCheckCompany[] } | { tickers: string[]; ok: false; error: string })
+export type ProCheckPair = ({ tickers: string[]; ok: true; comparable: boolean; companies: ProCheckCompany[]; summaryPriceTalk?: ("ja" | "en")[] } | { tickers: string[]; ok: false; error: string })
   & { rotation?: true };
 
 /** The screen's generic line for a factor it cannot explain (comparison-scorecard.ts missingReason's last fallback). */
@@ -122,6 +122,8 @@ export function summarizeCompany(c: Financials, now = Date.now()): ProCheckCompa
 }
 
 export function summarizeComparison(result: ComparisonResult, now = Date.now()): ProCheckPair {
+  // The overall verdict sentence never speaks of the share price either (owner, Nov 29): the languages whose sentence does, if any.
+  const summaryPriceTalk = (["ja", "en"] as const).filter(lang => { const o = overallComparison(result.companies, lang, now); return mentionsSharePrice(`${o.title} ${o.description}`); });
   return { tickers: result.companies.map(c => c.ticker), ok: true, comparable: comparableQuarters(result.companies, now),
-    companies: result.companies.map(c => summarizeCompany(c, now)) };
+    companies: result.companies.map(c => summarizeCompany(c, now)), ...(summaryPriceTalk.length ? { summaryPriceTalk } : {}) };
 }

@@ -34,6 +34,9 @@ async function server(stubs) {
     .replace(/import \{ fillFromProvider \}[^;]*;/, "const fillFromProvider = globalThis.__t.fillFromProvider;")
     .replace(/import \{ carryWithholding \}[^;]*;/, "const carryWithholding = globalThis.__t.carryWithholding;")
     .replace('"./comparison-exclusions"', JSON.stringify(new URL("../lib/research/comparison-exclusions.ts", import.meta.url).href))
+    .replace(/import \{ readCompanyRiskEvents, type RiskEvent \}[^;]*;/, "const readCompanyRiskEvents = async (...a) => (await globalThis.__t?.readCompanyRiskEvents?.(...a)) ?? [];")
+    .replace(/import \{ recentBriefs \}[^;]*;/, "const recentBriefs = async () => globalThis.__t?.briefs ?? null;")
+    .replace('"./comparison-release"', JSON.stringify(new URL("../lib/research/comparison-release.ts", import.meta.url).href))
     .replace(/import type \{ Financials \}[^;]*;/, "");
   globalThis.__t = { emptyFinancials, prepareComparisonAnalysis, currentComparisonAnalysis, appendFilingFinancialItems, appendEquityItem, buildSecMarketEvidence, appendMarketItems, hasRecentBalance, hasRecentQuarter, comparisonScores, fillFromProvider, carryWithholding, preparePreRevenueAnalysis, ...stubs };
   return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(text)).toString("base64") + `#${Math.random()}`);
@@ -120,3 +123,52 @@ test("the provider's standardized statements compare with a filing under the sam
   const worse = company("ASML", "2026-06-30", "twelve-standardized", { quarterRevenueGrowth: 0, quarterOperatingMargin: 5 });
   assert.deepEqual(comparisonLeaders([sec, worse], "growth", NOW), [true, false]);
 });
+
+// ---- HQ, Nov 29 follow-up ----
+test("a release with no 10-Q and no provider quarter (NVDA): the monitor's checked reading of the 8-K gives the new quarter's revenue and operating income", () => withClock(async () => {
+  const read = mu(), cash = { ...read.quarterRevenue, value: 9e9, tag: "CashAndCashEquivalentsAtCarryingValue", start: null };
+  // A quarter to Aug 1 (52/53-week year): the next one ends Oct 31, reported on Nov 10.
+  const qr = { ...read.quarterRevenue, start: "2026-05-03", end: "2026-08-01" };
+  const filed = { ...read, quarterRevenue: qr, quarterSourceUrl: "https://www.sec.gov/Archives/edgar/data/723125/000072312526000040/mu-20260801.htm", balance: { ...read.balance, end: "2026-08-01", cash: { ...cash, end: "2026-08-01" }, currentRatio: 2.5, debtTotal: { value: 1e9, source: "total" } } };
+  const pending = { ...filed, dataWarnings: [{ ja: "2026-11-10の新しい決算発表は数値の反映が未確認です。", en: "Figures from the newer earnings release on 2026-11-10 are not verified." }] };
+  const q = filed.quarterRevenue.value / 1e6;
+  const money = m => `$${(m / 1000).toFixed(3)}B`;
+  const brief = { researchId: "ir-flash-1", kind: "earnings", ticker: "MU", period: "Q1 FY2027", method: null, publisher: "Micron IR (SEC 8-K)",
+    url: "https://www.sec.gov/Archives/edgar/data/723125/000072312526000050/ex991.htm", publishedAt: "2026-11-10T21:00:00Z",
+    facts: [{ key: "revenue", ja: "売上高", en: "Revenue", value: money(q * 1.2), comparisons: { yearAgo: money(q * 0.8) } },
+      { key: "operating-income", ja: "営業利益", en: "Operating income", value: money(q * 0.3), comparisons: { yearAgo: money(q * 0.1) } }] };
+  const { loadComparisonFinancials } = await server({ loadSecComparison: async () => pending, loadMarketInputs: async () => ({}),
+    loadTwelveComparisonState: async () => ({ data: null, busy: false }), briefs: [brief] });
+  const c = await loadComparisonFinancials("MU");
+  assert.equal(c.release.period, "Q1 FY2027"); assert.equal(c.release.fromQuarter, "2026-08-01");
+  assert.equal(c.quarterRevenue.end, "2026-10-31"); assert.equal(c.quarterRevenueGrowth.toFixed(0), "50");
+  assert.deepEqual(c.dataWarnings, []);
+  assert.notEqual(comparisonScores(c, NOW).find(s => s.id === "financial").value, null, "the previous quarter's balance, said on screen");
+  // No monitor reading of that release: the filing's previous quarter, as before.
+  const { loadComparisonFinancials: load2 } = await server({ loadSecComparison: async () => pending, loadMarketInputs: async () => ({}), loadTwelveComparisonState: async () => ({ data: null, busy: false }) });
+  assert.equal((await load2("MU")).quarterRevenue.end, "2026-08-01");
+}));
+
+test("a company's filing events ride on its answer; a failed or slow read never breaks or delays the comparison", () => withClock(async () => {
+  const event = { kind: "cyber", form: "8-K", filed: "2024-02-22", url: "https://www.sec.gov/Archives/edgar/data/723125/000072312524000010/x.htm" };
+  const base = { loadSecComparison: async () => mu(), loadMarketInputs: async () => ({}), loadTwelveComparisonState: async () => ({ data: null, busy: false }) };
+  const seen = [];
+  const c = await (await server({ ...base, readCompanyRiskEvents: async cik => { seen.push(cik); return [event]; } })).loadComparisonFinancials("MU");
+  assert.deepEqual(c.riskEvents, [event]); assert.deepEqual(seen, ["723125"]);
+  const failed = await (await server({ ...base, readCompanyRiskEvents: async () => { throw new Error("sec-unavailable"); } })).loadComparisonFinancials("MU");
+  assert.equal(failed.riskEvents, undefined);
+  const started = performance.now();
+  const slow = await (await server({ ...base, readCompanyRiskEvents: () => new Promise(() => {}) })).loadComparisonFinancials("MU");
+  assert.equal(slow.riskEvents, undefined); assert.ok(performance.now() - started < 4000);
+}));
+
+test("a foreign filer shown with its fiscal year only (NBIS, ASML): the provider's quarter is used when it is newer than that year", () => withClock(async () => {
+  const year = { ...mu(), periodMonths: 12, quarterRevenue: { ...mu().quarterRevenue, start: "2025-01-01", end: "2025-12-31" },
+    dataWarnings: [{ ja: "年次決算後の四半期数値は未取得です。", en: "Quarterly figures after the annual report are unavailable." }] };
+  const quarter = { ...mu(), quarterRevenue: { ...mu().quarterRevenue, start: "2026-07-01", end: "2026-09-30", basis: "twelve-standardized" } };
+  const { loadComparisonFinancials, statementsNeeded } = await server({ loadSecComparison: async () => year, loadMarketInputs: async () => ({}),
+    loadTwelveComparisonState: async () => ({ data: { financials: quarter, scores: [] }, busy: false }) });
+  const c = await loadComparisonFinancials("MU");
+  assert.equal(c.quarterRevenue.end, "2026-09-30"); assert.equal(c.periodMonths, undefined);
+  assert.equal((await statementsNeeded("MU")).needs, true, "the background job reads its statements weekly");
+}));
