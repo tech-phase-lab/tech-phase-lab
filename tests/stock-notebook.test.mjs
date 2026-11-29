@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { weekStart, weekLabel, recapWindow, buildNotebook, isInstitutionalTrade, weekRangeLabel } from "../lib/research/stock-notebook.ts";
+import { weekStart, weekLabel, recapWindow, buildNotebook, isInstitutionalTrade, weekRangeLabel, notebookSpan } from "../lib/research/stock-notebook.ts";
 
 const at = text => Date.parse(text);
 
@@ -40,7 +40,7 @@ test("only the reader's stocks and only this week's moves are counted", () => {
       row("e2", "earnings", ["AAPL"], "2026-10-22T20:00:00Z"), // not on the list
       row("e3", "earnings", ["NVDA"], "2026-10-10T20:00:00Z"), // last week
       row("n1", "news", ["MU", "AMD"], "2026-10-23T01:00:00Z"),
-      row("n2", "news", ["NVDA"], "2026-10-24T01:00:00Z"),
+      row("n2", "news", ["NVDA"], "2026-10-23T05:00:00Z"),
       row("n3", "news", ["NVDA"], "2026-10-12T01:00:00Z"), // last week
     ],
     targets: [target("MU", "2026-10-21T01:00:00Z"), target("MU", "2026-10-05T01:00:00Z"), target("TSLA", "2026-10-21T01:00:00Z")],
@@ -99,4 +99,30 @@ test("earnings rows carry their figures, and a price problem never sits in the n
   assert.match(tiles, /株価を取得できませんでした/); assert.match(tiles, /再読み込み/);
   const screen = readFileSync(new URL("../app/research/notebook/screen.tsx", import.meta.url), "utf8");
   assert.match(screen, /同期確認\|テスト/); // test-looking lists are not shown
+});
+
+// Nov 29: the label said 「11/23 – 11/27」 (Monday to Friday) while Saturday and Sunday stories were listed under it.
+test("entries come from the Monday-Friday the label shows: no weekend stories, and a past week runs to its own Friday", () => {
+  const sunday = at("2026-11-29T03:00:00Z"); // Sun 2026-11-29 12:00 JST
+  const span = notebookSpan(sunday);
+  assert.equal(new Date(span.from).toISOString(), "2026-11-22T15:00:00.000Z"); // Mon 11/23 00:00 JST
+  assert.equal(new Date(span.to).toISOString(), "2026-11-27T14:59:59.999Z"); // Fri 11/27 24:00 JST
+  const rows = [
+    row("fri", "news", ["NVDA"], "2026-11-27T14:30:00Z"), // Fri 23:30 JST
+    row("sat", "news", ["NVDA"], "2026-11-28T01:00:00Z"), // Sat 10:00 JST
+    row("sun", "news", ["NVDA"], "2026-11-29T02:00:00Z"), // Sun 11:00 JST
+    row("mon", "news", ["NVDA"], "2026-11-23T00:30:00Z"),
+  ];
+  const notebook = buildNotebook({ tickers: ["NVDA"], now: sunday, lang: "ja", rows, targets: [target("NVDA", "2026-11-28T03:00:00Z")], events: [] });
+  assert.deepEqual(notebook.news.map(item => item.at), ["2026-11-27T14:30:00Z", "2026-11-23T00:30:00Z"]);
+  assert.equal(notebook.targets.length, 0, "a Saturday target change is not in the Monday-Friday week either");
+  // One week back from a Wednesday: the whole earlier week to its Friday, not cut at last Wednesday's hour.
+  const wednesday = at("2026-12-02T03:00:00Z"); // Wed 12/2 12:00 JST
+  const back = buildNotebook({ tickers: ["NVDA"], now: wednesday - 7 * 86_400_000, clock: wednesday, lang: "ja", rows, targets: [], events: [] });
+  assert.deepEqual(back.news.map(item => item.at), ["2026-11-27T14:30:00Z", "2026-11-23T00:30:00Z"]);
+  // This week so far stops at the present: a calendar result still ahead is not counted.
+  const ahead = [{ id: "x", kind: "earnings", ticker: "NVDA", title: { ja: "NVDA決算", en: "NVDA" }, startsAt: "2026-12-03T21:00:00Z" }];
+  assert.equal(buildNotebook({ tickers: ["NVDA"], now: wednesday, lang: "ja", rows: [], targets: [], events: ahead }).earnings.length, 0);
+  const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
+  assert.match(source, /now: now - weeksBack \* 7 \* 86_400_000, clock: now,/);
 });

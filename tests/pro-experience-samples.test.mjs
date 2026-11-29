@@ -237,3 +237,17 @@ test("PRO Weekly sample: the big line breaks right before 「次の見通し」 
   assert.deepEqual(lines, ["数字が良くても、株価は\n[red]次の見通し[/red]で動きます。", "Even with good numbers,\nthe stock moves on the [red]next outlook[/red]."]);
   assert.match(read("../app/research/weekly/issues.tsx"), /part\.text\.split\("\\n"\)\.map\(\(line, at\) => <Fragment key=\{at\}>\{at > 0 && <br \/>\}\{format\(line\)\}<\/Fragment>\)/);
 });
+
+// Owner, Nov 29: 米国株の資産管理 stays in PRO機能体験 with its sample, like the other PRO features (FREE cannot use the feature itself).
+// docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md: 「FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）」.
+test("PRO feature tour: 米国株の資産管理 is listed, has its own page and its sample", () => {
+  const feature = proFeatures.find(item => item.id === "us-portfolio");
+  assert.ok(feature, "listed in the tour");
+  assert.equal(feature.name.ja, "米国株の資産管理");
+  assert.equal(hasSample("us-portfolio"), true);
+  assert.ok(SAMPLE_FEATURES.includes("us-portfolio"));
+  assert.ok(sampleFiles.includes("us-portfolio.tsx"));
+  assert.match(read(`${SAMPLES}index.tsx`), /"us-portfolio": dynamic\(\(\) => import\("\.\/us-portfolio"\)/);
+  assert.ok(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)));
+  assert.match(read("../docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md"), /FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）/);
+});
