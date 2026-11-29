@@ -222,6 +222,25 @@ RESULTS_WORDS = re.compile(r"results|earnings|quarter|決算|四半期|業績", 
 SCHEDULE_REACH_DAYS = 75  # a results date in the schedule further back than this is a different quarter, not this release
 
 
+def issue_moment(now, hour):
+    """The moment the Saturday run makes the issue that `now` belongs to: the Saturday after the issue's trading week, at the owner's hour
+    (Japan time), or `now` itself when that is earlier. The owner's 「今すぐ作る」 on a Sunday (owner, Nov 29) is made as of that Saturday, so
+    it reads the same week, the same issue date and the same next-week schedule as the Saturday draft, not a day that drifted."""
+    _, friday = weekly_market.week_of(datetime.fromtimestamp(now, JST).date())
+    saturday = datetime(friday.year, friday.month, friday.day, tzinfo=JST) + timedelta(days=1, hours=int(hour))
+    return min(now, saturday.timestamp())
+
+
+def existing(db, now):
+    """The issue date the owner's button would make now, and the drafts (not archived) and published issues already there for that week,
+    newest first."""
+    state = weekly_issues.settings(db)
+    day = datetime.fromtimestamp(issue_moment(now, state["generateHour"]), JST).date().isoformat()
+    rows = weekly_issues.same_week(db, day)
+    return day, [{"id": row["id"], "number": row["number"], "status": row["status"], "date": row["date"], "headline": row["headline"],
+                  "createdAt": row["created_at"]} for row in rows]
+
+
 def issue_window(now):
     """(first, last) New York dates of the issue's week: from the Saturday before the trading week (a Monday release in Asia is still Sunday in
     New York) to its Friday. A Saturday issue covers the Monday..Friday just before it."""
@@ -504,6 +523,9 @@ def wire_headlines(db, now, limit=24):
         return []
     first, last = issue_window(now)
     since = datetime.combine(first, datetime.min.time(), NEW_YORK).astimezone(timezone.utc).isoformat()
+    # The end of the week too (owner, Nov 29): without it, a draft made on Sunday read the newest 3000 rows, the weekend's among them, and
+    # the week's own earlier stories fell past the limit, so the same week gave a thinner draft than on Saturday morning.
+    until = datetime.combine(last + timedelta(days=2), datetime.min.time(), NEW_YORK).astimezone(timezone.utc).isoformat()
     rejected = _table(db, "company_wire_article_attempts")
     translated = _table(db, "company_wire_article_ja")
     columns = {column["name"] for column in db.execute("PRAGMA table_info(company_wire)")}
@@ -517,9 +539,9 @@ def wire_headlines(db, now, limit=24):
             (" LEFT JOIN company_wire_article_attempts a ON a.article=w.article" if rejected and article else "")
     judged = " AND COALESCE(a.reason,'') NOT IN ('not-news','off-topic')" if rejected and article else ""
     query = (f"SELECT w.ticker, w.title, w.url, {publisher} AS publisher, {summary} AS summary, w.published_at{title_ja} FROM company_wire w{joins}"
-             f" WHERE w.published_at>=?{judged} ORDER BY w.published_at DESC LIMIT 3000")
+             f" WHERE w.published_at>=? AND w.published_at<?{judged} ORDER BY w.published_at DESC LIMIT 20000")
     seen, rows = set(), []
-    for row in db.execute(query, (since,)):
+    for row in db.execute(query, (since, until)):
         title, url = str(row["title"] or "").strip(), str(row["url"] or "")
         day = ny_date(row["published_at"])
         if not title or not url.startswith("https://") or not day or not first <= day <= last:
@@ -1072,8 +1094,13 @@ def configuration(env=None):
         return None
 
 
-def generate(db, now, news=(), transport=None, env=None, market=None):
-    """Make one draft. Returns the saved draft (weekly_issues.save_draft's item). Raises when nothing usable can be made."""
+def generate(db, now, news=(), transport=None, env=None, market=None, manual=False):
+    """Make one draft. Returns the saved draft (weekly_issues.save_draft's item). Raises when nothing usable can be made.
+    `manual` (the owner's button): the issue is made as of its Saturday (issue_moment), and it is never published at once, even with automatic
+    publication on: the owner reads it next to the draft that is already there (owner, Nov 29)."""
+    spent = now
+    if manual:
+        now = issue_moment(now, weekly_issues.settings(db)["generateHour"])
     config = configuration(env)
     if not config:
         raise RuntimeError("weekly-not-configured")
@@ -1083,12 +1110,12 @@ def generate(db, now, news=(), transport=None, env=None, market=None):
     week = prepare(db, now, news, env, market)
     payload = {"model": model, **week["request"]}
     response = transport(payload, key)
-    llm_cost.record(db, "weekly", "weekly:%s" % datetime.fromtimestamp(now, JST).date().isoformat(), model, response, now=now)
+    llm_cost.record(db, "weekly", "weekly:%s" % datetime.fromtimestamp(now, JST).date().isoformat(), model, response, now=spent)
     if response.get("status") != "completed":
         raise RuntimeError("weekly-incomplete")
     output = json.loads(brief_generator.output_text(response))
     # The only model call of this draft. What fails a check is dropped (a part) or replaced (the headline, the lead) and noted for the owner.
-    return weekly_issues.save_draft(db, {**finish(week, output), "auto": True})["item"]
+    return weekly_issues.save_draft(db, {**finish(week, output), "auto": True, "publishNow": not manual})["item"]
 
 
 def market_facts(issue_date, env=None):
@@ -1134,8 +1161,10 @@ def prepare(db, now, news=(), env=None, market=None):
                  "calculated": derived_lines(item["facts"]), "text": "" if item.get("covered") else item["text"][:1500],
                  **({"seeAnalysisOf": item["ticker"]} if item.get("covered") else {})} for item in evidence]
     # The last few issues, so the opening and the closing are not the same every week.
+    # Only earlier issues: an issue of this same date (made again by the owner's button) is not a past week, and the model would be told
+    # to avoid the opening of the very issue it is remaking.
     recent = [{"headline": row["headline"], "lead": row["lead"]} for row in db.execute(
-        "SELECT headline,lead FROM weekly_issues WHERE status='published' ORDER BY number DESC LIMIT 3")]
+        "SELECT headline,lead FROM weekly_issues WHERE status='published' AND date<? ORDER BY number DESC LIMIT 3", (issue_date.isoformat(),))]
     # The fixed parts first and identical every week (instructions, then the output schema), the week's material last, so the provider's
     # prompt cache can reuse the shared prefix (owner, Nov 15: cost). The cache key groups the weekly requests together.
     request = {"instructions": POLICY,
@@ -1193,17 +1222,21 @@ def run_if_due(db_path, now=None, news=(), transport=None, env=None):
         LOCK.release()
 
 
-# The owner's "make one now" (a trial, or a missed Saturday). It never marks the week as done.
+# The owner's "make one now" (a trial, or a missed Saturday). It never marks the week as done. It always adds a new draft: an existing draft
+# or issue is never changed, so the earlier version stays (owner, Nov 29). When one already exists for that issue date, it runs only when the
+# owner confirmed after seeing it (`confirmed`).
 LAST = {"at": 0.0, "ok": None, "error": ""}
 
 
-def generate_now(db_path, now, news=(), transport=None, env=None):
+def generate_now(db_path, now, news=(), transport=None, env=None, confirmed=False):
     if not LOCK.acquire(blocking=False):
         return False
     try:
         LAST.update(at=now, ok=None, error="")
         with weekly_issues.connect(db_path) as db:
-            generate(db, now, news, transport, env)
+            if not confirmed and existing(db, now)[1]:
+                raise RuntimeError("weekly-exists")
+            generate(db, now, news, transport, env, manual=True)
         LAST.update(ok=True)
         return True
     except Exception as error:

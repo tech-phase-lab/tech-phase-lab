@@ -442,7 +442,7 @@ class DepthAndFiguresTests(Base):
 class RecentTests(Base):
     def test_the_model_is_shown_the_last_published_issues_to_avoid_the_same_opening(self):
         for number in range(1, 5):
-            made = weekly.save_draft(self.db, {"date": "2026-10-0" + str(number), "headline": f"号{number}の見出し", "lead": f"号{number}のひとこと。",
+            made = weekly.save_draft(self.db, {"date": ("2026-09-12", "2026-09-19", "2026-09-26", "2026-10-03")[number - 1], "headline": f"号{number}の見出し", "lead": f"号{number}のひとこと。",
                                                "parts": [{"type": "text", "heading": "本文", "body": "本文です。"}], "sources": []})["item"]
             weekly.publish(self.db, {"id": made["id"]})
         model = FakeModel(model_output())
@@ -598,6 +598,63 @@ class RunTests(Base):
         self.assertEqual(gen.run_if_due(self.path, SATURDAY, transport=FakeModel(model_output()), env=ENV), "done")
         with weekly.connect(self.path) as db:
             self.assertEqual(weekly.member_issues(db)["issues"][0]["number"], 1)
+
+
+class ManualTests(Base):
+    """Owner, Nov 29: the Saturday draft for the week ending 11/28 was good; 「今すぐ作る」 on Sunday afternoon made a thinner one, as a second
+    draft dated Sunday. The button now makes the same issue as the Saturday run (same moment, same inputs), asks before adding a draft to a week
+    that has one, never publishes by itself and never changes what is there."""
+
+    SUNDAY = SATURDAY + 86400 + 5 * 3600  # Sunday 13:30 Japan time
+
+    def test_the_button_makes_the_issue_as_of_its_saturday(self):
+        self.assertEqual(gen.issue_moment(self.SUNDAY, 8), datetime(2026, 11, 7, 8, 0, tzinfo=JST).timestamp())
+        self.assertEqual(gen.issue_moment(datetime(2026, 11, 13, 20, 0, tzinfo=JST).timestamp(), 8), datetime(2026, 11, 7, 8, 0, tzinfo=JST).timestamp(),
+                         "until the next Saturday, the issue is still the one about the last full week")
+        early = datetime(2026, 11, 7, 6, 0, tzinfo=JST).timestamp()
+        self.assertEqual(gen.issue_moment(early, 8), early, "never a moment later than now")
+
+    def test_the_sunday_button_sends_the_model_the_same_request_as_the_saturday_run(self):
+        saturday, sunday = FakeModel(model_output()), FakeModel(model_output())
+        made = gen.generate(self.db, datetime(2026, 11, 7, 8, 0, tzinfo=JST).timestamp(), transport=saturday, env=ENV)
+        again = gen.generate(self.db, self.SUNDAY, transport=sunday, env=ENV, manual=True)
+        self.assertEqual(saturday.calls[0], sunday.calls[0], "same week, same evidence, same schedule, same prompt and budget")
+        self.assertEqual((made["date"], again["date"]), ("2026-11-07", "2026-11-07"))
+        self.assertEqual(again["parts"], made["parts"], "the same answer gives the same parts (figures, photos) as on Saturday")
+
+    def test_the_model_is_not_told_to_avoid_the_issue_it_is_remaking(self):
+        made = gen.generate(self.db, SATURDAY, transport=FakeModel(model_output()), env=ENV)
+        weekly.publish(self.db, {"id": made["id"]})
+        model = FakeModel(model_output())
+        gen.generate(self.db, self.SUNDAY, transport=model, env=ENV, manual=True)
+        self.assertEqual(json.loads(model.calls[0]["input"])["recentIssues"], [])
+
+    def test_the_button_asks_before_adding_to_a_week_that_has_a_draft_and_never_changes_or_publishes(self):
+        weekly.save_settings(self.db, {"generateEnabled": True, "autoPublish": False}); self.db.commit()
+        self.assertEqual(gen.run_if_due(self.path, SATURDAY, transport=FakeModel(model_output()), env=ENV), "done")
+        with weekly.connect(self.path) as db:
+            day, found = gen.existing(db, self.SUNDAY)
+            first = weekly.owner_view(db, "2026-11-08")["drafts"][0]
+        self.assertEqual((day, [item["id"] for item in found]), ("2026-11-07", [first["id"]]))
+        model = FakeModel(model_output(headline="薄い版"))
+        self.assertFalse(gen.generate_now(self.path, self.SUNDAY, transport=model, env=ENV))
+        self.assertEqual((len(model.calls), gen.LAST["error"]), (0, "RuntimeError:weekly-exists"), "no model call until the owner confirms")
+        weekly.save_settings(self.db, {"autoPublish": True}); self.db.commit()
+        self.assertTrue(gen.generate_now(self.path, self.SUNDAY, transport=model, env=ENV, confirmed=True))
+        with weekly.connect(self.path) as db:
+            drafts = weekly.owner_view(db, "2026-11-08")["drafts"]
+            self.assertEqual(weekly.member_issues(db)["issues"], [], "the button's draft is never published by the switch")
+        self.assertEqual(len(drafts), 2, "a new draft is added; the Saturday draft is kept")
+        kept = next(item for item in drafts if item["id"] == first["id"])
+        self.assertEqual((kept["headline"], kept["parts"], kept["updatedAt"]), (first["headline"], first["parts"], first["updatedAt"]), "unchanged")
+
+    def test_the_owners_screen_shows_what_exists_and_asks_before_making_another(self):
+        screen = (Path(__file__).resolve().parents[1] / "app/research/weekly/issues.tsx").read_text()
+        make = screen[screen.index("function GenerateNow"):screen.index("function OldDraft")]
+        self.assertIn('result.data?.error === "weekly-exists"', make)
+        self.assertIn("それでも新しく作る", make)
+        self.assertIn("いまある下書き・号はそのまま残り", make)
+        self.assertRegex(make, r'send\("generate", confirm \? \{ confirm: true \} : \{\}\)')
 
 
 if __name__ == "__main__":

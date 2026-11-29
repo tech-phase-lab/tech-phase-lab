@@ -152,3 +152,9 @@
 @media (max-width:600px){.oldDrafts{padding:8px 8px}.previewBar{padding:8px 10px}}
 .owner.ownerTop{margin:0 0 14px;padding:12px 14px;gap:8px}.ownerTop button{justify-self:start}
 .previewBar .publishShown{border:0;background:linear-gradient(120deg,#efd899,#c9a257);color:#2a1f05;font-weight:700}.previewBar .publishShown:disabled{opacity:.5;cursor:default}
+.exists{display:grid;gap:8px;padding:12px 14px;border:1px solid #5a4a24;border-radius:16px;background:#14110a;min-width:0}
+.exists p{margin:0;color:#ecdcb0;font-size:14px;line-height:1.6}.exists p b{display:block}
+.exists ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.exists li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-width:0;font-size:13px;color:#d3dbe6}
+.exists li span{color:#c9a257}.exists li b{font-weight:500;overflow-wrap:anywhere}.exists li small{color:#8b93a1}
+.oldActions{display:flex;flex-wrap:wrap;gap:6px}
