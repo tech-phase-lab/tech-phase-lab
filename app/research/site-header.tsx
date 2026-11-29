@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Language } from "@/lib/research/data";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
+import { useIdentitySignedIn } from "./identity-provider";
+import { useUser } from "@clerk/nextjs";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
 import { useProIntroduction } from "./header-pro";
@@ -110,6 +112,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           <button type="button" aria-pressed={ja} onClick={() => setLang("ja")}>JA</button>
           <button type="button" aria-pressed={!ja} onClick={() => setLang("en")}>EN</button>
         </div>
+        <SignInEntry ja={ja} />
         {member
           ? <button type="button" className={`${styles.ring} ${refreshing ? styles.spinOnce : ""}`} aria-label={ja ? "再読み込み" : "Refresh"} aria-busy={refreshing} onClick={refresh}>
               <svg className={styles.ringTrack} viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /></svg>
@@ -130,6 +133,22 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
     <RefreshNote updating={refreshing} ja={ja} />
     {menu && <SiteMenu lang={lang} member={menuMember} ownerAccount={menuOwner} onClose={closeMenu} onRefresh={refresh} onPro={() => pro.toggle(true)} />}
   </>;
+}
+
+/** The sign-in entry (owner, Nov 29): signed out, a filled 「ログイン」 button to the sign-in screen, right of JA/EN; signed in, a round
+ * account icon with the name's first letter, to My account. While the identity SDK is still loading the place is kept, empty. */
+function SignInEntry({ ja }: { ja: boolean }) {
+  const signedIn = useIdentitySignedIn();
+  if (signedIn === true) return <AccountInitial ja={ja} />;
+  if (signedIn === null) return <span className={`${styles.signIn} ${styles.signInWait}`} aria-hidden="true">{ja ? "ログイン" : "Sign in"}</span>;
+  return <Link href="/research/account" className={styles.signIn}>{ja ? "ログイン" : "Sign in"}</Link>;
+}
+/** Rendered only when the identity SDK says someone is signed in, so its provider is always present here. */
+function AccountInitial({ ja }: { ja: boolean }) {
+  const { user } = useUser();
+  const name = user?.fullName || user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "";
+  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "";
+  return <Link href="/research/account" className={styles.accountIcon} aria-label={ja ? "マイアカウント" : "My account"}>{initial || <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>}</Link>;
 }
 
 type MenuIcon = keyof typeof menuIcons;

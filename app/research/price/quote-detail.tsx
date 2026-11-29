@@ -18,7 +18,7 @@ import { marketPhase } from "@/lib/research/us-market-session";
 import { isChangePeriod, type ChangePeriod, type PeriodBase } from "@/lib/research/period-change";
 import PeriodButtons, { DETAIL_DEFAULT_PERIOD, type DetailPeriod } from "./period-buttons";
 import PeriodChangeLine from "./period-change-line";
-import { Status, Tile, toneOf, type DetailOrigin } from "./quote-card";
+import { Extended, Status, Tile, toneOf, type DetailOrigin } from "./quote-card";
 import { shortName, useFacts } from "./use-market";
 import { useLiveQuote } from "./use-live-quote";
 import PriceChart from "./price-chart";
@@ -78,8 +78,9 @@ function AlertSheet({ ticker, currency, ja, onClose }: { ticker: string; currenc
 }
 
 /** `title` + `plain` make the same page serve an index (no company tabs, no star; the back link says where it came from). */
+/** `embedded` (the stock search page on a PC, owner Nov 29): only the price board (left: price and chart; right: alert and figures), no page frame. */
 /** `initial`: the quote and the default period's chart from the server's shared copies (lib/research/quote-first-paint.ts), shown at once. */
-export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: bare = false, initial = null }: { ticker: string; from: DetailOrigin; title?: string; plain?: boolean; initial?: FirstQuote | null }) {
+export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: bare = false, initial = null, embedded = false }: { ticker: string; from: DetailOrigin; title?: string; plain?: boolean; initial?: FirstQuote | null; embedded?: boolean }) {
   const [lang, setLang] = useResearchLanguage();
   const router = useRouter();
   const ja = lang === "ja", t = (a: string, b: string) => ja ? a : b;
@@ -120,19 +121,19 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
     return () => controller.abort();
   }, [ticker]);
   useEffect(() => {
-    if (bare) return;
+    if (bare || embedded) return;
     const controller = new AbortController();
     fetch(`/api/research/stocks?ticker=${encodeURIComponent(ticker)}`, { signal: controller.signal }).then(r => r.ok ? r.json() : null)
       .then(body => { if (!controller.signal.aborted) setProfile(body?.ok ? body.profile : {}); }).catch(() => { if (!controller.signal.aborted) setProfile({}); });
     return () => controller.abort();
-  }, [ticker, bare]);
+  }, [ticker, bare, embedded]);
   useEffect(() => {
-    if (bare) return;
+    if (bare || embedded) return;
     const ids = ["price", "company", "map"] as const;
     const observer = new IntersectionObserver(entries => { const hit = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (hit) setTab(hit.target.id as typeof tab); }, { rootMargin: "-20% 0px -65% 0px" });
     ids.forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
     return () => observer.disconnect();
-  }, [profile, bare]);
+  }, [profile, bare, embedded]);
   // The same chart rules as the market board (owner, Nov 15): the 15-minute chart is the latest trading day only, bad prints are cut back on the intraday
   // charts, the mint band and its one word only while it is pre-market / after-hours now, and the price tag on the right is the big price above.
   // Until a new period's series comes, the one on the screen is drawn with its own period's rules.
@@ -152,29 +153,35 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   const mapInCompany = !!(profile?.network && profile.introduction);
   const periodBases = bases?.ticker === ticker ? bases : null;
   const tag = quote ? { price: quote.price, text: plain(quote.price), tone } : undefined;
-  return <ResearchToolShell lang={lang} setLang={setLang} title={`${title}${bare ? "" : ` ${ticker}`}`} description="" showHeading={false}>
-    <div className={styles.page}>
-      <button type="button" className={styles.back} onClick={() => window.history.length > 1 ? router.back() : router.push(origin.href)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>{origin[lang]}</button>
-      {!bare && <nav className={styles.tabs} aria-label={t("ページ内の移動", "On this page")}>
+  const page = <div className={`${styles.page} ${embedded ? styles.embedded : ""}`}>
+      {!embedded && <button type="button" className={styles.back} onClick={() => window.history.length > 1 ? router.back() : router.push(origin.href)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>{origin[lang]}</button>}
+      {!bare && !embedded && <nav className={styles.tabs} aria-label={t("ページ内の移動", "On this page")}>
         {([["price", "株価", "Price"], ["company", "企業情報", "Company"], ["map", "連関マップ", "Relationship map"]] as const).filter(([id]) => id !== "map" || !mapInCompany).map(([id, a, b]) =>
           <a key={id} href={`#${id}`} aria-current={tab === id} onClick={() => setTab(id)}>{t(a, b)}</a>)}
       </nav>}
-      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" />}<div className={styles.who}><h1>{title}</h1></div>
+      {/* The price board. Phone: one column, as before (the wrappers do not draw). PC (1024px+, owner's sample 2, Nov 29): two framed cards of the same
+          height, about 3:2 — left: name, state and ★, price, extended hours, periods and chart; right: price alert, the two ranges, the figures, the credit. */}
+      <section id="price" className={styles.board}>
+      <div className={styles.boardLeft}>
+      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" />}<div className={styles.who}><h1>{title}</h1>{quote && <span className={`${styles.stateRow} ${styles.whoState}`}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span></span>}</div>
         {!bare && <button type="button" className={styles.star} aria-pressed={registered} disabled={!favorites.editable} onClick={toggleStar}>
           <svg viewBox="0 0 24 24" fill={registered ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" /></svg>{registered ? t("登録済み", "Saved") : t("登録", "Save")}</button>}</div>
-      <section id="price" style={{ display: "contents" }}>
         {quote ? <div className={styles.priceBlock}>
           <div className={styles.priceLine}><FlashValue scope={ticker} value={quote.price} className={styles.price} quick>{plain(quote.price)}</FlashValue><span className={styles.usd}>{quote.currency}</span></div>
           <FlashValue scope={ticker} value={quote.change} className={`${styles.changeLine} ${styles[tone]}`} quick><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span><span className={styles.amount}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></FlashValue>
+          {!bare && <div className={styles.pcOnly}><Extended quote={quote} ja={ja} /></div>}
           <div className={styles.stateRow}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span>
             <span className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>
         </div> : <div className={styles.priceHold}><p className={styles.error} role="status">{!loaded ? t("株価を読み込み中…", "Loading the price…") : failed ? t("株価を取得できませんでした。しばらくしてからもう一度お試しください。", "Could not load the price. Please try again shortly.") : ""}</p></div>}
         <div className={styles.chartBlock}>
           {drawn === null ? <div>{mode === "candles" && <div className={chartStyles.legend} aria-hidden="true">&nbsp;</div>}<div className={`${chartStyles.frame} ${chartStyles.detail}`} role="status"><span className={chartStyles.empty}>{t("チャートを読み込み中…", "Loading the chart…")}</span></div></div> : <PriceChart bars={drawn.bars} before={drawn.before} mode={mode} interval={interval} jst={intraday} tag={tag} live={intraday && now !== null ? { phase } : undefined} sessionTicks={shownRange === "15m"} busy={store.busy} ja={ja} />}
-          <PeriodButtons period={range} onChange={setRange} ja={ja} />
+          <div className={styles.periodRow}><PeriodButtons period={range} onChange={setRange} ja={ja} />
+            <span className={`${styles.mode} ${styles.modePc}`} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>
           {isChangePeriod(range) && periodBases && <PeriodChangeLine period={range} base={periodBases.bases[range]} price={quote?.price ?? null} today={periodBases.today} ja={ja} />}
         </div>
+      </div>
+      <div className={styles.boardRight}>
         <div className={styles.alert}><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20a2 2 0 0 0 4 0" /></svg>{t("価格通知", "Price alert")}</span><button type="button" onClick={() => setAlertOpen(true)}>{t("設定する", "Set up")}</button></div>
         {quote && <dl className={styles.info}>
           <div className={styles.row}><dt>{t("前日終値", "Previous close")}</dt><dd>{quote.previousClose ? plain(quote.previousClose) : "—"}</dd></div>
@@ -184,10 +191,13 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
             <div className={styles.row} style={{ borderTop: "1px solid rgba(217,180,106,.14)" }}><dt>{t("出来高", "Volume")}</dt><dd>{quote.volume ? compact(quote.volume) : "—"}</dd></div>
             <div className={styles.row}><dt>{t("時価総額", "Market cap")}</dt><dd>{facts?.marketCap ? compact(facts.marketCap) : "—"}</dd></div>
             <div className={styles.row}><dt>EPS</dt><dd>{facts?.eps == null ? "—" : facts.eps < 0 ? `−${plain(Math.abs(facts.eps))}` : plain(facts.eps)}</dd></div>
+            <div className={`${styles.row} ${styles.pcOnly}`}><dt>{t("配当利回り", "Div. yield")}</dt><dd>{facts?.dividendYield == null ? "—" : `${facts.dividendYield.toFixed(2)}%`}</dd></div>
             <div className={styles.row}><dt>{t("次回決算", "Next earnings")}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div></>}
         </dl>}
+        <p className={`${styles.credit} ${styles.pcOnly}`}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
+      </div>
       </section>
-      {!bare && <>
+      {!bare && !embedded && <>
         <section id="company" className={styles.section}>
           <h2>{t("企業情報", "Company")}</h2>
           {profile === null ? <p className={styles.error} style={{ padding: 0 }} role="status">{t("読み込み中…", "Loading…")}</p> : profile.introduction ? <CompanyIntroductionPanel introduction={profile.introduction} network={profile.network} lang={lang} /> : <p className={styles.error} style={{ padding: 0 }}>{t("この銘柄の企業情報は準備中です。", "Company information is not available yet.")}</p>}
@@ -196,10 +206,11 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
           <h2>{t("連関マップ", "Relationship map")}</h2>
           {profile === null ? <p className={styles.error} style={{ padding: 0 }} role="status">{t("読み込み中…", "Loading…")}</p> : profile.network && !profile.introduction ? <CompanyNetworkMap key={profile.network.root} graph={profile.network} lang={lang} /> : <p className={styles.error} style={{ padding: 0 }}>{t("この銘柄の連関マップは準備中です。", "A relationship map is not available yet.")}</p>}
         </section>}</>}
-      <p className={styles.credit}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
+      {!embedded && <p className={`${styles.credit} ${styles.phoneOnly}`}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>}
       {alertOpen && <AlertSheet ticker={ticker} currency={quote?.currency ?? "USD"} ja={ja} onClose={() => setAlertOpen(false)} />}
-    </div>
-  </ResearchToolShell>;
+    </div>;
+  if (embedded) return page;
+  return <ResearchToolShell lang={lang} setLang={setLang} title={`${title}${bare ? "" : ` ${ticker}`}`} description="" showHeading={false}>{page}</ResearchToolShell>;
 }
 function GaugeBar({ low, high, price }: { low: number | null; high: number | null; price: number }) {
   const position = rangePosition(price, low, high);

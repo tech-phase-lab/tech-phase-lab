@@ -1,35 +1,115 @@
-// Desktop layouts (owner, Nov 29): on a PC every page uses the desktop shell and the screen width, not a phone column in the middle.
+// PC layouts and the sign-in entry (owner's pack pc-login-1129, Nov 29): the watchlist table, the stock page's price board and lower part,
+// the stock-search first screen, the header 「ログイン」, the watchlist note, the first-★ note, the stopped clock and keeping the device list.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { lastCloseDay, closeOfDayLabel, marketPhase } from "../lib/research/us-market-session.ts";
+import { mergeDeviceFavorites, deviceFavoritesMissing } from "../lib/research/favorite-lists.ts";
+import { FOCUS_ROWS, FOCUS_ROWS_PC, rankFocus } from "../lib/research/search-focus.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const after = (css, marker) => { const at = css.indexOf(marker); assert.ok(at >= 0, marker); return css.slice(at); };
 
-test("the stock detail page (from the watchlist) has the desktop sidebar and a two-column desktop grid", () => {
+test("header: 「ログイン」 right of JA/EN when signed out, the account initial when signed in, the place kept while loading", () => {
+  const header = read("app/research/site-header.tsx");
+  assert.match(header, /aria-pressed=\{!ja\} onClick=\{\(\) => setLang\("en"\)\}>EN<\/button>\n        <\/div>\n        <SignInEntry ja=\{ja\} \/>/);
+  assert.match(header, /if \(signedIn === true\) return <AccountInitial ja=\{ja\} \/>;/);
+  assert.match(header, /<Link href="\/research\/account" className=\{styles\.signIn\}>\{ja \? "ログイン" : "Sign in"\}<\/Link>/);
+  assert.match(header, /className=\{styles\.accountIcon\} aria-label=\{ja \? "マイアカウント" : "My account"\}/);
+  assert.match(read("app/research/site-header.module.css"), /\.signIn \{ display:inline-flex;[^}]*background:#3fdcb0;/);
+});
+
+test("watchlist: the signed-out note (shorter second line on a phone), the PC table, 「押すと」 on a PC", () => {
+  const list = read("app/research/watchlist/watchlist.tsx");
+  assert.match(list, /\{signedIn === false && <p className=\{styles\.deviceNote\}><span>\{t\("今はこの端末にだけ保存されています。", "Saved on this device only\."\)\}<\/span>/);
+  assert.match(list, /t\("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in \(top right\) to keep it and see it on your other devices\."\)/);
+  assert.match(list, /t\("右上の「ログイン」から、ほかの端末でも見られます。"/);
+  for (const head of ["銘柄", "1日の動き", "株価", "前日比", "時間外", "時価総額"]) assert.ok(list.includes(`t("${head}"`), head);
+  assert.match(list, /<CapCell ticker=\{ticker\} className=\{styles\.pcCap\} \/>/);
+  const css = after(read("app/research/watchlist/watchlist.module.css"), "@media (min-width:1024px)");
+  assert.match(css, /\.tableHead, \.page \.rowMain \{ display:grid;grid-template-columns:30px minmax\(160px,1\.5fr\) 180px repeat\(4,minmax\(84px,1fr\)\);/);
+  assert.match(css, /\.notePc \{ display:inline; \}\n  \.notePhone \{ display:none; \}/);
+  assert.match(read("app/research/watchlist/empty-watchlist.tsx"), /`押すと、\$\{listName\}に追加されます`/);
+  // Phones never ask for the market-cap column.
+  assert.match(read("app/research/watchlist/desktop-table.tsx"), /const QUERY = "\(min-width:1024px\)";/);
+  assert.match(list, /\{desktop && <>\n                <span className=\{styles\.pcPrice\}>/);
+});
+
+test("the clock stops while nothing trades and names the close shown", () => {
+  // Sunday 2026-11-29, 14:13 JST: the close of Friday 11/27 (Thanksgiving was the 26th).
+  const sunday = new Date("2026-11-29T05:13:26Z");
+  assert.equal(marketPhase(sunday), "closed");
+  assert.equal(closeOfDayLabel(lastCloseDay(sunday), true), "11/27（金）の終値");
+  assert.equal(closeOfDayLabel(lastCloseDay(sunday), false), "Close · Fri, Nov 27");
+  // A weekday after the evening session: that day's close. Before 04:00 New York: the day before.
+  assert.equal(closeOfDayLabel(lastCloseDay(new Date("2026-12-02T02:00:00Z")), true), "12/1（火）の終値");
+  assert.equal(closeOfDayLabel(lastCloseDay(new Date("2026-12-01T06:00:00Z")), true), "11/30（月）の終値");
+  const list = read("app/research/watchlist/watchlist.tsx");
+  assert.match(list, /closedNow !== null \? <span className=\{styles\.marketState\} data-closed="true"><i aria-hidden="true" \/>\{closeOfDayLabel\(lastCloseDay\(new Date\(closedNow\)\), lang === "ja"\)\}<\/span>/);
+  assert.match(read("app/research/price/quote-card.tsx"), /ja \? `取引終了・\$\{closeOfDayLabel\(close, true\)\}`/);
+});
+
+test("the first ★ of a signed-out visitor opens the sign-in note once per device", () => {
+  const prompt = read("app/research/first-star-prompt.tsx");
+  assert.match(prompt, /const SHOWN_KEY = "tech-phase:first-star-prompt:v1";/);
+  assert.match(prompt, /if \(typeof window === "undefined" \|\| alreadyShown\(\)\) return;\n  try \{ localStorage\.setItem\(SHOWN_KEY, "1"\); \}/);
+  for (const text of ["ウォッチリストに追加しました", "ログインしておくと、端末を変えても消えません。", "あとで", "ログインする"]) assert.ok(prompt.includes(text), text);
+  assert.match(read("app/research/use-stock-favorites.ts"), /if \(saved && adding && signedIn === false\) announceFirstStar\(\);/);
+  assert.match(read("app/research/layout.tsx"), /<FirstStarPrompt \/>/);
+});
+
+test("signing in keeps the device's watchlist: its stocks join the account's lists, nothing is removed, a repeat changes nothing", () => {
+  const account = { lists: [{ id: "default", name: "", tickers: ["NVDA", "AMD"] }], names: { NVDA: "NVIDIA" }, alerts: [] };
+  const device = { lists: [{ id: "default", name: "", tickers: ["MU", "NVDA"] }, { id: "my-list-2", name: "AI", tickers: ["NBIS"] }], names: { MU: "Micron", NVDA: "device name" }, alerts: [{ ticker: "MU", price: 100, direction: "above", currency: "USD" }] };
+  const merged = mergeDeviceFavorites(account, device);
+  assert.deepEqual(merged.lists, [{ id: "default", name: "", tickers: ["NVDA", "AMD", "MU"] }, { id: "my-list-2", name: "AI", tickers: ["NBIS"] }]);
+  assert.deepEqual(merged.names, { MU: "Micron", NVDA: "NVIDIA" });
+  assert.equal(merged.alerts.length, 1);
+  assert.deepEqual(mergeDeviceFavorites(merged, device), merged);
+  assert.equal(deviceFavoritesMissing(merged, device), false);
+  assert.equal(deviceFavoritesMissing(account, device), true);
+  const hook = read("app/research/watchlist/use-favorite-lists.ts");
+  assert.match(hook, /sync\.current\.update\(current => mergeDeviceFavorites\(current, local\)\);/);
+});
+
+test("stock page on a PC: no tabs, the two-card price board, the introduction below; the search page uses the same board", () => {
+  const css = after(read("app/research/price/detail.module.css"), "@media (min-width:1024px)");
+  assert.match(css, /\.tabs\{display:none\}/);
+  assert.match(css, /\.board\{display:grid;grid-template-columns:minmax\(0,3fr\) minmax\(300px,2fr\);gap:20px;align-items:stretch\}/);
+  assert.match(css, /\.info\{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px\}/);
+  assert.match(read("app/research/price/detail.module.css"), /^\.board, \.boardLeft, \.boardRight, \.periodRow \{ display:contents; \}/m);
   const detail = read("app/research/price/quote-detail.tsx");
-  assert.doesNotMatch(detail, /showTools=\{false\}/, "the sidebar is shown on desktop (it stays hidden below 1100px)");
-  const css = read("app/research/price/detail.module.css");
-  const desktop = css.slice(css.indexOf("@media (min-width:1100px)"));
-  assert.ok(desktop.length > 30, "a desktop block exists");
-  assert.match(desktop, /\.page\{max-width:none;display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(300px,360px\)/);
-  assert.match(desktop, /\.alert\{grid-column:2/);
-  assert.match(desktop, /\.info\{grid-column:2/);
-  // The phone column stays as it was below the desktop width.
-  assert.match(css, /^\.page\{max-width:560px;/m);
+  assert.match(detail, /<section id="price" className=\{styles\.board\}>/);
+  assert.match(detail, /<dt>\{t\("配当利回り", "Div\. yield"\)\}<\/dt>/);
+  assert.match(detail, /if \(embedded\) return page;/);
+  const workspace = read("app/research/stocks/market-workspace.tsx");
+  assert.match(workspace, /\{desktop \? <div className=\{styles\.boardSlot\}><QuoteDetail ticker=\{ticker\} from="search" title=\{shortName\(name\)\} embedded \/><\/div> : <div className=\{styles\.chartSlot\}>/);
 });
 
-test("the company introduction cards follow the panel's own width, not the screen's", () => {
-  const css = read("app/research/stocks/company-introduction.module.css");
-  assert.match(css, /\.introduction \{ container-type: inline-size;/);
-  assert.match(css, /@container \(max-width: 720px\) \{ \.grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /@container \(max-width: 560px\) \{\s*\.grid \{ grid-template-columns: minmax\(0, 1fr\);/);
-  assert.doesNotMatch(css, /@media \(max-width: 1050px\)/);
-});
-
-test("05 競合は？ / 06 どこと繋がる？ and the relationship map use the panel's full width", () => {
+test("the company cards follow the panel's own width; 05 beside its heading; the map across the width; relationship cards three across", () => {
+  const intro = read("app/research/stocks/company-introduction.module.css");
+  assert.match(intro, /\.introduction \{ container-type: inline-size;/);
+  assert.match(intro, /@container \(max-width: 720px\) \{ \.grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.doesNotMatch(intro, /@media \(max-width: 1050px\)/);
   const css = read("app/research/stocks/stock-chain-map.module.css");
-  const chain = css.match(/\.chain \{[^}]*\}/)[0];
-  assert.doesNotMatch(chain, /max-width/);
-  assert.doesNotMatch(chain, /margin: 16px auto/);
-  assert.match(css, /@media \(min-width: 1100px\) \{ \.chips \{ justify-content: center; \} \}/);
+  assert.doesNotMatch(css.match(/\.chain \{[^}]*\}/)[0], /max-width/);
+  const pc = after(css, "@media (min-width: 1024px)");
+  assert.match(pc, /\.rivals \{ display: flex;/);
+  assert.match(pc, /\.row \{ display: grid; grid-template-columns: 150px minmax\(0, 1fr\);/);
+  assert.match(pc, /\.items \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+  assert.match(read("app/research/stocks/stock-chain-map.tsx"), /const fold = desktop \? MAP_FOLD_PC : MAP_FOLD, keepCount = desktop \? MAP_KEEP_PC : MAP_KEEP;/);
+});
+
+test("stock search first screen on a PC: the theme panel full width, 「今日の注目」 in two columns of twelve; a phone keeps six", () => {
+  assert.equal(FOCUS_ROWS, 6);
+  assert.equal(FOCUS_ROWS_PC, 12);
+  const stats = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`T${i}`, { date: "2026-11-25", change: i - 7, multiple: i % 5 }]));
+  const six = rankFocus(stats, { earnings: [], flash: [] }, "2026-11-25", t => t);
+  const twelve = rankFocus(stats, { earnings: [], flash: [] }, "2026-11-25", t => t, FOCUS_ROWS_PC);
+  assert.equal(twelve.length, 12);
+  assert.deepEqual(twelve.slice(0, 6), six);
+  const css = read("app/research/stocks/stock-theme-discovery.module.css");
+  assert.match(css, /\.focusRows li:nth-child\(n\+7\)\{display:none\}/);
+  assert.match(after(css, "@media(min-width:1024px)"), /\.rows\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);column-gap:32px\}/);
+  assert.match(read("lib/research/search-focus-server.ts"), /focusName, FOCUS_ROWS_PC\);/);
 });

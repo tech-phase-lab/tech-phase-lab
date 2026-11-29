@@ -26,6 +26,11 @@ import { useWatchlistSectors } from "./use-watchlist-sectors";
 import { watchlistSector } from "@/lib/research/watchlist-sector";
 import styles from "./watchlist.module.css";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
+import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
+import { useMinute } from "../price/use-minute";
+import { useIdentitySignedIn } from "../identity-provider";
+import { shownExtended } from "@/lib/research/market-quote";
+import { useDesktopTable, CapCell } from "./desktop-table";
 import type { Language } from "@/lib/research/data";
 
 type Company = { ticker: string; name: string; sector?: { ja: string; en: string }; exchange?: string };
@@ -51,6 +56,10 @@ function CurrentTime({ lang }: { lang: Language }) {
 export default function Watchlist({ companies, quotes = {} }: { companies: Company[]; quotes?: Record<string, FavoriteQuote> }) {
   const [lang, setLang] = useResearchLanguage();
   const quoteNow = useQuoteClock();
+  const minute = useMinute();
+  const signedIn = useIdentitySignedIn();
+  const desktop = useDesktopTable();
+  const closedNow = minute !== null && marketPhase(new Date(minute)) === "closed" ? minute : null;
   const { lists, names, update, error, status, retry, discardPending, canImport, importLocal, editable, ready } = useFavoriteLists({ early: true });
   const lastScreen = useWatchlistSnapshot();
   const [listId, setListId] = useWatchlistSelection();
@@ -114,12 +123,14 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
-  const displayedQuotes: Record<string, FavoriteQuote> = {};
+  const displayedQuotes: Record<string, FavoriteQuote> = {}, baseQuotes: Record<string, FavoriteQuote> = {};
   for (const ticker of favorites) {
     const live = liveQuotes[ticker], last = lastScreen.quotes[ticker];
     const shown = live ? (!live.history?.length && last?.history?.length ? { ...live, history: last.history } : live) : last ?? quotes[ticker];
     const quote = quoteForSession(shown, ticker, sessionView);
     if (quote && quoteFreshness(quote, quoteNow) !== "invalid") displayedQuotes[ticker] = quote;
+    const own = quoteForSession(shown, ticker, "regular") ?? quoteForSession(shown, ticker, "closed");
+    if (own && quoteFreshness(own, quoteNow) !== "invalid") baseQuotes[ticker] = own;
   }
   const quoteSessions = [...new Set(Object.values(displayedQuotes).map(quote => quote.session))];
   const sharedSession = sessionView !== "auto" ? sessionView : quoteSessions.length === 1 ? quoteSessions[0] : null;
@@ -151,6 +162,10 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
           </button>
         </div>
       </header>
+      {/* Signed out (owner, Nov 29): where the list is kept, and that 「ログイン」 at the top right keeps it. No button here (the header has it). */}
+      {signedIn === false && <p className={styles.deviceNote}><span>{t("今はこの端末にだけ保存されています。", "Saved on this device only.")}</span>
+        <span className={styles.notePc}>{t("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span>
+        <span className={styles.notePhone}>{t("右上の「ログイン」から、ほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span></p>}
       {listAction && <form className={styles.listForm} onSubmit={event => {
         event.preventDefault();
         const name = listName.trim(); if (!name || Array.from(name).length > LIST_NAME_LIMIT) return;
@@ -186,8 +201,12 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
         <div className={styles.toolbar}>
           <WatchMenu buttonClass={styles.textButton} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>{sortOptions.find(option => option.value === sort)?.label}</WatchMenu>
           <WatchMenu buttonClass={styles.textButton} menuClass={styles.viewMenu} label={t("取引時間帯の表示", "Market session view")} value={sessionView} options={viewOptions} onChange={value => { setSessionView(value as WatchlistSession); setRevealed(""); }}>{t("表示", "View")} {viewOptions.find(option => option.value === sessionView)?.label}</WatchMenu>
-          <span className={styles.marketState}><i aria-hidden="true" />{sharedSession ? stateLabels[sharedSession] : t("現在", "Now")}{t(" ・ ", " · ")}<CurrentTime lang={lang} /> {zoneLabel(lang)}</span>
+          {/* Owner, Nov 29: while nothing trades (weekends, holidays, after the evening session) the clock stops and the line names the close shown. */}
+          {closedNow !== null ? <span className={styles.marketState} data-closed="true"><i aria-hidden="true" />{closeOfDayLabel(lastCloseDay(new Date(closedNow)), lang === "ja")}</span>
+            : <span className={styles.marketState}><i aria-hidden="true" />{sharedSession ? stateLabels[sharedSession] : t("現在", "Now")}{t(" ・ ", " · ")}<CurrentTime lang={lang} /> {zoneLabel(lang)}</span>}
         </div>
+        {/* PC (1024px+, owner Nov 29): the list is a table across the width. */}
+        <div className={styles.tableHead} aria-hidden="true"><span>{t("銘柄", "Stock")}</span><span>{t("1日の動き", "1-day move")}</span><span>{t("株価", "Price")}</span><span>{t("前日比", "Change")}</span><span>{t("時間外", "Extended hours")}</span><span>{t("時価総額", "Market cap")}</span></div>
         <ul className={styles.quoteRows} data-watchlist-rows>{ordered.map(ticker => {
           const item = companies.find(entry => entry.ticker === ticker) ?? known[ticker];
           const sector = (watchlistSector(ticker, item?.sector) ?? fetchedSectors[ticker])?.[lang];
@@ -200,12 +219,16 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
           // The dot sits on the latest price: the quote, when it is newer than the last 5-minute bar.
           const values = chart && quote && Date.parse(quote.asOf) > Date.parse(chart.end) && quote.price !== chart.values[chart.values.length - 1] ? [...chart.values, quote.price] : chart?.values;
           const direction = quote?.percentChange == null ? "flat" : quote.percentChange > 0 ? "up" : quote.percentChange < 0 ? "down" : "flat";
+          // PC columns: in the automatic view, the regular price and change, with the pre-market / after-hours price in its own column.
+          const pc = sessionView === "auto" ? baseQuotes[ticker] ?? quote : quote;
+          const pcDirection = pc?.percentChange == null ? "flat" : pc.percentChange > 0 ? "up" : pc.percentChange < 0 ? "down" : "flat";
+          const ext = sessionView === "auto" && pc ? shownExtended(pc.extended, pc.asOf) : null;
           return <li key={ticker} className={styles.quoteRow}>
             <SwipeRow key={`${list.id}:${ticker}`} open={revealed === ticker} onOpenChange={open => setRevealed(open ? ticker : "")} onRemove={() => remove(ticker)} disabled={!editable} removeLabel={t(`${ticker}をこのリストから削除`, `Remove ${ticker} from this list`)}>
             <button className={styles.rowMain} onClick={() => router.push(detailHref(ticker, "watchlist"))}>
               <StockLogo ticker={ticker} className={styles.rowLogo} />
               <span className={styles.company}><strong>{shortCompanyName(item?.name ?? names[ticker] ?? ticker)}</strong><span className={styles.tickerLine}>{ticker}{sector && <span className={styles.sector} title={sectorSource}>{sector}</span>}</span></span>
-              {chart && values ? <AreaChart className={styles.chart} values={values} reference={chart.reference} label={t(`${ticker}の当日の値動き`, `${ticker} intraday trend`)} /> : <span className={styles.noChart} aria-label={t("当日チャート未取得", "Intraday chart unavailable")}>—</span>}
+              {chart && values ? <AreaChart className={styles.chart} values={values} reference={chart.reference} label={t(`${ticker}の当日の値動き`, `${ticker} intraday trend`)} width={desktop ? 170 : undefined} /> : <span className={styles.noChart} aria-label={t("当日チャート未取得", "Intraday chart unavailable")}>—</span>}
               <span className={styles.price}>
                 <FlashValue scope={`${list.id}:${ticker}:${sessionView}:${liveQuotes[ticker] ? "live" : "last"}`} value={quote?.price ?? null} className={styles.priceValue}>{quote ? number(quote.price) : "—"}</FlashValue>
                 <span className={styles.rate} data-direction={direction}>
@@ -213,6 +236,12 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
                   {quote?.percentChange == null ? "—" : <>{direction === "up" ? "▲" : direction === "down" ? "▼" : ""}{direction !== "flat" && " "}{percent(quote.percentChange)}</>}
                 </span>
               </span>
+              {desktop && <>
+                <span className={styles.pcPrice}>{pc ? number(pc.price) : "—"}</span>
+                <span className={styles.pcRate} data-direction={pcDirection}>{oldLabel && <small className={styles.oldLabel}>{oldLabel}</small>}{pc?.percentChange == null ? "—" : <>{pcDirection === "up" ? "▲" : pcDirection === "down" ? "▼" : ""}{pcDirection !== "flat" && " "}{percent(pc.percentChange)}</>}</span>
+                <span className={styles.pcExt}>{ext ? <><b>{number(ext.price)}</b><small>{percent(ext.percentChange)}</small></> : "—"}</span>
+                <CapCell ticker={ticker} className={styles.pcCap} />
+              </>}
             </button>
             </SwipeRow>
           </li>;

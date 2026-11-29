@@ -38,6 +38,7 @@ export default function EmptyWatchlist({ lang, listName, disabled, onAdd }: { la
     <div className={styles.suggestions}>
       {emptyWatchlistSuggestions.map(ticker => <button key={ticker} type="button" disabled={disabled} onClick={() => onAdd(ticker)}>＋{ticker}</button>)}
     </div>
-    <p className={styles.note}>{ja ? `タップすると、${listName}に追加されます` : `Tap to add to ${listName}`}</p>
+    {/* 「押すと」 on a PC (owner, Nov 29). */}
+    <p className={styles.note}><span className={styles.notePhone}>{ja ? `タップすると、${listName}に追加されます` : `Tap to add to ${listName}`}</span><span className={styles.notePc}>{ja ? `押すと、${listName}に追加されます` : `Click to add to ${listName}`}</span></p>
   </section>;
 }

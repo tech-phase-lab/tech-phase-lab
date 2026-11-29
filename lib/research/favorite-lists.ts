@@ -45,6 +45,25 @@ export function parseFavoriteLists(raw: string | null, legacy: string | null): F
     return { lists, names, alerts: parsePriceAlerts(value.alerts) };
   } catch { return { lists: [fallback], names: {} }; }
 }
+/** Signing in keeps this device's watchlist (owner, Nov 29): its stocks are added to the account's lists of the same id (a list the account
+ * does not have is added, up to 20 lists), after the account's own stocks and up to 100 per list. Names and price alerts the account lacks
+ * are taken from the device; the account's own always win. Nothing is removed, and merging the same device lists again changes nothing. */
+export function mergeDeviceFavorites(account: FavoriteLists, device: FavoriteLists): FavoriteLists {
+  const lists = account.lists.map(list => ({ ...list, tickers: [...list.tickers] }));
+  for (const own of device.lists) {
+    if (!own.tickers.length) continue;
+    const target = lists.find(list => list.id === own.id);
+    if (target) { for (const ticker of own.tickers) if (!target.tickers.includes(ticker) && target.tickers.length < favoriteListLimit) target.tickers.push(ticker); }
+    else if (lists.length < 20) lists.push({ id: own.id, name: own.name, tickers: own.tickers.slice(0, favoriteListLimit) });
+  }
+  const alerts = [...(account.alerts ?? [])];
+  for (const alert of device.alerts ?? []) if (!alerts.some(item => item.ticker === alert.ticker && item.direction === alert.direction) && alerts.length < 100) alerts.push(alert);
+  return { lists, names: { ...device.names, ...account.names }, ...(account.alerts || alerts.length ? { alerts } : {}) };
+}
+/** True when merging the device lists would add something to the account's. */
+export function deviceFavoritesMissing(account: FavoriteLists, device: FavoriteLists) {
+  return JSON.stringify(mergeDeviceFavorites(account, device).lists) !== JSON.stringify(account.lists);
+}
 // Empty slots are presented without saving or replacing existing lists.
 export function watchlistSlots(lists: FavoriteList[]): FavoriteList[] {
   const result = [...lists];

@@ -34,3 +34,5 @@
 .liteRivals > p { margin: 0; color: #93a7ba; font-size: 14px; }
 .liteMap p { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 22px 0 26px; color: #8d96a3; font-size: 20px; font-weight: 600; letter-spacing: .14em; }
 .liteMap p svg { flex: none; }
+/* PC (1024px+, owner's sample 02, Nov 29): the introduction lines up with the price board's cards above it. */
+@media (min-width: 1024px) { .introduction { padding: 22px 0 0; border-top: 0; } }
