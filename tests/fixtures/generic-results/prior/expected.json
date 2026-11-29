@@ -67,7 +67,7 @@
     "$1.691B"
    ]
   ],
-  "period": "Q2 2026"
+  "period": "Q2 FY2026"
  },
  "ALAB": {
   "facts": [
@@ -112,7 +112,7 @@
     "$1.779B"
    ]
   ],
-  "period": "Q3 2026"
+  "period": "Q3 FY2026"
  },
  "AMD": {
   "facts": [
@@ -152,7 +152,7 @@
     "$18.164B"
    ]
   ],
-  "period": "Jun 2026 quarter"
+  "period": "Q2 2026"
  },
  "ANET": {
   "facts": [
@@ -217,7 +217,7 @@
     "$130M"
    ]
   ],
-  "period": "Jun 2026 quarter"
+  "period": "Q1 FYE27"
  },
  "ASML": {
   "refused": "income-statement-missing"
@@ -302,7 +302,7 @@
    [
     "net-income",
     "$240.5M",
-    "$-95.6M"
+    "$-128.8M"
    ]
   ],
   "period": "Q4 FY2026"
@@ -444,7 +444,7 @@
    ],
    [
     "net-income",
-    "$112.193B",
+    "$112.107B",
     "$28.196B"
    ]
   ],
@@ -629,7 +629,7 @@
     "$27.233B"
    ]
   ],
-  "period": "Jun 2026 quarter"
+  "period": "Q4 FY2026"
  },
  "MU": {
   "facts": [
@@ -718,11 +718,11 @@
    ],
    [
     "net-income",
-    "$4.304B",
+    "$4.223B",
     "$3.427B"
    ]
   ],
-  "period": "May 2026 quarter"
+  "period": "Q4 FY2026"
  },
  "PANW": {
   "facts": [

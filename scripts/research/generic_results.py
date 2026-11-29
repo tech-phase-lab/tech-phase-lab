@@ -625,9 +625,9 @@ def revenue_checks(data, row, column):
 
 
 def net_income_rows(data, column):
-    """(the net income to publish, the net income the EPS is computed on). Published: the line attributable to the company where
-    the statement splits off non-controlling interests, else 'Net income'. The EPS basis: 'Net income available to common
-    stockholders' where preferred dividends are deducted (Oracle and Alphabet print both lines), else the published line."""
+    """(the net income to publish, the net income the EPS is computed on): 'Net income available to common stockholders' where
+    preferred dividends are deducted (Alphabet, Oracle), else the line attributable to the company where the statement splits off
+    non-controlling interests, else 'Net income'."""
     owned, available, plain = [], [], []
     for r in data:
         match = NET.match(r.label)
@@ -646,11 +646,11 @@ def net_income_rows(data, column):
         if len({r.values[column][0] for r in rows}) != 1:
             raise ValueError(code)
         return rows[0]
-    published = single(owned, 'net-income-ambiguous') or single(plain, 'net-income-ambiguous')
-    basis = single(available, 'net-income-ambiguous') or published
-    if published is None:
-        published = basis
-    return published, basis
+    # Owner, Nov 29: where preferred dividends are deducted, the line available to common stockholders is the net income shown (as the
+    # company parsers show it), so both readings of a release always agree.
+    basis = single(available, 'net-income-ambiguous')
+    published = basis or single(owned, 'net-income-ambiguous') or single(plain, 'net-income-ambiguous')
+    return published, basis or published
 
 
 def diluted_rows(data, column):
@@ -782,13 +782,13 @@ def adjusted_eps(tables, end):
 # ---- the release ------------------------------------------------------------------------------------------------
 
 PERIOD_PATTERNS = (
-    (re.compile(r'\bFiscal (First|Second|Third|Fourth) Quarter (?:of )?(?:Fiscal )?(?:Year )?(20\d\d)\b', re.I), 'qfy'),
+    (re.compile(r'\bFiscal (First|Second|Third|Fourth) Quarter (?:of )?(?:Fiscal )?(?:Year )?(20\d\d)(?!\d)', re.I), 'qfy'),
     # 'Fourth Quarter and Full Year of Fiscal 2026' (Micron), 'Second Quarter of Fiscal Year 2027'
-    (re.compile(r'\b(First|Second|Third|Fourth) Quarter (?:of |and (?:Full )?(?:Year )?(?:of )?)?Fiscal(?: Year)? (20\d\d)\b', re.I), 'qfy'),
+    (re.compile(r'\b(First|Second|Third|Fourth) Quarter (?:of |and (?:Full )?(?:Year )?(?:of )?)?Fiscal(?: Year)? (20\d\d)(?!\d)', re.I), 'qfy'),
     (re.compile(r'\bFiscal(?: Year)? (20\d\d) (First|Second|Third|Fourth) Quarter\b', re.I), 'fyq'),
     (re.compile(r'\bQ([1-4]) (?:and )?(?:FY|Fiscal )(?:Year )?(?:20)?(\d\d)\b', re.I), 'qfy-short'),
-    (re.compile(r'\b(First|Second|Third|Fourth)[- ]Quarter (?:and (?:Full[- ])?(?:Fiscal )?Year )?(20\d\d)\b', re.I), 'qy'),
-    (re.compile(r'\bQ([1-4]) (20\d\d)\b'), 'qy-short'),
+    (re.compile(r'\b(First|Second|Third|Fourth)[- ]Quarter (?:and (?:Full[- ])?(?:Fiscal )?Year )?(20\d\d)(?!\d)', re.I), 'qy'),
+    (re.compile(r'\bQ([1-4]) (20\d\d)(?!\d)'), 'qy-short'),
 )
 BARE_QUARTER = re.compile(r'\b(?:(First|Second|Third|Fourth)[- ]Quarter|Q([1-4]))\b', re.I)
 ORDINAL = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4}
@@ -837,26 +837,90 @@ def headline_period(text, end=None):
     return None
 
 
-def end_label(end):
-    if end[0] == 'd':
-        return end[1].strftime('%b %Y') + ' quarter'
-    if end[0] == 'q':
-        return f'Q{end[2]} {end[1]}'
-    return None
+# ---- the period label ---------------------------------------------------------------------------------------------
+# The site's label of a quarter is the one the company's own parser writes (owner, Nov 29): "Q1 FY2027" for a company that names its
+# fiscal years, "Q3 2026" for a calendar-year company, Arm's "Q2 FYE27", Lam Research's "Sep 2026 quarter". It is derived from the
+# company's fiscal year end as SEC EDGAR states it (submissions fiscalYearEnd, scripts/research/fiscal_year_ends.json) and the
+# quarter end printed over the statement's column; a label that cannot be derived with certainty is never shown.
+
+FISCAL = json.loads((__import__('pathlib').Path(__file__).with_name('fiscal_year_ends.json')).read_text())['companies']
+_fiscal_year_ends = {}
 
 
-def read_release(content, accepted=None):
+def fiscal_year_end(ticker, fetch=None):
+    """'MMDD' of the company's fiscal year end: the stored SEC value, else (once per process) its SEC submissions document."""
+    known = (FISCAL.get(ticker) or {}).get('fiscalYearEnd')
+    if known or fetch is None or ticker not in FISCAL:
+        return known
+    if ticker not in _fiscal_year_ends:
+        _fiscal_year_ends[ticker] = None
+        try:
+            content, _kind = fetch(f"https://data.sec.gov/submissions/CIK{FISCAL[ticker]['cik']}.json", ticker)
+            value = json.loads(content).get('fiscalYearEnd')
+            _fiscal_year_ends[ticker] = value if isinstance(value, str) and re.fullmatch(r'(0[1-9]|1[0-2])[0-3]\d', value) else None
+        except Exception:  # noqa: BLE001 - no label is better than a guessed one
+            pass
+    return _fiscal_year_ends[ticker]
+
+
+def fiscal_quarter(end, fye):
+    """(fiscal year, quarter) of a quarter ending on `end` for a fiscal year ending each year on `fye` ('MMDD'), named by the calendar
+    year its last day falls in. 52/53-week years end a few days either side of the stated day; anything further is uncertain (None)."""
+    import calendar
+    if not fye or not re.fullmatch(r'(0[1-9]|1[0-2])[0-3]\d', fye):
+        return None
+    month, day = int(fye[:2]), int(fye[2:])
+
+    def year_end(year):
+        return date(year, month, min(day, calendar.monthrange(year, month)[1]))
+    year = next(y for y in (end.year - 1, end.year, end.year + 1, end.year + 2) if year_end(y) >= end - timedelta(days=10))
+    days = (end - year_end(year - 1)).days
+    quarter = round(days / 91.31)
+    if quarter not in (1, 2, 3, 4) or abs(days - quarter * 91.31) > 12:
+        return None
+    return year, quarter
+
+
+def fiscal_label(ticker, end, fye):
+    """The company parser's label for the quarter ending `end` (a date), or None when it cannot be derived with certainty."""
+    style = (FISCAL.get(ticker) or {}).get('label')
+    if style == 'month':
+        return end.strftime('%b %Y') + ' quarter'
+    found = fiscal_quarter(end, fye)
+    if style is None or found is None:
+        return None
+    year, quarter = found
+    if style == 'fy':
+        return f'Q{quarter} FY{year}'
+    if style == 'fye':
+        return f'Q{quarter} FYE{year % 100:02d}'
+    # a calendar-year label only for a fiscal year that is the calendar year (ending in late December or the first days of January)
+    month, day = int(fye[:2]), int(fye[2:])
+    if not (month == 12 and day >= 20 or month == 1 and day <= 7):
+        return None
+    return f'Q{quarter} {year}'
+
+
+def label_numbers(label):
+    """(quarter, two-digit year) of a label, for comparing a headline with the derived label."""
+    m = re.match(r'Q([1-4]) (?:FYE?)?(?:20)?(\d\d)$', label or '')
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def read_release(content, accepted=None, ticker=None, fye=None, fallback_period=None):
     """The core figures of a results exhibit (HTML), or raise ValueError(code). Returns {'period', 'facts', 'method', 'end'} in the
-    shape issuer_result_flash.build takes. `accepted`: the SEC acceptance time; the quarter must end before it, at most 130 days."""
+    shape issuer_result_flash.build takes. `accepted`: the SEC acceptance time; the quarter must end before it, at most 130 days.
+    `ticker`/`fye`: the company and its fiscal year end ('MMDD') for the period label; `fallback_period`: the label the company's
+    parser gave this release, used when the label cannot be derived."""
     if not isinstance(content, (bytes, str)) or not content:
         raise ValueError('exhibit-empty')
-    return read_tables(html_tables(content), document_text(content)[:HEAD_CHARS], accepted)
+    return read_tables(html_tables(content), document_text(content)[:HEAD_CHARS], accepted, ticker, fye, fallback_period)
 
 
 HEAD_CHARS = 2000
 
 
-def read_tables(tables, head, accepted=None):
+def read_tables(tables, head, accepted=None, ticker=None, fye=None, fallback_period=None):
     """read_release on a document already split into its tables (html_tables) and the start of its text (the headline)."""
     import issuer_result_flash as flash
     if not tables:
@@ -889,9 +953,17 @@ def read_tables(tables, head, accepted=None):
         days = (accepted.date() - end[1]).days
         if not 0 <= days <= 130:
             raise ValueError('quarter-end-implausible')
-    period = headline_period(head, end) or end_label(end)
+    headline = headline_period(head, end)
+    if ticker is None:  # no company (a test document): the headline's own period, or nothing
+        period = headline
+    else:
+        period = fiscal_label(ticker, end[1], fye) if end[0] == 'd' else None
+        # the release's own headline naming another quarter makes the derived label uncertain
+        if period and headline and label_numbers(headline) and label_numbers(period) and label_numbers(headline) != label_numbers(period):
+            period = None
+        period = period or fallback_period
     if not period:
-        raise ValueError('period-unrecognized')
+        raise ValueError('period-uncertain')
     current, ago = main['current'], main.get('ago')
     facts = [('revenue', flash.money_millions(current['revenue']), flash.money_millions(ago['revenue']) if ago else None),
              ('eps', flash.per_share(current['eps']), flash.per_share(ago['eps']) if ago else None)]
@@ -992,6 +1064,20 @@ def publisher(ticker, form):
     return f"{monitor.PROVIDERS.get(ticker, {}).get('name', ticker)} IR (SEC {form.split('/')[0]})"
 
 
+def specific_period(db, ticker, source):
+    """The label the company's parser gives this release (it can read the period of a release whose figures it refuses), or None."""
+    import issuer_result_flash as flash
+    if ticker not in flash.PROFILES or not source['sha256']:
+        return None
+    row = db.execute('SELECT extracted_text FROM source_revisions WHERE url=? AND sha256=?', (source['url'], source['sha256'])).fetchone()
+    if not row or not row[0]:
+        return None
+    try:
+        return flash.PROFILES[ticker]['parse'](row[0], source['url'])['period']
+    except Exception:  # noqa: BLE001 - the parser refused the release: no label from it
+        return None
+
+
 def run_once(path, reference=None, fetch=None):
     """Read the results exhibit of every announced release still without figures past GRACE. Returns the number published."""
     import earnings_announce
@@ -1040,7 +1126,7 @@ def run_once(path, reference=None, fetch=None):
             try:
                 if kind != 'text/html':
                     raise ValueError('exhibit-not-html')
-                parsed = read_release(content, accepted)
+                parsed = read_release(content, accepted, ticker, fiscal_year_end(ticker, fetch), specific_period(db, ticker, source))
             except ValueError as exc:
                 code = str(exc) if re.fullmatch(r'[a-z0-9-]{1,40}', str(exc)) else 'unreadable'
                 remember(db, key, ticker, source['url'], 'refused', code, at, reference, source['evidence_url'])

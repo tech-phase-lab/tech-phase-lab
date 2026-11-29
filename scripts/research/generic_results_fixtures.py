@@ -54,6 +54,17 @@ def from_split(document):
     return [{'before': t['before'], 'rows': [[tuple(c) for c in row] for row in t['rows']]} for t in document['tables']]
 
 
+def parser_period(path, ticker, url):
+    """The company parser's label for the release (its extracted text stored beside the manifest), as the live reader's fallback."""
+    import issuer_result_flash as flash
+    if not path.exists() or ticker not in flash.PROFILES:
+        return None
+    try:
+        return flash.PROFILES[ticker]['parse'](gzip.decompress(path.read_bytes()).decode(), url)['period']
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def build(manifest, out, cache=None, log=print):
     out.mkdir(parents=True, exist_ok=True)
     expected = {}
@@ -65,8 +76,10 @@ def build(manifest, out, cache=None, log=print):
         content = cached.read_bytes() if cached and cached.exists() else download(url)
         accepted = datetime.fromisoformat(entry['accepted'])
         document = split(content)
-        whole = answer(lambda: g.read_release(content, accepted))
-        parts = answer(lambda: g.read_tables(from_split(document), document['head'], accepted))
+        fye = g.fiscal_year_end(ticker)
+        fallback = parser_period(Path(manifest).parent / f'{ticker}.txt.gz', ticker, entry.get('primary') or url)
+        whole = answer(lambda: g.read_release(content, accepted, ticker, fye, fallback))
+        parts = answer(lambda: g.read_tables(from_split(document), document['head'], accepted, ticker, fye, fallback))
         if whole != parts:
             raise SystemExit(f'{ticker}: the split document reads differently ({whole} != {parts})')
         (out / f'{ticker}.json.gz').write_bytes(gzip.compress(json.dumps({'url': url, 'accepted': entry['accepted'], **document},

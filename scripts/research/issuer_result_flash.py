@@ -832,6 +832,9 @@ def parse_oracle(text, url=None):
         if (abs(net[0] - Decimal(preferred[0].replace(',', '')) - income[0]) <= Decimal(1) and diluted[0] > 0 and diluted[1] > 0
                 and all(abs(income[i] / diluted[i] - reported[i]) <= Decimal('0.015') + reported[i] * Decimal('0.02') for i in (0, 1))):
             facts.append(('eps', per_share(reported[0]), per_share(reported[1])))
+            # Owner, Nov 29: the net income shown is the line available to common shareholders (after preferred dividends), as for
+            # Alphabet, so this parser and the generic exhibit reader always give the same figure
+            facts = [('net-income', money_millions(income[0]), money_millions(income[1])) if f[0] == 'net-income' else f for f in facts]
     order = {k: i for i, k in enumerate(ORDER)}
     facts.sort(key=lambda f: order[f[0]])
     return {'period': f'Q{quarter} FY{fiscal_year}', 'facts': facts}

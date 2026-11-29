@@ -1,0 +1,255 @@
+{
+ "companies": {
+  "AAOI": {
+   "cik": "0001158114",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "AAPL": {
+   "cik": "0000320193",
+   "fiscalYearEnd": "0925",
+   "label": "fy"
+  },
+  "ADBE": {
+   "cik": "0000796343",
+   "fiscalYearEnd": "1127",
+   "label": "fy"
+  },
+  "ALAB": {
+   "cik": "0001736297",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "AMAT": {
+   "cik": "0000006951",
+   "fiscalYearEnd": "1026",
+   "label": "fy"
+  },
+  "AMD": {
+   "cik": "0000002488",
+   "fiscalYearEnd": "1226",
+   "label": "calendar"
+  },
+  "AMZN": {
+   "cik": "0001018724",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "ANET": {
+   "cik": "0001596532",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "APH": {
+   "cik": "0000820313",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "ARM": {
+   "cik": "0001973239",
+   "fiscalYearEnd": "0331",
+   "label": "fye"
+  },
+  "ASML": {
+   "cik": "0000937966",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "AVGO": {
+   "cik": "0001730168",
+   "fiscalYearEnd": "1101",
+   "label": "fy"
+  },
+  "BE": {
+   "cik": "0001664703",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "CEG": {
+   "cik": "0001868275",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "COHR": {
+   "cik": "0000820318",
+   "fiscalYearEnd": "0630",
+   "label": "fy"
+  },
+  "CRDO": {
+   "cik": "0001807794",
+   "fiscalYearEnd": "0429",
+   "label": "fy"
+  },
+  "CRM": {
+   "cik": "0001108524",
+   "fiscalYearEnd": "0131",
+   "label": "fy"
+  },
+  "CRWD": {
+   "cik": "0001535527",
+   "fiscalYearEnd": "0131",
+   "label": "fy"
+  },
+  "CRWV": {
+   "cik": "0001769628",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "DELL": {
+   "cik": "0001571996",
+   "fiscalYearEnd": "0129",
+   "label": "fy"
+  },
+  "GEV": {
+   "cik": "0001996810",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "GOOGL": {
+   "cik": "0001652044",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "IBM": {
+   "cik": "0000051143",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "INTC": {
+   "cik": "0000050863",
+   "fiscalYearEnd": "1226",
+   "label": "calendar"
+  },
+  "IONQ": {
+   "cik": "0001824920",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "IREN": {
+   "cik": "0001878848",
+   "fiscalYearEnd": "0630",
+   "label": "fy"
+  },
+  "KLAC": {
+   "cik": "0000319201",
+   "fiscalYearEnd": "0630",
+   "label": "fy"
+  },
+  "LITE": {
+   "cik": "0001633978",
+   "fiscalYearEnd": "0627",
+   "label": "fy"
+  },
+  "LRCX": {
+   "cik": "0000707549",
+   "fiscalYearEnd": "0627",
+   "label": "month"
+  },
+  "META": {
+   "cik": "0001326801",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "MRVL": {
+   "cik": "0001835632",
+   "fiscalYearEnd": "0130",
+   "label": "fy"
+  },
+  "MSFT": {
+   "cik": "0000789019",
+   "fiscalYearEnd": "0630",
+   "label": "fy"
+  },
+  "MU": {
+   "cik": "0000723125",
+   "fiscalYearEnd": "0902",
+   "label": "fy"
+  },
+  "NBIS": {
+   "cik": "0001513845",
+   "fiscalYearEnd": null,
+   "label": "calendar"
+  },
+  "NFLX": {
+   "cik": "0001065280",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "NOW": {
+   "cik": "0001373715",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "NVDA": {
+   "cik": "0001045810",
+   "fiscalYearEnd": "0131",
+   "label": "fy"
+  },
+  "ORCL": {
+   "cik": "0001341439",
+   "fiscalYearEnd": "0531",
+   "label": "fy"
+  },
+  "PANW": {
+   "cik": "0001327567",
+   "fiscalYearEnd": "0731",
+   "label": "fy"
+  },
+  "PLTR": {
+   "cik": "0001321655",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "QCOM": {
+   "cik": "0000804328",
+   "fiscalYearEnd": "0927",
+   "label": "fy"
+  },
+  "SKHY": {
+   "cik": "0002120882",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "SNDK": {
+   "cik": "0002023554",
+   "fiscalYearEnd": "0702",
+   "label": "fy"
+  },
+  "SNOW": {
+   "cik": "0001640147",
+   "fiscalYearEnd": "0131",
+   "label": "fy"
+  },
+  "SOFI": {
+   "cik": "0001818874",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "STX": {
+   "cik": "0001137789",
+   "fiscalYearEnd": "0627",
+   "label": "fy"
+  },
+  "TSLA": {
+   "cik": "0001318605",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "TSM": {
+   "cik": "0001046179",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "VRT": {
+   "cik": "0001674101",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  },
+  "VST": {
+   "cik": "0001692819",
+   "fiscalYearEnd": "1231",
+   "label": "calendar"
+  }
+ },
+ "source": "fiscalYearEnd (MMDD) from data.sec.gov/submissions/CIK##########.json, read 2026-11-29; label: the period style of the company parser (issuer_result_flash) \u2014 fy \"Q1 FY2027\", fye \"Q2 FYE27\", month \"Sep 2026 quarter\", calendar \"Q3 2026\""
+}

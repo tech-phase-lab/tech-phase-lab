@@ -67,7 +67,7 @@
     "$1.772B"
    ]
   ],
-  "period": "Q3 2026"
+  "period": "Q3 FY2026"
  },
  "ALAB": {
   "facts": [
@@ -152,7 +152,7 @@
     "$21.187B"
    ]
   ],
-  "period": "Sep 2026 quarter"
+  "period": "Q3 2026"
  },
  "ANET": {
   "facts": [
@@ -217,7 +217,7 @@
     "$238M"
    ]
   ],
-  "period": "Sep 2026 quarter"
+  "period": "Q2 FYE27"
  },
  "ASML": {
   "refused": "income-statement-missing"
@@ -444,7 +444,7 @@
    ],
    [
     "net-income",
-    "$26.468B",
+    "$26.17B",
     "$34.979B"
    ]
   ],
@@ -612,7 +612,7 @@
     "$27.747B"
    ]
   ],
-  "period": "Sep 2026 quarter"
+  "period": "Q1 FY2027"
  },
  "MU": {
   "facts": [
@@ -733,11 +733,11 @@
    ],
    [
     "net-income",
-    "$4.76B",
+    "$4.679B",
     "$2.927B"
    ]
   ],
-  "period": "Aug 2026 quarter"
+  "period": "Q1 FY2027"
  },
  "PANW": {
   "facts": [

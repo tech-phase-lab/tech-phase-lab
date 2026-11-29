@@ -28,10 +28,7 @@ import signals  # noqa: E402
 
 FX = ROOT / 'tests/fixtures/generic-results'
 TEXTS = {'latest': ROOT / 'tests/fixtures/latest-releases', 'prior': ROOT / 'tests/fixtures/prior-releases', 'year-ago': FX / 'year-ago'}
-# Both figures are printed in the statement; the parser and this reader name different lines "net income" (earnings_reconcile accepts
-# either). Alphabet: the parser shows "Net income available to common stockholders" (after preferred dividends), this reader the
-# statement's "Net income" line, as Oracle's parser does.
-DEFINITIONAL = {('GOOGL', 'net-income')}
+import generic_results_fixtures as builder  # noqa: E402
 # Releases the reader refuses, with its reason. A refusal is safe (the release keeps its parser, its announced line and the alert);
 # a new refusal or a changed reason fails here so that it is looked at.
 REFUSED = {
@@ -52,9 +49,16 @@ def split(set_name, ticker):
     return json.loads(gzip.decompress((FX / set_name / f'{ticker}.json.gz').read_bytes()))
 
 
-def read_split(document):
-    tables = [{'before': t['before'], 'rows': [[tuple(c) for c in row] for row in t['rows']]} for t in document['tables']]
-    return g.read_tables(tables, document['head'], datetime.fromisoformat(document['accepted']))
+def fallback(set_name, ticker):
+    """The company parser's label for the release (the live reader's fallback when the label cannot be derived)."""
+    manifest = (TEXTS[set_name] / 'manifest.json')
+    entry = json.loads(manifest.read_text())[ticker]
+    return builder.parser_period(TEXTS[set_name] / f'{ticker}.txt.gz', ticker, entry.get('primary') or entry['url'])
+
+
+def read_split(document, ticker, set_name):
+    return g.read_tables(builder.from_split(document), document['head'], datetime.fromisoformat(document['accepted']), ticker,
+                         g.fiscal_year_end(ticker), fallback(set_name, ticker))
 
 
 def amount(value):
@@ -93,7 +97,7 @@ class RealReleases(unittest.TestCase):
             for ticker, want in expected.items():
                 with self.subTest(set=set_name, ticker=ticker):
                     try:
-                        parsed = read_split(split(set_name, ticker))
+                        parsed = read_split(split(set_name, ticker), ticker, set_name)
                         got = {'period': parsed['period'], 'facts': [[f[0], f[1], f[2]] for f in parsed['facts']]}
                     except ValueError as exc:
                         got = {'refused': str(exc)}
@@ -107,11 +111,76 @@ class RealReleases(unittest.TestCase):
                 if 'facts' not in want or not theirs:
                     continue
                 for key, value, _ago in want['facts']:
-                    if key in theirs and (ticker, key) not in DEFINITIONAL:
+                    if key in theirs:
                         with self.subTest(set=set_name, ticker=ticker, key=key):
                             self.assertTrue(same(value, theirs[key]), f'{value} != parser {theirs[key]}')
                             compared += 1
         self.assertGreater(compared, 250)
+
+    def test_the_company_parsers_period_label(self):
+        """Owner, Nov 29: the label is the company parser's ('Q1 FY2027', 'Q3 2026', 'Q2 FYE27', 'Sep 2026 quarter'), derived from the
+        fiscal year end SEC EDGAR states and the statement's quarter end."""
+        labels = {}
+        for set_name in ('latest', 'prior'):
+            manifest = json.loads((TEXTS[set_name] / 'manifest.json').read_text())
+            for ticker, value in json.loads((FX / set_name / 'expected.json').read_text()).items():
+                if 'period' in value:
+                    with self.subTest(set=set_name, ticker=ticker):
+                        self.assertEqual(value['period'], manifest[ticker]['period'])
+                        labels[(set_name, ticker)] = value['period']
+        self.assertEqual({t: (labels[('latest', t)], labels[('prior', t)]) for t in ('AMZN', 'MSFT', 'ARM', 'ORCL', 'LRCX', 'ADBE')},
+                         {'AMZN': ('Q3 2026', 'Q2 2026'), 'MSFT': ('Q1 FY2027', 'Q4 FY2026'), 'ARM': ('Q2 FYE27', 'Q1 FYE27'),
+                          'ORCL': ('Q1 FY2027', 'Q4 FY2026'), 'LRCX': ('Sep 2026 quarter', 'Jun 2026 quarter'), 'ADBE': ('Q3 FY2026', 'Q2 FY2026')})
+        year_ago = json.loads((FX / 'year-ago/expected.json').read_text())
+        self.assertEqual({t: v['period'] for t, v in year_ago.items()},
+                         {'ADBE': 'Q4 FY2025', 'AVGO': 'Q4 FY2025', 'CRDO': 'Q2 FY2026', 'MRVL': 'Q3 FY2026', 'MU': 'Q1 FY2026', 'SNOW': 'Q3 FY2026'})
+
+    def test_fiscal_labels_from_the_fiscal_year_end(self):
+        from datetime import date
+        label = lambda t, d: g.fiscal_label(t, d, g.fiscal_year_end(t))  # noqa: E731
+        self.assertEqual(label('AMZN', date(2026, 9, 30)), 'Q3 2026')
+        self.assertEqual(label('MSFT', date(2026, 9, 30)), 'Q1 FY2027')       # fiscal year ends June 30
+        self.assertEqual(label('MSFT', date(2027, 6, 30)), 'Q4 FY2027')
+        self.assertEqual(label('ARM', date(2026, 9, 30)), 'Q2 FYE27')         # March 31
+        self.assertEqual(label('ORCL', date(2026, 8, 31)), 'Q1 FY2027')       # May 31
+        self.assertEqual(label('ORCL', date(2026, 11, 30)), 'Q2 FY2027')
+        self.assertEqual(label('LRCX', date(2026, 12, 27)), 'Dec 2026 quarter')
+        self.assertEqual(label('ADBE', date(2026, 11, 27)), 'Q4 FY2026')      # 52/53-week year ending late November
+        self.assertEqual(label('ADBE', date(2027, 2, 26)), 'Q1 FY2027')
+        self.assertEqual(label('MU', date(2026, 12, 3)), 'Q1 FY2027')         # the Dec 17 release
+        self.assertEqual(label('MU', date(2026, 9, 3)), 'Q4 FY2026')          # a 53-week year ends a day after the stated Sep 2
+        self.assertEqual(label('AVGO', date(2026, 11, 1)), 'Q4 FY2026')
+        self.assertEqual(label('MRVL', date(2026, 10, 31)), 'Q3 FY2027')
+        self.assertEqual(label('CRDO', date(2026, 10, 31)), 'Q2 FY2027')
+        self.assertEqual(label('SNOW', date(2026, 10, 31)), 'Q3 FY2027')
+        # not certain: no fiscal year end stated (Nebius files 6-Ks), a date that is no quarter end, a calendar label for a fiscal year
+        # that is not the calendar year, an unknown company
+        self.assertIsNone(label('NBIS', date(2026, 9, 30)))
+        self.assertIsNone(label('MSFT', date(2026, 8, 15)))
+        self.assertIsNone(g.fiscal_label('AMZN', date(2026, 9, 30), '0630'))
+        self.assertIsNone(label('ACME', date(2026, 9, 30)))
+
+    def test_an_uncertain_label_falls_back_to_the_parser_or_refuses(self):
+        content = gzip.decompress((FX / 'html/NBIS-latest.htm.gz').read_bytes())
+        accepted = datetime.fromisoformat(split('latest', 'NBIS')['accepted'])
+        self.assertEqual(g.read_release(content, accepted, 'NBIS', None, 'Q3 2026')['period'], 'Q3 2026')
+        with self.assertRaises(ValueError) as caught:
+            g.read_release(content, accepted, 'NBIS', None, None)
+        self.assertEqual(str(caught.exception), 'period-uncertain')
+        # the release's own headline naming another quarter than the derived one: the derived label is not used
+        mrvl = gzip.decompress((FX / 'html/MRVL-latest.htm.gz').read_bytes())
+        accepted = datetime.fromisoformat(split('latest', 'MRVL')['accepted'])
+        self.assertEqual(g.read_release(mrvl, accepted, 'MRVL', '0130')['period'], 'Q2 FY2027')
+        with self.assertRaises(ValueError):
+            g.read_release(mrvl.replace(b'Second Quarter', b'Third Quarter').replace(b'second quarter', b'third quarter'), accepted, 'MRVL', '0130')
+
+    def test_net_income_available_to_common_like_the_parsers(self):
+        """Owner, Nov 29: Alphabet and Oracle print 'Net income' and the line after preferred dividends; both readers show the latter."""
+        latest = json.loads((FX / 'latest/expected.json').read_text())
+        self.assertEqual([f[1] for f in latest['GOOGL']['facts'] if f[0] == 'net-income'], ['$26.17B'])
+        self.assertEqual([f[1] for f in latest['ORCL']['facts'] if f[0] == 'net-income'], ['$4.679B'])
+        self.assertEqual(specific('latest', 'GOOGL')['net-income'], '$26.17B')
+        self.assertEqual(specific('latest', 'ORCL')['net-income'], '$4.679B')
 
     def test_coverage_of_the_latest_releases(self):
         expected = json.loads((FX / 'latest/expected.json').read_text())
@@ -141,7 +210,8 @@ class RealReleases(unittest.TestCase):
             with self.subTest(name=name):
                 content = gzip.decompress((FX / 'html' / f'{name}.htm.gz').read_bytes())
                 document = split(set_name, ticker)
-                parsed = g.read_release(content, datetime.fromisoformat(document['accepted']))
+                parsed = g.read_release(content, datetime.fromisoformat(document['accepted']), ticker, g.fiscal_year_end(ticker),
+                                        fallback(set_name, ticker))
                 want = json.loads((FX / set_name / 'expected.json').read_text())[ticker]
                 self.assertEqual({'period': parsed['period'], 'facts': [[f[0], f[1], f[2]] for f in parsed['facts']]}, want)
                 self.assertEqual(parsed['method'], 'generic-sec-table')
