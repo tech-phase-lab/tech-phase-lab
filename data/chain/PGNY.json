@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "IVF",
+      "ticker": "IVF",
+      "name": "INVOファーティリティ",
+      "name_en": "INVO Fertility",
+      "sub": "不妊治療クリニック",
+      "sub_en": "Fertility clinics",
+      "sub_short": "医療",
+      "sub_short_en": "Clinics",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2026年1〜3月期に、ウィスコンシン州のクリニックがプログニーの提供者ネットワークに加わったと記載している",
+          "text_en": "States that its Wisconsin clinic joined the Progyny provider network in the first quarter of 2026",
+          "source": {
+            "label": "INVOの発表(2026年11月)",
+            "label_en": "INVO Fertility press release (November 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1417926/000149315226052109/ex99-1.htm",
+            "level": "official",
+            "date": "2026-11-16",
+            "quote": "Management believes that Wisconsin's entry into the Progyny network in the first quarter contributed to growth by expanding access for patients with Progyny coverage."
+          }
+        }
+      ]
     }
   ],
   "far": [],

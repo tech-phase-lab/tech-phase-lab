@@ -2,8 +2,8 @@
  "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
  "updated": "2026-11-29",
  "counts": {
-  "ready": 1446,
-  "ready_four": 10,
+  "ready": 1447,
+  "ready_four": 9,
   "below_five": 0,
   "skipped": 21,
   "not_attempted": 0
@@ -441,7 +441,7 @@
   "AEE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "ATEX",
@@ -479,7 +479,23 @@
      "label": "Ameren 8-K (May 2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "GOOGL",
+     "name": "Alphabet (Google)",
+     "type": "down",
+     "source": "https://www.ameren.com/resource-center/google",
+     "label": "Ameren announcement (May 2026)"
+    },
+    {
+     "id": "AMZN",
+     "name": "Amazon",
+     "type": "down",
+     "source": "https://www.ameren.com/resource-center/amazon",
+     "label": "Ameren announcement (June 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Google: planned data center customer (Ameren announcement, May 2026); Amazon: planned data center customer (Ameren announcement, June 2026)."
   },
   "AEHR": {
    "companies": 4,
@@ -2982,7 +2998,7 @@
   "BJ": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "COST",
@@ -3020,7 +3036,16 @@
      "label": "BJ's Wholesale Club 10-K (FY ended Jan 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "CRTO",
+     "name": "Criteo",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1576427/000157642725000102/exhibit991q22025.htm",
+     "label": "Criteo press release (July 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Criteo: retail media platform partner (Criteo press release, July 2025)."
   },
   "BJRI": {
    "status": "ready",
@@ -4772,7 +4797,7 @@
   "CMS": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "NEWCOVERT",
@@ -4810,7 +4835,17 @@
      "label": "CMS Energy 8-K (November 2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "SAP",
+     "name": "SAP",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1000184/000110465926049650/tm2612672d1_ex99-1.htm",
+     "label": "SAP press release (April 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added SAP: enterprise software supplier (SAP press release, April 2026)."
   },
   "CNC": {
    "companies": 8,
@@ -7272,7 +7307,7 @@
   "EQH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "AB",
@@ -7317,7 +7352,30 @@
      "label": "Equitable Holdings 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "CRBG",
+     "name": "Corebridge Financial",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+     "label": "Equitable Holdings 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "HIG",
+     "name": "The Hartford",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+     "label": "Equitable Holdings 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "RGA",
+     "name": "Reinsurance Group of America",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+     "label": "Equitable Holdings 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Corebridge Financial: merger agreement signed March 2026, pending (own 10-Q); The Hartford: bought its Employee Benefits business, October 2026 (own 10-Q); RGA: reinsured 75% of its in-force individual life block, July 2025 (own 10-Q)."
   },
   "EQIX": {
    "companies": 15,
@@ -8991,7 +9049,7 @@
   "GGG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 9,
    "added_2026_11_28": [
     {
      "id": "USB",
@@ -9043,17 +9101,16 @@
      "label": "Ingersoll Rand 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
    "added_2026_11_29": [
     {
-     "id": "VALCOMELTON",
-     "name": "Valco Melton",
-     "type": "tie",
-     "source": "https://www.sec.gov/Archives/edgar/data/42888/000004288826000145/ggg-20260925.htm",
-     "label": "Graco 10-Q (quarter ended September 2026)"
+     "id": "NDSN",
+     "name": "Nordson",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/42888/000119312526205255/d864524dex991.htm",
+     "label": "Graco investor presentation (May 2026)"
     }
    ],
-   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Valco Melton: acquired August 2026 (own 10-Q)."
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Nordson: named among select industry participants in its investor presentation (May 2026)."
   },
   "GIII": {
    "companies": 8,
@@ -10749,7 +10806,7 @@
   "IESC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "DBMGLOBAL",
@@ -10787,7 +10844,16 @@
      "label": "IES Holdings 10-K (FY ended Sep 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "GIFI",
+     "name": "Gulf Island Fabrication",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1031623/000114036125040961/ny20056788x1_ex99-1.htm",
+     "label": "Gulf Island Fabrication press release (November 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Gulf Island Fabrication: acquisition agreed November 2025 (joint press release)."
   },
   "IEX": {
    "status": "ready",
@@ -11588,7 +11654,7 @@
   "KMT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "TOOLPATH",
@@ -11633,7 +11699,17 @@
      "label": "Kennametal 8-K (June 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "HEXAGON",
+     "name": "Hexagon",
+     "type": "tie",
+     "source": "https://www.prnewswire.com/news-releases/kennametal-and-hexagon-to-jointly-deliver-faster-smarter-machining-302640464.html",
+     "label": "Kennametal press release (December 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Hexagon: CAM software integration partner (Kennametal press release, December 2025)."
   },
   "KMX": {
    "status": "ready",
@@ -12201,7 +12277,7 @@
   "LNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "WEC",
@@ -12260,7 +12336,16 @@
      "label": "Alliant Energy 8-K (March 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "QTS",
+     "name": "QTS Data Centers",
+     "type": "down",
+     "source": "https://qtsdatacenters.com/news/alliant-energy-qts-data-centers-to-enable-750mw-of-renewable-generation-in-wisconsin",
+     "label": "QTS and Alliant Energy joint announcement (October 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added QTS Data Centers: renewable energy credit buyer (joint announcement, October 2025)."
   },
   "LNTH": {
    "companies": 10,
@@ -12715,7 +12800,7 @@
   "LZB": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -12760,7 +12845,16 @@
      "label": "La-Z-Boy 10-K (FY ended Apr 2020)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "SYF",
+     "name": "Synchrony Financial",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1601712/000160171226000040/earningsrelease3q26.htm",
+     "label": "Synchrony press release (October 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Synchrony: consumer financing partner (Synchrony press release, October 2026)."
   },
   "MA": {
    "companies": 9,
@@ -13325,7 +13419,7 @@
   "MHO": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "PNC",
@@ -13370,7 +13464,17 @@
      "label": "M/I Homes 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "JHX",
+     "name": "James Hardie",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1159152/000115915225000004/ex992erq3fy25.htm",
+     "label": "James Hardie results release (February 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added James Hardie: exclusive siding and trim supplier (James Hardie release, February 2025)."
   },
   "MIDD": {
    "companies": 12,
@@ -13971,7 +14075,7 @@
   "MTH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "MFG",
@@ -14009,7 +14113,17 @@
      "label": "Meritage Homes 10-K (FY2015)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "JHX",
+     "name": "James Hardie",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1159152/000115915225000013/ex993erq4fy25.htm",
+     "label": "James Hardie results release (May 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added James Hardie: exclusive siding and trim supplier (James Hardie release, May 2025)."
   },
   "MTN": {
    "companies": 12,
@@ -15485,7 +15599,7 @@
   "OGE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "OKE",
@@ -15530,7 +15644,17 @@
      "label": "OGE Energy 8-K (June 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "GOOGL",
+     "name": "Alphabet (Google)",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1021635/000102163526000036/oge-20260930.htm",
+     "label": "OGE Energy 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Google: data center customer under a special contract (own 10-Q)."
   },
   "OGN": {
    "companies": 9,
@@ -15697,7 +15821,7 @@
   "OMCL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "VIZIENT",
@@ -15742,7 +15866,16 @@
      "label": "Omnicell 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "EVOK",
+     "name": "Evoke Pharma",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1403708/000119312525278809/evok-ex99_1.htm",
+     "label": "Evoke Pharma press release (November 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Evoke Pharma: pharmacy access relationship (Evoke press release, November 2025)."
   },
   "ON": {
    "companies": 13,
@@ -16350,7 +16483,7 @@
   "PGNY": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -16395,7 +16528,16 @@
      "label": "Progyny 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "IVF",
+     "name": "INVO Fertility",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1417926/000149315226052109/ex99-1.htm",
+     "label": "INVO Fertility press release (November 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added INVO Fertility: clinic joined the Progyny network (INVO press release, November 2026)."
   },
   "PGR": {
    "companies": 8,
@@ -16420,7 +16562,7 @@
   "PHM": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "CENTEX",
@@ -16458,7 +16600,17 @@
      "label": "PulteGroup 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "JOE",
+     "name": "The St. Joe Company",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/745308/000110465926051504/joe-20260429xex99d1.htm",
+     "label": "St. Joe press release (April 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added St. Joe: homesite supply contract (St. Joe press release, April 2026)."
   },
   "PI": {
    "companies": 6,
@@ -17948,7 +18100,7 @@
   "RRC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -17986,7 +18138,17 @@
      "label": "Range Resources agreement filed with its 8-K (October 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "LBRT",
+     "name": "Liberty Energy",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/315852/000095017025057068/rrc-ex99_1.htm",
+     "label": "Range Resources press release (April 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Liberty Energy: gas supply collaboration for a Pennsylvania power plant (Range press release, April 2025)."
   },
   "RRX": {
    "companies": 5,
@@ -21705,7 +21867,7 @@
   "UTL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "AVANGRID",
@@ -21750,7 +21912,23 @@
      "label": "Unitil 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "BANGORGAS",
+     "name": "Bangor Natural Gas",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/755001/000075500126000038/utl-20260930.htm",
+     "label": "Unitil 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "MAINENATGAS",
+     "name": "Maine Natural Gas",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/755001/000075500126000038/utl-20260930.htm",
+     "label": "Unitil 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Bangor Natural Gas: acquired January 2025 (own 10-Q); Maine Natural Gas: acquired October 2025 (own 10-Q)."
   },
   "UTZ": {
    "companies": 8,
@@ -22501,7 +22679,7 @@
   "WEN": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "TRIAN",
@@ -22546,7 +22724,17 @@
      "label": "The Wendy's Company 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "YOURFOOD",
+     "name": "Your Food S.R.L.",
+     "type": "down",
+     "source": "https://www.wendys.com/blog/wendys-announces-new-development-agreements-190-new-restaurants",
+     "label": "Wendy's press release (July 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Your Food: exclusive Italian franchisee (Wendy's press release, July 2025)."
   },
   "WERN": {
    "companies": 6,
@@ -22682,10 +22870,9 @@
    ]
   },
   "WING": {
-   "status": "ready_four",
+   "status": "ready",
    "in_universe": true,
-   "companies": 4,
-   "upgrade_target": 5,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "MS",
@@ -22716,7 +22903,17 @@
      "label": "Wingstop 10-K (FY2016)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "DASH",
+     "name": "DoorDash",
+     "type": "tie",
+     "source": "https://about.doordash.com/en-us/news/doordash-wingstop-partnership-renewal",
+     "label": "DoorDash announcement (November 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added DoorDash: delivery partner, renewed November 2025 (DoorDash announcement)."
   },
   "WK": {
    "companies": 5,
@@ -23489,7 +23686,7 @@
   "ZWS": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "RRX",
@@ -23529,18 +23726,17 @@
    ],
    "added_2026_11_29": [
     {
-     "id": "MAS",
-     "name": "Masco",
-     "type": "rival",
-     "source": "https://www.sec.gov/Archives/edgar/data/62996/000006299626000005/mas-20251231.htm",
-     "label": "Masco 10-K (FY2025)"
+     "id": "INTELLIHOT",
+     "name": "Intellihot",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1439288/000162828026067577/zws-20260930.htm",
+     "label": "Zurn Elkay 10-Q (quarter ended September 2026)"
     }
    ],
    "removed_2026_11_29": [
     "The Falk Corporation (Gear maker bought in 2005 (by the then Rexnord))"
    ],
-   "review_2026_11_29": "Removed Falk (bought by the then Rexnord in 2005; it left with the Process & Motion Control business that Regal Rexnord took over in 2021, so it is no longer related to Zurn Elkay). Added Masco, which names Zurn Elkay among its plumbing competitors (10-K FY2025).",
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Intellihot: acquired July 2026 (own 10-Q)."
   }
  }
 }

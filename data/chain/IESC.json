@@ -146,6 +146,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "GIFI",
+      "ticker": "GIFI",
+      "name": "ガルフ・アイランド・ファブリケーション",
+      "name_en": "Gulf Island Fabrication",
+      "sub": "鋼構造物の製作",
+      "sub_en": "Steel fabrication",
+      "sub_short": "製作",
+      "sub_short_en": "Fab",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年11月に買収で合意した",
+          "text_en": "Agreed to be acquired by IES in November 2025",
+          "source": {
+            "label": "ガルフ・アイランドの発表(2025年11月)",
+            "label_en": "Gulf Island Fabrication press release (November 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1031623/000114036125040961/ny20056788x1_ex99-1.htm",
+            "level": "official",
+            "date": "2025-11-07",
+            "quote": "IES Holdings to Acquire Gulf Island Fabrication Transaction expands IES's fabrication footprint and adds services capabilities"
+          }
+        }
+      ]
     }
   ],
   "far": [],

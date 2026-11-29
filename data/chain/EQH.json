@@ -172,6 +172,84 @@
           }
         }
       ]
+    },
+    {
+      "id": "CRBG",
+      "ticker": "CRBG",
+      "name": "コアブリッジ・ファイナンシャル",
+      "name_en": "Corebridge Financial",
+      "sub": "生命保険・年金",
+      "sub_en": "Life insurance & annuities",
+      "sub_short": "保険",
+      "sub_short_en": "Insurance",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年3月に合併契約を結んだ(手続き中)",
+          "text_en": "Signed a merger agreement in March 2026 (pending)",
+          "source": {
+            "label": "エクイタブル 10-Q(2026年9月期)",
+            "label_en": "Equitable Holdings 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "Corebridge Merger On March 26, 2026, the Company entered into an Agreement and Plan of Merger (the \"Merger Agreement\"), by and among Holdings, Corebridge Financial, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "HIG",
+      "ticker": "HIG",
+      "name": "ハートフォード",
+      "name_en": "The Hartford",
+      "sub": "損害保険・団体保険",
+      "sub_en": "P&C and group benefits insurance",
+      "sub_short": "保険",
+      "sub_short_en": "Insurance",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年10月、団体保険(従業員福利)事業を売却した相手",
+          "text_en": "Bought its Employee Benefits business in October 2026",
+          "source": {
+            "label": "エクイタブル 10-Q(2026年9月期)",
+            "label_en": "Equitable Holdings 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "Sale of Employee Benefits business On October 13, 2026, Equitable completed the sale of its Employee Benefits business to The Hartford."
+          }
+        }
+      ]
+    },
+    {
+      "id": "RGA",
+      "ticker": "RGA",
+      "name": "リインシュアランス・グループ・オブ・アメリカ",
+      "name_en": "Reinsurance Group of America",
+      "sub": "生命再保険",
+      "sub_en": "Life reinsurance",
+      "sub_short": "再保険",
+      "sub_short_en": "Reins",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2025年7月、個人生命保険の保有契約の75%を出再した再保険の相手(AllianceBernsteinが資産運用も受託)",
+          "text_en": "Reinsurer to which it ceded a 75% quota share of its in-force individual life block in July 2025 (AllianceBernstein also manages related assets)",
+          "source": {
+            "label": "エクイタブル 10-Q(2026年9月期)",
+            "label_en": "Equitable Holdings 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000060/eqh-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "At the closing of the transaction, (i) each of Equitable Financial and Equitable America entered into a separate coinsurance and modified coinsurance agreement with RGA and (ii) Equitable Financial L&A entered into a coinsurance agreement with RGA"
+          }
+        }
+      ]
     }
   ],
   "far": [],

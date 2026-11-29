@@ -13,6 +13,10 @@
     {
       "ja": "提携・出資・買収",
       "en": "Partners, stakes & deals"
+    },
+    {
+      "ja": "顧客",
+      "en": "Customers"
     }
   ],
   "rivals": [],
@@ -221,6 +225,32 @@
             "level": "official",
             "date": "2026-03-19",
             "quote": "LLC, JPMorgan Chase Bank, National Association, KeyBanc Capital Markets Inc., Mizuho Markets Americas LLC, MUFG Securities EMEA plc, The Toronto-Dominion Bank and Wells Fargo Bank, National Association, as forward purchasers (collectively, the \"Forward Purchasers\" and each, a \"Forward Purchaser\")."
+          }
+        }
+      ]
+    },
+    {
+      "id": "QTS",
+      "ticker": "QTS",
+      "name": "QTSデータセンターズ",
+      "name_en": "QTS Data Centers",
+      "sub": "データセンター(非上場)",
+      "sub_en": "Data centers (private)",
+      "sub_short": "DC",
+      "sub_short_en": "DC",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2025年10月、ウィスコンシン州の再生可能エネルギー(約750MW)の環境価値を買い取る基本合意を結んだ",
+          "text_en": "Agreement in principle (October 2025) to buy renewable energy credits from about 750 MW of new Alliant Energy renewables in Wisconsin",
+          "source": {
+            "label": "QTSとアライアントの共同発表(2025年10月)",
+            "label_en": "QTS and Alliant Energy joint announcement (October 2025)",
+            "url": "https://qtsdatacenters.com/news/alliant-energy-qts-data-centers-to-enable-750mw-of-renewable-generation-in-wisconsin",
+            "level": "official",
+            "date": "2025-10-30",
+            "quote": "Alliant Energy and QTS Data Centers (\"QTS\") announced an agreement in principle to enable renewable energy resources across Wisconsin, lowering the cost for Alliant Energy's planned renewable facilities."
           }
         }
       ]
