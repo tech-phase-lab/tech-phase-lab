@@ -1982,7 +1982,7 @@ class AutomaticMonitor:
         except OSError:
             return None
 
-    def weekly_auto_draft(self, force=False):
+    def weekly_auto_draft(self, force=False, confirmed=False):
         """Saturday's weekly draft (or the owner's "make one now"). The model call is slow, so it runs on its own thread and the loop goes on."""
         if not force:
             try:
@@ -2000,7 +2000,7 @@ class AutomaticMonitor:
             except Exception:
                 news = []
             if force:
-                weekly_generator.generate_now(self.db_path, time.time(), news)
+                weekly_generator.generate_now(self.db_path, time.time(), news, confirmed=confirmed)
             else:
                 weekly_generator.run_if_due(self.db_path, time.time(), news)
         threading.Thread(target=work, name="weekly-auto-draft", daemon=True).start()
@@ -4713,16 +4713,33 @@ class Handler(BaseHTTPRequestHandler):
             if not weekly_generator.configuration():
                 self.send_json(503, {"ok": False, "error": "weekly-not-configured"})
                 return
-            started = self.app.weekly_auto_draft(force=True)
+            # Owner, Nov 29: a draft made again for a week that already has one must not appear silently. The first press is answered with
+            # what exists for that issue date; the owner's screen shows it and asks, and only a confirmed press makes another draft (a new
+            # one: nothing existing is changed).
+            try:
+                payload = self.read_json(4 * 1024)
+                with weekly_issues.connect(self.app.db_path) as db:
+                    day, found = weekly_generator.existing(db, time.time())
+            except ValueError as exc:
+                self.send_json(400, {"ok": False, "error": str(exc)})
+                return
+            except Exception:
+                self.send_json(503, {"ok": False, "error": "weekly-unavailable"})
+                return
+            confirmed = isinstance(payload, dict) and payload.get("confirm") is True
+            if found and not confirmed:
+                self.send_json(409, {"ok": False, "error": "weekly-exists", "date": day, "existing": found})
+                return
+            started = self.app.weekly_auto_draft(force=True, confirmed=confirmed)
             self.send_json(202 if started else 409, {"ok": started, "error": None if started else "weekly-already-running"})
             return
-        if path in {"/admin/weekly/draft", "/admin/weekly/publish", "/admin/weekly/delete", "/admin/weekly/settings"}:
+        if path in {"/admin/weekly/draft", "/admin/weekly/publish", "/admin/weekly/delete", "/admin/weekly/settings", "/admin/weekly/restore"}:
             if not self.editor_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
                 payload = self.read_json(256 * 1024)
-                action = {"/admin/weekly/draft": weekly_issues.save_draft, "/admin/weekly/publish": weekly_issues.publish, "/admin/weekly/delete": weekly_issues.delete, "/admin/weekly/settings": weekly_issues.save_settings}[path]
+                action = {"/admin/weekly/draft": weekly_issues.save_draft, "/admin/weekly/publish": weekly_issues.publish, "/admin/weekly/delete": weekly_issues.delete, "/admin/weekly/settings": weekly_issues.save_settings, "/admin/weekly/restore": weekly_issues.restore}[path]
                 with weekly_issues.connect(self.app.db_path) as db:
                     result = action(db, payload)
                 self.send_json(200, {"ok": True, **result})
