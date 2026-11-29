@@ -84,8 +84,8 @@ export function valueFigureText(v: ValueFigure, lang: "ja" | "en"): string {
 }
 
 type Item = NonNullable<Financials["preparedAnalysis"]>["items"][number];
-/** The valuation point in the strengths and weaknesses: 7 or more a strength, 3 or less a weakness (as before), in the line's own words.
- *  It does not depend on the latest quarter, so a company without one (no revenue yet) still shows it. */
+/** The valuation as a point in the line's own words: 7 or more a strength, 3 or less a weakness. Since Nov 29 (owner: the 長所・短所 never
+ *  talk about the share price) it is not listed on a card or in the detail panel (listedTraits drops it); kept for reference only. */
 export function valueCheckItem(v: ValueFigure | null | undefined): Item | null {
   if (!v) return null;
   const value = valueFigureScore(v);
@@ -95,16 +95,14 @@ export function valueCheckItem(v: ValueFigure | null | undefined): Item | null {
 }
 
 type Snapshot = { values?: Record<string, ValueFigure> } | null | undefined;
-/** Each company's figure from Treasure Hunt's list (null: 未取得), and its valuation point in the strengths and weaknesses (7 or more a
- *  strength, 3 or less a weakness, as before) in the same words. Any valuation point made from the old fixed scale is removed. */
+/** Each company's figure from Treasure Hunt's list (null: 未取得). The valuation is a score only: it is never a strength or weakness (owner,
+ *  Nov 29: the 長所・短所 never talk about the share price), so any valuation point a saved analysis still holds is removed. */
 export function applyValueCheck<T extends Financials & { ticker: string }>(companies: T[], snapshot: Snapshot, now = Date.now()): T[] {
   return companies.map(c => {
     if (c.referenceEvaluation) return c;
     const found = snapshot?.values?.[c.ticker] ?? null;
     const valueCheck = found && valueFigureCurrent(found, now) ? found : null;
     const prepared = c.preparedAnalysis ? { ...c.preparedAnalysis, items: c.preparedAnalysis.items.filter(item => item.id !== "valuation") } : c.preparedAnalysis;
-    const item = valueCheckItem(valueCheck);
-    if (prepared && item) prepared.items.push(item);
     return { ...c, valueCheck, preparedAnalysis: prepared };
   });
 }

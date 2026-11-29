@@ -117,7 +117,7 @@ export function twelveExtraFactors(e:TwelveFactorEvidence,now=Date.now()) {
 }
 export function twelveFactorMetric(e:TwelveFactorEvidence,id:string,lang:"ja"|"en",now=Date.now()):string|null {
   const scores=twelveExtraFactors(e,now),ja=lang==="ja";
-  if(id==="financial" && scores.financial!==null)return e.statistics!.currentRatio!==null ? `${ja?"流動比率":"Current ratio"} ${e.statistics!.currentRatio!.toFixed(2)}×`
+  if(id==="financial" && scores.financial!==null)return e.statistics!.currentRatio!==null ? `${ja?"流動比率":"Current ratio"} ${e.statistics!.currentRatio!.toFixed(2)}${ja?"倍":"×"}`
     : e.statistics!.totalDebt===0 ? (ja?"借入なし":"No borrowings") : `${ja?"現金÷有利子負債":"Cash ÷ debt"} ${(e.statistics!.totalCash!/e.statistics!.totalDebt!).toFixed(2)}${ja?"倍":"×"}`;
   if(id==="stability" && scores.stability!==null)return e.marginPeriod==="annual" ? ALTERNATIVE_LABELS.annualStability(e.margins.filter(m=>m.value>0).length, e.marginBasis==="pretax")[lang] : `${ja?(e.marginBasis==="pretax"?"税引前黒字":"営業黒字"):(e.marginBasis==="pretax"?"Pre-tax profitable":"Profitable")} ${e.margins.filter(m=>m.value>0).length}/4${ja?"四半期":" quarters"}`;
   if(id==="momentum" && scores.momentum!==null){const n=e.momentum!.changePct;return `${ja?"約3か月":"~3 months"} ${n>0?"+":""}${n.toFixed(1)}%`;}

@@ -139,7 +139,8 @@ test("a company with no revenue yet: financial strength from its latest balance 
   assert.deepEqual(v.valuation, { value: 8.2, ja: "純資産倍率（PBR）が5年平均より32%安い", en: "P/B 32% below its 5-year average" });
   assert.equal(comparisonAvailability(xbio, "ja", now), "売上がまだ無い会社です。資金の持ち期間・赤字の推移・株数の増加で比べます。売上が無いため利益率は出しません。");
   assert.ok(xbio.preparedAnalysis.items.some(i => i.id === "financial" && i.kind === "strength"));
-  assert.ok(xbio.preparedAnalysis.items.some(i => i.id === "valuation" && i.short.ja === "PBRが5年平均より32%安い"));
+  // The P/B valuation is a score and a snapshot line only, never a strength (owner, Nov 29: no share-price talk in the strengths/weaknesses).
+  assert.ok(!xbio.preparedAnalysis.items.some(i => i.id === "valuation"));
   const verdict = overallComparison([nvda, xbio], "ja", now);
   assert.doesNotMatch(verdict.title, /揃っていません/);
   assert.match(verdict.description, /^売上がまだ無い会社を含みます。/);

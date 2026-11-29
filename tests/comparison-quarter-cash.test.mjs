@@ -108,8 +108,9 @@ test("valuation: Treasure Hunt's figure for each company whatever its forward P/
   const mixed = applyValueCheck([company("A", 20, 4), company("B", null, 8)], { values }, NOW);
   assert.deepEqual(mixed.map(valuation), [7, 3]);
   assert.ok(!mixed[0].preparedAnalysis.items.some(i => i.short.ja.includes("予想PER")));   // the old fixed-scale bullet is gone
-  assert.deepEqual(mixed[0].preparedAnalysis.items.filter(i => i.id === "valuation").map(i => [i.kind, i.short.ja]), [["strength", "5年平均より20%安い"]]);
-  assert.deepEqual(mixed[1].preparedAnalysis.items.filter(i => i.id === "valuation").map(i => [i.kind, i.short.en]), [["weakness", "20% above its 5-year average"]]);
+  // The valuation is a score only (owner, Nov 29: the strengths and weaknesses never talk about the share price): no bullet is added.
+  assert.ok(mixed.every(c => !c.preparedAnalysis.items.some(i => i.id === "valuation")));
+  assert.equal(mixed[0].valueCheck.score, 20);
   const missing = applyValueCheck([company("A", 20, 4), company("C", 30, 8)], { values }, NOW);
   assert.deepEqual(missing.map(valuation), [7, null]);              // outside the list: 未取得, never zero
   const verdict = overallComparison(missing, "ja", NOW);
