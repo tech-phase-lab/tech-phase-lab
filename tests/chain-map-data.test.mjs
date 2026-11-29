@@ -309,11 +309,22 @@ test('every published map has at least four quoted companies and its build-log s
     const count = chain.chainDataFor(ticker).companies.length;
     if (entry.status === 'ready') assert.ok(count >= 5, `${ticker} ready with ${count}`);
     else if (entry.status === 'ready_four') { assert.equal(count, 4, ticker); assert.equal(entry.upgrade_target, 5, ticker); }
-    else assert.equal(entry.status, 'below_five', ticker);
-    if (entry.status !== 'below_five') assert.equal(entry.companies, count, ticker);
+    else assert.fail(`${ticker} is published with status ${entry.status}`);
+    assert.equal(entry.companies, count, ticker);
   }
+  for (const ticker of ALL) assert.ok(log.tickers[ticker], `${ticker} has a map but no build-log entry`);
   const counts = {};
   for (const entry of Object.values(log.tickers)) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
   for (const [status, count] of Object.entries(log.counts)) assert.equal(counts[status] ?? 0, count, status);
   assert.ok(Object.values(log.tickers).some(entry => entry.status === 'ready_four'));
+});
+
+// HQ found AEHR (1), ALKT (2), ROL (3) and WK (2) served on production with fewer than four companies (Nov 29).
+// Every map file must have four or more companies, and the server refuses to serve a smaller one.
+test('no map with fewer than four companies is published or served', () => {
+  const small = ALL.filter(ticker => JSON.parse(readFileSync(new URL(`../data/chain/${ticker}.json`, import.meta.url), 'utf8')).companies.length < chain.CHAIN_MIN_COMPANIES);
+  assert.deepEqual(small, []);
+  assert.equal(chain.CHAIN_MIN_COMPANIES, 4);
+  assert.deepEqual(chain.chainTickers(), ALL);
+  for (const ticker of ['AEHR', 'ALKT', 'ROL', 'WK']) assert.ok(chain.chainDataFor(ticker).companies.length >= 4, ticker);
 });
