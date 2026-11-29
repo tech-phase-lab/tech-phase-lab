@@ -136,3 +136,18 @@ test("the valuation's own wording is unchanged where it is shown (the snapshot l
   assert.equal(valueFigureText(figure(61), "ja"), "5年平均より61%安い");
   assert.equal(valueFigureText(figure(-45), "en"), "45% above its 5-year average");
 });
+
+test("HQ, Nov 29: a line filed twice in one report, once rounded (Citigroup's total assets), is one figure; the segment note's capital spending is the last capex line (Valero)", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const usd = rows => ({ units: { USD: rows } });
+  const at = (end, val, start, accn = "0000831001-26-000056", filed = "2026-11-05") => ({ ...(start ? { start } : {}), end, val, accn, filed, form: "10-Q" });
+  const q = val => usd([at("2026-09-30", val, "2026-07-01"), at("2025-09-30", val * 0.9, "2025-07-01", "0000831001-25-000154", "2025-11-06")]);
+  const facts = { Revenues: q(20e9), OperatingIncomeLoss: q(5e9), NetCashProvidedByUsedInOperatingActivities: q(4e9), CashAndCashEquivalentsAtCarryingValue: usd([at("2026-09-30", 300e9)]),
+    StockholdersEquity: usd([at("2026-09-30", 209409e6)]), Assets: usd([at("2026-09-30", 2941271e6), at("2026-09-30", 2941e9)]), LongTermDebt: usd([at("2026-09-30", 300e9)]) };
+  const citi = extractFinancials("C", "831001", { cik: 831001, facts: { "us-gaap": facts } }, now, undefined, undefined, undefined, "6021");
+  assert.equal(citi.balance.assets.value, 2941271e6);
+  const clash = extractFinancials("C", "831001", { cik: 831001, facts: { "us-gaap": { ...facts, Assets: usd([at("2026-09-30", 2941271e6), at("2026-09-30", 2500000e6)]) } } }, now, undefined, undefined, undefined, "6021");
+  assert.equal(clash.balance.assets, null, "two different figures stay unreadable");
+  const valero = extractFinancials("VLO", "1035002", { cik: 1035002, facts: { "us-gaap": { ...facts, SegmentExpenditureAdditionToLongLivedAssets: q(432e6) } } }, now);
+  assert.equal(valero.quarterFcfMargin.toFixed(2), "17.84", "operating cash flow less the segment note's capital spending, over revenue");
+});
