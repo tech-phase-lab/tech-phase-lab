@@ -2,10 +2,10 @@
  "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
  "updated": "2026-11-29",
  "counts": {
-  "ready": 1454,
-  "ready_four": 12,
+  "ready": 1445,
+  "ready_four": 11,
   "below_five": 0,
-  "skipped": 11,
+  "skipped": 21,
   "not_attempted": 0
  },
  "tickers": {
@@ -1123,7 +1123,52 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1832466/000119312521100476/d292883dex11.htm",
      "label": "Alignment Healthcare agreement filed with its 8-K (March 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "UNH",
+     "name": "UnitedHealth Group",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "CVS",
+     "name": "CVS Health",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "HUM",
+     "name": "Humana",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "CI",
+     "name": "Cigna Group",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "PET",
+     "name": "Wag! Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1842356/000162828023004294/pet-q42022earningsrelease.htm",
+     "label": "Wag! Group 8-K earnings release (February 2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Oxford Finance (Administrative agent of its 2022 term loan)",
+    "Wells Fargo (Joint lead arranger of its 2026 credit facility)",
+    "U.S. Bancorp (Joint lead arranger of its 2026 credit facility)",
+    "Goldman Sachs (Lead underwriter of its 2021 IPO)",
+    "Morgan Stanley (Lead underwriter of its 2021 IPO)"
+   ],
+   "review_2026_11_29": "Map was only lenders and IPO underwriters. Replaced with the four national insurers its own 10-K names as competitors and the Wag! partnership; the 2026 credit facility agent (Citibank) is kept alongside."
   },
   "ALK": {
    "companies": 9,
@@ -2879,10 +2924,9 @@
    ]
   },
   "BJRI": {
-   "status": "ready_four",
+   "status": "ready",
    "in_universe": true,
-   "companies": 4,
-   "upgrade_target": 5,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -2912,7 +2956,43 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1013488/000117184325007384/f8k_111725.htm",
      "label": "BJ's Restaurants 8-K (November 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "CHUYS",
+     "name": "Chuy's Holdings",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1524931/000152493124000008/chuy-20231231.htm",
+     "label": "Chuy's Holdings 10-K (FY2023)"
+    },
+    {
+     "id": "SPG",
+     "name": "Simon Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
+     "label": "Simon Property Group 10-K (FY2025)"
+    },
+    {
+     "id": "FCPT",
+     "name": "Four Corners Property Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+     "label": "Four Corners Property Trust 10-K (FY2023)"
+    },
+    {
+     "id": "SRG",
+     "name": "Seritage Growth Properties",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1628063/000095017024039550/srg-20231231.htm",
+     "label": "Seritage Growth Properties 10-K (FY2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "JPMorgan Chase (Letter of credit issuer under its credit agreement)",
+    "T. Rowe Price (Bought shares in its 2020 private placement through funds it advises)",
+    "Act III Holdings (2020 investor and party to a cooperation agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders and investors. Replaced with a competitor that names BJ's (Chuy's 10-K) and three landlords that list BJ's restaurants as tenants (Simon, Four Corners, Seritage); the credit agreement agent (Bank of America) is kept alongside."
   },
   "BKE": {
    "status": "ready",
@@ -3175,7 +3255,7 @@
   "BOH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -3219,7 +3299,53 @@
      "source": "https://www.sec.gov/Archives/edgar/data/46195/000119312521186851/d127501dex11.htm",
      "label": "Bank of Hawaii agreement filed with its 8-K (June 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "ALK",
+     "name": "Alaska Air Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/766421/000076642125000009/alk-20241231.htm",
+     "label": "Alaska Air Group 10-K (FY2024)"
+    },
+    {
+     "id": "MATX",
+     "name": "Matson",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/3453/000155837025009928/matx-20250630xex10d3.htm",
+     "label": "Matson agreement filed with its 10-Q (June 2025 quarter)"
+    },
+    {
+     "id": "ALEX",
+     "name": "Alexander & Baldwin",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1545654/000154565425000038/firstamendmenttofourthar.htm",
+     "label": "Alexander & Baldwin agreement filed with its 8-K (November 2025)"
+    },
+    {
+     "id": "HAWAIIANELEC",
+     "name": "Hawaiian Electric Industries",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/354707/000035470725000044/exhibit101heiagreement.htm",
+     "label": "Hawaiian Electric agreement filed with its 8-K (September 2025)"
+    },
+    {
+     "id": "PARR",
+     "name": "Par Pacific",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/821483/000119312526224142/d176382dex101.htm",
+     "label": "Par Pacific agreement filed with its 8-K (May 2026)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Bank of America (Lead underwriter of its 2024 preferred stock offering)",
+    "JPMorgan Chase (Lead underwriter of its 2024 preferred stock offering)",
+    "Keefe, Bruyette & Woods (Lead underwriter of its 2024 preferred stock offering)",
+    "Wells Fargo (Lead underwriter of its 2024 preferred stock offering)",
+    "Goldman Sachs (Lead underwriter of its 2021 preferred stock offering)",
+    "UBS (Lead underwriter of its 2021 preferred stock offering)"
+   ],
+   "review_2026_11_29": "Bank map was only underwriters of its own preferred stock. Replaced with borrowers whose credit agreements name Bank of Hawaii as a lender (Matson, Alexander & Baldwin, Hawaiian Electric, Par Pacific) and the Hawaiian Airlines card partnership (Alaska Air 10-K)."
   },
   "BOOT": {
    "status": "ready",
@@ -4014,7 +4140,7 @@
   "CDP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "PNC",
@@ -4051,7 +4177,58 @@
      "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
      "label": "COPT Defense Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "GD",
+     "name": "General Dynamics",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "PERATON",
+     "name": "Peraton",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "BA",
+     "name": "The Boeing Company",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "NOC",
+     "name": "Northrop Grumman",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "CACI",
+     "name": "CACI International",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "BAH",
+     "name": "Booz Allen Hamilton",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "M&T Bank (A lender under its credit agreement)",
+    "KeyCorp (A lender under its credit agreement)",
+    "TD Bank (A lender under its credit agreement)",
+    "JPMorgan Chase (A lender under its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with six of the 20 largest tenants named in its own 10-K (FY2025); one lender (PNC) is kept alongside."
   },
   "CDW": {
    "companies": 10,
@@ -4725,9 +4902,8 @@
    "in_universe": true
   },
   "CPT": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "TRSTEXAS",
@@ -4785,6 +4961,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/906345/000119312526115667/d900833d8k.htm",
      "label": "Camden Property Trust 8-K (March 2026)"
     }
+   ],
+   "reason": "Only lenders on the map; fewer than four business relationships could be verified (Summit Properties 2005 and Paragon Group 1997 acquisitions, Teacher Retirement System of Texas fund interests). Own 10-K names no tenants or competitors; other filers name it only in peer groups or the RealPage antitrust suits.",
+   "unpublished_2026_11_29": "Only lenders on the map; fewer than four business relationships could be verified (Summit Properties 2005 and Paragon Group 1997 acquisitions, Teacher Retirement System of Texas fund interests). Own 10-K names no tenants or competitors; other filers name it only in peer groups or the RealPage antitrust suits.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (acquisitions, joint ventures, competition)",
+    "EDGAR full-text search for 'Camden Property Trust' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "CQP": {
@@ -5589,7 +5771,44 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
      "label": "Easterly Government Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "YORKSPACE",
+     "name": "York Space Systems",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "NOC",
+     "name": "Northrop Grumman",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "CVS",
+     "name": "CVS Health",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "J",
+     "name": "Jacobs Solutions",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Citigroup (Administrative agent on its credit agreement)",
+    "Wells Fargo (A lender under its credit agreement)",
+    "Truist Financial (A lender under its credit agreement)",
+    "U.S. Bancorp (A lender under its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with four private-sector tenants named in its own 10-K (FY2025); the administrative agent (PNC) is kept alongside."
   },
   "DECK": {
    "companies": 5,
@@ -6599,9 +6818,8 @@
    "in_universe": true
   },
   "ELS": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -6638,6 +6856,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/895417/000089541721000027/thirdarcreditagreement.htm",
      "label": "Equity LifeStyle Properties agreement filed with its 8-K (April 2021)"
     }
+   ],
+   "reason": "Only lenders on the map; no business counterparty is named in its own 10-K (properties and own brands only), and other filers name it only in peer groups or index lists.",
+   "unpublished_2026_11_29": "Only lenders on the map; no business counterparty is named in its own 10-K (properties and own brands only), and other filers name it only in peer groups or index lists.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (joint ventures, competition, suppliers)",
+    "EDGAR full-text search for 'Equity LifeStyle' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "ELV": {
@@ -8743,9 +8967,8 @@
    "in_universe": false
   },
   "GRBK": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "FLG",
@@ -8782,6 +9005,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1373670/000162828026011798/grbk-20251231.htm",
      "label": "Green Brick Partners 10-K (FY2025)"
     }
+   ],
+   "reason": "Homebuilder map was lenders, an underwriter and a shareholder; one business relationship verified (Challenger Homes stake sold in 2024). Own 10-K names no competitors, suppliers or land sellers; other filers name it only in peer groups or biographies.",
+   "unpublished_2026_11_29": "Homebuilder map was lenders, an underwriter and a shareholder; one business relationship verified (Challenger Homes stake sold in 2024). Own 10-K names no competitors, suppliers or land sellers; other filers name it only in peer groups or biographies.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Green Brick' 2024-2026"
    ]
   },
   "GRMN": {
@@ -9346,9 +9575,8 @@
    "in_universe": true
   },
   "HLNE": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -9385,6 +9613,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1433642/000143364226000019/hlne-20260331.htm",
      "label": "Hamilton Lane 10-K (FY ended Mar 2026)"
     }
+   ],
+   "reason": "Asset manager map was lenders and underwriters plus one investment agreement; three business relationships verified (PennantPark joint venture, Securitize tokenized-fund partnership, Russell Investments 2021 agreement), short of four.",
+   "unpublished_2026_11_29": "Asset manager map was lenders and underwriters plus one investment agreement; three business relationships verified (PennantPark joint venture, Securitize tokenized-fund partnership, Russell Investments 2021 agreement), short of four.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2026 (competition)",
+    "EDGAR full-text search for 'Hamilton Lane' 2023-2026"
    ]
   },
   "HLT": {
@@ -11411,9 +11645,8 @@
    "in_universe": true
   },
   "LGIH": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -11450,6 +11683,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1580670/000119312513445639/d631162dex21.htm",
      "label": "LGI Homes agreement filed with its 8-K (November 2013)"
     }
+   ],
+   "reason": "Only lenders and sales agents beside one 2013 joint venture; two business relationships verified (loanDepot mortgage joint venture, GTIS 2013). Own 10-K does not name wholesale buyers, suppliers or competitors.",
+   "unpublished_2026_11_29": "Only lenders and sales agents beside one 2013 joint venture; two business relationships verified (loanDepot mortgage joint venture, GTIS 2013). Own 10-K does not name wholesale buyers, suppliers or competitors.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (joint ventures, wholesale business, competition)",
+    "EDGAR full-text search for 'LGI Homes' 2023-2026: peer groups, bond holdings, the loanDepot joint venture"
    ]
   },
   "LGND": {
@@ -12128,9 +12367,8 @@
    "in_universe": true
   },
   "MAA": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "KEY",
@@ -12167,6 +12405,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/912595/000119312526282807/maa-20260622.htm",
      "label": "Mid-America Apartment Communities 8-K (June 2026)"
     }
+   ],
+   "reason": "Only lenders on the map; one business relationship verified (2016 Post Properties merger). Own 10-K names no tenants, suppliers or competitors; other filers name it only in peer groups or as a co-defendant in the RealPage antitrust suits.",
+   "unpublished_2026_11_29": "Only lenders on the map; one business relationship verified (2016 Post Properties merger). Own 10-K names no tenants, suppliers or competitors; other filers name it only in peer groups or as a co-defendant in the RealPage antitrust suits.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Mid-America Apartment' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "MAC": {
@@ -12411,9 +12655,8 @@
    ]
   },
   "MCY": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -12450,6 +12693,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/64996/000119312526269392/d146636dex11.htm",
      "label": "Mercury General agreement filed with its 8-K (June 2026)"
     }
+   ],
+   "reason": "Insurer map was only lenders and an underwriter; own 10-K names competitors and reinsurers only by type, and no other filer names it in a business relationship.",
+   "unpublished_2026_11_29": "Insurer map was only lenders and an underwriter; own 10-K names competitors and reinsurers only by type, and no other filer names it in a business relationship.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (competition, reinsurance, distribution)",
+    "EDGAR full-text search for 'Mercury General' 2023-2026"
    ]
   },
   "MDB": {
@@ -14282,9 +14531,8 @@
    "in_universe": true
   },
   "NSSC": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "HSBC",
@@ -14321,6 +14569,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/69633/000110465920135267/tm2038152d2_ex1-1.htm",
      "label": "Napco agreement filed with its 8-K (December 2020)"
     }
+   ],
+   "reason": "Only its bank and secondary-offering underwriters on the map; two business relationships verified (Alarm.com and Ooma name Napco as a competitor). Own 10-K names no customers, suppliers or competitors.",
+   "unpublished_2026_11_29": "Only its bank and secondary-offering underwriters on the map; two business relationships verified (Alarm.com and Ooma name Napco as a competitor). Own 10-K names no customers, suppliers or competitors.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2026 and FY2025",
+    "EDGAR full-text search for 'Napco Security' 2023-2026: Alarm.com and Ooma competitor lists, peer groups"
    ]
   },
   "NTAP": {
@@ -14813,9 +15067,8 @@
    "in_universe": true
   },
   "OGS": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "BAC",
@@ -14852,6 +15105,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1587732/000119312526064564/d53514d8k.htm",
      "label": "ONE Gas 8-K (February 2026)"
     }
+   ],
+   "reason": "Only lenders and underwriters on the map; one business relationship verified (2014 separation from ONEOK). Own 10-K names no pipeline suppliers or competitors; other filers name it only in peer groups.",
+   "unpublished_2026_11_29": "Only lenders and underwriters on the map; one business relationship verified (2014 separation from ONEOK). Own 10-K names no pipeline suppliers or competitors; other filers name it only in peer groups.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (supply, transportation, competition)",
+    "EDGAR full-text search for 'ONE Gas' 2023-2026"
    ]
   },
   "OHI": {
@@ -15308,9 +15567,8 @@
    ]
   },
   "PBI": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -15354,6 +15612,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/78814/000114036123037055/brhc20056686_ex10-2.htm",
      "label": "Pitney Bowes agreement filed with its 8-K (July 2023)"
     }
+   ],
+   "reason": "Only lenders on the map; fewer than four business relationships verified (Global-E bought Borderfree from it in 2022; the 2018 Newgistics acquisition appears only in a biography). Own 10-K names no competitors or customers besides the USPS.",
+   "unpublished_2026_11_29": "Only lenders on the map; fewer than four business relationships verified (Global-E bought Borderfree from it in 2022; the 2018 Newgistics acquisition appears only in a biography). Own 10-K names no competitors or customers besides the USPS.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Pitney Bowes' 2023-2026"
    ]
   },
   "PBR": {
@@ -15870,7 +16134,7 @@
   "PLNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "MS",
@@ -15907,7 +16171,58 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
      "label": "Planet Fitness 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "REG",
+     "name": "Regency Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+     "label": "Regency Centers 10-K (FY2025)"
+    },
+    {
+     "id": "KIM",
+     "name": "Kimco Realty",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
+     "label": "Kimco Realty property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "BRX",
+     "name": "Brixmor Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+     "label": "Brixmor property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "FRT",
+     "name": "Federal Realty Investment Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+     "label": "Federal Realty 10-K (FY2025)"
+    },
+    {
+     "id": "SUNSHINEFIT",
+     "name": "Sunshine Fitness",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720724000020/plnt-20231231.htm",
+     "label": "Planet Fitness 10-K (FY2023)"
+    },
+    {
+     "id": "BRAVOFIT",
+     "name": "Bravo Fit Holdings",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
+     "label": "Planet Fitness 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "ING Capital (Administrative agent of its 2022 variable funding notes)",
+    "Guggenheim Securities (Representative of the initial purchasers of its securitized notes)",
+    "Citigroup (Counterparty to its 2025 accelerated share repurchase)",
+    "TSG Consumer Partners (Investor that bought in at the 2012 acquisition)"
+   ],
+   "review_2026_11_29": "Map was only lenders, note purchasers and an investor. Replaced with four shopping-center landlords that list Planet Fitness as a tenant, the Sunshine Fitness acquisition and the Bravo Fit stake; the securitization agent (Morgan Stanley) is kept alongside."
   },
   "PLTR": {
    "companies": 24,
@@ -16691,7 +17006,7 @@
   "RH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -16735,7 +17050,59 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1528849/000119312519162813/d753294dex1027.htm",
      "label": "RH agreement filed with its 10-K (FY ended Feb 2019)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "ARHS",
+     "name": "Arhaus",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1875444/000187544426000010/arhs-20251231.htm",
+     "label": "Arhaus 10-K (FY2025)"
+    },
+    {
+     "id": "REG",
+     "name": "Regency Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+     "label": "Regency Centers 10-K (FY2025)"
+    },
+    {
+     "id": "FRT",
+     "name": "Federal Realty Investment Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+     "label": "Federal Realty 10-K (FY2025)"
+    },
+    {
+     "id": "BRX",
+     "name": "Brixmor Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+     "label": "Brixmor property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "SITC",
+     "name": "SITE Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/894315/000119312526076905/sitc-20251231.htm",
+     "label": "SITE Centers 10-K (FY2025)"
+    },
+    {
+     "id": "FORMATIONS",
+     "name": "Formations / Dennis & Leen",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1528849/000110465926037992/rh-20260131x10k.htm",
+     "label": "RH 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "JPMorgan Chase (Joint lead arranger of its Term Loan B)",
+    "Wells Fargo (Joint lead arranger of its Term Loan B)",
+    "BMO Financial Group (Joint lead arranger of its Term Loan B)",
+    "U.S. Bancorp (Joint lead arranger of its Term Loan B)",
+    "BSP Agency (Benefit Street Partners) (Administrative agent of a 2019 credit agreement (Benefit Street Partners))"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with a competitor that names RH (Arhaus 10-K), four shopping-center landlords that list Restoration Hardware as a tenant and the 2025 Formations / Dennis & Leen acquisition; the Term Loan B agent (Bank of America) is kept alongside."
   },
   "RHI": {
    "companies": 5,
@@ -17566,7 +17933,7 @@
   "SCL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -17603,7 +17970,51 @@
      "source": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
      "label": "Stepan agreement filed with its 8-K (September 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MASURF",
+     "name": "Masurf (Musim Mas)",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000119312526074976/scl-20251231.htm",
+     "label": "Stepan 10-K (FY2025)"
+    },
+    {
+     "id": "INVISTA",
+     "name": "INVISTA",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "CLARIANT",
+     "name": "Clariant",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "LOGOS",
+     "name": "Logos Technologies",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "ORGN",
+     "name": "Origin Materials",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1802457/000180245724000019/orgn-20231231.htm",
+     "label": "Origin Materials 10-K (FY2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Bank of America (Syndication agent of its credit agreement)",
+    "Citigroup (Co-documentation agent of its credit agreement)",
+    "PNC Financial Services (Co-documentation agent of its credit agreement)",
+    "U.S. Bancorp (Co-documentation agent of its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with the 2025 Masurf sale and tolling agreement, acquisitions from INVISTA, Clariant and Logos Technologies (own 10-K FY2021) and Origin Materials (names Stepan as a customer/partner); the credit agreement agent (JPMorgan) is kept alongside."
   },
   "SCSC": {
    "companies": 13,
@@ -18999,7 +19410,7 @@
   "SXT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "PNC",
@@ -19043,7 +19454,45 @@
      "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036126026110/ef20076497_ex10-1.htm",
      "label": "Sensient agreement filed with its 8-K (June 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "TOMZ",
+     "name": "TOMI Environmental Solutions",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/314227/000165495426003091/tomz_10k.htm",
+     "label": "TOMI Environmental Solutions 10-K (FY2025)"
+    },
+    {
+     "id": "YSG",
+     "name": "Yatsen Holding",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1819580/000119312526192038/ysg-20251231.htm",
+     "label": "Yatsen Holding 20-F (FY2025)"
+    },
+    {
+     "id": "ENDEMIX",
+     "name": "Endemix",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036125005084/ef20039030_10k.htm",
+     "label": "Sensient 10-K (FY2024)"
+    },
+    {
+     "id": "MAZZA",
+     "name": "Mazza Innovation",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036125005084/ef20039030_10k.htm",
+     "label": "Sensient 10-K (FY2024)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "PNC Financial Services (Administrative agent of its credit agreement)",
+    "Wells Fargo (Co-documentation agent of its credit agreement)",
+    "ING Groep (Co-documentation agent of its credit agreement)",
+    "Bank of America (Joint lead arranger of its credit agreement (BofA Securities))",
+    "Compeer Financial (Joint lead arranger of its 2026 credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with a supplier (TOMI names Sensient as a customer), a customer (Yatsen names Sensient as a supply partner) and the Endemix and Mazza acquisitions; the 2026 credit agreement agent (CoBank) is kept alongside."
   },
   "SYF": {
    "companies": 10,
@@ -19692,7 +20141,7 @@
   "TRNO": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "KEY",
@@ -19729,7 +20178,58 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1476150/000119312526472600/d169713d8k.htm",
      "label": "Terreno 8-K (Nov 2026) 8-K (November 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "AMZN",
+     "name": "Amazon.com",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "FDX",
+     "name": "FedEx",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "DHR",
+     "name": "Danaher",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "HD",
+     "name": "The Home Depot",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "COST",
+     "name": "Costco Wholesale",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "LCID",
+     "name": "Lucid Group",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Goldman Sachs (Co-representative of the underwriters of its 2024 share offering)",
+    "Jefferies Financial Group (Sales agent of its 2026 at-the-market share program)",
+    "Piper Sandler (Sales agent of its 2026 at-the-market share program)",
+    "Truist Financial (Sales agent of its 2026 at-the-market share program)"
+   ],
+   "review_2026_11_29": "Map was only lenders, underwriters and sales agents. Replaced with six of the 20 largest customers named in its own 10-K (FY2025); the credit agreement agent (KeyBank) is kept alongside."
   },
   "TROW": {
    "status": "skipped",

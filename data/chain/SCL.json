@@ -7,8 +7,16 @@
   },
   "rows": [
     {
-      "ja": "融資団",
+      "ja": "融資",
       "en": "Lenders"
+    },
+    {
+      "ja": "買収・売却",
+      "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "提携・顧客",
+      "en": "Partners & customers"
     }
   ],
   "rivals": [],
@@ -40,105 +48,131 @@
       ]
     },
     {
-      "id": "BAC",
-      "ticker": "BAC",
-      "name": "バンク・オブ・アメリカ",
-      "name_en": "Bank of America",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "MASURF",
+      "ticker": "Masurf",
+      "name": "マサーフ(ムシム・マス傘下)",
+      "name_en": "Masurf (Musim Mas)",
+      "sub": "界面活性剤",
+      "sub_en": "Surfactants",
+      "sub_short": "化学",
+      "sub_short_en": "Chem",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "融資契約のシンジケーション・エージェント",
-          "text_en": "Syndication agent of its credit agreement",
+          "type": "tie",
+          "text": "2025年10〜12月期にフィリピンの工場設備を売却し、委託生産契約を結んだ相手",
+          "text_en": "Bought its Philippine quaternaries plant assets in Q4 2025 and makes product for it under a tolling agreement",
           "source": {
-            "label": "ステパン 8-K付属の契約(2026年9月)",
-            "label_en": "Stepan agreement filed with its 8-K (September 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
+            "label": "ステパン 10-K(2025年度)",
+            "label_en": "Stepan 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/94049/000119312526074976/scl-20251231.htm",
             "level": "official",
-            "date": "2026-09-28",
-            "quote": "BANK OF AMERICA, N.A. as Syndication Agent"
+            "date": "2026-02-26",
+            "quote": "During the fourth quarter of 2025, the Company completed the sale of its Stepan Philippines Quaternaries, Inc. (SPQI) manufacturing assets located in Bauan, Batangas, Philippines to Masurf, Inc, a subsidiary of Musim Mas Holdings Pte. Ltd. As part of the transaction, SPQI entered into a tolling agreement with Masurf, Inc. for the continued service of SPQI customers in Southeast Asia."
           }
         }
       ]
     },
     {
-      "id": "C",
-      "ticker": "C",
-      "name": "シティグループ",
-      "name_en": "Citigroup",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "INVISTA",
+      "ticker": "INVISTA",
+      "name": "インビスタ",
+      "name_en": "INVISTA",
+      "sub": "化学",
+      "sub_en": "Chemicals",
+      "sub_short": "化学",
+      "sub_short_en": "Chem",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "融資契約の共同ドキュメンテーション・エージェント",
-          "text_en": "Co-documentation agent of its credit agreement",
+          "type": "tie",
+          "text": "2021年1月に芳香族ポリエステルポリオール事業と2工場を買い取った相手",
+          "text_en": "Sold it its aromatic polyester polyol business, with two plants, in January 2021",
           "source": {
-            "label": "ステパン 8-K付属の契約(2026年9月)",
-            "label_en": "Stepan agreement filed with its 8-K (September 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
+            "label": "ステパン 10-K(2021年度)",
+            "label_en": "Stepan 10-K (FY2021)",
+            "url": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
             "level": "official",
-            "date": "2026-09-28",
-            "quote": "CITIBANK, N.A., PNC BANK, NATIONAL ASSOCIATION and U.S. BANK NATIONAL ASSOCIATION as Co-Documentation Agents"
+            "date": "2022-02-25",
+            "quote": "In January 2021, the Company purchased INVISTA's aromatic polyester polyol business and associated assets."
           }
         }
       ]
     },
     {
-      "id": "PNC",
-      "ticker": "PNC",
-      "name": "PNCフィナンシャル・サービシズ",
-      "name_en": "PNC Financial Services",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "CLARIANT",
+      "ticker": "Clariant",
+      "name": "クラリアント",
+      "name_en": "Clariant",
+      "sub": "化学(スイス)",
+      "sub_en": "Specialty chemicals (Switzerland)",
+      "sub_short": "化学",
+      "sub_short_en": "Chem",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "融資契約の共同ドキュメンテーション・エージェント",
-          "text_en": "Co-documentation agent of its credit agreement",
+          "type": "tie",
+          "text": "2020年9月にメキシコの陰イオン界面活性剤事業を買い取った相手",
+          "text_en": "Sold it its anionic surfactant business in Santa Clara, Mexico in September 2020",
           "source": {
-            "label": "ステパン 8-K付属の契約(2026年9月)",
-            "label_en": "Stepan agreement filed with its 8-K (September 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
+            "label": "ステパン 10-K(2021年度)",
+            "label_en": "Stepan 10-K (FY2021)",
+            "url": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
             "level": "official",
-            "date": "2026-09-28",
-            "quote": "CITIBANK, N.A., PNC BANK, NATIONAL ASSOCIATION and U.S. BANK NATIONAL ASSOCIATION as Co-Documentation Agents"
+            "date": "2022-02-25",
+            "quote": "In September 2020, the Company, through its subsidiaries in Mexico, acquired Clariant's anionic surfactant business located in Santa Clara, Mexico."
           }
         }
       ]
     },
     {
-      "id": "USB",
-      "ticker": "USB",
-      "name": "USバンコープ",
-      "name_en": "U.S. Bancorp",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "LOGOS",
+      "ticker": "Logos",
+      "name": "ロゴス・テクノロジーズ",
+      "name_en": "Logos Technologies",
+      "sub": "バイオ技術",
+      "sub_en": "Biotechnology",
+      "sub_short": "バイオ",
+      "sub_short_en": "Biotech",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "融資契約の共同ドキュメンテーション・エージェント",
-          "text_en": "Co-documentation agent of its credit agreement",
+          "type": "tie",
+          "text": "2020年3月にラムノリピッド系のバイオ界面活性剤技術を買い取った相手",
+          "text_en": "Sold it its rhamnolipid-based bio-surfactant technology in March 2020",
           "source": {
-            "label": "ステパン 8-K付属の契約(2026年9月)",
-            "label_en": "Stepan agreement filed with its 8-K (September 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
+            "label": "ステパン 10-K(2021年度)",
+            "label_en": "Stepan 10-K (FY2021)",
+            "url": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
             "level": "official",
-            "date": "2026-09-28",
-            "quote": "CITIBANK, N.A., PNC BANK, NATIONAL ASSOCIATION and U.S. BANK NATIONAL ASSOCIATION as Co-Documentation Agents"
+            "date": "2022-02-25",
+            "quote": "The Company believes this plant complements the rhamnolipid-based bio-surfactant technology the Company acquired from Logos Technologies in March 2020."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ORGN",
+      "ticker": "ORGN",
+      "name": "オリジン・マテリアルズ",
+      "name_en": "Origin Materials",
+      "sub": "バイオ素材",
+      "sub_en": "Bio-based materials",
+      "sub_short": "素材",
+      "sub_short_en": "Materials",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "顧客・提携先との関係を持つ企業の1社として、ステパンを挙げている",
+          "text_en": "Names Stepan among the companies it has customer and partnership relationships with",
+          "source": {
+            "label": "オリジン・マテリアルズ 10-K(2023年度)",
+            "label_en": "Origin Materials 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1802457/000180245724000019/orgn-20231231.htm",
+            "level": "official",
+            "date": "2024-03-05",
+            "quote": "We have also significantly expanded our customer and partnership base over time to other industries, including relationships with Ford Motor Company, Mitsubishi Gas Chemical, PrimaLoft, Solvay, AECI, Stepan, Mitsui & Co., Packaging Matters, Minafin Group, LVMH Beauty, Mitsubishi Chemical Group, Kuraray, Revlon, ATC Plastics, Intertex, and others."
           }
         }
       ]
