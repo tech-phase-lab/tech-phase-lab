@@ -159,11 +159,14 @@ class WeeklyTests(unittest.TestCase):
                     self.assertEqual(exists.exception.code, 409)
                     answer = json.load(exists.exception)
                     self.assertEqual((answer["error"], answer["date"], [item["id"] for item in answer["existing"]]), ("weekly-exists", week_day, [there["id"]]))
-                    self.assertTrue(call("/admin/weekly/generate", "editor-api-token", {"confirm": True})["ok"])
+                    with self.assertRaises(HTTPError) as bad_request:
+                        call("/admin/weekly/generate", "editor-api-token", {"confirm": True, "request": "x" * 201})
+                    self.assertEqual((bad_request.exception.code, json.load(bad_request.exception)["error"]), (400, "invalid-weekly-request"))
+                    self.assertTrue(call("/admin/weekly/generate", "editor-api-token", {"confirm": True, "request": "NVIDIAの決算をもっと詳しく"})["ok"])
                     for _ in range(50):
                         if asked: break
                         threading.Event().wait(0.1)
-                self.assertEqual(asked, [{"confirmed": True}])
+                self.assertEqual(asked, [{"confirmed": True, "request": "NVIDIAの決算をもっと詳しく"}])
                 self.assertIn("archive", call("/admin/weekly", "editor-api-token"))
                 self.assertTrue(call("/admin/weekly/settings", "editor-api-token", {"generateEnabled": True, "generateHour": 9})["settings"]["generateEnabled"])
         finally:

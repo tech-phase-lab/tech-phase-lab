@@ -1982,7 +1982,7 @@ class AutomaticMonitor:
         except OSError:
             return None
 
-    def weekly_auto_draft(self, force=False, confirmed=False):
+    def weekly_auto_draft(self, force=False, confirmed=False, request=""):
         """Saturday's weekly draft (or the owner's "make one now"). The model call is slow, so it runs on its own thread and the loop goes on."""
         if not force:
             try:
@@ -2000,7 +2000,7 @@ class AutomaticMonitor:
             except Exception:
                 news = []
             if force:
-                weekly_generator.generate_now(self.db_path, time.time(), news, confirmed=confirmed)
+                weekly_generator.generate_now(self.db_path, time.time(), news, confirmed=confirmed, request=request)
             else:
                 weekly_generator.run_if_due(self.db_path, time.time(), news)
         threading.Thread(target=work, name="weekly-auto-draft", daemon=True).start()
@@ -4718,6 +4718,7 @@ class Handler(BaseHTTPRequestHandler):
             # one: nothing existing is changed).
             try:
                 payload = self.read_json(4 * 1024)
+                request = weekly_generator.owner_request(payload.get("request"))
                 with weekly_issues.connect(self.app.db_path) as db:
                     day, found = weekly_generator.existing(db, time.time())
             except ValueError as exc:
@@ -4730,7 +4731,7 @@ class Handler(BaseHTTPRequestHandler):
             if found and not confirmed:
                 self.send_json(409, {"ok": False, "error": "weekly-exists", "date": day, "existing": found})
                 return
-            started = self.app.weekly_auto_draft(force=True, confirmed=confirmed)
+            started = self.app.weekly_auto_draft(force=True, confirmed=confirmed, request=request)
             self.send_json(202 if started else 409, {"ok": started, "error": None if started else "weekly-already-running"})
             return
         if path in {"/admin/weekly/draft", "/admin/weekly/publish", "/admin/weekly/delete", "/admin/weekly/settings", "/admin/weekly/restore"}:
