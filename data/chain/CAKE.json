@@ -208,6 +208,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "NATH",
+      "ticker": "NATH",
+      "name": "ネイサンズ・フェイマス",
+      "name_en": "Nathan's Famous",
+      "sub": "ホットドッグ・食品ブランド",
+      "sub_en": "Hot dogs & branded foods",
+      "sub_short": "食品",
+      "sub_short_en": "Foods",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "ブランド製品プログラムでホットドッグを供給している全国チェーンの1社として、チーズケーキ・ファクトリーを挙げている",
+          "text_en": "Names Cheesecake Factory among the national restaurant chains its Branded Product Program supplies with its beef hot dogs",
+          "source": {
+            "label": "ネイサンズ 10-K(2026年3月期)",
+            "label_en": "Nathan's Famous 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/69733/000143774926019923/nath20260329_10k.htm",
+            "level": "official",
+            "date": "2026-06-09",
+            "quote": "Pursuant to the Branded Product Program, Nathan's World Famous Beef Hot Dogs are being offered in national restaurant chains such as Auntie Anne's, Johnny Rockets, Cheesecake Factory, Beef 'O' Brady's and Lazy Dog"
+          }
+        }
+      ]
     }
   ],
   "far": [],

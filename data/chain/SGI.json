@@ -150,6 +150,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "LEG",
+      "ticker": "LEG",
+      "name": "レゲット&プラット",
+      "name_en": "Leggett & Platt",
+      "sub": "マットレス部材・家具部品",
+      "sub_en": "Bedding components",
+      "sub_short": "部材",
+      "sub_short_en": "Bedding",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年12月にソムニグループから全株式交換による買収の提案を受けたと記載している",
+          "text_en": "Received an unsolicited all-stock acquisition proposal from Somnigroup in December 2025",
+          "source": {
+            "label": "レゲット&プラット 10-K(2025年度)",
+            "label_en": "Leggett & Platt 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/58492/000005849226000107/leg-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "In December 2025, we announced the Company received an unsolicited proposal from Somnigroup International Inc. (Somnigroup) to acquire the Company in an all-stock transaction."
+          }
+        }
+      ]
     }
   ],
   "far": [],

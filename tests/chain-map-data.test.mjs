@@ -368,3 +368,14 @@ test('no relationship quote stops in the middle of a word', () => {
   }
   assert.deepEqual(cut, []);
 });
+
+// Owner, Nov 29: beside lenders, underwriters and investors, a map needs four real business relationships (customers, suppliers,
+// partners, landlords, tenants, competitors, deals). The maps below are still being re-researched in batches; the list may only
+// shrink: a map leaves it when it reaches four, or is unpublished when four cannot be verified.
+const THIN_UNDER_REVIEW = new Set(['ABR', 'ADAM', 'AEE', 'AGNC', 'AHR', 'ALG', 'ALGN', 'AMH', 'ANDE', 'APOG', 'AROC', 'AVNT', 'AWR', 'AZZ', 'BBT', 'BBWI', 'BCO', 'BJ', 'BKH', 'CACC', 'CASY', 'CBSH', 'CBT', 'CCS', 'CHE', 'CHEF', 'CMS', 'CRS', 'CSR', 'CUZ', 'CVSA', 'CWT', 'CXW', 'DCOM', 'DLX', 'DXPE', 'EBC', 'EFC', 'EGBN', 'EGP', 'ENSG', 'EPAC', 'EQH', 'ESS', 'FCN', 'FCPT', 'FELE', 'FFBC', 'FR', 'FTDR', 'GGG', 'GL', 'GNL', 'GTES', 'GTY', 'HAFC', 'HASI', 'HCI', 'HIG', 'HR', 'HRB', 'HTO', 'IESC', 'IEX', 'INVH', 'IT', 'JBGS', 'KMT', 'LAUR', 'LFST', 'LNT', 'LXP', 'LZB', 'MATW', 'MBIN', 'MCRI', 'MGY', 'MHK', 'MHO', 'MRP', 'MSA', 'MSEX', 'MSM', 'MTH', 'MTX', 'MZTI', 'NBHC', 'NHC', 'NLY', 'NOVT', 'NVR', 'NWN', 'NXRT', 'OFG', 'OGE', 'OMCL', 'PATK', 'PEB', 'PEG', 'PGNY', 'PHM', 'PJT', 'PRSU', 'PRVA', 'PZZA', 'ROG', 'RRC', 'SBRA', 'SBSI', 'SNA', 'SNDR', 'SPNT', 'SR', 'SSD', 'STEP', 'STRA', 'TILE', 'TNC', 'TOL', 'TXRH', 'UDR', 'UNF', 'UNIT', 'USPH', 'UTL', 'VCTR', 'VNT', 'VSNT', 'WEN', 'WING', 'WRLD', 'WSBC', 'WSFS', 'WTRG', 'ZTO', 'ZWS']);
+test('every map has four business relationships beside financing, except those still under review', () => {
+  const business = ticker => chain.chainDataFor(ticker).companies.filter(company => !financingOnly(company)).length;
+  const thin = ALL.filter(ticker => business(ticker) < 4);
+  assert.deepEqual(thin.filter(ticker => !THIN_UNDER_REVIEW.has(ticker)), [], 'a map dropped below four business relationships');
+  assert.deepEqual([...THIN_UNDER_REVIEW].filter(ticker => !thin.includes(ticker)), [], 'remove maps that now have four from the list');
+});

@@ -11,11 +11,17 @@
       "en": "Lenders"
     },
     {
-      "ja": "供給・販売・買収",
+      "ja": "供給・販売・取引",
       "en": "Supply, sales & deals"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "EMN"
+  ],
   "companies": [
     {
       "id": "WFC",
@@ -143,6 +149,32 @@
             "level": "official",
             "date": "2021-05-25",
             "quote": "is by and among (i) XPEL, Inc., a Nevada corporation (“Buyer”), (ii) PermaPlate Film, LLC, a Utah limited liability company (the “Company”)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "EMN",
+      "ticker": "EMN",
+      "name": "イーストマン・ケミカル",
+      "name_en": "Eastman Chemical",
+      "sub": "化学",
+      "sub_en": "Chemicals",
+      "sub_short": "化学",
+      "sub_short_en": "Chem",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "塗装保護フィルムの主な競合として、イーストマン(LLumar・SunTekブランド)を挙げている",
+          "text_en": "Names Eastman (LLumar and SunTek brands) as a principal competitor in paint protection film",
+          "source": {
+            "label": "XPEL 10-K(2025年度)",
+            "label_en": "XPEL 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1767258/000176725826000014/xpel-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Within the market for surface and paint protection film, our principal competitors include Eastman Chemical Company (under the LLumar and Suntek brands), numerous suppliers in Korea and China and several other smaller companies."
           }
         }
       ]

@@ -189,6 +189,84 @@
         }
       ],
       "name_en": "Navitas Semiconductor"
+    },
+    {
+      "id": "POWI",
+      "ticker": "POWI",
+      "name": "パワー・インテグレーションズ",
+      "name_en": "Power Integrations",
+      "sub": "電源用半導体",
+      "sub_en": "Power conversion chips",
+      "sub_short": "電源IC",
+      "sub_short_en": "Power ICs",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "アヴネットが売上高の32%を占める最大の顧客だと記載している(2025年度)",
+          "text_en": "Names Avnet as its largest customer, 32% of net revenue in 2025",
+          "source": {
+            "label": "パワー・インテグレーションズ 10-K(2025年度)",
+            "label_en": "Power Integrations 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/833640/000083364026000037/powi-20251231x10k.htm",
+            "level": "official",
+            "date": "2026-02-06",
+            "quote": "Avnet | 32 |% | 30 |% | 27 |%"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GSIT",
+      "ticker": "GSIT",
+      "name": "GSIテクノロジー",
+      "name_en": "GSI Technology",
+      "sub": "メモリー半導体",
+      "sub_en": "Memory chips",
+      "sub_short": "メモリー",
+      "sub_short_en": "Memory",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "販売代理店のアヴネット・ロジスティクスが売上高の63.7%を占めると記載している(2026年3月期)",
+          "text_en": "Names distributor Avnet Logistics as 63.7% of its revenue in fiscal 2026",
+          "source": {
+            "label": "GSIテクノロジー 10-K(2026年3月期)",
+            "label_en": "GSI Technology 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1126741/000110465926070962/gsit-20260331x10k.htm",
+            "level": "official",
+            "date": "2026-06-05",
+            "quote": "Avnet Logistics | 63.7 | 49.6 | 50.6"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DGII",
+      "ticker": "DGII",
+      "name": "デジ・インターナショナル",
+      "name_en": "Digi International",
+      "sub": "IoT機器",
+      "sub_en": "IoT devices",
+      "sub_short": "IoT",
+      "sub_short_en": "IoT",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "販売量の大きい販売代理店の1社として、アヴネットを挙げている",
+          "text_en": "Names Avnet among its larger distributors by sales volume",
+          "source": {
+            "label": "デジ・インターナショナル 10-K(2026年9月期)",
+            "label_en": "Digi International 10-K (FY ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/854775/000085477526000031/dgii-20260930.htm",
+            "level": "official",
+            "date": "2026-11-20",
+            "quote": "Our larger distributors, by sales volume, include Arrow Electronics, Avnet, Bressner, Digi-Key, Express Systems, Ingram Micro, MiTac, Mouser Electronics, TD Synnex and World Wide Technology."
+          }
+        }
+      ]
     }
   ],
   "far": [],
