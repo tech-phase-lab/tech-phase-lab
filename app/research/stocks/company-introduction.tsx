@@ -46,8 +46,9 @@ export function CompanyIntroductionPanel({ introduction, network, lang, note = t
     <MergedSources lang={lang} reviewedOn={introduction.reviewedOn} note={note}
       extra={introduction.sources.map(source => ({ url: source.url, label: source.label, notes: [], rows: [] }))}>
       {network ? <CompanyNetworkMap key={network.root} graph={network} lang={lang} /> : !introduction[lang].relationships ? <LiteMaps introduction={introduction} lang={lang} /> : mapHeadings.some(([topic]) => introduction[lang][topic]) && <div className={styles.maps}>
-        {mapHeadings.map(([topic, ja, en], index) => introduction[lang][topic] && <section key={topic} className={styles.mapCard} data-topic={topic}>
-          <h3><span>0{index + 5}</span>{lang === "ja" ? ja : en}</h3><p>{introduction[lang][topic]}</p>
+        {/* Only the cards shown are numbered, so an absent 「競合は？」 never leaves a gap (owner, Nov 29: 01–04 then 06). */}
+        {mapHeadings.filter(([topic]) => introduction[lang][topic]).map(([topic, ja, en], index) => <section key={topic} className={styles.mapCard} data-topic={topic}>
+          <h3><span>{String(headings.length + index + 1).padStart(2, "0")}</span>{lang === "ja" ? ja : en}</h3><p>{introduction[lang][topic]}</p>
         </section>)}
       </div>}
     </MergedSources>

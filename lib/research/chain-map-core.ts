@@ -5,7 +5,8 @@
 export type ChainKind = "up" | "down" | "tie" | "rival";
 export type ChainSource = { label: string; label_en: string; url: string; level: "official" | "press"; date?: string; quote?: string; note?: string; note_en?: string };
 export type ChainRelation = { type: ChainKind; text: string; text_en: string; source: ChainSource };
-export type ChainCompany = { id: string; ticker: string; name: string; name_en?: string; sub: string; sub_en: string; /** The map card's one-line label (owner, Nov 24); `sub` stays the full label. */ sub_short?: string; sub_short_en?: string; row: number; relations: ChainRelation[] };
+export type ChainCompany = { id: string; ticker: string; /** false when `ticker` is not a U.S.-listed symbol (a private company or an id made up for the map): the
+   * company is then shown by name (owner, Nov 29: 「ACTIII」). Set by the server (chainWithListing); absent means listed. */ listed?: boolean; name: string; name_en?: string; sub: string; sub_en: string; /** The map card's one-line label (owner, Nov 24); `sub` stays the full label. */ sub_short?: string; sub_short_en?: string; row: number; relations: ChainRelation[] };
 export type ChainFar = { from: string; to: string; text: string; text_en: string; source: ChainSource };
 export type ChainMapData = {
   root: { ticker: string; name: string; name_en?: string; cik?: number };
@@ -25,8 +26,17 @@ const text = {
   tie: { tag: ["提携・出資", "Partner"], legend: ["提携・出資・技術対応", "Partnerships, investment & technology support"], group: ["提携・出資・技術対応", "Partnerships, investment & technology support"] },
   rival: { tag: ["競合", "Competitor"], legend: ["競合", "Competitors"], group: ["競合", "Competitors"] },
   far: { tag: ["2段先", "Two connections away"], legend: ["さらに先の関係", "Related connections"], group: ["さらに先の関係", "Related connections"] },
+  finance: { tag: ["融資・資金調達", "Financing"], legend: ["融資・資金調達", "Financing"], group: ["融資・資金調達", "Financing"] },
+  investor: { tag: ["出資者", "Investor"], legend: ["出資者", "Investors"], group: ["出資者", "Investors"] },
+  borrower: { tag: ["融資先", "Borrower"], legend: ["融資先", "Borrowers"], group: ["融資先", "Borrowers"] },
 } as const;
-export type ChainTone = ChainKind | "far";
+/** What a relation is shown as. The data's `type` says only where the company sits (up / down / tie / rival); a lender, an underwriter or a shareholder
+ * is stored as "up" or "tie" too, so the shown tag is read from the relation's row and text (chainTag). Owner, Nov 29: BJRI's lender Bank of America
+ * was tagged 「供給」/ Supplier under 「供給元(上流)」. */
+export type ChainTag = ChainKind | "finance" | "investor" | "borrower";
+/** The order of the groups under the map. */
+export const CHAIN_TAGS: ChainTag[] = ["up", "down", "finance", "investor", "borrower", "tie", "rival"];
+export type ChainTone = ChainTag | "far";
 export const chainText = (tone: ChainTone, part: "tag" | "legend" | "group", lang: "ja" | "en") => text[tone][part][lang === "ja" ? 0 : 1];
 
 /** Boxes of a type's group: a company with several kinds of relation sits once, in its first kind's group. */
@@ -38,3 +48,39 @@ export const chainCounts = (data: ChainMapData) => ({
 /** Whether a row sits above the root chip (suppliers) or below it. */
 export const chainAbove = (data: ChainMapData, row: number) => data.rows[row]?.above ?? row === 0;
 export const chainKinds = (company: ChainCompany): ChainKind[] => [...new Set(company.relations.map(relation => relation.type))];
+
+// A row given over to shareholders, or to lenders and underwriters (「出資者」「資金調達」「融資団」「証券の引受」, "Investors", "Financing", "Lenders").
+const INVESTOR_ROW = /^(?:(?:major|large|largest|main|key|principal|anchor|strategic) )?(?:investors?|shareholders?|stockholders?)(?: \([^)]*\))?$/i;
+const INVESTOR_ROW_JA = /^(?:主な|主要)?(?:出資者|大株主|株主)(?:\([^)]*\)|（[^）]*）)?$/;
+const FINANCE_ROW = /^(?:financing|debt financing|lenders?|bank lenders|lending syndicate|credit facility lenders|(?:[\w-]+ ){0,2}underwriters|(?:\d{4} )?credit (?:facility|agreement)|financing \([^)]*\))$/i;
+const FINANCE_ROW_JA = /^(?:資金調達|融資団|融資|借入先?|証券の引受|引受)(?:\([^)]*\)|（[^）]*）)?$/;
+const BORROWER_ROW = /^(?:borrowers?|lending (?:clients|customers)|loan clients|credit facilities led by)\b/i;
+// A relation's own words: the counterpart lends to, arranges or underwrites for the company, or owns part of it.
+const FINANCE_TEXT = /\b(?:(?:an? |the |as |among the |one of the )?lenders? (?:under|to|on|of|in|for)\b|lending syndicate|credit (?:agreement|facility|facilities|line)|revolving credit|revolver|term loans?|loan (?:agreement|facility)|letters? of credit|underwrit\w*|book-?running|bookrunners?|(?:administrative|syndication|documentation|collateral) agent|(?:lead )?arrangers?|indenture trustee|placement agent|dealer manager|receivables (?:purchase|securitization|financing))\b/i;
+const LENDING_TEXT = /\b(?:lenders?|lending|credit (?:agreement|facility|facilities|line)|revolving credit|term loans?|loan (?:agreement|facility)|borrow\w*|(?:administrative|collateral) agent)\b/i;
+const INVESTOR_TEXT = /^(?:(?:in )?\d{4},? )?(?:an? |the |its )?(?:(?:major|minority|majority|largest|large|strategic|early|lead|anchor|founding|cornerstone|principal|significant|controlling) )?(?:investor|shareholder|stockholder)s?\b|\bbought shares (?:in|of) its\b|\b(?:holds?|owns?|owned|held) (?:about |roughly |approximately |nearly |over |more than |some )?(?:\d[\d.]*% |a (?:minority |majority |large )?stake )(?:of|in) its\b/i;
+/** The tag one relation is shown with. Rivals stay rivals; a supplier, customer or partner keeps its own tag unless its row or text says it is a
+ * lender / underwriter (融資・資金調達), a shareholder (出資者) or, below the company, a borrower of a lending company (融資先). */
+export function chainTag(data: Pick<ChainMapData, "rows">, company: Pick<ChainCompany, "row">, relation: Pick<ChainRelation, "type" | "text_en">): ChainTag {
+  if (relation.type === "rival") return "rival";
+  const row = data.rows[company.row], en = row?.en ?? "", ja = row?.ja ?? "", text = relation.text_en ?? "";
+  if (relation.type === "down") return (BORROWER_ROW.test(en) || /融資先/.test(ja) || LENDING_TEXT.test(text)) && !/\b(?:supplier|customer)s?\b/i.test(en) ? "borrower" : "down";
+  // 「An investor in Safe Pro」 names the company the root invested in; a shareholders' agreement is a co-owner's contract, not a stake in the root.
+  if ((INVESTOR_TEXT.test(text) && !/\binvestor in (?!its\b|the\b)[A-Z]|\bshareholders['’] agreement\b/i.test(text)) || INVESTOR_ROW.test(en) || INVESTOR_ROW_JA.test(ja)) return "investor";
+  if (FINANCE_TEXT.test(text) || FINANCE_ROW.test(en) || FINANCE_ROW_JA.test(ja)) return "finance";
+  return relation.type;
+}
+/** A company's shown tags, in the order of its relations. */
+export const chainTags = (data: Pick<ChainMapData, "rows">, company: ChainCompany): ChainTag[] => [...new Set(company.relations.map(relation => chainTag(data, company, relation)))];
+/** Boxes of a shown tag's group: a company with several relations sits once, in its first relation's group. */
+export const chainTagGroup = (data: ChainMapData, tag: ChainTag) => data.companies.filter(company => chainTag(data, company, company.relations[0]) === tag);
+/** How a company is named on the map: its ticker when it is a U.S.-listed symbol, otherwise its name (owner, Nov 29: 「ACTIII」 is Act III Holdings). */
+export const chainLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name_en" | "listed">, lang: "ja" | "en") =>
+  company.listed === false ? (lang === "ja" ? company.name : (company.name_en ?? company.name)) : company.ticker;
+/** A symbol as the data writes it ("BRK.B", "7203", "MAP.MC"): a ticker of a foreign market (digits, or a market suffix) is a real symbol too. */
+const FOREIGN_SYMBOL = /^(?:\d{4,6}(?:\.[A-Z]{1,3})?|[A-Z0-9]{1,6}\.[A-Z]{1,3})$/;
+/** The map with each company's `listed` set from the U.S. symbol list (server side): a symbol neither listed in the U.S. nor a foreign market code
+ * is the map's own id for a private company, and is shown by name. */
+export function chainWithListing(data: ChainMapData, usListed: (symbol: string) => boolean): ChainMapData {
+  return { ...data, companies: data.companies.map(company => ({ ...company, listed: usListed(company.ticker) || FOREIGN_SYMBOL.test(company.ticker) })) };
+}
