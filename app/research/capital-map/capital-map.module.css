@@ -90,7 +90,7 @@
 .changeHead time:last-child { color:#edf1f7; font-weight:600; }
 .changeHead small>span { color:#a68aff; }
 .changeHead label { display:flex; align-items:center; gap:7px; font-size:.67rem; line-height:1.5; min-height:32px; cursor:pointer; }
-.changeHead input { accent-color:#9875ff; width:16px; height:16px; margin:0; flex-shrink:0; cursor:pointer; }
+.changeHead input { accent-color:#9875ff; color-scheme:dark; width:16px; height:16px; margin:0; flex-shrink:0; cursor:pointer; }
 .missingHistory,.footnote { font-size:.68rem; color:var(--muted); line-height:1.7; margin:10px 0; }
 .visit { margin:20px 0 0; }
 .visit button,.searchBar button,.more { min-height:40px; color:#cabaff; border:1px solid #4c4268; border-radius:5px; background:#1c1930; padding:8px 12px; font-size:.75rem; }
@@ -206,7 +206,7 @@
 
 .lookupOptions { margin-top:10px; }
 .lookupOptions label { display:flex; align-items:center; gap:8px; min-height:36px; color:var(--muted); font-size:.75rem; }
-.lookupOptions input { width:17px; height:17px; accent-color:#9875ff; }
+.lookupOptions input { width:17px; height:17px; accent-color:#9875ff; color-scheme:dark; }
 .searchBar label { width:min(100%,560px); }
 .searchBar input { width:100%; box-sizing:border-box; font-size:16px; }
 .resultCount { font-size:.86rem; font-weight:500; margin:24px 0 12px; }
