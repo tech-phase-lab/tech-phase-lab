@@ -21,8 +21,8 @@ const companies = universe.companies as Record<string, { cik?: number | null; en
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const PARENTHESIS = /[(（]/;
-/** Theme Ranking names that describe one business inside a company for a relationship map (e.g. ABT as "Abbott Diabetes Care", PSA as the
- * card grader), which are wrong as a whole-company name. The map stays as it is; these tickers take their company name here instead. */
+/** Theme Ranking names that once described one business inside a company for a relationship map (e.g. ABT as "Abbott Diabetes Care", PSA as the
+ * card grader). The map now carries the company names (HQ audit, Nov 29); these tickers keep reading their names from here. */
 const COMPANY_NAME: Record<string, string> = {
   ABT: "Abbott Laboratories", AEP: "American Electric Power", PSA: "Public Storage", UNH: "UnitedHealth Group",
   OXY: "Occidental Petroleum", CFG: "Citizens Financial Group",

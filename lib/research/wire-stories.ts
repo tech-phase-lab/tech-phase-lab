@@ -12,6 +12,20 @@ import { offSubject } from "./company-subjects.ts";
  * trades) are left out. */
 export type WireStory = { id: string; tickers: string[]; title: string; url: string; publisher: string; origin: CompanyWireItem["origin"]; at: string; /** One line of 22 characters or fewer for the news band (Japanese only, when made). */ short?: string; /** The Stock News API's sentiment, when known (topics page). */ sentiment?: CompanyWireItem["sentiment"] };
 
+/** PRO audit, Nov 29 (ハイテク速報 listed "Black Friday Nintendo deals are still live" and "SanDisk … Drops by $111 for Cyber Monday" as SNDK
+ * news, and "Surface Laptop 8 … drops to lowest price yet on Amazon" as MSFT news): a shopping deal is not news about the company whose
+ * product is on sale. Only a seasonal sale named beside "deal / sale / discount", a price drop at a retailer or for a sales day, or "lowest
+ * price yet / all-time low on Amazon" is caught; a business deal ("Palantir signs $300M deal with Poland") and Black Friday spending figures
+ * are kept. Read against the English title (Japanese titles are judged by their English original). The same pattern is RETAIL_DEAL_EN in
+ * scripts/research/company_wire.py, which drops such headlines before translation; keep the two in step (a test compares them). */
+export const RETAIL_DEAL = new RegExp([
+  String.raw`\b(?:Black Friday|Cyber Monday|Prime Day|Boxing Day)\b.{0,80}\b(?:deals?|on sale|sale|discount(?:s|ed)?|\$\d[\d.,]* off)\b`,
+  String.raw`|\b(?:deals?|on sale|discount(?:s|ed)?)\b.{0,80}\b(?:Black Friday|Cyber Monday|Prime Day|Boxing Day)\b`,
+  String.raw`|\b(?:drops?|falls?|down) (?:to|by) (?:its |an? )?(?:lowest price|all-time low|\$\d[\d.,]*)\b.{0,40}`,
+  String.raw`\b(?:on Amazon|at (?:Amazon|Best Buy|Walmart|Target)|for (?:Black Friday|Cyber Monday|Prime Day))\b`,
+  String.raw`|\blowest price (?:yet|ever)\b|\ball-time low on (?:Amazon|Best Buy|Walmart|Target)\b|\bis on sale (?:at|for) \$`,
+].join(""), "i");
+
 /** A law firm advertising a shareholder investigation or class action is not news, whatever the firm (owner, Nov 15: 注目トピック showed
  * 「GILT投資家にSBS法律事務所と…詐欺調査参加の機会」). Caught by the firm's name or by the solicitation wording, in English or Japanese;
  * news about a lawsuit itself ("SEC sues …", "Intel shareholders sue after 29% drop") is kept. The same patterns are
@@ -170,6 +184,7 @@ const NOT_NEWS = [
   /真の(?:答え|理由|原因|狙い|価値)|\bthe (?:true|real) (?:answer|story)\b/i, // a teaser whose answer is not in the headline (owner, Nov 2)
   /\b(?:IDBI Capital|Motilal Oswal|ICICI Securities|Kotak Securities|Axis Securities|Nirmal Bang|Anand Rathi|HDFC Securities|Sharekhan|Emkay Global|Prabhudas Lilladher|Navin Fluorine|GE Vernova T&D India)\b|IDBIキャピタル|モティラル・オスワル|ICICIセキュリティーズ|コタック証券|ナビンフルオライド|(?:修正|改定)目標株価をチェック|\bcheck (?:out )?(?:the )?(?:revised|updated) target price\b/i, // Indian-market broker target pages, not news about the US company (owner, Nov 2)
   /(?:^|\s)#[A-Za-z0-9_]{3,}\s*$/, // a social-media hashtag glued on the end: promotional text, not a headline (owner, Nov 2)
+  RETAIL_DEAL, // shopping deals on a company's products (PRO audit, Nov 29)
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs, and a link from any feed to GuruFocus, a social-media post or an options-chain page, are not

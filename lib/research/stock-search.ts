@@ -35,7 +35,9 @@ function normalizedSearch(value: string) {
   return value.normalize("NFKC").replace(/[・･]/g, "")
     .replace(/[ぁ-ゖ]/g, char => String.fromCharCode(char.charCodeAt(0) + 0x60))
     .toLocaleUpperCase("en-US")
-    .replace(/[^\p{L}\p{N}.-]+/gu, " ").trim();
+    .replace(/[^\p{L}\p{N}.-]+/gu, " ").trim()
+    // A share class is written BRK.B or BRK-B (the SEC list uses the hyphen): both find the same ticker (HQ, Nov 29: 「BRK.B」 found nothing).
+    .replace(/(?<=\p{L})\.(?=\p{L}$|\p{L}\s)/gu, "-");
 }
 
 export function searchStocks<T extends { ticker: string; name: string; tracked?: boolean; cik?: number }>(entries: T[], query: string, limit = 24): T[] {

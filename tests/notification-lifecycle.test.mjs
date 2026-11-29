@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import ts from 'typescript';
-import {waitForIdentity} from '../lib/research/member-recovery.ts';
+import {renewIdentityWhenReady, waitForIdentity} from '../lib/research/member-recovery.ts';
 import * as preferencesLoad from '../lib/research/preferences-load.ts';
 import * as pushSwFacts from '../lib/research/push-sw-facts.ts';
 import * as pushSubscribe from '../lib/research/push-subscribe.ts';
@@ -23,7 +23,7 @@ function harness(fetch, subscription=null, props={}, serviceWorker=null, notific
  new Function('require','module','exports','window','document','navigator','Notification','fetch','setTimeout','clearTimeout',source)(id=>{
   if(id==='react')return {...React,useSyncExternalStore(_subscribe,_snapshot,server){return server();},useState(initial){const i=index++;if(!(i in states))states[i]=initial;return [states[i],v=>{states[i]=typeof v==='function'?v(states[i]):v;}];},useRef(initial){const i=refIndex++;return refs[i]??(refs[i]={current:initial});},useEffect(effect){if(!mounted)effects.push(effect);}};
   if(id==='next/link')return {default:({children,...props})=>React.createElement('a',props,children)};
-  if(id==='@/lib/research/member-recovery')return {waitForIdentity};
+  if(id==='@/lib/research/member-recovery')return {renewIdentityWhenReady,waitForIdentity};
   if(id==='@/lib/research/preferences-load')return preferencesLoad;
   if(id==='@/lib/research/push-sw-facts')return pushSwFacts;
   if(id==='@/lib/research/push-subscribe')return pushSubscribe;

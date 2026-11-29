@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { waitForIdentity } from "@/lib/research/member-recovery";
+import { renewIdentityWhenReady, waitForIdentity } from "@/lib/research/member-recovery";
 import { preferencesFailure, preferencesNextStep, PREFERENCES_RETRY_MS, type PreferencesFailure } from "@/lib/research/preferences-load";
 import { useIdentityRefresh } from "./identity-provider";
 import type { Language } from "@/lib/research/data";
@@ -24,6 +24,9 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   const ownerMode = useOwnerMode();
   const ownerAccount = useOwnerAccount();
   const refreshIdentity = useIdentityRefresh();
+  // The latest renewal function: the one captured when a check starts never sees the identity SDK finish loading.
+  const refreshRef = useRef(refreshIdentity);
+  useEffect(() => { refreshRef.current = refreshIdentity; }, [refreshIdentity]);
   const [open, setOpen] = useState(initiallyOpen || page);
   const [state, setState] = useState<State>("checking");
   const [hasSubscription, setHasSubscription] = useState(false);
@@ -108,8 +111,8 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
         let config = await response.json();
         // Opening the app after a while: the sign-in cookie has lapsed and is renewed by the page a moment later. Renew it now and ask again
         // once, so a signed-in member is not shown "sign in" (and "off") only because the page asked first.
-        if (config.reason === "sign-in") {
-          await waitForIdentity(refreshIdentity(true), signal);
+        // The renewal waits for the identity SDK to load; with no session there it is a plain "sign in" (PRO audit, Nov 29).
+        if (config.reason === "sign-in" && await renewIdentityWhenReady(() => refreshRef.current, signal)) {
           response = await fetch("/api/research/notifications", { cache: "no-store", signal });
           config = await response.json();
         }
@@ -134,7 +137,7 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
         if (subscription) {
           const ask = () => fetch("/api/research/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", subscription: subscription.toJSON() }), signal });
           let check = await ask();
-          if (check.status === 401) { await waitForIdentity(refreshIdentity(true), signal); check = await ask(); }
+          if (check.status === 401 && await renewIdentityWhenReady(() => refreshRef.current, signal)) check = await ask();
           const result = await check.json();
           if (active()) setState(check.status === 401 ? "sign-in" : check.status === 403 ? "pro-required" : check.ok && result.ok ? result.registered ? "on" : "off" : "unknown");
           if (active() && page && config.preferencesVersion === 1 && check.ok && result.ok && result.registered) await loadPreferences(subscription, signal, active);
