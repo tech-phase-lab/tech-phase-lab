@@ -557,6 +557,52 @@ class Publication(unittest.TestCase):
             self.assertEqual(flash.run_once(self.path,NOW,fetch),1)
         with monitor.connect(self.path) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM issuer_result_publications').fetchone()[0],1)
+    def accept(self,url,accepted):
+        with monitor.connect(self.path) as db:
+            columns={r[1] for r in db.execute('PRAGMA table_info(sources)')}
+            if 'sec_acceptance_datetime' not in columns:
+                db.execute('ALTER TABLE sources ADD COLUMN sec_acceptance_datetime TEXT')
+            db.execute('UPDATE sources SET sec_acceptance_datetime=? WHERE url=?',(accepted,url))
+    def test_a_correction_keeps_the_first_public_time_and_logs_the_timing(self):
+        # Nov 29: CRWD's flash was public 33 s after detection (11:07:39 UTC, Nov 23), but the evening deploy's new parser re-read the
+        # release and the upsert moved published_at to 22:31, so the calendar's results history showed it 11.4 hours late.
+        body='EX-99.1 '+fixture('coreweave-results-q326.txt')
+        self.source(CR_URL,'CRWV','2026-11-10T21:07:48+00:00',body)
+        self.accept(CR_URL,'2026-11-10T21:05:53+00:00')
+        first=datetime(2026,11,10,21,8,20,tzinfo=timezone.utc)
+        with mock.patch.object(flash,'stamp',lambda value=None:(value or first).isoformat(timespec='milliseconds')), \
+                mock.patch('builtins.print') as printed:
+            self.assertEqual(flash.run_once(self.path,first,self.fetcher()),1)
+        lines=[json.loads(c.args[0]) for c in printed.call_args_list if c.args and str(c.args[0]).startswith('{"event": "earnings-flash-timing"')]
+        self.assertEqual([(l['ticker'],l['corrected'],l['sourceToDetectionMs'],l['detectionToPublicMs']) for l in lines],[('CRWV',False,115000,32000)])
+        original=flash.parse_with_sentences
+        def corrected(ticker,text,url):
+            parsed=original(ticker,text,url)
+            return {**parsed,'facts':parsed['facts'][:2]}  # a newer reading that differs from the stored one
+        later=datetime(2026,11,11,9,0,tzinfo=timezone.utc)  # a deploy the next morning, inside the 36-hour freshness bound
+        with mock.patch.object(flash,'parse_with_sentences',corrected), \
+                mock.patch.object(flash,'stamp',lambda value=None:(value or later).isoformat(timespec='milliseconds')), \
+                mock.patch('builtins.print') as printed:
+            self.assertEqual(flash.run_once(self.path,later,self.fetcher()),1)
+        lines=[json.loads(c.args[0]) for c in printed.call_args_list if c.args and str(c.args[0]).startswith('{"event": "earnings-flash-timing"')]
+        self.assertEqual([(l['corrected'],l['publicAt']) for l in lines],[(True,'2026-11-10T21:08:20.000+00:00')])
+        with monitor.connect(self.path) as db:
+            [item]=flash.public_feed(db,'2026-11-05T00:00:00+00:00')
+        self.assertEqual(len(item['facts']),2)                       # the correction's figures are shown
+        self.assertEqual(item['publicAt'],'2026-11-10T21:08:20.000+00:00')  # ... at the time the site first had the result
+        self.assertEqual(item['detectionToPublicMs'],32000)
+        self.assertEqual(item['sourceToDetectionMs'],115000)        # SEC acceptance 21:05:53 -> detection 21:07:48
+    def test_source_to_detection_only_from_a_stored_sec_acceptance_within_a_week(self):
+        self.assertIsNone(flash.source_to_detection_ms(None,'2026-11-10T21:07:48+00:00'))
+        self.assertIsNone(flash.source_to_detection_ms('2026-11-10T21:09:00+00:00','2026-11-10T21:07:48+00:00'))  # a late 6-K: given out earlier
+        self.assertIsNone(flash.source_to_detection_ms('2026-11-01T21:00:00+00:00','2026-11-10T21:07:48+00:00'))  # beyond the feed's bound
+        self.assertEqual(flash.source_to_detection_ms('2026-11-10T16:05:53-05:00','2026-11-10T21:07:48+00:00'),115000)
+        body='EX-99.1 '+fixture('coreweave-results-q326.txt')
+        self.source(CR_URL,'CRWV','2026-11-10T21:07:48+00:00',body)  # no acceptance stored: a company page, or an older row
+        flash.run_once(self.path,datetime(2026,11,11,9,0,tzinfo=timezone.utc),self.fetcher())
+        with monitor.connect(self.path) as db:
+            [item]=flash.public_feed(db,'2026-11-05T00:00:00+00:00')
+        self.assertIsNone(item['sourceToDetectionMs'])
     def test_coreweave_from_the_stored_8k_exhibit(self):
         body='EX-99.1 '+fixture('coreweave-results-q326.txt')
         self.source(CR_URL,'CRWV','2026-11-10T21:05:58+00:00',body)
