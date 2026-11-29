@@ -22,7 +22,7 @@ type Part = (
   | { type: "highlight"; text: string }) & { section?: Section };
 // Group titles shown once, where a run of parts of that kind begins. The takeaways and the schedule carry their own headings.
 const SECTION_TITLES: Partial<Record<Section, [string, string]>> = { earnings: ["決算", "Earnings"], indicators: ["経済指標", "Economic indicators"], market: ["市場全体の流れ", "The wider market"] };
-export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string };
+export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string; archivedAt?: string | null; request?: string };
 type Listed = { number: number; date: string; headline: string };
 /** How a text is drawn. The page shows it as written; a sample (PRO feature tour) passes the desk markup (red, marker, bold). */
 type Format = (text: string) => ReactNode;
@@ -198,6 +198,7 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
     <summary><b>{value.headline}</b><small>下書き · {shortDate(value.date)}{todo > 0 ? ` · 要対応 ${todo}件` : ""}</small></summary>
     {/* Owner, Nov 21: 公開 at the top of the draft as well as at the bottom, so a long draft need not be scrolled through to publish. */}
     <div className={styles.actions}><button type="button" disabled={busy} className={styles.publish} onClick={() => void run("publish", "公開しました")}>公開</button></div>
+    {value.request && <p className={styles.askLine}>この下書きを作るときの依頼: {value.request}</p>}
     <p className={todo > 0 ? styles.memoLine : styles.memoLineOk} role="status">{memo.summary}{memo.total > 0 && <> — 詳しくは、いちばん下の「確認メモ」</>}</p>
     {(memo.substituted.headline || memo.substituted.lead) && <p className={styles.fixedMark}>定型文: {[memo.substituted.headline && "見出し", memo.substituted.lead && "導入文"].filter(Boolean).join("・")}はAIの文ではなく、定型文です。書き直してください。</p>}
     <Field label="見出し(今回のひとこと)" value={value.headline} onChange={headline => setValue({ ...value, headline })} />
@@ -256,14 +257,17 @@ type Existing = { id: string; number: number | null; status: "draft" | "publishe
 /** Owner, Nov 21: 「下書きを作る」 sits at the top of the page. The settings (自動公開, the Saturday run) stay at the bottom. */
 function GenerateNow({ generation, onWatch }: { generation: OwnerState["generation"]; onWatch: () => void }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [found, setFound] = useState<{ date: string; existing: Existing[] } | null>(null);
+  // Owner, Nov 29: one optional line on what to fix in the remade draft. Empty by default; sent with this press only.
+  const [ask, setAsk] = useState("");
   const request = async (confirm: boolean) => {
     setBusy(true); setError("");
-    const result = await send("generate", confirm ? { confirm: true } : {});
+    const note = ask.trim();
+    const result = await send("generate", { ...(confirm ? { confirm: true } : {}), ...(note ? { request: note } : {}) });
     setBusy(false);
     // Owner, Nov 29: the week already has a draft or an issue. Nothing is made yet: what is there is shown, and the owner decides.
     if (result.data?.error === "weekly-exists" && Array.isArray(result.data.existing)) { setFound({ date: String(result.data.date ?? ""), existing: result.data.existing }); return; }
-    if (!result.ok) { setError(result.data?.error === "weekly-not-configured" ? "AIの設定がまだ終わっていません(監視サービスの設定が必要です)" : result.data?.error === "weekly-already-running" ? "いま作っています。しばらくお待ちください。" : "始められませんでした。"); return; }
-    setFound(null);
+    if (!result.ok) { setError(result.data?.error === "weekly-not-configured" ? "AIの設定がまだ終わっていません(監視サービスの設定が必要です)" : result.data?.error === "weekly-already-running" ? "いま作っています。しばらくお待ちください。" : result.data?.error === "invalid-weekly-request" ? "直してほしいところは、1行・200字までで書いてください。" : "始められませんでした。"); return; }
+    setFound(null); setAsk("");
     onWatch();
   };
   // Owner, Nov 15 (cost): the Saturday run is the only automatic one; another draft costs one more AI request, so it is asked first.
@@ -278,6 +282,7 @@ function GenerateNow({ generation, onWatch }: { generation: OwnerState["generati
     await request(true);
   };
   return <div className={`${styles.owner} ${styles.ownerTop}`}>
+    <label className={styles.ask}><span>直してほしいところ（空欄でもOK）</span><input type="text" value={ask} maxLength={200} placeholder="例: NVIDIAの決算をもっと詳しく" disabled={busy || generation.running} onChange={event => setAsk(event.target.value)} /></label>
     <button type="button" disabled={busy || generation.running || !generation.configured} onClick={() => void makeNow()}>{generation.running ? "作っています…(数分かかります)" : "今すぐ下書きを作る"}</button>
     {found && <div className={styles.exists} role="alert">
       <p><b>{shortDate(found.date)}号は、すでにあります。</b>まだ何も作っていません。下の一覧で内容を確認できます。</p>

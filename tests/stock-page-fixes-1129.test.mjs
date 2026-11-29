@@ -92,8 +92,12 @@ test("the profile's section numbers have no gap when 「競合は？」 is absen
   assert.match(read("app/research/stocks/company-introduction.tsx"), /String\(headings\.length \+ index \+ 1\)\.padStart\(2, "0"\)/);
 });
 
+// The BJRI map HQ saw on Nov 29 (lenders and investors only). The live map now shows its business relationships
+// (#1003), so the tag and rendering checks below use that map as a frozen fixture.
+const BJRI_FINANCING = JSON.parse(readFileSync(new URL("./fixtures/chain-bjri-financing-1129.json", import.meta.url), "utf8"));
+
 test("lenders, underwriters and shareholders get their own tags and groups; suppliers, customers, partners and rivals keep theirs", () => {
-  const bjri = chain.chainDataFor("BJRI");
+  const bjri = BJRI_FINANCING;
   const tag = id => { const company = bjri.companies.find(c => c.id === id); return chain.chainTag(bjri, company, company.relations[0]); };
   assert.equal(tag("BAC"), "finance");
   assert.equal(tag("JPM"), "finance");
@@ -120,7 +124,7 @@ test("lenders, underwriters and shareholders get their own tags and groups; supp
 test("a company without a U.S. ticker is shown by name, not by the map's own id", () => {
   assert.ok(isUsListedTicker("BAC") && isUsListedTicker("BRK.B") && isUsListedTicker("brk-b"));
   assert.ok(!isUsListedTicker("ACTIII"));
-  const bjri = chain.chainWithListing(chain.chainDataFor("BJRI"), isUsListedTicker);
+  const bjri = chain.chainWithListing(BJRI_FINANCING, isUsListedTicker);
   const by = id => bjri.companies.find(c => c.id === id);
   assert.equal(by("ACTIII").listed, false);
   assert.equal(by("BAC").listed, true);
@@ -147,7 +151,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { createElement } = require("react");
 
 test("the BJRI map: Financing and Investors in place of Supplier and Partner, Act III by name, the heading numbered 05", () => {
-  const data = chain.chainWithListing(chain.chainDataFor("BJRI"), isUsListedTicker);
+  const data = chain.chainWithListing(BJRI_FINANCING, isUsListedTicker);
   const en = renderToStaticMarkup(createElement(StockChainMap, { data, lang: "en" }));
   assert.ok(!/>Supplier</.test(en) && !en.includes("Suppliers (upstream)") && !en.includes("Suppliers / sources"), "no supplier wording");
   assert.ok(!/>Partner</.test(en));

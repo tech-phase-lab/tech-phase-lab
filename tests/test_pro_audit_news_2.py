@@ -161,3 +161,39 @@ class IndicatorDefaultTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EconAllTenMigrationTests(unittest.TestCase):
+    """Owner, Nov 29 (no real members yet): devices registered before today also get all ten indicators, once."""
+
+    def test_existing_devices_get_all_ten_exactly_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'push.sqlite'
+            # A database from before the migration: two devices with the earlier default and a member's own choice.
+            db = push.connect(path)
+            with db:
+                db.execute('DELETE FROM push_migrations')
+                for device, kinds in (('a', push.ECON_DEFAULT_SEVEN), ('b', ['jobs', 'cpi']), ('c', push.ECON_DEFAULT_BEFORE_PPI)):
+                    db.execute('INSERT INTO push_devices (id,subscription,tickers,language,since,active,econ_kinds) VALUES(?,?,?,?,?,1,?)',
+                               (device, '{}', '["*"]', 'ja', 0, json.dumps(kinds)))
+            db.close()
+            db = push.connect(path)  # the monitor starts
+            for row in db.execute('SELECT * FROM push_devices'):
+                self.assertEqual(push.economic_kinds(row), list(push.ECON_KINDS), row['id'])
+            marker = db.execute('SELECT applied_at FROM push_migrations WHERE name=?', (push.ECON_ALL_TEN_MIGRATION,)).fetchone()
+            self.assertIsNotNone(marker)
+            # A member then turns some off; later starts never undo it.
+            with db:
+                db.execute("UPDATE push_devices SET econ_kinds=? WHERE id='b'", (json.dumps(['jobs']),))
+            db.close()
+            for _ in range(2):
+                db = push.connect(path)
+                self.assertEqual(json.loads(db.execute("SELECT econ_kinds FROM push_devices WHERE id='b'").fetchone()[0]), ['jobs'])
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM push_migrations').fetchone()[0], 1)
+                db.close()
+
+    def test_a_new_database_records_the_migration_without_devices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = push.connect(Path(tmp) / 'push.sqlite')
+            self.assertIsNotNone(db.execute('SELECT 1 FROM push_migrations WHERE name=?', (push.ECON_ALL_TEN_MIGRATION,)).fetchone())
+            db.close()

@@ -61,6 +61,10 @@ export default function GenrePicker({ lang, value, onChange }: { lang: "ja" | "e
       </div>
       <div className={styles.dashes} aria-hidden="true">{radarGenres.map(genre => <i key={genre.id} className={genre.id === value ? styles.on : ""} />)}</div>
     </section>
+    {/* Computers (owner pack pc-3pages-1129): every genre as one row of chips instead of the wheel; it slides sideways only when it does not fit. */}
+    <div className={styles.chips} role="group" aria-label={ja ? "ジャンル" : "Category"}>
+      {radarGenres.map(genre => <button type="button" key={genre.id} aria-pressed={genre.id === value} className={genre.id === value ? styles.chipOn : undefined} onClick={() => onChange(genre.id)}>{name(genre)}</button>)}
+    </div>
     {open && createPortal(<div className={styles.layer}>
       <button type="button" className={styles.backdrop} aria-label={ja ? "閉じる" : "Close"} tabIndex={-1} onClick={() => setOpen(false)} />
       <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={ja ? "ジャンルを選ぶ" : "Choose a genre"}>

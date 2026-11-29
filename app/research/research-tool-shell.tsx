@@ -11,12 +11,12 @@ import type { Language } from "@/lib/research/data";
 import base from "./research.module.css";
 import styles from "./research-tools.module.css";
 
-export default function ResearchToolShell({ lang, setLang, title, description, children, desk = false, compactTitle = false, showTools = true, showHeading = true, freshness = false, eyebrow }: { lang: Language; setLang: (lang: Language) => void; title: string; description: string; children: ReactNode; desk?: boolean; compactTitle?: boolean; showTools?: boolean; showHeading?: boolean; freshness?: boolean; eyebrow?: string; footer?: boolean }) {
+export default function ResearchToolShell({ lang, setLang, title, description, children, desk = false, compactTitle = false, showTools = true, showHeading = true, freshness = false, eyebrow, sidebarFrom1024 = false }: { lang: Language; setLang: (lang: Language) => void; title: string; description: string; children: ReactNode; desk?: boolean; compactTitle?: boolean; showTools?: boolean; showHeading?: boolean; freshness?: boolean; eyebrow?: string; footer?: boolean; /** The left menu from 1024px instead of 1100px (owner pack pc-3pages-1129). */ sidebarFrom1024?: boolean }) {
   const pathname = usePathname();
   return <div className={base.app} lang={lang}>
     <a className={base.skip} href="#tool-main">{lang === "ja" ? "本文へ移動" : "Skip to content"}</a>
     <SiteHeader lang={lang} setLang={setLang} />
-    <div className={showTools ? styles.withSidebar : undefined}>
+    <div className={showTools ? `${styles.withSidebar}${sidebarFrom1024 ? ` ${styles.sidebarFrom1024}` : ""}` : undefined}>
     {showTools && <aside className={styles.toolSidebar}><HomeSidebar lang={lang} tab={pathname === "/research/calendar" ? "metrics" : "home"} standalone pathname={pathname} /></aside>}
     <main id="tool-main" className={`${styles.main} ${desk ? styles.desk : ""}`}>
       {/* The common top of a page (owner, Nov 10): Japanese only; English keeps the earlier look. */}

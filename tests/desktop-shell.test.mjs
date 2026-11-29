@@ -12,7 +12,7 @@ test("pages that hid the sidebar show it on desktop, RIZEL'S DESK pages included
     "app/research/companies/company-watch.tsx", "app/research/companies/mu-watch.tsx", "app/research/companies/directory-page.tsx"])
     assert.doesNotMatch(read(file), /showTools=\{false\}/, file);
   const shell = read("app/research/research-tool-shell.tsx");
-  assert.match(shell, /<div className=\{showTools \? styles\.withSidebar : undefined\}>/);
+  assert.match(shell, /<div className=\{showTools \? `\$\{styles\.withSidebar\}/);
   assert.match(shell, /\{showTools && <aside className=\{styles\.toolSidebar\}>/);
   // The sidebar itself is still desktop-only.
   assert.match(read("app/research/research-tools.module.css"), /\.toolSidebar\{display:none\}\n@media\(min-width:1100px\)\{\.withSidebar\{display:grid;/);

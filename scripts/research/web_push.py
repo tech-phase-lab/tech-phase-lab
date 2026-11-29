@@ -167,6 +167,8 @@ def connect(path):
       device_id TEXT NOT NULL, ticker TEXT NOT NULL, attempted_at REAL NOT NULL, event_key TEXT NOT NULL,
       PRIMARY KEY(device_id,ticker,attempted_at))''')
     notice_schema(db)
+    # Each new connection (the monitor connects on startup) applies any one-time migration not yet recorded.
+    run_migrations(db)
     return db
 
 
@@ -187,6 +189,23 @@ def notice_schema(db):
       id TEXT PRIMARY KEY, device_id TEXT NOT NULL, kind TEXT NOT NULL, page TEXT NOT NULL, title TEXT NOT NULL,
       sent_at REAL NOT NULL, opened_at REAL, dismissed_at REAL)''')
     db.execute('CREATE INDEX IF NOT EXISTS push_notices_device ON push_notices(device_id, sent_at)')
+
+
+# One-time data changes, each applied once per database and recorded here, so a later choice by the member is never overridden.
+ECON_ALL_TEN_MIGRATION = 'econ-kinds-all-ten-2026-11-29'
+
+
+def run_migrations(db, now=None):
+    """Owner, Nov 29 (no real members yet): every device registered before today also gets all ten economic indicators. Applied once,
+    in the same transaction as its marker; a list changed afterwards stays as the member left it."""
+    db.execute('CREATE TABLE IF NOT EXISTS push_migrations (name TEXT PRIMARY KEY, applied_at REAL NOT NULL)')
+    if db.execute('SELECT 1 FROM push_migrations WHERE name=?', (ECON_ALL_TEN_MIGRATION,)).fetchone():
+        return
+    with db:
+        if db.execute('SELECT 1 FROM push_migrations WHERE name=?', (ECON_ALL_TEN_MIGRATION,)).fetchone():
+            return
+        db.execute('UPDATE push_devices SET econ_kinds=?', (json.dumps(list(ECON_KINDS)),))
+        db.execute('INSERT INTO push_migrations(name, applied_at) VALUES(?,?)', (ECON_ALL_TEN_MIGRATION, time.time() if now is None else now))
 
 
 def notice_kind(payload, page):
