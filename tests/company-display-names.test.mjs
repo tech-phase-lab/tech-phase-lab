@@ -63,7 +63,7 @@ test("Japanese names come from the site's maps; Latin names in the map stay Lati
   assert.deepEqual(byTicker.TT, { ticker: "TT", ja: "Trane Technologies", en: "Trane Technologies" });
   assert.equal(byTicker.NFLX.ja, "ネットフリックス");
   // Every theme ticker in the universe shows the map's Japanese name unless the map entry is one business inside the company.
-  for (const r of all) if (theme[r.ticker] && !/[(（]/.test(theme[r.ticker].ja) && !["ABT", "OXY", "CFG"].includes(r.ticker))
+  for (const r of all) if (theme[r.ticker] && !/[(（]/.test(theme[r.ticker].ja) && !["ABT", "OXY", "CFG", "UNH", "AEP", "PSA"].includes(r.ticker)) // COMPANY_NAME tickers keep their own Japanese source
     assert.equal(r.ja, theme[r.ticker].ja.replace(/(?<=[A-Za-z0-9])社$/, ""), r.ticker);
   // A ticker none of the lists knows keeps its cleaned English name in Japanese too.
   for (const r of all) if (!JAPANESE.test(r.ja)) assert.equal(r.ja, r.en, r.ticker);

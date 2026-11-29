@@ -181,7 +181,7 @@ def matches_public_snapshot(row, item, reference):
             publication = {'publishedOn': published}
         elif published and re.search(r'T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$', published):
             publication = {'publishedAt': stamp.isoformat()}
-        return bool(row['url'] == item['url'] and news_policy.headline(row['title'])[:180] == item['title']
+        return bool(row['url'] == item['url'] and news_policy.display_headline(row['title']) == item['title']
                     and observed.isoformat() == item['observedAt']
                     and publication == {key: item[key] for key in ('publishedAt', 'publishedOn') if key in item})
     except (ValueError, TypeError, KeyError):

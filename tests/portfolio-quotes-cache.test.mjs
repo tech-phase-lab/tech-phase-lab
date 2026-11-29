@@ -92,6 +92,7 @@ test("watchlist weekly returns: different lists share each ticker's reading", as
     [/import \{ GROUPS[^;]*;/, "const GROUPS = [], tickersOf = () => [];"],
     [/import \{ createBatcher[^;]*;/, "const createBatcher = globalThis.__createBatcher;"],
     [/import \{ stockReturns[^;]*;/, "const stockReturns = x => ({ ticker: x.ticker, returns: {} });"],
+    [/import \{ marketPhase[^;]*;/, "const marketPhase = () => \"closed\";"],
   ]);
   const a = await loadReturnsFor(["MU", "NVDA"]);
   assert.deepEqual(a.stocks.map(s => s.ticker).sort(), ["MU", "NVDA"]);
