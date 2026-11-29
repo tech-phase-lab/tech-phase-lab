@@ -1,9 +1,13 @@
-export function webhookService({ store, paypal, reconciliation, ownerId, allowedUser = userId => userId === ownerId }) {
+import { CARD_EVENTS } from './card-webhook.mjs';
+// card: the card-contract handler (card-webhook.mjs), passed only while a card flag is on; cards: the card store, so a
+// dispute on a card payment also stops that contract's renewals. Without them every event is handled as before.
+export function webhookService({ store, paypal, reconciliation, ownerId, allowedUser = userId => userId === ownerId, card = null, cards = null }) {
   return async (headers,event) => {
     if (!event || typeof event !== 'object' || !/^[A-Za-z0-9-]{1,128}$/.test(event.id ?? '') ||
         typeof event.event_type !== 'string') throw Error('INVALID_EVENT');
     if (!await paypal.verify(headers,event)) throw Error('INVALID_SIGNATURE');
     const type = event.event_type;
+    if (card && CARD_EVENTS.includes(type)) return card(type,event);
     if (['CUSTOMER.DISPUTE.CREATED','CUSTOMER.DISPUTE.UPDATED','CUSTOMER.DISPUTE.RESOLVED'].includes(type)) {
       const transactions = event.resource?.disputed_transactions;
       if (typeof event.resource?.dispute_id !== 'string' || !/^[A-Za-z0-9-]{1,128}$/.test(event.resource.dispute_id) ||
@@ -19,6 +23,7 @@ export function webhookService({ store, paypal, reconciliation, ownerId, allowed
         await store.holdTransaction(transactionId,'DISPUTED');
         if (!local || !allowedUser(local.user_id)) continue;
         await store.hold(local.user_id,local.id,'DISPUTED');
+        if (cards && local.kind === 'card') await cards.holdContract(local.id,'DISPUTED');
         matched = true;
       }
       return {status:matched ? 'review-required' : 'ignored'};

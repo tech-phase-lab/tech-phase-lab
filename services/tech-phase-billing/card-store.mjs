@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
 import { cardPeriod } from './settlement.mjs';
 // Card contracts (db/tech-phase/011_card_billing.sql). A pg Pool-compatible dependency, like billingStore.
@@ -193,6 +193,196 @@ export function cardStore(pool, mode = 'sandbox') {
       });
     },
 
+    // ---- renewals (card-renewal.mjs)
+    /** Contracts whose period has ended (plus a minute of clock margin) and that may be charged now: a saved card, no
+     * review, no refund/reversal/dispute hold and no retry waiting. */
+    async due(now, limit = 50) {
+      return (await pool.query(`SELECT c.*,s.user_id,s.currency,s.minor FROM ${S}.card_contracts c JOIN ${S}.subscriptions s ON s.id=c.subscription_id
+        WHERE c.state IN ('active','past_due') AND c.vault_id IS NOT NULL AND c.current_period_end <= $1
+          AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= $2) AND s.kind='card' AND s.state IN ('active','suspended')
+          AND NOT EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=s.id)
+          AND NOT EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.adverse_transactions a USING(transaction_id) WHERE p.subscription_id=s.id)
+        ORDER BY c.current_period_end LIMIT $3`, [new Date(now - RENEWAL_MARGIN), new Date(now), limit])).rows.map(iso);
+    },
+    /** Card orders whose answer is not final yet (both purposes), oldest first. */
+    async openCharges(limit = 50) {
+      return (await pool.query(`SELECT * FROM ${S}.card_orders WHERE state = ANY($1) ORDER BY created_at LIMIT $2`, [OPEN, limit])).rows.map(iso);
+    },
+    /**
+     * Start renewal attempt n (= periods paid so far) under the contract lock. The partial unique index allows one live
+     * charge per period, so a second worker cannot charge again; after MAX_RENEWAL_ATTEMPTS declines, nothing more.
+     */
+    async begin(row, now = Date.now()) {
+      return transaction(async db => {
+        const sub = await one(db, `SELECT * FROM ${S}.subscriptions WHERE id=$1 FOR UPDATE`, [row.subscription_id]);
+        const c = await one(db, `SELECT * FROM ${S}.card_contracts WHERE subscription_id=$1 FOR UPDATE`, [row.subscription_id]);
+        if (!sub || !c || !['active', 'past_due'].includes(c.state) || !c.vault_id || c.current_period_end !== row.current_period_end ||
+            !['active', 'suspended'].includes(sub.state)) return { skip: 'changed' };
+        if (Date.parse(c.current_period_end) > now - RENEWAL_MARGIN) return { skip: 'not-due' };
+        const n = c.periods_paid;
+        const live = await one(db, `SELECT id FROM ${S}.card_orders WHERE subscription_id=$1 AND period_index=$2 AND state IN ('capturing','pending','uncertain','paid','review')`, [sub.id, n]);
+        if (live) return { skip: 'in-flight' };
+        const tries = (await one(db, `SELECT count(*)::int AS n FROM ${S}.card_orders WHERE subscription_id=$1 AND period_index=$2`, [sub.id, n])).n;
+        if (tries >= MAX_RENEWAL_ATTEMPTS) return { skip: 'exhausted' };
+        const order = await one(db, `INSERT INTO ${S}.card_orders(id,subscription_id,purpose,period_index,attempt,currency,minor,capture_key,state,created_at,updated_at)
+          VALUES ($1,$2,'renewal',$3,$4,$5,$6,$7,'capturing',$8,$8) RETURNING *`,
+          [randomUUID(), sub.id, n, tries + 1, sub.currency, sub.minor, randomUUID(), new Date(now)]);
+        return { order, contract: c, subscription: sub };
+      });
+    },
+    async bindRenewal(order, paypalOrderId, now = Date.now()) {
+      if (!/^[A-Z0-9]{8,32}$/.test(paypalOrderId ?? '')) throw Error('PAYMENT_MISMATCH');
+      const row = await one(pool, `UPDATE ${S}.card_orders SET paypal_order_id=$2,updated_at=$3 WHERE id=$1 AND (paypal_order_id IS NULL OR paypal_order_id=$2) RETURNING *`,
+        [order.id, paypalOrderId, new Date(now)]);
+      if (!row) throw Error('PAYMENT_MISMATCH');
+      return row;
+    },
+    /** PayPal refused a renewal: nothing was taken. Retry one day, then two more days later (by day 3, as for RESOLUTE);
+     * after the last refusal the contract ends, the saved card is deleted and access ends with the paid period. */
+    async declined(order, failure, now = Date.now()) {
+      return transaction(async db => {
+        const { order: o, contract } = await lockAll(db, order.id);
+        if (o.state === 'paid' || o.purpose !== 'renewal') return 'ignored';
+        await db.query(`UPDATE ${S}.card_orders SET state='declined',failure=COALESCE($2,failure),updated_at=$3 WHERE id=$1`, [o.id, code(failure) ?? 'DECLINED', new Date(now)]);
+        if (!['active', 'past_due'].includes(contract.state) || contract.periods_paid !== o.period_index) return 'ignored';
+        const last = o.attempt >= MAX_RENEWAL_ATTEMPTS;
+        await db.query(`UPDATE ${S}.card_contracts SET failures=$2,state=$3,end_reason=$4,next_attempt_at=$5,token_delete_pending=$6,updated_at=$7 WHERE subscription_id=$1`,
+          [contract.subscription_id, Math.min(o.attempt, MAX_RENEWAL_ATTEMPTS), last ? 'ended' : 'past_due', last ? 'DECLINED' : null,
+            last ? null : new Date(now + RETRY_DELAYS[o.attempt - 1]), last && Boolean(contract.vault_id), new Date(now)]);
+        await db.query(`UPDATE ${S}.subscriptions SET state=$2,updated_at=$3 WHERE id=$1 AND state IN ('active','suspended')`,
+          [contract.subscription_id, last ? 'expired' : 'suspended', new Date(now)]);
+        return last ? 'ended' : 'retry';
+      });
+    },
+    /** End a contract that can no longer renew (expired card, no saved card, account gone). Charges nothing; access
+     * stays until the paid period ends. The saved card, if any, is deleted at PayPal by the next run. */
+    async end(subscriptionId, reason, now = Date.now()) {
+      return transaction(async db => {
+        const c = await one(db, `SELECT * FROM ${S}.card_contracts WHERE subscription_id=$1 FOR UPDATE`, [subscriptionId]);
+        if (!c || !['active', 'past_due'].includes(c.state)) return false;
+        await db.query(`UPDATE ${S}.card_contracts SET state='ended',end_reason=$2,next_attempt_at=NULL,token_delete_pending=$3,updated_at=$4 WHERE subscription_id=$1`,
+          [subscriptionId, code(reason) ?? 'ENDED', Boolean(c.vault_id), new Date(now)]);
+        await db.query(`UPDATE ${S}.subscriptions SET state=$2,updated_at=$3 WHERE id=$1 AND state IN ('active','suspended')`,
+          [subscriptionId, Date.parse(c.current_period_end) > now ? 'cancelled' : 'expired', new Date(now)]);
+        return true;
+      });
+    },
+    /** A newer expiry PayPal reports for the saved card (card updater). */
+    async updateExpiry(subscriptionId, expiry, now = Date.now()) {
+      if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(expiry ?? '')) return;
+      await pool.query(`UPDATE ${S}.card_contracts SET expiry=$2,updated_at=$3 WHERE subscription_id=$1 AND (expiry IS NULL OR expiry < $2)`, [subscriptionId, expiry, new Date(now)]);
+    },
+
+    // ---- cancellation, saved-card lifecycle
+    /** Auto-renew off (the member's cancel): stop scheduling at once, keep access until the paid period ends, and mark
+     * the saved card for deletion at PayPal. Idempotent. Returns the contract as it was, or null when there is none. */
+    async stop(userId, subscriptionId, now = Date.now()) {
+      return transaction(async db => {
+        const sub = await one(db, `SELECT * FROM ${S}.subscriptions WHERE id=$1 AND user_id=$2 AND kind='card' FOR UPDATE`, [subscriptionId, userId]);
+        if (!sub) return null;
+        const c = await one(db, `SELECT * FROM ${S}.card_contracts WHERE subscription_id=$1 FOR UPDATE`, [sub.id]);
+        if (!c) return null;
+        if (['active', 'past_due'].includes(c.state)) {
+          await db.query(`UPDATE ${S}.card_contracts SET state='stopped',stopped_at=$2,end_reason='MEMBER_CANCELLED',next_attempt_at=NULL,
+            token_delete_pending=$3,updated_at=$2 WHERE subscription_id=$1`, [sub.id, new Date(now), Boolean(c.vault_id)]);
+        } else if (c.state === 'review') {
+          // Already charges nothing; the member's cancel still removes the saved card. The review itself stays.
+          await db.query(`UPDATE ${S}.card_contracts SET token_delete_pending=$2,stopped_at=COALESCE(stopped_at,$3),updated_at=$3 WHERE subscription_id=$1`,
+            [sub.id, Boolean(c.vault_id), new Date(now)]);
+        } else if (c.state === 'pending') {
+          await db.query(`UPDATE ${S}.card_contracts SET state='ended',end_reason='MEMBER_CANCELLED',updated_at=$2 WHERE subscription_id=$1`, [sub.id, new Date(now)]);
+          await db.query(`UPDATE ${S}.card_orders SET state='abandoned',failure='MEMBER_CANCELLED',updated_at=$2 WHERE subscription_id=$1 AND state IN ('creating','created')`, [sub.id, new Date(now)]);
+        }
+        if (['active', 'suspended', 'creating'].includes(sub.state)) {
+          await db.query(`UPDATE ${S}.subscriptions SET state=$2,updated_at=$3 WHERE id=$1`, [sub.id, sub.state === 'creating' ? 'expired' : 'cancelled', new Date(now)]);
+        }
+        return c;
+      });
+    },
+    async tokensToDelete(limit = 25) {
+      return (await pool.query(`SELECT subscription_id,vault_id FROM ${S}.card_contracts WHERE token_delete_pending AND vault_id IS NOT NULL
+        ORDER BY updated_at LIMIT $1`, [limit])).rows.map(iso);
+    },
+    /** PayPal deleted the saved card (our DELETE, or the member removed it at PayPal): forget the token. The brand and
+     * last 4 stay for the payment history. A renewing contract stops; access stays until the paid period ends. */
+    async tokenGone(vaultId, reason, now = Date.now()) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(vaultId ?? '')) throw Error('INVALID_EVENT');
+      return transaction(async db => {
+        const c = await one(db, `SELECT * FROM ${S}.card_contracts WHERE vault_id=$1 FOR UPDATE`, [vaultId]);
+        if (!c) return 'unknown';
+        const renewing = ['active', 'past_due'].includes(c.state);
+        await db.query(`UPDATE ${S}.card_contracts SET vault_id=NULL,token_delete_pending=false,token_deleted_at=$2,
+          state=CASE WHEN state IN ('active','past_due') THEN 'stopped' ELSE state END,
+          end_reason=CASE WHEN state IN ('active','past_due') THEN $3 ELSE end_reason END,
+          stopped_at=CASE WHEN state IN ('active','past_due') THEN $2 ELSE stopped_at END,updated_at=$2 WHERE subscription_id=$1`,
+          [c.subscription_id, new Date(now), code(reason) ?? 'TOKEN_DELETED']);
+        if (renewing) await db.query(`UPDATE ${S}.subscriptions SET state='cancelled',updated_at=$2 WHERE id=$1 AND state IN ('active','suspended')`, [c.subscription_id, new Date(now)]);
+        return renewing ? 'stopped' : 'forgotten';
+      });
+    },
+    /** VAULT.PAYMENT-TOKEN.CREATED after PayPal said APPROVED at capture: attach the token to the paid first order's contract. */
+    async tokenCreated(paypalOrderId, vault, now = Date.now()) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(vault?.id ?? '') || !/^[A-Z0-9]{8,32}$/.test(paypalOrderId ?? '')) throw Error('INVALID_EVENT');
+      const row = await one(pool, `UPDATE ${S}.card_contracts c SET vault_id=$2,customer_id=COALESCE($3,customer_id),updated_at=$4
+        FROM ${S}.card_orders o WHERE o.subscription_id=c.subscription_id AND o.paypal_order_id=$1 AND o.purpose='first' AND o.state='paid'
+          AND c.vault_id IS NULL AND c.token_deleted_at IS NULL AND c.state IN ('active','past_due') RETURNING c.subscription_id`,
+        [paypalOrderId, vault.id, /^[A-Za-z0-9_-]{1,64}$/.test(vault.customerId ?? '') ? vault.customerId : null, new Date(now)]);
+      return row ? 'attached' : 'ignored';
+    },
+    /** Refund, reversal or dispute on a card payment: no further charges until the operator has reviewed it. */
+    async holdContract(subscriptionId, reason, now = Date.now()) {
+      await pool.query(`UPDATE ${S}.card_contracts SET state='review',end_reason=$2,next_attempt_at=NULL,updated_at=$3
+        WHERE subscription_id=$1 AND state IN ('pending','active','past_due')`, [subscriptionId, code(reason) ?? 'REVIEW', new Date(now)]);
+    },
+
+    // ---- receipts and notices: a hash key and a state; never the address or the text
+    async noticesDue(now, { upcomingDays = { year: 30 } } = {}) {
+      const at = new Date(now), since = new Date(now - NOTICE_LOOKBACK);
+      const receipts = (await pool.query(`SELECT o.id AS order_id,o.subscription_id,s.user_id,'receipt' AS kind,NULL::timestamptz AS period_end
+        FROM ${S}.card_orders o JOIN ${S}.subscriptions s ON s.id=o.subscription_id
+        WHERE o.state='paid' AND o.updated_at > $1 AND NOT EXISTS (SELECT 1 FROM ${S}.card_notices n WHERE n.order_id=o.id AND n.state IN ('mail','skipped'))
+        ORDER BY o.updated_at LIMIT 50`, [since])).rows;
+      const upcoming = [];
+      for (const [period, days] of Object.entries(upcomingDays)) {
+        if (!Number.isInteger(days) || days < 1 || days > 60) continue;
+        const minor = period === 'year' ? [29800, 20000] : [2980, 2000];
+        upcoming.push(...(await pool.query(`SELECT NULL::uuid AS order_id,c.subscription_id,s.user_id,'upcoming' AS kind,c.current_period_end AS period_end
+          FROM ${S}.card_contracts c JOIN ${S}.subscriptions s ON s.id=c.subscription_id
+          WHERE c.state='active' AND c.vault_id IS NOT NULL AND s.minor = ANY($3) AND c.current_period_end > $1 AND c.current_period_end <= $2
+          LIMIT 50`, [at, new Date(now + days * 86400000), minor])).rows);
+      }
+      const ended = (await pool.query(`SELECT NULL::uuid AS order_id,c.subscription_id,s.user_id,
+          CASE WHEN c.end_reason='CARD_EXPIRED' THEN 'card_expired' WHEN c.end_reason='NOT_VAULTED' THEN 'not_saved' ELSE 'failed' END AS kind,c.current_period_end AS period_end
+        FROM ${S}.card_contracts c JOIN ${S}.subscriptions s ON s.id=c.subscription_id
+        WHERE ((c.state='ended' AND c.end_reason IN ('DECLINED','CARD_EXPIRED','NO_SAVED_CARD')) OR (c.state='stopped' AND c.end_reason='NOT_VAULTED'))
+          AND c.updated_at > $1 LIMIT 50`, [since])).rows;
+      return [...receipts, ...upcoming, ...ended].map(iso).map(n => ({ ...n, key: noticeKey(n) }));
+    },
+    /** Claim before sending. A notice already sent (or skipped) is never sent again; a failed one is retried a few times. */
+    async claimNotice(n, now = Date.now()) {
+      const row = await one(pool, `INSERT INTO ${S}.card_notices(notice_key,subscription_id,order_id,kind,period_end,state,attempts,created_at,updated_at)
+        VALUES ($1,$2,$3,$4,$5,'claimed',1,$6,$6) ON CONFLICT (notice_key) DO UPDATE SET state='claimed',attempts=${S}.card_notices.attempts+1,updated_at=$6
+        WHERE ${S}.card_notices.state='failed' AND ${S}.card_notices.attempts<3 RETURNING notice_key`,
+        [n.key, n.subscription_id, n.order_id ?? null, n.kind, n.period_end ? new Date(n.period_end) : null, new Date(now)]);
+      return Boolean(row);
+    },
+    async finishNotice(n, state, now = Date.now()) {
+      if (!['mail', 'failed', 'skipped'].includes(state)) throw Error('INVALID_NOTICE');
+      await pool.query(`UPDATE ${S}.card_notices SET state=$2,updated_at=$3 WHERE notice_key=$1 AND state='claimed'`, [n.key, state, new Date(now)]);
+    },
+    /** What a receipt prints: amount, date, period and the card's brand / last 4. Never the token. */
+    async receipt(orderId) {
+      return one(pool, `SELECT o.id,o.currency,o.minor,o.purpose,p.paid_at,g.period_start,g.period_end,c.brand,c.last4
+        FROM ${S}.card_orders o JOIN ${S}.payments p ON p.transaction_id=o.capture_id JOIN ${S}.periods g ON g.transaction_id=o.capture_id
+        JOIN ${S}.card_contracts c ON c.subscription_id=o.subscription_id WHERE o.id=$1 AND o.state='paid'`, [orderId]);
+    },
   };
   return store;
 }
+export const MAX_RENEWAL_ATTEMPTS = 3;
+/** Declined renewals: the period-end day, one day later, then two more days later (day 3); then the contract ends. */
+export const RETRY_DELAYS = Object.freeze([86400000, 2 * 86400000]);
+/** Charge a minute after the period ends, so the capture always falls inside the new period whatever the clock skew. */
+export const RENEWAL_MARGIN = 60000;
+const NOTICE_LOOKBACK = 30 * 86400000;
+export const noticeKey = n => createHash('sha256').update(`tech-phase-card-notice-v1\n${n.subscription_id}\n${n.kind}\n${n.order_id ?? ''}\n${n.period_end ? new Date(n.period_end).toISOString() : ''}`).digest('hex').slice(0, 32);

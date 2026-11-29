@@ -221,3 +221,37 @@ class TechPhaseLiveBackupTests(unittest.TestCase):
             self.assertEqual(backup.run_job(self.env, job), 1)
         job.assert_called_once_with()
         self.assertEqual([c.args[1] for c in ping.call_args_list], ['start', 'success'])
+
+    def test_inventory_accepts_the_card_tables_only_as_a_complete_set(self):
+        base = list(backup.TABLES)
+        self.assertEqual(backup.inventory(base), backup.TABLES)
+        with_cards = sorted(base + list(backup.CARD_TABLES))
+        self.assertEqual(list(backup.inventory(with_cards)), with_cards)
+        for broken in (sorted(base + ['card_orders']), sorted(base + list(backup.CARD_TABLES) + ['extra']), base[1:]):
+            with self.assertRaisesRegex(RuntimeError, 'unexpected PRO schema inventory'):
+                backup.inventory(broken)
+
+    def test_card_ledger_checks_run_only_when_the_card_tables_exist(self):
+        def query_for(tables, card_invalid='0'):
+            def fake(args, env=None):
+                sql = args[-1]
+                if 'pg_tables' in sql:
+                    return ('[' + ','.join('"%s"' % t for t in tables) + ']').encode()
+                if 'card_orders o' in sql:
+                    fake.card_checks += 1
+                    return card_invalid.encode()
+                return b'0'
+            fake.card_checks = 0
+            return fake
+        plain = query_for(list(backup.TABLES))
+        with patch.object(backup, 'run', side_effect=plain):
+            backup.verify_ledger({})
+        self.assertEqual(plain.card_checks, 0)
+        cards = query_for(sorted(list(backup.TABLES) + list(backup.CARD_TABLES)))
+        with patch.object(backup, 'run', side_effect=cards):
+            counts = backup.verify_ledger({})
+        self.assertEqual(cards.card_checks, 1)
+        self.assertIn('card_orders', counts)
+        broken = query_for(sorted(list(backup.TABLES) + list(backup.CARD_TABLES)), '1')
+        with patch.object(backup, 'run', side_effect=broken), self.assertRaisesRegex(RuntimeError, 'restored card ledger inconsistent'):
+            backup.verify_ledger({})

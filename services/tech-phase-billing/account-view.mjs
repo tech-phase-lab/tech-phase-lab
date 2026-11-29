@@ -1,4 +1,5 @@
 import {assertSubscription, amountMinor, localPeriod} from './settlement.mjs';
+import {cardContractView} from './card-account.mjs';
 import {periodOfMinor} from './paypal.mjs';
 const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 export const unknownContract = () => ({accessPlan:null,verification:'unavailable',status:null,autoRenew:null,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments:null,unavailableFields:['status','amount','nextBillingAt','accessExpiresAt']});
@@ -25,11 +26,16 @@ function paymentMethod(remote) {
  return {provider:'paypal',brand:last4 ? brand : null,last4};
 }
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
-export async function accountContract({store,paypal,plans}, userId) {
+export async function accountContract({store,paypal,plans,cards=null}, userId) {
  const summary=await store.summary(userId);
  const payments=await paymentHistory(store,userId);
  if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
  const local=await store.get(userId,summary.subscription.id);
+ // Card contract (db/tech-phase/011_card_billing.sql): the schedule is ours, so the view comes from the ledger alone.
+ if(local?.kind==='card'){
+  if(!cards)return {...unknownContract(),payments};
+  try{return {...cardContractView(summary,local,await cards.contract(local.id)),payments};}catch{return {...unknownContract(),payments};}
+ }
  if(!local?.paypal_id)return {...unknownContract(),payments,verification:'pending',reason:'approval-pending'};
  let remote;
  try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}

@@ -2,12 +2,10 @@
 // Everything runs against mocks: no PayPal call, no database outside PGlite.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
-import { sandboxConfig, createPaypal, cardUnit, offer } from '../services/tech-phase-billing/paypal.mjs';
+import { sandboxConfig, createPaypal, offer } from '../services/tech-phase-billing/paypal.mjs';
 import { cardPeriod, cardAuthentication, cardOrderOutcome, monthlyBoundary } from '../services/tech-phase-billing/settlement.mjs';
-import { billingStore } from '../services/tech-phase-billing/store.mjs';
-import { cardStore, FIRST_ATTEMPTS_PER_DAY } from '../services/tech-phase-billing/card-store.mjs';
+import { FIRST_ATTEMPTS_PER_DAY } from '../services/tech-phase-billing/card-store.mjs';
+import { T0, CONSENT, env, database, fakePaypal } from './support/card-billing.mjs';
 import { cardCheckoutService, cardCurrencies, contractReconciler } from '../services/tech-phase-billing/card-checkout.mjs';
 import { checkoutService } from '../services/tech-phase-billing/checkout.mjs';
 import { cardInput } from '../services/tech-phase-billing/card-http.mjs';
@@ -18,69 +16,6 @@ import { liveHandler } from '../services/tech-phase-billing/live-http.mjs';
 import { proPageAllowed } from '../lib/membership/pro-access.ts';
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, isOwnerAccount } from '../lib/membership/entitlements.ts';
 
-const migration = name => readFileSync(new URL('../db/tech-phase/' + name, import.meta.url), 'utf8');
-const SANDBOX = ['001_billing_sandbox.sql', '002_paid_periods_sandbox.sql', '003_provider_billing_clock.sql', '004_dispute_holds_sandbox.sql', '008_yearly_plans.sql', '010_terms_consent.sql'];
-const LIVE = ['005_billing_live.sql', '006_live_recovery.sql', '007_billing_security.sql', '008_yearly_plans.sql', '010_terms_consent.sql'];
-// Real time: the ledger's own created_at defaults use the database clock.
-const T0 = Math.ceil(Date.now() / 1000) * 1000 + 1000;
-const CONSENT = new Date(T0 - 60000).toISOString();
-const env = () => ({ TECH_PHASE_PAYPAL_ENV: 'sandbox', TECH_PHASE_PAYPAL_CLIENT_ID: 'fixture-client', TECH_PHASE_PAYPAL_CLIENT_SECRET: 'fixture-secret',
-  TECH_PHASE_PAYPAL_WEBHOOK_ID: 'WH-fixture', TECH_PHASE_PAYPAL_PLAN_JPY: 'P-' + 'J'.repeat(24), TECH_PHASE_PAYPAL_PLAN_USD: 'P-' + 'U'.repeat(24) });
-
-export async function database(mode, work) {
-  const db = new PGlite();
-  try {
-    if (mode === 'live') await db.exec('CREATE ROLE tech_phase_billing_live_writer');
-    for (const name of mode === 'live' ? LIVE : SANDBOX) await db.exec(migration(name));
-    await db.exec(migration('011_card_billing.sql')); await db.exec(migration('011_card_billing.sql')); // idempotent
-    const pool = { query: (...a) => db.query(...a), connect: async () => ({ query: (...a) => db.query(...a), release() {} }) };
-    await work({ db, store: billingStore(pool, mode), cards: cardStore(pool, mode) });
-  } finally { await db.close(); }
-}
-
-/** A PayPal Orders v2 double: orders created by createCardOrder, 3-D Secure set by the test, capture by key. */
-const view = o => { const copy = structuredClone({ ...o, local: undefined }); delete copy.local; return copy; };
-const refusal = () => { const e = Error('PAYPAL_DECLINED'); e.detail = { stage: 'request', status: 422, issue: 'PAYER_CANNOT_PAY' }; return e; };
-let orderNumber = 0;
-export function fakePaypal({ liability = 'POSSIBLE', capture = 'COMPLETED', vault = 'VAULTED', clock = () => T0, refuse = [] } = {}) {
-  const orders = new Map(), calls = [], captureKeys = new Map();
-  const api = {
-    environment: 'sandbox', calls, orders,
-    cardClientId: () => 'fixture-client',
-    async createCardOrder(order) {
-      calls.push(['create', order.id]);
-      if (refuse.includes(order.currency)) throw refusal();
-      const id = 'ORDER' + String(++orderNumber).padStart(6, '0');
-      orders.set(id, { id, intent: 'CAPTURE', status: 'CREATED', purchase_units: [{ ...cardUnit(order) }], local: order });
-      return { id, status: 'CREATED' };
-    },
-    /** What the browser's card fields do: attach the card and run 3-D Secure. */
-    approve(id, shift = liability) {
-      const o = orders.get(id); o.status = 'APPROVED';
-      o.payment_source = { card: { brand: 'VISA', last_digits: '4242', expiry: '2030-12', authentication_result: { liability_shift: shift } } };
-    },
-    async getOrder(id) { calls.push(['get', id]); const o = orders.get(id); if (!o) throw Error('PAYPAL_RESOURCE_NOT_FOUND'); return view(o); },
-    async captureOrder(id, key) {
-      calls.push(['capture', id, key]);
-      const o = orders.get(id);
-      if (captureKeys.has(id) && captureKeys.get(id) !== key) throw Error('second capture key');
-      captureKeys.set(id, key);
-      if (capture === 'PAYER_CANNOT_PAY') throw refusal();
-      if (capture === 'DECLINE_422') { const e = Error('PAYPAL_DECLINED'); e.detail = { stage: 'request', status: 422, issue: 'INSTRUMENT_DECLINED' }; throw e; }
-      if (capture === 'TIMEOUT') { complete(o, 'COMPLETED'); throw Error('PAYPAL_UNAVAILABLE'); }
-      complete(o, capture);
-      return view(o);
-    },
-  };
-  function complete(o, status) {
-    const unit = o.purchase_units[0];
-    o.status = status === 'COMPLETED' ? 'COMPLETED' : o.status;
-    unit.payments = { captures: [{ id: 'CAP' + o.id, status, amount: unit.amount, custom_id: unit.custom_id, create_time: new Date(clock()).toISOString(),
-      network_transaction_reference: { id: '123456789012345', date: '1216', network: 'VISA' } }] };
-    o.payment_source.card.attributes = vault ? { vault: { id: 'tok_' + o.id, status: vault, customer: { id: 'cust_1' } } } : undefined;
-  }
-  return api;
-}
 const service = (store, cards, paypal, { enabled = true, clock = () => T0 } = {}) =>
   cardCheckoutService({ store, cards, paypal, termsVersion: 'sandbox-v1', enabled: () => enabled, now: clock });
 

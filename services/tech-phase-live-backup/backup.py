@@ -180,15 +180,26 @@ def retained_keys(keys):
         weeks.add(week)
     return keep
 
+# Card contracts (db/tech-phase/011_card_billing.sql) add these three tables. Until that migration is applied the
+# schema has exactly TABLES; afterwards exactly TABLES plus CARD_TABLES. Anything else stops the backup.
+CARD_TABLES = ('card_contracts', 'card_notices', 'card_orders')
+
+
+def inventory(tables):
+    if tables == list(TABLES):
+        return TABLES
+    if tables == sorted(TABLES + CARD_TABLES):
+        return tuple(sorted(TABLES + CARD_TABLES))
+    raise RuntimeError('unexpected PRO schema inventory')
+
 
 def verify_ledger(env):
     def query(sql):
         return run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql], env=env).decode().strip()
     tables = json.loads(query("SELECT coalesce(json_agg(tablename ORDER BY tablename),'[]') "
                              "FROM pg_tables WHERE schemaname='" + SCHEMA + "'"))
-    if tables != list(TABLES):
-        raise RuntimeError('unexpected PRO schema inventory')
-    counts = {table: int(query(f'SELECT count(*) FROM {SCHEMA}.{table}')) for table in TABLES}
+    present = inventory(tables)
+    counts = {table: int(query(f'SELECT count(*) FROM {SCHEMA}.{table}')) for table in present}
     invalid = query(f"""SELECT count(*) FROM {SCHEMA}.payments p
         JOIN {SCHEMA}.subscriptions s ON s.id=p.subscription_id
         LEFT JOIN {SCHEMA}.periods g USING(transaction_id)
@@ -215,6 +226,18 @@ def verify_ledger(env):
       ) differences""")
     if mismatch != '0':
         raise RuntimeError('restored entitlement view inconsistent')
+    if CARD_TABLES[0] in present:
+        # Every paid card order is exactly one recorded payment of its own contract and price, and a card
+        # contract never carries a PayPal Subscriptions id (db/tech-phase/011_card_billing.sql).
+        card_invalid = query(f"""SELECT (SELECT count(*) FROM {SCHEMA}.card_orders o
+            LEFT JOIN {SCHEMA}.payments p ON p.transaction_id=o.capture_id
+            WHERE o.state='paid' AND (p.transaction_id IS NULL OR p.subscription_id<>o.subscription_id
+              OR p.currency<>o.currency OR p.minor<>o.minor))
+          + (SELECT count(*) FROM {SCHEMA}.subscriptions WHERE kind='card' AND paypal_id IS NOT NULL)
+          + (SELECT count(*) FROM {SCHEMA}.card_contracts c LEFT JOIN {SCHEMA}.subscriptions s ON s.id=c.subscription_id
+             WHERE s.id IS NULL OR s.kind<>'card')""")
+        if card_invalid != '0':
+            raise RuntimeError('restored card ledger inconsistent')
     return counts
 
 
