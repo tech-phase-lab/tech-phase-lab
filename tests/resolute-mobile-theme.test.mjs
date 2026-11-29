@@ -7,7 +7,9 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 test("RESOLUTE phone layout carries the shared look; the PC frame does not (owner, Nov 25 §A)", () => {
   const shell = read("../app/resolute/tool-shell.tsx");
   assert.match(shell, /<main className=\{`\$\{styles\.page\} \$\{styles\.mobile\} /);
-  assert.match(shell, /if\(pc && desktop\) return <main className=\{`\$\{styles\.page\} \$\{pc_\.page\}`\}/, "the PC frame stays as it was");
+  // The PC frame is ResolutePcFrame (shared with the settings page since the desktop pass, Nov 29); it draws as before.
+  assert.match(shell, /if\(pc && desktop\) return <ResolutePcFrame locale=\{locale\} setLocale=\{setLocale\} current=\{current\}>/);
+  assert.match(shell, /export function ResolutePcFrame\([^\n]*\n const en=locale==="en";\n return <main className=\{`\$\{styles\.page\} \$\{pc_\.page\}`\}/, "the PC frame stays as it was");
   const css = read("../app/resolute/diagnosis.module.css");
   const theme = css.slice(css.indexOf("RESOLUTE shared look, phone layout"));
   // Dark navy with a soft gold glow from the top; panels with a thin gold edge, navy fill and 22px corners.
