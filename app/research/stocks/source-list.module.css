@@ -1,8 +1,9 @@
 /* The one closed 「出典」 under a relationship map (owner, Nov 25): each document and quote once, with the companies it backs below it. */
-.sources { --line: #2c3a4d; --muted: #93a7ba; --up: #6fb6ea; --down: #ffb35c; --tie: #6fe0b0; --rival: #b9a4e6; --far: #8f9db3;
+.sources { --line: #2c3a4d; --muted: #93a7ba; --up: #6fb6ea; --down: #ffb35c; --tie: #6fe0b0; --rival: #b9a4e6; --far: #8f9db3; --finance: #e9c46a; --investor: #f28fb5; --borrower: #b6d36b;
   margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: #0f1724; padding: 0 14px; color: #e9eef5; }
 .sources [data-tone="up"] { --tone: var(--up); } .sources [data-tone="down"] { --tone: var(--down); } .sources [data-tone="tie"] { --tone: var(--tie); }
 .sources [data-tone="rival"] { --tone: var(--rival); } .sources [data-tone="far"] { --tone: var(--far); }
+.sources [data-tone="finance"] { --tone: var(--finance); } .sources [data-tone="investor"] { --tone: var(--investor); } .sources [data-tone="borrower"] { --tone: var(--borrower); }
 .sources > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
 .sources > summary::-webkit-details-marker { display: none; }
 .sources > summary:focus-visible { outline: 2px solid #e7c889; outline-offset: 2px; }

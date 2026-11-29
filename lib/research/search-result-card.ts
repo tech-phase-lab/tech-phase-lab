@@ -1,6 +1,6 @@
 import { usableFavoriteQuote, type FavoriteQuote } from "./favorite-lists.ts";
 import { LEVERAGED_ETFS } from "./leveraged-etfs.ts";
-import { extendedIsCurrent } from "./market-quote.ts";
+import { extendedIsCurrent, shownExtended } from "./market-quote.ts";
 import { watchlistSector, type SectorLabel } from "./watchlist-sector.ts";
 
 /** Stock search result cards (owner, Nov 25; design sheet 01_銘柄検索_検索結果). Pure helpers, shared by the cards and their tests. */
@@ -35,7 +35,9 @@ export function searchExtendedLine(quote: FavoriteQuote | null | undefined, now:
   const ext = quote?.extended;
   if (!quote || !ext || quote.session === "regular" || !Number.isFinite(ext.percentChange) || !Number.isFinite(ext.price) || ext.price <= 0) return null;
   if (ext.live !== true || (now !== null && !extendedIsCurrent(ext, now))) return null;
-  return { session: ext.session, percentChange: ext.percentChange };
+  // ±0.00%, or a print from inside the regular session: no line (owner, Nov 28–29).
+  const shown = shownExtended(ext);
+  return shown ? { session: shown.session, percentChange: shown.percentChange } : null;
 }
 
 /** The tickers whose prices and sparklines the cards ask for: results that have been on screen, in result order, valid, once each, at most 30

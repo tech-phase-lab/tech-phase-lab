@@ -5,7 +5,7 @@ import StockLogo from "../watchlist/stock-logo";
 import { useFacts, useNumbersHidden, useQuotes, shortName, type CardQuote } from "./use-market";
 import { useLiveQuote } from "./use-live-quote";
 import FlashValue from "./flash-value";
-import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, signedBoth, signedMoney, signedPercent } from "@/lib/research/market-quote";
+import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, shownExtended, signedBoth, signedMoney, signedPercent } from "@/lib/research/market-quote";
 import { useResearchLanguage } from "../use-research-language";
 import StarButton from "./star-button";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
@@ -35,7 +35,8 @@ export function Status({ quote, ja, update, updatedAt }: { quote: CardQuote; ja:
 }
 /** The pre-market / after-hours line: the label, a pulsing point and the time of the latest extended quote, then its price and its move from the close. */
 export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {
-  const ext = quote.extended;
+  // Not shown: a ±0.00% move, a print from inside the regular session or an earlier session (owner, Nov 29: BJRI 「After 12:59」).
+  const ext = shownExtended(quote.extended, quote.asOf);
   if (!ext) return null;
   const amount = ext.price - quote.price, tone = toneOf(ext.percentChange);
   return <div className={styles.ext}>
@@ -102,7 +103,9 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
   const frame = variant === "gauge" ? styles.gaugeCard : styles.dialCard;
   if (!quote) return <><section className={`${styles.card} ${frame}`} aria-busy={!loaded}>
     <div className={styles.head}><Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} /><div className={styles.who}><h3 className={styles.name}>{title}</h3></div></div>
-    <p className={styles.note} role="status">{!loaded ? (ja ? "株価を読み込み中…" : "Loading the price…") : failed ? (ja ? "株価を取得できませんでした。しばらくしてからもう一度お試しください。" : "Could not load the price. Please try again shortly.") : ""}</p></section>
+    <p className={styles.note} role="status">{!loaded ? (ja ? "株価を読み込み中…" : "Loading the price…") : failed ? (ja ? "株価を取得できませんでした。しばらくしてからもう一度お試しください。" : "Could not load the price. Please try again shortly.")
+      // The answer came back without this stock's quote: said so, rather than an empty card (HQ, Nov 29: BRK-B).
+      : (ja ? "この銘柄の株価は表示できません。" : "No price is available for this stock.")}</p></section>
     <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
   const hide = variant === "gauge" && hidden;
   const tone = toneOf(quote.percentChange);

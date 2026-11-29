@@ -74,7 +74,7 @@ test("one shared snapshot: refreshed by the site's minute job through the alloca
   assert.match(data, /const due = leveragedDue\(ages, stocksTrading\(now\)\);/);
   assert.match(data, /const values = await fetchQuotes\(group\)/);
   // fetchQuotes is the batched, prepost quote through twelveCall (the allocator's lease).
-  assert.match(data, /call\("quote", \{ symbol: group\.join\(","\), prepost: "true" \}, tier\)/);
+  assert.match(data, /call\("quote", \{ symbol: asked\.join\(","\), prepost: "true" \}, tier\)/);
   assert.match(data, /await sharedReader\.save\(LEVERAGED_SNAPSHOT_SPEC, "all", /, "written again every minute (the newest copy is in this or the last minute's slot)");
   const route = read("app/api/research/market/leveraged/route.ts");
   assert.match(route, /await loadLeveragedSnapshot\(\)/);

@@ -252,6 +252,9 @@ function filingHtmlToText(html: string) {
   const withoutHiddenContent = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(script|style|noscript|svg|template|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    // Two inline runs that touch (`</span><span …>`) render as one word. Berkshire's 10-K splits its heading as "Item 1. Busines" + "s Description",
+    // which read as "Busines s" and left BRK-B's business view at 422 (annual-sections-not-found, Nov 29).
+    .replace(/<\/(?:span|font|b|i|u|em|strong|small)\s*>(?:<(?:span|font|b|i|u|em|strong|small)\b[^>]*>)/gi, "")
     .replace(/<(br|hr)\b[^>]*>/gi, "\n")
     .replace(/<\/?(address|article|aside|blockquote|caption|dd|div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
@@ -314,7 +317,7 @@ export function extractBusinessSection(html: string, form: string, excerptLimit 
   if (typeof html !== "string" || html.length < 500 || html.length > 30_000_000) return null;
   const text = filingHtmlToText(html);
   const itemSection = form === "10-K"
-    ? bestSection(text, /\bITEM\s+1\s*[.:\-–—]?\s*BUSINESS\b/gi, /\bITEM\s+1A\s*[.:\-–—]?\s*RISK\s+FACTORS\b|\bITEM\s+1B\b/gi)
+    ? bestSection(text, /\bITEM\s+1\s*[.:\-–—]?\s*BUSINESS(?:\s+DESCRIPTION)?\b/gi, /\bITEM\s+1A\s*[.:\-–—]?\s*RISK\s+FACTORS\b|\bITEM\s+1B\b/gi)
     : form === "20-F"
       ? bestSection(text, /\bITEM\s+4\s*[.:\-–—]?\s*INFORMATION\s+ON\s+THE\s+COMPANY\b/gi, /\bITEM\s+4A\b|\bITEM\s+5\s*[.:\-–—]/gi, 80)
       : null;
