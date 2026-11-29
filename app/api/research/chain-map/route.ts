@@ -1,6 +1,7 @@
 import { getMembership } from "@/lib/membership/server";
 import { FREE_SAMPLE_TICKER, mapAccess } from "@/lib/research/map-access";
-import { chainDataFor } from "@/lib/research/chain-map-data";
+import { chainDataFor, chainWithListing } from "@/lib/research/chain-map-data";
+import { isUsListedTicker } from "@/lib/research/us-listed-tickers";
 import { companyNetworkFor } from "@/lib/research/chain-network.server";
 import { companyIntroductions } from "@/lib/research/company-introductions";
 
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     const access = mapAccess(member, ticker);
     if (access !== 200) return Response.json({ ok: false, error: access === 401 ? "sign-in" : access === 403 ? "pro-required" : "unavailable" }, { status: access, headers });
     const chain = chainDataFor(ticker);
-    if (chain) return Response.json({ ok: true, ticker, chain, sample: ticker === FREE_SAMPLE_TICKER }, { headers });
+    // Each company is marked listed or not, so a private company is shown by its name rather than the map's own id (owner, Nov 29).
+    if (chain) return Response.json({ ok: true, ticker, chain: chainWithListing(chain, isUsListedTicker), sample: ticker === FREE_SAMPLE_TICKER }, { headers });
     const intro = companyIntroductions.find(item => item.tickers.includes(ticker));
     const graph = intro ? companyNetworkFor({ cik: intro.cik, ticker }) : null;
     if (!graph) return Response.json({ ok: false, error: "no-map" }, { status: 404, headers });

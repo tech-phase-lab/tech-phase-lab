@@ -111,7 +111,7 @@ test("wiring: members never ask the provider for a monitored company's facts; th
   assert.match(job, /readNextEarnings\(t, today, "warm"\)/);
   assert.match(job, /if \(isBudgetError\(error\)\) \{ if \(asked\) spent -= cost; \}/, "a refusal is not counted as spent");
   // The statistics read still takes the comparison's stored copy first (no credit), and asks the provider through the allocator's tier.
-  assert.match(data, /if \(stored\) return stored\.payload;\n  spend\?\.\(\);\n  return call\("statistics", \{ symbol: ticker \}, tier\);/);
+  assert.match(data, /if \(stored\) return stored\.payload;\n  spend\?\.\(\);\n  return call\("statistics", \{ symbol: providerSymbol\(ticker\) \}, tier\);/);
   const warm = read("app/api/research/compare/warm/route.ts");
   assert.ok(warm.indexOf("await refreshMonitoredFacts()") > 0);
   assert.ok(warm.indexOf("await refreshMonitoredFacts()") < warm.indexOf("await warmMinute("));
