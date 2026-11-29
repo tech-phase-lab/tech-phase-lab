@@ -6,7 +6,7 @@ import { useMinute, useSecond } from "./use-minute";
 import { useChartStore } from "./use-chart-store";
 import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
-import { signedPercent, type Bar } from "@/lib/research/market-quote";
+import { shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
 import { bannerLine, closedDayClose, closedDayLine, freshnessNote, marketBanner, marketPhase } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { nextFlash, startFlash } from "@/lib/research/value-flash";
@@ -286,12 +286,12 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
       <div className={styles.state}>{first ? closedDay ? <><span className={styles.dot} data-closed="true" /><span>{closedDayLine(closedDay, ja)}</span></>
         : <><span key={board.at} className={styles.dot} data-open={banner.lit} data-pulse={banner.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></> : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
-        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = q?.extended;
+        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);
         return <button type="button" key={item.id} className={styles.col} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setActive(null); if (lev) setCategory(CATEGORIES[0].id); }} aria-label={`${item.short} ${ja ? item.sub.ja : item.sub.en}`}>
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
           <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : `${tn === "up" ? "▲" : tn === "down" ? "▼" : "–"} ${signedPercent(q.percentChange)}`}</span>
-          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%) is left out. */}{!closedDay && itemExt && itemExt.percentChange !== null && Math.abs(itemExt.percentChange) >= 0.005 && <ExtLine id={item.id} ext={itemExt} label={t("時間外 ", "Ext. ")} />}
+          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{!closedDay && itemExt && <ExtLine id={item.id} ext={itemExt} label={t("時間外 ", "Ext. ")} />}
         </button>;
       })}</div>
     </section>

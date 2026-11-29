@@ -1,6 +1,6 @@
 import type { FavoriteQuote } from "./favorite-lists.ts";
 import { twelveNumber } from "./twelve-data-values.ts";
-import { marketPhase } from "./us-market-session.ts";
+import { marketPhase, regularCloseMinutes, usMarketSession } from "./us-market-session.ts";
 
 /** Pure helpers for the Twelve Data price display (cards, detail page, indices). No network, no key. */
 type Row = Record<string, unknown>;
@@ -39,8 +39,12 @@ export function parseQuote(raw: unknown, ticker: string): MarketQuote | null {
   if (!Number.isFinite(at)) return null;
   const year = obj(q.fifty_two_week);
   const extPrice = n(q.extended_price), extAt = n(q.extended_timestamp);
-  const extended = extPrice !== null && extPrice > 0 && extAt !== null && extAt > 0
-    ? { price: extPrice, change: n(q.extended_change), percentChange: n(q.extended_percent_change), asOf: new Date(extAt * 1000).toISOString(), session: easternMinutes(extAt * 1000) < 9 * 60 + 30 ? "pre" as const : "post" as const } : null;
+  // A print stamped inside the regular session (owner, Nov 29: BJRI's 「After 12:59:00」 on the 13:00 half day) is the regular session's last trade,
+  // not an after-hours price: it is dropped rather than labelled 「時間外」.
+  const extIso = extPrice !== null && extPrice > 0 && extAt !== null && extAt > 0 ? new Date(extAt * 1000).toISOString() : null;
+  const extSession = extIso === null ? null : extendedSessionAt(extIso);
+  const extended = extIso !== null && extSession !== null && extPrice !== null
+    ? { price: extPrice, change: n(q.extended_change), percentChange: n(q.extended_percent_change), asOf: extIso, session: extSession } : null;
   const positive = (x: unknown) => { const v = n(x); return v !== null && v > 0 ? v : null; };
   return {
     ticker, name: typeof q.name === "string" ? q.name : ticker, exchange: typeof q.exchange === "string" ? q.exchange : "",
@@ -96,7 +100,8 @@ const day = (at: string) => at.slice(0, 10);
 export function isExtendedBar(b: Bar): boolean {
   if (b.at.length < 16) return false;
   const m = Number(b.at.slice(11, 13)) * 60 + Number(b.at.slice(14, 16));
-  return m < 9 * 60 + 30 || m >= 16 * 60;
+  // On an early-close day (13:00) the after-hours session starts at 13:00.
+  return m < 9 * 60 + 30 || m >= regularCloseMinutes(b.at.slice(0, 10));
 }
 /** Keeps what the range means: the last session for 1D, the last five sessions for 1W, this calendar year for YTD, otherwise the last N bars. */
 export function trimBars(bars: Bar[], range: ChartRange, now = Date.now()): Bar[] {
@@ -158,6 +163,8 @@ export function toFavoriteQuote(q: MarketQuote, intraday: Bar[] = [], now = Date
     const minutes = Number(lastBar.at.slice(11, 13)) * 60 + Number(lastBar.at.slice(14, 16));
     extended = { price: lastBar.close, change: lastBar.close - q.price, percentChange: (lastBar.close - q.price) / q.price * 100, asOf: barIso, session: minutes < 9 * 60 + 30 ? "pre" : "post" };
   }
+  // A copy stored before the regular-session check (parseQuote) may still carry a print from inside the regular session: never a 時間外 price.
+  if (extended) { const at = extendedSessionAt(extended.asOf); extended = at === null ? null : { ...extended, session: at }; }
   const history = intraday.map(b => ({ at: easternToIso(b.at), price: b.close })).filter(p => Number.isFinite(Date.parse(p.at)));
   return { ticker: q.ticker, price: q.price, change: q.change, percentChange: q.percentChange, currency: q.currency, asOf: q.asOf,
     session: q.marketOpen ? "regular" : "closed", delayed: false, source: "twelve-data", ...(history.length > 1 ? { history } : {}),
@@ -165,6 +172,39 @@ export function toFavoriteQuote(q: MarketQuote, intraday: Bar[] = [], now = Date
 }
 
 const easternDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+
+const easternWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" });
+/** The extended session a print's time belongs to (New York clock, NYSE calendar with its 13:00 early closes): "pre" before 09:30, "post" from the
+ * regular close (16:00, or 13:00 on an early-close day) on, or null for a print stamped inside the regular session, on a weekend or on a holiday. */
+export function extendedSessionAt(asOf: string): "pre" | "post" | null {
+  const at = Date.parse(asOf);
+  if (!Number.isFinite(at)) return null;
+  const known = usMarketSession(new Date(at));
+  if (known === "regular" || known === "holiday") return null;
+  if (known === null && marketPhase(new Date(at)) === "regular") return null;
+  if (["Sat", "Sun"].includes(easternWeekday.format(at))) return null;
+  return easternMinutes(at) < 9 * 60 + 30 ? "pre" : "post";
+}
+/** Below this size a move prints as ±0.00% and its pre-market / after-hours line is left out everywhere (owner, Nov 28). */
+export const EXTENDED_MIN_PERCENT = 0.005;
+/** The pre-market / after-hours line a page may show for a quote, or null (owner, Nov 28–29). Left out: a move that rounds to ±0.00%, a print stamped
+ * inside the regular session (BJRI 「After 12:59」 on the 13:00 half day), and a print older than the quote's own regular-session price (an earlier
+ * day's after-hours, or a pre-market price once that day's regular session has traded). The session is re-read from the print's own time. */
+export function shownExtended<E extends { price: number; percentChange: number | null; asOf: string; session: "pre" | "post" }>(
+  ext: E | null | undefined, regularAsOf?: string | null): (E & { percentChange: number }) | null {
+  if (!ext || !Number.isFinite(ext.price) || !(ext.price > 0)) return null;
+  const percent = ext.percentChange;
+  if (percent === null || !Number.isFinite(percent) || Math.abs(percent) < EXTENDED_MIN_PERCENT) return null;
+  const session = extendedSessionAt(ext.asOf);
+  if (session === null) return null;
+  const regular = regularAsOf ? Date.parse(regularAsOf) : NaN;
+  if (Number.isFinite(regular)) {
+    const extDay = easternDay.format(Date.parse(ext.asOf)), regularDay = easternDay.format(regular);
+    if (extDay < regularDay) return null;
+    if (session === "pre" && extDay === regularDay && easternMinutes(regular) > 9 * 60 + 30) return null;
+  }
+  return { ...ext, session, percentChange: percent };
+}
 /** True while the pre-market / after-hours session the price belongs to is the one under way now (New York clock, same day). However old the print
  * (the provider's time trails the clock, and a stock can go long without a print), it is still that session's latest price, so every row of a list
  * shows 「プレ」/「時間外」 during that session (owner, Nov 18: SNDK; Nov 25: MRVL, then GOOGL with a print three hours old). */

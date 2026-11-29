@@ -23,7 +23,9 @@ a:hover{filter:brightness(1.1)}
 .tp-glowm{animation:tpglowm 2.2s ease-out infinite}
 @keyframes tpshine{0%{transform:translateX(-120%)}60%,100%{transform:translateX(220%)}}
 .tp-shine{animation:tpshine 3.6s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){.tp-s{animation:none}.tp-d1{opacity:1}.tp-glow{animation:none}.tp-glowm{animation:none}.tp-shine{animation:none}}
+.tp-title{background-image:linear-gradient(100deg,rgba(255,250,228,0) 42%,rgba(255,250,228,.95) 50%,rgba(255,250,228,0) 58%),linear-gradient(180deg,#fff6cf 0%,#f3cf6a 45%,#b9842a 55%,#f0c860 100%);background-size:250% 100%,100% 100%;background-repeat:no-repeat;background-position:150% 0,0 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tptxt 3.6s ease-in-out infinite}
+@keyframes tptxt{0%{background-position:150% 0,0 0}60%,100%{background-position:-50% 0,0 0}}
+@media (prefers-reduced-motion: reduce){.tp-s{animation:none}.tp-d1{opacity:1}.tp-glow{animation:none}.tp-glowm{animation:none}.tp-shine{animation:none}.tp-title{animation:none}}
 
 .tpc{display:flex;flex-direction:column;align-items:stretch;gap:12px}
 .tpc-stage{position:relative;container-type:inline-size;height:calc(var(--w,300px)*1);border-radius:14px;background:radial-gradient(60% 55% at 26% 48%,rgba(61,219,176,0.22),rgba(61,219,176,0) 70%),radial-gradient(60% 55% at 76% 48%,rgba(232,190,85,0.36),rgba(232,190,85,0) 70%),#090a11;border:1px solid rgba(232,190,85,0.3);overflow:hidden;touch-action:pan-y;cursor:pointer;aspect-ratio:1/1.22;height:auto}
@@ -36,13 +38,16 @@ a:hover{filter:brightness(1.1)}
 .tpc-sb{position:absolute;top:0;left:0;right:0;height:5cqw;display:flex;justify-content:space-between;align-items:center;padding:0 2cqw 0 4cqw;font:600 2cqw -apple-system,"Helvetica Neue",sans-serif;color:#fff;z-index:2;background:#0b0f16}
 .tpc-sb>span:last-child{transform:scale(.14cqw)!important;transform:scale(.5)!important}
 .tpc-di{position:absolute;top:1.4cqw;left:50%;width:10.5cqw;height:3cqw;margin-left:-5.25cqw;border-radius:2cqw;background:#000;z-index:3}
-.tpc-img{position:absolute;left:0;right:0;top:5cqw;width:100%;opacity:0;transition:opacity .3s ease}
-.tpc-img.on{opacity:1}
+.tpc-img{position:absolute;left:0;right:0;top:5cqw;width:100%;opacity:0;transform:translateX(100%);transition:transform .55s cubic-bezier(.22,.61,.36,1),opacity .55s ease}
+.tpc-img.on{opacity:1;transform:none}
+.tpc-img.out{transform:translateX(-100%)}
+.tpc[data-dir=back] .tpc-img:not(.on):not(.out){transform:translateX(-100%)}
+.tpc[data-dir=back] .tpc-img.out{transform:translateX(100%)}
 .tpc-gl{position:absolute;inset:0;border-radius:6.2cqw;background:linear-gradient(115deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.02) 28%,rgba(255,255,255,0) 40%);pointer-events:none;z-index:4}
 .tpc-caps{position:absolute;left:0;right:0;bottom:4cqw;height:20px}
 .tpc-cap{position:absolute;inset:0;display:none}
-.tpc-cap.on{display:block;animation:tpcin .35s ease}
-@keyframes tpcin{from{opacity:0}to{opacity:1}}
+.tpc-cap.on{display:block;animation:tpcin .5s ease}
+@keyframes tpcin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .tpc-cap span{position:absolute;width:44cqw;text-align:center;font-size:clamp(10.5px,3.6cqw,13px);font-weight:700;white-space:nowrap}
 .tpc-cap .c1{left:4cqw;color:#3ddbb0}.tpc-cap .c2{right:4cqw;color:#f6d675}
 .tpc-cap .one{left:0;right:0;width:auto;color:#fff1b8;font-size:clamp(11.5px,4cqw,14px)}
@@ -77,7 +82,7 @@ a:hover{filter:brightness(1.1)}
 <span style="font-size: 44px; background: linear-gradient(90deg, #fff1b8, #e8be55 45%, #c8932a); -webkit-background-clip: text; background-clip: text; color: transparent">Research</span>
 </div>
 <h1 style="position: relative; margin: 0; font-family: 'Shippori Mincho B1', serif; font-size: 20px; line-height: 1.6; font-weight: 800; color: #ffffff">米国ハイテク株<br>特化型サイト作りました！</h1>
-<div style="position: relative; overflow: hidden; display: inline-block; align-self: flex-start; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: clamp(21px, 6.6vw, 26px); letter-spacing: 0.08em; white-space: nowrap; padding: 2px 0 6px; border-bottom: 2px solid; border-image: linear-gradient(90deg,#e8be55,rgba(232,190,85,0)) 1"><span style="background: linear-gradient(180deg, #fff6cf 0%, #f3cf6a 45%, #b9842a 55%, #f0c860 100%); -webkit-background-clip: text; background-clip: text; color: transparent">ゼロから再び頂点へ</span><span class="tp-shine" style="position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,248,214,.45),rgba(255,255,255,0));pointer-events:none"></span></div>
+<div style="position: relative; overflow: hidden; display: inline-block; align-self: flex-start; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: clamp(21px, 6.6vw, 26px); letter-spacing: 0.08em; white-space: nowrap; padding: 2px 0 6px; border-bottom: 2px solid; border-image: linear-gradient(90deg,#e8be55,rgba(232,190,85,0)) 1"><span class="tp-title">ゼロから再び頂点へ</span></div>
 </section>
 
 <div style="margin-left: 6px; border-left: 2px solid rgba(232,190,85,0.4); padding-left: 20px; display: flex; flex-direction: column; gap: 44px">
@@ -139,14 +144,14 @@ a:hover{filter:brightness(1.1)}
 <script>
 (function(){var r=document.getElementById('tpc');if(!r)return;var L=r.querySelectorAll('.tpc-l .tpc-img'),R=r.querySelectorAll('.tpc-r .tpc-img'),C=r.querySelectorAll('.tpc-cap'),d=document.getElementById('tpc-dots'),i=0,tm=null,N=C.length,vis=true;
 for(var k=0;k<N;k++)d.appendChild(document.createElement('i'));var ds=d.children;
-function show(j){i=(j+N)%N;for(var k=0;k<N;k++){var on=k===i;L[k].classList.toggle('on',on);R[k].classList.toggle('on',on);C[k].classList.toggle('on',on);ds[k].classList.toggle('on',on)}var n=(i+1)%N;L[n].loading='eager';R[n].loading='eager';}
+function show(j,back){var p=i;i=(j+N)%N;r.setAttribute('data-dir',back?'back':'next');for(var k=0;k<N;k++){var on=k===i,out=k===p&&p!==i;L[k].classList.toggle('on',on);R[k].classList.toggle('on',on);L[k].classList.toggle('out',out);R[k].classList.toggle('out',out);C[k].classList.toggle('on',on);ds[k].classList.toggle('on',on)}var n=(i+1)%N;L[n].loading='eager';R[n].loading='eager';}
 var still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function stop(){if(tm){clearInterval(tm);tm=null}}function start(){stop();if(!still&&!document.hidden&&vis)tm=setInterval(function(){show(i+1)},5000)}
+function stop(){if(tm){clearInterval(tm);tm=null}}function start(){stop();if(!still&&!document.hidden&&vis)tm=setInterval(function(){show(i+1)},7000)}
 if('IntersectionObserver' in window){vis=false;new IntersectionObserver(function(e){vis=e[0].isIntersecting;vis?start():stop()}).observe(r)}
 document.addEventListener('visibilitychange',function(){document.hidden?stop():start()});
-document.getElementById('tpc-prev').onclick=function(){show(i-1);start()};document.getElementById('tpc-next').onclick=function(){show(i+1);start()};
+document.getElementById('tpc-prev').onclick=function(){show(i-1,true);start()};document.getElementById('tpc-next').onclick=function(){show(i+1);start()};
 var sc=document.getElementById('tpc-sc'),x0=null;sc.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
-sc.addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){show(dx<0?i+1:i-1);start()}});
+sc.addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){show(dx<0?i+1:i-1,dx>0);start()}});
 sc.addEventListener('click',function(){show(i+1);start()});show(0);start();})();
 </script>
 

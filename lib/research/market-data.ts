@@ -7,6 +7,7 @@ import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
+import { providerSymbol } from "./provider-symbol.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
@@ -23,8 +24,10 @@ const call = (path: string, params: Record<string, string>, tier: Tier = "user")
 const quoteSpec = (now: number): ReadSpec => ({ name: "md-quote-v1", slotMs: quoteSlotMs("AAPL", now), staleMs: STALE_LIMIT_MS, swr: true });
 
 async function fetchQuotes(group: string[], tier: Tier = "user"): Promise<Map<string, MarketQuote | null>> {
-  const parsed = parseQuotes(await call("quote", { symbol: group.join(","), prepost: "true" }, tier), group);
-  return new Map(group.map(t => [t, parsed[t] ?? null]));
+  // A share class is asked the provider's way (BRK-B → BRK.B) and kept under the site's ticker (HQ, Nov 29: BRK-B's stock page had no price).
+  const asked = group.map(providerSymbol);
+  const parsed = parseQuotes(await call("quote", { symbol: asked.join(","), prepost: "true" }, tier), asked);
+  return new Map(group.map((t, i) => { const q = parsed[asked[i]]; return [t, q ? { ...q, ticker: t } : null]; }));
 }
 
 export async function loadMarketQuotes(tickers: string[], options: { fast?: boolean } = {}): Promise<Record<string, MarketQuote>> {
@@ -129,7 +132,7 @@ async function barsEntry(ticker: string, interval: string, size: number, { slotM
     const base = { interval, outputsize: String(size), order: "desc" };
     const target = MARKET_SYMBOLS[ticker] ? await marketTarget(ticker) : null;
     return parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
-      : await call("time_series", { symbol: ticker, ...base, ...intradayParams(ticker, interval) }, tier));
+      : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier));
   } : null);
   if (!got) throw new Error("bars-unavailable");
   return got;
@@ -216,7 +219,7 @@ async function statisticsFor(ticker: string, tier: Tier = "user", spend?: () => 
   const stored = await cachedStatistics(ticker).catch(() => null);
   if (stored) return stored.payload;
   spend?.();
-  return call("statistics", { symbol: ticker }, tier);
+  return call("statistics", { symbol: providerSymbol(ticker) }, tier);
 }
 /** Production QA, Nov 25 (NVDA, AMD and TSM showed — for EPS, market cap, dividend yield and next earnings while MU did not): the four facts
  * were one cached answer, so a refused 20-credit earnings read threw away NVDA's statistics although the comparison had stored them for
@@ -231,14 +234,15 @@ const factsFailed = new Map<string, number>();
 const failedLately = (key: string) => Date.now() - (factsFailed.get(key) ?? 0) < FACTS_RETRY_MS;
 const noteFailure = (key: string) => { factsFailed.set(key, Date.now()); if (factsFailed.size > 5_000) factsFailed.delete(factsFailed.keys().next().value!); };
 async function readStatFacts(ticker: string, tier: Tier = "user", spend?: () => void): Promise<StatFacts> {
-  const parsed = parseStatistics(await statisticsFor(ticker, tier, spend), ticker);
+  const raw = await statisticsFor(ticker, tier, spend);
+  const parsed = parseStatistics(raw, ticker) ?? parseStatistics(raw, providerSymbol(ticker));
   if (!hasStatFacts(parsed)) throw new Error("facts-empty");
   return parsed;
 }
 async function readNextEarnings(ticker: string, today: string, tier: Tier = "user"): Promise<string | null> {
   // No period=next: Twelve Data answers it with a 404 ("No earning were found") whenever it lists no future date, so every stock page paid
   // 20 credits for an error. The plain list is a valid answer; a future date in it is the next one, none is a valid "not known yet".
-  return parseNextEarnings(await call("earnings", { symbol: ticker }, tier), today);
+  return parseNextEarnings(await call("earnings", { symbol: providerSymbol(ticker) }, tier), today);
 }
 /** EPS, market cap, dividend yield and the next earnings date. The site's own calendar wins over the provider's. A failed, refused or empty
  * read is never stored; the last good copy stands in for it, and members asking for the same company at once share one read.

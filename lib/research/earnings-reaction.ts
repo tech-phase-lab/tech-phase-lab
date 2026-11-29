@@ -1,3 +1,4 @@
+import { shownExtended } from "./market-quote.ts";
 /** The share price move after a results release, from the provider's own quote fields only (nothing inferred). Cause is never stated here. */
 export type ReactionQuote = {
   price: number; percentChange: number | null; asOf: string; session: "regular" | "pre" | "post" | "closed";
@@ -12,9 +13,10 @@ export function reactionLines(quote: ReactionQuote | null | undefined, releasedA
   const out: ReactionLine[] = [];
   // A line without its value is not shown (owner, Nov 27).
   if (typeof quote.percentChange === "number" && Number.isFinite(quote.percentChange) && Date.parse(quote.asOf) >= since) out.push({ label: "通常取引", labelEn: "Regular session", percent: quote.percentChange, at: quote.asOf, base: "前日終値比", baseEn: "vs. previous close" });
-  const x = quote.extended;
-  // A pre-market / after-hours move of ±0.00% is left out, as on the market board (owner, Nov 27).
-  if (x && typeof x.percentChange === "number" && Number.isFinite(x.percentChange) && Math.abs(x.percentChange) >= 0.005 && Date.parse(x.asOf) >= since) out.push({ label: x.session === "pre" ? "プレマーケット" : "時間外", labelEn: x.session === "pre" ? "Pre-market" : "After hours", percent: x.percentChange, at: x.asOf, base: "通常取引の終値比", baseEn: "vs. regular-session close" });
+  // A pre-market / after-hours move of ±0.00% is left out, as on the market board (owner, Nov 27), and so is a print stamped inside the regular
+  // session (owner, Nov 29): shownExtended.
+  const x = shownExtended(quote.extended);
+  if (x && Date.parse(x.asOf) >= since) out.push({ label: x.session === "pre" ? "プレマーケット" : "時間外", labelEn: x.session === "pre" ? "Pre-market" : "After hours", percent: x.percentChange, at: x.asOf, base: "通常取引の終値比", baseEn: "vs. regular-session close" });
   return out;
 }
 export const percentText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p).toFixed(2)}%`;

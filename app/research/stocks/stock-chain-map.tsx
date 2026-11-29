@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CHAIN_KINDS, chainAbove, chainCounts, chainGroup, chainKinds, chainText } from "@/lib/research/chain-map-core";
-import type { ChainCompany, ChainKind, ChainMapData, ChainSource, ChainTone } from "@/lib/research/chain-map-core";
+import { CHAIN_TAGS, chainAbove, chainCounts, chainLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
+import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } from "@/lib/research/chain-map-core";
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
 import styles from "./stock-chain-map.module.css";
@@ -27,18 +27,23 @@ function foldRivals(members: ChainCompany[], main: string[], keep: number) {
 const standardRival = (relation: ChainCompany["relations"][number], root: ChainMapData["root"], ja: boolean) =>
   relation.type === "rival" && (ja ? relation.text === `${root.name}と競合する` : relation.text_en === `Competes with ${root.name_en ?? root.name}`);
 
-function Card({ company, lang, root, anchor = true }: { company: ChainCompany; lang: "ja" | "en"; root: ChainMapData["root"]; anchor?: boolean }) {
+function Card({ company, lang, data, anchor = true }: { company: ChainCompany; lang: "ja" | "en"; data: ChainMapData; anchor?: boolean }) {
   const ja = lang === "ja";
-  const line = company.relations.find(relation => !standardRival(relation, root, ja));
-  return <div className={styles.it} id={anchor ? CARD + company.id : undefined} data-tone={company.relations[0].type}>
-    <div className={styles.itHead}><b>{company.ticker}</b><span>{ja ? company.name : (company.name_en ?? company.name).replace(/([A-Za-z0-9])\(/g, "$1 (")}</span>
-      {chainKinds(company).map(kind => <span key={kind} className={styles.tg} data-tone={kind}>{chainText(kind, "tag", lang)}</span>)}</div>
+  const line = company.relations.find(relation => !standardRival(relation, data.root, ja));
+  const tags = chainTags(data, company);
+  // A company without a U.S. ticker is named once, by its name, not by the map's own id (owner, Nov 29: 「ACTIII」).
+  const name = (ja ? company.name : (company.name_en ?? company.name)).replace(/([A-Za-z0-9])\(/g, "$1 (");
+  return <div className={styles.it} id={anchor ? CARD + company.id : undefined} data-tone={tags[0]}>
+    <div className={styles.itHead}>{company.listed === false ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
+      {tags.map(tag => <span key={tag} className={styles.tg} data-tone={tag}>{chainText(tag, "tag", lang)}</span>)}</div>
     {line && <p className={styles.ln}>{ja ? line.text : line.text_en}</p>}
   </div>;
 }
 
 /** The one footer line under every relationship map (owner, Nov 25). */
 export const CHAIN_NOTE = { ja: "公式資料で確認できた関係のみ", en: "Only relationships confirmed in official materials" } as const;
+
+const farLabel = (byId: Map<string, ChainCompany>, id: string, lang: "ja" | "en") => { const company = byId.get(id); return company ? chainLabel(company, lang) : id; };
 
 /** Every relation's and far link's source as blocks: one per document and quote, listing each company it backs (owner, Nov 25). */
 export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): SourceBlock[] {
@@ -49,9 +54,9 @@ export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): Source
     return { url: source.url, label, press: source.level === "press" && needsPressMark(label, lang), date: source.date, dateKind: "published", quote: source.quote, note: (ja ? source.note : source.note_en) || undefined, row };
   };
   return groupSources([
-    ...data.companies.flatMap(company => company.relations.map(relation => input(relation.source, { who: company.ticker, tone: relation.type, tag: chainText(relation.type, "tag", lang),
+    ...data.companies.flatMap(company => company.relations.map(relation => input(relation.source, { who: chainLabel(company, lang), tone: chainTag(data, company, relation), tag: chainText(chainTag(data, company, relation), "tag", lang),
       text: standardRival(relation, data.root, ja) ? "" : ja ? relation.text : relation.text_en }))),
-    ...data.far.map(link => input(link.source, { who: `${byId.get(link.from)?.ticker ?? link.from} × ${byId.get(link.to)?.ticker ?? link.to}`, tone: "far", tag: chainText("far", "tag", lang),
+    ...data.far.map(link => input(link.source, { who: `${farLabel(byId, link.from, lang)} × ${farLabel(byId, link.to, lang)}`, tone: "far", tag: chainText("far", "tag", lang),
       text: ja ? link.text : link.text_en })),
   ]);
 }
@@ -93,7 +98,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
       out.push({ d: `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2}`, tone, on });
     };
     for (const company of shown) {
-      const kinds = chainKinds(company), on = sel === company.id;
+      const kinds = chainTags(data, company), on = sel === company.id;
       kinds.forEach((kind, index) => {
         const dx = (index - (kinds.length - 1) / 2) * 6;
         if (chainAbove(data, company.row)) curve(point(company.id, "b", dx), point(root, "t", spread(upstream, company.id)), kind, on);
@@ -128,11 +133,11 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   }
 
   const chipOf = (company: ChainCompany) => {
-    const kinds = chainKinds(company);
+    const kinds = chainTags(data, company), label = chainLabel(company, lang);
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
-      <b data-long={company.ticker.length > 6 || undefined}>{company.ticker}</b><small title={ja ? company.sub : company.sub_en}>{ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en}</small>
+      <b data-long={label.length > 6 || undefined} data-name={company.listed === false || undefined}>{label}</b><small title={ja ? company.sub : company.sub_en}>{ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en}</small>
     </button>;
   };
   // A crowded row shows its main companies and a "＋" chip for the rest, so the map stays readable (owner, Oct 19).
@@ -148,18 +153,21 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const rowsOf = (above: boolean) => data.rows.map((row, index) => ({ row, index })).filter(({ index }) => chainAbove(data, index) === above && data.companies.some(company => company.row === index))
     .map(({ row, index }) => <section className={styles.row} key={index}><h4>{ja ? row.ja : row.en}</h4><div className={styles.chips}>{rowChips(index)}</div></section>);
 
+  // The profile's cards run 01–04; 05 is 「競合は？」 when it is shown, and the map takes the next number, never leaving a gap (owner, Nov 29: BJRI had
+  // no rivals and went 04 → 06).
+  const rivalsShown = !sample && data.rivals.length > 0;
   return <section className={styles.chain} aria-label={t("企業の連鎖マップ", "Company relationships")}>
-    {!sample && data.rivals.length > 0 && <div className={styles.rivals}>
+    {rivalsShown && <div className={styles.rivals}>
       <h3><span>05</span>{t("競合は？", "Who competes with it?")}</h3>
-      <div>{data.rivals.map(id => <span key={id}>{byId.get(id)?.ticker ?? id}</span>)}</div>
+      <div>{data.rivals.map(id => <span key={id}>{farLabel(byId, id, lang)}</span>)}</div>
     </div>}
-    <h3 className={styles.mapHeading}><span>{sample ? "05" : "06"}</span>{t("どこと繋がる？", "Who does it work with?")}</h3>
+    <h3 className={styles.mapHeading}><span>{rivalsShown ? "06" : "05"}</span>{t("どこと繋がる？", "Who does it work with?")}</h3>
     <div className={styles.card}>
       <div className={styles.head}>
         <h3>{t("企業の連鎖マップ", "Company relationships")}</h3>
         <div className={styles.id}><div><span className={styles.tk}>{root}</span><span className={styles.nm}>{ja ? data.root.name : (data.root.name_en ?? data.root.name)}</span></div>
           <span className={styles.cnt}>{ja ? `${counts.companies}社 · ${counts.relations}の関係` : `${counts.companies} companies · ${counts.relations} relationships`}</span></div>
-        <div className={styles.legend}>{([...CHAIN_KINDS.filter(kind => data.companies.some(company => chainKinds(company).includes(kind))), ...(data.far.length > 0 ? ["far"] : [])] as ChainTone[]).map(tone => <span key={tone} data-tone={tone}><i />{chainText(tone, "legend", lang)}</span>)}</div>
+        <div className={styles.legend}>{([...CHAIN_TAGS.filter(tag => data.companies.some(company => chainTags(data, company).includes(tag))), ...(data.far.length > 0 ? ["far"] : [])] as ChainTone[]).map(tone => <span key={tone} data-tone={tone}><i />{chainText(tone, "legend", lang)}</span>)}</div>
       </div>
       <div className={styles.mapWrap}>
       <div className={`${styles.map} ${sel ? styles.hasSel : ""}`} ref={map}>
@@ -174,13 +182,13 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
       </div>
       {picked && <div className={styles.picked} role="status">
         <button type="button" className={styles.close} onClick={() => setSel(null)} aria-label={t("閉じる", "Close")}>×</button>
-        <Card company={picked} lang={lang} root={data.root} anchor={false} />
+        <Card company={picked} lang={lang} data={data} anchor={false} />
       </div>}
       </div>
       <div className={styles.lists}>
         <h3>{t(`${root}との関係`, `Relationships with ${root}`)}</h3>
-        {CHAIN_KINDS.map((kind: ChainKind) => {
-          const members = chainGroup(data, kind);
+        {CHAIN_TAGS.map((kind: ChainTag) => {
+          const members = chainTagGroup(data, kind);
           return members.length > 0 && <div className={styles.grp} data-tone={kind} key={kind}>
             <h4 className={styles.gh}><i />{chainText(kind, "group", lang)} <small>{ja ? `${members.length}社` : members.length}</small></h4>
             {members.length >= (kind === "rival" ? RIVAL_FOLD : GROUP_FOLD)
@@ -188,20 +196,20 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
               ? (() => {
                 const { shown, more } = foldRivals(members, kind === "rival" ? data.rivals : [], kind === "rival" ? 5 : GROUP_KEEP);
                 return <>
-                  <div className={styles.items}>{shown.map(company => <Card key={company.id} company={company} lang={lang} root={data.root} />)}</div>
+                  <div className={styles.items}>{shown.map(company => <Card key={company.id} company={company} lang={lang} data={data} />)}</div>
                   <details className={styles.more}>
                     <summary>{ja ? `＋ 残り${more.length}社を開く` : `+ Show ${more.length} more`}</summary>
-                    <div className={styles.items}>{more.map(company => <Card key={company.id} company={company} lang={lang} root={data.root} />)}</div>
+                    <div className={styles.items}>{more.map(company => <Card key={company.id} company={company} lang={lang} data={data} />)}</div>
                   </details>
                 </>;
               })()
-              : <div className={styles.items}>{members.map(company => <Card key={company.id} company={company} lang={lang} root={data.root} />)}</div>}
+              : <div className={styles.items}>{members.map(company => <Card key={company.id} company={company} lang={lang} data={data} />)}</div>}
           </div>;
         })}
         {data.far.length > 0 && <div className={styles.grp} data-tone="far">
           <h4 className={styles.gh}><i />{chainText("far", "group", lang)} <small>{ja ? `${data.far.length}件` : data.far.length}</small></h4>
           <div className={styles.items}>{data.far.map((link, index) => <div className={styles.it} key={index}>
-            <div className={styles.itHead}><b>{byId.get(link.from)?.ticker ?? link.from}</b><span>×</span><b>{byId.get(link.to)?.ticker ?? link.to}</b><span className={styles.tg} data-tone="far">{chainText("far", "tag", lang)}</span></div>
+            <div className={styles.itHead}><b>{farLabel(byId, link.from, lang)}</b><span>×</span><b>{farLabel(byId, link.to, lang)}</b><span className={styles.tg} data-tone="far">{chainText("far", "tag", lang)}</span></div>
             <p className={styles.ln}>{ja ? link.text : link.text_en}</p>
           </div>)}</div>
         </div>}
