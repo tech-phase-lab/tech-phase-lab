@@ -117,3 +117,9 @@ test('the ask screen follows the owner spec: one list, tags, the bar with the da
   assert.doesNotMatch(python,/ドル箱|ゼウス|詐欺|情報商材/,'the words are not written into the code');
   assert.match(readFileSync(new URL('../app/api/research/questions/moderation/route.ts',import.meta.url),'utf8'),/"release", "delete"/);
 });
+
+test('Ask Rizel times carry their zone like every other time on the site (owner, Nov 17: JST in Japanese, ET in English)', () => {
+  const screen=readFileSync(new URL('../app/research/qa/questions.tsx',import.meta.url),'utf8');
+  assert.match(screen,/const zone = zoneLabel\(ja \? "ja" : "en"\)/);
+  assert.equal((screen.match(/\$\{get\("minute"\)\} \$\{zone\}/g) ?? []).length, 2, 'both the question time and the answer time');
+});
