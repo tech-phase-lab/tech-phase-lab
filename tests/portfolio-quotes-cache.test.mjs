@@ -125,3 +125,28 @@ test("portfolio quotes: a read that is refused or fails shows the last good clos
     assert.deepEqual(later.stale, ["MU"]);
   } finally { Date.now = realNow; }
 });
+
+test("theme ranking: a reading with a failed chunk is shown but not cached, so the next open reads the rest (owner, Nov 29)", async () => {
+  globalThis.__cacheStore = new Map(); freshReader();
+  process.env.TWELVE_DATA_API_KEY = "test";
+  const tickers = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "LNG", "DVN"];
+  const { loadThemeReturns } = await load("../lib/research/theme-prices.ts", [
+    ['import { unstable_cache } from "next/cache";', memoryCache],
+    [/import \{ GROUPS[^;]*;/, `const GROUPS = [{ id: "resources" }], tickersOf = () => ${JSON.stringify(tickers)};`],
+    [/import \{ createBatcher[^;]*;/, "const createBatcher = globalThis.__createBatcher;"],
+    [/import \{ stockReturns[^;]*;/, "const stockReturns = x => ({ ticker: x.ticker, returns: {} });"],
+    [/import \{ parseTimeSeries[^;]*;/, ""],
+    [/import \{ marketPhase[^;]*;/, "const marketPhase = () => \"closed\";"],
+  ]);
+  let calls = fakeProvider(["DVN"]);
+  const first = await loadThemeReturns("resources");
+  assert.equal(first.stocks.length, 12, "the chunks that came back are shown");
+  calls = fakeProvider();
+  const second = await loadThemeReturns("resources");
+  assert.deepEqual(second.stocks.map(s => s.ticker).sort(), [...tickers].sort(), "the partial reading was not kept");
+  assert.ok(calls.length > 0);
+  calls = fakeProvider();
+  const third = await loadThemeReturns("all");
+  assert.equal(third.stocks.length, tickers.length);
+  assert.equal(calls.length, 0, "a complete reading is cached as before");
+});
