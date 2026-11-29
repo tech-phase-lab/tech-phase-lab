@@ -308,4 +308,5 @@ test("desktop sidebar: 資産管理 for PRO members and the owner accounts, as i
   // member: the owner accounts, a PRO plan, or (before the check answers) the remembered member hint.
   assert.match(sidebar, /const member = ownerAccount \|\| plan === "pro" \|\| \(!settled && hint !== ""\);/);
   assert.ok(sidebar.indexOf(`key: "portfolio"`) < sidebar.indexOf(`key: "watchlist"`), "the phone menu order: 資産管理, ウォッチリスト, 銘柄手帳");
+  assert.equal((sidebar.match(/"\/research\/portfolio"/g) ?? []).length, 1, "one 資産管理 entry (the sidebar now shows on every research page, #1031)");
 });
