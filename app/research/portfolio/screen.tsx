@@ -167,7 +167,7 @@ export default function PortfolioScreen() {
         setReason(typeof data.reason === "string" ? data.reason : `http-${response.status}${typeof data.error === "string" ? `:${data.error}` : ""}`);
         return;
       }
-      const complete: ReviewRow[] = (data.holdings ?? []).map((h: Holding) => ({ id: nextId++, ticker: h.ticker, name: h.name, shares: String(h.shares), avg: String(h.avgCostUsd), fx: h.avgCostFx, ...(h.avgCostFx ? {} : { bought: today() }) }));
+      const complete: ReviewRow[] = (data.holdings ?? []).map((h: Holding) => ({ id: nextId++, ticker: h.ticker, name: h.name, shares: String(h.shares), avg: String(h.avgCostUsd), fx: h.avgCostFx }));
       const partial: ReviewRow[] = (data.incomplete ?? []).map((r: { ticker: string; name?: string; shares: number | null; avgCostUsd: number | null }) => ({ id: nextId++, ticker: r.ticker, name: r.name, shares: r.shares === null ? "" : String(r.shares), avg: r.avgCostUsd === null ? "" : String(r.avgCostUsd) }));
       if (!complete.length && !partial.length) { setProblem("unreadable"); return; }
       // Keep the order of the screen (rows with a missing number stay where they were).
@@ -369,8 +369,14 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
   const bad = (row: ReviewRow) => !TICKER.test(row.ticker.trim().toUpperCase()) || !((num(row.shares) ?? 0) > 0) || !((num(row.avg) ?? 0) > 0);
   const edit = (id: number, patch: Partial<ReviewRow>) => setReview({ ...review, rows: review.rows.map(row => row.id === id ? { ...row, ...patch } : row) });
   const needs = review.rows.filter(bad);
+  // The purchase day of a row without a yen cost: what the member picked, else the day already saved for this broker and ticker (reading the
+  // same screen again keeps it), else today.
+  const boughtOf = (row: ReviewRow) => {
+    const picked = row.bought ?? existing.find(lot => (lot.source ?? OTHER) === review.source && lot.ticker === row.ticker.trim().toUpperCase())?.boughtOn;
+    return picked && ISO_DAY.test(picked) && picked <= day ? picked : day;
+  };
   const asHolding = (row: ReviewRow): Holding => ({ ticker: row.ticker.trim().toUpperCase(), ...(row.name ? { name: row.name } : {}), shares: num(row.shares) ?? 0, avgCostUsd: num(row.avg) ?? 0,
-    ...(row.fx ? { avgCostFx: row.fx } : { boughtOn: row.bought && ISO_DAY.test(row.bought) && row.bought <= day ? row.bought : day }) });
+    ...(row.fx ? { avgCostFx: row.fx } : { boughtOn: boughtOf(row) }) });
   const save = () => {
     setAttempted(true);
     if (needs.length || !review.rows.length) return;
@@ -415,12 +421,12 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
         <div className={s.fields}>
           <label className={s.fieldBox}><span>{t("株数", "Shares")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.shares} onChange={event => edit(row.id, { shares: event.target.value })} /></label>
           <label className={s.fieldBox}><span>{t("平均取得価額(USD)", "Average cost (USD)")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.avg === "" ? "" : `$${row.avg.replace(/^\$/, "")}`} onChange={event => edit(row.id, { avg: event.target.value.replace(/^\$/, "") })} /></label>
-          {!row.fx && <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得日", "Purchase date")}</span><input type="date" max={day} value={row.bought ?? day} onChange={event => edit(row.id, { bought: event.target.value })} /></label>}
+          {!row.fx && <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得日", "Purchase date")}</span><input type="date" max={day} value={row.bought ?? boughtOf(row)} onChange={event => edit(row.id, { bought: event.target.value })} /></label>}
         </div>
       </section>;
     })}</div>
     <div className={s.reviewTools}>
-      <button type="button" onClick={() => setReview({ ...review, rows: [...review.rows, { id: nextId++, ticker: "", shares: "", avg: "", added: true, bought: day }] })}>{Icon.plus}{t("追加する", "Add row")}</button>
+      <button type="button" onClick={() => setReview({ ...review, rows: [...review.rows, { id: nextId++, ticker: "", shares: "", avg: "", added: true }] })}>{Icon.plus}{t("追加する", "Add row")}</button>
       <button type="button" onClick={() => setReview(null)}>{t("やめる", "Cancel")}</button>
     </div>
     <div className={s.dock}><button type="button" className={`${s.cta} ${s.wide}`} onClick={save}>{t("この内容で登録", "Save these holdings")}</button></div>
