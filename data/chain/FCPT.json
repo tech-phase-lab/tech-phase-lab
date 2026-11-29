@@ -146,6 +146,84 @@
           }
         }
       ]
+    },
+    {
+      "id": "BJRI",
+      "ticker": "BJRI",
+      "name": "BJ'sレストランツ",
+      "name_en": "BJ's Restaurants",
+      "sub": "カジュアルレストラン",
+      "sub_en": "Casual dining",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "保有物件の一覧(付表III)にテナントとしてBJ'sの物件がある",
+          "text_en": "Its property schedule (Schedule III) lists BJ's Restaurants and Brewhouse properties among its tenants",
+          "source": {
+            "label": "フォー・コーナーズ 10-K(2023年度)",
+            "label_en": "Four Corners Property Trust 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+            "level": "official",
+            "date": "2024-02-15",
+            "quote": "BJS refers to the BJ's Restaurants and Brewhouse® properties."
+          }
+        }
+      ]
+    },
+    {
+      "id": "DIN",
+      "ticker": "DIN",
+      "name": "ダイン・ブランズ",
+      "name_en": "Dine Brands Global",
+      "sub": "レストラン(アップルビーズ)",
+      "sub_en": "Restaurants (Applebee's)",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "保有物件の一覧(付表III)にテナントとしてアップルビーズの物件がある",
+          "text_en": "Its property schedule (Schedule III) lists Applebee's properties among its tenants",
+          "source": {
+            "label": "フォー・コーナーズ 10-K(2023年度)",
+            "label_en": "Four Corners Property Trust 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+            "level": "official",
+            "date": "2024-02-15",
+            "quote": "APPLB refers to the Applebee's® properties."
+          }
+        }
+      ]
+    },
+    {
+      "id": "AAP",
+      "ticker": "AAP",
+      "name": "アドバンス・オート・パーツ",
+      "name_en": "Advance Auto Parts",
+      "sub": "自動車部品小売",
+      "sub_en": "Auto parts retail",
+      "sub_short": "小売",
+      "sub_short_en": "Retail",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "保有物件の一覧(付表III)にテナントとしてアドバンス・オート・パーツの物件がある",
+          "text_en": "Its property schedule (Schedule III) lists Advance Auto Parts properties among its tenants",
+          "source": {
+            "label": "フォー・コーナーズ 10-K(2023年度)",
+            "label_en": "Four Corners Property Trust 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+            "level": "official",
+            "date": "2024-02-15",
+            "quote": "ADAUT refers to the Advance Auto Parts properties."
+          }
+        }
+      ]
     }
   ],
   "far": [],

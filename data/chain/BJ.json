@@ -17,6 +17,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "店舗の家主",
+      "en": "Landlords"
     }
   ],
   "rivals": [
@@ -150,6 +154,58 @@
             "level": "official",
             "date": "2026-03-12",
             "quote": "On July 28, 2022, the Company entered into the ABL Revolving Facility with an ABL Revolving Commitment of $1.20 billion pursuant to that certain credit agreement with Bank of America, N.A., as administrative agent and collateral agent, and other lenders party thereto."
+          }
+        }
+      ]
+    },
+    {
+      "id": "KIM",
+      "ticker": "KIM",
+      "name": "キムコ・リアルティ",
+      "name_en": "Kimco Realty",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "コネチカット州ノースヘイブンの商業施設の主要テナントとして、BJ'sを挙げている",
+          "text_en": "Lists BJ's Wholesale Club as a major tenant of Home Depot Plaza in North Haven, Connecticut",
+          "source": {
+            "label": "キムコ 10-K付属の物件一覧(2025年度)",
+            "label_en": "Kimco property list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "HOME DEPOT PLAZA - NORTH HAVEN | 1998 | 338,666 | 99.3 | HOME DEPOT | 111,500 | DICK'S SPORTING GOODS | 48,265 | BJ'S WHOLESALE CLUB | 109,920"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MAC",
+      "ticker": "MAC",
+      "name": "メイセリッチ",
+      "name_en": "Macerich",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "保有する商業施設の核テナントの一覧に、BJ'sを挙げている",
+          "text_en": "Lists BJ's Wholesale Club among the anchor tenants of its centers",
+          "source": {
+            "label": "メイセリッチ 10-K(2025年度)",
+            "label_en": "Macerich 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/912242/000091224226000016/mac-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "BJ's Wholesale Club | 1 | - | 123,000 | 123,000"
           }
         }
       ]

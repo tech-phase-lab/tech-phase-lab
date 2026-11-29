@@ -23,7 +23,9 @@
       "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "SEM"
+  ],
   "companies": [
     {
       "id": "LEEHEALTH",
@@ -151,6 +153,32 @@
             "level": "official",
             "date": "2026-05-15",
             "quote": "On May 14, 2026, Encompass Health Corporation (the \"Company\") and certain of its subsidiaries, as guarantors (the \"Guarantors\"), entered into a purchase agreement (the \"Purchase Agreement\") with Wells Fargo Securities, LLC, as the representative of the initial purchasers (the \"Initial Purchasers\"), with respect to a private offering (the \"Notes Offering\") by the Company of $500,000,000 in aggregate principal amount of 5.875% senior notes due 2034 (the \"Notes\"), along with"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PIEDMONT",
+      "ticker": "Piedmont",
+      "name": "ピードモント・ヘルスケア",
+      "name_en": "Piedmont Healthcare",
+      "sub": "病院(非上場)",
+      "sub_en": "Hospital system (private)",
+      "sub_short": "病院",
+      "sub_short_en": "Hospitals",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2024年7月にジョージア州オーガスタの病院を拠出して広げた合弁の相手",
+          "text_en": "Partner in a joint venture it expanded in July 2024 with its Augusta, Georgia hospital",
+          "source": {
+            "label": "エンコンパス・ヘルス 10-K(2025年度)",
+            "label_en": "Encompass Health 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/785161/000078516126000081/ehc-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Effective July 1, 2024, we expanded our existing joint venture with Piedmont Healthcare (\"Piedmont\"), which we control, by contributing the assets and operations of our previously wholly-owned 70 -bed hospital in Augusta, Georgia."
           }
         }
       ]

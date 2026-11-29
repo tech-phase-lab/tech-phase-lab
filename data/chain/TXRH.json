@@ -156,6 +156,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "BRX",
+      "ticker": "BRX",
+      "name": "ブリックスモア・プロパティー・グループ",
+      "name_en": "Brixmor Property Group",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "ニュージャージー州の商業施設のテナントとして、テキサス・ロードハウスを挙げている",
+          "text_en": "Lists Texas Roadhouse among the tenants of one of its New Jersey centers",
+          "source": {
+            "label": "ブリックスモア 10-K付属の物件一覧(2025年度)",
+            "label_en": "Brixmor property list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+            "level": "official",
+            "date": "2026-02-09",
+            "quote": "Dollar Tree, Marshalls, Pep Boys, Petco, Ross Dress for Less, Texas Roadhouse"
+          }
+        }
+      ]
     }
   ],
   "far": [],

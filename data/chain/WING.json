@@ -13,6 +13,14 @@
     {
       "ja": "出資・旧大株主",
       "en": "Investment & former sponsor"
+    },
+    {
+      "ja": "店舗の家主",
+      "en": "Landlords"
+    },
+    {
+      "ja": "取引先",
+      "en": "Partners"
     }
   ],
   "rivals": [],
@@ -117,6 +125,84 @@
             "level": "official",
             "date": "2017-03-03",
             "quote": "Represents a one-time fee of $3.3 million that was paid in consideration for the termination of our management agreement with Roark Capital Management during the second quarter of 2015 in connection with our initial public offering."
+          }
+        }
+      ]
+    },
+    {
+      "id": "BFS",
+      "ticker": "BFS",
+      "name": "ソール・センターズ",
+      "name_en": "Saul Centers",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "ボルティモアの商業施設Ravenwoodのテナントとして、ウィングストップを挙げている",
+          "text_en": "Lists Wingstop among the tenants of its Ravenwood center in Baltimore",
+          "source": {
+            "label": "ソール・センターズ 10-K(2025年度)",
+            "label_en": "Saul Centers 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/907254/000090725426000006/bfs-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Ravenwood | Baltimore, MD | 93,328 | 1972 (2006) | 8.0 | 90% | 91% | 92% | 93% | 95% | Giant Food, Dominos, Wingstop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "AKR",
+      "ticker": "AKR",
+      "name": "アカディア・リアルティ・トラスト",
+      "name_en": "Acadia Realty Trust",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "ニューヨーク市ブロンクスの物件Bartow Avenueのテナントとして、ウィングストップを挙げている",
+          "text_en": "Lists Wingstop as a tenant of its Bartow Avenue property in the Bronx, New York",
+          "source": {
+            "label": "アカディア 10-K(2025年度)",
+            "label_en": "Acadia Realty Trust 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/899629/000119312526051677/akr-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "Bartow Avenue | Wingstop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TKO",
+      "ticker": "TKO",
+      "name": "TKOグループ",
+      "name_en": "TKO Group",
+      "sub": "スポーツ・娯楽(UFC・WWE)",
+      "sub_en": "Sports entertainment (UFC, WWE)",
+      "sub_short": "娯楽",
+      "sub_short_en": "Sports",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "提携・マーケティング契約を結ぶ大手ブランドの1社として、ウィングストップを挙げている",
+          "text_en": "Names Wingstop among the leading brands it has partnership and marketing agreements with",
+          "source": {
+            "label": "TKO 10-K(2025年度)",
+            "label_en": "TKO Group 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1973266/000119312526071651/tko-20251231.htm",
+            "level": "official",
+            "date": "2026-02-25",
+            "quote": "We have partnerships and marketing agreements with a wide variety of leading brands including Meta, Ram Trucks, Anheuser-Busch, IBM, Procter & Gamble, Monster Energy, Cuervo, Total Wireless, Wingstop, Slim Jim, and others across multiple categories."
           }
         }
       ]

@@ -208,6 +208,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "REG",
+      "ticker": "REG",
+      "name": "リージェンシー・センターズ",
+      "name_en": "Regency Centers",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "サンフランシスコ都市圏の商業施設の主要テナントとして、チーズケーキ・ファクトリーを挙げている",
+          "text_en": "Lists The Cheesecake Factory among the major tenants of one of its San Francisco Bay Area centers",
+          "source": {
+            "label": "リージェンシー 10-K(2025年度)",
+            "label_en": "Regency Centers 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "The Container Store, Trufusion, Talbots, The Cheesecake Factory, Barnes & Noble"
+          }
+        }
+      ]
     }
   ],
   "far": [],

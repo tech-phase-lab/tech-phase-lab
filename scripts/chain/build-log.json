@@ -2,8 +2,8 @@
  "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
  "updated": "2026-11-29",
  "counts": {
-  "ready": 1445,
-  "ready_four": 11,
+  "ready": 1446,
+  "ready_four": 10,
   "below_five": 0,
   "skipped": 21,
   "not_attempted": 0
@@ -2888,7 +2888,7 @@
   "BJ": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "COST",
@@ -2925,7 +2925,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1531152/000153115226000007/bj-20260131.htm",
      "label": "BJ's Wholesale Club 10-K (FY ended Jan 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "KIM",
+     "name": "Kimco Realty",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
+     "label": "Kimco property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "MAC",
+     "name": "Macerich",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/912242/000091224226000016/mac-20251231.htm",
+     "label": "Macerich 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added landlords Kimco and Macerich, whose filings list BJ's Wholesale Club as a tenant (FY2025)."
   },
   "BJRI": {
    "status": "ready",
@@ -3641,7 +3658,7 @@
   "CAKE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "FOXRESTAURANT",
@@ -3692,7 +3709,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/887596/000110465926037831/tm2610653d1_8k.htm",
      "label": "The Cheesecake Factory 8-K (March 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "REG",
+     "name": "Regency Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+     "label": "Regency Centers 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Regency Centers, which lists The Cheesecake Factory as a tenant (Regency 10-K FY2025)."
   },
   "CALM": {
    "companies": 5,
@@ -5238,7 +5265,7 @@
   "CUBE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "PSA",
@@ -5282,7 +5309,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1298675/000110465925076934/tm2523233d1_8k.htm",
      "label": "CubeSmart 8-K (August 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NSA",
+     "name": "National Storage Affiliates",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1298675/000129867526000010/cube-20251231x10k.htm",
+     "label": "CubeSmart 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: had three business relationships beside lenders. Added National Storage Affiliates, named as a key competitor in its own 10-K (FY2025)."
   },
   "CUZ": {
    "status": "ready",
@@ -6725,7 +6762,7 @@
   "EHC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "LEEHEALTH",
@@ -6762,7 +6799,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/785161/000078516126000156/ehc-20260514.htm",
      "label": "Encompass Health 8-K (May 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PIEDMONT",
+     "name": "Piedmont Healthcare",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/785161/000078516126000081/ehc-20251231.htm",
+     "label": "Encompass Health 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Piedmont Healthcare, its joint venture partner in Augusta, Georgia (own 10-K FY2025)."
   },
   "EIG": {
    "status": "ready",
@@ -7722,7 +7769,7 @@
   "FCPT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "DRI",
@@ -7759,7 +7806,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1650132/000119312526048898/fcpt-20251231.htm",
      "label": "Four Corners Property Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BJRI",
+     "name": "BJ's Restaurants",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+     "label": "Four Corners Property Trust 10-K (FY2023)"
+    },
+    {
+     "id": "DIN",
+     "name": "Dine Brands Global",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+     "label": "Four Corners Property Trust 10-K (FY2023)"
+    },
+    {
+     "id": "AAP",
+     "name": "Advance Auto Parts",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+     "label": "Four Corners Property Trust 10-K (FY2023)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added BJ's Restaurants, Dine Brands (Applebee's) and Advance Auto Parts, listed among its tenants in its Schedule III (10-K FY2023; later 10-Ks no longer list tenant brands)."
   },
   "FCX": {
    "companies": 8,
@@ -11958,7 +12029,7 @@
   "LPG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 11,
    "added_2026_11_28": [
     {
      "id": "C",
@@ -12016,7 +12087,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
      "label": "Dorian LPG 10-K (FY ended Mar 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "XOM",
+     "name": "Exxon Mobil",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "CVX",
+     "name": "Chevron",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "SHEL",
+     "name": "Shell",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Exxon Mobil, Chevron and Shell, named as customers directly or through the Helios Pool (own 10-K FY ended March 2026)."
   },
   "LPX": {
    "status": "ready",
@@ -13705,7 +13800,7 @@
   "MUSA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "QUICKCHEK",
@@ -13742,7 +13837,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1573516/000157351626000090/musa-20251231.htm",
      "label": "Murphy USA 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "WMT",
+     "name": "Walmart",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1573516/000157351626000090/musa-20251231.htm",
+     "label": "Murphy USA 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Walmart, which leases it the sites of 100 stores (own 10-K FY2025)."
   },
   "MWA": {
    "companies": 6,
@@ -15130,7 +15235,7 @@
   "OII": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "GDI",
@@ -15167,7 +15272,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/73756/000007375626000016/oii-20251231.htm",
      "label": "Oceaneering International 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FBYD",
+     "name": "Falcon's Beyond Global",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1937987/000119312526131874/fbyd-20251231.htm",
+     "label": "Falcon's Beyond Global 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Falcon's Beyond, which bought its Oceaneering Entertainment Systems assets in May 2025 (Falcon's Beyond 10-K FY2025)."
   },
   "OKE": {
    "companies": 6,
@@ -16041,7 +16156,7 @@
   "PK": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "HLT",
@@ -16085,7 +16200,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
      "label": "Park Hotels & Resorts 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "H",
+     "name": "Hyatt Hotels",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+     "label": "Park Hotels & Resorts 10-K (FY2025)"
+    },
+    {
+     "id": "MAR",
+     "name": "Marriott International",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+     "label": "Park Hotels & Resorts 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Hyatt and Marriott, whose brands its core hotels operate under (own 10-K FY2025)."
   },
   "PKG": {
    "companies": 7,
@@ -16713,7 +16845,7 @@
   "PZZA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -16750,7 +16882,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1673358/000119312526082824/yumc-20251231.htm",
      "label": "Yum China 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BATRA",
+     "name": "Atlanta Braves Holdings",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1958140/000110465926020650/batra-20251231x10k.htm",
+     "label": "Atlanta Braves Holdings 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Atlanta Braves Holdings, whose Battery Atlanta complex houses Papa John's global headquarters (Braves 10-K FY2025)."
   },
   "Q": {
    "companies": 7,
@@ -18163,7 +18305,7 @@
   "SGI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "MATTRESSFIRM",
@@ -18200,7 +18342,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1206264/000120626426000015/sgi-20251231.htm",
      "label": "Somnigroup International 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "LEG",
+     "name": "Leggett & Platt",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/58492/000005849226000107/leg-20251231.htm",
+     "label": "Leggett & Platt 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Leggett & Platt, which received an unsolicited acquisition proposal from Somnigroup in December 2025 (Leggett 10-K FY2025)."
   },
   "SHAK": {
    "companies": 5,
@@ -20256,7 +20408,7 @@
   "TRUP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "ARX",
@@ -20300,7 +20452,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1371285/000137128526000018/trup-20251231.htm",
      "label": "Trupanion 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PETSBEST",
+     "name": "Pets Best Insurance Services",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1371285/000137128526000018/trup-20251231.htm",
+     "label": "Trupanion 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Pets Best Insurance Services, which it has underwritten for since 2015 (own 10-K FY2025)."
   },
   "TRV": {
    "companies": 6,
@@ -20380,7 +20542,7 @@
   "TXRH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "PARAGON",
@@ -20417,7 +20579,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1289460/000110465926021292/txrh-20251230x10k.htm",
      "label": "Texas Roadhouse 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BRX",
+     "name": "Brixmor Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+     "label": "Brixmor property list filed with its 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Brixmor, which lists Texas Roadhouse as a tenant (Brixmor property list FY2025)."
   },
   "TXT": {
    "companies": 9,
@@ -22040,10 +22212,9 @@
    ]
   },
   "WING": {
-   "status": "ready_four",
+   "status": "ready",
    "in_universe": true,
-   "companies": 4,
-   "upgrade_target": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "MS",
@@ -22073,7 +22244,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1636222/000163622217000011/a10-k2016.htm",
      "label": "Wingstop 10-K (FY2016)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BFS",
+     "name": "Saul Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/907254/000090725426000006/bfs-20251231.htm",
+     "label": "Saul Centers 10-K (FY2025)"
+    },
+    {
+     "id": "AKR",
+     "name": "Acadia Realty Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/899629/000119312526051677/akr-20251231.htm",
+     "label": "Acadia Realty Trust 10-K (FY2025)"
+    },
+    {
+     "id": "TKO",
+     "name": "TKO Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1973266/000119312526071651/tko-20251231.htm",
+     "label": "TKO Group 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added landlords Saul Centers and Acadia Realty (their 10-Ks list Wingstop as a tenant) and TKO Group (names Wingstop among its brand partners)."
   },
   "WK": {
    "companies": 5,
@@ -22131,7 +22326,7 @@
   "WMS": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "NORMAGROUP",
@@ -22168,7 +22363,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1604028/000119312526455563/d387290d8k.htm",
      "label": "Advanced Drainage Systems 8-K (November 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FERG",
+     "name": "Ferguson",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "CNM",
+     "name": "Core & Main",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Ferguson and Core & Main, its two 10% customers (own 10-K FY ended March 2026)."
   },
   "WMT": {
    "companies": 11,
@@ -22602,7 +22814,7 @@
   "XPEL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -22639,7 +22851,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1767258/000176725821000045/permaplate-membershipint.htm",
      "label": "XPEL agreement filed with its 8-K (May 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "EMN",
+     "name": "Eastman Chemical",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1767258/000176725826000014/xpel-20251231.htm",
+     "label": "XPEL 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Eastman Chemical, named as a principal competitor in its own 10-K (FY2025)."
   },
   "XPO": {
    "companies": 6,
