@@ -77,3 +77,15 @@ div.page .headRow h1 { margin: 0; }
 .picked dd em { font-style: normal; font-family: var(--font-geist-mono, monospace); }
 .picked dd span { margin-left: 12px; white-space: nowrap; }
 .picked small { display: block; margin-top: 4px; font-size: 11px; color: #e0c27a; }
+
+/* Computers, 1024px and wider (owner pack pc-3pages-1129, section 2): the page uses the width; the chart on the left (wider) and
+ * 体力ランキング on the right in a frame of its own, both stretched to the same height. Phones keep everything above. */
+@media (min-width: 1024px) {
+  .page { max-width: none; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+  .columns > .card { margin: 0; padding: 16px 16px 16px; }
+  .columns > .ranking, .columns > .rankWait { margin-top: 0; padding: 16px; border: 1px solid #1f2b3a; border-radius: 18px; background: linear-gradient(180deg, #0c141d, #091019); box-sizing: border-box; }
+  .columns > .rankWait { min-height: 0; }
+  /* The ranking never makes the row taller than the chart (contain: size); when it is longer it scrolls inside its frame. */
+  .columns > .ranking { contain: size; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}

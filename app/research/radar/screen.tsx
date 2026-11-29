@@ -44,7 +44,9 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
   }, [confirmed, request]);
   const radar = payloads[genre] ?? null;
   const pro = radar?.tier === "pro" ? radar : null;
-  return <ResearchToolShell lang={lang} setLang={setLang} title="" description="" showHeading={false}>
+  // Computers (owner pack pc-3pages-1129, section 2): the left menu from 1024px, the genres as one row of chips, then the chart on the
+  // left and 体力ランキング on the right, their bottoms level. Phones unchanged.
+  return <ResearchToolShell lang={lang} setLang={setLang} title="" description="" showHeading={false} sidebarFrom1024>
     <div className={styles.page}>
       <p className={styles.eyebrow}>FINANCIAL RADAR</p>
       <div className={styles.headRow}>
@@ -63,8 +65,8 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
       {!radar && failed === genre ? <p className={styles.note} role="alert">{t("数値を取得できませんでした。しばらくしてからもう一度お試しください。", "We couldn't load the figures. Please try again in a moment.")}</p>
         // Until the API has said whether the visitor is PRO, a plain skeleton: a PRO member never sees the FREE rank chart jump to the
         // figures chart (owner, Nov 25). If that answer cannot be had, the public rank chart the page arrived with is shown.
-        : !radar || (!confirmed && failed !== genre) ? <section className={styles.card} aria-hidden="true"><div className={styles.skeleton} /></section>
-        : <>
+        : !radar || (!confirmed && failed !== genre) ? <div className={styles.columns}><section className={styles.card} aria-hidden="true"><div className={styles.skeleton} /></section></div>
+        : <div className={styles.columns}>
           {pro ? <section className={styles.card}>
             {/* PRO (owner, Nov 26): placed by rank like FREE, with the same axis names and the same first legend line; PRO's two extras on a second line. */}
             <p className={styles.axisY}>{t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")}</p>
@@ -81,7 +83,7 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
             <p className={styles.legendLine}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
           </section>}
           {pro ? <StrengthRanking pro={pro} lang={lang} /> : !confirmed ? <section className={styles.rankWait} aria-hidden="true" /> : <LockedRanking asOf={radar.asOf} lang={lang} />}
-        </>}
+        </div>}
     </div>
   </ResearchToolShell>;
 }

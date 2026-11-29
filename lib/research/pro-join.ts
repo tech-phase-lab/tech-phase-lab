@@ -1,0 +1,33 @@
+/** The gold sign-up box of the PRO feature tour on a computer (owner pack pc-3pages-1129, section 1). Display prices only: the
+ * charged amounts are set on the server and in PayPal (app/research/pro-offer-card.tsx carries the same figures). */
+export type JoinCurrency = "JPY" | "USD";
+
+export const JOIN_HREF = "/research/account?upgrade=1";
+export const ACCOUNT_HREF = "/research/account";
+
+const MONTH: Record<JoinCurrency, string> = { JPY: "¥2,980", USD: "$20" };
+const YEAR: Record<JoinCurrency, string> = { JPY: "¥29,800", USD: "$200" };
+
+export function joinPanelText(currency: JoinCurrency, ja: boolean) {
+  return {
+    price: MONTH[currency],
+    unit: ja ? "/ 月" : "/ month",
+    yearly: ja ? `年額 ${YEAR[currency]}（2か月分お得）` : `Yearly ${YEAR[currency]} (2 months free)`,
+    start: ja ? "PROに申し込む" : "Start PRO",
+    cancel: ja ? "いつでも解約できます" : "Cancel anytime",
+    member: ja ? "PRO会員です" : "You're a PRO member",
+    account: ja ? "マイアカウントへ" : "Go to my account",
+  };
+}
+
+/** Yen unless the reader picked dollars on a PRO card in this tab, or reads in English (the PRO card's own first choice). */
+export function joinCurrency(remembered: JoinCurrency | undefined, ja: boolean): JoinCurrency {
+  return remembered ?? (ja ? "JPY" : "USD");
+}
+
+/** What the box holds: nothing until the membership check answers (no flash), the sign-up for everyone who is not PRO, and
+ * 「PRO会員です」 for PRO members and the owner's accounts (AGENTS.md, operator access). */
+export function joinPanelMode(member: { settled: boolean; plan: string | null; ownerAccount: boolean; ownerRole: boolean }): "wait" | "join" | "member" {
+  if (member.plan === "pro" || member.ownerAccount || member.ownerRole) return "member";
+  return member.settled ? "join" : "wait";
+}
