@@ -115,7 +115,7 @@
 .holders small { display:block; color:var(--muted); font-size:.67rem; margin-top:5px; }
 .holderLink { display:block; border:0; background:none; color:#c5b3ff; font-size:.78rem !important; padding:5px 0; text-align:left; }
 .compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:end; gap:16px; }
-.compare label { flex:1; min-width:0; display:grid; gap:7px; font-size:.75rem; color:var(--muted); }
+.compare .compareField { flex:1; min-width:0; display:grid; gap:7px; font-size:.75rem; color:var(--muted); }
 .compare select { width:100%; max-width:100%; box-sizing:border-box; text-overflow:ellipsis; font-size:1rem; }
 .compare>span { padding-bottom:12px; color:#bda7ef; }
 .overlapResult { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:24px; margin:24px 0 0; padding:20px; background:#131d2b; border:1px solid var(--line); border-radius:8px; }
