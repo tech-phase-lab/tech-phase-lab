@@ -7,164 +7,140 @@
   },
   "rows": [
     {
-      "ja": "優先株の引受",
-      "en": "Preferred stock underwriters"
+      "ja": "融資先・提携先",
+      "en": "Borrowers & partners"
     }
   ],
   "rivals": [],
   "companies": [
     {
-      "id": "BAC",
-      "ticker": "BAC",
-      "name": "バンク・オブ・アメリカ",
-      "name_en": "Bank of America",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
+      "id": "ALK",
+      "ticker": "ALK",
+      "name": "アラスカ・エア・グループ",
+      "name_en": "Alaska Air Group",
+      "sub": "航空",
+      "sub_en": "Airline",
+      "sub_short": "航空",
+      "sub_short_en": "Airline",
       "row": 0,
       "relations": [
         {
-          "type": "up",
-          "text": "2024年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2024 preferred stock offering",
+          "type": "tie",
+          "text": "傘下のハワイアン航空のマイレージ事業で、提携カードを発行する提携先の1社",
+          "text_en": "A card partner in its Hawaiian Airlines unit's HawaiianMiles program",
           "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2024年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2024)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312524165835/d831633dex11.htm",
+            "label": "アラスカ・エア 10-K(2024年度)",
+            "label_en": "Alaska Air Group 10-K (FY2024)",
+            "url": "https://www.sec.gov/Archives/edgar/data/766421/000076642125000009/alk-20241231.htm",
             "level": "official",
-            "date": "2024-06-21",
-            "quote": "BofA Securities, Inc. One Bryant Park New York, New York 10036 J.P. Morgan Securities LLC 383 Madison Avenue New York, New York 10179 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 Wells Fargo Securities, LLC 550 South Tryon Street, 5th Floor Charlotte, North Carolina 28202 As Representatives of the several Underwriters"
+            "date": "2025-02-14",
+            "quote": "Hawaiian's agreements with Barclays, Bank of Hawaii, and Mastercard are drivers of program engagement and revenue.",
+            "note": "傘下のハワイアン航空を通じた関係です。",
+            "note_en": "Relationship runs through its Hawaiian Airlines unit."
           }
         }
       ]
     },
     {
-      "id": "JPM",
-      "ticker": "JPM",
-      "name": "JPMorgan Chase",
-      "name_en": "JPMorgan Chase",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
+      "id": "MATX",
+      "ticker": "MATX",
+      "name": "マトソン",
+      "name_en": "Matson",
+      "sub": "海運",
+      "sub_en": "Ocean shipping",
+      "sub_short": "海運",
+      "sub_short_en": "Shipping",
       "row": 0,
       "relations": [
         {
-          "type": "up",
-          "text": "2024年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2024 preferred stock offering",
+          "type": "down",
+          "text": "バンク・オブ・ハワイが融資団の1行になっている",
+          "text_en": "Bank of Hawaii is a lender under its credit agreement",
           "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2024年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2024)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312524165835/d831633dex11.htm",
+            "label": "マトソン 10-Q付属の契約(2025年6月期)",
+            "label_en": "Matson agreement filed with its 10-Q (June 2025 quarter)",
+            "url": "https://www.sec.gov/Archives/edgar/data/3453/000155837025009928/matx-20250630xex10d3.htm",
             "level": "official",
-            "date": "2024-06-21",
-            "quote": "BofA Securities, Inc. One Bryant Park New York, New York 10036 J.P. Morgan Securities LLC 383 Madison Avenue New York, New York 10179 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 Wells Fargo Securities, LLC 550 South Tryon Street, 5th Floor Charlotte, North Carolina 28202 As Representatives of the several Underwriters"
+            "date": "2025-08-01",
+            "quote": "THIRD AMENDED AND RESTATED CREDIT AGREEMENT MATSON, INC. | bank of hawaii, | as a Lender"
           }
         }
       ]
     },
     {
-      "id": "KBW",
-      "ticker": "KBW",
-      "name": "キーフ・ブリュイエット&ウッズ",
-      "name_en": "Keefe, Bruyette & Woods",
-      "sub": "証券",
-      "sub_en": "Broker",
-      "sub_short": "証券",
-      "sub_short_en": "Broker",
+      "id": "ALEX",
+      "ticker": "ALEX",
+      "name": "アレクサンダー&ボールドウィン",
+      "name_en": "Alexander & Baldwin",
+      "sub": "ハワイの商業不動産",
+      "sub_en": "Hawaii commercial real estate",
+      "sub_short": "不動産",
+      "sub_short_en": "Real est",
       "row": 0,
       "relations": [
         {
-          "type": "up",
-          "text": "2024年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2024 preferred stock offering",
+          "type": "down",
+          "text": "バンク・オブ・ハワイが融資団の1行になっている",
+          "text_en": "Bank of Hawaii is a lender under its credit agreement",
           "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2024年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2024)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312524165835/d831633dex11.htm",
+            "label": "A&B 8-K付属の契約(2025年11月)",
+            "label_en": "Alexander & Baldwin agreement filed with its 8-K (November 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1545654/000154565425000038/firstamendmenttofourthar.htm",
             "level": "official",
-            "date": "2024-06-21",
-            "quote": "BofA Securities, Inc. One Bryant Park New York, New York 10036 J.P. Morgan Securities LLC 383 Madison Avenue New York, New York 10179 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 Wells Fargo Securities, LLC 550 South Tryon Street, 5th Floor Charlotte, North Carolina 28202 As Representatives of the several Underwriters"
+            "date": "2025-11-06",
+            "quote": "Signature Page to First Amendment to Fourth Amended and Restated Credit Agreement BANK OF HAWAII, as a Lender"
           }
         }
       ]
     },
     {
-      "id": "WFC",
-      "ticker": "WFC",
-      "name": "ウェルズ・ファーゴ",
-      "name_en": "Wells Fargo",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
+      "id": "HAWAIIANELEC",
+      "ticker": "HE",
+      "name": "ハワイアン・エレクトリック・インダストリーズ",
+      "name_en": "Hawaiian Electric Industries",
+      "sub": "電力(ハワイ)",
+      "sub_en": "Electric utility (Hawaii)",
+      "sub_short": "電力",
+      "sub_short_en": "Utility",
       "row": 0,
       "relations": [
         {
-          "type": "up",
-          "text": "2024年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2024 preferred stock offering",
+          "type": "down",
+          "text": "バンク・オブ・ハワイが融資団の1行になっている",
+          "text_en": "Bank of Hawaii is a lender under its credit agreement",
           "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2024年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2024)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312524165835/d831633dex11.htm",
+            "label": "ハワイアン・エレクトリック 8-K付属の契約(2025年9月)",
+            "label_en": "Hawaiian Electric agreement filed with its 8-K (September 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/354707/000035470725000044/exhibit101heiagreement.htm",
             "level": "official",
-            "date": "2024-06-21",
-            "quote": "BofA Securities, Inc. One Bryant Park New York, New York 10036 J.P. Morgan Securities LLC 383 Madison Avenue New York, New York 10179 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 Wells Fargo Securities, LLC 550 South Tryon Street, 5th Floor Charlotte, North Carolina 28202 As Representatives of the several Underwriters"
+            "date": "2025-09-08",
+            "quote": "Signature Page to Fourth Amended and Restated Credit Agreement Hawaiian Electric Industries, Inc. | BANK OF HAWAII, | as a Lender"
           }
         }
       ]
     },
     {
-      "id": "GS",
-      "ticker": "GS",
-      "name": "Goldman Sachs",
-      "name_en": "Goldman Sachs",
-      "sub": "金融",
-      "sub_en": "Finance",
-      "sub_short": "金融",
-      "sub_short_en": "Finance",
+      "id": "PARR",
+      "ticker": "PARR",
+      "name": "パー・パシフィック",
+      "name_en": "Par Pacific",
+      "sub": "石油精製",
+      "sub_en": "Oil refining",
+      "sub_short": "石油精製",
+      "sub_short_en": "Refining",
       "row": 0,
       "relations": [
         {
-          "type": "up",
-          "text": "2021年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2021 preferred stock offering",
+          "type": "down",
+          "text": "バンク・オブ・ハワイが資産担保型の融資団の1行になっている",
+          "text_en": "Bank of Hawaii is a lender under its asset-based revolving credit agreement",
           "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2021年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312521186851/d127501dex11.htm",
+            "label": "パー・パシフィック 8-K付属の契約(2026年5月)",
+            "label_en": "Par Pacific agreement filed with its 8-K (May 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/821483/000119312526224142/d176382dex101.htm",
             "level": "official",
-            "date": "2021-06-09",
-            "quote": "Goldman Sachs & Co. LLC 200 West Street New York, New York 10282-2198 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 UBS Securities LLC 1285 Avenue of the Americas New York, New York 10019 As Representatives of the several Underwriters"
-          }
-        }
-      ]
-    },
-    {
-      "id": "UBS",
-      "ticker": "UBS",
-      "name": "UBS",
-      "name_en": "UBS",
-      "sub": "銀行・資産運用",
-      "sub_en": "Bank & wealth management",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "2021年優先株の引受幹事",
-          "text_en": "Lead underwriter of its 2021 preferred stock offering",
-          "source": {
-            "label": "バンク・オブ・ハワイ 8-K付属の契約(2021年6月)",
-            "label_en": "Bank of Hawaii agreement filed with its 8-K (June 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/46195/000119312521186851/d127501dex11.htm",
-            "level": "official",
-            "date": "2021-06-09",
-            "quote": "Goldman Sachs & Co. LLC 200 West Street New York, New York 10282-2198 Keefe, Bruyette & Woods, Inc. 787 Seventh Avenue New York, New York 10019 UBS Securities LLC 1285 Avenue of the Americas New York, New York 10019 As Representatives of the several Underwriters"
+            "date": "2026-05-14",
+            "quote": "Signature Page to Amended and Restated Asset-Based Revolving Credit Agreement | Bank of Hawaii, as a Lender"
           }
         }
       ]

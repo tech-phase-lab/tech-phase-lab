@@ -11,38 +11,21 @@
       "en": "Lenders"
     },
     {
-      "ja": "株式の引受",
-      "en": "Stock underwriters"
+      "ja": "競合",
+      "en": "Competitors"
+    },
+    {
+      "ja": "提携",
+      "en": "Partners"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "UNH",
+    "CVS",
+    "HUM",
+    "CI"
+  ],
   "companies": [
-    {
-      "id": "OXFORDFINANCE",
-      "ticker": "OXFORDFINANCE",
-      "name": "オックスフォード・ファイナンス",
-      "name_en": "Oxford Finance",
-      "sub": "ヘルスケア向け融資",
-      "sub_en": "Healthcare lending",
-      "sub_short": "融資",
-      "sub_short_en": "Lender",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "2022年のタームローンの幹事行",
-          "text_en": "Administrative agent of its 2022 term loan",
-          "source": {
-            "label": "アラインメント・ヘルスケア 10-K(2025年度)",
-            "label_en": "Alignment Healthcare 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
-            "level": "official",
-            "date": "2026-02-27",
-            "quote": "entered into a term loan agreement (the “Oxford Loan Agreement”) with Oxford Finance LLC (“Oxford”), as administrative agent"
-          }
-        }
-      ]
-    },
     {
       "id": "C",
       "ticker": "C",
@@ -70,105 +53,133 @@
       ]
     },
     {
-      "id": "WFC",
-      "ticker": "WFC",
-      "name": "ウェルズ・ファーゴ",
-      "name_en": "Wells Fargo",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "2026年の融資枠の共同主幹事",
-          "text_en": "Joint lead arranger of its 2026 credit facility",
-          "source": {
-            "label": "アラインメント・ヘルスケア 10-K付属の契約(2025年度)",
-            "label_en": "Alignment Healthcare agreement filed with its 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231xexx1021.htm",
-            "level": "official",
-            "date": "2026-02-27",
-            "quote": "CITIBANK, N.A. WELLS FARGO SECURITIES, LLC U.S. BANK NATIONAL ASSOCIATION as Joint Lead Arrangers and Joint Bookrunners"
-          }
-        }
-      ]
-    },
-    {
-      "id": "USB",
-      "ticker": "USB",
-      "name": "USバンコープ",
-      "name_en": "U.S. Bancorp",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "2026年の融資枠の共同主幹事",
-          "text_en": "Joint lead arranger of its 2026 credit facility",
-          "source": {
-            "label": "アラインメント・ヘルスケア 10-K付属の契約(2025年度)",
-            "label_en": "Alignment Healthcare agreement filed with its 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231xexx1021.htm",
-            "level": "official",
-            "date": "2026-02-27",
-            "quote": "CITIBANK, N.A. WELLS FARGO SECURITIES, LLC U.S. BANK NATIONAL ASSOCIATION as Joint Lead Arrangers and Joint Bookrunners"
-          }
-        }
-      ]
-    },
-    {
-      "id": "GS",
-      "ticker": "GS",
-      "name": "Goldman Sachs",
-      "name_en": "Goldman Sachs",
-      "sub": "金融",
-      "sub_en": "Finance",
-      "sub_short": "金融",
-      "sub_short_en": "Finance",
+      "id": "UNH",
+      "ticker": "UNH",
+      "name": "ユナイテッドヘルス・グループ",
+      "name_en": "UnitedHealth Group",
+      "sub": "医療保険",
+      "sub_en": "Health insurance",
+      "sub_short": "医療保険",
+      "sub_short_en": "Insurer",
       "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2021年の新規株式公開(IPO)の引受幹事",
-          "text_en": "Lead underwriter of its 2021 IPO",
+          "type": "rival",
+          "text": "資源の大きい全国規模の保険会社として、競合に挙げている",
+          "text_en": "Named among the larger national insurers it competes with",
           "source": {
-            "label": "アラインメント・ヘルスケア 8-K付属の契約(2021年3月)",
-            "label_en": "Alignment Healthcare agreement filed with its 8-K (March 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000119312521100476/d292883dex11.htm",
+            "label": "アラインメント 10-K(2025年度)",
+            "label_en": "Alignment Healthcare 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
             "level": "official",
-            "date": "2021-03-30",
-            "quote": "Goldman Sachs & Co. LLC Morgan Stanley & Co. LLC As representatives (the “Representatives”) of the several Underwriters named in Schedule I hereto"
+            "date": "2026-02-27",
+            "quote": "Many of the other companies currently providing health insurance coverage and healthcare services, particularly national insurers such as United Health, Aetna, Humana and Cigna, have been in business longer and/or have substantially more resources than we do."
           }
         }
       ]
     },
     {
-      "id": "MS",
-      "ticker": "MS",
-      "name": "モルガン・スタンレー",
-      "name_en": "Morgan Stanley",
-      "sub": "投資銀行",
-      "sub_en": "Investment bank",
-      "sub_short": "投資銀行",
-      "sub_short_en": "Bank",
+      "id": "CVS",
+      "ticker": "CVS",
+      "name": "CVSヘルス",
+      "name_en": "CVS Health",
+      "sub": "医療保険・薬局",
+      "sub_en": "Health insurance & pharmacy",
+      "sub_short": "医療保険",
+      "sub_short_en": "Insurer",
       "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2021年の新規株式公開(IPO)の引受幹事",
-          "text_en": "Lead underwriter of its 2021 IPO",
+          "type": "rival",
+          "text": "傘下のエトナを、資源の大きい全国規模の保険会社として競合に挙げている",
+          "text_en": "Its Aetna unit is named among the larger national insurers it competes with",
           "source": {
-            "label": "アラインメント・ヘルスケア 8-K付属の契約(2021年3月)",
-            "label_en": "Alignment Healthcare agreement filed with its 8-K (March 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000119312521100476/d292883dex11.htm",
+            "label": "アラインメント 10-K(2025年度)",
+            "label_en": "Alignment Healthcare 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
             "level": "official",
-            "date": "2021-03-30",
-            "quote": "Goldman Sachs & Co. LLC Morgan Stanley & Co. LLC As representatives (the “Representatives”) of the several Underwriters named in Schedule I hereto"
+            "date": "2026-02-27",
+            "quote": "Many of the other companies currently providing health insurance coverage and healthcare services, particularly national insurers such as United Health, Aetna, Humana and Cigna, have been in business longer and/or have substantially more resources than we do.",
+            "note": "10-Kが挙げているのはCVSヘルス傘下のエトナです。",
+            "note_en": "The 10-K names Aetna, a CVS Health unit."
+          }
+        }
+      ]
+    },
+    {
+      "id": "HUM",
+      "ticker": "HUM",
+      "name": "ヒューマナ",
+      "name_en": "Humana",
+      "sub": "医療保険",
+      "sub_en": "Health insurance",
+      "sub_short": "医療保険",
+      "sub_short_en": "Insurer",
+      "row": 1,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "資源の大きい全国規模の保険会社として、競合に挙げている",
+          "text_en": "Named among the larger national insurers it competes with",
+          "source": {
+            "label": "アラインメント 10-K(2025年度)",
+            "label_en": "Alignment Healthcare 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Many of the other companies currently providing health insurance coverage and healthcare services, particularly national insurers such as United Health, Aetna, Humana and Cigna, have been in business longer and/or have substantially more resources than we do."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CI",
+      "ticker": "CI",
+      "name": "シグナ・グループ",
+      "name_en": "Cigna Group",
+      "sub": "医療保険",
+      "sub_en": "Health insurance",
+      "sub_short": "医療保険",
+      "sub_short_en": "Insurer",
+      "row": 1,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "資源の大きい全国規模の保険会社として、競合に挙げている",
+          "text_en": "Named among the larger national insurers it competes with",
+          "source": {
+            "label": "アラインメント 10-K(2025年度)",
+            "label_en": "Alignment Healthcare 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Many of the other companies currently providing health insurance coverage and healthcare services, particularly national insurers such as United Health, Aetna, Humana and Cigna, have been in business longer and/or have substantially more resources than we do."
+          }
+        }
+      ]
+    },
+    {
+      "id": "PET",
+      "ticker": "PET",
+      "name": "ワグ・グループ",
+      "name_en": "Wag! Group",
+      "sub": "ペットケア",
+      "sub_en": "Pet care services",
+      "sub_short": "ペット",
+      "sub_short_en": "Pet care",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "Alignmentの保険加入者がWag!のペットケアを使える提携を更新した",
+          "text_en": "Renewed a partnership that gives Alignment plan members access to Wag! pet care services",
+          "source": {
+            "label": "Wag! 8-K 決算発表(2023年2月)",
+            "label_en": "Wag! Group 8-K earnings release (February 2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1842356/000162828023004294/pet-q42022earningsrelease.htm",
+            "level": "official",
+            "date": "2023-02-21",
+            "quote": "Renewed partnership with Alignment Healthcare, which provides Alignment Healthcare plan members access to pet care services through the Wag! platform as part of their healthcare plan with Alignment."
           }
         }
       ]

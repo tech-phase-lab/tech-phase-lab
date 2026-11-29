@@ -29,7 +29,7 @@ test("FREE sees a chart by rank and three blurred sample cards under 「🔒 PRO
   assert.match(css, /\.ghosts \{[^}]*filter: blur\(7px\)/);
   const locked = screen.slice(screen.indexOf("function LockedRanking"), screen.indexOf("/** 体力ランキング"));
   assert.ok(!/gold|#e7c77e|#c9a24f|#d8b36a/i.test(locked + css.slice(css.indexOf(".lockedRest"), css.indexOf(".lockCta p"))), "no gold on FREE");
-  assert.match(screen, /\{pro \? <section className=\{styles\.card\}>/);
+  assert.match(screen, /\{pro \? (?:<div className=\{styles\.columns\}>)?<section className=\{styles\.card\}>/);
   assert.match(screen, /<span><b aria-hidden="true">┈<\/b>\{t\("点線＝前の決算から", "Dotted = since the previous report"\)\}<\/span>/);
   assert.match(chart, /if \(!dot\.previous \|\| !before\) return null;/);
 });
@@ -94,7 +94,7 @@ test("the page opens with the first genre's dots already in it, and the screen n
   assert.match(screen, /for \(const item of radarGenres\) await request\(item\.id\)/); // other tabs fetched quietly, one at a time
   assert.match(screen, /!confirmed \? <section className=\{styles\.rankWait\} aria-hidden="true" \/>/); // no lock flashed at a PRO visitor
   // no FREE rank chart flashed at a PRO visitor either: a skeleton until the plan is known (owner, Nov 25)
-  assert.match(screen, /: !radar \|\| \(!confirmed && failed !== genre\) \? <section className=\{styles\.card\} aria-hidden="true"><div className=\{styles\.skeleton\} \/><\/section>/);
+  assert.match(screen, /: !radar \|\| \(!confirmed && failed !== genre\) \? (?:<div className=\{styles\.columns\}>)?<section className=\{styles\.card\} aria-hidden="true"><div className=\{styles\.skeleton\} \/><\/section>/);
   assert.ok(!screen.includes("FREEのグラフは、ジャンルの中の順位で点を並べています。"));
   const route = read("../app/api/research/radar/route.ts");
   assert.match(route, /await loadGenreEntries\(genre\.id\)/);

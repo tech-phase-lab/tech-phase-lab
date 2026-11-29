@@ -83,3 +83,13 @@
 .sampleNote{margin:4px 0 0;padding:12px 0;border-top:1px solid var(--line);color:var(--gold);font-size:14px;font-weight:600;text-align:center}
 /* 監視22銘柄: the real page's price card and news monitor above the deep dive (owner, Nov 23). */
 .watchTop{margin:14px 0 0}
+
+/* Computers, 1024px and wider (owner pack pro-samples-pc-1129): the Financial Radar sample takes the radar page's computer layout
+ * (pc-3pages-1129): the chart on the left (wider), 体力ランキング on the right in its own frame, their bottoms level. Phones unchanged. */
+@media (min-width:1024px){
+  .radar{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:12px 20px;align-items:stretch}
+  .radar>.genreLine{grid-column:1/-1}
+  .radar>.chartNote{grid-column:1;grid-row:2;margin:0}
+  .radar>section{grid-column:1;grid-row:3;margin:0}
+  .radar>.rankingWrap{grid-column:2;grid-row:2/span 2;box-sizing:border-box;padding:16px;border:1px solid #1f2b3a;border-radius:18px;background:linear-gradient(180deg,#0c141d,#091019);contain:size;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}

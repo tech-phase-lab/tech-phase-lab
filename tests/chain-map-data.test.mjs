@@ -328,3 +328,27 @@ test('no map with fewer than four companies is published or served', () => {
   assert.deepEqual(chain.chainTickers(), ALL);
   for (const ticker of ['AEHR', 'ALKT', 'ROL', 'WK']) assert.ok(chain.chainDataFor(ticker).companies.length >= 4, ticker);
 });
+
+// Owner, Nov 29: a map of only lenders, credit-agreement agents, underwriters or investors says nothing about the business
+// (BJRI showed Bank of America, JPMorgan, T. Rowe Price and Act III). Financing may sit beside real business relationships,
+// never make up the whole map. Borrowers of a bank are its customers (type "down") and do not count as financing.
+const FINANCING = /\b(lenders?|credit (agreement|facility|line)|term loans?|loan agreements?|revolving|agent|arranger|bookrunner|underwrit\w*|initial purchasers?|placement|notes? (offering|facility|purchase)|trustee|indenture|investor|shareholder|stockholder|letter of credit|(share|stock|securities|notes) offering|share repurchase|bought (shares|stock)|private placement)\b/i;
+const BUSINESS = /\b(joint venture|servic\w+|tenant|customer|acqui\w+|merg\w+|compet\w+|supplie\w+|partner\w*|franchis\w+|licens\w+)\b/i;
+const financingOnly = company => company.relations.every(relation => (relation.type === 'up' || relation.type === 'tie') && FINANCING.test(relation.text_en) && !BUSINESS.test(relation.text_en));
+test('no map is made only of lenders, agents, underwriters or investors', () => {
+  const lenders = [
+    { relations: [{ type: 'up', text_en: 'Administrative agent of its credit agreement' }] },
+    { relations: [{ type: 'tie', text_en: 'Bought shares in its 2020 private placement through funds it advises' }] },
+  ];
+  assert.ok(lenders.every(financingOnly));
+  assert.ok(!financingOnly({ relations: [{ type: 'down', text_en: 'Lists U.S. Bank as administrative agent on its credit agreement' }] }));
+  assert.ok(!financingOnly({ relations: [{ type: 'down', text_en: 'One of its 20 largest tenants' }] }));
+  const onlyFinancing = ALL.filter(ticker => chain.chainDataFor(ticker).companies.every(financingOnly));
+  assert.deepEqual(onlyFinancing, []);
+  const log = JSON.parse(readFileSync(new URL('../scripts/chain/build-log.json', import.meta.url), 'utf8'));
+  for (const ticker of ['CPT', 'MAA', 'ELS', 'LGIH', 'NSSC', 'OGS', 'PBI', 'MCY', 'HLNE', 'GRBK']) {
+    assert.equal(chain.chainDataFor(ticker), null, ticker);
+    assert.equal(log.tickers[ticker].status, 'skipped', ticker);
+    assert.ok(log.tickers[ticker].unpublished_2026_11_29, ticker);
+  }
+});

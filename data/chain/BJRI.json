@@ -11,11 +11,17 @@
       "en": "Financing"
     },
     {
-      "ja": "出資者",
-      "en": "Investors"
+      "ja": "店舗の家主",
+      "en": "Landlords"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "CHUYS"
+  ],
   "companies": [
     {
       "id": "BAC",
@@ -44,79 +50,107 @@
       ]
     },
     {
-      "id": "JPM",
-      "ticker": "JPM",
-      "name": "JPMorgan Chase",
-      "name_en": "JPMorgan Chase",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "CHUYS",
+      "ticker": "Chuy's",
+      "name": "チューイーズ・ホールディングス",
+      "name_en": "Chuy's Holdings",
+      "sub": "テックスメックス料理店",
+      "sub_en": "Tex-Mex restaurants",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "不動産と顧客を最も直接に争う主な競合の1社として、BJ'sレストランツを挙げた",
+          "text_en": "Named BJ's Restaurants among the main competitors it competes with most directly for locations and customers",
+          "source": {
+            "label": "チューイーズ 10-K(2023年度)",
+            "label_en": "Chuy's Holdings 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1524931/000152493124000008/chuy-20231231.htm",
+            "level": "official",
+            "date": "2024-02-29",
+            "quote": "Our main competitors are full service concepts in the multi-location, casual dining segment in which we compete most directly for real estate locations and customers, including Texas Roadhouse, Cheddar's Scratch Kitchen and BJ's Restaurants.",
+            "note": "チューイーズは2024年にダーデン・レストランツに買収されました。",
+            "note_en": "Chuy's was acquired by Darden Restaurants in 2024."
+          }
+        }
+      ]
+    },
+    {
+      "id": "SPG",
+      "ticker": "SPG",
+      "name": "サイモン・プロパティー・グループ",
+      "name_en": "Simon Property Group",
+      "sub": "商業施設",
+      "sub_en": "Malls & outlets",
+      "sub_short": "商業施設",
+      "sub_short_en": "Malls",
+      "row": 1,
       "relations": [
         {
           "type": "up",
-          "text": "融資契約の信用状発行銀行",
-          "text_en": "Letter of credit issuer under its credit agreement",
+          "text": "タンパ・プレミアム・アウトレットの主なテナントの1社として、BJ'sの店舗を挙げている",
+          "text_en": "Lists BJ's Restaurant and Brewhouse among selected tenants of Tampa Premium Outlets",
           "source": {
-            "label": "BJ'sレストランツ 8-K付属の契約(2025年6月)",
-            "label_en": "BJ's Restaurants agreement filed with its 8-K (June 2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1013488/000117184325003694/exh_101.htm",
+            "label": "サイモン 10-K(2025年度)",
+            "label_en": "Simon Property Group 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
             "level": "official",
-            "date": "2025-06-05",
-            "quote": "JPMORGAN CHASE BANK, N.A. , as an L/C Issuer, and The Other Lenders Party Hereto"
+            "date": "2026-02-25",
+            "quote": "Adidas, A/X Armani Outlet, Banana Republic, BJ's Restaurant and Brewhouse, Brooks Brothers, Calvin Klein, Coach"
           }
         }
       ]
     },
     {
-      "id": "TROW",
-      "ticker": "TROW",
-      "name": "T・ロウ・プライス",
-      "name_en": "T. Rowe Price",
-      "sub": "資産運用会社",
-      "sub_en": "Asset manager",
-      "sub_short": "資産運用",
-      "sub_short_en": "Assets",
+      "id": "FCPT",
+      "ticker": "FCPT",
+      "name": "フォー・コーナーズ・プロパティー・トラスト",
+      "name_en": "Four Corners Property Trust",
+      "sub": "飲食店向け不動産",
+      "sub_en": "Restaurant real estate",
+      "sub_short": "不動産",
+      "sub_short_en": "Real est",
       "row": 1,
       "relations": [
         {
-          "type": "tie",
-          "text": "2020年の第三者割当増資の引受先(運用ファンド経由)",
-          "text_en": "Bought shares in its 2020 private placement through funds it advises",
+          "type": "up",
+          "text": "保有物件の一覧に、BJ'sの店舗物件(オハイオ州ヤングスタウンなど)を載せている",
+          "text_en": "Lists BJ's Restaurants and Brewhouse properties (Youngstown, OH and others) among the properties it owns",
           "source": {
-            "label": "BJ'sレストランツ 8-K(2020年5月)",
-            "label_en": "BJ's Restaurants 8-K (May 2020)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1013488/000119312520131830/d890994d8k.htm",
+            "label": "フォー・コーナーズ 10-K(2023年度)",
+            "label_en": "Four Corners Property Trust 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
             "level": "official",
-            "date": "2020-05-04",
-            "quote": "to raise $70 million through a private placement of common stock to certain funds and accounts advised by T. Rowe Price Associates, Inc., acting as investment adviser"
+            "date": "2024-02-15",
+            "quote": "BJS refers to the BJ's Restaurants and Brewhouse® properties."
           }
         }
       ]
     },
     {
-      "id": "ACTIII",
-      "ticker": "ACTIII",
-      "name": "アクトIIIホールディングス",
-      "name_en": "Act III Holdings",
-      "sub": "投資会社",
-      "sub_en": "Investment firm",
-      "sub_short": "投資会社",
-      "sub_short_en": "Investor",
+      "id": "SRG",
+      "ticker": "SRG",
+      "name": "セリテージ・グロース・プロパティーズ",
+      "name_en": "Seritage Growth Properties",
+      "sub": "商業不動産",
+      "sub_en": "Retail real estate",
+      "sub_short": "不動産",
+      "sub_short_en": "Real est",
       "row": 1,
       "relations": [
         {
-          "type": "tie",
-          "text": "2020年の出資者・協力合意の相手",
-          "text_en": "2020 investor and party to a cooperation agreement",
+          "type": "up",
+          "text": "非連結物件の主なテナントの1社として、BJ'sの店舗(1件、7,807平方フィート)を挙げた",
+          "text_en": "Listed BJ's Restaurants & Brewhouse (one lease, 7,807 sq ft) among the top tenants of its unconsolidated properties",
           "source": {
-            "label": "BJ'sレストランツ 8-K(2025年11月)",
-            "label_en": "BJ's Restaurants 8-K (November 2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1013488/000117184325007384/f8k_111725.htm",
+            "label": "セリテージ 10-K(2023年度)",
+            "label_en": "Seritage Growth Properties 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1628063/000095017024039550/srg-20231231.htm",
             "level": "official",
-            "date": "2025-11-17",
-            "quote": "entered into an Amendment to Cooperation Agreement (the “Amendment) with Act III Holdings, LLC (“Act III Holdings”)"
+            "date": "2024-04-01",
+            "quote": "BJ's Restaurants & Brewhouse | 1 | 7,807 | 343,508 | 1.7%"
           }
         }
       ]

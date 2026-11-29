@@ -315,7 +315,6 @@ import c_cost from "../../data/chain/COST.json" with { type: "json" };
 import c_cpay from "../../data/chain/CPAY.json" with { type: "json" };
 import c_cpb from "../../data/chain/CPB.json" with { type: "json" };
 import c_cprt from "../../data/chain/CPRT.json" with { type: "json" };
-import c_cpt from "../../data/chain/CPT.json" with { type: "json" };
 import c_cqp from "../../data/chain/CQP.json" with { type: "json" };
 import c_cr from "../../data/chain/CR.json" with { type: "json" };
 import c_crc from "../../data/chain/CRC.json" with { type: "json" };
@@ -432,7 +431,6 @@ import c_eig from "../../data/chain/EIG.json" with { type: "json" };
 import c_el from "../../data/chain/EL.json" with { type: "json" };
 import c_elan from "../../data/chain/ELAN.json" with { type: "json" };
 import c_elf from "../../data/chain/ELF.json" with { type: "json" };
-import c_els from "../../data/chain/ELS.json" with { type: "json" };
 import c_elv from "../../data/chain/ELV.json" with { type: "json" };
 import c_eme from "../../data/chain/EME.json" with { type: "json" };
 import c_emn from "../../data/chain/EMN.json" with { type: "json" };
@@ -567,7 +565,6 @@ import c_gpc from "../../data/chain/GPC.json" with { type: "json" };
 import c_gpk from "../../data/chain/GPK.json" with { type: "json" };
 import c_gpn from "../../data/chain/GPN.json" with { type: "json" };
 import c_grab from "../../data/chain/GRAB.json" with { type: "json" };
-import c_grbk from "../../data/chain/GRBK.json" with { type: "json" };
 import c_grmn from "../../data/chain/GRMN.json" with { type: "json" };
 import c_gs from "../../data/chain/GS.json" with { type: "json" };
 import c_gshd from "../../data/chain/GSHD.json" with { type: "json" };
@@ -603,7 +600,6 @@ import c_hiw from "../../data/chain/HIW.json" with { type: "json" };
 import c_hl from "../../data/chain/HL.json" with { type: "json" };
 import c_hli from "../../data/chain/HLI.json" with { type: "json" };
 import c_hlit from "../../data/chain/HLIT.json" with { type: "json" };
-import c_hlne from "../../data/chain/HLNE.json" with { type: "json" };
 import c_hlt from "../../data/chain/HLT.json" with { type: "json" };
 import c_hmc from "../../data/chain/HMC.json" with { type: "json" };
 import c_hmy from "../../data/chain/HMY.json" with { type: "json" };
@@ -739,7 +735,6 @@ import c_len from "../../data/chain/LEN.json" with { type: "json" };
 import c_leu from "../../data/chain/LEU.json" with { type: "json" };
 import c_lfst from "../../data/chain/LFST.json" with { type: "json" };
 import c_lfus from "../../data/chain/LFUS.json" with { type: "json" };
-import c_lgih from "../../data/chain/LGIH.json" with { type: "json" };
 import c_lgnd from "../../data/chain/LGND.json" with { type: "json" };
 import c_lh from "../../data/chain/LH.json" with { type: "json" };
 import c_lhx from "../../data/chain/LHX.json" with { type: "json" };
@@ -779,7 +774,6 @@ import c_lyv from "../../data/chain/LYV.json" with { type: "json" };
 import c_lz from "../../data/chain/LZ.json" with { type: "json" };
 import c_lzb from "../../data/chain/LZB.json" with { type: "json" };
 import c_ma from "../../data/chain/MA.json" with { type: "json" };
-import c_maa from "../../data/chain/MAA.json" with { type: "json" };
 import c_mac from "../../data/chain/MAC.json" with { type: "json" };
 import c_man from "../../data/chain/MAN.json" with { type: "json" };
 import c_manh from "../../data/chain/MANH.json" with { type: "json" };
@@ -797,7 +791,6 @@ import c_mchp from "../../data/chain/MCHP.json" with { type: "json" };
 import c_mck from "../../data/chain/MCK.json" with { type: "json" };
 import c_mco from "../../data/chain/MCO.json" with { type: "json" };
 import c_mcri from "../../data/chain/MCRI.json" with { type: "json" };
-import c_mcy from "../../data/chain/MCY.json" with { type: "json" };
 import c_mdb from "../../data/chain/MDB.json" with { type: "json" };
 import c_mdlz from "../../data/chain/MDLZ.json" with { type: "json" };
 import c_mdt from "../../data/chain/MDT.json" with { type: "json" };
@@ -909,7 +902,6 @@ import c_nrg from "../../data/chain/NRG.json" with { type: "json" };
 import c_nsc from "../../data/chain/NSC.json" with { type: "json" };
 import c_nsit from "../../data/chain/NSIT.json" with { type: "json" };
 import c_nsp from "../../data/chain/NSP.json" with { type: "json" };
-import c_nssc from "../../data/chain/NSSC.json" with { type: "json" };
 import c_ntap from "../../data/chain/NTAP.json" with { type: "json" };
 import c_ntct from "../../data/chain/NTCT.json" with { type: "json" };
 import c_ntnx from "../../data/chain/NTNX.json" with { type: "json" };
@@ -940,7 +932,6 @@ import c_odfl from "../../data/chain/ODFL.json" with { type: "json" };
 import c_ofg from "../../data/chain/OFG.json" with { type: "json" };
 import c_oge from "../../data/chain/OGE.json" with { type: "json" };
 import c_ogn from "../../data/chain/OGN.json" with { type: "json" };
-import c_ogs from "../../data/chain/OGS.json" with { type: "json" };
 import c_ohi from "../../data/chain/OHI.json" with { type: "json" };
 import c_oi from "../../data/chain/OI.json" with { type: "json" };
 import c_oii from "../../data/chain/OII.json" with { type: "json" };
@@ -979,7 +970,6 @@ import c_payc from "../../data/chain/PAYC.json" with { type: "json" };
 import c_payo from "../../data/chain/PAYO.json" with { type: "json" };
 import c_payx from "../../data/chain/PAYX.json" with { type: "json" };
 import c_pb from "../../data/chain/PB.json" with { type: "json" };
-import c_pbi from "../../data/chain/PBI.json" with { type: "json" };
 import c_pbr from "../../data/chain/PBR.json" with { type: "json" };
 import c_pcar from "../../data/chain/PCAR.json" with { type: "json" };
 import c_pcg from "../../data/chain/PCG.json" with { type: "json" };
@@ -1786,7 +1776,6 @@ const available: Record<string, ChainMapData> = {
   CPAY: c_cpay as ChainMapData,
   CPB: c_cpb as ChainMapData,
   CPRT: c_cprt as ChainMapData,
-  CPT: c_cpt as ChainMapData,
   CQP: c_cqp as ChainMapData,
   CR: c_cr as ChainMapData,
   CRC: c_crc as ChainMapData,
@@ -1903,7 +1892,6 @@ const available: Record<string, ChainMapData> = {
   EL: c_el as ChainMapData,
   ELAN: c_elan as ChainMapData,
   ELF: c_elf as ChainMapData,
-  ELS: c_els as ChainMapData,
   ELV: c_elv as ChainMapData,
   EME: c_eme as ChainMapData,
   EMN: c_emn as ChainMapData,
@@ -2038,7 +2026,6 @@ const available: Record<string, ChainMapData> = {
   GPK: c_gpk as ChainMapData,
   GPN: c_gpn as ChainMapData,
   GRAB: c_grab as ChainMapData,
-  GRBK: c_grbk as ChainMapData,
   GRMN: c_grmn as ChainMapData,
   GS: c_gs as ChainMapData,
   GSHD: c_gshd as ChainMapData,
@@ -2074,7 +2061,6 @@ const available: Record<string, ChainMapData> = {
   HL: c_hl as ChainMapData,
   HLI: c_hli as ChainMapData,
   HLIT: c_hlit as ChainMapData,
-  HLNE: c_hlne as ChainMapData,
   HLT: c_hlt as ChainMapData,
   HMC: c_hmc as ChainMapData,
   HMY: c_hmy as ChainMapData,
@@ -2210,7 +2196,6 @@ const available: Record<string, ChainMapData> = {
   LEU: c_leu as ChainMapData,
   LFST: c_lfst as ChainMapData,
   LFUS: c_lfus as ChainMapData,
-  LGIH: c_lgih as ChainMapData,
   LGND: c_lgnd as ChainMapData,
   LH: c_lh as ChainMapData,
   LHX: c_lhx as ChainMapData,
@@ -2250,7 +2235,6 @@ const available: Record<string, ChainMapData> = {
   LZ: c_lz as ChainMapData,
   LZB: c_lzb as ChainMapData,
   MA: c_ma as ChainMapData,
-  MAA: c_maa as ChainMapData,
   MAC: c_mac as ChainMapData,
   MAN: c_man as ChainMapData,
   MANH: c_manh as ChainMapData,
@@ -2268,7 +2252,6 @@ const available: Record<string, ChainMapData> = {
   MCK: c_mck as ChainMapData,
   MCO: c_mco as ChainMapData,
   MCRI: c_mcri as ChainMapData,
-  MCY: c_mcy as ChainMapData,
   MDB: c_mdb as ChainMapData,
   MDLZ: c_mdlz as ChainMapData,
   MDT: c_mdt as ChainMapData,
@@ -2380,7 +2363,6 @@ const available: Record<string, ChainMapData> = {
   NSC: c_nsc as ChainMapData,
   NSIT: c_nsit as ChainMapData,
   NSP: c_nsp as ChainMapData,
-  NSSC: c_nssc as ChainMapData,
   NTAP: c_ntap as ChainMapData,
   NTCT: c_ntct as ChainMapData,
   NTNX: c_ntnx as ChainMapData,
@@ -2411,7 +2393,6 @@ const available: Record<string, ChainMapData> = {
   OFG: c_ofg as ChainMapData,
   OGE: c_oge as ChainMapData,
   OGN: c_ogn as ChainMapData,
-  OGS: c_ogs as ChainMapData,
   OHI: c_ohi as ChainMapData,
   OI: c_oi as ChainMapData,
   OII: c_oii as ChainMapData,
@@ -2450,7 +2431,6 @@ const available: Record<string, ChainMapData> = {
   PAYO: c_payo as ChainMapData,
   PAYX: c_payx as ChainMapData,
   PB: c_pb as ChainMapData,
-  PBI: c_pbi as ChainMapData,
   PBR: c_pbr as ChainMapData,
   PCAR: c_pcar as ChainMapData,
   PCG: c_pcg as ChainMapData,

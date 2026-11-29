@@ -171,3 +171,14 @@ test("one published issue per week: publishing asks before replacing, the archiv
   assert.deepEqual(ownerState({ drafts: [], settings: {} }).archive, [], "an older monitor without an archive still loads");
   assert.deepEqual(ownerState({ drafts: [], archive: [{ id: "x" }], settings: {} }).archive, [{ id: "x" }]);
 });
+
+test("「今すぐ作る」 has an optional 「直してほしいところ」 line, and the draft shows what was asked (owner, Nov 29)", () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  const make = screen.slice(screen.indexOf("function GenerateNow"), screen.indexOf("function OldDraft"));
+  assert.match(make, /<span>直してほしいところ（空欄でもOK）<\/span><input type="text" value=\{ask\} maxLength=\{200\}/);
+  assert.match(make, /const \[ask, setAsk\] = useState\(""\);/, "empty by default");
+  assert.match(make, /\.\.\.\(note \? \{ request: note \} : \{\}\)/, "sent only when filled, with both the first and the confirmed press");
+  assert.match(screen, /\{value\.request && <p className=\{styles\.askLine\}>この下書きを作るときの依頼: \{value\.request\}<\/p>\}/);
+  const css = read("app/research/weekly/issues.module.css");
+  assert.ok(css.includes(".ask input{min-height:44px;width:100%;box-sizing:border-box") && css.includes("font-size:16px"), "fits a phone and does not zoom on focus");
+});

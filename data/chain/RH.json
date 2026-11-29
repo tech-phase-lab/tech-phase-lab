@@ -7,11 +7,25 @@
   },
   "rows": [
     {
-      "ja": "融資団",
+      "ja": "融資",
       "en": "Lenders"
+    },
+    {
+      "ja": "店舗の家主",
+      "en": "Landlords"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
+    },
+    {
+      "ja": "買収",
+      "en": "Acquisitions"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "ARHS"
+  ],
   "companies": [
     {
       "id": "BAC",
@@ -40,131 +54,157 @@
       ]
     },
     {
-      "id": "JPM",
-      "ticker": "JPM",
-      "name": "JPMorgan Chase",
-      "name_en": "JPMorgan Chase",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "ARHS",
+      "ticker": "ARHS",
+      "name": "アーハウス",
+      "name_en": "Arhaus",
+      "sub": "高級家具",
+      "sub_en": "Premium home furnishings",
+      "sub_short": "家具",
+      "sub_short_en": "Furniture",
+      "row": 2,
       "relations": [
         {
-          "type": "up",
-          "text": "タームローンBの共同主幹事",
-          "text_en": "Joint lead arranger of its Term Loan B",
+          "type": "rival",
+          "text": "全国・地域の家具小売の競合として、RHを最初に挙げている",
+          "text_en": "Names RH first among the national and regional home furnishing retailers it competes with",
           "source": {
-            "label": "RH 8-K付属の契約(2021年10月)",
-            "label_en": "RH agreement filed with its 8-K (October 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000155837021013420/rh-20211020xex10d1.htm",
+            "label": "アーハウス 10-K(2025年度)",
+            "label_en": "Arhaus 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1875444/000187544426000010/arhs-20251231.htm",
             "level": "official",
-            "date": "2021-10-25",
-            "quote": "BOFA SECURITIES, INC. , JPMORGAN CHASE BANK, N.A. , WELLS FARGO SECURITIES, LLC , BMO CAPITAL MARKETS CORP. , CAPITAL ONE, NATIONAL ASSOCIATION , TD SECURITIES (USA) LLC ​ and ​ U.S. BANK NATIONAL ASSOCIATION , as Joint Lead Arrangers and Joint Bookrunners"
+            "date": "2026-02-26",
+            "quote": "We also compete with national and regional home furnishing retailers and department showrooms, including RH, Room & Board, Serena and Lily, Williams Sonoma and Crate & Barrel."
           }
         }
       ]
     },
     {
-      "id": "WFC",
-      "ticker": "WFC",
-      "name": "ウェルズ・ファーゴ",
-      "name_en": "Wells Fargo",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "REG",
+      "ticker": "REG",
+      "name": "リージェンシー・センターズ",
+      "name_en": "Regency Centers",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
       "relations": [
         {
           "type": "up",
-          "text": "タームローンBの共同主幹事",
-          "text_en": "Joint lead arranger of its Term Loan B",
+          "text": "サンディエゴの4S Commons Town Centerの主要テナントとして、Restoration Hardware Outletを挙げている",
+          "text_en": "Lists Restoration Hardware Outlet among the major tenants of 4S Commons Town Center in San Diego",
           "source": {
-            "label": "RH 8-K付属の契約(2021年10月)",
-            "label_en": "RH agreement filed with its 8-K (October 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000155837021013420/rh-20211020xex10d1.htm",
+            "label": "リージェンシー 10-K(2025年度)",
+            "label_en": "Regency Centers 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
             "level": "official",
-            "date": "2021-10-25",
-            "quote": "BOFA SECURITIES, INC. , JPMORGAN CHASE BANK, N.A. , WELLS FARGO SECURITIES, LLC , BMO CAPITAL MARKETS CORP. , CAPITAL ONE, NATIONAL ASSOCIATION , TD SECURITIES (USA) LLC ​ and ​ U.S. BANK NATIONAL ASSOCIATION , as Joint Lead Arrangers and Joint Bookrunners"
+            "date": "2026-02-13",
+            "quote": "Restoration Hardware Outlet, Ace Hardware, Cost Plus World Market, CVS"
           }
         }
       ]
     },
     {
-      "id": "BMO",
-      "ticker": "BMO",
-      "name": "BMOフィナンシャル・グループ",
-      "name_en": "BMO Financial Group",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "FRT",
+      "ticker": "FRT",
+      "name": "フェデラル・リアルティ",
+      "name_en": "Federal Realty Investment Trust",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
       "relations": [
         {
           "type": "up",
-          "text": "タームローンBの共同主幹事",
-          "text_en": "Joint lead arranger of its Term Loan B",
+          "text": "カンザス州リーウッドとメリーランド州アナポリスの商業施設の主要テナントとして、Restoration Hardwareを挙げている",
+          "text_en": "Lists Restoration Hardware among the major tenants of its Leawood, Kansas and Annapolis, Maryland centers",
           "source": {
-            "label": "RH 8-K付属の契約(2021年10月)",
-            "label_en": "RH agreement filed with its 8-K (October 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000155837021013420/rh-20211020xex10d1.htm",
+            "label": "フェデラル・リアルティ 10-K(2025年度)",
+            "label_en": "Federal Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
             "level": "official",
-            "date": "2021-10-25",
-            "quote": "BOFA SECURITIES, INC. , JPMORGAN CHASE BANK, N.A. , WELLS FARGO SECURITIES, LLC , BMO CAPITAL MARKETS CORP. , CAPITAL ONE, NATIONAL ASSOCIATION , TD SECURITIES (USA) LLC ​ and ​ U.S. BANK NATIONAL ASSOCIATION , as Joint Lead Arrangers and Joint Bookrunners"
+            "date": "2026-02-12",
+            "quote": "Trader Joe's Crate & Barrel Pottery Barn Restoration Hardware Apple Aritzia | Maryland | Annapolis Town Center Annapolis, MD 21401 | 2007-2010 | 2025 | 479,000 | $34.67 | 90% | Whole Foods Restoration Hardware"
           }
         }
       ]
     },
     {
-      "id": "USB",
-      "ticker": "USB",
-      "name": "USバンコープ",
-      "name_en": "U.S. Bancorp",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "BRX",
+      "ticker": "BRX",
+      "name": "ブリックスモア・プロパティー・グループ",
+      "name_en": "Brixmor Property Group",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
       "relations": [
         {
           "type": "up",
-          "text": "タームローンBの共同主幹事",
-          "text_en": "Joint lead arranger of its Term Loan B",
+          "text": "サンフランシスコ都市圏の商業施設のテナントとして、Restoration Hardwareを挙げている",
+          "text_en": "Lists Restoration Hardware among the tenants of one of its San Francisco Bay Area centers",
           "source": {
-            "label": "RH 8-K付属の契約(2021年10月)",
-            "label_en": "RH agreement filed with its 8-K (October 2021)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000155837021013420/rh-20211020xex10d1.htm",
+            "label": "ブリックスモア 10-K付属の物件一覧(2025年度)",
+            "label_en": "Brixmor property list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
             "level": "official",
-            "date": "2021-10-25",
-            "quote": "BOFA SECURITIES, INC. , JPMORGAN CHASE BANK, N.A. , WELLS FARGO SECURITIES, LLC , BMO CAPITAL MARKETS CORP. , CAPITAL ONE, NATIONAL ASSOCIATION , TD SECURITIES (USA) LLC ​ and ​ U.S. BANK NATIONAL ASSOCIATION , as Joint Lead Arrangers and Joint Bookrunners"
+            "date": "2026-02-09",
+            "quote": "CVS, Fitness 19, Macy's Home Store, Restoration Hardware, Total Wine & More"
           }
         }
       ]
     },
     {
-      "id": "BSPAGENCY",
-      "ticker": "BSPAGENCY",
-      "name": "BSPエージェンシー",
-      "name_en": "BSP Agency (Benefit Street Partners)",
-      "sub": "融資",
-      "sub_en": "Private credit",
-      "sub_short": "融資",
-      "sub_short_en": "Credit",
-      "row": 0,
+      "id": "SITC",
+      "ticker": "SITC",
+      "name": "サイト・センターズ",
+      "name_en": "SITE Centers",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
       "relations": [
         {
           "type": "up",
-          "text": "2019年の融資契約の幹事(ベネフィット・ストリート・パートナーズ系)",
-          "text_en": "Administrative agent of a 2019 credit agreement (Benefit Street Partners)",
+          "text": "カリフォルニア州ロングビーチのThe Pike Outletsの主要テナントとして、Restoration Hardwareを挙げている",
+          "text_en": "Lists Restoration Hardware among the major tenants of The Pike Outlets in Long Beach, California",
           "source": {
-            "label": "RH 10-K付属の契約(2019年2月期)",
-            "label_en": "RH agreement filed with its 10-K (FY ended Feb 2019)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000119312519162813/d753294dex1027.htm",
+            "label": "サイト・センターズ 10-K(2025年度)",
+            "label_en": "SITE Centers 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/894315/000119312526076905/sitc-20251231.htm",
             "level": "official",
-            "date": "2019-05-31",
-            "quote": "BSP AGENCY, LLC , as Administrative Agent and Collateral Agent"
+            "date": "2026-02-26",
+            "quote": "Cinemark, Gold's Gym, H & M, Nike, Restoration Hardware"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FORMATIONS",
+      "ticker": "Formations",
+      "name": "フォーメーションズ/デニス&リーン",
+      "name_en": "Formations / Dennis & Leen",
+      "sub": "高級家具",
+      "sub_en": "Luxury home furnishings",
+      "sub_short": "家具",
+      "sub_short_en": "Furniture",
+      "row": 3,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年7月に3,200万ドルで買収した家具事業(Formations、Dennis & Leenの2ブランド)",
+          "text_en": "Home furnishings business (Formations and Dennis & Leen brands) it acquired for $32 million in July 2025",
+          "source": {
+            "label": "RH 10-K(2025年度)",
+            "label_en": "RH 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1528849/000110465926037992/rh-20260131x10k.htm",
+            "level": "official",
+            "date": "2026-04-01",
+            "quote": "On July 8, 2025, we acquired a home furnishings business operating under the brand names of Formations and Dennis & Leen for total consideration of $32 million, funded through available cash."
           }
         }
       ]

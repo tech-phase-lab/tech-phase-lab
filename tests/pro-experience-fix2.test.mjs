@@ -203,6 +203,7 @@ const Screen = load("../app/research/pro-experience/screen.tsx", {
   "./samples": { default: () => h("div", { "data-sample": true }) },
   "./feature-icons": { default: () => null },
   "./pro-tag": { default: () => h("span", null, "PRO") },
+  "./join-panel": { JoinPanel: () => null, JoinButton: () => null },
 });
 
 test("back link: 「‹ PRO機能体験に戻る」 to the prefetched list; a second tap before the list opens is refused; vibrate only where it exists", async () => {

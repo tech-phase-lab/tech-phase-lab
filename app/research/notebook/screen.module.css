@@ -28,7 +28,7 @@ div.page h1 { margin:0 0 10px; font-size:26px; font-weight:700; line-height:1.25
 .sheet { position:relative; border:1px solid #2a3b50; border-radius:6px 16px 16px 6px; background:repeating-linear-gradient(to bottom,transparent 0 33px,rgba(140,170,190,.075) 33px 34px),linear-gradient(90deg,#0d141d,#131c27 4%,#101822 40%,#121b26); }
 .spine { position:absolute; top:0; bottom:0; left:0; width:22px; border-radius:6px 0 0 6px; background:linear-gradient(90deg,rgba(0,0,0,.45),transparent); pointer-events:none; }
 .sheet::after { content:""; position:absolute; top:0; bottom:0; left:26px; width:1px; background:rgba(217,181,106,.32); }
-.ring { position:absolute; left:-5px; width:22px; height:6px; border-radius:3px; background:linear-gradient(180deg,#8d99a8,#56626f,#3d4753); opacity:.85; box-shadow:0 1px 2px rgba(0,0,0,.5); z-index:2; }
+.ring { position:absolute; top:calc(60px + var(--ring) * 66px); left:-5px; width:22px; height:6px; border-radius:3px; background:linear-gradient(180deg,#8d99a8,#56626f,#3d4753); opacity:.85; box-shadow:0 1px 2px rgba(0,0,0,.5); z-index:2; }
 .ring::after { content:""; position:absolute; right:3px; top:1.5px; width:4px; height:3px; border-radius:1px; background:#000; }
 .paper { position:relative; padding:16px 18px 12px 44px; text-align:center; }
 .dates { display:flex; align-items:center; justify-content:space-between; }
@@ -64,3 +64,46 @@ div.page h1 { margin:0 0 10px; font-size:26px; font-weight:700; line-height:1.25
 .outlineChips i { flex:none; width:76px; height:35px; border-radius:999px; border:1px solid #1b2636; background:transparent; }
 .outlineSheet { display:grid; gap:14px; padding:20px 16px 18px 34px; border:1px solid #1c2735; border-radius:6px 16px 16px 6px; background:linear-gradient(90deg,#0b1119,#0d141d); }
 .outlineSheet i { height:52px; }
+
+/* Computers, 1024px and wider (owner pack pc-3pages-1129, sections 3 and 4). Phones keep everything above: the parts made for computers
+ * are hidden there, and the phone's own add button and notice are hidden on computers. */
+.weekWord, .sideNotice, .emptySide, .boxNotice { display:none; }
+@media (min-width:1024px) {
+  .page { max-width:none; background:none; }
+  .controls { margin-bottom:16px; }
+  .week { gap:16px; }
+  .week button { display:inline-flex; align-items:center; gap:4px; width:auto; height:auto; padding:4px 0; border:0; border-radius:0; font-size:12.5px; color:#8697ab; }
+  .week button:not(:disabled):hover { color:#e8edf3; }
+  .weekWord { display:inline; }
+  .controls .listButton { max-width:none; padding:7px 14px; border:1px solid #2a3b50; border-radius:999px; font-size:13px; }
+  /* Filled: 「今週の値動き」 on the left (about 300px), the entries on the right; the two frames end at the same line. */
+  .columns { display:grid; grid-template-columns:300px minmax(0,1fr); gap:20px; align-items:stretch; }
+  .side { display:flex; flex-direction:column; min-width:0; box-sizing:border-box; padding:16px; border:1px solid #1c2735; border-radius:16px; background:#0b1119; }
+  .side > .cap { margin:0 0 10px; }
+  .sideNotice { display:block; margin:auto 0 0; padding-top:14px; font-size:12px; line-height:1.75; color:#8697ab; }
+  .sideNotice a { margin-left:6px; color:#d9b56a; text-decoration:none; white-space:nowrap; }
+  .entries { min-width:0; box-sizing:border-box; padding:14px 16px; border:1px solid #1c2735; border-radius:16px; background:#0b1119; }
+  .pageNotice { display:none; }
+  /* Empty: the notebook large on the left; on the right the quick-add box and the notice, ending level with the notebook. */
+  .emptyColumns { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:24px; align-items:stretch; }
+  .book { margin:0 15px 14px 0; }
+  .paper { padding:22px 34px 16px 66px; }
+  .ring { top:calc(76px + var(--ring) * 84px); }
+  .dates time { font-size:15px; }
+  .pen { margin:30px auto 10px; }
+  .paper h2 { font-size:22px; }
+  .paper p { font-size:14px; }
+  .samples { margin-top:34px; }
+  .emptySide { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .starter { flex:1; box-sizing:border-box; padding:20px; border:1px solid #1c2735; border-radius:16px; background:#0b1119; }
+  .starter h2 { margin:0 0 14px; font-size:16px; font-weight:700; color:#f1f4f8; }
+  .starterChips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .starterChips button { min-width:0; height:44px; padding:0 4px; border:1px solid #2c5a4a; border-radius:999px; background:transparent; color:#dff5ea; font:600 14px var(--font-geist-mono),"JetBrains Mono",monospace; cursor:pointer; white-space:nowrap; }
+  .starterChips button:hover:not(:disabled) { border-color:#5de0b0; background:rgba(93,224,176,.07); }
+  .starterChips button:disabled { opacity:.5; cursor:default; }
+  .starterNote { margin:12px 0 0; font-size:12px; color:#7d8a9a; }
+  .starterButton { display:flex; align-items:center; justify-content:center; height:50px; margin-top:16px; border-radius:15px; background:linear-gradient(90deg,#9fe8c8,#5fcca2); color:#05281d; font-size:15px; font-weight:700; text-decoration:none; }
+  .starterChips button:focus-visible, .starterButton:focus-visible, .sideNotice a:focus-visible { outline:2px solid #5de0b0; outline-offset:3px; }
+  .boxNotice { display:flex; margin:0; padding:18px 20px; }
+  .add { display:none; }
+}

@@ -9,6 +9,10 @@
     {
       "ja": "資金調達",
       "en": "Financing"
+    },
+    {
+      "ja": "民間テナント",
+      "en": "Private-sector tenants"
     }
   ],
   "rivals": [],
@@ -40,105 +44,109 @@
       ]
     },
     {
-      "id": "C",
-      "ticker": "C",
-      "name": "シティグループ",
-      "name_en": "Citigroup",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "YORKSPACE",
+      "ticker": "York Space",
+      "name": "ヨーク・スペース・システムズ",
+      "name_en": "York Space Systems",
+      "sub": "人工衛星",
+      "sub_en": "Satellites",
+      "sub_short": "人工衛星",
+      "sub_short_en": "Satellite",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "借入契約の幹事行",
-          "text_en": "Administrative agent on its credit agreement",
+          "type": "down",
+          "text": "民間テナントの1社で、138,125平方フィートを借りている(2025年末)",
+          "text_en": "A private-sector tenant leasing 138,125 square feet at the end of 2025",
           "source": {
-            "label": "Easterly Government Properties 10-K(2025年度)",
+            "label": "イースタリー 10-K(2025年度)",
             "label_en": "Easterly Government Properties 10-K (FY2025)",
             "url": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
             "level": "official",
             "date": "2026-02-23",
-            "quote": "Credit Agreement, dated as of September 2, 2025, by and among Easterly Government Properties, Inc., Easterly Government Properties LP, the Guarantors named therein, the Initial Lenders and Initial Issuing Banks named therein, and Citibank, N.A., as Administrative Agent, Wells Fargo Bank, N.A., PNC Bank, National Association and Truist Bank (previously filed as Exhibit"
+            "quote": "York Space Systems | 6.0 | 138,125 | 1.3%"
           }
         }
       ]
     },
     {
-      "id": "WFC",
-      "ticker": "WFC",
-      "name": "ウェルズ・ファーゴ",
-      "name_en": "Wells Fargo",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "NOC",
+      "ticker": "NOC",
+      "name": "ノースロップ・グラマン",
+      "name_en": "Northrop Grumman",
+      "sub": "防衛",
+      "sub_en": "Defense",
+      "sub_short": "防衛",
+      "sub_short_en": "Defense",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "借入契約の貸し手",
-          "text_en": "A lender under its credit agreement",
+          "type": "down",
+          "text": "民間テナントの1社で、203,382平方フィートを借りている(2025年末)",
+          "text_en": "A private-sector tenant leasing 203,382 square feet at the end of 2025",
           "source": {
-            "label": "Easterly Government Properties 10-K(2025年度)",
+            "label": "イースタリー 10-K(2025年度)",
             "label_en": "Easterly Government Properties 10-K (FY2025)",
             "url": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
             "level": "official",
             "date": "2026-02-23",
-            "quote": "Credit Agreement, dated as of September 2, 2025, by and among Easterly Government Properties, Inc., Easterly Government Properties LP, the Guarantors named therein, the Initial Lenders and Initial Issuing Banks named therein, and Citibank, N.A., as Administrative Agent, Wells Fargo Bank, N.A., PNC Bank, National Association and Truist Bank (previously filed as Exhibit"
+            "quote": "Northrup Grumman Systems Corporation | 4.9 | 203,382 | 2.0%",
+            "note": "10-Kの表記は「Northrup」です。",
+            "note_en": "The 10-K spells it \"Northrup\"."
           }
         }
       ]
     },
     {
-      "id": "TFC",
-      "ticker": "TFC",
-      "name": "トゥルーイスト",
-      "name_en": "Truist Financial",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "CVS",
+      "ticker": "CVS",
+      "name": "CVSヘルス",
+      "name_en": "CVS Health",
+      "sub": "医療保険・薬局",
+      "sub_en": "Health insurance & pharmacy",
+      "sub_short": "薬局",
+      "sub_short_en": "Drugstore",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "借入契約の貸し手",
-          "text_en": "A lender under its credit agreement",
+          "type": "down",
+          "text": "民間テナントの1社で、41,462平方フィートを借りている(2025年末)",
+          "text_en": "A private-sector tenant leasing 41,462 square feet at the end of 2025",
           "source": {
-            "label": "Easterly Government Properties 10-K(2025年度)",
+            "label": "イースタリー 10-K(2025年度)",
             "label_en": "Easterly Government Properties 10-K (FY2025)",
             "url": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
             "level": "official",
             "date": "2026-02-23",
-            "quote": "Credit Agreement, dated as of September 2, 2025, by and among Easterly Government Properties, Inc., Easterly Government Properties LP, the Guarantors named therein, the Initial Lenders and Initial Issuing Banks named therein, and Citibank, N.A., as Administrative Agent, Wells Fargo Bank, N.A., PNC Bank, National Association and Truist Bank (previously filed as Exhibit"
+            "quote": "CVS Health | 4.6 | 41,462 | 0.4%"
           }
         }
       ]
     },
     {
-      "id": "USB",
-      "ticker": "USB",
-      "name": "USバンコープ",
-      "name_en": "U.S. Bancorp",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
+      "id": "J",
+      "ticker": "J",
+      "name": "ジェイコブズ",
+      "name_en": "Jacobs Solutions",
+      "sub": "エンジニアリング",
+      "sub_en": "Engineering services",
+      "sub_short": "技術",
+      "sub_short_en": "Engineer",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "借入契約の貸し手",
-          "text_en": "A lender under its credit agreement",
+          "type": "down",
+          "text": "民間テナントの1社で、37,858平方フィートを借りている(2025年末)",
+          "text_en": "A private-sector tenant leasing 37,858 square feet at the end of 2025",
           "source": {
-            "label": "Easterly Government Properties 10-K(2025年度)",
+            "label": "イースタリー 10-K(2025年度)",
             "label_en": "Easterly Government Properties 10-K (FY2025)",
             "url": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
             "level": "official",
             "date": "2026-02-23",
-            "quote": "Term Loan Agreement, dated as of October 3, 2018, by and among Easterly Government Properties, Inc., as Parent Guarantor, Easterly Government Properties LP, as Borrower, the Subsidiary Guarantors named therein, PNC Bank, National Association, as Administrative Agent and U.S. Bank National Association and SunTrust Bank, as Lenders (previously filed as Exhibit"
+            "quote": "Jacobs Engineering Group, Inc. | 2.0 | 37,858 | 0.4%",
+            "note": "10-Kの表記は旧社名のJacobs Engineering Groupです。",
+            "note_en": "The 10-K uses the former name Jacobs Engineering Group."
           }
         }
       ]
