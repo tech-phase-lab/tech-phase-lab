@@ -120,6 +120,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "NEUROBERGEN",
+      "ticker": "Neurology Group of Bergen County",
+      "name": "ニューロロジー・グループ・オブ・バーゲン・カウンティ",
+      "name_en": "Neurology Group of Bergen County",
+      "sub": "神経内科の医療グループ(非上場)",
+      "sub_en": "Neurology practice (private)",
+      "sub_short": "医療",
+      "sub_short_en": "Medical",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年5月、ニュージャージー州への進出の提携相手",
+          "text_en": "Partner for its entry into New Jersey in May 2026",
+          "source": {
+            "label": "プリビア 10-Q(2026年9月期)",
+            "label_en": "Privia Health 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1759655/000175965526000085/prva-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "In May 2026, the Company announced it had entered the state of New Jersey in partnership with Neurology Group of Bergen County."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CANO",
+      "ticker": "Cano Health",
+      "name": "カノ・ヘルス",
+      "name_en": "Cano Health",
+      "sub": "プライマリーケア(非上場)",
+      "sub_en": "Primary care (private)",
+      "sub_short": "医療",
+      "sub_short_en": "Medical",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年11月、メディケアの共同貯蓄プログラム(ACO)事業を買い取った相手",
+          "text_en": "Sold it its American Choice Healthcare Medicare Shared Savings Program business in November 2026",
+          "source": {
+            "label": "プリビア 10-Q(2026年9月期)",
+            "label_en": "Privia Health 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1759655/000175965526000085/prva-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "In November 2026, the Company acquired American Choice Healthcare MSSP, LLC from Cano Health."
+          }
+        }
+      ]
     }
   ],
   "far": [],

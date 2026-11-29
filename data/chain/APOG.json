@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "GROGLASS",
+      "ticker": "GroGlass",
+      "name": "グログラス",
+      "name_en": "GroGlass",
+      "sub": "反射防止ガラス(ラトビア・非上場)",
+      "sub_en": "Anti-reflective glass (Latvia, private)",
+      "sub_short": "ガラス",
+      "sub_short_en": "Glass",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年9月に最大6,250万ユーロで買収した",
+          "text_en": "Acquired in September 2026 for up to €62.5 million",
+          "source": {
+            "label": "アポジー 10-Q(2026年8月期)",
+            "label_en": "Apogee 10-Q (quarter ended August 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/6845/000000684526000103/apog-20260829.htm",
+            "level": "official",
+            "date": "2026-10-06",
+            "quote": "On September 18, 2026, we completed the acquisition of SIA \"Alzette\", the parent company of SIA \"GroGlass\" (\"Groglass\"), a Latvia-based provider of high-performance glass surface solutions specializing in anti-reflective and other advanced coating technologies, for up to € 62.5 million on a cash-free, debt-free basis, subject to certain customary purchase price adjustments."
+          }
+        }
+      ]
     }
   ],
   "far": [],

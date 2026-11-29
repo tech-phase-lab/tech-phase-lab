@@ -154,6 +154,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "FULLSWING",
+      "ticker": "Full Swing",
+      "name": "フル・スイング",
+      "name_en": "Full Swing",
+      "sub": "ゴルフシミュレーター(非上場)",
+      "sub_en": "Sports technology (private)",
+      "sub_short": "スポーツ",
+      "sub_short_en": "Sports",
+      "row": 3,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年8月に約5億3,600万ドルで買収した",
+          "text_en": "Acquired in August 2026 for about $536 million",
+          "source": {
+            "label": "バーサント 10-Q(2026年9月期)",
+            "label_en": "Versant Media 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/2067876/000206787626000052/vsnt-20260930.htm",
+            "level": "official",
+            "date": "2026-11-03",
+            "quote": "On August 3, 2026, we acquired Full Swing, a leading sports technology company with patented hardware and integrated software used by consumers, competitive athletes, coaches, and commercial venues, for $536 million in cash paid at closing, subject to customary purchase price adjustments."
+          }
+        }
+      ]
     }
   ],
   "far": [],

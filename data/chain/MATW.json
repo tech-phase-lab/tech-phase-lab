@@ -150,6 +150,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "DODGE",
+      "ticker": "Dodge",
+      "name": "ドッジ・カンパニー",
+      "name_en": "The Dodge Company",
+      "sub": "葬祭用品(非上場)",
+      "sub_en": "Funeral supplies (private)",
+      "sub_short": "葬祭",
+      "sub_short_en": "Funeral",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年5月に約5,560万ドルで買収した",
+          "text_en": "Acquired in May 2025 for about $55.6 million",
+          "source": {
+            "label": "マシューズ 10-Q(2026年6月期)",
+            "label_en": "Matthews International 10-Q (quarter ended June 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/63296/000006329626000076/matw-20260630.htm",
+            "level": "official",
+            "date": "2026-08-07",
+            "quote": "In May 2025, the Company acquired The Dodge Company (\"Dodge\") within the Memorialization segment for a purchase price of $55,624 (net of cash acquired)."
+          }
+        }
+      ]
     }
   ],
   "far": [],

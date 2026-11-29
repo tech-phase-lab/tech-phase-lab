@@ -182,6 +182,84 @@
           }
         }
       ]
+    },
+    {
+      "id": "WELLINGTON",
+      "ticker": "Wellington",
+      "name": "ウェリントン・マネジメント",
+      "name_en": "Wellington Management",
+      "sub": "資産運用(非上場)",
+      "sub_en": "Asset management (private)",
+      "sub_short": "運用",
+      "sub_short_en": "Funds",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年6月、投資信託子会社ハートフォード・ファンズの売却で合意した買い手",
+          "text_en": "Agreed in June 2026 to buy its Hartford Funds asset management business",
+          "source": {
+            "label": "ハートフォード 10-Q(2026年9月期)",
+            "label_en": "The Hartford 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "On June 3, 2026, the Company and Wellington Management (\"Wellington\") entered into a definitive agreement under which Wellington will acquire Hartford Funds Management Group, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "EQH",
+      "ticker": "EQH",
+      "name": "エクイタブル・ホールディングス",
+      "name_en": "Equitable Holdings",
+      "sub": "生命保険・資産運用",
+      "sub_en": "Life insurance & asset management",
+      "sub_short": "保険",
+      "sub_short_en": "Insurance",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年10月、団体保険(従業員福利)事業を買い取った",
+          "text_en": "Bought its employee benefits business in October 2026",
+          "source": {
+            "label": "ハートフォード 10-Q(2026年9月期)",
+            "label_en": "The Hartford 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "On October 13, 2026, Hartford Life and Accident Insurance Company (\"HLA\"), a wholly owned subsidiary of the Company, completed the acquisition of Equitable Holdings, Inc.'s employee benefits business."
+          }
+        }
+      ]
+    },
+    {
+      "id": "AARP",
+      "ticker": "AARP",
+      "name": "AARP",
+      "name_en": "AARP",
+      "sub": "高齢者団体(非営利)",
+      "sub_en": "Seniors association (nonprofit)",
+      "sub_short": "団体",
+      "sub_short_en": "Nonprofit",
+      "row": 0,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "個人向け保険の大半は、2032年末まで有効なAARPとの独占ライセンス契約によるもの",
+          "text_en": "Most of its Personal Insurance premium comes through its exclusive licensing agreement with AARP, effective through 2032",
+          "source": {
+            "label": "ハートフォード 10-Q(2026年9月期)",
+            "label_en": "The Hartford 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "Most of Personal Insurance written premium is associated with our exclusive licensing agreement with AARP, which is effective through December 31, 2032."
+          }
+        }
+      ]
     }
   ],
   "far": [],

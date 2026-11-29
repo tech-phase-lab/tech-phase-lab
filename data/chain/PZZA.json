@@ -17,6 +17,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "供給元",
+      "en": "Suppliers"
     }
   ],
   "rivals": [
@@ -150,6 +154,32 @@
             "level": "official",
             "date": "2026-02-27",
             "quote": "Pizza Hut primarily competes with western CDR brands, including Domino’s and Papa John’s, as well as other domestic CDR brands in China."
+          }
+        }
+      ]
+    },
+    {
+      "id": "DELIVERECT",
+      "ticker": "Deliverect",
+      "name": "デリバレクト",
+      "name_en": "Deliverect",
+      "sub": "飲食店向け配達管理ソフト(非上場)",
+      "sub_en": "Restaurant delivery software (private)",
+      "sub_short": "ソフト",
+      "sub_short_en": "Software",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2026年3月、米国の全店に配達管理システムを2027年末までに導入する戦略提携を結んだ",
+          "text_en": "Strategic partnership (March 2026) to deploy its delivery management platform across all U.S. Papa Johns restaurants by the end of 2027",
+          "source": {
+            "label": "デリバレクトの発表(2026年3月)",
+            "label_en": "Deliverect press release (March 2026)",
+            "url": "https://www.deliverect.com/en-us/press/deliverect-papa-johns-partnership",
+            "level": "official",
+            "date": "2026-03-18",
+            "quote": "Papa Johns today announced a strategic partnership with Deliverect to deploy its Smart Dispatch & Delivery Management platform across all Papa Johns restaurants in the U.S. by the end of 2027."
           }
         }
       ]

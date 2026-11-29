@@ -256,6 +256,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "G2",
+      "ticker": "G2",
+      "name": "G2",
+      "name_en": "G2",
+      "sub": "ソフトウェアのレビューサイト(非上場)",
+      "sub_en": "Software review marketplace (private)",
+      "sub_short": "レビュー",
+      "sub_short_en": "Reviews",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年1月、ガートナーのソフトウェア比較サイト(Capterra、Software Advice、GetApp)の買収で合意した",
+          "text_en": "Agreed in January 2026 to buy its Capterra, Software Advice and GetApp software marketplaces",
+          "source": {
+            "label": "G2の発表(2026年1月)",
+            "label_en": "G2 press release (January 2026)",
+            "url": "https://www.prnewswire.com/news-releases/g2-to-acquire-capterra-software-advice-and-getapp-from-gartner-302673901.html",
+            "level": "official",
+            "date": "2026-01-29",
+            "quote": "G2, the world's largest and most trusted software marketplace, today announced it has formally agreed to acquire the software discovery and recommendation platforms Capterra, Software Advice, and GetApp from Gartner, INC."
+          }
+        }
+      ]
     }
   ],
   "far": [],

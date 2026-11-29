@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "ESBANCSHARES",
+      "ticker": "ES Bancshares",
+      "name": "ESバンクシェアーズ(エンパイア・ステート・バンク)",
+      "name_en": "ES Bancshares (Empire State Bank)",
+      "sub": "地方銀行",
+      "sub_en": "Community bank",
+      "sub_short": "銀行",
+      "sub_short_en": "Bank",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年10月に合併契約を結んだ(手続き中)",
+          "text_en": "Signed a merger agreement in October 2026 (pending)",
+          "source": {
+            "label": "ダイム 10-Q(2026年9月期)",
+            "label_en": "Dime Community Bancshares 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/846617/000084661726000052/dcom-20260930x10q.htm",
+            "level": "official",
+            "date": "2026-10-30",
+            "quote": "On October 20, 2026, the Company and ES Bancshares, Inc. (\"Empire\") jointly announced the signing of a definitive merger agreement pursuant to which Empire will merge with and into Dime, and Empire's wholly owned subsidiary, Empire State Bank, will merge with and into Dime Commercial Bank (the \"Proposed Merger\")."
+          }
+        }
+      ]
     }
   ],
   "far": [],

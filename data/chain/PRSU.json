@@ -198,6 +198,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "EAGLEWING",
+      "ticker": "Eagle Wing Tours",
+      "name": "イーグル・ウィング・ツアーズ",
+      "name_en": "Eagle Wing Tours",
+      "sub": "ホエールウォッチング(カナダ・非上場)",
+      "sub_en": "Whale watching tours (Canada, private)",
+      "sub_short": "観光",
+      "sub_short_en": "Tours",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年7月に約2,390万カナダドルで買収した",
+          "text_en": "Acquired in July 2026 for about CAD 23.9 million",
+          "source": {
+            "label": "パーシュート 10-Q(2026年9月期)",
+            "label_en": "Pursuit 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/884219/000162828026070191/prsu-20260930.htm",
+            "level": "official",
+            "date": "2026-11-04",
+            "quote": "On July 14, 2026, the Company entered into a Share Purchase Agreement with the shareholders of Eagle Wing Tours (\"Eagle Wing\"), pursuant to which Pursuit acquired all of the issued and outstanding shares of Eagle Wing"
+          }
+        }
+      ]
     }
   ],
   "far": [],
