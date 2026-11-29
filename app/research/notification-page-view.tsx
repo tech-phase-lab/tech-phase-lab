@@ -31,7 +31,8 @@ export const indicators: { key: string; ja: string; en: string; whenJa: string; 
   { key: "retail", ja: "小売売上高", en: "Retail sales", whenJa: "毎月", whenEn: "Monthly", ready: true },
   { key: "claims", ja: "新規失業保険申請件数", en: "Jobless claims", whenJa: "毎週木曜", whenEn: "Every Thursday", ready: true },
 ];
-const defaultKinds = ["jobs", "cpi", "ppi", "pce", "fomc", "adp", "ism"];
+// Owner, Nov 29: a new device starts with all ten (scripts/research/web_push.py ECON_DEFAULT_ON); stored settings are shown as stored.
+const defaultKinds = indicators.map(k => k.key);
 const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 // Shown (and locked) until the server's own settings have been read.
 const placeholder: Preferences = { targets: true, earnings: true, news: true, newsTickers: monitored, weeklyNotebook: true, economic: true, economicKinds: defaultKinds,

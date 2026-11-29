@@ -1,6 +1,7 @@
 import { parseCompanyWire } from "@/lib/research/company-wire";
 import { buildPublicNews } from "@/lib/research/public-news-response";
-import { alertsAccessHeader, freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
+import { alertsAccessHeader } from "@/lib/research/alerts-access";
+import { freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
 import { PRIVATE_HEADERS, readMonitor, viewerHasFullNews } from "@/lib/research/tech-news-server";
 
 export const runtime = "nodejs";
