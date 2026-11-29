@@ -29,7 +29,7 @@ const monthDay = (at: string, zone: string) => {
  * Opened, every indicator has the same shape: the number large with the change and the previous number beside it, the bars of up to
  * six stored releases (oldest on the left, this one green, heights from the six's own minimum to maximum), the other figures in one
  * line, one sentence on what the indicator is, and the next date with the official source. Right under the number, an indicator of the
- * rule table carries one box 「ハイテク株にとって」 with a 追い風 / 中立 / 逆風 badge and a fixed sentence (owner, Nov 28,
+ * rule table carries one box 「ハイテク株にとって」 with a 追い風 / 中立 / 逆風 badge and a reason built by fixed rules from the numbers and the bars (owner, Nov 28,
  * econ-tech-impact-1128; lib/research/economic-tech-impact.ts); the collapsed row carries no badge. Withdrawing an automatic result is the
  * owner accounts' own small button, right of the source.
  */
@@ -53,7 +53,7 @@ export default function EconomicReleaseItem({ view, time, lang, zone, withdraw }
   if (!view.expandable && !withdraw) return <li><div className={calendarStyles.plainRow}>{time}{name}</div></li>;
   const values = view.history.flatMap(item => item.value === null ? [] : [item.value]);
   const low = Math.min(...values), high = Math.max(...values);
-  const impact = view.display ? techImpact(view.key, view.value, view.previous?.value ?? null, lang) : null;
+  const impact = view.display ? techImpact({ key: view.key, value: view.value, previous: view.previous?.value ?? null, history: view.history }, lang) : null;
   return <li><details className={calendarStyles.release}>
     <summary>{time}{name}<span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
     <div className={`${calendarStyles.eventDetails} ${calendarStyles.releaseDetails}`}>
