@@ -20,7 +20,7 @@ export default function OwnerGate({ kicker, title, children }: { kicker: string;
       .catch(() => { if (!controller.signal.aborted) setState("error"); });
     return () => controller.abort();
   }, []);
-  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={heading} description="">
+  return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={heading} description="">
     <div className={styles.page}>
       <Link className={styles.back} href="/research/account">{back}{ja ? "運営者メニュー" : "Owner menu"}</Link>
       <div className={`${styles.kick} ${styles.kickGold}`} style={{ marginTop: 10 }}>{kicker}</div>

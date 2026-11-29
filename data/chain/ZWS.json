@@ -13,9 +13,15 @@
     {
       "ja": "融資",
       "en": "Lenders"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "MAS"
+  ],
   "companies": [
     {
       "id": "RRX",
@@ -70,32 +76,6 @@
       ]
     },
     {
-      "id": "FALK",
-      "ticker": "FALK",
-      "name": "フォーク",
-      "name_en": "The Falk Corporation",
-      "sub": "減速機",
-      "sub_en": "Gear drives",
-      "sub_short": "減速機",
-      "sub_short_en": "Gears",
-      "row": 0,
-      "relations": [
-        {
-          "type": "tie",
-          "text": "2005年に買収した減速機メーカー(当時のレックスノード)",
-          "text_en": "Gear maker bought in 2005 (by the then Rexnord)",
-          "source": {
-            "label": "ズーン・エルカイ 10-K(2025年度)",
-            "label_en": "Zurn Elkay 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1439288/000162828026006372/zws-20251231.htm",
-            "level": "official",
-            "date": "2026-02-09",
-            "quote": "Stock Purchase Agreement dated as of April 5, 2005, by and among Rexnord LLC, Hamilton Sundstrand Corporation and The Falk Corporation"
-          }
-        }
-      ]
-    },
-    {
       "id": "JPM",
       "ticker": "JPM",
       "name": "JPMorgan Chase",
@@ -143,6 +123,32 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "UBS AG, STAMFORD BRANCH, as administrative agent (as successor to Credit Suisse AG, Cayman Islands Branch)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MAS",
+      "ticker": "MAS",
+      "name": "マスコ",
+      "name_en": "Masco",
+      "sub": "水栓・塗料",
+      "sub_en": "Plumbing & paint",
+      "sub_short": "水栓",
+      "sub_short_en": "Plumbing",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "配管製品事業の主な競合の1社として、ズーン・エルケイを挙げている",
+          "text_en": "Names Zurn Elkay among the main competitors of its plumbing products",
+          "source": {
+            "label": "マスコ 10-K(2025年度)",
+            "label_en": "Masco 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/62996/000006299626000005/mas-20251231.htm",
+            "level": "official",
+            "date": "2026-02-10",
+            "quote": "Competitors of the majority of our products in this segment include Dornbracht GmbH & Co. KG, Fortune Brands Innovations, Inc.'s Moen, Rohl and Riobel brands, Kohler Co., Lixil Group Corporation's American Standard and Grohe brands, Spectrum Brands Holdings, Inc.'s Pfister faucets, Villeroy & Boch's Ideal Standard brand, Zurn Elkay Water Solutions Corporation, as well as private label and digitally native brands."
           }
         }
       ]
