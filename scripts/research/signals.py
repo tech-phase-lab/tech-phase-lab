@@ -2494,7 +2494,7 @@ def public_official_updates(db, sources=SOURCES, reference=None, limit=20, *, re
           WHERE source_id=? AND url=? AND sha=?''',
                                 (row['source_id'], row['url'], row['sha'])).fetchone()
         translation = {}
-        display_title = news_policy.headline(row['title'])[:180]
+        display_title = news_policy.display_headline(row['title'])
         if not display_title:
             continue
         if source['id'] == 'bea-pce':

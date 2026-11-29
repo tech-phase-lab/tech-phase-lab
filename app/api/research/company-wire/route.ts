@@ -1,6 +1,6 @@
 import { parseCompanyWire } from "@/lib/research/company-wire";
 import { buildPublicNews } from "@/lib/research/public-news-response";
-import { freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
+import { alertsAccessHeader, freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
 import { PRIVATE_HEADERS, readMonitor, viewerHasFullNews } from "@/lib/research/tech-news-server";
 
 export const runtime = "nodejs";
@@ -27,13 +27,13 @@ export async function GET() {
     const text = await response.text();
     if (new TextEncoder().encode(text).length > 400_000) throw new Error("Oversized response");
     const wire = parseCompanyWire(JSON.parse(text));
-    if (await fullAccess) return Response.json(wire, { headers });
+    if (await fullAccess) return Response.json(wire, { headers: { ...headers, ...alertsAccessHeader(true) } });
     // FREE: only the headlines inside the same 30-minute-delayed newest five that /api/research/news allows.
     // The selection needs the news feed too; without it nothing is sent rather than everything.
     const read = await freeFeed;
     if (!read) throw new Error("News unavailable");
     const { feed } = read;
-    return Response.json({ ok: true, items: projectFreeWire(wire.items, freeTechSelection(feed, wire.items)) }, { headers });
+    return Response.json({ ok: true, items: projectFreeWire(wire.items, freeTechSelection(feed, wire.items)) }, { headers: { ...headers, ...alertsAccessHeader(false) } });
   } catch {
     return Response.json({ ok: false, items: {} }, { status: 503, headers });
   }
