@@ -20,6 +20,8 @@ import styles from "./general-news.module.css";
 
 import { takeNewsStartup } from "@/lib/research/news-startup";
 import { publishNews } from "@/lib/research/news-snapshot";
+import { servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
+import { useFullReread } from "../use-full-alerts";
 import { forgetLastView, readLastView, topicsSubset, writeLastView } from "@/lib/research/member-last-view";
 import FeedPagination, { turnPageInPlace } from "./feed-pagination";
 import TimelineRow from "./timeline-row";
@@ -33,7 +35,7 @@ let snapshot: { data: GeneralNewsFeed; at: string; time: number } | null = null;
 const recent = () => snapshot && Date.now() - snapshot.time < 120_000 ? snapshot : null;
 let lastFailedAt = 0;
 /** The list's first check takes over the request warmNews already started instead of sending a second one alongside it (Nov 19). */
-let warming: Promise<GeneralNewsFeed> | null = null;
+let warming: Promise<{ payload: GeneralNewsFeed; access: AlertsAccess | null }> | null = null;
 function initialSnapshot(initialNews?: InitialNewsSnapshot | null) {
   const cached = recent();
   if (!initialNews || initialNews.checkedAt <= lastFailedAt || Date.now() - initialNews.checkedAt >= 120_000
@@ -47,16 +49,16 @@ export function warmNews() {
   if (typeof window === "undefined" || recent() || warming) return;
   const request = (async () => {
     const started = takeNewsStartup();
-    let payload: GeneralNewsFeed;
-    if (started) { const result = await started; if (result.error) throw new Error("unavailable"); payload = availableNewsPayload(result.data); }
+    let payload: GeneralNewsFeed, access: AlertsAccess | null;
+    if (started) { const result = await started; if (result.error) throw new Error("unavailable"); payload = availableNewsPayload(result.data); access = result.access ?? null; }
     else {
       const response = await fetch("/api/research/news", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error("unavailable");
-      payload = availableNewsPayload(await response.json());
+      payload = availableNewsPayload(await response.json()); access = servedAccess(response.headers);
     }
     snapshot = { data: payload, at: new Date().toISOString(), time: Date.now() };
     publishNews(payload);
-    return payload;
+    return { payload, access };
   })();
   warming = request;
   request.catch(() => { /* the list asks again when it appears */ }).finally(() => { if (warming === request) warming = null; });
@@ -66,6 +68,11 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
   const [fetchedData, setData] = useState<GeneralNewsFeed | null>(() => initialSnapshot(initialNews)?.data ?? null);
   const [failed, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  // A FREE answer to a PRO viewer (the first read raced the sign-in renewal) is read again once PRO is confirmed (PRO audit, Nov 29).
+  const wakeNews = useRef<(() => void) | null>(null);
+  const noteAccess = useFullReread(() => wakeNews.current?.());
+  const noteNewsAccess = useRef(noteAccess);
+  useEffect(() => { noteNewsAccess.current = noteAccess; });
   const [fetchedAt, setReceivedAt] = useState<string | null>(() => initialSnapshot(initialNews)?.at ?? null);
   // Streamed server data can arrive after this panel has already mounted.
   // Use whichever verified snapshot is newer; never wait for another poll.
@@ -132,13 +139,14 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
         if (started) {
           const result = await started;
           if (result.error) throw new Error("unavailable");
-          return availableNewsPayload(result.data);
+          return { payload: availableNewsPayload(result.data), access: result.access ?? null };
         }
         const response = await fetch("/api/research/news", { cache: "no-store", signal });
         if (!response.ok) throw new Error("unavailable");
-        return availableNewsPayload(await response.json());
+        return { payload: availableNewsPayload(await response.json()), access: servedAccess(response.headers) };
       },
-      onSuccess: payload => {
+      onSuccess: ({ payload, access }) => {
+        noteNewsAccess.current(access);
         const at = new Date().toISOString();
         snapshot = { data: payload, at, time: Date.now() };
         setData(payload); publishNews(payload); setError(false); setReceivedAt(at);
@@ -151,6 +159,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
         setData(null); publishNews(null); setError(true); setReceivedAt(null);
       },
     });
+    wakeNews.current = () => poller.wake();
     poller.start(cached ? Math.max(0, NEWS_POLL_INTERVAL_MS - (Date.now() - cached.time)) : 0);
     const stopObserving = observePageActivity(() => poller.resume(), () => poller.pause());
     return () => {

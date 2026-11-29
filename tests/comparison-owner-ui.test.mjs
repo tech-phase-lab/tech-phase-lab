@@ -8,10 +8,10 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../app/research/compare/screen.tsx', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
-let plan = 'free', owner = false, lang = 'ja';
+let plan = 'free', owner = false, lang = 'ja', settled = true;
 const loaded = { exports: {} };
 new Function('require', 'module', 'exports', code)(id => {
-  if (id === '../member-display-provider') return { useMemberDisplay: () => plan, useOwnerAccount: () => owner };
+  if (id === '../member-display-provider') return { useMemberDisplay: () => plan, useOwnerAccount: () => owner, useMemberSettled: () => settled };
   if (id === '../use-research-language') return { useResearchLanguage: () => [lang, () => {}] };
   if (id === '../research-tool-shell') return { default: ({ children }) => children };
   if (id === 'next/link') return { default: ({ children, ...props }) => React.createElement('a', props, children) };
@@ -32,4 +32,15 @@ test('comparison controls render for PRO and owner, while FREE receives only the
       assert.equal(html.includes('href="/research/account"'), !allowed);
     }
   }
+});
+
+test('a signed-out visitor gets the membership prompt once the check has answered, not 「会員情報を確認中…」 forever (site sweep, Nov 29)', () => {
+  lang = 'ja'; plan = null; owner = false;
+  settled = false;
+  assert.match(renderToStaticMarkup(React.createElement(loaded.exports.default)), /会員情報を確認中…/);
+  settled = true;
+  const html = renderToStaticMarkup(React.createElement(loaded.exports.default));
+  assert.doesNotMatch(html, /会員情報を確認中…/);
+  assert.equal(html.includes('href="/research/account"'), true);
+  assert.equal(html.includes('id="stock-0"'), false);
 });

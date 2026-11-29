@@ -19,7 +19,7 @@ export function mergeEconomicResults(updates: OfficialUpdate[] = [], briefs: Res
     const period = `${match[2]}-${String(month).padStart(2, "0")}`;
     const id = `pce-${period}`;
     results.set(id, {
-      id, title: { ja: `米国PCE物価指数（${month}月）`, en: `U.S. PCE price index (${period})` },
+      id, title: { ja: `米国PCE物価指数（${month}月）`, en: `U.S. PCE price index (${months[month - 1][0].toUpperCase()}${months[month - 1].slice(1)})` },
       sourceName: "BEA", releasedAt: item.publishedAt,
       result: { ja: item.translationJa, en: item.title },
       detail: { ja: "総合とコアの前月比・前年比をBEA公式発表から取得。市場予想との比較は含みません。", en: "Headline and core monthly and annual changes from the official BEA release. No consensus comparison." },

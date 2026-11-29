@@ -96,6 +96,8 @@
 .cardTop{display:flex;align-items:center;gap:8px;min-width:0}
 .grid .icon{grid-column:auto;grid-row:auto;font-size:20px;line-height:1;flex:none}
 .grid strong{grid-column:auto;font-size:13px;line-height:1.4;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* "Earnings & economic calendar" is longer than a phone tile and was cut to "Earnings & economic…" (site sweep, Nov 29). */
+.grid strong:lang(en){white-space:normal}
 .grid small{display:block;font-size:10px;line-height:1.5;color:#566174;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:650px){.grid>a,.grid>button{padding:16px 12px 14px;min-height:92px;grid-template-columns:none;column-gap:0}.grid strong{font-size:13px}.grid small{font-size:10px}.grid .icon{font-size:20px}}
 

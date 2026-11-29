@@ -6,7 +6,7 @@ import { availableNewsPayload, type GeneralNewsFeed } from "@/lib/research/gener
 import { companyWireDelay, parseCompanyWire, type CompanyWireItem } from "@/lib/research/company-wire";
 import { flashRows, WATCH_TICKERS, type FlashRow } from "@/lib/research/flash-rows";
 import { freeFlashRows } from "@/lib/research/free-flash";
-import { needsFullReread, servedAccess, type AlertsAccess } from "@/lib/research/tech-news-access";
+import { needsFullReread, servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
 import Link from "next/link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { providers } from "@/lib/research/intake";

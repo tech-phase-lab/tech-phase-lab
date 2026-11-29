@@ -167,7 +167,7 @@ test("genres follow what the companies are (owner, Nov 10): Oracle is AI cloud a
 test("no theme lists a company that is no longer listed: Coterra (CTRA) was merged into Devon on May 7, 2026", () => {
   const delisted = ["CTRA"];
   for (const theme of THEMES) for (const ticker of delisted) assert.ok(!theme.tickers.includes(ticker), `${theme.id} lists ${ticker}`);
-  assert.deepEqual(themeById("gas").tickers, ["LNG", "EQT", "EXE", "AR"]);
+  assert.deepEqual(themeById("gas").tickers, ["LNG", "EQT", "EXE", "AR", "DVN"]); // owner, Nov 29: Devon, which took Coterra in
 });
 
 test("Honeywell's June 29, 2026 spin-off and 1-for-2 reverse split: closes before it are adjusted, later ones are not", async () => {
@@ -209,4 +209,32 @@ test("the market-open note follows the NYSE calendar: closed on Thanksgiving and
   assert.notEqual(marketPhase(new Date("2026-11-26T16:00:00Z")), "regular");  // Thanksgiving, 11:00 ET
   assert.notEqual(marketPhase(new Date("2026-11-27T19:00:00Z")), "regular");  // day after, 14:00 ET, after the early close
   assert.equal(marketPhase(new Date("2026-11-27T16:00:00Z")), "regular");     // day after, 11:00 ET
+});
+
+test("owner, Nov 29: Devon Energy joins natural gas, GE Aerospace is defense & aerospace rather than machinery", () => {
+  const names = JSON.parse(readFileSync(new URL("../lib/research/theme-stock-names.json", import.meta.url), "utf8"));
+  assert.deepEqual(names.DVN, { en: "Devon Energy", ja: "デボン・エナジー" });
+  assert.ok(themeById("defense").tickers.includes("GE"));
+  assert.ok(!themeById("machinery").tickers.includes("GE"));
+  assert.deepEqual(themeById("machinery").tickers, ["CAT", "DE", "HON", "ETN"]);
+});
+
+test("owner, Nov 29: during the session the basis line gives the time read (取引中); after the close and on holidays, the close", async () => {
+  const { isLiveBasis, liveBasisClock } = await import("../lib/research/theme-basis.ts");
+  const at = iso => Date.parse(iso);
+  assert.equal(isLiveBasis("2026-11-30", at("2026-11-30T15:45:00Z")), true);   // Mon 10:45 ET
+  assert.equal(isLiveBasis("2026-11-27", at("2026-11-30T15:45:00Z")), false);  // the newest bar is still Friday's close
+  assert.equal(isLiveBasis("2026-11-30", at("2026-11-30T21:30:00Z")), false);  // 16:30 ET, after the close
+  assert.equal(isLiveBasis("2026-11-30", at("2026-11-30T14:00:00Z")), false);  // 09:00 ET, before the open
+  assert.equal(isLiveBasis("2026-11-27", at("2026-11-27T19:00:00Z")), false);  // 14:00 ET on the 13:00 early-close day
+  assert.equal(isLiveBasis("2026-11-27", at("2026-11-27T16:00:00Z")), true);   // 11:00 ET the same day
+  assert.equal(isLiveBasis("2026-11-25", at("2026-11-26T16:00:00Z")), false);  // Thanksgiving
+  assert.equal(isLiveBasis("2026-11-27", at("2026-11-28T16:00:00Z")), false);  // Saturday
+  assert.equal(isLiveBasis("2026-11-30", 0), false);                           // the fixed sample has no read time
+  assert.equal(liveBasisClock(at("2026-11-30T15:45:00Z"), "ja"), "00:45 JST");
+  assert.equal(liveBasisClock(at("2026-11-30T15:45:00Z"), "en"), "10:45 ET");
+  const parts = readFileSync(new URL("../app/research/themes/parts.tsx", import.meta.url), "utf8");
+  assert.match(parts, /時点（取引中）/);
+  assert.match(parts, /\(market open\)/);
+  assert.match(parts, /の終値時点/);
 });
