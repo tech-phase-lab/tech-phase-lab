@@ -152,7 +152,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   const mapInCompany = !!(profile?.network && profile.introduction);
   const periodBases = bases?.ticker === ticker ? bases : null;
   const tag = quote ? { price: quote.price, text: plain(quote.price), tone } : undefined;
-  return <ResearchToolShell lang={lang} setLang={setLang} title={`${title}${bare ? "" : ` ${ticker}`}`} description="" showTools={false} showHeading={false}>
+  return <ResearchToolShell lang={lang} setLang={setLang} title={`${title}${bare ? "" : ` ${ticker}`}`} description="" showHeading={false}>
     <div className={styles.page}>
       <button type="button" className={styles.back} onClick={() => window.history.length > 1 ? router.back() : router.push(origin.href)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>{origin[lang]}</button>

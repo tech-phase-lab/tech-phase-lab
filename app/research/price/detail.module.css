@@ -69,3 +69,15 @@
 
 /* While the price is on its way: the price block's own height (48px price, change chip, state row), so the chart below does not jump when it arrives. */
 .priceHold{display:flex;align-items:center;min-height:126px}
+
+/* Desktop (1100px and wider, with the site sidebar): the price and chart on the left, the price alert and the figures beside them on the
+   right, and the company introduction across the whole width below, instead of the phone column in the middle of the screen. */
+@media (min-width:1100px){
+  .page{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);column-gap:32px;row-gap:16px;align-items:start}
+  .page>*{grid-column:1/-1}
+  .priceBlock,.priceHold{grid-column:1;grid-row:4}
+  .chartBlock{grid-column:1;grid-row:5}
+  .alert{grid-column:2;grid-row:4;align-self:end}
+  .info{grid-column:2;grid-row:5}
+  .tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,180px);justify-content:start}
+}
