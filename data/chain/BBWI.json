@@ -13,6 +13,10 @@
     {
       "ja": "分離・買収",
       "en": "Spin-off & acquisitions"
+    },
+    {
+      "ja": "販売先",
+      "en": "Retail partners"
     }
   ],
   "rivals": [],
@@ -247,6 +251,32 @@
             "level": "official",
             "date": "2017-03-17",
             "quote": "On April 18, 2016, the Company completed the acquisition of 100% of the shares of American Beauty Limited for a total purchase price of $44 million"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ULTA",
+      "ticker": "ULTA",
+      "name": "アルタ・ビューティー",
+      "name_en": "Ulta Beauty",
+      "sub": "化粧品小売",
+      "sub_en": "Beauty retail",
+      "sub_short": "小売",
+      "sub_short_en": "Retail",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2026年6月、600超のアルタ・ビューティー店舗とUlta.comで製品を売る戦略提携を発表した",
+          "text_en": "Strategic partnership announced in June 2026 to sell its body care and home fragrance products in more than 600 Ulta Beauty stores and on Ulta.com",
+          "source": {
+            "label": "バス&ボディワークスの発表(2026年6月)",
+            "label_en": "Bath & Body Works press release (June 2026)",
+            "url": "https://www.bbwinc.com/media/newsroom/bath-body-works-expands-reach-with-nationwide-launch-at-ulta-beauty",
+            "level": "official",
+            "date": "2026-06-23",
+            "quote": "Bath & Body Works today announced a strategic partnership with Ulta Beauty, bringing a curated selection of its most-loved body care and home fragrance products to more than 600 Ulta Beauty stores nationwide and Ulta.com."
           }
         }
       ]

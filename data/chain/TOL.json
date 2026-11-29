@@ -176,6 +176,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "BUFFINGTON",
+      "ticker": "Buffington Homes",
+      "name": "バフィントン・ホームズ・オブ・アーカンソー",
+      "name_en": "Buffington Homes of Arkansas",
+      "sub": "住宅建設(非上場)",
+      "sub_en": "Homebuilder (private)",
+      "sub_short": "住宅",
+      "sub_short_en": "Homes",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年5月に事業を買収した、アーカンソー州の住宅メーカー",
+          "text_en": "Arkansas homebuilder whose assets and operations it acquired in May 2026",
+          "source": {
+            "label": "トール・ブラザーズ 10-Q(2026年7月期)",
+            "label_en": "Toll Brothers 10-Q (quarter ended July 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/794170/000079417026000102/tol-20260731.htm",
+            "level": "official",
+            "date": "2026-08-28",
+            "quote": "In May 2026, we acquired substantially all of the assets and operations of Buffington Homes of Arkansas, a privately-held home builder based in Fayetteville, Arkansas."
+          }
+        }
+      ]
     }
   ],
   "far": [],

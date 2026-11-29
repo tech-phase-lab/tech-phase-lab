@@ -13,6 +13,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "顧客・買収",
+      "en": "Customers & acquisitions"
     }
   ],
   "rivals": [
@@ -146,6 +150,58 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "We compete with government agencies that are responsible for correctional, detention, and residential reentry facilities and a number of companies, including, but not limited to, The GEO Group, Inc. and Management and Training Corporation."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CSP",
+      "ticker": "CSP",
+      "name": "CSP",
+      "name_en": "CSP",
+      "sub": "矯正施設向け通販薬局(非上場)",
+      "sub_en": "Correctional mail-order pharmacy (private)",
+      "sub_short": "薬局",
+      "sub_short_en": "Rx",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年4月に買収した、矯正施設向け通販薬局の大手",
+          "text_en": "Large mail-order pharmacy for correctional facilities, acquired in April 2026",
+          "source": {
+            "label": "コアシビック 10-Q(2026年9月期)",
+            "label_en": "CoreCivic 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526449151/cxw-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "On April 1, 2026, the acquisition date, the Company acquired CSP, one of the largest providers of mail order pharmacy services to correctional facilities in the United States, serving over 600 correctional facilities, including correctional facilities owned or operated by CoreCivic, across 32 states."
+          }
+        }
+      ]
+    },
+    {
+      "id": "USICE",
+      "ticker": "ICE (U.S.)",
+      "name": "米移民・関税執行局(ICE)",
+      "name_en": "U.S. Immigration and Customs Enforcement",
+      "sub": "米政府機関",
+      "sub_en": "U.S. government agency",
+      "sub_short": "政府",
+      "sub_short_en": "Gov",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2025年4月、カリフォルニア・シティの収容施設の稼働準備を始める合意を結んだ顧客",
+          "text_en": "Customer: letter agreement in April 2025 to begin activating its California City Detention Facility",
+          "source": {
+            "label": "コアシビック 10-Q(2026年9月期)",
+            "label_en": "CoreCivic 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526449151/cxw-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "On April 1, 2025, we entered into a letter agreement with ICE to begin activation efforts at our 2,560-bed California City Detention Facility, or the California City Facility."
           }
         }
       ]

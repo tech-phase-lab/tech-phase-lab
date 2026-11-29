@@ -13,6 +13,10 @@
     {
       "ja": "事業売却・競合",
       "en": "Business sale & competitors"
+    },
+    {
+      "ja": "買収",
+      "en": "Acquisitions"
     }
   ],
   "rivals": [
@@ -197,6 +201,32 @@
             "level": "official",
             "date": "2026-02-17",
             "quote": "Our primary competitors include Dover, Graco, IDEX Corporation, KNF Neuberger, Netzsch, NOV, Sartorius, SPX Flow, Thermo Fisher Scientific, and Watson-Marlow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "VALCOMELTON",
+      "ticker": "Valco Melton",
+      "name": "バルコ・メルトン",
+      "name_en": "Valco Melton",
+      "sub": "接着剤塗布装置(非上場)",
+      "sub_en": "Adhesive dispensing equipment (private)",
+      "sub_short": "装置",
+      "sub_short_en": "Equip",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年8月に買収した",
+          "text_en": "Acquired in August 2026",
+          "source": {
+            "label": "グラコ 10-Q(2026年9月期)",
+            "label_en": "Graco 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/42888/000004288826000145/ggg-20260925.htm",
+            "level": "official",
+            "date": "2026-10-21",
+            "quote": "On August 31, 2026, the Company acquired Valco Cincinnati LLC and certain affiliated entities (collectively \"Valco Melton\")."
           }
         }
       ]

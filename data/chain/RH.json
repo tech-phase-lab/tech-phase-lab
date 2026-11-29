@@ -21,6 +21,10 @@
     {
       "ja": "買収",
       "en": "Acquisitions"
+    },
+    {
+      "ja": "提携",
+      "en": "Partners"
     }
   ],
   "rivals": [
@@ -205,6 +209,32 @@
             "level": "official",
             "date": "2026-04-01",
             "quote": "On July 8, 2025, we acquired a home furnishings business operating under the brand names of Formations and Dennis & Leen for total consideration of $32 million, funded through available cash."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MERCEDESF1",
+      "ticker": "Mercedes F1",
+      "name": "メルセデスAMGペトロナスF1チーム",
+      "name_en": "Mercedes-AMG PETRONAS F1 Team",
+      "sub": "F1チーム(非上場)",
+      "sub_en": "Formula One team (private)",
+      "sub_short": "F1",
+      "sub_short_en": "F1",
+      "row": 4,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年7月、チームのホスピタリティ空間の内装・家具を手がける複数年の提携を発表した",
+          "text_en": "Multi-year collaboration announced in July 2026: RH curates the interior design and furnishings of the team's hospitality spaces",
+          "source": {
+            "label": "RHの発表(2026年7月)",
+            "label_en": "RH press release (July 2026)",
+            "url": "https://www.businesswire.com/news/home/20260707121125/en",
+            "level": "official",
+            "date": "2026-07-07",
+            "quote": "RH (NYSE: RH), the leading luxury home furnishings brand in the world, and the Mercedes-AMG PETRONAS Formula One Team announced today a multi-year collaboration that will bring RH's distinctive design perspective to destinations across the team's global footprint."
           }
         }
       ]

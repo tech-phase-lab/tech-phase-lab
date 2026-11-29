@@ -154,6 +154,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "AFRM",
+      "ticker": "AFRM",
+      "name": "アファーム",
+      "name_en": "Affirm",
+      "sub": "後払い決済",
+      "sub_en": "Buy now, pay later",
+      "sub_short": "決済",
+      "sub_short_en": "Pay",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年2月、カナダの顧客が税務申告の費用を分割で払えるようにする提携を発表した",
+          "text_en": "Partnership announced in February 2026 letting H&R Block Canada clients pay for tax services in installments",
+          "source": {
+            "label": "H&R Blockカナダの発表(2026年2月)",
+            "label_en": "H&R Block Canada press release (February 2026)",
+            "url": "https://www.hrblock.ca/blog/h-and-r-block-canada-taps-affirm-to-make-tax-season-less-taxing",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Affirm (NASDAQ: AFRM) and H&R Block Canada, Inc. today announced a new partnership that brings flexible payment options to H&R Block clients across Canada."
+          }
+        }
+      ]
     }
   ],
   "far": [],

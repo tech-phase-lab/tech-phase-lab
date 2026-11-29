@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "MEQUIPCO",
+      "ticker": "Mequipco",
+      "name": "メクイプコ",
+      "name_en": "Mequipco",
+      "sub": "産業機器の販売(非上場)",
+      "sub_en": "Industrial equipment distribution (private)",
+      "sub_short": "機器",
+      "sub_short_en": "Equip",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年8月に買収した",
+          "text_en": "Acquired in August 2026",
+          "source": {
+            "label": "DXP 10-Q(2026年6月期)",
+            "label_en": "DXP Enterprises 10-Q (quarter ended June 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1020710/000162828026054179/dxpe-20260630.htm",
+            "level": "official",
+            "date": "2026-08-06",
+            "quote": "On August 1, 2026, the Company completed the acquisition of Mequipco Ltd."
+          }
+        }
+      ]
     }
   ],
   "far": [],
