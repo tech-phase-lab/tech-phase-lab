@@ -9,10 +9,16 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "買収",
+      "en": "Acquisitions"
     }
   ],
   "rivals": [
-    "ECL"
+    "RENTOKIL",
+    "ECL",
+    "ANTICIMEX"
   ],
   "companies": [
     {
@@ -92,6 +98,58 @@
         }
       ],
       "name_en": "Anticimex"
+    },
+    {
+      "id": "SAELA",
+      "ticker": "Saela",
+      "name": "セーラ・ペストコントロール",
+      "name_en": "Saela Pest Control",
+      "sub": "害虫駆除",
+      "sub_en": "Pest control",
+      "sub_short": "害虫駆除",
+      "sub_short_en": "Pest",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年4月に2億720万ドルで全株を取得した害虫駆除会社",
+          "text_en": "Pest control company it acquired outright for $207.2 million in April 2025",
+          "source": {
+            "label": "ロリンズ 10-K(2025年度)",
+            "label_en": "Rollins 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/84839/000008483926000008/rol-20251231.htm",
+            "level": "official",
+            "date": "2026-02-12",
+            "quote": "On April 1, 2025, the Company acquired 100% of Saela Holdings, LLC (\"Saela\") for $207.2 million."
+          }
+        }
+      ]
+    },
+    {
+      "id": "FOXPEST",
+      "ticker": "Fox Pest",
+      "name": "フォックス・ペストコントロール",
+      "name_en": "Fox Pest Control",
+      "sub": "害虫駆除",
+      "sub_en": "Pest control",
+      "sub_short": "害虫駆除",
+      "sub_short_en": "Pest",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2023年4月に全株を取得した害虫駆除会社",
+          "text_en": "Pest control company it acquired outright in April 2023",
+          "source": {
+            "label": "ロリンズ 10-K(2025年度)",
+            "label_en": "Rollins 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/84839/000008483926000008/rol-20251231.htm",
+            "level": "official",
+            "date": "2026-02-12",
+            "quote": "On April 1, 2023, the Company acquired 100% of FPC Holdings, LLC (\"Fox Pest Control\", or \"Fox\")."
+          }
+        }
+      ]
     }
   ],
   "far": [],

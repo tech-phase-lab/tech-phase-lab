@@ -421,6 +421,7 @@ Also "not-news" (owner, Nov 9: judge strictly; when in doubt, choose not-news): 
 Also judge relevance (owner, Nov 10). The site is about US high-tech stocks and what moves the market. Use "off-topic" for any headline outside both: relevant are (a) US high-tech companies and their sectors (semiconductors, AI, cloud, software, internet, devices, EVs, space, data centers, networking) and (b) market-moving macro news: stock indices, oil and energy prices, bond yields, interest rates and central banks, inflation and jobs data, politics and policy, tariffs, wars and geopolitics (for example the Strait of Hormuz), and statements by figures such as Trump or Musk that move stocks. Consumer goods, retail, banks and insurers (unless the story is about interest rates or markets), health and pharma, crypto, sports, entertainment, celebrity, local and lifestyle news are "off-topic". A headline can be both news and off-topic: choose "off-topic" then.
 Examples: "Why AMD, Micron, Sandisk and Nvidia stocks are falling in premarket today" = not-news. "Which AI memory stock is the better buy?" = not-news. "ASML has orders and pricing power, but what it lacks is time" (an editorial take with no concrete business fact) = not-news. "At 21 at SK hynix, at 27 a home in Seoul: a vocational school's comeback" = not-news. "Sandisk: This isn't over (Upgrade)" = not-news. "CoreWeave faces market challenges amid AI sector sell-off" = not-news. "Core Scientific: 3 key points for long-term investors" = not-news. "IT admins should check out new features recently added to Entra" = not-news. "Micron raises fiscal Q1 guidance on HBM demand" = news. "Nvidia shares fall 3% after tighter export curbs" = news. When a headline states a concrete business fact, use "news" even if it is minor.
 """ + japanese_names.policy_line() + """
+Translate every clause of the headline, including a reversal or contrast ("days after saying it wouldn't", "despite", "but"): "Nvidia brings back Jensen Huang as CEO, days after saying it wouldn't" = 「エヌビディア、復帰させないと述べた数日後に一転、ジェンセン・フアン氏をCEOに復帰」, never only 「数日でCEO復帰」. Translate idioms by their meaning, not word by word: "a market reckoning" = 市場の厳しい調整, never 市場評価.
 A news headline with no concrete new event gets its reason as kind: opinion (view, column, interview), explainer, prediction (pure forecast), listicle, stock-pick, price-recap (move under 5% without a cause), score-template (GF Score/Value, DCF), live-blog, personal-finance, no-event (awards, surveys, ETF tallies, conference, webcast or results-date notices). Index moves, moves of 5% or more with a cause, large trades and a factual main clause stay news.
 """
 
@@ -497,6 +498,16 @@ RETAIL_DEAL_EN = (
     r'|\b(?:drops?|falls?|down) (?:to|by) (?:its |an? )?(?:lowest price|all-time low|\$\d[\d.,]*)\b.{0,40}'
     r'\b(?:on Amazon|at (?:Amazon|Best Buy|Walmart|Target)|for (?:Black Friday|Cyber Monday|Prime Day))\b'
     r'|\blowest price (?:yet|ever)\b|\ball-time low on (?:Amazon|Best Buy|Walmart|Target)\b|\bis on sale (?:at|for) \$'
+)
+
+# PRO audit, Nov 29 (follow-up): MarketBeat's fund position-change templates ("19,257 Broadcom Inc. $AVGO Shares Bought by WCG Wealth
+# Advisors LLC") and its moving-average template are not news about the company; an insider's sale and reports on funds as a group are
+# kept. The same pattern is FUND_HOLDINGS in lib/research/wire-stories.ts; keep the two in step (a test compares them).
+FUND_HOLDINGS_EN = (
+    r'\b(?:Shares|Stake|Position|Holdings)\s+(?:Bought|Purchased|Acquired|Newly Acquired|Sold|Lifted|Increased|Raised|Boosted|Reduced|Lowered|Trimmed|Cut|Decreased)\s+by\b'
+    r'|\b(?:LLC|L\.?P\.?|Management|Advisors|Advisers|Partners|Capital|Investments?|Wealth|Trust|Establishment)\s+(?:Acquires|Buys|Purchases|Sells|Trims|Boosts|Raises|Lifts|Increases|Reduces|Lowers|Cuts)'
+    r'\s+(?:(?:New\s+)?\d[\d,]*\s+Shares|(?:Its\s+|New\s+)?(?:Stake|Position|Holdings))\b'
+    r'|\bShare Price Crosses (?:Above|Below)\b.{0,40}\bMoving Average\b'
 )
 
 
@@ -595,6 +606,8 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     # PRO audit, Nov 29: shopping deals ("Black Friday Nintendo deals are still live", "SanDisk … Drops by $111 for Cyber Monday",
     # "Surface Laptop 8 … drops to lowest price yet on Amazon") were listed as SNDK and MSFT news. RETAIL_DEAL in wire-stories.ts.
     (RETAIL_DEAL_EN, re.I),
+    # PRO audit, Nov 29 (follow-up): MarketBeat fund position-change and moving-average templates. FUND_HOLDINGS in wire-stories.ts.
+    (FUND_HOLDINGS_EN, re.I),
 ))
 # Owner, Nov 20 (「いらないニュース全排除で」, 速報 showed a market live blog, a "3 Taiwanese small-cap stocks" list, a stock-split explainer,
 # "Intel 18A vs. TSMC N2: How to Read the Chip Claims" and "Anthropic IPO: Here's What Its Spending Commitments Mean to …"): market live
@@ -778,8 +791,8 @@ def analyst_actions(title):
 
 
 # Owner, Nov 26 (「エヌビディア、ロンドンのキングスクロス拠点を拡大へ」 under GOOGL): a company feed's search hit can be a story about
-# another company that only mentions this one in the article. A headline filed under a company is not that company's when it names
-# another company of the roster and none of this company's names; its copy under the company it names is kept. The names are
+# another company that only mentions this one in the article. A headline filed under a company is that company's only when it names
+# the company (one of its names, or its ticker written as a ticker); its copy under the company it names is kept (PRO audit, Nov 29). The names are
 # lib/research/company-subjects.json, shared with offSubject in lib/research/company-subjects.ts (whole words, case-sensitive). Only
 # rows from the search feeds (Google News, Yahoo) are judged: the Stock News API files a story under the companies it is about.
 SEARCH_FEEDS = frozenset({'gnews', 'yahoo'})
@@ -789,14 +802,20 @@ def _subject_pattern(names):
 
 SUBJECTS = json.loads((monitor.ROOT / 'lib/research/company-subjects.json').read_text(encoding='utf-8'))
 SUBJECT_OWN = {ticker: _subject_pattern(names) for ticker, names in SUBJECTS.items()}
-SUBJECT_OTHERS = {ticker: _subject_pattern([name for other in SUBJECTS.values() for name in other if name not in names])
-                  for ticker, names in SUBJECTS.items()}
+
+
+def ticker_named(ticker, title):
+    """The ticker written as a ticker: "(MRVL)", "$MRVL", "NASDAQ: MRVL", "NYSE:BE" (tickerNamed in company-subjects.ts)."""
+    return bool(re.search(r'(?:\$|\(\s*|\b(?:NASDAQ|Nasdaq|NYSE|NasdaqGS)\s*:\s*)' + re.escape(ticker) + r'(?![A-Za-z0-9])', title or ''))
 
 
 def off_subject(ticker, title):
-    """True when ``title``, filed under ``ticker``, names another roster company and none of this one's names."""
+    """True when ``title``, filed under roster company ``ticker``, names none of its names and not its ticker.
+
+    PRO audit, Nov 29: "ON Semiconductor (ON) Receives a Rating Update" under MRVL, "Plug Power Jumps 12%…" under BE and "The Dow Jones
+    Just Had Its Best Week…" under AVGO named no roster company, so the earlier rule (another roster company named) kept them."""
     own = SUBJECT_OWN.get(ticker)
-    return bool(own) and not own.search(title or '') and bool(SUBJECT_OTHERS[ticker].search(title or ''))
+    return bool(own) and not own.search(title or '') and not ticker_named(ticker, title)
 
 
 def locally_rejected(row, ticker=None):
@@ -952,12 +971,57 @@ def validated_translation(title_ja, title):
     if (not isinstance(title_ja, str) or not title_ja.strip() or len(title_ja.strip()) > 300
             or '\x00' in title_ja or not re.search(r'[぀-ヿ㐀-鿿]', title_ja)):
         raise ValueError('invalid-translation')
-    title_ja = title_ja.strip()
+    import japanese_names
+    # One spelling per person (PRO audit, Nov 29: ジェンセン・ファン and ジェンセン・フアン both appeared).
+    title_ja = japanese_names.person_spelling(title_ja.strip())
     factual_validation.validate_numbers(title_ja, title)
     factual_validation.validate_semantics(title_ja, title)
     factual_validation.validate_acquisition(title_ja, title, 'ja', require_status=True)
     factual_validation.validate_names(title_ja, title)
+    factual_validation.validate_reversal(title_ja, title)
+    factual_validation.validate_idioms(title_ja, title)
     return title_ja
+
+
+def stale_translation(title_ja, title):
+    """True for a stored Japanese headline that today's checks would not accept for these reasons: a person's variant spelling, a
+    dropped reversal or a word-for-word idiom (PRO audit, Nov 29). Such a headline is not shown in Japanese and is translated again
+    (requeue_stale_translations); the older checks are not rerun on stored headlines."""
+    import factual_validation
+    import japanese_names
+    if not title_ja:
+        return False
+    if japanese_names.person_variant(title_ja):
+        return True
+    try:
+        factual_validation.validate_reversal(title_ja, title)
+        factual_validation.validate_idioms(title_ja, title)
+    except ValueError:
+        return True
+    return False
+
+
+STALE_REQUEUE_LIMIT = 10
+
+
+def requeue_stale_translations(db, now_ts, limit=STALE_REQUEUE_LIMIT):
+    """Send stored headlines of the last PUBLIC_HOURS that fail stale_translation back to the translator: their Japanese headline and
+    attempt record are removed, so the article is pending again and the next batch translates it with today's prompt and checks. At
+    most ``limit`` per run, so a change of rules never sends a burst of model calls. Returns the articles requeued."""
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
+    rows = db.execute('''SELECT DISTINCT w.article, w.title, j.title_ja FROM company_wire w JOIN company_wire_article_ja j ON j.article=w.article
+      WHERE w.published_at>=? ORDER BY w.published_at DESC''', (since,)).fetchall()
+    stale = []
+    for r in rows:
+        if r['article'] not in stale and stale_translation(r['title_ja'], r['title']):
+            stale.append(r['article'])
+        if len(stale) >= limit:
+            break
+    with db:
+        for article in stale:
+            db.execute('DELETE FROM company_wire_article_ja WHERE article=?', (article,))
+            db.execute('DELETE FROM company_wire_article_attempts WHERE article=?', (article,))
+    return stale
 
 
 SHORT_MAX = 24
@@ -1075,6 +1139,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     with connect(path) as db:
         schema_translation(db)
         prefilter(db, now_ts)
+        requeue_stale_translations(db, now_ts)
         rows = pending_rows(db, now_ts)
         if not rows:
             return 'idle'

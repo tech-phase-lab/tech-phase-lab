@@ -1,10 +1,10 @@
 {
- "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (published before the rule; kept until the owner decides), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
- "updated": "2026-11-28",
+ "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
+ "updated": "2026-11-29",
  "counts": {
-  "ready": 1451,
-  "ready_four": 6,
-  "below_five": 9,
+  "ready": 1454,
+  "ready_four": 12,
+  "below_five": 0,
   "skipped": 11,
   "not_attempted": 0
  },
@@ -479,14 +479,38 @@
    ]
   },
   "AEHR": {
-   "companies": 1,
-   "status": "below_five",
+   "companies": 4,
+   "status": "ready_four",
    "tried": [
     "Own 10-K (FY ended May 2026): customers not named",
     "EDGAR full-text search 'Aehr Test' in other filers' 10-K/20-F/8-K 2025-2026: only director biographies (Credo, Kopin)"
    ],
-   "reason": "Only 1 verified company; no customer, supplier or competitor names Aehr in a filing",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "added_2026_11_29": [
+    {
+     "id": "SKORPIOS",
+     "name": "Skorpios Technologies",
+     "type": "down",
+     "source": "https://www.aehr.com/2019/06/aehr-secures-order-for-fox-p-system-from-new-customer-skorpios-technologies-for-test-and-burn-in-of-silicon-photonics-devices/",
+     "label": "Aehr press release (June 2019)"
+    },
+    {
+     "id": "INCAL",
+     "name": "Incal Technology",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+     "label": "Aehr 10-K (FY2026)"
+    },
+    {
+     "id": "SEMIGHT",
+     "name": "Suzhou Semight Instruments",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+     "label": "Aehr 10-K (FY2026)"
+    }
+   ],
+   "review_2026_11_29": "Was 1 company (below_five). Added a named customer (Skorpios, Aehr press release), the Incal acquisition and the Semight patent suit (both own 10-K FY2026). Recent Aehr orders name customers only by description (lead hyperscale customer etc.), so no fifth company is verifiable yet."
   },
   "AEIS": {
    "companies": 7,
@@ -1107,14 +1131,51 @@
    "in_universe": true
   },
   "ALKT": {
-   "companies": 2,
-   "status": "below_five",
+   "companies": 7,
+   "status": "ready",
    "tried": [
     "Own 10-K",
     "Full-text search 'Alkami' 2025-2026: MeridianLink (comparable-company table), Blend Labs (executive biography), NCR Voyix (non-compete list)"
    ],
-   "reason": "2 verified companies; other mentions are valuation tables, biographies or non-compete lists, which are not relationships",
-   "in_universe": true
+   "in_universe": true,
+   "added_2026_11_29": [
+    {
+     "id": "MLNK",
+     "name": "MeridianLink",
+     "type": "tie",
+     "source": "https://www.alkami.com/news/mantl-partners-with-meridianlink-to-offer-integrated-point-of-sale-pos-solution/",
+     "label": "Alkami press release (February 2026)"
+    },
+    {
+     "id": "PLAID",
+     "name": "Plaid",
+     "type": "tie",
+     "source": "https://www.alkami.com/news/alkami-expands-partnership-with-plaid-to-deliver-connected-digital-banking-experiences/",
+     "label": "Alkami press release (July 2026)"
+    },
+    {
+     "id": "YODLEE",
+     "name": "Yodlee",
+     "type": "tie",
+     "source": "https://www.alkami.com/news/alkami-advances-open-banking-connectivity-through-fdx-api-integration-with-yodlee/",
+     "label": "Alkami press release (June 2026)"
+    },
+    {
+     "id": "BIOCATCH",
+     "name": "BioCatch",
+     "type": "tie",
+     "source": "https://www.alkami.com/news/alkami-customers-prevent-over-263-million-in-fraud-with-biocatch/",
+     "label": "Alkami press release (October 2026)"
+    },
+    {
+     "id": "MANTL",
+     "name": "MANTL (Fin Technologies)",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1529274/000152927426000009/alk-20251231.htm",
+     "label": "Alkami Technology 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Was 2 companies (below_five). Added MeridianLink, Plaid, Yodlee and BioCatch partnerships (Alkami press releases, 2026) and the MANTL acquisition (own 10-K FY2025)."
   },
   "ALL": {
    "companies": 10,
@@ -3515,7 +3576,7 @@
   },
   "CAMT": {
    "companies": 4,
-   "status": "below_five",
+   "status": "ready_four",
    "added_2026_11_26": [
     {
      "id": "NVMI",
@@ -3530,8 +3591,9 @@
     "Nova 20-F (added)",
     "Axcelis/Veeco 8-K, Tower 6-K: valuation and compensation peer lists only"
    ],
-   "reason": "4 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "review_2026_11_29": "Has exactly four quoted companies; status corrected from below_five to ready_four."
   },
   "CAR": {
    "companies": 9,
@@ -3871,7 +3933,7 @@
   },
   "CCOI": {
    "companies": 4,
-   "status": "below_five",
+   "status": "ready_four",
    "added_2026_11_26": [
     {
      "id": "TMUS",
@@ -3886,8 +3948,9 @@
     "T-Mobile 10-K (added)",
     "Other mentions are unrelated 'Cogent' companies or a building lease listing"
    ],
-   "reason": "4 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "review_2026_11_29": "Has exactly four quoted companies; status corrected from below_five to ready_four."
   },
   "CCS": {
    "status": "ready",
@@ -5320,14 +5383,15 @@
   },
   "CXT": {
    "companies": 4,
-   "status": "below_five",
+   "status": "ready_four",
    "tried": [
     "Own 10-K: no named competitors",
     "Brady 10-K (peer group only)",
     "Crane Co, VIAVI, Invest Acquisition already in the map"
    ],
-   "reason": "4 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "review_2026_11_29": "Has exactly four quoted companies; status corrected from below_five to ready_four."
   },
   "CXW": {
    "status": "ready",
@@ -10011,14 +10075,15 @@
   },
   "ICHR": {
    "companies": 4,
-   "status": "below_five",
+   "status": "ready_four",
    "tried": [
     "Own 10-K: no named competitors or suppliers",
     "Ultra Clean 10-K already in the map",
     "Apollo Debt Solutions: unrelated 'Ichor Management'"
    ],
-   "reason": "4 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "review_2026_11_29": "Has exactly four quoted companies; status corrected from below_five to ready_four."
   },
   "ICUI": {
    "companies": 10,
@@ -16907,14 +16972,30 @@
    "in_universe": true
   },
   "ROL": {
-   "companies": 3,
-   "status": "below_five",
+   "companies": 5,
+   "status": "ready",
    "tried": [
     "Own 10-K: own brands only",
     "Full-text search 'Rollins, Inc.': director biographies and unrelated 'Rollins' names"
    ],
-   "reason": "3 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "added_2026_11_29": [
+    {
+     "id": "SAELA",
+     "name": "Saela Pest Control",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/84839/000008483926000008/rol-20251231.htm",
+     "label": "Rollins 10-K (FY2025)"
+    },
+    {
+     "id": "FOXPEST",
+     "name": "Fox Pest Control",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/84839/000008483926000008/rol-20251231.htm",
+     "label": "Rollins 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Was 3 companies (below_five). Added the Saela (2025) and Fox Pest Control (2023) acquisitions from the own 10-K FY2025."
   },
   "ROP": {
    "companies": 8,
@@ -17774,13 +17855,14 @@
   },
   "SHEN": {
    "companies": 4,
-   "status": "below_five",
+   "status": "ready_four",
    "tried": [
     "Own 10-K: competitors described by type only",
     "Bank of the James 10-K: local employer list only"
    ],
-   "reason": "4 verified companies",
-   "in_universe": true
+   "in_universe": true,
+   "upgrade_target": 5,
+   "review_2026_11_29": "Has exactly four quoted companies; status corrected from below_five to ready_four."
   },
   "SHO": {
    "companies": 5,
@@ -21488,14 +21570,37 @@
    ]
   },
   "WK": {
-   "companies": 2,
-   "status": "below_five",
+   "companies": 5,
+   "status": "ready",
    "tried": [
     "Own 10-K: no competitor or customer names",
     "Full-text search 'Workiva' 2025-2026: Iron Mountain/Energy Recovery (internal tools), Morningstar (proxy commentary), OneStream (peer group)"
    ],
-   "reason": "2 verified companies; other mentions are internal software use or peer groups",
-   "in_universe": true
+   "in_universe": true,
+   "added_2026_11_29": [
+    {
+     "id": "SNWV",
+     "name": "SANUWAVE Health",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1417663/000162828025050280/snwv-20250930.htm",
+     "label": "SANUWAVE Health 10-Q (September 2025 quarter)"
+    },
+    {
+     "id": "ERII",
+     "name": "Energy Recovery",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1421517/000142151726000022/erii-20251231.htm",
+     "label": "Energy Recovery 10-K (FY2025)"
+    },
+    {
+     "id": "PARSEPORT",
+     "name": "ParsePort",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1445305/000144530524000021/wk-20231231.htm",
+     "label": "Workiva 10-K (FY2023)"
+    }
+   ],
+   "review_2026_11_29": "Was 2 companies (below_five). Added the ParsePort acquisition (own 10-K FY2023) and two customers that name Workiva software in their own filings (SANUWAVE Health 10-Q, Energy Recovery 10-K)."
   },
   "WLK": {
    "companies": 12,

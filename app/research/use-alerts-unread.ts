@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AlertItem } from "@/lib/research/alert-items";
+import { needsFullReread, servedAccess } from "@/lib/research/alerts-access";
+import { useFullAlertsView } from "./use-full-alerts";
 
 const SEEN_KEY = "tech-phase:alerts-seen:v1";
 const REASON_KEY = "tech-phase:alerts-unread-reason:v1";
@@ -25,19 +27,29 @@ export function readVisitStart(): number | null {
  * the rules that pick the listed rows are loaded only when the dot is checked, so they stay out of every page's first script. */
 const FRESH_MS = 60_000;
 let shared: { at: number; items: Promise<AlertItem[]> } | null = null;
+/** PRO audit, Nov 29: a read made before the sign-in was renewed gets the FREE answer (five stories). Such an answer is used once but
+ * never shared or kept, so the next check, made again as soon as the membership check confirms full access, reads the full list. */
+let lastFree = false;
 function forgetShared() { shared = null; }
 if (typeof window !== "undefined") window.addEventListener("tech-phase:membership-changed", forgetShared);
 function listedAlerts(signal: AbortSignal): Promise<AlertItem[]> {
   if (shared && Date.now() - shared.at < FRESH_MS) return shared.items;
   const timeout = AbortSignal.timeout(10_000);
-  const news = fetch("/api/research/news", { cache: "no-store", signal: timeout }).then(response => response.ok ? response.json() : Promise.reject(new Error("news")));
+  let free = false;
+  const news = fetch("/api/research/news", { cache: "no-store", signal: timeout }).then(response => {
+    if (servedAccess(response.headers) === "free") free = true;
+    return response.ok ? response.json() : Promise.reject(new Error("news"));
+  });
   // Wire headlines are a separate lane: if they cannot be read, the rest still counts.
-  const wire = fetch("/api/research/company-wire", { cache: "no-store", signal: timeout }).then(reply => reply.ok ? reply.json() : null).catch(() => null);
+  const wire = fetch("/api/research/company-wire", { cache: "no-store", signal: timeout }).then(reply => {
+    if (servedAccess(reply.headers) === "free") free = true;
+    return reply.ok ? reply.json() : null;
+  }).catch(() => null);
   const items = Promise.all([news, wire, import("@/lib/research/alert-items"), import("@/lib/research/company-wire")])
-    .then(([feed, rawWire, { alertItems }, { parseCompanyWire }]) => alertItems(feed, rawWire ? parseCompanyWire(rawWire).items : {}));
+    .then(([feed, rawWire, { alertItems }, { parseCompanyWire }]) => { lastFree = free; return alertItems(feed, rawWire ? parseCompanyWire(rawWire).items : {}); });
   const entry = { at: Date.now(), items };
   shared = entry;
-  items.catch(() => { if (shared === entry) shared = null; });
+  items.then(() => { if (free && shared === entry) shared = null; }, () => { if (shared === entry) shared = null; });
   return new Promise((resolve, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     items.then(resolve, reject);
@@ -63,6 +75,11 @@ function writeSeen(value: number) {
  *    (localStorage "tech-phase:alerts-unread-reason:v1"). */
 export function useAlertsUnread(onAlertsPage: boolean) {
   const [unread, setUnread] = useState(false);
+  const { full, settled } = useFullAlertsView();
+  const fullView = full && settled;
+  const [freeSeen, setFreeSeen] = useState(0);
+  const [recheck, setRecheck] = useState(0);
+  const rereads = useRef(0);
   useEffect(() => {
     if (onAlertsPage) {
       const before = readAlertsSeen();
@@ -82,6 +99,8 @@ export function useAlertsUnread(onAlertsPage: boolean) {
       try {
         const items = await listedAlerts(controller.signal);
         if (!active) return;
+        if (!lastFree) rereads.current = 0;
+        else setFreeSeen(value => value + 1);
         const fresh = items.filter(item => item.at > seen);
         if (!active) return;
         setUnread(fresh.length > 0);
@@ -100,6 +119,13 @@ export function useAlertsUnread(onAlertsPage: boolean) {
     const visible = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", visible);
     return () => { active = false; cancelStart(); controller?.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [onAlertsPage]);
+  }, [onAlertsPage, fullView, recheck]);
+  // A FREE answer seen by a viewer confirmed full: check again (at most FULL_REREAD_LIMIT times in a row, 1 s apart).
+  useEffect(() => {
+    if (!needsFullReread(full, settled, freeSeen ? "free" : null, rereads.current)) return;
+    rereads.current += 1;
+    const timer = window.setTimeout(() => setRecheck(value => value + 1), rereads.current * 1_000);
+    return () => window.clearTimeout(timer);
+  }, [full, settled, freeSeen]);
   return unread && !onAlertsPage;
 }
