@@ -19,6 +19,11 @@ internal check route (app/api/research/internal/pro-check, read-only, 404 withou
 factors and no invalid figure. The secret is sent only to the site host over https (or a local http host) and never printed. Without it
 the check is skipped (shown as "skipped":"no-token", not a failure). Its per-company detail is a second line:
 {"check":"pro-compare","companies":{"NVDA":{"missing":[],"invalid":[],"strengths":3,"weaknesses":1},...}} (factor ids, field codes and counts).
+
+Nov 29 (HQ): the same route also returns the day's rotation over about 300 companies a member can pick (lib/research/pro-check-rotation.json,
+ten comparisons a day), and every company's strengths and weaknesses must never talk about the share price ("priceTalk"). A rotation
+company fails the check on share-price talk, a missing factor the screen cannot explain, or a figure that is wrong for any company
+(check_rotation); its problems appear under "rotation" in the second line.
 """
 import json
 import os
@@ -39,7 +44,12 @@ ET = ZoneInfo("America/New_York")
 NEWS_TRADING_HOURS = 72
 PRO_COMPARE_PAIRS = (("BRK-B", "ORCL"), ("NVDA", "AMD"), ("JPM", "GS"), ("PG", "KO"), ("MET", "PRU"), ("AAPL", "MSFT"))
 PRO_FACTORS = ("financial", "profitability", "valuation", "stability", "momentum", "growth", "cash")
-PRO_COMPARE_LIMIT = 60
+# The route answers within 120 seconds: the fixed pairs, then the day's rotation until its 80-second budget (pro-check-server.ts).
+PRO_COMPARE_LIMIT = 110
+# Rotation comparisons that are not failures: one the time budget did not reach, a ticker that is no longer listed.
+ROTATION_SKIPS = ("time-budget", "unknown-company")
+# Invalid-figure codes that are wrong for any company (lib/research/pro-check.ts invalidNumbers); "absurd:" margins are not among them.
+ROTATION_INVALID = ("nonFinite", "negative", "nonPositive", "score", "date")
 
 
 def enabled(env=None):
@@ -194,12 +204,49 @@ def check_monitor_health(data, now):
             "issues": len(issues), "cycleAgeSeconds": age}
 
 
+def check_rotation(pairs):
+    """The day's rotation over the companies a member can pick (Nov 29, HQ): a comparison that could not be built (other than one the time
+    budget did not reach, or a ticker no longer listed), any card or panel bullet that talks about the share price, a missing factor the
+    screen cannot explain, or a figure that cannot be right for any company (NaN, a negative balance-sheet amount, a score outside 0-10,
+    a future date). A large margin or growth figure alone is not counted: a small company's losses can exceed its revenue."""
+    detail, problems, checked, skipped = {}, [], 0, []
+    for pair in pairs:
+        tickers = "/".join(str(t) for t in (pair.get("tickers") or []))
+        if pair.get("ok") is not True:
+            if pair.get("error") in ROTATION_SKIPS:
+                skipped.append(tickers)
+            else:
+                problems.append(tickers + "=" + str(pair.get("error") or "absent"))
+            continue
+        for company in pair.get("companies") or []:
+            if not isinstance(company, dict):
+                continue
+            checked += 1
+            ticker = str(company.get("ticker"))
+            price = [str(i) for i in (company.get("priceTalk") or [])][:5]
+            unexplained = [str(f) for f in (company.get("unexplained") or []) if f in PRO_FACTORS]
+            invalid = [str(code) for code in (company.get("invalid") or []) if str(code).split(":")[0] in ROTATION_INVALID][:10]
+            if company.get("status") == "unavailable" and "status:unavailable" not in invalid:
+                invalid.append("status:unavailable")
+            if price:
+                problems.append(ticker + ":price=" + ",".join(price))
+            if unexplained:
+                problems.append(ticker + ":unexplained=" + ",".join(unexplained))
+            if invalid:
+                problems.append(ticker + ":invalid=" + ",".join(invalid))
+            if price or unexplained or invalid:
+                detail[ticker] = {"price": price, "unexplained": unexplained, "invalid": invalid}
+    return {"checked": checked, "skipped": skipped, "problems": problems, "detail": detail}
+
+
 def check_pro_compare(data, now):
     """The PRO-only Stock Comparison of the fixed pairs (site's internal check route): every pair built, every company with all seven
-    factors and no invalid figure. "detail" (factor ids, field codes, counts) goes to its own log line, not into the summary."""
+    factors, no invalid figure and no share-price talk in its strengths and weaknesses; then the day's rotation (check_rotation).
+    "detail" (factor ids, field codes, counts) goes to its own log line, not into the summary."""
     pairs = [pair for pair in (data.get("pairs") or []) if isinstance(pair, dict)]
-    by_tickers = {tuple(pair.get("tickers") or ()): pair for pair in pairs}
+    by_tickers = {tuple(pair.get("tickers") or ()): pair for pair in pairs if not pair.get("rotation")}
     detail, problems, missing_total, invalid_total, failed_pairs = {}, [], 0, 0, []
+    price_total = 0
     for tickers in PRO_COMPARE_PAIRS:
         pair = by_tickers.get(tickers)
         if not pair or pair.get("ok") is not True:
@@ -219,18 +266,27 @@ def check_pro_compare(data, now):
             invalid = [str(code) for code in (company.get("invalid") or [])][:10]
             if company.get("status") != "ready" and not any(code.startswith("status:") for code in invalid):
                 invalid.append("status:" + str(company.get("status")))
+            price = [str(i) for i in (company.get("priceTalk") or [])][:5]
             missing_total += len(missing)
             invalid_total += len(invalid)
+            price_total += len(price)
             if missing:
                 problems.append(ticker + ":missing=" + ",".join(missing))
             if invalid:
                 problems.append(ticker + ":invalid=" + ",".join(invalid))
+            if price:
+                problems.append(ticker + ":price=" + ",".join(price))
             detail[ticker] = {"missing": missing, "invalid": invalid, "strengths": len(company.get("strengths") or []),
-                              "weaknesses": len(company.get("weaknesses") or [])}
+                              "weaknesses": len(company.get("weaknesses") or []), **({"price": price} if price else {})}
     complete = len(detail) == sum(len(t) for t in PRO_COMPARE_PAIRS)
-    return {"valid": data.get("ok") is True and complete and not failed_pairs and missing_total == 0 and invalid_total == 0,
+    rotation = check_rotation([pair for pair in pairs if pair.get("rotation")])
+    problems.extend(rotation["problems"])
+    return {"valid": data.get("ok") is True and complete and not failed_pairs and missing_total == 0 and invalid_total == 0
+            and price_total == 0 and not rotation["problems"],
             "pairs": len(PRO_COMPARE_PAIRS) - len(set(failed_pairs)), "companies": len(detail), "missingFactors": missing_total,
-            "invalidNumbers": invalid_total, "problems": ";".join(problems)[:600], "detail": detail}
+            "invalidNumbers": invalid_total, "priceTalk": price_total, "rotationCompanies": rotation["checked"],
+            "rotationSkipped": len(rotation["skipped"]), "rotationProblems": len(rotation["problems"]),
+            "problems": ";".join(problems)[:600], "detail": {**detail, **({"rotation": rotation["detail"]} if rotation["detail"] else {})}}
 
 
 def token_allowed(site):
@@ -334,11 +390,21 @@ def monitor_settings(env=None):
 def incident_codes(result, detail):
     """Up to eight fixed codes for the owner's alert: "NVDA-missing", "AMD-invalid", "pairs", or the request's error code."""
     codes = []
-    for ticker, company in sorted((detail or {}).items()):
+    detail = dict(detail or {})
+    rotation = detail.pop("rotation", None) or {}
+    for ticker, company in sorted(detail.items()):
         if company.get("missing"):
             codes.append(ticker + "-missing")
         if company.get("invalid"):
             codes.append(ticker + "-invalid")
+        if company.get("price"):
+            codes.append(ticker + "-price")
+    for ticker, company in sorted(rotation.items()):
+        for kind in ("price", "unexplained", "invalid"):
+            if company.get(kind):
+                codes.append(ticker + "-" + kind)
+    if result.get("rotationProblems") and not rotation:
+        codes.append("rotation")
     if result.get("pairs") is not None and result["pairs"] < len(PRO_COMPARE_PAIRS):
         codes.append("pairs")
     if not codes:

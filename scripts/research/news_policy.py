@@ -1,4 +1,5 @@
 """Editorial eligibility for public company updates; acquisition stays private."""
+import html
 import re
 
 PROMOTION = re.compile(
@@ -34,6 +35,27 @@ def eligible(title):
 
 def headline(title):
     """Remove promotional tails and raw URLs without changing reported facts."""
+    # PRO audit, Nov 29: X posts arrive HTML-escaped ("Partnerships &amp; Cloud" was shown as is on ハイテク速報).
+    title = html.unescape(title)
     title = CTA.split(title, maxsplit=1)[0]
     title = URL.sub('', title)
     return ' '.join(title.split()).strip(' .。:：;；-–—')
+
+
+DISPLAY_LIMIT = 180
+
+
+def display_headline(title, limit=DISPLAY_LIMIT):
+    """The public headline, at most ``limit`` characters (the site's validator allows 180).
+
+    PRO audit, Nov 29: a long X post was cut at exactly 180 characters, mid-word ("…getting retailers read" for "ready").
+    A longer headline now ends at the last whole word that fits, followed by "…", so a cut is never read as the text."""
+    text = headline(title)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    space = cut.rstrip().rfind(' ')
+    # Text without spaces (Japanese) is cut at the limit; a word is never cut when a space allows it.
+    if space >= limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(' ,.;:、，。・-–—') + '…'

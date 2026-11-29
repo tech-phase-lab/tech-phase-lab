@@ -487,6 +487,19 @@ def truncated(title):
     return title.rstrip().endswith(('...', '…'))
 
 
+# PRO audit, Nov 29: a shopping deal is not news about the company whose product is on sale. Only a seasonal sale named beside
+# "deal / sale / discount", a price drop at a retailer or for a sales day, or "lowest price yet / all-time low on Amazon" is caught:
+# a business deal ("Palantir signs $300M deal with Poland") or Black Friday spending figures are kept. The same pattern is RETAIL_DEAL
+# in lib/research/wire-stories.ts; keep the two in step (a test compares them).
+RETAIL_DEAL_EN = (
+    r'\b(?:Black Friday|Cyber Monday|Prime Day|Boxing Day)\b.{0,80}\b(?:deals?|on sale|sale|discount(?:s|ed)?|\$\d[\d.,]* off)\b'
+    r'|\b(?:deals?|on sale|discount(?:s|ed)?)\b.{0,80}\b(?:Black Friday|Cyber Monday|Prime Day|Boxing Day)\b'
+    r'|\b(?:drops?|falls?|down) (?:to|by) (?:its |an? )?(?:lowest price|all-time low|\$\d[\d.,]*)\b.{0,40}'
+    r'\b(?:on Amazon|at (?:Amazon|Best Buy|Walmart|Target)|for (?:Black Friday|Cyber Monday|Prime Day))\b'
+    r'|\blowest price (?:yet|ever)\b|\ball-time low on (?:Amazon|Best Buy|Walmart|Target)\b|\bis on sale (?:at|for) \$'
+)
+
+
 # Owner, Nov 15 (注目トピック showed 「GILT投資家にSBS法律事務所と…詐欺調査参加の機会」): a law firm advertising a shareholder
 # investigation or class action is not news, whatever the firm. Caught by the firm's name or by the solicitation wording; news
 # about a lawsuit itself ("SEC sues …", "Intel shareholders sue after 29% drop", "Apple faces class action over …") is kept.
@@ -579,6 +592,9 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     (r'\b(?:IDBI Capital|Motilal Oswal|ICICI Securities|Kotak Securities|Axis Securities|Nirmal Bang|Anand Rathi|HDFC Securities|Sharekhan|Emkay Global'
      r'|Prabhudas Lilladher|Navin Fluorine|GE Vernova T&D India)\b|\bcheck (?:out )?(?:the )?(?:revised|updated) target price\b', re.I),
     (r'(?:^|\s)#[A-Za-z0-9_]{3,}\s*$', 0),
+    # PRO audit, Nov 29: shopping deals ("Black Friday Nintendo deals are still live", "SanDisk … Drops by $111 for Cyber Monday",
+    # "Surface Laptop 8 … drops to lowest price yet on Amazon") were listed as SNDK and MSFT news. RETAIL_DEAL in wire-stories.ts.
+    (RETAIL_DEAL_EN, re.I),
 ))
 # Owner, Nov 20 (「いらないニュース全排除で」, 速報 showed a market live blog, a "3 Taiwanese small-cap stocks" list, a stock-split explainer,
 # "Intel 18A vs. TSMC N2: How to Read the Chip Claims" and "Anthropic IPO: Here's What Its Spending Commitments Mean to …"): market live

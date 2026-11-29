@@ -8,7 +8,7 @@ import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { useOwnerAccount, useOwnerMode } from "../member-display-provider";
 import styles from "./styles.module.css";
-import { displayParts } from "@/lib/research/display-time";
+import { displayParts, zoneLabel } from "@/lib/research/display-time";
 
 type Question = { id: string; body: string; bodyEn?: string; status: "pending" | "answered" | "closed"; answerPostId: string | null; createdAt: string; isMine?: boolean; answer?: EditorialPost; held?: boolean; heldReason?: string };
 const nextId = () => `q-${crypto.randomUUID().replaceAll("-", "")}`;
@@ -19,7 +19,9 @@ const MIN = 10, MAX = 1200;
 const when = (iso: string, ja: boolean, short = false) => {
   const parts = displayParts(iso, ja ? "ja" : "en", { ...(short ? {} : { year: "numeric" }), month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const get = (type: string) => parts.find(part => part.type === type)?.value ?? "";
-  return short ? `${get("month")}/${get("day")} ${get("hour")}:${get("minute")}` : `${get("year")}/${get("month")}/${get("day")} ${get("hour")}:${get("minute")}`;
+  // Labelled with its zone like every other time on the site (owner, Nov 17: JST in Japanese, ET in English).
+  const zone = zoneLabel(ja ? "ja" : "en");
+  return short ? `${get("month")}/${get("day")} ${get("hour")}:${get("minute")} ${zone}` : `${get("year")}/${get("month")}/${get("day")} ${get("hour")}:${get("minute")} ${zone}`;
 };
 const icons = {
   pen: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.800 2.800 0 0 0-4-4L4 15z" /></svg>,
