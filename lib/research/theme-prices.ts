@@ -54,6 +54,13 @@ async function fetchChunk(symbols: string[], key: string): Promise<CloseSeries[]
 
 export type GroupReturns = { stocks: StockReturns[]; asOf: string; fetchedAt: number };
 
+/** A reading with a refused or failed chunk (owner, Nov 29: right after a release the budget refused most chunks, and the three stocks that
+ * came back were kept for an hour, so 天然ガス・LNG showed no data). It is shown once but never cached, so the next open reads the rest. */
+class PartialReading extends Error {
+  data: GroupReturns;
+  constructor(data: GroupReturns) { super("partial"); this.data = data; }
+}
+
 /** Owner, Nov 10: a stock that cannot be read is skipped and logged, never fatal; the screen fails only when nothing at all came back. */
 async function collectList(tickers: string[]): Promise<GroupReturns> {
   const key = process.env.TWELVE_DATA_API_KEY;
@@ -63,7 +70,7 @@ async function collectList(tickers: string[]): Promise<GroupReturns> {
   // read stops waiting at 40 seconds, keeping what has come back (owner, Nov 11: the screen stayed on the error message).
   const chunks: string[][] = [];
   for (let i = 0; i < tickers.length; i += CHUNK) chunks.push(tickers.slice(i, i + CHUNK));
-  let next = 0, stop = false;
+  let next = 0, stop = false, failed = false;
   const worker = async () => {
     while (!stop && next < chunks.length) {
       const chunk = chunks[next++];
@@ -72,14 +79,16 @@ async function collectList(tickers: string[]): Promise<GroupReturns> {
         series.push(...got);
         const missing = chunk.filter(ticker => !got.some(item => item.ticker === ticker));
         if (missing.length) console.warn(`theme-ranking: no data for ${missing.join(",")}`);
-      } catch (error) { console.warn(`theme-ranking: chunk failed (${chunk.join(",")}): ${error instanceof Error ? error.message : "error"}`); }
+      } catch (error) { failed = true; console.warn(`theme-ranking: chunk failed (${chunk.join(",")}): ${error instanceof Error ? error.message : "error"}`); }
     }
   };
   const deadline = new Promise<void>(resolve => setTimeout(() => { stop = true; resolve(); }, 40_000));
   await Promise.race([Promise.all(Array.from({ length: Math.min(4, chunks.length) }, worker)), deadline]);
   if (stop) console.warn(`theme-ranking: stopped waiting at 40s with ${series.length} series`);
   if (!series.length) throw new Error("no-data");
-  return { stocks: series.map(stockReturns), asOf: series.map(item => item.asOf).sort().at(-1)!, fetchedAt: Date.now() };
+  const data = { stocks: series.map(stockReturns), asOf: series.map(item => item.asOf).sort().at(-1)!, fetchedAt: Date.now() };
+  if (failed || stop || next < chunks.length) throw new PartialReading(data);
+  return data;
 }
 
 /** The regular U.S. session from the NYSE calendar (lib/research/us-market-session.ts): holidays and 13:00 early closes included, so the
@@ -90,8 +99,14 @@ export function usMarketOpen(now = new Date()) {
 
 /** Ten minutes while the market is open, an hour once it is closed (the last close does not change), shared by every reader and
  * fetched only when someone opens that genre; a failed fetch is never cached (unstable_cache throws through). */
-const loadGroup = (group: GroupId) =>
-  unstable_cache(() => collectList(tickersOf(group)), ["theme-ranking-returns-v3", group], { revalidate: usMarketOpen() ? 600 : 3600 })();
+const loadGroup = async (group: GroupId): Promise<GroupReturns> => {
+  try {
+    return await unstable_cache(() => collectList(tickersOf(group)), ["theme-ranking-returns-v4", group], { revalidate: usMarketOpen() ? 600 : 3600 })();
+  } catch (error) {
+    if (error instanceof PartialReading) return error.data;
+    throw error;
+  }
+};
 
 export async function loadThemeReturns(group: GroupFilter): Promise<GroupReturns> {
   if (group !== "all") return loadGroup(group);

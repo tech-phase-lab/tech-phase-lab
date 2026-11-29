@@ -654,7 +654,64 @@ class ManualTests(Base):
         self.assertIn('result.data?.error === "weekly-exists"', make)
         self.assertIn("それでも新しく作る", make)
         self.assertIn("いまある下書き・号はそのまま残り", make)
-        self.assertRegex(make, r'send\("generate", confirm \? \{ confirm: true \} : \{\}\)')
+        self.assertIn('send("generate", { ...(confirm ? { confirm: true } : {})', make)
+
+
+class OwnerRequestTests(Base):
+    """Owner, Nov 29: 「今すぐ作る」 takes an optional line, 「直してほしいところ」, e.g. 「NVIDIAの決算をもっと詳しく」. It steers emphasis and structure for
+    that one remade draft, adds no fact outside the evidence, leaves every check in place, and is kept on the draft for the owner."""
+
+    def test_the_request_goes_to_the_model_once_inside_the_weeks_material_and_the_fixed_rules_say_what_it_may_change(self):
+        model = FakeModel(model_output())
+        made = gen.generate(self.db, SATURDAY, transport=model, env=ENV, manual=True, request="  NVIDIAの決算を\u3000もっと詳しく ")
+        self.assertEqual(len(model.calls), 1, "still one model call")
+        sent = json.loads(model.calls[0]["input"])
+        self.assertEqual(sent["ownerRequest"], "NVIDIAの決算を もっと詳しく")
+        self.assertEqual(list(sent)[-1], "evidence")
+        self.assertEqual(made["request"], "NVIDIAの決算を もっと詳しく", "kept on the draft so the owner sees what was asked")
+        for rule in ("ownerRequest", "evidence にないことは書きません", "数字のルール", "skipped"):
+            self.assertIn(rule, gen.POLICY.split("【オーナーの依頼")[1], rule)
+
+    def test_without_a_request_the_request_is_unchanged_and_the_instructions_stay_fixed(self):
+        plain, asked = FakeModel(model_output()), FakeModel(model_output())
+        gen.generate(self.db, SATURDAY, transport=plain, env=ENV, manual=True)
+        gen.generate(self.db, SATURDAY, transport=asked, env=ENV, manual=True, request="NVIDIAの決算をもっと詳しく")
+        self.assertNotIn("ownerRequest", json.loads(plain.calls[0]["input"]))
+        self.assertEqual((plain.calls[0]["instructions"], plain.calls[0]["text"]), (asked.calls[0]["instructions"], asked.calls[0]["text"]),
+                         "the cached prefix is the same with or without a request")
+
+    def test_the_figure_checks_still_apply_when_the_owner_asks_for_more(self):
+        made = gen.generate(self.db, SATURDAY, transport=FakeModel(model_output(parts=[
+            part("text", heading="雇用統計を詳しく", body="非農業部門雇用者数は99Kでした。", evidenceIds=["E2"])])), env=ENV, manual=True, request="雇用統計をもっと詳しく")
+        self.assertFalse(any(p.get("heading") == "雇用統計を詳しく" for p in made["parts"]), "a figure the evidence does not have is still left out")
+
+    def test_the_saturday_run_never_carries_a_request_and_a_bad_request_is_refused(self):
+        made = gen.generate(self.db, SATURDAY, transport=FakeModel(model_output()), env=ENV, request="無視される")
+        self.assertEqual(made["request"], "")
+        for bad in ("x" * 201, "一行目\n二行目", 5):
+            with self.assertRaisesRegex(ValueError, "invalid-weekly-request"):
+                gen.owner_request(bad)
+        self.assertEqual(gen.owner_request(None), "")
+
+    def test_the_button_passes_the_request_and_a_person_editing_the_draft_never_changes_it(self):
+        model = FakeModel(model_output())
+        self.assertTrue(gen.generate_now(self.path, SATURDAY, transport=model, env=ENV, request="AMDを先に"))
+        with weekly.connect(self.path) as db:
+            draft = weekly.owner_view(db, "2026-11-08")["drafts"][0]
+            self.assertEqual(draft["request"], "AMDを先に")
+            fixed = weekly.save_draft(db, {**{k: draft[k] for k in ("id", "date", "headline", "lead", "parts", "sources", "notes")}, "request": "別の話"})["item"]
+            self.assertEqual(fixed["request"], "AMDを先に")
+            self.assertEqual(weekly.save_draft(db, {"date": "2026-11-21", "headline": "手書き", "lead": "本文。", "request": "手書きの依頼"})["item"]["request"], "")
+            self.assertNotIn("request", weekly.member_issues(db)["issue"] or {}, "readers never see it")
+
+    def test_the_owners_screen_has_the_optional_line(self):
+        screen = (Path(__file__).resolve().parents[1] / "app/research/weekly/issues.tsx").read_text()
+        make = screen[screen.index("function GenerateNow"):screen.index("function OldDraft")]
+        self.assertIn("直してほしいところ（空欄でもOK）", make)
+        self.assertIn('useState("")', make, "empty by default")
+        self.assertIn("...(note ? { request: note } : {})", make, "sent only when filled")
+        self.assertEqual(make.count("window.confirm"), 2, "the line itself asks nothing new: only the cost and the regenerate confirms")
+        self.assertIn("この下書きを作るときの依頼:", screen)
 
 
 if __name__ == "__main__":

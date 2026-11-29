@@ -158,3 +158,6 @@
 .exists li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-width:0;font-size:13px;color:#d3dbe6}
 .exists li span{color:#c9a257}.exists li b{font-weight:500;overflow-wrap:anywhere}.exists li small{color:#8b93a1}
 .oldActions{display:flex;flex-wrap:wrap;gap:6px}
+.ask{display:grid;gap:6px;min-width:0}.ask span{color:#a99876;font-size:13px}
+.ask input{min-height:44px;width:100%;box-sizing:border-box;padding:0 14px;border:1px solid #2a3140;border-radius:12px;background:#0b0e14;color:#e6ebf2;font:inherit;font-size:16px;min-width:0}
+.askLine{margin:0;padding:8px 12px;border-left:3px solid #c9a257;background:#14110a;color:#ecdcb0;font-size:13px;overflow-wrap:anywhere}

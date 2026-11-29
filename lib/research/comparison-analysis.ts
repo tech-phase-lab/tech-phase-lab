@@ -7,7 +7,7 @@ type Copy = { ja: string; en: string };
 export type PreparedComparisonAnalysis = {
   version: 1; method: "deterministic" | "reviewed"; sourceRevision: string;
   preparedAt: string; processingMs: number; periodEnd: string; sourceUrl: string;
-  items: { id: string; kind: "strength" | "weakness"; short: Copy; detail: Copy }[];
+  items: { id: string; kind: "strength" | "weakness"; short: Copy; detail: Copy; source?: { url: string; form: string; date: string } }[];
 };
 // The timestamp is deliberately excluded: unchanged evidence has the same revision.
 export function comparisonEvidenceRevision(c: Financials) {

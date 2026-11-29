@@ -92,6 +92,9 @@ async function server(stubs) {
     .replace(/import \{ fillFromProvider \}[^;]*;/, "const fillFromProvider = globalThis.__items.fillFromProvider;")
     .replace(/import \{ carryWithholding \}[^;]*;/, "const carryWithholding = globalThis.__items.carryWithholding;")
     .replace('"./comparison-exclusions"', JSON.stringify(new URL("../lib/research/comparison-exclusions.ts", import.meta.url).href))
+    .replace(/import \{ readCompanyRiskEvents, type RiskEvent \}[^;]*;/, "const readCompanyRiskEvents = async (...a) => (await globalThis.__t?.readCompanyRiskEvents?.(...a)) ?? [];")
+    .replace(/import \{ recentBriefs \}[^;]*;/, "const recentBriefs = async () => globalThis.__t?.briefs ?? null;")
+    .replace('"./comparison-release"', JSON.stringify(new URL("../lib/research/comparison-release.ts", import.meta.url).href))
     .replace(/import type \{ Financials \}[^;]*;/, "");
   globalThis.__items = { emptyFinancials, prepareComparisonAnalysis, currentComparisonAnalysis, appendFilingFinancialItems, appendEquityItem, buildSecMarketEvidence, appendMarketItems,
     hasRecentBalance, hasRecentQuarter, comparisonScores, fillFromProvider, carryWithholding, preparePreRevenueAnalysis, loadMarketInputs: async () => ({}), loadTwelveComparisonState: async () => ({ data: null, busy: false }), ...stubs };
