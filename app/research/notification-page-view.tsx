@@ -181,7 +181,7 @@ export default function NotificationPageView(p: PageViewProps) {
       <p className={styles.section}>{t("市場", "MARKET")}</p>
       <ul className={styles.rows}>
         {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs reports, CPI, and other key economic data"), prefs.economic, v => p.onPrefs({ economic: v }))}
-        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday night"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
+        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday morning (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
         {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is published each week"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
       </ul>
       <p className={styles.section}>{t("リゼル", "RIZEL")}</p>
