@@ -218,3 +218,6 @@
 .splitLot button small{display:block;margin-top:2px;font-size:13px;color:#d8c48f}
 .splitLot button:active{background:#33290f}
 .splitLot button:focus-visible{outline:2px solid #e3c981;outline-offset:2px}
+
+/* Desktop (1100px and wider, beside the site sidebar; owner, Nov 29): a wider, readable column instead of the phone column. */
+@media (min-width:1100px){.page{max-width:880px}}
