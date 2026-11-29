@@ -1883,9 +1883,13 @@
    ]
   },
   "ARW": {
-   "companies": 9,
+   "companies": 8,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "removed_2026_11_29": [
+    "Lattice Semiconductor (Resales by Arrow accounted for approximately 9% of Lattice's revenue in fiscal 2009 and 11% in fiscal 2008)"
+   ],
+   "review_2026_11_29": "Removed Lattice Semiconductor: the only source was a 2010 8-K, and Lattice ended its distribution agreements with Arrow that year."
   },
   "ARWR": {
    "companies": 7,
@@ -20057,7 +20061,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/98677/000104746905006676/a2153639zex-13.htm",
      "label": "Tootsie Roll 2004 annual report (filed with its 10-K) agreement filed with its 10-K (FY2004)"
     }
-   ]
+   ],
+   "review_2026_11_29": "Concord Confections (acquired 2004) is still a subsidiary: added the FY2025 subsidiary list as a current source beside the 2004 annual report, and fixed that source's duplicated label. No current external relationship could be verified to replace it."
   },
   "TREX": {
    "companies": 8,
@@ -21704,7 +21709,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/311094/000117184326001195/wabc20251231_10k.htm",
      "label": "Westamerica 10-K (FY2025)"
     }
-   ]
+   ],
+   "review_2026_11_29": "Three acquisitions (First Counties Bank 2000, Kerman State Bank 2002, Redwood Empire 2005) still rest on the FY2005 10-K; the current 10-K no longer names them and no current replacement was found. Kept: they are real, completed mergers."
   },
   "WAFD": {
    "status": "ready",
@@ -22836,7 +22842,20 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1439288/000162828026010264/ex101amendmentno3foredga.htm",
      "label": "Zurn Elkay agreement filed with its 8-K (February 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MAS",
+     "name": "Masco",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/62996/000006299626000005/mas-20251231.htm",
+     "label": "Masco 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "The Falk Corporation (Gear maker bought in 2005 (by the then Rexnord))"
+   ],
+   "review_2026_11_29": "Removed Falk (bought by the then Rexnord in 2005; it left with the Process & Motion Control business that Regal Rexnord took over in 2021, so it is no longer related to Zurn Elkay). Added Masco, which names Zurn Elkay among its plumbing competitors (10-K FY2025)."
   }
  }
 }

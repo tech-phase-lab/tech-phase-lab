@@ -352,3 +352,19 @@ test('no map is made only of lenders, agents, underwriters or investors', () => 
     assert.ok(log.tickers[ticker].unpublished_2026_11_29, ticker);
   }
 });
+
+// Owner, Nov 29: a quote must not stop in the middle of a word ("...agreed to sell to the Initia"). A quote whose last word appears
+// nowhere else in any quote, but begins a longer word that does, was cut off. The listed endings are complete words or names.
+const COMPLETE_ENDINGS = new Set(['navien', 'lag', 'polis', 'builder', 'exl', 'router', 'inl', 'function', 'aum', 'siri']);
+test('no relationship quote stops in the middle of a word', () => {
+  const quotes = ALL.flatMap(ticker => chain.chainDataFor(ticker).companies.flatMap(company => company.relations.map(relation => [`${ticker} ${company.id}`, relation.source.quote ?? ''])));
+  const inner = new Set(quotes.flatMap(([, quote]) => (quote.match(/[A-Za-z]+/g) ?? []).slice(0, -1).map(word => word.toLowerCase())));
+  const words = [...inner];
+  const cut = [];
+  for (const [where, quote] of quotes) {
+    const last = quote.match(/([A-Za-z]+)$/)?.[1]?.toLowerCase();
+    if (!last || last.length < 3 || inner.has(last) || COMPLETE_ENDINGS.has(last)) continue;
+    if (words.some(word => word.length > last.length && word.startsWith(last))) cut.push(`${where}: …${quote.slice(-40)}`);
+  }
+  assert.deepEqual(cut, []);
+});
