@@ -136,7 +136,9 @@ test("date-only earnings keep the official date without fabricating a time", () 
 });
 
 test("an economic release leaves the upcoming list once its result is posted", () => {
-  assert.match(eventCalendarSource, /econ:\$\{/);
+  // The rule is shared (lib/research/calendar.ts resultPosted, Nov 29) and the calendar applies it to its upcoming rows.
+  assert.match(readFileSync(new URL("../lib/research/calendar.ts", import.meta.url), "utf8"), /econ:\$\{/);
+  assert.match(eventCalendarSource, /resultPosted\(event, reported\)/);
   assert.match(readFileSync(new URL("../app/research/calendar/economic-results-panel.tsx", import.meta.url), "utf8"), /ticker: `econ:/);
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { calendarDateKey, dateOnlyEvents, selectDateOnlyEvents, calendarEvents, selectCalendarEvents, type CalendarEvent } from "@/lib/research/calendar";
+import { calendarDateKey, dateOnlyEvents, selectDateOnlyEvents, calendarEvents, selectCalendarEvents, resultPosted, type CalendarEvent, type ReportedRow } from "@/lib/research/calendar";
 import { useCalendarClock } from "../use-calendar-clock";
 import { shortCalendarTitle } from "@/lib/research/calendar-title";
 import coverage from "@/lib/research/calendar-coverage.json";
@@ -42,15 +42,15 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
   const [view, setView] = useState<"upcoming" | "results">("upcoming");
   const [period, setPeriod] = useState("all");
   // Known from the first HTML when the server drew the results (so no posted call is ever listed, owner Oct 28).
-  const [reported, setReported] = useState<{ ticker: string; at: number }[]>(() => initial ? reportedRows(initial.news.officialUpdates ?? [], uniqueBriefs(initial.news.resultBriefs ?? [], initial.history ? [checkedBriefs(initial.history.resultBriefs)] : []), initial.news.eventResults ?? [], lang === "ja") : []);
-  const onReported = useCallback((rows: { ticker: string; at: number }[]) => setReported(rows), []);
+  const [reported, setReported] = useState<ReportedRow[]>(() => initial ? reportedRows(initial.news.officialUpdates ?? [], uniqueBriefs(initial.news.resultBriefs ?? [], initial.history ? [checkedBriefs(initial.history.resultBriefs)] : []), initial.news.eventResults ?? [], lang === "ja") : []);
+  const onReported = useCallback((rows: ReportedRow[]) => setReported(rows), []);
   // Months that have stored earnings results, older than the live feed included (owner, Nov 18: October came up empty).
   const [historyMonths, setHistoryMonths] = useState<string[]>(() => initial?.history?.months ?? []);
   const onMonths = useCallback((months: string[]) => setHistoryMonths(current => [...new Set([...current, ...months])]), []);
   // A company whose result is already in the results view no longer keeps its call row (owner, Oct 15).
-  // The same goes for an economic release (jobs, CPI, PPI, PCE) once its result is posted.
-  const resultKey = (event: CalendarEvent) => event.ticker ?? (event.kind === "economic" ? `econ:${/^[a-z]+/.exec(event.id)?.[0]}` : undefined);
-  const resultPosted = (event: CalendarEvent) => { const key = resultKey(event); return !!key && reported.some(row => row.ticker === key && Math.abs(row.at - Date.parse(event.startsAt)) <= 36 * 3_600_000); };
+  // The same goes for an economic release (jobs, CPI, PPI, PCE) once its result is posted, and for a row whose company already has
+  // a stored result for the same quarter, on whatever day it came out (Nov 29: CrowdStrike's Dec 1 call moved to Nov 23).
+  const posted = (event: Parameters<typeof resultPosted>[0]) => resultPosted(event, reported);
   const clock = useCalendarClock(initial?.now ?? drawnAt);
   // Upcoming rows are listed once it is known which results are already posted (or after a short grace period), so a call row
   // does not show first and then move to the results (owner, Oct 28).
@@ -59,10 +59,10 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
   useEffect(() => { const timer = setTimeout(() => setResultsKnown(true), 3_500); return () => clearTimeout(timer); }, []);
   const now = resultsKnown ? clock : null;
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
-  const visible = now === null ? [] : selectCalendarEvents(calendarEvents, kind, "today-upcoming", now, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).filter(event => !resultPosted(event));
+  const visible = now === null ? [] : selectCalendarEvents(calendarEvents, kind, "today-upcoming", now, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).filter(event => !posted(event));
   // Until the posted results are known, each upcoming row's place is kept (CLS, Nov 26: a 240px box was replaced by the rows, 0.39).
   const pendingRows = now === null && clock !== null ? selectCalendarEvents(calendarEvents, kind, "today-upcoming", clock, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).length : 0;
-  const visibleDateOnly = now === null ? [] : selectDateOnlyEvents(dateOnlyEvents, kind, "today-upcoming", now).filter(event => period === "all" || event.date.startsWith(period));
+  const visibleDateOnly = now === null ? [] : selectDateOnlyEvents(dateOnlyEvents, kind, "today-upcoming", now).filter(event => period === "all" || event.date.startsWith(period)).filter(event => !posted(event));
   const months = [...new Set(view === "results"
     ? [...reported.map(row => calendarDateKey(new Date(row.at).toISOString(), zone).slice(0, 7)), ...(kind === "economic" ? [] : historyMonths)]
     : now === null ? [] : [...selectCalendarEvents(calendarEvents, kind, "today-upcoming", now, zone).map(event => calendarDateKey(event.startsAt, zone).slice(0, 7)), ...selectDateOnlyEvents(dateOnlyEvents, kind, "today-upcoming", now).map(event => event.date.slice(0, 7))])].sort();

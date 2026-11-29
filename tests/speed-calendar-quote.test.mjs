@@ -61,7 +61,7 @@ test("calendar: rows are drawn from the first HTML, and until the results are kn
   assert.match(calendar, /pendingRows > 0 && <ol className=\{calendarStyles\.agenda\} aria-busy="true"/);
   assert.match(calendar, /now === null && clock === null && <div className=\{calendarStyles\.waiting\}/);
   // The posted results are known in the first render, so a posted call is never listed (owner, Oct 28).
-  assert.match(calendar, /useState<\{ ticker: string; at: number \}\[\]>\(\(\) => initial \? reportedRows\(/);
+  assert.match(calendar, /useState<ReportedRow\[\]>\(\(\) => initial \? reportedRows\(/);
   assert.match(read("app/research/calendar/economic-results-panel.tsx"), /poller\.start\(drawn \? NEWS_POLL_INTERVAL_MS : 0\)/);
   assert.match(read("app/research/calendar/event-calendar.module.css"), /\.pendingRow\{min-height:65px/);
 });

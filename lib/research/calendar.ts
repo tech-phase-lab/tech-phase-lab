@@ -361,10 +361,13 @@ export const calendarEvents: CalendarEvent[] = [
     note: { ja: "説明会の開始予定です。決算資料は同日の米国市場終了後に公開予定ですが、正確な公開時刻は公表されていません。", en: "Scheduled call start. Results are due after the U.S. market closes that day, but no exact publication time was announced." },
   },
   {
-    id: "crwd-fq3-2027-call", afterClose: true, ticker: "CRWD", kind: "earnings" as const, title: { ja: "CrowdStrike 決算説明会（2027年度Q3）", en: "CrowdStrike fiscal Q3 2027 earnings call" },
-    startsAt: "2026-12-01T14:00:00-08:00", sourceTimezone: "America/Los_Angeles", sourceName: "CrowdStrike IR",
-    sourceUrl: "https://ir.crowdstrike.com/events/event-details/crowdstrike-fiscal-third-quarter-2027-results-conference-call",
-    note: { ja: "説明会の開始予定です。決算資料は同日の米国市場終了後に公開予定ですが、正確な公開時刻は公表されていません。", en: "Scheduled call start. Results are due after the U.S. market closes that day, but no exact publication time was announced." },
+    // Moved (CrowdStrike's results release, SEC 8-K Ex. 99.1 of Nov 23, 2026): the call "originally scheduled for December 1, 2026,
+    // has been cancelled and replaced with a conference call today, November 23, 2026 at 5:00 a.m. Pacific time" (Zscaler acquisition
+    // announced the same day). Results came out before the U.S. market opened, so this is not an after-close row.
+    id: "crwd-fq3-2027-call", ticker: "CRWD", kind: "earnings" as const, title: { ja: "CrowdStrike 決算説明会（2027年度Q3）", en: "CrowdStrike fiscal Q3 2027 earnings call" },
+    startsAt: "2026-11-23T05:00:00-08:00", sourceTimezone: "America/Los_Angeles", sourceName: "CrowdStrike (SEC Form 8-K)",
+    sourceUrl: "https://www.sec.gov/Archives/edgar/data/1535527/000153552726000035/crwd-20261123xex991.htm",
+    note: { ja: "説明会の開始時刻です。当初の12月1日の予定は取り消され、11月23日に前倒しされました。決算資料は同日の米国市場の開始前に公開されました。", en: "Call start. The call first set for December 1 was cancelled and moved up to November 23; results were released before the U.S. market opened that day." },
   },
   {
     id: "snow-fq3-2027-call", afterClose: true, ticker: "SNOW", kind: "earnings" as const, title: { ja: "Snowflake 決算説明会（2027年度Q3）", en: "Snowflake fiscal Q3 2027 earnings call" },
@@ -413,6 +416,31 @@ export function calendarDateKey(startsAt: string, timezone = "Asia/Tokyo") {
 }
 export function selectCalendarEvents(events: CalendarEvent[], kind: "all" | CalendarEvent["kind"], period: string, now: number, timezone = "Asia/Tokyo") {
   return events.filter((event) => (kind === "all" || event.kind === kind) && (period === "today-upcoming" ? calendarDateKey(event.startsAt, timezone) >= calendarDateKey(new Date(now).toISOString(), timezone) : period === "upcoming" ? Date.parse(event.startsAt) >= now : calendarDateKey(event.startsAt, timezone).startsWith(period)));
+}
+
+/** One quarter written either way, for matching a calendar row with a stored result: "Q3 FY2027", "Q3 FY27", "Q2 FYE27" -> "Q3-2027"
+ * (the stored results' `period`), and a calendar id's "-fq3-2027-" / "-q3-fy2027-" / "-q3-2026-" -> "Q3-2027" / "Q3-2026". A company writes its
+ * quarters one way throughout, so the fiscal marker is left out. */
+export function earningsPeriodKey(period: string): string | null {
+  const match = /\bQ([1-4])\s*(?:FYE?\s*)?(\d{4}|\d{2})\b/i.exec(period);
+  return match ? `Q${match[1]}-${match[2].length === 2 ? `20${match[2]}` : match[2]}` : null;
+}
+export function calendarPeriodKey(event: { id: string; kind: CalendarEvent["kind"] }): string | null {
+  const match = event.kind === "earnings" ? /-f?q([1-4])-(?:fy)?(\d{4})-/.exec(event.id) : null;
+  return match ? `Q${match[1]}-${match[2]}` : null;
+}
+/** A posted result the agenda leaves out: `ticker` is the company (or "econ:<indicator>"), `period` the stored quarter, when known. */
+export type ReportedRow = { ticker: string; at: number; period?: string | null };
+/** Whether a calendar row's result is already posted, so the row is no longer upcoming (owner, Oct 15): the same company or indicator
+ * within 36 hours of the row, or (Nov 29: CrowdStrike moved its Dec 1 call to Nov 23, and the Dec 1 row stayed listed after the
+ * result was stored) a stored result of the same company and the same fiscal quarter, whenever it came out. */
+export function resultPosted(event: { id: string; kind: CalendarEvent["kind"]; ticker?: string; startsAt?: string; date?: string }, reported: ReportedRow[]): boolean {
+  const key = event.ticker ?? (event.kind === "economic" ? `econ:${/^[a-z]+/.exec(event.id)?.[0]}` : undefined);
+  if (!key) return false;
+  const at = event.startsAt ? Date.parse(event.startsAt) : NaN;
+  const period = calendarPeriodKey(event);
+  return reported.some(row => row.ticker === key && ((Number.isFinite(at) && Math.abs(row.at - at) <= 36 * 3_600_000)
+    || (!!period && !!row.period && earningsPeriodKey(row.period) === period)));
 }
 
 // Date-only announcements must never be turned into fictitious midnight timestamps.
