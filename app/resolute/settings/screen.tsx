@@ -9,7 +9,9 @@ import { PreferencesError, requestPreferences } from "@/lib/resolute/preferences
 import AddToHomeSteps from "../add-to-home-steps";
 import styles from "./settings.module.css";
 import d from "../diagnosis.module.css";
-import { ResoluteHeader } from "../tool-shell";
+import { ResoluteHeader, ResolutePcFrame } from "../tool-shell";
+import { useDesktop } from "../use-desktop";
+import { usePathname } from "next/navigation";
 import SectionHeading from "../section-heading";
 
 const copy = {
@@ -39,6 +41,7 @@ type Message = "unset" | "saved" | "changed" | "invalid" | "loadError" | "saveEr
 
 export default function SettingsScreen({ identityReady = true }: { identityReady?: boolean }) {
   const [viewLocale, setViewLocale] = useState<"ja" | "en">("ja");
+  const desktop = useDesktop(), pathname = usePathname();
   const [locale, setLocale] = useState("");
   const [timezone, setTimezone] = useState("");
   const [phase, setPhase] = useState<Phase>("loading");
@@ -115,11 +118,10 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
   }
 
   const en = viewLocale === "en";
+  // PC (1024px+, desktop pass Nov 29): the same left-menu frame as the other RESOLUTE PC pages; the content is the phone's, unchanged.
   // Phone design (owner, Nov 25 §19): the shared top bar, the heading, language as round buttons, the time zone and save;
   // adding to the home screen as three numbered steps.
-  return <main className={`${d.page} ${d.mobile}`} lang={viewLocale}><div className={d.wrap}>
-    <ResoluteHeader locale={viewLocale} setLocale={setViewLocale} />
-    <HomeLink en={viewLocale === "en"} />
+  const content = <>
     <SectionHeading label="SETTINGS" title={c.title} description={c.intro} id="settings-heading" />
     <section className={d.card} aria-labelledby="settings-heading" aria-busy={busy}>
       {phase === "loading" || !identityReady ? <p role="status" className={styles.hint}>{c.loading}</p> : null}
@@ -152,5 +154,11 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
       <h2 id="home-screen-heading">{en ? "Add RESOLUTE to your Home Screen" : "ホーム画面に追加する方法"}</h2>
       <AddToHomeSteps en={en} steps={3} className={styles.steps} />
     </section>
+  </>;
+  if (desktop) return <ResolutePcFrame locale={viewLocale} setLocale={setViewLocale} current={pathname}>{content}</ResolutePcFrame>;
+  return <main className={`${d.page} ${d.mobile}`} lang={viewLocale}><div className={d.wrap}>
+    <ResoluteHeader locale={viewLocale} setLocale={setViewLocale} />
+    <HomeLink en={viewLocale === "en"} />
+    {content}
   </div></main>;
 }

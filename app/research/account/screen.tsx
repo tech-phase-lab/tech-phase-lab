@@ -20,7 +20,7 @@ function useAccountReturn() { return useSyncExternalStore<string | null>(subscri
 function AccountUnavailable() {
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
-  return <ResearchToolShell showTools={false} lang={lang} setLang={setLang} eyebrow="MY ACCOUNT" title={ja ? "マイアカウント" : "My account"} description="">
+  return <ResearchToolShell lang={lang} setLang={setLang} eyebrow="MY ACCOUNT" title={ja ? "マイアカウント" : "My account"} description="">
     <section className={styles.card} role="alert">
       <h2>{ja ? "会員機能に接続できませんでした" : "Could not connect to account services"}</h2>
       <p>{ja ? "時間をおいて、もう一度お試しください。" : "Please wait a moment and try again."}</p>
@@ -81,12 +81,12 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
   const upgradeFirst = useUpgradeFirst();
   // The redesigned account screen (canvas A1-A11) replaces the old signed-in card.
   // The server already knows this reader is signed in, so the screen (and its data requests, which need only the cookie) does not wait for the sign-in SDK to load.
-  if (member.status === "signed-in" && (!isLoaded || isSignedIn)) return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={ja ? "アカウント" : "Account"} description="">
+  if (member.status === "signed-in" && (!isLoaded || isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={ja ? "アカウント" : "Account"} description="">
     <AccountView ja={ja} initialProfile={initialProfile} member={member} billingAvailable={billingAvailable} upgradeFirst={upgradeFirst} onRecheck={() => setRetry(value => value + 1)} />
   </ResearchToolShell>;
   // Between finishing the sign-in code and the redirect the screen only waits: show nothing (no empty framed card).
   const waiting = member.status !== "unavailable" && (!isLoaded || returnTo === null || (isSignedIn && member.status === "signed-out")) && member.status !== "signed-in";
-  const content = <ResearchToolShell showTools={false} lang={lang} setLang={setLang} eyebrow="MY ACCOUNT" title={ja ? "マイアカウント" : "My account"} description="">
+  const content = <ResearchToolShell lang={lang} setLang={setLang} eyebrow="MY ACCOUNT" title={ja ? "マイアカウント" : "My account"} description="">
     {waiting ? <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "ログイン画面を準備しています" : "Loading sign-in"} /> : <section className={styles.card}>
       {member.status === "unavailable" ? <><h2>{ja ? "会員情報を確認できませんでした" : "Could not verify your membership"}</h2><p>{ja ? "時間をおいて、もう一度お試しください。" : "Please wait a moment and try again."}</p><button onClick={() => setRetry(value => value + 1)}>{ja ? "再確認" : "Try again"}</button><Link href="/research">{ja ? "ホームへ戻る" : "Back to home"}</Link></> : (!isLoaded || !wordingReady || returnTo === null || (isSignedIn && member.status === "signed-out")) && member.status !== "signed-in" ? <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "ログイン画面を準備しています" : "Loading sign-in"} /> : member.status === "signed-out" ? (signingUp ? <SignUp routing="hash" signInUrl="/research/account" forceRedirectUrl={returnTo ?? "/research/account"} /> : <SignIn routing="hash" signUpUrl="/research/account/sign-up" forceRedirectUrl={returnTo ?? "/research/account"} />) : null}
     </section>}

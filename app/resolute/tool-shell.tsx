@@ -104,7 +104,22 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
   </section>;
  const reviewNote=review ? <p className={styles.reviewNote}>{en ? "Owner preview · You can choose to save on this device. No notifications are sent." : "運営者専用の確認画面です。端末への保存は上の設定で選べます。通知は送信しません。"}</p> : null;
  // PC (owner, Nov 25): the menu stays open on the left (ホーム, the six steps, the tools) and the page fills the rest.
- if(pc && desktop) return <main className={`${styles.page} ${pc_.page}`} lang={locale}><div className={pc_.frame}>
+ if(pc && desktop) return <ResolutePcFrame locale={locale} setLocale={setLocale} current={current}>{body}{reviewNote}</ResolutePcFrame>;
+ // Phone (owner, Nov 25 §A/§B): the shared RESOLUTE look (styles.mobile) with the top bar and the menu.
+ return <main className={`${styles.page} ${styles.mobile} ${home?styles.homePage:""}`} lang={locale}><div className={`${home?styles.homeWrap:styles.wrap} ${h.shell}`}>
+  {/* A page with a PC layout keeps its content at the same place in the tree on the phone (inside a box-less wrapper), so
+   crossing 1024px (a window resized, a screenshot) does not remount the page and lose what was typed, such as quiz answers. */}
+  <><ResoluteHeader locale={locale} setLocale={setLocale} home={home} />
+  {home ? null : <HomeLink en={en} />}</>
+  {pc ? <div className={styles.shellBody}>{body}{reviewNote}</div> : <>{body}{reviewNote}</>}
+  {home && !reviewing ? <AddToHomeCard en={en} /> : null}
+ </div></main>;
+}
+/** The RESOLUTE PC frame (owner, Nov 25): the menu stays open on the left (ホーム, the six steps, the tools) and the page fills the rest.
+ * Shared by ToolShell's PC pages and the settings page (which needs a sign-in, not a purchase, so it has no ToolShell; desktop pass, Nov 29). */
+export function ResolutePcFrame({ locale, setLocale, current, children }: { locale: DiagnosisLocale; setLocale: (next: DiagnosisLocale) => void; current: string | null; children: ReactNode }) {
+ const en=locale==="en";
+ return <main className={`${styles.page} ${pc_.page}`} lang={locale}><div className={pc_.frame}>
   <aside className={pc_.side}>
    <Link href="/resolute" prefetch className={pc_.logo} aria-label="RESOLUTE">
     <span className={pc_.logoMark}><AnchorMark />RESOLUTE</span>
@@ -126,16 +141,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
     <Link href="/research" prefetch={false} className={pc_.item}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>{en?"Tech Phase":"Tech Phaseへ"}</span></Link>
    </div>
   </aside>
-  <div className={pc_.main}>{body}{reviewNote}</div>
- </div></main>;
- // Phone (owner, Nov 25 §A/§B): the shared RESOLUTE look (styles.mobile) with the top bar and the menu.
- return <main className={`${styles.page} ${styles.mobile} ${home?styles.homePage:""}`} lang={locale}><div className={`${home?styles.homeWrap:styles.wrap} ${h.shell}`}>
-  {/* A page with a PC layout keeps its content at the same place in the tree on the phone (inside a box-less wrapper), so
-   crossing 1024px (a window resized, a screenshot) does not remount the page and lose what was typed, such as quiz answers. */}
-  <><ResoluteHeader locale={locale} setLocale={setLocale} home={home} />
-  {home ? null : <HomeLink en={en} />}</>
-  {pc ? <div className={styles.shellBody}>{body}{reviewNote}</div> : <>{body}{reviewNote}</>}
-  {home && !reviewing ? <AddToHomeCard en={en} /> : null}
+  <div className={pc_.main}>{children}</div>
  </div></main>;
 }
 /** The RESOLUTE anchor mark (logo). */

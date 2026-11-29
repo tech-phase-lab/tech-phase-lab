@@ -16,8 +16,8 @@ export default function ResearchToolShell({ lang, setLang, title, description, c
   return <div className={base.app} lang={lang}>
     <a className={base.skip} href="#tool-main">{lang === "ja" ? "本文へ移動" : "Skip to content"}</a>
     <SiteHeader lang={lang} setLang={setLang} />
-    <div className={!desk && showTools ? styles.withSidebar : undefined}>
-    {!desk && showTools && <aside className={styles.toolSidebar}><HomeSidebar lang={lang} tab={pathname === "/research/calendar" ? "metrics" : "home"} standalone pathname={pathname} /></aside>}
+    <div className={showTools ? styles.withSidebar : undefined}>
+    {showTools && <aside className={styles.toolSidebar}><HomeSidebar lang={lang} tab={pathname === "/research/calendar" ? "metrics" : "home"} standalone pathname={pathname} /></aside>}
     <main id="tool-main" className={`${styles.main} ${desk ? styles.desk : ""}`}>
       {/* The common top of a page (owner, Nov 10): Japanese only; English keeps the earlier look. */}
       {desk && lang === "ja" && showHeading
