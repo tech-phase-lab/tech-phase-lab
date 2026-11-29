@@ -618,6 +618,14 @@
       "titleJa": "Palo Alto Networks 決算説明会（2027年度Q1）"
     },
     {
+      "id": "crwd-fq3-2027-call",
+      "kind": "earnings",
+      "ticker": "CRWD",
+      "phase": "call",
+      "at": "2026-11-23T13:00:00.000Z",
+      "titleJa": "CrowdStrike 決算説明会（2027年度Q3）"
+    },
+    {
       "id": "dell-fq3-2027-call-close",
       "kind": "earnings",
       "ticker": "DELL",
@@ -652,15 +660,6 @@
       "approximate": true
     },
     {
-      "id": "crwd-fq3-2027-call-close",
-      "kind": "earnings",
-      "ticker": "CRWD",
-      "phase": "release",
-      "at": "2026-12-01T21:00:00.000Z",
-      "titleJa": "CrowdStrike 決算（米国市場終了後）",
-      "approximate": true
-    },
-    {
       "id": "mrvl-fq3-2027-call-close",
       "kind": "earnings",
       "ticker": "MRVL",
@@ -684,14 +683,6 @@
       "phase": "call",
       "at": "2026-12-01T22:00:00.000Z",
       "titleJa": "Credo 決算説明会（2027年度Q2）"
-    },
-    {
-      "id": "crwd-fq3-2027-call",
-      "kind": "earnings",
-      "ticker": "CRWD",
-      "phase": "call",
-      "at": "2026-12-01T22:00:00.000Z",
-      "titleJa": "CrowdStrike 決算説明会（2027年度Q3）"
     },
     {
       "id": "adp-2026-12-02",
