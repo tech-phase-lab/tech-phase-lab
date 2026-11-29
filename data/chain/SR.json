@@ -13,6 +13,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "供給元",
+      "en": "Suppliers"
     }
   ],
   "rivals": [],
@@ -169,6 +173,32 @@
             "level": "official",
             "date": "2026-11-17",
             "quote": "Delayed Draw Term Loan Agreement, dated as of August 31, 2026, with Mizuho Bank, Ltd., as administrative agent, joint lead arranger, and joint bookrunner, U.S. Bank National Association, as syndication agent, joint lead arranger, and joint bookrunner, Regions Bank and The Toronto-Dominion Bank, New York Branch, as co-documentation agents, and Bank of America, N.A. and Commerce Bank, as co-managing agents; filed as Exhibit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "BP",
+      "ticker": "BP",
+      "name": "BP",
+      "name_en": "BP",
+      "sub": "石油・ガス",
+      "sub_en": "Oil & gas",
+      "sub_short": "石油",
+      "sub_short_en": "Oil",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "アラバマ州などのガス事業(スパイア・ガルフ)の主な天然ガスの仕入れ先",
+          "text_en": "Primary natural gas supplier of its Spire Gulf utility",
+          "source": {
+            "label": "スパイア 10-K(2026年9月期)",
+            "label_en": "Spire 10-K (FY ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1126956/000119312526465248/sr-20260930.htm",
+            "level": "official",
+            "date": "2026-11-17",
+            "quote": "Spire Gulf buys from a variety of producers and marketers, with BP Energy Company being the primary supplier."
           }
         }
       ]

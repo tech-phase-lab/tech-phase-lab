@@ -80,32 +80,6 @@
       ]
     },
     {
-      "id": "MAC",
-      "ticker": "MAC",
-      "name": "メイスリッチ",
-      "name_en": "Macerich",
-      "sub": "商業施設REIT",
-      "sub_en": "Mall REIT",
-      "sub_short": "REIT",
-      "sub_short_en": "REIT",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "モールのテナントに挙げる",
-          "text_en": "Lists it as a mall tenant",
-          "source": {
-            "label": "Macerich 8-K(2026年11月)",
-            "label_en": "Macerich 8-K (November 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/912242/000119312526462071/d176665dex992.htm",
-            "level": "official",
-            "date": "2026-11-16",
-            "quote": "For the 12 months ended September 30, 2026, it generated approximately $400 million in sales and approximately $866 in sales per square foot for inline tenants under 10,000 square feet, and features Macy's, Target, Century Theatres, 99 Ranch Market, Living Spaces, Nordstrom Rack, Lucky Strike, Apple, Uniqlo, H&M, Old Navy, The Cheesecake Factory, BJ's Restaurant & Brewhouse, Shake Shack and Victoria's Secret, among many others."
-          }
-        }
-      ]
-    },
-    {
       "id": "JPM",
       "ticker": "JPM",
       "name": "JPMorgan Chase",

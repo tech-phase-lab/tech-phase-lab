@@ -154,6 +154,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "NEWHOMECO",
+      "ticker": "New Home",
+      "name": "ニュー・ホーム・カンパニー",
+      "name_en": "The New Home Company",
+      "sub": "住宅建設(非上場)",
+      "sub_en": "Homebuilder (private)",
+      "sub_short": "住宅",
+      "sub_short_en": "Homes",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2025年5月、ランドシー・ホームズの買収を支えるため、最大7億ドルのランドバンキング資金の提供を約束した相手",
+          "text_en": "Committed in May 2025 to provide it up to $700 million of land banking capital for its acquisition of Landsea Homes",
+          "source": {
+            "label": "ミルローズ 10-K(2025年度)",
+            "label_en": "Millrose Properties 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/2017206/000201720626000002/ck0002017206-20251231.htm",
+            "level": "official",
+            "date": "2026-03-02",
+            "quote": "On May 12, 2025, we entered into a commitment with the New Home Company (\"New Home\") for Millrose to provide land banking capital of up to $700 million to support New Home's acquisition of Landsea Homes (\"Landsea\")."
+          }
+        }
+      ]
     }
   ],
   "far": [],

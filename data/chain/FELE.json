@@ -13,9 +13,18 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "PNR",
+    "XYL",
+    "VNT",
+    "DOV"
+  ],
   "companies": [
     {
       "id": "PUMPENG",
@@ -169,6 +178,110 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "Restated Credit Agreement, dated May 13, 2021, by and among Franklin Electric Co., Inc., Franklin Electric B.V., JPMorgan Chase Bank, N.A., as Administrative Agent, Bank of America, N.A., as Syndication Agent, and the lenders identified therein"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PNR",
+      "ticker": "PNR",
+      "name": "ペンテア",
+      "name_en": "Pentair",
+      "sub": "水処理機器",
+      "sub_en": "Water equipment",
+      "sub_short": "水処理",
+      "sub_short_en": "Water",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "水関連製品の主な競合として挙げている",
+          "text_en": "Named as a principal competitor in specialty water products",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the specialty water products industry are Grundfos Management A/S, Pentair, Inc. and Xylem, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "XYL",
+      "ticker": "XYL",
+      "name": "ザイレム",
+      "name_en": "Xylem",
+      "sub": "水処理機器",
+      "sub_en": "Water technology",
+      "sub_short": "水処理",
+      "sub_short_en": "Water",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "水関連製品の主な競合として挙げている",
+          "text_en": "Named as a principal competitor in specialty water products",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the specialty water products industry are Grundfos Management A/S, Pentair, Inc. and Xylem, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "VNT",
+      "ticker": "VNT",
+      "name": "ボンティア",
+      "name_en": "Vontier",
+      "sub": "給油機器",
+      "sub_en": "Fueling equipment",
+      "sub_short": "給油",
+      "sub_short_en": "Fueling",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "石油関連機器の主な競合として挙げている",
+          "text_en": "Named as a principal competitor in petroleum equipment",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the petroleum equipment industry are Vontier Corporation and Dover Corporation."
+          }
+        }
+      ]
+    },
+    {
+      "id": "DOV",
+      "ticker": "DOV",
+      "name": "ドーバー",
+      "name_en": "Dover",
+      "sub": "産業機器",
+      "sub_en": "Industrial equipment",
+      "sub_short": "産業",
+      "sub_short_en": "Industrial",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "石油関連機器の主な競合として挙げている",
+          "text_en": "Named as a principal competitor in petroleum equipment",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the petroleum equipment industry are Vontier Corporation and Dover Corporation."
           }
         }
       ]
