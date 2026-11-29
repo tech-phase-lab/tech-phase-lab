@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { siteSecurityHeaders } from "./lib/security-headers.ts";
+import { paymentPageSecurityHeaders, siteSecurityHeaders } from "./lib/security-headers.ts";
 
 // Files that never change under the same name (the fonts carry a content hash) are kept by the browser for a year;
 // images and icons for a week, and re-checked quietly in the background for a month after that.
@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
     const worker = { source: "/research-sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] };
     // Every path gets the site-wide security headers first; the stricter account/billing rules below override them (no-referrer).
     const site = { source: "/:path*", headers: siteSecurityHeaders() };
+    // The RESOLUTE checkout also allows PayPal card fields, the PayPal button, Google Pay and Apple Pay (still report-only).
+    const payments = { source: "/resolute/checkout/:path*", headers: paymentPageSecurityHeaders() };
     return [site, ...cached, worker, ...["/research/account/:path*", "/resolute/checkout/:path*", "/api/research/member/:path*", "/api/research/billing/:path*", "/api/resolute/payments/:path*", "/api/resolute/live-payments/:path*"].map(source => ({
       source,
       headers: [
@@ -57,7 +59,7 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
       ],
-    }))];
+    })), payments];
   },
 };
 

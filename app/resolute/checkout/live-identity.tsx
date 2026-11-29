@@ -2,11 +2,12 @@
 import { SignIn, SignUp, useAuth, useUser } from "@clerk/nextjs";
 import { checkoutUrl } from "@/lib/resolute/live-checkout";
 import type { CheckoutProps } from "./screen";
+import type { CheckoutMethods } from "./methods";
 import LiveCheckoutScreen from "./live-screen";
 import styles from "./styles.module.css";
 import PurchaseBar from "./purchase-bar";
 import theme from "../diagnosis.module.css";
-export default function LiveCheckoutIdentity(props: CheckoutProps & {salesEnabled:boolean;guestEnabled?:boolean;guestOrder?:boolean;signingUp?:boolean;renewal?:boolean}) {
+export default function LiveCheckoutIdentity(props: CheckoutProps & {salesEnabled:boolean;guestEnabled?:boolean;guestOrder?:boolean;signingUp?:boolean;renewal?:boolean;methods?:CheckoutMethods|null}) {
  const {isLoaded,isSignedIn,sessionId}=useAuth();
  const {user}=useUser();
  const en=props.language==="en";
