@@ -1,6 +1,6 @@
 import { readJson } from './paypal.mjs';
 import { identity, quote, verifyOrder } from './policy.mjs';
-import { SAME_KEY_WINDOW, PENDING_LIMIT } from './renewal-store.mjs';
+import { SAME_KEY_WINDOW, PENDING_LIMIT, savedFor } from './renewal-store.mjs';
 
 // RESOLUTE automatic renewal job (owner request 2026-11-19). One run:
 //  1. settles renewal charges whose answer is not final yet (lost answer, bank-funded PENDING capture),
@@ -118,7 +118,7 @@ export function renewalJob({ store, renewals, paypal, merchantId, getUser, mail 
       try {
         const order = await renewals.order(c.order_id);
         if (order.paypal_id) await finish(order, await paypal.get(order.paypal_id), c.attempt);
-        else if (time - Date.parse(order.created_at) < SAME_KEY_WINDOW) await attempt(order, c.token_id, c.attempt);
+        else if (time - Date.parse(order.created_at) < SAME_KEY_WINDOW) await attempt(order, savedFor(c), c.attempt);
         else { await renewals.review(order, 'AUTO_RENEWAL_UNCERTAIN', time); report.review++; }
       } catch { report.errors++; }
     }
@@ -132,7 +132,7 @@ export function renewalJob({ store, renewals, paypal, merchantId, getUser, mail 
         if (member.userId !== p.user_id) throw Error('identity');
         const started = await renewals.begin(p, member, time, rights => quote('renewal', p.language, member, rights, time));
         if (started.skip) { report.skipped++; continue; }
-        await attempt(started.order, p.token_id, started.attempt);
+        await attempt(started.order, savedFor(p), started.attempt);
       } catch { report.errors++; }
     }
     // 3. Notices: one email (30 days before; after a final decline). A failed send is retried on later runs with the

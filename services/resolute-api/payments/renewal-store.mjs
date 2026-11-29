@@ -16,6 +16,16 @@ export const noticeKey = (user, periodEnd, kind) =>
   createHash('sha256').update(`resolute-renewal-notice-v1\n${user}\n${new Date(periodEnd).toISOString()}\n${kind}`).digest('hex').slice(0, 32);
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
+/**
+ * What a renewal is charged to, from a renewal_plans row (or an open charge joined with its plan): the saved PayPal's
+ * token id (a string, as before), or a saved card with the first payment's network reference.
+ */
+export function savedFor(row) {
+  if ((row.payment_method ?? 'paypal') === 'paypal') return row.token_id;
+  if (row.payment_method !== 'card') throw Error('Unknown payment method');
+  return { method: 'card', id: row.token_id, networkReference: row.network_reference_id
+    ? { id: row.network_reference_id, network: row.network_reference_network ?? null, date: row.network_reference_date ?? null } : null };
+}
 export function renewalStore(pool, store, { environment = 'live' } = {}) {
   if (!['sandbox', 'live'].includes(environment)) throw Error('Invalid payment ledger');
   const S = environment === 'live' ? 'resolute_payments_live' : 'resolute_payments_sandbox';
@@ -53,6 +63,20 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
         if (!paid) return 'not-eligible';
         const existing = await plan(db, paid.user_id, true);
         if (existing) return existing.token_id === vault.id ? 'already-enrolled' : 'not-eligible';
+        // A saved card (card fields, db/resolute/032_card_payments.sql): the brand and last 4 for the member's notices and
+        // support, and the first payment's network reference for the renewals. A saved PayPal is written as before.
+        if (vault.type === 'card') {
+          if (paid.quote.method !== 'card') return 'not-eligible';
+          const ref = vault.networkReference ?? null;
+          await db.query(`INSERT INTO ${S}.renewal_plans(user_id,source_order_id,token_id,customer_id,language,consent_at,consent_version,next_renewal_at,created_at,updated_at,
+            payment_method,card_brand,card_last4,network_reference_id,network_reference_network,network_reference_date)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,'card',$10,$11,$12,$13,$14)`, [paid.user_id, paid.id, vault.id, vault.customer ?? null, paid.quote.language,
+            paid.auto_renewal_consent_at, AUTO_RENEWAL_CONSENT_VERSION, paid.grant_expires_at, new Date(now),
+            vault.brand ?? null, vault.last4 ?? null, ref?.id ?? null, ref?.network ?? null, ref?.date ?? null]);
+          await store.audit(db, paid.id, 'AUTO_RENEWAL_ENROLLED');
+          return 'enrolled';
+        }
+        if (vault.type !== undefined && vault.type !== 'paypal') reject('INVALID_EVENT', 400);
         await db.query(`INSERT INTO ${S}.renewal_plans(user_id,source_order_id,token_id,customer_id,language,consent_at,consent_version,next_renewal_at,created_at,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`, [paid.user_id, paid.id, vault.id, vault.customer ?? null, paid.quote.language,
           paid.auto_renewal_consent_at, AUTO_RENEWAL_CONSENT_VERSION, paid.grant_expires_at, new Date(now)]);
@@ -108,7 +132,10 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
         [new Date(now + 86400000), new Date(now)])).rows.map(iso);
     },
     async openCharges() {
-      return (await pool.query(`SELECT c.*, p.token_id, p.language AS plan_language FROM ${S}.renewal_charges c
+      // The card columns (032) are read through to_jsonb, so this works the same before that migration (all PayPal).
+      return (await pool.query(`SELECT c.*, p.token_id, p.language AS plan_language, to_jsonb(p)->>'payment_method' AS payment_method,
+        to_jsonb(p)->>'network_reference_id' AS network_reference_id, to_jsonb(p)->>'network_reference_network' AS network_reference_network,
+        to_jsonb(p)->>'network_reference_date' AS network_reference_date FROM ${S}.renewal_charges c
         JOIN ${S}.renewal_plans p ON p.user_id=c.user_id
         WHERE c.state IN ('charging','pending','uncertain') ORDER BY c.created_at LIMIT 50`)).rows.map(iso);
     },

@@ -3,6 +3,7 @@ import { addYear, reject } from './policy.mjs';
 import { sandboxAccess } from './access.mjs';
 import { isGuest } from './guest.mjs';
 export const ORDER_MINUTES = 60;
+export const DECLINED_LIMIT = 5;
 const iso = row => row && Object.fromEntries(Object.entries(row).map(([k,v]) => [k,v instanceof Date ? v.toISOString() : v]));
 export function paymentStore(pool, { environment = 'sandbox' } = {}) {
   if (!['sandbox', 'live'].includes(environment)) throw Error('Invalid payment ledger');
@@ -51,12 +52,20 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
       if (!rows.length) throw Error('Missing access snapshot');
       return sandboxAccess(rows.filter(row=>row.kind !== null),new Date(rows[0].as_of).toISOString());
     },
-    async create(user, key, makeQuote, now) {
+    async create(user, key, makeQuote, now, { inPage = false } = {}) {
       return tx(user, async db => {
         const existing = await db.query(`SELECT * FROM ${S}.orders WHERE ${isGuest(user) && environment === 'live' ? '(user_id=$1 OR guest_id=$1)' : 'user_id=$1'} AND request_key=$2`, [user,key]);
         if (existing.rows.length) return iso(existing.rows[0]);
         const pending = await db.query(`SELECT count(*)::int AS n FROM ${S}.orders WHERE user_id=$1 AND state IN ('creating','created','capturing') AND expires_at>$2`, [user,new Date(now)]);
         if (pending.rows[0].n >= 3) reject('TOO_MANY_ORDERS', 429);
+        // In-page card payments (never today's PayPal orders): at most DECLINED_LIMIT refused tries an hour per buyer,
+        // which slows card testing through the checkout. PayPal's own risk checks still apply to every try.
+        if (inPage) {
+          // "Card payments unavailable" (PayPal's account/currency answer, not the buyer's card) is not a refused try.
+          const refused = await db.query(`SELECT count(*)::int AS n FROM ${S}.orders WHERE user_id=$1 AND state='declined' AND quote ? 'method'
+            AND quote->>'declineCode' IS DISTINCT FROM 'CARD_UNAVAILABLE' AND created_at>$2`, [user,new Date(now-3600000)]);
+          if (refused.rows[0].n >= DECLINED_LIMIT) reject('TOO_MANY_ATTEMPTS', 429);
+        }
         const q = await makeQuote(await rights(db,user,now));
         // 60 minutes (owner, Nov 24): a first-time buyer may sign up to PayPal and register a bank account before paying.
         const { rows } = await db.query(`INSERT INTO ${S}.orders(id,user_id,request_key,capture_key,quote,state,created_at,expires_at)
@@ -88,6 +97,19 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
           quote=CASE WHEN $4::text IS NULL THEN quote ELSE quote || jsonb_build_object('captureConsentAt',$4::text) END WHERE id=$1`,[order.id,new Date(now),member.proUntil,consentAt]);
         await audit(db,order.id,'CAPTURE_AUTHORIZED');
         return { ...current,quote:consentAt ? { ...current.quote,captureConsentAt:consentAt } : current.quote,state:'capturing',capture_checked_at:new Date(now).toISOString(),capture_pro_until:member.proUntil };
+      });
+    },
+    /**
+     * An in-page payment PayPal refused (3-D Secure without a liability shift, or a declined card): nothing was taken, so
+     * the order is closed ('declined', db/resolute/025) and the page starts a new order for the next try. Never touches a
+     * paid, held or refunded order, nor a renewal charge.
+     */
+    async decline(order, code) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`UPDATE ${S}.orders SET state='declined',quote=quote || jsonb_build_object('declineCode',$2::text)
+          WHERE id=$1 AND state IN ('creating','created','capturing') AND quote ? 'method' RETURNING id`, [order.id, code]);
+        if (!rows.length) reject('ORDER_NOT_CAPTURABLE');
+        await audit(db, order.id, code, false);
       });
     },
     async refreshCapture(order, member, now) {
