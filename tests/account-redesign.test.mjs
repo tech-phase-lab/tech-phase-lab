@@ -44,8 +44,8 @@ test("upgrade sheet: the consent line starts unticked right above the button, wh
   const html = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {} }));
   assert.match(html, /type="checkbox"/);
   assert.doesNotMatch(html, /checked=""/);
-  // The final button carries the lawyer's wording (owner pack, Nov 17); 「利用規約」 inside it opens the full terms.
-  assert.match(html, /<a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button type="button" class="btn gbt" aria-label="利用規約に同意して申し込む"><span role="link" data-href="\/terms"[^>]*>利用規約<\/span>に同意して申し込む<\/button>/);
+  // The final button carries the lawyer's wording (owner pack, Nov 17) as plain words (owner, Nov 29); the terms link sits in the consent line above it.
+  assert.match(html, /<a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button type="button" class="btn gbt" aria-label="利用規約に同意して申し込む">利用規約に同意して申し込む<\/button>/);
   assert.match(html, /月額・年額とも解約するまで自動更新。いつでも解約できます。/);
   assert.doesNotMatch(html, /月額料金/); assert.match(html, /料金/); assert.match(html, /¥2,980 \/ 月/); assert.match(html, /毎月自動で更新/);
   const yearly = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {}, currency: "USD", period: "year" }));

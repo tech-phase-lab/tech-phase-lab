@@ -18,8 +18,8 @@ import { MAJOR_ETFS } from "./major-etfs.ts";
  * (lib/research/major-etfs.ts), the マーケット board).
  * Pure: the server wiring (who is asking, the SEC list) is lib/research/market-access.ts. */
 
-/** The three index pages (app/research/market/index/[id]/page.tsx). */
-export const INDEX_PAGE_SYMBOLS = ["DJI", "NDX", "SPX"];
+/** The three old index pages (app/research/market/index/[id]/page.tsx) open these tracking ETFs. */
+export const INDEX_PAGE_SYMBOLS = ["DIA", "QQQ", "SPY"];
 const lists: string[][] = [
   (providers as { ticker: string }[]).map(p => p.ticker),
   ((chainUniverse as { companies: { id: string }[] }).companies ?? []).map(c => c.id),

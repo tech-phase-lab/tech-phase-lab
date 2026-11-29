@@ -15,6 +15,7 @@ JST = timezone(timedelta(hours=9))
 ISSUE_ID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
 TONES = {"up", "down", "flat"}
 MAX_PARTS = 12
+ARCHIVE_AFTER_DAYS = 28  # owner, Nov 29: a draft older than four weeks leaves the panel for the archive
 
 
 def stamp():
@@ -47,6 +48,9 @@ def connect(path):
                                ("next_attempt_at", "REAL NOT NULL DEFAULT 0")):
         if column not in have:
             db.execute(f"ALTER TABLE weekly_settings ADD COLUMN {column} {definition}")
+    # The archive (owner, Nov 29): a draft (or a replaced issue) the panel no longer shows, kept so it can be brought back.
+    if "archived_at" not in {row[1] for row in db.execute("PRAGMA table_info(weekly_issues)")}:
+        db.execute("ALTER TABLE weekly_issues ADD COLUMN archived_at TEXT")
     db.commit()
     return db
 
@@ -217,8 +221,23 @@ def _issue(row, owner=False):
     value = {"id": row["id"], "number": row["number"], "status": row["status"], "date": row["date"], "headline": row["headline"], "lead": row["lead"],
              "parts": json.loads(row["parts"]), "sources": json.loads(row["sources"])}
     if owner:
-        value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"])
+        value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"],
+                     archivedAt=row["archived_at"])
     return value
+
+
+def week_of(day):
+    """The trading week an issue date belongs to, as its Friday (the same rule as weekly_market.week_of: a Saturday issue is about the
+    Monday..Friday just before it, and so is every date up to the next Friday)."""
+    day = Date.fromisoformat(day) if isinstance(day, str) else day
+    return (day - timedelta(days=(day.weekday() - 4) % 7 or 7)).isoformat()
+
+
+def same_week(db, day, status=None, archived=False):
+    """The issues whose date falls in the same week as `day` (newest first); archived drafts only when asked."""
+    rows = db.execute("SELECT * FROM weekly_issues WHERE (? IS NULL OR status=?) ORDER BY created_at DESC", (status, status)).fetchall()
+    week = week_of(day)
+    return [row for row in rows if week_of(row["date"]) == week and (archived or row["archived_at"] is None)]
 
 
 def settings(db):
@@ -241,14 +260,33 @@ def member_issues(db, number=None, limit=6, before=None):
             "latest": latest, "issue": _issue(shown) if shown else None}
 
 
-def owner_view(db):
-    drafts = db.execute("SELECT * FROM weekly_issues WHERE status='draft' ORDER BY created_at DESC LIMIT 30").fetchall()
-    return {"drafts": [_issue(row, True) for row in drafts], "settings": settings(db)}
+def tidy(db, day=None):
+    """Owner, Nov 29: the panel shows only what needs attention. A draft left over from before its week's issue was published, and a draft
+    older than four weeks, go to the archive (still restorable, still deletable). A draft written or brought back after the publication (to
+    replace the issue) stays, and so does an old draft brought back in the last four weeks."""
+    day = Date.fromisoformat(day or today())
+    published = {}
+    for row in db.execute("SELECT date,published_at FROM weekly_issues WHERE status='published'"):
+        week = week_of(row["date"])
+        published[week] = max(published.get(week, ""), row["published_at"] or "")
+    now, cutoff = stamp(), (day - timedelta(days=ARCHIVE_AFTER_DAYS)).isoformat()
+    with db:
+        for row in db.execute("SELECT id,date,updated_at FROM weekly_issues WHERE status='draft' AND archived_at IS NULL").fetchall():
+            touched = row["updated_at"] or ""
+            if max(row["date"], touched[:10]) < cutoff or touched < published.get(week_of(row["date"]), ""):
+                db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, row["id"]))
+
+
+def owner_view(db, day=None):
+    tidy(db, day)
+    drafts = db.execute("SELECT * FROM weekly_issues WHERE status='draft' AND archived_at IS NULL ORDER BY created_at DESC LIMIT 30").fetchall()
+    archive = db.execute("SELECT * FROM weekly_issues WHERE archived_at IS NOT NULL ORDER BY date DESC, created_at DESC LIMIT 40").fetchall()
+    return {"drafts": [_issue(row, True) for row in drafts], "archive": [_issue(row, True) for row in archive], "settings": settings(db)}
 
 
 def recent_drafts(db, hours=3):
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="milliseconds")
-    rows = db.execute("SELECT id,created_at FROM weekly_issues WHERE status='draft' AND created_at>=? ORDER BY created_at DESC", (since,)).fetchall()
+    rows = db.execute("SELECT id,created_at FROM weekly_issues WHERE status='draft' AND archived_at IS NULL AND created_at>=? ORDER BY created_at DESC", (since,)).fetchall()
     return [{"id": row["id"], "createdAt": row["created_at"]} for row in rows]
 
 
@@ -270,12 +308,27 @@ def _row(db, issue_id):
     return row
 
 
-def _publish(db, issue_id, now):
-    config = db.execute("SELECT next_number FROM weekly_settings WHERE id=1").fetchone()
-    highest = db.execute("SELECT COALESCE(MAX(number),0) FROM weekly_issues").fetchone()[0]
-    number = max(config["next_number"], highest + 1)
-    db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,updated_at=? WHERE id=?", (number, now, now, issue_id))
-    db.execute("UPDATE weekly_settings SET next_number=? WHERE id=1", (number + 1,))
+def _publish(db, issue_id, now, replace=False):
+    """Publish one draft. Owner, Nov 29: never two published issues for one week. When the week already has one, publishing is refused
+    (weekly-week-published) unless the owner chose to replace it: the old issue then goes back to the archive as a draft (restorable) and the
+    new one takes its number. The week's other drafts are archived."""
+    row = _row(db, issue_id)
+    before = [other for other in same_week(db, row["date"], "published") if other["id"] != issue_id]
+    if before and not replace:
+        raise ValueError("weekly-week-published")
+    if before:
+        number = min(other["number"] for other in before)
+        for other in before:
+            db.execute("UPDATE weekly_issues SET status='draft',number=NULL,published_at=NULL,archived_at=?,updated_at=? WHERE id=?", (now, now, other["id"]))
+    else:
+        config = db.execute("SELECT next_number FROM weekly_settings WHERE id=1").fetchone()
+        highest = db.execute("SELECT COALESCE(MAX(number),0) FROM weekly_issues").fetchone()[0]
+        number = max(config["next_number"], highest + 1)
+        db.execute("UPDATE weekly_settings SET next_number=? WHERE id=1", (number + 1,))
+    db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,archived_at=NULL,updated_at=? WHERE id=?", (number, now, now, issue_id))
+    for other in same_week(db, row["date"], "draft"):
+        if other["id"] != issue_id:
+            db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, other["id"]))
 
 
 def save_draft(db, payload):
@@ -289,17 +342,38 @@ def save_draft(db, payload):
             db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,created_at,updated_at) VALUES(?,'draft',?,?,?,?,?,?,?,?,?)",
                        (issue_id, value["date"], value["headline"], value["lead"], json.dumps(value["parts"], ensure_ascii=False), json.dumps(value["sources"], ensure_ascii=False),
                         json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), now, now))
-            if payload.get("auto") is True and settings(db)["autoPublish"]:
+            # Automatic publication (owner, Nov 29): only the Saturday run's draft, and only when the week has no published issue yet.
+            if (payload.get("auto") is True and payload.get("publishNow", True) is True and settings(db)["autoPublish"]
+                    and not same_week(db, value["date"], "published")):
                 _publish(db, issue_id, now)
         else:
             row = _row(db, payload["id"])
             if row["status"] != "draft":
                 raise ValueError("weekly-already-published")
+            if row["archived_at"] is not None:
+                raise ValueError("weekly-archived")
             issue_id = row["id"]
             db.execute("UPDATE weekly_issues SET date=?,headline=?,lead=?,parts=?,sources=?,notes=?,updated_at=? WHERE id=?",
                        (value["date"], value["headline"], value["lead"], json.dumps(value["parts"], ensure_ascii=False), json.dumps(value["sources"], ensure_ascii=False),
                         json.dumps(value["notes"], ensure_ascii=False), now, issue_id))
     return {"item": _issue(db.execute("SELECT * FROM weekly_issues WHERE id=?", (issue_id,)).fetchone(), True)}
+
+
+def restore(db, payload):
+    """Bring a draft back as the week's current draft (owner, Nov 29): from the archive, or an earlier version of the week. The week's other
+    drafts go to the archive in its place, so nothing is lost and one draft per week is shown. Its content is not changed."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = _row(db, payload.get("id"))
+        if row["status"] != "draft":
+            raise ValueError("weekly-already-published")
+        now = stamp()
+        for other in same_week(db, row["date"], "draft"):
+            if other["id"] != row["id"]:
+                db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, other["id"]))
+        # Brought back to the front: its creation stamp is kept; the panel orders the week's drafts by it, so the others are archived instead.
+        db.execute("UPDATE weekly_issues SET archived_at=NULL,updated_at=? WHERE id=?", (now, row["id"]))
+    return {"item": _issue(db.execute("SELECT * FROM weekly_issues WHERE id=?", (row["id"],)).fetchone(), True)}
 
 
 def publish(db, payload):
@@ -308,9 +382,13 @@ def publish(db, payload):
         row = _row(db, payload.get("id"))
         if row["status"] != "draft":
             raise ValueError("weekly-already-published")
+        if row["archived_at"] is not None:
+            raise ValueError("weekly-archived")
         if not json.loads(row["parts"]) and not row["lead"]:
             raise ValueError("weekly-empty")
-        _publish(db, row["id"], stamp())
+        if payload.get("replace") not in (None, True, False):
+            raise ValueError("invalid-weekly-replace")
+        _publish(db, row["id"], stamp(), payload.get("replace") is True)
     return {"item": _issue(db.execute("SELECT * FROM weekly_issues WHERE id=?", (row["id"],)).fetchone(), True)}
 
 
