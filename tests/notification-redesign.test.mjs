@@ -14,9 +14,9 @@ test("the notification screen follows the Nov 4 design: on/off list up top, deta
   assert.match(read("../app/research/notifications/page.tsx"), /詳しい設定 ↓/);
 });
 
-test("the ten indicators start with seven on, and every one has a result reader (jobless claims since Nov 21)", () => {
+test("the ten indicators all start on for a new device (owner, Nov 29), and every one has a result reader (jobless claims since Nov 21)", () => {
   const view = read("../app/research/notification-page-view.tsx");
-  assert.match(view, /defaultKinds = \["jobs", "cpi", "ppi", "pce", "fomc", "adp", "ism"\]/);
+  assert.match(view, /const defaultKinds = indicators\.map\(k => k\.key\);/);
   for (const key of ["jobs", "cpi", "ppi", "pce", "fomc", "adp", "ism", "gdp", "retail", "claims"]) assert.ok(view.includes(`key: "${key}"`), key);
   assert.equal((view.match(/ready: false/g) ?? []).length, 0);
   assert.match(view, /key: "claims"[^\n]*ready: true/);

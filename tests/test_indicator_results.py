@@ -401,7 +401,9 @@ class Claims(unittest.TestCase):
         [item] = web_push.economic_items([], [payload])
         self.assertEqual((item["kind"], item["ja"]), ("claims", "203,000件（前週改定値から1,000件増）"))
         self.assertEqual(web_push.NAMES["claims"][0], "米国新規失業保険申請件数")
-        self.assertNotIn("claims", web_push.ECON_DEFAULT_ON, "off until the member turns it on")
+        # Owner, Nov 29: a new device starts with all ten on; a device registered earlier keeps its stored list (claims off).
+        self.assertIn("claims", web_push.ECON_DEFAULT_ON)
+        self.assertNotIn("claims", web_push.ECON_DEFAULT_SEVEN)
 
 
 class Ism(unittest.TestCase):

@@ -36,13 +36,15 @@ export function sandboxHandler({env,identity,ownerId,services}) {
         const event=await readBody(request,131072);
         return response(await (await services()).webhook(request.headers,event));
       }
-      if(!['status','create','reconcile','cancel'].includes(action)) return response({error:'not-found'},404);
-      if(request.method !== (action==='status'?'GET':'POST')) return response({error:'method'},405);
+      if(!['status','account','create','reconcile','cancel'].includes(action)) return response({error:'not-found'},404);
+      if(request.method !== (['status','account'].includes(action)?'GET':'POST')) return response({error:'method'},405);
       if(request.method==='POST' && request.headers.get('origin')!==new URL(request.url).origin) return response({error:'origin'},403);
       const userId=await identity();
       if(!userId) return response({error:'sign-in'},401);
       if(!sandboxMemberAllowed(env,ownerId,userId)) return response({error:'owner-only'},403);
       if(action==='status') return response(await (await services()).store.summary(userId));
+      // Read-only contract view for the PRO plan page (same projection as Live: amounts, dates, payment history).
+      if(action==='account') return response(await (await services()).accountContract(userId));
       const body=await readBody(request,2048);
       const keys=action==='create'?['currency','acceptedTerms','consentAt']:['id'];
       // "period" (month|year) is optional; the server picks the PayPal plan from currency and period. No plan id is accepted.

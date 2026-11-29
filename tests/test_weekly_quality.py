@@ -362,6 +362,18 @@ class HeadlineRankingTests(Base):
         self.assertEqual([item["date"] for item in news], ["2026-11-20", "2026-11-20"])
         self.assertTrue(news[1]["label"].startswith("Reuters: Trump"))
 
+    def test_a_draft_made_on_sunday_reads_the_same_week_as_on_saturday(self):
+        """Owner, Nov 29: 「今すぐ作る」 on Sunday gave a thinner draft. The newest 3000 rows were read before the week's end was applied, so
+        the weekend's rows pushed the week's own stories past the limit."""
+        self.add("week", "NVDA", "Nvidia stock plunges as SEC probe widens", "Reuters", "2026-11-17T15:00:00+00:00")
+        for index in range(3100):
+            self.add(f"weekend{index}", "MKT", f"Weekend stocks note {index}", "Reuters", "2026-11-22T12:00:00+00:00")
+        self.db.commit()
+        sunday = datetime(2026, 11, 22, 13, 57, tzinfo=JST).timestamp()
+        for moment in (NOV21, sunday):
+            titles = [row["titleEn"] for row in gen.wire_headlines(self.db, moment)]
+            self.assertEqual(titles, ["Nvidia stock plunges as SEC probe widens"], datetime.fromtimestamp(moment, JST).isoformat())
+
     def test_export_approvals_and_short_seller_allegations_are_gathered_every_week(self):
         """Owner, Nov 21: the approval of 879,000 Nvidia and AMD chips for China and a short seller's report on AMD were missing."""
         self.add("e", "AMD", "The U.S. Approved 879,000 Nvidia and AMD Chips for China in 6 Months", "24/7 Wall St.", "2026-11-20T14:28:00+00:00")

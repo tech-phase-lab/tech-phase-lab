@@ -107,9 +107,9 @@ export default function CheckoutScreen({ orderId, language: initialLanguage, can
   </nav>
   {cancelled && <p role="status">{en ? "You returned from PayPal without finishing. No payment is captured just by opening this page." : "PayPalの操作を中断して戻りました。このページを開いただけで支払いは確定しません。"}</p>}
   {!order && !orderId ? <>
-   <label>{en ? "Purchase type" : "購入内容"}<select value={kind} disabled={busy || requestKey.current !== null} onChange={e => setKind(e.target.value as "initial" | "renewal")}>
+   <div className={styles.selectField}><span aria-hidden="true">{en ? "Purchase type" : "購入内容"}</span><select aria-label={en ? "Purchase type" : "購入内容"} value={kind} disabled={busy || requestKey.current !== null} onChange={e => setKind(e.target.value as "initial" | "renewal")}>
     <option value="initial">{en ? "First purchase" : "初回購入"}</option><option value="renewal">{en ? "Annual renewal" : "1年間の更新"}</option>
-   </select></label>
+   </select></div>
    <p>{en ? "Your account determines renewal eligibility and pricing. You’ll see the amount before continuing to PayPal." : "更新の可否と価格は会員情報で判定します。PayPalへ進む前に金額を表示します。"}</p>
    <ConsentCheck en={en} consent={consent} />
    <button disabled={busy} onClick={() => void act("create")}>{en ? "Check price and create test order" : "価格を確認してテスト注文を作る"}</button>

@@ -15,7 +15,8 @@ test("the unread dot reads the alerts once for every menu, side by side, after t
   assert.match(hook, /Promise\.all\(\[news, wire,/);
   assert.match(hook, /tech-phase:membership-changed", forgetShared/);
   // A failed read is not kept.
-  assert.match(hook, /items\.catch\(\(\) => \{ if \(shared === entry\) shared = null; \}\);/);
+  // A FREE answer (read before the sign-in was renewed) is not kept either (PRO audit, Nov 29).
+  assert.match(hook, /items\.then\(\(\) => \{ if \(free && shared === entry\) shared = null; \}, \(\) => \{ if \(shared === entry\) shared = null; \}\);/);
   // Started when the page is idle (at most 2.5 s), not with the page's first requests.
   assert.match(hook, /const cancelStart = afterPageData\(\(\) => \{ void check\(\); \}\);/);
 });

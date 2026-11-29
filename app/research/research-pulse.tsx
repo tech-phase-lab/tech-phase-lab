@@ -9,6 +9,8 @@ import { homePulseItems, type newsPulseItems } from "@/lib/research/news-pulse-i
 import { parseCompanyWire, type CompanyWireItem } from "@/lib/research/company-wire";
 import { pulseClock } from "@/lib/research/news-time";
 import { publishWire } from "@/lib/research/wire-store";
+import { servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
+import { useFullReread } from "./use-full-alerts";
 import styles from "./research-pulse.module.css";
 const subscribeWide = (callback: () => void) => { const media = window.matchMedia("(min-width: 900px)"); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); };
 const subscribe = (callback: () => void) => { const media = window.matchMedia("(prefers-reduced-motion: reduce)"); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); };
@@ -115,33 +117,39 @@ export default function ResearchPulse({ lang }: { lang: Language }) {
   // Every answer is used unless a later request's answer already was. A news refresh used to throw away the answer still on its way,
   // so a fresh open waited through several rounds before the band appeared (about 7 s, Nov 19).
   const wireRound = useRef({ next: 0, applied: 0, startedAt: -Infinity });
+  // A FREE answer to a PRO viewer (the first read raced the sign-in renewal) is read again once PRO is confirmed (PRO audit, Nov 29).
+  const [wireKick, setWireKick] = useState(0);
+  const kickSeen = useRef(0);
+  const noteWireAccess = useFullReread(() => setWireKick(value => value + 1));
   useEffect(() => {
     // Company headlines join the strip, refreshed whenever the news feed is; a failure here never affects the rest.
     const round = wireRound.current;
     // The first news answer comes moments after the page asked for the headlines; asking again then could replace the opening
     // headline a second later (owner, Oct 25: no jump). Later refreshes ask as before.
-    if (performance.now() - round.startedAt < WIRE_REPEAT_MS) return;
+    const kicked = kickSeen.current !== wireKick;
+    kickSeen.current = wireKick;
+    if (!kicked && performance.now() - round.startedAt < WIRE_REPEAT_MS) return;
     round.startedAt = performance.now();
     const id = ++round.next;
-    const apply = (items: Record<string, CompanyWireItem[]>) => {
+    const apply = (items: Record<string, CompanyWireItem[]>, access: AlertsAccess | null) => {
       if (!mounted.current || id < round.applied) return;
-      round.applied = id; setWire(items); publishWire(items); setWireAt(Date.now());
+      round.applied = id; setWire(items); publishWire(items); setWireAt(Date.now()); noteWireAccess(access);
     };
     void (async () => {
       try {
         const started = await takeWireStartup();
         if (started) {
-          if (!started.error) apply(parseCompanyWire(started.data).items);
+          if (!started.error) apply(parseCompanyWire(started.data).items, started.access ?? null);
           return;
         }
         const response = await fetch("/api/research/company-wire", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-        if (response.ok) apply(parseCompanyWire(await response.json()).items);
+        if (response.ok) apply(parseCompanyWire(await response.json()).items, servedAccess(response.headers));
       } catch { /* keep the previous list */ }
       finally { if (mounted.current) setWireSettled(true); }
     })();
     const grace = setTimeout(() => setWireSettled(true), 2_500);
     return () => clearTimeout(grace);
-  }, [checkedAt]);
+  }, [checkedAt, wireKick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Stock News API stories only (owner, Nov 15); the previous items only while none of them can be shown yet.
   const now = checkedAt || wireAt;
   const live = now && wireSettled ? homePulseItems(feed, lang, now, wire, PULSE_POOL, pool => bandItems(pool, ja, 1, wide).length > 0) : [];
