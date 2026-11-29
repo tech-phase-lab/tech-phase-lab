@@ -8,7 +8,6 @@ const keepAWeek = "public, max-age=604800, stale-while-revalidate=2592000";
 const cached = [
   ["/fonts/:path*", keepForever],
   ["/brand/:path*", keepAWeek],
-  ["/intro/screens/:path*", keepAWeek],
   ["/rizel-avatar.webp", keepAWeek],
   ["/capital-map/:path*", keepAWeek],
   ["/apple-touch-icon.png", keepAWeek],
@@ -33,6 +32,17 @@ const nextConfig: NextConfig = {
     return [
       { source: "/resolute/legal/commerce", destination: "/commerce", permanent: false },
       { source: "/research/value-check", destination: "/research/treasure-hunt", permanent: false },
+      // The pre-launch introduction pages (Oct 5) were removed (owner, Nov 29). Links given to payment providers keep working.
+      { source: "/intro/terms.html", destination: "/terms", permanent: true },
+      { source: "/intro/terms-en.html", destination: "/terms?lang=en", permanent: true },
+      { source: "/intro/privacy.html", destination: "/privacy", permanent: true },
+      { source: "/intro/privacy-en.html", destination: "/privacy?lang=en", permanent: true },
+      { source: "/intro/disclosure.html", destination: "/commerce", permanent: true },
+      { source: "/intro/disclosure-en.html", destination: "/commerce?lang=en", permanent: true },
+      { source: "/intro/:path*", destination: "/start", permanent: true },
+      { source: "/intro", destination: "/start", permanent: true },
+      // The old watchlist sample page was removed (owner, Nov 29).
+      { source: "/research/watchlist/sample", destination: "/research/watchlist", permanent: true },
     ];
   },
   async headers() {
