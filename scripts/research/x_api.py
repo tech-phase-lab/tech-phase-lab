@@ -145,6 +145,49 @@ def query_generation(source):
     return hashlib.sha256(json.dumps(identity, separators=(',', ':')).encode()).hexdigest()
 
 
+RECENT_SEARCH_WINDOW = timedelta(days=7)
+# Room for a poll's own duration and clock skew: an id or start time this close to the window's edge is treated as outside it.
+RECENT_SEARCH_MARGIN = timedelta(hours=1)
+TWITTER_EPOCH_MS = 1288834974657
+
+
+def post_time(post_id):
+    """The creation time encoded in a post id (snowflake: milliseconds since the X epoch in the bits above 22)."""
+    return datetime.fromtimestamp(((int(post_id) >> 22) + TWITTER_EPOCH_MS) / 1000, timezone.utc)
+
+
+def since_id_expired(post_id, now=None):
+    """True when recent search would refuse ``post_id`` as since_id (older than its seven-day window, with RECENT_SEARCH_MARGIN).
+    Only snowflake ids (every post id for years, 15 digits or more) carry a time; a shorter id is not judged."""
+    if len(str(post_id)) < 15:
+        return False
+    return post_time(post_id) <= (now or datetime.now(timezone.utc)) - RECENT_SEARCH_WINDOW + RECENT_SEARCH_MARGIN
+
+
+def recent_window_start(now=None):
+    return ((now or datetime.now(timezone.utc)) - RECENT_SEARCH_WINDOW + RECENT_SEARCH_MARGIN).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+X_ERROR_TEXT = 300
+
+
+def x_error_summary(body):
+    """The X API's own explanation of a refused request (``title``, ``detail``, ``type``, ``errors[].message``), one line, for the log.
+    The response body never carries the bearer token; the request URL (with the query) is not logged."""
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+        return 'unparsed'
+    if not isinstance(payload, dict):
+        return 'unparsed'
+    parts = [f'{key}={payload[key]}' for key in ('title', 'detail', 'type') if isinstance(payload.get(key), str)]
+    for error in payload.get('errors') or []:
+        if isinstance(error, dict) and isinstance(error.get('message'), str):
+            parts.append(f"message={error['message']}")
+    text = ' '.join(' '.join(parts).split())
+    return (text or 'empty')[:X_ERROR_TEXT]
+
+
 def window_expired(cursor, now=None):
     """A pinned recent-search lower bound is never silently moved forward."""
     value = cursor.get('startTime')
@@ -226,11 +269,19 @@ def fetch_posts(source, tickers, opener_factory=build_opener, validators=None):
     if window_expired(cursor):
         raise ValueError('x-api-window-expired')
     since = cursor.get('sinceId')
+    restarted = None
+    if isinstance(since,str) and since.isdigit() and since_id_expired(since):
+        # PRO audit, Nov 29: recent search refuses (HTTP 400) a since_id older than its seven-day window. A route whose query matches
+        # rarely keeps the id of its last match, so it failed on every poll from seven days after that match (TrendSpider since Oct 10,
+        # Trade The News since Nov 26). Its successful polls returned nothing newer, so the search restarts from the oldest moment the
+        # window allows; coverage is counted again from there, never claimed for the time it was failing.
+        restarted = recent_window_start()
+        since = None
     if isinstance(since,str) and since.isdigit():
         params_dict['since_id'] = since
     else:
-        params_dict['start_time'] = cursor.get('startTime') or (datetime.now(timezone.utc)-timedelta(hours=12)).isoformat(timespec='seconds').replace('+00:00','Z')
-    token_page = cursor.get('nextToken')
+        params_dict['start_time'] = restarted or cursor.get('startTime') or (datetime.now(timezone.utc)-timedelta(hours=12)).isoformat(timespec='seconds').replace('+00:00','Z')
+    token_page = None if restarted else cursor.get('nextToken')
     if isinstance(token_page,str) and len(token_page)<=2048:
         params_dict['next_token'] = token_page
     params = urlencode(params_dict)
@@ -253,7 +304,14 @@ def fetch_posts(source, tickers, opener_factory=build_opener, validators=None):
                 body.extend(block)
                 if len(body) > MAX_RESPONSE_BYTES or time.monotonic() - started > 20:
                     raise ValueError("x-api-response-limit")
-    except HTTPError:
+    except HTTPError as exc:
+        # PRO audit, Nov 29: two routes failed with HTTP 400 for weeks and the reason was never recorded.
+        try:
+            detail = x_error_summary(exc.read(16384)) if exc.code >= 400 else ''
+        except Exception:  # noqa: BLE001 - the log line is best effort; the error itself is raised below
+            detail = 'unreadable'
+        if detail:
+            print(f"[x-api] http-{exc.code} source={source.get('id', '?')} {detail}", flush=True)
         raise
     try:
         payload = json.loads(body)
@@ -268,7 +326,7 @@ def fetch_posts(source, tickers, opener_factory=build_opener, validators=None):
     if 'result_count' in meta and (type(meta['result_count']) is not int or
                                    meta['result_count'] != len(payload.get('data', []))):
         raise ValueError('x-api-incomplete-evidence')
-    ids = [value for value in (cursor.get('newestId'), meta.get('newest_id'), since)
+    ids = [value for value in (None if restarted else cursor.get('newestId'), meta.get('newest_id'), since)
            if value is not None]
     if any(not isinstance(value, str) or not value.isdigit() for value in ids):
         raise ValueError('x-api-invalid-cursor')
@@ -283,7 +341,7 @@ def fetch_posts(source, tickers, opener_factory=build_opener, validators=None):
         return value if type(value) is int and value >= 0 else 0
     update.update({'queryGeneration': generation,
                    'generationStartedAt': cursor.get('generationStartedAt') or datetime.now(timezone.utc).isoformat(),
-                   'coverageStartedAt': cursor.get('coverageStartedAt') or params_dict.get('start_time'),
+                   'coverageStartedAt': restarted or cursor.get('coverageStartedAt') or params_dict.get('start_time'),
                    'pagesSaved': count('pagesSaved') + 1,
                    'postsSaved': count('postsSaved') + len(posts),
                    'excludedAuthorRows': count('excludedAuthorRows') + excluded,

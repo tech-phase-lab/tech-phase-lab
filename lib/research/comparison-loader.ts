@@ -115,6 +115,16 @@ async function readSecComparison(ticker: string, cik: string, fetchText: FetchTe
       result = extractFinancials(ticker,cik,mergeFinancialFacts(factsResponse.status === "fulfilled" ? factsResponse.value : null, additions,cik),now,currency,primaryRevenueTag,quarterRevenueTag,sic);
     }
   }
+  // A bank's, insurer's or broker's total assets (its equity ratio) missing from company facts while its report has them: the SEC leaves out
+  // a line filed twice in one report with different rounding (Citigroup's 2026 10-Qs, HQ audit Nov 29: "the capital ratio's figures cannot
+  // be read"). The latest quarterly report is then read for it, once, and the figures built again.
+  if (result.status === "ready" && result.sectorKind && result.balance && !result.balance.assets && quarter?.inline && !wanted.includes(quarter)) {
+    const inline = await fetchText(quarter.url, LARGE_FILING_LIMIT).then(html => readInline(html, cik, quarter)).catch(() => null);
+    if (inline) {
+      additions.push(inline);
+      result = extractFinancials(ticker,cik,mergeFinancialFacts(factsResponse.status === "fulfilled" ? factsResponse.value : null, additions,cik),now,currency,primaryRevenueTag,quarterRevenueTag,sic);
+    }
+  }
   // No revenue yet: only the balance sheet is read, so freshness is the balance sheet's against the newest periodic report.
   const newest = [annual, quarter].filter((f): f is FinancialFiling => !!f).sort((a, b) => b.end.localeCompare(a.end))[0];
   if (result.preRevenue) {
