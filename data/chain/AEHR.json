@@ -9,9 +9,19 @@
     {
       "ja": "提携・顧客",
       "en": "Partners & customers"
+    },
+    {
+      "ja": "買収",
+      "en": "Acquisitions"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "SEMIGHT"
+  ],
   "companies": [
     {
       "id": "ASX",
@@ -68,6 +78,84 @@
         }
       ],
       "name_en": "ASE Technology Holding"
+    },
+    {
+      "id": "SKORPIOS",
+      "ticker": "Skorpios",
+      "name": "スコーピオス・テクノロジーズ",
+      "name_en": "Skorpios Technologies",
+      "sub": "シリコンフォトニクス",
+      "sub_en": "Silicon photonics",
+      "sub_short": "光半導体",
+      "sub_short_en": "Photonics",
+      "row": 0,
+      "relations": [
+        {
+          "type": "down",
+          "text": "シリコンフォトニクス素子のウエハーレベル試験・バーンイン用に、FOX-Pシステムを発注した新規顧客",
+          "text_en": "New customer that ordered a FOX-P system for wafer-level test and burn-in of its silicon photonics devices",
+          "source": {
+            "label": "Aehr の発表(2019年6月)",
+            "label_en": "Aehr press release (June 2019)",
+            "url": "https://www.aehr.com/2019/06/aehr-secures-order-for-fox-p-system-from-new-customer-skorpios-technologies-for-test-and-burn-in-of-silicon-photonics-devices/",
+            "level": "official",
+            "date": "2019-06-04",
+            "quote": "Aehr Test Systems (NASDAQ: AEHR), a worldwide supplier of semiconductor test and burn-in equipment, today announced it has received an order from new customer Skorpios Technologies, Inc., a vertically integrated silicon photonics company, for its FOX-P test and burn-in system."
+          }
+        }
+      ]
+    },
+    {
+      "id": "INCAL",
+      "ticker": "Incal",
+      "name": "インカル・テクノロジー",
+      "name_en": "Incal Technology",
+      "sub": "パッケージ品のバーンイン装置",
+      "sub_en": "Package-level burn-in systems",
+      "sub_short": "検査装置",
+      "sub_short_en": "Burn-in",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2024年7月に買収した、パッケージ品の信頼性試験・バーンイン装置の会社",
+          "text_en": "Acquired in July 2024; makes packaged-part reliability and burn-in test systems",
+          "source": {
+            "label": "Aehr 10-K(2026年5月期)",
+            "label_en": "Aehr 10-K (FY2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "level": "official",
+            "date": "2026-07-27",
+            "quote": "On July 31, 2024, the Company completed its acquisition of Incal Technology, Inc. (\"Incal\"), a company that specializes in packaged part reliability/burn-in test solutions."
+          }
+        }
+      ]
+    },
+    {
+      "id": "SEMIGHT",
+      "ticker": "Semight",
+      "name": "蘇州セマイト・インスツルメンツ",
+      "name_en": "Suzhou Semight Instruments",
+      "sub": "ウエハーバーンイン装置(中国)",
+      "sub_en": "Wafer burn-in equipment (China)",
+      "sub_short": "検査装置",
+      "sub_short_en": "Test eqp",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "ウエハーバーンイン装置の特許2件を侵害されたとして、中国の裁判所に提訴した相手",
+          "text_en": "Sued in a Chinese court for infringing two Aehr patents on wafer burn-in and reliability test systems",
+          "source": {
+            "label": "Aehr 10-K(2026年5月期)",
+            "label_en": "Aehr 10-K (FY2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "level": "official",
+            "date": "2026-07-27",
+            "quote": "On October 16, 2024, the Company filed a complaint with the China Suzhou Intermediate Court to protect its intellectual property rights in China against Suzhou Semight Instruments Co., Ltd. (\"Semight\") and its related entities and/or distributors, alleging infringement of the Company's two patents related to wafer burn-in systems and wafer reliability test systems."
+          }
+        }
+      ]
     }
   ],
   "far": [],

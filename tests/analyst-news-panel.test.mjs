@@ -18,6 +18,7 @@ function loadComponent(name, hooks) {
   new Function('require', 'module', 'exports', compiled)(name => {
     if (name.endsWith('.module.css')) return { default: {} };
     if (name === 'react') return { ...React, ...hooks };
+    if (name === '../use-full-alerts') return { useFullReread: () => () => {} }; // the full-access re-read (PRO audit, Nov 29) is tested elsewhere
     if (name.startsWith('@/lib/research/')) return require(`../lib/research/${name.slice('@/lib/research/'.length)}.ts`);
     if (name.startsWith('./')) return { default: loadComponent(name.slice(2)) };
     return require(name);
