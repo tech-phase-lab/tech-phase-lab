@@ -9,7 +9,14 @@ export type Contract = {
   status: "active" | "renewal-stopped" | "none" | null; autoRenew: boolean | null;
   amount: string | null; currency: "JPY" | "USD" | null; period: "month" | "year" | null; nextBillingAt: string | null; accessExpiresAt: string | null;
   unavailableFields: string[];
+  /** When the PayPal subscription started; null when PayPal did not say. */
+  startedAt: string | null;
+  /** PayPal is the only way to pay. brand/last4 only when PayPal itself returns the card (never made up). */
+  paymentMethod: { provider: "paypal"; brand: string | null; last4: string | null } | null;
+  /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
+  payments: Payment[] | null;
 };
+export type Payment = { paidAt: string; amount: string; currency: "JPY" | "USD"; period: "month" | "year" | null; status: "paid" | "refunded" | "reversed" | "disputed" };
 
 const isDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
 export function readProfile(value: unknown): Profile {
@@ -24,7 +31,24 @@ export function readContract(value: unknown): Contract {
   return { accessPlan: v.accessPlan === "free" || v.accessPlan === "pro" ? v.accessPlan : null, verification: v.verification as Contract["verification"], status: v.status ?? null,
     autoRenew: typeof v.autoRenew === "boolean" ? v.autoRenew : null, amount: typeof v.amount === "string" && v.amount ? v.amount : null,
     currency: v.currency === "JPY" || v.currency === "USD" ? v.currency : null, period: v.period === "month" || v.period === "year" ? v.period : null, nextBillingAt: isDate(v.nextBillingAt) ? (v.nextBillingAt as string) : null,
-    accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [] };
+    accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [],
+    startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments) };
+}
+function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
+  const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
+  if (!v || v.provider !== "paypal") return null;
+  const last4 = typeof v.last4 === "string" && /^\d{4}$/.test(v.last4) ? v.last4 : null;
+  return { provider: "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };
+}
+/** A malformed row is dropped, never repaired; a missing list stays null (unknown), never an empty "no payments". */
+function readPayments(value: unknown): Payment[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.slice(0, 12).flatMap((row): Payment[] => {
+    const r = row as Partial<Payment> | null;
+    if (!r || !isDate(r.paidAt) || typeof r.amount !== "string" || !/^\d+(\.\d{1,2})?$/.test(r.amount) || (r.currency !== "JPY" && r.currency !== "USD") ||
+      !["paid", "refunded", "reversed", "disputed"].includes(r.status as string)) return [];
+    return [{ paidAt: r.paidAt as string, amount: r.amount, currency: r.currency, period: r.period === "month" || r.period === "year" ? r.period : null, status: r.status as Payment["status"] }];
+  });
 }
 /** The contract card needs every value it prints. Anything missing means "could not check", never a guess. */
 export function contractComplete(contract: Contract) {

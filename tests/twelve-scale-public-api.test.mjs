@@ -14,7 +14,7 @@ test('ticker allowlist: visitors and costly reads known symbols only; members an
  assert.equal(tickerAllowed('BRK.B','anonymous','light',SEC),true,'a share class written with a dot');
  assert.equal(tickerAllowed('NVDA','anonymous','heavy',null),true,'the site\'s own companies without the SEC list');
  assert.equal(tickerAllowed('SOXL','anonymous','light',null),true,'leveraged ETFs');
- for(const t of ['DJI','NDX','SPX'])assert.equal(tickerAllowed(t,'anonymous','light',null),true,t);
+ for(const t of ['DIA','QQQ','SPY'])assert.equal(tickerAllowed(t,'anonymous','light',null),true,t);
  // Trust-series ETFs the SEC company list does not name one by one.
  for(const t of ['VOO','IWM','TLT','QQQ','SCHD','TQQQ','IBIT'])assert.equal(tickerAllowed(t,'anonymous','light',null),true,t);
  assert.equal(tickerAllowed('ZZZQX','anonymous','light',SEC),false);

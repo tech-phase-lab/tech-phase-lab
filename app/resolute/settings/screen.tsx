@@ -45,6 +45,15 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
   const [message, setMessage] = useState<Message>(null);
   const [loaded, setLoaded] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  // A link that names the language (?lang=en / ?lang=ja) opens the page in it, as on the other RESOLUTE screens (tool-shell.tsx);
+  // this page always opened in Japanese (site sweep, Nov 29). The saved preference no longer overrides a language the link named.
+  const asked = useRef<"ja" | "en" | null>(null);
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("lang");
+    // The address is only known in the browser, after the first (server) render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (value === "en" || value === "ja") { asked.current = value; setViewLocale(value); }
+  }, []);
   const c = copy[viewLocale];
   const busy = !identityReady || phase === "loading" || phase === "saving";
 
@@ -52,7 +61,7 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
     return requestPreferences(undefined, controller.signal).then(value => {
       if (controller.signal.aborted) return;
       setLocale(value.locale ?? ""); setTimezone(value.timezone ?? "");
-      if (value.locale) setViewLocale(value.locale);
+      if (value.locale && !asked.current) setViewLocale(value.locale);
       setLoaded(true); setPhase("ready"); setMessage(value.configured ? null : "unset");
     }, error => {
       if (controller.signal.aborted) return;
