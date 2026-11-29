@@ -13,9 +13,15 @@
     {
       "ja": "買収",
       "en": "Acquisition"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "FORR"
+  ],
   "companies": [
     {
       "id": "JPM",
@@ -221,6 +227,32 @@
             "level": "official",
             "date": "2022-02-23",
             "quote": "in connection with the acquisition of CEB Inc. in 2017"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FORR",
+      "ticker": "FORR",
+      "name": "フォレスター・リサーチ",
+      "name_en": "Forrester Research",
+      "sub": "調査・アドバイザリー",
+      "sub_en": "Research & advisory",
+      "sub_short": "調査",
+      "sub_short_en": "Research",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "主な直接の競合として、ガートナーを挙げている",
+          "text_en": "Names Gartner as a principal direct competitor",
+          "source": {
+            "label": "フォレスター 10-K(2025年度)",
+            "label_en": "Forrester Research 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1023313/000119312526105114/forr-20251231.htm",
+            "level": "official",
+            "date": "2026-03-13",
+            "quote": "Our principal direct competitors include other independent providers of research and advisory services, such as Gartner, as well as marketing agencies, general business consulting firms, and survey-based general market research firms."
           }
         }
       ]
