@@ -18,14 +18,14 @@ test("prices (PCE, CPI): lower is a tailwind, higher a headwind, the same on scr
     assert.equal(caseOf(key, v(-0.1), v(0.1)), "tailwind");
   }
   const ja = techImpact("pce", v(0.3), v(0.5), "ja");
-  assert.deepEqual(ja, { badge: "tailwind", case: "tailwind", label: "ハイテク株にとって", badgeText: "追い風", text: "物価の伸びが前回より鈍化。利下げ期待と長期金利の低下を後押しする数字。" });
+  assert.deepEqual(ja, { badge: "tailwind", case: "tailwind", label: "ハイテク株にとって", badgeText: "追い風", text: "物価の伸びが前回より鈍化。利下げに一歩近づく結果。" });
   const en = techImpact("pce", v(0.3), v(0.5), "en");
   assert.deepEqual([en.label, en.badgeText], ["For tech stocks", "Tailwind"]);
 });
 
 test("jobless claims: 250,000 or more, or 10% above the previous week, is a headwind; anything else neutral; never a tailwind", () => {
   assert.equal(caseOf("claims", n(189_000), n(202_000)), "neutral");
-  assert.equal(techImpact("claims", n(189_000), n(202_000), "ja").text, "申請は少なく雇用は底堅い状態。景気には安心材料、利下げは遠のく方向。");
+  assert.equal(techImpact("claims", n(189_000), n(202_000), "ja").text, "申請は少なく雇用は底堅い状態。景気には安心材料だが、利下げは遠のく展開。");
   assert.equal(caseOf("claims", n(250_000), n(249_000)), "headwind", "250,000 itself");
   assert.equal(caseOf("claims", n(249_000), n(248_000)), "neutral");
   assert.equal(caseOf("claims", n(220_000), n(200_000)), "headwind", "exactly 10% more");
@@ -60,7 +60,7 @@ test("retail sales and GDP: below zero a headwind, above the previous a tailwind
     assert.equal(caseOf(key, v(0.5), v(0.5)), "neutral");
     assert.equal(caseOf(key, v(0), v(-0.4)), "tailwind", "zero is not below zero");
   }
-  assert.equal(techImpact("gdp", v(4.3), v(2.2), "ja").text, "景気の伸びが前回から加速。企業のIT投資や消費の支えになる数字。");
+  assert.equal(techImpact("gdp", v(4.3), v(2.2), "ja").text, "景気の伸びが前回から加速。企業のIT投資が広がりやすい環境。");
 });
 
 test("ISM: 50 or above and up a tailwind, below 50 and down a headwind, else neutral", () => {
@@ -90,7 +90,7 @@ test("no box: an indicator outside the table (PPI, an event), a missing number o
   for (const key of ["pce", "cpi", "claims", "jobs", "adp", "retail", "gdp", "ism"]) assert.equal(techImpact(key, v(1), null, "ja"), null, key);
 });
 
-test("every cell has one sentence in both languages, about 40 characters, saying what the number means and never forecasting or recommending", () => {
+test("every cell has one sentence in both languages, closed by 「。」 / a period, without 「です」, never forecasting or recommending", () => {
   const cells = { prices: ["tailwind", "headwind", "neutral"], claims: ["headwind", "neutral"], jobs: ["tailwind", "headwind", "neutral", "neutral-surge"],
     retail: ["tailwind", "headwind", "neutral"], gdp: ["tailwind", "headwind", "neutral"], ism: ["tailwind", "headwind", "neutral"], fomc: ["tailwind", "headwind", "neutral"] };
   assert.deepEqual(new Set(Object.values(RULE_OF)), new Set(Object.keys(cells)));
@@ -98,11 +98,9 @@ test("every cell has one sentence in both languages, about 40 characters, saying
     assert.deepEqual(Object.keys(SENTENCES[rule]).toSorted(), cases.toSorted(), rule);
     for (const found of cases) {
       const { ja, en } = SENTENCES[rule][found];
-      assert.ok(ja.length >= 25 && ja.length <= 42, `${rule} ${found}: ${ja.length} characters`);
-      // noun-ending fragments, each closed by 「。」, never 「です」 (owner, Nov 28)
-      assert.match(ja, /^[^。]+。[^。]+。$/, `${rule} ${found}: two parts`);
-      assert.doesNotMatch(ja, /です|ます/, `${rule} ${found}`);
-      for (const part of ja.split("。").slice(0, 2)) assert.doesNotMatch(part, /[たるいうく]$/, `${rule} ${found}: 「${part}」 ends in a noun`);
+      // the owner's wording (Nov 29): closed by 「。」, never 「です」
+      assert.match(ja, /。$/, `${rule} ${found}`);
+      assert.doesNotMatch(ja, /です/, `${rule} ${found}`);
       assert.match(en, /\.$/);
       assert.doesNotMatch(ja, /株価|買い|売り|上がる|下がる|上昇する|下落する|狙い目|チャンス/, `${rule} ${found}`);
       assert.doesNotMatch(en, /\b(buy|sell|rally|drop|soar|plunge|stock price|shares will)\b/i, `${rule} ${found}`);
