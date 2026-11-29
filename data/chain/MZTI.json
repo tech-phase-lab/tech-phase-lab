@@ -17,6 +17,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "ブランドのライセンス元",
+      "en": "Brand licensors"
     }
   ],
   "rivals": [],
@@ -173,6 +177,58 @@
             "level": "official",
             "date": "2026-08-25",
             "quote": "Credit Agreement dated as of March 6, 2024 among Lancaster Colony Corporation, the Lenders, The Huntington National Bank as Syndication Agent and JPMorgan Chase Bank, N.A., as Administrative Agent"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRI",
+      "ticker": "DRI",
+      "name": "ダーデン・レストランツ",
+      "name_en": "Darden Restaurants",
+      "sub": "外食(オリーブ・ガーデン)",
+      "sub_en": "Restaurants (Olive Garden)",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "オリーブ・ガーデンのドレッシングを小売向けに販売する独占ライセンス契約の相手",
+          "text_en": "Licenses it the Olive Garden brand for retail dressings (exclusive license agreement)",
+          "source": {
+            "label": "マーゼッティの発表(2026年2月)",
+            "label_en": "Marzetti press release (February 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/57515/000005751526000007/marzettipressrelease-hug.htm",
+            "level": "official",
+            "date": "2026-02-11",
+            "quote": "exclusive license agreements for Olive Garden® dressings, Chick-fil-A® sauces and dressings, Buffalo Wild Wings® sauces, Arby's® sauces, Subway® sauces, and Texas Roadhouse® steak sauces and frozen rolls."
+          }
+        }
+      ]
+    },
+    {
+      "id": "TXRH",
+      "ticker": "TXRH",
+      "name": "テキサス・ロードハウス",
+      "name_en": "Texas Roadhouse",
+      "sub": "外食(ステーキ)",
+      "sub_en": "Restaurants (steakhouses)",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "テキサス・ロードハウスのステーキソースと冷凍ロールパンを販売する独占ライセンス契約の相手",
+          "text_en": "Licenses it the Texas Roadhouse brand for steak sauces and frozen rolls (exclusive license agreement)",
+          "source": {
+            "label": "マーゼッティの発表(2026年2月)",
+            "label_en": "Marzetti press release (February 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/57515/000005751526000007/marzettipressrelease-hug.htm",
+            "level": "official",
+            "date": "2026-02-11",
+            "quote": "exclusive license agreements for Olive Garden® dressings, Chick-fil-A® sauces and dressings, Buffalo Wild Wings® sauces, Arby's® sauces, Subway® sauces, and Texas Roadhouse® steak sauces and frozen rolls."
           }
         }
       ]

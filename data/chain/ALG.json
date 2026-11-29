@@ -172,6 +172,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "PETERSENIND",
+      "ticker": "Petersen Industries",
+      "name": "ピーターセン・インダストリーズ",
+      "name_en": "Petersen Industries",
+      "sub": "車載グラップルローダー(非上場)",
+      "sub_en": "Truck-mounted grapple loaders (private)",
+      "sub_short": "機械",
+      "sub_short_en": "Equip",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年1月に買収を完了した(約1億6,650万ドル)",
+          "text_en": "Acquisition completed in January 2026 (about $166.5 million)",
+          "source": {
+            "label": "アラモ・グループの発表(2026年1月)",
+            "label_en": "Alamo Group press release (January 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/897077/000089707726000002/ex991petersenclosing.htm",
+            "level": "official",
+            "date": "2026-01-26",
+            "quote": "today announced that it has completed the acquisition of Petersen Industries, a manufacturer of specialized truck-mounted grapple loader equipment, serving both municipal and industrial customers."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ECONENG",
+      "ticker": "Econ Engineering",
+      "name": "エコン・エンジニアリング",
+      "name_en": "Econ Engineering Group",
+      "sub": "道路保守用の車両(英国・非上場)",
+      "sub_en": "Road maintenance vehicles (UK, private)",
+      "sub_short": "車両",
+      "sub_short_en": "Trucks",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年10月に1億2,000万ポンドで買収した",
+          "text_en": "Acquired in October 2026 for £120 million",
+          "source": {
+            "label": "アラモ・グループの発表(2026年10月)",
+            "label_en": "Alamo Group press release (October 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/897077/000089707726000105/ex991econacquisition.htm",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "today announced that it has acquired Econ Engineering Group Limited (\"Econ\"), a leading UK manufacturer of roadway maintenance trucks and equipment for £120 million"
+          }
+        }
+      ]
     }
   ],
   "far": [],

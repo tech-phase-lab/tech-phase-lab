@@ -989,7 +989,7 @@
   "ALG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "TIGERCORP",
@@ -1034,7 +1034,23 @@
      "label": "Alamo Group 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "PETERSENIND",
+     "name": "Petersen Industries",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/897077/000089707726000002/ex991petersenclosing.htm",
+     "label": "Alamo Group press release (January 2026)"
+    },
+    {
+     "id": "ECONENG",
+     "name": "Econ Engineering Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/897077/000089707726000105/ex991econacquisition.htm",
+     "label": "Alamo Group press release (October 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Petersen Industries: acquired January 2026 (own press release); Econ Engineering: acquired October 2026 (own press release)."
   },
   "ALGM": {
    "companies": 5,
@@ -2748,7 +2764,7 @@
   "BCO": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "NATL",
@@ -2786,7 +2802,30 @@
      "label": "Brink's 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "LOOMIS",
+     "name": "Loomis AB",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+     "label": "Brink's 10-K (FY2025)"
+    },
+    {
+     "id": "PROSEGUR",
+     "name": "Prosegur",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+     "label": "Brink's 10-K (FY2025)"
+    },
+    {
+     "id": "GARDAWORLD",
+     "name": "GardaWorld",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+     "label": "Brink's 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Loomis: named among its largest competitors (own 10-K); Prosegur: named among its largest competitors (own 10-K); GardaWorld: named among its largest competitors (own 10-K)."
   },
   "BCPC": {
    "status": "ready",
@@ -4599,7 +4638,7 @@
   "CHEF": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "GREENLEAF",
@@ -4644,7 +4683,17 @@
      "label": "The Chefs' Warehouse 8-K (October 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "ITALCO",
+     "name": "Italco Food Products",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1517175/000151717526000005/chef-20251226.htm",
+     "label": "The Chefs' Warehouse 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Italco Food Products: assets acquired October 2025 (own 10-K)."
   },
   "CHH": {
    "companies": 6,
@@ -9103,6 +9152,13 @@
    ],
    "added_2026_11_29": [
     {
+     "id": "VALCOMELTON",
+     "name": "Valco Melton",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/42888/000004288826000145/ggg-20260925.htm",
+     "label": "Graco 10-Q (quarter ended September 2026)"
+    },
+    {
      "id": "NDSN",
      "name": "Nordson",
      "type": "rival",
@@ -9110,7 +9166,7 @@
      "label": "Graco investor presentation (May 2026)"
     }
    ],
-   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Nordson: named among select industry participants in its investor presentation (May 2026)."
+   "review_2026_11_29": "Second pass Nov 29 (official press releases, 8-K exhibits and filings, last 24 months): added Valco Melton: acquired August 2026 (own 10-Q); Nordson: named among select industry participants in its investor presentation (May 2026)."
   },
   "GIII": {
    "companies": 8,
@@ -14319,7 +14375,7 @@
   "MZTI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "WMT",
@@ -14364,7 +14420,23 @@
      "label": "Marzetti 10-K (FY ended Jun 2026)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "DRI",
+     "name": "Darden Restaurants",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/57515/000005751526000007/marzettipressrelease-hug.htm",
+     "label": "Marzetti press release (February 2026)"
+    },
+    {
+     "id": "TXRH",
+     "name": "Texas Roadhouse",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/57515/000005751526000007/marzettipressrelease-hug.htm",
+     "label": "Marzetti press release (February 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Darden (Olive Garden): exclusive brand license (Marzetti press release, February 2026); Texas Roadhouse: exclusive brand license (Marzetti press release, February 2026)."
   },
   "NABL": {
    "companies": 10,
@@ -19296,7 +19368,7 @@
   "SNDR": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "MMTRANSPORT",
@@ -19334,7 +19406,37 @@
      "label": "Schneider National 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "COWAN",
+     "name": "Cowan Systems",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+     "label": "Schneider National 10-K (FY2025)"
+    },
+    {
+     "id": "CSX",
+     "name": "CSX",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+     "label": "Schneider National 10-K (FY2025)"
+    },
+    {
+     "id": "UNP",
+     "name": "Union Pacific",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+     "label": "Schneider National 10-K (FY2025)"
+    },
+    {
+     "id": "CP",
+     "name": "Canadian Pacific Kansas City",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+     "label": "Schneider National 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Cowan Systems: acquired December 2024 (own 10-K); CSX: primary intermodal rail contract (own 10-K); Union Pacific: primary intermodal rail contract (own 10-K); CPKC: primary intermodal rail contract (own 10-K)."
   },
   "SNEX": {
    "companies": 8,
@@ -20600,7 +20702,7 @@
   "TNC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -20645,7 +20747,16 @@
      "label": "Tennant 10-K (FY2022)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
+   "added_2026_11_29": [
+    {
+     "id": "CLEANMACHINE",
+     "name": "Clean Machine Falkenberg",
+     "type": "tie",
+     "source": "https://www.tennantco.com/en_eu/about-us/news-and-announcements/tennant-acquires-swedish-distributor.html",
+     "label": "Tennant press release (March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Clean Machine Falkenberg: distributor acquired in 2026 (Tennant press release)."
   },
   "TNDM": {
    "companies": 8,
@@ -22679,7 +22790,7 @@
   "WEN": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "TRIAN",
@@ -22724,7 +22835,6 @@
      "label": "The Wendy's Company 10-K (FY2025)"
     }
    ],
-   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
    "added_2026_11_29": [
     {
      "id": "YOURFOOD",
@@ -22732,9 +22842,16 @@
      "type": "down",
      "source": "https://www.wendys.com/blog/wendys-announces-new-development-agreements-190-new-restaurants",
      "label": "Wendy's press release (July 2025)"
+    },
+    {
+     "id": "QSR",
+     "name": "Restaurant Brands International",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/30697/000003069726000009/wen-20251228.htm",
+     "label": "The Wendy's Company 10-K (FY2025)"
     }
    ],
-   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Your Food: exclusive Italian franchisee (Wendy's press release, July 2025)."
+   "review_2026_11_29": "Second pass Nov 29 (official press releases, 8-K exhibits and filings, last 24 months): added Your Food: exclusive Italian franchisee (Wendy's press release, July 2025); Restaurant Brands International: TimWen joint venture partner (own 10-K)."
   },
   "WERN": {
    "companies": 6,

@@ -13,6 +13,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "鉄道の提携先",
+      "en": "Rail partners"
     }
   ],
   "rivals": [],
@@ -143,6 +147,110 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "Credit Agreement dated as of November 4, 2022, among Schneider National Leasing, Inc., the guarantors party thereto, the lenders party thereto, and JPMorgan Chase Bank, N.A., as administrative agent 8-K"
+          }
+        }
+      ]
+    },
+    {
+      "id": "COWAN",
+      "ticker": "Cowan Systems",
+      "name": "コーワン・システムズ",
+      "name_en": "Cowan Systems",
+      "sub": "トラック輸送(非上場)",
+      "sub_en": "Truckload carrier (private)",
+      "sub_short": "輸送",
+      "sub_short_en": "Truck",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2024年12月に買収した(ボルチモアの専属輸送会社)",
+          "text_en": "Acquired in December 2024 (Baltimore-based dedicated carrier)",
+          "source": {
+            "label": "シュナイダー 10-K(2025年12月期)",
+            "label_en": "Schneider National 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "On December 2, 2024, the Company completed the acquisition of Cowan, a privately held truckload carrier based in Baltimore, Maryland that offers customized delivery solutions for retail and food and beverage manufacturing customers."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CSX",
+      "ticker": "CSX",
+      "name": "CSXコーポレーション",
+      "name_en": "CSX",
+      "sub": "鉄道",
+      "sub_en": "Railroad",
+      "sub_short": "鉄道",
+      "sub_short_en": "Rail",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "インターモーダル輸送の主要な鉄道契約の相手",
+          "text_en": "One of its primary railroad contracts for intermodal service",
+          "source": {
+            "label": "シュナイダー 10-K(2025年12月期)",
+            "label_en": "Schneider National 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "our primary contracts for railroad transportation in support of our intermodal operations are currently with CSX Transportation, the UP, and the CPKC."
+          }
+        }
+      ]
+    },
+    {
+      "id": "UNP",
+      "ticker": "UNP",
+      "name": "ユニオン・パシフィック",
+      "name_en": "Union Pacific",
+      "sub": "鉄道",
+      "sub_en": "Railroad",
+      "sub_short": "鉄道",
+      "sub_short_en": "Rail",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "インターモーダル輸送の主要な鉄道契約の相手",
+          "text_en": "One of its primary railroad contracts for intermodal service",
+          "source": {
+            "label": "シュナイダー 10-K(2025年12月期)",
+            "label_en": "Schneider National 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "our primary contracts for railroad transportation in support of our intermodal operations are currently with CSX Transportation, the UP, and the CPKC."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CP",
+      "ticker": "CP",
+      "name": "カナディアン・パシフィック・カンザスシティ",
+      "name_en": "Canadian Pacific Kansas City",
+      "sub": "鉄道",
+      "sub_en": "Railroad",
+      "sub_short": "鉄道",
+      "sub_short_en": "Rail",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "インターモーダル輸送の主要な鉄道契約の相手",
+          "text_en": "One of its primary railroad contracts for intermodal service",
+          "source": {
+            "label": "シュナイダー 10-K(2025年12月期)",
+            "label_en": "Schneider National 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "our primary contracts for railroad transportation in support of our intermodal operations are currently with CSX Transportation, the UP, and the CPKC."
           }
         }
       ]

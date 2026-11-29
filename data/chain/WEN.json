@@ -202,6 +202,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "QSR",
+      "ticker": "QSR",
+      "name": "レストラン・ブランズ・インターナショナル",
+      "name_en": "Restaurant Brands International",
+      "sub": "外食(ティム・ホートンズなど)",
+      "sub_en": "Restaurants (Tim Hortons and others)",
+      "sub_short": "外食",
+      "sub_short_en": "Dining",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "カナダの店舗不動産の合弁会社「TimWen」を折半で持つ相手",
+          "text_en": "Partner in TimWen, a 50/50 Canadian restaurant real estate joint venture",
+          "source": {
+            "label": "ウェンディーズ 10-K(2025年12月期)",
+            "label_en": "The Wendy's Company 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/30697/000003069726000009/wen-20251228.htm",
+            "level": "official",
+            "date": "2026-02-23",
+            "quote": "The Company has a 50% share in a partnership in a Canadian restaurant real estate joint venture (\"TimWen\") with a subsidiary of Restaurant Brands International Inc., a quick-service restaurant company that owns the Tim Hortons ® brand"
+          }
+        }
+      ]
     }
   ],
   "far": [],
