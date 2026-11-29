@@ -1,5 +1,5 @@
 "use client";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /** The final pay button's wording after the lawyer's review (owner pack, Nov 17, section 3), for RESOLUTE and PRO alike. */
 export const AGREE_LABEL = { ja: "利用規約に同意して申し込む", en: "Agree to the Terms and buy" } as const;
@@ -37,15 +37,13 @@ export function CheckoutLines({ lines, className }: { lines: readonly string[]; 
   return <div className={className} data-checkout-lines="">{lines.map(line => <p key={line} style={className ? undefined : lineStyle}>{line}</p>)}</div>;
 }
 
-/** 「利用規約に同意して申し込む」. 「利用規約」 opens the full terms in a new tab without pressing the button; the button's
- * accessible name is the whole sentence. The terms are also linked in each checkout's footer, for keyboards and screen readers. */
+/** 「利用規約に同意して申し込む」: plain words on the button (owner, Nov 29: no underlined link inside a button). The terms are
+ * linked in the consent line right above every purchase button, and in each checkout's footer. */
 export default function AgreeButton({ en, className, disabled, onClick, busy, busyLabel }: {
   en: boolean; className?: string; disabled?: boolean; onClick: () => void; busy?: boolean; busyLabel?: ReactNode;
 }) {
-  const href = termsHref(en);
-  const openTerms = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); window.open(href, "_blank", "noopener"); };
-  const terms = <span role="link" data-href={href} onClick={openTerms} style={{ textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>{en ? "Terms" : "利用規約"}</span>;
-  return <button type="button" className={className} disabled={disabled} onClick={onClick} aria-label={busy && typeof busyLabel === "string" ? busyLabel : en ? AGREE_LABEL.en : AGREE_LABEL.ja}>
-    {busy && busyLabel ? busyLabel : en ? <>Agree to the {terms} and buy</> : <>{terms}に同意して申し込む</>}
+  const label = en ? AGREE_LABEL.en : AGREE_LABEL.ja;
+  return <button type="button" className={className} disabled={disabled} onClick={onClick} aria-label={busy && typeof busyLabel === "string" ? busyLabel : label}>
+    {busy && busyLabel ? busyLabel : label}
   </button>;
 }

@@ -1,193 +1,157 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
-import { billingRequest, billingReturn, billingSummary, sandboxApproval, verifyBillingReturn, type BillingSummary } from "@/lib/membership/billing-client";
+import { billingRequest, billingReturn, billingSummary, verifyBillingReturn } from "@/lib/membership/billing-client";
+import { rememberOffer } from "../../pro-offer-card";
+import { UpgradeSheet } from "../account-sheets";
+import { getJson, readContract, type Contract } from "../account-data";
+import { LIST_PRICE, billingState, dayLabel, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract, untilLabel,
+  type BillingMode, type Currency, type Period, type PreviewKind } from "./billing-data";
+import a from "../account.module.css";
 import styles from "./styles.module.css";
-import { formatDisplay, zoneLabel } from "@/lib/research/display-time";
-import AgreeButton, { CheckoutLines, PRO_CHECKOUT_LINE } from "../../../legal/agree-button";
-import { ConsentCheck, ConsentError, consentControls } from "../../../legal/consent-check";
-import { NO_CONSENT, type ConsentState } from "@/lib/legal/consent";
 
-const messages: Record<string, [string, string]> = {
-  "identity-loading": ["ログイン状態を確認しています。", "Checking your sign-in status."],
-  "billing-disabled": ["テスト購入の受付は停止中です。", "Test checkout is currently closed."],
-  "sign-in": ["ログインし直してから再確認してください。", "Sign in again, then retry."],
-  "owner-only": ["この画面は運営者専用です。", "This page is for the owner only."],
-  "existing-subscription": ["手続き中の契約があります。同じ通貨で再開してください。", "A subscription is already pending. Resume in the same currency."],
-  "reconciliation-required": ["再作成せず、契約の確認が必要です。", "The existing subscription needs review before retrying."],
-  "settlement-review-required": ["支払いを確認できませんでした。運営側での確認が必要です。", "The payment needs manual review."],
-  "subscription-not-cancellable": ["この状態では解約できません。契約状況を再確認してください。", "This subscription cannot be cancelled in its current state. Refresh its status."],
-};
-export default function BillingScreen({mode="sandbox", preview=false}: {mode?: "sandbox" | "live"; preview?: boolean} = {}) {
+export type BillingPreview = { kind: PreviewKind; period: Period; currency: Currency };
+type View = { state: "loading" } | { state: "error" } | { state: "ok"; contract: Contract };
+
+/** The PRO features named on the no-contract card (owner pack, Nov 29): two columns, six names. */
+const FEATURES: [string, string][] = [["RIZEL'S DESK", "RIZEL'S DESK"], ["トレジャーハント", "Treasure Hunt"], ["クジラの足あと", "Whale Tracks"],
+  ["テーマランキング", "Theme Ranking"], ["リアルタイム監視", "Live monitoring"], ["銘柄比較", "Stock Comparison"]];
+/** The crown on a gold rounded square: the same crown as the account page's PRO MEMBER badge. */
+const crown = <span className={styles.crown} aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2a1f05" strokeWidth="1.8" strokeLinejoin="round"><path d="M3.5 8l4.5 4 4-7 4 7 4.5-4-1.8 10H5.3z" /></svg></span>;
+
+/**
+ * The PRO plan page (owner pack, Nov 29): 1 active, 2 renewal stopped (PRO until the end of the paid period), 3 no contract.
+ * Nothing is bought here: a new subscription starts from the PRO card on the account page. A member who comes back from PayPal
+ * (?billing=…) is still checked automatically, and an interrupted checkout is resumed from that card with the same currency and period.
+ */
+export default function BillingScreen({ mode = "sandbox", preview = null }: { mode?: BillingMode; preview?: BillingPreview | null } = {}) {
   const [lang, setLang] = useResearchLanguage(), ja = lang === "ja";
-  const refreshIdentity = useIdentityRefresh();
-  const [ready, setReady] = useState(false);
-  const [summary, setSummary] = useState<BillingSummary | null>(null);
-  const [currency, setCurrency] = useState<"JPY" | "USD">("JPY");
-  // The consent line right above the button (lawyer review, Nov 24): the button stays pressable; without the tick it shows the red line.
-  const [consentState, setConsentState] = useState<ConsentState>(NO_CONSENT);
-  const consent = consentControls(consentState, setConsentState);
-  const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [salesReady,setSalesReady]=useState(mode === "sandbox");
-  const [period, setPeriod] = useState<"month" | "year">("year");
-  const locked = useRef(false);
-  const lifetime = useRef<AbortController | null>(null);
-  const automaticCheck = useRef<string | null>(null);
   const t = (jp: string, en: string) => ja ? jp : en;
-  const load=useCallback(async (signal?: AbortSignal) => {
-    const configuration = await billingRequest("readiness", undefined, signal, mode);
-    if (signal?.aborted) return;
-    const enabled = configuration.environment === mode && configuration.enabled === true && configuration.configurationReady === true;
-    setReady(enabled);
-    setSalesReady(enabled && (mode === "sandbox" || configuration.salesEnabled === true));
-    if (!enabled) { setSummary(null); setError("billing-disabled"); return; }
-    const next = billingSummary(await billingRequest("status", undefined, signal, mode), mode);
-    if (signal?.aborted) return;
-    setSummary(next);
-    setError("");
-    if (next.subscription) { setCurrency(next.subscription.currency); setPeriod(next.subscription.period === "year" ? "year" : "month"); }
-    return next;
-  }, [mode]);
+  const refreshIdentity = useIdentityRefresh();
+  const [view, setView] = useState<View>(() => preview ? { state: "ok", contract: sampleContract(preview.kind, preview.period, preview.currency) } : { state: "loading" });
+  const [notice, setNotice] = useState("");
+  const [resume, setResume] = useState<{ currency: Currency; period: Period } | null>(null);
+  const [salesOpen, setSalesOpen] = useState(mode === "sandbox");
+  const [restart, setRestart] = useState(false);
+  const automaticCheck = useRef<string | null>(null);
+
+  // Live: the account contract (the same read the account page uses). Sandbox: the same projection from the Sandbox service.
+  const fetchContract = useCallback(async (signal?: AbortSignal) => readContract(mode === "live"
+    ? await getJson("/api/research/account/contract", signal) : await billingRequest("account", undefined, signal, mode)), [mode]);
+  const load = useCallback((signal?: AbortSignal) => fetchContract(signal).then(
+    contract => { if (!signal?.aborted) setView({ state: "ok", contract }); },
+    () => { if (!signal?.aborted) setView({ state: "error" }); }), [fetchContract]);
+  const reload = useCallback(() => { setView({ state: "loading" }); void load(); }, [load]);
+
   useEffect(() => {
-    if (preview) { setReady(true); setSalesReady(true); setSummary({ environment: "live", plan: "free", proExpiresAt: null, subscription: null } as BillingSummary); setBusy(false); return; }
-    const controller = new AbortController(); lifetime.current = controller;
+    if (preview) return; // the display check never calls the billing service
+    const controller = new AbortController(), signal = controller.signal;
     const returned = billingReturn(window.location.search);
-    if (returned.id && automaticCheck.current !== returned.id) setNotice(returned.cancelled ? "returned-cancelled" : "returned");
-    // Callback values never grant access or trigger a new purchase.
-    setBusy(true);
-    refreshIdentity().then(() => load(controller.signal)).then(async current => {
-      if (!current || controller.signal.aborted || !returned.id || returned.cancelled ||
-          returned.id !== current.subscription?.id) return;
-      if (current.plan === "pro" || current.reviewRequired) {
-        setNotice(current.reviewRequired ? "review" : "verified"); return;
-      }
-      if (automaticCheck.current === returned.id) { setNotice("pending"); return; }
+    const contract = load(signal);
+    billingRequest("readiness", undefined, signal, mode).then(r => { if (!signal.aborted) setSalesOpen(r.enabled === true && (mode === "sandbox" || r.salesEnabled === true)); }).catch(() => {});
+    (async () => {
+      if (returned.id && returned.cancelled) setNotice("returned-cancelled");
+      // The checkout state: an interrupted checkout (resumed from the PRO card) and the automatic check after PayPal.
+      try { await refreshIdentity(); } catch { /* the reads below use the session cookie */ }
+      const current = billingSummary(await billingRequest("status", undefined, signal, mode), mode);
+      if (signal.aborted) return;
+      const sub = current.subscription;
+      if (sub && ["creating", "approval_pending"].includes(sub.state)) setResume({ currency: sub.currency, period: sub.period === "year" ? "year" : "month" });
+      if (!returned.id || returned.cancelled || returned.id !== sub?.id) return;
+      if (current.plan === "pro" || current.reviewRequired) { setNotice(current.reviewRequired ? "review" : "verified"); return; }
+      if (automaticCheck.current === returned.id) return;
       automaticCheck.current = returned.id;
       setNotice("checking-payment");
-      const result = await verifyBillingReturn(returned, current, controller.signal);
-      if (!controller.signal.aborted) {
-        if (result) { setSummary(result.summary); setNotice(result.notice); }
-        else setNotice("pending");
-      }
-    })
-      .catch(e => { if (!controller.signal.aborted) { setNotice(""); setReady(false); setSummary(null); setError(e instanceof Error ? e.message : "billing-unavailable"); } })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+      const result = await verifyBillingReturn(returned, current, signal);
+      if (signal.aborted) return;
+      setNotice(result ? result.notice : "pending");
+      if (result?.summary.subscription && !["creating", "approval_pending"].includes(result.summary.subscription.state)) setResume(null);
+      await contract; await load(signal); // show what the check found
+    })().catch(() => { if (!signal.aborted && returned.id && !returned.cancelled) setNotice("pending"); });
     return () => controller.abort();
-  }, [refreshIdentity, load, preview]);
-  async function act(action: "refresh" | "create" | "reconcile" | "cancel") {
-    if (locked.current) return;
-    const consentAt = action === "create" && !preview ? consent.require() : null;
-    if (action === "create" && !preview && !consentAt) return;
-    locked.current = true; setBusy(true); setError("");
-    // Notices describe one attempt; a refresh must not retain an earlier
-    // pending/success message beside the newly loaded durable contract state.
-    setNotice("");
-    const signal = lifetime.current?.signal;
-    try {
-      await refreshIdentity(true);
-      if (signal?.aborted) return;
-      if (action === "create") {
-        if (preview) return; // the review screen never starts a payment
-        if (!consentAt || !ready || !salesReady) throw Error("billing-disabled");
-        const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, signal, mode);
-        if (signal?.aborted) return;
-        if (result.approvalUrl) { window.location.assign(sandboxApproval(result.approvalUrl, mode)); return; }
-        setNotice("check-payment");
-      } else if (action === "reconcile" || action === "cancel") {
-        if (!summary?.subscription || (action === "cancel" && confirmCancel !== summary.subscription.id)) return;
-        const result = await billingRequest(action, { id: summary.subscription.id }, signal, mode);
-        if (signal?.aborted) return;
-        setNotice(action === "cancel" ? "cancelled" : result.status === "verified" ? "verified" : result.status === "review-required" ? "review" : "pending");
-        setConfirmCancel(null);
-      }
-      await load(signal);
-    } catch (e) {
-      if (!signal?.aborted) {
-        // A failed payment check can still have refreshed the contract state.
-        // Read it once without retrying the mutation or retaining stale approval.
-        setNotice(""); setError(e instanceof Error ? e.message : "billing-unavailable"); setReady(false); setSummary(null);
-        if (action === "reconcile" || action === "cancel") {
-          try {
-            const current = billingSummary(await billingRequest("status", undefined, signal, mode), mode);
-            if (!signal?.aborted) {
-              setSummary(current);
-              const interrupted = e instanceof Error &&
-                (e.message === "billing-unavailable" || ["TypeError", "TimeoutError"].includes(e.name));
-              if (interrupted && current.subscription?.id === summary?.subscription?.id) {
-                if (action === "reconcile" && current.plan === "pro" && !current.reviewRequired) {
-                  setError(""); setNotice("access-confirmed");
-                } else if (action === "cancel" && current.subscription?.state === "cancelled") {
-                  setError(""); setNotice("cancelled"); setConfirmCancel(null);
-                }
-              }
-            }
-          } catch { /* Keep the original error and no stale subscription state. */ }
-        }
-      }
-    } finally { locked.current = false; if (!signal?.aborted) setBusy(false); }
-  }
-  const sub = summary?.subscription;
-  const open = sub && !["cancelled", "expired"].includes(sub.state);
-  const resumable = !open || ["creating", "approval_pending"].includes(sub.state);
-  const errorText = mode === "live" && error === "billing-disabled" ? t("決済サービスは現在ご利用いただけません。", "Billing is currently unavailable.") : messages[error]?.[ja ? 0 : 1] ?? t("通信を確認できませんでした。新しい契約を作らず、再確認してください。", "Could not confirm the result. Refresh before starting another subscription.");
+  }, [refreshIdentity, load, mode, preview]);
+
   const notices: Record<string, string> = {
-    returned: t("PayPalから戻りました。下の「支払いを確認」で結果を確認してください。", "You returned from PayPal. Use Verify payment below to check the result."),
-    "returned-cancelled": t("PayPalでの承認を中断しました。契約の解約完了を意味するものではありません。", "PayPal approval was interrupted. This does not confirm subscription cancellation."),
-    "check-payment": t("契約が見つかりました。支払いを確認してください。", "A subscription was found. Verify its payment."),
+    "returned-cancelled": t("PayPalでのお手続きを中断しました。お支払いは行われていません。", "You left PayPal before finishing. Nothing was charged."),
     "checking-payment": t("お支払いを確認しています。", "Checking your payment."),
-    verified: t("支払いの照合が完了しました。利用状態は下に表示しています。", "Payment reconciliation finished. Access status is shown below."),
-    "access-confirmed": t("保存済みのPRO利用状態を確認しました。利用期限は下に表示しています。", "Your saved PRO access is confirmed. Its expiry is shown below."),
-    cancelled: t("自動更新を停止しました。確認済みの支払期間は保持されます。", "Automatic renewal stopped. Verified paid access is retained."),
-    pending: t("支払いはまだ確認できていません。時間をおいて再確認してください。", "Payment has not been verified yet. Check again shortly."),
-    review: t("この支払いには運営側での確認が必要です。", "This payment needs manual review."),
+    verified: t("お支払いを確認しました。", "Your payment is confirmed."),
+    pending: t("お支払いはまだ確認できていません。しばらくしてから、もう一度開いてください。", "Your payment is not confirmed yet. Open this page again in a little while."),
+    review: t("このお支払いは運営側での確認が必要です。", "This payment needs a manual review."),
   };
-  const states: Record<string, string> = {
-    creating: t("手続きを準備中", "Preparing checkout"), approval_pending: t("PayPalでの承認待ち", "Awaiting PayPal approval"),
-    active: t("契約中", "Active subscription"), suspended: t("契約停止中", "Suspended"), cancelled: t("自動更新停止済み", "Renewal cancelled"), expired: t("契約終了", "Expired"),
-  };
-  return <ResearchToolShell showTools={false} lang={lang} setLang={setLang} eyebrow="PRO MEMBERSHIP" title={mode === "live" ? t("PROのお申し込み・契約管理", "PRO subscription") : t("PRO テスト購入", "PRO test checkout")} description="">
-    <section className={styles.card} aria-busy={busy}>
-      <h2>{mode === "live" ? "Tech Phase PRO" : "PayPal Sandbox"}</h2>
-      <p>{mode === "live" ? t("月額2,980円(20ドル)または年額29,800円(200ドル)で自動更新されます。PayPalで承認する前に、通貨・期間・金額をご確認ください。", "Renews automatically at JPY 2,980 or USD 20 per month, or JPY 29,800 or USD 200 per year. Check the currency, period and amount before approving on PayPal.") : t("運営者専用のテストです。実際の請求や本番のPRO会員状態への変更はありません。PayPalのSandbox購入者アカウントを使用してください。", "Owner-only test. No real charge or production PRO membership change. Use a PayPal Sandbox buyer account.")}</p>
-      {preview && <p role="status" style={{ border: "1px dashed currentColor", padding: "8px 10px", borderRadius: 8 }}>{t("確認用の表示です（購入はできません）", "Review screen only (purchases are not possible here).")}</p>}
-      {notice && !(notice === "verified" && summary?.reviewRequired) && <p role="status">{notices[notice]}</p>}
-      {error && <p role={error === "identity-loading" ? "status" : "alert"}>{errorText}</p>}
-      {summary && <div>
-        {summary.reviewRequired && <p role="status">{t("この契約のお支払いは運営側での確認が必要です。", "Payment for this subscription needs review.")}</p>}
-        <p>{t("契約状況：", "Subscription: ")}{sub ? states[sub.state] : t("契約なし", "None")}</p>
-        <p>{mode === "live" ? t("ご利用プラン：", "Your plan: ") : t("テスト環境の利用状態：", "Sandbox access: ")}{summary.plan.toUpperCase()}</p>
-        {summary.proExpiresAt && <p>{t("確認済みの利用期限：", "Verified access until: ")}<time dateTime={summary.proExpiresAt}>{formatDisplay(summary.proExpiresAt, ja ? "ja" : "en", { dateStyle: "medium", timeStyle: "short" })} {zoneLabel(ja ? "ja" : "en")}</time></p>}
-      </div>}
-      <button type="button" disabled={busy || preview} onClick={() => void act("refresh")}>{busy ? t("確認中…", "Checking…") : t("契約状況を再確認", "Refresh subscription")}</button>
-      {ready && !salesReady && <p role="status">{t("新規お申し込みの受付は停止中です。契約の確認と自動更新の停止は引き続き行えます。", "New subscriptions are closed. You can still manage your subscription and stop renewal.")}</p>}
-      {ready && salesReady && summary && resumable && <fieldset disabled={busy}>
-        <legend>{t("プラン", "Plan")}</legend>
-        <label>{t("期間", "Period")}<select value={period} disabled={Boolean(open)} onChange={e => { setPeriod(e.target.value as "month" | "year"); consent.set(false); }}><option value="year">{t("年額", "Yearly")}</option><option value="month">{t("月額", "Monthly")}</option></select></label>
-        <label>{t("通貨", "Currency")}<select value={currency} disabled={Boolean(open)} onChange={e => { setCurrency(e.target.value as "JPY" | "USD"); consent.set(false); }}><option value="JPY">JPY {period === "year" ? "29,800" : "2,980"} / {period === "year" ? t("年", "year") : t("月", "month")}</option><option value="USD">USD {period === "year" ? "200" : "20"} / {period === "year" ? t("年", "year") : t("月", "month")}</option></select></label>
-        {mode === "live" && !open ? <>
-          <CheckoutLines lines={[ja ? PRO_CHECKOUT_LINE.ja : PRO_CHECKOUT_LINE.en]} />
-          <ConsentCheck en={!ja} consent={consent} />
-          <AgreeButton en={!ja} disabled={busy || preview} onClick={() => void act("create")} />
-          <ConsentError en={!ja} consent={consent} />
-        </> : <>
-          <ConsentCheck en={!ja} consent={consent} />
-          <button type="button" disabled={busy || preview} onClick={() => void act("create")}>{open ? t("PayPalで手続きを再開", "Resume on PayPal") : t("PayPalでテスト購入", "Test checkout with PayPal")}</button>
-          <ConsentError en={!ja} consent={consent} />
-        </>}
-      </fieldset>}
-      {ready && sub && sub.state !== "creating" && <button type="button" disabled={busy} onClick={() => void act("reconcile")}>{t("支払いを確認", "Verify payment")}</button>}
-      {ready && sub && ["active", "suspended"].includes(sub.state) && <fieldset disabled={busy}>
-        <legend>{t("自動更新を停止", "Turn off auto-renewal")}</legend>
-        <label className={styles.check}><input type="checkbox" checked={confirmCancel === sub.id} onChange={e => setConfirmCancel(e.target.checked ? sub.id : null)} />{t("次回以降の自動更新を停止します。", "Stop future automatic renewals.")}</label>
-        <button type="button" disabled={confirmCancel !== sub.id || busy} onClick={() => void act("cancel")}>{mode === "live" ? t("自動更新を停止する", "Turn off auto-renewal") : t("テスト契約を解約", "Cancel test subscription")}</button>
-      </fieldset>}
-      <Link href="/research/account">{t("マイアカウントへ戻る", "Back to my account")}</Link>
+
+  const contract = view.state === "ok" ? view.contract : null;
+  const state = contract ? billingState(contract) : null;
+  const perUnit = (period: Period | null) => period === "year" ? t("/ 年", "/ year") : period === "month" ? t("/ 月", "/ month") : "";
+  const head = (tag?: ReactNode) => <div className={styles.head}>{crown}<p className={styles.name}>Tech Phase <b>PRO</b></p>{tag}</div>;
+  const box = (label: string, value: string) => <div className={styles.box}><span>{label}</span><b>{value}</b></div>;
+
+  const history = contract && <>
+    <h2 className={styles.label}>{t("支払いの履歴", "Payment history")}</h2>
+    {contract.payments === null ? <p className={styles.empty} role="status">{t("支払いの履歴を確認できませんでした。", "Could not load your payment history.")}</p>
+      : contract.payments.length === 0 ? <p className={styles.empty}>{t("まだ支払いはありません", "No payments yet")}</p>
+      : <ul className={styles.history}>{contract.payments.map((p, i) => <li key={`${p.paidAt}-${i}`}>
+          <time dateTime={p.paidAt}>{historyDate(p.paidAt, ja)}</time><b>{paymentPlan(p, ja)}</b>
+          <span className={p.status === "paid" ? styles.paid : styles.adverse}>{money(p.amount, p.currency)} {paymentStatus(p, ja)}</span></li>)}</ul>}
+  </>;
+
+  let body: ReactNode;
+  if (view.state === "loading") body = <div className={a.skel} style={{ marginTop: 20, height: 420 }} aria-busy="true" aria-label={t("契約を確認しています", "Checking your plan")} />;
+  else if (view.state === "error" || state?.kind === "unknown") body = <section className={`${a.cd} ${styles.card}`}>
+    {head()}
+    <p className={styles.problem} role="alert">{t("契約の状態を確認できませんでした。時間をおいて、もう一度お試しください。", "Could not check your plan. Please try again shortly.")}</p>
+    {!preview && <button type="button" className={`${a.btn} ${a.gbtO} ${a.btnS}`} style={{ marginTop: 14 }} onClick={reload}>{t("もう一度確認する", "Check again")}</button>}
+  </section>;
+  else if (state?.kind === "active") body = <>
+    <section className={`${a.cd} ${a.cdGold} ${styles.card}`}>
+      {head(<span className={`${a.pt} ${a.ptOn} ${styles.tag}`}>{t("契約中", "Active")}</span>)}
+      <p className={styles.price}><b>{money(state.amount, state.currency)}</b><span>{perUnit(state.period)}{t("・自動更新", " · auto-renews")}</span></p>
+      <div className={styles.pair} data-pair="">{box(t("次回の請求", "Next charge"), dayLabel(state.nextBillingAt, ja))}{state.startedAt && box(t("開始日", "Started"), dayLabel(state.startedAt, ja))}</div>
     </section>
+    <h2 className={styles.label}>{t("支払い方法", "Payment method")}</h2>
+    <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract!.paymentMethod, ja)}</span>
+      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")}</a></div>
+    {history}
+    {/* 「年額に切り替える（2か月分お得）」 is left out: the billing service cannot change the plan of a running subscription yet. */}
+    <Link className={styles.cancel} href="/research/account/cancel" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("解約する", "Cancel")}</Link>
+  </>;
+  else if (state?.kind === "stopped") body = <>
+    <section className={`${a.cd} ${a.cdGold} ${styles.card} ${styles.dim}`}>
+      {head(<span className={`${a.pt} ${styles.tag} ${styles.untilTag}`}>{untilLabel(state.accessExpiresAt, ja)}</span>)}
+      <p className={styles.price}><b>{money(state.amount, state.currency)}</b><span>{perUnit(state.period)}{t("・自動更新は止まっています", " · Auto-renew is off")}</span></p>
+      <div className={styles.pair} data-pair="">{box(t("PROを使える期限", "PRO until"), dayLabel(state.accessExpiresAt, ja))}{box(t("次回の請求", "Next charge"), t("なし", "None"))}</div>
+      <p className={styles.oneLine} data-one-line="">{t("期限を過ぎるとFREEに戻ります。", "Your plan returns to FREE after this date.")}</p>
+    </section>
+    {history}
+    <button type="button" className={`${a.btn} ${a.gbt} ${styles.cta}`} onClick={() => { if (!preview) setRestart(true); }}>{t("もう一度PROに申し込む", "Restart PRO")}</button>
+  </>;
+  else if (state?.kind === "none") {
+    const currency: Currency = state.currency ?? (ja ? "JPY" : "USD");
+    body = <>
+      <section className={`${a.cd} ${a.cdGold} ${styles.card}`}>
+        {head()}
+        <p className={styles.price}><b>{money(LIST_PRICE[currency].month, currency)}</b><span>{perUnit("month")}</span>
+          <span className={styles.or}>{t("または", "or")} {money(LIST_PRICE[currency].year, currency)} {perUnit("year")}</span></p>
+        <ul className={styles.features}>{FEATURES.map(([jp, en]) => <li key={en}>{ja ? jp : en}</li>)}</ul>
+      </section>
+      <Link className={`${a.btn} ${a.gbt} ${styles.cta}`} href="/research/account" prefetch={false}
+        onClick={e => { if (preview) { e.preventDefault(); return; } if (resume) rememberOffer(resume.currency, resume.period); }}>{t("PROの内容を見る", "See what PRO includes")}</Link>
+      {history}
+    </>;
+  }
+
+  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={t("PROの契約", "Your PRO plan")} description="">
+    <div className={`${a.page} ${styles.wrap}`}>
+      <div className={`${a.kick} ${a.kickGold}`}>PRO MEMBERSHIP</div>
+      <h1 className={a.h1}>{t("PROの契約", "Your PRO plan")}</h1>
+      {mode === "sandbox" && !preview && <p className={a.previewBar}>{t("PayPal Sandboxのテスト環境です。実際の請求や本番のPRO会員状態への変更はありません。", "PayPal Sandbox test environment. No real charge and no change to production PRO membership.")}</p>}
+      {preview && <p className={a.previewBar} role="status">{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や支払いには反映されません。", "Previewing the view. Amounts and dates are samples. Nothing here changes a real plan or payment.")}</p>}
+      {notice && <p className={styles.notice} role="status">{notices[notice]}</p>}
+      {body}
+      <Link className={styles.back} href="/research/account" prefetch={false}>← {t("マイアカウントへ戻る", "Back to my account")}</Link>
+      {restart && state?.kind === "stopped" && <UpgradeSheet ja={ja} mode={mode} blocked={!salesOpen} refresh={refreshIdentity} onClose={() => setRestart(false)} currency={state.currency} period={state.period ?? "month"} />}
+    </div>
   </ResearchToolShell>;
 }

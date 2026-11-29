@@ -107,6 +107,11 @@ test('Live checkout isolates two members through duplicate webhooks and refund',
     assert.equal((await liveMembership(env,owner,(url,options)=>backend(new Request(url,options)))).plan,'pro');
     await db.exec('SET ROLE tech_phase_billing_live_writer');
     assert.equal((await store.entitlement(owner)).plan,'pro');
+    // The PRO plan page's history: each member sees only their own payments, a refund stays listed and says so (read-only role).
+    const own=await store.payments(owner),theirs=await store.payments(member);
+    assert.ok(own.length>=1&&own.every(p=>p.currency==='JPY'&&p.minor===2980&&p.adverse===null&&Number.isFinite(Date.parse(p.paidAt))));
+    assert.ok(theirs.length>=1&&theirs.every(p=>p.currency==='USD'));assert.equal(theirs[0].adverse,'REFUNDED');
+    assert.deepEqual(await store.payments('user_NotEnrolled'),[]);await assert.rejects(store.payments(owner,13),/INVALID_INPUT/);
     await assert.rejects(db.exec('DELETE FROM tech_phase_billing_live.payments'),/permission denied/);
     await db.exec('RESET ROLE');
   }finally{await db.close();}

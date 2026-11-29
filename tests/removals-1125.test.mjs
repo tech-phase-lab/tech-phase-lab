@@ -98,7 +98,7 @@ test("PRO card with only a link: the consent tick sits right above it and the ti
 });
 
 test("every PRO / RESOLUTE purchase button has the consent tick right above it", () => {
-  for (const path of ["app/research/pro-offer-card.tsx", "app/research/account/account-sheets.tsx", "app/research/account/billing/screen.tsx",
+  for (const path of ["app/research/pro-offer-card.tsx", "app/research/account/account-sheets.tsx",
     "app/resolute/checkout/screen.tsx", "app/resolute/checkout/live-screen.tsx", "app/resolute/lp/buy-button.tsx"]) {
     const source = read(path);
     const ticks = (source.match(/<ConsentCheck /g) ?? []).length, errors = (source.match(/<ConsentError /g) ?? []).length;

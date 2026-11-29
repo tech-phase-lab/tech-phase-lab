@@ -1,14 +1,38 @@
 import {assertSubscription, amountMinor, localPeriod} from './settlement.mjs';
+import {periodOfMinor} from './paypal.mjs';
 const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
-export const unknownContract = () => ({accessPlan:null,verification:'unavailable',status:null,autoRenew:null,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,unavailableFields:['status','amount','nextBillingAt','accessExpiresAt']});
+export const unknownContract = () => ({accessPlan:null,verification:'unavailable',status:null,autoRenew:null,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments:null,unavailableFields:['status','amount','nextBillingAt','accessExpiresAt']});
+const major = (currency, minor) => currency === 'JPY' ? String(minor) : currency === 'USD' ? (minor / 100).toFixed(2) : null;
+const periodOf = (currency, minor) => { try { return periodOfMinor(currency, minor); } catch { return null; } };
+const STATUS = {REFUNDED:'refunded',REVERSED:'reversed',DISPUTED:'disputed'};
+/** The recorded payments (newest first, at most 12), or null when they could not be read. Never fails the contract. */
+async function paymentHistory(store, userId) {
+ if (typeof store.payments !== 'function') return null;
+ try {
+  const rows = await store.payments(userId, 12);
+  return rows.flatMap(row => {
+   const amount = major(row.currency, row.minor), paidAt = date(row.paidAt);
+   return amount && paidAt && Number.isInteger(row.minor) && row.minor > 0
+    ? [{paidAt,amount,currency:row.currency,period:periodOf(row.currency,row.minor),status:STATUS[row.adverse] ?? 'paid'}] : [];
+  });
+ } catch { return null; }
+}
+/** The card PayPal reports for this subscription, only when PayPal returns it (a PayPal-balance or bank payment has none). */
+function paymentMethod(remote) {
+ const card = remote?.subscriber?.payment_source?.card;
+ const brand = typeof card?.brand === 'string' && /^[A-Z][A-Z_]{1,24}$/.test(card.brand) ? card.brand : null;
+ const last4 = typeof card?.last_digits === 'string' && /^\d{4}$/.test(card.last_digits) ? card.last_digits : null;
+ return {provider:'paypal',brand:last4 ? brand : null,last4};
+}
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
 export async function accountContract({store,paypal,plans}, userId) {
  const summary=await store.summary(userId);
- if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,unavailableFields:[]};
+ const payments=await paymentHistory(store,userId);
+ if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
  const local=await store.get(userId,summary.subscription.id);
- if(!local?.paypal_id)return {...unknownContract(),verification:'pending',reason:'approval-pending'};
+ if(!local?.paypal_id)return {...unknownContract(),payments,verification:'pending',reason:'approval-pending'};
  let remote;
- try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return unknownContract();}
+ try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}
  const active=remote.status==='ACTIVE', stopped=remote.status==='CANCELLED', expired=remote.status==='EXPIRED';
  // Suspended/pending/review states must never masquerade as "no contract".
  const status=summary.reviewRequired ? null : active ? 'active' : stopped ? 'renewal-stopped' : expired ? 'none' : null;
@@ -22,6 +46,7 @@ export async function accountContract({store,paypal,plans}, userId) {
  // Billing period of this contract ('month' | 'year'), from its stored price; the amount above is per period.
  return {accessPlan:summary.plan,verification:status ? 'verified':'unavailable',status,autoRenew:active ? true : stopped||expired ? false:null,
   amount,currency:local.currency,period:localPeriod(local),nextBillingAt,accessExpiresAt,
+  startedAt:date(remote.start_time),paymentMethod:active||stopped ? paymentMethod(remote) : null,payments,
   unavailableFields:[...(!status?['status']:[]),...(amount===null?['amount']:[]),...(active&&!nextBillingAt?['nextBillingAt']:[]),...(!accessExpiresAt&&status!=='none'?['accessExpiresAt']:[])],
   reason:summary.reviewRequired?'review-required':status?null:'provider-state-unconfirmed'};
 }
