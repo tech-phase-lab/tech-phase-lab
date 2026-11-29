@@ -46,13 +46,13 @@ test("the disclaimer is small and faint everywhere, and the sentence itself is u
 test("the alert APIs start the membership check (and FREE's second monitor read) alongside their main read", () => {
   const news = read("../app/api/research/news/route.ts");
   const fullAt = news.indexOf("const fullAccess = viewerHasFullNews();");
-  assert.ok(fullAt > 0 && fullAt < news.indexOf("await fetch(url"), "news: membership starts before the monitor read");
-  assert.match(news, /fullAccess\.then\(full => full \? null : readMonitor\("company-wire", 400_000, 2_500\)\.then\(raw => parseCompanyWire\(raw\)\.items\)\.catch\(\(\) => null\)\)/);
+  assert.ok(fullAt > 0 && fullAt < news.indexOf('await readMonitorFeed("news"'), "news: membership starts before the monitor read");
+  assert.match(news, /fullAccess\.then\(full => full \? null : readMonitorFeed\("company-wire", 400_000, 2_500\)\.then\(raw => wireOf\(raw as object\)\)\.catch\(\(\) => null\)\)/);
   assert.match(news, /const full = await fullAccess;/);
   const wire = read("../app/api/research/company-wire/route.ts");
   const wireAt = wire.indexOf("const fullAccess = viewerHasFullNews();");
-  assert.ok(wireAt > 0 && wireAt < wire.indexOf("await fetch(url"), "wire: membership starts before the monitor read");
-  assert.match(wire, /fullAccess\.then\(full => full \? null : readMonitor\("news", 500_000, 5_000\)\.then\(raw => \(\{ feed: buildPublicNews\(raw\) \}\)\)\.catch\(\(\) => null\)\)/);
+  assert.ok(wireAt > 0 && wireAt < wire.indexOf('await readMonitorFeed("company-wire"'), "wire: membership starts before the monitor read");
+  assert.match(wire, /fullAccess\.then\(full => full \? null : readMonitorFeed\("news", 500_000, 5_000\)\.then\(raw => \(\{ feed: feedOf\(raw as object\) \}\)\)\.catch\(\(\) => null\)\)/);
   // FREE without the news feed still sends nothing rather than everything.
   assert.match(wire, /if \(!read\) throw new Error\("News unavailable"\);/);
 });
