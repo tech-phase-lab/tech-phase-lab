@@ -102,11 +102,14 @@ export async function loadThemeReturns(group: GroupFilter): Promise<GroupReturns
   return { stocks: [...byTicker.values()], asOf: done.map(item => item.asOf).sort().at(-1)!, fetchedAt: Math.min(...done.map(item => item.fetchedAt)) };
 }
 
-type OneReturns = { stock: StockReturns; asOf: string };
+/** `bars`: the newest daily closes with their dates (newest first), so the 銘柄手帳 can measure its own Monday-to-Friday week. */
+type OneReturns = { stock: StockReturns; asOf: string; bars: { date: string; close: number }[] };
+const WEEK_BARS = 12; // the same as lib/research/watchlist-week.ts (kept literal: this file is loaded alone in tests)
 const readMany = async (tickers: string[]): Promise<Map<string, OneReturns>> => {
   const key = process.env.TWELVE_DATA_API_KEY;
   if (!key) throw new Error("not-configured");
-  return new Map((await fetchChunk(tickers, key)).map(item => [item.ticker, { stock: stockReturns(item), asOf: item.asOf }]));
+  return new Map((await fetchChunk(tickers, key)).map(item => [item.ticker, { stock: stockReturns(item), asOf: item.asOf,
+    bars: (item.dates ?? []).slice(0, WEEK_BARS).map((date, index) => ({ date, close: item.closes[index] })) }]));
 };
 // Only tickers that missed the cache reach this; the ones that miss together go out as one request.
 const fetchReturns = createBatcher<OneReturns>(readMany, CHUNK);
@@ -114,12 +117,13 @@ const fetchReturns = createBatcher<OneReturns>(readMany, CHUNK);
  * market is open, an hour once it is closed (the daily closes do not change), so a quiet weekend does not keep spending credits and a busy
  * minute does not make the 銘柄手帳 wait (owner, Nov 14: about 30 seconds). */
 const oneReturns = (ticker: string) =>
-  unstable_cache(async (): Promise<OneReturns | null> => fetchReturns(ticker), ["watchlist-week-returns-v2", ticker], { revalidate: usMarketOpen() ? 600 : 3600 })();
+  unstable_cache(async (): Promise<OneReturns | null> => fetchReturns(ticker), ["watchlist-week-returns-v3", ticker], { revalidate: usMarketOpen() ? 600 : 3600 })();
 
 /** The same ten-minute cache for an arbitrary list of tickers (the 銘柄手帳 weekly moves), kept per ticker so different lists share it. */
-export async function loadReturnsFor(tickers: string[]): Promise<{ stocks: StockReturns[]; asOf: string }> {
+export async function loadReturnsFor(tickers: string[]): Promise<{ stocks: StockReturns[]; asOf: string; bars: Record<string, { date: string; close: number }[]> }> {
   if (!process.env.TWELVE_DATA_API_KEY) throw new Error("not-configured");
   const found = (await Promise.all([...new Set(tickers)].sort().map(oneReturns))).filter((item): item is OneReturns => !!item);
   if (!found.length) throw new Error("no-data");
-  return { stocks: found.map(item => item.stock), asOf: found.map(item => item.asOf).sort().at(-1)! };
+  return { stocks: found.map(item => item.stock), asOf: found.map(item => item.asOf).sort().at(-1)!,
+    bars: Object.fromEntries(found.map(item => [item.stock.ticker, item.bars ?? []])) };
 }

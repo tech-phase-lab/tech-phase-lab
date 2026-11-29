@@ -20,6 +20,8 @@ type Stage = "preparing" | "reading";
 export const COLORS = ["#e7c982", "#7fa8e0", "#b39af0", "#5de0b0", "#f0a67a", "#e07fa0", "#7fd1d9", "#c5d27a"];
 const usd = (n: number, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const yen = (n: number) => Math.round(n).toLocaleString("ja-JP");
+/** A share count as entered: up to four decimals, no padding zeros ("1.5", not "1.5000"). */
+export const shareCount = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
 const MASK = "＊＊＊＊＊";
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
@@ -315,7 +317,8 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
             : <p className={s.dim}><b>{na}</b></p>}
         </div>
         <div><small>{t("損益(円)", "Gain/loss (JPY)")}</small>
-          {totals.gainJpy !== null && !unknown ? <p className={gainClass(totals.gainJpy)}><b>{sign(totals.gainJpy)}¥{yen(Math.abs(totals.gainJpy))}</b></p> : <p className={s.dim}><b>—</b></p>}
+          {/* Masked like the dollar profit: 「金額を伏せる」 left the yen profit readable (Nov 29). */}
+          {totals.gainJpy !== null && !unknown ? <p className={gainClass(totals.gainJpy)}><b>{hide ? MASK : `${sign(totals.gainJpy)}¥${yen(Math.abs(totals.gainJpy))}`}</b></p> : <p className={s.dim}><b>—</b></p>}
           <small className={s.hint}>{t("為替が分かる銘柄のみ", "Only holdings with a known FX rate")}</small></div>
       </div>
       {market?.asOf && !unknown && <p className={s.basis}>{ja
@@ -339,9 +342,9 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       const known = row.valueUsd !== null && !unknown;
       return <article key={row.ticker} className={s.card} style={{ ["--c" as string]: colorOf(row.ticker) }}>
         <header><b>{row.ticker}</b><span>{row.name ?? ""}</span><em>{w ? `${w.percent.toFixed(1)}%` : ""}</em></header>
-        {row.breakdown && <p className={s.breakdown}><small>{t("内訳", "Breakdown")}</small>{row.breakdown.map(part => <span key={part.source}>{part.source} {usd(part.shares, Number.isInteger(part.shares) ? 0 : 4)}{t("株", " sh")}</span>)}</p>}
+        {row.breakdown && <p className={s.breakdown}><small>{t("内訳", "Breakdown")}</small>{row.breakdown.map(part => <span key={part.source}>{part.source} {shareCount(part.shares)}{t("株", " sh")}</span>)}</p>}
         <dl className={s.grid3}>
-          <div><dt>{t("株数", "Shares")}</dt><dd>{usd(row.shares, Number.isInteger(row.shares) ? 0 : 4)}{t("株", "")}</dd></div>
+          <div><dt>{t("株数", "Shares")}</dt><dd>{shareCount(row.shares)}{t("株", "")}</dd></div>
           <div><dt>{t("平均取得", "Avg. cost")}</dt><dd>${price(row.avgCostUsd)}</dd></div>
           <div><dt>{t("終値", "Close")}</dt><dd>{known && row.price !== null ? `$${price(row.price)}` : "—"}</dd></div>
         </dl>

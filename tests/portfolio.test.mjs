@@ -141,10 +141,11 @@ test("the portfolio is PRO only: hidden from the FREE menu, redirected on the pa
   const header = await src("../app/research/site-header.tsx");
   assert.match(header, /\{member \? <div className=\{styles\.myGrid\}>[\s\S]*my\("\/research\/portfolio"[\s\S]*<\/div> : <>/);
   const page = await src("../app/research/portfolio/page.tsx");
-  assert.match(page, /member\.plan !== "pro"\) redirect\("\/research"\)/);
-  for (const path of ["../app/api/research/portfolio/parse/route.ts", "../app/api/research/portfolio/quotes/route.ts"]) {
+  // PRO (access still open) or either owner account, also on the owner's FREE view (AGENTS.md, operator access): lib/membership/pro-access.ts.
+  assert.match(page, /if \(!proPageAllowed\(member\)\) redirect\("\/research"\)/);
+  for (const path of ["../app/api/research/portfolio/parse/route.ts", "../app/api/research/portfolio/quotes/route.ts", "../app/api/research/portfolio/splits/route.ts"]) {
     const route = await src(path);
-    assert.match(route, /getMembership\(\)\)\.plan !== "pro"\) return json\(\{ error: "pro-only" \}, 403\)/, path);
+    assert.match(route, /if \(!proPageAllowed\(await getMembership\(\)\)\) return json\(\{ error: "pro-only" \}, 403\)/, path);
   }
   assert.match(await src("../app/research/plan-cards.tsx"), /米国株の資産管理/);
   assert.match(await src("../app/research/account/account-view.tsx"), /<ProFeatures ja=\{ja\} \/>/); // the account card lists the same PRO features
@@ -162,13 +163,18 @@ test("a real row with an unreadable number is kept as incomplete (to be typed in
   assert.equal(reconcile({ ...parsed, reportedGainUsd: 1, screenPrices: { NVDA: 1 } }), null, "no cross-check while a row is incomplete");
 });
 
-test("the screen follows the design: black and gold, the states, and the hide rule (only the total and the dollar profit are masked)", async () => {
+test("the screen follows the design: black and gold, the states, and the hide rule (only the total card's amounts are masked)", async () => {
   const screen = await src("../app/research/portfolio/screen.tsx");
   for (const text of ["スクショを選ぶだけで、", "読み取っています", "内容の確認", "要確認", "持ち株 ", "金額を表示する", "終値を取得できませんでした", "もう一度取得する", "今日の読み込みは", "手入力で追加", "取得時の為替(USD/JPY)", "為替が分かる銘柄のみ"]) assert.ok(screen.includes(text), text);
-  // Hidden: the total and the dollar profit amount only.
+  // Hidden: the total card's amounts only (value, dollar profit, yen profit).
   assert.match(screen, /hide \? <b className=\{`\$\{s\.big\} \$\{s\.mask\}`\}>\{MASK\}<\/b>/);
   assert.match(screen, /hide \? MASK : `\$\{sign\(totals\.gainUsd\)\}/);
   assert.doesNotMatch(screen, /hide \? MASK : usd\(row/, "the cards are never masked");
+  // The yen profit in the same total card is masked with the dollar profit (Nov 29: it stayed readable in 「金額を伏せる」).
+  assert.match(screen, /hide \? MASK : `\$\{sign\(totals\.gainJpy\)\}/);
+  // Fractional shares as entered (1.5株), not padded to four places (1.5000株).
+  assert.match(screen, /const shareCount = \(n: number\) => n\.toLocaleString\("en-US", \{ minimumFractionDigits: 0, maximumFractionDigits: 4 \}\)/);
+  assert.doesNotMatch(screen, /usd\((row|part)\.shares/);
   // The honest progress: the price step is shown as waiting, not as running.
   assert.match(screen, /data-state="wait"><i \/>\{ja \? <>終値と為替を取得します/);
   const css = await src("../app/research/portfolio/portfolio.module.css");
