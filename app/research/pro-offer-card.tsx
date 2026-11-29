@@ -6,6 +6,8 @@ import { priceFont } from "./price-font";
 import AgreeButton, { CheckoutLines, PRO_CHECKOUT_LINE } from "../legal/agree-button";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
+import type { CardResult } from "@/lib/membership/billing-client";
+import CardPay from "./card-pay";
 
 export type OfferCurrency = "JPY" | "USD";
 export type OfferPeriod = "month" | "year";
@@ -40,8 +42,10 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * that goes straight to PayPal (no confirmation sheet), then the feature list (children). Gold is used on this card only.
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disabled = false, notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disabled = false, notice, card, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
+  /** Card payment under the PayPal button (purchase screen only). Renders nothing unless the billing service offers cards. */
+  card?: { mode: "sandbox" | "live"; onPaid: (status: CardResult) => void; onExisting?: () => void };
 }) {
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
@@ -86,7 +90,8 @@ export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disa
       // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording and the renewal line above it.
       // The consent line sits right above it (lawyer review, Nov 24): without the tick, nothing starts and the red line shows under it.
       ? <><CheckoutLines lines={[ja ? PRO_CHECKOUT_LINE.ja : PRO_CHECKOUT_LINE.en]} className={styles.agreeLine} /><ConsentCheck en={!ja} consent={consent} />
-        <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (at) onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} /></>
+        <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (at) onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} />
+        {card && <CardPay ja={ja} mode={card.mode} currency={currency} period={period} requireConsent={consent.require} disabled={busy || disabled} onPaid={card.onPaid} onExisting={card.onExisting} />}</>
       // A card that only links on to the purchase screen has the same tick right above its button (lawyer: every purchase
       // button; owner, Nov 25). Unticked, the link does not move; ticked, the time goes with it to the account page.
       : href && !disabled ? <><ConsentCheck en={!ja} consent={consent} />

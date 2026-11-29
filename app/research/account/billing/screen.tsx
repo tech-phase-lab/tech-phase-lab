@@ -8,7 +8,7 @@ import { billingRequest, billingReturn, billingSummary, verifyBillingReturn } fr
 import { rememberOffer } from "../../pro-offer-card";
 import { UpgradeSheet } from "../account-sheets";
 import { getJson, readContract, type Contract } from "../account-data";
-import { LIST_PRICE, billingState, dayLabel, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract, untilLabel,
+import { LIST_PRICE, billingState, dayLabel, historyDate, methodChangeable, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract, untilLabel,
   type BillingMode, type Currency, type Period, type PreviewKind } from "./billing-data";
 import a from "../account.module.css";
 import styles from "./styles.module.css";
@@ -111,8 +111,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
       <div className={styles.pair} data-pair="">{box(t("次回の請求", "Next charge"), dayLabel(state.nextBillingAt, ja))}{state.startedAt && box(t("開始日", "Started"), dayLabel(state.startedAt, ja))}</div>
     </section>
     <h2 className={styles.label}>{t("支払い方法", "Payment method")}</h2>
-    <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract!.paymentMethod, ja)}</span>
-      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")}</a></div>
+    <div className={styles.method}><span className={styles.pp} aria-hidden="true">{contract!.paymentMethod?.provider === "card" ? "CARD" : "PP"}</span><span className={styles.methodText}>{methodLabel(contract!.paymentMethod, ja)}</span>
+      {methodChangeable(contract!.paymentMethod) && <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")}</a>}</div>
     {history}
     {/* 「年額に切り替える（2か月分お得）」 is left out: the billing service cannot change the plan of a running subscription yet. */}
     <Link className={styles.cancel} href="/research/account/cancel" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("解約する", "Cancel")}</Link>
