@@ -1,7 +1,8 @@
 import { validSyncToken } from "../membership/sync-auth.ts";
 import type { ComparisonResult, Financials } from "./comparison.ts";
-import { balanceDebt, comparableQuarters, comparisonScores, hasRecentBalance, hasRecentQuarter, listedTraits, type ScoreId } from "./comparison-scorecard.ts";
-import { valueCheckItem } from "./comparison-value.ts";
+import { balanceDebt, comparableQuarters, comparisonMetric, comparisonScores, detailTraits, hasRecentBalance, hasRecentQuarter, listedTraits, type ScoreId } from "./comparison-scorecard.ts";
+import { mentionsSharePrice } from "./comparison-price-talk.ts";
+import rotation from "./pro-check-rotation.json" with { type: "json" };
 
 /** HQ's production check of the PRO-only Stock Comparison (app/api/research/internal/pro-check): the real comparison of a fixed set of large
  *  caps, read from the same shared stores a member's comparison reads, summarised as which of the seven factors each company has, the
@@ -12,6 +13,19 @@ export const PRO_CHECK_PAIRS: readonly (readonly [string, string])[] = [
   ["BRK-B", "ORCL"], ["NVDA", "AMD"], ["JPM", "GS"], ["PG", "KO"], ["MET", "PRU"], ["AAPL", "MSFT"],
 ];
 export const FACTOR_IDS: readonly ScoreId[] = ["financial", "profitability", "valuation", "stability", "momentum", "growth", "cash"];
+/** Beside the fixed pairs, a rotation over the companies a member can pick (owner, Nov 29: whatever companies a member compares, the figures
+ *  must show properly): the 50 calendar-coverage tech names and about 250 others (banks, brokers, insurers, REITs, utilities, energy,
+ *  consumer, industrial and health care names, foreign ADRs, recent listings, small and pre-revenue companies, class shares such as BRK-A
+ *  or BF-B), in pairs and triples, from HQ's production audit of Nov 29 (pro-check-rotation.json). Each daily run takes the next
+ *  PRO_CHECK_ROTATION_PER_DAY of them, so every company is checked about every two weeks. */
+export const PRO_CHECK_ROTATION: readonly (readonly string[])[] = rotation;
+export const PRO_CHECK_ROTATION_PER_DAY = 10;
+/** The rotation's comparisons for the day of `now` (UTC), wrapping around the list. */
+export function rotationForDay(now = Date.now(), perDay = PRO_CHECK_ROTATION_PER_DAY, list: readonly (readonly string[])[] = PRO_CHECK_ROTATION): string[][] {
+  if (!list.length || perDay <= 0) return [];
+  const day = Math.floor(now / 86_400_000), count = Math.min(perDay, list.length), start = (day * count) % list.length;
+  return Array.from({ length: count }, (_, i) => [...list[(start + i) % list.length]]);
+}
 
 /** Only a server-to-server call: the monitor's bearer secret (32+ characters, constant-time compare) and no browser markers. A browser
  *  always sends Origin on a cross-origin fetch and Sec-Fetch-Mode on any fetch, and the route answers without CORS headers either way. */
@@ -22,11 +36,10 @@ export function proCheckAuthorized(headers: Headers, secret: string | undefined)
 
 type Item = NonNullable<Financials["preparedAnalysis"]>["items"][number];
 /** The 長所 / 短所 a company card lists, chosen exactly as CompanyScoreCard (app/research/compare/comparison-visuals.tsx) does: the
- *  prepared bullets when the latest period is current, the valuation point written from the figure, at most four of each. */
+ *  prepared bullets when the latest period is current, never a share-price or valuation point, at most four of each. */
 export function cardTraits(c: Financials, now = Date.now()): { strengths: Item[]; weaknesses: Item[] } {
-  const valuation = valueCheckItem(c.valueCheck);
-  const prepared = (hasRecentQuarter(c, now) || hasRecentBalance(c, now)) && c.preparedAnalysis ? c.preparedAnalysis.items : null;
-  const items = listedTraits(c, prepared ? prepared.flatMap(i => i.id !== "valuation" ? [i] : valuation ? [valuation] : []) : valuation ? [valuation] : [], now);
+  const prepared = (hasRecentQuarter(c, now) || hasRecentBalance(c, now)) && c.preparedAnalysis ? c.preparedAnalysis.items : [];
+  const items = listedTraits(c, prepared, now);
   return { strengths: items.filter(i => i.kind === "strength").slice(0, 4), weaknesses: items.filter(i => i.kind === "weakness").slice(0, 4) };
 }
 
@@ -78,19 +91,34 @@ export type ProCheckCompany = {
   ticker: string; status: Financials["status"];
   factors: { present: ScoreId[]; missing: ScoreId[]; kinds: Partial<Record<ScoreId, string>> };
   strengths: Line[]; weaknesses: Line[]; invalid: string[];
+  /** Why each missing factor has no score, in the screen's own English words (a "—" always says why, owner Nov 14). */
+  why: Partial<Record<ScoreId, string>>;
+  /** Missing factors whose line is only the generic fallback ("Data unavailable"): a gap the screen cannot explain. */
+  unexplained: ScoreId[];
+  /** Ids of the card's or the detail panel's bullets that talk about the share price (owner, Nov 29: never). Empty when the rule holds. */
+  priceTalk: string[];
 };
-export type ProCheckPair = { tickers: string[]; ok: true; comparable: boolean; companies: ProCheckCompany[] } | { tickers: string[]; ok: false; error: string };
+export type ProCheckPair = ({ tickers: string[]; ok: true; comparable: boolean; companies: ProCheckCompany[] } | { tickers: string[]; ok: false; error: string })
+  & { rotation?: true };
 
+/** The screen's generic line for a factor it cannot explain (comparison-scorecard.ts missingReason's last fallback). */
+const GENERIC_REASONS = new Set(["Data unavailable"]);
 export function summarizeCompany(c: Financials, now = Date.now()): ProCheckCompany {
   const scores = comparisonScores(c, now);
   const value = (id: ScoreId) => scores.find(s => s.id === id);
   const present = FACTOR_IDS.filter(id => value(id)?.value !== null && value(id)?.value !== undefined);
+  const missing = FACTOR_IDS.filter(id => !present.includes(id));
   const kinds: Partial<Record<ScoreId, string>> = {};
   for (const s of scores) if (s.kind && s.value !== null) kinds[s.id] = s.kind;
   const traits = cardTraits(c, now);
   const line = (i: Item): Line => ({ id: i.id, ja: i.short.ja, en: i.short.en });
-  return { ticker: c.ticker, status: c.status, factors: { present, missing: FACTOR_IDS.filter(id => !present.includes(id)), kinds },
-    strengths: traits.strengths.map(line), weaknesses: traits.weaknesses.map(line), invalid: invalidNumbers(c, now) };
+  const why = Object.fromEntries(missing.map(id => [id, comparisonMetric(c, id, "en", now)])) as Partial<Record<ScoreId, string>>;
+  const shown = [...traits.strengths, ...traits.weaknesses].flatMap(i => [i.short.ja, i.short.en].map(text => ({ id: i.id, text })))
+    .concat(detailTraits(c, now).flatMap(i => [i.short.ja, i.short.en, i.detail.ja, i.detail.en].map(text => ({ id: i.id, text }))));
+  return { ticker: c.ticker, status: c.status, factors: { present, missing, kinds },
+    strengths: traits.strengths.map(line), weaknesses: traits.weaknesses.map(line), invalid: invalidNumbers(c, now),
+    why, unexplained: missing.filter(id => GENERIC_REASONS.has(why[id] ?? "")),
+    priceTalk: [...new Set(shown.filter(s => mentionsSharePrice(s.text)).map(s => s.id))] };
 }
 
 export function summarizeComparison(result: ComparisonResult, now = Date.now()): ProCheckPair {

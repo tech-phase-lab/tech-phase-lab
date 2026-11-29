@@ -12,35 +12,57 @@ import { FREE_FLASH_DELAY_MS, FREE_FLASH_LIMIT } from "./free-flash.ts";
  * company), earnings results, market updates, result briefs, event results (calendar). PRO and the owner
  * (showing PRO) get the feed untouched. Policy: docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md. */
 
-type Member = { status?: string; plan?: string; isAdmin?: boolean; testing?: boolean } | null | undefined;
+type Member = { status?: string; plan?: string; isAdmin?: boolean; ownerAccount?: boolean; testing?: boolean } | null | undefined;
 
-/** PRO member, or the owner/administrator who is not switched to a member view. A failed or missing check is FREE. */
+/** PRO member, or the owner/administrator who is not switched to a member view. A failed or missing check is FREE.
+ * The owner's accounts always see everything (owner, Nov 13), also while the admin second factor is still pending: the page already
+ * treats `ownerAccount` as full, and the data must match it (PRO audit, Nov 29: such a page showed no FREE note while the API sent FREE). */
 export function isFullAccess(member: Member): boolean {
   if (!member || member.status !== "signed-in") return false;
   if (member.testing === true) return member.plan === "pro";
-  return member.plan === "pro" || member.isAdmin === true;
+  return member.plan === "pro" || member.isAdmin === true || member.ownerAccount === true;
 }
 
-/** Row ids (as `flashRows` names them) that FREE may see now: at least 30 minutes old, newest first, at most five.
- * Both languages are considered so that either display shows a subset of the same five. A story that arrives
- * from two sources (the same URL) uses one place. */
+/** Which view a 速報 answer carries (`full` or `free`), sent beside it so the page can tell a FREE answer apart (PRO audit, Nov 29). */
+export const ALERTS_ACCESS_HEADER = "X-Tech-Alerts-Access";
+export type AlertsAccess = "full" | "free";
+export const alertsAccessHeader = (full: boolean): Record<string, AlertsAccess> => ({ [ALERTS_ACCESS_HEADER]: full ? "full" : "free" });
+export function servedAccess(headers: Pick<Headers, "get"> | null | undefined): AlertsAccess | null {
+  const value = headers?.get(ALERTS_ACCESS_HEADER);
+  return value === "full" || value === "free" ? value : null;
+}
+/** PRO audit, Nov 29: a PRO member opening 速報 got FREE answers (2 pages instead of 9) because the first reads reached the server
+ * before the browser had renewed its sign-in; the company headlines then stayed FREE for a whole minute. Once the membership check
+ * confirms full access, an answer that came back FREE is read again at once, at most `FULL_REREAD_LIMIT` times in a row. */
+export const FULL_REREAD_LIMIT = 3;
+export function needsFullReread(viewerFull: boolean, membershipSettled: boolean, served: AlertsAccess | null, rereads: number): boolean {
+  return viewerFull && membershipSettled && served === "free" && rereads < FULL_REREAD_LIMIT;
+}
+
+/** Row ids (as `flashRows` names them) that FREE may see now: at least 30 minutes old, newest first, at most five in each language.
+ * The page shows one language, and a story without a checked Japanese headline is not listed in Japanese. PRO audit, Nov 29: the five
+ * were chosen across both languages, two of them English-only, so the Japanese FREE page showed three stories and padded the rest with
+ * week-old earnings. Each language now gets its own newest five (the two lists mostly overlap). A story that arrives from two sources
+ * (the same URL) uses one place. */
 export function freeTechSelection(feed: GeneralNewsFeed, wire: Record<string, CompanyWireItem[]>, now = Date.now()): Set<string> {
-  const rows = new Map<string, ReturnType<typeof flashRows>[number]>();
-  for (const lang of ["ja", "en"] as const) for (const row of flashRows(feed, wire, lang)) if (row.kind === "news" && !rows.has(row.id)) rows.set(row.id, row);
   const urlOf = new Map<string, string>();
   for (const item of feed.officialUpdates ?? []) urlOf.set(`official:${item.id}`, item.url);
   for (const item of feed.items) urlOf.set(`news:${item.id}`, item.url);
   for (const lang of ["ja", "en"] as const) for (const story of wireStories(wire, lang, WATCH_TICKERS)) urlOf.set(`wire:${story.id}`, story.url);
-  const seen = new Set<string>(), picked = new Set<string>();
-  const ordered = [...rows.values()].sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id));
-  for (const row of ordered) {
-    // A source that states only a day is released 30 minutes after we first saw it, never from midnight.
-    const release = row.timeKind === "date" ? Date.parse(row.observedAt ?? "") : Date.parse(row.at);
-    if (!Number.isFinite(release) || !Number.isFinite(now) || release > now - FREE_FLASH_DELAY_MS) continue;
-    const key = urlOf.get(row.id) ?? row.id;
-    if (seen.has(key)) continue;
-    seen.add(key); picked.add(row.id);
-    if (picked.size >= FREE_FLASH_LIMIT) break;
+  const picked = new Set<string>();
+  for (const lang of ["ja", "en"] as const) {
+    const seen = new Set<string>();
+    let count = 0;
+    const ordered = flashRows(feed, wire, lang).filter(row => row.kind === "news").sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id));
+    for (const row of ordered) {
+      // A source that states only a day is released 30 minutes after we first saw it, never from midnight.
+      const release = row.timeKind === "date" ? Date.parse(row.observedAt ?? "") : Date.parse(row.at);
+      if (!Number.isFinite(release) || !Number.isFinite(now) || release > now - FREE_FLASH_DELAY_MS) continue;
+      const key = urlOf.get(row.id) ?? row.id;
+      if (seen.has(key)) continue;
+      seen.add(key); picked.add(row.id);
+      if (++count >= FREE_FLASH_LIMIT) break;
+    }
   }
   return picked;
 }

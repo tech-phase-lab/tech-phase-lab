@@ -245,7 +245,7 @@
    "quarterRevenueQoq": 17.896220057587463,
    "quarterFcfMargin": 22.240467257667245,
    "quarterStockCompensationRatio": null,
-   "quarterDilutedSharesGrowth": -1.0068481982716482,
+   "quarterDilutedSharesGrowth": 5.6,
    "quarterDilutedShares": 24285000000,
    "dataWarnings": [],
    "twelveData": {
@@ -340,6 +340,18 @@
       "detail": {
        "ja": "四半期の営業キャッシュフローから現金支出の設備投資を引いた金額は、売上高の22.2%。買収支出やリース等は網羅しません。",
        "en": "Quarterly operating cash flow less cash capital expenditure equaled 22.2% of revenue. This measure does not capture all acquisitions or leases."
+      }
+     },
+     {
+      "id": "share-count",
+      "kind": "weakness",
+      "short": {
+       "ja": "平均株式数 +5.6%",
+       "en": "Average shares +5.6%"
+      },
+      "detail": {
+       "ja": "希薄化後の平均株式数は前年同期比+5.6%。発行済株式数や新株発行数そのものとは異なります。",
+       "en": "Diluted weighted-average shares increased +5.6% year over year. This is not the period-end shares outstanding or the number of newly issued shares."
       }
      },
      {

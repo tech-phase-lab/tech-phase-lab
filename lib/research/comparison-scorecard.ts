@@ -3,6 +3,7 @@ import { valueFigureCurrent, valueFigureScore, valueFigureText } from "./compari
 import type { Financials } from "./comparison.ts";
 import { ALTERNATIVE_SCALES, lossTrendPct, runway } from "./comparison-alternatives.ts";
 import { ALTERNATIVE_LABELS } from "./comparison-labels.ts";
+import { withoutPriceTalk } from "./comparison-price-talk.ts";
 export type ScoreId = "valuation" | "growth" | "profitability" | "financial" | "cash" | "stability" | "momentum";
 /** `kind`: which yardstick gave the value. Absent for the standard metric; "preRevenue" for a company with no revenue (runway, net-loss
  *  trend, dilution), "sector" for a bank, insurer, broker or BDC (capital ratio, ROE, net investment income margin). Scores of different
@@ -206,12 +207,18 @@ function missingReason(c: Financials, id: ScoreId, ja: boolean): string {
   if(id==="profitability") return r("営業利益の記載なし","No operating income reported");
   if(id==="cash" && (c.fcfWithheld==="aboveRevenue" || (finite(c.quarterFcfMargin) && c.quarterFcfMargin > 100))) return ALTERNATIVE_LABELS.fcfAboveRevenue[ja?"ja":"en"];
   if(id==="cash" && c.sectorMetrics && !c.sectorMetrics.roe && c.quarterFcfMargin===null) return ALTERNATIVE_LABELS.noRoe[ja?"ja":"en"];
+  // The cash flow is filed but its capital spending is under a line the filing reader cannot use (HQ audit, Nov 29: VLO's is filed only per
+  // entity, COP's together with investments): said as such, not as "cash flow not available".
+  if(id==="cash" && c.operatingCash && !c.capex) return r("設備投資の記載を読み取れず算出せず","Capex line not readable: not scored");
   if(id==="cash") return r("キャッシュフロー未開示","Cash flow not available");
   if(id==="stability") return r("4四半期分の利益率がそろいません","Four quarters of margins not available");
+  // A bank, lender, broker or insurer is scored on its equity ratio, never on its debt (Citigroup, Nov 29: its total assets were not read).
+  if(id==="financial" && c.sectorKind) return r("自己資本比率の元データを読み取れず","Equity ratio inputs not readable");
   if(id==="financial") return r("借入の記載を読み取れません","Debt figures not readable");
   // Negative shareholders' equity and no revenue: no price multiple exists (P/B is negative), said as such rather than "unavailable".
   if(id==="valuation" && c.balance?.equity && c.balance.equity.value<0 && (!c.quarterRevenue || c.preRevenue)) return ALTERNATIVE_LABELS.negativeEquity[ja?"ja":"en"];
   if(id==="valuation") return r("未取得","Unavailable");
+  if(id==="momentum" && c.priceSeries==="missing") return r("株価データを取得中です","Price data not loaded yet");
   if(id==="momentum") return r("株価の履歴が不足（上場直後など）","Not enough price history");
   return r("必要データ未取得","Data unavailable");
 }
@@ -287,13 +294,15 @@ export const WEAK_SCORE = 3;
 export const FCF_STRENGTH_PCT = 10;
 /** The fundamental factors a missing weakness may be filled from; never valuation or price momentum. */
 const FUNDAMENTAL_IDS: ScoreId[] = ["growth", "profitability", "cash", "financial", "stability"];
-/** The 長所 / 短所 a company card lists and the overall summary cautions from (owner, Nov 27). A three-month price move is not a business
- *  strength or weakness: momentum stays in the score and the radar only. A simple FCF margin under 10% is never a strength, whatever an
- *  older saved analysis says (a 4.1% margin was listed). With no weakness left, the weakest fundamental factor is listed only when its
- *  score is at or below WEAK_SCORE on the standard yardstick; otherwise there is none (no filler). */
+/** The 長所 / 短所 a company card lists and the overall summary cautions from (owner, Nov 27). They never talk about the share price
+ *  (owner, Nov 29): neither the three-month price move nor the stock's valuation against its own average becomes a bullet, and an
+ *  explanation sentence that mentions the price is removed (comparison-price-talk.ts); both stay in the score and the radar only. A simple
+ *  FCF margin under 10% is never a strength, whatever an older saved analysis says (a 4.1% margin was listed). With no weakness left, the
+ *  weakest fundamental factor is listed only when its score is at or below WEAK_SCORE on the standard yardstick; otherwise there is none
+ *  (no filler). */
 export function listedTraits(c: Financials, items: readonly AnalysisItem[], now = Date.now()): AnalysisItem[] {
-  const listed = items.filter(i => i.id !== "momentum"
-    && !(i.id === "cash-generation" && i.kind === "strength" && finite(c.quarterFcfMargin) && c.quarterFcfMargin < FCF_STRENGTH_PCT));
+  const listed = withoutPriceTalk(items).filter(i =>
+    !(i.id === "cash-generation" && i.kind === "strength" && finite(c.quarterFcfMargin) && c.quarterFcfMargin < FCF_STRENGTH_PCT));
   if (listed.some(i => i.kind === "weakness")) return listed;
   const weakest = comparisonScores(c, now).filter(s => FUNDAMENTAL_IDS.includes(s.id) && !s.kind && s.value !== null && s.value <= WEAK_SCORE)
     .sort((a, b) => a.value! - b.value!)[0];
@@ -311,7 +320,6 @@ export function cautionClause(item: AnalysisItem, lang: "ja"|"en"): string {
   if(item.id==="margin-decline" && numbers.length>=2) { const pre=/税引前|Pre-tax/.test(text); return ja ? `${pre?"税引前利益率":"営業利益率"}が${numbers[0]}%から${numbers[1]}%に下がっています` : `its ${pre?"pre-tax":"operating"} margin fell from ${numbers[0]}% to ${numbers[1]}%`; }
   if(item.id==="operating-margin" && numbers[0] && /税引前|Pre-tax/.test(text)) return ja ? `税引前で赤字（利益率 ${numbers[0]}%）です` : `its pre-tax margin was ${numbers[0]}%`;
   if(item.id==="operating-margin" && numbers[0]) return ja ? `営業赤字（営業利益率 ${numbers[0]}%）です` : `its operating margin was ${numbers[0]}%`;
-  if(item.id==="momentum" && numbers.length) return ja ? `株価が約3か月で${abs(numbers.at(-1))}%下がっています` : `its share price fell ${abs(numbers.at(-1))}% over about three months`;
   if(item.id==="share-count" && numbers[0]) return ja ? `平均株式数が${abs(numbers[0])}%増えています` : `its average share count rose ${abs(numbers[0])}%`;
   if(item.id==="debt-cash") return ja ? "有利子負債が現金を上回っています" : "its debt exceeds its cash";
   if(item.id==="revenue-qoq" && numbers[0]) return ja ? `売上が前の四半期より${abs(numbers[0])}%減っています` : `its revenue fell ${abs(numbers[0])}% from the previous quarter`;
