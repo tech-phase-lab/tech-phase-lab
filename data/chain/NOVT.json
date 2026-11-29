@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "RIVERPOINT",
+      "ticker": "Riverpoint Medical",
+      "name": "リバーポイント・メディカル",
+      "name_en": "Riverpoint Medical",
+      "sub": "低侵襲手術の消耗品(非上場)",
+      "sub_en": "Minimally invasive surgical consumables (private)",
+      "sub_short": "医療",
+      "sub_short_en": "Medical",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年7月に約12億ドルで買収した",
+          "text_en": "Acquired in July 2026 for about $1.2 billion",
+          "source": {
+            "label": "ノバンタ 10-Q(2026年9月期)",
+            "label_en": "Novanta 10-Q (quarter ended October 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1076930/000119312526453802/novt-20261002.htm",
+            "level": "official",
+            "date": "2026-11-09",
+            "quote": "On July 23, 2026, we completed the acquisition of Riverpoint Medical."
+          }
+        }
+      ]
     }
   ],
   "far": [],

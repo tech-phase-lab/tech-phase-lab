@@ -13,9 +13,20 @@
     {
       "ja": "融資団",
       "en": "Lenders"
+    },
+    {
+      "ja": "競合",
+      "en": "Competitors"
+    },
+    {
+      "ja": "顧客・取引",
+      "en": "Customers & deals"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "DOV",
+    "FELE"
+  ],
   "companies": [
     {
       "id": "FTV",
@@ -195,6 +206,110 @@
             "level": "official",
             "date": "2025-02-13",
             "quote": "THE TORONTO-DOMINION BANK, NEW YORK BRANCH, CITIBANK, N.A., JPMORGAN CHASE BANK, N.A., and THE BANK OF NOVA SCOTIA, as Syndication Agents"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DOV",
+      "ticker": "DOV",
+      "name": "ドーバー",
+      "name_en": "Dover",
+      "sub": "産業機器",
+      "sub_en": "Industrial equipment",
+      "sub_short": "産業",
+      "sub_short_en": "Industrial",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "給油機器事業の主な競合として、ボンティア(ギルバーコ・ビーダールートなど)を挙げている",
+          "text_en": "Names Vontier (Gilbarco Veeder-Root, DRB) as a key competitor of its Clean Energy & Fueling segment",
+          "source": {
+            "label": "ドーバー 10-K(2025年度)",
+            "label_en": "Dover 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/29905/000002990526000009/dov-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "Clean Energy & Fueling | Vontier (Gilbarco Veeder-Root, DRB), Tatsuno, Franklin Electric, Verifone, Elaflex, PDI Technologies, Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "FELE",
+      "ticker": "FELE",
+      "name": "フランクリン・エレクトリック",
+      "name_en": "Franklin Electric",
+      "sub": "ポンプ・給油機器",
+      "sub_en": "Pumps & fueling equipment",
+      "sub_short": "ポンプ",
+      "sub_short_en": "Pumps",
+      "row": 2,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "石油関連機器の主な競合として、ボンティアを挙げている",
+          "text_en": "Names Vontier as a principal competitor in petroleum equipment",
+          "source": {
+            "label": "フランクリン・エレクトリック 10-K(2025年度)",
+            "label_en": "Franklin Electric 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "The Company's principal competitors in the petroleum equipment industry are Vontier Corporation and Dover Corporation."
+          }
+        }
+      ]
+    },
+    {
+      "id": "AMPOL",
+      "ticker": "ALD",
+      "name": "アンポル",
+      "name_en": "Ampol",
+      "sub": "燃料販売(豪州)",
+      "sub_en": "Fuel retail (Australia)",
+      "sub_short": "燃料",
+      "sub_short_en": "Fuel",
+      "row": 3,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2025年9月、傘下のギルバーコ・ビーダールートが、オーストラリア(西オーストラリア州を除く)の給油設備の5年間の保守契約を受注した",
+          "text_en": "Its Gilbarco Veeder-Root unit won a five-year service contract for Ampol across Australia (excluding Western Australia) in September 2025",
+          "source": {
+            "label": "ボンティアの発表(2025年9月)",
+            "label_en": "Vontier press release (September 2025)",
+            "url": "https://www.businesswire.com/news/home/20250918794886/en",
+            "level": "official",
+            "date": "2025-09-18",
+            "quote": "announced today that Gilbarco Veeder-Root (GVR), a Vontier company and the worldwide technology leader for retail and commercial fueling operations, has been awarded a five-year service contract with Ampol, Australia's largest energy provider, for the entirety of Australia, excluding Western Australia."
+          }
+        }
+      ]
+    },
+    {
+      "id": "TSG",
+      "ticker": "TSG",
+      "name": "TSG",
+      "name_en": "TSG",
+      "sub": "給油設備の保守(欧州・非上場)",
+      "sub_en": "Fueling technical services (Europe, private)",
+      "sub_short": "保守",
+      "sub_short_en": "Service",
+      "row": 3,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年9月、傘下のギルバーコ・ビーダールートが欧州のサービス事業を売却した相手",
+          "text_en": "Bought the European service operations of its Gilbarco Veeder-Root unit in September 2025",
+          "source": {
+            "label": "ギルバーコ・ビーダールートの発表(2025年9月)",
+            "label_en": "Gilbarco Veeder-Root press release (September 2025)",
+            "url": "https://www.businesswire.com/news/home/20250929678961/en",
+            "level": "official",
+            "date": "2025-09-29",
+            "quote": "Gilbarco Veeder-Root, a Vontier company and global technology leader for retail and commercial fueling operations, today announced the completion of the divestiture of its European service operations, to TSG, the European leader in technical services for responsible mobility solutions."
           }
         }
       ]

@@ -11,8 +11,12 @@
       "en": "Financing"
     },
     {
-      "ja": "出資者",
-      "en": "Investor"
+      "ja": "クラブの家主",
+      "en": "Landlords"
+    },
+    {
+      "ja": "買収・出資",
+      "en": "Acquisitions & stakes"
     }
   ],
   "rivals": [],
@@ -44,105 +48,157 @@
       ]
     },
     {
-      "id": "INGCAPITAL",
-      "ticker": "INGCAPITAL",
-      "name": "INGキャピタル",
-      "name_en": "ING Capital",
-      "sub": "銀行(オランダ系)",
-      "sub_en": "Bank (ING)",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "旧変動利付債(2022年)の幹事",
-          "text_en": "Administrative agent of its 2022 variable funding notes",
-          "source": {
-            "label": "プラネット・フィットネス 8-K付属の契約(2022年1月)",
-            "label_en": "Planet Fitness agreement filed with its 8-K (January 2022)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1637207/000119312522017737/d301392dex101.htm",
-            "level": "official",
-            "date": "2022-01-26",
-            "quote": "ING Capital LLC, as L/C Provider, ING Capital LLC, as Swingline Lender, and ING Capital LLC, as Administrative Agent"
-          }
-        }
-      ]
-    },
-    {
-      "id": "GUGGENHEIM",
-      "ticker": "GUGGENHEIM",
-      "name": "グッゲンハイム証券",
-      "name_en": "Guggenheim Securities",
-      "sub": "投資銀行",
-      "sub_en": "Investment bank",
-      "sub_short": "投資銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "証券化債の当初購入者の代表",
-          "text_en": "Representative of the initial purchasers of its securitized notes",
-          "source": {
-            "label": "プラネット・フィットネス 8-K付属の契約(2025年12月)",
-            "label_en": "Planet Fitness agreement filed with its 8-K (December 2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1637207/000163720725000084/exhibit11plnt2025-1xclas.htm",
-            "level": "official",
-            "date": "2025-12-05",
-            "quote": "GUGGENHEIM SECURITIES, LLC as Representative of the several Initial Purchasers named in Schedule I attached hereto"
-          }
-        }
-      ]
-    },
-    {
-      "id": "C",
-      "ticker": "C",
-      "name": "シティグループ",
-      "name_en": "Citigroup",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "2025年の自社株買い(ASR)の相手",
-          "text_en": "Counterparty to its 2025 accelerated share repurchase",
-          "source": {
-            "label": "プラネット・フィットネス 10-K(2025年度)",
-            "label_en": "Planet Fitness 10-K (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
-            "level": "official",
-            "date": "2026-02-25",
-            "quote": "the Company entered into a $350 million accelerated share repurchase agreement (the “2025 ASR Agreement”) with Citibank, N.A. (the “Bank”)"
-          }
-        }
-      ]
-    },
-    {
-      "id": "TSGCONSUMER",
-      "ticker": "TSGCONSUMER",
-      "name": "TSGコンシューマー・パートナーズ",
-      "name_en": "TSG Consumer Partners",
-      "sub": "投資会社",
-      "sub_en": "Investment firm",
-      "sub_short": "投資",
-      "sub_short_en": "Investor",
+      "id": "REG",
+      "ticker": "REG",
+      "name": "リージェンシー・センターズ",
+      "name_en": "Regency Centers",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
       "row": 1,
       "relations": [
         {
+          "type": "up",
+          "text": "ロサンゼルスのVon's Circle Centerの主要テナントとして、プラネット・フィットネスを挙げている",
+          "text_en": "Lists Planet Fitness among the major tenants of Von's Circle Center in Los Angeles",
+          "source": {
+            "label": "リージェンシー 10-K(2025年度)",
+            "label_en": "Regency Centers 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "Von's, Ross Dress for Less, Planet Fitness"
+          }
+        }
+      ]
+    },
+    {
+      "id": "KIM",
+      "ticker": "KIM",
+      "name": "キムコ・リアルティ",
+      "name_en": "Kimco Realty",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "カリフォルニア州ベルフラワーのLakewood Plazaの主要テナントとして、プラネット・フィットネスを挙げている",
+          "text_en": "Lists Planet Fitness as a major tenant of Lakewood Plaza in Bellflower, California",
+          "source": {
+            "label": "キムコ 10-K付属の物件一覧(2025年度)",
+            "label_en": "Kimco Realty property list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
+            "level": "official",
+            "date": "2026-02-20",
+            "quote": "BELLFLOWER | LAKEWOOD PLAZA | | 2014 | | 113,233 | | | 92.3 | | BEST BUY | | 64,039 | | PLANET FITNESS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "BRX",
+      "ticker": "BRX",
+      "name": "ブリックスモア・プロパティー・グループ",
+      "name_en": "Brixmor Property Group",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "カリフォルニア州ローランドハイツの物件のテナントとして、プラネット・フィットネスを挙げている",
+          "text_en": "Lists Planet Fitness among the tenants of its Rowland Heights, California center",
+          "source": {
+            "label": "ブリックスモア 10-K付属の物件一覧(2025年度)",
+            "label_en": "Brixmor property list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+            "level": "official",
+            "date": "2026-02-09",
+            "quote": "Dollar Tree, East West Bank, Goodwill, Marshalls/HomeGoods, Planet Fitness"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FRT",
+      "ticker": "FRT",
+      "name": "フェデラル・リアルティ",
+      "name_en": "Federal Realty Investment Trust",
+      "sub": "ショッピングセンター",
+      "sub_en": "Shopping centers",
+      "sub_short": "商業施設",
+      "sub_short_en": "Centers",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "マサチューセッツ州のChelsea CommonsとDedham Plazaの主要テナントとして、プラネット・フィットネスを挙げている",
+          "text_en": "Lists Planet Fitness among the major tenants of Chelsea Commons and Dedham Plaza in Massachusetts",
+          "source": {
+            "label": "フェデラル・リアルティ 10-K(2025年度)",
+            "label_en": "Federal Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+            "level": "official",
+            "date": "2026-02-12",
+            "quote": "Home Depot Planet Fitness CVS Burlington | Dedham Plaza Dedham, MA 02026 | 1959 | 1993/2016/ 2019 | 253,000 | $24.15 | 97% | Star Market Planet Fitness"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SUNSHINEFIT",
+      "ticker": "Sunshine",
+      "name": "サンシャイン・フィットネス",
+      "name_en": "Sunshine Fitness",
+      "sub": "フランチャイズ加盟店",
+      "sub_en": "Franchisee",
+      "sub_short": "加盟店",
+      "sub_short_en": "Franchise",
+      "row": 2,
+      "relations": [
+        {
           "type": "tie",
-          "text": "2012年の買収時に出資した投資会社",
-          "text_en": "Investor that bought in at the 2012 acquisition",
+          "text": "2022年2月に全株式を取得した、114店を運営していたフランチャイズ加盟店",
+          "text_en": "Franchisee operating 114 clubs that it acquired outright in February 2022",
+          "source": {
+            "label": "プラネット・フィットネス 10-K(2023年度)",
+            "label_en": "Planet Fitness 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1637207/000163720724000020/plnt-20231231.htm",
+            "level": "official",
+            "date": "2024-02-29",
+            "quote": "On February 10, 2022, the Company and Pla-Fit Holdings acquired 100% of the equity interests of franchisee Sunshine Fitness, which operated 114 locations in Alabama, Florida, Georgia, North Carolina, and South Carolina (the \"Sunshine Acquisition\")."
+          }
+        }
+      ]
+    },
+    {
+      "id": "BRAVOFIT",
+      "ticker": "Bravo Fit",
+      "name": "ブラボー・フィット・ホールディングス",
+      "name_en": "Bravo Fit Holdings",
+      "sub": "フランチャイズ加盟店(豪州)",
+      "sub_en": "Franchisee (Australia)",
+      "sub_short": "加盟店",
+      "sub_short_en": "Franchise",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "オーストラリアでクラブを運営するフランチャイズ加盟店で、22.0%を出資している(2025年末)",
+          "text_en": "Holds a 22.0% stake in this franchisee and club operator in Australia (end of 2025)",
           "source": {
             "label": "プラネット・フィットネス 10-K(2025年度)",
             "label_en": "Planet Fitness 10-K (FY2025)",
             "url": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
             "level": "official",
             "date": "2026-02-25",
-            "quote": "certain equity interests previously held by affiliates of TSG Consumer Partners (“TSG”) that resulted from TSG’s purchase of interests in our 2012 acquisition"
+            "quote": "As of December 31, 2025 and 2024, the Company held a 22.0% and 21.8% ownership interest, respectively, in Bravo Fit Holdings Pty Ltd, a franchisee of the Company and club operator in Australia, which is deemed to be a related party"
           }
         }
       ]

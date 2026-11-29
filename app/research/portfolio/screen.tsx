@@ -6,11 +6,12 @@ import { useResearchLanguage } from "../use-research-language";
 import { aggregate, replaceSource, statusOf, valueHoldings, weights, type Holding, type Quote, type Row } from "@/lib/portfolio/calc";
 import { BROKER_CHOICES, MANUAL, OTHER, typedBroker } from "@/lib/portfolio/brokers";
 import { parseStored, readHide, readRaw, readSavedDay, subscribeStore, writeHide, writeHoldings } from "@/lib/portfolio/store";
+import { ISO_DAY, needsPurchaseDay, parseFxHistory, usesFxHistory, withPurchaseFx, type FxHistory } from "@/lib/portfolio/fx-history";
 import { adjustForSplits, chooseReading, fresh as freshLot, knownSplits, today, type Ambiguous, type Reading as SplitReading, type Split } from "@/lib/portfolio/splits";
 import { adjustedNote, checkBody, checkTitle, lotTitle, readingParts, splitSentences } from "@/lib/portfolio/split-copy";
 import s from "./portfolio.module.css";
 
-type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string; fx?: number; added?: boolean };
+type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string; fx?: number; added?: boolean; /** The purchase day, asked when the screen showed no yen cost. */ bought?: string };
 type Review = { rows: ReviewRow[]; warnings: string[]; source: string };
 type Market = { quotes: Record<string, Quote>; usdJpy: number | null; asOf: string | null };
 type Problem = "unreadable" | "limit" | "config" | "service" | "other";
@@ -113,7 +114,20 @@ export default function PortfolioScreen() {
   }, [heldTickers, day]);
   const allSplits = useMemo(() => ({ ...knownSplits(lots.map(lot => lot.ticker)), ...answer.splits }), [lots, answer]);
   const current = useMemo(() => adjustForSplits(lots, allSplits, readSavedDay(raw) ?? day, day, { through: answer.through, savedDay: readSavedDay(raw) }), [lots, allSplits, answer, raw, day]);
-  const holdings = useMemo(() => aggregate(current.holdings), [current]);
+  // The yen gain for every lot (owner, Nov 29): a lot without a yen rate takes the USD/JPY close of its purchase day from the one shared series.
+  const [fxHistory, setFxHistory] = useState<FxHistory | null>(null);
+  const needHistory = usesFxHistory(current.holdings);
+  useEffect(() => {
+    if (!needHistory || fxHistory) return;
+    const controller = new AbortController();
+    fetch("/api/research/portfolio/fx-history", { cache: "no-store", credentials: "same-origin", signal: controller.signal })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error("fx-history")))
+      .then(data => { const parsed = parseFxHistory(data); if (parsed) setFxHistory(parsed); })
+      .catch(() => { /* the yen gain stays 「—」 until the series can be read */ });
+    return () => controller.abort();
+  }, [needHistory, fxHistory]);
+  const holdings = useMemo(() => aggregate(withPurchaseFx(current.holdings, fxHistory)), [current, fxHistory]);
+  const undated = needsPurchaseDay(current.holdings);
   const tickers = holdings.map(h => h.ticker).join(",");
   const recentSplits = current.applied.filter(item => Date.parse(day) - Date.parse(item.date) <= 45 * 86400_000);
   // A lot that cannot be read safely (the old screen may have applied a split the wrong way round, or it was read on a split's own days) is
@@ -169,9 +183,9 @@ export default function PortfolioScreen() {
   const pick = (event: React.ChangeEvent<HTMLInputElement>) => { void read(event.target.files?.[0]); event.target.value = ""; };
   const ja = lang === "ja";
 
-  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={ja ? "米国株の資産管理" : "US stock portfolio"} description="">
+  return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={ja ? "米国株の資産管理" : "US stock portfolio"} description="">
     <div className={s.page}>
-      {manual ? <ManualForm ja={ja} onCancel={() => setManual(false)} onAdd={h => { writeHoldings([...current.holdings.filter(x => !(x.source === MANUAL && x.ticker === h.ticker)), stamp({ ...h, source: MANUAL })]); setManual(false); setProblem(null); }} />
+      {manual ? <ManualForm ja={ja} day={day} onCancel={() => setManual(false)} onAdd={h => { writeHoldings([...current.holdings.filter(x => !(x.source === MANUAL && x.ticker === h.ticker)), stamp({ ...h, source: MANUAL })]); setManual(false); setProblem(null); }} />
         : review ? <ReviewScreen ja={ja} review={review} setReview={setReview} existing={current.holdings} day={day} />
         : reading ? <>
           <Head ja={ja} />
@@ -190,6 +204,10 @@ export default function PortfolioScreen() {
           {recentSplits.length > 0 && holdings.length > 0 && <p role="status" className={s.splitNote}>{adjustedNote(recentSplits, ja)}</p>}
           {problem && <ErrorCard ja={ja} kind={problem} reason={reason} onManual={() => setManual(true)} pick={pick} onClose={() => setProblem(null)} />}
           {!problem && holdings.length === 0 && <Empty ja={ja} pick={pick} onManual={() => setManual(true)} />}
+          {holdings.length > 0 && undated.length > 0 && <PurchaseDays ja={ja} lots={undated} day={day} onSave={days => writeHoldings(current.holdings.map(lot => {
+            const given = days[`${lot.source ?? ""}|${lot.ticker}`];
+            return lot.avgCostFx === undefined && !lot.boughtOn && given ? { ...lot, boughtOn: given } : lot;
+          }))} />}
           {holdings.length > 0 && <List ja={ja} rows={rows} totals={totals} shares={shares} hide={hide} market={market} marketError={marketError} onRetry={() => { setMarketError(false); setRetry(value => value + 1); }}
             pick={pick} onManual={() => setManual(true)} colorOf={colorOf} onClear={() => { if (window.confirm(ja ? "この端末に保存した持ち株を、すべて消します。よろしいですか?" : "Delete all holdings saved on this device?")) writeHoldings([]); }} />}
         </>}
@@ -351,7 +369,14 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
   const bad = (row: ReviewRow) => !TICKER.test(row.ticker.trim().toUpperCase()) || !((num(row.shares) ?? 0) > 0) || !((num(row.avg) ?? 0) > 0);
   const edit = (id: number, patch: Partial<ReviewRow>) => setReview({ ...review, rows: review.rows.map(row => row.id === id ? { ...row, ...patch } : row) });
   const needs = review.rows.filter(bad);
-  const asHolding = (row: ReviewRow): Holding => ({ ticker: row.ticker.trim().toUpperCase(), ...(row.name ? { name: row.name } : {}), shares: num(row.shares) ?? 0, avgCostUsd: num(row.avg) ?? 0, ...(row.fx ? { avgCostFx: row.fx } : {}) });
+  // The purchase day of a row without a yen cost: what the member picked, else the day already saved for this broker and ticker (reading the
+  // same screen again keeps it), else today.
+  const boughtOf = (row: ReviewRow) => {
+    const picked = row.bought ?? existing.find(lot => (lot.source ?? OTHER) === review.source && lot.ticker === row.ticker.trim().toUpperCase())?.boughtOn;
+    return picked && ISO_DAY.test(picked) && picked <= day ? picked : day;
+  };
+  const asHolding = (row: ReviewRow): Holding => ({ ticker: row.ticker.trim().toUpperCase(), ...(row.name ? { name: row.name } : {}), shares: num(row.shares) ?? 0, avgCostUsd: num(row.avg) ?? 0,
+    ...(row.fx ? { avgCostFx: row.fx } : { boughtOn: boughtOf(row) }) });
   const save = () => {
     setAttempted(true);
     if (needs.length || !review.rows.length) return;
@@ -396,6 +421,7 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
         <div className={s.fields}>
           <label className={s.fieldBox}><span>{t("株数", "Shares")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.shares} onChange={event => edit(row.id, { shares: event.target.value })} /></label>
           <label className={s.fieldBox}><span>{t("平均取得価額(USD)", "Average cost (USD)")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.avg === "" ? "" : `$${row.avg.replace(/^\$/, "")}`} onChange={event => edit(row.id, { avg: event.target.value.replace(/^\$/, "") })} /></label>
+          {!row.fx && <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得日", "Purchase date")}</span><input type="date" max={day} value={row.bought ?? boughtOf(row)} onChange={event => edit(row.id, { bought: event.target.value })} /></label>}
         </div>
       </section>;
     })}</div>
@@ -436,8 +462,9 @@ function SourceSheet({ ja, current, onPick, onClose }: { ja: boolean; current: s
   </div>;
 }
 
-function ManualForm({ ja, onAdd, onCancel }: { ja: boolean; onAdd: (holding: Holding) => void; onCancel: () => void }) {
+function ManualForm({ ja, day, onAdd, onCancel }: { ja: boolean; day: string; onAdd: (holding: Holding) => void; onCancel: () => void }) {
   const [ticker, setTicker] = useState(""), [qty, setQty] = useState(""), [cost, setCost] = useState(""), [fx, setFx] = useState("");
+  const [bought, setBought] = useState(day);
   const [options, setOptions] = useState<{ ticker: string; name: string }[]>([]);
   const [picked, setPicked] = useState(false);
   const symbol = ticker.trim().toUpperCase();
@@ -453,18 +480,36 @@ function ManualForm({ ja, onAdd, onCancel }: { ja: boolean; onAdd: (holding: Hol
     return () => { clearTimeout(timer); controller.abort(); };
   }, [symbol, picked]);
   const rate = fx.trim() === "" ? undefined : Number(fx);
-  const valid = TICKER.test(symbol) && Number(qty) > 0 && Number(cost) > 0 && (rate === undefined || (Number.isFinite(rate) && rate > 50 && rate < 400));
+  const dayOk = ISO_DAY.test(bought) && bought <= day;
+  const valid = TICKER.test(symbol) && Number(qty) > 0 && Number(cost) > 0 && dayOk && (rate === undefined || (Number.isFinite(rate) && rate > 50 && rate < 400));
   const t = pick2(ja);
   return <>
     <header className={s.head}><p className={s.kicker}>ADD</p><h1>{t("手入力で追加", "Add manually")}</h1><p className={s.sub}>{t("ティッカー、株数、平均取得価額を入力します。", "Enter the ticker, shares and average cost.")}</p></header>
-    <form className={s.form} onSubmit={event => { event.preventDefault(); if (valid) onAdd({ ticker: symbol, shares: Number(qty), avgCostUsd: Number(cost), ...(rate ? { avgCostFx: rate } : {}) }); }}>
+    <form className={s.form} onSubmit={event => { event.preventDefault(); if (valid) onAdd({ ticker: symbol, shares: Number(qty), avgCostUsd: Number(cost), boughtOn: bought, ...(rate ? { avgCostFx: rate } : {}) }); }}>
       <label>{t("ティッカーまたは会社名", "Ticker or company name")}<input value={ticker} onChange={event => { setTicker(event.target.value); setPicked(false); if (!event.target.value.trim()) setOptions([]); }} autoCapitalize="characters" placeholder={t("例: NVDA、エヌビディア", "e.g. NVDA, Nvidia")} autoComplete="off" /><small>{t("日本語の会社名でも探せます。候補から選んでください。", "Japanese company names work too. Pick from the suggestions.")}</small></label>
       {!picked && options.length > 0 && <ul className={s.options}>{options.map(option => <li key={option.ticker}><button type="button" onClick={() => { setTicker(option.ticker); setPicked(true); setOptions([]); }}><b>{option.ticker}</b><span>{option.name}</span></button></li>)}</ul>}
       <label>{t("株数", "Shares")}<input inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)} /><small>{t("小数点も入力できます。", "Decimals are OK.")}</small></label>
       <label>{t("平均取得価額(USD)", "Average cost (USD)")}<input inputMode="decimal" value={cost} onChange={event => setCost(event.target.value)} placeholder={t("例: 112.50", "e.g. 112.50")} /></label>
-      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、円での損益も表示できます。", "Enter it to also see gain/loss in yen.")}</small></label>
+      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of this day.")}</small></label>
+      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "If entered, this rate is used instead of the close of the purchase date.")}</small></label>
       <button type="submit" className={`${s.cta} ${s.wide}`} disabled={!valid}>{t("追加する", "Add")}</button>
       <button type="button" className={s.ghost} onClick={onCancel}>{t("やめる", "Cancel")}</button>
     </form>
   </>;
+}
+
+/** Lots saved before the purchase day was asked (no yen rate, no day): one date each, defaulting to today, so the yen gain is never missing. */
+function PurchaseDays({ ja, lots, day, onSave }: { ja: boolean; lots: Holding[]; day: string; onSave: (days: Record<string, string>) => void }) {
+  const key = (lot: Holding) => `${lot.source ?? ""}|${lot.ticker}`;
+  const [days, setDays] = useState<Record<string, string>>({});
+  const t = pick2(ja);
+  const value = (lot: Holding) => days[key(lot)] ?? day;
+  const ok = lots.every(lot => ISO_DAY.test(value(lot)) && value(lot) <= day);
+  return <section className={s.purchaseDays} aria-labelledby="purchase-days-title">
+    <h2 id="purchase-days-title">{t("取得日を入力してください", "Enter the purchase dates")}</h2>
+    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of each purchase date.")}</p>
+    {lots.map(lot => <label key={key(lot)}><span><b>{lot.ticker}</b>{lot.source ? <small>{lot.source}</small> : null}</span>
+      <input type="date" max={day} value={value(lot)} onChange={event => setDays(current => ({ ...current, [key(lot)]: event.target.value }))} /></label>)}
+    <button type="button" className={`${s.cta} ${s.wide}`} disabled={!ok} onClick={() => onSave(Object.fromEntries(lots.map(lot => [key(lot), value(lot)])))}>{t("保存する", "Save")}</button>
+  </section>;
 }

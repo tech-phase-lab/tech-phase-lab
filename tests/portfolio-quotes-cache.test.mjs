@@ -125,3 +125,50 @@ test("portfolio quotes: a read that is refused or fails shows the last good clos
     assert.deepEqual(later.stale, ["MU"]);
   } finally { Date.now = realNow; }
 });
+
+// Nov 29 audit: the screen says 「○月○日の終値」, but during the session the provider's newest daily bar is today's, still moving.
+test("portfolio quotes: during the session the close shown is the last finished session's, with its own date", async () => {
+  const { completedClose } = await load("../lib/portfolio/quotes.ts", [
+    [/import \{ parseTimeSeries \}[^;]*;/, "const parseTimeSeries = globalThis.__parse;"],
+    [/import \{ createBatcher \}[^;]*;/, "const createBatcher = globalThis.__createBatcher;"],
+  ]);
+  const series = { ticker: "NVDA", closes: [151.2, 150.49, 149.3], dates: ["2026-11-30", "2026-11-27", "2026-11-25"], asOf: "2026-11-30" };
+  // Monday 11/30, 11:00 Eastern (EST): today's bar is still moving, so Friday's close is shown.
+  assert.deepEqual(completedClose(series, Date.parse("2026-11-30T16:00:00Z")), { close: 150.49, asOf: "2026-11-27" });
+  // 15:59 Eastern: still Friday's. 16:00 Eastern: today's bar is the close.
+  assert.deepEqual(completedClose(series, Date.parse("2026-11-30T20:59:00Z")), { close: 150.49, asOf: "2026-11-27" });
+  assert.deepEqual(completedClose(series, Date.parse("2026-11-30T21:00:00Z")), { close: 151.2, asOf: "2026-11-30" });
+  // The next morning: the newest bar is a finished session.
+  assert.deepEqual(completedClose(series, Date.parse("2026-12-01T13:00:00Z")), { close: 151.2, asOf: "2026-11-30" });
+  // Summer time (EDT, UTC-4): 15:30 Eastern is 19:30 UTC.
+  const july = { closes: [10, 9], dates: ["2026-07-15", "2026-07-14"], asOf: "2026-07-15" };
+  assert.deepEqual(completedClose(july, Date.parse("2026-07-15T19:30:00Z")), { close: 9, asOf: "2026-07-14" });
+  assert.deepEqual(completedClose(july, Date.parse("2026-07-15T20:00:00Z")), { close: 10, asOf: "2026-07-15" });
+  // Only today's bar and nothing before it: no close rather than a moving price.
+  assert.equal(completedClose({ closes: [10], dates: ["2026-11-30"], asOf: "2026-11-30" }, Date.parse("2026-11-30T16:00:00Z")), null);
+});
+
+test("theme ranking: a reading with a failed chunk is shown but not cached, so the next open reads the rest (owner, Nov 29)", async () => {
+  globalThis.__cacheStore = new Map(); freshReader();
+  process.env.TWELVE_DATA_API_KEY = "test";
+  const tickers = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "LNG", "DVN"];
+  const { loadThemeReturns } = await load("../lib/research/theme-prices.ts", [
+    ['import { unstable_cache } from "next/cache";', memoryCache],
+    [/import \{ GROUPS[^;]*;/, `const GROUPS = [{ id: "resources" }], tickersOf = () => ${JSON.stringify(tickers)};`],
+    [/import \{ createBatcher[^;]*;/, "const createBatcher = globalThis.__createBatcher;"],
+    [/import \{ stockReturns[^;]*;/, "const stockReturns = x => ({ ticker: x.ticker, returns: {} });"],
+    [/import \{ parseTimeSeries[^;]*;/, ""],
+    [/import \{ marketPhase[^;]*;/, "const marketPhase = () => \"closed\";"],
+  ]);
+  let calls = fakeProvider(["DVN"]);
+  const first = await loadThemeReturns("resources");
+  assert.equal(first.stocks.length, 12, "the chunks that came back are shown");
+  calls = fakeProvider();
+  const second = await loadThemeReturns("resources");
+  assert.deepEqual(second.stocks.map(s => s.ticker).sort(), [...tickers].sort(), "the partial reading was not kept");
+  assert.ok(calls.length > 0);
+  calls = fakeProvider();
+  const third = await loadThemeReturns("all");
+  assert.equal(third.stocks.length, tickers.length);
+  assert.equal(calls.length, 0, "a complete reading is cached as before");
+});

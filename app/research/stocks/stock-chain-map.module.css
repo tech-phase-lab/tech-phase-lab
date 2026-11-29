@@ -1,6 +1,7 @@
 /* NVDA's chain map: supplier row, NVDA, then optics/semiconductors, servers/networking and cloud rows. Lines run behind the boxes;
    a tap on a box darkens that company's lines and jumps to its card. Panel colours follow the site's dark theme; line colours mark the relation. */
-.chain { margin: 16px auto 0; max-width: 720px; display: grid; gap: 14px; color: #e9eef5;
+/* The map uses the full width of the company panel, like 01–04 above it (owner, Nov 29: a 720px column centred under them read as a phone layout on a PC). */
+.chain { margin: 16px 0 0; display: grid; gap: 14px; color: #e9eef5;
   --up: #6fb6ea; --down: #ffb35c; --tie: #6fe0b0; --rival: #b9a4e6; --far: #8f9db3; --finance: #e9c46a; --investor: #f28fb5; --borrower: #b6d36b; --gold: #e7c889; --line: #2c3a4d; --muted: #93a7ba; }
 .chain [data-tone="up"] { --tone: var(--up); } .chain [data-tone="down"] { --tone: var(--down); } .chain [data-tone="tie"] { --tone: var(--tie); }
 .chain [data-tone="rival"] { --tone: var(--rival); } .chain [data-tone="far"] { --tone: var(--far); }
@@ -99,3 +100,19 @@
 .more[open] > summary { margin-bottom: 8px; }
 .more[open] > summary::after { content: "（閉じる）"; }
 .chips .more { display: inline-block; align-self: center; font: 600 12px var(--font-mono), ui-monospace, monospace; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 9px; background: transparent; color: #cfd8e6; cursor: pointer; }
+
+/* PC (1024px+, owner's sample 02, Nov 29): 「05 競合は？」 with its tickers beside the heading; the map across the full width with each row's name
+   on the left and wider company boxes, more of them on a row (the lines are drawn exactly as before); the relationship cards three across. */
+@media (min-width: 1024px) {
+  .rivals { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+  .map { gap: 22px; padding: 18px 20px 22px; }
+  .row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 16px; }
+  .row h4 { margin: 0; font-size: 12px; letter-spacing: .04em; }
+  .row h4::after { display: none; }
+  .rootRow .chips { grid-column: 2; }
+  .chips { grid-template-columns: repeat(auto-fill, 120px); gap: 12px; }
+  .chips > .chip { min-width: 120px; padding: 8px 12px; }
+  .chips > .chip:not(.root) b { font-size: 14px; }
+  .chips > .chip:not(.root) small { font-size: 11px; }
+  .items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

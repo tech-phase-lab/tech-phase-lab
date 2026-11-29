@@ -26,6 +26,7 @@ const icons = {
   tag: icon(<><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.2 6.2a1.4 1.4 0 0 1-2 0z" /><circle cx="8.3" cy="8.3" r="1.4" /></>),
   whale: icon(<path d="M12 20.5v-7.2M12 13.3C10.4 9.6 7 7.6 3 7.8c1 3.4 4.6 5.8 9 5.5zM12 13.3c1.6-3.7 5-5.7 9-5.5-1 3.4-4.6 5.8-9 5.5z" />),
   saved: icon(<path d="M6 3.5h12v17l-6-4-6 4z" />),
+  wallet: icon(<><path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2z" /><circle cx="16.5" cy="13.5" r="1" /></>),
   learn: icon(<path d="M12 3l9 5-9 5-9-5zM7 11v5c0 1.5 2.2 3 5 3s5-1.5 5-3v-5" />),
   gem: icon(<path d="M12 3l7 9-7 9-7-9z" />),
   anchor: icon(<><circle cx="12" cy="5" r="2" /><path d="M12 7v14M8 11h8M5 14a7 7 0 0 0 14 0" /></>),
@@ -54,6 +55,8 @@ export default function HomeSidebar({ lang, tab, companyCount, savedCount, openV
   const quick: Item[] = [
     { key: "alerts", icon: icons.alerts, label: t("ハイテク速報", "Tech Alerts"), href: "/research/news", badge: unread ? <em className={styles.freshDot} role="status" aria-label={t("新着あり", "New alerts")} /> : null },
     { key: "search", icon: icons.search, label: t("銘柄検索", "Stock search"), href: "/research/stocks" },
+    // 米国株の資産管理 (PRO): members and the owner's accounts only, as in the phone menu's マイページ (資産管理, ウォッチリスト, 銘柄手帳).
+    ...(member ? [{ key: "portfolio", icon: icons.wallet, label: t("資産管理", "Portfolio"), href: "/research/portfolio" }] : []),
     { key: "watchlist", icon: icons.star, label: t("ウォッチリスト", "Watchlist"), href: "/research/watchlist" },
     { key: "notebook", icon: icons.saved, label: t("銘柄手帳", "Stock Notebook"), href: "/research/notebook" },
     { key: "market", icon: icons.market, label: t("マーケット", "Markets"), href: "/research/market" },

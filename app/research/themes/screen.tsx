@@ -110,7 +110,7 @@ export default function ThemeRankingScreen() {
       <Link className={styles.cta} href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "See Tech Phase PRO")}</Link>
     </section>}
 
-    {plan === "pro" && <section aria-label={t("テーマ別ランキング", "Theme ranking")}>
+    {plan === "pro" && <section aria-label={t("テーマランキング", "Theme Ranking")}>
       <GenreWheel value={group} onChange={next => { setGroup(next); setSample(false); }} ja={ja} />
       <PeriodPills period={period} onChange={setPeriod} ja={ja} />
       {state === "ready" && <BasisLine data={data} period={period} ja={ja} />}

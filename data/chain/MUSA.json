@@ -154,6 +154,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "WMT",
+      "ticker": "WMT",
+      "name": "ウォルマート",
+      "name_en": "Walmart",
+      "sub": "小売",
+      "sub_en": "Retail",
+      "sub_short": "小売",
+      "sub_short_en": "Retail",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "ウォルマートの敷地にある100店舗の土地を借りている(2025年末)",
+          "text_en": "Leases the sites of 100 of its stores from Walmart (end of 2025)",
+          "source": {
+            "label": "マーフィーUSA 10-K(2025年度)",
+            "label_en": "Murphy USA 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1573516/000157351626000090/musa-20251231.htm",
+            "level": "official",
+            "date": "2026-02-18",
+            "quote": "Leased from Walmart 2 | - | 100 | 100"
+          }
+        }
+      ]
     }
   ],
   "far": [],

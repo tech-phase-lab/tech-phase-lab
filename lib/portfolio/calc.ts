@@ -7,6 +7,9 @@ export type Holding = {
   avgCostUsd: number;
   /** JPY per USD when it was bought, if the screen showed the yen cost too (cost in yen / cost in dollars). */
   avgCostFx?: number;
+  /** The day it was bought (YYYY-MM-DD, U.S. Eastern trading day). Without a yen rate, the yen gain uses the USD/JPY close of this day
+   * (lib/portfolio/fx-history.ts); the screen asks for it, defaulting to today, whenever there is no rate. */
+  boughtOn?: string;
   /** The broker this lot was read from (or 手入力). One lot per broker and ticker. */
   source?: string;
   /** The day this lot was last checked against stock splits (YYYY-MM-DD). Splits after it are applied once, then this moves to today. */

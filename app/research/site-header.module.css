@@ -373,3 +373,23 @@
 .proTagMini { display:inline-flex; align-items:center; gap:4px; margin-left:auto; height:20px; padding:0 8px; border:1px solid #7a6330; border-radius:999px; background:#2a2312; color:#e3c47e; font-size:10px; font-weight:700; letter-spacing:.08em; }
 .proTagMini + .chev { margin-left:8px; }
 .proTagCrown { width:11px; height:11px; fill:none; stroke:currentColor; }
+
+/* The sign-in entry (owner, Nov 29): a filled mint 「ログイン」 button right of JA/EN, or the round account icon once signed in. */
+.signIn { display:inline-flex; align-items:center; min-height:28px; padding:0 10px; border-radius:8px; background:#3fdcb0; color:#06231a; font-size:12px; font-weight:800; letter-spacing:.02em; text-decoration:none; white-space:nowrap; }
+.signIn:hover { background:#5ce6c0; }
+.signIn:focus-visible, .accountIcon:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+.signInWait { visibility:hidden; }
+.accountIcon { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#16302a; box-shadow:inset 0 0 0 1px #3fdcb0; color:#bff3e1; font-size:13px; font-weight:800; text-decoration:none; }
+.accountIcon svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+@media (min-width:761px) {
+  .signIn { min-height:36px; padding:0 16px; border-radius:10px; font-size:13px; }
+  .accountIcon { width:36px; height:36px; font-size:14px; }
+}
+/* A phone's header has no sign-in button or account icon (owner, menu-account-1129): signed in, a small initial sits on the menu button. */
+@media (max-width:760px) { .signIn, .accountIcon { display:none; } }
+.menuBtn { position:relative; }
+.menuInitial { position:absolute; right:-5px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#2fbf8f; color:#fff; font-size:9.5px; font-weight:800; line-height:1; box-shadow:0 0 0 2px #0d1218; pointer-events:none; }
+.menuInitial[data-gold] { background:linear-gradient(135deg,#f3d98b,#c9a14e); color:#1a1305; }
+@media (min-width:761px) { .menuInitial { display:none; } }
+/* FREE menu: 18px between the gold 「PROで、もっと深く」 card and the 「PRO機能体験」 row (owner, menu-account-1129). */
+.sheet .cardFree + .grp { margin-top:var(--free-card-gap, 18px); }

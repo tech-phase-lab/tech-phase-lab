@@ -19,7 +19,7 @@ type Facts={ticker:string;name:string;quoteTicker:string};
 export default function CompanyWatch({companies,watch,dive,live=null,titles,stale=null,ownerNotice=false}:{companies:CompanyOption[];watch:WatchView|null;dive?:CompanyDiveView|null;live?:LiveRelease|null;titles:Copy[];stale?:NewerReport|null;ownerNotice?:boolean}) {
  const [lang,setLang]=useResearchLanguage();
  const facts:Facts=(dive??watch)!;const name=`${facts.name}（${facts.ticker}）`;
- return <ResearchToolShell lang={lang} setLang={setLang} title={name} description="" showTools={false} showHeading={false}>
+ return <ResearchToolShell lang={lang} setLang={setLang} title={name} description="" showHeading={false}>
   <CompanySwitcher ticker={facts.ticker} companies={companies} lang={lang} compact/>
   <header className={styles.heading}><h1>{name}</h1></header>
   <QuoteCard ticker={facts.quoteTicker||facts.ticker} variant="gauge" from="watch" name={facts.name}/>

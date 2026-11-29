@@ -36,11 +36,13 @@ function plans(ja: boolean) {
     ] },
   ];
   // Owner, Nov 22: トレジャーハント and クジラの足あと under テーマランキング; the English rows are short so every row keeps one line.
+  // Names as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md): "Theme Ranking", "Ask Rizel", and the relationship map row
+  // says the NVDA map is a free sample (「PRO紹介カードに「連関マップ（NVDAは無料サンプル）」と書く」).
   const pro: Group[] = [
     { title: t("読み解く", "Understand"), rows: [
       [t("決算リサーチ", "Earnings Research"), t("一手先まで読む独自の分析", "What's next")],
-      [t("連関マップ", "Company Map"), t("競合・提携・協業の関係を図解", "Partners & rivals")],
-      [t("テーマランキング", "Theme Rankings"), t("いま強い分野がすぐ分かる", "See what's leading")],
+      [t("連関マップ（NVDAは無料サンプル）", "Company Map (NVDA sample is free)"), t("競合・提携・協業の関係を図解", "Partners & rivals")],
+      [t("テーマランキング", "Theme Ranking"), t("いま強い分野がすぐ分かる", "See what's leading")],
       [t("トレジャーハント", "Treasure Hunt"), t("割安銘柄を毎日掘り起こす", "Daily value finds")],
       [t("クジラの足あと", "Whale Tracks"), t("機関・空売り・自社株買いの裏側", "Funds, shorts & buybacks")],
       [t("銘柄比較 PRO", "Compare PRO"), t("迷う2〜3銘柄を瞬時に見極める", "2–3 stocks side by side")],
@@ -57,14 +59,16 @@ function plans(ja: boolean) {
     { title: t("会員だけの場", "Members only"), rows: [
       [t("週刊 Tech Phase PRO", "PRO Weekly"), t("1週間の変化と展望", "Recap & outlook")],
       [t("リゼルのひとりごと", "RIZEL's Notes"), t("文章と音声で相場を語る", "Read or listen")],
-      [t("リゼルに聞く", "Ask RIZEL"), t("会員の疑問を厳選して深掘り", "Member Q&A")],
+      [t("リゼルに聞く", "Ask Rizel"), t("会員の疑問を厳選して深掘り", "Member Q&A")],
     ] },
   ];
   return { free, pro };
 }
+/** A name with a note in brackets (連関マップ（NVDAは無料サンプル）) is too long for one line beside its description: the description goes under it. */
+const hasAside = (name: string) => /（| \(/.test(name);
 const groups = (list: Group[], ja: boolean) => list.map(group => <section key={group.title} className={styles.group}>
     <h4><span>{group.title}</span></h4>
-    <ul data-ja={ja}>{group.rows.map(([name, note]) => <li key={name}><i aria-hidden="true" />{note ? <><b>{name}</b><em aria-hidden="true" /><span>{note}</span></> : <span className={styles.plain}>{name}</span>}</li>)}</ul>
+    <ul data-ja={ja}>{group.rows.map(([name, note]) => <li key={name} className={note && hasAside(name) ? styles.twoLine : undefined}><i aria-hidden="true" />{note ? <><b>{name}</b><em aria-hidden="true" /><span>{note}</span></> : <span className={styles.plain}>{name}</span>}</li>)}</ul>
   </section>);
 /** The PRO feature list under the price (shared by the introduction card and the account card). */
 export function ProFeatures({ ja }: { ja: boolean }) { return <>{groups(plans(ja).pro, ja)}</>; }

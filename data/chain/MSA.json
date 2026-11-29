@@ -178,6 +178,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "MCTECH",
+      "ticker": "M&C TechGroup",
+      "name": "M&Cテックグループ",
+      "name_en": "M&C TechGroup",
+      "sub": "ガス分析機器(非上場)",
+      "sub_en": "Gas analysis equipment (private)",
+      "sub_short": "計測",
+      "sub_short_en": "Sensing",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年5月に約1億8,900万ドルで買収した",
+          "text_en": "Acquired in May 2025 for about $189 million",
+          "source": {
+            "label": "MSAセーフティ 10-Q(2026年6月期)",
+            "label_en": "MSA Safety 10-Q (quarter ended June 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/66570/000006657026000027/msa-20260630.htm",
+            "level": "official",
+            "date": "2026-07-31",
+            "quote": "On May 6, 2025, the Company acquired M&C in a transaction valued at approximately $189 million, net of cash acquired."
+          }
+        }
+      ]
     }
   ],
   "far": [],

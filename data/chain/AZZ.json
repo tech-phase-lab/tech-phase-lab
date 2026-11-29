@@ -146,6 +146,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "SEATTLEGALV",
+      "ticker": "Seattle Galvanizing",
+      "name": "シアトル・ガルバナイジング",
+      "name_en": "Seattle Galvanizing",
+      "sub": "溶融亜鉛めっき(非上場)",
+      "sub_en": "Galvanizing (private)",
+      "sub_short": "めっき",
+      "sub_short_en": "Coating",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年7月に約5,750万ドルで買収した",
+          "text_en": "Acquired in July 2026 for about $57.5 million",
+          "source": {
+            "label": "AZZ 10-Q(2026年8月期)",
+            "label_en": "AZZ 10-Q (quarter ended August 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/8947/000000894726000187/azz-20260831.htm",
+            "level": "official",
+            "date": "2026-10-13",
+            "quote": "On July 30, 2026, we completed the acquisition of all of the equity interests of Seattle Galvanizing Company, LLC (\"Seattle Galvanizing\"), a privately held provider of hot-dip and spin galvanizing solutions headquartered in Arlington, Washington, for a total purchase price of approximately $57.5 million."
+          }
+        }
+      ]
+    },
+    {
+      "id": "NVT",
+      "ticker": "NVT",
+      "name": "nVent",
+      "name_en": "nVent Electric",
+      "sub": "電気設備",
+      "sub_en": "Electrical products",
+      "sub_short": "電設",
+      "sub_short_en": "Electric",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "出資する合弁会社AVAILから、電気製品事業(EPG)を買い取った(2026年2月期第1四半期)",
+          "text_en": "Bought the Electrical Products Group of its AVAIL joint venture (first quarter of fiscal 2026)",
+          "source": {
+            "label": "AZZ 10-Q(2026年5月期)",
+            "label_en": "AZZ 10-Q (quarter ended May 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/8947/000000894726000162/azz-20260531.htm",
+            "level": "official",
+            "date": "2026-07-08",
+            "quote": "During the first quarter of fiscal 2026, AVAIL completed the sale of the Electrical Products Group (\"EPG\") to nVent Electric plc."
+          }
+        }
+      ]
     }
   ],
   "far": [],

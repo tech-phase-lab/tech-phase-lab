@@ -13,6 +13,8 @@ import { leveragedAsOf } from "./leveraged-etfs.ts";
 import { marketBanner, marketPhase, regularCloseMinutes } from "./us-market-session.ts";
 
 export const FOCUS_ROWS = 6;
+/** PC (owner, Nov 29): 「今日の注目」 in two columns down the theme list's height, twelve stocks. The first six are the phone's six, in the same order. */
+export const FOCUS_ROWS_PC = 12;
 export const FOCUS_MIN_MULTIPLE = 2;
 export const FOCUS_AVERAGE_SESSIONS = 20;
 /** Daily bars asked per stock: the session, the 20 before it, and the close before those (= its previous close when the session's own
@@ -79,18 +81,18 @@ export function focusSession(stats: Record<string, FocusStat>): string | null {
   return dates.find(date => (count.get(date) ?? 0) * 2 >= total) ?? common;
 }
 
-/** The six stocks (owner, Nov 26). Only stocks of `session` take part; `names` gives the row's company name. */
-export function rankFocus(stats: Record<string, FocusStat>, flags: FocusFlags, session: string | null, names: (ticker: string) => string): FocusRow[] {
+/** The six stocks (owner, Nov 26; `count` twelve for the PC, whose first six are the same six). Only stocks of `session` take part; `names` gives the row's company name. */
+export function rankFocus(stats: Record<string, FocusStat>, flags: FocusFlags, session: string | null, names: (ticker: string) => string, count = FOCUS_ROWS): FocusRow[] {
   if (!session) return [];
   const earnings = new Set(flags.earnings), flash = new Set(flags.flash);
   const rows: FocusRow[] = Object.entries(stats).filter(([, stat]) => stat.date === session)
     .map(([ticker, stat]) => ({ ticker, name: names(ticker), change: stat.change, multiple: stat.multiple, earnings: earnings.has(ticker), flash: flash.has(ticker) }));
   const byMultiple = (a: FocusRow, b: FocusRow) => (b.multiple ?? -1) - (a.multiple ?? -1) || Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0) || a.ticker.localeCompare(b.ticker);
-  const qualified = rows.filter(row => row.earnings || row.flash || (row.multiple ?? 0) >= FOCUS_MIN_MULTIPLE).sort(byMultiple).slice(0, FOCUS_ROWS);
+  const qualified = rows.filter(row => row.earnings || row.flash || (row.multiple ?? 0) >= FOCUS_MIN_MULTIPLE).sort(byMultiple).slice(0, count);
   const taken = new Set(qualified.map(row => row.ticker));
   const movers = rows.filter(row => !taken.has(row.ticker) && row.change !== null)
     .sort((a, b) => Math.abs(b.change!) - Math.abs(a.change!) || a.ticker.localeCompare(b.ticker));
-  return [...qualified, ...movers].slice(0, FOCUS_ROWS);
+  return [...qualified, ...movers].slice(0, count);
 }
 
 /** Tickers with earnings on `session` (New York date): the site's calendar (a dated or a date-only entry) and the results feed. */

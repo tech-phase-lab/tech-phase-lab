@@ -13,6 +13,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "主要顧客",
+      "en": "Major customers"
     }
   ],
   "rivals": [],
@@ -143,6 +147,58 @@
             "level": "official",
             "date": "2026-11-10",
             "quote": "The Fifth Amendment was entered into by the Company and the subsidiary guarantors party thereto, Bank of America, N.A., as administrative agent under the Term Facility and PNC Bank, National Association, as administrative agent under the Revolving Facility and as administrative agent for the Secured Parties (as defined in the Credit Agreement) and the several financial institutions or entities party thereto as lenders."
+          }
+        }
+      ]
+    },
+    {
+      "id": "FERG",
+      "ticker": "FERG",
+      "name": "ファーガソン",
+      "name_en": "Ferguson",
+      "sub": "配管資材の卸売",
+      "sub_en": "Plumbing distribution",
+      "sub_short": "卸売",
+      "sub_short_en": "Distrib",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2026年3月期の売上高の13.1%を占める最大の顧客",
+          "text_en": "Largest customer, 13.1% of net sales in fiscal 2026",
+          "source": {
+            "label": "ADS 10-K(2026年3月期)",
+            "label_en": "Advanced Drainage Systems 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+            "level": "official",
+            "date": "2026-05-21",
+            "quote": "Ferguson Enterprises (\"Ferguson\") accounted for 13.1% and Core & Main, Inc. (\"Core & Main\") accounted for 12.8% of fiscal 2026 net sales."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CNM",
+      "ticker": "CNM",
+      "name": "コア&メイン",
+      "name_en": "Core & Main",
+      "sub": "水道資材の卸売",
+      "sub_en": "Water infrastructure distribution",
+      "sub_short": "卸売",
+      "sub_short_en": "Distrib",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2026年3月期の売上高の12.8%を占める主要顧客",
+          "text_en": "Major customer, 12.8% of net sales in fiscal 2026",
+          "source": {
+            "label": "ADS 10-K(2026年3月期)",
+            "label_en": "Advanced Drainage Systems 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+            "level": "official",
+            "date": "2026-05-21",
+            "quote": "Ferguson Enterprises (\"Ferguson\") accounted for 13.1% and Core & Main, Inc. (\"Core & Main\") accounted for 12.8% of fiscal 2026 net sales."
           }
         }
       ]

@@ -21,6 +21,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "顧客",
+      "en": "Customers"
     }
   ],
   "rivals": [
@@ -179,6 +183,32 @@
             "level": "official",
             "date": "2026-02-13",
             "quote": "Specifically, in November 2025, we entered into a credit agreement (the \"PNC Agreement\") with PNC Bank, National Association, acting as the administrative agent, that provides us with $120.0 million in credit consisting of a term loan in an amount of $100.0 million and commitments for revolving loans in an aggregate principal amount at any time outstanding not in excess of $20.0 million (collectively, the \"PNC Facility\")."
+          }
+        }
+      ]
+    },
+    {
+      "id": "PETSBEST",
+      "ticker": "Pets Best",
+      "name": "ペッツ・ベスト・インシュアランス・サービシズ",
+      "name_en": "Pets Best Insurance Services",
+      "sub": "ペット保険(非上場)",
+      "sub_en": "Pet insurance (private)",
+      "sub_short": "保険",
+      "sub_short_en": "Insurance",
+      "row": 4,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2015年から引受会社を務めている保険代理業者で、その他事業の最大の収入源",
+          "text_en": "Third-party pet insurance provider it has underwritten for since 2015; the largest source of revenue in its other business segment",
+          "source": {
+            "label": "トゥルーパニオン 10-K(2025年度)",
+            "label_en": "Trupanion 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1371285/000137128526000018/trup-20251231.htm",
+            "level": "official",
+            "date": "2026-02-13",
+            "quote": "The largest source of revenue within this segment is from our long-standing contractual relationship as an underwriter for Pets Best Insurance Services (\"Pets Best\"), a third-party insurance provider we have worked with since 2015."
           }
         }
       ]

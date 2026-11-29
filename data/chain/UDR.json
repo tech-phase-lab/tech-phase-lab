@@ -150,6 +150,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "LASALLE",
+      "ticker": "LaSalle",
+      "name": "ラサール・インベストメント・マネジメント",
+      "name_en": "LaSalle Investment Management",
+      "sub": "不動産投資(JLL傘下)",
+      "sub_en": "Real estate investment (JLL)",
+      "sub_short": "不動産",
+      "sub_short_en": "Real est",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "賃貸住宅の合弁の相手(UDRが51%を保有)。2026年7月にナッシュビルの物件を追加した",
+          "text_en": "Joint venture partner in apartment communities (UDR owns 51%); UDR contributed a Nashville community in July 2026",
+          "source": {
+            "label": "UDR 10-Q(2026年9月期)",
+            "label_en": "UDR 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/74208/000007420826000087/udr-20260930x10q.htm",
+            "level": "official",
+            "date": "2026-11-03",
+            "quote": "In July 2026, the Company contributed one wholly-owned operating community, with 360 apartment homes located in Nashville, Tennessee, to our existing joint venture with LaSalle, while maintaining our 51% ownership interest in the venture."
+          }
+        }
+      ]
     }
   ],
   "far": [],

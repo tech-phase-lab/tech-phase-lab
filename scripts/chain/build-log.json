@@ -2,10 +2,10 @@
  "about": "Per-ticker build log for the relationship maps (data/chain). Universe: company introductions (lib/research/company-introductions.data.json). Rule (#806, owner update 2026-11-28): the target is five or more companies whose relationship is quoted from an official filing or document; a map with exactly four such companies is also published and marked ready_four (upgrade to five when a fifth is verified); never fewer than four and never an unverified company. Statuses: ready (five or more), ready_four (exactly four; upgrade_target 5), below_five (no longer used: on 2026-11-29 every map published before the rule was brought to four or more quoted companies), skipped (tried; fewer than four verified companies; reason recorded), not_attempted.",
  "updated": "2026-11-29",
  "counts": {
-  "ready": 1454,
-  "ready_four": 12,
+  "ready": 1446,
+  "ready_four": 10,
   "below_five": 0,
-  "skipped": 11,
+  "skipped": 21,
   "not_attempted": 0
  },
  "tickers": {
@@ -167,7 +167,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1253986/000125398626000019/abr-20251231.htm",
      "label": "Arbor Realty Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ABT": {
    "companies": 12,
@@ -333,7 +334,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1273685/000127368523000045/nymt-20221231.htm",
      "label": "New York Mortgage Trust (now Adamas) 10-K (FY2022)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ADBE": {
    "companies": 24,
@@ -476,7 +478,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1002910/000110465925048603/tm2515070d1_8k.htm",
      "label": "Ameren 8-K (May 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AEHR": {
    "companies": 4,
@@ -664,7 +667,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1423689/000142368917000011/agnc10k123116.htm",
      "label": "AGNC Investment 10-K (FY2016)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AGNT": {
    "status": "ready",
@@ -828,7 +832,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1632970/000119312526451939/ahr-20261106.htm",
      "label": "American Healthcare REIT 8-K (November 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AIG": {
    "companies": 12,
@@ -1012,7 +1017,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/897077/000089707726000016/alg-20251231.htm",
      "label": "Alamo Group 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ALGM": {
    "companies": 5,
@@ -1031,7 +1037,7 @@
   "ALGN": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "HEARTLAND",
@@ -1069,7 +1075,17 @@
      "label": "Align Technology 8-K (November 2026)"
     }
    ],
-   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected"
+   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected",
+   "added_2026_11_29": [
+    {
+     "id": "STMN",
+     "name": "Straumann",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1097149/000109714926000014/algn-20251231.htm",
+     "label": "Align Technology 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Straumann, which it sued with its ClearCorrect unit for patent infringement in April 2024 (own 10-K FY2025)."
   },
   "ALGT": {
    "companies": 6,
@@ -1123,7 +1139,52 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1832466/000119312521100476/d292883dex11.htm",
      "label": "Alignment Healthcare agreement filed with its 8-K (March 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "UNH",
+     "name": "UnitedHealth Group",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "CVS",
+     "name": "CVS Health",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "HUM",
+     "name": "Humana",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "CI",
+     "name": "Cigna Group",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1832466/000162828026012545/alhc-20251231.htm",
+     "label": "Alignment Healthcare 10-K (FY2025)"
+    },
+    {
+     "id": "PET",
+     "name": "Wag! Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1842356/000162828023004294/pet-q42022earningsrelease.htm",
+     "label": "Wag! Group 8-K earnings release (February 2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Oxford Finance (Administrative agent of its 2022 term loan)",
+    "Wells Fargo (Joint lead arranger of its 2026 credit facility)",
+    "U.S. Bancorp (Joint lead arranger of its 2026 credit facility)",
+    "Goldman Sachs (Lead underwriter of its 2021 IPO)",
+    "Morgan Stanley (Lead underwriter of its 2021 IPO)"
+   ],
+   "review_2026_11_29": "Map was only lenders and IPO underwriters. Replaced with the four national insurers its own 10-K names as competitors and the Wag! partnership; the 2026 credit facility agent (Citibank) is kept alongside."
   },
   "ALK": {
    "companies": 9,
@@ -1387,7 +1448,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1562401/000156240117000005/a123116-10k.htm",
      "label": "American Homes 4 Rent 10-K (FY2016)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AMKR": {
    "companies": 10,
@@ -1567,7 +1629,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/821026/000082102626000010/ande-20251231.htm",
      "label": "The Andersons 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ANET": {
    "companies": 17,
@@ -1648,7 +1711,7 @@
   "APOG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "UWSOLUTIONS",
@@ -1692,7 +1755,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/6845/000000684526000023/apog-20260228.htm",
      "label": "Apogee Enterprises 10-K (FY ended Feb 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "GROGLASS",
+     "name": "GroGlass",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/6845/000000684526000103/apog-20260829.htm",
+     "label": "Apogee 10-Q (quarter ended August 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added GroGlass: acquired September 2026 (own 10-Q)."
   },
   "APP": {
    "companies": 7,
@@ -1791,7 +1864,7 @@
   "AROC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "NGCS",
@@ -1835,12 +1908,26 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1389050/000138905026000009/aroc-20251231x10k.htm",
      "label": "Archrock 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FLOC",
+     "name": "Flowco Holdings",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1389050/000138905026000039/aroc-20260930x10q.htm",
+     "label": "Archrock 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Flowco Holdings: bought compression contracts and compressors, August 2025 (own 10-Q)."
   },
   "ARW": {
-   "companies": 9,
+   "companies": 8,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "removed_2026_11_29": [
+    "Lattice Semiconductor (Resales by Arrow accounted for approximately 9% of Lattice's revenue in fiscal 2009 and 11% in fiscal 2008)"
+   ],
+   "review_2026_11_29": "Removed Lattice Semiconductor: the only source was a 2010 8-K, and Lattice ended its distribution agreements with Arrow that year."
   },
   "ARWR": {
    "companies": 7,
@@ -2053,7 +2140,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1122976/000119312525141088/d79513d8k.htm",
      "label": "Avient 8-K (June 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AVPT": {
    "companies": 5,
@@ -2061,9 +2149,33 @@
    "in_universe": true
   },
   "AVT": {
-   "companies": 5,
+   "companies": 8,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "added_2026_11_29": [
+    {
+     "id": "POWI",
+     "name": "Power Integrations",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/833640/000083364026000037/powi-20251231x10k.htm",
+     "label": "Power Integrations 10-K (FY2025)"
+    },
+    {
+     "id": "GSIT",
+     "name": "GSI Technology",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1126741/000110465926070962/gsit-20260331x10k.htm",
+     "label": "GSI Technology 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "DGII",
+     "name": "Digi International",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/854775/000085477526000031/dgii-20260930.htm",
+     "label": "Digi International 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added suppliers Power Integrations (Avnet 32% of revenue), GSI Technology (63.7%) and Digi International (a larger distributor), from their 10-Ks."
   },
   "AVTR": {
    "companies": 5,
@@ -2141,7 +2253,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1056903/000110465926018151/tm266217d2_8k.htm",
      "label": "American States Water 8-K (February 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "AX": {
    "companies": 5,
@@ -2230,7 +2343,7 @@
   "AZZ": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "FERNWEH",
@@ -2267,7 +2380,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/8947/000000894726000068/azz-20260228.htm",
      "label": "AZZ 10-K (FY ended Feb 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "SEATTLEGALV",
+     "name": "Seattle Galvanizing",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/8947/000000894726000187/azz-20260831.htm",
+     "label": "AZZ 10-Q (quarter ended August 2026)"
+    },
+    {
+     "id": "NVT",
+     "name": "nVent Electric",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/8947/000000894726000162/azz-20260531.htm",
+     "label": "AZZ 10-Q (quarter ended May 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Seattle Galvanizing: acquired July 2026 (own 10-Q); nVent: bought the Electrical Products Group of its AVAIL joint venture (own 10-Q)."
   },
   "BA": {
    "companies": 10,
@@ -2500,12 +2630,13 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1108134/000110465926099244/tm2623534d1_8k.htm",
      "label": "Beacon Financial 8-K (August 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "BBWI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 9,
+   "companies": 10,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -2570,7 +2701,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/701985/000070198517000022/lb128201710k.htm",
      "label": "L Brands (now Bath & Body Works) 10-K (FY ended Jan 2017)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "ULTA",
+     "name": "Ulta Beauty",
+     "type": "down",
+     "source": "https://www.bbwinc.com/media/newsroom/bath-body-works-expands-reach-with-nationwide-launch-at-ulta-beauty",
+     "label": "Bath & Body Works press release (June 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Ulta Beauty: wholesale partnership in 600+ stores (Bath & Body Works press release, June 2026)."
   },
   "BBY": {
    "companies": 7,
@@ -2627,7 +2769,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
      "label": "Brink's 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "BCPC": {
    "status": "ready",
@@ -2876,13 +3019,13 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1531152/000153115226000007/bj-20260131.htm",
      "label": "BJ's Wholesale Club 10-K (FY ended Jan 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "BJRI": {
-   "status": "ready_four",
+   "status": "ready",
    "in_universe": true,
-   "companies": 4,
-   "upgrade_target": 5,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -2912,7 +3055,44 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1013488/000117184325007384/f8k_111725.htm",
      "label": "BJ's Restaurants 8-K (November 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "CHUYS",
+     "name": "Chuy's Holdings",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1524931/000152493124000008/chuy-20231231.htm",
+     "label": "Chuy's Holdings 10-K (FY2023)"
+    },
+    {
+     "id": "SPG",
+     "name": "Simon Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
+     "label": "Simon Property Group 10-K (FY2025)"
+    },
+    {
+     "id": "FCPT",
+     "name": "Four Corners Property Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1650132/000165013224000045/fcpt-20231231.htm",
+     "label": "Four Corners Property Trust 10-K (FY2023)"
+    },
+    {
+     "id": "SRG",
+     "name": "Seritage Growth Properties",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1628063/000095017024039550/srg-20231231.htm",
+     "label": "Seritage Growth Properties 10-K (FY2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "JPMorgan Chase (Letter of credit issuer under its credit agreement)",
+    "T. Rowe Price (Bought shares in its 2020 private placement through funds it advises)",
+    "Act III Holdings (2020 investor and party to a cooperation agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders and investors. Replaced with a competitor that names BJ's (Chuy's 10-K) and three landlords that list BJ's restaurants as tenants (Simon, Four Corners, Seritage); the credit agreement agent (Bank of America) is kept alongside.",
+   "flag_2026_11_29": "Weak link flagged Nov 29: Simon only lists BJ's among the tenants of its centers."
   },
   "BKE": {
    "status": "ready",
@@ -3017,7 +3197,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1130464/000110465925046204/tm2514279d1_8k.htm",
      "label": "Bright Horizon (formerly Black Hills) 8-K (May 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "BKNG": {
    "companies": 6,
@@ -3175,7 +3356,7 @@
   "BOH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -3219,7 +3400,53 @@
      "source": "https://www.sec.gov/Archives/edgar/data/46195/000119312521186851/d127501dex11.htm",
      "label": "Bank of Hawaii agreement filed with its 8-K (June 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "ALK",
+     "name": "Alaska Air Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/766421/000076642125000009/alk-20241231.htm",
+     "label": "Alaska Air Group 10-K (FY2024)"
+    },
+    {
+     "id": "MATX",
+     "name": "Matson",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/3453/000155837025009928/matx-20250630xex10d3.htm",
+     "label": "Matson agreement filed with its 10-Q (June 2025 quarter)"
+    },
+    {
+     "id": "ALEX",
+     "name": "Alexander & Baldwin",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1545654/000154565425000038/firstamendmenttofourthar.htm",
+     "label": "Alexander & Baldwin agreement filed with its 8-K (November 2025)"
+    },
+    {
+     "id": "HAWAIIANELEC",
+     "name": "Hawaiian Electric Industries",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/354707/000035470725000044/exhibit101heiagreement.htm",
+     "label": "Hawaiian Electric agreement filed with its 8-K (September 2025)"
+    },
+    {
+     "id": "PARR",
+     "name": "Par Pacific",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/821483/000119312526224142/d176382dex101.htm",
+     "label": "Par Pacific agreement filed with its 8-K (May 2026)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Bank of America (Lead underwriter of its 2024 preferred stock offering)",
+    "JPMorgan Chase (Lead underwriter of its 2024 preferred stock offering)",
+    "Keefe, Bruyette & Woods (Lead underwriter of its 2024 preferred stock offering)",
+    "Wells Fargo (Lead underwriter of its 2024 preferred stock offering)",
+    "Goldman Sachs (Lead underwriter of its 2021 preferred stock offering)",
+    "UBS (Lead underwriter of its 2021 preferred stock offering)"
+   ],
+   "review_2026_11_29": "Bank map was only underwriters of its own preferred stock. Replaced with borrowers whose credit agreements name Bank of Hawaii as a lender (Matson, Alexander & Baldwin, Hawaiian Electric, Par Pacific) and the Hawaiian Airlines card partnership (Alaska Air 10-K)."
   },
   "BOOT": {
    "status": "ready",
@@ -3491,7 +3718,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/885550/000088555026000047/cacc-20251231.htm",
      "label": "Credit Acceptance 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CACI": {
    "companies": 11,
@@ -3562,7 +3790,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/887596/000110465926037831/tm2610653d1_8k.htm",
      "label": "The Cheesecake Factory 8-K (March 2026)"
     }
-   ]
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Nathan's Famous (supplier). Removed Macerich, which only lists it among mall tenants; the map goes back under review until a fourth core relationship is verified.",
+   "removed_2026_11_29": [
+    "Macerich (Lists it as a mall tenant)"
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CALM": {
    "companies": 5,
@@ -3623,7 +3856,7 @@
   "CASY": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -3674,7 +3907,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/726958/000072695823000059/casy-20230430.htm",
      "label": "Casey's 10-K (FY ended Apr 2023)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "CPAY",
+     "name": "Corpay",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1175454/000117545426000018/flt-20251231.htm",
+     "label": "Corpay 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Corpay, which names Casey's among the fuel partners whose branded fuel card programs it runs (Corpay 10-K FY2025)."
   },
   "CAT": {
    "companies": 13,
@@ -3778,7 +4021,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/22356/000002235626000069/cbsh-20251231.htm",
      "label": "Commerce Bancshares 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CBT": {
    "status": "ready",
@@ -3827,7 +4071,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/16040/000119312526469897/cbt-20260930.htm",
      "label": "Cabot 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CBU": {
    "status": "ready",
@@ -3955,7 +4200,7 @@
   "CCS": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "ANGLIA",
@@ -3999,7 +4244,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1576940/000114036126038259/ef20083014_form8k.htm",
      "label": "Century Communities 8-K (October 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "HISTORYMAKER",
+     "name": "HistoryMaker Homes",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1576940/000157694026000071/ccs-20260930x10q.htm",
+     "label": "Century Communities 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added HistoryMaker Homes: acquired October 2026 (own 10-Q)."
   },
   "CDE": {
    "companies": 6,
@@ -4014,7 +4270,7 @@
   "CDP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "PNC",
@@ -4051,7 +4307,58 @@
      "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
      "label": "COPT Defense Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "GD",
+     "name": "General Dynamics",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "PERATON",
+     "name": "Peraton",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "BA",
+     "name": "The Boeing Company",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "NOC",
+     "name": "Northrop Grumman",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "CACI",
+     "name": "CACI International",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    },
+    {
+     "id": "BAH",
+     "name": "Booz Allen Hamilton",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000011/cdp-20251231.htm",
+     "label": "COPT Defense Properties 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "M&T Bank (A lender under its credit agreement)",
+    "KeyCorp (A lender under its credit agreement)",
+    "TD Bank (A lender under its credit agreement)",
+    "JPMorgan Chase (A lender under its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with six of the 20 largest tenants named in its own 10-K (FY2025); one lender (PNC) is kept alongside."
   },
   "CDW": {
    "companies": 10,
@@ -4261,7 +4568,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/19584/000001958420000006/che-20191231x10k.htm",
      "label": "Chemed 10-K (FY2019)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CHEF": {
    "status": "ready",
@@ -4310,7 +4618,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1517175/000151717526000030/chef-20261019.htm",
      "label": "The Chefs' Warehouse 8-K (October 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CHH": {
    "companies": 6,
@@ -4500,7 +4809,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/811156/000110465925114875/tm2531890d1_8k.htm",
      "label": "CMS Energy 8-K (November 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CNC": {
    "companies": 8,
@@ -4520,7 +4830,7 @@
   "CNM": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "HD",
@@ -4557,7 +4867,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1856525/000185652526000031/cnm-20260201.htm",
      "label": "Core & Main 10-K (FY ended Feb 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "WMS",
+     "name": "Advanced Drainage Systems",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Advanced Drainage Systems, which names Core & Main as a 12.8% customer (ADS 10-K FY ended March 2026)."
   },
   "CNP": {
    "companies": 6,
@@ -4725,9 +5045,8 @@
    "in_universe": true
   },
   "CPT": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "TRSTEXAS",
@@ -4785,6 +5104,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/906345/000119312526115667/d900833d8k.htm",
      "label": "Camden Property Trust 8-K (March 2026)"
     }
+   ],
+   "reason": "Only lenders on the map; fewer than four business relationships could be verified (Summit Properties 2005 and Paragon Group 1997 acquisitions, Teacher Retirement System of Texas fund interests). Own 10-K names no tenants or competitors; other filers name it only in peer groups or the RealPage antitrust suits.",
+   "unpublished_2026_11_29": "Only lenders on the map; fewer than four business relationships could be verified (Summit Properties 2005 and Paragon Group 1997 acquisitions, Teacher Retirement System of Texas fund interests). Own 10-K names no tenants or competitors; other filers name it only in peer groups or the RealPage antitrust suits.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (acquisitions, joint ventures, competition)",
+    "EDGAR full-text search for 'Camden Property Trust' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "CQP": {
@@ -4921,7 +5246,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/17843/000001784317000050/crs630201710k.htm",
      "label": "Carpenter Technology 10-K (FY ended Jun 2017)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CRSR": {
    "companies": 11,
@@ -5012,7 +5338,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/798359/000079835926000014/csr-20251231.htm",
      "label": "Centerspace 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CSW": {
    "companies": 7,
@@ -5027,7 +5354,8 @@
   "CTAS": {
    "companies": 6,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "flag_2026_11_29": "Weak links flagged Nov 29: ABM, Aramark and Rollins appear only in the stock-performance peer group."
   },
   "CTRE": {
    "companies": 5,
@@ -5052,7 +5380,7 @@
   "CUBE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "PSA",
@@ -5096,7 +5424,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1298675/000110465925076934/tm2523233d1_8k.htm",
      "label": "CubeSmart 8-K (August 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NSA",
+     "name": "National Storage Affiliates",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1298675/000129867526000010/cube-20251231x10k.htm",
+     "label": "CubeSmart 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: had three business relationships beside lenders. Added National Storage Affiliates, named as a key competitor in its own 10-K (FY2025)."
   },
   "CUZ": {
    "status": "ready",
@@ -5138,7 +5476,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/25232/000002523226000036/cuz-20260401.htm",
      "label": "Cousins Properties 8-K (April 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CVBF": {
    "status": "ready",
@@ -5300,7 +5639,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/730464/000115752319002080/a52115923ex2_1.htm",
      "label": "Adtalem (now Covista) agreement filed with its 8-K (October 2019)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CVX": {
    "companies": 6,
@@ -5374,7 +5714,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1035201/000110465925048724/tm2514576d4_8k.htm",
      "label": "California Water Service Group 8-K (May 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "CXM": {
    "companies": 11,
@@ -5396,7 +5737,7 @@
   "CXW": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "ALTERDOMUS",
@@ -5433,7 +5774,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526060669/cxw-20251231.htm",
      "label": "CoreCivic 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "CSP",
+     "name": "CSP",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526449151/cxw-20260930.htm",
+     "label": "CoreCivic 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "USICE",
+     "name": "U.S. Immigration and Customs Enforcement",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526449151/cxw-20260930.htm",
+     "label": "CoreCivic 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added CSP: acquired April 2026 (own 10-Q); ICE: customer agreement for the California City facility, April 2025 (own 10-Q)."
   },
   "CYTK": {
    "companies": 7,
@@ -5488,7 +5846,7 @@
   "DCOM": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "RJF",
@@ -5532,7 +5890,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/846617/000157104917002297/t1700133_10k.htm",
      "label": "Bridge Bancorp (now Dime) 10-K (FY2016)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "ESBANCSHARES",
+     "name": "ES Bancshares (Empire State Bank)",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/846617/000084661726000052/dcom-20260930x10q.htm",
+     "label": "Dime Community Bancshares 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added ES Bancshares: merger agreement signed October 2026, pending (own 10-Q)."
   },
   "DD": {
    "companies": 10,
@@ -5589,7 +5957,44 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
      "label": "Easterly Government Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "YORKSPACE",
+     "name": "York Space Systems",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "NOC",
+     "name": "Northrop Grumman",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "CVS",
+     "name": "CVS Health",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    },
+    {
+     "id": "J",
+     "name": "Jacobs Solutions",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1622194/000119312526064115/dea-20251231.htm",
+     "label": "Easterly Government Properties 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Citigroup (Administrative agent on its credit agreement)",
+    "Wells Fargo (A lender under its credit agreement)",
+    "Truist Financial (A lender under its credit agreement)",
+    "U.S. Bancorp (A lender under its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with four private-sector tenants named in its own 10-K (FY2025); the administrative agent (PNC) is kept alongside."
   },
   "DECK": {
    "companies": 5,
@@ -5738,7 +6143,7 @@
   "DHI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "FNMA",
@@ -5775,7 +6180,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/882184/000088218426000157/dhi-20260930.htm",
      "label": "D.R. Horton 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FOR",
+     "name": "Forestar Group",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/882184/000088218426000157/dhi-20260930.htm",
+     "label": "D.R. Horton 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Forestar Group, the majority-owned lot developer (own 10-K FY ended September 2026)."
   },
   "DINO": {
    "companies": 5,
@@ -5852,7 +6267,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/27996/000110465925121857/tm2533634d1_8k.htm",
      "label": "Deluxe 8-K (December 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "DMC": {
    "companies": 5,
@@ -6174,7 +6590,7 @@
   "DXPE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "PREMIERFLOW",
@@ -6218,7 +6634,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1020710/000162828026012382/dxpe-20251231.htm",
      "label": "DXP Enterprises 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MEQUIPCO",
+     "name": "Mequipco",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1020710/000162828026054179/dxpe-20260630.htm",
+     "label": "DXP Enterprises 10-Q (quarter ended June 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Mequipco: acquired August 2026 (own 10-Q)."
   },
   "DY": {
    "companies": 8,
@@ -6275,7 +6701,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1810546/000119312523237717/d550407dex21.htm",
      "label": "Eastern Bankshares agreement filed with its 8-K (September 2023)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ECHO": {
    "companies": 7,
@@ -6393,7 +6820,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1411342/000162828025059006/efc-20251223.htm",
      "label": "Ellington Financial 8-K (December 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "EFOR": {
    "companies": 9,
@@ -6450,7 +6878,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1050441/000105044126000021/egbn-20251231.htm",
      "label": "Eagle Bancorp 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "EGHT": {
    "companies": 9,
@@ -6497,12 +6926,13 @@
      "source": "https://www.sec.gov/Archives/edgar/data/49600/000004960026000010/egp-20251231.htm",
      "label": "EastGroup Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "EHC": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "LEEHEALTH",
@@ -6539,7 +6969,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/785161/000078516126000156/ehc-20260514.htm",
      "label": "Encompass Health 8-K (May 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PIEDMONT",
+     "name": "Piedmont Healthcare",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/785161/000078516126000081/ehc-20251231.htm",
+     "label": "Encompass Health 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Piedmont Healthcare, its joint venture partner in Augusta, Georgia (own 10-K FY2025)."
   },
   "EIG": {
    "status": "ready",
@@ -6599,9 +7039,8 @@
    "in_universe": true
   },
   "ELS": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -6638,6 +7077,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/895417/000089541721000027/thirdarcreditagreement.htm",
      "label": "Equity LifeStyle Properties agreement filed with its 8-K (April 2021)"
     }
+   ],
+   "reason": "Only lenders on the map; no business counterparty is named in its own 10-K (properties and own brands only), and other filers name it only in peer groups or index lists.",
+   "unpublished_2026_11_29": "Only lenders on the map; no business counterparty is named in its own 10-K (properties and own brands only), and other filers name it only in peer groups or index lists.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (joint ventures, competition, suppliers)",
+    "EDGAR full-text search for 'Equity LifeStyle' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "ELV": {
@@ -6734,7 +7179,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1125376/000112537619000134/exhibit21.htm",
      "label": "Ensign Group agreement filed with its 8-K (October 2019)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ENTG": {
    "companies": 5,
@@ -6800,7 +7246,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/6955/000000695526000109/epac-20260831.htm",
      "label": "Enerpac Tool Group 10-K (FY ended Aug 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "EPAM": {
    "companies": 10,
@@ -6869,7 +7316,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1333986/000133398626000012/eqh-20251231.htm",
      "label": "Equitable Holdings 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "EQIX": {
    "companies": 15,
@@ -7009,7 +7457,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/920522/000114036113047112/ex2_1.htm",
      "label": "Essex Property Trust agreement filed with its 8-K (December 2013)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ESTC": {
    "companies": 11,
@@ -7060,7 +7509,7 @@
   "EVRG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "AEP",
@@ -7118,7 +7567,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1711269/000171126926000017/evrg-20251231.htm",
      "label": "Evergy 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "TRANSOURCE",
+     "name": "Transource Energy",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1711269/000171126926000017/evrg-20251231.htm",
+     "label": "Evergy 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Transource Energy, 13.5% owned by its Evergy Transmission Company unit (own 10-K FY2025)."
   },
   "EW": {
    "companies": 5,
@@ -7489,7 +7948,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/887936/000119312526291542/fcn-20260630.htm",
      "label": "FTI Consulting 8-K (July 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "FCPT": {
    "status": "ready",
@@ -7531,7 +7991,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1650132/000119312526048898/fcpt-20251231.htm",
      "label": "Four Corners Property Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "FCX": {
    "companies": 8,
@@ -7577,7 +8038,7 @@
   "FELE": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 10,
    "added_2026_11_26": [
     {
      "id": "PUMPENG",
@@ -7621,7 +8082,38 @@
      "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
      "label": "Franklin Electric 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PNR",
+     "name": "Pentair",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "XYL",
+     "name": "Xylem",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "VNT",
+     "name": "Vontier",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    },
+    {
+     "id": "DOV",
+     "name": "Dover",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000009/fele-20251231.htm",
+     "label": "Franklin Electric 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Pentair, Xylem, Vontier and Dover, named as principal competitors in its own 10-K (FY2025)."
   },
   "FERG": {
    "companies": 5,
@@ -7668,7 +8160,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/708955/000119312525274210/d67495d8k.htm",
      "label": "First Financial Bancorp 8-K (November 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "FFIN": {
    "status": "ready",
@@ -8085,7 +8578,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/921825/000092182526000012/fr-20251231.htm",
      "label": "First Industrial Realty Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "FROG": {
    "companies": 6,
@@ -8159,7 +8653,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1727263/000110465918059550/a18-35090_1ex2d1.htm",
      "label": "Frontdoor agreement filed with its 8-K (October 2018)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "FTI": {
    "companies": 10,
@@ -8496,7 +8991,7 @@
   "GGG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_28": [
     {
      "id": "USB",
@@ -8547,7 +9042,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1699150/000162828026008617/iri-20251231.htm",
      "label": "Ingersoll Rand 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "VALCOMELTON",
+     "name": "Valco Melton",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/42888/000004288826000145/ggg-20260925.htm",
+     "label": "Graco 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Valco Melton: acquired August 2026 (own 10-Q)."
   },
   "GIII": {
    "companies": 8,
@@ -8623,7 +9129,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1224608/000122460826000017/cno-20251231.htm",
      "label": "CNO Financial 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "GLPI": {
    "companies": 7,
@@ -8690,7 +9197,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1526113/000162828026011696/gnl-20251231.htm",
      "label": "Global Net Lease 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "GNRC": {
    "companies": 10,
@@ -8743,9 +9251,8 @@
    "in_universe": false
   },
   "GRBK": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "FLG",
@@ -8782,6 +9289,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1373670/000162828026011798/grbk-20251231.htm",
      "label": "Green Brick Partners 10-K (FY2025)"
     }
+   ],
+   "reason": "Homebuilder map was lenders, an underwriter and a shareholder; one business relationship verified (Challenger Homes stake sold in 2024). Own 10-K names no competitors, suppliers or land sellers; other filers name it only in peer groups or biographies.",
+   "unpublished_2026_11_29": "Homebuilder map was lenders, an underwriter and a shareholder; one business relationship verified (Challenger Homes stake sold in 2024). Own 10-K names no competitors, suppliers or land sellers; other filers name it only in peer groups or biographies.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Green Brick' 2024-2026"
    ]
   },
   "GRMN": {
@@ -8909,7 +9422,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1718512/000162828026007719/gtes-20251231.htm",
      "label": "Gates Industrial 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "GTLB": {
    "companies": 7,
@@ -8957,7 +9471,8 @@
      "label": "Getty Realty 10-K (FY2025)"
     }
    ],
-   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected"
+   "retry_2026_11_28": "Map was already published with five quoted companies; log status corrected",
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "GVA": {
    "companies": 6,
@@ -9029,7 +9544,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1109242/000162828017002056/hafc201610-kmain.htm",
      "label": "Hanmi Financial 10-K (FY2016)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "HAL": {
    "companies": 18,
@@ -9100,7 +9616,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1561894/000119312525286912/d78759d8k.htm",
      "label": "HA Sustainable Infrastructure Capital 8-K (November 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "HAYW": {
    "status": "ready",
@@ -9195,7 +9712,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1400810/000119312526076743/hci-20251231.htm",
      "label": "HCI Group 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "HCSG": {
    "status": "ready",
@@ -9264,7 +9782,7 @@
   "HIG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 9,
    "added_2026_11_26": [
     {
      "id": "BRK",
@@ -9308,7 +9826,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/874766/000087476625000094/hig-20250924.htm",
      "label": "The Hartford 8-K (September 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "WELLINGTON",
+     "name": "Wellington Management",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+     "label": "The Hartford 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "EQH",
+     "name": "Equitable Holdings",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+     "label": "The Hartford 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "AARP",
+     "name": "AARP",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/874766/000087476626000078/hig-20260930.htm",
+     "label": "The Hartford 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Wellington Management: agreed to buy Hartford Funds, June 2026 (own 10-Q); Equitable Holdings: bought Equitable's employee benefits business, October 2026 (own 10-Q); AARP: exclusive licensing agreement for personal insurance through 2032 (own 10-Q)."
   },
   "HII": {
    "companies": 9,
@@ -9346,9 +9888,8 @@
    "in_universe": true
   },
   "HLNE": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -9385,6 +9926,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1433642/000143364226000019/hlne-20260331.htm",
      "label": "Hamilton Lane 10-K (FY ended Mar 2026)"
     }
+   ],
+   "reason": "Asset manager map was lenders and underwriters plus one investment agreement; three business relationships verified (PennantPark joint venture, Securitize tokenized-fund partnership, Russell Investments 2021 agreement), short of four.",
+   "unpublished_2026_11_29": "Asset manager map was lenders and underwriters plus one investment agreement; three business relationships verified (PennantPark joint venture, Securitize tokenized-fund partnership, Russell Investments 2021 agreement), short of four.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2026 (competition)",
+    "EDGAR full-text search for 'Hamilton Lane' 2023-2026"
    ]
   },
   "HLT": {
@@ -9577,12 +10124,13 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1360604/000136060425000126/hr-20251217.htm",
      "label": "Healthcare Realty Trust 8-K (December 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "HRB": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "USB",
@@ -9619,7 +10167,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/12659/000001265926000026/hrb-20260630.htm",
      "label": "H&R Block 10-K (FY ended Jun 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "AFRM",
+     "name": "Affirm",
+     "type": "tie",
+     "source": "https://www.hrblock.ca/blog/h-and-r-block-canada-taps-affirm-to-make-tax-season-less-taxing",
+     "label": "H&R Block Canada press release (February 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Affirm: payment partnership in Canada (H&R Block Canada press release, February 2026)."
   },
   "HRL": {
    "companies": 6,
@@ -9803,7 +10361,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/766829/000162828026012438/hto-20251231.htm",
      "label": "H2O America 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "HUBB": {
    "companies": 9,
@@ -10022,7 +10581,7 @@
   "IBP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 10,
    "added_2026_11_26": [
     {
      "id": "CAROLINAPF",
@@ -10066,7 +10625,38 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
      "label": "Installed Building Products 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "OC",
+     "name": "Owens Corning",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "KNAUF",
+     "name": "Knauf Insulation",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "CERTAINTEED",
+     "name": "CertainTeed (Saint-Gobain)",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    },
+    {
+     "id": "JOHNSMANVILLE",
+     "name": "Johns Manville (Berkshire Hathaway)",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1580905/000158090526000004/ibp-20251231.htm",
+     "label": "Installed Building Products 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Owens Corning, Knauf Insulation, CertainTeed and Johns Manville, the four fiberglass makers it buys from (own 10-K FY2025)."
   },
   "ICE": {
    "companies": 6,
@@ -10196,7 +10786,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm",
      "label": "IES Holdings 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "IEX": {
    "status": "ready",
@@ -10259,7 +10850,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/832101/000119312526381880/d421581d8k.htm",
      "label": "IDEX 8-K (September 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "IFF": {
    "companies": 7,
@@ -10407,7 +10999,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1687229/000119312525181906/d93422d8k.htm",
      "label": "Invitation Homes 8-K (August 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "IONQ": {
    "companies": 18,
@@ -10516,7 +11109,7 @@
   "IT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 10,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -10574,7 +11167,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/749251/000074925122000006/it-20211231.htm",
      "label": "Gartner 10-K (FY2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "G2",
+     "name": "G2",
+     "type": "tie",
+     "source": "https://www.prnewswire.com/news-releases/g2-to-acquire-capterra-software-advice-and-getapp-from-gartner-302673901.html",
+     "label": "G2 press release (January 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added G2: agreed to buy Capterra, Software Advice and GetApp (G2 press release, January 2026).",
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ITGR": {
    "companies": 10,
@@ -10676,7 +11280,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1689796/000110465926016450/jbgs-20251231x10k.htm",
      "label": "JBG SMITH 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "JBHT": {
    "companies": 8,
@@ -11027,7 +11632,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/55242/000119312526253476/d136977d8k.htm",
      "label": "Kennametal 8-K (June 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "KMX": {
    "status": "ready",
@@ -11265,7 +11871,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/912766/000162828026009479/laur-20251231.htm",
      "label": "Laureate Education 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "LAZ": {
    "status": "ready",
@@ -11403,7 +12010,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1845257/000119312526071462/lfst-20251231.htm",
      "label": "LifeStance Health Group 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "LFUS": {
    "companies": 10,
@@ -11411,9 +12019,8 @@
    "in_universe": true
   },
   "LGIH": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -11450,6 +12057,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1580670/000119312513445639/d631162dex21.htm",
      "label": "LGI Homes agreement filed with its 8-K (November 2013)"
     }
+   ],
+   "reason": "Only lenders and sales agents beside one 2013 joint venture; two business relationships verified (loanDepot mortgage joint venture, GTIS 2013). Own 10-K does not name wholesale buyers, suppliers or competitors.",
+   "unpublished_2026_11_29": "Only lenders and sales agents beside one 2013 joint venture; two business relationships verified (loanDepot mortgage joint venture, GTIS 2013). Own 10-K does not name wholesale buyers, suppliers or competitors.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (joint ventures, wholesale business, competition)",
+    "EDGAR full-text search for 'LGI Homes' 2023-2026: peer groups, bond holdings, the loanDepot joint venture"
    ]
   },
   "LGND": {
@@ -11646,7 +12259,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/352541/000119312526116244/d131241d8k.htm",
      "label": "Alliant Energy 8-K (March 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "LNTH": {
    "companies": 10,
@@ -11715,7 +12329,7 @@
   "LPG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 8,
+   "companies": 11,
    "added_2026_11_28": [
     {
      "id": "C",
@@ -11773,7 +12387,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
      "label": "Dorian LPG 10-K (FY ended Mar 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "XOM",
+     "name": "Exxon Mobil",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "CVX",
+     "name": "Chevron",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "SHEL",
+     "name": "Shell",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+     "label": "Dorian LPG 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Exxon Mobil, Chevron and Shell, named as customers directly or through the Helios Pool (own 10-K FY ended March 2026)."
   },
   "LPX": {
    "status": "ready",
@@ -12005,7 +12643,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/910108/000091010826000009/lxp-20251231.htm",
      "label": "LXP Industrial Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "LYB": {
    "companies": 5,
@@ -12120,7 +12759,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/57131/000005713120000035/lzb-20200425x10k.htm",
      "label": "La-Z-Boy 10-K (FY ended Apr 2020)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MA": {
    "companies": 9,
@@ -12128,9 +12768,8 @@
    "in_universe": true
   },
   "MAA": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "KEY",
@@ -12167,6 +12806,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/912595/000119312526282807/maa-20260622.htm",
      "label": "Mid-America Apartment Communities 8-K (June 2026)"
     }
+   ],
+   "reason": "Only lenders on the map; one business relationship verified (2016 Post Properties merger). Own 10-K names no tenants, suppliers or competitors; other filers name it only in peer groups or as a co-defendant in the RealPage antitrust suits.",
+   "unpublished_2026_11_29": "Only lenders on the map; one business relationship verified (2016 Post Properties merger). Own 10-K names no tenants, suppliers or competitors; other filers name it only in peer groups or as a co-defendant in the RealPage antitrust suits.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Mid-America Apartment' in other filers' 10-K/10-Q/8-K/S-4/DEFM14A 2023-2026"
    ]
   },
   "MAC": {
@@ -12207,7 +12852,7 @@
   "MATW": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "DURAVANT",
@@ -12244,7 +12889,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/63296/000119312525051989/d934510d8k.htm",
      "label": "Matthews International 8-K (March 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "DODGE",
+     "name": "The Dodge Company",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/63296/000006329626000076/matw-20260630.htm",
+     "label": "Matthews International 10-Q (quarter ended June 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added The Dodge Company: acquired May 2025 (own 10-Q)."
   },
   "MATX": {
    "status": "ready",
@@ -12347,7 +13003,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1629019/000104746917006373/a2233443zex-2_2.htm",
      "label": "Merchants Bancorp agreement filed with its S-1 (October 2017)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MC": {
    "companies": 9,
@@ -12408,12 +13065,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/907242/000110465926018717/mcri-20251231x10k.htm",
      "label": "Monarch Casino & Resort 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MCY": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -12450,6 +13107,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/64996/000119312526269392/d146636dex11.htm",
      "label": "Mercury General agreement filed with its 8-K (June 2026)"
     }
+   ],
+   "reason": "Insurer map was only lenders and an underwriter; own 10-K names competitors and reinsurers only by type, and no other filer names it in a business relationship.",
+   "unpublished_2026_11_29": "Insurer map was only lenders and an underwriter; own 10-K names competitors and reinsurers only by type, and no other filer names it in a business relationship.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (competition, reinsurance, distribution)",
+    "EDGAR full-text search for 'Mercury General' 2023-2026"
    ]
   },
   "MDB": {
@@ -12599,7 +13262,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1698990/000110465926084859/tm2620557d2_ex2-1.htm",
      "label": "Magnolia Oil & Gas agreement filed with its 8-K (July 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MHK": {
    "status": "ready",
@@ -12655,7 +13319,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/851968/000085196817000020/a201610kdocument.htm",
      "label": "Mohawk Industries 10-K (FY2016)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MHO": {
    "status": "ready",
@@ -12704,7 +13369,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/799292/000079929226000006/mho-20251231.htm",
      "label": "M/I Homes 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MIDD": {
    "companies": 12,
@@ -12758,7 +13424,8 @@
   "MMI": {
    "companies": 8,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "flag_2026_11_29": "Weak links flagged Nov 29: CBRE, Colliers, Cushman & Wakefield, JLL and Newmark appear only as the peer group it describes as its primary competitors."
   },
   "MMM": {
    "companies": 8,
@@ -12896,7 +13563,7 @@
   "MRP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "LEN",
@@ -12933,7 +13600,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/2017206/000201720626000002/ck0002017206-20251231.htm",
      "label": "Millrose Properties 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NEWHOMECO",
+     "name": "The New Home Company",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/2017206/000201720626000002/ck0002017206-20251231.htm",
+     "label": "Millrose Properties 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added The New Home Company, to which it committed up to $700 million of land banking capital in May 2025 (own 10-K FY2025)."
   },
   "MRSH": {
    "status": "ready",
@@ -13046,7 +13723,7 @@
   "MSA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "AUTRONICA",
@@ -13090,7 +13767,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/66570/000006657026000005/msa-20251231.htm",
      "label": "MSA Safety 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MCTECH",
+     "name": "M&C TechGroup",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/66570/000006657026000027/msa-20260630.htm",
+     "label": "MSA Safety 10-Q (quarter ended June 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added M&C TechGroup: acquired May 2025 (own 10-Q)."
   },
   "MSCI": {
    "companies": 5,
@@ -13137,7 +13824,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/66004/000162828026009777/msex-20251231.htm",
      "label": "Middlesex Water 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MSFT": {
    "companies": 24,
@@ -13194,7 +13882,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1003078/000100307825000181/msm-20251210.htm",
      "label": "MSC Industrial Direct 8-K (December 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MSTR": {
    "companies": 7,
@@ -13319,7 +14008,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/833079/000083307916000119/mth-10kx2015.htm",
      "label": "Meritage Homes 10-K (FY2015)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MTN": {
    "companies": 12,
@@ -13395,7 +14085,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/891014/000089101426000067/form10k.htm",
      "label": "Minerals Technologies 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "MTZ": {
    "companies": 8,
@@ -13452,7 +14143,7 @@
   "MUSA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "QUICKCHEK",
@@ -13489,7 +14180,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1573516/000157351626000090/musa-20251231.htm",
      "label": "Murphy USA 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "WMT",
+     "name": "Walmart",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1573516/000157351626000090/musa-20251231.htm",
+     "label": "Murphy USA 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Walmart, which leases it the sites of 100 stores (own 10-K FY2025)."
   },
   "MWA": {
    "companies": 6,
@@ -13548,7 +14249,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/57515/000005751526000019/mzti-20260630.htm",
      "label": "Marzetti 10-K (FY ended Jun 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NABL": {
    "companies": 10,
@@ -13607,7 +14309,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1475841/000155837023002370/nbhc-20221231x10k.htm",
      "label": "National Bank Holdings 10-K (FY2022)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NBIS": {
    "companies": 14,
@@ -13889,7 +14592,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1047335/000143774926018604/nhc20260527_8k.htm",
      "label": "National HealthCare 8-K (May 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NHI": {
    "companies": 9,
@@ -14063,7 +14767,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1043219/000119312525328728/d93819d8k.htm",
      "label": "Annaly Capital Management 8-K (December 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NMIH": {
    "companies": 7,
@@ -14103,7 +14808,7 @@
   "NOVT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "KEONN",
@@ -14147,7 +14852,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1076930/000095017025093046/novt-20250627.htm",
      "label": "Novanta 8-K (July 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "RIVERPOINT",
+     "name": "Riverpoint Medical",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1076930/000119312526453802/novt-20261002.htm",
+     "label": "Novanta 10-Q (quarter ended October 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Riverpoint Medical: acquired July 2026 (own 10-Q)."
   },
   "NOW": {
    "companies": 26,
@@ -14282,9 +14997,8 @@
    "in_universe": true
   },
   "NSSC": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "HSBC",
@@ -14321,6 +15035,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/69633/000110465920135267/tm2038152d2_ex1-1.htm",
      "label": "Napco agreement filed with its 8-K (December 2020)"
     }
+   ],
+   "reason": "Only its bank and secondary-offering underwriters on the map; two business relationships verified (Alarm.com and Ooma name Napco as a competitor). Own 10-K names no customers, suppliers or competitors.",
+   "unpublished_2026_11_29": "Only its bank and secondary-offering underwriters on the map; two business relationships verified (Alarm.com and Ooma name Napco as a competitor). Own 10-K names no customers, suppliers or competitors.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2026 and FY2025",
+    "EDGAR full-text search for 'Napco Security' 2023-2026: Alarm.com and Ooma competitor lists, peer groups"
    ]
   },
   "NTAP": {
@@ -14402,7 +15122,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1368757/000119312526451587/gttj-20260930.htm",
      "label": "GTJ REIT 10-Q (November 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NVS": {
    "companies": 7,
@@ -14576,7 +15297,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1733998/000173399826000012/nwn-20251231.htm",
      "label": "Northwest Natural Holding 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NWSA": {
    "companies": 10,
@@ -14677,7 +15399,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1620393/000119312526077343/nxrt-20251231.htm",
      "label": "NexPoint Residential Trust 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NXST": {
    "companies": 7,
@@ -14756,7 +15479,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1030469/000103046915000010/ofg10k20141231.htm",
      "label": "OFG Bancorp 10-K (FY2014)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "OGE": {
    "status": "ready",
@@ -14805,7 +15529,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1021635/000102163526000019/oge-20260612.htm",
      "label": "OGE Energy 8-K (June 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "OGN": {
    "companies": 9,
@@ -14813,9 +15538,8 @@
    "in_universe": true
   },
   "OGS": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 5,
    "added_2026_11_26": [
     {
      "id": "BAC",
@@ -14852,6 +15576,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1587732/000119312526064564/d53514d8k.htm",
      "label": "ONE Gas 8-K (February 2026)"
     }
+   ],
+   "reason": "Only lenders and underwriters on the map; one business relationship verified (2014 separation from ONEOK). Own 10-K names no pipeline suppliers or competitors; other filers name it only in peer groups.",
+   "unpublished_2026_11_29": "Only lenders and underwriters on the map; one business relationship verified (2014 separation from ONEOK). Own 10-K names no pipeline suppliers or competitors; other filers name it only in peer groups.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025 (supply, transportation, competition)",
+    "EDGAR full-text search for 'ONE Gas' 2023-2026"
    ]
   },
   "OHI": {
@@ -14867,7 +15597,7 @@
   "OII": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "GDI",
@@ -14904,7 +15634,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/73756/000007375626000016/oii-20251231.htm",
      "label": "Oceaneering International 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FBYD",
+     "name": "Falcon's Beyond Global",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1937987/000119312526131874/fbyd-20251231.htm",
+     "label": "Falcon's Beyond Global 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Falcon's Beyond, which bought its Oceaneering Entertainment Systems assets in May 2025 (Falcon's Beyond 10-K FY2025)."
   },
   "OKE": {
    "companies": 6,
@@ -15001,7 +15741,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/926326/000092632626000006/omcl-20251231.htm",
      "label": "Omnicell 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ON": {
    "companies": 13,
@@ -15060,7 +15801,8 @@
   "OSIS": {
    "companies": 5,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "flag_2026_11_29": "Weak links flagged Nov 29: Conmed, Leidos and Smiths Group appear only in the peer group of companies it says it generally competes with."
   },
   "OSK": {
    "companies": 11,
@@ -15211,7 +15953,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/76605/000007660526000013/patk-20251231.htm",
      "label": "Patrick Industries 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PAYC": {
    "companies": 9,
@@ -15308,9 +16051,8 @@
    ]
   },
   "PBI": {
-   "status": "ready",
+   "status": "skipped",
    "in_universe": true,
-   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -15354,6 +16096,12 @@
      "source": "https://www.sec.gov/Archives/edgar/data/78814/000114036123037055/brhc20056686_ex10-2.htm",
      "label": "Pitney Bowes agreement filed with its 8-K (July 2023)"
     }
+   ],
+   "reason": "Only lenders on the map; fewer than four business relationships verified (Global-E bought Borderfree from it in 2022; the 2018 Newgistics acquisition appears only in a biography). Own 10-K names no competitors or customers besides the USPS.",
+   "unpublished_2026_11_29": "Only lenders on the map; fewer than four business relationships verified (Global-E bought Borderfree from it in 2022; the 2018 Newgistics acquisition appears only in a biography). Own 10-K names no competitors or customers besides the USPS.",
+   "tried_2026_11_29": [
+    "Own 10-K FY2025",
+    "EDGAR full-text search for 'Pitney Bowes' 2023-2026"
    ]
   },
   "PBR": {
@@ -15459,7 +16207,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1474098/000147409818000148/peb8-k4259518ex21.htm",
      "label": "Pebblebrook Hotel Trust agreement filed with its 425 (September 2018)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PECO": {
    "companies": 7,
@@ -15513,7 +16262,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/788784/000119312521246157/d166527dex101.htm",
      "label": "PSEG agreement filed with its 8-K (August 2021)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PEGA": {
    "companies": 12,
@@ -15644,7 +16394,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1551306/000155130626000020/pgny-20251231.htm",
      "label": "Progyny 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PGR": {
    "companies": 8,
@@ -15706,7 +16457,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/822416/000082241626000007/phm-20251231.htm",
      "label": "PulteGroup 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PI": {
    "companies": 6,
@@ -15768,12 +16520,13 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1626115/000119312526444344/pjt-20261102.htm",
      "label": "PJT Partners 8-K (November 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "PK": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "HLT",
@@ -15817,7 +16570,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
      "label": "Park Hotels & Resorts 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "H",
+     "name": "Hyatt Hotels",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+     "label": "Park Hotels & Resorts 10-K (FY2025)"
+    },
+    {
+     "id": "MAR",
+     "name": "Marriott International",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1617406/000161740626000006/pk-20251231.htm",
+     "label": "Park Hotels & Resorts 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Hyatt and Marriott, whose brands its core hotels operate under (own 10-K FY2025)."
   },
   "PKG": {
    "companies": 7,
@@ -15870,7 +16640,7 @@
   "PLNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "MS",
@@ -15907,7 +16677,59 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
      "label": "Planet Fitness 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "REG",
+     "name": "Regency Centers",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+     "label": "Regency Centers 10-K (FY2025)"
+    },
+    {
+     "id": "KIM",
+     "name": "Kimco Realty",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-ex99_1.htm",
+     "label": "Kimco Realty property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "BRX",
+     "name": "Brixmor Property Group",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1581068/000158106826000007/brx-20251231ex991.htm",
+     "label": "Brixmor property list filed with its 10-K (FY2025)"
+    },
+    {
+     "id": "FRT",
+     "name": "Federal Realty Investment Trust",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+     "label": "Federal Realty 10-K (FY2025)"
+    },
+    {
+     "id": "SUNSHINEFIT",
+     "name": "Sunshine Fitness",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720724000020/plnt-20231231.htm",
+     "label": "Planet Fitness 10-K (FY2023)"
+    },
+    {
+     "id": "BRAVOFIT",
+     "name": "Bravo Fit Holdings",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1637207/000163720726000011/plnt-20251231.htm",
+     "label": "Planet Fitness 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "ING Capital (Administrative agent of its 2022 variable funding notes)",
+    "Guggenheim Securities (Representative of the initial purchasers of its securitized notes)",
+    "Citigroup (Counterparty to its 2025 accelerated share repurchase)",
+    "TSG Consumer Partners (Investor that bought in at the 2012 acquisition)"
+   ],
+   "review_2026_11_29": "Map was only lenders, note purchasers and an investor. Replaced with four shopping-center landlords that list Planet Fitness as a tenant, the Sunshine Fitness acquisition and the Bravo Fit stake; the securitization agent (Morgan Stanley) is kept alongside.",
+   "flag_2026_11_29": "Weak links flagged Nov 29: Regency, Kimco, Brixmor and Federal Realty only list Planet Fitness among the tenants of single centers (no material lease named). Kept because removing them would take the map below four companies."
   },
   "PLTR": {
    "companies": 24,
@@ -16203,7 +17025,7 @@
   "PRSU": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 8,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -16254,7 +17076,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/884219/000119312526071582/prsu-20251231.htm",
      "label": "Pursuit 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "EAGLEWING",
+     "name": "Eagle Wing Tours",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/884219/000162828026070191/prsu-20260930.htm",
+     "label": "Pursuit 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Eagle Wing Tours: acquired July 2026 (own 10-Q)."
   },
   "PRU": {
    "companies": 5,
@@ -16262,10 +17094,9 @@
    "in_universe": true
   },
   "PRVA": {
-   "status": "ready_four",
+   "status": "ready",
    "in_universe": true,
-   "companies": 4,
-   "upgrade_target": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -16295,7 +17126,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1759655/000175965526000010/prva-20251231.htm",
      "label": "Privia Health 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NEUROBERGEN",
+     "name": "Neurology Group of Bergen County",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1759655/000175965526000085/prva-20260930.htm",
+     "label": "Privia Health 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "CANO",
+     "name": "Cano Health",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1759655/000175965526000085/prva-20260930.htm",
+     "label": "Privia Health 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Neurology Group of Bergen County: New Jersey partner, May 2026 (own 10-Q); Cano Health: sold it its American Choice Healthcare MSSP, November 2026 (own 10-Q)."
   },
   "PSA": {
    "companies": 5,
@@ -16394,7 +17242,7 @@
   "PZZA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -16431,7 +17279,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1673358/000119312526082824/yumc-20251231.htm",
      "label": "Yum China 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "DELIVERECT",
+     "name": "Deliverect",
+     "type": "up",
+     "source": "https://www.deliverect.com/en-us/press/deliverect-papa-johns-partnership",
+     "label": "Deliverect press release (March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Deliverect: delivery management platform supplier (Deliverect press release, March 2026)."
   },
   "Q": {
    "companies": 7,
@@ -16691,7 +17549,7 @@
   "RH": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_28": [
     {
      "id": "BAC",
@@ -16735,7 +17593,25 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1528849/000119312519162813/d753294dex1027.htm",
      "label": "RH agreement filed with its 10-K (FY ended Feb 2019)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MERCEDESF1",
+     "name": "Mercedes-AMG PETRONAS F1 Team",
+     "type": "tie",
+     "source": "https://www.businesswire.com/news/home/20260707121125/en",
+     "label": "RH press release (July 2026)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "JPMorgan Chase (Joint lead arranger of its Term Loan B)",
+    "Wells Fargo (Joint lead arranger of its Term Loan B)",
+    "BMO Financial Group (Joint lead arranger of its Term Loan B)",
+    "U.S. Bancorp (Joint lead arranger of its Term Loan B)",
+    "BSP Agency (Benefit Street Partners) (Administrative agent of a 2019 credit agreement (Benefit Street Partners))"
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Mercedes-AMG PETRONAS F1 Team: multi-year design collaboration (RH press release, July 2026).",
+   "flag_2026_11_29": "Weak links flagged Nov 29: Regency, Federal Realty, Brixmor and SITE Centers only list Restoration Hardware among the tenants of single centers (no material lease named). Kept because removing them would take the map below four companies."
   },
   "RHI": {
    "companies": 5,
@@ -16954,7 +17830,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/84748/000091476015000019/r76996_x2.htm",
      "label": "Rogers agreement filed with its 8-K (January 2015)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ROIV": {
    "companies": 9,
@@ -17108,7 +17985,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/315852/000119312526431025/d161989dex21.htm",
      "label": "Range Resources agreement filed with its 8-K (October 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "RRX": {
    "companies": 5,
@@ -17406,7 +18284,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1492298/000119312525173630/d55008d8k.htm",
      "label": "Sabra Health Care REIT 8-K (August 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "SBSI": {
    "status": "ready",
@@ -17448,7 +18327,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/885508/000088550825000020/investorpresentation2025.htm",
      "label": "Stratus Properties agreement filed with its 8-K (March 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "SBUX": {
    "companies": 5,
@@ -17566,7 +18446,7 @@
   "SCL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "JPM",
@@ -17603,7 +18483,51 @@
      "source": "https://www.sec.gov/Archives/edgar/data/94049/000119312526403127/d117818dex101.htm",
      "label": "Stepan agreement filed with its 8-K (September 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MASURF",
+     "name": "Masurf (Musim Mas)",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000119312526074976/scl-20251231.htm",
+     "label": "Stepan 10-K (FY2025)"
+    },
+    {
+     "id": "INVISTA",
+     "name": "INVISTA",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "CLARIANT",
+     "name": "Clariant",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "LOGOS",
+     "name": "Logos Technologies",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/94049/000156459022006982/scl-10k_20211231.htm",
+     "label": "Stepan 10-K (FY2021)"
+    },
+    {
+     "id": "ORGN",
+     "name": "Origin Materials",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1802457/000180245724000019/orgn-20231231.htm",
+     "label": "Origin Materials 10-K (FY2023)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Bank of America (Syndication agent of its credit agreement)",
+    "Citigroup (Co-documentation agent of its credit agreement)",
+    "PNC Financial Services (Co-documentation agent of its credit agreement)",
+    "U.S. Bancorp (Co-documentation agent of its credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with the 2025 Masurf sale and tolling agreement, acquisitions from INVISTA, Clariant and Logos Technologies (own 10-K FY2021) and Origin Materials (names Stepan as a customer/partner); the credit agreement agent (JPMorgan) is kept alongside."
   },
   "SCSC": {
    "companies": 13,
@@ -17748,7 +18672,7 @@
   "SGI": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "MATTRESSFIRM",
@@ -17785,7 +18709,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1206264/000120626426000015/sgi-20251231.htm",
      "label": "Somnigroup International 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "LEG",
+     "name": "Leggett & Platt",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/58492/000005849226000107/leg-20251231.htm",
+     "label": "Leggett & Platt 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Leggett & Platt, which received an unsolicited acquisition proposal from Somnigroup in December 2025 (Leggett 10-K FY2025)."
   },
   "SHAK": {
    "companies": 5,
@@ -18124,7 +19058,7 @@
   "SNA": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "SAVTEQ",
@@ -18168,7 +19102,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/91440/000009144026000045/sna-20260103.htm",
      "label": "Snap-on 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "DIESELLAPTOPS",
+     "name": "Diesel Laptops",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/91440/000009144026000172/sna-20261003.htm",
+     "label": "Snap-on 10-Q (quarter ended October 2026)"
+    },
+    {
+     "id": "HIFORCE",
+     "name": "Hi-Force",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/91440/000009144026000172/sna-20261003.htm",
+     "label": "Snap-on 10-Q (quarter ended October 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Diesel Laptops: acquired June 2026 (own 10-Q); Hi-Force: acquired April 2026 (own 10-Q)."
   },
   "SNAP": {
    "companies": 9,
@@ -18220,7 +19171,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/sndr-20251231.htm",
      "label": "Schneider National 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "SNEX": {
    "companies": 8,
@@ -18326,7 +19278,7 @@
   "SPNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 8,
    "added_2026_11_26": [
     {
      "id": "THIRDPOINTRE",
@@ -18363,7 +19315,31 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000032/spnt-20251231.htm",
      "label": "SiriusPoint 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "NIB",
+     "name": "nib Holdings",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+     "label": "SiriusPoint 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "ASSISTAMERICA",
+     "name": "Assist America",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+     "label": "SiriusPoint 10-Q (quarter ended September 2026)"
+    },
+    {
+     "id": "ARCADIAN",
+     "name": "Arcadian Risk Capital",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+     "label": "SiriusPoint 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added nib Holdings: bought its World Nomads travel insurance business, September 2026 (own 10-Q); Assist America: acquisition agreed December 2025 (own 10-Q); Arcadian: capacity agreement extended to 2031 (own 10-Q)."
   },
   "SPOT": {
    "companies": 6,
@@ -18383,7 +19359,7 @@
   "SR": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "DUK",
@@ -18427,7 +19403,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1126956/000119312526465248/sr-20260930.htm",
      "label": "Spire 10-K (FY ended Sep 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "BP",
+     "name": "BP",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/1126956/000119312526465248/sr-20260930.htm",
+     "label": "Spire 10-K (FY ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added BP, the primary natural gas supplier of its Spire Gulf utility (own 10-K FY ended September 2026)."
   },
   "SRE": {
    "companies": 10,
@@ -18521,7 +19507,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/920371/000162828026012920/ssd-20251231.htm",
      "label": "Simpson Manufacturing 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "STAA": {
    "status": "ready",
@@ -18652,7 +19639,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1796022/000162828026038446/step-20260331.htm",
      "label": "StepStone Group 10-K (FY ended Mar 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "STLA": {
    "companies": 5,
@@ -18709,7 +19697,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1013934/000101393426000006/stra-20251231.htm",
      "label": "Strategic Education 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "STRL": {
    "status": "ready",
@@ -18999,7 +19988,7 @@
   "SXT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 5,
    "added_2026_11_28": [
     {
      "id": "PNC",
@@ -19043,7 +20032,45 @@
      "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036126026110/ef20076497_ex10-1.htm",
      "label": "Sensient agreement filed with its 8-K (June 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "TOMZ",
+     "name": "TOMI Environmental Solutions",
+     "type": "up",
+     "source": "https://www.sec.gov/Archives/edgar/data/314227/000165495426003091/tomz_10k.htm",
+     "label": "TOMI Environmental Solutions 10-K (FY2025)"
+    },
+    {
+     "id": "YSG",
+     "name": "Yatsen Holding",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1819580/000119312526192038/ysg-20251231.htm",
+     "label": "Yatsen Holding 20-F (FY2025)"
+    },
+    {
+     "id": "ENDEMIX",
+     "name": "Endemix",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036125005084/ef20039030_10k.htm",
+     "label": "Sensient 10-K (FY2024)"
+    },
+    {
+     "id": "MAZZA",
+     "name": "Mazza Innovation",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/310142/000114036125005084/ef20039030_10k.htm",
+     "label": "Sensient 10-K (FY2024)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "PNC Financial Services (Administrative agent of its credit agreement)",
+    "Wells Fargo (Co-documentation agent of its credit agreement)",
+    "ING Groep (Co-documentation agent of its credit agreement)",
+    "Bank of America (Joint lead arranger of its credit agreement (BofA Securities))",
+    "Compeer Financial (Joint lead arranger of its 2026 credit agreement)"
+   ],
+   "review_2026_11_29": "Map was only lenders. Replaced with a supplier (TOMI names Sensient as a customer), a customer (Yatsen names Sensient as a supply partner) and the Endemix and Mazza acquisitions; the 2026 credit agreement agent (CoBank) is kept alongside."
   },
   "SYF": {
    "companies": 10,
@@ -19314,7 +20341,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/715787/000071578720000009/interfaceinc10-k122919.htm",
      "label": "Interface 10-K (FY2019)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "TJX": {
    "companies": 8,
@@ -19454,7 +20482,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/97134/000009713423000019/tnc-20221231.htm",
      "label": "Tennant 10-K (FY2022)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "TNDM": {
    "companies": 8,
@@ -19469,7 +20498,7 @@
   "TOL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "KW",
@@ -19513,7 +20542,18 @@
      "source": "https://www.sec.gov/Archives/edgar/data/794170/000162828025030499/tol-20250605.htm",
      "label": "Toll Brothers 8-K (June 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29).",
+   "added_2026_11_29": [
+    {
+     "id": "BUFFINGTON",
+     "name": "Buffington Homes of Arkansas",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/794170/000079417026000102/tol-20260731.htm",
+     "label": "Toll Brothers 10-Q (quarter ended July 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Buffington Homes of Arkansas: acquired May 2026 (own 10-Q)."
   },
   "TPC": {
    "status": "ready",
@@ -19608,7 +20648,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/98677/000104746905006676/a2153639zex-13.htm",
      "label": "Tootsie Roll 2004 annual report (filed with its 10-K) agreement filed with its 10-K (FY2004)"
     }
-   ]
+   ],
+   "review_2026_11_29": "Concord Confections (acquired 2004) is still a subsidiary: added the FY2025 subsidiary list as a current source beside the 2004 annual report, and fixed that source's duplicated label. No current external relationship could be verified to replace it."
   },
   "TREX": {
    "companies": 8,
@@ -19692,7 +20733,7 @@
   "TRNO": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_28": [
     {
      "id": "KEY",
@@ -19729,7 +20770,58 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1476150/000119312526472600/d169713d8k.htm",
      "label": "Terreno 8-K (Nov 2026) 8-K (November 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "AMZN",
+     "name": "Amazon.com",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "FDX",
+     "name": "FedEx",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "DHR",
+     "name": "Danaher",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "HD",
+     "name": "The Home Depot",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "COST",
+     "name": "Costco Wholesale",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    },
+    {
+     "id": "LCID",
+     "name": "Lucid Group",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+     "label": "Terreno Realty 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "Goldman Sachs (Co-representative of the underwriters of its 2024 share offering)",
+    "Jefferies Financial Group (Sales agent of its 2026 at-the-market share program)",
+    "Piper Sandler (Sales agent of its 2026 at-the-market share program)",
+    "Truist Financial (Sales agent of its 2026 at-the-market share program)"
+   ],
+   "review_2026_11_29": "Map was only lenders, underwriters and sales agents. Replaced with six of the 20 largest customers named in its own 10-K (FY2025); the credit agreement agent (KeyBank) is kept alongside."
   },
   "TROW": {
    "status": "skipped",
@@ -19751,7 +20843,7 @@
   "TRUP": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "ARX",
@@ -19795,7 +20887,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1371285/000137128526000018/trup-20251231.htm",
      "label": "Trupanion 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "PETSBEST",
+     "name": "Pets Best Insurance Services",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1371285/000137128526000018/trup-20251231.htm",
+     "label": "Trupanion 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Pets Best Insurance Services, which it has underwritten for since 2015 (own 10-K FY2025)."
   },
   "TRV": {
    "companies": 6,
@@ -19912,7 +21014,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1289460/000110465926021292/txrh-20251230x10k.htm",
      "label": "Texas Roadhouse 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "TXT": {
    "companies": 9,
@@ -19989,7 +21092,7 @@
   "UDR": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "REALPAGE",
@@ -20026,7 +21129,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/74208/000007420826000013/udr-20251231x10k.htm",
      "label": "UDR 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "LASALLE",
+     "name": "LaSalle Investment Management",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/74208/000007420826000087/udr-20260930x10q.htm",
+     "label": "UDR 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added LaSalle: apartment joint venture partner (own 10-Q)."
   },
   "UE": {
    "companies": 8,
@@ -20308,7 +21421,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/717954/000071795425000006/unf-20250812.htm",
      "label": "UniFirst 8-K (August 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "UNFI": {
    "companies": 7,
@@ -20360,7 +21474,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/2020795/000162828026013196/unit-20251231.htm",
      "label": "Uniti Group 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "UNM": {
    "companies": 5,
@@ -20574,7 +21689,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/885978/000088597826000017/form8-k.htm",
      "label": "U.S. Physical Therapy 8-K (April 2026)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "UTHR": {
    "companies": 11,
@@ -20633,7 +21749,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/755001/000119312526042983/utl-20251231.htm",
      "label": "Unitil 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "UTZ": {
    "companies": 8,
@@ -20710,7 +21827,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1570827/000119312526077057/vctr-20251231.htm",
      "label": "Victory Capital 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "VECO": {
    "companies": 5,
@@ -20864,7 +21982,7 @@
   "VNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 7,
+   "companies": 11,
    "added_2026_11_28": [
     {
      "id": "FTV",
@@ -20915,7 +22033,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1786842/000119312525025867/d867038dex102.htm",
      "label": "Vontier agreement filed with its 8-K (February 2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "AMPOL",
+     "name": "Ampol",
+     "type": "down",
+     "source": "https://www.businesswire.com/news/home/20250918794886/en",
+     "label": "Vontier press release (September 2025)"
+    },
+    {
+     "id": "TSG",
+     "name": "TSG",
+     "type": "tie",
+     "source": "https://www.businesswire.com/news/home/20250929678961/en",
+     "label": "Gilbarco Veeder-Root press release (September 2025)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Ampol: five-year service contract (Vontier press release, September 2025); TSG: bought its European service operations (Gilbarco Veeder-Root press release, September 2025)."
   },
   "VOYA": {
    "companies": 11,
@@ -21063,7 +22198,7 @@
   "VSNT": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_26": [
     {
      "id": "CMCSA",
@@ -21100,7 +22235,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/2067876/000206787626000010/vsnt-20251231.htm",
      "label": "Versant Media Group 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FULLSWING",
+     "name": "Full Swing",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/2067876/000206787626000052/vsnt-20260930.htm",
+     "label": "Versant Media 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Full Swing: acquired August 2026 (own 10-Q)."
   },
   "VST": {
    "companies": 9,
@@ -21115,7 +22260,8 @@
   "VSXY": {
    "companies": 6,
    "status": "ready",
-   "in_universe": true
+   "in_universe": true,
+   "flag_2026_11_29": "Weak link flagged Nov 29: American Eagle includes it only in an apparel peer group. The landlords are material (top-tenant tables with share of rent)."
   },
   "VTOL": {
    "companies": 8,
@@ -21204,7 +22350,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/311094/000117184326001195/wabc20251231_10k.htm",
      "label": "Westamerica 10-K (FY2025)"
     }
-   ]
+   ],
+   "review_2026_11_29": "Three acquisitions (First Counties Bank 2000, Kerman State Bank 2002, Redwood Empire 2005) still rest on the FY2005 10-K; the current 10-K no longer names them and no current replacement was found. Kept: they are real, completed mergers."
   },
   "WAFD": {
    "status": "ready",
@@ -21398,7 +22545,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/30697/000003069726000009/wen-20251228.htm",
      "label": "The Wendy's Company 10-K (FY2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "WERN": {
    "companies": 6,
@@ -21567,7 +22715,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1636222/000163622217000011/a10-k2016.htm",
      "label": "Wingstop 10-K (FY2016)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "WK": {
    "companies": 5,
@@ -21625,7 +22774,7 @@
   "WMS": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "NORMAGROUP",
@@ -21662,7 +22811,24 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1604028/000119312526455563/d387290d8k.htm",
      "label": "Advanced Drainage Systems 8-K (November 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "FERG",
+     "name": "Ferguson",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    },
+    {
+     "id": "CNM",
+     "name": "Core & Main",
+     "type": "down",
+     "source": "https://www.sec.gov/Archives/edgar/data/1604028/000160402826000019/wms-20260331.htm",
+     "label": "Advanced Drainage Systems 10-K (FY ended March 2026)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Ferguson and Core & Main, its two 10% customers (own 10-K FY ended March 2026)."
   },
   "WMT": {
    "companies": 11,
@@ -21766,7 +22932,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/108385/000010838518000069/wrld_8-3x18xex21.htm",
      "label": "World Acceptance agreement filed with its 8-K (August 2018)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "WS": {
    "companies": 5,
@@ -21820,7 +22987,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/203596/000119312525202171/d38492d8k.htm",
      "label": "WesBanco 8-K (September 2025)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "WSC": {
    "status": "ready",
@@ -21918,7 +23086,8 @@
      "source": "https://www.sec.gov/Archives/edgar/data/828944/000119312513458141/d635305dex21.htm",
      "label": "WSFS agreement filed with its 425 (November 2013)"
     }
-   ]
+   ],
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "WSM": {
    "companies": 7,
@@ -21992,7 +23161,7 @@
   "WTRG": {
    "status": "ready",
    "in_universe": true,
-   "companies": 6,
+   "companies": 7,
    "added_2026_11_26": [
     {
      "id": "AWK",
@@ -22036,7 +23205,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/78128/000007812826000050/wtrg-20251231x10k.htm",
      "label": "Essential Utilities 10-K (FY2025)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "GREENVILLEMWA",
+     "name": "Greenville Municipal Water Authority",
+     "type": "tie",
+     "source": "https://www.sec.gov/Archives/edgar/data/78128/000007812826000080/wtrg-20260930x10q.htm",
+     "label": "Essential Utilities 10-Q (quarter ended September 2026)"
+    }
+   ],
+   "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Greenville Municipal Water Authority: bought its water system, March 2026 (own 10-Q)."
   },
   "WTS": {
    "companies": 6,
@@ -22096,7 +23275,7 @@
   "XPEL": {
    "status": "ready",
    "in_universe": true,
-   "companies": 5,
+   "companies": 6,
    "added_2026_11_28": [
     {
      "id": "WFC",
@@ -22133,7 +23312,17 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1767258/000176725821000045/permaplate-membershipint.htm",
      "label": "XPEL agreement filed with its 8-K (May 2021)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "EMN",
+     "name": "Eastman Chemical",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/1767258/000176725826000014/xpel-20251231.htm",
+     "label": "XPEL 10-K (FY2025)"
+    }
+   ],
+   "review_2026_11_29": "Re-research Nov 29: added Eastman Chemical, named as a principal competitor in its own 10-K (FY2025)."
   },
   "XPO": {
    "companies": 6,
@@ -22289,7 +23478,8 @@
   "ZTO": {
    "companies": 7,
    "status": "ready",
-   "in_universe": false
+   "in_universe": false,
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "ZTS": {
    "companies": 7,
@@ -22336,7 +23526,21 @@
      "source": "https://www.sec.gov/Archives/edgar/data/1439288/000162828026010264/ex101amendmentno3foredga.htm",
      "label": "Zurn Elkay agreement filed with its 8-K (February 2026)"
     }
-   ]
+   ],
+   "added_2026_11_29": [
+    {
+     "id": "MAS",
+     "name": "Masco",
+     "type": "rival",
+     "source": "https://www.sec.gov/Archives/edgar/data/62996/000006299626000005/mas-20251231.htm",
+     "label": "Masco 10-K (FY2025)"
+    }
+   ],
+   "removed_2026_11_29": [
+    "The Falk Corporation (Gear maker bought in 2005 (by the then Rexnord))"
+   ],
+   "review_2026_11_29": "Removed Falk (bought by the then Rexnord in 2005; it left with the Process & Motion Control business that Regal Rexnord took over in 2021, so it is no longer related to Zurn Elkay). Added Masco, which names Zurn Elkay among its plumbing competitors (10-K FY2025).",
+   "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   }
  }
 }

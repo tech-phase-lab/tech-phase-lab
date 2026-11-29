@@ -49,7 +49,7 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
   const until = monthDay(contract?.accessExpiresAt ?? contract?.nextBillingAt, ja);
   const stopped = contract?.status === "renewal-stopped";
   const active = contract?.status === "active" && contract.verification === "verified";
-  return <ResearchToolShell lang={lang} setLang={setLang} title={t("解約の手続き", "Cancel membership")} description="" showHeading={false} showTools={false}>
+  return <ResearchToolShell lang={lang} setLang={setLang} title={t("解約の手続き", "Cancel membership")} description="" showHeading={false}>
     <div className={styles.page}>
       {(done || stopped) && until ? <>
         <div className={styles.doneMark}>{checkMark}</div>

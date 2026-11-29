@@ -328,3 +328,57 @@ test('no map with fewer than four companies is published or served', () => {
   assert.deepEqual(chain.chainTickers(), ALL);
   for (const ticker of ['AEHR', 'ALKT', 'ROL', 'WK']) assert.ok(chain.chainDataFor(ticker).companies.length >= 4, ticker);
 });
+
+// Owner, Nov 29: a map of only lenders, credit-agreement agents, underwriters or investors says nothing about the business
+// (BJRI showed Bank of America, JPMorgan, T. Rowe Price and Act III). Financing may sit beside real business relationships,
+// never make up the whole map. Borrowers of a bank are its customers (type "down") and do not count as financing.
+const FINANCING = /\b(lenders?|credit (agreement|facility|line)|term loans?|loan agreements?|revolving|agent|arranger|bookrunner|underwrit\w*|initial purchasers?|placement|notes? (offering|facility|purchase)|trustee|indenture|investor|shareholder|stockholder|letter of credit|(share|stock|securities|notes) offering|share repurchase|bought (shares|stock)|private placement)\b/i;
+const BUSINESS = /\b(joint venture|servic\w+|tenant|customer|acqui\w+|merg\w+|compet\w+|supplie\w+|partner\w*|franchis\w+|licens\w+)\b/i;
+const financingOnly = company => company.relations.every(relation => (relation.type === 'up' || relation.type === 'tie') && FINANCING.test(relation.text_en) && !BUSINESS.test(relation.text_en));
+test('no map is made only of lenders, agents, underwriters or investors', () => {
+  const lenders = [
+    { relations: [{ type: 'up', text_en: 'Administrative agent of its credit agreement' }] },
+    { relations: [{ type: 'tie', text_en: 'Bought shares in its 2020 private placement through funds it advises' }] },
+  ];
+  assert.ok(lenders.every(financingOnly));
+  assert.ok(!financingOnly({ relations: [{ type: 'down', text_en: 'Lists U.S. Bank as administrative agent on its credit agreement' }] }));
+  assert.ok(!financingOnly({ relations: [{ type: 'down', text_en: 'One of its 20 largest tenants' }] }));
+  const onlyFinancing = ALL.filter(ticker => chain.chainDataFor(ticker).companies.every(financingOnly));
+  assert.deepEqual(onlyFinancing, []);
+  const log = JSON.parse(readFileSync(new URL('../scripts/chain/build-log.json', import.meta.url), 'utf8'));
+  for (const ticker of ['CPT', 'MAA', 'ELS', 'LGIH', 'NSSC', 'OGS', 'PBI', 'MCY', 'HLNE', 'GRBK']) {
+    assert.equal(chain.chainDataFor(ticker), null, ticker);
+    assert.equal(log.tickers[ticker].status, 'skipped', ticker);
+    assert.ok(log.tickers[ticker].unpublished_2026_11_29, ticker);
+  }
+});
+
+// Owner, Nov 29: a quote must not stop in the middle of a word ("...agreed to sell to the Initia"). A quote whose last word appears
+// nowhere else in any quote, but begins a longer word that does, was cut off. The listed endings are complete words or names.
+const COMPLETE_ENDINGS = new Set(['navien', 'lag', 'polis', 'builder', 'exl', 'router', 'inl', 'function', 'aum', 'siri']);
+test('no relationship quote stops in the middle of a word', () => {
+  const quotes = ALL.flatMap(ticker => chain.chainDataFor(ticker).companies.flatMap(company => company.relations.map(relation => [`${ticker} ${company.id}`, relation.source.quote ?? ''])));
+  const inner = new Set(quotes.flatMap(([, quote]) => (quote.match(/[A-Za-z]+/g) ?? []).slice(0, -1).map(word => word.toLowerCase())));
+  const words = [...inner];
+  const cut = [];
+  for (const [where, quote] of quotes) {
+    const last = quote.match(/([A-Za-z]+)$/)?.[1]?.toLowerCase();
+    if (!last || last.length < 3 || inner.has(last) || COMPLETE_ENDINGS.has(last)) continue;
+    if (words.some(word => word.length > last.length && word.startsWith(last))) cut.push(`${where}: …${quote.slice(-40)}`);
+  }
+  assert.deepEqual(cut, []);
+});
+
+// Owner, Nov 29: beside lenders, underwriters and investors, a map should show four core-business relationships (customers,
+// suppliers, partners, competitors, deals). Maps already published with fewer stay published as they are ("もう載せてしまってるので
+// そのままでいい"): each was re-researched and is listed here, with a kept-as-is note in the build log. A map that drops below four
+// must be checked and added here; a map that reaches four must leave the list.
+const KEPT_AS_IS = new Set(['ABR', 'ADAM', 'AEE', 'AGNC', 'AHR', 'ALG', 'AMH', 'ANDE', 'AVNT', 'AWR', 'BBT', 'BBWI', 'BCO', 'BJ', 'BKH', 'CACC', 'CAKE', 'CBSH', 'CBT', 'CCS', 'CHE', 'CHEF', 'CMS', 'CRS', 'CSR', 'CUZ', 'CVSA', 'CWT', 'DLX', 'EBC', 'EFC', 'EGBN', 'EGP', 'ENSG', 'EPAC', 'EQH', 'ESS', 'FCN', 'FCPT', 'FFBC', 'FR', 'FTDR', 'GGG', 'GL', 'GNL', 'GTES', 'GTY', 'HAFC', 'HASI', 'HCI', 'HR', 'HTO', 'IESC', 'IEX', 'INVH', 'IT', 'JBGS', 'KMT', 'LAUR', 'LFST', 'LNT', 'LXP', 'LZB', 'MATW', 'MBIN', 'MCRI', 'MGY', 'MHK', 'MHO', 'MSEX', 'MSM', 'MTH', 'MTX', 'MZTI', 'NBHC', 'NHC', 'NLY', 'NVR', 'NWN', 'NXRT', 'OFG', 'OGE', 'OMCL', 'PATK', 'PEB', 'PEG', 'PGNY', 'PHM', 'PJT', 'ROG', 'RRC', 'SBRA', 'SBSI', 'SNDR', 'SSD', 'STEP', 'STRA', 'TILE', 'TNC', 'TOL', 'TXRH', 'UNF', 'UNIT', 'USPH', 'UTL', 'VCTR', 'WEN', 'WING', 'WRLD', 'WSBC', 'WSFS', 'ZTO', 'ZWS']);
+test('a map with fewer than four business relationships beside financing has been checked and kept as is', () => {
+  const business = ticker => chain.chainDataFor(ticker).companies.filter(company => !financingOnly(company)).length;
+  const thin = ALL.filter(ticker => business(ticker) < 4);
+  assert.deepEqual(thin.filter(ticker => !KEPT_AS_IS.has(ticker)), [], 'a map below four business relationships was not checked');
+  assert.deepEqual([...KEPT_AS_IS].filter(ticker => !thin.includes(ticker)), [], 'remove maps that now have four from the list');
+  const log = JSON.parse(readFileSync(new URL('../scripts/chain/build-log.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...KEPT_AS_IS].filter(ticker => !log.tickers[ticker]?.kept_as_is_2026_11_29), []);
+});

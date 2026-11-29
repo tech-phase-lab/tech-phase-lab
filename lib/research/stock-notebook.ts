@@ -51,12 +51,24 @@ export type NotebookTarget = { ticker: string; firm: string; previous: number; l
 export type NotebookNews = { ticker: string; title: string; at: string; /** An investment firm buying or selling shares: shown as one line per day. */ institutional: boolean };
 export type Notebook = { since: number; previous: boolean; earnings: NotebookEarnings[]; targets: NotebookTarget[]; news: NotebookNews[] };
 
+/** The span the notebook's entries come from: Monday 00:00 to Friday 24:00 Japan time of the week shown, never past `clock` (the real present,
+ * so a calendar result that is still ahead is not counted). The page's label is that Monday-Friday (weekRangeLabel) and the price moves
+ * are that week's sessions (watchlist-week.ts), so weekend news is not listed under it (Nov 29: Saturday and Sunday stories appeared under
+ * 「11/23 – 11/27」). A past week runs to its own Friday, whatever weekday it is now. */
+export function notebookSpan(now: number, clock = now): { from: number; to: number } {
+  const { from } = recapWindow(now);
+  return { from, to: Math.min(from + 5 * DAY_MS - 1, clock) };
+}
+
 export function buildNotebook(input: {
   tickers: readonly string[]; now: number; lang: Language;
   rows: readonly FlashRow[]; targets: readonly PriceTarget[]; events: readonly CalendarEvent[];
+  /** The real present when `now` is moved back to show an earlier week; defaults to `now`. */
+  clock?: number;
 }): Notebook {
   const { now, lang } = input;
-  const { from: since, to, previous } = recapWindow(now);
+  const { previous } = recapWindow(now);
+  const { from: since, to } = notebookSpan(now, input.clock ?? now);
   const mine = new Set(input.tickers);
   const inWeek = (instant: number) => Number.isFinite(instant) && instant >= since && instant <= to;
 

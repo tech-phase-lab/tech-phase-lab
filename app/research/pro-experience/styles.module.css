@@ -53,3 +53,17 @@
 .free,.pro{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:58px;height:26px;padding:0 10px;border-radius:999px;font:700 12px var(--font-geist-mono),ui-monospace,monospace;letter-spacing:.06em}
 .free{border:1px solid #2f7a63;background:#0f2a24;color:#6fe0b5}
 .pro{border:1px solid #7a6330;background:#2a2312;color:#e3c47e}
+/* Computers, 1024px and wider (owner packs pc-3pages-1129 and pro-samples-pc-1129): the left menu shows (the shell), the page uses the
+ * width. The list: the feature cards in two columns with a gold-leaning frame, the gold sign-up on the right. A sample page: the real PRO
+ * page's width. Phones keep everything above. */
+.titleEnd{display:none}
+@media (min-width:1024px){
+  .page{max-width:none;padding-bottom:56px}
+  .listLayout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+  .listMain{min-width:0}
+  .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .list>li{display:flex;min-width:0}
+  .row{flex:1;box-sizing:border-box;padding:14px 16px;border:1px solid #4a3d1c;border-radius:14px;background:linear-gradient(160deg,#15130d,#0d1118 70%)}
+  .row:hover{border-color:#7a6330}
+  .titleEnd{display:flex;margin-left:auto}
+}

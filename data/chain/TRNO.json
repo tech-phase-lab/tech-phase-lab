@@ -7,12 +7,12 @@
   },
   "rows": [
     {
-      "ja": "融資・株式引受",
-      "en": "Lending & underwriting"
+      "ja": "融資",
+      "en": "Lending"
     },
     {
-      "ja": "株式の販売代理人",
-      "en": "Sales agents"
+      "ja": "主なテナント",
+      "en": "Major tenants"
     }
   ],
   "rivals": [],
@@ -44,105 +44,159 @@
       ]
     },
     {
-      "id": "GS",
-      "ticker": "GS",
-      "name": "Goldman Sachs",
-      "name_en": "Goldman Sachs",
-      "sub": "金融",
-      "sub_en": "Finance",
-      "sub_short": "金融",
-      "sub_short_en": "Finance",
-      "row": 0,
+      "id": "AMZN",
+      "ticker": "AMZN",
+      "name": "アマゾン・ドット・コム",
+      "name_en": "Amazon.com",
+      "sub": "ネット通販",
+      "sub_en": "E-commerce",
+      "sub_short": "通販",
+      "sub_short_en": "E-comm",
+      "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2024年株式売出しの共同引受幹事",
-          "text_en": "Co-representative of the underwriters of its 2024 share offering",
+          "type": "down",
+          "text": "上位20テナントの1位で、年間基本賃料の4.9%を占める(2025年末)",
+          "text_en": "No. 1 of its 20 largest customers, 4.9% of annualized base rent at the end of 2025",
           "source": {
-            "label": "テレノ 8-K付属の契約(2024年3月)",
-            "label_en": "Terreno agreement filed with its 8-K (March 2024)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000119312524078828/d809308dex11.htm",
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
             "level": "official",
-            "date": "2024-03-27",
-            "quote": "Goldman Sachs & Co. LLC, KeyBanc Capital Markets Inc., As representatives of the several Underwriters"
+            "date": "2026-02-04",
+            "quote": "Amazon.com | 5 | 783,880 | 4.0% | - | $17,585 | 4.9%"
           }
         }
       ]
     },
     {
-      "id": "JEF",
-      "ticker": "JEF",
-      "name": "ジェフリーズ",
-      "name_en": "Jefferies Financial Group",
-      "sub": "証券",
-      "sub_en": "Securities",
-      "sub_short": "証券",
-      "sub_short_en": "Broker",
+      "id": "FDX",
+      "ticker": "FDX",
+      "name": "フェデックス",
+      "name_en": "FedEx",
+      "sub": "物流",
+      "sub_en": "Logistics",
+      "sub_short": "物流",
+      "sub_short_en": "Logistics",
       "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2026年の株式市場売出し(ATM)の販売代理人",
-          "text_en": "Sales agent of its 2026 at-the-market share program",
+          "type": "down",
+          "text": "上位20テナントの2位で、年間基本賃料の2.1%を占める(2025年末)",
+          "text_en": "No. 2 of its 20 largest customers, 2.1% of annualized base rent at the end of 2025",
           "source": {
-            "label": "テレノ 8-K(2026年11月) 8-K(2026年11月)",
-            "label_en": "Terreno 8-K (Nov 2026) 8-K (November 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000119312526472600/d169713d8k.htm",
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
             "level": "official",
-            "date": "2026-11-23",
-            "quote": "Huntington Securities, Inc., Jefferies LLC, Piper Sandler & Co., Regions Securities LLC, Scotia Capital (USA) Inc. and Truist Securities, Inc., as sales agents"
+            "date": "2026-02-04",
+            "quote": "FedEx Corporation | 6 | 645,677 | 3.2% | 7.7 | 7,788 | 2.1%"
           }
         }
       ]
     },
     {
-      "id": "PIPR",
-      "ticker": "PIPR",
-      "name": "パイパー・サンドラー",
-      "name_en": "Piper Sandler",
-      "sub": "投資銀行",
-      "sub_en": "Investment bank",
-      "sub_short": "証券",
-      "sub_short_en": "Broker",
+      "id": "DHR",
+      "ticker": "DHR",
+      "name": "ダナハー",
+      "name_en": "Danaher",
+      "sub": "ライフサイエンス",
+      "sub_en": "Life sciences",
+      "sub_short": "医療機器",
+      "sub_short_en": "Life sci",
       "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2026年の株式市場売出し(ATM)の販売代理人",
-          "text_en": "Sales agent of its 2026 at-the-market share program",
+          "type": "down",
+          "text": "上位20テナントの5位で、年間基本賃料の1.3%を占める(2025年末)",
+          "text_en": "No. 5 of its 20 largest customers, 1.3% of annualized base rent at the end of 2025",
           "source": {
-            "label": "テレノ 8-K(2026年11月) 8-K(2026年11月)",
-            "label_en": "Terreno 8-K (Nov 2026) 8-K (November 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000119312526472600/d169713d8k.htm",
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
             "level": "official",
-            "date": "2026-11-23",
-            "quote": "Huntington Securities, Inc., Jefferies LLC, Piper Sandler & Co., Regions Securities LLC, Scotia Capital (USA) Inc. and Truist Securities, Inc., as sales agents"
+            "date": "2026-02-04",
+            "quote": "Danaher | 3 | 171,707 | 0.9% | - | 4,739 | 1.3%"
           }
         }
       ]
     },
     {
-      "id": "TFC",
-      "ticker": "TFC",
-      "name": "トゥルーイスト",
-      "name_en": "Truist Financial",
-      "sub": "銀行",
-      "sub_en": "Bank",
-      "sub_short": "銀行",
-      "sub_short_en": "Bank",
+      "id": "HD",
+      "ticker": "HD",
+      "name": "ホーム・デポ",
+      "name_en": "The Home Depot",
+      "sub": "ホームセンター",
+      "sub_en": "Home improvement retail",
+      "sub_short": "小売",
+      "sub_short_en": "Retail",
       "row": 1,
       "relations": [
         {
-          "type": "up",
-          "text": "2026年の株式市場売出し(ATM)の販売代理人",
-          "text_en": "Sales agent of its 2026 at-the-market share program",
+          "type": "down",
+          "text": "上位20テナントの12位で、年間基本賃料の0.8%を占める(2025年末)",
+          "text_en": "No. 12 of its 20 largest customers, 0.8% of annualized base rent at the end of 2025",
           "source": {
-            "label": "テレノ 8-K(2026年11月) 8-K(2026年11月)",
-            "label_en": "Terreno 8-K (Nov 2026) 8-K (November 2026)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000119312526472600/d169713d8k.htm",
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
             "level": "official",
-            "date": "2026-11-23",
-            "quote": "Huntington Securities, Inc., Jefferies LLC, Piper Sandler & Co., Regions Securities LLC, Scotia Capital (USA) Inc. and Truist Securities, Inc., as sales agents"
+            "date": "2026-02-04",
+            "quote": "Home Depot U.S.A., Inc. | 1 | 134,400 | 0.7% | - | 2,905 | 0.8%"
+          }
+        }
+      ]
+    },
+    {
+      "id": "COST",
+      "ticker": "COST",
+      "name": "コストコ",
+      "name_en": "Costco Wholesale",
+      "sub": "会員制量販店",
+      "sub_en": "Warehouse clubs",
+      "sub_short": "小売",
+      "sub_short_en": "Retail",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "上位20テナントの14位で、年間基本賃料の0.8%を占める(2025年末)",
+          "text_en": "No. 14 of its 20 largest customers, 0.8% of annualized base rent at the end of 2025",
+          "source": {
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+            "level": "official",
+            "date": "2026-02-04",
+            "quote": "Costco-Innovel Solutions LLC | 2 | 328,716 | 1.7% | 2.8 | 2,760 | 0.8%",
+            "note": "10-Kの表記はコストコ傘下のCostco-Innovel Solutionsです。",
+            "note_en": "The 10-K names its Costco-Innovel Solutions unit."
+          }
+        }
+      ]
+    },
+    {
+      "id": "LCID",
+      "ticker": "LCID",
+      "name": "ルーシッド",
+      "name_en": "Lucid Group",
+      "sub": "電気自動車",
+      "sub_en": "Electric vehicles",
+      "sub_short": "EV",
+      "sub_short_en": "EV",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "上位20テナントの15位で、年間基本賃料の0.8%を占める(2025年末)",
+          "text_en": "No. 15 of its 20 largest customers, 0.8% of annualized base rent at the end of 2025",
+          "source": {
+            "label": "テレノ 10-K(2025年度)",
+            "label_en": "Terreno Realty 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1476150/000147615026000011/trno-20251231.htm",
+            "level": "official",
+            "date": "2026-02-04",
+            "quote": "Lucid USA, Inc. | 1 | 161,680 | 0.8% | 2,756 | 0.8%"
           }
         }
       ]

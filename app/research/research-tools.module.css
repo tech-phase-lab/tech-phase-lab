@@ -80,6 +80,8 @@
 
 .toolSidebar{display:none}
 @media(min-width:1100px){.withSidebar{display:grid;grid-template-columns:256px minmax(0,1fr);max-width:1920px;margin:auto}.withSidebar>.main{margin-block:0;width:100%;min-width:0;box-sizing:border-box}.toolSidebar{display:block;position:sticky;top:84px;height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;box-sizing:border-box;padding:24px 14px;border-right:1px solid var(--line);background:#0b1118}}
+/* PRO feature tour, Financial Radar, 銘柄手帳 (owner pack pc-3pages-1129): the same menu from 1024px. */
+@media(min-width:1024px){.sidebarFrom1024{display:grid;grid-template-columns:256px minmax(0,1fr);max-width:1920px;margin:auto}.sidebarFrom1024>.main{margin-block:0;width:100%;min-width:0;box-sizing:border-box}.sidebarFrom1024>.toolSidebar{display:block;position:sticky;top:84px;height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;box-sizing:border-box;padding:24px 14px;border-right:1px solid var(--line);background:#0b1118}}
 
 /* RIZEL'S DESK header, Nov 2 design: signature line, serif title, small tagline, gold-underlined tabs. */
 .deskSignature{border-bottom:0;padding:0 0 16px;font-size:12px;letter-spacing:.3em;background:linear-gradient(90deg,#c8aa70,#c8aa7000) bottom/100% 1px no-repeat}

@@ -102,7 +102,13 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - headline: 号の見出し(短く、1文)。lead: 「今週のひとこと」(2〜3文)。どちらも必須です。
 - text は heading と body。timeline は heading と points(when, event, comment, tone)。tone は上げ=up、下げ=down、どちらでもない=flat。
 - highlight は、大きく出す1文だけ(text)。使うのは1つまで。
-- 使わない項目は null か空の配列にしてください。"""
+- 使わない項目は null か空の配列にしてください。
+
+【オーナーの依頼(ownerRequest があるときだけ)】
+- input に ownerRequest があるときは、オーナーがこの号の作り直しで直してほしいところです(例:「NVIDIAの決算をもっと詳しく」)。
+- 依頼に合わせて、何を厚く書くか、部品の順番や数、見出しを変えてかまいません。
+- 依頼があっても、evidence にないことは書きません。数字のルール、出典、書かないことは、すべてそのままです。
+- 依頼が evidence だけではかなえられないときは、できる範囲で書き、かなえられなかったことを skipped に1行で書きます。"""
 
 
 PROMPT_CACHE_KEY = "techphase-weekly-issue"
@@ -1094,7 +1100,7 @@ def configuration(env=None):
         return None
 
 
-def generate(db, now, news=(), transport=None, env=None, market=None, manual=False):
+def generate(db, now, news=(), transport=None, env=None, market=None, manual=False, request=""):
     """Make one draft. Returns the saved draft (weekly_issues.save_draft's item). Raises when nothing usable can be made.
     `manual` (the owner's button): the issue is made as of its Saturday (issue_moment), and it is never published at once, even with automatic
     publication on: the owner reads it next to the draft that is already there (owner, Nov 29)."""
@@ -1107,7 +1113,8 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
     key, model = config
     # One request, never repeated by the transport either (a timed-out request may still be billed).
     transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=240, attempts=1))
-    week = prepare(db, now, news, env, market)
+    request = owner_request(request) if manual else ""
+    week = prepare(db, now, news, env, market, request=request)
     payload = {"model": model, **week["request"]}
     response = transport(payload, key)
     llm_cost.record(db, "weekly", "weekly:%s" % datetime.fromtimestamp(now, JST).date().isoformat(), model, response, now=spent)
@@ -1115,7 +1122,7 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
         raise RuntimeError("weekly-incomplete")
     output = json.loads(brief_generator.output_text(response))
     # The only model call of this draft. What fails a check is dropped (a part) or replaced (the headline, the lead) and noted for the owner.
-    return weekly_issues.save_draft(db, {**finish(week, output), "auto": True, "publishNow": not manual})["item"]
+    return weekly_issues.save_draft(db, {**finish(week, output), "auto": True, "publishNow": not manual, "request": request})["item"]
 
 
 def market_facts(issue_date, env=None):
@@ -1127,7 +1134,23 @@ def market_facts(issue_date, env=None):
         raise RuntimeError(f"weekly-no-market-data:{error}") from None
 
 
-def prepare(db, now, news=(), env=None, market=None):
+REQUEST_LIMIT = 200
+
+
+def owner_request(value):
+    """The owner's one-line request for a remade issue (owner, Nov 29: 「直してほしいところ」), trimmed; '' when empty. Anything that is not a short
+    plain line is refused (invalid-weekly-request)."""
+    if value is None:
+        return ""
+    if not isinstance(value, str) or re.search(r"[\x00-\x1f\x7f]", value):
+        raise ValueError("invalid-weekly-request")
+    value = re.sub(r"\s+", " ", value).strip()
+    if len(value) > REQUEST_LIMIT:
+        raise ValueError("invalid-weekly-request")
+    return value
+
+
+def prepare(db, now, news=(), env=None, market=None, request=""):
     """Everything before the model call: the week's evidence (dated, inside the issue's week), the computed market facts, next week's schedule,
     the owner's notes so far, and the request body (without the model name)."""
     issue_date = datetime.fromtimestamp(now, JST).date()
@@ -1173,7 +1196,8 @@ def prepare(db, now, news=(), env=None, market=None):
                "input": json.dumps({"weekEnding": issue_date.isoformat(), "weekStart": first.isoformat(), "weekEnd": last.isoformat(),
                                     "marketNotable": bool(weekly_market.notable(market)),
                                     "schedule": [{"id": e["id"], "date": e["date"], "name": e["name"]} for e in schedule],
-                                    "recentIssues": recent, "evidence": material}, ensure_ascii=False)}
+                                    "recentIssues": recent, **({"ownerRequest": request} if request else {}), "evidence": material},
+                                   ensure_ascii=False)}
     return {"date": issue_date.isoformat(), "evidence": evidence, "schedule": schedule, "notes": notes, "market": market, "request": request}
 
 
@@ -1228,7 +1252,7 @@ def run_if_due(db_path, now=None, news=(), transport=None, env=None):
 LAST = {"at": 0.0, "ok": None, "error": ""}
 
 
-def generate_now(db_path, now, news=(), transport=None, env=None, confirmed=False):
+def generate_now(db_path, now, news=(), transport=None, env=None, confirmed=False, request=""):
     if not LOCK.acquire(blocking=False):
         return False
     try:
@@ -1236,7 +1260,7 @@ def generate_now(db_path, now, news=(), transport=None, env=None, confirmed=Fals
         with weekly_issues.connect(db_path) as db:
             if not confirmed and existing(db, now)[1]:
                 raise RuntimeError("weekly-exists")
-            generate(db, now, news, transport, env, manual=True)
+            generate(db, now, news, transport, env, manual=True, request=request)
         LAST.update(ok=True)
         return True
     except Exception as error:

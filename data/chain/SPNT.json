@@ -150,6 +150,84 @@
           }
         }
       ]
+    },
+    {
+      "id": "NIB",
+      "ticker": "NHF",
+      "name": "nibホールディングス",
+      "name_en": "nib Holdings",
+      "sub": "保険(豪州)",
+      "sub_en": "Insurance (Australia)",
+      "sub_short": "保険",
+      "sub_short_en": "Insurance",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年9月、傘下のnib Travelが運営していた旅行保険事業「World Nomads」を買い取った",
+          "text_en": "Bought the World Nomads travel insurance business operated by its nib Travel unit in September 2026",
+          "source": {
+            "label": "サイリウスポイント 10-Q(2026年9月期)",
+            "label_en": "SiriusPoint 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "Acquisition of World Nomads On September 30, 2026, the Company, through its wholly owned subsidiaries, completed the acquisition of equity interests and assets comprising the World Nomads travel insurance business operated by nib Travel Pty Ltd."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ASSISTAMERICA",
+      "ticker": "Assist America",
+      "name": "アシスト・アメリカ",
+      "name_en": "Assist America",
+      "sub": "旅行中の緊急支援(非上場)",
+      "sub_en": "Travel assistance (private)",
+      "sub_short": "支援",
+      "sub_short_en": "Assist",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年12月に4,400万ドルで買収することで合意した",
+          "text_en": "Agreed in December 2025 to acquire it for $44 million",
+          "source": {
+            "label": "サイリウスポイント 10-Q(2026年9月期)",
+            "label_en": "SiriusPoint 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "Acquisition of Assist America On December 31, 2025, the Company, through its wholly owned subsidiaries, entered into an agreement to acquire Assist America Inc."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ARCADIAN",
+      "ticker": "Arcadian",
+      "name": "アルカディアン・リスク・キャピタル",
+      "name_en": "Arcadian Risk Capital",
+      "sub": "保険引受代理店(非上場)",
+      "sub_en": "Insurance MGA (private)",
+      "sub_short": "保険",
+      "sub_short_en": "MGA",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "引受能力の提供契約を2031年末まで延長した",
+          "text_en": "Renewed and extended its capacity agreement with Arcadian to the end of 2031",
+          "source": {
+            "label": "サイリウスポイント 10-Q(2026年9月期)",
+            "label_en": "SiriusPoint 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1576018/000157601826000100/spnt-20260930.htm",
+            "level": "official",
+            "date": "2026-11-05",
+            "quote": "The Company also renewed and extended its capacity agreement with Arcadian until the end of 2031."
+          }
+        }
+      ]
     }
   ],
   "far": [],

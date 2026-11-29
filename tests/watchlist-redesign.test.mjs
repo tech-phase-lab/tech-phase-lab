@@ -6,7 +6,11 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-function load(path, mocks) {
+// Pack pc-login-1129 (Nov 29): the PC table, the signed-out note and the stopped clock read these; the tests here render a signed-in phone screen.
+const PC_DEFAULTS = { "../price/use-minute": { useMinute: () => null }, "../identity-provider": { useIdentitySignedIn: () => true }, "./desktop-table": { useDesktopTable: () => false, CapCell: "cap" },
+  "@/lib/research/market-quote": { shownExtended: () => null }, "@/lib/research/us-market-session": { marketPhase: () => "regular", lastCloseDay: () => null, closeOfDayLabel: () => "" } };
+function load(path, given) {
+  const mocks = { ...PC_DEFAULTS, ...given };
   const compiled = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} };
   new Function("require", "module", "exports", compiled)(id => id in mocks ? mocks[id] : id === "@/lib/research/display-time" ? require("../lib/research/display-time.ts") : id === "@/lib/research/company-short-name" ? require("../lib/research/company-short-name.ts") : id.endsWith(".css") ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : /^(\.|@\/)/.test(id) ? { default: id } : require(id), mod, mod.exports);
@@ -53,7 +57,8 @@ test("the watchlist screen follows the Nov 13 design", () => {
   assert.match(source, /const LIST_NAME_LIMIT = 9;/);
   assert.match(source, /maxLength=\{LIST_NAME_LIMIT\}/);
   assert.match(source, /\{nameLength\}\/\{LIST_NAME_LIMIT\}/);
-  assert.doesNotMatch(source, /ListWheel|<select|tableHead|quoteTimeText|signed\(quote\.change\)/);
+  // The phone rows keep this design; a table header exists only for the PC (pack pc-login-1129, tests/desktop-layouts.test.mjs).
+  assert.doesNotMatch(source, /ListWheel|<select|quoteTimeText|signed\(quote\.change\)/);
   for (const label of ["追加した順", "ティッカー順", "上昇率順", "下落率順", "自動", "取引中", "プレ", "前日比", "時間外", "現在"]) assert.match(source, new RegExp(label));
   assert.match(source, /<CurrentTime lang=\{lang\} \/> \{zoneLabel\(lang\)\}/);
   assert.match(source, /<FlashValue scope=/);

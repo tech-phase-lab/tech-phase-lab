@@ -176,6 +176,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "DIESELLAPTOPS",
+      "ticker": "Diesel Laptops",
+      "name": "ディーゼル・ラップトップス",
+      "name_en": "Diesel Laptops",
+      "sub": "大型車の診断ソフト(非上場)",
+      "sub_en": "Heavy-duty diagnostics (private)",
+      "sub_short": "診断",
+      "sub_short_en": "Diag",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年6月に約1億ドルで買収した",
+          "text_en": "Acquired in June 2026 for about $100 million",
+          "source": {
+            "label": "スナップオン 10-Q(2026年9月期)",
+            "label_en": "Snap-on 10-Q (quarter ended October 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/91440/000009144026000172/sna-20261003.htm",
+            "level": "official",
+            "date": "2026-10-22",
+            "quote": "On June 8, 2026, Snap-on acquired Diesel Laptops, LLC (\"Diesel Laptops\") for a preliminary cash purchase price of $99.7 million (or $99.1 million, net of cash acquired)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "HIFORCE",
+      "ticker": "Hi-Force",
+      "name": "ハイフォース",
+      "name_en": "Hi-Force",
+      "sub": "油圧工具(英国・非上場)",
+      "sub_en": "Hydraulic tools (UK, private)",
+      "sub_short": "工具",
+      "sub_short_en": "Tools",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年4月に約5,700万ドルで買収した英国の油圧工具メーカー",
+          "text_en": "UK hydraulic tools maker acquired in April 2026 for about $57 million",
+          "source": {
+            "label": "スナップオン 10-Q(2026年9月期)",
+            "label_en": "Snap-on 10-Q (quarter ended October 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/91440/000009144026000172/sna-20261003.htm",
+            "level": "official",
+            "date": "2026-10-22",
+            "quote": "On April 30, 2026, Snap-on acquired Hi-Force Group Holdings Ltd. (\"Hi-Force\") for a cash purchase price of $57.2 million (or $54.2 million, net of cash acquired), which reflects a $0.7 million working capital adjustment finalized in the third quarter of 2026."
+          }
+        }
+      ]
     }
   ],
   "far": [],

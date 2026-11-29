@@ -20,6 +20,7 @@
     }
   ],
   "rivals": [
+    "HLX",
     "FTI"
   ],
   "companies": [
@@ -149,6 +150,32 @@
             "level": "official",
             "date": "2026-02-20",
             "quote": "Participation Agreement 1-10945 10-K Dec. 2018 10.32 * 10.18 Credit Agreement, dated as of April 8, 2022, among Oceaneering International, Inc., as borrower, the lenders party thereto and Wells Fargo Bank, National Association, as administrative agent. 1-10945 8-K Apr. 2022"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FBYD",
+      "ticker": "FBYD",
+      "name": "ファルコンズ・ビヨンド",
+      "name_en": "Falcon's Beyond Global",
+      "sub": "テーマパーク・アトラクション",
+      "sub_en": "Theme park attractions",
+      "sub_short": "娯楽",
+      "sub_short_en": "Leisure",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年5月に娯楽システム部門(OES)の資産と知的財産を160万ドルで買い取った",
+          "text_en": "Bought the assets and intellectual property of its Oceaneering Entertainment Systems division for $1.6 million in May 2025",
+          "source": {
+            "label": "ファルコンズ・ビヨンド 10-K(2025年度)",
+            "label_en": "Falcon's Beyond Global 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1937987/000119312526131874/fbyd-20251231.htm",
+            "level": "official",
+            "date": "2026-03-30",
+            "quote": "On May 9, 2025, the Company purchased certain tangible assets and a portfolio of intellectual property, including patented technologies, proprietary engineering and manufacturing processes, from Oceaneering Entertainment Systems (\"OES\"), a division of Oceaneering International Inc. (\"OII\") for $1.6 million cash consideration, the (\"OES Acquisition\")."
           }
         }
       ]

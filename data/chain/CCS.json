@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "HISTORYMAKER",
+      "ticker": "HistoryMaker Homes",
+      "name": "ヒストリーメーカー・ホームズ",
+      "name_en": "HistoryMaker Homes",
+      "sub": "住宅建設(テキサス・非上場)",
+      "sub_en": "Homebuilder (Texas, private)",
+      "sub_short": "住宅",
+      "sub_short_en": "Homes",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年10月に約1億6,000万ドルで事業を買収した",
+          "text_en": "Acquired its business in October 2026 for about $160 million",
+          "source": {
+            "label": "センチュリー・コミュニティーズ 10-Q(2026年9月期)",
+            "label_en": "Century Communities 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1576940/000157694026000071/ccs-20260930x10q.htm",
+            "level": "official",
+            "date": "2026-10-29",
+            "quote": "On October 7, 2026, we completed the acquisition of substantially all of the assets and assumed certain liabilities of HMH Lifestyles, L.P., doing business as HistoryMaker Homes (\"HMH\"), a homebuilder with operations in the greater Dallas, Texas area, for initial cash consideration of approximately $160.2 million"
+          }
+        }
+      ]
     }
   ],
   "far": [],

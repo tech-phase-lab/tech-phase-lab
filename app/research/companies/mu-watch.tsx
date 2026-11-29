@@ -16,7 +16,7 @@ export default function MuWatch({companies,cards,titles,facts,source}:Props){
  const {live,failed,status,observedAt,unlocked,history}=useWatchEarnings();
  const shownSource=live?.sourceUrl??source;
  const money=(n:number)=>ja?`${(n/100).toFixed(2)}億ドル`:`$${(n/1000).toFixed(3)}B`;
- return <ResearchToolShell lang={lang} setLang={setLang} title="Micron（MU）" description="" showTools={false} showHeading={false}>
+ return <ResearchToolShell lang={lang} setLang={setLang} title="Micron（MU）" description="" showHeading={false}>
   <CompanySwitcher ticker="MU" companies={companies} lang={lang} compact/>
   <header className={styles.heading}><h1>Micron（MU）</h1></header>
   <QuoteCard ticker="MU" variant="gauge" from="watch" name="Micron"/>

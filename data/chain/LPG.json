@@ -7,12 +7,16 @@
   },
   "rows": [
     {
-      "ja": "資金調達",
+      "ja": "融資・引受",
       "en": "Financing"
     },
     {
-      "ja": "競合(大型LPG船)",
+      "ja": "競合(VLGC海運)",
       "en": "Competitors (VLGC shipping)"
+    },
+    {
+      "ja": "顧客",
+      "en": "Customers"
     }
   ],
   "rivals": [
@@ -225,6 +229,84 @@
             "level": "official",
             "date": "2026-05-27",
             "quote": "Our largest competitors for VLGC shipping services include BW LPG Ltd., or BWLPG; Nippon Yusen Kabushiki Kaisha, or NYK Line; and Petredec Pte. Ltd., or Petredec."
+          }
+        }
+      ]
+    },
+    {
+      "id": "XOM",
+      "ticker": "XOM",
+      "name": "エクソンモービル",
+      "name_en": "Exxon Mobil",
+      "sub": "エネルギー",
+      "sub_en": "Energy",
+      "sub_short": "石油",
+      "sub_short_en": "Oil",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "直接またはヘリオス・プールを通じた顧客として挙げているエネルギー大手の1社",
+          "text_en": "One of the energy majors it names as customers, directly or through the Helios Pool",
+          "source": {
+            "label": "ドリアンLPG 10-K(2026年3月期)",
+            "label_en": "Dorian LPG 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+            "level": "official",
+            "date": "2026-05-27",
+            "quote": "Our customers, either directly or through the Helios Pool, include or have included global energy companies such as Exxon Mobil Corp., Chevron Corp., China International United Petroleum & Chemicals Co., Ltd., Royal Dutch Shell plc, Equinor ASA, Total S.A., and Sunoco LP"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CVX",
+      "ticker": "CVX",
+      "name": "シェブロン",
+      "name_en": "Chevron",
+      "sub": "エネルギー",
+      "sub_en": "Energy",
+      "sub_short": "石油",
+      "sub_short_en": "Oil",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "直接またはヘリオス・プールを通じた顧客として挙げているエネルギー大手の1社",
+          "text_en": "One of the energy majors it names as customers, directly or through the Helios Pool",
+          "source": {
+            "label": "ドリアンLPG 10-K(2026年3月期)",
+            "label_en": "Dorian LPG 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+            "level": "official",
+            "date": "2026-05-27",
+            "quote": "Our customers, either directly or through the Helios Pool, include or have included global energy companies such as Exxon Mobil Corp., Chevron Corp., China International United Petroleum & Chemicals Co., Ltd., Royal Dutch Shell plc, Equinor ASA, Total S.A., and Sunoco LP"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SHEL",
+      "ticker": "SHEL",
+      "name": "シェル",
+      "name_en": "Shell",
+      "sub": "エネルギー",
+      "sub_en": "Energy",
+      "sub_short": "石油",
+      "sub_short_en": "Oil",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "直接またはヘリオス・プールを通じた顧客として挙げているエネルギー大手の1社",
+          "text_en": "One of the energy majors it names as customers, directly or through the Helios Pool",
+          "source": {
+            "label": "ドリアンLPG 10-K(2026年3月期)",
+            "label_en": "Dorian LPG 10-K (FY ended March 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1596993/000159699326000025/lpg-20260331x10k.htm",
+            "level": "official",
+            "date": "2026-05-27",
+            "quote": "Our customers, either directly or through the Helios Pool, include or have included global energy companies such as Exxon Mobil Corp., Chevron Corp., China International United Petroleum & Chemicals Co., Ltd., Royal Dutch Shell plc, Equinor ASA, Total S.A., and Sunoco LP"
           }
         }
       ]
