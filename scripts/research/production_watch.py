@@ -218,6 +218,11 @@ def check_rotation(pairs):
             else:
                 problems.append(tickers + "=" + str(pair.get("error") or "absent"))
             continue
+        # The overall verdict sentence never speaks of the share price (owner, Nov 29).
+        summary = [str(lang) for lang in (pair.get("summaryPriceTalk") or []) if lang in ("ja", "en")]
+        if summary:
+            problems.append(tickers + ":summary-price=" + ",".join(summary))
+            detail.setdefault("summary", {"summaryPrice": []})["summaryPrice"].append(tickers)
         for company in pair.get("companies") or []:
             if not isinstance(company, dict):
                 continue
@@ -400,6 +405,10 @@ def incident_codes(result, detail):
         if company.get("price"):
             codes.append(ticker + "-price")
     for ticker, company in sorted(rotation.items()):
+        if ticker == "summary":
+            if company.get("summaryPrice"):
+                codes.append("summary-price")
+            continue
         for kind in ("price", "unexplained", "invalid"):
             if company.get(kind):
                 codes.append(ticker + "-" + kind)

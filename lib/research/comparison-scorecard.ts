@@ -4,6 +4,7 @@ import type { Financials } from "./comparison.ts";
 import { ALTERNATIVE_SCALES, lossTrendPct, runway } from "./comparison-alternatives.ts";
 import { ALTERNATIVE_LABELS } from "./comparison-labels.ts";
 import { withoutPriceTalk } from "./comparison-price-talk.ts";
+import { riskEventClause, riskEventText } from "./comparison-events.ts";
 export type ScoreId = "valuation" | "growth" | "profitability" | "financial" | "cash" | "stability" | "momentum";
 /** `kind`: which yardstick gave the value. Absent for the standard metric; "preRevenue" for a company with no revenue (runway, net-loss
  *  trend, dilution), "sector" for a bank, insurer, broker or BDC (capital ratio, ROE, net investment income margin). Scores of different
@@ -290,30 +291,79 @@ const kindWords: Record<ScoreKind, Partial<Record<ScoreId,{ja:string;en:string}>
 type AnalysisItem = NonNullable<Financials["preparedAnalysis"]>["items"][number];
 /** The score at or below which a factor counts as weak (0-10 scale): the same cut the market factors use for a weakness (appendMarketItems). */
 export const WEAK_SCORE = 3;
+/** The score from which the strongest business factor is a strength in its own words (a filled-in strength, listedTraits). */
+export const STRONG_SCORE = 7;
 /** A simple free cash flow margin is a strength only from here (5 + margin/5 >= 7 on the cash score), as comparison-analysis.ts writes it. */
 export const FCF_STRENGTH_PCT = 10;
 /** The fundamental factors a missing weakness may be filled from; never valuation or price momentum. */
 const FUNDAMENTAL_IDS: ScoreId[] = ["growth", "profitability", "cash", "financial", "stability"];
+const ITEM_FACTOR: Record<string, ScoreId> = {
+  "revenue-growth":"growth","revenue-qoq":"growth","operating-margin":"profitability","margin-decline":"profitability","margin-qoq":"profitability",
+  "cash-generation":"cash","financial":"financial","debt-cash":"financial","negative-equity":"financial","equity":"financial","stability":"stability",
+};
+const FILLED = /^(?:weak|strong)-(\w+)$/;
+const factorOf=(i:{id:string})=>ITEM_FACTOR[i.id] ?? (FILLED.exec(i.id)?.[1] as ScoreId | undefined);
+/** The plain words for a factor on the yardstick that scored it (a bank's financial strength is its equity-to-assets ratio). */
+const factorName=(id:ScoreId,kind:ScoreKind|undefined,lang:"ja"|"en")=>((kind && kindWords[kind][id]) || factorWords[id])[lang];
+const capital=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
 /** The 長所 / 短所 a company card lists and the overall summary cautions from (owner, Nov 27). They never talk about the share price
  *  (owner, Nov 29): neither the three-month price move nor the stock's valuation against its own average becomes a bullet, and an
  *  explanation sentence that mentions the price is removed (comparison-price-talk.ts); both stay in the score and the radar only. A simple
- *  FCF margin under 10% is never a strength, whatever an older saved analysis says (a 4.1% margin was listed). With no weakness left, the
- *  weakest fundamental factor is listed only when its score is at or below WEAK_SCORE on the standard yardstick; otherwise there is none
- *  (no filler). */
+ *  FCF margin under 10% is never a strength, whatever an older saved analysis says (a 4.1% margin was listed).
+ *
+ *  Weaknesses (owner, Nov 29): first the company's own risk facts from its SEC filings (comparison-events.ts: a cybersecurity incident, a
+ *  restatement, controls not effective, going-concern doubt, a late filing, an auditor change, a sudden CEO or CFO exit, a large customer),
+ *  each with its form, date and link; then the financial points prepared from the latest period. With neither, two facts of the same
+ *  figures may still be one: the weakest business factor when weak on the standard yardstick (score <= WEAK_SCORE), or the operating margin
+ *  down from the quarter before. Otherwise the list is empty: never padded with a relative or meaningless point (a "weakest factor in this
+ *  comparison" is already in the chart).
+ *  Strengths: the prepared points; with none, the strongest business factor when it is strong (score >= STRONG_SCORE), with its figure.
+ *  A filled point never names a factor the other list already speaks about. */
 export function listedTraits(c: Financials, items: readonly AnalysisItem[], now = Date.now()): AnalysisItem[] {
   const listed = withoutPriceTalk(items).filter(i =>
     !(i.id === "cash-generation" && i.kind === "strength" && finite(c.quarterFcfMargin) && c.quarterFcfMargin < FCF_STRENGTH_PCT));
-  if (listed.some(i => i.kind === "weakness")) return listed;
-  const weakest = comparisonScores(c, now).filter(s => FUNDAMENTAL_IDS.includes(s.id) && !s.kind && s.value !== null && s.value <= WEAK_SCORE)
-    .sort((a, b) => a.value! - b.value!)[0];
-  if (!weakest) return listed;
-  const short = { ja: comparisonMetric(c, weakest.id, "ja", now), en: comparisonMetric(c, weakest.id, "en", now) };
-  return [...listed, { id: `weak-${weakest.id}`, kind: "weakness", short, detail: short }];
+  const events: AnalysisItem[] = (c.riskEvents ?? []).filter(e => typeof e?.url === "string" && /^https:\/\/www\.sec\.gov\//.test(e.url))
+    .map(e => ({ id: `risk-${e.kind}`, kind: "weakness" as const, short: riskEventText(e), detail: riskEventClause(e), source: { url: e.url, form: e.form, date: e.filed } }));
+  const out = [...events, ...listed];
+  const scores = comparisonScores(c, now).filter(s => FUNDAMENTAL_IDS.includes(s.id) && s.value !== null);
+  if (!scores.length) return out;
+  const metric = (id: ScoreId) => ({ ja: comparisonMetric(c, id, "ja", now), en: comparisonMetric(c, id, "en", now) });
+  const used = (kind: "strength"|"weakness") => new Set(out.filter(i => i.kind === kind).map(factorOf).filter((id): id is ScoreId => !!id));
+  if (!out.some(i => i.kind === "weakness")) {
+    const taken = used("strength");
+    const weakest = scores.filter(s => !taken.has(s.id)).sort((a, b) => a.value! - b.value!)[0];
+    const margins = c.marginPeriod ? null : c.quarterMargins;
+    const pretax = c.quarterOperatingIncome?.tag === "TechPhasePretaxIncome";
+    if (weakest && !weakest.kind && weakest.value! <= WEAK_SCORE) {
+      const short = metric(weakest.id);
+      out.push({ id: `weak-${weakest.id}`, kind: "weakness", short, detail: { ja: `${factorName(weakest.id, undefined, "ja")}が低い水準です（${short.ja}）`, en: `its ${factorName(weakest.id, undefined, "en")} is weak (${short.en})` } });
+    } else if (!taken.has("profitability") && scores.some(s => s.id === "profitability" && !s.kind) && margins && margins.length >= 2
+      && finite(margins[0].value) && finite(margins[1].value) && margins[1].value - margins[0].value >= 0.5) {
+      const latest = margins[0].value.toFixed(1), before = margins[1].value.toFixed(1), label = pretax ? ["税引前利益率", "pre-tax margin"] : ["営業利益率", "operating margin"];
+      out.push({ id: "margin-qoq", kind: "weakness", short: { ja: `${label[0]} 前四半期 ${before}→${latest}%`, en: `${capital(label[1])} ${before}→${latest}% vs prior quarter` },
+        detail: { ja: `${label[0]}が前の四半期の${before}%から${latest}%に下がっています`, en: `its ${label[1]} fell from ${before}% to ${latest}% against the quarter before` } });
+    }
+  }
+  if (!out.some(i => i.kind === "strength")) {
+    const taken = used("weakness");
+    const strongest = scores.filter(s => !taken.has(s.id)).sort((a, b) => b.value! - a.value!)[0];
+    if (strongest && strongest.value! >= STRONG_SCORE) {
+      const short = metric(strongest.id);
+      out.push({ id: `strong-${strongest.id}`, kind: "strength", short, detail: { ja: `${factorName(strongest.id, strongest.kind, "ja")}が高い水準です（${short.ja}）`, en: `its ${factorName(strongest.id, strongest.kind, "en")} is strong (${short.en})` } });
+    }
+  }
+  return out;
 }
-/** The prepared bullets the detail panel explains: the listed ones, without a filled-in weakest factor (it has no prepared explanation). */
-export const detailTraits = (c: Financials, now = Date.now()) => listedTraits(c, c.preparedAnalysis?.items ?? [], now).filter(i => !i.id.startsWith("weak-"));
+/** A point filled in by listedTraits (above) or a filing event, not a prepared one: the summary uses its own clause. */
+export const filledTrait = (i: { id: string }) => FILLED.test(i.id) || i.id === "margin-qoq" || i.id.startsWith("risk-");
+/** The prepared bullets the detail panel explains: the listed ones that were prepared (a filled-in point has no prepared explanation). */
+export const detailTraits = (c: Financials, now = Date.now()) => {
+  const prepared = c.preparedAnalysis?.items ?? [];
+  return listedTraits(c, prepared, now).filter(i => prepared.some(p => p.id === i.id && p.kind === i.kind));
+};
 /** One weakness bullet as a plain clause ("売上が43.5%減っています"), using only the figures in the bullet itself. */
 export function cautionClause(item: AnalysisItem, lang: "ja"|"en"): string {
+  if(filledTrait(item)) return item.detail[lang];
   const ja=lang==="ja", text=item.short[lang], numbers=[...text.matchAll(/[-+]?\d[\d,]*(?:\.\d+)?/g)].map(m=>m[0].replace(/^\+/,""));
   const abs=(n:string|undefined)=>n?.replace(/^-/,"");
   if(item.id==="revenue-growth" && numbers[0]) return ja ? `売上が${abs(numbers[0])}%減っています` : `its revenue fell ${abs(numbers[0])}%`;
@@ -347,24 +397,24 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
     ? (ja?"売上がまだ無い会社を含みます。":"Includes a company with no revenue yet. ") : (ja?"決算期間が異なる会社を含みます。":"Reporting periods differ. ");
   ranked.sort((a,b)=>b.total!-a.total!);
   const best=ranked[0],next=ranked[1],gap=best.total!-next.total!;
-  const value=(r:typeof best,id:ScoreId)=>r.scores.find(s=>s.id===id)!.value!;
-  // The factors where `r` is ahead of every company in `others`, largest lead first. Price momentum is a strength only when the price rose
-  // (owner, Nov 26: "AMDは株価の勢いが強みですが、株価が約3か月で14.8%下がっています"): a smaller fall is never called one.
-  const change=(r:typeof best)=>r.c.twelveData?.momentum?.changePct ?? null;
-  const rose=(r:typeof best)=>{const pct=change(r);return pct!==null && pct>0;};
-  const rawEdges=(r:typeof best,others:typeof ranked)=>r.scores.map(s=>({id:s.id,lead:s.value!-Math.max(...others.map(o=>value(o,s.id)))}))
-    .filter(s=>s.lead>0).sort((a,b)=>b.lead-a.lead);
-  const edges=(r:typeof best,others:typeof ranked)=>rawEdges(r,others).filter(s=>s.id!=="momentum" || rose(r)).slice(0,2);
-  // When every company fell, the one that fell least is described as such (owner's words), only in this summary.
-  // A fall is at least 0.05% (reviewer, Nov 26: a flat price was written as 「0.0%の下落」).
-  const allFell=ranked.every(o=>{const pct=change(o);return pct!==null && pct<=-0.05;}) && common.ids.includes("momentum");
-  const fellLess=(r:typeof best,others:typeof ranked)=>{
-    if(!allFell || !rawEdges(r,others).some(s=>s.id==="momentum")) return "";
-    const pct=Math.abs(change(r)!).toFixed(1), names=others.map(o=>o.c.ticker);
-    return ja?`${r.c.ticker}は株価の下げが${names.join("・")}より小さく、約3か月で${pct}%の下落です。`:`${r.c.ticker} has fallen less than ${names.join(" and ")}, down ${pct}% over about three months.`;
-  };
-  const kindOf=(id:ScoreId)=>ranked[0].scores.find(s=>s.id===id)?.kind;
-  const words=(list:{id:ScoreId}[])=>joinWords(list.map(s=>{const k=kindOf(s.id);return (k && kindWords[k][s.id] || factorWords[s.id])[lang];}),ja);
+  // The sentence speaks only of the business factors (owner, Nov 29): never valuation or the share price, which stay in the scores, the
+  // radar and the title's total. Each factor is said with the company's own figure, so the sentence carries the facts, not a bare ranking.
+  const business=(r:typeof best)=>r.scores.filter(s=>FUNDAMENTAL_IDS.includes(s.id) && s.value!==null);
+  const score=(r:typeof best,id:ScoreId)=>r.scores.find(s=>s.id===id);
+  // The business factors where `r` is ahead of every company in `others` on the same yardstick, largest lead first.
+  const edges=(r:typeof best,others:typeof ranked)=>business(r).flatMap(s=>{
+    const rivals=others.map(o=>score(o,s.id)).filter((o):o is ComparisonScore=>!!o && o.value!==null && o.kind===s.kind);
+    return rivals.length===others.length ? [{id:s.id,kind:s.kind,lead:s.value!-Math.max(...rivals.map(o=>o.value!))}] : [];
+  }).filter(s=>s.lead>0).sort((a,b)=>b.lead-a.lead).slice(0,2);
+  const strongest=(r:typeof best)=>[...business(r)].sort((a,b)=>b.value!-a.value!).slice(0,1).map(s=>({id:s.id,kind:s.kind,lead:0}));
+  const phrase=(r:typeof best,list:{id:ScoreId;kind?:ScoreKind}[])=>joinWords(list.map(s=>{
+    const raw=comparisonMetric(r.c,s.id,lang,now);
+    // Inside the sentence the English figure starts in lower case ("operating margin 40.0%"), an acronym kept (ROE, FCF).
+    const m=ja || /^[A-Z]{2}/.test(raw) ? raw : raw.charAt(0).toLowerCase()+raw.slice(1);
+    // A figure that already names its factor is said once (「自己資本比率 7.8%」, not 「自己資本比率（自己資本比率 7.8%）」).
+    const name=factorName(s.id,s.kind,lang);
+    return ja?(m.startsWith(name) ? m : `${name}（${m}）`):`${name} (${m})`;
+  }),ja);
   if(mixed && (gap<0.3 || alternative(best.c))) {
     const alt=companies.filter(alternative).map(c=>c.ticker), std=companies.filter(c=>!alternative(c)).map(c=>c.ticker);
     return {title:ja?"総合の優劣はつけていません":"No overall leader is named",
@@ -373,24 +423,28 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
   }
   const traits=(r:typeof best)=>listedTraits(r.c,r.c.preparedAnalysis?.items ?? [],now);
   const weakness=(r:typeof best)=>traits(r).find(i=>i.kind==="weakness");
+  // One company's own best point when it leads nowhere: its strongest business factor, with its figure.
+  const ownBest=(r:typeof best)=>{const top=strongest(r);return top.length ? (ja?`${r.c.ticker}は${phrase(r,top)}が最も高い項目です。`:`${r.c.ticker}'s strongest factor is ${phrase(r,top)}.`) : "";};
   if(gap<0.3) {
-    const a=edges(best,[next]),b=edges(next,[best]);
-    const split=a.length && b.length ? (ja?`${best.c.ticker}は${words(a.slice(0,1))}、${next.c.ticker}は${words(b.slice(0,1))}で上回ります。`:`${best.c.ticker} is ahead in ${words(a.slice(0,1))}, ${next.c.ticker} in ${words(b.slice(0,1))}.`) : "";
+    const a=edges(best,[next]).slice(0,1),b=edges(next,[best]).slice(0,1);
+    const split=a.length && b.length ? (ja?`${best.c.ticker}は${phrase(best,a)}、${next.c.ticker}は${phrase(next,b)}で上回ります。`:`${best.c.ticker} is ahead in ${phrase(best,a)}, ${next.c.ticker} in ${phrase(next,b)}.`)
+      : a.length ? (ja?`${best.c.ticker}は${phrase(best,a)}で${next.c.ticker}を上回ります。`:`${best.c.ticker} is ahead of ${next.c.ticker} in ${phrase(best,a)}.`) + (ja?ownBest(next):` ${ownBest(next)}`)
+      : b.length ? (ja?`${next.c.ticker}は${phrase(next,b)}で${best.c.ticker}を上回ります。`:`${next.c.ticker} is ahead of ${best.c.ticker} in ${phrase(next,b)}.`) + (ja?ownBest(best):` ${ownBest(best)}`)
+      : (ja?`${ownBest(best)}${ownBest(next)}`:`${ownBest(best)} ${ownBest(next)}`);
     return {title:ja?"拮抗":"Too close to call",description:ja?`${periods}総合点の差は0.3点未満で、はっきりした優劣はありません。${split}`:`${periods}The overall scores are within 0.3 points, so there is no clear leader. ${split}`.trim(),note};
   }
   const lead=edges(best,ranked.slice(1));
   const strongly=lead.length>0 && Math.min(...lead.map(s=>s.lead))>=3;
-  const first=lead.length ? (ja?`${best.c.ticker}は${words(lead)}で${strongly?"大きく":""}上回ります。`:`${best.c.ticker} is ${strongly?"well ":""}ahead in ${words(lead)}.`)
-    : (ja?`${best.c.ticker}は項目全体のバランスで上回ります。`:`${best.c.ticker} leads on the balance of the factors.`);
+  // Ahead of every other company on some business factor; else ahead of the runner-up; else its own strongest business factor.
+  const overNext=lead.length ? [] : edges(best,[next]);
+  const first=lead.length ? (ja?`${best.c.ticker}は${phrase(best,lead)}で${strongly?"大きく":""}上回ります。`:`${best.c.ticker} is ${strongly?"well ":""}ahead in ${phrase(best,lead)}.`)
+    : overNext.length ? (ja?`${best.c.ticker}は${phrase(best,overNext)}で${next.c.ticker}を上回ります。`:`${best.c.ticker} is ahead of ${next.c.ticker} in ${phrase(best,overNext)}.`)
+    : ownBest(best);
   // The runner-up: its own strength against the leader, and its weakness as the one caution; otherwise the leader's weakness.
-  const leaderFellLess=fellLess(best,ranked.slice(1)), nextFellLess=leaderFellLess ? "" : fellLess(next,[best]);
-  // The caution is never the price fall (listedTraits drops momentum), so a smaller fall already said is not said twice either.
   const counter=edges(next,[best]).slice(0,1), nextWeak=weakness(next), bestWeak=weakness(best);
   let second="";
-  if(nextFellLess && !counter.length) second=nextFellLess;
-  else if(counter.length && nextWeak) second=ja?`${next.c.ticker}は${words(counter)}が強みですが、${cautionClause(nextWeak,lang)}。`:`${next.c.ticker} is stronger in ${words(counter)}, but ${cautionClause(nextWeak,lang)}.`;
+  if(counter.length && nextWeak) second=ja?`${next.c.ticker}は${phrase(next,counter)}が強みですが、${cautionClause(nextWeak,lang)}。`:`${next.c.ticker} is stronger in ${phrase(next,counter)}, but ${cautionClause(nextWeak,lang)}.`;
   else if(bestWeak) second=ja?`ただし、${best.c.ticker}は${cautionClause(bestWeak,lang)}。`:`However, ${cautionClause(bestWeak,lang).replace(/^its /,`${best.c.ticker}'s `).replace(/^watch /,`watch ${best.c.ticker}'s `)}.`;
-  else if(counter.length) second=ja?`${next.c.ticker}は${words(counter)}で上回ります。`:`${next.c.ticker} is ahead in ${words(counter)}.`;
-  if(leaderFellLess) second=ja?`${leaderFellLess}${second}`:`${leaderFellLess} ${second}`.trim();
+  else if(counter.length) second=ja?`${next.c.ticker}は${phrase(next,counter)}で上回ります。`:`${next.c.ticker} is ahead in ${phrase(next,counter)}.`;
   return {title:ja?`${best.c.ticker} が優位`:`${best.c.ticker} leads`,leader:best.c.ticker,description:ja?`${periods}${first}${second}`:`${periods}${first} ${second}`.trim(),note};
 }

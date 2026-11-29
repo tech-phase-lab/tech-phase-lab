@@ -345,3 +345,10 @@
    wraps, and its ticker moves under it, instead of being cut at 360-390px. */
 .companyCards .companyHeading h3,.companyHeading h3{flex-wrap:wrap;white-space:normal;overflow:visible;text-overflow:clip;min-width:0}
 .companyHeading h3>span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+/* HQ, Nov 29 (owner Nov 26: no hidden text): every strength and weakness is shown in full. A long one wraps under its bullet instead of ending
+   in "…", at 360-430px and on desktop; on desktop the column takes the card's left half instead of a fixed 184px, so most items stay on one
+   line. Last, so it wins over the one-line rules above. */
+.traitBox li[data-wrap="true"],.results .traitBox li[data-wrap="true"],.companyCards .traitBox p{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;word-break:normal;display:block;-webkit-line-clamp:unset}
+@media(min-width:601px){.companyProfile{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.traitSource{color:inherit;text-decoration:underline;text-decoration-color:#8c98ab80;text-underline-offset:2px}
+.traitSource:hover{text-decoration-color:currentColor}
