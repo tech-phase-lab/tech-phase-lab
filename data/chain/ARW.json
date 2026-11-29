@@ -246,34 +246,6 @@
           }
         }
       ]
-    },
-    {
-      "id": "LSCC",
-      "ticker": "LSCC",
-      "name": "ラティス・セミコンダクター",
-      "sub": "プログラマブル半導体",
-      "sub_en": "Programmable chips",
-      "sub_short": "FPGA",
-      "sub_short_en": "FPGAs",
-      "row": 0,
-      "relations": [
-        {
-          "type": "up",
-          "text": "Arrowの再販による売上は、Latticeの売上高の2009年度で約9%、2008年度で約11%を占めた",
-          "text_en": "Resales by Arrow accounted for approximately 9% of Lattice's revenue in fiscal 2009 and 11% in fiscal 2008",
-          "source": {
-            "label": "Lattice Semiconductor Form 8-K",
-            "label_en": "Lattice Semiconductor Form 8-K",
-            "url": "https://www.sec.gov/Archives/edgar/data/0000855658/000119312510078941/d8k.htm",
-            "level": "official",
-            "date": "2010-04-01",
-            "quote": "Revenues attributable to resales of products by Arrow accounted for approximately 9% and 11% of Lattice’s revenue in each of fiscal 2009 and 2008, respectively.",
-            "note": "2010年の古い記載で、Latticeはその後Arrowとの流通契約の終了を通知しています。",
-            "note_en": "Dated 2010; Lattice gave notice to end its distribution agreements with Arrow."
-          }
-        }
-      ],
-      "name_en": "Lattice Semiconductor"
     }
   ],
   "far": [],

@@ -108,11 +108,24 @@
       "relations": [
         {
           "type": "tie",
+          "text": "2004年に買収した「ダブルバブル」のガムメーカーで、いまも子会社の一覧に載っている(2025年度)",
+          "text_en": "The Dubble Bubble gum maker acquired in 2004 is still listed among its subsidiaries (FY2025)",
+          "source": {
+            "label": "トッツィー・ロール 10-K付属の子会社一覧(2025年度)",
+            "label_en": "Tootsie Roll subsidiary list filed with its 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/98677/000110465926021621/tr-20251231xex21.htm",
+            "level": "official",
+            "date": "2026-02-27",
+            "quote": "Concord Confections Holdings USA, Inc. | Delaware"
+          }
+        },
+        {
+          "type": "tie",
           "text": "2004年に買収した「ダブルバブル」のガムメーカー",
           "text_en": "Maker of Dubble Bubble gum, acquired in 2004",
           "source": {
-            "label": "トッツィー・ロール 2004年度年次報告書(10-K付属) 10-K付属の契約(2004年度)",
-            "label_en": "Tootsie Roll 2004 annual report (filed with its 10-K) agreement filed with its 10-K (FY2004)",
+            "label": "トッツィー・ロール 2004年度年次報告書(10-K付属)",
+            "label_en": "Tootsie Roll 2004 annual report (filed with its 10-K)",
             "url": "https://www.sec.gov/Archives/edgar/data/98677/000104746905006676/a2153639zex-13.htm",
             "level": "official",
             "date": "2005-03-16",
