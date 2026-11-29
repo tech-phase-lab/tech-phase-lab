@@ -69,7 +69,7 @@ test("the snapshot gives each company a bar of the same width track; only the hi
   assert.doesNotMatch(html, /0点ではありません/, "owner, Nov 27: the 「— 未取得…」 legend is removed");
 });
 
-test("each company card keeps its strengths, weaknesses and status; every item is exactly one line", () => {
+test("each company card keeps its strengths, weaknesses and status; every item is shown in full (wraps, never cut)", () => {
   const html = renderToStaticMarkup(React.createElement(visuals.CompanyScoreCard, { company: sample.companies[0], lang: "ja", now, colorIndex: 0 }));
   assert.match(text(html), /Atlas Demo/); assert.match(text(html), /長所/); assert.match(text(html), /短所/);
   const css = read("../app/research/compare/styles.module.css");
@@ -78,13 +78,20 @@ test("each company card keeps its strengths, weaknesses and status; every item i
   assert.match(mine, /\.traitBox li\[data-fit="small"\]\{font-size:11px\}/);
   const polish = css.slice(css.indexOf("/* ===== Owner, Nov 15: compare polish"));
   assert.match(polish, /\.traitBox li,\.results \.traitBox li,\.companyCards \.traitBox p\{white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+  // HQ, Nov 29 (owner Nov 26: no hidden text): the last rule shows each item in full; it wraps instead of ending in "…" (desktop cut
+  // "73% below its average over t…"), and on desktop the column takes the card's left half.
+  const full = css.slice(css.lastIndexOf("/* HQ, Nov 29 (owner Nov 26: no hidden text)"));
+  assert.match(full, /\.traitBox li\[data-wrap="true"\],\.results \.traitBox li\[data-wrap="true"\],\.companyCards \.traitBox p\{white-space:normal;overflow:visible;text-overflow:clip/);
+  assert.match(full, /@media\(min-width:601px\)\{\.companyProfile\{grid-template-columns:minmax\(0,1\.25fr\) minmax\(0,1fr\)\}\}/);
+  assert.match(html, /data-wrap="true"/);
 });
 
-test("Nov 15: strengths and weaknesses use short one-line forms, and the empty case is 「該当なし」", () => {
+test("Nov 15: strengths and weaknesses use short forms, and the empty case is 「該当なし」 (never padded, owner Nov 29)", () => {
   const empty = structuredClone(sample.companies[0]); empty.preparedAnalysis.items = [];
   for (const [lang, word] of [["ja", "該当なし"], ["en", "None"]]) {
     const html = renderToStaticMarkup(React.createElement(visuals.CompanyScoreCard, { company: empty, lang, now, colorIndex: 0 }));
-    assert.equal((text(html).match(new RegExp(word, "g")) ?? []).length, 2, lang);
+    // A strong business factor still gives a strength in its own figure (listedTraits); a weakness is never padded.
+    assert.ok((text(html).match(new RegExp(word, "g")) ?? []).length >= 1, lang);
     assert.doesNotMatch(text(html), /取得済みの数値では該当なし|None identified/);
   }
   // Saved analyses with the old long form are shown short; new analyses are written short at the source.
@@ -93,7 +100,7 @@ test("Nov 15: strengths and weaknesses use short one-line forms, and the empty c
   const loss = structuredClone(sample.companies[0]);
   loss.preparedAnalysis.items = [{ id: "operating-margin", kind: "weakness", short: { ja: "営業赤字（利益率 -3509.7%）", en: "Operating loss (-3509.7% margin)" }, detail: { ja: "", en: "" } }];
   const html = renderToStaticMarkup(React.createElement(visuals.CompanyScoreCard, { company: loss, lang: "ja", now, colorIndex: 0 }));
-  assert.match(html, /<li title="営業赤字 -3509.7%" data-fit="normal" data-lines="1">営業赤字 -3509.7%<\/li>/);
+  assert.match(html, /<li data-fit="normal" data-wrap="true">営業赤字 -3509.7%<\/li>/);
   for (const file of ["../lib/research/comparison-analysis.ts", "../lib/research/comparison-scorecard.ts"]) assert.doesNotMatch(read(file), /営業赤字（利益率|Operating loss \(/, file);
   // Every bullet the generators can write fits the 184px column at 360px (12px type, 11px when long: at most about 13 full-width characters).
   const width = item => [...item].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 1 : 0.58), 0);

@@ -200,7 +200,9 @@ class ProCompareTests(unittest.TestCase):
         for bad, code in ((rotation(("IREN", "CIFR"), priceTalk=["valuation"]), "IREN-price"),
                           (rotation(("C", "USB"), unexplained=["financial"]), "C-unexplained"),
                           (rotation(("D", "AEP"), invalid=["negative:debtTotal"]), "D-invalid"),
-                          (rotation(("X", "Y"), status="unavailable"), "X-invalid")):
+                          (rotation(("X", "Y"), status="unavailable"), "X-invalid"),
+                          # Owner, Nov 29: the overall verdict sentence never speaks of the share price either.
+                          ({**rotation(("NVDA", "JPM")), "summaryPriceTalk": ["ja"]}, "summary-price")):
             payload = pro_payload()
             payload["pairs"] += [bad]
             verdict = watch.check_pro_compare(payload, NOW)
