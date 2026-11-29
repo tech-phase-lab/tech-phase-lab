@@ -13,6 +13,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "提携・買収",
+      "en": "Partners & acquisitions"
     }
   ],
   "rivals": [
@@ -84,6 +88,138 @@
         }
       ],
       "name_en": "Provident Financial Services"
+    },
+    {
+      "id": "MLNK",
+      "ticker": "MLNK",
+      "name": "メリディアンリンク",
+      "name_en": "MeridianLink",
+      "sub": "融資ソフト",
+      "sub_en": "Lending software",
+      "sub_short": "金融IT",
+      "sub_short_en": "Lending",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "傘下のMANTLが、融資ソフトのメリディアンリンクと提携し、共通顧客向けに一体化した申込み画面を提供する",
+          "text_en": "Its MANTL unit partnered with MeridianLink to offer an integrated point-of-sale solution to mutual clients",
+          "source": {
+            "label": "Alkami の発表(2026年2月)",
+            "label_en": "Alkami press release (February 2026)",
+            "url": "https://www.alkami.com/news/mantl-partners-with-meridianlink-to-offer-integrated-point-of-sale-pos-solution/",
+            "level": "official",
+            "date": "2026-02-24",
+            "quote": "MANTL, an Alkami solution team and leading provider of loan and deposit account opening technology, today announced that it is partnering with MeridianLink, a leading provider of lending software platforms for financial institutions. Together, the companies will offer an optional integrated point-of-sale (POS) solution to mutual clients.",
+            "note": "子会社MANTLを通じた提携です。",
+            "note_en": "Partnership runs through its MANTL unit."
+          }
+        }
+      ]
+    },
+    {
+      "id": "PLAID",
+      "ticker": "Plaid",
+      "name": "プラッド",
+      "name_en": "Plaid",
+      "sub": "金融データ連携",
+      "sub_en": "Financial data network",
+      "sub_short": "データ",
+      "sub_short_en": "Data",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "提携を拡大し、デジタルバンキング基盤に外部口座の連携機能を組み込んだ",
+          "text_en": "Expanded its partnership with Plaid, building external account linking into its digital banking platform",
+          "source": {
+            "label": "Alkami の発表(2026年7月)",
+            "label_en": "Alkami press release (July 2026)",
+            "url": "https://www.alkami.com/news/alkami-expands-partnership-with-plaid-to-deliver-connected-digital-banking-experiences/",
+            "level": "official",
+            "date": "2026-07-30",
+            "quote": "Alkami Technology, Inc. (Nasdaq: ALKT) (\"Alkami\"), a digital sales and service platform provider for financial institutions in the U.S., today announced the expansion of its partnership with Plaid, the data network powering the digital financial ecosystem."
+          }
+        }
+      ]
+    },
+    {
+      "id": "YODLEE",
+      "ticker": "Yodlee",
+      "name": "ヨドリー",
+      "name_en": "Yodlee",
+      "sub": "金融データ集約",
+      "sub_en": "Financial data aggregation",
+      "sub_short": "データ",
+      "sub_short_en": "Data",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "データ集約サービスを業界標準のFDX APIへ移すため、ヨドリーとの新たな連携を発表した",
+          "text_en": "Announced a new integration with Yodlee to move data aggregation services to the industry-standard FDX API",
+          "source": {
+            "label": "Alkami の発表(2026年6月)",
+            "label_en": "Alkami press release (June 2026)",
+            "url": "https://www.alkami.com/news/alkami-advances-open-banking-connectivity-through-fdx-api-integration-with-yodlee/",
+            "level": "official",
+            "date": "2026-06-10",
+            "quote": "Alkami Technology, Inc. (Nasdaq: ALKT) (\"Alkami\"), a digital sales and service platform provider for financial institutions in the U.S., today announced a new integration with Yodlee to transition data aggregation services to the industry-standard Financial Data Exchange (FDX) Application Programming Interface (API)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "BIOCATCH",
+      "ticker": "BioCatch",
+      "name": "バイオキャッチ",
+      "name_en": "BioCatch",
+      "sub": "不正検知",
+      "sub_en": "Fraud detection",
+      "sub_short": "不正検知",
+      "sub_short_en": "Fraud",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "顧客の金融機関が、Alkamiの基盤経由でバイオキャッチの不正検知を使っている",
+          "text_en": "Its bank customers use BioCatch fraud prevention through the Alkami Digital Banking Platform",
+          "source": {
+            "label": "Alkami の発表(2026年10月)",
+            "label_en": "Alkami press release (October 2026)",
+            "url": "https://www.alkami.com/news/alkami-customers-prevent-over-263-million-in-fraud-with-biocatch/",
+            "level": "official",
+            "date": "2026-10-09",
+            "quote": "Alkami Technology, Inc. (Nasdaq: ALKT) (\"Alkami\"), a digital sales and service platform provider for financial institutions in the U.S., today announced that its customers using BioCatch through the Alkami Digital Banking Platform prevented over $263M in fraud during 2025, according to data shared by BioCatch."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MANTL",
+      "ticker": "MANTL",
+      "name": "MANTL(フィン・テクノロジーズ)",
+      "name_en": "MANTL (Fin Technologies)",
+      "sub": "口座開設ソフト",
+      "sub_en": "Account opening software",
+      "sub_short": "口座開設",
+      "sub_short_en": "Onboard",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年3月に買収した、口座開設・融資申込みのソフト会社",
+          "text_en": "Acquired in March 2025; provides account opening and loan origination software",
+          "source": {
+            "label": "Alkami 10-K(2025年度)",
+            "label_en": "Alkami Technology 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1529274/000152927426000009/alk-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "In March 2025, we acquired Fin Technologies, Inc. dba MANTL (\"MANTL\"), to provide onboarding, account opening, and loan origination solutions that allow FIs to acquire commercial, business and retail customers or members through a variety of channels for deposit account and loan types."
+          }
+        }
+      ]
     }
   ],
   "far": [],

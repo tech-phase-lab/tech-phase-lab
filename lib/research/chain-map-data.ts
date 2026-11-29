@@ -2936,5 +2936,9 @@ const available: Record<string, ChainMapData> = {
   ZTS: c_zts as ChainMapData,
   ZWS: c_zws as ChainMapData,
 };
-export const chainDataFor = (root: string): ChainMapData | null => available[root] ?? null;
-export const chainTickers = (): string[] => Object.keys(available).sort();
+/** Rule #806: a map is served only with at least four quoted companies (five is the target). A smaller map file is
+ * never served, even if one is added by mistake; tests/chain-map-data.test.mjs also fails on it. */
+export const CHAIN_MIN_COMPANIES = 4;
+const servable = (map: ChainMapData | undefined): map is ChainMapData => !!map && map.companies.length >= CHAIN_MIN_COMPANIES;
+export const chainDataFor = (root: string): ChainMapData | null => { const map = available[root]; return servable(map) ? map : null; };
+export const chainTickers = (): string[] => Object.keys(available).filter(root => servable(available[root])).sort();
