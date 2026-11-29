@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { SAMPLE_FEATURES, SAMPLE_HINTS, SAMPLE_TIME, guardedTarget, hasSample, showStartButton } from "../lib/research/pro-experience-samples.ts";
-import { COMPARE_TICKERS, compareNow, comparePairs, compareSample } from "../lib/research/pro-experience-sample-data.ts";
+import { COMPARE_TICKERS, PORTFOLIO_IMAGE, PORTFOLIO_TOTAL_GAIN, PORTFOLIO_TOTAL_GAIN_JPY, compareNow, comparePairs, compareSample, portfolioGainJpy, portfolioHoldings, portfolioMarket } from "../lib/research/pro-experience-sample-data.ts";
 import { commonTotals, comparisonAvailability, comparisonMetric, comparisonScores, overallComparison } from "../lib/research/comparison-scorecard.ts";
+import { valueHoldings } from "../lib/portfolio/calc.ts";
 import { proFeatures } from "../lib/research/pro-experience.ts";
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from "../lib/membership/entitlements.ts";
 
@@ -11,9 +12,8 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const SAMPLES = "../app/research/pro-experience/samples/";
 const sampleFiles = readdirSync(new URL(SAMPLES, import.meta.url)).filter(name => name.endsWith(".tsx"));
 
-test("eight features show a sample in place of a video (RIZEL'S DESK since Nov 17); phone notifications keep the video", () => {
-  // The portfolio sample added on Nov 16 (#632) is gone (Nov 29): docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md: 米国株の資産管理は「FREEには載せない・見本も出さない」.
-  assert.deepEqual([...SAMPLE_FEATURES].sort(), ["compare", "financial-radar", "relation-map", "rizels-desk", "theme-ranking", "treasure-hunt", "watch-22", "whale-tracks"]);
+test("nine features show a sample in place of a video (RIZEL'S DESK since Nov 17); phone notifications keep the video", () => {
+  assert.deepEqual([...SAMPLE_FEATURES].sort(), ["compare", "financial-radar", "relation-map", "rizels-desk", "theme-ranking", "treasure-hunt", "us-portfolio", "watch-22", "whale-tracks"]);
   for (const id of SAMPLE_FEATURES) assert.ok(proFeatures.some(feature => feature.id === id), id);
   assert.equal(hasSample("phone-alerts"), false);
   assert.equal(hasSample("rizels-desk"), true);
@@ -39,7 +39,7 @@ test("the tour's samples never ask the network: no fetch, no API address, no Nex
     for (const [, from] of source.matchAll(/from "(@\/lib\/[^"]+)"/g))
       assert.ok(/pro-experience-sample|comparison-scorecard|theme-definitions|theme-ranking|theme-stock-names|portfolio\/calc|chain-map-core|radar|company-watch|watch-earnings|weekly-format/.test(from), `${name} imports ${from}`);
   }
-  for (const name of ["compare.json", "radar.json", "relation-map-nvda.json", "themes.json", "treasure-hunt.json", "watch22.json", "watch22-dives.json", "whale-tracks.json"]) {
+  for (const name of ["compare.json", "portfolio.json", "radar.json", "relation-map-nvda.json", "themes.json", "treasure-hunt.json", "watch22.json", "watch22-dives.json", "whale-tracks.json"]) {
     const file = JSON.parse(read(`../lib/research/pro-experience-samples/${name}`));
     assert.ok(typeof file._source === "string" && file._source.length > 20, `${name} says where its numbers came from`);
   }
@@ -58,6 +58,7 @@ test("the tour's samples never ask the network: no fetch, no API address, no Nex
   globalThis.fetch = () => { calls++; throw new Error("no network in the tour"); };
   try {
     for (const pair of comparePairs()) overallComparison(compareSample(pair).companies, "ja", compareNow);
+    valueHoldings(portfolioHoldings, portfolioMarket.quotes, portfolioMarket.usdJpy);
   } finally { globalThis.fetch = original; }
   assert.equal(calls, 0);
 });
@@ -81,6 +82,26 @@ test("Stock Comparison: only NVDA, AMD, INTC and ARM; all six pairs open a score
   const ui = read(`${SAMPLES}compare.tsx`);
   assert.match(ui, /COMPARE_TICKERS\.map\(ticker => \{[\s\S]*?<button/);
   assert.doesNotMatch(ui, /<input/);
+});
+
+test("US stock portfolio: the holdings match the sample image's table and its +2,301.25 USD total; no upload, no reading service", () => {
+  const table = [["AVGO", 10, 351.84, 340.73], ["CRDO", 20, 154.6075, 146.315], ["GLDM", 50, 84.15, 93.81], ["GOOGL", 5, 293.9033, 321.28], ["IREN", 30, 53.9311, 54.11],
+    ["MU", 15, 319.255, 365.56], ["NBIS", 100, 94.8982, 100.845], ["QQQ", 10, 601, 610.3699], ["SLV", 40, 71.5225, 85.7723]];
+  assert.deepEqual(portfolioHoldings.map(h => [h.ticker, h.shares, h.avgCostUsd, portfolioMarket.quotes[h.ticker].close]), table);
+  const { totals, rows } = valueHoldings(portfolioHoldings, portfolioMarket.quotes, portfolioMarket.usdJpy);
+  assert.equal(rows.length, 9);
+  assert.equal(PORTFOLIO_TOTAL_GAIN, 2301.25);
+  assert.equal(Math.round(totals.gainUsd * 100) / 100, 2301.25);
+  assert.equal(PORTFOLIO_IMAGE, "/pro-experience/sample-holdings.jpg");
+  assert.ok(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)));
+  const ui = read(`${SAMPLES}us-portfolio.tsx`);
+  assert.match(ui, /この画像で試す/);
+  assert.match(ui, /<Reading ja=\{ja\} stage=\{phase\}/);
+  assert.match(ui, /<List [\s\S]*?\bsample onToggleHide=/);
+  assert.doesNotMatch(ui, /type="file"|portfolio\/parse|writeHoldings/);
+  const list = read("../app/research/portfolio/screen.tsx");
+  assert.match(list, /\{!sample && <div className=\{s\.actions\}>/);
+  assert.match(list, /onToggleHide \? onToggleHide\(\) : writeHide\(!hide\)/);
 });
 
 test("「PROではじめる」 is hidden for PRO members and for the owner's accounts, shown to everyone else once membership is known", () => {
@@ -131,7 +152,7 @@ test("nothing in a sample leads to a real PRO screen: unhandled links only show 
 
 // ---- Owner, Nov 16: 「サンプルなのですべて埋めてください」 — no blank, 「—」 or missing value anywhere; dates on the frame's made-up timeline. ----
 const SAMPLE_DIR = "../lib/research/pro-experience-samples/";
-const SAMPLE_FILES = ["compare.json", "radar.json", "relation-map-nvda.json", "themes.json", "treasure-hunt.json", "watch22.json", "watch22-dives.json", "whale-tracks.json"];
+const SAMPLE_FILES = ["compare.json", "portfolio.json", "radar.json", "relation-map-nvda.json", "themes.json", "treasure-hunt.json", "watch22.json", "watch22-dives.json", "whale-tracks.json"];
 const MISSING_TEXT = /—|未取得|未開示|確認できません|そろいません|記載なし|読み取れません|不足|データなし|N\/A|未確認/;
 
 test("Stock Comparison: every factor of every pair has a score and a figure (割安性 and 株価モメンタム included), and every company has a strength and a weakness", () => {
@@ -167,6 +188,20 @@ test("Stock Comparison: every factor of every pair has a score and a figure (割
   assert.match(read("../app/research/compare/screen.tsx"), /<ScoreOverview companies=\{result.companies\} lang=\{lang\} now=\{now\}\/>/);
 });
 
+test("US stock portfolio: the yen gain is the image's +484,710円, row by row in whole yen, beside the unchanged +2,301.25 USD", () => {
+  const { rows, totals } = valueHoldings(portfolioHoldings, portfolioMarket.quotes, portfolioMarket.usdJpy);
+  assert.equal(portfolioMarket.usdJpy, 152.4);
+  assert.equal(Math.round(totals.gainUsd * 100) / 100, 2301.25);
+  assert.equal(PORTFOLIO_TOTAL_GAIN_JPY, 484710);
+  assert.equal(Math.round(totals.gainJpy), 484710);
+  assert.ok(Number.isFinite(totals.valueJpy));
+  for (const row of rows) {
+    assert.ok(row.gainJpy !== null && Math.abs(row.gainJpy - portfolioGainJpy[row.ticker]) < 0.5, row.ticker);
+    assert.ok(row.avgCostFx > 140 && row.avgCostFx < 160, `${row.ticker} rate ${row.avgCostFx}`);
+  }
+  assert.equal(rows.reduce((sum, row) => sum + Math.round(row.gainJpy), 0), 484710);
+});
+
 test("dates inside the samples belong to the made-up timeline: nothing after 2035/03/12 09:00 (2035 for the two with their own dated card) and no real 2020s dates; every file says its values are fictional", () => {
   // トレジャーハント and クジラの足あと (owner's mockups, Nov 22) carry their own April 2035 dates and no frame time line (CARD_HEAD_FEATURES).
   const OWN_DATES = new Set(["treasure-hunt.json", "whale-tracks.json"]);
@@ -191,6 +226,7 @@ test("dates inside the samples belong to the made-up timeline: nothing after 203
     walk(file, "");
   }
   assert.equal(JSON.parse(read(`${SAMPLE_DIR}themes.json`)).asOf, "2035-03-09");
+  assert.equal(portfolioMarket.asOf, "2035-03-09");
 });
 
 test("PRO Weekly sample: the big line breaks right before 「次の見通し」 (owner, Nov 23), kept red; the English line breaks after the comma", () => {
@@ -202,13 +238,16 @@ test("PRO Weekly sample: the big line breaks right before 「次の見通し」 
   assert.match(read("../app/research/weekly/issues.tsx"), /part\.text\.split\("\\n"\)\.map\(\(line, at\) => <Fragment key=\{at\}>\{at > 0 && <br \/>\}\{format\(line\)\}<\/Fragment>\)/);
 });
 
-test("米国株の資産管理 is not in the PRO feature tour at all: no list row, no page, no sample, no sample holdings (policy)", () => {
-  // docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md: 米国株の資産管理は「FREEには載せない・見本も出さない」. The tour is read by FREE visitors.
-  assert.equal(proFeatures.some(feature => feature.id === "us-portfolio" || feature.name.ja.includes("資産管理")), false);
-  assert.equal(hasSample("us-portfolio"), false);
-  assert.ok(!sampleFiles.includes("us-portfolio.tsx"));
-  assert.equal(existsSync(new URL("../lib/research/pro-experience-samples/portfolio.json", import.meta.url)), false);
-  assert.equal(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)), false);
-  assert.doesNotMatch(read("../lib/research/pro-experience-sample-data.ts"), /portfolio/i);
-  assert.doesNotMatch(read("../app/research/pro-experience/feature-icons.tsx"), /us-portfolio/);
+// Owner, Nov 29: 米国株の資産管理 stays in PRO機能体験 with its sample, like the other PRO features (FREE cannot use the feature itself).
+// docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md: 「FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）」.
+test("PRO feature tour: 米国株の資産管理 is listed, has its own page and its sample", () => {
+  const feature = proFeatures.find(item => item.id === "us-portfolio");
+  assert.ok(feature, "listed in the tour");
+  assert.equal(feature.name.ja, "米国株の資産管理");
+  assert.equal(hasSample("us-portfolio"), true);
+  assert.ok(SAMPLE_FEATURES.includes("us-portfolio"));
+  assert.ok(sampleFiles.includes("us-portfolio.tsx"));
+  assert.match(read(`${SAMPLES}index.tsx`), /"us-portfolio": dynamic\(\(\) => import\("\.\/us-portfolio"\)/);
+  assert.ok(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)));
+  assert.match(read("../docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md"), /FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）/);
 });

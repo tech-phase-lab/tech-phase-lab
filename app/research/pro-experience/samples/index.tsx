@@ -17,6 +17,7 @@ const samples: Record<SampleFeature, ComponentType<Props>> = {
   "watch-22": dynamic(() => import("./watch-22"), { loading }),
   "rizels-desk": dynamic(() => import("./rizels-desk"), { loading }),
   "financial-radar": dynamic(() => import("./financial-radar"), { loading }),
+  "us-portfolio": dynamic(() => import("./us-portfolio"), { loading }),
 };
 
 export default function FeatureSample({ feature, lang }: { feature: SampleFeature; lang: "ja" | "en" }) {
