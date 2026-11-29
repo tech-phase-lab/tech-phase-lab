@@ -47,7 +47,15 @@ export type Financials = {
   dataWarnings?: Copy[];
   /** Set only for this answer (never cached): the provider was too busy this minute and no other source had the company. */
   busy?: true;
+  /** Set only for this answer: no price series is stored for the company yet, so price momentum is "not loaded yet", not "short history". */
+  priceSeries?: "missing";
   preparedAnalysis?: PreparedComparisonAnalysis;
+  /** The company's own risk facts from its SEC filings (comparison-events.ts), each with its form, date and link: weaknesses on the card. */
+  riskEvents?: import("./comparison-events").RiskEvent[];
+  /** Set when the latest quarter's revenue and operating income come from the company's earnings release (8-K Exhibit 99.1) because its
+   *  quarterly report is not filed yet and the provider has not added the quarter (comparison-release.ts). Cash flow, the balance sheet and
+   *  the share count are then the previous quarter's (`fromQuarter`), said on screen. */
+  release?: { period: string; day: string; url: string; publisher: string; fromQuarter: string };
   revenue: Fact | null; previousRevenue: Fact | null; operatingIncome: Fact | null;
   operatingCash: Fact | null; capex: Fact | null; cash: Fact | null;
   revenueGrowth: number | null; operatingMargin: number | null; fcfMargin: number | null;
@@ -400,13 +408,32 @@ const tags = {
     "PaymentsForCapitalImprovements", "PaymentsToAcquireMachineryAndEquipment", "PaymentsToDevelopRealEstateAssets", "PaymentsToAcquireOilAndGasPropertyAndEquipment",
     "PaymentsToExploreAndDevelopOilAndGasProperties", "PaymentsToAcquireMiningAssets", "PaymentsToDevelopSoftware", "PaymentsForSoftware", "PaymentsForConstructionInProcess",
     // The company's own capital-spending line, read from its inline filing (comparison-filings.ts: UFPT's ufpt:PaymentsToAcquirePropertyAndEquipmentNet).
-    EXTENSION_CAPEX], cash: ["CashAndCashEquivalentsAtCarryingValue"], stockCompensation: ["ShareBasedCompensation"], dilutedShares: ["WeightedAverageNumberOfDilutedSharesOutstanding"] },
+    EXTENSION_CAPEX,
+    // Last: the segment note's company-wide capital spending (ASC 280), for a company that tags its cash flow statement's lines only by
+    // consolidated entity (Valero: excluding VIEs, Diamond Green Diesel, other VIEs; their sum equals this total, HQ audit Nov 29).
+    "SegmentExpenditureAdditionToLongLivedAssets"], cash: ["CashAndCashEquivalentsAtCarryingValue"], stockCompensation: ["ShareBasedCompensation"], dilutedShares: ["WeightedAverageNumberOfDilutedSharesOutstanding"] },
   // IFRS filers (20-F/40-F/6-K): the pre-tax line only where no operating line is tagged (banks, insurers), shown as a pre-tax margin as for US filers.
   "ifrs-full": { revenue: ["Revenue", "RevenueFromContractsWithCustomers", "RevenueFromSaleOfGoods", IFRS_BANK_REVENUE, "InsuranceRevenue", IFRS_SOLE_REVENUE, "RevenueAndOperatingIncome"], operatingIncome: ["ProfitLossFromOperatingActivities", DERIVED_PRETAX], operatingCash: ["CashFlowsFromUsedInOperatingActivities", "CashFlowsFromUsedInOperatingActivitiesContinuingOperations"], capex: ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment", "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"], cash: ["CashAndCashEquivalents"], stockCompensation: [], dilutedShares: ["AdjustedWeightedAverageShares"] },
 } as const;
 const REVENUE_TOTALS = ["Revenues", "Revenue", "RegulatedAndUnregulatedOperatingRevenue", "RevenuesNetOfInterestExpense"];
+/** SEC code 6199 ("finance services") is also the code of bitcoin miners and AI data-centre operators (HQ production audit, Nov 29: IREN,
+ *  CIFR, WULF, RIOT, MARA, HUT and CLSK were measured as lenders, so IREN's $9.9bn of debt against $3.5bn of cash scored as a 24.8% equity
+ *  ratio and their free cash flow was never scored). A lender's balance sheet is not split into current and non-current items; a 6199 filer
+ *  whose newest balance sheet is (current assets and current liabilities filed at the same date as its total assets) runs an ordinary
+ *  business and is measured as one, unless its current liabilities are over half its assets: customer money it holds (Circle's USDC
+ *  reserves, $73.8bn of current liabilities in $77bn of assets) keeps it on the financial yardstick. Every other finance code keeps its own. */
+export function operatingFinanceServices(sic: string | undefined, usGaap: Record<string, unknown>): boolean {
+  if (sic !== "6199") return false;
+  const rows = (tag: string) => Object.values(obj(obj(usGaap[tag]).units)).flatMap(v => Array.isArray(v) ? v as RawFact[] : [])
+    .filter(f => !f.start && typeof f.val === "number" && /^\d{4}-\d{2}-\d{2}$/.test(f.end));
+  const newest = (tag: string) => rows(tag).reduce((m, f) => f.end > m ? f.end : m, "");
+  const at = (tag: string, end: string) => rows(tag).filter(f => f.end === end).sort((a, b) => b.filed.localeCompare(a.filed))[0]?.val;
+  const end = newest("Assets"), assets = at("Assets", end), current = at("LiabilitiesCurrent", end);
+  return !!end && newest("AssetsCurrent") === end && newest("LiabilitiesCurrent") === end && !!assets && assets > 0 && current !== undefined && current <= assets / 2;
+}
 /** Standard consolidated facts. Annual and standalone-quarter periods remain separate. */
 export function extractFinancials(ticker: string, cik: string, payload: unknown, now = Date.now(), reportingCurrency?: string, primaryRevenueTag?: string, quarterRevenueTag?: string, sic?: string): Financials {
+  if (operatingFinanceServices(sic, obj(obj(obj(payload).facts)["us-gaap"]))) sic = undefined;
   // A bank, broker or insurer (finance SIC, not a REIT): carried on every answer so that figures from the provider are withheld the same way
   // (reviewer, Nov 26: the provider's statements bypassed the filing's withholding).
   const result: Financials = { ...emptyFinancials(ticker, "unsupported", new Date(now).toISOString()), ...(financeSic(sic) && sic !== "6798" ? { financeSic: true as const } : {}),
@@ -445,7 +472,13 @@ export function extractFinancials(ticker: string, cik: string, payload: unknown,
    *  uses, and shareholders' equity. Used for the latest period with revenue and, for a company with no revenue yet, for its latest balance
    *  sheet alone (owner, Nov 26: financial strength must not depend on a revenue figure). */
   function balanceSnapshot(basis: keyof typeof tags, anchor: Fact & { filed: string | null; accession: string | null }, balancePeriod: "annual" | "quarter" | "half"): BalanceSnapshot {
-    const unique = (values: Fact[]) => values.length && new Set(values.map(f => `${f.start}/${f.end}/${f.value}/${f.unit}`)).size === 1 ? values[0] : null;
+    // The same line filed twice in one report, once rounded (Citigroup's total assets: 2,941,271 million in the balance sheet and 2,941
+    // billion in a summary table, HQ audit Nov 29) is one figure: the more precise one (roundedOnce). Different figures stay unreadable.
+    const unique = (values: Fact[]) => {
+      if (!values.length || new Set(values.map(f => `${f.start}/${f.end}/${f.unit}`)).size !== 1) return null;
+      const one = roundedOnce(values);
+      return new Set(one.map(f => f.value)).size === 1 ? one[0] : null;
+    };
     const filingUrl = (f: Fact) => `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${f.accession!.replaceAll("-", "")}/${f.accession}-index.htm`;
     function balanceMetric(name: string): Fact | null {
       const ifrsNames: Record<string, string> = { CashAndCashEquivalentsAtCarryingValue: "CashAndCashEquivalents", AssetsCurrent: "CurrentAssets", LiabilitiesCurrent: "CurrentLiabilities" };

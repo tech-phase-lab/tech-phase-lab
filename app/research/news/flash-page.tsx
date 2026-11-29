@@ -6,6 +6,7 @@ import { availableNewsPayload, type GeneralNewsFeed } from "@/lib/research/gener
 import { companyWireDelay, parseCompanyWire, type CompanyWireItem } from "@/lib/research/company-wire";
 import { flashRows, WATCH_TICKERS, type FlashRow } from "@/lib/research/flash-rows";
 import { freeFlashRows } from "@/lib/research/free-flash";
+import { needsFullReread, servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
 import Link from "next/link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { providers } from "@/lib/research/intake";
@@ -105,6 +106,26 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
     return () => { document.removeEventListener("click", close, true); document.removeEventListener("keydown", close); };
   }, []);
   const markFresh = (ids: string[]) => { if (ids.length) setUnread(previous => new Set([...previous, ...ids])); };
+  // Which view each last answer carried (the routes say so in a header). A PRO viewer whose first reads raced the sign-in renewal got
+  // FREE answers; once PRO is confirmed they are read again at once instead of after the next interval (PRO audit, Nov 29).
+  const [served, setServed] = useState<{ news: AlertsAccess | null; wire: AlertsAccess | null; seq: number }>({ news: null, wire: null, seq: 0 });
+  const rereads = useRef({ news: 0, wire: 0 });
+  const wakeNews = useRef<(() => void) | null>(null);
+  const wakeWire = useRef<(() => void) | null>(null);
+  const noteServed = (kind: "news" | "wire", access: AlertsAccess | null) => {
+    if (access === "full") rereads.current[kind] = 0;
+    setServed(previous => ({ ...previous, [kind]: access, seq: previous.seq + 1 }));
+  };
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const kind of ["news", "wire"] as const) {
+      if (!needsFullReread(full, memberSettled, served[kind], rereads.current[kind])) continue;
+      rereads.current[kind] += 1;
+      const wake = kind === "news" ? wakeNews : wakeWire;
+      timers.push(setTimeout(() => wake.current?.(), (rereads.current[kind] - 1) * 1_000));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [full, memberSettled, served]);
 
   useEffect(() => {
     const poller = createNewsPoller({
@@ -112,24 +133,30 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
       load: async signal => {
         const response = await fetch("/api/research/news", { cache: "no-store", signal });
         if (!response.ok) throw new Error("unavailable");
-        return availableNewsPayload(await response.json());
+        return { payload: availableNewsPayload(await response.json()), access: servedAccess(response.headers) };
       },
-      onSuccess: payload => {
-        markFresh(tracker.current(flashRows(payload, {}, lang).filter(row => !row.id.startsWith("wire:")).map(row => ({ id: row.id, at: row.timeKind === "date" ? `${row.at}T00:00:00Z` : row.at }))).map(row => row.id));
-        setFeed(payload); setFailed(false); setCheckedAt(Date.now());
+      onSuccess: ({ payload, access }) => {
+        const fresh = tracker.current(flashRows(payload, {}, lang).filter(row => !row.id.startsWith("wire:")).map(row => ({ id: row.id, at: row.timeKind === "date" ? `${row.at}T00:00:00Z` : row.at }))).map(row => row.id);
+        // The full feed replacing a FREE one is not a batch of new stories: it only sets the baseline.
+        if (!(access === "full" && newsAccess === "free")) markFresh(fresh);
+        newsAccess = access;
+        setFeed(payload); setFailed(false); setCheckedAt(Date.now()); noteServed("news", access);
       },
       onFailure: () => setFailed(true),
     });
+    let newsAccess: AlertsAccess | null = drawnFree ? "free" : null;
+    wakeNews.current = () => poller.wake();
     // With the server's alerts on screen they are the baseline for "new", and the next read is the regular one.
     if (initial) tracker.current(flashRows(initial.feed, {}, lang).filter(row => !row.id.startsWith("wire:")).map(row => ({ id: row.id, at: row.timeKind === "date" ? `${row.at}T00:00:00Z` : row.at })));
     poller.start(drawnFree ? NEWS_POLL_INTERVAL_MS : 0);
     const stop = observePageActivity(() => poller.resume(), () => poller.pause());
-    return () => { stop(); poller.stop(); };
+    return () => { stop(); poller.stop(); wakeNews.current = null; };
   }, [lang, initial, drawnFree]);
   useEffect(() => {
     // Wire headlines are a lower-trust lane: a failure here never affects the rest.
     // Until the first list arrives, a failed try is repeated within seconds, not a minute later (owner, Nov 15).
     let alive = true, active = true, busy = false, loaded = false, failures = 0;
+    let wireAccess: AlertsAccess | null = drawnFree ? "free" : null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
@@ -137,8 +164,12 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
         if (!response.ok) return false;
         const items = parseCompanyWire(await response.json()).items;
         if (!alive) return false;
-        markFresh(wireTracker.current(Object.values(items).flat().map(item => ({ id: `wire:${item.id}`, at: item.publishedAt }))).map(row => row.id));
-        setWire(items); setWireLoaded(true); setCheckedAt(Date.now());
+        const access = servedAccess(response.headers);
+        const fresh = wireTracker.current(Object.values(items).flat().map(item => ({ id: `wire:${item.id}`, at: item.publishedAt }))).map(row => row.id);
+        // The full list replacing a FREE one is not a batch of new stories: it only sets the baseline.
+        if (!(access === "full" && wireAccess === "free")) markFresh(fresh);
+        wireAccess = access;
+        setWire(items); setWireLoaded(true); setCheckedAt(Date.now()); noteServed("wire", access);
         return true;
       } catch { return false; /* keep the previous list */ }
       finally { if (alive) setWireSettled(true); }
@@ -157,7 +188,8 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
     if (first) { wireTracker.current(Object.values(first).flat().map(item => ({ id: `wire:${item.id}`, at: item.publishedAt }))); loaded = true; }
     const stop = observePageActivity(() => { active = true; void run(); }, () => { active = false; clearTimeout(timer); timer = undefined; });
     if (first) timer = setTimeout(run, companyWireDelay(true, 0)); else void run();
-    return () => { alive = false; clearTimeout(grace); clearTimeout(timer); stop(); };
+    wakeWire.current = () => { if (active) void run(); };
+    return () => { alive = false; wakeWire.current = null; clearTimeout(grace); clearTimeout(timer); stop(); };
   }, [initial, drawnFree]);
 
   // The page shell shows the shared branded loader until the first feed (or its failure) is known (owner, Oct 20).

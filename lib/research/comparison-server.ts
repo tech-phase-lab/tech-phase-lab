@@ -8,6 +8,9 @@ import { emptyFinancials } from "./comparison";
 import { prepareComparisonAnalysis, currentComparisonAnalysis, preparePreRevenueAnalysis } from "./comparison-analysis";
 import { appendEquityItem, appendFilingFinancialItems } from "./comparison-analysis";
 import { loadSecComparison } from "./comparison-loader";
+import { readCompanyRiskEvents, type RiskEvent } from "./comparison-events";
+import { releaseBrief, releaseOverlay } from "./comparison-release";
+import { recentBriefs } from "./company-earnings-live.server";
 import { loadMarketInputs, loadTwelveComparisonState } from "./twelve-data-collector";
 import { releaseStatements } from "./twelve-store";
 import { freshEnough } from "./fresh-enough";
@@ -59,7 +62,21 @@ export async function secCik(ticker: string): Promise<string | null> {
 export async function loadComparisonFinancials(ticker: string) {
   // Only shared stores are read here (owner, Nov 26: the provider is never called from a user's request, so its cost never grows with users
   // or page views). Whatever the store lacks is filled by the background job (comparison-warm.ts) in the company's own minute of the day.
-  return loadFinancials(ticker);
+  const [figures, events] = await Promise.all([loadFinancials(ticker), loadRiskEvents(ticker)]);
+  return events?.length ? { ...figures, riskEvents: events } : figures;
+}
+
+/** The company's risk facts from its own SEC filings (comparison-events.ts): its filing index, its Item 5.02 reports and its latest 10-K
+ *  and 10-Q. Read once a week per company (the background job reads them in the company's own minute, prewarmComparison), so a user's
+ *  comparison only reads the stored list. */
+// `ticker` is part of the cache key only. v1: Nov 29 (owner: real company-specific risk facts with their filing and date as weaknesses).
+const cachedEvents = unstable_cache((ticker: string, cik: string) => readCompanyRiskEvents(cik, secText), ["comparison-risk-events-v1"], { revalidate: 7 * 86400 });
+/** At most EVENTS_WAIT_MS on a user's request: a company whose list is not stored yet is shown without it this time (the read goes on and
+ *  stores it for the next viewer). A failed read claims nothing. */
+const EVENTS_WAIT_MS = 2500;
+function loadRiskEvents(ticker: string): Promise<RiskEvent[] | null> {
+  const read = secCik(ticker).then(cik => cik ? cachedEvents(ticker, cik) : null).catch(() => null);
+  return Promise.race([read, new Promise<null>(resolve => setTimeout(() => resolve(null), EVENTS_WAIT_MS))]);
 }
 
 async function loadFinancials(ticker: string) {
@@ -75,6 +92,13 @@ async function loadFinancials(ticker: string) {
   if (ifrs) {
     const { data: twelve } = await loadTwelveComparisonState(ticker);
     if (twelve && (hasRecentQuarter(twelve.financials, now) || !hasRecentQuarter(sec, now))) return withheld(twelve.financials, sec, now);
+  }
+  // A foreign filer whose filings carry only its fiscal year while its 6-Ks report later quarters untagged (NBIS, ASML: the 2025 annual
+  // report shown on Nov 29): the provider's quarterly statements when they hold a newer quarter than that year.
+  if (annualOnly(sec)) {
+    const { data: twelve } = await loadTwelveComparisonState(ticker);
+    const end = twelve?.financials.quarterRevenue?.end;
+    if (twelve && end && !twelve.financials.periodMonths && hasRecentQuarter(twelve.financials, now) && end > sec.quarterRevenue!.end) return withheld(twelve.financials, sec, now);
   }
   // A newer earnings release is out but its quarterly report is not filed yet (NVDA, Nov 26: released Nov 17, no 10-Q nine days later):
   // the provider's statements read after the release (the background job reads them once the release is out, comparison-warm.ts), or the
@@ -93,6 +117,11 @@ async function loadFinancials(ticker: string) {
       return withheld({ ...newer.financials, balance: sec.balance, balanceFromQuarter: sec.balance.end,
         supplemented: [...new Set([...(newer.financials.supplemented ?? []), "financial"])], supplementedFromQuarter: sec.balance.end }, sec, now);
     }
+    // Neither has it (NVDA, Nov 29: twelve days after the release the provider still had the quarter to Jul 26): the release's own revenue
+    // and operating income as the monitor read them for the company page, over the filing's previous quarter (comparison-release.ts).
+    const brief = releaseBrief(await recentBriefs(now).catch(() => null), ticker, released, /\/edgar\/data\/(\d{1,10})\//.exec(sec.quarterSourceUrl ?? sec.sourceUrl ?? "")?.[1] ?? null);
+    const overlay = brief ? releaseOverlay(sec, brief, released) : null;
+    if (overlay) return withMarketFactors(ticker, rebuildAnalysis(overlay, now), now, market);
     return completeFromProvider(ticker, await withMarketFactors(ticker, { ...sec, dataWarnings: [] }, now, market), now, weekly?.financials ?? null);
   }
   if (sec.status === "ready" && hasRecentQuarter(sec, now)) return completeFromProvider(ticker, await withMarketFactors(ticker, sec, now, market), now);
@@ -160,8 +189,11 @@ export async function pendingRelease(ticker: string, now = Date.now()): Promise<
 }
 
 /** The price series, forward P/E and price-to-sales from the provider beside the filing's figures (no change to the filing's own numbers). */
-async function withMarketFactors(ticker: string, sec: Financials, start: number, inputs?: ReturnType<typeof loadMarketInputs>): Promise<Financials> {
+async function withMarketFactors(ticker: string, filing: Financials, start: number, inputs?: ReturnType<typeof loadMarketInputs>): Promise<Financials> {
   const { series, statistics } = await (inputs ?? loadMarketInputs(ticker));
+  // No stored price series yet (the background job fills it in the company's own minute of the day): momentum says so, rather than "not
+  // enough price history", which is only true of a recent listing (HQ audit, Nov 29: FITB, KEY, PNC).
+  const sec: Financials = series ? filing : { ...filing, priceSeries: "missing" };
   // A series read just now is stamped after this request began; the evidence is judged at the time it arrived (a stamp later than "now" is
   // rejected as invalid, which left momentum empty on the first comparison of a company).
   const now = Math.max(start, Date.now());
@@ -201,7 +233,11 @@ async function completeFromProvider(ticker: string, c: Financials, now: number, 
 /** For the background job (once a day per company): read the company's filing figures into the cache, so a user's first comparison of the day
  *  is answered from it rather than waiting for the SEC. False when the SEC could not be read. */
 export async function prewarmComparison(ticker: string): Promise<boolean> {
-  return (await loadSecFinancials(ticker)).status !== "unavailable";
+  const ok = (await loadSecFinancials(ticker)).status !== "unavailable";
+  // The company's risk facts too (a weekly store, so most minutes this is only a read of it). Free; a failure leaves them for the next day.
+  const cik = ok ? await secCik(ticker).catch(() => null) : null;
+  if (cik) await cachedEvents(ticker, cik).catch(() => null);
+  return ok;
 }
 
 /** The SEC's list of listed companies (cached for a day), for the background job's universe: only the tickers the comparison offers
@@ -220,8 +256,12 @@ export async function statementsNeeded(ticker: string): Promise<{ needs: boolean
   const sec = await loadSecFinancials(ticker);
   if (sec.status === "unavailable") throw new Error("sec-unavailable");
   if (hasRecentBalance(sec, now)) return { needs: false, checkedAt }; // no revenue yet: the provider has no sales either
-  if (sec.quarterRevenue?.basis === "ifrs-full" || sec.status !== "ready" || !hasRecentQuarter(sec, now)) return { needs: true, checkedAt };
+  if (sec.quarterRevenue?.basis === "ifrs-full" || annualOnly(sec) || sec.status !== "ready" || !hasRecentQuarter(sec, now)) return { needs: true, checkedAt };
   const evidence = buildSecMarketEvidence(sec, undefined, undefined, now);
   const scores = comparisonScores(evidence ? { ...sec, twelveData: evidence } : sec, now);
   return { needs: scores.some(s => (STATEMENT_FACTORS as readonly string[]).includes(s.id) && s.value === null), checkedAt };
+}
+/** A foreign filer shown with its fiscal year only because its later quarters are in untagged 6-Ks (the loader's note says so). */
+function annualOnly(sec: Financials) {
+  return sec.status === "ready" && sec.periodMonths === 12 && !!sec.quarterRevenue && !!sec.dataWarnings?.some(w => w.en.includes("Quarterly figures after the annual report"));
 }

@@ -70,6 +70,9 @@ async function server(entries) {
     .replace(/import \{ parseSecDirectory \}[^;]*;/, "const parseSecDirectory = () => globalThis.__etn.entries;")
     .replace(/import \{ (?!COMPARISON_EXCLUSIONS)[^}]*\} from "\.\/[^"]*";/g, "")
     .replace('"./comparison-exclusions"', JSON.stringify(new URL("../lib/research/comparison-exclusions.ts", import.meta.url).href))
+    .replace(/import \{ readCompanyRiskEvents, type RiskEvent \}[^;]*;/, "const readCompanyRiskEvents = async (...a) => (await globalThis.__t?.readCompanyRiskEvents?.(...a)) ?? [];")
+    .replace(/import \{ recentBriefs \}[^;]*;/, "const recentBriefs = async () => globalThis.__t?.briefs ?? null;")
+    .replace('"./comparison-release"', JSON.stringify(new URL("../lib/research/comparison-release.ts", import.meta.url).href))
     .replace(/import type \{ Financials \}[^;]*;/, "");
   globalThis.__etn = { entries };
   return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(text)).toString("base64") + `#${Math.random()}`);

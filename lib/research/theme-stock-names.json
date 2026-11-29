@@ -16,8 +16,8 @@
   "ja": "エアビーアンドビー"
  },
  "ABT": {
-  "en": "Abbott Diabetes Care",
-  "ja": "アボット"
+  "en": "Abbott Laboratories",
+  "ja": "アボット・ラボラトリーズ"
  },
  "ADBE": {
   "en": "Adobe",
@@ -28,8 +28,8 @@
   "ja": "アグニコ・イーグル・マインズ"
  },
  "AEP": {
-  "en": "AEP (Transource)",
-  "ja": "アメリカン・エレクトリック・パワー(トランスソース)"
+  "en": "American Electric Power",
+  "ja": "アメリカン・エレクトリック・パワー"
  },
  "AG": {
   "en": "First Majestic Silver",
@@ -152,7 +152,7 @@
   "ja": "シティグループ"
  },
  "CALX": {
-  "en": "CALIX, INC",
+  "en": "Calix",
   "ja": "カリックス"
  },
  "CAT": {
@@ -180,8 +180,8 @@
   "ja": "コンステレーション・エナジー"
  },
  "CFG": {
-  "en": "Citizens Bank, N.A.",
-  "ja": "シチズンズ・バンク"
+  "en": "Citizens Financial Group",
+  "ja": "シチズンズ・フィナンシャル・グループ"
  },
  "CI": {
   "en": "Cigna",
@@ -232,8 +232,8 @@
   "ja": "コストコ"
  },
  "CRDO": {
-  "en": "Credo Semiconductor",
-  "ja": "クレド・セミコンダクター"
+  "en": "Credo Technology",
+  "ja": "クレド・テクノロジー"
  },
  "CRM": {
   "en": "Salesforce",
@@ -295,13 +295,17 @@
   "en": "Duke Energy",
   "ja": "デューク・エナジー"
  },
+ "DVN": {
+  "en": "Devon Energy",
+  "ja": "デボン・エナジー"
+ },
  "ELV": {
   "en": "Elevance Health",
   "ja": "エレバンス・ヘルス"
  },
  "EME": {
   "en": "EMCOR Group",
-  "ja": "エメコア・グループ"
+  "ja": "エムコー・グループ"
  },
  "ENPH": {
   "en": "Enphase Energy",
@@ -660,8 +664,8 @@
   "ja": "オラクル"
  },
  "OXY": {
-  "en": "Occidental Chemical",
-  "ja": "オキシデンタル・ケミカル"
+  "en": "Occidental Petroleum",
+  "ja": "オキシデンタル・ペトロリアム"
  },
  "PAAS": {
   "en": "Pan American Silver",
@@ -700,8 +704,8 @@
   "ja": "フィリップ モリス インターナショナル"
  },
  "PSA": {
-  "en": "PSA",
-  "ja": "PSA(カード鑑定会社)"
+  "en": "Public Storage",
+  "ja": "パブリック・ストレージ"
  },
  "PWR": {
   "en": "Quanta Services",
@@ -852,8 +856,8 @@
   "ja": "アンユージュアル・マシーンズ"
  },
  "UNH": {
-  "en": "Optum",
-  "ja": "オプタム(ユナイテッドヘルス)"
+  "en": "UnitedHealth Group",
+  "ja": "ユナイテッドヘルス・グループ"
  },
  "UNP": {
   "en": "Union Pacific",

@@ -10,86 +10,67 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {billingReturn,billingSummary,sandboxApproval,billingRequest,verifyBillingReturn} from '../lib/membership/billing-client.ts';
 const id='00000000-0000-4000-8000-000000000001';
-test('checkout clears an earlier identity-loading error only after a successful status read',async()=>{
- const require=createRequire(import.meta.url);
- const source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const m={exports:{}},state=[],refs=[],calls=[];
- let stateIndex=0,refIndex=0,effect,identityLoaded=false,statusFails=false;
- const summary={environment:'sandbox',plan:'free',proExpiresAt:null,subscription:null};
- new Function('require','module','exports',compiled)(name=>{
-  if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{
-   const index=stateIndex++;if(!(index in state))state[index]=initial;
-   return [state[index],value=>{state[index]=value;}];
-  },useRef:initial=>refs[refIndex++]??(refs[refIndex-1]={current:initial}),useEffect:callback=>{effect=callback;}};
-  if(name==='../../identity-provider')return {useIdentityRefresh:()=>async()=>{if(!identityLoaded)throw Error('identity-loading');}};
-  if(name==='../../use-research-language')return {useResearchLanguage:()=>['ja',()=>{}]};
-  if(name==='@/lib/membership/billing-client')return {billingReturn:()=>({id:null}),billingSummary,billingRequest:async action=>{
-   calls.push(action);if(action==='readiness')return {environment:'sandbox',enabled:true,configurationReady:true};
-   if(statusFails)throw Error('billing-unavailable');return summary;
-  }};
-  if(name==='next/link'||name==='../../research-tool-shell'||name.endsWith('.module.css'))return {default:()=>null};
-  return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
- },m,m.exports);
- const previousWindow=globalThis.window;globalThis.window={location:{search:''}};
- const run=async()=>{stateIndex=0;refIndex=0;m.exports.default();const cleanup=effect();await new Promise(resolve=>setImmediate(resolve));return cleanup;};
- try {
-  let cleanup=await run();assert.equal(state[6],'identity-loading');assert.equal(state[1],null);assert.deepEqual(calls,[]);cleanup();
-  identityLoaded=true;statusFails=true;cleanup=await run();assert.equal(state[6],'billing-unavailable');assert.equal(state[1],null);assert.equal(state[0],false);cleanup();
-  statusFails=false;cleanup=await run();assert.equal(state[6],'');assert.deepEqual(state[1],summary);assert.equal(state[0],true);assert.deepEqual(calls,['readiness','status','readiness','status']);cleanup();
- }finally{if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;}
+// The PRO plan page (owner pack, Nov 29) reads only: the contract, readiness and the checkout state. It never creates,
+// reconciles without a PayPal return, or cancels, and a failed status read leaves the contract view as it is.
+function plansScreen({returned = {id: null, cancelled: false}, statusFails = false, mode = 'sandbox'} = {}) {
+ const require = createRequire(import.meta.url);
+ const source = readFileSync(new URL('../app/research/account/billing/screen.tsx', import.meta.url), 'utf8');
+ const compiled = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX}}).outputText;
+ const m = {exports: {}}, state = [], calls = [], verified = [], refs = [];
+ let stateIndex = 0, refIndex = 0, effect;
+ const contract = {accessPlan: 'free', verification: 'verified', status: 'none', payments: []};
+ new Function('require', 'module', 'exports', compiled)(name => {
+  if (name === 'react') return {...require(name), useCallback: fn => fn, useRef: initial => refs[refIndex++] ?? (refs[refIndex - 1] = {current: initial}), useEffect: callback => { effect = callback; },
+   useState: initial => { const index = stateIndex++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], value => { state[index] = value; }]; }};
+  if (name === '../../identity-provider') return {useIdentityRefresh: () => async () => {}};
+  if (name === '../../use-research-language') return {useResearchLanguage: () => ['ja', () => {}]};
+  if (name === '../../pro-offer-card') return {rememberOffer: () => {}};
+  if (name === '../account-sheets') return {UpgradeSheet: () => null};
+  if (name === '../account-data') return {readContract: v => v, getJson: async url => { calls.push(url); return contract; }};
+  if (name === './billing-data') return {billingState: () => ({kind: 'none', currency: null}), sampleContract: () => contract, money: String, LIST_PRICE: {JPY: {month: 2980, year: 29800}, USD: {month: 20, year: 200}}};
+  if (name === '@/lib/membership/billing-client') return {billingReturn: () => returned, billingSummary,
+   verifyBillingReturn: async (r, current) => { verified.push(r.id); return {summary: current, notice: 'pending'}; },
+   billingRequest: async action => {
+    calls.push(action);
+    if (action === 'readiness') return {environment: mode, enabled: true, configurationReady: true, salesEnabled: true};
+    if (action === 'account') return contract;
+    if (action === 'status') { if (statusFails) throw Error('billing-unavailable'); return {environment: mode, plan: 'free', proExpiresAt: null, subscription: {id, currency: 'USD', period: 'year', state: 'approval_pending'}}; }
+    assert.fail('unexpected ' + action);
+   }};
+  if (name === 'next/link' || name === '../../research-tool-shell' || name.endsWith('.module.css')) return {default: () => null};
+  return legalModule(name) ?? require(name);
+ }, m, m.exports);
+ const previousWindow = globalThis.window;
+ return {state, calls, verified, async run() {
+  globalThis.window = {location: {search: ''}};
+  try { stateIndex = 0; refIndex = 0; m.exports.default({mode}); const cleanup = effect(); for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); cleanup(); }
+  finally { if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow; }
+ }};
+}
+test('plan page: reads the contract and the checkout state, remembers an interrupted checkout, never buys or cancels', async () => {
+ const sandbox = plansScreen();
+ await sandbox.run();
+ assert.deepEqual([...sandbox.calls].sort(), ['account', 'readiness', 'status']);
+ assert.deepEqual(sandbox.state[0], {state: 'ok', contract: {accessPlan: 'free', verification: 'verified', status: 'none', payments: []}});
+ assert.deepEqual(sandbox.state[2], {currency: 'USD', period: 'year'}, 'the interrupted checkout is resumed with its own currency and period');
+ const live = plansScreen({mode: 'live'});
+ await live.run();
+ assert.ok(live.calls.includes('/api/research/account/contract')); assert.ok(!live.calls.includes('account'));
+ const failing = plansScreen({statusFails: true});
+ await failing.run();
+ assert.equal(failing.state[0].state, 'ok', 'a failed status read leaves the contract view'); assert.equal(failing.state[2], null);
 });
-test('checkout waits for server status and displays persisted review state in both languages',()=>{
- const require=createRequire(import.meta.url);
- const source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const m={exports:{}};let language='ja',seed=null,stateIndex=0;
- new Function('require','module','exports',compiled)(name=>{
-  if(name.endsWith('.module.css'))return {default:{}};
-  if(name==='next/link')return {default:({children,...props})=>createElement('a',props,children)};
-  if(name==='../../research-tool-shell')return {default:({children})=>children};
-  if(name==='../../use-research-language')return {useResearchLanguage:()=>[language,()=>{}]};
-  if(name==='../../identity-provider')return {useIdentityRefresh:()=>async()=>{}};
-  if(name==='@/lib/membership/billing-client')return {billingRequest:()=>assert.fail('render must not fetch')};
-  if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{
-   const index=stateIndex++;return require(name).useState(seed&&Object.hasOwn(seed,index)?seed[index]:initial);
-  }};
-  return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
- },m,m.exports);
- for(language of ['ja','en']){
-  stateIndex=0;
-  const html=renderToStaticMarkup(createElement(m.exports.default));
-  assert.match(html,/PayPal Sandbox/);assert.match(html,/aria-busy="true"/);
-  assert.doesNotMatch(html,/<fieldset|<select|type="checkbox"/);
-  assert.match(html,/<button[^>]*disabled/);
- }
- for(language of ['ja','en']) {
-  stateIndex=0;seed={6:'identity-loading'};
-  const waiting=renderToStaticMarkup(createElement(m.exports.default));
-  assert.match(waiting,/role="status"/);assert.doesNotMatch(waiting,/role="alert"/);
-  assert.ok(waiting.includes(language==='ja'?'ログイン状態を確認しています。':'Checking your sign-in status.'));
-  assert.doesNotMatch(waiting,/<fieldset|<select|type="checkbox"/);
-  stateIndex=0;seed={5:false,6:'billing-unavailable'};
-  const failed=renderToStaticMarkup(createElement(m.exports.default));
-  assert.match(failed,/role="alert"/);
-  assert.ok(failed.includes(language==='ja'?'通信を確認できませんでした。':'Could not confirm the result.'));
- }
- for(language of ['ja','en'])for(const reviewRequired of [false,true]){
-  stateIndex=0;seed={0:true,1:{environment:'sandbox',plan:'free',proExpiresAt:null,reviewRequired,subscription:{id,currency:'JPY',state:'active'}},5:false,7:'verified'};
-  const html=renderToStaticMarkup(createElement(m.exports.default));
-  const notice=language==='ja'?'この契約のお支払いは運営側での確認が必要です。':'Payment for this subscription needs review.';
-  assert.equal(html.includes(notice),reviewRequired);
-  assert.equal(html.includes(language==='ja'?'支払いの照合が完了しました。':'Payment reconciliation finished.'),!reviewRequired);
-  assert.match(html,/FREE/);assert.doesNotMatch(html,/<select/);
- }
- for(language of ['ja','en'])for(const confirmation of [null,id,'00000000-0000-4000-8000-000000000002']) {
-  stateIndex=0;seed={0:true,1:{environment:'sandbox',plan:'free',proExpiresAt:null,subscription:{id,currency:'JPY',state:'active'}},4:confirmation,5:false};
-  const html=renderToStaticMarkup(createElement(m.exports.default));
-  const label=language==='ja'?'テスト契約を解約':'Cancel test subscription';
-  const button=html.match(new RegExp(`<button([^>]*)>${label}</button>`));
-  assert.ok(button);assert.equal(button[1].includes('disabled'),confirmation!==id);
-  assert.equal(/type="checkbox"[^>]*checked/.test(html),confirmation===id);
- }
+test('plan page: a return from PayPal is reconciled once for the saved checkout only; an abandoned return just says so', async () => {
+ const back = plansScreen({returned: {id, cancelled: false}});
+ await back.run();
+ assert.deepEqual(back.verified, [id]); assert.equal(back.state[1], 'pending');
+ await back.run(); assert.deepEqual(back.verified, [id], 'an effect rerun does not reconcile again');
+ const other = plansScreen({returned: {id: '00000000-0000-4000-8000-000000000002', cancelled: false}});
+ await other.run();
+ assert.deepEqual(other.verified, []);
+ const left = plansScreen({returned: {id, cancelled: true}});
+ await left.run();
+ assert.deepEqual(left.verified, []); assert.equal(left.state[1], 'returned-cancelled');
 });
 test('PayPal return data never implies payment and approval navigation is Sandbox-only',()=>{
  assert.deepEqual(billingReturn('?billing='+id+'&cancel=1'),{id,cancelled:true});
@@ -264,157 +245,4 @@ test('leaving the purchase page stops automatic verification without a second re
   calls.push(action);controller.abort();return {status:'verified'};
  });
  assert.equal(result,null);assert.deepEqual(calls,['reconcile']);
-});
-
-test('purchase screen automatically verifies a matching return only once across effect reruns',async()=>{
- const require=createRequire(import.meta.url),source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const m={exports:{}},state=[],refs=[],calls=[];let stateIndex=0,refIndex=0,effect,failFinalStatus=false;
- const request=async action=>{calls.push(action);if(failFinalStatus&&action==='status'&&calls.filter(x=>x==='status').length===2)throw Error('billing-unavailable');return action==='readiness'?{environment:'sandbox',enabled:true,configurationReady:true}:action==='reconcile'?{status:'payment-pending'}:pendingReturnSummary;};
- new Function('require','module','exports',compiled)(name=>{
-  if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{const i=stateIndex++;if(!(i in state))state[i]=initial;return [state[i],v=>{state[i]=v;}];},useRef:initial=>refs[refIndex++]??(refs[refIndex-1]={current:initial}),useEffect:callback=>{effect=callback;}};
-  if(name==='../../identity-provider')return {useIdentityRefresh:()=>async()=>{}};
-  if(name==='../../use-research-language')return {useResearchLanguage:()=>['ja',()=>{}]};
-  if(name==='@/lib/membership/billing-client')return {billingReturn,billingSummary,billingRequest:request,verifyBillingReturn:(returned,current,signal)=>verifyBillingReturn(returned,current,signal,request)};
-  if(name==='next/link'||name==='../../research-tool-shell'||name.endsWith('.module.css'))return {default:()=>null};
-  return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
- },m,m.exports);
- const previous=globalThis.window;globalThis.window={location:{search:'?billing='+id}};
- const run=async()=>{stateIndex=0;refIndex=0;m.exports.default();const cleanup=effect();await new Promise(r=>setImmediate(r));return cleanup;};
- try {
-  let cleanup=await run();assert.deepEqual(calls,['readiness','status','reconcile','status']);assert.equal(state[7],'pending');assert.equal(state[5],false);cleanup();
-  cleanup=await run();assert.equal(calls.filter(x=>x==='reconcile').length,1);assert.deepEqual(state[1],pendingReturnSummary);cleanup();
-  refs.length=0;calls.length=0;failFinalStatus=true;
-  cleanup=await run();assert.deepEqual(calls,['readiness','status','reconcile','status']);
-  assert.equal(state[7],'');assert.equal(state[6],'billing-unavailable');assert.equal(state[5],false);assert.equal(state[1],null);cleanup();
- }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
-});
-
-
-test('subscription refresh removes stale payment notices and preserves durable review without mutations',async()=>{
- const require=createRequire(import.meta.url),source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const m={exports:{}},state=[],refs=[],calls=[];let index=0,refIndex=0,next,fail=false;
- new Function('require','module','exports',compiled)(name=>{
-  if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{const i=index++;if(!(i in state))state[i]=initial;return [state[i],v=>{state[i]=v;}];},useRef:initial=>refs[refIndex++]??(refs[refIndex-1]={current:initial}),useEffect:()=>{}};
-  if(name==='../../identity-provider')return {useIdentityRefresh:()=>async()=>{}};
-  if(name==='../../use-research-language')return {useResearchLanguage:()=>['ja',()=>{}]};
-  if(name==='@/lib/membership/billing-client')return {billingSummary,billingRequest:async action=>{
-   calls.push(action);assert.ok(['readiness','status'].includes(action),'refresh must never mutate');
-   if(action==='readiness')return {environment:'sandbox',enabled:true,configurationReady:true};
-   if(fail)throw Error('billing-unavailable');return next;
-  }};
-  if(name==='next/link'||name==='../../research-tool-shell'||name.endsWith('.module.css'))return {default:()=>null};
-  return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
- },m,m.exports);
- const button=node=>{
-  if(!node||typeof node!=='object')return null;
-  if(node.type==='button'&&node.props.children==='契約状況を再確認')return node;
-  for(const child of [node.props?.children].flat(Infinity)){const found=button(child);if(found)return found;}
-  return null;
- };
- for(const notice of ['pending','checking-payment','review','verified','cancelled'])for(const reviewRequired of [false,true]){
-  state.length=0;state[0]=true;state[1]=pendingReturnSummary;state[5]=false;state[6]='';state[7]=notice;
-  next={...pendingReturnSummary,plan:'pro',proExpiresAt:'2026-11-20T00:00:00Z',reviewRequired};
-  index=0;refIndex=0;calls.length=0;
-  const refresh=button(m.exports.default());assert.ok(refresh);refresh.props.onClick();
-  await new Promise(r=>setImmediate(r));
-  assert.equal(state[7],'','an earlier attempt must not describe the refreshed result');
-  assert.deepEqual(state[1],next);assert.equal(state[6],'');assert.deepEqual(calls,['readiness','status']);
- }
- fail=true;state[5]=false;state[7]='verified';index=0;refIndex=0;
- button(m.exports.default()).props.onClick();await new Promise(r=>setImmediate(r));
- assert.equal(state[7],'');assert.equal(state[6],'billing-unavailable');assert.equal(state[1],null);
-});
-
-test('leaving checkout during identity refresh or an in-flight action prevents navigation and later work',async()=>{
- const require=createRequire(import.meta.url),source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const labels={refresh:'契約状況を再確認',create:'PayPalでテスト購入',reconcile:'支払いを確認',cancel:'テスト契約を解約'};
- const find=(node,label)=>{
-  if(!node||typeof node!=='object')return null;
-  if(node.type==='button'&&node.props.children===label)return node;
-  for(const child of [node.props?.children].flat(Infinity)){const found=find(child,label);if(found)return found;}
-  return null;
- };
- const prior=globalThis.window;
- try {
-  for(const stage of ['identity','response'])for(const action of Object.keys(labels)) {
-   if(stage==='response'&&action==='refresh')continue;
-   const m={exports:{}},state=[],refs=[],calls=[],navigation=[];let index=0,refIndex=0,effect,release,identityCalls=0;
-   const gate=new Promise(resolve=>{release=resolve;});
-   const summary={...pendingReturnSummary,subscription:action==='create'?null:{...pendingReturnSummary.subscription,state:'active'}};
-   const request=async name=>{
-    calls.push(name);
-    if(name==='readiness')return {environment:'sandbox',enabled:true,configurationReady:true};
-    if(name==='status')return summary;
-    if(stage==='response')await gate;
-    return name==='create'?{id,approvalUrl:'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-ABCDEFGHIJKL'}:{status:name==='cancel'?'cancelled':'verified'};
-   };
-   new Function('require','module','exports',compiled)(name=>{
-    if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{const i=index++;if(!(i in state))state[i]=initial;return [state[i],v=>{state[i]=v;}];},useRef:initial=>refs[refIndex++]??(refs[refIndex-1]={current:initial}),useEffect:callback=>{effect=callback;}};
-    if(name==='../../identity-provider')return {useIdentityRefresh:()=>async forced=>{if(forced){identityCalls++;if(stage==='identity')await gate;}}};
-    if(name==='../../use-research-language')return {useResearchLanguage:()=>['ja',()=>{}]};
-    if(name==='@/lib/membership/billing-client')return {billingReturn,billingSummary,sandboxApproval,billingRequest:request};
-    if(name==='next/link'||name==='../../research-tool-shell'||name.endsWith('.module.css'))return {default:()=>null};
-    return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
-   },m,m.exports);
-   globalThis.window={location:{search:'',assign:url=>navigation.push(url)}};
-   m.exports.default();const cleanup=effect();await new Promise(r=>setImmediate(r));
-   state[3]={agreedAt:'2025-01-01T00:00:00.000Z',missing:false}; // the consent tick (lawyer review, Nov 24)
-   state[4]=id;index=0;refIndex=0;calls.length=0;
-   const button=find(m.exports.default(),labels[action]);assert.ok(button,action);
-   button.props.onClick();button.props.onClick();await new Promise(r=>setImmediate(r));
-   assert.equal(identityCalls,1,'a double click must not start a second action');
-   cleanup();const snapshot=structuredClone(state);release();await new Promise(r=>setImmediate(r));
-   assert.deepEqual(calls,stage==='identity'?[]:[action],`${stage}: ${action} must stop at departure`);
-   assert.deepEqual(navigation,[]);assert.deepEqual(state,snapshot,'no late UI updates after departure');
-  }
- }finally{if(prior===undefined)delete globalThis.window;else globalThis.window=prior;}
-});
-
-test('manual response loss recovers only matching durable access or cancellation and never retries a mutation',async()=>{
- const require=createRequire(import.meta.url),source=readFileSync(new URL('../app/research/account/billing/screen.tsx',import.meta.url),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const active={...pendingReturnSummary,subscription:{...pendingReturnSummary.subscription,state:'active'}};
- const pro={...active,plan:'pro',proExpiresAt:'2026-11-20T00:00:00Z'};
- const cancelled={...pro,subscription:{...pro.subscription,state:'cancelled'}};
- const cases=[
-  ['reconcile',pro,Error('billing-unavailable'),'access-confirmed'],
-  ['reconcile',pro,new TypeError('Failed to fetch'),'access-confirmed'],
-  ['reconcile',pro,new DOMException('timed out','TimeoutError'),'access-confirmed'],
-  ['reconcile',{...pro,reviewRequired:true},Error('billing-unavailable'),''],
-  ['reconcile',pro,Error('settlement-review-required'),''],
-  ['reconcile',active,Error('billing-unavailable'),''],
-  ['reconcile',{...pro,subscription:{...pro.subscription,id:'00000000-0000-4000-8000-000000000002'}},Error('billing-unavailable'),''],
-  ['reconcile',pro,Error('sign-in'),''],
-  ['cancel',cancelled,Error('billing-unavailable'),'cancelled'],
-  ['cancel',{...cancelled,reviewRequired:true},Error('billing-unavailable'),'cancelled'],
-  ['cancel',pro,Error('billing-unavailable'),''],
-  ['cancel',{...cancelled,subscription:{...cancelled.subscription,state:'expired'}},Error('billing-unavailable'),''],
-  ['reconcile',null,Error('billing-unavailable'),''],
- ];
- const find=(node,label)=>{
-  if(!node||typeof node!=='object')return null;
-  if(node.type==='button'&&node.props.children===label)return node;
-  for(const child of [node.props?.children].flat(Infinity)){const match=find(child,label);if(match)return match;}
-  return null;
- };
- for(const [action,next,failure,notice] of cases){
-  const m={exports:{}},calls=[],state=[true,active,'JPY',true,id,false,'',''];let index=0;
-  new Function('require','module','exports',compiled)(name=>{
-   if(name==='react')return {...require(name),useCallback:fn=>fn,useState:initial=>{const i=index++;if(!(i in state))state[i]=initial;return [state[i],v=>{state[i]=v;}];},useRef:initial=>({current:initial}),useEffect:()=>{}};
-   if(name==='../../identity-provider')return {useIdentityRefresh:()=>async()=>{}};
-   if(name==='../../use-research-language')return {useResearchLanguage:()=>['ja',()=>{}]};
-   if(name==='@/lib/membership/billing-client')return {billingSummary,billingRequest:async name=>{calls.push(name);if(name===action)throw failure;if(name==='status')return next;assert.fail('unexpected request');}};
-   if(name==='next/link'||name==='../../research-tool-shell'||name.endsWith('.module.css'))return {default:()=>null};
-   return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
-  },m,m.exports);
-  find(m.exports.default(),action==='cancel'?'テスト契約を解約':'支払いを確認').props.onClick();
-  await new Promise(r=>setImmediate(r));
-  assert.deepEqual(calls,[action,'status']);assert.equal(state[7],notice);
-  assert.equal(state[6],notice?'':failure.message);assert.deepEqual(state[1],next);
-  assert.equal(state[0],false,'readiness is not inferred from status recovery');
-  if(notice==='cancelled')assert.equal(state[4],null);
- }
 });

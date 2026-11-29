@@ -92,6 +92,7 @@ test("watchlist weekly returns: different lists share each ticker's reading", as
     [/import \{ GROUPS[^;]*;/, "const GROUPS = [], tickersOf = () => [];"],
     [/import \{ createBatcher[^;]*;/, "const createBatcher = globalThis.__createBatcher;"],
     [/import \{ stockReturns[^;]*;/, "const stockReturns = x => ({ ticker: x.ticker, returns: {} });"],
+    [/import \{ marketPhase[^;]*;/, "const marketPhase = () => \"closed\";"],
   ]);
   const a = await loadReturnsFor(["MU", "NVDA"]);
   assert.deepEqual(a.stocks.map(s => s.ticker).sort(), ["MU", "NVDA"]);
@@ -101,6 +102,8 @@ test("watchlist weekly returns: different lists share each ticker's reading", as
   const fetched = calls.flat();
   assert.deepEqual(fetched.sort(), ["AVGO", "MU", "NVDA"]);
   assert.equal(c.asOf, "2026-11-12");
+  // The dated closes travel with each ticker, so the 銘柄手帳 measures the Monday-to-Friday week it shows (lib/research/watchlist-week.ts).
+  assert.deepEqual(c.bars.NVDA, [{ date: "2026-11-12", close: 10 }]);
 });
 
 test("portfolio quotes: a read that is refused or fails shows the last good close with its own date instead of an error", async () => {

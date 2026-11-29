@@ -1,5 +1,5 @@
 "use client";
-import { useMemberDisplay, useOwnerAccount } from "../member-display-provider";
+import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "../member-display-provider";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
@@ -23,10 +23,12 @@ function money(f: Fact | null, lang: string) { return f ? `${new Intl.NumberForm
 export default function ComparisonScreen() {
   const memberPlan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
+  const settled = useMemberSettled();
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
-  const membership = ownerAccount ? "pro" : memberPlan ?? "loading";
+  // A signed-out visitor reads as FREE once the check has answered (it stayed on 「会員情報を確認中…」 forever, site sweep Nov 29).
+  const membership = ownerAccount ? "pro" : memberPlan ?? (settled ? "free" : "loading");
   const [queries, setQueries] = useState(["", "", ""]);
   const [suggestions, setSuggestions] = useState<{ ticker: string; name: string }[][]>([[], [], []]);
   const [activeTicker, setActiveTicker] = useState<string | null>(null);
@@ -192,7 +194,7 @@ export default function ComparisonScreen() {
         <details className={styles.detailNumbers}><summary>{t("詳しい数値・出典を見る", "View detailed numbers and sources")}</summary><div className={styles.results}>
         <section className={styles.numbers}><h2>{t("直近の四半期を確認", "Recent quarterly performance")}</h2><p className={styles.note}>{t("取得した決算資料にある3か月実績です。各社の期間を明記します。未取得は — 。", "Results for each individual quarter, based on the filings retrieved. Reporting periods are shown below. — means data isn't available.")}</p><div className={styles.table} style={{ "--companies": result.companies.length } as React.CSSProperties} role="table" aria-label={t("四半期比較", "Quarterly comparison")}><div role="row" className={styles.tableHead}><span role="columnheader">{t("項目", "Metric")}</span>{result.companies.map(c => <strong role="columnheader" key={c.ticker}>{c.ticker}</strong>)}</div>{([
           [t("出所", "Source"), c => c.quarterSourceUrl === "https://twelvedata.com/" ? "Twelve Data" : c.quarterRevenue?.derived ? t("SEC（第4四半期＝年度−9か月累計）", "SEC (Q4 = fiscal year − nine months)") : c.quarterRevenue ? t("SEC提出書類", "SEC filing") : "—"],
-          [t("対象期間", "Period"), c => c.quarterRevenue ? `${c.quarterRevenue.start ? `${c.quarterRevenue.start} — ` : ""}${c.quarterRevenue.end}` : "—"],
+          [t("対象期間", "Period"), c => c.release ? `${c.release.period}（${t("決算発表", "released")} ${c.release.day}）` : c.quarterRevenue ? `${c.quarterRevenue.start ? `${c.quarterRevenue.start} — ` : ""}${c.quarterRevenue.end}` : "—"],
           [t("四半期売上高", "Quarterly revenue"), c => `${money(c.quarterRevenue, lang)}${c.quarterRevenue && c.periodMonths ? (c.periodMonths === 6 ? t("（半期）", " (half-year)") : t("（通期）", " (full year)")) : ""}`],
           [t("売上増減率 · 前年同期比", "Revenue change · YoY"), c => percent(c.quarterRevenueGrowth)],
           [t("四半期営業利益率", "Quarterly operating margin"), c => percent(c.quarterOperatingMargin)],

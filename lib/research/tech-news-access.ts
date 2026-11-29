@@ -12,35 +12,43 @@ import { FREE_FLASH_DELAY_MS, FREE_FLASH_LIMIT } from "./free-flash.ts";
  * company), earnings results, market updates, result briefs, event results (calendar). PRO and the owner
  * (showing PRO) get the feed untouched. Policy: docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md. */
 
-type Member = { status?: string; plan?: string; isAdmin?: boolean; testing?: boolean } | null | undefined;
+type Member = { status?: string; plan?: string; isAdmin?: boolean; ownerAccount?: boolean; testing?: boolean } | null | undefined;
 
-/** PRO member, or the owner/administrator who is not switched to a member view. A failed or missing check is FREE. */
+/** PRO member, or the owner/administrator who is not switched to a member view. A failed or missing check is FREE.
+ * The owner's accounts always see everything (owner, Nov 13), also while the admin second factor is still pending: the page already
+ * treats `ownerAccount` as full, and the data must match it (PRO audit, Nov 29: such a page showed no FREE note while the API sent FREE). */
 export function isFullAccess(member: Member): boolean {
   if (!member || member.status !== "signed-in") return false;
   if (member.testing === true) return member.plan === "pro";
-  return member.plan === "pro" || member.isAdmin === true;
+  return member.plan === "pro" || member.isAdmin === true || member.ownerAccount === true;
 }
 
-/** Row ids (as `flashRows` names them) that FREE may see now: at least 30 minutes old, newest first, at most five.
- * Both languages are considered so that either display shows a subset of the same five. A story that arrives
- * from two sources (the same URL) uses one place. */
+export { ALERTS_ACCESS_HEADER, FULL_REREAD_LIMIT, alertsAccessHeader, needsFullReread, servedAccess, type AlertsAccess } from "./alerts-access.ts";
+
+/** Row ids (as `flashRows` names them) that FREE may see now: at least 30 minutes old, newest first, at most five in each language.
+ * The page shows one language, and a story without a checked Japanese headline is not listed in Japanese. PRO audit, Nov 29: the five
+ * were chosen across both languages, two of them English-only, so the Japanese FREE page showed three stories and padded the rest with
+ * week-old earnings. Each language now gets its own newest five (the two lists mostly overlap). A story that arrives from two sources
+ * (the same URL) uses one place. */
 export function freeTechSelection(feed: GeneralNewsFeed, wire: Record<string, CompanyWireItem[]>, now = Date.now()): Set<string> {
-  const rows = new Map<string, ReturnType<typeof flashRows>[number]>();
-  for (const lang of ["ja", "en"] as const) for (const row of flashRows(feed, wire, lang)) if (row.kind === "news" && !rows.has(row.id)) rows.set(row.id, row);
   const urlOf = new Map<string, string>();
   for (const item of feed.officialUpdates ?? []) urlOf.set(`official:${item.id}`, item.url);
   for (const item of feed.items) urlOf.set(`news:${item.id}`, item.url);
   for (const lang of ["ja", "en"] as const) for (const story of wireStories(wire, lang, WATCH_TICKERS)) urlOf.set(`wire:${story.id}`, story.url);
-  const seen = new Set<string>(), picked = new Set<string>();
-  const ordered = [...rows.values()].sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id));
-  for (const row of ordered) {
-    // A source that states only a day is released 30 minutes after we first saw it, never from midnight.
-    const release = row.timeKind === "date" ? Date.parse(row.observedAt ?? "") : Date.parse(row.at);
-    if (!Number.isFinite(release) || !Number.isFinite(now) || release > now - FREE_FLASH_DELAY_MS) continue;
-    const key = urlOf.get(row.id) ?? row.id;
-    if (seen.has(key)) continue;
-    seen.add(key); picked.add(row.id);
-    if (picked.size >= FREE_FLASH_LIMIT) break;
+  const picked = new Set<string>();
+  for (const lang of ["ja", "en"] as const) {
+    const seen = new Set<string>();
+    let count = 0;
+    const ordered = flashRows(feed, wire, lang).filter(row => row.kind === "news").sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id));
+    for (const row of ordered) {
+      // A source that states only a day is released 30 minutes after we first saw it, never from midnight.
+      const release = row.timeKind === "date" ? Date.parse(row.observedAt ?? "") : Date.parse(row.at);
+      if (!Number.isFinite(release) || !Number.isFinite(now) || release > now - FREE_FLASH_DELAY_MS) continue;
+      const key = urlOf.get(row.id) ?? row.id;
+      if (seen.has(key)) continue;
+      seen.add(key); picked.add(row.id);
+      if (++count >= FREE_FLASH_LIMIT) break;
+    }
   }
   return picked;
 }

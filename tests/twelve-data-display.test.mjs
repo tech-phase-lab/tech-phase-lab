@@ -32,7 +32,8 @@ test("provider responses reach the exact production radar/bar/JA/EN contract wit
   assert.ok(comparisonScores(v,now).every((s,i)=>radarPoint(s.value,i,7)!==null));
   assert.equal(comparisonMetric(v,"valuation","ja",now),"5年平均より20%安い");
   assert.equal(comparisonMetric(v,"valuation","en",now),"20% below its 5-year average");
-  assert.ok(v.preparedAnalysis.items.some(i=>i.id==="valuation" && i.kind==="strength"));
+  // A score and a snapshot line only: never a strength or weakness (owner, Nov 29).
+  assert.ok(!v.preparedAnalysis.items.some(i=>i.id==="valuation"));
   assert.equal(c.preparedAnalysis.method,"deterministic");
   assert.ok(currentComparisonAnalysis(c,now));
 });
@@ -132,11 +133,12 @@ test("sample and production summaries use complete seven-factor scores and groun
     assert.match(result.description,lang==="ja" ? /^DEMO-Aは.+で(大きく)?上回ります。DEMO-[BC]は.+が強みですが、.+。$/ : /^DEMO-A is (well )?ahead in .+\. DEMO-[BC] is stronger in .+, but .+\.$/);
     assert.doesNotMatch(result.description,/\/10|全社にそろう|every company has|総合点を押し上げ/);
   }
-  assert.equal(overallComparison(companies.slice(0,2),"ja",now).description,"DEMO-Aは財務の余力と資金を生む力で大きく上回ります。DEMO-Bは株価の勢いが強みですが、簡易FCFがマイナス（売上比 -6.0%）です。");
+  // Owner, Nov 29: business factors only, each with its figure (before: 「…DEMO-Bは株価の勢いが強みですが…」).
+  assert.equal(overallComparison(companies.slice(0,2),"ja",now).description,"DEMO-Aは財務の余力（流動比率 2.10倍）と資金を生む力（簡易FCF率 18.0%）で大きく上回ります。DEMO-Bは成長性（売上前年比 +65.0%）が強みですが、簡易FCFがマイナス（売上比 -6.0%）です。");
   // When the runner-up has no strength of its own, the one caution is the leader's weakness (here its margin decline).
   const low={...companies[0],ticker:"LOW",quarterRevenueGrowth:companies[0].quarterRevenueGrowth-40,preparedAnalysis:{...companies[0].preparedAnalysis,items:[]}};
-  assert.match(overallComparison([companies[0],low],"ja",now).description,/^DEMO-Aは成長性で大きく上回ります。ただし、DEMO-Aは営業利益率が38\.0%から32\.0%に下がっています。$/);
-  assert.match(overallComparison([companies[0],low],"en",now).description,/^DEMO-A is well ahead in growth\. However, DEMO-A's operating margin fell from 38\.0% to 32\.0%\.$/);
+  assert.match(overallComparison([companies[0],low],"ja",now).description,/^DEMO-Aは成長性（.+）で大きく上回ります。ただし、DEMO-Aは営業利益率が38\.0%から32\.0%に下がっています。$/);
+  assert.match(overallComparison([companies[0],low],"en",now).description,/^DEMO-A is well ahead in growth \(.+\)\. However, DEMO-A's operating margin fell from 38\.0% to 32\.0%\.$/);
   const later=currentComparisonAnalysis(companies[1],now+8*86400000); // statistics older than a week (owner, Nov 26: kept a week)
   assert.ok(!later.items.some(i=>i.id==="debt-cash"));
   const missing=structuredClone(companies);missing[1].twelveData.statistics=null;

@@ -11,8 +11,12 @@
       "above": true
     },
     {
-      "ja": "提携先",
-      "en": "Partners"
+      "ja": "提携・買収",
+      "en": "Partners & acquisitions"
+    },
+    {
+      "ja": "顧客",
+      "en": "Customers"
     }
   ],
   "rivals": [],
@@ -78,6 +82,84 @@
             "quote": "Workiva (NYSE:WK), a leader in cloud-based data collaboration, reporting and compliance solutions, today announced it has signed an original equipment manufacturer (OEM) agreement with SAP (NYSE:SAP).",
             "note": "2018年の発表で、古い情報です。",
             "note_en": "From a 2018 announcement; older."
+          }
+        }
+      ]
+    },
+    {
+      "id": "SNWV",
+      "ticker": "SNWV",
+      "name": "サヌウェーブ・ヘルス",
+      "name_en": "SANUWAVE Health",
+      "sub": "医療機器",
+      "sub_en": "Medical devices",
+      "sub_short": "医療機器",
+      "sub_short_en": "Med dev",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "内部統制の強化のため、Workivaのガバナンス・リスク・コンプライアンス用ソフトを導入した",
+          "text_en": "Deployed Workiva governance, risk and compliance software to strengthen its internal controls",
+          "source": {
+            "label": "サヌウェーブ 10-Q(2025年9月期)",
+            "label_en": "SANUWAVE Health 10-Q (September 2025 quarter)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1417663/000162828025050280/snwv-20250930.htm",
+            "level": "official",
+            "date": "2025-11-06",
+            "quote": "We recently deployed Governance, Risk, and Compliance software from Workiva to support these efforts."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ERII",
+      "ticker": "ERII",
+      "name": "エナジー・リカバリー",
+      "name_en": "Energy Recovery",
+      "sub": "省エネ装置",
+      "sub_en": "Energy recovery devices",
+      "sub_short": "省エネ",
+      "sub_short_en": "Equip",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "マイクロソフトなどと並び、利用している外部システムの提供元としてWorkivaを挙げる",
+          "text_en": "Names Workiva, alongside Microsoft, among the third-party system providers it relies on",
+          "source": {
+            "label": "エナジー・リカバリー 10-K(2025年度)",
+            "label_en": "Energy Recovery 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1421517/000142151726000022/erii-20251231.htm",
+            "level": "official",
+            "date": "2026-02-25",
+            "quote": "We also rely upon certain third-party system providers, including cloud and non-cloud programs provided by software developers such as Microsoft Corporation, Workiva, Inc., and others, to review and notify their customers of any data breach."
+          }
+        }
+      ]
+    },
+    {
+      "id": "PARSEPORT",
+      "ticker": "ParsePort",
+      "name": "パースポート",
+      "name_en": "ParsePort",
+      "sub": "欧州開示ソフト(デンマーク)",
+      "sub_en": "ESEF reporting software (Denmark)",
+      "sub_short": "開示支援",
+      "sub_short_en": "Reporting",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2022年4月に買収した、欧州の電子開示形式(ESEF)対応ソフトのデンマーク企業",
+          "text_en": "Danish provider of European Single Electronic Format reporting software, acquired in April 2022",
+          "source": {
+            "label": "Workiva 10-K(2023年度)",
+            "label_en": "Workiva 10-K (FY2023)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1445305/000144530524000021/wk-20231231.htm",
+            "level": "official",
+            "date": "2024-02-20",
+            "quote": "On April 1, 2022, we acquired all of the issued and outstanding equity interests in Denmark-based ParsePort ApS (\"ParsePort\"), a leading solution provider for the European Single Electronic Format (\"ESEF\") financial reporting mandate, which complements Workiva's cloud platform, for $99.2 million net of cash acquired of $1.6 million."
           }
         }
       ]

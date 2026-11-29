@@ -1,7 +1,7 @@
 "use client";
 import type { ComparisonResult } from "@/lib/research/comparison";
 import { comparisonScores, comparisonMetric, listedTraits, comparisonLeaders, comparisonAvailability, hasRecentBalance, hasRecentQuarter, radarPoint, commonTotals } from "@/lib/research/comparison-scorecard";
-import { VALUE_LABELS, valueAsOfLine, valueCheckItem } from "@/lib/research/comparison-value";
+import { valueAsOfLine } from "@/lib/research/comparison-value";
 import styles from "./styles.module.css";
 // The color of each company (owner, Nov 5): the first a yellowish gold, the second blue, the third a light purple.
 const companyColors = ["#ffc247", "#4cc9f0", "#ff7ac6"];
@@ -94,32 +94,44 @@ function ScoreOverview({companies,lang,now}: {companies:ComparisonResult["compan
 /** Bullets saved before Nov 15 used long forms; they are shown in the short form that fits one line at 360px. */
 export const compactTrait=(text:string)=>text.replace(/^営業赤字（利益率 (.+)）$/,"営業赤字 $1").replace(/^Operating loss \((.+) margin\)$/,"Operating loss $1")
   .replace(/^~3-month price return /,"3-month price ");
-/** One item is one line (owner, Nov 15: 「ここは1行固定」): 12px, or 11px when long for the 184px column; anything longer ends in "…". */
+/** 12px, or 11px when long for the 184px column. The whole text is always shown (owner, Nov 26 and HQ, Nov 29: no hidden text): a long item
+ *  wraps to a second line instead of ending in "…" (the one-line rule of Nov 15 cut "73% below its average over t…" on desktop). */
 const fitSize=(text:string)=>textWidth(text)*12>146 ? "small" : "normal";
+/** One strength or weakness; a filing event is a link to the filing (SEC), opened in a new tab. */
+function TraitLine({text,url}:{text:string;url?:string}) {
+  return <li data-fit={fitSize(text)} data-wrap="true">{url ? <a href={url} target="_blank" rel="noreferrer noopener" className={styles.traitSource}>{text}</a> : text}</li>;
+}
 function CompanyScoreCard({company:c,lang,now,colorIndex=0}: {company:ComparisonResult["companies"][number];lang:"ja"|"en";now:number;colorIndex?:number}) {
-  // Without a current quarter (no revenue yet) the quarter's points are not shown; the valuation point, which does not depend on it, is.
-  const valuation=valueCheckItem(c.valueCheck);
-  // The valuation point is written from the figure at display time, so its wording (VALUE_LABELS) is the same wherever it was prepared.
-  const prepared=(hasRecentQuarter(c,now) || hasRecentBalance(c,now)) && c.preparedAnalysis ? c.preparedAnalysis.items : null;
-  const items=listedTraits(c,prepared ? prepared.flatMap(i=>i.id!=="valuation" ? [i] : valuation ? [valuation] : []) : valuation ? [valuation] : [],now), ja=lang==="ja";
+  // Without a current quarter (no revenue yet) the quarter's points are not shown. The share price and the stock's valuation are never a
+  // strength or weakness (owner, Nov 29): listedTraits drops them; they stay in the snapshot's scores and the radar.
+  const prepared=(hasRecentQuarter(c,now) || hasRecentBalance(c,now)) && c.preparedAnalysis ? c.preparedAnalysis.items : [];
+  const items=listedTraits(c,prepared,now), ja=lang==="ja";
   const availability=comparisonAvailability(c,lang,now);
-  const highlights={strengths:items.filter(i=>i.kind==="strength").slice(0,4).map(i=>compactTrait(i.short[lang])),weaknesses:items.filter(i=>i.kind==="weakness").slice(0,4).map(i=>compactTrait(i.short[lang]))};
+  // A filing event links to the filing itself (its form and date are in the text). Up to five weaknesses: the filing events come first.
+  const point=(i:typeof items[number])=>({text:compactTrait(i.short[lang]),url:i.source?.url});
+  const highlights={strengths:items.filter(i=>i.kind==="strength").slice(0,4).map(point),weaknesses:items.filter(i=>i.kind==="weakness").slice(0,5).map(point)};
   return <article className={styles.scoreCard}>
     <header className={styles.companyHeading}><h3><i style={{background:colorOf(colorIndex)}} aria-hidden="true"/><span>{c.name}</span><small>{c.ticker}</small></h3></header>
-    {c.quarterRevenue && <p className={styles.periodLine}>{c.referenceEvaluation ? `${ja ? "決算発表" : "Released"} ${c.referenceEvaluation.announced}${ja ? "（米国）" : " (US)"} · ` : ""}{ja ? "対象期間" : "Reporting period"} {c.quarterRevenue.start ? `${c.quarterRevenue.start} – ` : ""}{c.quarterRevenue.end}</p>}
+    {/* The newest quarter from its earnings release (comparison-release.ts): its own period label and which figures are the previous quarter's. */}
+    {c.release && <p className={styles.periodLine}>{ja ? "決算発表" : "Released"} {c.release.day} · {ja ? "対象期間" : "Period"} {c.release.period}</p>}
+    {c.release && <p className={styles.periodLine}>{ja
+      ? <>売上高・営業利益は<a href={c.release.url} target="_blank" rel="noreferrer noopener" className={styles.traitSource}>決算発表</a>の数値、資金創出・財務・株式数は前の四半期（{c.release.fromQuarter.slice(0,4)}年{Number(c.release.fromQuarter.slice(5,7))}月期）の決算書類の数値です。</>
+      : <>Revenue and operating income are from the <a href={c.release.url} target="_blank" rel="noreferrer noopener" className={styles.traitSource}>earnings release</a>; cash generation, financial strength and share count are from the previous quarter&apos;s filing (to {c.release.fromQuarter}).</>}</p>}
+    {c.quarterRevenue && !c.release && <p className={styles.periodLine}>{c.referenceEvaluation ? `${ja ? "決算発表" : "Released"} ${c.referenceEvaluation.announced}${ja ? "（米国）" : " (US)"} · ` : ""}{ja ? "対象期間" : "Reporting period"} {c.quarterRevenue.start ? `${c.quarterRevenue.start} – ` : ""}{c.quarterRevenue.end}</p>}
     {availability && <p className={styles.periodLine}>{availability}</p>}
     {c.quarterRevenue && c.periodMonths && <p className={styles.periodLine}>{c.periodMonths === 6 ? (ja ? "半期（6か月）の決算です。この会社は四半期の数値を開示していません。" : "Half-year results: this company does not report quarterly figures.") : (ja ? "年度（12か月）の決算です。提出書類に年次決算後の四半期の数値がありません。" : "Full-year results: the filings carry no quarterly figures after the annual report.")}</p>}
-    {c.capexNotReported && <p className={styles.periodLine}>{ja ? "設備投資の記載が決算書にないため、0として資金創出を計算しています。" : "The filings show no capital spending line, so free cash flow counts it as zero."}</p>}
+    {/* Not for a bank, broker or insurer: its cash generation is its ROE, so no free cash flow is computed (HQ audit, Nov 29: JPM). */}
+    {c.capexNotReported && !c.fcfWithheld && <p className={styles.periodLine}>{ja ? "設備投資の記載が決算書にないため、0として資金創出を計算しています。" : "The filings show no capital spending line, so free cash flow counts it as zero."}</p>}
     {!!c.supplemented?.length && <p className={styles.periodLine}>{ja ? `一部の項目（${c.supplemented.map(id=>({growth:"成長",profitability:"収益",cash:"資金",stability:"安定",financial:"財務",momentum:"株価",valuation:"割安",market:"株価"} as Record<string,string>)[id] ?? id).join("・")}）は${c.supplementedFromQuarter ? `、データ提供元に最新の四半期がまだ無いため、前の四半期（${c.supplementedFromQuarter.slice(0,4)}年${Number(c.supplementedFromQuarter.slice(5,7))}月期）の数値です。` : "同じ四半期のデータ提供元の数値です。"}` : `Some factors (${c.supplemented.join(", ")}) use the data provider's figures for ${c.supplementedFromQuarter ? `the previous quarter (to ${c.supplementedFromQuarter}), as the newest one is not in yet` : "the same quarter"}.`}</p>}
     <div className={styles.companyProfile}>
       <div className={styles.traitBoxes}>
         <section className={styles.traitBox} aria-label={ja ? "長所" : "Strengths"}>
           <h4>{ja ? "長所" : "Strengths"}</h4>
-          {highlights.strengths.length ? <ul>{highlights.strengths.map(item=><li key={item} title={item} data-fit={fitSize(item)} data-lines={VALUE_LABELS.traitLines}>{item}</li>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
+          {highlights.strengths.length ? <ul>{highlights.strengths.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
         </section>
         <section className={`${styles.traitBox} ${styles.weaknessBox}`} aria-label={ja ? "短所" : "Weaknesses"}>
           <h4>{ja ? "短所" : "Weaknesses"}</h4>
-          {highlights.weaknesses.length ? <ul>{highlights.weaknesses.map(item=><li key={item} title={item} data-fit={fitSize(item)} data-lines={VALUE_LABELS.traitLines}>{item}</li>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
+          {highlights.weaknesses.length ? <ul>{highlights.weaknesses.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
         </section>
       </div>
       <section className={styles.companyStatus} aria-label={ja ? `${c.name}のステータス` : `${c.name} status`}>

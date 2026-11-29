@@ -1317,7 +1317,8 @@ def queue(db, sources=SOURCES, limit=30, ticker=None, view="all"):
 
 
 PRICE_TARGET_TEXT = re.compile(
-    r"(?:price target|target price|PT)\s+(?:(?:raised|lowered|cut|hiked|increased|reduced)\s+)?to\s*\$(\d+(?:\.\d+)?)\s+from\s*\$(\d+(?:\.\d+)?)", re.I,
+    # PRO audit, Nov 29: the previous target in brackets ("price target to $260 (from $235)") is the same statement.
+    r"(?:price target|target price|PT)\s+(?:(?:raised|lowered|cut|hiked|increased|reduced)\s+)?to\s*\$(\d+(?:\.\d+)?)(?:\s+|\s*\(\s*)from\s*\$(\d+(?:\.\d+)?)\)?", re.I,
 )
 PRICE_TARGET_REVERSED = re.compile(
     r"(?:price target|target price|PT)\s+(?:(?:raised|lowered|cut|hiked|increased|reduced)\s+)?from\s*\$(\d+(?:\.\d+)?)\s+to\s*\$(\d+(?:\.\d+)?)", re.I,
@@ -1835,6 +1836,38 @@ def price_target_publication_summary(db, sources=SOURCES, now=None, hours=24):
     return summary
 
 
+def price_target_source_summary(db, sources=SOURCES, now=None, days=7):
+    """Per price-target source (numbered in PRICE_TARGET_SOURCE_IDS order; public health never names an account), over the page's
+    seven-day window: posts acquired that mention a target, posts that reached interpretation, how many were published and why the
+    rest were withheld (fixed reason codes), and the newest published target. PRO audit, Nov 29: every target on 目標株価 came from one
+    of the configured accounts and the 24-hour summary could not say whether the others posted nothing or were withheld."""
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+    approved = {s["id"]: s for s in sources if s.get("format") == "x-api"}
+    out = {source_id: {"feed": index, "configured": source_id in approved, "acquiredTargetPosts": 0, "candidatePosts": 0,
+                       "eligiblePosts": 0, "withheldReasons": {}, "latestEligiblePublishedAt": None, "latestAcquiredAt": None}
+           for index, source_id in enumerate(PRICE_TARGET_SOURCE_IDS, 1)}
+    for row in db.execute(f"""SELECT source_id,text,first_seen_at FROM signal_x_acquisition WHERE source_id IN ({PRICE_TARGET_SOURCE_MARKS})
+            AND julianday(first_seen_at) BETWEEN julianday(?) AND julianday(?)""", (*PRICE_TARGET_SOURCE_IDS, since.isoformat(), now.isoformat())):
+        entry = out[row["source_id"]]
+        entry["latestAcquiredAt"] = max(filter(None, (entry["latestAcquiredAt"], row["first_seen_at"])))
+        if PRICE_TARGET_LABEL.search(row["text"] or ""):
+            entry["acquiredTargetPosts"] += 1
+    for row in price_target_rows(db, since, now):
+        entry = out.get(row["source_id"])
+        text = row["document_text"] or row["title"]
+        if entry is None or not isinstance(text, str) or not PRICE_TARGET_LABEL.search(text):
+            continue
+        entry["candidatePosts"] += 1
+        item, reason = price_target_observation(row, approved.get(row["source_id"]), now)
+        if item:
+            entry["eligiblePosts"] += 1
+            entry["latestEligiblePublishedAt"] = max(filter(None, (entry["latestEligiblePublishedAt"], item["publishedAt"])))
+        else:
+            entry["withheldReasons"][reason] = entry["withheldReasons"].get(reason, 0) + 1
+    return {"windowDays": days, "feeds": list(out.values())}
+
+
 def signal_error_kind(error):
     """Collapse a private route error into one stable aggregate category."""
     value = str(error or "")
@@ -1963,7 +1996,8 @@ def x_operational_summary(db, sources=SOURCES, reference=None):
                      "matched": r["matchedItems"], "latestObservedAt": r["latestObservedAt"]}
                     for index, r in enumerate(routes, 1)],
     }, "items24Hours": item_counts,
-        "priceTargetPublication": price_target_publication_summary(db, sources=sources, now=current)}
+        "priceTargetPublication": price_target_publication_summary(db, sources=sources, now=current),
+        "priceTargetFeeds": price_target_source_summary(db, sources=sources, now=current)}
 
 
 def operational_summary(db, sources=SOURCES, reference=None):
@@ -2494,7 +2528,7 @@ def public_official_updates(db, sources=SOURCES, reference=None, limit=20, *, re
           WHERE source_id=? AND url=? AND sha=?''',
                                 (row['source_id'], row['url'], row['sha'])).fetchone()
         translation = {}
-        display_title = news_policy.headline(row['title'])[:180]
+        display_title = news_policy.display_headline(row['title'])
         if not display_title:
             continue
         if source['id'] == 'bea-pce':

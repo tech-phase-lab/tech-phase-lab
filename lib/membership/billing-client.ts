@@ -53,7 +53,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "create", "reconcile", "cancel"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "create", "reconcile", "cancel"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,

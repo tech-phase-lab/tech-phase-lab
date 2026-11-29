@@ -172,6 +172,49 @@ class ProCompareTests(unittest.TestCase):
         self.assertIn("MSFT:invalid=status:unavailable", verdict["problems"])
         self.assertTrue(check(pro_payload(), NOW)["valid"])
 
+    def test_share_price_talk_in_a_fixed_pair_fails(self):
+        talky = pro_company("NVDA")
+        talky["priceTalk"] = ["valuation"]
+        verdict = watch.check_pro_compare(pro_payload(p1={"tickers": ["NVDA", "AMD"], "ok": True, "companies": [talky, pro_company("AMD")]}), NOW)
+        self.assertFalse(verdict["valid"])
+        self.assertEqual(verdict["priceTalk"], 1)
+        self.assertIn("NVDA:price=valuation", verdict["problems"])
+        self.assertEqual(watch.incident_codes(verdict, verdict["detail"]), ["NVDA-price"])
+
+    def test_the_days_rotation_counts_real_problems_only(self):
+        """Nov 29 (HQ): the rotation over the companies a member can pick. A small company's genuine margin beyond -100% and a skipped
+        comparison pass; share-price talk, an unexplained gap, a wrong figure and a comparison that failed do not."""
+        def rotation(tickers, **company):
+            entry = pro_company(tickers[0])
+            entry.update(company)
+            return {"tickers": list(tickers), "ok": True, "rotation": True, "companies": [entry, pro_company(tickers[1])]}
+        fine = [rotation(("IONQ", "RGTI"), invalid=["absurd:quarterOperatingMargin"], why={"stability": "Four quarters of margins not available"}),
+                {"tickers": ["KEY", "FITB"], "ok": False, "error": "time-budget", "rotation": True},
+                {"tickers": ["OLD", "GONE"], "ok": False, "error": "unknown-company", "rotation": True}]
+        payload = pro_payload()
+        payload["pairs"] += fine
+        verdict = watch.check_pro_compare(payload, NOW)
+        self.assertTrue(verdict["valid"], verdict)
+        self.assertEqual((verdict["rotationCompanies"], verdict["rotationSkipped"], verdict["rotationProblems"]), (2, 2, 0))
+        self.assertNotIn("rotation", verdict["detail"])
+        for bad, code in ((rotation(("IREN", "CIFR"), priceTalk=["valuation"]), "IREN-price"),
+                          (rotation(("C", "USB"), unexplained=["financial"]), "C-unexplained"),
+                          (rotation(("D", "AEP"), invalid=["negative:debtTotal"]), "D-invalid"),
+                          (rotation(("X", "Y"), status="unavailable"), "X-invalid"),
+                          # Owner, Nov 29: the overall verdict sentence never speaks of the share price either.
+                          ({**rotation(("NVDA", "JPM")), "summaryPriceTalk": ["ja"]}, "summary-price")):
+            payload = pro_payload()
+            payload["pairs"] += [bad]
+            verdict = watch.check_pro_compare(payload, NOW)
+            self.assertFalse(verdict["valid"], code)
+            self.assertEqual(watch.incident_codes(verdict, verdict["detail"]), [code])
+        payload = pro_payload()
+        payload["pairs"] += [{"tickers": ["A", "B"], "ok": False, "error": "unavailable", "rotation": True}]
+        verdict = watch.check_pro_compare(payload, NOW)
+        self.assertFalse(verdict["valid"])
+        self.assertIn("A/B=unavailable", verdict["problems"])
+        self.assertEqual(watch.incident_codes(verdict, verdict["detail"]), ["rotation"])
+
     def test_wrong_token_is_a_failure_and_no_token_or_plain_http_is_skipped(self):
         summary = watch.run(fetch=authed_fetcher(healthy(), pro_payload(), []), now=NOW, token="x" * 40)
         self.assertEqual(summary["failed"], ["proCompare"])

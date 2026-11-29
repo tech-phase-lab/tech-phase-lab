@@ -613,7 +613,8 @@ class LowValueTests(unittest.TestCase):
         self.assertTrue(company_wire.locally_rejected(row('GOOGL', kings)))
         self.assertFalse(company_wire.locally_rejected(row('NVDA', kings)))
         self.assertFalse(company_wire.locally_rejected(row('GOOGL', 'Golden State Warriors expand Gemini partnership')))
-        self.assertFalse(company_wire.locally_rejected(row('GOOGL', 'Fed holds rates steady')))
+        # PRO audit, Nov 29: a search-feed headline that names no company is not that company's either.
+        self.assertTrue(company_wire.locally_rejected(row('GOOGL', 'Fed holds rates steady')))
         self.assertFalse(company_wire.locally_rejected(row('KXHCF', 'Kioxia and NVIDIA Collaborate')))
         # Without a ticker (the prefilter reads articles, not copies) the copy is not judged.
         self.assertFalse(company_wire.locally_rejected({'title': kings, 'publisher': 'Reuters', 'source': 'gnews', 'url': 'https://news.example/x'}))

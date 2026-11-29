@@ -58,6 +58,17 @@ export function billingStore(pool, mode = 'sandbox') {
         return row;
       });
     },
+    /** The member's own payment history, newest first (at most 12): read only, from the recorded payments.
+     * A refunded, reversed or disputed payment keeps its row and says so; nothing is invented or hidden. */
+    async payments(userId, limit = 12) {
+      if (typeof userId !== 'string' || !userId || !Number.isInteger(limit) || limit < 1 || limit > 12) throw Error('INVALID_INPUT');
+      const rows = (await pool.query(`SELECT p.paid_at,p.currency,p.minor,a.reason FROM ${S}.payments p
+        JOIN ${S}.subscriptions s ON s.id=p.subscription_id
+        LEFT JOIN ${S}.adverse_transactions a ON a.transaction_id=p.transaction_id
+        WHERE s.user_id=$1 ORDER BY p.paid_at DESC,p.transaction_id DESC LIMIT $2`,[userId,limit])).rows;
+      return rows.map(row => ({paidAt:new Date(row.paid_at).toISOString(),currency:row.currency,minor:row.minor,
+        adverse:['REFUNDED','REVERSED','DISPUTED'].includes(row.reason) ? row.reason : null}));
+    },
     async findSubscription(paypalId) {
       return (await pool.query(`SELECT * FROM ${S}.subscriptions WHERE paypal_id=$1`,[paypalId])).rows[0] ?? null;
     },

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildTwelveFinancials } from "../lib/research/twelve-data-financials.ts";
 import { comparisonScores, comparisonMetric, overallComparison } from "../lib/research/comparison-scorecard.ts";
+import { mentionsSharePrice } from "../lib/research/comparison-price-talk.ts";
 import { applyValueCheck, valueFigureScore, valueFigureText } from "../lib/research/comparison-value.ts";
 import { parseValueSnapshot } from "../lib/research/value-check.ts";
 
@@ -74,13 +75,15 @@ test("an out-of-universe company leaves valuation out for everyone, and the verd
   assert.equal(overallComparison(none, "en", now).note, "Overall scores average the 6 factors every company has.");
 });
 
-test("momentum is never listed as a strength or weakness; when both fell, the smaller fall is said in the owner's words", () => {
+test("momentum is never listed as a strength or weakness, and the summary never speaks of the share price (owner, Nov 29)", () => {
   const [nvda, amd] = compare(["NVDA", "AMD"]);
   for (const c of [nvda, amd]) assert.ok(!c.preparedAnalysis.items.some(i => i.id === "momentum"), c.ticker);
   const ja = overallComparison([nvda, amd], "ja", now).description, en = overallComparison([nvda, amd], "en", now).description;
-  assert.match(ja, /AMDは株価の下げがNVDAより小さく、約3か月で14\.8%の下落です。/);
-  assert.match(en, /AMD has fallen less than NVDA, down 14\.8% over about three months\./);
-  assert.doesNotMatch(ja, /株価の勢い/); assert.doesNotMatch(en, /price momentum/);
+  // Before: 「AMDは株価の下げがNVDAより小さく、約3か月で14.8%の下落です。」 Now only the business factors, each with its own figure.
+  assert.ok(!mentionsSharePrice(ja) && !/株価|割安|下落/.test(ja), ja);
+  assert.ok(!mentionsSharePrice(en) && !/fallen|price/i.test(en), en);
+  assert.match(ja, /NVDAは.+（.+%）.*で.*上回ります。/);
+  assert.match(en, /NVDA is .*ahead in .+ \(.+%\)/);
   // A rising price is still scored, but not listed (owner, Nov 27: a 3-month price move is not a business strength or weakness).
   const [mu] = compare(["MU", "NVDA"]);
   assert.ok(comparisonScores(mu, now).find(s => s.id === "momentum").value === 7);
@@ -139,7 +142,8 @@ test("a company with no revenue yet: financial strength from its latest balance 
   assert.deepEqual(v.valuation, { value: 8.2, ja: "純資産倍率（PBR）が5年平均より32%安い", en: "P/B 32% below its 5-year average" });
   assert.equal(comparisonAvailability(xbio, "ja", now), "売上がまだ無い会社です。資金の持ち期間・赤字の推移・株数の増加で比べます。売上が無いため利益率は出しません。");
   assert.ok(xbio.preparedAnalysis.items.some(i => i.id === "financial" && i.kind === "strength"));
-  assert.ok(xbio.preparedAnalysis.items.some(i => i.id === "valuation" && i.short.ja === "PBRが5年平均より32%安い"));
+  // The P/B valuation is a score and a snapshot line only, never a strength (owner, Nov 29: no share-price talk in the strengths/weaknesses).
+  assert.ok(!xbio.preparedAnalysis.items.some(i => i.id === "valuation"));
   const verdict = overallComparison([nvda, xbio], "ja", now);
   assert.doesNotMatch(verdict.title, /揃っていません/);
   assert.match(verdict.description, /^売上がまだ無い会社を含みます。/);
@@ -179,8 +183,8 @@ test("momentum wording: a flat price is never a fall, and a smaller fall is not 
   const a = company("AAA", { growth: 60, margin: 40, forwardPE: 20, change: -5 }), b = company("BBB", { growth: 10, margin: 10, forwardPE: 20, change: -20 });
   const both = applyValueCheck([a, b], { values: {} }, now);
   const ja = overallComparison(both, "ja", now).description, en = overallComparison(both, "en", now).description;
-  assert.match(ja, /AAAは株価の下げがBBBより小さく、約3か月で5\.0%の下落です。/);
-  assert.doesNotMatch(ja, /ただし、AAAは株価が/);
-  assert.match(en, /AAA has fallen less than BBB, down 5\.0% over about three months\./);
-  assert.doesNotMatch(en, /However, AAA's share price fell/);
+  // Owner, Nov 29: the summary no longer speaks of the price at all, not even a smaller fall; the business lead is said with its figures.
+  assert.doesNotMatch(ja, /株価|下落|下げ/); assert.doesNotMatch(en, /fallen|price/i);
+  assert.match(ja, /^AAAは収益性（営業利益率 40\.0%）と成長性（売上前年比 \+60\.0%）で大きく上回ります。/);
+  assert.match(en, /^AAA is well ahead in profitability \(operating margin 40\.0%\) and growth \(revenue growth \(YoY\) \+60\.0%\)\./);
 });

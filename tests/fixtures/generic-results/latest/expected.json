@@ -1,0 +1,912 @@
+{
+ "AAOI": {
+  "facts": [
+   [
+    "revenue",
+    "$269.875M",
+    "$118.63M"
+   ],
+   [
+    "eps",
+    "$0.07",
+    "$-0.28"
+   ],
+   [
+    "adjusted-eps",
+    "$0.17",
+    null
+   ],
+   [
+    "net-income",
+    "$6.3M",
+    "$-17.936M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "AAPL": {
+  "facts": [
+   [
+    "revenue",
+    "$114.477B",
+    "$102.466B"
+   ],
+   [
+    "eps",
+    "$2.10",
+    "$1.85"
+   ],
+   [
+    "net-income",
+    "$30.711B",
+    "$27.466B"
+   ]
+  ],
+  "period": "Q4 FY2026"
+ },
+ "ADBE": {
+  "facts": [
+   [
+    "revenue",
+    "$6.76B",
+    "$5.988B"
+   ],
+   [
+    "eps",
+    "$4.62",
+    "$4.18"
+   ],
+   [
+    "adjusted-eps",
+    "$6.13",
+    null
+   ],
+   [
+    "net-income",
+    "$1.827B",
+    "$1.772B"
+   ]
+  ],
+  "period": "Q3 FY2026"
+ },
+ "ALAB": {
+  "facts": [
+   [
+    "revenue",
+    "$584.899M",
+    "$230.575M"
+   ],
+   [
+    "eps",
+    "$0.99",
+    "$0.50"
+   ],
+   [
+    "net-income",
+    "$182.944M",
+    "$91.114M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "AMAT": {
+  "facts": [
+   [
+    "revenue",
+    "$10.409B",
+    "$6.8B"
+   ],
+   [
+    "eps",
+    "$3.40",
+    "$2.38"
+   ],
+   [
+    "adjusted-eps",
+    "$4.16",
+    null
+   ],
+   [
+    "net-income",
+    "$2.718B",
+    "$1.897B"
+   ]
+  ],
+  "period": "Q4 FY2026"
+ },
+ "AMD": {
+  "facts": [
+   [
+    "revenue",
+    "$13.377B",
+    "$9.246B"
+   ],
+   [
+    "eps",
+    "$1.46",
+    "$0.75"
+   ],
+   [
+    "net-income",
+    "$2.428B",
+    "$1.243B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "AMZN": {
+  "facts": [
+   [
+    "revenue",
+    "$201.944B",
+    "$180.169B"
+   ],
+   [
+    "eps",
+    "$1.89",
+    "$1.95"
+   ],
+   [
+    "net-income",
+    "$20.685B",
+    "$21.187B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "ANET": {
+  "facts": [
+   [
+    "revenue",
+    "$3.6576B",
+    "$2.3083B"
+   ],
+   [
+    "eps",
+    "$1.22",
+    "$0.67"
+   ],
+   [
+    "adjusted-eps",
+    "$1.20",
+    null
+   ],
+   [
+    "net-income",
+    "$1.5604B",
+    "$853M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "APH": {
+  "facts": [
+   [
+    "revenue",
+    "$10.2297B",
+    "$6.1944B"
+   ],
+   [
+    "eps",
+    "$0.79",
+    "$0.49"
+   ],
+   [
+    "net-income",
+    "$2.0343B",
+    "$1.2457B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "ARM": {
+  "facts": [
+   [
+    "revenue",
+    "$1.443B",
+    "$1.135B"
+   ],
+   [
+    "eps",
+    "$0.12",
+    "$0.22"
+   ],
+   [
+    "net-income",
+    "$130M",
+    "$238M"
+   ]
+  ],
+  "period": "Q2 FYE27"
+ },
+ "ASML": {
+  "refused": "income-statement-missing"
+ },
+ "AVGO": {
+  "facts": [
+   [
+    "revenue",
+    "$29.591B",
+    "$15.952B"
+   ],
+   [
+    "eps",
+    "$2.68",
+    "$0.85"
+   ],
+   [
+    "net-income",
+    "$13.088B",
+    "$4.14B"
+   ]
+  ],
+  "period": "Q3 FY2026"
+ },
+ "BE": {
+  "facts": [
+   [
+    "revenue",
+    "$1.235837B",
+    "$519.048M"
+   ],
+   [
+    "eps",
+    "$0.78",
+    "$-0.10"
+   ],
+   [
+    "net-income",
+    "$250.271M",
+    "$-23.093M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "CEG": {
+  "facts": [
+   [
+    "revenue",
+    "$9.55B",
+    "$6.57B"
+   ],
+   [
+    "eps",
+    "$5.19",
+    "$2.97"
+   ],
+   [
+    "net-income",
+    "$1.835B",
+    "$930M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "COHR": {
+  "facts": [
+   [
+    "revenue",
+    "$2.3703B",
+    null
+   ],
+   [
+    "eps",
+    "$1.90",
+    null
+   ],
+   [
+    "adjusted-eps",
+    "$2.09",
+    null
+   ],
+   [
+    "net-income",
+    "$384.7M",
+    null
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "CRDO": {
+  "facts": [
+   [
+    "revenue",
+    "$479.003M",
+    "$223.074M"
+   ],
+   [
+    "eps",
+    "$0.67",
+    "$0.34"
+   ],
+   [
+    "adjusted-eps",
+    "$1.20",
+    null
+   ],
+   [
+    "net-income",
+    "$129.425M",
+    "$63.399M"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "CRM": {
+  "facts": [
+   [
+    "revenue",
+    "$11.345B",
+    "$10.236B"
+   ],
+   [
+    "eps",
+    "$4.29",
+    "$1.96"
+   ],
+   [
+    "adjusted-eps",
+    "$5.90",
+    null
+   ],
+   [
+    "net-income",
+    "$3.526B",
+    "$1.887B"
+   ]
+  ],
+  "period": "Q2 FY2027"
+ },
+ "CRWD": {
+  "facts": [
+   [
+    "revenue",
+    "$1.583419B",
+    "$1.234244B"
+   ],
+   [
+    "eps",
+    "$0.02",
+    "$-0.03"
+   ],
+   [
+    "adjusted-eps",
+    "$0.34",
+    null
+   ],
+   [
+    "net-income",
+    "$24.856M",
+    "$-26.776M"
+   ]
+  ],
+  "period": "Q3 FY2027"
+ },
+ "CRWV": {
+  "facts": [
+   [
+    "revenue",
+    "$3.661B",
+    "$1.365B"
+   ],
+   [
+    "eps",
+    "$-1.27",
+    "$-0.22"
+   ],
+   [
+    "net-income",
+    "$-709M",
+    "$-110M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "DELL": {
+  "facts": [
+   [
+    "revenue",
+    "$54.937B",
+    "$27.005B"
+   ],
+   [
+    "eps",
+    "$8.82",
+    "$2.28"
+   ],
+   [
+    "adjusted-eps",
+    "$9.45",
+    null
+   ],
+   [
+    "net-income",
+    "$5.673B",
+    "$1.548B"
+   ]
+  ],
+  "period": "Q3 FY2027"
+ },
+ "GEV": {
+  "refused": "revenue-unchecked"
+ },
+ "GOOGL": {
+  "facts": [
+   [
+    "revenue",
+    "$127.577B",
+    "$102.346B"
+   ],
+   [
+    "eps",
+    "$2.12",
+    "$2.87"
+   ],
+   [
+    "net-income",
+    "$26.17B",
+    "$34.979B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "IBM": {
+  "refused": "diluted-eps-missing"
+ },
+ "INTC": {
+  "facts": [
+   [
+    "revenue",
+    "$16.513B",
+    "$13.653B"
+   ],
+   [
+    "eps",
+    "$0.60",
+    "$0.90"
+   ],
+   [
+    "adjusted-eps",
+    "$0.52",
+    null
+   ],
+   [
+    "net-income",
+    "$3.32B",
+    "$4.063B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "IONQ": {
+  "refused": "eps-inconsistent"
+ },
+ "IREN": {
+  "refused": "no-tables"
+ },
+ "KLAC": {
+  "facts": [
+   [
+    "revenue",
+    "$4.136015B",
+    "$3.209696B"
+   ],
+   [
+    "eps",
+    "$1.18",
+    "$0.85"
+   ],
+   [
+    "adjusted-eps",
+    "$1.22",
+    null
+   ],
+   [
+    "net-income",
+    "$1.548588B",
+    "$1.12104B"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "LITE": {
+  "facts": [
+   [
+    "revenue",
+    "$1.2626B",
+    "$533.8M"
+   ],
+   [
+    "eps",
+    "$3.54",
+    "$0.05"
+   ],
+   [
+    "net-income",
+    "$360.3M",
+    "$4.2M"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "LRCX": {
+  "facts": [
+   [
+    "revenue",
+    "$8.219418B",
+    "$5.324173B"
+   ],
+   [
+    "eps",
+    "$2.19",
+    "$1.24"
+   ],
+   [
+    "adjusted-eps",
+    "$2.20",
+    null
+   ],
+   [
+    "net-income",
+    "$2.753138B",
+    "$1.56866B"
+   ]
+  ],
+  "period": "Sep 2026 quarter"
+ },
+ "META": {
+  "facts": [
+   [
+    "revenue",
+    "$64.601B",
+    "$51.242B"
+   ],
+   [
+    "eps",
+    "$3.83",
+    "$1.05"
+   ],
+   [
+    "net-income",
+    "$9.86B",
+    "$2.709B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "MRVL": {
+  "facts": [
+   [
+    "revenue",
+    "$2.7393B",
+    "$2.0061B"
+   ],
+   [
+    "eps",
+    "$0.33",
+    "$0.22"
+   ],
+   [
+    "net-income",
+    "$308M",
+    "$194.8M"
+   ]
+  ],
+  "period": "Q2 FY2027"
+ },
+ "MSFT": {
+  "facts": [
+   [
+    "revenue",
+    "$92.279B",
+    "$77.673B"
+   ],
+   [
+    "eps",
+    "$4.92",
+    "$3.72"
+   ],
+   [
+    "net-income",
+    "$36.629B",
+    "$27.747B"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "MU": {
+  "facts": [
+   [
+    "revenue",
+    "$54.229B",
+    "$11.315B"
+   ],
+   [
+    "eps",
+    "$32.87",
+    "$2.83"
+   ],
+   [
+    "adjusted-eps",
+    "$33.42",
+    null
+   ],
+   [
+    "net-income",
+    "$37.701B",
+    "$3.201B"
+   ]
+  ],
+  "period": "Q4 FY2026"
+ },
+ "NBIS": {
+  "facts": [
+   [
+    "revenue",
+    "$980.8M",
+    "$146.1M"
+   ],
+   [
+    "eps",
+    "$-0.13",
+    "$-0.50"
+   ],
+   [
+    "net-income",
+    "$-37.5M",
+    "$-119.6M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "NFLX": {
+  "facts": [
+   [
+    "revenue",
+    "$12.874176B",
+    "$11.510307B"
+   ],
+   [
+    "eps",
+    "$0.87",
+    "$0.59"
+   ],
+   [
+    "net-income",
+    "$3.663927B",
+    "$2.546916B"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "NOW": {
+  "facts": [
+   [
+    "revenue",
+    "$4.106B",
+    "$3.407B"
+   ],
+   [
+    "eps",
+    "$0.27",
+    "$0.48"
+   ],
+   [
+    "net-income",
+    "$277M",
+    "$502M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "NVDA": {
+  "facts": [
+   [
+    "revenue",
+    "$115.844B",
+    "$57.006B"
+   ],
+   [
+    "eps",
+    "$2.70",
+    "$1.30"
+   ],
+   [
+    "net-income",
+    "$65.287B",
+    "$31.91B"
+   ]
+  ],
+  "period": "Q3 FY2027"
+ },
+ "ORCL": {
+  "facts": [
+   [
+    "revenue",
+    "$19.345B",
+    "$14.926B"
+   ],
+   [
+    "eps",
+    "$1.56",
+    "$1.01"
+   ],
+   [
+    "net-income",
+    "$4.679B",
+    "$2.927B"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "PANW": {
+  "facts": [
+   [
+    "revenue",
+    "$3.445B",
+    "$2.474B"
+   ],
+   [
+    "eps",
+    "$0.57",
+    "$0.47"
+   ],
+   [
+    "adjusted-eps",
+    "$1.05",
+    null
+   ],
+   [
+    "net-income",
+    "$482M",
+    "$334M"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "PLTR": {
+  "facts": [
+   [
+    "revenue",
+    "$2.313411B",
+    "$1.181092B"
+   ],
+   [
+    "eps",
+    "$0.44",
+    "$0.18"
+   ],
+   [
+    "adjusted-eps",
+    "$0.44",
+    null
+   ],
+   [
+    "net-income",
+    "$1.128012B",
+    "$475.599M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "QCOM": {
+  "facts": [
+   [
+    "revenue",
+    "$10.322B",
+    "$11.27B"
+   ],
+   [
+    "eps",
+    "$1.17",
+    "$-2.89"
+   ],
+   [
+    "net-income",
+    "$1.251B",
+    "$-3.117B"
+   ]
+  ],
+  "period": "Q4 FY2026"
+ },
+ "SKHY": {
+  "refused": "income-statement-missing"
+ },
+ "SNDK": {
+  "facts": [
+   [
+    "revenue",
+    "$11.031B",
+    "$2.308B"
+   ],
+   [
+    "eps",
+    "$52.60",
+    "$0.75"
+   ],
+   [
+    "net-income",
+    "$8.101B",
+    "$112M"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "SNOW": {
+  "facts": [
+   [
+    "revenue",
+    "$1.546793B",
+    "$1.144969B"
+   ],
+   [
+    "eps",
+    "$-0.55",
+    "$-0.89"
+   ],
+   [
+    "adjusted-eps",
+    "$0.62",
+    null
+   ],
+   [
+    "net-income",
+    "$-191.72M",
+    "$-298.017M"
+   ]
+  ],
+  "period": "Q2 FY2027"
+ },
+ "SOFI": {
+  "refused": "revenue-unchecked"
+ },
+ "STX": {
+  "facts": [
+   [
+    "revenue",
+    "$4.233B",
+    "$2.629B"
+   ],
+   [
+    "eps",
+    "$7.59",
+    "$2.43"
+   ],
+   [
+    "net-income",
+    "$1.761B",
+    "$549M"
+   ]
+  ],
+  "period": "Q1 FY2027"
+ },
+ "TSLA": {
+  "refused": "no-tables"
+ },
+ "TSM": {
+  "refused": "income-statement-missing"
+ },
+ "VRT": {
+  "facts": [
+   [
+    "revenue",
+    "$4.3128B",
+    "$2.6758B"
+   ],
+   [
+    "eps",
+    "$1.95",
+    "$1.02"
+   ],
+   [
+    "net-income",
+    "$764.5M",
+    "$398.5M"
+   ]
+  ],
+  "period": "Q3 2026"
+ },
+ "VST": {
+  "refused": "income-statement-missing"
+ }
+}

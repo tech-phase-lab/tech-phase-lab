@@ -31,7 +31,8 @@ export const indicators: { key: string; ja: string; en: string; whenJa: string; 
   { key: "retail", ja: "小売売上高", en: "Retail sales", whenJa: "毎月", whenEn: "Monthly", ready: true },
   { key: "claims", ja: "新規失業保険申請件数", en: "Jobless claims", whenJa: "毎週木曜", whenEn: "Every Thursday", ready: true },
 ];
-const defaultKinds = ["jobs", "cpi", "ppi", "pce", "fomc", "adp", "ism"];
+// Owner, Nov 29: a new device starts with all ten (scripts/research/web_push.py ECON_DEFAULT_ON); stored settings are shown as stored.
+const defaultKinds = indicators.map(k => k.key);
 const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 // Shown (and locked) until the server's own settings have been read.
 const placeholder: Preferences = { targets: true, earnings: true, news: true, newsTickers: monitored, weeklyNotebook: true, economic: true, economicKinds: defaultKinds,
@@ -180,7 +181,7 @@ export default function NotificationPageView(p: PageViewProps) {
       <p className={styles.section}>{t("市場", "MARKET")}</p>
       <ul className={styles.rows}>
         {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs reports, CPI, and other key economic data"), prefs.economic, v => p.onPrefs({ economic: v }))}
-        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday night"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
+        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday morning (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
         {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is published each week"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
       </ul>
       <p className={styles.section}>{t("リゼル", "RIZEL")}</p>
