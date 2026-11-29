@@ -3,7 +3,7 @@
 import { noBreakUnits } from "@/lib/research/no-break-units";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ResultBrief } from "@/lib/research/market-results";
-import { calendarDateKey, calendarEvents, claimsReleases, dateOnlyEvents, indicatorReleases } from "@/lib/research/calendar";
+import { calendarDateKey, calendarEvents, claimsReleases, dateOnlyEvents, indicatorReleases, type ReportedRow } from "@/lib/research/calendar";
 import { parseBackfill, type Backfill } from "@/lib/research/economic-history";
 import { publicNewsPayload, type EventResult, type OfficialUpdate } from "@/lib/research/general-news";
 import { parseArchive, withArchive } from "@/lib/research/economic-results-archive";
@@ -44,9 +44,11 @@ export function uniqueBriefs(liveBriefs: ResultBrief[], stored: ResultBrief[][])
 }
 /** The posted results the agenda leaves out (a company's call, an economic release; owner, Oct 15). The Japanese view counts only rows
  * with a checked Japanese text, as it shows them. */
-export function reportedRows(updates: OfficialUpdate[], briefs: ResultBrief[], events: EventResult[], ja: boolean) {
+export function reportedRows(updates: OfficialUpdate[], briefs: ResultBrief[], events: EventResult[], ja: boolean): ReportedRow[] {
   const economic = mergeEconomicResults(updates, briefs, events).filter(row => !ja || row.title.ja).map(row => ({ ticker: `econ:${/^[a-z]+/.exec(row.id)?.[0]}`, at: Date.parse(row.releasedAt) }));
-  return [...earningsResults(updates, briefs).filter(row => !ja || row.result.ja).map(row => ({ ticker: row.ticker, at: Date.parse(row.releasedAt) })), ...economic];
+  // Each earnings row carries the stored quarter of its result (Nov 29: a call moved to an earlier day is matched by its quarter).
+  const periodOf = (ticker: string, at: number) => briefs.find(brief => brief.kind === "earnings" && brief.ticker === ticker && Math.abs(Date.parse(brief.publishedAt) - at) <= 36 * 3_600_000)?.period ?? null;
+  return [...earningsResults(updates, briefs).filter(row => !ja || row.result.ja).map(row => { const at = Date.parse(row.releasedAt); return { ticker: row.ticker, at, period: periodOf(row.ticker, at) }; }), ...economic];
 }
 
 function ResultList({ rows, lang }: { rows: ReactNode[]; lang: "ja" | "en" }) {
@@ -58,7 +60,7 @@ function ResultList({ rows, lang }: { rows: ReactNode[]; lang: "ja" | "en" }) {
   </>;
 }
 
-export default function EconomicResultsPanel({ initial = null, lang, zone, period, kind = "all", active = true, onSettled, onReported, onMonths }: { initial?: FirstCalendar | null; lang: "ja" | "en"; zone: string; period: string; active?: boolean; kind?: "all" | "earnings" | "economic"; onSettled?: () => void; onReported?: (rows: { ticker: string; at: number }[]) => void; onMonths?: (months: string[]) => void }) {
+export default function EconomicResultsPanel({ initial = null, lang, zone, period, kind = "all", active = true, onSettled, onReported, onMonths }: { initial?: FirstCalendar | null; lang: "ja" | "en"; zone: string; period: string; active?: boolean; kind?: "all" | "earnings" | "economic"; onSettled?: () => void; onReported?: (rows: ReportedRow[]) => void; onMonths?: (months: string[]) => void }) {
   // The server's first copy (lib/research/calendar-first-paint.ts), then the feed as before.
   const [updates, setUpdates] = useState<OfficialUpdate[]>(() => initial?.news.officialUpdates ?? []);
   const [liveBriefs, setBriefs] = useState<ResultBrief[]>(() => initial?.news.resultBriefs ?? []);
