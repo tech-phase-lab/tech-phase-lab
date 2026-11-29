@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { favoriteStocksKey } from "@/lib/research/favorites";
-import { favoriteListsKey, parseFavoriteLists, type FavoriteLists } from "@/lib/research/favorite-lists";
+import { deviceFavoritesMissing, favoriteListsKey, mergeDeviceFavorites, parseFavoriteLists, type FavoriteLists } from "@/lib/research/favorite-lists";
 import { useIdentityRefresh, useIdentitySignedIn } from "../identity-provider";
 import { createFavoriteSync, favoriteDisplayDocument, type CloudFavorites, type FavoriteSyncStatus } from "@/lib/research/favorite-sync";
 import { saveWatchlistLists, useSignInHint, useWatchlistSnapshot } from "./use-watchlist-snapshot";
 const eventName = "tech-phase:favorite-lists";
+const MERGED_KEY = "tech-phase:favorite-lists-merged:v1";
 function snapshot() {
   try { return JSON.stringify([localStorage.getItem(favoriteListsKey), localStorage.getItem(favoriteStocksKey)]); }
   catch { return "[null,null]"; }
@@ -95,6 +96,17 @@ export function useFavoriteLists({ early = false }: { early?: boolean } = {}) {
   function update(change: (state: FavoriteLists) => FavoriteLists) {
     return status === "guest" ? local.update(change) : sync.current?.update(change) ?? false;
   }
+  // Signing in keeps this device's watchlist (owner, Nov 29): once the account's lists have loaded, the stocks saved on this device that the
+  // account lacks are added to them (lib/research/favorite-lists.ts mergeDeviceFavorites). The device copy itself is never cleared. The same
+  // device lists are merged once, so a stock later removed on the account is not brought back; the merge is a union, so a repeat is harmless.
+  const deviceKey = JSON.stringify([local.lists, local.names, local.alerts ?? []]);
+  useEffect(() => {
+    if (signedIn !== true || syncStatus !== "synced" || !syncedCloud || !sync.current) return;
+    if (!local.lists.some(list => list.tickers.length) || !deviceFavoritesMissing(syncedCloud.document, local)) return;
+    try { if (localStorage.getItem(MERGED_KEY) === deviceKey) return; localStorage.setItem(MERGED_KEY, deviceKey); } catch { return; }
+    sync.current.update(current => mergeDeviceFavorites(current, local));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deviceKey stands for `local`
+  }, [signedIn, syncStatus, syncedCloud, deviceKey]);
   const hint = useSignInHint();
   const snapshot = useWatchlistSnapshot();
   useEffect(() => {

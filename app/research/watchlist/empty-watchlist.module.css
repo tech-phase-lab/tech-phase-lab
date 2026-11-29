@@ -23,3 +23,6 @@
 .suggestions button:disabled { opacity:.45;cursor:default; }
 .suggestions button:focus-visible { outline:2px solid #91dfc4;outline-offset:2px; }
 .empty .note { margin-top:10px;font-size:11px;color:#58708a;align-self:flex-start;text-align:left; }
+/* 「押すと」 on a PC (1024px+, owner Nov 29). */
+.notePc { display:none; }
+@media (min-width:1024px) { .notePc { display:inline; } .notePhone { display:none; } }

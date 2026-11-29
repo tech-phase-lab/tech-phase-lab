@@ -39,3 +39,16 @@
 /* A short phone (375x667): the panel is shorter (above), so the rows' logo and type are a little smaller. */
 @media(max-height:740px){.root{margin-top:18px}.heading{margin-bottom:9px}.logo{width:28px;height:28px;border-radius:8px}.row{grid-template-columns:28px minmax(0,1fr) auto;column-gap:8px}.names b{font-size:13px}.names span{font-size:10.5px}.change{font-size:12.5px}.themes button{height:34px}}
 @media(max-width:374px){.panel{grid-template-columns:132px minmax(0,1fr)}.themes button{padding-left:14px}}
+/* 「今日の注目」 keeps twelve stocks for the PC; a phone shows the first six, as before. */
+.focusRows li:nth-child(n+7){display:none}
+/* PC (1024px+, owner's sample 03, Nov 29): the panel as wide as the search field; the theme list on the left as before, 「今日の注目」 in two
+   columns on the right, twelve stocks filling the list's height. */
+@media(min-width:1024px){
+  .root{max-width:none;--panel-h:452px}
+  .panel{grid-template-columns:240px minmax(0,1fr)}
+  .themes button{height:44px;padding-left:24px;font-size:15px}
+  .stocks{padding:0 22px 10px 22px}
+  .rows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .focusRows li:nth-child(n+7){display:block}
+  .rows li:nth-last-child(2):nth-child(odd){border-bottom:0}
+}
