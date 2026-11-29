@@ -9,6 +9,7 @@ import { hasSample, showStartButton } from "@/lib/research/pro-experience-sample
 import ProTag from "./pro-tag";
 import FeatureIcon from "./feature-icons";
 import FeatureSample from "./samples";
+import { JoinButton, JoinPanel } from "./join-panel";
 import styles from "./styles.module.css";
 
 /** The one feature still shown by video (the others have a hands-on sample); only it carries 「動画で見る」 (owner's mockup, Nov 16). */
@@ -18,12 +19,14 @@ export const VIDEO_FEATURE = "phone-alerts";
  * eight features with a 56px mini screen on the left, the name and one line, and › on the right. Gold is only inside the mini screens. */
 export function ProExperienceList() {
   const [lang, setLang] = useResearchLanguage(), ja = lang === "ja";
-  return <ResearchToolShell lang={lang} setLang={setLang} title={ja ? "PRO機能体験" : "PRO feature tour"} description="" showHeading={false} showTools={false}>
-    <div className={styles.page}>
+  // Computers (owner pack pc-3pages-1129): the left menu, the cards in two columns and the gold sign-up on the right; phones unchanged.
+  return <ResearchToolShell lang={lang} setLang={setLang} title={ja ? "PRO機能体験" : "PRO feature tour"} description="" showHeading={false} sidebarFrom1024>
+    <div className={`${styles.page} ${styles.listPage}`}>
       {/* No 「‹ メニュー」 link here (owner, Nov 16): it only went home, and a second tap on a feature page's back link landed on it. */}
       <p className={styles.eyebrow}>PRO PREVIEW</p>
       <h1 className={styles.listTitle}>{ja ? "PRO機能体験" : "PRO feature tour"}</h1>
       <p className={styles.lead}>{ja ? "PROの機能を、サンプルで実際に触って試せます。" : "Try PRO features hands-on with samples."}</p>
+      <div className={styles.listLayout}><div className={styles.listMain}>
       <ul className={styles.list}>{proFeatures.map(feature => <li key={feature.id}>
         <Link className={styles.row} href={`/research/pro-experience/${feature.id}`}>
           <span className={styles.thumb} aria-hidden="true"><FeatureIcon id={feature.id} /></span>
@@ -38,6 +41,7 @@ export function ProExperienceList() {
         <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "30-minute delay · latest 5 updates"}</span></p>
         <p className={styles.diffLine}><b className={styles.pro}>PRO</b><span>{ja ? "リアルタイム・件数の制限なし" : "Real-time · no limit on items"}</span></p>
       </div>
+      </div><JoinPanel ja={ja} /></div>
     </div>
   </ResearchToolShell>;
 }
@@ -97,10 +101,12 @@ export function ProExperienceDetail({ id }: { id: string }) {
   // The button is for people who are not PRO. It waits for the membership check, so a PRO member never sees it flash.
   const showStart = showStartButton({ settled, plan: plan ?? null, ownerAccount: owner, ownerRole });
   const before = inLanguage(feature.textBeforeImage, lang), after = inLanguage(feature.textAfterImage, lang), caption = inLanguage(feature.imageCaption, lang);
-  return <ResearchToolShell lang={lang} setLang={setLang} title={inLanguage(feature.name, lang)} description="" showHeading={false} showTools={false}>
-    <div className={styles.page}>
+  // Computers (owner pack pro-samples-pc-1129): the left menu and the real PRO page's width; the sign-up is a gold button at the right
+  // end of the top row, because the real page's own layout fills the width. Phones unchanged.
+  return <ResearchToolShell lang={lang} setLang={setLang} title={inLanguage(feature.name, lang)} description="" showHeading={false} sidebarFrom1024>
+    <div className={`${styles.page} ${styles.detailPage}`}>
       <BackToList ja={ja} />
-      <div className={styles.titleRow}><h1 className={styles.title}>{inLanguage(feature.name, lang)}</h1><ProTag tone="plain" /></div>
+      <div className={styles.titleRow}><h1 className={styles.title}>{inLanguage(feature.name, lang)}</h1><ProTag tone="plain" /><span className={styles.titleEnd}><JoinButton ja={ja} /></span></div>
       {/* A feature with a sample shows the sample, never a video: the samples read only saved files (no request for real data). */}
       {sample ? <FeatureSample feature={sample} lang={lang} /> : feature.videoUrl && <FeatureVideo feature={feature} lang={lang} />}
       {/* Owner, Nov 23: a sample needs no one-line summary under it (the tour list already has it). */}

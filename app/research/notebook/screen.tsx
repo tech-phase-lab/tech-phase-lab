@@ -1,16 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
 import { useFavoriteLists } from "../watchlist/use-favorite-lists";
 import { useResearchLanguage } from "../use-research-language";
 import ListWheel from "../watchlist/list-wheel";
-import { watchlistSlots } from "@/lib/research/favorite-lists";
+import { addFavoriteToList, watchlistSlots } from "@/lib/research/favorite-lists";
 import { WEEK_TICKER_LIMIT } from "@/lib/research/watchlist-week";
 import { weekRangeLabel } from "@/lib/research/stock-notebook";
 import StockNotebook from "./stock-notebook";
 import WeekMoves from "./week-moves";
-import EmptyNotebook from "./empty-notebook";
+import EmptyNotebook, { SundayNotice } from "./empty-notebook";
 import { notebookSources, notebookWeek } from "./notebook-data";
 import { useMemberSettled } from "../member-display-provider";
 import styles from "./screen.module.css";
@@ -25,7 +24,7 @@ const looksLikeTest = (name: string) => /同期確認|テスト|\btest\b/i.test(
 export default function NotebookScreen() {
   const [lang, setLang] = useResearchLanguage();
   const t = (a: string, b: string) => lang === "ja" ? a : b;
-  const { lists, ready } = useFavoriteLists();
+  const { lists, ready, update, editable } = useFavoriteLists();
   const [choice, setChoice] = useState(ALL);
   const [weeksBack, setWeeksBack] = useState(0);
   const [now] = useState(() => Date.now());
@@ -52,7 +51,13 @@ export default function NotebookScreen() {
   }, [ready, key, loaded]);
   const opening = !waited && (!ready || !loaded || (everything.length > 0 && !settled));
 
-  return <ResearchToolShell lang={lang} setLang={setLang} title={t("銘柄手帳", "Stock Notebook")} description="" showHeading={false}>
+  // The empty notebook's quick-add (computers): to the first list, as on the empty watchlist.
+  const firstList = watchlistSlots(lists)[0];
+  const firstLabel = firstList.name || t("マイリスト1", "My list 1");
+  const addToFirst = (ticker: string) => { update(current => addFavoriteToList(current, watchlistSlots(current.lists)[0].id, ticker)); };
+
+  // Computers (owner pack pc-3pages-1129, sections 3 and 4): the left menu from 1024px, the week row, then two columns. Phones unchanged.
+  return <ResearchToolShell lang={lang} setLang={setLang} title={t("銘柄手帳", "Stock Notebook")} description="" showHeading={false} sidebarFrom1024>
     <div className={styles.page}>
       <span className={styles.ribbon} aria-hidden="true" />
       <p className={styles.eyebrow}>STOCK NOTEBOOK</p>
@@ -69,19 +74,24 @@ export default function NotebookScreen() {
         : everything.length ? <>
           <div className={styles.controls}>
             <div className={styles.week}>
-              <button type="button" aria-label={t("前の週", "Previous week")} disabled={weeksBack >= WEEKS_BACK_LIMIT} onClick={() => setWeeksBack(value => value + 1)}>‹</button>
+              <button type="button" aria-label={t("前の週", "Previous week")} disabled={weeksBack >= WEEKS_BACK_LIMIT} onClick={() => setWeeksBack(value => value + 1)}>‹<span className={styles.weekWord} aria-hidden="true">{t("前の週", "Previous week")}</span></button>
               <time>{range}</time>
-              <button type="button" aria-label={t("次の週", "Next week")} disabled={weeksBack === 0} onClick={() => setWeeksBack(value => Math.max(0, value - 1))}>›</button>
+              <button type="button" aria-label={t("次の週", "Next week")} disabled={weeksBack === 0} onClick={() => setWeeksBack(value => Math.max(0, value - 1))}><span className={styles.weekWord} aria-hidden="true">{t("次の週", "Next week")}</span>›</button>
             </div>
             {wheel.length > 0 && <ListWheel triggerClass={styles.listButton} items={wheel} value={selected ? selected.id : filled.length > 1 ? ALL : filled[0].id}
               title={t("リストを選ぶ", "Choose a list")} doneLabel={t("決定", "Done")} stocksLabel={count => t(`${count}銘柄`, `${count}`)} onChange={id => setChoice(id)} />}
           </div>
-          {everything.length > WEEK_TICKER_LIMIT && !selected && <p className={styles.cap}>{t(`登録が多いため、先頭の${WEEK_TICKER_LIMIT}銘柄を集計しています。リストを選ぶと、そのリストの分を集計します。`, `Showing the first ${WEEK_TICKER_LIMIT} stocks. Pick a list to see that list.`)}</p>}
-          {weeksBack === 0 ? <WeekMoves key={tickers.join(",")} tickers={tickers} lang={lang} /> : <p className={styles.cap}>{t("値動きは、今週の分だけ表示します。", "Price moves are shown for this week only.")}</p>}
-          <StockNotebook key={`${tickers.join(",")}:${weeksBack}`} tickers={tickers} lang={lang} weeksBack={weeksBack} />
+          <div className={styles.columns}>
+            <div className={styles.side}>
+              {everything.length > WEEK_TICKER_LIMIT && !selected && <p className={styles.cap}>{t(`登録が多いため、先頭の${WEEK_TICKER_LIMIT}銘柄を集計しています。リストを選ぶと、そのリストの分を集計します。`, `Showing the first ${WEEK_TICKER_LIMIT} stocks. Pick a list to see that list.`)}</p>}
+              {weeksBack === 0 ? <WeekMoves key={tickers.join(",")} tickers={tickers} lang={lang} /> : <p className={styles.cap}>{t("値動きは、今週の分だけ表示します。", "Price moves are shown for this week only.")}</p>}
+              <SundayNotice lang={lang} variant="side" />
+            </div>
+            <div className={styles.entries}><StockNotebook key={`${tickers.join(",")}:${weeksBack}`} tickers={tickers} lang={lang} weeksBack={weeksBack} /></div>
+          </div>
         </>
-        : <EmptyNotebook lang={lang} range={range} />}
-      {ready && <p className={styles.notice}><span aria-hidden="true">🔔</span><span>{lang === "ja" ? <>日曜日の夜に、今週のまとめを<br />スマホへ通知することができます</> : <>Get a phone notice on Sunday night<br />when this week&apos;s recap is ready</>}</span><Link href="/research/notifications">{t("設定へ ›", "Settings ›")}</Link></p>}
+        : <EmptyNotebook lang={lang} range={range} listLabel={firstLabel} disabled={!editable} onAdd={addToFirst} />}
+      {ready && <SundayNotice lang={lang} variant="page" />}
       </div>
     </div>
   </ResearchToolShell>;

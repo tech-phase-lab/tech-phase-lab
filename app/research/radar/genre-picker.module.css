@@ -30,3 +30,15 @@
 .check { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #5de0b0; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+/* Computers, 1024px and wider (owner pack pc-3pages-1129): one row of chips; phones keep the wheel above. */
+.chips { display: none; }
+@media (min-width: 1024px) {
+  .card { display: none; }
+  .chips { display: flex; gap: 8px; margin: 0 0 18px; padding: 2px 2px 4px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; padding: 7px 16px; border: 1px solid #263345; border-radius: 999px; background: transparent; color: #aab6c4; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+  .chips button:hover { border-color: #3a4c62; color: #e8eef5; }
+  .chips .chipOn, .chips .chipOn:hover { border-color: #5de0b0; background: rgba(93, 224, 176, .1); color: #8ff0c8; }
+  .chips button:focus-visible { outline: 2px solid #91dfc4; outline-offset: 2px; }
+}

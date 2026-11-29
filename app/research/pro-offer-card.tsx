@@ -24,7 +24,7 @@ export function offerPrice(currency: OfferCurrency, period: OfferPeriod, ja: boo
 
 const KEY = "tech-phase:pro-offer:v1";
 /** The last choice on this device, so the introduction card and the account card open on the same selection. */
-function remembered(): { currency?: OfferCurrency; period?: OfferPeriod } {
+export function remembered(): { currency?: OfferCurrency; period?: OfferPeriod } {
   try {
     const value = JSON.parse(sessionStorage.getItem(KEY) ?? "{}");
     return { currency: value.currency === "JPY" || value.currency === "USD" ? value.currency : undefined, period: value.period === "month" || value.period === "year" ? value.period : undefined };
