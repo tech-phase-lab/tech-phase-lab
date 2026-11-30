@@ -1204,9 +1204,21 @@ class AutomaticMonitor:
                 log_publication_failure("deep-analysis-unavailable", exc)
             self.stop_event.wait(10)
 
-    def deep_analyses(self):
+    def deep_analyses(self, query=None):
+        """The PRO deep analyses (the site's server checks membership). Optional `kind`, `subject` (a ticker) and `limit` (1-30)
+        narrow the answer; anything else is refused with ValueError."""
+        query = query or {}
+        kind = (query.get("kind") or [None])[0]
+        subject = (query.get("subject") or [None])[0]
+        limit = (query.get("limit") or ["30"])[0]
+        if kind is not None and kind not in deep_analysis.MEMBER_KINDS:
+            raise ValueError("invalid-kind")
+        if subject is not None and not re.fullmatch(r"[A-Z]{1,5}(?:[.-][A-Z]{1,2})?", subject):
+            raise ValueError("invalid-subject")
+        if not re.fullmatch(r"[1-9][0-9]?", limit or "") or int(limit) > 30:
+            raise ValueError("invalid-limit")
         with deep_analysis.connect(self.db_path) as db:
-            return {"ok": True, "items": deep_analysis.member_view(db)}
+            return {"ok": True, "items": deep_analysis.member_view(db, limit=int(limit), kind=kind, subject=subject)}
 
     def wake_publication_workers(self):
         # Notifications are local hints, not publication approval. Every worker
@@ -4554,7 +4566,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.send_json(503, {"ok": False, "error": "earnings-results-unavailable"})
             return
-        if path not in {"/snapshot", "/live", "/price-targets", "/news", "/posts", "/company-wire"}:
+        # Production audit, Nov 30: "/deep-analyses" was missing from this list since the endpoint was added (Oct 11), so every request
+        # was answered 404 before reaching its handler below and PRO members never saw 決算の深掘り分析.
+        if path not in {"/snapshot", "/live", "/price-targets", "/news", "/posts", "/company-wire", "/deep-analyses"}:
             self.send_json(404, {"ok": False, "error": "not-found"})
             return
         if not self.authorized():
@@ -4586,7 +4600,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not os.environ.get("RESEARCH_API_TOKEN", "").strip():
                     self.send_json(401, {"ok": False, "error": "unauthorized"})
                     return
-                self.send_json(200, self.app.deep_analyses())
+                try:
+                    answer = self.app.deep_analyses(parse_qs(parsed.query))
+                except ValueError as exc:
+                    self.send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self.send_json(200, answer)
                 return
             if path == "/snapshot":
                 self.send_json(200, self.app.public_snapshot())
