@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  ALL_TECH, ALL_TECH_GROUPS, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
+  ALL_TECH, ALL_TECH_GROUPS, ALL_TECH_LABEL, HEAT_MIN_FONT, HEAT_TICKER_ONLY, SHARE_CARD_TITLE, ABOVE_CARD, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
   SHARE_CHART_AGE_MS, SHARE_PER_RUN, SHARE_QR_URL, SHARE_TABS, SHARE_TAB_KEY, SHARE_TAB_LABEL, closedSince, extraQuoteSymbols, frameHeights, heatChangeText,
   heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, isShareTab, lastRegularClose, placeHeat, readRememberedTab, rememberTab, shareBoardCreditsPerMinute,
   shareBoardDue, sharePercent, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
@@ -46,8 +46,40 @@ test("three cards with the pack's names, and their small tabs", () => {
   assert.deepEqual(BOARD_SETS, ["major", "semis", "ai"]);
   const screen = read("app/research/share-board/screen.tsx");
   for (const text of ["主要", "半導体", "AIインフラ"]) assert.match(read("lib/research/share-board.ts"), new RegExp(`ja: "${text}"`));
-  for (const text of ["上昇率", "下落率", "出来高", "画像で保存", "Save image", "米国株の変化を、", "See where US stocks are heading.", "提供：Twelve Data"]) assert.ok(screen.includes(text), text);
+  for (const text of ["上昇率", "下落率", "出来高", "画像で保存", "Save image", "米国株の変化を、先読みする。", "See where US stocks are heading.", "提供：Twelve Data"]) assert.ok(screen.includes(text), text);
   assert.doesNotMatch(screen, /watermark/, "no watermark (2-1201 §4)");
+  assert.deepEqual(ALL_TECH_LABEL, { ja: "主要", en: "Major" }, "the heatmap's first tab is 主要 (3-1201 §2)");
+});
+test("titles (3-1201 §1): the small English heading over the title, English in the title's place in the English view", () => {
+  assert.deepEqual(SHARE_CARD_TITLE, {
+    board: { eyebrow: "MARKET BOARD", ja: "株価ボード", en: "Market Board" },
+    heatmap: { eyebrow: "HEATMAP", ja: "ヒートマップ", en: "Heatmap" },
+    leveraged: { eyebrow: "LEVERAGED ETF", ja: "レバレッジETF", en: "Leveraged ETFs" },
+  });
+  const screen = read("app/research/share-board/screen.tsx");
+  for (const old of ["ハイテク株ヒートマップ", "今日の米国株", "レバETF ${", "Tech stock heatmap", "Today's US stocks"]) assert.ok(!screen.includes(old), old);
+});
+test("the cards' own tabs are outside the card in a sideways-scrolling row; the card shows one chip with the selected tab (3-1201 §2)", () => {
+  const screen = read("app/research/share-board/screen.tsx");
+  const card = screen.slice(screen.indexOf("function Card("), screen.indexOf("function Stamp("));
+  assert.doesNotMatch(card, /SubTabs|role="tablist"/, "no tabs inside the card");
+  assert.match(card, /<span className=\{styles\.chip\}>\{chip\}<\/span>/);
+  assert.match(screen, /<div className=\{styles\.subBar\}>\{sub\}<\/div>\n      <main className=\{styles\.stage\}>/, "the row sits between the top row and the card");
+  const css = read("app/research/share-board/share-board.module.css");
+  assert.match(css, /\.sub \{[^}]*overflow-x:auto/);
+  assert.match(css, /\.chip \{[^}]*border:1px solid #2b8e6c;[^}]*border-radius:999px/);
+  assert.equal(ABOVE_CARD, 46 + 38 + 8);
+});
+test("text in the card (3-1201 §3, §5): no spacing added to tickers and figures, true glyph widths, the catchphrase on one line", () => {
+  const css = read("app/research/share-board/share-board.module.css");
+  assert.match(css, /\.card \{[^}]*text-rendering:geometricPrecision/, "no hinted whole-pixel advances");
+  assert.match(css, /\.squareText b \{[^}]*letter-spacing:0; font-variant-numeric:tabular-nums/);
+  assert.match(css, /\.squareText small \{[^}]*letter-spacing:0;[^}]*tabular-nums/);
+  assert.match(css, /\.levName b \{[^}]*letter-spacing:0; font-variant-numeric:tabular-nums/);
+  assert.match(css, /\.tileName b \{[^}]*letter-spacing:0; font-variant-numeric:tabular-nums/);
+  assert.doesNotMatch(css, /letter-spacing:\.01em/);
+  assert.match(css, /\.tagline \{[^}]*white-space:nowrap/);
+  assert.doesNotMatch(read("app/research/share-board/screen.tsx"), /<wbr/);
 });
 
 // ---- ticker lists ----
@@ -58,7 +90,7 @@ test("株価ボード: Tech Phase's own twelve per tab, in the pack's order", ()
   assert.equal(BOARD_SYMBOLS.length, 32);
   for (const id of ["USD/JPY", "BTC/USD", "XAU/USD"]) assert.ok(BOARD_SNAPSHOT_QUOTES.includes(id), `${id}: the マーケット page's own symbol`);
 });
-test("ヒートマップ: ハイテク全体's three groups, and テーマランキング's own high-tech themes", () => {
+test("ヒートマップ: 主要's three groups, and テーマランキング's own high-tech themes", () => {
   assert.deepEqual(ALL_TECH_GROUPS.map(g => [g.ja, g.tickers]), [
     ["半導体", ["NVDA", "AVGO", "TSM", "AMD", "MU", "ASML", "ARM", "MRVL"]],
     ["ビッグテック・ソフト", ["MSFT", "GOOGL", "META", "PLTR"]],
@@ -110,12 +142,13 @@ test("squarified treemap: proportional to market cap, no gap, no overlap, nothin
   assert.deepEqual(squarify([], () => 1, box), []);
   assert.ok(MIN_SHARE > 0 && MIN_SHARE < 0.1);
 });
-test("every square on the card can show its ticker and change (none is left blank), and the frames fill the height", () => {
+test("frames: squarified by market cap with no gap, and the frames fill the height", () => {
   const cells = Object.fromEntries(Object.entries({ MSFT: 3.7e12, GOOGL: 3.5e12, META: 1.6e12, PLTR: 4.2e11, ANET: 1.65e11, NBIS: 2.5e10, COHR: 2.8e10, SNDK: 3.4e10, LITE: 2.0e10, CRDO: 2.8e10 }).map(([t, cap]) => [t, { percentChange: 1.2, cap }]));
   for (const [tickers, body] of [[["MSFT", "GOOGL", "META", "PLTR"], { x: 3, y: 16, w: 318, h: 62 }], [["ANET", "NBIS", "COHR", "SNDK", "LITE", "CRDO"], { x: 3, y: 16, w: 318, h: 92 }]]) {
-    const placed = placeHeat(tickers, cells, body, t => heatChangeText(cells[t].percentChange));
+    const placed = placeHeat(tickers, cells, body);
     assertTiles(placed, body);
-    for (const cell of placed) assert.notEqual(heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, 5).mode, "none", cell.item);
+    const msft = placed.find(c => c.item === "MSFT"), meta = placed.find(c => c.item === "META");
+    if (msft && meta) assert.ok(near(msft.w * msft.h / (meta.w * meta.h), 3.7 / 1.6, 1e-6), "market-cap proportions kept");
   }
   const heights = frameHeights(ALL_TECH_GROUPS, 300);
   assert.equal(heights.reduce((a, b) => a + b, 0), 300);
@@ -124,13 +157,30 @@ test("every square on the card can show its ticker and change (none is left blan
 test("square layouts: logo above in a large square, logo left in a wide low one, text only when small, sizes that fit", () => {
   assert.equal(heatLayout(180, 180, "NVDA").mode, "stack");
   assert.equal(heatLayout(220, 60, "GOOGL").mode, "row");
-  assert.equal(heatLayout(40, 34, "ASML").mode, "text");
+  assert.equal(heatLayout(60, 60, "ASML").mode, "text");
   const big = heatLayout(200, 200, "NVDA"), mid = heatLayout(110, 110, "NVDA");
   assert.ok(big.logo > mid.logo && big.ticker > mid.ticker, "a larger square has a larger logo and text");
   for (const [w, h] of [[30, 30], [60, 25], [100, 100], [250, 80]]) {
     const l = heatLayout(w, h, "GOOGL", 6);
     if (l.mode === "none") continue;
     assert.ok(l.ticker * 0.72 * 5 <= w - 2 * l.pad + 0.5, `GOOGL fits ${w}×${h}`);
+  }
+});
+test("small squares (3-1201 §4): ticker only under 44px on the short side, colour only when the ticker cannot fit, never under 10px", () => {
+  assert.equal(HEAT_TICKER_ONLY, 44);
+  assert.ok(HEAT_MIN_FONT * 344 / 368 >= 10, "at least 10px on a 360-wide phone");
+  assert.ok(HEAT_MIN_FONT * 1080 / 368 >= 28, "at least 28px in the saved image");
+  const narrow = heatLayout(60, 40, "MU", 5);
+  assert.equal(narrow.mode, "ticker");
+  assert.equal(narrow.change, 0);
+  assert.equal(heatLayout(43, 120, "NBIS", 5).mode, "ticker");
+  assert.equal(heatLayout(20, 20, "GOOGL", 5).mode, "none", "colour only");
+  for (let w = 8; w <= 260; w += 6) for (let h = 8; h <= 200; h += 6) {
+    const l = heatLayout(w, h, "GOOGL", 6);
+    if (l.mode === "none") continue;
+    assert.ok(l.ticker >= HEAT_MIN_FONT, `ticker ${l.ticker} in ${w}×${h}`);
+    if (l.mode !== "ticker") assert.ok(l.change >= HEAT_MIN_FONT, `change ${l.change} in ${w}×${h}`);
+    if (Math.min(w, h) < 44) assert.equal(l.mode, "ticker", `${w}×${h}`);
   }
 });
 
@@ -219,7 +269,7 @@ test("画像で保存: a 1080px PNG of the card only, shared when the browser ca
   assert.doesNotMatch(paint, /foreignObject"?\)|fetch\(/, "no outside renderer, no upload");
   const screen = read("app/research/share-board/screen.tsx");
   assert.match(screen, /paintCard\(card\.current\)/);
-  assert.match(screen, /<section ref=\{cardRef\} className=\{styles\.card\}>/, "the card element itself, not the tab row");
+  assert.match(screen, /<section ref=\{cardRef\} className=\{styles\.card\} data-card=\{tab\}>/, "the card element itself, not the tab row");
 });
 
 // ---- the minute job ----

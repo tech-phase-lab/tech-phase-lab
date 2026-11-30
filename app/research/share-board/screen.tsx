@@ -7,7 +7,7 @@ import { useMinute } from "../price/use-minute";
 import { startPolling } from "../price/polling";
 import { sortLeveraged, type LeveragedRow, type LeveragedSort, LEVERAGED_SORTS } from "@/lib/research/leveraged-etfs";
 import {
-  ALL_TECH, ALL_TECH_LABEL, BOARD_SETS, BOARD_SET_LABEL, BOARD_TICKERS, HEAT_LEGEND, HEAT_THEMES, LEVERAGED_TOP, SHARE_TABS, SHARE_TAB_LABEL,
+  ALL_TECH, ALL_TECH_LABEL, BOARD_SETS, BOARD_SET_LABEL, BOARD_TICKERS, HEAT_LEGEND, HEAT_THEMES, LEVERAGED_TOP, SHARE_CARD_TITLE, SHARE_TABS, SHARE_TAB_LABEL,
   SHARE_QR_URL, barShare, frameHeights, heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, heatChangeText, placeHeat, HEAT_CELL_GAP, readRememberedTab, rememberTab,
   sharePercent, sharePrice, shareVolume, stampParts, tileLabel, tileName,
   type BoardSet, type BoardTile, type HeatCell, type ShareTab,
@@ -21,12 +21,15 @@ const EVERY_MS = 60_000;
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 const noSubscription = () => () => {};
 const tone = (value: number | null | undefined) => typeof value !== "number" || value === 0 ? styles.flat : value > 0 ? styles.up : styles.down;
+const SORT_LABEL: Record<LeveragedSort, { ja: string; en: string }> = { gainers: { ja: "上昇率", en: "Gainers" }, losers: { ja: "下落率", en: "Losers" }, volume: { ja: "出来高", en: "Volume" } };
+const heatTabLabel = (item: string, ja: boolean) => item === ALL_TECH ? ALL_TECH_LABEL[ja ? "ja" : "en"] : (HEAT_THEMES.find(theme => theme.id === item)?.[ja ? "ja" : "en"] ?? item);
 
 /** The Tech Phase mark (the same drawing as the launch screen). */
 const Mark = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 104 104" fill="currentColor" aria-hidden="true"><path d="M2 32 72 2v28L2 60Z" /><path d="m27 56 19-8v50l-19-9Z" /><path d="m72 30 30 17v34l-49 21V65l19-9Z" /></svg>;
 
-/** シェアボード (owner pack share-board-1201): no site header and no bottom menu; one line on top (× and the three tabs), then one card that fits a
- * phone screen with it, so one screenshot holds the whole card with the Tech Phase mark and techphase.app. The last card opened is remembered. */
+/** シェアボード (owner packs share-board-1201, -2-1201 and -3-1201): no site header, bottom menu or left menu. On top the three cards' tabs and
+ * 画像で保存, under them the selected card's own tabs (a row that scrolls sideways), then one card; the card shows the selected tab as one chip
+ * beside its title, and only the card goes into the saved image. The last card opened is remembered. */
 export default function ShareBoardScreen({ initial }: { initial: ShareBoardData | null }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
@@ -35,6 +38,9 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
   const remembered = useSyncExternalStore(noSubscription, () => readRememberedTab(storage()), () => null);
   const [picked, setTab] = useState<ShareTab | null>(null);
   const tab = picked ?? remembered;
+  const [boardSet, setBoardSet] = useState<BoardSet>("major");
+  const [heatTab, setHeatTab] = useState<string>(ALL_TECH);
+  const [sort, setSort] = useState<LeveragedSort>("gainers");
   const [data, setData] = useState<ShareBoardData | null>(initial);
   useEffect(() => startPolling(async () => {
     try {
@@ -55,7 +61,11 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
     catch { /* nothing to show: the card stays as it is and the button can be pressed again */ }
     finally { setSaving(false); }
   };
-  const cardProps = { ja, data, cardRef: card };
+  const l = ja ? "ja" : "en";
+  const sub = tab === "board" ? <SubTabs items={BOARD_SETS} value={boardSet} label={item => BOARD_SET_LABEL[item][l]} onPick={setBoardSet} ja={ja} />
+    : tab === "heatmap" ? <SubTabs items={[ALL_TECH, ...HEAT_THEMES.map(theme => theme.id)]} value={heatTab} label={item => heatTabLabel(item, ja)} onPick={setHeatTab} ja={ja} />
+    : tab === "leveraged" ? <SubTabs items={LEVERAGED_SORTS} value={sort} label={item => SORT_LABEL[item][l]} onPick={setSort} ja={ja} />
+    : null;
   return <div className={styles.page} lang={lang}>
     <div className={styles.fit}><div className={styles.scaled}>
       <div className={styles.top}>
@@ -67,10 +77,11 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>{ja ? "画像で保存" : "Save image"}
         </button>
       </div>
+      <div className={styles.subBar}>{sub}</div>
       <main className={styles.stage}>
-        {tab === "board" ? <BoardCard {...cardProps} />
-          : tab === "heatmap" ? <HeatmapCard {...cardProps} />
-          : tab === "leveraged" ? <LeveragedCard {...cardProps} />
+        {tab === "board" ? <BoardCard ja={ja} data={data} cardRef={card} set={boardSet} />
+          : tab === "heatmap" ? <HeatmapCard ja={ja} data={data} cardRef={card} tab={heatTab} />
+          : tab === "leveraged" ? <LeveragedCard ja={ja} data={data} cardRef={card} sort={sort} />
           : <section className={styles.card} aria-busy="true" />}
       </main>
     </div></div>
@@ -78,25 +89,36 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
 }
 type CardProps = { ja: boolean; data: ShareBoardData | null; cardRef: RefObject<HTMLElement | null> };
 
-/** The frame every card shares (owner pack share-board-1201 §2 as corrected by share-board-2-1201 §4): the mark and TECH PHASE / RESEARCH on
- * the left, a QR code to techphase.app on the right, the small English heading and the title, the content, and the techphase.app band. */
-function Card({ ja, cardRef, eyebrow, title, tabs, children }: { ja: boolean; cardRef: RefObject<HTMLElement | null>; eyebrow: string; title: ReactNode; tabs?: ReactNode; children: ReactNode }) {
-  return <section ref={cardRef} className={styles.card}>
+/** The selected card's own tabs, outside the card (share-board-3-1201 §2): one row that scrolls sideways. */
+function SubTabs<T extends string>({ items, value, label, onPick, ja }: { items: readonly T[]; value: T; label: (item: T) => string; onPick: (item: T) => void; ja: boolean }) {
+  return <div className={styles.sub} role="tablist" aria-label={ja ? "表示する内容" : "What to show"}>
+    {items.map(item => <button key={item} type="button" role="tab" aria-selected={value === item} onClick={() => onPick(item)}>{label(item)}</button>)}
+  </div>;
+}
+
+/** The frame every card shares (share-board-1201 §2, corrected by -2-1201 §4 and -3-1201 §1–2): the mark and TECH PHASE / RESEARCH on the
+ * left, a QR code to techphase.app on the right, the small English heading, the title with the selected tab as one chip, the content, and the
+ * techphase.app band (the catchphrase on one line). */
+function Card({ ja, cardRef, tab, chip, end, children }: { ja: boolean; cardRef: RefObject<HTMLElement | null>; tab: ShareTab; chip: string; end?: ReactNode; children: ReactNode }) {
+  const title = SHARE_CARD_TITLE[tab];
+  return <section ref={cardRef} className={styles.card} data-card={tab}>
     <header className={styles.head}>
       <span className={styles.brand}><span className={styles.brandMark}><Mark /></span><span><b>TECH PHASE</b><small>RESEARCH</small></span></span>
       <span className={styles.qr}><ShareQr value={SHARE_QR_URL} label="techphase.app" /></span>
     </header>
-    <p className={styles.eyebrow}>{eyebrow}</p>
-    <h1 className={styles.title}>{title}</h1>
-    {tabs}
+    <p className={styles.eyebrow}>{title.eyebrow}</p>
+    <div className={styles.titleRow}>
+      <h1 className={styles.title}>{ja ? title.ja : title.en}<span className={styles.chip}>{chip}</span></h1>
+      {end}
+    </div>
     <div className={styles.body}>{children}</div>
     <footer className={styles.foot}>
-      <b>techphase.app</b><span className={styles.tagline}>{ja ? <>米国株の変化を、<wbr />先読みする。</> : "See where US stocks are heading."}</span>
+      <b>techphase.app</b><span className={styles.tagline}>{ja ? "米国株の変化を、先読みする。" : "See where US stocks are heading."}</span>
       <small>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</small>
     </footer>
   </section>;
 }
-/** 「11/30(月) 引け・12/1 06:00 JST」 at the right end of the row under the title. */
+/** 「11/30(月) 引け・12/1 06:00 JST」: the U.S. state and the time in Japan, small, at the right end of a row in the card. */
 function Stamp({ ja }: { ja: boolean }) {
   const now = useMinute();
   const [state, clock] = now !== null ? stampParts(now, ja) : ["", ""];
@@ -104,18 +126,9 @@ function Stamp({ ja }: { ja: boolean }) {
   return <span className={styles.stamp}><span>{state}</span><span>{clock}</span></span>;
 }
 
-function SubTabs<T extends string>({ items, value, label, onPick, scroll = false, end }: { items: readonly T[]; value: T; label: (item: T) => string; onPick: (item: T) => void; scroll?: boolean; end?: ReactNode }) {
-  const list = <div className={scroll ? `${styles.sub} ${styles.subScroll}` : styles.sub} role="tablist">
-    {items.map(item => <button key={item} type="button" role="tab" aria-selected={value === item} onClick={() => onPick(item)}>{label(item)}</button>)}
-  </div>;
-  return end ? <div className={styles.subRow}>{list}{end}</div> : list;
-}
-
 // ---- A 株価ボード ----
-function BoardCard({ ja, data, cardRef }: CardProps) {
-  const [set, setSet] = useState<BoardSet>("major");
-  return <Card ja={ja} cardRef={cardRef} eyebrow="MARKET BOARD" title={ja ? "今日の米国株" : "Today's US stocks"}
-    tabs={<SubTabs items={BOARD_SETS} value={set} label={item => BOARD_SET_LABEL[item][ja ? "ja" : "en"]} onPick={setSet} end={<Stamp ja={ja} />} />}>
+function BoardCard({ ja, data, cardRef, set }: CardProps & { set: BoardSet }) {
+  return <Card ja={ja} cardRef={cardRef} tab="board" chip={BOARD_SET_LABEL[set][ja ? "ja" : "en"]} end={<Stamp ja={ja} />}>
     <div className={styles.grid}>{BOARD_TICKERS[set].map(id => <Tile key={id} id={id} ja={ja} tile={data?.tiles[id]} />)}</div>
   </Card>;
 }
@@ -171,17 +184,14 @@ function useBoxSize<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 const FRAME_GAP = 6, FRAME_LABEL = 16, FRAME_PAD = 3, CELL_GAP = HEAT_CELL_GAP / 2;
-function HeatmapCard({ ja, data, cardRef }: CardProps) {
-  const [tab, setTab] = useState<string>(ALL_TECH);
+function HeatmapCard({ ja, data, cardRef, tab }: CardProps & { tab: string }) {
   const groups = heatGroupsOf(tab);
   const cells = data?.heat ?? {};
   const summary = heatSummary(groups.flatMap(group => group.tickers), cells);
   const [ref, size] = useBoxSize<HTMLDivElement>();
   const heights = size ? frameHeights(groups, size.h - FRAME_GAP * (groups.length - 1)) : [];
   let offset = 0;
-  return <Card ja={ja} cardRef={cardRef} eyebrow="HEATMAP" title={ja ? "ハイテク株ヒートマップ" : "Tech stock heatmap"}
-    tabs={<SubTabs scroll items={[ALL_TECH, ...HEAT_THEMES.map(theme => theme.id)]} value={tab} onPick={setTab}
-      label={item => item === ALL_TECH ? ALL_TECH_LABEL[ja ? "ja" : "en"] : (HEAT_THEMES.find(theme => theme.id === item)?.[ja ? "ja" : "en"] ?? item)} />}>
+  return <Card ja={ja} cardRef={cardRef} tab="heatmap" chip={heatTabLabel(tab, ja)}>
     <p className={styles.summary}>
       <span>{ja ? "上昇" : "Up"}</span><b className={styles.up}>{summary.up}</b>
       <span>{ja ? "下落" : "Down"}</span><b className={styles.down}>{summary.down}</b>
@@ -193,7 +203,7 @@ function HeatmapCard({ ja, data, cardRef }: CardProps) {
         const h = heights[i], top = offset;
         offset += h + FRAME_GAP;
         const body = { x: FRAME_PAD, y: FRAME_LABEL, w: size.w - FRAME_PAD * 2, h: Math.max(0, h - FRAME_LABEL - FRAME_PAD) };
-        const placed = placeHeat(group.tickers, cells, body, ticker => heatChangeText(cells[ticker]?.percentChange));
+        const placed = placeHeat(group.tickers, cells, body);
         return <div key={group.id} className={styles.frame} style={{ top, height: h }} data-group={group.id}>
           <span className={styles.frameLabel}>{group[ja ? "ja" : "en"]}</span>
           {placed.map(cell => <HeatSquare key={cell.item} ticker={cell.item} cell={cells[cell.item]} rect={cell} />)}
@@ -211,7 +221,7 @@ function HeatSquare({ ticker, cell, rect }: { ticker: string; cell: HeatCell | u
   return <div className={`${styles.square} ${styles[layout.mode]}`} data-ticker={ticker} data-layout={layout.mode}
     style={{ left: rect.x + CELL_GAP, top: rect.y + CELL_GAP, width: w, height: h, padding: layout.pad, background: heatColor(change) }}>
     {(layout.mode === "stack" || layout.mode === "row") && <Logo ticker={ticker} size={layout.logo} />}
-    {layout.mode !== "none" && <span className={styles.squareText}><b style={{ fontSize: layout.ticker }}>{ticker}</b><small style={{ fontSize: layout.change }}>{text}</small></span>}
+    {layout.mode !== "none" && <span className={styles.squareText}><b style={{ fontSize: layout.ticker }}>{ticker}</b>{layout.mode !== "ticker" && <small style={{ fontSize: layout.change }}>{text}</small>}</span>}
   </div>;
 }
 /** The company's logo in a white disc, fitted inside with a margin (object-fit: contain); no logo (TSM, LITE) or a failed image: the ticker's
@@ -223,19 +233,16 @@ function Logo({ ticker, size }: { ticker: string; size: number }) {
     {"src" in logo && !failed
       // eslint-disable-next-line @next/next/no-img-element
       ? <img src={logo.src} alt="" onError={() => setFailed(true)} />
-      : <span style={{ fontSize: Math.max(7, size * 0.4) }}>{ticker.slice(0, 2)}</span>}
+      : <span style={{ fontSize: Math.max(10, size * 0.4) }}>{ticker.slice(0, 2)}</span>}
   </span>;
 }
 
-// ---- C レバETF ----
-const SORT_LABEL: Record<LeveragedSort, { ja: string; en: string }> = { gainers: { ja: "上昇率", en: "Gainers" }, losers: { ja: "下落率", en: "Losers" }, volume: { ja: "出来高", en: "Volume" } };
-function LeveragedCard({ ja, data, cardRef }: CardProps) {
-  const [sort, setSort] = useState<LeveragedSort>("gainers");
+// ---- C レバレッジETF ----
+function LeveragedCard({ ja, data, cardRef, sort }: CardProps & { sort: LeveragedSort }) {
   const rows = sortLeveraged(data?.leveraged ?? [], sort).slice(0, LEVERAGED_TOP);
   const valueOf = (row: LeveragedRow) => sort === "volume" ? row.volume : row.percentChange;
   const max = Math.max(0, ...rows.map(row => Math.abs(valueOf(row) ?? 0)));
-  return <Card ja={ja} cardRef={cardRef} eyebrow="LEVERAGED ETF" title={ja ? `レバETF ${SORT_LABEL[sort].ja}` : `Leveraged ETF ${SORT_LABEL[sort].en}`}
-    tabs={<SubTabs items={LEVERAGED_SORTS} value={sort} label={item => SORT_LABEL[item][ja ? "ja" : "en"]} onPick={setSort} end={<Stamp ja={ja} />} />}>
+  return <Card ja={ja} cardRef={cardRef} tab="leveraged" chip={SORT_LABEL[sort][ja ? "ja" : "en"]} end={<Stamp ja={ja} />}>
     <ol className={styles.levList}>{rows.map((row, i) => {
       const value = valueOf(row);
       const color = sort === "volume" ? styles.mint : tone(row.percentChange);

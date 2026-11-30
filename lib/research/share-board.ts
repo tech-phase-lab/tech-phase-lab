@@ -16,6 +16,12 @@ export const isShareTab = (value: unknown): value is ShareTab => typeof value ==
 export const SHARE_TAB_LABEL: Record<ShareTab, { ja: string; en: string }> = {
   board: { ja: "株価ボード", en: "Board" }, heatmap: { ja: "ヒートマップ", en: "Heatmap" }, leveraged: { ja: "レバETF", en: "Leveraged ETFs" },
 };
+/** Each card's small English heading and title (share-board-3-1201 §1); the English view shows English in the title's place too. */
+export const SHARE_CARD_TITLE: Record<ShareTab, { eyebrow: string; ja: string; en: string }> = {
+  board: { eyebrow: "MARKET BOARD", ja: "株価ボード", en: "Market Board" },
+  heatmap: { eyebrow: "HEATMAP", ja: "ヒートマップ", en: "Heatmap" },
+  leveraged: { eyebrow: "LEVERAGED ETF", ja: "レバレッジETF", en: "Leveraged ETFs" },
+};
 /** The last card opened is remembered on the device (owner pack §1). */
 export const SHARE_TAB_KEY = "tech-phase:share-board:tab:v1";
 export function readRememberedTab(storage: Pick<Storage, "getItem"> | null): ShareTab {
@@ -91,7 +97,8 @@ export const ALL_TECH_GROUPS: readonly HeatGroup[] = [
   { id: "ai", ja: "AIインフラ・光通信・メモリ", en: "AI Infra, Optical & Memory", tickers: ["ANET", "NBIS", "COHR", "SNDK", "LITE", "CRDO"] },
 ];
 export const ALL_TECH = "all";
-export const ALL_TECH_LABEL = { ja: "ハイテク全体", en: "All Tech" };
+/** The heatmap's first tab (share-board-3-1201 §2: 「ハイテク全体」 is now 「主要」). */
+export const ALL_TECH_LABEL = { ja: "主要", en: "Major" };
 /** The other tabs: テーマランキング's own themes (lib/research/theme-definitions.ts, the high-tech genre this card is about), one frame each. */
 export const HEAT_THEMES: readonly HeatGroup[] = THEMES.filter(theme => theme.group === "tech").map(theme => ({ id: theme.id, ja: theme.ja, en: theme.en, tickers: theme.tickers }));
 export const heatGroupsOf = (tab: string): readonly HeatGroup[] => tab === ALL_TECH ? ALL_TECH_GROUPS : HEAT_THEMES.filter(theme => theme.id === tab);
@@ -113,8 +120,8 @@ export function heatWeights(tickers: readonly string[], cells: Record<string, He
 
 export type Rect = { x: number; y: number; w: number; h: number };
 /** A squarified treemap (Bruls, Huizing, van Wijk): every rectangle's area is proportional to its weight and together they cover `rect`
- * exactly — no gap and no empty corner (owner pack §4). No square is given less than MIN_SHARE of its frame, so the smallest company still has room for its ticker and change (a missing weight counts as that minimum). */
-export const MIN_SHARE = 0.04;
+ * exactly — no gap and no empty corner (owner pack §4). A missing or non-positive weight counts as MIN_SHARE of the total. */
+export const MIN_SHARE = 0.012;
 export function squarify<T>(items: readonly T[], weightOf: (item: T) => number | null | undefined, rect: Rect): (Rect & { item: T })[] {
   if (!items.length || !(rect.w > 0) || !(rect.h > 0)) return [];
   const raw = items.map(item => { const w = weightOf(item); return typeof w === "number" && Number.isFinite(w) && w > 0 ? w : 0; });
@@ -176,54 +183,61 @@ export const HEAT_LEGEND = `linear-gradient(90deg,${heatColor(-HEAT_FULL)},${hea
  * letters in the disc. */
 export const heatLogo = (ticker: string): { src: string } | { letters: string } => STOCK_LOGOS.has(ticker) ? { src: `/logos/${encodeURIComponent(ticker)}.png` } : { letters: ticker.slice(0, 2) };
 
-/** How a square is filled, from its size in pixels: "stack" (logo above the ticker and change, all larger in a larger square), "row" (a wide,
- * low square: logo left, ticker and change in two lines right), "text" (too small for a logo: ticker and change only) or "none". Every size is
- * chosen so the text fits inside the square (CHAR_EM: the widest em share of a bold capital or figure, measured with margin). */
-export type HeatLayout = { mode: "stack" | "row" | "text" | "line" | "none"; logo: number; ticker: number; change: number; pad: number };
-const CHAR_EM = 0.72, FIG_EM = 0.62;
+/** How a square is filled, from its size in card pixels (owner packs share-board-1201 §4 and share-board-3-1201 §4):
+ * - "stack": logo above the ticker and change, all larger in a larger square; "row": a wide, low square, logo left, ticker and change right;
+ * - "text": no room for a logo, ticker and change only;
+ * - "ticker": a square whose short side is under HEAT_TICKER_ONLY px, the ticker only (a change there could not be read);
+ * - "none": not even the ticker fits at HEAT_MIN_FONT: colour only.
+ * Text is never smaller than HEAT_MIN_FONT, never spaced out to fit (letter-spacing 0): only its size changes. HEAT_MIN_FONT is 10.3px on a
+ * 360-wide phone (the card is drawn there at 344 / 368 of its size) and about 32px in the saved 1080px image (≥ 28px). CHAR_EM / FIG_EM:
+ * the widest em share of a bold capital / a tabular figure, with margin. */
+export type HeatLayout = { mode: "stack" | "row" | "text" | "ticker" | "none"; logo: number; ticker: number; change: number; pad: number };
+export const HEAT_MIN_FONT = 11, HEAT_TICKER_ONLY = 44;
+const CHAR_EM = 0.72, FIG_EM = 0.66, CHANGE_SHARE = 0.62;
 export function heatLayout(w: number, h: number, ticker: string, changeChars = 6): HeatLayout {
-  const pad = Math.max(1.5, Math.min(6, Math.min(w, h) * 0.08));
-  return { ...fitSquare(w - pad * 2, h - pad * 2, ticker, changeChars), pad };
+  const pad = Math.max(2, Math.min(6, Math.min(w, h) * 0.08));
+  return { ...fitSquare(w - pad * 2, h - pad * 2, ticker, changeChars, Math.min(w, h)), pad };
 }
-function fitSquare(iw: number, ih: number, ticker: string, changeChars: number): Omit<HeatLayout, "pad"> {
-  const len = Math.max(2, ticker.length);
-  const fitText = (width: number, height: number, max: number) => {
-    // Two lines: ticker (1.15 line) and change (0.62 of the ticker, 1.2 line).
-    const byWidth = Math.min(width / (len * CHAR_EM), width / (changeChars * FIG_EM * 0.62));
-    const byHeight = height / (1.15 + 0.62 * 1.2);
-    return Math.min(max, byWidth, byHeight);
+function fitSquare(iw: number, ih: number, ticker: string, changeChars: number, short: number): Omit<HeatLayout, "pad"> {
+  const len = Math.max(2, ticker.length), none = { mode: "none" as const, logo: 0, ticker: 0, change: 0 };
+  // Ticker and change in two lines: the ticker as large as the room allows (up to `max`), the change at CHANGE_SHARE of it, never under the minimum.
+  const twoLines = (width: number, height: number, max: number) => {
+    const font = Math.min(max, width / (len * CHAR_EM), height / (1.15 + CHANGE_SHARE * 1.2));
+    const change = Math.max(HEAT_MIN_FONT, font * CHANGE_SHARE);
+    const fits = font >= HEAT_MIN_FONT && change * changeChars * FIG_EM <= width && font * 1.15 + change * 1.2 <= height;
+    return fits ? { ticker: round(font), change: round(change) } : null;
   };
-  let best: Omit<HeatLayout, "pad"> = { mode: "none", logo: 0, ticker: 0, change: 0 };
-  // Stack: the logo takes about a third of the shorter side, then the two lines under it.
+  const tickerOnly = () => {
+    const font = Math.min(22, iw / (len * CHAR_EM), ih / 1.2);
+    return font >= HEAT_MIN_FONT ? { mode: "ticker" as const, logo: 0, ticker: round(font), change: 0 } : none;
+  };
+  if (short < HEAT_TICKER_ONLY) return tickerOnly();
+  let best: Omit<HeatLayout, "pad"> | null = null;
   const logo = Math.min(68, Math.max(18, Math.min(iw, ih) * 0.34));
-  const stackFont = fitText(iw, ih - logo - 4, 40);
-  if (logo >= 18 && stackFont >= 10.5 && logo <= iw) best = { mode: "stack", logo: Math.round(logo), ticker: stackFont, change: stackFont * 0.62 };
-  // Row: a square at least 1.5 times as wide as tall.
+  const stack = logo <= iw ? twoLines(iw, ih - logo - 4, 40) : null;
+  if (stack) best = { mode: "stack", logo: Math.round(logo), ...stack };
   if (iw >= ih * 1.5) {
     const rowLogo = Math.min(56, Math.max(18, ih * 0.62));
-    const rowFont = fitText(iw - rowLogo - 8, ih, 34);
-    if (rowLogo <= ih && rowFont >= 10.5 && rowFont > best.ticker) best = { mode: "row", logo: Math.round(rowLogo), ticker: rowFont, change: rowFont * 0.62 };
+    const row = rowLogo <= ih ? twoLines(iw - rowLogo - 8, ih, 34) : null;
+    if (row && (!best || row.ticker > best.ticker)) best = { mode: "row", logo: Math.round(rowLogo), ...row };
   }
-  if (best.mode !== "none") return { ...best, ticker: round(best.ticker), change: round(Math.max(8, best.change)) };
-  const text = fitText(iw, ih, 22);
-  if (text >= 7) return { mode: "text", logo: 0, ticker: round(text), change: round(Math.max(6, text * 0.62)) };
-  // A long, low sliver: ticker and change side by side on one line (the change at 0.8 of the ticker).
-  const line = Math.min(14, ih / 1.2, iw / (len * CHAR_EM + 0.8 * (changeChars * FIG_EM) + 0.4));
-  if (line >= 6.5) return { mode: "line", logo: 0, ticker: round(line), change: round(line * 0.8) };
-  return best;
+  if (best) return best;
+  const text = twoLines(iw, ih, 22);
+  return text ? { mode: "text", logo: 0, ...text } : tickerOnly();
 }
 const round = (value: number) => Math.floor(value * 2) / 2;
 /** The space between squares (each square is inset by half of it). */
 export const HEAT_CELL_GAP = 3;
-/** A frame's squares: squarified by market cap; a square too small for even its ticker and change (layout "none") is given more weight and
- * the frame laid out again, a few times at most, so every company on the card can be read. The rest keep their market-cap proportions. */
-export function placeHeat(tickers: readonly string[], cells: Record<string, HeatCell | undefined>, body: Rect, textOf: (ticker: string) => string): (Rect & { item: string })[] {
+/** A frame's squares, squarified by market cap (a stock whose cap is not stored takes the card's median; see heatWeights). A square too small
+ * for even its ticker at HEAT_MIN_FONT (layout "none") is given more weight and the frame laid out again, a few times at most, so a shared
+ * card is not a row of blank squares; one that still cannot hold its ticker stays colour only (share-board-3-1201 §4). */
+export function placeHeat(tickers: readonly string[], cells: Record<string, HeatCell | undefined>, body: Rect): (Rect & { item: string })[] {
   const weights = heatWeights(tickers, cells);
   let placed = squarify(tickers, t => weights.get(t), body);
-  for (let round = 0; round < 10; round++) {
-    const tiny = placed.filter(cell => heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, textOf(cell.item).length).mode === "none");
-    if (!tiny.length) break;
-    for (const cell of tiny) weights.set(cell.item, (weights.get(cell.item) ?? 1) * 1.5);
+  for (let round = 0; round < 8; round++) {
+    const blank = placed.filter(cell => heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, heatChangeText(cells[cell.item]?.percentChange).length).mode === "none");
+    if (!blank.length) break;
+    for (const cell of blank) weights.set(cell.item, (weights.get(cell.item) ?? 1) * 1.5);
     placed = squarify(tickers, t => weights.get(t), body);
   }
   return placed;
@@ -247,11 +261,13 @@ export const stampLine = (now: number, ja: boolean, phase?: MarketPhase) => stam
 /** The QR code on every card opens the site (owner pack share-board-2-1201 §4). */
 export const SHARE_QR_URL = "https://techphase.app";
 /** The card's own size (owner pack share-board-2-1201 §2: about 2:3, 368 × 556 at 368 wide) and the saved image's width. */
-export const CARD_WIDTH = 368, CARD_HEIGHT = 556, TOP_ROW = 46, IMAGE_WIDTH = 1080;
+export const CARD_WIDTH = 368, CARD_HEIGHT = 556, TOP_ROW = 46, SUB_ROW = 38, IMAGE_WIDTH = 1080;
+/** The rows above the card: the three cards' tabs and 画像で保存, then the selected card's own tabs (share-board-3-1201 §2), and the gap. */
+export const ABOVE_CARD = TOP_ROW + SUB_ROW + 8;
 /** How much the top row and card are scaled on a screen: down on a phone narrower than the card plus its gutters (360 → ~0.935), never up
  * on a phone; on a computer up to the earlier ~460px width while the whole card stays on the screen. */
 export function shareScale(width: number, height: number): number {
-  const fit = Math.min((width - 16) / CARD_WIDTH, (height - 16) / (CARD_HEIGHT + TOP_ROW + 8));
+  const fit = Math.min((width - 16) / CARD_WIDTH, (height - 16) / (CARD_HEIGHT + ABOVE_CARD));
   return Math.max(0.5, width >= 700 ? Math.min(460 / CARD_WIDTH, fit) : Math.min(1, (width - 16) / CARD_WIDTH));
 }
 /** Prices: whole numbers with separators from 1,000 (96,420 / 2,684), two decimals under it (612.40 / 151.29). */

@@ -75,25 +75,39 @@ export async function paintCard(card: HTMLElement, width = IMAGE_WIDTH): Promise
       if (image) ctx.drawImage(image, r.x, r.y, r.w, r.h);
     });
   }
-  // Text last, each character where the page put it.
+  // Text last, each run of a line where the page put it. It is drawn at the image's own size, with no scale transform: text measured at its
+  // small on-screen size and then scaled up gets whole-pixel (hinted) advances, which showed as gaps between letters (「HE AT MAP」「S N D K」).
+  const paint = ctx as CanvasRenderingContext2D & { letterSpacing?: string; textRendering?: string; fontKerning?: string };
+  // The web fonts the card uses, loaded for the canvas too (a canvas does not wait for a face the page loaded lazily).
+  const faces = new Map<string, string>();
+  for (const el of card.querySelectorAll<HTMLElement>("*")) {
+    if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) continue;
+    const style = getComputedStyle(el);
+    faces.set(`${style.fontStyle} ${style.fontWeight} 16px ${style.fontFamily}`, (faces.get(`${style.fontStyle} ${style.fontWeight} 16px ${style.fontFamily}`) ?? "") + (el.textContent ?? ""));
+  }
+  await Promise.all([...faces].map(([font, text]) => document.fonts?.load(font, text).catch(() => null)));
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode as Text, el = node.parentElement;
     if (!el || el.closest("svg") || !visible(el)) continue;
-    const style = getComputedStyle(el), size = parseFloat(style.fontSize);
+    const style = getComputedStyle(el), size = parseFloat(style.fontSize) * scale;
     withClip(el, () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.font = `${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
       ctx.fillStyle = style.color; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
-      const spacing = style.letterSpacing && style.letterSpacing !== "normal" ? style.letterSpacing : "0px";
-      (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = spacing;
-      // Runs of characters on one line, each drawn at the place and width the page gave it (a wrapped line starts a new run).
+      paint.textRendering = "geometricPrecision"; paint.fontKerning = "normal";
+      const spacing = parseFloat(style.letterSpacing);
+      paint.letterSpacing = `${Number.isFinite(spacing) ? spacing * scale : 0}px`;
+      // Runs of characters on one line, each drawn at the place and width the page gave it (a wrapped line starts a new run); a slightly
+      // different font in the canvas is matched by size, never by spacing.
       const text = node.textContent ?? "";
       let offset = 0, run = "", start: Box | null = null, end = 0;
       const flush = () => {
         if (start && run.trim()) {
           const metrics = ctx.measureText(run), ascent = metrics.fontBoundingBoxAscent ?? size * 0.88, descent = metrics.fontBoundingBoxDescent ?? size * 0.12;
-          const fit = metrics.width > 0 ? Math.min(1.25, Math.max(0.8, (end - start.x) / metrics.width)) : 1;
-          ctx.save(); ctx.translate(start.x, start.y + (start.h - ascent - descent) / 2 + ascent); ctx.scale(fit, 1); ctx.fillText(run, 0, 0); ctx.restore();
+          const x = start.x * scale, y = start.y * scale, h = start.h * scale, width = (end - start.x) * scale;
+          const fit = metrics.width > 0 ? Math.min(1.15, Math.max(0.87, width / metrics.width)) : 1;
+          ctx.save(); ctx.translate(x, y + (h - ascent - descent) / 2 + ascent); ctx.scale(fit, 1); ctx.fillText(run, 0, 0); ctx.restore();
         }
         run = ""; start = null;
       };
@@ -102,7 +116,7 @@ export async function paintCard(card: HTMLElement, width = IMAGE_WIDTH): Promise
         range.setStart(node, offset); range.setEnd(node, offset + char.length); offset += char.length;
         const box = rel(range.getBoundingClientRect());
         if (!box.w && !box.h) continue;
-        if (start && Math.abs(box.y - start.y) > size * 0.5) flush();
+        if (start && Math.abs(box.y - start.y) > box.h * 0.5) flush();
         if (!start) start = box;
         run += char; end = box.x + box.w;
       }
