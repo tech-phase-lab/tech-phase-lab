@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "CLEANMACHINE",
+      "ticker": "Clean Machine Falkenberg",
+      "name": "クリーン・マシン・ファルケンベリ",
+      "name_en": "Clean Machine Falkenberg",
+      "sub": "清掃機器の販売代理店(スウェーデン・非上場)",
+      "sub_en": "Cleaning equipment distributor (Sweden, private)",
+      "sub_short": "代理店",
+      "sub_short_en": "Dealer",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "長年の販売代理店で、2026年にRepaxとともに買収した",
+          "text_en": "Long-time distributor of its equipment, acquired together with Repax in 2026",
+          "source": {
+            "label": "テナントの発表(2026年3月)",
+            "label_en": "Tennant press release (March 2026)",
+            "url": "https://www.tennantco.com/en_eu/about-us/news-and-announcements/tennant-acquires-swedish-distributor.html",
+            "level": "official",
+            "date": "2026-03-02",
+            "quote": "today announced that it has acquired Clean Machine Falkenberg AB and Repax AB, as Tennant seeks to accelerate growth in the Swedish region."
+          }
+        }
+      ]
     }
   ],
   "far": [],

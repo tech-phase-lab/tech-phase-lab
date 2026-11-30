@@ -146,6 +146,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "LBRT",
+      "ticker": "LBRT",
+      "name": "リバティ・エナジー",
+      "name_en": "Liberty Energy",
+      "sub": "油田サービス・発電",
+      "sub_en": "Oilfield services & power",
+      "sub_short": "油田",
+      "sub_short_en": "Oilfield",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "ペンシルベニア州ワシントン郡の発電所計画に天然ガスを供給するための協業相手(2025年)",
+          "text_en": "Collaborating (2025) to supply natural gas to a proposed power generation facility in Washington County, Pennsylvania",
+          "source": {
+            "label": "レンジの発表(2025年4月)",
+            "label_en": "Range Resources press release (April 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/315852/000095017025057068/rrc-ex99_1.htm",
+            "level": "official",
+            "date": "2025-04-22",
+            "quote": "Range is collaborating with Liberty Energy Inc. and Imperial Land Corporation to supply natural gas to a proposed state-of-the-art power generation facility in Washington County, PA."
+          }
+        }
+      ]
     }
   ],
   "far": [],

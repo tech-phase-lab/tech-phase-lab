@@ -17,6 +17,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "提携",
+      "en": "Partners"
     }
   ],
   "rivals": [
@@ -150,6 +154,32 @@
             "level": "official",
             "date": "2026-03-12",
             "quote": "On July 28, 2022, the Company entered into the ABL Revolving Facility with an ABL Revolving Commitment of $1.20 billion pursuant to that certain credit agreement with Bank of America, N.A., as administrative agent and collateral agent, and other lenders party thereto."
+          }
+        }
+      ]
+    },
+    {
+      "id": "CRTO",
+      "ticker": "CRTO",
+      "name": "クリテオ",
+      "name_en": "Criteo",
+      "sub": "広告技術(リテールメディア)",
+      "sub_en": "Ad tech (retail media)",
+      "sub_short": "広告",
+      "sub_short_en": "Ads",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "リテールメディアの基盤を採用した新しい小売企業の1社として、BJ'sを挙げている(2025年4〜6月期)",
+          "text_en": "Names BJ's Wholesale Club among the new retailers that adopted its retail media platform (second quarter of 2025)",
+          "source": {
+            "label": "クリテオの発表(2025年7月)",
+            "label_en": "Criteo press release (July 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1576427/000157642725000102/exhibit991q22025.htm",
+            "level": "official",
+            "date": "2025-07-30",
+            "quote": "We expanded our platform adoption to 4,000 brands and added new retailers, including Thermo Fisher, BJ's Wholesale Club, and grocers Weis Markets, Winn-Dixie, and Harveys Supermarkets via our digital commerce partner Mercatus in the U.S."
           }
         }
       ]

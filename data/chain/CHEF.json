@@ -176,6 +176,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "ITALCO",
+      "ticker": "Italco",
+      "name": "イタルコ・フード・プロダクツ",
+      "name_en": "Italco Food Products",
+      "sub": "食品卸(デンバー・非上場)",
+      "sub_en": "Specialty food distributor (Denver, private)",
+      "sub_short": "食品卸",
+      "sub_short_en": "Food",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年10月に事業資産を1,650万ドルで買収した",
+          "text_en": "Bought substantially all of its assets in October 2025 for $16.5 million",
+          "source": {
+            "label": "シェフズ・ウェアハウス 10-K(2025年12月期)",
+            "label_en": "The Chefs' Warehouse 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1517175/000151717526000005/chef-20251226.htm",
+            "level": "official",
+            "date": "2026-02-24",
+            "quote": "we entered into an asset purchase agreement to acquire substantially all of the assets of Italco Food Products (\"Italco\"), a specialty food distributor based in Denver, Colorado."
+          }
+        }
+      ]
     }
   ],
   "far": [],

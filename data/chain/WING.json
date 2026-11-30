@@ -13,6 +13,10 @@
     {
       "ja": "出資・旧大株主",
       "en": "Investment & former sponsor"
+    },
+    {
+      "ja": "提携",
+      "en": "Partners"
     }
   ],
   "rivals": [],
@@ -117,6 +121,32 @@
             "level": "official",
             "date": "2017-03-03",
             "quote": "Represents a one-time fee of $3.3 million that was paid in consideration for the termination of our management agreement with Roark Capital Management during the second quarter of 2015 in connection with our initial public offering."
+          }
+        }
+      ]
+    },
+    {
+      "id": "DASH",
+      "ticker": "DASH",
+      "name": "ドアダッシュ",
+      "name_en": "DoorDash",
+      "sub": "宅配プラットフォーム",
+      "sub_en": "Delivery platform",
+      "sub_short": "宅配",
+      "sub_short_en": "Delivery",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "約10年続く宅配の提携を、複数年の契約で更新した(2025年11月)",
+          "text_en": "Renewed their nearly decade-long delivery partnership with a multi-year agreement (November 2025)",
+          "source": {
+            "label": "ドアダッシュの発表(2025年11月)",
+            "label_en": "DoorDash announcement (November 2025)",
+            "url": "https://about.doordash.com/en-us/news/doordash-wingstop-partnership-renewal",
+            "level": "official",
+            "date": "2025-11-19",
+            "quote": "DoorDash and Wingstop are celebrating nearly a decade of partnership - one that has helped define how fans experience flavor in a digital-first world."
           }
         }
       ]

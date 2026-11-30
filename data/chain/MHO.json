@@ -17,6 +17,10 @@
     {
       "ja": "買収",
       "en": "Acquisition"
+    },
+    {
+      "ja": "供給元",
+      "en": "Suppliers"
     }
   ],
   "rivals": [],
@@ -173,6 +177,32 @@
             "level": "official",
             "date": "2026-02-13",
             "quote": "We recorded goodwill in connection with our acquisition of the assets and operations of Pinnacle Homes."
+          }
+        }
+      ]
+    },
+    {
+      "id": "JHX",
+      "ticker": "JHX",
+      "name": "ジェームズ・ハーディー",
+      "name_en": "James Hardie",
+      "sub": "外壁材(繊維セメント)",
+      "sub_en": "Fiber cement siding",
+      "sub_short": "外壁",
+      "sub_short_en": "Siding",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "全米で外壁材・トリムを独占供給する複数年契約を、M/Iホームズと結んだと記載している",
+          "text_en": "States it signed a national, multi-year exclusive siding and trim agreement with M/I Homes",
+          "source": {
+            "label": "ジェームズ・ハーディーの発表(2025年2月)",
+            "label_en": "James Hardie results release (February 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1159152/000115915225000004/ex992erq3fy25.htm",
+            "level": "official",
+            "date": "2025-02-19",
+            "quote": "recently signing two national, multi-year exclusive hard siding and trim agreements with M/I Homes and David Weekley Homes, who are among the largest homebuilders in the US."
           }
         }
       ]

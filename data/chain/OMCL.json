@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "EVOK",
+      "ticker": "EVOK",
+      "name": "エボーク・ファーマ",
+      "name_en": "Evoke Pharma",
+      "sub": "医薬品",
+      "sub_en": "Pharmaceuticals",
+      "sub_short": "医薬",
+      "sub_short_en": "Pharma",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2025年、自社薬の薬局での取り扱いを広げる新しい取引先として、オムニセルを挙げている",
+          "text_en": "Named Omnicell among the new pharmacy relationships it added in 2025 to widen access to its drug",
+          "source": {
+            "label": "エボークの発表(2025年11月)",
+            "label_en": "Evoke Pharma press release (November 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1403708/000119312525278809/evok-ex99_1.htm",
+            "level": "official",
+            "date": "2025-11-13",
+            "quote": "Evoke and EVERSANA announced expanded pharmacy access through new relationships with Omnicell and Brentwood Pharmacy, enabling wider distribution through networks such as Gastro Health and OneGI."
+          }
+        }
+      ]
     }
   ],
   "far": [],

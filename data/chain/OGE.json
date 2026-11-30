@@ -13,6 +13,10 @@
     {
       "ja": "資金調達",
       "en": "Financing"
+    },
+    {
+      "ja": "顧客",
+      "en": "Customers"
     }
   ],
   "rivals": [],
@@ -169,6 +173,32 @@
             "level": "official",
             "date": "2026-06-15",
             "quote": "Financial Statements and Exhibits (d) Exhibits Exhibit Number Description 99.01 Second Amended and Restated Credit Agreement dated June 12, 2026 by and among OGE Energy Corp. and Wells Fargo Bank, National Association, as Agent, JPMorgan Chase Bank, N.A. and Mizuho Bank, Ltd., as Co-Syndication Agents, Morgan Stanley Senior Funding, Inc., MUFG Bank, Ltd., Royal Bank of Canada and U.S."
+          }
+        }
+      ]
+    },
+    {
+      "id": "GOOGL",
+      "ticker": "GOOGL",
+      "name": "Alphabet(Google)",
+      "name_en": "Alphabet (Google)",
+      "sub": "検索・AI",
+      "sub_en": "Search & AI",
+      "sub_short": "検索",
+      "sub_short_en": "Search",
+      "row": 2,
+      "relations": [
+        {
+          "type": "down",
+          "text": "オクラホマ州のデータセンター向けの特別契約を結んだ顧客(2026年5月に承認を申請)",
+          "text_en": "Data center customer under a special contract; approval requested in May 2026",
+          "source": {
+            "label": "OGEエナジー 10-Q(2026年9月期)",
+            "label_en": "OGE Energy 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1021635/000102163526000036/oge-20260930.htm",
+            "level": "official",
+            "date": "2026-10-28",
+            "quote": "In May 2026, OG&E filed an application requesting approval of a special contract with Google and preapproval of two CPAs."
           }
         }
       ]

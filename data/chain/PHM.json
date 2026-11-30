@@ -17,9 +17,15 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "用地・供給元",
+      "en": "Land & suppliers"
     }
   ],
-  "rivals": [],
+  "rivals": [
+    "LSEA"
+  ],
   "companies": [
     {
       "id": "CENTEX",
@@ -147,6 +153,32 @@
             "level": "official",
             "date": "2026-02-04",
             "quote": "Restated Credit Agreement dated as of February 4, 2026 among PulteGroup, Inc., as Borrower, Bank of America, N.A., as Administrative Agent, and the other Lenders party thereto (Filed herewith)** (u) Master Repurchase Agreement dated as of August 16, 2023, among JPMorgan Chase, as Agent, Lead Arranger and a Buyer, the other Buyers party thereto and Pulte Mortgage LLC, as Seller"
+          }
+        }
+      ]
+    },
+    {
+      "id": "JOE",
+      "ticker": "JOE",
+      "name": "セント・ジョー",
+      "name_en": "The St. Joe Company",
+      "sub": "不動産開発(フロリダ)",
+      "sub_en": "Real estate developer (Florida)",
+      "sub_short": "用地",
+      "sub_short_en": "Land",
+      "row": 3,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2026年1〜3月期、最大2,653区画の宅地をパルトに供給する契約を結んだと発表している",
+          "text_en": "Announced a contract (first quarter of 2026) to supply PulteGroup with up to 2,653 homesites",
+          "source": {
+            "label": "セント・ジョーの発表(2026年4月)",
+            "label_en": "St. Joe press release (April 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/745308/000110465926051504/joe-20260429xex99d1.htm",
+            "level": "official",
+            "date": "2026-04-29",
+            "quote": "we were pleased to announce the execution of a contract with PulteGroup for up to 2,653 homesites in our most recently approved Detailed Specific Area Plan."
           }
         }
       ]
