@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { buildPublicNews } from '../lib/research/public-news-response.ts';
 let source = (await readFile(new URL('../lib/research/live-result-events.ts', import.meta.url), 'utf8')).replace("import 'server-only';", '');
-for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events']) {
+for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events', 'monitor-read', 'shared-read']) {
   source = source.replaceAll(`'./${name}'`, JSON.stringify(new URL(`../lib/research/${name}.ts`, import.meta.url).href));
 }
 const { loadLiveHomeNews } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));

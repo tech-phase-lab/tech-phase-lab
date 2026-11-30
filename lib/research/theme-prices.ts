@@ -2,7 +2,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { GROUPS, tickersOf, type GroupFilter, type GroupId } from "./theme-definitions.ts";
 import { createBatcher } from "../portfolio/quote-batcher.ts";
-import { providerLimited, reserveCredits } from "./twelve-gateway";
+import { providerLimited, reserveCredits, sharedReader } from "./twelve-gateway";
+import type { ReadSpec, Tier } from "./twelve-budget.ts";
 import { stockReturns, type CloseSeries, type StockReturns } from "./theme-ranking.ts";
 import { marketPhase } from "./us-market-session.ts";
 
@@ -33,7 +34,7 @@ export function parseTimeSeries(payload: unknown, wanted: readonly string[]): Cl
   return out;
 }
 
-async function fetchChunk(symbols: string[], key: string): Promise<CloseSeries[]> {
+async function fetchChunk(symbols: string[], key: string, tier: Tier = "user"): Promise<CloseSeries[]> {
   const url = new URL(`${BASE()}/time_series`);
   url.searchParams.set("symbol", symbols.join(","));
   url.searchParams.set("interval", "1day");
@@ -41,7 +42,7 @@ async function fetchChunk(symbols: string[], key: string): Promise<CloseSeries[]
   url.searchParams.set("apikey", key);
   // The site's share of the plan's minute (lib/research/twelve-budget.ts): a refused or rate-limited chunk fails like any other and is not
   // cached; it is never retried (a retry spends the credits again). The cache below keeps the last reading for everyone.
-  await reserveCredits(symbols.length, "user", "theme-series");
+  await reserveCredits(symbols.length, tier, "theme-series");
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
   if (response.status === 429) { providerLimited(); throw new Error("Twelve Data 429"); }
   if (!response.ok) throw new Error(`Twelve Data ${response.status}`);
@@ -62,7 +63,7 @@ class PartialReading extends Error {
 }
 
 /** Owner, Nov 10: a stock that cannot be read is skipped and logged, never fatal; the screen fails only when nothing at all came back. */
-async function collectList(tickers: string[]): Promise<GroupReturns> {
+async function collectList(tickers: string[], tier: Tier = "user"): Promise<GroupReturns> {
   const key = process.env.TWELVE_DATA_API_KEY;
   if (!key) throw new Error("not-configured");
   const series: CloseSeries[] = [];
@@ -75,7 +76,7 @@ async function collectList(tickers: string[]): Promise<GroupReturns> {
     while (!stop && next < chunks.length) {
       const chunk = chunks[next++];
       try {
-        const got = await fetchChunk(chunk, key);
+        const got = await fetchChunk(chunk, key, tier);
         series.push(...got);
         const missing = chunk.filter(ticker => !got.some(item => item.ticker === ticker));
         if (missing.length) console.warn(`theme-ranking: no data for ${missing.join(",")}`);
@@ -97,16 +98,42 @@ export function usMarketOpen(now = new Date()) {
   return marketPhase(now) === "regular";
 }
 
-/** Ten minutes while the market is open, an hour once it is closed (the last close does not change), shared by every reader and
- * fetched only when someone opens that genre; a failed fetch is never cached (unstable_cache throws through). */
+/** Each genre's reading is one shared copy (lib/research/twelve-budget.ts createReader, the store every price screen uses): ten minutes
+ * while the market is open, an hour once it is closed. Launch load (Dec 16): the copies are kept current by the minute job
+ * (refreshThemeGroups below, warm tier), so a visitor only ever reads a copy — fresh, or the last good one with its own date — and
+ * the number of visitors never changes the credits spent. Only when no copy exists at all (a new genre, a lost cache) does a request
+ * read the provider itself, one read per genre at a time on an instance. A reading with a refused or failed chunk is shown once but
+ * never stored (owner, Nov 29). */
+const groupSpec = (): ReadSpec => ({ name: "theme-group-v1", slotMs: usMarketOpen() ? 600_000 : 3_600_000, staleMs: 14 * 86_400_000 });
 const loadGroup = async (group: GroupId): Promise<GroupReturns> => {
-  try {
-    return await unstable_cache(() => collectList(tickersOf(group)), ["theme-ranking-returns-v4", group], { revalidate: usMarketOpen() ? 600 : 3600 })();
-  } catch (error) {
-    if (error instanceof PartialReading) return error.data;
-    throw error;
-  }
+  const kept = await sharedReader.read<GroupReturns>(groupSpec(), group, null);
+  if (kept) return kept.value;
+  let partial: GroupReturns | null = null;
+  const got = await sharedReader.read<GroupReturns>(groupSpec(), group, async () => {
+    try { return await collectList(tickersOf(group)); } catch (error) { if (error instanceof PartialReading) partial = error.data; throw error; }
+  });
+  if (got) return got.value;
+  if (partial) return partial;
+  throw new Error("no-data");
 };
+
+/** The minute job's share (app/api/research/compare/warm/route.ts): genres without a copy first, then the one whose copy is no longer
+ * current, within `budget` credits (one credit per stock) on the warm tier, which yields to members. Returns the credits asked for. */
+export async function refreshThemeGroups(budget: number): Promise<{ spent: number; refreshed: string[]; failed: string[] }> {
+  const out = { spent: 0, refreshed: [] as string[], failed: [] as string[] };
+  if (!process.env.TWELVE_DATA_API_KEY) return out;
+  const spec = groupSpec();
+  const states = await Promise.all(GROUPS.map(async group => ({ id: group.id, copy: await sharedReader.read<GroupReturns>(spec, group.id, null) })));
+  const due = states.filter(state => !state.copy?.fresh).sort((a, b) => (a.copy?.at ?? -Infinity) - (b.copy?.at ?? -Infinity));
+  for (const { id } of due) {
+    const cost = tickersOf(id).length;
+    if (out.spent + cost > budget) break;
+    out.spent += cost;
+    const got = await sharedReader.read<GroupReturns>(spec, id, () => collectList(tickersOf(id), "warm")).catch(() => null);
+    if (got?.fresh) out.refreshed.push(id); else out.failed.push(id);
+  }
+  return out;
+}
 
 export async function loadThemeReturns(group: GroupFilter): Promise<GroupReturns> {
   if (group !== "all") return loadGroup(group);
