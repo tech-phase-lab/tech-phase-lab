@@ -53,12 +53,15 @@ export async function riskRequest(request,userId,readEntitlements,pool=riskPool(
  return json({error:'INVALID_INPUT'},400);
 }
 const PREPARING_MS=90*60000;
+/** How many earlier days are searched for the most recent published edition (members only). */
+export const PREVIOUS_EDITION_LOOKBACK_DAYS=60;
 export async function publicRiskFeed(pool,owner=false,now=new Date()){
  const enabled=(await pool.query('SELECT enabled FROM resolute.risk_control WHERE id')).rows[0]?.enabled;
  // Before the owner approves the criteria nothing is public: say "preparing", never "failed".
  if(!owner&&process.env.RESOLUTE_RISK_PUBLISH_APPROVED!=='true')return{state:'preparing',date:null,articles:[],quotes:[]};
  if(!owner&&!enabled)return{state:'stopped',date:null,articles:[],quotes:[]};
  let day=latestRiskDate(now),row=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
+ const today=day;
  // Published every day from the owner pick on (owner, Nov 27). While the morning run still runs on weekdays only, a weekend day
  // without a row shows Friday's day, as before.
  if(!row&&[0,6].includes(new Date(day+'T00:00:00Z').getUTCDay())){
@@ -66,6 +69,24 @@ export async function publicRiskFeed(pool,owner=false,now=new Date()){
   const prev=d.toISOString().slice(0,10),earlier=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[prev])).rows[0];
   if(earlier){day=prev;row=earlier;}
  }
+ const feed=await dayFeed(pool,day,row,owner,now);
+ // The owner's control page keeps the real state of the day. Members (owner accounts on the member page included) never get an
+ // empty or failed Shock Gauge (owner, Nov 30): a missing, failed, still-running or empty day shows the most recent published
+ // edition under its own date. A day the editor stopped stays stopped.
+ if(owner||feed.state==='stopped')return feed;
+ if(feed.state==='ready'&&feed.articles.length)return day===today?feed:{...feed,previous:{today,reason:'missing'}};
+ const earlier=await previousEdition(pool,day,now);
+ if(earlier)return {...earlier,previous:{today,reason:feed.state==='ready'?'quiet':'missing'}};
+ // No edition was ever published: a neutral waiting state, never "failed".
+ return feed.state==='ready'?feed:{state:'preparing',date:null,articles:[],quotes:[]};
+}
+/** The most recent earlier day that was published with at least one story members can see (newest first), or null. */
+export async function previousEdition(pool,before,now=new Date()){
+ const rows=(await pool.query("SELECT day::text AS day,state,articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-$2::int) AND state='ready' ORDER BY day DESC LIMIT 14",[before,PREVIOUS_EDITION_LOOKBACK_DAYS])).rows;
+ for(const r of rows){try{const f=await dayFeed(pool,r.day,r,false,now);if(f.state==='ready'&&f.articles.length)return f;}catch{/* an unreadable day is skipped */}}
+ return null;
+}
+async function dayFeed(pool,day,row,owner,now){
  // A missing row inside the morning run window is still being prepared; later it is a real failure.
  if(!row&&now.getTime()-dailyRunStart(day)<PREPARING_MS&&now.getTime()>=dailyRunStart(day))return{state:'preparing',date:day,articles:[],quotes:[]};
  if(!row||row.state!=='ready')return{state:row?.state==='processing'?'preparing':'failed',date:day,articles:[],quotes:[]};

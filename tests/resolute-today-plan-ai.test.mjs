@@ -259,7 +259,8 @@ test('job: one plan per entitled member per market date, the owner included; moc
  const snap2={...snapshot,asOf:'2026-11-25',nas100:{...reading('nas100'),asOf:'2026-11-25',referenceFrom:'2016-11-25'},sox:{...reading('sox'),asOf:'2026-11-25',referenceFrom:'2016-11-25'},vix:{status:'unavailable',reason:'provider-error'},moves:{nas100:{date:'2026-11-25',previousDate:SESSION,changePercent:-0.1},sox:null},shock:{}};
  await db.query("INSERT INTO resolute.resolute_thermometer_snapshots(session_date,snapshot) VALUES('2026-11-25',$1::jsonb)",[JSON.stringify(snap2)]);
  inputs.length=0;const third=await runTodayPlanJob({pool:db,now:next,model,bars,source:'live',onlyUserIds:[members.owner],log:()=>{}});
- assert.equal(third.members,1);assert.equal(third.shock,'unavailable');assert.deepEqual(inputs[0].recentHeadlines,['決めていた買い増しの日']);
+ // No Shock Gauge day for Nov 26 yet: the latest published edition is the plan's input, marked previous (owner, Nov 30).
+ assert.equal(third.members,1);assert.equal(third.shock,'previous');assert.deepEqual(inputs[0].recentHeadlines,['決めていた買い増しの日']);
  // Deleting the plan (the plan API's DELETE or member erasure) forgets the member's daily plans.
  await db.query("UPDATE resolute.plans SET plan=NULL,created_at=NULL,updated_at=NULL,deleted_at=now(),revision=2 WHERE clerk_user_id=$1",[members.owner]);
  assert.equal((await db.query('SELECT count(*)::int AS n FROM resolute.today_plans WHERE clerk_user_id=$1',[members.owner])).rows[0].n,0);
