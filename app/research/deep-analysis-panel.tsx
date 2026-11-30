@@ -19,7 +19,9 @@ export default function DeepAnalysisPanel({ lang, ticker, kind }: { lang: Langua
   useEffect(() => {
     if (signedIn !== true) return;
     const controller = new AbortController();
-    fetch("/api/research/deep-analysis", { cache: "no-store", signal: controller.signal })
+    // Only this panel's analyses (a company's own, or the indicators): the whole list could leave this company out (audit, Nov 30).
+    const query = new URLSearchParams({ kind, limit: "3", ...(ticker ? { subject: ticker } : {}) });
+    fetch(`/api/research/deep-analysis?${query}`, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         if (response.status === 401 || response.status === 403) return setState({ status: "locked" });
         if (!response.ok) return setState({ status: "unavailable" });
@@ -28,7 +30,7 @@ export default function DeepAnalysisPanel({ lang, ticker, kind }: { lang: Langua
       })
       .catch(error => { if (!controller.signal.aborted) { void error; setState({ status: "unavailable" }); } });
     return () => controller.abort();
-  }, [signedIn]);
+  }, [signedIn, kind, ticker]);
   const title = kind === "earnings" ? (ja ? "決算の深掘り分析" : "Earnings deep dive") : (ja ? "経済指標の深掘り分析" : "Indicator deep dive");
   // Not PRO: nothing at all (FREE members already have the PRO trial; owner decision, Nov 2026).
   if (state.status !== "ready") return null;

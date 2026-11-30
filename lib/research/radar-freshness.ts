@@ -35,7 +35,9 @@ async function check(): Promise<Freshness> {
       const cik = await secCik(ticker);
       if (!cik) { entries.push({ ticker, stored: period, filing: null }); continue; }
       const submissions = JSON.parse(await fetchText(`https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`, 5_000_000));
-      const stored = config ? period : (await loadRadarFacts(ticker)).latest?.end ?? null;
+      // A company the refresh never stores (no revenue, e.g. OKLO: the radar calculates its dot live each time) has no stored row, and
+      // read as "missing" every hour although its dot was on the radar (Nov 30 sweep). Its period is then the live calculation's.
+      const stored = (config ? period : null) ?? (await loadRadarFacts(ticker)).latest?.end ?? null;
       entries.push({ ticker, stored, filing: await filedPeriod(cik, submissions, fetchText) });
     } catch { entries.push({ ticker, stored: period, filing: null, unreadable: true }); }
   }
