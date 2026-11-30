@@ -1,10 +1,11 @@
 "use client";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./page-heading.module.css";
 
 const START_PX = 13, MIN_PX = 10.5, STEP_PX = 0.5;
-/** The description stays on one line: on a narrow screen its text size shrinks a little (never below 10.5px) instead of wrapping. */
-export default function PageHeading({ eyebrow, title, description, titleId }: { eyebrow: string; title: string; description?: string; titleId?: string }) {
+/** The description stays on one line: on a narrow screen its text size shrinks a little (never below 10.5px) instead of wrapping.
+ * `action`: a control right of the title (マーケット's シェアボード button, owner pack share-board-1201). */
+export default function PageHeading({ eyebrow, title, description, titleId, action }: { eyebrow: string; title: string; description?: string; titleId?: string; action?: ReactNode }) {
   const text = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const target = text.current;
@@ -25,7 +26,7 @@ export default function PageHeading({ eyebrow, title, description, titleId }: { 
   }, [description]);
   return <header className={styles.head}>
     <p className={styles.eyebrow}>{eyebrow}</p>
-    <h1 id={titleId}>{title}</h1>
+    {action ? <div className={styles.titleRow}><h1 id={titleId}>{title}</h1>{action}</div> : <h1 id={titleId}>{title}</h1>}
     {description && <p ref={text} className={styles.desc}>{description}</p>}
   </header>;
 }

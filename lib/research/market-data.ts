@@ -180,6 +180,23 @@ export function loadSnapshotQuotes(tickers: string[], maxFetch: number, spend: (
   }, { chunk: 10, maxFetch });
 }
 
+/** シェアボード's tiles (lib/research/share-board-server.ts): the 5-minute series in the SAME shared copy the stock pages' 5-minute chart and the
+ * watchlist's day lines read (chartSpec("1d"): one key per symbol), on the "warm" tier; `spend` is called only when the provider is really asked.
+ * A currency pair, Bitcoin or gold is asked the マーケット page's own way (MARKET_SYMBOLS). */
+export function loadSnapshotIntraday(ticker: string, spend: () => void): Promise<Result<Bar[]>> {
+  const spec = chartSpec("1d");
+  return barsEntry(ticker, spec.interval, spec.size, { fetch: () => { spend(); return true; }, tier: "warm" });
+}
+/** A company's market cap from the copies already stored (the comparison's daily statistics, else the stock pages' shared copy); never the
+ * provider (シェアボード's heatmap sizes its squares with it). */
+export async function storedMarketCap(ticker: string): Promise<number | null> {
+  const stored = await cachedStatistics(ticker).catch(() => null);
+  const parsed = stored ? parseStatistics(stored.payload, ticker) ?? parseStatistics(stored.payload, providerSymbol(ticker)) : null;
+  if (parsed?.marketCap) return parsed.marketCap;
+  const copy = await sharedReader.read<StatFacts>(STATS_SPEC, ticker, null).catch(() => null);
+  return copy?.value.marketCap ?? null;
+}
+
 /** About five years of daily closes for a stock page's period change (1W … 5Y, YTD); shared 30 minutes (one credit a read). */
 export async function loadDailyCloses(ticker: string): Promise<Bar[]> {
   try { return await bars(ticker, "1day", 1300, { slotMs: 30 * 60_000 }); }
@@ -376,6 +393,15 @@ export async function loadLeveragedSnapshot(): Promise<{ quotes: Record<string, 
   }
   const adv = Object.fromEntries(Object.entries(snapshot?.liquidity ?? {}).map(([etf, entry]) => [etf, entry.adv]));
   return { quotes, at, filled, adv };
+}
+
+/** The レバETF snapshot as it is (シェアボード's レバETF card): never fills it and never asks the provider. */
+export async function peekLeveragedSnapshot(): Promise<{ quotes: Record<string, MarketQuote>; adv: Record<string, number | null> } | null> {
+  if (!marketDataConfigured()) return null;
+  const snapshot = await currentLeveragedSnapshot();
+  if (!snapshot) return null;
+  return { quotes: Object.fromEntries(Object.entries(snapshot.quotes).map(([symbol, entry]) => [symbol, entry.value])),
+    adv: Object.fromEntries(Object.entries(snapshot.liquidity ?? {}).map(([etf, entry]) => [etf, entry.adv])) };
 }
 
 /** マーケット: every tab's cards and each tab's first chart in ONE shared snapshot (lib/research/market-snapshot.ts; owner, Nov 25: a tab not

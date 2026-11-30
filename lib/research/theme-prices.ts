@@ -117,6 +117,12 @@ const loadGroup = async (group: GroupId): Promise<GroupReturns> => {
   throw new Error("no-data");
 };
 
+/** A genre's kept copy only (シェアボード's heatmap reads the テーマランキング day change from it): never asks the provider. */
+export async function peekThemeGroup(group: GroupId): Promise<GroupReturns | null> {
+  if (!process.env.TWELVE_DATA_API_KEY) return null;
+  return (await sharedReader.read<GroupReturns>(groupSpec(), group, null).catch(() => null))?.value ?? null;
+}
+
 /** The minute job's share (app/api/research/compare/warm/route.ts): genres without a copy first, then the one whose copy is no longer
  * current, within `budget` credits (one credit per stock) on the warm tier, which yields to members. Returns the credits asked for. */
 export async function refreshThemeGroups(budget: number): Promise<{ spent: number; refreshed: string[]; failed: string[] }> {

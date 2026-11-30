@@ -78,5 +78,5 @@ test("with no copy at all, simultaneous visitors on an instance share one readin
 test("the minute job runs the theme refresh and counts its credits for the comparison's share", () => {
   const route = readFileSync(new URL("../app/api/research/compare/warm/route.ts", import.meta.url), "utf8");
   assert.match(route, /refreshThemeGroups\(THEME_CREDITS_PER_MINUTE\)/);
-  assert.match(route, /facts\.spent \+ themes\.spent\)/);
+  assert.match(route, /facts\.spent \+ themes\.spent[ )]/);
 });

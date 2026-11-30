@@ -115,5 +115,5 @@ test("wiring: members never ask the provider for a monitored company's facts; th
   const warm = read("app/api/research/compare/warm/route.ts");
   assert.ok(warm.indexOf("await refreshMonitoredFacts()") > 0);
   assert.ok(warm.indexOf("await refreshMonitoredFacts()") < warm.indexOf("await warmMinute("));
-  assert.match(warm, /warmMinute\(Date\.now\(\), lev\.spent \+ board\.spent \+ focus\.spent \+ facts\.spent \+ themes\.spent\)/, "the comparison yields what the facts (and the theme genres) took");
+  assert.match(warm, /warmMinute\(Date\.now\(\), lev\.spent \+ board\.spent \+ focus\.spent \+ facts\.spent \+ themes\.spent \+ share\.spent\)/, "the comparison yields what the facts (and the theme genres) took");
 });

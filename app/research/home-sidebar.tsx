@@ -16,6 +16,7 @@ const icons = {
   search: icon(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
   star: icon(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
   market: icon(<path d="M3 17l5-6 4 3 8-9M15 5h5v5" />),
+  share: icon(<path d="M12 3v12M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />),
   news: icon(<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h6" />),
   target: icon(<><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3" /></>),
   watch: icon(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />),
@@ -60,6 +61,8 @@ export default function HomeSidebar({ lang, tab, companyCount, savedCount, openV
     { key: "watchlist", icon: icons.star, label: t("ウォッチリスト", "Watchlist"), href: "/research/watchlist" },
     { key: "notebook", icon: icons.saved, label: t("銘柄手帳", "Stock Notebook"), href: "/research/notebook" },
     { key: "market", icon: icons.market, label: t("マーケット", "Markets"), href: "/research/market" },
+    // シェアボード (owner pack share-board-1201): the same row as the phone menu, right under マーケット.
+    { key: "share-board", icon: icons.share, label: t("シェアボード", "Share Board"), href: "/research/share-board" },
     { key: "news", icon: icons.news, label: t("注目トピック", "Top Topics"), href: "/research/general-news" },
     { key: "targets", icon: icons.target, label: t("目標株価", "Price targets"), href: "/research/price-targets" },
   ];
