@@ -125,7 +125,7 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
     <div className={styles.chips}><span className={`${styles.chip} ${beat ? styles.chip_up : styles.chip_down}`}>{lang === "ja" ? `${pctText(diff)} ${beat ? "上回る" : "下回る"}` : `${beat ? "Beat" : "Missed"} by ${Math.abs(diff).toFixed(1)}%`}</span></div>
     <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{lang === "ja"
       ? "EPS＝1株あたり利益。調整後の数字です"
-      : "EPS = earnings per share (adjusted)."}</p></div></details>
+      : "EPS means earnings per share. The figures here are adjusted EPS."}</p></div></details>
   </section>;
 }
 
@@ -158,7 +158,9 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     if (low === high) return ja ? diveScaled(low, currency, lang) : diveMoney(low, currency, lang);
     if (ja) return `${diveScaled(low, currency, lang)}〜${diveScaled(high, currency, lang)}`;
     if (currency !== "KRW" && high < 1000 && low >= 0) return `${diveUnit(currency, lang).slice(0, -1)}${trim(low, 1)}–${trim(high, 1)}M`;
-    const places = rangePlaces(low, high, currency, high >= 10_000 && currency !== "KRW" ? 0 : 2), unit = diveUnit(currency, lang);
+    // From $10B up, whole billions only when both ends are whole billions (Dec 1 English review: AMD "$13.6–14.4B", and "$13.5–15.0B", not "$14–15B").
+    const whole = (value: number) => Number(diveScaled(value, currency, lang, 0).replace(/,/g, "")) === Number(diveScaled(value, currency, lang, 2).replace(/,/g, ""));
+    const places = rangePlaces(low, high, currency, high >= 10_000 && currency !== "KRW" ? (whole(low) && whole(high) ? 0 : 1) : 2), unit = diveUnit(currency, lang);
     return `${unit.slice(0, -1)}${diveScaled(low, currency, lang, places)}–${diveScaled(high, currency, lang, places)}${unit.slice(-1)}`;
   };
   const header = <header className={styles.top}>

@@ -10,6 +10,7 @@ import { ISO_DAY, needsPurchaseDay, parseFxHistory, usesFxHistory, withPurchaseF
 import { adjustForSplits, chooseReading, fresh as freshLot, knownSplits, today, type Ambiguous, type Reading as SplitReading, type Split } from "@/lib/portfolio/splits";
 import { adjustedNote, checkBody, checkTitle, lotTitle, readingParts, splitSentences } from "@/lib/portfolio/split-copy";
 import s from "./portfolio.module.css";
+import { SAMPLE_HOLDING_NAMES_EN } from "@/lib/research/pro-experience-portfolio-names";
 
 type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string; fx?: number; added?: boolean; /** The purchase day, asked when the screen showed no yen cost. */ bought?: string };
 type Review = { rows: ReviewRow[]; warnings: string[]; source: string };
@@ -243,12 +244,13 @@ function Empty({ ja, pick, onManual }: { ja: boolean; pick: (event: React.Change
   </>;
 }
 
-/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). */
-export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; onCancel: () => void }) {
+/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). `sample` (Dec 1 review): the
+ * tour's demo says it sends and reads nothing, instead of the real service's note on the external AI. */
+export function Reading({ ja, stage, onCancel, sample = false }: { ja: boolean; stage: Stage; onCancel: () => void; sample?: boolean }) {
   return <>
     <section className={s.drop} role="status" aria-live="polite">
       <div className={s.scan} aria-hidden="true"><div className={s.phone}><i style={{ width: "46%" }} /><i style={{ width: "62%" }} /><i className={s.bar} /><div><i /><b /></div><div><i /><b /></div><div><i /><b /></div></div><span className={s.beam} /></div>
-      <h2>{ja ? "読み取っています" : "Reading your screenshot"}</h2>
+      <h2>{ja ? "読み取っています" : sample ? "Loading the sample portfolio…" : "Reading your screenshot"}</h2>
       <p>{ja ? "数秒かかります。このまま、お待ちください。" : "This takes a few seconds. Please wait."}</p>
       <ul className={s.progress}>
         <li data-state="done"><i />{ja ? "画像を受け取りました" : "Image received"}</li>
@@ -257,7 +259,8 @@ export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; on
       </ul>
       <button type="button" className={s.outline} onClick={onCancel}>{ja ? "やめる" : "Cancel"}</button>
     </section>
-    <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
+    <section className={s.lockNote}>{Icon.lock}<div><p>{sample ? (ja ? "体験用のサンプルです。画像の送信や読み取りは行いません。" : "Demo only—no image is uploaded or processed.")
+      : ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
   </>;
 }
 
@@ -303,7 +306,7 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       <button type="button" className={s.retry} onClick={onRetry}>{Icon.retry}{t("もう一度取得する", "Try again")}</button></div></div>}
     <section className={s.total} aria-label={t("合計", "Total")}>
       <div className={s.totalTop}><span>{t("評価額の合計", "Total value")}</span>
-        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("金額を表示する", "Show amounts") : t("金額を伏せる", "Hide amounts")}</button></div>
+        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("金額を表示する", "Show totals") : t("金額を伏せる", "Hide totals")}</button></div>
       {hide ? <b className={`${s.big} ${s.mask}`}>{MASK}</b>
         : unknown ? <b className={`${s.big} ${s.dim}`}>{na}</b>
         : loading ? <b className={`${s.big} ${s.dim}`}>{t("取得しています…", "Loading…")}</b>
@@ -336,12 +339,12 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       <ul>{shares.map(w => <li key={w.ticker}><i style={{ background: colorOf(w.ticker) }} /><b>{w.ticker}</b><span>{w.percent.toFixed(1)}%</span></li>)}</ul>
     </section>}
 
-    <h3 className={s.count}>{ja ? <>持ち株 {rows.length}銘柄</> : <>Holdings: {rows.length} {rows.length === 1 ? "stock" : "stocks"}</>}</h3>
+    <h3 className={s.count}>{ja ? <>持ち株 {rows.length}銘柄</> : <>{rows.length} {rows.length === 1 ? "holding" : "holdings"}</>}</h3>
     <div className={s.list}>{rows.map(row => {
       const w = shares.find(x => x.ticker === row.ticker);
       const known = row.valueUsd !== null && !unknown;
       return <article key={row.ticker} className={s.card} style={{ ["--c" as string]: colorOf(row.ticker) }}>
-        <header><b>{row.ticker}</b><span>{row.name ?? ""}</span><em>{w ? `${w.percent.toFixed(1)}%` : ""}</em></header>
+        <header><b>{row.ticker}</b><span>{(sample && !ja ? SAMPLE_HOLDING_NAMES_EN[row.ticker] : undefined) ?? row.name ?? ""}</span><em>{w ? `${w.percent.toFixed(1)}%` : ""}</em></header>
         {row.breakdown && <p className={s.breakdown}><small>{t("内訳", "Breakdown")}</small>{row.breakdown.map(part => <span key={part.source}>{part.source} {shareCount(part.shares)}{t("株", " sh")}</span>)}</p>}
         <dl className={s.grid3}>
           <div><dt>{t("株数", "Shares")}</dt><dd>{shareCount(row.shares)}{t("株", "")}</dd></div>
@@ -351,7 +354,7 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
         <div className={s.cardFoot}>
           <div><small>{t("評価額", "Value")}</small><b>{known ? `$${usd(row.valueUsd!)}` : na}</b></div>
           <div className={s.right}><small>{t("損益", "Gain/loss")}</small>{known && row.gainUsd !== null
-            ? <b className={gainClass(row.gainUsd)}>{sign(row.gainUsd)}${usd(Math.abs(row.gainUsd))}{row.gainPct !== null && <span>{sign(row.gainPct)}{Math.abs(row.gainPct).toFixed(1)}%</span>}</b>
+            ? <b className={gainClass(row.gainUsd)}>{sign(row.gainUsd)}{"\u2060"}${usd(Math.abs(row.gainUsd))}{row.gainPct !== null && <span>{sign(row.gainPct)}{Math.abs(row.gainPct).toFixed(1)}%</span>}</b>
             : <b className={s.dim}>—</b>}</div>
         </div>
       </article>;

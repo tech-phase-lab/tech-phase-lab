@@ -337,6 +337,6 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
       <div className={styles.ranges} role="group" aria-label={t("チャートの期間", "Chart range")}>{PRIMARY_PERIODS.map(p => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{name(p)}</button>)}
         <MoreMenu period={period} onPick={setPeriod} ja={ja} /></div>
     </section></>}
-    <p className={styles.credit}>{lev ? t("提供：Twelve Data", "Data: Twelve Data") : t("提供：Twelve Data ・ SPY・QQQ・DIAと債券・半導体ETFはETFの価格です。上の3つを押すと、チャートがその銘柄に切り替わります。", "Data: Twelve Data. SPY, QQQ, DIA and the bond and semiconductor ETFs show ETF prices. Press one of the top three to chart it.")}</p>
+    <p className={styles.credit}>{lev ? t("提供：Twelve Data", "Data: Twelve Data") : t("提供：Twelve Data ・ SPY・QQQ・DIAと債券・半導体ETFはETFの価格です。上の3つを押すと、チャートがその銘柄に切り替わります。", "Data: Twelve Data. SPY, QQQ, DIA and the bond and semiconductor ETFs show ETF prices. Select SPY, QQQ, or DIA to see its chart.")}</p>
   </div>;
 }

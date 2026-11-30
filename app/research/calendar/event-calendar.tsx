@@ -101,7 +101,7 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     </li>)}</ol>
     {now !== null && visible.length === 0 && visibleDateOnly.length === 0 && <div className={styles.empty}><strong>{t("この条件で登録済みの予定はありません。", "No registered events match this filter.")}</strong><p>{t("発表がないという意味ではありません。期間を変更するか、公式日程をご確認ください。", "This does not mean no events are scheduled. Change the filter or check the official schedules.")}</p></div>}
     <section className={styles.section}>
-      {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Dates awaiting a time")}</h2>
+      {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Time not announced")}</h2>
       <ol className={calendarStyles.agenda}>{visibleDateOnly.map((event) => <li key={event.id}><details>
         <summary><time dateTime={event.date}>{event.date.slice(5).replace("-", "/")}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={calendarStyles.eventDetails}>

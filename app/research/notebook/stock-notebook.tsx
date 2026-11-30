@@ -124,7 +124,11 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
             </li>;
           })}</ul>
         </section>)}
-        {!shown.length && <p className={styles.note}>{t("この週は、登録銘柄に目立った動きはありませんでした。", "No notable moves for your stocks this week.")}</p>}
+        {/* The empty line follows the chip (Dec 1 review): with 決算 chosen, prices and news may still have moved that week. */}
+        {!shown.length && <p className={styles.note}>{filter === "earnings" ? t("この週は、登録銘柄の決算はありませんでした。", "No earnings updates this week.")
+          : filter === "targets" ? t("この週は、登録銘柄の目標株価の変更はありませんでした。", "No price target changes this week.")
+          : filter === "news" ? t("この週は、登録銘柄のニュースはありませんでした。", "No news for your stocks this week.")
+          : t("この週は、登録銘柄に目立った動きはありませんでした。", "No notable moves for your stocks this week.")}</p>}
       </div> : <p className={styles.lock}><b>FREE</b>{t("件数のみ表示しています。", "Counts only.")}<br /><Link href="/research#tech-phase-pro">{t("PRO版は、中身まで読めます。", "PRO shows what is behind them.")}</Link></p>}
       <p className={styles.fine}>{t("ニュースは、取得対象の銘柄だけに表示されます。", "News covers the stocks Tech Phase monitors.")}</p>
     </>}

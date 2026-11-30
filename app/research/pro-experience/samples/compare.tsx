@@ -58,7 +58,7 @@ export default function CompareSample({ lang }: { lang: "ja" | "en" }) {
       })}
     </div>
     <p className={styles.pickRule}>{ja ? "3つ目を選ぶと、①が外れて入れ替わります" : "Choosing a third stock replaces ①"}</p>
-    <p className={styles.pickPro}>{ja ? "PROは全銘柄対応。3銘柄まで同時に比較できます。" : "PRO covers every stock. Compare up to three at once."}</p>
+    <p className={styles.pickPro}>{ja ? "PROは全銘柄対応。3銘柄まで同時に比較できます。" : "Compare up to 3 supported stocks with PRO."}</p>
     {!result || !assessment ? <p className={styles.waiting}>{ja ? "もう1つ選ぶと、結果が開きます。" : "Choose one more to see the result."}</p>
       : <div className={`${compareStyles.results} ${compareStyles.resultView} ${styles.compareResult}`}>
         <VerdictHeading title={assessment.title} leader={assessment.leader} companies={result.companies} lang={lang} now={now} />
@@ -66,11 +66,11 @@ export default function CompareSample({ lang }: { lang: "ja" | "en" }) {
         <StatusOverlay companies={result.companies} lang={lang} now={now} />
         <section className={compareStyles.explain}><p>{assessment.description}</p>{assessment.note && <details><summary>{ja ? "比較条件・注意点" : "Comparison caveats"}</summary><ul><li>{assessment.note}</li></ul></details>}</section>
         <ScoreOverview companies={result.companies} lang={lang} now={now} />
-        <h2 className={compareStyles.companiesHeading}>{ja ? "会社ごとの長所と短所" : "Strengths and weaknesses by company"}</h2>
+        <h2 className={compareStyles.companiesHeading}>{ja ? "会社ごとの長所と短所" : "Pros & cons by company"}</h2>
         <div className={compareStyles.companyCards}>{result.companies.map((c, i) => <CompanyScoreCard colorIndex={i} key={c.ticker} company={c} lang={lang} now={now} />)}</div>
         <DetailPanels lang={lang}>
           {result.companies.filter(c => c.preparedAnalysis?.items.length).map(c => <section key={c.ticker}>
-            <h3>{c.name}（{c.ticker}）</h3>
+            <h3>{ja ? `${c.name}（${c.ticker}）` : `${c.name} (${c.ticker})`}</h3>
             <small>{ja ? "決算期末" : "Period ended"} {c.preparedAnalysis!.periodEnd}</small>
             <ul>{detailTraits(c, now).map(item => <li key={item.id}><strong data-kind={item.kind}>{item.short[lang]}</strong><p>{item.detail[lang]}</p></li>)}</ul>
           </section>)}
