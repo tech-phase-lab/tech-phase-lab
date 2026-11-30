@@ -70,3 +70,18 @@ export function parseDeepAnalyses(value: unknown): DeepAnalysis[] {
     } catch { return []; }
   });
 }
+
+/** The panel's question to /api/research/deep-analysis, checked and in a fixed order (it is also the shared copy's key): `kind`
+ * (earnings | indicator), `subject` (a ticker) and `limit` (1-30). An unknown parameter or value is refused (null). */
+export function deepAnalysisQuery(params: URLSearchParams): URLSearchParams | null {
+  const kind = params.get("kind"), subject = params.get("subject"), limit = params.get("limit");
+  if ([...params.keys()].some(key => !["kind", "subject", "limit"].includes(key))) return null;
+  if (kind !== null && kind !== "earnings" && kind !== "indicator") return null;
+  if (subject !== null && !/^[A-Z]{1,5}(?:[.-][A-Z]{1,2})?$/.test(subject)) return null;
+  if (limit !== null && !(/^[1-9][0-9]?$/.test(limit) && Number(limit) <= 30)) return null;
+  const query = new URLSearchParams();
+  if (kind) query.set("kind", kind);
+  if (subject) query.set("subject", subject);
+  if (limit) query.set("limit", limit);
+  return query;
+}
