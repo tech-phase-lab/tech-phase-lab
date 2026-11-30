@@ -10,6 +10,7 @@ import ProTag from "./pro-tag";
 import FeatureIcon from "./feature-icons";
 import FeatureSample from "./samples";
 import { JoinButton, JoinPanel } from "./join-panel";
+import PhoneAlertsSide from "./phone-alerts-side";
 import styles from "./styles.module.css";
 
 /** The one feature still shown by video (the others have a hands-on sample); only it carries 「動画で見る」 (owner's mockup, Nov 16). */
@@ -52,11 +53,14 @@ export function ProExperienceList() {
 function FeatureVideo({ feature, lang }: { feature: ProFeature; lang: "ja" | "en" }) {
   const ja = lang === "ja";
   const { src, poster } = videoFor(feature, lang);
+  // Computers (owner pack pro-samples-pc2-1201, mockup 02): the video on the left, unchanged, and the real settings' alerts on the right,
+  // tops level, the pair centred. Phones never show the right side.
   return <figure className={styles.videoFigure}>
     <div className={styles.media}>
       <video key={src} className={styles.video} src={src} poster={poster || undefined} controls playsInline muted preload="metadata" width={720} height={1566}
         aria-label={ja ? `${feature.name.ja}の動画` : `${feature.name.en || feature.name.ja} video`} />
     </div>
+    {feature.id === VIDEO_FEATURE && <PhoneAlertsSide ja={ja} />}
   </figure>;
 }
 

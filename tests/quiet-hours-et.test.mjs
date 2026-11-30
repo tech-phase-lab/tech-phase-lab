@@ -9,6 +9,17 @@ import * as quiet from "../lib/research/quiet-hours.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
+// The settings' line icons (moved to their own file so the PRO feature tour's phone-notification page can show them too).
+function iconsModule() {
+  const source = ts.transpileModule(read("../app/research/notification-icons.tsx"), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const target = { exports: {} };
+  new Function("require", "module", "exports", source)(id => {
+    if (id === "react/jsx-runtime") return jsxRuntime;
+    throw new Error(`unexpected import ${id}`);
+  }, target, target.exports);
+  return target.exports;
+}
+
 // The notifications page view, rendered with the real quiet-hours helpers and stand-ins for the rest.
 function view(props) {
   const source = ts.transpileModule(read("../app/research/notification-page-view.tsx"), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -21,6 +32,7 @@ function view(props) {
     if (id === "@/lib/research/home-install") return { SHOW_EVENT: "x", installContext: () => "none", isStandalone: () => false };
     if (id === "@/lib/research/quiet-hours") return quiet;
     if (id.endsWith(".css")) return { default: {} };
+    if (id === "./notification-icons") return iconsModule();
     throw new Error(`unexpected import ${id}`);
   }, target, target.exports);
   const base = { state: "on", label: "", busy: false, starting: false, usable: true, hasSubscription: true, message: "", testSent: false, received: false,

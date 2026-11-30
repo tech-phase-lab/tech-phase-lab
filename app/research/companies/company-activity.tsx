@@ -45,7 +45,9 @@ function timeCell(row: Row, lang: Language, now: number) {
 /** `sample` (the PRO feature tour's 監視22銘柄): saved made-up items at a fixed time, shown as PRO sees them. Nothing is fetched, no
  * deep-analysis panel or bell is drawn, and the visitor's real "seen" marks for the stock are left alone. */
 export type ActivitySample = { items: GeneralNewsItem[]; checkedAt: string };
-export default function CompanyActivity({ ticker, lang, sample }: { ticker: string; lang: Language; sample?: ActivitySample }) {
+/** `openOnComputer`: open at first on a screen 1024px or wider (the 監視22銘柄 sample's computer layout, owner pack pro-samples-pc2-1201);
+ * phones start closed as before. */
+export default function CompanyActivity({ ticker, lang, sample, openOnComputer = false }: { ticker: string; lang: Language; sample?: ActivitySample; openOnComputer?: boolean }) {
   const [data, setData] = useState<GeneralNewsFeed | null>(sample ? { ok: true, enabled: true, items: sample.items } : null);
   // Until PRO (or the owner) is confirmed this panel is the FREE version: 30 minutes behind, the latest five, headlines only.
   const memberPlan = useMemberDisplay();
@@ -57,6 +59,9 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   const [checkedAt, setCheckedAt] = useState<string | null>(sample?.checkedAt ?? null);
   const ja = lang === "ja";
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (openOnComputer && typeof window.matchMedia === "function" && window.matchMedia("(min-width:1024px)").matches) setOpen(true);
+  }, [openOnComputer]);
   // New-row dots (no NEW label, owner 11/26) and the blinking dot/badge follow two rules: an item that appeared
   // after the page opened, or one published within the hour and found promptly
   // (owner, Oct 14: MU showed many fresh items but nothing blinked). Opening
