@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_STALE_MS, bannerLine, closedDayClose, freshnessNote, closedDayLine, marketBanner, marketPhase, usMarketSession } from "../lib/research/us-market-session.ts";
+import { BOARD_STALE_MS, bannerLine, closedDayClose, freshnessNote, closedDayCloseLabel, marketBanner, marketPhase, usMarketSession } from "../lib/research/us-market-session.ts";
 
 const at = iso => usMarketSession(new Date(iso));
 
@@ -117,10 +117,10 @@ test("closed day: outside the holiday calendar only weekends count", () => {
   assert.equal(closed("2028-10-13T14:00:00Z"), null);
 });
 
-test("closed-day line: the trading day of the close shown, in Japanese and English, with no read time", () => {
-  assert.equal(closedDayLine({ month: 11, day: 13, weekday: 5 }, true), "休場 ・ 米国 11/13(金) の終値");
-  assert.equal(closedDayLine({ month: 11, day: 13, weekday: 5 }, false), "Closed · U.S. close of Fri 11/13");
-  assert.equal(closedDayLine({ month: 11, day: 25, weekday: 3 }, true), "休場 ・ 米国 11/25(水) の終値");
+test("closed-day band: the trading day of the close shown, in Japanese and English, with no read time", () => {
+  assert.equal(closedDayCloseLabel({ month: 11, day: 13, weekday: 5 }, true), "11/13(金)終値");
+  assert.equal(closedDayCloseLabel({ month: 11, day: 13, weekday: 5 }, false), "Nov 13 (Fri) close");
+  assert.equal(closedDayCloseLabel({ month: 11, day: 25, weekday: 3 }, true), "11/25(水)終値");
 });
 
 test("the status clock ticks every second, and stale prices are said separately (owner, Nov 24: プレ取引中 ・ 22:23:50 JST stood still)", async () => {

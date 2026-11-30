@@ -116,10 +116,36 @@ export function closeOfDayLabel(close: ClosedDay, ja: boolean): string {
   return ja ? `${close.month}/${close.day}（${"日月火水木金土"[close.weekday]}）の終値` : `Close · ${WEEKDAYS[close.weekday]}, ${MONTHS[close.month - 1]} ${close.day}`;
 }
 
-/** "休場 ・ 米国 11/13(金) の終値" / "Closed · U.S. close of Fri 11/13": no read time while the market is shut for the day. */
-export function closedDayLine(close: ClosedDay, ja: boolean): string {
-  const date = `${close.month}/${close.day}`;
-  return ja ? `休場 ・ 米国 ${date}(${"日月火水木金土"[close.weekday]}) の終値` : `Closed · U.S. close of ${WEEKDAYS[close.weekday]} ${date}`;
+/** The closed-day band's left part (owner, login-check-market-1130): "11/27(金)終値" / "Nov 27 (Fri) close". */
+export function closedDayCloseLabel(close: ClosedDay, ja: boolean): string {
+  const weekday = ja ? "日月火水木金土"[close.weekday] : WEEKDAYS[close.weekday];
+  return ja ? `${close.month}/${close.day}(${weekday})終値` : `${MONTHS[close.month - 1]} ${close.day} (${weekday}) close`;
+}
+/** The words before the countdown on the closed-day band. */
+export const preMarketCountdownLead = (ja: boolean) => ja ? "プレ開始まで" : "Pre-market in";
+
+/** 04:00 New York time on a New York date ("2026-11-30", read as UTC noon), as an instant: 09:00 UTC in standard time, 08:00 UTC in daylight time.
+ * The clocks change at 02:00, so 04:00 is never skipped or doubled. */
+function preMarketOpenAt(noon: number): number {
+  const standard = noon - 3 * 3_600_000; // 09:00 UTC that day
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).format(new Date(standard)));
+  return standard - (hour - 4) * 3_600_000;
+}
+/** When the next pre-market opens (04:00 New York time on the next trading day), from `at`, using the same holiday calendar and daylight-saving rules
+ * as closedDayClose: today's 04:00 when today trades and it is not 04:00 yet, else the next trading day's. The closed-day band counts down to it. */
+export function nextPreMarketOpen(at: Date): number {
+  const now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
+  let day = tradingDate(noon) && now.minutes < 4 * 60 ? noon : noon + DAY_MS;
+  while (!tradingDate(day)) day += DAY_MS;
+  return preMarketOpenAt(day);
+}
+/** The countdown on the closed-day band (owner, login-check-market-1130): "6:12:01" (hours:minutes:seconds), with the days in front from 24 hours
+ * on ("1日 21:12:01" / "1d 21:12:01"). Whole seconds are rounded up, so the last second shown is 0:00:01 and the band switches at 0. */
+export function preMarketCountdown(remainingMs: number, ja: boolean): string {
+  const total = Math.max(0, Math.ceil(remainingMs / 1000));
+  const days = Math.floor(total / 86_400), hours = Math.floor(total % 86_400 / 3600), minutes = Math.floor(total % 3600 / 60), seconds = total % 60;
+  const clock = `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  return days > 0 ? `${days}${ja ? "日" : "d"} ${clock}` : clock;
 }
 
 /** The home notice wording on a day the U.S. market is closed (owner, Nov 27; the exact words are the owner's to change, here only):

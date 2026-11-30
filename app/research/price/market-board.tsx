@@ -7,7 +7,7 @@ import { useChartStore } from "./use-chart-store";
 import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
 import { shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
-import { bannerLine, closedDayClose, closedDayLine, freshnessNote, marketBanner, marketPhase } from "@/lib/research/us-market-session";
+import { bannerLine, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
@@ -157,6 +157,20 @@ function ExtLine({ id, ext, label }: { id: string; ext: NonNullable<BoardQuote["
 
 /** The running clock of the status line (owner, Nov 24: "プレ取引中 ・ 22:23:50 JST" did not move). Its own component, so only these words
  * re-render every second, not the board and its chart. The age of the prices is said beside it when the reads have stopped, never by freezing it. */
+/** The closed-day band (owner, login-check-market-1130), one line: 「11/27(金)終値」, a thin divider, 「プレ開始まで」 and a countdown to the next
+ * pre-market open (04:00 New York time), ticking every second. At 0 it gives way to the usual pre-market line (`open`). */
+function ClosedBand({ ja, close, opensAt, minute, open }: { ja: boolean; close: ClosedDay; opensAt: number; minute: number; open: ReactNode }) {
+  const now = useSecond() ?? minute;
+  const left = opensAt - now;
+  if (left <= 0) return open;
+  return <span className={styles.closedBand}>
+    <span className={styles.closedText}>{closedDayCloseLabel(close, ja)}</span>
+    <i className={styles.closedRule} aria-hidden="true" />
+    <span className={styles.closedText}>{preMarketCountdownLead(ja)}</span>
+    <b className={styles.countdown}>{preMarketCountdown(left, ja)}</b>
+  </span>;
+}
+
 function StatusClock({ ja, fetchedAt }: { ja: boolean; fetchedAt: number | null }) {
   const now = useSecond();
   const stale = freshnessNote(ja, fetchedAt, now);
@@ -263,7 +277,8 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const last = !store.busy && chart.bars.length ? chart.bars[chart.bars.length - 1] : null;
   const now = useMinute();
   const phase = marketPhase(new Date(now ?? 0)), banner = marketBanner(phase);
-  // Weekends and NYSE holidays (until the next pre-market): "休場 ・ 米国 11/13(金) の終値", a grey point, and no after-hours line under the cards (owner, Nov 15).
+  // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130)
+  // and no after-hours line under the cards (owner, Nov 15).
   const closedDay = now === null ? null : closedDayClose(new Date(now));
   const shownPrice = quote?.price ?? last?.close ?? null;
   const tone = toneOf(quote?.percentChange ?? null);
@@ -280,11 +295,12 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const pick = (id: string) => { setSelected(id); setActive(null); };
   const name = (p: BoardPeriod) => PERIOD_LABEL[p][ja ? "ja" : "en"];
   const tabs = useFittedLabels(lang);
+  const openLine = <><span key={board.at} className={styles.dot} data-open={banner.lit} data-pulse={banner.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}
-      <div className={styles.state}>{first ? closedDay ? <><span className={styles.dot} data-closed="true" /><span>{closedDayLine(closedDay, ja)}</span></>
-        : <><span key={board.at} className={styles.dot} data-open={banner.lit} data-pulse={banner.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></> : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
+      <div className={styles.state} data-closed-band={first && closedDay ? "true" : undefined}>{first ? closedDay && now !== null ? <ClosedBand ja={ja} close={closedDay} opensAt={nextPreMarketOpen(new Date(now))} minute={now} open={openLine} />
+        : openLine : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
         const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);
         return <button type="button" key={item.id} className={styles.col} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setActive(null); if (lev) setCategory(CATEGORIES[0].id); }} aria-label={`${item.short} ${ja ? item.sub.ja : item.sub.en}`}>
