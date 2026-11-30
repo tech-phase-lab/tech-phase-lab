@@ -58,7 +58,8 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
   return()=>c.abort();
  },[requestSettings]);
  // Tonight's stars: the strongest story in today's Shock Gauge. Sent once the feed has answered (or failed).
- const stars=feed?.state==='ready'&&feed.articles.some(a=>a.stars!==null)?Math.max(...feed.articles.flatMap(a=>a.stars===null?[]:[a.stars])):null;
+ // An earlier edition shown in place of today's (feed.previous) is not tonight's news: its stars are not sent.
+ const stars=feed?.state==='ready'&&!feed.previous&&feed.articles.some(a=>a.stars!==null)?Math.max(...feed.articles.flatMap(a=>a.stars===null?[]:[a.stars])):null;
  const feedSettled=riskState!=='loading';
  useEffect(()=>{
   if(!feedSettled||!night)return;

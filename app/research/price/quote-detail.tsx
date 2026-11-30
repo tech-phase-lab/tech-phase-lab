@@ -164,7 +164,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
           height, about 3:2 — left: name, state and ★, price, extended hours, periods and chart; right: price alert, the two ranges, the figures, the credit. */}
       <section id="price" className={styles.board}>
       <div className={styles.boardLeft}>
-      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" />}<div className={styles.who}><h1>{title}</h1>{quote && <span className={`${styles.stateRow} ${styles.whoState}`}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span></span>}</div>
+      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" />}<div className={styles.who}><h1 className={longWord(title) ? styles.longName : undefined}>{title}</h1>{quote && <span className={`${styles.stateRow} ${styles.whoState}`}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span></span>}</div>
         {!bare && <button type="button" className={styles.star} aria-pressed={registered} disabled={!favorites.editable} onClick={toggleStar}>
           <svg viewBox="0 0 24 24" fill={registered ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" /></svg>{registered ? t("登録済み", "Saved") : t("登録", "Save")}</button>}</div>
         {quote ? <div className={styles.priceBlock}>
@@ -212,6 +212,9 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   if (embedded) return page;
   return <ResearchToolShell lang={lang} setLang={setLang} title={`${title}${bare ? "" : ` ${ticker}`}`} description="" showHeading={false}>{page}</ResearchToolShell>;
 }
+/** A name with a word too long for the narrow phone column (「TAIWAN SEMICONDUCTOR MANUFACTURING」) is set one size smaller, so the word is not
+ * cut in the middle across two lines (site audit, Nov 30). */
+function longWord(name: string) { return name.split(/\s+/).some(word => word.length >= 13); }
 function GaugeBar({ low, high, price }: { low: number | null; high: number | null; price: number }) {
   const position = rangePosition(price, low, high);
   return <div className={styles.gaugeBar}>{position !== null && <span className={styles.gaugeMark} style={{ left: `${position}%` }} />}</div>;

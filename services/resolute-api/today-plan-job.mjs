@@ -50,6 +50,7 @@ export const TODAY_INSTRUCTIONS='You write the 「今日やること」 (what to
  +'The estimate (§5) is only an estimate: when you mention it, say 推定 or 目安 (estimate). '
  +'On an up day never use down-day wording (むやみに動かない, 下がった日, 急落); on a down day never use up-day wording (浮かれて, 上がった日, 急騰). '
  +'When the Shock Gauge is unavailable, do not say that there was no news. '
+ +'When the Shock Gauge state is previous, its stories are from the earlier edition dated shockGauge.edition, not from today: never present them as today\'s news. '
  +'Never use … or ... and never cut a sentence short. No markdown, no emoji, no quotation marks around the headline.';
 
 const userHash=id=>createHash('sha256').update(id).digest('hex').slice(0,12);
@@ -151,23 +152,31 @@ export async function generateTodayPlan(facts,plan,recentHeadlines,model){
 }
 
 /** Pure assembly of one member's facts from what the job read. `estimate` is null for members without q08 or without data. */
-export function memberFacts({session,snapshot,articles,shockState,plan,settings,closes,estimate=null}){
+export function memberFacts({session,snapshot,articles,shockState,shockEdition=null,plan,settings,closes,estimate=null}){
  const watch=watchFacts(settings,closes,plan,session),checks=checkFacts(watch,plan,estimate);
  // The shared fixed plan's input, built as the home card builds it (app/resolute/home/today-card.tsx todayInput).
  const todayInput={date:session,news:newsOf(articles),thermometer:gaugeOf(articles,snapshot),
   lines:{buyDropPct:firstDropPct(plan.buyLines),stopLossPct:plan.stopLossPct??null,surgeCapPct:settings?.surgeCapPct??null},
   stocks:watch.map(w=>({symbol:w.symbol,fromReferencePct:w.fromReferencePct})),estimate};
- return {date:session,direction:marketDirection(articles),stars:maxStars(articles),shock:{state:shockState,items:shockItems(articles)},
+ return {date:session,direction:marketDirection(articles),stars:maxStars(articles),shock:{state:shockState,items:shockItems(articles),...(shockEdition?{edition:shockEdition}:{})},
   indexMoves:indexMoves(snapshot),thermometer:thermometerFacts(snapshot),watch,checks,estimate,reached:reachedLines(watch,plan,estimate),todayInput};
 }
 
-async function readShockGauge(pool,now){
+/** The day's Shock Gauge for the plan. When today's edition is missing, failed or empty, the most recent published edition is
+ * used (owner, Nov 30: the same edition members see, under its own date): state 'previous' with `edition` its date. */
+export async function readShockGauge(pool,now){
  const day=latestRiskDate(now);
+ const hiddenIds=async()=>new Set((await pool.query('SELECT article_id FROM resolute.risk_hidden')).rows.map(r=>r.article_id));
+ const usable=(row,hidden)=>{if(!row||row.state!=='ready'||!Array.isArray(row.articles)||row.articles.some(isLegacyRiskArticle))return null;
+  const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id))articles.push(a);}catch{}}return articles.slice(0,3);};
  const row=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
- if(!row||row.state!=='ready'||!Array.isArray(row.articles)||row.articles.some(isLegacyRiskArticle))return {state:'unavailable',articles:[]};
- const hidden=new Set((await pool.query('SELECT article_id FROM resolute.risk_hidden')).rows.map(r=>r.article_id));
- const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id))articles.push(a);}catch{}}
- return {state:'ready',articles:articles.slice(0,3)};
+ let hidden=null;
+ if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenIds();const a=usable(row,hidden);if(a?.some(x=>x.stars!==null))return {state:"ready",articles:a};}
+ const earlier=(await pool.query("SELECT day::text AS day,state,articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-60) AND state='ready' ORDER BY day DESC LIMIT 14",[day])).rows;
+ hidden??=await hiddenIds();
+ for(const r of earlier){const a=usable(r,hidden);if(a?.length&&a.some(x=>x.stars!==null))return {state:'previous',edition:r.day,articles:a};}
+ const today=usable(row,hidden);
+ return today?{state:'ready',articles:today}:{state:'unavailable',articles:[]};
 }
 
 /** The whole run. Idempotent per (member, market date): a stored plan is never replaced; a crash resumes where it stopped. */
@@ -217,7 +226,7 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   // No q08, or no matching data: null (the home shows no estimate).
   const estimate=est.missing?null:estimateFromRatio(plan,est.ratio);
   if(estimate)report.estimate++;
-  const facts=memberFacts({session,snapshot,articles:shock.articles,shockState:shock.state,plan,settings,closes,estimate});
+  const facts=memberFacts({session,snapshot,articles:shock.articles,shockState:shock.state,shockEdition:shock.edition??null,plan,settings,closes,estimate});
   const recent=(await pool.query(`SELECT plan->'headline'->>'ja' AS h FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date<$2 ORDER BY market_date DESC LIMIT 5`,[id,session])).rows.map(r=>r.h).filter(h=>typeof h==='string');
   const result=await generateTodayPlan(facts,plan,recent,model),stored=result.plan;
   for(const u of result.usage){report.inputTokens+=u.input_tokens??0;report.outputTokens+=u.output_tokens??0;}
