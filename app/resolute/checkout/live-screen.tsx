@@ -7,6 +7,7 @@ import { CheckoutLines, resoluteBuyLines, termsHref } from "../../legal/agree-bu
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
+import { OwnedNotice } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -131,6 +132,8 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    <p className={styles.orderNo}>{en?"Order ID":"注文番号"}: {order.orderId}</p>
   </section>
  </main>;
+ // The server refused a second first purchase (owner, Nov 30): 「購入済みです」 and the way home, not an error line under a buy button.
+ if(error==="ALREADY_PURCHASED" && !order) return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}<OwnedNotice language={language}/></main>;
  return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}
   <div className={styles.wrap}>
   <h1 className={styles.title}>{kind==="renewal"?(en?"Renew RESOLUTE":"RESOLUTEを更新する"):(en?"Checkout":"購入手続き")}</h1>

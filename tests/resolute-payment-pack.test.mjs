@@ -153,13 +153,16 @@ test('LP button: creates the order on the server and goes straight to PayPal (me
     const outfile = join(dir, 'buy.cjs');
     await build({ entryPoints: ['app/resolute/lp/buy-button.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: { '.css': 'empty' } });
     const BuyButton = require(outfile).default, id = '12345678-1234-4234-8234-123456789abc', approval = 'https://www.paypal.com/checkoutnow?token=ORDER12345678';
-    const run = async ({ signedIn, value = '7980', closed = false, language = 'ja', shown = '7980' }) => {
-      const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.test/resolute/lp' }), calls = [], went = [];
+    const run = async ({ signedIn, value = '7980', closed = false, language = 'ja', shown = '7980', owned = false, refused = false }) => {
+      const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.test/resolute/lp' }), calls = [], went = [], reads = [];
       Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: dom.window });
       Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: dom.window.document });
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       globalThis.fetch = async (url, options) => {
+        // Owner, Nov 30: the button first asks whether this visitor already owns RESOLUTE (401 signed out; one read per page).
+        if (String(url) === '/api/resolute/entitlements') { reads.push(url); return signedIn ? Response.json({ canUseTools: owned, canReceiveNotifications: owned }) : Response.json({ error: 'AUTH_REQUIRED' }, { status: 401 }); }
         const path = String(url).replace('/api/resolute/live-payments/', ''); calls.push(path);
+        if (refused) return Response.json({ error: 'ALREADY_PURCHASED' }, { status: 409 });
         if (closed) return Response.json({ error: 'PAYMENT_DISABLED' }, { status: 503 });
         if (path === 'orders' && !signedIn) return Response.json({ error: 'AUTH_REQUIRED' }, { status: 401 });
         if (path.endsWith('session')) return Response.json({ ready: true, sandbox: false });
@@ -170,14 +173,21 @@ test('LP button: creates the order on the server and goes straight to PayPal (me
       };
       const root = createRoot(document.getElementById('root'));
       await React.act(async () => root.render(React.createElement(BuyButton, { language, shownValue: shown, className: 'cta', navigate: url => went.push(url) }, 'RESOLUTEを手に入れる')));
+      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      if (owned) {
+        const text = document.getElementById('root').textContent, home = document.querySelector('[data-owned] a');
+        await React.act(async () => root.unmount());
+        return { calls, went, reads, text, home: home?.getAttribute('href'), button: null };
+      }
       const link = document.querySelector('a[data-buy]');
       assert.equal(link.getAttribute('href'), `/resolute/checkout?lang=${language}`);
       // The consent tick first (lawyer review, Nov 24; the no-tick case is in legal-final-1124.test.mjs).
       await React.act(async () => { document.querySelector('[data-consent] input').click(); });
       await React.act(async () => { link.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true })); });
       await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      const after = { text: document.getElementById('root').textContent, home: document.querySelector('[data-owned] a')?.getAttribute('href'), button: document.querySelector('a[data-buy]') };
       await React.act(async () => root.unmount());
-      return { calls, went };
+      return { calls, went, reads, ...after };
     };
     let r = await run({ signedIn: true });
     assert.deepEqual(r.calls, ['orders']); assert.deepEqual(r.went, [approval]);
@@ -190,6 +200,16 @@ test('LP button: creates the order on the server and goes straight to PayPal (me
     assert.deepEqual(r.went, [`/resolute/checkout?lang=ja&order=${id}&guest=1`]);
     r = await run({ signedIn: true, closed: true });
     assert.deepEqual(r.went, ['/resolute/checkout?lang=ja']);
+    // Owner, Nov 30: signed in and already owning RESOLUTE: 「購入済みです」 and the RESOLUTE home, no button, no order.
+    r = await run({ signedIn: true, owned: true });
+    assert.deepEqual(r.calls, []); assert.deepEqual(r.reads, ['/api/resolute/entitlements']);
+    assert.match(r.text, /購入済みです/); assert.equal(r.home, '/resolute?lang=ja');
+    r = await run({ signedIn: true, owned: true, language: 'en', shown: '59.00' });
+    assert.match(r.text, /Already purchased/); assert.equal(r.home, '/resolute?lang=en');
+    // The server refuses a second order (the payment service's ledger, or the owner's / HQ's account): the same notice, no navigation.
+    r = await run({ signedIn: true, refused: true });
+    assert.deepEqual(r.calls, ['orders']); assert.deepEqual(r.went, []);
+    assert.match(r.text, /購入済みです/); assert.equal(r.button, null);
   } finally {
     for (const [k, d] of before) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
     await rm(dir, { recursive: true, force: true });
