@@ -45,7 +45,8 @@ test("signing in from a RESOLUTE page comes back to it (the QR code opens /resol
 
 test("phone (resolute-mobile-all-1125 §14): the shared heading, the preview and the settings with round swatches, no QR code", () => {
   const screen = read("../app/resolute/wall/screen.tsx");
-  assert.match(screen, /<SectionHeading label="RULE CHARM" title=\{title\} description=\{lead\}\/>/);
+  assert.match(screen, /<SectionHeading label=\{kicker\} title=\{title\} description=\{lead\}\/>/);
+  assert.match(screen, /const kicker=en\?'RULES WALLPAPER':'RULE CHARM';/);
   assert.match(screen, /\{desktop\?s\.pc:s\.phoneLayout\}/);
   const css = read("../app/resolute/wall/reference.module.css");
   assert.match(css, /\.pcPreview, \.pcSettings \{[^}]*var\(--rz-panel-fill\) padding-box,var\(--rz-panel-edge\) border-box/);

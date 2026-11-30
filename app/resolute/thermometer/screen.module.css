@@ -1,4 +1,5 @@
-.indexSwitch{width:min(100%,250px)}
+/* 300px (was 250px): "TP Large Cap 100" did not fit half of 250px on one line (English review, Dec 1). */
+.indexSwitch{width:min(100%,300px)}
 .indexSwitch button{font-size:13px;padding:10px 12px;white-space:nowrap}
 .reading .explanation{font-size:13px;line-height:1.6;color:var(--sub);margin:8px 0}
 /* TP恐怖指数 card (owner spec, Nov 25): heading top left, % value, four equal bands with a gold ▼ and 15/20/30% ticks. */
