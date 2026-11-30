@@ -21,6 +21,7 @@ import {validateTodayOutput,parseTodayPlan,TODAY_OUTPUT_SCHEMA,TODAY_REJECTIONS}
 import {reserveAiSpend,serializeBudgetedRequest,todayPlanMonthlyLimit,TODAY_PLAN_RESERVATION_USD} from './ai-budget.mjs';
 import {boundedJSON} from './risk-store.mjs';
 import {createTonightJobHook,createTonightQuestionModel} from './tonight-questions.mjs';
+import {watchJob} from '../../lib/resolute/job-log.ts';
 
 /** RESOLUTE「今日やること」 daily job (owner, Nov 25; resolute-pc-1125 §4–§5).
  * Once each U.S.-market morning (JST), after the thermometer snapshot (resolute-thermometer-refresh, 08:00 JST) and the Shock Gauge
@@ -234,6 +235,12 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
  return report;
 }
 
+/** Skips (Nov 30): the day's thermometer snapshot is not stored (its own job failed or has not run): there is nothing to do and
+ * nothing was attempted, so the run ends with exit 0 (Railway: not CRASHED) and the log keeps state 'thermometer-not-ready'. The
+ * thermometer job's own log says why. */
+export const TODAY_PLAN_SKIPS=Object.freeze(['thermometer-not-ready']);
+/** The process exit code for a run's result: 0 for a finished run without errors and for a skip, else 1. */
+export const todayPlanExitCode=result=>result.state==='done'&&!result.errors||TODAY_PLAN_SKIPS.includes(result.state)?0:1;
 async function main(){
  if(process.env.RESOLUTE_TODAY_PLAN_JOB_ENABLED!=='true'){console.log(JSON.stringify({event:'RESOLUTE_TODAY_PLAN',state:'disabled'}));return;}
  let pool;
@@ -253,10 +260,11 @@ async function main(){
    splitLoader:createCachedSplitLoader(pool,createSplitLoader({apiKey:twelve,lease})),onlyUserIds:only.length?only:null,
    tonight:apiKey&&process.env.RESOLUTE_TONIGHT_AI_ENABLED==='true'?createTonightJobHook({pool,model:createTonightQuestionModel({apiKey,pool,limit:todayPlanMonthlyLimit()})}):null});
   console.log(JSON.stringify({event:'RESOLUTE_TODAY_PLAN',...result}));
-  if(result.state!=='done'||result.errors)process.exitCode=1;
+  if(todayPlanExitCode(result))process.exitCode=1;
  }catch(error){
   console.error(JSON.stringify({event:'RESOLUTE_TODAY_PLAN',state:'failed',code:['SCOPE','CONFIG','AI_BUDGET_NOT_CONFIGURED'].includes(error?.message)?error.message:'UNAVAILABLE'}));
   process.exitCode=1;
  }finally{await pool?.end();}
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();
+// The first line of every run (Nov 30: a run killed at its memory limit printed nothing); RESOLUTE_JOB_END closes it.
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const job=watchJob('today-plan','daily');await main();job.end();}

@@ -25,7 +25,7 @@ export function withThermometerFallback(readMoves,apiKey,fetcher=fetch){
   const {leaseFromEnv}=await import('../../lib/resolute/twelve-lease.ts');
   // Leased and paced like the thermometer itself (70 credits a minute), never one burst.
   const lease=leaseFromEnv(process.env,{tier:'warm',perMinute:70,deadline:Date.now()+300000});
-  const latest=[...missing].sort().at(-1),collected=await collectThermometer({enabled:true,apiKey,lease},latest,fetcher);
+  const latest=[...missing].sort().at(-1),collected=await collectThermometer({enabled:true,apiKey,lease,historyBars:MOVES_FALLBACK.historyBars},latest,fetcher);
   const measured=await readSessionMoves({query:async()=>({rows:[{shock:collected.shock??null,stocks:collected.shockStocks??null,intraday:collected.shockIntraday??null}]})},missing);
   return {...measured,...stored,...Object.fromEntries(missing.filter(s=>measured[s]).map(s=>[s,measured[s]]))};
  };
@@ -37,7 +37,9 @@ export function withThermometerFallback(readMoves,apiKey,fetcher=fetch){
  * through the Twelve Data lease on the background tier, paced at `perMinute`, with a deadline; nothing is stored. At most one
  * provider read per process (the latest missing session; about 140 symbols). Works without the thermometer reader too. Never
  * throws: a failed read leaves the stories without numbers. `stats` (counts and fixed codes only) is for the run's log line. */
-export const MOVES_FALLBACK={tier:'background',perMinute:60,deadlineMs:240000};
+/** historyBars (Nov 30, memory): only the bars the moves need (thermometer-provider.ts SHOCK_HISTORY_BARS), not the thermometer's
+ * 20 years. With 20 years this read alone peaked above 250 MB and the 06:00 run was killed at its memory limit (Nov 29–30). */
+export const MOVES_FALLBACK={tier:'background',perMinute:60,deadlineMs:240000,historyBars:160};
 export function withSessionMovesFallback(readMoves,apiKey,{fetcher=fetch,env=process.env,collect=null,lease=null,now=()=>Date.now()}={}){
  if(!readMoves&&!apiKey)return null;
  const stats={stored:0,fetched:0,source:'none'};let done=null;
@@ -52,7 +54,7 @@ export function withSessionMovesFallback(readMoves,apiKey,{fetcher=fetch,env=pro
    try{
     const run=collect??(await import('../../lib/resolute/thermometer-provider.ts')).collectThermometer;
     const l=lease??(await import('../../lib/resolute/twelve-lease.ts')).leaseFromEnv(env,{tier:MOVES_FALLBACK.tier,perMinute:MOVES_FALLBACK.perMinute,deadline:now()+MOVES_FALLBACK.deadlineMs});
-    const latest=[...missing].sort().at(-1),collected=await run({enabled:true,apiKey,lease:l},latest,fetcher);
+    const latest=[...missing].sort().at(-1),collected=await run({enabled:true,apiKey,lease:l,historyBars:MOVES_FALLBACK.historyBars},latest,fetcher);
     stats.credits=l.report?.().credits??null;
     return await readSessionMoves({query:async()=>({rows:[{shock:collected?.shock??null,stocks:collected?.shockStocks??null,intraday:collected?.shockIntraday??null}]})},missing);
    }catch{stats.fetchError=true;return {};}
