@@ -14,7 +14,7 @@ const within = <T,>(task: Promise<T>): Promise<T | null> => Promise.race([task.c
  * into the first HTML. */
 export default async function MarketPage() {
   const board = peekBoardSnapshot();
-  const [snapshot, macro] = await Promise.all([within(board), within(loadMacro(Date.now(), async () => (await board)?.quotes["WTI/USD"] ?? null))]);
+  const [snapshot, macro] = await Promise.all([within(board), within(loadMacro(async () => (await board)?.quotes["WTI/USD"] ?? null))]);
   const initialSnapshot = snapshot && Object.keys(snapshot.quotes).length ? { quotes: snapshot.quotes, charts: snapshot.charts } : null;
   const initialMacro = macro && macro.some(item => !item.unavailable) ? macro : null;
   return <MarketScreen initialSnapshot={initialSnapshot} initialMacro={initialMacro} />;

@@ -31,12 +31,12 @@ test("loadMacro: Treasury yields and the board's WTI; FRED only when they fail",
   const asked = [];
   try {
     globalThis.fetch = async url => { asked.push(String(url)); return new Response(String(url).includes("treasury.gov") ? TREASURY : FRED); };
-    const items = await loadMacro(NOW, async () => ({ price: 58.9, change: 0.5, asOf: "2026-11-30T09:20:00Z" }));
+    const items = await loadMacro(async () => ({ price: 58.9, change: 0.5, asOf: "2026-11-30T09:20:00Z" }), NOW);
     assert.deepEqual(items.map(item => [item.id, item.date, item.value, item.source]),
       [["DCOILWTICO", "2026-11-30", 58.9, "board"], ["DGS10", "2026-11-27", 4.94, "treasury"], ["DGS30", "2026-11-27", 5.33, "treasury"]]);
     assert.ok(!asked.some(url => url.includes("fred")), "no FRED read when the newer sources answer");
     globalThis.fetch = async url => String(url).includes("treasury.gov") ? new Response("", { status: 503 }) : new Response("observation_date,X\n2026-11-24,4.91\n2026-11-25,4.85\n");
-    const fallback = await loadMacro(NOW);
+    const fallback = await loadMacro(undefined, NOW);
     assert.deepEqual(fallback.map(item => [item.id, item.date, item.source]),
       [["DCOILWTICO", "2026-11-25", "fred"], ["DGS10", "2026-11-25", "fred"], ["DGS30", "2026-11-25", "fred"]]);
   } finally {

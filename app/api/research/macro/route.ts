@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
  * curve (data cache, one hour), so the shared cache keeps the answer ten minutes instead of six hours (audit, Nov 30: yields and WTI were
  * days old). */
 export async function GET() {
-  const items = await loadMacro(Date.now(), async () => (await peekBoardSnapshot())?.quotes["WTI/USD"] ?? null);
+  const items = await loadMacro(async () => (await peekBoardSnapshot())?.quotes["WTI/USD"] ?? null);
   return Response.json({ items }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=600, stale-while-revalidate=3600" } });
 }

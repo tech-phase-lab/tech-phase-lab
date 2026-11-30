@@ -61,7 +61,7 @@ export function wtiFromBoard(quote: WtiQuote, now: number): MacroQuote | null {
   return { id: "DCOILWTICO", date: newYorkDate(quote.asOf), value: Math.round(quote.price * 100) / 100, previous, source: "board" };
 }
 
-export async function loadMacro(now = Date.now(), wti: () => Promise<WtiQuote> = async () => null): Promise<MacroQuote[]> {
+export async function loadMacro(wti: () => Promise<WtiQuote> = async () => null, now = Date.now()): Promise<MacroQuote[]> {
   const start = new Date(now - 45 * 86400000).toISOString().slice(0, 10);
   const fred = async (id: string): Promise<MacroQuote> => {
     const response = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`, {
