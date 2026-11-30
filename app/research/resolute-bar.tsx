@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useOwnerAccount } from "./member-display-provider";
 import { useResearchLanguage } from "./use-research-language";
 import { signedInFromCookies } from "@/lib/resolute/landing-gate";
-import { BAR_DISMISS_KEY, BAR_EVENT, BAR_STATE_KEY, barStateFromAnswer, barVisible, needsRefresh, parseBarState, writeBarState } from "@/lib/research/resolute-bar-state";
+import { BAR_DISMISS_KEY, BAR_EVENT, BAR_STATE_KEY, barStateFromAnswer, barVisible, needsRefresh, parseBarState, stateAfterUnauthorized, writeBarState } from "@/lib/research/resolute-bar-state";
 import { noResoluteSlot, resoluteSlot, subscribeResoluteSlot } from "@/lib/research/resolute-slot";
 import styles from "./resolute-bar.module.css";
 
@@ -42,7 +42,7 @@ export default function ResoluteBar() {
       try {
         const response = await fetch("/api/resolute/entitlements", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });
         if (controller.signal.aborted) return;
-        if (response.status === 401) { writeBarState({ owned: false, anon: true }); return; }
+        if (response.status === 401) { const learned = stateAfterUnauthorized(signedIn); if (learned) writeBarState(learned); return; }
         if (!response.ok) return;
         const body = await response.json();
         const answer = barStateFromAnswer(body);

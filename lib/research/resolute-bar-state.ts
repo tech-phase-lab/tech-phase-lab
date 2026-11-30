@@ -53,3 +53,11 @@ export function needsRefresh(state: BarState | null, signedInKnown: boolean, now
   if (state.anon && signedInKnown) return true;
   return now - state.at >= REFRESH_MS;
 }
+
+/** Pure: what a 401 from /api/resolute/entitlements teaches. Signed out: nothing was bought under an account (`anon`). But a 401 while the
+ * device still holds a sign-in is the expired-session race of a returning member (production sweep, Nov 30: the home's first request
+ * goes out before Clerk renews the one-minute session token, so a signed-in RESOLUTE member got a 401). That answer says nothing about the
+ * purchase: keep what is remembered (null) and ask again on the next opening. */
+export function stateAfterUnauthorized(signedIn: boolean): { owned: false; anon: true } | null {
+  return signedIn ? null : { owned: false, anon: true };
+}
