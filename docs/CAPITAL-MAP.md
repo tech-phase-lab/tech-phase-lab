@@ -283,3 +283,6 @@ no new pillar pages are created here. Railway access/reauthentication remains pr
   codex/research-previewへのPRを開く（マージ・デプロイはしない）。リポジトリのシークレット `RESEARCH_USER_AGENT`
   （連絡先メールを含むUser-Agent）が必要。未設定なら何もせず終わる。GITHUB_TOKENで開いたPRではCIが自動で走らないため、
   レビュー時にプレビューの検査を回すこと。
+- ETF（オーナー指示 11/30：地図全体を最新に）：`scripts/capital-map/refresh-etfs.py DIR` で運用会社の日次ファイルから更新
+  （SPY・XLK・XLF 11/25、SMH 11/26、SOXX・ACWI 11/27）。解析は従来の取込（import-reviewed.py / import-acwi.py）と同じで、
+  13F部分には触れない。ETFの日次ファイルは自動取得の対象外（運用会社のサイトがブラウザ向けで、SMHはクッキーが要る）。

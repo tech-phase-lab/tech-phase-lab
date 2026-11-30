@@ -98,7 +98,9 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
   assert.equal(data.filter(p => p.kind === 'manager').length, 8);
   const etfs = data.filter(p => p.kind === 'etf');
-  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['SMH', 25], ['SOXX', 30], ['XLK', 75], ['XLF', 76]]);
+  // Issuer files of Nov 25-27 (refresh-etfs.py, audit Nov 30).
+  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['SMH', 25], ['SOXX', 30], ['XLK', 76], ['XLF', 76]]);
+  assert.ok(etfs.every(p => p.current.asOf >= '2026-11-25'));
   for (const p of etfs) {
     const rows = capitalRows(p.current);
     assert.equal(new Set(rows.map(r => r.securityId)).size, rows.length);
@@ -110,7 +112,7 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const spy = etfs.find(p => p.name === 'SPY').current;
   const smh = etfs.find(p => p.name === 'SMH').current;
   const nvda = etfOverlap(spy, smh).rows.find(r => r.ticker === 'NVDA');
-  assert.equal(nvda.shared, 8.336249);
+  assert.equal(nvda.shared, 5.824482);
   // Puts and calls stay distinct rows (Appaloosa's Q2 report, now the comparison quarter, has two).
   const history = JSON.parse(readFileSync(new URL('../lib/research/capital-map-history.json', import.meta.url), 'utf8'));
   const optionRows = data.filter(p => p.kind !== 'etf').flatMap(p => [...p.current.holdings, ...history[p.id].holdings]).filter(r => r.instrument !== 'stock');
@@ -121,11 +123,11 @@ test('ACWI preserves full global holdings and never matches foreign listings to 
   const acwi = JSON.parse(readFileSync(new URL('../lib/research/capital-map-acwi.json', import.meta.url), 'utf8'));
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
   const spy = data.find(p => p.name === 'SPY');
-  assert.equal(acwi.current.asOf, '2026-10-09');
-  assert.equal(acwi.current.holdings.length, 2197);
-  assert.equal(new Set(acwi.current.holdings.map(h => h.securityId)).size, 2197);
-  assert.ok(Math.abs(capitalRows(acwi.current).reduce((sum, r) => sum + r.weight, 0) - 98.95) < 1e-8);
-  assert.equal(etfOverlap(spy.current, acwi.current).rows.find(r => r.ticker === 'NVDA').shared, 5.06);
+  assert.equal(acwi.current.asOf, '2026-11-27');
+  assert.equal(acwi.current.holdings.length, 2196);
+  assert.equal(new Set(acwi.current.holdings.map(h => h.securityId)).size, 2196);
+  assert.ok(Math.abs(capitalRows(acwi.current).reduce((sum, r) => sum + r.weight, 0) - 98.99) < 1e-8);
+  assert.equal(etfOverlap(spy.current, acwi.current).rows.find(r => r.ticker === 'NVDA').shared, 3.56);
   assert.ok(etfOverlap(spy.current, acwi.current).rows.some(r => r.ticker === 'BRK.B'));
   const localTsm = acwi.current.holdings.find(h => h.ticker === '2330');
   assert.match(localTsm.securityId, /^acwi:Taiwan Stock Exchange:/);
