@@ -150,6 +150,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "SAP",
+      "ticker": "SAP",
+      "name": "SAP",
+      "name_en": "SAP",
+      "sub": "業務ソフト",
+      "sub_en": "Enterprise software",
+      "sub_short": "ソフト",
+      "sub_short_en": "Software",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2026年1〜3月期に「RISE with SAP」を選んだ顧客の1社として、CMSエナジーを挙げている",
+          "text_en": "Names CMS Energy among the customers that chose \"RISE with SAP\" in the first quarter of 2026",
+          "source": {
+            "label": "SAPの発表(2026年4月)",
+            "label_en": "SAP press release (April 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1000184/000110465926049650/tm2612672d1_ex99-1.htm",
+            "level": "official",
+            "date": "2026-04-28",
+            "quote": "These customers included: AIR LIQUIDE, Aptiv, Bristol-Myers Squibb, CMS Energy, ConocoPhillips, Diehl Group, Garuda Indonesia, Hyundai Motor EU, ITU (International Telecommunication Union), Nutresa, PayPal, PinkRoccade Local Government, Schweiter Technologies, Thales, Wella."
+          }
+        }
+      ]
     }
   ],
   "far": [],

@@ -20,7 +20,8 @@
     }
   ],
   "rivals": [
-    "IR"
+    "IR",
+    "NDSN"
   ],
   "companies": [
     {
@@ -227,6 +228,32 @@
             "level": "official",
             "date": "2026-10-21",
             "quote": "On August 31, 2026, the Company acquired Valco Cincinnati LLC and certain affiliated entities (collectively \"Valco Melton\")."
+          }
+        }
+      ]
+    },
+    {
+      "id": "NDSN",
+      "ticker": "NDSN",
+      "name": "ノードソン",
+      "name_en": "Nordson",
+      "sub": "塗布・ディスペンス機器",
+      "sub_en": "Dispensing equipment",
+      "sub_short": "機器",
+      "sub_short_en": "Equip",
+      "row": 1,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "投資家向け説明会の資料で、潤滑・塗布機器の主な同業(競合)としてノードソンを挙げている",
+          "text_en": "Its investor day deck lists Nordson among the select industry participants (competitors) in its lubrication and dispensing applications",
+          "source": {
+            "label": "グラコの投資家向け資料(2026年5月)",
+            "label_en": "Graco investor presentation (May 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/42888/000119312526205255/d864524dex991.htm",
+            "level": "official",
+            "date": "2026-05-05",
+            "quote": "Select Industry Participants: Lincoln/SKF, Groeneveld-Beka, Sames, Nordson, Binks (IDEX), Nordson"
           }
         }
       ]

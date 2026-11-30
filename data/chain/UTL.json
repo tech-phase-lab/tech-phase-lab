@@ -172,6 +172,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "BANGORGAS",
+      "ticker": "Bangor Natural Gas",
+      "name": "バンゴー・ナチュラル・ガス",
+      "name_en": "Bangor Natural Gas",
+      "sub": "ガス事業(メイン州)",
+      "sub_en": "Gas utility (Maine)",
+      "sub_short": "ガス",
+      "sub_short_en": "Gas",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年1月に7,140万ドルで買収した",
+          "text_en": "Acquired in January 2025 for $71.4 million",
+          "source": {
+            "label": "ユニティル 10-Q(2026年9月期)",
+            "label_en": "Unitil 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/755001/000075500126000038/utl-20260930.htm",
+            "level": "official",
+            "date": "2026-11-02",
+            "quote": "Acquisition of Bangor Natural Gas Company - On January 31, 2025, the Company acquired all issued and outstanding shares of Bangor Natural Gas Company for $71.4 million."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MAINENATGAS",
+      "ticker": "Maine Natural Gas",
+      "name": "メイン・ナチュラル・ガス",
+      "name_en": "Maine Natural Gas",
+      "sub": "ガス事業(メイン州)",
+      "sub_en": "Gas utility (Maine)",
+      "sub_short": "ガス",
+      "sub_short_en": "Gas",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2025年10月に9,110万ドルで買収した",
+          "text_en": "Acquired in October 2025 for $91.1 million",
+          "source": {
+            "label": "ユニティル 10-Q(2026年9月期)",
+            "label_en": "Unitil 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/755001/000075500126000038/utl-20260930.htm",
+            "level": "official",
+            "date": "2026-11-02",
+            "quote": "Acquisition of Maine Natural Gas Corporation - On October 31, 2025, the Company acquired all issued and outstanding shares of Maine Natural for $91.1 million."
+          }
+        }
+      ]
     }
   ],
   "far": [],

@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "HEXAGON",
+      "ticker": "Hexagon",
+      "name": "ヘキサゴン",
+      "name_en": "Hexagon",
+      "sub": "計測・設計ソフト",
+      "sub_en": "Metrology & CAM software",
+      "sub_short": "ソフト",
+      "sub_short_en": "CAM",
+      "row": 1,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "工具データを、ヘキサゴンのCAMソフトの工具ライブラリに直接取り込める連携を始めた(2025年12月)",
+          "text_en": "Integrated its verified tooling data into Hexagon's cloud Tool Library for its CAM software (December 2025)",
+          "source": {
+            "label": "ケナメタルの発表(2025年12月)",
+            "label_en": "Kennametal press release (December 2025)",
+            "url": "https://www.prnewswire.com/news-releases/kennametal-and-hexagon-to-jointly-deliver-faster-smarter-machining-302640464.html",
+            "level": "official",
+            "date": "2025-12-15",
+            "quote": "today announced a new integration with Hexagon's cloud-based Tool Library, combining Kennametal's tooling expertise with Hexagon's advanced Computer-Aided Manufacturing (CAM) technology."
+          }
+        }
+      ]
     }
   ],
   "far": [],
