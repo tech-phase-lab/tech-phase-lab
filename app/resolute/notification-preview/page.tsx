@@ -40,7 +40,7 @@ export default async function Page(){
   <Mail title="ひとことあり(アラートの内容から作成)" mail={ja.morning}/>
   <Mail title="材料がないときの定型文" mail={ja.empty}/>
   <h2>Closing-price alert (English)</h2><Mail title="Alert" mail={en.alert}/>
-  <h2>Morning note (English)</h2>
+  <h2>Follow-up note (English)</h2>
   <Mail title="With a note built from the alert" mail={en.morning}/>
   <Mail title="Fixed fallback when there are no facts" mail={en.empty}/>
  </main>;

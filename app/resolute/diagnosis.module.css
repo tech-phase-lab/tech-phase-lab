@@ -436,3 +436,7 @@
 .diagActions>.muted{font-size:12px}
 .shellBody{display:contents}
 .diag .card[aria-labelledby=question-heading]{padding-bottom:22px}
+
+/* English review (Dec 1): the three English account names (Tax withheld / No tax withheld / NISA account) overflowed the round
+   buttons three across at 340px. On a phone in English they stack, each on one row, with the full names kept. */
+@media(max-width:430px){.mobile:lang(en) .accountChoices{grid-template-columns:1fr}}

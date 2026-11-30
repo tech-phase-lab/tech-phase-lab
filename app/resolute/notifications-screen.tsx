@@ -19,7 +19,7 @@ import { judge } from "@/lib/resolute/alert-judge";
 import { resoluteAlertPushBody,resoluteMorningPushBody } from "@/lib/resolute/push-notice";
 import { latestAlertFromDigest } from "@/lib/resolute/latest-alert";
 import DeviceNotifications from "@/app/research/notification-settings";
-import { deliveryClock,deliveryZone } from "@/lib/resolute/delivery-time";
+import { deliveryClock,deliveryLabel,deliveryZone } from "@/lib/resolute/delivery-time";
 import pc from "./pc.module.css";
 import { useDesktop,useTouchDevice } from "./use-desktop";
 import SectionHeading from "./section-heading";
@@ -87,6 +87,10 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   return()=>c.abort();
  },[reviewPath,requestPlan]);
  const en=locale==="en",t=(ja:string,eng:string)=>en?eng:ja,isMorning=mode==="morning";
+ // ④ in English (English review, Dec 1): the note is sent at the member's alert time on the Japan day after the alert, which the English
+ // site shows in ET (5–8 PM, the U.S. evening; delivery-time.ts, notification-job.ts). It is not a morning there, so English calls it a
+ // follow-up note sent the day after an alert. Japanese is unchanged (翌朝 7–10時 日本時間 is true in Japan).
+ const noteKicker=en?"FOLLOW-UP":"GOOD MORNING",noteLead=t("お知らせの翌朝に、1通だけ届きます",`One short note the day after an alert, at ${deliveryLabel(draft.deliveryHourJst,locale)}`);
  const mailText=t("スマホ通知をオンにしていない場合はメールで届きます","If phone notifications aren’t on, you’ll get an email instead");
  function update(patch:Partial<NotificationSettings>){setDraft(s=>({...s,...patch}));setMessage("");}
  async function save(){
@@ -99,7 +103,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   finally{mutex.current=false;if(!c.signal.aborted)setBusy(false);}
  }
  useEffect(()=>()=>controllerRef.current?.abort(),[]);
- const messages:Record<string,string>={preparing:t("通知の保存は、いま準備中です。準備ができたら、この画面が自動で使えるようになります。","Saving your notification settings isn’t switched on yet. This screen will start working by itself once it is."),unavailable:t("通知設定を読み込めませんでした。まだ保存できません。","We couldn’t load your notification settings, so you can’t save changes yet."),invalid:t("銘柄と基準価格、上昇率を確認してください。","Check your stock symbols, reference prices and rise alert level."),saved:t("通知設定を保存しました。","Your notification settings are saved."),conflict:t("別の画面で設定が変わりました。保存済みの設定を読み込み、確認してください。","Your settings changed in another window. Load the saved settings and review them."),uncertain:t("保存を確認できませんでした。再送する前に、保存済みの設定を読み込んでください。","We couldn’t confirm the save. Load your saved settings before trying again.")};
+ const messages:Record<string,string>={preparing:t("通知の保存は、いま準備中です。準備ができたら、この画面が自動で使えるようになります。","You can’t save notification settings yet. You’ll be able to save them here once the feature is available."),unavailable:t("通知設定を読み込めませんでした。まだ保存できません。","We couldn’t load your notification settings, so you can’t save changes yet."),invalid:t("銘柄と基準価格、上昇率を確認してください。","Check your stock symbols, reference prices and rise alert level."),saved:t("通知設定を保存しました。","Your notification settings are saved."),conflict:t("別の画面で設定が変わりました。保存済みの設定を読み込み、確認してください。","Your settings changed in another window. Load the saved settings and review them."),uncertain:t("保存を確認できませんでした。再送する前に、保存済みの設定を読み込んでください。","We couldn’t confirm the save. Load your saved settings before trying again.")};
  const displayItems=draft.watchItems.length?draft.watchItems:[{symbol:"",referencePrice:0}];
  // A price or symbol typed now is on today's basis (stock splits): the item's old price day is dropped and the save stamps today.
  function changeItem(i:number,patch:Partial<NotificationSettings["watchItems"][number]>){update({watchItems:displayItems.map((x,k)=>k===i?{symbol:x.symbol,referencePrice:x.referencePrice,...patch}:x)});}
@@ -115,7 +119,9 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
  // 「届く通知の例」: the phone notification (screens/01_push_*) and the 「今日のお知らせ」 page it opens. Nothing is sent.
  const sample=events.length?latestAlertFromDigest({date:"2027-02-03",items:events}):null;
  const usd=(v:number)=>new Intl.NumberFormat(en?"en-US":"ja-JP",{style:"currency",currency:"USD"}).format(v);
- const timeButtons=<div className={styles.timeGrid}>{DELIVERY_HOURS.map(h=><button type="button" key={h} aria-pressed={draft.deliveryHourJst===h} onClick={()=>update({deliveryHourJst:h})}>{deliveryClock(h,locale)}</button>)}</div>;
+ // English shows "5 PM" in the narrow buttons (English review, Dec 1: "5:00 PM" broke into two lines at 340px); the full time and zone
+ // stay in the button's name. The sending moment is unchanged (delivery-time.ts).
+ const timeButtons=<div className={styles.timeGrid}>{DELIVERY_HOURS.map(h=><button type="button" key={h} aria-pressed={draft.deliveryHourJst===h} aria-label={en?deliveryLabel(h,locale):undefined} onClick={()=>update({deliveryHourJst:h})}>{en?deliveryClock(h,locale).replace(":00 "," "):deliveryClock(h,locale)}</button>)}</div>;
  const lineColors=["#ecd48f","#eba85a","#e5744f","#cf4a52","#b03a62"];
  const picks=[t("計画どおり動いた","I followed my plan"),t("見送った","I held off"),t("まだ迷っている","I'm still unsure")];
  const status=<>
@@ -135,10 +141,10 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
     <div className={styles.ruleCard}><dt>{t("買わない条件", "Conditions for holding off")}</dt><dd>{conditionText("q28",plan.noBuyConditions)}</dd></div>
     <div className={styles.ruleCard}><dt>{t("立ち止まる条件", "Conditions for pausing")}</dt><dd>{conditionText("q29",plan.haltConditions)}</dd></div>
    </dl>:<p>{t("保存済みの計画がありません", "No saved plan")}</p>}
-   <button type="button" className={styles.primary} onClick={()=>setPlanOpen(false)}>{t("④ 翌朝のひとことに戻る", "Back to your morning note")}</button>
+   <button type="button" className={styles.primary} onClick={()=>setPlanOpen(false)}>{t("④ 翌朝のひとことに戻る", "Back to your follow-up note")}</button>
   </dialog></>;
  const morningPicker=<>
-  <span className={styles.eyebrow}>GOOD MORNING</span>
+  <span className={styles.eyebrow}>{noteKicker}</span>
   <p className={styles.morningQuestion}>{en?"Quick check-in on yesterday's alert.":<><span className={styles.phrase}>昨日のお知らせから</span><span className={styles.phrase}>一晩が経ちました</span></>}</p>
   <p className={styles.muted}>{en?"Pick whichever feels closest right now.":<><span className={styles.phrase}>今の気持ちに近いものを</span><span className={styles.phrase}>1つだけ選んでください</span></>}</p>
   {pick?<div className={styles.morningAnswer}><div className={`${styles.verdict} ${styles.verdictOk}`}><strong>{picks[(["done","skipped","unsure"] as const).indexOf(pick)]}</strong></div><p>{tips[locale][pick]}</p><button type="button" className={styles.primary} onClick={()=>setPlanOpen(true)}>{t("計画を開く","Open your plan")}</button><button className={styles.ghost} onClick={()=>setPick(null)}>{t("選び直す","Choose again")}</button></div>:<div className={styles.options}>{(["done","skipped","unsure"] as const).map((k,i)=><button key={k} className={styles.option} onClick={()=>setPick(k)}>{picks[i]}</button>)}</div>}
@@ -148,17 +154,17 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   // ④ (owner, Nov 25). PC (01_翌朝のひとこと_温度計_PC 1): 「受け取り方」 on the left, the morning screen on the right, both
   // panels ending level; back to ③ on the left, save and on to ⑤ on the right. Phone (mobile 10): the morning screen first,
   // 「受け取り方」 below it, then save and the way on.
-  const heading=desktop?<header className={pc.head}><div><p className={pc.eyebrow}><b>GOOD MORNING</b>{t("翌朝のひとこと","Morning note")}</p><h1 className={pc.title}>{t("翌朝のひとこと","Morning note")}</h1>
-    <p className={pc.lead}>{t("お知らせの翌朝に、1通だけ届きます","One short notification the morning after an alert")}</p></div></header>
-   :<SectionHeading label="GOOD MORNING" title={t("翌朝のひとこと","Morning note")} description={t("お知らせの翌朝に、1通だけ届きます","One short notification the morning after an alert")}/>;
+  const heading=desktop?<header className={pc.head}><div><p className={pc.eyebrow}><b>{noteKicker}</b>{t("翌朝のひとこと","Follow-up note")}</p><h1 className={pc.title}>{t("翌朝のひとこと","Follow-up note")}</h1>
+    <p className={pc.lead}>{noteLead}</p></div></header>
+   :<SectionHeading label={noteKicker} title={t("翌朝のひとこと","Follow-up note")} description={noteLead}/>;
   const goodMorning=<section className={`${styles.card} ${styles.hero} ${desktop?pc.panel:""} ${pc.morningPanel}`}>
-   {draft.morningEnabled?morningPicker:<><span className={styles.eyebrow}>GOOD MORNING</span>{morningOff}</>}
+   {draft.morningEnabled?morningPicker:<><span className={styles.eyebrow}>{noteKicker}</span>{morningOff}</>}
    <p className={`${styles.disclaimer} ${pc.morningOnce}`}>{t("この通知は、昨日のお知らせについて1回だけ届きます。","We send this once per alert.")}</p>
   </section>;
   const howYouGetIt=<fieldset className={`${styles.settingsFields} ${pc.column}`} disabled={loading||busy||locked}>
    <section className={`${styles.card} ${desktop?pc.panel:""} ${pc.settings} ${pc.grow} ${pc.morningSettings}`}>
     <h2>{t("受け取り方","How you get it")}</h2>
-    <label className={`${styles.switchRow} ${pc.lined}`}><span className={pc.switchText}><span>{en?"Get the morning note":<><span className={styles.phrase}>翌朝のひとことを</span><span className={styles.phrase}>受け取る</span></>}</span><small>{t("オンにするとお知らせと同じ時間に届きます","Turn it on to receive a note at the same time as your alerts.")}</small></span><input type="checkbox" role="switch" checked={draft.morningEnabled} onChange={e=>update({morningEnabled:e.target.checked})}/></label>
+    <label className={`${styles.switchRow} ${pc.lined}`}><span className={pc.switchText}><span>{en?"Get the follow-up note":<><span className={styles.phrase}>翌朝のひとことを</span><span className={styles.phrase}>受け取る</span></>}</span><small>{t("オンにするとお知らせと同じ時間に届きます","Turn it on to get a note the day after an alert, at the same time as your alerts.")}</small></span><input type="checkbox" role="switch" checked={draft.morningEnabled} onChange={e=>update({morningEnabled:e.target.checked})}/></label>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届く時間","Delivery time")}<small>{deliveryZone(locale)}</small></h3>{timeButtons}</div>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届け先","Where it goes")}</h3>
      {touch||!desktop?<div className={pc.thisDevice}><DeviceNotifications lang={locale} scope="resolute" initiallyOpen/><p className={styles.muted}>{mailText}</p></div>
@@ -166,7 +172,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
        <div className={pc.destination}><b>{t("メール","Email")}</b><span>{mailText}</span></div></div>}
     </div>
     <div className={pc.morningBlock}><p className={pc.small}>{t("届く通知の例","Example notification")}</p>
-     <div className={pc.push} role="img" aria-label={`RESOLUTE: ${resoluteMorningPushBody(locale)}`}><span className={pc.pushHead}><b>RESOLUTE</b><time>{deliveryClock(draft.deliveryHourJst,locale)}</time></span><strong>{resoluteMorningPushBody(locale)}</strong><small>{t("押すと、この画面で3つから選べます","Tap it to open this screen and pick one of the three")}</small></div>
+     <div className={pc.push} role="img" aria-label={`RESOLUTE: ${resoluteMorningPushBody(locale)}`}><span className={pc.pushHead}><b>RESOLUTE</b><time>{deliveryClock(draft.deliveryHourJst,locale)}</time></span><strong>{resoluteMorningPushBody(locale)}</strong><small>{t("押すと、この画面で3つから選べます","Tap to open this page and pick one of three answers")}</small></div>
     </div>
    </section>
   </fieldset>;
@@ -203,7 +209,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
    {draft.surgeCapPct!==null?<label className={`${styles.compactField} ${pc.lined}`}><span>{t("基準からの上昇率","Rise from reference price")}</span><span><NumberInput decimal value={draft.surgeCapPct} onValueChange={value=>update({surgeCapPct:Number(value)})}/> %</span></label>:null}
   </section>;
   // The phone (and any touch screen at PC width) gets this device's own switch here; a PC shows where notices go instead.
-  const deliveryPanel=<section className={`${styles.card} ${pc.panel} ${pc.settings} ${pc.grow}`}><h2>{t("届く時間と届け先","Delivery time and where it goes")}</h2><p className={styles.muted}>{t("前の夜の終値をもとに、この時間にお知らせします(日本時間)","We check the U.S. closing prices and send alerts at this time (ET).")}</p>{timeButtons}
+  const deliveryPanel=<section className={`${styles.card} ${pc.panel} ${pc.settings} ${pc.grow}`}><h2>{t("届く時間と届け先","When & where alerts arrive")}</h2><p className={styles.muted}>{t("前の夜の終値をもとに、この時間にお知らせします(日本時間)","We check the U.S. closing prices and send alerts at this time (ET).")}</p>{timeButtons}
    <label className={`${styles.switchRow} ${pc.lined}`}><span>{t("終値アラートを受け取る","Receive closing-price alerts")}</span><input type="checkbox" role="switch" checked={draft.alertsEnabled} onChange={e=>update({alertsEnabled:e.target.checked})}/></label>
    {touch||!desktop?<div className={pc.thisDevice}><DeviceNotifications lang={locale} scope="resolute" initiallyOpen onState={setDeviceState} enableRef={enableDevice}/><p className={styles.muted}>{mailText}</p></div>
     :<div className={pc.destinations}><div className={pc.destination}><b>{t("スマホ通知","Phone notifications")}</b><span>{t("スマホでこの画面を開くと、オンにできます","Open this page on your phone to turn them on")}</span></div>
@@ -225,8 +231,8 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   </section>;
   const notes=<div className={pc.notes}><p className={styles.disclaimer}>{t("情報の提供であり、投資助言ではありません。","For information only. Not investment advice.")}</p>{deliveryNote}</div>;
   if(!desktop) return <div className={pc.content}>
-   <SectionHeading label="CLOSING ALERT" title={t("終値アラート","Closing-price alerts")} description={t("ラインに届いた日に、スマホ通知でお知らせ","Get a phone notification on the day a line is hit")}/>
-   {deviceState==="off"?<div className={pc.offBanner} role="status"><p><b>{t("スマホ通知がオフです","Phone notifications are off")}</b><span>{t("オンにすると、ラインに届いた朝にこのスマホへ届きます","Turn them on to get alerts on this phone the morning a line is reached")}</span></p>
+   <SectionHeading label="CLOSING ALERT" title={t("終値アラート","Closing-price alerts")} description={t("ラインに届いた日に、スマホ通知でお知らせ","Get an alert when a stock closes at or beyond your level")}/>
+   {deviceState==="off"?<div className={pc.offBanner} role="status"><p><b>{t("スマホ通知がオフです","Phone notifications are off")}</b><span>{t("オンにすると、ラインに届いた朝にこのスマホへ届きます","Turn them on to get alerts on this phone the evening a stock closes at your level (ET)")}</span></p>
     <button type="button" className={styles.primary} onClick={()=>enableDevice.current?.()}>{t("オンにする","Turn on")}</button></div>:null}
    {loading?<p role="status">{t("設定を読み込んでいます…","Loading your settings…")}</p>:null}
    <fieldset className={`${styles.settingsFields} ${pc.column}`} disabled={loading||busy||locked}>{watchPanel}{levelsPanel}{linesPanel}{deliveryPanel}</fieldset>
@@ -238,7 +244,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   </div>;
   return <div className={pc.content}>
    <header className={pc.head}><div><p className={pc.eyebrow}><b>CLOSING ALERT</b>{t("終値アラート","Closing-price alerts")}</p><h1 className={pc.title}>{t("終値アラート","Closing-price alerts")}</h1>
-    <p className={pc.lead}>{t("ラインに届いた日に、スマホ通知でお知らせ","Get a phone notification on the day a line is hit")}</p></div></header>
+    <p className={pc.lead}>{t("ラインに届いた日に、スマホ通知でお知らせ","Get an alert when a stock closes at or beyond your level")}</p></div></header>
    {loading?<p role="status">{t("設定を読み込んでいます…","Loading your settings…")}</p>:null}
    <div className={pc.columns}>
     <fieldset className={`${styles.settingsFields} ${pc.column}`} disabled={loading||busy||locked}>{watchPanel}{levelsPanel}{deliveryPanel}</fieldset>

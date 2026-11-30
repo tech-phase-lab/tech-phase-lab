@@ -67,7 +67,7 @@ test('PC home: 今日やること beside the needle meter, cards in a subgrid, t
  assert.match(section,/<FirstLineMeter view=\{firstLine\}/);assert.match(section,/quote\[locale\]\.reasons/);
  assert.match(css,/\.shockCard\[data-open\] \{[^}]*rgba\(255,90,100/);
  assert.ok(shell.includes('href==="/resolute/news"?"/resolute#shock-gauge":href'));
- assert.ok(shell.includes('{en?"Language and time zone":"言語とタイムゾーン"}</span>')&&shell.includes('{en?"Tech Phase":"Tech Phaseへ"}</span>'));
+ assert.ok(shell.includes('{en?"Language & time zone":"言語とタイムゾーン"}</span>')&&shell.includes('{en?"Tech Phase":"Tech Phaseへ"}</span>'));
  assert.match(read('app/resolute/news/screen.tsx'),/if\(desktop&&!review\)router\.replace\('\/resolute#shock-gauge'\)/);
  assert.match(css,/\.root, \.root \* \{ word-break:auto-phrase;/);
  assert.ok(!/…/.test(section+read('app/resolute/home/today-card.tsx')),'no "…" truncation');

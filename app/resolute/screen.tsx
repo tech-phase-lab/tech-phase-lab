@@ -161,13 +161,14 @@ function DiagnosisForm({locale,deny,draftSession}:{locale:DiagnosisLocale;deny:(
   ? <p className={pc.eyebrow}><b>{eyebrow}</b>{title}</p>
   : <SectionHeading label={eyebrow} title={title} description={lead} level={lead?1:2} className={styles.diagHead}/>;
  const quizName=en?"Rules quiz":"投資ルール診断";
- const introTitle=en ? <><span>Build your own investing</span><span>rules in 30 questions.</span></> : <><span>あなただけの投資ルールを</span><span>30問の質問でつくる</span></>;
+ // English is one text (English review, Dec 1: the two spans read "investingrules" when copied or read aloud).
+ const introTitle=en ? "Build your investing rules in 30 questions." : <><span>あなただけの投資ルールを</span><span>30問の質問でつくる</span></>;
  const introDescription=en ? <>Build clearer rules with each answer.<br/>Takes about five minutes.</> : <>答えるほどルールは鮮明になります。<br/>※所要時間 約5分</>;
  // The three steps of the quiz (owner's mockups 03 and 04_ルール診断_PC).
- const flow:[string,string][]=en?[["Answer 30 questions","Just tap · about 5 minutes"],["See your approach","Your strengths in the market and where you tend to waver"],["Get your investing rules","Carry them as a book and a wallpaper"]]
+ const flow:[string,string][]=en?[["Answer 30 questions","Just tap · about 5 minutes"],["See your approach","Your strengths in the market and where you tend to waver"],["Get your investing rules","Keep them in your rulebook and on your lock screen"]]
   :[["30問に答える","ボタンを押すだけ・約5分"],["あなたのタイプがわかる","相場での強みと迷いやすい場面"],["あなたの投資ルールができる","一冊と壁紙にして持ち歩けます"]];
  const flowList=<ol className={styles.diagFlow}>{flow.map(([title,sub],i)=><li key={title}><i>{i+1}</i><span><b>{title}</b><small>{sub}</small></span></li>)}</ol>;
- const currencyChoice=<fieldset className={styles.currencyChoice} aria-label={en?"Currency":"通貨"}>{(["JPY","USD"] as const).map(currency=><button type="button" key={currency} aria-pressed={draft.currency===currency} disabled={!!snapshot?.plan||loading} onClick={()=>{if(currency===draft.currency)return;if(Object.values(draft.answers).some(v=>v!==null)&&!window.confirm(en?"Changing currency clears your answers. Start again?":"通貨を変えると回答を消して最初から入力します。変更しますか？"))return;setDraft({...emptyDiagnosisDraft(),currency});}}>{currency==="JPY"?en?"Japanese yen · JPY":"日本円 · JPY":en?"US dollars · USD":"ドル · USD"}</button>)}</fieldset>;
+ const currencyChoice=<fieldset className={styles.currencyChoice} aria-label={en?"Currency":"通貨"}>{(["JPY","USD"] as const).map(currency=><button type="button" key={currency} aria-pressed={draft.currency===currency} disabled={!!snapshot?.plan||loading} onClick={()=>{if(currency===draft.currency)return;if(Object.values(draft.answers).some(v=>v!==null)&&!window.confirm(en?"Changing currency clears your answers. Start again?":"通貨を変えると回答を消して最初から入力します。変更しますか？"))return;setDraft({...emptyDiagnosisDraft(),currency});}}>{currency==="JPY"?en?"JPY · Yen":"日本円 · JPY":en?"USD · Dollars":"ドル · USD"}</button>)}</fieldset>;
  const introActions=<>{bodyMessage}{draftNotice}
   <button type="button" className={styles.primary} disabled={loading||locked} onClick={()=>{setMode("questions");setSaved(false);}}>{arrow(snapshot?.plan?c.redo:c.start,"after")}</button>
   {snapshot?.plan?<Link className={styles.primary} href="/resolute/notebook" prefetch={false}>{en?"Open my rulebook":"マイルールを開く"}</Link>:null}

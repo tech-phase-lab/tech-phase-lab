@@ -68,15 +68,15 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     <circle cx="150" cy="150" r="9" fill="#0a1018" stroke="#d8b36a" strokeWidth="2"/>
     <text x="15" y="165" fill="currentColor" fontSize="12">{t("冷えている", "Cool")}</text><text x="285" y="165" textAnchor="end" fill="currentColor" fontSize="12">{t("熱い", "Hot")}</text>
   </svg>;
-  const statusLine = (i: ThermometerIndex, r: ReturnType<typeof view>["reading"]) => sample ? t("表示見本・実際の相場ではありません", "Display sample · Not actual market data") : r ? `${r.asOf} ${t("米国市場の終値", "US market close")}` : gaugeStatus(snapshot, i, en);
-  const methodDetails = <details className={`${styles.card} ${styles.disclosure}`}><summary>{t("計算方法の概要", "How it is calculated")}</summary><dl className={styles.methodRows}>
+  const statusLine = (i: ThermometerIndex, r: ReturnType<typeof view>["reading"]) => sample ? t("表示見本・実際の相場ではありません", "Sample · Not market data") : r ? `${r.asOf} ${t("米国市場の終値", "US market close")}` : gaugeStatus(snapshot, i, en);
+  const methodDetails = <details className={`${styles.card} ${styles.disclosure}`}><summary>{t("計算方法の概要", "How it’s calculated")}</summary><dl className={styles.methodRows}>
     {THERMOMETER_METHOD.map(row => <div key={row.en.term}><dt>{row[locale].term}</dt><dd>{row[locale].text}</dd></div>)}
   </dl></details>;
   const moreDetails = <details className={`${styles.card} ${styles.disclosure}`}><summary>{t("くわしく", "Details")}</summary><dl className={styles.methodRows}>
     <div><dt>{t("何を見ている？", "What do we measure?")}</dt><dd>{t("次の2つの指標から、いまの相場の位置を見ています。", "We use two measures to show where the market stands.")}</dd></div>
     <div><dt>{t("① 高値からどれくらい下がったか", "1. How far prices have fallen from their high")}</dt><dd>{t("直近252営業日（約1年）の最も高い終値から、現在の終値が何％下がったかを見ます。", "The percentage decline from the highest closing price in the last 252 trading sessions (about one year).")}</dd></div>
     <div><dt>{t("② 長期の平均からどれくらい離れているか", "2. How far prices are from their long-term average")}</dt><dd>{t("直近200営業日の終値の平均（200日移動平均）と比べ、現在の終値が何％高いか・低いかを見ます。", "How far the latest close is above or below the average closing price over the last 200 trading sessions (the 200-day moving average).")}</dd></div>
-    <div><dt>{t("過去何年と比べる？", "How much history do we compare?")}</dt><dd>{t("それぞれの指標を、2008年の金融危機を含む過去約20年と比較します。2つを同じ重みでまとめ、過去の中でどの位置にあるかを5段階で示します。TP大型株100とTP半導体40は別々に計算します。", "Each measure is compared with about the past 20 years, including the 2008 financial crisis. We combine their percentile ranks equally, rank the result again, and show its historical position in five bands. TP Large Cap 100 and TP Semiconductor 40 are calculated separately.")}</dd></div>
+    <div><dt>{t("過去何年と比べる？", "How far back do we look?")}</dt><dd>{t("それぞれの指標を、2008年の金融危機を含む過去約20年と比較します。2つを同じ重みでまとめ、過去の中でどの位置にあるかを5段階で示します。TP大型株100とTP半導体40は別々に計算します。", "Each measure is compared with about the past 20 years, including the 2008 financial crisis. We combine their percentile ranks equally, rank the result again, and show its historical position in five bands. TP Large Cap 100 and TP Semiconductor 40 are calculated separately.")}</dd></div>
     <div><dt>{t("TP大型株100とは？", "What is TP Large Cap 100?")}</dt><dd>{t("米国の大型株100銘柄（NASDAQが公表する100銘柄）の株価を、同じ重みで平均した、Tech Phase独自の数値です。銘柄の見直しは年1〜2回です。", "Tech Phase's own figure: an equal-weighted average of 100 large U.S. stocks, the list Nasdaq publishes. The list is reviewed once or twice a year.")}</dd></div>
     <div><dt>{t("TP半導体40とは？", "What is TP Semiconductor 40?")}</dt><dd>{t("米国上場の半導体関連企業のうち、時価総額が大きい40社の株価を、同じ重みで平均した、Tech Phase独自の数値です。銘柄は3・6・9・12月に見直します。", "Tech Phase's own figure: an equal-weighted average of the 40 largest U.S.-listed semiconductor companies by market cap. The list is reviewed in March, June, September and December.")}</dd></div>
     <div><dt>{t("更新のタイミング", "When it updates")}</dt><dd>{t("米国市場の終値が確定したあと、1日1回の更新を予定しています。", "We plan to update this once a day, after US closing prices are confirmed.")}</dd></div>
@@ -101,7 +101,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
   // 4つの位置 (owner, Nov 25; PC and mobile 11): rows 上向き/下向き, columns 冷えている/熱い; the current cell glows with 「いま」.
   // PC shows each meaning in its cell; on the phone a cell shows its meaning below when tapped.
   const positionsCard = (current: number | null) => <section className={`${styles.card} ${desktop ? pc.panel : ""} ${gaugeStyles.positions}`} aria-labelledby="market-positions-heading">
-    <h2 id="market-positions-heading">{t("4つの位置", "Four ways the market can look")}</h2>
+    <h2 id="market-positions-heading">{t("4つの位置", "Four market conditions")}</h2>
     <p className={styles.muted}>{t("トレンドと相場の温度の組み合わせです。いまの位置が光ります。", "How the trend and the market temperature combine. The current position glows.")}</p>
     <div className={gaugeStyles.positionGrid} role="group" aria-label={t("トレンドと相場の温度", "Trend and market temperature")}>
       <span aria-hidden="true"/><span className={gaugeStyles.axisTop}>{t("冷えている", "Cool")}</span><span className={gaugeStyles.axisTop}>{t("熱い", "Hot")}</span>
@@ -155,7 +155,9 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     <section className={`${styles.card} ${styles.hero} ${styles.gaugeHero}`}>
       <div className={`${styles.tabs} ${gaugeStyles.indexSwitch}`} role="group" aria-label={t("対象指数", "Market index")}>
         <button type="button" aria-pressed={index === "nas100"} onClick={() => setIndex("nas100")}>{t("TP大型株100", "TP Large Cap 100")}</button>
-        <button type="button" aria-pressed={index === "sox"} onClick={() => setIndex("sox")}>{t("TP半導体40", "TP Semiconductor 40")}</button>
+        {/* English review (Dec 1): "TP Semiconductor 40" overflowed the half-width button at 340px. The phone button shows the short
+          name; its accessible name and every other place keep the full name. */}
+        <button type="button" aria-pressed={index === "sox"} aria-label={en && !desktop ? "TP Semiconductor 40" : undefined} onClick={() => setIndex("sox")}>{t("TP半導体40", desktop ? "TP Semiconductor 40" : "TP Semis 40")}</button>
       </div>
       <p className={styles.muted}>{indexAverage(index)}</p>
       {dial(index, score, label)}

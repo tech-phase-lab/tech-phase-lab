@@ -17,7 +17,7 @@ test("old index pages open the tracking ETF instead of asking for index symbols 
 test("RESOLUTE settings opens in the language a link names (?lang=en), like the other RESOLUTE screens", () => {
   const screen = read("../app/resolute/settings/screen.tsx");
   assert.match(screen, /new URLSearchParams\(window\.location\.search\)\.get\("lang"\)/);
-  assert.match(screen, /if \(value\.locale && !asked\.current\) setViewLocale\(value\.locale\);/);
+  assert.match(screen, /if \(value\.locale && !asked\.current && recall\("locale"\) === undefined\) setViewLocale\(value\.locale\);/);
 });
 
 test("calendar: English indicator titles name the month, never a raw 2026-11", () => {

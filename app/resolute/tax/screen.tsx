@@ -20,7 +20,8 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
   const [account, setAccount] = useState<AccountType>("specific_withholding");
   const [inputs, setInputs] = useState({ proceeds: "0", cost: "0", fees: "0", loss: "0", other: "0" });
   const en = locale === "en", t = (ja: string, eng: string) => en ? eng : ja;
-  const money = (n: number) => new Intl.NumberFormat(en ? "en-US" : "ja-JP", {maximumFractionDigits: 0}).format(n)+(en?" yen":"円");
+  // `n || 0` turns −0 (no tax change, negated) into 0, so the screen never shows "−0 yen" (English review, Dec 1).
+  const money = (n: number) => new Intl.NumberFormat(en ? "en-US" : "ja-JP", {maximumFractionDigits: 0}).format(n || 0)+(en?" yen":"円");
   const values = Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, parseTaxAmount(v, k === "fees" ? "yen" : "man")]));
   const valid = (tab === "sale" ? ["proceeds", "cost", "fees"] : ["loss", "other"]).every(k => values[k] !== null);
   const sale = valid && tab === "sale" ? calcSale({ taxYear: 2026, account, proceedsJpy: values.proceeds!, costJpy: values.cost!, feesJpy: values.fees! }) : null;
@@ -31,13 +32,13 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
   if (desktop) return <TaxPc {...{ locale, tab, setTab, account, setAccount, valid, sale, loss, notes, money, field, t }}/>;
   return <div className={styles.section}>
     <SectionHeading label="TAX" title={t("税金の目安", "Tax estimate")} description={t("日本在住の方向け・2026年分の売却", "For residents of Japan · Share sales in 2026")}/>
-    <div className={styles.tabs} role="group" aria-label={t("計算の種類", "Calculation")}><button aria-pressed={tab === "sale"} onClick={() => setTab("sale")}>{t("売却したとき", "When you sell")}</button><button aria-pressed={tab === "loss"} onClick={() => setTab("loss")}>{t("損切りしたとき", "When you sell at a loss")}</button></div>
+    <div className={styles.tabs} role="group" aria-label={t("計算の種類", "Calculation")}><button aria-pressed={tab === "sale"} onClick={() => setTab("sale")}>{t("売却したとき", "Selling")}</button><button aria-pressed={tab === "loss"} onClick={() => setTab("loss")}>{t("損切りしたとき", "Selling at a loss")}</button></div>
     <section className={styles.card}><h2>{t("口座の種類", "Account type")}</h2>
       <div className={styles.accountChoices}>{([
         ["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"], ["nisa", "NISA口座", "NISA account"]] as const).map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
       <p className={styles.muted}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
 
-      {tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "Total sale proceeds this year"))}{field("cost", t("その購入額の合計", "Total purchase cost of those shares"))}<details className={styles.mailDetails}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}
+      {tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={styles.mailDetails}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}
     </section>
     {!valid ? <p role="alert" className={styles.error}>{t("0〜1兆円の整数を入力してください。", "Enter whole-yen amounts from 0 to 1 trillion.")}</p> : <section className={`${styles.card} ${x.result} ${x.phoneResult}`} aria-live="polite">
       {/* Phone (owner, Nov 25, mobile 12): the take-home amount large, then profit, the tax in red and what is left in gold. */}
@@ -82,13 +83,13 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
     <header className={pc.head}>
       <div><p className={pc.eyebrow}><b>TAX</b>{t("税金の目安", "Tax estimate")}</p><h1 className={pc.title}>{t("税金の目安", "Tax estimate")}</h1>
         <p className={pc.lead}>{t("日本在住の方向け・2026年分の売却", "For residents of Japan · Share sales in 2026")}</p></div>
-      <div className={`${styles.tabs} ${x.tabs}`} role="group" aria-label={t("計算の種類", "Calculation")}><button aria-pressed={tab === "sale"} onClick={() => setTab("sale")}>{t("売却したとき", "When you sell")}</button><button aria-pressed={tab === "loss"} onClick={() => setTab("loss")}>{t("損切りしたとき", "When you sell at a loss")}</button></div>
+      <div className={`${styles.tabs} ${x.tabs}`} role="group" aria-label={t("計算の種類", "Calculation")}><button aria-pressed={tab === "sale"} onClick={() => setTab("sale")}>{t("売却したとき", "Selling")}</button><button aria-pressed={tab === "loss"} onClick={() => setTab("loss")}>{t("損切りしたとき", "Selling at a loss")}</button></div>
     </header>
     <div className={x.pair}>
       <section className={`${styles.card} ${pc.panel} ${x.inputs}`}><h2 className={x.panelTitle}>{t("口座の種類", "Account type")}</h2>
         <div className={`${styles.accountChoices} ${x.accounts}`}>{ACCOUNTS.map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
         <p className={x.accountNote}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
-        <div className={x.fields}>{tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "Total sale proceeds this year"))}{field("cost", t("その購入額の合計", "Total purchase cost of those shares"))}<details className={`${styles.mailDetails} ${x.more}`}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}</div>
+        <div className={x.fields}>{tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={`${styles.mailDetails} ${x.more}`}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}</div>
       </section>
       <section className={`${styles.card} ${pc.panel} ${x.result}`} aria-live="polite">
         <span className={styles.eyebrow}>RESULT</span>
@@ -104,7 +105,8 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
           <div><dt>{t("繰り越せる損失", "Loss you can carry forward")}</dt><dd>{money(loss.carryforward.newLossToCarry)}</dd></div>
         </dl><p className={x.small}>{account === "nisa" ? t("NISA口座の損失は、ほかの利益と通算できず、繰り越しもできないため、税金は変わりません。損を確定するかどうかは、ご自身で決めてください。", "NISA losses can't be offset against other gains or carried forward, so your tax doesn't change. Whether to sell at a loss is up to you.") : t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
         {notes.length ? <ul className={`${styles.taxNotes} ${x.small}`}>{notes.map(code => <li key={code}>{NOTE_TEXT[code]?.[locale]}</li>)}</ul> : null}
-        <p className={`${x.small} ${x.rate}`}>{t("税率は所得税15%・住民税5%・復興特別所得税の合計20.315%で計算しています。", "Calculated at 20.315%: income tax 15%, resident tax 5% and the reconstruction surtax.")}</p>
+        {/* The taxed-account rate is not shown under a NISA result, where nothing is taxed (English review, Dec 1). */}
+        <p className={`${x.small} ${x.rate}`}>{account === "nisa" ? t("NISA口座の利益は、非課税として計算しています。", "NISA gains are treated as tax-free in this estimate.") : t("税率は所得税15%・住民税5%・復興特別所得税の合計20.315%で計算しています。", "Calculated at 20.315%: income tax 15%, resident tax 5% and the reconstruction surtax.")}</p>
       </section>
     </div>
     <section className={pc.rules} aria-labelledby="tax-assumptions">

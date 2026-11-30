@@ -6,7 +6,7 @@ import pc from "./pc.module.css";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
 const steps=[
  ["/resolute/diagnosis","① 診断","① Quiz"], ["/resolute/simulation","② シミュレーション","② Simulator"],
- ["/resolute/alerts","③ 終値アラート","③ Closing-price alerts"], ["/resolute/morning","④ 翌朝のひとこと","④ Morning note"],
+ ["/resolute/alerts","③ 終値アラート","③ Closing-price alerts"], ["/resolute/morning","④ 翌朝のひとこと","④ Follow-up note"],
  ["/resolute/thermometer","⑤ 相場の温度計","⑤ Market gauge"], ["/resolute/tax","⑥ 税金の目安","⑥ Tax estimate"]
 ];
 /** `wide` (PC, owner Nov 25): one row, the way back on the left and the next step on the right, with `extra` just before it. */

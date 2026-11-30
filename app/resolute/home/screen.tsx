@@ -77,7 +77,8 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  </div>;
  const rules=<section className={s.sec}><div className={s.lab}>YOUR RULES</div><RuleTiles locale={locale} lockNumbers={lockNumbers}/></section>;
  const alerts=<section className={s.sec}><div className={s.lab}>ALERTS</div><AlertsPanel locale={locale} sampleLabel={displaySample}
-  expiry={expiry?`${en?'Access until ':'利用期限 '}${formatDisplay(expiry,en?'en':'ja',{dateStyle:'long'})}`:(en?'Access period not available':'利用期限は未確認です')}
+  // The owner's and HQ's accounts have no end date (English review, Dec 1: 「Access period not available」 read as a failure).
+  expiry={expiry?`${en?'Access until ':'利用期限 '}${formatDisplay(expiry,en?'en':'ja',{dateStyle:'long'})}`:entitlement?.accessBasis==='owner'||entitlement?.accessBasis==='hq_audit'?(en?'Operator access · no end date':'運営者アカウント・期限なし'):(en?'Access period not available':'利用期限は未確認です')}
   morning={settings?.settings.morningEnabled??null} saving={saving} onMorning={locked?null:on=>void setMorning(on)}/></section>;
  const foot=<footer className={s.foot}><Link href="/resolute/diagnosis">{en?'Retake the quiz':'診断をやり直す'}</Link></footer>;
  // PC (02_ホーム_PC): TODAY with the date, 今日やること beside the needle meter (same height), the Shock Gauge cards, YOUR RULES,

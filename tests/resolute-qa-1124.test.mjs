@@ -12,7 +12,7 @@ const files = dir => readdirSync(dir).flatMap(name => { const p = join(dir, name
 
 test('ドル, never 米ドル, on RESOLUTE screens', () => {
   for (const file of [...files('app/resolute'), ...files('lib/resolute')]) assert.doesNotMatch(readFileSync(file, 'utf8'), /米ドル/, file);
-  assert.match(read('../app/resolute/screen.tsx'), /"US dollars · USD":"ドル · USD"/);
+  assert.match(read('../app/resolute/screen.tsx'), /"USD · Dollars":"ドル · USD"/);
 });
 
 test('page language: Japanese by default, English for the English LP and ?lang=en; tools follow the language shown', () => {

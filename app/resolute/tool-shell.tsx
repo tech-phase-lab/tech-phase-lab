@@ -20,7 +20,7 @@ import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
 import pc_ from "./pc.module.css";
 import { useDesktop } from "./use-desktop";
 type Access = "loading"|"allowed"|"denied"|"signed-out"|"unavailable"|"mfa";
-const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Morning note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
+const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Follow-up note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
 const TOOLS: [string,string,string,ReactNode][] = [
  ["/resolute/notebook","マイルール","My rulebook",<path key="a" d="M7 4h10v16l-5-4-5 4z"/>],
  ["/resolute/wall","ルールのお守り","Rules wallpaper",<path key="b" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>],
@@ -137,7 +137,7 @@ export function ResolutePcFrame({ locale, setLocale, current, children }: { loca
     <button type="button" aria-pressed={en} onClick={()=>setLocale("en")}>EN</button>
    </div>
    <div className={pc_.sideFoot}>
-    <Link href="/resolute/settings" prefetch={false} className={pc_.item} aria-current={current==="/resolute/settings"?"page":undefined}><span>{en?"Language and time zone":"言語とタイムゾーン"}</span></Link>
+    <Link href="/resolute/settings" prefetch={false} className={pc_.item} aria-current={current==="/resolute/settings"?"page":undefined}><span>{en?"Language & time zone":"言語とタイムゾーン"}</span></Link>
     <Link href="/research" prefetch={false} className={pc_.item}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>{en?"Tech Phase":"Tech Phaseへ"}</span></Link>
    </div>
   </aside>
@@ -189,7 +189,7 @@ export function ResoluteHeader({locale,setLocale,variant="tool",home=false}:{loc
    {!reviewing ? <div className={h.foot}>
     <Link href="/resolute/settings#home-screen" prefetch={false} onClick={leave("/resolute/settings")}>{en?"Add to Home Screen":"ホーム画面に追加する方法"}</Link>
     <span aria-hidden="true">・</span>
-    <Link href="/resolute/settings" prefetch={false} onClick={leave("/resolute/settings")}>{en?"Language and time zone":"言語とタイムゾーン"}</Link>
+    <Link href="/resolute/settings" prefetch={false} onClick={leave("/resolute/settings")}>{en?"Language & time zone":"言語とタイムゾーン"}</Link>
    </div> : null}
   </nav> : null}
  </>;
