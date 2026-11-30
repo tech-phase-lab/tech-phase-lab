@@ -128,9 +128,9 @@ test("closed-day band: one line — the close, a thin rule, 「プレ開始ま�
   assert.match(board, /closedDay && now !== null \? <ClosedBand ja=\{ja\} close=\{closedDay\} opensAt=\{nextPreMarketOpen\(new Date\(now\)\)\}/);
   assert.match(board, /!closedDay && itemExt && <ExtLine/); // no after-hours line on a closed day, as before
   const css = read("app/research/price/board.module.css");
-  assert.match(css, /\.state\[data-closed-band\]\{flex-wrap:nowrap;padding:13px 5px 11px\}/);
+  assert.match(css, /\.state\[data-closed-band\]\{flex-wrap:nowrap;padding:9px 6px 7px\}/);
   assert.match(css, /\.closedBand\{display:flex;align-items:center;justify-content:center;[^}]*white-space:nowrap;line-height:1\}/);
-  assert.match(css, /\.closedText\{display:inline-flex;align-items:center;font-size:min\(13\.5px,3\.5vw\);line-height:1;color:#8c98ab\}/);
-  assert.match(css, /\.closedRule\{display:block;flex:none;width:1px;height:16px;/);
-  assert.match(css, /\.countdown\{display:inline-flex;align-items:center;[^}]*font:700 min\(20px,4\.9vw\)\/1 "IBM Plex Mono"[^}]*color:#4fe3a6\}/);
+  assert.match(css, /\.closedText\{display:inline-flex;align-items:center;font-size:13px;line-height:1;color:#8c98ab\}/);
+  assert.match(css, /\.closedRule\{display:block;flex:none;width:1px;height:12px;margin:0 8px;/);
+  assert.match(css, /\.countdown\{display:inline-flex;align-items:center;margin-left:8px;font:700 15px\/1 "IBM Plex Mono"[^}]*color:#4fe3a6\}/);
 });
