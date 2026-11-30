@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { providers } from "@/lib/research/intake";
 import { isFreshItem } from "@/lib/research/company-freshness";
-import { createNewsPoller, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
+import { createNewsPoller, noteNewsAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
 import { createWatchTracker } from "@/lib/research/watch-new-items";
 import { observePageActivity } from "@/lib/research/page-activity";
 import { readVisitStart } from "../use-alerts-unread";
@@ -140,7 +140,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
         // The full feed replacing a FREE one is not a batch of new stories: it only sets the baseline.
         if (!(access === "full" && newsAccess === "free")) markFresh(fresh);
         newsAccess = access;
-        setFeed(payload); setFailed(false); setCheckedAt(Date.now()); noteServed("news", access);
+        setFeed(payload); setFailed(false); setCheckedAt(Date.now()); noteServed("news", access); noteNewsAccess(access);
       },
       onFailure: () => setFailed(true),
     });

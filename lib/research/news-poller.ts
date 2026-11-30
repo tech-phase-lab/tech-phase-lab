@@ -5,9 +5,23 @@ export const NEWS_POLL_INTERVAL_MS = 5_000;
 export const NEWS_PUSH_SAFETY_INTERVAL_MS = 30_000;
 export const NEWS_RETRY_BASE_MS = 5_000;
 export const NEWS_REQUEST_TIMEOUT_MS = 15_000;
+/** A FREE viewer's watched-company alerts are 30 minutes behind (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md), so a 5-second check
+ * buys nothing but load: at the launch broadcast (Dec 16) most open tabs are FREE, and above the push service's 3,500 connections every
+ * one of them would ask every 5 seconds. A FREE tab checks every 30 seconds, the same as a tab with a live push connection, and a
+ * push signal still wakes it at once. PRO keeps 5 seconds. */
+export const NEWS_FREE_POLL_INTERVAL_MS = 30_000;
 
-export function newsPollDelay(consecutiveFailures: number, pushLive = false) {
-  if (consecutiveFailures <= 0) return pushLive ? NEWS_PUSH_SAFETY_INTERVAL_MS : NEWS_POLL_INTERVAL_MS;
+// What the server last answered this tab (`X-Tech-Alerts-Access`, lib/research/alerts-access.ts): the only input, never a guess from the page.
+let lastAccess: "full" | "free" | null = null;
+/** Each news reader passes the access its answer carried (servedAccess(response.headers)); unknown leaves the last one. */
+export function noteNewsAccess(access: "full" | "free" | null | undefined) { if (access === "full" || access === "free") lastAccess = access; }
+export const servedFreeNews = () => lastAccess === "free";
+
+export function newsPollDelay(consecutiveFailures: number, pushLive = false, free = servedFreeNews()) {
+  if (consecutiveFailures <= 0) {
+    const regular = pushLive ? NEWS_PUSH_SAFETY_INTERVAL_MS : NEWS_POLL_INTERVAL_MS;
+    return free ? Math.max(regular, NEWS_FREE_POLL_INTERVAL_MS) : regular;
+  }
   return Math.min(
     30_000,
     NEWS_RETRY_BASE_MS * (2 ** Math.min(consecutiveFailures - 1, 3)),

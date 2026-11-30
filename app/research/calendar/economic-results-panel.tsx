@@ -12,7 +12,8 @@ import { releaseView, type Scheduled } from "@/lib/research/economic-release-vie
 import EconomicReleaseItem from "./economic-release-item";
 import { earningsResults } from "@/lib/research/earnings-results";
 import { checkedBriefs, oneResultPerQuarter } from "@/lib/research/earnings-results-history";
-import { createNewsPoller, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
+import { createNewsPoller, noteNewsAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
+import { servedAccess } from "@/lib/research/alerts-access";
 import type { FirstCalendar } from "@/lib/research/calendar-first-paint";
 import { observePageActivity } from "@/lib/research/page-activity";
 import styles from "../research-tools.module.css";
@@ -94,6 +95,7 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
       load: async signal => {
         const response = await fetch("/api/research/news", { cache: "no-store", signal });
         if (!response.ok) throw Error("unavailable");
+        noteNewsAccess(servedAccess(response.headers));
         return publicNewsPayload(await response.json());
       },
       onSuccess: payload => { setUpdates(payload.officialUpdates ?? []); setBriefs(payload.resultBriefs ?? []); setEvents(payload.eventResults ?? []); setFailed(false); setLoaded(true); },

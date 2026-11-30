@@ -7,7 +7,7 @@ import { listedOfficialNews, listedOriginalPreviews } from "@/lib/research/home-
 import { officialNewsDisplay } from "@/lib/research/news-presentation";
 import { marketNewsBody, marketNewsDisplay } from "@/lib/research/market-news-display";
 import { clockTime, lateDetection, officialTime, recentPublication } from "@/lib/research/news-time";
-import { createNewsPoller, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
+import { createNewsPoller, noteNewsAccess as notePollAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
 import { observePageActivity } from "@/lib/research/page-activity";
 import { publishWire, serverWireSnapshot, subscribeWire, wireSnapshot } from "@/lib/research/wire-store";
 import { parseCompanyWire } from "@/lib/research/company-wire";
@@ -146,7 +146,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
         return { payload: availableNewsPayload(await response.json()), access: servedAccess(response.headers) };
       },
       onSuccess: ({ payload, access }) => {
-        noteNewsAccess.current(access);
+        noteNewsAccess.current(access); notePollAccess(access);
         const at = new Date().toISOString();
         snapshot = { data: payload, at, time: Date.now() };
         setData(payload); publishNews(payload); setError(false); setReceivedAt(at);

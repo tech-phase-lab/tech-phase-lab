@@ -2,32 +2,26 @@ import { parseCompanyWire } from "@/lib/research/company-wire";
 import { buildPublicNews } from "@/lib/research/public-news-response";
 import { alertsAccessHeader } from "@/lib/research/alerts-access";
 import { freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
-import { PRIVATE_HEADERS, readMonitor, viewerHasFullNews } from "@/lib/research/tech-news-server";
+import { PRIVATE_HEADERS, viewerHasFullNews } from "@/lib/research/tech-news-server";
+import { readMonitorFeed } from "@/lib/research/monitor-read";
+import { memoByInput } from "@/lib/research/shared-read";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 const headers = PRIVATE_HEADERS;
+// One validated feed per shared monitor copy (never modified here).
+const feedOf = memoByInput((raw: object) => buildPublicNews(raw));
+const wireOf = memoByInput((raw: object) => parseCompanyWire(raw));
 
 export async function GET() {
   try {
-    const base = process.env.RESEARCH_MONITOR_URL;
-    const token = process.env.RESEARCH_MONITOR_TOKEN;
-    if (!base || !token) throw new Error("Not configured");
-    const url = new URL(base);
-    if (url.username || url.password || (url.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1"].includes(url.hostname)))) {
-      throw new Error("Invalid monitor");
-    }
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/company-wire`; url.search = ""; url.hash = "";
     // The membership check and, for FREE, the news read that decides the newest five run alongside the wire read (owner, Nov 18).
+    // Both feeds are shared by every request this instance serves (lib/research/monitor-read.ts).
     const fullAccess = viewerHasFullNews();
-    const freeFeed = fullAccess.then(full => full ? null : readMonitor("news", 500_000, 5_000).then(raw => ({ feed: buildPublicNews(raw) })).catch(() => null));
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error("Unavailable");
-    const text = await response.text();
-    if (new TextEncoder().encode(text).length > 400_000) throw new Error("Oversized response");
-    const wire = parseCompanyWire(JSON.parse(text));
+    const freeFeed = fullAccess.then(full => full ? null : readMonitorFeed("news", 500_000, 5_000).then(raw => ({ feed: feedOf(raw as object) })).catch(() => null));
+    const wire = wireOf(await readMonitorFeed("company-wire", 400_000, 10_000) as object);
     if (await fullAccess) return Response.json(wire, { headers: { ...headers, ...alertsAccessHeader(true) } });
     // FREE: only the headlines inside the same 30-minute-delayed newest five that /api/research/news allows.
     // The selection needs the news feed too; without it nothing is sent rather than everything.
