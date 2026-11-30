@@ -146,7 +146,7 @@ export function storyTerms(...texts: string[]): string[] {
   return [...new Set(t.match(/[\p{Script=Katakana}ー]{2,}|\p{Script=Han}{2,}|[A-Za-z][A-Za-z0-9&.-]*[A-Za-z0-9]/gu) ?? [])].filter(w => !GENERIC_TERMS.has(w) && !/^(?:The|A|An|And|Of|In|On|To|For|By|At|As|It|Is|Was|Will|Says?|Said|U\.S|US)$/i.test(w));
 }
 /** The story an AI note is about: its Japanese headline and summary, the English headline, and the notes already used today. */
-export type RizelStory = { title: string; summary?: string; titleEn?: string; avoid?: readonly string[] };
+export type RizelStory = { title: string; summary?: string; titleEn?: string; avoid?: readonly string[]; measured?: readonly string[] };
 /** Fixed codes for an AI-written RIZEL line that breaks the rules: the RIZEL wording rules (quoteIssues), the summary wording rules
  * (summaryIssues), numbers and length. With the story (owner, Nov 28): at most RIZEL_AI_MAX_CHARS characters, it must name at least
  * one concrete word of the story (storyTerms; 'generic'), no stock phrase ('cliche'), no price call ('price-call'), not a note already
@@ -159,7 +159,7 @@ export function rizelIssues(line: { ja?: unknown; en?: unknown } | null | undefi
   if (!ja || !en || [...ja.replace(/\n/g, '')].length > max || en.length > 200 || /[<>\u0000]/.test(ja + en)) return ['shape'];
   const codes = [...quoteIssues({ ja: { title: ja, reasons: [] }, en: { title: en, reasons: [] } }), ...summaryIssues(ja, en)];
   if (!story) { if (/[0-9０-９]/.test(ja + en)) codes.push('number'); return [...new Set(codes)]; }
-  const source = [story.title, story.summary ?? '', story.titleEn ?? ''].join(' ').normalize('NFKC');
+  const source = [story.title, story.summary ?? '', story.titleEn ?? '', ...(story.measured ?? [])].join(' ').normalize('NFKC');
   if (((ja + ' ' + en).normalize('NFKC').match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
   const terms = storyTerms(story.title, story.summary ?? '', story.titleEn ?? '');
   if (!terms.some(w => ja.normalize('NFKC').includes(w))) codes.push('generic');
@@ -167,6 +167,58 @@ export function rizelIssues(line: { ja?: unknown; en?: unknown } | null | undefi
   if (PRICE_CALL.test(ja) || PRICE_CALL.test(en)) codes.push('price-call');
   if ((story.avoid ?? []).some(a => normalizeNote(a) === ja)) codes.push('repeat');
   return [...new Set(codes)];
+}
+/** The variety rules of an AI note (owner, Dec 1: 「リゼルの一言」 only repeated the headline, and every note of the edition ended
+ * the same way: 「〜か。」「見ておく」「気になるのは〜かだな」「…。」「報道ベース」). Checked over the whole edition, after the notes are
+ * written (one rewrite call per edition at most); the owner's own note is never checked. */
+/** A note sentence that shares at least this share of its character bigrams with the headline or one summary sentence restates it
+ * (tuned on the Dec 1 notes: 0.76 and 0.56 for the restating sentences; at most 0.38 for notes that name the story and add something). */
+export const RIZEL_ECHO_MAX = 0.5;
+/** …and repeats at least this many of them (a short sentence that names a date of the summary, angle (b), is not a restatement). */
+export const RIZEL_ECHO_MIN_SHARED = 8;
+/** The stock patterns of the Dec 1 notes. */
+export const RIZEL_STOCK = /^[^。！？!?\n]{1,60}か[。！？!?]|か(?:…|\.\.\.)|(?:…|\.\.\.)[。！!]?(?:\n|$)|見て(?:おく|おき|おこう)|気になるのは|かだな|報道ベース/;
+const plainText = (t: string) => t.normalize('NFKC').replace(/[\s、。，,．.！!？?「」『』（）()…・:：;；\-—–〜~'"“”‘’]/gu, '');
+function bigrams(t: string): Set<string> {
+  const c = [...plainText(t)], out = new Set<string>();
+  for (let i = 0; i + 1 < c.length; i++) out.add(c[i] + c[i + 1]);
+  return out;
+}
+const noteSentences = (t: string) => t.normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(x => [...plainText(x)].length >= 4);
+/** The largest share of one note sentence's bigrams found in the headline or in one summary sentence, counted only when at least
+ * RIZEL_ECHO_MIN_SHARED of them are shared (0 otherwise). */
+export function rizelEcho(ja: string, story: { title: string; summary?: string }): number {
+  const sources = [story.title, ...noteSentences(story.summary ?? '')].map(bigrams).filter(b => b.size);
+  let max = 0;
+  for (const s of noteSentences(ja)) {
+    const g = bigrams(s);
+    if (!g.size) continue;
+    for (const src of sources) { let hit = 0; for (const x of g) if (src.has(x)) hit++; if (hit >= RIZEL_ECHO_MIN_SHARED) max = Math.max(max, hit / g.size); }
+  }
+  return Math.round(max * 100) / 100;
+}
+/** How a note opens and closes: its first three characters, the last three of its first sentence (when it has two or more), and
+ * its last three, punctuation left out. */
+export function rizelShape(ja: string): { open: string; firstEnd: string | null; close: string } {
+  const all = [...plainText(ja)], parts = noteSentences(ja);
+  const firstEnd = parts.length > 1 ? [...plainText(parts[0])].slice(-3).join('') : null;
+  return { open: all.slice(0, 3).join(''), firstEnd, close: all.slice(-3).join('') };
+}
+/** True when two notes of the same edition open or close the same way. */
+export function sameRizelShape(a: string, b: string): boolean {
+  const x = rizelShape(a), y = rizelShape(b);
+  return x.open === y.open || x.close === y.close || x.firstEnd !== null && x.firstEnd === y.firstEnd;
+}
+/** Fixed codes for an AI note that breaks the variety rules: 'echo' (a sentence restates the headline or the summary), 'stock'
+ * (a stock pattern, RIZEL_STOCK), 'same-pattern' (it opens or closes like another note of the same edition, `others`). */
+export function rizelVarietyIssues(line: { ja?: unknown } | null | undefined, story: { title: string; summary?: string }, others: readonly string[] = []): string[] {
+  const ja = typeof line?.ja === 'string' ? normalizeNote(line.ja) : '';
+  if (!ja) return ['shape'];
+  const codes: string[] = [];
+  if (rizelEcho(ja, story) > RIZEL_ECHO_MAX) codes.push('echo');
+  if (RIZEL_STOCK.test(ja.normalize('NFKC'))) codes.push('stock');
+  if (others.some(o => o && normalizeNote(o) !== ja && sameRizelShape(ja, normalizeNote(o)))) codes.push('same-pattern');
+  return codes;
 }
 /** The `edit` query of the owner page (one story from the morning mail), or null when it is not a story id. */
 export const editTarget = (v: unknown): string | null => typeof v === 'string' && (HEX64.test(v) || ADDED_ID.test(v)) ? v : null;
