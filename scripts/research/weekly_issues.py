@@ -67,12 +67,29 @@ def connect(path):
 
 # ---- checking what is written ------------------------------------------------
 
+# A paragraph break the model wrote escaped once too often: the two characters backslash + n, which the page showed as they are
+# (review, Dec 1: "\\n" inside the Dell and Nvidia texts). Turned into a real line break where an issue is saved and where a stored one
+# is read, and nowhere else: no other text of the site is touched.
+_ESCAPED_BREAK = re.compile(r"\\r\\n|\\n")
+
+
+def breaks(value):
+    """`value` with every escaped line break made a real one: strings, and the strings inside lists and dicts (an issue's parts)."""
+    if isinstance(value, str):
+        return _ESCAPED_BREAK.sub("\n", value)
+    if isinstance(value, list):
+        return [breaks(item) for item in value]
+    if isinstance(value, dict):
+        return {key: breaks(item) for key, item in value.items()}
+    return value
+
+
 def _text(value, field, limit, required=True):
     if value is None and not required:
         return ""
     if not isinstance(value, str) or "\x00" in value:
         raise ValueError(f"invalid-weekly-{field}")
-    value = value.strip()
+    value = breaks(value).strip()
     if (required and not value) or len(value) > limit:
         raise ValueError(f"invalid-weekly-{field}")
     return value
@@ -267,11 +284,12 @@ def _english_for_reader(edition):
 # ---- reading -----------------------------------------------------------------
 
 def _issue(row, owner=False):
-    value = {"id": row["id"], "number": row["number"], "status": row["status"], "date": row["date"], "headline": row["headline"], "lead": row["lead"],
-             "parts": json.loads(row["parts"]), "sources": json.loads(row["sources"])}
+    # Issues saved before escaped breaks were fixed on saving (issue 1) are fixed here, on reading; the stored row is left as it is.
+    value = {"id": row["id"], "number": row["number"], "status": row["status"], "date": row["date"], "headline": breaks(row["headline"]), "lead": breaks(row["lead"]),
+             "parts": breaks(json.loads(row["parts"])), "sources": json.loads(row["sources"])}
     edition = english_edition(row)
     if edition:  # the English reader's copy (owner, Nov 30); absent while missing or stale, and the page shows the Japanese
-        value["en"] = _english_for_reader(edition)
+        value["en"] = breaks(_english_for_reader(edition))
     if owner:
         value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"],
                      archivedAt=row["archived_at"], request=row["owner_request"],

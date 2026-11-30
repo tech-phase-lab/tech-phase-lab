@@ -52,12 +52,12 @@ export default function GenrePicker({ lang, value, onChange }: { lang: "ja" | "e
         <button ref={opener} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>▦ {ja ? "一覧" : "All"}</button>
       </div>
       <div className={styles.row}>
-        <button type="button" className={styles.arrow} aria-label={ja ? "前のジャンル" : "Previous genre"} onClick={() => move(-1)}><Chevron /></button>
-        <button type="button" className={styles.name} onClick={() => setOpen(true)} aria-label={`${name(current)} (${ja ? "ジャンルを選ぶ" : "Choose a genre"})`}>
+        <button type="button" className={styles.arrow} aria-label={ja ? "前のジャンル" : "Previous category"} onClick={() => move(-1)}><Chevron /></button>
+        <button type="button" className={styles.name} onClick={() => setOpen(true)} aria-label={`${name(current)} (${ja ? "ジャンルを選ぶ" : "Choose a category"})`}>
           <strong style={{ fontSize: name(current).length <= 8 ? 24 : name(current).length <= 12 ? 20 : 17 }}>{name(current)}</strong>
           <small>{current.tickers.join(" ")}</small>
         </button>
-        <button type="button" className={styles.arrow} aria-label={ja ? "次のジャンル" : "Next genre"} onClick={() => move(1)}><Chevron flip /></button>
+        <button type="button" className={styles.arrow} aria-label={ja ? "次のジャンル" : "Next category"} onClick={() => move(1)}><Chevron flip /></button>
       </div>
       <div className={styles.dashes} aria-hidden="true">{radarGenres.map(genre => <i key={genre.id} className={genre.id === value ? styles.on : ""} />)}</div>
     </section>
@@ -67,9 +67,9 @@ export default function GenrePicker({ lang, value, onChange }: { lang: "ja" | "e
     </div>
     {open && createPortal(<div className={styles.layer}>
       <button type="button" className={styles.backdrop} aria-label={ja ? "閉じる" : "Close"} tabIndex={-1} onClick={() => setOpen(false)} />
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={ja ? "ジャンルを選ぶ" : "Choose a genre"}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={ja ? "ジャンルを選ぶ" : "Choose a category"}>
         <span className={styles.handle} aria-hidden="true" />
-        <header><h2>{ja ? "ジャンルを選ぶ" : "Choose a genre"}</h2><button ref={closer} type="button" className={styles.close} aria-label={ja ? "閉じる" : "Close"} onClick={() => setOpen(false)}>×</button></header>
+        <header><h2>{ja ? "ジャンルを選ぶ" : "Choose a category"}</h2><button ref={closer} type="button" className={styles.close} aria-label={ja ? "閉じる" : "Close"} onClick={() => setOpen(false)}>×</button></header>
         <div className={styles.grid}>
           {radarGenres.map(genre => {
             const on = genre.id === value;

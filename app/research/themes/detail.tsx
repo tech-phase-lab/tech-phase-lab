@@ -20,7 +20,7 @@ export function ThemeCard({ theme, row, ja }: { theme: ThemeDefinition; row: The
     <p className={styles.label}>THEME</p>
     <h2>{ja ? theme.ja : theme.en}</h2>
     <div className={styles.themeMeta}>{group && <em className={styles.tag}>{ja ? group.ja : group.en}</em>}<span>{t(`${theme.tickers.length}銘柄`, `${theme.tickers.length} stocks`)}</span></div>
-    {row && <div className={styles.themeBig}><strong className={toneClass(row.value)}>{arrow(row.value)} {signed(row.value)}</strong><span>{t(`テーマ内${row.covered}銘柄の平均`, `Average of ${row.covered} stocks`)}</span></div>}
+    {row && <div className={styles.themeBig}><strong className={toneClass(row.value)}>{arrow(row.value)} {signed(row.value)}</strong><span>{t(`テーマ内${row.covered}銘柄の平均`, row.covered === theme.tickers.length ? `Average of ${row.covered} ${row.covered === 1 ? "stock" : "stocks"}` : `Based on ${row.covered} of ${theme.tickers.length} stocks`)}</span></div>}
   </section>;
 }
 
@@ -51,7 +51,7 @@ export default function ThemeDetailScreen({ id }: { id: string }) {
         ? <DivergingChart ja={ja} mono rows={priced.map(member => ({ id: member.ticker, value: member.value, href: `/research/stocks?q=${encodeURIComponent(member.ticker)}`, name: member.ticker, sub: names[member.ticker]?.[ja ? "ja" : "en"] }))} />
         : <p className={styles.empty}>{t("この期間の株価データがありません。", "No price data for this period.")}</p>)}
       {state === "ready" && data && <div className={styles.fine}>
-        <p>{t("強い順に、上から並びます。銘柄を押すと、その銘柄のページが開きます。", "Ranked from the strongest. Select a stock to open its page.")}</p>
+        <p>{t("強い順に、上から並びます。銘柄を押すと、その銘柄のページが開きます。", "Strongest first. Select a stock for details.")}</p>
         <p>{updateNote(data, ja)}</p>
         <p>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
       </div>}

@@ -127,11 +127,11 @@ function CompanyScoreCard({company:c,lang,now,colorIndex=0}: {company:Comparison
       <div className={styles.traitBoxes}>
         <section className={styles.traitBox} aria-label={ja ? "長所" : "Strengths"}>
           <h4>{ja ? "長所" : "Strengths"}</h4>
-          {highlights.strengths.length ? <ul>{highlights.strengths.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
+          {highlights.strengths.length ? <ul>{highlights.strengths.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None flagged"}</p>}
         </section>
         <section className={`${styles.traitBox} ${styles.weaknessBox}`} aria-label={ja ? "短所" : "Weaknesses"}>
           <h4>{ja ? "短所" : "Weaknesses"}</h4>
-          {highlights.weaknesses.length ? <ul>{highlights.weaknesses.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None"}</p>}
+          {highlights.weaknesses.length ? <ul>{highlights.weaknesses.map(item=><TraitLine key={item.text} {...item}/>)}</ul> : <p>{availability ? "—" : ja ? "該当なし" : "None flagged"}</p>}
         </section>
       </div>
       <section className={styles.companyStatus} aria-label={ja ? `${c.name}のステータス` : `${c.name} status`}>

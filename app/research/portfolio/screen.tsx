@@ -236,8 +236,8 @@ function Empty({ ja, pick, onManual }: { ja: boolean; pick: (event: React.Change
     </section>
     <ol className={s.steps}>
       <li><i>1</i>{t("証券会社のアプリで、保有銘柄の画面を開く", "Open the holdings screen in your broker's app")}</li>
-      <li><i>2</i>{t("スクリーンショットを撮って、ここで選ぶ", "Take a screenshot and pick it here")}</li>
-      <li><i>3</i>{t("読み取った内容を確認して、登録する", "Check what was read, then save it")}</li>
+      <li><i>2</i>{t("スクリーンショットを撮って、ここで選ぶ", "Take a screenshot, then select it here")}</li>
+      <li><i>3</i>{t("読み取った内容を確認して、登録する", "Review the details, then save.")}</li>
     </ol>
     <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? <>持ち株は、この端末の中にだけ保存されます。<br />スクショは外部のAIで読み取るだけに使い、保存しません。</> : <>Your holdings are saved only on this device.<br />Screenshots are read by an external AI service only and are not stored.</>}</p></div></section>
   </>;
@@ -490,8 +490,8 @@ function ManualForm({ ja, day, onAdd, onCancel }: { ja: boolean; day: string; on
       {!picked && options.length > 0 && <ul className={s.options}>{options.map(option => <li key={option.ticker}><button type="button" onClick={() => { setTicker(option.ticker); setPicked(true); setOptions([]); }}><b>{option.ticker}</b><span>{option.name}</span></button></li>)}</ul>}
       <label>{t("株数", "Shares")}<input inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)} /><small>{t("小数点も入力できます。", "Decimals are OK.")}</small></label>
       <label>{t("平均取得価額(USD)", "Average cost (USD)")}<input inputMode="decimal" value={cost} onChange={event => setCost(event.target.value)} placeholder={t("例: 112.50", "e.g. 112.50")} /></label>
-      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of this day.")}</small></label>
-      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "If entered, this rate is used instead of the close of the purchase date.")}</small></label>
+      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on this date.")}</small></label>
+      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "Enter a rate to override that day’s closing rate.")}</small></label>
       <button type="submit" className={`${s.cta} ${s.wide}`} disabled={!valid}>{t("追加する", "Add")}</button>
       <button type="button" className={s.ghost} onClick={onCancel}>{t("やめる", "Cancel")}</button>
     </form>
@@ -507,7 +507,7 @@ function PurchaseDays({ ja, lots, day, onSave }: { ja: boolean; lots: Holding[];
   const ok = lots.every(lot => ISO_DAY.test(value(lot)) && value(lot) <= day);
   return <section className={s.purchaseDays} aria-labelledby="purchase-days-title">
     <h2 id="purchase-days-title">{t("取得日を入力してください", "Enter the purchase dates")}</h2>
-    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of each purchase date.")}</p>
+    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on each purchase date.")}</p>
     {lots.map(lot => <label key={key(lot)}><span><b>{lot.ticker}</b>{lot.source ? <small>{lot.source}</small> : null}</span>
       <input type="date" max={day} value={value(lot)} onChange={event => setDays(current => ({ ...current, [key(lot)]: event.target.value }))} /></label>)}
     <button type="button" className={`${s.cta} ${s.wide}`} disabled={!ok} onClick={() => onSave(Object.fromEntries(lots.map(lot => [key(lot), value(lot)])))}>{t("保存する", "Save")}</button>

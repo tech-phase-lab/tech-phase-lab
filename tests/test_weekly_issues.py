@@ -44,6 +44,24 @@ class WeeklyTests(unittest.TestCase):
         self.assertIsNone(weekly.member_issues(self.db)["issue"])
         self.assertEqual(len(weekly.owner_view(self.db)["drafts"]), 1)
 
+    def test_an_escaped_line_break_becomes_a_paragraph_break_on_saving_and_on_reading_an_older_issue(self):
+        # Review, Dec 1: issue 1 showed "\n" as two characters inside the Dell and Nvidia texts.
+        escaped = "デルは過去最高の売上でした。\\n次は受注残です。"
+        saved = weekly.save_draft(self.db, {**issue(), "parts": [{"type": "text", "heading": "デル", "body": escaped}]})["item"]
+        self.assertEqual(saved["parts"][0]["body"], "デルは過去最高の売上でした。\n次は受注残です。")
+        # An issue stored before the fix: the row keeps its text, the reader gets the break.
+        self.db.execute("UPDATE weekly_issues SET parts=?, lead=? WHERE id=?",
+                        (json.dumps([{"type": "text", "heading": "デル", "body": escaped}], ensure_ascii=False), "一行目\\r\\n二行目", saved["id"]))
+        self.db.commit()
+        weekly.publish(self.db, {"id": saved["id"]})
+        shown = weekly.member_issues(self.db)["issue"]
+        self.assertEqual(shown["parts"][0]["body"], "デルは過去最高の売上でした。\n次は受注残です。")
+        self.assertEqual(shown["lead"], "一行目\n二行目")
+        self.assertNotIn("\\", shown["lead"] + shown["parts"][0]["body"])
+        # Nothing else changes: a backslash that is not a line break stays.
+        kept = weekly.save_draft(self.db, {**issue(date="2026-10-08"), "parts": [{"type": "text", "heading": "x", "body": "A\\B 50%"}]})["item"]
+        self.assertEqual(kept["parts"][0]["body"], "A\\B 50%")
+
     def test_a_part_keeps_its_reading_order_section_and_a_wrong_section_is_refused(self):
         parts = [{"type": "text", "heading": "決算", "body": "本文。", "section": "earnings"}, {"type": "text", "heading": "古い号", "body": "本文。"}]
         saved = weekly.save_draft(self.db, {**issue(), "parts": parts})["item"]

@@ -13,7 +13,7 @@
   "eps": "GAAP diluted (no adjusted EPS is reported, so adjustedEPS is null)",
   "grossMargin": "not reported (null)",
   "segmentMargin": "segment EBITDA margin as reported by the company",
-  "guidance": "full-year 2026 only; no quarterly revenue guidance (null)"
+  "guidance": "Full-year guidance only; no quarterly revenue guidance."
  },
  "sources": [
   {
