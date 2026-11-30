@@ -10,7 +10,7 @@ export async function GET(request:Request) {
  try {
   if(!membershipConfigured())return Response.json({}, {status:503,headers});
   const {userId}=await auth();
-  if(!userId||!canReviewResolute(userId,process.env.VERCEL_ENV))return Response.json({}, {status:403,headers});
+  if(!userId||!canReviewResolute(userId))return Response.json({}, {status:403,headers});
   const stars=Number(new URL(request.url).searchParams.get('stars'));
   if(!Number.isInteger(stars)||stars<1||stars>5)return Response.json({}, {status:400,headers});
   const group=stars<=2?'A':stars===3?'B':'C',bank=await readPrivateRizelPreview();
