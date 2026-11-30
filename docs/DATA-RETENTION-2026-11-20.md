@@ -183,3 +183,46 @@ scripts/member-erasure-job.mjs (定期実行)
 - 外部バックアップ(各 R2 バケット)からの削除はバックアップの世代交代に任せる。RESOLUTE のバックアップの保管期間は要確認。
 - ブラウザに残るコピー(localStorage など)は、退会後にそのブラウザで開いた場合の消去が未実装。
 - 課金DB・RESOLUTE の仮名化後も PayPal 側には取引記録と支払者情報が残る(PayPal の規定)。
+
+## 8. 会員による自分でのアカウント削除(2026-11-30 追加)
+
+オーナー依頼(12/16 公開前に、会員が本番で自分のアカウントを削除できること)。§3 の仕組みをそのまま使い、画面からの削除を足した。
+
+### 8.1 流れ(`app/api/research/account/deletion` → `lib/account/self-deletion.ts`)
+
+1. 守るアカウント(`OWNER_ACCOUNT_ID`、`PRODUCTION_OWNER_ACCOUNT_ID`、HQ 監査用 `HQ_AUDIT_ACCOUNT_ID`)は最初に拒否(403)。Webhook・モニター・ジョブ・両DBの関数でも同じ3つを拒否する。
+2. PRO: 全契約の確認(`/live/deletion-check`)。継続中なら、既存の解約(`/live/cancel`)を呼んでから確認し直す。「継続なし」と確認できなければ止める(何も消さない)。
+3. RESOLUTE: 自動更新が有効なら既存の停止(`auto-renewal` に `enabled:false`)を呼び、確認し直す。確認中(`review`)や読めないときは止める。
+4. モニターに削除を依頼(`/member/erase`): Push 端末、保存・ノート、ウォッチリスト・価格アラート、リアクションを削除、質問は本文を消して匿名化。Postgres の手順(PRO 台帳・RESOLUTE)は削除ジョブの待ち行列に入る。
+5. Clerk のユーザーを削除(セッションも終わる)。
+6. 確認メール(設定がある場合のみ。失敗しても削除は取り消さない)。
+
+どの段階で失敗しても、Clerk のアカウントが残っている限りもう一度実行できる(各段階はくり返しても安全)。ログは段階名と理由コードだけ(会員ID・メール・契約IDは出さない)。
+
+Postgres(PRO 台帳・RESOLUTE)は毎日の削除ジョブが処理する。支払記録は消さずに仮名へ置き換えて保管(§3.2)。
+
+### 8.2 今回の追加・変更
+
+- 画面: アカウント画面の「アカウントを削除する」→ 確認シート(消えるもの、PRO 解約・RESOLUTE 停止の有無、残る支払記録、同意チェック)。完了後はこの端末の保存データと Push 登録を消してログアウト。
+- `db/tech-phase/013_member_erasure_protected.sql`: HQ 監査アカウントの拒否、バックアップ用ログインに `member_erasures` の読み取り権限。
+- `db/resolute/033_member_erasure_protected.sql`: HQ 監査アカウントの拒否、期限切れの放置注文では止まらない、処理中の更新課金では止まる、今日やること・今夜の記録も直接削除。
+- バックアップ(`services/tech-phase-live-backup/backup.py`): テーブル一覧の照合で `member_erasures` を認める(これがないと 009 を当てた時点でバックアップと復元確認が止まる)。
+- メール: `lib/account/deletion-mail.ts`(Resend。`ACCOUNT_DELETION_MAIL_ENABLED=true`、`ACCOUNT_DELETION_RESEND_API_KEY`、`ACCOUNT_DELETION_MAIL_FROM` がそろったときだけ)。
+
+### 8.3 本番の手順(各手順ごとにオーナーの承認が必要。§6 を置き換える)
+
+1. バックアップ側を先に: PR を本番へ出したあと、`tech-phase-billing-backup-live` と `tech-phase-billing-restore-check-live`(今はコミット固定)を新しいコードで再デプロイし、手動で1回ずつ成功を確認。
+2. 課金DB(`tech_phase_billing_live`): `009_member_erasure.sql` → `013_member_erasure_protected.sql` を同じ作業で適用。適用後にバックアップを手動実行して成功を確認。
+3. RESOLUTE DB(`resolute`): `026_member_erasure.sql` → `033_member_erasure_protected.sql` を適用(026 は適用済みでも再実行してよい)。
+4. 専用ログイン `tech_phase_member_erasure`(課金DB)と `resolute_member_erasure`(RESOLUTE DB)を作成し、手順2・3のファイルをもう一度流して権限を付ける。
+5. モニター(`research-monitor`): 新しいコードで再デプロイし、`MEMBER_ERASURE_ENABLED=true`。
+6. 削除ジョブ: `node scripts/member-erasure-job.mjs` を1日1回動かす Railway の cron サービスを作成(変数は §6 の 7 と同じ)。
+7. ウェブ(Vercel 本番): `MEMBER_ERASURE_ENABLED=true`。確認メールを出すなら `ACCOUNT_DELETION_MAIL_ENABLED=true`、`ACCOUNT_DELETION_RESEND_API_KEY`、`ACCOUNT_DELETION_MAIL_FROM`(RESOLUTE と同じ送信ドメイン)。再デプロイ。
+8. Clerk: 画面以外の削除(Clerk の UserProfile や管理画面)は PRO の解約を通らないため、Clerk の「ユーザー自身による削除」は OFF にする。管理画面から消した場合に備えて、§6 の 6(`user.deleted` Webhook と `CLERK_WEBHOOK_SIGNING_SECRET`)を手順7と同時に行う。
+9. 本番確認: 本番でテスト用会員を作り、保存・お気に入り・Push 登録をしてから画面で削除 → Vercel のログに `account-deletion` の `done`、モニターのログに件数、翌日のジョブで `steps` が増えること。オーナー・HQ のアカウントでは試さない(画面で「削除できません」と出ることだけ確認する)。
+
+### 8.4 残る課題
+
+- PayPal で承認前のまま放置された PRO 申込み(`approval_pending` など)があると、全契約の確認が「確認できない」になり削除できない(画面は「お問い合わせください」)。課金サービス側の判定を変える場合は別作業。
+- RESOLUTE の自動更新を止めても、PayPal 側の保管トークンの削除は人の作業(§3.2 と同じ)。
+- カード決済の未マージ PR が `erase_member` を置き換える場合(課金DB の 012)は、HQ 監査アカウントの拒否と 013 の内容を引き継ぐこと。

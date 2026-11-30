@@ -3,9 +3,13 @@
 Separate deployment from `tech-phase-backup` (Sandbox). No serving-database
 restore operation exists. Source is fixed to `tech_phase_billing_live`, schema
 of the same name, and SELECT-only login `tech_phase_billing_live_backup`.
-Includes seven tables including `recovery_queue`, functions, triggers and the
-entitlement view. Reader identity/privileges and schema inventory are checked
-before pg_dump. TLS uses verify-full with the Postgres root CA.
+Includes the nine ledger tables (`TABLES` in `backup.py`, including `recovery_queue`
+and the two security tables), plus `member_erasures` once `db/tech-phase/009` is
+applied (`OPTIONAL_TABLES`; `013` grants this login SELECT on it), functions,
+triggers and the entitlement view. Reader identity/privileges and schema inventory
+are checked before pg_dump; any other table fails the check. The restore check
+uses the same inventory, so deploy this code to both the backup and the
+restore-check services before applying 009. TLS uses verify-full with the Postgres root CA.
 
 Archive uses AES-256-GCM, random nonce and object-path associated data. Only
 ciphertext and a checksum/size pointer are uploaded. Readback and decryption

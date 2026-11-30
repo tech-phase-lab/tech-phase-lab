@@ -2,14 +2,16 @@
 // OFF unless MEMBER_ERASURE_ENABLED=true (erasure) / RESEARCH_RETENTION_PURGE_ENABLED=true (periodic purge).
 // Reads the pending members from the research monitor (queued by the user.deleted webhook), runs
 // tech_phase_billing_live.erase_member and resolute.erase_member (db/tech-phase/009, db/resolute/026) with
-// dedicated EXECUTE-only logins, and acknowledges each finished step. Owner accounts are skipped here too.
+// dedicated EXECUTE-only logins, and acknowledges each finished step. Protected accounts (the two owner accounts and
+// the HQ audit account) are skipped here too.
 // Logs carry counts and reason codes only: never a member id, a pseudonym, a URL with credentials or a key.
 //
 // Variables (all needed only once the owner approves turning it on):
 //   MEMBER_ERASURE_ENABLED, RESEARCH_RETENTION_PURGE_ENABLED, RESEARCH_MONITOR_URL, RESEARCH_MONITOR_TOKEN,
 //   MEMBER_ERASURE_BILLING_DATABASE_URL (login tech_phase_member_erasure), MEMBER_ERASURE_RESOLUTE_DATABASE_URL
 //   (login resolute_member_erasure).
-const OWNER_ACCOUNT_IDS = new Set(['user_3JulL4D07KtVl5Eg2zdY1iczKbC', 'user_3LHR1K8f8zwyDcVzMg7ud6KB9Wb']);
+// OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID and HQ_AUDIT_ACCOUNT_ID (lib/membership/entitlements.ts; a test keeps them equal).
+const OWNER_ACCOUNT_IDS = new Set(['user_3JulL4D07KtVl5Eg2zdY1iczKbC', 'user_3LHR1K8f8zwyDcVzMg7ud6KB9Wb', 'user_3Ml5gAiMzyr1GsYSq7BMzSqErb3']);
 const MEMBER_ID = /^user_[A-Za-z0-9]{1,128}$/;
 const BLOCKING = new Set(['open-contract', 'open-renewal', 'open-order']);
 const STEPS = {

@@ -16,14 +16,14 @@ function load(path, stubs = {}) {
   return mod.exports;
 }
 const avatars = load("../app/research/account/avatars.ts");
+const displayTime = { "@/lib/research/display-time": require("../lib/research/display-time.ts") };
+const data = load("../app/research/account/account-data.ts", displayTime);
 const sheets = load("../app/research/account/account-sheets.tsx", {
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
   "./avatars": avatars,
+  "./account-data": data,
 });
-
-const displayTime = { "@/lib/research/display-time": require("../lib/research/display-time.ts") };
-const data = load("../app/research/account/account-data.ts", displayTime);
 const profileLib = load("../lib/account/profile.ts");
 
 test("icon ids are exactly the ones the profile API accepts (initial + 23)", () => {
@@ -72,12 +72,17 @@ test("a contract is drawn only when every printed value came from the server", (
   assert.equal(data.formatAmount("2980.00", "JPY"), "¥2,980");
 });
 
-test("account screen: unknown contract offers a recheck, deletion is only a notice, nothing is guessed or wired to the legacy export", () => {
+test("account screen: unknown contract offers a recheck, deletion goes through the confirmation sheet, nothing is guessed or wired to the legacy export", () => {
   const view = readFileSync(new URL("../app/research/account/account-view.tsx", import.meta.url), "utf8");
   assert.match(view, /契約の状態を確認できませんでした。/);
   assert.match(view, /t\("再確認", "Check again"\)/);
-  assert.match(view, /現在、この画面からは削除できません。お問い合わせください。/);
-  assert.doesNotMatch(view, /user\.delete|DeleteSheet|setSheet\("delete"\)/);
+  // Self-service deletion (owner, Nov 30): the screen only opens the sheet; the server does the deleting.
+  assert.match(view, /setSheet\("delete"\)/);
+  assert.match(view, /<DeleteAccountSheet /);
+  assert.doesNotMatch(view, /user\.delete|deleteUser/);
+  const sheets = readFileSync(new URL("../app/research/account/account-sheets.tsx", import.meta.url), "utf8");
+  assert.match(sheets, /method: "DELETE"[^\n]*\n[^\n]*confirm: "delete-my-account"/);
+  assert.doesNotMatch(sheets, /user\.delete|deleteUser/);
   assert.doesNotMatch(view, /解約済み/);
   assert.match(view, /\/api\/research\/account\/profile/);
   assert.match(view, /\/api\/research\/account\/contract/);

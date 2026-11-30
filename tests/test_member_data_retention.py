@@ -66,8 +66,8 @@ def count(db, sql, args=()):
 class MemberErasureTests(unittest.TestCase):
     def test_owner_ids_mirror_entitlements(self):
         source = (ROOT / 'lib/membership/entitlements.ts').read_text()
-        ids = set(re.findall(r'export const (?:PRODUCTION_)?OWNER_ACCOUNT_ID = "(user_[A-Za-z0-9]+)"', source))
-        self.assertEqual(len(ids), 2)
+        ids = set(re.findall(r'export const (?:(?:PRODUCTION_)?OWNER|HQ_AUDIT)_ACCOUNT_ID = "(user_[A-Za-z0-9]+)"', source))
+        self.assertEqual(len(ids), 3)
         self.assertEqual(ids, set(retention.OWNER_ACCOUNT_IDS))
 
     def test_disabled_by_default_changes_nothing(self):
