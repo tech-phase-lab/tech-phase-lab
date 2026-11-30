@@ -6,7 +6,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {monthSpend} from './ai-budget.mjs';
 import {applyMarketReaction,candidateMarket} from '../../lib/resolute/risk-market.ts';
 import {storyScope,headlineSubject,isBarePriceMove,sameEvent} from '../../lib/resolute/risk-scope.ts';
-import {editionAt,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
+import {editionAt,publishRunOf,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
 import {rubricFor,rubricStars,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {parseRiskArticle,parseRiskRizel,readingParts,riskDate,marketStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
@@ -492,7 +492,37 @@ async function publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,bu
  }
  await saveRiskDay(pool,day,articles,now);
  await pool.query("UPDATE resolute.shock_candidates SET published_source=$2 WHERE day=$1::date",[day,source==='owner'?'owner':'auto']);
- return {state:articles.length?'ready':'no-candidates',day,source,count:articles.length,rizelLines:articles.filter(a=>a.rizel).length};
+ // Which path published the day (owner, Nov 30: logged every time): the owner's picks; the service's plan mailed at the candidate
+ // run (the owner did not answer); or the automatic selection made now, because the owner did not answer and nothing was planned
+ // ('auto-no-answer') or the candidate run left no candidates ('auto-no-candidates').
+ const path=source==='owner'?'owner-pick':source==='planned'?'planned-no-answer':stored.length?'auto-no-answer':'auto-no-candidates';
+ log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH_PATH',day,path,count:articles.length}));
+ return {state:articles.length?'ready':'no-candidates',day,source,path,count:articles.length,rizelLines:articles.filter(a=>a.rizel).length};
+}
+
+/** One-off (owner, Nov 30): produce TODAY's edition after the 08:20 JST publish run failed, was killed, did not run or published no
+ * story, with the same selection the publish run uses (the owner's picks made before the deadline, else the planned three, else the
+ * automatic selection from the day's news; the AI budget guard applies to every model call). Runs only when
+ * RESOLUTE_SHOCK_PUBLISH_RETRY_DAY names today's JST date, at least STALE_CLAIM_MINUTES after the publish run, and only while today's
+ * day is missing, failed, published with no story, or left 'processing' by a killed run. A day with stories is never replaced, and
+ * the claim (compare-and-set on resolute.risk_days) lets only one run publish. The selection reads the news exactly as the publish
+ * run would have (its clock is the publish run time), so tomorrow's edition does not repeat today's stories. Left in place, the flag
+ * does nothing once the day has stories, and nothing on any other day. */
+export async function retryPublishDay({env=process.env,realNow=new Date(),pool,readFeed,readMoves=null,budgetPool=pool,fetcher=fetch,build=buildCandidates,line=writeRizelLine,log=console.log}){
+ const day=env?.RESOLUTE_SHOCK_PUBLISH_RETRY_DAY;
+ if(!day)return {state:'retry-off'};
+ const runAt=publishRunOf(realNow);
+ if(day!==riskDate(realNow)||realNow.getTime()<runAt+STALE_CLAIM_MINUTES*60000)return {state:'retry-not-today',day};
+ const stamp=realNow.toISOString(),stale=new Date(realNow.getTime()-STALE_CLAIM_MINUTES*60000).toISOString();
+ const inserted=await pool.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1::date,'processing','[]',$2) ON CONFLICT(day) DO NOTHING RETURNING day",[day,stamp]);
+ const claimed=inserted.rows.length||(await pool.query(`UPDATE resolute.risk_days SET state='processing',articles='[]',updated_at=$2 WHERE day=$1::date
+  AND (state='failed' OR state='ready' AND jsonb_array_length(articles)=0 OR state='processing' AND updated_at<$3::timestamptz) RETURNING day`,[day,stamp,stale])).rows.length;
+ if(!claimed)return {state:'retry-not-needed',day};
+ // The candidates row: kept as it is (the owner's picks and the plan stay usable); created when the candidate run left none.
+ await pool.query("INSERT INTO resolute.shock_candidates(day,state,built_at,published_at) VALUES($1::date,'failed',$2,$2) ON CONFLICT(day) DO UPDATE SET published_at=COALESCE(resolute.shock_candidates.published_at,EXCLUDED.published_at)",[day,stamp]);
+ const row=(await pool.query(`SELECT ${PICK_COLUMNS} FROM resolute.shock_candidates WHERE day=$1::date`,[day])).rows[0]??{state:'failed'};
+ try{const r=await publishClaimed({pool,readFeed,readMoves,now:new Date(runAt),budgetPool,fetcher,build,line,log,day,row});return {...r,state:`retried-${r.state}`};}
+ catch(error){await saveRiskDay(pool,day,null,realNow).catch(()=>{});const e=Error('SHOCK_PUBLISH_FAILED');e.code=typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED';throw e;}
 }
 
 // ---- The owner's candidate mail (06:00 JST, 06:30 on an after-close earnings day). ----

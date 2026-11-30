@@ -217,7 +217,7 @@ export const publicCheck = ({ label, rule, today, state }: CheckFact): TodayChec
 /** Everything the model is given, as one JSON-able object. Numbers appear only as they will be allowed in the output. */
 export type TodayFacts = {
   date: string; direction: TodayPlan["direction"]; stars: number | null;
-  shock: { state: "ready" | "unavailable"; items: ReturnType<typeof shockItems> };
+  shock: { state: "ready" | "previous" | "unavailable"; items: ReturnType<typeof shockItems>; edition?: string };
   indexMoves: ReturnType<typeof indexMoves>;
   thermometer: ReturnType<typeof thermometerFacts>;
   watch: WatchFact[]; checks: CheckFact[];
