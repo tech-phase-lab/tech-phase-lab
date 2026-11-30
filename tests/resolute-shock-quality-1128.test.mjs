@@ -161,7 +161,7 @@ test('4: AI ranking failed — priority and market-wide first, ★ from the rubr
  const text=candidatesMailText({day:'2026-11-28',candidates:[judged,open],planned:[{id:judged.id,stars:4}],rank:{by:'rule',failure:'BUDGET_LIMIT'}});
  assert.equal(text.split('\n')[2],'※ 今日はAIによる並べ替えができませんでした（今月のAI費用が上限に達したため）。重要な話題と市場全体のニュースを先に並べ、★は値動きの数字があるものだけ付けています。数字のないものは★が未判定です。');
  assert.ok(!text.includes('記事の順に並べました'));assert.ok(text.includes('★4（★★★★☆）'));
- assert.ok(text.includes('★が未判定のニュース（1件。選ばなければ公開しません）:\n・トランプ氏が半導体に新たな関税2\n  ★は未判定。オーナーが決めてください'));
+ assert.match(text,/★が未判定のニュース（1件。選ばなければ公開しません）:\n・トランプ氏が半導体に新たな関税2\n {2}発表: \d{1,2}\/\d{1,2}\([月火水木金土日]\) \d{2}:\d{2} JST\n {2}★は未判定。オーナーが決めてください/);
  const none=candidatesMailText({day:'2026-11-28',candidates:[open],planned:[],rank:{by:'rule',failure:'MODEL_UNAVAILABLE'}});
  assert.ok(none.includes('★が決まったニュースがないため、自動では公開しません。'));
 });

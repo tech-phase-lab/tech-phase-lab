@@ -12,6 +12,7 @@ import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {parseRiskArticle,parseRiskRizel,readingParts,riskDate,marketStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {RISK_POLICY} from '../../lib/resolute/risk-policy.ts';
+import {storyTime} from '../../lib/resolute/story-time.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {parseCandidate,parsePicks,autoPicks,parseAdded,rizelIssues,normalizeNote,numbersNote,UNJUDGED,storyTerms} from '../../lib/resolute/shock-picks.ts';
 export {rizelIssues};
@@ -564,13 +565,14 @@ export function candidatesMailText({day,candidates,planned,withheld=[],rank=null
  if(!planned.length)lines.push(unjudged.length?'★が決まったニュースがないため、自動では公開しません。下のニュースから選び、★を決めてください。':'公開できるニュースが見つかりませんでした。','');
  planned.forEach((p,i)=>{
   const c=candidates.find(x=>x.id===p.id);if(!c)return;
-  lines.push(`${i+1}. ${c.ja.title}`,`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'なし').replace(/\n/g,'\n  ')}`);
+  const when=storyTime(c.publishedAt,'ja');
+  lines.push(`${i+1}. ${c.ja.title}`,...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'なし').replace(/\n/g,'\n  ')}`);
   const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');for(const l of n)lines.push(`  ${l.text}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
   lines.push(`出典: ${c.source.publisher?c.source.publisher+' ':''}${c.url}`,`このニュースを直す: ${OWNER_PAGE_URL}?edit=${c.id}`,'');
  });
  // Stories whose ★ is not judged (owner, Nov 28): listed for the owner, never published automatically.
  if(unjudged.length){lines.push(`★が未判定のニュース（${unjudged.length}件。選ばなければ公開しません）:`);
-  for(const c of unjudged.slice(0,10))lines.push(`・${c.ja.title}`,`  ${UNJUDGED.ja}`,`  要約: ${summaryText(c.ja)}`,`  このニュースを選ぶ: ${OWNER_PAGE_URL}`);lines.push('');}
+  for(const c of unjudged.slice(0,10)){const when=storyTime(c.publishedAt,'ja');lines.push(`・${c.ja.title}`,...(when?[`  発表: ${when}`]:[]),`  ${UNJUDGED.ja}`,`  要約: ${summaryText(c.ja)}`,`  このニュースを選ぶ: ${OWNER_PAGE_URL}`);}lines.push('');}
  lines.push(`訂正がある場合はこちら（${answerUntilJst}まで）: ${OWNER_PAGE_URL}`);
  const skipped=withheld.filter(w=>w&&typeof w.title==='string').slice(0,10);
  if(skipped.length){lines.push('',`要約できなかったニュース（${withheld.length}件）:`);for(const w of skipped)lines.push(`・${typeof w.titleJa==='string'&&w.titleJa.trim()?w.titleJa.trim().slice(0,100):`（見出しを日本語にできませんでした）${typeof w.url==='string'?' '+w.url:''}`}`,`  ${WITHHELD_REASON_JA[w.reason]??WITHHELD_REASON_JA.unknown}`);}
