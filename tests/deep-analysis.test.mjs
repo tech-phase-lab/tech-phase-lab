@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseDeepAnalyses } from '../lib/research/deep-analysis.ts';
+import { deepAnalysisQuery, parseDeepAnalyses } from '../lib/research/deep-analysis.ts';
 
 const item = { id: '0123456789abcdef', kind: 'earnings', subject: 'NVDA', sourceUrl: 'https://nvidianews.nvidia.com/news/q3',
   sourceTitle: 'NVIDIA Announces Financial Results', publishedAt: '2026-11-19T21:30:00+00:00', model: 'gpt-6-astra',
@@ -41,4 +41,22 @@ test('the analysis route checks PRO membership before contacting the monitor', (
   const route = readFileSync(new URL('../app/api/research/deep-analysis/route.ts', import.meta.url), 'utf8');
   assert.ok(route.indexOf('pro-required') < route.indexOf('RESEARCH_MONITOR_TOKEN'));
   assert.match(route, /"Cache-Control": "private, no-store"/);
+});
+
+test('audit Nov 30: the panel asks for its own analyses, the route lets owners in and answers the last good copy when the monitor fails', () => {
+  const q = text => deepAnalysisQuery(new URLSearchParams(text))?.toString() ?? null;
+  assert.equal(q('subject=MU&limit=3&kind=earnings'), 'kind=earnings&subject=MU&limit=3');
+  assert.equal(q('kind=indicator&limit=3'), 'kind=indicator&limit=3');
+  assert.equal(q(''), '');
+  for (const bad of ['kind=other', 'subject=mu', 'subject=TOOLONG', 'limit=0', 'limit=31', 'limit=3.5', 'tickers=MU'])
+    assert.equal(q(bad), null, bad);
+  const route = readFileSync(new URL('../app/api/research/deep-analysis/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /proPageAllowed\(member\)/, 'either owner account always (AGENTS.md)');
+  assert.match(route, /sharedReader\.read<DeepAnalysis\[\]>\(SPEC/);
+  assert.match(route, /staleMs: 30 \* 86_400_000, durable: true/);
+  assert.match(route, /MAX_BYTES = 400_000/);
+  const panel = readFileSync(new URL('../app/research/deep-analysis-panel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /new URLSearchParams\(\{ kind, limit: "3", \.\.\.\(ticker \? \{ subject: ticker \} : \{\}\) \}\)/);
+  const monitor = readFileSync(new URL('../scripts/research/service.py', import.meta.url), 'utf8');
+  assert.match(monitor, /if path not in \{[^}]*"\/deep-analyses"\}/, 'the monitor no longer answers 404 before the handler');
 });

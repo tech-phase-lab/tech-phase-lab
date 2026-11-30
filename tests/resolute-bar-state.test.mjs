@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { barStateFromAnswer, barVisible, needsRefresh, parseBarState, DISMISS_MS, REFRESH_MS } from "../lib/research/resolute-bar-state.ts";
+import { barStateFromAnswer, barVisible, needsRefresh, parseBarState, stateAfterUnauthorized, DISMISS_MS, REFRESH_MS } from "../lib/research/resolute-bar-state.ts";
 
 const now = Date.parse("2026-10-27T00:00:00Z");
 const state = (owned, anon = false) => ({ owned, anon, at: now });
@@ -80,4 +80,11 @@ test("every place that remembers the RESOLUTE answer keeps the owner-access mark
     assert.match(source, /barStateFromAnswer\(body\)/, file);
     assert.doesNotMatch(source, /writeBarState\(\{ owned: body\.canUseTools/, file);
   }
+});
+
+test("a 401 while the device is signed in (the expired-session race of a returning member, Nov 30) does not overwrite what is remembered", () => {
+  assert.equal(stateAfterUnauthorized(true), null);
+  assert.deepEqual(stateAfterUnauthorized(false), { owned: false, anon: true });
+  // a purchaser's remembered answer therefore still hides the bar after such a 401
+  assert.equal(barVisible(state(true), 0, true, now), false);
 });

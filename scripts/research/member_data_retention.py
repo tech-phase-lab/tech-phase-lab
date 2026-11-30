@@ -10,7 +10,8 @@ Two jobs, both OFF unless their variable is exactly "true":
 - RESEARCH_RETENTION_PURGE_ENABLED: periodic purge of expired data (long-inactive push devices and their dependent rows,
   stale test-notice claims, orphaned device rows, text of questions deleted more than 30 days ago).
 
-The owner accounts are never erased and their devices are never purged, whatever the request says.
+The protected accounts (two owner accounts and the HQ audit account) are never erased and their devices are never
+purged, whatever the request says.
 Answers carry counts only: never a member id, key, endpoint or text.
 """
 import hashlib
@@ -21,8 +22,10 @@ import secrets
 import time
 from datetime import datetime, timezone
 
-# Mirrors OWNER_ACCOUNT_ID and PRODUCTION_OWNER_ACCOUNT_ID in lib/membership/entitlements.ts (a test keeps them equal).
-OWNER_ACCOUNT_IDS = frozenset({"user_3JulL4D07KtVl5Eg2zdY1iczKbC", "user_3LHR1K8f8zwyDcVzMg7ud6KB9Wb"})
+# Protected accounts, never erased: OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID and HQ_AUDIT_ACCOUNT_ID in
+# lib/membership/entitlements.ts (a test keeps them equal).
+OWNER_ACCOUNT_IDS = frozenset({"user_3JulL4D07KtVl5Eg2zdY1iczKbC", "user_3LHR1K8f8zwyDcVzMg7ud6KB9Wb",
+                               "user_3Ml5gAiMzyr1GsYSq7BMzSqErb3"})
 
 MEMBER_ID = re.compile(r"user_[A-Za-z0-9]{1,128}")
 OWNER_KEY = re.compile(r"[a-f0-9]{64}")

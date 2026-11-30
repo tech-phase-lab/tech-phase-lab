@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import ToolShell from '../tool-shell';
 import {ReviewLink as Link,useReview,useNotificationClient} from '../review-context';
 import {useRisk,riskStatus} from '../features/use-risk';
+import {previousEditionText} from '@/lib/resolute/risk';
 import {ShockGaugeTitle} from '../features/shock-gauge';
 import {validateSnapshot} from '@/lib/resolute/transport';
 import {formatDisplay} from '@/lib/research/display-time';
@@ -33,6 +34,8 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  const en=locale==='en',review=useReview(),live=useRisk(),pc=useDesktop();
  const {feed,status}=live;
  const available=status==='ready'&&feed?.state==='ready';
+ // An earlier edition shown because today's is not out (owner, Nov 30): labelled with its own date.
+ const prev=available?previousEditionText(feed,locale):null;
  const high=available&&feed.articles.some(a=>a.stars!==null&&a.stars>=4);
  const displaySample=!!review&&review.scenario!=='live';
  const previewExpired=review?.scenario==='expired';
@@ -67,6 +70,7 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  const today=!locked&&available?<TodayCard locale={locale} feed={feed} snapshot={thermometerSnapshot} member={member} pc={pc}/>:null;
  const shock=<div id={SHOCK_GAUGE_ANCHOR} className={`${s.card} ${pc?s.shockPc:''} ${high&&!locked?s.high:''}`}><div className={s.row}><h2 style={{flex:1,minWidth:0}}><ShockGaugeTitle locale={locale} compact/></h2>{!pc&&!locked&&available&&feed.articles.length>0?<Link className={s.more} href="/resolute/news">{en?'Details →':'詳細 →'}</Link>:null}</div>
   {locked?<div className={s.lock}><p>🔒 {en?'The Shock Gauge is included while your alerts access is active.':'衝撃度チェッカーは、アラートの利用期間中に見られます。'}</p><p className={s.sub}>{en?'Renew for another year of the daily Shock Gauge.':'更新すると、また毎朝の衝撃度チェッカーを確認できます。'}</p><Link className={s.primary} href={renewalHref(locale)}>{en?'Renew for one year':'1年分を更新する'}{displayOffer?`　${en?'$'+displayOffer.en:displayOffer.ja.toLocaleString('ja-JP')+'円'}`:''}</Link></div>:<>
+   {available&&prev?<p className={s.notice} role="note" data-previous-edition={feed.date??''}><b>{prev.label}</b>　{prev.line}</p>:null}
    {available&&feed.articles.length>0?(pc?<ShockCards feed={feed} locale={locale} sample={displaySample} member={impactMember}/>:<ShockList feed={feed} locale={locale} sample={displaySample} member={impactMember}/>):<p role="status">{riskStatus(en,status,feed?.state)}</p>}
    {displaySample?<p className={s.notice}>{feed?.date} · {en?'Display sample':'表示見本'}</p>:null}
   </>}

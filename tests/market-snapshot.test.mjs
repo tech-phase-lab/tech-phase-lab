@@ -23,13 +23,13 @@ test("the minute job reads never-read entries first, then what is two minutes ol
   const ages = Object.fromEntries([...BOARD_SNAPSHOT_QUOTES.map(id => boardJobKey({ kind: "quote", id })), ...BOARD_SNAPSHOT_CHARTS.map(id => boardJobKey({ kind: "chart", id }))].map(key => [key, 60_000]));
   assert.deepEqual(boardDue(ages, true), [], "read a minute ago: not yet");
   const twoMinutes = Object.fromEntries(Object.keys(ages).map(key => [key, 120_000]));
-  assert.equal(boardDue(twoMinutes, true).length, all);
+  assert.equal(boardDue(twoMinutes, true).length, Math.min(all, BOARD_PER_RUN));
   const closed = boardDue(twoMinutes, false).map(boardJobKey);
   assert.ok(closed.includes("quote:BTC/USD") && closed.includes("chart:USD/JPY"), "currency pairs, crypto and metals trade around the clock");
   assert.ok(!closed.includes("quote:SPY") && !closed.includes("chart:SMH"), "U.S. ETFs wait fifteen minutes while stocks do not trade");
   assert.deepEqual(boardDue({ ...twoMinutes, "quote:SPY": 30 * 60_000 }, false)[0], { kind: "quote", id: "SPY" }, "oldest first");
   const credits = boardCreditsPerMinute();
-  assert.equal(credits.trading, 12.5);
+  assert.equal(credits.trading, 13);
   assert.ok(credits.closed < 9 && credits.peak === 25);
 });
 

@@ -63,7 +63,9 @@ export const RISK_POLICY = {
   status: {
     preparing: { ja: '準備中です', en: 'Coming soon.' },
     quiet: { ja: '今日は、気にするニュースはありません', en: 'No news needs your attention today.' },
-    failed: { ja: 'ニュースを更新できていません', en: 'We couldn’t update the news.' },
+    /** Members never see an error here (owner, Nov 30: RESOLUTE is paid). Shown only when no edition was ever published or the
+     * feed cannot be reached and nothing was loaded before; otherwise the latest published edition is shown under its own date. */
+    waiting: { ja: '最新の衝撃度を準備しています', en: 'The latest Shock Gauge is being prepared.' },
     stopped: { ja: 'ニュースの公開を停止しています', en: 'News updates are paused.' },
   },
   /** Daily collection window: hours back from the morning run (Monday covers the weekend). */

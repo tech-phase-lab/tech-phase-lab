@@ -123,7 +123,8 @@ test('"filled at the next update": waiting stories in ready days get stars and a
   try{
    await db.exec('UPDATE resolute.risk_control SET enabled=true WHERE id');
    const feed=await publicRiskFeed(db,false,new Date('2026-10-13T00:00:00Z'));assert.equal(feed.state,'ready');assert.deepEqual(feed.quotes.map(q=>q.id),['ok']);
-   assert.equal((await publicRiskFeed(db,false,new Date('2026-10-12T00:00:00Z'))).state,'failed');
+   // Members never see 'failed' (owner, Nov 30): no earlier edition to show here, so a neutral waiting state; the owner sees the real state.
+   assert.equal((await publicRiskFeed(db,false,new Date('2026-10-12T00:00:00Z'))).state,'preparing');assert.equal((await publicRiskFeed(db,true,new Date('2026-10-12T00:00:00Z'))).state,'failed');
    const req=value=>new Request('https://service.test/internal/v1/risk/owner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
    const refused=await riskRequest(req({action:'quote',quote:quote('flagged','見出しほど、中身は大きくありません。'),baseRevision:1}),OWNER_ACCOUNT_ID,async()=>({}),db);
    assert.equal(refused.status,422);assert.deepEqual((await refused.json()).codes,['importance']);

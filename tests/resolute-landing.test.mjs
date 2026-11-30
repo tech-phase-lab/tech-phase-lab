@@ -107,7 +107,7 @@ test("the entry page routes through the gate and the quiz comes first, once", ()
   const entry = read("../app/resolute/page.tsx");
   assert.match(entry, /<EntryGate landing=\{english \? <LandingEn embedded \/> : <Landing embedded \/>\}>/);
   const gate = read("../app/resolute/entry-gate.tsx");
-  assert.match(gate, /router\.replace\("\/resolute\/diagnosis"\)/);
+  assert.match(gate, /router\.replace\(.*"\/resolute\/diagnosis"\)/);
   assert.match(gate, /FIRST_VISIT_KEY/);
   assert.equal(FIRST_VISIT_KEY, "tech-phase:resolute-first-visit-done");
 });

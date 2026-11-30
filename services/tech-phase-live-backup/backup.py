@@ -19,6 +19,19 @@ PREFIX = 'tech-phase/live/v1/'
 MAX_BYTES = 64 * 1024 * 1024
 TABLES = ('adverse_transactions', 'events', 'payments', 'periods',
           'recovery_queue', 'review_holds', 'security_alerts', 'security_windows', 'subscriptions')
+# Tables a reviewed migration may add. Present or absent, the inventory still matches; any other table fails it.
+# member_erasures: db/tech-phase/009_member_erasure.sql (+ 013 grants this backup login SELECT on it).
+OPTIONAL_TABLES = ('member_erasures',)
+
+
+def expected_inventory(tables):
+    """The tables to back up and count, or None when the schema holds anything unreviewed or misses a required table."""
+    if not isinstance(tables, list) or len(set(tables)) != len(tables):
+        return None
+    present = set(tables)
+    if not set(TABLES) <= present or not present <= set(TABLES) | set(OPTIONAL_TABLES):
+        return None
+    return tuple(sorted(present))
 
 
 def safe_detail(stderr):
@@ -186,9 +199,10 @@ def verify_ledger(env):
         return run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql], env=env).decode().strip()
     tables = json.loads(query("SELECT coalesce(json_agg(tablename ORDER BY tablename),'[]') "
                              "FROM pg_tables WHERE schemaname='" + SCHEMA + "'"))
-    if tables != list(TABLES):
+    inventory = expected_inventory(tables)
+    if inventory is None:
         raise RuntimeError('unexpected PRO schema inventory')
-    counts = {table: int(query(f'SELECT count(*) FROM {SCHEMA}.{table}')) for table in TABLES}
+    counts = {table: int(query(f'SELECT count(*) FROM {SCHEMA}.{table}')) for table in inventory}
     invalid = query(f"""SELECT count(*) FROM {SCHEMA}.payments p
         JOIN {SCHEMA}.subscriptions s ON s.id=p.subscription_id
         LEFT JOIN {SCHEMA}.periods g USING(transaction_id)
