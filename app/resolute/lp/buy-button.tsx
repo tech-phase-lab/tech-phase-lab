@@ -19,8 +19,10 @@ const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAli
  * it applies to orders made while signed in) and the refund line. The tick time goes with the order and is the consent
  * used when the payment is completed.
  */
-export default function BuyButton({ language, shownValue, className, children, navigate = url => window.location.assign(url) }: {
+export default function BuyButton({ language, shownValue, className, children, note, navigate = url => window.location.assign(url) }: {
  language: "ja" | "en"; shownValue: string; className: string; children: ReactNode; navigate?: (url: string) => void;
+ /** A line under the button for buyers (「ログインなしでも購入できます」); never shown to a purchaser. */
+ note?: ReactNode;
 }) {
  const [busy, setBusy] = useState(false);
  const consent = useConsent(), en = language === "en";
@@ -77,5 +79,6 @@ export default function BuyButton({ language, shownValue, className, children, n
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="paypal"
    onClick={event => { event.preventDefault(); void buy(); }}>{children}</a>
   <ConsentError en={en} consent={consent} />
+  {note}
  </>;
 }

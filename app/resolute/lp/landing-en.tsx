@@ -24,8 +24,8 @@ function Price({ price }: { price: ResolutePrice }) {
 }
 function Buy({ price, small = false, id }: { price: ResolutePrice; small?: boolean; id?: string }) {
  return <div className={s.buy} id={id}>
-  <BuyButton language="en" shownValue={price.value} className={small ? `${s.cta} ${s.ctaSmall}` : s.cta}>Get RESOLUTE</BuyButton>
-  <p className={s.guest}>No account needed to buy</p>
+  {/* The guest line belongs to the button: a purchaser sees "Already purchased" instead, without it (owner, Nov 30). */}
+  <BuyButton language="en" shownValue={price.value} className={small ? `${s.cta} ${s.ctaSmall}` : s.cta} note={<p className={s.guest}>No account needed to buy</p>}>Get RESOLUTE</BuyButton>
  </div>;
 }
 

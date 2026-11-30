@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { JSDOM } from 'jsdom';
 import { OWNED_COPY, purchaseStateFromAnswer } from '../lib/resolute/purchase-state.ts';
 import { quote } from '../services/resolute-api/payments/policy.mjs';
 import { HQ_AUDIT_ACCOUNT_ID, OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
@@ -152,4 +151,15 @@ test('the 「購入済みです」 view: JA and EN, the RESOLUTE home, and the r
     assert.match(en, /<h1>Already purchased<\/h1>/); assert.match(en, /href="\/resolute\?lang=en"[^>]*>Go to RESOLUTE home</);
     assert.match(en, /href="\/resolute\/checkout\?lang=en&amp;kind=renewal"[^>]*>Renew alerts</);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('LP: the 「ログインなしでも購入できます」 / "No account needed to buy" line is part of the button, so a purchaser never sees it', () => {
+  for (const [file, line] of [['app/resolute/lp/landing.tsx', 'ログインなしでも購入できます'], ['app/resolute/lp/landing-en.tsx', 'No account needed to buy']]) {
+    const source = read(file);
+    assert.match(source, new RegExp(`<BuyButton [^\\n]*note=\\{<p className=\\{s\\.guest\\}>${line}</p>\\}>`), file);
+    assert.equal(source.split(line).length - 1, 1, `${file}: the line only inside the button`);
+  }
+  const button = read('app/resolute/lp/buy-button.tsx');
+  assert.match(button, /if \(refused \|\| purchase\?\.state === "owned"\) \{/);
+  assert.match(button, /<ConsentError en=\{en\} consent=\{consent\} \/>\n  \{note\}\n <\/>;/);
 });
