@@ -86,6 +86,5 @@ div.page .headRow h1 { margin: 0; }
   .columns > .card { margin: 0; padding: 16px 16px 16px; }
   .columns > .ranking, .columns > .rankWait { margin-top: 0; padding: 16px; border: 1px solid #1f2b3a; border-radius: 18px; background: linear-gradient(180deg, #0c141d, #091019); box-sizing: border-box; }
   .columns > .rankWait { min-height: 0; }
-  /* The ranking never makes the row taller than the chart (contain: size); when it is longer it scrolls inside its frame. */
-  .columns > .ranking { contain: size; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* The whole ranking is shown and moves with the page (owner pack pro-samples-pc2-1201, section 4): no scrolling inside its frame. */
 }

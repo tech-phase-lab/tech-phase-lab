@@ -138,7 +138,7 @@ function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
 
 function Buybacks({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: boolean }) {
   return <ul className={styles.stack}>{sortBuybacks(data.buybacks, sort).map((row, index) => <li key={`${row.ticker}-${row.kind}-${row.date}-${index}`}>
-    <StockRowLink href={stockHref(row.ticker)} className={`${styles.card} ${row.kind === "authorization" ? styles.goldCard : ""}`}>
+    <StockRowLink href={stockHref(row.ticker)} className={styles.card}>
       <StockLogo ticker={row.ticker} className={styles.logo} full />
       <span className={styles.names}>
         <b className={styles.ticker}>{row.ticker}</b>

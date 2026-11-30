@@ -82,9 +82,11 @@ test("Financial Radar: genres as one row of chips on a computer, chart left and 
   assert.match(screen, /<LockedRanking asOf=\{radar\.asOf\} lang=\{lang\} \/>\}\n\s*<\/div>\}/, "FREE keeps today's PRO notice on the right");
   const css = desktop(read("../app/research/radar/radar.module.css"));
   assert.match(css, /\.columns \{ display: grid; grid-template-columns: minmax\(0, 1\.35fr\) minmax\(0, 1fr\); gap: 20px; align-items: stretch; \}/);
-  assert.match(css, /\.columns > \.ranking \{ contain: size; overflow-y: auto;/, "the ranking never makes the row taller than the chart");
+  // Owner pack pro-samples-pc2-1201, section 4: the whole ranking shows and moves with the page; no scrolling inside its frame.
+  assert.doesNotMatch(css, /\.ranking[^{]*\{[^}]*(contain: size|overflow-y|max-height)/, "the ranking does not scroll inside its frame");
   const sample = desktop(read("../app/research/pro-experience/samples/samples.module.css"));
   assert.match(sample, /\.radar\{display:grid;grid-template-columns:minmax\(0,1\.35fr\) minmax\(0,1fr\)/, "the tour's radar sample takes the same layout");
+  assert.doesNotMatch(sample, /\.rankingWrap\{[^}]*(contain:size|overflow-y|max-height)/, "nor in the tour's sample");
 });
 
 test("銘柄手帳 on a computer: week row with words, 今週の値動き on the left (PRO: each stock's %; FREE: counts and today's line), entries on the right", () => {
