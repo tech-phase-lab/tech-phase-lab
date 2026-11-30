@@ -5,12 +5,13 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import type { Language } from "@/lib/research/data";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
 import { useIdentitySignedIn } from "./identity-provider";
-import { useUser } from "@clerk/nextjs";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
 import { useProIntroduction } from "./header-pro";
 import { useScrollLock } from "./use-scroll-lock";
 import { rememberHash } from "@/lib/research/view-hash";
+import { claimSignedInNote, SIGNED_IN_NOTE_MS, SIGNED_IN_NOTE_TEXT } from "@/lib/research/signed-in-note";
+import { createPortal } from "react-dom";
 import base from "./research.module.css";
 import styles from "./site-header.module.css";
 
@@ -113,7 +114,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           <button type="button" aria-pressed={ja} onClick={() => setLang("ja")}>JA</button>
           <button type="button" aria-pressed={!ja} onClick={() => setLang("en")}>EN</button>
         </div>
-        <SignInEntry ja={ja} />
+        <SignInEntry ja={ja} gold={member} />
         {member
           ? <button type="button" className={`${styles.ring} ${refreshing ? styles.spinOnce : ""}`} aria-label={ja ? "再読み込み" : "Refresh"} aria-busy={refreshing} onClick={refresh}>
               <svg className={styles.ringTrack} viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /></svg>
@@ -128,40 +129,77 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           : <button type="button" className={styles.pro} aria-label={ja ? "PROを見る" : "Explore PRO"} aria-expanded={pro.open} onClick={() => pro.toggle()}>PRO</button>}
         <button type="button" className={`${styles.ico} ${styles.menuBtn}`} aria-label={ja ? "メニュー" : "Menu"} aria-expanded={menu} aria-controls="site-menu" onClick={() => { if (!menu) window.dispatchEvent(new Event("tech-phase:menu-open")); setMenu(value => !value); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-          {signedIn === true && <MenuInitial gold={member} />}
+          {signedIn === true && <MenuCheck gold={member} />}
         </button>
       </div>
     </header>
     <RefreshNote updating={refreshing} ja={ja} />
+    {signedIn === true && settled && <SignedInNote ja={ja} gold={member} />}
     {menu && <SiteMenu lang={lang} member={menuMember} ownerAccount={menuOwner} onClose={closeMenu} onRefresh={refresh} onPro={() => pro.toggle(true)} />}
   </>;
 }
 
 /** The sign-in entry on a PC (owner, Nov 29, pc-login-1129): signed out, a filled 「ログイン」 button to the sign-in screen, right of JA/EN;
- * signed in, a round account icon with the name's first letter, to My account. While the identity SDK is still loading the place is kept, empty.
- * A phone's header has neither (menu-account-1129): only the small initial on the menu button once signed in (MenuInitial). */
-function SignInEntry({ ja }: { ja: boolean }) {
+ * signed in, a round account icon with a person mark, to My account (owner, login-check-market-1130: no initial; mint for FREE, gold for PRO).
+ * While the identity SDK is still loading the place is kept, empty. A phone's header has neither (menu-account-1129): only the small ✓ on the
+ * menu button once signed in (MenuCheck). */
+function SignInEntry({ ja, gold }: { ja: boolean; gold: boolean }) {
   const signedIn = useIdentitySignedIn();
-  if (signedIn === true) return <AccountInitial ja={ja} />;
+  if (signedIn === true) return <AccountMark ja={ja} gold={gold} />;
   if (signedIn === null) return <span className={`${styles.signIn} ${styles.signInWait}`} aria-hidden="true">{ja ? "ログイン" : "Sign in"}</span>;
   return <Link href="/research/account" className={styles.signIn}>{ja ? "ログイン" : "Sign in"}</Link>;
 }
-/** The signed-in name's first letter (display name, else the e-mail address); rendered only when the identity SDK says someone is signed in,
- * so its provider is always present. An avatar picked from the presets does not change it. */
-function useInitial() {
-  const { user } = useUser();
-  const name = user?.fullName || user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "";
-  return Array.from(name.trim())[0]?.toUpperCase() ?? "";
+/** The white check mark of the signed-in mark: small and bold so it reads clearly inside an 18px (or 13px) circle. */
+const CheckMark = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6L17.5 8.6" /></svg>;
+/** Phone, signed in (owner, login-check-market-1130, replacing the initial of menu-account-1129): an 18px circle with a white ✓ over the menu
+ * button's lower right corner — mint for FREE, the header's gold for PRO (a dark ✓). Never a name or an e-mail address. The button still just opens the menu. */
+function MenuCheck({ gold }: { gold: boolean }) {
+  return <span className={styles.menuCheck} data-gold={gold || undefined} data-signed-mark="phone" aria-hidden="true"><CheckMark /></span>;
 }
-/** Phone, signed in (owner, menu-account-1129): an 18px circle with the initial over the menu button's lower right corner — mint for FREE,
- * the header's gold for PRO. The button still just opens the menu. */
-function MenuInitial({ gold }: { gold: boolean }) {
-  const initial = useInitial();
-  return initial ? <span className={styles.menuInitial} data-gold={gold || undefined} aria-hidden="true">{initial}</span> : null;
+function AccountMark({ ja, gold }: { ja: boolean; gold: boolean }) {
+  return <Link href="/research/account" className={styles.accountIcon} data-gold={gold || undefined} data-signed-mark="desktop" aria-label={ja ? "マイアカウント" : "My account"}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg></Link>;
 }
-function AccountInitial({ ja }: { ja: boolean }) {
-  const initial = useInitial();
-  return <Link href="/research/account" className={styles.accountIcon} aria-label={ja ? "マイアカウント" : "My account"}>{initial || <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>}</Link>;
+
+/** The note right after signing in (owner, login-check-market-1130): a bubble under the header, its corner pointing at the signed-in mark
+ * (the ✓ on the menu button on a phone, the round account icon on a PC). Once per device; it fades after about 4 seconds and any tap closes it.
+ * Navy with a mint line for FREE, deep gold-brown with a gold line for PRO (and the owner). */
+let signedNoteUntil = 0;
+function SignedInNote({ ja, gold }: { ja: boolean; gold: boolean }) {
+  const [place, setPlace] = useState<{ top: number; right: number; arrow: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let fade: ReturnType<typeof setTimeout> | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => { signedNoteUntil = 0; setLeaving(true); clearTimeout(fade); fade = setTimeout(() => setDone(true), 260); };
+    // Measured after the header has been laid out; the device's "shown" mark is written only when the note is really going to show.
+    const frame = requestAnimationFrame(() => {
+      const target = Array.from(document.querySelectorAll<HTMLElement>("[data-signed-mark]")).find(element => element.getBoundingClientRect().width > 0);
+      if (!target) return;
+      // The header can be drawn again while the note is up (a page part settling): the note then carries on for the rest of its 4 seconds.
+      if (Date.now() >= signedNoteUntil) {
+        let storage: Storage | null = null;
+        try { storage = window.localStorage; } catch { /* storage may be blocked */ }
+        if (!claimSignedInNote(storage)) return;
+        signedNoteUntil = Date.now() + SIGNED_IN_NOTE_MS;
+      }
+      const mark = target.getBoundingClientRect(), width = document.documentElement.clientWidth;
+      const centre = mark.left + mark.width / 2;
+      const header = target.closest("header")?.getBoundingClientRect();
+      // The bubble's right edge sits a little right of the mark (never closer than 10px to the screen's edge); its corner stays clear of the rounded end.
+      const right = Math.max(10, width - centre - 22);
+      setPlace({ top: Math.max(header?.bottom ?? 0, mark.bottom) + 12, right, arrow: Math.max(20, width - right - centre) });
+      timer = setTimeout(leave, signedNoteUntil - Date.now());
+      window.addEventListener("pointerdown", leave, { capture: true, once: true });
+      window.addEventListener("keydown", leave, { capture: true, once: true });
+    });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(fade); window.removeEventListener("pointerdown", leave, { capture: true }); window.removeEventListener("keydown", leave, { capture: true }); };
+  }, []);
+  if (done || !place) return null;
+  const text = SIGNED_IN_NOTE_TEXT[ja ? "ja" : "en"];
+  return createPortal(<div className={styles.signedNote} data-gold={gold || undefined} data-leaving={leaving || undefined} role="status" style={{ top: place.top, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}>
+    <b>{text.title}</b>
+    <span>{text.before}<span className={styles.noteCheck} data-gold={gold || undefined} role="img" aria-label="✓"><CheckMark /></span>{text.after}</span>
+  </div>, document.body);
 }
 
 type MenuIcon = keyof typeof menuIcons;

@@ -13,6 +13,10 @@
     {
       "ja": "買収",
       "en": "Acquisition"
+    },
+    {
+      "ja": "供給元",
+      "en": "Suppliers"
     }
   ],
   "rivals": [],
@@ -143,6 +147,32 @@
             "level": "official",
             "date": "2016-02-17",
             "quote": "our 2014 acquisition of Legendary Communities"
+          }
+        }
+      ]
+    },
+    {
+      "id": "JHX",
+      "ticker": "JHX",
+      "name": "ジェームズ・ハーディー",
+      "name_en": "James Hardie",
+      "sub": "外壁材(繊維セメント)",
+      "sub_en": "Fiber cement siding",
+      "sub_short": "外壁",
+      "sub_short_en": "Siding",
+      "row": 2,
+      "relations": [
+        {
+          "type": "up",
+          "text": "全米で外壁材・トリムを独占供給する複数年契約を結んだ住宅会社として、メリテージ・ホームズを挙げている",
+          "text_en": "Names Meritage Homes among homebuilders that signed multi-year national exclusivity agreements for its siding and trim",
+          "source": {
+            "label": "ジェームズ・ハーディーの発表(2025年5月)",
+            "label_en": "James Hardie results release (May 2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1159152/000115915225000013/ex993erq4fy25.htm",
+            "level": "official",
+            "date": "2025-05-20",
+            "quote": "the Company has announced multi-year, national hard siding and trim exclusivity agreements with Meritage Homes, M/I Homes, David Weekley Homes"
           }
         }
       ]

@@ -17,6 +17,10 @@
     {
       "ja": "競合",
       "en": "Competitors"
+    },
+    {
+      "ja": "買収",
+      "en": "Acquisitions"
     }
   ],
   "rivals": [
@@ -149,6 +153,32 @@
             "level": "official",
             "date": "2026-02-10",
             "quote": "Competitors of the majority of our products in this segment include Dornbracht GmbH & Co. KG, Fortune Brands Innovations, Inc.'s Moen, Rohl and Riobel brands, Kohler Co., Lixil Group Corporation's American Standard and Grohe brands, Spectrum Brands Holdings, Inc.'s Pfister faucets, Villeroy & Boch's Ideal Standard brand, Zurn Elkay Water Solutions Corporation, as well as private label and digitally native brands."
+          }
+        }
+      ]
+    },
+    {
+      "id": "INTELLIHOT",
+      "ticker": "Intellihot",
+      "name": "インテリホット",
+      "name_en": "Intellihot",
+      "sub": "業務用の瞬間式給湯器(非上場)",
+      "sub_en": "Tankless water heaters (private)",
+      "sub_short": "給湯",
+      "sub_short_en": "Heaters",
+      "row": 3,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "2026年7月に1億730万ドルで買収した",
+          "text_en": "Acquired in July 2026 for $107.3 million",
+          "source": {
+            "label": "ズーン・エルケイ 10-Q(2026年9月期)",
+            "label_en": "Zurn Elkay 10-Q (quarter ended September 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1439288/000162828026067577/zws-20260930.htm",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "On July 21, 2026, the Company acquired (via merger) 100% of the stock of Intellihot, Inc. (\"Intellihot\") for total consideration transferred of $107.3 million"
           }
         }
       ]

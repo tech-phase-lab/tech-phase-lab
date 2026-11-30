@@ -10,20 +10,21 @@ import { FOCUS_ROWS, FOCUS_ROWS_PC, rankFocus } from "../lib/research/search-foc
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const after = (css, marker) => { const at = css.indexOf(marker); assert.ok(at >= 0, marker); return css.slice(at); };
 
-test("header: 「ログイン」 right of JA/EN when signed out, the account initial when signed in, the place kept while loading", () => {
+test("header: 「ログイン」 right of JA/EN when signed out, the account mark when signed in, the place kept while loading", () => {
   const header = read("app/research/site-header.tsx");
-  assert.match(header, /aria-pressed=\{!ja\} onClick=\{\(\) => setLang\("en"\)\}>EN<\/button>\n        <\/div>\n        <SignInEntry ja=\{ja\} \/>/);
-  assert.match(header, /if \(signedIn === true\) return <AccountInitial ja=\{ja\} \/>;/);
+  assert.match(header, /aria-pressed=\{!ja\} onClick=\{\(\) => setLang\("en"\)\}>EN<\/button>\n        <\/div>\n        <SignInEntry ja=\{ja\} gold=\{member\} \/>/);
+  assert.match(header, /if \(signedIn === true\) return <AccountMark ja=\{ja\} gold=\{gold\} \/>;/);
   assert.match(header, /<Link href="\/research\/account" className=\{styles\.signIn\}>\{ja \? "ログイン" : "Sign in"\}<\/Link>/);
-  assert.match(header, /className=\{styles\.accountIcon\} aria-label=\{ja \? "マイアカウント" : "My account"\}/);
+  assert.match(header, /className=\{styles\.accountIcon\} data-gold=\{gold \|\| undefined\} data-signed-mark="desktop" aria-label=\{ja \? "マイアカウント" : "My account"\}/);
   const css = read("app/research/site-header.module.css");
   assert.match(css, /\.signIn \{ display:inline-flex;[^}]*background:#3fdcb0;/);
-  // menu-account-1129 (correction): a phone's header gets no button and no icon; signed in, an 18px initial over the menu button's corner.
+  // menu-account-1129 (correction): a phone's header gets no button and no icon; signed in, an 18px mark over the menu button's corner
+  // (a ✓ since login-check-market-1130, tested in tests/login-check-market.test.mjs).
   assert.match(css, /@media \(max-width:760px\) \{ \.signIn, \.accountIcon \{ display:none; \} \}/);
-  assert.match(css, /\.menuInitial \{ position:absolute; right:-5px; bottom:-4px;[^}]*width:18px; height:18px;[^}]*font-size:9\.5px; font-weight:800;[^}]*box-shadow:0 0 0 2px #0d1218;/);
-  assert.match(css, /\.menuInitial\[data-gold\] \{ background:linear-gradient\(135deg,#f3d98b,#c9a14e\); color:#1a1305; \}/);
-  assert.match(css, /@media \(min-width:761px\) \{ \.menuInitial \{ display:none; \} \}/);
-  assert.match(header, /\{signedIn === true && <MenuInitial gold=\{member\} \/>\}\n        <\/button>/);
+  assert.match(css, /\.menuCheck \{ position:absolute; right:-5px; bottom:-4px;[^}]*width:18px; height:18px;[^}]*box-shadow:0 0 0 2px #0d1218;/);
+  assert.match(css, /\.menuCheck\[data-gold\] \{ background:linear-gradient\(135deg,#f3d98b,#c9a14e\); color:#1a1305; \}/);
+  assert.match(css, /@media \(min-width:761px\) \{ \.menuCheck \{ display:none; \} \}/);
+  assert.match(header, /\{signedIn === true && <MenuCheck gold=\{member\} \/>\}\n        <\/button>/);
   assert.match(css, /\.sheet \.cardFree \+ \.grp \{ margin-top:var\(--free-card-gap, 18px\); \}/);
 });
 

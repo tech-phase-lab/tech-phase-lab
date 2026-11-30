@@ -2,9 +2,11 @@ import { validSyncToken } from "@/lib/membership/sync-auth";
 import { warmMinute } from "@/lib/research/comparison-warm";
 import { refreshBoardSnapshot, refreshLeveragedSnapshot, refreshMonitoredFacts } from "@/lib/research/market-data";
 import { refreshFocusSnapshot } from "@/lib/research/search-focus-server";
+import { refreshThemeGroups } from "@/lib/research/theme-prices";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
+const THEME_CREDITS_PER_MINUTE = 80;
 
 /** The comparison's background job: one minute's share of the daily provider refresh (lib/research/comparison-warm.ts). Called once a minute by
  * the Railway monitor (COMPARISON_WARM_URL) or a Vercel Cron, with `Authorization: Bearer <COMPARISON_WARM_SECRET or CRON_SECRET>`.
@@ -33,10 +35,16 @@ export async function GET(request: Request) {
   // one company without a current copy (none when the comparison's daily copy is stored) and one earnings list, warm tier; members only read.
   const facts = await refreshMonitoredFacts().catch(() => ({ spent: 0, read: 0, failed: -1 }));
   if (facts.spent || facts.read || facts.failed) console.info(`monitored facts spent=${facts.spent} read=${facts.read} failed=${facts.failed}`);
+  // Launch load (Dec 16): テーマランキング's genres are read here, not by visitors (lib/research/theme-prices.ts refreshThemeGroups): genres
+  // without a copy first, then the one no longer current, at most THEME_CREDITS_PER_MINUTE credits (one per stock, warm tier). All
+  // seven genres (~230 credits) are current again within about three minutes of a lost cache; while stocks trade each is read every
+  // ten minutes (~23 credits a minute on average), otherwise every hour.
+  const themes = await refreshThemeGroups(THEME_CREDITS_PER_MINUTE).catch(() => ({ spent: 0, refreshed: [] as string[], failed: ["error"] }));
+  if (themes.spent) console.info(`theme groups spent=${themes.spent} refreshed=${themes.refreshed.join(",") || "-"} failed=${themes.failed.join(",") || "-"}`);
   try {
-    const report = await warmMinute(Date.now(), lev.spent + board.spent + focus.spent + facts.spent);
+    const report = await warmMinute(Date.now(), lev.spent + board.spent + focus.spent + facts.spent + themes.spent);
     console.info(`comparison warm ${report.minute} spent=${report.spent} filings=${report.filings ?? 0} tickers=${report.tickers.join(",")} skipped=${report.skipped.join(",") || "-"}`);
-    return Response.json({ ok: true, ...report, leveraged: lev, board, focus, facts }, { headers });
+    return Response.json({ ok: true, ...report, leveraged: lev, board, focus, facts, themes: { spent: themes.spent, refreshed: themes.refreshed.length, failed: themes.failed.length } }, { headers });
   } catch (error) {
     console.warn(`comparison warm failed: ${error instanceof Error ? error.message : "error"}`);
     return Response.json({ ok: false }, { status: 503, headers });

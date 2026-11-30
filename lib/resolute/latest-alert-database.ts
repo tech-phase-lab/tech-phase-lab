@@ -1,4 +1,4 @@
-import { hasOwnerAccess, type OwnerAccess } from "./owner-access.ts";
+import { hasMemberAccess, type OwnerAccess } from "./owner-access.ts";
 import { entitlementSource, readEntitlementSnapshot, type EntitlementSource } from "./entitlement-source.ts";
 import { Pool } from "pg";
 import { resoluteDatabaseConfig } from "./database-config.ts";
@@ -10,7 +10,7 @@ import { latestAlertFromDigest, type LatestAlertSnapshot } from "./latest-alert.
 export function createLatestAlertStore(pool: Pick<Pool, "query">, source: EntitlementSource = entitlementSource()) {
   return async (userId: string, ownerAccess?: OwnerAccess): Promise<LatestAlertSnapshot> => {
     if (!/^user_[A-Za-z0-9]{1,128}$/.test(userId)) throw new Error("Invalid identity");
-    if (!hasOwnerAccess(ownerAccess, userId)) {
+    if (!hasMemberAccess(ownerAccess, userId)) {
       const allowed = source === "live" ? (await readEntitlementSnapshot(pool, userId, source)).view.canUseTools
         : (await pool.query(`SELECT 1 FROM resolute.entitlements WHERE clerk_user_id=$1 AND product_id='resolute_v1' AND kind='use'
            AND revoked_at IS NULL AND starts_at<=statement_timestamp() AND expires_at IS NULL`, [userId])).rowCount === 1;

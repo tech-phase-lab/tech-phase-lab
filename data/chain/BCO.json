@@ -24,7 +24,10 @@
     }
   ],
   "rivals": [
-    "GFAI"
+    "GFAI",
+    "LOOMIS",
+    "PROSEGUR",
+    "GARDAWORLD"
   ],
   "companies": [
     {
@@ -153,6 +156,84 @@
             "level": "official",
             "date": "2026-02-26",
             "quote": "on Form 10-Q for the quarter ended September 30, 2013. 10.11 $1,500,000,000 Senior Secured Credit Facility, dated as of October 17, 2017, among The Brink's Company, as Parent Borrower and a Guarantor, the subsidiary borrowers referred to therein, as Subsidiary Borrowers, certain of Parent Borrower's subsidiaries, as Guarantors, Wells Fargo Bank, National Association, as Administrative Agent, an Issuing Lender and Swingline Lender, and various other Lenders named therein."
+          }
+        }
+      ]
+    },
+    {
+      "id": "LOOMIS",
+      "ticker": "Loomis",
+      "name": "ルーミス",
+      "name_en": "Loomis AB",
+      "sub": "現金輸送・警備(スウェーデン)",
+      "sub_en": "Cash handling & security (Sweden)",
+      "sub_short": "警備",
+      "sub_short_en": "Security",
+      "row": 3,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "最大級の多国籍の競合として挙げている",
+          "text_en": "Named among its largest multinational competitors",
+          "source": {
+            "label": "ブリンクス 10-K(2025年12月期)",
+            "label_en": "Brink's 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Our largest multinational competitors are Loomis AB (Sweden); Prosegur, Compania de Seguridad, S.A. (Spain); and GardaWorld Security Corporation (Canada)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "PROSEGUR",
+      "ticker": "PSG",
+      "name": "プロセグール",
+      "name_en": "Prosegur",
+      "sub": "現金輸送・警備(スペイン)",
+      "sub_en": "Cash handling & security (Spain)",
+      "sub_short": "警備",
+      "sub_short_en": "Security",
+      "row": 3,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "最大級の多国籍の競合として挙げている",
+          "text_en": "Named among its largest multinational competitors",
+          "source": {
+            "label": "ブリンクス 10-K(2025年12月期)",
+            "label_en": "Brink's 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Our largest multinational competitors are Loomis AB (Sweden); Prosegur, Compania de Seguridad, S.A. (Spain); and GardaWorld Security Corporation (Canada)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "GARDAWORLD",
+      "ticker": "Garda",
+      "name": "ガルダワールド",
+      "name_en": "GardaWorld",
+      "sub": "現金輸送・警備(カナダ・非上場)",
+      "sub_en": "Cash handling & security (Canada, private)",
+      "sub_short": "警備",
+      "sub_short_en": "Security",
+      "row": 3,
+      "relations": [
+        {
+          "type": "rival",
+          "text": "最大級の多国籍の競合として挙げている",
+          "text_en": "Named among its largest multinational competitors",
+          "source": {
+            "label": "ブリンクス 10-K(2025年12月期)",
+            "label_en": "Brink's 10-K (FY2025)",
+            "url": "https://www.sec.gov/Archives/edgar/data/78890/000007889026000010/bco-20251231.htm",
+            "level": "official",
+            "date": "2026-02-26",
+            "quote": "Our largest multinational competitors are Loomis AB (Sweden); Prosegur, Compania de Seguridad, S.A. (Spain); and GardaWorld Security Corporation (Canada)."
           }
         }
       ]

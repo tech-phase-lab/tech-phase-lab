@@ -25,6 +25,15 @@ export function validateSnapshot(value: unknown) {
       use:{status:'owner' as const,startsAt:null,expiresAt:null},alerts:{status:'owner' as const,startsAt:null,expiresAt:null},
       canUseTools:true,canReceiveNotifications:true};
   }
+  // HQ audit account (owner, Nov 30): a member's active use and alert rights, with no purchase dates (owner-access.ts).
+  if(v.accessBasis === 'hq_audit') {
+    if(v.productId!==RESOLUTE_PRODUCT_ID||!validDate(v.asOf)||v.canUseTools!==true||v.canReceiveNotifications!==true||
+      ![v.use,v.alerts].every(view=>view?.status==='active'&&view.startsAt===null&&view.expiresAt===null))
+      throw new Error('Invalid HQ audit access response');
+    return {productId:v.productId,asOf:v.asOf,accessBasis:'hq_audit' as const,
+      use:{status:'active' as const,startsAt:null,expiresAt:null},alerts:{status:'active' as const,startsAt:null,expiresAt:null},
+      canUseTools:true,canReceiveNotifications:true};
+  }
   if(v.accessBasis!==undefined)throw new Error('Invalid access basis');
   if (v.productId !== RESOLUTE_PRODUCT_ID || !validDate(v.asOf) ||
       !validView(v.use, "use") || !validView(v.alerts, "alerts") ||

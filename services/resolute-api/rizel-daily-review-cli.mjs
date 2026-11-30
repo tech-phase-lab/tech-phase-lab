@@ -12,9 +12,14 @@ import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishPicks,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
+import {watchJob} from '../../lib/resolute/job-log.ts';
 // The owner pick (owner, Nov 27) replaces the automatic selection once RESOLUTE_SHOCK_OWNER_PICK=true (needs migration 030).
 // `node rizel-daily-review-cli.mjs candidates` is the candidate run (06:00 / 06:30 JST); without an argument, the publish run (08:20 JST).
 const ownerPick=process.env.RESOLUTE_SHOCK_OWNER_PICK==='true',mode=process.argv[2]??'publish';
+// The first line of every run (Nov 30: a run killed at its memory limit printed nothing); RESOLUTE_JOB_END closes it.
+const job=watchJob('rizel-daily-review',mode);
+// A claim refused because the day's one takeover was already used means the day has no result: logged as an error, exit 1.
+const say=(event,r)=>{if(r.reason==='takeover-used'){console.error(JSON.stringify({event,...r}));process.exitCode=1;}else console.log(JSON.stringify({event,...r}));};
 const mailClerk=()=>{const secretKey=process.env.RESOLUTE_MAIL_CLERK_SECRET_KEY;return secretKey?createClerkClient({secretKey}):null;};
 // The day's AI judgement of the stars (owner, Nov 26) is on unless RESOLUTE_SHOCK_AI_JUDGE=false; it falls back to the numeric rule.
 const judge=process.env.RESOLUTE_SHOCK_AI_JUDGE==='false'?null:judgeDay;
@@ -46,12 +51,12 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    // The latest closed session's moves (owner, Nov 28): the snapshot is written at 07:30 JST, after this run, so a session it lacks is
    // measured here through the Twelve Data lease (background tier; TWELVE_DATA_API_KEY on this service). Nothing is stored.
    else{const r=await runCandidates({pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now,mail:x=>sendCandidatesMail({...x,clerk:mailClerk()})});
-    console.log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES',...r}));}
+    say('RIZEL_SHOCK_CANDIDATES',r);}
   }else if(ownerPick){
    const now=new Date();
    if(!isPublishRunHour(now))console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}));
    else{const result=await publishPicks({pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now});
-    console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',...result}));
+    say('RIZEL_SHOCK_PUBLISH',result);
     if(result.state==='ready'||result.state==='no-candidates'){
      try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}
      catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}
@@ -63,7 +68,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
   catch(error){const outcome=dailyReviewFailure(error,readFeed?.stats);console.error(JSON.stringify({...outcome.line,event:'RIZEL_SHOCK_GAUGE_RESELECT_FAILED'}));}
   const result=await prepareDailyReview({enabled:true,selectionPool,budgetPool,apiKey:process.env.RESOLUTE_OPENAI_API_KEY,
    readFeed,publishPool:budgetPool,readMoves,judge});
-  console.log(JSON.stringify({event:'RIZEL_DAILY_REVIEW',...result,...(readFeed.stats.attempts?{sourceAttempts:readFeed.stats.attempts}:{})}));
+  say('RIZEL_DAILY_REVIEW',{...result,...(readFeed.stats.attempts?{sourceAttempts:readFeed.stats.attempts}:{})});
   // The owner's morning mail (off unless RESOLUTE_SHOCK_OWNER_MAIL_ENABLED=true). Only a fixed state is logged, never the address.
   if(['ready','none-today','no-candidates'].includes(result.state)){
    try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,withheld:result.withheldStories??[],clerk:mailClerk()});
@@ -77,3 +82,4 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
  }
  finally{await selectionPool?.end();await budgetPool?.end();await readMoves?.end();}
 }
+job.end();

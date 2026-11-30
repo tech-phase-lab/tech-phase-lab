@@ -69,7 +69,7 @@ function render(feed, lang = 'ja', officialOnly = false, page = 1) {
 const importSource = source => import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 const { GET } = await routeImport('app/api/research/news/route.ts');
 let homeSource = readFileSync(new URL('../lib/research/live-result-events.ts', import.meta.url), 'utf8').replace("import 'server-only';", '');
-for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events']) {
+for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events', 'monitor-read', 'shared-read']) {
   homeSource = homeSource.replaceAll(`'./${name}'`, JSON.stringify(new URL(`../lib/research/${name}.ts`, import.meta.url).href));
 }
 const { loadLiveHomeNews } = await importSource(homeSource);

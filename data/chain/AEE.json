@@ -17,6 +17,10 @@
     {
       "ja": "買収・売却",
       "en": "Acquisitions & sales"
+    },
+    {
+      "ja": "顧客(データセンター)",
+      "en": "Customers (data centers)"
     }
   ],
   "rivals": [],
@@ -147,6 +151,58 @@
             "level": "official",
             "date": "2025-05-14",
             "quote": "Morgan Securities LLC, Barclays Capital Inc. and Wells Fargo Securities, LLC, as the forward sellers (each, a \"Forward Seller\"), and each of the Forward Purchasers, pursuant to which the Forward Sellers sold to the Underwriters the Shares on May 14, 2025."
+          }
+        }
+      ]
+    },
+    {
+      "id": "GOOGL",
+      "ticker": "GOOGL",
+      "name": "Alphabet(Google)",
+      "name_en": "Alphabet (Google)",
+      "sub": "検索・AI",
+      "sub_en": "Search & AI",
+      "sub_short": "検索",
+      "sub_short_en": "Search",
+      "row": 3,
+      "relations": [
+        {
+          "type": "down",
+          "text": "2026年5月、エイムレン・ミズーリの供給区域に150億ドルのデータセンター投資を発表した",
+          "text_en": "Announced (May 2026) a $15 billion data center investment in Ameren Missouri's service territory",
+          "source": {
+            "label": "エイムレンの発表(2026年5月)",
+            "label_en": "Ameren announcement (May 2026)",
+            "url": "https://www.ameren.com/resource-center/google",
+            "level": "official",
+            "date": "2026-05-21",
+            "quote": "Google has officially announced plans for a new $15 billion infrastructure investment in Ameren Missouri's service territory."
+          }
+        }
+      ]
+    },
+    {
+      "id": "AMZN",
+      "ticker": "AMZN",
+      "name": "アマゾン",
+      "name_en": "Amazon",
+      "sub": "EC・クラウド",
+      "sub_en": "E-commerce & cloud",
+      "sub_short": "EC",
+      "sub_short_en": "Cloud",
+      "row": 3,
+      "relations": [
+        {
+          "type": "down",
+          "text": "計画中のデータセンター(100億ドル)が、エイムレン・ミズーリの大口需要家向けの制度の対象になる(2026年6月)",
+          "text_en": "Its planned $10 billion data center campus will be served under Ameren Missouri's large-load growth plan (June 2026)",
+          "source": {
+            "label": "エイムレンの発表(2026年6月)",
+            "label_en": "Ameren announcement (June 2026)",
+            "url": "https://www.ameren.com/resource-center/amazon",
+            "level": "official",
+            "date": "2026-06-26",
+            "quote": "Due to the size of the project, Amazon's data center will be subject to Ameren Missouri's Powering Missouri Growth Plan"
           }
         }
       ]

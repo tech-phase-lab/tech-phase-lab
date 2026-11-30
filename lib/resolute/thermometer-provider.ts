@@ -9,13 +9,25 @@ export const THERMOMETER_ROSTERS: ThermometerRosters = { nasdaq100: rosters.nasd
 /** `lease`: each request of CHUNK symbols is leased from the monitor's allocator and paced first (refresh-thermometer.mts passes one;
  * without it, as in tests, requests are sent as before). A request not granted before the lease's deadline is not sent: its tickers are
  * missing, as after a provider error. A 429 pauses the lease to the next minute; nothing is retried. */
-export type ThermometerProviderConfig = { enabled: boolean; apiKey?: string; rosters?: ThermometerRosters; lease?: TwelveLease };
+/** `historyBars` (Nov 30, memory): daily bars read per symbol, HISTORY_BARS unless smaller. The Shock Gauge's own fallback read
+ * (risk-moves.mjs) needs only the last sessions' moves, so it asks for SHOCK_HISTORY_BARS: the same credits (charged per symbol), a
+ * fraction of the memory. The temperature, VIX context and 「今日と似た日」 need ten years and come back unavailable from a short read. */
+export type ThermometerProviderConfig = { enabled: boolean; apiKey?: string; rosters?: ThermometerRosters; lease?: TwelveLease; historyBars?: number };
 type ProviderFailure = { status: 'unavailable'; reason: 'not-configured' | 'provider-error' | 'invalid-data' };
 const CHUNK = 10;
 export const SHOCK_SESSIONS = 10;
 /** Daily bars read per symbol: about 20 years (Twelve Data's maximum is 5000), so the gauge's reference reaches back past 2008
  * (owner, Nov 26: only a historic crash may put the needle at the far left). Credits are charged per symbol, not per bar. */
 export const HISTORY_BARS = 5000;
+/** Bars enough for every Shock Gauge number (the SHOCK_SESSIONS sessions, each with its SHOCK_TYPICAL_DAYS-day usual move, the
+ * stocks' own moves and the intraday extremes), with room for holidays and gaps: the same numbers as a HISTORY_BARS read. */
+export const SHOCK_HISTORY_BARS = 160;
+/** Each stock keeps only its last TAIL_BARS bars once its basket's levels are built (Nov 30, memory: two baskets of 5000-bar series,
+ * about 700,000 bars, were held at once and the run was killed at its 250 MB limit). Every per-stock number reads at most the last
+ * SHOCK_SESSIONS + SHOCK_TYPICAL_DAYS + 2 bars, so the results are unchanged. */
+export const TAIL_BARS = 200;
+/** One shared string per date across all symbols (5000 dates instead of 700,000 copies). */
+function internDates() { const seen = new Map<string, string>(); return (d: string) => { let v = seen.get(d); if (v === undefined) { v = d; seen.set(d, v); } return v; }; }
 /** About three months of sessions for the home chart line (owner, Nov 25: 01 ホーム). */
 export const TRAIL_SESSIONS = 63;
 /** The basket's level for the last TRAIL_SESSIONS sessions up to the confirmed session (same data, no extra calls), rebased so the
@@ -34,23 +46,30 @@ function dayAfter(date: string): string { const next = new Date(`${date}T00:00:0
 /** Parses a multi-symbol (or single-symbol) Twelve Data time_series reply into daily closes per ticker.
  * Tickers that the provider did not return, or returned with bad numbers, are reported as missing, never guessed.
  */
-export function parseStockHistories(payload: unknown, tickers: readonly string[]): { series: Record<string, DailyClose[]>; missing: string[] } {
+export function parseStockHistories(payload: unknown, tickers: readonly string[], intern: (date: string) => string = d => d): { series: Record<string, DailyClose[]>; missing: string[] } {
   const series: Record<string, DailyClose[]> = {}, missing: string[] = [];
   const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
   for (const ticker of tickers) {
     const entry = (tickers.length === 1 && Array.isArray(body.values) ? body : body[ticker]) as Record<string, unknown> | undefined;
     const values = entry && entry.status !== 'error' && Array.isArray(entry.values) ? entry.values : null;
-    const bars: DailyClose[] = [];
-    for (const item of values ?? []) {
+    const bars: DailyClose[] = [], list = values ?? [];
+    // Only the newest TAIL_BARS bars carry the intraday range (the only ones that read it), whichever order the provider sends.
+    const newestFirst = list.length > 1 && String((list[0] as Record<string, unknown>)?.datetime) > String((list[list.length - 1] as Record<string, unknown>)?.datetime);
+    for (const [i, item] of list.entries()) {
       const row = (item ?? {}) as Record<string, unknown>;
       const close = Number(row.close), high = Number(row.high), low = Number(row.low);
+      const recent = newestFirst ? i < TAIL_BARS : i >= list.length - TAIL_BARS;
       // The intraday range is kept only when it is consistent with the close (Shock Gauge intraday extreme, owner Nov 26).
-      const range = Number.isFinite(high) && Number.isFinite(low) && low > 0 && low <= close * 1.0001 && high >= close * 0.9999 ? { high, low } : {};
-      if (validSessionDate(row.datetime) && Number.isFinite(close) && close > 0) bars.push({ date: row.datetime, close, ...range });
+      const range = recent && Number.isFinite(high) && Number.isFinite(low) && low > 0 && low <= close * 1.0001 && high >= close * 0.9999 ? { high, low } : {};
+      if (validSessionDate(row.datetime) && Number.isFinite(close) && close > 0) bars.push({ date: intern(row.datetime), close, ...range });
     }
     if (bars.length) series[ticker] = bars; else missing.push(ticker);
   }
   return { series, missing };
+}
+/** The last TAIL_BARS bars by date (the provider sends newest first; the calculators sort for themselves). */
+function tailBars(bars: DailyClose[]): DailyClose[] {
+  return bars.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(-TAIL_BARS);
 }
 /** Server/job entry point. Injected fetch allows all acceptance tests without API calls.
  * No environment lookup, retries, raw-history response, or logging of credentialed URLs.
@@ -62,27 +81,31 @@ export async function collectThermometer(config: ThermometerProviderConfig, conf
   if (!config.enabled || !config.apiKey) return { asOf: confirmedSession, nas100: notConfigured, sox: notConfigured, vix: notConfigured, missing: [] as string[] };
   if (!validSessionDate(confirmedSession)) throw new Error('invalid-confirmed-session');
   const lists = config.rosters ?? THERMOMETER_ROSTERS;
-  const missing: string[] = [];
+  const missing: string[] = [], intern = internDates();
+  const bars = Number.isInteger(config.historyBars) && config.historyBars! > 0 ? Math.min(HISTORY_BARS, config.historyBars!) : HISTORY_BARS;
   async function loadBasket(tickers: readonly string[]): Promise<{ levels: DailyClose[]; series: BasketSeries } | ProviderFailure> {
     const series: Record<string, DailyClose[]> = {};
     let reached = false;
     for (let i = 0; i < tickers.length; i += CHUNK) {
       const chunk = tickers.slice(i, i + CHUNK);
       const url = new URL('https://api.twelvedata.com/time_series');
-      for (const [key, value] of Object.entries({ symbol: chunk.join(','), interval: '1day', outputsize: String(HISTORY_BARS), adjust: 'splits', end_date: dayAfter(confirmedSession), apikey: config.apiKey! })) url.searchParams.set(key, value);
+      for (const [key, value] of Object.entries({ symbol: chunk.join(','), interval: '1day', outputsize: String(bars), adjust: 'splits', end_date: dayAfter(confirmedSession), apikey: config.apiKey! })) url.searchParams.set(key, value);
       if (config.lease && !await config.lease.take(chunk.length, 'resolute-thermometer')) { missing.push(...chunk); continue; }
       try {
         const response = await fetcher(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000) });
         if (response.status === 429) config.lease?.limited();
         if (!response.ok) { missing.push(...chunk); continue; }
-        const parsed = parseStockHistories(await response.json(), chunk);
+        const parsed = parseStockHistories(await response.json(), chunk, intern);
         reached = true;
         Object.assign(series, parsed.series); missing.push(...parsed.missing);
       } catch { missing.push(...chunk); }
     }
     if (!reached) return { status: 'unavailable', reason: 'provider-error' };
     const levels = equalWeightLevels(series);
-    return levels.length ? { levels, series } : { status: 'unavailable', reason: 'invalid-data' };
+    if (!levels.length) return { status: 'unavailable', reason: 'invalid-data' };
+    // The levels hold the whole history; each stock keeps only its recent bars (TAIL_BARS), so the full series are freed here.
+    for (const ticker of Object.keys(series)) if (series[ticker].length > TAIL_BARS) series[ticker] = tailBars(series[ticker]);
+    return { levels, series };
   }
   // Independent failures: the semiconductor basket never contaminates the large-cap one. Fear is derived from the large-cap basket.
   const large = await loadBasket(lists.nasdaq100), chips = await loadBasket(lists.semiconductors);

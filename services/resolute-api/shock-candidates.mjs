@@ -301,23 +301,49 @@ export async function planPicks({candidates,budgetPool,now,fetcher=fetch,line=wr
 /** The candidate run (06:00 / 06:30 JST): builds the day's candidates and the service's own 3 picks, stores them and mails the 3 to the
  * owner (with the owner page link for corrections). Never publishes. `readMoves` is the snapshot reader with the provider fallback
  * (risk-moves.mjs withSessionMovesFallback) so the latest closed session's numbers exist at 06:00. */
-export async function runCandidates({pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,mail=sendCandidatesMail,line=writeRizelLine,...options}){
- const day=riskDate(now);
+/** A claim still 'processing' after this long belongs to a run that is gone (Nov 29–30: the 06:00 run was killed at its memory
+ * limit and the day's row stayed 'processing', so the 06:30 retry stopped at 'already-claimed' and no mail went out). Longer than
+ * the container's limit (timeout 600 s, then KILL after 10 s), so a run still alive is never taken over. */
+export const STALE_CLAIM_MINUTES=12;
+/** Marks the day's row while a taken-over candidate run works (mail_state, overwritten with the mail's state once it is sent): one
+ * takeover per day, so paid AI work is never repeated silently a third time. */
+export const TAKEOVER_MARK='claim-takeover';
+/** The candidate run's claim: a new day, a failed run's day (as before), or once a day a stale 'processing' claim, taken over by
+ * compare-and-set on its state and built_at (the claim's start): of two runs that read the same stale claim only one proceeds. */
+export async function claimCandidates(pool,day,now,log=console.log){
  const claim=await pool.query(`INSERT INTO resolute.shock_candidates(day,state,built_at) VALUES($1::date,'processing',$2) ON CONFLICT(day) DO UPDATE SET state='processing',built_at=EXCLUDED.built_at
   WHERE resolute.shock_candidates.state='failed' AND resolute.shock_candidates.published_at IS NULL RETURNING day`,[day,now.toISOString()]);
- if(!claim.rows.length)return {state:'already-claimed',day};
+ if(claim.rows.length)return {claimed:true};
+ const held=(await pool.query("SELECT state,built_at::text AS started,(extract(epoch FROM built_at)*1000)::float8 AS started_ms,mail_state,published_at FROM resolute.shock_candidates WHERE day=$1::date",[day])).rows[0];
+ if(!held||held.state!=='processing'||held.published_at!==null&&held.published_at!==undefined||typeof held.started!=='string')return {claimed:false};
+ const startedAt=Number(held.started_ms);
+ if(!Number.isFinite(startedAt)||!(now.getTime()-STALE_CLAIM_MINUTES*60000>startedAt))return {claimed:false};
+ if(held.mail_state===TAKEOVER_MARK){
+  log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES_TAKEOVER',day,state:'refused-second-takeover',claimStartedAt:new Date(startedAt).toISOString()}));
+  return {claimed:false,reason:'takeover-used'};
+ }
+ const took=await pool.query(`UPDATE resolute.shock_candidates SET built_at=$2,mail_state=$4 WHERE day=$1::date AND state='processing' AND published_at IS NULL
+  AND built_at=$3::timestamptz AND mail_state IS DISTINCT FROM $4 RETURNING day`,[day,now.toISOString(),held.started,TAKEOVER_MARK]);
+ if(!took.rows.length)return {claimed:false};
+ log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES_TAKEOVER',day,state:'taken-over',claimStartedAt:new Date(startedAt).toISOString(),staleMinutes:Math.floor((now.getTime()-startedAt)/60000)}));
+ return {claimed:true,takeover:true};
+}
+export async function runCandidates({pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,mail=sendCandidatesMail,line=writeRizelLine,log=console.log,...options}){
+ const day=riskDate(now);
+ const claim=await claimCandidates(pool,day,now,log);
+ if(!claim.claimed)return {state:'already-claimed',day,...(claim.reason?{reason:claim.reason}:{})};
  try{
   const edition=editionAt(now),feed=await readFeed({since:edition.from});
   const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
   const cache=await loadAiCache(pool,day);
-  const built=await buildCandidates({feed,now,moves,budgetPool,fetcher,cache,...options});
+  const built=await buildCandidates({feed,now,moves,budgetPool,fetcher,cache,log,...options});
   const planned=await planPicks({candidates:built.candidates,budgetPool,now,fetcher,edition,moves,line});
   await pool.query("UPDATE resolute.shock_candidates SET state='ready',candidates=$2::jsonb,planned=$3::jsonb WHERE day=$1::date",[day,JSON.stringify(built.candidates),JSON.stringify(planned)]);
   const budget=await monthSpend(budgetPool,now);
   const sent=await mail({day,candidates:built.candidates,planned,withheld:built.withheld,rank:built.diagnostics.rank,budget});
   await pool.query('UPDATE resolute.shock_candidates SET mail_state=$2 WHERE day=$1::date',[day,sent.state]);
   const measured=built.candidates.filter(c=>!c.withheld&&readingParts(c.market,'en').length).length;
-  return {state:'ready',day,count:built.candidates.filter(c=>!c.withheld).length,mail:sent.state,diagnostics:{...built.diagnostics,session:edition.session,measured,...(readMoves?.stats?{moves:{...readMoves.stats}}:{})}};
+  return {state:'ready',day,...(claim.takeover?{takeover:true}:{}),count:built.candidates.filter(c=>!c.withheld).length,mail:sent.state,diagnostics:{...built.diagnostics,session:edition.session,measured,...(readMoves?.stats?{moves:{...readMoves.stats}}:{})}};
  }catch(error){
   await pool.query("UPDATE resolute.shock_candidates SET state='failed' WHERE day=$1::date AND published_at IS NULL",[day]).catch(()=>{});
   const e=Error('SHOCK_CANDIDATES_FAILED');e.code=typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED';throw e;
@@ -400,13 +426,37 @@ export function addedArticle(added,day){
 /** Publishes the day: the owner's picks when they arrived by the deadline (candidates and the owner's own added stories), else the service's own top picks from all the news up to
  * now (built again; the stored candidates are the fallback when that fails). The day is stored once (saveRiskDay never overwrites a
  * ready day) and marked published (compare-and-set: a second run publishes nothing). */
-export async function publishPicks({pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,build=buildCandidates,line=writeRizelLine,log=console.log}){
- const day=riskDate(now);
+const PICK_COLUMNS='state,candidates,planned,added,picks,picked_at';
+/** The publish run's claim (published_at, compare-and-set: a second run publishes nothing). A publish run that was killed leaves
+ * published_at set with no stored day and no published_source; after STALE_CLAIM_MINUTES a later run (a manual re-run: the run is
+ * scheduled once a day) takes it over once: the takeover first stores the day as 'processing' (the site shows "preparing"; the
+ * insert succeeds for one run only, so two runs never both proceed and a second takeover is refused), then moves published_at by
+ * compare-and-set. A run that failed normally stored a failed day and is never taken over (as before). */
+export async function claimPublish(pool,day,now,log=console.log){
  const claim=await pool.query(`INSERT INTO resolute.shock_candidates(day,state,built_at,published_at) VALUES($1::date,'processing',$2,$2)
   ON CONFLICT(day) DO UPDATE SET published_at=EXCLUDED.published_at WHERE resolute.shock_candidates.published_at IS NULL
-  RETURNING state,candidates,planned,added,picks,picked_at`,[day,now.toISOString()]);
- if(!claim.rows.length)return {state:'already-published',day};
- try{return await publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,build,line,log,day,row:claim.rows[0]});}
+  RETURNING ${PICK_COLUMNS}`,[day,now.toISOString()]);
+ if(claim.rows.length)return {row:claim.rows[0]};
+ const held=(await pool.query("SELECT published_at::text AS claimed,(extract(epoch FROM published_at)*1000)::float8 AS claimed_ms,published_source FROM resolute.shock_candidates WHERE day=$1::date",[day])).rows[0];
+ const claimedAt=Number(held?.claimed_ms);
+ if(!held||held.published_source!==null&&held.published_source!==undefined||typeof held.claimed!=='string'||!Number.isFinite(claimedAt)||!(now.getTime()-STALE_CLAIM_MINUTES*60000>claimedAt))return {row:null};
+ const mark=await pool.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1::date,'processing','[]',$2) ON CONFLICT(day) DO NOTHING RETURNING day",[day,now.toISOString()]);
+ if(!mark.rows.length){
+  const stored=(await pool.query('SELECT state FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
+  if(stored?.state==='processing'){log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH_TAKEOVER',day,state:'refused-second-takeover',claimStartedAt:new Date(claimedAt).toISOString()}));return {row:null,reason:'takeover-used'};}
+  return {row:null};
+ }
+ const took=await pool.query(`UPDATE resolute.shock_candidates SET published_at=$2 WHERE day=$1::date AND published_source IS NULL AND published_at=$3::timestamptz
+  RETURNING ${PICK_COLUMNS}`,[day,now.toISOString(),held.claimed]);
+ if(!took.rows.length)return {row:null};
+ log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH_TAKEOVER',day,state:'taken-over',claimStartedAt:new Date(claimedAt).toISOString(),staleMinutes:Math.floor((now.getTime()-claimedAt)/60000)}));
+ return {row:took.rows[0],takeover:true};
+}
+export async function publishPicks({pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,build=buildCandidates,line=writeRizelLine,log=console.log}){
+ const day=riskDate(now);
+ const claim=await claimPublish(pool,day,now,log);
+ if(!claim.row)return {state:'already-published',day,...(claim.reason?{reason:claim.reason}:{})};
+ try{const r=await publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,build,line,log,day,row:claim.row});return claim.takeover?{...r,takeover:true}:r;}
  catch(error){await saveRiskDay(pool,day,null,now).catch(()=>{});const e=Error('SHOCK_PUBLISH_FAILED');e.code=typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED';throw e;}
 }
 async function publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,build,line,log,day,row}){

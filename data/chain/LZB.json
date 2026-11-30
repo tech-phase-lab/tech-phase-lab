@@ -172,6 +172,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "SYF",
+      "ticker": "SYF",
+      "name": "シンクロニー・フィナンシャル",
+      "name_en": "Synchrony Financial",
+      "sub": "提携カード・消費者金融",
+      "sub_en": "Retail card & consumer finance",
+      "sub_short": "金融",
+      "sub_short_en": "Card",
+      "row": 0,
+      "relations": [
+        {
+          "type": "up",
+          "text": "2026年7〜9月期に提携を新規または更新した相手の1社として、ラ・ゼット・ボーイを挙げている(店頭での分割払いの提携)",
+          "text_en": "Names La-Z-Boy among the partners it added or renewed in the third quarter of 2026 (point-of-sale consumer financing)",
+          "source": {
+            "label": "シンクロニーの発表(2026年10月)",
+            "label_en": "Synchrony press release (October 2026)",
+            "url": "https://www.sec.gov/Archives/edgar/data/1601712/000160171226000040/earningsrelease3q26.htm",
+            "level": "official",
+            "date": "2026-10-20",
+            "quote": "Added or renewed 10 partners in the quarter, including La-Z-Boy and Fender."
+          }
+        }
+      ]
     }
   ],
   "far": [],

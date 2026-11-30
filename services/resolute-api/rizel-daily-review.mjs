@@ -170,9 +170,36 @@ export const statesOtherMove=(c,moves)=>!!moves&&percentMismatch(c.title,headlin
 /** Where the morning run starts reading the feed: the earlier of the collection window's start and the edition window's. */
 export function readStart(now=new Date()){const e=editionAt(now),w=now.getTime()-windowHours(now)*3600000;return e?.from?Math.min(w,e.from):w;}
 
+/** A 'processing' claim older than this belongs to a run that was killed (the container stops a run after 600 s + 10 s). */
+export const STALE_DAILY_CLAIM_MINUTES=12;
+/** The day's claim (Nov 30): a new day, or once a day the claim of a run that was killed (still 'processing' after
+ * STALE_DAILY_CLAIM_MINUTES), taken over by compare-and-set on state and started_at, so of two runs only one proceeds. The takeover
+ * sets finished_at on the 'processing' row (when the killed attempt ended; a run in progress never has one), and a claim that
+ * carries it is never taken over again: the killed run's paid generation is repeated once at most, and the takeover is logged.
+ * A failed day stays failed (as before). */
+export async function claimDailyRun(selectionPool,day,now,log=console.log){
+ const claim=await selectionPool.query(`INSERT INTO public.resolute_rizel_daily_runs(day,state,started_at)
+ VALUES($1,'processing',$2) ON CONFLICT DO NOTHING RETURNING day`,[day,now.toISOString()]);
+ if(claim.rows.length)return {claimed:true};
+ const held=(await selectionPool.query(`SELECT state,started_at::text AS started,(extract(epoch FROM started_at)*1000)::float8 AS started_ms,finished_at
+  FROM public.resolute_rizel_daily_runs WHERE day=$1`,[day])).rows[0];
+ const startedAt=Number(held?.started_ms);
+ if(!held||held.state!=='processing'||typeof held.started!=='string'||!Number.isFinite(startedAt)||!(now.getTime()-STALE_DAILY_CLAIM_MINUTES*60000>startedAt))return {claimed:false};
+ if(held.finished_at!==null&&held.finished_at!==undefined){
+  log(JSON.stringify({event:'RIZEL_DAILY_REVIEW_TAKEOVER',day,state:'refused-second-takeover',claimStartedAt:new Date(startedAt).toISOString()}));
+  return {claimed:false,reason:'takeover-used'};
+ }
+ const took=await selectionPool.query(`UPDATE public.resolute_rizel_daily_runs SET started_at=$2,finished_at=$2,candidate_count=0,selection_refs='[]'
+  WHERE day=$1 AND state='processing' AND finished_at IS NULL AND started_at=$3::timestamptz RETURNING day`,[day,now.toISOString(),held.started]);
+ if(!took.rows.length)return {claimed:false};
+ log(JSON.stringify({event:'RIZEL_DAILY_REVIEW_TAKEOVER',day,state:'taken-over',claimStartedAt:new Date(startedAt).toISOString(),staleMinutes:Math.floor((now.getTime()-startedAt)/60000)}));
+ return {claimed:true,takeover:true};
+}
+
 /** Trusted worker only, never a browser or customer read path.
  * No scheduler is enabled here. The owner must explicitly enable the worker.
- * Daily claims survive errors: retrying cannot silently repeat paid generation.
+ * Daily claims survive errors: retrying cannot silently repeat paid generation (a killed run's claim is taken over once, logged:
+ * claimDailyRun).
  */
 export async function prepareDailyReview({enabled=false,readFeed,selectionPool,budgetPool,apiKey,
  publishPool,now=new Date(),summarize=generate,select=selectArticleForReview,fetcher=fetch,readMoves=null,limits=dailyLimits(),replace=null,judge=null,log=console.log,edition=editionAt(now)}) {
@@ -182,9 +209,9 @@ export async function prepareDailyReview({enabled=false,readFeed,selectionPool,b
  // `replace` (the one-off re-selection only, reselectStoredDay): the day's finished run is claimed again, and the stored day is
  // replaced only by a run that keeps at least one story, compare-and-set against the stored articles it was asked to replace.
  const claim=replace?await selectionPool.query(`UPDATE public.resolute_rizel_daily_runs SET state='processing',started_at=$2,finished_at=NULL,candidate_count=0,selection_refs='[]'
- WHERE day=$1 AND state<>'processing' RETURNING day`,[day,now.toISOString()]):await selectionPool.query(`INSERT INTO public.resolute_rizel_daily_runs(day,state,started_at)
- VALUES($1,'processing',$2) ON CONFLICT DO NOTHING RETURNING day`,[day,now.toISOString()]);
- if(!claim.rows.length)return {state:'already-claimed',day};
+ WHERE day=$1 AND state<>'processing' RETURNING day`,[day,now.toISOString()]):null;
+ const daily=replace?null:await claimDailyRun(selectionPool,day,now,log);
+ if(replace?!claim.rows.length:!daily.claimed)return {state:'already-claimed',day,...(daily?.reason?{reason:daily.reason}:{})};
  const refs=[],articles=[];let stage='source',diagnostics;
  try{
   // The report reader pages back to the window start (Nov 24: one page reached only about 4 of the 30 hours).
