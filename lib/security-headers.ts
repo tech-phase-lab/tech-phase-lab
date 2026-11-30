@@ -6,6 +6,8 @@
 // is an allow-list policy that keeps 'unsafe-inline' for scripts: Next.js and our boot scripts are inline. It still limits
 // where scripts, connections and frames may come from, which is what protects the sign-in and payment pages.
 
+import { paypalCspSources } from "./payments/paypal-sdk.ts";
+
 export const CSP_HEADER_KEY = "Content-Security-Policy-Report-Only";
 export const CSP_REPORT_PATH = "/api/csp-report";
 const PRODUCTION_CLERK = "https://clerk.techphase.app";
@@ -22,24 +24,27 @@ export function clerkFrontendHost(publishableKey: string | undefined): string | 
   } catch { return null; }
 }
 
-export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = false }: { clerk?: string | null; preview?: boolean } = {}) {
+/** `payments`: the purchase pages (in-page card fields, PayPal button, Google Pay, Apple Pay) also allow PayPal's and
+ * Google Pay's hosts (lib/payments/paypal-sdk.ts); every other page keeps the narrower policy. */
+export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = false, payments = false }: { clerk?: string | null; preview?: boolean; payments?: boolean } = {}) {
   const clerkHosts = [...new Set([PRODUCTION_CLERK, clerk ?? PRODUCTION_CLERK])];
+  const pay = payments ? paypalCspSources({ sandbox: preview }) : { script: [], frame: [], connect: [] };
   // Preview deployments use a Clerk development instance (telemetry) and the Vercel toolbar.
   const previewScript = preview ? ["https://vercel.live"] : [];
   const previewConnect = preview ? ["https://clerk-telemetry.com", "https://vercel.live"] : [];
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Clerk's script, Clerk Protect (seen on production /research, Nov 19) and Cloudflare Turnstile (Clerk bot protection on sign-up).
-    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, "https://challenges.cloudflare.com", ...previewScript]],
+    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, "https://challenges.cloudflare.com", ...pay.script, ...previewScript]],
     // Inline style attributes are used throughout; /start loads Google Fonts.
     ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"]],
     // Notes / RIZEL'S DESK show owner-provided images from any HTTPS host; Clerk avatars; favicons.
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["font-src", ["'self'", "data:", "https://fonts.gstatic.com"]],
     // Clerk and Clerk Protect's probes (several ports); the monitor's price-target stream (Railway); direct uploads of DESK audio and photos (Cloudflare R2).
-    ["connect-src", ["'self'", ...clerkHosts, CLERK_PROTECT_PROBE, "https://*.up.railway.app", "https://*.r2.cloudflarestorage.com", ...previewConnect]],
+    ["connect-src", ["'self'", ...clerkHosts, CLERK_PROTECT_PROBE, "https://*.up.railway.app", "https://*.r2.cloudflarestorage.com", ...pay.connect, ...previewConnect]],
     ["media-src", ["'self'", "blob:", "https:"]],
-    ["frame-src", ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com", ...previewScript]],
+    ["frame-src", ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com", ...pay.frame, ...previewScript]],
     // The notification service worker, the PDF viewer worker and Clerk's blob worker.
     ["worker-src", ["'self'", "blob:"]],
     ["manifest-src", ["'self'"]],
@@ -62,6 +67,12 @@ export function siteSecurityHeaders(env: Record<string, string | undefined> = pr
     { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
     { key: CSP_HEADER_KEY, value: contentSecurityPolicy({ clerk: clerkFrontendHost(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY), preview: env.VERCEL_ENV === "preview" }) },
   ];
+}
+
+/** The purchase pages' policy (same header key, so still report-only): the site policy plus the payment hosts. Listed
+ * after the site-wide rule in next.config.ts, so it replaces the site-wide value on those paths. */
+export function paymentPageSecurityHeaders(env: Record<string, string | undefined> = process.env) {
+  return [{ key: CSP_HEADER_KEY, value: contentSecurityPolicy({ clerk: clerkFrontendHost(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY), preview: env.VERCEL_ENV === "preview", payments: true }) }];
 }
 
 const KEYWORDS = new Set(["inline", "eval", "self", "data", "blob", "wasm-eval", "trusted-types-policy", "trusted-types-sink", "about", "filesystem", "mediastream"]);

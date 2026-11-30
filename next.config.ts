@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { siteSecurityHeaders } from "./lib/security-headers.ts";
+import { paymentPageSecurityHeaders, siteSecurityHeaders } from "./lib/security-headers.ts";
 
 // Files that never change under the same name (the fonts carry a content hash) are kept by the browser for a year;
 // images and icons for a week, and re-checked quietly in the background for a month after that.
@@ -21,7 +21,9 @@ const cached = [
 
 const nextConfig: NextConfig = {
   // The company pages read lib/research/dives/<TICKER>.json at request time (lib/research/company-dive-loader.ts).
-  outputFileTracingIncludes: { "/research/companies/*": ["./lib/research/dives/*.json"], "/api/research/company-earnings": ["./lib/research/dives/*.json"] },
+  outputFileTracingIncludes: { "/research/companies/*": ["./lib/research/dives/*.json"], "/api/research/company-earnings": ["./lib/research/dives/*.json"],
+    // Apple Pay domain association (PayPal's file, added by the owner; served only with RESOLUTE_APPLE_PAY_ENABLED=true).
+    "/.well-known/apple-developer-merchantid-domain-association": ["./lib/resolute/apple-pay/*"] },
   // The sign-in-free start page for the LINE broadcast (owner, Nov 9): a single static file, opened at /start (Next.js also sends /start/ to it).
   async rewrites() {
     return { beforeFiles: [{ source: "/start", destination: "/start/index.html" }], afterFiles: [], fallback: [] };
@@ -50,6 +52,8 @@ const nextConfig: NextConfig = {
     const worker = { source: "/research-sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] };
     // Every path gets the site-wide security headers first; the stricter account/billing rules below override them (no-referrer).
     const site = { source: "/:path*", headers: siteSecurityHeaders() };
+    // The RESOLUTE checkout also allows PayPal card fields, the PayPal button, Google Pay and Apple Pay (still report-only).
+    const payments = { source: "/resolute/checkout/:path*", headers: paymentPageSecurityHeaders() };
     return [site, ...cached, worker, ...["/research/account/:path*", "/resolute/checkout/:path*", "/api/research/member/:path*", "/api/research/billing/:path*", "/api/resolute/payments/:path*", "/api/resolute/live-payments/:path*"].map(source => ({
       source,
       headers: [
@@ -57,7 +61,7 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
       ],
-    }))];
+    })), payments];
   },
 };
 

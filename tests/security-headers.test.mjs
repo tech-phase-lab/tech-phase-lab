@@ -82,3 +82,23 @@ test("the report log is rate limited per instance", () => {
   assert.equal(allow("script-src d", 5), false, "at most three lines a minute");
   assert.equal(allow("script-src d", 60_002), true, "the budget resets the next minute");
 });
+
+test("the RESOLUTE checkout's policy adds PayPal card fields, the PayPal button and Google Pay, still report-only", async () => {
+  const rules = await config.headers();
+  const site = rules.find(rule => rule.source === "/:path*");
+  const checkout = rules.find(rule => rule.source === "/resolute/checkout/:path*" && rule.headers.some(h => h.key.startsWith("Content-Security-Policy")));
+  assert.ok(checkout, "a payment policy for the checkout");
+  assert.ok(rules.indexOf(checkout) > rules.indexOf(site), "listed after the site-wide rule, so it replaces it there");
+  assert.equal(checkout.headers.find(h => h.key === "Content-Security-Policy"), undefined, "never enforcing by accident");
+  const policy = checkout.headers.find(h => h.key === "Content-Security-Policy-Report-Only").value;
+  for (const host of ["https://www.paypal.com", "https://www.paypalobjects.com", "https://pay.google.com"]) assert.ok(directive(policy, "script-src").includes(host), host);
+  for (const host of ["https://www.paypal.com", "https://pay.google.com"]) assert.ok(directive(policy, "frame-src").includes(host), host);
+  for (const host of ["https://www.paypal.com", "https://api-m.paypal.com", "https://c.paypal.com"]) assert.ok(directive(policy, "connect-src").includes(host), host);
+  assert.deepEqual(directive(policy, "frame-ancestors"), ["'none'"]);
+  assert.equal(directive(policy, "script-src").some(source => source.includes("*") || source === "'unsafe-eval'"), false);
+  assert.ok(!policy.includes("sandbox.paypal.com"), "production pages never allow the Sandbox hosts");
+  assert.ok(contentSecurityPolicy({ preview: true, payments: true }).includes("https://www.sandbox.paypal.com"));
+  // Every other page keeps the narrower policy.
+  assert.ok(!contentSecurityPolicy().includes("paypal"));
+  assert.ok(!site.headers.find(h => h.key === "Content-Security-Policy-Report-Only").value.includes("paypal"));
+});

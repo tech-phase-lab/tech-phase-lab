@@ -78,3 +78,31 @@ export function addYear(date) {
   if (d.getUTCMonth() !== month) d.setUTCDate(0);
   return d.toISOString();
 }
+// ---- In-page payment methods (PayPal Expanded Checkout, for the Dec 16 launch). An order created without a method is
+// today's PayPal redirect order, unchanged. Each method stays off unless its server flag is on (methods.mjs).
+export const PAYMENT_METHODS = Object.freeze(['card', 'paypal', 'google_pay', 'apple_pay']);
+// Only cards and PayPal can be saved for merchant-initiated renewals. Apple Pay and Google Pay are one-time only in Japan,
+// so those buyers get the manual-renewal notice instead.
+export const SAVABLE_METHODS = Object.freeze(['card', 'paypal']);
+// 3-D Secure (Japan mandates it for online card payments). PayPal's answer is payment_source.<card>.authentication_result.
+// https://developer.paypal.com/docs/checkout/advanced/customize/3d-secure/response-parameters/
+// Capture only when the liability moves to the issuer (YES) or may move (POSSIBLE). NO and UNKNOWN are refused.
+const SHIFTED = Object.freeze(['POSSIBLE', 'YES']);
+const sourceCard = (source, method) => method === 'card' ? source?.card : source?.[method]?.card;
+/**
+ * The payment source PayPal recorded for an in-page order must be the one the order was created for, and a card payment
+ * must carry a liability shift. A card needs a 3-D Secure result. Apple Pay and Google Pay device tokens are authenticated
+ * on the device, so PayPal may return no 3-D Secure result for them. When it does return one, the same rule applies.
+ * Returns null when the order may be captured, else the refusal code. Never reads or returns card data.
+ */
+export function liabilityRefusal(remote, method) {
+  if (!PAYMENT_METHODS.includes(method)) return 'PAYMENT_MISMATCH';
+  const source = remote?.payment_source;
+  if (!source || typeof source !== 'object' || !Object.hasOwn(source, method)) return 'PAYMENT_MISMATCH';
+  if (method === 'paypal') return null;
+  const result = sourceCard(source, method)?.authentication_result;
+  if (result === undefined || result === null) return method === 'card' ? 'CARD_AUTHENTICATION_UNKNOWN' : null;
+  const shift = result.liability_shift;
+  if (SHIFTED.includes(shift)) return null;
+  return shift === 'NO' ? 'CARD_AUTHENTICATION_FAILED' : 'CARD_AUTHENTICATION_UNKNOWN';
+}
