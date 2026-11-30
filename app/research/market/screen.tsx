@@ -10,6 +10,18 @@ import type { MacroQuote } from "@/lib/research/macro";
 import type { MarketSnapshotView } from "../price/market-board";
 
 /** `initial`: the values the server drew into the page (page.tsx); then nothing is asked here. */
+const TREASURY_PAGE = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve";
+/** The sources behind the values shown (audit, Nov 30: yields from the Treasury's daily curve, WTI from the market quote; FRED only as a fallback). */
+function macroSources(quotes: MacroQuote[] | null, ja: boolean): string {
+  const used = new Set((quotes ?? []).map(quote => quote.source ?? "fred"));
+  const names = [
+    used.has("treasury") && (ja ? "米財務省（利回り）" : "U.S. Treasury (yields)"),
+    used.has("board") && (ja ? "Twelve Data（原油）" : "Twelve Data (crude oil)"),
+    (used.has("fred") || !used.size) && (ja ? "FRED（FRB・EIA）" : "FRED (Federal Reserve / EIA)"),
+  ].filter(Boolean);
+  return names.join(ja ? "・" : ", ");
+}
+
 function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null }) {
   const [quotes, setQuotes] = useState<MacroQuote[] | null>(initial);
   useEffect(() => {
@@ -34,15 +46,15 @@ function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null
       const oil = item.id === "DCOILWTICO";
       const change = value !== undefined && quote?.previous !== undefined ? value - quote.previous : null;
       return <article className={styles.macroCard} key={item.id}>
-        <a href={`https://fred.stlouisfed.org/series/${item.id}`} target="_blank" rel="noopener noreferrer">{item.name}</a>
+        <a href={quote?.source === "treasury" ? TREASURY_PAGE : `https://fred.stlouisfed.org/series/${item.id}`} target="_blank" rel="noopener noreferrer">{item.name}</a>
         <p className={styles.macroUnit}>{item.unit}</p>
         <p className={styles.macroValue}>{value === undefined ? "—" : `${oil ? "$" : ""}${value.toFixed(2)}${oil ? "" : "%"}`}</p>
         <p className={styles.macroChange}>{change === null ? (quotes === null ? (ja ? "読込中…" : "Loading…") : (ja ? "取得できませんでした" : "Data unavailable")) : `${ja ? "前回比" : "Change"} ${change > 0 ? "+" : ""}${oil ? change.toFixed(2) + " USD" : (change * 100).toFixed(0) + " bp"}`}</p>
         {quote?.date && <time dateTime={quote.date}>{quote.date}</time>}
       </article>;
     })}</div>
-    <p className={styles.note}>{ja ? <>出典：FRED（FRB・EIA）<br />掲載日付時点の値です。</> : "Source: FRED (Federal Reserve / EIA). Values as of the dates shown."}</p>
-    <a className={styles.treasury} href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve" target="_blank" rel="noopener noreferrer">{ja ? "米国債利回り · 米財務省の公式データ" : "Treasury yields · Official U.S. Treasury data"}</a>
+    <p className={styles.note}>{ja ? <>出典：{macroSources(quotes, true)}<br />掲載日付時点の値です。</> : `Source: ${macroSources(quotes, false)}. Values as of the dates shown.`}</p>
+    <a className={styles.treasury} href={TREASURY_PAGE} target="_blank" rel="noopener noreferrer">{ja ? "米国債利回り · 米財務省の公式データ" : "Treasury yields · Official U.S. Treasury data"}</a>
   </section>;
 }
 
