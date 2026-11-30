@@ -7,7 +7,9 @@ import { BAR_STATE_KEY, barStateFromAnswer, needsRefresh, parseBarState, writeBa
  * "purchased", the visitor is taken to RESOLUTE. Signed-out and unknown stay on the page. */
 export default function OwnedRedirect() {
  useEffect(() => {
-  const go = () => window.location.replace("/resolute");
+  // The English page sends an English purchaser to RESOLUTE in English (site audit, Nov 30: /resolute/lp/en opened the Japanese screens).
+  const english = window.location.pathname.startsWith("/resolute/lp/en") || new URLSearchParams(window.location.search).get("lang") === "en";
+  const go = () => window.location.replace(english ? "/resolute?lang=en" : "/resolute");
   let state = null;
   try { state = parseBarState(localStorage.getItem(BAR_STATE_KEY)); } catch { /* storage may be blocked */ }
   if (state?.owned) { go(); return; }

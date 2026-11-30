@@ -41,6 +41,8 @@ function loadLocalizations(): Promise<void> {
     localized.ja = {
       ...jaJP,
       formFieldInputPlaceholder__emailAddress: "例：name@example.com",
+      // jaJP has no wording for the sign-up password field, so it showed Clerk's English 「Create a password」 (site audit, Nov 30).
+      formFieldInputPlaceholder__signUpPassword: jaJP.formFieldInputPlaceholder__password ?? "パスワードを入力",
       socialButtonsBlockButton: "{{provider|titleize}}でログイン",
       signIn: {...jaJP.signIn, start: {...jaJP.signIn?.start,
         title: "Tech Phaseにログイン", titleCombined: "Tech Phaseにログイン",
