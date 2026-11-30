@@ -5,7 +5,7 @@ import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { inLanguage, nextFeature, proFeatures, videoFor, type ProFeature } from "@/lib/research/pro-experience";
-import { hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
+import { START_NOTE_EN, hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
 import ProTag from "./pro-tag";
 import FeatureIcon from "./feature-icons";
 import FeatureSample from "./samples";
@@ -39,7 +39,7 @@ export function ProExperienceList() {
       <h2 className={styles.others}><span>{ja ? "そのほかのPROの違い" : "Other differences with PRO"}</span></h2>
       <div className={styles.diff}>
         <p className={styles.diffName}>{ja ? "ハイテク速報" : "Tech Alerts"}</p>
-        <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "30-minute delay · latest 5 updates"}</span></p>
+        <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "Latest 5 · 30-min delay"}</span></p>
         <p className={styles.diffLine}><b className={styles.pro}>PRO</b><span>{ja ? "リアルタイム・件数の制限なし" : "Real-time · no limit on items"}</span></p>
       </div>
       </div><JoinPanel ja={ja} /></div>
@@ -89,7 +89,7 @@ export function BackToList({ ja }: { ja: boolean }) {
   };
   return <Link className={styles.back} href={LIST_HREF} prefetch onClick={go} aria-disabled={leaving || undefined} data-pressed={pressed || undefined}
     onPointerDown={() => { if (!locked.current) setPressed(true); }} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)}>
-    ‹ {ja ? "PRO機能体験に戻る" : "Back to PRO feature tour"}
+    ‹ {ja ? "PRO機能体験に戻る" : "All previews"}
   </Link>;
 }
 
@@ -122,8 +122,8 @@ export function ProExperienceDetail({ id }: { id: string }) {
       </figure>}
       {after && <p className={styles.text}>{after}</p>}
       {showStart && <div className={styles.start}>
-        <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start with PRO"}</Link>
-        {sample && <p className={styles.startNote}>{ja ? "PROなら好きな銘柄で使えます" : "With PRO, use it with any stock you like"}</p>}
+        <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start PRO"}</Link>
+        {sample && <p className={styles.startNote}>{ja ? "PROなら好きな銘柄で使えます" : START_NOTE_EN[sample]}</p>}
       </div>}
       {/* Owner, Nov 23: back to the tour on the left, the next feature on the right, on one line (the last feature leads to the first). */}
       <div className={styles.nextRow}><BackToList ja={ja} />

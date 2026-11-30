@@ -34,7 +34,7 @@ export default function PortfolioSample({ lang }: { lang: "ja" | "en" }) {
   return <div className={`${portfolioStyles.page} ${styles.portfolio}`}>
     <div className={styles.shot}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={PORTFOLIO_IMAGE} alt={ja ? "証券アプリの保有銘柄の画面（サンプル）" : "A broker app's holdings screen (sample)"} width={1206} height={2403} />
+      <img src={PORTFOLIO_IMAGE} alt={ja ? "証券アプリの保有銘柄の画面（サンプル）" : "Sample holdings screenshot (a Japanese broker app)"} width={1206} height={2403} />
       {/* Computers (owner pack pro-samples-pc2-1201, mockup 02): a heading, the line, three steps and the button, level with the image's
           top. Phones keep the one short line. */}
       <div className={styles.shotSide}>
@@ -42,11 +42,11 @@ export default function PortfolioSample({ lang }: { lang: "ja" | "en" }) {
         <p className={styles.shotLead}>{ja ? "証券アプリの保有銘柄の画面を撮って選ぶと、銘柄と株数を読み取って一覧にします。左はサンプルの画面です。"
           : "Take a screenshot of your holdings in your broker's app and pick it. We read the tickers and share counts and list them for you. The image on the left is a sample."}</p>
         <ol className={styles.shotSteps}>{PORTFOLIO_STEPS.map((step, index) => <li key={step.en}><span aria-hidden="true">{index + 1}</span>{ja ? step.ja : step.en}</li>)}</ol>
-        <p className={styles.shotPhone}>{ja ? "証券アプリの保有銘柄の画面です（サンプル）" : "A broker app's holdings screen (sample)"}</p>
+        <p className={styles.shotPhone}>{ja ? "証券アプリの保有銘柄の画面です（サンプル）" : "Sample holdings screenshot (a Japanese broker app)"}</p>
         <button type="button" className={styles.tryButton} onClick={start} disabled={phase === "preparing" || phase === "reading"}>{ja ? "この画像で試す" : "Try this image"}</button>
       </div>
     </div>
-    {(phase === "preparing" || phase === "reading") && <div className={styles.portfolioStage}><Reading ja={ja} stage={phase} onCancel={() => { stop(); setPhase("idle"); }} /></div>}
+    {(phase === "preparing" || phase === "reading") && <div className={styles.portfolioStage}><Reading ja={ja} stage={phase} sample onCancel={() => { stop(); setPhase("idle"); }} /></div>}
     {phase === "done" && <div className={styles.portfolioStage}>
       <List ja={ja} rows={rows} totals={totals} shares={shares} hide={hide} market={portfolioMarket} marketError={false} onRetry={() => {}} pick={() => {}} onManual={() => {}}
         colorOf={colorOf} onClear={() => {}} sample onToggleHide={() => setHide(value => !value)} />

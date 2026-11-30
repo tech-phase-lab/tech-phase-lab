@@ -134,7 +134,8 @@ test("Stock Comparison: a finger that moves (a scroll) chooses nothing; a touch 
 test("Stock Comparison: 「PROは全銘柄対応。3銘柄まで同時に比較できます。」 sits right under the replacement rule, 12.5px mint; the chips have no disabled path", () => {
   const ui = read(`${SAMPLES}compare.tsx`);
   const rule = ui.indexOf("3つ目を選ぶと、①が外れて入れ替わります"), pro = ui.indexOf("PROは全銘柄対応。3銘柄まで同時に比較できます。");
-  assert.ok(ui.includes('"PRO covers every stock. Compare up to three at once."') && !ui.includes("PROならすべての銘柄で比較できます"));
+  // English (Dec 1 review): no promise of every stock; the data has to be there.
+  assert.ok(ui.includes('"Compare up to 3 supported stocks with PRO."') && !ui.includes("PROならすべての銘柄で比較できます"));
   assert.ok(rule > 0 && pro > rule && pro < ui.indexOf("もう1つ選ぶと"), "under the rule, above the result");
   assert.match(ui, /<p className=\{styles\.pickPro\}>/);
   assert.doesNotMatch(ui, /disabled/);

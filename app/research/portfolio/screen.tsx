@@ -244,12 +244,13 @@ function Empty({ ja, pick, onManual }: { ja: boolean; pick: (event: React.Change
   </>;
 }
 
-/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). */
-export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; onCancel: () => void }) {
+/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). `sample` (Dec 1 review): the
+ * tour's demo says it sends and reads nothing, instead of the real service's note on the external AI. */
+export function Reading({ ja, stage, onCancel, sample = false }: { ja: boolean; stage: Stage; onCancel: () => void; sample?: boolean }) {
   return <>
     <section className={s.drop} role="status" aria-live="polite">
       <div className={s.scan} aria-hidden="true"><div className={s.phone}><i style={{ width: "46%" }} /><i style={{ width: "62%" }} /><i className={s.bar} /><div><i /><b /></div><div><i /><b /></div><div><i /><b /></div></div><span className={s.beam} /></div>
-      <h2>{ja ? "読み取っています" : "Reading your screenshot"}</h2>
+      <h2>{ja ? "読み取っています" : sample ? "Loading the sample portfolio…" : "Reading your screenshot"}</h2>
       <p>{ja ? "数秒かかります。このまま、お待ちください。" : "This takes a few seconds. Please wait."}</p>
       <ul className={s.progress}>
         <li data-state="done"><i />{ja ? "画像を受け取りました" : "Image received"}</li>
@@ -258,7 +259,8 @@ export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; on
       </ul>
       <button type="button" className={s.outline} onClick={onCancel}>{ja ? "やめる" : "Cancel"}</button>
     </section>
-    <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
+    <section className={s.lockNote}>{Icon.lock}<div><p>{sample ? (ja ? "体験用のサンプルです。画像の送信や読み取りは行いません。" : "Demo only—no image is uploaded or processed.")
+      : ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
   </>;
 }
 

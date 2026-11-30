@@ -276,7 +276,7 @@ test("desk sample: English texts and dates as in the spec", async () => {
     assert.equal(hint(ui), "Tap ☺ to react to a note");
     await ui.tick(5000); await ui.tick(1000);
     assert.match(ui.q(".banner").textContent, /RIZEL's Notes.*A new note just arrived/);
-    assert.deepEqual(ui.all("[data-note] time").map(time => time.textContent), ["Mar 12, 2035 at 08:52", "Mar 11, 2035 at 22:15", "Mar 10, 2035 at 06:32"]);
+    assert.deepEqual(ui.all("[data-note] time").map(time => time.textContent), ["Mar 12 · 08:52", "Mar 11 · 22:15", "Mar 10 · 06:32"]);
     assert.match(ui.q('[data-note="sample-note-n1"]').textContent, /Chip stocks are selling off across the board today\. Before I sell, I want to see which companies are being hit and what’s driving it\./);
     assert.deepEqual(ui.all('[data-note="sample-note-n2"] .red').map(span => span.textContent), ["• The outlook for the next quarter", "• How the stock reacts after-hours once that outlook is announced"]);
     assert.equal(ui.q('[data-note="sample-note-n3"] mark.highlight').textContent, "volume");
@@ -292,7 +292,7 @@ test("desk sample: English texts and dates as in the spec", async () => {
     assert.equal(ui.q("[data-typed]").textContent, "I have too many stocks, and it's difficult to manage them. How many stocks do you recommend holding?");
     await ui.click(ui.q(".send"));
     assert.equal(ui.q(".tagWait").textContent, "Waiting");
-    assert.match(ui.q(".askDone").textContent, /Done for today/);
+    assert.match(ui.q(".askDone").textContent, /Sample complete/);
     await ui.tick(1500);
     assert.equal(ui.q(".answering").textContent, "Rizel is answering…");
     await ui.tick(2000);

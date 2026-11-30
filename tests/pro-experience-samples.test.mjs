@@ -261,3 +261,14 @@ test("sample portfolio: every holding has an English name, used in English only 
   assert.equal(portfolioHoldings.find(h => h.ticker === "AVGO").name, "ブロードコム");
   assert.match(read("../app/research/portfolio/screen.tsx"), /\(sample && !ja \? SAMPLE_HOLDING_NAMES_EN\[row\.ticker\] : undefined\) \?\? row\.name/);
 });
+
+// Dec 1 English review: the English line under 「PROではじめる」 fits each feature; no "any stock" for the fixed 22 stocks or RIZEL'S DESK.
+test("tour detail: one English PRO line per sample feature, and the shorter back link", async () => {
+  const { START_NOTE_EN } = await import("../lib/research/pro-experience-samples.ts");
+  assert.deepEqual(Object.keys(START_NOTE_EN).sort(), [...SAMPLE_FEATURES].sort());
+  for (const line of Object.values(START_NOTE_EN)) { assert.match(line, /with PRO\.$/); assert.doesNotMatch(line, /any stock/i); }
+  const screen = read("../app/research/pro-experience/screen.tsx");
+  assert.match(screen, /ja \? "PROなら好きな銘柄で使えます" : START_NOTE_EN\[sample\]/);
+  assert.match(screen, /ja \? "PRO機能体験に戻る" : "All previews"/);
+  assert.doesNotMatch(screen, /use it with any stock you like/);
+});
