@@ -115,7 +115,7 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
     <div className={styles.chips}><span className={`${styles.chip} ${beat ? styles.chip_up : styles.chip_down}`}>{lang === "ja" ? `${pctText(diff)} ${beat ? "上回る" : "下回る"}` : `${beat ? "Beat" : "Missed"} by ${Math.abs(diff).toFixed(1)}%`}</span></div>
     <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{lang === "ja"
       ? "EPS＝1株あたり利益。調整後の数字です"
-      : "EPS = earnings per share (adjusted)."}</p></div></details>
+      : "EPS means earnings per share. The figures here are adjusted EPS."}</p></div></details>
   </section>;
 }
 
@@ -139,11 +139,13 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
   const period = /^FQ([1-4]) (20\d{2})$/.exec(live?.period ?? "");
   const lastQuarter = periodQuarter ?? (period ? Number(period[1]) : 4);
   const perShare = (value: number) => divePerShare(value, currency, lang);
-  /** "600〜630" (億ドル) / "$60–63B"; under $10B two places ("$0.62–0.65B"). */
+  /** "600〜630" (億ドル) / "$60–63B"; under $10B two places ("$0.62–0.65B"). From $10B up, whole billions only when both ends are whole
+   * billions: AMD's $13.6–14.4B read "$14–14B" (Dec 1 English review), so a range with tenths keeps one place ("$13.6–14.4B"). */
   const range = (low: number, high: number) => {
     if (low === high) return ja ? diveScaled(low, currency, lang) : diveMoney(low, currency, lang);
     if (ja) return `${diveScaled(low, currency, lang)}〜${diveScaled(high, currency, lang)}`;
-    const places = high >= 10_000 && currency !== "KRW" ? 0 : 2, unit = diveUnit(currency, lang);
+    const whole = (value: number) => Number(diveScaled(value, currency, lang, 0).replace(/,/g, "")) === Number(diveScaled(value, currency, lang, 2).replace(/,/g, ""));
+    const places = high >= 10_000 && currency !== "KRW" ? (whole(low) && whole(high) ? 0 : 1) : 2, unit = diveUnit(currency, lang);
     return `${unit.slice(0, -1)}${diveScaled(low, currency, lang, places)}–${diveScaled(high, currency, lang, places)}${unit.slice(-1)}`;
   };
   const header = <header className={styles.top}>

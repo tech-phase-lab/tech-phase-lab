@@ -6,12 +6,13 @@ import styles from "./screen.module.css";
 
 /** The Sunday-night notice. "page": under the whole page (phones; it stays where it was). "side": computers only, at the bottom of
  * 「今週の値動き」 with the owner's one-line wording (owner pack pc-3pages-1129, section 3). "box": computers only, the empty notebook's
- * lower right box, today's two lines (section 4). */
+ * lower right box, today's two lines (section 4). English (Dec 1 review): the push goes out Sunday 20:00–23:00 JST (web_push.py), which is
+ * Sunday morning in New York, so the English says "Sunday morning (ET)" as the notification settings do, with no fixed line break. */
 export function SundayNotice({ lang, variant }: { lang: Language; variant: "page" | "side" | "box" }) {
   const ja = lang === "ja";
   const settings = <Link href="/research/notifications">{ja ? "設定へ ›" : "Settings ›"}</Link>;
-  if (variant === "side") return <p className={styles.sideNotice}>{ja ? "日曜日の夜に、今週のまとめをスマホへ通知できます" : "Get a phone notice on Sunday night when this week's recap is ready"}{" "}{settings}</p>;
-  return <p className={`${styles.notice} ${variant === "box" ? styles.boxNotice : styles.pageNotice}`}><span aria-hidden="true">🔔</span><span>{ja ? <>日曜日の夜に、今週のまとめを<br />スマホへ通知することができます</> : <>Get a phone notice on Sunday night<br />when this week&apos;s recap is ready</>}</span>{settings}</p>;
+  if (variant === "side") return <p className={styles.sideNotice}>{ja ? "日曜日の夜に、今週のまとめをスマホへ通知できます" : "Get an alert on Sunday morning (ET) when your weekly recap is ready."}{" "}{settings}</p>;
+  return <p className={`${styles.notice} ${variant === "box" ? styles.boxNotice : styles.pageNotice}`}><span aria-hidden="true">🔔</span><span>{ja ? <>日曜日の夜に、今週のまとめを<br />スマホへ通知することができます</> : "Get an alert on Sunday morning (ET) when your weekly recap is ready."}</span>{settings}</p>;
 }
 
 /** 銘柄手帳 with no stock on the watchlist: a quiet notebook with a few sample lines, and the way to add stocks. On a computer the notebook

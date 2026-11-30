@@ -102,7 +102,7 @@ test("the page opens with the first genre's dots already in it, and the screen n
 });
 
 test("the English view has no Japanese left in the radar page (owner, Nov 6)", () => {
-  for (const text of ["Financial Radar", "Cash generation", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash earning power — cash kept from sales", "Compare earning power and financial cushion within each genre.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Since the previous report",
+  for (const text of ["Financial Radar", "Cash generation", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash earning power — cash kept from sales", "Compare earning power and financial cushion within each genre.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Rank change since last report",
     "Dots are placed by rank within the genre.", " Tap a dot to see its figures."]) assert.ok(screen.includes(text), text);
   const chart = read("../app/research/radar/chart.tsx");
   assert.equal((chart.match(/ja \? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Scatter plot by rank within the genre/g) ?? []).length, 2); // PRO and FREE (Nov 26)

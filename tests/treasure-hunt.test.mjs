@@ -62,7 +62,7 @@ test("PRO card: two new rows under テーマランキング, the owner's English
   const english = Object.fromEntries(rows.map(r => [r[0], [r[1], r[3]]]));
   // Official names and the NVDA free sample, as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md; Nov 29 audit).
   assert.deepEqual(english, {
-    "決算リサーチ": ["Earnings Research", "What's next"], "連関マップ（NVDAは無料サンプル）": ["Company Map (NVDA sample is free)", "Partners & rivals"], "テーマランキング": ["Theme Ranking", "See what's leading"],
+    "決算リサーチ": ["Earnings Research", "What's next"], "連関マップ（NVDAは無料サンプル）": ["Company Map", "Partners & rivals · NVDA free"], "テーマランキング": ["Theme Ranking", "See what's leading"],
     "銘柄比較 PRO": ["Compare PRO", "2–3 stocks side by side"], "財務レーダー": ["Financial Radar", "Health & profitability"], "トレジャーハント": ["Treasure Hunt", "Daily value finds"],
     "クジラの足あと": ["Whale Tracks", "Funds, shorts & buybacks"], "ハイテク速報": ["Tech Alerts", "Every update, live"], "スマホ通知": ["Push Alerts", "Prices, earnings, data & news"],
     "監視22銘柄": ["22-Stock Watchlist", "Track key changes"], "米国株の資産管理": ["US Portfolio", "Import from a screenshot"], "週刊 Tech Phase PRO": ["PRO Weekly", "Recap & outlook"],
@@ -101,7 +101,7 @@ test("FREE card in English: the owner's short table (Nov 22); the Japanese card 
     "決算・経済指標カレンダー", "指数・債券・為替のマーケット情報", "資本マップ", "ウォッチリストの銘柄登録", "リサーチノート", "銘柄手帳"]);
   assert.match(block, /t\("ハイテク速報", "Tech Alerts"\), t\("30分遅れ・5件", "5 headlines · 30m lag"\)/);
   assert.match(block, /title: t\("ニュース", "News"\)[\s\S]*title: t\("調べる", "Explore"\)[\s\S]*title: t\("自分用", "For you"\)/);
-  assert.match(cards, /t\("米国株を調べる、深く知る。", "Explore US stocks in depth\."\)/);
+  assert.match(cards, /t\("米国株を調べる、深く知る。", "Get to know US stocks\."\)/);
 });
 
 test("samples: the owner's mockups (Nov 22), on a made-up 2035 timeline", () => {
@@ -370,7 +370,8 @@ test("Treasure Hunt: one shared copy of the daily ranking (stale-while-revalidat
 // runs past the card (checked at 360 and 390 px, JA and EN).
 test("PRO card: the relationship map row says the NVDA map is a free sample, and its description moves under the name", () => {
   const cards = read("../app/research/plan-cards.tsx");
-  assert.match(cards, /t\("連関マップ（NVDAは無料サンプル）", "Company Map \(NVDA sample is free\)"\)/);
+  // English (Dec 1 review): the free sample moves into the description, so the English row stays on one line.
+  assert.match(cards, /t\("連関マップ（NVDAは無料サンプル）", "Company Map"\), t\("競合・提携・協業の関係を図解", "Partners & rivals · NVDA free"\)/);
   assert.match(cards, /className=\{note && hasAside\(name\) \? styles\.twoLine : undefined\}/);
   const css = read("../app/research/plan-cards.module.css");
   assert.match(css, /\.proCard \.group li\.twoLine \{ flex-wrap:wrap; row-gap:2px; \}/);

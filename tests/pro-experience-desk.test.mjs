@@ -277,14 +277,14 @@ test("desk sample: English texts and dates as in the spec", async () => {
     await ui.tick(5000); await ui.tick(1000);
     assert.match(ui.q(".banner").textContent, /RIZEL's Notes.*A new note just arrived/);
     assert.deepEqual(ui.all("[data-note] time").map(time => time.textContent), ["Mar 12, 2035 at 08:52", "Mar 11, 2035 at 22:15", "Mar 10, 2035 at 06:32"]);
-    assert.match(ui.q('[data-note="sample-note-n1"]').textContent, /It's a day when semiconductors all drop together\. Before selling, I want to at least check which company and what caused it\./);
+    assert.match(ui.q('[data-note="sample-note-n1"]').textContent, /Chip stocks are selling off across the board today\. Before I sell, I want to see which companies are being hit and what’s driving it\./);
     assert.deepEqual(ui.all('[data-note="sample-note-n2"] .red').map(span => span.textContent), ["• The outlook for the next quarter", "• How the stock reacts after-hours once that outlook is announced"]);
     assert.equal(ui.q('[data-note="sample-note-n3"] mark.highlight').textContent, "volume");
     await ui.click(ui.q('[data-note="sample-note-n1"] .faceButton'));
     await ui.click(ui.all(".reactionChoice").find(button => button.getAttribute("aria-label").startsWith("Fire")));
     assert.equal(toast(ui), "Reaction sent");
     await ui.click(tabNamed(ui, "Ask Rizel"));
-    assert.equal(hint(ui), "Send a question and get Rizel's answer");
+    assert.equal(hint(ui), "Try a sample question and reply.");
     assert.equal(ui.q(".example small").textContent, "Tap to try asking");
     assert.match(ui.q('[data-question="sample-q2"]').textContent, /The earnings were good, but the stock price dropped significantly… I don't understand what's happening 😭/);
     await ui.click(ui.q(".example"));

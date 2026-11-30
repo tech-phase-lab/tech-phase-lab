@@ -37,11 +37,12 @@ function plans(ja: boolean) {
   ];
   // Owner, Nov 22: トレジャーハント and クジラの足あと under テーマランキング; the English rows are short so every row keeps one line.
   // Names as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md): "Theme Ranking", "Ask Rizel", and the relationship map row
-  // says the NVDA map is a free sample (「PRO紹介カードに「連関マップ（NVDAは無料サンプル）」と書く」).
+  // says the NVDA map is a free sample (「PRO紹介カードに「連関マップ（NVDAは無料サンプル）」と書く」). In English the free sample goes in the
+  // description ("Partners & rivals · NVDA free", Dec 1 English review), so the English row keeps one line and needs no two-line layout.
   const pro: Group[] = [
     { title: t("読み解く", "Understand"), rows: [
       [t("決算リサーチ", "Earnings Research"), t("一手先まで読む独自の分析", "What's next")],
-      [t("連関マップ（NVDAは無料サンプル）", "Company Map (NVDA sample is free)"), t("競合・提携・協業の関係を図解", "Partners & rivals")],
+      [t("連関マップ（NVDAは無料サンプル）", "Company Map"), t("競合・提携・協業の関係を図解", "Partners & rivals · NVDA free")],
       [t("テーマランキング", "Theme Ranking"), t("いま強い分野がすぐ分かる", "See what's leading")],
       [t("トレジャーハント", "Treasure Hunt"), t("割安銘柄を毎日掘り起こす", "Daily value finds")],
       [t("クジラの足あと", "Whale Tracks"), t("機関・空売り・自社株買いの裏側", "Funds, shorts & buybacks")],
@@ -82,7 +83,7 @@ export default function PlanCards({ lang }: { lang: Language }) {
       <div className={styles.head}><span>FREE</span></div>
       <div className={styles.tabsSpacer} aria-hidden="true" />
       <p className={styles.priceRow}><span className={styles.priceN}>{t("0円", "¥0")}</span><span className={styles.priceU}>{t("/ 月", "/ month")}</span></p>
-      <h3>{t("米国株を調べる、深く知る。", "Explore US stocks in depth.")}</h3>
+      <h3>{t("米国株を調べる、深く知る。", "Get to know US stocks.")}</h3>
       {groups(free, ja)}
     </article>
   </div>;

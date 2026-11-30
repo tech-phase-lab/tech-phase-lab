@@ -61,7 +61,7 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   for (const brief of briefs) {
     if (brief.kind !== "earnings") continue;
     rows.push({ id: `flash-${brief.id}`, ticker: brief.ticker, releasedAt: brief.publishedAt, kind: "flash",
-      title: { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings flash` },
+      title: { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
       result: { ja: withName(brief.titleJa, brief.ticker), en: withName(brief.titleEn, brief.ticker) }, sourceUrl: brief.url, sourceName: brief.publisher,
       facts: orderedFacts(brief.facts).map(fact => ({ ja: `${fact.ja} ${fact.value}`, en: `${fact.en} ${fact.value}` })),
       figures: orderedFacts(brief.facts),

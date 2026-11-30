@@ -65,7 +65,7 @@
      {
       "type": "up",
       "text": "AI向けメモリの購入先",
-      "text_en": "Source of memory purchased for AI",
+      "text_en": "Supplies memory for AI",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",
@@ -87,7 +87,7 @@
      {
       "type": "up",
       "text": "AI向けメモリの購入先",
-      "text_en": "Source of memory purchased for AI",
+      "text_en": "Supplies memory for AI",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",
@@ -109,7 +109,7 @@
      {
       "type": "up",
       "text": "チップ製造の委託先でメモリの購入先",
-      "text_en": "Contract chip manufacturer and source of memory purchased",
+      "text_en": "Makes chips and supplies memory",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",

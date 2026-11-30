@@ -76,6 +76,13 @@ test("English view: same structure, English wording", () => {
   assert.doesNotMatch(t, /[ぁ-んァ-ン一-龥]/);
 });
 
+test("English range: tenths stay when a billions range is not whole (AMD $13.6–14.4B, not $14–14B; Dec 1 review)", () => {
+  const amd = { ...numbers, guidance: { low: 13600, high: 14400, grossMarginPercent: null } };
+  const t = text(render({ lang: "en", live: live({ numbers: amd, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
+  assert.match(t, /Next quarter \$13\.6–14\.4B Company outlook/);
+  assert.doesNotMatch(t, /\$14–14B/);
+});
+
 test("numbers first: until the summary exists the second mark says 準備中 and only the numbers are shown", () => {
   const html = render({ live: live({ numbers, summary: null, summaryAt: null, failed: false }) });
   const t = text(html);

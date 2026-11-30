@@ -251,3 +251,13 @@ test("PRO feature tour: 米国株の資産管理 is listed, has its own page and
   assert.ok(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)));
   assert.match(read("../docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md"), /FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）/);
 });
+
+// Dec 1 English review: eight Japanese names (ブロードコム ...) were left in the English sample portfolio.
+test("sample portfolio: every holding has an English name, used in English only for the sample list", async () => {
+  const { SAMPLE_HOLDING_NAMES_EN } = await import("../lib/research/pro-experience-portfolio-names.ts");
+  assert.deepEqual(Object.keys(SAMPLE_HOLDING_NAMES_EN).sort(), portfolioHoldings.map(h => h.ticker).sort());
+  for (const name of Object.values(SAMPLE_HOLDING_NAMES_EN)) assert.doesNotMatch(name, /[ぁ-んァ-ヶ一-龥]/);
+  assert.equal(SAMPLE_HOLDING_NAMES_EN.AVGO, "Broadcom");
+  assert.equal(portfolioHoldings.find(h => h.ticker === "AVGO").name, "ブロードコム");
+  assert.match(read("../app/research/portfolio/screen.tsx"), /\(sample && !ja \? SAMPLE_HOLDING_NAMES_EN\[row\.ticker\] : undefined\) \?\? row\.name/);
+});

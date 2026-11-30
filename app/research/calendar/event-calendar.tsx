@@ -69,7 +69,7 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
   const stamp = (value: string, zone: string) => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
   return <ResearchToolShell lang={lang} setLang={(value) => { setLang(value); setZoneOverride(null); setPeriod("all"); }} eyebrow="CALENDAR" title={t("決算・経済指標カレンダー", "Earnings & economic calendar")} description={t("相場の転機を、見逃さない。", "Don’t miss the moments that move markets.")} freshness>
     <div className={calendarStyles.filters}>
-      <div role="group" aria-label={t("予定の種類", "Event category")}>{(["all", "earnings", "economic"] as const).map((value) => <button key={value} aria-pressed={kind === value} onClick={() => { setKind(value); setPeriod("all"); }}>{value === "all" ? t("すべて", "All") : value === "earnings" ? t("決算", "Earnings") : t("経済指標・FOMC", "Economic data & Fed meetings")}</button>)}</div>
+      <div role="group" aria-label={t("予定の種類", "Event category")}>{(["all", "earnings", "economic"] as const).map((value) => <button key={value} aria-pressed={kind === value} onClick={() => { setKind(value); setPeriod("all"); }}>{value === "all" ? t("すべて", "All") : value === "earnings" ? t("決算", "Earnings") : t("経済指標・FOMC", "Data & Fed meetings")}</button>)}</div>
     </div>
     <div className={calendarStyles.viewSwitch} role="group" aria-label={t("表示内容", "Calendar view")}>
       <button aria-pressed={view === "upcoming"} onClick={() => { setView("upcoming"); setPeriod("all"); }}>{t("今後の予定", "Upcoming")}</button>
@@ -101,7 +101,7 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     </li>)}</ol>
     {now !== null && visible.length === 0 && visibleDateOnly.length === 0 && <div className={styles.empty}><strong>{t("この条件で登録済みの予定はありません。", "No registered events match this filter.")}</strong><p>{t("発表がないという意味ではありません。期間を変更するか、公式日程をご確認ください。", "This does not mean no events are scheduled. Change the filter or check the official schedules.")}</p></div>}
     <section className={styles.section}>
-      {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Dates awaiting a time")}</h2>
+      {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Time not announced")}</h2>
       <ol className={calendarStyles.agenda}>{visibleDateOnly.map((event) => <li key={event.id}><details>
         <summary><time dateTime={event.date}>{event.date.slice(5).replace("-", "/")}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={calendarStyles.eventDetails}>
