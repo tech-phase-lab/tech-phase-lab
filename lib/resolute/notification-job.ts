@@ -1,4 +1,4 @@
-import {hasOwnerAccess,type OwnerAccess} from './owner-access.ts';
+import {hasMemberAccess,type OwnerAccess} from './owner-access.ts';
 import { judge, buildDigest, type Close, type NotifiedState, type Digest } from "./alert-judge.ts";
 import { parseNotificationSettings, type NotificationSettings } from "./notification-settings.ts";
 import { resolveResoluteEntitlements, type EntitlementRecord } from "./entitlements.ts";
@@ -26,7 +26,7 @@ export function prepareNotificationSlot(userId:string,now:Date,c:NotificationCon
  if(!/^user_[A-Za-z0-9]{1,128}$/.test(userId))throw new Error("Invalid identity");
  const settings=parseNotificationSettings(c.settings),slot=jstSlot(now);
  const rights=resolveResoluteEntitlements(c.entitlements,now.toISOString());
- if(!(hasOwnerAccess(c.ownerAccess,userId,now.getTime())||rights.canReceiveNotifications)||!c.preferencesConfigured||!c.recipientVerified||c.unsubscribed||slot.hour!==settings.deliveryHourJst)return [];
+ if(!(hasMemberAccess(c.ownerAccess,userId,now.getTime())||rights.canReceiveNotifications)||!c.preferencesConfigured||!c.recipientVerified||c.unsubscribed||slot.hour!==settings.deliveryHourJst)return [];
  const tasks:NotificationTask[]=[];
  // Only a confirmed accepted alert creates a next-day follow-up. No daily generic mail.
  const source=c.lastConfirmedAlert;

@@ -57,7 +57,7 @@ test('live frontend proxy fails closed and forwards only signed same-origin requ
       b.onResolve({filter:/^next\/headers$/},()=>({path:'cookies',namespace:'fixture'}));
       b.onResolve({filter:/^@clerk\/nextjs\/server$/},()=>({path:'clerk',namespace:'fixture'}));
       b.onResolve({filter:/^@\/lib\/membership\/entitlements$/},()=>({path:'member',namespace:'fixture'}));
-      b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='cookies'?'export async function cookies(){return {get(){return undefined}}}':a.path==='clerk'?'export async function auth(){return {userId:"member",getToken:async()=>"signed-token"}}':'export const isOwnerAccount=id=>id==="owner"'}));
+      b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='cookies'?'export async function cookies(){return {get(){return undefined}}}':a.path==='clerk'?'export async function auth(){return {userId:"member",getToken:async()=>"signed-token"}}':'export const isOwnerAccount=id=>id==="owner";export const isHqAuditAccount=id=>id==="hq"'}));
     }}]});
     const route=await import(pathToFileURL(join(dir,'route.mjs')));
     const context={params:Promise.resolve({action:['orders']})};

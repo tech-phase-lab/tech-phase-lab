@@ -1,4 +1,4 @@
-import {hasOwnerAccess,type OwnerAccess} from './owner-access.ts';
+import {hasMemberAccess,type OwnerAccess} from './owner-access.ts';
 import { protectionRuntime } from "./protection-runtime.ts";
 import type { ProtectionBarrier } from "./protection-outbox.ts";
 import { entitlementSource, readEntitlementSnapshot, type EntitlementSource } from "./entitlement-source.ts";
@@ -26,7 +26,7 @@ export function createPlanStore(pool: Pick<Pool, "connect">, source: Entitlement
       await client.query("BEGIN");
       // Serializes initial creation, updates and deletions, including absent rows.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
-      const rights = hasOwnerAccess(ownerAccess,userId) ? {rowCount:1} : source === "live" ? {rowCount:(await readEntitlementSnapshot(client,userId,source)).view.canUseTools?1:0} : await client.query(`SELECT 1 FROM resolute.entitlements WHERE clerk_user_id=$1
+      const rights = hasMemberAccess(ownerAccess,userId) ? {rowCount:1} : source === "live" ? {rowCount:(await readEntitlementSnapshot(client,userId,source)).view.canUseTools?1:0} : await client.query(`SELECT 1 FROM resolute.entitlements WHERE clerk_user_id=$1
         AND product_id='resolute_v1' AND kind='use' AND revoked_at IS NULL
         AND starts_at<=statement_timestamp() AND expires_at IS NULL`, [userId]);
       const active = rights.rowCount === 1;

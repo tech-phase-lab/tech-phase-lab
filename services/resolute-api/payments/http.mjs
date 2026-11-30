@@ -1,5 +1,6 @@
 import { PaymentError } from './policy.mjs';
 import { readJson } from './paypal.mjs';
+import { isHqAuditAccount } from '../../../lib/membership/entitlements.ts';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const short=v=>typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(v) ? v : undefined;
 export function paymentFailureLine(environment,method,route,e) {
@@ -40,6 +41,8 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
         const admitted = typeof allowedUsers === 'function' ? allowedUsers() : allowedUsers;
         if(!(environment === 'live' && admitted === null) && !admitted?.includes(user)) return json({error:denied},403);
         if(path === base+'/audit' && !auditUsers.includes(user)) return json({error:denied},403);
+        // HQ audit account (owner, Nov 30): it reads RESOLUTE as a member but never buys, claims, renews or reads the payment audit.
+        if(isHqAuditAccount(user) && (request.method !== 'GET' || path === base+'/audit')) return json({error:denied},403);
       }
       const now=Date.now(),key=user ?? 'webhook';
       for(const [k,v] of windows) if(v.until<=now) windows.delete(k);

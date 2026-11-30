@@ -1,4 +1,4 @@
-import {OWNER_ISSUER,OWNER_ORIGIN,ownerAccessFromVerifiedSession} from '../../lib/resolute/owner-access.ts';
+import {OWNER_ISSUER,OWNER_ORIGIN,ownerAccessFromVerifiedSession,hqAuditAccessFromVerifiedSession} from '../../lib/resolute/owner-access.ts';
 import { timingSafeEqual } from 'node:crypto';
 import { verifyToken } from '@clerk/backend';
 
@@ -49,5 +49,6 @@ export async function authenticate(headers,config) {
 }
 export async function authenticatePrincipal(headers,config) {
   const claims=await authenticateSession(headers,config);
-  return claims?{userId:claims.sub,ownerAccess:ownerAccessFromVerifiedSession(claims)}:null;
+  // ownerAccess carries either the owner grant (MFA) or the HQ audit member grant; owner-only gates accept only the former.
+  return claims?{userId:claims.sub,ownerAccess:ownerAccessFromVerifiedSession(claims)??hqAuditAccessFromVerifiedSession(claims)}:null;
 }

@@ -1,4 +1,4 @@
-import {hasOwnerAccess,type OwnerAccess} from './owner-access.ts';
+import {hasMemberAccess,type OwnerAccess} from './owner-access.ts';
 import { resolveResoluteEntitlements, type EntitlementRecord } from "./entitlements.ts";
 import { parseNotificationSettings, type NotificationSettings } from "./notification-settings.ts";
 import { jstSlot } from "./notification-job.ts";
@@ -21,7 +21,7 @@ export async function dispatchNotification(task:QueuedNotification,deps:{
  if(!deps.deliveryEnabled)return "disabled";
  if(task.acceptedAt!==null)return "already-accepted";
  const c=await deps.read(),settings=parseNotificationSettings(c.settings),now=deps.now(),slot=jstSlot(now);
- if(!(hasOwnerAccess(c.ownerAccess,c.userId??'',now.getTime())&&task.key.startsWith(c.userId+':')||resolveResoluteEntitlements(c.entitlements,now.toISOString()).canReceiveNotifications)||
+ if(!(hasMemberAccess(c.ownerAccess,c.userId??'',now.getTime())&&task.key.startsWith(c.userId+':')||resolveResoluteEntitlements(c.entitlements,now.toISOString()).canReceiveNotifications)||
   !c.recipientVerified||!c.preferencesConfigured||c.unsubscribed||c.revision!==task.settingsRevision||
   c.ruleKey!==task.ruleKey||slot.date!==task.deliveryDateJst||slot.hour!==settings.deliveryHourJst||
   (task.kind==="alerts"?(!settings.alertsEnabled||!c.planExists):!settings.morningEnabled))return "suppressed";
