@@ -32,9 +32,12 @@ export function Tile({ ticker, size = "gauge" }: { ticker: string; size?: "gauge
 }
 /** "取引終了 ・ 06:00 JST" / "Closed · 16:00 ET" (a green point while the regular session is open). */
 /** `updatedAt` (a stock page): the time this page last received the price, instead of the quote's own time. */
-export function Status({ quote, ja, update, updatedAt }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null }) {
+/** `at`: a fixed moment instead of the real clock — the PRO feature tour's made-up 2035/03/12 09:00, so a sample never shows a real
+ * close day such as 「11/27(金)の終値」 beside its made-up price (owner, Nov 30). */
+export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null; at?: number }) {
   const open = quote.session === "regular";
-  const now = useMinute();
+  const minute = useMinute();
+  const now = at ?? minute;
   // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
   if (!open && now !== null && marketPhase(new Date(now)) === "closed") {
     const close = lastCloseDay(new Date(now));
@@ -97,9 +100,11 @@ function PolledQuoteCard({ ticker, variant, from, name, star = false }: CardProp
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`
  * (a sample never leaves for the detail page); the live card above passes what it fetched. */
-export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false }: {
+export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at }: {
   ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean;
   quote: CardQuote | undefined; facts: MarketFacts | null | undefined; loaded?: boolean; failed?: boolean; link?: boolean; live?: boolean;
+  /** A sample's made-up moment: the card's state line is read at it, never at the real clock. */
+  at?: number;
 }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
@@ -129,7 +134,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
   const header = <div className={styles.head}>
     <Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} />
-    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} /></span></div>{eye}
+    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
   </div>;
   const priceText = plain(quote.price);
   const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>

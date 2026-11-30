@@ -15,12 +15,12 @@
     "size": 3,
     "fcfMargin": 49.1,
     "growth": 68.2,
-    "asOf": "2034-10-26",
+    "asOf": "2035-01-25",
     "basis": "ttm",
     "previous": {
      "ocfMargin": 54,
      "cover": 3.1,
-     "asOf": "2034-07-27"
+     "asOf": "2034-10-26"
     },
     "score": 85.10756251918218,
     "rank": 1,
@@ -95,12 +95,12 @@
     "size": 1,
     "fcfMargin": 25.1,
     "growth": 7.8,
-    "asOf": "2034-10-26",
-    "basis": "annual",
+    "asOf": "2035-01-25",
+    "basis": "ttm",
     "previous": {
      "ocfMargin": 27.9,
      "cover": 1.7,
-     "asOf": "2034-07-27"
+     "asOf": "2034-10-26"
     },
     "score": 65.03787536356577,
     "rank": 2,
@@ -128,6 +128,6 @@
    }
   ],
   "missing": [],
-  "asOf": "2034-12-28"
+  "asOf": "2035-01-25"
  }
 }
