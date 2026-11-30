@@ -1,4 +1,4 @@
-import {hasOwnerAccess,ownerAccessSnapshot,type OwnerAccess} from './owner-access.ts';
+import {hasHqAuditAccess,hasOwnerAccess,hqAuditAccessSnapshot,ownerAccessSnapshot,type OwnerAccess} from './owner-access.ts';
 import { Pool } from "pg";
 import { resoluteDatabaseConfig } from "./database-config.ts";
 import { entitlementSource, LEGACY_ENTITLEMENTS_QUERY, readEntitlementSnapshot } from "./entitlement-source.ts";
@@ -19,5 +19,6 @@ export const RESOLUTE_ENTITLEMENTS_QUERY = LEGACY_ENTITLEMENTS_QUERY;
 export async function getResoluteEntitlementsForUser(userId: string, ownerAccess?:OwnerAccess) {
   if (!/^user_[A-Za-z0-9]{1,128}$/.test(userId)) throw new Error("Invalid RESOLUTE identity");
   if(hasOwnerAccess(ownerAccess,userId))return ownerAccessSnapshot(ownerAccess,userId);
+  if(hasHqAuditAccess(ownerAccess,userId))return hqAuditAccessSnapshot(ownerAccess,userId);
   return (await readEntitlementSnapshot(database(),userId,entitlementSource())).view;
 }

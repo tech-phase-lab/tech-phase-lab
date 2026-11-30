@@ -1,4 +1,4 @@
-import {ownerAccessFromVerifiedAccount} from './owner-access.ts';
+import {hqAuditAccessFromVerifiedAccount,ownerAccessFromVerifiedAccount} from './owner-access.ts';
 import { readPreferences } from "./preferences-data.ts";
 import type { AlertRecipient } from "./notification-delivery.ts";
 
@@ -18,7 +18,8 @@ export function createClerkNotificationRecipient(client:{users:{getUser:(id:stri
   const email=primary?.emailAddress;
   const verified=!user.banned&&!user.locked&&typeof user.primaryEmailAddressId==="string"&&
    primary?.verification?.status==="verified"&&typeof email==="string"&&email.length<=320&&/^\S+@\S+\.\S+$/.test(email)&&!/[\r\n<>]/.test(email);
-  const ownerAccess=ownerAccessFromVerifiedAccount(user,production);
+  // The owner grant (MFA) or the HQ audit account's member-level grant; neither is stored or queued.
+  const ownerAccess=ownerAccessFromVerifiedAccount(user,production)??hqAuditAccessFromVerifiedAccount(user,production);
   return {...(ownerAccess?{ownerAccess}:{}),userId,email:verified?email as string:"",verified,preferencesConfigured:preferences.configured,
    unsubscribed:false,locale:preferences.locale??"ja"};
  };

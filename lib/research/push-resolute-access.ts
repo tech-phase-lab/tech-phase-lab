@@ -4,6 +4,7 @@ import { isOwnerAccount } from "../membership/entitlements.ts";
  * - Tech Phase PRO: every Tech Phase notice, as before (and the RESOLUTE row too when the member bought RESOLUTE).
  * - RESOLUTE buyer (use + alerts rights), PRO or not: the RESOLUTE notices. A FREE member with RESOLUTE gets only those.
  * - Owner accounts (OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID): both, in every environment.
+ * - HQ audit account: RESOLUTE answers it as a member (accessBasis "hq_audit"), so the RESOLUTE row like a buyer.
  * Always decided on the server (the member's session, RESOLUTE's own entitlement answer); nothing from the browser counts. */
 
 /** The owner's RESOLUTE window: renewed each time the owner opens a page that asks (seconds from now). */
@@ -21,7 +22,8 @@ export async function resoluteNotificationUntil(userId: string, read: () => Prom
   try {
     const snapshot = await Promise.race([read(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeoutMs); })]);
     if (!snapshot.canReceiveNotifications) return 0;
-    if (snapshot.accessBasis === "owner") return Math.floor(now / 1000) + OWNER_RESOLUTE_WINDOW_SECONDS;
+    // The HQ audit account has no alert expiry (owner-access.ts); like the owner, the window is renewed while it keeps the right.
+    if (snapshot.accessBasis === "owner" || snapshot.accessBasis === "hq_audit") return Math.floor(now / 1000) + OWNER_RESOLUTE_WINDOW_SECONDS;
     const until = Date.parse(snapshot.alerts.expiresAt ?? "");
     return Number.isFinite(until) && until > now ? until / 1000 : 0;
   } catch { return undefined; } finally { clearTimeout(timer); }

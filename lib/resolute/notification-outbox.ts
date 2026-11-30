@@ -1,4 +1,4 @@
-import {hasOwnerAccess} from './owner-access.ts';
+import {hasMemberAccess} from './owner-access.ts';
 import {readBackgroundOwnerAccess} from './owner-background.ts';
 import { entitlementSource, readEntitlementSnapshot, type EntitlementSource } from "./entitlement-source.ts";
 import { reconcileAlertReservations } from "./notification-reservation.ts";
@@ -26,7 +26,7 @@ export function createNotificationOutboxJob(pool:Pick<Pool,"connect">,resolveInp
    const row=(await client.query("SELECT settings,revision,updated_at FROM resolute.notification_settings WHERE clerk_user_id=$1",[userId])).rows[0];
    const settings=parseNotificationSettings(row?.settings??defaultNotificationSettings());
    const ownerAccess=await readOwner(userId);
-   const owner=hasOwnerAccess(ownerAccess,userId,clock().getTime());
+   const owner=hasMemberAccess(ownerAccess,userId,clock().getTime());
    const live=owner?{records:[]}:source==="live"?await readEntitlementSnapshot(client,userId,source):null;
    const rights=live?[]:(await client.query("SELECT kind,starts_at,expires_at,revoked_at FROM resolute.entitlements WHERE clerk_user_id=$1 AND product_id='resolute_v1'",[userId])).rows;
    const entitlements:EntitlementRecord[]=live?live.records:rights.map(r=>({kind:r.kind,startsAt:r.starts_at.toISOString(),expiresAt:r.expires_at?.toISOString()??null,revokedAt:r.revoked_at?.toISOString()??null}));

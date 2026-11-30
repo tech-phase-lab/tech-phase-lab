@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { hasOwnerAccess, type OwnerAccess } from "./owner-access.ts";
+import { hasMemberAccess, type OwnerAccess } from "./owner-access.ts";
 import { entitlementSource, readEntitlementSnapshot, type EntitlementSource } from "./entitlement-source.ts";
 import { resoluteDatabaseConfig } from "./database-config.ts";
 import { NotificationAccessDenied } from "./notification-database.ts";
@@ -47,7 +47,7 @@ export function createTonightStore(pool: Db, source: EntitlementSource, deps: To
   return async (userId: string, input: TonightOpen | TonightAnswerInput, ownerAccess?: OwnerAccess) => {
     if (!/^user_[A-Za-z0-9]{1,128}$/.test(userId)) throw new Error("Invalid identity");
     // The owner accounts always have every feature (owner, Nov 13); everyone else needs the RESOLUTE use right.
-    if (!hasOwnerAccess(ownerAccess, userId)) {
+    if (!hasMemberAccess(ownerAccess, userId)) {
       const allowed = source === "live" ? (await readEntitlementSnapshot(pool, userId, source)).view.canUseTools
         : (await pool.query(`SELECT 1 FROM resolute.entitlements WHERE clerk_user_id=$1 AND product_id='resolute_v1' AND kind='use'
            AND revoked_at IS NULL AND starts_at<=statement_timestamp() AND expires_at IS NULL`, [userId])).rowCount === 1;

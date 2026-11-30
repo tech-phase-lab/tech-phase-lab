@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {resoluteDatabaseConfig} from '../../lib/resolute/database-config.ts';
 import {entitlementSource,readEntitlementSnapshot} from '../../lib/resolute/entitlement-source.ts';
-import {isOwnerAccount} from '../../lib/membership/entitlements.ts';
+import {isHqAuditAccount,isOwnerAccount} from '../../lib/membership/entitlements.ts';
 import {parsePlan} from '../../lib/resolute/plan-data.ts';
 import {parseNotificationSettings} from '../../lib/resolute/notification-settings.ts';
 import {createSettingsSplitAdjuster} from '../../lib/resolute/notification-splits.ts';
@@ -197,7 +197,8 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
  }
  const one=async row=>{
   const id=row.clerk_user_id;
-  if(!isOwnerAccount(id)&&!(await readEntitlementSnapshot(pool,id,source)).view.canUseTools){report.notEntitled++;return;}
+  // The HQ audit account is a member here too (owner, Nov 30): its own plan only, like any member.
+  if(!isOwnerAccount(id)&&!isHqAuditAccount(id)&&!(await readEntitlementSnapshot(pool,id,source)).view.canUseTools){report.notEntitled++;return;}
   if((await pool.query('SELECT 1 FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date=$2',[id,session])).rows.length){report.existing++;return;}
   let plan;try{plan=parsePlan(row.plan);}catch{report.invalidPlan++;return;}
   const settingsRow=(await pool.query('SELECT settings,updated_at FROM resolute.notification_settings WHERE clerk_user_id=$1',[id])).rows[0];
