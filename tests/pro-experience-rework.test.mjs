@@ -84,7 +84,9 @@ test("Financial Radar: the 体力ランキング shows six ranked companies of o
   });
   const html = renderToStaticMarkup(createElement(screen.StrengthRanking, { pro: radar, lang: "ja" }));
   const t = text(html);
-  assert.match(t, /体力ランキング 最新の決算（10〜12月期）/);
+  // NVDA and AMAT report their January quarter in February (owner, Nov 30: one timeline with the 22-stock sample), so at 2035/03/12 the
+  // newest quarter in the genre is November–January.
+  assert.match(t, /体力ランキング 最新の決算（11〜1月期）/);
   assert.equal((html.match(/<article/g) ?? []).length, 6);
   assert.doesNotMatch(t, MISSING);
   assert.match(t, /データが足りない銘柄 ・ 0件/);

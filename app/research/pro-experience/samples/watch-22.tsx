@@ -12,7 +12,8 @@ import styles from "./samples.module.css";
 /** `top`: the upper half of the real stock page (owner, Nov 23): the price card and the live news monitor, from saved made-up data. */
 type SampleTop = { quote: CardQuote; facts: NonNullable<ComponentProps<typeof QuoteCardView>["facts"]>; news: ActivitySample["items"] };
 type SampleDive = { ticker: string; name: string; live: WatchEarnings; history: DiveHistory[]; top: SampleTop };
-/** The moment the sample's monitor last "checked": the frame's 2035/03/12 09:00 in Japan. */
+/** The moment the sample's monitor last "checked", and the moment its price card and news times are read at: the frame's 2035/03/12 09:00 in
+ * Japan. Nothing in the sample reads the real clock (owner, Nov 30: the card showed the real 「11/27(金)の終値」 beside the made-up 182.40). */
 const CHECKED_AT = "2035-03-12T00:00:00.000Z";
 const companies = list.companies as { ticker: string; name: string }[];
 const dives = sample.dives as unknown as SampleDive[];
@@ -46,7 +47,7 @@ export default function Watch22Sample({ lang }: { lang: "ja" | "en" }) {
       {OTHER_TICKERS.map(ticker => <li key={ticker}>{ticker}</li>)}
     </ul>}
     <div className={styles.watchTop}>
-      <QuoteCardView key={`quote-${dive.ticker}`} ticker={dive.ticker} variant="gauge" from="watch" name={dive.name} quote={dive.top.quote} facts={dive.top.facts} link={false} />
+      <QuoteCardView key={`quote-${dive.ticker}`} ticker={dive.ticker} variant="gauge" from="watch" name={dive.name} quote={dive.top.quote} facts={dive.top.facts} link={false} at={Date.parse(CHECKED_AT)} />
       <CompanyActivity key={`news-${dive.ticker}`} ticker={dive.ticker} lang={lang} sample={{ items: dive.top.news, checkedAt: CHECKED_AT }} />
     </div>
     <div className={styles.dive}>
