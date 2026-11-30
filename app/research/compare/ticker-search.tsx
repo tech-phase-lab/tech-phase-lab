@@ -35,8 +35,8 @@ export default function TickerSearch({ lang, selection, onSelect }: { lang: "ja"
     <small>{t("日本語名、英語名どちらでも検索できます。", "Search by Japanese or English company name.")}</small>
     <div role="status" aria-live="polite">
       {status === "loading" && <p>{t("検索中…", "Searching…")}</p>}
-      {status === "error" && <p>{t("検索結果を取得できませんでした。もう一度入力してください。", "Could not retrieve results. Please enter your search again.")}</p>}
-      {status === "ready" && !results.length && <p>{t("該当する銘柄が見つかりません。英語名や別の表記もお試しください。", "No matching stocks found. Try the English name or another spelling.")}</p>}
+      {status === "error" && <p>{t("検索結果を取得できませんでした。もう一度入力してください。", "Couldn't load results. Try searching again.")}</p>}
+      {status === "ready" && !results.length && <p>{t("該当する銘柄が見つかりません。英語名や別の表記もお試しください。", "No matches. Try the English name or a different spelling.")}</p>}
     </div>
     {results.length > 0 && <ul className={styles.tickerResults}>{results.map(company => <li key={company.ticker}>
       <div><strong>{company.name} ({company.ticker})</strong><small>{company.exchange}</small></div>

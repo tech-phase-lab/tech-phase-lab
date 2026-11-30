@@ -37,7 +37,7 @@ export default function RadarChart({ dots, selected, onSelect, lang = "ja" }: { 
   const zones = useMemo(() => cornerZones(ja), [ja]);
   const labels = useMemo(() => placeLabels(dots.map(dot => ({ id: dot.ticker, x: rx(layout.places[dot.ticker].x), y: ry(layout.places[dot.ticker].y), r: RADIUS[dot.size], w: dot.ticker.length * 6.3 + 2 })),
     { left: FL + 2, top: FT + 2, right: FR - 2, bottom: FB - 2 }, 11, zones.map(zone => zone.box), selected), [dots, layout, zones, selected]);
-  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Scatter plot by rank within the genre: earning power across, financial cushion up"} onClick={() => onSelect?.(null)}>
+  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category. The horizontal axis shows earning power and the vertical axis shows financial strength."} onClick={() => onSelect?.(null)}>
       <defs><clipPath id="pro-rank-frame"><rect x={FL} y={FT} width={FR - FL} height={FB - FT} rx="10" /></clipPath></defs>
       <g clipPath="url(#pro-rank-frame)">
         <rect x={xm} y={FT} width={FR - xm} height={ym - FT} fill={ZONE_FILL.solid} />
@@ -86,9 +86,9 @@ export function PickedDot({ dots, selected, lang = "ja" }: { dots: RadarDotPro[]
       <dl>
         <div><dt>{ja ? "稼ぐ力" : "Cash generation"}</dt><dd>{selectedDot.noRevenue ? (ja ? "売上なし" : "No revenue") : <><em>{fmtPercent(selectedDot.ocfMargin)}</em><span>{rankText(place.earnRank, layout.count, ja)}</span></>}</dd></div>
         <div><dt>{ja ? "守る力" : "Resilience"}</dt><dd><em>{fmtCover(selectedDot.cover, lang)}</em><span>{rankText(place.coverRank, layout.count, ja)}</span></dd></div>
-        {place.previous && <div><dt>{ja ? "前の決算から" : "Since the previous report"}</dt><dd>{ja ? `稼ぐ力 ${moveText(place.previous.earnMove, ja)}・守る力 ${moveText(place.previous.coverMove, ja)}` : `Cash generation ${moveText(place.previous.earnMove, ja)} · Resilience ${moveText(place.previous.coverMove, ja)}`}</dd></div>}
+        {place.previous && <div><dt>{ja ? "前の決算からの順位" : "Rank vs. last report"}</dt><dd>{ja ? `稼ぐ力 ${moveText(place.previous.earnMove, ja)}・守る力 ${moveText(place.previous.coverMove, ja)}` : <>Cash generation {moveText(place.previous.earnMove, ja)}<br />Resilience {moveText(place.previous.coverMove, ja)}</>}</dd></div>}
         <div><dt>{ja ? "売上の前年比" : "Revenue YoY"}</dt><dd><em>{selectedDot.growth === null ? "—" : `${selectedDot.growth > 0 ? "+" : ""}${selectedDot.growth.toFixed(0)}%`}</em></dd></div>
-        <div><dt>{ja ? "決算日" : "Earnings date"}</dt><dd><em>{selectedDot.asOf}</em></dd></div>
+        <div><dt>{ja ? "対象期間末" : "Period ended"}</dt><dd><em>{selectedDot.asOf}</em></dd></div>
         {!selectedDot.noRevenue && <div><dt>{ja ? "フリーキャッシュフロー率" : "Free cash flow margin"}</dt><dd><em>{fmtPercent(selectedDot.fcfMargin)}</em></dd></div>}
       </dl>
       {selectedDot.prepaid && <small>{ja ? "前受け金を除いた値" : "Excluding customer prepayments"}</small>}
@@ -104,7 +104,7 @@ export function RankChart({ dots, lang = "ja" }: { dots: RadarRankDot[]; lang?: 
   const zones = useMemo(() => cornerZones(ja), [ja]);
   const labels = useMemo(() => placeLabels(dots.map(dot => ({ id: dot.ticker, x: rx(dot.x), y: ry(dot.y), r: RADIUS[dot.size], w: dot.ticker.length * 6.3 + 2 })),
     { left: FL + 2, top: FT + 2, right: FR - 2, bottom: FB - 2 }, 11, zones.map(zone => zone.box)), [dots, zones]);
-  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Scatter plot by rank within the genre: earning power across, financial cushion up"}>
+  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category. The horizontal axis shows earning power and the vertical axis shows financial strength."}>
     <defs><clipPath id="rank-frame"><rect x={FL} y={FT} width={FR - FL} height={FB - FT} rx="10" /></clipPath></defs>
     <g clipPath="url(#rank-frame)">
       <rect x={xm} y={FT} width={FR - xm} height={ym - FT} fill={ZONE_FILL.solid} />

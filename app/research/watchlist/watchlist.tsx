@@ -199,8 +199,8 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
       </div>
       : !ready ? <div className={styles.loading} role="status">{t("保存済みのリストを確認できません", "Your saved watchlist is unavailable")}</div> : favorites.length > 0 ? <>
         <div className={styles.toolbar}>
-          <WatchMenu buttonClass={styles.textButton} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>{sortOptions.find(option => option.value === sort)?.label}</WatchMenu>
-          <WatchMenu buttonClass={styles.textButton} menuClass={styles.viewMenu} label={t("取引時間帯の表示", "Market session view")} value={sessionView} options={viewOptions} onChange={value => { setSessionView(value as WatchlistSession); setRevealed(""); }}>{t("表示", "View")} {viewOptions.find(option => option.value === sessionView)?.label}</WatchMenu>
+          <WatchMenu buttonClass={styles.textButton} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>{/* Review, Dec 1 (340px): the closed button reads "Added"; the menu keeps "Date added". */}{sort === "saved" ? t("追加した順", "Added") : sortOptions.find(option => option.value === sort)?.label}</WatchMenu>
+          <WatchMenu buttonClass={styles.textButton} menuClass={styles.viewMenu} label={t("取引時間帯の表示", "Market session view")} value={sessionView} options={viewOptions} onChange={value => { setSessionView(value as WatchlistSession); setRevealed(""); }}>{lang === "ja" ? `表示 ${viewOptions.find(option => option.value === sessionView)?.label}` : viewOptions.find(option => option.value === sessionView)?.label}</WatchMenu>
           {/* Owner, Nov 29: while nothing trades (weekends, holidays, after the evening session) the clock stops and the line names the close shown. */}
           {closedNow !== null ? <span className={styles.marketState} data-closed="true"><i aria-hidden="true" />{closeOfDayLabel(lastCloseDay(new Date(closedNow)), lang === "ja")}</span>
             : <span className={styles.marketState}><i aria-hidden="true" />{sharedSession ? stateLabels[sharedSession] : t("現在", "Now")}{t(" ・ ", " · ")}<CurrentTime lang={lang} /> {zoneLabel(lang)}</span>}

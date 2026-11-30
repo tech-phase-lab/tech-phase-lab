@@ -250,6 +250,8 @@ def translate(db, issue_id, transport=None, env=None, now=None):
     row = weekly_issues._row(db, issue_id)
     issue = _row_issue(row)
     source = fingerprint(issue)
+    # Sent with real line breaks (issue 1 stored "\n" as two characters); the fingerprint stays that of the stored text.
+    issue = weekly_issues.breaks(issue)
     if row["en"] and row["en_source"] == source:
         return "fresh"
     if _calls_today(db, now) >= limit:

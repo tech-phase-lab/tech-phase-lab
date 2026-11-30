@@ -10,7 +10,7 @@ import styles from "./radar.module.css";
 
 const growthText = (g: number | null, ja: boolean) => { const label = ja ? "売上" : "Revenue"; return g === null ? `${label} —` : Math.abs(g) < 0.5 ? `${label} ±0%` : `${label} ${g > 0 ? "+" : "−"}${Math.abs(g).toFixed(0)}%`; };
 
-const Arrow = ({ kind, ja }: { kind: "up" | "down" | null; ja: boolean }) => kind ? <i className={kind === "up" ? styles.up : styles.down} aria-label={kind === "up" ? (ja ? "前回より上昇" : "Up from the previous report") : (ja ? "前回より低下" : "Down from the previous report")}>{kind === "up" ? "↑" : "↓"}</i> : null;
+const Arrow = ({ kind, ja }: { kind: "up" | "down" | null; ja: boolean }) => kind ? <i className={kind === "up" ? styles.up : styles.down} aria-label={kind === "up" ? (ja ? "前回より上昇" : "Up since last report") : (ja ? "前回より低下" : "Down since last report")}>{kind === "up" ? "↑" : "↓"}</i> : null;
 
 type Payloads = Partial<Record<RadarGenreId, RadarPayload>>;
 
@@ -53,11 +53,11 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
         <h1>{t("財務レーダー", "Financial Radar")}</h1>
         <button type="button" className={styles.info} aria-expanded={about} aria-controls="radar-about" aria-label={t("計算方法と注意", "How it's calculated")} onClick={() => setAbout(open => !open)}>i</button>
       </div>
-      <p className={styles.lead}>{t("稼ぐ力と守る力を、ジャンルの中で比べます", "Compare earning power and financial cushion within each genre.")}</p>
+      <p className={styles.lead}>{t("稼ぐ力と守る力を、ジャンルの中で比べます", "Compare earning power and financial strength within each category.")}</p>
       {/* Owner, Nov 25: the three notes and the disclaimer leave the page and open from the 「i」 beside the heading (FREE and PRO). */}
       {about && <div id="radar-about" className={styles.about} role="region" aria-label={t("計算方法と注意", "How it's calculated")}>
         {/* Owner, Nov 26: nothing is stopped at the chart's edge any more; dots are placed by rank. Only PRO can tap a dot for its figures. */}
-        <p>{t("数字は米SECの開示資料から計算しています。点はジャンルの中の順位で置いています。", "Figures are calculated from U.S. SEC filings. Dots are placed by rank within the genre.")}{pro && t("数字は点を押すと見られます。", " Tap a dot to see its figures.")}{t("売買をすすめるものではありません。", " This is not a recommendation to buy or sell.")}</p>
+        <p>{t("数字は米SECの開示資料から計算しています。点はジャンルの中の順位で置いています。", "Figures come from SEC filings. Each dot shows a company's rank in its category.")}{pro && t("数字は点を押すと見られます。", " Tap a dot to see its figures.")}{t("売買をすすめるものではありません。", " This is not a recommendation to buy or sell.")}</p>
         <p>{t("前受け金(顧客からの前払い)が大きい会社は、営業キャッシュフローが膨らんで見えます。1年間に受け取った前受け金が1年分の売上を超える会社は、その分を除いた営業キャッシュフローで稼ぐ力を計算し、「前受け金除く」と表示します。請求したまま未回収の分は、除く額から差し引きます。", "Large customer prepayments can make operating cash flow look inflated. When the prepayments received in a year exceed a full year of revenue, cash generation is calculated without them and marked \"Excl. prepayments\" (amounts billed but not yet collected are not taken out).")}</p>
         <p>{t("稼ぐ力は営業キャッシュフローの売上に対する割合です。守る力の現金は現金同等物と短期の投資、借入は短期・長期の借入とリース負債の合計です。売上や現金の流れは、年の決算の日は1年分、それ以外は直近4四半期分を使います。", "Cash generation is operating cash flow divided by revenue. Financial resilience compares cash (cash equivalents plus short-term investments) with debt (short- and long-term borrowings plus lease liabilities). Revenue and cash flow use the full year for annual reports and the latest four quarters otherwise.")}</p>
       </div>}
@@ -71,7 +71,7 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
             {/* PRO (owner, Nov 26): placed by rank like FREE, with the same axis names and the same first legend line; PRO's two extras on a second line. */}
             <p className={styles.axisY}>{t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")}</p>
             <RadarChart dots={pro.dots} selected={selected} onSelect={setSelected} lang={lang} />
-            <p className={styles.axisRow}><span>{t("低い", "Low")}</span><span>{t("稼ぐ力　売上のうち現金で残る割合 →", "Cash earning power — cash kept from sales →")}</span><span>{t("高い", "High")}</span></p>
+            <p className={styles.axisRow}><span>{t("低い", "Low")}</span><span>{t("稼ぐ力　売上のうち現金で残る割合 →", "Cash generation — cash flow / sales →")}</span><span>{t("高い", "High")}</span></p>
             <PickedDot dots={pro.dots} selected={selected} lang={lang} />
             <p className={styles.legendLine}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
             <p className={`${styles.legendLine} ${styles.legendMore}`}><span><i className={styles.hollow} style={{ borderColor: "#59d6a6" }} />{t("白抜き＝売上の比較なし", "Hollow = no revenue comparison")}</span><span><b aria-hidden="true">┈</b>{t("点線＝前の決算から", "Dotted = since the previous report")}</span></p>
@@ -79,7 +79,7 @@ export default function RadarScreen({ initial }: { initial: RadarPayload | null 
             {/* FREE (owner, Nov 25): dots by rank inside the genre, so they spread over the whole chart; no figures, nothing to tap. */}
             <p className={styles.axisY}>{t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")}</p>
             <RankChart dots={radar.dots} lang={lang} />
-            <p className={styles.axisRow}><span>{t("低い", "Low")}</span><span>{t("稼ぐ力　売上のうち現金で残る割合 →", "Cash earning power — cash kept from sales →")}</span><span>{t("高い", "High")}</span></p>
+            <p className={styles.axisRow}><span>{t("低い", "Low")}</span><span>{t("稼ぐ力　売上のうち現金で残る割合 →", "Cash generation — cash flow / sales →")}</span><span>{t("高い", "High")}</span></p>
             <p className={styles.legendLine}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
           </section>}
           {pro ? <StrengthRanking pro={pro} lang={lang} /> : !confirmed ? <section className={styles.rankWait} aria-hidden="true" /> : <LockedRanking asOf={radar.asOf} lang={lang} />}

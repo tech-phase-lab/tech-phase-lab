@@ -137,7 +137,7 @@ export default function ComparisonScreen() {
               }}>×</button>
             </div> :
             <div className={styles.pickInput}>
-              <span className={styles.pickPlus} aria-hidden="true">＋</span><input id={`stock-${i}`} name={`comparison-ticker-${i}`} autoCorrect="off" autoCapitalize="characters" spellCheck={false} role="combobox" aria-expanded={expanded} aria-autocomplete="list" aria-controls={expanded ? `stock-options-${i}` : undefined} aria-activedescendant={expanded && choices.some(c => c.ticker === activeTicker) ? `stock-option-${i}-${activeTicker}` : undefined} autoComplete="off" value={queries[i]} placeholder={t("会社名・銘柄コードで追加", "Add by company name or ticker")}
+              <span className={styles.pickPlus} aria-hidden="true">＋</span><input id={`stock-${i}`} name={`comparison-ticker-${i}`} autoCorrect="off" autoCapitalize="characters" spellCheck={false} role="combobox" aria-expanded={expanded} aria-autocomplete="list" aria-controls={expanded ? `stock-options-${i}` : undefined} aria-activedescendant={expanded && choices.some(c => c.ticker === activeTicker) ? `stock-option-${i}-${activeTicker}` : undefined} autoComplete="off" value={queries[i]} placeholder={t("会社名・銘柄コードで追加", "Company name or ticker")}
                 onFocus={() => { setOpenSlot(i); setActiveTicker(null); }}
                 onBlur={() => setTimeout(() => setOpenSlot(current => current === i ? null : current), 150)}
                 onChange={event => {
@@ -164,7 +164,7 @@ export default function ComparisonScreen() {
             {expanded && <div id={`stock-options-${i}`} role="listbox" aria-label={t(`${i+1}社目の候補`, `Company ${i+1} suggestions`)} className={styles.pickOptions}>{choices.map(c => <button id={`stock-option-${i}-${c.ticker}`} type="button" role="option" aria-selected={activeTicker === c.ticker} key={c.ticker} ref={element => { if (activeTicker === c.ticker) element?.scrollIntoView({ block: "nearest" }); }} onMouseDown={event => event.preventDefault()} onClick={() => selectCompany(i,c)}><strong>{c.ticker}</strong><span>{c.name}</span></button>)}</div>}
           </div>;
         })}</div>
-        <div className={styles.pickSubmit}><small>{selection.filter(Boolean).length} / 3 {t("社を選択", "selected")}</small><button disabled={busy || !selection[0] || !selection[1]} onClick={() => void compare()}>{busy ? t("精査中…", "Analyzing…") : t("この銘柄を比較する", "Compare these stocks")}</button></div>
+        <div className={styles.pickSubmit}><small>{selection.filter(Boolean).length} / 3 {t("社を選択", "selected")}</small><button disabled={busy || !selection[0] || !selection[1]} onClick={() => void compare()}>{busy ? t("精査中…", "Analyzing…") : t("この銘柄を比較する", "Compare stocks")}</button></div>
       </section>
       <TickerSearch lang={lang} selection={selection} onSelect={selectCompany} />
       </>}
@@ -178,7 +178,7 @@ export default function ComparisonScreen() {
         <StatusOverlay companies={result.companies} lang={lang} now={now}/>
         <section className={styles.explain}><p>{result.trial ? result.trial.description[lang] : assessment.description}</p>{(result.reasons.length > 0 || (!result.trial && assessment.note)) && <details><summary>{t("比較条件・注意点", "Comparison caveats")}</summary><ul>{!result.trial && assessment.note && <li>{assessment.note}</li>}{result.reasons.map(r => <li key={r.en}>{r[lang]}</li>)}</ul></details>}<small>{result.trial && <>{t("保存データ · 自動更新なし", "Saved comparison · not automatically updated")} · </>}{t("比較作成", "Compared at")}: {displayDateTime(result.generatedAt, lang)}</small></section>
         <ScoreOverview companies={result.companies} lang={lang} now={now}/>
-        <h2 className={styles.companiesHeading}>{t("会社ごとの長所と短所", "Strengths and weaknesses by company")}</h2>
+        <h2 className={styles.companiesHeading}>{t("会社ごとの長所と短所", "Pros & cons by company")}</h2>
         <div className={styles.companyCards}>{result.companies.map((c,i)=><CompanyScoreCard colorIndex={i} key={c.ticker} company={c} lang={lang} now={now}/>)}</div>
         </>; })()}
         <DetailPanels lang={lang} method={result.trial ? <div className={styles.scoreMethod}><p>{result.trial.notes[lang]}</p><p>{t("固定した実データを用いる検証です。自動更新・同業順位の採点ではありません。前受金や調整FCFの定義差は長所・短所の根拠に記載しています。", "This sample uses a fixed, reviewed dataset. It doesn't update automatically or rank companies by percentile against peers. The supporting details explain the effects of prepayments and differences in adjusted free cash flow.")}</p>{result.companies[0].referenceEvaluation?.factors.map(f=><p key={f.id}><strong>{comparisonScores(result.companies[0]).find(s=>s.id===f.id)?.label[lang]}</strong>：{f.method[lang]}</p>)}<div>{result.companies.map(c=><section key={c.ticker}><h3>{c.name}（{c.ticker}）</h3>{c.referenceEvaluation?.observations?.map(o=><p key={o.en}>{o[lang]}</p>)}</section>)}</div><ul>{result.companies[0].referenceEvaluation?.sources.map(source=><li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>)}</ul></div> : undefined}>
