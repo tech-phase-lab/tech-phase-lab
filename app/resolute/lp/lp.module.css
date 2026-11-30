@@ -180,6 +180,9 @@
 .lockDate { font-size:9.5px; color:var(--sub); margin-top:2px !important; }
 .thermoLab { font-size:11px; letter-spacing:.2em; color:var(--gold); }
 .bookEn { --w:172px; --h:240px; }
+/* English review (Dec 1): the larger English book (344px wide) made the page scroll sideways at 340px; below 400px it uses the
+   Japanese size, which fits. */
+@media (max-width: 400px) { .bookEn { --w:150px; --h:210px; } }
 .bookEn .coverTitle { white-space:normal; text-wrap:balance; font-size:8.5px; }
 .pageEn { display:flex; flex-direction:column; gap:5px; }
 .pageEn .pageTitle { margin-top:10px !important; font-size:8.5px; line-height:1.5; gap:2px; }

@@ -125,7 +125,7 @@ The Japanese version of these Terms is the original, and if the English version 
 
 ## Article 21 (Period of Use and Renewal of Notifications)
 
-1. The next-morning note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
+1. The Follow-up Note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
 2. From the second year, you can keep using the Notification Features by renewing. Renewal costs JPY 5,980 (tax included). If you are a Tech Phase PRO member when you pay the renewal fee, it costs JPY 3,980 (tax included).
 3. At least 30 days before the end of the period, the Operator will notify your registered email address of when to renew and the renewal fee.
 4. At your first purchase, with your consent, the Operator saves the PayPal you paid with and renews the Notification Features automatically every year. The renewal fee is paid on the renewal date with the saved PayPal. If you are a Tech Phase PRO member on the renewal date, the PRO member fee applies.

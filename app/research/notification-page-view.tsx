@@ -152,7 +152,7 @@ export default function NotificationPageView(p: PageViewProps) {
     {resolute && <div className={on ? "" : styles.rowsOff}>
       <p className={styles.section}>RESOLUTE</p>
       <ul className={styles.rows}>
-        {row(icons.anchor, t("RESOLUTE（暴落アラート）", "RESOLUTE (crash alerts)"), t("終値アラートと翌朝のひとこと", "Closing-price alerts and the morning note"), prefs.resolute ?? true, v => p.onPrefs({ resolute: v }))}
+        {row(icons.anchor, t("RESOLUTE（暴落アラート）", "RESOLUTE (crash alerts)"), t("終値アラートと翌朝のひとこと", "Closing-price alerts and the follow-up note"), prefs.resolute ?? true, v => p.onPrefs({ resolute: v }))}
       </ul>
     </div>}
     {pro && <><div className={on ? "" : styles.rowsOff}>
