@@ -161,3 +161,9 @@
 
 /* Desktop (1100px and wider, beside the site sidebar; owner, Nov 29): a readable settings column beside the sidebar instead of the phone column. */
 @media (min-width:1100px){.page{max-width:760px}}
+.page .keepNote{margin:0 0 12px;font-size:13px;line-height:1.8;color:#a9b6c6}
+.page .delList{margin:0 0 14px;padding-left:20px;font-size:13px;line-height:1.9;color:#c9d3df}
+.page .delCheck{display:flex;gap:10px;align-items:flex-start;margin:6px 0 16px;font-size:13.5px;line-height:1.7;color:#e8edf3;cursor:pointer}
+.page .delCheck input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:#e5838c}
+.page .delGo{background:#a8323e;color:#fff}
+.page .delOpen{margin-top:12px;padding:10px 16px;border-radius:12px;border:1px solid #5a2a30;background:none;font:inherit;font-size:13.5px;font-weight:700;color:#e5838c;cursor:pointer}

@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, NameSheet, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, DeleteAccountSheet, NameSheet, startCheckout, type Mode } from "./account-sheets";
 import ProOfferCard from "../pro-offer-card";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { ProFeatures } from "../plan-cards";
@@ -91,7 +91,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const [tick, setTick] = useState(0);
   const [renewal, setRenewal] = useState<AutoRenewal>(null);
   const [renewalBusy, setRenewalBusy] = useState(false);
-  const [sheet, setSheet] = useState<"" | "avatar" | "name">("");
+  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
 
   useEffect(() => {
@@ -349,13 +349,19 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
         {row(I.doc, t("利用規約", "Terms"), { href: "/terms" })}
         {row(I.lock, t("プライバシーポリシー", "Privacy policy"), { href: "/privacy" })}
       </div>
-      {/* Deletion is not available yet (docs/ACCOUNT-API-HANDOFF-2026-10-31.md): no button, no sheet. */}
-      <div className={styles.delBlock}><h2>{t("アカウントの削除", "Delete account")}</h2><p>{t("現在、この画面からは削除できません。お問い合わせください。", "Accounts cannot be deleted from this screen right now. Please contact us.")}</p></div>
+      {/* Self-service deletion (owner, Nov 30): the sheet asks the server what will happen, then confirms. */}
+      <div className={styles.delBlock}><h2>{t("アカウントの削除", "Delete account")}</h2><p>{t("アカウントと会員データを削除します。元に戻せません。", "Delete your account and member data. This cannot be undone.")}</p>
+        <button type="button" className={styles.delOpen} onClick={() => setSheet("delete")}>{t("アカウントを削除する", "Delete account")}</button></div>
     </>}
     <div className={styles.foot}>Tech Phase Research</div>
     </>}
 
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
+    {sheet === "delete" && <DeleteAccountSheet ja={ja} onClose={closePlain} onDeleted={async () => {
+      forgetMemberHint();
+      try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }
+      window.location.assign("/research?account=deleted");
+    }} />}
   </div>;
 }

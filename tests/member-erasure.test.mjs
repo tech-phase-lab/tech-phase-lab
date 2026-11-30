@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { handleClerkWebhook, verifySvix, memberKeys, erasureRefused, erasureEnabled } from '../lib/account/member-erasure.ts';
-import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
+import { HQ_AUDIT_ACCOUNT_ID, OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
 import { runErasureJob, ownerIds, monitorClient } from '../scripts/member-erasure-job.mjs';
 
-const OWNERS = [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID];
+const OWNERS = [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, HQ_AUDIT_ACCOUNT_ID];
 const SECRET = 'whsec_' + Buffer.from('fixture-signing-key-not-a-secret').toString('base64');
 const NOW = Date.parse('2026-11-20T00:00:00Z');
 const ENV = { CLERK_WEBHOOK_SIGNING_SECRET: SECRET, MEMBER_ERASURE_ENABLED: 'true', RESEARCH_MONITOR_URL: 'https://monitor.fixture.test', RESEARCH_MONITOR_TOKEN: 'fixture-token' };
@@ -22,9 +22,9 @@ function monitorFetch(calls, reply = () => Response.json({ ok: true, status: 'er
   return async (url, init) => { calls.push({ url, init }); return reply(url, init); };
 }
 
-test('owner ids in every erasure layer match lib/membership/entitlements.ts', () => {
+test('protected ids (two owners + HQ audit) in every erasure layer match lib/membership/entitlements.ts', () => {
   assert.deepEqual(ownerIds().sort(), [...OWNERS].sort());
-  for (const file of ['db/tech-phase/009_member_erasure.sql', 'db/resolute/026_member_erasure.sql', 'scripts/research/member_data_retention.py'])
+  for (const file of ['db/tech-phase/013_member_erasure_protected.sql', 'db/resolute/033_member_erasure_protected.sql', 'scripts/research/member_data_retention.py'])
     for (const id of OWNERS) assert.ok(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').includes(id), `${file} must refuse ${id}`);
 });
 
@@ -123,8 +123,8 @@ test('monitor client refuses plain http and credentials in the URL', () => {
   assert.throws(() => monitorClient({}), /monitor-unconfigured/);
 });
 
-test('the account deletion button stays disabled (this change adds no self-service delete)', () => {
-  const route = readFileSync(new URL('../app/api/research/account/deletion/route.ts', import.meta.url), 'utf8');
-  assert.ok(route.includes('canDelete:false'));
+test('only the self-service path deletes a Clerk user; the webhook and the erasure module never do', () => {
   assert.equal(/deleteUser|users\.delete/.test(readFileSync(new URL('../lib/account/member-erasure.ts', import.meta.url), 'utf8')), false);
+  assert.equal(/deleteUser|users\.delete/.test(readFileSync(new URL('../app/api/webhooks/clerk/route.ts', import.meta.url), 'utf8')), false);
+  assert.ok(readFileSync(new URL('../lib/account/deletion-runtime.ts', import.meta.url), 'utf8').includes('users.deleteUser(userId)'));
 });

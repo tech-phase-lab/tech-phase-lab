@@ -221,3 +221,29 @@ class TechPhaseLiveBackupTests(unittest.TestCase):
             self.assertEqual(backup.run_job(self.env, job), 1)
         job.assert_called_once_with()
         self.assertEqual([c.args[1] for c in ping.call_args_list], ['start', 'success'])
+
+    def test_inventory_accepts_member_erasures_only_as_a_reviewed_optional_table(self):
+        required = list(backup.TABLES)
+        self.assertEqual(backup.expected_inventory(required), tuple(sorted(required)))
+        with_erasures = sorted(required + ['member_erasures'])
+        self.assertEqual(backup.expected_inventory(with_erasures), tuple(with_erasures))
+        for bad in (required[:-1], sorted(required + ['unreviewed']), required + ['payments'], 'payments', None):
+            self.assertIsNone(backup.expected_inventory(bad))
+
+    def test_verify_ledger_counts_member_erasures_after_migration_009(self):
+        listed = sorted(list(backup.TABLES) + ['member_erasures'])
+        def fake_run(args, env=None):
+            sql = args[-1]
+            if 'json_agg(tablename' in sql:
+                return ('[' + ','.join('"%s"' % t for t in listed) + ']').encode()
+            if sql in {'SELECT count(*) FROM %s.%s' % (backup.SCHEMA, t) for t in listed}:
+                return b'3'
+            return b'0'
+        with patch.object(backup, 'run', side_effect=fake_run):
+            counts = backup.verify_ledger({})
+        self.assertEqual(counts['member_erasures'], 3)
+        self.assertEqual(set(counts), set(listed))
+        listed.append('surprise')
+        with patch.object(backup, 'run', side_effect=fake_run):
+            with self.assertRaisesRegex(RuntimeError, 'unexpected PRO schema inventory'):
+                backup.verify_ledger({})
