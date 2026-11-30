@@ -26,7 +26,7 @@ export default function SampleScreen({sample}:{sample:ComparisonResult}) {
       <StatusOverlay companies={companies} lang={lang} now={now}/>
       <section className={styles.explain}><p>{assessment.description}</p></section>
       <ScoreOverview companies={companies} lang={lang} now={now}/>
-      <h2 className={styles.companiesHeading}>{ja?"会社ごとの長所と短所":"Strengths and weaknesses by company"}</h2>
+      <h2 className={styles.companiesHeading}>{ja?"会社ごとの長所と短所":"Pros & cons by company"}</h2>
       <div className={styles.companyCards}>{companies.map((c,i)=><CompanyScoreCard colorIndex={i} key={c.ticker} company={c} lang={lang} now={now}/>)}</div>
       <DetailPanels lang={lang}>
         {companies.map(c=><section key={c.ticker}><h3>{c.name}（{c.ticker}）</h3><ul>{detailTraits(c,now).map(item=><li key={item.id}><strong data-kind={item.kind}>{item.short[lang]}</strong><p>{item.detail[lang]}</p></li>)}</ul></section>)}

@@ -10,6 +10,12 @@ type Lang = "ja" | "en";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const releasedLabel = (releasedOn: string, lang: Lang) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(releasedOn); return !m ? "" : lang === "ja" ? `${Number(m[2])}/${Number(m[3])}発表` : `Reported ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`; };
 const trim = (value: number, places: number) => { const text = value.toFixed(places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
+/** Enough decimals that a narrow range never reads as one number (review, Dec 1: PLTR's $2,649–2,653M showed as "$2.65–2.65B"). */
+export const rangePlaces = (low: number, high: number, currency: DiveCurrency, places: number, lang: Lang = "en") => {
+  let p = places;
+  while (p < 3 && low !== high && diveScaled(low, currency, lang, p) === diveScaled(high, currency, lang, p)) p += 1;
+  return p;
+};
 const pctText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 const LABELS: Record<DiveSection["key"], Copy> = {
   happened: { ja: "何が起きたか", en: "What happened" }, good: { ja: "いい点", en: "The good" }, watch: { ja: "気をつける点", en: "Watch out" },
@@ -17,7 +23,7 @@ const LABELS: Record<DiveSection["key"], Copy> = {
 };
 const CARD_HEADINGS: Record<"growth" | "change" | "caution" | "next", Copy> = {
   growth: { ja: "01　成長の中身", en: "01  WHAT DROVE GROWTH" }, change: { ja: "02　前回からの変化", en: "02  CHANGE FROM LAST QUARTER" },
-  caution: { ja: "03　注意点", en: "03  POINTS OF CAUTION" }, next: { ja: "04　次に見るポイント", en: "04  WHAT TO WATCH NEXT" },
+  caution: { ja: "03　注意点", en: "03  RISKS TO WATCH" }, next: { ja: "04　次に見るポイント", en: "04  WHAT TO WATCH NEXT" },
 };
 
 function Bar({ label, value, width, tone }: { label: string; value: string; width: number; tone: "blue" | "gold" | "red" }) {
@@ -86,7 +92,8 @@ function Next({ card, numbers, currency, lang }: { card: DiveCard; numbers: Dive
   const cur = numbers.revenue.current;
   const lo = guide ? Math.min(cur, guide.low) * 0.92 : 0, hi = guide ? guide.high * 1.06 : 1;
   // MU's English edges keep one decimal ($60.0); smaller issuers need two ($0.62).
-  const edgePlaces = lang === "ja" || (guide && guide.high < 10_000) || currency === "KRW" ? 2 : 1;
+  // Under $1B in English, three places on the $B axis, so the edges keep the release's millions ($0.525 / $0.535, not $0.53 / $0.54).
+  const edgePlaces = guide && lang === "en" && currency !== "KRW" && guide.high < 1000 ? 3 : guide ? rangePlaces(guide.low, guide.high, currency, lang === "ja" || guide.high < 10_000 || currency === "KRW" ? 2 : 1, lang) : 2;
   const at = (v: number) => `${Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100))}%`;
   return <Shell id="next" heading={CARD_HEADINGS.next} card={card} lang={lang}>
     {guide && <figure className={styles.range}>
@@ -97,8 +104,11 @@ function Next({ card, numbers, currency, lang }: { card: DiveCard; numbers: Dive
         {guide.low === guide.high
           ? <><i className={styles.span} style={{ left: at(guide.low), width: "1.5%" }} /><span className={styles.edge} style={{ left: at(guide.low) }}>{diveScaled(guide.low, currency, lang, edgePlaces)}</span></>
           : <><i className={styles.span} style={{ left: at(guide.low), width: `${(guide.high - guide.low) / (hi - lo) * 100}%` }} />
-            <span className={styles.edge} style={{ left: at(guide.low) }}>{diveScaled(guide.low, currency, lang, edgePlaces)}</span>
-            <span className={styles.edge} style={{ left: at(guide.high) }}>{diveScaled(guide.high, currency, lang, edgePlaces)}</span></>}
+            {/* Ends closer than a label's width share one label (review, Dec 1: PLTR's 2.649 and 2.653 were drawn over each other). */}
+            {(guide.high - guide.low) / (hi - lo) < 0.25
+              ? <span className={styles.edge} style={{ left: at((guide.low + guide.high) / 2) }}>{diveScaled(guide.low, currency, lang, edgePlaces)}–{diveScaled(guide.high, currency, lang, edgePlaces)}</span>
+              : <><span className={styles.edge} style={{ left: at(guide.low) }}>{diveScaled(guide.low, currency, lang, edgePlaces)}</span>
+                <span className={styles.edge} style={{ left: at(guide.high) }}>{diveScaled(guide.high, currency, lang, edgePlaces)}</span></>}</>}
       </div>
     </figure>}
   </Shell>;
@@ -119,6 +129,7 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
   </section>;
 }
 
+const COMPANY_OUTLOOK: Copy = { ja: "会社の予定", en: "Company outlook" };
 const MU_MARGIN: Copy = { ja: "調整後粗利益率", en: "Adj. gross margin" }, MU_EPS: Copy = { ja: "調整後EPS", en: "Adjusted EPS" };
 /** What the dive needs from MU's live snapshot (WatchEarnings) or from a reviewed lib/research/dives/<TICKER>.json. */
 export type DiveLive = { period: string; releasedOn: string; publicAt?: string | null; dive: Dive | null };
@@ -132,20 +143,24 @@ type Props = {
   reviewedOn?: string;
   /** The margin and EPS labels from the file's `basis` (TIFRS, US GAAP, non-GAAP…). MU: 調整後粗利益率 / 調整後EPS. */
   marginLabel?: Copy; epsLabel?: Copy;
+  /** The note under the outlook tile; a figure Tech Phase derived (CRWV's implied quarter) must not be called the company's own. */
+  outlookNote?: Copy;
 };
-export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS }: Props) {
+export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS, outlookNote }: Props) {
   const ja = lang === "ja";
   const dive = live?.dive ?? null, numbers = dive?.numbers ?? null, summary = dive?.summary ?? null;
   const period = /^FQ([1-4]) (20\d{2})$/.exec(live?.period ?? "");
   const lastQuarter = periodQuarter ?? (period ? Number(period[1]) : 4);
   const perShare = (value: number) => divePerShare(value, currency, lang);
-  /** "600〜630" (億ドル) / "$60–63B"; under $10B two places ("$0.62–0.65B"). From $10B up, whole billions only when both ends are whole
-   * billions: AMD's $13.6–14.4B read "$14–14B" (Dec 1 English review), so a range with tenths keeps one place ("$13.6–14.4B"). */
+  /** "600〜630" (億ドル) / "$60–63B"; under $10B two places ("$2.65–2.75B"), three when two would make both ends the same ("$2.649–2.653B");
+   * under $1B in millions, as the release gives it ("$525–535M", review Dec 1: "$0.53–0.54B" read as a different range). */
   const range = (low: number, high: number) => {
     if (low === high) return ja ? diveScaled(low, currency, lang) : diveMoney(low, currency, lang);
     if (ja) return `${diveScaled(low, currency, lang)}〜${diveScaled(high, currency, lang)}`;
+    if (currency !== "KRW" && high < 1000 && low >= 0) return `${diveUnit(currency, lang).slice(0, -1)}${trim(low, 1)}–${trim(high, 1)}M`;
+    // From $10B up, whole billions only when both ends are whole billions (Dec 1 English review: AMD "$13.6–14.4B", and "$13.5–15.0B", not "$14–15B").
     const whole = (value: number) => Number(diveScaled(value, currency, lang, 0).replace(/,/g, "")) === Number(diveScaled(value, currency, lang, 2).replace(/,/g, ""));
-    const places = high >= 10_000 && currency !== "KRW" ? (whole(low) && whole(high) ? 0 : 1) : 2, unit = diveUnit(currency, lang);
+    const places = rangePlaces(low, high, currency, high >= 10_000 && currency !== "KRW" ? (whole(low) && whole(high) ? 0 : 1) : 2), unit = diveUnit(currency, lang);
     return `${unit.slice(0, -1)}${diveScaled(low, currency, lang, places)}–${diveScaled(high, currency, lang, places)}${unit.slice(-1)}`;
   };
   const header = <header className={styles.top}>
@@ -162,7 +177,7 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     ...(numbers.adjustedEPS != null ? [{ label: epsLabel[lang], value: ja ? perShare(numbers.adjustedEPS).replace(/[^\d.,−]+$/, "") : perShare(numbers.adjustedEPS), unit: ja ? perShare(numbers.adjustedEPS).replace(/^[−\d.,]+/, "") : "",
       note: numbers.epsEstimate ? (ja ? `予想比 ${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)}` : `${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)} vs. est.`) : "", tone: "up" }] : []),
     ...(numbers.guidance ? [{ label: ja ? "次期の見通し" : "Next quarter", value: range(numbers.guidance.low, numbers.guidance.high),
-      unit: ja ? `${diveUnit(currency, lang)}(売上)` : "", note: ja ? "会社の予定" : "Company outlook" }] : []),
+      unit: ja ? `${diveUnit(currency, lang)}(売上)` : "", note: (outlookNote ?? COMPANY_OUTLOOK)[lang] }] : []),
   ];
   return <section className={styles.dive}>
     {header}

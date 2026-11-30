@@ -170,10 +170,14 @@ test("22 tracked stocks: only NVDA and AMD are buttons; 「一覧 ▾」 opens t
     assert.ok(Number(quote.dataset.price) > 0 && Number(monitor.dataset.items) >= 3);
     assert.ok(quote.compareDocumentPosition(container.querySelector("[data-dive]")) & 4, "above the deep dive");
     assert.match(container.textContent, /PROなら22銘柄すべて見られます/);
-    assert.equal(container.querySelector("ul"), null, "closed at first");
+    assert.equal(container.querySelector("ul[id]"), null, "closed at first");
+    // Computers (owner pack pro-samples-pc2-1201): the same 20 on one line, plain text; CSS shows it only from 1024px.
+    const line = container.querySelector("ul[data-pc-only]");
+    assert.equal([...line.querySelectorAll("li")].map(li => li.textContent).join(" "), "MU SKHY SNDK NBIS AVGO ARM TSM ASML MRVL ANET CRDO CRWV VRT GEV PLTR MSFT BE GOOGL LITE ALAB");
+    assert.equal(line.querySelectorAll("button, a, [role=button], [tabindex]").length, 0);
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     await act(async () => toggle.click());
-    const list = container.querySelector("ul");
+    const list = container.querySelector("ul[id]");
     const tickers = [...list.querySelectorAll("li")].map(li => li.textContent);
     assert.deepEqual(tickers, ["MU", "SKHY", "SNDK", "NBIS", "AVGO", "ARM", "TSM", "ASML", "MRVL", "ANET", "CRDO", "CRWV", "VRT", "GEV", "PLTR", "MSFT", "BE", "GOOGL", "LITE", "ALAB"]);
     assert.equal(list.querySelectorAll("button, a, [role=button], [tabindex]").length, 0, "the 20 cannot be tapped");
@@ -181,7 +185,7 @@ test("22 tracked stocks: only NVDA and AMD are buttons; 「一覧 ▾」 opens t
     assert.equal(toggle.getAttribute("aria-expanded"), "true");
     assert.equal(toggle.getAttribute("aria-controls"), list.id);
     await act(async () => toggle.click());
-    assert.equal(container.querySelector("ul"), null);
+    assert.equal(container.querySelector("ul[id]"), null);
     assert.equal(toggle.textContent, "一覧 ▾");
   } finally { await done(); }
   const css = read(`${SAMPLES}samples.module.css`);
@@ -204,6 +208,7 @@ const Screen = load("../app/research/pro-experience/screen.tsx", {
   "./feature-icons": { default: () => null },
   "./pro-tag": { default: () => h("span", null, "PRO") },
   "./join-panel": { JoinPanel: () => null, JoinButton: () => null },
+  "./phone-alerts-side": { default: () => null },
 });
 
 test("back link: 「‹ PRO機能体験に戻る」 to the prefetched list; a second tap before the list opens is refused; vibrate only where it exists", async () => {

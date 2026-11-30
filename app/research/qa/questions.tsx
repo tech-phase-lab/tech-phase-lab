@@ -102,7 +102,7 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
       setPages(1); reload(); setBody(""); setOpen(false); setRequestId(nextId());
       setMessage(ja ? "投稿しました。" : "Posted.");
     } catch (error) {
-      setMessage(error instanceof Error && error.message === "question-daily-limit" ? (ja ? "今日の投稿は、上限に達しました。" : "You have reached today’s limit.") : ja ? "送信を完了できませんでした。入力は残っています。通信を確認して、もう一度お試しください。" : "Submission did not complete. Your text is still here; check the connection and try again.");
+      setMessage(error instanceof Error && error.message === "question-daily-limit" ? (ja ? "今日の投稿は、上限に達しました。" : "You’ve reached today’s limit.") : ja ? "送信を完了できませんでした。入力は残っています。通信を確認して、もう一度お試しください。" : "Your question didn’t go through. Your draft is still here. Check your connection and try again.");
     } finally { setBusy(false); }
   }
 
@@ -120,7 +120,7 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
     ...(!ownerMode && ja ? ["消しても、その日の残り件数は戻りません。"] : []),
   ];
   return <ResearchToolShell desk lang={lang} setLang={setLang} title={ja ? "リゼルに聞く" : "Ask Rizel"} description={description}>
-    {(state === "signed-out" || state === "pro-required") && <section className={styles.askNotice}><h2>{ja ? "質問の投稿・閲覧はPRO会員限定です。" : "Posting and reading questions is for PRO members."}</h2><Link href="/research/account">{ja ? "ログイン・会員情報" : "Sign in or view plans"}</Link></section>}
+    {(state === "signed-out" || state === "pro-required") && <section className={styles.askNotice}><h2>{ja ? "質問の投稿・閲覧はPRO会員限定です。" : "Join PRO to read and ask questions."}</h2><Link href="/research/account">{ja ? "ログイン・会員情報" : "Sign in or view plans"}</Link></section>}
     {state === "error" && <p role="status">{ja ? "質問機能に接続できませんでした。時間をおいて再読み込みしてください。" : "We couldn't load the questions. Please try again later."}</p>}
     {(state === "ready" || state === "loading") && <>
       {(open

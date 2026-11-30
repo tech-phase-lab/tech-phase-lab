@@ -45,7 +45,7 @@ test('相場の温度計: the phone glows the selected index\'s position; PC sho
       assert.equal((html.match(/data-now="true"/g) || []).length, 1);
       assert.match(html, new RegExp(`data-now="true" aria-label="${locale === 'ja' ? '上向き × 熱い' : 'Rising × Hot'} · ${now}"`));
       // Mobile 11 order: meter, TP恐怖指数, 4つの位置, then the two disclosures.
-      const order = [locale === 'ja' ? '>TP恐怖指数</h2>' : '>TP Fear Index</h2>', 'id="market-positions-heading"', locale === 'ja' ? '計算方法の概要' : 'How it is calculated', locale === 'ja' ? '>くわしく<' : '>Details<'].map(x => html.indexOf(x));
+      const order = [locale === 'ja' ? '>TP恐怖指数</h2>' : '>TP Fear Index</h2>', 'id="market-positions-heading"', locale === 'ja' ? '計算方法の概要' : 'How it’s calculated', locale === 'ja' ? '>くわしく<' : '>Details<'].map(x => html.indexOf(x));
       assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), order.join());
       assert.ok(html.includes(locale === 'ja' ? 'トレンドと相場の温度の組み合わせです。いまの位置が光ります。' : 'How the trend and the market temperature combine. The current position glows.'));
       assert.ok(html.includes(`>${now}</span>`));
@@ -64,7 +64,7 @@ test('相場の温度計: the phone glows the selected index\'s position; PC sho
       assert.equal((html.match(/data-now="true"/g) || []).length, 1);
       assert.match(html, new RegExp(`data-now="true" aria-current="true"><h3>${locale === 'ja' ? '上向き × 熱い' : 'Rising × Hot'}<span[^>]*>${now}</span></h3>`));
       for (const detail of locale === 'ja' ? ['上昇が続いていますが、相場の価格は最近の水準より低い状態です。', '下落が続いていますが、相場の価格は最近の水準より高い状態です。'] : ['The market is trending upward, but prices are below recent levels.']) assert.ok(html.includes(detail), detail);
-      assert.ok(html.includes(locale === 'ja' ? '計算方法の概要' : 'How it is calculated'));
+      assert.ok(html.includes(locale === 'ja' ? '計算方法の概要' : 'How it’s calculated'));
       assert.doesNotMatch(html, /市場の警戒度|Market caution|過去10年内の位置|…/);
       // No reading: no cell glows.
       state.values = [];
@@ -85,7 +85,7 @@ test('翌朝のひとこと: PC side by side with save beside ⑤; phone GOOD MO
   assert.match(screen, /<ToolShell identityReady=\{identityReady\} pc>/);
   const block = screen.slice(screen.indexOf(' if(isMorning) {'), screen.indexOf('// ③ 終値アラート (PC and phone).'));
   assert.ok(block.length > 100);
-  for (const words of ['受け取り方', '翌朝のひとことを', '届く時間', '届け先', '届く通知の例', 'GOOD MORNING', 'この通知は、昨日のお知らせについて1回だけ届きます。']) assert.ok(block.includes(words), words);
+  for (const words of ['受け取り方', '翌朝のひとことを', '届く時間', '届け先', '届く通知の例', '{noteKicker}', 'この通知は、昨日のお知らせについて1回だけ届きます。']) assert.ok(block.includes(words), words);
   // PC: 受け取り方 left, GOOD MORNING right. Phone (mobile 10): GOOD MORNING first, 受け取り方 below.
   assert.match(block, /desktop\?<div className=\{pc\.morningPair\}>\{howYouGetIt\}\{goodMorning\}<\/div>:<>\{goodMorning\}\{howYouGetIt\}<\/>/);
   assert.match(block, /<FlowNavigation step=\{4\} locale=\{locale\} wide extra=\{saveButton\(/);

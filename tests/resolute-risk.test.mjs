@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {bandStars,indexStars,stockStars,marketStars,measureDay,fearChangeOf,readingStars,riskAction,parseRiskFeed,latestRiskDate,formatReading,shockTable,SUMMARY_QUESTION,starCriteria,starSummary,STAR_INFO_LABEL,noStarsLabel} from '../lib/resolute/risk.ts';
+import {bandStars,indexStars,stockStars,marketStars,measureDay,fearChangeOf,readingStars,riskAction,parseRiskFeed,latestRiskDate,formatReading,shockTable,SUMMARY_QUESTION,starCriteria,starSummary,STAR_RANGE_EXAMPLES,STAR_INFO_LABEL,noStarsLabel} from '../lib/resolute/risk.ts';
 import {candidatesFromFeed,validateGeneration,collect,publish,isInDailyWindow} from '../services/resolute-api/risk-job.mjs';
 import {saveRiskDay} from '../services/resolute-api/rizel-daily-review.mjs';
 import {RISK_POLICY} from '../lib/resolute/risk-policy.ts';
+import {SHOCK_RUBRIC} from '../lib/resolute/shock-rubric.ts';
 import {riskRequest,publicRiskFeed,hash} from '../services/resolute-api/risk-store.mjs';
 import {OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 const now=new Date('2026-10-12T23:00:00Z');
@@ -43,15 +44,21 @@ test('Shock Gauge stars come from the owner\'s table only (Nov 26): the larger o
 test('the published criteria text is plain, generated from the levels, in both languages, and shown on the Shock Gauge page',()=>{
  // Owner, Nov 26 spec §1: the 「i」 text describes the table plainly, in the owner's words.
  assert.equal(starCriteria('ja'),['★のつけ方',
-  '・TP大型株100とTP半導体40のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決めます。2つの指標のうち★が多いほうがその日の★です。',
+  '・ニュースの種類ごとの★の範囲（例）：戦争・軍事衝突 ★4〜5、新しい関税・輸出規制 ★3〜5、中央銀行の金融政策 ★3〜5、1社の決算 ★1〜3、アナリストの見方・製品のニュース ★1〜2。',
+  '・その範囲の中で、測った動きの★に合わせます。TP大型株100とTP半導体40のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。',
   '・TP大型株100：★1 1%未満、★2 1〜2%、★3 2〜3.5%、★4 3.5〜5%、★5 5%以上',
   '・TP半導体40：★1 1.6%未満、★2 1.6〜3.2%、★3 3.2〜5.6%、★4 5.6〜8%、★5 8%以上',
-  '・1社だけのニュースは、その会社の株価の動きで決めます：★1 2%未満、★2 2〜4%、★3 4〜7%、★4 7〜10%、★5 10%以上',
+  '・1社だけのニュースは、その会社の株価と、その業種の指標のうち★が多いほうで決めます。株価：★1 2%未満、★2 2〜4%、★3 4〜7%、★4 7〜10%、★5 10%以上',
   '・恐怖指数が前の日より20%以上上がった日は、★を1つ足します。★5が上限です。',
-  '・ニュースが出る前に起きた動きは数えません。見出しと逆の向きに動いたニュースは載せません。',
-  '・どのニュースを載せるかは、毎朝AIが市場のまとめ記事とニュースを読み、市場を動かしたものを3つまで選びます。市場全体のニュースを優先します。★の数はAIでは変えません。'].join('\n'));
- assert.match(starCriteria('en'),/^How stars are set\n- For each of TP Large Cap 100 and TP Semiconductor 40, we take the larger of the close move and the largest move during trading/);
- assert.ok(starSummary('ja').includes('終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。恐怖指数が20%以上上がった日は★を1つ足します。'));
+  '・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。',
+  '・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。'].join('\n'));
+ // English review (Dec 1): the published ★ is the morning pick's (owner or suggested), within the news type's range; the table is one session.
+ assert.match(starCriteria('en'),/^How stars are set\n- Each kind of news has a range of stars, for example: war or military conflict ★4–5,/);
+ assert.match(starCriteria('en'),/the change at the close and the largest intraday move/);
+ assert.match(starCriteria('en'),/its industry index/);
+ assert.ok(starSummary('ja').includes('表の数字は、ニュースのあとの米国の取引日1日分の動きです。見出しの数字とは、期間が違うことがあります。'));
+ assert.ok(starSummary('en').includes('The table shows one U.S. trading day after the news, so a figure in a headline may cover a different period.'));
+ for(const x of STAR_RANGE_EXAMPLES){const r=SHOCK_RUBRIC.find(y=>y.key===x.key);assert.ok(r,x.key);assert.deepEqual([x.min,x.max],[r.min,r.max],x.key);}
  const screen=readFileSync(new URL('../app/resolute/news/screen.tsx',import.meta.url),'utf8'),gauge=readFileSync(new URL('../app/resolute/features/shock-gauge.tsx',import.meta.url),'utf8');
  assert.ok(screen.includes("<span className={s.k}>{en?'Shock':'衝撃度'}<StarInfo locale={locale}/></span>"));
  assert.ok(!/starCriteria|starSummary/.test(screen),'nothing else on the page');

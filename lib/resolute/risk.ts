@@ -117,33 +117,44 @@ export const byStars=<T extends {stars:number|null}>(list:readonly T[])=>[...lis
 /** Shown to members (owner, Nov 26): only measured stories with stars. Waiting stories, single-stock news without a measured stock
  * and moves against the headline are not shown; fewer than three is fine, none is the quiet day. */
 export const isShownStory=(a:{stars:number|null;market:RiskMarket;pick?:RiskPick})=>a.stars!==null&&(a.market.reading!==null||!!a.pick);
-/** The short, plain explanation behind the small 「i」 next to the stars (owner, Nov 25), above the exact levels (starCriteria). */
-export function starSummary(locale:'ja'|'en'){const {nas100,sox}=RISK_POLICY.indices;return locale==='ja'
- ?`★は、ニュースのあとの${nas100.ja}と${sox.ja}の動きで決めます。終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。恐怖指数が20%以上上がった日は★を1つ足します。どのニュースを載せるかは、毎朝AIが市場のまとめ記事とニュースを読んで選びます。`
- :`Stars come from how ${nas100.en} and ${sox.en} moved after the news: the larger of the close move and the largest move during trading, taking whichever index gives more stars. On a day the fear index rose 20% or more, one star is added. Each morning AI reads market wrap-ups and the news to choose which stories to show.`;}
+/** The short, plain explanation behind the small 「i」 next to the stars (owner, Nov 25), above the exact levels (starCriteria).
+ * English review (Dec 1): since the owner pick (Nov 27) every published story keeps the ★ chosen in the morning pick (the owner's,
+ * or the suggested ★ when there is no answer: shock-rubric.ts, the type's range and the measured move), and its table is the move
+ * on one session after the news (services/resolute-api/shock-candidates.mjs). The text said the ★ came from the index moves alone
+ * and did not say what period the table covers, so a headline's "−34%" next to a "−5.6%" row looked like an error. */
+export function starSummary(locale:'ja'|'en'){return locale==='ja'
+ ?'★は、毎朝ニュースを選ぶときに決めます。ニュースの種類ごとに★の範囲があり、その中で、ニュースのあとに測った指標や株価の動きが大きいほど★を高くします。RIZELが確定し、回答がない日はAIの提案のまま載せます。表の数字は、ニュースのあとの米国の取引日1日分の動きです。見出しの数字とは、期間が違うことがあります。'
+ :'Stars are set each morning when the stories are picked. Each kind of news has a range of stars, and within it the stars go higher the more the indexes or the stock moved after the news. RIZEL confirms them; on a day without an answer, the AI’s suggestion is used. The table shows one U.S. trading day after the news, so a figure in a headline may cover a different period.';}
 /** The accessible name of the small 「i」 that opens the criteria. */
 export const STAR_INFO_LABEL={ja:'★のつけ方',en:'How stars are set'} as const;
 /** The star criteria as published in the app, in plain words, generated from the levels so the text always matches the rule. */
 const pct=(n:number)=>`${n}%`;
 const rowJa=(b:readonly number[])=>`★1 ${pct(b[0])}未満、★2 ${b[0]}〜${pct(b[1])}、★3 ${b[1]}〜${pct(b[2])}、★4 ${b[2]}〜${pct(b[3])}、★5 ${pct(b[3])}以上`;
 const rowEn=(b:readonly number[])=>`★1 under ${pct(b[0])}, ★2 ${b[0]}–${pct(b[1])}, ★3 ${b[1]}–${pct(b[2])}, ★4 ${b[2]}–${pct(b[3])}, ★5 ${pct(b[3])} or more`;
+/** A few kinds of news and their ★ ranges, as in SHOCK_RUBRIC (shock-rubric.ts; a test keeps them equal). Not imported from there
+ * because shock-rubric.ts reaches this file through risk-edition.ts and risk-market.ts. */
+export const STAR_RANGE_EXAMPLES=[{key:'war',min:4,max:5,ja:'戦争・軍事衝突',en:'war or military conflict'},{key:'trade',min:3,max:5,ja:'新しい関税・輸出規制',en:'new tariffs or export controls'},
+ {key:'fed',min:3,max:5,ja:'中央銀行の金融政策',en:'a central-bank decision'},{key:'results',min:1,max:3,ja:'1社の決算',en:'one company’s earnings'},{key:'routine',min:1,max:2,ja:'アナリストの見方・製品のニュース',en:'analyst notes or product news'}] as const;
 /** The star criteria as published in the app, generated from the owner's table so the text always matches the rule. */
 export function starCriteria(locale:'ja'|'en'){
  const {bands,fearBump}=RISK_POLICY.stars,{nas100,sox}=RISK_POLICY.indices;
+ const ranges=STAR_RANGE_EXAMPLES.map(x=>locale==='ja'?`${x.ja} ★${x.min}〜${x.max}`:`${x.en} ★${x.min}–${x.max}`).join(locale==='ja'?'、':', ');
  if(locale==='ja')return [`★のつけ方`,
-  `・${nas100.ja}と${sox.ja}のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決めます。2つの指標のうち★が多いほうがその日の★です。`,
+  `・ニュースの種類ごとの★の範囲（例）：${ranges}。`,
+  `・その範囲の中で、測った動きの★に合わせます。${nas100.ja}と${sox.ja}のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。`,
   `・${nas100.ja}：${rowJa(bands.nas100)}`,`・${sox.ja}：${rowJa(bands.sox)}`,
-  `・1社だけのニュースは、その会社の株価の動きで決めます：${rowJa(bands.stock)}`,
+  `・1社だけのニュースは、その会社の株価と、その業種の指標のうち★が多いほうで決めます。株価：${rowJa(bands.stock)}`,
   `・恐怖指数が前の日より${fearBump}%以上上がった日は、★を1つ足します。★5が上限です。`,
-  `・ニュースが出る前に起きた動きは数えません。見出しと逆の向きに動いたニュースは載せません。`,
-  `・どのニュースを載せるかは、毎朝AIが市場のまとめ記事とニュースを読み、市場を動かしたものを3つまで選びます。市場全体のニュースを優先します。★の数はAIでは変えません。`].join('\n');
+  `・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。`,
+  `・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。`].join('\n');
  return [`How stars are set`,
-  `- For each of ${nas100.en} and ${sox.en}, we take the larger of the close move and the largest move during trading. The day's stars are whichever index gives more.`,
+  `- Each kind of news has a range of stars, for example: ${ranges}.`,
+  `- Within that range, the stars follow the measured move. For each of ${nas100.en} and ${sox.en}, we take the larger of the change at the close and the largest intraday move, and use whichever index gives more stars.`,
   `- ${nas100.en}: ${rowEn(bands.nas100)}`,`- ${sox.en}: ${rowEn(bands.sox)}`,
-  `- News about a single company uses that company's own stock: ${rowEn(bands.stock)}`,
+  `- News about a single company uses whichever gives more stars: the company’s own stock or its industry index. Stock: ${rowEn(bands.stock)}`,
   `- On a day the fear index rose ${fearBump}% or more from the day before, one star is added, up to ★5.`,
-  `- A move that happened before the news is never counted. A story whose market moved against its headline is not shown.`,
-  `- Each morning AI reads market wrap-ups and the news and picks up to three stories that moved the market, market-wide news first. AI never changes the stars.`].join('\n');
+  `- A move that happened before the news is never counted. The table shows one U.S. trading day after the news.`,
+  `- Each morning AI reads market wrap-ups and the news and suggests up to three stories and their stars, market-wide news first. RIZEL confirms them; on a day without an answer, the AI’s suggestions are published.`].join('\n');
 }
 /** What is shown in place of stars: single-company news, or still waiting for the first close. Null when there are stars. */
 export function noStarsLabel(article:{stars:number|null;market:RiskMarket},locale:'ja'|'en'){if(article.stars!==null)return null;const m=article.market;

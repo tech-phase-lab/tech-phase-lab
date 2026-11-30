@@ -55,7 +55,7 @@ test("2: the gauge's one-line note (JA/EN) and the collapsible method outline si
   assert.equal(THERMOMETER_NOTE.en, "Based on the size of past price moves. It doesn't show whether stocks are cheap or expensive, or when to buy or sell.");
   const screen = read("../app/resolute/thermometer/screen.tsx");
   assert.match(screen, /<p className=\{styles\.disclaimer\}>\{THERMOMETER_NOTE\[locale\]\}<\/p>\n    <\/section>/);
-  assert.match(screen, /<details[^>]*><summary>\{t\("計算方法の概要", "How it is calculated"\)\}<\/summary>/);
+  assert.match(screen, /<details[^>]*><summary>\{t\("計算方法の概要", "How it’s calculated"\)\}<\/summary>/);
   assert.match(read("../app/resolute/home/market-chart-card.tsx"), /\{THERMOMETER_NOTE\[locale\]\}/);
   const method = THERMOMETER_METHOD.map(row => `${row.ja.term}:${row.ja.text}`).join("\n");
   // What the code does (thermometer-basket.ts / thermometer-provider.ts): 100 and 40 stocks, equal-weight daily returns chained

@@ -70,8 +70,9 @@ export function fixedTodayPlan(input: TodayInput): TodayPlan {
 
   // Row shape (owner, Nov 26 §3): small label with the line and the stock, two bold lines (what the number is, the distance to the
   // line while it is not reached), the number alone on the right. The stock shown is the one that reached the line, else the closest.
-  const position = (distancePct: number | null) => distancePct === null ? both("基準からの位置", "Position vs. your base")
-    : both(`基準からの位置\n線まであと${num(distancePct)}%`, `Position vs. your base\n${num(distancePct)}% to go`);
+  // English review (Dec 1): the distance is the difference of two percentages of the reference price, so English says points.
+  const position = (distancePct: number | null) => distancePct === null ? both("基準からの位置", "Price vs. your reference")
+    : both(`基準からの位置\n線まであと${num(distancePct)}%`, `Price vs. your reference\n${num(distancePct)} pts to go`);
   const buyStock = buyHit ?? lowest, upStock = upHit ?? highest;
   const checks: Record<"buy" | "up" | "gauge" | "estimate", TodayCheck | null> = {
     buy: buyDropPct === null || !buyStock ? null : {
@@ -93,9 +94,9 @@ export function fixedTodayPlan(input: TodayInput): TodayPlan {
       state: hot ? "reached" : "ok",
     },
     estimate: !estimate ? null : {
-      label: both(`許容できる下落 −${num(estimate.allowedDropPct)}%`, `Loss you can accept −${num(estimate.allowedDropPct)}%`),
-      rule: estimate.remainingPct <= 0 ? both("いまの資産の下落", "Drop in your assets now")
-        : both(`いまの資産の下落\n線まであと${num(estimate.remainingPct)}%`, `Drop in your assets now\n${num(estimate.remainingPct)}% to go`),
+      label: both(`許容できる下落 −${num(estimate.allowedDropPct)}%`, `Loss limit −${num(estimate.allowedDropPct)}%`),
+      rule: estimate.remainingPct <= 0 ? both("いまの投資額の増減", "Change in your investments")
+        : both(`いまの投資額の増減\n線まであと${num(estimate.remainingPct)}%`, `Change in your investments\n${num(estimate.remainingPct)} pts to go`),
       today: both(signed(estimate.estimatedChangePct), signed(estimate.estimatedChangePct)),
       state: estimate.remainingPct <= 0 ? "reached" : "ok",
     },

@@ -45,9 +45,10 @@ const Metrics = ({ item, ja, inline }: { item: ValueItem; ja: boolean; inline?: 
   // English uses the US names (P/E, P/S) and a spaced middle dot; PER / PSR and 「・」 are Japanese usage.
   const dot = ja ? "・" : " · ";
   const multiples = ja ? `PER ${ratio(item.pe)}・PSR ${ratio(item.ps)}` : `P/E ${ratio(item.pe)} · P/S ${ratio(item.ps)}`;
-  const sales = (lead: string) => <span className={styles.keep}>{lead}{ja ? "売上" : "Revenue"} <b className={styles.up}>{growth(item.revenueGrowth)}</b></span>;
+  const sales = (lead: string) => <span className={styles.keep}>{lead}{ja ? "売上" : "Sales"} <b className={styles.up}>{growth(item.revenueGrowth)}</b></span>;
   return inline
-    ? <span className={styles.metrics}><span className={styles.keep}>{multiples}</span>{sales(dot)}</span>
+    // Review, Dec 1 (340px): the two unbreakable halves had no break between them and ran under the score; they may now wrap there.
+    ? <span className={styles.metrics}><span className={styles.keep}>{multiples}</span><wbr />{sales(dot)}</span>
     : <span className={styles.podiumMetrics}><span>{multiples}</span>{sales("")}</span>;
 };
 
@@ -116,7 +117,7 @@ export function TreasureHuntCard({ ja, basis, top, children }: { ja: boolean; ba
 }
 
 export function UniverseSwitch({ universe, onChange, ja }: { universe: ValueUniverse; onChange: (universe: ValueUniverse) => void; ja: boolean }) {
-  return <div className={styles.switch} role="group" aria-label={ja ? "対象" : "Universe"}>
+  return <div className={styles.switch} role="group" aria-label={ja ? "対象" : "Coverage"}>
     {VALUE_UNIVERSES.map(option => <button key={option.id} type="button" aria-pressed={universe === option.id} onClick={() => onChange(option.id)}>{ja ? option.ja : option.en}</button>)}
   </div>;
 }
@@ -160,13 +161,13 @@ export default function TreasureHuntScreen({ initial = null }: { initial?: Value
       {plan === null && <p role="status" className={styles.note}>{t("会員情報を確認中…", "Checking membership…")}</p>}
       {plan === "free" && <div className={styles.lock}>
         <p>{t("トレジャーハントはPRO会員限定です", "Treasure Hunt is available to PRO members")}</p>
-        <Link href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "Learn about Tech Phase PRO")}</Link>
+        <Link href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "Explore Tech Phase PRO")}</Link>
       </div>}
 
       {plan === "pro" && <>
         <UniverseSwitch universe={universe} onChange={setUniverse} ja={ja} />
         {state === "loading" && <p role="status" className={styles.note}>{t("データを読み込み中…", "Loading data…")}</p>}
-        {state === "not-ready" && <p role="status" className={styles.note}>{t("株価と決算のデータを準備中です。準備ができ次第、ここに順位が入ります。", "Price and earnings data is being prepared. The ranking will appear here once it's ready.")}</p>}
+        {state === "not-ready" && <p role="status" className={styles.note}>{t("株価と決算のデータを準備中です。準備ができ次第、ここに順位が入ります。", "Rankings will appear once price and earnings data is ready.")}</p>}
         {(state === "error" || state === "sign-in" || state === "pro-required") && <p role="alert" className={styles.note}>
           {state === "sign-in" ? t("ログインしてください。", "Please sign in.") : state === "pro-required" ? t("PRO会員の期間を確認できませんでした。", "We couldn't confirm your PRO membership.") : t("データを読み込めませんでした。", "Couldn't load the data.")}
           {state === "error" && <button type="button" className={styles.retry} onClick={retry}>{t("再読み込み", "Retry")}</button>}

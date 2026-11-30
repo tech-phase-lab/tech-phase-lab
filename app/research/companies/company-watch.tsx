@@ -18,7 +18,7 @@ type Facts={ticker:string;name:string;quoteTicker:string};
 /** A company page: the reviewed deep dive from lib/research/dives/<TICKER>.json when it exists, else the legacy cards (the fallback). */
 export default function CompanyWatch({companies,watch,dive,live=null,titles,stale=null,ownerNotice=false}:{companies:CompanyOption[];watch:WatchView|null;dive?:CompanyDiveView|null;live?:LiveRelease|null;titles:Copy[];stale?:NewerReport|null;ownerNotice?:boolean}) {
  const [lang,setLang]=useResearchLanguage();
- const facts:Facts=(dive??watch)!;const name=`${facts.name}（${facts.ticker}）`;
+ const facts:Facts=(dive??watch)!;const name=lang==='ja'?`${facts.name}（${facts.ticker}）`:`${facts.name} (${facts.ticker})`;
  return <ResearchToolShell lang={lang} setLang={setLang} title={name} description="" showHeading={false}>
   <CompanySwitcher ticker={facts.ticker} companies={companies} lang={lang} compact/>
   <header className={styles.heading}><h1>{name}</h1></header>
@@ -48,9 +48,10 @@ function DiveEarnings({view,live,stale,ownerNotice,lang}:{view:CompanyDiveView;l
   <section className={styles.numbers} aria-label={ja?'今回の決算':'Quarterly results'}>{top.tiles.map(t=><div key={t.label.en}><span>{t.label[lang]}</span><strong>{t.value[lang]}</strong><small>{t.note[lang]}</small></div>)}</section>
   <EarningsDive lang={lang} name={view.name} ticker={view.ticker} unlocked={!!paid} failed={false} history={paid?.history??[]}
    live={{period:view.period,releasedOn:view.releasedOn,dive:paid?{numbers:paid.numbers,summary:paid.summary,summaryAt:null,failed:false}:null}}
-   currency={view.currency} periodQuarter={view.periodQuarter} reviewedOn={view.reviewedOn} marginLabel={view.labels.margin} epsLabel={view.labels.eps}/>
-  {paid&&view.labels.guidanceNote&&<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）':'How the outlook figures were derived'}：{view.labels.guidanceNote}</p>}
-  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company results materials (${view.reviewedOn})`}。{ja?'数字はすべて会社の公式決算資料から引用し、出典の文言と照合しています。':'Every figure is taken from the company\'s official results materials and checked against the quoted source text.'}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
+   currency={view.currency} periodQuarter={view.periodQuarter} reviewedOn={view.reviewedOn} marginLabel={view.labels.margin} epsLabel={view.labels.eps}
+   outlookNote={/^Implied\b/.test(view.labels.guidanceNote??'')?{ja:'通期予想から算出',en:'Derived from full-year guidance'}:undefined}/>
+  {paid&&view.labels.guidanceNote&&<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）：':'Guidance basis: '}{view.labels.guidanceNote}</p>}
+  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company earnings materials (${view.reviewedOn}).`}{ja?'。数字はすべて会社の公式決算資料から引用し、出典の文言と照合しています。':' Every figure is taken from the company\'s official earnings materials and checked against the quoted source text.'}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
  </>;
 }
 /** The latest results and the earnings deep dive (also shown by the PRO feature tour's fixed sample). */
@@ -63,6 +64,6 @@ export function WatchEarnings({watch,titles,lang,stale=null,ownerNotice=false}:{
   <div className={styles.sectionTitle}><h2>{ja?'決算の深掘り':'Earnings Deep Dive'}</h2><ProTag/></div>
   <div className={styles.grid}>{titles.map((title,i)=>{const card=watch.cards?.[i];return <section className={styles.card} key={title.en}><div className={styles.cardTitle}><span>0{i+1}</span><h3>{title[lang]}</h3></div>{card?<><h4>{card.headline[lang]}</h4><ul>{card.points.map(p=><li key={p.en}>{p[lang]}</li>)}</ul><details><summary>{ja?'詳しい解説':'Details & sources'}</summary><p>{card.detail[lang]}</p>{watch.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{ja?'原典を確認（英語）':'Official source'} </a>)}<small>{ja?'参照：決算発表・数値表・会社見通し':card.sourceSection}</small></details></>:<div className={styles.lock}><span aria-hidden="true">🔒</span><p>{ja?'PROで分析を読む':'Read the full analysis with PRO'}</p></div>}</section>})}</div>
   {!watch.cards&&<p className={styles.upgrade}><Link href="/research/account">{ja?'ログイン・プランを確認':'Sign in / View your plan'} →</Link></p>}
-  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${watch.reviewedOn}）`:`Source: company results materials (${watch.reviewedOn})`}</p>{watch.sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?'B＝10億・M＝100万・T＝1兆':'B = billion · M = million · T = trillion'}</p></details>
+  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${watch.reviewedOn}）`:`Source: company earnings materials (${watch.reviewedOn})`}</p>{watch.sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?'B＝10億・M＝100万・T＝1兆':'B = billion · M = million · T = trillion'}</p></details>
  </>;
 }

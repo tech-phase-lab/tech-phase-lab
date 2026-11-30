@@ -168,10 +168,10 @@ test('check facts: distance to the member\'s own lines from the reference price;
  assert.deepEqual(checks.map(c=>[c.id,c.state]),[['buy:NVDA','reached'],['up:AMD','reached'],['stop-loss','ok'],['up:NVDA','ok'],['buy:AMD','ok'],['tolerance','ok']]);
  // Rows (owner, Nov 26 §3): small label with the line and the stock, two bold lines, the number alone on the right; no 「推定」.
  const row=id=>{const c=checks.find(x=>x.id===id);return [c.label.ja,c.rule.ja,c.today.ja,c.label.en,c.rule.en,c.today.en];};
- assert.deepEqual(row('tolerance'),['許容できる下落 −30%','いまの資産の下落\n線まであと17.7%','−12.3%','Drop you can accept −30%','Drop in your assets now\n17.7% to go','−12.3%']);
- assert.deepEqual(row('buy:AMD'),['買い増しライン −10%　AMD','基準からの位置\n線まであと31%','+21.0%','Buy-more line −10% · AMD','Position vs. your base\n31% to go','+21.0%']);
- assert.deepEqual(row('buy:NVDA'),['買い増しライン −10%　NVDA','基準からの位置','−10.5%','Buy-more line −10% · NVDA','Position vs. your base','−10.5%']);
- assert.deepEqual(row('stop-loss'),['損切りのライン −25%','いまの資産の下落\n線まであと12.7%','−12.3%','Exit line −25%','Drop in your assets now\n12.7% to go','−12.3%']);
+ assert.deepEqual(row('tolerance'),['許容できる下落 −30%','いまの投資額の増減\n線まであと17.7%','−12.3%','Loss limit −30%','Change in your investments\n17.7 pts to go','−12.3%']);
+ assert.deepEqual(row('buy:AMD'),['買い増しライン −10%　AMD','基準からの位置\n線まであと31%','+21.0%','Buy-more line −10% · AMD','Price vs. your reference\n31 pts to go','+21.0%']);
+ assert.deepEqual(row('buy:NVDA'),['買い増しライン −10%　NVDA','基準からの位置','−10.5%','Buy-more line −10% · NVDA','Price vs. your reference','−10.5%']);
+ assert.deepEqual(row('stop-loss'),['損切りのライン −25%','いまの投資額の増減\n線まであと12.7%','−12.3%','Exit line −25%','Change in your investments\n12.7 pts to go','−12.3%']);
  assert.ok(checks.every(c=>!/推定|Est\.|estimate/.test(c.label.ja+c.rule.ja+c.today.ja+c.label.en+c.rule.en+c.today.en)));
  // Direction: the shared rule (the top-rated story's own index move), as the home card computes it.
  assert.equal(marketDirection([article]),'up');assert.equal(marketDirection([]),'flat');

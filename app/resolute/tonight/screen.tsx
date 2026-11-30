@@ -10,7 +10,7 @@ import {browserLandscapeEnvironment,enterLandscape,exitLandscape,LANDSCAPE_VIEW_
 import {thermometerSession} from '@/lib/resolute/thermometer-runtime';
 import {expireThermometerSnapshot,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
 import {dayLabel,periodLabel,periodRange,type BigDrop,type SimilarHistory} from '@/lib/resolute/similar-days';
-import {ANSWER_LABEL,alertLines,fixedTonightQuestions,money,nearestLine,recordView,TONIGHT_INDEX_NAME,tonightFacts,tonightIndex,tonightMove,tonightVideo,
+import {ANSWER_LABEL,alertLines,roughNights,fixedTonightQuestions,money,nearestLine,recordView,TONIGHT_INDEX_NAME,tonightFacts,tonightIndex,tonightMove,tonightVideo,
  type TonightLine,type TonightQuestions,type TonightRecord} from '@/lib/resolute/tonight';
 import {parseTonightResponse,requestTonight} from '@/lib/resolute/tonight-transport';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
@@ -81,28 +81,28 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const videoPanel=<section className={`${s.card} ${s.videoCard}`}>
   <TonightVideo key={video.url} url={video.url!} poster={video.poster} title={video.title} en={en}/>
   <div className={s.picks} role="group" aria-label={t('動画','Videos')}>{TONIGHT_VIDEOS.map((v,i)=><button key={v.id} type="button" className={s.pick} aria-pressed={videoIndex===i} onClick={()=>setChosen(i)}><span>{v[language].title}</span><small>{clock(v[language].seconds)}</small></button>)}</div>
-  <div className={s.pickFoot}>{videoIndex===picked&&move?<p className={s.picked}>{t('今夜はこの1本を選んでいます','We picked this one for tonight')}</p>:<span/>}
+  <div className={s.pickFoot}>{videoIndex===picked&&move?<p className={s.picked}>{t('今夜はこの1本を選んでいます','Tonight’s pick')}</p>:<span/>}
    <div className={s.lang} role="group" aria-label={t('動画の言語','Video language')}>{(['ja','en'] as const).map(l=><button key={l} type="button" className={`${styles.pill} ${s.chip}`} aria-pressed={language===l} onClick={()=>setVideoLanguage(l)}>{l==='ja'?'日本語':'English'}</button>)}</div></div>
  </section>;
 
  const questionPanel=<section className={s.card}>
   <div className={s.eyebrow}>TONIGHT’S QUESTIONS</div><h2>{t('今夜の3つの質問','Three questions for tonight')}</h2>
   {questions?<ol className={s.qs}>{questions.questions.map((q,i)=><li key={i}><span>{q.ask[locale]}</span>{q.note?<small>{q.note[locale]}</small>:null}</li>)}</ol>:<ol className={s.qs} aria-busy="true">{[0,1,2].map(i=><li key={i} className={s.skeleton}/>)}</ol>}
-  <div className={s.qFoot}><button className={`${styles.primary} ${s.primary}`} onClick={()=>setWait(true)}>{t('今夜は決めない','Leave the decision until tomorrow')}</button>
+  <div className={s.qFoot}><button className={`${styles.primary} ${s.primary}`} onClick={()=>setWait(true)}>{t('今夜は決めない','Not deciding tonight')}</button>
    <p aria-live="polite" className={`${s.after} ${wait?s.on:''}`}>{t('決めなくて大丈夫です。','You don’t have to decide now.')}<br/>{t('ルールは、明日も同じです。','Your rules will still be here tomorrow.')}</p></div>
  </section>;
 
  const similarPanel=<section className={s.card}>
   <div className={s.eyebrow}>SIMILAR DAYS</div><h2>{t('今日と似た日','Days like today')}</h2>
   {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
-  <p className={s.small}>{t('これからの値動きを約束するものではありません','This does not promise anything about future prices.')}</p>
+  <p className={s.small}>{t('これからの値動きを約束するものではありません','Past moves don’t guarantee what happens next.')}</p>
  </section>;
 
  const view=record?recordView(record,locale):null;
  const recordPanel=<section className={s.card}>
   <div className={s.eyebrow}>YOUR RECORD</div><h2>{t('これまでのあなた','Your record so far')}</h2>
   {view?<>
-   {view.count>0?<p className={s.count}><b>{view.count}</b><span>{view.ordinal?t('回目の荒れた夜','rough nights, tonight included'):t('回の荒れた夜','rough nights so far')}</span></p>:null}
+   {view.count>0?<p className={s.count}><b>{view.count}</b><span>{view.ordinal?t('回目の荒れた夜',roughNights(view.count,true)):t('回の荒れた夜',roughNights(view.count,false))}</span></p>:null}
    <p className={s.sentence}>{view.sentence}</p>
    {record!.nights.length?<ul className={s.nights}>{record!.nights.map(n=><li key={n.night}><span>{n.night.replaceAll('-','/')}</span><span>{n.stars!==null&&n.stars>=4?t(`★${n.stars}の夜`,`★${n.stars} night`):t('アラートの夜','Alert night')}</span><b data-answer={n.answer??'none'}>{n.answer?ANSWER_LABEL[n.answer][locale]:'—'}</b></li>)}</ul>:null}
   </>:answer.state==='loading'?<div className={s.skeleton} aria-busy="true"/>:null}

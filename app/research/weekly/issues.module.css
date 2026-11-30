@@ -15,7 +15,7 @@
 .hitokoto{padding:22px 20px;border:1px solid #8f7851;border-radius:24px;background:linear-gradient(160deg,#241b0a,#0d1016 75%)}
 .hitokoto small{display:block;margin:0 0 10px;font:13px ui-monospace,monospace;letter-spacing:.06em;color:#d8b36a}
 .hitokoto h2{margin:0 0 12px;font-family:"Noto Serif JP","Hiragino Mincho ProN",serif;font-size:clamp(22px,6vw,30px);line-height:1.5;color:#f4e7c1;overflow-wrap:anywhere}
-.hitokoto p{margin:0;line-height:1.9;color:#cfd3d9;overflow-wrap:anywhere}
+.hitokoto p{margin:0;line-height:1.9;color:#cfd3d9;overflow-wrap:anywhere;white-space:pre-line}
 .part{padding:20px 18px;border:1px solid #4a3d20;border-radius:22px;background:#0b0e14;min-width:0}
 .part h3{display:flex;align-items:baseline;gap:12px;margin:0 0 14px;font-size:19px;line-height:1.5;color:#eef2f6}
 .part h3 span{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a}

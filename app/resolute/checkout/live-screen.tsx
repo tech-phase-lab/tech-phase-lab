@@ -186,7 +186,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
 }
 // The ORDER panel (owner, Nov 25): what the purchase includes, in four lines.
 const FEATURES_JA=["投資ルール診断とマイルール","終値アラート・翌朝のひとこと","相場の温度計・衝撃度チェッカー","リゼルの一言・今夜のひと息"];
-const FEATURES_EN=["Rules quiz and My rulebook","Closing-price alerts · Morning note","Market gauge · Shock Gauge","A word from RIZEL · A moment to breathe"];
+const FEATURES_EN=["Rules quiz and My rulebook","Closing-price alerts · Follow-up note","Market gauge · Shock Gauge","A word from RIZEL · A moment to breathe"];
 // After paying (owner, Nov 25): the next three things to do.
 const NEXT_JA:[string,string][]=[["ルール診断","30問に答える・約5分"],["終値アラート","見る銘柄とラインを決める"],["ルールのお守り","ロック画面の壁紙にする"]];
 const NEXT_EN:[string,string][]=[["Rules quiz","30 questions · about 5 min"],["Closing-price alerts","Choose stocks and set your lines"],["Rules wallpaper","Set it as your lock screen"]];

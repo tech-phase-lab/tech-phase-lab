@@ -290,7 +290,11 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     await click(tabs[1]);
     assert.match(panel(), ja ? /AAPL ?3\/9・新しい枠を発表 ?1,100億ドル/ : /AAPL ?Mar 9 · New authorization ?\$110B/);
     assert.match(panel(), ja ? /NVDA ?10〜12月・買い戻した金額 ?142億ドル/ : /NVDA ?Oct–Dec · Repurchased ?\$14B/);
-    assert.equal(c.querySelectorAll("[class~=goldCard]").length, 2);
+    // Owner pack pro-samples-pc2-1201: no gold frame on 「新しい枠を発表」; every buyback row is the same plain card.
+    assert.equal(c.querySelectorAll("[class~=goldCard]").length, 0);
+    const rowClasses = [...c.querySelectorAll('[role="tabpanel"] [data-pro-only]')].map(el => el.className);
+    assert.ok(rowClasses.length >= 2);
+    assert.equal(new Set(rowClasses).size, 1, "every buyback row has the same look");
     assert.equal(c.querySelector("[class~=sampleNote]").textContent, ja ? "※実際は約150銘柄のデータを見られます" : "*The full version covers about 150 stocks");
     assert.equal(c.querySelectorAll("a[href]").length, 0);
     const before = navigations;
