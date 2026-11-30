@@ -8,6 +8,7 @@ import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
+import { boardCurrencyOk } from "./market-board-currency.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
@@ -62,7 +63,7 @@ export const MARKET_SYMBOLS: Record<string, Market> = {
   "USD/JPY": { variants: [{}] }, "EUR/JPY": { variants: [{}] }, "EUR/USD": { variants: [{}] }, "GBP/USD": { variants: [{}] },
   "BTC/USD": { variants: [{}] }, "ETH/USD": { variants: [{}] }, "SOL/USD": { variants: [{}] }, "XRP/USD": { variants: [{}] },
   "XAU/USD": { variants: [{}] }, "XAG/USD": { variants: [{}] }, "XPT/USD": { variants: [{}] },
-  "XCU/USD": { variants: [{}, { symbol: "COPPER" }], search: "copper" },
+  "XCU/USD": { variants: [{ symbol: "HG1", type: "Commodity" }, {}, { symbol: "COPPER" }], search: "copper" }, // HG1 + type: the provider's "Copper Spot" in USD; HG1 alone is a Frankfurt stock in EUR
 };
 export const isMarketChartSymbol = (symbol: string) => Object.hasOwn(MARKET_SYMBOLS, symbol);
 
@@ -81,6 +82,7 @@ async function resolveFresh(id: string, tier: Tier = "user"): Promise<Board> {
     try {
       const quote = parseQuote(await call("quote", { symbol, ...extra, prepost: "true" }, tier), symbol);
       if (!quote) throw new Error("no quote");
+      if (!boardCurrencyOk(id, quote)) throw new Error(`quote in ${quote.currency}, not the board's currency`);
       resolvedVariant.set(id, variant);
       return { variant, quote };
     } catch (error) { if (isBudgetError(error)) refused = true; tried.push(`${JSON.stringify(variant)}: ${error instanceof Error ? error.message : "failed"}`); return null; }
@@ -103,6 +105,8 @@ const boardSpec = (fast: boolean): ReadSpec => ({ name: "md-board-v1", slotMs: f
 async function boardEntry(id: string, fast: boolean): Promise<Board | null> { return (await boardRead(id, fast))?.value ?? null; }
 async function boardRead(id: string, fast: boolean) {
   const got = await sharedReader.read<Board>(boardSpec(fast), id, () => resolveFresh(id));
+  // A copy stored before the currency check (an INR copper quote) is not shown and its way of asking is not reused.
+  if (got && !boardCurrencyOk(id, got.value.quote)) { if (JSON.stringify(resolvedVariant.get(id)) === JSON.stringify(got.value.variant)) resolvedVariant.delete(id); return null; }
   if (got) resolvedVariant.set(id, got.value.variant);
   return got;
 }
@@ -398,7 +402,7 @@ export function refreshBoardSnapshot(now = Date.now()): Promise<{ spent: number;
       try {
         if (job.kind === "quote") {
           const got = await sharedReader.read<Board>({ ...boardSpec(false), swr: false }, job.id, () => { spent++; return resolveFresh(job.id, "warm"); });
-          if (!got?.fresh) throw new Error("not-read");
+          if (!got?.fresh || !boardCurrencyOk(job.id, got.value.quote)) throw new Error("not-read");
           resolvedVariant.set(job.id, got.value.variant);
           entries[boardJobKey(job)] = { at: got.at, quote: boardQuote(job.id, got.value.quote) };
         } else {
@@ -431,7 +435,7 @@ function shapeBoardSnapshot(snapshot: BoardSnapshot | null): BoardSnapshotView {
   const quotes: Record<string, BoardQuote> = {}, charts: Record<string, { bars: Bar[]; before: Bar[] }> = {};
   let at: number | null = null;
   for (const entry of Object.values(snapshot?.entries ?? {})) {
-    if (entry.quote) quotes[entry.quote.id] = entry.quote;
+    if (entry.quote && boardCurrencyOk(entry.quote.id, entry.quote)) quotes[entry.quote.id] = entry.quote;
     at = at === null ? entry.at : Math.min(at, entry.at);
   }
   for (const [key, entry] of Object.entries(snapshot?.entries ?? {})) {
