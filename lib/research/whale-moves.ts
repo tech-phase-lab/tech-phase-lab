@@ -5,7 +5,7 @@
 export type WhaleTab = "institutions" | "short" | "insiders" | "buybacks";
 /** Tab order (owner, Nov 26): insider trades first because they change every day; 13F institutions last because they only move quarterly. */
 export const WHALE_TABS: readonly { id: WhaleTab; ja: string; en: string }[] = [
-  { id: "insiders", ja: "役員売買", en: "Insider trades" },
+  { id: "insiders", ja: "役員売買", en: "Insiders" }, // Review, Dec 1: "Insider trades" took two lines in a 340px tab
   { id: "buybacks", ja: "自社株買い", en: "Buybacks" },
   { id: "short", ja: "空売り", en: "Short interest" },
   { id: "institutions", ja: "機関", en: "Institutions" },

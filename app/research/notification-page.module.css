@@ -35,13 +35,14 @@ main h1.title { margin:0; font-size:26px; font-weight:700; line-height:1.25; col
 .rows { margin:0; padding:0; list-style:none; transition:opacity .2s; }
 .rowsOff { opacity:.5; }
 .section { margin:22px 0 4px; font-size:12px; letter-spacing:.14em; color:#8a7a52; }
-.row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:0 14px; align-items:center; height:68px; border-bottom:1px solid #1a2330; }
+/* Review, Dec 1 (340px): a description may take a second line instead of being cut with "…"; the row grows from 68px. */
+.row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:0 14px; align-items:center; min-height:68px; padding:10px 0; box-sizing:border-box; border-bottom:1px solid #1a2330; }
 .rowText { min-width:0; }
 .row:last-child { border-bottom:0; }
 .icon { display:grid; place-items:center; width:40px; height:40px; border-radius:13px; border:1px solid #3a3220; background:rgba(217,181,106,.07); color:var(--gold); }
 .icon svg { width:20px; height:20px; }
 .rowTitle { margin:0; font-size:14px; font-weight:700; }
-.rowDesc { margin:3px 0 0; font-size:12px; line-height:1.5; color:#7d8ca0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rowDesc { margin:3px 0 0; font-size:12px; line-height:1.5; color:#7d8ca0; }
 .rowTitleBig { font-size:15px; font-weight:600; text-align:left; }
 .soon { margin-left:8px; padding:1px 7px; border:1px solid #3a4658; border-radius:999px; font-size:10.5px; font-weight:500; color:#8697ab; }
 .link { grid-column:2/-1; justify-self:start; margin-top:8px; padding:0; border:0; background:none; color:var(--gold); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
