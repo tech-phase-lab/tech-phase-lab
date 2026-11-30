@@ -6,7 +6,7 @@ import LandingEn from "../landing-en";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
  title: "RESOLUTE | When markets crash, when markets soar, stick to your rules",
- description: "A kit that keeps your rules on your phone, ready for the days the market goes wild.",
+ description: "Keep your investing rules on your phone for days when the market gets wild.",
  robots: { index: false, follow: false },
 };
 export default function Page() { return <LandingEn />; }

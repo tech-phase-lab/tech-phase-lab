@@ -42,7 +42,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
     <div className={s.mark}><Anchor className={s.anchor} /><span className={s.wordmark}>RESOLUTE</span></div>
     <p className={s.kana}>BY RIZEL</p>
     <h1 className={s.catch}>When markets crash,{" "}<br /><span className={s.catchSecond}>when markets soar,</span><br /><em>stick to your rules.</em></h1>
-    <p className={s.lead}>A kit that keeps your rules on your phone, ready for the days the market goes wild.</p>
+    <p className={s.lead}>Keep your investing rules on your phone for days when the market gets wild.</p>
     <div className={s.phone} aria-hidden="true"><div className={s.screen}>
      <p className={s.miniBrand}>RESOLUTE</p>
      <div className={s.miniCard}><span className={s.miniHead}><span className={s.miniLab}>Shock Gauge</span><span className={s.miniAll}>All →</span></span><p>US widens curbs on AI chip exports to China</p>{stars(4)}</div>
@@ -57,7 +57,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
    <section className={`${s.sec} ${s.nights}`} id="nights">
     <p className={s.eyebrow}>TWO NIGHTS</p>
     <h2 className={s.h2}>Two kinds of nights{" "}<br />can cloud your judgment.</h2>
-    <article className={`${s.night} ${s.crash}`}><p className={s.tag}>CRASH</p><h3>When markets crash</h3><p>Your portfolio is in the red, and you can&apos;t sleep. Every scroll through social media makes the fear louder. Before you know it, it&apos;s morning and you&apos;re still deciding whether to sell.</p></article>
+    <article className={`${s.night} ${s.crash}`}><p className={s.tag}>CRASH</p><h3>When markets crash</h3><p>Your portfolio is in the red, and you can&apos;t sleep. The more you scroll, the more worried you feel. Before you know it, it&apos;s morning and you&apos;re still deciding whether to sell.</p></article>
     <article className={`${s.night} ${s.surge}`}><p className={s.tag}>SURGE</p><h3>When markets soar</h3><p>A stock keeps climbing and you wish you&apos;d bought more. You feel like buying more just because the price keeps rising. The limit you set quietly slips your mind.</p></article>
     <p className={s.closing}>On either night,{" "}<br />what throws you off<br /><em>is how you feel in the moment.</em></p>
    </section>
@@ -70,8 +70,8 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
     <p className={s.pull}>When markets crash,<br />let your rules guide you.</p>
     <ol className={s.steps}>
      <li><span>01</span><b>Decide</b><p>Define your rules with a 30-question quiz</p></li>
-     <li><span>02</span><b>Carry</b><p>Keep your rules close with a wallpaper and a personal rulebook</p></li>
-     <li><span>03</span><b>Alert</b><p>Phone notifications based on your price levels and closing prices</p></li>
+     <li><span>02</span><b>Carry</b><p>Keep your rules on your lock screen and in your rulebook</p></li>
+     <li><span>03</span><b>Alert</b><p>Get an alert when a stock closes at or beyond a level you set</p></li>
      <li><span>04</span><b>Return</b><p>Return to your rules through market ups and downs</p></li>
     </ol>
    </section>
@@ -105,7 +105,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
       <div className={s.bookCard}>
        <Book locale="en" />
        <p className={s.bookNote}>Your quiz answers become a book of your own</p>
-       <Feature title="Your Rulebook" text="Every rule from your quiz, gathered in one book. Reread it on the days you waver." />
+       <Feature title="Your Rulebook" text="Every rule from your quiz, gathered in one book. Open it when you’re second-guessing yourself." />
       </div>
      </div>
     </div>
@@ -118,7 +118,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      </div>
      <div className={s.featureGrid}>
      <Feature title="Closing-price Alerts" text="When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day." />
-     <Feature title="Morning Note" text="One short notification the morning after an alert, to read with a rested mind." />
+     <Feature title="Follow-up Note" text="One short note the day after an alert, at your alert time, to read with a rested mind." />
      <Feature title="Market Gauge" text="Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective." />
      </div>
     </div>
