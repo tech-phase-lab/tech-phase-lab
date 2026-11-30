@@ -12,6 +12,7 @@ import { CompanyIntroductionPanel } from "../stocks/company-introduction";
 import { CompanyNetworkMap } from "../stocks/chain-map";
 import type { CompanyIntroduction } from "@/lib/research/company-introductions";
 import type { CompanyNetwork } from "@/lib/research/company-network";
+import { isEtf } from "@/lib/research/etf";
 import { compact, nextEarningsText, plain, rangePosition, signedMoney, signedPercent } from "@/lib/research/market-quote";
 import { drawnSeries, isIntradayPeriod, periodInterval } from "@/lib/research/market-board-periods";
 import { marketPhase } from "@/lib/research/us-market-session";
@@ -151,12 +152,14 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   const intraday = shownRange !== "ytd" && isIntradayPeriod(shownRange);
   // Owner, Nov 27: when the map is part of the company introduction, no separate 「連関マップ」 heading or pointer sentence.
   const mapInCompany = !!(profile?.network && profile.introduction);
+  // An ETF (owner, Nov 30): no company profile, relationship map, EPS or 次回決算 — they can never have content for a fund (lib/research/etf.ts).
+  const etf = isEtf(ticker, profile?.name, quote?.name, fixedTitle);
   const periodBases = bases?.ticker === ticker ? bases : null;
   const tag = quote ? { price: quote.price, text: plain(quote.price), tone } : undefined;
   const page = <div className={`${styles.page} ${embedded ? styles.embedded : ""}`}>
       {!embedded && <button type="button" className={styles.back} onClick={() => window.history.length > 1 ? router.back() : router.push(origin.href)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>{origin[lang]}</button>}
-      {!bare && !embedded && <nav className={styles.tabs} aria-label={t("ページ内の移動", "On this page")}>
+      {!bare && !embedded && !etf && <nav className={styles.tabs} aria-label={t("ページ内の移動", "On this page")}>
         {([["price", "株価", "Price"], ["company", "企業情報", "Company"], ["map", "連関マップ", "Relationship map"]] as const).filter(([id]) => id !== "map" || !mapInCompany).map(([id, a, b]) =>
           <a key={id} href={`#${id}`} aria-current={tab === id} onClick={() => setTab(id)}>{t(a, b)}</a>)}
       </nav>}
@@ -190,14 +193,14 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
           {!bare && <>
             <div className={styles.row} style={{ borderTop: "1px solid rgba(217,180,106,.14)" }}><dt>{t("出来高", "Volume")}</dt><dd>{quote.volume ? compact(quote.volume) : "—"}</dd></div>
             <div className={styles.row}><dt>{t("時価総額", "Market cap")}</dt><dd>{facts?.marketCap ? compact(facts.marketCap) : "—"}</dd></div>
-            <div className={styles.row}><dt>EPS</dt><dd>{facts?.eps == null ? "—" : facts.eps < 0 ? `−${plain(Math.abs(facts.eps))}` : plain(facts.eps)}</dd></div>
+            {!etf && <div className={styles.row}><dt>EPS</dt><dd>{facts?.eps == null ? "—" : facts.eps < 0 ? `−${plain(Math.abs(facts.eps))}` : plain(facts.eps)}</dd></div>}
             <div className={`${styles.row} ${styles.pcOnly}`}><dt>{t("配当利回り", "Div. yield")}</dt><dd>{facts?.dividendYield == null ? "—" : `${facts.dividendYield.toFixed(2)}%`}</dd></div>
-            <div className={styles.row}><dt>{t("次回決算", "Next earnings")}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div></>}
+            {!etf && <div className={styles.row}><dt>{t("次回決算", "Next earnings")}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div>}</>}
         </dl>}
         <p className={`${styles.credit} ${styles.pcOnly}`}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
       </div>
       </section>
-      {!bare && !embedded && <>
+      {!bare && !embedded && !etf && <>
         <section id="company" className={styles.section}>
           <h2>{t("企業情報", "Company")}</h2>
           {profile === null ? <p className={styles.error} style={{ padding: 0 }} role="status">{t("読み込み中…", "Loading…")}</p> : profile.introduction ? <CompanyIntroductionPanel introduction={profile.introduction} network={profile.network} lang={lang} /> : <p className={styles.error} style={{ padding: 0 }}>{t("この銘柄の企業情報は準備中です。", "Company information is not available yet.")}</p>}

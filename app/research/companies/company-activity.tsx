@@ -31,11 +31,12 @@ type Row = {
 const rowInstant = (row: Pick<Row, "at" | "kind" | "observedAt">) => Date.parse(row.kind === "date" ? firstSeenOnDay(row.at, row.observedAt) ?? `${row.at}T00:00:00Z` : row.at);
 // Japan time in Japanese, U.S. Eastern in English (owner, Nov 17).
 const clock = (at: string, lang: Language) => displayClock(at, lang);
-/** Time column: today shows HH:mm, an earlier day shows its date over the time. A date-only source shows just the date. */
-function timeCell(row: Row, lang: Language) {
+/** Time column: today shows HH:mm, an earlier day shows its date over the time. A date-only source shows just the date.
+ * `now`: "today" is measured from it — the real clock on the live page, the sample's own made-up moment in the PRO feature tour (owner, Nov 30). */
+function timeCell(row: Row, lang: Language, now: number) {
   // A date-only source has no publication time; the time it was found is shown separately and labelled (owner, Oct 14).
   if (row.kind === "date") { const [, month, day] = row.at.split("-"); return <time dateTime={row.at}>{Number(month)}/{Number(day)}{row.observedAt && <span className={styles.found}>{lang === "ja" ? "取得" : "Found"} {clock(row.observedAt, lang)}</span>}</time>; }
-  const today = displayDayKey(row.at, lang) === displayDayKey(Date.now(), lang);
+  const today = displayDayKey(row.at, lang) === displayDayKey(now, lang);
   return <time dateTime={row.at}>{!today && <span>{formatDisplay(row.at, lang, { month: "numeric", day: "numeric" }, "en-GB")}</span>}{clock(row.at, lang)}</time>;
 }
 
@@ -145,7 +146,7 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   const detected = (row: Row, locale: boolean) => row.kind === "observed" ? (locale ? "発表時刻は不明（取得時刻を表示）" : "Publication time unknown (showing when found)")
     : row.observedAt ? `${locale ? "取得" : "Detected"} ${clock(row.observedAt, lang)}` : "";
   const item = (row: Row) => <article key={row.id} className={`${styles.item} ${marked.has(row.id) ? styles.unread : ""}`}>
-    <span className={styles.when}>{timeCell(row, lang)}</span><span className={styles.node} aria-hidden="true"/>
+    <span className={styles.when}>{timeCell(row, lang, sample ? Date.parse(sample.checkedAt) : Date.now())}</span><span className={styles.node} aria-hidden="true"/>
     <div className={styles.entry}>
       <div className={styles.meta}><span className={`${styles.tag} ${styles[row.tag]}`}>{tagText[row.tag]}</span></div>
       {row.wire
