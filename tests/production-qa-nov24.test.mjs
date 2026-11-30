@@ -57,6 +57,6 @@ test("signed-out pages do not call member-only APIs", () => {
     const source = read(path);
     assert.match(source, /const signedIn = useIdentitySignedIn\(\);/, path);
     assert.match(source, /if \(signedIn !== true\) return;/, path);
-    assert.match(source, /\}, \[signedIn\]\);/, path);
+    assert.match(source, /\}, \[signedIn(?:, \w+)*\]\);/, path); // the deep-analysis panel also re-reads when its kind/ticker change (audit, Nov 30)
   }
 });
