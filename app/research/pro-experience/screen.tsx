@@ -114,7 +114,7 @@ export function ProExperienceDetail({ id }: { id: string }) {
       {/* A feature with a sample shows the sample, never a video: the samples read only saved files (no request for real data). */}
       {sample ? <FeatureSample feature={sample} lang={lang} /> : feature.videoUrl && <FeatureVideo feature={feature} lang={lang} />}
       {/* Owner, Nov 23: a sample needs no one-line summary under it (the tour list already has it). */}
-      {before && !sample && <p className={styles.text}>{before}</p>}
+      {before && !sample && <p className={feature.id === VIDEO_FEATURE ? `${styles.text} ${styles.mobileOnlyText}` : styles.text}>{before}</p>}
       {feature.imageUrl && <figure className={styles.figure}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={feature.imageUrl} alt={ja ? `${feature.name.ja}の画面` : `${feature.name.en || feature.name.ja} screen`} loading="lazy" />

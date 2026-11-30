@@ -95,3 +95,13 @@ test("Whale Tracks buybacks: no gold frame; every row is the same plain card, th
   assert.doesNotMatch(css, /goldCard/);
   assert.match(css, /\.stack \.amount \{ margin:0; font-size:17px; color:var\(--gold\); \}/);
 });
+
+test("phone alerts: the one-line text under the video is hidden on PC (owner 12/01), kept on phones", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const screen = await readFile(new URL("../app/research/pro-experience/screen.tsx", import.meta.url), "utf8");
+  const css = await readFile(new URL("../app/research/pro-experience/styles.module.css", import.meta.url), "utf8");
+  assert.match(screen, /feature\.id === VIDEO_FEATURE \? `\$\{styles\.text\} \$\{styles\.mobileOnlyText\}`/);
+  const pc = css.slice(css.lastIndexOf("@media (min-width:1024px)"));
+  assert.match(pc, /\.mobileOnlyText\{display:none\}/);
+  assert.doesNotMatch(css.slice(0, css.indexOf("@media")), /\.mobileOnlyText/);
+});

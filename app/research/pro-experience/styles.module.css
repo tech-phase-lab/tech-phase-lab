@@ -73,6 +73,7 @@
 @media (min-width:1024px){
   .videoFigure{display:grid;grid-template-columns:min(360px,calc(70svh * 720 / 1566)) 440px;gap:48px;justify-content:center;align-items:start;margin:22px 0 0}
   .videoFigure .media{width:100%;margin:0}
+  .mobileOnlyText{display:none}
   .videoSide{display:flex;flex-direction:column;min-width:0}
   .videoSide .sideTitle{margin:0;font-size:22px;font-weight:700;line-height:1.4;color:#eef0f6}
   .sideLead{margin:8px 0 0;font-size:14px;line-height:1.7;color:#9aa7b7}
