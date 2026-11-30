@@ -11,6 +11,7 @@ import ts from "typescript";
 import * as displayTime from "../lib/research/display-time.ts";
 import * as session from "../lib/research/us-market-session.ts";
 import * as marketQuote from "../lib/research/market-quote.ts";
+import * as etf from "../lib/research/etf.ts";
 import { SAMPLE_CLOSE_DAY, SAMPLE_TIME } from "../lib/research/pro-experience-samples.ts";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true, url: "https://techphase.app/research/pro-experience/watch-22" });
@@ -55,6 +56,7 @@ function quoteCard(minute) {
     "./use-live-quote": { useLiveQuote: () => ({}) },
     "./flash-value": { default: ({ children }) => children },
     "@/lib/research/market-quote": marketQuote,
+    "@/lib/research/etf": etf,
     "../use-research-language": { useResearchLanguage: () => ["ja", () => {}] },
     "./star-button": { default: () => null },
     "@/lib/research/display-time": displayTime,
