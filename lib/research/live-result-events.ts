@@ -3,27 +3,27 @@ import { buildPublicNews } from './public-news-response';
 import type { InitialNewsSnapshot } from './general-news';
 import { parseResultBriefs, resultEvents } from './market-results';
 import { officialResultEvents } from './official-result-events';
+import { readMonitorFeed } from './monitor-read';
+import { memoByInput } from './shared-read';
+
+// One derivation per shared monitor copy (it is never modified here): the home page renders it for every visitor.
+const derive = memoByInput((payload: Record<string, unknown>) => {
+  let issuerEvents: ReturnType<typeof officialResultEvents> = [];
+  let numericalEvents: ReturnType<typeof resultEvents> = [];
+  try { issuerEvents=officialResultEvents(payload.officialResearch); } catch { /* Hold invalid issuer notes only. */ }
+  try { numericalEvents=resultEvents(parseResultBriefs(payload.resultBriefs)); } catch { /* Hold invalid flashes only. */ }
+  let data: InitialNewsSnapshot['data'] | null = null;
+  try { data = buildPublicNews(payload, { allowOriginalPreview: process.env.VERCEL_ENV === "preview" }); } catch { /* Client refresh reports/retries unavailable news. */ }
+  return { events: [...issuerEvents, ...numericalEvents], data };
+});
 
 export async function loadLiveHomeNews() {
   const empty = { events: [] as ReturnType<typeof resultEvents>, news: null as InitialNewsSnapshot | null };
   try {
-    const base=process.env.RESEARCH_MONITOR_URL, token=process.env.RESEARCH_MONITOR_TOKEN;
-    if(!base||!token)return empty;
-    const url=new URL(base);
-    if(url.protocol!=='https:'||url.username||url.password) return empty;
-    url.pathname=url.pathname.replace(/\/$/,'')+'/news';url.search='';url.hash='';
-    if (process.env.VERCEL_ENV === "preview") url.searchParams.set("originalPreview", "1");
-    const response=await fetch(url,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:AbortSignal.timeout(5000)});
-    if(!response.ok)return empty;
-    const text=await response.text();if(new TextEncoder().encode(text).length>500000)return empty;
-    const payload=JSON.parse(text);
-    let issuerEvents: ReturnType<typeof officialResultEvents> = [];
-    let numericalEvents: ReturnType<typeof resultEvents> = [];
-    try { issuerEvents=officialResultEvents(payload.officialResearch); } catch { /* Hold invalid issuer notes only. */ }
-    try { numericalEvents=resultEvents(parseResultBriefs(payload.resultBriefs)); } catch { /* Hold invalid flashes only. */ }
-    let news: InitialNewsSnapshot | null = null;
-    try { news = { data: buildPublicNews(payload, { allowOriginalPreview: process.env.VERCEL_ENV === "preview" }), checkedAt: Date.now() }; } catch { /* Client refresh reports/retries unavailable news. */ }
-    return { events: [...issuerEvents, ...numericalEvents], news };
+    // Shared by every request this instance serves, with the last good copy when the monitor does not answer (lib/research/monitor-read.ts).
+    const payload = await readMonitorFeed('news', 500_000, 5_000) as Record<string, unknown>;
+    const { events, data } = derive(payload);
+    return { events, news: data ? { data, checkedAt: Date.now() } : null };
   }catch{return empty;}
 }
 

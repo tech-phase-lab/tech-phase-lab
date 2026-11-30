@@ -7,7 +7,8 @@ import { officialNewsDisplay, shownInLanguage } from "@/lib/research/news-presen
 import { analystNewsDisplay } from "@/lib/research/analyst-news";
 import { firstSeenOnDay, officialTime } from "@/lib/research/news-time";
 import { isFreshItem, markSeen, readSeen } from "@/lib/research/company-freshness";
-import { createNewsPoller } from "@/lib/research/news-poller";
+import { createNewsPoller, noteNewsAccess } from "@/lib/research/news-poller";
+import { servedAccess } from "@/lib/research/alerts-access";
 import { observePageActivity } from "@/lib/research/page-activity";
 import { createWatchTracker } from "@/lib/research/watch-new-items";
 import { parseCompanyWire, type CompanyWireItem } from "@/lib/research/company-wire";
@@ -75,6 +76,7 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
       load: async signal => {
         const response = await fetch("/api/research/news", { cache: "no-store", signal });
         if (!response.ok) throw new Error("unavailable");
+        noteNewsAccess(servedAccess(response.headers));
         return availableNewsPayload(await response.json());
       },
       onSuccess: feed => {

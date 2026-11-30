@@ -3994,6 +3994,10 @@ class AutomaticMonitor:
                 pool.shutdown(wait=not self.stop_event.is_set(), cancel_futures=True)
 
 
+# The encoded bytes of the shared /news result, by gzip or not: (the result object, its bytes). Replaced when a new result is sent.
+SHARED_NEWS_BYTES = {}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "TechPhaseMonitor/1.0"
 
@@ -4001,11 +4005,25 @@ class Handler(BaseHTTPRequestHandler):
     def app(self):
         return self.server.app
 
+    def shared_news_payload(self, value):
+        """True for the one /news result every visitor shares (App.public_news keeps it unchanged until the next computation).
+        Launch load (Dec 16): encoding and compressing the ~300 KB feed took a few milliseconds per request under the one interpreter
+        lock; it is now done once per computation (SHARED_NEWS_BYTES) and every other request sends the same bytes."""
+        cache = getattr(getattr(self, "app", None), "news_cache", None)
+        return isinstance(value, dict) and isinstance(cache, dict) and any(entry and entry[3] is value for entry in list(cache.values()))
+
     def send_json(self, status, value):
-        payload = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
         compressed = "gzip" in self.headers.get("Accept-Encoding", "").lower()
-        if compressed:
-            payload = gzip.compress(payload, compresslevel=5)
+        shared = self.shared_news_payload(value)
+        hit = SHARED_NEWS_BYTES.get(compressed) if shared else None
+        if hit is not None and hit[0] is value:
+            payload = hit[1]
+        else:
+            payload = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+            if compressed:
+                payload = gzip.compress(payload, compresslevel=5)
+            if shared:
+                SHARED_NEWS_BYTES[compressed] = (value, payload)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         if compressed:
