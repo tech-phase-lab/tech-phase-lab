@@ -10,6 +10,8 @@ export const BOARD_SNAPSHOT_QUOTES: readonly string[] = [
   "XAU/USD", "XAG/USD", "XCU/USD", "XPT/USD",
   "SHY", "IEF", "TLT",
   "SMH", "SOXX",
+  // Not a card: 原油・米国債's WTI (lib/research/macro.ts) reads it from the snapshot (audit, Nov 30).
+  "WTI/USD",
 ];
 /** The chart each tab opens on (its first card) at the board's first period (15 minutes). */
 export const BOARD_SNAPSHOT_CHARTS: readonly string[] = ["USD/JPY", "BTC/USD", "XAU/USD", "SHY", "SMH"];

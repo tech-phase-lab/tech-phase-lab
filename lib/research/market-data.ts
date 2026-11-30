@@ -63,6 +63,8 @@ export const MARKET_SYMBOLS: Record<string, Market> = {
   "BTC/USD": { variants: [{}] }, "ETH/USD": { variants: [{}] }, "SOL/USD": { variants: [{}] }, "XRP/USD": { variants: [{}] },
   "XAU/USD": { variants: [{}] }, "XAG/USD": { variants: [{}] }, "XPT/USD": { variants: [{}] },
   "XCU/USD": { variants: [{}, { symbol: "COPPER" }], search: "copper" },
+  // 原油・米国債's WTI card (audit, Nov 30: FRED/EIA's spot price is published weekly). Not a board card; the snapshot keeps its quote.
+  "WTI/USD": { variants: [{}] },
 };
 export const isMarketChartSymbol = (symbol: string) => Object.hasOwn(MARKET_SYMBOLS, symbol);
 
