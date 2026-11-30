@@ -949,15 +949,28 @@ def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=
     return 'done'
 
 
-def member_view(db, reference=None, limit=30):
-    """Published analyses for the PRO endpoint (no source text, no failures)."""
+MEMBER_KINDS = ('earnings', 'indicator')
+# A company's page asks for its own analyses: its latest release can be a quarter old, longer than the shared list's 45 days.
+SUBJECT_DAYS = 120
+
+
+def member_view(db, reference=None, limit=30, kind=None, subject=None):
+    """Published analyses for the PRO endpoint (no source text, no failures).
+
+    Production audit, Nov 30: the site asked for the whole list and filtered it per company, so a company outside the newest 30 never
+    showed. `kind` / `subject` narrow the read here (a company page asks for its own few), which also keeps the answer small."""
     schema(db)
     reference = reference or datetime.now(timezone.utc)
-    cutoff = (reference - timedelta(days=45)).isoformat()
+    cutoff = (reference - timedelta(days=SUBJECT_DAYS if subject else 45)).isoformat()
     items = []
     shown = []
-    for row in db.execute('''SELECT * FROM deep_analyses WHERE state='done' AND published_at>=?
-      ORDER BY published_at DESC''', (cutoff,)):
+    where, params = ["state='done'", 'published_at>=?'], [cutoff]
+    if kind:
+        where.append('kind=?'); params.append(kind)
+    if subject:
+        where.append('subject=?'); params.append(subject)
+    for row in db.execute(f'''SELECT * FROM deep_analyses WHERE {' AND '.join(where)}
+      ORDER BY published_at DESC''', params):
         if len(items) >= limit:
             break
         if row['kind'] == 'earnings':
