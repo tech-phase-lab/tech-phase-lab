@@ -56,7 +56,8 @@ export default function EntryGate({ landing, children }: { landing: ReactNode; c
    if (controller.signal.aborted) return;
    try { localStorage.setItem(FIRST_VISIT_KEY, "1"); } catch { /* storage may be blocked */ }
    window.dispatchEvent(new Event(BAR_EVENT));
-   if (snapshot.plan === null) router.replace("/resolute/diagnosis");
+   // A link that names the language (?lang=en) keeps it on the way to the first quiz (site audit, Nov 30).
+   if (snapshot.plan === null) router.replace(new URLSearchParams(window.location.search).get("lang") === "en" ? "/resolute/diagnosis?lang=en" : "/resolute/diagnosis");
   }, () => {
    // Cannot tell: show the home rather than keep the purchaser waiting.
    if (!controller.signal.aborted) { try { localStorage.setItem(FIRST_VISIT_KEY, "1"); } catch { /* storage may be blocked */ } window.dispatchEvent(new Event(BAR_EVENT)); }

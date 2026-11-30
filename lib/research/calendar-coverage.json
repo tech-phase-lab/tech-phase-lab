@@ -184,7 +184,7 @@
   {
     "ticker": "KLAC",
     "name": "KLA",
-    "sourceUrl": "https://ir.kla.com/events-presentations/",
+    "sourceUrl": "https://ir.kla.com/news-events/ir-calendar",
     "lastAttemptedOn": "2026-10-02",
     "lastCheckedOn": "2026-10-02"
   },
@@ -212,7 +212,7 @@
   {
     "ticker": "MRVL",
     "name": "Marvell",
-    "sourceUrl": "https://investor.marvell.com/events-and-presentations/default.aspx",
+    "sourceUrl": "https://investor.marvell.com/news-events/ir-calendar",
     "lastAttemptedOn": "2026-10-02",
     "lastCheckedOn": null
   },
