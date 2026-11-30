@@ -4,6 +4,7 @@ An issue = headline, "今週のひとこと", a list of parts chosen for that we
 generator (or by hand), read and fixed by the owner, and published; the number goes up by one at each publication. Numbers on a
 card are stored as numbers: the change (+13.4% / -0.75pt) is calculated by the screen, never written by the model."""
 
+import hashlib
 import json
 import math
 import re
@@ -55,6 +56,11 @@ def connect(path):
     # The owner's request for a remade draft (owner, Nov 29: 「直してほしいところ」), shown with the draft. Never shown to readers.
     if "owner_request" not in columns:
         db.execute("ALTER TABLE weekly_issues ADD COLUMN owner_request TEXT NOT NULL DEFAULT ''")
+    # The English edition (owner, Nov 30; weekly_translate.py): the edition, the fingerprint of the Japanese it was made from, whether it is
+    # asked for ('wanted') / made ('done') / failed, and the fingerprint last sent (never sent twice by itself).
+    for column in ("en", "en_source", "en_state", "en_attempt"):
+        if column not in columns:
+            db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     db.commit()
     return db
 
@@ -219,14 +225,57 @@ def validate(value):
     return {"date": day, "headline": _text(value.get("headline"), "headline", 120), "lead": _text(value.get("lead"), "lead", 400), "parts": parts, "sources": sources, "notes": notes}
 
 
+# ---- the English edition ------------------------------------------------------
+
+def row_issue(row):
+    return {"date": row["date"], "headline": row["headline"], "lead": row["lead"], "parts": json.loads(row["parts"]), "sources": json.loads(row["sources"])}
+
+
+def fingerprint(issue):
+    """The Japanese reader-facing content: an English edition is valid only for this exact text (an owner's edit makes it stale at once)."""
+    value = {key: issue[key] for key in ("date", "headline", "lead", "parts", "sources")}
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def english_edition(row):
+    """The stored English edition when it still belongs to the row's Japanese, else None (the reader then gets the Japanese)."""
+    if not row["en"] or row["en_source"] != fingerprint(row_issue(row)):
+        return None
+    try:
+        return json.loads(row["en"])
+    except ValueError:
+        return None
+
+
+def english_state(row):
+    """For the owner's panel: 'fresh' (matches the Japanese), 'pending' (asked for), 'failed' (the request for this Japanese failed; not
+    retried by itself), 'stale' (made from an earlier Japanese) or 'none'."""
+    current = fingerprint(row_issue(row))
+    if row["en"] and row["en_source"] == current:
+        return "fresh"
+    if row["en_attempt"] == current and row["en_state"] == "failed":
+        return "failed"
+    if row["en_state"] == "wanted" or row["en_attempt"] == current:
+        return "pending"
+    return "stale" if row["en"] else "none"
+
+
+def _english_for_reader(edition):
+    return {key: edition[key] for key in ("headline", "lead", "parts", "sources")}
+
+
 # ---- reading -----------------------------------------------------------------
 
 def _issue(row, owner=False):
     value = {"id": row["id"], "number": row["number"], "status": row["status"], "date": row["date"], "headline": row["headline"], "lead": row["lead"],
              "parts": json.loads(row["parts"]), "sources": json.loads(row["sources"])}
+    edition = english_edition(row)
+    if edition:  # the English reader's copy (owner, Nov 30); absent while missing or stale, and the page shows the Japanese
+        value["en"] = _english_for_reader(edition)
     if owner:
         value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"],
-                     archivedAt=row["archived_at"], request=row["owner_request"])
+                     archivedAt=row["archived_at"], request=row["owner_request"],
+                     english={"state": english_state(row), "kept": (edition or {}).get("kept", [])})
     return value
 
 
@@ -257,10 +306,14 @@ def member_issues(db, number=None, limit=6, before=None):
         raise ValueError("invalid-weekly-number")
     if before is not None and (type(before) is not int or before < 1):
         raise ValueError("invalid-weekly-number")
-    rows = db.execute("SELECT number,date,headline FROM weekly_issues WHERE status='published' AND (? IS NULL OR number<?) ORDER BY number DESC LIMIT ?", (before, before, limit + 1)).fetchall()
+    rows = db.execute("SELECT * FROM weekly_issues WHERE status='published' AND (? IS NULL OR number<?) ORDER BY number DESC LIMIT ?", (before, before, limit + 1)).fetchall()
     latest = db.execute("SELECT MAX(number) FROM weekly_issues WHERE status='published'").fetchone()[0]
     shown = db.execute("SELECT * FROM weekly_issues WHERE status='published' AND number=?", (number if number is not None else latest,)).fetchone() if latest else None
-    return {"issues": [{"number": row["number"], "date": row["date"], "headline": row["headline"]} for row in rows[:limit]], "hasMore": len(rows) > limit,
+    listed = []
+    for row in rows[:limit]:
+        edition = english_edition(row)
+        listed.append({"number": row["number"], "date": row["date"], "headline": row["headline"], **({"headlineEn": edition["headline"]} if edition else {})})
+    return {"issues": listed, "hasMore": len(rows) > limit,
             "latest": latest, "issue": _issue(shown) if shown else None}
 
 
@@ -330,6 +383,10 @@ def _publish(db, issue_id, now, replace=False):
         number = max(config["next_number"], highest + 1)
         db.execute("UPDATE weekly_settings SET next_number=? WHERE id=1", (number + 1,))
     db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,archived_at=NULL,updated_at=? WHERE id=?", (number, now, now, issue_id))
+    # Published without a current English edition (none yet, or the owner edited the Japanese after it was made): ask for it again
+    # (owner, Nov 30). The service makes it in the background; until then English readers see the Japanese.
+    if english_edition(row) is None:
+        db.execute("UPDATE weekly_issues SET en_state='wanted' WHERE id=?", (issue_id,))
     for other in same_week(db, row["date"], "draft"):
         if other["id"] != issue_id:
             db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, other["id"]))
@@ -345,9 +402,10 @@ def save_draft(db, payload):
             issue_id = str(uuid.uuid4())
             # The request is the generator's record of what the owner asked for; a person's later edit of the draft never changes it.
             request = _text(payload.get("request"), "request", 200, False) if payload.get("auto") is True else ""
-            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,owner_request,created_at,updated_at) VALUES(?,'draft',?,?,?,?,?,?,?,?,?,?)",
+            # A generated draft asks for its English edition at once (owner, Nov 30: translate when the draft is made or made again).
+            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,owner_request,created_at,updated_at,en_state) VALUES(?,'draft',?,?,?,?,?,?,?,?,?,?,?)",
                        (issue_id, value["date"], value["headline"], value["lead"], json.dumps(value["parts"], ensure_ascii=False), json.dumps(value["sources"], ensure_ascii=False),
-                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), request, now, now))
+                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), request, now, now, "wanted" if payload.get("auto") is True else ""))
             # Automatic publication (owner, Nov 29): only the Saturday run's draft, and only when the week has no published issue yet.
             if (payload.get("auto") is True and payload.get("publishNow", True) is True and settings(db)["autoPublish"]
                     and not same_week(db, value["date"], "published")):

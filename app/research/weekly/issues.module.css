@@ -161,3 +161,6 @@
 .ask{display:grid;gap:6px;min-width:0}.ask span{color:#a99876;font-size:13px}
 .ask input{min-height:44px;width:100%;box-sizing:border-box;padding:0 14px;border:1px solid #2a3140;border-radius:12px;background:#0b0e14;color:#e6ebf2;font:inherit;font-size:16px;min-width:0}
 .askLine{margin:0;padding:8px 12px;border-left:3px solid #c9a257;background:#14110a;color:#ecdcb0;font-size:13px;overflow-wrap:anywhere}
+
+/* English readers, owner Nov 30: the issue is shown in Japanese only while its English edition is missing, and says so. */
+.langNote{margin:0 0 14px;padding:10px 12px;border-left:3px solid #d9b46a;border-radius:4px;background:rgba(217,180,106,.08);font-size:13px;line-height:1.6}
