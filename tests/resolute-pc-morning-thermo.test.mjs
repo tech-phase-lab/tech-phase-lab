@@ -85,7 +85,7 @@ test('翌朝のひとこと: PC side by side with save beside ⑤; phone GOOD MO
   assert.match(screen, /<ToolShell identityReady=\{identityReady\} pc>/);
   const block = screen.slice(screen.indexOf(' if(isMorning) {'), screen.indexOf('// ③ 終値アラート (PC and phone).'));
   assert.ok(block.length > 100);
-  for (const words of ['受け取り方', '翌朝のひとことを', '届く時間', '届け先', '届く通知の例', 'GOOD MORNING', 'この通知は、昨日のお知らせについて1回だけ届きます。']) assert.ok(block.includes(words), words);
+  for (const words of ['受け取り方', '翌朝のひとことを', '届く時間', '届け先', '届く通知の例', '{noteKicker}', 'この通知は、昨日のお知らせについて1回だけ届きます。']) assert.ok(block.includes(words), words);
   // PC: 受け取り方 left, GOOD MORNING right. Phone (mobile 10): GOOD MORNING first, 受け取り方 below.
   assert.match(block, /desktop\?<div className=\{pc\.morningPair\}>\{howYouGetIt\}\{goodMorning\}<\/div>:<>\{goodMorning\}\{howYouGetIt\}<\/>/);
   assert.match(block, /<FlowNavigation step=\{4\} locale=\{locale\} wide extra=\{saveButton\(/);
