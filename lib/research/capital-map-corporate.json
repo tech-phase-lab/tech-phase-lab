@@ -3,12 +3,22 @@
     "id": "amazon-13f",
     "kind": "corporate",
     "name": "Amazon",
-    "subtitle": "SEC 13F · 2026 Q2",
+    "subtitle": "SEC 13F · 2026 Q3",
     "current": {
-      "id": "amazon-000110465926092052",
-      "asOf": "2026-06-30",
-      "publishedOn": "2026-08-06",
+      "id": "amazon-000110465926122014",
+      "asOf": "2026-09-30",
+      "publishedOn": "2026-11-03",
       "complete": true,
+      "source": {
+        "type": "13f",
+        "url": "https://www.sec.gov/Archives/edgar/data/1018724/000110465926122014/infotable.xml",
+        "coverUrl": "https://www.sec.gov/Archives/edgar/data/1018724/000110465926122014/primary_doc.xml",
+        "accession": "000110465926122014",
+        "checkedOn": "2026-11-30",
+        "entryCount": 6,
+        "totalValue": 3774201881,
+        "sha256": "e933416aa1c22841a207fc0c37e505d6fa5cf6ea9f072fd0a74915d0507b2739"
+      },
       "holdings": [
         {
           "securityId": "76954A103",
@@ -17,7 +27,7 @@
           "shareClass": "COM CL A",
           "instrument": "stock",
           "shares": 158363834,
-          "value": 2747612520
+          "value": 2365955680
         },
         {
           "securityId": "98386P102",
@@ -26,7 +36,7 @@
           "shareClass": "COM CL A",
           "instrument": "stock",
           "shares": 65836948,
-          "value": 1208766365
+          "value": 933567923
         },
         {
           "securityId": "086921103",
@@ -35,16 +45,7 @@
           "shareClass": "COM SHS CL A",
           "instrument": "stock",
           "shares": 11753896,
-          "value": 196877758
-        },
-        {
-          "securityId": "04626A103",
-          "ticker": "ALAB",
-          "name": "ASTERA LABS INC",
-          "shareClass": "COM",
-          "instrument": "stock",
-          "shares": 277777,
-          "value": 134171847
+          "value": 259761102
         },
         {
           "securityId": "573874104",
@@ -53,7 +54,16 @@
           "shareClass": "COM",
           "instrument": "stock",
           "shares": 396352,
-          "value": 118069297
+          "value": 104720162
+        },
+        {
+          "securityId": "04626A103",
+          "ticker": "ALAB",
+          "name": "ASTERA LABS INC",
+          "shareClass": "COM",
+          "instrument": "stock",
+          "shares": 277777,
+          "value": 98880279
         },
         {
           "securityId": "01748X102",
@@ -62,31 +72,31 @@
           "shareClass": "COM",
           "instrument": "stock",
           "shares": 149317,
-          "value": 17559679
+          "value": 11316735
         }
-      ],
-      "source": {
-        "type": "13f",
-        "url": "https://www.sec.gov/Archives/edgar/data/1018724/000110465926092052/infotable.xml",
-        "coverUrl": "https://www.sec.gov/Archives/edgar/data/1018724/000110465926092052/primary_doc.xml",
-        "accession": "000110465926092052",
-        "checkedOn": "2026-10-12",
-        "entryCount": 6,
-        "totalValue": 4423057466,
-        "sha256": "a5a59e9b60c389535dc1250a2cc808cc578c6f798f84ab9dbc65b46a014935da"
-      }
+      ]
     }
   },
   {
     "id": "intel-13f",
     "kind": "corporate",
     "name": "Intel",
-    "subtitle": "SEC 13F · 2026 Q2",
+    "subtitle": "SEC 13F · 2026 Q3",
     "current": {
-      "id": "intel-000005086326000176",
-      "asOf": "2026-06-30",
-      "publishedOn": "2026-08-14",
+      "id": "intel-000005086326000197",
+      "asOf": "2026-09-30",
+      "publishedOn": "2026-11-16",
       "complete": true,
+      "source": {
+        "type": "13f",
+        "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000197/information_table.xml",
+        "coverUrl": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000197/primary_doc.xml",
+        "accession": "000005086326000197",
+        "checkedOn": "2026-11-30",
+        "entryCount": 4,
+        "totalValue": 514913827,
+        "sha256": "ff5dec9984110ce0e30ca7b541063051a4dfbdfc13404d005dd31f764f2ca4ca"
+      },
       "holdings": [
         {
           "securityId": "60741F104",
@@ -95,7 +105,7 @@
           "shareClass": "Common - Class A",
           "instrument": "stock",
           "shares": 50000000,
-          "value": 484000000
+          "value": 369500000
         },
         {
           "securityId": "G65163100",
@@ -104,40 +114,56 @@
           "shareClass": "Common",
           "instrument": "stock",
           "shares": 15316315,
-          "value": 136621529
+          "value": 92663706
+        },
+        {
+          "securityId": "Q4982L109",
+          "ticker": "",
+          "name": "IREN Limited",
+          "shareClass": "Ordinary",
+          "instrument": "stock",
+          "shares": 1290365,
+          "value": 52750121
         }
-      ],
-      "source": {
-        "type": "13f",
-        "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000176/information_table.xml",
-        "coverUrl": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000176/primary_doc.xml",
-        "accession": "000005086326000176",
-        "checkedOn": "2026-10-12",
-        "entryCount": 3,
-        "totalValue": 620621529,
-        "sha256": "d2daf83b0ff6eeca3ad927b8b553844ad434236a0490ca1d5cd01327e9785190"
-      }
+      ]
     }
   },
   {
     "id": "cisco-13f",
     "kind": "corporate",
     "name": "Cisco",
-    "subtitle": "SEC 13F · 2026 Q2",
+    "subtitle": "SEC 13F · 2026 Q3",
     "current": {
-      "id": "cisco-000119312526302050",
-      "asOf": "2026-06-30",
-      "publishedOn": "2026-07-13",
+      "id": "cisco-000119312526422871",
+      "asOf": "2026-09-30",
+      "publishedOn": "2026-10-15",
       "complete": true,
+      "source": {
+        "type": "13f",
+        "url": "https://www.sec.gov/Archives/edgar/data/858877/000119312526422871/59057.xml",
+        "coverUrl": "https://www.sec.gov/Archives/edgar/data/858877/000119312526422871/primary_doc.xml",
+        "accession": "000119312526422871",
+        "checkedOn": "2026-11-30",
+        "entryCount": 6,
+        "totalValue": 294866524,
+        "sha256": "7297e397b4cab7988bafd70537a697a7d16f842187ecef80327dfc5910506941",
+        "amendments": [
+          {
+            "accession": "000119312526463822",
+            "url": "https://www.sec.gov/Archives/edgar/data/858877/000119312526463822/60783.xml",
+            "sha256": "3f26474ebba439fd4778360cbfa7de3c4e0399aef5575c8cf1c4587627e67508"
+          }
+        ]
+      },
       "holdings": [
         {
           "securityId": "464287150",
           "ticker": "ITOT",
-          "name": "iShares Core S&P Total U.S. Stock Market ETF",
+          "name": "ISHARES TR",
           "shareClass": "CORE S&P TTL STK",
           "instrument": "stock",
-          "shares": 1297500,
-          "value": 213140325
+          "shares": 720000,
+          "value": 119721600
         },
         {
           "securityId": "21873S108",
@@ -146,16 +172,16 @@
           "shareClass": "COM CL A",
           "instrument": "stock",
           "shares": 1063980,
-          "value": 105908569
+          "value": 92693938
         },
         {
           "securityId": "464287200",
           "ticker": "IVV",
-          "name": "iShares Core S&P 500 ETF",
+          "name": "ISHARES TR",
           "shareClass": "S&P 500 ETF",
           "instrument": "stock",
           "shares": 60000,
-          "value": 44933400
+          "value": 45951000
         },
         {
           "securityId": "84615Q103",
@@ -164,37 +190,27 @@
           "shareClass": "CLASS A COM STK",
           "instrument": "stock",
           "shares": 237375,
-          "value": 40557893
+          "value": 35810393
         },
         {
-          "securityId": "639193101",
-          "ticker": "NAVN",
-          "name": "NAVAN INC",
-          "shareClass": "CL A",
+          "securityId": "023193105",
+          "ticker": "",
+          "name": "AMBIQ MICRO INC",
+          "shareClass": "COMMON STOCK",
           "instrument": "stock",
-          "shares": 21398,
-          "value": 489372
+          "shares": 8928,
+          "value": 608622
         },
         {
-          "securityId": "781154109",
-          "ticker": "RBRK",
-          "name": "RUBRIK INC",
+          "securityId": "29765A101",
+          "ticker": "",
+          "name": "ETHOS TECHNOLOGIES INC",
           "shareClass": "CL A",
           "instrument": "stock",
-          "shares": 2319,
-          "value": 186169
+          "shares": 2412,
+          "value": 80971
         }
-      ],
-      "source": {
-        "type": "13f",
-        "url": "https://www.sec.gov/Archives/edgar/data/858877/000119312526302050/55437.xml",
-        "coverUrl": "https://www.sec.gov/Archives/edgar/data/858877/000119312526302050/primary_doc.xml",
-        "accession": "000119312526302050",
-        "checkedOn": "2026-10-12",
-        "entryCount": 6,
-        "totalValue": 405215728,
-        "sha256": "53ad23f3170e8488c7a22c85f8164d69afb7f097dbea67f85f521b16690863b8"
-      }
+      ]
     }
   }
 ]

@@ -267,3 +267,19 @@ no new pillar pages are created here. Railway access/reauthentication remains pr
 3. 生成したJSONをプレビューブランチへのPRとして出し、人がレビューしてからマージ（自動公開しない）。
 4. 実行基盤はGitHub Actionsのscheduleで足りる（新規有料サービス不要）。本番反映は従来どおり
    オーナー承認のデプロイ。
+
+### 2026-11-30: 13Fの四半期更新（2026-09-30）と更新ジョブ
+
+- 本番点検（11/30）：保有が2026-06-30のままだった。原因は更新ジョブが存在しなかったこと（上の「定期更新（未実装）」のとおり、
+  手作業で落とした原本を変換するスクリプトしかなかった）。Q3の13F-HRは11/16までに全27社が提出済み。
+- `scripts/capital-map/refresh-13f.py`：保存済みのSEC URLから各社のCIKを読み、SEC submissions APIで最新の報告期と直前の期を探して、
+  表紙と情報テーブルを提出フォルダから取得。既存の取込と同じ検査（報告期・様式・訂正種別・件数・合計額、SH/PRN・プット/コール）を通し、
+  CUSIP＋商品区分ごとに合算。表示していた期は比較用（`previous`、または `capital-map-history.json`）に回し、提出書類が変わらない
+  スナップショットはそのまま残す。訂正はRESTATEMENTなら置き換え、NEW HOLDINGSなら元の報告に加える（どちらも自分の表紙と照合）。
+  ティッカーは地図内で一意に決まるCUSIPだけを使う。ETF（運用会社の日次ファイル）は対象外。
+- 今回の更新：13F全27ポートフォリオを2026-09-30に（比較は2026-06-30）。Ciscoは10/15の原本に11/16のNEW HOLDINGS訂正
+  （Ambiq Micro・Ethos Technologies）を加え、Q2も同様に訂正を反映して作り直した。
+- `.github/workflows/capital-map-13f.yml`：2・5・8・11月の16〜28日に1日1回SECを確認し、新しい期があれば
+  codex/research-previewへのPRを開く（マージ・デプロイはしない）。リポジトリのシークレット `RESEARCH_USER_AGENT`
+  （連絡先メールを含むUser-Agent）が必要。未設定なら何もせず終わる。GITHUB_TOKENで開いたPRではCIが自動で走らないため、
+  レビュー時にプレビューの検査を回すこと。

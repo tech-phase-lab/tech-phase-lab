@@ -65,8 +65,9 @@ test('synthetic holdings never leak into the live route or invent an institution
 
 test('reviewed SEC snapshots retain every security and reconcile to cover totals', () => {
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
-  assert.deepEqual(data.slice(0, 3).map(p => p.current.holdings.length), [29, 8, 28]);
-  assert.deepEqual(data.slice(0, 3).map(p => p.current.source.entryCount), [89, 8, 29]);
+  // 2026 Q3 (refresh-13f.py, audit Nov 30); 2026 Q2 was [29, 8, 28] / [89, 8, 29].
+  assert.deepEqual(data.slice(0, 3).map(p => p.current.holdings.length), [30, 8, 29]);
+  assert.deepEqual(data.slice(0, 3).map(p => p.current.source.entryCount), [89, 8, 31]);
   for (const portfolio of data.filter(p => p.kind !== 'etf')) {
     const current = portfolio.current;
     assert.equal(current.holdings.reduce((sum, row) => sum + row.value, 0), current.source.totalValue);
@@ -80,7 +81,7 @@ test('reviewed SEC snapshots retain every security and reconcile to cover totals
   assert.ok(brk.some(row => row.ticker === 'GOOG'));
   assert.ok(brk.some(row => row.ticker === 'GOOGL'));
   const alphabet = data[2].current.holdings;
-  assert.equal(alphabet.find(row => row.ticker === 'FRSH').shares, 16206643);
+  assert.equal(alphabet.find(row => row.ticker === 'FRSH').shares, 14336643);
 });
 
 
@@ -110,7 +111,9 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const smh = etfs.find(p => p.name === 'SMH').current;
   const nvda = etfOverlap(spy, smh).rows.find(r => r.ticker === 'NVDA');
   assert.equal(nvda.shared, 8.336249);
-  const optionRows = data.filter(p => p.kind !== 'etf').flatMap(p => p.current.holdings).filter(r => r.instrument !== 'stock');
+  // Puts and calls stay distinct rows (Appaloosa's Q2 report, now the comparison quarter, has two).
+  const history = JSON.parse(readFileSync(new URL('../lib/research/capital-map-history.json', import.meta.url), 'utf8'));
+  const optionRows = data.filter(p => p.kind !== 'etf').flatMap(p => [...p.current.holdings, ...history[p.id].holdings]).filter(r => r.instrument !== 'stock');
   assert.ok(optionRows.length > 0);
 });
 
@@ -135,20 +138,24 @@ test('additional corporate reports reconcile full SEC totals and aggregate dupli
   assert.deepEqual(data.map(p => p.name), ['Amazon', 'Intel', 'Cisco']);
   for (const p of data) {
     assert.equal(p.kind, 'corporate');
-    assert.equal(p.current.asOf, '2026-06-30');
+    assert.equal(p.current.asOf, '2026-09-30');
     assert.equal(p.current.complete, true);
     assert.equal(p.current.holdings.reduce((sum, h) => sum + h.value, 0), p.current.source.totalValue);
     assert.equal(new Set(p.current.holdings.map(h => `${h.securityId}:${h.instrument}`)).size, p.current.holdings.length);
     assert.ok(capitalRows(p.current).every(h => h.change === 'unknown'));
   }
   const intel = data.find(p => p.name === 'Intel');
-  assert.equal(intel.current.source.entryCount, 3);
-  assert.equal(intel.current.holdings.length, 2);
-  assert.equal(intel.current.holdings.find(h => h.ticker === 'JOBY').value, 136621529);
+  assert.equal(intel.current.source.entryCount, 4);
+  assert.equal(intel.current.holdings.length, 3);
+  assert.equal(intel.current.holdings.find(h => h.ticker === 'JOBY').value, 92663706);
   const cisco = data.find(p => p.name === 'Cisco');
   assert.equal(cisco.current.holdings.find(h => h.ticker === 'ITOT').securityId, '464287150');
   assert.equal(cisco.current.holdings.find(h => h.ticker === 'IVV').securityId, '464287200');
-  assert.equal(data.find(p => p.name === 'Amazon').current.holdings.find(h => h.ticker === 'RIVN').value, 2747612520);
+  assert.equal(data.find(p => p.name === 'Amazon').current.holdings.find(h => h.ticker === 'RIVN').value, 2365955680);
+  // Cisco's NEW HOLDINGS amendment of Nov 16 (two positions left out of the Oct 15 report) is added to the original, both checked
+  // against their own covers; the amendment's accession and hash are kept beside the original's.
+  assert.deepEqual(cisco.current.source.amendments.map(a => a.accession), ['000119312526463822']);
+  assert.ok(cisco.current.holdings.some(h => h.securityId === '023193105'));
 });
 
 test('prior-quarter reports reconcile and cover all managers and corporate portfolios', () => {
@@ -158,7 +165,7 @@ test('prior-quarter reports reconcile and cover all managers and corporate portf
   assert.deepEqual(Object.keys(history).sort(), portfolios.map(p => p.id).sort());
   for (const p of portfolios) {
     const prior = history[p.id];
-    assert.equal(prior.asOf, '2026-03-31');
+    assert.equal(prior.asOf, '2026-06-30');
     assert.equal(prior.complete, true);
     assert.ok(prior.publishedOn < p.current.publishedOn);
     assert.notEqual(prior.id, p.current.id);
@@ -171,22 +178,27 @@ test('prior-quarter reports reconcile and cover all managers and corporate portf
   const intel = portfolios.find(p => p.id === 'intel-13f');
   assert.equal(history[intel.id].source.entryCount, 3);
   assert.equal(history[intel.id].holdings.find(h => h.ticker === 'JOBY').shares, 15316315);
-  assert.ok(capitalRows(intel.current, history[intel.id]).every(h => h.change === 'unchanged' && h.shareChangePercent === 0));
-  const amazon = portfolios.find(p => p.id === 'amazon-13f');
-  const rows = capitalRows(amazon.current, history[amazon.id]);
-  assert.equal(rows.find(h => h.ticker === 'RIVN').change, 'unchanged');
-  assert.equal(rows.find(h => h.ticker === 'ALGT').change, 'new');
-  assert.equal(rows.find(h => h.securityId === '63909J108').change, 'exited');
+  // A higher value alone is never a purchase: JOBY and MBLY keep their share counts; the third position is new in Q3.
+  const intelRows = capitalRows(intel.current, history[intel.id]);
+  assert.ok(['JOBY', 'MBLY'].every(t => intelRows.find(h => h.ticker === t).change === 'unchanged'));
+  assert.equal(intelRows.find(h => h.securityId === 'Q4982L109').change, 'new');
+  const cisco = portfolios.find(p => p.id === 'cisco-13f');
+  const rows = capitalRows(cisco.current, history[cisco.id]);
+  assert.equal(rows.find(h => h.ticker === 'CRWV').change, 'unchanged');
+  assert.equal(rows.find(h => h.ticker === 'ITOT').change, 'reduced');
+  assert.equal(rows.find(h => h.ticker === 'NAVN').change, 'exited');
 });
 
 test('additional managers reconcile full reports including bonds and restated history', () => {
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-additional-managers.json', import.meta.url), 'utf8'));
   assert.deepEqual(data.map(p => p.id), ['thiel-13f', 'soros-13f', 'ark-13f', 'jpmorgan-13f', 'blackrock-13f']);
-  assert.deepEqual(data.map(p => p.current.source.entryCount), [8, 266, 191, 34064, 49968]);
-  assert.deepEqual(data.map(p => p.current.source.totalValue), [418666506, 8143628824, 15402788184, 1807041234839, 6729538649155]);
-  assert.deepEqual(data.map(p => p.current.holdings.length), [8, 266, 191, 7720, 5696]);
+  // 2026 Q3 (audit Nov 30); the comparison is the Q2 report imported on Oct 25.
+  assert.deepEqual(data.map(p => p.current.source.entryCount), [5, 263, 182, 35990, 50911]);
+  assert.deepEqual(data.map(p => p.current.source.totalValue), [460194159, 8508315961, 17374380716, 1842872896476, 6791591104981]);
+  assert.deepEqual(data.map(p => p.current.holdings.length), [5, 263, 182, 8235, 5805]);
+  assert.deepEqual(data.map(p => p.previous.source.entryCount), [8, 266, 191, 34064, 49968]);
   for (const p of data) {
-    for (const [period, date] of [['current', '2026-06-30'], ['previous', '2026-03-31']]) {
+    for (const [period, date] of [['current', '2026-09-30'], ['previous', '2026-06-30']]) {
       const snapshot = p[period];
       assert.equal(snapshot.asOf, date);
       assert.equal(snapshot.complete, true);
@@ -200,9 +212,8 @@ test('additional managers reconcile full reports including bonds and restated hi
     assert.ok(Math.abs(rows.reduce((sum, h) => sum + h.weight, 0) - 100) < 1e-8);
     assert.ok(rows.every(h => h.companyPercent === null));
   }
-  assert.equal(data[3].previous.source.accession, '000001961726000225'); // Full restatement, not additive amendment.
-  assert.deepEqual(data[0].previous.holdings, []); // SEC's zero-value NA placeholder is not a security.
-  assert.ok(capitalRows(data[0].current, data[0].previous).every(h => h.change === 'new'));
+  assert.equal(data[3].previous.source.accession, '000001961726000325');
+  assert.ok(data[0].current.holdings.length > 0 && data[0].previous.holdings.length > 0);
   for (const p of [data[1], data[3], data[4]]) assert.ok(p.current.holdings.some(h => h.instrument === 'bond'));
 });
 
@@ -237,7 +248,7 @@ test('the public Capital Map returns actual reports without membership or a paid
   assert.equal(result.props.portfolios.filter(p => p.kind === 'corporate').length, 14);
   assert.equal(result.props.portfolios.filter(p => p.kind === 'manager').length, 13);
   assert.ok(result.props.portfolios.every(p => p.current.source.url.startsWith('https://')));
-  assert.ok(result.props.portfolios.filter(p => p.kind !== 'etf').every(p => p.previous?.asOf === '2026-03-31'));
+  assert.ok(result.props.portfolios.filter(p => p.kind !== 'etf').every(p => p.current.asOf === '2026-09-30' && p.previous?.asOf === '2026-06-30'));
   // Speed, Nov 26: the first HTML carries the first fund manager's holdings only; the others come from /api/research/capital-map.
   assert.deepEqual(result.props.loaded, [result.props.portfolios.find(p => p.kind === 'manager').id]);
   for (const p of result.props.portfolios) assert.equal(p.current.holdings.length > 0, result.props.loaded.includes(p.id), p.id);
