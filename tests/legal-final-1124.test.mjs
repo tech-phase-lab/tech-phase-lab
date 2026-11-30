@@ -137,7 +137,7 @@ test('server (PRO): no checkout without a consent time; the time is stored on th
 test('RESOLUTE renewal: the 30-day email has the stop line and URL; the purchase line and account screen say the deadline', () => {
   const end = '2027-12-16T03:00:00.000Z';
   assert.equal(renewalMessage('upcoming_auto', 'ja', end, '5,980円').text,
-    '12月16日に、RESOLUTEの通知機能を1年分自動で更新します。\n更新料は5,980円で、ご登録のPayPalにてお支払いいただきます。\n停止をご希望の方は、更新日の前日までにアカウント画面からお手続きください。\n\n更新をやめたい人はこちらから手続きしてください\nhttps://techphase.app/research/account');
+    '12月16日に、RESOLUTEの通知機能を1年分自動で更新します。\n更新料は5,980円で、ご登録のお支払い方法にてお支払いいただきます。\n停止をご希望の方は、更新日の前日までにアカウント画面からお手続きください。\n\n更新をやめたい人はこちらから手続きしてください\nhttps://techphase.app/research/account');
   assert.ok(renewalMessage('upcoming_auto', 'en', end, '$39').text.endsWith("\n\nIf you'd like to stop renewing, you can do it here:\nhttps://techphase.app/research/account?lang=en"));
   assert.deepEqual(RENEWAL_STOP_URL, { ja: 'https://techphase.app/research/account', en: 'https://techphase.app/research/account?lang=en' });
   const agree = read('../app/legal/agree-button.tsx');

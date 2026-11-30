@@ -1,4 +1,5 @@
-import { PaymentError, reject } from './policy.mjs';
+import { PaymentError, reject, PAYMENT_METHODS, SAVABLE_METHODS } from './policy.mjs';
+import { softDescriptor } from './methods.mjs';
 import { paypalEnvironment, paypalEnvironmentForBase, liveReturnUrl } from './paypal-environments.mjs';
 export const SANDBOX_RETURN = 'https://tech-phase-lab-git-codex-research-preview-chehon7144-5412.vercel.app/resolute/checkout';
 // The buyer is always sent to PayPal's standard approval page for this order (checkoutnow?token=<order>), built from the
@@ -31,7 +32,7 @@ export function paypalConfig(env) {
       !/^[A-Z0-9]{8,32}$/.test(env.RESOLUTE_PAYPAL_MERCHANT_ID ?? '') || !env.RESOLUTE_PAYPAL_WEBHOOK_ID) reject('PAYMENT_UNAVAILABLE', 503);
   return { base: 'https://api-m.sandbox.paypal.com', clientId: env.RESOLUTE_PAYPAL_CLIENT_ID,
     secret: env.RESOLUTE_PAYPAL_CLIENT_SECRET, merchantId: env.RESOLUTE_PAYPAL_MERCHANT_ID,
-    webhookId: env.RESOLUTE_PAYPAL_WEBHOOK_ID };
+    webhookId: env.RESOLUTE_PAYPAL_WEBHOOK_ID, softDescriptor: softDescriptor(env.RESOLUTE_PAYPAL_SOFT_DESCRIPTOR) };
 }
 // Dedicated live credentials; never fall back to the Sandbox variables.
 // This is preparation only: the public runtime does not call this factory yet.
@@ -41,7 +42,8 @@ export function livePaypalConfig(env) {
       !env.RESOLUTE_PAYPAL_LIVE_WEBHOOK_ID) reject('PAYMENT_UNAVAILABLE',503);
   return {base:paypalEnvironment('live').base, clientId:env.RESOLUTE_PAYPAL_LIVE_CLIENT_ID,
     secret:env.RESOLUTE_PAYPAL_LIVE_CLIENT_SECRET, merchantId:env.RESOLUTE_PAYPAL_LIVE_MERCHANT_ID,
-    webhookId:env.RESOLUTE_PAYPAL_LIVE_WEBHOOK_ID, returnUrl:liveReturnUrl(env.RESOLUTE_LIVE_SITE_ORIGIN)};
+    webhookId:env.RESOLUTE_PAYPAL_LIVE_WEBHOOK_ID, returnUrl:liveReturnUrl(env.RESOLUTE_LIVE_SITE_ORIGIN),
+    softDescriptor:softDescriptor(env.RESOLUTE_PAYPAL_SOFT_DESCRIPTOR)};
 }
 export async function readJson(response, limit = 131072) {
   if (!response.headers.get('content-type')?.toLowerCase().startsWith('application/json')) reject('JSON_REQUIRED', 415);
@@ -98,9 +100,48 @@ export function createPaypal(config, fetcher = fetch) {
         amount: { ...amount, breakdown: { item_total: amount } },
         items: [{ name: q.kind === 'initial' ? 'RESOLUTE' : 'RESOLUTE annual renewal', sku: q.sku,
           quantity: '1', category: 'DIGITAL_GOODS', unit_amount: amount }] });
+  const descriptor = softDescriptor(config.softDescriptor);
+  // In-page orders and card renewals name RESOLUTE on the card statement; today's PayPal orders are sent as before.
+  const describedUnit = (order, q, amount) => ({ ...unit(order, q, amount), soft_descriptor: descriptor });
+  const back = (order, q) => `${returnUrl}?order=${order.id}&lang=${q.language}${order.guest_id ? '&guest=1' : ''}`;
+  const reference = value => {
+    if (value == null) return null;
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(value.id ?? '') || (value.network != null && !/^[A-Z_]{1,32}$/.test(value.network)) ||
+        (value.date != null && !/^[0-9]{4}$/.test(value.date))) reject('INVALID_PAYMENT_INPUT', 400);
+    return { id: value.id, ...(value.network ? { network: value.network } : {}), ...(value.date ? { date: value.date } : {}) };
+  };
+  /**
+   * The payment source of an in-page order (card fields, the in-page PayPal button, Google Pay, Apple Pay).
+   * https://developer.paypal.com/docs/checkout/advanced/integrate/ (card, 3-D Secure SCA_ALWAYS: Japan mandates it)
+   * https://developer.paypal.com/docs/checkout/save-payment-methods/during-purchase/js-sdk/cards/ (vault + stored credential)
+   * Apple Pay gets no payment_source here: the buyer's Apple Pay token confirms the order from the page.
+   */
+  function inPageSource(order, q, save) {
+    const url = back(order, q), context = { return_url: url, cancel_url: `${url}&cancel=1` };
+    if (q.method === 'card') return { card: {
+      attributes: { verification: { method: 'SCA_ALWAYS' }, ...(save ? { vault: { store_in_vault: 'ON_SUCCESS' } } : {}) },
+      // The first, buyer-present payment of a card saved for yearly renewals.
+      ...(save ? { stored_credential: { payment_initiator: 'CUSTOMER', payment_type: 'RECURRING', usage: 'FIRST' } } : {}),
+      experience_context: context } };
+    if (q.method === 'paypal') return { paypal: {
+      ...(save ? { attributes: { vault: { store_in_vault: 'ON_SUCCESS', usage_type: 'MERCHANT', customer_type: 'CONSUMER' } } } : {}),
+      // The buyer approves in PayPal's window on top of our page and the page completes the payment: "Pay now".
+      experience_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', ...context } } };
+    if (q.method === 'google_pay') return { google_pay: { attributes: { verification: { method: 'SCA_ALWAYS' } } } };
+    return null;
+  }
   return {
     async create(order) {
       const q = order.quote, amount = { currency_code: q.currency, value: q.value };
+      if (q.method !== undefined) {
+        if (!PAYMENT_METHODS.includes(q.method)) reject('INVALID_PAYMENT_INPUT', 400);
+        const save = order.auto_renewal_offered === true && q.kind === 'initial';
+        if (save && !SAVABLE_METHODS.includes(q.method)) reject('PAYMENT_MISMATCH');
+        const source = inPageSource(order, q, save);
+        // Its own PayPal-Request-Id per method and saving request, so a retried request returns the same PayPal order.
+        return call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', ...(source ? { payment_source: source } : {}),
+          purchase_units: [describedUnit(order, q, amount)] }, `${order.id}:${q.method}${save ? ':vault' : ''}`);
+      }
       // Automatic renewal (flag on, signed-in first purchase only): ask PayPal to save the buyer's PayPal for later
       // merchant-initiated renewals. PayPal shows its own consent for that; the vault id comes back with the capture.
       // https://developer.paypal.com/docs/checkout/save-payment-methods/during-purchase/orders-api/paypal/
@@ -119,16 +160,27 @@ export function createPaypal(config, fetcher = fetch) {
     // Merchant-initiated renewal with the saved PayPal (payer not present). PayPal-Request-Id is the order's own
     // capture key, so a retry after a lost answer returns the same PayPal order instead of charging twice.
     // https://developer.paypal.com/docs/checkout/save-payment-methods/purchase-later/payment-tokens-api/paypal/
-    async charge(order, vaultId) {
+    // `saved` is the saved PayPal's vault id (a string, as before), or a saved card {method:'card', id, networkReference}.
+    // A saved card is charged as a merchant-initiated recurring payment that follows the buyer-present first one, without
+    // a security code: https://developer.paypal.com/docs/checkout/save-payment-methods/purchase-later/payment-tokens-api/cards/
+    async charge(order, saved) {
       const q = order.quote, amount = { currency_code: q.currency, value: q.value };
       if (q.kind !== 'renewal') reject('INVALID_PAYMENT_INPUT', 400);
-      return call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', payment_source: { paypal: { vault_id: token(vaultId) } },
+      if (typeof saved === 'string') return call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', payment_source: { paypal: { vault_id: token(saved) } },
         purchase_units: [unit(order, q, amount)] }, order.capture_key, true);
+      if (saved?.method !== 'card') reject('INVALID_PAYMENT_INPUT', 400);
+      const previous = reference(saved.networkReference);
+      return call('/v2/checkout/orders', 'POST', { intent: 'CAPTURE', payment_source: { card: { vault_id: token(saved.id),
+        stored_credential: { payment_initiator: 'MERCHANT', payment_type: 'RECURRING', usage: 'SUBSEQUENT',
+          ...(previous ? { previous_network_transaction_reference: previous } : {}) } } },
+        purchase_units: [describedUnit(order, q, amount)] }, order.capture_key, true);
     },
     vaultToken: tokenId => call(`/v3/vault/payment-tokens/${token(tokenId)}`),
     approval: async orderId => approvalUrl(await call(`/v2/checkout/orders/${id(orderId)}`),orderId,environment),
     get: orderId => call(`/v2/checkout/orders/${id(orderId)}`),
-    capture: order => call(`/v2/checkout/orders/${id(order.paypal_id)}/capture`, 'POST', {}, order.capture_key),
+    // An in-page order's capture asks for a definite answer: a 4xx refusal (e.g. the card was declined) means nothing was
+    // captured, so the buyer may try another card. Today's PayPal orders keep the previous behaviour.
+    capture: order => call(`/v2/checkout/orders/${id(order.paypal_id)}/capture`, 'POST', {}, order.capture_key, order.quote?.method !== undefined),
     captureDetails: captureId => call(`/v2/payments/captures/${id(captureId)}`),
     async verify(headers, event) {
       const fields = { transmission_id: 'paypal-transmission-id', transmission_time: 'paypal-transmission-time',
