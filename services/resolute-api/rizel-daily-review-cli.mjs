@@ -9,7 +9,7 @@ import {createMovesReader,withThermometerFallback,withSessionMovesFallback} from
 import {judgeDay} from './shock-judge.mjs';
 import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
-import {runCandidates,publishPicks,sendCandidatesMail} from './shock-candidates.mjs';
+import {runCandidates,publishPicks,retryPublishDay,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
@@ -54,10 +54,13 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     say('RIZEL_SHOCK_CANDIDATES',r);}
   }else if(ownerPick){
    const now=new Date();
-   if(!isPublishRunHour(now))console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}));
-   else{const result=await publishPicks({pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now});
-    say('RIZEL_SHOCK_PUBLISH',result);
-    if(result.state==='ready'||result.state==='no-candidates'){
+   const moves=withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY);
+   // Outside the publish hour only the one-off RESOLUTE_SHOCK_PUBLISH_RETRY_DAY run can publish (today's day missing, failed or empty).
+   const retry=isPublishRunHour(now)?null:await retryPublishDay({pool:budgetPool,readFeed,readMoves:moves,realNow:now});
+   if(retry&&!retry.state.startsWith('retried-'))console.log(JSON.stringify(retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',...retry}));
+   else{const result=retry??await publishPicks({pool:budgetPool,readFeed,readMoves:moves,now});
+    say(retry?'RIZEL_SHOCK_PUBLISH_RETRY':'RIZEL_SHOCK_PUBLISH',result);
+    if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){
      try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}
      catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}
     }}
