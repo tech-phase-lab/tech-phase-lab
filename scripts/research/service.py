@@ -93,6 +93,7 @@ import indicator_results
 import price_alerts
 import ownership_data
 import weekly_generator
+import weekly_translate
 import weekly_issues
 import release_watch
 import original_preview_news
@@ -1316,7 +1317,20 @@ class AutomaticMonitor:
                 self.weekly_auto_draft()
             except Exception:
                 print("weekly-auto-draft-unavailable", flush=True)
+            self.weekly_english()
             self.stop_event.wait(60)
+
+    def weekly_english(self):
+        """The English edition asked for by a publication (owner, Nov 30; weekly_translate.py): one issue per minute at most, never while a
+        draft is being made, never twice for the same Japanese."""
+        if not weekly_generator.LOCK.acquire(blocking=False):
+            return
+        try:
+            weekly_translate.run_pending(self.db_path)
+        except Exception as error:
+            print(f"weekly-translate-unavailable {type(error).__name__}", flush=True)
+        finally:
+            weekly_generator.LOCK.release()
 
     def run_channel_probe(self):
         """Opt-in reachability probe for official earnings channels (OFFICIAL_CHANNEL_PROBE_ENABLED=true); status codes only."""

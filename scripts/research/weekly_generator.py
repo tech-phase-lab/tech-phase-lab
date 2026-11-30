@@ -34,6 +34,7 @@ import llm_cost
 import factual_validation
 import weekly_issues
 import weekly_market
+import weekly_translate
 
 JST = ZoneInfo("Asia/Tokyo")
 NEW_YORK = ZoneInfo("America/New_York")
@@ -1100,7 +1101,7 @@ def configuration(env=None):
         return None
 
 
-def generate(db, now, news=(), transport=None, env=None, market=None, manual=False, request=""):
+def generate(db, now, news=(), transport=None, env=None, market=None, manual=False, request="", translate_transport=None):
     """Make one draft. Returns the saved draft (weekly_issues.save_draft's item). Raises when nothing usable can be made.
     `manual` (the owner's button): the issue is made as of its Saturday (issue_moment), and it is never published at once, even with automatic
     publication on: the owner reads it next to the draft that is already there (owner, Nov 29)."""
@@ -1112,6 +1113,7 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
         raise RuntimeError("weekly-not-configured")
     key, model = config
     # One request, never repeated by the transport either (a timed-out request may still be billed).
+    transport_is_real = transport is None
     transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=240, attempts=1))
     request = owner_request(request) if manual else ""
     week = prepare(db, now, news, env, market, request=request)
@@ -1122,7 +1124,15 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
         raise RuntimeError("weekly-incomplete")
     output = json.loads(brief_generator.output_text(response))
     # The only model call of this draft. What fails a check is dropped (a part) or replaced (the headline, the lead) and noted for the owner.
-    return weekly_issues.save_draft(db, {**finish(week, output), "auto": True, "publishNow": not manual, "request": request})["item"]
+    item = weekly_issues.save_draft(db, {**finish(week, output), "auto": True, "publishNow": not manual, "request": request})["item"]
+    # The English edition of the new draft (owner, Nov 30), its own single request right after (weekly_translate.py). With a test
+    # transport for the draft and none for the translation, nothing is sent; a failure never undoes the draft.
+    if transport_is_real or translate_transport is not None:
+        try:
+            weekly_translate.translate(db, item["id"], translate_transport, env)
+        except Exception as error:
+            print(f"weekly-translate-failed reason={type(error).__name__}", flush=True)
+    return item
 
 
 def market_facts(issue_date, env=None):
