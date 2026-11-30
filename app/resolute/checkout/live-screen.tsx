@@ -111,15 +111,15 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     <h2 id="receive-heading">{en?"Connect your purchase":"購入したRESOLUTEを受け取る"}</h2>
     <div className={styles.pair}>
      <div className={styles.panel}>
-      <h3>{en?"Sign in to receive":"ログインして受け取る"}</h3>
+      <h3>{en?"Sign in to activate":"ログインして受け取る"}</h3>
       <p className={styles.small}>{en?"Sign in or create an account to use RESOLUTE. Your included year starts on the payment date.":"ログインまたはアカウント作成後に、この購入を紐づけます。1年間の対象期間は決済日から始まります。"}</p>
       {signedIn && accountLabel && <p className={styles.field}>{accountLabel}</p>}
       {signedIn?<button className={styles.pay} disabled={busy} onClick={()=>void act("claim")}>{en?"Connect to this account":"このアカウントで受け取る"}</button>
-       :signingUp?<a className={styles.ghost} href={receiveTarget}>{en?"Sign in to receive":"ログインして受け取る"}</a>:id ? signIn?.(id) : null}
+       :signingUp?<a className={styles.ghost} href={receiveTarget}>{en?"Sign in to activate":"ログインして受け取る"}</a>:id ? signIn?.(id) : null}
      </div>
      {!signedIn && <div className={styles.panel}>
       <h3>{en?"Don’t have an account?":"アカウントをお持ちでない方"}</h3>
-      {signingUp?(id ? signIn?.(id) : null):<a className={styles.ghost} href={`${receiveTarget}&signup=1`}>{en?"Create an account and receive":"アカウントを作って受け取る"}</a>}
+      {signingUp?(id ? signIn?.(id) : null):<a className={styles.ghost} href={`${receiveTarget}&signup=1`}>{en?"Create an account to activate":"アカウントを作って受け取る"}</a>}
      </div>}
     </div>
    </section> : <>
