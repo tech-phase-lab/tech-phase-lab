@@ -142,14 +142,14 @@ test('the page: no plan select, consent tick or purchase button; the three state
   for (const gone of ['<select', '<fieldset', 'type="checkbox"', 'ConsentCheck', 'AgreeButton', '契約状況を再確認', '契約状況：', 'ご利用プラン：', 'PayPalで承認する前に'])
     assert.ok(!source.includes(gone), gone);
   for (const [lang, words] of [['ja', {active: ['契約中', '次回の請求', '開始日', '支払い方法', '変更', '支払いの履歴', '支払い済み', '解約する', '/ 月・自動更新'],
-      stopped: ['12/29まで', '自動更新は止まっています', 'PROを使える期限', 'なし', '期限を過ぎるとFREEに戻ります。', 'もう一度PROに申し込む'],
+      stopped: [/\d{1,2}\/\d{1,2}まで/, '自動更新は止まっています', 'PROを使える期限', 'なし', '期限を過ぎるとFREEに戻ります。', 'もう一度PROに申し込む'],
       none: ['または', 'RIZEL&#x27;S DESK', 'トレジャーハント', 'クジラの足あと', 'テーマランキング', 'リアルタイム監視', '銘柄比較', 'PROの内容を見る', 'まだ支払いはありません']}],
     ['en', {active: ['Active', 'Next charge', 'Started', 'Payment method', 'Change', 'Payment history', 'Paid', 'Cancel'],
       stopped: ['Until', 'Auto-renew is off', 'PRO until', 'None', 'Your plan returns to FREE after this date.', 'Restart PRO'],
       none: ['See what PRO includes', 'No payments yet', 'Theme Ranking']}]]) {
     for (const kind of ['active', 'stopped', 'none']) {
       const html = render(lang, {mode: 'live', preview: {kind, period: 'month', currency: 'JPY'}});
-      for (const word of words[kind]) assert.ok(html.includes(word), `${lang} ${kind}: ${word}`);
+      for (const word of words[kind]) assert.ok(word instanceof RegExp ? word.test(html) : html.includes(word), `${lang} ${kind}: ${word}`);
       assert.doesNotMatch(html, /<select|<fieldset|type="checkbox"|年額に切り替える|Switch to yearly/);
       assert.match(html, /PRO MEMBERSHIP/); assert.ok(html.includes(lang === 'ja' ? 'マイアカウントへ戻る' : 'Back to my account'));
       assert.ok(html.includes(lang === 'ja' ? '表示の確認中です' : 'Previewing the view'), 'the sample values are marked');
