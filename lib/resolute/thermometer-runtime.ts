@@ -112,7 +112,7 @@ export async function refreshThermometer(db: ThermometerDatabase, config: Thermo
     await db.query('INSERT INTO resolute_thermometer_snapshots (session_date, snapshot) VALUES ($1, $2::jsonb)',[session,JSON.stringify(snapshot)]);
     await db.query('COMMIT');
     return {status:'stored' as const,asOf:session};
-  } catch { await db.query('ROLLBACK'); throw new Error('thermometer-refresh-failed'); }
+  } catch (cause) { await db.query('ROLLBACK').catch(() => {}); throw new Error('thermometer-refresh-failed', { cause }); }
 }
 
 const finite = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;

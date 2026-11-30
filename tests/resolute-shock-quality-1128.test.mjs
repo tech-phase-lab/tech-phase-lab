@@ -49,7 +49,7 @@ test('1: a summary that says the move happened on an earlier session is dropped 
 });
 
 test('2: the candidate run measures the latest closed session itself when the snapshot lacks it (lease, background tier)',async()=>{
- assert.deepEqual(MOVES_FALLBACK,{tier:'background',perMinute:60,deadlineMs:240000});
+ assert.deepEqual(MOVES_FALLBACK,{tier:'background',perMinute:60,deadlineMs:240000,historyBars:160});
  const shock={'2026-11-27':{nas100:{date:'2026-11-27',...fri['2026-11-27'].nas100},sox:{date:'2026-11-27',...fri['2026-11-27'].sox},fear:{date:'2026-11-27',level:22,previousLevel:20}}};
  let collected=0,taken=null;const lease={take:async()=>true,limited(){},report:()=>({credits:140,leases:14,refused:0,mode:'allocator'})};
  const collect=async(config,session)=>{collected++;taken={config,session};return {shock,shockStocks:{},shockIntraday:{}};};
@@ -57,6 +57,7 @@ test('2: the candidate run measures the latest closed session itself when the sn
  const read=withSessionMovesFallback(async()=>({}),'key',{collect,lease});
  const moves=await read(['2026-11-27']);
  assert.equal(moves['2026-11-27'].nas100.changePercent,-1.2);assert.equal(taken.session,'2026-11-27');assert.equal(taken.config.lease,lease);
+ assert.equal(taken.config.historyBars,160,'a short read: the moves only (Nov 30, memory)');
  assert.deepEqual(read.stats,{stored:0,fetched:1,source:'provider',credits:140});
  await read(['2026-11-27']);assert.equal(collected,1,'one provider read per run');
  // A stored snapshot is used as it is; the thermometer reader may be missing or failing.
