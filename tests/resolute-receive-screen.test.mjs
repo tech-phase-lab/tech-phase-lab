@@ -36,11 +36,11 @@ test('email link is removed from the address bar before sign-in and never claims
   assert.equal(calls.length,1);assert.ok(document.body.textContent.includes('buyer@example.test'));
   await React.act(async()=>document.querySelector('button').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true})));
   assert.equal(calls.length,2);assert.deepEqual(calls[1],{url:'/api/resolute/live-payments/recovery/claim',body:{orderId:id}});
-  assert.ok(document.body.textContent.includes('Your purchase is connected'));
+  assert.ok(document.body.textContent.includes('Your purchase is linked'));
   // A different signed-in account must not inherit the success UI.
   globalThis.__receiveAuth={isLoaded:true,isSignedIn:true,sessionId:'sess_other'};
   await React.act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(Screen,props))));
-  assert.ok(!document.body.textContent.includes('Your purchase is connected'));
+  assert.ok(!document.body.textContent.includes('Your purchase is linked'));
  }finally{
   if(root)await React.act(async()=>root.unmount());dom.window.close();
   for(const [k,v] of old)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k];await rm(dir,{recursive:true,force:true});
