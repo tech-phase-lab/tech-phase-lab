@@ -78,10 +78,12 @@ test('every company has a profile with a person, role and description', () => {
 test('added corporate 13F reports reconcile full SEC totals for both quarters', () => {
   const data = load('capital-map-additional-corporate');
   assert.deepEqual(data.map(p => p.id), ['amd-13f', 'uber-13f', 'walmart-13f', 'jnj-13f', 'pfizer-13f', 'merck-13f', 'regeneron-13f', 'gilead-13f', 'ge-13f']);
-  assert.deepEqual(data.map(p => p.current.source.totalValue), [1311750821, 4505994682, 735998250, 798650757, 170365906, 526407169, 177219142, 1648747919, 368854317]);
+  // 2026 Q3 (refresh-13f.py, audit Nov 30); the Q2 totals imported on Nov 18 are now the comparison.
+  assert.deepEqual(data.map(p => p.current.source.totalValue), [1241506455,  3504605157,  672778500,  761691304,  164248920,  820348090,  179631814,  1463841605,  471794995]);
+  assert.deepEqual(data.map(p => p.previous.source.totalValue), [1311750821, 4505994682, 735998250, 798650757, 170365906, 526407169, 177219142, 1648747919, 368854317]);
   for (const p of data) {
     assert.equal(p.kind, 'corporate');
-    for (const [period, date] of [['current', '2026-06-30'], ['previous', '2026-03-31']]) {
+    for (const [period, date] of [['current', '2026-09-30'], ['previous', '2026-06-30']]) {
       const snapshot = p[period];
       assert.equal(snapshot.asOf, date);
       assert.equal(snapshot.complete, true);
