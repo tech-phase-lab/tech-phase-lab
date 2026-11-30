@@ -5,17 +5,19 @@ Japanese it was made from (en_source). The English is shown only while that fing
 makes it stale at once, and the reader sees the Japanese until the English is made again. When it is made:
 - right after the weekly generator saves a draft (the Saturday run and the owner's "make one now"), and
 - when an issue is published whose English is missing or stale (the owner edited the Japanese after it was made).
-Issues published before this existed are not translated by themselves: `python3 weekly_translate.py --number N` (dry run; `--yes` sends it)
-is the one-off backfill, run with the owner's approval.
+- by itself, for a published issue that has no English for its current Japanese (owner, Dec 1: issue 1 and any issue published before
+  this existed). `python3 weekly_translate.py --number N` (dry run; `--yes` sends it) stays as a manual tool.
 
-Cost rules (the weekly generator's, Nov 15): one model request per Japanese version, sent once (no transport retry), never asked again for the
-same Japanese, written to llm_usage (lane "weekly-en"), and at most WEEKLY_TRANSLATION_DAILY_LIMIT requests in 24 hours (default 6).
+Cost rules (the weekly generator's, Nov 15; owner, Dec 1): per Japanese version, one request, one more if it fails (about ten minutes later;
+no transport retry inside a request), and one more with only the texts that failed the checks: three at most, never again for the same
+Japanese after that. Written to llm_usage (lane "weekly-en"), and at most WEEKLY_TRANSLATION_DAILY_LIMIT requests in 24 hours (default 6).
 Off with WEEKLY_TRANSLATION_ENABLED=false.
 
 What the model may change: words only. Card values, bar values and dates are copied from the Japanese by this code (a Japanese money unit is
 restated in English units by exact arithmetic: 1300 億ドル -> 130 B USD). Each translated text is checked like the Japanese copy is checked
 against its sources: every number must agree both ways (the same quantity: 1,300億ドル = $130B), tickers and Latin names must survive, and no
-Japanese may be left. A text that fails keeps its Japanese, and the owner's panel lists where."""
+Japanese may be left. A text that fails is asked once more; if any still fails, no English is shown for that issue (readers get the Japanese
+with the "isn't ready yet" line) and the owner's panel lists where."""
 import argparse
 import json
 import os
@@ -216,11 +218,11 @@ def schema():
                                                                     "properties": {"id": {"type": "string"}, "en": {"type": "string"}}}}}}
 
 
-def request_body(issue, model):
-    """The fixed instructions and schema first (the provider's prompt cache), the issue's texts last."""
+def request_body(issue, model, texts=None):
+    """The fixed instructions and schema first (the provider's prompt cache), the issue's texts last (all, or `texts` for a recheck)."""
     return {"model": model, "instructions": POLICY, "store": False, "prompt_cache_key": PROMPT_CACHE_KEY, "max_output_tokens": 16000,
             "text": {"format": {"type": "json_schema", "name": "weekly_issue_en", "strict": True, "schema": schema()}},
-            "input": json.dumps({"segments": [{"id": path, "ja": text} for path, text in segments(issue)]}, ensure_ascii=False)}
+            "input": json.dumps({"segments": [{"id": path, "ja": text} for path, text in (segments(issue) if texts is None else texts)]}, ensure_ascii=False)}
 
 
 def estimate(issue, price=None):
@@ -238,10 +240,33 @@ def _calls_today(db, now):
     return db.execute("SELECT COUNT(*) FROM llm_usage WHERE lane=? AND at>=?", (LANE, now - 86400)).fetchone()[0]
 
 
+RETRY_AFTER = 600  # seconds before a failed request is tried once more (owner, Dec 1)
+
+
+def _ask(issue, wanted, model, key, transport, db, issue_id, now):
+    """One request for the texts at `wanted` (paths). Returns {path: english}; raises RuntimeError when the request or its answer failed."""
+    texts = [(path, text) for path, text in segments(issue) if path in wanted]
+    try:
+        response = transport(request_body(issue, model, texts), key)
+    except Exception as error:
+        raise RuntimeError(type(error).__name__) from None
+    llm_cost.record(db, LANE, f"weekly-en:{issue_id}", model, response, now=now)
+    try:
+        if response.get("status") != "completed":
+            raise ValueError("incomplete")
+        return {item["id"]: item["en"] for item in json.loads(brief_generator.output_text(response))["segments"]
+                if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError(type(error).__name__) from None
+
+
 def translate(db, issue_id, transport=None, env=None, now=None):
-    """Make the English edition of one issue now. Returns 'done', 'partial' (some texts kept their Japanese), 'fresh' (already made for this
-    Japanese), 'stale' (the Japanese changed while the request was out; nothing saved), 'limit', 'off' or 'failed'. One request at most;
-    the attempt is recorded first, so the same Japanese is never sent twice by itself."""
+    """Make the English edition of one issue now. Returns 'done', 'checks' (texts still failed the checks after one more request: nothing is
+    shown in English), 'fresh' (already made for this Japanese), 'stale' (the Japanese changed while the request was out; nothing saved),
+    'limit', 'off', 'failed' (the request failed; see run_pending for the one retry) or 'given-up' (this Japanese has had its tries).
+
+    Requests for one Japanese version (owner, Dec 1): the first, one more if it fails (about ten minutes later, by run_pending), and one more
+    for only the texts that failed the checks. Each failure is counted before the request is sent, so a crash never sends it again."""
     now = time.time() if now is None else now
     config = configuration(env)
     if not config:
@@ -252,52 +277,93 @@ def translate(db, issue_id, transport=None, env=None, now=None):
     source = fingerprint(issue)
     # Sent with real line breaks (issue 1 stored "\n" as two characters); the fingerprint stays that of the stored text.
     issue = weekly_issues.breaks(issue)
-    if row["en"] and row["en_source"] == source:
+    if edition(row) is not None:
         return "fresh"
+    same = row["en_attempt"] == source
+    failures = row["en_failures"] if same else 0
+    if same and (row["en_state"] == "checks" or failures >= weekly_issues.MAX_FAILURES):
+        return "given-up"
     if _calls_today(db, now) >= limit:
         return "limit"
     with db:
-        db.execute("UPDATE weekly_issues SET en_attempt=?,en_state='failed' WHERE id=?", (source, issue_id))
+        db.execute("UPDATE weekly_issues SET en_attempt=?,en_state='failed',en_failures=?,en_retry_at=?,en_kept='' WHERE id=?",
+                   (source, failures + 1, now + RETRY_AFTER, issue_id))
     answers = {}
-    if segments(issue):
-        transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=240, attempts=1))
+    paths = [path for path, _ in segments(issue)]
+    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=240, attempts=1))
+    if paths:
         try:
-            response = transport(request_body(issue, model), key)
-        except Exception as error:
-            print(f"weekly-translate-failed reason={type(error).__name__}", flush=True)
-            return "failed"
-        llm_cost.record(db, LANE, f"weekly-en:{issue_id}", model, response, now=now)
-        try:
-            if response.get("status") != "completed":
-                raise ValueError("incomplete")
-            answers = {item["id"]: item["en"] for item in json.loads(brief_generator.output_text(response))["segments"]
-                       if isinstance(item, dict) and isinstance(item.get("id"), str)}
-        except (ValueError, KeyError, TypeError) as error:
-            print(f"weekly-translate-failed reason={type(error).__name__}", flush=True)
+            answers = _ask(issue, set(paths), model, key, transport, db, issue_id, now)
+        except RuntimeError as error:
+            print(f"weekly-translate-failed reason={error}", flush=True)
             return "failed"
     english, kept = build(issue, answers)
+    if kept and _calls_today(db, now) < limit:
+        # The texts that failed the checks, asked once more on their own (owner, Dec 1); the ones that passed are kept.
+        try:
+            again = _ask(issue, set(kept), model, key, transport, db, issue_id, now)
+            english, kept = build(issue, {**answers, **{path: text for path, text in again.items() if path in kept}})
+        except RuntimeError as error:
+            print(f"weekly-translate-recheck-failed reason={error}", flush=True)
     with db:
         db.execute("BEGIN IMMEDIATE")
         current = weekly_issues._row(db, issue_id)
         if fingerprint(_row_issue(current)) != source:
             db.execute("UPDATE weekly_issues SET en_state='wanted' WHERE id=?", (issue_id,))
             return "stale"
-        english.update(kept=kept, model=model, at=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"))
-        db.execute("UPDATE weekly_issues SET en=?,en_source=?,en_state='done' WHERE id=?", (json.dumps(english, ensure_ascii=False), source, issue_id))
-    return "partial" if kept else "done"
+        if kept:
+            # Never an English issue with Japanese sentences in it: readers keep the Japanese (with the "isn't ready yet" line) and the
+            # owner's panel lists the texts. Not tried again for this Japanese.
+            db.execute("UPDATE weekly_issues SET en_state='checks',en_kept=?,en_retry_at=0 WHERE id=?", (json.dumps(kept), issue_id))
+            return "checks"
+        english.update(kept=[], model=model, at=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"))
+        db.execute("UPDATE weekly_issues SET en=?,en_source=?,en_state='done',en_failures=0,en_retry_at=0,en_kept='' WHERE id=?",
+                   (json.dumps(english, ensure_ascii=False), source, issue_id))
+    return "done"
+
+
+def _due(row, now):
+    """Why the service should translate this issue now ('asked', 'backfill', 'retry'), or None."""
+    current = fingerprint(_row_issue(row))
+    if edition(row) is not None:
+        return None
+    if row["en_attempt"] != current:
+        # Never tried for this Japanese: asked for (a new draft, a publication), or a published issue with no English for it (owner, Dec 1:
+        # issues published before the English edition existed get one without a manual step).
+        if row["en_state"] == "wanted":
+            return "asked"
+        return "backfill" if row["status"] == "published" and not row["archived_at"] else None
+    if row["en_state"] in ("wanted", "failed") and row["en_failures"] < weekly_issues.MAX_FAILURES and row["en_retry_at"] <= now:
+        return "retry"
+    return None
 
 
 def run_pending(db_path, transport=None, env=None, now=None):
-    """The service loop: translate the issues asked for (a new draft, a publication with missing or stale English), one per call. An issue
-    whose current Japanese was already tried is skipped (no automatic retry)."""
-    with weekly_issues.connect(db_path) as db:
-        for row in db.execute("SELECT * FROM weekly_issues WHERE en_state='wanted' ORDER BY updated_at DESC LIMIT 5").fetchall():
-            if row["en_attempt"] == fingerprint(_row_issue(row)):
-                with db:
-                    db.execute("UPDATE weekly_issues SET en_state='failed' WHERE id=?", (row["id"],))
-                continue
-            return translate(db, row["id"], transport, env, now)
-    return "idle"
+    """The service loop (every minute): one issue per call. First what was asked for, then retries that are due, then published issues
+    without English for their current Japanese, newest first. Each Japanese version is sent at most three times in all (first request, one
+    retry, one recheck), within the daily limit."""
+    now = time.time() if now is None else now
+    order = {"asked": 0, "retry": 1, "backfill": 2}
+    db = weekly_issues.connect(db_path)
+    try:
+        rows = db.execute("SELECT * FROM weekly_issues WHERE status='published' OR en_state IN ('wanted','failed') "
+                          "ORDER BY COALESCE(number,0) DESC, updated_at DESC").fetchall()
+        due = [(order[why], index, row, why) for index, row in enumerate(rows) for why in [_due(row, now)] if why]
+        if not due:
+            return "idle"
+        _, _, row, why = min(due, key=lambda item: item[:2])
+        config = configuration(env)
+        if config is None:
+            return "off"
+        if _calls_today(db, now) >= config[2]:  # quietly: the limit is checked again in translate, and no line every minute
+            return "limit"
+        label = f"number={row['number']}" if row["number"] is not None else "draft"
+        print(f"weekly-en-start {label} why={why}", flush=True)
+        result = translate(db, row["id"], transport, env, now)
+        print(f"weekly-en-done {label} result={result}", flush=True)
+        return result
+    finally:
+        db.close()
 
 
 # ---- the one-off backfill (issues published before the English edition existed) -----------
