@@ -111,6 +111,27 @@ class TargetPublicationTests(unittest.TestCase):
                 self.assertEqual(signals.price_target_observation(self.row(index), self.source, self.now),
                                  (None, reason))
 
+    def test_brokers_missing_before_the_nov_30_audit_are_recognized(self):
+        # Production audit, Nov 30: target posts were withheld as firm-not-recognized; these brokers publish targets on the roster.
+        cases = [
+            ('Berenberg raises $MU price target to $120 from $100', 'Berenberg'),
+            ('$MU: Kepler Cheuvreux cuts PT to $90 from $100', 'Kepler Cheuvreux'),
+            ('$MU PT raised to $120 from $100 at BNP Paribas Exane', 'BNP Paribas Exane'),
+            ('$MU PT raised to $120 from $100 at Cowen', 'Cowen'),
+            ('$MU PT raised to $120 from $100 at TD Cowen', 'TD Cowen'),
+            ('$MU PT raised to $120 from $100 at Piper', 'Piper'),
+            ('MoffettNathanson raises $MU price target to $120 from $100', 'MoffettNathanson'),
+            ('Craig Hallum raises $MU price target to $120 from $100', 'Craig Hallum'),
+        ]
+        for index, (text, firm) in enumerate(cases, 40):
+            with self.subTest(text=text):
+                self.add(index, text, tickers='["MU"]', body=text)
+                item, reason = signals.price_target_observation(self.row(index), self.source, self.now)
+                self.assertEqual(reason, 'eligible')
+                self.assertEqual(item['firm'], firm)
+        self.add(60, 'Unknown Bank raises $MU price target to $120 from $100', tickers='["MU"]', body='Unknown Bank raises $MU price target to $120 from $100')
+        self.assertEqual(signals.price_target_observation(self.row(60), self.source, self.now), (None, 'firm-not-recognized'))
+
     def test_ticker_rating_line_target_form_publishes(self):
         text = ('$MELI | Susquehanna maintains Positive on MercadoLibre, cuts PT to $2400 from $2500\n\n'
                 'Analyst sees consumer-credit changes supporting modest EBIT margin expansion in 2027.')
