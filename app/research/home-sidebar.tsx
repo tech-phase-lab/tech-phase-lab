@@ -8,6 +8,7 @@ import { useAlertsUnread } from "./use-alerts-unread";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
+import { SnsLinks } from "./sns-links";
 import styles from "./home-sidebar.module.css";
 
 const icon = (paths: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>;
@@ -102,7 +103,7 @@ export default function HomeSidebar({ lang, tab, companyCount, savedCount, openV
         <Link className={styles.item} href="/research/learn">{icons.learn}<span>{t("米国株のはじめ方", "US stock basics")}</span></Link>
         <Link className={styles.item} href="/research/faq">{icons.faq}<span>{t("よくある質問・使い方", "FAQ & help")}</span></Link>
       </div>
-      <div className={styles.source}><b>SOURCE FIRST</b><p>{t("数字には、必ず根拠を。", "Every number, with its source.")}</p></div>
+      <div className={styles.source}><b>SOURCE FIRST</b><p>{t("数字には、必ず根拠を。", "Every number, with its source.")}</p><SnsLinks lang={ja ? "ja" : "en"} className={styles.sns} /></div>
     </div>
   </nav>;
 }

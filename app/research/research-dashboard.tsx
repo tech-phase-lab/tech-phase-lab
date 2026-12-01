@@ -37,6 +37,7 @@ import { notebookKey } from "@/lib/research/saved-document";
 import SavedSyncStatus from "./saved-sync-status";
 import SavedEmpty from "./saved-empty";
 import Disclaimer from "../resolute/disclaimer";
+import { SnsLinks } from "./sns-links";
 function subscribeView(callback: () => void) {
   window.addEventListener("hashchange", callback);
   window.addEventListener("popstate", callback);
@@ -349,7 +350,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
           <Bookmark filled /><span>{t(`${savedBurst}件を保存しました`, `${savedBurst} saved`)}</span>
           <button type="button" onClick={() => { setSavedBurst(0); clearFilters(); openView("saved"); }}>{t("保存一覧へ", "View saved")} ›</button>
         </div>}
-        <footer className={styles.footer}><span>TECH PHASE RESEARCH</span><p>{t("変化を読み、一歩先へ。", "Read the shifts. Think ahead.")}</p><nav className={styles.legalLinks} aria-label={t("規約", "Legal")}><Link href="/terms">{t("利用規約", "Terms of Service")}</Link><Link href="/privacy">{t("プライバシーポリシー", "Privacy Policy")}</Link><Link href={TOKUSHOHO_HREF}>{t("特定商取引法", "Legal Notice")}</Link></nav><Disclaimer en={lang === "en"} /></footer>
+        <footer className={styles.footer}><span>TECH PHASE RESEARCH</span><p>{t("変化を読み、一歩先へ。", "Read the shifts. Think ahead.")}</p><SnsLinks lang={lang} className={styles.footerSns} /><nav className={styles.legalLinks} aria-label={t("規約", "Legal")}><Link href="/terms">{t("利用規約", "Terms of Service")}</Link><Link href="/privacy">{t("プライバシーポリシー", "Privacy Policy")}</Link><Link href={TOKUSHOHO_HREF}>{t("特定商取引法", "Legal Notice")}</Link></nav><Disclaimer en={lang === "en"} /></footer>
       </main>
     </div>
   </div>;

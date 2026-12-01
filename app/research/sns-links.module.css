@@ -1,0 +1,11 @@
+/* RIZEL's SNS buttons (owner pack sns-links-1201). Each place sets --sns-size (circle) and --sns-gap. */
+.row { display:flex; align-items:center; justify-content:center; gap:var(--sns-gap,12px); }
+.button { flex:0 0 auto; display:grid; place-items:center; width:var(--sns-size,30px); height:var(--sns-size,30px); border-radius:50%; border:1px solid rgba(255,255,255,.14); box-sizing:border-box; overflow:hidden; }
+/* The sheet and sidebar give their line icons a stroke; these logos are filled shapes only. */
+.row .button svg { display:block; width:54%; height:54%; stroke:none; }
+.button[data-sns="x"], .button[data-sns="tiktok"] { background:#000; }
+.button[data-sns="youtube"] { background:#fff; }
+/* The YouTube mark is wide: its red body takes about 80% of the circle's width. */
+.row .button[data-sns="youtube"] svg { width:93%; height:93%; }
+.button[data-sns="instagram"] { background:radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+.button:focus-visible { outline:2px solid #8fe3c0; outline-offset:2px; }

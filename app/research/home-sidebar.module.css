@@ -19,6 +19,8 @@
 .source{padding:14px 12px 0;border-top:1px solid #1a2332}
 .source b{display:block;font:500 10px var(--font-geist-mono),monospace;letter-spacing:.22em;color:#7fd6b0}
 .source p{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:#566174}
+/* SNS row under SOURCE FIRST, left edge on its text (owner pack sns-links-1201). */
+.source .sns{--sns-size:32px;--sns-gap:10px;justify-content:flex-start;margin-top:14px}
 
 /* Every row the same: 14px text, 18px icon, 44px high (owner, Oct 14). */
 .menu .item{box-sizing:border-box;min-height:44px;height:44px;padding:0 12px;font-size:14px;line-height:1.2}

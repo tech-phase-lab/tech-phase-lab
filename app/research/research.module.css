@@ -1833,6 +1833,12 @@
 
 .legalLinks { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 22px; margin-top:12px; font-size:12px; }
 .legalLinks a { color:var(--muted,#8a95a3); text-decoration:underline; text-underline-offset:3px; }
+/* SNS row above the legal links (owner pack sns-links-1201): 38px circles 14px apart, 18px under the brand line, 16px over the links.
+   On a wide screen the footer wraps so the row, the links and the disclaimer each take their own centred line (見本5). */
+.footer { flex-wrap:wrap; row-gap:0; }
+.footer .footerSns { flex-basis:100%; --sns-size:38px; --sns-gap:14px; margin-top:18px; }
+.footer .footerSns + .legalLinks { flex-basis:100%; margin-top:16px; }
+@media(min-width:761px) { .footer > [data-disclaimer] { flex-basis:100%; text-align:center; } }
 
 /* ---- 保存したリサーチ / 記事選び / 記事ページ (Oct 29 design) ---- */
 /* The ribbon hangs from the header's gold line, as on 銘柄手帳 (owner, Nov 26): it reaches up under the opaque sticky header, which cuts it off
