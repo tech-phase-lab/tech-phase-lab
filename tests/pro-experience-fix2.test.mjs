@@ -135,7 +135,7 @@ test("Stock Comparison: 「PROは全銘柄対応。3銘柄まで同時に比較�
   const ui = read(`${SAMPLES}compare.tsx`);
   const rule = ui.indexOf("3つ目を選ぶと、①が外れて入れ替わります"), pro = ui.indexOf("PROは全銘柄対応。3銘柄まで同時に比較できます。");
   // English (Dec 1 review): no promise of every stock; the data has to be there.
-  assert.ok(ui.includes('"Compare up to 3 supported stocks with PRO."') && !ui.includes("PROならすべての銘柄で比較できます"));
+  assert.ok(ui.includes('"PRO supports all stocks. Compare up to 3 at once."') && !ui.includes("PROならすべての銘柄で比較できます"));
   assert.ok(rule > 0 && pro > rule && pro < ui.indexOf("もう1つ選ぶと"), "under the rule, above the result");
   assert.match(ui, /<p className=\{styles\.pickPro\}>/);
   assert.doesNotMatch(ui, /disabled/);
@@ -285,7 +285,7 @@ test("「PROではじめる」 is gold and glowing (52px, radius 14px, 16px 800 
   assert.match(go, /color:#2a1d07/);
   assert.match(go, /font:800 16px/);
   assert.match(go, /box-shadow:0 0 22px rgba\(226,194,122,\.45\),inset 0 1px 0 rgba\(255,255,255,\.5\)/);
-  assert.match(read("../app/research/pro-experience/screen.tsx"), /PROなら好きな銘柄で使えます/);
+  assert.match(read("../lib/research/pro-experience-samples.ts"), /PROなら好きな銘柄で使えます/); // owner, Dec 1: only on the any-stock samples (START_NOTE_FEATURES)
   // Operator access (AGENTS.md): the owner's accounts count as PRO everywhere and never see the button.
   assert.ok(OWNER_ACCOUNT_ID && PRODUCTION_OWNER_ACCOUNT_ID);
   assert.equal(showStartButton({ settled: true, plan: "free", ownerAccount: true, ownerRole: false }), false);

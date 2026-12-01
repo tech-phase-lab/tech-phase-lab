@@ -12,7 +12,9 @@ import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {parseRiskArticle,parseRiskRizel,readingParts,formatReading,riskDate,marketStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {RISK_POLICY} from '../../lib/resolute/risk-policy.ts';
+import {storyTime} from '../../lib/resolute/story-time.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
+import {notNewsKind,isConcreteEvent,NOT_NEWS_KINDS} from '../../lib/resolute/shock-news-kind.ts';
 import {parseCandidate,parsePicks,autoPicks,parseAdded,rizelIssues,rizelVarietyIssues,rizelRecentShapes,recentRizelShape,normalizeNote,numbersNote,UNJUDGED,storyTerms} from '../../lib/resolute/shock-picks.ts';
 export {rizelIssues};
 
@@ -44,18 +46,41 @@ export function measuredPercents(title,market){
 }
 const groupOf=title=>storyScope(title)==='company'?'company':'market';
 export const INTAKE_MAX={market:24,company:24};
+// ---- Freshness (owner, Dec 1: 「とにかく新鮮なネタを提供したい」). ----
+/** A story older than this (hours since publication) drops one tier; it is never removed. */
+export const FRESH_HOURS=18;
+const ageHours=(c,now)=>(now.getTime()-Date.parse(c.publishedAt))/3600000;
+export const isStale=(c,now)=>ageHours(c,now)>FRESH_HOURS;
+/** Min, median and max age in hours (one decimal) of a list of stories: numbers only, for the run's log line. */
+export function ageStats(list,now){
+ const a=list.map(c=>ageHours(c,now)).filter(Number.isFinite).sort((x,y)=>x-y),r=x=>Math.round(x*10)/10;
+ if(!a.length)return null;const m=a.length>>1;return {min:r(a[0]),median:r(a.length%2?a[m]:(a[m-1]+a[m])/2),max:r(a[a.length-1]),stale:a.filter(x=>x>FRESH_HOURS).length};
+}
+/** The ranking with freshness applied: within each list a story older than FRESH_HOURS moves down one place, and between two stories on
+ * the same place the newer one comes first. Must-capture stories stay ahead of the rest (withPriority); nothing is removed. */
+export function withFreshness(ranking,stories,now){
+ const out={market:[],company:[]};
+ for(const g of ['market','company']){
+  const story=p=>stories[Number(p.key.slice(1))-1],pri=p=>{const c=story(p);return c&&priorityRank(c.title)!==null?0:1;};
+  out[g]=ranking[g].map((p,i)=>{const c=story(p);return {p,pri:pri(p),tier:i+(c&&isStale(c,now)?1:0),at:c?Date.parse(c.publishedAt):0};})
+   .sort((a,b)=>a.pri-b.pri||a.tier-b.tier||b.at-a.at).map(x=>x.p);
+ }
+ return out;
+}
 /** The day's stories (pure): the feed's stories published since the previous publish run (risk-edition.ts), measured on the edition's
  * session when it has closed. Must-capture topics (shock-priority.ts) come first in each group and are never cut; then up to
  * INTAKE_MAX per group go to the AI, the most likely to matter first. */
 export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
  const intake=inspectCandidateFeed(feed,now,{wide:true});
- const d={...intake.diagnostics,outsideEdition:0,duplicateHeadline:0,barePriceMove:0,recap:0,earlierSession:0,percentMismatch:0,sameEvent:0,groups:{market:0,company:0}};
+ const d={...intake.diagnostics,outsideEdition:0,notNews:Object.fromEntries(NOT_NEWS_KINDS.map(k=>[k,0])),duplicateHeadline:0,barePriceMove:0,recap:0,earlierSession:0,percentMismatch:0,sameEvent:0,groups:{market:0,company:0}};
  const seen=new Set(),kept=[];
  const pr=c=>priorityRank(c.title)??99;
- const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||candidateScore(b)-candidateScore(a)||(b.body.length>=400)-(a.body.length>=400)||b.publishedAt.localeCompare(a.publishedAt));
+ const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||isConcreteEvent(b.title)-isConcreteEvent(a.title)||candidateScore(b)-candidateScore(a)||b.publishedAt.localeCompare(a.publishedAt)||(b.body.length>=400)-(a.body.length>=400));
  for(const c of ordered){
   if(!inEdition(c.publishedAt,edition)){d.outsideEdition++;continue;}
   if(seen.has(c.fingerprint)){d.duplicateHeadline++;continue;}seen.add(c.fingerprint);
+  // Not news (owner, Dec 1): futures moves, opinion pieces and chatter never; a price-only recap unless it is a must-capture topic.
+  const kind=notNewsKind(c.title,c.publisher);if(kind&&(kind!=='price-only'||pr(c)===99)){d.notNews[kind]++;continue;}
   if(groupOf(c.title)==='company'&&isBarePriceMove(c.title)&&pr(c)===99){d.barePriceMove++;continue;}
   if(isRecapHeadline(c.title)){d.recap++;continue;}
   // About an earlier session by weekday or date (「米国株は水曜日に下落しました」 in Saturday's edition): not this edition's news.
@@ -67,6 +92,7 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
  }
  const out=[];for(const g of ['market','company']){const all=kept.filter(c=>c.group===g),must=all.filter(c=>pr(c)<99),list=[...must,...all.filter(c=>pr(c)===99).slice(0,Math.max(0,INTAKE_MAX[g]-must.length))];d.groups[g]=list.length;out.push(...list);}
  d.priority=kept.filter(c=>pr(c)<99).length;
+ d.ageHours=ageStats(out,now);
  return {stories:out,diagnostics:d,edition};
 }
 
@@ -92,7 +118,8 @@ export const RANK_INSTRUCTIONS='You rank the day\'s news for a Japanese investor
  +'reasonJa: one short plain Japanese sentence (at most 50 characters), '
  +'reasonEn: the same in English (at most 20 words), saying what the news is and why it matters, with no prediction, no advice, no evaluation of future impact, '
  +'and no number that is not in the input. Prefer a story with enough text (textChars about 400 or more) over a thinner one about the same news. '
- +'A story with a "priority" list is about a must-capture topic (a crash, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil): always include it and rank it above the others of its list. No markdown.';
+ +'Prefer concrete events (an announcement, guidance, results, a deal, regulation, an index addition or removal) over market commentary, and never pick a futures move, an opinion piece or a price-only recap. '
+ +'A story with a "priority" list is about a must-capture topic (a crash, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil, an index addition or removal): always include it and rank it above the others of its list. No markdown.';
 const rankItem={type:'object',additionalProperties:false,required:['key','stars','reasonJa','reasonEn'],properties:{key:{type:'string'},stars:{type:'integer'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
 export const RANK_SCHEMA={type:'object',additionalProperties:false,required:['market','company'],properties:{market:{type:'array',maxItems:10,items:rankItem},company:{type:'array',maxItems:10,items:rankItem}}};
 /** The ranking input: every story with its rubric type and ★ range. The text excerpt shrinks (600 → 120 characters) until the input
@@ -249,7 +276,7 @@ const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='objec
  * for the mail. `cache` (shock-ai-cache.mjs): a story summarised, withheld or translated before is not sent to the AI again. */
 export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fetch,rank=rankStories,summarize=summarizeCandidate,translate=translateTitles,limits={market:RISK_POLICY.ownerPicks.market,company:RISK_POLICY.ownerPicks.company},log=console.log,cache=aiCache()}){
  const day=riskDate(now),{stories,diagnostics,edition}=editionIntake(feed,now,{moves});
- const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withPriority(r0.ranking,stories)};
+ const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withFreshness(withPriority(r0.ranking,stories),stories,now)};
  const byKey=new Map(stories.map((c,i)=>[`s${i+1}`,c])),candidates=[],held=[],run={backstops:SUMMARY_BACKSTOPS};let attempts=0,earlier=0,paid=0;
  for(const g of ['market','company']){
   let n=0;
@@ -276,7 +303,7 @@ export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fe
  const withheld=[],count={market:0,company:0};
  held.forEach((h,i)=>{const ja=titlesJa[i]??null;count[h.g]++;withheld.push({title:h.c.title,titleJa:ja,url:h.c.url,reason:h.reason});
   candidates.push(withheldCandidate(h.c,h.g,Math.min(50,limits[h.g]+count[h.g]),h.p,r.by,h.reason,ja));});
- return {day,candidates,withheld,edition,diagnostics:{...diagnostics,rank:{by:r.by,attempts:r.attempts,...(r.failure?{failure:r.failure}:{}),...(r.cached?{cached:r.cached}:{})},summaries:attempts,withheld:withheld.length,
+ return {day,candidates,withheld,edition,diagnostics:{...diagnostics,candidateAgeHours:ageStats(candidates.filter(c=>!c.withheld),now),rank:{by:r.by,attempts:r.attempts,...(r.failure?{failure:r.failure}:{}),...(r.cached?{cached:r.cached}:{})},summaries:attempts,withheld:withheld.length,
   summaryEarlierSession:earlier,titlesJa:titlesJa.filter(Boolean).length,
   ai:{summariesPaid:paid,summariesCached:attempts-paid,backstopsLeft:run.backstops,...(run.primaryRejected?{primaryRejected:run.primaryRejected}:{}),...(run.primaryDown?{primaryDown:true}:{}),cache:{...cache.stats}}}};
 }
@@ -663,13 +690,14 @@ export function candidatesMailText({day,candidates,planned,withheld=[],rank=null
  if(!planned.length)lines.push(unjudged.length?'★が決まったニュースがないため、自動では公開しません。下のニュースから選び、★を決めてください。':'公開できるニュースが見つかりませんでした。','');
  planned.forEach((p,i)=>{
   const c=candidates.find(x=>x.id===p.id);if(!c)return;
-  lines.push(`${i+1}. ${c.ja.title}`,`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'なし').replace(/\n/g,'\n  ')}`);
+  const when=storyTime(c.publishedAt,'ja');
+  lines.push(`${i+1}. ${c.ja.title}`,...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'なし').replace(/\n/g,'\n  ')}`);
   const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');for(const l of n)lines.push(`  ${l.text}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
   lines.push(`出典: ${c.source.publisher?c.source.publisher+' ':''}${c.url}`,`このニュースを直す: ${OWNER_PAGE_URL}?edit=${c.id}`,'');
  });
  // Stories whose ★ is not judged (owner, Nov 28): listed for the owner, never published automatically.
  if(unjudged.length){lines.push(`★が未判定のニュース（${unjudged.length}件。選ばなければ公開しません）:`);
-  for(const c of unjudged.slice(0,10))lines.push(`・${c.ja.title}`,`  ${UNJUDGED.ja}`,`  要約: ${summaryText(c.ja)}`,`  このニュースを選ぶ: ${OWNER_PAGE_URL}`);lines.push('');}
+  for(const c of unjudged.slice(0,10)){const when=storyTime(c.publishedAt,'ja');lines.push(`・${c.ja.title}`,...(when?[`  発表: ${when}`]:[]),`  ${UNJUDGED.ja}`,`  要約: ${summaryText(c.ja)}`,`  このニュースを選ぶ: ${OWNER_PAGE_URL}`);}lines.push('');}
  lines.push(`訂正がある場合はこちら（${answerUntilJst}まで）: ${OWNER_PAGE_URL}`);
  const skipped=withheld.filter(w=>w&&typeof w.title==='string').slice(0,10);
  if(skipped.length){lines.push('',`要約できなかったニュース（${withheld.length}件）:`);for(const w of skipped)lines.push(`・${typeof w.titleJa==='string'&&w.titleJa.trim()?w.titleJa.trim().slice(0,100):`（見出しを日本語にできませんでした）${typeof w.url==='string'?' '+w.url:''}`}`,`  ${WITHHELD_REASON_JA[w.reason]??WITHHELD_REASON_JA.unknown}`);}

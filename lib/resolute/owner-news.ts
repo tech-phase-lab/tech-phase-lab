@@ -13,14 +13,15 @@ export const DRAFT_PROMPT = 'You read news for a Japanese investor tool. The pic
   + 'Answer with one JSON object only: {"ja":{"title":"","summary":""},"en":{"title":"","summary":""},"publisher":""}. If nothing readable is news, return empty strings.';
 export type DraftInput = { images: string[]; text: string; url: string | null };
 export type Draft = { ja: { title: string; summary: string }; en: { title: string; summary: string }; publisher: string | null };
-/** The request body: up to MAX_DRAFT_IMAGES data URLs, text up to MAX_DRAFT_TEXT, an optional https URL; at least a picture or text. */
+/** The request body: up to MAX_DRAFT_IMAGES data URLs, text up to MAX_DRAFT_TEXT, an optional https URL; at least one of them. */
 export function parseDraftInput(v: unknown): DraftInput {
   const x = v as { images?: unknown; text?: unknown; url?: unknown };
   const images = Array.isArray(x?.images) ? x.images : [], text = typeof x?.text === 'string' ? x.text.trim() : '';
   if (!x || typeof x !== 'object' || images.length > MAX_DRAFT_IMAGES || !images.every(i => typeof i === 'string') || text.length > MAX_DRAFT_TEXT) throw Error('INVALID_INPUT');
   let url: string | null = null;
   if (typeof x.url === 'string' && x.url.trim()) { const u = new URL(x.url.trim()); if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2048) throw Error('INVALID_INPUT'); url = u.href; }
-  if (!images.length && !text) throw Error('INVALID_INPUT');
+  // A URL alone is enough (owner, Dec 1): the route reads that page (owner-article.ts) and drafts from its text.
+  if (!images.length && !text && !url) throw Error('INVALID_INPUT');
   return { images: images as string[], text, url };
 }
 /** The prompt with the owner's text and URL appended (as data). */

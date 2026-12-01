@@ -56,5 +56,12 @@ test("the monitor makes the English edition after each generated draft and on pu
   const generator = read("scripts/research/weekly_generator.py"), service = read("scripts/research/service.py"), issues = read("scripts/research/weekly_issues.py");
   assert.match(generator, /weekly_translate\.translate\(db, item\["id"\], translate_transport, env\)/);
   assert.match(service, /weekly_translate\.run_pending\(self\.db_path\)/);
-  assert.match(issues, /if english_edition\(row\) is None:\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted' WHERE id=\?", \(issue_id,\)\)/);
+  assert.match(issues, /if english_edition\(row\) is None and row\["en_attempt"\] != fingerprint\(row_issue\(row\)\):\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted' WHERE id=\?", \(issue_id,\)\)/);
+});
+
+test("the owner's line names the automatic retry and the texts that failed the checks twice (owner, Dec 1)", () => {
+  const page = read("app/research/weekly/issues.tsx");
+  assert.match(page, /english\.state === "retry"\) return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。/);
+  assert.match(page, /english\.state === "checks"\) return `英語版: \$\{english\.kept\.length\}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。/);
+  assert.doesNotMatch(page, /同じ日本語では自動でやり直しません/);
 });
