@@ -118,3 +118,39 @@ class ArticleExpectations(unittest.TestCase):
         self.assertEqual(c.readings('revenue of $540.2M compared with $268.0M a year ago; analysts expected more'), [])
         self.assertEqual(c.readings('EPS of $1.36, up from $0.67 a year ago'), [])
         self.assertEqual(c.readings('revenue rose to $3.16 billion from $2.07 billion'), [])
+
+
+class ResultsPostExpectations(unittest.TestCase):
+    """release_consensus.x_readings: the expectations of a results post, by section (this quarter / the outlook)."""
+
+    POST = ('$CRDO Credo Q2 FY27 Highlights\n🔹 Revenue: $540.2M (Est. $532.0M) 🟢; +101.5% YoY\n🔹 Adj. EPS: $1.36 (Est. $1.29) 🟢\n'
+            '🔹 Non-GAAP Gross Margin: 67.6% (Est. 67.8%) 🔴\n\nQ3 Guidance:\n🔹 Revenue: $645M-$655M (Est. $647M) 🟡\n'
+            '🔹 Non-GAAP Opex: $100M-$105M\n\nOther Q2 Metrics:\n🔹 Non-GAAP Operating Income: $262.4M (Est. $260.0M) 🟢')
+
+    def test_sections_and_values(self):
+        import release_consensus as c
+        from decimal import Decimal as D
+        got = [(s, k, a, e) for s, _label, k, a, e in c.x_readings(self.POST)]
+        self.assertEqual(got, [('results', 'money', D('540.2'), D('532.0')), ('results', 'share', D('1.36'), D('1.29')),
+                               ('results', 'percent', D('67.6'), D('67.8')), ('guidance', 'money', (D('645'), D('655')), D('647')),
+                               ('results', 'money', D('262.4'), D('260.0'))])
+
+    def test_attach_matches_the_release_figures_and_never_names_the_source(self):
+        import json
+        import sqlite3
+        import release_consensus as c
+        db = sqlite3.connect(':memory:')
+        db.row_factory = sqlite3.Row
+        db.execute('CREATE TABLE signal_documents(source_id,url,sha,title,text,first_seen_at,last_seen_at)')
+        db.execute("INSERT INTO signal_documents VALUES('x-wallstengine','https://x.com/wallstengine/status/1','s',?,?,'2026-12-01T21:12:00+00:00','x')",
+                   (self.POST[:60], self.POST))
+        text = (FIXTURES / 'credo-results-q2fy27-ir.txt').read_text()
+        _key, payload = flash.build('CRDO', 'https://x', release_extras.supplement(text, flash.PROFILES['CRDO']['parse'](text, None)),
+                                    '2026-12-01T21:09:32.504+00:00')
+        out = {f['key']: f.get('comparisons', {}).get('consensus') for f in c.attach(db, payload)['facts']}
+        self.assertEqual((out['revenue'], out['adjusted-eps'], out['adjusted-gross-margin'], out['guidance-revenue'], out['eps']),
+                         ('$532M', '$1.29', '67.8%', '$647M', None))
+        self.assertNotIn('wallstengine', json.dumps(c.attach(db, payload)['facts']).lower())
+        # a post from before the release is not this quarter's
+        db.execute("UPDATE signal_documents SET first_seen_at='2026-11-30T21:00:00+00:00'")
+        self.assertFalse(any('consensus' in f.get('comparisons', {}) for f in c.attach(db, payload)['facts']))

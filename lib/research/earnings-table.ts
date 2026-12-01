@@ -141,13 +141,13 @@ const outlookLabel = (ja: string) => outlookName(ja).replace(/見通し(?=（[^�
 const GUIDANCE_RANK = ["revenue", "gross-margin", "adjusted-gross-margin", "operating-expenses", "adjusted-operating-expenses", "eps", "adjusted-eps"];
 const guidanceRank = (key: string) => { const i = GUIDANCE_RANK.indexOf(key.replace(/^guidance-(?:fy-)?/, "")); return i < 0 ? GUIDANCE_RANK.length : i; };
 
-/** 「（市場予想 5.32億ドル・Benzinga）」: the expectation a stored news article states for this figure, always with its publisher. */
+/** 「（市場予想 5.32億ドル）」: the expectation stored with this figure (release_consensus.py); its source is never named. */
 function articleConsensus(key: string, fact: ResultFact): TableRow["note"] {
-  const c = fact.comparisons?.consensus, source = fact.comparisons?.consensusSource;
-  if (!c || !source) return null;
+  const c = fact.comparisons?.consensus;
+  if (!c) return null;
   const v = c.endsWith("%") ? { ja: c, en: c } : PER_SHARE.has(key) || /eps/.test(key) ? (() => { const p = parseFigure(c); return p ? perShare(p.value) : null; })()
     : (() => { const p = parseFigure(c); return p ? { ja: moneyJa(p.value, p.currency || "$"), en: moneyEn(p.value, p.currency || "$") } : null; })();
-  return v ? { ja: `（市場予想 ${v.ja}・${source}）`, en: `(Consensus ${v.en}, ${source})` } : null;
+  return v ? { ja: `（市場予想 ${v.ja}）`, en: `(Consensus ${v.en})` } : null;
 }
 const joinNotes = (a: TableRow["note"], b: TableRow["note"]): TableRow["note"] => !a ? b : !b ? a : { ja: `${a.ja}${b.ja}`, en: `${a.en} ${b.en}` };
 

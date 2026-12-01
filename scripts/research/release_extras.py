@@ -319,6 +319,29 @@ def same_outlook(text, at):
     return out
 
 
+MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december')
+ACQUISITION = re.compile(r'(?:On ([A-Z][a-z]+) (\d{1,2}), (20\d\d), )?(?:the Company|[A-Z][A-Za-z]+(?: Technology)?(?:, Inc\.)?|we) '
+                         r'(?:entered into|signed) (?:a definitive |an |a )?(?:merger )?agreement to acquire [A-Z][A-Za-z0-9.&\- ]{1,60}? \((?:“|")([A-Z][A-Za-z0-9&\-]{1,30})(?:”|")\)')
+CLOSE_BY = re.compile(r'(?i)\bclose (?:by|before|in) the end of (?:calendar |fiscal )?(?:year )?(20\d\d)')
+
+
+def release_points(flat):
+    """Facts for 「決算資料のポイント」 (earnings-card-1202 §4-7), only as the release states them: an agreed acquisition (the target's short
+    name the release defines, the date it was agreed and the year it aims to close). The page writes the sentence from these fields."""
+    points = []
+    found = {m[4]: m for m in ACQUISITION.finditer(flat)}
+    if len(found) == 1:
+        m = next(iter(found.values()))
+        point = {'kind': 'acquisition', 'target': m[4]}
+        if m[1] and m[1].lower() in MONTHS:
+            point['agreedOn'] = f'{m[3]}-{MONTHS.index(m[1].lower()) + 1:02d}-{int(m[2]):02d}'
+        close = {c[1] for c in CLOSE_BY.finditer(flat)}
+        if len(close) == 1:
+            point['closeBy'] = close.pop()
+        points.append(point)
+    return points
+
+
 def supplement(text, parsed):
     """`parsed` with the extra figures appended (keys it already has are kept as they are). Never raises: on any error the
     table parser's result is returned unchanged."""
@@ -335,6 +358,9 @@ def supplement(text, parsed):
             if fact[0] == 'guidance-revenue' and 'guidance-revenue' in have:
                 continue
             extra.append(fact)
+        points = release_points(flat)
+        if points:
+            parsed = {**parsed, 'points': points}
         if not extra:
             return parsed
         facts = list(parsed['facts'])

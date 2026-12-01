@@ -62,12 +62,13 @@ LABELS = {
     'operating-cash-flow': ('営業キャッシュフロー', 'Operating cash flow'),
     'capex': ('設備投資', 'Capital expenditures'),
     'share-repurchases': ('自社株買い', 'Share repurchases'),
+    'dividends': ('配当', 'Dividends paid'),
     'cash': ('期末現金・現金同等物', 'Cash and cash equivalents'),
     'cash-and-investments': ('現金・短期投資', 'Cash and short-term investments'),
 }
 ORDER = ['revenue', 'data-center-revenue', 'communications-revenue', 'gross-margin', 'adjusted-gross-margin', 'eps', 'adjusted-eps',
          'net-income', 'operating-income', 'adjusted-operating-income', 'adjusted-ebitda', 'adjusted-net-income', 'operating-cash-flow',
-         'capex', 'share-repurchases', 'cash', 'cash-and-investments', 'guidance-revenue']
+         'capex', 'share-repurchases', 'dividends', 'cash', 'cash-and-investments', 'guidance-revenue']
 
 
 def signed(text):
@@ -819,7 +820,8 @@ STATEMENT = {
                           'rows': [('data-center-revenue', 'Data center'), ('communications-revenue', 'Communications and other')]},
              'cash-flow': {'heading': 'Condensed Consolidated Statements of Cash Flows', 'ago': 1,
                            'rows': [('operating-cash-flow', 'Net cash provided by operating activities'),
-                                    ('capex', 'Purchases of property and equipment'), ('share-repurchases', 'Repurchases of common stock')]},
+                                    ('capex', 'Purchases of property and equipment'), ('share-repurchases', 'Repurchases of common stock'),
+                                    ('dividends', 'Dividend payments to stockholders')]},
              'rows': {'revenue': 'Net revenue', 'cost': 'Cost of goods sold', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
                       # Q1 FY27 (May 27): "Provision (benefit) for income taxes"; a first quarter prints three columns
                       # Q3 FY26 (Dec 2, 2025): "(loss)" in every label (a loss in the year-earlier column) and "Weighted-average shares: Basic"
@@ -2204,6 +2206,7 @@ def build(ticker, url, parsed, observed_at, publisher=None):
         'titleEn': f'{ticker} {period} earnings: ' + ', '.join(f['en'] + ' ' + f['value'] for f in first),
         'facts': facts, 'url': url, 'publisher': publisher or PROFILES[ticker]['publisher'],
         'publishedAt': observed_at, 'observedAt': observed_at, 'method': parsed.get('method', 'deterministic-issuer-table'),
+        **({'points': parsed['points']} if parsed.get('points') else {}),
     }
 
 

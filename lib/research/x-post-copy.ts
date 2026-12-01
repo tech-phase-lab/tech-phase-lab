@@ -115,14 +115,14 @@ function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: st
     }
     return revision === "same" ? { mark: "✅", text: `${text}（据え置き）` } : { mark: revision === "up" ? "⭕️" : "❌", text: `${text}（${revision === "up" ? "上方修正" : "下方修正"}）` };
   }
-  // the expectation a stored article states (Dec 2): written with its publisher, and the line marked against it
-  const expected = fact.comparisons?.consensus && fact.comparisons.consensusSource ? fact.comparisons : null;
+  // the expectation a results post or an article states (Dec 2), never with its source's name; the line is marked against it
+  const expected = fact.comparisons?.consensus ? fact.comparisons : null;
   const margin = /^(-?\d+(?:\.\d+)?)%$/.exec(fact.value);
   if (margin) {
-    // "粗利益率（調整後） 67.6%（市場予想67.8%・Benzinga、前年比−0.1pt）"
+    // "粗利益率（調整後） 67.6%（市場予想67.8%、前年比−0.1pt）"
     const before = /^(-?\d+(?:\.\d+)?)%$/.exec(yearAgoOf(fact) ?? "");
     const d = before ? Number(margin[1]) - Number(before[1]) : null;
-    const parts = [expected ? `市場予想${expected.consensus}・${expected.consensusSource}` : "", d === null ? "" : `前年比${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}pt`].filter(Boolean);
+    const parts = [expected ? `市場予想${expected.consensus}` : "", d === null ? "" : `前年比${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}pt`].filter(Boolean);
     const est = expected ? Number(expected.consensus!.replace("%", "")) : NaN;
     const mark: Mark = Number.isFinite(est) ? (Math.abs(Number(margin[1]) - est) < 0.05 ? "✅" : Number(margin[1]) > est ? "⭕️" : "❌") : "✅";
     return { mark, text: `${LABEL[fact.key] ?? fact.ja} ${fact.value}${parts.length ? `（${parts.join("、")}）` : ""}` };
@@ -137,21 +137,21 @@ function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: st
     const name = fact.key === "eps" && gaapNamed ? "EPS（GAAP）" : EPS_NAME[fact.key];
     if (consensus && consensusKey === fact.key) return { mark: forecastMark(v, consensus.estimate), text: `${name} ${perShareText(v)}（市場予想${perShareText(consensus.estimate)}${yoy ? `、${yoy}` : ""}）` };
     const est = expected ? parseAmount(expected.consensus!) : null;
-    if (est !== null) return { mark: forecastMark(v, est), text: `${name} ${perShareText(v)}（市場予想${perShareText(est)}・${expected!.consensusSource}${yoy ? `、${yoy}` : ""}）` };
+    if (est !== null) return { mark: forecastMark(v, est), text: `${name} ${perShareText(v)}（市場予想${perShareText(est)}${yoy ? `、${yoy}` : ""}）` };
     return { mark: "✅", text: `${name} ${perShareText(v)}${yoy ? `（${yoy}）` : ""}` };
   }
   const name = fact.key === "net-income" ? (v < 0 ? "純損失" : "純利益") + (gaapNamed ? "（GAAP）" : "") : fact.key === "operating-income" ? (v < 0 ? "営業損失" : "営業利益") + (gaapNamed ? "（GAAP）" : "")
     : fact.key === "adjusted-net-income" ? (v < 0 ? "調整後純損失" : "調整後純利益") : fact.ja;
   const est = expected ? parseAmount(expected.consensus!) : null;
-  if (est !== null) return { mark: forecastMark(v, est), text: `${LABEL[fact.key] ?? name} ${oku(v)}（市場予想${oku(est)}・${expected!.consensusSource}${yoy ? `、${yoy}` : ""}）` };
+  if (est !== null) return { mark: forecastMark(v, est), text: `${LABEL[fact.key] ?? name} ${oku(v)}（市場予想${oku(est)}${yoy ? `、${yoy}` : ""}）` };
   return { mark: "✅", text: `${LABEL[fact.key] ?? name} ${oku(v)}${yoy ? `（${yoy}）` : ""}` };
 }
-/** An outlook line with the expectation a stored article states for it (Dec 2): 「次四半期売上見通し 6.45〜6.55億ドル（市場予想6.47億ドル・Benzinga）」. */
+/** An outlook line with the expectation a stored article states for it (Dec 2): 「次四半期売上見通し 6.45〜6.55億ドル（市場予想6.47億ドル）」. */
 function withOutlookConsensus(fact: ResultFact, row: Line | null): Line | null {
   const c = fact.comparisons;
-  if (!row || !fact.key.startsWith("guidance-") || !c?.consensus || !c.consensusSource) return row;
+  if (!row || !fact.key.startsWith("guidance-") || !c?.consensus) return row;
   const v = c.consensus.endsWith("%") ? c.consensus : (() => { const n = parseAmount(c.consensus); return n === null ? null : /eps/.test(fact.key) ? perShareText(n) : oku(n); })();
-  return v ? { ...row, text: `${row.text}（市場予想${v}・${c.consensusSource}）` } : row;
+  return v ? { ...row, text: `${row.text}（市場予想${v}）` } : row;
 }
 /** Copy names of the figures added on Dec 2 (GAAP / adjusted named as on the card). */
 const LABEL: Record<string, string> = { "gross-margin": "粗利益率（GAAP）", "adjusted-gross-margin": "粗利益率（調整後）", "adjusted-operating-income": "営業利益（調整後）",

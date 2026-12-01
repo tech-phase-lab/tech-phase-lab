@@ -17,13 +17,16 @@ function plausibleYearAgo(value: string, year: string): boolean {
 export type ResultComparisons = { forecast?: string; previous?: string; previousRevisedFrom?: string; yearAgo?: string; growth?: string;
   /** An outlook's previous figure for the same period, as the release states it ("Previous FY27 $167.0"): 上方修正/下方修正 (Nov 28). */
   priorGuidance?: string;
-  /** The market's expectation for this figure as a stored news article states it (scripts/research/release_consensus.py, Dec 2), and
-   * that article's publisher, always shown with it. Never estimated; empty when no article states one. */
-  consensus?: string; consensusSource?: string };
+  /** The market's expectation for this figure (scripts/research/release_consensus.py, Dec 2): read from a results post or a news
+   * sentence that states it next to the company's own figure. Never estimated; the source's name is never shown (earnings-card-1202 §3). */
+  consensus?: string };
+/** 「決算資料のポイント」 facts the release states (release_extras.release_points): the page writes the sentence. */
+export type ReleasePoint = { kind: 'acquisition'; target: string; agreedOn?: string; closeBy?: string };
 export type ResultFact = { key:string; ja:string; en:string; value:string; comparisons?:ResultComparisons };
 export type ResultBrief = {
   id:string; researchId:string; kind:'earnings'|'economic'; ticker:string; period:string;
   titleJa:string; titleEn:string; facts:ResultFact[];
+  points?:ReleasePoint[];
   url:string; publisher:string; publishedAt:string; observedAt:string; publicAt:string;
   processingMs:number; sourceToDetectionMs:number|null; detectionToPublicMs:number|null;
 };
@@ -59,7 +62,7 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       for(const k of ['key','ja','en','value'])if(typeof o[k]!=='string'||!(o[k] as string).trim()||(o[k] as string).length>80)throw Error('Invalid fact');
       // Oct 11: U.S. inflation keeps its index, core and basis; ASML (€),
       // TSMC (NT$) and SK hynix (₩) keep the currency they reported in.
-      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|data-center-revenue|communications-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|capex|share-repurchases|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
+      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|data-center-revenue|communications-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|capex|share-repurchases|dividends|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
         ||!/^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?(?: ± (?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?|-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?)?$/i.test(o.value as string))throw Error('Invalid fact value');
       const comparisons: ResultComparisons = {};
       // Optional detail is isolated from the already validated actual. It is
@@ -93,16 +96,19 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       if (kind === 'earnings' && researchId.startsWith('ir-flash-') && o.comparisons && typeof o.comparisons === 'object' && !Array.isArray(o.comparisons)) {
         const raw = o.comparisons as Record<string, unknown>;
         const sameKind = (v: string) => v.endsWith('%') === /%$/.test((o.key as string).startsWith('guidance-') ? String(o.value).split('-').pop()! : String(o.value));
-        if (typeof raw.consensus === 'string' && /^\$?\d+(?:\.\d+)?[BM%]?$/.test(raw.consensus) && sameKind(raw.consensus)
-          && typeof raw.consensusSource === 'string' && /^[^\u0000-\u001f<>]{1,60}$/.test(raw.consensusSource.trim())) {
-          comparisons.consensus = raw.consensus; comparisons.consensusSource = raw.consensusSource.trim();
-        }
+        if (typeof raw.consensus === 'string' && /^\$?\d+(?:\.\d+)?[BM%]?$/.test(raw.consensus) && sameKind(raw.consensus)) comparisons.consensus = raw.consensus;
       }
       return {key:o.key as string,ja:o.ja as string,en:o.en as string,value:o.value as string,
         ...(Object.keys(comparisons).length ? {comparisons} : {})};
     });
     const duration=(name:string,nullable=false)=>{const v=r[name];if(nullable&&v===null)return null;if(typeof v!=='number'||!Number.isInteger(v)||v<0||v>7*86400000)throw Error('Invalid duration');return v;};
-    return {id,researchId,kind:kind as ResultBrief['kind'],ticker,period:field('period',40),titleJa:field('titleJa'),titleEn:field('titleEn'),facts,url:url.href,publisher:field('publisher',80),publishedAt:date('publishedAt'),observedAt:date('observedAt'),publicAt:date('publicAt'),processingMs:duration('processingMs')!,sourceToDetectionMs:duration('sourceToDetectionMs',true),detectionToPublicMs:duration('detectionToPublicMs',true)};
+    const points:ReleasePoint[]=researchId.startsWith('ir-flash-')&&Array.isArray(r.points)?(r.points as unknown[]).slice(0,3).flatMap(raw=>{
+      const p=raw as Record<string,unknown>;
+      if(!p||p.kind!=='acquisition'||typeof p.target!=='string'||!/^[A-Z][A-Za-z0-9&-]{1,30}$/.test(p.target))return [];
+      return [{kind:'acquisition' as const,target:p.target,...(typeof p.agreedOn==='string'&&/^20\d\d-\d\d-\d\d$/.test(p.agreedOn)?{agreedOn:p.agreedOn}:{}),
+        ...(typeof p.closeBy==='string'&&/^20\d\d$/.test(p.closeBy)?{closeBy:p.closeBy}:{})}];
+    }):[];
+    return {...(points.length?{points}:{}),id,researchId,kind:kind as ResultBrief['kind'],ticker,period:field('period',40),titleJa:field('titleJa'),titleEn:field('titleEn'),facts,url:url.href,publisher:field('publisher',80),publishedAt:date('publishedAt'),observedAt:date('observedAt'),publicAt:date('publicAt'),processingMs:duration('processingMs')!,sourceToDetectionMs:duration('sourceToDetectionMs',true),detectionToPublicMs:duration('detectionToPublicMs',true)};
   });
 }
 
