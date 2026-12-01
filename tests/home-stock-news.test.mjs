@@ -139,3 +139,30 @@ test("the home band and list leave out TV clips and other companies' press relea
   const topics = topicCards(feed, items, "ja").map(card => card.id);
   assert.ok(topics.includes("wire-tw") && topics.includes("wire-iqm"));
 });
+
+// Owner, Dec 1 (「シスコ、スーパーマイクロ、データドッグなどは普通に残すでしょ」): a large U.S.-listed company's release stays (the S&P 500 and
+// the Nasdaq-100 / S&P 500 technology members the site already lists); small caps' releases stay out. Headlines from the Dec 1 feed.
+test("press releases from large U.S.-listed companies stay on the home; small caps' stay out (Dec 1 feed)", async () => {
+  const { homeStockNoise, HOME_RELEASE_TICKERS } = await import("../lib/research/home-stock-news.ts");
+  const kept = [
+    ["Cisco Launches Security Operations Solution with AWS for the Agentic Era", "PRNewsWire", ["CSCO"]],
+    ["Supermicro's DCBBS Architecture Unifies Data Center Infrastructure and Operations", "PRNewsWire", ["SMCI"]],
+    ["Datadog Makes Operations Fully Autonomous with New Bits AI Capabilities", "GlobeNewsWire", ["DDOG"]],
+    ["S&P DOW JONES INDICES AND MSCI ANNOUNCE REVISIONS TO THE GLOBAL INDUSTRY CLASSIFICATION STANDARD", "PRNewsWire", ["MSCI"]],
+    ["S&P DOW JONES INDICES AND MSCI ANNOUNCE REVISIONS TO THE GLOBAL INDUSTRY CLASSIFICATION STANDARD", "PRNewsWire", ["SPGI"]],
+    ["Block, Inc. Announces $2.0 Billion Offering of Senior Notes", "Business Wire", ["XYZ"]],
+    ["NVIDIA Announces New Blackwell Systems for Sovereign AI", "Business Wire", ["NVDA"]],
+  ];
+  for (const [title, publisher, tickers] of kept) assert.equal(homeStockNoise(title, publisher, tickers), null, `${tickers}: ${title}`);
+  const dropped = [
+    ["Tradeweb Expands Local Currency Cash Coverage with Indian Government Bonds", "Business Wire", ["TW"]],
+    ["IQM to Deploy Türkiye's Largest Quantum Computer as the Country Builds Its Quantum Capabilities", "Business Wire", ["IQMX"]],
+    ["Victory Square Technologies Reports $90.2 Million in Revenue Through Nine Months", "PRNewsWire", ["VSQTF"]],
+    ["Bright Mountain Technologies Launches Brightstream", "GlobeNewsWire", ["BMTM"]],
+  ];
+  for (const [title, publisher, tickers] of dropped) assert.equal(homeStockNoise(title, publisher, tickers), "press-release", `${tickers}: ${title}`);
+  // The universe is the stored index list (nothing fetched): S&P 500 names outside tech too, not every listed company.
+  for (const ticker of ["CSCO", "SMCI", "DDOG", "MSCI", "SPGI", "XYZ", "JPM", "NVDA", "CRWD"]) assert.ok(HOME_RELEASE_TICKERS.has(ticker), ticker);
+  for (const ticker of ["TW", "IQMX", "VSQTF", "BMTM", "CBRS"]) assert.ok(!HOME_RELEASE_TICKERS.has(ticker), ticker);
+  assert.match(read("../lib/research/home-stock-news.ts"), /import universe from "\.\/value-check-universe\.json"/);
+});

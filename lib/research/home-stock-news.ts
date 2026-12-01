@@ -3,6 +3,7 @@ import type { CompanyWireItem } from "./company-wire.ts";
 import { wireStories, type WireStory } from "./wire-stories.ts";
 import { topicNoise } from "./topic-noise.ts";
 import providers from "./providers.json" with { type: "json" };
+import universe from "./value-check-universe.json" with { type: "json" };
 
 /** Owner, Nov 15: the home's top band and its news list show the Stock News API stories (high-tech companies, and market news under
  * MKT), not the Tech Alerts (ハイテク速報) items. The monitor marks those rows with source "stocknews". */
@@ -26,9 +27,11 @@ export function stockNewsWire(wire: Record<string, CompanyWireItem[]>): Record<s
 }
 
 /** The companies whose own press releases stay on the home (owner, Dec 1): the 22 watched and the 28 tracked companies
- * (providers.json) and the megatech names. */
+ * (providers.json), the megatech names, and (owner, Dec 1: 「シスコ、スーパーマイクロ、データドッグなどは普通に残すでしょ」) every large
+ * U.S.-listed company the site already lists: the S&P 500 constituents plus the Nasdaq-100 and S&P 500 technology and semiconductor
+ * members (value-check-universe.json `all`, regenerated when the indexes change). Nothing is fetched for this; small caps stay out. */
 export const HOME_RELEASE_TICKERS: ReadonlySet<string> = new Set([...(providers as { ticker: string }[]).map(provider => provider.ticker),
-  "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "AVGO"]);
+  "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "AVGO", ...(universe as { all: string[] }).all]);
 /** Press-release wires (owner, Dec 1: Business Wire, PR Newswire, GlobeNewswire, Accesswire and similar). */
 export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire|access ?(?:news)?wire|newsfile|thenewswire|einpresswire|ein presswire|newswire\.ca|cision|prweb|marketwired/i;
 
@@ -36,7 +39,7 @@ export type HomeStockNoise = ReturnType<typeof topicNoise> | "press-release";
 /** Why a Stock News API row stays off the home's top LIVE band and its news list (owner, Dec 1, option 2: 「ホーム上部のニュースいらん記事
  * ばっかり」, Tradeweb's Indian bonds, IQM's Turkish quantum computer, a Nigerian refinery IPO and a Bloomberg TV clip about Jensen Huang):
  * - 注目トピック's own exclusions (topicNoise: TV shows and talk, small-cap wires, mining notices, conferences, promotions ...);
- * - a press-release wire's release that names none of HOME_RELEASE_TICKERS (an NVDA release on Business Wire stays).
+ * - a press-release wire's release that names none of HOME_RELEASE_TICKERS (an NVDA or Cisco release on Business Wire stays).
  * Everything else from the Stock News API stays, newest first. ``tickers``: every company the row is filed under. */
 export function homeStockNoise(titleEn: string, publisher: string, tickers: readonly string[]): HomeStockNoise | null {
   const noise = topicNoise(titleEn, publisher, tickers);
