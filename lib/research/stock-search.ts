@@ -28,8 +28,17 @@ const japaneseNames: Record<string, string[]> = {
   POET: ["ポエット", "ポエットテクノロジーズ", "ポエトテクノロジーズ"],
 };
 
+/** Japanese names that only help a search find the company (not used to match headlines to companies): companies on シェアボード that had no
+ * Japanese name here or in the Wikidata list (share-board-5-1201: the card shows the names search uses). */
+export const SEARCH_ONLY_NAMES: Readonly<Record<string, readonly string[]>> = {
+  AAPL: ["アップル"], AMZN: ["アマゾン", "アマゾン・ドット・コム"], RKLB: ["ロケット・ラボ", "ロケットラボ"], COHR: ["コヒレント"], SPCX: ["スペースX", "スペースエックス"],
+};
+
 /** Common Japanese names of a tracked company (for matching a headline to its company). */
 export const japaneseNamesOf = (ticker: string): readonly string[] => japaneseNames[ticker] ?? [];
+/** Every Japanese name a search matches for a company: the spellings above, the search-only ones and the Wikidata name of its SEC issuer ID. */
+export const searchNamesOf = (ticker: string, cik?: number): readonly string[] =>
+  [...(japaneseNames[ticker] ?? []), ...(SEARCH_ONLY_NAMES[ticker] ?? []), ...(cik ? namesByCik[String(cik)] ?? [] : [])];
 
 function normalizedSearch(value: string) {
   return value.normalize("NFKC").replace(/[・･]/g, "")
@@ -49,7 +58,7 @@ export function searchStocks<T extends { ticker: string; name: string; tracked?:
   return entries.flatMap(entry => {
     const ticker = normalizedSearch(entry.ticker);
     const name = normalizedSearch(entry.name);
-    const aliases = [...(japaneseNames[entry.ticker] ?? []), ...(entry.cik ? namesByCik[String(entry.cik)] ?? [] : [])].map(normalizedSearch);
+    const aliases = searchNamesOf(entry.ticker, entry.cik).map(normalizedSearch);
     const fields = [ticker, name, ...aliases];
     if (!terms.every(term => fields.some(field => field.includes(term)))) {
       const distance = sounds.get(entry);

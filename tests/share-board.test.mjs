@@ -5,9 +5,10 @@ import {
   ALL_TECH, ALL_TECH_GROUPS, ALL_TECH_LABEL, HEAT_MIN_FONT, HEAT_PAD, showsChange, tickerEm, changeEm, SHARE_CARD_TITLE, ABOVE_CARD, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
   SHARE_CHART_AGE_MS, SHARE_PER_RUN, SHARE_QR_URL, SHARE_TABS, SHARE_TAB_KEY, SHARE_TAB_LABEL, closedSince, extraQuoteSymbols, frameHeights, heatChangeText,
   heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, isShareTab, lastRegularClose, placeHeat, readRememberedTab, rememberTab, shareBoardCreditsPerMinute,
-  shareBoardDue, sharePercent, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
+  shareBoardDue, sharePercent, BOARD_SET_LABEL, BOARD_COMPANY_NAMES_JA, COPPER, MEGA_AVERAGE, megaAverage, tileLabel, tileName, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
 } from "../lib/research/share-board.ts";
 import { THEMES } from "../lib/research/theme-definitions.ts";
+import { japaneseNamesOf, searchNamesOf } from "../lib/research/stock-search.ts";
 import { STOCK_LOGOS } from "../lib/research/stock-logos.ts";
 import { LEVERAGED_SYMBOLS } from "../lib/research/leveraged-etfs.ts";
 import { BOARD_SNAPSHOT_QUOTES } from "../lib/research/market-snapshot.ts";
@@ -43,9 +44,9 @@ test("three cards with the pack's names, and their small tabs", () => {
   assert.deepEqual(SHARE_TABS.map(t => SHARE_TAB_LABEL[t].ja), ["株価ボード", "ヒートマップ", "レバETF"]);
   assert.deepEqual(SHARE_TABS.map(t => SHARE_TAB_LABEL[t].en), ["Board", "Heatmap", "Leveraged ETFs"]);
   assert.ok(isShareTab("heatmap") && !isShareTab("compare"));
-  assert.deepEqual(BOARD_SETS, ["major", "semis", "ai"]);
+  assert.deepEqual(BOARD_SETS, ["mega", "semis", "trend", "major"]);
   const screen = read("app/research/share-board/screen.tsx");
-  for (const text of ["主要", "半導体", "AIインフラ"]) assert.match(read("lib/research/share-board.ts"), new RegExp(`ja: "${text}"`));
+  for (const text of ["メガテック", "半導体", "トレンド", "主要"]) assert.match(read("lib/research/share-board.ts"), new RegExp(`ja: "${text}"`));
   for (const text of ["上昇率", "下落率", "出来高", "画像で保存", "Save image", "米国株の変化を、先読みする。", "See where US stocks are heading.", "提供：Twelve Data"]) assert.ok(screen.includes(text), text);
   assert.doesNotMatch(screen, /watermark/, "no watermark (2-1201 §4)");
   assert.deepEqual(ALL_TECH_LABEL, { ja: "主要", en: "Major" }, "the heatmap's first tab is 主要 (3-1201 §2)");
@@ -83,12 +84,51 @@ test("text in the card (3-1201 §3, §5): no spacing added to tickers and figure
 });
 
 // ---- ticker lists ----
-test("株価ボード: Tech Phase's own twelve per tab, in the pack's order", () => {
-  assert.deepEqual(BOARD_TICKERS.major, ["SPY", "QQQ", "SOXX", "USD/JPY", "BTC/USD", "XAU/USD", "NVDA", "MU", "AVGO", "GOOGL", "MSFT", "NBIS"]);
-  assert.deepEqual(BOARD_TICKERS.semis, ["NVDA", "AVGO", "TSM", "AMD", "MU", "ASML", "ARM", "MRVL", "QCOM", "AMAT", "LRCX", "SNDK"]);
-  assert.deepEqual(BOARD_TICKERS.ai, ["NBIS", "CRWV", "VRT", "ANET", "CRDO", "ALAB", "COHR", "LITE", "GEV", "ORCL", "DELL", "SMCI"]);
-  assert.equal(BOARD_SYMBOLS.length, 32);
-  for (const id of ["USD/JPY", "BTC/USD", "XAU/USD"]) assert.ok(BOARD_SNAPSHOT_QUOTES.includes(id), `${id}: the マーケット page's own symbol`);
+test("株価ボード (5-1201): メガテック first, then 半導体, トレンド and 主要, each in the pack's order", () => {
+  assert.deepEqual(BOARD_SET_LABEL, { mega: { ja: "メガテック", en: "Mega Tech" }, semis: { ja: "半導体", en: "Semis" }, trend: { ja: "トレンド", en: "Trending" }, major: { ja: "主要", en: "Major" } });
+  assert.deepEqual(BOARD_TICKERS.mega, ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA"]);
+  assert.deepEqual(BOARD_TICKERS.semis, ["NVDA", "AVGO", "TSM", "AMD", "MU", "ASML", "ARM", "MRVL", "QCOM", "AMAT", "LRCX", "INTC"]);
+  assert.deepEqual(BOARD_TICKERS.trend, ["NBIS", "CRWV", "LITE", "CRDO", "ALAB", "COHR", "SNDK", "RKLB", "PLTR", "BE", "SPCX", "ANT"]);
+  assert.deepEqual(BOARD_TICKERS.major, ["SPY", "QQQ", "DIA", "SOXX", "IWM", "USD/JPY", "EUR/JPY", "BTC/USD", "ETH/USD", "XAU/USD", "XAG/USD", "HG1"]);
+  assert.equal(BOARD_SYMBOLS.length, 42);
+  // 主要: no single stock; the currency pairs, crypto and metals are the マーケット page's own symbols; copper is COMEX copper in USD.
+  for (const id of ["SPY", "QQQ", "DIA", "SOXX", "USD/JPY", "EUR/JPY", "BTC/USD", "ETH/USD", "XAU/USD", "XAG/USD"]) assert.ok(BOARD_SNAPSHOT_QUOTES.includes(id), `${id}: the マーケット page's own symbol`);
+  assert.ok(!BOARD_TICKERS.major.includes("XCU/USD"), "not the マーケット card's copper (it resolves to an INR-quoted stock)");
+  assert.equal(COPPER, "HG1");
+  assert.match(read("lib/research/market-data.ts"), /HG1: \{ variants: \[\{ exchange: "COMMODITY" \}, \{ mic_code: "COMMODITY" \}\] \}/, "asked on its own exchange only (HG1 alone also names a German stock in EUR)");
+  assert.match(read("lib/research/market-data.ts"), /symbol !== "HG1" \? \{ prepost: "true" \}/, "copper's 5-minute bars are asked without pre/post");
+  const names = { SPY: "S&P500", QQQ: "NASDAQ100", DIA: "NYダウ", SOXX: "半導体", IWM: "ラッセル2000", "USD/JPY": "USD/JPY", "EUR/JPY": "EUR/JPY", "BTC/USD": "ビットコイン", "ETH/USD": "イーサリアム", "XAU/USD": "GOLD", "XAG/USD": "SILVER", HG1: "COPPER" };
+  for (const [id, name] of Object.entries(names)) assert.equal(tileName(id, true), name, id);
+  assert.deepEqual(["USD/JPY", "EUR/JPY", "BTC/USD", "ETH/USD", "XAU/USD", "XAG/USD", "HG1"].map(id => tileLabel(id, true)), ["ドル円", "ユーロ円", "BTC", "ETH", "金", "銀", "銅"]);
+});
+test("株価ボード: every company's Japanese name is one that stock search matches", () => {
+  // SEC issuer IDs of the companies whose Japanese name comes from the Wikidata list stock search uses.
+  const cik = { TSLA: 1318605, META: 1326801, INTC: 50863, QCOM: 804328, LRCX: 707549, TSM: 1046179 };
+  for (const [ticker, name] of Object.entries(BOARD_COMPANY_NAMES_JA)) {
+    assert.ok(name, `${ticker} has a Japanese name`);
+    assert.ok(searchNamesOf(ticker, cik[ticker]).includes(name), `${ticker}: 「${name}」 is a stock-search name (${searchNamesOf(ticker, cik[ticker]).join(" / ")})`);
+  }
+  for (const ticker of ["AAPL", "AMZN", "RKLB", "COHR", "SPCX"]) assert.equal(japaneseNamesOf(ticker).length, 0, `${ticker}: search-only, never used to match headlines`);
+});
+test("メガテック: 2 × 4 with メガテック平均, the plain average of the seven changes and of their day lines (% from each previous close)", () => {
+  const tiles = Object.fromEntries(BOARD_TICKERS.mega.map((t, i) => [t, { price: 100, percentChange: i - 3, previousClose: 100, points: [100, 100 + i, 100 + 2 * i], high: null, low: null }]));
+  tiles.TSLA = { ...tiles.TSLA, points: [100, 101, 102, 103, 104] };
+  const avg = megaAverage(tiles);
+  assert.equal(avg.percentChange, 0, "(−3 −2 −1 0 1 2 3) / 7");
+  assert.equal(avg.members, 7);
+  assert.equal(avg.points.length, 5, "stretched to the longest line");
+  assert.ok(near(avg.points[0], 0) && near(avg.points.at(-1), (0 + 2 + 4 + 6 + 8 + 10 + 4) / 7), "first and last points averaged in %");
+  assert.equal(avg.previousClose, 0);
+  assert.equal(avg.price, null);
+  const missing = megaAverage({ AAPL: tiles.AAPL });
+  assert.equal(missing.members, 1, "a stock without data is left out");
+  const screen = read("app/research/share-board/screen.tsx"), css = read("app/research/share-board/share-board.module.css");
+  assert.match(screen, /mega && <Tile id=\{MEGA_AVERAGE\}/);
+  assert.match(screen, /ja \? "7銘柄の平均" : "Average of 7 stocks"/);
+  assert.match(css, /\.gridMega \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/);
+  assert.equal(tileLabel(MEGA_AVERAGE, true), "メガテック平均");
+  assert.equal(tileLabel(MEGA_AVERAGE, false), "Mega Tech avg");
+  assert.match(screen, /useState<BoardSet>\("mega"\)/, "opens on メガテック");
 });
 test("ヒートマップ: 主要's three groups, and テーマランキング's own high-tech themes", () => {
   assert.deepEqual(ALL_TECH_GROUPS.map(g => [g.ja, g.tickers]), [
@@ -103,7 +143,8 @@ test("ヒートマップ: 主要's three groups, and テーマランキング's 
 });
 test("only the quotes no other snapshot carries are read for the card", () => {
   const extra = extraQuoteSymbols(new Set([...BOARD_SNAPSHOT_QUOTES, ...LEVERAGED_SYMBOLS]));
-  assert.deepEqual(extra.sort(), ["AMAT", "DELL", "LRCX", "META", "QCOM"]);
+  assert.deepEqual(extra.sort(), ["AAPL", "AMAT", "AMZN", "ANT", "INTC", "IWM", "LRCX", "META", "QCOM", "SPCX"]);
+  assert.ok(!extra.includes("HG1"), "copper is read the マーケット board's way, on its own exchange");
 });
 test("summary, colours and formats", () => {
   assert.deepEqual(heatSummary(["A", "B", "C", "D"], { A: { percentChange: 2, cap: 1 }, B: { percentChange: -1, cap: 1 }, C: { percentChange: 5, cap: 1 }, D: { percentChange: null, cap: 1 } }), { up: 2, down: 1, average: 2 });
@@ -311,7 +352,7 @@ test("5-minute series refreshed every 5 minutes while the market trades; nothing
   const saturday = Date.parse("2026-12-05T17:00:00Z");
   const afterClose = Date.parse("2026-12-04T22:10:00Z"); // Friday 17:10 ET: after the stock close and the FX close
   const taken = Object.fromEntries(BOARD_SYMBOLS.map(id => [`chart:${id}`, afterClose]));
-  assert.deepEqual(shareBoardDue(taken, ["QCOM"].map(String), saturday).filter(job => job.kind === "chart").map(job => job.id), saturday - afterClose >= SHARE_CHART_AGE_MS ? ["BTC/USD"] : [], "Saturday: only Bitcoin trades");
+  assert.deepEqual(shareBoardDue(taken, ["QCOM"].map(String), saturday).filter(job => job.kind === "chart").map(job => job.id), saturday - afterClose >= SHARE_CHART_AGE_MS ? ["BTC/USD", "ETH/USD"] : [], "Saturday: only Bitcoin and Ethereum trade");
   assert.equal(closedSince("NVDA", saturday), Date.parse("2026-12-04T21:00:00Z"), "Friday's 16:00 ET close");
   assert.equal(closedSince("USD/JPY", saturday), Date.parse("2026-12-04T22:00:00Z"), "FX stops Friday 17:00 ET");
   assert.equal(closedSince("BTC/USD", saturday), null);
@@ -321,9 +362,12 @@ test("5-minute series refreshed every 5 minutes while the market trades; nothing
   assert.ok(shareBoardDue(before, [], Date.parse("2026-12-04T21:05:00Z")).some(job => job.id === "NVDA"));
 });
 test("credits a minute this card adds", () => {
-  const credits = shareBoardCreditsPerMinute(5);
-  assert.ok(near(credits.regular, 29 / 5 + 3 / 5 + 5 / 2), "29 stocks/ETFs and 3 around-the-clock series every 5 minutes, 5 quotes every 2");
-  assert.ok(credits.regular < 10 && credits.peak === 12);
+  const credits = shareBoardCreditsPerMinute(11);
+  assert.ok(near(credits.regular, 35 / 5 + 7 / 5 + 11 / 2), "35 stocks/ETFs and 7 around-the-clock series every 5 minutes, 11 quotes every 2");
+  assert.ok(near(credits.weekday, 7 / 5) && near(credits.weekend, 2 / 5), "outside the session the around-the-clock series; on a weekend Bitcoin and Ethereum");
+  assert.ok(credits.regular < credits.peak && credits.peak === 16, "the per-run cap leaves room for the average");
+  assert.equal(closedSince("ETH/USD", Date.parse("2026-12-05T17:00:00Z")), null, "crypto never closes");
+  assert.equal(closedSince("HG1", Date.parse("2026-12-05T17:00:00Z")), Date.parse("2026-12-04T22:00:00Z"), "copper stops with FX and metals on Friday 17:00 ET");
 });
 test("the minute job wires the card in, and the comparison yields its credits", () => {
   const warm = read("app/api/research/compare/warm/route.ts");

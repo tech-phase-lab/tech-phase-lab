@@ -1,23 +1,27 @@
 import "server-only";
-import { loadSnapshotIntraday, loadSnapshotQuotes, marketDataConfigured, peekBoardSnapshot, peekLeveragedSnapshot, storedMarketCap, type BoardQuote } from "./market-data";
+import { loadBoardWithState, loadSnapshotIntraday, loadSnapshotQuotes, marketDataConfigured, peekBoardSnapshot, peekLeveragedSnapshot, storedMarketCap, type BoardQuote } from "./market-data";
 import { peekThemeGroup } from "./theme-prices";
 import { isBudgetError, sharedReader } from "./twelve-gateway";
 import { STALE_LIMIT_MS, type ReadSpec } from "./twelve-budget.ts";
 import { BOARD_SNAPSHOT_QUOTES } from "./market-snapshot.ts";
 import { leveragedRows, type LeveragedRow } from "./leveraged-etfs.ts";
 import { toFavoriteQuote, type Bar, type MarketQuote } from "./market-quote.ts";
-import { BOARD_SYMBOLS, HEAT_TICKERS, extraQuoteSymbols, shareBoardDue, tileBars, tileSeries, type BoardTile, type HeatCell } from "./share-board.ts";
+import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, aroundTheClock, extraQuoteSymbols, shareBoardDue, tileBars, tileSeries, type BoardTile, type HeatCell } from "./share-board.ts";
 
 /** シェアボード's data (owner pack share-board-1201). Twelve Data's plan is shared by the whole site (610 credits a minute, no upgrade), so a
  * visitor never asks the provider: everything comes from shared copies the site's minute job keeps (app/api/research/compare/warm).
  * - 株価ボード: each tile's 5-minute series (the same shared copy the stock pages' 5-minute chart uses) every 5 minutes while its market
- *   trades, and the quotes no other snapshot carries (QCOM, AMAT, LRCX, DELL, META) every 2 minutes during the regular session. The other
+ *   trades, and the quotes no other snapshot carries (AAPL, AMZN, META, QCOM, AMAT, LRCX, INTC, SPCX, ANT, IWM, and COMEX copper read the board's way) every 2 minutes during the regular session. The other
  *   quotes are マーケット's own: SPY, QQQ, SOXX, ドル円, BTC and gold from its board snapshot, the stocks from its レバETF snapshot.
  * - ヒートマップ: the day change from those quotes, else テーマランキング's own kept genre copy; market cap from the stored statistics. No credit.
  * - レバETF: the マーケット「レバETF」 snapshot's rows, built exactly as its list's answer is. No credit.
  * While a market is closed nothing is read again (lib/research/share-board.ts shareBoardDue). */
 const SPEC: ReadSpec = { name: "md-share-board-v1", slotMs: 60_000, staleMs: STALE_LIMIT_MS * 5 };
-type Snapshot = { at: number; charts: Record<string, { at: number; bars: Bar[] }>; quotes: Record<string, { at: number; value: MarketQuote }>; caps?: { at: number; values: Record<string, number> } };
+type Snapshot = { at: number; charts: Record<string, { at: number; bars: Bar[] }>; quotes: Record<string, { at: number; value: MarketQuote }>;
+  /** Quotes read the マーケット board's way (one symbol on its own exchange): COMEX copper. */
+  boardQuotes?: Record<string, { at: number; value: BoardQuote }>; caps?: { at: number; values: Record<string, number> } };
+/** Quotes the マーケット board reader serves (asked on their own exchange; share-board-5-1201's copper). */
+const BOARD_READ_QUOTES: readonly string[] = [COPPER];
 const CAPS_EVERY_MS = 6 * 3600_000;
 
 async function current(): Promise<Snapshot | null> {
@@ -30,14 +34,16 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
   return run ??= (async () => {
     if (!marketDataConfigured()) return { spent: 0, read: 0, failed: 0 };
     const [old, lev] = await Promise.all([current(), peekLeveragedSnapshot()]);
-    const charts = { ...(old?.charts ?? {}) }, quotes = { ...(old?.quotes ?? {}) };
+    const charts = { ...(old?.charts ?? {}) }, quotes = { ...(old?.quotes ?? {}) }, boardQuotes = { ...(old?.boardQuotes ?? {}) };
     const extra = extraQuoteSymbols(new Set([...BOARD_SNAPSHOT_QUOTES, ...Object.keys(lev?.quotes ?? {})]));
     const taken: Record<string, number> = {};
     for (const [id, entry] of Object.entries(charts)) taken[`chart:${id}`] = entry.at;
     for (const [id, entry] of Object.entries(quotes)) taken[`quote:${id}`] = entry.at;
-    const due = shareBoardDue(taken, extra, now);
+    for (const [id, entry] of Object.entries(boardQuotes)) taken[`quote:${id}`] = entry.at;
+    const due = shareBoardDue(taken, [...extra, ...BOARD_READ_QUOTES], now);
     let spent = 0, read = 0, failed = 0;
-    const chartJobs = due.filter(job => job.kind === "chart"), quoteIds = due.filter(job => job.kind === "quote").map(job => job.id);
+    const chartJobs = due.filter(job => job.kind === "chart"), dueQuotes = due.filter(job => job.kind === "quote").map(job => job.id);
+    const quoteIds = dueQuotes.filter(id => !BOARD_READ_QUOTES.includes(id)), boardIds = dueQuotes.filter(id => BOARD_READ_QUOTES.includes(id));
     await Promise.all([
       ...chartJobs.map(async job => {
         let asked = false;
@@ -59,16 +65,29 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
           else { if (hit?.value && !quotes[id]) quotes[id] = { at: hit.at, value: hit.value }; failed++; }
         }
       })(),
+      (async () => {
+        if (!boardIds.length) return;
+        // One credit each when the board's shared one-minute copy is not current (counted as spent: the reader does not say).
+        spent += boardIds.length;
+        const got = await loadBoardWithState(boardIds).catch(() => ({ items: [] as BoardQuote[], stale: 0 }));
+        for (const id of boardIds) {
+          const item = got.items.find(entry => entry.id === id);
+          if (item) { boardQuotes[id] = { at: now, value: item }; read++; } else failed++;
+        }
+      })(),
     ]);
     // Market caps: the stored statistics (no credit), a few times a day.
     let caps = old?.caps;
     if (!caps || now - caps.at >= CAPS_EVERY_MS) {
       const values = { ...(caps?.values ?? {}) };
-      const tickers = [...new Set([...HEAT_TICKERS, ...BOARD_SYMBOLS.filter(id => !id.includes("/"))])];
+      const tickers = [...new Set([...HEAT_TICKERS, ...BOARD_SYMBOLS.filter(id => !aroundTheClock(id))])];
       await Promise.all(tickers.map(async ticker => { const cap = await storedMarketCap(ticker).catch(() => null); if (cap) values[ticker] = cap; }));
       caps = { at: now, values };
     }
-    if (read || !old || caps !== old.caps) await sharedReader.save(SPEC, "all", { value: { at: Date.now(), charts, quotes, caps }, at: Date.now() });
+    // A symbol with no chart or no quote after its reads is named in the log (share-board-5-1201: a tile the provider cannot serve is not shown).
+    const missing = BOARD_SYMBOLS.filter(id => !charts[id]?.bars.length && taken[`chart:${id}`] === undefined && chartJobs.some(job => job.id === id));
+    if (missing.length) console.warn(`share board: no 5-minute bars for ${missing.join(",")}`);
+    if (read || !old || caps !== old.caps) await sharedReader.save(SPEC, "all", { value: { at: Date.now(), charts, quotes, boardQuotes, caps }, at: Date.now() });
     return { spent, read, failed };
   })().finally(() => { run = null; });
 }
@@ -98,7 +117,9 @@ async function buildView(now: number): Promise<ShareBoardView | null> {
     const fromBoardSnapshot = board?.quotes[id];
     if (fromBoardSnapshot) return fromBoard(fromBoardSnapshot);
     const value = lev?.quotes[id] ?? snapshot?.quotes[id]?.value;
-    return value ? fromMarket(value) : null;
+    if (value) return fromMarket(value);
+    const read = snapshot?.boardQuotes?.[id]?.value;
+    return read ? fromBoard(read) : null;
   };
   const tiles: Record<string, BoardTile> = {};
   for (const id of BOARD_SYMBOLS) {

@@ -65,6 +65,9 @@ export const MARKET_SYMBOLS: Record<string, Market> = {
   "XCU/USD": { variants: [{}, { symbol: "COPPER" }], search: "copper" },
   // 原油・米国債's WTI card (audit, Nov 30: FRED/EIA's spot price is published weekly). Not a board card; the snapshot keeps its quote.
   "WTI/USD": { variants: [{}] },
+  // シェアボード's copper (share-board-5-1201): COMEX copper, Twelve Data's "Copper Spot" (HG1, USD). Asked on its own exchange only: "HG1"
+  // alone also names a German stock (Homag, EUR). Not a マーケット card.
+  HG1: { variants: [{ exchange: "COMMODITY" }, { mic_code: "COMMODITY" }] },
 };
 export const isMarketChartSymbol = (symbol: string) => Object.hasOwn(MARKET_SYMBOLS, symbol);
 
@@ -117,9 +120,9 @@ async function marketTarget(id: string): Promise<{ symbol: string; extra: Varian
 
 /** Pre-market / after-hours bars exist only for U.S. stocks and ETFs. For a currency pair, crypto or metal (board ids "USD/JPY", "BTC/USD", "XCU/USD"…) the provider
  * refuses intraday series that ask for them ("Pre/post data is available only for 1min interval"), which left the board's 5- and 15-minute charts
- * empty for every non-stock symbol (owner, Nov 14). Those symbols trade around the clock and are asked without it. */
+ * empty for every non-stock symbol (owner, Nov 14). Those symbols trade around the clock and are asked without it; so is シェアボード's COMEX copper ("HG1"). */
 export function intradayParams(symbol: string, interval: string): { prepost?: "true" } {
-  return (interval === "5min" || interval === "15min" || interval === "30min") && !symbol.includes("/") ? { prepost: "true" } : {};
+  return (interval === "5min" || interval === "15min" || interval === "30min") && !symbol.includes("/") && symbol !== "HG1" ? { prepost: "true" } : {};
 }
 /** One bar series from the shared copy of its slot (one provider credit for everyone), else the last good copy. `fetch` false: copies only;
  * a function: asked only when the provider would really be read (no fresh copy), and false keeps the last good copy. */

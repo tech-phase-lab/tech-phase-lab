@@ -32,52 +32,90 @@ export function rememberTab(storage: Pick<Storage, "setItem"> | null, tab: Share
 }
 
 // ---- A 株価ボード ----
-export type BoardSet = "major" | "semis" | "ai";
-export const BOARD_SETS: readonly BoardSet[] = ["major", "semis", "ai"];
+/** The tabs (owner pack share-board-5-1201), in this order; the card opens on メガテック. */
+export type BoardSet = "mega" | "semis" | "trend" | "major";
+export const BOARD_SETS: readonly BoardSet[] = ["mega", "semis", "trend", "major"];
 export const BOARD_SET_LABEL: Record<BoardSet, { ja: string; en: string }> = {
-  major: { ja: "主要", en: "Major" }, semis: { ja: "半導体", en: "Semis" }, ai: { ja: "AIインフラ", en: "AI Infra" },
+  mega: { ja: "メガテック", en: "Mega Tech" }, semis: { ja: "半導体", en: "Semis" }, trend: { ja: "トレンド", en: "Trending" }, major: { ja: "主要", en: "Major" },
 };
-/** Tech Phase's own lists (readers cannot choose). Board ids: "USD/JPY", "BTC/USD", "XAU/USD" are the マーケット page's own symbols. */
+/** Tech Phase's own lists (readers cannot choose). 主要 holds no single stock: the indices' ETFs, and the マーケット page's own currency pairs,
+ * crypto and metals ("USD/JPY", "BTC/USD", "XAU/USD" …). Copper is COMEX copper ("HG1", Twelve Data's Copper Spot in USD), not the
+ * search result the マーケット page's copper card falls back to (an INR-quoted Indian copper stock). */
 export const BOARD_TICKERS: Record<BoardSet, readonly string[]> = {
-  major: ["SPY", "QQQ", "SOXX", "USD/JPY", "BTC/USD", "XAU/USD", "NVDA", "MU", "AVGO", "GOOGL", "MSFT", "NBIS"],
-  semis: ["NVDA", "AVGO", "TSM", "AMD", "MU", "ASML", "ARM", "MRVL", "QCOM", "AMAT", "LRCX", "SNDK"],
-  ai: ["NBIS", "CRWV", "VRT", "ANET", "CRDO", "ALAB", "COHR", "LITE", "GEV", "ORCL", "DELL", "SMCI"],
+  mega: ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA"],
+  semis: ["NVDA", "AVGO", "TSM", "AMD", "MU", "ASML", "ARM", "MRVL", "QCOM", "AMAT", "LRCX", "INTC"],
+  trend: ["NBIS", "CRWV", "LITE", "CRDO", "ALAB", "COHR", "SNDK", "RKLB", "PLTR", "BE", "SPCX", "ANT"],
+  major: ["SPY", "QQQ", "DIA", "SOXX", "IWM", "USD/JPY", "EUR/JPY", "BTC/USD", "ETH/USD", "XAU/USD", "XAG/USD", "HG1"],
 };
-/** Every symbol with a tile, once each (32). */
+/** Every symbol with a tile, once each (42). */
 export const BOARD_SYMBOLS: readonly string[] = [...new Set(BOARD_SETS.flatMap(set => BOARD_TICKERS[set]))];
-/** The tile's big label and the small line under it. */
+/** メガテック's eighth tile: the plain average of its seven stocks (share-board-5-1201 §3). */
+export const MEGA_AVERAGE = "MEGA_AVG";
+/** Copper's id: Twelve Data's COMEX copper (Copper Spot, USD). */
+export const COPPER = "HG1";
+/** Traded around the clock (their tiles draw the last 24 hours): currency pairs, crypto, metals and copper. */
+export const aroundTheClock = (id: string) => id.includes("/") || id === COPPER;
+/** The tile's big label and the small line under it. A company's Japanese name is one stock search matches (lib/research/stock-search.ts:
+ * its own spellings, its search-only names or the Wikidata name of the SEC issuer); tests/share-board.test.mjs checks each one. */
 const NAMES: Record<string, { label?: { ja: string; en: string }; ja: string; en: string }> = {
-  SPY: { ja: "S&P500", en: "S&P 500" }, QQQ: { ja: "NASDAQ100", en: "Nasdaq-100" }, SOXX: { ja: "半導体", en: "Semiconductors" },
+  SPY: { ja: "S&P500", en: "S&P 500" }, QQQ: { ja: "NASDAQ100", en: "Nasdaq-100" }, DIA: { ja: "NYダウ", en: "Dow Jones" },
+  SOXX: { ja: "半導体", en: "Semiconductors" }, IWM: { ja: "ラッセル2000", en: "Russell 2000" },
   "USD/JPY": { label: { ja: "ドル円", en: "USD/JPY" }, ja: "USD/JPY", en: "Dollar-yen" },
+  "EUR/JPY": { label: { ja: "ユーロ円", en: "EUR/JPY" }, ja: "EUR/JPY", en: "Euro-yen" },
   "BTC/USD": { label: { ja: "BTC", en: "BTC" }, ja: "ビットコイン", en: "Bitcoin" },
+  "ETH/USD": { label: { ja: "ETH", en: "ETH" }, ja: "イーサリアム", en: "Ethereum" },
   "XAU/USD": { label: { ja: "金", en: "Gold" }, ja: "GOLD", en: "XAU/USD" },
-  NVDA: { ja: "エヌビディア", en: "NVIDIA" }, MU: { ja: "マイクロン", en: "Micron" }, AVGO: { ja: "ブロードコム", en: "Broadcom" },
-  GOOGL: { ja: "グーグル", en: "Alphabet" }, MSFT: { ja: "マイクロソフト", en: "Microsoft" }, NBIS: { ja: "ネビウス", en: "Nebius" },
-  TSM: { ja: "TSMC", en: "TSMC" }, AMD: { ja: "AMD", en: "AMD" }, ASML: { ja: "ASML", en: "ASML" }, ARM: { ja: "アーム", en: "Arm" },
-  MRVL: { ja: "マーベル", en: "Marvell" }, QCOM: { ja: "クアルコム", en: "Qualcomm" }, AMAT: { ja: "アプライド", en: "Applied Materials" },
-  LRCX: { ja: "ラムリサーチ", en: "Lam Research" }, SNDK: { ja: "サンディスク", en: "SanDisk" },
-  CRWV: { ja: "コアウィーブ", en: "CoreWeave" }, VRT: { ja: "バーティブ", en: "Vertiv" }, ANET: { ja: "アリスタ", en: "Arista" },
+  "XAG/USD": { label: { ja: "銀", en: "Silver" }, ja: "SILVER", en: "XAG/USD" },
+  HG1: { label: { ja: "銅", en: "Copper" }, ja: "COPPER", en: "COMEX" },
+  AAPL: { ja: "アップル", en: "Apple" }, MSFT: { ja: "マイクロソフト", en: "Microsoft" }, GOOGL: { ja: "アルファベット", en: "Alphabet" },
+  AMZN: { ja: "アマゾン", en: "Amazon" }, META: { ja: "メタ・プラットフォームズ", en: "Meta" }, NVDA: { ja: "エヌビディア", en: "NVIDIA" },
+  TSLA: { ja: "テスラ", en: "Tesla" },
+  AVGO: { ja: "ブロードコム", en: "Broadcom" }, TSM: { ja: "TSMC", en: "TSMC" }, AMD: { ja: "エーエムディー", en: "AMD" },
+  MU: { ja: "マイクロン", en: "Micron" }, ASML: { ja: "エーエスエムエル", en: "ASML" }, ARM: { ja: "アーム", en: "Arm" },
+  MRVL: { ja: "マーベル", en: "Marvell" }, QCOM: { ja: "クアルコム", en: "Qualcomm" }, AMAT: { ja: "アプライドマテリアルズ", en: "Applied Materials" },
+  LRCX: { ja: "ラムリサーチ", en: "Lam Research" }, INTC: { ja: "インテル", en: "Intel" },
+  NBIS: { ja: "ネビウス", en: "Nebius" }, CRWV: { ja: "コアウィーブ", en: "CoreWeave" }, LITE: { ja: "ルメンタム", en: "Lumentum" },
   CRDO: { ja: "クレド", en: "Credo" }, ALAB: { ja: "アステラ・ラボ", en: "Astera Labs" }, COHR: { ja: "コヒレント", en: "Coherent" },
-  LITE: { ja: "ルメンタム", en: "Lumentum" }, GEV: { ja: "GEベルノバ", en: "GE Vernova" }, ORCL: { ja: "オラクル", en: "Oracle" },
-  DELL: { ja: "デル", en: "Dell" }, SMCI: { ja: "スーパーマイクロ", en: "Supermicro" },
+  SNDK: { ja: "サンディスク", en: "SanDisk" }, RKLB: { ja: "ロケット・ラボ", en: "Rocket Lab" }, PLTR: { ja: "パランティア", en: "Palantir" },
+  BE: { ja: "ブルームエナジー", en: "Bloom Energy" }, SPCX: { ja: "スペースX", en: "SpaceX" }, ANT: { ja: "アンソロピック", en: "Anthropic" },
+  [MEGA_AVERAGE]: { label: { ja: "メガテック平均", en: "Mega Tech avg" }, ja: "", en: "" },
 };
 export const tileLabel = (id: string, ja: boolean) => NAMES[id]?.label?.[ja ? "ja" : "en"] ?? id;
 export const tileName = (id: string, ja: boolean) => NAMES[id]?.[ja ? "ja" : "en"] ?? "";
+/** The ETFs on the board (their small line is the index, not a company). */
+export const BOARD_ETFS: ReadonlySet<string> = new Set(["SPY", "QQQ", "DIA", "SOXX", "IWM"]);
+/** The Japanese names of the board's companies (the test checks they are stock search's names). */
+export const BOARD_COMPANY_NAMES_JA: Readonly<Record<string, string>> = Object.fromEntries(BOARD_SYMBOLS.filter(id => !aroundTheClock(id) && !BOARD_ETFS.has(id)).map(id => [id, NAMES[id]?.ja ?? ""]));
 
 /** One tile as the page draws it. `points`: the day's 5-minute closes (at most TILE_POINTS); high / low of the drawn bars. */
 export type BoardTile = { price: number | null; percentChange: number | null; previousClose: number | null; points: number[]; high: number | null; low: number | null };
 export const TILE_POINTS = 96;
 /** The bars a tile draws: for a U.S. stock or ETF the regular session (9:30 to the close) of the latest day that has one — while the market is
- * closed or before the open, the last trading day's; for a currency pair, Bitcoin or gold (traded around the clock) the last 24 hours. */
+ * closed or before the open, the last trading day's; for a currency pair, crypto, a metal or copper (traded around the clock) the last 24 hours. */
 export function tileBars(id: string, bars: readonly Bar[]): Bar[] {
   if (!bars.length) return [];
-  if (id.includes("/")) {
+  if (aroundTheClock(id)) {
     const last = Date.parse(easternToIso(bars[bars.length - 1].at));
     return Number.isFinite(last) ? bars.filter(bar => Date.parse(easternToIso(bar.at)) > last - 86_400_000) : [];
   }
   const regular = bars.filter(bar => bar.at.length >= 16 && !isExtendedBar(bar));
   const day = regular.at(-1)?.at.slice(0, 10);
   return day ? regular.filter(bar => bar.at.slice(0, 10) === day) : [];
+}
+/** メガテック平均 (share-board-5-1201 §3): the plain average of the seven stocks' day changes, and a line of their day's moves averaged —
+ * each stock's line as % from its own previous close, stretched to the same number of points, averaged point by point. Its "previous
+ * close" is 0% (the dotted line), its high / low the line's own, and it has no price. A stock without a change or a line is left out. */
+export function megaAverage(tiles: Record<string, BoardTile | undefined>, tickers: readonly string[] = BOARD_TICKERS.mega): BoardTile & { members: number } {
+  const changes = tickers.map(t => tiles[t]?.percentChange).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const lines = tickers.flatMap(t => {
+    const tile = tiles[t], prev = tile?.previousClose;
+    return tile && tile.points.length > 1 && typeof prev === "number" && prev > 0 ? [tile.points.map(p => (p / prev - 1) * 100)] : [];
+  });
+  const length = Math.max(0, ...lines.map(line => line.length));
+  const at = (line: number[], i: number) => { const x = i * (line.length - 1) / Math.max(1, length - 1), k = Math.floor(x), f = x - k; return k + 1 < line.length ? line[k] * (1 - f) + line[k + 1] * f : line[line.length - 1]; };
+  const points = lines.length ? Array.from({ length }, (_, i) => lines.reduce((sum, line) => sum + at(line, i), 0) / lines.length) : [];
+  return { price: null, percentChange: changes.length ? changes.reduce((a, b) => a + b, 0) / changes.length : null, previousClose: points.length ? 0 : null,
+    points, high: points.length ? Math.max(...points) : null, low: points.length ? Math.min(...points) : null, members: changes.length };
 }
 /** A tile's line, high and low from its bars (bad prints cut back to the bar's body, as the マーケット charts do). */
 export function tileSeries(id: string, bars: readonly Bar[]): { points: number[]; high: number | null; low: number | null } {
@@ -327,11 +365,11 @@ export const LEVERAGED_TOP = 8;
 /** Credits are one a symbol (a 5-minute series or a quote). A chart is read again every SHARE_CHART_AGE_MS while its market trades and a quote
  * every SHARE_QUOTE_AGE_MS during the regular session; never-read first, then the oldest; at most SHARE_PER_RUN credits a minute. While a
  * market is closed nothing is read again: the copy taken after its close (the last trading day's) is served as it is. */
-export const SHARE_CHART_AGE_MS = 5 * 60_000, SHARE_QUOTE_AGE_MS = 2 * 60_000, SHARE_PER_RUN = 12, SETTLE_MS = 3 * 60_000;
+export const SHARE_CHART_AGE_MS = 5 * 60_000, SHARE_QUOTE_AGE_MS = 2 * 60_000, SHARE_PER_RUN = 16, SETTLE_MS = 3 * 60_000;
 /** Quotes the other snapshots do not carry (マーケット's board snapshot has SPY, QQQ, SOXX, USD/JPY, BTC and gold; the レバETF snapshot has every
  * stock under a leveraged fund): read by this job through the shared one-minute quote copy. */
 export function extraQuoteSymbols(covered: ReadonlySet<string>): string[] {
-  return [...new Set([...BOARD_SYMBOLS, ...ALL_TECH_GROUPS.flatMap(group => group.tickers)])].filter(id => !id.includes("/") && !covered.has(id));
+  return [...new Set([...BOARD_SYMBOLS, ...ALL_TECH_GROUPS.flatMap(group => group.tickers)])].filter(id => !aroundTheClock(id) && !covered.has(id));
 }
 const NY_PARTS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const nyParts = (at: number) => Object.fromEntries(NY_PARTS.formatToParts(new Date(at)).map(p => [p.type, p.value]));
@@ -349,7 +387,8 @@ export function lastRegularClose(now: number): number {
   }
   return now;
 }
-/** Currency pairs and gold stop from Friday 17:00 to Sunday 17:00 New York time; Bitcoin never does. */
+/** Currency pairs, metals and COMEX copper stop from Friday 17:00 to Sunday 17:00 New York time; crypto never does. */
+const CRYPTO: ReadonlySet<string> = new Set(["BTC/USD", "ETH/USD"]);
 function fxClosedSince(now: number): number | null {
   const p = nyParts(now), minutes = Number(p.hour) * 60 + Number(p.minute);
   const closed = (p.weekday === "Fri" && minutes >= 17 * 60) || p.weekday === "Sat" || (p.weekday === "Sun" && minutes < 17 * 60);
@@ -360,8 +399,8 @@ function fxClosedSince(now: number): number | null {
 /** null while the symbol's market trades now; otherwise the time it closed (stocks and ETFs: the regular session's close, as their tiles draw
  * the regular session only). */
 export function closedSince(id: string, now: number): number | null {
-  if (id === "BTC/USD") return null;
-  if (id.includes("/")) return fxClosedSince(now);
+  if (CRYPTO.has(id)) return null;
+  if (aroundTheClock(id)) return fxClosedSince(now);
   return marketPhase(new Date(now)) === "regular" ? null : lastRegularClose(now);
 }
 export type ShareJob = { kind: "chart" | "quote"; id: string };
@@ -380,9 +419,9 @@ export function shareBoardDue(taken: Record<string, number | undefined>, quoteId
 }
 /** Credits a minute this job adds on average (one a read): during the U.S. regular session, outside it on a weekday, and on a weekend. */
 export function shareBoardCreditsPerMinute(quoteCount: number) {
-  const around = BOARD_SYMBOLS.filter(id => id.includes("/")).length, stocks = BOARD_SYMBOLS.length - around;
+  const around = BOARD_SYMBOLS.filter(aroundTheClock).length, stocks = BOARD_SYMBOLS.length - around, crypto = BOARD_SYMBOLS.filter(id => CRYPTO.has(id)).length;
   const minutes = SHARE_CHART_AGE_MS / 60_000, quoteMinutes = SHARE_QUOTE_AGE_MS / 60_000;
-  return { regular: stocks / minutes + around / minutes + quoteCount / quoteMinutes, weekday: around / minutes, weekend: 1 / minutes, peak: SHARE_PER_RUN };
+  return { regular: stocks / minutes + around / minutes + quoteCount / quoteMinutes, weekday: around / minutes, weekend: crypto / minutes, peak: SHARE_PER_RUN };
 }
 /** A square's change text: 「+4.4%」, or 「—」 without one. */
 export function heatChangeText(change: number | null | undefined): string { return typeof change === "number" && Number.isFinite(change) ? `${sharePercent(change, 1)}%` : "—"; }
