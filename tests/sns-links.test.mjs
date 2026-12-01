@@ -14,13 +14,13 @@ test("SNS links: one constant, the owner's URLs per language", () => {
     tiktok: "https://www.tiktok.com/@rizel.techphase",
   });
   assert.deepEqual(SNS_URLS.en, {
-    x: "https://x.com/techphase_rizel",
+    x: "https://x.com/rizel_techphase",
     youtube: "https://www.youtube.com/@rizel_techphase_en",
     instagram: "https://www.instagram.com/rizel.techphase.en/",
     tiktok: "https://www.tiktok.com/@rizel.us",
   });
-  // There is no English X yet: the EN entry points at the Japanese one and says it will be replaced.
-  assert.match(read("lib/research/sns-links.ts"), /x: "https:\/\/x\.com\/techphase_rizel", \/\/ 英語版X作成後に差し替え/);
+  // The English X account exists now (owner, Dec 1); the placeholder note is gone.
+  assert.doesNotMatch(read("lib/research/sns-links.ts"), /英語版X作成後に差し替え/);
   // No other file hard-codes the accounts.
   for (const file of ["app/research/sns-links.tsx", "app/research/site-header.tsx", "app/research/home-sidebar.tsx", "app/research/research-dashboard.tsx"]) {
     assert.doesNotMatch(read(file), /x\.com\/|youtube\.com\/|instagram\.com\/|tiktok\.com\//, file);
