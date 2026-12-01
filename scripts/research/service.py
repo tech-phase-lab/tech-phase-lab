@@ -49,6 +49,7 @@ import pipeline_status
 import preview_summaries
 import pulse_titles
 import translation_health
+import fair_lock
 import x_market_news
 import analyst_news
 import general_source_news
@@ -125,6 +126,11 @@ WEB_PUSH_STALLED_SECONDS = 300
 INCIDENT_WATCH_ALERT_SECONDS = 600
 OWNERSHIP_CHILD_LIMIT_SECONDS = 6 * 3600  # a 13F quarter plus a first Form 4 pass; the next run resumes what is left
 DISCOVERY_METRICS_FLUSH_SECONDS = 5
+# Dec 2: how often the incident watch runs the module checks (headlines, official research, deep analysis, figures, translation rate,
+# model cost, home news). Their alerts wait minutes (3, 15, 60); the monitor's own health is still checked every 5 s.
+INCIDENT_MODULE_SYNC_SECONDS = 30
+# Dec 2: /health and /readyz answer from a state built at most this long ago (one build shared by concurrent requests).
+HEALTH_STATE_MAX_AGE_SECONDS = 10
 DISCOVERY_METRICS_MAX_CHECKS = 1000
 PUBLICATION_FAILURE_LANES = frozenset({
     "headline-translation-unavailable", "market-translation-unavailable",
@@ -761,7 +767,9 @@ class AutomaticMonitor:
         self.body_probe_eligible_at = {}
         self.stop_event = threading.Event()
         self.backup_initial_complete = threading.Event()
-        self.db_lock = threading.Lock()
+        # Dec 2: granted in the order of asking, and a hold over 3 s is logged with its holder (fair_lock.py; the discovery worker
+        # waited tens of seconds per source check behind threads that take the lock again right after releasing it).
+        self.db_lock = fair_lock.FairLock("db")
         self.state_lock = threading.Lock()
         self.state = {
             "ready": False,
@@ -2421,8 +2429,9 @@ class AutomaticMonitor:
                 coverage["completionLatencyMs"] = self.priority_completion_latency_ms
         return coverage
 
-    def sync_health_incidents(self):
-        """Persist health transitions independently of traffic to the HTTP API."""
+    def sync_health_incidents(self, modules=True):
+        """Persist health transitions independently of traffic to the HTTP API. modules=False skips the publication, research,
+        figures, translation, cost and home-news checks (run_incident_watch runs them every INCIDENT_MODULE_SYNC_SECONDS)."""
         with self.state_lock:
             state = json.loads(json.dumps(self.state))
         with self.db_lock, monitor.connect(self.db_path) as db:
@@ -2516,6 +2525,11 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "body:worker")
+        if not modules:
+            return issues
+        # Dec 2: a separate hold, so the lock is released between the monitor's own checks and these (each reads up to 500 recent
+        # headlines or a day of calls); waiting threads go in between.
+        with self.db_lock, monitor.connect(self.db_path) as db:
             publication_issue = headline_translation.sync_incident(db)
             if publication_issue:
                 issues.append(publication_issue)
@@ -2542,12 +2556,12 @@ class AutomaticMonitor:
                 issues.extend(company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts))
         return issues
 
-    def check_incident_watch_once(self):
+    def check_incident_watch_once(self, modules=True):
         checked_at = utc_now()
         with self.state_lock:
             recovering = self.state["incidentWatch"]["healthy"] is False
         try:
-            self.sync_health_incidents()
+            self.sync_health_incidents(modules=modules)
         except Exception:
             with self.state_lock:
                 watch = self.state["incidentWatch"]
@@ -2575,8 +2589,15 @@ class AutomaticMonitor:
         return True
 
     def run_incident_watch(self):
+        # Dec 2: the monitor's own health (stale discovery, push, backup, threads) every incident_check_seconds (5 s); the module checks,
+        # whose alerts count in minutes, every INCIDENT_MODULE_SYNC_SECONDS. Every 5 s they held the shared database lock for most of
+        # each pass and, with the push worker, kept the discovery worker waiting (Dec 1 21:10 UTC, discovery-poll-stale).
+        modules_at = None
         while not self.stop_event.is_set():
-            self.check_incident_watch_once()
+            now = time.monotonic()
+            modules = modules_at is None or now - modules_at >= INCIDENT_MODULE_SYNC_SECONDS
+            if self.check_incident_watch_once(modules=modules) and modules:
+                modules_at = now
             self.stop_event.wait(self.incident_check_seconds)
 
     def process_incident_notification(self, transport=incident_delivery.send_webhook):
@@ -2769,6 +2790,20 @@ class AutomaticMonitor:
                 db, delivery_enabled=self.notification_enabled
             )
         self.derive_health(state)
+        return state
+
+    def health_state(self):
+        """/health and /readyz (Dec 2): a public_state built at most HEALTH_STATE_MAX_AGE_SECONDS ago, one build at a time for all
+        requests. Each /health read built it anew under the shared database lock (18 s each on Dec 1 21:20 UTC, while the discovery
+        worker waited for the same lock). A copy is returned, so callers may add to it."""
+        lock = self.__dict__.setdefault("health_lock", threading.Lock())
+        with lock:
+            cached = getattr(self, "health_cache", None)
+            if not (cached and time.monotonic() - cached[0] <= HEALTH_STATE_MAX_AGE_SECONDS):
+                cached = (time.monotonic(), self.public_state())
+                self.health_cache = cached
+        state = json.loads(json.dumps(cached[1]))
+        state["lastCycleAgeSeconds"] = timestamp_age_seconds(state.get("lastCycleAt"))
         return state
 
     def public_snapshot(self):
@@ -4398,7 +4433,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, self.news_pipeline_state(feed=True))
             return
         if path in {"/health", "/readyz"}:
-            state = self.app.public_state()
+            state = self.app.health_state()
             if path == "/health":
                 state["newsPipeline"] = self.news_pipeline_state()
             self.send_json(200 if path == "/health" or state["ready"] else 503, state)

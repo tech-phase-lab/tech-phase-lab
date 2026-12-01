@@ -11,6 +11,7 @@
 // checks are reported as SKIP). The storage state is read, never changed; no cookie, token or header value is ever printed.
 // Exit code: 0 when every check passed, 1 when any failed, 2 on a usage error.
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -28,10 +29,15 @@ const len = value => Array.isArray(value) ? value.length : 0;
 /** Number of entries in an object of lists (company-wire: { TICKER: [items] }). */
 const listsLen = value => value && typeof value === "object" ? Object.values(value).reduce((n, v) => n + len(v), 0) : 0;
 
+/** Clerk's session token lasts 60 s and a browser page renews it about every 50 s. Dec 2: the cookie was renewed once at the start, and
+ * the RESOLUTE checks, which run about a minute later at the end of the list, failed (entitlements 503, risk and notification settings
+ * 401) with an expired token while the same calls from a member's page succeeded. A token older than this is renewed before a request. */
+export const TOKEN_RENEW_AFTER_MS = 40_000;
+
 /** The member's cookies: a fresh session token from Clerk's frontend API with the stored client cookie (a stored session token lasts
- * one minute). Returns a Cookie header value; it is only ever sent to the site and to its own Clerk host, never printed. */
-async function memberCookie(path) {
-  const state = JSON.parse(fs.readFileSync(path, "utf8"));
+ * one minute). Returns an async function giving a Cookie header value, renewed when the token is older than TOKEN_RENEW_AFTER_MS;
+ * it is only ever sent to the site and to its own Clerk host, never printed. */
+export function memberCookies(state, { base = BASE, fetchImpl = fetch, now = Date.now } = {}) {
   const cookies = Array.isArray(state.cookies) ? state.cookies : [];
   const client = cookies.find(c => c.name === "__client" && /(^|\.)clerk\./.test(c.domain ?? ""));
   const session = cookies.find(c => c.name === "__session");
@@ -39,20 +45,25 @@ async function memberCookie(path) {
   const payload = JSON.parse(Buffer.from(session.value.split(".")[1] ?? "", "base64url").toString("utf8"));
   if (typeof payload.sid !== "string") throw new Error("the stored session has no session id");
   const host = client.domain.replace(/^\./, "");
-  const response = await fetch(`https://${host}/v1/client/sessions/${encodeURIComponent(payload.sid)}/tokens`, {
-    method: "POST", headers: { Cookie: `__client=${client.value}`, Origin: BASE }, signal: AbortSignal.timeout(15_000),
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || typeof body?.jwt !== "string") throw new Error(`Clerk did not renew the session (HTTP ${response.status}); sign in again`);
-  const site = new URL(BASE).hostname;
-  const parts = [];
-  for (const c of cookies) {
-    const domain = (c.domain ?? "").replace(/^\./, "");
-    if (domain !== site && !site.endsWith(`.${domain}`)) continue;
-    if (/^__session(_|$)/.test(c.name)) parts.push(`${c.name}=${body.jwt}`);
-    else if (/^__client_uat(_|$)/.test(c.name)) parts.push(`${c.name}=${c.value}`);
-  }
-  return parts.join("; ");
+  const site = new URL(base).hostname;
+  let current = null;
+  return async () => {
+    if (current && now() - current.at < TOKEN_RENEW_AFTER_MS) return current.cookie;
+    const response = await fetchImpl(`https://${host}/v1/client/sessions/${encodeURIComponent(payload.sid)}/tokens`, {
+      method: "POST", headers: { Cookie: `__client=${client.value}`, Origin: base }, signal: AbortSignal.timeout(15_000),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || typeof body?.jwt !== "string") throw new Error(`Clerk did not renew the session (HTTP ${response.status}); sign in again`);
+    const parts = [];
+    for (const c of cookies) {
+      const domain = (c.domain ?? "").replace(/^\./, "");
+      if (domain !== site && !site.endsWith(`.${domain}`)) continue;
+      if (/^__session(_|$)/.test(c.name)) parts.push(`${c.name}=${body.jwt}`);
+      else if (/^__client_uat(_|$)/.test(c.name)) parts.push(`${c.name}=${c.value}`);
+    }
+    current = { at: now(), cookie: parts.join("; ") };
+    return current.cookie;
+  };
 }
 
 async function get(path, cookie) {
@@ -126,12 +137,17 @@ const CHECKS = [
 
 async function main() {
   if (args.includes("--help")) { console.log("usage: node scripts/prod-smoke.mjs [--state <storage-state.json>] [--base <url>] [--only <text>] [--json]"); return 0; }
-  let cookie = null, memberProblem = STATE ? "" : "no --state given";
-  if (STATE) { try { cookie = await memberCookie(STATE); } catch (error) { memberProblem = error.message; } }
+  let memberCookie = null, cookie = null, memberProblem = STATE ? "" : "no --state given";
+  if (STATE) {
+    try { memberCookie = memberCookies(JSON.parse(fs.readFileSync(STATE, "utf8"))); cookie = await memberCookie(); } catch (error) { memberProblem = error.message; }
+  }
   const results = [];
   for (const [name, who, path, test] of CHECKS) {
     if (ONLY && !name.includes(ONLY) && !path.includes(ONLY)) continue;
     if (who === "member" && !cookie) { results.push({ name, who, path, result: memberProblem === "no --state given" ? "SKIP" : "FAIL", reason: memberProblem }); continue; }
+    if (who === "member") {
+      try { cookie = await memberCookie(); } catch (error) { results.push({ name, who, path, result: "FAIL", reason: error.message }); continue; }
+    }
     const r = await get(path, who === "member" ? cookie : null);
     let reason = r.error ?? (r.status !== 200 ? `HTTP ${r.status}` : r.body === null ? "not JSON" : "");
     if (!reason) { try { reason = await test(r.body); } catch (error) { reason = `unexpected shape (${error?.message ?? "error"})`; } }
@@ -145,4 +161,6 @@ async function main() {
   return failed ? 1 : 0;
 }
 
-main().then(code => { process.exitCode = code; }, error => { console.error(`prod-smoke: ${error?.message ?? error}`); process.exitCode = 2; });
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  main().then(code => { process.exitCode = code; }, error => { console.error(`prod-smoke: ${error?.message ?? error}`); process.exitCode = 2; });
+}
