@@ -12,6 +12,7 @@ import { useScrollLock } from "./use-scroll-lock";
 import { rememberHash } from "@/lib/research/view-hash";
 import { claimSignedInNote, SIGNED_IN_NOTE_MS, SIGNED_IN_NOTE_TEXT } from "@/lib/research/signed-in-note";
 import { createPortal } from "react-dom";
+import { SnsLinks } from "./sns-links";
 import base from "./research.module.css";
 import styles from "./site-header.module.css";
 
@@ -396,6 +397,8 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
           {item("/research/watchlist", "star", ja ? "ウォッチリスト" : "Watchlist")}
           {item("/research/notebook", "notebook", ja ? "銘柄手帳" : "Stock Notebook")}
           {item("/research#saved", "saved", ja ? "リサーチノート" : "Research notes")}
+          {/* Owner pack sns-links-1201: FREE's Account sits here as the last My workspace row, like PRO's. */}
+          {item("/research/account", "account", ja ? "アカウント" : "Account")}
         </>}
       </div>
       <Link href={ja ? "/resolute" : "/resolute?lang=en"} className={styles.resCard} onClick={event => navigate(event, ja ? "/resolute" : "/resolute?lang=en")}>
@@ -404,10 +407,10 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
         <Icon name="next" className={styles.resChev} />
       </Link>
       <div className={styles.footLinks}>
-        {!member && <><Link href="/research/account" onClick={event => navigate(event, "/research/account")}>{ja ? "アカウント" : "Account"}</Link><i aria-hidden="true">|</i></>}
         <Link href="/research/learn" onClick={event => navigate(event, "/research/learn")}>{ja ? "米国株のはじめ方" : "US stock basics"}</Link><i aria-hidden="true">|</i>
         <Link href="/research/faq" onClick={event => navigate(event, "/research/faq")}>{ja ? "よくある質問・使い方" : "FAQ & help"}</Link>
       </div>
+      <SnsLinks lang={ja ? "ja" : "en"} className={styles.menuSns} />
     </nav>
   </>;
 }

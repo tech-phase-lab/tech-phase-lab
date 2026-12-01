@@ -330,6 +330,8 @@
 .luxe .footLinks { color:#8a7f66; }
 .footLinks i { font-style:normal; color:#2f3f55; }
 .luxe .footLinks i { color:#3a3118; }
+/* SNS row under the guide links, the last thing in the menu (owner pack sns-links-1201): 30px circles 12px apart, 14px below the links. */
+.sheet .menuSns { --sns-size:30px; --sns-gap:12px; margin-top:8px; }
 .sheet { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
 
 /* Owner seal: a dark shield with a gold gem on the gold disc. The sheet itself takes focus on open, so no button starts with a ring. */

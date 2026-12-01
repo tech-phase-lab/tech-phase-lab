@@ -173,6 +173,7 @@ test("PRO / owner My page is a two-column grid in the owner's order, Account mov
   const grid = menu.slice(menu.indexOf("styles.myGrid"), menu.indexOf("</div> : <>"));
   const order = ["/research/portfolio", "/research/watchlist", "/research/notebook", "/research#saved", "/research/notifications", "/research/account"].map(path => grid.indexOf(`my("${path}"`));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "six items in order");
-  assert.match(menu, /\{!member && <><Link href="\/research\/account"/, "FREE keeps Account as the bottom link, PRO does not");
+  // Owner pack sns-links-1201: FREE's Account moved into My workspace too; the bottom link row has no Account for anyone.
+  assert.doesNotMatch(menu, /\{!member && <><Link href="\/research\/account"/);
   assert.doesNotMatch(menu, /保存したリサーチ|Saved research/);
 });
