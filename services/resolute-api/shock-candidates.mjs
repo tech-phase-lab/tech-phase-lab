@@ -46,6 +46,27 @@ export function measuredPercents(title,market){
 }
 const groupOf=title=>storyScope(title)==='company'?'company':'market';
 export const INTAKE_MAX={market:24,company:24};
+// ---- Freshness (owner, Dec 1: 「とにかく新鮮なネタを提供したい」). ----
+/** A story older than this (hours since publication) drops one tier; it is never removed. */
+export const FRESH_HOURS=18;
+const ageHours=(c,now)=>(now.getTime()-Date.parse(c.publishedAt))/3600000;
+export const isStale=(c,now)=>ageHours(c,now)>FRESH_HOURS;
+/** Min, median and max age in hours (one decimal) of a list of stories: numbers only, for the run's log line. */
+export function ageStats(list,now){
+ const a=list.map(c=>ageHours(c,now)).filter(Number.isFinite).sort((x,y)=>x-y),r=x=>Math.round(x*10)/10;
+ if(!a.length)return null;const m=a.length>>1;return {min:r(a[0]),median:r(a.length%2?a[m]:(a[m-1]+a[m])/2),max:r(a[a.length-1]),stale:a.filter(x=>x>FRESH_HOURS).length};
+}
+/** The ranking with freshness applied: within each list a story older than FRESH_HOURS moves down one place, and between two stories on
+ * the same place the newer one comes first. Must-capture stories stay ahead of the rest (withPriority); nothing is removed. */
+export function withFreshness(ranking,stories,now){
+ const out={market:[],company:[]};
+ for(const g of ['market','company']){
+  const story=p=>stories[Number(p.key.slice(1))-1],pri=p=>{const c=story(p);return c&&priorityRank(c.title)!==null?0:1;};
+  out[g]=ranking[g].map((p,i)=>{const c=story(p);return {p,pri:pri(p),tier:i+(c&&isStale(c,now)?1:0),at:c?Date.parse(c.publishedAt):0};})
+   .sort((a,b)=>a.pri-b.pri||a.tier-b.tier||b.at-a.at).map(x=>x.p);
+ }
+ return out;
+}
 /** The day's stories (pure): the feed's stories published since the previous publish run (risk-edition.ts), measured on the edition's
  * session when it has closed. Must-capture topics (shock-priority.ts) come first in each group and are never cut; then up to
  * INTAKE_MAX per group go to the AI, the most likely to matter first. */
@@ -54,7 +75,7 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
  const d={...intake.diagnostics,outsideEdition:0,notNews:Object.fromEntries(NOT_NEWS_KINDS.map(k=>[k,0])),duplicateHeadline:0,barePriceMove:0,recap:0,earlierSession:0,percentMismatch:0,sameEvent:0,groups:{market:0,company:0}};
  const seen=new Set(),kept=[];
  const pr=c=>priorityRank(c.title)??99;
- const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||isConcreteEvent(b.title)-isConcreteEvent(a.title)||candidateScore(b)-candidateScore(a)||(b.body.length>=400)-(a.body.length>=400)||b.publishedAt.localeCompare(a.publishedAt));
+ const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||isConcreteEvent(b.title)-isConcreteEvent(a.title)||candidateScore(b)-candidateScore(a)||b.publishedAt.localeCompare(a.publishedAt)||(b.body.length>=400)-(a.body.length>=400));
  for(const c of ordered){
   if(!inEdition(c.publishedAt,edition)){d.outsideEdition++;continue;}
   if(seen.has(c.fingerprint)){d.duplicateHeadline++;continue;}seen.add(c.fingerprint);
@@ -71,6 +92,7 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
  }
  const out=[];for(const g of ['market','company']){const all=kept.filter(c=>c.group===g),must=all.filter(c=>pr(c)<99),list=[...must,...all.filter(c=>pr(c)===99).slice(0,Math.max(0,INTAKE_MAX[g]-must.length))];d.groups[g]=list.length;out.push(...list);}
  d.priority=kept.filter(c=>pr(c)<99).length;
+ d.ageHours=ageStats(out,now);
  return {stories:out,diagnostics:d,edition};
 }
 
@@ -254,7 +276,7 @@ const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='objec
  * for the mail. `cache` (shock-ai-cache.mjs): a story summarised, withheld or translated before is not sent to the AI again. */
 export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fetch,rank=rankStories,summarize=summarizeCandidate,translate=translateTitles,limits={market:RISK_POLICY.ownerPicks.market,company:RISK_POLICY.ownerPicks.company},log=console.log,cache=aiCache()}){
  const day=riskDate(now),{stories,diagnostics,edition}=editionIntake(feed,now,{moves});
- const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withPriority(r0.ranking,stories)};
+ const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withFreshness(withPriority(r0.ranking,stories),stories,now)};
  const byKey=new Map(stories.map((c,i)=>[`s${i+1}`,c])),candidates=[],held=[],run={backstops:SUMMARY_BACKSTOPS};let attempts=0,earlier=0,paid=0;
  for(const g of ['market','company']){
   let n=0;
@@ -281,7 +303,7 @@ export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fe
  const withheld=[],count={market:0,company:0};
  held.forEach((h,i)=>{const ja=titlesJa[i]??null;count[h.g]++;withheld.push({title:h.c.title,titleJa:ja,url:h.c.url,reason:h.reason});
   candidates.push(withheldCandidate(h.c,h.g,Math.min(50,limits[h.g]+count[h.g]),h.p,r.by,h.reason,ja));});
- return {day,candidates,withheld,edition,diagnostics:{...diagnostics,rank:{by:r.by,attempts:r.attempts,...(r.failure?{failure:r.failure}:{}),...(r.cached?{cached:r.cached}:{})},summaries:attempts,withheld:withheld.length,
+ return {day,candidates,withheld,edition,diagnostics:{...diagnostics,candidateAgeHours:ageStats(candidates.filter(c=>!c.withheld),now),rank:{by:r.by,attempts:r.attempts,...(r.failure?{failure:r.failure}:{}),...(r.cached?{cached:r.cached}:{})},summaries:attempts,withheld:withheld.length,
   summaryEarlierSession:earlier,titlesJa:titlesJa.filter(Boolean).length,
   ai:{summariesPaid:paid,summariesCached:attempts-paid,backstopsLeft:run.backstops,...(run.primaryRejected?{primaryRejected:run.primaryRejected}:{}),...(run.primaryDown?{primaryDown:true}:{}),cache:{...cache.stats}}}};
 }

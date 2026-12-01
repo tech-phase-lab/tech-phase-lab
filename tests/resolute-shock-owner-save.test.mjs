@@ -160,3 +160,24 @@ test('intake: the not-news stories never reach the AI; the Nasdaq-100 removal st
  assert.equal(stories.filter(s=>s.group==='company')[0].title,'Nebius and CoreWeave set to be removed from the Nasdaq-100 in annual reconstitution');
  assert.ok(titles.includes('Micron raises guidance on HBM demand'));
 });
+test('freshness (owner, Dec 1: 「とにかく新鮮なネタ」): a story older than 18 hours drops one place, the newer of equals first, ages logged',async()=>{
+ const {withFreshness,ageStats,FRESH_HOURS,isStale}=await import('../services/resolute-api/shock-candidates.mjs');
+ assert.equal(FRESH_HOURS,18);
+ const now=new Date('2026-11-30T21:00:00Z'),h=n=>new Date(now.getTime()-n*3600000).toISOString();
+ const stories=[{title:'Micron raises guidance',publishedAt:h(30)},{title:'Nvidia delays China chip',publishedAt:h(2)},{title:'AMD wins contract',publishedAt:h(5)},{title:'Fed holds rates steady',publishedAt:h(25)},{title:'Intel names new CFO',publishedAt:h(20)}];
+ assert.deepEqual(stories.map(c=>isStale(c,now)),[true,false,false,true,true]);
+ const p=key=>({key,stars:3,reason:{ja:'x',en:'x'}});
+ const r=withFreshness({market:[p('s4')],company:[p('s1'),p('s2'),p('s3'),p('s5')]},stories,now);
+ // s1 (30 h) drops one place and meets s2 on place 1: the newer s2 first. s5 (20 h) drops below the end. Nothing is removed.
+ assert.deepEqual(r.company.map(x=>x.key),['s2','s1','s3','s5']);
+ assert.deepEqual(r.market.map(x=>x.key),['s4'],'a must-capture story stays even when old');
+ assert.deepEqual(ageStats(stories,now),{min:2,median:20,max:30,stale:3});
+ assert.equal(ageStats([],now),null);
+ // Among equal stories in the intake, the newer one is listed first (recency before the text-length tie-break).
+ const body=t=>`${t}. The report gave the details of what happened and named the companies and the date of the session.`;
+ const row=(title,at,t)=>({title,bodyEn:body(title),url:`https://news.example/${encodeURIComponent(title)}`,publishedAt:at,publisher:'Reuters',tickers:[t],lane:'company',sentiment:'neutral'});
+ const {stories:intake,diagnostics}=editionIntake({ok:true,enabled:false,items:[],officialUpdates:[],reportCoverage:{configured:true,marketLane:true},reportUpdates:[row('Micron opens a factory in Idaho','2026-11-30T14:00:00.000Z','MU'),row('AMD opens a factory in Texas','2026-11-30T19:00:00.000Z','AMD')]},now);
+ assert.deepEqual(intake.map(c=>c.title),['AMD opens a factory in Texas','Micron opens a factory in Idaho']);
+ assert.deepEqual(Object.keys(diagnostics.ageHours),['min','median','max','stale']);
+ assert.match(read('services/resolute-api/shock-candidates.mjs'),/ranking:withFreshness\(withPriority\(r0\.ranking,stories\),stories,now\)/);
+});
