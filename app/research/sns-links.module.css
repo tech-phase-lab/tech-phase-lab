@@ -8,4 +8,6 @@
 /* The YouTube mark is wide: its red body takes about 80% of the circle's width. */
 .row .button[data-sns="youtube"] svg { width:93%; height:93%; }
 .button[data-sns="instagram"] { background:radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+/* Owner, Dec 2: the bright YouTube and Instagram circles read larger than the black X and TikTok ones on the dark menu, so they are drawn a little smaller. */
+.button[data-sns="youtube"], .button[data-sns="instagram"] { transform:scale(.88); }
 .button:focus-visible { outline:2px solid #8fe3c0; outline-offset:2px; }
