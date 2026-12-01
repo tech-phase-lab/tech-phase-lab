@@ -82,9 +82,36 @@ def push_message(claim):
     if claim.get("transition") == "resolved":
         return {"title": "✅ %sが合格に戻りました" % name, "body": "毎日の点検の異常が解消しました。", "tag": tag, "url": "/research"}
     code = str(claim.get("errorCode") or "")
+    if job == "pro-compare":
+        return {"title": "🚨 %sで異常を検知しました" % name, "body": pro_compare_body(code), "tag": tag, "url": "/research"}
     failed = code.split(":", 2)[2].replace(".", "、") if code.count(":") >= 2 else "不明"
     return {"title": "🚨 %sで異常を検知しました" % name, "body": "不合格の項目: %s。Railwayのログで詳細を確認してください。" % failed,
             "tag": tag, "url": "/research"}
+
+
+PRO_COMPARE_TEXT = {
+    "sec-unavailable": "SECの決算データを%s社分読み込めませんでした（10分おきに3回とも失敗）。会員の比較でも数値が欠けている可能性があります",
+    "figures": "%s社の数値に正しくない値があります",
+    "factors": "%s社で比べる項目が欠けています（決算データは読めています）",
+    "price-talk": "%s社の強み・弱みに株価の話が入っています",
+    "unexplained": "%s社で欠けている項目の理由が出ていません",
+}
+
+
+def pro_compare_body(code):
+    """Dec 1 (owner): the PRO comparison check says its cause in plain Japanese, never "AAPL-invalid, AMD-missing, ..."."""
+    parts = []
+    for item in (code.split(":", 2)[2].split(".") if code.count(":") >= 2 else []):
+        name, _, count = item.rpartition("-")
+        if name in PRO_COMPARE_TEXT and count.isdigit():
+            parts.append(PRO_COMPARE_TEXT[name] % count)
+        elif item == "pairs":
+            parts.append("比較そのものを作れない組があります")
+        elif item.startswith("http-"):
+            parts.append("点検の窓口が HTTP %s を返しました（サイトの配信を確認してください）" % item[5:])
+        elif item:
+            parts.append("点検に失敗しました（%s）" % item)
+    return "。".join(parts or ["点検に失敗しました"]) + "。"
 
 
 def _report_url(env):
