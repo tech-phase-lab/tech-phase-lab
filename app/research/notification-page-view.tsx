@@ -158,21 +158,21 @@ export default function NotificationPageView(p: PageViewProps) {
     {pro && <><div className={on ? "" : styles.rowsOff}>
       <p className={styles.section}>{t("銘柄", "STOCKS")}</p>
       <ul className={styles.rows}>
-        {row(icons.target, t("目標株価の変更", "Price target changes"), t("監視22銘柄を含む主要な大型株が対象", "Major large caps, including our 22 monitored stocks"), prefs.targets, v => p.onPrefs({ targets: v }))}
-        {row(icons.earnings, t("決算の速報", "Earnings updates"), t(`監視${monitored.length}銘柄と追跡${tracked.length}社、計${monitored.length + tracked.length}社を網羅`, `${monitored.length} monitored and ${tracked.length} tracked, ${monitored.length + tracked.length} in all`), prefs.earnings, v => p.onPrefs({ earnings: v }))}
-        {row(icons.news, t("監視株ニュース", "News for selected stocks"), t(`監視${monitored.length}銘柄のうち、選んだ銘柄だけ`, `Only the stocks you pick of the ${monitored.length} monitored`), prefs.news, v => p.onPrefs({ news: v }))}
-        {p.access?.priceAlerts && row(icons.price, t("価格通知", "Price alerts"), t("ウォッチリストで設定した価格に届いたとき（米国市場の取引時間中）", "When a stock reaches a price you set (during U.S. market hours)"), prefs.priceAlerts ?? true, v => p.onPrefs({ priceAlerts: v }))}
+        {row(icons.target, t("目標株価の変更", "Price target changes"), t("監視22銘柄を含む主要な大型株が対象", "Large caps, including the 22 we track"), prefs.targets, v => p.onPrefs({ targets: v }))}
+        {row(icons.earnings, t("決算の速報", "Earnings updates"), t(`監視${monitored.length}銘柄と追跡${tracked.length}社、計${monitored.length + tracked.length}社を網羅`, `${monitored.length + tracked.length} stocks: ${monitored.length} core + ${tracked.length} more`), prefs.earnings, v => p.onPrefs({ earnings: v }))}
+        {row(icons.news, t("監視株ニュース", "News for selected stocks"), t(`監視${monitored.length}銘柄のうち、選んだ銘柄だけ`, `Your picks from the ${monitored.length} we track`), prefs.news, v => p.onPrefs({ news: v }))}
+        {p.access?.priceAlerts && row(icons.price, t("価格通知", "Price alerts"), t("ウォッチリストで設定した価格に届いたとき（米国市場の取引時間中）", "When your price is hit (U.S. market hours)"), prefs.priceAlerts ?? true, v => p.onPrefs({ priceAlerts: v }))}
       </ul>
       <p className={styles.section}>{t("市場", "MARKET")}</p>
       <ul className={styles.rows}>
-        {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs reports, CPI, and other key economic data"), prefs.economic, v => p.onPrefs({ economic: v }))}
-        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday morning (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
-        {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is published each week"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
+        {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs, CPI & other key data"), prefs.economic, v => p.onPrefs({ economic: v }))}
+        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Watchlist recap · Sunday AM (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
+        {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is out"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
       </ul>
       <p className={styles.section}>{t("リゼル", "RIZEL")}</p>
       <ul className={styles.rows}>
-        {row(icons.bell, t("ひとりごと", "RIZEL’s Notes"), t("リゼルが新しく書いたら、すぐ通知", "As soon as Rizel posts a new note"), prefs.rizelNote ?? false, v => p.onPrefs({ rizelNote: v }))}
-        {row(icons.chat, t("リゼルに聞く", "Ask Rizel"), t("あなたの質問に回答がついたとき", "When your question gets an answer"), prefs.rizelAnswer, v => p.onPrefs({ rizelAnswer: v }))}
+        {row(icons.bell, t("ひとりごと", "RIZEL’s Notes"), t("リゼルが新しく書いたら、すぐ通知", "When Rizel posts a new note"), prefs.rizelNote ?? false, v => p.onPrefs({ rizelNote: v }))}
+        {row(icons.chat, t("リゼルに聞く", "Ask Rizel"), t("あなたの質問に回答がついたとき", "When Rizel answers you"), prefs.rizelAnswer, v => p.onPrefs({ rizelAnswer: v }))}
       </ul>
     </div>
     </>}

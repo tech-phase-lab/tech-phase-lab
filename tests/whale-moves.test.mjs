@@ -133,7 +133,7 @@ test("insider dates stay narrow: the month over the day, the year only across Ne
 
 test("tab order: insider trades, buybacks, short interest, institutions; insider trades open first (owner, Nov 26)", () => {
   assert.deepEqual(WHALE_TABS.map(item => item.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
-  assert.deepEqual(WHALE_TABS.map(item => item.en), ["Insider trades", "Buybacks", "Short interest", "Institutions"]);
+  assert.deepEqual(WHALE_TABS.map(item => item.en), ["Insiders", "Buybacks", "Short interest", "Institutions"]);
   assert.equal(DEFAULT_WHALE_TAB, "insiders");
   for (const file of ["../app/research/whales/screen.tsx", "../app/research/pro-experience/samples/whale-tracks.tsx"]) {
     const source = read(file);

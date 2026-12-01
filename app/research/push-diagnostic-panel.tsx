@@ -79,7 +79,7 @@ export default function PushDiagnosticPanel({ lang, onReinstall }: { lang: Langu
     finally { setWorking(false); setReading(value => value + 1); }
   }
   return <details className={styles.diagnostic}>
-    <summary>{ja ? "通知の動作の記録" : "Notification step record"}</summary>
+    <summary>{ja ? "通知の動作の記録" : "Notification diagnostics"}</summary>
     <p className={styles.note}>{ja ? "この端末の状態（いま読み取った値）" : "This device now (read live)"}</p>
     {facts ? <dl className={styles.diagnosticList}>
       {pushSwFactRows(facts, lang).map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}

@@ -259,7 +259,7 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     assert.match(text(c), ja ? /^サンプル ?PRO機能体験 ?WHALE TRACKS/ : /^Sample ?PRO feature tour ?WHALE TRACKS/);
     assert.equal(c.querySelector("h1").textContent, ja ? "クジラの足あと" : "Whale Tracks");
     const tabs = [...c.querySelectorAll('[role="tab"]')];
-    assert.deepEqual(tabs.map(t => t.textContent), ja ? ["役員売買", "自社株買い", "空売り", "機関"] : ["Insider trades", "Buybacks", "Short interest", "Institutions"]);
+    assert.deepEqual(tabs.map(t => t.textContent), ja ? ["役員売買", "自社株買い", "空売り", "機関"] : ["Insiders", "Buybacks", "Short interest", "Institutions"]);
     assert.deepEqual(tabs.map(t => t.getAttribute("aria-selected")), ["true", "false", "false", "false"], "insider trades open first (owner, Nov 26)");
     const order = () => [...c.querySelectorAll("[data-pro-only] [data-logo]")].map(el => el.getAttribute("data-logo"));
     const sorts = () => [...c.querySelectorAll('[role="tabpanel"] [role="group"] button')];
