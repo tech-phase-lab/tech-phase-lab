@@ -5,6 +5,8 @@ import {
   ALL_TECH, ALL_TECH_GROUPS, ALL_TECH_LABEL, HEAT_MIN_FONT, HEAT_PAD, showsChange, tickerEm, changeEm, SHARE_CARD_TITLE, ABOVE_CARD, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
   SHARE_CHART_AGE_MS, SHARE_PER_RUN, SHARE_QR_URL, SHARE_TABS, SHARE_TAB_KEY, SHARE_TAB_LABEL, closedSince, extraQuoteSymbols, frameHeights, heatChangeText,
   heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, isShareTab, lastRegularClose, placeHeat, readRememberedTab, rememberTab, shareBoardCreditsPerMinute,
+  SHARE_SHAPES, SHARE_SHAPE_KEY, SHARE_SHAPE_LABEL, SHARE_BADGE_KEY, SQUARE_CARD, SQUARE_IMAGE, IMAGE_WIDTH, readRememberedShape, rememberShape, shareImageSize, shareBadgeAllowed,
+  readBadgeOn, rememberBadge, squareHeatFrames,
   shareBoardDue, sharePercent, BOARD_SET_LABEL, BOARD_COMPANY_NAMES_JA, COPPER, MEGA_AVERAGE, megaAverage, tileLabel, tileName, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
 } from "../lib/research/share-board.ts";
 import { THEMES } from "../lib/research/theme-definitions.ts";
@@ -32,8 +34,8 @@ test("the page shows no site header, no bottom menu and no left menu (owner pack
   assert.doesNotMatch(screen, /ResearchToolShell|SiteHeader|HomeSidebar/);
   assert.match(read("app/research/bottom-nav.tsx"), /pathname === "\/research\/share-board"\) return null/);
 });
-test("FREE for everyone, owners included: no membership check, no PRO mark", () => {
-  for (const file of ["app/research/share-board/screen.tsx", "app/research/share-board/page.tsx", "lib/research/share-board-server.ts", "app/api/research/market/share-board/route.ts"]) {
+test("FREE for everyone: the page and its data never check membership (the PRO badge is the screen's display only, 6-1202 §3)", () => {
+  for (const file of ["app/research/share-board/page.tsx", "lib/research/share-board-server.ts", "app/api/research/market/share-board/route.ts"]) {
     assert.doesNotMatch(read(file), /getMembership|useMemberDisplay|ownerAccount|ProBadge|"PRO"/, file);
   }
 });
@@ -65,7 +67,7 @@ test("the cards' own tabs are outside the card in a sideways-scrolling row; the 
   const card = screen.slice(screen.indexOf("function Card("), screen.indexOf("function Stamp("));
   assert.doesNotMatch(card, /SubTabs|role="tablist"/, "no tabs inside the card");
   assert.match(card, /<span className=\{styles\.chip\}>\{chip\}<\/span>/);
-  assert.match(screen, /<div className=\{styles\.subBar\}>\{sub\}<\/div>\n      <main className=\{styles\.stage\}>/, "the row sits between the top row and the card");
+  assert.match(screen, /<div className=\{styles\.subBar\}>\{sub\}<\/div>\n    <\/div><\/div><\/div>\n    <div className=\{styles\.fit\}><div className=\{styles\.scaled\}>\n      <main className=\{styles\.stage\}>/, "the row sits between the top row and the card");
   const css = read("app/research/share-board/share-board.module.css");
   assert.match(css, /\.sub \{[^}]*overflow-x:auto/);
   assert.match(css, /\.chip \{[^}]*border:1px solid #2b8e6c;[^}]*border-radius:999px/);
@@ -79,7 +81,7 @@ test("text in the card (3-1201 §3, §5): no spacing added to tickers and figure
   assert.match(css, /\.levName b \{[^}]*letter-spacing:0; font-variant-numeric:tabular-nums/);
   assert.match(css, /\.tileName b \{[^}]*letter-spacing:0; font-variant-numeric:tabular-nums/);
   assert.doesNotMatch(css, /letter-spacing:\.01em/);
-  assert.match(css, /\.tagline \{[^}]*white-space:nowrap/);
+  assert.match(css, /\.tagline span \{ display:inline-block; white-space:nowrap; \}/, "one line, or two only between its halves (6-1202 §3)");
   assert.doesNotMatch(read("app/research/share-board/screen.tsx"), /<wbr/);
 });
 
@@ -338,8 +340,9 @@ test("画像で保存: a 1080px PNG of the card only, shared when the browser ca
   assert.match(paint, /link\.download = name/);
   assert.doesNotMatch(paint, /foreignObject"?\)|fetch\(/, "no outside renderer, no upload");
   const screen = read("app/research/share-board/screen.tsx");
-  assert.match(screen, /paintCard\(card\.current\)/);
-  assert.match(screen, /<section ref=\{cardRef\} className=\{styles\.card\} data-card=\{tab\}>/, "the card element itself, not the tab row");
+  assert.match(screen, /const target = next === "square" \? squareCard\.current : card\.current;/);
+  assert.match(screen, /paintCard\(target, shareImageSize\(next\)\.width\)/);
+  assert.match(screen, /<section ref=\{cardRef\} className=\{shape === "square" \? `\$\{styles\.card\} \$\{styles\.cardSquare\}` : styles\.card\} data-card=\{tab\} data-shape=\{shape\}>/, "the card element itself, not the tab row");
 });
 
 // ---- the minute job ----
@@ -390,4 +393,127 @@ test("tile bars: the regular session of the latest trading day; 24 hours for cur
   assert.ok(fx.length > 0 && fx.every(bar => bar.at > "2026-11-29 19:55:00"), "only the last 24 hours");
   const series = tileSeries("NVDA", bars);
   assert.ok(series.points.length <= 96 && series.high === 1.01 && series.low === 0.99);
+});
+
+// ---- share-board-6-1202 ----
+const css6 = () => read("app/research/share-board/share-board.module.css");
+const screen6 = () => read("app/research/share-board/screen.tsx");
+test("6-1202 §1: on a phone the top row starts 16px under the safe area and stays there with the cards' tabs, on the page's colour", () => {
+  const css = css6();
+  const phone = css.slice(css.indexOf("@media (max-width:699.98px)"), css.indexOf("}\n}", css.indexOf("@media (max-width:699.98px)")) + 3);
+  assert.match(phone, /\.page \{ box-sizing:border-box; padding-top:env\(safe-area-inset-top,0px\); \}/);
+  assert.match(phone, /\.bar \{ position:sticky; top:env\(safe-area-inset-top,0px\); z-index:20; padding-top:16px; background:#04080d; box-shadow:0 calc\(-1 \* env\(safe-area-inset-top,0px\)\) 0 #04080d; \}/);
+  assert.match(css, /:global\(html\):has\(\.page\), :global\(body\):has\(\.page\) \{ overscroll-behavior:none; \}/, "no bounce when it fits");
+  // A computer is unchanged: 4px above the top row, the same 84px of rows over the card, the 700px line page.tsx scales by.
+  assert.match(css, /\n\.bar \{ padding-top:4px; \}/);
+  assert.match(css, /\.barFit \{ width:calc\(368px \* var\(--sb-scale,1\)\); height:calc\(84px \* var\(--sb-scale,1\)\);/);
+  assert.equal(84, ABOVE_CARD - 8, "the top row and the cards' tabs");
+  assert.match(read("app/research/share-board/page.tsx"), /w>=700\?/);
+  // The top row and the cards' tabs are one sticky block outside the card's own scaled box.
+  assert.match(screen6(), /<div className=\{styles\.bar\}><div className=\{styles\.barFit\}><div className=\{styles\.scaled\}>\n      <div className=\{styles\.top\}>/);
+  assert.match(read("app/research/share-board/layout.tsx"), /viewportFit: "cover"/, "the browser reports the real top inset");
+});
+test("6-1202 §2: 画像で保存 opens the sheet: 縦長 (LINE・ストーリー向け) / 正方形 (X・インスタ向け), the last shape remembered", () => {
+  assert.deepEqual(SHARE_SHAPES, ["tall", "square"]);
+  assert.deepEqual([SHARE_SHAPE_LABEL.tall.ja, SHARE_SHAPE_LABEL.tall.noteJa, SHARE_SHAPE_LABEL.square.ja, SHARE_SHAPE_LABEL.square.noteJa], ["縦長", "LINE・ストーリー向け", "正方形", "X・インスタ向け"]);
+  const store = new Map(), storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(readRememberedShape(storage), "tall", "縦長 first");
+  rememberShape(storage, "square");
+  assert.equal(store.get(SHARE_SHAPE_KEY), "square");
+  assert.equal(readRememberedShape(storage), "square");
+  store.set(SHARE_SHAPE_KEY, "wide");
+  assert.equal(readRememberedShape(storage), "tall");
+  const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+  assert.equal(readRememberedShape(broken), "tall");
+  assert.doesNotThrow(() => rememberShape(broken, "square"));
+  const screen = screen6();
+  assert.match(screen, /className=\{styles\.save\} onClick=\{\(\) => setSheet\(true\)\}/, "the button opens the sheet");
+  assert.match(screen, /setShapePick\(next\); rememberShape\(storage\(\), next\); setSheet\(false\);/, "a tap remembers the shape and saves at once");
+  assert.match(screen, /aria-pressed=\{item === shape\}/, "the last shape is marked");
+  assert.match(screen, /<div className=\{styles\.scrim\} onClick=\{onClose\}/, "a tap outside closes it");
+  assert.match(screen, /if \(e\.clientY - start > 60\) onClose\(\)/, "a swipe down closes it");
+  assert.match(screen, /event\.key === "Escape"/);
+  assert.match(screen, /<main className=\{styles\.stage\}>\{cardOf\("tall", card\)\}<\/main>/, "the card on the screen stays tall");
+});
+test("6-1202 §2: the square image is 1080 × 1080 from a 460 × 460 off-screen card of the same parts; the tall one stays 1080 wide", () => {
+  assert.equal(SQUARE_CARD, 460); assert.equal(SQUARE_IMAGE, 1080);
+  assert.deepEqual(shareImageSize("square"), { width: 1080, height: 1080 });
+  assert.deepEqual(shareImageSize("tall"), { width: IMAGE_WIDTH, height: Math.round(CARD_HEIGHT * 1080 / CARD_WIDTH) });
+  assert.equal(Math.round(SQUARE_CARD * (SQUARE_IMAGE / SQUARE_CARD)), 1080, "paintCard's height for a square card");
+  const css = css6(), screen = screen6();
+  assert.match(css, /\.cardSquare \{ width:460px; height:460px; \}/);
+  assert.match(css, /\.offscreen \{ position:fixed; left:-10000px;/);
+  assert.match(screen, /\{tab && \(sheet \|\| saving\) && <div className=\{styles\.offscreen\} aria-hidden="true">\{cardOf\("square", squareCard\)\}<\/div>\}/);
+  assert.doesNotMatch(read("app/research/share-board/paint-card.ts"), /drawImage\(canvas|getImageData/, "never the tall image stretched or cut");
+  // The QR code, the logo and the text keep the tall card's sizes: the square rules do not touch them.
+  const square = css.slice(css.indexOf(".cardSquare {"));
+  assert.doesNotMatch(square, /\.cardSquare \.(qr|brand|eyebrow|foot|chip|disc)\b/);
+});
+test("6-1202 §2: square heatmap: 半導体 on the left half, the other groups stacked on the right; one group fills it; no gap but the frame gap", () => {
+  const box = { w: 434, h: 275 };
+  const frames = squareHeatFrames(ALL_TECH_GROUPS, box, 6);
+  assert.deepEqual(frames.map(f => f.group.ja), ["半導体", "ビッグテック・ソフト", "AIインフラ・光通信・メモリ"]);
+  const [left, top, bottom] = frames;
+  assert.deepEqual([left.x, left.y, left.h], [0, 0, 275]);
+  assert.ok(Math.abs(left.w - top.w) <= 1, "about half each");
+  assert.equal(left.w + 6 + top.w, box.w);
+  assert.equal(top.x, left.w + 6); assert.equal(bottom.x, top.x);
+  assert.equal(top.y + top.h + 6, bottom.y); assert.equal(bottom.y + bottom.h, box.h, "the right column fills the height");
+  assert.ok(bottom.h > top.h, "6 stocks under 4");
+  assert.deepEqual(squareHeatFrames(heatGroupsOf("memory"), box, 6).map(f => [f.x, f.y, f.w, f.h]), [[0, 0, 434, 275]]);
+  // Inside each frame the squares are the same squarified layout with no gap (placeHeat).
+  for (const f of frames) assertTiles(placeHeat(f.group.tickers, {}, { x: 3, y: 16, w: f.w - 6, h: f.h - 19 }), { x: 3, y: 16, w: f.w - 6, h: f.h - 19 });
+  const screen = screen6();
+  assert.match(screen, /if \(size && square\) frames = squareHeatFrames\(groups, size, FRAME_GAP\);/);
+  assert.match(screen, /end=\{square \? counts : undefined\}/, "the counts and time at the right of the title row");
+});
+test("6-1202 §2: square board 2 × 4 (3 × 4 with twelve), info left and chart right; レバETF the same eight rows, lower", () => {
+  const css = css6();
+  assert.match(css, /\.cardSquare \.tile \{ grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\); grid-template-rows:minmax\(0,1fr\) auto;/);
+  assert.match(css, /\.cardSquare \.tileChart \{ grid-column:2; grid-row:1 \/ 3;/, "the chart with its high and low on the right");
+  assert.match(css, /\.cardSquare \.tilePrice, \.cardSquare \.tileNote \{ grid-column:1; grid-row:2;/);
+  assert.match(css, /\.gridMega \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/, "メガテック 2 columns, the others 3, both 4 rows");
+  assert.match(css, /\.grid \{[^}]*grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.equal(BOARD_TICKERS.mega.length + 1, 8); assert.equal(BOARD_TICKERS.semis.length, 12);
+  assert.match(screen6(), /\{mega && <Tile id=\{MEGA_AVERAGE\}/, "メガテック平均 as in the tall card");
+  assert.equal(LEVERAGED_TOP_CHECK(), 8);
+  assert.match(css, /\.levRow \{ flex:1;/, "the rows share the height");
+});
+const LEVERAGED_TOP_CHECK = () => Number(/LEVERAGED_TOP = (\d+)/.exec(read("lib/research/share-board.ts"))[1]);
+test("6-1202 §3: the PRO badge for PRO members and the owner's accounts only; FREE gets nothing", () => {
+  assert.equal(shareBadgeAllowed("pro", false), true);
+  assert.equal(shareBadgeAllowed("free", false), false);
+  assert.equal(shareBadgeAllowed(null, false), false, "signed out");
+  assert.equal(shareBadgeAllowed("free", true), true, "the owner's accounts count as PRO (AGENTS.md operator access)");
+  assert.equal(shareBadgeAllowed(null, true), true, "the owner account before its plan is known");
+  assert.equal(shareBadgeAllowed("free", false, true), true, "the owner role");
+  const screen = screen6();
+  assert.match(screen, /const plan = useMemberDisplay\(\), ownerAccount = useOwnerAccount\(\), ownerRole = useResearchOwner\(\);\n  const pro = shareBadgeAllowed\(plan, ownerAccount, ownerRole\);/);
+  assert.match(screen, /const badge = pro && badgeOn;/);
+  assert.match(screen, /<b>techphase\.app<\/b>\{badge && <ProBadge \/>\}<span className=\{styles\.tagline\}>/, "right after techphase.app, on the screen and in both images");
+  assert.doesNotMatch(screen, /"FREE"/);
+  const badge = screen.slice(screen.indexOf("function ProBadge("), screen.indexOf("function ProBadge(") + 400);
+  assert.match(badge, /<span>PRO<\/span>/); assert.doesNotMatch(badge, /MEMBER/);
+});
+test("6-1202 §3: the badge's look and centring", () => {
+  const css = css6();
+  assert.match(css, /\.proBadge \{[^}]*align-items:center; justify-content:center;[^}]*height:18px;[^}]*border:1px solid rgba\(201,165,90,\.55\); border-radius:999px; color:#e6c47a; font-size:9\.5px; font-weight:800; letter-spacing:\.12em;/);
+  assert.doesNotMatch(css.slice(css.indexOf(".proBadge {"), css.indexOf("}", css.indexOf(".proBadge {"))), /background/, "no background");
+  assert.match(css, /\.proBadge span \{[^}]*margin-right:-\.12em;/, "the last letter's spacing taken back");
+  assert.match(css, /\.foot \{[^}]*align-items:center;[^}]*line-height:18px; \}/);
+  assert.match(css, /\.foot b \{[^}]*line-height:18px; \}/);
+  assert.match(css, /\.tagline \{[^}]*font-size:9\.5px;/, "the badge's size is the catchphrase's");
+});
+test("6-1202 §3: PRO's sheet has 「［PRO］を付ける」, on at first, remembered, gold when on; FREE's sheet has no switch", () => {
+  const store = new Map(), storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(readBadgeOn(storage), true, "on at first");
+  rememberBadge(storage, false);
+  assert.equal(store.get(SHARE_BADGE_KEY), "off"); assert.equal(readBadgeOn(storage), false);
+  rememberBadge(storage, true); assert.equal(readBadgeOn(storage), true);
+  assert.equal(readBadgeOn({ getItem: () => { throw new Error("blocked"); } }), true);
+  const screen = screen6(), css = css6();
+  assert.match(screen, /\{pro && <button type="button" role="switch" aria-checked=\{badgeOn\}/, "PRO (and the owner) only");
+  assert.match(screen, /<ProBadge \/>\{ja \? "を付ける" : "Add to the image"\}/);
+  assert.match(screen, /const toggleBadge = \(on: boolean\) => \{ setBadgePick\(on\); rememberBadge\(storage\(\), on\); \};/);
+  assert.match(css, /\.badgeSwitch\[aria-checked=true\] \.toggle \{ background:#c9a55a; \}/);
 });

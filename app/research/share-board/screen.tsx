@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { useResearchLanguage } from "../use-research-language";
 import { useMinute } from "../price/use-minute";
+import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { startPolling } from "../price/polling";
 import { sortLeveraged, type LeveragedRow, type LeveragedSort, LEVERAGED_SORTS } from "@/lib/research/leveraged-etfs";
 import {
   ALL_TECH, ALL_TECH_LABEL, BOARD_SETS, BOARD_SET_LABEL, BOARD_TICKERS, HEAT_LEGEND, HEAT_THEMES, LEVERAGED_TOP, SHARE_CARD_TITLE, SHARE_TABS, SHARE_TAB_LABEL,
   MEGA_AVERAGE, SHARE_QR_URL, barShare, megaAverage, frameHeights, heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, heatChangeText, placeHeat, HEAT_CELL_GAP, readRememberedTab, rememberTab,
   sharePercent, sharePrice, shareVolume, stampParts, tileLabel, tileName,
-  type BoardSet, type BoardTile, type HeatCell, type ShareTab,
+  SHARE_SHAPES, SHARE_SHAPE_LABEL, readRememberedShape, rememberShape, shareImageSize, shareBadgeAllowed, readBadgeOn, rememberBadge, squareHeatFrames,
+  type BoardSet, type BoardTile, type HeatCell, type ShareShape, type ShareTab,
 } from "@/lib/research/share-board";
 import ShareQr from "./share-qr";
 import { paintCard, shareOrDownload } from "./paint-card";
@@ -51,13 +53,32 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
   }, EVERY_MS, initial ? EVERY_MS : 0), [initial]);
   const pick = (next: ShareTab) => { setTab(next); rememberTab(storage(), next); };
   const close = () => { if (window.history.length > 1) router.back(); else router.push("/research/market"); };
-  // 画像で保存 (owner pack share-board-2-1201 §3): the card as it is now, as a 1080px PNG; the phone's share sheet, else a download.
-  const card = useRef<HTMLElement>(null);
+  // The PRO badge beside techphase.app (share-board-6-1202 §3): PRO members and the owner's accounts only, unless turned off in the sheet.
+  const plan = useMemberDisplay(), ownerAccount = useOwnerAccount(), ownerRole = useResearchOwner();
+  const pro = shareBadgeAllowed(plan, ownerAccount, ownerRole);
+  const storedBadge = useSyncExternalStore(noSubscription, () => readBadgeOn(storage()), () => true);
+  const [badgePick, setBadgePick] = useState<boolean | null>(null);
+  const badgeOn = badgePick ?? storedBadge;
+  const badge = pro && badgeOn;
+  const toggleBadge = (on: boolean) => { setBadgePick(on); rememberBadge(storage(), on); };
+  // 画像で保存 (owner pack share-board-2-1201 §3, share-board-6-1202 §2): a sheet with 縦長 (the card as it is now, a 1080px PNG) and 正方形
+  // (1080 × 1080, painted from the off-screen square card); the phone's share sheet, else a download. The shape last chosen is remembered.
+  const card = useRef<HTMLElement>(null), squareCard = useRef<HTMLElement>(null);
+  const storedShape = useSyncExternalStore(noSubscription, () => readRememberedShape(storage()), () => "tall" as ShareShape);
+  const [shapePick, setShapePick] = useState<ShareShape | null>(null);
+  const shape = shapePick ?? storedShape;
+  const [sheet, setSheet] = useState(false);
   const [saving, setSaving] = useState(false);
-  const save = async () => {
-    if (!card.current || saving || !tab) return;
+  const save = async (next: ShareShape) => {
+    if (saving || !tab) return;
+    setShapePick(next); rememberShape(storage(), next); setSheet(false);
+    const target = next === "square" ? squareCard.current : card.current;
+    if (!target) return;
     setSaving(true);
-    try { await shareOrDownload(await paintCard(card.current), `techphase-${tab}.png`); }
+    try {
+      if (next === "square") await settled(target);
+      await shareOrDownload(await paintCard(target, shareImageSize(next).width), `techphase-${tab}${next === "square" ? "-square" : ""}.png`);
+    }
     catch { /* nothing to show: the card stays as it is and the button can be pressed again */ }
     finally { setSaving(false); }
   };
@@ -66,28 +87,89 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
     : tab === "heatmap" ? <SubTabs items={[ALL_TECH, ...HEAT_THEMES.map(theme => theme.id)]} value={heatTab} label={item => heatTabLabel(item, ja)} onPick={setHeatTab} ja={ja} />
     : tab === "leveraged" ? <SubTabs items={LEVERAGED_SORTS} value={sort} label={item => SORT_LABEL[item][l]} onPick={setSort} ja={ja} />
     : null;
+  const cardOf = (cardShape: ShareShape, ref: RefObject<HTMLElement | null>) => {
+    const props = { ja, data, cardRef: ref, shape: cardShape, badge };
+    return tab === "board" ? <BoardCard {...props} set={boardSet} />
+      : tab === "heatmap" ? <HeatmapCard {...props} tab={heatTab} />
+      : tab === "leveraged" ? <LeveragedCard {...props} sort={sort} />
+      : <section className={styles.card} aria-busy="true" />;
+  };
+  // The top row and the cards' own tabs stay at the top on a phone, under the status bar's safe area (share-board-6-1202 §1).
   return <div className={styles.page} lang={lang}>
-    <div className={styles.fit}><div className={styles.scaled}>
+    <div className={styles.bar}><div className={styles.barFit}><div className={styles.scaled}>
       <div className={styles.top}>
         <button type="button" className={styles.close} onClick={close} aria-label={ja ? "戻る" : "Back"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         <div className={styles.tabs} role="tablist" aria-label={ja ? "シェアボード" : "Share Board"}>
           {SHARE_TABS.map(item => <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => pick(item)}>{SHARE_TAB_LABEL[item][lang]}</button>)}
         </div>
-        <button type="button" className={styles.save} onClick={save} disabled={!tab} aria-busy={saving || undefined}>
+        <button type="button" className={styles.save} onClick={() => setSheet(true)} disabled={!tab} aria-busy={saving || undefined} aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>{ja ? "画像で保存" : "Save image"}
         </button>
       </div>
       <div className={styles.subBar}>{sub}</div>
-      <main className={styles.stage}>
-        {tab === "board" ? <BoardCard ja={ja} data={data} cardRef={card} set={boardSet} />
-          : tab === "heatmap" ? <HeatmapCard ja={ja} data={data} cardRef={card} tab={heatTab} />
-          : tab === "leveraged" ? <LeveragedCard ja={ja} data={data} cardRef={card} sort={sort} />
-          : <section className={styles.card} aria-busy="true" />}
-      </main>
+    </div></div></div>
+    <div className={styles.fit}><div className={styles.scaled}>
+      <main className={styles.stage}>{cardOf("tall", card)}</main>
     </div></div>
+    {/* The square card is built off the screen only while the sheet is open or the image is being made: the card on the screen stays tall. */}
+    {tab && (sheet || saving) && <div className={styles.offscreen} aria-hidden="true">{cardOf("square", squareCard)}</div>}
+    {sheet && <ShareSheet ja={ja} shape={shape} pro={pro} badgeOn={badgeOn} onBadge={toggleBadge} onPick={next => void save(next)} onClose={() => setSheet(false)} />}
   </div>;
 }
-type CardProps = { ja: boolean; data: ShareBoardData | null; cardRef: RefObject<HTMLElement | null> };
+/** The square card's logos decoded and its layout measured (two frames) before it is painted. */
+async function settled(card: HTMLElement) {
+  await Promise.all([...card.querySelectorAll("img")].map(img => img.complete ? null : img.decode().catch(() => null)));
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+type CardProps = { ja: boolean; data: ShareBoardData | null; cardRef: RefObject<HTMLElement | null>; shape: ShareShape; badge: boolean };
+
+/** 「画像で保存」's sheet (share-board-6-1202 §2, sample 3): 縦長 / 正方形, the last choice marked; a tap saves at once. PRO members (the owner
+ * included) also get 「［PRO］を付ける」 (§3, sample 2). Closed by a tap outside, a swipe down or Esc. */
+function ShareSheet({ ja, shape, pro, badgeOn, onBadge, onPick, onClose }: { ja: boolean; shape: ShareShape; pro: boolean; badgeOn: boolean; onBadge: (on: boolean) => void; onPick: (shape: ShareShape) => void; onClose: () => void }) {
+  const [drag, setDrag] = useState(0);
+  const dragged = useRef(false);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    first.current?.focus({ preventScroll: true });
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  // A swipe down: the sheet follows the finger and closes past 60px (no pointer capture, so a tap still reaches its button).
+  const down = (event: ReactPointerEvent) => {
+    const start = event.clientY;
+    dragged.current = false;
+    const move = (e: PointerEvent) => { const dy = Math.max(0, e.clientY - start); if (dy > 8) dragged.current = true; setDrag(dy); };
+    const up = (e: PointerEvent) => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      if (e.clientY - start > 60) onClose(); else setDrag(0);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  };
+  return <div className={styles.sheetLayer}>
+    <div className={styles.scrim} onClick={onClose} data-sheet-scrim />
+    <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={ja ? "画像の形を選ぶ" : "Choose the image shape"} onPointerDown={down}
+      style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}>
+      <span className={styles.grip} aria-hidden="true" />
+      <p className={styles.sheetTitle}>{ja ? "画像の形を選ぶ" : "Choose the image shape"}</p>
+      <div className={styles.shapes}>
+        {SHARE_SHAPES.map(item => <button key={item} ref={item === shape ? first : undefined} type="button" className={styles.shapeOption} aria-pressed={item === shape} data-shape={item}
+          onClick={() => { if (!dragged.current) onPick(item); }}>
+          <i className={item === "square" ? styles.shapeSquare : styles.shapeTall} aria-hidden="true" />
+          <b>{SHARE_SHAPE_LABEL[item][ja ? "ja" : "en"]}</b><small>{SHARE_SHAPE_LABEL[item][ja ? "noteJa" : "noteEn"]}</small>
+        </button>)}
+      </div>
+      {pro && <button type="button" role="switch" aria-checked={badgeOn} className={styles.badgeSwitch} onClick={() => { if (!dragged.current) onBadge(!badgeOn); }}>
+        <span className={styles.badgeLabel}><ProBadge />{ja ? "を付ける" : "Add to the image"}</span>
+        <span className={styles.toggle} aria-hidden="true"><i /></span>
+      </button>}
+    </div>
+  </div>;
+}
+/** The PRO badge (share-board-6-1202 §3): a crown and 「PRO」 in a thin gold rounded frame, no background. */
+function ProBadge() {
+  return <span className={styles.proBadge} data-pro-badge><svg viewBox="1 1.2 10 7.6" aria-hidden="true"><path d="M1 2.6l2.7 2.5L6 1.2l2.3 3.9L11 2.6 10 8.8H2z" /></svg><span>PRO</span></span>;
+}
 
 /** The selected card's own tabs, outside the card (share-board-3-1201 §2): one row that scrolls sideways. */
 function SubTabs<T extends string>({ items, value, label, onPick, ja }: { items: readonly T[]; value: T; label: (item: T) => string; onPick: (item: T) => void; ja: boolean }) {
@@ -99,9 +181,9 @@ function SubTabs<T extends string>({ items, value, label, onPick, ja }: { items:
 /** The frame every card shares (share-board-1201 §2, corrected by -2-1201 §4 and -3-1201 §1–2): the mark and TECH PHASE / RESEARCH on the
  * left, a QR code to techphase.app on the right, the small English heading, the title with the selected tab as one chip, the content, and the
  * techphase.app band (the catchphrase on one line). */
-function Card({ ja, cardRef, tab, chip, end, children }: { ja: boolean; cardRef: RefObject<HTMLElement | null>; tab: ShareTab; chip: string; end?: ReactNode; children: ReactNode }) {
+function Card({ ja, cardRef, tab, chip, end, shape, badge, children }: { ja: boolean; cardRef: RefObject<HTMLElement | null>; tab: ShareTab; chip: string; end?: ReactNode; shape: ShareShape; badge: boolean; children: ReactNode }) {
   const title = SHARE_CARD_TITLE[tab];
-  return <section ref={cardRef} className={styles.card} data-card={tab}>
+  return <section ref={cardRef} className={shape === "square" ? `${styles.card} ${styles.cardSquare}` : styles.card} data-card={tab} data-shape={shape}>
     <header className={styles.head}>
       <span className={styles.brand}><span className={styles.brandMark}><Mark /></span><span><b>TECH PHASE</b><small>RESEARCH</small></span></span>
       <span className={styles.qr}><ShareQr value={SHARE_QR_URL} label="techphase.app" /></span>
@@ -113,10 +195,16 @@ function Card({ ja, cardRef, tab, chip, end, children }: { ja: boolean; cardRef:
     </div>
     <div className={styles.body}>{children}</div>
     <footer className={styles.foot}>
-      <b>techphase.app</b><span className={styles.tagline}>{ja ? "米国株の変化を、先読みする。" : "See where US stocks are heading."}</span>
+      <b>techphase.app</b>{badge && <ProBadge />}<span className={styles.tagline}>{tagline(ja)}</span>
       <small>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</small>
     </footer>
   </section>;
+}
+/** The catchphrase in two unbreakable halves: one line wherever it fits; in the tall card with the PRO badge, where it does not, it goes onto
+ * two lines between the halves (「米国株の変化を、」「先読みする。」) instead of running into 「提供：Twelve Data」 (share-board-6-1202 §3). */
+function tagline(ja: boolean) {
+  const parts = ja ? "米国株の変化を、先読みする。".split(/(?<=、)/) : "See where US stocks are heading.".split(/ (?=stocks)/);
+  return parts.map((part, i) => <Fragment key={i}>{i && !ja ? " " : ""}<span>{part}</span></Fragment>);
 }
 /** 「11/30(月) 引け・12/1 06:00 JST」: the U.S. state and the time in Japan, small, at the right end of a row in the card. */
 function Stamp({ ja }: { ja: boolean }) {
@@ -129,21 +217,30 @@ function Stamp({ ja }: { ja: boolean }) {
 // ---- A 株価ボード ----
 /** share-board-5-1201: メガテック is 2 × 4 (seven stocks and メガテック平均, larger tiles and charts); the other tabs 3 × 4. A symbol the
  * provider cannot serve (no price and no line once the data is in) is not shown. */
-function BoardCard({ ja, data, cardRef, set }: CardProps & { set: BoardSet }) {
+function BoardCard({ ja, data, cardRef, set, shape, badge }: CardProps & { set: BoardSet }) {
   const shown = BOARD_TICKERS[set].filter(id => !data || data.tiles[id]?.price != null || (data.tiles[id]?.points.length ?? 0) > 1);
   const mega = set === "mega";
-  return <Card ja={ja} cardRef={cardRef} tab="board" chip={BOARD_SET_LABEL[set][ja ? "ja" : "en"]} end={<Stamp ja={ja} />}>
+  return <Card ja={ja} cardRef={cardRef} tab="board" chip={BOARD_SET_LABEL[set][ja ? "ja" : "en"]} end={<Stamp ja={ja} />} shape={shape} badge={badge}>
     <div className={mega ? `${styles.grid} ${styles.gridMega}` : styles.grid}>
-      {shown.map(id => <Tile key={id} id={id} ja={ja} tile={data?.tiles[id]} />)}
-      {mega && <Tile id={MEGA_AVERAGE} ja={ja} tile={data ? megaAverage(data.tiles) : undefined} average />}
+      {shown.map(id => <Tile key={id} id={id} ja={ja} tile={data?.tiles[id]} square={shape === "square"} />)}
+      {mega && <Tile id={MEGA_AVERAGE} ja={ja} tile={data ? megaAverage(data.tiles) : undefined} average square={shape === "square"} />}
     </div>
   </Card>;
 }
-function Tile({ id, ja, tile, average = false }: { id: string; ja: boolean; tile: BoardTile | undefined; average?: boolean }) {
+function Tile({ id, ja, tile, average = false, square = false }: { id: string; ja: boolean; tile: BoardTile | undefined; average?: boolean; square?: boolean }) {
   const change = tile?.percentChange ?? null;
+  // The square card's name column is narrower (share-board-6-1202 §2): a company name longer than it is drawn a little smaller, never cut.
+  const name = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = name.current;
+    if (!square || !el) return;
+    el.style.fontSize = "";
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (el.scrollWidth > el.clientWidth + 0.5) el.style.fontSize = `${Math.max(6, Math.floor(size * el.clientWidth / el.scrollWidth * 4) / 4)}px`;
+  });
   return <article className={average ? `${styles.tile} ${styles.tileAverage}` : styles.tile} data-symbol={id}>
     <div className={styles.tileTop}>
-      <span className={styles.tileName}><b className={tileLabel(id, ja).length > 5 ? styles.long : undefined}>{tileLabel(id, ja)}</b><small>{tileName(id, ja)}</small></span>
+      <span className={styles.tileName}><b className={tileLabel(id, ja).length > 5 ? styles.long : undefined}>{tileLabel(id, ja)}</b><small ref={name}>{tileName(id, ja)}</small></span>
       <span className={`${styles.tileChange} ${tone(change)}`}>{sharePercent(change)}{change !== null && <i>%</i>}</span>
     </div>
     <TileChart tile={tile} percent={average} />
@@ -193,27 +290,34 @@ function useBoxSize<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 const FRAME_GAP = 6, FRAME_LABEL = 16, FRAME_PAD = 3, CELL_GAP = HEAT_CELL_GAP / 2;
-function HeatmapCard({ ja, data, cardRef, tab }: CardProps & { tab: string }) {
+/** The square card (share-board-6-1202 §2, sample 1): 半導体 on the left half, the other groups stacked on the right, and the counts and the
+ * time at the right of the title row. */
+function HeatmapCard({ ja, data, cardRef, tab, shape, badge }: CardProps & { tab: string }) {
   const groups = heatGroupsOf(tab);
   const cells = data?.heat ?? {};
   const summary = heatSummary(groups.flatMap(group => group.tickers), cells);
   const [ref, size] = useBoxSize<HTMLDivElement>();
-  const heights = size ? frameHeights(groups, size.h - FRAME_GAP * (groups.length - 1)) : [];
-  let offset = 0;
-  return <Card ja={ja} cardRef={cardRef} tab="heatmap" chip={heatTabLabel(tab, ja)}>
-    <p className={styles.summary}>
-      <span>{ja ? "上昇" : "Up"}</span><b className={styles.up}>{summary.up}</b>
-      <span>{ja ? "下落" : "Down"}</span><b className={styles.down}>{summary.down}</b>
-      <span>{ja ? "平均" : "Avg"}</span><b className={tone(summary.average)}>{summary.average === null ? "—" : `${sharePercent(summary.average, 1)}%`}</b>
-      <Stamp ja={ja} />
-    </p>
+  const square = shape === "square";
+  let frames: { group: (typeof groups)[number]; x: number; y: number; w: number; h: number }[] = [];
+  if (size && square) frames = squareHeatFrames(groups, size, FRAME_GAP);
+  else if (size) {
+    const heights = frameHeights(groups, size.h - FRAME_GAP * (groups.length - 1));
+    let offset = 0;
+    frames = groups.map((group, i) => { const frame = { group, x: 0, y: offset, w: size.w, h: heights[i] }; offset += heights[i] + FRAME_GAP; return frame; });
+  }
+  const counts = <p className={styles.summary}>
+    <span>{ja ? "上昇" : "Up"}</span><b className={styles.up}>{summary.up}</b>
+    <span>{ja ? "下落" : "Down"}</span><b className={styles.down}>{summary.down}</b>
+    <span>{ja ? "平均" : "Avg"}</span><b className={tone(summary.average)}>{summary.average === null ? "—" : `${sharePercent(summary.average, 1)}%`}</b>
+    <Stamp ja={ja} />
+  </p>;
+  return <Card ja={ja} cardRef={cardRef} tab="heatmap" chip={heatTabLabel(tab, ja)} end={square ? counts : undefined} shape={shape} badge={badge}>
+    {!square && counts}
     <div ref={ref} className={styles.heat}>
-      {size && groups.map((group, i) => {
-        const h = heights[i], top = offset;
-        offset += h + FRAME_GAP;
-        const body = { x: FRAME_PAD, y: FRAME_LABEL, w: size.w - FRAME_PAD * 2, h: Math.max(0, h - FRAME_LABEL - FRAME_PAD) };
+      {frames.map(({ group, x, y, w, h }) => {
+        const body = { x: FRAME_PAD, y: FRAME_LABEL, w: w - FRAME_PAD * 2, h: Math.max(0, h - FRAME_LABEL - FRAME_PAD) };
         const placed = placeHeat(group.tickers, cells, body);
-        return <div key={group.id} className={styles.frame} style={{ top, height: h }} data-group={group.id}>
+        return <div key={group.id} className={styles.frame} style={{ left: x, top: y, width: w, height: h }} data-group={group.id}>
           <span className={styles.frameLabel}>{group[ja ? "ja" : "en"]}</span>
           {placed.map(cell => <HeatSquare key={cell.item} ticker={cell.item} cell={cells[cell.item]} rect={cell} />)}
         </div>;
@@ -247,11 +351,11 @@ function Logo({ ticker, size }: { ticker: string; size: number }) {
 }
 
 // ---- C レバレッジETF ----
-function LeveragedCard({ ja, data, cardRef, sort }: CardProps & { sort: LeveragedSort }) {
+function LeveragedCard({ ja, data, cardRef, sort, shape, badge }: CardProps & { sort: LeveragedSort }) {
   const rows = sortLeveraged(data?.leveraged ?? [], sort).slice(0, LEVERAGED_TOP);
   const valueOf = (row: LeveragedRow) => sort === "volume" ? row.volume : row.percentChange;
   const max = Math.max(0, ...rows.map(row => Math.abs(valueOf(row) ?? 0)));
-  return <Card ja={ja} cardRef={cardRef} tab="leveraged" chip={SORT_LABEL[sort][ja ? "ja" : "en"]} end={<Stamp ja={ja} />}>
+  return <Card ja={ja} cardRef={cardRef} tab="leveraged" chip={SORT_LABEL[sort][ja ? "ja" : "en"]} end={<Stamp ja={ja} />} shape={shape} badge={badge}>
     <ol className={styles.levList}>{rows.map((row, i) => {
       const value = valueOf(row);
       const color = sort === "volume" ? styles.mint : tone(row.percentChange);
