@@ -105,7 +105,7 @@ test('MRVL Q3 FY27 without expectations: the 見本2 card, dots against a year a
   assert.deepEqual(others['自社株買い'], ['2.00億ドル', null, '', null], 'no change from a year ago for a buyback amount (§2)');
   assert.equal(others['設備投資'][3], 'down', 'a cost that grew is worse (reversed dot)');
   assert.equal(card.legend.ja, '前年より良い|ほぼ同じ|前年より悪い');
-  assert.deepEqual(card.points.map(p => p.ja), ['データセンターが売上の84%まで増えました（前年同期は73%）。', '2026年11月1日に合意したLumentumの買収は、2027年末までの完了を目指しています。']);
+  assert.deepEqual(card.points.map(p => p.ja), ['データセンターが売上の84%まで増えました。前年同期は73%でした。', '2026年11月1日に合意したLumentumの買収は、2027年末までの完了を目指しています。']);
   const copy = cardCopy('MRVL', periodText(brief.period), card);
   for (const line of ['🔹 売上高 31.55億ドル 前年比+52%', '🔹 EPS（調整後） 1.11ドル 前年比+46%', '🔹 データセンター 26.50億ドル 構成比84% 前年比+75%',
     '🔹 売上高 39.0億ドル ±5%', '🔹 純利益（GAAP） 6.93億ドル 前年比−63.5%'])

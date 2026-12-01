@@ -39,7 +39,6 @@ const pctNum = (text: string | undefined) => { const m = /^(-?\d+(?:\.\d+)?)%$/.
 const round = (n: number, digits: number) => Number(`${Math.round(Number(`${n}e${digits}`))}e-${digits}`);
 const fixed = (n: number, digits: number) => (String(n).includes("e") ? n : round(n, digits)).toFixed(digits);
 const unitJa = (currency: string) => currency === "€" ? "ユーロ" : currency === "NT$" ? "台湾ドル" : currency === "₩" ? "ウォン" : "ドル";
-const minus = (s: string) => s.replace(/^-/, "−");
 
 /** Money in Japanese as the cards write it: under 10億 with three decimals when the release prints thousands (CRDO 5.402億ドル),
  * otherwise two (MRVL 5.05億ドル, 26.50億ドル); 1,000億 and over in whole 億; under 1億 in 万. `outlook`: as precise as the release. */
@@ -276,7 +275,7 @@ function pointTexts(points: ReleasePoint[], segments: CardRow[], byKey: Map<stri
   const rev = num(byKey.get("revenue")?.comparisons?.yearAgo), segAgo = top ? num(byKey.get(top.key)?.comparisons?.yearAgo) : null;
   if (top?.share && rev && segAgo && rev.value > 0) {
     const before = Math.round(segAgo.value / rev.value * 100), now = Number.parseInt(top.share);
-    if (now > before) out.push({ ja: `${top.label.ja}が売上の${now}%まで増えました（前年同期は${before}%）。`, en: `${top.label.en} rose to ${now}% of revenue (${before}% a year ago).` });
+    if (now > before) out.push({ ja: `${top.label.ja}が売上の${now}%まで増えました。前年同期は${before}%でした。`, en: `${top.label.en} rose to ${now}% of revenue (${before}% a year ago).` });
   }
   for (const p of points) {
     if (p.kind !== "acquisition") continue;
