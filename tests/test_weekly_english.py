@@ -257,6 +257,63 @@ class EnglishEditionTests(unittest.TestCase):
         self.assertIsNone(en.configuration({"WEEKLY_TRANSLATION_ENABLED": "true"}))
         self.assertEqual(en.configuration({**ENV, "WEEKLY_TRANSLATION_MODEL": "translate-model"})[1], "translate-model")
 
+    def test_issue_1s_faithful_english_passes_and_wrong_dates_quarters_or_numbers_still_fail(self):
+        # Dec 1: issue 1 came back 'checks' in production. Its texts, as published, with a faithful English: 11/20 is Nov 20, 3四半期 is Q3,
+        # and "may" is a verb, not May (a 5 no Japanese text has).
+        good = (
+            ("11/20→11/27の終値", "Closes, Nov 20 → Nov 27"),
+            ("11/20→11/27の終値", "11/20 → 11/27 closes"),
+            ("11/20→11/27の終値", "Closes on November 20 and November 27"),
+            ("CNBC: トランプ氏、3四半期GDPの大幅修正で「記録的な誤り」と調査要求(2026-11-26)",
+             "CNBC: Trump calls a big Q3 GDP revision a 'record error' and demands an investigation (2026-11-26)"),
+            ("米PCE物価指数はコアPCE、総合PCEとも前月比0.3%で、ハイテク株の評価を左右する金利観測は次の月次推移を待つ局面かもしれません。",
+             "Core PCE and headline PCE both rose 0.3% month over month; rate expectations, which drive tech valuations, may be waiting on the next monthly readings."),
+            ("デルの非GAAP営業利益率は14.2%で、第4四半期売上高ガイダンスは563億ドルです。",
+             "Dell's non-GAAP operating margin was 14.2%, and its fourth-quarter revenue guidance is $56.3 billion."),
+            ("Marvell 決算説明会（2027年度Q3）", "Marvell earnings call (FY2027 Q3)"),
+        )
+        for ja, english in good:
+            self.assertEqual(en.check(ja, english), english, english)
+        bad = (
+            ("11/20→11/27の終値", "Closes, Nov 21 → Nov 27"),     # a different day
+            ("11/20→11/27の終値", "Closes, Dec 20 → Nov 27"),     # a different month
+            ("CNBC: トランプ氏、3四半期GDPの大幅修正で調査要求", "CNBC: Trump demands a probe of the Q2 GDP revision"),
+            ("物価は前月比0.3%でした。", "Prices rose 0.3% month over month in May."),  # an invented month is still caught
+            ("物価は前月比0.3%でした。", "Prices rose 0.4% month over month."),
+        )
+        for ja, english in bad:
+            with self.assertRaises(ValueError, msg=english):
+                en.check(ja, english)
+
+    def test_a_checks_result_from_earlier_checks_is_asked_once_more_and_only_once(self):
+        old = weekly.save_draft(self.db, issue())["item"]
+        weekly.publish(self.db, {"id": old["id"]})
+        # As issue 1 is in production after Dec 1 01:27Z: tried for this Japanese, 'checks', by checks with no version.
+        fp = weekly.fingerprint(weekly.row_issue(self.row(old["id"])))
+        self.db.execute("UPDATE weekly_issues SET en_state='checks',en_attempt=?,en_failures=1,en_kept='[\"lead\"]',en_checks_version='' WHERE id=?",
+                        (fp, old["id"]))
+        self.db.commit()
+        self.assertEqual(weekly.member_issues(self.db)["issue"].get("en"), None)
+        self.assertEqual(weekly._issue(self.row(old["id"]), True)["english"]["state"], "pending")
+        model = Sequence([{**ENGLISH, "MUは次四半期も増収増益を見込む決算です。": "The chipmaker expects more."}] * 2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=1000), "checks")
+        self.assertIn("weekly-en-start number=1 why=recheck", out.getvalue())
+        # Which text failed and which check, as codes; never the text itself.
+        self.assertIn("weekly-en-kept lead:changed-names", out.getvalue())
+        self.assertNotIn("chipmaker", out.getvalue())
+        self.assertEqual(self.row(old["id"])["en_checks_version"], weekly.CHECKS_VERSION)
+        self.assertEqual(len(model.calls), 2, "the request and the one recheck of the failing text")
+        # The same version: never again, however long the loop runs.
+        for minute in range(1, 60):
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=1000 + minute * 60), "idle")
+        self.assertEqual(len(model.calls), 2)
+        # With a faithful English the recheck publishes it.
+        self.db.execute("UPDATE weekly_issues SET en_checks_version='' WHERE id=?", (old["id"],)); self.db.commit()
+        self.assertEqual(en.run_pending(self.path, FakeTranslator(), ENV, now=100_000), "done")
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["headline"], ENGLISH[issue()["headline"]])
+
     def test_english_text_checks(self):
         en.check("NVDAの売上は1,300億ドル", "NVDA revenue was $130B")
         for ja, english in (("NVDAの売上は1,300億ドル", "NVDA revenue was $131B"), ("NVDAの売上は1,300億ドル", "Nvidia revenue was $130B"),
