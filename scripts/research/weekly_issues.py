@@ -63,7 +63,9 @@ def connect(path):
             db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     # Dec 1 (owner): a failed request is tried once more about ten minutes later, and texts that fail the checks are asked once more; the
     # counts belong to the Japanese in en_attempt. en_kept: the texts still failing the checks after that (the English is then not shown).
-    for column, kind in (("en_failures", "INTEGER NOT NULL DEFAULT 0"), ("en_retry_at", "REAL NOT NULL DEFAULT 0"), ("en_kept", "TEXT NOT NULL DEFAULT ''")):
+    for column, kind in (("en_failures", "INTEGER NOT NULL DEFAULT 0"), ("en_retry_at", "REAL NOT NULL DEFAULT 0"), ("en_kept", "TEXT NOT NULL DEFAULT ''"),
+                         # The version of the checks a 'checks' result came from (weekly_translate.CHECKS_VERSION): a corrected checker asks once more.
+                         ("en_checks_version", "TEXT NOT NULL DEFAULT ''")):
         if column not in columns:
             db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} {kind}")
     db.commit()
@@ -272,6 +274,8 @@ def english_edition(row):
 
 
 MAX_FAILURES = 2  # the first request and one more, about ten minutes later (owner, Dec 1)
+# The version of the translation checks (weekly_translate.check); a 'checks' result from an earlier version is asked once more.
+CHECKS_VERSION = "2026-12-01"
 
 
 def english_kept(row):
@@ -289,6 +293,8 @@ def english_state(row):
     if english_edition(row) is not None:
         return "fresh"
     if row["en_attempt"] == current:
+        if row["en_state"] == "checks" and row["en_checks_version"] != CHECKS_VERSION:
+            return "pending"  # made by earlier checks: asked once more
         if row["en_state"] in ("checks", "done"):  # "done" here: an edition made before Dec 1 with Japanese texts left in it
             return "checks"
         if row["en_state"] == "failed":

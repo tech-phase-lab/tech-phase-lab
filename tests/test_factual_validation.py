@@ -359,6 +359,17 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class MonthWordTests(unittest.TestCase):
+    def test_may_and_march_as_ordinary_words_are_not_months_but_the_months_still_are(self):
+        # Dec 1: "may be waiting" in PRO Weekly issue 1 was read as May (5) and the faithful English was rejected.
+        self.assertEqual(validation.numeric_values('Rate expectations may hinge on the data as markets march higher.'), [])
+        validation.validate_numbers('Core PCE rose 0.3%; rates may wait.', 'コアPCEは前月比0.3%でした。')
+        self.assertEqual(validation.dates('Shares fell on May 5 and March 3.'), [(None, 5, 5), (None, 3, 3)])
+        self.assertIn((5, 'number'), [(int(v), k) for v, k in validation.numeric_values('Results come in May.')])
+        with self.assertRaises(ValueError):
+            validation.validate_numbers('Core PCE rose 0.3% in May.', 'コアPCEは前月比0.3%でした。')
+
+
 class MixedDirectionHeadlineTests(unittest.TestCase):
     def test_a_headline_with_two_stocks_moving_opposite_ways_is_accepted_with_either_wording(self):
         validation.validate_semantics('PC向けチップでインテルとAMDが下落する中、エヌビディアは0.4%上昇',

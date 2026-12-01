@@ -155,15 +155,30 @@ def spelled_out(ja):
     return RANGE.sub(lambda m: f"{m[1]}{m[4] or ''}{m[5]}{m[2]}{m[3]}{m[4] or ''}{m[5]}", ja)
 
 
+# Dec 1 (issue 1 failed the checks with a faithful English): the issue writes a date as 11/20 ("11/20→11/27の終値") and a quarter as
+# 3四半期; the English writes Nov 20 and Q3. Both are read as the same calendar date or quarter on both sides, and nothing else changes.
+SLASH_DATE = re.compile(r"(?<![\d/.,])(1[0-2]|0?[1-9])/(3[01]|[12]\d|0?[1-9])(?![\d/.,%])")
+BARE_QUARTER = re.compile(r"(?<![第Qq\d])([1-4])四半期")
+
+
+def calendar(text, ja):
+    text = SLASH_DATE.sub(lambda m: f"{int(m[1])}月{int(m[2])}日" if ja else f"{MONTH_NAMES[int(m[1]) - 1]} {int(m[2])}", text)
+    return BARE_QUARTER.sub(r"第\1四半期", text) if ja else text
+
+
+MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
 def check(ja, en):
     """Raises ValueError when the English is not a faithful copy of the Japanese text (the Japanese copy checks, both ways)."""
     if not isinstance(en, str) or not en.strip():
         raise ValueError("empty")
-    ja = spelled_out(ja)
+    ja = calendar(spelled_out(ja), True)
     if JAPANESE.search(en):
         raise ValueError("untranslated")
-    factual_validation.validate_numbers(en, ja)
-    factual_validation.validate_numbers(ja, en)
+    read = calendar(en, False)
+    factual_validation.validate_numbers(read, ja)
+    factual_validation.validate_numbers(ja, read)
     missing = set(TICKER.findall(ja)) - set(TICKER.findall(en))
     if missing:
         raise ValueError("changed-names")
@@ -182,6 +197,17 @@ def _put(edition, path, text):
         name = re.match(r"[a-z]+", piece)[0]
         target = target[name][int(piece[len(name):])]
     target[field] = text
+
+
+def _failure(ja, english):
+    """The check a text failed, as a code: empty, untranslated, changed-names, or unsupported-number with its kind (value, date, quarter)."""
+    factual_validation.LAST_NUMBER_REJECTION[0] = {}
+    try:
+        check(ja, english)
+    except (ValueError, TypeError) as error:
+        detail = factual_validation.LAST_NUMBER_REJECTION[0]
+        return f"{error}/{detail['kind']}" if str(error) == "unsupported-number" and isinstance(detail, dict) else str(error) or type(error).__name__
+    return "ok"
 
 
 def build(issue, answers):
@@ -241,6 +267,14 @@ def _calls_today(db, now):
 
 
 RETRY_AFTER = 600  # seconds before a failed request is tried once more (owner, Dec 1)
+# The checks' version. A 'checks' result made by an earlier version is asked once more (Dec 1: issue 1 failed on 11/20 vs Nov 20, 3四半期 vs
+# Q3 and "may" read as May). Change it only when the checks change; every 'checks' issue then gets one more request, within the limits.
+CHECKS_VERSION = weekly_issues.CHECKS_VERSION
+
+
+def _rechecked(row):
+    """A 'checks' result from an earlier version of the checks (asked once more)."""
+    return row["en_state"] == "checks" and row["en_checks_version"] != CHECKS_VERSION
 
 
 def _ask(issue, wanted, model, key, transport, db, issue_id, now):
@@ -279,7 +313,7 @@ def translate(db, issue_id, transport=None, env=None, now=None):
     issue = weekly_issues.breaks(issue)
     if edition(row) is not None:
         return "fresh"
-    same = row["en_attempt"] == source
+    same = row["en_attempt"] == source and not _rechecked(row)
     failures = row["en_failures"] if same else 0
     if same and (row["en_state"] == "checks" or failures >= weekly_issues.MAX_FAILURES):
         return "given-up"
@@ -302,9 +336,13 @@ def translate(db, issue_id, transport=None, env=None, now=None):
         # The texts that failed the checks, asked once more on their own (owner, Dec 1); the ones that passed are kept.
         try:
             again = _ask(issue, set(kept), model, key, transport, db, issue_id, now)
-            english, kept = build(issue, {**answers, **{path: text for path, text in again.items() if path in kept}})
+            answers = {**answers, **{path: text for path, text in again.items() if path in kept}}
+            english, kept = build(issue, answers)
         except RuntimeError as error:
             print(f"weekly-translate-recheck-failed reason={error}", flush=True)
+    if kept:
+        # Which texts and which check, as codes only (no text, no figures): Dec 1, issue 1's 'checks' could not be explained from the log.
+        print("weekly-en-kept " + " ".join(f"{path}:{_failure(dict(segments(issue)).get(path, ''), answers.get(path))}" for path in kept), flush=True)
     with db:
         db.execute("BEGIN IMMEDIATE")
         current = weekly_issues._row(db, issue_id)
@@ -314,7 +352,7 @@ def translate(db, issue_id, transport=None, env=None, now=None):
         if kept:
             # Never an English issue with Japanese sentences in it: readers keep the Japanese (with the "isn't ready yet" line) and the
             # owner's panel lists the texts. Not tried again for this Japanese.
-            db.execute("UPDATE weekly_issues SET en_state='checks',en_kept=?,en_retry_at=0 WHERE id=?", (json.dumps(kept), issue_id))
+            db.execute("UPDATE weekly_issues SET en_state='checks',en_kept=?,en_retry_at=0,en_checks_version=? WHERE id=?", (json.dumps(kept), CHECKS_VERSION, issue_id))
             return "checks"
         english.update(kept=[], model=model, at=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"))
         db.execute("UPDATE weekly_issues SET en=?,en_source=?,en_state='done',en_failures=0,en_retry_at=0,en_kept='' WHERE id=?",
@@ -335,6 +373,8 @@ def _due(row, now):
         return "backfill" if row["status"] == "published" and not row["archived_at"] else None
     if row["en_state"] in ("wanted", "failed") and row["en_failures"] < weekly_issues.MAX_FAILURES and row["en_retry_at"] <= now:
         return "retry"
+    if _rechecked(row) and not row["archived_at"]:
+        return "recheck"
     return None
 
 
@@ -343,10 +383,10 @@ def run_pending(db_path, transport=None, env=None, now=None):
     without English for their current Japanese, newest first. Each Japanese version is sent at most three times in all (first request, one
     retry, one recheck), within the daily limit."""
     now = time.time() if now is None else now
-    order = {"asked": 0, "retry": 1, "backfill": 2}
+    order = {"asked": 0, "retry": 1, "backfill": 2, "recheck": 3}
     db = weekly_issues.connect(db_path)
     try:
-        rows = db.execute("SELECT * FROM weekly_issues WHERE status='published' OR en_state IN ('wanted','failed') "
+        rows = db.execute("SELECT * FROM weekly_issues WHERE status='published' OR en_state IN ('wanted','failed','checks') "
                           "ORDER BY COALESCE(number,0) DESC, updated_at DESC").fetchall()
         due = [(order[why], index, row, why) for index, row in enumerate(rows) for why in [_due(row, now)] if why]
         if not due:
