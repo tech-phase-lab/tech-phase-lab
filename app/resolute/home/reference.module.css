@@ -192,6 +192,7 @@
 .shockPanel dl { margin:0; display:grid; grid-template-columns:1fr 1fr 2fr; gap:18px 24px; }
 .shockPanel dt { font-size:12px; color:var(--gold); letter-spacing:.1em; }
 .shockPanel dd { margin:4px 0 0; font-size:14px; line-height:1.75; white-space:pre-line; }
+.shockPanel .when { display:block; font-size:12px; color:var(--sub,#9aa8b8); font-variant-numeric:tabular-nums; }
 .panelMeter { max-width:520px; }
 .panelSay small { font-size:12px; color:var(--gold); letter-spacing:.1em; }
 .panelSay p { margin:4px 0; font-size:14px; }

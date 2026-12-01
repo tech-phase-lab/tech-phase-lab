@@ -76,3 +76,5 @@
 .s i:nth-child(5) { --offset:.48s; }
 @media(prefers-reduced-motion:reduce){.s i{animation:none!important}}
 .renew{display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--gold-ink);font-weight:700;font-size:15px;padding:13px 24px;border-radius:999px}
+/* When the story was published (owner, Dec 1): small, under the source. */
+.when{display:block;margin-top:2px;font-size:12px;line-height:1.6;color:var(--sub);letter-spacing:0;font-variant-numeric:tabular-nums}

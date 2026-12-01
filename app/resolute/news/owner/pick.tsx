@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {SUMMARY_QUESTION} from '@/lib/resolute/risk';
+import {storyTime} from '@/lib/resolute/story-time';
 import {candidateNumbers,editedPicks,numbersNote,pickLine,typedLine,RIZEL_LINES,RIZEL_MAX_CHARS,UNJUDGED,type AddedStory,type OwnerPick,type ShockCandidate} from '@/lib/resolute/shock-picks';
 import s from '../../diagnosis.module.css';
 import p from './pick.module.css';
@@ -107,7 +108,7 @@ export default function OwnerPickSection({day,onSaved}:{day:ShockDay|null;onSave
   {c.withheld?<p className={p.muted}>{strip(c.ja.content)}</p>:<p className={p.summary}>{strip(c.ja.content)}</p>}
   <p className={p.numbers}>{nums.length?<>数字: {nums.join(' ／ ')}</>:<>数字: {numbersNote(c,'ja')}</>}</p>
   <p className={p.suggest}>{c.suggested.stars===null?<span className={p.unjudged}>{UNJUDGED.ja}</span>:<>おすすめ: <b>★{c.suggested.stars}</b></>} <span className={p.muted} style={{display:'inline'}}>{c.suggested.stars===null?'':c.suggested.reason.ja}</span></p>
-  <a className={p.source} href={c.url} target="_blank" rel="noreferrer">出典{c.source.publisher?`（${c.source.publisher}）`:''}</a></>;};
+  <a className={p.source} href={c.url} target="_blank" rel="noreferrer">出典{c.source.publisher?`（${c.source.publisher}）`:''}</a>{storyTime(c.publishedAt,'ja')?<span className={p.muted} style={{display:'inline'}} data-story-time> 発表 {storyTime(c.publishedAt,'ja')}</span>:null}</>;};
  const {first,rest,withheld}=pageOrder(day),listed=[...first,...rest];
  const ruled=day.candidates.some(c=>!c.withheld&&c.suggested.by==='rule');
  return <section className={s.card}><h2>今日の候補（{day.day}）</h2>
