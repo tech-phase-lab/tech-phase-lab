@@ -152,7 +152,8 @@ PUSH_TEXT = {
     "headline-translation-configuration": ("公式発表の見出し翻訳が設定の問題で止まっています",
                                            "日本語の見出しが作れず、新しい公式発表が日本語の画面に載りません。翻訳の設定（キー・承認）を確認してください。"),
     "headline-translation-budget": ("公式発表の見出し翻訳が1日の上限に達しました", "新しい公式発表が日本語の画面に載りません。上限は24時間の中で回復します。"),
-    "headline-translation-overdue": ("公式発表の見出し翻訳が5分以上遅れています", "新しい公式発表が、まだ日本語の画面に載っていません。"),
+    "headline-translation-overdue": ("公式発表の見出しが15分以上翻訳されていません",
+                                     "確認済みの日本語がなく、その発表は日本語の画面に出ていません。5〜30分おきに理由つきで翻訳をやり直しています。"),
     "official-research-overdue": ("公式発表の日本語解説が5分以上遅れています", "自動で作る解説が出ず、日本語の画面はその発表の見出しだけです。"),
 }
 RESOLVED_TEXT = {
@@ -229,6 +230,31 @@ def earnings_patrol_message(claim, code):
             "tag": tag, "url": "/research"}
 
 
+TRANSLATION_LANE = {
+    "headline": ("公式発表の見出し翻訳", "訳せない見出しは日本語の画面に出ません（翻訳は5〜30分おきにやり直しています）。"),
+    "x": ("Xの投稿の翻訳", "訳せない投稿は日本語の画面に出ていません。"),
+    "research": ("公式発表の日本語解説", "解説が出ず、日本語の画面はその発表の見出しだけです。"),
+    "pulse": ("ホームの帯の短い見出し", "短い見出しの代わりに、全文の見出しを帯に出しています。"),
+    "preview": ("テスト掲載の要約", "要約が出ていません。"),
+}
+
+
+def translation_message(claim, code):
+    """translation_health.sync_incident: translation-failure-rate:<lane>:<percent>."""
+    if claim.get("category") != "translation":
+        return None
+    _, lane, percent = (code.split(":", 2) + ["", ""])[:3]
+    lane = lane or str(claim.get("subject") or "")
+    name, effect = TRANSLATION_LANE.get(lane, ("翻訳（%s）" % (lane or "?"), "その翻訳が出ていません。"))
+    tag = "incident-" + claim["key"]
+    if claim["transition"] == "resolved":
+        return {"title": "✅ %sの失敗率が5%%以下に戻りました" % name, "body": "直近24時間の翻訳の失敗が基準内に収まりました。",
+                "tag": tag, "url": "/research"}
+    return {"title": "🚨 %sが%s%%失敗しています" % (name, percent or "?"),
+            "body": "直近24時間の呼び出しのうち%s%%が失敗し、5%%を超えた状態が1時間続いています。%s" % (percent or "?", effect),
+            "tag": tag, "url": "/research"}
+
+
 def push_message(claim):
     code = str(claim.get("errorCode") or "")
     # A resolution carries no code of its own (its event row has none): the code it resolves is the incident's last one.
@@ -252,6 +278,9 @@ def push_message(claim):
     cron = cron_report.push_message(claim)
     if cron:
         return cron
+    translation = translation_message(claim, opened_code)
+    if translation:
+        return translation
     patrol = earnings_patrol_message(claim, opened_code)
     if patrol:
         return patrol

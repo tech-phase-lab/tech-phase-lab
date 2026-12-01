@@ -48,6 +48,7 @@ import headline_translation
 import pipeline_status
 import preview_summaries
 import pulse_titles
+import translation_health
 import x_market_news
 import analyst_news
 import general_source_news
@@ -1041,7 +1042,10 @@ class AutomaticMonitor:
 
     def run_pulse_titles(self):
         # One-line strip titles for published stories whose headline is too long.
-        if headline_translation.configuration(os.environ) is None:
+        # Dec 1: off unless PULSE_TITLES_ENABLED=true. Since Nov 15 the home band shows only the Stock News stories
+        # (lib/research/news-pulse-items.ts homePulseItems), whose short headline comes with their translation; these titles
+        # were shown nowhere, and the lane failed 46 of 76 calls in 24 hours of the shared budget.
+        if os.environ.get("PULSE_TITLES_ENABLED") != "true" or headline_translation.configuration(os.environ) is None:
             return
         while not self.stop_event.is_set():
             result = None
@@ -2507,6 +2511,10 @@ class AutomaticMonitor:
             figures_issue = generic_results.sync_incident(db)
             if figures_issue:
                 issues.append(figures_issue)
+            # Owner, Dec 1: a translation lane that fails more than 5% of its calls for an hour alerts the owner (translation_health).
+            translation_issue = translation_health.sync_incident(db)
+            if translation_issue:
+                issues.append(translation_issue)
             cost_issue = llm_cost.sync_incident(db)  # a warning only: counting the cost never stops or delays a publication
             if cost_issue:
                 issues.append(cost_issue)
@@ -4176,6 +4184,12 @@ class Handler(BaseHTTPRequestHandler):
             state["pulseTitles"] = pipeline_status.pulse_titles_status(self.app.db_path)
         except Exception:
             state["pulseTitles"] = {"error": "pulse-titles-unavailable"}
+        try:
+            # Dec 1: each translation lane's 24-hour failure rate, and since when it has been over 5% (translation_health).
+            with headline_translation.connect(self.app.db_path) as db:
+                state["translationFailureRate"] = translation_health.status(db)
+        except Exception:
+            state["translationFailureRate"] = {"error": "translation-failure-rate-unavailable"}
         if feed:  # Only the dedicated news health read; /health is probed often.
             try:
                 payload = self.app.public_news(max_age=120)
