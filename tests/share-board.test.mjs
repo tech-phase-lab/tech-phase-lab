@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  ALL_TECH, ALL_TECH_GROUPS, ALL_TECH_LABEL, HEAT_MIN_FONT, HEAT_TICKER_ONLY, SHARE_CARD_TITLE, ABOVE_CARD, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
+  ALL_TECH, ALL_TECH_GROUPS, ALL_TECH_LABEL, HEAT_MIN_FONT, HEAT_PAD, showsChange, tickerEm, changeEm, SHARE_CARD_TITLE, ABOVE_CARD, BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, CARD_HEIGHT, CARD_WIDTH, HEAT_CELL_GAP, HEAT_THEMES, HEAT_TICKERS, MIN_SHARE,
   SHARE_CHART_AGE_MS, SHARE_PER_RUN, SHARE_QR_URL, SHARE_TABS, SHARE_TAB_KEY, SHARE_TAB_LABEL, closedSince, extraQuoteSymbols, frameHeights, heatChangeText,
   heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, isShareTab, lastRegularClose, placeHeat, readRememberedTab, rememberTab, shareBoardCreditsPerMinute,
   shareBoardDue, sharePercent, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
@@ -154,33 +154,62 @@ test("frames: squarified by market cap with no gap, and the frames fill the heig
   assert.equal(heights.reduce((a, b) => a + b, 0), 300);
   assert.ok(heights[0] > heights[2] && heights[2] > heights[1], "8 / 4 / 6 stocks");
 });
-test("square layouts: logo above in a large square, logo left in a wide low one, text only when small, sizes that fit", () => {
-  assert.equal(heatLayout(180, 180, "NVDA").mode, "stack");
-  assert.equal(heatLayout(220, 60, "GOOGL").mode, "row");
-  assert.equal(heatLayout(60, 60, "ASML").mode, "text");
-  const big = heatLayout(200, 200, "NVDA"), mid = heatLayout(110, 110, "NVDA");
+test("square layouts: logo above in a large square, logo left in a wide low one, sizes that fit", () => {
+  assert.equal(heatLayout(180, 180, "NVDA", "−1.2%").mode, "stack");
+  assert.equal(heatLayout(220, 60, "GOOGL", "+4.4%").mode, "row");
+  const big = heatLayout(200, 200, "NVDA", "−1.2%"), mid = heatLayout(110, 110, "NVDA", "−1.2%");
   assert.ok(big.logo > mid.logo && big.ticker > mid.ticker, "a larger square has a larger logo and text");
-  for (const [w, h] of [[30, 30], [60, 25], [100, 100], [250, 80]]) {
-    const l = heatLayout(w, h, "GOOGL", 6);
+});
+const fitsInside = (l, w, h, ticker, change) => {
+  const iw = w - 2 * l.pad + 0.01, ih = h - 2 * l.pad + 0.01, t = tickerEm(ticker) * l.ticker, c = changeEm(change) * l.change;
+  if (l.mode === "ticker") return t <= iw && l.ticker * 1.05 <= ih;
+  if (l.mode === "line") return t + 0.4 * l.ticker + c <= iw && l.ticker * 1.05 <= ih;
+  if (l.mode === "text") return Math.max(t, c) <= iw && (l.ticker + l.change) * 1.05 <= ih;
+  return true;
+};
+test("small squares (4-1201): the change is kept before the ticker's size, down to 8px on screen and 22px in the image, 4px from the edges", () => {
+  assert.ok(HEAT_MIN_FONT * 344 / 368 >= 8, "at least 8px on a 360-wide phone");
+  assert.ok(HEAT_MIN_FONT * 1080 / 368 >= 22, "at least 22px in the saved image");
+  assert.ok(HEAT_PAD * 344 / 368 >= 4, "at least 4px of padding on a 360-wide phone");
+  // 1. the logo goes first, 2. both texts shrink together, 3. one line in a wide low square, 4. stacked in a tall narrow one.
+  assert.equal(heatLayout(44, 44, "ASML", "+0.9%").mode, "text", "no room for the logo: ticker and change only");
+  assert.equal(heatLayout(110, 24, "MRVL", "+2.4%").mode, "line", "「MRVL +2.4%」 on one line");
+  assert.equal(heatLayout(40, 110, "NBIS", "+6.4%").mode, "text", "the change under the ticker");
+  const shrunk = heatLayout(44, 44, "ASML", "+0.9%");
+  assert.equal(shrunk.change, Math.floor(shrunk.ticker * 0.8 * 4 + 1e-6) / 4, "both texts smaller together");
+  assert.equal(heatLayout(26, 26, "MU", "+15.6%").mode, "ticker", "only when 8px cannot hold both does the change go");
+  assert.equal(heatLayout(14, 14, "GOOGL", "+15.6%").mode, "none", "colour only when not even the ticker fits");
+  for (const [ticker, change] of [["GOOGL", "+15.6%"], ["MU", "−0.9%"], ["MRVL", "+2.4%"]]) for (let w = 8; w <= 260; w += 5) for (let h = 8; h <= 200; h += 5) {
+    const l = heatLayout(w, h, ticker, change);
     if (l.mode === "none") continue;
-    assert.ok(l.ticker * 0.72 * 5 <= w - 2 * l.pad + 0.5, `GOOGL fits ${w}×${h}`);
+    assert.ok(l.pad >= HEAT_PAD, `padding in ${w}×${h}`);
+    assert.ok(l.ticker >= HEAT_MIN_FONT, `${ticker} ${l.ticker}px in ${w}×${h}`);
+    if (l.mode !== "ticker") assert.ok(l.change >= HEAT_MIN_FONT - 1e-9, `${change} ${l.change}px in ${w}×${h}`);
+    assert.ok(fitsInside(l, w, h, ticker, change), `${ticker} ${l.mode} fits ${w}×${h}`);
+    // The change is never left out where both fit at the minimum (stacked or on one line).
+    const m = HEAT_MIN_FONT, iw = w - 2 * HEAT_PAD, ih = h - 2 * HEAT_PAD;
+    const both = (Math.max(tickerEm(ticker), changeEm(change)) * m <= iw - 0.3 && 2 * m * 1.05 <= ih - 0.3)
+      || ((tickerEm(ticker) + 0.4 + changeEm(change)) * m <= iw - 0.3 && m * 1.05 <= ih - 0.3);
+    if (both && l.pad === HEAT_PAD) assert.ok(showsChange(l), `${ticker} keeps its change in ${w}×${h}`);
   }
 });
-test("small squares (3-1201 §4): ticker only under 44px on the short side, colour only when the ticker cannot fit, never under 10px", () => {
-  assert.equal(HEAT_TICKER_ONLY, 44);
-  assert.ok(HEAT_MIN_FONT * 344 / 368 >= 10, "at least 10px on a 360-wide phone");
-  assert.ok(HEAT_MIN_FONT * 1080 / 368 >= 28, "at least 28px in the saved image");
-  const narrow = heatLayout(60, 40, "MU", 5);
-  assert.equal(narrow.mode, "ticker");
-  assert.equal(narrow.change, 0);
-  assert.equal(heatLayout(43, 120, "NBIS", 5).mode, "ticker");
-  assert.equal(heatLayout(20, 20, "GOOGL", 5).mode, "none", "colour only");
-  for (let w = 8; w <= 260; w += 6) for (let h = 8; h <= 200; h += 6) {
-    const l = heatLayout(w, h, "GOOGL", 6);
-    if (l.mode === "none") continue;
-    assert.ok(l.ticker >= HEAT_MIN_FONT, `ticker ${l.ticker} in ${w}×${h}`);
-    if (l.mode !== "ticker") assert.ok(l.change >= HEAT_MIN_FONT, `change ${l.change} in ${w}×${h}`);
-    if (Math.min(w, h) < 44) assert.equal(l.mode, "ticker", `${w}×${h}`);
+test("the card's heatmap (fixture caps): MU, AMD, ARM, MRVL, PLTR, SNDK, COHR, CRDO and LITE all show their change (4-1201)", () => {
+  const caps = { NVDA: 4.4e12, AVGO: 1.55e12, TSM: 1.5e12, AMD: 3.5e11, MU: 7.6e11, ASML: 3.9e11, ARM: 1.45e11, MRVL: 7.6e10,
+    MSFT: 3.7e12, GOOGL: 3.5e12, META: 1.6e12, PLTR: 4.2e11, ANET: 1.65e11, NBIS: 2.5e10, COHR: 2.8e10, SNDK: 3.4e10, LITE: 2.0e10, CRDO: 2.8e10 };
+  const moves = { NVDA: -1.2, AVGO: 3.7, TSM: 1.0, AMD: -0.9, MU: 6.0, ASML: 0.9, ARM: -2.1, MRVL: 2.4, MSFT: 0.4, GOOGL: 4.4, META: 0.1, PLTR: 0.1,
+    ANET: 1.6, NBIS: 6.4, COHR: 14.1, SNDK: 15.6, LITE: 8.0, CRDO: 8.2 };
+  const cells = Object.fromEntries(Object.entries(caps).map(([t, cap]) => [t, { percentChange: moves[t], cap }]));
+  const MUST_SHOW = ["MU", "AMD", "ARM", "MRVL", "PLTR", "SNDK", "COHR", "CRDO", "LITE"];
+  // The card's heat area (368px card): 342 wide and about 300 tall; three frames with a 16px label row and 3px padding.
+  for (const height of [290, 300, 310]) {
+    const heights = frameHeights(ALL_TECH_GROUPS, height - 12);
+    ALL_TECH_GROUPS.forEach((group, i) => {
+      const body = { x: 3, y: 16, w: 336, h: heights[i] - 19 };
+      for (const cell of placeHeat(group.tickers, cells, body)) {
+        const layout = heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, heatChangeText(moves[cell.item]));
+        if (MUST_SHOW.includes(cell.item)) assert.ok(showsChange(layout), `${cell.item} shows its change (${cell.w.toFixed(0)}×${cell.h.toFixed(0)}, ${layout.mode})`);
+      }
+    });
   }
 });
 

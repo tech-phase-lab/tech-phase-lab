@@ -92,7 +92,12 @@
 .row { flex-direction:row; gap:8px; }
 .squareText { display:flex; flex-direction:column; align-items:center; min-width:0; line-height:1.15; }
 .row .squareText { align-items:flex-start; }
-.text, .ticker, .none { gap:0; }
+/* One line in a wide, low square: 「MRVL +2.4%」 (share-board-4-1201). */
+.line .squareText { flex-direction:row; align-items:baseline; }
+.line .squareText small { margin-left:.4em; }
+/* The small layouts sit on tighter lines (share-board.ts SMALL_LINE). */
+.text .squareText, .line .squareText, .ticker .squareText, .text .squareText small, .line .squareText small { line-height:1.05; }
+.text, .line, .ticker, .none { gap:0; }
 .squareText b { font-weight:800; white-space:nowrap; letter-spacing:0; font-variant-numeric:tabular-nums; }
 .squareText small { font-weight:700; white-space:nowrap; letter-spacing:0; opacity:.92; font-variant-numeric:tabular-nums; line-height:1.2; }
 /* A logo always stays inside its white disc, with a margin (owner pack share-board-2-1201 §5). */
