@@ -371,7 +371,12 @@ def print_lines(summary, details, source=None):
 # COMPARISON_WARM_SECRET and calls the site with it every minute (comparison_warm.py). The site is the host of COMPARISON_WARM_URL, so
 # the secret only ever goes where the warm job already sends it. A failure becomes the monitor's operational incident
 # "cron:pro-compare" (cron_report.record), alerted to the owner once when it opens and once when it is resolved.
-PRO_COMPARE_START_DELAY = 300
+# Dec 1: the run five minutes after a start alerted three times in one day (06:56, 07:18 and 12:05 UTC, each a few minutes after a monitor
+# deploy) with every company "status:unavailable", while members' comparisons were complete (HQ, 12:08 UTC). The first run now waits
+# out the warm-up, and a run whose only problem is that the SEC's figures could not be read is asked again before anything is alerted.
+PRO_COMPARE_START_DELAY = 30 * 60
+PRO_COMPARE_TRANSIENT_RETRY = 10 * 60
+PRO_COMPARE_TRANSIENT_RETRIES = 2
 PRO_COMPARE_INTERVAL = 24 * HOUR
 PRO_COMPARE_RETRY = 3 * HOUR
 # A 404 from the site is not alerted the first time: the site may not have deployed the route yet when the monitor starts (Nov 28, 01:03Z:
@@ -423,6 +428,43 @@ def incident_codes(result, detail):
     return codes if len(codes) <= 8 else codes[:7] + ["more"]
 
 
+def alert_codes(result, detail):
+    """The owner's alert codes, by cause and count, never a ticker list: sec-unavailable-<n> (companies whose SEC figures could not be
+    read: status unavailable), figures-<n> (a wrong figure), factors-<n> (a factor missing although the figures were read),
+    price-talk-<n>, unexplained-<n>, pairs (a comparison that could not be built), or the route's own error (http-404, ...).
+    The per-company detail stays in the log line (print_lines)."""
+    detail = dict(detail or {})
+    rotation = detail.pop("rotation", None) or {}
+    unavailable = figures = factors = price = unexplained = 0
+    for name, company in [*detail.items(), *rotation.items()]:
+        if name == "summary":
+            price += bool(company.get("summaryPrice"))
+            continue
+        invalid = company.get("invalid") or []
+        if "status:unavailable" in invalid:
+            unavailable += 1
+            continue
+        figures += bool([code for code in invalid if not code.startswith("status:")])
+        factors += bool(company.get("missing"))
+        price += bool(company.get("price"))
+        unexplained += bool(company.get("unexplained"))
+    codes = [("%s-%d" % (name, count)) for name, count in (("sec-unavailable", unavailable), ("figures", figures), ("factors", factors),
+                                                            ("price-talk", price), ("unexplained", unexplained)) if count]
+    if result.get("pairs") is not None and result["pairs"] < len(PRO_COMPARE_PAIRS):
+        codes.append("pairs")
+    if result.get("rotationProblems") and not rotation:
+        codes.append("pairs")
+    if not codes:
+        status = result.get("status")
+        codes.append("http-%s" % status if isinstance(status, int) and status != 200 else result.get("error") or "proCompare")
+    return sorted(set(codes), key=codes.index)
+
+
+def transient(codes):
+    """Only the SEC's figures could not be read (a refusal or a time-out of the SEC, not a wrong comparison): asked again first."""
+    return bool(codes) and all(code.startswith("sec-unavailable-") for code in codes)
+
+
 def monitor_pro_compare(env=None, fetch=None, now=None):
     """One run from the monitor: prints the same two lines (with "source":"monitor") and returns (ok, codes), or None when off."""
     settings = monitor_settings(env)
@@ -433,7 +475,7 @@ def monitor_pro_compare(env=None, fetch=None, now=None):
     details = summary.pop("details")
     print_lines(summary, details, source="monitor")
     result = summary["checks"]["proCompare"]
-    return (True, []) if result["ok"] else (False, incident_codes(result, details.get("proCompare")))
+    return (True, []) if result["ok"] else (False, alert_codes(result, details.get("proCompare")))
 
 
 def main():
