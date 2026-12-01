@@ -380,7 +380,7 @@ def _time(value):
 
 
 # Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): the owner's phone gets only problems members can see and that need action now.
-# Everything else is consumed without a push and listed once a day in the morning report (digest_message). A resolution is pushed only
+# Everything else is consumed without a push and only counted (/health incidents.unpushed24Hours, one log line a day). A resolution is pushed only
 # when its opening was (service.process_incident_notification).
 DIGEST_CODES = frozenset({
     "backup-failed", "backup-overdue",          # the monitor's own copy of its data: members see nothing
@@ -450,7 +450,7 @@ def send_owner_push(claim, devices, sender, now=None):
     if claim.get("severity") != "critical":
         return 0
     if claim.get("transition") == "opened" and not urgent(claim):
-        return 0  # the morning report lists it (digest_message); its resolution stays silent as well
+        return 0  # only counted (digest_counts); its resolution stays silent as well
     occurred = datetime.fromisoformat(str(claim["occurredAt"]).replace("Z", "+00:00"))
     current = now or datetime.now(timezone.utc)
     if occurred.tzinfo is None or (current - occurred).total_seconds() > PUSH_MAX_AGE_SECONDS:
@@ -470,41 +470,12 @@ def send_owner_push(claim, devices, sender, now=None):
 
 DIGEST_HOUR_JST = 7
 DIGEST_MINUTE_JST = 40
-DIGEST_NAMES = {
-    "backup-failed": "監視データのバックアップ失敗", "backup-overdue": "監視データのバックアップの遅れ",
-    "worker-thread-failing": "監視サーバーの処理の再起動の繰り返し", "web-push-stale": "スマホ通知の確認の遅れ（短時間）",
-    "discovery-poll-stale": "公式発表の巡回の遅れ（短時間）", "priority-source-pending": "主要5社の巡回待ち",
-    "priority-source-degraded": "主要5社の巡回の一部失敗", "official-research-review-overdue": "人の確認待ちの公式発表の解説",
-    "headline-translation-exhausted": "翻訳をやり直し中の公式発表の見出し", "checks-failed": "決算の深掘りの検査落ち",
-    "daily-limit": "AIの利用額",
-}
-
-
-def digest_message(rows):
-    """The morning report (one push a day, only when there is something): what opened in the last 24 hours without a push, by kind.
-    rows: [(category, subject, error_code, occurrences_or_None)]."""
+def digest_counts(rows):
+    """{kind: count} of what opened without a push (rows: [(category, subject, error_code, opened_at)]), for /health and one log line
+    a day. Dec 2: never sent to the owner's phone (「だからなにこれ…いらんだろ」)."""
     counts = {}
     for category, subject, code, _ in rows:
-        name = DIGEST_NAMES.get(str(code or "").split(":")[0]) or "%s（%s）" % (CATEGORY_TEXT.get(category, category or "監視"), code or "-")
-        counts[name] = counts.get(name, 0) + 1
-    if not counts:
-        return None
-    lines = ["%s %d件" % (name, count) for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
-    return {"title": "📋 朝の点検: 通知しなかった監視メモ %d件" % sum(counts.values()),
-            "body": "、".join(lines[:6]) + ("ほか" if len(lines) > 6 else "") + "。会員向けの表示に影響はありません。",
-            "tag": "operator-digest", "url": "/research"}
-
-
-def send_digest(rows, devices, sender):
-    """The morning report to the owner's devices (nothing to list: nothing sent). Returns the number of devices reached."""
-    message = digest_message(rows)
-    if message is None:
-        return 0
-    reached = 0
-    for subscription in devices:
-        try:
-            code = sender(json.loads(subscription), message)
-        except Exception:
-            code = 0  # never log endpoints, keys or provider responses
-        reached += 200 <= code < 300
-    return reached
+        name = str(code or "").split(":")[0] or "-"
+        key = "%s:%s" % (category or "-", name)
+        counts[key] = counts.get(key, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
