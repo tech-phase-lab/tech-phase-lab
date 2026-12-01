@@ -18,6 +18,7 @@ import japanese_names
 import brief_generator
 import buyback_news
 import buyback_structured
+import buyback_transactions
 import factual_validation
 import headline_translation
 import monitor
@@ -1080,37 +1081,43 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     raw_response_text=None
     completed=False
     review_reason=None
+    # Dec 1: a routine buyback transaction report (ASML's weekly table) is written from the table itself; no model call.
+    structured_note=None if general or semantic else buyback_transactions.checked(row,validate)
     try:
-        response=transport(payload,key)
-        if response.get('status')!='completed':
-            raise ValueError('incomplete')
-        completed=True
-        raw_response_text=brief_generator.output_text(response)
-        value=json.loads(raw_response_text)
-        if semantic:
-            note,review_reason=general_source_news.bind_assessment(value,row)
-        elif general:
-            note=general_source_news.bind_note(value,row)
+        if structured_note is not None:
+            note=structured_note
+            print(json.dumps({'event':'official-research-structured','kind':'buyback-transactions','eventId':row['id']}),flush=True)
         else:
-            # The two extra lines never hold back the note: they are taken out
-            # before the note checks and kept only if they pass their own.
-            outlook_raw=issuer_note_outlook.extract(value)
-            for item in [value.get('title'),value.get('summary'),*(value.get('facts') or []),value.get('purpose')]:
-                if isinstance(item,dict) and 'evidenceId' in item:
-                    evidence_id=item.pop('evidenceId')
-                    if not isinstance(evidence_id,str) or evidence_id not in excerpts:
-                        raise ValueError('unsupported-quote')
-                    bind_evidence(item,evidence_id,excerpts,row)
-            note=validate(salvage(value,row,previous),row['body'],row['title'])
-            if outlook:
-                lines=issuer_note_outlook.checked(outlook_raw,excerpts,row,validate_item)
-                if lines:
-                    note['outlook']=lines
-            if row.get('issuer_business'):
-                note['issuerBusinessPolicy']=issuer_business_news.POLICY
-                issuer_business_news.validate_paraphrase(note)
-        usage={k:v for k,v in (response.get('usage') or {}).items()
-               if k in ('input_tokens','output_tokens','total_tokens') and type(v) is int}
+            response=transport(payload,key)
+            if response.get('status')!='completed':
+                raise ValueError('incomplete')
+            completed=True
+            raw_response_text=brief_generator.output_text(response)
+            value=json.loads(raw_response_text)
+            if semantic:
+                note,review_reason=general_source_news.bind_assessment(value,row)
+            elif general:
+                note=general_source_news.bind_note(value,row)
+            else:
+                # The two extra lines never hold back the note: they are taken out
+                # before the note checks and kept only if they pass their own.
+                outlook_raw=issuer_note_outlook.extract(value)
+                for item in [value.get('title'),value.get('summary'),*(value.get('facts') or []),value.get('purpose')]:
+                    if isinstance(item,dict) and 'evidenceId' in item:
+                        evidence_id=item.pop('evidenceId')
+                        if not isinstance(evidence_id,str) or evidence_id not in excerpts:
+                            raise ValueError('unsupported-quote')
+                        bind_evidence(item,evidence_id,excerpts,row)
+                note=validate(salvage(value,row,previous),row['body'],row['title'])
+                if outlook:
+                    lines=issuer_note_outlook.checked(outlook_raw,excerpts,row,validate_item)
+                    if lines:
+                        note['outlook']=lines
+                if row.get('issuer_business'):
+                    note['issuerBusinessPolicy']=issuer_business_news.POLICY
+                    issuer_business_news.validate_paraphrase(note)
+            usage={k:v for k,v in (response.get('usage') or {}).items()
+                   if k in ('input_tokens','output_tokens','total_tokens') and type(v) is int}
     except Exception as exc:
         cause=getattr(exc,'__cause__',None)
         provider_status=getattr(cause,'code',None)
