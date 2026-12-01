@@ -61,7 +61,7 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   for (const brief of briefs) {
     if (brief.kind !== "earnings") continue;
     rows.push({ id: `flash-${brief.id}`, ticker: brief.ticker, releasedAt: brief.publishedAt, kind: "flash",
-      title: brief.researchId.startsWith("ir-monthly-")  // TSMC's monthly revenue card (Dec 2)
+      title: brief.researchId?.startsWith("ir-monthly-")  // TSMC's monthly revenue card (Dec 2)
         ? { ja: `${displayName(brief.ticker)} 月次売上（${Number(brief.period.slice(0, 4))}年${Number(brief.period.slice(5, 7))}月）`, en: `${displayName(brief.ticker)} monthly revenue (${brief.period})` }
         : { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
       result: { ja: withName(brief.titleJa, brief.ticker), en: withName(brief.titleEn, brief.ticker) }, sourceUrl: brief.url, sourceName: brief.publisher,

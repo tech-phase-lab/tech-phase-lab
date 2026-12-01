@@ -55,6 +55,15 @@
      }
     },
     {
+     "key": "gross-margin",
+     "ja": "粗利益率",
+     "en": "Gross margin",
+     "value": "20.9%",
+     "comparisons": {
+      "yearAgo": "18.3%"
+     }
+    },
+    {
      "key": "guidance-revenue",
      "ja": "次四半期見通し 売上高",
      "en": "Next-quarter guidance Revenue",
@@ -147,6 +156,15 @@
      "value": "$7.442B",
      "comparisons": {
       "yearAgo": "$2.119B"
+     }
+    },
+    {
+     "key": "gross-margin",
+     "ja": "粗利益率",
+     "en": "Gross margin",
+     "value": "21.0%",
+     "comparisons": {
+      "yearAgo": "20.7%"
      }
     },
     {
@@ -427,6 +445,24 @@
      }
     },
     {
+     "key": "gross-margin",
+     "ja": "粗利益率",
+     "en": "Gross margin",
+     "value": "84.6%",
+     "comparisons": {
+      "yearAgo": "37.7%"
+     }
+    },
+    {
+     "key": "adjusted-gross-margin",
+     "ja": "調整後粗利益率",
+     "en": "Adjusted gross margin",
+     "value": "84.9%",
+     "comparisons": {
+      "yearAgo": "39.0%"
+     }
+    },
+    {
      "key": "adjusted-net-income",
      "ja": "調整後純利益",
      "en": "Adjusted net income",
@@ -507,6 +543,24 @@
      "value": "$43.751B",
      "comparisons": {
       "yearAgo": "$3.654B"
+     }
+    },
+    {
+     "key": "gross-margin",
+     "ja": "粗利益率",
+     "en": "Gross margin",
+     "value": "86.8%",
+     "comparisons": {
+      "yearAgo": "44.7%"
+     }
+    },
+    {
+     "key": "adjusted-gross-margin",
+     "ja": "調整後粗利益率",
+     "en": "Adjusted gross margin",
+     "value": "87.0%",
+     "comparisons": {
+      "yearAgo": "45.7%"
      }
     },
     {
