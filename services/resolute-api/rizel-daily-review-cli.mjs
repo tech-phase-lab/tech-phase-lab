@@ -11,10 +11,15 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishPicks,retryPublishDay,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
+import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa} from './shock-redo.mjs';
+import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
 // The owner pick (owner, Nov 27) replaces the automatic selection once RESOLUTE_SHOCK_OWNER_PICK=true (needs migration 030).
 // `node rizel-daily-review-cli.mjs candidates` is the candidate run (06:00 / 06:30 JST); without an argument, the publish run (08:20 JST).
+// The redesign (owner pack shock-gauge-redo-1202; shock-redo.mjs) replaces both once RESOLUTE_SHOCK_REDO=true: the candidate service
+// then mails at 01:00 and 06:00 JST (REDO_CRON, set on Railway at the switch) and the publish run publishes the final plan.
+// `node rizel-daily-review-cli.mjs redo-backtest` (one-off, RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=2026-11-18,…) prints the 10-day table.
 const ownerPick=process.env.RESOLUTE_SHOCK_OWNER_PICK==='true',mode=process.argv[2]??'publish';
 // The first line of every run (Nov 30: a run killed at its memory limit printed nothing); RESOLUTE_JOB_END closes it.
 const job=watchJob('rizel-daily-review',mode);
@@ -44,6 +49,15 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    let intake=selectDailyCandidates(feed,now);const moves=readMoves&&intake.sessions.length?await readMoves(intake.sessions):null;
    if(moves)intake=selectDailyCandidates(feed,now,{moves});
    console.log(JSON.stringify({event:'RIZEL_DAILY_REVIEW_PREVIEW',...previewSelection(intake,moves)}));
+  }else if(mode==='redo-backtest'){
+   // One-off, writes nothing (owner pack §7): the new pipeline over past days, as the Japanese table for the owner.
+   const days=String(process.env.RESOLUTE_SHOCK_REDO_BACKTEST_DAYS??'').split(',').map(s=>s.trim()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0,12);
+   const rows=await runRedoBacktest({days,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),budgetPool});
+   console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
+  }else if(mode==='candidates'&&redoEnabled()){
+   const now=new Date(),run=redoRunAt(now);
+   if(run!=='first'&&run!=='final')console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
+   else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
   }else if(mode==='candidates'){
    const now=new Date();
    if(!ownerPick)console.log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES',state:'owner-pick-off'}));
@@ -52,6 +66,11 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    // measured here through the Twelve Data lease (background tier; TWELVE_DATA_API_KEY on this service). Nothing is stored.
    else{const r=await runCandidates({pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now,mail:x=>sendCandidatesMail({...x,clerk:mailClerk()})});
     say('RIZEL_SHOCK_CANDIDATES',r);}
+  }else if(redoEnabled()){
+   const now=new Date();
+   if(!isPublishRunHour(now))console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}));
+   else{const result=await publishRedo({pool:budgetPool,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now});say('RIZEL_SHOCK_PUBLISH',result);
+    if(['ready','no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}}
   }else if(ownerPick){
    const now=new Date();
    const moves=withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY);

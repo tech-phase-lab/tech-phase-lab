@@ -4,6 +4,9 @@ import {parseRiskFeed,parseRiskArticle,parseQuote,latestRiskDate,riskDate,isLega
 import {quoteIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {parseCandidate,parsePicks,parseAdded,answerOpen,answerDay} from '../../lib/resolute/shock-picks.ts';
 import {RISK_POLICY} from '../../lib/resolute/risk-policy.ts';
+import {redoAnswerOpen} from '../../lib/resolute/shock-redo.ts';
+/** The Shock Gauge redesign is on (shock-redo.mjs; set on this service and the worker at the switch, owner approval). */
+const redoOn=()=>process.env.RESOLUTE_SHOCK_REDO==='true';
 import {isOwnerAccount} from '../../lib/membership/entitlements.ts';
 import {createHash} from 'node:crypto';
 let db;
@@ -14,28 +17,31 @@ const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'pri
 /** The owner pick of the day (owner only, owner Nov 27): the candidates, the owner's added stories and picks, and whether answers
  * are still accepted. Null when the table is not there yet (migration 030 not applied) or nothing is stored. */
 export async function ownerShockDay(pool,now=new Date()){
- const day=answerDay(now)??riskDate(now);let row;
+ const day=redoOn()?riskDate(now):answerDay(now)??riskDate(now);let row;
  try{row=(await pool.query('SELECT state,candidates,planned,added,picks,picked_at,revision,published_source,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0];}catch{return null;}
  const {answerUntilJst,publishRunJst,maxStories,maxAdded}=RISK_POLICY.ownerPicks;
  const candidates=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  const added=Array.isArray(row?.added)?row.added.flatMap(a=>{try{return [parseAdded(a)];}catch{return [];}}):[];
  return {day,state:row?.state??'none',candidates,planned:Array.isArray(row?.planned)?row.planned:[],added,picks:Array.isArray(row?.picks)?row.picks:null,pickedAt:row?.picked_at?new Date(row.picked_at).toISOString():null,revision:row?.revision??0,
-  publishedSource:row?.published_source??null,publishedAt:row?.published_at?new Date(row.published_at).toISOString():null,open:answerOpen(day,now)&&!row?.published_at,answerUntil:answerUntilJst,publishAt:publishRunJst,maxStories,maxAdded};
+  publishedSource:row?.published_source??null,publishedAt:row?.published_at?new Date(row.published_at).toISOString():null,open:redoOn()?redoAnswerOpen(day,now):answerOpen(day,now)&&!row?.published_at,answerUntil:answerUntilJst,publishAt:publishRunJst,maxStories,maxAdded};
 }
 /** The owner's answer (owner only): the picks (candidates and added stories, each with ★1–5 and optionally the owner's own RIZEL
  * line, in order) and the added stories, saved compare-and-set on the row's revision while answers are accepted. Text the owner
  * writes is published as written (owner, Nov 27): no wording check on it. */
 export async function saveOwnerPicks(pool,v,now=new Date()){
- if(typeof v.day!=='string'||!answerOpen(v.day,now))return json({error:'ANSWER_CLOSED'},409);
+ const redo=redoOn();
+ if(typeof v.day!=='string'||!(redo?redoAnswerOpen(v.day,now):answerOpen(v.day,now)))return json({error:'ANSWER_CLOSED'},409);
  if(!Number.isInteger(v.baseRevision)||v.baseRevision<0)throw Error('INVALID_INPUT');
  const rawAdded=v.added??[];if(!Array.isArray(rawAdded)||rawAdded.length>RISK_POLICY.ownerPicks.maxAdded)throw Error('INVALID_INPUT');
  let added;try{added=rawAdded.map(parseAdded);}catch{throw Error('INVALID_INPUT');}
  const row=(await pool.query('SELECT candidates,revision,published_at FROM resolute.shock_candidates WHERE day=$1::date',[v.day])).rows[0];
- if(row?.published_at)return json({error:'ANSWER_CLOSED'},409);
+ // Redesign (owner pack §6): an edit after the publish is accepted and replaces the published day at once.
+ if(row?.published_at&&!redo)return json({error:'ANSWER_CLOSED'},409);
  const candidates=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  let picks;try{picks=parsePicks(v.picks,[...candidates,...added]);}catch{throw Error('INVALID_INPUT');}
- const r=row?await pool.query('UPDATE resolute.shock_candidates SET picks=$2::jsonb,added=$3::jsonb,picked_at=$4,revision=revision+1 WHERE day=$1::date AND revision=$5 AND published_at IS NULL RETURNING revision',[v.day,JSON.stringify(picks),JSON.stringify(added),now.toISOString(),v.baseRevision])
+ const r=row?await pool.query('UPDATE resolute.shock_candidates SET picks=$2::jsonb,added=$3::jsonb,picked_at=$4,revision=revision+1 WHERE day=$1::date AND revision=$5 AND ($6 OR published_at IS NULL) RETURNING revision',[v.day,JSON.stringify(picks),JSON.stringify(added),now.toISOString(),v.baseRevision,redo])
   :await pool.query("INSERT INTO resolute.shock_candidates(day,state,added,picks,picked_at,revision) SELECT $1::date,'failed',$3::jsonb,$2::jsonb,$4,1 WHERE $5=0 ON CONFLICT(day) DO NOTHING RETURNING revision",[v.day,JSON.stringify(picks),JSON.stringify(added),now.toISOString(),v.baseRevision]);
+ if(r.rows.length&&redo&&row?.published_at){const {republishOwnerEdit}=await import('./shock-redo.mjs');const re=await republishOwnerEdit({pool,day:v.day,now}).catch(()=>({state:'failed'}));return json({...r.rows[0],republished:re.state});}
  return json(r.rows[0]??{error:'CONFLICT'},r.rows.length?200:409);
 }
 export async function riskRequest(request,userId,readEntitlements,pool=riskPool()){

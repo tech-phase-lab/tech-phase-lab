@@ -234,7 +234,7 @@ test('owner pick: the answer is saved compare-and-set with added stories; the ow
  const added={id:'o'+'b'.repeat(20),url:'https://news.example/own',publisher:null,ja:{title:'自分で追加',summary:'今が買い時です。'},en:{title:'Own',summary:'Own.'},stars:4,addedAt:'2026-11-26T22:00:00.000Z'};
  const r=await saveOwnerPicks(pool,{day:'2026-11-27',baseRevision:2,picks:[{id:added.id,stars:4,rizel:{ja:'買い時かもしれません。'}},{id:sid(1),stars:2}],added:[added]},new Date('2026-11-26T22:30:00Z'));
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{revision:3});
- assert.match(writes[0].sql,/revision=\$5 AND published_at IS NULL/);assert.equal(JSON.parse(writes[0].args[1])[0].rizel.ja,'買い時かもしれません。');
+ assert.match(writes[0].sql,/revision=\$5 AND \(\$6 OR published_at IS NULL\)/);assert.equal(writes[0].args[5],false,'only before the publish while the redesign is off');assert.equal(JSON.parse(writes[0].args[1])[0].rizel.ja,'買い時かもしれません。');
  await assert.rejects(saveOwnerPicks(pool,{day:'2026-11-27',baseRevision:2,picks:[{id:sid(9),stars:2}]},new Date('2026-11-26T22:30:00Z')));
 });
 test('owner pick: the member feed shows the story\'s own RIZEL line through the quotes list',async()=>{
