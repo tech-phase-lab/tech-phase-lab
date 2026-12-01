@@ -58,3 +58,9 @@
 .themePicker{margin:10px 0 12px}
 .themePicker select{max-width:100%;width:220px;padding:9px 12px;border:1px solid #40565e;border-radius:8px;background:#14212b;color:#e1e9e5;font:inherit;font-size:13px}
 .themePicker select:focus-visible{outline:2px solid #a6d9ca;outline-offset:3px}
+
+/* シェアボード button right of the title (owner pack share-board-1201). */
+.shareBoard { flex:none; display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border:1.5px solid #2fd39b; border-radius:12px; color:#7ff0c4; background:rgba(47,211,155,.06); font-size:14px; font-weight:700; letter-spacing:.04em; text-decoration:none; white-space:nowrap; }
+.shareBoard svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.shareBoard:hover { background:rgba(47,211,155,.13); }
+.shareBoard:focus-visible { outline:2px solid #a6d9ca; outline-offset:3px; }

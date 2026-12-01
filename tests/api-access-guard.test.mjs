@@ -17,6 +17,7 @@ const PUBLIC = {
   'research/market/facts': 'public market facts',
   'research/market/quotes': 'public market quotes',
   'research/market/snapshot': 'public market quotes and first charts of every マーケット tab from the shared snapshot (Twelve Data display licence)',
+  'research/market/share-board': 'public シェアボード tiles, heatmap and レバETF rows from the shared snapshots (Twelve Data display licence; FREE, no member data)',
   'research/market/leveraged': 'public quotes of long 2x / 3x ETFs for the マーケット レバETF tab (Twelve Data display licence)',
   'research/news/stream': 'change signal only, short-lived origin-bound ticket',
   'research/price-targets/stream': 'change signal only, short-lived origin-bound ticket',
