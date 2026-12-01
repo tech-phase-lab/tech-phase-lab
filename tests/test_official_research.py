@@ -487,4 +487,23 @@ class OfficialResearchTests(unittest.TestCase):
         research.bind_evidence(ambiguous,'1',{'0':second,'1':first,'2':second},row)
         self.assertEqual(ambiguous['evidenceQuote'],first)
 
+    def test_a_title_citing_a_distant_excerpt_rebinds_to_the_one_that_states_its_figures(self):
+        """Dec 1: titles and summaries whose figures the release states were rejected because they cited the wrong excerpt; only a
+        fact's adjacent windows were tried. Any excerpt is tried now, for every item; a figure no excerpt states is still rejected."""
+        filler='Background details about the program.\n'*60
+        stated='NVIDIA Groq 3 LPX systems deliver up to 5x higher accuracy and nearly 14x faster quantum decoding.\n'
+        body=filler+stated+filler+filler
+        row={'body':body,'title':'NVIDIA Strengthens US Quantum Leadership'}
+        excerpts=research.evidence_excerpts(body)
+        holder=next(key for key,text in excerpts.items() if stated in text)
+        far=next(key for key in excerpts if abs(int(key)-int(holder))>1)
+        title={'ja':'エヌビディア、量子誤り訂正の精度を最大5倍・速度を約14倍に','en':'NVIDIA: up to 5x higher accuracy and nearly 14x faster decoding'}
+        research.bind_evidence(title,far,excerpts,row,'title')
+        self.assertIn(stated,title['evidenceQuote'])
+        research.validate_item('title',title,row['body'],row['title'])
+        invented={'ja':'エヌビディア、量子誤り訂正の精度を最大5倍・速度を約40倍に','en':'NVIDIA: up to 5x higher accuracy and nearly 40x faster decoding'}
+        research.bind_evidence(invented,far,excerpts,row,'title')
+        with self.assertRaisesRegex(ValueError,'unsupported-number'):
+            research.validate_item('title',invented,row['body'],row['title'])
+
 if __name__=='__main__':unittest.main()

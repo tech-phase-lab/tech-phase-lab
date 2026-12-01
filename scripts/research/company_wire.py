@@ -414,7 +414,7 @@ Do not turn "a", "one" or "per share" into a digit (1株, 1社, 1カ所) unless 
 Keep every number exactly as written (convert units only exactly, e.g. $1.2 billion = 12億ドル); never add, drop or round a figure.
 Keep negation and direction (rise/fall, beat/miss, raise/cut) exactly. When an item has previousRejection, that was why the last translation was rejected; avoid it.
 A rating or label tag after a colon or in brackets at the end of a headline (": Buy", ": Strong Sell", ": Hold", "(Rating Upgrade)", "(NASDAQ:NBIS)") is a separate label, not part of the sentence: never join it to the sentence (no ので/から/だから/ため/so-clauses such as 「〜ので買いだ」); translate the sentence on its own and, if the tag is kept, write it after a full-width colon (「〜：買い」). Such a contributor's own rating call, or a first-person "I'm buying/selling" piece, is kind "not-news" (opinion); a brokerage's rating or price-target change stays "news".
-Also write shortJa: the same headline as one short Japanese line of at most 22 characters, for a one-line news band. Keep the subject (company or ticker) and the single most important fact; keep any number you use exactly as in titleJa; never add a fact or a number that titleJa does not have; no trailing punctuation; do not cut a sentence off mid-word.
+Also write shortJa for every news item: the same headline as one short Japanese line of at most 22 characters (count every character, including letters, digits and spaces; 24 is rejected), for a one-line news band. Keep the subject and the single most important fact. When the company name is long, use its ticker as written in the headline (CrowdStrike → CRWD only if the headline gives CRWD, otherwise a short standard name such as クラウドストライク) and drop secondary details (partners, product descriptions, places). Copy any number you keep exactly as titleJa writes it (3億3000万ドル stays 3億3000万ドル, 11億2500万ドル stays 11億2500万ドル, 9百万ドル stays 9百万ドル); do not rewrite it in another form, and leave a number out rather than change it. Never add a fact or a number that titleJa does not have; no trailing punctuation; do not cut a sentence off mid-word. When titleJa itself has at most 22 characters, shortJa may be titleJa.
 Also judge each headline (kind). "news" states a concrete fact about the company's business or its stock: results, guidance, a deal, order, investment, product, partnership, lawsuit, regulatory step, executive change, an analyst rating or price-target change, or a market move together with its stated cause.
 "not-news" is everything else, for example: investment advice or opinion ("should you buy", "which stock is better", "X vs Y", "a buying opportunity", "buy the dip"); comparisons and listicles; price predictions and forecasts; any headline that asks a question or starts with "Why" or "What" without giving the answer; teasers that hide their answer ("here is why"); what-if or past-returns pieces; human-interest, hiring, workplace, lifestyle, culture, entertainment or feature stories (for example a vocational graduate getting a job, an employee's life story, a TV programme); and promotional or community posts.
 Also "not-news" (owner, Nov 9: judge strictly; when in doubt, choose not-news): an analyst blog's or columnist's own view or rating call about the company ("This isn't over (Upgrade)", "Why we are bullish", "3 key points for long-term investors"); vague mood or sector commentary with no concrete figure or event ("faces market challenges amid the AI sell-off", "stocks slide as investors worry"); how-to, tips and usage advice ("IT admins should check out the new features"); a headline where the named company is only incidental to another company's story; and rehashed older news with nothing new.
@@ -1027,19 +1027,29 @@ def requeue_stale_translations(db, now_ts, limit=STALE_REQUEUE_LIMIT):
 SHORT_MAX = 24
 
 
-def validated_short(short_ja, title_ja):
-    """The one-line band headline, or '' when it cannot be trusted (it is optional; the full headline is what matters).
-    It must be Japanese, short, a single line, and every number in it must already be in the checked Japanese headline."""
-    if not isinstance(short_ja, str):
-        return ''
+def short_check(short_ja, title_ja):
+    """(the one-line band headline, '') or ('', why it was not accepted). Dec 1: 16 of 162 Stock News stories had no short headline,
+    and nobody knew why; the reason is now counted per day (shortsNotAccepted, shortRejectedByReason)."""
+    if not isinstance(short_ja, str) or not short_ja.strip():
+        return '', 'missing'
     short_ja = short_ja.strip().rstrip('。.')
-    if (not short_ja or len(short_ja) > SHORT_MAX or '\x00' in short_ja or re.search(r'[\r\n]', short_ja)
-            or not re.search(r'[぀-ヿ㐀-鿿]', short_ja)):
-        return ''
-    numbers = lambda text: set(re.findall(r'\d+(?:[.,]\d+)*', text.replace(',', '')))
-    if not numbers(short_ja) <= numbers(title_ja):
-        return ''
-    return short_ja
+    if '\x00' in short_ja or re.search(r'[\r\n]', short_ja):
+        return '', 'multiline'
+    if not re.search(r'[぀-ヿ㐀-鿿]', short_ja):
+        return '', 'not-japanese'
+    if len(short_ja) > SHORT_MAX:
+        return '', 'too-long'
+    # Every quantity must already be in the checked Japanese headline. Compared by value (factual_validation.numeric_values), not by
+    # digits: 3.3億ドル is 3億3000万ドル and 900万ドル is 9百万ドル (both were rejected before); 33億ドル or 1億ドル are still rejected.
+    import factual_validation
+    if not set(factual_validation.numeric_values(short_ja)) <= set(factual_validation.numeric_values(title_ja)):
+        return '', 'numbers'
+    return short_ja, ''
+
+
+def validated_short(short_ja, title_ja):
+    """The one-line band headline, or '' when it cannot be trusted (it is optional; the full headline is what matters)."""
+    return short_check(short_ja, title_ja)[0]
 
 
 SUMMARY_JA_MAX = 300
@@ -1198,6 +1208,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     }
     translated = {}
     shorts = {}
+    short_reasons = {}
     summaries = {}
     tokens = (0, 0)
     summary_chars = 0
@@ -1228,7 +1239,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
                 continue
             try:
                 translated[row['article']] = validated_translation(item.get('titleJa'), row['title'])
-                shorts[row['article']] = validated_short(item.get('shortJa'), translated[row['article']])
+                shorts[row['article']], short_reasons[row['article']] = short_check(item.get('shortJa'), translated[row['article']])
                 summaries[row['article']] = validated_summary(item.get('summaryJa'), row['send_text'], row['title'])
             except ValueError as error:
                 reasons[row['article']] = str(error)[:40] or 'invalid'
@@ -1251,6 +1262,11 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
                 db.execute('''INSERT INTO company_wire_article_attempts(article,attempts,next_at,reason) VALUES(?,1,?,?) ON CONFLICT(article) DO UPDATE SET
                   attempts=attempts+1, next_at=excluded.next_at, reason=excluded.reason''', (row['article'], now_ts + TRANSLATION_RETRY_SECONDS, reason))
         bump(db, 'translated', len(translated), now_ts)
+        # A short headline is needed only when the Japanese headline is longer than the band (a short one is shown as it is).
+        missing = [short_reasons[a] for a in translated if short_reasons.get(a) and len(translated[a]) > SHORT_MAX]
+        bump(db, 'shortRejected', len(missing), now_ts)
+        for reason in sorted(set(missing)):
+            bump(db, 'shortRejected:' + reason, missing.count(reason), now_ts)
         events = [skip_reason[a] for a in skipped if skip_reason.get(a, '').startswith(NOT_EVENT)]
         bump(db, 'notNews', len(skipped) - len(events), now_ts)
         bump(db, 'noEvent', len(events), now_ts)
@@ -1585,7 +1601,7 @@ DAILY_FIELDS = (('articlesArrived', 'articles'), ('translated', 'translated'), (
                 ('headlinesSent', 'sent'), ('judgedNotNews', 'notNews'), ('judgedNoEvent', 'noEvent'), ('notAccepted', 'rejected'),
                 ('prefiltered', 'prefiltered'),
                 ('summariesRequested', 'summaryRequested'), ('summariesTranslated', 'summaries'), ('summariesNotAccepted', 'summaryRejected'),
-                ('summariesOverCap', 'summaryOverCap'),
+                ('summariesOverCap', 'summaryOverCap'), ('shortsNotAccepted', 'shortRejected'),
                 ('inputTokens', 'inputTokens'), ('outputTokens', 'outputTokens'))
 
 
@@ -1617,6 +1633,8 @@ def daily_counts(db, now_ts, env=None):
                       'summaryEstimate': {**summary_cost(counts), 'pricesPerMillionUsd': PRICE_PER_MILLION},
                       # Owner, Nov 21: articles judged news with no concrete event, per reason code (never shown, never retried).
                       'noEventByReason': {name.split(':', 1)[1]: n for name, n in sorted(counts.items()) if name.startswith('noEvent:')},
+                      # Dec 1: translated headlines longer than the band whose short headline was not accepted, per reason.
+                      'shortRejectedByReason': {name.split(':', 1)[1]: n for name, n in sorted(counts.items()) if name.startswith('shortRejected:')},
                       'articlesBySource': {name.split(':', 1)[1]: n for name, n in sorted(counts.items()) if name.startswith('articles:')},
                       # Owner, Nov 15: new Stock News API articles per publisher, taken or dropped (see KEEP_PUBLISHERS).
                       'stockNewsPublishers': {kind: {name.split(':', 1)[1]: n for name, n in sorted(counts.items(), key=lambda c: (-c[1], c[0]))
