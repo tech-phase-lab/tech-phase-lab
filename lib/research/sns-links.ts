@@ -13,7 +13,7 @@ export const SNS_URLS: Readonly<Record<"ja" | "en", Readonly<Record<SnsKey, stri
     tiktok: "https://www.tiktok.com/@rizel.techphase",
   },
   en: {
-    x: "https://x.com/techphase_rizel", // 英語版X作成後に差し替え
+    x: "https://x.com/rizel_techphase",
     youtube: "https://www.youtube.com/@rizel_techphase_en",
     instagram: "https://www.instagram.com/rizel.techphase.en/",
     tiktok: "https://www.tiktok.com/@rizel.us",
