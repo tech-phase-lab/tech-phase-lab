@@ -45,14 +45,14 @@ const unitJa = (currency: string) => currency === "€" ? "ユーロ" : currency
 export function money(n: Num, outlook = false): Text {
   const v = Math.abs(n.value), sign = n.value < 0 ? "−" : "", oku = v / 1e8;
   // an outlook keeps the release's own precision: $3.9B -> 39.0億, $1.126B -> 11.26億, $645M -> 6.45億
-  const written = n.unit === "B" ? Math.max(n.decimals - 1, 1) : n.unit === "M" ? n.decimals + 2 : 2;
+  const written = oku >= 100 ? 0 : n.unit === "B" ? Math.max(n.decimals - 1, 1) : n.unit === "M" ? n.decimals + 2 : 2;
   const ja = v >= 1e11 ? `${Math.round(oku).toLocaleString("en-US")}億` : v >= 1e8 ? `${fixed(oku, outlook ? written : oku < 10 && n.decimalsM >= 3 ? 3 : 2)}億`
     : `${Math.round(v / 1e4).toLocaleString("en-US")}万`;
   const [x, u] = v >= 1e9 ? [v / 1e9, "B"] : v >= 1e6 ? [v / 1e6, "M"] : [v, ""];
   return { ja: `${sign}${ja}${unitJa(n.currency)}`, en: `${sign}${n.currency}${fixed(x, x < 10 ? 2 : 1)}${u}` };
 }
 const perShare = (v: number, currency = "$"): Text => ({ ja: `${v < 0 ? "−" : ""}${fixed(Math.abs(v), 2)}${unitJa(currency)}`, en: `${v < 0 ? "−" : ""}${currency}${fixed(Math.abs(v), 2)}` });
-const isPerShare = (key: string) => /(^|-)eps$/.test(key);
+const isPerShare = (key: string) => /(^|-)eps$/.test(key);  // eps, adjusted-eps, adr-eps, guidance-…-eps
 
 /** An outlook exactly as the release writes it: "$3.9B ± 5%" -> 39.0億ドル ±5%; "$645M-$655M" -> 6.45〜6.55億ドル; "$1.47 ± $0.09" ->
  * 1.47ドル ±0.09; "65.0%-67.0%" -> 65.0〜67.0%. */
@@ -199,6 +199,8 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
     const adjusted = byKey.has(`adjusted-${metric}`);
     if (adjusted) add("results", `adjusted-${metric}`, LABEL[metric], ADJ);
     add(adjusted ? "others" : "results", metric, LABEL[metric], adjusted || hasAdjusted(byKey) ? GAAP : null);
+    // TSMC: the EPS per ADR unit in US dollars right under its NT$ EPS (§7-1)
+    if (metric === "eps") add("results", "adr-eps", { ja: "EPS（ADR1単位）", en: "EPS per ADR unit" }, null);
   }
   // segments as the release names them: MRVL's end markets, and any `segment-*-revenue` (Broadcom's two segments, Dec 2)
   for (const key of [...SEGMENTS, ...facts.map(f => f.key).filter(k => /^segment-[a-z]+-revenue$/.test(k))])

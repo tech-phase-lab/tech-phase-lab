@@ -22,8 +22,11 @@ from decimal import Decimal, InvalidOperation
 WINDOW_BEFORE = timedelta(hours=2)
 WINDOW_AFTER = timedelta(hours=48)
 SOURCES = ('stocknews', 'gnews')  # stored articles (X posts are read separately, from the results accounts only)
-X_SOURCES = ('x-wallstengine',)  # signal source ids of the results accounts, in order of preference
-X_ACCOUNTS = ('wallstengine',)
+# signal source ids of the results accounts already read by the X intake routes (no extra X reads), in order of preference:
+# Wall St Engine, then Trade The News ("Q3 Adj EPS $1.11 v $1.10e; Rev $3.16B v $3.15Be"). Walter Bloomberg (@DeItaone) and Stock
+# Market News (@StockMKTNewz) are in no route: reading them would add X API reads, so they are not used (Dec 2).
+X_SOURCES = ('x-wallstengine', 'x-tradethenews')
+X_ACCOUNTS = ('wallstengine', 'trade_the_news')
 
 MONEY = r'\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?(billion|million|bn|mln|B|M)?\b'
 PERCENT = r'(\d{1,2}(?:\.\d+)?)\s?%'
@@ -157,6 +160,22 @@ def x_number(text):
     return (kind, (read[0][1], read[-1][1]))
 
 
+TTN_PAIR = re.compile(r'(?P<label>Adj(?:usted)?\.? EPS|EPS|Rev(?:enue)?|Sales|(?:Adj(?:usted)?\.? )?Gross Margin)\s*:?\s*' + X_VALUE + r'(?:\s*\+/-\s*\$?[\d.]+[%BM]?)?\s+(?:v|vs\.?)\s+'
+                      + X_VALUE + r'e\b', re.I)
+
+
+def ttn_readings(text):
+    """Trade The News: "Q3 Adj EPS $1.11 v $1.10e; Rev $3.16B v $3.15Be" and "Sees Q4 Rev $3.9B +/- 5% v $3.85Be" (after 'Sees': the outlook)."""
+    out = []
+    for part in re.split(r';|\n', text):
+        section = 'guidance' if re.search(r'(?i)\b(?:sees|guides?|outlook)\b', part) else 'results'
+        for m in TTN_PAIR.finditer(part):
+            actual, expected = x_number(m[2]), x_number(m[3])
+            if actual and expected and actual[0] == expected[0] and not isinstance(expected[1], tuple):
+                out.append((section, m['label'], actual[0], actual[1], expected[1]))
+    return out
+
+
 def x_readings(text):
     """(section, kind, actual, expected) from a results post: section is 'results' until a guidance heading, 'guidance' after it."""
     out = []
@@ -254,7 +273,7 @@ def attach(db, payload):
                     del f['comparisons']
         found = {}
         for text in x_posts(db, payload['ticker'], released):
-            for section, _label, kind, actual, expected in x_readings(text):
+            for section, _label, kind, actual, expected in x_readings(text) or ttn_readings(text):
                 i = match_fact(facts, section, kind, actual)
                 if i is not None and i not in found:
                     found[i] = (kind, expected, 'x')

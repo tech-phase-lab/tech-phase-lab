@@ -414,6 +414,10 @@ def tsmc_table(flat):
         return []
     q = lambda a, b: format((a / b * 100).quantize(Decimal('0.1')), 'f') + '%'
     out = [('gross-margin', q(v[2], v[0]), q(v[3], v[1]), None)]
+    # earnings-card-1202 §7-1: TSMC's EPS per share (NT$) and per ADR unit (US$), both as the release prints them
+    adr = {m[1] for m in re.finditer(r'diluted earnings per share of NT\$\d+\.\d\d \(US\$(\d+\.\d\d) per ADR unit\)', flat)}
+    if len(adr) == 1:
+        out.append(('adr-eps', flash.per_share(Decimal(adr.pop())), None, None, ('EPS（ADR1単位）', 'EPS per ADR unit')))
     outlook = re.search(r'expects the overall performance for (?:first|second|third|fourth) quarter 20\d\d to be as follows(.{0,600})', flat)
     if outlook:
         for key, label, ja in (('guidance-gross-margin', 'Gross profit margin', '粗利益率'), ('guidance-operating-margin', 'Operating profit margin', '営業利益率')):

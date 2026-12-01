@@ -63,6 +63,7 @@ class PreviousQuarterOfEveryWatchedCompany(unittest.TestCase):
         tsm = card('TSM')
         self.assertEqual(tsm['gross-margin'][1:3], ('66.4%', '59.5%'))
         self.assertEqual((tsm['guidance-gross-margin'][1], tsm['guidance-operating-margin'][1]), ('65%-67%', '56.5%-58.5%'))
+        self.assertEqual(tsm['adr-eps'][1], '$4.60')  # §7-1: per ADR unit, US$, next to the NT$ EPS
         nbis = card('NBIS')
         self.assertEqual((nbis['operating-income'][1:3], nbis['eps'][1:3]), (('$50.4M', '$-130.2M'), ('$-0.13', '$-0.50')))
         self.assertEqual(card('AMZN')['guidance-revenue'][1], '$240B-$247B')

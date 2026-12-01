@@ -154,3 +154,15 @@ class ResultsPostExpectations(unittest.TestCase):
         # a post from before the release is not this quarter's
         db.execute("UPDATE signal_documents SET first_seen_at='2026-11-30T21:00:00+00:00'")
         self.assertFalse(any('consensus' in f.get('comparisons', {}) for f in c.attach(db, payload)['facts']))
+
+
+class TradeTheNewsExpectations(unittest.TestCase):
+    """The second results account the X intake already reads (x-tradethenews): "v ...e" pairs."""
+
+    def test_pairs_and_outlook(self):
+        import release_consensus as c
+        from decimal import Decimal as D
+        self.assertEqual([(s, k, a, e) for s, _l, k, a, e in c.ttn_readings('$MRVL Marvell Technology Q3 Adj EPS $1.11 v $1.10e; Rev $3.16B v $3.15Be')],
+                         [('results', 'share', D('1.11'), D('1.10')), ('results', 'money', D('3160.00'), D('3150.00'))])
+        self.assertEqual([(s, k, a, e) for s, _l, k, a, e in c.ttn_readings('Sees Q4 Rev $3.9B +/- 5% v $3.85Be')],
+                         [('guidance', 'money', D('3900.0'), D('3850.00'))])

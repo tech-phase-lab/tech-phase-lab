@@ -148,3 +148,16 @@ test('the card: source at its foot next to the copy button, その他の数字 c
   const css = readFileSync(new URL('../app/research/calendar/event-calendar.module.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css.slice(css.indexOf('.card{')), /#d4af37|#ffd700|#c9a227|#e6b800|goldenrod/i);
 });
+
+test('TSMC (6-K, NT$): EPS per share and per ADR unit, the gross margin a year earlier and the margin outlook, all in the release currency', () => {
+  const f = (key, value, yearAgo) => ({ key, ja: key, en: key, value, ...(yearAgo ? { comparisons: { yearAgo } } : {}) });
+  const card = earningsCard([f('revenue', 'NT$1494.243B', 'NT$989.918B'), f('gross-margin', '66.4%', '59.5%'), f('eps', 'NT$29.43', 'NT$17.44'),
+    f('net-income', 'NT$763.064B', 'NT$452.302B'), f('operating-income', 'NT$876.445B', 'NT$500.685B'), f('adr-eps', '$4.60'),
+    f('guidance-revenue', '$52.3B-$54.3B'), f('guidance-gross-margin', '65%-67%'), f('guidance-operating-margin', '56.5%-58.5%')]);
+  const r = Object.fromEntries(card.results.map(x => [x.label.ja, [x.actual.ja, x.yoy?.ja ?? '']]));
+  assert.deepEqual(r['売上高'], ['14,942億台湾ドル', '+51%']);
+  assert.deepEqual(r['EPS'], ['29.43台湾ドル', '+69%']);
+  assert.deepEqual(r['EPS（ADR1単位）'], ['4.60ドル', '']);
+  assert.deepEqual(r['粗利益率'], ['66.4%', '+6.9pt']);
+  assert.deepEqual(card.outlook.map(x => [x.label.ja, x.actual.ja]), [['売上高', '523〜543億ドル'], ['粗利益率', '65〜67%'], ['営業利益率', '56.5〜58.5%']]);
+});
