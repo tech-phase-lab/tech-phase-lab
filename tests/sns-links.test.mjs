@@ -83,3 +83,8 @@ test("the SNS row is in all four places, with the pack's sizes", () => {
   assert.match(css, /\.footer \.footerSns \{ flex-basis:100%; --sns-size:38px; --sns-gap:14px; margin-top:18px; \}/);
   assert.match(css, /\.footer \.footerSns \+ \.legalLinks \{ flex-basis:100%; margin-top:16px; \}/);
 });
+
+test("the bright YouTube and Instagram circles are drawn slightly smaller than X and TikTok (owner, Dec 2)", () => {
+  const css = readFileSync(new URL("../app/research/sns-links.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.button\[data-sns="youtube"\], \.button\[data-sns="instagram"\] \{ transform:scale\(\.88\); \}/);
+});
