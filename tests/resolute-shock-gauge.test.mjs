@@ -204,7 +204,8 @@ test('wording: names, note under the stars, waiting text and the disclaimer are 
  assert.deepEqual(RISK_POLICY.indices,{sox:{ja:'TP半導体40',en:'TP Semiconductor 40'},nas100:{ja:'TP大型株100',en:'TP Large Cap 100'}});
  const gauge=read('../app/resolute/features/shock-gauge.tsx');assert.ok(gauge.includes("'衝撃度チェッカー'"));assert.ok(gauge.includes('>SHOCK GAUGE</small>'));assert.ok(gauge.includes("'Shock Gauge'"));
  const news=read('../app/resolute/news/screen.tsx');assert.ok(news.includes('<ShockGaugeTitle locale={locale} compact center/>')); // one line at 390px (owner, Nov 25)assert.ok(news.includes('RISK_POLICY.note'));assert.ok(!news.includes('RIZEL_DISCLAIMER'));assert.ok(news.includes('<ShockStars'));
- const owner=read('../app/resolute/news/owner/screen.tsx');assert.ok(owner.includes('<h1>衝撃度チェッカーの管理</h1>'));assert.ok(!/action:'(?:stars|setStars|rate)'/.test(owner));assert.ok(owner.includes('手で変える操作はありません'));
+ // The owner page (owner, Dec 1: minimum text): a short title, no manual ★ action, no long explanation.
+ const owner=read('../app/resolute/news/owner/screen.tsx');assert.ok(owner.includes('衝撃度 管理</h1>'));assert.ok(!/action:'(?:stars|setStars|rate)'/.test(owner));assert.ok(!owner.includes('手で変える操作はありません'));
  // The home card keeps the name on one line (compact: 「SHOCK GAUGE」 moves above when the row is narrow).
  assert.ok(read('../app/resolute/home/screen.tsx').includes('<ShockGaugeTitle locale={locale} compact/>'));
  // 今夜のひと息 no longer lists the news (owner, Nov 25: TODAY'S NEWS removed).

@@ -9,7 +9,7 @@ import {parseRiskArticle,readingParts,isShownStory,byStars,SUMMARY_QUESTION} fro
 const EMAIL=/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 /** Why a story's summary was withheld, in plain Japanese (owner, Nov 27), by the worker's fixed reason code. */
 export const WITHHELD_REASON_JA=Object.freeze({
- 'not-publishable':'要約なし：元の記事の本文が短く、事実だけで書けなかったため',
+ 'not-publishable':'要約なし：AIが事実のニュースと判断しなかったため（意見・相場観の記事など）',
  'new-number':'要約なし：元の記事にない数字が入り、書き直しても直らなかったため',
  'japanese-amount':'要約なし：金額を日本語の単位に正しく直せなかったため',
  'banned-wording':'要約なし：使えない言い回しが残り、書き直しても直らなかったため',
