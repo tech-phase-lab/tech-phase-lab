@@ -65,3 +65,36 @@ test("the home list asks for the Stock News API stories; the Top Topics page and
   assert.match(panel, /\(stockOnly \? stockStories : wireStories\(wire, lang\)\)/);
   assert.doesNotMatch(read("../app/research/general-news/screen.tsx"), /stockNews/);
 });
+
+
+// Owner's spec, Dec 1: the home top LIVE band shows only the stories fetched from the Stock News API, all of them whatever the topic
+// (megatech, the whole market, other tech stocks), newest first, with no delay of its own. Rows from Yahoo Finance or Google News
+// (the other sources of the company headline feed) and the monitor's Tech Alerts items never appear.
+test("the top band is pinned to the Stock News API rows: every topic, newest first, nothing else", () => {
+  const story = (id, titleEn, titleJa, minutes, shortJa, source = "stocknews", publisher = "Reuters") => ({ ...row(id, titleEn, titleJa, source, minutes, shortJa), publisher });
+  const items = parseCompanyWire({ ok: true, items: {
+    MKT: [story("tv", "Huang to Answer Questions on Ties to Alleged Spy, Trump", "フアン氏、疑惑のスパイとの関係について質問に回答予定", 5, "フアン氏、疑惑のスパイとの関係質問", "stocknews", "Bloomberg Markets and Finance"),
+      story("ust", "Treasury yields rise on Fed hike bets", "連銀の利上げ期待で米国債利回り上昇", 30, "米国債利回りが上昇", "stocknews", "WSJ")],
+    NVDA: [story("n1", "Nvidia wins a large order from Meta", "エヌビディア、メタから大型受注", 10, "エヌビディア大型受注"),
+      story("y1", "Nvidia ships a new rack system", "エヌビディアが新ラックを出荷", 1, "エヌビディア新ラック出荷", "yahoo"),
+      story("g1", "Nvidia stock moves in early trade", "エヌビディア株が早朝取引で変動", 2, "エヌビディア株が変動", "gnews")],
+    ORCL: [story("o1", "Oracle signs a cloud deal with OpenAI", "オラクル、OpenAIとクラウド契約", 20, "オラクルがクラウド契約")],
+  } }).items;
+  const band = homePulseItems(feed, "ja", now, items, 400);
+  assert.deepEqual(band.map(item => item.id), ["wire-tv", "wire-n1", "wire-o1", "wire-ust"], "every Stock News API story, newest first; no Yahoo or Google News row, no Tech Alerts item");
+  assert.ok(band.every((item, index) => index === 0 || Date.parse(band[index - 1].at) >= Date.parse(item.at)));
+  // No delay and no count limit of the band's own: a one-minute-old Stock News story is first at once, and more than five are kept.
+  const heads = [["AAPL", "Apple opens a factory in Texas", "アップル、テキサスに工場"], ["MSFT", "Microsoft raises its cloud prices", "マイクロソフト、クラウド値上げ"],
+    ["AMD", "AMD ships its new accelerator", "AMD、新型アクセラレータ出荷"], ["TSM", "TSMC monthly sales jump", "TSMC月次売上が急増"],
+    ["META", "Meta cuts its capex plan", "メタ、設備投資計画を削減"], ["MU", "Micron lifts its HBM forecast", "マイクロン、HBM見通し引き上げ"],
+    ["TW", "Tradeweb adds Indian government bonds", "トレードウェブ、インド国債を追加"], ["MKT", "Oil jumps on Hormuz tension", "ホルムズ緊張で原油が急騰"]];
+  const many = parseCompanyWire({ ok: true, items: Object.fromEntries(heads.map(([ticker, en, ja], index) => [ticker, [story(`m${index}`, en, ja, index + 1, ja)]])) }).items;
+  const all = homePulseItems(feed, "ja", now, many, 400);
+  assert.equal(all.length, 8);
+  assert.equal(Date.parse(all[0].at), now - 60_000);
+  for (const path of ["../lib/research/news-pulse-items.ts", "../lib/research/home-stock-news.ts", "../app/research/research-pulse.tsx"]) {
+    assert.doesNotMatch(read(path), /FREE_FLASH_DELAY_MS|FREE_FLASH_LIMIT|freeTechSelection|projectFree/, `${path} applies no FREE delay or limit`);
+  }
+  assert.match(read("../lib/research/news-pulse-items.ts"), /return newsPulseItems\(undefined, lang, now, stockNewsWire\(wire\), limit\)/);
+  assert.match(read("../app/research/research-pulse.tsx"), /homePulseItems\(feed, lang, now, wire, PULSE_POOL/);
+});

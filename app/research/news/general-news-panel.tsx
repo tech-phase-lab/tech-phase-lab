@@ -10,7 +10,7 @@ import { clockTime, lateDetection, officialTime, recentPublication } from "@/lib
 import { createNewsPoller, noteNewsAccess as notePollAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
 import { observePageActivity } from "@/lib/research/page-activity";
 import { publishWire, serverWireSnapshot, subscribeWire, wireSnapshot } from "@/lib/research/wire-store";
-import { parseCompanyWire } from "@/lib/research/company-wire";
+import { parseTopicWire } from "@/lib/research/company-wire";
 import { tickerLabel, wireStories } from "@/lib/research/wire-stories";
 import { homeStockStories } from "@/lib/research/home-stock-news";
 import Link from "next/link";
@@ -96,7 +96,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     void (async () => {
       try {
         const response = await fetch("/api/research/company-wire", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-        if (response.ok) { const items = parseCompanyWire(await response.json()).items; if (alive) publishWire(items); }
+        if (response.ok) { const items = parseTopicWire(await response.json()); if (alive) publishWire(items); }
       } catch { /* keep the previous list */ }
       // Owner, Nov 26: the dot beside 自動で更新中 blinks while this check runs, for at least one blink (UPDATE_BLINK_MS) so it is seen.
       if (wireChecked.current && Date.now() - started < UPDATE_BLINK_MS) await new Promise(done => setTimeout(done, UPDATE_BLINK_MS - (Date.now() - started)));

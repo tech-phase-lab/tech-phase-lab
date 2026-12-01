@@ -59,3 +59,23 @@ export function companyWireDelay(loaded: boolean, failures: number) {
   if (loaded || failures <= 0) return COMPANY_WIRE_REFRESH_MS;
   return Math.min(COMPANY_WIRE_RETRY_CAP_MS, COMPANY_WIRE_RETRY_BASE_MS * 2 ** Math.min(failures - 1, 10));
 }
+
+/** Owner, Dec 1: 注目トピック (and the home's Stock News API band and list) is real time for everyone, FREE included; the 30-minute,
+ * newest-five rule belongs to ハイテク速報 only. A FREE answer of /api/research/company-wire therefore carries, beside the limited
+ * `items` that ハイテク速報 reads, a `stockNews` field: every Stock News API row, unlimited. This gives the headline feed those pages
+ * read: the rows of `items`, with the Stock News API rows replaced by the unlimited ones. Only the Stock News API rows are taken from
+ * `stockNews`, so no Yahoo Finance or Google News row (ハイテク速報's own sources) arrives through it. An answer without the field (PRO,
+ * or an older server) is used as it is. */
+export function parseTopicWire(value: unknown): Record<string, CompanyWireItem[]> {
+  const { items } = parseCompanyWire(value);
+  const raw = (value as { stockNews?: unknown }).stockNews;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return items;
+  let extra: Record<string, CompanyWireItem[]>;
+  try { extra = parseCompanyWire({ ok: true, items: raw }).items; } catch { return items; }
+  const out: Record<string, CompanyWireItem[]> = {};
+  for (const ticker of new Set([...Object.keys(items), ...Object.keys(extra)])) {
+    const kept = [...(items[ticker] ?? []).filter(item => item.source !== "stocknews"), ...(extra[ticker] ?? []).filter(item => item.source === "stocknews")];
+    if (kept.length) out[ticker] = kept;
+  }
+  return out;
+}

@@ -5,6 +5,7 @@ import { freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-acc
 import { PRIVATE_HEADERS, viewerHasFullNews } from "@/lib/research/tech-news-server";
 import { readMonitorFeed } from "@/lib/research/monitor-read";
 import { memoByInput } from "@/lib/research/shared-read";
+import { stockNewsWire } from "@/lib/research/home-stock-news";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,9 @@ export async function GET() {
     const read = await freeFeed;
     if (!read) throw new Error("News unavailable");
     const { feed } = read;
-    return Response.json({ ok: true, items: projectFreeWire(wire.items, freeTechSelection(feed, wire.items)) }, { headers: { ...headers, ...alertsAccessHeader(false) } });
+    // Owner, Dec 1: 注目トピック is real time for everyone, so every Stock News API row is sent whole beside the limited items; only the
+    // pages built on the Stock News API read it (parseTopicWire), ハイテク速報 keeps reading `items`.
+    return Response.json({ ok: true, items: projectFreeWire(wire.items, freeTechSelection(feed, wire.items)), stockNews: stockNewsWire(wire.items) }, { headers: { ...headers, ...alertsAccessHeader(false) } });
   } catch {
     return Response.json({ ok: false, items: {} }, { status: 503, headers });
   }
