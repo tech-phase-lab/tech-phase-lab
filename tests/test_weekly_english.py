@@ -285,12 +285,31 @@ class EnglishEditionTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=english):
                 en.check(ja, english)
 
+    def test_issue_1s_headline_plural_and_spelled_out_terms_pass_and_missing_or_changed_names_still_fail(self):
+        # Dec 1 (04:02Z): the recheck of issue 1 kept only the headline, on changed-names: "ETFs" did not count as ETF.
+        headline = "QQQが7.0%上昇、半導体ETFは10.0%高でした"
+        for english in ("QQQ gains 7.0%; semiconductor ETFs jump 10.0%", "QQQ up 7.0%, chip ETFs up 10.0%",
+                        "QQQ rose 7.0%, and the semiconductor ETF gained 10.0%", "QQQ's 7.0% gain; semiconductor ETF's 10.0% rise",
+                        "QQQ rose 7.0%; semiconductor exchange-traded funds gained 10.0%"):
+            self.assertEqual(en.check(headline, english), english, english)
+        ceo = "エヌビディアはCEO復職と統治強化を同時に進めます"
+        for english in ("Nvidia reinstates its CEO and tightens oversight", "NVIDIA reinstates its CEO and tightens oversight",
+                        "Nvidia's CEO returns as the board tightens oversight", "Nvidia brings back its chief executive and tightens oversight"):
+            self.assertEqual(en.check(ceo, english), english, english)
+        for ja, english in ((headline, "QQQ rose 7.0% as semiconductor funds jumped 10.0%"),   # ETF dropped
+                            (headline, "Nasdaq-100 fund rose 7.0%; semiconductor ETFs jumped 10.0%"),  # the ticker dropped
+                            (headline, "SPY rose 7.0%; semiconductor ETFs jumped 10.0%"),  # a different ticker
+                            (ceo, "The chipmaker reinstates its CEO and tightens oversight"),   # the company dropped
+                            (ceo, "AMD reinstates its CEO and tightens oversight")):            # a different company
+            with self.assertRaises(ValueError, msg=english):
+                en.check(ja, english)
+
     def test_a_checks_result_from_earlier_checks_is_asked_once_more_and_only_once(self):
         old = weekly.save_draft(self.db, issue())["item"]
         weekly.publish(self.db, {"id": old["id"]})
-        # As issue 1 is in production after Dec 1 01:27Z: tried for this Japanese, 'checks', by checks with no version.
+        # As issue 1 is in production after Dec 1 04:02Z: tried for this Japanese, 'checks', by the first version of the checks.
         fp = weekly.fingerprint(weekly.row_issue(self.row(old["id"])))
-        self.db.execute("UPDATE weekly_issues SET en_state='checks',en_attempt=?,en_failures=1,en_kept='[\"lead\"]',en_checks_version='' WHERE id=?",
+        self.db.execute("UPDATE weekly_issues SET en_state='checks',en_attempt=?,en_failures=1,en_kept='[\"lead\"]',en_checks_version='2026-12-01' WHERE id=?",
                         (fp, old["id"]))
         self.db.commit()
         self.assertEqual(weekly.member_issues(self.db)["issue"].get("en"), None)
