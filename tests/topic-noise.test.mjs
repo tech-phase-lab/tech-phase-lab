@@ -87,9 +87,18 @@ test("the topics page drops them, shows one ticker per company, no 市場 on a p
       "IQM、韓国QAI社から量子コンピュータを受注", { publisher: "GlobeNewsWire", minutes: 50 })],
     AAOI: [item("a1", "Applied Optoelectronics to Present at the Raymond James TMT & Consumer Conference", "アプライド・オプトエレクトロニクス、会議で発表予定")],
   } }).items;
-  const cards = topicCards(null, wire, "ja");
+  // Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」): the press releases of companies outside the megatech names and the 22 watched
+  // stocks are dropped too (Kioxia, Cyber Corp. and IQM here).
+  assert.deepEqual(topicCards(null, wire, "ja").map(card => [card.tickers, card.title]), [["市場", "韓国銀行、利上げ再開"]]);
+  // The same stories reported by news outlets: one ticker per company, IQM's order once. A watched company's own release filed under
+  // MKT too shows no 市場.
+  const outlet = (list, publisher = "Reuters") => list.map(row => ({ ...row, publisher }));
+  const reported = { ...wire, KXHCF: outlet(wire.KXHCF), KXIAY: outlet(wire.KXIAY), IQMX: outlet(wire.IQMX),
+    MKT: [...wire.MKT.filter(row => row.id !== "m1"), { ...wire.MKT.find(row => row.id === "m1"), titleEn: "NVIDIA Announces New Blackwell Systems for Sovereign AI", titleJa: "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", url: "https://news.example/nv" }],
+    NVDA: [{ ...wire.MKT.find(row => row.id === "m1"), id: "m1b", titleEn: "NVIDIA Announces New Blackwell Systems for Sovereign AI", titleJa: "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", url: "https://news.example/nv" }] };
+  const cards = topicCards(null, reported, "ja");
   assert.deepEqual(cards.map(card => [card.tickers, card.title]), [
-    ["キオクシア", "キオクシアとエヌビディアが協業"], ["", "サイバー社が第3四半期決算を発表"], ["市場", "韓国銀行、利上げ再開"], ["IQMX", "IQM、韓国QAI社から量子コンピュータを受注"]]);
+    ["キオクシア", "キオクシアとエヌビディアが協業"], ["NVDA", "エヌビディア、ソブリンAI向け新Blackwellシステムを発表"], ["市場", "韓国銀行、利上げ再開"], ["IQMX", "IQM、韓国QAI社から量子コンピュータを受注"]]);
   assert.equal(sameTopic("Nvidia shares rise after earnings beat", "Nvidia shares fall after earnings miss"), false);
   assert.equal(sameTopic("Klarna Expands Price Comparison Tool Across Europe", "Klarna Announces Major Canada Expansion With Launch of Flexible Virtual Card"), false);
   assert.equal(sameTopic("Kioxia and NVIDIA Collaborate to Expand Effective High-Bandwidth Memory Capacity with SSDs",

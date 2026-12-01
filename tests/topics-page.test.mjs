@@ -207,7 +207,11 @@ test("different companies' look-alike headlines are separate cards; the same art
     MKT: [meta("k1", "Kioxia and NVIDIA Collaborate to Expand Effective HBM Capacity", "キオクシアとエヌビディアが協業", "Reuters", 10, { url: "https://news.example/k" })],
     NVDA: [meta("k2", "Kioxia and NVIDIA Collaborate to Expand Effective HBM Capacity", "キオクシアとエヌビディアが協業", "Reuters", 10, { url: "https://news.example/k" })],
   } }).items;
-  const ja = topicCards(null, items, "ja");
+  // Owner, Dec 2: press releases of companies outside the megatech names and the 22 watched stocks are not topics.
+  assert.deepEqual(topicCards(null, items, "ja").map(card => card.tickers), ["市場 · NVDA"]);
+  // The same headlines from a news outlet: each company is its own card.
+  const reported = Object.fromEntries(Object.entries(items).map(([ticker, list]) => [ticker, list.map(row => ({ ...row, publisher: "Reuters" }))]));
+  const ja = topicCards(null, reported, "ja");
   assert.deepEqual(ja.map(card => card.tickers), ["市場 · NVDA", "DBX", "CTSH", "LICT", "GDS"]);
   assert.equal(ja.find(card => card.tickers === "LICT").at, iso(60), "each card keeps its own time");
 });

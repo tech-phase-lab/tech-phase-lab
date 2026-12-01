@@ -74,7 +74,9 @@ class ReleaseWatchTests(unittest.TestCase):
                                      'publicAt': iso(AT + timedelta(seconds=95))}]}
         alerts = watch.check(self.db, payload, AT + timedelta(minutes=2), self.transport, [CPI])
         self.assertEqual([(a['kind'], a['delaySeconds']) for a in alerts], [('published', 95)])
-        self.assertIn('1分35秒', self.sent[0][1]['body'])
+        # Dec 2: recorded with its delay, not pushed (the owner gets the member's own notice of the figure).
+        self.assertEqual(self.sent, [])
+        self.assertIn('1分35秒', watch.notification(CPI, 'published', 95)['body'])
         # A later poll neither re-sends nor reports it missing.
         self.assertEqual(watch.check(self.db, payload, AT + timedelta(minutes=5), self.transport, [CPI]), [])
 
@@ -161,7 +163,8 @@ class ReleaseWatchTests(unittest.TestCase):
         owner_alert = {**CALL, 'id': 'owner-economic', 'kind': 'economic', 'indicator': 'cpi', 'phase': 'release'}
         brief = {'kind': 'economic', 'titleEn': 'CPI MoM: actual 0.3%', 'titleJa': 'CPI', 'publishedAt': iso(AT), 'publicAt': iso(AT)}
         alerts = watch.check(self.db, {'resultBriefs': [brief]}, AT + timedelta(minutes=1), self.transport, [owner_alert])
-        self.assertEqual([(a['kind'], a['delivered']) for a in alerts], [('published', 1)])
+        # Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): an indicator's 掲載 is recorded only as well.
+        self.assertEqual([(a['kind'], a['delivered'], a.get('pushed')) for a in alerts], [('published', 0, False)])
 
     def test_published_alert_carries_the_result_numbers(self):
         note = watch.notification(CPI, 'published', 43, '米国10月PPI：総合 前月比+0.3%')
@@ -176,15 +179,14 @@ class ReleaseWatchTests(unittest.TestCase):
         brief = {'kind': 'economic', 'titleJa': '米国PPI 前年比 6.5%', 'titleEn': 'PPI', 'publishedAt': iso(AT + timedelta(seconds=30)), 'publicAt': iso(AT + timedelta(seconds=31))}
         official = {'publisher': 'BLS', 'url': 'https://www.bls.gov/news.release/archives/ppi_11132026.htm', 'title': 'U.S. October PPI', 'translationJa': '米国10月PPI：総合 前月比+0.3%',
                     'publishedAt': iso(AT + timedelta(seconds=40)), 'observedAt': iso(AT + timedelta(seconds=41))}
+        result = lambda payload: next((text for _when, text in watch.matches(ppi, payload) if text), '')
         for payload in ({'officialUpdates': [post]}, {'resultBriefs': [brief]}):
             alerts = watch.check(self.db, payload, AT + timedelta(minutes=1), self.transport, [ppi])
             self.assertEqual([a['kind'] for a in alerts], ['published'])
-            self.assertNotIn('6.5', self.sent[-1][1]['body'])
-            self.assertIn('結果を掲載しました', self.sent[-1][1]['body'])
+            self.assertNotIn('6.5', result(payload))
             self.db.execute('DELETE FROM release_watch_alerts')
-        watch.check(self.db, {'officialUpdates': [post, official]}, AT + timedelta(minutes=1), self.transport, [ppi])
-        self.assertIn('米国10月PPI：総合 前月比+0.3%', self.sent[-1][1]['body'])
-        self.assertNotIn('6.5', self.sent[-1][1]['body'])
+        self.assertEqual(result({'officialUpdates': [post, official]}), '米国10月PPI：総合 前月比+0.3%')
+        self.assertEqual(self.sent, [], 'Dec 2: a 掲載 report is recorded only')
 
 
 class OwnerAccountsTests(unittest.TestCase):

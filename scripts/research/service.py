@@ -119,6 +119,7 @@ PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
 PUSH_BUSY_RETRY_SECONDS = (0.2, 0.6)
 WEB_PUSH_STALE_SECONDS = 30
+WEB_PUSH_STALLED_SECONDS = 300
 # Nov 22: a deploy or restart can make one incident-watch pass fail (SQLITE_BUSY while the new process opens the database). The
 # owner's phone alert (and its "recovered" twin) fires only when the watch has kept failing this long; a shorter failure is shown in
 # /health's incidentWatch block (healthy=false, failingSince) but never recorded as an incident.
@@ -2507,6 +2508,13 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "push:worker")
+            # Dec 2: members' phone notices not going out for five minutes is pushed to the owner (the 30-second warning above is not).
+            push_state = state.get("webPush") or {}
+            if (state["ready"] and push_state.get("enabled") and (push_state.get("lastPollAgeSeconds") or 0) > WEB_PUSH_STALLED_SECONDS
+                    and "monitor-stale" not in issues):
+                monitor.record_operational_incident(db, "push:stalled", "web-push", "member-push", "critical", "web-push-stalled")
+            else:
+                monitor.resolve_operational_incident(db, "push:stalled")
             body_issue = next(
                 (issue for issue in issues if issue.startswith("body-fetch-")), None
             )
@@ -2647,8 +2655,35 @@ class AutomaticMonitor:
                 notification["lastSuccessAt"] = utc_now()
         return outcome
 
+    def send_operator_digest(self, now=None):
+        """Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): once a day at 07:40 JST, one push listing what opened in the last 24 hours
+        without a push (warnings and the critical kinds kept off the phone, incident_delivery.urgent). Nothing to list: nothing sent."""
+        if not self.notification_enabled or self.notification_config.get("mode") != "web-push":
+            return None
+        now = now or datetime.now(timezone.utc)
+        local = now.astimezone(timezone(timedelta(hours=9)))
+        if (local.hour, local.minute) < (incident_delivery.DIGEST_HOUR_JST, incident_delivery.DIGEST_MINUTE_JST):
+            return None
+        day = local.date().isoformat()
+        with self.db_lock, monitor.connect(self.db_path) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS operator_digest_days(day TEXT PRIMARY KEY, items INTEGER NOT NULL)")
+            if db.execute("SELECT 1 FROM operator_digest_days WHERE day=?", (day,)).fetchone():
+                return None
+            rows = monitor.unpushed_openings(db, (now - timedelta(days=1)).isoformat(timespec="milliseconds"))
+            devices = release_watch.owner_devices(db)
+            with db:
+                db.execute("INSERT INTO operator_digest_days VALUES(?,?)", (day, len(rows)))
+        reached = incident_delivery.send_digest(rows, devices, self.noted(web_push.send))
+        print(json.dumps({"event": "operator-digest", "items": len(rows), "reached": reached}), flush=True)
+        return reached
+
     def run_notification_delivery(self):
         while not self.stop_event.is_set():
+            try:
+                self.send_operator_digest()
+            except Exception:
+                with self.state_lock:
+                    self.state["notification"]["lastError"] = "operator-digest-failed"
             try:
                 self.process_incident_notification()
             except Exception:
