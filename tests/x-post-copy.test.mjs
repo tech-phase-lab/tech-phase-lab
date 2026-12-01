@@ -37,7 +37,8 @@ test('EPS against the market forecast: ⭕️ above, ❌ below, ✅ within ±1%;
   assert.match(buildXPost({ ...crwv, facts: [f('eps', 'EPS', '$8.82')] }, { estimate: 8.1, date: 'd' }, 'short', 'eps'), /⭕️EPS 8\.82ドル（市場予想8\.10ドル）/);
   // NVDA: the consensus matched the adjusted EPS; the GAAP EPS is never compared with it
   const nvda = buildXPost({ ticker: 'NVDA', period: 'Q3 FY2027', facts: [f('eps', 'EPS（希薄化後）', '$2.70', { yearAgo: '$1.30' }), f('adjusted-eps', '調整後EPS（希薄化後）', '$2.68', { yearAgo: '$1.27' })] }, { estimate: 2.47, date: '2026-11-17' }, 'short', 'adjusted-eps');
-  assert.equal(nvda, '【NVDA 決算速報】\n\n⭕️EPS（調整後） 2.68ドル（市場予想2.47ドル）\n✅EPS 2.70ドル（前年比+108%）\n\n予想の提供: Twelve Data');
+  // Dec 2: the GAAP EPS named as such next to the adjusted one, and the change from a year ago kept beside the forecast
+  assert.equal(nvda, '【NVDA 決算速報】\n\n⭕️EPS（調整後） 2.68ドル（市場予想2.47ドル、前年比+111%）\n✅EPS（GAAP） 2.70ドル（前年比+108%）\n\n予想の提供: Twelve Data');
 });
 test('figures in other currencies are written as printed', () => {
   assert.equal(buildXPost({ ticker: 'TSM', period: 'Q3 2026', facts: [f('revenue', '売上高', 'NT$1494.243B')] }, null, 'short'), '【TSM 決算速報】\n\n✅売上高 NT$1494.243B');

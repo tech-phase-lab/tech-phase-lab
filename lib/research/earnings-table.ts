@@ -21,7 +21,8 @@ export function parseFigure(text: string): Parsed | null {
   return Number.isFinite(n) ? { currency: m[1] ?? "", value: (m[2] ? -1 : 1) * n * SCALE[m[4]], unit: m[4] } : null;
 }
 const group = (n: number) => n.toLocaleString("en-US");
-const fixed = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+/** Rounded half up on the printed decimal (775.5M -> 7.76億, not the binary 7.75499… -> 7.75). */
+const fixed = (n: number, digits: number) => { const r = Number(`${Math.round(Number(`${n}e${digits}`))}e-${digits}`); return String(Number.isFinite(r) && !String(n).includes("e") ? r : Number(n.toFixed(digits))); };
 
 /** Japanese money: 1億ドル and over in 億 (14.71億ドル, 1,158億ドル), under it in 万 (3,323万ドル). Always the magnitude: the sign is in the label. */
 export function moneyJa(usd: number, currency = "$"): string {
@@ -46,23 +47,38 @@ const PER_SHARE = new Set(["eps", "adjusted-eps"]);
 /** Label for each key; a total that can be negative names the loss itself (純損失 / 営業損失), never 純損益. */
 const NAMES: Record<string, [string, string, string?, string?]> = {
   revenue: ["売上高", "Revenue"],
+  // segment revenue as the release names it (MRVL's end markets, Dec 2)
   "data-center-revenue": ["データセンター売上高", "Data Center revenue"],
+  "communications-revenue": ["通信・その他売上高", "Communications and other revenue"],
   arr: ["ARR", "ARR"],
+  // GAAP figures plain, the company's non-GAAP figures 「（調整後）」 after the name (owner, Nov 28: 「EPS」 and 「EPS（調整後）」; Dec 2:
+  // every figure in both bases, each labelled)
   "gross-margin": ["粗利益率", "Gross margin"],
+  "adjusted-gross-margin": ["粗利益率（調整後）", "Gross margin (adjusted)"],
   "operating-income": ["営業利益", "Operating income", "営業損失", "Operating loss"],
+  "adjusted-operating-income": ["営業利益（調整後）", "Operating income (adjusted)", "営業損失（調整後）", "Operating loss (adjusted)"],
   "operating-margin": ["営業利益率", "Operating margin"],
+  "adjusted-operating-margin": ["営業利益率（調整後）", "Operating margin (adjusted)"],
   "net-income": ["純利益", "Net income", "純損失", "Net loss"],
-  "adjusted-net-income": ["調整後純利益", "Adjusted net income", "調整後純損失", "Adjusted net loss"],
-  // 「EPS」, and 「EPS（調整後）」 only for the adjusted figure (owner, Nov 28)
+  "adjusted-net-income": ["純利益（調整後）", "Net income (adjusted)", "純損失（調整後）", "Net loss (adjusted)"],
   eps: ["EPS", "EPS"],
   "adjusted-eps": ["EPS（調整後）", "EPS (adjusted)"],
   "adjusted-ebitda": ["調整後EBITDA", "Adjusted EBITDA"],
   "operating-cash-flow": ["営業CF", "Operating cash flow"],
   "free-cash-flow": ["フリーCF", "Free cash flow"],
   capex: ["設備投資", "Capital expenditures"],
+  "share-repurchases": ["自社株買い", "Share repurchases"],
+  cash: ["期末現金・同等物", "Cash and equivalents"],
+  "cash-and-investments": ["現金・短期投資", "Cash and short-term investments"],
 };
-const ORDER = ["revenue", "data-center-revenue", "arr", "gross-margin", "operating-income", "operating-margin", "net-income", "eps",
-  "adjusted-net-income", "adjusted-eps", "adjusted-ebitda", "operating-cash-flow", "free-cash-flow", "capex"];
+/** Each GAAP figure with its adjusted figure right under it. */
+const ORDER = ["revenue", "data-center-revenue", "communications-revenue", "arr", "gross-margin", "adjusted-gross-margin", "operating-income",
+  "adjusted-operating-income", "operating-margin", "adjusted-operating-margin", "net-income", "adjusted-net-income", "eps", "adjusted-eps",
+  "adjusted-ebitda", "operating-cash-flow", "capex", "free-cash-flow", "share-repurchases", "cash", "cash-and-investments"];
+/** Segment revenue: its share of revenue is shown under it (owner, Dec 2: 「データセンター 26.50億ドル +75%（売上構成比 84%）」). */
+const SEGMENTS = new Set(["data-center-revenue", "communications-revenue"]);
+/** A margin the release does not state: profit ÷ revenue, both the release's own figures, this quarter and (for 前年比) a year earlier. */
+const DERIVED_MARGIN: Record<string, string> = { "operating-margin": "operating-income", "adjusted-operating-margin": "adjusted-operating-income" };
 
 function yearOnYear(fact: ResultFact, now: Parsed | null): TableRow["yoy"] {
   const stated = (fact.comparisons as { growth?: string } | undefined)?.growth;
@@ -95,6 +111,8 @@ function valueOf(key: string, fact: ResultFact): { actual: TableRow["actual"]; p
 /** "$1.5232B-$1.5292B" -> 15.23〜15.29億ドル; "$1.25-$1.26" -> 1.25〜1.26ドル; "$130.0B ± 3%" -> 1,300億ドル±3%;
  * "$61.5B ± $1.5B" -> 615億ドル±15億ドル (Micron's midpoint and dollar band, as the release writes it). */
 export function guidanceValue(key: string, value: string): TableRow["actual"] | null {
+  const percent = /^(\d+(?:\.\d+)?)%(?:-(\d+(?:\.\d+)?)%)?$/.exec(value);  // "55.3%-56.3%" (a margin outlook) -> 55.3〜56.3%
+  if (percent) return percent[2] ? { ja: `${percent[1]}〜${percent[2]}%`, en: `${percent[1]}–${percent[2]}%` } : { ja: value, en: value };
   const band = /^(.+?) ± (\d+(?:\.\d+)?%)$/.exec(value);
   if (band) { const v = guidanceValue(key, band[1]); return v ? { ja: `${v.ja}±${band[2]}`, en: `${v.en} ± ${band[2]}` } : null; }
   const dollars = /^(.+?) ± ((?:\$|€|NT\$|₩)\d+(?:\.\d+)?[BMKT]?)$/.exec(value);
@@ -118,7 +136,20 @@ export function guidanceValue(key: string, value: string): TableRow["actual"] | 
 }
 
 /** 「通期見通し 売上高」 -> 「通期売上」 (the section is already headed 「次の見通し」). */
-const outlookLabel = (ja: string) => outlookName(ja).replace(/見通し(?=（[^（）]+）$|$)/, "");
+const outlookLabel = (ja: string) => outlookName(ja).replace(/見通し(?=（[^（）]+）$|$)/, "").replace(/調整後(EPS|粗利益率|営業利益率?|営業費用)$/, "$1（調整後）");
+/** Outlook rows: revenue, then the margins, then the EPS (GAAP before adjusted), the full year after the next quarter. */
+const GUIDANCE_RANK = ["revenue", "gross-margin", "adjusted-gross-margin", "operating-expenses", "adjusted-operating-expenses", "eps", "adjusted-eps"];
+const guidanceRank = (key: string) => { const i = GUIDANCE_RANK.indexOf(key.replace(/^guidance-(?:fy-)?/, "")); return i < 0 ? GUIDANCE_RANK.length : i; };
+
+/** 「（市場予想 5.32億ドル・Benzinga）」: the expectation a stored news article states for this figure, always with its publisher. */
+function articleConsensus(key: string, fact: ResultFact): TableRow["note"] {
+  const c = fact.comparisons?.consensus, source = fact.comparisons?.consensusSource;
+  if (!c || !source) return null;
+  const v = c.endsWith("%") ? { ja: c, en: c } : PER_SHARE.has(key) || /eps/.test(key) ? (() => { const p = parseFigure(c); return p ? perShare(p.value) : null; })()
+    : (() => { const p = parseFigure(c); return p ? { ja: moneyJa(p.value, p.currency || "$"), en: moneyEn(p.value, p.currency || "$") } : null; })();
+  return v ? { ja: `（市場予想 ${v.ja}・${source}）`, en: `(Consensus ${v.en}, ${source})` } : null;
+}
+const joinNotes = (a: TableRow["note"], b: TableRow["note"]): TableRow["note"] => !a ? b : !b ? a : { ja: `${a.ja}${b.ja}`, en: `${a.en} ${b.en}` };
 
 /** The consensus (when attached) belongs to the EPS basis it matched: `consensusKey` is "adjusted-eps" or "eps". `revenueGuidance` is
  * the company's own outlook for this quarter, given in its previous release (earnings-guidance.ts); never estimated. */
@@ -127,14 +158,37 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
   for (const fact of facts) if (!byKey.has(fact.key)) byKey.set(fact.key, fact);
   const results: TableRow[] = [];
   const revenue = byKey.get("revenue"), revenueValue = revenue ? parseFigure(revenue.value) : null;
+  // A year-ago GAAP net income far above the year-ago adjusted one (both printed in the release's reconciliation) means that quarter
+  // carried one-time gains: MRVL Q3 FY26 sold its automotive Ethernet business ($1.90B GAAP against $655M adjusted), so its GAAP EPS
+  // read −66% while the adjusted EPS grew 46% (Dec 2). The GAAP rows then say so; their 前年比 stays as printed.
+  const agoOf = (key: string) => { const f = byKey.get(key); return f?.comparisons?.yearAgo ? parseFigure(f.comparisons.yearAgo) : null; };
+  const gaapAgo = agoOf("net-income"), adjustedAgo = agoOf("adjusted-net-income");
+  const oneOffYearAgo = !!gaapAgo && !!adjustedAgo && adjustedAgo.value > 0 && gaapAgo.value > adjustedAgo.value * 1.5;
   const keys = [...ORDER, ...[...byKey.keys()].filter(key => !ORDER.includes(key) && !key.startsWith("guidance-") && key !== "capex-guidance")];
   for (const key of keys) {
-    if (key === "operating-margin" && !byKey.has(key)) {
-      // derived: operating income ÷ revenue, both the release's own figures
-      const op = byKey.get("operating-income"), opValue = op ? parseFigure(op.value) : null;
+    if (DERIVED_MARGIN[key] && !byKey.has(key)) {
+      // derived: operating income ÷ revenue, both the release's own figures; 前年比 in points from the two year-earlier figures
+      const op = byKey.get(DERIVED_MARGIN[key]), opValue = op ? parseFigure(op.value) : null;
       if (opValue && revenueValue && revenueValue.value > 0 && opValue.currency === revenueValue.currency) {
         const m = opValue.value / revenueValue.value * 100;
-        results.push({ key, label: { ja: "営業利益率", en: "Operating margin" }, actual: { ja: `${m < 0 ? "−" : ""}${Math.abs(m).toFixed(1)}%`, en: `${m < 0 ? "−" : ""}${Math.abs(m).toFixed(1)}%` }, yoy: null, note: null, tone: null });
+        const opAgo = op?.comparisons?.yearAgo ? parseFigure(op.comparisons.yearAgo) : null, revAgo = revenue?.comparisons?.yearAgo ? parseFigure(revenue.comparisons.yearAgo) : null;
+        const before = opAgo && revAgo && revAgo.value > 0 && opAgo.currency === revAgo.currency ? opAgo.value / revAgo.value * 100 : null;
+        const d = before === null ? null : Number(m.toFixed(1)) - Number(before.toFixed(1));
+        const shown = `${m < 0 ? "−" : ""}${Math.abs(m).toFixed(1)}%`;
+        const gaapToo = key === "operating-margin" && byKey.has("adjusted-operating-income");
+        results.push({ key, label: gaapToo ? { ja: `${NAMES[key][0]}（GAAP）`, en: `${NAMES[key][1]} (GAAP)` } : { ja: NAMES[key][0], en: NAMES[key][1] }, actual: { ja: shown, en: shown },
+          yoy: d === null ? null : { ja: `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}pt`, en: `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts` }, note: null, tone: null });
+      }
+      continue;
+    }
+    if (key === "free-cash-flow" && !byKey.has(key)) {
+      // derived when the release prints both (MRVL, Dec 2): operating cash flow − capital expenditures, named so
+      const ocf = byKey.get("operating-cash-flow") ? parseFigure(byKey.get("operating-cash-flow")!.value) : null, capex = byKey.get("capex") ? parseFigure(byKey.get("capex")!.value) : null;
+      const ocfAgo = agoOf("operating-cash-flow"), capexAgo = agoOf("capex");
+      if (ocf && capex && ocf.currency === capex.currency) {
+        const v = ocf.value - capex.value, before = ocfAgo && capexAgo ? ocfAgo.value - capexAgo.value : null;
+        results.push({ key, label: { ja: "フリーCF（営業CF−設備投資）", en: "Free cash flow (OCF − capex)" }, actual: { ja: `${v < 0 ? "−" : ""}${moneyJa(v, ocf.currency || "$")}`, en: `${v < 0 ? "−" : ""}${moneyEn(v, ocf.currency || "$")}` },
+          yoy: before !== null && before > 0 && v >= 0 ? { ja: pct((v - before) / before * 100), en: pct((v - before) / before * 100) } : null, note: null, tone: null });
       }
       continue;
     }
@@ -144,7 +198,9 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
     if (!shown) continue;
     const name = NAMES[key];
     const negative = (shown.parsed?.value ?? 0) < 0 && !PER_SHARE.has(key);
-    const label = name ? (negative && name[2] ? { ja: name[2], en: name[3]! } : { ja: name[0], en: name[1] }) : { ja: fact.ja, en: fact.en };
+    const named = name ? (negative && name[2] ? { ja: name[2], en: name[3]! } : { ja: name[0], en: name[1] }) : { ja: fact.ja, en: fact.en };
+    // GAAP named as such when the card also shows the adjusted figure (owner, Dec 2: MRVL's 「EPS 0.75ドル −66%」 read as the headline EPS)
+    const label = byKey.has(`adjusted-${key}`) ? { ja: `${named.ja}（GAAP）`, en: `${named.en} (GAAP)` } : named;
     let note: TableRow["note"] = null;
     if (consensus && consensusKey === key && shown.parsed) {
       const e = perShare(consensus.estimate);
@@ -154,6 +210,12 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
       const g = guidanceValue("guidance-revenue", revenueGuidance);
       if (g) note = { ja: `（会社予想 ${g.ja}）`, en: `(Guidance ${g.en})` };
     }
+    // the expectation a stored article states (Dec 2), with its publisher; Twelve Data's EPS consensus above wins on its own basis
+    if (!(consensus && consensusKey === key)) note = joinNotes(note, articleConsensus(key, fact));
+    if (!note && SEGMENTS.has(key) && shown.parsed && revenueValue && revenueValue.value > 0 && shown.parsed.currency === revenueValue.currency)
+      note = { ja: `（売上構成比 ${Math.round(shown.parsed.value / revenueValue.value * 100)}%）`, en: `(${Math.round(shown.parsed.value / revenueValue.value * 100)}% of revenue)` };
+    if (!note && oneOffYearAgo && (key === "net-income" || key === "eps"))
+      note = { ja: "（前年同期は一時的な利益を含む。調整後の数字では除外）", en: "(Year-ago quarter included one-time gains, excluded from the adjusted figure)" };
     results.push({ key, label, actual: shown.actual, yoy: yearOnYear(fact, shown.parsed), note, tone: null });
   }
   const guidance: TableRow[] = [];
@@ -165,11 +227,13 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
     const revision = guidanceRevision(fact.value, (fact.comparisons as { priorGuidance?: string } | undefined)?.priorGuidance);
     const note = revision === "up" ? { ja: "従来予想を上方修正", en: "Raised from the previous outlook" } : revision === "down" ? { ja: "従来予想を下方修正", en: "Lowered from the previous outlook" }
       : revision === "same" ? { ja: "従来予想を据え置き", en: "Unchanged from the previous outlook" } : null;
-    guidance.push({ key: fact.key, label: { ja: outlookLabel(fact.ja), en: fact.en.replace(/^Full-year guidance\s+/i, "Full-year ").replace(/^Next-quarter guidance\s+/i, "Next-quarter ").replace(/^Guidance\s+(\w)/i, (_, c: string) => c.toUpperCase()) }, actual, yoy: null, note,
+    const expected = articleConsensus(fact.key, fact);
+    guidance.push({ key: fact.key, label: { ja: outlookLabel(fact.ja), en: fact.en.replace(/^Full-year guidance\s+/i, "Full-year ").replace(/^Next-quarter guidance\s+/i, "Next-quarter ").replace(/^Guidance\s+(\w)/i, (_, c: string) => c.toUpperCase()) }, actual, yoy: null, note: joinNotes(note, expected),
       tone: revision === "down" ? "down" : revision ? "up" : null });
   }
   // next quarter first, then the full year
-  guidance.sort((a, b) => Number(/fy-|通期|Full-year/i.test(a.label.ja + a.key)) - Number(/fy-|通期|Full-year/i.test(b.label.ja + b.key)));
+  guidance.sort((a, b) => Number(/fy-|通期|Full-year/i.test(a.label.ja + a.key)) - Number(/fy-|通期|Full-year/i.test(b.label.ja + b.key))
+    || guidanceRank(a.key) - guidanceRank(b.key));
   return { results, guidance };
 }
 
@@ -181,7 +245,7 @@ export function headline(facts: ResultFact[], lang: "ja" | "en"): string | null 
   const { results } = earningsTable(facts);
   const pick = ["revenue", results.some(r => r.key === "adjusted-eps") ? "adjusted-eps" : "eps", "net-income"];
   const parts = pick.map(key => results.find(r => r.key === key)).filter((r): r is TableRow => !!r)
-    .map(r => `${(HEADLINE_NAMES[r.key] ?? r.label)[lang]} ${r.actual[lang]}${r.yoy ? (lang === "ja" ? `（${r.yoy.ja}）` : ` (${r.yoy.en})`) : ""}`);
+    .map(r => `${(HEADLINE_NAMES[r.key] ?? r.label)[lang].replace(/（GAAP）| \(GAAP\)/, "")} ${r.actual[lang]}${r.yoy ? (lang === "ja" ? `（${r.yoy.ja}）` : ` (${r.yoy.en})`) : ""}`);
   return parts.length ? parts.join(lang === "ja" ? "・" : " · ") : null;
 }
 

@@ -31,6 +31,7 @@ LABELS = {
     'arr': ('ARR', 'ARR'),
     'data-center-revenue': ('データセンター売上高', 'Data Center revenue'),
     'gross-margin': ('粗利益率', 'Gross margin'),
+    'cash-and-investments': ('現金・短期投資', 'Cash and short-term investments'),
 }
 
 # key, pattern, kind ('amount' | 'share' | 'percent'). Groups: value [+ unit], then optional prior (loss flag, value [, unit]).
@@ -48,6 +49,9 @@ SENTENCES = (
                                        r' (?:was|totaled) ' + AMOUNT + PRIOR_AMOUNT), 'amount'),
     ('data-center-revenue', re.compile(r'(?<![A-Za-z])Data Center revenue (?:of|was) ' + AMOUNT + r'(?:, up (\d+)% from a year ago)?'), 'amount'),
     ('gross-margin', re.compile(r'(?<![A-Za-z-])GAAP gross margin (?:was|of) (\d+(?:\.\d+)?)%(?:, compared to (\d+(?:\.\d+)?)%)?'), 'percent'),
+    # "Ending cash and short-term investment balance of $872.6 million" (Credo, Dec 1)
+    ('cash-and-investments', re.compile(r'(?i:ending cash(?:, cash equivalents)? and (?:short-term |marketable )?investments?(?: balance)?) (?:of|was) '
+                                        + AMOUNT + PRIOR_AMOUNT), 'amount'),
 )
 ARR = re.compile(r'(?i:(?:ending )?(?:annual recurring revenue(?: \(ARR\))?|ARR)) (?:grew|increased|rose) (\d+(?:\.\d+)?)%'
                  r' (?:year[- ]over[- ]year )?to ' + AMOUNT)
@@ -62,6 +66,7 @@ OUTLOOK_RANGE = re.compile(r'(?i:(?:total )?revenue) (?:is expected to be |expec
                            + AMOUNT.replace(r'\s?(billion|million)\b', r'\s?(billion|million)?') + r' (?:and|to|-) ' + AMOUNT)
 
 
+MAX_FACTS = 24  # lib/research/market-results.ts accepts the same number
 OUTLOOK_HEADING = re.compile(r'(?:Financial|Business) Outlook\b|\bOutlook(?=[A-Z•:])')
 
 
@@ -189,7 +194,8 @@ NEXT_REVENUE = (
     ('range-one-unit', re.compile(r'•Revenue of \$' + N + r' - \$?' + N + UNIT + r';')),                                              # ANET (Q3 2026)
     ('range', re.compile(r'(?<![A-Za-z])revenue of \$' + N + UNIT + r' to \$' + N + UNIT)),                                        # LITE
     ('range', re.compile(r'•Revenue within a range of \$' + N + UNIT + r' to \$' + N + UNIT)),                                     # ALAB
-    ('range', re.compile(r'•Revenue is expected to be between \$' + N + UNIT + r' and \$' + N + UNIT)),                            # CRDO
+    # CRDO: a bullet in the SEC exhibit and the PDF, none on the IR page (the body the monitor reads, Dec 1)
+    ('range', re.compile(r'(?:•|Outlook )Revenue is expected to be between \$' + N + UNIT + r' and \$' + N + UNIT)),               # CRDO
     ('range-one-unit', re.compile(r'total revenue to be in the range of \$' + N + r'-' + N + UNIT)),                              # META
 )
 NEXT_EPS = (
@@ -197,6 +203,18 @@ NEXT_EPS = (
     ('band', re.compile(r'Non-GAAP diluted EPS is expected to be in a range of \$(\d+\.\d\d) \+/- \$(\d+\.\d\d)')),           # KLAC
     ('band', re.compile(r'Non-GAAP diluted EPS of \$(\d+\.\d\d), plus or minus \$(\d+\.\d\d)')),                              # STX
     ('band', re.compile(r'Non-GAAP diluted EPS \$ (\d+\.\d\d) \+/- \$ (\d+\.\d\d)')),                                        # AMAT
+    ('band', re.compile(r'Non-GAAP diluted net income per share is expected to be \$(\d+\.\d\d) \+/- \$(\d+\.\d\d)')),          # MRVL
+)
+# Dec 2 (owner: 「数字少なすぎ」): the GAAP EPS and the gross margins of the same next-quarter outlook, where the release states them.
+NEXT_GAAP_EPS = (
+    ('band', re.compile(r'(?<![A-Za-z-])GAAP diluted net income per share is expected to be \$(\d+\.\d\d) \+/- \$(\d+\.\d\d)')),  # MRVL
+)
+PCT = r'(\d{1,2}(?:\.\d+)?)%'
+NEXT_MARGIN = (
+    ('guidance-gross-margin', re.compile(r'(?<![A-Za-z-])GAAP gross margin is expected to be (?:between )?' + PCT + r' (?:to|and) ' + PCT),
+     ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),                                                       # MRVL, CRDO
+    ('guidance-adjusted-gross-margin', re.compile(r'(?i:non-GAAP) gross margin is expected to be (?:between )?' + PCT + r' (?:to|and) ' + PCT),
+     ('次四半期見通し 調整後粗利益率', 'Next-quarter guidance Adjusted gross margin')),
 )
 QUARTER_NAMES = ('first', 'second', 'third', 'fourth')
 QUARTER_PHRASE = re.compile(r'(?i)\b(?:(first|second|third|fourth)[- ]quarter (?:of )?(?:fiscal (?:year )?)?(20\d\d)'
@@ -262,6 +280,42 @@ def next_quarter_guidance(text, period):
                 eps.add(f'{flash.per_share(a)} \u00b1 {flash.per_share(b)}')
     if len(eps) == 1:
         out.append(('guidance-adjusted-eps', eps.pop(), None, None, ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS')))
+    out += same_outlook(text, at)
+    return out
+
+
+OPEX_VALUE = r' (?:are|is) expected to be (?:approximately |between )?\$' + N + UNIT + r'(?: (?:and|to) \$' + N + UNIT + r')?'
+NEXT_OPEX = (
+    ('guidance-operating-expenses', re.compile(r'(?<![A-Za-z-])GAAP operating expenses' + OPEX_VALUE),
+     ('次四半期見通し 営業費用', 'Next-quarter guidance Operating expenses')),                                                 # MRVL, CRDO
+    ('guidance-adjusted-operating-expenses', re.compile(r'(?i:non-GAAP) operating expenses' + OPEX_VALUE),
+     ('次四半期見通し 調整後営業費用', 'Next-quarter guidance Adjusted operating expenses')),
+)
+
+
+def same_outlook(text, at):
+    """The GAAP EPS and gross margins stated in the same outlook, right after its revenue (within 900 characters): each only when the
+    release states one value for it there."""
+    out = []
+    gaap = {f'{flash.per_share(Decimal(m[1]))} \u00b1 {flash.per_share(Decimal(m[2]))}'
+            for _kind, pattern in NEXT_GAAP_EPS for m in pattern.finditer(text, at, at + 900)}
+    if len(gaap) == 1:
+        out.append(('guidance-eps', gaap.pop(), None, None, ('次四半期見通し EPS', 'Next-quarter guidance EPS')))
+    for key, pattern, labels in NEXT_OPEX:
+        found = set()
+        for m in pattern.finditer(text, max(0, at - 50), at + 900):
+            g = m.groups()
+            if g[2] is None:
+                found.add(flash.money_millions(millions(g[0], g[1])))
+            elif 0 < millions(g[0], g[1]) < millions(g[2], g[3]):
+                found.add(flash.money_millions(millions(g[0], g[1])) + '-' + flash.money_millions(millions(g[2], g[3])))
+        if len(found) == 1:
+            out.append((key, found.pop(), None, None, labels))
+    for key, pattern, labels in NEXT_MARGIN:
+        found = {(m[1], m[2]) for m in pattern.finditer(text, max(0, at - 50), at + 900) if Decimal(m[1]) < Decimal(m[2])}
+        if len(found) == 1:
+            lo, hi = found.pop()
+            out.append((key, f'{lo}%-{hi}%', None, None, labels))
     return out
 
 
@@ -294,6 +348,6 @@ def supplement(text, parsed):
             else:
                 facts.insert(at, fact)
                 at += 1
-        return {**parsed, 'facts': facts[:16]}
+        return {**parsed, 'facts': facts[:MAX_FACTS]}
     except Exception:  # noqa: BLE001 - the extra figures never take the headline figures down
         return parsed

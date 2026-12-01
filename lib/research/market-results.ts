@@ -2,9 +2,24 @@ import type { ResearchEvent } from './data';
 import providers from './providers.json' with { type: 'json' };
 import { deduplicateResearchEvents } from './deduplicate-events.ts';
 
+/** Facts per result (scripts/research/release_extras.py MAX_FACTS): Dec 2, the full card (GAAP and adjusted, segments, the outlook) of MRVL is 17. */
+const MAX_FACTS = 24;
+const SCALE_OF: Record<string, number> = { T: 1e12, B: 1e9, M: 1e6, K: 1e3, '': 1 };
+const amountOf = (v: string) => { const m = /^(?:\$|€|NT\$|₩)?([-+]?\d+(?:\.\d+)?)([BMKT]?)$/i.exec(v); return m ? Number(m[1]) * SCALE_OF[m[2].toUpperCase()] : null; };
+function plausibleYearAgo(value: string, year: string): boolean {
+  if (value.endsWith('%') || year.endsWith('%')) return value.endsWith('%') && year.endsWith('%');
+  const a = amountOf(value), b = amountOf(year);
+  if (a === null || b === null) return false;
+  if (a === 0 || b === 0) return true;
+  const ratio = Math.abs(a / b);
+  return ratio >= 1 / 20 && ratio <= 20;
+}
 export type ResultComparisons = { forecast?: string; previous?: string; previousRevisedFrom?: string; yearAgo?: string; growth?: string;
   /** An outlook's previous figure for the same period, as the release states it ("Previous FY27 $167.0"): 上方修正/下方修正 (Nov 28). */
-  priorGuidance?: string };
+  priorGuidance?: string;
+  /** The market's expectation for this figure as a stored news article states it (scripts/research/release_consensus.py, Dec 2), and
+   * that article's publisher, always shown with it. Never estimated; empty when no article states one. */
+  consensus?: string; consensusSource?: string };
 export type ResultFact = { key:string; ja:string; en:string; value:string; comparisons?:ResultComparisons };
 export type ResultBrief = {
   id:string; researchId:string; kind:'earnings'|'economic'; ticker:string; period:string;
@@ -37,14 +52,14 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
     if(!/^\d+$/.test(id)||!(post||issuer)||!['earnings','economic'].includes(kind)||!/^([A-Z][A-Z0-9.-]{0,9})$/.test(ticker)
       ||url.search||url.hash||url.username||url.password) throw Error('Invalid result source');
     const date=(name:string)=>{const v=field(name,50);if(!/T.*(Z|[+-]\d\d:\d\d)$/.test(v)||!Number.isFinite(Date.parse(v)))throw Error('Invalid result date');return v;};
-    if(!Array.isArray(r.facts)||r.facts.length>16||(!r.facts.length&&!announced))throw Error('Invalid result facts');
+    if(!Array.isArray(r.facts)||r.facts.length>MAX_FACTS||(!r.facts.length&&!announced))throw Error('Invalid result facts');
     const facts=r.facts.map(f=>{
       if(!f||typeof f!=='object')throw Error('Invalid fact');
       const o=f as Record<string,unknown>;
       for(const k of ['key','ja','en','value'])if(typeof o[k]!=='string'||!(o[k] as string).trim()||(o[k] as string).length>80)throw Error('Invalid fact');
       // Oct 11: U.S. inflation keeps its index, core and basis; ASML (€),
       // TSMC (NT$) and SK hynix (₩) keep the currency they reported in.
-      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|operating-cash-flow|free-cash-flow|arr|data-center-revenue|net-income|operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|capex|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
+      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|data-center-revenue|communications-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|capex|share-repurchases|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
         ||!/^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?(?: ± (?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?|-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?)?$/i.test(o.value as string))throw Error('Invalid fact value');
       const comparisons: ResultComparisons = {};
       // Optional detail is isolated from the already validated actual. It is
@@ -63,7 +78,10 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       if (kind === 'earnings' && researchId.startsWith('ir-flash-') && o.comparisons && typeof o.comparisons === 'object' && !Array.isArray(o.comparisons)) {
         const year = (o.comparisons as Record<string, unknown>).yearAgo;
         if (typeof year === 'string' && year.length <= 80 && /^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?$/i.test(year)
-          && (/[BMKT%]$/i.exec(year)?.[0].toUpperCase() ?? '') === (/[BMKT%]$/i.exec(o.value as string)?.[0].toUpperCase() ?? '')) comparisons.yearAgo = year;
+          // the same kind of figure: both percentages, or two amounts within 20x of each other. The scale letter may differ (Dec 2: MRVL's
+          // net income "$693.1M" against "$1.9013B" a year earlier was dropped here, so its 前年比 read "—"); a year-ago figure 150x the
+          // quarter's ("$-709M" against "$-110B") is still a misread unit and is dropped.
+          && plausibleYearAgo(o.value as string, year)) comparisons.yearAgo = year;
         // A growth rate the release itself states ("ARR grew 25% year-over-year"), kept as printed (Nov 23).
         const growth = (o.comparisons as Record<string, unknown>).growth;
         if (typeof growth === 'string' && /^[+-]\d{1,4}(?:\.\d)?%$/.test(growth)) comparisons.growth = growth;
@@ -71,6 +89,14 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
         const prior = (o.comparisons as Record<string, unknown>).priorGuidance;
         if ((o.key as string).startsWith('guidance-') && typeof prior === 'string' && prior.length <= 40
           && /^(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT]?(?:-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT]?)?$/i.test(prior)) comparisons.priorGuidance = prior;
+      }
+      if (kind === 'earnings' && researchId.startsWith('ir-flash-') && o.comparisons && typeof o.comparisons === 'object' && !Array.isArray(o.comparisons)) {
+        const raw = o.comparisons as Record<string, unknown>;
+        const sameKind = (v: string) => v.endsWith('%') === /%$/.test((o.key as string).startsWith('guidance-') ? String(o.value).split('-').pop()! : String(o.value));
+        if (typeof raw.consensus === 'string' && /^\$?\d+(?:\.\d+)?[BM%]?$/.test(raw.consensus) && sameKind(raw.consensus)
+          && typeof raw.consensusSource === 'string' && /^[^\u0000-\u001f<>]{1,60}$/.test(raw.consensusSource.trim())) {
+          comparisons.consensus = raw.consensus; comparisons.consensusSource = raw.consensusSource.trim();
+        }
       }
       return {key:o.key as string,ja:o.ja as string,en:o.en as string,value:o.value as string,
         ...(Object.keys(comparisons).length ? {comparisons} : {})};

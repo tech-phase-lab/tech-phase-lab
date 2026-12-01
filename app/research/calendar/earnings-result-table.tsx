@@ -41,11 +41,13 @@ const yoyTone = (row: TableRow) => row.yoy && /^[+]|黒字|positive|縮小|narro
  * 「（市場予想 …）」 under the EPS whose basis the consensus matched; no verdict word. An outlook shows 「従来予想を上方修正」 (green) /
  * 「下方修正」 (red) / 「据え置き」 when the previous outlook for the same period is held. `xPost` receives what the copy needs.
  */
-export default function EarningsResultTable({ ticker, releasedAt, facts, brief = null, loaded = [], lang, xPost, children }: {
+export default function EarningsResultTable({ ticker, releasedAt, facts, brief = null, loaded = [], lang, xPost, source, children }: {
   ticker: string; releasedAt: string; facts: ResultFact[]; brief?: ResultBrief | null; loaded?: ResultBrief[]; lang: "ja" | "en";
   xPost?: (copy: { consensus: EpsConsensus | null; consensusKey: string | null; facts: ResultFact[] }) => ReactNode;
   /** Shown between the table and the copy for X: the share price line. */
   children?: ReactNode;
+  /** The release's own link, right under the figures (owner, Dec 2: 「CRDO IRの文字も無駄に下すぎる」), before the copy for X. */
+  source?: ReactNode;
 }) {
   const ja = lang === "ja";
   const { consensus, key } = useConsensus(ticker, releasedAt, facts);
@@ -68,6 +70,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
       </tbody>}
     </table>
     {children}
+    {source && <p className={calendarStyles.sourceLine}>{source}</p>}
     {xPost?.({ consensus, consensusKey: key, facts: outlook.facts })}
   </>;
 }

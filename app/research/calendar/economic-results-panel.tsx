@@ -23,7 +23,7 @@ import { useOwnerAccount } from "../member-display-provider";
 import XPostCopyButton from "./x-post-copy-button";
 import EarningsReaction from "./earnings-reaction";
 import EarningsResultTable from "./earnings-result-table";
-import { headline } from "@/lib/research/earnings-table";
+import { earningsTable, headline } from "@/lib/research/earnings-table";
 import { japaneseMoney } from "@/lib/research/money-ja";
 
 // Scheduled economic releases, for the "next release" line. A day-only date (FOMC) is placed at noon New York time so it keeps its day.
@@ -162,13 +162,15 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
             // one table (項目 / 実績 / 前年比, then 次の見通し), the price move in one line, then the copy for X (owner, Nov 28)
             const brief = briefs.find(b => b.kind === "earnings" && b.ticker === row.ticker && !!b.facts.length && row.sources.some(source => source.url === b.url)) ?? null;
             return <EarningsResultTable ticker={row.ticker} releasedAt={row.releasedAt} facts={row.figures} brief={brief} loaded={briefs} lang={lang}
-              xPost={copy => brief && ownerAccount ? <XPostCopyButton brief={brief} lang={lang} consensus={copy.consensus} consensusKey={copy.consensusKey} facts={copy.facts} /> : null}>
+              xPost={copy => brief && ownerAccount ? <XPostCopyButton brief={brief} lang={lang} consensus={copy.consensus} consensusKey={copy.consensusKey} facts={copy.facts} /> : null}
+              source={links.length ? links : null}>
               <EarningsReaction ticker={row.ticker} releasedAt={row.releasedAt} lang={lang} />
             </EarningsResultTable>;
           })()}
           {row.factsFrom === "post" && <p>{ja ? "数値は速報投稿によるもので、会社資料では未確認です。" : "Figures from a results flash post, not yet checked against the company release."}</p>}
           {!row.figures.length && !!text && <p>{text.length > 500 ? `${text.slice(0, 500).replace(/[^。.!?！？]*$/, "").trim() || text.slice(0, 500)}…` : text}</p>}
-          {links}
+          {/* with figures, the link sits right under the table and the price line (EarningsResultTable) */}
+          {!(row.figures.length && (({ results, guidance }) => results.length + guidance.length)(earningsTable(row.figures))) && links}
         </div>
       </details></li>;
     })} />

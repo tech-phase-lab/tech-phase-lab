@@ -74,7 +74,7 @@
 .revision{display:block;margin-top:1px;font-size:11px;font-weight:600}
 .revision[data-tone="up"]{color:var(--mint)}.revision[data-tone="down"]{color:#ff8a80}
 /* 翌日の株価 in one line under the table: the move larger and coloured on the left, the extended session small on the right. */
-.earningsDetails .reaction{justify-content:space-between;align-items:baseline;margin:10px 0 12px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px}
+.earningsDetails .reaction{justify-content:space-between;align-items:baseline;margin:10px 0 2px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px}
 .earningsDetails .reaction b{font-size:20px;font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}
 .earningsDetails .reaction small{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 
@@ -121,3 +121,8 @@
 .earningsDetails>a+a{margin-left:16px}
 .releaseName{flex:1 1 0;min-width:9em}
 @media(max-width:600px){.releaseName{min-width:7.5em}}
+/* The release's link right under the figures and the price line (owner, Dec 2: 「CRDO IRの文字も無駄に下すぎる」): no tall tap box above it. */
+.earningsDetails .sourceLine{margin:4px 0 2px;display:flex;flex-wrap:wrap;gap:0 16px}
+.earningsDetails .sourceLine a{min-height:28px;margin-top:0}
+/* only the extended-session move (no regular session yet): it starts the line, not pushed to the right edge */
+.earningsDetails .reaction small:first-child{margin-left:0}
