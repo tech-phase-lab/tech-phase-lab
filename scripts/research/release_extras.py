@@ -19,7 +19,7 @@ import issuer_result_flash as flash
 AMOUNT = r'\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?(billion|million)\b'
 PER_SHARE = r'\$(\d+\.\d{2})\b'
 PRIOR_AMOUNT = r'(?:,? compared to (a (?:net )?loss of )?' + AMOUNT + r')?'
-PRIOR_SHARE = r'(?:,? compared to (a (?:net )?loss of )?' + PER_SHARE + r')?'
+PRIOR_SHARE = r'(?:,? compared (?:to|with) (a (?:net )?loss of )?' + PER_SHARE + r')?'
 GAP = r'[^$.;•]{0,120}?'
 NOT_RANGE = r'(?!\s*(?:to|-|\u2013|and)\s*\$)'
 
@@ -43,7 +43,7 @@ SENTENCES = (
                                 + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
     # "record non-GAAP diluted EPS of $9.45" (Dell), "non-GAAP diluted EPS was $1.22" (KLA): the words right before the figure, so an
     # outlook ("non-GAAP diluted EPS guidance of $29.68") never matches
-    ('adjusted-eps', re.compile(r'(?<![A-Za-z-])(?i:non-GAAP diluted EPS) (?:was|of) ' + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
+    ('adjusted-eps', re.compile(r'(?<![A-Za-z-])(?i:non-GAAP (?:fully )?diluted EPS) (?:was|of) ' + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
     ('adjusted-net-income', re.compile(r'(?i:non-GAAP net income)(?: attributable to [A-Za-z .,]{1,40}?)? (?:was|of) ' + AMOUNT
                                        + PRIOR_AMOUNT), 'amount'),
     ('free-cash-flow', re.compile(r'(?i:free cash flow) (?:was|totaled) ' + AMOUNT + PRIOR_AMOUNT), 'amount'),
@@ -334,6 +334,8 @@ TABLE_MARGINS = (
     ('dell', re.compile(r'Percentage of Total Net Revenue: Gross margin ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 2),)),
     # Micron: "Gross margin 47,047 35,056 5,054 47,204 35,199 5,169 Percent of revenue 86.8 % 84.6 % 44.7 % 87.0 % 84.9 % 45.7 %"
     # (GAAP this quarter, last quarter, a year earlier, then the same three non-GAAP)
+    # Arm: "Gross margin (%) 97.1% 97.4% 97.9% 98.2%" (GAAP this quarter, a year earlier, then non-GAAP)
+    ('arm', re.compile(r'Gross margin \(%\) ' + D + r' ?% ' + D + r' ?% ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 2), ('adjusted-gross-margin', 3, 4))),
     ('micron', re.compile(r'Gross margin [\d,]+ [\d,]+ [\d,]+ [\d,]+ [\d,]+ [\d,]+ Percent of revenue ' + D + r' ?% ' + D + r' ?% ' + D + r' ?% '
                           + D + r' ?% ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 3), ('adjusted-gross-margin', 4, 6))),
 )
@@ -471,6 +473,13 @@ def company_outlooks(flat, period):
                  ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')),
                 ('guidance-adjusted-operating-expenses', flash.money_millions(Decimal(m[14])), None, None, ('次四半期見通し 調整後営業費用（約）', 'Next-quarter guidance Adjusted operating expenses (approx.)')),
                 ('guidance-adjusted-eps', f'{flash.per_share(Decimal(m[18]))} ± {flash.per_share(Decimal(m[19]))}', None, None,
+                 ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS'))]
+    m = re.search(r'forward-looking guidance for Q([1-4]) FY (20\d\d): •Total revenues are expected to grow between ' + D + r'% and ' + D + r'% in constant currency and USD\.'
+                  r'.{0,220}?Non-GAAP earnings per share is expected to be between \$(\d+\.\d\d) and \$(\d+\.\d\d) in constant currency and between '
+                  r'\$(\d+\.\d\d) and \$(\d+\.\d\d) in USD', flat)
+    if m and (int(m[1]), int(m[2])) == want:  # Oracle: revenue as growth (constant currency and USD alike), EPS in USD
+        out += [('guidance-revenue-growth', f'{m[3]}%-{m[4]}%', None, None, ('次四半期見通し 売上高の伸び（前年比）', 'Next-quarter guidance Revenue growth')),
+                ('guidance-adjusted-eps', flash.per_share(Decimal(m[7])) + '-' + flash.per_share(Decimal(m[8])), None, None,
                  ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS'))]
     m = re.search(r'ASML expects Q([1-4]) (20\d\d) total net sales between €(\d+(?:\.\d+)?) billion and €(\d+(?:\.\d+)?) billion, and a gross margin '
                   r'(?:around|of approximately|between) (\d+(?:\.\d+)?)%', flat)

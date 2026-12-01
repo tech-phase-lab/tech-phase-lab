@@ -47,7 +47,7 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
     // "announced" line (ir-announce-): the company's own results page exists; no figures, only its official link.
     const hosts=new Set((providers as {ticker:string;allowedHosts:string[]}[]).find(p=>p.ticker===ticker)?.allowedHosts??[]);
     const announced=researchId===`ir-announce-${id}`&&kind==='earnings'&&url.protocol==='https:'&&hosts.has(url.hostname)&&!url.port;
-    const issuer=announced||researchId===`ir-flash-${id}`&&kind==='earnings'&&(
+    const issuer=announced||(researchId===`ir-flash-${id}`||researchId===`ir-monthly-${id}`)&&kind==='earnings'&&(
       // the company's own page (an official host configured for that company), e.g. NVIDIA's newsroom
       (url.protocol==='https:'&&hosts.has(url.hostname)&&!url.port)||
       (url.origin==='https://nebius.com'&&/^\/newsroom\/[a-z0-9-]+$/.test(url.pathname))
@@ -62,7 +62,7 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       for(const k of ['key','ja','en','value'])if(typeof o[k]!=='string'||!(o[k] as string).trim()||(o[k] as string).length>80)throw Error('Invalid fact');
       // Oct 11: U.S. inflation keeps its index, core and basis; ASML (€),
       // TSMC (NT$) and SK hynix (₩) keep the currency they reported in.
-      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|data-center-revenue|communications-revenue|segment-[a-z]{2,20}-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|adr-eps|capex|share-repurchases|dividends|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
+      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|revenue-mom|revenue-ytd|revenue-growth|data-center-revenue|communications-revenue|segment-[a-z]{2,20}-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|adr-eps|capex|share-repurchases|dividends|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
         ||!/^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?(?: ± (?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?|-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?)?$/i.test(o.value as string))throw Error('Invalid fact value');
       const comparisons: ResultComparisons = {};
       // Optional detail is isolated from the already validated actual. It is
@@ -78,7 +78,7 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
         if (!comparisons.previous) delete comparisons.previousRevisedFrom;
       }
       // Issuer-table flashes (ir-flash-) carry the same quarter one year earlier, read from the table's prior-year column.
-      if (kind === 'earnings' && researchId.startsWith('ir-flash-') && o.comparisons && typeof o.comparisons === 'object' && !Array.isArray(o.comparisons)) {
+      if (kind === 'earnings' && /^ir-(?:flash|monthly)-/.test(researchId) && o.comparisons && typeof o.comparisons === 'object' && !Array.isArray(o.comparisons)) {
         const year = (o.comparisons as Record<string, unknown>).yearAgo;
         if (typeof year === 'string' && year.length <= 80 && /^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?$/i.test(year)
           // the same kind of figure: both percentages, or two amounts within 20x of each other. The scale letter may differ (Dec 2: MRVL's

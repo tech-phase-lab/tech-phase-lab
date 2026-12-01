@@ -64,9 +64,10 @@ export function oneResultPerQuarter(...lists: ResultBrief[][]): ResultBrief[] {
     a.brief.facts.length !== b.brief.facts.length ? a.brief.facts.length > b.brief.facts.length : a.monitor && !b.monitor;
   const kept: typeof rows = [];
   for (const row of rows) {
-    if (!row.brief.researchId.startsWith("ir-")) { kept.push(row); continue; }
+    // TSMC's monthly revenue card (ir-monthly-) is its own row, never one of a quarter's results (Dec 2)
+    if (!row.brief.researchId.startsWith("ir-") || row.brief.researchId.startsWith("ir-monthly-")) { kept.push(row); continue; }
     const ticker = row.brief.ticker.trim().toUpperCase(), period = resultPeriodKey(row.brief.period), at = Date.parse(row.brief.publishedAt);
-    const index = kept.findIndex(other => other.brief.researchId.startsWith("ir-") && other.brief.ticker.trim().toUpperCase() === ticker
+    const index = kept.findIndex(other => other.brief.researchId.startsWith("ir-") && !other.brief.researchId.startsWith("ir-monthly-") && other.brief.ticker.trim().toUpperCase() === ticker
       && (resultPeriodKey(other.brief.period) === period || Math.abs(Date.parse(other.brief.publishedAt) - at) <= SAME_RESULT_MS));
     if (index < 0) kept.push(row);
     else if (better(row, kept[index])) kept[index] = row;

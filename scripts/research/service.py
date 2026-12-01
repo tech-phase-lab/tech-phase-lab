@@ -1163,6 +1163,12 @@ class AutomaticMonitor:
             except Exception:
                 print("issuer-result-flash-unavailable", flush=True)
             try:
+                # TSMC's monthly revenue report as its own card, apart from the quarterly results (earnings-card-1202, Dec 2).
+                import monthly_revenue
+                monthly_revenue.run_once(self.db_path)
+            except Exception:
+                print("monthly-revenue-unavailable", flush=True)
+            try:
                 # Still no figures a minute after the release was detected (or no parser for the company): the core figures read from
                 # the SEC filing's results exhibit by the generic table reader, only when its own checks pass (owner, Nov 29).
                 generic_results.run_once(self.db_path)

@@ -17,6 +17,7 @@ import earnings_announce
 import earnings_prior_backfill
 import issuer_result_flash
 import market_results
+import monthly_revenue
 import result_fallback
 
 MAX_DAYS = 95          # at most about one quarter per request (three months and a day on each side)
@@ -65,7 +66,8 @@ def results(db, start, end):
     since, until = start.isoformat(), end.isoformat()
     items = []
     # earnings_prior_backfill: each company's previous quarterly release read from SEC in the background (会社予想 / 上方修正, Nov 28)
-    for read in (issuer_result_flash.public_feed, earnings_announce.public_feed, result_fallback.public_feed, earnings_prior_backfill.public_feed):
+    for read in (issuer_result_flash.public_feed, earnings_announce.public_feed, result_fallback.public_feed, earnings_prior_backfill.public_feed,
+                 monthly_revenue.public_feed):  # TSMC's monthly revenue card (Dec 2)
         try:
             items.extend(read(db, since, until))
         except sqlite3.Error:

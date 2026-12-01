@@ -16,6 +16,8 @@ export type Dot = "up" | "even" | "down";
 export type CardRow = {
   key: string; label: Text; basis: Text | null; actual: Text; consensus: Text | null; yoy: Text | null; yoyTone: "up" | "down" | null;
   dot: Dot | null; share?: string; note?: Text;
+  /** A figure the card must show that the release does not print (owner, Dec 2: 「資料に記載なし」). */
+  absent?: boolean;
 };
 export type Chip = { label: Text; dot: Dot };
 export type EarningsCard = {
@@ -46,7 +48,7 @@ export function money(n: Num, outlook = false): Text {
   const v = Math.abs(n.value), sign = n.value < 0 ? "−" : "", oku = v / 1e8;
   // an outlook keeps the release's own precision: $3.9B -> 39.0億, $1.126B -> 11.26億, $645M -> 6.45億
   const written = oku >= 100 ? 0 : n.unit === "B" ? Math.max(n.decimals - 1, 1) : n.unit === "M" ? n.decimals + 2 : 2;
-  const ja = v >= 1e11 ? `${Math.round(oku).toLocaleString("en-US")}億` : v >= 1e8 ? `${fixed(oku, outlook ? written : oku < 10 && n.decimalsM >= 3 ? 3 : 2)}億`
+  const ja = v >= 1e11 ? `${Math.round(oku).toLocaleString("en-US")}億` : v >= 1e8 ? `${fixed(oku, outlook ? written : oku >= 100 ? 1 : oku < 10 && n.decimalsM >= 3 ? 3 : 2)}億`
     : `${Math.round(v / 1e4).toLocaleString("en-US")}万`;
   const [x, u] = v >= 1e9 ? [v / 1e9, "B"] : v >= 1e6 ? [v / 1e6, "M"] : [v, ""];
   return { ja: `${sign}${ja}${unitJa(n.currency)}`, en: `${sign}${n.currency}${fixed(x, x < 10 ? 2 : 1)}${u}` };
@@ -249,7 +251,16 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
   if (net && gaapAgo && adjAgo && adjAgo.value > 0 && gaapAgo.value > adjAgo.value * 1.5)
     net.note = { ja: "前年同期は一時的な利益があったため大きく減っています", en: "The year-ago quarter included one-time gains" };
 
+  const NOT_IN: Text = { ja: "資料に記載なし", en: "Not in the release" };
+  const absent = (key: string, label: Text): CardRow => ({ key, label, basis: null, actual: NOT_IN, consensus: null, yoy: null, yoyTone: null, dot: null, absent: true });
   const results = drafts.results.map(d => row(d, 0)), outlookRows = drafts.outlook.map(d => row(d, 0));
+  // every figure the card must show is a row: one the release does not print says so, and so does a missing year-ago change
+  for (const [i, metric] of ["eps", "gross-margin", "operating-income", "net-income"].entries()) {
+    const keys = metric === "operating-income" ? ["operating-income", "adjusted-operating-income", "operating-margin", "adjusted-operating-margin"] : [metric, `adjusted-${metric}`];
+    if (!results.some(r => keys.includes(r.key))) results.splice(Math.min(results.length, i + 1), 0, absent(`absent-${metric}`, LABEL[metric]));
+  }
+  for (const r of results) if (!r.absent && !r.yoy && !NO_YOY.has(r.key)) r.yoy = { ja: "記載なし", en: "n/a" };
+  if (!outlookRows.length) outlookRows.push(absent("absent-outlook", { ja: "会社見通し", en: "Company outlook" }));
   const chips: Chip[] = [];
   const chip = (r: CardRow | undefined, ja: string, en: string) => {
     if (!r?.dot) return;
@@ -297,10 +308,11 @@ export function cardCopy(ticker: string, period: Text, card: EarningsCard): stri
   const name = (r: CardRow) => `${r.label.ja}${r.basis ? `（${r.basis.ja}）` : ""}`;
   const est = (r: CardRow) => !r.consensus ? "" : `（予想 ${r.consensus.ja}${r.consensus.ja.endsWith("%") ? "" : "ドル"}）`;
   const line = (r: CardRow, withShare = false) => [`🔹 ${name(r)} ${r.actual.ja}${est(r)}`, card.mode === "consensus" && r.consensus ? mark(r.dot) : "",
-    withShare && r.share ? `構成比${r.share}` : "", r.yoy ? `前年比${r.yoy.ja}` : ""].filter(Boolean).join(" ");
-  const blocks = [`【$${ticker} ${period.ja} 決算速報】`, card.results.map(r => line(r)).join("\n")];
+    withShare && r.share ? `構成比${r.share}` : "", r.yoy && r.yoy.ja !== "記載なし" ? `前年比${r.yoy.ja}` : ""].filter(Boolean).join(" ");
+  const shown = (rows: CardRow[]) => rows.filter(r => !r.absent);
+  const blocks = [`【$${ticker} ${period.ja} 決算速報】`, shown(card.results).map(r => line(r)).join("\n")];
   if (card.segments.length) blocks.push(["事業別の売上", ...card.segments.map(r => line(r, true))].join("\n"));
-  if (card.outlook.length) blocks.push(["次の四半期の見通し", ...card.outlook.map(r => line(r))].join("\n"));
+  if (shown(card.outlook).length) blocks.push(["次の四半期の見通し", ...shown(card.outlook).map(r => line(r))].join("\n"));
   const extra = card.others.filter(r => ["net-income", "eps", "operating-cash-flow", "free-cash-flow"].includes(r.key));
   if (extra.length) blocks.push(["その他", ...extra.map(r => line(r))].join("\n"));
   return blocks.join("\n\n");
@@ -316,3 +328,25 @@ export function periodText(period: string): Text {
 /** §7-4: three or more required figures missing, within 30 minutes of the release: the card waits (「決算資料を読み込んでいます」). */
 export const LOADING_MS = 30 * 60_000;
 export const cardLoading = (card: EarningsCard, publishedAt: string, now = Date.now()) => card.missing.length >= 3 && now - Date.parse(publishedAt) < LOADING_MS;
+
+/** TSMC's monthly revenue card (owner, Dec 2): this month with its change from a year earlier and from last month, and the year to date,
+ * in the report's own currency. A card of its own (researchId ir-monthly-), never a quarter's results. */
+export type MonthlyCard = { period: Text; rows: CardRow[] };
+export function monthlyCard(period: string, facts: ResultFact[]): MonthlyCard | null {
+  const m = /^(20\d\d)-(\d\d)$/.exec(period);
+  const revenue = facts.find(f => f.key === "revenue");
+  if (!m || !revenue) return null;
+  const month = Number(m[2]);
+  const mom = facts.find(f => f.key === "revenue-mom")?.value;
+  const row = (fact: ResultFact | undefined, label: Text, extra?: Text): CardRow | null => {
+    const n = num(fact?.value);
+    if (!fact || !n) return null;
+    const stated = (fact.comparisons as { growth?: string } | undefined)?.growth;
+    const g = stated && /^[+-]\d/.test(stated) ? Number(stated.slice(0, -1)) : null;
+    return { key: fact.key, label, basis: null, actual: money(n), consensus: null, yoy: g === null ? null : pct(g, 1), yoyTone: g === null ? null : g < 0 ? "down" : "up",
+      dot: g === null ? null : Math.abs(g) <= 2 ? "even" : g > 0 ? "up" : "down", ...(extra ? { note: extra } : {}) };
+  };
+  const rows = [row(revenue, { ja: `売上高（${month}月）`, en: "Revenue" }, mom ? { ja: `前月比 ${mom.replace("-", "−")}`, en: `${mom} from last month` } : undefined),
+    row(facts.find(f => f.key === "revenue-ytd"), { ja: `年初来（1〜${month}月）`, en: "Year to date" })].filter((r): r is CardRow => !!r);
+  return { period: { ja: `${m[1]}年${month}月`, en: `${m[1]}-${m[2]}` }, rows };
+}

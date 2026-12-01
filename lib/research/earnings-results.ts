@@ -61,7 +61,9 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   for (const brief of briefs) {
     if (brief.kind !== "earnings") continue;
     rows.push({ id: `flash-${brief.id}`, ticker: brief.ticker, releasedAt: brief.publishedAt, kind: "flash",
-      title: { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
+      title: brief.researchId.startsWith("ir-monthly-")  // TSMC's monthly revenue card (Dec 2)
+        ? { ja: `${displayName(brief.ticker)} 月次売上（${Number(brief.period.slice(0, 4))}年${Number(brief.period.slice(5, 7))}月）`, en: `${displayName(brief.ticker)} monthly revenue (${brief.period})` }
+        : { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
       result: { ja: withName(brief.titleJa, brief.ticker), en: withName(brief.titleEn, brief.ticker) }, sourceUrl: brief.url, sourceName: brief.publisher,
       facts: orderedFacts(brief.facts).map(fact => ({ ja: `${fact.ja} ${fact.value}`, en: `${fact.en} ${fact.value}` })),
       figures: orderedFacts(brief.facts),
@@ -82,7 +84,9 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   rows.sort((a, b) => Date.parse(a.releasedAt) - Date.parse(b.releasedAt));
   const events: EarningsResult[][] = [];
   for (const row of rows) {
-    const group = events.find(rowsOfEvent => rowsOfEvent[0].ticker === row.ticker
+    // TSMC's monthly revenue card stays its own row (Dec 2): never merged with a results release of the same days
+    const monthly = (r: EarningsResult) => r.id.startsWith("flash-") && /月次売上/.test(r.title.ja);
+    const group = events.find(rowsOfEvent => rowsOfEvent[0].ticker === row.ticker && monthly(rowsOfEvent[0]) === monthly(row)
       && Math.abs(Date.parse(row.releasedAt) - Date.parse(rowsOfEvent[0].releasedAt)) <= SAME_EVENT_MS);
     if (group) group.push(row); else events.push([row]);
   }

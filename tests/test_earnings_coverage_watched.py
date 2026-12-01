@@ -28,10 +28,10 @@ REQUIRED = {
     'AMD': dict(gross='53.9%', outlook=True), 'ANET': dict(gross='63.6%', outlook=True), 'AVGO': dict(gross='69.1%', outlook=True),
     'CRDO': dict(gross='64.5%', outlook=True), 'DELL': dict(gross='21.0%', outlook=True), 'MRVL': dict(gross='53.1%', outlook=True),
     'MU': dict(gross='86.8%', outlook=True), 'NVDA': dict(gross=True, outlook=True), 'PLTR': dict(gross='83.4%', outlook=True),
-    'TSM': dict(gross='66.4%', outlook=True), 'SNDK': dict(gross='85.0%', outlook=True), 'ARM': dict(gross=True, outlook=True),
+    'TSM': dict(gross='66.4%', outlook=True), 'SNDK': dict(gross='85.0%', outlook=True), 'ARM': dict(gross='97.1%', outlook=True),
     'AMZN': dict(gross=None, outlook=True), 'VRT': dict(gross=None, outlook=True), 'NBIS': dict(gross=None, outlook=False),
     'CRWV': dict(gross=None, outlook=True), 'GOOGL': dict(gross=None, outlook=False), 'MSFT': dict(gross=True, outlook=False),
-    'ORCL': dict(gross=None, outlook=False),
+    'ORCL': dict(gross=None, outlook=True),
 }
 
 
@@ -76,6 +76,11 @@ class PreviousQuarterOfEveryWatchedCompany(unittest.TestCase):
         arm = card('ARM')
         self.assertEqual([arm[k][1] for k in ('guidance-revenue', 'guidance-adjusted-operating-expenses', 'guidance-adjusted-eps')],
                          ['$1.54B ± $50M', '$825M', '$0.56 ± $0.04'])
+        orcl = card('ORCL')
+        self.assertEqual((orcl['guidance-revenue-growth'][1], orcl['guidance-adjusted-eps'][1]), ('30%-34%', '$1.85-$1.93'))
+        arm2 = card('ARM')
+        self.assertEqual((arm2['gross-margin'][1:3], arm2['adjusted-gross-margin'][1:3], arm2['adjusted-eps'][1:3]),
+                         (('97.1%', '97.4%'), ('97.9%', '98.2%'), ('$0.52', '$0.39')))
         asml = card('ASML')
         self.assertEqual((asml['guidance-revenue'][1], asml['guidance-gross-margin'][1]), ('€14.2B-€15.2B', '57%'))
 
