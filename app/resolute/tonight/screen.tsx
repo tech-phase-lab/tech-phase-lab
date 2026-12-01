@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from 'react';
 import ToolShell from '../tool-shell';
-import {useNotificationClient} from '../review-context';
+import {useNotificationClient,useReview} from '../review-context';
 import {useSavedPlan} from '../features/use-plan';
 import {useRisk} from '../features/use-risk';
 import {useDesktop} from '../use-desktop';
@@ -32,7 +32,7 @@ type Loaded<T>={state:'loading'}|{state:'ready';value:T}|{state:'failed'};
 
 function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:ThermometerSnapshot}){
  const en=locale==='en',t=(ja:string,eng:string)=>en?eng:ja,desktop=useDesktop();
- const {plan}=useSavedPlan(),{feed,status:riskState}=useRisk(),requestSettings=useNotificationClient();
+ const {plan}=useSavedPlan(),{feed,status:riskState}=useRisk(),requestSettings=useNotificationClient(),reviewing=useReview()!==null;
  const [snapshot]=useState(()=>expireThermometerSnapshot(initial,Date.now()));
  const index=tonightIndex(plan),move=tonightMove(snapshot,index);
  const night=snapshot?.asOf||thermometerSession(new Date())||'';
@@ -62,7 +62,8 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const stars=feed?.state==='ready'&&!feed.previous&&feed.articles.some(a=>a.stars!==null)?Math.max(...feed.articles.flatMap(a=>a.stars===null?[]:[a.stars])):null;
  const feedSettled=riskState!=='loading';
  useEffect(()=>{
-  if(!feedSettled||!night)return;
+  // The owner review workspace never records a rough night on the signed-in account (it only shows the fixed questions).
+  if(!feedSettled||!night||reviewing)return;
   const c=new AbortController();
   requestTonight({action:'open',night,stars,direction:move?.direction??null,index,movePct:move?Math.round(move.changePercent*100)/100:null},c.signal)
    .then(raw=>{if(!c.signal.aborted){const v=parseTonightResponse(raw);setAnswer({state:'ready',value:v});}})
@@ -72,7 +73,7 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  },[feedSettled,night]);
  const facts=move?tonightFacts({direction:move.direction,index,movePct:move.changePercent,plan,settings}):null;
  // The fixed three (with the member's own numbers) whenever the AI's questions are not there; while the record is on its way, nothing.
- const questions=answer.state==='ready'&&answer.value.questions?answer.value.questions:answer.state!=='loading'?fixedTonightQuestions(night,facts??tonightFacts({direction:'down',index,movePct:0,plan,settings})):null;
+ const questions=answer.state==='ready'&&answer.value.questions?answer.value.questions:answer.state!=='loading'||reviewing?fixedTonightQuestions(night,facts??tonightFacts({direction:'down',index,movePct:0,plan,settings})):null;
  const record=answer.state==='ready'?answer.value.record:null;
  const lines=useMemo(()=>alertLines(settings,plan),[settings,plan]);
  const next=nearestLine(lines,prices);

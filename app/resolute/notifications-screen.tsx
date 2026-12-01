@@ -167,7 +167,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
     <label className={`${styles.switchRow} ${pc.lined}`}><span className={pc.switchText}><span>{en?"Get the follow-up note":<><span className={styles.phrase}>翌朝のひとことを</span><span className={styles.phrase}>受け取る</span></>}</span><small>{t("オンにするとお知らせと同じ時間に届きます","Turn it on to get a note the day after an alert, at the same time as your alerts.")}</small></span><input type="checkbox" role="switch" checked={draft.morningEnabled} onChange={e=>update({morningEnabled:e.target.checked})}/></label>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届く時間","Delivery time")}<small>{deliveryZone(locale)}</small></h3>{timeButtons}</div>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届け先","Where it goes")}</h3>
-     {touch||!desktop?<div className={pc.thisDevice}><DeviceNotifications lang={locale} scope="resolute" initiallyOpen/><p className={styles.muted}>{mailText}</p></div>
+     {touch||!desktop?<div className={pc.thisDevice}>{reviewPath===undefined?<DeviceNotifications lang={locale} scope="resolute" initiallyOpen/>:null}<p className={styles.muted}>{mailText}</p></div>
       :<div className={pc.destinations}><div className={pc.destination}><b>{t("スマホ通知","Phone notifications")}</b><span>{t("スマホでこの画面を開くと、オンにできます","Open this page on your phone to turn them on")}</span></div>
        <div className={pc.destination}><b>{t("メール","Email")}</b><span>{mailText}</span></div></div>}
     </div>
@@ -211,7 +211,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   // The phone (and any touch screen at PC width) gets this device's own switch here; a PC shows where notices go instead.
   const deliveryPanel=<section className={`${styles.card} ${pc.panel} ${pc.settings} ${pc.grow}`}><h2>{t("届く時間と届け先","When & where alerts arrive")}</h2><p className={styles.muted}>{t("前の夜の終値をもとに、この時間にお知らせします(日本時間)","We check the U.S. closing prices and send alerts at this time (ET).")}</p>{timeButtons}
    <label className={`${styles.switchRow} ${pc.lined}`}><span>{t("終値アラートを受け取る","Receive closing-price alerts")}</span><input type="checkbox" role="switch" checked={draft.alertsEnabled} onChange={e=>update({alertsEnabled:e.target.checked})}/></label>
-   {touch||!desktop?<div className={pc.thisDevice}><DeviceNotifications lang={locale} scope="resolute" initiallyOpen onState={setDeviceState} enableRef={enableDevice}/><p className={styles.muted}>{mailText}</p></div>
+   {touch||!desktop?<div className={pc.thisDevice}>{reviewPath===undefined?<DeviceNotifications lang={locale} scope="resolute" initiallyOpen onState={setDeviceState} enableRef={enableDevice}/>:null}<p className={styles.muted}>{mailText}</p></div>
     :<div className={pc.destinations}><div className={pc.destination}><b>{t("スマホ通知","Phone notifications")}</b><span>{t("スマホでこの画面を開くと、オンにできます","Open this page on your phone to turn them on")}</span></div>
      <div className={pc.destination}><b>{t("メール","Email")}</b><span>{mailText}</span></div></div>}
   </section>;

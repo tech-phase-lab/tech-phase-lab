@@ -61,3 +61,31 @@ test("tax: no −0, and no taxed-account rate under a NISA result; wallpaper and
   assert.match(read("../app/resolute/diagnosis.module.css"), /@media\(max-width:430px\)\{\.mobile:lang\(en\) \.accountChoices\{grid-template-columns:1fr\}\}/);
   assert.match(read("../app/resolute/thermometer/screen.tsx"), /t\("TP半導体40", desktop \? "TP Semiconductor 40" : "TP Semis 40"\)/);
 });
+
+test("Follow-up Note in the English LP FAQ, terms and commerce notice (owner, Dec 1); only the name changed", () => {
+  for (const path of ["../app/resolute/lp/landing-en.tsx", "../content/legal/terms.en.md", "../content/legal/commerce.en.md", "../lib/legal/terms-en.ts", "../lib/legal/commerce-en.ts", "../app/research/notification-page-view.tsx"]) {
+    assert.ok(!/next-morning note|Morning Note|the morning note/.test(read(path)), path);
+  }
+  assert.ok(read("../content/legal/terms.en.md").includes("1. The Follow-up Note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the \"Notification Features\") can be used for one year from the date of purchase."));
+  assert.ok(read("../content/legal/commerce.en.md").includes("The Notification Features (alerts, the Follow-up Note, the Shock Gauge and RIZEL's Take) can be used for one year"));
+});
+
+test("receive and checkout: activate wording (TP-071–074), copy only", () => {
+  const receive = read("../app/resolute/receive/screen.tsx"), checkout = read("../app/resolute/checkout/live-screen.tsx");
+  for (const words of ['"Activate your purchase"', '"Your purchase is linked to your account."', '"Sign in to activate"', '"Create an account to activate"']) assert.ok(receive.includes(words), words);
+  assert.ok(checkout.includes('"Sign in to activate"') && checkout.includes('"Create an account to activate"'));
+  assert.ok(!/Sign in to receive|Create an account and receive|Receive your purchase/.test(receive + checkout));
+});
+
+test("the owner review workspace opens in production for owner accounts and writes nothing to the account", () => {
+  assert.match(read("../lib/resolute/review-policy.ts"), /export function canReviewResolute\(userId: string \| null \| undefined\) \{\n return isOwnerAccount\(userId\);\n\}/);
+  assert.match(read("../app/api/resolute/review-access/route.ts"), /const allowed = canReviewResolute\(userId\);/);
+  // The recovery check (a destructive acceptance run) stays preview-only on its own.
+  assert.match(read("../app/resolute/recovery-check/page.tsx"), /if \(process\.env\.VERCEL_ENV !== 'preview' \|\| !membershipConfigured\(\)\) notFound\(\);/);
+  assert.match(read("../lib/resolute/recovery-check.ts"), /if \(env\.VERCEL_ENV !== 'preview' \|\|/);
+  // In the workspace: no rough-night record, no morning answer and no push registration on the signed-in account.
+  assert.match(read("../app/resolute/tonight/screen.tsx"), /if\(!feedSettled\|\|!night\|\|reviewing\)return;/);
+  const alerts = read("../app/resolute/notifications-screen.tsx");
+  assert.equal((alerts.match(/\{reviewPath===undefined\?<DeviceNotifications /g) || []).length, 2);
+  assert.match(alerts, /if\(mode!=="morning"\|\|!pick\|\|reviewPath!==undefined\)return;void requestTonight/);
+});
