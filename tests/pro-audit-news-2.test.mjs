@@ -16,8 +16,8 @@ test("the home band, the home news list and the 速報 dot re-read a FREE answer
   assert.match(hook, /if \(!needsFullReread\(full, settled, served\.access, rereads\.current\)\) return;/);
   const pulse = read("app/research/research-pulse.tsx");
   assert.match(pulse, /const noteWireAccess = useFullReread\(\(\) => setWireKick\(value => value \+ 1\)\);/);
-  assert.match(pulse, /apply\(parseCompanyWire\(started\.data\)\.items, started\.access \?\? null\)/);
-  assert.match(pulse, /apply\(parseCompanyWire\(await response\.json\(\)\)\.items, servedAccess\(response\.headers\)\)/);
+  assert.match(pulse, /apply\(parseTopicWire\(started\.data\), started\.access \?\? null\)/);
+  assert.match(pulse, /apply\(parseTopicWire\(await response\.json\(\)\), servedAccess\(response\.headers\)\)/);
   assert.match(pulse, /if \(!kicked && performance\.now\(\) - round\.startedAt < WIRE_REPEAT_MS\) return;/);
   const list = read("app/research/news/general-news-panel.tsx");
   assert.match(list, /const noteAccess = useFullReread\(\(\) => wakeNews\.current\?\.\(\)\);/);
