@@ -8,7 +8,7 @@ import { NEWS_MAX_AGE_MS, clockTime, officialTime } from "./news-time.ts";
 import type { CompanyWireItem } from "./company-wire.ts";
 import { tickerLabel, wireStories } from "./wire-stories.ts";
 import { officialPulseHeadlines, marketPulseHeadlines, generalPulseHeadlines } from "./news-pulse-headline.ts";
-import { stockNewsWire } from "./home-stock-news.ts";
+import { homeStockWire } from "./home-stock-news.ts";
 
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 
@@ -71,7 +71,8 @@ export function homePulseItems(feed: GeneralNewsFeed | undefined, lang: Language
   shows: (items: ReturnType<typeof newsPulseItems>) => boolean = items => items.length > 0) {
   // Owner, Nov 15: the home band carries the Stock News API stories only, never the Tech Alerts (ハイテク速報) items, not even as a fallback.
   void feed; void shows;
-  return newsPulseItems(undefined, lang, now, stockNewsWire(wire), limit);
+  // Owner, Dec 1 (option 2): without 注目トピック's exclusions and other companies' press releases (homeStockNoise).
+  return newsPulseItems(undefined, lang, now, homeStockWire(wire), limit);
 }
 
 /** The instant the strip shows for an item (a date-only release seen the same

@@ -81,7 +81,7 @@ test("the top band is pinned to the Stock News API rows: every topic, newest fir
     ORCL: [story("o1", "Oracle signs a cloud deal with OpenAI", "オラクル、OpenAIとクラウド契約", 20, "オラクルがクラウド契約")],
   } }).items;
   const band = homePulseItems(feed, "ja", now, items, 400);
-  assert.deepEqual(band.map(item => item.id), ["wire-tv", "wire-n1", "wire-o1", "wire-ust"], "every Stock News API story, newest first; no Yahoo or Google News row, no Tech Alerts item");
+  assert.deepEqual(band.map(item => item.id), ["wire-n1", "wire-o1", "wire-ust"], "the Stock News API stories, newest first (the Bloomberg TV clip excluded, Dec 1); no Yahoo or Google News row, no Tech Alerts item");
   assert.ok(band.every((item, index) => index === 0 || Date.parse(band[index - 1].at) >= Date.parse(item.at)));
   // No delay and no count limit of the band's own: a one-minute-old Stock News story is first at once, and more than five are kept.
   const heads = [["AAPL", "Apple opens a factory in Texas", "アップル、テキサスに工場"], ["MSFT", "Microsoft raises its cloud prices", "マイクロソフト、クラウド値上げ"],
@@ -95,6 +95,47 @@ test("the top band is pinned to the Stock News API rows: every topic, newest fir
   for (const path of ["../lib/research/news-pulse-items.ts", "../lib/research/home-stock-news.ts", "../app/research/research-pulse.tsx"]) {
     assert.doesNotMatch(read(path), /FREE_FLASH_DELAY_MS|FREE_FLASH_LIMIT|freeTechSelection|projectFree/, `${path} applies no FREE delay or limit`);
   }
-  assert.match(read("../lib/research/news-pulse-items.ts"), /return newsPulseItems\(undefined, lang, now, stockNewsWire\(wire\), limit\)/);
+  assert.match(read("../lib/research/news-pulse-items.ts"), /return newsPulseItems\(undefined, lang, now, homeStockWire\(wire\), limit\)/);
   assert.match(read("../app/research/research-pulse.tsx"), /homePulseItems\(feed, lang, now, wire, PULSE_POOL/);
+});
+
+// Owner, Dec 1 (option 2, 「ホーム上部のニュースいらん記事ばっかり」): the band and the home list leave out 注目トピック's exclusions (TV shows
+// and the like) and press-release wire items, except releases about the tracked companies; everything else stays, newest first.
+test("the home band and list leave out TV clips and other companies' press releases; tracked companies' releases stay (Dec 1 feed)", async () => {
+  const { homeStockNoise, homeStockWire, HOME_RELEASE_TICKERS } = await import("../lib/research/home-stock-news.ts");
+  const { bandItems } = await import("../lib/research/news-band.ts");
+  const story = (id, titleEn, titleJa, minutes, shortJa, publisher) => ({ ...row(id, titleEn, titleJa, "stocknews", minutes, shortJa), publisher });
+  const items = parseCompanyWire({ ok: true, items: {
+    TW: [story("tw", "Tradeweb Expands Local Currency Cash Coverage with Indian Government Bonds", "トレードウェブ、インド政府債券で地元通貨キャッシュ取扱範囲を拡大", 2, "トレードウェブがインド債券取扱拡大", "Business Wire")],
+    IQMX: [story("iqm", "IQM to Deploy Türkiye's Largest Quantum Computer as the Country Builds Its Quantum Capabilities", "IQMがトルコ最大の量子コンピュータを展開、同国の量子技術構築を支援", 2, "IQMトルコ最大量子PC展開", "Business Wire")],
+    MKT: [story("dangote", "Dangote Refinery's Record IPO Offers Blueprint for African Listings", "ダンゴテ精製所の過去最高IPOがアフリカ上場の指針に", 1, "ダンゴテ精製所の記録的IPO", "Bloomberg Markets and Finance"),
+      story("huang", "Huang to Answer Questions on Ties to Alleged Spy, Trump", "フアン氏、疑惑のスパイおよびトランプとの関係について質問に回答予定", 3, "フアン氏、疑惑のスパイとの関係質問", "Bloomberg Markets and Finance"),
+      story("ust", "Treasury Yields Rise as Wall Street Optimism, Fed Hike Bets Grow", "ウォール街の楽観と連銀の利上げ期待で米国債利回り上昇", 8, "米国債利回りが連銀利上げ期待で上昇", "WSJ")],
+    NVDA: [story("nvda", "NVIDIA Announces New Blackwell Systems for Sovereign AI", "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", 4, "エヌビディアが新Blackwell発表", "Business Wire")],
+    CRWD: [story("crwd", "CrowdStrike Brings High-Performance AI Inference to Falcon", "クラウドストライク、FalconにAI推論", 5, "クラウドストライクFalconにAI推論導入", "Business Wire")],
+    ANT: [story("ant", "OpenAI and Anthropic Pay a High Price for Curbing AI", "OpenAIとAnthropic、AI抑制に高い代償", 6, "OpenAIとAnthropicがAI抑制に代償", "Reuters")],
+  } }).items;
+  assert.equal(homeStockNoise("Tradeweb Expands Local Currency Cash Coverage with Indian Government Bonds", "Business Wire", ["TW"]), "press-release");
+  assert.equal(homeStockNoise("IQM to Deploy Türkiye's Largest Quantum Computer", "Business Wire", ["IQMX"]), "press-release");
+  assert.equal(homeStockNoise("Dangote Refinery's Record IPO Offers Blueprint for African Listings", "Bloomberg Markets and Finance", ["MKT"]), "talk");
+  assert.equal(homeStockNoise("Huang to Answer Questions on Ties to Alleged Spy, Trump", "Bloomberg Markets and Finance", ["MKT"]), "talk");
+  assert.equal(homeStockNoise("NVIDIA Announces New Blackwell Systems for Sovereign AI", "Business Wire", ["NVDA"]), null, "a tracked company's release stays");
+  for (const publisher of ["PR Newswire", "PRNewsWire", "GlobeNewswire", "GlobeNewsWire", "Accesswire", "ACCESS Newswire"]) {
+    assert.equal(homeStockNoise("Acme Corp Announces Partnership", publisher, ["ACME"]), publisher.match(/access/i) ? "small-wire" : "press-release", publisher);
+  }
+  // The 22 watched, the 28 tracked and the megatech names keep their releases.
+  for (const ticker of ["NVDA", "MSFT", "AAPL", "GOOGL", "GOOG", "AMZN", "META", "TSLA", "AVGO", "CRWD", "ORCL", "MU", "TSM"]) assert.ok(HOME_RELEASE_TICKERS.has(ticker), ticker);
+  assert.equal(HOME_RELEASE_TICKERS.has("TW") || HOME_RELEASE_TICKERS.has("IQMX"), false);
+  // A release filed under a tracked company and a small one stays.
+  assert.equal(homeStockNoise("Cerebras and NVIDIA Collaborate", "GlobeNewsWire", ["CBRS", "NVDA"]), null);
+  const expected = ["wire-nvda", "wire-crwd", "wire-ant", "wire-ust"];
+  assert.deepEqual(homePulseItems(feed, "ja", now, items, 400).map(item => item.id), expected, "band: newest first, the four excluded");
+  assert.deepEqual(bandItems(homePulseItems(feed, "ja", now, items, 400), true, 5).map(item => item.band),
+    ["エヌビディアが新Blackwell発表", "クラウドストライクFalconにAI推論導入", "OpenAIとAnthropicがAI抑制に代償", "米国債利回りが連銀利上げ期待で上昇"]);
+  assert.deepEqual(homeStockStories(items, "ja").map(story => `wire-${story.id}`), expected, "the home list leaves out the same items");
+  assert.equal(homeStockWire(items), homeStockWire(items), "the same feed gives the same object");
+  // 注目トピック itself is not changed by this: TW and IQMX are still its cards.
+  const { topicCards } = await import("../lib/research/topics.ts");
+  const topics = topicCards(feed, items, "ja").map(card => card.id);
+  assert.ok(topics.includes("wire-tw") && topics.includes("wire-iqm"));
 });
