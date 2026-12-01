@@ -145,8 +145,17 @@ export const SUMMARY_CAUSE_INSTRUCTIONS=''
  +'ja and en name that cause in a few words as the text states it (Japanese at most 20 characters, English at most 6 words, e.g. システム障害 / system outage, '
  +'輸出規制の強化 / tighter export controls), with no numbers and no evaluation; empty strings when unclear. ';
 export const SUMMARY_INSTRUCTIONS=SUMMARY_BASE_INSTRUCTIONS+SUMMARY_CAUSE_INSTRUCTIONS+'No markdown.';
-/** The Shock Gauge candidates' summary (owner pick): the same rules without the cause, which the candidates never carry (Nov 28: fewer tokens). */
-export const SUMMARY_INSTRUCTIONS_NO_CAUSE=SUMMARY_BASE_INSTRUCTIONS+'No markdown.';
+/** The owner pick's candidates are ranked by importance, not by a downside (owner, Nov 27), so the downside-only publishable rule above
+ * withheld most of them (Dec 1: 16 of 20, every one 'not-publishable', from the provider's 1–3 sentence teasers). For the candidates the
+ * later sentence wins: any concrete reported fact qualifies, in either direction; still facts only, never an invented one. */
+export const CANDIDATE_PUBLISHABLE_RULE='For this list (the owner\'s daily pick, ranked by importance) the publishable rule is wider and replaces the one above: '
+ +'publishable is true when the text states at least one concrete fact about what happened (an announcement, a decision, guidance, results, economic data, a deal, '
+ +'regulation, an index addition or removal, an executive change, or a stated price move with its stated reason), about companies, the stock market, the economy or policy, in either direction. '
+ +'A teaser of one or two sentences is enough: write one or two sentences from it and leave out what it does not give. '
+ +'publishable is false only for opinion, ranking or promotional pieces, a futures move, a movers list, and text that does not say what happened. ';
+/** The Shock Gauge candidates' summary (owner pick): the same rules without the cause, which the candidates never carry (Nov 28: fewer
+ * tokens), and the candidates' wider publishable rule. */
+export const SUMMARY_INSTRUCTIONS_NO_CAUSE=SUMMARY_BASE_INSTRUCTIONS+CANDIDATE_PUBLISHABLE_RULE+'No markdown.';
 const stripQuestion=(text,question)=>{let t=text.trim();for(const q of [question,question.replace('？','?')])if(t.endsWith(q))t=t.slice(0,-q.length).trim();return t;};
 /** Every summary ends with the exact closing question (added here, so the model cannot alter it). */
 export function withClosingQuestion(copy,locale){const body=stripQuestion(copy.content,SUMMARY_QUESTION[locale]);return {...copy,content:body+'\n'+SUMMARY_QUESTION[locale]};}

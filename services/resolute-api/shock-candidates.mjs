@@ -14,6 +14,7 @@ import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {RISK_POLICY} from '../../lib/resolute/risk-policy.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
+import {notNewsKind,isConcreteEvent,NOT_NEWS_KINDS} from '../../lib/resolute/shock-news-kind.ts';
 import {parseCandidate,parsePicks,autoPicks,parseAdded,rizelIssues,rizelVarietyIssues,normalizeNote,numbersNote,UNJUDGED,storyTerms} from '../../lib/resolute/shock-picks.ts';
 export {rizelIssues};
 
@@ -50,13 +51,15 @@ export const INTAKE_MAX={market:24,company:24};
  * INTAKE_MAX per group go to the AI, the most likely to matter first. */
 export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
  const intake=inspectCandidateFeed(feed,now,{wide:true});
- const d={...intake.diagnostics,outsideEdition:0,duplicateHeadline:0,barePriceMove:0,recap:0,earlierSession:0,percentMismatch:0,sameEvent:0,groups:{market:0,company:0}};
+ const d={...intake.diagnostics,outsideEdition:0,notNews:Object.fromEntries(NOT_NEWS_KINDS.map(k=>[k,0])),duplicateHeadline:0,barePriceMove:0,recap:0,earlierSession:0,percentMismatch:0,sameEvent:0,groups:{market:0,company:0}};
  const seen=new Set(),kept=[];
  const pr=c=>priorityRank(c.title)??99;
- const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||candidateScore(b)-candidateScore(a)||(b.body.length>=400)-(a.body.length>=400)||b.publishedAt.localeCompare(a.publishedAt));
+ const ordered=[...intake.candidates].sort((a,b)=>pr(a)-pr(b)||isConcreteEvent(b.title)-isConcreteEvent(a.title)||candidateScore(b)-candidateScore(a)||(b.body.length>=400)-(a.body.length>=400)||b.publishedAt.localeCompare(a.publishedAt));
  for(const c of ordered){
   if(!inEdition(c.publishedAt,edition)){d.outsideEdition++;continue;}
   if(seen.has(c.fingerprint)){d.duplicateHeadline++;continue;}seen.add(c.fingerprint);
+  // Not news (owner, Dec 1): futures moves, opinion pieces and chatter never; a price-only recap unless it is a must-capture topic.
+  const kind=notNewsKind(c.title,c.publisher);if(kind&&(kind!=='price-only'||pr(c)===99)){d.notNews[kind]++;continue;}
   if(groupOf(c.title)==='company'&&isBarePriceMove(c.title)&&pr(c)===99){d.barePriceMove++;continue;}
   if(isRecapHeadline(c.title)){d.recap++;continue;}
   // About an earlier session by weekday or date (「米国株は水曜日に下落しました」 in Saturday's edition): not this edition's news.
@@ -93,7 +96,8 @@ export const RANK_INSTRUCTIONS='You rank the day\'s news for a Japanese investor
  +'reasonJa: one short plain Japanese sentence (at most 50 characters), '
  +'reasonEn: the same in English (at most 20 words), saying what the news is and why it matters, with no prediction, no advice, no evaluation of future impact, '
  +'and no number that is not in the input. Prefer a story with enough text (textChars about 400 or more) over a thinner one about the same news. '
- +'A story with a "priority" list is about a must-capture topic (a crash, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil): always include it and rank it above the others of its list. No markdown.';
+ +'Prefer concrete events (an announcement, guidance, results, a deal, regulation, an index addition or removal) over market commentary, and never pick a futures move, an opinion piece or a price-only recap. '
+ +'A story with a "priority" list is about a must-capture topic (a crash, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil, an index addition or removal): always include it and rank it above the others of its list. No markdown.';
 const rankItem={type:'object',additionalProperties:false,required:['key','stars','reasonJa','reasonEn'],properties:{key:{type:'string'},stars:{type:'integer'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
 export const RANK_SCHEMA={type:'object',additionalProperties:false,required:['market','company'],properties:{market:{type:'array',maxItems:10,items:rankItem},company:{type:'array',maxItems:10,items:rankItem}}};
 /** The ranking input: every story with its rubric type and ★ range. The text excerpt shrinks (600 → 120 characters) until the input
