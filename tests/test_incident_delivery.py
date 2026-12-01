@@ -75,7 +75,7 @@ class OwnerPushTests(unittest.TestCase):
 
     def claim(self, severity="critical", transition="opened", minutes_ago=1):
         at = (self.NOW - timedelta(minutes=minutes_ago)).isoformat()
-        return {"key": "discovery:all-sources", "transition": transition, "severity": severity,
+        return {"key": "discovery:all-sources", "transition": transition, "severity": severity, "category": "official-discovery",
                 "errorCode": "discovery-all-sources-failing", "occurredAt": at}
 
     def test_web_push_mode_needs_web_push_and_an_explicit_cutover(self):
@@ -196,6 +196,36 @@ class OwnerPushTests(unittest.TestCase):
         # Resolutions and warnings are never held (the service pairs a resolution with its pushed opening).
         self.assertEqual(delivery.hold_decision({**at_start, "transition": "resolved"}, start, self.NOW)[0], "send")
         self.assertEqual(delivery.hold_decision({**at_start, "severity": "warning"}, start, self.NOW)[0], "send")
+
+    def test_dec_2_only_what_members_see_and_needs_action_reaches_the_phone(self):
+        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
+        push = [("monitor", "monitor-stale"), ("monitor", "worker-thread-dead"), ("monitor", "incident-watch-failed"),
+                ("official-discovery", "discovery-all-sources-failing"), ("publication", "headline-translation-overdue"),
+                ("publication", "official-research-overdue"), ("deep-analysis", "deep-analysis-overdue:NBIS:x"),
+                ("earnings-figures", "figures-missing:MU:no-parser"), ("company-wire", "company-wire-translation-failing:idle"),
+                ("stock-news", "stock-news-intake-stale"), ("cron-check", "cron-check-failed:pro-compare:figures-1"),
+                ("earnings-patrol", "eps-mismatch"), ("web-push", "web-push-stalled"),
+                ("translation", "translation-failure-rate:headline:30")]
+        report = [("backup", "backup-failed"), ("backup", "backup-overdue"), ("monitor", "worker-thread-failing"),
+                  ("translation", "translation-failure-rate:pulse:61"), ("translation", "translation-failure-rate:preview:40"),
+                  ("official-source", "http-503"), ("llm-cost", "daily-limit")]
+        for category, code in push:
+            self.assertTrue(delivery.urgent({"category": category, "errorCode": code}), code)
+        for category, code in report:
+            self.assertFalse(delivery.urgent({"category": category, "errorCode": code}), code)
+            sent = []
+            claim = {**self.claim(), "category": category, "errorCode": code}
+            self.assertEqual(delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW), 0)
+            self.assertEqual(sent, [])
+
+    def test_dec_2_the_morning_report_counts_by_kind_in_japanese(self):
+        rows = [("backup", "database", "backup-overdue", None), ("backup", "database", "backup-overdue", None),
+                ("official-source", "SNDK", "http-503", None), ("translation", "pulse", "translation-failure-rate:pulse:61", None)]
+        message = delivery.digest_message(rows)
+        self.assertEqual(message["title"], "📋 朝の点検: 通知しなかった監視メモ 4件")
+        self.assertTrue(message["body"].startswith("監視データのバックアップの遅れ 2件、"))
+        self.assertIn("公式発表の取得（http-503） 1件", message["body"])
+        self.assertIsNone(delivery.digest_message([]))
 
     def test_the_log_line_carries_only_fixed_codes(self):
         line = json.loads(delivery.log_line({**self.claim(), "errorCode": "monitor-stale"}, "held"))

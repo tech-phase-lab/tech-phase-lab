@@ -474,3 +474,16 @@ class RefusalReasonTests(unittest.TestCase):
         self.assertEqual(push.MEMBERSHIP_STATE['result'], 'access-over')
         self.assertNotIn('user_x', out.getvalue())
         self.assertEqual(push.MEMBERSHIP_STATE['environment'], 'preview')   # the health field that shows a preview deployment answers
+
+
+class MemberResultTextTests(unittest.TestCase):
+    def test_dec_2_a_members_notice_leaves_out_how_many_outlets_reported_the_figure(self):
+        """Owner, Dec 2: 「製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）」: the count is how the figure is checked."""
+        event = {'id': 'ism-2026-12', 'releasedAt': '2026-12-01T15:00:00Z',
+                 'resultJa': '製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）',
+                 'resultEn': 'Manufacturing PMI 55.4 (50 divides expansion from contraction) (the same figure from 1 outlets)'}
+        [item] = push.economic_items([], [event])
+        self.assertEqual(item['ja'], '製造業景況指数 55.4（50が拡大と縮小の境目）')
+        self.assertEqual(item['en'], 'Manufacturing PMI 55.4 (50 divides expansion from contraction)')
+        self.assertEqual(push.member_result('当選確実：A候補（3社が当確を報道）'), '当選確実：A候補')
+        self.assertEqual(push.member_result('前月比+0.3%（予想+0.2%）'), '前月比+0.3%（予想+0.2%）')
