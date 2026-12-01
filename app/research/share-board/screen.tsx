@@ -217,7 +217,7 @@ function HeatSquare({ ticker, cell, rect }: { ticker: string; cell: HeatCell | u
   const w = rect.w - CELL_GAP * 2, h = rect.h - CELL_GAP * 2;
   const change = cell?.percentChange ?? null;
   const text = heatChangeText(change);
-  const layout = heatLayout(w, h, ticker, text.length);
+  const layout = heatLayout(w, h, ticker, text);
   return <div className={`${styles.square} ${styles[layout.mode]}`} data-ticker={ticker} data-layout={layout.mode}
     style={{ left: rect.x + CELL_GAP, top: rect.y + CELL_GAP, width: w, height: h, padding: layout.pad, background: heatColor(change) }}>
     {(layout.mode === "stack" || layout.mode === "row") && <Logo ticker={ticker} size={layout.logo} />}

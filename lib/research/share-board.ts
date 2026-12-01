@@ -183,65 +183,95 @@ export const HEAT_LEGEND = `linear-gradient(90deg,${heatColor(-HEAT_FULL)},${hea
  * letters in the disc. */
 export const heatLogo = (ticker: string): { src: string } | { letters: string } => STOCK_LOGOS.has(ticker) ? { src: `/logos/${encodeURIComponent(ticker)}.png` } : { letters: ticker.slice(0, 2) };
 
-/** How a square is filled, from its size in card pixels (owner packs share-board-1201 §4 and share-board-3-1201 §4):
- * - "stack": logo above the ticker and change, all larger in a larger square; "row": a wide, low square, logo left, ticker and change right;
- * - "text": no room for a logo, ticker and change only;
- * - "ticker": a square whose short side is under HEAT_TICKER_ONLY px, the ticker only (a change there could not be read);
- * - "none": not even the ticker fits at HEAT_MIN_FONT: colour only.
- * Text is never smaller than HEAT_MIN_FONT, never spaced out to fit (letter-spacing 0): only its size changes. HEAT_MIN_FONT is 10.3px on a
- * 360-wide phone (the card is drawn there at 344 / 368 of its size) and about 32px in the saved 1080px image (≥ 28px). CHAR_EM / FIG_EM:
- * the widest em share of a bold capital / a tabular figure, with margin. */
-export type HeatLayout = { mode: "stack" | "row" | "text" | "ticker" | "none"; logo: number; ticker: number; change: number; pad: number };
-export const HEAT_MIN_FONT = 11, HEAT_TICKER_ONLY = 44;
-const CHAR_EM = 0.72, FIG_EM = 0.66, CHANGE_SHARE = 0.62;
-export function heatLayout(w: number, h: number, ticker: string, changeChars = 6): HeatLayout {
-  const pad = Math.max(2, Math.min(6, Math.min(w, h) * 0.08));
-  return { ...fitSquare(w - pad * 2, h - pad * 2, ticker, changeChars, Math.min(w, h)), pad };
+/** How a square is filled, from its size in card pixels (owner pack share-board-4-1201, replacing -3-1201 §4). The change is kept before the
+ * ticker's size: every square shows both while they fit at HEAT_MIN_FONT, adjusted in this order —
+ * 1. "stack" / "row": with the logo (above, or left in a wide square) while the text is still at least HEAT_LOGO_FONT;
+ * 2. "text": the logo left out, ticker over change, both made smaller together (the change stays CHANGE_SHARE of the ticker);
+ * 3. "line": a wide, low square puts them side by side on one line (「MRVL +2.4%」);
+ * 4. "text" again covers a tall, narrow square: the change under the ticker.
+ * Only when not even HEAT_MIN_FONT fits both is the change left out ("ticker"); "none" (colour only) when the ticker alone cannot fit.
+ * Never spaced out to fit (letter-spacing 0): only the size changes. HEAT_MIN_FONT is 8px on a 360-wide phone (the card is drawn there at
+ * 344 / 368 of its size) and 25px in the saved 1080px image (≥ 22px); the text keeps HEAT_PAD (≥ 4px on screen) from the square's edges.
+ * Widths come from Geist's own advances (measured at 100px: weight 800 capitals for the ticker, weight 700 tabular figures and signs for the
+ * change), with WIDTH_MARGIN on top. */
+export type HeatLayout = { mode: "stack" | "row" | "text" | "line" | "ticker" | "none"; logo: number; ticker: number; change: number; pad: number };
+export const HEAT_MIN_FONT = 8.6, HEAT_PAD = 4.3, HEAT_LOGO_FONT = 11;
+const CHANGE_SHARE = 0.8, LOGO_CHANGE_SHARE = 0.62, WIDTH_MARGIN = 1.05;
+/** Line height of the small layouts (CSS .text / .line) and the space between ticker and change on one line, in em of the ticker. */
+export const SMALL_LINE = 1.05, LINE_GAP = 0.4;
+const TICKER_EM: Record<string, number> = { A: 0.75, B: 0.71, C: 0.745, D: 0.723, E: 0.628, F: 0.609, G: 0.751, H: 0.724, I: 0.31, J: 0.637, K: 0.705, L: 0.592,
+  M: 0.927, N: 0.753, O: 0.788, P: 0.679, Q: 0.781, R: 0.706, S: 0.695, T: 0.615, U: 0.708, V: 0.751, W: 1.038, X: 0.715, Y: 0.65, Z: 0.61, ".": 0.248 };
+const CHANGE_EM: Record<string, number> = { ".": 0.236, "+": 0.57, "−": 0.544, "-": 0.544, "%": 0.825 };
+/** A ticker's width in em (weight 800); an unknown character counts as a wide capital. */
+export const tickerEm = (ticker: string) => [...ticker].reduce((sum, ch) => sum + (TICKER_EM[ch] ?? (/\d/.test(ch) ? 0.648 : 0.8)), 0) * WIDTH_MARGIN;
+/** A change text's width in em (weight 700, tabular figures); a number stands for that many figures. */
+export const changeEm = (change: string | number) => (typeof change === "number" ? change * 0.636 : [...change].reduce((sum, ch) => sum + (CHANGE_EM[ch] ?? (/\d/.test(ch) ? 0.636 : 0.9)), 0)) * WIDTH_MARGIN;
+export function heatLayout(w: number, h: number, ticker: string, change: string | number = 6): HeatLayout {
+  const pad = Math.max(HEAT_PAD, Math.min(6, Math.min(w, h) * 0.08));
+  return { ...fitSquare(w - pad * 2, h - pad * 2, ticker, change), pad };
 }
-function fitSquare(iw: number, ih: number, ticker: string, changeChars: number, short: number): Omit<HeatLayout, "pad"> {
-  const len = Math.max(2, ticker.length), none = { mode: "none" as const, logo: 0, ticker: 0, change: 0 };
-  // Ticker and change in two lines: the ticker as large as the room allows (up to `max`), the change at CHANGE_SHARE of it, never under the minimum.
-  const twoLines = (width: number, height: number, max: number) => {
-    const font = Math.min(max, width / (len * CHAR_EM), height / (1.15 + CHANGE_SHARE * 1.2));
-    const change = Math.max(HEAT_MIN_FONT, font * CHANGE_SHARE);
-    const fits = font >= HEAT_MIN_FONT && change * changeChars * FIG_EM <= width && font * 1.15 + change * 1.2 <= height;
-    return fits ? { ticker: round(font), change: round(change) } : null;
+function fitSquare(iw: number, ih: number, ticker: string, change: string | number): Omit<HeatLayout, "pad"> {
+  const tEm = Math.max(1, tickerEm(ticker)), cEm = changeEm(change);
+  /** Ticker over change; the change at `share` of the ticker; the largest ticker size (up to `max`) that fits, or null under the minimum. */
+  const twoLines = (width: number, height: number, max: number, share: number) => {
+    const font = Math.min(max, width / tEm, width / (cEm * share), height / (1.15 + share * 1.2));
+    const sized = { ticker: round(font), change: round(font * share) };
+    return sized.change >= HEAT_MIN_FONT - 1e-9 ? sized : null;
   };
-  const tickerOnly = () => {
-    const font = Math.min(22, iw / (len * CHAR_EM), ih / 1.2);
-    return font >= HEAT_MIN_FONT ? { mode: "ticker" as const, logo: 0, ticker: round(font), change: 0 } : none;
-  };
-  if (short < HEAT_TICKER_ONLY) return tickerOnly();
+  // 1. With the logo, while the text stays comfortably large.
   let best: Omit<HeatLayout, "pad"> | null = null;
   const logo = Math.min(68, Math.max(18, Math.min(iw, ih) * 0.34));
-  const stack = logo <= iw ? twoLines(iw, ih - logo - 4, 40) : null;
-  if (stack) best = { mode: "stack", logo: Math.round(logo), ...stack };
+  const stack = logo <= iw ? twoLines(iw, ih - logo - 4, 40, LOGO_CHANGE_SHARE) : null;
+  if (stack && stack.ticker >= HEAT_LOGO_FONT) best = { mode: "stack", logo: Math.round(logo), ...stack };
   if (iw >= ih * 1.5) {
     const rowLogo = Math.min(56, Math.max(18, ih * 0.62));
-    const row = rowLogo <= ih ? twoLines(iw - rowLogo - 8, ih, 34) : null;
-    if (row && (!best || row.ticker > best.ticker)) best = { mode: "row", logo: Math.round(rowLogo), ...row };
+    const row = rowLogo <= ih ? twoLines(iw - rowLogo - 8, ih, 34, LOGO_CHANGE_SHARE) : null;
+    if (row && row.ticker >= HEAT_LOGO_FONT && (!best || row.ticker > best.ticker)) best = { mode: "row", logo: Math.round(rowLogo), ...row };
   }
   if (best) return best;
-  const text = twoLines(iw, ih, 22);
-  return text ? { mode: "text", logo: 0, ...text } : tickerOnly();
+  // 2–4. Without the logo, both texts smaller together (the change CHANGE_SHARE of the ticker; once the change is at the minimum the ticker
+  // keeps shrinking down to it too), on tighter lines (SMALL_LINE): two lines, ticker over change, or in a wide low square one line —
+  // whichever gives the larger text.
+  const small = (fits: (f: number, c: number) => boolean, maxByRoom: number) => {
+    const f = Math.min(22, maxByRoom);
+    if (f * CHANGE_SHARE >= HEAT_MIN_FONT - 1e-9 && fits(f, f * CHANGE_SHARE)) return { ticker: atLeastMin(f), change: atLeastMin(f * CHANGE_SHARE) };
+    // The change at the minimum; the largest ticker from there down to the minimum that still fits.
+    for (let t = Math.min(f, HEAT_MIN_FONT / CHANGE_SHARE); t >= HEAT_MIN_FONT - 1e-9; t -= 0.25) if (fits(t, HEAT_MIN_FONT)) return { ticker: atLeastMin(t), change: HEAT_MIN_FONT };
+    return null;
+  };
+  const stacked = (f: number, c: number) => tEm * f <= iw && cEm * c <= iw && (f + c) * SMALL_LINE <= ih;
+  const inLine = (f: number, c: number) => tEm * f + LINE_GAP * f + cEm * c <= iw && f * SMALL_LINE <= ih;
+  const two = small(stacked, Math.min(iw / tEm, iw / (cEm * CHANGE_SHARE), ih / ((1 + CHANGE_SHARE) * SMALL_LINE)));
+  const line = small(inLine, Math.min(16, ih / SMALL_LINE, iw / (tEm + LINE_GAP + cEm * CHANGE_SHARE)));
+  if (two && (!line || two.ticker >= line.ticker)) return { mode: "text", logo: 0, ...two };
+  if (line) return { mode: "line", logo: 0, ...line };
+  // Only now the change goes; the ticker alone, or colour only.
+  const alone = Math.min(16, iw / tEm, ih / SMALL_LINE);
+  return alone >= HEAT_MIN_FONT ? { mode: "ticker", logo: 0, ticker: atLeastMin(alone), change: 0 } : { mode: "none", logo: 0, ticker: 0, change: 0 };
 }
-const round = (value: number) => Math.floor(value * 2) / 2;
+/** Sizes are rounded down to a quarter pixel (never up, so they still fit). */
+const round = (value: number) => Math.floor(value * 4 + 1e-6) / 4;
+/** A size already known to fit and to be at least the minimum, rounded down but never under the minimum. */
+const atLeastMin = (value: number) => Math.max(HEAT_MIN_FONT, round(value));
 /** The space between squares (each square is inset by half of it). */
 export const HEAT_CELL_GAP = 3;
-/** A frame's squares, squarified by market cap (a stock whose cap is not stored takes the card's median; see heatWeights). A square too small
- * for even its ticker at HEAT_MIN_FONT (layout "none") is given more weight and the frame laid out again, a few times at most, so a shared
- * card is not a row of blank squares; one that still cannot hold its ticker stays colour only (share-board-3-1201 §4). */
+/** A frame's squares, squarified by market cap (a stock whose cap is not stored takes the card's median; see heatWeights). A square that
+ * cannot show its change at HEAT_MIN_FONT ("ticker" or "none") is given a little more weight and the frame laid out again, up to
+ * HEAT_GROW_PASSES times; the layout with the fewest such squares is kept (the first one on a tie). The rest keep their market-cap proportions. */
+export const HEAT_GROW_PASSES = 16;
 export function placeHeat(tickers: readonly string[], cells: Record<string, HeatCell | undefined>, body: Rect): (Rect & { item: string })[] {
   const weights = heatWeights(tickers, cells);
-  let placed = squarify(tickers, t => weights.get(t), body);
-  for (let round = 0; round < 8; round++) {
-    const blank = placed.filter(cell => heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, heatChangeText(cells[cell.item]?.percentChange).length).mode === "none");
-    if (!blank.length) break;
-    for (const cell of blank) weights.set(cell.item, (weights.get(cell.item) ?? 1) * 1.5);
+  const shortOf = (placed: (Rect & { item: string })[]) => placed.filter(cell => !showsChange(heatLayout(cell.w - HEAT_CELL_GAP, cell.h - HEAT_CELL_GAP, cell.item, heatChangeText(cells[cell.item]?.percentChange))));
+  let placed = squarify(tickers, t => weights.get(t), body), short = shortOf(placed), best = { placed, count: short.length };
+  for (let pass = 0; pass < HEAT_GROW_PASSES && short.length; pass++) {
+    for (const cell of short) weights.set(cell.item, (weights.get(cell.item) ?? 1) * 1.2);
     placed = squarify(tickers, t => weights.get(t), body);
+    short = shortOf(placed);
+    if (short.length < best.count) best = { placed, count: short.length };
   }
-  return placed;
+  return best.placed;
 }
+export const showsChange = (layout: HeatLayout) => layout.mode !== "ticker" && layout.mode !== "none";
 
 // ---- the card's top line and formats ----
 const WEEK_JA = "日月火水木金土", MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
