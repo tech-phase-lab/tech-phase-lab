@@ -26,7 +26,7 @@ export type FlashRow = {
 /** Sort key: a date-only row sits at the start of its day. */
 export const flashInstant = (row: Pick<FlashRow, "at" | "timeKind">) => Date.parse(row.timeKind === "date" ? `${row.at}T00:00:00Z` : row.at);
 
-export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wire: Record<string, CompanyWireItem[]>, lang: Language): FlashRow[] {
+export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wire: Record<string, CompanyWireItem[]>, lang: Language, now = Date.now()): FlashRow[] {
   const ja = lang === "ja";
   const rows: FlashRow[] = [];
   const watched = (tickers: string[]) => tickers.filter(ticker => WATCH_TICKERS.has(ticker));
@@ -49,7 +49,7 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
       const time = officialTime(item);
       // Earnings releases belong to the earnings rows below; a story with no
       // source time is never listed (owner, Oct 10).
-      if (!tickers.length || isEarningsRelated(item) || isNotNews(item) || socialChatter(item) || time.kind === "observed" || !shownInLanguage(item, lang)) continue;
+      if (!tickers.length || isEarningsRelated(item) || isNotNews(item) || socialChatter(item) || time.kind === "observed" || !shownInLanguage(item, lang, now)) continue;
       const display = officialNewsDisplay(item, lang, briefs);
       // A date-only source shows (and sorts by) when the monitor first saw it that day (owner, Nov 26).
       const found = time.kind === "date" ? firstSeenOnDay(time.at, item.observedAt) : null;
@@ -92,6 +92,6 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
 
 /** What raises the NEW dot on 速報: rows with a stated publication time, within three days. */
 export function flashAlerts(feed: Partial<GeneralNewsFeed> | null | undefined, wire: Record<string, CompanyWireItem[]>, now = Date.now()) {
-  return flashRows(feed, wire, "ja").filter(row => row.timeKind === "published").map(row => ({ id: row.id, title: row.title, at: Date.parse(row.at) }))
+  return flashRows(feed, wire, "ja", now).filter(row => row.timeKind === "published").map(row => ({ id: row.id, title: row.title, at: Date.parse(row.at) }))
     .filter(item => Number.isFinite(item.at) && item.at <= now + 60_000 && now - item.at < NEWS_MAX_AGE_MS);
 }

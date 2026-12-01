@@ -71,12 +71,11 @@ test('the band changes every five seconds, holds while pressed, resumes on relea
   runtime.feed=null;assert.equal(render(owner,{lang:'ja'}),null);
 });
 
-test('a story with no short headline is skipped without stopping the band',()=>{
+test('Dec 1: a story with no short headline is shown with its full headline (on two lines), not dropped',()=>{
   reset();const owner=context();
   runtime.feed=feedAt;runtime.wire={NVDA:[story('a','2026-10-03T23:15:00Z','アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日',null),story('b','2026-10-03T22:15:00Z','NVDA、増配を発表')]};
   const tree=render(owner,{lang:'ja'});
-  assert.equal(shown(tree).band,'NVDA、増配を発表');
-  assert.equal(runtime.timers.size,0,'one story: nothing to rotate to');
+  assert.equal(shown(tree).band,'アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日');
 });
 
 test('a fresh open shows the first company-headline answer at once, without waiting for later rounds (Nov 19)',async()=>{

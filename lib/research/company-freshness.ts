@@ -33,7 +33,7 @@ export function freshByCompany(feed: GeneralNewsFeed | null, wire: Record<string
     if (isFreshItem(at, kind, observedAt, seen[ticker] ?? 0, now)) counts.set(ticker, (counts.get(ticker) ?? 0) + 1);
   };
   for (const item of feed?.officialUpdates ?? []) {
-    if (!shownInLanguage(item, lang)) continue;
+    if (!shownInLanguage(item, lang, now)) continue;
     const time = officialTime(item);
     for (const ticker of item.tickers) add(ticker, time.at, time.kind, item.observedAt);
   }
