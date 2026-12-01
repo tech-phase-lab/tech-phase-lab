@@ -103,6 +103,7 @@ test('final plan: the owner\'s picks and edits stay (owner ★ kept), others re-
  // A first-plan story that no longer qualifies (no ★ on the close) leaves; a new one fills the place.
  const r2=finalPlan([{id:'x',stars:3,rizel:{ja:'X'}}],[{id:'x',stars:null},{id:'y',stars:2,rizel:{ja:'Y'}}]);
  assert.deepEqual(r2.map(e=>[e.id,e.stars,!!e.swappedIn]),[['y',2,true]]);
+ assert.deepEqual(finalPlan([],[{id:'p',stars:3},{id:'q',stars:null}]),[{id:'p',stars:3}],'no 01:00 plan: nothing marked as swapped');
  // The owner's line edit survives the re-star.
  const own=ownerEntries({planned:[{id:'a',stars:3,rizel:{ja:'AI'}}],picks:[{id:'a',stars:3,rizel:{ja:'オーナーの一言'}}]});
  assert.deepEqual(own[0].owner,{picked:false,stars:false,rizel:true});

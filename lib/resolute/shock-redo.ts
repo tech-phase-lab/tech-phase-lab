@@ -185,6 +185,8 @@ export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: 
  * else the ★ of the close); the service's own stories are re-starred on the close, dropped when they no longer qualify (null ★), and a
  * bigger story that came out between 01:00 and 06:00 replaces the smallest of the service's own stories (marked swappedIn). */
 export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: string; stars: number | null; rizel?: PlanEntry['rizel'] }[], max: number = REDO_POLICY.maxStories): PlanEntry[] {
+  // No first plan (the 01:00 run did not run): the final plan is the fresh one, nothing is marked as swapped in.
+  if (!first.length) return fresh.filter(f => f.stars !== null).slice(0, max).map(f => ({ id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}) }));
   const byId = new Map(fresh.map(f => [f.id, f]));
   const kept: PlanEntry[] = [];
   for (const e of first) {
