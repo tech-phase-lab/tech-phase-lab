@@ -61,14 +61,14 @@ class MarvellQ3FY27(unittest.TestCase):
 
     def test_a_reconciliation_that_does_not_add_up_is_left_out(self):
         text = flat('marvell-results-q3fy27.txt').replace('Non-GAAP diluted net income per share $ 1.11', 'Non-GAAP diluted net income per share $ 1.31')
-        facts = {f[0] for f in flash.PROFILES['MRVL']['parse'](text, None)['facts']}
+        facts = {f[0] for f in release_extras.supplement(text, flash.PROFILES['MRVL']['parse'](text, None))['facts']}
         self.assertNotIn('adjusted-eps', facts)
         self.assertNotIn('adjusted-net-income', facts)
         self.assertIn('eps', facts)
         bad_margin = flat('marvell-results-q3fy27.txt').replace('Non-GAAP gross margin 58.4 %', 'Non-GAAP gross margin 68.4 %')
-        self.assertNotIn('adjusted-gross-margin', {f[0] for f in flash.PROFILES['MRVL']['parse'](bad_margin, None)['facts']})
+        self.assertNotIn('adjusted-gross-margin', {f[0] for f in release_extras.supplement(bad_margin, flash.PROFILES['MRVL']['parse'](bad_margin, None))['facts']})
         bad_segment = flat('marvell-results-q3fy27.txt').replace('Data center $ 2,650.4', 'Data center $ 2,750.4')
-        self.assertNotIn('data-center-revenue', {f[0] for f in flash.PROFILES['MRVL']['parse'](bad_segment, None)['facts']})
+        self.assertNotIn('data-center-revenue', {f[0] for f in release_extras.supplement(bad_segment, flash.PROFILES['MRVL']['parse'](bad_segment, None))['facts']})
 
 
 class CredoQ2FY27(unittest.TestCase):

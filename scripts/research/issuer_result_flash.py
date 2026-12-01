@@ -474,14 +474,17 @@ def parse_statement(text, cfg):
     if len(guidance) == 1:
         facts.append(('guidance-revenue', '$' + guidance[0] + 'B', None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')))
     try:
-        facts += release_tables(t, cfg, rows, ago)
+        tables = release_tables(t, cfg, rows, ago)
     except Exception:  # noqa: BLE001 - the extra tables never take the statement's figures down
-        pass
+        tables = []
     order = {k: i for i, k in enumerate(ORDER)}
     facts.sort(key=lambda f: order[f[0]])
-    return {'period': cfg['period'](quarter, year), 'facts': facts}
+    # the release's other tables (reconciliation, segments, cash flow) ride along apart from the statement's own figures:
+    # release_extras.supplement adds them, as every caller of a flash does (Dec 2)
+    return {'period': cfg['period'](quarter, year), 'facts': facts, **({'tables': tables} if tables else {})}
 
 
+RECON_HEADING = re.compile(r'(?i)reconciliations? (?:of|from) (?:selected )?(?:GAAP|non-GAAP)[^.]{0,60}?(?:measures|to non-GAAP|financial)')
 PCT_CELL = r'(\(?-?\d+(?:\.\d+)?\)?)%'
 AMT_CELL = r'(?:\$ )?(' + AMT + r')(?!\d|%)'
 
@@ -517,6 +520,9 @@ def release_tables(t, cfg, rows, ago):
     def margin_ok(m, amount):  # a printed margin against amount / revenue in both columns
         return m and amount and all(revenue[i] > 0 and abs(amount[i] / revenue[i] * 100 - m[i]) <= Decimal('0.06') for i in (0, ago))
     recon = cfg.get('recon')
+    if recon is None:  # every statement layout tries the release's reconciliation (Dec 2, earnings-card-1202 §7-3); each row is checked
+        found = RECON_HEADING.search(t)
+        recon = {'heading': found.group(0)} if found else None
     if recon:
         start = t.find(recon['heading'])
         block = t[start:start + 9000] if start >= 0 else ''
@@ -531,8 +537,8 @@ def release_tables(t, cfg, rows, ago):
         g_margin = table_row(block, 'GAAP gross margin', cells, percent=True)
         if gross and margin_ok(g_margin, gross):
             out.append(('gross-margin', pct(g_margin[0]), pct(g_margin[ago])))
-        adj_gross = table_row(block, r'Non-GAAP gross profit(?: \(A\))?', cells)
-        adj_g_margin = table_row(block, 'Non-GAAP gross margin', cells, percent=True)
+        adj_gross = table_row(block, r'Non-GAAP gross (?:profit|margin)(?: \(A\))?', cells)
+        adj_g_margin = table_row(block, r'Non-GAAP gross margin(?: percentage)?', cells, percent=True)
         if margin_ok(adj_g_margin, adj_gross):
             out.append(('adjusted-gross-margin', pct(adj_g_margin[0]), pct(adj_g_margin[ago])))
         gaap_op = table_row(block, 'GAAP operating income', cells)
@@ -551,6 +557,13 @@ def release_tables(t, cfg, rows, ago):
                         for i in (0, ago))):
             out.append(('adjusted-net-income', money(adj_net[0]), money(adj_net[ago])))
             out.append(('adjusted-eps', per_share(adj_eps[0]), per_share(adj_eps[ago])))
+    # the GAAP gross margin from the statement's own gross profit and revenue when the release prints no percentage (AMD, Arista, Broadcom,
+    # Palantir, Sandisk, Microsoft): the same rule as the operating margin the card derives, gross profit = revenue - cost checked first
+    gross, cost = rows.get('gross'), rows.get('cost')
+    if not any(f[0] == 'gross-margin' for f in out) and gross and all(revenue[i] > 0 for i in (0, ago)) \
+            and (not cost or all(abs(revenue[i] - cost[i] - gross[i]) <= cfg['tol'] for i in (0, ago))):
+        one = lambda a, b: format((a / b * 100).quantize(Decimal('0.1')), 'f') + '%'  # always one decimal (85.0%, not 85%)
+        out.insert(0, ('gross-margin', one(gross[0], revenue[0]), one(gross[ago], revenue[ago])))
     segments = cfg.get('segments')
     if segments:
         start = t.find(segments['heading'])

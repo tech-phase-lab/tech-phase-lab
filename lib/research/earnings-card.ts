@@ -200,7 +200,9 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
     if (adjusted) add("results", `adjusted-${metric}`, LABEL[metric], ADJ);
     add(adjusted ? "others" : "results", metric, LABEL[metric], adjusted || hasAdjusted(byKey) ? GAAP : null);
   }
-  for (const key of SEGMENTS) add("segments", key, LABEL[key], null);
+  // segments as the release names them: MRVL's end markets, and any `segment-*-revenue` (Broadcom's two segments, Dec 2)
+  for (const key of [...SEGMENTS, ...facts.map(f => f.key).filter(k => /^segment-[a-z]+-revenue$/.test(k))])
+    add("segments", key, LABEL[key] ?? { ja: byKey.get(key)?.ja ?? key, en: byKey.get(key)?.en ?? key }, null);
   const gross = [...drafts.segments];
   if (revenueNum && revenueNum.value > 0) for (const d of gross) d.share = `${Math.round(d.now / revenueNum.value * 100)}%`;
   // outlook: adjusted where the release gives it, the GAAP outlook under その他の数字
