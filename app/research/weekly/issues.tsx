@@ -252,7 +252,7 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
 function englishLine(english: NonNullable<Issue["english"]>, edited: boolean) {
   if (edited || english.state === "stale") return "英語版: 日本語を直したので、いまの英語版は使いません。公開のときに作り直します。それまで英語の読者には日本語を表示します。";
   if (english.state === "fresh") return "英語版: 作成済み。数字・銘柄の確認済みです。";
-  if (english.state === "pending") return "英語版: 作成待ちです(監視サービスが1分ごとに順番に作ります)。";
+  if (english.state === "pending") return "英語版: 作成待ちです。監視サービスが1分ごとに順番に作ります。";
   // Owner, Dec 1: one automatic retry about ten minutes after a failure; an English issue with Japanese sentences in it is never shown.
   if (english.state === "retry") return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。それまで英語の読者には日本語を表示します。";
   if (english.state === "failed") return "英語版: やり直しても作成できませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。";
