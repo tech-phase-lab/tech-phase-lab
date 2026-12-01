@@ -14,10 +14,10 @@ const fixture = t => JSON.parse(readFileSync(new URL(`./fixtures/sec-companyfact
 const series = { adjust: "splits", retrievedAt: "2026-11-13T11:00:00Z", payload: { meta: { symbol: "MU", interval: "1day", currency: "USD" }, status: "ok", values: [{ datetime: "2026-11-12", close: "120" }, { datetime: "2026-08-12", close: "100" }] } };
 const statistics = { retrievedAt: "2026-11-13T09:00:00Z", payload: { meta: { symbol: "MU", currency: "USD" }, statistics: { valuations_metrics: { forward_pe: "11.5" } } } };
 
-async function server(stubs) {
+async function server(stubs, cache = "fn => async (...a) => fn(...a)") {
   let text = readFileSync(new URL("../lib/research/comparison-server.ts", import.meta.url), "utf8")
     .replace('import "server-only";', "")
-    .replace('import { unstable_cache } from "next/cache";', "const unstable_cache = fn => async (...a) => fn(...a);")
+    .replace('import { unstable_cache } from "next/cache";', `const unstable_cache = ${cache};`)
     .replace(/import \{ comparisonCatalog \}[^;]*;/, "const comparisonCatalog = [];")
     .replace(/import providers from[^;]*;/, 'const providers = [{ ticker: "MU", supplementalSources: [{ cik: "723125" }] }, { ticker: "ASML", supplementalSources: [{ cik: "937966" }] }];')
     .replace(/import \{ parseSecDirectory \}[^;]*;/, "const parseSecDirectory = () => [];")
@@ -171,4 +171,50 @@ test("a foreign filer shown with its fiscal year only (NBIS, ASML): the provider
   const c = await loadComparisonFinancials("MU");
   assert.equal(c.quarterRevenue.end, "2026-09-30"); assert.equal(c.periodMonths, undefined);
   assert.equal((await statementsNeeded("MU")).needs, true, "the background job reads its statements weekly");
+}));
+
+// A cache that keeps what a read returns and nothing when the read throws, as Next's unstable_cache does.
+const KEEPING_CACHE = "fn => { const kept = new Map(); return async (...a) => { const k = JSON.stringify(a); if (kept.has(k)) return kept.get(k); const v = await fn(...a); kept.set(k, v); return v; }; }";
+
+test("Dec 1: a read the SEC refused is not cached as the company's figures; the next read asks again", () => withClock(async () => {
+  const realFetch = globalThis.fetch;
+  let refuse = true, reads = 0;
+  globalThis.fetch = async () => refuse ? new Response("", { status: 429 }) : new Response("{}", { status: 200 });
+  try {
+    const loadSecComparison = async (ticker, cik, fetchText) => {
+      reads++;
+      try { await fetchText("https://data.sec.gov/api/xbrl/companyfacts/CIK0000723125.json", 1000); } catch { return emptyFinancials(ticker, "unavailable"); }
+      return mu();
+    };
+    const { loadComparisonFinancials, transientSecFailure } = await server({ loadSecComparison, loadMarketInputs: async () => ({}),
+      loadTwelveComparisonState: async () => ({ data: null, busy: false }) }, KEEPING_CACHE);
+    assert.equal((await loadComparisonFinancials("MU")).status, "unavailable");
+    refuse = false;
+    const second = await loadComparisonFinancials("MU");
+    assert.equal(reads, 2, "the refused read was not stored, so the SEC was asked again");
+    assert.notEqual(second.status, "unavailable");
+    assert.equal(transientSecFailure(Object.assign(Error("sec-unavailable"), { status: 429 })), true);
+    assert.equal(transientSecFailure(Object.assign(Error("sec-unavailable"), { status: 503 })), true);
+    assert.equal(transientSecFailure(Object.assign(Error("sec-unavailable"), { status: 404 })), false);
+    assert.equal(transientSecFailure(Error("sec-too-large")), false);
+    assert.equal(transientSecFailure(new TypeError("fetch failed")), true);
+  } finally { globalThis.fetch = realFetch; }
+}));
+
+test("a company the SEC has no figures for (404) keeps its cached answer", () => withClock(async () => {
+  const realFetch = globalThis.fetch;
+  let reads = 0;
+  globalThis.fetch = async () => new Response("", { status: 404 });
+  try {
+    const loadSecComparison = async (ticker, cik, fetchText) => {
+      reads++;
+      try { await fetchText("https://data.sec.gov/api/xbrl/companyfacts/CIK0000723125.json", 1000); } catch { return emptyFinancials(ticker, "unavailable"); }
+      return mu();
+    };
+    const { loadComparisonFinancials } = await server({ loadSecComparison, loadMarketInputs: async () => ({}),
+      loadTwelveComparisonState: async () => ({ data: null, busy: false }) }, KEEPING_CACHE);
+    await loadComparisonFinancials("MU");
+    await loadComparisonFinancials("MU");
+    assert.equal(reads, 1);
+  } finally { globalThis.fetch = realFetch; }
 }));

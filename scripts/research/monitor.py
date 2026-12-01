@@ -3900,7 +3900,8 @@ def claim_incident_notification(db, activated_at, claimed_at=None, lease_seconds
         row = db.execute("""
           SELECT o.id,o.incident_key,o.revision,o.transition,o.attempts,
                  e.at AS occurred_at,e.severity,e.error_code,
-                 i.category,i.subject
+                 i.category,i.subject,i.last_error_code,i.status AS incident_status,
+                 i.revision AS incident_revision
           FROM incident_notification_outbox o
           JOIN incident_events e ON e.incident_key=o.incident_key
             AND e.revision=o.revision AND e.event=o.transition
@@ -3923,8 +3924,43 @@ def claim_incident_notification(db, activated_at, claimed_at=None, lease_seconds
         "transition": row["transition"], "occurredAt": row["occurred_at"],
         "category": row["category"], "subject": row["subject"],
         "severity": row["severity"], "errorCode": row["error_code"],
+        # The incident's current state: a resolution names the code it resolves, and a held opening knows whether it still stands.
+        "lastErrorCode": row["last_error_code"], "incidentStatus": row["incident_status"],
+        "incidentRevision": row["incident_revision"],
         "attempts": attempts,
     }
+
+
+def defer_incident_notification(db, claim, until):
+    """Put a claimed transition back, unchanged and without spending an attempt, until `until` (an ISO time)."""
+    with db:
+        updated = db.execute("""
+          UPDATE incident_notification_outbox SET attempts=attempts-1,next_attempt_at=?
+          WHERE id=? AND status='pending' AND attempts=?
+        """, (until, int(claim["id"]), int(claim["attempts"]))).rowcount
+    return updated == 1
+
+
+NOT_PUSHED = "not-pushed"
+
+
+def mark_incident_notification_silent(db, claim):
+    """A transition consumed without reaching the owner's phone (a warning, a flap held and gone, an old row): recorded so its resolution
+    stays silent too."""
+    with db:
+        db.execute("""
+          UPDATE incident_notification_outbox SET last_error_code=?
+          WHERE id=? AND status='delivered'
+        """, (NOT_PUSHED, int(claim["id"])))
+
+
+def opening_was_pushed(db, incident_key, revision):
+    """Whether the opening of this incident revision reached the owner (delivered and not marked silent)."""
+    row = db.execute("""
+      SELECT status,last_error_code FROM incident_notification_outbox
+      WHERE incident_key=? AND revision=? AND transition='opened'
+    """, (incident_key, revision)).fetchone()
+    return bool(row and row["status"] == "delivered" and row["last_error_code"] is None)
 
 
 def finish_incident_notification(db, claim, error_code=None, completed_at=None, max_attempts=5):

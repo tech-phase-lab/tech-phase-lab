@@ -173,6 +173,26 @@ def claim(db, entries, model, limit, now):
 VALIDATION_FAILURES = headline_translation.VALIDATION_FAILURES | {'changed-qualifier', 'too-long'}
 
 
+def rejection_hint(kind, ja, en):
+    """The retry's previousRejection: the code alone did not say how to fix it. Dec 1 (production, 24 hours): this lane failed 46 of 71
+    calls, mostly too-long (the model did not know the exact limit it had passed) and changed-qualifier (it dropped 予定・見通し or
+    "will"/"expects" the headline has). The hint states the limit or the words that must stay, from the headline itself."""
+    if kind == 'too-long':
+        return ('too-long: shortJa must be at most %d characters and shortEn at most %d characters, counting every letter, digit, '
+                'space and symbol. Drop secondary details, never the main fact.' % (MAX_JA, MAX_EN))
+    if kind == 'changed-qualifier':
+        keep = []
+        for japanese, english in QUALIFIERS:
+            found_ja = re.search(japanese, ja)
+            found_en = re.search(english, en, re.I)
+            if found_ja:
+                keep.append('shortJa must keep 「%s」' % found_ja.group(0))
+            if found_en:
+                keep.append('shortEn must keep "%s"' % found_en.group(0))
+        return 'changed-qualifier: ' + ('; '.join(keep) if keep else 'keep the plan, forecast, possibility or reported status')
+    return kind
+
+
 def run_once(path, payload, transport=brief_generator.request_response, env=None, now=None):
     import os
     env = os.environ if env is None else env
@@ -191,7 +211,7 @@ def run_once(path, payload, transport=brief_generator.request_response, env=None
     fields = {name: {'type': 'string'} for name in FIELDS}
     request = {
         'model': model, 'store': False, 'max_output_tokens': OUTPUT_TOKENS, 'instructions': INSTRUCTIONS,
-        'input': json.dumps({'titleJa': ja, 'titleEn': en, **({'previousRejection': previous} if previous else {})},
+        'input': json.dumps({'titleJa': ja, 'titleEn': en, **({'previousRejection': rejection_hint(previous, ja, en)} if previous else {})},
                             ensure_ascii=False),
         'text': {'format': {'type': 'json_schema', 'name': 'pulse_title', 'strict': True,
                             'schema': {'type': 'object', 'properties': fields, 'required': list(FIELDS),

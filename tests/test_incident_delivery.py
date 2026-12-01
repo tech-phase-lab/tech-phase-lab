@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -100,7 +101,8 @@ class OwnerPushTests(unittest.TestCase):
         self.assertEqual(message["title"], "🚨 NBISの決算の深掘りが2時間たっても完成していません")
         self.assertIn("copy-too-long", message["body"])
         self.assertEqual(message["tag"], "incident-deep-analysis:NBIS")
-        self.assertEqual(delivery.push_message({**claim, "transition": "resolved"})["title"], "✅ 復旧しました")
+        resolved = {**claim, "transition": "resolved", "errorCode": None, "lastErrorCode": claim["errorCode"], "category": "deep-analysis"}
+        self.assertEqual(delivery.push_message(resolved)["title"], "✅ NBISの決算の深掘りが完成しました")
 
     def test_warnings_and_stale_rows_are_consumed_without_a_push(self):
         sent = []
@@ -117,7 +119,85 @@ class OwnerPushTests(unittest.TestCase):
         with self.assertRaises(delivery.DeliveryFailed):
             delivery.send_owner_push(self.claim(), ['{}'], lambda sub, msg: 1 / 0, now=self.NOW)
 
-    def test_resolution_says_recovered(self):
+    def test_resolution_says_what_came_back(self):
         sent = []
-        delivery.send_owner_push(self.claim(transition="resolved"), ['{}'], lambda sub, msg: sent.append(msg) or 200, now=self.NOW)
-        self.assertEqual(sent[0]["title"], "✅ 復旧しました")
+        claim = self.claim(transition="resolved")
+        claim.update(errorCode=None, lastErrorCode="discovery-all-sources-failing")
+        delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 200, now=self.NOW)
+        self.assertEqual(sent[0]["title"], "✅ 公式発表の巡回が復旧しました")
+
+    # Every code a sync_incident opens as critical (service.sync_health_incidents, headline_translation, official_research).
+    CRITICAL_CODES = {
+        "monitor": ["monitor-stale", "incident-watch-failed", "worker-thread-dead", "worker-thread-failing"],
+        "backup": ["backup-failed", "backup-overdue"],
+        "official-discovery": ["discovery-all-sources-failing"],
+        "publication": ["headline-translation-configuration", "headline-translation-budget", "headline-translation-overdue",
+                        "official-research-overdue"],
+    }
+
+    def test_no_incident_push_uses_the_vague_text(self):
+        """Dec 1 (owner: 「こういう系たまーにくるけど大丈夫？」): every opening and every resolution names what failed or came back."""
+        for category, codes in self.CRITICAL_CODES.items():
+            for code in codes:
+                with self.subTest(code=code):
+                    opened = delivery.push_message({**self.claim(), "category": category, "errorCode": code})
+                    resolved = delivery.push_message({**self.claim(transition="resolved"), "category": category, "errorCode": None,
+                                                      "lastErrorCode": code})
+                    self.assertIn(code, delivery.PUSH_TEXT)
+                    self.assertIn(code, delivery.RESOLVED_TEXT)
+                    for message in (opened, resolved):
+                        self.assertNotIn("監視で異常を検知しました", message["title"])
+                        self.assertNotIn("詳しくは監視の状態を確認してください", message["body"])
+                        self.assertNotEqual(message["title"], "✅ 復旧しました")
+                        self.assertNotEqual(message["body"], "監視の異常が解消しました。")
+                        self.assertLessEqual(len(message["title"]), 40)
+
+    def test_the_worker_thread_alerts_from_1082_say_what_stopped_and_where_to_look(self):
+        dead = delivery.push_message({**self.claim(), "category": "monitor", "errorCode": "worker-thread-dead"})
+        failing = delivery.push_message({**self.claim(), "category": "monitor", "errorCode": "worker-thread-failing"})
+        self.assertEqual(dead["title"], "🚨 監視サーバーの処理が1つ止まりました")
+        self.assertIn("workerThreads", dead["body"])
+        self.assertEqual(failing["title"], "🚨 監視サーバーの処理が失敗を繰り返しています")
+        self.assertIn("3回続けて失敗", failing["body"])
+
+    def test_an_unlisted_code_still_says_its_category_and_plain_meaning(self):
+        message = delivery.push_message({**self.claim(), "category": "official-source", "subject": "SNDK", "errorCode": "http-503"})
+        self.assertEqual(message["title"], "🚨 公式発表の取得（SNDK）で異常: 相手のサーバーが一時的にエラーを返しています")
+        self.assertIn("http-503", message["body"])
+        resolved = delivery.push_message({**self.claim(transition="resolved"), "category": "official-source", "subject": "SNDK",
+                                          "errorCode": None, "lastErrorCode": "http-503"})
+        self.assertEqual(resolved["title"], "✅ 公式発表の取得（SNDK）が復旧しました")
+        self.assertIn("http-503", resolved["body"])
+
+    def test_earnings_patrol_names_the_company_and_each_check(self):
+        claim = {**self.claim(), "key": "earnings-patrol:NVDA", "category": "earnings-patrol", "subject": "NVDA",
+                 "errorCode": "eps-mismatch.section-stale"}
+        message = delivery.push_message(claim)
+        self.assertEqual(message["title"], "🚨 NVDAの決算の表示に問題があります")
+        self.assertIn("サイトのEPSがSECの発表と合いません", message["body"])
+        self.assertIn("サイトの決算の欄が新しい発表に変わっていません", message["body"])
+
+    def test_an_opening_at_a_restart_or_in_a_flap_category_waits_and_a_gone_one_is_dropped(self):
+        start = (self.NOW - timedelta(minutes=1)).isoformat()
+        at_start = {**self.claim(), "category": "official-source", "occurredAt": (self.NOW - timedelta(seconds=30)).isoformat(),
+                    "incidentStatus": "open", "incidentRevision": 1, "revision": 1}
+        decision, until = delivery.hold_decision(at_start, start, self.NOW)
+        self.assertEqual(decision, "hold")
+        self.assertEqual(until, (self.NOW - timedelta(seconds=30) + timedelta(seconds=180)).isoformat(timespec="milliseconds"))
+        self.assertEqual(delivery.hold_decision(at_start, start, self.NOW + timedelta(minutes=3))[0], "send")
+        self.assertEqual(delivery.hold_decision({**at_start, "incidentStatus": "resolved"}, start, self.NOW)[0], "drop")
+        self.assertEqual(delivery.hold_decision({**at_start, "incidentRevision": 2}, start, self.NOW)[0], "drop")
+        later = (self.NOW - timedelta(hours=3)).isoformat()
+        # Away from a restart: monitor health and publication queues wait two minutes, everything else goes at once.
+        self.assertEqual(delivery.hold_decision(at_start, later, self.NOW)[0], "send")
+        flap = {**at_start, "category": "publication"}
+        self.assertEqual(delivery.hold_decision(flap, later, self.NOW)[0], "hold")
+        self.assertEqual(delivery.hold_decision(flap, later, self.NOW + timedelta(seconds=91))[0], "send")
+        # Resolutions and warnings are never held (the service pairs a resolution with its pushed opening).
+        self.assertEqual(delivery.hold_decision({**at_start, "transition": "resolved"}, start, self.NOW)[0], "send")
+        self.assertEqual(delivery.hold_decision({**at_start, "severity": "warning"}, start, self.NOW)[0], "send")
+
+    def test_the_log_line_carries_only_fixed_codes(self):
+        line = json.loads(delivery.log_line({**self.claim(), "errorCode": "monitor-stale"}, "held"))
+        self.assertEqual(set(line), {"event", "key", "transition", "severity", "errorCode", "outcome"})
+        self.assertEqual((line["event"], line["errorCode"], line["outcome"]), ("incident-push", "monitor-stale", "held"))
