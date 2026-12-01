@@ -41,6 +41,7 @@ import editorial_posts
 import questions
 import favorite_lists
 import saved_research
+import thread_supervisor
 import note_translation
 import question_translation
 import headline_translation
@@ -881,63 +882,62 @@ class AutomaticMonitor:
             "market", "results", "official", "preview",
             *(f"headlines-{index}" for index in range(self.translation_workers)),
         )}
-        self.thread = threading.Thread(target=self.run_supervised, name="research-monitor", daemon=True)
-        self.generation_thread = threading.Thread(target=self.run_generation, name="brief-generator", daemon=True)
-        self.backup_thread = threading.Thread(target=self.run_backup, name="database-backup", daemon=True)
-        self.release_watch_thread = threading.Thread(target=self.run_release_watch, name="release-watch", daemon=True)
-        self.incident_thread = threading.Thread(
-            target=self.run_incident_watch, name="incident-watch", daemon=True
-        )
-        self.notification_thread = threading.Thread(
-            target=self.run_notification_delivery, name="incident-delivery", daemon=True
-        )
-        self.signals_thread = threading.Thread(target=self.run_signals, name="research-signals", daemon=True)
-        self.x_stream_thread = (threading.Thread(target=self.run_x_stream, name="x-filtered-stream", daemon=True)
+        # Dec 1: every long-running thread is supervised (thread_supervisor.py; self.workers is the network-worker count): an
+        # exception is logged, backed off and restarted, and each thread is on /health ("workerThreads").
+        self.supervisor = thread_supervisor.Supervisor(self.stop_event, detail=failure_detail)
+        self.thread = self.supervisor.thread("research-monitor", self.run_supervised)
+        self.generation_thread = self.supervisor.thread("brief-generator", self.run_generation)
+        self.backup_thread = self.supervisor.thread("database-backup", self.run_backup)
+        self.release_watch_thread = self.supervisor.thread("release-watch", self.run_release_watch)
+        self.incident_thread = self.supervisor.thread("incident-watch", self.run_incident_watch)
+        self.notification_thread = self.supervisor.thread("incident-delivery", self.run_notification_delivery)
+        self.signals_thread = self.supervisor.thread("research-signals", self.run_signals)
+        # The X stream, preflight and trial are one-shot or self-supervised (paid API): a failure is shown, never re-run.
+        self.x_stream_thread = (self.supervisor.thread("x-filtered-stream", self.run_x_stream, restart=False)
                                 if self.x_stream_requested else None)
-        self.x_preflight_thread = (threading.Thread(target=self.run_x_preflight, name="x-metadata-preflight", daemon=True)
+        self.x_preflight_thread = (self.supervisor.thread("x-metadata-preflight", self.run_x_preflight, restart=False)
                                    if x_preflight_service.requested() else None)
-        self.x_stream_trial_thread = (threading.Thread(target=self.run_x_stream_trial, name="x-receive-only-trial", daemon=True)
+        self.x_stream_trial_thread = (self.supervisor.thread("x-receive-only-trial", self.run_x_stream_trial, restart=False)
                                       if x_stream_trial_service.requested() else None)
-        self.push_thread = threading.Thread(target=self.run_web_push, name="web-push-pilot", daemon=True)
-        self.price_alert_thread = threading.Thread(target=self.run_price_alerts, name="price-alerts", daemon=True)
-        self.value_check_thread = threading.Thread(target=self.run_value_check, name="value-check", daemon=True)
-        self.compare_values_thread = threading.Thread(target=self.run_compare_values, name="compare-values", daemon=True)
-        self.push_demo_thread = threading.Thread(target=self.run_push_demo, name="push-demo-target", daemon=True)
-        self.note_translation_thread = threading.Thread(target=self.run_note_translation, name="note-translation", daemon=True)
+        self.push_thread = self.supervisor.thread("web-push-pilot", self.run_web_push)
+        self.price_alert_thread = self.supervisor.thread("price-alerts", self.run_price_alerts)
+        self.value_check_thread = self.supervisor.thread("value-check", self.run_value_check)
+        self.compare_values_thread = self.supervisor.thread("compare-values", self.run_compare_values)
+        self.push_demo_thread = self.supervisor.thread("push-demo-target", self.run_push_demo)
+        self.note_translation_thread = self.supervisor.thread("note-translation", self.run_note_translation)
         # Several headline workers translate different articles at once. Each
         # job is leased to one worker in an IMMEDIATE transaction, so no article
         # is translated twice; validation and the daily budget are unchanged.
         self.headline_translation_threads = [
-            threading.Thread(target=self.run_headline_translation, args=(index,),
-                             name=f"headline-translation-{index}", daemon=True)
+            self.supervisor.thread(f"headline-translation-{index}", self.run_headline_translation, index)
             for index in range(self.translation_workers)]
-        self.market_translation_thread = threading.Thread(target=self.run_market_translation, name="market-translation", daemon=True)
-        self.result_thread = threading.Thread(target=self.run_results, name="result-publication", daemon=True)
-        self.preview_summary_thread = threading.Thread(target=self.run_preview_summaries, name="preview-summary", daemon=True)
-        self.news_refresh_thread = threading.Thread(target=self.run_news_refresh, name="news-refresh", daemon=True)
-        self.wire_refresh_thread = threading.Thread(target=self.run_company_wire_refresh, name="company-wire-refresh", daemon=True)
-        self.live_refresh_thread = threading.Thread(target=self.run_live_refresh, name="live-refresh", daemon=True)
-        self.pulse_title_thread = threading.Thread(target=self.run_pulse_titles, name="pulse-titles", daemon=True)
-        self.official_research_thread = threading.Thread(target=self.run_official_research, name="official-research", daemon=True)
-        self.deep_analysis_thread = threading.Thread(target=self.run_deep_analysis, name="deep-analysis", daemon=True)
-        self.watch_earnings_thread = threading.Thread(target=self.run_watch_earnings, name="watch-earnings", daemon=True)
-        self.earnings_patrol_thread = threading.Thread(target=self.run_earnings_patrol, name="earnings-patrol", daemon=True)
-        self.earnings_prior_thread = threading.Thread(target=self.run_earnings_prior_backfill, name="earnings-prior-backfill", daemon=True)
-        self.mu_measurement_thread = threading.Thread(target=self.run_mu_measurement, name="mu-earnings-measurement", daemon=True)
+        self.market_translation_thread = self.supervisor.thread("market-translation", self.run_market_translation)
+        self.result_thread = self.supervisor.thread("result-publication", self.run_results)
+        self.preview_summary_thread = self.supervisor.thread("preview-summary", self.run_preview_summaries)
+        self.news_refresh_thread = self.supervisor.thread("news-refresh", self.run_news_refresh)
+        self.wire_refresh_thread = self.supervisor.thread("company-wire-refresh", self.run_company_wire_refresh)
+        self.live_refresh_thread = self.supervisor.thread("live-refresh", self.run_live_refresh)
+        self.pulse_title_thread = self.supervisor.thread("pulse-titles", self.run_pulse_titles)
+        self.official_research_thread = self.supervisor.thread("official-research", self.run_official_research)
+        self.deep_analysis_thread = self.supervisor.thread("deep-analysis", self.run_deep_analysis)
+        self.watch_earnings_thread = self.supervisor.thread("watch-earnings", self.run_watch_earnings)
+        self.earnings_patrol_thread = self.supervisor.thread("earnings-patrol", self.run_earnings_patrol)
+        self.earnings_prior_thread = self.supervisor.thread("earnings-prior-backfill", self.run_earnings_prior_backfill)
+        self.mu_measurement_thread = self.supervisor.thread("mu-earnings-measurement", self.run_mu_measurement)
         self.channel_probe = official_channel_probe.Probe()
-        self.channel_probe_thread = threading.Thread(target=self.run_channel_probe, name="official-channel-probe", daemon=True)
-        self.comparison_warm_thread = threading.Thread(target=self.run_comparison_warm, name="comparison-warm-clock", daemon=True)
-        self.radar_refresh_thread = threading.Thread(target=self.run_radar_refresh, name="radar-refresh-clock", daemon=True)
-        self.pro_compare_thread = threading.Thread(target=self.run_pro_compare, name="pro-compare-check", daemon=True)
-        self.weekly_thread = threading.Thread(target=self.run_weekly, name="weekly-auto-draft-clock", daemon=True)
-        self.ownership_thread = threading.Thread(target=self.run_ownership, name="ownership-data", daemon=True)
-        self.event_results_thread = threading.Thread(target=self.run_event_results, name="event-results", daemon=True)
-        self.news_thread = threading.Thread(target=self.run_stock_news, name="stock-news-intake", daemon=True)
-        self.company_wire_thread = threading.Thread(target=self.run_company_wire, name="company-wire", daemon=True)
+        self.channel_probe_thread = self.supervisor.thread("official-channel-probe", self.run_channel_probe)
+        self.comparison_warm_thread = self.supervisor.thread("comparison-warm-clock", self.run_comparison_warm)
+        self.radar_refresh_thread = self.supervisor.thread("radar-refresh-clock", self.run_radar_refresh)
+        self.pro_compare_thread = self.supervisor.thread("pro-compare-check", self.run_pro_compare)
+        self.weekly_thread = self.supervisor.thread("weekly-auto-draft-clock", self.run_weekly)
+        self.ownership_thread = self.supervisor.thread("ownership-data", self.run_ownership)
+        self.event_results_thread = self.supervisor.thread("event-results", self.run_event_results)
+        self.news_thread = self.supervisor.thread("stock-news-intake", self.run_stock_news)
+        self.company_wire_thread = self.supervisor.thread("company-wire", self.run_company_wire)
         self.company_wire_errors = {}
         # Set by an intake round that stored new headlines; the translator runs right after it (owner, Nov 15: 待たない).
         self.company_wire_arrived = threading.Event()
-        self.company_wire_translation_thread = threading.Thread(target=self.run_company_wire_translation, name="company-wire-translation", daemon=True)
+        self.company_wire_translation_thread = self.supervisor.thread("company-wire-translation", self.run_company_wire_translation)
 
     def run_x_preflight(self):
         # Startup backup may temporarily require one full extra DB-sized copy.
@@ -2381,6 +2381,13 @@ class AutomaticMonitor:
             issues.append("discovery-all-sources-failing")
         if monitor.user_agent_normalized():
             issues.append("user-agent-normalized")
+        workers = getattr(self, "supervisor", None)
+        if workers is not None:
+            # Dec 1 (brief-generator died on SQLITE_BUSY after the 11/30 deploy, unseen): every supervised thread, and an issue
+            # when one is dead or keeps failing. Names, states, counts, exception classes and value-free details only.
+            summary = workers.summary()
+            state["workerThreads"] = summary
+            issues.extend(workers.issues(summary["threads"]))
         state["health"] = {
             "status": "degraded" if issues else ("ready" if state["ready"] else "starting"),
             "issues": issues,
@@ -2432,6 +2439,13 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "monitor:incident-watch")
+            worker_issue = next((issue for issue in issues if issue.startswith("worker-thread-")), None)
+            if worker_issue:
+                monitor.record_operational_incident(
+                    db, "monitor:worker-threads", "monitor", "worker-threads", "critical", worker_issue
+                )
+            else:
+                monitor.resolve_operational_incident(db, "monitor:worker-threads")
             if "discovery-all-sources-failing" in issues:
                 monitor.record_operational_incident(
                     db, "discovery:all-sources", "official-discovery", "all-sources",
