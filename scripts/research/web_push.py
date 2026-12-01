@@ -1160,6 +1160,60 @@ ANNOUNCE_HOLD_SECONDS = 600
 # inside it is never sent, whichever lane, source or quarter label it came with (Nov 23).
 EARNINGS_EVENT_SECONDS = 36 * 3600
 
+# Dec 1 (owner: 「昨日、目標株価の通知きてない」): TSLA CLSA 400 -> 520 was posted 11/30 09:46:57 UTC and read 28 seconds later, but the
+# publication gates did not know CLSA until #1053 was deployed about three hours later. Only then did the change reach the feed, and
+# deliver() measured freshness from the post and from the first reading, so it was passed over silently as 'published-not-fresh'.
+# A price-target change read on time but held back by our own gates is now sent when it first reaches the feed (marked with the time
+# of the post), as long as the post is at most this old. The first time a change reached the feed is kept in push_target_seen, so a
+# restart or a deploy does not make old changes look new.
+TARGET_HELD_LIMIT_SECONDS = 6 * 3600
+TARGET_SEEN_RETENTION_SECONDS = 8 * 86400
+# The first poll with push_target_seen records what is already in the feed as seen when it was read, so nothing old is sent then.
+TARGET_SEEN_START = 'target-seen-start-2026-12-01'
+
+
+def target_first_seen(db, items, now):
+    """event_key -> when each price-target change in `items` first reached the feed (epoch seconds). New changes are recorded now;
+    on the very first poll they are recorded at the time they were read instead (they were in the feed before this table existed)."""
+    db.execute('CREATE TABLE IF NOT EXISTS push_target_seen (event_key TEXT PRIMARY KEY, first_seen REAL NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS push_migrations (name TEXT PRIMARY KEY, applied_at REAL NOT NULL)')
+    changes = {}
+    for raw in items:
+        item = normalize_event(raw)
+        if item is not None and target_change(item) is not None:
+            changes.setdefault(event_key(item), item['observed_timestamp'])
+    with db:
+        started = db.execute('SELECT 1 FROM push_migrations WHERE name=?', (TARGET_SEEN_START,)).fetchone() is not None
+        for key, observed in changes.items():
+            db.execute('INSERT OR IGNORE INTO push_target_seen(event_key, first_seen) VALUES(?,?)', (key, now if started else observed))
+        if not started:
+            db.execute('INSERT OR IGNORE INTO push_migrations(name, applied_at) VALUES(?,?)', (TARGET_SEEN_START, now))
+        db.execute('DELETE FROM push_target_seen WHERE first_seen<?', (now - TARGET_SEEN_RETENTION_SECONDS,))
+    seen = {}
+    for key in changes:
+        row = db.execute('SELECT first_seen FROM push_target_seen WHERE event_key=?', (key,)).fetchone()
+        if row:
+            seen[key] = row['first_seen']
+    return seen
+
+
+def held_target(item, first_seen, now):
+    """True for a price-target change read on time (within 15 minutes of the post) that reached the feed only later, for the first
+    time within the last 5 minutes, from a post at most TARGET_HELD_LIMIT_SECONDS old."""
+    if target_change(item) is None or first_seen is None:
+        return False
+    published = item['published'].timestamp()
+    observed = item['observed_timestamp']
+    return (first_seen - observed > 300 and 0 <= observed - published <= 900 and 0 <= now - first_seen <= 300
+            and 0 <= now - published <= TARGET_HELD_LIMIT_SECONDS)
+
+
+def held_note(published, ja):
+    """The time of the post, added to a held change's notice so an hours-old change is not read as just posted."""
+    if ja:
+        return f"（{published.astimezone(ZoneInfo('Asia/Tokyo')).strftime('%-m/%-d %H:%M')}の投稿）"
+    return f" (posted {published.astimezone(ZoneInfo('America/New_York')).strftime('%b %-d %-I:%M %p')} ET)"
+
 
 # Nov 20 (owner: "the latest MRVL price-target notice did not arrive"): skips were logged for earnings flashes only, so a price-target
 # change that reached no phone left no trace. The same once-per-change log line, and counts by reason, for price-target changes.
@@ -1307,6 +1361,7 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
     target_sent = {}  # target_change -> {status: count} for price-target notices attempted in this call
     figures = [one for one in (normalize_event(raw) for raw in items)
                if one is not None and one.get('kind') == 'earnings' and not one.get('announce')]
+    first_seen = target_first_seen(db, items, now)
     for device in db.execute('SELECT * FROM push_devices WHERE active=1').fetchall():
         if not device['owner_id'] and os.environ.get('WEB_PUSH_ALLOW_PILOT', '').lower() != 'true':
             for raw_item in items:
@@ -1330,8 +1385,20 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
                     skip(item, 'waiting-for-figures', device['id'])
                     continue
                 hold = ANNOUNCE_HOLD_SECONDS
+            key = event_key(item)
+            held = held_target(item, first_seen.get(key), now)
+            if held:
+                # Read on time, held back by our own gates (Dec 1, TSLA CLSA): fresh from when it first reached the feed.
+                observed = first_seen[key]
             # Late discoveries belong in history, never in a fresh-news push.
-            if not 0 <= now - item['published'].timestamp() <= 900 + hold:
+            elif not 0 <= now - item['published'].timestamp() <= 900 + hold:
+                seen_at = first_seen.get(key)
+                if (target_change(item) is not None and seen_at is not None and seen_at - observed > 300
+                        and 0 <= observed - item['published'].timestamp() <= 900 and 0 <= now - seen_at <= 300
+                        and now - item['published'].timestamp() <= 86400):
+                    # Held back by our gates for longer than TARGET_HELD_LIMIT_SECONDS (a post of the last day): logged, never silent.
+                    skip(item, 'held-too-long', device['id'])
+                    continue
                 # A price-target post found only now, more than 15 minutes after it was posted, is named apart from the backlog
                 # (which every poll passes over) so that it is logged.
                 late = target_change(item) is not None and 0 <= now - observed <= 300
@@ -1348,7 +1415,6 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
             if not 0 <= now - observed <= 300 + hold:
                 skip(item, 'observed-not-fresh', device['id'])
                 continue
-            key = event_key(item)
             # Record each network attempt when it actually starts. Reusing the
             # batch timestamp understates queueing for later devices.
             if db.execute('SELECT 1 FROM push_deliveries WHERE device_id=? AND event_key=?', (device['id'], key)).fetchone():
@@ -1400,6 +1466,8 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
                            'body': item['texts']['ja' if ja else 'en'], 'tag': key, 'url': '/research/news'}
             else:
                 payload = price_target_payload(item['ticker'], item['firm'], item['previous'], item['latest'], ja, key, items)
+                if held:
+                    payload = {**payload, 'body': payload['body'] + held_note(item['published'], ja)}
             if quiet:
                 payload = quietly(payload, ja)
             provider_started = monotonic_now()
@@ -1432,6 +1500,7 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
                 counts = target_sent.setdefault(target_change(item), {})
                 counts[status] = counts.get(status, 0) + 1
                 counts['quiet'] = counts.get('quiet', 0) + quiet
+                counts['held'] = counts.get('held', 0) + held
             if status == 'expired':
                 break
     # One line per earnings flash attempted in this call: company, quarter, how many devices, and why others were skipped
@@ -1444,8 +1513,9 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
     # The same line for each price-target change attempted in this call, with the reasons other devices were skipped (since start).
     for change, counts in target_sent.items():
         print(json.dumps({'event': 'push-target-result', 'ticker': change[0], 'firm': change[1], 'latest': change[3],
-                          'sent': sum(v for k, v in counts.items() if k != 'quiet'), 'accepted': counts.get('accepted', 0),
-                          'uncertain': counts.get('uncertain', 0), 'expired': counts.get('expired', 0), 'quiet': counts.get('quiet', 0), 'skips': dict(TARGET_CHANGE_SKIPS.get(change, {}))}), flush=True)
+                          'sent': sum(v for k, v in counts.items() if k not in ('quiet', 'held')), 'accepted': counts.get('accepted', 0),
+                          'uncertain': counts.get('uncertain', 0), 'expired': counts.get('expired', 0), 'quiet': counts.get('quiet', 0),
+                          'held': counts.get('held', 0), 'skips': dict(TARGET_CHANGE_SKIPS.get(change, {}))}), flush=True)
     with db:
         db.execute('DELETE FROM push_deliveries WHERE attempted_at<?',
                    (now - DELIVERY_RETENTION_SECONDS,))
