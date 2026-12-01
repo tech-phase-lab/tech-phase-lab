@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {MODEL_PRICES,usageCost,requestCostBound,reserveAiSpend,serializeBudgetedRequest,monthSpend,MAX_REQUEST_BYTES,MAX_OUTPUT_TOKENS} from '../services/resolute-api/ai-budget.mjs';
-import {callJsonModel,generate,SUMMARY_INSTRUCTIONS,SUMMARY_INSTRUCTIONS_NO_CAUSE,OUTPUT_SCHEMA_NO_CAUSE} from '../services/resolute-api/risk-job.mjs';
+import {callJsonModel,generate,SUMMARY_INSTRUCTIONS,SUMMARY_INSTRUCTIONS_NO_CAUSE,OUTPUT_SCHEMA_NO_CAUSE,CANDIDATE_PUBLISHABLE_RULE} from '../services/resolute-api/risk-job.mjs';
 import {buildCandidates,rankStories,mergeRanking,runCandidates,candidatesMailText,budgetLine,summarizeCandidate,SUMMARY_ATTEMPTS,SUMMARY_MODEL,SUMMARY_BACKSTOP,SUMMARY_BACKSTOPS,TRANSLATE_MODEL} from '../services/resolute-api/shock-candidates.mjs';
 import {aiCache,loadAiCache,contentKey} from '../services/resolute-api/shock-ai-cache.mjs';
 import {estimateShockAiCost,SCENARIOS} from '../services/resolute-api/shock-ai-cost.mjs';
@@ -75,7 +75,8 @@ test('model call: the model and prompt cache key are sent; a refused request (40
 test('summaries: nano writes first; mini writes again only when nano fails the checks, at most twice a run; nano refused → mini for the run',async()=>{
  assert.equal(SUMMARY_MODEL,'gpt-5.4-nano');assert.equal(SUMMARY_BACKSTOP,'gpt-5.4-mini');assert.equal(SUMMARY_BACKSTOPS,2);assert.equal(TRANSLATE_MODEL,'gpt-5.4-nano');
  assert.ok(SUMMARY_INSTRUCTIONS.includes('cause: classify')&&!SUMMARY_INSTRUCTIONS_NO_CAUSE.includes('cause: classify'));
- assert.ok(SUMMARY_INSTRUCTIONS.startsWith(SUMMARY_INSTRUCTIONS_NO_CAUSE.slice(0,-'No markdown.'.length)),'the same rules, without the cause');
+ assert.ok(SUMMARY_INSTRUCTIONS.startsWith(SUMMARY_INSTRUCTIONS_NO_CAUSE.slice(0,-(CANDIDATE_PUBLISHABLE_RULE+'No markdown.').length)),'the same rules, without the cause');
+ assert.ok(SUMMARY_INSTRUCTIONS_NO_CAUSE.endsWith(CANDIDATE_PUBLISHABLE_RULE+'No markdown.')&&!SUMMARY_INSTRUCTIONS.includes(CANDIDATE_PUBLISHABLE_RULE),'the candidates\' wider publishable rule (Dec 1) only for the candidates');
  assert.deepEqual(OUTPUT_SCHEMA_NO_CAUSE.required,['publishable','ja','en']);
  const c={id:'b'.repeat(64),url:'https://news.example/b',title:'Chip stocks tumble on export curbs',body:'Chip stocks tumbled after new export curbs were announced. '+'More detail. '.repeat(600),publishedAt:'2026-11-27T15:00:00.000Z',source:'report',tickers:[]};
  const good={publishable:true,ja:{title:'輸出規制で半導体株が急落',source:'Example Wire',content:'新たな輸出規制の発表を受けて、半導体株が急落しました。',date:'2026年11月27日'},en:{title:'Chip stocks tumble on export curbs',source:'Example Wire',content:'Chip stocks tumbled after new export curbs were announced.',date:'November 27, 2026'}};

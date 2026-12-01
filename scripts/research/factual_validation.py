@@ -29,6 +29,12 @@ MONTHS = {name: i for i, name in enumerate(('January','February','March','April'
 MONTH_ABBREVIATIONS = {'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'Jun': 6,
     'Jul': 7, 'Aug': 8, 'Sep': 9, 'Sept': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12}
 MONTH_VALUES = {**MONTHS, **MONTH_ABBREVIATIONS}
+
+
+def _calendar_month(token):
+    """False for the ordinary words that are spelled like a month ("may", "march") when no day follows them: English writes a month
+    with a capital (Dec 1: the verb in "may be waiting" was read as May, a 5 that no Japanese text has). "may 1" is still May 1."""
+    return not (token.islower() and token.capitalize() in MONTHS)
 # Short month tokens need an explicit following calendar number. This supports
 # issuer dates such as "Oct. 1" without treating a bare name like "Mar" as 3.
 MONTH_PATTERN = (r'\b(' + '|'.join(MONTHS) + r'|(?:'
@@ -218,7 +224,8 @@ def numeric_values(text):
     values.extend((v, 'number') for v in signed_numbers(''.join(remaining)))
     # Spelled calendar terms have numeric Japanese equivalents; no arbitrary
     # number is admitted, and date/quarter relationships are checked separately.
-    values.extend((Decimal(MONTH_VALUES[m[1].capitalize()]), 'number') for m in re.finditer(MONTH_PATTERN, text, re.I))
+    values.extend((Decimal(MONTH_VALUES[m[1].capitalize()]), 'number') for m in re.finditer(MONTH_PATTERN, text, re.I)
+                  if _calendar_month(m[1]) or re.match(r'\s+\d', text[m.end():]))
     # Issuer tables write dates as "5-Oct-26" (ASML's buyback reports): the month
     # name between two numbers is the same calendar month, never an arbitrary number.
     values.extend((Decimal(MONTH_VALUES[m[1].capitalize()]), 'number')

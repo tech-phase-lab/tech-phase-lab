@@ -176,8 +176,9 @@ export function rizelIssues(line: { ja?: unknown; en?: unknown } | null | undefi
 export const RIZEL_ECHO_MAX = 0.5;
 /** …and repeats at least this many of them (a short sentence that names a date of the summary, angle (b), is not a restatement). */
 export const RIZEL_ECHO_MIN_SHARED = 8;
-/** The stock patterns of the Dec 1 notes. */
-export const RIZEL_STOCK = /^[^。！？!?\n]{1,60}か[。！？!?]|か(?:…|\.\.\.)|(?:…|\.\.\.)[。！!]?(?:\n|$)|見て(?:おく|おき|おこう)|気になるのは|かだな|報道ベース/;
+/** The stock patterns of the Dec 1 notes, and (owner, Dec 1 again: 「語尾合わせないでね。『今のままでいい』『変えなくていい』」) the stock
+ * endings 「〜でいい。」「〜なくていい。」「〜しておく。」「〜かな。」 at the end of any sentence and the stock advice 「計画は今のままでいい」. */
+export const RIZEL_STOCK = /^[^。！？!?\n]{1,60}か[。！？!?]|か(?:…|\.\.\.)|(?:…|\.\.\.)[。！!]?(?:\n|$)|見て(?:おく|おき|おこう)|気になるのは|かだな|報道ベース|[でて]いい(?=[。！!？?\n]|$)|て?おく(?=[。！!？?\n]|$)|かな(?=[。！!？?\n]|$)|今のままで(?:いい|大丈夫|OK)|変え(?:なくて|ずに)(?:いい|大丈夫|OK)|計画は(?:今のまま|変えな|そのまま)/;
 const plainText = (t: string) => t.normalize('NFKC').replace(/[\s、。，,．.！!？?「」『』（）()…・:：;；\-—–〜~'"“”‘’]/gu, '');
 function bigrams(t: string): Set<string> {
   const c = [...plainText(t)], out = new Set<string>();
@@ -197,20 +198,39 @@ export function rizelEcho(ja: string, story: { title: string; summary?: string }
   }
   return Math.round(max * 100) / 100;
 }
-/** How a note opens and closes: its first three characters, the last three of its first sentence (when it has two or more), and
- * its last three, punctuation left out. */
-export function rizelShape(ja: string): { open: string; firstEnd: string | null; close: string } {
-  const all = [...plainText(ja)], parts = noteSentences(ja);
-  const firstEnd = parts.length > 1 ? [...plainText(parts[0])].slice(-3).join('') : null;
-  return { open: all.slice(0, 3).join(''), firstEnd, close: all.slice(-3).join('') };
+/** A sentence's ending as compared (owner, Dec 1: 「語尾合わせないでね」): its last RIZEL_ENDING_CHARS characters, punctuation and
+ * a closing particle (よ・ね・な・さ・ぞ・わ) left out, so 「〜変わらないよ。」 and 「〜変わらないね。」 end the same way. */
+export const RIZEL_ENDING_CHARS = 3;
+function sentenceEnding(t: string): string {
+  let c = [...plainText(t)];
+  if (c.length > RIZEL_ENDING_CHARS + 1 && 'よねなさぞわ'.includes(c[c.length - 1])) c = c.slice(0, -1);
+  return c.slice(-RIZEL_ENDING_CHARS).join('');
 }
-/** True when two notes of the same edition open or close the same way. */
+/** How a note opens and closes: its first three characters, the ending of each sentence, and its last ending (`close`). */
+export function rizelShape(ja: string): { open: string; endings: string[]; close: string } {
+  const parts = noteSentences(ja), endings = (parts.length ? parts : [ja]).map(sentenceEnding);
+  return { open: [...plainText(ja)].slice(0, 3).join(''), endings, close: endings[endings.length - 1] ?? '' };
+}
+/** True when two notes of the same edition open the same way or share any sentence ending. */
 export function sameRizelShape(a: string, b: string): boolean {
   const x = rizelShape(a), y = rizelShape(b);
-  return x.open === y.open || x.close === y.close || x.firstEnd !== null && x.firstEnd === y.firstEnd;
+  return x.open === y.open || x.endings.some(e => e && y.endings.includes(e));
+}
+/** The openers and sentence endings of the notes published in the last days (cross-day variety, owner Dec 1): a soft check, handed
+ * to the edition's one rewrite call; it never adds a call and never holds a note back on its own. */
+export function rizelRecentShapes(notes: readonly string[]): { openers: string[]; endings: string[] } {
+  const openers = new Set<string>(), endings = new Set<string>();
+  for (const n of notes) { if (typeof n !== 'string' || !n.trim()) continue; const s = rizelShape(normalizeNote(n)); if (s.open) openers.add(s.open); for (const e of s.endings) if (e) endings.add(e); }
+  return { openers: [...openers].slice(0, 60), endings: [...endings].slice(0, 60) };
+}
+/** True when a note opens or ends the way a recent note did (rizelRecentShapes). */
+export function recentRizelShape(ja: string, recent: { openers: readonly string[]; endings: readonly string[] }): boolean {
+  const s = rizelShape(normalizeNote(ja));
+  return recent.openers.includes(s.open) || s.endings.some(e => recent.endings.includes(e));
 }
 /** Fixed codes for an AI note that breaks the variety rules: 'echo' (a sentence restates the headline or the summary), 'stock'
- * (a stock pattern, RIZEL_STOCK), 'same-pattern' (it opens or closes like another note of the same edition, `others`). */
+ * (a stock pattern or ending, RIZEL_STOCK), 'same-pattern' (it opens like another note of the same edition, `others`, or shares a
+ * sentence ending with it). */
 export function rizelVarietyIssues(line: { ja?: unknown } | null | undefined, story: { title: string; summary?: string }, others: readonly string[] = []): string[] {
   const ja = typeof line?.ja === 'string' ? normalizeNote(line.ja) : '';
   if (!ja) return ['shape'];
