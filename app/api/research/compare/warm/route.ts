@@ -27,8 +27,8 @@ export async function GET(request: Request) {
   // tier (it yields to the member reserve); a copy members already read this minute costs nothing.
   const board = await refreshBoardSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
   console.info(`board snapshot spent=${board.spent} read=${board.read} failed=${board.failed}`);
-  // シェアボード (owner pack share-board-1201): each tile's 5-minute series every 5 minutes while its market trades, and the five quotes no
-  // other snapshot carries every 2 minutes during the regular session (~9 credits a minute then, ~0.6 outside it, never more than 12 a
+  // シェアボード (owner packs share-board-1201 and -5-1201): each tile's 5-minute series every 5 minutes while its market trades, and the eleven
+  // quotes no other snapshot carries every 2 minutes during the regular session (~14 credits a minute then, ~1.4 outside it, never more than 16 a
   // minute, warm tier); nothing is read again while a market is closed. Visitors only read the snapshot (lib/research/share-board-server.ts).
   const share = await refreshShareBoardSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
   if (share.spent || share.read || share.failed) console.info(`share board snapshot spent=${share.spent} read=${share.read} failed=${share.failed}`);

@@ -8,7 +8,7 @@ import { startPolling } from "../price/polling";
 import { sortLeveraged, type LeveragedRow, type LeveragedSort, LEVERAGED_SORTS } from "@/lib/research/leveraged-etfs";
 import {
   ALL_TECH, ALL_TECH_LABEL, BOARD_SETS, BOARD_SET_LABEL, BOARD_TICKERS, HEAT_LEGEND, HEAT_THEMES, LEVERAGED_TOP, SHARE_CARD_TITLE, SHARE_TABS, SHARE_TAB_LABEL,
-  SHARE_QR_URL, barShare, frameHeights, heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, heatChangeText, placeHeat, HEAT_CELL_GAP, readRememberedTab, rememberTab,
+  MEGA_AVERAGE, SHARE_QR_URL, barShare, megaAverage, frameHeights, heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, heatChangeText, placeHeat, HEAT_CELL_GAP, readRememberedTab, rememberTab,
   sharePercent, sharePrice, shareVolume, stampParts, tileLabel, tileName,
   type BoardSet, type BoardTile, type HeatCell, type ShareTab,
 } from "@/lib/research/share-board";
@@ -38,7 +38,7 @@ export default function ShareBoardScreen({ initial }: { initial: ShareBoardData 
   const remembered = useSyncExternalStore(noSubscription, () => readRememberedTab(storage()), () => null);
   const [picked, setTab] = useState<ShareTab | null>(null);
   const tab = picked ?? remembered;
-  const [boardSet, setBoardSet] = useState<BoardSet>("major");
+  const [boardSet, setBoardSet] = useState<BoardSet>("mega");
   const [heatTab, setHeatTab] = useState<string>(ALL_TECH);
   const [sort, setSort] = useState<LeveragedSort>("gainers");
   const [data, setData] = useState<ShareBoardData | null>(initial);
@@ -127,25 +127,34 @@ function Stamp({ ja }: { ja: boolean }) {
 }
 
 // ---- A 株価ボード ----
+/** share-board-5-1201: メガテック is 2 × 4 (seven stocks and メガテック平均, larger tiles and charts); the other tabs 3 × 4. A symbol the
+ * provider cannot serve (no price and no line once the data is in) is not shown. */
 function BoardCard({ ja, data, cardRef, set }: CardProps & { set: BoardSet }) {
+  const shown = BOARD_TICKERS[set].filter(id => !data || data.tiles[id]?.price != null || (data.tiles[id]?.points.length ?? 0) > 1);
+  const mega = set === "mega";
   return <Card ja={ja} cardRef={cardRef} tab="board" chip={BOARD_SET_LABEL[set][ja ? "ja" : "en"]} end={<Stamp ja={ja} />}>
-    <div className={styles.grid}>{BOARD_TICKERS[set].map(id => <Tile key={id} id={id} ja={ja} tile={data?.tiles[id]} />)}</div>
+    <div className={mega ? `${styles.grid} ${styles.gridMega}` : styles.grid}>
+      {shown.map(id => <Tile key={id} id={id} ja={ja} tile={data?.tiles[id]} />)}
+      {mega && <Tile id={MEGA_AVERAGE} ja={ja} tile={data ? megaAverage(data.tiles) : undefined} average />}
+    </div>
   </Card>;
 }
-function Tile({ id, ja, tile }: { id: string; ja: boolean; tile: BoardTile | undefined }) {
+function Tile({ id, ja, tile, average = false }: { id: string; ja: boolean; tile: BoardTile | undefined; average?: boolean }) {
   const change = tile?.percentChange ?? null;
-  return <article className={styles.tile} data-symbol={id}>
+  return <article className={average ? `${styles.tile} ${styles.tileAverage}` : styles.tile} data-symbol={id}>
     <div className={styles.tileTop}>
       <span className={styles.tileName}><b className={tileLabel(id, ja).length > 5 ? styles.long : undefined}>{tileLabel(id, ja)}</b><small>{tileName(id, ja)}</small></span>
       <span className={`${styles.tileChange} ${tone(change)}`}>{sharePercent(change)}{change !== null && <i>%</i>}</span>
     </div>
-    <TileChart tile={tile} />
-    <p className={styles.tilePrice}>{sharePrice(tile?.price)}</p>
+    <TileChart tile={tile} percent={average} />
+    {average ? <p className={styles.tileNote}>{ja ? "7銘柄の平均" : "Average of 7 stocks"}</p> : <p className={styles.tilePrice}>{sharePrice(tile?.price)}</p>}
   </article>;
 }
 /** The day's line (owner pack §3): four faint grid lines, the previous close as a red dotted line, the fill under the line fading downwards
  * in the line's colour, the day's high and low small on the right. */
-function TileChart({ tile }: { tile: BoardTile | undefined }) {
+/** `percent`: the line is in % (メガテック平均), and so are its high and low. */
+function TileChart({ tile, percent = false }: { tile: BoardTile | undefined; percent?: boolean }) {
+  const label = (value: number) => percent ? `${sharePercent(value)}%` : sharePrice(value);
   const id = useId().replace(/:/g, "");
   const points = tile?.points ?? [];
   const prev = tile?.previousClose ?? null;
@@ -164,7 +173,7 @@ function TileChart({ tile }: { tile: BoardTile | undefined }) {
       {prev !== null && points.length > 1 && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
       {points.length > 1 && <path d={line} className={up ? styles.lineUp : styles.lineDown} />}
     </svg>
-    <span className={styles.hilo}><span>{tile?.high != null ? sharePrice(tile.high) : ""}</span><span>{tile?.low != null ? sharePrice(tile.low) : ""}</span></span>
+    <span className={styles.hilo}><span>{tile?.high != null ? label(tile.high) : ""}</span><span>{tile?.low != null ? label(tile.low) : ""}</span></span>
   </div>;
 }
 

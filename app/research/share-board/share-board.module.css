@@ -79,6 +79,12 @@
 .prevLine { stroke:#ff4d5e; stroke-width:1; stroke-dasharray:3 3; vector-effect:non-scaling-stroke; opacity:.85; }
 .lineUp, .lineDown { fill:none; stroke-width:1.5; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .lineUp { stroke:#2fd39b; } .lineDown { stroke:#ff5f6f; }
+/* メガテック: 2 × 4, larger tiles and charts (share-board-5-1201 §3); the eighth tile is メガテック平均. */
+.gridMega { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tileAverage { border-color:#245446; background:rgba(16,40,36,.82); }
+/* Its label may take two lines, so the average on the right stays large. */
+.tileAverage .tileName b { white-space:normal; font-size:clamp(10px,7.6cqi,13px); line-height:1.15; align-self:start; }
+.tileNote { margin:1px 0 0; text-align:center; font-size:clamp(9px,7cqi,12px); line-height:1.4; color:#9fb0bd; }
 .tilePrice { margin:1px 0 0; text-align:center; font-size:clamp(11px,13cqi,19px); font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; }
 
 /* B ヒートマップ */
