@@ -132,6 +132,7 @@ class PrimaryDiscoverySchedulerTests(unittest.TestCase):
         self.assertEqual(counts['ASML'], 1)
         self.assertTrue(any({'MU', 'NBIS'} <= tickers for tickers in committed_at_wake))
         self.assertEqual(set(maximum.values()), {1})
+        self.assertTrue(self.app.flush_snapshot())  # Dec 2: the snapshot writer writes it off the database lock
         snapshot = json.loads(self.app.snapshot_path.read_text())
         self.assertTrue({'MU', 'NBIS'} <= {row['ticker'] for row in snapshot['discoveryRuns']})
 
