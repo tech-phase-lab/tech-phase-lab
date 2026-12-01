@@ -142,6 +142,8 @@ PUSH_TEXT = {
     "backup-failed": ("バックアップに失敗しました", "データのバックアップが取れていません。"),
     "backup-overdue": ("バックアップが遅れています", "データのバックアップが期限を過ぎています。"),
     "incident-watch-failed": ("障害見張りが失敗しました", "監視の見張り自体が動いていません。"),
+    "worker-thread-dead": ("監視の処理が止まっています", "監視サーバーの処理（スレッド）が1つ止まりました。/health の workerThreads を確認してください。"),
+    "worker-thread-failing": ("監視の処理が失敗を繰り返しています", "監視サーバーの処理（スレッド）が再起動を繰り返しています。/health の workerThreads を確認してください。"),
 }
 
 

@@ -207,7 +207,7 @@ class Background(unittest.TestCase):
         self.assertFalse(prior.enabled({'EARNINGS_PRIOR_BACKFILL': 'false'}))
         self.assertTrue(prior.enabled({}))
         service = (ROOT / 'scripts/research/service.py').read_text()
-        self.assertIn('target=self.run_earnings_prior_backfill, name="earnings-prior-backfill", daemon=True', service)
+        self.assertIn('self.supervisor.thread("earnings-prior-backfill", self.run_earnings_prior_backfill)', service)
         self.assertIn('self.earnings_prior_thread.start()', service)
         self.assertEqual(prior.INTERVAL, timedelta(hours=6))
 
