@@ -332,6 +332,49 @@ export const SHARE_QR_URL = "https://techphase.app";
 export const CARD_WIDTH = 368, CARD_HEIGHT = 556, TOP_ROW = 46, SUB_ROW = 38, IMAGE_WIDTH = 1080;
 /** The rows above the card: the three cards' tabs and 画像で保存, then the selected card's own tabs (share-board-3-1201 §2), and the gap. */
 export const ABOVE_CARD = TOP_ROW + SUB_ROW + 8;
+/** 「画像で保存」 opens a sheet with the two shapes (owner pack share-board-6-1202 §2): 縦長 is the card on the screen (1080 wide), 正方形 a
+ * 1080 × 1080 image painted from an off-screen 460 × 460 card built from the same parts (never the tall card stretched or cut). The shape
+ * last chosen is remembered on the device. */
+export type ShareShape = "tall" | "square";
+export const SHARE_SHAPES: readonly ShareShape[] = ["tall", "square"];
+export const SHARE_SHAPE_LABEL: Record<ShareShape, { ja: string; en: string; noteJa: string; noteEn: string }> = {
+  tall: { ja: "縦長", en: "Tall", noteJa: "LINE・ストーリー向け", noteEn: "For LINE and Stories" },
+  square: { ja: "正方形", en: "Square", noteJa: "X・インスタ向け", noteEn: "For X and Instagram" },
+};
+export const SQUARE_CARD = 460, SQUARE_IMAGE = 1080;
+export const SHARE_SHAPE_KEY = "tech-phase:share-board:shape:v1";
+export const isShareShape = (value: unknown): value is ShareShape => value === "tall" || value === "square";
+export function readRememberedShape(storage: Pick<Storage, "getItem"> | null): ShareShape {
+  try { const saved = storage?.getItem(SHARE_SHAPE_KEY); return isShareShape(saved) ? saved : "tall"; } catch { return "tall"; }
+}
+export function rememberShape(storage: Pick<Storage, "setItem"> | null, shape: ShareShape) {
+  try { storage?.setItem(SHARE_SHAPE_KEY, shape); } catch { /* storage can be unavailable: the image is still saved */ }
+}
+/** The saved image's size in px: 1080 wide; the square one 1080 × 1080. */
+export function shareImageSize(shape: ShareShape): { width: number; height: number } {
+  return shape === "square" ? { width: SQUARE_IMAGE, height: SQUARE_IMAGE } : { width: IMAGE_WIDTH, height: Math.round(CARD_HEIGHT * IMAGE_WIDTH / CARD_WIDTH) };
+}
+/** The PRO badge beside techphase.app (owner pack share-board-6-1202 §3): PRO members and the owner's accounts only (the owner counts as PRO,
+ * AGENTS.md operator access); FREE and signed-out visitors get nothing, not even 「FREE」. PRO members can turn it off in the sheet
+ * (「［PRO］を付ける」, on at first), and the choice is remembered on the device. */
+export const SHARE_BADGE_KEY = "tech-phase:share-board:pro-badge:v1";
+export const shareBadgeAllowed = (plan: "free" | "pro" | null, ownerAccount: boolean, ownerRole = false) => plan === "pro" || ownerAccount || ownerRole;
+export function readBadgeOn(storage: Pick<Storage, "getItem"> | null): boolean {
+  try { return storage?.getItem(SHARE_BADGE_KEY) !== "off"; } catch { return true; }
+}
+export function rememberBadge(storage: Pick<Storage, "setItem"> | null, on: boolean) {
+  try { storage?.setItem(SHARE_BADGE_KEY, on ? "on" : "off"); } catch { /* storage can be unavailable */ }
+}
+/** The square heatmap's frames (share-board-6-1202 §2, sample 1): the first group (半導体) on the left half, the other groups stacked on the
+ * right half, each as tall as its share of their stocks (frameHeights); a single group fills the whole area. No gap but `gap` between frames. */
+export function squareHeatFrames(groups: readonly HeatGroup[], box: { w: number; h: number }, gap: number): (Rect & { group: HeatGroup })[] {
+  if (!groups.length) return [];
+  if (groups.length === 1) return [{ group: groups[0], x: 0, y: 0, w: box.w, h: box.h }];
+  const left = Math.round((box.w - gap) / 2), right = box.w - gap - left, rest = groups.slice(1);
+  const heights = frameHeights(rest, box.h - gap * (rest.length - 1));
+  let y = 0;
+  return [{ group: groups[0], x: 0, y: 0, w: left, h: box.h }, ...rest.map((group, i) => { const frame = { group, x: left + gap, y, w: right, h: heights[i] }; y += heights[i] + gap; return frame; })];
+}
 /** How much the top row and card are scaled on a screen: down on a phone narrower than the card plus its gutters (360 → ~0.935), never up
  * on a phone; on a computer up to the earlier ~460px width while the whole card stays on the screen. */
 export function shareScale(width: number, height: number): number {
