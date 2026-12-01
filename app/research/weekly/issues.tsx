@@ -24,7 +24,7 @@ type Part = (
 const SECTION_TITLES: Partial<Record<Section, [string, string]>> = { earnings: ["決算", "Earnings"], indicators: ["経済指標", "Economic indicators"], market: ["市場全体の流れ", "The wider market"] };
 export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string; archivedAt?: string | null; request?: string;
   /** The English edition (owner, Nov 30), only while it matches the Japanese; `english` is its state for the owner's panel. */
-  en?: Pick<Issue, "headline" | "lead" | "parts" | "sources">; english?: { state: "fresh" | "pending" | "failed" | "stale" | "none"; kept: string[] } };
+  en?: Pick<Issue, "headline" | "lead" | "parts" | "sources">; english?: { state: "fresh" | "pending" | "retry" | "failed" | "checks" | "stale" | "none"; kept: string[] } };
 type Listed = { number: number; date: string; headline: string; headlineEn?: string };
 /** The issue as an English reader sees it: the English edition when there is one, else the Japanese original (never nothing). */
 export function readerIssue(issue: Issue, lang: "ja" | "en"): { issue: Issue; japaneseShown: boolean } {
@@ -251,9 +251,12 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
 /** The English edition's line on a draft (owner, Nov 30). */
 function englishLine(english: NonNullable<Issue["english"]>, edited: boolean) {
   if (edited || english.state === "stale") return "英語版: 日本語を直したので、いまの英語版は使いません。公開のときに作り直します。それまで英語の読者には日本語を表示します。";
-  if (english.state === "fresh") return english.kept.length ? `英語版: 作成済み。${english.kept.length}か所は数字・銘柄の確認に通らず、日本語のままです。` : "英語版: 作成済み。数字・銘柄の確認済みです。";
-  if (english.state === "pending") return "英語版: 作成待ちです。";
-  if (english.state === "failed") return "英語版: 作成に失敗しました。同じ日本語では自動でやり直しません。英語の読者には日本語を表示し、日本語を直して公開すると作り直します。";
+  if (english.state === "fresh") return "英語版: 作成済み。数字・銘柄の確認済みです。";
+  if (english.state === "pending") return "英語版: 作成待ちです。監視サービスが1分ごとに順番に作ります。";
+  // Owner, Dec 1: one automatic retry about ten minutes after a failure; an English issue with Japanese sentences in it is never shown.
+  if (english.state === "retry") return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。それまで英語の読者には日本語を表示します。";
+  if (english.state === "failed") return "英語版: やり直しても作成できませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。";
+  if (english.state === "checks") return `英語版: ${english.kept.length}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。`;
   return "英語版: まだありません。公開のときに作ります。";
 }
 

@@ -61,6 +61,11 @@ def connect(path):
     for column in ("en", "en_source", "en_state", "en_attempt"):
         if column not in columns:
             db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    # Dec 1 (owner): a failed request is tried once more about ten minutes later, and texts that fail the checks are asked once more; the
+    # counts belong to the Japanese in en_attempt. en_kept: the texts still failing the checks after that (the English is then not shown).
+    for column, kind in (("en_failures", "INTEGER NOT NULL DEFAULT 0"), ("en_retry_at", "REAL NOT NULL DEFAULT 0"), ("en_kept", "TEXT NOT NULL DEFAULT ''")):
+        if column not in columns:
+            db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} {kind}")
     db.commit()
     return db
 
@@ -255,24 +260,41 @@ def fingerprint(issue):
 
 
 def english_edition(row):
-    """The stored English edition when it still belongs to the row's Japanese, else None (the reader then gets the Japanese)."""
+    """The stored English edition when it still belongs to the row's Japanese and every text in it is English, else None (the reader then
+    gets the Japanese). Dec 1 (owner): an English issue with Japanese sentences mixed in is never shown."""
     if not row["en"] or row["en_source"] != fingerprint(row_issue(row)):
         return None
     try:
-        return json.loads(row["en"])
+        edition = json.loads(row["en"])
     except ValueError:
         return None
+    return None if edition.get("kept") else edition
+
+
+MAX_FAILURES = 2  # the first request and one more, about ten minutes later (owner, Dec 1)
+
+
+def english_kept(row):
+    try:
+        return json.loads(row["en_kept"] or "[]") or (json.loads(row["en"]).get("kept", []) if row["en"] else [])
+    except ValueError:
+        return []
 
 
 def english_state(row):
-    """For the owner's panel: 'fresh' (matches the Japanese), 'pending' (asked for), 'failed' (the request for this Japanese failed; not
-    retried by itself), 'stale' (made from an earlier Japanese) or 'none'."""
+    """For the owner's panel: 'fresh' (matches the Japanese), 'pending' (asked for, or a published issue the service will translate),
+    'retry' (the request for this Japanese failed; tried once more about ten minutes later), 'failed' (it failed again), 'checks' (some texts
+    failed the number and name checks twice; readers get the Japanese), 'stale' (made from an earlier Japanese) or 'none'."""
     current = fingerprint(row_issue(row))
-    if row["en"] and row["en_source"] == current:
+    if english_edition(row) is not None:
         return "fresh"
-    if row["en_attempt"] == current and row["en_state"] == "failed":
-        return "failed"
-    if row["en_state"] == "wanted" or row["en_attempt"] == current:
+    if row["en_attempt"] == current:
+        if row["en_state"] in ("checks", "done"):  # "done" here: an edition made before Dec 1 with Japanese texts left in it
+            return "checks"
+        if row["en_state"] == "failed":
+            return "retry" if row["en_failures"] < MAX_FAILURES else "failed"
+        return "pending"
+    if row["en_state"] == "wanted" or row["status"] == "published":
         return "pending"
     return "stale" if row["en"] else "none"
 
@@ -293,7 +315,7 @@ def _issue(row, owner=False):
     if owner:
         value.update(notes=json.loads(row["notes"]), auto=bool(row["auto"]), updatedAt=row["updated_at"], createdAt=row["created_at"],
                      archivedAt=row["archived_at"], request=row["owner_request"],
-                     english={"state": english_state(row), "kept": (edition or {}).get("kept", [])})
+                     english={"state": english_state(row), "kept": english_kept(row) if row["en_attempt"] == fingerprint(row_issue(row)) else []})
     return value
 
 
@@ -403,7 +425,8 @@ def _publish(db, issue_id, now, replace=False):
     db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,archived_at=NULL,updated_at=? WHERE id=?", (number, now, now, issue_id))
     # Published without a current English edition (none yet, or the owner edited the Japanese after it was made): ask for it again
     # (owner, Nov 30). The service makes it in the background; until then English readers see the Japanese.
-    if english_edition(row) is None:
+    # Not when this very Japanese was already tried: its retry (if any is left) is the service's, so a publication never adds a request.
+    if english_edition(row) is None and row["en_attempt"] != fingerprint(row_issue(row)):
         db.execute("UPDATE weekly_issues SET en_state='wanted' WHERE id=?", (issue_id,))
     for other in same_week(db, row["date"], "draft"):
         if other["id"] != issue_id:
