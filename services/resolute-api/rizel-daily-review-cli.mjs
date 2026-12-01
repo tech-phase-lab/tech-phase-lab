@@ -11,7 +11,7 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishPicks,retryPublishDay,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa} from './shock-redo.mjs';
+import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
@@ -55,12 +55,12 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    // The feed is read once, back to the first day's window (the provider pages from the newest item: one read, not one per day).
    const all=days.length?await readFeed({since:Date.parse(`${days[0]}T08:20:00+09:00`)-72*3600000}):null;
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_FEED',items:(all?.reportUpdates?.length??0)+(all?.items?.length??0),oldest:all?.reportCoverage?.oldestPublishedAt??null}));
-   const rows=await runRedoBacktest({days,readFeed:async()=>all,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),budgetPool});
+   const rows=await runRedoBacktest({days,readFeed:async()=>all,readMoves:withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
   }else if(mode==='candidates'&&redoEnabled()){
    const now=new Date(),run=redoRunAt(now);
    if(run!=='first'&&run!=='final')console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
-   else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
+   else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
   }else if(mode==='candidates'){
    const now=new Date();
    if(!ownerPick)console.log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES',state:'owner-pick-off'}));

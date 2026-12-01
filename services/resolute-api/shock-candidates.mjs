@@ -8,7 +8,7 @@ import {applyMarketReaction,candidateMarket} from '../../lib/resolute/risk-marke
 import {storyScope,headlineSubject,isBarePriceMove,sameEvent,isIndexSubject} from '../../lib/resolute/risk-scope.ts';
 import {editionAt,publishRunOf,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
 import {rubricFor,rubricStars,measuredCap,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
-import {isJapaneseCopy} from '../../lib/resolute/ja-text.ts';
+import {isJapanesePick} from '../../lib/resolute/ja-text.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {parseRiskArticle,parseRiskRizel,readingParts,formatReading,riskDate,marketStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
@@ -283,14 +283,15 @@ export const SUMMARY_MODEL='gpt-5.4-nano',SUMMARY_BACKSTOP='gpt-5.4-mini',SUMMAR
  * the whole text. */
 export const SUMMARY_BODY_CHARS=4000;
 const RUN_REASONS=['not-publishable','new-number','japanese-amount','not-japanese','banned-wording','shape','unknown'];
-/** The Japanese copy without the fixed closing question is Japanese (ja-text.ts). */
+/** The Japanese copy (headline and summary, without the fixed closing question) is Japanese (ja-text.ts isJapanesePick): every
+ * pick path uses it (Dec 2 backtest: an English headline was picked). */
 export function japaneseSummary(ja){
  if(!ja||typeof ja.content!=='string')return false;
- const q=SUMMARY_QUESTION.ja,t=ja.content.trim();return isJapaneseCopy({title:ja.title,content:(t.endsWith(q)?t.slice(0,-q.length):t).trim()});
+ const q=SUMMARY_QUESTION.ja,t=ja.content.trim();return isJapanesePick({title:ja.title,content:(t.endsWith(q)?t.slice(0,-q.length):t).trim()});
 }
 /** The candidates' summary: generate() with the cheaper model first, no cause (the candidates never carry it) and a bounded text. */
 export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null}={}){
- return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS});
+ return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle:true});
 }
 const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='object'&&typeof v.en==='object'||RUN_REASONS.includes(v.withheld))?v:undefined;
 /** The day's candidates: up to `limits` per group in the ranking's order, each summarised (a withheld summary is replaced by the next

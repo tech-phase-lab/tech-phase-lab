@@ -1,7 +1,10 @@
 import { RISK_POLICY } from './risk-policy.ts';
 import { readingParts, formatReading, type RiskMarket } from './risk.ts';
-import { isJapaneseText } from './ja-text.ts';
-import { storyTerms, normalizeNote, RIZEL_LINES, RIZEL_MAX_CHARS, RIZEL_CLICHES } from './shock-picks.ts';
+import { isJapaneseText, isJapaneseHeadline } from './ja-text.ts';
+import { storyTerms, normalizeNote, RIZEL_LINES, RIZEL_MAX_CHARS, RIZEL_CLICHES, rizelEcho, RIZEL_ECHO_MAX } from './shock-picks.ts';
+import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
+import { priorityTopics } from './shock-priority.ts';
+import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
 import { namedCompanies } from './risk-companies.ts';
 /** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
@@ -46,16 +49,20 @@ export type CauseVerdict = {
 export const MAX_FROM_SECTOR = 3, MAX_FROM_INTRADAY = 3;
 const band = (move: number, bands: readonly number[]) => { let s = 1; for (const b of bands) if (Math.abs(move) >= b) s++; return Math.min(5, s); };
 const intradayOf = (x: { intraday?: { changePercent: number } | number } | null | undefined) => x ? (typeof x.intraday === 'number' ? x.intraday : x.intraday?.changePercent) : undefined;
-/** The large-cap index row alone: its close on the full table, its intraday extreme up to ★3. Null when not measured. */
-export function indexRowStars(market: RiskMarket): number | null {
-  const n = market?.reading?.nas100;
-  if (!n || !Number.isFinite(n.changePercent)) return null;
+/** The ★ basis for ★4 / ★5 (backtest, Dec 2: Nov 20's TP大型株100 close was −4.6% while the NASDAQ-100 itself closed −5.6%, and the
+ * owner expects ★5): the NASDAQ-100's own close when it is known (`ndxClose`, read with the moves), else TP大型株100's close. */
+export type StarBasis = { ndxClose?: number | null };
+const closeOf = (market: RiskMarket, basis?: StarBasis) => typeof basis?.ndxClose === 'number' && Number.isFinite(basis.ndxClose) ? basis.ndxClose : market?.reading?.nas100?.changePercent;
+/** The large-cap row alone: the close on the full table, the intraday extreme up to ★3. Null when not measured. */
+export function indexRowStars(market: RiskMarket, basis?: StarBasis): number | null {
+  const n = market?.reading?.nas100, close = closeOf(market, basis);
+  if (typeof close !== 'number' || !Number.isFinite(close)) return null;
   const intra = intradayOf(n);
-  return Math.max(band(n.changePercent, STAR_BANDS.nas100), typeof intra === 'number' ? Math.min(MAX_FROM_INTRADAY, band(intra, STAR_BANDS.nas100)) : 1);
+  return Math.max(band(close, STAR_BANDS.nas100), typeof intra === 'number' ? Math.min(MAX_FROM_INTRADAY, band(intra, STAR_BANDS.nas100)) : 1);
 }
 /** The table stars of a story (null without a measured move). Market-wide and chip-sector news: the large-cap row, or the chip row
  * up to ★3. Single-company news: the stock's own row up to ★3 (its index rows do not count: the story is about the stock). */
-export function tableStars(market: RiskMarket): number | null {
+export function tableStars(market: RiskMarket, basis?: StarBasis): number | null {
   const r = market?.reading;
   if (!r) return null;
   const capped = (x: { changePercent: number; intraday?: { changePercent: number } | number } | null | undefined, bands: readonly number[]) => {
@@ -64,12 +71,12 @@ export function tableStars(market: RiskMarket): number | null {
     return Math.min(MAX_FROM_SECTOR, Math.max(band(x.changePercent, bands), typeof intra === 'number' ? band(intra, bands) : 1));
   };
   if (market.index === 'company') return market.company ? capped(r.company ?? null, STAR_BANDS.stock) : null;
-  const rows = [indexRowStars(market), capped(r.sox, STAR_BANDS.sox)].filter((x): x is number => x !== null);
+  const rows = [r.nas100 ? indexRowStars(market, basis) : null, capped(r.sox, STAR_BANDS.sox)].filter((x): x is number => x !== null);
   return rows.length ? Math.max(...rows) : null;
 }
 /** The highest ★ the large-cap close allows: 5 at ≥5%, 4 at ≥3.5%, else 3. */
-export function closeCeiling(market: RiskMarket): number {
-  const c = market?.reading?.nas100?.changePercent;
+export function closeCeiling(market: RiskMarket, basis?: StarBasis): number {
+  const c = closeOf(market, basis);
   if (typeof c !== 'number' || !Number.isFinite(c)) return 3;
   const s = band(c, STAR_BANDS.nas100);
   return s >= 4 ? s : 3;
@@ -77,16 +84,16 @@ export function closeCeiling(market: RiskMarket): number {
 /** The story's ★ (null: not published). No measured move → null. Not causal → null (it did not move the market; it never takes the
  * move's ★). Otherwise the table ★ moved by the AI's adjust (one step at most), never above what the large-cap close allows (★4 and
  * ★5 only from the close). Single-company news is ★3 at most unless a mega-cap's news moved the index (then the index row). */
-export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: readonly string[] = []): number | null {
+export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: readonly string[] = [], basis?: StarBasis): number | null {
   if (!verdict || verdict.causal !== true) return null;
   const company = market?.index === 'company';
   const mega = company && (tickers.some(t => MEGACAPS.has(t)) || (!!market.company && MEGACAPS.has(market.company.ticker)));
-  const indexBase = mega && verdict.movedIndex === true ? indexRowStars(market) : null;
-  const base = indexBase ?? tableStars(market);
+  const indexBase = mega && verdict.movedIndex === true ? indexRowStars(market, basis) : null;
+  const base = indexBase ?? tableStars(market, basis);
   if (base === null) return null;
   const adjust = Math.max(-REDO_POLICY.maxAdjust, Math.min(REDO_POLICY.maxAdjust, Math.round(Number(verdict.adjust) || 0)));
   let stars = Math.max(1, Math.min(5, base + adjust));
-  stars = Math.min(stars, company && indexBase === null ? REDO_POLICY.companyMaxStars : closeCeiling(market));
+  stars = Math.min(stars, company && indexBase === null ? REDO_POLICY.companyMaxStars : closeCeiling(market, basis));
   return stars;
 }
 
@@ -99,7 +106,7 @@ const HEDGE = /とは限りません|とは限らない|かもしれません|�
 const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自分も/;
 /** Buy / sell recommendations. */
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
-export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[] };
+export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[] };
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
 export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
   const raw = typeof line?.ja === 'string' ? line.ja : '';
@@ -126,6 +133,15 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   const t = ja.normalize('NFKC');
   const measuredNumber = (facts.measured ?? []).join(' ').normalize('NFKC').match(/\d+(?:\.\d+)?/g)?.some(n => n.length > 1 && t.includes(n)) ?? false;
   if (!terms.some(w => t.includes(w)) && !measuredNumber) codes.push('generic');
+  // A view, not only the numbers again (backtest, Dec 2): at least one sentence without a figure, and not a restatement of the
+  // headline or the summary.
+  const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
+  if (sentences.length && sentences.every(x => /[0-9０-９]/.test(x))) codes.push('no-view');
+  if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
+  // Endings vary across the day's comments (`others`: the lines already written today).
+  const endsOf = (x: string) => x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));
+  const used = new Set((facts.others ?? []).flatMap(endsOf));
+  if (endsOf(ja).some(e => used.has(e))) codes.push('ending-repeat');
   return [...new Set(codes)];
 }
 
@@ -143,11 +159,11 @@ const stripQuestion = (t: string, q?: string) => { const s = t.trim(); return q 
  * ★, no source URL, no ★, an empty or bland RIZEL line. */
 export function gateIssues(item: RedoItem, { question, facts }: { question?: string; facts?: RedoLineFacts } = {}): string[] {
   const codes: string[] = [];
-  if (!isJapaneseText(stripQuestion(item.ja?.content ?? '', question))) codes.push('english');
+  if (!isJapaneseText(stripQuestion(item.ja?.content ?? '', question)) || !isJapaneseHeadline(item.ja?.title)) codes.push('english');
   let parts: unknown[] = [];
   try { parts = readingParts(item.market, 'ja'); } catch { parts = []; }
   if (!parts.length && !item.owner) codes.push('no-numbers');
-  if (!item.url || !/^https:\/\//.test(item.url)) codes.push('no-url');
+  if (!item.url || !/^https:\/\//.test(item.url) || badSourceUrl(item.url)) codes.push('no-url');
   if (!Number.isInteger(item.stars)) codes.push('no-stars');
   if (!item.owner) {
     let measured: string[] = [];
@@ -241,3 +257,41 @@ export function redoAnswerOpen(day: string, now: Date): boolean {
 /** The schedules to set on the Railway services at the switch (UTC; owner approval needed, not applied by this change):
  * the candidate service runs at 01:00 and 06:00 JST, the publish service at 08:20 JST as now. */
 export const REDO_CRON = Object.freeze({ candidates: '0 16,21 * * *', publish: '20 23 * * *' });
+
+// ---- What may be picked (backtest, Dec 2). ----
+/** Sources that are not articles (YouTube videos were picked on Nov 19, Dec 1 and Dec 2). */
+export function badSourceUrl(url: unknown): boolean {
+  if (typeof url !== 'string') return true;
+  try { const h = new URL(url).hostname.toLowerCase(); return /(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h); } catch { return true; }
+}
+/** Futures-only items (Dec 1): a headline about futures is not the session's news. */
+export const FUTURES = /\bfutures?\b|先物/i;
+const STOP = new Set(['the', 'and', 'for', 'its', 'new', 'but', 'are', 'was', 'has', 'not', 'all', 'out', 'off', 'per', 'now', 'set', 'say', 'see', 'sees', 'top', 'big', 'next', 'stock', 'stocks', 'shares', 'share', 'market', 'markets', 'after', 'amid', 'says', 'said', 'with', 'from', 'into', 'over', 'what', 'this', 'that', 'will', 'more', 'than', 'their', 'about', 'report', 'reports', 'news', 'today', 'week', 'investors', 'wall', 'street', 'rises', 'falls', 'rally', 'drop', 'gains', 'higher', 'lower', 'record', 'year', 'could', 'would', 'should', 'here', 'why', 'how']);
+const keyWords = (t: string) => new Set((t.normalize('NFKC').toLowerCase().match(/[a-z][a-z'’-]{2,}/g) ?? []).map(w => w.replace(/['’]s$/, '')).filter(w => !STOP.has(w)));
+/** Topics where every story is "the same event" for one day's edition (Nov 20: three Fed speakers were three picks). */
+const ONE_PER_TOPIC = new Set(['rates', 'oil', 'tariff', 'retaliation', 'hormuz', 'recession', 'index', 'crash']);
+/** Two stories about the same event or topic (one pick each day): the same event (risk-scope sameEvent), the same named company,
+ * the same must-capture topic of the macro kind (rates, oil, tariffs…), or two or more shared key words of the headlines. */
+export function sameTopic(a: { title: string; tickers?: readonly string[] }, b: { title: string; tickers?: readonly string[] }): boolean {
+  if (sameEvent(a, b)) return true;
+  const ca = new Set([...namedCompanies(a.title), ...(a.tickers ?? [])]), cb = [...namedCompanies(b.title), ...(b.tickers ?? [])];
+  if (cb.some(x => ca.has(x))) return true;
+  const ta = new Set(priorityTopics(a.title).map(t => t.key).filter(k => ONE_PER_TOPIC.has(k)));
+  if (priorityTopics(b.title).some(t => ta.has(t.key))) return true;
+  const ka = keyWords(a.title); let shared = 0;
+  for (const w of keyWords(b.title)) if (ka.has(w)) shared++;
+  return shared >= 2;
+}
+const RESULTS = /\b(?:earnings|results|revenue|sales|guidance|forecast|outlook|quarter(?:ly)?|Q[1-4]|beats?|miss(?:es|ed)?|profit|EPS)\b|決算|売上高|業績|見通し/i;
+/** A story is scored only against the session it reports (backtest, Dec 2: on Nov 26 three after-close stories about the previous
+ * day's fall were scored against a +0.2% session). Published during the session: yes. Published outside it (after the previous close
+ * or before the open): not when its headline states a market move (that move is the previous session's, or a pre-market one); and
+ * from before the edition's own window (the carry-over) only a company's results. */
+export function scoredOnOwnSession(c: { title: string; publishedAt: string }, session: string | null, editionFrom: number): boolean {
+  if (!session) return false;
+  const at = newsInstant(c.publishedAt);
+  if (duringSession(at) === session) return true;
+  if (headlineDirection(c.title) && storyScope(c.title) !== 'company') return false;
+  if (at.getTime() < editionFrom) return storyScope(c.title) === 'company' && RESULTS.test(c.title.normalize('NFKC'));
+  return true;
+}

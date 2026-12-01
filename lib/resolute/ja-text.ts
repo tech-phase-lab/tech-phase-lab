@@ -20,16 +20,22 @@ export function isJapaneseText(text: unknown): boolean {
   if (count(t, LATIN_CHAR) > 4 * count(t, JA_CHAR)) return false;
   return !ENGLISH_RUN.test(t);
 }
-/** A Japanese headline: no English sentence in it (an English run of ENGLISH_RUN_WORDS words or more). Short headlines may be a
- * product or ticker name in Latin letters, so kana are not required. */
+/** A Japanese headline (Dec 2 backtest: 「Nasdaq Set for Fresh Decline…」 was picked as a title): no English run of
+ * ENGLISH_RUN_WORDS words or more, and a headline of three or more English words has Japanese in it. A short Latin name alone
+ * (「GB300」) is accepted. */
 export function isJapaneseHeadline(text: unknown): boolean {
   if (typeof text !== 'string') return false;
   const t = text.normalize('NFKC').trim();
-  return !!t && !ENGLISH_RUN.test(t);
+  if (!t || ENGLISH_RUN.test(t)) return false;
+  const words = t.match(/[A-Za-z][A-Za-z'’.&-]*/g) ?? [];
+  return words.length < 3 || count(t, JA_CHAR) > 0;
 }
-/** True when a Japanese copy's summary (content) is Japanese. The headline is not required to be: short headlines are often a
- * product or ticker name, and the headline of a story with no summary is translated separately (translateTitles). The caller
- * strips the fixed closing question first. */
+/** True when a Japanese copy's summary (content) is Japanese (the summary step's check: the headline of a story is checked where
+ * it is picked, isJapanesePick). The caller strips the fixed closing question. */
 export function isJapaneseCopy(copy: { title?: unknown; content?: unknown } | null | undefined): boolean {
   return !!copy && isJapaneseText(copy.content);
+}
+/** Every pick path (planned, published, owner page): the headline and the summary are Japanese. */
+export function isJapanesePick(copy: { title?: unknown; content?: unknown } | null | undefined): boolean {
+  return !!copy && isJapaneseHeadline(copy.title) && isJapaneseText(copy.content);
 }
