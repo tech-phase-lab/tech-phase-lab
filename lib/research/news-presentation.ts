@@ -38,16 +38,10 @@ export function officialNewsDisplay(item: OfficialUpdate, lang: Language, briefs
     body: additionalNewsDetail([label, compact.title, ...(item.brief ? [sourceTitle] : []), ...compact.visibleFacts], body, item.sources?.map(source => source.publisher)) };
 }
 
-/** Owner, Oct 9: the Japanese view never shows English while the translation is on its way. A story without a checked Japanese
- * headline is listed in the English view only, for PENDING_ORIGINAL_AFTER_MS after it was seen.
- * Dec 1 (owner: a story must never silently stay missing from the Japanese view): after that, as the last resort, it is listed in
- * its original language with 「翻訳準備中（原文）」 (officialNewsDisplay) while the translation keeps being retried in the background;
- * the checked Japanese headline replaces it as soon as it passes. */
-export const PENDING_ORIGINAL_AFTER_MS = 30 * 60_000;
-export function shownInLanguage(item: OfficialUpdate, lang: Language, now = Date.now()) {
-  if (lang !== 'ja' || !officialNewsDisplay(item, 'ja').pendingTranslation) return true;
-  const seen = Date.parse(String(item.observedAt ?? ''));
-  return Number.isFinite(seen) && now - seen >= PENDING_ORIGINAL_AFTER_MS;
+/** Owner, Oct 9: the Japanese view never shows English. A story without a
+ * checked Japanese headline is listed in the English view only. */
+export function shownInLanguage(item: OfficialUpdate, lang: Language) {
+  return lang !== 'ja' || !officialNewsDisplay(item, 'ja').pendingTranslation;
 }
 
 /** A headline-only company item must say who did what: a bare product or

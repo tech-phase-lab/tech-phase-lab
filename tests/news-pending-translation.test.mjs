@@ -13,29 +13,19 @@ test('Japanese view shows the original, marked, while the translation is pending
   assert.match(display.body ?? '', /NVIDIA raised its outlook/);
 });
 
-const SEEN = Date.parse(item.observedAt);
-test('owner, Oct 9: a story without checked Japanese is left out of the Japanese view while its translation is on its way', () => {
-  assert.equal(shownInLanguage(item, 'ja', SEEN + 60_000), false);
+test('owner, Oct 9: a story without checked Japanese is left out of the Japanese view only', () => {
+  assert.equal(shownInLanguage(item, 'ja'), false);
   assert.equal(shownInLanguage(item, 'en'), true);
   assert.equal(shownInLanguage({ ...item, translationJa: 'エヌビディア、通期見通しを引き上げ' }, 'ja'), true);
 });
 
 test('owner, Nov 14: English text in the Japanese field is not a translation and never reaches a Japanese list', () => {
   const english = { ...item, translationJa: 'Nvidia raises full-year guidance' };
-  assert.equal(shownInLanguage(english, 'ja', SEEN + 60_000), false);
+  assert.equal(shownInLanguage(english, 'ja'), false);
   assert.equal(officialNewsDisplay(english, 'ja').pendingTranslation, true);
   assert.equal(shownInLanguage(english, 'en'), true);
   assert.equal(newsPulseItems(publicNewsPayload({ ok: true, enabled: true, items: [], officialUpdates: [english] }), 'ja').length, 0);
   assert.equal(shownInLanguage({ ...item, translationJa: 'NVDA 見通し' }, 'ja'), true);
-});
-
-test('Dec 1: after 30 minutes without a passing translation, the last resort is the original with 「翻訳準備中（原文）」, never a missing story', () => {
-  assert.equal(shownInLanguage(item, 'ja', SEEN + 29 * 60_000), false);
-  assert.equal(shownInLanguage(item, 'ja', SEEN + 30 * 60_000), true);
-  assert.match(officialNewsDisplay(item, 'ja').label, /翻訳準備中（原文）$/);
-  assert.equal(shownInLanguage({ ...item, observedAt: undefined }, 'ja', SEEN + 3600_000), false, 'no time seen: not shown');
-  // The home band stays Japanese only.
-  assert.equal(newsPulseItems(publicNewsPayload({ ok: true, enabled: true, items: [], officialUpdates: [item] }), 'ja', SEEN + 3600_000).length, 0);
 });
 
 test('a validated translation replaces the original and the mark disappears', () => {
