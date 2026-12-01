@@ -2,8 +2,7 @@ import type { Language } from "./data";
 import type { CompanyWireItem } from "./company-wire.ts";
 import { wireStories, type WireStory } from "./wire-stories.ts";
 import { topicNoise } from "./topic-noise.ts";
-import providers from "./providers.json" with { type: "json" };
-import universe from "./value-check-universe.json" with { type: "json" };
+import releaseTickers from "./home-release-tickers.json" with { type: "json" };
 
 /** Owner, Nov 15: the home's top band and its news list show the Stock News API stories (high-tech companies, and market news under
  * MKT), not the Tech Alerts (ハイテク速報) items. The monitor marks those rows with source "stocknews". */
@@ -29,9 +28,11 @@ export function stockNewsWire(wire: Record<string, CompanyWireItem[]>): Record<s
 /** The companies whose own press releases stay on the home (owner, Dec 1): the 22 watched and the 28 tracked companies
  * (providers.json), the megatech names, and (owner, Dec 1: 「シスコ、スーパーマイクロ、データドッグなどは普通に残すでしょ」) every large
  * U.S.-listed company the site already lists: the S&P 500 constituents plus the Nasdaq-100 and S&P 500 technology and semiconductor
- * members (value-check-universe.json `all`, regenerated when the indexes change). Nothing is fetched for this; small caps stay out. */
-export const HOME_RELEASE_TICKERS: ReadonlySet<string> = new Set([...(providers as { ticker: string }[]).map(provider => provider.ticker),
-  "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "AVGO", ...(universe as { all: string[] }).all]);
+ * members (value-check-universe.json `all`). Nothing is fetched for this; small caps stay out. The home loads only this compact ticker
+ * list (about 3 KB; the 72 KB universe file stays off the page, owner: load speed): home-release-tickers.json, regenerated with
+ * `node scripts/research/build-home-release-tickers.mjs` whenever those files change (a test checks it matches). */
+export const HOME_RELEASE_TICKERS: ReadonlySet<string> = new Set(releaseTickers as string[]);
+
 /** Press-release wires (owner, Dec 1: Business Wire, PR Newswire, GlobeNewswire, Accesswire and similar). */
 export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire|access ?(?:news)?wire|newsfile|thenewswire|einpresswire|ein presswire|newswire\.ca|cision|prweb|marketwired/i;
 

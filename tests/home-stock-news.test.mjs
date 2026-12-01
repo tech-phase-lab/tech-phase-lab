@@ -164,5 +164,10 @@ test("press releases from large U.S.-listed companies stay on the home; small ca
   // The universe is the stored index list (nothing fetched): S&P 500 names outside tech too, not every listed company.
   for (const ticker of ["CSCO", "SMCI", "DDOG", "MSCI", "SPGI", "XYZ", "JPM", "NVDA", "CRWD"]) assert.ok(HOME_RELEASE_TICKERS.has(ticker), ticker);
   for (const ticker of ["TW", "IQMX", "VSQTF", "BMTM", "CBRS"]) assert.ok(!HOME_RELEASE_TICKERS.has(ticker), ticker);
-  assert.match(read("../lib/research/home-stock-news.ts"), /import universe from "\.\/value-check-universe\.json"/);
+  // The home loads a compact list (owner: load speed), never the 72 KB universe file; the list matches its sources.
+  const source = read("../lib/research/home-stock-news.ts");
+  assert.doesNotMatch(source, /^import .* from "\.\/(?:value-check-universe|providers)\.json"/m);
+  const { homeReleaseTickers } = await import("../scripts/research/build-home-release-tickers.mjs");
+  assert.deepEqual(JSON.parse(read("../lib/research/home-release-tickers.json")), homeReleaseTickers(), "run node scripts/research/build-home-release-tickers.mjs");
+  assert.ok(read("../lib/research/home-release-tickers.json").length < 5_000);
 });
