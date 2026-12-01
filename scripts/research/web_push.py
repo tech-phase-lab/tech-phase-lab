@@ -1109,6 +1109,36 @@ def send_log(db):
     return items
 
 
+# Dec 1 (owner: the MRVL price-target notice sent 11/30 22:54 JST showed on the iPhone at 02:15, with おやすみ/Do Not Disturb on).
+# Every notice went out with the headers TTL: 300 and Urgency: high, and no Topic (pywebpush 2.4.0 adds only TTL; nothing collapses
+# notices). Apple accepted (201), but a push service keeps a notice only for its TTL: a phone that is asleep, offline or holding pushes
+# back for longer than five minutes loses it, or gets it only by chance. Member alerts now stay deliverable for hours; Urgency stays
+# high for every notice (Apple: priority 10, delivered at once, never deferred to save power). Operator, test and demo notices keep
+# the five minutes (an old one is worse than none).
+PUSH_URGENCY = 'high'
+DEFAULT_TTL_SECONDS = 300
+MEMBER_ALERT_TTL_SECONDS = {
+    '/research/price-targets': 6 * 3600,   # 目標株価の変更
+    '/research/news': 3600,                # 決算速報, watched-stock news
+    '/research/calendar': 3600,            # economic data
+    '/research/watchlist': 3600,           # watchlist price alerts
+}
+
+
+def push_ttl(payload):
+    """Seconds the push service keeps this notice for a phone it cannot reach yet: by the page the notice opens (member alerts),
+    otherwise DEFAULT_TTL_SECONDS. The demo notice (?demo=nvda) and the test notice are not member alerts."""
+    if not isinstance(payload, dict) or payload.get('tag') == 'tech-phase-test':
+        return DEFAULT_TTL_SECONDS
+    url = payload.get('url')
+    return MEMBER_ALERT_TTL_SECONDS.get(url, DEFAULT_TTL_SECONDS) if isinstance(url, str) else DEFAULT_TTL_SECONDS
+
+
+def push_headers():
+    """Extra request headers: Urgency only. No Topic header, so the push service never replaces one notice with another."""
+    return {'Urgency': PUSH_URGENCY}
+
+
 def send(subscription, payload):
     import requests
     from pywebpush import webpush, WebPushException
@@ -1122,7 +1152,7 @@ def send(subscription, payload):
             response = webpush(subscription_info=subscription, data=json.dumps(payload, ensure_ascii=False),
                 vapid_private_key=os.environ['WEB_PUSH_PRIVATE_KEY'],
                 vapid_claims={'sub': vapid_subject(os.environ['WEB_PUSH_SUBJECT'])},
-                ttl=300, timeout=10, requests_session=session, headers={'Urgency': 'high'})
+                ttl=push_ttl(payload), timeout=10, requests_session=session, headers=push_headers())
         code = response.status_code
     except WebPushException as exc:
         code = exc.response.status_code if exc.response is not None else 0
