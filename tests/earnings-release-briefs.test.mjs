@@ -19,15 +19,15 @@ const rows = table => [...table.results, ...table.guidance].map(r => `${r.label.
 
 test('DELL Q3 FY27: 会社予想 from the Sep 1 release, the outlook raised from the release\'s own Previous column', () => {
   const { latest, outlook, table } = card('DELL');
-  assert.deepEqual(rows(table), ['売上高 549.37億ドル +103% （会社予想 490億ドル）', '営業利益 74.42億ドル +251%', '営業利益率 13.5%', '純利益 56.73億ドル +266%',
-    'EPS 8.82ドル +287%', 'EPS（調整後） 9.45ドル +265%', '次四半期売上 563億ドル', '次四半期調整後EPS 8.40ドル', '通期売上 2,020億ドル 従来予想を上方修正',
-    '通期調整後EPS 29.68ドル 従来予想を上方修正']);
+  assert.deepEqual(rows(table), ['売上高 549.37億ドル +103% （会社予想 490億ドル）', '営業利益 74.42億ドル +251%', '営業利益率 13.5% +5.7pt', '純利益 56.73億ドル +266%',
+    'EPS（GAAP） 8.82ドル +287%', 'EPS（調整後） 9.45ドル +265%', '次四半期売上 563億ドル', '次四半期EPS（調整後） 8.40ドル', '通期売上 2,020億ドル 従来予想を上方修正',
+    '通期EPS（調整後） 29.68ドル 従来予想を上方修正']);
   assert.equal(buildXPost({ ...latest, facts: outlook.facts }, null, 'consensus'), `【DELL 決算速報】
 
 ⭕️通期売上見通し 2,020億ドル（上方修正）
 ⭕️通期調整後EPS見通し 29.68ドル（上方修正）
 ✅売上高 549.37億ドル（前年比+103%）
-✅EPS 8.82ドル（前年比+287%）
+✅EPS（GAAP） 8.82ドル（前年比+287%）
 ✅EPS（調整後） 9.45ドル（前年比+265%）
 ✅純利益 56.73億ドル（前年比+266%）
 ✅営業利益 74.42億ドル（前年比+251%）
@@ -51,9 +51,9 @@ test('NVDA Q3 FY27: 会社予想 is the Aug 26 outlook; the consensus stays on t
   // production's /api/research/earnings-consensus answered 2.47 for NVDA on Nov 28
   assert.equal(buildXPost({ ...latest, facts: outlook.facts }, { estimate: 2.47, date: '2026-11-17' }, 'short', 'adjusted-eps'), `【NVDA 決算速報】
 
-⭕️EPS（調整後） 2.68ドル（市場予想2.47ドル）
+⭕️EPS（調整後） 2.68ドル（市場予想2.47ドル、前年比+111%）
 ✅売上高 1,158億ドル（前年比+103%）
-✅EPS 2.70ドル（前年比+108%）
+✅EPS（GAAP） 2.70ドル（前年比+108%）
 ✅純利益 653億ドル（前年比+105%）
 ✅営業利益 775億ドル（前年比+115%）
 ✅データセンター売上高 1,076億ドル（前年比+110%）
@@ -65,14 +65,14 @@ test('NVDA Q3 FY27: 会社予想 is the Aug 26 outlook; the consensus stays on t
 test('MU Q4 FY26: the outlook in Micron\'s own form (midpoint ± dollars), 会社予想 from the Jun 24 release', () => {
   const { latest, outlook, table } = card('MU');
   assert.equal(rows(table)[0], '売上高 542.29億ドル +379% （会社予想 500億ドル±10億ドル）');
-  assert.deepEqual(rows(table).slice(-2), ['次四半期売上 615億ドル±15億ドル', '次四半期調整後EPS 38.15ドル±1.00ドル']);
+  assert.deepEqual(rows(table).slice(-2), ['次四半期売上 615億ドル±15億ドル', '次四半期EPS（調整後） 38.15ドル±1.00ドル']);
   // the table's YoY with a thousands separator, as the X copy writes it
   assert.equal(rows(table)[1], '営業利益 437.51億ドル +1,097%');
   assert.equal(rows(table)[5], 'EPS（調整後） 33.42ドル +1,003%');
   assert.equal(buildXPost({ ...latest, facts: outlook.facts }, null, 'short'), `【MU 決算速報】
 
 ✅売上高 542.29億ドル（前年比+379%）
-✅EPS 32.87ドル（前年比+1,061%）
+✅EPS（GAAP） 32.87ドル（前年比+1,061%）
 ✅EPS（調整後） 33.42ドル（前年比+1,003%）
 ✅純利益 377.01億ドル（前年比+1,078%）
 ✅営業利益 437.51億ドル（前年比+1,097%）

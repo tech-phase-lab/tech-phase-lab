@@ -53,7 +53,7 @@ test('the card hides its summary line when opened and asks the stored months bef
   assert.match(css, /\.earningsRow\[open\]>summary \.eventName small\{display:none\}/);
   const table = readFileSync(new URL('../app/research/calendar/earnings-result-table.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(table, /市場予想との差|vs\. consensus|"会社予想" : "Company guidance"/);
-  assert.match(table, /"次の見通し" : "Outlook"/);
+  assert.match(table, /"次の四半期の見通し" : "Outlook"/);  // earnings-card-1202 (Dec 2)
   const hook = readFileSync(new URL('../app/research/calendar/use-prior-release.ts', import.meta.url), 'utf8');
   assert.match(hook, /\/api\/research\/earnings-results\?month=/, 'the FREE stored results, no paid call');
 });
