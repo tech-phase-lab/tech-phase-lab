@@ -196,8 +196,8 @@ test('8: the RIZEL note is about this story (a concrete word is required), in th
  assert.deepEqual(rizelIssues({ja:'GB300'+'あ'.repeat(100),en:'x'},story),['shape'],'at most 100 characters');
  assert.ok(rizelIssues({ja:'GB300が見つかった件、気にしすぎなくていい。',en:'x'},{...story,avoid:['GB300が見つかった件、気にしすぎなくていい。']}).includes('repeat'));
  assert.ok(storyTerms(story.title,story.summary).includes('GB300')&&storyTerms(story.title).includes('上海'));
- // The instructions: the concrete-word rule, the ★ temperatures, the owner's sample, the banned stock phrases.
- for(const s of ['MUST name at least one concrete thing','気にしすぎなくていい','この良い流れを崩すなよ…。','まず自分のルールを確認','見出しに流されず','判断は手順で','at most 100 characters','may be used exactly as written'])assert.ok(RIZEL_INSTRUCTIONS.includes(s),s);
+ // The instructions: the concrete-word rule, the owner's sample, the banned stock phrases and (Dec 1) the add-something rule.
+ for(const s of ['MUST name at least one concrete thing','この良い流れを崩すなよ…。','まず自分のルールを確認','見出しに流されず','判断は手順で','at most 100 characters','may be used exactly as written','MUST add something they do not already say','報道ベース'])assert.ok(RIZEL_INSTRUCTIONS.includes(s),s);
 });
 test('8: ★1, ★3 and ★5 stories get different notes in different temperatures; the model gets the story facts and the ★',async()=>{
  const a=art('トランプ氏が半導体に新たな関税','トランプ氏が中国製の半導体に新たな関税を課すと発表した。'),b=art('FRBが政策金利を据え置き','FRBは政策金利を据え置いた。パウエル議長は次回会合での判断はデータ次第と述べた。'),c=art('アナリストがAMDの目標株価を維持','アナリストがAMDの目標株価を維持した。');
