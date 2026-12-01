@@ -229,6 +229,31 @@ def earnings_patrol_message(claim, code):
             "tag": tag, "url": "/research"}
 
 
+TRANSLATION_LANE = {
+    "headline": ("公式発表の見出し翻訳", "訳せない見出しは、15分後から日本語の画面に原文と「翻訳準備中」で出ます。"),
+    "x": ("Xの投稿の翻訳", "訳せない投稿は日本語の画面に出ていません。"),
+    "research": ("公式発表の日本語解説", "解説が出ず、日本語の画面はその発表の見出しだけです。"),
+    "pulse": ("ホームの帯の短い見出し", "短い見出しの代わりに、全文の見出しを帯に出しています。"),
+    "preview": ("テスト掲載の要約", "要約が出ていません。"),
+}
+
+
+def translation_message(claim, code):
+    """translation_health.sync_incident: translation-failure-rate:<lane>:<percent>."""
+    if claim.get("category") != "translation":
+        return None
+    _, lane, percent = (code.split(":", 2) + ["", ""])[:3]
+    lane = lane or str(claim.get("subject") or "")
+    name, effect = TRANSLATION_LANE.get(lane, ("翻訳（%s）" % (lane or "?"), "その翻訳が出ていません。"))
+    tag = "incident-" + claim["key"]
+    if claim["transition"] == "resolved":
+        return {"title": "✅ %sの失敗率が5%%以下に戻りました" % name, "body": "直近24時間の翻訳の失敗が基準内に収まりました。",
+                "tag": tag, "url": "/research"}
+    return {"title": "🚨 %sが%s%%失敗しています" % (name, percent or "?"),
+            "body": "直近24時間の呼び出しのうち%s%%が失敗し、5%%を超えた状態が1時間続いています。%s" % (percent or "?", effect),
+            "tag": tag, "url": "/research"}
+
+
 def push_message(claim):
     code = str(claim.get("errorCode") or "")
     # A resolution carries no code of its own (its event row has none): the code it resolves is the incident's last one.
@@ -252,6 +277,9 @@ def push_message(claim):
     cron = cron_report.push_message(claim)
     if cron:
         return cron
+    translation = translation_message(claim, opened_code)
+    if translation:
+        return translation
     patrol = earnings_patrol_message(claim, opened_code)
     if patrol:
         return patrol

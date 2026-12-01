@@ -23,6 +23,50 @@ export function bandTitle(candidates: readonly (string | undefined | null)[], ja
   return "";
 }
 
+/** Status and negation words a cut headline must keep: dropping 「予定」 or 「否定」 would change the news. */
+const KEEP_JA = /予定|計画|方針|見通し|目指|予想|予測|見込|検討|可能性|かもしれ|模索|報道|と報じ|関係者|ない|ず[、。]?|否定|撤回|中止|延期|停止|見送|取りやめ|凍結/g;
+const KEEP_EN = /\b(?:will|plans?|planned|expects?|forecasts?|may|might|could|considers?|reportedly|not|no|cancels?|halts?|delays?|denies)\b|n't/gi;
+/** Clean breaks inside a headline: a colon, a dash, a full-width space or a bar. A comma is not one: the part before the first 、 is
+ * usually only the company (「オーロラモバイルのEngageLab」), which says nothing. */
+const BREAK = /[：:｜|―—－]|\s[-–]\s|　/g;
+
+function keeps(part: string, whole: string, ja: boolean) {
+  const words = (text: string) => new Set((text.match(ja ? KEEP_JA : KEEP_EN) ?? []).map(word => word.toLowerCase()));
+  const kept = words(part);
+  return [...words(whole)].every(word => kept.has(word));
+}
+
+/** The longest start of `text` that ends at a clean break, fits `max`, says something (at least `min` characters) and keeps every status
+ * and negation word, or "". */
+function cutAt(text: string, max: number, min: number, ja: boolean) {
+  let best = "";
+  for (const match of text.matchAll(BREAK)) {
+    const part = text.slice(0, match.index).trim();
+    if (Array.from(part).length > max) break;
+    if (Array.from(part).length >= min && keeps(part, text, ja)) best = part;
+  }
+  return best;
+}
+
+/** Dec 1 (owner: no story may drop out of the band because its short headline failed): the band's last resort for a story whose
+ * headlines are all longer than one line. The full headline on two lines (the band wraps a long line and never cuts it with "…",
+ * owner Nov 18); a longer one cut at a clean break that keeps 予定・見通し・否定 and the like; else the full headline on three lines.
+ * Only a headline longer than that is left out (it stays in the news list). */
+export function bandFallback(candidates: readonly (string | undefined | null)[], ja: boolean) {
+  const max = ja ? BAND_MAX_JA : BAND_MAX_EN;
+  for (const candidate of candidates) {
+    const raw = candidate?.trim() ?? "";
+    const text = raw.replace(/[。.]$/, "").trim();
+    if (!text || /[\r\n]/.test(text) || /(?:…|\.\.\.)$/.test(raw) || isGenericPulseLabel(text) || (ja && !JAPANESE.test(text))) continue;
+    const length = Array.from(text).length;
+    if (length <= max * 2) return text;
+    const cut = cutAt(text, max * 2, Math.round(max * 0.8), ja);
+    if (cut) return cut;
+    if (length <= max * 3) return text;
+  }
+  return "";
+}
+
 const sameStory = (text: string) => text.normalize("NFKC").replace(/[\s、。,.:：・·「」『』"'’“”-]/g, "").toLowerCase();
 
 /** Stories that have a short headline, newest first, with the same headline never shown twice. */
@@ -31,7 +75,8 @@ export function bandItems<T extends { headlines: readonly string[]; title: strin
   const shown: (T & { band: string })[] = [];
   for (const item of items) {
     // Wide: the full headline first (it names more), the short one when the full one is too long even there.
-    const band = bandTitle(wide ? [item.title, ...item.headlines] : [...item.headlines, item.title], ja, wide);
+    const band = bandTitle(wide ? [item.title, ...item.headlines] : [...item.headlines, item.title], ja, wide)
+      || (wide ? "" : bandFallback([item.title, ...item.headlines], ja));
     const key = sameStory(band);
     if (!band || seen.has(key)) continue;
     seen.add(key);

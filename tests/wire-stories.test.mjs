@@ -218,7 +218,8 @@ test("the one-line Japanese headline rides along with the story and reaches the 
   const at = Date.now();
   const withShort = bandItems(newsPulseItems(undefined, "ja", at, { MU: [item("マイクロン、台湾工場を停止")] }, 10), true);
   assert.deepEqual(withShort.map(x => x.band), ["マイクロン、台湾工場を停止"]);
-  assert.deepEqual(bandItems(newsPulseItems(undefined, "ja", at, { MU: [item(null)] }, 10), true), []);
+  // Dec 1: without a short headline the story is not dropped: its full headline (27 characters) wraps onto two lines.
+  assert.deepEqual(bandItems(newsPulseItems(undefined, "ja", at, { MU: [item(null)] }, 10), true).map(x => x.band), [long]);
 });
 
 test("a law firm's shareholder-investigation solicitation is dropped whatever the firm; lawsuit news is kept (owner, Nov 15)", () => {
