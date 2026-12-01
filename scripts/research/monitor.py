@@ -3797,9 +3797,13 @@ def record_operational_incident(db, incident_key, category, subject, severity, e
     seen_at = seen_at or now()
     with db:
         row = db.execute(
-            "SELECT status,revision,occurrences FROM operational_incidents WHERE incident_key=?",
+            "SELECT status,revision,occurrences,severity FROM operational_incidents WHERE incident_key=?",
             (incident_key,),
         ).fetchone()
+        escalated = (row is not None and row["status"] == "open" and row["severity"] == "warning" and severity == "critical"
+                     and not db.execute("""
+                       SELECT 1 FROM incident_events WHERE incident_key=? AND revision=? AND event='opened' AND severity='critical'
+                     """, (incident_key, row["revision"])).fetchone())
         if row is None:
             revision, transition = 1, "opened"
             db.execute("""
@@ -3809,6 +3813,24 @@ def record_operational_incident(db, incident_key, category, subject, severity, e
               ) VALUES(?,?,?,?,?,?,?,?,?,?)
             """, (incident_key, category, subject, severity, "open", revision, seen_at,
                   seen_at, 1, error_code))
+        elif escalated:
+            # Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and stayed critical for days
+            # without a push (only an opening or a resolution queued one). An escalation now closes the warning revision (its resolution
+            # is a warning: consumed without a push) and opens the next revision as critical, which alerts the owner once with its
+            # concrete text. A later return to warning and back to critical in the same revision does not alert again.
+            db.execute("""
+              INSERT INTO incident_events(incident_key,revision,at,event,severity,error_code)
+              VALUES(?,?,?,'resolved','warning',NULL)
+            """, (incident_key, row["revision"], seen_at))
+            db.execute("""
+              INSERT OR IGNORE INTO incident_notification_outbox(incident_key,revision,transition,created_at,status)
+              VALUES(?,?, 'resolved',?, 'held')
+            """, (incident_key, row["revision"], seen_at))
+            revision, transition = row["revision"] + 1, "opened"
+            db.execute("""
+              UPDATE operational_incidents SET category=?,subject=?,severity=?,revision=?,last_seen_at=?,
+                occurrences=occurrences+1,last_error_code=? WHERE incident_key=?
+            """, (category, subject, severity, revision, seen_at, error_code, incident_key))
         elif row["status"] == "resolved":
             revision, transition = row["revision"] + 1, "opened"
             db.execute("""
