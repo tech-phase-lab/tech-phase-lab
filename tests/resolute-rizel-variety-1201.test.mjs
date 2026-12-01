@@ -14,8 +14,8 @@ const DEC1=[
 ];
 // Notes for the same stories that add something (a plan, the next thing to watch, the measured move, a reframing).
 const VARIED=[
- '関税案はまだ案の段階。米中の合意そのものが崩れたわけじゃないから、持ち株の計画は今のままでいい。',
- '条件も時期もまだ出ていない協議の話。テスラを持っているなら、正式な発表が出るまで計画は変えなくていい。',
+ '関税案はまだ案の段階で、米中の合意そのものは残っている。次の節目は正式な発表が出る日。',
+ '条件も時期もまだ出ていない協議の話。テスラの持ち高を動かす理由にするには早すぎる。',
  '金利が上がっても株高になった一日。次に見る数字は、利回りがこの水準で落ち着くかどうか。',
 ];
 
@@ -40,10 +40,10 @@ test('Dec 1: varied notes that add something pass, and the summary counts as a s
 });
 
 test('Dec 1: two notes of one edition may not open or close the same way',()=>{
- assert.equal(sameRizelShape('テスラの話はまだ先。計画は変えなくていい。','関税の話も同じ。計画は変えなくていい。'),true,'same closing');
+ assert.equal(sameRizelShape('テスラの話はまだ先。決算の日に数字で確かめる。','関税の話も同じ。発表の日に中身を確かめる。'),true,'same closing');
  assert.equal(sameRizelShape('関税案はまだ案の段階。','関税案の中身次第で話が変わる。'),true,'same opening');
  assert.equal(sameRizelShape(VARIED[0],VARIED[1]),false);
- assert.ok(rizelVarietyIssues({ja:'テスラの話はまだ先。計画は変えなくていい。'},{title:DEC1[1].title},['関税の話も同じ。計画は変えなくていい。']).includes('same-pattern'));
+ assert.ok(rizelVarietyIssues({ja:'テスラの話はまだ先。決算の日に数字で確かめる。'},{title:DEC1[1].title},['関税の話も同じ。発表の日に中身を確かめる。']).includes('same-pattern'));
 });
 
 test('Dec 1: the instructions ask for something the headline does not say, from one of four angles, with no example phrases to copy',()=>{
@@ -97,8 +97,8 @@ test('Dec 1: a rewrite that still fails, or a failed call, keeps the note writte
  assert.deepEqual(kept.map(l=>l.ja),DEC1.map(n=>n.ja));
  assert.equal(down[0].state,'fallback');assert.equal(down[0].error,'BUDGET_LIMIT');
  // Two rewrites that close the same way: the second goes back to its note.
- const twin=await varyRizelLines({entries:entries(DEC1.map(n=>n.ja)),call:async()=>({lines:[{key:'0',ja:'関税案はまだ案の段階。計画は変えなくていい。',en:'x'},{key:'1',ja:'条件も時期もまだ出ていない協議。計画は変えなくていい。',en:'x'},{key:'2',ja:VARIED[2],en:'x'}]}),log:()=>{}});
- assert.equal(twin[0].ja,'関税案はまだ案の段階。計画は変えなくていい。');assert.equal(twin[1].ja,DEC1[1].ja);
+ const twin=await varyRizelLines({entries:entries(DEC1.map(n=>n.ja)),call:async()=>({lines:[{key:'0',ja:'関税案はまだ案の段階。米中の次の会合で中身を確かめる。',en:'x'},{key:'1',ja:'条件も時期もまだ出ていない協議。テスラの決算で中身を確かめる。',en:'x'},{key:'2',ja:VARIED[2],en:'x'}]}),log:()=>{}});
+ assert.equal(twin[0].ja,'関税案はまだ案の段階。米中の次の会合で中身を確かめる。');assert.equal(twin[1].ja,DEC1[1].ja);
 });
 
 test('Dec 1: the owner\'s own and the mailed notes are never rewritten, only compared with; a missing note stays missing',async()=>{
