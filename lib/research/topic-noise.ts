@@ -1,6 +1,7 @@
 import providers from "./providers.json" with { type: "json" };
 import calendar from "./calendar-coverage.json" with { type: "json" };
 import { THEME_TICKERS } from "./theme-definitions.ts";
+import { providers as watched } from "./intake.ts";
 
 /** 注目トピック's own noise rules (owner, Nov 26: 「関係のない記事は、あなたのほうで消してほしい」). The shared rules (LOW_VALUE in
  * wire-stories.ts, and MARKETING_SHOWCASE when it lands) already apply to every list; these drop, from the topics page only, the
@@ -72,7 +73,15 @@ const MINING = new RegExp([
   String.raw`|\bpreliminary economic assessment\b|\bfeasibility study\b|\bexploration (?:program|project|permit|update)\b`,
 ].join(""), "i");
 
-export type TopicNoise = "small-wire" | "mining" | "conference" | "earnings-date" | "option-grant" | "small-financing" | "deficiency" | "talk" | "promo" | "etf-options";
+/** Press-release wires (owner, Dec 1 and Dec 2: Business Wire, PR Newswire, GlobeNewswire, Accesswire and similar). */
+export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire|access ?(?:news)?wire|newsfile|thenewswire|einpresswire|ein presswire|newswire\.ca|cision|prweb|marketwired/i;
+/** Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」, after equipifi's Jack Henry partner program on PR Newswire): the only press
+ * releases kept are the megatech names' and the 22 watched stocks'. A large company's news reported by a news outlet (Reuters on Cisco)
+ * is not a press release and stays. */
+export const MEGATECH: readonly string[] = ["AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "AVGO"];
+export const RELEASE_TICKERS: ReadonlySet<string> = new Set([...watched.map(provider => provider.ticker), ...MEGATECH]);
+
+export type TopicNoise = "press-release" | "small-wire" | "mining" | "conference" | "earnings-date" | "option-grant" | "small-financing" | "deficiency" | "talk" | "promo" | "etf-options";
 
 /** Why a headline is not a topic, or null. ``tickers`` are the companies it is filed under; a covered one keeps its earnings dates,
  * financing and listing news. */
@@ -92,5 +101,6 @@ export function topicNoise(titleEn: string, publisher: string, tickers: readonly
   // A contract award or a deal with a figure is news, not a prize ("Lockheed wins $1.2 billion Army contract award").
   if ((PROMO.test(title) || EVENT.test(title)) && !DEAL.test(title)) return "promo";
   if (ETF_OPTIONS.test(title)) return "etf-options";
+  if (PRESS_RELEASE_WIRE.test(publisher ?? "") && !tickers.some(ticker => RELEASE_TICKERS.has(ticker))) return "press-release";
   return null;
 }

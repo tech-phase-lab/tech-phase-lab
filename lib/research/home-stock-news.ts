@@ -1,8 +1,7 @@
 import type { Language } from "./data";
 import type { CompanyWireItem } from "./company-wire.ts";
 import { wireStories, type WireStory } from "./wire-stories.ts";
-import { topicNoise } from "./topic-noise.ts";
-import releaseTickers from "./home-release-tickers.json" with { type: "json" };
+import { topicNoise, RELEASE_TICKERS, PRESS_RELEASE_WIRE, type TopicNoise } from "./topic-noise.ts";
 
 /** Owner, Nov 15: the home's top band and its news list show the Stock News API stories (high-tech companies, and market news under
  * MKT), not the Tech Alerts (ハイテク速報) items. The monitor marks those rows with source "stocknews". */
@@ -25,28 +24,16 @@ export function stockNewsWire(wire: Record<string, CompanyWireItem[]>): Record<s
   return out;
 }
 
-/** The companies whose own press releases stay on the home (owner, Dec 1): the 22 watched and the 28 tracked companies
- * (providers.json), the megatech names, and (owner, Dec 1: 「シスコ、スーパーマイクロ、データドッグなどは普通に残すでしょ」) every large
- * U.S.-listed company the site already lists: the S&P 500 constituents plus the Nasdaq-100 and S&P 500 technology and semiconductor
- * members (value-check-universe.json `all`). Nothing is fetched for this; small caps stay out. The home loads only this compact ticker
- * list (about 3 KB; the 72 KB universe file stays off the page, owner: load speed): home-release-tickers.json, regenerated with
- * `node scripts/research/build-home-release-tickers.mjs` whenever those files change (a test checks it matches). */
-export const HOME_RELEASE_TICKERS: ReadonlySet<string> = new Set(releaseTickers as string[]);
+/** Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」): the press-release rule now lives in topicNoise, shared by 注目トピック and the
+ * home. These names are kept for the home's callers. */
+export { RELEASE_TICKERS as HOME_RELEASE_TICKERS, PRESS_RELEASE_WIRE };
 
-/** Press-release wires (owner, Dec 1: Business Wire, PR Newswire, GlobeNewswire, Accesswire and similar). */
-export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire|access ?(?:news)?wire|newsfile|thenewswire|einpresswire|ein presswire|newswire\.ca|cision|prweb|marketwired/i;
-
-export type HomeStockNoise = ReturnType<typeof topicNoise> | "press-release";
-/** Why a Stock News API row stays off the home's top LIVE band and its news list (owner, Dec 1, option 2: 「ホーム上部のニュースいらん記事
- * ばっかり」, Tradeweb's Indian bonds, IQM's Turkish quantum computer, a Nigerian refinery IPO and a Bloomberg TV clip about Jensen Huang):
- * - 注目トピック's own exclusions (topicNoise: TV shows and talk, small-cap wires, mining notices, conferences, promotions ...);
- * - a press-release wire's release that names none of HOME_RELEASE_TICKERS (an NVDA or Cisco release on Business Wire stays).
- * Everything else from the Stock News API stays, newest first. ``tickers``: every company the row is filed under. */
+export type HomeStockNoise = TopicNoise;
+/** Why a Stock News API row stays off the home's top LIVE band and its news list: the same rules as 注目トピック (topicNoise), among them
+ * TV shows and talk, and every press-release wire item except the megatech names' and the 22 watched stocks' own releases (owner,
+ * Dec 2). ``tickers``: every company the row is filed under. */
 export function homeStockNoise(titleEn: string, publisher: string, tickers: readonly string[]): HomeStockNoise | null {
-  const noise = topicNoise(titleEn, publisher, tickers);
-  if (noise) return noise;
-  if (PRESS_RELEASE_WIRE.test(publisher ?? "") && !tickers.some(ticker => HOME_RELEASE_TICKERS.has(ticker))) return "press-release";
-  return null;
+  return topicNoise(titleEn, publisher, tickers);
 }
 
 const homeMemo = new WeakMap<object, Record<string, CompanyWireItem[]>>();
