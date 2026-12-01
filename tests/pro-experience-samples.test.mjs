@@ -116,7 +116,7 @@ test("「PROではじめる」 is hidden for PRO members and for the owner's acc
   assert.equal(showStartButton({ ...base, ownerRole: true }), false);
   const screen = read("../app/research/pro-experience/screen.tsx");
   assert.match(screen, /owner = useOwnerAccount\(\), ownerRole = useResearchOwner\(\)/);
-  assert.match(screen, /PROなら好きな銘柄で使えます/);
+  assert.match(read("../lib/research/pro-experience-samples.ts"), /PROなら好きな銘柄で使えます/); assert.match(screen, /START_NOTE\[lang\]/);
   // No gold on the feature pages' frame or text: the PRO tag and the button are green there.
   assert.match(screen, /<ProTag tone="plain" \/>/);
   const css = read("../app/research/pro-experience/styles.module.css");
@@ -262,13 +262,20 @@ test("sample portfolio: every holding has an English name, used in English only 
   assert.match(read("../app/research/portfolio/screen.tsx"), /\(sample && !ja \? SAMPLE_HOLDING_NAMES_EN\[row\.ticker\] : undefined\) \?\? row\.name/);
 });
 
-// Dec 1 English review: the English line under 「PROではじめる」 fits each feature; no "any stock" for the fixed 22 stocks or RIZEL'S DESK.
-test("tour detail: one English PRO line per sample feature, and the shorter back link", async () => {
-  const { START_NOTE_EN } = await import("../lib/research/pro-experience-samples.ts");
-  assert.deepEqual(Object.keys(START_NOTE_EN).sort(), [...SAMPLE_FEATURES].sort());
-  for (const line of Object.values(START_NOTE_EN)) { assert.match(line, /with PRO\.$/); assert.doesNotMatch(line, /any stock/i); }
+// Owner, Dec 1: 「PROなら好きな銘柄で使えます」 only where PRO lets you pick any stock; never on a sample of fixed stocks or themes. English the same.
+test("tour detail: the any-stock line only on the relationship map, comparison and portfolio samples, and the shorter back link", async () => {
+  const { START_NOTE, START_NOTE_FEATURES } = await import("../lib/research/pro-experience-samples.ts");
+  assert.deepEqual(START_NOTE, { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock you like" });
+  assert.deepEqual([...START_NOTE_FEATURES].sort(), ["compare", "relation-map", "us-portfolio"]);
+  for (const fixed of ["watch-22", "rizels-desk", "theme-ranking", "treasure-hunt", "whale-tracks", "financial-radar"]) assert.ok(!START_NOTE_FEATURES.includes(fixed), fixed);
   const screen = read("../app/research/pro-experience/screen.tsx");
-  assert.match(screen, /ja \? "PROなら好きな銘柄で使えます" : START_NOTE_EN\[sample\]/);
+  assert.match(screen, /\{sample && START_NOTE_FEATURES\.includes\(sample\) && <p className=\{styles\.startNote\}>\{START_NOTE\[lang\]\}<\/p>\}/);
   assert.match(screen, /ja \? "PRO機能体験に戻る" : "All previews"/);
-  assert.doesNotMatch(screen, /use it with any stock you like/);
+});
+
+// Owner, Dec 1: the radar sample says the figures under a dot are PRO's; the chart itself is free.
+test("financial radar sample: 「PROは点をタップすると数字が出ます」 and the same in English", () => {
+  const ui = read(`${SAMPLES}financial-radar.tsx`);
+  assert.ok(ui.includes('"下のグラフはFREEでも見られます。PROは点をタップすると数字が出ます。"'));
+  assert.ok(ui.includes('"The chart below is also free. With PRO, tap a dot to see the figures."'));
 });

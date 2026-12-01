@@ -5,7 +5,7 @@ import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { inLanguage, nextFeature, proFeatures, videoFor, type ProFeature } from "@/lib/research/pro-experience";
-import { START_NOTE_EN, hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
+import { START_NOTE, START_NOTE_FEATURES, hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
 import ProTag from "./pro-tag";
 import FeatureIcon from "./feature-icons";
 import FeatureSample from "./samples";
@@ -123,7 +123,7 @@ export function ProExperienceDetail({ id }: { id: string }) {
       {after && <p className={styles.text}>{after}</p>}
       {showStart && <div className={styles.start}>
         <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start PRO"}</Link>
-        {sample && <p className={styles.startNote}>{ja ? "PROなら好きな銘柄で使えます" : START_NOTE_EN[sample]}</p>}
+        {sample && START_NOTE_FEATURES.includes(sample) && <p className={styles.startNote}>{START_NOTE[lang]}</p>}
       </div>}
       {/* Owner, Nov 23: back to the tour on the left, the next feature on the right, on one line (the last feature leads to the first). */}
       <div className={styles.nextRow}><BackToList ja={ja} />
