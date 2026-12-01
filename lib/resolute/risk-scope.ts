@@ -19,8 +19,10 @@ const MARKET = /\b(?:Nasdaq(?:-100| 100| Composite)?|S&P(?: 500)?|Dow(?: Jones)?
 const MARKET_LEAD = /^(?:the )?(?:U\.?S\.? |US |American |global |world |Asian |European |tech(?:nology)? |growth |large-?cap )?(?:stocks?|equities|stock markets?|markets?|stock futures|equity futures|futures|indexes|indices)\b(?! of\b)/i;
 // The semiconductor sector as a whole (never one company whose name contains "Semiconductor").
 const SEMIS = /\b(?:chip ?stocks?|chip shares|chip ?makers?|chip sector|chip(?:-making)? equipment|semiconductor (?:stocks?|shares|sector|index|industry|equipment|tariffs?|names)|semis|SOX|Philadelphia Semiconductor|AI (?:chip|infrastructure|hardware) (?:stocks?|shares|names|sector|trade)|memory (?:chip )?(?:stocks?|makers|prices|shortage)|HBM (?:shortage|prices|supply)|export (?:controls?|curbs?|restrictions?|bans?|rules?)|chip (?:exports?|curbs?|tariffs?|bans?))\b|半導体株|半導体関連株|半導体指数|半導体業界|半導体関税|AIインフラ株|輸出規制|対中規制|半導体規制/i;
-// Market-wide drivers: central bank, rates, macro data, trade policy, broad AI spending.
-const MACRO = /\b(?:Fed|Federal Reserve|FOMC|Powell|rate (?:cuts?|hikes?|decision|path|outlook)|interest rates?|Treasur(?:y|ies)|bond yields?|yields|inflation|CPI|PCE|PPI|jobs report|payrolls|jobless claims|unemployment|GDP|retail sales|consumer (?:confidence|sentiment|spending)|recession|tariffs?|trade (?:war|deal|talks)|sanctions?|government shutdown|debt ceiling|oil prices?|crude|dollar|geopolitic\w*|AI bubble|AI (?:capex|spending)|hyperscalers?(?:'|’)? (?:capex|spending)|capex)\b|利上げ|利下げ|政策金利|長期金利|インフレ|雇用統計|消費者物価|関税|景気後退|米国債|FRB|FOMC/i;
+// Market-wide drivers: central bank, rates, macro data, trade policy, broad AI spending; commodities and geopolitics (owner, Dec 2: an
+// oil / Hormuz story was read as one company's news with no ticker and showed 「この銘柄の値動きは測っていません」; it is measured on
+// TP大型株100).
+const MACRO = /\b(?:Fed|Federal Reserve|FOMC|Powell|rate (?:cuts?|hikes?|decision|path|outlook)|interest rates?|Treasur(?:y|ies)|bond yields?|yields|inflation|CPI|PCE|PPI|jobs report|payrolls|jobless claims|unemployment|GDP|retail sales|consumer (?:confidence|sentiment|spending)|recession|tariffs?|trade (?:war|deal|talks)|sanctions?|government shutdown|debt ceiling|oil prices?|crude|dollar|geopolitic\w*|AI bubble|AI (?:capex|spending)|hyperscalers?(?:'|’)? (?:capex|spending)|capex|oil|Brent|WTI|OPEC\+?|natural gas|gold|commodit(?:y|ies)|Strait of Hormuz|Hormuz|Iran\w*|Israel\w*|Middle East|Russia\w*|Ukrain\w*|war|missiles?|tankers?|shipping)\b|利上げ|利下げ|政策金利|長期金利|インフレ|雇用統計|消費者物価|関税|景気後退|米国債|FRB|FOMC|原油|ホルムズ|イラン|中東|戦争|タンカー/i;
 
 /** The headline's subject: the words before its first move verb (empty when there is none). */
 // The direction a headline states (owner, Nov 25): its first move verb. "Give back", "pare", "erase" a gain is a fall.
@@ -34,6 +36,12 @@ export function headlineDirection(title: string): 'up' | 'down' | null {
   if (GIVE_BACK.test(t.slice(0, m.index + m[0].length))) return 'down';
   if (/mixed$/i.test(m[0])) return null;
   return UP_MOVE.test(m[0]) ? 'up' : 'down';
+}
+/** True when a headline subject is the market itself (an index, "stocks", "Wall Street"), not a driver such as oil or rates: a headline
+ * % is compared with the index move only then ("Oil jumps 4.7%" is oil's move, never the index's). */
+export function isIndexSubject(subject: string): boolean {
+  const t = typeof subject === 'string' ? subject.normalize('NFKC') : '';
+  return !!t && (MARKET.test(t) || MARKET_LEAD.test(t));
 }
 export function headlineSubject(title: string): string {
   const m = MOVE.exec(title);

@@ -71,7 +71,7 @@ test('2: the candidate run measures the latest closed session itself when the sn
  const feed=feedOf([row('Stocks slip in holiday-shortened session as tariffs weigh','2026-11-27T16:00:00.000Z')]);
  const r=await runCandidates({pool,readFeed:async()=>feed,readMoves:withSessionMovesFallback(null,'key',{collect,lease}),now:RUN,mail:async x=>{sent.push(x);return {state:'sent'};},
   rank:async({stories})=>({by:'ai',attempts:1,ranking:{market:stories.map((s,i)=>({key:`s${i+1}`,stars:4,reason:{ja:'新しい関税のニュース',en:'New tariffs.'}})),company:[]}}),
-  summarize:async c=>draftOf(c,'金曜日の米国株は下落しました。新しい関税が重荷になりました。'),line:async()=>null});
+  summarize:async c=>draftOf(c,'金曜日の米国株は下落しました。新しい関税が重荷になりました。'),line:async()=>({ja:'短縮取引の金曜に関税が重荷になった。',en:'Tariffs weighed on the short Friday session.',by:'ai'})});
  assert.equal(r.diagnostics.measured,1);assert.equal(r.diagnostics.moves.source,'provider');
  const text=candidatesMailText(sent[0]);
  assert.ok(text.includes('数字:\n'),'numbers are in the mail');assert.ok(!text.includes('まだありません'));
@@ -222,6 +222,7 @@ test('8: ★1, ★3 and ★5 stories get different notes in different temperatur
  const cands=[c1,c2].map((x,i)=>parseCandidate({id:x.id,url:x.url,publishedAt:x.publishedAt,group:'market',rank:i+1,source:{title:'Stocks fall on tariffs '+i,tickers:[],publisher:'Example Wire'},ja:x.ja,en:x.en,market:x.market,suggested:{stars:4,reason:{ja:'関税',en:'Tariffs.'},by:'ai'}}));
  const avoids=[];const planned=await planPicks({candidates:cands,line:async o=>{avoids.push(o.avoid);return writeRizelLine({...o,call:fixed});}});
  assert.deepEqual(avoids[1],['関税の話か。良い流れを崩すなよ…。']);
- assert.ok(planned[0].rizel&&!planned[1].rizel,'the copy is not used again');
+ // Dec 2: every planned story has a note; the story whose note would copy the earlier one is not planned.
+ assert.ok(planned[0].rizel);assert.equal(planned.length,1,'the copy is not used again');
  assert.equal(UNJUDGED.ja,'★は未判定。オーナーが決めてください');
 });

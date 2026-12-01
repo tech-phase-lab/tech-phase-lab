@@ -18,7 +18,8 @@ function span(text: string): { lo: number; hi: number } | null {
   if (r) { const lo = parseAmount(r[1]), hi = parseAmount(r[2]); return lo === null || hi === null || lo > hi ? null : { lo, hi }; }
   const v = parseAmount(text); return v === null ? null : { lo: v, hi: v };
 }
-const trim = (n: number, digits = 2) => String(Number(n.toFixed(digits)));
+/** Half up on the printed decimal, as the results table rounds (10.245億 -> 10.25, not the binary 10.24). */
+const trim = (n: number, digits = 2) => { const r = Number(`${Math.round(Number(`${n}e${digits}`))}e-${digits}`); return String(Number.isFinite(r) && !String(n).includes("e") ? r : Number(n.toFixed(digits))); };
 /** USD amount in Japanese units: 3,661,000,000 -> "36.61億ドル" (1億ドル = 1e8); under 1億ドル in 万 (24,900,000 -> "2,490万ドル"),
  * the same units as the results table (owner, Nov 23: 「純損益2,490万ドル」 next to 「純利益0.25億ドル」 for one figure). */
 export function oku(usd: number): string {
@@ -73,14 +74,19 @@ function growth(value: number, previousText: string | undefined): number | null 
   return (value - prev) / Math.abs(prev) * 100;
 }
 const signed = (pct: number) => `${pct >= 0 ? "+" : "-"}${Math.abs(Math.round(pct)).toLocaleString("en-US")}%`;
-const ORDER = ["revenue", "eps", "adjusted-eps", "net-income", "operating-income"];
-const SECONDARY = new Set(["gross-margin", "operating-margin", "adjusted-net-income", "adjusted-ebitda", "operating-cash-flow", "free-cash-flow", "capex", "guidance-fy-adjusted-eps"]);
+const ORDER = ["revenue", "eps", "adjusted-eps", "net-income", "operating-income", "data-center-revenue", "communications-revenue", "adjusted-net-income",
+  "adjusted-gross-margin", "gross-margin", "adjusted-operating-income", "operating-cash-flow", "capex", "share-repurchases", "cash", "cash-and-investments"];
+// the short form (owner, Dec 2: revenue, both EPS, net income both ways, the non-GAAP gross margin, segments and the outlook stay in it)
+const SECONDARY = new Set(["gross-margin", "operating-margin", "adjusted-operating-income", "communications-revenue", "guidance-gross-margin",
+  "guidance-eps", "guidance-operating-expenses", "guidance-adjusted-operating-expenses", "adjusted-ebitda", "operating-cash-flow",
+  "free-cash-flow", "capex", "share-repurchases", "cash", "cash-and-investments", "guidance-fy-adjusted-eps"]);
 const rank = (key: string) => key.startsWith("guidance-") || key === "capex-guidance" ? 100 : ORDER.includes(key) ? ORDER.indexOf(key) : 50;
 /** The EPS names of the results table (owner, Nov 28): 「EPS」, and 「EPS（調整後）」 only for the adjusted figure. */
 const EPS_NAME: Record<string, string> = { eps: "EPS", "adjusted-eps": "EPS（調整後）" };
 
 type Line = { mark: Mark; text: string };
-function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: string): Line | null {
+function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: string, keys: Set<string> = new Set()): Line | null {
+  const gaapNamed = keys.has(`adjusted-${fact.key}`);
   if (fact.key.startsWith("guidance-") || fact.key === "capex-guidance") {
     const name = outlookName(fact.ja);
     const perShare = /^\$(-?[\d.]+)(?:-\$(-?[\d.]+))?$/.exec(fact.value);
@@ -109,6 +115,18 @@ function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: st
     }
     return revision === "same" ? { mark: "✅", text: `${text}（据え置き）` } : { mark: revision === "up" ? "⭕️" : "❌", text: `${text}（${revision === "up" ? "上方修正" : "下方修正"}）` };
   }
+  // the expectation a results post or an article states (Dec 2), never with its source's name; the line is marked against it
+  const expected = fact.comparisons?.consensus ? fact.comparisons : null;
+  const margin = /^(-?\d+(?:\.\d+)?)%$/.exec(fact.value);
+  if (margin) {
+    // "粗利益率（調整後） 67.6%（市場予想67.8%、前年比−0.1pt）"
+    const before = /^(-?\d+(?:\.\d+)?)%$/.exec(yearAgoOf(fact) ?? "");
+    const d = before ? Number(margin[1]) - Number(before[1]) : null;
+    const parts = [expected ? `市場予想${expected.consensus}` : "", d === null ? "" : `前年比${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}pt`].filter(Boolean);
+    const est = expected ? Number(expected.consensus!.replace("%", "")) : NaN;
+    const mark: Mark = Number.isFinite(est) ? (Math.abs(Number(margin[1]) - est) < 0.05 ? "✅" : Number(margin[1]) > est ? "⭕️" : "❌") : "✅";
+    return { mark, text: `${LABEL[fact.key] ?? fact.ja} ${fact.value}${parts.length ? `（${parts.join("、")}）` : ""}` };
+  }
   const v = parseAmount(fact.value);
   // a figure in another currency (NT$, €, ₩) or unit is written as the issuer printed it
   if (v === null) return /^(?:NT\$|€|₩)-?[\d.]/.test(fact.value) ? { mark: "✅", text: `${fact.ja} ${fact.value}` } : null;
@@ -116,14 +134,29 @@ function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: st
   const g = growth(v, yearAgoOf(fact));
   const yoy = stated && /^[+-]\d/.test(stated) ? `前年比${stated.replace("％", "%")}` : g === null ? "" : `前年比${signed(g)}`;
   if (EPS_NAME[fact.key]) {
-    const name = EPS_NAME[fact.key];
-    if (consensus && consensusKey === fact.key) return { mark: forecastMark(v, consensus.estimate), text: `${name} ${perShareText(v)}（市場予想${perShareText(consensus.estimate)}）` };
+    const name = fact.key === "eps" && gaapNamed ? "EPS（GAAP）" : EPS_NAME[fact.key];
+    if (consensus && consensusKey === fact.key) return { mark: forecastMark(v, consensus.estimate), text: `${name} ${perShareText(v)}（市場予想${perShareText(consensus.estimate)}${yoy ? `、${yoy}` : ""}）` };
+    const est = expected ? parseAmount(expected.consensus!) : null;
+    if (est !== null) return { mark: forecastMark(v, est), text: `${name} ${perShareText(v)}（市場予想${perShareText(est)}${yoy ? `、${yoy}` : ""}）` };
     return { mark: "✅", text: `${name} ${perShareText(v)}${yoy ? `（${yoy}）` : ""}` };
   }
-  const name = fact.key === "net-income" ? (v < 0 ? "純損失" : "純利益") : fact.key === "operating-income" ? (v < 0 ? "営業損失" : "営業利益")
+  const name = fact.key === "net-income" ? (v < 0 ? "純損失" : "純利益") + (gaapNamed ? "（GAAP）" : "") : fact.key === "operating-income" ? (v < 0 ? "営業損失" : "営業利益") + (gaapNamed ? "（GAAP）" : "")
     : fact.key === "adjusted-net-income" ? (v < 0 ? "調整後純損失" : "調整後純利益") : fact.ja;
-  return { mark: "✅", text: `${name} ${oku(v)}${yoy ? `（${yoy}）` : ""}` };
+  const est = expected ? parseAmount(expected.consensus!) : null;
+  if (est !== null) return { mark: forecastMark(v, est), text: `${LABEL[fact.key] ?? name} ${oku(v)}（市場予想${oku(est)}${yoy ? `、${yoy}` : ""}）` };
+  return { mark: "✅", text: `${LABEL[fact.key] ?? name} ${oku(v)}${yoy ? `（${yoy}）` : ""}` };
 }
+/** An outlook line with the expectation a stored article states for it (Dec 2): 「次四半期売上見通し 6.45〜6.55億ドル（市場予想6.47億ドル）」. */
+function withOutlookConsensus(fact: ResultFact, row: Line | null): Line | null {
+  const c = fact.comparisons;
+  if (!row || !fact.key.startsWith("guidance-") || !c?.consensus) return row;
+  const v = c.consensus.endsWith("%") ? c.consensus : (() => { const n = parseAmount(c.consensus); return n === null ? null : /eps/.test(fact.key) ? perShareText(n) : oku(n); })();
+  return v ? { ...row, text: `${row.text}（市場予想${v}）` } : row;
+}
+/** Copy names of the figures added on Dec 2 (GAAP / adjusted named as on the card). */
+const LABEL: Record<string, string> = { "gross-margin": "粗利益率（GAAP）", "adjusted-gross-margin": "粗利益率（調整後）", "adjusted-operating-income": "営業利益（調整後）",
+  "adjusted-net-income": "純利益（調整後）", "data-center-revenue": "データセンター売上高", "communications-revenue": "通信・その他売上高",
+  "operating-cash-flow": "営業CF", capex: "設備投資", "share-repurchases": "自社株買い", cash: "期末現金", "cash-and-investments": "現金・短期投資" };
 
 /** The X post text (owner, Nov 28): 「【DELL 決算速報】」, a blank line, then one figure per line, each with its mark, ⭕️ first, then
  * ❌, ⚠️ and ✅ (the same figure order inside each). Built only from the brief's own figures, the company's previous outlook
@@ -133,7 +166,8 @@ export function buildXPost(brief: Pick<ResultBrief, "ticker" | "period" | "facts
   // the short form keeps the figures a reader needs first (revenue, EPS, the result, the key business figure, the guidance)
   const facts = brief.facts.filter(fact => mode !== "short" || !SECONDARY.has(fact.key)).map((fact, index) => ({ fact, index })).sort((a, b) => rank(a.fact.key) - rank(b.fact.key) || a.index - b.index).map(item => item.fact);
   const key = consensusKey ?? "eps";
-  const rows = facts.map(f => line(f, consensus, key)).filter((r): r is Line => r !== null)
+  const keys = new Set(brief.facts.map(f => f.key));
+  const rows = facts.map(f => withOutlookConsensus(f, line(f, consensus, key, keys))).filter((r): r is Line => r !== null)
     .map((row, index) => ({ row, index })).sort((a, b) => MARK_ORDER.indexOf(a.row.mark) - MARK_ORDER.indexOf(b.row.mark) || a.index - b.index).map(item => item.row);
   if (!rows.length) return null;
   const body = rows.map(r => `${r.mark}${r.text}`).join("\n");

@@ -11,6 +11,7 @@ import {createMovesReader} from './risk-moves.mjs';
 import {storyScope} from '../../lib/resolute/risk-scope.ts';
 import {priorityRank} from '../../lib/resolute/shock-priority.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
+import {isJapaneseCopy} from '../../lib/resolute/ja-text.ts';
 const relevant=/\b(AI|semiconductor|NVIDIA|NVDA|AMD|TSMC|Micron|MU|ASML|AVGO|NBIS|HBM|chip|export controls?)\b|半導体|人工知能|輸出規制|エヌビディア|マイクロン/i;
 // Match complete English words, including explicit inflections. Substrings such
 // as Urban, bandwidth and cutting-edge must not become downside evidence.
@@ -184,7 +185,7 @@ export function publicationDates(publishedAt){
  return {tokyo:f('Asia/Tokyo'),newYork:f('America/New_York')};
 }
 /** Why a model output was not used, as a fixed code (never text): logged so a failed day can be explained. */
-export const GENERATION_REJECTIONS=Object.freeze(['not-publishable','new-number','japanese-amount','shape']);
+export const GENERATION_REJECTIONS=Object.freeze(['not-publishable','new-number','japanese-amount','not-japanese','shape']);
 export function validateGeneration(output,candidate,why={}){
  if(output?.publishable!==true||!output.ja||!output.en){why.reason='not-publishable';return null;}
  // The publication date is supplied to the model (as given, and as Tokyo / New York dates), so its figures may appear in the date field.
@@ -198,6 +199,9 @@ export function validateGeneration(output,candidate,why={}){
  let causeOut=null;
  if(named&&!/\d/.test(named.ja+named.en)&&[...named.ja.trim()].length<=20&&named.en.trim().split(/\s+/).length<=6&&!summaryIssues(named.ja,named.en).length){try{causeOut=parseRiskCause({kind:named.kind,ja:named.ja,en:named.en});}catch{causeOut=null;}}
  const jaCopy={};for(const k of ['title','source','content','date']){const t=japaneseCopyText(output.ja[k],raw);if(t===null){why.reason='japanese-amount';return null;}jaCopy[k]=t;}
+ // The Japanese copy must be Japanese (owner, Dec 2: an English summary was mailed in the Japanese field, its "$95" turned into
+ // 「95ドル」 by the amount conversion above). Retried once with the reason, then the backstop model; never published in English.
+ if(!isJapaneseCopy(jaCopy)){why.reason='not-japanese';return null;}
  why.reason='shape';
  const ja=withClosingQuestion(jaCopy,'ja'),en=withClosingQuestion(output.en,'en');
  // Nov 25: the index follows the source headline's scope (market-wide / chip sector / one company), and the session is the one
@@ -227,6 +231,8 @@ export function bannedLog(candidate,codes,log=console.log){log(JSON.stringify({e
  * `why.reason` (optional out-parameter) tells the caller why a null was returned: a GENERATION_REJECTIONS code or 'banned-wording'.
  * A summary with a number that is not in the source ('new-number', owner Nov 27) is retried once with an instruction to use only
  * the source's own figures; the retry goes through the same checks (numbers, amounts, banned wording). */
+/** The retry for a Japanese copy that is not Japanese (owner, Dec 2). */
+export const JAPANESE_RETRY=' RETRY: the previous Japanese copy (ja.title and ja.content) was not written in Japanese. Write ja.title and ja.content entirely in natural Japanese sentences (company and product names may stay in Latin letters); never copy the English text into the Japanese fields.';
 export const NUMBER_RETRY=' RETRY: the previous summary contained a number that does not appear in the source. Write it again using only figures copied exactly from the source text (title, body or publication date); leave out any figure you cannot copy exactly, and never compute, round or convert one.';
 /** One model's whole summary attempt: the call, the number retry and the banned-wording rewrite. Null (why.reason set) when it fails
  * the checks; quiet: no log line (the caller tries another model). */
@@ -235,6 +241,7 @@ async function summaryAttempt(candidate,input,{model,instructions,schema,pool,no
  delete why.reason;
  let article=validateGeneration(await callModel(input),candidate,why);
  if(!article&&why.reason==='new-number'){delete why.reason;article=validateGeneration(await callModel(input,NUMBER_RETRY),candidate,why);}
+ else if(!article&&why.reason==='not-japanese'){delete why.reason;article=validateGeneration(await callModel(input,JAPANESE_RETRY),candidate,why);}
  if(!article){if(!quiet)rejectedLog(candidate,why.reason,log);return null;}
  let codes=summaryIssues(article.ja,article.en);
  if(!codes.length)return article;
