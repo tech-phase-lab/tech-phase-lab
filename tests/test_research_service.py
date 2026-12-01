@@ -3301,9 +3301,43 @@ class ResearchServiceTests(unittest.TestCase):
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         at = start + timedelta(hours=2)
         with monitor.connect(self.db_path) as db:
-            monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+            monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
+                                                "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 監視データのバックアップに失敗しました"])
+        self.assertEqual([m["title"] for m in pushed], ["🚨 NBISの決算の深掘りが2時間たっても完成していません"])
+
+    def test_dec_2_what_members_do_not_see_goes_to_the_morning_report_not_the_phone(self):
+        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        at = start + timedelta(hours=2)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+            monitor.record_operational_incident(db, "translation:failure-rate", "translation", "pulse", "critical",
+                                                "translation-failure-rate:pulse:61", at.isoformat())
+            monitor.record_operational_incident(db, "source:SNDK", "official-source", "SNDK", "warning", "http-503", at.isoformat())
+        for _ in range(3):
+            self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "backup:database", (at + timedelta(minutes=10)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=5)), "delivered")
+        self.assertEqual(pushed, [], "no alert and no 「復旧」 for them")
+        # The next morning at 07:40 JST: one report listing them; nothing again that day.
+        morning = datetime(2030, 1, 2, 22, 41, tzinfo=timezone.utc)  # 07:41 JST
+        with monitor.connect(self.db_path) as db:
+            rows = monitor.unpushed_openings(db, (at - timedelta(hours=1)).isoformat())
+        self.assertEqual(len(rows), 3)
+        with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
+                patch.object(service.web_push, "send", side_effect=lambda sub, msg: pushed.append(msg) or 201), \
+                patch.object(service.monitor, "unpushed_openings", return_value=rows):
+            self.assertIsNone(app.send_operator_digest(morning - timedelta(minutes=2)), "not before 07:40 JST")
+            self.assertEqual(app.send_operator_digest(morning), 1)
+            self.assertIsNone(app.send_operator_digest(morning + timedelta(hours=1)), "once a day")
+        [report] = pushed
+        self.assertEqual(report["title"], "📋 朝の点検: 通知しなかった監視メモ 3件")
+        self.assertIn("監視データのバックアップ失敗 1件", report["body"])
+        self.assertIn("会員向けの表示に影響はありません", report["body"])
 
     def test_a_warning_that_becomes_critical_while_open_alerts_once_with_its_cause(self):
         """Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and never pushed."""
@@ -3318,10 +3352,12 @@ class ResearchServiceTests(unittest.TestCase):
             record("warning", "official-research-review-overdue", at)
             self.assertEqual(record("critical", "official-research-overdue", at + timedelta(minutes=5)), "opened")
         outcomes = [self.deliver(app, pushed, at + timedelta(minutes=5, seconds=5)) for _ in range(3)]
-        # The warning's opening and its close are consumed silently; the critical opening waits out the publication hold.
+        # The warning's opening and its close are consumed silently; the critical opening waits until the commentary is 15 minutes late
+        # (it opens 5 minutes late, Dec 2: pushed only when members have waited 15 minutes).
         self.assertEqual(outcomes, ["delivered", "delivered", "held"])
-        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=7, seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の日本語解説が5分以上遅れています"])
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=14, seconds=5)), None)
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=15, seconds=5)), "delivered")
+        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の日本語解説が15分以上遅れています"])
         with monitor.connect(self.db_path) as db:
             # Back to a warning and critical again in the same outage: no second alert.
             record("warning", "official-research-review-overdue", at + timedelta(minutes=20))
@@ -3330,7 +3366,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=5)), "delivered")
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=10)), None)
         self.assertEqual([m["title"] for m in pushed],
-                         ["🚨 公式発表の日本語解説が5分以上遅れています", "✅ 公式発表の日本語解説が追いつきました"])
+                         ["🚨 公式発表の日本語解説が15分以上遅れています", "✅ 公式発表の日本語解説が追いつきました"])
 
     def test_a_resolution_whose_opening_was_only_a_warning_stays_silent(self):
         pushed = []

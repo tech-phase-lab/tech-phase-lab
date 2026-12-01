@@ -3976,6 +3976,19 @@ def mark_incident_notification_silent(db, claim):
         """, (NOT_PUSHED, int(claim["id"])))
 
 
+def unpushed_openings(db, since):
+    """[(category, subject, error_code, opened_at)] of the incidents opened since `since` whose opening did not reach the owner's phone
+    (a warning, or a critical the owner gets only in the morning report). For incident_delivery.digest_message."""
+    return [tuple(row) for row in db.execute("""
+      SELECT i.category,i.subject,e.error_code,e.at FROM incident_notification_outbox o
+      JOIN incident_events e ON e.incident_key=o.incident_key AND e.revision=o.revision AND e.event='opened'
+      JOIN operational_incidents i ON i.incident_key=o.incident_key
+      WHERE o.transition='opened' AND o.status='delivered' AND o.last_error_code=?
+        AND julianday(e.at)>=julianday(?)
+      ORDER BY e.at
+    """, (NOT_PUSHED, since))]
+
+
 def opening_was_pushed(db, incident_key, revision):
     """Whether the opening of this incident revision reached the owner (delivered and not marked silent)."""
     row = db.execute("""

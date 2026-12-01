@@ -12,11 +12,16 @@ import time
 import monitor
 
 WINDOW_SECONDS = 86400
-RATE_LIMIT = 0.05
+# Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」, 23:09 JST 「ホームの帯の短い見出しが6…%失敗」): only the lanes members read are
+# judged, and only a rate that means members miss things. A failed call is retried (every 5 minutes for headlines), so a few percent
+# never left anything missing; a hidden headline has its own 15-minute alert (headline_translation.sync_incident).
+RATE_LIMIT = 0.20
 MIN_CALLS = 20               # a lane with fewer calls in 24 hours is not judged (1 failure of 4 is not a trend)
 SUSTAINED_SECONDS = 3600
 INCIDENT_KEY = 'translation:failure-rate'
 LANES = ('headline', 'x', 'research', 'pulse', 'preview')
+# The home-band short titles (pulse) are shown nowhere since Nov 15 and are off by default (#1091); previews are test publications.
+ALERT_LANES = frozenset({'headline', 'x', 'research'})
 LANE_SQL = """CASE WHEN source_id LIKE 'preview:%' THEN 'preview' WHEN source_id LIKE 'pulse:%' THEN 'pulse'
   WHEN source_id LIKE 'research:%' THEN 'research' WHEN source_id LIKE 'x-%' THEN 'x' ELSE 'headline' END"""
 
@@ -39,8 +44,8 @@ def rates(db, now=None):
     return found
 
 
-def over(lane):
-    return lane['calls'] >= MIN_CALLS and lane['rate'] > RATE_LIMIT
+def over(lane, name=None):
+    return (name is None or name in ALERT_LANES) and lane['calls'] >= MIN_CALLS and lane['rate'] > RATE_LIMIT
 
 
 def status(db, now=None):
@@ -63,7 +68,7 @@ def sync_incident(db, now=None):
     current = rates(db, now)
     with db:
         for name, lane in current.items():
-            if over(lane):
+            if over(lane, name):
                 db.execute('INSERT OR IGNORE INTO translation_rate_watch VALUES(?,?)', (name, now))
             else:
                 db.execute('DELETE FROM translation_rate_watch WHERE lane=?', (name,))
