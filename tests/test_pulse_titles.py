@@ -95,6 +95,28 @@ class PulseTitleTests(unittest.TestCase):
         self.assertEqual(self.run_title(provider, now=NOW + 3600), 'done')
         self.assertEqual(seen[0]['previousRejection'], 'unsupported-number')
 
+    def test_a_retry_after_too_long_or_a_dropped_qualifier_says_exactly_what_to_fix(self):
+        """Dec 1: 46 of 71 strip-title calls failed in 24 hours, mostly too-long and changed-qualifier; the retry only got the code."""
+        for bad, hint in (({**GOOD, 'shortJa': 'オラクル、データセンターやクラウド設備にかかる電力費3億ドルを自社で全額負担する計画を発表'},
+                           'shortJa must be at most 24 characters and shortEn at most 48'),
+                          ({**GOOD, 'shortJa': 'オラクル、電力費3億ドルを負担'}, 'shortJa must keep 「計画」')):
+            with self.subTest(hint=hint):
+                with headline_translation.connect(self.path) as db, db:
+                    pulse_titles.schema(db)
+                    db.execute('DELETE FROM pulse_title_jobs')
+                    db.execute('DELETE FROM signal_headline_translation_calls')
+                self.assertEqual(self.run_title(reply(bad)), 'retry')
+                seen = []
+
+                def provider(payload, key):
+                    seen.append(json.loads(payload['input']))
+                    return reply(GOOD)(payload, key)
+                self.assertEqual(self.run_title(provider, now=NOW + 3600), 'done')
+                self.assertIn(hint, seen[0]['previousRejection'])
+                with headline_translation.connect(self.path) as db, db:
+                    db.execute('DELETE FROM pulse_titles')
+        self.assertIn('shortEn must keep "plans"', pulse_titles.rejection_hint('changed-qualifier', JA, 'Oracle Announces plans'))
+
     def test_strip_titles_use_a_small_share_of_the_daily_limit(self):
         with headline_translation.connect(self.path) as db, db:
             for n in range(2):

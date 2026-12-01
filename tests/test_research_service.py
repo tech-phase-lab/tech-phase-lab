@@ -3225,13 +3225,14 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(state["incidents"]["deliveredNotifications"], 1)
 
     def test_web_push_mode_sends_only_new_critical_incidents_and_never_replays_held_history(self):
-        cutover = datetime.now(timezone.utc) - timedelta(minutes=5)
+        cutover = datetime.now(timezone.utc) - timedelta(minutes=15)
         environment = {
             "RESEARCH_INCIDENT_DELIVERY_ENABLED": "true", "RESEARCH_INCIDENT_DELIVERY_MODE": "web-push", "WEB_PUSH_ENABLED": "true",
             "RESEARCH_INCIDENT_DELIVERY_START_AT": cutover.isoformat(),
         }
         old = (cutover - timedelta(hours=1)).isoformat()
-        new = datetime.now(timezone.utc).isoformat()
+        # Ten minutes before this process started: outside the restart hold (an opening right at a start is held, see below).
+        new = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
         with monitor.connect(self.db_path) as db:
             for index in range(20):  # a backlog like production's thousands of held rows
                 monitor.record_operational_incident(db, f"source:OLD{index}", "official-source", f"OLD{index}", "critical", "timeout", old)
@@ -3247,6 +3248,78 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の巡回が全社失敗しています"])
         self.assertEqual(outcomes[2:], [None, None, None])
         self.assertEqual(app.public_state()["incidents"]["heldNotifications"], 20)
+
+    def web_push_app(self, pushed):
+        environment = {
+            "RESEARCH_INCIDENT_DELIVERY_ENABLED": "true", "RESEARCH_INCIDENT_DELIVERY_MODE": "web-push", "WEB_PUSH_ENABLED": "true",
+            "RESEARCH_INCIDENT_DELIVERY_START_AT": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+        }
+        with patch.dict("os.environ", environment, clear=False):
+            return service.AutomaticMonitor(self.db_path, self.snapshot_path)
+
+    def deliver(self, app, pushed, now=None):
+        with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
+                patch.object(service.web_push, "send", side_effect=lambda sub, msg: pushed.append(msg) or 201), \
+                patch.object(service, "utc_now", side_effect=lambda: (now or datetime.now(timezone.utc)).isoformat(timespec="milliseconds")):
+            return app.process_incident_notification()
+
+    def test_an_incident_opened_and_resolved_during_a_restart_sends_nothing(self):
+        """Dec 1: a deploy or a one-minute flap sent 「監視で異常を検知しました」 and 「復旧しました」 seconds apart. Held, gone, silent."""
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "monitor:cycle", "monitor", "cycle", "critical", "monitor-stale",
+                                                (start + timedelta(seconds=20)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=25)), "held")
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "monitor:cycle", (start + timedelta(seconds=40)).isoformat())
+        # The hold ends; the incident is gone: the opening and its resolution are consumed without a push.
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=4)), "delivered")
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=4, seconds=5)), "delivered")
+        self.assertEqual(pushed, [])
+
+    def test_an_outage_that_outlasts_the_restart_hold_is_pushed_with_its_cause_and_its_recovery(self):
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "monitor:worker-threads", "monitor", "worker-threads", "critical",
+                                                "worker-thread-dead", (start + timedelta(seconds=30)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), "held")
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), None)  # not due again before the hold ends
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=3, seconds=31)), "delivered")
+        self.assertEqual([m["title"] for m in pushed], ["🚨 監視サーバーの処理が1つ止まりました"])
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "monitor:worker-threads", (start + timedelta(minutes=10)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=10, seconds=5)), "delivered")
+        self.assertEqual(pushed[-1]["title"], "✅ 止まっていた監視サーバーの処理が再開しました")
+
+    def test_an_outage_away_from_a_restart_outside_the_flap_categories_is_pushed_at_once(self):
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        at = start + timedelta(hours=2)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
+        self.assertEqual([m["title"] for m in pushed], ["🚨 監視データのバックアップに失敗しました"])
+
+    def test_a_resolution_whose_opening_was_only_a_warning_stays_silent(self):
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        at = start + timedelta(hours=2)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "publication:official-research", "publication", "official-research", "warning",
+                                                "official-research-review-overdue", at.isoformat())
+            # Escalated while open (no new transition), then resolved as critical.
+            monitor.record_operational_incident(db, "publication:official-research", "publication", "official-research", "critical",
+                                                "official-research-overdue", (at + timedelta(minutes=5)).isoformat())
+            monitor.resolve_operational_incident(db, "publication:official-research", (at + timedelta(minutes=9)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10)), "delivered")
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10)), "delivered")
+        self.assertEqual(pushed, [])
 
     def test_invalid_notification_configuration_never_attempts_delivery(self):
         environment = {
