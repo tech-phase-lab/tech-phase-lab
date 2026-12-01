@@ -154,7 +154,8 @@ PUSH_TEXT = {
     "headline-translation-budget": ("公式発表の見出し翻訳が1日の上限に達しました", "新しい公式発表が日本語の画面に載りません。上限は24時間の中で回復します。"),
     "headline-translation-overdue": ("公式発表の見出しが15分以上翻訳されていません",
                                      "確認済みの日本語がなく、その発表は日本語の画面に出ていません。5〜30分おきに理由つきで翻訳をやり直しています。"),
-    "official-research-overdue": ("公式発表の日本語解説が5分以上遅れています", "自動で作る解説が出ず、日本語の画面はその発表の見出しだけです。"),
+    "official-research-overdue": ("公式発表の日本語解説が15分以上遅れています", "自動で作る解説が出ず、日本語の画面はその発表の見出しだけです。"),
+    "web-push-stalled": ("会員へのスマホ通知が5分以上送られていません", "決算速報・目標株価・経済指標などの通知が会員に届いていません。"),
 }
 RESOLVED_TEXT = {
     "discovery-all-sources-failing": ("✅ 公式発表の巡回が復旧しました", "決算・指標の検知が再開しました。"),
@@ -168,6 +169,7 @@ RESOLVED_TEXT = {
     "headline-translation-budget": ("✅ 公式発表の見出し翻訳が再開しました", "新しい公式発表がまた日本語の画面に載ります。"),
     "headline-translation-overdue": ("✅ 公式発表の見出し翻訳が追いつきました", "遅れていた発表が日本語の画面に載りました。"),
     "official-research-overdue": ("✅ 公式発表の日本語解説が追いつきました", "遅れていた解説が出ました。"),
+    "web-push-stalled": ("✅ 会員へのスマホ通知が再開しました", "通知の送信が元に戻りました。"),
 }
 # The plain meaning of a code nobody listed above, by its shape (codes are fixed words such as "http-503" or "source-fetch-failed").
 CODE_MEANING = (
@@ -248,10 +250,10 @@ def translation_message(claim, code):
     name, effect = TRANSLATION_LANE.get(lane, ("翻訳（%s）" % (lane or "?"), "その翻訳が出ていません。"))
     tag = "incident-" + claim["key"]
     if claim["transition"] == "resolved":
-        return {"title": "✅ %sの失敗率が5%%以下に戻りました" % name, "body": "直近24時間の翻訳の失敗が基準内に収まりました。",
+        return {"title": "✅ %sの失敗率が20%%以下に戻りました" % name, "body": "直近24時間の翻訳の失敗が基準内に収まりました。",
                 "tag": tag, "url": "/research"}
     return {"title": "🚨 %sが%s%%失敗しています" % (name, percent or "?"),
-            "body": "直近24時間の呼び出しのうち%s%%が失敗し、5%%を超えた状態が1時間続いています。%s" % (percent or "?", effect),
+            "body": "直近24時間の呼び出しのうち%s%%が失敗し、20%%を超えた状態が1時間続いています。%s" % (percent or "?", effect),
             "tag": tag, "url": "/research"}
 
 
@@ -377,12 +379,41 @@ def _time(value):
     return parsed.astimezone(timezone.utc)
 
 
+# Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): the owner's phone gets only problems members can see and that need action now.
+# Everything else is consumed without a push and listed once a day in the morning report (digest_message). A resolution is pushed only
+# when its opening was (service.process_incident_notification).
+DIGEST_CODES = frozenset({
+    "backup-failed", "backup-overdue",          # the monitor's own copy of its data: members see nothing
+    "worker-thread-failing",                    # a thread that keeps restarting but runs; a stopped one (worker-thread-dead) is pushed
+})
+PUSH_CATEGORIES = frozenset({
+    "monitor", "official-discovery", "publication", "deep-analysis", "earnings-figures", "company-wire", "stock-news",
+    "cron-check", "earnings-patrol", "translation", "web-push",
+})
+TRANSLATION_PUSH_LANES = frozenset({"headline", "x", "research"})
+
+
+def urgent(claim):
+    """Whether this opening goes to the owner's phone now (True) or only into the morning report (False)."""
+    code = str(claim.get("errorCode") or claim.get("lastErrorCode") or "")
+    if claim.get("category") not in PUSH_CATEGORIES or code in DIGEST_CODES:
+        return False
+    if claim.get("category") == "translation":
+        return (code.split(":") + ["", ""])[1] in TRANSLATION_PUSH_LANES
+    return True
+
+
+# Official commentary opens its incident 5 minutes late (news_delivery_status.OVERDUE_MS); it is pushed only when it is 15 minutes late.
+LATE_ITEM_HOLD_SECONDS = {"publication:official-research": 600}
+
+
 def hold_seconds(claim, started_at):
     """How long an opening waits to prove it is not a restart or a flap (0: pushed at once). Every other kind of incident already waits
     minutes before it opens (earnings figures 3 minutes, translations 15 to 90 minutes, deep analysis 2 hours, daily checks)."""
     if claim.get("transition") != "opened" or claim.get("severity") != "critical":
         return 0
     hold = FLAP_HOLD_SECONDS if claim.get("category") in FLAP_HOLD_CATEGORIES else 0
+    hold = max(hold, LATE_ITEM_HOLD_SECONDS.get(claim.get("key"), 0))
     try:
         since_start = (_time(claim["occurredAt"]) - _time(started_at)).total_seconds()
     except (KeyError, TypeError, ValueError):
@@ -418,6 +449,8 @@ def send_owner_push(claim, devices, sender, now=None):
     of devices reached; raises DeliveryFailed when a critical transition reached none."""
     if claim.get("severity") != "critical":
         return 0
+    if claim.get("transition") == "opened" and not urgent(claim):
+        return 0  # the morning report lists it (digest_message); its resolution stays silent as well
     occurred = datetime.fromisoformat(str(claim["occurredAt"]).replace("Z", "+00:00"))
     current = now or datetime.now(timezone.utc)
     if occurred.tzinfo is None or (current - occurred).total_seconds() > PUSH_MAX_AGE_SECONDS:
@@ -433,3 +466,30 @@ def send_owner_push(claim, devices, sender, now=None):
     if not reached:
         raise DeliveryFailed("notification-delivery-failed")
     return reached
+
+
+DIGEST_HOUR_JST = 7
+DIGEST_MINUTE_JST = 40
+DIGEST_NAMES = {
+    "backup-failed": "監視データのバックアップ失敗", "backup-overdue": "監視データのバックアップの遅れ",
+    "worker-thread-failing": "監視サーバーの処理の再起動の繰り返し", "web-push-stale": "スマホ通知の確認の遅れ（短時間）",
+    "discovery-poll-stale": "公式発表の巡回の遅れ（短時間）", "priority-source-pending": "主要5社の巡回待ち",
+    "priority-source-degraded": "主要5社の巡回の一部失敗", "official-research-review-overdue": "人の確認待ちの公式発表の解説",
+    "headline-translation-exhausted": "翻訳をやり直し中の公式発表の見出し", "checks-failed": "決算の深掘りの検査落ち",
+    "daily-limit": "AIの利用額",
+}
+
+
+def digest_message(rows):
+    """The morning report (one push a day, only when there is something): what opened in the last 24 hours without a push, by kind.
+    rows: [(category, subject, error_code, occurrences_or_None)]."""
+    counts = {}
+    for category, subject, code, _ in rows:
+        name = DIGEST_NAMES.get(str(code or "").split(":")[0]) or "%s（%s）" % (CATEGORY_TEXT.get(category, category or "監視"), code or "-")
+        counts[name] = counts.get(name, 0) + 1
+    if not counts:
+        return None
+    lines = ["%s %d件" % (name, count) for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+    return {"title": "📋 朝の点検: 通知しなかった監視メモ %d件" % sum(counts.values()),
+            "body": "、".join(lines[:6]) + ("ほか" if len(lines) > 6 else "") + "。会員向けの表示に影響はありません。",
+            "tag": "operator-digest", "url": "/research"}
