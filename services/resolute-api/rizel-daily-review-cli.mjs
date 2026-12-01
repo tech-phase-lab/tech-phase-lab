@@ -52,7 +52,10 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
   }else if(mode==='redo-backtest'){
    // One-off, writes nothing (owner pack §7): the new pipeline over past days, as the Japanese table for the owner.
    const days=String(process.env.RESOLUTE_SHOCK_REDO_BACKTEST_DAYS??'').split(',').map(s=>s.trim()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0,12);
-   const rows=await runRedoBacktest({days,readFeed,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),budgetPool});
+   // The feed is read once, back to the first day's window (the provider pages from the newest item: one read, not one per day).
+   const all=days.length?await readFeed({since:Date.parse(`${days[0]}T08:20:00+09:00`)-72*3600000}):null;
+   console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_FEED',items:(all?.reportUpdates?.length??0)+(all?.items?.length??0),oldest:all?.reportCoverage?.oldestPublishedAt??null}));
+   const rows=await runRedoBacktest({days,readFeed:async()=>all,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
   }else if(mode==='candidates'&&redoEnabled()){
    const now=new Date(),run=redoRunAt(now);
