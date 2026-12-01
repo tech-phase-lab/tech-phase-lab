@@ -493,3 +493,18 @@ def digest_message(rows):
     return {"title": "📋 朝の点検: 通知しなかった監視メモ %d件" % sum(counts.values()),
             "body": "、".join(lines[:6]) + ("ほか" if len(lines) > 6 else "") + "。会員向けの表示に影響はありません。",
             "tag": "operator-digest", "url": "/research"}
+
+
+def send_digest(rows, devices, sender):
+    """The morning report to the owner's devices (nothing to list: nothing sent). Returns the number of devices reached."""
+    message = digest_message(rows)
+    if message is None:
+        return 0
+    reached = 0
+    for subscription in devices:
+        try:
+            code = sender(json.loads(subscription), message)
+        except Exception:
+            code = 0  # never log endpoints, keys or provider responses
+        reached += 200 <= code < 300
+    return reached

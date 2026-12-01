@@ -2642,16 +2642,7 @@ class AutomaticMonitor:
             devices = release_watch.owner_devices(db)
             with db:
                 db.execute("INSERT INTO operator_digest_days VALUES(?,?)", (day, len(rows)))
-        message = incident_delivery.digest_message(rows)
-        if message is None:
-            return 0
-        reached = 0
-        sender = self.noted(web_push.send)
-        for subscription in devices:
-            try:
-                reached += 200 <= sender(json.loads(subscription), message) < 300
-            except Exception:
-                pass
+        reached = incident_delivery.send_digest(rows, devices, self.noted(web_push.send))
         print(json.dumps({"event": "operator-digest", "items": len(rows), "reached": reached}), flush=True)
         return reached
 
