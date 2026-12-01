@@ -119,6 +119,7 @@ PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
 PUSH_BUSY_RETRY_SECONDS = (0.2, 0.6)
 WEB_PUSH_STALE_SECONDS = 30
+WEB_PUSH_SLOW_POLL_MS = 10_000
 WEB_PUSH_STALLED_SECONDS = 300
 # Nov 22: a deploy or restart can make one incident-watch pass fail (SQLITE_BUSY while the new process opens the database). The
 # owner's phone alert (and its "recovered" twin) fires only when the watch has kept failing this long; a shorter failure is shown in
@@ -1604,59 +1605,69 @@ class AutomaticMonitor:
             return
         while not self.stop_event.is_set():
             polled_at = utc_now()
+            started = time.monotonic()
+            lock_wait_ms = 0
             try:
                 items = self.public_price_targets()["items"]
-                try:
-                    # Earnings results are announced as soon as they are read (owner, Oct 15).
-                    with self.db_lock, monitor.connect(self.db_path) as results_db:
-                        items = [*items, *(item for item in market_results.public_feed(results_db) if item.get("kind") == "earnings")]
-                except Exception:
-                    print("web-push-results-unavailable", flush=True)
-                try:
-                    # Approved stock-news articles; the device's own news choices are applied inside deliver.
-                    with self.db_lock, stock_news.connect(self.db_path) as news_db:
-                        items = [*items, *({**item, "kind": "news"} for item in news_drafts.public_feed(news_db, limit=10)["items"])]
-                except Exception:
-                    print("web-push-news-unavailable", flush=True)
-                try:
-                    # A new "ひとりごと" is announced to the PR members who turned it on (owner, Nov 2).
-                    with self.db_lock, editorial_posts.connect(self.db_path) as notes_db:
-                        notes = [post for post in editorial_posts.queue(notes_db, 20, True, 0, None)["items"] if post.get("kind") == "notes"]
-                except Exception:
-                    notes = []
-                    print("web-push-notes-unavailable", flush=True)
-                try:
-                    with self.db_lock, weekly_issues.connect(self.db_path) as weekly_db:
-                        weekly_drafts = weekly_issues.recent_drafts(weekly_db)
-                except Exception:
-                    weekly_drafts = []
-                    print("web-push-weekly-unavailable", flush=True)
-                try:
-                    with self.db_lock, weekly_issues.connect(self.db_path) as weekly_db:
-                        weekly_issue_list = weekly_issues.recent_published(weekly_db)
-                except Exception:
-                    weekly_issue_list = []
-                    print("web-push-issues-unavailable", flush=True)
-                try:
-                    with self.db_lock, questions.connect(self.db_path) as question_db:
-                        answered = questions.recent_answers(question_db)
-                except Exception:
-                    answered = []
-                    print("web-push-answers-unavailable", flush=True)
-                try:
-                    # Economic releases whose result the site has already read (BLS, BEA, and the ADP reader).
-                    with self.db_lock, stock_news.connect(self.db_path) as indicator_db:
-                        updates = signals.public_official_updates(indicator_db, reference=datetime.now(timezone.utc), limit=500, read_only=True)
-                        try:
-                            route_errors = {row[0]: release_watch.persisted_error_code(row[1]) for row in indicator_db.execute(
-                                "SELECT id,error FROM signal_routes WHERE id='bls-ppi'")}
-                        except Exception:
-                            route_errors = {}
-                    with self.db_lock, event_results.connect(self.db_path) as events_db:
-                        economic = web_push.economic_items(updates, event_results.public_view(events_db), route_errors)
-                except Exception:
-                    economic = []
-                    print("web-push-economic-unavailable", flush=True)
+                # Dec 2: 98 「スマホ通知の確認の遅れ」 warnings (a poll started more than 30 s ago) in one night. Each poll took the shared
+                # database lock seven times, one read after another, and could wait behind the other workers each time (the live build
+                # waits up to 7 s for the same lock), so a poll could run past 30 s and a new member notice waited that long. The reads
+                # now share one wait, and a poll of 10 s or more logs where its time went (web-push-slow).
+                waiting = time.monotonic()
+                with self.db_lock:
+                    lock_wait_ms = round((time.monotonic() - waiting) * 1000)
+                    try:
+                        # Earnings results are announced as soon as they are read (owner, Oct 15).
+                        with monitor.connect(self.db_path) as results_db:
+                            items = [*items, *(item for item in market_results.public_feed(results_db) if item.get("kind") == "earnings")]
+                    except Exception:
+                        print("web-push-results-unavailable", flush=True)
+                    try:
+                        # Approved stock-news articles; the device's own news choices are applied inside deliver.
+                        with stock_news.connect(self.db_path) as news_db:
+                            items = [*items, *({**item, "kind": "news"} for item in news_drafts.public_feed(news_db, limit=10)["items"])]
+                    except Exception:
+                        print("web-push-news-unavailable", flush=True)
+                    try:
+                        # A new "ひとりごと" is announced to the PR members who turned it on (owner, Nov 2).
+                        with editorial_posts.connect(self.db_path) as notes_db:
+                            notes = [post for post in editorial_posts.queue(notes_db, 20, True, 0, None)["items"] if post.get("kind") == "notes"]
+                    except Exception:
+                        notes = []
+                        print("web-push-notes-unavailable", flush=True)
+                    try:
+                        with weekly_issues.connect(self.db_path) as weekly_db:
+                            weekly_drafts = weekly_issues.recent_drafts(weekly_db)
+                    except Exception:
+                        weekly_drafts = []
+                        print("web-push-weekly-unavailable", flush=True)
+                    try:
+                        with weekly_issues.connect(self.db_path) as weekly_db:
+                            weekly_issue_list = weekly_issues.recent_published(weekly_db)
+                    except Exception:
+                        weekly_issue_list = []
+                        print("web-push-issues-unavailable", flush=True)
+                    try:
+                        with questions.connect(self.db_path) as question_db:
+                            answered = questions.recent_answers(question_db)
+                    except Exception:
+                        answered = []
+                        print("web-push-answers-unavailable", flush=True)
+                    try:
+                        # Economic releases whose result the site has already read (BLS, BEA, and the ADP reader).
+                        with stock_news.connect(self.db_path) as indicator_db:
+                            updates = signals.public_official_updates(indicator_db, reference=datetime.now(timezone.utc), limit=500, read_only=True)
+                            try:
+                                route_errors = {row[0]: release_watch.persisted_error_code(row[1]) for row in indicator_db.execute(
+                                    "SELECT id,error FROM signal_routes WHERE id='bls-ppi'")}
+                            except Exception:
+                                route_errors = {}
+                        with event_results.connect(self.db_path) as events_db:
+                            economic = web_push.economic_items(updates, event_results.public_view(events_db), route_errors)
+                    except Exception:
+                        economic = []
+                        print("web-push-economic-unavailable", flush=True)
+                read_ms = round((time.monotonic() - started) * 1000)
                 if time.monotonic() - getattr(self, "_membership_probe_at", -1e9) >= 600:
                     # Which deployment answers the membership check (production or preview)? Read-only, every ten minutes.
                     self._membership_probe_at = time.monotonic()
@@ -1672,10 +1683,17 @@ class AutomaticMonitor:
                     web_push.deliver_weekly_issues(db, weekly_issue_list)
                     web_push.deliver_answers(db, answered)
                     web_push.deliver_economic(db, economic)
+                poll_ms = round((time.monotonic() - started) * 1000)
+                if poll_ms >= WEB_PUSH_SLOW_POLL_MS:
+                    # Where a slow poll spent its time: the wait for the lock, the reads, and the sending.
+                    print(json.dumps({"event": "web-push-slow", "pollMs": poll_ms, "lockWaitMs": lock_wait_ms, "readMs": read_ms}), flush=True)
                 with self.state_lock:
                     previous = self.state["webPush"]
                     self.state["webPush"] = {
                         **previous, **result, "enabled": True,
+                        "lastPollMs": poll_ms, "lastLockWaitMs": lock_wait_ms,
+                        "maxPollMsSinceStart": max(previous.get("maxPollMsSinceStart") or 0, poll_ms),
+                        "slowPollsSinceStart": (previous.get("slowPollsSinceStart") or 0) + int(poll_ms >= WEB_PUSH_SLOW_POLL_MS),
                         "polls": previous["polls"] + 1,
                         "recoveries": previous["recoveries"] + int(
                             previous["consecutiveFailures"] > 0),
@@ -2663,11 +2681,10 @@ class AutomaticMonitor:
                 notification["lastSuccessAt"] = utc_now()
         return outcome
 
-    def send_operator_digest(self, now=None):
-        """Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): once a day at 07:40 JST, one push listing what opened in the last 24 hours
-        without a push (warnings and the critical kinds kept off the phone, incident_delivery.urgent). Nothing to list: nothing sent."""
-        if not self.notification_enabled or self.notification_config.get("mode") != "web-push":
-            return None
+    def log_operator_digest(self, now=None):
+        """Dec 2, second decision (owner, about the 07:40 push: 「だからなにこれ…いらんだろ」): no daily summary on the owner's phone.
+        Once a day at 07:40 JST the counts of what opened in the last 24 hours without a push go to one log line only (HQ's daily check
+        reads it, and /health carries the same counts as incidents.unpushed24Hours). Returns the counts, or None when not due."""
         now = now or datetime.now(timezone.utc)
         local = now.astimezone(timezone(timedelta(hours=9)))
         if (local.hour, local.minute) < (incident_delivery.DIGEST_HOUR_JST, incident_delivery.DIGEST_MINUTE_JST):
@@ -2678,17 +2695,16 @@ class AutomaticMonitor:
             if db.execute("SELECT 1 FROM operator_digest_days WHERE day=?", (day,)).fetchone():
                 return None
             rows = monitor.unpushed_openings(db, (now - timedelta(days=1)).isoformat(timespec="milliseconds"))
-            devices = release_watch.owner_devices(db)
             with db:
                 db.execute("INSERT INTO operator_digest_days VALUES(?,?)", (day, len(rows)))
-        reached = incident_delivery.send_digest(rows, devices, self.noted(web_push.send))
-        print(json.dumps({"event": "operator-digest", "items": len(rows), "reached": reached}), flush=True)
-        return reached
+        counts = incident_delivery.digest_counts(rows)
+        print(json.dumps({"event": "operator-digest", "day": day, "items": len(rows), "counts": counts}, ensure_ascii=False), flush=True)
+        return counts
 
     def run_notification_delivery(self):
         while not self.stop_event.is_set():
             try:
-                self.send_operator_digest()
+                self.log_operator_digest()
             except Exception:
                 with self.state_lock:
                     self.state["notification"]["lastError"] = "operator-digest-failed"
@@ -2769,6 +2785,9 @@ class AutomaticMonitor:
         state["incidents"] = monitor.operational_incident_summary(
             db, delivery_enabled=self.notification_enabled
         )
+        # Dec 2: what opened in the last 24 hours without a push, by kind (the owner's phone never gets this list).
+        state["incidents"]["unpushed24Hours"] = incident_delivery.digest_counts(monitor.unpushed_openings(
+            db, (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="milliseconds")))
 
     def public_state_detail(self, db):
         """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health."""
