@@ -24,8 +24,8 @@ function Price({ price }: { price: ResolutePrice }) {
 }
 function Buy({ price, small = false, id }: { price: ResolutePrice; small?: boolean; id?: string }) {
  return <div className={s.buy} id={id}>
-  <BuyButton language="ja" shownValue={price.value} className={small ? `${s.cta} ${s.ctaSmall}` : s.cta}>RESOLUTEを手に入れる</BuyButton>
-  <p className={s.guest}>ログインなしでも購入できます</p>
+  {/* The guest line belongs to the button: a purchaser sees 「購入済みです」 instead, without it (owner, Nov 30). */}
+  <BuyButton language="ja" shownValue={price.value} className={small ? `${s.cta} ${s.ctaSmall}` : s.cta} note={<p className={s.guest}>ログインなしでも購入できます</p>}>RESOLUTEを手に入れる</BuyButton>
  </div>;
 }
 const WHAT = "RESOLUTEは相場が荒れる日でも冷静に立ち回るためのキットです。30問の診断で自分だけのルールを作り、壁紙と一冊の本にしていつも手元に置いておく。決めたラインに株価が届けばアラートが知らせてくれるので、感情で売り買いする前に立ち止まれます。";

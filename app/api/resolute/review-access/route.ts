@@ -9,7 +9,7 @@ export async function GET() {
   if (!membershipConfigured()) return Response.json({ allowed: false }, { status: 503, headers });
   const { userId } = await auth();
   if (!userId) return Response.json({ allowed: false }, { status: 401, headers });
-  const allowed = canReviewResolute(userId, process.env.VERCEL_ENV);
+  const allowed = canReviewResolute(userId);
   return Response.json({ allowed }, { status: allowed ? 200 : 403, headers });
  } catch { return Response.json({ allowed: false }, { status: 503, headers }); }
 }

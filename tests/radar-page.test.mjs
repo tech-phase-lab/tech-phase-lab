@@ -102,11 +102,15 @@ test("the page opens with the first genre's dots already in it, and the screen n
 });
 
 test("the English view has no Japanese left in the radar page (owner, Nov 6)", () => {
-  for (const text of ["Financial Radar", "Cash generation", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash earning power — cash kept from sales", "Compare earning power and financial cushion within each genre.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Since the previous report",
-    "Dots are placed by rank within the genre.", " Tap a dot to see its figures."]) assert.ok(screen.includes(text), text);
+  for (const text of ["Financial Radar", "Cash generation", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash generation — cash flow / sales", "Compare earning power and financial strength within each category.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Rank vs. last report", "Period ended",
+    "Each dot shows a company's rank in its category.", " Tap a dot to see its figures."]) assert.ok(screen.includes(text), text);
   const chart = read("../app/research/radar/chart.tsx");
-  assert.equal((chart.match(/ja \? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Scatter plot by rank within the genre/g) ?? []).length, 2); // PRO and FREE (Nov 26)
+  assert.equal((chart.match(/ja \? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category\. The horizontal axis/g) ?? []).length, 2); // PRO and FREE (Nov 26)
   assert.match(read("../lib/research/radar.ts"), /zoneNameEn/);
+  // Review, Dec 1: the date in a dot's figures is the end of the period (entry.latest.end), not the day the results came out.
+  assert.match(chart, /<dt>\{ja \? "対象期間末" : "Period ended"\}<\/dt><dd><em>\{selectedDot\.asOf\}<\/em>/);
+  assert.ok(!chart.includes("Earnings date") && !chart.includes('"決算日"'));
+  assert.match(read("../lib/research/radar.ts"), /asOf: entry\.latest\.end/);
 });
 
 test("the browser tab title is English in the English view", async () => {
@@ -147,7 +151,7 @@ test("PRO chart: rank places like FREE, no ticks or edge arrows, gold ring and g
   assert.match(css, /\.picked \{[^}]*border: 1px solid rgba\(217, 181, 106/);
   const proCard = screen.slice(screen.indexOf("{pro ? <section className={styles.card}>"), screen.indexOf("radar.tier === \"free\""));
   const freeCard = screen.slice(screen.indexOf("radar.tier === \"free\""), screen.indexOf("<StrengthRanking pro={pro}"));
-  for (const line of ['t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")', 't("稼ぐ力　売上のうち現金で残る割合 →", "Cash earning power — cash kept from sales →")',
+  for (const line of ['t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")', 't("稼ぐ力　売上のうち現金で残る割合 →", "Cash generation — cash flow / sales →")',
     't("売上が増加", "Revenue up")', 't("売上が減少", "Revenue down")', 't("点の大きさ＝売上の規模", "Dot size = revenue")']) { assert.ok(proCard.includes(line), line); assert.ok(freeCard.includes(line), line); }
   assert.equal((proCard.match(/styles\.legendLine/g) ?? []).length, 2);
 });

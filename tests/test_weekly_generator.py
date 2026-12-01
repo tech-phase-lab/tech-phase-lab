@@ -527,8 +527,10 @@ class CostTests(Base):
         answer = {"status": "completed", "output_text": json.dumps(model_output(), ensure_ascii=False)}
         with mock.patch.object(gen.brief_generator, "request_response", return_value=answer) as sent:
             gen.generate(self.db, SATURDAY, env=ENV)
-        self.assertEqual(sent.call_count, 1)
-        self.assertEqual(sent.call_args.kwargs.get("attempts"), 1)
+        # The draft's one request, then the English edition's one request (owner, Nov 30; weekly_translate.py); each sent once.
+        self.assertEqual(sent.call_count, 2)
+        self.assertEqual([call.args[0]["prompt_cache_key"] for call in sent.call_args_list], [gen.PROMPT_CACHE_KEY, gen.weekly_translate.PROMPT_CACHE_KEY])
+        self.assertEqual([call.kwargs.get("attempts") for call in sent.call_args_list], [1, 1])
 
     def test_a_company_with_a_deep_analysis_is_described_by_it_not_by_the_long_note(self):
         self.db.executescript("""DROP TABLE signal_events; CREATE TABLE signal_events(id INTEGER PRIMARY KEY, url TEXT, tickers_json TEXT, published_at TEXT, published_on TEXT);

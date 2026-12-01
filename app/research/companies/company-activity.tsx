@@ -31,11 +31,12 @@ type Row = {
 const rowInstant = (row: Pick<Row, "at" | "kind" | "observedAt">) => Date.parse(row.kind === "date" ? firstSeenOnDay(row.at, row.observedAt) ?? `${row.at}T00:00:00Z` : row.at);
 // Japan time in Japanese, U.S. Eastern in English (owner, Nov 17).
 const clock = (at: string, lang: Language) => displayClock(at, lang);
-/** Time column: today shows HH:mm, an earlier day shows its date over the time. A date-only source shows just the date. */
-function timeCell(row: Row, lang: Language) {
+/** Time column: today shows HH:mm, an earlier day shows its date over the time. A date-only source shows just the date.
+ * `now`: "today" is measured from it — the real clock on the live page, the sample's own made-up moment in the PRO feature tour (owner, Nov 30). */
+function timeCell(row: Row, lang: Language, now: number) {
   // A date-only source has no publication time; the time it was found is shown separately and labelled (owner, Oct 14).
   if (row.kind === "date") { const [, month, day] = row.at.split("-"); return <time dateTime={row.at}>{Number(month)}/{Number(day)}{row.observedAt && <span className={styles.found}>{lang === "ja" ? "取得" : "Found"} {clock(row.observedAt, lang)}</span>}</time>; }
-  const today = displayDayKey(row.at, lang) === displayDayKey(Date.now(), lang);
+  const today = displayDayKey(row.at, lang) === displayDayKey(now, lang);
   return <time dateTime={row.at}>{!today && <span>{formatDisplay(row.at, lang, { month: "numeric", day: "numeric" }, "en-GB")}</span>}{clock(row.at, lang)}</time>;
 }
 
@@ -44,7 +45,9 @@ function timeCell(row: Row, lang: Language) {
 /** `sample` (the PRO feature tour's 監視22銘柄): saved made-up items at a fixed time, shown as PRO sees them. Nothing is fetched, no
  * deep-analysis panel or bell is drawn, and the visitor's real "seen" marks for the stock are left alone. */
 export type ActivitySample = { items: GeneralNewsItem[]; checkedAt: string };
-export default function CompanyActivity({ ticker, lang, sample }: { ticker: string; lang: Language; sample?: ActivitySample }) {
+/** `openOnComputer`: open at first on a screen 1024px or wider (the 監視22銘柄 sample's computer layout, owner pack pro-samples-pc2-1201);
+ * phones start closed as before. */
+export default function CompanyActivity({ ticker, lang, sample, openOnComputer = false }: { ticker: string; lang: Language; sample?: ActivitySample; openOnComputer?: boolean }) {
   const [data, setData] = useState<GeneralNewsFeed | null>(sample ? { ok: true, enabled: true, items: sample.items } : null);
   // Until PRO (or the owner) is confirmed this panel is the FREE version: 30 minutes behind, the latest five, headlines only.
   const memberPlan = useMemberDisplay();
@@ -56,6 +59,9 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   const [checkedAt, setCheckedAt] = useState<string | null>(sample?.checkedAt ?? null);
   const ja = lang === "ja";
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (openOnComputer && typeof window.matchMedia === "function" && window.matchMedia("(min-width:1024px)").matches) setOpen(true);
+  }, [openOnComputer]);
   // New-row dots (no NEW label, owner 11/26) and the blinking dot/badge follow two rules: an item that appeared
   // after the page opened, or one published within the hour and found promptly
   // (owner, Oct 14: MU showed many fresh items but nothing blinked). Opening
@@ -135,7 +141,7 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   const marked = new Set([...unread, ...timeFresh].filter(id => !dismissed.has(id)));
   const freshCount = [...marked].filter(id => !acknowledged.has(id)).length;
   const hasFresh = freshCount > 0 && !open;
-  const status = hasFresh ? (ja ? "新着あり" : "New") : failed ? (ja ? "再接続中" : "Reconnecting") : paused ? (ja ? "一時停止" : "Paused") : data ? (ja ? "自動更新" : "Auto-updating") : (ja ? "接続中" : "Connecting");
+  const status = hasFresh ? (ja ? "新着あり" : "New") : failed ? (ja ? "再接続中" : "Reconnecting") : paused ? (ja ? "一時停止" : "Paused") : data ? (ja ? "自動更新" : sample ? "Sample updates" : "Auto-updating") : (ja ? "接続中" : "Connecting");
   const toggle = () => {
     if (!open) { setAcknowledged(new Set(marked)); if (live) markSeen(ticker); }                          // opening: blink and badge go
     else { setDismissed(previous => new Set([...previous, ...marked])); setUnread(new Set()); } // closing: the new-row dots go
@@ -145,7 +151,7 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   const detected = (row: Row, locale: boolean) => row.kind === "observed" ? (locale ? "発表時刻は不明（取得時刻を表示）" : "Publication time unknown (showing when found)")
     : row.observedAt ? `${locale ? "取得" : "Detected"} ${clock(row.observedAt, lang)}` : "";
   const item = (row: Row) => <article key={row.id} className={`${styles.item} ${marked.has(row.id) ? styles.unread : ""}`}>
-    <span className={styles.when}>{timeCell(row, lang)}</span><span className={styles.node} aria-hidden="true"/>
+    <span className={styles.when}>{timeCell(row, lang, sample ? Date.parse(sample.checkedAt) : Date.now())}</span><span className={styles.node} aria-hidden="true"/>
     <div className={styles.entry}>
       <div className={styles.meta}><span className={`${styles.tag} ${styles[row.tag]}`}>{tagText[row.tag]}</span></div>
       {row.wire
@@ -156,7 +162,7 @@ export default function CompanyActivity({ ticker, lang, sample }: { ticker: stri
   return <>{live && <DeepAnalysisPanel lang={lang} ticker={ticker} kind="earnings" />}
   <section className={`${styles.rt} ${open ? styles.open : ""} ${hasFresh ? styles.fresh : ""}`} aria-label={ja?'銘柄監視':'Company monitor'}>
     <h2 className={styles.rtTitle}><button type="button" className={styles.head} aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
-      <span className={styles.ttl}><svg className={styles.chev} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>{full ? (ja ? 'リアルタイム監視' : 'Live news') : (ja ? 'ニュース監視' : 'News monitor')}{!full && <small className={styles.delayTag}>{ja ? '30分遅れ' : '30-minute delay'}</small>}</span>
+      <span className={styles.ttl}><svg className={styles.chev} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>{full ? (ja ? 'リアルタイム監視' : sample ? 'Demo news' : 'Live news') : (ja ? 'ニュース監視' : 'News monitor')}{!full && <small className={styles.delayTag}>{ja ? '30分遅れ' : '30-minute delay'}</small>}</span>
       <span className={styles.state} data-failed={failed}>{hasFresh ? <span className={styles.badge}>{ja ? "新着" : "New"} {freshCount > 9 ? "9+" : freshCount}</span> : <span>{status}</span>}<i className={styles.dot} data-live={!!data && !failed && !paused} aria-hidden="true"/></span>
       {!open && <span className={styles.peek}>{newest ? <>{newest.kind === "date" ? <time>{newest.at.slice(5).replace("-", "/")}</time> : <time>{clock(newest.at, lang)}</time>}<span>{newest.title}</span></> : <span>{data ? (ja ? "現在の配信データ内に該当銘柄の記事はありません。" : "No matching articles in the current feed window.") : (ja ? "配信済み記事を読み込んでいます…" : "Loading updates…")}</span>}</span>}
     </button></h2>

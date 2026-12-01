@@ -55,7 +55,7 @@ test("2: the gauge's one-line note (JA/EN) and the collapsible method outline si
   assert.equal(THERMOMETER_NOTE.en, "Based on the size of past price moves. It doesn't show whether stocks are cheap or expensive, or when to buy or sell.");
   const screen = read("../app/resolute/thermometer/screen.tsx");
   assert.match(screen, /<p className=\{styles\.disclaimer\}>\{THERMOMETER_NOTE\[locale\]\}<\/p>\n    <\/section>/);
-  assert.match(screen, /<details[^>]*><summary>\{t\("計算方法の概要", "How it is calculated"\)\}<\/summary>/);
+  assert.match(screen, /<details[^>]*><summary>\{t\("計算方法の概要", "How it’s calculated"\)\}<\/summary>/);
   assert.match(read("../app/resolute/home/market-chart-card.tsx"), /\{THERMOMETER_NOTE\[locale\]\}/);
   const method = THERMOMETER_METHOD.map(row => `${row.ja.term}:${row.ja.text}`).join("\n");
   // What the code does (thermometer-basket.ts / thermometer-provider.ts): 100 and 40 stocks, equal-weight daily returns chained
@@ -143,7 +143,7 @@ test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供�
   assert.ok(lp.includes("更新料金は5,980円、Tech Phase PRO会員は3,980円です。1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));
-  assert.ok(lpEn.includes("<p>Alerts, Morning Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
+  assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
   assert.ok(lpEn.includes("for as long as we provide RESOLUTE.</p>"));
   assert.ok(lpEn.includes("We do refund double charges, or if a fault on our side stops it from working.</p>"));
 });

@@ -125,7 +125,7 @@ const facts = tonightFacts({ direction: "down", index: "nas100", movePct: -7.46,
 test("the fixed three questions carry the member's own numbers", () => {
   const q = fixedTonightQuestions("2026-11-24", facts);
   assert.deepEqual(q.questions.map(x => x.ask), FIXED_QUESTIONS);
-  assert.equal(q.questions[0].note.ja, "あなたは−30%までは持ち続けると決めています");
+  assert.equal(q.questions[0].note.ja, "許容できる下落は、投資額の−30%と決めています");
   assert.equal(q.questions[1].note.ja, "翌朝のひとことは朝7:00に届きます");
   assert.equal(q.questions[2].note.ja, "生活費の現金は6か月分残すと決めています");
   assert.equal(facts.notes.find(n => n.id === "buy-NVDA").ja, "次の買い増しはNVDAが$162に届いた日です");

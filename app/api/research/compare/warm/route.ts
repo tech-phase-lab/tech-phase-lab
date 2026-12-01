@@ -3,6 +3,7 @@ import { warmMinute } from "@/lib/research/comparison-warm";
 import { refreshBoardSnapshot, refreshLeveragedSnapshot, refreshMonitoredFacts } from "@/lib/research/market-data";
 import { refreshFocusSnapshot } from "@/lib/research/search-focus-server";
 import { refreshThemeGroups } from "@/lib/research/theme-prices";
+import { refreshShareBoardSnapshot } from "@/lib/research/share-board-server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
@@ -26,6 +27,11 @@ export async function GET(request: Request) {
   // tier (it yields to the member reserve); a copy members already read this minute costs nothing.
   const board = await refreshBoardSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
   console.info(`board snapshot spent=${board.spent} read=${board.read} failed=${board.failed}`);
+  // シェアボード (owner packs share-board-1201 and -5-1201): each tile's 5-minute series every 5 minutes while its market trades, and the eleven
+  // quotes no other snapshot carries every 2 minutes during the regular session (~14 credits a minute then, ~1.4 outside it, never more than 16 a
+  // minute, warm tier); nothing is read again while a market is closed. Visitors only read the snapshot (lib/research/share-board-server.ts).
+  const share = await refreshShareBoardSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
+  if (share.spent || share.read || share.failed) console.info(`share board snapshot spent=${share.spent} read=${share.read} failed=${share.failed}`);
   // Owner, Nov 26: 銘柄検索「今日の注目」 and the theme rows' day change. Each stock's daily bars once per settled session (~90 credits a
   // trading day, at most 24 a minute, warm tier), through the same shared bar copies members' reads use. Owner, Nov 27: during the U.S.
   // regular session also each candidate's live quote about every 5 minutes (~17 credits a minute, never more than 20, warm tier).
@@ -42,9 +48,9 @@ export async function GET(request: Request) {
   const themes = await refreshThemeGroups(THEME_CREDITS_PER_MINUTE).catch(() => ({ spent: 0, refreshed: [] as string[], failed: ["error"] }));
   if (themes.spent) console.info(`theme groups spent=${themes.spent} refreshed=${themes.refreshed.join(",") || "-"} failed=${themes.failed.join(",") || "-"}`);
   try {
-    const report = await warmMinute(Date.now(), lev.spent + board.spent + focus.spent + facts.spent + themes.spent);
+    const report = await warmMinute(Date.now(), lev.spent + board.spent + focus.spent + facts.spent + themes.spent + share.spent);
     console.info(`comparison warm ${report.minute} spent=${report.spent} filings=${report.filings ?? 0} tickers=${report.tickers.join(",")} skipped=${report.skipped.join(",") || "-"}`);
-    return Response.json({ ok: true, ...report, leveraged: lev, board, focus, facts, themes: { spent: themes.spent, refreshed: themes.refreshed.length, failed: themes.failed.length } }, { headers });
+    return Response.json({ ok: true, ...report, leveraged: lev, board, share, focus, facts, themes: { spent: themes.spent, refreshed: themes.refreshed.length, failed: themes.failed.length } }, { headers });
   } catch (error) {
     console.warn(`comparison warm failed: ${error instanceof Error ? error.message : "error"}`);
     return Response.json({ ok: false }, { status: 503, headers });

@@ -167,8 +167,9 @@ export default function RizelsDeskSample({ lang }: { lang: Lang }) {
       <span className={styles.bannerText}><b>{ja ? "リゼルのひとりごと" : "RIZEL's Notes"}</b><span>{ja ? "新しいひとりごとが届きました" : "A new note just arrived"}</span></span>
     </button>}
     <p className={styles.eyebrow}>RIZEL&apos;S DESK</p>
-    <h2 className={styles.title}>{ja ? "リゼルのひとりごと" : "RIZEL’s Notes"}</h2>
-    <p className={styles.tagline}>{ja ? "PRO会員だけに、本音を。" : "Candid thoughts, for PRO members only."}</p>
+    {/* Dec 1 review: the title follows the tab (it stayed 「リゼルのひとりごと」 under リゼルに聞く and 週刊PRO); the tagline is the notes'. */}
+    <h2 className={styles.title}>{tab === "ask" ? (ja ? "リゼルに聞く" : "Ask Rizel") : tab === "weekly" ? (ja ? "週刊PRO" : "PRO Weekly") : (ja ? "リゼルのひとりごと" : "RIZEL’s Notes")}</h2>
+    {tab === "notes" && <p className={styles.tagline}>{ja ? "PRO会員だけに、本音を。" : "Candid thoughts, for PRO members only."}</p>}
     <div className={styles.tabs} role="tablist" aria-label={ja ? "RIZEL’S DESKメニュー" : "RIZEL’S DESK navigation"}>
       {tabs.map(item => <button key={item.id} type="button" role="tab" id={`desk-tab-${item.id}`} aria-selected={tab === item.id} aria-controls={`desk-panel-${item.id}`}
         className={styles.tab} onClick={() => setTab(item.id)}>{item.label}</button>)}
@@ -218,7 +219,7 @@ function Ask({ lang, phase, typed, onTry, onSend }: { lang: Lang; phase: AskPhas
       <div className={styles.input} role="textbox" aria-readonly="true" aria-multiline="true" aria-label={ja ? "質問" : "Question"} data-typed>{typed}</div>
       <div className={styles.sendRow}><button type="button" className={`${questionStyles.askSend} ${styles.send}`} data-ready={phase === "typed" || undefined} disabled={phase !== "typed"} onClick={onSend}>{ja ? "送信" : "Send"}</button></div>
     </section>}
-    {sent && <button type="button" className={`${questionStyles.askBar} ${styles.askDone}`} disabled>{heading}<small>{ja ? "今日は終わりました" : "Done for today"}</small></button>}
+    {sent && <button type="button" className={`${questionStyles.askBar} ${styles.askDone}`} disabled>{heading}<small>{ja ? "今日は終わりました" : "Sample complete"}</small></button>}
     <div className={`${questionStyles.askList} ${styles.list}`} data-dim={composing || undefined}>
       {sent && <QuestionCard key={sample.ask.id} item={sample.ask} lang={lang} state={phase === "answered" ? "answered" : phase === "answering" ? "answering" : "waiting"} />}
       {sample.answered.map(item => <QuestionCard key={item.id} item={item} lang={lang} state="answered" settled />)}

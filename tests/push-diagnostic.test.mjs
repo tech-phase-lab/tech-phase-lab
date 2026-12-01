@@ -127,7 +127,7 @@ test("the panel is collapsed under 「通知の動作の記録」 and says when 
   assert.match(render("", "ja"), /<button type="button" class="testButton">通知の仕組みを入れ直す<\/button>/);
   onReinstall = undefined;
   const full = render(JSON.stringify({ v: "x", id: "n-1", push: NOW }), "en");
-  assert.match(full, /<summary>Notification step record<\/summary>/);
+  assert.match(full, /<summary>Notification diagnostics<\/summary>/);
   assert.match(full, /Latest notice<\/p><dl class="diagnosticList">/);
   assert.match(full, /<dt>Notice id \(random\)<\/dt><dd>n-1<\/dd>/);
 });

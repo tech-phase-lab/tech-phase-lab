@@ -31,7 +31,7 @@ export default function HomeHero({ lang }: { lang: Language }) {
       {session ? <b className={session === "regular" ? undefined : styles.idle}><i aria-hidden="true" />{labels[session][ja ? 0 : 1]}</b> : <b className={styles.idle}><i aria-hidden="true" /></b>}
       <span>{date}</span>
     </p>
-    <h1 id="research-page-title" className={ja ? styles.ja : styles.en}>{ja ? <>米国株の変化を、<em>先読み</em>する。</> : <>Read US stocks <em>one move ahead</em>.</>}</h1>
-    <p className={styles.sub}>{ja ? "速報・決算・資金の流れをひとつの画面で" : "News, earnings, and capital flows, all in one place."}</p>
+    <h1 id="research-page-title" className={ja ? styles.ja : styles.en}>{ja ? <>米国株の変化を、<em>先読み</em>する。</> : <><em>What’s next</em> for US stocks?</>}</h1>
+    <p className={styles.sub}>{ja ? "速報・決算・資金の流れをひとつの画面で" : "News, earnings & money flows."}</p>
   </header>;
 }

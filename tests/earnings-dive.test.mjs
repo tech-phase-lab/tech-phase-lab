@@ -76,6 +76,31 @@ test("English view: same structure, English wording", () => {
   assert.doesNotMatch(t, /[ぁ-んァ-ン一-龥]/);
 });
 
+test("English range: tenths stay when a billions range is not whole (AMD $13.6–14.4B, not $14–14B; Dec 1 review)", () => {
+  const amd = { ...numbers, guidance: { low: 13600, high: 14400, grossMarginPercent: null } };
+  const t = text(render({ lang: "en", live: live({ numbers: amd, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
+  assert.match(t, /Next quarter \$13\.6–14\.4B Company outlook/);
+  assert.doesNotMatch(t, /\$14–14B/);
+  const mixed = text(render({ lang: "en", live: live({ numbers: { ...numbers, guidance: { low: 13500, high: 15000, grossMarginPercent: null } }, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
+  assert.match(mixed, /Next quarter \$13\.5–15\.0B Company outlook/);
+});
+
+test("a narrow outlook range never reads as one number, and sub-billion ranges stay in millions (review, Dec 1)", () => {
+  const en = guidance => text(render({ lang: "en", live: live({ numbers: { ...numbers, guidance }, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
+  const pltr = en({ low: 2649, high: 2653, grossMarginPercent: null });
+  assert.match(pltr, /Next quarter \$2\.649–2\.653B Company outlook/);
+  assert.doesNotMatch(pltr, /\$2\.65–2\.65B/);
+  assert.match(pltr, / 2\.649–2\.653 /); // the chart edges too
+  const crdo = en({ low: 525, high: 535, grossMarginPercent: 68 });
+  assert.match(crdo, /Next quarter \$525–535M Company outlook/);
+  assert.match(crdo, / 0\.525–0\.535 /);
+  assert.match(en({ low: 2650, high: 2750, grossMarginPercent: null }), /Next quarter \$2\.65–2\.75B/);
+  // A quarter Tech Phase derived from the full-year guidance is not called the company's own outlook.
+  const implied = text(render({ lang: "en", outlookNote: { ja: "通期予想から算出", en: "Derived from full-year guidance" }, live: live({ numbers, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
+  assert.match(implied, /Next quarter \$60–63B Derived from full-year guidance/);
+  assert.doesNotMatch(implied, /Company outlook/);
+});
+
 test("numbers first: until the summary exists the second mark says 準備中 and only the numbers are shown", () => {
   const html = render({ live: live({ numbers, summary: null, summaryAt: null, failed: false }) });
   const t = text(html);

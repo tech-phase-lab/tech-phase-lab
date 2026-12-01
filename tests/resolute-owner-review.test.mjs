@@ -1,16 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canReviewResolute } from '../lib/resolute/review-policy.ts';
-import { OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
+import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
 import { createReviewStore } from '../lib/resolute/review-store.ts';
 import { requestReviewAccess } from '../lib/resolute/review-client.ts';
 import { emptyDiagnosisDraft, draftToPlan } from '../lib/resolute/diagnosis-form.ts';
 import { parsePlanSnapshot } from '../lib/resolute/plan-data.ts';
 
-test('only the exact owner on preview may review; roles and production never qualify', () => {
- assert.equal(canReviewResolute(OWNER_ACCOUNT_ID,'preview'),true);
- for(const id of [null,undefined,'user_other','admin','pro']) assert.equal(canReviewResolute(id,'preview'),false);
- for(const env of [undefined,'production','development']) assert.equal(canReviewResolute(OWNER_ACCOUNT_ID,env),false);
+test('only the exact owner accounts may review, in every environment (production included); roles never qualify', () => {
+ // Owner, Dec 1 (AGENTS.md: owner accounts use every feature everywhere). The decision no longer depends on VERCEL_ENV.
+ for(const env of ['preview','production','development',undefined]) {
+  const prior=process.env.VERCEL_ENV;
+  try {
+   if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;
+   assert.equal(canReviewResolute(OWNER_ACCOUNT_ID),true,String(env));
+   assert.equal(canReviewResolute(PRODUCTION_OWNER_ACCOUNT_ID),true,String(env));
+   for(const id of [null,undefined,'user_other','admin','pro']) assert.equal(canReviewResolute(id),false,`${env} ${id}`);
+  } finally { if(prior===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=prior; }
+ }
+ assert.equal(canReviewResolute.length,1);
 });
 test('review plans validate, save with revisions, and never share data between workspaces',async()=>{
  const a=createReviewStore(),b=createReviewStore();

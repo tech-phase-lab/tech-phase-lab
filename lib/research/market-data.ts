@@ -65,6 +65,9 @@ export const MARKET_SYMBOLS: Record<string, Market> = {
   "XCU/USD": { variants: [{}, { symbol: "COPPER" }], search: "copper" },
   // 原油・米国債's WTI card (audit, Nov 30: FRED/EIA's spot price is published weekly). Not a board card; the snapshot keeps its quote.
   "WTI/USD": { variants: [{}] },
+  // シェアボード's copper (share-board-5-1201): COMEX copper, Twelve Data's "Copper Spot" (HG1, USD). Asked on its own exchange only: "HG1"
+  // alone also names a German stock (Homag, EUR). Not a マーケット card.
+  HG1: { variants: [{ exchange: "COMMODITY" }, { mic_code: "COMMODITY" }] },
 };
 export const isMarketChartSymbol = (symbol: string) => Object.hasOwn(MARKET_SYMBOLS, symbol);
 
@@ -117,9 +120,9 @@ async function marketTarget(id: string): Promise<{ symbol: string; extra: Varian
 
 /** Pre-market / after-hours bars exist only for U.S. stocks and ETFs. For a currency pair, crypto or metal (board ids "USD/JPY", "BTC/USD", "XCU/USD"…) the provider
  * refuses intraday series that ask for them ("Pre/post data is available only for 1min interval"), which left the board's 5- and 15-minute charts
- * empty for every non-stock symbol (owner, Nov 14). Those symbols trade around the clock and are asked without it. */
+ * empty for every non-stock symbol (owner, Nov 14). Those symbols trade around the clock and are asked without it; so is シェアボード's COMEX copper ("HG1"). */
 export function intradayParams(symbol: string, interval: string): { prepost?: "true" } {
-  return (interval === "5min" || interval === "15min" || interval === "30min") && !symbol.includes("/") ? { prepost: "true" } : {};
+  return (interval === "5min" || interval === "15min" || interval === "30min") && !symbol.includes("/") && symbol !== "HG1" ? { prepost: "true" } : {};
 }
 /** One bar series from the shared copy of its slot (one provider credit for everyone), else the last good copy. `fetch` false: copies only;
  * a function: asked only when the provider would really be read (no fresh copy), and false keeps the last good copy. */
@@ -178,6 +181,23 @@ export function loadSnapshotQuotes(tickers: string[], maxFetch: number, spend: (
     try { return await fetchQuotes(group, "warm"); }
     catch (error) { if (isBudgetError(error)) spend(-group.length); throw error; }
   }, { chunk: 10, maxFetch });
+}
+
+/** シェアボード's tiles (lib/research/share-board-server.ts): the 5-minute series in the SAME shared copy the stock pages' 5-minute chart and the
+ * watchlist's day lines read (chartSpec("1d"): one key per symbol), on the "warm" tier; `spend` is called only when the provider is really asked.
+ * A currency pair, Bitcoin or gold is asked the マーケット page's own way (MARKET_SYMBOLS). */
+export function loadSnapshotIntraday(ticker: string, spend: () => void): Promise<Result<Bar[]>> {
+  const spec = chartSpec("1d");
+  return barsEntry(ticker, spec.interval, spec.size, { fetch: () => { spend(); return true; }, tier: "warm" });
+}
+/** A company's market cap from the copies already stored (the comparison's daily statistics, else the stock pages' shared copy); never the
+ * provider (シェアボード's heatmap sizes its squares with it). */
+export async function storedMarketCap(ticker: string): Promise<number | null> {
+  const stored = await cachedStatistics(ticker).catch(() => null);
+  const parsed = stored ? parseStatistics(stored.payload, ticker) ?? parseStatistics(stored.payload, providerSymbol(ticker)) : null;
+  if (parsed?.marketCap) return parsed.marketCap;
+  const copy = await sharedReader.read<StatFacts>(STATS_SPEC, ticker, null).catch(() => null);
+  return copy?.value.marketCap ?? null;
 }
 
 /** About five years of daily closes for a stock page's period change (1W … 5Y, YTD); shared 30 minutes (one credit a read). */
@@ -376,6 +396,15 @@ export async function loadLeveragedSnapshot(): Promise<{ quotes: Record<string, 
   }
   const adv = Object.fromEntries(Object.entries(snapshot?.liquidity ?? {}).map(([etf, entry]) => [etf, entry.adv]));
   return { quotes, at, filled, adv };
+}
+
+/** The レバETF snapshot as it is (シェアボード's レバETF card): never fills it and never asks the provider. */
+export async function peekLeveragedSnapshot(): Promise<{ quotes: Record<string, MarketQuote>; adv: Record<string, number | null> } | null> {
+  if (!marketDataConfigured()) return null;
+  const snapshot = await currentLeveragedSnapshot();
+  if (!snapshot) return null;
+  return { quotes: Object.fromEntries(Object.entries(snapshot.quotes).map(([symbol, entry]) => [symbol, entry.value])),
+    adv: Object.fromEntries(Object.entries(snapshot.liquidity ?? {}).map(([etf, entry]) => [etf, entry.adv])) };
 }
 
 /** マーケット: every tab's cards and each tab's first chart in ONE shared snapshot (lib/research/market-snapshot.ts; owner, Nov 25: a tab not

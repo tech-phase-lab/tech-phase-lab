@@ -11,14 +11,14 @@ const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8,
 export default function MarketReactionView({ reaction: r, ticker, lang }: { reaction: MarketReaction; ticker: string; lang: Language }) {
   const ja = lang === "ja";
   const stats: { label: string; value: string }[] = [
-    { label: ja ? "終値（前日比）" : "Close vs prior", value: `${signed(r.closeChange)}%` },
+    { label: ja ? "終値（前日比）" : "Close vs prior close", value: `${signed(r.closeChange)}%` },
     ...(r.gap !== null ? [{ label: ja ? "寄り付き（前日終値比）" : "Open vs prior close", value: `${signed(r.gap)}%` }] : []),
-    ...(r.rangeLow !== null && r.rangeHigh !== null ? [{ label: ja ? "日中の値幅（前日終値比）" : "Intraday range vs prior close", value: `${signed(r.rangeLow, 1)}% 〜 ${signed(r.rangeHigh, 1)}%` }] : []),
+    ...(r.rangeLow !== null && r.rangeHigh !== null ? [{ label: ja ? "日中の値幅（前日終値比）" : "Intraday range vs prior close", value: `${signed(r.rangeLow, 1)}%${ja ? " 〜 " : " to "}${signed(r.rangeHigh, 1)}%` }] : []),
     ...(r.volumeRatio !== null ? [{ label: ja ? "出来高（20日平均比）" : "Volume vs 20-day average", value: `${r.volumeRatio.toFixed(1)}${ja ? "倍" : "×"}` }] : []),
     ...(r.benchmark && r.relative !== null ? [{ label: ja ? `${r.benchmark.symbol}との差` : `vs ${r.benchmark.symbol}`, value: `${signed(r.relative)}${ja ? "pt" : " pts"}` }] : []),
   ];
-  return <section className={styles.reaction} aria-label={ja ? "翌日の市場の反応" : "Next-day market reaction"}>
-    <h4>{ja ? "翌日の市場の反応" : "Next-day market reaction"}</h4>
+  return <section className={styles.reaction} aria-label={ja ? "翌日の市場の反応" : "Post-earnings reaction"}>
+    <h4>{ja ? "翌日の市場の反応" : "Post-earnings reaction"}</h4>
     <p className={styles.reactionWhen}>{ja ? `決算発表後、最初に引けた通常取引（米国 ${md(r.session)}）` : `First regular session to close after the release (U.S. ${md(r.session)})`}</p>
     <dl className={styles.stats}>{stats.map(s => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
     <div className={styles.charts}>

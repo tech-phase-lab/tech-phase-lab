@@ -32,6 +32,7 @@
  * Nov 23: at full width the controls were out of reach and the bottom menu covered them). Centred; the page's bottom padding keeps the
  * controls clear of the fixed bottom menu. */
 .videoFigure{margin:0}
+.videoSide{display:none}
 .video{display:block;width:100%;height:auto;aspect-ratio:720/1566;object-fit:contain;background:#000}
 .text{margin:26px 0 0;font-size:17px;line-height:1.95;overflow-wrap:anywhere}
 .figure{margin:26px 0 0}
@@ -66,4 +67,22 @@
   .row{flex:1;box-sizing:border-box;padding:14px 16px;border:1px solid #4a3d1c;border-radius:14px;background:linear-gradient(160deg,#15130d,#0d1118 70%)}
   .row:hover{border-color:#7a6330}
   .titleEnd{display:flex;margin-left:auto}
+}
+/* The phone-notification page on a computer (owner pack pro-samples-pc2-1201, mockup 02): the video as it is on the left, the real
+ * settings' alerts on the right (about 440px), both tops level, the pair centred. Phones unchanged. */
+@media (min-width:1024px){
+  .videoFigure{display:grid;grid-template-columns:min(360px,calc(70svh * 720 / 1566)) 440px;gap:48px;justify-content:center;align-items:start;margin:22px 0 0}
+  .videoFigure .media{width:100%;margin:0}
+  .mobileOnlyText{display:none}
+  .videoSide{display:flex;flex-direction:column;min-width:0}
+  .videoSide .sideTitle{margin:0;font-size:22px;font-weight:700;line-height:1.4;color:#eef0f6}
+  .sideLead{margin:8px 0 0;font-size:14px;line-height:1.7;color:#9aa7b7}
+  .alertList{margin:18px 0 0;padding:0;list-style:none}
+  .alertItem{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #1c2633}
+  .alertItem:last-child{border-bottom:0}
+  .alertIcon{display:grid;place-items:center;flex:none;box-sizing:border-box;width:30px;height:30px;border:1px solid #4a3d1c;border-radius:8px;background:#17140c;color:#e3c47e}
+  .alertIcon svg{width:18px;height:18px}
+  .alertText{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .alertText b{font-size:14.5px;font-weight:700;line-height:1.45;color:#eef0f6}
+  .alertText small{font-size:12.5px;line-height:1.5;color:#8e9aaa;overflow-wrap:anywhere}
 }

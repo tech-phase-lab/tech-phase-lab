@@ -46,7 +46,7 @@ export function createRecoveryCheck(services: { env: Env; session: () => Promise
       }
       const session = await services.session();
       if (!session.userId) return reply(401, { error: 'AUTH_REQUIRED' });
-      if (!canReviewResolute(session.userId, services.env.VERCEL_ENV)) return reply(403, { error: 'CHECK_DENIED' });
+      if (!canReviewResolute(session.userId)) return reply(403, { error: 'CHECK_DENIED' });
       const token = await session.getToken();
       if (!token || token.length > 16384 || !/^[A-Za-z0-9_.-]+$/.test(token)) throw Error('Session unavailable');
       const started = clock();

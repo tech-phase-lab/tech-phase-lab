@@ -138,7 +138,7 @@ function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
 
 function Buybacks({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: boolean }) {
   return <ul className={styles.stack}>{sortBuybacks(data.buybacks, sort).map((row, index) => <li key={`${row.ticker}-${row.kind}-${row.date}-${index}`}>
-    <StockRowLink href={stockHref(row.ticker)} className={`${styles.card} ${row.kind === "authorization" ? styles.goldCard : ""}`}>
+    <StockRowLink href={stockHref(row.ticker)} className={styles.card}>
       <StockLogo ticker={row.ticker} className={styles.logo} full />
       <span className={styles.names}>
         <b className={styles.ticker}>{row.ticker}</b>
@@ -218,7 +218,7 @@ export default function WhaleMovesScreen() {
       {plan === "pro" && <>
         <WhaleTabBar tab={tab} onChange={setTab} ja={ja} />
         {state === "loading" && <p role="status" className={styles.note}>{t("データを読み込み中…", "Loading data…")}</p>}
-        {state === "not-ready" && <p role="status" className={styles.note}>{t("データを準備中です。準備ができ次第、ここに表示されます。", "Data is being prepared. It will appear here once it's ready.")}</p>}
+        {state === "not-ready" && <p role="status" className={styles.note}>{t("データを準備中です。準備ができ次第、ここに表示されます。", "The data isn’t ready yet. Check back soon.")}</p>}
         {(state === "error" || state === "sign-in" || state === "pro-required") && <p role="alert" className={styles.note}>
           {state === "sign-in" ? t("ログインしてください。", "Please sign in.") : state === "pro-required" ? t("PRO会員の期間を確認できませんでした。", "We couldn't confirm your PRO membership.") : t("データを読み込めませんでした。", "Couldn't load the data.")}
           {state === "error" && <button type="button" className={styles.retry} onClick={retry}>{t("再読み込み", "Retry")}</button>}

@@ -45,6 +45,6 @@ export default function StockSearchHistory({ lang, history, onSelect, onClear }:
     <ul ref={row} className={styles.list}>{history.map((ticker, index) => <li key={ticker} inert={index >= shown || undefined}>
       <button type="button" className={styles.chip} onClick={() => onSelect(ticker)} aria-label={ja ? `${ticker}を開く` : `Open ${ticker}`}><RoundLogo ticker={ticker} /><b>{ticker}</b></button>
     </li>)}</ul>
-    <button type="button" className={styles.clear} onClick={onClear} aria-label={ja ? "履歴をすべて消去" : "Clear all recent"}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button>
+    <button type="button" className={styles.clear} onClick={onClear} aria-label={ja ? "履歴をすべて消去" : "Clear recent searches"}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button>
   </section>;
 }

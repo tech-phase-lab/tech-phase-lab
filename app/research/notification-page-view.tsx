@@ -5,6 +5,7 @@ import { earningsOnlyProviders, providers } from "@/lib/research/intake";
 import type { Language } from "@/lib/research/data";
 import { SHOW_EVENT, installContext, isStandalone } from "@/lib/research/home-install";
 import { quietDraft, quietLabel, quietToSave, quietZoneFor, storedQuietZone, type QuietHours } from "@/lib/research/quiet-hours";
+import { icons } from "./notification-icons";
 import styles from "./notification-page.module.css";
 
 const monitored = providers.map(p => p.ticker);
@@ -37,22 +38,6 @@ const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 // Shown (and locked) until the server's own settings have been read.
 const placeholder: Preferences = { targets: true, earnings: true, news: true, newsTickers: monitored, weeklyNotebook: true, economic: true, economicKinds: defaultKinds,
   weeklyIssue: false, rizelAnswer: false, quiet: { on: true, start: 23, end: 7 }, resolute: true, rizelNote: false };
-const svg = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
-const icons = {
-  bell: svg(<><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>),
-  target: svg(<><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r=".8" fill="currentColor" /></>),
-  earnings: svg(<><path d="M4 19V9M10 19V5M16 19v-7M21 19H3" /></>),
-  news: svg(<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 9h8M8 13h8M8 16h5" /></>),
-  notebook: svg(<><path d="M6 4h11a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6z" /><path d="M6 4v16M10 9h5" /></>),
-  calendar: svg(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>),
-  weekly: svg(<><rect x="5" y="4" width="14" height="16" rx="2" /><path d="M8 16v-3M12 16V8M16 16v-5" /></>),
-  chat: svg(<><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></>),
-  moon: svg(<><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" /></>),
-  pencil: svg(<><path d="M5 19l1-4L16.5 4.5a2 2 0 0 1 3 3L9 18z" /><path d="M14.5 6.5l3 3" /></>),
-  anchor: svg(<><circle cx="12" cy="5" r="2" /><path d="M12 7v13M8 11h8M5 14a7 7 0 0 0 14 0" /></>),
-  price: svg(<><path d="M4 17l5-5 4 3 7-8" /><path d="M3 7h18" strokeDasharray="2 2.5" /></>),
-};
-
 export type PageViewProps = {
   lang: Language; state: string; label: string; busy: boolean; starting: boolean; usable: boolean; hasSubscription: boolean;
   message: string; testSent: boolean; received: boolean;
@@ -167,27 +152,27 @@ export default function NotificationPageView(p: PageViewProps) {
     {resolute && <div className={on ? "" : styles.rowsOff}>
       <p className={styles.section}>RESOLUTE</p>
       <ul className={styles.rows}>
-        {row(icons.anchor, t("RESOLUTE（暴落アラート）", "RESOLUTE (crash alerts)"), t("終値アラートと翌朝のひとこと", "Closing-price alerts and the morning note"), prefs.resolute ?? true, v => p.onPrefs({ resolute: v }))}
+        {row(icons.anchor, t("RESOLUTE（暴落アラート）", "RESOLUTE (crash alerts)"), t("終値アラートと翌朝のひとこと", "Closing-price alerts and the follow-up note"), prefs.resolute ?? true, v => p.onPrefs({ resolute: v }))}
       </ul>
     </div>}
     {pro && <><div className={on ? "" : styles.rowsOff}>
       <p className={styles.section}>{t("銘柄", "STOCKS")}</p>
       <ul className={styles.rows}>
-        {row(icons.target, t("目標株価の変更", "Price target changes"), t("監視22銘柄を含む主要な大型株が対象", "Major large caps, including our 22 monitored stocks"), prefs.targets, v => p.onPrefs({ targets: v }))}
-        {row(icons.earnings, t("決算の速報", "Earnings updates"), t(`監視${monitored.length}銘柄と追跡${tracked.length}社、計${monitored.length + tracked.length}社を網羅`, `${monitored.length} monitored and ${tracked.length} tracked, ${monitored.length + tracked.length} in all`), prefs.earnings, v => p.onPrefs({ earnings: v }))}
-        {row(icons.news, t("監視株ニュース", "News for selected stocks"), t(`監視${monitored.length}銘柄のうち、選んだ銘柄だけ`, `Only the stocks you pick of the ${monitored.length} monitored`), prefs.news, v => p.onPrefs({ news: v }))}
-        {p.access?.priceAlerts && row(icons.price, t("価格通知", "Price alerts"), t("ウォッチリストで設定した価格に届いたとき（米国市場の取引時間中）", "When a stock reaches a price you set (during U.S. market hours)"), prefs.priceAlerts ?? true, v => p.onPrefs({ priceAlerts: v }))}
+        {row(icons.target, t("目標株価の変更", "Price target changes"), t("監視22銘柄を含む主要な大型株が対象", "Large caps, including the 22 we track"), prefs.targets, v => p.onPrefs({ targets: v }))}
+        {row(icons.earnings, t("決算の速報", "Earnings updates"), t(`監視${monitored.length}銘柄と追跡${tracked.length}社、計${monitored.length + tracked.length}社を網羅`, `${monitored.length + tracked.length} stocks: ${monitored.length} core + ${tracked.length} more`), prefs.earnings, v => p.onPrefs({ earnings: v }))}
+        {row(icons.news, t("監視株ニュース", "News for selected stocks"), t(`監視${monitored.length}銘柄のうち、選んだ銘柄だけ`, `Your picks from the ${monitored.length} we track`), prefs.news, v => p.onPrefs({ news: v }))}
+        {p.access?.priceAlerts && row(icons.price, t("価格通知", "Price alerts"), t("ウォッチリストで設定した価格に届いたとき（米国市場の取引時間中）", "When your price is hit (U.S. market hours)"), prefs.priceAlerts ?? true, v => p.onPrefs({ priceAlerts: v }))}
       </ul>
       <p className={styles.section}>{t("市場", "MARKET")}</p>
       <ul className={styles.rows}>
-        {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs reports, CPI, and other key economic data"), prefs.economic, v => p.onPrefs({ economic: v }))}
-        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Your watchlist's weekly recap, every Sunday morning (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
-        {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is published each week"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
+        {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs, CPI & other key data"), prefs.economic, v => p.onPrefs({ economic: v }))}
+        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Watchlist recap · Sunday AM (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
+        {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is out"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
       </ul>
       <p className={styles.section}>{t("リゼル", "RIZEL")}</p>
       <ul className={styles.rows}>
-        {row(icons.bell, t("ひとりごと", "RIZEL’s Notes"), t("リゼルが新しく書いたら、すぐ通知", "As soon as Rizel posts a new note"), prefs.rizelNote ?? false, v => p.onPrefs({ rizelNote: v }))}
-        {row(icons.chat, t("リゼルに聞く", "Ask Rizel"), t("あなたの質問に回答がついたとき", "When your question gets an answer"), prefs.rizelAnswer, v => p.onPrefs({ rizelAnswer: v }))}
+        {row(icons.bell, t("ひとりごと", "RIZEL’s Notes"), t("リゼルが新しく書いたら、すぐ通知", "When Rizel posts a new note"), prefs.rizelNote ?? false, v => p.onPrefs({ rizelNote: v }))}
+        {row(icons.chat, t("リゼルに聞く", "Ask Rizel"), t("あなたの質問に回答がついたとき", "When Rizel answers you"), prefs.rizelAnswer, v => p.onPrefs({ rizelAnswer: v }))}
       </ul>
     </div>
     </>}

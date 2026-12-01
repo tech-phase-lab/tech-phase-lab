@@ -5,11 +5,12 @@ import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { inLanguage, nextFeature, proFeatures, videoFor, type ProFeature } from "@/lib/research/pro-experience";
-import { hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
+import { START_NOTE, START_NOTE_FEATURES, hasSample, showStartButton } from "@/lib/research/pro-experience-samples";
 import ProTag from "./pro-tag";
 import FeatureIcon from "./feature-icons";
 import FeatureSample from "./samples";
 import { JoinButton, JoinPanel } from "./join-panel";
+import PhoneAlertsSide from "./phone-alerts-side";
 import styles from "./styles.module.css";
 
 /** The one feature still shown by video (the others have a hands-on sample); only it carries 「動画で見る」 (owner's mockup, Nov 16). */
@@ -38,7 +39,7 @@ export function ProExperienceList() {
       <h2 className={styles.others}><span>{ja ? "そのほかのPROの違い" : "Other differences with PRO"}</span></h2>
       <div className={styles.diff}>
         <p className={styles.diffName}>{ja ? "ハイテク速報" : "Tech Alerts"}</p>
-        <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "30-minute delay · latest 5 updates"}</span></p>
+        <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "Latest 5 · 30-min delay"}</span></p>
         <p className={styles.diffLine}><b className={styles.pro}>PRO</b><span>{ja ? "リアルタイム・件数の制限なし" : "Real-time · no limit on items"}</span></p>
       </div>
       </div><JoinPanel ja={ja} /></div>
@@ -52,11 +53,14 @@ export function ProExperienceList() {
 function FeatureVideo({ feature, lang }: { feature: ProFeature; lang: "ja" | "en" }) {
   const ja = lang === "ja";
   const { src, poster } = videoFor(feature, lang);
+  // Computers (owner pack pro-samples-pc2-1201, mockup 02): the video on the left, unchanged, and the real settings' alerts on the right,
+  // tops level, the pair centred. Phones never show the right side.
   return <figure className={styles.videoFigure}>
     <div className={styles.media}>
       <video key={src} className={styles.video} src={src} poster={poster || undefined} controls playsInline muted preload="metadata" width={720} height={1566}
         aria-label={ja ? `${feature.name.ja}の動画` : `${feature.name.en || feature.name.ja} video`} />
     </div>
+    {feature.id === VIDEO_FEATURE && <PhoneAlertsSide ja={ja} />}
   </figure>;
 }
 
@@ -85,7 +89,7 @@ export function BackToList({ ja }: { ja: boolean }) {
   };
   return <Link className={styles.back} href={LIST_HREF} prefetch onClick={go} aria-disabled={leaving || undefined} data-pressed={pressed || undefined}
     onPointerDown={() => { if (!locked.current) setPressed(true); }} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)}>
-    ‹ {ja ? "PRO機能体験に戻る" : "Back to PRO feature tour"}
+    ‹ {ja ? "PRO機能体験に戻る" : "All previews"}
   </Link>;
 }
 
@@ -110,7 +114,7 @@ export function ProExperienceDetail({ id }: { id: string }) {
       {/* A feature with a sample shows the sample, never a video: the samples read only saved files (no request for real data). */}
       {sample ? <FeatureSample feature={sample} lang={lang} /> : feature.videoUrl && <FeatureVideo feature={feature} lang={lang} />}
       {/* Owner, Nov 23: a sample needs no one-line summary under it (the tour list already has it). */}
-      {before && !sample && <p className={styles.text}>{before}</p>}
+      {before && !sample && <p className={feature.id === VIDEO_FEATURE ? `${styles.text} ${styles.mobileOnlyText}` : styles.text}>{before}</p>}
       {feature.imageUrl && <figure className={styles.figure}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={feature.imageUrl} alt={ja ? `${feature.name.ja}の画面` : `${feature.name.en || feature.name.ja} screen`} loading="lazy" />
@@ -118,8 +122,8 @@ export function ProExperienceDetail({ id }: { id: string }) {
       </figure>}
       {after && <p className={styles.text}>{after}</p>}
       {showStart && <div className={styles.start}>
-        <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start with PRO"}</Link>
-        {sample && <p className={styles.startNote}>{ja ? "PROなら好きな銘柄で使えます" : "With PRO, use it with any stock you like"}</p>}
+        <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start PRO"}</Link>
+        {sample && START_NOTE_FEATURES.includes(sample) && <p className={styles.startNote}>{START_NOTE[lang]}</p>}
       </div>}
       {/* Owner, Nov 23: back to the tour on the left, the next feature on the right, on one line (the last feature leads to the first). */}
       <div className={styles.nextRow}><BackToList ja={ja} />

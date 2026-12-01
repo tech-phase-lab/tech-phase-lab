@@ -147,7 +147,7 @@
           "tone": "down",
           "text": {
            "ja": "部門営業利益率 −1.3pt",
-           "en": "Segment margin −1.3 pt"
+           "en": "Segment margin −1.3 pp"
           }
          },
          {
@@ -389,7 +389,7 @@
        "growth": {
         "headline": {
          "ja": "データセンター部門が18%伸び、売上の半分を超えました",
-         "en": "Data Center grew 18% and passed half of revenue"
+         "en": "Data Center grows 18%, tops half of sales"
         },
         "segment": "dc",
         "chips": [
@@ -488,7 +488,7 @@
           "tone": "down",
           "text": {
            "ja": "部門営業利益率 −2.8pt",
-           "en": "Segment margin −2.8 pt"
+           "en": "Segment margin −2.8 pp"
           }
          }
         ],

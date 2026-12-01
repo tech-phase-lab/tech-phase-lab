@@ -7,6 +7,7 @@ import { CheckoutLines, resoluteBuyLines, termsHref } from "../../legal/agree-bu
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
+import { OwnedNotice } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -110,15 +111,15 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     <h2 id="receive-heading">{en?"Connect your purchase":"購入したRESOLUTEを受け取る"}</h2>
     <div className={styles.pair}>
      <div className={styles.panel}>
-      <h3>{en?"Sign in to receive":"ログインして受け取る"}</h3>
+      <h3>{en?"Sign in to activate":"ログインして受け取る"}</h3>
       <p className={styles.small}>{en?"Sign in or create an account to use RESOLUTE. Your included year starts on the payment date.":"ログインまたはアカウント作成後に、この購入を紐づけます。1年間の対象期間は決済日から始まります。"}</p>
       {signedIn && accountLabel && <p className={styles.field}>{accountLabel}</p>}
       {signedIn?<button className={styles.pay} disabled={busy} onClick={()=>void act("claim")}>{en?"Connect to this account":"このアカウントで受け取る"}</button>
-       :signingUp?<a className={styles.ghost} href={receiveTarget}>{en?"Sign in to receive":"ログインして受け取る"}</a>:id ? signIn?.(id) : null}
+       :signingUp?<a className={styles.ghost} href={receiveTarget}>{en?"Sign in to activate":"ログインして受け取る"}</a>:id ? signIn?.(id) : null}
      </div>
      {!signedIn && <div className={styles.panel}>
       <h3>{en?"Don’t have an account?":"アカウントをお持ちでない方"}</h3>
-      {signingUp?(id ? signIn?.(id) : null):<a className={styles.ghost} href={`${receiveTarget}&signup=1`}>{en?"Create an account and receive":"アカウントを作って受け取る"}</a>}
+      {signingUp?(id ? signIn?.(id) : null):<a className={styles.ghost} href={`${receiveTarget}&signup=1`}>{en?"Create an account to activate":"アカウントを作って受け取る"}</a>}
      </div>}
     </div>
    </section> : <>
@@ -131,6 +132,8 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    <p className={styles.orderNo}>{en?"Order ID":"注文番号"}: {order.orderId}</p>
   </section>
  </main>;
+ // The server refused a second first purchase (owner, Nov 30): 「購入済みです」 and the way home, not an error line under a buy button.
+ if(error==="ALREADY_PURCHASED" && !order) return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}<OwnedNotice language={language}/></main>;
  return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}
   <div className={styles.wrap}>
   <h1 className={styles.title}>{kind==="renewal"?(en?"Renew RESOLUTE":"RESOLUTEを更新する"):(en?"Checkout":"購入手続き")}</h1>
@@ -183,7 +186,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
 }
 // The ORDER panel (owner, Nov 25): what the purchase includes, in four lines.
 const FEATURES_JA=["投資ルール診断とマイルール","終値アラート・翌朝のひとこと","相場の温度計・衝撃度チェッカー","リゼルの一言・今夜のひと息"];
-const FEATURES_EN=["Rules quiz and My rulebook","Closing-price alerts · Morning note","Market gauge · Shock Gauge","A word from RIZEL · A moment to breathe"];
+const FEATURES_EN=["Rules quiz and My rulebook","Closing-price alerts · Follow-up note","Market gauge · Shock Gauge","A word from RIZEL · A moment to breathe"];
 // After paying (owner, Nov 25): the next three things to do.
 const NEXT_JA:[string,string][]=[["ルール診断","30問に答える・約5分"],["終値アラート","見る銘柄とラインを決める"],["ルールのお守り","ロック画面の壁紙にする"]];
 const NEXT_EN:[string,string][]=[["Rules quiz","30 questions · about 5 min"],["Closing-price alerts","Choose stocks and set your lines"],["Rules wallpaper","Set it as your lock screen"]];

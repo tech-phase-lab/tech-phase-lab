@@ -8,6 +8,7 @@ import {FirstLineMeter,useFirstLine} from '../news/first-line-meter';
 import {useRemembered} from '../features/use-remembered';
 import {shortRules,articleLink} from '@/lib/resolute/plan-short-rules';
 import type {PlanSnapshot} from '@/lib/resolute/plan-data';
+import {articleTime} from '@/lib/resolute/story-time';
 import s from './reference.module.css';
 
 /** The RIZEL line the feed assigned to a story. The frontend proxy passes approved lines to members only once
@@ -42,7 +43,7 @@ export function ShockList({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'
  * and a two-line headline never shift the rows below), and the cards end at the same height, also with one or two cards. */
 export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'|'en';sample:boolean;member?:ImpactMember}){
  const en=locale==='en',[open,setOpen]=useState<string|null>(null);
- const article=feed.articles.find(a=>a.id===open)??null,quote=article?assignedQuote(feed,article,sample):undefined;
+ const article=feed.articles.find(a=>a.id===open)??null,published=article?articleTime(article,locale):null,quote=article?assignedQuote(feed,article,sample):undefined;
  const firstLine=useFirstLine(!!article&&!sample);
  // あなたのルール (owner, Nov 27 trial): the member's own saved rules, shortest form, from the plan this tab already loaded (no new read).
  const plan=useRemembered<PlanSnapshot>('plan'),rules=sample?[]:shortRules(plan,locale),link=article&&!sample?articleLink(article.url):null;
@@ -59,7 +60,7 @@ export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja
    </article>;})}</div>
   {article?<div id="shock-detail" className={s.shockPanel} lang={locale}>
    <div className={s.panelImpact}><ImpactGauge impact={member?storyImpact(article.impact,member):undefined} locale={locale}/></div>
-   <dl>{[[en?'Source':'出どころ',article[locale].source],[en?'Date':'日付',article[locale].date],[en?'What happened':'内容',article[locale].content]].map(([k,v],i)=><div key={k} className={i===2?s.wideCell:undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+   <dl>{[[en?'Source':'出どころ',<>{article[locale].source}{published?<small className={s.when} data-story-time><time dateTime={article.publishedAt}>{en?`Published ${published}`:`発表 ${published}`}</time></small>:null}</>],[en?'Date':'日付',article[locale].date],[en?'What happened':'内容',article[locale].content]].map(([k,v],i)=><div key={String(k)} className={i===2?s.wideCell:undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    {firstLine?<div className={s.panelMeter}><FirstLineMeter view={firstLine} locale={locale}/></div>:null}
    {quote?.[locale].reasons.length?<div className={s.panelSay}><small>{en?'A word from RIZEL':'リゼルの一言'}</small><p style={{whiteSpace:'pre-line'}}>{quote[locale].title}</p><ul>{quote[locale].reasons.slice(0,3).map((t,i)=><li key={i}>{t}</li>)}</ul></div>:null}
    {rules.length?<div className={s.panelRules}><small>{en?'Your rules':'あなたのルール'}</small><dl>{rules.map(r=><div key={r.key}><dt>{r.label}</dt><dd>{r.text}</dd></div>)}</dl></div>:null}

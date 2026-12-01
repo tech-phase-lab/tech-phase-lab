@@ -144,11 +144,11 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
       <div hidden={Boolean(detailId) && hasData}>
       {lang === "ja" ? <PageHeading eyebrow="CAPITAL MAP" title="資本マップ" description="投資先から、資金の流れを知る。" /> : <header className={styles.heading}><p className={styles.eyebrow}>TECH PHASE RESEARCH{!reported && hasData && <span className={styles.edition}>SAMPLE</span>}</p><div className={styles.titleRow}><h1>CAPITAL MAP</h1></div><p>{t("投資先から、資金の流れを知る。", "See who owns what.")}</p></header>}
       {!hasData ? <section className={styles.preparing}>
-        <h2>{t("世界の運用会社とETFの投資先をひと目で。", "Explore the portfolios behind managers and ETFs.")}</h2>
+        <h2>{t("世界の運用会社とETFの投資先をひと目で。", "See what fund managers and ETFs own.")}</h2>
         <p>{t("保有銘柄と構成比、銘柄ごとの保有先、ETFの重複を確認できます。", "Explore holdings, portfolio weights, stock holders and ETF overlap.")}</p>
         <Link className={styles.primary} href="/research/capital-map/sample">{t("サンプルを見る", "Explore sample")} →</Link>
       </section> : <>
-        {!reported && <p className={styles.notice}>{t("架空データの表示サンプルです。", "Display sample using fictional data.")} <Link href="/research/capital-map">{t("実際の保有データを見る", "View reported holdings")} →</Link></p>}
+        {!reported && <p className={styles.notice}>{t("架空データの表示サンプルです。", "Sample with fictional data.")} <Link href="/research/capital-map">{t("実際の保有データを見る", "View reported holdings")} →</Link></p>}
         <div className={styles.navigationRow}><nav className={styles.tabs} aria-label={t("資本マップ", "Capital map")}>
           <button aria-pressed={view === "manager"} onClick={() => chooseView("manager")}>{t("運用会社", "Fund managers")}</button>
           {portfolios.some(item => item.kind === "corporate") && <button aria-pressed={view === "corporate"} onClick={() => chooseView("corporate")}>{t("企業", "Companies")}</button>}
@@ -210,7 +210,7 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
           </div><button className={styles.searchToggle} aria-label={t("保有一覧を検索", "Search holdings")} aria-expanded={searchOpen} aria-controls="holdings-search" onClick={() => { setSearchOpen(!searchOpen); setHoldingQuery(""); setRowLimit(50); }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button></div>
           {searchOpen && <div className={styles.listFilters} id="holdings-search"><input autoFocus type="search" aria-label={t("保有銘柄を絞り込む", "Filter holdings")} placeholder={t("銘柄名・ティッカー", "Company or ticker")} value={holdingQuery} onChange={event => { setHoldingQuery(event.target.value); setRowLimit(50); }} /></div>}
           {selected.previous && <div className={styles.changeHead}><h3>{t("前期からの変化", "Changes since the previous quarter")}<small><time dateTime={selected.previous.asOf}>{selected.previous.asOf}</time><span aria-hidden="true">→</span><time dateTime={selected.current.asOf}>{selected.current.asOf}</time></small></h3><label><input type="checkbox" checked={changedOnly} onChange={event => { setChangedOnly(event.target.checked); setRowLimit(50); }} />{selected.current.holdings.some(row => row.instrument === "bond") ? t("保有数量が変わった銘柄のみ", "Show changed positions only") : t("株数が変わった銘柄のみ", "Show changed positions only")}</label></div>}
-          <div className={styles.positionHead}><span>{t("企業名 / ティッカー", "Company / ticker")}</span><span>{t("構成比", "Weight")}</span><span>{t("保有評価額", "Value")}</span><span>{selected.kind === "etf" ? t("前回比", "Change in shares held") : t("前期比", "Quarterly change in shares held")}</span></div>
+          <div className={styles.positionHead}><span>{t("企業名 / ティッカー", "Company / ticker")}</span><span>{t("構成比", "Weight")}</span><span>{t("保有評価額", "Value")}</span><span>{selected.kind === "etf" ? t("前回比", "Share change") : t("前期比", "Share change (QoQ)")}</span></div>
           <div className={styles.holdings} data-holdings>{visibleRows.slice(0, rowLimit).map(row => {
             const colorIndex = top.findIndex(item => item.securityId === row.securityId && item.instrument === row.instrument);
             const detailParams = new URLSearchParams({ portfolio: selected.id, holding: row.securityId, instrument: row.instrument, baseline: baseline?.id ?? "unknown" });

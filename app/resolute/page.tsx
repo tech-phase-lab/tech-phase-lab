@@ -15,13 +15,13 @@ export const metadata: Metadata = { title: "RESOLUTE | Your investing rules", ro
 export const dynamic = "force-dynamic";
 export default async function ResolutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
  if(!membershipConfigured()) return <HomeScreen />;
- // The home card uses this shared entry. Only the verified preview owner is
+ // The home card uses this shared entry. Only a verified owner account is
  // routed to the existing sandbox; customer purchase checks stay unchanged.
  let userId: string | null = null;
  try { ({userId} = await auth()); } catch { /* Fail closed to normal access checks. */ }
  const params = await searchParams;
- // The preview owner opens RESOLUTE like a visitor (landing page); `?view=review` goes to the sandbox home (owner, Oct 27).
- if(params.view === "review" && canReviewResolute(userId,process.env.VERCEL_ENV)) redirect("/resolute/review");
+ // The owner opens RESOLUTE like a visitor (landing page); `?view=review` goes to the sandbox home (owner, Oct 27).
+ if(params.view === "review" && canReviewResolute(userId)) redirect("/resolute/review");
  const snapshot = await loadThermometerSnapshot();
  // Purchasers go to the home, everyone else sees the landing page (decided on the device; see EntryGate).
  // `?lang=en` shows the English page; everything else the Japanese one.

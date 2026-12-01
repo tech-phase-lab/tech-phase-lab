@@ -136,7 +136,7 @@ test('E/F: owner mail shows each summary under its title and why a summary was w
  const text=ownerShockMailText({day:'2026-11-26',articles:[article],quotes:[],fallback:false,withheld:[{title:SP_EN[1],reason:'not-publishable'},{title:'X',reason:'new-number'}]});
  assert.ok(text.includes('1. 米国株が金利上昇で下落\n要約: 米国債利回りの上昇を受けて、主要な株価指数が下がりました。'));
  assert.ok(text.includes(`・${SP_EN[1]}\n  ${WITHHELD_REASON_JA['not-publishable']}`));
- assert.equal(WITHHELD_REASON_JA['not-publishable'],'要約なし：元の記事の本文が短く、事実だけで書けなかったため');
+ assert.equal(WITHHELD_REASON_JA['not-publishable'],'要約なし：AIが事実のニュースと判断しなかったため（意見・相場観の記事など）');
  assert.ok(text.includes(WITHHELD_REASON_JA['new-number']));
 });
 
@@ -160,7 +160,7 @@ test('owner pick: candidates are ranked by the AI (validated), summarised, and m
  // The morning mail lists only the 3 the service plans to publish, then the correction link (owner, Nov 27).
  const planned=[{id:built.candidates[0].id,stars:4,rizel:{ja:'まず自分のルールを確かめます。\n見出しより先に、決めた手順を見ます。',en:'Check your own rules first.\nLook at your steps before the headline.',by:'ai'}},{id:built.candidates[1].id,stars:4}];
  const text=candidatesMailText({day:'2026-11-26',candidates:built.candidates,planned,withheld:built.withheld});
- for(const s of ['衝撃度チェッカー 2026-11-26','08:20に、次の2つを公開します。','1. Fed signals','・サンディスク株が6%下落、メモリー価格の下落で','リゼルの一言: まず自分のルールを確かめます。\n  見出しより先に、決めた手順を見ます。','リゼルの一言: なし',`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[0].id}`,`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[1].id}`,'訂正がある場合はこちら（08:00まで）: https://techphase.app/resolute/news/owner','要約なし：元の記事の本文が短く'])assert.ok(text.includes(s),s);
+ for(const s of ['衝撃度チェッカー 2026-11-26','08:20に、次の2つを公開します。','1. Fed signals','・サンディスク株が6%下落、メモリー価格の下落で','リゼルの一言: まず自分のルールを確かめます。\n  見出しより先に、決めた手順を見ます。','リゼルの一言: なし',`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[0].id}`,`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[1].id}`,'訂正がある場合はこちら（08:00まで）: https://techphase.app/resolute/news/owner','要約なし：AIが事実のニュースと判断しなかったため'])assert.ok(text.includes(s),s);
  assert.ok(!text.includes('Sandisk shares'),'Japanese headlines only');
  assert.ok(!text.includes('■'),'the 14 candidates are on the owner page only');assert.ok(!text.includes('・見出し'),'no bullets');
 });
@@ -275,7 +275,7 @@ test('migration 030 (written, not applied by this change): the answer and the pu
 });
 
 test('must-capture topics: every listed topic is recognised, never dropped by the screens, and ranked first (market-wide first)',()=>{
- const samples={crash:['Nasdaq plunges as AI stocks crash','日経平均が暴落'],recession:['Recession fears grip Wall Street','世界恐慌以来の下げ'],downgrade:['S&P puts Nvidia on CreditWatch negative','Moody\'s downgrades Intel'],
+ const samples={crash:['Nasdaq plunges as AI stocks crash','日経平均が暴落'],index:['CoreWeave and Nebius face removal from the Nasdaq-100','Atlassian, Astera Labs top candidates to join S&P 500 in quarterly rebalancing','ナスダック100の入れ替え'],recession:['Recession fears grip Wall Street','世界恐慌以来の下げ'],downgrade:['S&P puts Nvidia on CreditWatch negative','Moody\'s downgrades Intel'],
   resign:['Apple CEO Tim Cook to step down','Intel CFO resigns','インテルCEOが辞任'],tariff:['Trump announces new chip tariffs','China slaps duties on U.S. goods'],retaliation:['Beijing vows retaliation','EU prepares countermeasures'],
   hormuz:['Tankers halt in Strait of Hormuz','ホルムズ海峡で緊張'],rates:['Fed holds rates steady','Treasury yields jump','日銀が利上げ'],oil:['Oil prices jump','Brent crude tops $90','OPEC+ cuts output']};
  assert.deepEqual(PRIORITY_TOPICS.map(t=>t.key),Object.keys(samples));

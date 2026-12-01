@@ -8,6 +8,7 @@ import { useAlertsUnread } from "./use-alerts-unread";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
+import { SnsLinks } from "./sns-links";
 import styles from "./home-sidebar.module.css";
 
 const icon = (paths: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>;
@@ -16,6 +17,7 @@ const icons = {
   search: icon(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
   star: icon(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
   market: icon(<path d="M3 17l5-6 4 3 8-9M15 5h5v5" />),
+  share: icon(<path d="M12 3v12M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />),
   news: icon(<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h6" />),
   target: icon(<><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3" /></>),
   watch: icon(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />),
@@ -60,13 +62,15 @@ export default function HomeSidebar({ lang, tab, companyCount, savedCount, openV
     { key: "watchlist", icon: icons.star, label: t("ウォッチリスト", "Watchlist"), href: "/research/watchlist" },
     { key: "notebook", icon: icons.saved, label: t("銘柄手帳", "Stock Notebook"), href: "/research/notebook" },
     { key: "market", icon: icons.market, label: t("マーケット", "Markets"), href: "/research/market" },
+    // シェアボード (owner pack share-board-1201): the same row as the phone menu, right under マーケット.
+    { key: "share-board", icon: icons.share, label: t("シェアボード", "Share Board"), href: "/research/share-board" },
     { key: "news", icon: icons.news, label: t("注目トピック", "Top Topics"), href: "/research/general-news" },
     { key: "targets", icon: icons.target, label: t("目標株価", "Price targets"), href: "/research/price-targets" },
   ];
   const research: Item[] = [
     ...(member ? [{ key: "desk", icon: icons.gem, label: "RIZEL'S DESK", href: "/research/notes", current: pathname === "/research/notes" }] : []),
     ...(member ? [{ key: "watch", icon: icons.watch, label: t("監視22銘柄", "22 Tracked Stocks"), onClick: () => openView?.("companies"), current: tab === "companies", badge: companyCount === undefined ? null : <em className={styles.count}>{companyCount}</em> }] : []),
-    { key: "metrics", icon: icons.calendar, label: t("決算・経済指標", "Earnings & economic calendar"), href: "/research/calendar", current: pathname === "/research/calendar" },
+    { key: "metrics", icon: icons.calendar, label: t("決算・経済指標", "Market calendar"), href: "/research/calendar", current: pathname === "/research/calendar" },
     { key: "map", icon: icons.map, label: t("資本マップ", "Capital Map"), href: "/research/capital-map" },
     { key: "radar", icon: icons.radar, label: t("財務レーダー", "Financial Radar"), href: "/research/radar", current: pathname === "/research/radar" },
     ...(member ? [
@@ -99,7 +103,7 @@ export default function HomeSidebar({ lang, tab, companyCount, savedCount, openV
         <Link className={styles.item} href="/research/learn">{icons.learn}<span>{t("米国株のはじめ方", "US stock basics")}</span></Link>
         <Link className={styles.item} href="/research/faq">{icons.faq}<span>{t("よくある質問・使い方", "FAQ & help")}</span></Link>
       </div>
-      <div className={styles.source}><b>SOURCE FIRST</b><p>{t("数字には、必ず根拠を。", "Every number, with its source.")}</p></div>
+      <div className={styles.source}><b>SOURCE FIRST</b><p>{t("数字には、必ず根拠を。", "Every number, with its source.")}</p><SnsLinks lang={ja ? "ja" : "en"} className={styles.sns} /></div>
     </div>
   </nav>;
 }

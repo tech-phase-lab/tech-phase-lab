@@ -13,6 +13,7 @@ import { ResoluteHeader, ResolutePcFrame } from "../tool-shell";
 import { useDesktop } from "../use-desktop";
 import { usePathname } from "next/navigation";
 import SectionHeading from "../section-heading";
+import { recall, remember } from "@/lib/resolute/view-memory";
 
 const copy = {
   ja: { title: "言語とタイムゾーン", intro: "RESOLUTEで使う言語と、日時を表示する地域を設定します。",
@@ -25,7 +26,7 @@ const copy = {
     saveError: "保存を確認できませんでした。保存済みの設定を再読込して確認してください。",
     reload: "保存済みの設定を再読込", login: "設定を保存するにはログインしてください。",
     account: "ログイン画面へ", afterLogin: "ログイン後にこの画面へ戻り、設定を再読込してください。" },
-  en: { title: "Language and time zone", intro: "Choose the language for RESOLUTE and the time zone used to display dates and times.",
+  en: { title: "Language & time zone", intro: "Choose the language for RESOLUTE and the time zone used to display dates and times.",
     language: "Language", choose: "Please select", zone: "Time zone", zoneHint: "For example: Asia/Tokyo (Japan) or America/New_York (US Eastern)",
     device: "Use this device’s time zone", deviceError: "We couldn’t detect your time zone. Please enter it.",
     save: "Save settings", saving: "Saving…", loading: "Loading settings…",
@@ -40,7 +41,11 @@ type Phase = "loading" | "ready" | "saving" | "saved" | "signed-out" | "error";
 type Message = "unset" | "saved" | "changed" | "invalid" | "loadError" | "saveError" | "deviceError" | null;
 
 export default function SettingsScreen({ identityReady = true }: { identityReady?: boolean }) {
-  const [viewLocale, setViewLocale] = useState<"ja" | "en">("ja");
+  // The language already shown in this tab (chosen with EN/JA on another RESOLUTE page) carries over to this page; it was
+  // replaced by Japanese here when nothing had been saved yet (English review, Dec 1). Same order as tool-shell.tsx:
+  // a ?lang= link, then the language shown in this tab, then the saved preference, then Japanese.
+  const [viewLocale, setShownLocale] = useState<"ja" | "en">(() => recall<"ja" | "en">("locale") ?? "ja");
+  const setViewLocale = (next: "ja" | "en") => { remember("locale", next); setShownLocale(next); };
   const desktop = useDesktop(), pathname = usePathname();
   const [locale, setLocale] = useState("");
   const [timezone, setTimezone] = useState("");
@@ -55,7 +60,7 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
     const value = new URLSearchParams(window.location.search).get("lang");
     // The address is only known in the browser, after the first (server) render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (value === "en" || value === "ja") { asked.current = value; setViewLocale(value); }
+    if (value === "en" || value === "ja") { asked.current = value; remember("locale", value); setShownLocale(value); }
   }, []);
   const c = copy[viewLocale];
   const busy = !identityReady || phase === "loading" || phase === "saving";
@@ -64,7 +69,9 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
     return requestPreferences(undefined, controller.signal).then(value => {
       if (controller.signal.aborted) return;
       setLocale(value.locale ?? ""); setTimezone(value.timezone ?? "");
-      if (value.locale && !asked.current) setViewLocale(value.locale);
+      // The saved language is used only when this tab has not shown one yet, so a reader on the English pages is not
+      // switched to the saved (or Japanese) language just by opening settings.
+      if (value.locale && !asked.current && recall("locale") === undefined) setViewLocale(value.locale);
       setLoaded(true); setPhase("ready"); setMessage(value.configured ? null : "unset");
     }, error => {
       if (controller.signal.aborted) return;
@@ -151,7 +158,7 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
       {phase === "error" ? <button type="button" className={d.secondary} onClick={reload}>{c.reload}</button> : null}
     </section>
     <section id="home-screen" className={`${d.card} ${styles.homeCard}`} aria-labelledby="home-screen-heading">
-      <h2 id="home-screen-heading">{en ? "Add RESOLUTE to your Home Screen" : "ホーム画面に追加する方法"}</h2>
+      <h2 id="home-screen-heading">{en ? "Add to Home Screen" : "ホーム画面に追加する方法"}</h2>
       <AddToHomeSteps en={en} steps={3} className={styles.steps} />
     </section>
   </>;

@@ -134,7 +134,8 @@ test("Stock Comparison: a finger that moves (a scroll) chooses nothing; a touch 
 test("Stock Comparison: 「PROは全銘柄対応。3銘柄まで同時に比較できます。」 sits right under the replacement rule, 12.5px mint; the chips have no disabled path", () => {
   const ui = read(`${SAMPLES}compare.tsx`);
   const rule = ui.indexOf("3つ目を選ぶと、①が外れて入れ替わります"), pro = ui.indexOf("PROは全銘柄対応。3銘柄まで同時に比較できます。");
-  assert.ok(ui.includes('"PRO covers every stock. Compare up to three at once."') && !ui.includes("PROならすべての銘柄で比較できます"));
+  // English (Dec 1 review): no promise of every stock; the data has to be there.
+  assert.ok(ui.includes('"PRO supports all stocks. Compare up to 3 at once."') && !ui.includes("PROならすべての銘柄で比較できます"));
   assert.ok(rule > 0 && pro > rule && pro < ui.indexOf("もう1つ選ぶと"), "under the rule, above the result");
   assert.match(ui, /<p className=\{styles\.pickPro\}>/);
   assert.doesNotMatch(ui, /disabled/);
@@ -170,10 +171,14 @@ test("22 tracked stocks: only NVDA and AMD are buttons; 「一覧 ▾」 opens t
     assert.ok(Number(quote.dataset.price) > 0 && Number(monitor.dataset.items) >= 3);
     assert.ok(quote.compareDocumentPosition(container.querySelector("[data-dive]")) & 4, "above the deep dive");
     assert.match(container.textContent, /PROなら22銘柄すべて見られます/);
-    assert.equal(container.querySelector("ul"), null, "closed at first");
+    assert.equal(container.querySelector("ul[id]"), null, "closed at first");
+    // Computers (owner pack pro-samples-pc2-1201): the same 20 on one line, plain text; CSS shows it only from 1024px.
+    const line = container.querySelector("ul[data-pc-only]");
+    assert.equal([...line.querySelectorAll("li")].map(li => li.textContent).join(" "), "MU SKHY SNDK NBIS AVGO ARM TSM ASML MRVL ANET CRDO CRWV VRT GEV PLTR MSFT BE GOOGL LITE ALAB");
+    assert.equal(line.querySelectorAll("button, a, [role=button], [tabindex]").length, 0);
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     await act(async () => toggle.click());
-    const list = container.querySelector("ul");
+    const list = container.querySelector("ul[id]");
     const tickers = [...list.querySelectorAll("li")].map(li => li.textContent);
     assert.deepEqual(tickers, ["MU", "SKHY", "SNDK", "NBIS", "AVGO", "ARM", "TSM", "ASML", "MRVL", "ANET", "CRDO", "CRWV", "VRT", "GEV", "PLTR", "MSFT", "BE", "GOOGL", "LITE", "ALAB"]);
     assert.equal(list.querySelectorAll("button, a, [role=button], [tabindex]").length, 0, "the 20 cannot be tapped");
@@ -181,7 +186,7 @@ test("22 tracked stocks: only NVDA and AMD are buttons; 「一覧 ▾」 opens t
     assert.equal(toggle.getAttribute("aria-expanded"), "true");
     assert.equal(toggle.getAttribute("aria-controls"), list.id);
     await act(async () => toggle.click());
-    assert.equal(container.querySelector("ul"), null);
+    assert.equal(container.querySelector("ul[id]"), null);
     assert.equal(toggle.textContent, "一覧 ▾");
   } finally { await done(); }
   const css = read(`${SAMPLES}samples.module.css`);
@@ -204,6 +209,7 @@ const Screen = load("../app/research/pro-experience/screen.tsx", {
   "./feature-icons": { default: () => null },
   "./pro-tag": { default: () => h("span", null, "PRO") },
   "./join-panel": { JoinPanel: () => null, JoinButton: () => null },
+  "./phone-alerts-side": { default: () => null },
 });
 
 test("back link: 「‹ PRO機能体験に戻る」 to the prefetched list; a second tap before the list opens is refused; vibrate only where it exists", async () => {
@@ -279,7 +285,7 @@ test("「PROではじめる」 is gold and glowing (52px, radius 14px, 16px 800 
   assert.match(go, /color:#2a1d07/);
   assert.match(go, /font:800 16px/);
   assert.match(go, /box-shadow:0 0 22px rgba\(226,194,122,\.45\),inset 0 1px 0 rgba\(255,255,255,\.5\)/);
-  assert.match(read("../app/research/pro-experience/screen.tsx"), /PROなら好きな銘柄で使えます/);
+  assert.match(read("../lib/research/pro-experience-samples.ts"), /PROなら好きな銘柄で使えます/); // owner, Dec 1: only on the any-stock samples (START_NOTE_FEATURES)
   // Operator access (AGENTS.md): the owner's accounts count as PRO everywhere and never see the button.
   assert.ok(OWNER_ACCOUNT_ID && PRODUCTION_OWNER_ACCOUNT_ID);
   assert.equal(showStartButton({ settled: true, plan: "free", ownerAccount: true, ownerRole: false }), false);

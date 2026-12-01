@@ -8,7 +8,8 @@ const source = readFileSync(new URL('../app/api/resolute/entitlements/route.ts',
   .replace('import { auth } from "@clerk/nextjs/server";', 'const auth = () => globalThis.__resoluteAuth();')
   .replace('import { membershipConfigured } from "@/lib/membership/server";', 'const membershipConfigured = () => globalThis.__resoluteConfigured;')
   .replace('import { ResoluteRateLimited, ResoluteOwnerMfaRequired } from "@/lib/resolute/transport";', `import {ResoluteRateLimited,ResoluteOwnerMfaRequired} from ${JSON.stringify(new URL('../lib/resolute/transport.ts',import.meta.url).href)};`)
-  .replace('import { getResoluteEntitlementsForSession } from "@/lib/resolute/server";', 'const getResoluteEntitlementsForSession = id => globalThis.__resoluteRead(id);');
+  .replace('import { getResoluteEntitlementsForSession } from "@/lib/resolute/server";', 'const getResoluteEntitlementsForSession = id => globalThis.__resoluteRead(id);')
+  .replace('import { isHqAuditAccount, isOwnerAccount } from "@/lib/membership/entitlements";', `import {isHqAuditAccount,isOwnerAccount} from ${JSON.stringify(new URL('../lib/membership/entitlements.ts',import.meta.url).href)};`);
 const {GET}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 test('entitlement route uses authenticated identity, returns private errors and never trusts request claims', async () => {
   const calls=[];

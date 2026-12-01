@@ -39,7 +39,7 @@ export default function WatchlistFrame({ children, lang }: { children: ReactNode
   return <div className={styles.frame} ref={frame}>
     {children}
     <div className={styles.cue} data-direction={direction}>
-      <button type="button" hidden={!direction} aria-label={direction === "up" ? (lang === "ja" ? "ウォッチリストの上部へ戻る" : "Back to watchlist top") : (lang === "ja" ? "下の銘柄を見る" : "See more stocks below")} onClick={() => {
+      <button type="button" hidden={!direction} aria-label={direction === "up" ? (lang === "ja" ? "ウォッチリストの上部へ戻る" : "Back to top") : (lang === "ja" ? "下の銘柄を見る" : "See more stocks below")} onClick={() => {
         const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
         if (direction === "up") window.scrollTo({ top: 0, behavior });
         else window.scrollBy({ top: window.innerHeight * .65, behavior });

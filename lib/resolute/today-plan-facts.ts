@@ -169,10 +169,14 @@ export function reachedLines(watch: readonly WatchFact[], plan: PlanInput, estim
  * the number alone on the right 「+24.4%」 (the same "from base" number the body uses, §4). No 「推定」 in the rows. */
 export type CheckFact = TodayCheck & { id: string };
 const pct = (n: number) => `${n.toFixed(1).replace(/\.0$/, "")}%`;
-const POSITION = { ja: "基準からの位置", en: "Position vs. your base" }, ASSETS = { ja: "いまの資産の下落", en: "Drop in your assets now" };
+/** A distance between two percentages of the same base, in percentage points (English only; 「線まであと18%」 is unchanged). */
+const points = (n: number) => `${n.toFixed(1).replace(/\.0$/, "")} pts`;
+// English review (Dec 1): the ASSETS row is also shown on a rise and is measured on the invested amount (the loss limit's base), and
+// the distance is the difference of two percentages of the same base, so it is written in points, not as a further % move.
+const POSITION = { ja: "基準からの位置", en: "Price vs. your reference" }, ASSETS = { ja: "いまの投資額の増減", en: "Change in your investments" };
 /** The bold lines: what the number is, then the distance to the line while it is not reached. */
 const ruleLines = (what: { ja: string; en: string }, distancePct: number | null) => distancePct === null ? { ...what }
-  : { ja: `${what.ja}\n線まであと${pct(distancePct)}`, en: `${what.en}\n${pct(distancePct)} to go` };
+  : { ja: `${what.ja}\n線まであと${pct(distancePct)}`, en: `${what.en}\n${points(distancePct)} to go` };
 export function checkFacts(watch: readonly WatchFact[], plan: PlanInput, estimate: TodayPlan["estimate"]): CheckFact[] {
   const out: CheckFact[] = [];
   const now = estimate ? { ja: signed(estimate.estimatedChangePct), en: signed(estimate.estimatedChangePct) } : null;
@@ -191,7 +195,7 @@ export function checkFacts(watch: readonly WatchFact[], plan: PlanInput, estimat
       rule: ruleLines(POSITION, w.upTarget.reached ? null : w.upTarget.distancePct), today: { ...from } });
   }
   if (estimate && now) out.push({ id: "tolerance", state: estimate.remainingPct <= 0 ? "reached" : "ok",
-    label: { ja: `許容できる下落 −${pct(estimate.allowedDropPct)}`, en: `Drop you can accept −${pct(estimate.allowedDropPct)}` },
+    label: { ja: `許容できる下落 −${pct(estimate.allowedDropPct)}`, en: `Loss limit −${pct(estimate.allowedDropPct)}` },
     rule: ruleLines(ASSETS, estimate.remainingPct <= 0 ? null : estimate.remainingPct), today: { ...now } });
   // Reached lines first (they are what the day is about), then in the order above.
   return [...out.filter(c => c.state === "reached"), ...out.filter(c => c.state === "ok")];

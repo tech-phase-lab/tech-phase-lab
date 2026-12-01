@@ -5,6 +5,7 @@ import StockLogo from "../watchlist/stock-logo";
 import { useFacts, useNumbersHidden, useQuotes, shortName, type CardQuote } from "./use-market";
 import { useLiveQuote } from "./use-live-quote";
 import FlashValue from "./flash-value";
+import { isEtf } from "@/lib/research/etf";
 import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, shownExtended, signedBoth, signedMoney, signedPercent } from "@/lib/research/market-quote";
 import { useResearchLanguage } from "../use-research-language";
 import StarButton from "./star-button";
@@ -31,9 +32,12 @@ export function Tile({ ticker, size = "gauge" }: { ticker: string; size?: "gauge
 }
 /** "取引終了 ・ 06:00 JST" / "Closed · 16:00 ET" (a green point while the regular session is open). */
 /** `updatedAt` (a stock page): the time this page last received the price, instead of the quote's own time. */
-export function Status({ quote, ja, update, updatedAt }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null }) {
+/** `at`: a fixed moment instead of the real clock — the PRO feature tour's made-up 2035/03/12 09:00, so a sample never shows a real
+ * close day such as 「11/27(金)の終値」 beside its made-up price (owner, Nov 30). */
+export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null; at?: number }) {
   const open = quote.session === "regular";
-  const now = useMinute();
+  const minute = useMinute();
+  const now = at ?? minute;
   // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
   if (!open && now !== null && marketPhase(new Date(now)) === "closed") {
     const close = lastCloseDay(new Date(now));
@@ -96,9 +100,11 @@ function PolledQuoteCard({ ticker, variant, from, name, star = false }: CardProp
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`
  * (a sample never leaves for the detail page); the live card above passes what it fetched. */
-export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false }: {
+export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at }: {
   ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean;
   quote: CardQuote | undefined; facts: MarketFacts | null | undefined; loaded?: boolean; failed?: boolean; link?: boolean; live?: boolean;
+  /** A sample's made-up moment: the card's state line is read at it, never at the real clock. */
+  at?: number;
 }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
@@ -109,6 +115,8 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
   // Watched-22 cards carry their own short English names; search results arrive with the SEC's upper-case registrant name, so the provider's name comes first there.
   const title = shortName(variant === "dial" ? (quote?.name ?? name ?? ticker) : (name ?? quote?.name ?? ticker));
   const frame = variant === "gauge" ? styles.gaugeCard : styles.dialCard;
+  // An ETF (owner, Nov 30): no EPS and no 次回決算 row, which a fund never has (lib/research/etf.ts).
+  const etf = isEtf(ticker, quote?.name, name);
   if (!quote) return <><section className={`${styles.card} ${frame}`} aria-busy={!loaded}>
     <div className={styles.head}><Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} /><div className={styles.who}><h3 className={styles.name}>{title}</h3></div></div>
     <p className={styles.note} role="status">{!loaded ? (ja ? "株価を読み込み中…" : "Loading the price…") : failed ? (ja ? "株価を取得できませんでした。しばらくしてからもう一度お試しください。" : "Could not load the price. Please try again shortly.")
@@ -126,7 +134,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
   const header = <div className={styles.head}>
     <Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} />
-    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} /></span></div>{eye}
+    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
   </div>;
   const priceText = plain(quote.price);
   const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>
@@ -144,10 +152,10 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
           <Gauge ja={ja} label={ja ? "52週の値幅" : "52-week range"} low={quote.week52Low ?? null} high={quote.week52High ?? null} price={quote.price} />
         </div>
         <div className={styles.statRows}>
-          <div className={styles.statRow}><span>EPS</span><span>{eps(facts?.eps)}</span></div>
+          {!etf && <div className={styles.statRow}><span>EPS</span><span>{eps(facts?.eps)}</span></div>}
           <div className={styles.statRow}><span>{ja ? "時価総額" : "Mkt cap"}</span><span>{facts?.marketCap ? compact(facts.marketCap) : "—"}</span></div>
           <div className={styles.statRow}><span>{ja ? "配当利回り" : "Div. yield"}</span><span>{facts?.dividendYield == null ? "—" : `${facts.dividendYield.toFixed(2)}%`}</span></div>
-          <div className={styles.statRow}><span>{ja ? "次回決算" : "Next earnings"}</span><span>{nextEarningsText(facts, ja ? "ja" : "en")}</span></div>
+          {!etf && <div className={styles.statRow}><span>{ja ? "次回決算" : "Next earnings"}</span><span>{nextEarningsText(facts, ja ? "ja" : "en")}</span></div>}
         </div>
       </div>
     </> : <>
@@ -160,10 +168,10 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
       </div>
       <Extended quote={quote} ja={ja} />
       <dl className={styles.facts}>
-        <div><dt>EPS</dt><dd>{eps(facts?.eps)}</dd></div>
+        {!etf && <div><dt>EPS</dt><dd>{eps(facts?.eps)}</dd></div>}
         <div><dt>{ja ? "時価総額" : "Mkt cap"}</dt><dd>{facts?.marketCap ? compact(facts.marketCap) : "—"}</dd></div>
         <div><dt>{ja ? "配当利回り" : "Div. yield"}</dt><dd>{facts?.dividendYield == null ? "—" : `${facts.dividendYield.toFixed(2)}%`}</dd></div>
-        <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div>
+        {!etf && <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div>}
       </dl>
     </>}
   </section><p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;

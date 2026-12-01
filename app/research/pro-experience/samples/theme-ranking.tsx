@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { THEMES, groupOf, themeById, themesOf, type GroupFilter } from "@/lib/research/theme-definitions";
 import { rankThemes, type StockReturns } from "@/lib/research/theme-ranking";
 import sample from "@/lib/research/pro-experience-samples/themes.json";
@@ -8,7 +8,7 @@ import { GenreWheel } from "../../themes/screen";
 import { ThemeCard } from "../../themes/detail";
 import { BasisLine, DivergingChart, PeriodPills, usePeriod, type ThemeData } from "../../themes/parts";
 import themeStyles from "../../themes/themes.module.css";
-import { useProOnly } from "./frame";
+import { useProOnly, useSampleHint } from "./frame";
 import styles from "./samples.module.css";
 
 const names = namesFile as Record<string, { ja: string; en: string }>;
@@ -18,6 +18,7 @@ const data: ThemeData = { stocks: sample.stocks as StockReturns[], asOf: sample.
 export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
   const ja = lang === "ja";
   const proOnly = useProOnly();
+  const setHint = useSampleHint();
   const [period, setPeriod] = usePeriod();
   const [group, setGroup] = useState<GroupFilter>("tech");
   const [open, setOpen] = useState<string | null>(null);
@@ -25,6 +26,9 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
   const rows = useMemo(() => rankThemes(data.stocks, period, themes), [period, themes]);
   const theme = open ? themeById(open) : undefined;
   const row = useMemo(() => theme ? rankThemes(data.stocks, period, [theme])[0] : undefined, [theme, period]);
+  // Dec 1 review: with a theme open, 「テーマをタップ」 no longer fits; the line says what PRO adds for its stocks.
+  useEffect(() => { setHint(open ? { ja: "個別銘柄の画面は、PROで見られます", en: "Explore individual stocks with PRO." } : null); }, [open, setHint]);
+  useEffect(() => () => setHint(null), [setHint]);
   const note = <p className={styles.fineNote}>{ja ? "サンプルの数値です。実際の株価ではありません。" : "Sample figures, not real prices."}</p>;
   if (theme) {
     const priced = row?.members.filter((member): member is { ticker: string; value: number } => member.value !== null) ?? [];
@@ -42,7 +46,7 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
     <PeriodPills period={period} onChange={setPeriod} ja={ja} />
     <BasisLine data={data} period={period} ja={ja} />
     <DivergingChart ja={ja} onSelect={setOpen} rows={rows.map(item => ({ id: item.id, rank: item.rank, value: item.value, href: "", name: ja ? item.ja : item.en, tag: ja ? groupOf(item.group)?.ja : groupOf(item.group)?.en }))} />
-    <div className={themeStyles.fine}><p>{ja ? "強い順に、上から並びます。" : "Ranked from the strongest, top to bottom."}</p></div>
+    <div className={themeStyles.fine}><p>{ja ? "強い順に、上から並びます。" : "Strongest first."}</p></div>
     {note}
   </div>;
 }

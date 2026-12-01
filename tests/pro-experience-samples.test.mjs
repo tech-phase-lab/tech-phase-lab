@@ -116,7 +116,7 @@ test("「PROではじめる」 is hidden for PRO members and for the owner's acc
   assert.equal(showStartButton({ ...base, ownerRole: true }), false);
   const screen = read("../app/research/pro-experience/screen.tsx");
   assert.match(screen, /owner = useOwnerAccount\(\), ownerRole = useResearchOwner\(\)/);
-  assert.match(screen, /PROなら好きな銘柄で使えます/);
+  assert.match(read("../lib/research/pro-experience-samples.ts"), /PROなら好きな銘柄で使えます/); assert.match(screen, /START_NOTE\[lang\]/);
   // No gold on the feature pages' frame or text: the PRO tag and the button are green there.
   assert.match(screen, /<ProTag tone="plain" \/>/);
   const css = read("../app/research/pro-experience/styles.module.css");
@@ -250,4 +250,32 @@ test("PRO feature tour: 米国株の資産管理 is listed, has its own page and
   assert.match(read(`${SAMPLES}index.tsx`), /"us-portfolio": dynamic\(\(\) => import\("\.\/us-portfolio"\)/);
   assert.ok(existsSync(new URL("../public/pro-experience/sample-holdings.jpg", import.meta.url)));
   assert.match(read("../docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md"), /FREEは使えない。PRO機能体験では見本を見せる（オーナー 2026-11-29）/);
+});
+
+// Dec 1 English review: eight Japanese names (ブロードコム ...) were left in the English sample portfolio.
+test("sample portfolio: every holding has an English name, used in English only for the sample list", async () => {
+  const { SAMPLE_HOLDING_NAMES_EN } = await import("../lib/research/pro-experience-portfolio-names.ts");
+  assert.deepEqual(Object.keys(SAMPLE_HOLDING_NAMES_EN).sort(), portfolioHoldings.map(h => h.ticker).sort());
+  for (const name of Object.values(SAMPLE_HOLDING_NAMES_EN)) assert.doesNotMatch(name, /[ぁ-んァ-ヶ一-龥]/);
+  assert.equal(SAMPLE_HOLDING_NAMES_EN.AVGO, "Broadcom");
+  assert.equal(portfolioHoldings.find(h => h.ticker === "AVGO").name, "ブロードコム");
+  assert.match(read("../app/research/portfolio/screen.tsx"), /\(sample && !ja \? SAMPLE_HOLDING_NAMES_EN\[row\.ticker\] : undefined\) \?\? row\.name/);
+});
+
+// Owner, Dec 1: 「PROなら好きな銘柄で使えます」 only where PRO lets you pick any stock; never on a sample of fixed stocks or themes. English the same.
+test("tour detail: the any-stock line only on the relationship map, comparison and portfolio samples, and the shorter back link", async () => {
+  const { START_NOTE, START_NOTE_FEATURES } = await import("../lib/research/pro-experience-samples.ts");
+  assert.deepEqual(START_NOTE, { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock you like" });
+  assert.deepEqual([...START_NOTE_FEATURES].sort(), ["compare", "relation-map", "us-portfolio"]);
+  for (const fixed of ["watch-22", "rizels-desk", "theme-ranking", "treasure-hunt", "whale-tracks", "financial-radar"]) assert.ok(!START_NOTE_FEATURES.includes(fixed), fixed);
+  const screen = read("../app/research/pro-experience/screen.tsx");
+  assert.match(screen, /\{sample && START_NOTE_FEATURES\.includes\(sample\) && <p className=\{styles\.startNote\}>\{START_NOTE\[lang\]\}<\/p>\}/);
+  assert.match(screen, /ja \? "PRO機能体験に戻る" : "All previews"/);
+});
+
+// Owner, Dec 1: the radar sample says the figures under a dot are PRO's; the chart itself is free.
+test("financial radar sample: 「PROは点をタップすると数字が出ます」 and the same in English", () => {
+  const ui = read(`${SAMPLES}financial-radar.tsx`);
+  assert.ok(ui.includes('"下のグラフはFREEでも見られます。PROは点をタップすると数字が出ます。"'));
+  assert.ok(ui.includes('"The chart below is also free. With PRO, tap a dot to see the figures."'));
 });

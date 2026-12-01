@@ -138,7 +138,7 @@ test("phone (resolute-mobile-all-1125 06–09): the same screens in one column, 
   // ③: phone order 見る銘柄 → 知らせるライン → あなたのライン → 届く時間と届け先, then TRY IT; the device switch sits in 届く時間と届け先.
   const alerts = read("../app/resolute/notifications-screen.tsx");
   assert.match(alerts, /\{watchPanel\}\{levelsPanel\}\{linesPanel\}\{deliveryPanel\}<\/fieldset>\s*\{tryPanel\}/);
-  assert.match(alerts, /touch\|\|!desktop\?<div className=\{pc\.thisDevice\}><DeviceNotifications lang=\{locale\} scope="resolute" initiallyOpen onState=\{setDeviceState\} enableRef=\{enableDevice\}\/>/);
+  assert.match(alerts, /touch\|\|!desktop\?<div className=\{pc\.thisDevice\}>\{reviewPath===undefined\?<DeviceNotifications lang=\{locale\} scope="resolute" initiallyOpen onState=\{setDeviceState\} enableRef=\{enableDevice\}\/>/);
   // The gold banner only while this phone's notifications are off; its button turns them on within the tap.
   assert.match(alerts, /\{deviceState==="off"\?<div className=\{pc\.offBanner\}/);
   assert.match(alerts, /スマホ通知がオフです/);

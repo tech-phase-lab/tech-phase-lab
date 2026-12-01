@@ -2,7 +2,7 @@ import type { PlanInput } from './plan-data.ts';
 import type { NotificationSettings } from './notification-settings.ts';
 import type { ThermometerSnapshot } from './thermometer-view.ts';
 import type { Copy } from '../research/data.ts';
-import { deliveryClock } from './delivery-time.ts';
+import { deliveryLabel } from './delivery-time.ts';
 import { numberTokens } from './today-plan-validate.ts';
 
 /** 今夜のひと息 (owner, Nov 25: rebuilt). A place to calm down on a crash or surge night: only what changes from night to night.
@@ -55,6 +55,12 @@ export function recordView(record: TonightRecord, locale: 'ja' | 'en') {
   return { count: record.tonight ? record.total : past, ordinal: record.tonight, sentence, first: past === 0 };
 }
 
+/** The English words after the big count (English review, Dec 1: 「1 rough nights so far」): one night is singular. */
+export function roughNights(count: number, tonightIncluded: boolean): string {
+  if (count === 1) return tonightIncluded ? 'rough night, tonight included' : 'rough night so far';
+  return tonightIncluded ? 'rough nights, tonight included' : 'rough nights so far';
+}
+
 // ---------- 次にあなたが動くとき ----------
 export type TonightLine = { symbol: string; kind: 'buy' | 'up'; price: number; pct: number };
 /** Every alert line of every watched stock, from the reference price (the same formula as the closing alerts, alert-judge.ts). */
@@ -96,10 +102,10 @@ export const FIXED_QUESTIONS: Copy[] = [
 export function tonightFacts(input: { direction: TonightDirection; index: TonightIndex; movePct: number; plan: Pick<PlanInput, 'tolerancePct' | 'perStockCapPct' | 'reserveMonths' | 'buyLines'> | null;
   settings: Pick<NotificationSettings, 'watchItems' | 'surgeCapPct' | 'deliveryHourJst' | 'morningEnabled'> | null }): TonightFacts {
   const { plan, settings } = input, notes: TonightNote[] = [];
-  if (plan?.tolerancePct) notes.push({ id: 'tolerance', ja: `あなたは−${plan.tolerancePct}%までは持ち続けると決めています`, en: `You decided to hold on down to −${plan.tolerancePct}%` });
-  if (plan?.perStockCapPct) notes.push({ id: 'cap', ja: `1銘柄は資産の${plan.perStockCapPct}%までと決めています`, en: `You keep each stock to ${plan.perStockCapPct}% of your assets` });
+  if (plan?.tolerancePct) notes.push({ id: 'tolerance', ja: `許容できる下落は、投資額の−${plan.tolerancePct}%と決めています`, en: `Your loss limit is −${plan.tolerancePct}% of your investments` });
+  if (plan?.perStockCapPct) notes.push({ id: 'cap', ja: `1銘柄は投資額の${plan.perStockCapPct}%までと決めています`, en: `You keep each stock to ${plan.perStockCapPct}% of your investments` });
   if (plan?.reserveMonths) notes.push({ id: 'reserve', ja: `生活費の現金は${plan.reserveMonths}か月分残すと決めています`, en: `You keep ${plan.reserveMonths} months of living costs in cash` });
-  if (settings?.morningEnabled) notes.push({ id: 'morning', ja: `翌朝のひとことは朝${settings.deliveryHourJst}:00に届きます`, en: `Your morning note arrives at ${deliveryClock(settings.deliveryHourJst, 'en')}` });
+  if (settings?.morningEnabled) notes.push({ id: 'morning', ja: `翌朝のひとことは朝${settings.deliveryHourJst}:00に届きます`, en: `Your follow-up note arrives at ${deliveryLabel(settings.deliveryHourJst, 'en').replace(/ /g, '\u00a0')}` });
   const lines = alertLines(settings, plan);
   const seen = new Set<string>();
   for (const line of lines) {

@@ -9,6 +9,7 @@ import QuoteCard from "../price/quote-card";
 import QuoteDetail from "../price/quote-detail";
 import { useDesktopTable } from "../watchlist/desktop-table";
 import { shortName } from "../price/use-market";
+import { isEtf } from "@/lib/research/etf";
 import styles from "./market-workspace.module.css";
 
 type MarketWorkspaceProps = {
@@ -26,6 +27,8 @@ type MarketWorkspaceProps = {
 export function MarketWorkspace({ ticker, name, lang, introduction, network, asOf }: MarketWorkspaceProps) {
   // PC (1024px+, owner's sample 2, Nov 29): the same price board as the stock page (price and chart, alert and figures); phones keep the card.
   const desktop = useDesktopTable();
+  // An ETF (owner, Nov 30): no company profile or relationship map under the price, which a fund never has (lib/research/etf.ts).
+  const etf = isEtf(ticker, name);
   return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
 
     {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name)} embedded /></div> : <div className={styles.chartSlot}>
@@ -34,7 +37,7 @@ export function MarketWorkspace({ ticker, name, lang, introduction, network, asO
     </div>}
 
     {/* The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25). */}
-    {introduction && <CompanyIntroductionPanel introduction={introduction} network={network} lang={lang} note={false} />}
-    {!introduction && network && <MergedSources lang={lang}><CompanyNetworkMap key={network.root} graph={network} lang={lang} /></MergedSources>}
+    {!etf && introduction && <CompanyIntroductionPanel introduction={introduction} network={network} lang={lang} note={false} />}
+    {!etf && !introduction && network && <MergedSources lang={lang}><CompanyNetworkMap key={network.root} graph={network} lang={lang} /></MergedSources>}
   </section>;
 }

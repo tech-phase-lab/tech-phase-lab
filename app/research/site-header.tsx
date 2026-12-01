@@ -12,6 +12,7 @@ import { useScrollLock } from "./use-scroll-lock";
 import { rememberHash } from "@/lib/research/view-hash";
 import { claimSignedInNote, SIGNED_IN_NOTE_MS, SIGNED_IN_NOTE_TEXT } from "@/lib/research/signed-in-note";
 import { createPortal } from "react-dom";
+import { SnsLinks } from "./sns-links";
 import base from "./research.module.css";
 import styles from "./site-header.module.css";
 
@@ -224,6 +225,7 @@ const menuIcons = {
   desk: <path d="M4 6h16v10H4zM9 20h6M12 16v4M8 10h8" />,
   search: <><circle cx="11" cy="11" r="6" /><path d="M16 16l5 5" /></>,
   market: <><circle cx="12" cy="12" r="3" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></>,
+  share: <path d="M12 3v12M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />,
   watch22: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></>,
   bars: <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />,
   compare: <path d="M12 4v16M5 8h14M5 8l-2 5h4zM19 8l-2 5h4z" />,
@@ -375,6 +377,8 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
         {heading(ja ? "リサーチ" : "Research")}
         {item("/research/stocks", "search", ja ? "銘柄検索" : "Stock Search")}
         {item("/research/market", "market", ja ? "マーケット" : "Markets")}
+        {/* シェアボード (owner pack share-board-1201): right under マーケット, one line, in the FREE and the PRO menu alike. */}
+        {item("/research/share-board", "share", ja ? "シェアボード" : "Share Board")}
         {item("/research/calendar", "calendar", ja ? "決算・経済指標" : "Earnings & economic calendar")}
         {item("/research/capital-map", "pulse", ja ? "資本マップ" : "Capital Map")}
         {item("/research/radar", "radar", ja ? "財務レーダー" : "Financial Radar")}
@@ -393,6 +397,8 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
           {item("/research/watchlist", "star", ja ? "ウォッチリスト" : "Watchlist")}
           {item("/research/notebook", "notebook", ja ? "銘柄手帳" : "Stock Notebook")}
           {item("/research#saved", "saved", ja ? "リサーチノート" : "Research notes")}
+          {/* Owner pack sns-links-1201: FREE's Account sits here as the last My workspace row, like PRO's. */}
+          {item("/research/account", "account", ja ? "アカウント" : "Account")}
         </>}
       </div>
       <Link href={ja ? "/resolute" : "/resolute?lang=en"} className={styles.resCard} onClick={event => navigate(event, ja ? "/resolute" : "/resolute?lang=en")}>
@@ -401,10 +407,10 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
         <Icon name="next" className={styles.resChev} />
       </Link>
       <div className={styles.footLinks}>
-        {!member && <><Link href="/research/account" onClick={event => navigate(event, "/research/account")}>{ja ? "アカウント" : "Account"}</Link><i aria-hidden="true">|</i></>}
         <Link href="/research/learn" onClick={event => navigate(event, "/research/learn")}>{ja ? "米国株のはじめ方" : "US stock basics"}</Link><i aria-hidden="true">|</i>
         <Link href="/research/faq" onClick={event => navigate(event, "/research/faq")}>{ja ? "よくある質問・使い方" : "FAQ & help"}</Link>
       </div>
+      <SnsLinks lang={ja ? "ja" : "en"} className={styles.menuSns} />
     </nav>
   </>;
 }

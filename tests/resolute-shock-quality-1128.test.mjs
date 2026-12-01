@@ -161,7 +161,7 @@ test('4: AI ranking failed — priority and market-wide first, ★ from the rubr
  const text=candidatesMailText({day:'2026-11-28',candidates:[judged,open],planned:[{id:judged.id,stars:4}],rank:{by:'rule',failure:'BUDGET_LIMIT'}});
  assert.equal(text.split('\n')[2],'※ 今日はAIによる並べ替えができませんでした（今月のAI費用が上限に達したため）。重要な話題と市場全体のニュースを先に並べ、★は値動きの数字があるものだけ付けています。数字のないものは★が未判定です。');
  assert.ok(!text.includes('記事の順に並べました'));assert.ok(text.includes('★4（★★★★☆）'));
- assert.ok(text.includes('★が未判定のニュース（1件。選ばなければ公開しません）:\n・トランプ氏が半導体に新たな関税2\n  ★は未判定。オーナーが決めてください'));
+ assert.match(text,/★が未判定のニュース（1件。選ばなければ公開しません）:\n・トランプ氏が半導体に新たな関税2\n {2}発表: \d{1,2}\/\d{1,2}\([月火水木金土日]\) \d{2}:\d{2} JST\n {2}★は未判定。オーナーが決めてください/);
  const none=candidatesMailText({day:'2026-11-28',candidates:[open],planned:[],rank:{by:'rule',failure:'MODEL_UNAVAILABLE'}});
  assert.ok(none.includes('★が決まったニュースがないため、自動では公開しません。'));
 });
@@ -196,8 +196,8 @@ test('8: the RIZEL note is about this story (a concrete word is required), in th
  assert.deepEqual(rizelIssues({ja:'GB300'+'あ'.repeat(100),en:'x'},story),['shape'],'at most 100 characters');
  assert.ok(rizelIssues({ja:'GB300が見つかった件、気にしすぎなくていい。',en:'x'},{...story,avoid:['GB300が見つかった件、気にしすぎなくていい。']}).includes('repeat'));
  assert.ok(storyTerms(story.title,story.summary).includes('GB300')&&storyTerms(story.title).includes('上海'));
- // The instructions: the concrete-word rule, the ★ temperatures, the owner's sample, the banned stock phrases.
- for(const s of ['MUST name at least one concrete thing','気にしすぎなくていい','この良い流れを崩すなよ…。','まず自分のルールを確認','見出しに流されず','判断は手順で','at most 100 characters','may be used exactly as written'])assert.ok(RIZEL_INSTRUCTIONS.includes(s),s);
+ // The instructions: the concrete-word rule, the owner's sample, the banned stock phrases and (Dec 1) the add-something rule.
+ for(const s of ['MUST name at least one concrete thing','この良い流れを崩すなよ…。','まず自分のルールを確認','見出しに流されず','判断は手順で','at most 100 characters','may be used exactly as written','MUST add something they do not already say','報道ベース'])assert.ok(RIZEL_INSTRUCTIONS.includes(s),s);
 });
 test('8: ★1, ★3 and ★5 stories get different notes in different temperatures; the model gets the story facts and the ★',async()=>{
  const a=art('トランプ氏が半導体に新たな関税','トランプ氏が中国製の半導体に新たな関税を課すと発表した。'),b=art('FRBが政策金利を据え置き','FRBは政策金利を据え置いた。パウエル議長は次回会合での判断はデータ次第と述べた。'),c=art('アナリストがAMDの目標株価を維持','アナリストがAMDの目標株価を維持した。');

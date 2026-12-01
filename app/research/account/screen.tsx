@@ -22,7 +22,7 @@ function AccountUnavailable() {
   const ja = lang === "ja";
   return <ResearchToolShell lang={lang} setLang={setLang} eyebrow="MY ACCOUNT" title={ja ? "マイアカウント" : "My account"} description="">
     <section className={styles.card} role="alert">
-      <h2>{ja ? "会員機能に接続できませんでした" : "Could not connect to account services"}</h2>
+      <h2>{ja ? "会員機能に接続できませんでした" : "We couldn’t load your account"}</h2>
       <p>{ja ? "時間をおいて、もう一度お試しください。" : "Please wait a moment and try again."}</p>
       <button type="button" onClick={() => window.location.reload()}>{ja ? "再読み込み" : "Reload"}</button>
       <Link href="/research">{ja ? "ホームへ戻る" : "Back to home"}</Link>

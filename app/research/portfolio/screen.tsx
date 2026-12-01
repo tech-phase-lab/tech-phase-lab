@@ -10,6 +10,7 @@ import { ISO_DAY, needsPurchaseDay, parseFxHistory, usesFxHistory, withPurchaseF
 import { adjustForSplits, chooseReading, fresh as freshLot, knownSplits, today, type Ambiguous, type Reading as SplitReading, type Split } from "@/lib/portfolio/splits";
 import { adjustedNote, checkBody, checkTitle, lotTitle, readingParts, splitSentences } from "@/lib/portfolio/split-copy";
 import s from "./portfolio.module.css";
+import { SAMPLE_HOLDING_NAMES_EN } from "@/lib/research/pro-experience-portfolio-names";
 
 type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string; fx?: number; added?: boolean; /** The purchase day, asked when the screen showed no yen cost. */ bought?: string };
 type Review = { rows: ReviewRow[]; warnings: string[]; source: string };
@@ -236,19 +237,20 @@ function Empty({ ja, pick, onManual }: { ja: boolean; pick: (event: React.Change
     </section>
     <ol className={s.steps}>
       <li><i>1</i>{t("証券会社のアプリで、保有銘柄の画面を開く", "Open the holdings screen in your broker's app")}</li>
-      <li><i>2</i>{t("スクリーンショットを撮って、ここで選ぶ", "Take a screenshot and pick it here")}</li>
-      <li><i>3</i>{t("読み取った内容を確認して、登録する", "Check what was read, then save it")}</li>
+      <li><i>2</i>{t("スクリーンショットを撮って、ここで選ぶ", "Take a screenshot, then select it here")}</li>
+      <li><i>3</i>{t("読み取った内容を確認して、登録する", "Review the details, then save.")}</li>
     </ol>
     <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? <>持ち株は、この端末の中にだけ保存されます。<br />スクショは外部のAIで読み取るだけに使い、保存しません。</> : <>Your holdings are saved only on this device.<br />Screenshots are read by an external AI service only and are not stored.</>}</p></div></section>
   </>;
 }
 
-/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). */
-export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; onCancel: () => void }) {
+/** The reading animation (also played by the PRO feature tour's fixed sample, which calls no reading service). `sample` (Dec 1 review): the
+ * tour's demo says it sends and reads nothing, instead of the real service's note on the external AI. */
+export function Reading({ ja, stage, onCancel, sample = false }: { ja: boolean; stage: Stage; onCancel: () => void; sample?: boolean }) {
   return <>
     <section className={s.drop} role="status" aria-live="polite">
       <div className={s.scan} aria-hidden="true"><div className={s.phone}><i style={{ width: "46%" }} /><i style={{ width: "62%" }} /><i className={s.bar} /><div><i /><b /></div><div><i /><b /></div><div><i /><b /></div></div><span className={s.beam} /></div>
-      <h2>{ja ? "読み取っています" : "Reading your screenshot"}</h2>
+      <h2>{ja ? "読み取っています" : sample ? "Loading the sample portfolio…" : "Reading your screenshot"}</h2>
       <p>{ja ? "数秒かかります。このまま、お待ちください。" : "This takes a few seconds. Please wait."}</p>
       <ul className={s.progress}>
         <li data-state="done"><i />{ja ? "画像を受け取りました" : "Image received"}</li>
@@ -257,7 +259,8 @@ export function Reading({ ja, stage, onCancel }: { ja: boolean; stage: Stage; on
       </ul>
       <button type="button" className={s.outline} onClick={onCancel}>{ja ? "やめる" : "Cancel"}</button>
     </section>
-    <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
+    <section className={s.lockNote}>{Icon.lock}<div><p>{sample ? (ja ? "体験用のサンプルです。画像の送信や読み取りは行いません。" : "Demo only—no image is uploaded or processed.")
+      : ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
   </>;
 }
 
@@ -303,7 +306,7 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       <button type="button" className={s.retry} onClick={onRetry}>{Icon.retry}{t("もう一度取得する", "Try again")}</button></div></div>}
     <section className={s.total} aria-label={t("合計", "Total")}>
       <div className={s.totalTop}><span>{t("評価額の合計", "Total value")}</span>
-        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("金額を表示する", "Show amounts") : t("金額を伏せる", "Hide amounts")}</button></div>
+        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("金額を表示する", "Show totals") : t("金額を伏せる", "Hide totals")}</button></div>
       {hide ? <b className={`${s.big} ${s.mask}`}>{MASK}</b>
         : unknown ? <b className={`${s.big} ${s.dim}`}>{na}</b>
         : loading ? <b className={`${s.big} ${s.dim}`}>{t("取得しています…", "Loading…")}</b>
@@ -336,12 +339,12 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       <ul>{shares.map(w => <li key={w.ticker}><i style={{ background: colorOf(w.ticker) }} /><b>{w.ticker}</b><span>{w.percent.toFixed(1)}%</span></li>)}</ul>
     </section>}
 
-    <h3 className={s.count}>{ja ? <>持ち株 {rows.length}銘柄</> : <>Holdings: {rows.length} {rows.length === 1 ? "stock" : "stocks"}</>}</h3>
+    <h3 className={s.count}>{ja ? <>持ち株 {rows.length}銘柄</> : <>{rows.length} {rows.length === 1 ? "holding" : "holdings"}</>}</h3>
     <div className={s.list}>{rows.map(row => {
       const w = shares.find(x => x.ticker === row.ticker);
       const known = row.valueUsd !== null && !unknown;
       return <article key={row.ticker} className={s.card} style={{ ["--c" as string]: colorOf(row.ticker) }}>
-        <header><b>{row.ticker}</b><span>{row.name ?? ""}</span><em>{w ? `${w.percent.toFixed(1)}%` : ""}</em></header>
+        <header><b>{row.ticker}</b><span>{(sample && !ja ? SAMPLE_HOLDING_NAMES_EN[row.ticker] : undefined) ?? row.name ?? ""}</span><em>{w ? `${w.percent.toFixed(1)}%` : ""}</em></header>
         {row.breakdown && <p className={s.breakdown}><small>{t("内訳", "Breakdown")}</small>{row.breakdown.map(part => <span key={part.source}>{part.source} {shareCount(part.shares)}{t("株", " sh")}</span>)}</p>}
         <dl className={s.grid3}>
           <div><dt>{t("株数", "Shares")}</dt><dd>{shareCount(row.shares)}{t("株", "")}</dd></div>
@@ -351,7 +354,7 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
         <div className={s.cardFoot}>
           <div><small>{t("評価額", "Value")}</small><b>{known ? `$${usd(row.valueUsd!)}` : na}</b></div>
           <div className={s.right}><small>{t("損益", "Gain/loss")}</small>{known && row.gainUsd !== null
-            ? <b className={gainClass(row.gainUsd)}>{sign(row.gainUsd)}${usd(Math.abs(row.gainUsd))}{row.gainPct !== null && <span>{sign(row.gainPct)}{Math.abs(row.gainPct).toFixed(1)}%</span>}</b>
+            ? <b className={gainClass(row.gainUsd)}>{sign(row.gainUsd)}{"\u2060"}${usd(Math.abs(row.gainUsd))}{row.gainPct !== null && <span>{sign(row.gainPct)}{Math.abs(row.gainPct).toFixed(1)}%</span>}</b>
             : <b className={s.dim}>—</b>}</div>
         </div>
       </article>;
@@ -490,8 +493,8 @@ function ManualForm({ ja, day, onAdd, onCancel }: { ja: boolean; day: string; on
       {!picked && options.length > 0 && <ul className={s.options}>{options.map(option => <li key={option.ticker}><button type="button" onClick={() => { setTicker(option.ticker); setPicked(true); setOptions([]); }}><b>{option.ticker}</b><span>{option.name}</span></button></li>)}</ul>}
       <label>{t("株数", "Shares")}<input inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)} /><small>{t("小数点も入力できます。", "Decimals are OK.")}</small></label>
       <label>{t("平均取得価額(USD)", "Average cost (USD)")}<input inputMode="decimal" value={cost} onChange={event => setCost(event.target.value)} placeholder={t("例: 112.50", "e.g. 112.50")} /></label>
-      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of this day.")}</small></label>
-      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "If entered, this rate is used instead of the close of the purchase date.")}</small></label>
+      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on this date.")}</small></label>
+      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "Enter a rate to override that day’s closing rate.")}</small></label>
       <button type="submit" className={`${s.cta} ${s.wide}`} disabled={!valid}>{t("追加する", "Add")}</button>
       <button type="button" className={s.ghost} onClick={onCancel}>{t("やめる", "Cancel")}</button>
     </form>
@@ -507,7 +510,7 @@ function PurchaseDays({ ja, lots, day, onSave }: { ja: boolean; lots: Holding[];
   const ok = lots.every(lot => ISO_DAY.test(value(lot)) && value(lot) <= day);
   return <section className={s.purchaseDays} aria-labelledby="purchase-days-title">
     <h2 id="purchase-days-title">{t("取得日を入力してください", "Enter the purchase dates")}</h2>
-    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "The yen gain/loss uses the USD/JPY close of each purchase date.")}</p>
+    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on each purchase date.")}</p>
     {lots.map(lot => <label key={key(lot)}><span><b>{lot.ticker}</b>{lot.source ? <small>{lot.source}</small> : null}</span>
       <input type="date" max={day} value={value(lot)} onChange={event => setDays(current => ({ ...current, [key(lot)]: event.target.value }))} /></label>)}
     <button type="button" className={`${s.cta} ${s.wide}`} disabled={!ok} onClick={() => onSave(Object.fromEntries(lots.map(lot => [key(lot), value(lot)])))}>{t("保存する", "Save")}</button>

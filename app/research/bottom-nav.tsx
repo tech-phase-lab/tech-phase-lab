@@ -67,7 +67,8 @@ export default function BottomNav() {
     return () => window.removeEventListener("resize", place);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `tabs` is derived from `current` inputs.
   }, [current, lang]);
-  if (pathname.endsWith("/widget") || pathname === "/research/write") return null;
+  // シェアボード shows no bottom menu (owner pack share-board-1201: the card is the whole screen).
+  if (pathname.endsWith("/widget") || pathname === "/research/write" || pathname === "/research/share-board") return null;
   function navigate(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (pathname !== "/research" || !href.startsWith("/research#")) return;
     event.preventDefault();

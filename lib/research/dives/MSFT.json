@@ -12,7 +12,7 @@
  "basis": {
   "eps": "non-GAAP diluted (excluding the impact from investments in OpenAI)",
   "grossMargin": "GAAP, calculated as gross margin dollars / total revenue",
-  "guidance": "not in the release (given on the earnings call); null"
+  "guidance": "Guidance is provided on the earnings call, not in the release."
  },
  "sources": [
   {

@@ -44,7 +44,7 @@ function exchangeLabel(exchange: string) {
 function BriefEvidence({ brief, evidenceIds, lang, label, documentUrl }: { brief: AnnualFilingBrief; evidenceIds: string[]; lang: "ja" | "en"; label: string; documentUrl: string }) {
   const evidence = evidenceIds.map((id) => brief.evidence.find((item) => item.id === id)).filter((item) => item !== undefined);
   return <details className={filingStyles.pointEvidence}>
-    <summary>{lang === "ja" ? "根拠の原文を見る" : "Show source evidence"}<span className={filingStyles.srOnly}> — {label}</span><small>{evidence.length}{lang === "ja" ? "件" : " quotes"}</small></summary>
+    <summary>{lang === "ja" ? "根拠の原文を見る" : "View source"}<span className={filingStyles.srOnly}> — {label}</span><small>{evidence.length}{lang === "ja" ? "件" : " quotes"}</small></summary>
     {evidence.map((item) => <blockquote key={item.id} lang="en">{item.quote}</blockquote>)}
     <a href={documentUrl} target="_blank" rel="noreferrer">{lang === "ja" ? "年次報告書を開く" : "Open annual filing"}</a>
   </details>;
@@ -296,7 +296,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
 
       {!query.trim() && !profile && <StockThemeDiscovery lang={lang} focus={focus} onSelect={openTicker} />}
 
-      {historyError && <p className={polish.resultHint} role="status">{t("このブラウザーで履歴を保存・消去できませんでした。", "Could not update history in this browser.")}</p>}
+      {historyError && <p className={polish.resultHint} role="status">{t("このブラウザーで履歴を保存・消去できませんでした。", "Couldn’t update your search history.")}</p>}
       </div>
 
       {(query.trim() || errorMessage) && !directQuote && <div className={`${styles.layout} ${polish.resultLayout}`} hidden={detail}>

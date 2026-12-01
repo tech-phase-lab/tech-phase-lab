@@ -62,7 +62,7 @@ test("PRO card: two new rows under テーマランキング, the owner's English
   const english = Object.fromEntries(rows.map(r => [r[0], [r[1], r[3]]]));
   // Official names and the NVDA free sample, as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md; Nov 29 audit).
   assert.deepEqual(english, {
-    "決算リサーチ": ["Earnings Research", "What's next"], "連関マップ（NVDAは無料サンプル）": ["Company Map (NVDA sample is free)", "Partners & rivals"], "テーマランキング": ["Theme Ranking", "See what's leading"],
+    "決算リサーチ": ["Earnings Research", "What's next"], "連関マップ（NVDAは無料サンプル）": ["Company Map", "Partners & rivals · NVDA free"], "テーマランキング": ["Theme Ranking", "See what's leading"],
     "銘柄比較 PRO": ["Compare PRO", "2–3 stocks side by side"], "財務レーダー": ["Financial Radar", "Health & profitability"], "トレジャーハント": ["Treasure Hunt", "Daily value finds"],
     "クジラの足あと": ["Whale Tracks", "Funds, shorts & buybacks"], "ハイテク速報": ["Tech Alerts", "Every update, live"], "スマホ通知": ["Push Alerts", "Prices, earnings, data & news"],
     "監視22銘柄": ["22-Stock Watchlist", "Track key changes"], "米国株の資産管理": ["US Portfolio", "Import from a screenshot"], "週刊 Tech Phase PRO": ["PRO Weekly", "Recap & outlook"],
@@ -101,7 +101,7 @@ test("FREE card in English: the owner's short table (Nov 22); the Japanese card 
     "決算・経済指標カレンダー", "指数・債券・為替のマーケット情報", "資本マップ", "ウォッチリストの銘柄登録", "リサーチノート", "銘柄手帳"]);
   assert.match(block, /t\("ハイテク速報", "Tech Alerts"\), t\("30分遅れ・5件", "5 headlines · 30m lag"\)/);
   assert.match(block, /title: t\("ニュース", "News"\)[\s\S]*title: t\("調べる", "Explore"\)[\s\S]*title: t\("自分用", "For you"\)/);
-  assert.match(cards, /t\("米国株を調べる、深く知る。", "Explore US stocks in depth\."\)/);
+  assert.match(cards, /t\("米国株を調べる、深く知る。", "Get to know US stocks\."\)/);
 });
 
 test("samples: the owner's mockups (Nov 22), on a made-up 2035 timeline", () => {
@@ -259,7 +259,7 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     assert.match(text(c), ja ? /^サンプル ?PRO機能体験 ?WHALE TRACKS/ : /^Sample ?PRO feature tour ?WHALE TRACKS/);
     assert.equal(c.querySelector("h1").textContent, ja ? "クジラの足あと" : "Whale Tracks");
     const tabs = [...c.querySelectorAll('[role="tab"]')];
-    assert.deepEqual(tabs.map(t => t.textContent), ja ? ["役員売買", "自社株買い", "空売り", "機関"] : ["Insider trades", "Buybacks", "Short interest", "Institutions"]);
+    assert.deepEqual(tabs.map(t => t.textContent), ja ? ["役員売買", "自社株買い", "空売り", "機関"] : ["Insiders", "Buybacks", "Short interest", "Institutions"]);
     assert.deepEqual(tabs.map(t => t.getAttribute("aria-selected")), ["true", "false", "false", "false"], "insider trades open first (owner, Nov 26)");
     const order = () => [...c.querySelectorAll("[data-pro-only] [data-logo]")].map(el => el.getAttribute("data-logo"));
     const sorts = () => [...c.querySelectorAll('[role="tabpanel"] [role="group"] button')];
@@ -290,7 +290,11 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     await click(tabs[1]);
     assert.match(panel(), ja ? /AAPL ?3\/9・新しい枠を発表 ?1,100億ドル/ : /AAPL ?Mar 9 · New authorization ?\$110B/);
     assert.match(panel(), ja ? /NVDA ?10〜12月・買い戻した金額 ?142億ドル/ : /NVDA ?Oct–Dec · Repurchased ?\$14B/);
-    assert.equal(c.querySelectorAll("[class~=goldCard]").length, 2);
+    // Owner pack pro-samples-pc2-1201: no gold frame on 「新しい枠を発表」; every buyback row is the same plain card.
+    assert.equal(c.querySelectorAll("[class~=goldCard]").length, 0);
+    const rowClasses = [...c.querySelectorAll('[role="tabpanel"] [data-pro-only]')].map(el => el.className);
+    assert.ok(rowClasses.length >= 2);
+    assert.equal(new Set(rowClasses).size, 1, "every buyback row has the same look");
     assert.equal(c.querySelector("[class~=sampleNote]").textContent, ja ? "※実際は約150銘柄のデータを見られます" : "*The full version covers about 150 stocks");
     assert.equal(c.querySelectorAll("a[href]").length, 0);
     const before = navigations;
@@ -370,7 +374,8 @@ test("Treasure Hunt: one shared copy of the daily ranking (stale-while-revalidat
 // runs past the card (checked at 360 and 390 px, JA and EN).
 test("PRO card: the relationship map row says the NVDA map is a free sample, and its description moves under the name", () => {
   const cards = read("../app/research/plan-cards.tsx");
-  assert.match(cards, /t\("連関マップ（NVDAは無料サンプル）", "Company Map \(NVDA sample is free\)"\)/);
+  // English (Dec 1 review): the free sample moves into the description, so the English row stays on one line.
+  assert.match(cards, /t\("連関マップ（NVDAは無料サンプル）", "Company Map"\), t\("競合・提携・協業の関係を図解", "Partners & rivals · NVDA free"\)/);
   assert.match(cards, /className=\{note && hasAside\(name\) \? styles\.twoLine : undefined\}/);
   const css = read("../app/research/plan-cards.module.css");
   assert.match(css, /\.proCard \.group li\.twoLine \{ flex-wrap:wrap; row-gap:2px; \}/);

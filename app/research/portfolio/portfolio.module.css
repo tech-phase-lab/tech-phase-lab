@@ -104,8 +104,12 @@
 .page .card header b{font:700 20px ui-monospace,monospace;color:var(--c);letter-spacing:.03em}
 .page .card header span{flex:1;min-width:0;font-size:13px;color:var(--mute);overflow-wrap:break-word}
 .page .card header em{font-style:normal;font-size:14px;color:#aeb9c8}
-.page .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
-.page .grid3 div{min-width:0}
+/* Dec 1 review: four-decimal costs ($154.6075) ran into the next column at 340px. Each figure keeps its full width (a price is never cut or
+   broken); three across while they fit, and on the narrowest phones the close moves under the others instead of overlapping. */
+.page .grid3{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 0}
+.page .grid3 div{flex:1 1 0;min-width:max-content}
+.page .grid3 div:first-child{flex:.7 1 0}
+.page .grid3 dd{white-space:nowrap}
 .page dl{margin:0}
 .page dt{font-size:12.5px;color:var(--mute)}
 .page dd{margin:3px 0 0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -113,7 +117,7 @@
 .page .cardFoot small{display:block;font-size:12.5px;color:var(--mute)}
 .page .cardFoot b{display:block;margin-top:3px;font-size:19px;font-variant-numeric:tabular-nums}
 .page .cardFoot .right{text-align:right}
-.page .cardFoot .right b span{margin-left:6px;font-size:13.5px}
+.page .cardFoot .right b span{display:inline-block;margin-left:6px;font-size:13.5px}
 .page .clear{margin:16px 0 0;text-align:center}
 .page .clear button{border:0;background:none;color:#6f7b8d;font:13px inherit;font-family:inherit;text-decoration:underline;cursor:pointer}
 

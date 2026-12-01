@@ -17,6 +17,6 @@ function requestWindowOpen() {
 export default async function Page() {
   if (process.env.VERCEL_ENV !== 'preview' || !membershipConfigured()) notFound();
   const { userId } = await auth();
-  if (!canReviewResolute(userId, process.env.VERCEL_ENV)) notFound();
+  if (!canReviewResolute(userId)) notFound();
   return <Screen enabled={requestWindowOpen()} />;
 }

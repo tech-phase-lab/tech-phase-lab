@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 import { isHqAuditAccount, isOwnerAccount } from "@/lib/membership/entitlements";
+import { fetchResoluteEntitlements } from "@/lib/resolute/transport";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,6 +21,13 @@ async function handle(request: Request, context: { params: Promise<{ action: str
     const route = guest ? path.slice(6) : path;
     if (path === "audit" && !isOwnerAccount(userId))
       return Response.json({ error: "PAYMENT_ACCESS_DENIED" }, { status: 403, headers });
+    // No second purchase (owner, Nov 30). The owner's and HQ's accounts have RESOLUTE without one: a new order is refused with the same
+    // ALREADY_PURCHASED a buyer gets from the payment service (which refuses a member's second first purchase from its own ledger). A guest
+    // order from a signed-in session is checked here too, so an owner of RESOLUTE cannot buy it again as a guest.
+    if (request.method === "POST" && route === "orders" && userId) {
+      if (isOwnerAccount(userId) || isHqAuditAccount(userId)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
+      if (guest && await ownsResolute(getToken)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
+    }
     // HQ audit account (owner, Nov 30): RESOLUTE member screens only; no purchase, claim or renewal change.
     if (isHqAuditAccount(userId) && request.method !== "GET")
       return Response.json({ error: "PAYMENT_ACCESS_DENIED" }, { status: 403, headers });
@@ -78,6 +86,15 @@ async function handle(request: Request, context: { params: Promise<{ action: str
     const text = await response.text(); if (text.length > 65536) throw Error("Oversize response");
     return Response.json(JSON.parse(text), { status: response.status, headers });
   } catch { return Response.json({ error: "PAYMENT_UNAVAILABLE" }, { status: 503, headers }); }
+}
+/** The signed-in session's RESOLUTE use right. An unreadable answer is not a purchase: the guest order goes on, and its claim is refused
+ * later by the payment service if the account turns out to own RESOLUTE. */
+async function ownsResolute(getToken: () => Promise<string | null>) {
+  try {
+    const token = await getToken();
+    return Boolean(token && (await fetchResoluteEntitlements(token, process.env.RESOLUTE_API_URL, process.env.RESOLUTE_API_SERVICE_TOKEN)).canUseTools);
+  }
+  catch { return false; }
 }
 export const GET = handle;
 export const POST = handle;

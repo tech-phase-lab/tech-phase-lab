@@ -22,8 +22,16 @@ type Part = (
   | { type: "highlight"; text: string }) & { section?: Section };
 // Group titles shown once, where a run of parts of that kind begins. The takeaways and the schedule carry their own headings.
 const SECTION_TITLES: Partial<Record<Section, [string, string]>> = { earnings: ["決算", "Earnings"], indicators: ["経済指標", "Economic indicators"], market: ["市場全体の流れ", "The wider market"] };
-export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string; archivedAt?: string | null; request?: string };
-type Listed = { number: number; date: string; headline: string };
+export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string; archivedAt?: string | null; request?: string;
+  /** The English edition (owner, Nov 30), only while it matches the Japanese; `english` is its state for the owner's panel. */
+  en?: Pick<Issue, "headline" | "lead" | "parts" | "sources">; english?: { state: "fresh" | "pending" | "retry" | "failed" | "checks" | "stale" | "none"; kept: string[] } };
+type Listed = { number: number; date: string; headline: string; headlineEn?: string };
+/** The issue as an English reader sees it: the English edition when there is one, else the Japanese original (never nothing). */
+export function readerIssue(issue: Issue, lang: "ja" | "en"): { issue: Issue; japaneseShown: boolean } {
+  if (lang === "ja") return { issue, japaneseShown: false };
+  // An issue already written in English (the PRO feature tour's sample) is not "the Japanese original".
+  return issue.en ? { issue: { ...issue, ...issue.en }, japaneseShown: false } : { issue, japaneseShown: /[\u3040-\u30ff\u4e00-\u9fff]/.test(issue.headline + issue.lead) };
+}
 /** How a text is drawn. The page shows it as written; a sample (PRO feature tour) passes the desk markup (red, marker, bold). */
 type Format = (text: string) => ReactNode;
 const plain: Format = text => text;
@@ -48,7 +56,7 @@ function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
 function Compare({ rows, ja }: { rows: NonNullable<Extract<Part, { type: "numbers" }>["compare"]>; ja: boolean }) {
-  return <div className={styles.compare} role="group" aria-label={ja ? "予想・前回との比較" : "Versus forecast and previous"}>{rows.map((row, index) => {
+  return <div className={styles.compare} role="group" aria-label={ja ? "予想・前回との比較" : "Compared with the forecast and prior reading"}>{rows.map((row, index) => {
     const top = Math.max(...row.values.map(v => Math.abs(v.value)), Number.MIN_VALUE);
     return <figure key={index}><figcaption>{row.label}</figcaption>{row.values.map(v => <div key={v.name} className={`${styles.cmpRow} ${v.name === "結果" || v.name === "発表値" ? styles.cmpMain : ""}`}>
       <span>{ja ? v.name : ({ 結果: "Result", 発表値: "Result", 予想: "Forecast", 前回: "Previous" } as Record<string, string>)[v.name] ?? v.name}</span>
@@ -148,10 +156,12 @@ function Body({ part, ja, format }: { part: Part; ja: boolean; format: Format })
   return null;
 }
 
-export function IssueView({ issue, lang = "ja", format = plain }: { issue: Issue; lang?: "ja" | "en"; format?: Format }) {
+export function IssueView({ issue: original, lang = "ja", format = plain }: { issue: Issue; lang?: "ja" | "en"; format?: Format }) {
   const ja = lang === "ja";
+  const { issue, japaneseShown } = readerIssue(original, lang);
   const numbered = issue.parts.reduce<{ part: Part; label: string | null }[]>((all, part) => [...all, { part, label: part.type === "highlight" ? null : two(all.filter(item => item.label).length) }], []);
   return <article className={styles.issue}>
+    {japaneseShown && <p className={styles.langNote} role="note">The English edition of this issue isn&apos;t ready yet, so it&apos;s shown in the original Japanese.</p>}
     <section className={styles.hitokoto}>
       <small>{ja ? "今週のひとこと" : "This week's note"} · {shortDate(issue.date)}</small>
       <h2>{issue.headline}</h2>
@@ -199,6 +209,7 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
     {/* Owner, Nov 21: 公開 at the top of the draft as well as at the bottom, so a long draft need not be scrolled through to publish. */}
     <div className={styles.actions}><button type="button" disabled={busy} className={styles.publish} onClick={() => void run("publish", "公開しました")}>公開</button></div>
     {value.request && <p className={styles.askLine}>この下書きを作るときの依頼: {value.request}</p>}
+    {value.english && <p className={styles.askLine} data-english={value.english.state}>{englishLine(value.english, value !== draft)}</p>}
     <p className={todo > 0 ? styles.memoLine : styles.memoLineOk} role="status">{memo.summary}{memo.total > 0 && <> — 詳しくは、いちばん下の「確認メモ」</>}</p>
     {(memo.substituted.headline || memo.substituted.lead) && <p className={styles.fixedMark}>定型文: {[memo.substituted.headline && "見出し", memo.substituted.lead && "導入文"].filter(Boolean).join("・")}はAIの文ではなく、定型文です。書き直してください。</p>}
     <Field label="見出し(今回のひとこと)" value={value.headline} onChange={headline => setValue({ ...value, headline })} />
@@ -230,10 +241,23 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
     <div className={styles.actions}>
       <button type="button" disabled={busy} onClick={() => void run("draft", "下書きを保存しました")}>保存</button>
       <button type="button" disabled={busy} className={styles.publish} onClick={() => void run("publish", "公開しました")}>公開</button>
-      <button type="button" disabled={busy} onClick={() => onPreview(value)}>上で読者の見え方を確認</button>
+      {/* An edited draft's English is out of date: the preview shows the Japanese to English readers, as the page will. */}
+      <button type="button" disabled={busy} onClick={() => onPreview(value === draft ? value : { ...value, en: undefined })}>上で読者の見え方を確認</button>
       <button type="button" disabled={busy} className={styles.danger} onClick={() => void run("delete", "消しました")}>消す</button>
     </div>
   </details>;
+}
+
+/** The English edition's line on a draft (owner, Nov 30). */
+function englishLine(english: NonNullable<Issue["english"]>, edited: boolean) {
+  if (edited || english.state === "stale") return "英語版: 日本語を直したので、いまの英語版は使いません。公開のときに作り直します。それまで英語の読者には日本語を表示します。";
+  if (english.state === "fresh") return "英語版: 作成済み。数字・銘柄の確認済みです。";
+  if (english.state === "pending") return "英語版: 作成待ちです。監視サービスが1分ごとに順番に作ります。";
+  // Owner, Dec 1: one automatic retry about ten minutes after a failure; an English issue with Japanese sentences in it is never shown.
+  if (english.state === "retry") return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。それまで英語の読者には日本語を表示します。";
+  if (english.state === "failed") return "英語版: やり直しても作成できませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。";
+  if (english.state === "checks") return `英語版: ${english.kept.length}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。`;
+  return "英語版: まだありません。公開のときに作ります。";
 }
 
 /** Publish one draft. Owner, Nov 29: one published issue per week. When the week already has one, the monitor refuses
@@ -450,7 +474,7 @@ export default function WeeklyIssues({ initial, initialOwner, standby = false }:
       </div>
       {pick && <section className={styles.past} aria-label={ja ? "これまでの号" : "Past issues"}>
         <header><h2>{ja ? "これまでの号" : "Past issues"}</h2><button type="button" aria-label={ja ? "閉じる" : "Close"} onClick={() => setPick(false)}>✕</button></header>
-        <ul>{list.map(item => <li key={item.number}><button type="button" aria-current={issue?.number === item.number ? "true" : undefined} onClick={() => { setNumber(item.number); setPreview(null); setPick(false); }}><b>{ja ? `第${item.number}号` : `Issue ${item.number}`}</b><span>{shortDate(item.date)}</span><em>{item.headline}</em>{item.number === latest && <i>{ja ? "最新" : "Latest"}</i>}</button></li>)}</ul>
+        <ul>{list.map(item => <li key={item.number}><button type="button" aria-current={issue?.number === item.number ? "true" : undefined} onClick={() => { setNumber(item.number); setPreview(null); setPick(false); }}><b>{ja ? `第${item.number}号` : `Issue ${item.number}`}</b><span>{shortDate(item.date)}</span><em>{ja ? item.headline : item.headlineEn ?? item.headline}</em>{item.number === latest && <i>{ja ? "最新" : "Latest"}</i>}</button></li>)}</ul>
         {hasMore && <button type="button" className={styles.older} onClick={() => void olderPage()}>{ja ? "さらに前の号を見る" : "See older issues"}</button>}
       </section>}
       {message && <p className={styles.ok} role="status">{message}</p>}

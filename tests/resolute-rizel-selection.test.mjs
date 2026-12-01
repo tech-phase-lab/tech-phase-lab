@@ -55,7 +55,7 @@ test('review scenarios preserve news text and never mutate the source',()=>{
  assert.equal(reviewScenarioFeed('failed').articles.length,0);assert.equal(reviewScenarioFeed('live'),null);
  assert.deepEqual(reviewScenarioFeed('high').articles.map(a=>a.ja),reviewScenarioFeed('sample').articles.map(a=>a.ja));
 });
-test('private preview endpoint authenticates before reading bank, and rejects production',async()=>{
+test('private preview endpoint authenticates before reading bank; owners only, in every environment',async()=>{
  const {build}=await import('esbuild');const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {pathToFileURL}=await import('node:url');
  const dir=await mkdtemp(join(tmpdir(),'rizel-auth-'));
  try {
@@ -65,14 +65,16 @@ test('private preview endpoint authenticates before reading bank, and rejects pr
    b.onResolve({filter:/^@\/lib\/membership\/server$/},()=>({path:'configured',namespace:'fake'}));
    b.onResolve({filter:/^@\/lib\/resolute\/review-policy$/},()=>({path:'policy',namespace:'fake'}));
    b.onResolve({filter:/^@\/lib\/resolute\/rizel-private-bank$/},()=>({path:'bank',namespace:'fake'}));
-   b.onLoad({filter:/.*/,namespace:'fake'},({path})=>({contents:path==='auth'?'export async function auth(){return {userId:globalThis.__rizelUser}}':path==='configured'?'export const membershipConfigured=()=>true':path==='policy'?"export const canReviewResolute=(user,env)=>user==='test-owner'&&env==='preview'":"export async function readPrivateRizelPreview(){globalThis.__rizelReads++;throw Error('unconfigured')}"}));
+   b.onLoad({filter:/.*/,namespace:'fake'},({path})=>({contents:path==='auth'?'export async function auth(){return {userId:globalThis.__rizelUser}}':path==='configured'?'export const membershipConfigured=()=>true':path==='policy'?"export const canReviewResolute=(user)=>user==='test-owner'":"export async function readPrivateRizelPreview(){globalThis.__rizelReads++;throw Error('unconfigured')}"}));
   }}]});
   await writeFile(output,result.outputFiles[0].text);const {GET}=await import(pathToFileURL(output));
   const prior=process.env.VERCEL_ENV;globalThis.__rizelReads=0;
   try {
    process.env.VERCEL_ENV='preview';globalThis.__rizelUser=null;assert.equal((await GET(new Request('https://test/api?stars=3'))).status,403);
    globalThis.__rizelUser='member';assert.equal((await GET(new Request('https://test/api?stars=3'))).status,403);
-   globalThis.__rizelUser='test-owner';process.env.VERCEL_ENV='production';assert.equal((await GET(new Request('https://test/api?stars=3'))).status,403);assert.equal(globalThis.__rizelReads,0);
+   // Owner accounts are allowed in every environment (owner, Dec 1); others are denied in production too.
+   process.env.VERCEL_ENV='production';assert.equal((await GET(new Request('https://test/api?stars=3'))).status,403);assert.equal(globalThis.__rizelReads,0);
+   globalThis.__rizelUser='test-owner';assert.equal((await GET(new Request('https://test/api?stars=99'))).status,400);assert.equal(globalThis.__rizelReads,0);
    process.env.VERCEL_ENV='preview';assert.equal((await GET(new Request('https://test/api?stars=99'))).status,400);assert.equal(globalThis.__rizelReads,0);
    const r=await GET(new Request('https://test/api?stars=3'));assert.equal(r.status,503);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(globalThis.__rizelReads,1);
   }finally{if(prior===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=prior;delete globalThis.__rizelReads;delete globalThis.__rizelUser;}

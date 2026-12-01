@@ -17,7 +17,7 @@ export default function HoldingDetail({ portfolio, securityId, instrument, basel
   const money = (value: number) => `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   return <section className={styles.detailPage} aria-label={t("保有の詳細", "Holding details")}>
     <div className={styles.detailBack}><button onClick={onBack}>← {t("保有一覧に戻る", "Back to holdings")}</button></div>
-    {sample && <p className={styles.notice}>{t("架空データの表示サンプルです。", "Display sample using fictional data.")}</p>}
+    {sample && <p className={styles.notice}>{t("架空データの表示サンプルです。", "Sample with fictional data.")}</p>}
     {!row || !portfolio ? <p>{t("この保有情報は見つかりませんでした。", "This holding was not found.")}</p> : <>
       <p className={styles.detailOwner}>{portfolio.kind === "etf" ? portfolio.name : capitalPortfolioName(portfolio.id, portfolio.name, lang)}</p>
       <h1 tabIndex={-1} data-detail-title>{row.name}</h1>

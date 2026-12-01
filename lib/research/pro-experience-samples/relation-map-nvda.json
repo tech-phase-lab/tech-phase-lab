@@ -38,6 +38,8 @@
     "name": "TSMC",
     "sub": "台湾積体電路",
     "sub_en": "Taiwan Semiconductor Manufacturing",
+    "sub_short": "TSMC",
+    "sub_short_en": "TSMC",
     "row": 0,
     "relations": [
      {
@@ -60,12 +62,14 @@
     "name": "Micron",
     "sub": "メモリ",
     "sub_en": "Memory",
+    "sub_short": "メモリ",
+    "sub_short_en": "Memory",
     "row": 0,
     "relations": [
      {
       "type": "up",
       "text": "AI向けメモリの購入先",
-      "text_en": "Source of memory purchased for AI",
+      "text_en": "Supplies memory for AI",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",
@@ -82,12 +86,14 @@
     "name": "SK hynix",
     "sub": "メモリ",
     "sub_en": "Memory",
+    "sub_short": "メモリ",
+    "sub_short_en": "Memory",
     "row": 0,
     "relations": [
      {
       "type": "up",
       "text": "AI向けメモリの購入先",
-      "text_en": "Source of memory purchased for AI",
+      "text_en": "Supplies memory for AI",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",
@@ -104,12 +110,14 @@
     "name": "Samsung",
     "sub": "サムスン電子",
     "sub_en": "Samsung Electronics",
+    "sub_short": "サムスン",
+    "sub_short_en": "Samsung",
     "row": 0,
     "relations": [
      {
       "type": "up",
       "text": "チップ製造の委託先でメモリの購入先",
-      "text_en": "Contract chip manufacturer and source of memory purchased",
+      "text_en": "Makes chips and supplies memory",
       "source": {
        "label": "NVIDIA 10-K(2034年4月25日終了の会計年度)",
        "label_en": "NVIDIA 10-K (fiscal year ended April 25, 2034)",
@@ -126,6 +134,8 @@
     "name": "Lumentum",
     "sub": "光部品",
     "sub_en": "Optical components",
+    "sub_short": "光部品",
+    "sub_short_en": "Optics",
     "row": 1,
     "relations": [
      {
@@ -149,6 +159,8 @@
     "name": "Coherent",
     "sub": "光部品",
     "sub_en": "Optical components",
+    "sub_short": "光部品",
+    "sub_short_en": "Optics",
     "row": 1,
     "relations": [
      {
@@ -171,6 +183,8 @@
     "name": "Marvell",
     "sub": "カスタムチップ",
     "sub_en": "Custom chips",
+    "sub_short": "特注IC",
+    "sub_short_en": "ASICs",
     "row": 1,
     "relations": [
      {
@@ -194,6 +208,8 @@
     "name": "Intel",
     "sub": "CPU",
     "sub_en": "CPU",
+    "sub_short": "CPU",
+    "sub_short_en": "CPU",
     "row": 1,
     "relations": [
      {
@@ -228,6 +244,8 @@
     "name": "Dell",
     "sub": "サーバー",
     "sub_en": "Servers",
+    "sub_short": "サーバー",
+    "sub_short_en": "Servers",
     "row": 2,
     "relations": [
      {
@@ -250,6 +268,8 @@
     "name": "Arista",
     "sub": "ネットワーク",
     "sub_en": "Networking",
+    "sub_short": "通信網",
+    "sub_short_en": "Network",
     "row": 2,
     "relations": [
      {
@@ -273,6 +293,8 @@
     "name": "Cisco",
     "sub": "ネットワーク",
     "sub_en": "Networking",
+    "sub_short": "通信網",
+    "sub_short_en": "Network",
     "row": 2,
     "relations": [
      {
@@ -296,6 +318,8 @@
     "name": "Broadcom",
     "sub": "通信チップ",
     "sub_en": "Networking chips",
+    "sub_short": "通信IC",
+    "sub_short_en": "Network",
     "row": 2,
     "relations": [
      {
@@ -319,6 +343,8 @@
     "name": "AMD",
     "sub": "CPU・GPU",
     "sub_en": "CPU & GPU",
+    "sub_short": "CPU",
+    "sub_short_en": "CPU/GPU",
     "row": 2,
     "relations": [
      {
@@ -341,6 +367,8 @@
     "name": "Microsoft",
     "sub": "クラウド",
     "sub_en": "Cloud",
+    "sub_short": "クラウド",
+    "sub_short_en": "Cloud",
     "row": 3,
     "relations": [
      {
@@ -375,6 +403,8 @@
     "name": "Amazon",
     "sub": "クラウド",
     "sub_en": "Cloud",
+    "sub_short": "クラウド",
+    "sub_short_en": "Cloud",
     "row": 3,
     "relations": [
      {
@@ -409,6 +439,8 @@
     "name": "Oracle",
     "sub": "クラウド",
     "sub_en": "Cloud",
+    "sub_short": "クラウド",
+    "sub_short_en": "Cloud",
     "row": 3,
     "relations": [
      {
@@ -430,6 +462,8 @@
     "name": "Meta",
     "sub": "AI・広告",
     "sub_en": "AI & advertising",
+    "sub_short": "AI・広告",
+    "sub_short_en": "AI & ads",
     "row": 3,
     "relations": [
      {
@@ -453,6 +487,8 @@
     "name": "CoreWeave",
     "sub": "AI専用クラウド",
     "sub_en": "AI-focused cloud",
+    "sub_short": "AI基盤",
+    "sub_short_en": "AI cloud",
     "row": 3,
     "relations": [
      {
@@ -488,6 +524,8 @@
     "name": "Nebius",
     "sub": "AI専用クラウド",
     "sub_en": "AI-focused cloud",
+    "sub_short": "AI基盤",
+    "sub_short_en": "AI cloud",
     "row": 3,
     "relations": [
      {
@@ -510,6 +548,8 @@
     "name": "Alphabet",
     "sub": "クラウド",
     "sub_en": "Cloud",
+    "sub_short": "クラウド",
+    "sub_short_en": "Cloud",
     "row": 3,
     "relations": [
      {
@@ -533,6 +573,8 @@
     "name": "OpenAI",
     "sub": "AI",
     "sub_en": "AI",
+    "sub_short": "AI",
+    "sub_short_en": "AI",
     "row": 3,
     "relations": [
      {
@@ -573,6 +615,8 @@
     "name": "Anthropic",
     "sub": "AI",
     "sub_en": "AI",
+    "sub_short": "AI",
+    "sub_short_en": "AI",
     "row": 3,
     "relations": [
      {
