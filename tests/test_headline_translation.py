@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from pathlib import Path
 import sqlite3
 import sys
@@ -325,24 +326,27 @@ class HeadlineTranslationTests(unittest.TestCase):
         self.assertTrue(seen[1]["previousRejectionDetail"].startswith("unsupported-number:value:45%"))
         self.assertNotIn("ネビウス", seen[1]["previousRejectionDetail"])  # no copy, only the rule and the quantities
 
-    def test_a_translation_the_checks_keep_rejecting_is_retried_daily_after_the_cap_and_is_never_critical(self):
+    def test_a_translation_the_checks_keep_rejecting_is_retried_every_few_minutes_and_alerts_after_15_minutes(self):
+        """Dec 1 (owner: 「そんなことあっちゃダメ」): a rejected official headline is no longer left hidden for a day. It is asked again
+        every 5 minutes for an hour, then every 30 minutes, each time with the rejection; 15 minutes hidden is a critical alert."""
         def failed(*_):
             raise RuntimeError("private provider response")
         self.assertEqual(translation.run_once(self.path, failed, ENV, now=NOW, sources=[SOURCE]), "retry")
         with translation.connect(self.path) as db:
             db.execute("UPDATE signal_headline_translation_jobs SET attempts=?,failure_kind='unsupported-number',next_at=0",
                        (translation.EXHAUSTED_AFTER_ATTEMPTS,))
-            state = translation.diagnostics(db, env=ENV, now=NOW + 100000, sources=[SOURCE])
+            seen_at = datetime.fromisoformat(translation.diagnostics(db, env=ENV, now=NOW + 1, sources=[SOURCE])["oldestUntranslatedAt"]).timestamp()
+            state = translation.diagnostics(db, env=ENV, now=seen_at + 600, sources=[SOURCE])
             self.assertEqual((state["pending"], state["exhausted"], state["retrying"]), (0, 1, 0))
             self.assertEqual(state["pendingItems"][0]["state"], "exhausted")
-            self.assertEqual(translation.sync_incident(db, ENV, NOW + 100000), "headline-translation-exhausted")
-            self.assertEqual(db.execute("SELECT severity FROM operational_incidents WHERE incident_key='publication:headlines'").fetchone()[0], "warning")
+            self.assertEqual(translation.sync_incident(db, ENV, seen_at + 600), "headline-translation-exhausted", "under 15 minutes: a warning")
+            self.assertEqual(translation.sync_incident(db, ENV, seen_at + 900), "headline-translation-overdue")
+            self.assertEqual(db.execute("SELECT severity FROM operational_incidents WHERE incident_key='publication:headlines'").fetchone()[0], "critical")
             self.assertEqual(state["hiddenFromJapanese"], 1)
-        # Nov 20: never left on the English original. Not before its daily retry time...
+        # Never left on the English original: asked again with the literal prompt that names the failed check...
         with translation.connect(self.path) as db:
             db.execute("UPDATE signal_headline_translation_jobs SET next_at=?,failure_detail='changed-names:chef',failure_kind='changed-names'", (NOW + 200000,))
-        self.assertEqual(translation.run_once(self.path, lambda *_: self.fail("call before the daily retry"), ENV, now=NOW + 100000, sources=[SOURCE]), "idle")
-        # ...then once, with the literal prompt that names the failed check.
+        self.assertEqual(translation.run_once(self.path, lambda *_: self.fail("call before the retry time"), ENV, now=NOW + 100000, sources=[SOURCE]), "idle")
         seen = []
         def provider(payload, key):
             seen.append(json.loads(payload["input"]))
@@ -353,7 +357,10 @@ class HeadlineTranslationTests(unittest.TestCase):
         with translation.connect(self.path) as db:
             job = db.execute("SELECT attempts,next_at FROM signal_headline_translation_jobs").fetchone()
             self.assertEqual(job["attempts"], translation.EXHAUSTED_AFTER_ATTEMPTS + 1)
-            self.assertEqual(job["next_at"], NOW + 200001 + translation.VALIDATION_DAILY_RETRY_SECONDS)  # one call a day, no more
+            self.assertEqual(job["next_at"], NOW + 200001 + translation.HEADLINE_RETRY_SECONDS)  # five minutes, not a day
+        self.assertEqual([translation.headline_retry_delay(n, "unsupported-number") for n in (1, 2, 3, 12, 13, 40)],
+                         [15, 120, 300, 300, 1800, 1800])
+        self.assertEqual(translation.headline_retry_delay(1, "provider-unavailable"), translation.retry_delay(1, "provider-unavailable"))
         with translation.connect(self.path) as db:  # a provider failure at the same attempt count is not exhausted
             db.execute("UPDATE signal_headline_translation_jobs SET failure_kind='provider-unavailable',state='retry'")
             state = translation.diagnostics(db, env=ENV, now=NOW + 100000, sources=[SOURCE])
@@ -374,6 +381,7 @@ class HeadlineTranslationTests(unittest.TestCase):
             "eligible": 1, "translated": 0, "pending": 1,
             "running": 0, "retrying": 1, "exhausted": 0, "hiddenFromJapanese": 1,
             "oldestPendingAt": "2027-01-01T00:15:10+00:00",
+            "oldestUntranslatedAt": "2027-01-01T00:15:10+00:00",
             "nextRetryAt": "2027-01-01T00:17:40+00:00",
             "calls24Hours": {"total": 1, "failed": 1, "completed": 0, "stale": 0},
             "failureKinds": {"provider-unavailable": 1},

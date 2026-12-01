@@ -33,6 +33,24 @@ VALIDATION_FAILURES = frozenset({
 # Three quick tries cover most fixable rejections; after that, back off so
 # repeatedly rejected articles cannot use up the shared daily model budget.
 VALIDATION_RETRY_SECONDS = (15, 120)
+# Dec 1 (owner: 「そんなことあっちゃダメ」, an official headline must not stay hidden from the Japanese view): a headline whose translation
+# the checks rejected is asked again every five minutes for an hour, then every half hour, never once a day. Each retry carries the
+# rejection and its detail (previousRejection / previousRejectionDetail) and, after several, rejectedAttempts.
+HEADLINE_RETRY_SECONDS = 300
+HEADLINE_RETRY_FAST_ATTEMPTS = 12
+HEADLINE_RETRY_SLOW_SECONDS = 1800
+# An official headline still without its checked Japanese this long after it was seen alerts the owner (critical), whatever the state.
+UNTRANSLATED_ALERT_SECONDS = 15 * 60
+
+
+def headline_retry_delay(attempts, kind=None):
+    """The official-headline lane's schedule: provider failures as before (minutes), rejected copy every 5 then every 30 minutes."""
+    kind = kind or ''
+    if not kind or kind.startswith('provider-'):
+        return retry_delay(attempts, kind)
+    if attempts <= len(VALIDATION_RETRY_SECONDS):
+        return VALIDATION_RETRY_SECONDS[attempts - 1]
+    return HEADLINE_RETRY_SECONDS if attempts <= HEADLINE_RETRY_FAST_ATTEMPTS else HEADLINE_RETRY_SLOW_SECONDS
 VALIDATION_DAILY_RETRY_SECONDS = 86400
 VALIDATION_FREQUENT_RETRY_SECONDS = 6 * 3600
 
@@ -204,6 +222,7 @@ def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
         "running": 0, "retrying": 0, "exhausted": 0, "awaitingSourceRefresh": 0,
     }
     oldest_pending = None
+    oldest_untranslated = None  # pending or exhausted: any listed official headline without its checked Japanese
     next_retry = None
     failure_kinds = {}
     pending_items = []
@@ -229,8 +248,14 @@ def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
         job = db.execute('''SELECT attempts,next_at,state,failure_kind
           FROM signal_headline_translation_jobs WHERE source_id=? AND url=? AND sha=?''',
                          (row["source_id"], row["url"], row["sha"])).fetchone()
+        try:
+            seen_at = datetime.fromisoformat(str(row["observed_at"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+            if seen_at <= reference and (oldest_untranslated is None or seen_at < oldest_untranslated):
+                oldest_untranslated = seen_at
+        except (TypeError, ValueError, OverflowError):
+            pass
         if is_exhausted(job):
-            counts["exhausted"] += 1  # original text stays; no more paid calls, not an overdue item
+            counts["exhausted"] += 1  # still retried every half hour (headline_retry_delay); hidden from the Japanese view meanwhile
             if len(pending_items) < 10:
                 pending_items.append({"source": row["source_id"], "observedAt": row["observed_at"], "state": "exhausted",
                                       "attempts": job["attempts"], "failure": job["failure_kind"]})
@@ -297,6 +322,7 @@ def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
         # (shownInLanguage), so each one is missing from every Japanese list until its translation passes.
         "hiddenFromJapanese": counts["eligible"] - counts["translated"],
         "oldestPendingAt": oldest_pending.isoformat() if oldest_pending else None,
+        "oldestUntranslatedAt": oldest_untranslated.isoformat() if oldest_untranslated else None,
         "nextRetryAt": next_retry.isoformat() if next_retry else None,
         "calls24Hours": calls,
         **({"failureKinds": failure_kinds} if failure_kinds else {}),
@@ -310,15 +336,18 @@ def sync_incident(db, env=None, now=None):
     now = time.time() if now is None else now
     state = diagnostics(db, env=env, now=now)
     code, severity = None, 'critical'
-    if state['pending'] and state['status'] != 'disabled':
+    untranslated = state.get('oldestUntranslatedAt')
+    if (state['pending'] or state['exhausted']) and state['status'] != 'disabled':
         if state['status'] != 'enabled':
             code = 'headline-translation-configuration'
         elif state['calls24Hours']['total'] >= state['dailyLimit']:
             code = 'headline-translation-budget'
-        elif state['oldestPendingAt'] and now - datetime.fromisoformat(state['oldestPendingAt']).timestamp() >= 300:
+        elif untranslated and now - datetime.fromisoformat(untranslated).timestamp() >= UNTRANSLATED_ALERT_SECONDS:
+            # Dec 1: a headline hidden from the Japanese view for 15 minutes alerts, exhausted or not (before, an exhausted one was
+            # only a warning and waited a day for its next attempt).
             code = 'headline-translation-overdue'
     if code is None and state['exhausted'] and state['status'] == 'enabled':
-        code, severity = 'headline-translation-exhausted', 'warning'  # waiting for a new revision: visible, never critical
+        code, severity = 'headline-translation-exhausted', 'warning'  # rejected several times, retried every half hour, under 15 minutes
     at = datetime.fromtimestamp(now, timezone.utc).isoformat()
     if code:
         monitor.record_operational_incident(db, 'publication:headlines', 'publication',
@@ -509,7 +538,7 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
                 preview_summaries.record_rejection({'lane': 'headline', 'id': str(row['id']), 'code': kind, **detail})
             except Exception:
                 pass  # Diagnostics never block the retry schedule.
-        delay = 5 if kind == 'output-token-limit' and row['output_tokens'] < 1200 else retry_delay(attempt[0] if attempt else 1, kind)
+        delay = 5 if kind == 'output-token-limit' and row['output_tokens'] < 1200 else headline_retry_delay(attempt[0] if attempt else 1, kind)
         retry = max(delay, min(getattr(exc, "retry_after_seconds", None) or 0, 604800))
         with connect(path) as db, db:
             db.execute('''UPDATE signal_headline_translation_jobs SET state='retry',next_at=?,failure_kind=?,failure_detail=?
