@@ -1417,10 +1417,20 @@ class AutomaticMonitor:
         if self.stop_event.wait(production_watch.PRO_COMPARE_START_DELAY):
             return
         deferred = False   # the previous run was a first 404, not recorded
+        transient = 0      # runs in a row whose only problem was the SEC's figures not being read (not recorded yet)
         while not self.stop_event.is_set():
             wait = production_watch.PRO_COMPARE_INTERVAL
             try:
                 outcome = check()
+                if (outcome and not outcome[0] and production_watch.transient(outcome[1])
+                        and transient < production_watch.PRO_COMPARE_TRANSIENT_RETRIES):
+                    # Dec 1: asked again in ten minutes, twice, before the owner is alerted (an SEC refusal clears within minutes).
+                    transient += 1
+                    print(json.dumps({"event": "pro-compare", "ok": False, "transition": "retrying", "codes": outcome[1]},
+                                     separators=(",", ":")), flush=True)
+                    self.stop_event.wait(production_watch.PRO_COMPARE_TRANSIENT_RETRY)
+                    continue
+                transient = 0
                 if outcome and not outcome[0] and list(outcome[1]) == ["http-404"] and not deferred:
                     # The site may not have deployed the route yet: asked again in 30 minutes; a second failure in a row is alerted.
                     deferred = True
