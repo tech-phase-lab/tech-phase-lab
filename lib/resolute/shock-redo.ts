@@ -233,7 +233,8 @@ export const WRAP_TITLE = /\b(?:stock market today|how major us stock indexes fa
 /** Two index names and a move in one headline (「Dow clinches 6th straight day of gains as tech rally boosts Nasdaq, S&P 500」). */
 const TWO_INDEXES = /\b(?:Dow|S&P(?: 500)?|Nasdaq)\b.*\b(?:Dow|S&P(?: 500)?|Nasdaq)\b/i;
 const MOVE_WORD = /\b(?:gain\w*|ris\w*|rose|climb\w*|rall\w*|fall\w*|fell|drop\w*|slid\w*|sink\w*|sank|tumbl\w*|jump\w*|record|ends?|ended|close\w*|boost\w*|weigh\w*)\b/i;
-export const isWrapTitle = (t: string) => typeof t === 'string' && (WRAP_TITLE.test(t.normalize('NFKC')) || TWO_INDEXES.test(t) && MOVE_WORD.test(t));
+/** A U.S. market wrap (another country's market wrap is neither evidence nor a story here). */
+export const isWrapTitle = (t: string) => typeof t === 'string' && (WRAP_TITLE.test(t.normalize('NFKC')) || TWO_INDEXES.test(t) && MOVE_WORD.test(t)) && !isForeignMarketStory(t);
 /** How strongly the wraps name a story (0–1): the share of the story's concrete words (companies, products, places, events) that the
  * wraps mention, with a named company counted twice. A search hint and the AI fallback, never a ★. */
 export function wrapMention(title: string, wraps: readonly string[]): number {
@@ -294,4 +295,19 @@ export function scoredOnOwnSession(c: { title: string; publishedAt: string }, se
   if (headlineDirection(c.title) && storyScope(c.title) !== 'company') return false;
   if (at.getTime() < editionFrom) return storyScope(c.title) === 'company' && RESULTS.test(c.title.normalize('NFKC'));
   return true;
+}
+
+/** Other countries' markets (Dec 2 rerun: an Asia-market story took the NASDAQ-100's ★5): the gauge is about the U.S. market. */
+export const FOREIGN_MARKET = /\b(?:Nikkei|Topix|Hang Seng|Kospi|Sensex|Nifty|FTSE|DAX|CAC 40|Stoxx|Shanghai Composite)\b|\b(?:Asia(?:n)?|Asia-Pacific|Europe(?:an)?|Japan(?:ese)?|Nikkei|Topix|China|Chinese|Hang Seng|Hong Kong|Shanghai|Shenzhen|Kospi|Korea(?:n)?|Taiwan(?:ese)?|India(?:n)?|Sensex|Nifty|FTSE|DAX|CAC|Stoxx|Australia(?:n)?|ASX)\b(?=.*\b(?:stocks?|shares|markets?|equities|index|indices|bourse|trading)\b)|(?:アジア|欧州|日本|中国|香港|韓国|台湾|インド)(?:株|市場)|日経平均|ハンセン|上海総合/i;
+export const isForeignMarketStory = (title: string) => typeof title === 'string' && FOREIGN_MARKET.test(title.normalize('NFKC'));
+/** One Japanese form per name (Dec 2 rerun: 「黄仁勲」「黄氏」「Huang」「Jensen Huang」 in one edition). */
+export const JA_NAMES: readonly [RegExp, string][] = [
+  [/ジェン[セス]ン[・･ ]?フアン|黄仁勲|Jensen Huang|ジェンセン[・･ ]?ファン|ジェンスン[・･ ]?ファン/g, 'ジェンセン・フアン'],
+  [/(?<!ジェンセン・)フアン(?=氏|CEO|最高経営責任者|は|が|の|と|、|。)|黄氏|Huang/g, 'ジェンセン・フアン'],
+];
+export function normalizeJaNames(text: string): string {
+  if (typeof text !== 'string') return text;
+  let t = text;
+  for (const [re, to] of JA_NAMES) t = t.replace(re, to);
+  return t;
 }

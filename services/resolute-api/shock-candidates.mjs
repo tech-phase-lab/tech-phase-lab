@@ -290,8 +290,8 @@ export function japaneseSummary(ja){
  const q=SUMMARY_QUESTION.ja,t=ja.content.trim();return isJapanesePick({title:ja.title,content:(t.endsWith(q)?t.slice(0,-q.length):t).trim()});
 }
 /** The candidates' summary: generate() with the cheaper model first, no cause (the candidates never carry it) and a bounded text. */
-export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null}={}){
- return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle:true});
+export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null,japaneseTitle=true}={}){
+ return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle});
 }
 const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='object'&&typeof v.en==='object'||RUN_REASONS.includes(v.withheld))?v:undefined;
 /** The day's candidates: up to `limits` per group in the ranking's order, each summarised (a withheld summary is replaced by the next

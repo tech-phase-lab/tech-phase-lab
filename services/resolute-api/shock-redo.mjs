@@ -1,16 +1,17 @@
 import {callJsonModel} from './risk-job.mjs';
 import {readExtraSources,sourceReader} from './shock-sources.mjs';
-import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedArticle,OWNER_PAGE_URL} from './shock-candidates.mjs';
+import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedArticle,OWNER_PAGE_URL,translateTitles} from './shock-candidates.mjs';
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames} from '../../lib/resolute/shock-redo.ts';
+import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
+import {headlineDirection,storyScope} from '../../lib/resolute/risk-scope.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {editionAt,latestClosedSession} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
-import {isJapaneseText} from '../../lib/resolute/ja-text.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
 
 /** Shock Gauge redesign worker (owner pack shock-gauge-redo-1202). Off unless RESOLUTE_SHOCK_REDO is 'true' (the switch waits for the
@@ -33,6 +34,8 @@ export const CAUSE_INSTRUCTIONS='You decide which news actually moved the U.S. s
  +'A story that merely happened the same day is not causal (example: oil jumped on a tanker attack, but the wraps say chip stocks rallied on AI demand: the tanker story is not the cause of the chip rally). '
  +'adjust: -1, 0 or +1 against the table stars, only when the article itself shows the move overstates (-1) or understates (+1) the news; usually 0. '
  +'movedIndex: true only for a mega-cap\'s own news that the wraps say moved the index. '
+ +'On a day with a large index move (the large-cap index 2% or more, or the chip index 3% or more), mark as causal at least the story that best explains that move. '
+ +'Stories about other countries\' markets (Asia, Europe) are never causal for the U.S. move. '
  +'List only stories you judge (at most 12), the biggest market mover first; good and bad news alike. '
  +'reasonJa: one plain Japanese sentence (at most 60 characters) saying what the wraps say about it; reasonEn: the same in English (at most 25 words); no prediction, no advice, no number that is not in the input. No markdown.';
 const causeItem={type:'object',additionalProperties:false,required:['key','causal','adjust','movedIndex','reasonJa','reasonEn'],properties:{key:{type:'string'},causal:{type:'boolean'},adjust:{type:'integer'},movedIndex:{type:'boolean'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
@@ -85,14 +88,14 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'Good example (a tanker story on a day chip stocks rallied): 「タンカー3隻の被害で原油は95ドル台まで上げました。それでもSOXは4.4%高で引けています。原油高が物価に響くかは次のCPIで分かります。」 '
  +'en: the same comment in natural English, at most 40 words. No markdown.';
 export const REDO_RIZEL_SCHEMA={type:'object',additionalProperties:false,required:['ja','en'],properties:{ja:{type:'string'},en:{type:'string'}}};
-export function redoLineFacts(article,wraps=[]){
+export function redoLineFacts(article,wraps=[],extraMeasured=[]){
  const q=SUMMARY_QUESTION.ja,t=article.ja.content.trim();let measured=[];try{measured=article.market?formatReading(article.market,'ja'):[];}catch{measured=[];}
- return {title:article.ja.title,summary:(t.endsWith(q)?t.slice(0,-q.length):t).trim(),titleEn:article.en?.title??'',measured,wraps:wraps.slice(0,4).map(w=>`${w.title} ${String(w.text??'').slice(0,600)}`)};
+ return {title:article.ja.title,summary:(t.endsWith(q)?t.slice(0,-q.length):t).trim(),titleEn:article.en?.title??'',measured:[...extraMeasured,...measured],wraps:wraps.slice(0,4).map(w=>`${w.title} ${String(w.text??'').slice(0,600)}`)};
 }
 /** One draft, redrafted once with the codes; null when it still breaks a rule (the story is then dropped from the plan). */
-export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],log=()=>{}}){
- const facts={...redoLineFacts(article,wraps),others:avoid},input={...redoLineFacts(article,wraps),stars,...(avoid.length?{avoid}:{})};
- const asLine=o=>({ja:typeof o?.ja==='string'?normalizeNote(o.ja):'',en:typeof o?.en==='string'?normalizeNote(o.en):''});
+export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],log=()=>{},extraMeasured=[]}){
+ const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid},input={...redoLineFacts(article,wraps,extraMeasured),stars,...(avoid.length?{avoid}:{})};
+ const asLine=o=>({ja:typeof o?.ja==='string'?normalizeJaNames(normalizeNote(o.ja)):'',en:typeof o?.en==='string'?normalizeNote(o.en):''});
  const issues=l=>[...redoLineIssues(l,facts),...(avoid.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape'])];
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
@@ -104,6 +107,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
 }
 
 // ---- 3. The day's plan. ----
+const stripQ=t=>{const q=SUMMARY_QUESTION.ja,x=String(t??'').trim();return (x.endsWith(q)?x.slice(0,-q.length):x).trim();};
 /** The Tech Phase feed plus the wider sources, as one feed for the intake (extra stories go in as report items). */
 export function mergeFeeds(feed,extra){
  const rows=(extra?.stories??[]).map(s=>({title:s.title,bodyEn:s.body,url:s.url,publishedAt:s.publishedAt,publisher:s.publisher,tickers:[],lane:'market',sentiment:'neutral'}));
@@ -116,25 +120,42 @@ export function mergeFeeds(feed,extra){
  * (`exclude`, the previous day's article ids) is never repeated; an older story measured on an earlier session has no numbers here
  * and fails the gate. */
 export const CARRY_HOURS=24;
-export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,draft=draftRizel,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set()}){
+/** The table ★ of the session's market move from which a day must have a market-wide pick (★3: the large-cap close 2% or a clear
+ * chip-sector move). */
+export const BIG_DAY_STARS=3;
+export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set()}){
  const wide=edition?{...edition,from:edition.from-CARRY_HOURS*3600000}:edition;
  const day=riskDate(now),intake=editionIntake(mergeFeeds(feed,extra),now,{moves,edition:wide}),diagnostics=intake.diagnostics;
  const stories=intake.stories.filter(c=>!exclude.has(c.id));
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2).
- const skipped={wrap:0,video:0,futures:0,otherSession:0};
- const pool=stories.filter(c=>{const why=isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)?'otherSession':null;if(why)skipped[why]++;return !why;});
+ const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0};
+ const pool=stories.filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)?'otherSession':null;if(why)skipped[why]++;return !why;});
  // ★4 / ★5 on the NASDAQ-100's own close when the moves carry it (withNdxClose), else TP大型株100's.
  const basis={ndxClose:edition?.session?moves?.[edition.session]?.ndx?.changePercent??null:null};
+ // The NASDAQ-100's close as a measured line the note may use (market-wide stories only).
+ const ndxLine=c=>basis.ndxClose!==null&&c.market?.index!=='company'?[`ナスダック100　終値 ${basis.ndxClose>0?'+':basis.ndxClose<0?'−':''}${Math.abs(basis.ndxClose).toFixed(1)}%`]:[];
  const {verdicts,by}=await judge({day,stories:pool,wraps,budgetPool,now,fetcher});
  const ranked=verdicts.map((v,order)=>{const c=pool[Number(v.key.slice(1))-1];return c?{c,v,order,stars:redoStars(c.market,v,c.tickers??[],basis)}:null;}).filter(Boolean)
   .sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order);
- const candidates=[],entries=[];let summaries=0,lines=0;const written=[];
+ const candidates=[],entries=[];let summaries=0,lines=0,titlesTranslated=0;const written=[];
+ // The summary in Japanese, one Japanese form per name (ジェンセン・フアン). A Japanese summary whose headline came back in English gets
+ // its headline translated (Dec 2 rerun: causal stories were dropped only for an English headline); withheld only when that fails.
+ const summaryOf=async c=>{
+  const known=cache.get('summary',c);if(known&&known.ja&&japaneseSummary(known.ja))return {ja:known.ja,en:known.en};
+  summaries++;const why={};let a=null;try{a=await summarize(c,budgetPool,now,fetcher,{why,log,run:{backstops:2},japaneseTitle:false});}catch{a=null;}
+  let copy=null;
+  if(a&&isJapaneseText(stripQ(a.ja.content))){
+   let ja={...a.ja,title:normalizeJaNames(a.ja.title),content:normalizeJaNames(a.ja.content)};
+   if(!isJapaneseHeadline(ja.title)){const [t]=await translate({titles:[c.title],budgetPool,now,fetcher}).catch(()=>[null]);if(t){titlesTranslated++;ja={...ja,title:normalizeJaNames(t)};}}
+   if(japaneseSummary(ja))copy={ja,en:a.en};
+  }
+  cache.put('summary',c,copy??{withheld:why.reason??'not-japanese'});await cache.flush?.();return copy;
+ };
  for(const x of ranked){
   if(summaries>=REDO_SUMMARIES)break;
-  const known=cache.get('summary',x.c);let draftCopy=known&&known.ja&&japaneseSummary(known.ja)?{ja:known.ja,en:known.en}:null;
-  if(!draftCopy){summaries++;const why={};let a=null;try{a=await summarize(x.c,budgetPool,now,fetcher,{why,log,run:{backstops:2}});}catch{a=null;}draftCopy=a&&japaneseSummary(a.ja)?{ja:a.ja,en:a.en}:null;cache.put('summary',x.c,draftCopy??{withheld:why.reason??'not-japanese'});await cache.flush?.();}
+  const draftCopy=await summaryOf(x.c);
   const group=x.c.group==='company'?'company':'market',rank=candidates.filter(k=>k.group===group).length+1;
   const reason=x.v.reason;
   if(!draftCopy){candidates.push(parseCandidate({id:x.c.id,url:x.c.url,publishedAt:x.c.publishedAt,group,rank,source:{title:x.c.title.slice(0,200),tickers:x.c.tickers??[],publisher:x.c.publisher??null},withheld:'not-japanese',
@@ -145,19 +166,74 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   // One pick per event or topic (backtest, Dec 2: three Fed speakers, three Nvidia rebound items): the others stay listed.
   if(entries.some(e=>sameTopic(e.story,x.c))){skipped.sameTopic=(skipped.sameTopic??0)+1;continue;}
   const article=publishedArticle(cand,{stars:x.stars,source:'auto',moves,edition});
-  lines++;const rizel=await draft({article,stars:x.stars,wraps,budgetPool,now,fetcher,avoid:written,log});
+  lines++;const rizel=await draft({article,stars:x.stars,wraps,budgetPool,now,fetcher,avoid:written,log,extraMeasured:ndxLine(cand)});
   const item={id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market,rizel};
-  const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps),others:written}});
+  const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,ndxLine(cand)),others:written}});
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes}));continue;}
   written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
  }
- return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,cause:by,judged:verdicts.length,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
+ // The big days always have a pick (Dec 2 rerun: Nov 20, −5.6%, and Dec 1, SOX +5.1%, had none): when the session's market move is
+ // BIG_DAY_STARS or more and no
+ // market-wide story was planned, the market-wide story of the session that reports the move in its direction is planned with the
+ // table's ★ and a fixed reason (one more summary and line at most).
+ const dayStars=Math.max(0,...pool.filter(c=>c.market?.index!=='company').map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
+ let fallback=null;
+ if(dayStars>=BIG_DAY_STARS&&!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';})&&entries.length<REDO_POLICY.maxStories+1){
+  const sign=Math.sign(basis.ndxClose??pool.find(c=>c.market?.reading?.nas100)?.market.reading.nas100.changePercent??0);
+  const dir=sign<0?'down':sign>0?'up':null;
+  const pick=pool.filter(c=>c.market?.index!=='company'&&storyScope(c.title)!=='company'&&(!dir||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c)))
+   .sort((a,b)=>(headlineDirection(b.title)?1:0)-(headlineDirection(a.title)?1:0)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
+  const copy=pick?await summaryOf(pick):null;
+  if(pick&&copy){
+   const reason={ja:'この日の相場全体の大きな動きを伝えるニュースです',en:'It reports the day\'s large market-wide move.'};
+   const cand=parseCandidate({id:pick.id,url:pick.url,publishedAt:pick.publishedAt,group:'market',rank:1,source:{title:pick.title.slice(0,200),tickers:pick.tickers??[],publisher:pick.publisher??null},ja:copy.ja,en:copy.en,market:pick.market,suggested:{stars:dayStars,reason,by:'rule'}});
+   const article=publishedArticle(cand,{stars:dayStars,source:'auto',moves,edition});
+   const rizel=await draft({article,stars:dayStars,wraps,budgetPool,now,fetcher,avoid:written,log,extraMeasured:ndxLine(cand)});
+   const item={id:cand.id,url:cand.url,stars:dayStars,ja:cand.ja,market:cand.market,rizel};
+   const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,ndxLine(cand)),others:written}});
+   if(!codes.length){candidates.unshift(cand);written.push(rizel.ja);entries.unshift({id:cand.id,stars:dayStars,rizel,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';}
+   else{fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,fallback:true}));}
+  }else fallback='none';
+ }
+ return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),titlesTranslated,cause:by,judged:verdicts.length,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
 
 // ---- NASDAQ-100's own close (the ★4 / ★5 basis, backtest Dec 2). ----
-/** Adds `ndx: {changePercent}` (the NASDAQ-100 index's close-to-close move, 0.1) to each session the reader returns, from one Twelve
- * Data daily series read (1 credit, through the lease when given). Fails soft: without it the ★ basis is TP大型株100's close. */
-export function withNdxClose(readMoves,{apiKey,fetcher=fetch,lease=null}={}){
+/** The series read for the NASDAQ-100's close. Dec 2 rerun: Twelve Data's "NDX" did not match the index at all (11/20 −3.1% against
+ * the index's −5.6%): that symbol is not the index on this plan. QQQ (Invesco QQQ, NASDAQ) tracks the NASDAQ-100 within a few
+ * hundredths of a point on a normal day, and is a plain listed symbol. */
+export const NDX_PROXY={symbol:'QQQ',exchange:'NASDAQ'};
+/** The sanity check against TP大型株100 (owner, Dec 2): a different sign, or more than this many points apart, means the series is
+ * wrong for that day; TP大型株100's close is used and the disagreement is logged. */
+export const NDX_MAX_GAP=2;
+/** The previous regular session before an ET date (holidays and weekends skipped). */
+export function previousSession(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date))||!Number.isFinite(Date.parse(`${date}T00:00:00Z`)))return null;
+ let d=new Date(`${date}T00:00:00Z`);
+ for(let i=0;i<10;i++){d=new Date(d.getTime()-86400000);const s=d.toISOString().slice(0,10);if(usMarketSession(new Date(`${s}T16:00:00Z`))==='regular')return s;}
+ return null;
+}
+/** Close-to-close moves (0.1) of each session from daily bars [{date, close}] in any order: the session's bar against the bar of the
+ * previous regular session, both present; else nothing for that session (never the wrong bar). */
+export function closeChanges(rows,sessions){
+ const byDate=new Map();for(const r of rows??[])if(/^\d{4}-\d{2}-\d{2}$/.test(r?.date)&&Number(r.close)>0)byDate.set(r.date,Number(r.close));
+ const out={};
+ for(const s of sessions){const prev=previousSession(s);if(!prev||!byDate.has(s)||!byDate.has(prev))continue;const ch=Math.round((byDate.get(s)/byDate.get(prev)-1)*1000)/10;out[s]=Object.is(ch,-0)?0:ch;}
+ return out;
+}
+/** The NDX close kept for a session only when it agrees with TP大型株100's close (same sign or either within ±0.3, and at most
+ * NDX_MAX_GAP points apart); otherwise null (TP is used) with the reason. */
+export function saneNdx(ndx,tp){
+ if(typeof ndx!=='number'||!Number.isFinite(ndx))return {value:null,reason:'missing'};
+ if(typeof tp!=='number'||!Number.isFinite(tp))return {value:ndx,reason:null};
+ const sign=Math.abs(ndx)>0.3&&Math.abs(tp)>0.3&&Math.sign(ndx)!==Math.sign(tp);
+ if(sign||Math.abs(ndx-tp)>NDX_MAX_GAP)return {value:null,reason:sign?'sign':'gap'};
+ return {value:ndx,reason:null};
+}
+/** Adds `ndx: {changePercent}` (the NASDAQ-100's close-to-close move through NDX_PROXY) to each session the reader returns, from
+ * one Twelve Data daily series read (1 credit, through the lease when given), checked against TP大型株100 (saneNdx). Fails soft:
+ * without it the ★ basis is TP大型株100's close. */
+export function withNdxClose(readMoves,{apiKey,fetcher=fetch,lease=null,log=console.log}={}){
  if(!readMoves)return readMoves;
  let series=null;
  const load=async()=>{
@@ -165,16 +241,20 @@ export function withNdxClose(readMoves,{apiKey,fetcher=fetch,lease=null}={}){
   series=(async()=>{
    if(!apiKey)return [];
    try{if(lease&&!(await lease.take(1,'shock-ndx')))return [];
-    const u=new URL('https://api.twelvedata.com/time_series');u.search=new URLSearchParams({symbol:'NDX',interval:'1day',outputsize:'40',apikey:apiKey}).toString();
+    const u=new URL('https://api.twelvedata.com/time_series');u.search=new URLSearchParams({symbol:NDX_PROXY.symbol,exchange:NDX_PROXY.exchange,interval:'1day',outputsize:'60',timezone:'America/New_York',apikey:apiKey}).toString();
     const r=await fetcher(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)return [];
-    const data=await r.json();return Array.isArray(data?.values)?data.values.map(v=>({date:String(v.datetime).slice(0,10),close:Number(v.close)})).filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&v.close>0).sort((a,b)=>a.date.localeCompare(b.date)):[];}
+    const data=await r.json();return Array.isArray(data?.values)?data.values.map(v=>({date:String(v.datetime).slice(0,10),close:Number(v.close)})):[];}
    catch{return [];}
   })();
   return series;
  };
  const read=async sessions=>{
-  const moves=await readMoves(sessions)??{},rows=await load();
-  for(const s of sessions){const i=rows.findIndex(v=>v.date===s);if(i>0){const ch=Math.round((rows[i].close/rows[i-1].close-1)*1000)/10;moves[s]={...(moves[s]??{}),ndx:{changePercent:Object.is(ch,-0)?0:ch}};}}
+  const moves=await readMoves(sessions)??{},changes=closeChanges(await load(),sessions);
+  for(const s of sessions){
+   const tp=moves[s]?.nas100?.changePercent,check=saneNdx(changes[s],tp);
+   if(check.value!==null)moves[s]={...(moves[s]??{}),ndx:{changePercent:check.value}};
+   else if(check.reason!=='missing')log(JSON.stringify({event:'RIZEL_SHOCK_NDX_DISAGREES',session:s,ndx:changes[s],tp,reason:check.reason,level:'warning'}));
+  }
   return moves;
  };
  read.stats=readMoves.stats;read.end=readMoves.end;
@@ -280,7 +360,7 @@ export function redoMailText({mode,day,candidates,planned,wraps=[]}){
   const c=candidates.find(x=>x.id===p.id);if(!c)return;const when=storyTime(c.publishedAt,'ja');
   const mark=p.swappedIn?`【入れ替え】1回目のあとに出た大きなニュースです${p.swappedIn.replaced?`（「${candidates.find(x=>x.id===p.swappedIn.replaced)?.ja.title??'1回目の候補'}」と入れ替え）`:''}`:p.owner?'【オーナーの修正を反映】':'';
   lines.push(`${i+1}. ${c.ja.title}`,...(mark?[mark]:[]),...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'').replace(/\n/g,'\n  ')}`);
-  const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');if(typeof p.ndxClose==='number')lines.push(`  ナスダック100　終値 ${p.ndxClose>0?'+':p.ndxClose<0?'−':''}${Math.abs(p.ndxClose).toFixed(1)}%（★の基準）`);for(const l of n)lines.push(`  ${l.text}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
+  const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');if(typeof p.ndxClose==='number')lines.push(`  ナスダック100　終値 ${p.ndxClose>0?'+':p.ndxClose<0?'−':''}${Math.abs(p.ndxClose).toFixed(1)}%（★の基準、QQQで計測）`);for(const l of n)lines.push(`  ${l.text}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
   lines.push(`出典: ${c.source.publisher?c.source.publisher+' ':''}${c.url}`,`このニュースを直す: ${OWNER_PAGE_URL}?edit=${c.id}`,'');
  });
  const rest=candidates.filter(c=>!c.withheld&&!planned.some(p=>p.id===c.id)).slice(0,8);

@@ -352,12 +352,12 @@ test('backtest 5: ★4 / ★5 on the NASDAQ-100\'s own close when known (Nov 20:
  assert.equal(indexRowStars(m,{ndxClose:null}),4);
  const {withNdxClose}=await import('../services/resolute-api/shock-redo.mjs');
  const urls=[];const fetcher=async u=>{urls.push(String(u));return Response.json({values:[{datetime:'2026-11-20',close:'94.4'},{datetime:'2026-11-19',close:'100'}]});};
- const read=withNdxClose(async()=>({'2026-11-20':{nas100:{changePercent:-4.6}}}),{apiKey:'k',fetcher});
+ const read=withNdxClose(async()=>({'2026-11-20':{nas100:{changePercent:-4.6}}}),{apiKey:'k',fetcher,log:()=>{}});
  const got=await read(['2026-11-20']);assert.equal(got['2026-11-20'].ndx.changePercent,-5.6);assert.equal(got['2026-11-20'].nas100.changePercent,-4.6);
- await read(['2026-11-20']);assert.equal(urls.length,1,'one read per run');assert.match(urls[0],/symbol=NDX/);
+ await read(['2026-11-20']);assert.equal(urls.length,1,'one read per run');assert.match(urls[0],/symbol=QQQ/);assert.match(urls[0],/interval=1day/);
  const none=withNdxClose(async()=>({x:{}}),{apiKey:'k',fetcher:async()=>{throw Error('down');}});assert.deepEqual(await none(['x']),{x:{}},'fails soft');
  const text=redoMailText({mode:'final',day:'2026-11-21',candidates:[cand(1,5,{market:m})],planned:[{id:sid(1),stars:5,rizel:{ja:'x'},ndxClose:-5.6}]});
- assert.ok(text.includes('ナスダック100　終値 −5.6%（★の基準）'));
+ assert.ok(text.includes('ナスダック100　終値 −5.6%（★の基準、QQQで計測）'));
 });
 test('backtest 6: a story is scored only on the session it reports (Nov 26: after-close stories about the previous fall)',()=>{
  // The Nov 25 edition of session Nov 24 (Nov 26 was Thanksgiving): the window starts Nov 24 08:20 JST.
@@ -389,4 +389,66 @@ test('backtest days: a date list or a count of the last closed sessions; empty, 
  const short=checkBacktestFeed(feedOf([row('Stocks rise','2026-11-30T15:00:00.000Z')]),['2026-11-18']);
  assert.deepEqual([short.items,short.reachesFirstDay],[1,false]);
  assert.equal(checkBacktestFeed(feedOf([row('Stocks rise','2026-11-16T15:00:00.000Z')]),['2026-11-18']).reachesFirstDay,true);
+});
+
+// ---- Rerun findings (Dec 2, e4be0551). ----
+import {closeChanges,saneNdx,previousSession,NDX_PROXY,NDX_MAX_GAP} from '../services/resolute-api/shock-redo.mjs';
+import {isForeignMarketStory,normalizeJaNames} from '../lib/resolute/shock-redo.ts';
+// Yahoo ^NDX daily closes (the owner's reference values): the alignment must give exactly these session moves.
+const NDX_BARS=[['2026-11-13',27943.74],['2026-11-16',27197.15],['2026-11-17',27001.78],['2026-11-18',27116.26],['2026-11-19',26517.05],['2026-11-20',25028.98],['2026-11-23',26746.1],['2026-11-24',26214.17],['2026-11-25',26046.9],['2026-11-27',26726.39],['2026-11-30',27065.43],['2026-12-01',27523.77]];
+const YAHOO={'2026-11-17':-0.7,'2026-11-18':0.4,'2026-11-19':-2.2,'2026-11-20':-5.6,'2026-11-23':6.9,'2026-11-24':-2.0,'2026-11-25':-0.6,'2026-11-27':2.6,'2026-11-30':1.3,'2026-12-01':1.7};
+test('rerun: the NASDAQ-100 close is each session against the previous regular session (Yahoo ^NDX values), in any bar order',()=>{
+ const sessions=Object.keys(YAHOO),rows=NDX_BARS.map(([date,close])=>({date,close}));
+ assert.deepEqual(closeChanges(rows,sessions),YAHOO);
+ assert.deepEqual(closeChanges([...rows].reverse(),sessions),YAHOO,'newest-first bars give the same');
+ assert.equal(previousSession('2026-11-27'),'2026-11-25','Thanksgiving skipped');assert.equal(previousSession('2026-11-23'),'2026-11-20','weekend skipped');
+ assert.deepEqual(closeChanges(rows.filter(r=>r.date!=='2026-11-19'),['2026-11-20']),{},'a missing previous bar gives nothing, never the bar before it');
+ assert.deepEqual(NDX_PROXY,{symbol:'QQQ',exchange:'NASDAQ'});
+});
+test('rerun: the NDX close is checked against TP大型株100 (sign or more than 2 points apart → TP, logged)',async()=>{
+ assert.equal(NDX_MAX_GAP,2);
+ assert.deepEqual(saneNdx(-5.6,-4.6),{value:-5.6,reason:null});
+ assert.deepEqual(saneNdx(-5.3,0.2),{value:null,reason:'gap'},'Nov 25 in the rerun: −5.3 against TP +0.2');
+ assert.deepEqual(saneNdx(1.6,-1.9),{value:null,reason:'sign'},'Nov 19 in the rerun');
+ assert.deepEqual(saneNdx(0.2,-0.1),{value:0.2,reason:null},'tiny moves of either sign agree');
+ assert.deepEqual(saneNdx(null,-1),{value:null,reason:'missing'});
+ const {withNdxClose}=await import('../services/resolute-api/shock-redo.mjs');
+ const logs=[];const fetcher=async()=>Response.json({values:[{datetime:'2026-11-25',close:'94.7'},{datetime:'2026-11-24',close:'100'}]});
+ const read=withNdxClose(async()=>({'2026-11-25':{nas100:{changePercent:0.2}}}),{apiKey:'k',fetcher,log:l=>logs.push(l)});
+ const got=await read(['2026-11-25']);assert.equal(got['2026-11-25'].ndx,undefined,'TP is the basis');assert.ok(logs[0].includes('RIZEL_SHOCK_NDX_DISAGREES'));
+});
+test('rerun: other countries\' markets are never U.S. picks; one Japanese form for Jensen Huang',async()=>{
+ for(const t of ['Asian stocks slide as chip selloff spreads','Asia markets fall after Nvidia slump','Nikkei drops 3%','European shares rise','アジア株が下落'])assert.ok(isForeignMarketStory(t),t);
+ for(const t of ['Nvidia slump drags Nasdaq lower','Stocks fall on Wall Street','TSMC raises outlook'])assert.ok(!isForeignMarketStory(t),t);
+ for(const [a,b] of [['黄仁勲CEOが発言しました。','ジェンセン・フアンCEOが発言しました。'],['黄氏は否定しました。','ジェンセン・フアンは否定しました。'],['Jensen Huang氏が証言しました。','ジェンセン・フアン氏が証言しました。'],['Huangは議会で答えました。','ジェンセン・フアンは議会で答えました。'],['フアン氏が説明しました。','ジェンセン・フアン氏が説明しました。'],['ジェンスン・フアン氏','ジェンセン・フアン氏'],['ジェンセン・フアン氏が話した。','ジェンセン・フアン氏が話した。']])assert.equal(normalizeJaNames(a),b,a);
+ const f=feedOf([row('Asian stocks slide as chip selloff spreads','2026-12-01T18:30:00.000Z',{lane:'market'})]);
+ const built=await buildRedoPlan({feed:f,extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,summarize:japaneseSummarize,draft});
+ assert.equal(built.diagnostics.skipped.foreign,1);assert.equal(built.planned.length,0);
+});
+test('rerun: a Japanese summary with an English headline gets the headline translated instead of being dropped',async()=>{
+ const f=feedOf([row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
+ const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
+ const summarize=async(c,_p,_n,_f,o)=>{assert.equal(o.japaneseTitle,false,'the headline is fixed afterwards');return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title,source:'CNBC',content:`マーベルは見通しを引き上げました。黄仁勲CEOも需要に触れました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});};
+ const translated=[];const translate=async({titles})=>{translated.push(...titles);return ['マーベルが見通しを引き上げ'];};
+ const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate,draft:async()=>({ja:'マーベルはSOXの4.4%高の中で買われました。データセンター向けが続くかが焦点。',en:'x',by:'ai'})});
+ assert.deepEqual(translated,['Marvell raises outlook as AI data center demand surges']);
+ const c=built.candidates[0];assert.equal(c.ja.title,'マーベルが見通しを引き上げ');assert.ok(!c.withheld);assert.match(c.ja.content,/ジェンセン・フアンCEO/);
+ assert.equal(built.planned.length,1);assert.equal(built.diagnostics.titlesTranslated,1);
+ const none=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate:async()=>[null],draft:async()=>null});
+ assert.equal(none.candidates[0].withheld,'not-japanese','withheld only when the headline cannot be translated');
+});
+test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-wide story reporting the move when nothing was judged causal',async()=>{
+ const now=new Date('2026-11-20T21:00:00Z');
+ const moves={'2026-11-20':{nas100:{previousDate:'2026-11-19',changePercent:-4.6,typicalPercent:0.9,up:5,down:95,total:100},ndx:{changePercent:-5.6},sox:{previousDate:'2026-11-19',changePercent:-10.4,typicalPercent:2,up:1,down:39,total:40},fear:{level:30,previousLevel:20}}};
+ const f=feedOf([row('Nasdaq plunges as AI stocks sell off','2026-11-20T19:30:00.000Z',{lane:'market'}),row('Fed\'s Goolsbee says AI froth is a worry','2026-11-20T15:00:00.000Z',{lane:'market'})]);
+ const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'原因とは言えません',en:'x'}}))});
+ const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'AI株の売りでナスダックが急落':'FRB高官がAIの過熱に懸念',source:'CNBC',content:`AI関連株が売られ、指数が大きく下げました。\n${Q}`,date:'2026年11月21日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 20, 2026'}});
+ const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'ナスダック100は5.6%安で引けました。AIへの資金の偏りが一気に逆回転しています。',en:'x',by:'ai'})});
+ assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
+ assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');assert.equal(built.diagnostics.bigDayFallback,'planned');
+ assert.match(CAUSE_INSTRUCTIONS,/large index move/);
+ const {BIG_DAY_STARS}=await import('../services/resolute-api/shock-redo.mjs');assert.equal(BIG_DAY_STARS,3);
+ // A quiet day (★2 at most) with nothing causal has no pick.
+ const quiet={'2026-11-20':{...moves['2026-11-20'],nas100:{...moves['2026-11-20'].nas100,changePercent:-0.4},ndx:{changePercent:-0.5},sox:{...moves['2026-11-20'].sox,changePercent:-0.6}}};
+ assert.equal((await buildRedoPlan({feed:f,now,moves:quiet,judge:noCause,summarize,draft:async()=>null})).planned.length,0);
 });
