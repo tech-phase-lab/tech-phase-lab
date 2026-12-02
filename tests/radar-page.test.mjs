@@ -11,7 +11,7 @@ test("the page carries the owner's wording", () => {
     "各銘柄の稼ぐ力・守る力の数字と", "体力ランキング、前の決算からの動きが見られます", "🔒 PRO",
     "白抜き＝売上の比較なし", "点線＝前の決算から", "前の決算から", "フリーキャッシュフロー率", "稼ぐ力は営業キャッシュフローの売上に対する割合です。", "並び順:稼ぐ力と守る力の点数の平均。グラフの右上ほど上位です", "前受け金除く", "前受け金(顧客からの前払い)が大きい会社は、営業キャッシュフローが膨らんで見えます。", "1年間に受け取った前受け金が1年分の売上を超える会社は、その分を除いた営業キャッシュフローで稼ぐ力を計算し", "売上がまだないため順位なし",
     "体力ランキング", "最新の決算", "データが足りない銘柄 ・", "稼ぐ力", "守る力",
-    "数字は米SECの開示資料から計算しています。点はジャンルの中の順位で置いています。", "数字は点を押すと見られます。", "売買をすすめるものではありません。"]) assert.ok(screen.includes(text), text);
+    "数字は米SECの開示資料から計算しています。点はジャンルの中の順位で置いています。", "数字は点を押すと見られます。"]) assert.ok(screen.includes(text), text);
   for (const text of ["範囲を超える値はグラフの端に表示します。", "Values outside the chart range appear at the edge."]) assert.ok(!screen.includes(text), text);
   for (const text of ["盤石", "借入で攻める", "守りで耐える", "余力が小さい"]) assert.ok(read("../lib/research/radar.ts").includes(text), text);
   for (const tab of ["AIクラウド", "半導体", "メモリ", "通信", "光・フォトニクス", "ソフトウェア", "電力・設備", "サイバーセキュリティ"]) assert.ok(read("../lib/research/radar.ts").includes(tab), tab);
@@ -40,7 +40,7 @@ test("the notes and the disclaimer open from the 「i」 beside the heading, for
   assert.match(screen, /className=\{styles\.info\} aria-expanded=\{about\}/);
   assert.match(screen, /useState\(false\);\n  const requested/);
   const about = screen.slice(screen.indexOf("{about && "), screen.indexOf("</div>}", screen.indexOf("{about && ")));
-  for (const text of ["数字は米SECの開示資料から計算しています。", "売買をすすめるものではありません。", "前受け金(顧客からの前払い)が大きい会社は", "稼ぐ力は営業キャッシュフローの売上に対する割合です。"]) assert.ok(about.includes(text), text);
+  for (const text of ["数字は米SECの開示資料から計算しています。", "前受け金(顧客からの前払い)が大きい会社は", "稼ぐ力は営業キャッシュフローの売上に対する割合です。"]) assert.ok(about.includes(text), text);
 });
 
 test("PRO ranking: 「前受け金除く」 sits under 「稼ぐ力」 and the number column has a fixed width (owner, Nov 25: IREN overflowed)", () => {

@@ -332,7 +332,7 @@ test("desk sample: 週刊PRO shows one sample issue (2035/03/08) built by the re
     try {
       await ui.click(tabNamed(ui, lang === "ja" ? "週刊PRO" : "Weekly"));
       assert.ok(ui.q(".issue"), "the real issue layout");
-      assert.match(ui.q(".issueTag").textContent, lang === "ja" ? /^サンプル号 · 03\/08$/ : /^Sample issue · 03\/08$/);
+      assert.match(ui.q(".issueTag").textContent, /^03\/08$/);
       assert.match(ui.q(".hitokoto small").textContent, /03\/08/);
       assert.ok(ui.all(".takeaways li").length === 3, `${lang}: three takeaways`);
       assert.ok(ui.all(".part h3").length >= 4, `${lang}: numbered parts`);

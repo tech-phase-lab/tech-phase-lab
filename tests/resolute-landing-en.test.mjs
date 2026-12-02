@@ -42,7 +42,7 @@ test("the English landing copy is the owner's wording, unchanged", () => {
     "Can I buy without an account?", "Yes. You don’t need an account to purchase. After payment, we’ll email you a link to create an account or sign in and activate your access.",
     "Can I get a refund?", "As a digital product, RESOLUTE can't be refunded after purchase. Please review the details before you buy. We do refund double charges, or if a fault on our side stops it from working.",
     "How can I pay?", "PayPal (credit card or bank account).",
-    "Legal Notice", "Terms of Service", "Privacy Policy", "<Disclaimer en />", "Screens shown are for illustrative purposes only.",
+    "Legal Notice", "Terms of Service", "Privacy Policy", "<Disclaimer en />",
     "THE PERSONAL EDITION", "Rules that hold when markets shake", "Built from your answers, a book to return to", "A promise to myself", "MY RULES",
     "My investing approach", "When the news makes you want to act", "Don’t put your livelihood at the mercy of the market", "The page to open on a down day", "When in doubt, come back to this book",
     "Steady builder", "Time horizon", "10+ years", "Goal", "Steady growth", "You’re good at following a routine. Decide in advance whether to keep investing when prices fall, so you have a plan to follow.",

@@ -84,8 +84,10 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 24 (one tick, one press): no final button after PayPal any more — coming back completes the payment with the
   // consent ticked on the buy button. Where this screen still sends a buyer on (creating an order, or an order not yet
-  // approved), the auto-renewal and refund lines sit above the consent line, which sits right above the button.
-  assert.match(live, /<CheckoutLines lines=\{resoluteBuyLines\(en\)\} \/>\n    <ConsentCheck en=\{en\} consent=\{consent\} \/>\n    <a className=\{styles\.button\} href=\{approval\}/);
+  // approved), the consent line sits right above the button. Owner, Dec 2: no auto-renewal or refund line on this screen (they are
+  // in the terms the buyer agrees to with the tick).
+  assert.match(live, /<ConsentCheck en=\{en\} consent=\{consent\} \/>\n    <a className=\{styles\.button\} href=\{approval\}/);
+  assert.ok(!live.includes("resoluteBuyLines") && !live.includes("CheckoutLines"));
   assert.ok(!live.includes("<AgreeButton"));
   assert.ok(!live.includes("支払いを確定する") && !live.includes("Complete payment"));
   // The other buttons keep their words; the footer links the full terms and the commerce notice.
@@ -109,11 +111,12 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // Owner, Nov 24: RESOLUTE launches with automatic renewal; every page says the stop deadline (lawyer, Nov 24).
   assert.ok(lp.includes("1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。"));
   assert.ok(lpEn.includes("Alerts renew automatically after one year; we’ll email you 30 days before. You can stop automatic renewal on your account page until the day before the renewal date."));
-  assert.ok(lp.includes(`<details><summary>支払い方法は?</summary><p>${PM}です。</p></details>`));
+  assert.ok(lp.includes(`<details><summary>支払い方法は？</summary><p>${PM}です。</p></details>`));
   assert.ok(lpEn.includes(`<details><summary>How can I pay?</summary><p>${PE}.</p></details>`));
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
-  assert.ok(live.includes(`[en?"Payment":"お支払い",en?"${PE}":"${PM}"]`));
+  // Owner, Dec 2: 「PayPal」 on the first line, the card / bank words smaller under it (no break mid-phrase at 390px).
+  assert.ok(live.includes(`<dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd>`));
   assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
   assert.ok(termsJa.includes(`3. 支払方法は、${PM}です。`) && termsJa.includes(`PROプランの料金は、${PM}で支払います。`));
   assert.ok(termsEn.includes(`3. You can pay with ${PE}.`));
@@ -140,7 +143,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
 });
 
 test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供を続ける限り使えます」) and the refund exception, JA and EN", () => {
-  assert.ok(lp.includes("<details><summary>買い切りですか?</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。"));
+  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。"));
   assert.ok(lp.includes("更新料金は5,980円、Tech Phase PRO会員は3,980円です。1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));
@@ -216,11 +219,11 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   assert.deepEqual(rows(commerceJa, "販売事業者"), Array(2).fill("| 販売事業者 | リゼル |"));
   assert.deepEqual(rows(commerceJa, "事業者の氏名"), Array(2).fill("| 事業者の氏名 | ご請求があればメールでお知らせします |"));
   assert.deepEqual(rows(commerceJa, "所在地"), Array(2).fill("| 所在地 | 〒160-0022 東京都新宿区新宿2丁目8番15号 パークフロント新宿 202号室 |"));
-  assert.deepEqual(rows(commerceJa, "電話番号"), Array(2).fill("| 電話番号 | ご請求があればメールでお知らせします |"));
+  assert.deepEqual(rows(commerceJa, "電話番号"), Array(2).fill("| 電話番号 | 050-3143-5575 |"));
   assert.deepEqual(rows(commerceEn, "Seller"), Array(2).fill("| Seller | RIZEL |"));
   assert.deepEqual(rows(commerceEn, "Seller's name"), Array(2).fill("| Seller's name | Provided by email on request |"));
   assert.deepEqual(rows(commerceEn, "Address"), Array(2).fill("| Address | Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan |"));
-  assert.deepEqual(rows(commerceEn, "Phone"), Array(2).fill("| Phone | Provided by email on request |"));
+  assert.deepEqual(rows(commerceEn, "Phone"), Array(2).fill("| Phone | +81-50-3143-5575 |"));
   for (const text of [commerceJa, commerceEn]) for (const label of ["販売事業者", "Seller"]) {
     const at = text.split("\n").findIndex(line => line.startsWith(`| ${label} |`));
     if (at >= 0) assert.match(text.split("\n")[at + 1], /^\| (事業者の氏名|Seller's name) \|/);

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
-import { CheckoutLines, resoluteBuyLines } from "../../legal/agree-button";
 import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
@@ -100,6 +99,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  const approval=liveApprovalUrl(order?.approvalUrl);
  const completingNow=Boolean(order && order.state==="created" && order.approved===true && !error && salesEnabled && !cancelled);
  const bar=<PurchaseBar language={language} onLanguage={switchLanguage}/>;
+ const wayOut=Boolean(error || cancelled || !salesEnabled || id);
  // Guest receipt (owner, Nov 25): sign in on the left, or create an account on the right. The account form shows in one of
  // the two at a time (Clerk keeps one form per page); the other offers the way to switch, with the same addresses as before.
  const receiveTarget=id ? checkoutUrl(language,id,false,true) : "";
@@ -113,7 +113,8 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     <div className={styles.pair}>
      <div className={styles.panel}>
       <h3>{en?"Sign in to activate":"ログインして受け取る"}</h3>
-      <p className={styles.small}>{en?"Sign in or create an account to use RESOLUTE. Your included year starts on the payment date.":"ログインまたはアカウント作成後に、この購入を紐づけます。1年間の対象期間は決済日から始まります。"}</p>
+      {/* The owner's pack wording (resolute-pc-purchase-1125, 01の3), word for word (owner, Dec 2). */}
+      <p className={styles.small}>{en?"Your RESOLUTE purchase will be linked to your account. Your included year starts on the payment date.":"購入したRESOLUTEをアカウントに紐づけます。1年間の対象期間は決済日から始まります。"}</p>
       {signedIn && accountLabel && <p className={styles.field}>{accountLabel}</p>}
       {signedIn?<button className={styles.pay} disabled={busy} onClick={()=>void act("claim")}>{en?"Connect to this account":"このアカウントで受け取る"}</button>
        :signingUp?<a className={styles.ghost} href={receiveTarget}>{en?"Sign in to activate":"ログインして受け取る"}</a>:id ? signIn?.(id) : null}
@@ -153,7 +154,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {error && <p role="alert" className={styles.reason}>{errors[error]?.[en?1:0] ?? (en?"We couldn’t confirm the result. If you started a payment, refresh its status before creating another order.":"結果を確認できませんでした。支払い操作の後は、新しい注文を作る前に支払い状況を再確認してください。")}</p>}
   {!id && <>
    {kind==="initial" && <LaunchPrice en={en} />}
-   {salesEnabled && <PaymentRows en={en} initial={kind==="initial"} />}
+   {salesEnabled && <PaymentRows en={en} />}
    {salesEnabled && <ConsentCheck en={en} consent={consent} />}
    <button className={styles.pay} disabled={busy || !salesEnabled} onClick={()=>void act("create")}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    {salesEnabled && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
@@ -171,7 +172,6 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     (en?"Payment hasn’t been confirmed yet.":"支払い完了はまだ確認されていません。")}</p>
    {!held && !uncertain && order.state==="created" && order.approved!==true && salesEnabled && approval && <div className={styles.actions}>
     <p className={styles.small}>{en?"Pay in PayPal; coming back here completes your purchase.":"PayPalでお支払いいただくと、この画面に戻って購入が完了します。"}</p>
-    <CheckoutLines lines={resoluteBuyLines(en)} />
     <ConsentCheck en={en} consent={consent} />
     <a className={styles.button} href={approval} rel="noreferrer" onClick={event=>{event.preventDefault();toPaypal(approval);}}>{en?"Continue to PayPal":"PayPalへ進む"}</a>
     <ConsentError en={en} consent={consent} />
@@ -181,7 +181,9 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {busy && !completingNow && <p role="status" className={styles.small}>{en?"Checking…":"確認しています…"}</p>}
   </section>
   </div>
-  <footer className={styles.foot}>{!uncertain && (!attempt.current || order) && order?.state!=="capturing" && <a href={checkoutUrl(language)}>{en?"Start a new order":"新しい注文へ"}</a>}<a href={`/resolute?lang=${language}`}>{en?"Back to RESOLUTE":"RESOLUTEへ戻る"}</a><LegalLink doc="terms" en={en} target="_blank" rel="noopener">{en?"Terms of Service":"利用規約"}</LegalLink><LegalLink doc="commerce" en={en} target="_blank" rel="noopener">{en?"Legal Notice":"特定商取引法"}</LegalLink></footer>
+  {/* 「新しい注文へ」「RESOLUTEへ戻る」 only where the buyer needs a way out (owner, Dec 2): an error, a cancelled return from PayPal,
+      sales closed, or an existing order (pending, on hold). The normal purchase screen shows only the legal links. */}
+  <footer className={styles.foot}>{wayOut && <>{!uncertain && (!attempt.current || order) && order?.state!=="capturing" && <a href={checkoutUrl(language)}>{en?"Start a new order":"新しい注文へ"}</a>}<a href={`/resolute?lang=${language}`}>{en?"Back to RESOLUTE":"RESOLUTEへ戻る"}</a></>}<LegalLink doc="terms" en={en} target="_blank" rel="noopener">{en?"Terms of Service":"利用規約"}</LegalLink><LegalLink doc="commerce" en={en} target="_blank" rel="noopener">{en?"Legal Notice":"特定商取引法"}</LegalLink></footer>
   </div>
  </main>;
 }
@@ -199,16 +201,11 @@ function LaunchPrice({en}:{en:boolean}) {
   <p className={styles.priceLine}>{price.launch && <del>{en?"$69":"¥9,800"}</del>}<b>{en?(price.launch?"$59":"$69"):(price.launch?"¥7,980":"¥9,800")}</b>{!en && <small>税込</small>}</p>
  </div>;
 }
-/** The lawyer-reviewed lines (Nov 24), word for word, arranged as rows (owner, Nov 25): the auto-renewal line's two sentences
- * under 「自動更新」 and 「止め方」, the payment method, then the refund line. A renewal shows the payment method only (as before,
- * the renewal screen has no auto-renewal or refund line). */
-function PaymentRows({en,initial}:{en:boolean;initial:boolean}) {
- const [renew,refund]=resoluteBuyLines(en),parts=renew.split(/(?<=。)|(?<=\.) /);
- const rows:[string,string][]=[];
- if(initial) rows.push(...(parts.length===2?[[en?"Auto-renewal":"自動更新",parts[0]],[en?"How to stop":"止め方",parts[1]]] as [string,string][]:[[en?"Auto-renewal":"自動更新",renew] as [string,string]]));
- rows.push([en?"Payment":"お支払い",en?"PayPal (credit card or bank account)":"PayPal（クレジットカード・銀行口座払い）"]);
- return <>
-  <dl className={styles.rows} data-buy-lines="">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  {initial && <p className={styles.refund}>{refund}</p>}
- </>;
+/** Under the price: the payment method only (owner, Dec 2: no 「自動更新」/「止め方」 rows and no refund line here; they are in
+ * the terms the buyer agrees to with the tick). 「PayPal」 on the first line and the card / bank line smaller under it, so the row
+ * never breaks mid-phrase at 390px. */
+function PaymentRows({en}:{en:boolean}) {
+ return <dl className={styles.rows} data-buy-lines="">
+  <div><dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd></div>
+ </dl>;
 }

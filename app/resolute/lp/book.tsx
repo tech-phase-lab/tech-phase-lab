@@ -41,7 +41,7 @@ function Page({ n, locale }: { n: number; locale: Locale }) {
  return <PageEn n={n} locale={locale} />;
 }
 
-/** The personal edition: closed → cover opens to a spread → pages turn one by one → closes, on a loop.
+/** The personal edition: closed → cover opens to a spread → pages turn one by one up to page 05 → closes, on a loop.
  * It starts from the cover when it scrolls into view, and stays on the cover when motion is reduced. */
 export default function Book({ locale = "ja" }: { locale?: Locale }) {
  const ref = useRef<HTMLDivElement>(null);
@@ -72,8 +72,8 @@ export default function Book({ locale = "ja" }: { locale?: Locale }) {
    </div>
    <div className={`${s.leaf} ${s.leaf1}`}><div className={`${s.face} ${s.front}`}><Page locale={locale} n={0} /></div><div className={`${s.face} ${s.back}`}><Page locale={locale} n={1} /></div></div>
    <div className={`${s.leaf} ${s.leaf2}`}><div className={`${s.face} ${s.front}`}><Page locale={locale} n={2} /></div><div className={`${s.face} ${s.back}`}><Page locale={locale} n={3} /></div></div>
-   <div className={`${s.leaf} ${s.leaf3}`}><div className={`${s.face} ${s.front}`}><Page locale={locale} n={4} /></div><div className={`${s.face} ${s.back}`}><Page locale={locale} n={-1} /></div></div>
-   <div className={`${s.leaf} ${s.leafBase}`}><div className={`${s.face} ${s.front}`}><Page locale={locale} n={-1} /></div></div>
+   {/* Page 05 is the last page: it does not turn, so no blank spread follows it (owner, Dec 2). */}
+   <div className={`${s.leaf} ${s.leaf3}`}><div className={`${s.face} ${s.front}`}><Page locale={locale} n={4} /></div></div>
   </div>
  </div>;
 }

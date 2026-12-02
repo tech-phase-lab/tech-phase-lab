@@ -87,7 +87,7 @@ export default function CompanyDashboard({ profile, companies }: { profile: Comp
 
       <section id="checkpoints" className={styles.section}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>03 / WHAT TO WATCH</p><h2>{t("次の発表で、確認すること", "Questions for the next release")}</h2></div></div>
-        <p className={styles.sectionNote}>{t("収録資料をもとにした確認項目です。将来の悪化や達成を断定するものではありません。", "Research checkpoints based on the included documents, not predictions of deterioration or achievement.")}</p>
+        <p className={styles.sectionNote}>{t("収録資料をもとにした確認項目です。", "Research checkpoints based on the included documents.")}</p>
         <div className={styles.checkpoints}>{profile.checkpoints.map((item) => <article key={item.id} className={styles.checkpoint}>
           <span className={`${styles.status} ${item.status === "risk" ? styles.caution : ""}`}>{item.status === "risk" ? t("注意して追う", "Watch closely") : item.status === "pending" ? t("結果を追う", "Follow the outcome") : t("変化を確認", "Change observed")}</span>
           <h3>{item.title[lang]}</h3><p>{item.observation[lang]}</p><div className={styles.next}><span>{t("次の確認", "NEXT CHECK")}</span><p>{item.watch[lang]}</p></div><EvidenceLinks ids={item.sourceIds} sources={profile.sources} lang={lang} />

@@ -85,7 +85,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <p className={s.groupNo}>01 <b>決める</b></p>
      <div className={s.sample} aria-hidden="true">
       <p className={s.q}>Q 7 / 30</p>
-      <p className={s.qText}>持っている株が1か月で20%下がりました。あなたはどうしますか?</p>
+      <p className={s.qText}>持っている株が1か月で20%下がりました。あなたはどうしますか？</p>
       <ul className={s.choices}><li>何もしない</li><li className={s.picked}>決めていた分だけ買い増す</li><li>一部を売って様子を見る</li></ul>
      </div>
      <div className={s.featureGrid}>
@@ -98,7 +98,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <div className={s.group}>
      <p className={s.groupNo}>02 <b>持ち歩く</b></p>
      <div className={s.wallRow}>
-      <div className={s.lock} aria-hidden="true"><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><dl><dt>許容できる下落</dt><dd>−30%</dd><dt>1銘柄の上限</dt><dd>資産の10%</dd></dl><p className={s.lockRule}>−10%までは何もしない</p></div>
+      <div className={s.lock} aria-hidden="true"><div className={s.lockScreen}><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><div className={s.lockWidget}><dl><dt>許容できる下落</dt><dd>−30%</dd><dt>1銘柄の上限</dt><dd>資産の10%</dd></dl><p className={s.lockRule}>−10%までは何もしない</p></div></div></div>
       <div className={s.wallNote}><p>ロック画面を開くたびに自分のルールが目に入ります。</p><small>タイプ3種 ・ 大きさ ・ 背景色<br />自分の写真も使えます</small></div>
      </div>
      <div className={s.featureGrid}>
@@ -170,16 +170,16 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <p className={s.eyebrow}>FAQ</p>
     <h2 className={s.h2}>よくある質問</h2>
     <div className={s.faq}>
-     <details><summary>投資を始めたばかりでも使えますか?</summary><p>使えます。診断はボタンを押していくだけの30問です。難しい言葉を知らなくても、最後まで進めるように作りました。</p></details>
-     <details><summary>特定の銘柄や売買のタイミングを教えてくれますか?</summary><p>いいえ。RESOLUTEは売買をすすめるものではありません。あなたが自分で決めたルールを形にして、相場が動いた日にそこへ戻るための道具です。</p></details>
-     <details><summary>買い切りですか?</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>
-     <details><summary>2年目の更新はいくらですか?</summary><p>5,980円です。更新日にTech Phase PROの会員なら3,980円です。購入時に保存したPayPalで、更新日に自動でお支払いいただきます。</p></details>
-     <details><summary>自動更新を止めるには?</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>
-     <details><summary>Tech Phase PROに入っていなくても使えますか?</summary><p>使えます。FREE会員の方でも、RESOLUTEを購入すればすべての機能を使えます。</p></details>
-     <details><summary>支払い方法は?</summary><p>PayPal（クレジットカード・銀行口座払い）です。</p></details>
-     <details><summary>銀行口座から払えますか?</summary><p>はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。</p></details>
-     <details><summary>ログインしなくても買えますか?</summary><p>買えます。購入のあとにメールで案内が届くので、そこから受け取りの手続きをしてください。</p></details>
-     <details><summary>返金はできますか?</summary><p>デジタル商品のため、購入後の返金はお受けしていません。内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p></details>
+     <details><summary>投資を始めたばかりでも使えますか？</summary><p>使えます。診断はボタンを押していくだけの30問です。難しい言葉を知らなくても、最後まで進めるように作りました。</p></details>
+     <details><summary>売買タイミングや特定の銘柄は教えてくれますか？</summary><p>いいえ。RESOLUTEは売買をすすめるものではありません。あなたが自分で決めたルールを形にして、相場が動いた日にそこへ戻るための道具です。</p></details>
+     <details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>
+     <details><summary>2年目の更新はいくらですか？</summary><p>5,980円です。更新日にTech Phase PROの会員なら3,980円です。購入時に保存したPayPalで、更新日に自動でお支払いいただきます。</p></details>
+     <details><summary>自動更新を止めるには？</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>
+     <details><summary>Tech Phase PROに入っていなくても使えますか？</summary><p>使えます。FREE会員の方でも、RESOLUTEを購入すればすべての機能を使えます。</p></details>
+     <details><summary>支払い方法は？</summary><p>PayPal（クレジットカード・銀行口座払い）です。</p></details>
+     <details><summary>銀行口座から払えますか？</summary><p>はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。</p></details>
+     <details><summary>ログインしなくても買えますか？</summary><p>買えます。購入のあとにメールで案内が届くので、そこから受け取りの手続きをしてください。</p></details>
+     <details><summary>返金はできますか？</summary><p>デジタル商品のため、購入後の返金はお受けしていません。内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p></details>
     </div>
     <Buy price={price} small />
    </section>
@@ -187,7 +187,6 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
    {/* 8 フッター */}
    <footer className={s.foot}>
     <nav><LegalLink doc="commerce" en={false}>特定商取引法</LegalLink><LegalLink doc="terms" en={false}>利用規約</LegalLink><LegalLink doc="privacy" en={false}>プライバシーポリシー</LegalLink></nav>
-    <p>画面はイメージです。</p>
     <Disclaimer />
    </footer>
   </main>

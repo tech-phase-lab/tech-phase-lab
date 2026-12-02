@@ -36,9 +36,9 @@ test("the disclaimer is small and faint everywhere, and the sentence itself is u
   assert.doesNotMatch(component, /margin: "(?:1[6-9]|[2-9]\d)px/);
   // The alert page a notification opens draws the same sentence with its own class: the same small size.
   assert.match(read("../app/resolute/alerts/latest/latest.module.css"), /\.disc \{ margin:12px 0 0; font-size:10px;/);
-  // LP footers end with it.
-  assert.match(read("../app/resolute/lp/landing.tsx"), /<p>画面はイメージです。<\/p>\n    <Disclaimer \/>\n   <\/footer>/);
-  assert.match(read("../app/resolute/lp/landing-en.tsx"), /<p>Screens shown are for illustrative purposes only\.<\/p>\n    <Disclaimer en \/>\n   <\/footer>/);
+  // LP footers end with it, right after the legal links (owner, Dec 2: 「画面はイメージです。」 and its English line were removed).
+  assert.match(read("../app/resolute/lp/landing.tsx"), /<\/nav>\n    <Disclaimer \/>\n   <\/footer>/);
+  assert.match(read("../app/resolute/lp/landing-en.tsx"), /<\/nav>\n    <Disclaimer en \/>\n   <\/footer>/);
 });
 
 // --- 1b. The alerts page waits for its two API answers behind the loader: their membership check and monitor reads run together.
