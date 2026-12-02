@@ -93,11 +93,12 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.match(live, /href=\{termsHref\(en\)\} target="_blank"/); assert.match(live, /href=\{`\/commerce\$\{en/);
 });
 
-test("3: PRO — the final button (account card, resume sheet) carries the same wording and the renewal line; the plan page sells nothing", () => {
+test("3: PRO — the final button (account card, resume sheet) carries the same wording; the account card keeps the renewal line, the sheet shows only the plan box (owner, Dec 2); the plan page sells nothing", () => {
   assert.doesNotMatch(read("../app/research/account/billing/screen.tsx"), /<AgreeButton|<ConsentCheck|<select|<fieldset/);
+  assert.match(read("../app/research/pro-offer-card.tsx"), /<CheckoutLines lines=\{\[ja \? PRO_CHECKOUT_LINE\.ja : PRO_CHECKOUT_LINE\.en\]\}[^>]*\/>/);
+  assert.doesNotMatch(read("../app/research/account/account-sheets.tsx"), /CheckoutLines|PRO_CHECKOUT_LINE/);
   for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) {
     const src = read(file);
-    assert.match(src, /<CheckoutLines lines=\{\[ja \? PRO_CHECKOUT_LINE\.ja : PRO_CHECKOUT_LINE\.en\]\}[^>]*\/>/, file);
     assert.match(src, /<AgreeButton en=\{!ja\}/, file);
   }
   assert.ok(!read("../app/research/account/account-sheets.tsx").includes('t("PayPalへ進む", "Continue to PayPal")'));
