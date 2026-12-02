@@ -11,7 +11,7 @@ import styles from "./notification-page.module.css";
 const monitored = providers.map(p => p.ticker);
 const tracked = earningsOnlyProviders.map(p => p.ticker);
 export type Quiet = QuietHours;
-export type Preferences = { targets: boolean; earnings: boolean; news: boolean; newsTickers: string[]; weeklyNotebook: boolean;
+export type Preferences = { targets: boolean; earnings: boolean; news: boolean; newsTickers: string[];
   /** Economic-indicator results, and which indicators (Nov 4). */ economic: boolean; economicKinds: string[];
   /** A new issue of 週刊 Tech Phase PRO is out. */ weeklyIssue: boolean; /** Your question to Rizel was answered. */ rizelAnswer: boolean;
   /** おやすみモード: hours in their zone (Japan time, or ET when saved from the English site; none means Japan time). */ quiet: Quiet;
@@ -36,7 +36,7 @@ export const indicators: { key: string; ja: string; en: string; whenJa: string; 
 const defaultKinds = indicators.map(k => k.key);
 const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 // Shown (and locked) until the server's own settings have been read.
-const placeholder: Preferences = { targets: true, earnings: true, news: true, newsTickers: monitored, weeklyNotebook: true, economic: true, economicKinds: defaultKinds,
+const placeholder: Preferences = { targets: true, earnings: true, news: true, newsTickers: monitored, economic: true, economicKinds: defaultKinds,
   weeklyIssue: false, rizelAnswer: false, quiet: { on: true, start: 23, end: 7 }, resolute: true, rizelNote: false };
 export type PageViewProps = {
   lang: Language; state: string; label: string; busy: boolean; starting: boolean; usable: boolean; hasSubscription: boolean;
@@ -166,7 +166,6 @@ export default function NotificationPageView(p: PageViewProps) {
       <p className={styles.section}>{t("市場", "MARKET")}</p>
       <ul className={styles.rows}>
         {row(icons.calendar, t("経済指標", "Economic indicators"), t("雇用統計やCPIなど、重要な指標すべて", "Jobs, CPI & other key data"), prefs.economic, v => p.onPrefs({ economic: v }))}
-        {row(icons.notebook, t("銘柄手帳のまとめ", "Stock Notebook recap"), t("日曜の夜に、ウォッチリストの1週間を配信", "Watchlist recap · Sunday AM (ET)"), prefs.weeklyNotebook, v => p.onPrefs({ weeklyNotebook: v }))}
         {row(icons.weekly, t("週刊PRO", "PRO Weekly"), t("毎週、新しい号が公開されたときにお知らせ", "When a new issue is out"), prefs.weeklyIssue, v => p.onPrefs({ weeklyIssue: v }))}
       </ul>
       <p className={styles.section}>{t("リゼル", "RIZEL")}</p>

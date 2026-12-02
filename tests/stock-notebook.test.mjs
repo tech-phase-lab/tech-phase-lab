@@ -63,10 +63,10 @@ test("a result missing from the feed still counts once its calendar time has pas
   assert.equal(notebook.earnings.find(item => item.ticker === "MU").title, "MU決算（速報）"); // the feed row wins
 });
 
-test("FREE sees counts only; PRO and the owner see the lists (source check)", () => {
+test("every reader sees the lists (owner, Dec 2: the notebook is all FREE; source check)", () => {
   const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
-  assert.match(source, /const full = memberPlan === "pro" \|\| ownerAccount \|\| ownerRole;/);
-  assert.match(source, /\{full \? <div className=\{styles\.details\}>/);
+  assert.doesNotMatch(source, /const full =/);
+  assert.match(source, /<div className=\{styles\.details\}>/);
   const screen = readFileSync(new URL("../app/research/notebook/screen.tsx", import.meta.url), "utf8");
   assert.match(screen, /<StockNotebook key=\{.*\} tickers=\{tickers\} lang=\{lang\} weeksBack=\{weeksBack\} \/>/);
   const watchlist = readFileSync(new URL("../app/research/watchlist/watchlist.tsx", import.meta.url), "utf8");

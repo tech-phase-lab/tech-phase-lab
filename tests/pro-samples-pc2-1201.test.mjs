@@ -34,15 +34,15 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
     .map(m => ({ icon: m[1], ja: m[2], en: m[3], descJa: fill(m[5]), descEn: fill(m[7]) }))
     // RESOLUTE (a separate purchase), 価格通知 (only while the monitor delivers it) and the owner's 週刊の下書き are not PRO's list.
     .filter(row => !["anchor", "price", "pencil"].includes(row.icon));
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 7);
   assert.deepEqual(side.PHONE_ALERT_ITEMS, rows);
   assert.equal(side.PHONE_ALERT_ITEMS[1].descJa, "監視22銘柄と追跡28社、計50社を網羅");
   for (const ja of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(side.default, { ja }));
     assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">届けたい通知だけ選べます。<\/p>/
       : /<h2 class="sideTitle">Important moves, straight to your phone<\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
-    assert.equal((html.match(/class="alertItem"/g) ?? []).length, 8);
-    assert.equal((html.match(/<svg /g) ?? []).length, 8, "each row has its line icon");
+    assert.equal((html.match(/class="alertItem"/g) ?? []).length, 7);
+    assert.equal((html.match(/<svg /g) ?? []).length, 7, "each row has its line icon");
   }
   const screen = read("../app/research/pro-experience/screen.tsx");
   assert.match(screen, /<\/div>\n\s*\{feature\.id === VIDEO_FEATURE && <PhoneAlertsSide ja=\{ja\} \/>\}\n\s*<\/figure>/);

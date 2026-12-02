@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import type { Language } from "@/lib/research/data";
 import type { GeneralNewsFeed } from "@/lib/research/general-news";
 import type { CompanyWireItem } from "@/lib/research/company-wire";
@@ -9,7 +8,6 @@ import { calendarEvents } from "@/lib/research/calendar";
 import type { PriceTarget } from "@/lib/research/price-targets";
 import { notebookSources } from "./notebook-data";
 import { buildNotebook, type Notebook, type NotebookNews } from "@/lib/research/stock-notebook";
-import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { displayClock, displayDayKey, formatDisplay } from "@/lib/research/display-time";
 import styles from "./stock-notebook.module.css";
 
@@ -45,15 +43,12 @@ export function notebookEntries(notebook: Notebook, lang: Language): Entry[] {
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-/** 銘柄手帳, the week's entries for the stocks on the chosen list. FREE sees how many; PRO and the owner see what.
+/** 銘柄手帳, the week's entries for the stocks on the chosen list. Every reader sees them all (owner, Dec 2: the notebook is FREE, decided Oct 26); the
+ * ハイテク速報 lines among them are what /api/research/news and /api/research/company-wire send that reader (FREE: 30 minutes behind, the newest five).
  * Prices do not come from here: a price problem never hides the news and earnings below. */
 export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: string[]; lang: Language; weeksBack: number }) {
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
-  const memberPlan = useMemberDisplay();
-  const ownerAccount = useOwnerAccount();
-  const ownerRole = useResearchOwner();
-  const full = memberPlan === "pro" || ownerAccount || ownerRole;
   const [feed, setFeed] = useState<GeneralNewsFeed | null>(null);
   const [wire, setWire] = useState<Record<string, CompanyWireItem[]>>({});
   const [targets, setTargets] = useState<PriceTarget[] | null>(null);
@@ -96,7 +91,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
       <div className={styles.chips} role="group" aria-label={t("種類で絞り込み", "Filter")}>
         {chips.map(chip => <button type="button" key={chip.key} aria-pressed={filter === chip.key} data-chip={chip.key} className={filter === chip.key ? styles.on : ""} onClick={() => setFilter(chip.key)}>{chip.label}<small>{chip.count}</small></button>)}
       </div>
-      {full ? <div className={styles.details}>
+      <div className={styles.details}>
         {days.map(day => <section key={day} className={styles.day}>
           <h3>{dayHeading(shown.find(entry => dayKey(entry.at, lang) === day)!.at, lang)}</h3>
           <ul>{shown.filter(entry => dayKey(entry.at, lang) === day).map(entry => {
@@ -129,7 +124,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
           : filter === "targets" ? t("この週は、登録銘柄の目標株価の変更はありませんでした。", "No price target changes this week.")
           : filter === "news" ? t("この週は、登録銘柄のニュースはありませんでした。", "No news for your stocks this week.")
           : t("この週は、登録銘柄に目立った動きはありませんでした。", "No notable moves for your stocks this week.")}</p>}
-      </div> : <p className={styles.lock}><b>FREE</b>{t("件数のみ表示しています。", "Counts only.")}<br /><Link href="/research#tech-phase-pro">{t("PRO版は、中身まで読めます。", "PRO shows what is behind them.")}</Link></p>}
+      </div>
       <p className={styles.fine}>{t("ニュースは、取得対象の銘柄だけに表示されます。", "News covers the stocks Tech Phase monitors.")}</p>
     </>}
   </section>;

@@ -19,9 +19,6 @@
 .counts strong[data-dir=down] { color:#f0a8b2; }
 .note { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0; padding:9px 12px; border:1px solid #243244; border-radius:10px; background:#0d141d; color:#8697ab; font-size:11.5px; line-height:1.6; }
 .note button { flex:none; padding:4px 10px; border:1px solid #2c5a4a; border-radius:10px; background:rgba(93,224,176,.06); color:#bfeedb; font:inherit; font-size:11.5px; cursor:pointer; }
-.lock { margin:10px 0 0; padding:9px 12px; border:1px solid rgba(217,181,106,.3); border-radius:10px; background:#0d141d; color:#c9b88f; font-size:12px; line-height:1.75; }
-.lock b { margin-right:8px; padding:2px 9px; border-radius:999px; background:#d9b56a; color:#1a1405; font-size:10.5px; letter-spacing:.1em; }
-.lock a { color:#e6cf9a; text-decoration:underline; text-underline-offset:3px; }
 .sample { margin:0 0 10px; padding:7px 12px; border:1px dashed #2c5a4a; border-radius:10px; color:#a9cdd5; font-size:11.5px; }
 .sample b { margin-right:8px; color:#e2f8ff; letter-spacing:.1em; }
 .fine { margin:8px 2px 0; font-size:10.5px; color:#5d6c80; }

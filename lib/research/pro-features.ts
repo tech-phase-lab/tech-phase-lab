@@ -9,8 +9,7 @@ export const PRO_ONLY_FEATURES: { ja: string; descriptionJa: string; en: string;
   { ja: "監視22銘柄", descriptionJa: "リゼルが見ている22銘柄の動き", en: "22 tracked stocks", descriptionEn: "The moves of the 22 stocks Rizel follows" },
   { ja: "銘柄比較", descriptionJa: "気になる銘柄を並べて比べる", en: "Stock comparison", descriptionEn: "Compare stocks side by side" },
   { ja: "ハイテク速報のリアルタイム配信", descriptionJa: "無料より30分早く、全件読めます", en: "Real-time Tech Alerts", descriptionEn: "30 minutes earlier than FREE, and every item" },
-  // Named as on every other screen (owner, Nov 29: 「銘柄手帳」 everywhere, not 「ウォッチリストの振り返り」); FREE keeps only the counts.
-  { ja: "銘柄手帳", descriptionJa: "週末に、登録銘柄の今週の変化をまとめて確認", en: "Stock Notebook", descriptionEn: "This week's changes for your stocks, every weekend" },
+  // 銘柄手帳 is not here: it is a FREE feature (decided Oct 26; owner, Dec 2); only the ハイテク速報 inside it keeps the FREE limit, as on /research/news.
   { ja: "連関マップ（全社）", descriptionJa: "NVDAの無料サンプル以外の企業のマップ", en: "Relationship maps (all companies)", descriptionEn: "Every map except the free NVDA sample" },
   { ja: "米国株の資産管理", descriptionJa: "持ち株の登録・金額を伏せる表示", en: "U.S. stock portfolio", descriptionEn: "Holdings tracking with hidden-amount display" },
   { ja: "PROのスマホ通知", descriptionJa: "決算・監視株ニュース・経済指標など", en: "PRO phone notifications", descriptionEn: "Earnings, watched-stock news, indicators and more" },
