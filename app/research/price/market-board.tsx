@@ -303,11 +303,14 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
         : openLine : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
         const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);
+        // Owner, Dec 2: outside the regular session (or whenever another card shows one) every card keeps the 時間外 slot, so the three stay the same height;
+        // a card with no extended trade yet shows a grey 「時間外 —」 and switches to the number once a trade comes in.
+        const extSlot = !closedDay && (phase !== "regular" || INDEX_ETFS.some(other => shownExtended(indexQuotes?.[other.id]?.extended, indexQuotes?.[other.id]?.asOf)));
         return <button type="button" key={item.id} className={styles.col} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setActive(null); if (lev) setCategory(CATEGORIES[0].id); }} aria-label={`${item.short} ${ja ? item.sub.ja : item.sub.en}`}>
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
           <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : `${tn === "up" ? "▲" : tn === "down" ? "▼" : "–"} ${signedPercent(q.percentChange)}`}</span>
-          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{!closedDay && itemExt && <ExtLine id={item.id} ext={itemExt} label={t("時間外 ", "Ext. ")} />}
+          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={t("時間外 ", "Ext. ")} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none><small>{t("時間外 ", "Ext. ")}</small>—</span>)}
         </button>;
       })}</div>
     </section>
