@@ -48,6 +48,15 @@ INDICATORS = {
     'ppi': r'\bPPI\b|生産者物価',
     'pce': r'\bPCE\b',
 }
+# Dec 2 (owner): ADP's November result never appeared and no 「⚠ 未掲載」 came, because only the four indicators above were watched (ADP's
+# calendar row was dropped here). These indicators are stored by their own readers (event_results.py watches for ADP and ISM;
+# indicator_results.py for the FOMC statement, GDP, retail sales and weekly claims) and reach the site as the payload's eventResults,
+# under an id that starts with the indicator ("adp-2026-11", "claims-2026-11-28"). Only such a stored result counts as published:
+# a post that merely names the indicator (a preview) never does. Their X routes are not polled in a burst.
+RESULT_INDICATORS = ('adp', 'ism', 'fomc', 'gdp', 'retail', 'claims')
+# Their readers poll every few minutes (ADP and ISM: headline feeds every five minutes, two outlets needed), so the alert waits longer.
+ALERT_GRACE = {'adp': timedelta(minutes=15), 'ism': timedelta(minutes=15), 'fomc': timedelta(minutes=5), 'gdp': timedelta(minutes=5),
+               'retail': timedelta(minutes=5), 'claims': timedelta(minutes=5)}
 
 
 def instant(value):
@@ -67,7 +76,9 @@ def load_schedule(path=SCHEDULE_PATH):
         key = (str(path), stat.st_mtime_ns, stat.st_size)
         if key not in _cache:
             _cache.clear()
-            _cache[key] = json.loads(Path(path).read_text())['events']
+            shipped = json.loads(Path(path).read_text())
+            # alertOnly: the indicators that are not timed calendar rows (release-schedule.ts indicatorAlertSchedule).
+            _cache[key] = [*shipped['events'], *(shipped.get('alertOnly') or [])]
         events = _cache[key]
     except (OSError, ValueError, KeyError, TypeError):
         return []
@@ -76,10 +87,10 @@ def load_schedule(path=SCHEDULE_PATH):
         at = instant(event.get('at')) if isinstance(event, dict) else None
         if (at and event.get('kind') in BURST_ROUTES and event.get('phase') in {'release', 'call'}
                 and isinstance(event.get('id'), str) and isinstance(event.get('titleJa'), str)
-                and (event['kind'] != 'economic' or event.get('indicator') in INDICATORS)
+                and (event['kind'] != 'economic' or event.get('indicator') in INDICATORS or event.get('indicator') in RESULT_INDICATORS)
                 and (event['kind'] != 'earnings' or isinstance(event.get('ticker'), str))):
             result.append({**event, 'at': at})
-    return result
+    return sorted(result, key=lambda event: (event['at'], event['id']))
 
 
 # Oct 11: most tracked companies have no timed calendar entry. When a tracked
@@ -116,7 +127,8 @@ def burst_routes(now, events=None):
     """X route ids to poll every BURST_INTERVAL_SECONDS at `now`."""
     routes = set()
     for event in [*(load_schedule() if events is None else events), *detected_events(now)]:
-        if event['phase'] == 'release' and event['at'] - BURST_BEFORE <= now <= event['at'] + BURST_AFTER:
+        if (event['phase'] == 'release' and event['at'] - BURST_BEFORE <= now <= event['at'] + BURST_AFTER
+                and event.get('indicator') not in RESULT_INDICATORS):
             routes.update(BURST_ROUTES[event['kind']])
             # Oct 14/15: the CPI, PPI and jobs report results are also read straight from the BLS release page.
             if event['kind'] == 'economic' and event.get('indicator') in OFFICIAL_ROUTES:
@@ -140,7 +152,11 @@ def window(event):
     if event['phase'] == 'call':
         return event['at'] - CALL_LOOKBACK, event['at']
     # An estimated time (U.S. market close) leaves the company a few more minutes before "not published" is raised.
-    return event['at'] - RELEASE_LOOKBACK, event['at'] + ALERT_AFTER + (APPROXIMATE_EXTRA if event.get('approximate') else timedelta())
+    return event['at'] - RELEASE_LOOKBACK, event['at'] + grace(event) + (APPROXIMATE_EXTRA if event.get('approximate') else timedelta())
+
+
+def grace(event):
+    return ALERT_GRACE.get(event.get('indicator'), ALERT_AFTER) if event.get('kind') == 'economic' else ALERT_AFTER
 
 
 def active(now, events=None):
@@ -158,6 +174,12 @@ def matches(event, payload):
     """[(public time, result text)] of the public items reporting this event's result, earliest first."""
     since = window(event)[0]
     found = []
+    if event['kind'] == 'economic' and event.get('indicator') in RESULT_INDICATORS:
+        for item in payload.get('eventResults') or []:
+            released = instant(item.get('releasedAt')) if isinstance(item, dict) else None
+            if released and released >= since and str(item.get('id', '')).split('-', 1)[0] == event['indicator']:
+                found.append((released, ''))
+        return sorted(found, key=lambda entry: entry[0])
     for item in payload.get('resultBriefs') or []:
         public = instant(item.get('publicAt') or item.get('observedAt'))
         if not public or not instant(item.get('publishedAt')) or instant(item['publishedAt']) < since:
@@ -214,7 +236,7 @@ def delay_text(seconds):
 def notification(event, kind, delay, result=''):
     if kind == 'missing':
         due = ('開始時刻' if event['phase'] == 'call' else '米国市場終了から10分' if event.get('approximate')
-               else '予定時刻から3分')
+               else f"予定時刻から{int(grace(event).total_seconds() // 60)}分")
         return {'title': f"⚠ 未掲載：{event['titleJa']}",
                 'body': f"{due}を過ぎても結果がサイトに出ていません。",
                 'tag': f"release-watch-missing-{event['id']}", 'url': '/research/calendar'}

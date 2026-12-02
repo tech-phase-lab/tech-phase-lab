@@ -52,6 +52,26 @@ class BlsCpiTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 bls_cpi.parse_release(text)
 
+    def test_a_release_that_states_it_has_no_12_month_change_publishes_the_monthly_changes_alone(self):
+        # Dec 2: the October 2026 release (Nov 10) had no 12-month changes (October 2025 was never collected), so the whole release failed
+        # (bls-cpi: invalid-source-response from Nov 10) and the October CPI reached the calendar only by hand, 18 days later.
+        text = """Transmission of material in this release is embargoed until 8:30 a.m. (ET) Tuesday, November 10, 2026
+CONSUMER PRICE INDEX - OCTOBER 2026
+The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.4 percent on a seasonally adjusted basis in October after rising 0.6 percent in September, the U.S. Bureau of Labor Statistics reported today.
+The index for all items less food and energy rose 0.3 percent in October, as it did in September and August.
+October 2026 12-Month Percent Changes BLS did not collect survey data for October 2025 because of a lapse in appropriations. For most CPI series, BLS could not publish October 2025 indexes. As a result, BLS cannot publish 12-month percent changes for October 2026 for indexes where October 2025 data are unavailable.
+"""
+        result = bls_cpi.parse_release(text)
+        self.assertEqual(result["period"], "2026-10")
+        self.assertEqual(result["publishedAt"], "2026-11-10T08:30:00-05:00")
+        self.assertEqual(result["translationJa"], "米国10月CPI：総合 前月比+0.4%／コア 前月比+0.3%（前年比は公表なし）")
+        self.assertTrue(result["title"].startswith("U.S. October CPI: headline +0.4% MoM; core +0.3% MoM"))
+        # Without BLS's own statement, a missing 12-month change still fails closed; so does a statement about another month.
+        for broken in (text.replace("BLS cannot publish 12-month percent changes for October 2026", "BLS publishes"),
+                       text.replace("changes for October 2026", "changes for September 2026")):
+            with self.subTest(broken[-120:]), self.assertRaises(ValueError):
+                bls_cpi.parse_release(broken)
+
     def test_only_the_dated_archive_and_the_live_page_are_recognised(self):
         self.assertTrue(bls_cpi.is_page_url("https://www.bls.gov/news.release/cpi.nr0.htm"))
         for url in ("https://www.bls.gov/news.release/cpi.nr0.htm?x=1", "http://www.bls.gov/news.release/archives/cpi_10142026.htm",
