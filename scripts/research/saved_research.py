@@ -5,6 +5,9 @@ import sqlite3
 from contextlib import contextmanager
 
 LIMIT = 1_000_000
+# The Research Note's pens and stamps (owner, Dec 2); lib/research/annotations.ts and saved-document.ts hold the same lists.
+COLORS = ('yellow', 'mint', 'pink', 'blue', 'red')
+STAMPS = ('curious', 'insight', 'hot', 'caution', 'important')
 
 def size(text):
     return len(text.encode('utf-16-le', errors='surrogatepass')) // 2
@@ -23,7 +26,7 @@ def validate(value):
             raise ValueError('invalid-notebook')
         seen, result = set(), []
         for mark in marks:
-            if not isinstance(mark, dict) or not isinstance(mark.get('id'), str) or size(mark['id']) > 100 or mark['id'] in seen or mark.get('kind') not in ('underline', 'highlight', 'box', 'note') or mark.get('color') not in ('red', 'yellow', 'blue') or not isinstance(mark.get('note'), str) or size(mark['note']) > 1000:
+            if not isinstance(mark, dict) or not isinstance(mark.get('id'), str) or size(mark['id']) > 100 or mark['id'] in seen or mark.get('kind') not in ('underline', 'highlight', 'box', 'note') or mark.get('color') not in COLORS or ('at' in mark and (not isinstance(mark['at'], str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', mark['at']))) or not isinstance(mark.get('note'), str) or size(mark['note']) > 1000:
                 raise ValueError('invalid-mark')
             seen.add(mark['id'])
             parts = mark.get('parts')
@@ -32,8 +35,22 @@ def validate(value):
             for p in parts:
                 if not isinstance(p, dict) or not isinstance(p.get('block'), str) or size(p['block']) >= 500 or type(p.get('start')) is not int or type(p.get('end')) is not int or not 0 <= p['start'] < p['end'] <= 9007199254740991 or not isinstance(p.get('quote'), str) or size(p['quote']) != p['end'] - p['start'] or size(p['quote']) > 10000:
                     raise ValueError('invalid-part')
-            result.append({**{k: mark[k] for k in ('id', 'kind', 'color', 'note')}, 'parts': [{k: p[k] for k in ('block', 'start', 'end', 'quote')} for p in parts]})
+            result.append({**{k: mark[k] for k in ('id', 'kind', 'color', 'note')}, 'parts': [{k: p[k] for k in ('block', 'start', 'end', 'quote')} for p in parts],
+                           **({'at': mark['at']} if mark.get('at') else {})})
         clean['notebooks'][key] = result
+    stamps = value.get('stamps')
+    if stamps is not None:
+        if not isinstance(stamps, dict) or len(stamps) > 2000:
+            raise ValueError('invalid-stamps')
+        kept = {}
+        for article, chosen in stamps.items():
+            if (not isinstance(article, str) or not 1 <= size(article) <= 300 or not isinstance(chosen, list) or len(chosen) > len(STAMPS)
+                    or len(set(map(str, chosen))) != len(chosen) or any(item not in STAMPS for item in chosen)):
+                raise ValueError('invalid-stamps')
+            if chosen:
+                kept[article] = [item for item in STAMPS if item in chosen]
+        if kept:
+            clean['stamps'] = kept
     if len(json.dumps(clean, ensure_ascii=False, separators=(',', ':')).encode()) > LIMIT:
         raise ValueError('document-too-large')
     return clean

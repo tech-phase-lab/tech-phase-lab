@@ -41,6 +41,7 @@ import editorial_posts
 import questions
 import favorite_lists
 import saved_research
+import research_note_selection
 import thread_supervisor
 import note_translation
 import question_translation
@@ -1218,6 +1219,13 @@ class AutomaticMonitor:
                 issuer_syndication.run_once(self.db_path, datetime.now(timezone.utc))
             except Exception:
                 print("issuer-syndication-unavailable", flush=True)
+            if time.monotonic() - getattr(self, "_note_relevance_at", -60) >= 60:
+                # Research Note (owner, Dec 2): one model check a minute at most, for an issuer note no rule decides.
+                self._note_relevance_at = time.monotonic()
+                try:
+                    research_note_selection.run_once(self.db_path)
+                except Exception:
+                    print("research-note-relevance-unavailable", flush=True)
             if not self.stop_event.is_set():
                 wake.wait(5)
 

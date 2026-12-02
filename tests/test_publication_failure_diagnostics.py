@@ -133,6 +133,7 @@ class PublicationFailureDiagnosticsTests(unittest.TestCase):
                 result = stack.enter_context(patch.object(service.market_results, "run_once"))
                 direct = stack.enter_context(patch.object(service.x_market_news, "publish_direct_once"))
                 syndication = stack.enter_context(patch.object(service.issuer_syndication, "run_once"))
+                relevance = stack.enter_context(patch.object(service.research_note_selection, "run_once"))
                 attempt = stack.enter_context(patch.object(
                     failing_module, "run_once", side_effect=[RuntimeError(PRIVATE), "idle"],
                 ))
@@ -148,6 +149,8 @@ class PublicationFailureDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(result.call_count, 2 if method == "run_results" else 0)
                 self.assertEqual(direct.call_count, 2 if method == "run_results" else 0)
                 self.assertEqual(syndication.call_count, 2 if method == "run_official_research" else 0)
+                # The Research Note relevance check runs at most once a minute beside the official notes (owner, Dec 2).
+                self.assertEqual(relevance.call_count, 1 if method == "run_official_research" else 0)
 
     def handler(self, path="/news"):
         handler = service.Handler.__new__(service.Handler)
