@@ -218,14 +218,13 @@ class OwnerPushTests(unittest.TestCase):
             self.assertEqual(delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW), 0)
             self.assertEqual(sent, [])
 
-    def test_dec_2_the_morning_report_counts_by_kind_in_japanese(self):
+    def test_dec_2_what_is_not_pushed_is_only_counted_by_kind(self):
         rows = [("backup", "database", "backup-overdue", None), ("backup", "database", "backup-overdue", None),
                 ("official-source", "SNDK", "http-503", None), ("translation", "pulse", "translation-failure-rate:pulse:61", None)]
-        message = delivery.digest_message(rows)
-        self.assertEqual(message["title"], "📋 朝の点検: 通知しなかった監視メモ 4件")
-        self.assertTrue(message["body"].startswith("監視データのバックアップの遅れ 2件、"))
-        self.assertIn("公式発表の取得（http-503） 1件", message["body"])
-        self.assertIsNone(delivery.digest_message([]))
+        self.assertEqual(delivery.digest_counts(rows), {"backup:backup-overdue": 2, "official-source:http-503": 1,
+                                                        "translation:translation-failure-rate": 1})
+        self.assertEqual(delivery.digest_counts([]), {})
+        self.assertFalse(hasattr(delivery, "digest_message"), "no morning push text exists any more")
 
     def test_the_log_line_carries_only_fixed_codes(self):
         line = json.loads(delivery.log_line({**self.claim(), "errorCode": "monitor-stale"}, "held"))

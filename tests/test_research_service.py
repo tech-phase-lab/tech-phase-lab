@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 import gzip
 import importlib.util
 from pathlib import Path
+import io
 import json
+from contextlib import redirect_stdout
 import os
 import sqlite3
 import sys
@@ -3323,21 +3325,55 @@ class ResearchServiceTests(unittest.TestCase):
             monitor.resolve_operational_incident(db, "backup:database", (at + timedelta(minutes=10)).isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=5)), "delivered")
         self.assertEqual(pushed, [], "no alert and no 「復旧」 for them")
-        # The next morning at 07:40 JST: one report listing them; nothing again that day.
+        # Dec 2, second decision (owner, about the 07:40 push: 「だからなにこれ…いらんだろ」): no morning push at all. The counts are in
+        # /health and in one log line a day.
         morning = datetime(2030, 1, 2, 22, 41, tzinfo=timezone.utc)  # 07:41 JST
         with monitor.connect(self.db_path) as db:
             rows = monitor.unpushed_openings(db, (at - timedelta(hours=1)).isoformat())
         self.assertEqual(len(rows), 3)
+        out = io.StringIO()
         with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
                 patch.object(service.web_push, "send", side_effect=lambda sub, msg: pushed.append(msg) or 201), \
-                patch.object(service.monitor, "unpushed_openings", return_value=rows):
-            self.assertIsNone(app.send_operator_digest(morning - timedelta(minutes=2)), "not before 07:40 JST")
-            self.assertEqual(app.send_operator_digest(morning), 1)
-            self.assertIsNone(app.send_operator_digest(morning + timedelta(hours=1)), "once a day")
-        [report] = pushed
-        self.assertEqual(report["title"], "📋 朝の点検: 通知しなかった監視メモ 3件")
-        self.assertIn("監視データのバックアップ失敗 1件", report["body"])
-        self.assertIn("会員向けの表示に影響はありません", report["body"])
+                patch.object(service.monitor, "unpushed_openings", return_value=rows), redirect_stdout(out):
+            self.assertIsNone(app.log_operator_digest(morning - timedelta(minutes=2)), "not before 07:40 JST")
+            counts = app.log_operator_digest(morning)
+            self.assertIsNone(app.log_operator_digest(morning + timedelta(hours=1)), "once a day")
+        self.assertEqual(pushed, [], "never on the owner's phone")
+        self.assertEqual(counts, {"backup:backup-failed": 1, "official-source:http-503": 1, "translation:translation-failure-rate": 1})
+        line = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual((line["event"], line["items"]), ("operator-digest", 3))
+        self.assertIn("translation:translation-failure-rate", app.public_state()["incidents"]["unpushed24Hours"])
+
+    def test_dec_2_a_member_notice_poll_waits_for_the_database_lock_once_and_logs_a_slow_poll(self):
+        """98 「スマホ通知の確認の遅れ」 in one night: each poll took the shared lock seven times, waiting behind other workers each time."""
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        app.web_push_enabled = True
+        real = app.db_lock
+        taken = []
+
+        class Counting:
+            def __enter__(self):
+                taken.append(1)
+                return real.__enter__()
+
+            def __exit__(self, *exc):
+                return real.__exit__(*exc)
+        app.db_lock = Counting()
+        clock = iter([0.0, 0.0, 0.0, 12.0, 12.5] + [13.0] * 20)
+        out = io.StringIO()
+        with patch.object(app, "public_price_targets", return_value={"items": []}), \
+                patch.object(service.web_push, "deliver", return_value={"status": "ready"}), \
+                patch.object(service.web_push, "membership_probe", return_value=None), \
+                patch.object(service.time, "monotonic", side_effect=lambda: next(clock)), \
+                patch.object(app.stop_event, "wait", side_effect=lambda seconds: app.stop_event.set()), redirect_stdout(out):
+            app.run_web_push()
+        self.assertEqual(len(taken), 1)
+        slow = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"event": "web-push-slow"')]
+        self.assertEqual(len(slow), 1)
+        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "readMs"})
+        state = app.state["webPush"]
+        self.assertGreaterEqual(state["maxPollMsSinceStart"], service.WEB_PUSH_SLOW_POLL_MS)
+        self.assertEqual(state["slowPollsSinceStart"], 1)
 
     def test_a_warning_that_becomes_critical_while_open_alerts_once_with_its_cause(self):
         """Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and never pushed."""
