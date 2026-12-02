@@ -42,6 +42,7 @@ export default function LeveragedList({ ja }: { ja: boolean }) {
   const now = useMinute();
   // The refresh stopped: the whole last list stays, with the time it is from.
   const asOf = rows?.length && state.at !== null && now !== null && now - state.at > LEVERAGED_STALE_MS ? leveragedAsOf(state.at, ja) : null;
+  const sessionRow = rows?.find(row => row.extended), sessionMark = sessionRow?.extended ? sessionRow.extended.session === "pre" ? t("プレ", "Pre") : t("時間外", "After") : "";
   return <section className={styles.wrap} aria-label={t("レバレッジETF", "Leveraged ETFs")}>
     <div className={styles.sorts} role="group" aria-label={t("並び替え", "Sort")}>{LEVERAGED_SORTS.map(item =>
       <button key={item} type="button" aria-pressed={sort === item} onClick={() => setSort(item)}>{SORT_LABEL[item][ja ? "ja" : "en"]}</button>)}</div>
@@ -51,6 +52,9 @@ export default function LeveragedList({ ja }: { ja: boolean }) {
       : !rows.length ? <p className={styles.note} role="status">{t("データを取得できませんでした", "Data could not be loaded")}</p>
       : <ul className={styles.rows}>{rows.map(row => {
         const mark = row.extended ? row.extended.session === "pre" ? t("プレ", "Pre") : t("時間外", "After") : "";
+        // Owner, Dec 3: while a pre-market / after-hours session is under way (another row shows one), a row without a trade yet keeps the same
+        // place with a grey 「—」 and the session's mark, and switches to the number once a trade comes in.
+        const slot = !row.extended && sessionMark ? sessionMark : "";
         return <li key={row.etf} className={styles.row}>
           <span className={styles.name}>
             <span className={styles.top}><b className={styles.etf}>{row.etf}</b><span className={styles.badge}>{ja ? `${row.leverage}倍` : `${row.leverage}x`}</span></span>
@@ -58,7 +62,8 @@ export default function LeveragedList({ ja }: { ja: boolean }) {
           </span>
           <span className={styles.price}><b>{leveragedPrice(row.price)}</b>{row.extended && <small>{leveragedPrice(row.extended.price)}</small>}</span>
           <span className={styles.change}><b className={tone(row.percentChange)}>{row.percentChange === null ? "—" : leveragedPercent(row.percentChange)}</b>
-            {row.extended && <small><span className={tone(row.extended.percentChange)}>{leveragedPercent(row.extended.percentChange)}</span><i className={styles.mark}>{mark}</i></small>}</span>
+            {row.extended && <small><span className={tone(row.extended.percentChange)}>{leveragedPercent(row.extended.percentChange)}</span><i className={styles.mark}>{mark}</i></small>}
+            {slot && <small data-ext-none><span className={styles.extNone}>—</span><i className={styles.mark}>{slot}</i></small>}</span>
         </li>;
       })}</ul>}
   </section>;
