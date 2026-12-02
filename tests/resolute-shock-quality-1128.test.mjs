@@ -39,7 +39,7 @@ test('1: a story about an earlier session by weekday or date is not this edition
 });
 
 const copy=(title,content)=>({ja:{title,source:'Example Wire',content:`${content}\n${SUMMARY_QUESTION.ja}`,date:'2026年11月27日'},en:{title,source:'Example Wire',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 27, 2026'}});
-const draftOf=(c,content)=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:{index:'nas100',session:null,reading:null},stars:null,quoteId:null,...copy(c.title.slice(0,80),content)});
+const draftOf=(c,content)=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:{index:'nas100',session:null,reading:null},stars:null,quoteId:null,...copy(`見出し${c.id.slice(0,6)}`,content)});
 test('1: a summary that says the move happened on an earlier session is dropped and the next story takes its place',async()=>{
  const feed=feedOf([row('Tariff worries hit stocks','2026-11-27T12:00:00.000Z'),row('Oil prices fall as OPEC+ talks drag on','2026-11-27T13:00:00.000Z')]);
  const summarize=async c=>draftOf(c,c.title.startsWith('Tariff')?'米国株は水曜日に下落しました。新たな関税への懸念が重荷になりました。':'原油価格が下落しました。OPECプラスの協議が長引いています。');

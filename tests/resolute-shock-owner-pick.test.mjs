@@ -150,7 +150,7 @@ test('owner pick: candidates are ranked by the AI (validated), summarised, and m
  assert.equal(validateRanking({market:[{key:'s1',stars:3,reasonJa:'金利が77%上昇',reasonEn:'x'}],company:[]},input),null,'no invented number');
  const rank=async({stories})=>({by:'ai',attempts:1,ranking:{market:[{key:'s1',stars:4,reason:{ja:'利下げのペースが市場全体に響く',en:'Rate path moves the whole market.'}}],
   company:[{key:`s${stories.findIndex(s=>s.title.startsWith('Apple'))+1}`,stars:4,reason:{ja:'巨大企業の経営トップの交代',en:'A mega-cap CEO exit.'}},{key:`s${stories.findIndex(s=>s.title.startsWith('Sandisk'))+1}`,stars:2,reason:{ja:'メモリー価格の下落',en:'Memory prices fell.'}}]}});
- const summarize=async(c,_p,_n,_f,{why})=>{if(c.title.startsWith('Sandisk')){why.reason='not-publishable';return null;}return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:{index:'nas100',session:null,reading:null},stars:null,quoteId:null,...copy(c.title,'記事はこの発表を報じました。理由として記事は需要の変化を挙げています。')});};
+ const summarize=async(c,_p,_n,_f,{why})=>{if(c.title.startsWith('Sandisk')){why.reason='not-publishable';return null;}return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:{index:'nas100',session:null,reading:null},stars:null,quoteId:null,...copy(c.title.startsWith('Fed')?'FRBが利下げペースの減速を示唆':'アップルのCEOが退任へ','記事はこの発表を報じました。理由として記事は需要の変化を挙げています。')});};
  const translate=async({titles})=>titles.map(t=>t.startsWith('Sandisk')?'サンディスク株が6%下落、メモリー価格の下落で':null);
  const built=await buildCandidates({feed,now:run,moves:nov25,rank,summarize,translate});
  // The story without a summary stays in the list after the summarised ones (withheld, never pickable), with its Japanese headline.
@@ -160,7 +160,7 @@ test('owner pick: candidates are ranked by the AI (validated), summarised, and m
  // The morning mail lists only the 3 the service plans to publish, then the correction link (owner, Nov 27).
  const planned=[{id:built.candidates[0].id,stars:4,rizel:{ja:'まず自分のルールを確かめます。\n見出しより先に、決めた手順を見ます。',en:'Check your own rules first.\nLook at your steps before the headline.',by:'ai'}},{id:built.candidates[1].id,stars:4}];
  const text=candidatesMailText({day:'2026-11-26',candidates:built.candidates,planned,withheld:built.withheld});
- for(const s of ['衝撃度チェッカー 2026-11-26','08:20に、次の2つを公開します。','1. Fed signals','・サンディスク株が6%下落、メモリー価格の下落で','リゼルの一言: まず自分のルールを確かめます。\n  見出しより先に、決めた手順を見ます。','リゼルの一言: なし',`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[0].id}`,`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[1].id}`,'訂正がある場合はこちら（08:00まで）: https://techphase.app/resolute/news/owner','要約なし：AIが事実のニュースと判断しなかったため'])assert.ok(text.includes(s),s);
+ for(const s of ['衝撃度チェッカー 2026-11-26','08:20に、次の2つを公開します。','1. FRBが利下げペースの減速を示唆','・サンディスク株が6%下落、メモリー価格の下落で','リゼルの一言: まず自分のルールを確かめます。\n  見出しより先に、決めた手順を見ます。','リゼルの一言: なし',`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[0].id}`,`このニュースを直す: https://techphase.app/resolute/news/owner?edit=${built.candidates[1].id}`,'訂正がある場合はこちら（08:00まで）: https://techphase.app/resolute/news/owner','要約なし：AIが事実のニュースと判断しなかったため'])assert.ok(text.includes(s),s);
  assert.ok(!text.includes('Sandisk shares'),'Japanese headlines only');
  assert.ok(!text.includes('■'),'the 14 candidates are on the owner page only');assert.ok(!text.includes('・見出し'),'no bullets');
 });
@@ -234,7 +234,7 @@ test('owner pick: the answer is saved compare-and-set with added stories; the ow
  const added={id:'o'+'b'.repeat(20),url:'https://news.example/own',publisher:null,ja:{title:'自分で追加',summary:'今が買い時です。'},en:{title:'Own',summary:'Own.'},stars:4,addedAt:'2026-11-26T22:00:00.000Z'};
  const r=await saveOwnerPicks(pool,{day:'2026-11-27',baseRevision:2,picks:[{id:added.id,stars:4,rizel:{ja:'買い時かもしれません。'}},{id:sid(1),stars:2}],added:[added]},new Date('2026-11-26T22:30:00Z'));
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{revision:3});
- assert.match(writes[0].sql,/revision=\$5 AND published_at IS NULL/);assert.equal(JSON.parse(writes[0].args[1])[0].rizel.ja,'買い時かもしれません。');
+ assert.match(writes[0].sql,/revision=\$5 AND \(\$6 OR published_at IS NULL\)/);assert.equal(writes[0].args[5],false,'only before the publish while the redesign is off');assert.equal(JSON.parse(writes[0].args[1])[0].rizel.ja,'買い時かもしれません。');
  await assert.rejects(saveOwnerPicks(pool,{day:'2026-11-27',baseRevision:2,picks:[{id:sid(9),stars:2}]},new Date('2026-11-26T22:30:00Z')));
 });
 test('owner pick: the member feed shows the story\'s own RIZEL line through the quotes list',async()=>{
