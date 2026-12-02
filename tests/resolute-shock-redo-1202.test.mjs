@@ -44,7 +44,7 @@ test('★ (owner, Dec 2): ★4/★5 only from the large-cap close; ★3 from the
 
 const facts={title:'イランの発表で原油が4.7%上昇',summary:'北海ブレント原油は4.7%上がり1バレル95ドル前後になりました。タンカー3隻が機雷に触れたと発表されました。',measured:['TP半導体40　終値 +4.4%']};
 test('RIZEL draft: bland, hedging, brackets, invented numbers and other first persons are refused; the pack\'s good example passes',()=>{
- assert.deepEqual(redoLineIssues({ja:'タンカー3隻の被害で原油は95ドル台まで上げました。それでもSOXは4.4%高で引けています。原油高が物価に響くかは次のCPIで分かります。'},facts),[]);
+ assert.deepEqual(redoLineIssues({ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。'},facts),[]);
  for(const bad of ['こういう時こそルールを守りましょう。','慌てずにいつも通りでいきましょう。','普段と同じです。','冷静に様子を見ましょう。','長期目線でいきます。','一喜一憂しないことです。'])
   assert.ok(redoLineIssues({ja:bad},facts).includes('bland'),bad);
  assert.ok(redoLineIssues({ja:'原油高が株に効くとは限りません。'},facts).includes('hedge'));
@@ -58,20 +58,20 @@ test('RIZEL draft: bland, hedging, brackets, invented numbers and other first pe
  assert.ok(redoLineIssues({ja:'Oil rose after the tanker attack in the Strait of Hormuz.'},facts).includes('not-japanese'));
  assert.ok(redoLineIssues({ja:'原油'.repeat(70)},facts).includes('shape'),'at most 120 characters');
  assert.ok(BLAND_PHRASES.test('焦らずいきましょう'));
- for(const s of ['「私」','ルールを守りましょう','一喜一憂しない','とは限りません','タンカー3隻の被害で原油は95ドル台まで上げました'])assert.ok(REDO_RIZEL_INSTRUCTIONS.includes(s),s);
+ for(const s of ['「私」','ルールを守りましょう','一喜一憂しない','とは限りません','crash-preparedness kit','次は雇用統計です','長く持つ人が今日やることはありません'])assert.ok(REDO_RIZEL_INSTRUCTIONS.includes(s),s);
 });
 
 test('RIZEL draft: redrafted once with the codes, then the story is dropped (never 「なし」)',async()=>{
  const article=parseRiskArticle({id:sid(1),url:'https://news.example/1',publishedAt:'2026-12-01T19:26:00.000Z',market:market(),stars:3,quoteId:null,pick:{source:'auto'},
   ja:{title:facts.title,source:'StockAnalysis',content:`${facts.summary}\n${Q}`,date:'2026年12月2日'},en:{title:'Oil jumps 4.7%',source:'StockAnalysis',content:`Oil rose.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
  const seen=[];let n=0;
- const good=await draftRizel({article,stars:3,call:async x=>{seen.push(x);n++;return n===1?{ja:'冷静にいきましょう。',en:'Stay calm.'}:{ja:'タンカー3隻の被害で原油は95ドル台です。それでもSOXは4.4%高で引けました。原油高が物価に響くかは次のCPIで分かります。',en:'Oil near $95, SOX still +4.4%.'};}});
- assert.equal(seen.length,2);assert.match(seen[1].instructions,/REDRAFT/);assert.deepEqual(JSON.parse(seen[1].input).codes,['bland','generic']);assert.ok(good.ja.startsWith('タンカー'));
+ const good=await draftRizel({article,stars:3,call:async x=>{seen.push(x);n++;return n===1?{ja:'冷静にいきましょう。',en:'Stay calm.'}:{ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。',en:'Oil near $95, SOX still +4.4%.'};}});
+ assert.equal(seen.length,2);assert.match(seen[1].instructions,/REDRAFT/);assert.deepEqual(JSON.parse(seen[1].input).codes,['bland','generic','no-stance']);assert.ok(good.ja.startsWith('タンカー'));
  const logs=[];assert.equal(await draftRizel({article,stars:3,call:async()=>({ja:'冷静にいきましょう。',en:'Stay calm.'}),log:l=>logs.push(l)}),null);
  assert.ok(logs[0].includes('RIZEL_REDO_LINE_DROPPED'));
 });
 
-const item=(n,over={})=>({id:sid(n),url:`https://news.example/${n}`,stars:3,market:market(),ja:{title:facts.title,content:`${facts.summary}\n${Q}`},rizel:{ja:'タンカー3隻の被害で原油は95ドル台です。それでもSOXは4.4%高で引けました。原油高が物価に響くかは次のCPIで分かります。'},...over});
+const item=(n,over={})=>({id:sid(n),url:`https://news.example/${n}`,stars:3,market:market(),ja:{title:facts.title,content:`${facts.summary}\n${Q}`},rizel:{ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。'},...over});
 test('pre-publish gate: English, no numbers, no URL, a bland or empty line — swapped for the next story, or fewer',()=>{
  assert.deepEqual(gateIssues(item(1),{question:Q,facts}),[]);
  assert.deepEqual(gateIssues(item(2,{ja:{title:'x',content:'Brent crude rose 4.7% to about 95ドル a barrel on Tuesday.'}}),{question:Q,facts}),['english']);
@@ -147,7 +147,7 @@ const japaneseSummarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt
  ja:{title:c.title.startsWith('Oil')?'イランの発表で原油が4.7%上昇':c.title.startsWith('Chip')?'AI需要で半導体株が上昇':c.title.startsWith('Marvell')?'マーベルが見通しを引き上げ':'クレドの売上高が急増',source:'StockAnalysis',content:`${c.title.startsWith('Chip')?'AI需要を受けて半導体株が買われました。':c.title.startsWith('Marvell')?'マーベルはAIデータセンター需要で見通しを引き上げました。':'記事は発表の内容を伝えています。'}\n${Q}`,date:'2026年12月2日'},
  en:{title:c.title,source:'StockAnalysis',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
 const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:!s.title.startsWith('Oil'),adjust:0,movedIndex:false,reason:{ja:s.title.startsWith('Oil')?'原油は上げたが株の動きの理由ではありません':'まとめ記事が上げの理由に挙げています',en:'x'}}))});
-const VIEWS=['次の決算発表が分かれ目です。','半導体以外への広がりはまだ見えません。','買われた理由が続くかは来週の指標で確かめられる。'];let nDraft=0;
+const VIEWS=['追いかけて買う理由はまだありません。','決めた配分はそのままで十分だ。','上がった日に飛びつかないのが私のやり方。'];let nDraft=0;
 const draft=async({article})=>({ja:`${article.ja.title.slice(0,8)}の件でSOXは4.4%高で引けました。${VIEWS[nDraft++%3]}`,en:'x',by:'ai'});
 
 test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip rally and the watched results are, with numbers and lines',async()=>{
@@ -171,9 +171,9 @@ test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip r
 const cand=(n,stars,over={})=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,publishedAt:'2026-12-01T20:00:00.000Z',group:'market',rank:n,source:{title:`Story ${n}`,tickers:[],publisher:'CNBC'},
  ja:{title:`ニュース${n}`,source:'CNBC',content:`半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:`Story ${n}`,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'},market:market(),suggested:{stars,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'},...over});
 test('publish 08:20: the final plan as stored, gate again; the owner\'s edit after the publish replaces the day at once',async()=>{
- const line={ja:'ニュース1の件でSOXは4.4%高で引けました。次の決算発表が分かれ目です。',by:'ai'};
+ const line={ja:'SOXは4.4%高で引けました。決めた配分はそのままで十分だ。',by:'ai'};
  const rowState={state:'ready',candidates:[cand(1,3),cand(2,3,{ja:{title:'ニュース2',source:'CNBC',content:`Chips rallied on Tuesday after strong AI demand reports.\n${Q}`,date:'2026年12月2日'}}),cand(3,2)],
-  planned:[{id:sid(1),stars:3,rizel:line},{id:sid(2),stars:3,rizel:{ja:'ニュース2でSOXは4.4%高です。理由はAI需要です。',by:'ai'}},{id:sid(3),stars:2,rizel:{ja:'ニュース3の件でSOXは4.4%高で引けました。半導体以外への広がりはまだ見えません。',by:'ai'}}],picks:null,added:[]};
+  planned:[{id:sid(1),stars:3,rizel:line},{id:sid(2),stars:3,rizel:{ja:'SOXは4.4%高です。AI需要で上げた日に追いかけないのが私のやり方。',by:'ai'}},{id:sid(3),stars:2,rizel:{ja:'SOXが4.4%上げた日です。上がった日に飛びつかないのが私のやり方。',by:'ai'}}],picks:null,added:[]};
  const r=redoPublishedArticles({row:rowState,day:'2026-12-02'});
  assert.deepEqual(r.articles.map(a=>a.ja.title),['ニュース1','ニュース3']);assert.deepEqual(r.skipped.map(s=>s.codes),[['english']]);
  assert.ok(r.articles.every(a=>a.rizel?.ja));
@@ -282,7 +282,7 @@ test('after-close results (Marvell, Dec 1 16:47 ET) are planned the next morning
  const feed=feedOf([row('Marvell stock falls as pending Lumentum deal clouds over upbeat earnings','2026-12-01T21:47:00.000Z',{tickers:['MRVL']})]);
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'決算後の下げです',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'マーベル株が下落',source:'MarketWatch',content:`マーベルは決算を発表しました。ルメンタムの買収計画が重荷になりました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'MarketWatch',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const draftLine=async()=>({ja:'マーベルは決算後に6.2%下げて引けました。買収の条件が出るまで評価は割れたままです。',en:'x',by:'ai'});
+ const draftLine=async()=>({ja:'マーベルは決算後に6.2%下げて引けました。この下げで決めた配分を変えないのが私の答えです。',en:'x',by:'ai'});
  const built=await buildRedoPlan({feed,now,moves,judge:judgeAll,summarize,draft:draftLine});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3,'stock −6.2% is ★3 on the stock row (single company: ★3 at most)');
  assert.equal(built.candidates[0].market.reading.company.changePercent,-6.2);
@@ -329,8 +329,8 @@ test('backtest 2: one pick per event or topic (three Fed speakers, three Nvidia 
  const fed=['Fed\'s Cook says rate cuts should wait','Fed\'s Waller sees room for a December rate cut','Fed\'s Jefferson says inflation risks remain'];
  const f=feedOf([...fed.map((t,i)=>row(t,`2026-12-01T1${5+i}:00:00.000Z`,{lane:'market'})),row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
- const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:`見出し${c.id.slice(0,4)}`,source:'CNBC',content:`記事は発言の内容を伝えています。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const views=['の件でSOXは4.4%高で引けました。次の会合の日程が分かれ目です。','の発言のあともSOXは4.4%高だった。利下げの時期は物価の数字しだいだ。','でSOXは4.4%上げて終えた。データセンター向けの受注が続くかが焦点。','のあとSOXは4.4%高。来週の指標で確かめられる。'];let k=0;
+ const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Fed')?'FRB高官の発言':'マーベルの見通し',source:'CNBC',content:`記事は発言の内容を伝えています。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
+ const views=['の件でSOXは4.4%高で引けました。発言ひとつで決めた配分を変える理由はありません。','の発言のあともSOXは4.4%高だった。決めた積立はそのまま続ける。','でSOXは4.4%上げて終えた。上がった日に追いかけないのが私のやり方。','のあとSOXは4.4%高。手元の余力を確かめておけば足りる。'];let k=0;
  const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,draft:async({article})=>({ja:`${article.ja.title}${views[k++%4]}`,en:'x',by:'ai'})});
  const picked=built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
  assert.equal(picked.filter(t=>t.startsWith('Fed')).length,1,'one Fed item');assert.ok(picked.some(t=>t.startsWith('Marvell')),'the other slot is a different story');
@@ -372,8 +372,8 @@ test('backtest 7: a line gives a view (not only the numbers, not the headline ag
  assert.ok(redoLineIssues({ja:'原油は4.7%上げました。SOXは4.4%高です。'},facts).includes('no-view'));
  assert.ok(redoLineIssues({ja:'北海ブレント原油は4.7%上がり1バレル95ドル前後になりました。'},facts).includes('echo'));
  assert.ok(redoLineIssues({ja:'タンカーの件でSOXは4.4%高です。物価への波及は次のCPIで分かります。'},{...facts,others:['マーベルは下げました。結論は決算説明会で分かります。']}).includes('ending-repeat'));
- assert.deepEqual(redoLineIssues({ja:'タンカーの件でSOXは4.4%高です。物価への波及は次のCPIで見えてくる。'},{...facts,others:['マーベルは下げました。結論は決算説明会で分かります。']}),[]);
- assert.match(REDO_RIZEL_INSTRUCTIONS,/Give a view/);
+ assert.deepEqual(redoLineIssues({ja:'タンカーの件でもSOXは4.4%高です。原油高だけで配分を変えない方針で十分だ。'},{...facts,others:['マーベルは下げました。決めた積立はそのまま続けます。']}),[]);
+ assert.match(REDO_RIZEL_INSTRUCTIONS,/NEVER restate/);
 });
 
 test('backtest days: a date list or a count of the last closed sessions; empty, invalid or a feed that is empty fails loudly',async()=>{
@@ -430,7 +430,7 @@ test('rerun: a Japanese summary with an English headline gets the headline trans
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
  const summarize=async(c,_p,_n,_f,o)=>{assert.equal(o.japaneseTitle,false,'the headline is fixed afterwards');return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title,source:'CNBC',content:`マーベルは見通しを引き上げました。黄仁勲CEOも需要に触れました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});};
  const translated=[];const translate=async({titles})=>{translated.push(...titles);return ['マーベルが見通しを引き上げ'];};
- const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate,draft:async()=>({ja:'マーベルはSOXの4.4%高の中で買われました。データセンター向けが続くかが焦点。',en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate,draft:async()=>({ja:'マーベルはSOXの4.4%高の中で買われました。上がった日に追いかけず決めた配分を守ります。',en:'x',by:'ai'})});
  assert.deepEqual(translated,['Marvell raises outlook as AI data center demand surges']);
  const c=built.candidates[0];assert.equal(c.ja.title,'マーベルが見通しを引き上げ');assert.ok(!c.withheld);assert.match(c.ja.content,/ジェンセン・フアンCEO/);
  assert.equal(built.planned.length,1);assert.equal(built.diagnostics.titlesTranslated,1);
@@ -443,7 +443,7 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  const f=feedOf([row('Nasdaq plunges as AI stocks sell off','2026-11-20T19:30:00.000Z',{lane:'market'}),row('Fed\'s Goolsbee says AI froth is a worry','2026-11-20T15:00:00.000Z',{lane:'market'})]);
  const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'原因とは言えません',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'AI株の売りでナスダックが急落':'FRB高官がAIの過熱に懸念',source:'CNBC',content:`AI関連株が売られ、指数が大きく下げました。\n${Q}`,date:'2026年11月21日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 20, 2026'}});
- const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'ナスダック100は5.6%安で引けました。AIへの資金の偏りが一気に逆回転しています。',en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'AIへの資金の偏りが一気に逆回転した日です。下げた日に慌てて手放さず決めた積立を続けます。',en:'x',by:'ai'})});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');assert.equal(built.diagnostics.bigDayFallback,'planned');
  assert.match(CAUSE_INSTRUCTIONS,/large index move/);
@@ -461,7 +461,7 @@ test('run 4: Dec 1 (NDX +1.8%, SOX +5.1%) gets a pick: the day\'s ★ and the fa
  const f=feedOf([row('Nasdaq Rises as Markets Continue to Stabilize','2026-12-01T19:20:00.000Z',{lane:'market'}),row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
  const judgeOne=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:s.title.startsWith('Marvell'),adjust:0,movedIndex:false,reason:{ja:'黄仁勲氏の発言も材料になりました',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'ナスダックが上昇、相場は落ち着きを取り戻す':'マーベルが見通しを引き上げ',source:'WSJ',content:`ハイテク株と半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'WSJ',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const draftSome=async({article})=>article.ja.title.startsWith('マーベル')?null:{ja:'SOXは5.1%高で引けました。買いがAI関連の半導体に集まったのが特徴です。',en:'x',by:'ai'};
+ const draftSome=async({article})=>article.ja.title.startsWith('マーベル')?null:{ja:'ナスダックの戻りは半導体株の買いが中心でした。上がった日に追いかけず決めた配分を守ります。',en:'x',by:'ai'};
  const built=await buildRedoPlan({feed:f,now:NOW,moves,judge:judgeOne,summarize,draft:draftSome});
  assert.equal(built.diagnostics.dayStars,3,'SOX +5.1% is ★3');assert.equal(built.diagnostics.bigDayFallback,'planned');
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
@@ -473,6 +473,26 @@ test('run 4: a measured move is never phrased as a level to hold',()=>{
  const f2={...facts,measured:['ナスダック100　終値 +6.9%']};
  assert.ok(redoLineIssues({ja:'エヌビディアの件です。NASDAQ100の6.9%高のまま続くかが焦点。'},f2).includes('number-target'));
  assert.ok(redoLineIssues({ja:'タンカーの件で原油は上げました。SOXは4.4%を保てるかを見ます。'},facts).includes('number-target'));
- assert.ok(!redoLineIssues({ja:'タンカーの件でもSOXは4.4%高で引けました。物価への波及は次のCPIで見えてくる。'},facts).includes('number-target'));
- assert.match(REDO_RIZEL_INSTRUCTIONS,/never phrase it as a level to hold/);
+ assert.ok(!redoLineIssues({ja:'タンカーの件でもSOXは4.4%高で引けました。原油高だけで配分を変えない方針で十分だ。'},facts).includes('number-target'));
+ assert.match(REDO_RIZEL_INSTRUCTIONS,/never a level to hold or a target/);
+});
+
+// ---- Dec 3: the owner rejected both lines of the day (「繰り返しの表現はやめろ」「『次は〜です』でどっちも終わってる」「本来の目的が書かれてない」). ----
+import {NEXT_CLOSING,STANCE} from '../lib/resolute/shock-redo.ts';
+test('Dec 3: a line gives a long-term holder\'s stance, never restates the day\'s numbers, never closes with 「次は〜」「〜が焦点」「〜に注目」',()=>{
+ const f3={title:'米長期金利が5%超え、半導体株が下落',summary:'10年債利回りが5%を超え、金利に敏感な銘柄が売られました。半導体株も下げました。',measured:['TP半導体40　終値 −2.6%　一番下げた時 −4.8%']};
+ const bad='10年債利回りが5%超で、金利敏感な株に重荷が残りました。半導体40は一時-4.8%まで崩れ、終値も-2.6%です。次は雇用統計です。';
+ const codes=redoLineIssues({ja:bad},f3);
+ for(const c of ['numbers','next-closing','no-stance'])assert.ok(codes.includes(c),c);
+ for(const x of ['長期金利が5%を超えました。次は雇用統計です。','金利の動きが焦点です。','半導体株に注目です。','雇用統計に注目。','次のCPIで分かります。'])assert.ok(NEXT_CLOSING.test(x),x);
+ // Good lines: grounded in the news, one number at most, a stance, varied endings.
+ const good=['長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。決めた積立をそのまま続ければ十分です。',
+  '半導体株の下げは金利が理由で、会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
+  '金利の上昇で半導体株が売られた日でした。急いで動かず、下げが続いたときに使う余力だけ確かめておけば足りる。'];
+ const others=[];
+ for(const g of good){assert.deepEqual(redoLineIssues({ja:g},{...f3,others}),[],g);others.push(g);}
+ // Endings still vary across the day's lines.
+ assert.ok(redoLineIssues({ja:'金利で半導体株が売られました。決めた積立をそのまま続ければ十分です。'},{...f3,others:[good[0]]}).includes('ending-repeat'));
+ assert.ok(STANCE.test('決めた配分を守ります'));assert.ok(!STANCE.test('雇用統計が出ます'));
+ assert.match(REDO_RIZEL_INSTRUCTIONS,/crash-preparedness kit/);assert.match(REDO_RIZEL_INSTRUCTIONS,/at most ONE number/);
 });

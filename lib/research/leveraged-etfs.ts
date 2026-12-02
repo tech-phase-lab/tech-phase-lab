@@ -73,6 +73,21 @@ const time = (value: string | null | undefined) => { const at = typeof value ===
  * derived from the fund's). A row whose fund or stock quote is for an older session than the current one (from the regular open to the end of
  * after-hours: today, New York) or than the other side's is left out (owner, Nov 27: COHX dated 11/25 beside COHR's 11/27 had shown 11/25's
  * change as today's). Before the open the two sides are not compared (a pre-market print may move one of them first). */
+/** A fund's day change from the provider is measured against a previous close that is not yet adjusted for a share consolidation (owner, Dec 3:
+ * AAOX +1437%, IREX +1169%, APLX +1161%, ASTX +1154% on the day Tradr's funds were consolidated about 1:12, while their stocks moved a few percent).
+ * When the change is beyond ±100% (owner, Dec 3: a 2x fund can really move 50%) and the fund/stock ratio is close to a whole number (2 or more), the previous close is divided (or multiplied) by
+ * it; when no whole ratio fits, the change is unknown (shown as —) rather than a false number. */
+export function splitAdjustedChange(change: number | null, underlying: number | null, leverage: number): number | null {
+  if (change === null || !Number.isFinite(change) || Math.abs(change) <= 100) return change;
+  if (underlying === null || !Number.isFinite(underlying)) return null;
+  const actual = 1 + change / 100, expected = 1 + leverage * underlying / 100;
+  if (!(actual > 0) || !(expected > 0)) return null;
+  const ratio = actual / expected, whole = (r: number) => { const k = Math.round(r); return k >= 2 && Math.abs(r - k) / k <= 0.02 ? k : null; };
+  const up = whole(ratio), down = whole(1 / ratio);
+  if (up !== null) return (actual / up - 1) * 100;
+  if (down !== null) return (actual * down - 1) * 100;
+  return null;
+}
 export function leveragedRows(quotes: Record<string, LeveragedQuote | undefined>, now = Date.now(), adv: Record<string, number | null | undefined> = {}): LeveragedRow[] {
   const phase = marketPhase(new Date(now)), today = phase === "regular" || phase === "post" ? easternDate.format(now) : null;
   return LEVERAGED_ETFS.flatMap(item => {
@@ -85,7 +100,7 @@ export function leveragedRows(quotes: Record<string, LeveragedQuote | undefined>
     const ext = q.extended && q.extended.live && Number.isFinite(q.extended.price) && q.extended.price > 0 && q.extended.percentChange !== null && Number.isFinite(q.extended.percentChange) && Math.abs(q.extended.percentChange) >= EXTENDED_MIN_PERCENT ? { ...q.extended, percentChange: q.extended.percentChange } : null;
     const last = time(q.lastTradeAt), stockLast = time(u?.lastTradeAt);
     const lag = phase === "regular" && last !== null && stockLast !== null && now - last > LEVERAGED_LAG_MS && stockLast > last;
-    return [{ ...item, price: q.price, percentChange: q.percentChange ?? null, volume: q.volume ?? null, underlyingChange: u?.percentChange ?? null,
+    return [{ ...item, price: q.price, percentChange: splitAdjustedChange(q.percentChange ?? null, u?.percentChange ?? null, item.leverage), volume: q.volume ?? null, underlyingChange: u?.percentChange ?? null,
       extended: ext ? { price: ext.price, percentChange: ext.percentChange, session: ext.session } : null,
       session, lastTradeAt: last === null ? null : new Date(last).toISOString(), underlyingSession, underlyingLastTradeAt: stockLast === null ? null : new Date(stockLast).toISOString(),
       stale: lag ? "lag" as const : null }];
