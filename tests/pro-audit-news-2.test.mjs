@@ -137,7 +137,7 @@ test("economic-indicator notices: a new device starts with all ten; stored setti
   const python = read("scripts/research/web_push.py");
   assert.match(python, /ECON_DEFAULT_ON = list\(ECON_KINDS\)/);
   assert.match(python, /INSERT INTO push_devices \(id,subscription,tickers,language,since,active,quiet_zone,econ_kinds\)/);
-  assert.match(python, /resolute_until,econ_kinds\)\n          VALUES\(\?,\?,\?,\?,\?,1,\?,\?,\?,\?,\?,\?\) ON CONFLICT\(id\) DO UPDATE SET tickers=excluded\.tickers,/);
+  assert.match(python, /resolute_until,econ_kinds\)\n          VALUES\(\?,\?,\?,\?,\?,1,\?,\?,\?,\?,\?\) ON CONFLICT\(id\) DO UPDATE SET tickers=excluded\.tickers,/);
   // Re-registering never rewrites the stored list.
   for (const update of python.match(/ON CONFLICT\(id\) DO UPDATE SET[^'"]*/g)) assert.doesNotMatch(update, /econ_kinds/);
 });

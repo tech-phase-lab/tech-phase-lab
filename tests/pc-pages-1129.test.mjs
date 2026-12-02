@@ -93,12 +93,13 @@ test("銘柄手帳 on a computer: week row with words, 今週の値動き on the
   const screen = read("../app/research/notebook/screen.tsx");
   assert.match(screen, /‹<span className=\{styles\.weekWord\} aria-hidden="true">\{t\("前の週", "Previous week"\)\}<\/span>/);
   assert.match(screen, /<span className=\{styles\.weekWord\} aria-hidden="true">\{t\("次の週", "Next week"\)\}<\/span>›/);
-  assert.match(screen, /<div className=\{styles\.side\}>[\s\S]*<WeekMoves [\s\S]*<SundayNotice lang=\{lang\} variant="side" \/>[\s\S]*<div className=\{styles\.entries\}><StockNotebook /);
+  // No Sunday phone-notice line any more: 銘柄手帳 has no notification (owner, Dec 2).
+  assert.match(screen, /<div className=\{styles\.side\}>[\s\S]*<WeekMoves [\s\S]*<div className=\{styles\.entries\}><StockNotebook /);
   const empty = read("../app/research/notebook/empty-notebook.tsx");
-  assert.match(empty, /日曜日の夜に、今週のまとめをスマホへ通知できます/);
+  assert.doesNotMatch(empty, /日曜日の夜に、今週のまとめをスマホへ通知/);
   const css = desktop(read("../app/research/notebook/screen.module.css"));
   assert.match(css, /\.columns \{ display:grid; grid-template-columns:300px minmax\(0,1fr\); gap:20px; align-items:stretch; \}/);
-  assert.match(css, /\.pageNotice \{ display:none; \}/);
+  assert.doesNotMatch(css, /Notice/);
   const moves = read("../app/research/notebook/week-moves.tsx");
   // The % list is drawn from `rows`, which every reader now has (owner, Dec 2: the notebook is all FREE).
   assert.match(moves, /const rows = shown\?\.ranked;/);
@@ -120,10 +121,10 @@ test("empty 銘柄手帳 on a computer: the eight quick-add stocks go to the fir
   assert.match(empty, /emptyWatchlistSuggestions\.map\(ticker => <button key=\{ticker\} type="button" disabled=\{disabled\} onClick=\{\(\) => onAdd\(ticker\)\}>＋\{ticker\}<\/button>\)/);
   assert.match(empty, /`押すと、\$\{listLabel\}に追加されます`/);
   assert.match(empty, /＋ \{t\("ウォッチリストを開く", "Open your watchlist"\)\}/);
-  assert.match(empty, /<SundayNotice lang=\{lang\} variant="box" \/>/);
+  assert.doesNotMatch(empty, /SundayNotice/);
   assert.match(read("../app/research/watchlist/empty-watchlist.tsx"), /emptyWatchlistSuggestions = \["NVDA", "MU", "AMD", "AVGO", "NBIS", "GOOGL", "SNDK", "META"\]/);
   const css = read("../app/research/notebook/screen.module.css");
-  assert.match(css, /^\.weekWord, \.sideNotice, \.emptySide, \.boxNotice \{ display:none; \}/m);
+  assert.match(css, /^\.weekWord, \.emptySide \{ display:none; \}/m);
   assert.match(desktop(css), /\.add \{ display:none; \}/);
   assert.match(desktop(css), /\.starterChips \{ display:grid; grid-template-columns:repeat\(4,minmax\(0,1fr\)\);/);
   const screen = read("../app/research/notebook/screen.tsx");

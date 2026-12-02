@@ -33,8 +33,7 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
   const rows = [...view.matchAll(/row\(icons\.(\w+), t\("([^"]+)", "([^"]+)"\), t\((["`])(.*?)\4, (["`])(.*?)\6\)/g)]
     .map(m => ({ icon: m[1], ja: m[2], en: m[3], descJa: fill(m[5]), descEn: fill(m[7]) }))
     // RESOLUTE (a separate purchase), 価格通知 (only while the monitor delivers it) and the owner's 週刊の下書き are not PRO's list.
-    // 銘柄手帳 is FREE (decided Oct 26), so its recap is not shown in the PRO tour (owner pack account-cancel-notebook-1202, section 3).
-    .filter(row => !["anchor", "price", "pencil", "notebook"].includes(row.icon));
+    .filter(row => !["anchor", "price", "pencil"].includes(row.icon));
   assert.equal(rows.length, 7);
   assert.deepEqual(side.PHONE_ALERT_ITEMS, rows);
   assert.equal(side.PHONE_ALERT_ITEMS[1].descJa, "監視22銘柄と追跡28社、計50社を網羅");

@@ -6,8 +6,8 @@ const monitored = providers.length, tracked = earningsOnlyProviders.length;
 type Icon = keyof typeof icons;
 /** The alerts a PRO member chooses on the real phone-notification settings (notification-page-view.tsx), with the same names, lines and
  * icons, in the same order (owner pack pro-samples-pc2-1201, section 3). Left out: RESOLUTE (a separate purchase), 価格通知 (shown there
- * only while the monitor delivers it; off by default), the owner's 週刊の下書き, and 銘柄手帳のまとめ (銘柄手帳 is a FREE feature, so the PRO
- * tour does not show it: owner pack account-cancel-notebook-1202, section 3). A test keeps this list in step with the settings. */
+ * only while the monitor delivers it; off by default) and the owner's 週刊の下書き. 銘柄手帳 has no notice any more (owner, Dec 2).
+ * A test keeps this list in step with the settings. */
 export const PHONE_ALERT_ITEMS: { icon: Icon; ja: string; en: string; descJa: string; descEn: string }[] = [
   { icon: "target", ja: "目標株価の変更", en: "Price target changes", descJa: "監視22銘柄を含む主要な大型株が対象", descEn: "Large caps, including the 22 we track" },
   { icon: "earnings", ja: "決算の速報", en: "Earnings updates", descJa: `監視${monitored}銘柄と追跡${tracked}社、計${monitored + tracked}社を網羅`, descEn: `${monitored + tracked} stocks: ${monitored} core + ${tracked} more` },
