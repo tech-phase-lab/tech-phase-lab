@@ -25,7 +25,7 @@
 .scenario b { display: inline-block; min-width: 4.5em; margin-right: 6px; font-size: 12px; color: #d9b45b; font-weight: 600; }
 /* 翌日の市場の反応: figures from daily prices, two small charts. */
 .reaction { padding-top: 12px; border-top: 1px dashed #2a3c4c; }
-.reactionWhen { margin: 0 0 8px; font-size: 12px; color: #8697a7; }
+.reactionCredit { margin: 8px 0 0; font-size: 11px; line-height: 1.6; color: #8697a7; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
 .stats div:last-child:nth-child(odd) { grid-column: 1 / -1; } /* an odd last tile (SMHとの差) spans the row, never half width alone */
 .stats div { padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .03); border: 1px solid #22313f; }
@@ -35,4 +35,3 @@
 .chart { margin: 0; padding: 8px 10px 4px; border-radius: 10px; border: 1px solid #22313f; background: rgba(0, 0, 0, .15); }
 .chart figcaption { font-size: 11px; color: #8697a7; margin-bottom: 4px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.reactionNote { margin: 8px 0 0; font-size: 11px; line-height: 1.6; color: #8697a7; }

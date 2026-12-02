@@ -1649,6 +1649,9 @@
   font-size: 12px;
   line-height: 1.6;
 }
+/* The MU sample line sits between the title and these facts: the facts' pull-up (-8px) would run into it (08d, Dec 2). */
+.sampleNote { margin: 0 0 16px; }
+.sampleNote + .announcementContext { margin-top: 0; }
 .announcementContext > div { min-width: 0; }
 .announcementContext dt { color: var(--muted); font-size: 11px; }
 .announcementContext dd { margin: 2px 0 0; overflow-wrap: anywhere; }

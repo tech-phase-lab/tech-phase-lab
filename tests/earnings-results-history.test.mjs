@@ -95,8 +95,8 @@ test('the row note says where the figures were read', () => {
   const post = { ...issuer, id: '5', researchId: 'x-result-5', url: 'https://x.com/wallstengine/status/5', publisher: 'Wall St Engine' };
   assert.equal(earningsResults([], [post])[0].factsFrom, 'post');
   const panel = source('app/research/calendar/economic-results-panel.tsx');
-  // a third-party post still says so; the issuer's own figures need no filler line (owner, Nov 23)
-  assert.match(panel, /row\.factsFrom === "post" && <p>\{ja \? "数値は速報投稿によるもので、会社資料では未確認です。"/);
+  // Owner, Dec 2 (04c): no line under a post's figures either; the issuer's own figures need no filler line (owner, Nov 23)
+  assert.doesNotMatch(panel, /速報投稿によるもので|results flash post/);
   assert.doesNotMatch(panel, /会社の決算資料から数値を読み取りました/);
 });
 
