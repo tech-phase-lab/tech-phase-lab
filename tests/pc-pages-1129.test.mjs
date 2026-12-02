@@ -89,7 +89,7 @@ test("Financial Radar: genres as one row of chips on a computer, chart left and 
   assert.doesNotMatch(sample, /\.rankingWrap\{[^}]*(contain:size|overflow-y|max-height)/, "nor in the tour's sample");
 });
 
-test("銘柄手帳 on a computer: week row with words, 今週の値動き on the left (PRO: each stock's %; FREE: counts and today's line), entries on the right", () => {
+test("銘柄手帳 on a computer: week row with words, 今週の値動き on the left (each stock's %, FREE too since Dec 2), entries on the right", () => {
   const screen = read("../app/research/notebook/screen.tsx");
   assert.match(screen, /‹<span className=\{styles\.weekWord\} aria-hidden="true">\{t\("前の週", "Previous week"\)\}<\/span>/);
   assert.match(screen, /<span className=\{styles\.weekWord\} aria-hidden="true">\{t\("次の週", "Next week"\)\}<\/span>›/);
@@ -100,10 +100,10 @@ test("銘柄手帳 on a computer: week row with words, 今週の値動き on the
   assert.match(css, /\.columns \{ display:grid; grid-template-columns:300px minmax\(0,1fr\); gap:20px; align-items:stretch; \}/);
   assert.match(css, /\.pageNotice \{ display:none; \}/);
   const moves = read("../app/research/notebook/week-moves.tsx");
-  // The % list is drawn only from `rows`, which FREE never has (the server sends no figures and `full` is PRO or the owner).
-  assert.match(moves, /const full = plan === "pro" \|\| owner;/);
+  // The % list is drawn from `rows`, which every reader now has (owner, Dec 2: the notebook is all FREE).
+  assert.match(moves, /const rows = shown\?\.ranked;/);
   assert.match(moves, /\{rows && <>\{counts\(styles\.deskOnly\)\}<ul className=\{styles\.moveList\}>/);
-  assert.match(moves, /PRO版は、どの銘柄が何％動いたかまで見られます。/);
+  assert.doesNotMatch(moves, /PRO版は、どの銘柄が何％動いたかまで見られます。/);
   const movesCss = read("../app/research/notebook/week-moves.module.css");
   assert.match(movesCss, /^\.deskTitle, \.deskOnly, \.moveList \{ display:none; \}/m, "phones keep the tiles");
   assert.match(desktop(movesCss), /\.phoneOnly \{ display:none; \}/);

@@ -32,9 +32,6 @@
 .foldList b { font:600 12px var(--font-geist-mono),monospace; color:#e8edf3; }
 .foldList time { font:10.5px var(--font-geist-mono),monospace; color:#6f8097; }
 .note { margin:12px 0 0; padding:12px 14px; border:1px solid #243244; border-radius:10px; background:#0d141d; color:#aab6c4; font-size:13px; line-height:1.7; }
-.lock { margin:0; padding:10px 14px; border:1px solid rgba(217,181,106,.3); border-radius:10px; background:#0d141d; color:#c9b88f; font-size:12.5px; line-height:1.75; }
-.lock b { margin-right:8px; padding:2px 9px; border-radius:999px; background:#d9b56a; color:#1a1405; font-size:10.5px; letter-spacing:.1em; }
-.lock a { color:#e6cf9a; text-decoration:underline; text-underline-offset:3px; }
 .fine { margin:14px 2px 0; font-size:10.5px; color:#5d6c80; line-height:1.7; }
 
 /* Computers, 1024px and wider (owner pack pc-3pages-1129, section 3): the filters read すべて・ニュース・決算・目標株価, then one entry per line,
