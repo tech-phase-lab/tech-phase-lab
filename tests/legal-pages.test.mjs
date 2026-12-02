@@ -49,8 +49,9 @@ test("the pages are public drafts: no sign-in, not indexed, at /terms and /priva
 
 test("links: LP footer and home footer reach both pages; the menu no longer carries them (owner, Oct 28)", () => {
   const lp = read("../app/resolute/lp/landing.tsx");
-  assert.match(lp, /href="\/terms">利用規約/);
-  assert.match(lp, /href="\/privacy">プライバシーポリシー</);
+  // Owner, Dec 2: the LP footer opens each document in a sheet over the page; the link keeps its real address (lib/legal/docs.ts).
+  assert.match(lp, /<LegalLink doc="terms" en=\{false\}>利用規約/);
+  assert.match(lp, /<LegalLink doc="privacy" en=\{false\}>プライバシーポリシー</);
   const header = read("../app/research/site-header.tsx");
   assert.doesNotMatch(header, /href="\/terms"/); assert.doesNotMatch(header, /href="\/privacy"/);
   const home = read("../app/research/research-dashboard.tsx");

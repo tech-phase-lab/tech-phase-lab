@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
-import { CheckoutLines, resoluteBuyLines, termsHref } from "../../legal/agree-button";
+import { CheckoutLines, resoluteBuyLines } from "../../legal/agree-button";
+import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
@@ -180,7 +181,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {busy && !completingNow && <p role="status" className={styles.small}>{en?"Checking…":"確認しています…"}</p>}
   </section>
   </div>
-  <footer className={styles.foot}>{!uncertain && (!attempt.current || order) && order?.state!=="capturing" && <a href={checkoutUrl(language)}>{en?"Start a new order":"新しい注文へ"}</a>}<a href={`/resolute?lang=${language}`}>{en?"Back to RESOLUTE":"RESOLUTEへ戻る"}</a><a href={termsHref(en)} target="_blank" rel="noopener">{en?"Terms of Service":"利用規約"}</a><a href={`/commerce${en?"?lang=en":""}`} target="_blank" rel="noopener">{en?"Legal Notice":"特定商取引法"}</a></footer>
+  <footer className={styles.foot}>{!uncertain && (!attempt.current || order) && order?.state!=="capturing" && <a href={checkoutUrl(language)}>{en?"Start a new order":"新しい注文へ"}</a>}<a href={`/resolute?lang=${language}`}>{en?"Back to RESOLUTE":"RESOLUTEへ戻る"}</a><LegalLink doc="terms" en={en} target="_blank" rel="noopener">{en?"Terms of Service":"利用規約"}</LegalLink><LegalLink doc="commerce" en={en} target="_blank" rel="noopener">{en?"Legal Notice":"特定商取引法"}</LegalLink></footer>
   </div>
  </main>;
 }
