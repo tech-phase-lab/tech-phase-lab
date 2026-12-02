@@ -82,21 +82,24 @@ test("見本1-4: after cancelling, the card reads 「12/31まで」, 「自動�
   assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1, "no other place opens the sheet with the line");
 });
 
-test("the resume charge line (owner, Dec 2): one exact line, only with PRO time left; never on a plain sign-up", () => {
-  const JA = "今日から新しく1か月分（年額は1年分）を請求します。今の残り期間は足されません。";
-  const EN = "We'll charge a new month (or year) starting today. Your remaining time isn't added.";
-  assert.deepEqual({ ...sheets.RESUME_CHARGE_LINE }, { ja: JA, en: EN });
+test("the resume charge line (owner, Dec 2): one exact line per plan, only with PRO time left; never on a plain sign-up", () => {
+  const LINES = { month: { ja: "今日から1か月分を請求します。残り期間は足されません。", en: "We'll charge one month from today. Remaining time isn't added." },
+    year: { ja: "今日から1年分を請求します。残り期間は足されません。", en: "We'll charge one year from today. Remaining time isn't added." } };
+  assert.deepEqual(JSON.parse(JSON.stringify(sheets.RESUME_CHARGE_LINE)), LINES);
   const sheet = props => renderToStaticMarkup(createElement(sheets.UpgradeSheet, { mode: "live", refresh: async () => {}, onClose: () => {}, ...props }));
-  for (const props of [{ ja: true }, { ja: false }, { ja: true, resume: false, period: "year" }, { ja: true, currency: "USD" }]) {
-    const html = sheet(props);
-    assert.doesNotMatch(html, /data-resume-line|今日から新しく|We&#x27;ll charge a new/, JSON.stringify(props));
+  const esc = text => text.replaceAll("'", "&#x27;");
+  for (const props of [{ ja: true }, { ja: false }, { ja: true, resume: false, period: "year" }, { ja: false, resume: false, currency: "USD" }]) {
+    assert.doesNotMatch(sheet(props), /data-resume-line|請求します。残り期間|Remaining time isn/, JSON.stringify(props));
   }
-  for (const [props, line] of [[{ ja: true, resume: true }, JA], [{ ja: true, resume: true, period: "year", currency: "USD" }, JA], [{ ja: false, resume: true, period: "year", currency: "USD" }, EN.replace("'", "&#x27;").replace("'", "&#x27;")]]) {
-    const html = sheet(props);
+  for (const period of ["month", "year"]) for (const ja of [true, false]) for (const currency of ["JPY", "USD"]) {
+    const html = sheet({ ja, resume: true, period, currency });
     assert.equal((html.match(/data-resume-line=""/g) ?? []).length, 1);
-    assert.ok(html.includes(`data-resume-line="">${line}</p>`), JSON.stringify(props));
+    assert.ok(html.includes(`data-resume-line="">${esc(LINES[period][ja ? "ja" : "en"])}</p>`), `${period} ${ja} ${currency}`);
+    const other = LINES[period === "month" ? "year" : "month"][ja ? "ja" : "en"];
+    assert.ok(!html.includes(esc(other)), "only the member's own plan");
+    assert.ok(html.includes(ja ? 'class="resumeLine " data-resume-line' : 'class="resumeLine resumeLineEn" data-resume-line'), "English only is set a little smaller");
   }
-  assert.doesNotMatch(read("../app/research/account/account-sheets.tsx"), /再開すると|If you resume/);
+  assert.doesNotMatch(read("../app/research/account/account-sheets.tsx"), /再開すると|If you resume|（年額は1年分）/);
 });
 
 // ---- the cancel confirmation (見本1-3) and the screen after it (見本1-4), mounted with stubbed reads
