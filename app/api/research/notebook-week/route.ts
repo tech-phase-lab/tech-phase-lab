@@ -1,12 +1,13 @@
 import { getMembership } from "@/lib/membership/server";
-import { proPageAllowed } from "@/lib/membership/pro-access";
 import { loadReturnsFor, themePricesConfigured } from "@/lib/research/theme-prices";
 import { cleanTickers, weekBounds, weekChange, weekSummary } from "@/lib/research/watchlist-week";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
-/** 銘柄手帳 (the watchlist weekly review): a signed-in member always gets the counts (up / down); only PRO gets which stocks and by how much.
+/** 銘柄手帳 (the watchlist weekly review): every signed-in member, FREE or PRO, gets every stock's move (owner, Dec 2: the notebook is a FREE
+ * feature, decided on Oct 26; only the ハイテク速報 inside it keeps the FREE limit, which /api/research/news and /api/research/company-wire
+ * apply). Signed out, the page keeps asking to sign in for the moves (owner pack account-cancel-notebook-1202, section 3).
  * The move is the week the page shows (Monday to Friday): its last close against the close before that Monday. */
 export async function GET(request: Request) {
   try {
@@ -23,9 +24,6 @@ export async function GET(request: Request) {
     const summary = weekSummary(priced.map(item => ({ ticker: item.ticker, returns: { "1w": item.change } })), tickers);
     // The closes the moves run between: the latest base and end any stock used (a stock with a gap keeps its own).
     const from = priced.map(item => item.base).sort().at(-1) ?? null, asOf = priced.map(item => item.end).sort().at(-1) ?? null;
-    // PRO, or either owner account always (AGENTS.md, operator access). Checked after the read: access may expire meanwhile.
-    const full = proPageAllowed(member);
-    const { ranked, ...counts } = summary;
-    return Response.json({ ok: true, from, asOf, full, ...counts, ...(full ? { ranked } : {}) }, { headers });
+    return Response.json({ ok: true, from, asOf, ...summary }, { headers });
   } catch { return Response.json({ ok: false, error: "unavailable" }, { status: 503, headers }); }
 }

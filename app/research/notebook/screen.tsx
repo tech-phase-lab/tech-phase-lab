@@ -9,7 +9,7 @@ import { WEEK_TICKER_LIMIT } from "@/lib/research/watchlist-week";
 import { weekRangeLabel } from "@/lib/research/stock-notebook";
 import StockNotebook from "./stock-notebook";
 import WeekMoves from "./week-moves";
-import EmptyNotebook, { SundayNotice } from "./empty-notebook";
+import EmptyNotebook from "./empty-notebook";
 import { notebookSources, notebookWeek } from "./notebook-data";
 import { useMemberSettled } from "../member-display-provider";
 import styles from "./screen.module.css";
@@ -85,13 +85,11 @@ export default function NotebookScreen() {
             <div className={styles.side}>
               {everything.length > WEEK_TICKER_LIMIT && !selected && <p className={styles.cap}>{t(`登録が多いため、先頭の${WEEK_TICKER_LIMIT}銘柄を集計しています。リストを選ぶと、そのリストの分を集計します。`, `Showing the first ${WEEK_TICKER_LIMIT} stocks. Pick a list to see that list.`)}</p>}
               {weeksBack === 0 ? <WeekMoves key={tickers.join(",")} tickers={tickers} lang={lang} /> : <p className={styles.cap}>{t("値動きは、今週の分だけ表示します。", "Price moves are shown for this week only.")}</p>}
-              <SundayNotice lang={lang} variant="side" />
             </div>
             <div className={styles.entries}><StockNotebook key={`${tickers.join(",")}:${weeksBack}`} tickers={tickers} lang={lang} weeksBack={weeksBack} /></div>
           </div>
         </>
         : <EmptyNotebook lang={lang} range={range} listLabel={firstLabel} disabled={!editable} onAdd={addToFirst} />}
-      {ready && <SundayNotice lang={lang} variant="page" />}
       </div>
     </div>
   </ResearchToolShell>;

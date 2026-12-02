@@ -51,7 +51,7 @@ class PreferenceTests(unittest.TestCase):
 
     def test_defaults_and_old_database_migrate_without_changing_existing_delivery(self):
         prefs = self.read()
-        self.assertTrue(all(prefs[k] for k in ('targets', 'earnings', 'news', 'weeklyNotebook')))
+        self.assertTrue(all(prefs[k] for k in ('targets', 'earnings', 'news')))
         self.assertEqual(set(prefs['newsTickers']), set(push.monitored_news_tickers()))
         self.assertTrue(push.notification_allowed(self.db, self.device, 'news', ['OUTSIDE']))
         self.db.execute('DROP TABLE push_device_preferences')
@@ -103,7 +103,7 @@ class PreferenceTests(unittest.TestCase):
     def test_invalid_settings_and_other_member_or_key_cannot_read_or_write(self):
         before = self.read()
         for bad in [{'targets': 0}, {'news': 'false'}, {'newsTickers': '*'}, {'newsTickers': ['UNKNOWN']},
-                    {'weeklyNotebook': None}, {'newsTickers': [12]}, {'extra': True}, {}, None]:
+                    {'rizelNote': None}, {'newsTickers': [12]}, {'extra': True}, {}, None]:
             with self.assertRaises(ValueError): self.save(bad)
             self.assertEqual(self.read(), before)
         other_sub = subscription()
@@ -118,9 +118,9 @@ class PreferenceTests(unittest.TestCase):
         push.register_member(self.db, second, {'MU'}, self.now - 10)
         self.deliver([event()])
         since = self.db.execute('SELECT since FROM push_devices WHERE id=?', (self.device,)).fetchone()[0]
-        self.save({'weeklyNotebook': False})
+        self.save({'rizelNote': True})
         self.save({'targets': False, 'newsTickers': ['MU', 'MU']})
-        self.assertFalse(self.read()['weeklyNotebook'])
+        self.assertTrue(self.read()['rizelNote'])
         self.assertEqual(self.read()['newsTickers'], ['MU'])
         self.assertEqual(self.db.execute('SELECT since FROM push_devices WHERE id=?', (self.device,)).fetchone()[0], since)
         self.assertEqual(self.db.execute('SELECT count(*) FROM push_deliveries').fetchone()[0], 2)
@@ -129,7 +129,7 @@ class PreferenceTests(unittest.TestCase):
         self.db = awake(push.connect(self.path))
         push.register_member(self.db, self.payload, {'MU'}, self.now)
         self.assertFalse(self.read()['targets'])
-        self.assertFalse(self.read()['weeklyNotebook'])
+        self.assertTrue(self.read()['rizelNote'])
 
     def test_unreadable_settings_fail_open_but_membership_still_fails_closed(self):
         self.save({'targets': False, 'earnings': False, 'news': False})
@@ -148,21 +148,17 @@ class PreferenceTests(unittest.TestCase):
             return self.now + 60
         self.assertEqual(self.deliver([event()], entitlement), [])
 
-    def test_weekly_off_and_send_time_change_use_existing_column(self):
-        sunday = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc).timestamp()
-        payload = {**self.payload, 'accessExpiresAt': sunday + 100}
-        push.register_member(self.db, payload, {'MU'}, sunday - 10)
-        push.member_preferences(self.db, {**payload, 'preferences': {'weeklyNotebook': False}}, save=True, now=sunday)
-        calls = []
-        send = lambda *_: calls.append(True) or 201
-        push.deliver_weekly(self.db, send, sunday, wall_now=lambda: sunday, entitlement=lambda _: sunday+100)
-        self.assertEqual(calls, [])
-        push.member_preferences(self.db, {**payload, 'preferences': {'weeklyNotebook': True}}, save=True, now=sunday)
-        def entitlement(_):
-            push.member_preferences(self.db, {**payload, 'preferences': {'weeklyNotebook': False}}, save=True, now=sunday)
-            return sunday+100
-        push.deliver_weekly(self.db, send, sunday, wall_now=lambda: sunday, entitlement=entitlement)
-        self.assertEqual(calls, [])
+    def test_removed_notebook_switch_is_ignored_and_never_shown(self):
+        # Owner, Dec 2: 銘柄手帳 has no phone notice. An older screen may still send the switch: accepted, ignored, never stored or shown.
+        before = self.read()
+        self.assertNotIn('weeklyNotebook', before)
+        self.save({'weeklyNotebook': False})
+        plain = lambda prefs: {**prefs, 'newsTickers': sorted(prefs['newsTickers'])}
+        self.assertEqual(plain(self.read()), plain(before))
+        push.register_member(self.db, {**self.payload, 'weeklyNotebook': False}, {'MU'}, self.now)
+        self.assertNotIn('weeklyNotebook', self.read())
+        self.assertFalse(hasattr(push, 'deliver_weekly'))
+        self.assertIn('weekly_notebook', {row['name'] for row in self.db.execute('PRAGMA table_info(push_devices)')})
 
     def test_rizel_note_notice_is_off_by_default_and_never_carries_the_text(self):
         self.assertFalse(self.read()['rizelNote'])

@@ -87,7 +87,7 @@ test("every way in asks for the purchase day when there is no yen rate, defaulti
   assert.doesNotMatch(screen, /入力すると、円での損益も表示できます。/);
 });
 
-test("naming (owner, Nov 29): the feature is 「銘柄手帳」 / Stock Notebook everywhere, also in the list of what ends with PRO", () => {
-  assert.ok(PRO_ONLY_FEATURES.some(feature => feature.ja === "銘柄手帳" && feature.en === "Stock Notebook"));
+test("naming (owner, Nov 29): the feature is 「銘柄手帳」 / Stock Notebook; since Dec 2 it is FREE, so not in the list of what ends with PRO", () => {
+  assert.ok(!PRO_ONLY_FEATURES.some(feature => feature.ja === "銘柄手帳" || feature.en === "Stock Notebook"));
   assert.ok(!PRO_ONLY_FEATURES.some(feature => /ウォッチリストの振り返り|weekly review/i.test(`${feature.ja} ${feature.en}`)));
 });
