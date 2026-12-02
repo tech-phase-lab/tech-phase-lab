@@ -262,6 +262,34 @@ class FigureTests(Base):
         self.assertTrue(row["resultJa"].startswith("民間の雇用者数 +86,000人"))
         self.assertEqual(row["sources"][0]["publisher"], "ADP（公式発表）")
 
+    def test_every_scheduled_adp_release_has_a_watch_open_at_its_time(self):
+        # Dec 2, 2026: the November report (+76,000) never reached the calendar because only October's release had a watch.
+        schedule = json.loads((Path(__file__).resolve().parents[1] / "scripts/research/release_schedule.json").read_text(encoding="utf-8"))
+        releases = [ev.parse_time(row["at"]) for row in schedule["events"] if row.get("indicator") == "adp" and row.get("phase") == "release"]
+        self.assertGreaterEqual(len(releases), 2)
+        for moment in releases:
+            watches = [w for w in CONFIG["watches"] if w["id"].startswith("adp-") and ev.parse_time(w["from"]) <= moment < ev.parse_time(w["until"])]
+            self.assertEqual(len(watches), 1, moment)
+
+    def test_the_november_release_of_dec_2_publishes_plus_76000(self):
+        title = "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November"
+        urls = {feed["url"] for feed in CONFIG["feeds"] if feed["publisher"] == "Google News ADP 2"}
+        moment = datetime(2026, 12, 2, 13, 15, 30, tzinfo=timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+
+        def transport(url):
+            if url in urls:
+                return (f"<?xml version='1.0'?><rss><channel><item><title>{title} - PR Newswire</title><link>https://www.prnewswire.com/news-releases/"
+                        f"adp-national-employment-report-private-sector-employment-increased-by-76-000-jobs-in-november-302955374.html</link>"
+                        f"<pubDate>{moment}</pubDate><source url='https://x'>PR Newswire</source></item></channel></rss>").encode()
+            raise OSError("unreachable")
+        ev.run_once(self.path, datetime(2026, 12, 2, 14, 20, tzinfo=timezone.utc), CONFIG, transport)
+        row = self.view()[0][0]
+        self.assertEqual(row["id"], "adp-2026-11")
+        self.assertEqual(row["titleJa"], "ADP雇用統計（11月）")
+        self.assertTrue(row["resultJa"].startswith("民間の雇用者数 +76,000人"), row["resultJa"])
+        for headline in ["ADP: U.S. private employers added 76,000 jobs in November", "Private sector added 76,000 jobs in November, below expectations, ADP says"]:
+            self.assertEqual(ev.read_figure(headline, ADP["numeric"]), 76000, headline)
+
 
 class HttpTests(Base):
     def test_the_owner_lists_results_and_feeds_and_can_withdraw_through_the_editor_token(self):

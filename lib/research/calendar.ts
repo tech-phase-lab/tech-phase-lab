@@ -498,6 +498,15 @@ export const economicResults = [{
   sourceUrl: "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
   verifiedOn: "2026-11-28",
 }, {
+  // Checked on Dec 2 against ADP's own release on PR Newswire (+76,000; October revised from 86,000 to 67,000). The automatic reader had no
+  // watch for this release; it replaces this row (same id) once it reads the same figure.
+  id: "adp-2026-11", title: { ja: "ADP雇用統計（11月）", en: "ADP employment report (November)" },
+  sourceName: "ADP", releasedAt: "2026-12-02T08:15:00-05:00",
+  result: { ja: "民間の雇用者数 +76,000人", en: "Private-sector employment +76,000" },
+  detail: { ja: "ADPの発表（PR Newswire）で、11月の民間の雇用者数の変化は+76,000人でした。10月分は+86,000人から+67,000人に修正されました。", en: "ADP's release (PR Newswire) shows private-sector employment up 76,000 in November; October was revised from 86,000 to 67,000." },
+  sourceUrl: "https://www.prnewswire.com/news-releases/adp-national-employment-report-private-sector-employment-increased-by-76-000-jobs-in-november-302955374.html",
+  verifiedOn: "2026-12-02",
+}, {
   // Confirmed on the night of Nov 4 (ADP's own release on PR Newswire, CNBC and others all give +86,000). The automatic reader replaces this row (same id) when it has the same figure from the sources.
   id: "adp-2026-10", title: { ja: "ADP雇用統計（10月）", en: "ADP employment report (October)" },
   sourceName: "ADP", releasedAt: "2026-11-04T08:15:00-05:00",
