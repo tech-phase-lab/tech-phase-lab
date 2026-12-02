@@ -74,7 +74,7 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   // Owner decision 案B: renewal as implemented today, the same for everyone (notice, then renew only if you choose).
   assert.deepEqual(agree.RESOLUTE_CHECKOUT_LINES.ja, ["通知機能は1年間。2年目からの更新（5,980円・PRO会員3,980円）は、更新時期にお知らせし、ご希望の方だけ更新します。", "お客様都合の返金はできません(二重課金・当方の不具合で使えない場合を除く)"]);
   assert.deepEqual(agree.RESOLUTE_CHECKOUT_LINES.en, ["Alerts run for one year. For renewal from year two ($39, PRO $29), we'll let you know when it's time to renew; only those who choose to renew are renewed.", "No refunds for change of mind (except double charges or if a fault on our side stops it from working)."]);
-  assert.equal(agree.PRO_CHECKOUT_LINE.ja, "月額・年額とも解約するまで自動更新。いつでも解約できます。");
+  assert.equal(agree.PRO_CHECKOUT_LINE, undefined, "the PRO renewal line is gone from every PRO sign-up (owner, Dec 2)");
   const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server");
   const ja = renderToStaticMarkup(createElement(agree.default, { en: false, onClick: () => {} })), en = renderToStaticMarkup(createElement(agree.default, { en: true, onClick: () => {} }));
   // Owner, Nov 29: no underlined link inside the button; the terms are linked in the consent line right above it.
@@ -95,11 +95,11 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.match(live, /href=\{termsHref\(en\)\} target="_blank"/); assert.match(live, /href=\{`\/commerce\$\{en/);
 });
 
-test("3: PRO — the final button (account card, resume sheet) carries the same wording and the renewal line; the plan page sells nothing", () => {
+test("3: PRO — the final button (account card, resume sheet) carries the same wording, with no renewal line above the tick on either (owner, Dec 2); the plan page sells nothing", () => {
   assert.doesNotMatch(read("../app/research/account/billing/screen.tsx"), /<AgreeButton|<ConsentCheck|<select|<fieldset/);
+  for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) assert.doesNotMatch(read(file), /CheckoutLines|PRO_CHECKOUT_LINE|月額・年額とも解約するまで自動更新/, file);
   for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) {
     const src = read(file);
-    assert.match(src, /<CheckoutLines lines=\{\[ja \? PRO_CHECKOUT_LINE\.ja : PRO_CHECKOUT_LINE\.en\]\}[^>]*\/>/, file);
     assert.match(src, /<AgreeButton en=\{!ja\}/, file);
   }
   assert.ok(!read("../app/research/account/account-sheets.tsx").includes('t("PayPalへ進む", "Continue to PayPal")'));
