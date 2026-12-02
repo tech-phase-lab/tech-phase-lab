@@ -86,8 +86,8 @@ test("08a: the NVDA free sample points to the PRO benefits", () => {
   assert.ok(!map.includes("他の企業の連関マップはPRO会員限定です。"));
 });
 
-test("08d: the MU sample line no longer runs into the facts under it (text unchanged)", () => {
-  const home = read("app/research/research-dashboard.tsx"), css = read("app/research/research.module.css");
-  assert.ok(home.includes('<p className={styles.sampleNote}>{t("PRO分析の無料サンプルです。ほかの詳細分析はPRO会員向けです。"'));
-  assert.match(css, /\.sampleNote \+ \.announcementContext \{ margin-top: 0; \}/);
+test("08d: the MU sample line is gone: the Research Note is FREE in full (owner's research-note pack, Dec 2, supersedes the spacing fix)", () => {
+  const home = read("app/research/research-dashboard.tsx");
+  assert.ok(!home.includes("PRO分析の無料サンプルです。ほかの詳細分析はPRO会員向けです。"));
+  assert.ok(!home.includes("styles.sampleNote"));
 });

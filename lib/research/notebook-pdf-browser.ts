@@ -1,6 +1,9 @@
 import { inkColors, type Annotation } from "./annotations";
 import { createNotebookPdf, type PdfBlock, type PdfRun, type PdfMark, type FontSubset } from "./notebook-pdf";
 
+/** Printed stamp colours (owner, Dec 2): 気になる mint, なるほど pink, 熱い orange, 注意 red, 大事 yellow. */
+const STAMP_PRINT: Record<string, string> = { curious: "#2f9e78", insight: "#d2588f", hot: "#e07a2c", caution: "#d9483f", important: "#c99a12" };
+
 export function notebookPdfBlocks(root: HTMLElement, notes: Annotation[], lang: string): PdfBlock[] {
   const blocks: PdfBlock[] = []; let pending: PdfRun[] = [];
   let size = 12; let indent = 0;
@@ -19,6 +22,38 @@ export function notebookPdfBlocks(root: HTMLElement, notes: Annotation[], lang: 
       if (color) marks = [...marks, { id: `${markId}:${node.dataset.inkPart ?? ""}`, kind: node.dataset.inkKind ?? "", color }];
     }
     const layout = node.dataset.pdf;
+    // The Research Note article (owner, Dec 2): company・公式発表・date on one line, mint headings, stamps, numbers on one line, sticky notes.
+    if (layout === "company" && root.querySelector('[data-pdf="date"]')) { flush(); blocks.push({ kind: "head", runs: [{ text: text(node) }] }); return; }
+    if (layout === "date") {
+      flush();
+      const head = blocks.findLast(block => block.kind === "head");
+      if (head) head.runs.push({ text: `${lang === "ja" ? "・" : " · "}${text(node)}` }); else blocks.push({ kind: "head", runs: [{ text: text(node) }] });
+      return;
+    }
+    if (layout === "stamps") {
+      flush();
+      const stamps = [...node.querySelectorAll<HTMLElement>('button[aria-pressed="true"]')].map(button => ({
+        label: [...button.childNodes].filter(child => !(child instanceof HTMLElement && child.getAttribute("aria-hidden") === "true")).map(child => child.textContent ?? "").join("").trim(),
+        color: STAMP_PRINT[button.dataset.stamp ?? ""] ?? "#7a8794",
+      }));
+      if (stamps.length) blocks.push({ kind: "stamps", runs: [], stamps });
+      return;
+    }
+    if (layout === "numbers") {
+      flush();
+      const runs: PdfRun[] = [];
+      [...node.children].filter(child => !(child instanceof HTMLElement && child.hasAttribute("data-ink-outline"))).forEach((item, index) => {
+        if (item instanceof HTMLElement && item.dataset.pdf === "sticky") return;
+        if (index) runs.push({ text: "　" });
+        runs.push({ text: `${text(item.querySelector("span"))}${lang === "ja" ? "：" : ": "}` }, ...collect(item.querySelector("strong")?.childNodes ?? [], marks));
+      });
+      blocks.push({ runs, size: 11.5 });
+      for (const sticky of node.querySelectorAll<HTMLElement>(':scope > [data-pdf="sticky"]')) walk(sticky, marks);
+      return;
+    }
+    if (layout === "sticky") { flush(); blocks.push({ kind: "sticky", runs: [{ text: text(node.querySelector("[data-sticky-text]")) }], day: text(node.querySelector("[data-sticky-day]")) || undefined }); return; }
+    if (layout === "original") return;
+    if (layout === "section" && root.querySelector('[data-pdf="date"]')) { flush(); blocks.push({ kind: "heading", runs: collect(node.childNodes, marks) }); return; }
     if (layout === "meta") { flush(); const [first, ...rest] = [...node.children].map(child => text(child)); blocks.push({ kind: "meta", runs: [{ text: first ?? "" }], right: [{ text: rest.join(" ") }] }); return; }
     if (layout === "company") { flush(); blocks.push({ kind: "company", runs: collect(node.childNodes, marks) }); return; }
     if (layout === "title") { flush(); blocks.push({ kind: "title", runs: collect(node.childNodes, marks) }); return; }
@@ -67,7 +102,8 @@ export function notebookPdfBlocks(root: HTMLElement, notes: Annotation[], lang: 
       if (node.tagName === "LI") pending.push({ text: "• " });
     }
     for (const child of node.childNodes) walk(child, marks, href);
-    if (markId && node.dataset.inkTail === "true" && node.dataset.inkKind === "note") {
+    if (markId && node.dataset.inkTail === "true" && node.dataset.inkKind === "note" && !root.querySelector('[data-pdf="sticky"]')) {
+      // An older article layout without sticky notes: the note is numbered and set at the foot of its page.
       const note = notes.find(mark => mark.id === markId)?.note;
       if (note) { if (!memoNumber.has(markId)) memoNumber.set(markId, memoNumber.size + 1); pending.push({ text: "", memo: { index: memoNumber.get(markId)!, text: note } }); }
     }
@@ -76,7 +112,7 @@ export function notebookPdfBlocks(root: HTMLElement, notes: Annotation[], lang: 
   for (const node of root.childNodes) walk(node);
   flush();
   // A note whose marker did not appear in the article (its passage changed) is still listed at the end.
-  const unplaced = notes.filter(n => n.note && !memoNumber.has(n.id));
+  const unplaced = root.querySelector('[data-pdf="sticky"]') ? [] : notes.filter(n => n.note && !memoNumber.has(n.id));
   if (unplaced.length) {
     blocks.push({ runs: [{ text: lang === "ja" ? "自分のメモ" : "My notes" }], size: 16 });
     for (const note of unplaced) {
@@ -101,6 +137,9 @@ export async function generateNotebookPdf(content: HTMLElement, marks: Annotatio
   // The bold subsets are for the headings only; if they cannot be had, the headings are set in the regular weight.
   const boldResponse = await fetch("/research-pdf-fonts/manifest-bold.json").catch(() => null);
   const boldManifest: FontSubset[] | null = boldResponse?.ok ? await boldResponse.json().catch(() => null) : null;
-  const bytes = await createNotebookPdf(blocks, title, manifest, fetchFont, lang, new Date(), boldManifest ? { manifest: boldManifest, loadFont: fetchFont } : undefined);
+  const original = content.querySelector<HTMLAnchorElement>('[data-pdf="original"]')?.getAttribute("href");
+  let source: string | undefined;
+  try { source = original ? new URL(original).hostname : undefined; } catch { source = undefined; }
+  const bytes = await createNotebookPdf(blocks, title, manifest, fetchFont, lang, new Date(), boldManifest ? { manifest: boldManifest, loadFont: fetchFont } : undefined, source);
   return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
 }

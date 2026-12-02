@@ -43,10 +43,11 @@ function PdfPage({ pdf, number, lang, selecting, selected, onToggle, onReady, on
   }, [pdf, number, onReady, onError]);
   const label = lang === "ja" ? `${number} / ${pdf.numPages} ページ` : `Page ${number} of ${pdf.numPages}`;
   return <figure className={`${styles.page} ${selecting && selected ? styles.selectedPage : ""}`}>
-    <figcaption>{selecting && selected && <span aria-hidden="true">✓ </span>}{lang === "ja" ? `${number}ページ` : `Page ${number}`}</figcaption>
+    <figcaption>{lang === "ja" ? `${number}ページ` : `Page ${number}`}</figcaption>
     <div ref={frame} className={styles.paper}>
       <canvas ref={canvas} role="img" aria-label={label} />
-      {selecting && <button className={styles.pageTap} aria-label={lang === "ja" ? `${number}ページを選択` : `Select page ${number}`} aria-pressed={selected} onClick={onToggle} />}
+      {/* Choosing pages (owner, Dec 2): a check at each page's top right, all on at first. */}
+      {selecting && <button className={styles.pageTap} role="checkbox" aria-label={lang === "ja" ? `${number}ページを保存する` : `Save page ${number}`} aria-checked={selected} onClick={onToggle}><span className={styles.pageCheck} aria-hidden="true">{selected ? "✓" : ""}</span></button>}
     </div>
   </figure>;
 }
@@ -63,12 +64,16 @@ export default function NotebookPdfPreview({ snapshot, onClose }: { snapshot: Pd
   const [ready, setReady] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [noPages, setNoPages] = useState(false);
   const current = result?.attempt === attempt ? result : null;
   const pageKey = pageNumbers?.join(",") ?? "all";
-  const exportFile = pageNumbers === null ? current : selection?.source === current?.file && selection?.pages === pageKey ? selection : null;
-  const visiblePages = pageNumbers ?? Array.from({ length: current?.pdf.numPages ?? 0 }, (_, index) => index + 1);
+  const total = current?.pdf.numPages ?? 0;
+  const allPages = Array.from({ length: total }, (_, index) => index + 1);
+  const everyPage = pageNumbers === null || pageNumbers.length === total;
+  const exportFile = everyPage ? current : selection?.source === current?.file && selection?.pages === pageKey ? selection : null;
+  const visiblePages = pageNumbers ?? allPages;
   function changePages(numbers: number[] | null) {
-    setSelection(null); setPageNumbers(numbers); setSelectionError(false); setSaveError(false);
+    setSelection(null); setPageNumbers(numbers); setSelectionError(false); setSaveError(false); setNoPages(false);
   }
   const t = (ja: string, en: string) => snapshot.lang === "ja" ? ja : en;
   const onReady = useCallback(() => setReady(true), []);
@@ -113,7 +118,7 @@ export default function NotebookPdfPreview({ snapshot, onClose }: { snapshot: Pd
   }, [snapshot, attempt]);
 
   useEffect(() => {
-    if (!current || !pageNumbers?.length) return;
+    if (!current || !pageNumbers?.length || pageNumbers.length === current.pdf.numPages) return;
     let cancelled = false, url: string | undefined;
     void (async () => {
       try {
@@ -131,10 +136,12 @@ export default function NotebookPdfPreview({ snapshot, onClose }: { snapshot: Pd
   return <dialog ref={dialog} tabIndex={-1} className={styles.preview} aria-label={t("PDFプレビュー", "PDF preview")} onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className={styles.header}>
       <button onClick={onClose} aria-label={t("プレビューを閉じる", "Close preview")}><span aria-hidden="true">×</span>{t("閉じる", "Close")}</button>
-      <button className={styles.selectPages} aria-pressed={selecting} disabled={!current || sharing} onClick={() => {
-        setSelecting(!selecting); changePages(selecting ? null : []);
-      }}>{selecting ? t("全ページに戻す", "Use all pages") : t("ページを選択", "Select pages")}</button>
-      <button className={styles.save} disabled={!exportFile || !ready || failed || selectionError || sharing} onClick={async () => {
+      {/* Only a PDF of two or more pages offers page selection (owner, Dec 2). */}
+      {total >= 2 ? <button className={styles.selectPages} aria-pressed={selecting} disabled={sharing} onClick={() => {
+        setSelecting(!selecting); changePages(selecting ? null : allPages);
+      }}>{t("ページを選択", "Select pages")}</button> : <span className={styles.headerGap} aria-hidden="true" />}
+      <button className={styles.save} disabled={!current || !ready || failed || selectionError || sharing || (Boolean(pageNumbers?.length) && !exportFile)} onClick={async () => {
+        if (selecting && !pageNumbers?.length) { setNoPages(true); return; }
         if (!exportFile) return;
         setSharing(true); setSaveError(false);
         try { await saveNotebookPdf(exportFile.file, exportFile.url, snapshot.title); }
@@ -143,7 +150,8 @@ export default function NotebookPdfPreview({ snapshot, onClose }: { snapshot: Pd
       }}>{t("保存", "Save")}</button>
     </header>
     {selecting && <div className={styles.selectedNumbers} aria-live="polite">
-      {pageNumbers?.length ? pageNumbers.map(number => <span key={number}>{t(`${number}ページ`, `Page ${number}`)}</span>) : <span className={styles.selectionHint}>{t("保存するページをタップ", "Tap the pages to save")}</span>}
+      <span>{t(`${total}ページ中${pageNumbers?.length ?? 0}ページ`, `${pageNumbers?.length ?? 0} of ${total} pages`)}</span>
+      {noPages && <strong role="alert">{t("保存するページを選んでください", "Choose the pages to save")}</strong>}
     </div>}
     <div className={styles.pages}>
       {(saveError || selectionError) && <p role="alert">{t("保存できませんでした。もう一度お試しください。", "Could not save. Please try again.")}</p>}

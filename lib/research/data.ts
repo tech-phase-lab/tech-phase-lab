@@ -19,7 +19,15 @@ export type ResearchEvent = {
   unknown: Copy; next: Copy;
   sources: Source[]; metrics: Metric[];
   previous?: Metric[];
+  /** Key figures an issuer note states (checked against the release by the monitor): the Research Note's 数字 boxes. */
+  keyNumbers?: { label: Copy; value: Copy }[];
+  /** The monitor's model check of an announcement no rule decides (lib/research/research-note-selection.ts). */
+  noteRelevance?: "relevant" | "not-relevant";
+  noteCategory?: "earnings" | "acquisition" | "partnership" | "buyback" | "dividend" | "management" | "capex" | "regulation" | "product";
+  /** The Research Note article: what was announced, its key numbers and why it matters (lib/research/research-note-article.ts). */
+  note?: ResearchNote;
 };
+export type ResearchNote = { headline?: Copy; announced: Copy; numbers: { label: Copy; value: Copy }[]; why: Copy };
 
 const copy = (ja: string, en: string): Copy => ({ ja, en });
 export const metricNames: Record<string, Copy> = {
