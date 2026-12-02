@@ -57,6 +57,19 @@ export function officialResultEvents(value: unknown): ResearchEvent[] {
         return c.ja.length <= 240 && c.en.length <= 240 && !/https?:\/\//i.test(`${c.ja} ${c.en}`) ? c : undefined;
       } catch { return undefined; }
     };
+    // The note's key figures (each re-checked against the release by the monitor); anything malformed is dropped, never fails the note.
+    const numbers = Array.isArray(r.numbers) ? (r.numbers as unknown[]).slice(0, 4).flatMap(raw => {
+      if (!raw || typeof raw !== 'object') return [];
+      const item = raw as Record<string, unknown>;
+      try {
+        const label = copy(item.label), value = copy(item.value);
+        return label.ja.length <= 24 && label.en.length <= 48 && value.ja.length <= 40 && value.en.length <= 60
+          && !/https?:\/\//i.test(`${label.ja}${label.en}${value.ja}${value.en}`) ? [{ label, value }] : [];
+      } catch { return []; }
+    }) : [];
+    const relevance = r.noteRelevance === 'relevant' || r.noteRelevance === 'not-relevant' ? r.noteRelevance : undefined;
+    const categories = ['earnings', 'acquisition', 'partnership', 'buyback', 'dividend', 'management', 'capex', 'regulation', 'product'] as const;
+    const noteCategory = categories.find(category => category === r.noteCategory);
     const id = str('id', 40), ticker = str('ticker', 10), kind = str('kind', 20);
     const url = str('url', 500);
     if (!/^ir-result-\d+$/.test(id) || !['acquisition', 'earnings', 'partnership', 'product'].includes(kind)
@@ -77,6 +90,9 @@ export function officialResultEvents(value: unknown): ResearchEvent[] {
       sources: [{ id, url, title: str('sourceTitle', 500), publisher: `${ticker} IR`, publishedOn,
         location: r.dateBasis === 'detection' ? 'Detection date; company announcement' : 'Company announcement' }],
       metrics: [],
+      ...(numbers.length ? { keyNumbers: numbers } : {}),
+      ...(relevance ? { noteRelevance: relevance } : {}),
+      ...(noteCategory ? { noteCategory } : {}),
     };
   });
 }

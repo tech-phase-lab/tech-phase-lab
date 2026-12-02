@@ -9,7 +9,13 @@ export type PdfRun = { text: string; marks?: PdfMark[]; href?: string; color?: s
 export type PdfBlock = {
   runs: PdfRun[]; size?: number; indent?: number; cells?: PdfRun[][];
   /** How the block is set: the article head (meta line, company, title, facts), the "what changed" box, or a section heading. */
-  kind?: "meta" | "company" | "title" | "facts" | "change" | "section";
+  kind?: "meta" | "company" | "title" | "facts" | "change" | "section"
+    /** The Research Note (owner, Dec 2): the company・公式発表・date line, a mint section heading, the chosen stamps, a sticky note. */
+    | "head" | "heading" | "stamps" | "sticky";
+  /** stamps: the chosen stamps' labels and colours. */
+  stamps?: { label: string; color: string }[];
+  /** sticky: 「12/2 のメモ」 under the note. */
+  day?: string;
   /** meta: the right-hand text of the line. */
   right?: PdfRun[];
   /** facts: label and value pairs, set in columns. change: `label` is the box heading. */
@@ -19,10 +25,12 @@ export type FontSubset = { file: string; ranges: number[][] };
 const PAGE = [420, 595] as const;
 const MARGIN = 28;
 const ink = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
-const PAPER = "#fbfaf6", TEXT = "#1b2430", QUIET = "#7a8794", LINK = "#3f6fae", GOLD = "#c8a85a", GOLD_INK = "#6b5a2e";
+// Mint, not gold (owner, Dec 2): the running head's line and letters.
+const PAPER = "#fbfaf6", TEXT = "#1b2430", QUIET = "#7a8794", LINK = "#3f6fae", MINT = "#3fd6a5", MINT_INK = "#2f9e78";
 /** Pen colours as they print: line colour and highlighter fill for the three inks of the app. */
 const PRINT_INK: Record<string, { line: string; fill: string }> = {
   "#ef777f": { line: "#e0606f", fill: "#f7c5cb" }, "#e9cc61": { line: "#d6a93a", fill: "#fbe9a4" }, "#78bafa": { line: "#5b8fd6", fill: "#cfe0f7" },
+  "#3ccf9e": { line: "#2fae84", fill: "#c4efdf" }, "#f28fb8": { line: "#e0679a", fill: "#fbd3e4" },
 };
 const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩";
 /** "2026.11.17": the day the PDF was saved, Japan time in Japanese and U.S. Eastern in English (owner, Nov 17). */
@@ -31,19 +39,21 @@ const fixed = (date: Date, lang: string) => displayDayKey(date, lang === "ja" ? 
 /** Bold subsets for the headings (optional: without them the headings are set in the regular weight). */
 export type BoldFonts = { manifest: FontSubset[]; loadFont: (file: string) => Promise<Uint8Array> };
 
-export async function createNotebookPdf(blocks: PdfBlock[], title: string, manifest: FontSubset[], loadFont: (file: string) => Promise<Uint8Array>, lang = "ja", savedOn = new Date(), boldFonts?: BoldFonts) {
+export async function createNotebookPdf(blocks: PdfBlock[], title: string, manifest: FontSubset[], loadFont: (file: string) => Promise<Uint8Array>, lang = "ja", savedOn = new Date(), boldFonts?: BoldFonts, source?: string) {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(title); pdf.setAuthor("Tech Phase Research"); pdf.setLanguage(lang === "ja" ? "ja-JP" : "en-US");
-  const everyRun = (block: PdfBlock) => [block.runs, ...(block.cells ?? []), block.right ?? [], block.label ?? [], ...(block.items ?? []).flatMap(item => [item.label, item.value])];
-  const fixedText = `TECH PHASE RESEARCH 0123456789 / □ ${CIRCLED} MEMO ${lang === "ja" ? "保存日" : "Saved"} . techphase.app`;
+  const everyRun = (block: PdfBlock) => [block.runs, ...(block.cells ?? []), block.right ?? [], block.label ?? [], ...(block.items ?? []).flatMap(item => [item.label, item.value]), (block.stamps ?? []).map((stamp): PdfRun => ({ text: stamp.label })), [{ text: block.day ?? "" } as PdfRun]];
+  // The foot names the original release's site (owner, Dec 2).
+  const sourceText = source ? (lang === "ja" ? `元の発表：${source}` : `Original: ${source}`) : "";
+  const fixedText = `TECH PHASE RESEARCH 0123456789 / □ ${CIRCLED} MEMO ${lang === "ja" ? "保存日" : "Saved"} . techphase.app ${sourceText}`;
   const characters = new Set(Array.from(blocks.flatMap(everyRun).flatMap(r => r.map(x => x.text + (x.memo?.text ?? ""))).join("") + fixedText).map(c => c.codePointAt(0)!));
   const needed = manifest.filter(item => item.ranges.some(([start, end]) => [...characters].some(c => c >= start && c <= end)));
   const fonts = await Promise.all(needed.map(async item => pdf.embedFont(await loadFont(item.file), { subset: true })));
   const fontMap = new Map<number, PDFFont>();
   for (const font of fonts) for (const c of font.getCharacterSet()) if (characters.has(c)) fontMap.set(c, font);
   // Headings (title, "what changed", section titles, MEMO labels) are set in bold when the bold subsets are given.
-  const boldRuns = (block: PdfBlock) => block.kind === "title" || block.kind === "section" ? block.runs : block.kind === "change" ? (block.label ?? []) : [];
+  const boldRuns = (block: PdfBlock) => block.kind === "title" || block.kind === "section" || block.kind === "heading" ? block.runs : block.kind === "change" ? (block.label ?? []) : [];
   const boldCharacters = new Set(Array.from(blocks.flatMap(boldRuns).map(run => run.text).join("") + `MEMO ${CIRCLED}0123456789`).map(c => c.codePointAt(0)!));
   const boldMap = new Map<number, PDFFont>();
   if (boldFonts) {
@@ -158,6 +168,32 @@ export async function createNotebookPdf(blocks: PdfBlock[], title: string, manif
   for (const block of blocks) {
     const size = block.size ?? 12; const leading = size * 1.65;
     const indent = block.indent ?? 0; const width = PAGE[0] - MARGIN * 2 - indent;
+    if (block.kind === "head") { paragraph(block.runs.map(run => ({ ...run, href: undefined })), 10, 15, MARGIN, width, QUIET); y -= 10; continue; }
+    if (block.kind === "heading") { if (y < floor() + 60) newPage(); y -= 4; paragraph(block.runs, 10.5, 16, MARGIN, width, MINT_INK, true); y -= 1; continue; }
+    if (block.kind === "stamps") {
+      if (!block.stamps?.length) continue;
+      if (y < floor() + 26) newPage();
+      let x = MARGIN;
+      for (const stamp of block.stamps) {
+        const textWidth = lines([{ text: stamp.label }], 9, width)[0]?.reduce((sum, glyph) => sum + glyph.width, 0) ?? 0;
+        const pill = textWidth + 16;
+        if (x + pill > PAGE[0] - MARGIN) { x = MARGIN; y -= 22; }
+        page.drawRectangle({ x, y: y - 5, width: pill, height: 17, borderColor: ink(stamp.color), borderWidth: .9, color: ink(PAPER) });
+        drawGlyphs(lines([{ text: stamp.label }], 9, width)[0] ?? [], x + 8, y, 9, stamp.color, false);
+        x += pill + 6;
+      }
+      y -= 26; continue;
+    }
+    if (block.kind === "sticky") {
+      const inner = width - 44, body = lines(block.runs, 10.5, inner), height = 8 + body.length * 16 + (block.day ? 12 : 0);
+      if (y - height < floor()) newPage();
+      const top = y + 8;
+      page.drawRectangle({ x: MARGIN + 14, y: top - height, width: width - 22, height, color: ink("#fbeaa6") });
+      let lineY = top - 17;
+      for (const line of body) { drawGlyphs(line, MARGIN + 26, lineY, 10.5, "#3b3214", false); lineY -= 16; }
+      if (block.day) for (const line of lines([{ text: block.day }], 8, inner)) drawGlyphs(line, MARGIN + 26, lineY + 2, 8, "#7a6a35", false);
+      y = top - height - 14; continue;
+    }
     if (block.kind === "meta") {
       if (y < floor() + 30) newPage();
       const left = block.runs.map(run => run.text).join(""), right = (block.right ?? []).map(run => run.text).join("");
@@ -216,10 +252,11 @@ export async function createNotebookPdf(blocks: PdfBlock[], title: string, manif
   const stamp = lang === "ja" ? `保存日 ${fixed(savedOn, lang)}` : `Saved ${fixed(savedOn, lang)}`;
   for (const [i, sheet] of pdf.getPages().entries()) {
     page = sheet;
-    drawSpaced("TECH PHASE RESEARCH", MARGIN, PAGE[1] - 30, 8, GOLD_INK, .22, sheet);
+    drawSpaced("TECH PHASE RESEARCH", MARGIN, PAGE[1] - 30, 8, MINT_INK, .22, sheet, true);
     drawSpaced(stamp, PAGE[0] - MARGIN - spacedWidth(stamp, 8, .02), PAGE[1] - 30, 8, QUIET, .02, sheet);
-    sheet.drawLine({ start: { x: MARGIN, y: PAGE[1] - 38 }, end: { x: PAGE[0] - MARGIN, y: PAGE[1] - 38 }, thickness: 1.5, color: ink(GOLD) });
+    sheet.drawLine({ start: { x: MARGIN, y: PAGE[1] - 38 }, end: { x: PAGE[0] - MARGIN, y: PAGE[1] - 38 }, thickness: 1.5, color: ink(MINT) });
     drawSpaced("techphase.app", MARGIN, 16, 8, QUIET, .02, sheet);
+    if (sourceText) drawSpaced(sourceText, MARGIN + spacedWidth("techphase.app", 8, .02) + 14, 16, 8, QUIET, .02, sheet);
     const number = `${i + 1} / ${total}`;
     drawSpaced(number, PAGE[0] - MARGIN - spacedWidth(number, 8, .02), 16, 8, QUIET, .02, sheet);
   }

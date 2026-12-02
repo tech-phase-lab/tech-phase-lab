@@ -74,11 +74,27 @@
 .tools{gap:10px}
 .tools>button{min-height:62px;padding:8px 2px;border:1px solid #1f2c3d;border-radius:14px;background:#0f1822;color:#8697ab;font-size:12.5px;font-weight:500}
 .tools>button .toolIcon{color:#8697ab}
-.tools>button[aria-pressed=true]{border-color:#d9b56a;background:#26241f;color:#f1e4c4}
-.tools>button[aria-pressed=true] .toolIcon{color:#d9b56a}
+/* Owner, Dec 2: no gold on FREE screens — the chosen tool has a mint frame. */
+.tools>button[aria-pressed=true]{border-color:#3fd6a5;background:#14232c;color:#e6f6ef}
+.tools>button[aria-pressed=true] .toolIcon{color:#3fd6a5}
 .utilities{gap:10px;margin-top:10px}
 .utilities>button{min-height:44px;border:1px solid #1f2c3d;border-radius:14px;background:#0f1822;color:#aab6c4;font-size:14px}
 .utilities>button:first-child:not(:disabled){border-color:#3a2a33;background:#0f1822;color:#e08894}
 .editor .selected{height:auto;line-height:1.5;margin:12px 0 0;font-size:11px;color:#5d6c80;text-align:center;white-space:normal}
-/* a note leaves a small pen badge after its passage (drawn by CSS, so it never changes the text) */
-[data-ink-tail="true"]::after{content:"";display:inline-block;width:20px;height:20px;margin-left:5px;vertical-align:-5px;border:1px solid #5a4a26;border-radius:6px;background:rgba(217,181,106,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9b56a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14v6Z'/%3E%3C/svg%3E") center/13px no-repeat}
+/* ---- Research Note shelf and sticky notes (owner, Dec 2) ---- */
+.editor{display:flex;flex-direction:column}
+.editor::before{order:-2;flex:none}
+.editor>.tools{order:-1;margin-bottom:12px}
+.colors{gap:10px}
+@media(max-width:380px){.colors{gap:6px}.colors button,.colors button[aria-pressed=true]{width:30px;height:30px}}
+.sticky{position:relative;margin:14px 6px 6px 18px;padding:14px 16px 10px;border-radius:3px 3px 10px 3px;background:#fbe9a0;color:#3b3214;transform:rotate(-1.2deg);box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:pointer;user-select:none;-webkit-user-select:none}
+.sticky::before{content:"";position:absolute;top:-9px;left:calc(50% - 38px);width:76px;height:18px;background:rgba(214,222,230,.55);transform:rotate(1.5deg)}
+.content .sticky p{margin:0;font-size:14.5px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:#3b3214}
+.content .sticky small{display:block;margin-top:6px;font-size:11.5px;color:#7a6a35}
+.sticky:focus-visible{outline:2px solid #8be6bf;outline-offset:3px}
+.unplaced{margin-top:18px}
+/* Five pens leave less room: the selection label shrinks (and is cut) before 完了 is pushed off the shelf. */
+.palette{min-width:0}
+.palette>button.picked{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.palette>.done{flex:none}
+@media(max-width:400px){.colors{gap:8px}.colors button,.colors button[aria-pressed=true]{width:30px;height:30px}}

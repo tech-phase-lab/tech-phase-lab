@@ -67,3 +67,32 @@ class SavedResearchTests(unittest.TestCase):
                     self.assertEqual(failure.exception.code, 409)
             finally:
                 server.shutdown(); server.server_close(); thread.join()
+
+
+class ResearchNoteSavedTests(unittest.TestCase):
+    """Owner, Dec 2: five pens, sticky-note days and per-article stamps round-trip through the account copy."""
+    def document(self):
+        mark = {'id': 'n', 'kind': 'note', 'color': 'mint', 'note': '株主の取り分は薄まる？', 'at': '2026-12-02',
+                'parts': [{'block': 'r.3:10:x', 'start': 0, 'end': 2, 'quote': 'マー'}]}
+        return {'saved': ['a'], 'notebooks': {'a:ja': [mark, {**mark, 'id': 'p', 'color': 'pink', 'kind': 'highlight'}]},
+                'stamps': {'a': ['curious', 'important']}}
+
+    def test_new_colours_days_and_stamps_are_kept(self):
+        self.assertEqual(saved.validate(self.document()), self.document())
+        # Stamps are stored in the line's order; an empty list is dropped.
+        value = {**self.document(), 'stamps': {'a': ['important', 'curious'], 'b': []}}
+        self.assertEqual(saved.validate(value)['stamps'], {'a': ['curious', 'important']})
+        # Older documents (no stamps, no days, the three first colours) still validate unchanged.
+        old = {'saved': ['a'], 'notebooks': {'a:ja': [{'id': 'o', 'kind': 'underline', 'color': 'red', 'note': '', 'parts': [{'block': 'b', 'start': 0, 'end': 1, 'quote': 'x'}]}]}}
+        self.assertEqual(saved.validate(old), old)
+
+    def test_bad_values_are_refused(self):
+        for change in ({'stamps': {'a': ['gold']}}, {'stamps': {'a': ['hot', 'hot']}}, {'stamps': ['a']}, {'stamps': {'a': 'hot'}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                saved.validate({**self.document(), **change})
+        bad = copy.deepcopy(self.document()); bad['notebooks']['a:ja'][0]['at'] = '12/2'
+        with self.assertRaises(ValueError):
+            saved.validate(bad)
+        bad = copy.deepcopy(self.document()); bad['notebooks']['a:ja'][0]['color'] = 'gold'
+        with self.assertRaises(ValueError):
+            saved.validate(bad)

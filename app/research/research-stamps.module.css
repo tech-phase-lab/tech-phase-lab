@@ -1,0 +1,12 @@
+/* One line at every width (owner, Dec 2): never wraps, never tilts; on a narrow screen the text gets a little smaller. */
+.stamps { display:flex; flex-wrap:nowrap; gap:4px; margin:8px 0 2px; min-width:0; }
+.stamps button { display:inline-flex; flex:0 1 auto; align-items:center; justify-content:center; gap:3px; min-width:0; min-height:34px; padding:0 9px; border:1px solid #26354a; border-radius:999px; background:#0e1520; color:#aab6c4; font:inherit; font-size:min(13px, 2.8vw); line-height:1; white-space:nowrap; cursor:pointer; touch-action:manipulation; }
+.stamps button span { font-size:1.05em; }
+.stamps button:disabled { cursor:default; opacity:.7; }
+.stamps button[data-stamp=curious][aria-pressed=true] { border-color:#3fd6a5; background:#123227; color:#8eeac6; }
+.stamps button[data-stamp=insight][aria-pressed=true] { border-color:#f28fb8; background:#3a1b2b; color:#ffc2da; }
+.stamps button[data-stamp=hot][aria-pressed=true] { border-color:#ff9a4d; background:#3a2414; color:#ffc79c; }
+.stamps button[data-stamp=caution][aria-pressed=true] { border-color:#f2645a; background:#3a1818; color:#ffb1aa; }
+.stamps button[data-stamp=important][aria-pressed=true] { border-color:#f5d04a; background:#352f14; color:#ffe68a; }
+.stamps button:focus-visible { outline:2px solid #8be6bf; outline-offset:2px; }
+@media (max-width:400px) { .stamps { gap:3px; } .stamps button { padding:0 5px; gap:2px; } }

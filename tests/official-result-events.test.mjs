@@ -13,7 +13,11 @@ test('official current-source notes reach bilingual research without leaking ana
  assert.deepEqual(evidenceIssues(event),[]);
  assert.equal(event.kind,'acquisition');assert.equal(event.title.en,copy.en);
  assert.equal(JSON.stringify(event).includes('PRIVATE-RAW-SOURCE'),false);
- assert.equal(JSON.stringify(publicEvent(event)).includes('PRIVATE-PURPOSE'),false);
+ // The Research Note is FREE (owner, Dec 2): the company's stated purpose is shown as 投資家にとって大事な点, and only there.
+ const shown=publicEvent(event);
+ assert.equal(shown.note.why.en,'PRIVATE-PURPOSE');
+ assert.deepEqual(shown.interpretation,{ja:'',en:''});
+ assert.equal(JSON.stringify({...shown,note:undefined}).includes('PRIVATE-PURPOSE'),false);
  for(const changes of [{url:'https://evil.example/newsroom/release'},{ticker:'MU'},{id:'operator-token'},{url:note.url+'?secret=1'},{kind:'trade'}])assert.throws(()=>officialResultEvents([{...note,...changes}]));
 });
 
