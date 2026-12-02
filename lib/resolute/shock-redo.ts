@@ -137,6 +137,8 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   // headline or the summary.
   const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
   if (sentences.length && sentences.every(x => /[0-9０-９]/.test(x))) codes.push('no-view');
+  // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
+  if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
   // Endings vary across the day's comments (`others`: the lines already written today).
   const endsOf = (x: string) => x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));

@@ -452,3 +452,27 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  const quiet={'2026-11-20':{...moves['2026-11-20'],nas100:{...moves['2026-11-20'].nas100,changePercent:-0.4},ndx:{changePercent:-0.5},sox:{...moves['2026-11-20'].sox,changePercent:-0.6}}};
  assert.equal((await buildRedoPlan({feed:f,now,moves:quiet,judge:noCause,summarize,draft:async()=>null})).planned.length,0);
 });
+
+// ---- Run 4 (Dec 2, 141d0dc1). ----
+test('run 4: Dec 1 (NDX +1.8%, SOX +5.1%) gets a pick: the day\'s ★ and the fallback story come from every market-wide story, wraps included',async()=>{
+ const moves={'2026-12-01':{nas100:{previousDate:'2026-11-30',changePercent:1.9,typicalPercent:0.9,up:70,down:30,total:100},ndx:{changePercent:1.8},sox:{previousDate:'2026-11-30',changePercent:5.1,typicalPercent:2,up:37,down:3,total:40},fear:{level:16,previousLevel:17},
+  stocks:{MRVL:{previousDate:'2026-11-30',changePercent:3.1,typicalPercent:3}}}};
+ // The day's move is told only by a wrap (not a candidate); the one causal story's line fails, so nothing else is planned.
+ const f=feedOf([row('Nasdaq Rises as Markets Continue to Stabilize','2026-12-01T19:20:00.000Z',{lane:'market'}),row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
+ const judgeOne=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:s.title.startsWith('Marvell'),adjust:0,movedIndex:false,reason:{ja:'黄仁勲氏の発言も材料になりました',en:'x'}}))});
+ const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'ナスダックが上昇、相場は落ち着きを取り戻す':'マーベルが見通しを引き上げ',source:'WSJ',content:`ハイテク株と半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'WSJ',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
+ const draftSome=async({article})=>article.ja.title.startsWith('マーベル')?null:{ja:'SOXは5.1%高で引けました。買いがAI関連の半導体に集まったのが特徴です。',en:'x',by:'ai'};
+ const built=await buildRedoPlan({feed:f,now:NOW,moves,judge:judgeOne,summarize,draft:draftSome});
+ assert.equal(built.diagnostics.dayStars,3,'SOX +5.1% is ★3');assert.equal(built.diagnostics.bigDayFallback,'planned');
+ assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
+ assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'ナスダックが上昇、相場は落ち着きを取り戻す');
+ // The reasons use one Japanese form of the name too.
+ assert.ok(built.candidates.some(c=>c.suggested.reason.ja==='ジェンセン・フアン氏の発言も材料になりました'));
+});
+test('run 4: a measured move is never phrased as a level to hold',()=>{
+ const f2={...facts,measured:['ナスダック100　終値 +6.9%']};
+ assert.ok(redoLineIssues({ja:'エヌビディアの件です。NASDAQ100の6.9%高のまま続くかが焦点。'},f2).includes('number-target'));
+ assert.ok(redoLineIssues({ja:'タンカーの件で原油は上げました。SOXは4.4%を保てるかを見ます。'},facts).includes('number-target'));
+ assert.ok(!redoLineIssues({ja:'タンカーの件でもSOXは4.4%高で引けました。物価への波及は次のCPIで見えてくる。'},facts).includes('number-target'));
+ assert.match(REDO_RIZEL_INSTRUCTIONS,/never phrase it as a level to hold/);
+});

@@ -4,7 +4,7 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS} from '../../lib/resolute/shock-redo.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {headlineDirection,storyScope} from '../../lib/resolute/risk-scope.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
@@ -84,6 +84,7 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'the next thing to watch (a scheduled release, a date or a level written in the input); which sectors or stocks it affects and which it does not. '
  +'Use only numbers, dates and past events written in the input (title, summary, measured, wraps); never invent one. Never recommend buying or selling. '
  +'Give a view: what it means, what to watch next, or the gap between the headline and the move; never only restate the numbers or the headline (at least one sentence carries no figure). '
+ +'A measured move (the NASDAQ-100 close, a chip-index close) is what happened that day: never phrase it as a level to hold or a target (no 「〜%高のまま続くか」「〜%を保てるか」). '
  +'Few 「、」, no brackets or parentheses, never the same sentence ending twice in a row, and no sentence ending (語尾) used by a comment in "avoid". '
  +'Good example (a tanker story on a day chip stocks rallied): 「タンカー3隻の被害で原油は95ドル台まで上げました。それでもSOXは4.4%高で引けています。原油高が物価に響くかは次のCPIで分かります。」 '
  +'en: the same comment in natural English, at most 40 words. No markdown.';
@@ -100,7 +101,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
   let codes=issues(line);
-  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
+  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,codes}));return null;}
   return {ja:line.ja,en:line.en,by:'ai'};
  }catch(e){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));return null;}
@@ -157,7 +158,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   if(summaries>=REDO_SUMMARIES)break;
   const draftCopy=await summaryOf(x.c);
   const group=x.c.group==='company'?'company':'market',rank=candidates.filter(k=>k.group===group).length+1;
-  const reason=x.v.reason;
+  const reason={ja:normalizeJaNames(x.v.reason.ja),en:x.v.reason.en};
   if(!draftCopy){candidates.push(parseCandidate({id:x.c.id,url:x.c.url,publishedAt:x.c.publishedAt,group,rank,source:{title:x.c.title.slice(0,200),tickers:x.c.tickers??[],publisher:x.c.publisher??null},withheld:'not-japanese',
    ja:{title:x.c.title.slice(0,200),source:x.c.publisher??'—',content:WITHHELD_REASON_JA['not-japanese'],date:'—'},en:{title:x.c.title.slice(0,200),source:x.c.publisher??'—',content:'No summary.',date:'—'},market:x.c.market,suggested:{stars:x.stars,reason,by:by==='ai'?'ai':'rule'}}));continue;}
   const cand=parseCandidate({id:x.c.id,url:x.c.url,publishedAt:x.c.publishedAt,group,rank,source:{title:x.c.title.slice(0,200),tickers:x.c.tickers??[],publisher:x.c.publisher??null},ja:draftCopy.ja,en:draftCopy.en,market:x.c.market,suggested:{stars:x.stars,reason,by:by==='ai'?'ai':'rule'}});
@@ -176,24 +177,33 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // BIG_DAY_STARS or more and no
  // market-wide story was planned, the market-wide story of the session that reports the move in its direction is planned with the
  // table's ★ and a fixed reason (one more summary and line at most).
- const dayStars=Math.max(0,...pool.filter(c=>c.market?.index!=='company').map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
+ // Dec 2 (run 4): on Dec 1 (SOX +5.1%) nothing was planned because the day's ★ was read from the candidate pool, which had no
+ // market-wide story left (the day's move was told by wraps, which are not candidates): dayStars was 0. The day's ★ and the fallback
+ // story now come from every market-wide story of the session, wraps included.
+ const daySide=stories.filter(c=>c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
+ const dayStars=Math.max(0,...daySide.map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
  let fallback=null;
- if(dayStars>=BIG_DAY_STARS&&!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';})&&entries.length<REDO_POLICY.maxStories+1){
-  const sign=Math.sign(basis.ndxClose??pool.find(c=>c.market?.reading?.nas100)?.market.reading.nas100.changePercent??0);
-  const dir=sign<0?'down':sign>0?'up':null;
-  const pick=pool.filter(c=>c.market?.index!=='company'&&storyScope(c.title)!=='company'&&(!dir||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c)))
-   .sort((a,b)=>(headlineDirection(b.title)?1:0)-(headlineDirection(a.title)?1:0)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
-  const copy=pick?await summaryOf(pick):null;
-  if(pick&&copy){
+ if(dayStars>=BIG_DAY_STARS&&!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';})){
+  const r=daySide[0].market.reading,ndx=basis.ndxClose??r.nas100?.changePercent??0,sox=r.sox?.changePercent??0;
+  // The side that drove the ★: the chip index when its row is higher than the large-cap row.
+  const soxDrove=Math.abs(sox)>=STAR_BANDS.sox[1]&&Math.abs(ndx)<STAR_BANDS.nas100[1],sign=Math.sign(soxDrove?sox:ndx),dir=sign<0?'down':sign>0?'up':null;
+  const rank=c=>(soxDrove?(storyScope(c.title)==='semis'?0:1):(storyScope(c.title)==='market'?0:1))*4+(dir&&headlineDirection(c.title)===dir?0:2)+(isWrapTitle(c.title)?0:1);
+  const options=daySide.filter(c=>(!dir||!headlineDirection(c.title)||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c))&&!candidates.some(k=>k.id===c.id&&k.withheld))
+   .sort((a,b)=>rank(a)-rank(b)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,3);
+  fallback='none';
+  for(const pick of options){
+   const copy=await summaryOf(pick);if(!copy){fallback='summary';continue;}
    const reason={ja:'この日の相場全体の大きな動きを伝えるニュースです',en:'It reports the day\'s large market-wide move.'};
    const cand=parseCandidate({id:pick.id,url:pick.url,publishedAt:pick.publishedAt,group:'market',rank:1,source:{title:pick.title.slice(0,200),tickers:pick.tickers??[],publisher:pick.publisher??null},ja:copy.ja,en:copy.en,market:pick.market,suggested:{stars:dayStars,reason,by:'rule'}});
    const article=publishedArticle(cand,{stars:dayStars,source:'auto',moves,edition});
    const rizel=await draft({article,stars:dayStars,wraps,budgetPool,now,fetcher,avoid:written,log,extraMeasured:ndxLine(cand)});
    const item={id:cand.id,url:cand.url,stars:dayStars,ja:cand.ja,market:cand.market,rizel};
    const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,ndxLine(cand)),others:written}});
-   if(!codes.length){candidates.unshift(cand);written.push(rizel.ja);entries.unshift({id:cand.id,stars:dayStars,rizel,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';}
-   else{fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,fallback:true}));}
-  }else fallback='none';
+   if(codes.length){fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,fallback:true}));continue;}
+   const at=candidates.findIndex(k=>k.id===cand.id);if(at>=0)candidates.splice(at,1);
+   candidates.unshift(cand);written.push(rizel.ja);entries.unshift({id:cand.id,stars:dayStars,rizel,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
+   if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';break;
+  }
  }
  return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),titlesTranslated,cause:by,judged:verdicts.length,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
