@@ -219,11 +219,11 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   assert.deepEqual(rows(commerceJa, "販売事業者"), Array(2).fill("| 販売事業者 | リゼル |"));
   assert.deepEqual(rows(commerceJa, "事業者の氏名"), Array(2).fill("| 事業者の氏名 | ご請求があればメールでお知らせします |"));
   assert.deepEqual(rows(commerceJa, "所在地"), Array(2).fill("| 所在地 | 〒160-0022 東京都新宿区新宿2丁目8番15号 パークフロント新宿 202号室 |"));
-  assert.deepEqual(rows(commerceJa, "電話番号"), Array(2).fill("| 電話番号 | ご請求があればメールでお知らせします |"));
+  assert.deepEqual(rows(commerceJa, "電話番号"), Array(2).fill("| 電話番号 | 050-3143-5575 |"));
   assert.deepEqual(rows(commerceEn, "Seller"), Array(2).fill("| Seller | RIZEL |"));
   assert.deepEqual(rows(commerceEn, "Seller's name"), Array(2).fill("| Seller's name | Provided by email on request |"));
   assert.deepEqual(rows(commerceEn, "Address"), Array(2).fill("| Address | Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan |"));
-  assert.deepEqual(rows(commerceEn, "Phone"), Array(2).fill("| Phone | Provided by email on request |"));
+  assert.deepEqual(rows(commerceEn, "Phone"), Array(2).fill("| Phone | +81-50-3143-5575 |"));
   for (const text of [commerceJa, commerceEn]) for (const label of ["販売事業者", "Seller"]) {
     const at = text.split("\n").findIndex(line => line.startsWith(`| ${label} |`));
     if (at >= 0) assert.match(text.split("\n")[at + 1], /^\| (事業者の氏名|Seller's name) \|/);
