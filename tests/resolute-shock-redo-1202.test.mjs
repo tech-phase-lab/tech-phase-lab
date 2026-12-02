@@ -375,3 +375,18 @@ test('backtest 7: a line gives a view (not only the numbers, not the headline ag
  assert.deepEqual(redoLineIssues({ja:'タンカーの件でSOXは4.4%高です。物価への波及は次のCPIで見えてくる。'},{...facts,others:['マーベルは下げました。結論は決算説明会で分かります。']}),[]);
  assert.match(REDO_RIZEL_INSTRUCTIONS,/Give a view/);
 });
+
+test('backtest days: a date list or a count of the last closed sessions; empty, invalid or a feed that is empty fails loudly',async()=>{
+ const {backtestDays,checkBacktestFeed}=await import('../services/resolute-api/shock-redo.mjs');
+ // Dec 2 rerun: RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=10 read nothing (days=0). A count now means the last 10 sessions' editions.
+ const now=new Date('2026-12-02T03:00:00Z');
+ assert.deepEqual(backtestDays('10',now),['2026-11-18','2026-11-19','2026-11-20','2026-11-21','2026-11-24','2026-11-25','2026-11-26','2026-11-28','2026-12-01','2026-12-02'],'Thanksgiving (Nov 26) and weekends skipped');
+ assert.deepEqual(backtestDays('2026-11-19, 2026-11-18'),['2026-11-18','2026-11-19']);
+ for(const bad of ['','0','abc','2026-13-40','2026-11-18;2026-11-19',undefined])assert.throws(()=>backtestDays(bad,now),/BACKTEST_DAYS_INVALID/,String(bad));
+ assert.equal(backtestDays('20',now).length,12,'at most 12');
+ assert.throws(()=>checkBacktestFeed(feedOf([]),['2026-11-18']),/BACKTEST_FEED_EMPTY/);
+ assert.throws(()=>checkBacktestFeed(null,['2026-11-18']),/BACKTEST_FEED_EMPTY/);
+ const short=checkBacktestFeed(feedOf([row('Stocks rise','2026-11-30T15:00:00.000Z')]),['2026-11-18']);
+ assert.deepEqual([short.items,short.reachesFirstDay],[1,false]);
+ assert.equal(checkBacktestFeed(feedOf([row('Stocks rise','2026-11-16T15:00:00.000Z')]),['2026-11-18']).reachesFirstDay,true);
+});

@@ -7,7 +7,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession} from '../../lib/resolute/shock-redo.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
-import {editionAt} from '../../lib/resolute/risk-edition.ts';
+import {editionAt,latestClosedSession} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {isJapaneseText} from '../../lib/resolute/ja-text.ts';
@@ -294,6 +294,36 @@ export async function sendRedoMail({mode,day,candidates,planned,wraps,env=proces
 }
 
 // ---- 6. The 10-day backtest before the switch (pack §7). ----
+/** The backtest's days (JST publish days) from RESOLUTE_SHOCK_REDO_BACKTEST_DAYS: a comma list of dates (2026-11-18,2026-11-19,…),
+ * or a count N (Dec 2: the second run was given 10 and read nothing) meaning the editions of the last N closed U.S. sessions
+ * before `now` (each session's edition is the next JST day). At most 12. Throws BACKTEST_DAYS_INVALID on anything else, so the
+ * run fails loudly instead of printing an empty table. */
+export function backtestDays(spec,now=new Date()){
+ const raw=String(spec??'').trim();
+ if(/^\d{1,2}$/.test(raw)){
+  const n=Math.min(12,Number(raw));if(n<1)throw Error('BACKTEST_DAYS_INVALID');
+  const last=latestClosedSession(now);if(!last)throw Error('BACKTEST_DAYS_INVALID');
+  const out=[];let d=new Date(`${last}T00:00:00Z`);
+  for(let i=0;i<40&&out.length<n;i++,d=new Date(d.getTime()-86400000)){
+   const session=d.toISOString().slice(0,10);
+   if(usMarketSession(new Date(`${session}T16:00:00Z`))!=='regular')continue;
+   out.unshift(new Date(d.getTime()+86400000).toISOString().slice(0,10));
+  }
+  return out;
+ }
+ const days=raw.split(',').map(x=>x.trim()).filter(Boolean);
+ if(!days.length||days.length>12||days.some(x=>!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(`${x}T00:00:00Z`))))throw Error('BACKTEST_DAYS_INVALID');
+ return [...new Set(days)].sort();
+}
+/** The feed must reach the first day's window: an empty feed, or one whose oldest item is after the first window starts, is an
+ * error (BACKTEST_FEED_EMPTY / BACKTEST_FEED_SHORT), never an empty table. */
+export function checkBacktestFeed(feed,days){
+ const items=[...(feed?.items??[]),...(feed?.officialUpdates??[]),...(feed?.reportUpdates??[])];
+ if(!items.length)throw Error('BACKTEST_FEED_EMPTY');
+ const oldest=Math.min(...items.map(a=>Date.parse(a.publishedAt)).filter(Number.isFinite));
+ const firstFrom=editionAt(new Date(`${days[0]}T06:00:00+09:00`)).from;
+ return {items:items.length,oldest:Number.isFinite(oldest)?new Date(oldest).toISOString():null,reachesFirstDay:Number.isFinite(oldest)&&oldest<=firstFrom};
+}
 /** The market wraps already in the Tech Phase feed (its report lane carries close wraps), as wrap evidence for a past day. */
 export function feedWraps(feed,since,until){
  const raw=[...(feed?.items??[]),...(feed?.officialUpdates??[]),...(feed?.reportUpdates??[])];

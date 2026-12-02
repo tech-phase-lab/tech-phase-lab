@@ -11,7 +11,7 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishPicks,retryPublishDay,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose} from './shock-redo.mjs';
+import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
@@ -19,7 +19,7 @@ import {watchJob} from '../../lib/resolute/job-log.ts';
 // `node rizel-daily-review-cli.mjs candidates` is the candidate run (06:00 / 06:30 JST); without an argument, the publish run (08:20 JST).
 // The redesign (owner pack shock-gauge-redo-1202; shock-redo.mjs) replaces both once RESOLUTE_SHOCK_REDO=true: the candidate service
 // then mails at 01:00 and 06:00 JST (REDO_CRON, set on Railway at the switch) and the publish run publishes the final plan.
-// `node rizel-daily-review-cli.mjs redo-backtest` (one-off, RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=2026-11-18,…) prints the 10-day table.
+// `node rizel-daily-review-cli.mjs redo-backtest` (one-off, RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=2026-11-18,… or a count such as 10) prints the 10-day table.
 const ownerPick=process.env.RESOLUTE_SHOCK_OWNER_PICK==='true',mode=process.argv[2]??'publish';
 // The first line of every run (Nov 30: a run killed at its memory limit printed nothing); RESOLUTE_JOB_END closes it.
 const job=watchJob('rizel-daily-review',mode);
@@ -51,12 +51,18 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    console.log(JSON.stringify({event:'RIZEL_DAILY_REVIEW_PREVIEW',...previewSelection(intake,moves)}));
   }else if(mode==='redo-backtest'){
    // One-off, writes nothing (owner pack §7): the new pipeline over past days, as the Japanese table for the owner.
-   const days=String(process.env.RESOLUTE_SHOCK_REDO_BACKTEST_DAYS??'').split(',').map(s=>s.trim()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0,12);
+   // Dates (2026-11-18,…) or a count of the last closed sessions (10). Invalid or empty: an error, exit 1 (Dec 2: "10" read nothing).
+   let days=[];try{days=backtestDays(process.env.RESOLUTE_SHOCK_REDO_BACKTEST_DAYS);}catch(e){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:e.message}));process.exitCode=1;}
    // The feed is read once, back to the first day's window (the provider pages from the newest item: one read, not one per day).
    const all=days.length?await readFeed({since:Date.parse(`${days[0]}T08:20:00+09:00`)-72*3600000}):null;
-   console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_FEED',items:(all?.reportUpdates?.length??0)+(all?.items?.length??0),oldest:all?.reportCoverage?.oldestPublishedAt??null}));
+   let feedCheck=null;if(days.length){try{feedCheck=checkBacktestFeed(all,days);}catch(e){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:e.message,days}));process.exitCode=1;days=[];}}
+   if(feedCheck)console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_FEED',days,...feedCheck,...(feedCheck.reachesFirstDay?{}:{level:'warning',note:'the feed does not reach back to the first day: the earliest days have fewer stories'})}));
+   if(days.length){
    const rows=await runRedoBacktest({days,readFeed:async()=>all,readMoves:withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
+   // Every day failed: an error, never a table of failures only.
+   if(rows.every(r=>r.error)){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:'BACKTEST_ALL_DAYS_FAILED'}));process.exitCode=1;}
+   }
   }else if(mode==='candidates'&&redoEnabled()){
    const now=new Date(),run=redoRunAt(now);
    if(run!=='first'&&run!=='final')console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
