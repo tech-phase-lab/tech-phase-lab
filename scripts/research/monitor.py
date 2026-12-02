@@ -3797,9 +3797,13 @@ def record_operational_incident(db, incident_key, category, subject, severity, e
     seen_at = seen_at or now()
     with db:
         row = db.execute(
-            "SELECT status,revision,occurrences FROM operational_incidents WHERE incident_key=?",
+            "SELECT status,revision,occurrences,severity FROM operational_incidents WHERE incident_key=?",
             (incident_key,),
         ).fetchone()
+        escalated = (row is not None and row["status"] == "open" and row["severity"] == "warning" and severity == "critical"
+                     and not db.execute("""
+                       SELECT 1 FROM incident_events WHERE incident_key=? AND revision=? AND event='opened' AND severity='critical'
+                     """, (incident_key, row["revision"])).fetchone())
         if row is None:
             revision, transition = 1, "opened"
             db.execute("""
@@ -3809,6 +3813,24 @@ def record_operational_incident(db, incident_key, category, subject, severity, e
               ) VALUES(?,?,?,?,?,?,?,?,?,?)
             """, (incident_key, category, subject, severity, "open", revision, seen_at,
                   seen_at, 1, error_code))
+        elif escalated:
+            # Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and stayed critical for days
+            # without a push (only an opening or a resolution queued one). An escalation now closes the warning revision (its resolution
+            # is a warning: consumed without a push) and opens the next revision as critical, which alerts the owner once with its
+            # concrete text. A later return to warning and back to critical in the same revision does not alert again.
+            db.execute("""
+              INSERT INTO incident_events(incident_key,revision,at,event,severity,error_code)
+              VALUES(?,?,?,'resolved','warning',NULL)
+            """, (incident_key, row["revision"], seen_at))
+            db.execute("""
+              INSERT OR IGNORE INTO incident_notification_outbox(incident_key,revision,transition,created_at,status)
+              VALUES(?,?, 'resolved',?, 'held')
+            """, (incident_key, row["revision"], seen_at))
+            revision, transition = row["revision"] + 1, "opened"
+            db.execute("""
+              UPDATE operational_incidents SET category=?,subject=?,severity=?,revision=?,last_seen_at=?,
+                occurrences=occurrences+1,last_error_code=? WHERE incident_key=?
+            """, (category, subject, severity, revision, seen_at, error_code, incident_key))
         elif row["status"] == "resolved":
             revision, transition = row["revision"] + 1, "opened"
             db.execute("""
@@ -3900,7 +3922,8 @@ def claim_incident_notification(db, activated_at, claimed_at=None, lease_seconds
         row = db.execute("""
           SELECT o.id,o.incident_key,o.revision,o.transition,o.attempts,
                  e.at AS occurred_at,e.severity,e.error_code,
-                 i.category,i.subject
+                 i.category,i.subject,i.last_error_code,i.status AS incident_status,
+                 i.revision AS incident_revision
           FROM incident_notification_outbox o
           JOIN incident_events e ON e.incident_key=o.incident_key
             AND e.revision=o.revision AND e.event=o.transition
@@ -3923,8 +3946,56 @@ def claim_incident_notification(db, activated_at, claimed_at=None, lease_seconds
         "transition": row["transition"], "occurredAt": row["occurred_at"],
         "category": row["category"], "subject": row["subject"],
         "severity": row["severity"], "errorCode": row["error_code"],
+        # The incident's current state: a resolution names the code it resolves, and a held opening knows whether it still stands.
+        "lastErrorCode": row["last_error_code"], "incidentStatus": row["incident_status"],
+        "incidentRevision": row["incident_revision"],
         "attempts": attempts,
     }
+
+
+def defer_incident_notification(db, claim, until):
+    """Put a claimed transition back, unchanged and without spending an attempt, until `until` (an ISO time)."""
+    with db:
+        updated = db.execute("""
+          UPDATE incident_notification_outbox SET attempts=attempts-1,next_attempt_at=?
+          WHERE id=? AND status='pending' AND attempts=?
+        """, (until, int(claim["id"]), int(claim["attempts"]))).rowcount
+    return updated == 1
+
+
+NOT_PUSHED = "not-pushed"
+
+
+def mark_incident_notification_silent(db, claim):
+    """A transition consumed without reaching the owner's phone (a warning, a flap held and gone, an old row): recorded so its resolution
+    stays silent too."""
+    with db:
+        db.execute("""
+          UPDATE incident_notification_outbox SET last_error_code=?
+          WHERE id=? AND status='delivered'
+        """, (NOT_PUSHED, int(claim["id"])))
+
+
+def unpushed_openings(db, since):
+    """[(category, subject, error_code, opened_at)] of the incidents opened since `since` whose opening did not reach the owner's phone
+    (a warning, or a critical kept off the owner's phone). For incident_delivery.digest_counts."""
+    return [tuple(row) for row in db.execute("""
+      SELECT i.category,i.subject,e.error_code,e.at FROM incident_notification_outbox o
+      JOIN incident_events e ON e.incident_key=o.incident_key AND e.revision=o.revision AND e.event='opened'
+      JOIN operational_incidents i ON i.incident_key=o.incident_key
+      WHERE o.transition='opened' AND o.status='delivered' AND o.last_error_code=?
+        AND julianday(e.at)>=julianday(?)
+      ORDER BY e.at
+    """, (NOT_PUSHED, since))]
+
+
+def opening_was_pushed(db, incident_key, revision):
+    """Whether the opening of this incident revision reached the owner (delivered and not marked silent)."""
+    row = db.execute("""
+      SELECT status,last_error_code FROM incident_notification_outbox
+      WHERE incident_key=? AND revision=? AND transition='opened'
+    """, (incident_key, revision)).fetchone()
+    return bool(row and row["status"] == "delivered" and row["last_error_code"] is None)
 
 
 def finish_incident_notification(db, claim, error_code=None, completed_at=None, max_attempts=5):

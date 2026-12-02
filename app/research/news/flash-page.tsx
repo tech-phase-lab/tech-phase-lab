@@ -7,7 +7,6 @@ import { companyWireDelay, parseCompanyWire, type CompanyWireItem } from "@/lib/
 import { flashRows, WATCH_TICKERS, type FlashRow } from "@/lib/research/flash-rows";
 import { freeFlashRows } from "@/lib/research/free-flash";
 import { needsFullReread, servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
-import Link from "next/link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { providers } from "@/lib/research/intake";
 import { isFreshItem } from "@/lib/research/company-freshness";
@@ -64,6 +63,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   const [page, setPage] = useState(1);
   const [seenAtLoad] = useState(() => readVisitStart());
   // Until PRO (or the owner) is confirmed, the page shows the FREE version: 30 minutes behind, the latest five, headlines only.
+  // The FREE line under the title (screen.tsx, use-full-alerts.ts) asks the same question, so it shows exactly when this list is cut.
   const memberPlan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
   const ownerRole = useResearchOwner();
@@ -212,7 +212,8 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
       <NewsStory lang={lang} label="" title={row.title} body={full ? row.body : undefined} publication="" capDetail />
     </div>
   </article>;
-  return <section className={styles.flash} aria-label={ja ? "速報" : "Alerts"}>
+  // FREE: the line under the title (screen.tsx) sits 14px above the tabs (owner pack free-note-1202).
+  return <section className={full ? styles.flash : `${styles.flash} ${styles.free}`} aria-label={ja ? "速報" : "Alerts"}>
     <div className={styles.controls}>
       <div className={tabStyles.tabs} role="group" aria-label={ja ? "表示する速報" : "Alert filter"}>
         {(["all", "earnings"] as const).map(key => <button key={key} type="button" aria-pressed={key === view} onClick={() => { if (list.current) list.current.style.minHeight = ""; setView(key); setPage(1); }}>{key === "all" ? (ja ? "すべて" : "All") : (ja ? "決算" : "Earnings")}</button>)}
@@ -225,7 +226,6 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
         </div>
       </details>
     </div>
-    {!full && <p className={styles.freeNote} role="note"><b>FREE</b>{ja ? "版　30分遅延・新着5件" : " 30 min behind · latest 5"}<br /><Link href="/research#tech-phase-pro">{ja ? "PRO版は、リアルタイム・全件" : "PRO: real-time access to all updates"}</Link></p>}
     <div ref={list} className={styles.panel}>
       {failed && <p className={timeline.problem} role="status">{ja ? "最新の配信状況を確認できません。" : "Unable to check the latest feed."}{feed && (ja ? " 前回の内容です" : " Showing the previous update")}</p>}
       {/* Company headlines still on the way: one quiet line, so the page never looks like earnings only (owner, Nov 15). */}

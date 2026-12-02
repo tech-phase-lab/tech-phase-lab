@@ -132,6 +132,7 @@ def connect(path):
     if 'access_until' not in columns:
         db.execute("ALTER TABLE push_devices ADD COLUMN access_until REAL")
     if 'weekly_notebook' not in columns:
+        # The old 「銘柄手帳のまとめ」 switch (removed Dec 2): kept so stored devices stay as they are; nothing reads it.
         db.execute("ALTER TABLE push_devices ADD COLUMN weekly_notebook INTEGER NOT NULL DEFAULT 1")
     if 'weekly_draft' not in columns:
         # "週刊の下書きができた" notices: off until turned on; only the owner's screen offers the switch (owner, Nov 2).
@@ -348,6 +349,8 @@ def validate_preferences(value):
             raise ValueError('invalid-preferences')
         # A screen that sends no zone is the Japanese one (or one from before Nov 17): its hours are Japan time.
         value = {**value, 'quiet': {**quiet, 'zone': quiet.get('zone', QUIET_DEFAULT_ZONE)}}
+    # The removed 「銘柄手帳のまとめ」 switch (owner, Dec 2): an older screen may still send it; it is accepted and ignored.
+    value = {k: v for k, v in value.items() if k != 'weeklyNotebook'}
     return {**value, **({'newsTickers': sorted(set(value['newsTickers']))} if 'newsTickers' in value else {}),
             **({'economicKinds': [k for k in ECON_KINDS if k in value['economicKinds']]} if 'economicKinds' in value else {})}
 
@@ -367,7 +370,7 @@ def preference_view(db, device):
     prefs = stored_preferences(db, device['id'])
     return {**(prefs or {'targets': True, 'earnings': True, 'news': True,
                         'newsTickers': list(monitored_news_tickers())}),
-            'weeklyNotebook': bool(device['weekly_notebook']), 'rizelNote': bool(device['note_posts']), 'weeklyDraft': bool(device['weekly_draft']),
+            'rizelNote': bool(device['note_posts']), 'weeklyDraft': bool(device['weekly_draft']),
             'economic': bool(device['econ']), 'economicKinds': economic_kinds(device), 'weeklyIssue': bool(device['weekly_issue']),
             'rizelAnswer': bool(device['answer_posts']), 'resolute': bool(device['resolute']), 'priceAlerts': bool(device['price_alerts']),
             'quiet': {'on': bool(device['quiet_on']), 'start': device['quiet_start'], 'end': device['quiet_end'], 'zone': quiet_zone(device)}}
@@ -449,8 +452,8 @@ def write_preferences(db, device, patch):
       ON CONFLICT(device_id) DO UPDATE SET targets=excluded.targets,earnings=excluded.earnings,
       news=excluded.news,news_tickers=excluded.news_tickers''',
       (device['id'], int(prefs['targets']), int(prefs['earnings']), int(prefs['news']), json.dumps(prefs['newsTickers'])))
-    db.execute('''UPDATE push_devices SET weekly_notebook=?, note_posts=?, weekly_draft=?, econ=?, econ_kinds=?, weekly_issue=?, answer_posts=?,
-      quiet_on=?, quiet_start=?, quiet_end=?, quiet_zone=?, resolute=?, price_alerts=? WHERE id=?''', (int(prefs['weeklyNotebook']), int(prefs['rizelNote']), int(prefs['weeklyDraft']),
+    db.execute('''UPDATE push_devices SET note_posts=?, weekly_draft=?, econ=?, econ_kinds=?, weekly_issue=?, answer_posts=?,
+      quiet_on=?, quiet_start=?, quiet_end=?, quiet_zone=?, resolute=?, price_alerts=? WHERE id=?''', (int(prefs['rizelNote']), int(prefs['weeklyDraft']),
       int(prefs['economic']), json.dumps(prefs['economicKinds']), int(prefs['weeklyIssue']), int(prefs['rizelAnswer']),
       int(prefs['quiet']['on']), prefs['quiet']['start'], prefs['quiet']['end'], prefs['quiet']['zone'], int(prefs['resolute']), int(prefs['priceAlerts']), device['id']))
     return prefs
@@ -605,17 +608,16 @@ def register_member(db, payload, allowed, now=None):
                 any(not isinstance(t, str) or t not in allowed and not (t == '*' and payload.get('allTargets') is True) for t in tickers)
                 or lang not in {'ja', 'en'}):
             raise ValueError('invalid-preferences')
-        # The Sunday-night notebook notice is on unless the device says otherwise.
-        weekly = (0 if payload.get('weeklyNotebook') is False else 1) if 'weeklyNotebook' in payload else (existing['weekly_notebook'] if existing else 1)
         resolute_until = resolute if 'resoluteUntil' in payload else (existing['resolute_until'] if existing else None)
         # A new device starts its おやすみモード (23:00 to 07:00) in the site's zone: ET from the English site, Japan time from the
         # Japanese one. An existing device keeps the zone it has, whichever language it registers in again.
         # A new device starts with today's indicator set; re-registering a device keeps its stored list (econ_kinds is not updated).
-        db.execute("""INSERT INTO push_devices (id,subscription,tickers,language,since,active,owner_id,access_until,weekly_notebook,quiet_zone,resolute_until,econ_kinds)
-          VALUES(?,?,?,?,?,1,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET tickers=excluded.tickers,
+        # A 'weeklyNotebook' field from an older screen is ignored (the 「銘柄手帳のまとめ」 notice was removed, owner Dec 2).
+        db.execute("""INSERT INTO push_devices (id,subscription,tickers,language,since,active,owner_id,access_until,quiet_zone,resolute_until,econ_kinds)
+          VALUES(?,?,?,?,?,1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET tickers=excluded.tickers,
           language=excluded.language,since=excluded.since,active=1,owner_id=excluded.owner_id,access_until=excluded.access_until,
-          weekly_notebook=excluded.weekly_notebook,resolute_until=excluded.resolute_until""",
-          (device,json.dumps(sub),json.dumps(sorted(set(tickers))),lang,now,owner,until,weekly,quiet_zone_for(lang),resolute_until,json.dumps(ECON_DEFAULT_ON)))
+          resolute_until=excluded.resolute_until""",
+          (device,json.dumps(sub),json.dumps(sorted(set(tickers))),lang,now,owner,until,quiet_zone_for(lang),resolute_until,json.dumps(ECON_DEFAULT_ON)))
         remember_question_owner(db, device, payload)
         if 'preferences' in payload:
             if not pro and set(validate_preferences(payload['preferences'])) - RESOLUTE_ONLY_PREFERENCES:
@@ -868,6 +870,8 @@ DISPLAY_NAME = {'TSM': 'TSMC'}
 
 def normalize_result(item):
     """An earnings result brief (Oct 15: results are announced to phones as soon as they are read)."""
+    if str(item.get('researchId', '')).startswith('ir-monthly-'):
+        return None  # TSMC's monthly revenue card is not a results release: no results alert (Dec 2)
     ticker = item.get('ticker')
     titles = {lang: item.get(key) for lang, key in (('ja', 'titleJa'), ('en', 'titleEn'))}
     quarter = re.search(r'Q([1-4])', str(item.get('period', '')))
@@ -1109,6 +1113,36 @@ def send_log(db):
     return items
 
 
+# Dec 1 (owner: the MRVL price-target notice sent 11/30 22:54 JST showed on the iPhone at 02:15, with おやすみ/Do Not Disturb on).
+# Every notice went out with the headers TTL: 300 and Urgency: high, and no Topic (pywebpush 2.4.0 adds only TTL; nothing collapses
+# notices). Apple accepted (201), but a push service keeps a notice only for its TTL: a phone that is asleep, offline or holding pushes
+# back for longer than five minutes loses it, or gets it only by chance. Member alerts now stay deliverable for hours; Urgency stays
+# high for every notice (Apple: priority 10, delivered at once, never deferred to save power). Operator, test and demo notices keep
+# the five minutes (an old one is worse than none).
+PUSH_URGENCY = 'high'
+DEFAULT_TTL_SECONDS = 300
+MEMBER_ALERT_TTL_SECONDS = {
+    '/research/price-targets': 6 * 3600,   # 目標株価の変更
+    '/research/news': 3600,                # 決算速報, watched-stock news
+    '/research/calendar': 3600,            # economic data
+    '/research/watchlist': 3600,           # watchlist price alerts
+}
+
+
+def push_ttl(payload):
+    """Seconds the push service keeps this notice for a phone it cannot reach yet: by the page the notice opens (member alerts),
+    otherwise DEFAULT_TTL_SECONDS. The demo notice (?demo=nvda) and the test notice are not member alerts."""
+    if not isinstance(payload, dict) or payload.get('tag') == 'tech-phase-test':
+        return DEFAULT_TTL_SECONDS
+    url = payload.get('url')
+    return MEMBER_ALERT_TTL_SECONDS.get(url, DEFAULT_TTL_SECONDS) if isinstance(url, str) else DEFAULT_TTL_SECONDS
+
+
+def push_headers():
+    """Extra request headers: Urgency only. No Topic header, so the push service never replaces one notice with another."""
+    return {'Urgency': PUSH_URGENCY}
+
+
 def send(subscription, payload):
     import requests
     from pywebpush import webpush, WebPushException
@@ -1122,7 +1156,7 @@ def send(subscription, payload):
             response = webpush(subscription_info=subscription, data=json.dumps(payload, ensure_ascii=False),
                 vapid_private_key=os.environ['WEB_PUSH_PRIVATE_KEY'],
                 vapid_claims={'sub': vapid_subject(os.environ['WEB_PUSH_SUBJECT'])},
-                ttl=300, timeout=10, requests_session=session, headers={'Urgency': 'high'})
+                ttl=push_ttl(payload), timeout=10, requests_session=session, headers=push_headers())
         code = response.status_code
     except WebPushException as exc:
         code = exc.response.status_code if exc.response is not None else 0
@@ -1523,69 +1557,8 @@ def deliver(db, items, transport=send, now=None, monotonic_now=time.monotonic,
             'uncertain': uncertain, 'quiet': quiet_sent, **public_status(db, status_now)}
 
 
-JST = timezone(timedelta(hours=9))
-NOTEBOOK_WINDOW_HOURS = (20, 23)
-
-
-def notebook_week_key(now):
-    """Delivery key for the Stock Notebook notice: set only on Sunday 20:00-23:00 JST, one per ISO week."""
-    moment = datetime.fromtimestamp(now, JST)
-    if moment.weekday() != 6 or not NOTEBOOK_WINDOW_HOURS[0] <= moment.hour < NOTEBOOK_WINDOW_HOURS[1]:
-        return None
-    year, week, _ = moment.isocalendar()
-    return f'notebook-{year}-W{week:02d}'
-
-
-def deliver_weekly(db, transport=send, now=None, wall_now=time.time, entitlement=member_expiry):
-    """Tell PRO members' devices that this week's Stock Notebook is ready (owner, Oct 26).
-
-    Same guarantees as deliver(): the claim is written before the network call, an
-    ambiguous failure is never retried, and the current PRO entitlement is checked."""
-    if not configuration()['enabled']:
-        return {'status': 'disabled', 'attempted': 0}
-    now = wall_now() if now is None else now
-    key = notebook_week_key(now)
-    if key is None:
-        return {'status': 'ready', 'attempted': 0, 'accepted': 0}
-    attempted = accepted = 0
-    for device in db.execute('SELECT * FROM push_devices WHERE active=1 AND owner_id IS NOT NULL AND weekly_notebook=1').fetchall():
-        if db.execute('SELECT 1 FROM push_deliveries WHERE device_id=? AND event_key=?', (device['id'], key)).fetchone():
-            continue
-        try:
-            until = entitlement(device['owner_id'])
-        except Exception:
-            until = 0
-        attempted_at = wall_now()
-        if not isinstance(until, (int, float)) or isinstance(until, bool) or not math.isfinite(until) or until <= attempted_at:
-            continue
-        current = db.execute('SELECT active,owner_id,weekly_notebook FROM push_devices WHERE id=?', (device['id'],)).fetchone()
-        if not current or not current['active'] or current['owner_id'] != device['owner_id'] or not current['weekly_notebook']:
-            continue
-        with db:
-            claim = db.execute("""INSERT OR IGNORE INTO push_deliveries
-                (device_id,event_key,status,attempted_at,observed_at) VALUES(?,?,?,?,?)""",
-                (device['id'], key, 'uncertain', attempted_at, now)).rowcount
-        if not claim:
-            continue
-        ja = device['language'] == 'ja'
-        payload = {'title': '銘柄手帳' if ja else 'Stock Notebook',
-                   'body': '今週のウォッチリストの動きをまとめました。' if ja else "This week's watchlist moves are ready.",
-                   'tag': key, 'url': '/research/notebook'}
-        if in_quiet_hours(device, now):
-            payload = quietly(payload, ja)
-        try:
-            code = noting(db, transport, attempted_at)(json.loads(device['subscription']), payload)
-        except Exception:
-            code = 0
-        status = 'accepted' if 200 <= code < 300 else 'expired' if code in (404, 410) else 'uncertain'
-        with db:
-            db.execute('UPDATE push_deliveries SET status=? WHERE device_id=? AND event_key=?', (status, device['id'], key))
-            if status == 'expired':
-                db.execute('DELETE FROM push_devices WHERE id=?', (device['id'],))
-                db.execute('DELETE FROM push_device_preferences WHERE device_id=?', (device['id'],))
-        attempted += 1
-        accepted += status == 'accepted'
-    return {'status': 'ready', 'attempted': attempted, 'accepted': accepted}
+# 銘柄手帳 has no phone notice (owner, Dec 2): the Sunday-night 「銘柄手帳のまとめ」 push and its sender were removed. The
+# weekly_notebook column stays on the stored devices; nothing reads it any more.
 
 
 NOTE_WINDOW_SECONDS = 3600
@@ -1855,8 +1828,18 @@ def economic_items(updates, events, route_errors=None):
     for event in events or []:
         kind = str(event.get('id', '')).split('-', 1)[0] if isinstance(event, dict) else ''
         if kind in EVENT_KINDS and event.get('releasedAt') and event.get('resultJa'):
-            items.append({'kind': kind, 'id': event['id'], 'publishedAt': event['releasedAt'], 'ja': str(event['resultJa']), 'en': str(event.get('resultEn', ''))})
+            items.append({'kind': kind, 'id': event['id'], 'publishedAt': event['releasedAt'],
+                          'ja': member_result(event['resultJa']), 'en': member_result(event.get('resultEn', ''))})
     return items + ppi_announcements(updates, route_errors)
+
+
+# Dec 2 (owner): 「製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）」. How many outlets reported the same figure is how the
+# monitor checks the number before it is published (event_results.py); a reader does not need it, so a member's notice leaves it out.
+VERIFICATION_SUFFIX = re.compile(r'（\d+社が(?:同じ数字|当確)を報道）| \((?:the same figure from|called by) \d+ outlets\)')
+
+
+def member_result(text):
+    return VERIFICATION_SUFFIX.sub('', str(text or '')).strip()
 
 
 PPI_PAGE = 'https://www.bls.gov/news.release/ppi.nr0.htm'

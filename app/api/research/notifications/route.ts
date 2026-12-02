@@ -154,7 +154,6 @@ export async function POST(request: Request) {
       // The key the member's watchlists (and their price alerts) are kept under, as in app/api/research/favorites: price alerts reach this member's devices only.
       favoritesOwner: createHmac("sha256", process.env.RESEARCH_MONITOR_TOKEN ?? "").update(`favorites:${member.userId}`).digest("hex"),
       subscription: body.subscription, tickers: body.tickers, allTargets: body.allTargets === true, language: body.language,
-      ...(body.weeklyNotebook === undefined ? {} : { weeklyNotebook: body.weeklyNotebook !== false }),
       ...(body.preferences === undefined ? {} : { preferences: body.preferences }),
     });
     return Response.json(result, { headers });

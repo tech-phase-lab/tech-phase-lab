@@ -222,6 +222,39 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(company_wire.validated_short('Micron halts fab', 'マイクロン'), '')
         self.assertEqual(company_wire.validated_short('マイクロン\n工場停止', 'マイクロン工場停止'), '')
 
+    def test_dec_1_an_equal_amount_in_another_form_is_kept_and_each_rejection_has_a_reason(self):
+        """Dec 1: 16 of 162 Stock News stories had no short headline. 3.3億ドル for 3億3000万ドル, 900万ドル for 9百万ドル and
+        11.25億ドル for 11億2500万ドル were rejected although equal; a different amount is still rejected."""
+        title = 'Powerfleet、3億3000万ドルの再融資を完了し満期を2031年まで延長'
+        self.assertEqual(company_wire.short_check('Powerfleet、3.3億ドル再融資完了', title), ('Powerfleet、3.3億ドル再融資完了', ''))
+        self.assertEqual(company_wire.short_check('3D Systems、900万ドル受注', '3D Systems、SLA 825二重レーザープリントシステム9百万ドルの大型受注を発表')[1], '')
+        self.assertEqual(company_wire.short_check('コア・サイエンティフィック11.25億ドル融資',
+                                                  'コア・サイエンティフィック、11億2500万ドルの遅延引き出し型ブリッジローン契約を締結')[1], '')
+        self.assertEqual(company_wire.short_check('Powerfleet、33億ドル再融資', title), ('', 'numbers'))
+        self.assertEqual(company_wire.short_check('Powerfleet、2030年まで延長', title), ('', 'numbers'))
+        self.assertEqual(company_wire.short_check('パワーフリートが3億3000万ドルの再融資を完了し満期を延長', title), ('', 'too-long'))
+        self.assertEqual(company_wire.short_check('', title), ('', 'missing'))
+        self.assertEqual(company_wire.short_check('Powerfleet refinances', title), ('', 'not-japanese'))
+
+    def test_dec_1_the_instructions_state_the_limit_and_the_number_rule_up_front(self):
+        self.assertIn('count every character', company_wire.POLICY)
+        self.assertIn('3億3000万ドル stays 3億3000万ドル', company_wire.POLICY)
+        self.assertIn('shortJa for every news item', company_wire.POLICY)
+
+    def test_dec_1_rejected_short_headlines_are_counted_by_reason(self):
+        long_ja = 'Credoがポートフォリオを拡大し幅広い顧客向けの品ぞろえを大きく強化'
+
+        def send(payload, key):
+            items = self.json.loads(payload['input'])
+            out = [{'id': i['id'], 'titleJa': long_ja, 'shortJa': long_ja, 'kind': 'news'} for i in items]
+            return {'status': 'completed', 'output': [{'type': 'message', 'content': [
+                {'type': 'output_text', 'text': self.json.dumps({'items': out}, ensure_ascii=False)}]}]}
+        company_wire.translate_once(self.path, transport=send, env=self.env, now_ts=self.now.timestamp())
+        with company_wire.connect(self.path) as db:
+            today = company_wire.daily_counts(db, self.now.timestamp(), self.env)['today']
+        self.assertGreater(today['shortsNotAccepted'], 0)
+        self.assertEqual(today['shortRejectedByReason'], {'too-long': today['shortsNotAccepted']})
+
     def test_the_band_headline_is_stored_and_published_beside_the_full_one(self):
         def send(payload, key):
             self.assertIn('shortJa', payload['text']['format']['schema']['properties']['items']['items']['required'])

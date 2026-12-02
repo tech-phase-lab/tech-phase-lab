@@ -36,13 +36,12 @@ function plans(ja: boolean) {
     ] },
   ];
   // Owner, Nov 22: トレジャーハント and クジラの足あと under テーマランキング; the English rows are short so every row keeps one line.
-  // Names as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md): "Theme Ranking", "Ask Rizel", and the relationship map row
-  // says the NVDA map is a free sample (「PRO紹介カードに「連関マップ（NVDAは無料サンプル）」と書く」). In English the free sample goes in the
-  // description ("Partners & rivals · NVDA free", Dec 1 English review), so the English row keeps one line and needs no two-line layout.
+  // Names as the policy has them (docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md): "Theme Ranking", "Ask Rizel". The relationship map row is
+  // just 「連関マップ」 / "Company Map", with no free-sample note in either language (owner, Dec 2).
   const pro: Group[] = [
     { title: t("読み解く", "Understand"), rows: [
       [t("決算リサーチ", "Earnings Research"), t("一手先まで読む独自の分析", "What's next")],
-      [t("連関マップ（NVDAは無料サンプル）", "Company Map"), t("競合・提携・協業の関係を図解", "Partners & rivals · NVDA free")],
+      [t("連関マップ", "Company Map"), t("競合・提携・協業の関係を図解", "Partners & rivals")],
       [t("テーマランキング", "Theme Ranking"), t("いま強い分野がすぐ分かる", "See what's leading")],
       [t("トレジャーハント", "Treasure Hunt"), t("割安銘柄を毎日掘り起こす", "Daily value finds")],
       [t("クジラの足あと", "Whale Tracks"), t("機関・空売り・自社株買いの裏側", "Funds, shorts & buybacks")],
@@ -65,7 +64,7 @@ function plans(ja: boolean) {
   ];
   return { free, pro };
 }
-/** A name with a note in brackets (連関マップ（NVDAは無料サンプル）) is too long for one line beside its description: the description goes under it. */
+/** A name with a note in brackets is too long for one line beside its description: the description goes under it. */
 const hasAside = (name: string) => /（| \(/.test(name);
 const groups = (list: Group[], ja: boolean) => list.map(group => <section key={group.title} className={styles.group}>
     <h4><span>{group.title}</span></h4>

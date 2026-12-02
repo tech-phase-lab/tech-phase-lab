@@ -1,0 +1,27 @@
+{
+  "comment": "Shared by tests/research-note-selection.test.mjs and tests/test_research_note_selection.py. expected: a category, \"exclude\" (never offered) or null (the model decides). The first six exclusions are the owner's bad examples (Dec 2).",
+  "cases": [
+    { "source": "Create polished videos out of your everyday clips in Google Photos", "title": "Google Photos makes polished videos from everyday clips", "summary": "", "expected": "exclude" },
+    { "source": "Introducing Ask Family Link, a new way to get help managing your family's accounts", "title": "Google introduces Ask Family Link", "summary": "", "expected": "exclude" },
+    { "source": "YouTube's 2026 year-end lists: the top trending videos, songs and creators", "title": "YouTube publishes its 2026 year-end rankings", "summary": "", "expected": "exclude" },
+    { "source": "CellGemma: an open model for single-cell biology research", "title": "Google introduces the CellGemma research model", "summary": "", "expected": "exclude" },
+    { "source": "Vertiv celebrates 10 years as an independent company", "title": "Vertiv marks its 10th anniversary", "summary": "", "expected": "exclude" },
+    { "source": "GE Vernova opens a new exhibit at the Museum of Science and Industry", "title": "GE Vernova holds a museum event", "summary": "", "expected": "exclude" },
+    { "source": "NVIDIA Accelerates US Technology Leadership in Energy, Robotics, Healthcare and Quantum Research", "title": "NVIDIA accelerates U.S. research leadership", "summary": "", "expected": "exclude" },
+    { "source": "New AI-powered search features help creators and brands reach new audiences", "title": "Google expands AI search features for creators and brands", "summary": "", "expected": "exclude" },
+    { "source": "Nebius at NVIDIA GTC Berlin: visit us at booth 3013", "title": "Nebius exhibits at GTC Berlin", "summary": "", "expected": "exclude" },
+    { "source": "SemiAnalysis awards Nebius Platinum in ClusterMAX 3.0", "title": "Nebius rated Platinum", "summary": "", "expected": "exclude" },
+    { "source": "Marvell Technology, Inc. Reports Third Quarter of Fiscal Year 2027 Financial Results", "title": "Marvell Q3 revenue up 52%", "summary": "", "expected": "earnings" },
+    { "source": "Credo Reports Second Quarter Fiscal Year 2027 Financial Results", "title": "Credo revenue roughly doubles", "summary": "", "expected": "earnings" },
+    { "source": "Marvell to Acquire Lumentum in All-Stock Transaction", "title": "Marvell agrees to acquire Lumentum", "summary": "", "expected": "acquisition" },
+    { "source": "Micron Announces $15 Billion Share Repurchase Program", "title": "Micron announces a $15 billion buyback", "summary": "", "expected": "buyback" },
+    { "source": "Marvell Technology, Inc. Declares Quarterly Dividend Payment", "title": "Marvell declares a quarterly dividend", "summary": "", "expected": "dividend" },
+    { "source": "Nebius Appoints New Chief Financial Officer", "title": "Nebius names a new CFO", "summary": "", "expected": "management" },
+    { "source": "Statement on the European Commission investigation", "title": "NVIDIA comments on an EU investigation", "summary": "", "expected": "regulation" },
+    { "source": "Oracle signs multi-year agreement with OpenAI worth $30 billion", "title": "Oracle signs a $30 billion agreement", "summary": "", "expected": "partnership" },
+    { "source": "AMD launches Instinct MI450 GPUs for AI data centers", "title": "AMD launches MI450 GPUs", "summary": "", "expected": "product" },
+    { "source": "Micron breaks ground on new memory fab in New York", "title": "Micron starts building a New York fab", "summary": "", "expected": "capex" },
+    { "source": "NVIDIA introduces Open Agent Safety Platform", "title": "NVIDIA introduces an agent safety platform", "summary": "", "expected": null },
+    { "source": "Shopify and Nebius partner to lower inference costs", "title": "Shopify and Nebius partner on inference", "summary": "", "expected": null }
+  ]
+}

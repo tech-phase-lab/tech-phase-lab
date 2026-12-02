@@ -137,33 +137,47 @@ const screenStubs = lang => ({
 });
 const render = (lang, props) => renderToStaticMarkup(createElement(load('app/research/account/billing/screen.tsx', screenStubs(lang)).default, props));
 
-test('the page: no plan select, consent tick or purchase button; the three states read as designed in both languages', () => {
+test('the page (見本1-2, owner pack Dec 2): お支払い方法, 履歴 and 「PROを解約する」; no plan select, consent tick or purchase button, in both languages', () => {
   const source = read('app/research/account/billing/screen.tsx');
-  for (const gone of ['<select', '<fieldset', 'type="checkbox"', 'ConsentCheck', 'AgreeButton', '契約状況を再確認', '契約状況：', 'ご利用プラン：', 'PayPalで承認する前に'])
+  for (const gone of ['<select', '<fieldset', 'type="checkbox"', 'ConsentCheck', 'AgreeButton', '契約状況を再確認', '契約状況：', 'ご利用プラン：', 'PayPalで承認する前に', 'UpgradeSheet', 'マイアカウントへ戻る'])
     assert.ok(!source.includes(gone), gone);
-  for (const [lang, words] of [['ja', {active: ['契約中', '次回の請求', '開始日', '支払い方法', '変更', '支払いの履歴', '支払い済み', '解約する', '/ 月・自動更新'],
-      stopped: [/\d{1,2}\/\d{1,2}まで/, '自動更新は止まっています', 'PROを使える期限', 'なし', '期限を過ぎるとFREEに戻ります。', 'もう一度PROに申し込む'],
-      none: ['または', 'RIZEL&#x27;S DESK', 'トレジャーハント', 'クジラの足あと', 'テーマランキング', 'リアルタイム監視', '銘柄比較', 'PROの内容を見る', 'まだ支払いはありません']}],
-    ['en', {active: ['Active', 'Next charge', 'Started', 'Payment method', 'Change', 'Payment history', 'Paid', 'Cancel'],
-      stopped: ['Until', 'Auto-renew is off', 'PRO until', 'None', 'Your plan returns to FREE after this date.', 'Restart PRO'],
-      none: ['See what PRO includes', 'No payments yet', 'Theme Ranking']}]]) {
+  for (const [lang, words, gone] of [['ja', {active: ['BILLING', 'お支払いと履歴', 'お支払い方法', '変更 ›', '履歴', '月額 PRO', '¥2,980', 'PROを解約する'],
+      stopped: ['お支払いと履歴', 'お支払い方法', '履歴', '月額 PRO'],
+      none: ['または', 'RIZEL&#x27;S DESK', 'トレジャーハント', 'クジラの足あと', 'テーマランキング', 'リアルタイム監視', '銘柄比較', 'PROの内容を見る', 'まだ支払いはありません']},
+      ['支払い済み', 'PRO MEMBERSHIP', 'PROの契約', '次回の請求', '開始日', 'もう一度PROに申し込む', '自動更新は止まっています', '期限を過ぎるとFREEに戻ります。']],
+    ['en', {active: ['BILLING', 'Billing &amp; history', 'Payment method', 'Change ›', 'History', 'Monthly PRO', 'Cancel PRO'],
+      stopped: ['Billing &amp; history', 'Payment method', 'History'],
+      none: ['See what PRO includes', 'No payments yet', 'Theme Ranking']},
+      ['>Paid<', ' Paid', 'PRO MEMBERSHIP', 'Your PRO plan', 'Next charge', 'Restart PRO', 'Back to my account']]]) {
     for (const kind of ['active', 'stopped', 'none']) {
       const html = render(lang, {mode: 'live', preview: {kind, period: 'month', currency: 'JPY'}});
-      for (const word of words[kind]) assert.ok(word instanceof RegExp ? word.test(html) : html.includes(word), `${lang} ${kind}: ${word}`);
+      for (const word of words[kind]) assert.ok(html.includes(word), `${lang} ${kind}: ${word}`);
+      for (const word of gone) assert.ok(!html.includes(word), `${lang} ${kind}: no ${word}`);
       assert.doesNotMatch(html, /<select|<fieldset|type="checkbox"|年額に切り替える|Switch to yearly/);
-      assert.match(html, /PRO MEMBERSHIP/); assert.ok(html.includes(lang === 'ja' ? 'マイアカウントへ戻る' : 'Back to my account'));
       assert.ok(html.includes(lang === 'ja' ? '表示の確認中です' : 'Previewing the view'), 'the sample values are marked');
-      assert.equal(html.includes('href="/research/account/cancel"'), kind === 'active', 'Cancel only while active');
-      assert.equal(/data-pair=""/.test(html), kind !== 'none');
+      assert.equal(html.includes('href="/research/account/cancel"'), kind === 'active', '「PROを解約する」 only while the plan renews');
     }
   }
   const year = render('ja', {mode: 'live', preview: {kind: 'active', period: 'year', currency: 'USD'}});
-  assert.match(year, /\$200/); assert.match(year, /\/ 年・自動更新/); assert.match(year, /PayPal（VISA ••••4242）/); assert.match(year, /https:\/\/www\.paypal\.com\/myaccount\/autopay\//);
+  assert.match(year, /\$200/); assert.match(year, /年額 PRO/); assert.match(year, /PayPal（VISA ••••4242）/); assert.match(year, /https:\/\/www\.paypal\.com\/myaccount\/autopay\//);
   assert.match(render('en', {mode: 'sandbox', preview: {kind: 'active', period: 'month', currency: 'JPY'}}), /https:\/\/www\.sandbox\.paypal\.com\/myaccount\/autopay\//);
   assert.match(render('en', {mode: 'live', preview: {kind: 'none', period: 'month', currency: 'USD'}}), /\$20<\/b>.*\$200/);
   // Without a preview the page waits for the contract (never a guessed state) and calls nothing while rendering.
   const waiting = render('ja', {mode: 'live'});
-  assert.match(waiting, /aria-busy="true"/); assert.doesNotMatch(waiting, /契約中|まだ支払いはありません/);
+  assert.match(waiting, /aria-busy="true"/); assert.doesNotMatch(waiting, /PROを解約する|まだ支払いはありません/);
+});
+
+test('history rows: a refund or reversal still says so; a plain payment shows only date, plan and amount', () => {
+  const contract = {accessPlan: 'pro', verification: 'verified', status: 'active', autoRenew: true, amount: '2980', currency: 'JPY', period: 'month', nextBillingAt: '2026-12-31T03:00:00Z', accessExpiresAt: '2026-12-31T03:00:00Z',
+    unavailableFields: [], startedAt: '2026-10-31T03:00:00Z', paymentMethod: {provider: 'paypal', brand: null, last4: null},
+    payments: [{paidAt: '2026-11-30T03:00:00Z', amount: '2980', currency: 'JPY', period: 'month', status: 'paid'}, {paidAt: '2026-10-31T03:00:00Z', amount: '2980', currency: 'JPY', period: 'month', status: 'refunded'}]};
+  // The owner display check's path, with this contract as its sample: nothing is fetched.
+  const data = load('app/research/account/billing/billing-data.ts');
+  const screen = load('app/research/account/billing/screen.tsx', {...screenStubs('ja'), __key: 'ja-rows', './billing-data': {...data, sampleContract: () => contract}});
+  const html = renderToStaticMarkup(createElement(screen.default, {mode: 'live', preview: {kind: 'active', period: 'month', currency: 'JPY'}}));
+  assert.match(html, /11\/30<\/time><b>月額 PRO<\/b><span class="amount">¥2,980<\/span>/);
+  assert.match(html, /10\/31<\/time><b>月額 PRO<\/b><span class="adverse">¥2,980 返金済み<\/span>/);
+  assert.doesNotMatch(html, /支払い済み/);
 });
 
 test('the return from PayPal is still checked automatically, and an interrupted checkout resumes from the PRO card', () => {

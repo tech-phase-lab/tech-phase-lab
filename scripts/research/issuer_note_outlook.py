@@ -13,22 +13,29 @@ and published only after deterministic checks against the release:
   passes the full fact check (validate_item) like any other fact, its evidence
   must contain a future or schedule cue, and it carries no advice.
 
-Anything that fails is dropped; the app then shows a short kind-specific line.
-Nothing here can hold back or change the note itself.
+- keyNumbers (owner, Dec 2: the Research Note's 数字 boxes) lists up to four
+  figures or terms the release states, each a short label and its value. Every
+  number in a value must be in the quoted evidence, a value without digits must
+  appear word for word in that evidence, and both languages must agree.
+
+Anything that fails is dropped; the app then shows a short kind-specific line
+(or no 数字 section). Nothing here can hold back or change the note itself.
 """
 import copy
 import re
 
 import factual_validation
 
-FIELDS = ('openQuestion', 'nextCheckpoint')
+FIELDS = ('openQuestion', 'nextCheckpoint', 'keyNumbers')
+MAX_NUMBERS = 4
 TOPICS = ('price', 'financialTerms', 'timing', 'revenueImpact', 'customers', 'regulatoryApproval', 'other')
 MAX_CHARS = 240
 
 POLICY = """Also return openQuestion and nextCheckpoint for this release (each at most 200 characters per language), using the same evidence excerpts.
 openQuestion: one point that this release does not disclose and that matters for judging its business effect, such as the price or financial terms, the timing, the revenue contribution, the customers or a regulatory approval. Say plainly that the release does not disclose it (Japanese e.g. 〜は明らかにしていない; English e.g. The release does not disclose ...). Set topic to the matching value. Its evidenceId is the excerpt about the subject. Never call something undisclosed when the excerpts state it, and add no figure that is not in that excerpt.
 nextCheckpoint: restate one concrete future milestone that the release itself mentions (an expected closing, a launch or availability date, a next report, a required approval), keeping its timing and modality exactly as stated. Its evidenceId must contain that milestone.
-Neither line may predict results, comment on the share price or give advice."""
+Neither line may predict results, comment on the share price or give advice.
+keyNumbers: up to four of the most important figures or terms this release states (an amount, a percentage, a date, a payment form), most important first, or an empty list when it states none. Each has a short noun label (labelJa at most 12 characters, labelEn at most 30) and the value exactly as its excerpt states it (valueJa at most 20 characters, valueEn at most 40), with the evidenceId of the excerpt that contains it. Add no calculation, comparison or figure the excerpt does not state."""
 
 KINDS = ('acquisition', 'earnings', 'partnership', 'product')
 
@@ -53,7 +60,9 @@ def response_properties():
     question = {'type': 'object', 'additionalProperties': False, 'required': ['ja', 'en', 'evidenceId', 'topic'],
                 'properties': {**{k: {'type': 'string'} for k in ('ja', 'en', 'evidenceId')},
                                'topic': {'type': 'string', 'enum': list(TOPICS)}}}
-    return {'openQuestion': question, 'nextCheckpoint': item}
+    number = {'type': 'object', 'additionalProperties': False, 'required': ['labelJa', 'labelEn', 'valueJa', 'valueEn', 'evidenceId'],
+              'properties': {k: {'type': 'string'} for k in ('labelJa', 'labelEn', 'valueJa', 'valueEn', 'evidenceId')}}
+    return {'openQuestion': question, 'nextCheckpoint': item, 'keyNumbers': {'type': 'array', 'items': number}}
 
 
 def extend_schema(schema):
@@ -165,10 +174,53 @@ def check_checkpoint(item, body, title, validate_item):
     return item
 
 
+def check_number(item, body):
+    """A key figure: plain short copy whose numbers (or, without digits, whose exact words) the excerpt states."""
+    if set(item) != {'labelJa', 'labelEn', 'valueJa', 'valueEn', 'evidenceQuote'}:
+        raise ValueError('invalid-number')
+    limits = {'labelJa': 12, 'labelEn': 30, 'valueJa': 20, 'valueEn': 40}
+    for key, limit in limits.items():
+        text = item[key]
+        if (not isinstance(text, str) or not text.strip() or len(text) > limit or '\x00' in text
+                or re.search(r'https?://', text, re.I) or ADVICE.search(text) or FORECAST.search(text)):
+            raise ValueError('invalid-number')
+    quote = item['evidenceQuote']
+    for key in ('valueJa', 'valueEn', 'labelJa', 'labelEn'):
+        factual_validation.validate_numbers(item[key], quote)
+    factual_validation.validate_pair(item['valueJa'], item['valueEn'])
+    if not re.search(r'\d', item['valueEn']) and _normalized(item['valueEn']).lower() not in _normalized(quote).lower():
+        raise ValueError('invalid-number')
+    if bool(re.search(r'\d', item['valueEn'])) != bool(re.search(r'\d', item['valueJa'])):
+        raise ValueError('invalid-number')
+    return item
+
+
+def checked_numbers(raw, excerpts, body):
+    result, seen = [], set()
+    for entry in (raw if isinstance(raw, list) else [])[:MAX_NUMBERS * 2]:
+        item = _bound(copy.deepcopy(entry), excerpts, body)
+        if item is None:
+            continue
+        try:
+            item = check_number(item, body)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+        if item['labelEn'].lower() in seen:
+            continue
+        seen.add(item['labelEn'].lower())
+        result.append(item)
+        if len(result) == MAX_NUMBERS:
+            break
+    return result
+
+
 def checked(raw, excerpts, row, validate_item):
     """Return only the lines that pass every check, keyed as stored."""
     result = {}
-    for name in FIELDS:
+    numbers = checked_numbers(raw.get('keyNumbers'), excerpts, row['body']) if isinstance(raw, dict) else []
+    if numbers:
+        result['keyNumbers'] = numbers
+    for name in FIELDS[:2]:
         item = _bound(copy.deepcopy(raw.get(name)), excerpts, row['body'])
         if item is None:
             continue
@@ -190,4 +242,8 @@ def public_lines(note, row, validate_item):
         return {}
     lines = checked(stored, {}, row, validate_item)
     names = {'openQuestion': 'unknown', 'nextCheckpoint': 'next'}
-    return {names[name]: {'ja': item['ja'], 'en': item['en']} for name, item in lines.items()}
+    public = {names[name]: {'ja': item['ja'], 'en': item['en']} for name, item in lines.items() if name in names}
+    if lines.get('keyNumbers'):
+        public['numbers'] = [{'label': {'ja': n['labelJa'], 'en': n['labelEn']}, 'value': {'ja': n['valueJa'], 'en': n['valueEn']}}
+                             for n in lines['keyNumbers']]
+    return public

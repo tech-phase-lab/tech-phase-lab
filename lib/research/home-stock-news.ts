@@ -1,6 +1,7 @@
 import type { Language } from "./data";
 import type { CompanyWireItem } from "./company-wire.ts";
 import { wireStories, type WireStory } from "./wire-stories.ts";
+import { topicNoise, RELEASE_TICKERS, PRESS_RELEASE_WIRE, type TopicNoise } from "./topic-noise.ts";
 
 /** Owner, Nov 15: the home's top band and its news list show the Stock News API stories (high-tech companies, and market news under
  * MKT), not the Tech Alerts (ハイテク速報) items. The monitor marks those rows with source "stocknews". */
@@ -23,8 +24,38 @@ export function stockNewsWire(wire: Record<string, CompanyWireItem[]>): Record<s
   return out;
 }
 
-/** The Stock News API stories for the home list, newest first. The Japanese page lists Japanese headlines only. */
+/** Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」): the press-release rule now lives in topicNoise, shared by 注目トピック and the
+ * home. These names are kept for the home's callers. */
+export { RELEASE_TICKERS as HOME_RELEASE_TICKERS, PRESS_RELEASE_WIRE };
+
+export type HomeStockNoise = TopicNoise;
+/** Why a Stock News API row stays off the home's top LIVE band and its news list: the same rules as 注目トピック (topicNoise), among them
+ * TV shows and talk, and every press-release wire item except the megatech names' and the 22 watched stocks' own releases (owner,
+ * Dec 2). ``tickers``: every company the row is filed under. */
+export function homeStockNoise(titleEn: string, publisher: string, tickers: readonly string[]): HomeStockNoise | null {
+  return topicNoise(titleEn, publisher, tickers);
+}
+
+const homeMemo = new WeakMap<object, Record<string, CompanyWireItem[]>>();
+/** The Stock News API rows the home shows (band and list): stockNewsWire without homeStockNoise. A story filed under several companies
+ * is judged with all of them, so an NVDA release also filed under a small company stays (under both). */
+export function homeStockWire(wire: Record<string, CompanyWireItem[]>): Record<string, CompanyWireItem[]> {
+  const cached = homeMemo.get(wire);
+  if (cached) return cached;
+  const stock = stockNewsWire(wire);
+  const filedUnder = new Map<string, string[]>();
+  for (const [ticker, list] of Object.entries(stock)) for (const item of list) filedUnder.set(item.url, [...(filedUnder.get(item.url) ?? []), ticker]);
+  const out: Record<string, CompanyWireItem[]> = {};
+  for (const [ticker, list] of Object.entries(stock)) {
+    const kept = list.filter(item => !homeStockNoise(item.titleEn, item.publisher, filedUnder.get(item.url) ?? [ticker]));
+    if (kept.length) out[ticker] = kept;
+  }
+  homeMemo.set(wire, out);
+  return out;
+}
+
+/** The Stock News API stories for the home list, newest first, without homeStockNoise. The Japanese page lists Japanese headlines only. */
 export function homeStockStories(wire: Record<string, CompanyWireItem[]>, lang: Language): WireStory[] {
-  const stories = wireStories(stockNewsWire(wire), lang);
+  const stories = wireStories(homeStockWire(wire), lang);
   return lang === "ja" ? stories.filter(story => JAPANESE.test(story.title)) : stories;
 }

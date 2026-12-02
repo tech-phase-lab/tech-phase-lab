@@ -65,3 +65,90 @@ test("the home list asks for the Stock News API stories; the Top Topics page and
   assert.match(panel, /\(stockOnly \? stockStories : wireStories\(wire, lang\)\)/);
   assert.doesNotMatch(read("../app/research/general-news/screen.tsx"), /stockNews/);
 });
+
+
+// Owner's spec, Dec 1: the home top LIVE band shows only the stories fetched from the Stock News API, all of them whatever the topic
+// (megatech, the whole market, other tech stocks), newest first, with no delay of its own. Rows from Yahoo Finance or Google News
+// (the other sources of the company headline feed) and the monitor's Tech Alerts items never appear.
+test("the top band is pinned to the Stock News API rows: every topic, newest first, nothing else", () => {
+  const story = (id, titleEn, titleJa, minutes, shortJa, source = "stocknews", publisher = "Reuters") => ({ ...row(id, titleEn, titleJa, source, minutes, shortJa), publisher });
+  const items = parseCompanyWire({ ok: true, items: {
+    MKT: [story("tv", "Huang to Answer Questions on Ties to Alleged Spy, Trump", "フアン氏、疑惑のスパイとの関係について質問に回答予定", 5, "フアン氏、疑惑のスパイとの関係質問", "stocknews", "Bloomberg Markets and Finance"),
+      story("ust", "Treasury yields rise on Fed hike bets", "連銀の利上げ期待で米国債利回り上昇", 30, "米国債利回りが上昇", "stocknews", "WSJ")],
+    NVDA: [story("n1", "Nvidia wins a large order from Meta", "エヌビディア、メタから大型受注", 10, "エヌビディア大型受注"),
+      story("y1", "Nvidia ships a new rack system", "エヌビディアが新ラックを出荷", 1, "エヌビディア新ラック出荷", "yahoo"),
+      story("g1", "Nvidia stock moves in early trade", "エヌビディア株が早朝取引で変動", 2, "エヌビディア株が変動", "gnews")],
+    ORCL: [story("o1", "Oracle signs a cloud deal with OpenAI", "オラクル、OpenAIとクラウド契約", 20, "オラクルがクラウド契約")],
+  } }).items;
+  const band = homePulseItems(feed, "ja", now, items, 400);
+  assert.deepEqual(band.map(item => item.id), ["wire-n1", "wire-o1", "wire-ust"], "the Stock News API stories, newest first (the Bloomberg TV clip excluded, Dec 1); no Yahoo or Google News row, no Tech Alerts item");
+  assert.ok(band.every((item, index) => index === 0 || Date.parse(band[index - 1].at) >= Date.parse(item.at)));
+  // No delay and no count limit of the band's own: a one-minute-old Stock News story is first at once, and more than five are kept.
+  const heads = [["AAPL", "Apple opens a factory in Texas", "アップル、テキサスに工場"], ["MSFT", "Microsoft raises its cloud prices", "マイクロソフト、クラウド値上げ"],
+    ["AMD", "AMD ships its new accelerator", "AMD、新型アクセラレータ出荷"], ["TSM", "TSMC monthly sales jump", "TSMC月次売上が急増"],
+    ["META", "Meta cuts its capex plan", "メタ、設備投資計画を削減"], ["MU", "Micron lifts its HBM forecast", "マイクロン、HBM見通し引き上げ"],
+    ["TW", "Tradeweb adds Indian government bonds", "トレードウェブ、インド国債を追加"], ["MKT", "Oil jumps on Hormuz tension", "ホルムズ緊張で原油が急騰"]];
+  const many = parseCompanyWire({ ok: true, items: Object.fromEntries(heads.map(([ticker, en, ja], index) => [ticker, [story(`m${index}`, en, ja, index + 1, ja)]])) }).items;
+  const all = homePulseItems(feed, "ja", now, many, 400);
+  assert.equal(all.length, 8);
+  assert.equal(Date.parse(all[0].at), now - 60_000);
+  for (const path of ["../lib/research/news-pulse-items.ts", "../lib/research/home-stock-news.ts", "../app/research/research-pulse.tsx"]) {
+    assert.doesNotMatch(read(path), /FREE_FLASH_DELAY_MS|FREE_FLASH_LIMIT|freeTechSelection|projectFree/, `${path} applies no FREE delay or limit`);
+  }
+  assert.match(read("../lib/research/news-pulse-items.ts"), /return newsPulseItems\(undefined, lang, now, homeStockWire\(wire\), limit\)/);
+  assert.match(read("../app/research/research-pulse.tsx"), /homePulseItems\(feed, lang, now, wire, PULSE_POOL/);
+});
+
+// Owner, Dec 1 (option 2) and Dec 2 (「プレスリリースもほぼ取得しなくていい」): 注目トピック, the home band and the home list leave out TV
+// shows and every press-release wire item except the megatech names' and the 22 watched stocks' own releases. News outlets' stories
+// about big companies (Reuters on Cisco) stay. Headlines from the Dec 1 and Dec 2 feeds.
+test("TV clips and press releases stay off 注目トピック, the home band and the home list; megatech and watched releases stay", async () => {
+  const { homeStockNoise, homeStockWire, HOME_RELEASE_TICKERS } = await import("../lib/research/home-stock-news.ts");
+  const { topicNoise } = await import("../lib/research/topic-noise.ts");
+  const { bandItems } = await import("../lib/research/news-band.ts");
+  const { topicCards } = await import("../lib/research/topics.ts");
+  const story = (id, titleEn, titleJa, minutes, shortJa, publisher) => ({ ...row(id, titleEn, titleJa, "stocknews", minutes, shortJa), publisher });
+  const items = parseCompanyWire({ ok: true, items: {
+    TW: [story("tw", "Tradeweb Expands Local Currency Cash Coverage with Indian Government Bonds", "トレードウェブ、インド政府債券で地元通貨キャッシュ取扱範囲を拡大", 2, "トレードウェブがインド債券取扱拡大", "Business Wire")],
+    IQMX: [story("iqm", "IQM to Deploy Türkiye's Largest Quantum Computer as the Country Builds Its Quantum Capabilities", "IQMがトルコ最大の量子コンピュータを展開、同国の量子技術構築を支援", 2, "IQMトルコ最大量子PC展開", "Business Wire")],
+    JKHY: [story("jkhy", "equipifi® Joins Jack Henry®'s Strategic Partner Program", "equipifi®、ジャック・ヘンリー®の戦略的パートナープログラムに参加", 3, "equipifiがジャック・ヘンリー提携", "PRNewswire")],
+    MKT: [story("dangote", "Dangote Refinery's Record IPO Offers Blueprint for African Listings", "ダンゴテ精製所の過去最高IPOがアフリカ上場の指針に", 1, "ダンゴテ精製所の記録的IPO", "Bloomberg Markets and Finance"),
+      story("huang", "Huang to Answer Questions on Ties to Alleged Spy, Trump", "フアン氏、疑惑のスパイおよびトランプとの関係について質問に回答予定", 3, "フアン氏、疑惑のスパイとの関係質問", "Bloomberg Markets and Finance"),
+      story("ust", "Treasury Yields Rise as Wall Street Optimism, Fed Hike Bets Grow", "ウォール街の楽観と連銀の利上げ期待で米国債利回り上昇", 8, "米国債利回りが連銀利上げ期待で上昇", "WSJ")],
+    NVDA: [story("nvda", "NVIDIA Announces New Blackwell Systems for Sovereign AI", "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", 4, "エヌビディアが新Blackwell発表", "Business Wire")],
+    CSCO: [story("csco", "Cisco raises annual revenue forecast on AI networking demand", "シスコ、AIネットワーク需要で年間売上見通しを引き上げ", 5, "シスコが売上見通し引き上げ", "Reuters"),
+      story("cscopr", "Cisco Launches Security Operations Solution with AWS for the Agentic Era", "シスコ、AWSと新セキュリティ運用ソリューション", 5.5, "シスコがAWSと新製品", "PRNewswire")],
+    CRWD: [story("crwd", "CrowdStrike Brings High-Performance AI Inference to Falcon", "クラウドストライク、FalconにAI推論", 6.5, "クラウドストライクFalconにAI推論導入", "Business Wire")],
+    ANT: [story("ant", "OpenAI and Anthropic Pay a High Price for Curbing AI", "OpenAIとAnthropic、AI抑制に高い代償", 6, "OpenAIとAnthropicがAI抑制に代償", "Reuters")],
+  } }).items;
+  // The rule is 注目トピック's own (topicNoise); the home uses the same.
+  for (const noise of [topicNoise, homeStockNoise]) {
+    assert.equal(noise("equipifi® Joins Jack Henry®'s Strategic Partner Program", "PRNewswire", ["JKHY"]), "press-release");
+    assert.equal(noise("Tradeweb Expands Local Currency Cash Coverage with Indian Government Bonds", "Business Wire", ["TW"]), "press-release");
+    assert.equal(noise("IQM to Deploy Türkiye's Largest Quantum Computer", "Business Wire", ["IQMX"]), "press-release");
+    assert.equal(noise("Cisco Launches Security Operations Solution with AWS for the Agentic Era", "PRNewsWire", ["CSCO"]), "press-release", "a large company's own release is out too");
+    assert.equal(noise("CrowdStrike Brings High-Performance AI Inference to Falcon", "Business Wire", ["CRWD"]), "press-release");
+    assert.equal(noise("Dangote Refinery's Record IPO Offers Blueprint for African Listings", "Bloomberg Markets and Finance", ["MKT"]), "talk");
+    assert.equal(noise("Huang to Answer Questions on Ties to Alleged Spy, Trump", "Bloomberg Markets and Finance", ["MKT"]), "talk");
+    assert.equal(noise("NVIDIA Announces New Blackwell Systems for Sovereign AI", "Business Wire", ["NVDA"]), null, "a megatech release stays");
+    assert.equal(noise("Micron Lifts Its HBM Forecast", "PR Newswire", ["MU"]), null, "a watched stock's release stays");
+    assert.equal(noise("Cisco raises annual revenue forecast on AI networking demand", "Reuters", ["CSCO"]), null, "a news outlet's story stays");
+    assert.equal(noise("Cerebras and NVIDIA Collaborate", "GlobeNewsWire", ["CBRS", "NVDA"]), null, "filed under NVDA too: stays");
+  }
+  for (const publisher of ["Business Wire", "PR Newswire", "PRNewsWire", "GlobeNewswire", "GlobeNewsWire", "Accesswire", "ACCESS Newswire"]) {
+    assert.ok(["press-release", "small-wire"].includes(topicNoise("Acme Corp Announces Partnership", publisher, ["ACME"])), publisher);
+  }
+  // Megatech and the 22 watched only: no large-cap list.
+  for (const ticker of ["NVDA", "MSFT", "AAPL", "GOOGL", "GOOG", "AMZN", "META", "TSLA", "AVGO", "MU", "TSM", "PLTR", "ALAB"]) assert.ok(HOME_RELEASE_TICKERS.has(ticker), ticker);
+  for (const ticker of ["CSCO", "CRWD", "ORCL", "SMCI", "JKHY", "TW", "IQMX"]) assert.ok(!HOME_RELEASE_TICKERS.has(ticker), ticker);
+  assert.equal(HOME_RELEASE_TICKERS.size, 27, "the 22 watched plus AAPL, AMZN, META, TSLA and GOOG (MSFT, NVDA, GOOGL and AVGO are among the 22)");
+  const expected = ["wire-nvda", "wire-csco", "wire-ant", "wire-ust"];
+  assert.deepEqual(homePulseItems(feed, "ja", now, items, 400).map(item => item.id), expected, "band: newest first, the rest excluded");
+  assert.deepEqual(bandItems(homePulseItems(feed, "ja", now, items, 400), true, 5).map(item => item.band),
+    ["エヌビディアが新Blackwell発表", "シスコが売上見通し引き上げ", "OpenAIとAnthropicがAI抑制に代償", "米国債利回りが連銀利上げ期待で上昇"]);
+  assert.deepEqual(homeStockStories(items, "ja").map(story => `wire-${story.id}`), expected, "the home list leaves out the same items");
+  assert.equal(homeStockWire(items), homeStockWire(items), "the same feed gives the same object");
+  assert.deepEqual(topicCards(feed, items, "ja").map(card => card.id), expected, "注目トピック leaves out the same items");
+  // The large-cap list of Dec 1 is gone; the home loads no ticker universe.
+  assert.doesNotMatch(read("../lib/research/home-stock-news.ts") + read("../lib/research/topic-noise.ts"), /^import .* from "\.\/(?:value-check-universe|home-release-tickers)\.json"/m);
+});

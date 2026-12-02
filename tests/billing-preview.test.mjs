@@ -16,8 +16,8 @@ test('the display check is reachable only by the owner, before any live-sales ch
 });
 test('in the display check no API is called and every action is inert', () => {
   assert.match(screen, /if \(preview\) return; \/\/ the display check never calls the billing service/);
-  assert.match(screen, /onClick=\{\(\) => \{ if \(!preview\) setRestart\(true\); \}\}/);
+  assert.doesNotMatch(screen, /setRestart|UpgradeSheet/, 'nothing on the billing page buys (見本1-2, Dec 2)');
   assert.match(screen, /if \(preview\) \{ e\.preventDefault\(\); return; \}/);
-  assert.equal((screen.match(/onClick=\{preview \? e => e\.preventDefault\(\) : undefined\}/g) ?? []).length, 2, 'the PayPal change link and Cancel');
+  assert.equal((screen.match(/onClick=\{preview \? e => e\.preventDefault\(\) : undefined\}/g) ?? []).length, 2, 'the PayPal change link and 「PROを解約する」');
   assert.match(screen, /表示の確認中です。金額や日付は表示例です。/);
 });

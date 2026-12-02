@@ -65,7 +65,7 @@ export default function CompanyDashboard({ profile, companies }: { profile: Comp
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / FINANCIAL CHANGES</p><h2>{t("前回から、数字はどう変わったか", "What changed in the numbers?")}</h2></div><span>{firstRow.previous.period} → {firstRow.current.period}</span></div>
         <p className={styles.scrollHint}>{t("比較表は左右にスクロールできます →", "Scroll the table horizontally to compare →")}</p>
         <div className={styles.tableScroll} tabIndex={0} role="region" aria-label={t("数値比較表。狭い画面では横にスクロールできます", "Financial comparisons. Scroll horizontally on small screens")}>
-          <table className={styles.comparisonTable}><caption>{t("金額のMは百万ドル。実績とARRを区別し、同じ対象・基準で比較しています。", "M denotes USD millions. Actuals and ARR remain distinct; each row retains a consistent scope and basis.")}</caption>
+          <table className={styles.comparisonTable}>
             <thead><tr><th scope="col">{t("指標・定義", "Metric / definition")}</th><th scope="col">{firstRow.previous.period}</th><th scope="col">{firstRow.current.period}</th><th scope="col">{t("変化", "Change")}</th></tr></thead>
             <tbody>{profile.comparisons.map((row) => <tr key={row.id}>
               <th scope="row"><strong>{row.label[lang]}</strong><span className={styles.basis}>{row.current.scope} · {row.current.basis} · {row.current.kind === "run-rate" ? t("年換算指標", "Run-rate") : t("実績", "Actual")}</span><p>{row.note[lang]}</p></th>
@@ -87,7 +87,7 @@ export default function CompanyDashboard({ profile, companies }: { profile: Comp
 
       <section id="checkpoints" className={styles.section}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>03 / WHAT TO WATCH</p><h2>{t("次の発表で、確認すること", "Questions for the next release")}</h2></div></div>
-        <p className={styles.sectionNote}>{t("収録資料をもとにした確認項目です。将来の悪化や達成を断定するものではありません。", "Research checkpoints based on the included documents, not predictions of deterioration or achievement.")}</p>
+        <p className={styles.sectionNote}>{t("収録資料をもとにした確認項目です。", "Research checkpoints based on the included documents.")}</p>
         <div className={styles.checkpoints}>{profile.checkpoints.map((item) => <article key={item.id} className={styles.checkpoint}>
           <span className={`${styles.status} ${item.status === "risk" ? styles.caution : ""}`}>{item.status === "risk" ? t("注意して追う", "Watch closely") : item.status === "pending" ? t("結果を追う", "Follow the outcome") : t("変化を確認", "Change observed")}</span>
           <h3>{item.title[lang]}</h3><p>{item.observation[lang]}</p><div className={styles.next}><span>{t("次の確認", "NEXT CHECK")}</span><p>{item.watch[lang]}</p></div><EvidenceLinks ids={item.sourceIds} sources={profile.sources} lang={lang} />

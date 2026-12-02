@@ -29,7 +29,6 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
   // Dec 1 review: with a theme open, 「テーマをタップ」 no longer fits; the line says what PRO adds for its stocks.
   useEffect(() => { setHint(open ? { ja: "個別銘柄の画面は、PROで見られます", en: "Explore individual stocks with PRO." } : null); }, [open, setHint]);
   useEffect(() => () => setHint(null), [setHint]);
-  const note = <p className={styles.fineNote}>{ja ? "サンプルの数値です。実際の株価ではありません。" : "Sample figures, not real prices."}</p>;
   if (theme) {
     const priced = row?.members.filter((member): member is { ticker: string; value: number } => member.value !== null) ?? [];
     return <div className={styles.themes}>
@@ -38,7 +37,6 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
       <PeriodPills period={period} onChange={setPeriod} ja={ja} />
       <BasisLine data={data} period={period} ja={ja} />
       <DivergingChart ja={ja} mono onSelect={() => proOnly()} rows={priced.map(member => ({ id: member.ticker, value: member.value, href: "", name: member.ticker, sub: names[member.ticker]?.[ja ? "ja" : "en"] }))} />
-      {note}
     </div>;
   }
   return <div className={styles.themes}>
@@ -47,6 +45,5 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
     <BasisLine data={data} period={period} ja={ja} />
     <DivergingChart ja={ja} onSelect={setOpen} rows={rows.map(item => ({ id: item.id, rank: item.rank, value: item.value, href: "", name: ja ? item.ja : item.en, tag: ja ? groupOf(item.group)?.ja : groupOf(item.group)?.en }))} />
     <div className={themeStyles.fine}><p>{ja ? "強い順に、上から並びます。" : "Strongest first."}</p></div>
-    {note}
   </div>;
 }

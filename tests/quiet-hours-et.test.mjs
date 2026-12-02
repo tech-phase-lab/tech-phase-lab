@@ -40,7 +40,7 @@ function view(props) {
   return renderToStaticMarkup(React.createElement(target.exports.default, { ...base, ...props }));
 }
 
-const prefs = q => ({ targets: true, earnings: true, news: true, newsTickers: ["NVDA"], weeklyNotebook: true, economic: true, economicKinds: ["jobs"], weeklyIssue: false, rizelAnswer: false, rizelNote: false, quiet: q });
+const prefs = q => ({ targets: true, earnings: true, news: true, newsTickers: ["NVDA"], economic: true, economicKinds: ["jobs"], weeklyIssue: false, rizelAnswer: false, rizelNote: false, quiet: q });
 
 test("quiet hours labels: Japanese stays as before for Japan time and names ET otherwise; English always names the zone (owner, Nov 17)", () => {
   assert.equal(quiet.quietLabel({ on: true, start: 23, end: 7, zone: "Asia/Tokyo" }, "ja"), "23:00〜07:00");

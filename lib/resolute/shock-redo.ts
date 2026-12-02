@@ -1,0 +1,315 @@
+import { RISK_POLICY } from './risk-policy.ts';
+import { readingParts, formatReading, type RiskMarket } from './risk.ts';
+import { isJapaneseText, isJapaneseHeadline } from './ja-text.ts';
+import { storyTerms, normalizeNote, RIZEL_LINES, RIZEL_MAX_CHARS, RIZEL_CLICHES, rizelEcho, RIZEL_ECHO_MAX } from './shock-picks.ts';
+import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
+import { priorityTopics } from './shock-priority.ts';
+import { duringSession, newsInstant } from './risk-market.ts';
+import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
+import { namedCompanies } from './risk-companies.ts';
+/** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
+ *
+ * What it publishes: the news that actually moved the U.S. market that day, 1–3 stories, confirmed by the day's market wrap
+ * articles. ★ comes from the measured move (RISK_POLICY.stars.bands, the owner's table), given to a story only when the AI judged,
+ * from the wraps, that THIS story caused the move; the AI may move it one step up or down, never to ★5 unless the table gives ★5.
+ * Single-company news is ★3 at most unless a mega-cap moved the index. Keyword types (shock-rubric.ts) never set ★: they are a
+ * search hint only. Every published story carries an AI-drafted RIZEL line that says something only this story has; a bland line is
+ * redrafted once, then the story is dropped. A pre-publish gate checks the Japanese summary, the numbers, the source URL and the line. */
+/** RISK_POLICY's bands (the owner's table), used with the Dec 2 decision below. */
+export const STAR_BANDS = RISK_POLICY.stars.bands;
+export const REDO_POLICY = Object.freeze({
+  maxStories: 3, minStories: 1,
+  /** The owner's two mails (owner is up until 02:00–03:00 JST): the first draft, then the final version on the close. */
+  firstMailJst: '01:00', finalMailJst: '06:00', publishJst: '08:20',
+  /** Single-company news (not a mega-cap that moved the index) is capped here. */
+  companyMaxStars: 3,
+  /** How far the AI may move the table ★, after reading the article. */
+  maxAdjust: 1,
+});
+
+// ---- ★ from the measured move (owner decision, Dec 2). ----
+/** A mega-cap: its own move can move the large-cap index (by ticker). */
+export const MEGACAPS: ReadonlySet<string> = new Set(['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'GOOG', 'AMZN', 'META', 'TSLA', 'AVGO', 'TSM']);
+export type CauseVerdict = {
+  /** The AI's judgement from the wraps and the article: this story caused (a clear part of) the measured move. */
+  causal: boolean;
+  /** −1, 0 or +1 against the table stars, after reading the article. */
+  adjust: number;
+  /** For a mega-cap's own news: the story moved the index (the index row may be used). */
+  movedIndex?: boolean;
+};
+/** The owner's decision (Dec 2):
+ *   ★5 and ★4 come only from the large-cap index's CLOSE: ★5 at |close| ≥ 5%, ★4 at ≥ 3.5% (RISK_POLICY.stars.bands.nas100).
+ *   ★3: the large-cap index's close ≥ 2%, or a clear sector / stock move on the close (TP半導体40 ≥ 3.2%, the stock ≥ 4%: the
+ *       ★3 bounds of the same bands). Those rows never give more than ★3.
+ *   Intraday extremes (the largest move against the previous close during the session) may lift a story to ★3 at most, never to
+ *   ★4 or ★5 (decided here: a recovered intraday fall is a real shock, but not a crash day).
+ *   ★2 / ★1 follow the same bands below ★3.
+ * With Yahoo's closes as a check: Nov 20 (−5.6%) and Nov 23 (+6.9%) are ★5, Nov 24 (−2.0%, SOX −7.9%) is ★3. */
+export const MAX_FROM_SECTOR = 3, MAX_FROM_INTRADAY = 3;
+const band = (move: number, bands: readonly number[]) => { let s = 1; for (const b of bands) if (Math.abs(move) >= b) s++; return Math.min(5, s); };
+const intradayOf = (x: { intraday?: { changePercent: number } | number } | null | undefined) => x ? (typeof x.intraday === 'number' ? x.intraday : x.intraday?.changePercent) : undefined;
+/** The ★ basis for ★4 / ★5 (backtest, Dec 2: Nov 20's TP大型株100 close was −4.6% while the NASDAQ-100 itself closed −5.6%, and the
+ * owner expects ★5): the NASDAQ-100's own close when it is known (`ndxClose`, read with the moves), else TP大型株100's close. */
+export type StarBasis = { ndxClose?: number | null };
+const closeOf = (market: RiskMarket, basis?: StarBasis) => typeof basis?.ndxClose === 'number' && Number.isFinite(basis.ndxClose) ? basis.ndxClose : market?.reading?.nas100?.changePercent;
+/** The large-cap row alone: the close on the full table, the intraday extreme up to ★3. Null when not measured. */
+export function indexRowStars(market: RiskMarket, basis?: StarBasis): number | null {
+  const n = market?.reading?.nas100, close = closeOf(market, basis);
+  if (typeof close !== 'number' || !Number.isFinite(close)) return null;
+  const intra = intradayOf(n);
+  return Math.max(band(close, STAR_BANDS.nas100), typeof intra === 'number' ? Math.min(MAX_FROM_INTRADAY, band(intra, STAR_BANDS.nas100)) : 1);
+}
+/** The table stars of a story (null without a measured move). Market-wide and chip-sector news: the large-cap row, or the chip row
+ * up to ★3. Single-company news: the stock's own row up to ★3 (its index rows do not count: the story is about the stock). */
+export function tableStars(market: RiskMarket, basis?: StarBasis): number | null {
+  const r = market?.reading;
+  if (!r) return null;
+  const capped = (x: { changePercent: number; intraday?: { changePercent: number } | number } | null | undefined, bands: readonly number[]) => {
+    if (!x || !Number.isFinite(x.changePercent)) return null;
+    const intra = intradayOf(x);
+    return Math.min(MAX_FROM_SECTOR, Math.max(band(x.changePercent, bands), typeof intra === 'number' ? band(intra, bands) : 1));
+  };
+  if (market.index === 'company') return market.company ? capped(r.company ?? null, STAR_BANDS.stock) : null;
+  const rows = [r.nas100 ? indexRowStars(market, basis) : null, capped(r.sox, STAR_BANDS.sox)].filter((x): x is number => x !== null);
+  return rows.length ? Math.max(...rows) : null;
+}
+/** The highest ★ the large-cap close allows: 5 at ≥5%, 4 at ≥3.5%, else 3. */
+export function closeCeiling(market: RiskMarket, basis?: StarBasis): number {
+  const c = closeOf(market, basis);
+  if (typeof c !== 'number' || !Number.isFinite(c)) return 3;
+  const s = band(c, STAR_BANDS.nas100);
+  return s >= 4 ? s : 3;
+}
+/** The story's ★ (null: not published). No measured move → null. Not causal → null (it did not move the market; it never takes the
+ * move's ★). Otherwise the table ★ moved by the AI's adjust (one step at most), never above what the large-cap close allows (★4 and
+ * ★5 only from the close). Single-company news is ★3 at most unless a mega-cap's news moved the index (then the index row). */
+export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: readonly string[] = [], basis?: StarBasis): number | null {
+  if (!verdict || verdict.causal !== true) return null;
+  const company = market?.index === 'company';
+  const mega = company && (tickers.some(t => MEGACAPS.has(t)) || (!!market.company && MEGACAPS.has(market.company.ticker)));
+  const indexBase = mega && verdict.movedIndex === true ? indexRowStars(market, basis) : null;
+  const base = indexBase ?? tableStars(market, basis);
+  if (base === null) return null;
+  const adjust = Math.max(-REDO_POLICY.maxAdjust, Math.min(REDO_POLICY.maxAdjust, Math.round(Number(verdict.adjust) || 0)));
+  let stars = Math.max(1, Math.min(5, base + adjust));
+  stars = Math.min(stars, company && indexBase === null ? REDO_POLICY.companyMaxStars : closeCeiling(market, basis));
+  return stars;
+}
+
+// ---- The RIZEL line (owner: 「無難なことを書いても意味がない」). ----
+/** Bland lines that fit any story (the pack's banned examples and their rewordings). */
+export const BLAND_PHRASES = /ルールを守|ルール通り|いつも通り|普段(?:と同じ|通り)|冷静に|慌て(?:ず|ない)|焦ら(?:ず|ない)|様子を?見(?:ましょう|る|よう)|長期(?:目線|的な視点|で見)|一喜一憂|落ち着いて|淡々と|気にしすぎ|振り回され|気を引き締め|油断(?:せず|しない)|備えましょう|注視しましょう|見守りましょう|大切です|重要です/;
+/** Hedging (the pack: 「〜とは限りません」 is not a stance). */
+const HEDGE = /とは限りません|とは限らない|かもしれません|かもしれない|可能性もあります|わかりません|分かりません/;
+/** Other first-person words (the voice is 「私」). */
+const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自分も/;
+/** Buy / sell recommendations. */
+const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
+export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[] };
+/** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
+export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
+  const raw = typeof line?.ja === 'string' ? line.ja : '';
+  const ja = normalizeNote(raw);
+  if (!ja) return ['empty'];
+  const codes: string[] = [];
+  const lines = raw.split(/\r?\n/).filter(t => t.trim()).length;
+  if (lines > RIZEL_LINES || [...ja.replace(/\n/g, '')].length > RIZEL_MAX_CHARS || /[<>\u0000]/.test(ja)) codes.push('shape');
+  if (!isJapaneseText(ja)) codes.push('not-japanese');
+  if (BLAND_PHRASES.test(ja) || RIZEL_CLICHES.test(ja)) codes.push('bland');
+  if (HEDGE.test(ja)) codes.push('hedge');
+  if (OTHER_FIRST_PERSON.test(ja)) codes.push('first-person');
+  if (ADVICE.test(ja) || rizelCopyIssues(ja).length || summaryIssues(ja).length) codes.push('advice');
+  if (/[（(「『]/.test(ja)) codes.push('brackets');
+  if ((ja.match(/、/g) ?? []).length > 3) codes.push('commas');
+  // The same sentence ending twice in a row (the last three characters before 。: 「〜ています。」「〜かります。」 differ, 「〜ました。」 twice does not).
+  const ends = ja.split(/(?<=[。！？!?])|\n/u).map(s => s.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(s => s.slice(-3));
+  if (ends.some((e, i) => i > 0 && e === ends[i - 1])) codes.push('same-ending');
+  // Only fetched facts: every number in the line is in the title, the summary, the measured lines or the wraps.
+  const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? []), ...(facts.wraps ?? [])].join(' ').normalize('NFKC');
+  if ((ja.normalize('NFKC').match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
+  // Concrete: a word that belongs to this story (a company, a product, a place, the event), or a measured number of it.
+  const terms = storyTerms(facts.title, facts.summary, facts.titleEn ?? '');
+  const t = ja.normalize('NFKC');
+  const measuredNumber = (facts.measured ?? []).join(' ').normalize('NFKC').match(/\d+(?:\.\d+)?/g)?.some(n => n.length > 1 && t.includes(n)) ?? false;
+  if (!terms.some(w => t.includes(w)) && !measuredNumber) codes.push('generic');
+  // A view, not only the numbers again (backtest, Dec 2): at least one sentence without a figure, and not a restatement of the
+  // headline or the summary.
+  const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
+  if (sentences.length && sentences.every(x => /[0-9０-９]/.test(x))) codes.push('no-view');
+  // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
+  if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
+  if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
+  // Endings vary across the day's comments (`others`: the lines already written today).
+  const endsOf = (x: string) => x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));
+  const used = new Set((facts.others ?? []).flatMap(endsOf));
+  if (endsOf(ja).some(e => used.has(e))) codes.push('ending-repeat');
+  return [...new Set(codes)];
+}
+
+// ---- The pre-publish gate. ----
+export type RedoItem = {
+  id: string; url: string | null; stars: number | null;
+  ja: { title: string; content: string }; market: RiskMarket;
+  rizel?: { ja: string; by?: string } | null;
+  /** An owner-written line or an owner-added story: the owner's text is never checked. */
+  owner?: boolean;
+};
+export const GATE_CODES = ['english', 'no-numbers', 'no-url', 'no-stars', 'bland-line'] as const;
+const stripQuestion = (t: string, q?: string) => { const s = t.trim(); return q && s.endsWith(q) ? s.slice(0, -q.length).trim() : s; };
+/** Why a story must not be published (empty when it passes): English left in the Japanese summary, no measured numbers behind the
+ * ★, no source URL, no ★, an empty or bland RIZEL line. */
+export function gateIssues(item: RedoItem, { question, facts }: { question?: string; facts?: RedoLineFacts } = {}): string[] {
+  const codes: string[] = [];
+  if (!isJapaneseText(stripQuestion(item.ja?.content ?? '', question)) || !isJapaneseHeadline(item.ja?.title)) codes.push('english');
+  let parts: unknown[] = [];
+  try { parts = readingParts(item.market, 'ja'); } catch { parts = []; }
+  if (!parts.length && !item.owner) codes.push('no-numbers');
+  if (!item.url || !/^https:\/\//.test(item.url) || badSourceUrl(item.url)) codes.push('no-url');
+  if (!Number.isInteger(item.stars)) codes.push('no-stars');
+  if (!item.owner) {
+    let measured: string[] = [];
+    try { measured = formatReading(item.market, 'ja'); } catch { measured = []; }
+    const issues = redoLineIssues(item.rizel ?? null, facts ?? { title: item.ja?.title ?? '', summary: stripQuestion(item.ja?.content ?? '', question), measured });
+    if (issues.length) codes.push('bland-line');
+  } else if (!item.rizel?.ja?.trim()) codes.push('bland-line');
+  return codes;
+}
+/** The published list: the ranked stories in order, each one that fails the gate swapped for the next, at most maxStories; fewer
+ * (even none) when there is nothing else. Returns the chosen and the skipped with their codes. */
+export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: (x: T) => string[], max: number = REDO_POLICY.maxStories): { chosen: T[]; skipped: { id: string; codes: string[] }[] } {
+  const chosen: T[] = [], skipped: { id: string; codes: string[] }[] = [];
+  for (const x of ranked) {
+    if (chosen.length >= max) break;
+    const codes = gate(x);
+    if (codes.length) skipped.push({ id: x.id, codes }); else chosen.push(x);
+  }
+  return { chosen, skipped };
+}
+
+// ---- The two mails and the publish (owner is a night owl). ----
+export type RedoRun = 'first' | 'final' | 'publish';
+const jstMinutes = (now: Date) => { const t = new Date(now.getTime() + 9 * 3600000); return t.getUTCHours() * 60 + t.getUTCMinutes(); };
+const hm = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+/** Which run a scheduler tick at `now` is (within `windowMinutes` after the run's time), or null. */
+export function redoRunAt(now: Date, windowMinutes = 30): RedoRun | null {
+  const m = jstMinutes(now);
+  for (const [run, at] of [['first', REDO_POLICY.firstMailJst], ['final', REDO_POLICY.finalMailJst], ['publish', REDO_POLICY.publishJst]] as const)
+    if (m >= hm(at) && m < hm(at) + windowMinutes) return run;
+  return null;
+}
+export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null } };
+/** The final plan at 06:00 (pack §6.2): the owner's picks and edits from the first mail are kept (the owner's ★ when the owner set it,
+ * else the ★ of the close); the service's own stories are re-starred on the close, dropped when they no longer qualify (null ★), and a
+ * bigger story that came out between 01:00 and 06:00 replaces the smallest of the service's own stories (marked swappedIn). */
+export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: string; stars: number | null; rizel?: PlanEntry['rizel'] }[], max: number = REDO_POLICY.maxStories): PlanEntry[] {
+  // No first plan (the 01:00 run did not run): the final plan is the fresh one, nothing is marked as swapped in.
+  if (!first.length) return fresh.filter(f => f.stars !== null).slice(0, max).map(f => ({ id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}) }));
+  const byId = new Map(fresh.map(f => [f.id, f]));
+  const kept: PlanEntry[] = [];
+  for (const e of first) {
+    const f = byId.get(e.id), ownerStars = e.owner?.stars === true;
+    if (e.owner?.picked || ownerStars || e.owner?.rizel) { kept.push({ ...e, stars: ownerStars ? e.stars : (f?.stars ?? e.stars) }); continue; }
+    if (f && f.stars !== null) kept.push({ ...e, stars: f.stars, rizel: e.rizel ?? f.rizel });
+  }
+  const taken = new Set(kept.map(e => e.id));
+  const newer = fresh.filter(f => !taken.has(f.id) && f.stars !== null && !first.some(e => e.id === f.id)).sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
+  const firstIds = new Set(first.map(e => e.id));
+  // Stories of the first plan that no longer qualify leave room; fresh stories of the first candidates can fill it too.
+  const refill = fresh.filter(f => !taken.has(f.id) && f.stars !== null && firstIds.has(f.id));
+  for (const f of [...newer, ...refill]) {
+    if (kept.length < max) { kept.push({ id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}), ...(firstIds.has(f.id) ? {} : { swappedIn: { replaced: null } }) }); taken.add(f.id); continue; }
+    if (firstIds.has(f.id)) continue;
+    // Full: replace the smallest service story (never an owner's) when the new one is bigger.
+    let at = -1;
+    kept.forEach((e, i) => { if (!e.owner && !e.swappedIn && (at < 0 || e.stars < kept[at].stars)) at = i; });
+    if (at >= 0 && (f.stars as number) > kept[at].stars) { const replaced = kept[at].id; kept[at] = { id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}), swappedIn: { replaced } }; taken.add(f.id); }
+  }
+  return kept.slice(0, max);
+}
+
+// ---- Wraps: what moved the market. ----
+/** A market-close wrap headline (CNBC 「Stock market today」, AP 「How major US stock indexes fared」, Reuters 「Wall St」 closes,
+ * MarketWatch / Yahoo Finance close wraps). */
+export const WRAP_TITLE = /\b(?:stock market today|how major us stock indexes fared|wall st(?:reet)?\b.*\b(?:clos\w*|ends?|ended|finish\w*|rall\w*|fall\w*|fell|slid\w*|rise\w*|rose|gain\w*|drops?|dropped|record)|stocks? (?:close|closed|end|ended|finish|finished|settle|settled|rally|rallied|fall|fell|slide|slid|rise|rose|jump|jumped|drop|dropped|sink|sank)|dow,? s&p(?: 500)?,? (?:and |& )?nasdaq|s&p 500,? (?:dow|nasdaq)|nasdaq,? (?:dow|s&p)|(?:dow|s&p 500|nasdaq)(?: composite)? (?:closes|closed|ends|ended|finishes|finished|rallies|rallied|falls|fell|jumps|jumped|slides|slid|sinks|sank|rises|rose|gains|gained))\b/i;
+/** Two index names and a move in one headline (「Dow clinches 6th straight day of gains as tech rally boosts Nasdaq, S&P 500」). */
+const TWO_INDEXES = /\b(?:Dow|S&P(?: 500)?|Nasdaq)\b.*\b(?:Dow|S&P(?: 500)?|Nasdaq)\b/i;
+const MOVE_WORD = /\b(?:gain\w*|ris\w*|rose|climb\w*|rall\w*|fall\w*|fell|drop\w*|slid\w*|sink\w*|sank|tumbl\w*|jump\w*|record|ends?|ended|close\w*|boost\w*|weigh\w*)\b/i;
+/** A U.S. market wrap (another country's market wrap is neither evidence nor a story here). */
+export const isWrapTitle = (t: string) => typeof t === 'string' && (WRAP_TITLE.test(t.normalize('NFKC')) || TWO_INDEXES.test(t) && MOVE_WORD.test(t)) && !isForeignMarketStory(t);
+/** How strongly the wraps name a story (0–1): the share of the story's concrete words (companies, products, places, events) that the
+ * wraps mention, with a named company counted twice. A search hint and the AI fallback, never a ★. */
+export function wrapMention(title: string, wraps: readonly string[]): number {
+  const text = wraps.join(' ').normalize('NFKC').toLowerCase();
+  if (!text) return 0;
+  const terms = storyTerms(title).filter(w => w.length >= 3).map(w => w.toLowerCase());
+  const companies = namedCompanies(title);
+  if (!terms.length && !companies.length) return 0;
+  let hit = 0, all = 0;
+  for (const w of terms) { all++; if (text.includes(w)) hit++; }
+  for (const c of companies) { all += 2; if (text.includes(c.toLowerCase()) || namedCompanies(wraps.join(' ')).includes(c)) hit += 2; }
+  return all ? Math.round(hit / all * 100) / 100 : 0;
+}
+/** The owner's answer window with the redesign (pack §6): from the first mail (01:00 JST) to the end of the JST day, also after the
+ * publish (an edit then replaces the published day at once). */
+export function redoAnswerOpen(day: string, now: Date): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const t = now.getTime(), from = Date.parse(`${day}T${REDO_POLICY.firstMailJst}:00+09:00`), to = Date.parse(`${day}T00:00:00+09:00`) + 86400000;
+  return t >= from && t < to;
+}
+/** The schedules to set on the Railway services at the switch (UTC; owner approval needed, not applied by this change):
+ * the candidate service runs at 01:00 and 06:00 JST, the publish service at 08:20 JST as now. */
+export const REDO_CRON = Object.freeze({ candidates: '0 16,21 * * *', publish: '20 23 * * *' });
+
+// ---- What may be picked (backtest, Dec 2). ----
+/** Sources that are not articles (YouTube videos were picked on Nov 19, Dec 1 and Dec 2). */
+export function badSourceUrl(url: unknown): boolean {
+  if (typeof url !== 'string') return true;
+  try { const h = new URL(url).hostname.toLowerCase(); return /(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h); } catch { return true; }
+}
+/** Futures-only items (Dec 1): a headline about futures is not the session's news. */
+export const FUTURES = /\bfutures?\b|先物/i;
+const STOP = new Set(['the', 'and', 'for', 'its', 'new', 'but', 'are', 'was', 'has', 'not', 'all', 'out', 'off', 'per', 'now', 'set', 'say', 'see', 'sees', 'top', 'big', 'next', 'stock', 'stocks', 'shares', 'share', 'market', 'markets', 'after', 'amid', 'says', 'said', 'with', 'from', 'into', 'over', 'what', 'this', 'that', 'will', 'more', 'than', 'their', 'about', 'report', 'reports', 'news', 'today', 'week', 'investors', 'wall', 'street', 'rises', 'falls', 'rally', 'drop', 'gains', 'higher', 'lower', 'record', 'year', 'could', 'would', 'should', 'here', 'why', 'how']);
+const keyWords = (t: string) => new Set((t.normalize('NFKC').toLowerCase().match(/[a-z][a-z'’-]{2,}/g) ?? []).map(w => w.replace(/['’]s$/, '')).filter(w => !STOP.has(w)));
+/** Topics where every story is "the same event" for one day's edition (Nov 20: three Fed speakers were three picks). */
+const ONE_PER_TOPIC = new Set(['rates', 'oil', 'tariff', 'retaliation', 'hormuz', 'recession', 'index', 'crash']);
+/** Two stories about the same event or topic (one pick each day): the same event (risk-scope sameEvent), the same named company,
+ * the same must-capture topic of the macro kind (rates, oil, tariffs…), or two or more shared key words of the headlines. */
+export function sameTopic(a: { title: string; tickers?: readonly string[] }, b: { title: string; tickers?: readonly string[] }): boolean {
+  if (sameEvent(a, b)) return true;
+  const ca = new Set([...namedCompanies(a.title), ...(a.tickers ?? [])]), cb = [...namedCompanies(b.title), ...(b.tickers ?? [])];
+  if (cb.some(x => ca.has(x))) return true;
+  const ta = new Set(priorityTopics(a.title).map(t => t.key).filter(k => ONE_PER_TOPIC.has(k)));
+  if (priorityTopics(b.title).some(t => ta.has(t.key))) return true;
+  const ka = keyWords(a.title); let shared = 0;
+  for (const w of keyWords(b.title)) if (ka.has(w)) shared++;
+  return shared >= 2;
+}
+const RESULTS = /\b(?:earnings|results|revenue|sales|guidance|forecast|outlook|quarter(?:ly)?|Q[1-4]|beats?|miss(?:es|ed)?|profit|EPS)\b|決算|売上高|業績|見通し/i;
+/** A story is scored only against the session it reports (backtest, Dec 2: on Nov 26 three after-close stories about the previous
+ * day's fall were scored against a +0.2% session). Published during the session: yes. Published outside it (after the previous close
+ * or before the open): not when its headline states a market move (that move is the previous session's, or a pre-market one); and
+ * from before the edition's own window (the carry-over) only a company's results. */
+export function scoredOnOwnSession(c: { title: string; publishedAt: string }, session: string | null, editionFrom: number): boolean {
+  if (!session) return false;
+  const at = newsInstant(c.publishedAt);
+  if (duringSession(at) === session) return true;
+  if (headlineDirection(c.title) && storyScope(c.title) !== 'company') return false;
+  if (at.getTime() < editionFrom) return storyScope(c.title) === 'company' && RESULTS.test(c.title.normalize('NFKC'));
+  return true;
+}
+
+/** Other countries' markets (Dec 2 rerun: an Asia-market story took the NASDAQ-100's ★5): the gauge is about the U.S. market. */
+export const FOREIGN_MARKET = /\b(?:Nikkei|Topix|Hang Seng|Kospi|Sensex|Nifty|FTSE|DAX|CAC 40|Stoxx|Shanghai Composite)\b|\b(?:Asia(?:n)?|Asia-Pacific|Europe(?:an)?|Japan(?:ese)?|Nikkei|Topix|China|Chinese|Hang Seng|Hong Kong|Shanghai|Shenzhen|Kospi|Korea(?:n)?|Taiwan(?:ese)?|India(?:n)?|Sensex|Nifty|FTSE|DAX|CAC|Stoxx|Australia(?:n)?|ASX)\b(?=.*\b(?:stocks?|shares|markets?|equities|index|indices|bourse|trading)\b)|(?:アジア|欧州|日本|中国|香港|韓国|台湾|インド)(?:株|市場)|日経平均|ハンセン|上海総合/i;
+export const isForeignMarketStory = (title: string) => typeof title === 'string' && FOREIGN_MARKET.test(title.normalize('NFKC'));
+/** One Japanese form per name (Dec 2 rerun: 「黄仁勲」「黄氏」「Huang」「Jensen Huang」 in one edition). */
+export const JA_NAMES: readonly [RegExp, string][] = [
+  [/ジェン[セス]ン[・･ ]?フアン|黄仁勲|Jensen Huang|ジェンセン[・･ ]?ファン|ジェンスン[・･ ]?ファン/g, 'ジェンセン・フアン'],
+  [/(?<!ジェンセン・)フアン(?=氏|CEO|最高経営責任者|は|が|の|と|、|。)|黄氏|Huang/g, 'ジェンセン・フアン'],
+];
+export function normalizeJaNames(text: string): string {
+  if (typeof text !== 'string') return text;
+  let t = text;
+  for (const [re, to] of JA_NAMES) t = t.replace(re, to);
+  return t;
+}

@@ -20,10 +20,9 @@ import styles from "../research-tools.module.css";
 import calendarStyles from "./event-calendar.module.css";
 import DeepAnalysisPanel from "../deep-analysis-panel";
 import { useOwnerAccount } from "../member-display-provider";
-import XPostCopyButton from "./x-post-copy-button";
-import EarningsReaction from "./earnings-reaction";
 import EarningsResultTable from "./earnings-result-table";
 import { headline } from "@/lib/research/earnings-table";
+import { earningsCard } from "@/lib/research/earnings-card";
 import { japaneseMoney } from "@/lib/research/money-ja";
 
 // Scheduled economic releases, for the "next release" line. A day-only date (FOMC) is placed at noon New York time so it keeps its day.
@@ -159,16 +158,14 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
         <summary>{label}<span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={`${calendarStyles.eventDetails} ${calendarStyles.earningsDetails}`}>
           {!!row.figures.length && (() => {
-            // one table (項目 / 実績 / 前年比, then 次の見通し), the price move in one line, then the copy for X (owner, Nov 28)
+            // the card (owner, Dec 2, earnings-card-1202): figures, expectation, outlook, その他の数字, then the source and the copy for X
             const brief = briefs.find(b => b.kind === "earnings" && b.ticker === row.ticker && !!b.facts.length && row.sources.some(source => source.url === b.url)) ?? null;
-            return <EarningsResultTable ticker={row.ticker} releasedAt={row.releasedAt} facts={row.figures} brief={brief} loaded={briefs} lang={lang}
-              xPost={copy => brief && ownerAccount ? <XPostCopyButton brief={brief} lang={lang} consensus={copy.consensus} consensusKey={copy.consensusKey} facts={copy.facts} /> : null}>
-              <EarningsReaction ticker={row.ticker} releasedAt={row.releasedAt} lang={lang} />
-            </EarningsResultTable>;
+            return <EarningsResultTable ticker={row.ticker} releasedAt={row.releasedAt} facts={row.figures} brief={brief} lang={lang}
+              canCopy={!!brief && ownerAccount} source={links.length ? links : null} />;
           })()}
-          {row.factsFrom === "post" && <p>{ja ? "数値は速報投稿によるもので、会社資料では未確認です。" : "Figures from a results flash post, not yet checked against the company release."}</p>}
           {!row.figures.length && !!text && <p>{text.length > 500 ? `${text.slice(0, 500).replace(/[^。.!?！？]*$/, "").trim() || text.slice(0, 500)}…` : text}</p>}
-          {links}
+          {/* with figures, the link sits at the foot of the card (EarningsResultTable) */}
+          {!(row.figures.length && (({ results, outlook }) => results.length + outlook.length)(earningsCard(row.figures))) && links}
         </div>
       </details></li>;
     })} />

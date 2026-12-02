@@ -42,7 +42,7 @@ test('missing and failed feed snapshots render no stale or fabricated header new
   delete globalThis.__pulseTestSnapshot;
 });
 
-test('a story without a short headline is left out and the band moves on; the same headline is never shown twice',()=>{
+test('a story without a short headline shows its full headline on two lines; the same headline is never shown twice',()=>{
   const items=[
     {headlines:['アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日'],title:'アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日'},
     {headlines:['企業ニュース'],title:'企業ニュース'},
@@ -50,7 +50,9 @@ test('a story without a short headline is left out and the band moves on; the sa
     {headlines:['APH、AI需要で通期見通しを引き上げ。'],title:'x'},
     {headlines:['MU、目標株価の引き上げ相次ぐ'],title:'y'},
   ];
-  assert.deepEqual(bandItems(items,true).map(item=>item.band),['APH、AI需要で通期見通しを引き上げ','MU、目標株価の引き上げ相次ぐ']);
+  // Dec 1: a story whose short headline is missing is no longer dropped: its full headline wraps onto two lines.
+  assert.deepEqual(bandItems(items,true).map(item=>item.band),
+    ['アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日','APH、AI需要で通期見通しを引き上げ','MU、目標株価の引き上げ相次ぐ']);
   assert.equal(bandTitle(['十二34567890123456789012345'],true),'', '25 characters is too long');
   assert.equal(bandTitle(['あ'.repeat(23)+'い'],true).length,24);
   assert.equal(bandTitle(['あ'.repeat(24)+'い'],true),'');
@@ -124,4 +126,21 @@ test('the band never cuts a headline with an ellipsis: a long one wraps, and the
   assert.match(source, /items\.map\(entry => <Line key=\{`size-\$\{entry\.id\}`\} line=\{entry\} ja=\{ja\} sizer \/>\)/, 'a hidden copy of every headline in rotation sets the height');
   assert.match(source, /target\.style\.whiteSpace = "nowrap";[^\n]*\n[^\n]*fitFontSize[^\n]*\n\s*target\.style\.whiteSpace = "";/, 'measured on one line, then laid out normally (wrapping)');
   assert.doesNotMatch(source, /…/, 'no ellipsis character in the band');
+});
+
+test('Dec 1: the band fallback never drops a story it can show and never cuts away 予定 or a negation', async ()=>{
+  const { bandFallback } = await import('../lib/research/news-band.ts');
+  const two='イスラエルとカタール、AI構築向けに最大50万個の米国製チップを共同で受け取り';
+  assert.equal(bandFallback([two],true),two,'up to 48 characters: the full headline on two lines');
+  const three='CSE速報：株式併合を実施した企業の一覧とその後の株価の推移、ならびに今後の上場維持基準の見直しについての予定のまとめ';
+  assert.equal(bandFallback([three],true),three,'49 to 72 characters with no clean cut: the full headline on three lines');
+  const tail='、詳細は後日発表する予定で地域の雇用は数百人規模の見込みとし追加の説明会も開催すると同社は述べた';
+  const cuttable='ABC社が新工場の建設計画を発表し総額は非公開で地域への投資額は過去最大になる：'+tail;
+  assert.ok(Array.from(cuttable).length>72);
+  assert.equal(bandFallback([cuttable],true),'','the part before ： lacks 予定 and 見込, so it is not cut there and is too long to show');
+  const plain='ABC社が新工場の建設計画を発表し総額は非公開で地域への投資額は過去最大になる：'+'詳細と日程は同社の発表資料で順次公開していくとの説明があったという内容を各社が伝えている状況だ';
+  assert.equal(bandFallback([plain],true),'ABC社が新工場の建設計画を発表し総額は非公開で地域への投資額は過去最大になる','a long headline is cut at a clean break that keeps its status words');
+  assert.equal(bandFallback(['企業ニュース'],true),'','a generic label is never shown');
+  assert.equal(bandFallback(['Nvidia beats on data center'],true),'','the Japanese band never shows English');
+  assert.equal(bandItems([{ id:'w', title:two, headlines:[] }],true,5,true)[0].band,two,'the wide band already shows the full headline');
 });

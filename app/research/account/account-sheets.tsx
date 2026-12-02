@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { billingRequest, billingSummary, sandboxApproval } from "@/lib/membership/billing-client";
+import { billingRequest, sandboxApproval } from "@/lib/membership/billing-client";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
-import { formatDay } from "./account-data";
-import AgreeButton, { CheckoutLines, PRO_CHECKOUT_LINE } from "../../legal/agree-button";
+import { dayLabel } from "./billing/billing-data";
+import AgreeButton from "../../legal/agree-button";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 
 export type Mode = "live" | "sandbox";
@@ -37,7 +37,8 @@ export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Pr
 }
 const SHEET_PRICE = { JPY: { month: "¥2,980", year: "¥29,800" }, USD: { month: "$20", year: "$200" } } as const;
 
-/** Resume sheet (used after stopping renewal): the consent line starts unticked; pressing the button without it shows the red line (lawyer review, Nov 24). */
+/** Resume sheet (used after stopping renewal): the consent line starts unticked; pressing the button without it shows the red line (lawyer review, Nov 24).
+ * Above the consent line only the plan and payment box (owner, Dec 2): renewal and charging are in the terms the member agrees to. */
 export function UpgradeSheet({ ja, mode, blocked, refresh, onClose, currency = "JPY", period = "month" }: { ja: boolean; mode: Mode | null; blocked?: boolean; refresh: (force?: boolean) => Promise<unknown>; onClose: () => void; currency?: "JPY" | "USD"; period?: "month" | "year" }) {
   const consent = useConsent();
   const [busy, setBusy] = useState(false);
@@ -66,35 +67,10 @@ export function UpgradeSheet({ ja, mode, blocked, refresh, onClose, currency = "
     {closed && <p className={styles.err}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</p>}
     {error === "failed" && <p className={styles.err} role="alert">{t("お申し込みを開始できませんでした。時間をおいて、もう一度お試しください。", "Could not start checkout. Please try again shortly.")}</p>}
     {error === "existing" && <p className={styles.err} role="alert">{t("手続き中の契約があります。", "A checkout is already in progress.")} <Link href="/research/account/billing" style={{ color: "#e7c982" }}>{t("手続きを再開する", "Resume")}</Link></p>}
-    <CheckoutLines lines={[ja ? PRO_CHECKOUT_LINE.ja : PRO_CHECKOUT_LINE.en]} />
     <ConsentCheck en={!ja} consent={consent} />
     <AgreeButton en={!ja} className={`${styles.btn} ${styles.gbt}`} disabled={busy || closed} busy={busy} busyLabel={t("PayPalへ移動しています…", "Opening PayPal…")} onClick={() => void go()} />
     <ConsentError en={!ja} consent={consent} />
     <button type="button" className={styles.sCancel} disabled={busy} onClick={onClose}>{t("キャンセル", "Cancel")}</button>
-  </Sheet>;
-}
-
-/** Stop automatic renewal: look up the contract id, then the existing billing "cancel" call. */
-export function StopSheet({ ja, mode, until, onDone, onClose }: { ja: boolean; mode: Mode; until: string | null; onDone: () => void; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const t = (a: string, b: string) => ja ? a : b;
-  async function stop() {
-    setBusy(true); setError(false);
-    try {
-      const signal = AbortSignal.timeout(30_000);
-      const current = billingSummary(await billingRequest("status", undefined, signal, mode), mode);
-      const sub = current.subscription;
-      if (!sub || !["active", "suspended"].includes(sub.state)) throw new Error("not-cancellable");
-      await billingRequest("cancel", { id: sub.id }, signal, mode);
-      onDone();
-    } catch { setBusy(false); setError(true); }
-  }
-  return <Sheet title={t("自動更新を停止しますか？", "Stop automatic renewal?")} onClose={onClose} dismissible={!busy}>
-    <p className={styles.sBody}>{t("停止すると、次回の請求はありません。", "No further charges after you stop.")}{until && <><br />{t(`${until}まで、PROの機能を利用できます。`, `PRO stays available until ${until}.`)}</>}</p>
-    {error && <p className={styles.err} role="alert">{t("停止できませんでした。契約の状態を確認して、もう一度お試しください。", "Could not stop renewal. Check your contract and try again.")}</p>}
-    <button type="button" className={`${styles.btn} ${styles.gbt}`} disabled={busy} onClick={onClose}>{t("このまま続ける", "Keep renewing")}</button>
-    <button type="button" className={`${styles.btn} ${styles.stopBtn}`} style={{ marginTop: 12 }} disabled={busy} onClick={() => void stop()}>{busy ? t("停止しています…", "Stopping…") : t("自動更新を停止する", "Turn off auto-renewal")}</button>
   </Sheet>;
 }
 
@@ -157,20 +133,30 @@ async function forgetThisDevice() {
   try { sessionStorage.clear(); } catch { /* optional */ }
 }
 
-export function DeleteAccountSheet({ ja, onClose, onDeleted }: { ja: boolean; onClose: () => void; onDeleted: () => Promise<void> }) {
+const crownDot = <svg width="13" height="13" viewBox="0 0 24 24" fill="#e0b95c" stroke="#8a6a22" strokeWidth="1" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8l4.5 4 4-7 4 7 4.5-4-1.8 10H5.3z" /></svg>;
+const anchorDot = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fc3dc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2" /><path d="M12 7.2V21M7 11h10M5 15c0 3 3 6 7 6s7-3 7-6" /></svg>;
+
+/** 見本2 (owner pack, Dec 2): one line in the red box; a PRO line and a RESOLUTE line only for members they apply to; a tick, then the button. */
+export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDeleted }: { ja: boolean; resoluteBought?: boolean; onClose: () => void; onDeleted: () => Promise<void> }) {
   const t = (a: string, b: string) => ja ? a : b;
   const [info, setInfo] = useState<{ state: "loading" } | { state: "error" } | { state: "ok"; value: DeletionInfo }>({ state: "loading" });
   const [confirmed, setConfirmed] = useState(false);
+  const [needTick, setNeedTick] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/research/account/deletion", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]) })
-      .then(async response => { const value = await response.json(); if (!response.ok || typeof value?.canDelete !== "boolean") throw Error("unavailable"); setInfo({ state: "ok", value }); })
+      .then(async response => { const value = await response.json(); if (!response.ok || typeof value?.canDelete !== "boolean") throw Error("unavailable");
+        // A past end day (PRO that already ran out) is a FREE member: no PRO line.
+        const lost = typeof value.proAccessLostAtDeletion === "string" && Date.parse(value.proAccessLostAtDeletion) > Date.now() ? value.proAccessLostAtDeletion : null;
+        setInfo({ state: "ok", value: { ...value, proAccessLostAtDeletion: lost } }); })
       .catch(() => { if (!controller.signal.aborted) setInfo({ state: "error" }); });
     return () => controller.abort();
   }, []);
   async function run() {
+    if (busy) return;
+    if (!confirmed) { setNeedTick(true); return; }
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/research/account/deletion", { method: "DELETE", cache: "no-store", credentials: "same-origin", redirect: "error",
@@ -182,27 +168,25 @@ export function DeleteAccountSheet({ ja, onClose, onDeleted }: { ja: boolean; on
     } catch { setError("failed"); setBusy(false); }
   }
   const value = info.state === "ok" ? info.value : null;
-  const until = formatDay(value?.proAccessLostAtDeletion, ja);
+  const until = value?.proAccessLostAtDeletion ? dayLabel(value.proAccessLostAtDeletion, ja) : null;
+  const proLine = !!value && (value.proWillBeCancelled || !!until);
+  const resoluteLine = !!value && (resoluteBought || value.resoluteRenewalWillStop);
   return <Sheet title={t("アカウントの削除", "Delete account")} onClose={onClose} plain dismissible={!busy}>
     {info.state === "loading" && <p className={styles.keepNote} aria-busy="true">{t("確認しています…", "Checking…")}</p>}
     {info.state === "error" && <p className={styles.err} role="alert">{t("いまは確認できませんでした。時間をおいてもう一度お試しください。", "Could not check right now. Please try again later.")}</p>}
     {value && !value.canDelete && <p className={styles.warn} role="status">{deletionReason(ja, value.reason)}</p>}
     {value?.canDelete && <>
-      <p className={styles.warn}>{t("削除すると元に戻せません。同じメールアドレスで登録し直しても、データは戻りません。", "This cannot be undone. Signing up again with the same email will not bring your data back.")}</p>
-      <ul className={styles.delList}>
-        <li>{t("ログイン情報(アカウント)", "Your sign-in (account)")}</li>
-        <li>{t("保存した記事・マーカー・メモ、ウォッチリストと価格アラート", "Saved research, highlights and notes, watchlists and price alerts")}</li>
-        <li>{t("通知の登録、リゼルへの質問の本文、Notesへのリアクション", "Notification sign-ups, the text of your questions to Rizel, Notes reactions")}</li>
-        <li>{t("RESOLUTEの診断・ルール・通知の設定", "RESOLUTE plans, rules and alert settings")}</li>
-      </ul>
-      {value.proWillBeCancelled && <p className={styles.keepNote}>{t("PROの継続課金を解約します。", "Your PRO subscription will be cancelled.")}{until ? t(`${until}までの残りのPRO期間も使えなくなります。返金はありません。`, ` The remaining PRO time (until ${until}) is lost; it is not refunded.`) : ""}</p>}
-      {!value.proWillBeCancelled && until && <p className={styles.keepNote}>{t(`${until}までの残りのPRO期間も使えなくなります。`, `The remaining PRO time (until ${until}) is lost.`)}</p>}
-      {value.resoluteRenewalWillStop && <p className={styles.keepNote}>{t("RESOLUTEの自動更新を止めます。購入済みの期間も使えなくなります。", "RESOLUTE automatic renewal will be stopped. Any remaining paid period is lost.")}</p>}
-      <p className={styles.keepNote}>{t("お支払いの記録は、法令で定める期間、アカウントと結び付けない形で保管します。", "Payment records are kept for the legally required period, without a link to your account.")}</p>
-      <label className={styles.delCheck}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
-        <span>{t("内容を確認し、アカウントを削除することに同意します", "I understand and want to delete my account")}</span></label>
+      <p className={styles.delWarn}><i aria-hidden="true">!</i><span>{t("削除すると元に戻せません。保存したデータもすべて消えます。", "This cannot be undone. All your saved data is deleted too.")}</span></p>
+      {proLine && <p className={styles.delLine} data-delete-pro=""><span className={`${styles.delDot} ${styles.delDotPro}`}>{crownDot}</span>
+        <span>{until ? t(`PROの自動更新も止まります。${until}までの残り期間は使えなくなり、返金はありません。`, `PRO auto-renewal stops too. The time left until ${until} is lost, with no refund.`)
+          : t("PROの自動更新も止まります。残り期間は使えなくなり、返金はありません。", "PRO auto-renewal stops too. The time left is lost, with no refund.")}</span></p>}
+      {resoluteLine && <p className={styles.delLine} data-delete-resolute=""><span className={`${styles.delDot} ${styles.delDotRes}`}>{anchorDot}</span>
+        <span>{t("購入したRESOLUTEも使えなくなります。", "The RESOLUTE you bought can no longer be used.")}</span></p>}
+      <label className={styles.delCheck}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => { setConfirmed(event.target.checked); if (event.target.checked) setNeedTick(false); }} />
+        <span>{t("確認して削除します", "I understand. Delete my account")}</span></label>
+      {needTick && !confirmed && <p className={styles.err} role="alert" data-need-tick="">{t("確認のチェックを入れてください", "Please tick the box to confirm")}</p>}
       {error && <p className={styles.err} role="alert">{deletionReason(ja, error)}</p>}
-      <button type="button" className={`${styles.btn} ${styles.delGo}`} disabled={!confirmed || busy} onClick={() => void run()}>{busy ? t("削除しています…", "Deleting…") : t("アカウントを削除する", "Delete my account")}</button>
+      <button type="button" className={`${styles.btn} ${styles.delGo}`} disabled={busy} onClick={() => void run()}>{busy ? t("削除しています…", "Deleting…") : t("アカウントを削除する", "Delete my account")}</button>
     </>}
     <button type="button" className={styles.sCancel} disabled={busy} onClick={onClose}>{t("やめる", "Keep my account")}</button>
   </Sheet>;

@@ -6,7 +6,7 @@ import type { Language } from "@/lib/research/data";
 import { newsSnapshot, serverNewsSnapshot, subscribeNews } from "@/lib/research/news-snapshot";
 import { takeWireStartup } from "@/lib/research/news-startup";
 import { homePulseItems, type newsPulseItems } from "@/lib/research/news-pulse-items";
-import { parseCompanyWire, type CompanyWireItem } from "@/lib/research/company-wire";
+import { parseTopicWire, type CompanyWireItem } from "@/lib/research/company-wire";
 import { pulseClock } from "@/lib/research/news-time";
 import { publishWire } from "@/lib/research/wire-store";
 import { servedAccess, type AlertsAccess } from "@/lib/research/alerts-access";
@@ -139,11 +139,11 @@ export default function ResearchPulse({ lang }: { lang: Language }) {
       try {
         const started = await takeWireStartup();
         if (started) {
-          if (!started.error) apply(parseCompanyWire(started.data).items, started.access ?? null);
+          if (!started.error) apply(parseTopicWire(started.data), started.access ?? null);
           return;
         }
         const response = await fetch("/api/research/company-wire", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-        if (response.ok) apply(parseCompanyWire(await response.json()).items, servedAccess(response.headers));
+        if (response.ok) apply(parseTopicWire(await response.json()), servedAccess(response.headers));
       } catch { /* keep the previous list */ }
       finally { if (mounted.current) setWireSettled(true); }
     })();

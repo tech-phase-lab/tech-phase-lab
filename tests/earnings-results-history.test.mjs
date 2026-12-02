@@ -95,8 +95,8 @@ test('the row note says where the figures were read', () => {
   const post = { ...issuer, id: '5', researchId: 'x-result-5', url: 'https://x.com/wallstengine/status/5', publisher: 'Wall St Engine' };
   assert.equal(earningsResults([], [post])[0].factsFrom, 'post');
   const panel = source('app/research/calendar/economic-results-panel.tsx');
-  // a third-party post still says so; the issuer's own figures need no filler line (owner, Nov 23)
-  assert.match(panel, /row\.factsFrom === "post" && <p>\{ja \? "数値は速報投稿によるもので、会社資料では未確認です。"/);
+  // Owner, Dec 2 (04c): no line under a post's figures either; the issuer's own figures need no filler line (owner, Nov 23)
+  assert.doesNotMatch(panel, /速報投稿によるもので|results flash post/);
   assert.doesNotMatch(panel, /会社の決算資料から数値を読み取りました/);
 });
 
@@ -113,8 +113,9 @@ test('the calendar reads stored results by month and lists their months', () => 
 test('the X post copy is shown to the owner accounts only (server-decided ownerAccount)', () => {
   const panel = source('app/research/calendar/economic-results-panel.tsx');
   assert.match(panel, /const ownerAccount = useOwnerAccount\(\);/);
-  assert.match(panel, /brief && ownerAccount \? <XPostCopyButton /);
-  assert.equal(panel.match(/<XPostCopyButton /g).length, 1);
+  // earnings-card-1202 (Dec 2): the card's own 「X用にコピー」, still for the owner accounts only
+  assert.match(panel, /canCopy=\{!!brief && ownerAccount\}/);
+  assert.equal(panel.match(/canCopy=/g).length, 1);
   assert.match(source('lib/membership/server.ts'), /ownerAccount: isOwnerAccount\(userId\)/);
   assert.match(source('lib/membership/entitlements.ts'), /return userId === OWNER_ACCOUNT_ID \|\| userId === PRODUCTION_OWNER_ACCOUNT_ID;/);
 });

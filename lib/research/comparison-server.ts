@@ -22,7 +22,7 @@ import { carryWithholding } from "./comparison-fill";
 import type { Financials } from "./comparison";
 export async function secText(url: string, limit: number) {
   const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json", "User-Agent": process.env.RESEARCH_USER_AGENT || "TechPhaseResearch/1.0 research-preview" }, signal: AbortSignal.timeout(12_000) });
-  if (!response.ok || !response.body) throw Error("sec-unavailable");
+  if (!response.ok || !response.body) throw Object.assign(Error("sec-unavailable"), { status: response.status });
   const reader = response.body.getReader();
   const decoder = new TextDecoder(); let text = "", bytes = 0;
   try {
@@ -33,8 +33,23 @@ export async function secText(url: string, limit: number) {
 }
 async function secJson(url: string, limit: number) { return JSON.parse(await secText(url,limit)) as unknown; }
 const directory = unstable_cache(async () => parseSecDirectory(await secJson("https://www.sec.gov/files/company_tickers_exchange.json", 2_000_000)), ["comparison-sec-directory-v1"], { revalidate: 86400 });
+/** A read the SEC refused or never answered (rate limit, 403, 5xx, timeout, network). A missing filing (404) or an oversized file is an
+ *  answer, not a failure. */
+export function transientSecFailure(error: unknown) {
+  const status = (error as { status?: unknown })?.status;
+  if (typeof status === "number") return status !== 404;
+  return (error as { message?: unknown })?.message !== "sec-too-large";
+}
 async function readFinancials(ticker: string, cik: string) {
-  const data = await loadSecComparison(ticker,cik,secText);
+  let transient = false;
+  const data = await loadSecComparison(ticker, cik, async (url, limit) => {
+    try { return await secText(url, limit); } catch (error) { if (transientSecFailure(error)) transient = true; throw error; }
+  });
+  // Dec 1, 06:56-10:18 UTC: the PRO comparison check found every company "unavailable" in 3.5 seconds. A read during an SEC refusal
+  // returned the empty "unavailable" figures as a normal answer, so the cache below stored them (fresh for a day by freshEnough) and
+  // replaced the good figures it already held. A failed read now throws: nothing is stored, the cache keeps its previous figures while
+  // it refreshes in the background, and the next read asks the SEC again.
+  if (data.status === "unavailable" && transient) throw new Error("sec-unavailable");
   return { ...data, preparedAnalysis: prepareComparisonAnalysis(data) };
 }
 // v8: the quarter's diluted shares, for price-to-sales from the filing when no statistics are stored (Nov 15).

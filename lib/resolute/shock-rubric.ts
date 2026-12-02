@@ -63,9 +63,21 @@ export function rubricStars(title: string, tickers: readonly string[] = [], meas
   const r = rubricFor(title, tickers);
   return clampStars(typeof measured === 'number' && Number.isFinite(measured) ? measured : r.usual, r);
 }
+/** ★ is calibrated on the measured move (owner, Dec 2: 「なんでこれが星5なん？1年に数回じゃないん？」: a Hormuz headline with no measured
+ * numbers got ★5 because the war type's range is ★4–5). Applied after the AI and the rubric range, always:
+ *   - no measured move (the session has not closed, or the story is not measured): ★3 at most;
+ *   - ★4 and ★5 need the measured move's own table ★ (risk.ts marketStars: TP大型株100 ≥3.5% / ≥5%, TP半導体40 ≥5.6% / ≥8%,
+ *     a stock ≥7% / ≥10%) to reach that level. ★5 is then a market-wide shock of a few days a year.
+ * The cap never raises a ★. */
+export const UNMEASURED_MAX_STARS = 3;
+export function measuredCap(stars: number, table: number | null): number {
+  const ceiling = typeof table === 'number' && Number.isFinite(table) ? Math.max(UNMEASURED_MAX_STARS, table) : UNMEASURED_MAX_STARS;
+  return Math.min(stars, ceiling);
+}
 /** The rubric as the AI ranker's instructions state it. */
 export const RUBRIC_TEXT = 'Star rubric (stars 1–5 by how hard the news itself shakes the whole U.S. market or the stock): '
   + '5 = shakes the whole market very hard (war, the Strait of Hormuz, a market crash); 4 = shakes the market or a mega-cap stock hard (new tariffs or a trade war, a Fed surprise, a mega-cap CEO exit); '
   + '3 = clearly moves the market or a sector (a Fed decision, inflation or jobs data, a mega-cap downgrade, an oil shock, a major index move of 2% or more); '
   + '2 = moves one company\'s stock (its earnings, an executive change, a smaller company\'s downgrade); 1 = routine (analyst notes, price targets, product news). '
-  + 'Each story carries "rubric": its type and allowed range {min,max}; choose stars inside that range, higher when the measured move is large.';
+  + 'Each story carries "rubric": its type and allowed range {min,max}; choose stars inside that range, higher when the measured move is large. '
+  + 'Stars 4 and 5 are rare (5 = a few days a year): they need a large measured move in "measured"; a story with no measured move gets at most 3, whatever its type.';

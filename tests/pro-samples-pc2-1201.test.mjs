@@ -34,15 +34,15 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
     .map(m => ({ icon: m[1], ja: m[2], en: m[3], descJa: fill(m[5]), descEn: fill(m[7]) }))
     // RESOLUTE (a separate purchase), 価格通知 (only while the monitor delivers it) and the owner's 週刊の下書き are not PRO's list.
     .filter(row => !["anchor", "price", "pencil"].includes(row.icon));
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 7);
   assert.deepEqual(side.PHONE_ALERT_ITEMS, rows);
   assert.equal(side.PHONE_ALERT_ITEMS[1].descJa, "監視22銘柄と追跡28社、計50社を網羅");
   for (const ja of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(side.default, { ja }));
     assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">届けたい通知だけ選べます。<\/p>/
       : /<h2 class="sideTitle">Important moves, straight to your phone<\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
-    assert.equal((html.match(/class="alertItem"/g) ?? []).length, 8);
-    assert.equal((html.match(/<svg /g) ?? []).length, 8, "each row has its line icon");
+    assert.equal((html.match(/class="alertItem"/g) ?? []).length, 7);
+    assert.equal((html.match(/<svg /g) ?? []).length, 7, "each row has its line icon");
   }
   const screen = read("../app/research/pro-experience/screen.tsx");
   assert.match(screen, /<\/div>\n\s*\{feature\.id === VIDEO_FEATURE && <PhoneAlertsSide ja=\{ja\} \/>\}\n\s*<\/figure>/);
@@ -57,8 +57,8 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
 test("US portfolio: heading, line, three steps and the same button beside the image on a computer; phones keep the one line", () => {
   const ui = read(`${SAMPLES}us-portfolio.tsx`);
   assert.match(ui, /"スクショを選ぶだけで登録" : "Add holdings from one screenshot"/);
-  assert.match(ui, /"証券アプリの保有銘柄の画面を撮って選ぶと、銘柄と株数を読み取って一覧にします。左はサンプルの画面です。"/);
-  assert.match(ui, /"Take a screenshot of your holdings in your broker's app and pick it\. We read the tickers and share counts and list them for you\. The image on the left is a sample\."/);
+  assert.match(ui, /"証券アプリの保有銘柄の画面を撮って選ぶと、銘柄と株数を読み取って一覧にします。"/);
+  assert.match(ui, /"Take a screenshot of your holdings in your broker's app and pick it\. We read the tickers and share counts and list them for you\."/);
   for (const [ja, en] of [["証券アプリの保有銘柄を撮る", "Screenshot your holdings"], ["Tech Phaseで画像を選ぶ", "Pick the image in Tech Phase"], ["読み取った内容を確かめて登録", "Check what we read and save"]])
     assert.match(ui, new RegExp(`\\{ ja: "${ja}", en: "${en}" \\}`));
   // Order on the right: heading, line, steps, (phone-only line), the existing button with its existing action.

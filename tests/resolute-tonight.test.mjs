@@ -228,7 +228,7 @@ test("the page: four panels, no loss amount or asset %, the removed sections are
   assert.match(screen, /<ToolShell identityReady=\{identityReady\} pc>/);
   assert.match(screen, /今夜はこの1本を選んでいます/);
   assert.match(screen, /今夜は決めない/);
-  assert.match(screen, /これからの値動きを約束するものではありません/);
+  assert.doesNotMatch(screen, /これからの値動きを約束するものではありません/); // hedging line removed (owner, Dec 2)
   assert.match(screen, /次にあなたが動くとき/);
   assert.match(screen, /それまでは何もしなくていいと、あなた自身が決めています。/);
   assert.match(screen, /requestFullscreen/);

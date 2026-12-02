@@ -181,7 +181,7 @@ export default function RizelsDeskSample({ lang }: { lang: Lang }) {
       })}</div>}
       {tab === "ask" && <Ask lang={lang} phase={phase} typed={question.slice(0, typed)} onTry={startTyping} onSend={send} />}
       {tab === "weekly" && <div className={styles.weekly}>
-        <div className={weeklyStyles.bar}><span className={`${weeklyStyles.picker} ${styles.issueTag}`}>{ja ? "サンプル号" : "Sample issue"} · {shortDate(weekly[lang].date)}</span></div>
+        <div className={weeklyStyles.bar}><span className={`${weeklyStyles.picker} ${styles.issueTag}`}>{shortDate(weekly[lang].date)}</span></div>
         <IssueView issue={weekly[lang]} lang={lang} format={text => inlineBody(text)} />
       </div>}
     </div>

@@ -96,7 +96,6 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const similarPanel=<section className={s.card}>
   <div className={s.eyebrow}>SIMILAR DAYS</div><h2>{t('今日と似た日','Days like today')}</h2>
   {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
-  <p className={s.small}>{t('これからの値動きを約束するものではありません','Past moves don’t guarantee what happens next.')}</p>
  </section>;
 
  const view=record?recordView(record,locale):null;
@@ -115,7 +114,7 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  return <div className={`${s.root} ${desktop?s.pc:''}`}><div className={desktop?pc.content:s.wrap}>
   {header}
   <div className={s.grid}>{videoPanel}{questionPanel}{similarPanel}{recordPanel}</div>
-  <p className={s.disc}>{t('あなたが事前に決めた内容を再掲しています。特定の売買をすすめるものではありません。','These are the rules you set in advance, not recommendations to make any particular trade.')}</p>
+  <p className={s.disc}>{t('あなたが事前に決めた内容を再掲しています。','These are the rules you set in advance.')}</p>
  </div></div>;
 }
 const clock=(sec:number)=>`${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`;

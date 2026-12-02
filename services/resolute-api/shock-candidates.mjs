@@ -5,9 +5,10 @@ import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {monthSpend} from './ai-budget.mjs';
 import {applyMarketReaction,candidateMarket} from '../../lib/resolute/risk-market.ts';
-import {storyScope,headlineSubject,isBarePriceMove,sameEvent} from '../../lib/resolute/risk-scope.ts';
+import {storyScope,headlineSubject,isBarePriceMove,sameEvent,isIndexSubject} from '../../lib/resolute/risk-scope.ts';
 import {editionAt,publishRunOf,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
-import {rubricFor,rubricStars,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
+import {rubricFor,rubricStars,measuredCap,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
+import {isJapanesePick} from '../../lib/resolute/ja-text.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {parseRiskArticle,parseRiskRizel,readingParts,formatReading,riskDate,marketStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
@@ -41,7 +42,9 @@ export function measureStory(c,moves,edition){
 export function measuredPercents(title,market){
  const r=market?.reading;if(!r)return [];
  if(market.index==='company')return r.company?[r.company.changePercent,r.company.intraday]:[];
- const scope=market.index==='nas100'?'market':'semis';if(storyScope(headlineSubject(title.normalize('NFKC')))!==scope)return [];
+ const subject=headlineSubject(title.normalize('NFKC'));
+ // An index story's % only (Dec 2: "Oil jumps 4.7%" is oil's move; the story is measured on the index, but its % is not compared with it).
+ if(market.index==='nas100'?!isIndexSubject(subject):storyScope(subject)!=='semis')return [];
  const x=r[market.index];return x?[x.changePercent,x.intraday?.changePercent]:[];
 }
 const groupOf=title=>storyScope(title)==='company'?'company':'market';
@@ -119,7 +122,10 @@ export const RANK_INSTRUCTIONS='You rank the day\'s news for a Japanese investor
  +'reasonEn: the same in English (at most 20 words), saying what the news is and why it matters, with no prediction, no advice, no evaluation of future impact, '
  +'and no number that is not in the input. Prefer a story with enough text (textChars about 400 or more) over a thinner one about the same news. '
  +'Prefer concrete events (an announcement, guidance, results, a deal, regulation, an index addition or removal) over market commentary, and never pick a futures move, an opinion piece or a price-only recap. '
- +'A story with a "priority" list is about a must-capture topic (a crash, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil, an index addition or removal): always include it and rank it above the others of its list. No markdown.';
+ +'The reader is a tech investor who wants the most important events of the U.S. session, good and bad alike: a watched company\'s results or guidance '
+ +'(priority "earnings", strong or weak) and an index addition or removal rank high, and a positive event (strong results, raised guidance, a broad rally on data) '
+ +'is as important as a negative one of the same size. '
+ +'A story with a "priority" list is about a must-capture topic (a crash, an index addition or removal, a watched company\'s results, a recession, a downgrade, an executive exit, tariffs, retaliation, Hormuz, rates, oil): always include it and rank it above the others of its list. No markdown.';
 const rankItem={type:'object',additionalProperties:false,required:['key','stars','reasonJa','reasonEn'],properties:{key:{type:'string'},stars:{type:'integer'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
 export const RANK_SCHEMA={type:'object',additionalProperties:false,required:['market','company'],properties:{market:{type:'array',maxItems:10,items:rankItem},company:{type:'array',maxItems:10,items:rankItem}}};
 /** The ranking input: every story with its rubric type and ★ range. The text excerpt shrinks (600 → 120 characters) until the input
@@ -183,6 +189,19 @@ export function withPriority(ranking,stories){
  return out;
 }
 const tableStars=m=>{try{return marketStars(m);}catch{return null;}};
+/** The deterministic ★ cap after the AI, the rubric range and the must-capture minimum (owner, Dec 2; shock-rubric.ts measuredCap):
+ * ★3 at most without a measured move, ★4–5 only when the measured move's table ★ reaches it. The reason says so when it lowers the ★. */
+export function withMeasuredCap(ranking,stories){
+ const out={market:[],company:[]};
+ for(const g of ['market','company'])out[g]=ranking[g].map(p=>{
+  const c=stories[Number(p.key.slice(1))-1];if(!c||p.stars===null||p.stars===undefined)return p;
+  const t=tableStars(c.market),stars=measuredCap(p.stars,t);if(stars===p.stars)return p;
+  const note=t===null?{ja:'（値動きの数字がないため★3まで）',en:' (no measured move: capped at ★3)'}:{ja:`（値動きの大きさから★${stars}まで）`,en:` (capped at ★${stars} by the measured move)`};
+  const ja=p.reason.ja.length+note.ja.length<=120?p.reason.ja+note.ja:p.reason.ja,en=p.reason.en.length+note.en.length<=200?p.reason.en.replace(/\.$/,'')+note.en+'.':p.reason.en;
+  return {...p,stars,reason:{ja,en}};
+ });
+ return out;
+}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 /** The cached ranking of the day (shock-ai-cache.mjs): each story's list, place, ★ and reason as the AI gave them. */
 function cachedRanking(stories,known){
@@ -263,10 +282,16 @@ export const SUMMARY_MODEL='gpt-5.4-nano',SUMMARY_BACKSTOP='gpt-5.4-mini',SUMMAR
 /** A summary needs the article's first part only (2–3 sentences): longer texts are cut to this before they are sent; the checks read
  * the whole text. */
 export const SUMMARY_BODY_CHARS=4000;
-const RUN_REASONS=['not-publishable','new-number','japanese-amount','banned-wording','shape','unknown'];
+const RUN_REASONS=['not-publishable','new-number','japanese-amount','not-japanese','banned-wording','shape','unknown'];
+/** The Japanese copy (headline and summary, without the fixed closing question) is Japanese (ja-text.ts isJapanesePick): every
+ * pick path uses it (Dec 2 backtest: an English headline was picked). */
+export function japaneseSummary(ja){
+ if(!ja||typeof ja.content!=='string')return false;
+ const q=SUMMARY_QUESTION.ja,t=ja.content.trim();return isJapanesePick({title:ja.title,content:(t.endsWith(q)?t.slice(0,-q.length):t).trim()});
+}
 /** The candidates' summary: generate() with the cheaper model first, no cause (the candidates never carry it) and a bounded text. */
-export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null}={}){
- return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS});
+export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null,japaneseTitle=true}={}){
+ return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle});
 }
 const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='object'&&typeof v.en==='object'||RUN_REASONS.includes(v.withheld))?v:undefined;
 /** The day's candidates: up to `limits` per group in the ranking's order, each summarised (a withheld summary is replaced by the next
@@ -276,7 +301,7 @@ const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='objec
  * for the mail. `cache` (shock-ai-cache.mjs): a story summarised, withheld or translated before is not sent to the AI again. */
 export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fetch,rank=rankStories,summarize=summarizeCandidate,translate=translateTitles,limits={market:RISK_POLICY.ownerPicks.market,company:RISK_POLICY.ownerPicks.company},log=console.log,cache=aiCache()}){
  const day=riskDate(now),{stories,diagnostics,edition}=editionIntake(feed,now,{moves});
- const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withFreshness(withPriority(r0.ranking,stories),stories,now)};
+ const r0=await rank({day,stories,budgetPool,now,fetcher,cache}),r={...r0,ranking:withMeasuredCap(withFreshness(withPriority(r0.ranking,stories),stories,now),stories)};
  const byKey=new Map(stories.map((c,i)=>[`s${i+1}`,c])),candidates=[],held=[],run={backstops:SUMMARY_BACKSTOPS};let attempts=0,earlier=0,paid=0;
  for(const g of ['market','company']){
   let n=0;
@@ -285,10 +310,13 @@ export async function buildCandidates({feed,now,moves=null,budgetPool,fetcher=fe
    const c=byKey.get(p.key);if(!c)continue;
    attempts++;const why={};let draft;
    const known=cachedSummary(cache.get('summary',c));
-   if(known){draft=known.withheld?null:{ja:known.ja,en:known.en};if(known.withheld)why.reason=known.withheld;}
+   // A cached summary whose Japanese is not Japanese (stored before Dec 2) is written again.
+   if(known&&!(!known.withheld&&!japaneseSummary(known.ja))){draft=known.withheld?null:{ja:known.ja,en:known.en};if(known.withheld)why.reason=known.withheld;}
    else{paid++;draft=await summarize(c,budgetPool,now,fetcher,{why,log,run});
     cache.put('summary',c,draft?{ja:draft.ja,en:draft.en}:{withheld:RUN_REASONS.includes(why.reason)?why.reason:'unknown'});await cache.flush();}
    if(draft&&earlierSessionMention(`${draft.ja.content}\n${draft.en.content}`,edition)){earlier++;continue;}
+   // Never English in the Japanese fields (owner, Dec 2): listed for the owner as needing a summary, never planned or published.
+   if(draft&&!japaneseSummary(draft.ja)){draft=null;why.reason='not-japanese';}
    if(!draft){held.push({c,g,p,reason:why.reason??'unknown'});continue;}
    n++;
    candidates.push(parseCandidate({id:c.id,url:c.url,publishedAt:c.publishedAt,group:g,rank:n,source:{title:c.title.slice(0,200),tickers:c.tickers??[],publisher:c.publisher??null},
@@ -316,17 +344,30 @@ function withheldCandidate(c,group,rank,p,by,reason,titleJa=null){
 /** The service's own picks, chosen when the candidates are built (owner, Nov 27): autoPicks of the summarised candidates, each with
  * the AI's RIZEL line (checked; none when it fails; never the same note twice in a day). Mailed to the owner and published at 08:20
  * unless the owner answers. */
+/** Every planned pick has a RIZEL line (owner, Dec 2: the first planned story was mailed with 「リゼルの一言: なし」). A story whose
+ * line cannot be written (both attempts fail the checks, or the call fails) is not planned: the next story of autoPicks takes its
+ * place, at most PLAN_LINE_TRIES line calls in all. A candidate whose Japanese copy is not Japanese is never planned. */
+export const PLAN_LINE_TRIES=6;
 export async function planPicks({candidates,budgetPool,now,fetcher=fetch,line=writeRizelLine,vary=varyRizelLines,edition=null,moves=null,log=console.log,recent=null}){
- const entries=[],written=[];
- for(const p of autoPicks(candidates)){
-  const c=candidates.find(x=>x.id===p.id),article=publishedArticle(c,{stars:p.stars,source:'auto',moves,edition});
-  const rizel=await line({article,stars:p.stars,budgetPool,now,fetcher,avoid:written.map(l=>l.ja)});
-  if(rizel)written.push(rizel);
-  entries.push({id:p.id,stars:p.stars,article,rizel});
+ const written=new Map(),failed=new Set();let tries=0,plan=[];
+ const eligible=()=>candidates.filter(c=>!failed.has(c.id)&&!c.withheld&&japaneseSummary(c.ja));
+ for(;;){
+  plan=autoPicks(eligible());
+  const todo=plan.filter(p=>!written.has(p.id));
+  if(!todo.length||tries>=PLAN_LINE_TRIES)break;
+  for(const p of todo){
+   if(tries>=PLAN_LINE_TRIES)break;tries++;
+   const c=candidates.find(x=>x.id===p.id),article=publishedArticle(c,{stars:p.stars,source:'auto',moves,edition});
+   const rizel=await line({article,stars:p.stars,budgetPool,now,fetcher,avoid:[...written.values()].map(e=>e.rizel.ja),log});
+   if(rizel)written.set(p.id,{id:p.id,stars:p.stars,article,rizel});else failed.add(p.id);
+  }
  }
+ const entries=plan.filter(p=>written.has(p.id)).map(p=>written.get(p.id));
+ if(failed.size)log(JSON.stringify({event:'RIZEL_SHOCK_PLAN_LINE',state:'replaced',level:'warning',failed:failed.size,planned:entries.length,tries}));
  // The edition's notes checked together (owner, Dec 1): at most one rewrite call for the whole edition.
  const lines=await vary({entries,budgetPool,now,fetcher,log,recent});
- return entries.map((e,i)=>({id:e.id,stars:e.stars,...(lines[i]?{rizel:lines[i]}:{})}));
+ // A planned story keeps a line: a rewrite that is missing leaves the line written before.
+ return entries.map((e,i)=>({id:e.id,stars:e.stars,rizel:lines[i]??e.rizel}));
 }
 /** The candidate run (06:00 / 06:30 JST): builds the day's candidates and the service's own 3 picks, stores them and mails the 3 to the
  * owner (with the owner page link for corrections). Never publishes. `readMoves` is the snapshot reader with the provider fallback
@@ -430,14 +471,16 @@ export function rizelInput(article,stars,avoid=[]){
 }
 /** One note per story (owner, Nov 28): about this story (a concrete word of it), in the temperature of its ★, in the owner's voice;
  * rewritten once when it breaks a rule (rizelIssues with the story); null (no note) when it still does or the model is unavailable. */
-export async function writeRizelLine({article,stars,budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[]}){
+export async function writeRizelLine({article,stars,budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],log=console.log}){
  const input=rizelInput(article,stars,avoid),check=l=>rizelIssues(l,{title:input.title,summary:input.summary,titleEn:input.titleEn,measured:input.measured,avoid});
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:RIZEL_INSTRUCTIONS,name:'resolute_rizel_line',schema:RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:400}));
   let codes=check(line);
   if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line,codes}),instructions:RIZEL_INSTRUCTIONS+' REWRITE: the previous comment broke the rules (codes listed; "generic" = it names nothing concrete from this story, "cliche" = a banned stock phrase, "repeat" = it copies a note in "avoid", "number" = a number not in the input, "price-call" = a price prediction). Write a new one that follows every rule.',name:'resolute_rizel_line',schema:RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:400}));codes=check(line);}
+  // Why a story got no line (Dec 2: nothing was logged): codes only, never text.
+  if(codes.length)log(JSON.stringify({event:'RIZEL_LINE_WITHHELD',articleId:article.id,codes}));
   return codes.length?null:{ja:line.ja,en:line.en,by:'ai'};
- }catch{return null;}
+ }catch(e){log(JSON.stringify({event:'RIZEL_LINE_WITHHELD',articleId:article.id,error:errorCode(e)}));return null;}
 }
 /** The edition's variety check (owner, Dec 1): every AI note of the edition is checked against its own story and the other notes
  * (rizelVarietyIssues: 'echo', 'stock', 'same-pattern'). When any fails, ONE call rewrites all the failing notes together (never one
@@ -607,6 +650,8 @@ async function publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,bu
  const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
  const entries=[];
  for(const {candidate,added:story,stars,own=null,planned=null} of chosen){
+  // Never English in the Japanese fields (owner, Dec 2): a stored candidate from before the check is not published.
+  if(candidate&&!story&&!japaneseSummary(candidate.ja)){log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH_SKIPPED',day,articleId:candidate.id,reason:'not-japanese'}));continue;}
   const draft=story?addedArticle({...story,stars},day):publishedArticle(candidate,{stars,source:source==='owner'?'owner':'auto',moves,edition});
   // The owner's own line is published exactly as written (owner, Nov 27: no wording check; English translated when the owner wrote
   // none); a planned line exactly as mailed; otherwise the AI writes one, which must pass the RIZEL wording checks.

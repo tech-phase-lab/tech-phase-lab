@@ -179,7 +179,7 @@ test('name: 「危険度チェッカー」 / "Risk Checker" appear nowhere a use
 test('RESOLUTE auto-renewal copy: LP FAQ, 特商法, Terms Article 21 and privacy, ja and en; the stop deadline everywhere', async () => {
   const lp = read('../app/resolute/lp/landing.tsx'), lpEn = read('../app/resolute/lp/landing-en.tsx');
   assert.ok(lp.includes('1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。'));
-  assert.ok(lp.includes('<details><summary>自動更新を止めるには?</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>'));
+  assert.ok(lp.includes('<details><summary>自動更新を止めるには？</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>'));
   assert.ok(lp.includes('5,980円です。更新日にTech Phase PROの会員なら3,980円です。購入時に保存したPayPalで、更新日に自動でお支払いいただきます。'));
   assert.ok(lpEn.includes('You can stop automatic renewal on your account page until the day before the renewal date.'));
   assert.ok(lpEn.includes('<details><summary>How do I stop automatic renewal?</summary><p>You can stop it under “Auto-renewal” on your account page until the day before the renewal date.'));

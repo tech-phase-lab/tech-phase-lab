@@ -1,13 +1,31 @@
 "use client";
 
-import { Children, cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { eraseAnnotationRanges, inkColors, markedSegments, maxAnnotations, parseAnnotations, textBlockId, type Annotation, type InkColor, type InkKind, type InkPart } from "@/lib/research/annotations";
+import { Children, Fragment, cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { eraseAnnotationRanges, inkColorOrder, inkColors, markedSegments, maxAnnotations, parseAnnotations, reanchorAnnotations, textBlockId, type Annotation, type InkColor, type InkKind, type InkPart } from "@/lib/research/annotations";
+import { displayDayKey } from "@/lib/research/display-time";
 import styles from "./research-notebook.module.css";
 import NotebookPdfPreview, { type PdfSnapshot } from "./notebook-pdf-preview";
 import { mergeSavedDocuments } from "@/lib/research/saved-document";
 
 /** The pen colours of the writing sheet (the dots you tap), apart from the colours drawn on the article. */
-const sheetInk = { red: "#e5808a", yellow: "#efc95a", blue: "#7ea9ee" } as const;
+const sheetInk = { yellow: "#efc95a", mint: "#3fd6a5", pink: "#f28fb8", blue: "#7ea9ee", red: "#f2645a" } as const;
+/** The shelf's tools, in the owner's order (Dec 2): マーカー, 線, 囲む, 付箋. */
+const toolOrder: InkKind[] = ["highlight", "underline", "box", "note"];
+
+/** 「12/2 のメモ」: the day a sticky note was written. */
+function noteDay(at: string | undefined, lang: "ja" | "en") {
+  if (!at) return "";
+  const [, month, day] = at.split("-").map(Number);
+  return lang === "ja" ? `${month}/${day} のメモ` : `Note · ${month}/${day}`;
+}
+
+/** A sticky note under its paragraph: yellow, taped, a little tilted (owner, Dec 2). Tapping it opens it for editing. */
+function StickyNote({ mark, lang, onOpen }: { mark: Annotation; lang: "ja" | "en"; onOpen: (id: string) => void }) {
+  const day = noteDay(mark.at, lang);
+  return <div className={styles.sticky} data-pdf="sticky" data-sticky-id={mark.id} role="button" tabIndex={0} aria-label={lang === "ja" ? "付箋を編集" : "Edit sticky note"} onClick={() => onOpen(mark.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(mark.id); } }}>
+    <p data-sticky-text="">{mark.note}</p>{day && <small data-sticky-day="">{day}</small>}
+  </div>;
+}
 
 function inkStyle(mark: Annotation): CSSProperties {
   const color = inkColors[mark.color];
@@ -17,7 +35,8 @@ function inkStyle(mark: Annotation): CSSProperties {
 }
 
 // Transform only text we own. Links and interactive children keep their original behavior.
-function annotate(nodes: ReactNode, annotations: Annotation[], path = "r", blocks = new Map<string, string>()): ReactNode {
+type Stickies = { render: (blocks: Set<string>) => ReactNode };
+function annotate(nodes: ReactNode, annotations: Annotation[], path = "r", blocks = new Map<string, string>(), stickies?: Stickies): ReactNode {
   return Children.map(nodes, (node, index) => {
     const key = `${path}.${index}`;
     if (typeof node === "string" || typeof node === "number") {
@@ -33,7 +52,14 @@ function annotate(nodes: ReactNode, annotations: Annotation[], path = "r", block
     if (typeof node.type === "string" && ["a", "button", "input", "textarea", "select", "svg", "script", "style"].includes(node.type)) return node;
     // Fragments are transparent; custom components are left untouched.
     if (typeof node.type !== "string" && typeof node.type !== "symbol") return node;
-    return cloneElement(node, {}, annotate(node.props.children, annotations, key, blocks));
+    // A paragraph (data-ink-para) carries the sticky notes written on it, right below it.
+    if (stickies && (node.props as Record<string, unknown>)["data-ink-para"] !== undefined) {
+      const own = new Map<string, string>();
+      const clone = cloneElement(node, {}, annotate(node.props.children, annotations, key, own, stickies));
+      for (const [block, text] of own) blocks.set(block, text);
+      return <Fragment key={key}>{clone}{stickies.render(new Set(own.keys()))}</Fragment>;
+    }
+    return cloneElement(node, {}, annotate(node.props.children, annotations, key, blocks, stickies));
   });
 }
 
@@ -83,12 +109,22 @@ function drawBoxes(content: HTMLElement) {
   }
 }
 
+/** The article's text blocks in reading order, read the same way the marks are drawn. */
+function textBlocks(children: ReactNode): [string, string][] {
+  const blocks = new Map<string, string>();
+  annotate(children, [], "r", blocks);
+  return [...blocks];
+}
+
 export default function ResearchNotebook({ lang, title, enabled, children, raw, onCommit, editable }: { raw: string; onCommit: (raw: string, marks: Annotation[]) => boolean; editable: boolean; lang: "ja" | "en"; title: string; enabled: boolean; children: ReactNode }) {
-  const marks = useMemo(() => parseAnnotations(raw), [raw]);
+  // Marks made on an earlier shape of the article move to the same words in the new one; marks whose words are gone are kept as
+  // they are (never deleted). The moved anchors are saved with the reader's next change.
+  const stored = useMemo(() => parseAnnotations(raw), [raw]);
+  const marks = useMemo(() => enabled ? reanchorAnnotations(stored, textBlocks(children)) : stored, [stored, children, enabled]);
   const [editing, setEditing] = useState(false);
   const [visible, setVisible] = useState(true);
   const [color, setColor] = useState<InkColor>("yellow");
-  const [tool, setTool] = useState<InkKind>("underline");
+  const [tool, setTool] = useState<InkKind>("highlight");
   const [selection, setSelection] = useState<InkPart[]>([]);
   const [draft, setDraft] = useState<{ id?: string; original?: string; parts: InkPart[]; text: string } | null>(null);
   const [history, setHistory] = useState<{ before: Annotation[]; after: Annotation[] }[]>([]);
@@ -98,14 +134,13 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
   const draftConflict = Boolean(draft?.id && JSON.stringify(marks.find(mark => mark.id === draft.id)) !== draft.original);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDetailsElement>(null);
-  const notesList = useRef<HTMLElement>(null);
-  const notes = marks.filter(mark => mark.kind === "note");
   const inkMarks = marks.filter(mark => mark.kind !== "note");
   const savedRange = useRef<Range | null>(null);
   const toolPointer = useRef(false);
   const [activeMark, setActiveMark] = useState<string | null>(null);
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
-  const labels: Record<InkKind, string> = { underline: t("下線", "Underline"), highlight: t("蛍光ペン", "Highlight"), box: t("囲み", "Box"), note: t("メモ", "Note") };
+  const labels: Record<InkKind, string> = { highlight: t("マーカー", "Marker"), underline: t("線", "Line"), box: t("囲む", "Box"), note: t("付箋", "Sticky") };
+  const openNote = useRef<(id: string) => void>(() => {});
 
   useEffect(() => {
     if (!enabled) return;
@@ -170,9 +205,29 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
   // Tool/color/selection state must not rebuild the text DOM under native selection.
   const { rendered, presentMarks } = useMemo(() => {
     const blocks = new Map<string, string>();
-    const rendered = enabled ? annotate(children, visible ? marks : [], "r", blocks) : children;
+    const placed = new Set<string>();
+    const open = (id: string) => openNote.current(id);
+    const noteMarks = visible ? marks.filter(mark => mark.kind === "note" && mark.note) : [];
+    const stickies: Stickies = { render: own => {
+      const here = noteMarks.filter(mark => !placed.has(mark.id) && own.has(mark.parts.at(-1)!.block));
+      here.forEach(mark => placed.add(mark.id));
+      return here.map(mark => <StickyNote key={mark.id} mark={mark} lang={lang} onOpen={open} />);
+    } };
+    const body = enabled ? annotate(children, visible ? marks : [], "r", blocks, stickies) : children;
+    // A note whose passage is no longer in the article stays as a sticky at the end, never dropped.
+    const left = noteMarks.filter(mark => !placed.has(mark.id));
+    const rendered = enabled && left.length ? <>{body}<div className={styles.unplaced}>{left.map(mark => <StickyNote key={mark.id} mark={mark} lang={lang} onOpen={open} />)}</div></> : body;
     return { rendered, presentMarks: marks.filter(mark => mark.parts.every(part => blocks.get(part.block)?.slice(part.start, part.end) === part.quote)) };
-  }, [children, enabled, visible, marks]);
+  }, [children, enabled, visible, marks, lang]);
+  useEffect(() => {
+    openNote.current = (id: string) => {
+      const mark = marks.find(item => item.id === id);
+      if (!mark || !editable) return;
+      savedRange.current = null; setSelection([]); window.getSelection()?.removeAllRanges();
+      setEditing(true); setActiveMark(id); setColor(mark.color);
+      setDraft({ id: mark.id, original: JSON.stringify(mark), parts: mark.parts, text: mark.note });
+    };
+  });
   useEffect(() => {
     const content = root.current;
     if (!content || !enabled) return;
@@ -234,7 +289,6 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
         {marks.length > 0 && <details className={styles.moreActions}>
           <summary>{t("その他", "More")} <span aria-hidden="true">⋯</span></summary>
           <div>
-            {notes.length > 0 && <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); notesList.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{t("メモへ移動", "Go to notes")}</button>}
             {inkMarks.length > 0 && <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); if (list.current) { list.current.open = true; list.current.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{t("書き込みを管理", "Manage marks")}</button>}
             <button aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? t("書き込みを隠す", "Hide marks") : t("書き込みを表示", "Show marks")}</button>
           </div>
@@ -249,22 +303,22 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
         event.preventDefault();
       }} onPointerUp={() => { toolPointer.current = false; }} onPointerCancel={() => { toolPointer.current = false; }}>
         <div className={styles.palette}>
-          <div className={styles.colors} aria-label={t("書き込みの色", "Ink color")}>{(["red", "yellow", "blue"] as const).map(value => <button key={value} aria-label={{ red: t("赤", "Red"), yellow: t("黄", "Yellow"), blue: t("青", "Blue") }[value]} aria-pressed={color === value} style={{ "--ink": sheetInk[value] } as CSSProperties} onClick={() => { setColor(value); restoreSelection(); }}><span /></button>)}</div>
+          <div className={styles.colors} aria-label={t("書き込みの色", "Ink color")}>{inkColorOrder.map(value => <button key={value} aria-label={{ yellow: t("黄", "Yellow"), mint: t("ミント", "Mint"), pink: t("ピンク", "Pink"), blue: t("青", "Blue"), red: t("赤", "Red") }[value]} aria-pressed={color === value} style={{ "--ink": sheetInk[value] } as CSSProperties} onClick={() => { setColor(value); restoreSelection(); }}><span /></button>)}</div>
           <button className={styles.picked} disabled={!selection.length} onClick={selectLine} title={t("タップすると、この1行全体を選びます", "Select the whole line")}>{selection.length ? t(`選択中: ${selection.length}行`, `Selected: ${selection.length}`) : t("未選択", "Nothing selected")}</button>
           <button className={styles.done} onClick={() => { setEditing(false); setSelection([]); setDraft(null); setActiveMark(null); clearSelection(); }}>{t("完了", "Done")}</button>
         </div>
         <div className={styles.tools}>
-          {(Object.keys(labels) as InkKind[]).map(kind => <button key={kind} disabled={!selection.length} aria-pressed={tool === kind} onClick={() => { setTool(kind); add(kind); }}><span className={styles.toolIcon} aria-hidden="true">{kind === "underline" ? <svg viewBox="0 0 24 24"><path d="M6 3v7a6 6 0 0 0 12 0V3M4 21h16" /></svg> : kind === "highlight" ? <svg viewBox="0 0 24 24"><path d="m8 16 8-12 5 4-9 11-4-3ZM8 16l-4 5h8M3 22h18" /></svg> : kind === "box" ? <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></svg>}</span><span>{labels[kind]}</span></button>)}
+          {toolOrder.map(kind => <button key={kind} disabled={!selection.length} aria-pressed={tool === kind} onClick={() => { setTool(kind); add(kind); }}><span className={styles.toolIcon} aria-hidden="true">{kind === "underline" ? <svg viewBox="0 0 24 24"><path d="M3 14c2-3 4-3 6 0s4 3 6 0 4-3 6 0" /></svg> : kind === "highlight" ? <svg viewBox="0 0 24 24"><path d="m8 16 8-12 5 4-9 11-4-3ZM8 16l-4 5h8M3 22h18" /></svg> : kind === "box" ? <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></svg>}</span><span>{labels[kind]}</span></button>)}
         </div>
         <div className={styles.utilities}>
           <button disabled={!removable.length} onClick={() => { if (commit(selection.length ? eraseAnnotationRanges(marks, selection) : marks.filter(mark => mark.id !== activeMark))) { setActiveMark(null); clearSelection(); } }}>{selection.length ? t("選択部分を消す", "Erase marks") : t("この書き込みを削除", "Remove annotation")}</button>
           <button disabled={!history.length} onClick={() => { const previous = history.at(-1); if (!previous) return; const wrap = (items: Annotation[]) => ({ saved: [], notebooks: { "undo:ja": items } }); const merged = mergeSavedDocuments(wrap(previous.after), wrap(previous.before), wrap(marks)); if (!merged) { setError(t("別の端末で変更された書き込みは元に戻せません。", "Cannot undo an annotation changed on another device.")); return; } if (commit(merged.notebooks["undo:ja"] ?? [], true)) setHistory(history.slice(0, -1)); }}>{t("元に戻す", "Undo")}</button>
         </div>
         <p className={styles.selected} title={selection.map(p => p.quote).join(" ").slice(0, 100)}>{t("本文をなぞると、1行ずつ選べます", "Drag across the text to select one line at a time.")}</p>
-        {draft && <form onSubmit={event => { event.preventDefault(); if (!draft.text.trim()) return; const next = draft.id && !draftConflict ? marks.map(mark => mark.id === draft.id ? { ...mark, note: draft.text.trim(), color } : mark) : [...marks, { id: crypto.randomUUID(), kind: "note" as const, color, parts: draft.parts, note: draft.text.trim() }]; if (next.length > maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; } if (commit(next)) { setDraft(null); setEditing(false); setActiveMark(null); clearSelection(); } }}>
+        {draft && <form onSubmit={event => { event.preventDefault(); if (!draft.text.trim()) return; const next = draft.id && !draftConflict ? marks.map(mark => mark.id === draft.id ? { ...mark, note: draft.text.trim(), color } : mark) : [...marks, { id: crypto.randomUUID(), kind: "note" as const, color, parts: draft.parts, note: draft.text.trim(), at: displayDayKey(new Date(), lang) }]; if (next.length > maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; } if (commit(next)) { setDraft(null); setEditing(false); setActiveMark(null); clearSelection(); } }}>
           {draftConflict && <p>{t("元のメモが更新されました。別のメモとして残せます。", "The original note changed. You can save this as a separate note.")}</p>}
-          <textarea aria-label={t("自分のメモ", "My note")} placeholder={t("気づいたことを書き残す", "Write down your thoughts")} maxLength={1000} value={draft.text} onChange={event => setDraft({ ...draft, text: event.target.value })} />
-          <button type="submit" disabled={!draft.text.trim()}>{draftConflict ? t("別のメモとして保存", "Save as a separate note") : t("メモを保存", "Save note")}</button><button type="button" onClick={() => setDraft(null)}>{t("キャンセル", "Cancel")}</button>
+          <textarea aria-label={t("付箋", "Sticky note")} placeholder={t("気づいたことを書き残す", "Write down your thoughts")} maxLength={1000} value={draft.text} onChange={event => setDraft({ ...draft, text: event.target.value })} />
+          <button type="submit" disabled={!draft.text.trim()}>{draftConflict ? t("別の付箋として保存", "Save as a separate note") : t("付箋を貼る", "Save note")}</button><button type="button" onClick={() => setDraft(null)}>{t("キャンセル", "Cancel")}</button>
         </form>}
       </div>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -274,17 +328,8 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
       const id = (event.target as HTMLElement).closest<HTMLElement>("[data-ink-id]")?.dataset.inkId;
       if (id) { savedRange.current = null; setActiveMark(id); setSelection([]); setDraft(null); setEditing(true); }
     }}>{rendered}</div>
-    {enabled && notes.length > 0 && <section ref={notesList} className={styles.notesList} aria-label={t("自分のメモ", "My notes")}>
-      <h3>{t("自分のメモ", "My notes")} <span>{notes.length}</span></h3>
-      {presentMarks.filter(mark => mark.kind === "note").map(mark => <div key={mark.id} className={`${styles.markItem} ${styles.noteItem}`} style={{ borderLeftColor: inkColors[mark.color] }}>
-        <p>{mark.note}</p>
-        <blockquote className={styles.noteQuote}><span>{t("メモした箇所", "Referenced passage")}</span>{mark.parts.map(p => p.quote).join(" ")}</blockquote>
-        <div><button onClick={() => { clearSelection(); setEditing(true); setColor(mark.color); setDraft({ id: mark.id, original: JSON.stringify(mark), parts: mark.parts, text: mark.note }); }}>{t("編集", "Edit")}</button><button onClick={() => commit(marks.filter(a => a.id !== mark.id))}>{t("削除", "Delete")}</button></div>
-      </div>)}
-      {notes.length > presentMarks.filter(mark => mark.kind === "note").length && <p>{t("本文が更新された箇所のメモは非表示になっています。", "Notes on changed passages are hidden.")}</p>}
-    </section>}
     {enabled && inkMarks.length > 0 && <details ref={list} className={styles.markList}>
-      <summary>{t("下線・蛍光ペン・囲み", "Underlines, highlights & boxes")} <span>{inkMarks.length}</span></summary>
+      <summary>{t("マーカー・線・囲む", "Markers, lines & boxes")} <span>{inkMarks.length}</span></summary>
       <p>{t("記事が更新された箇所の書き込みは非表示になります。", "Marks on changed passages are hidden.")}</p>
       {presentMarks.filter(mark => mark.kind !== "note").map(mark => <div key={mark.id} className={styles.markItem} style={{ borderLeftColor: inkColors[mark.color] }}>
         <span>{labels[mark.kind]}</span><blockquote>{mark.parts.map(p => p.quote).join(" ")}</blockquote>

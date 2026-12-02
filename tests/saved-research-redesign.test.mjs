@@ -13,7 +13,8 @@ test("the empty saved page shows a quiet invented sample with a small title (no 
   assert.ok(empty.includes("ある半導体メーカーの、新工場の話"), "the example has a small title (Nov 4)");
   for (const text of ["書き込みの例", "稼働を来期の初めに前倒しし", "生産能力の引き上げ", "需要の取り込み", "次の決算で、設備投資の額を確認する", "蛍光ペン", "下線", "囲み", "メモ", "気づきを残す、自分だけの一冊。", "何度でも立ち戻れる場所に。", "保存する記事を調べる"]) assert.ok(empty.includes(text), text);
   assert.match(dashboard, /<SavedEmpty lang=\{lang\} onFind=/);
-  assert.match(dashboard, /MY RESEARCH/);
+  // Owner, Dec 2: the saved list is headed RESEARCH NOTE / リサーチノート.
+  assert.match(dashboard, /RESEARCH NOTE<\/span><h1>\{t\("リサーチノート", "Research Note"\)\}/);
 });
 
 test("the article picker has its own header, ticker chips, a bookmark per card and the bar after saving", () => {
@@ -33,8 +34,9 @@ test("saving and writing logic is untouched: the same update, commit and merge c
 test("the writing sheet and the PDF carry the parts the design names", () => {
   for (const text of ["本文をなぞると、1行ずつ選べます", "選択中: ", "この書き込みを削除", "元に戻す", "完了"]) assert.ok(notebook.includes(text), text);
   assert.match(notebook, /data-ink-tail=/);
-  for (const layout of ["meta", "company", "title", "facts", "change", "section", "metrics"]) assert.ok(walker.includes(`layout === "${layout}"`), layout);
-  for (const layout of ["meta", "company", "title", "facts", "change", "section", "metrics"]) assert.ok(dashboard.includes(`data-pdf="${layout}"`), layout);
+  for (const layout of ["company", "title", "date", "stamps", "section", "numbers", "why", "original"]) assert.ok(dashboard.includes(`data-pdf="${layout}"`) || read("../app/research/research-stamps.tsx").includes(`data-pdf="${layout}"`), layout);
+  for (const layout of ["company", "date", "stamps", "numbers", "sticky", "original", "section"]) assert.ok(walker.includes(`layout === "${layout}"`), layout);
+  assert.ok(notebook.includes('data-pdf="sticky"'));
 });
 
 test("the printed page leaves out source numbers and the comparison basis, and keeps the date", () => {

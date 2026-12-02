@@ -44,6 +44,6 @@ export default function CompanyDirectory({companies,lang,onOpen}:{companies:Dire
    // An anchor with no address keeps the tile's look (.tiles a) but cannot leave the page.
    ?<a key={company.ticker} role="button" tabIndex={0} aria-label={label} onClick={()=>onOpen(company.ticker)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onOpen(company.ticker);}}}>{content}</a>
    :<Link key={company.ticker} href={companyHref(company.ticker,pro)} aria-label={label}>{content}</Link>;})}</div></section>;})}</div>)}</div>)}
-  <details className={base.directoryInfo}><summary>{ja?'掲載状況について':'About coverage'}</summary><p>{ja?'緑の印は数値を照合したリサーチがある銘柄です。速報配信や全資料の分析完了を示すものではありません。':'Green marks indicate source-checked research, not live delivery or complete analysis of every release.'}</p></details>
+  <details className={base.directoryInfo}><summary>{ja?'掲載状況について':'About coverage'}</summary><p>{ja?'緑の印は数値を照合したリサーチがある銘柄です。':'Green marks indicate source-checked research.'}</p></details>
  </section>;
 }

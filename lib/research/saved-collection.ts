@@ -18,3 +18,12 @@ export function matchesResearchSearch(fields: string[], query: string, marks: { 
   const needle = normalize(query).trim();
   return !needle || [...fields, ...marks.map(mark => mark.note)].some(value => normalize(value).includes(needle));
 }
+
+/** The colour of the saved card's bar: the marker colour the reader used most on the article (the first used wins a tie); none without marks. */
+export function dominantInkColor<C extends string>(marks: { color: C }[]): C | null {
+  const counts = new Map<C, number>();
+  for (const mark of marks) counts.set(mark.color, (counts.get(mark.color) ?? 0) + 1);
+  let best: C | null = null;
+  for (const [color, count] of counts) if (best === null || count > counts.get(best)!) best = color;
+  return best;
+}

@@ -1,5 +1,5 @@
-// RESOLUTE LP gold button and automatic renewal (lawyer review, Nov 24; owner, Nov 24: one tick, one press): the one-line
-// auto-renewal notice (how and by when to stop) is always shown right above the consent line, before anything goes to PayPal.
+// RESOLUTE LP gold button (owner, Nov 24: one tick, one press). Owner, Dec 2: the purchase block shows only the price, the
+// consent tick and the button — no auto-renewal line and no refund line (those stay in the FAQ, terms, 特商法 and checkout).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
-test('LP button: the auto-renewal and refund lines sit above the consent line; one tick and one press go to PayPal', async () => {
+test('LP button: no auto-renewal or refund line, the consent line comes first; one tick and one press go to PayPal', async () => {
   const dir = await mkdtemp(join(process.cwd(), '.buy-renewal-')), require = createRequire(import.meta.url);
   const React = require('react'), { createRoot } = require('react-dom/client');
   const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', 'fetch'], before = new Map(keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
@@ -38,13 +38,13 @@ test('LP button: the auto-renewal and refund lines sit above the consent line; o
       return { dom, root, bodies, went, tick, press, box, notice: () => document.querySelector('[data-auto-renewal]'), React };
     };
 
-    // One tick, one press (owner, Nov 24): the auto-renewal line and the refund line are always shown right above the
-    // consent line, so even an auto-renewal order goes straight to PayPal on the first press.
+    // One tick, one press (owner, Nov 24); nothing above the consent line (owner, Dec 2).
     let r = await run({});
-    const lines = () => [...document.querySelectorAll('[data-buy-lines] p')].map(p => p.textContent);
-    assert.deepEqual(lines(), ['ログインしてご購入の場合、1年後から自動で更新されます。更新日の前日までアカウント画面から止められます',
-      'お客様都合の返金はできません(二重課金・当方の不具合で使えない場合を除く)']);
-    assert.equal(document.querySelector('[data-buy-lines]').nextElementSibling, r.box().closest('[data-consent]'));
+    const text = () => document.getElementById('root').textContent;
+    assert.equal(document.querySelector('[data-buy-lines]'), null);
+    assert.equal(document.getElementById('root').firstElementChild, r.box().closest('[data-consent]'));
+    for (const gone of ['自動で更新', '返金', 'renews automatically', 'refund']) assert.ok(!text().includes(gone), gone);
+    assert.equal(text(), '利用規約とプライバシーポリシーに同意するbuy');
     await r.tick(); await r.press();
     assert.deepEqual(r.went, [approval]); assert.equal(r.bodies.length, 1);
     assert.equal(r.notice(), null); // no second notice, no re-tick
@@ -52,7 +52,8 @@ test('LP button: the auto-renewal and refund lines sit above the consent line; o
 
     // English wording.
     r = await run({ language: 'en' });
-    assert.equal(lines()[0], 'If you buy while signed in, it renews automatically after one year. You can stop it on your account page until the day before the renewal date.');
+    assert.equal(document.querySelector('[data-buy-lines]'), null);
+    assert.equal(text(), 'I agree to the Terms of Service and Privacy Policybuy');
     await r.tick(); await r.press();
     assert.deepEqual(r.went, [approval]); assert.equal(r.bodies.length, 1);
     await r.React.act(async () => r.root.unmount());

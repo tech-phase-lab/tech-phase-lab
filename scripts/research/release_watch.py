@@ -253,7 +253,9 @@ def check(db, payload, now, transport=None, events=None):
         # Nov 25 (owner): an earnings result already reaches the owner's phone as the member alert (「決算速報」), so the
         # 「✅ 掲載」 report for the same event was a second push about one thing (DELL, Nov 24: 21:06 and 21:07). It is now only recorded
         # (here and in the service log, with its delay). A result missing from the site (「⚠ 未掲載」) and indicator results still push.
-        quiet = kind == 'published' and event['kind'] == 'earnings'
+        # Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): an indicator's 「✅ 掲載」 is information, not something to act on, and the
+        # owner already gets the member's own notice of the figure: recorded only, like earnings. 「⚠ 未掲載」 still pushes.
+        quiet = kind == 'published'
         if transport is not None and not quiet:
             message = notification(event, kind, delay, result)
             for subscription in owner_devices(db):

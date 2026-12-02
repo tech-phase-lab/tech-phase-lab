@@ -196,7 +196,7 @@ test("the manual form finds stocks by Japanese company name through the same sea
   assert.equal(searchStocks(entries, "マイクロン", 5)[0]?.ticker, "MU");
   const screen = await src("../app/research/portfolio/screen.tsx");
   assert.match(screen, /\/api\/research\/stocks\?q=/);
-  assert.match(screen, /日本語の会社名でも探せます/);
+  assert.match(screen, /placeholder=\{t\("例: NVDA、エヌビディア"/);
   assert.match(await src("../app/api/research/stocks/route.ts"), /searchDirectory\(entries, query/);
 });
 

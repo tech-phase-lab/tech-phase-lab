@@ -229,7 +229,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
     {sample?<div className={pc.push} role="img" aria-label={`RESOLUTE: ${resoluteAlertPushBody(events,locale)}`}><span className={pc.pushHead}><b>RESOLUTE</b><time>{deliveryClock(draft.deliveryHourJst,locale)}</time></span><strong>{resoluteAlertPushBody(events,locale)}</strong><small>{t("押すと「今日のお知らせ」が開きます","Tap it to open Today's alert")}</small></div>:<p className={styles.muted}>{t("この条件では通知に該当しません。","No alert would be sent in this example.")}</p>}
     <p className={pc.small}>{t("通知は、米国市場の終値が確定したあとに送ります。","Alerts are sent after US closing prices are final.")}</p></div>
   </section>;
-  const notes=<div className={pc.notes}><p className={styles.disclaimer}>{t("情報の提供であり、投資助言ではありません。","For information only. Not investment advice.")}</p>{deliveryNote}</div>;
+  const notes=<div className={pc.notes}>{deliveryNote}</div>;
   if(!desktop) return <div className={pc.content}>
    <SectionHeading label="CLOSING ALERT" title={t("終値アラート","Closing-price alerts")} description={t("ラインに届いた日に、スマホ通知でお知らせ","Get an alert when a stock closes at or beyond your level")}/>
    {deviceState==="off"?<div className={pc.offBanner} role="status"><p><b>{t("スマホ通知がオフです","Phone notifications are off")}</b><span>{t("オンにすると、ラインに届いた朝にこのスマホへ届きます","Turn them on to get alerts on this phone the evening a stock closes at your level (ET)")}</span></p>

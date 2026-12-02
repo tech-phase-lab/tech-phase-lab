@@ -2,17 +2,28 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { parseAnnotations, type Annotation } from '@/lib/research/annotations';
 import { parseSavedIds } from '@/lib/research/saved-collection';
-import { emptySavedDocument, hasBrowserResearch, importBrowserResearch, notebookKey, validateSavedDocument, type SavedDocument } from '@/lib/research/saved-document';
+import { emptySavedDocument, hasBrowserResearch, importBrowserResearch, notebookKey, stampIds, validateSavedDocument, type SavedDocument, type StampId } from '@/lib/research/saved-document';
 import { createSavedSync, type SavedCloud, type SavedStatus } from '@/lib/research/saved-sync';
 import { useIdentitySignedIn } from './identity-provider';
 const savedKey = 'tech-phase:research-saved:v1';
 const inkPrefix = 'tech-phase:annotations:v1:';
+// This browser's stamps (signed out); signed in they live in the account document like the marks.
+const stampKey = 'tech-phase:research-stamps:v1';
 const changed = 'tech-phase:research-saved';
 function localSnapshot() {
   try {
     const keys = Object.keys(localStorage).filter(k => k.startsWith(inkPrefix)).sort();
-    return JSON.stringify([localStorage.getItem(savedKey), keys.map(k => [k.slice(inkPrefix.length), localStorage.getItem(k)])]);
-  } catch { return '[null,[]]'; }
+    return JSON.stringify([localStorage.getItem(savedKey), keys.map(k => [k.slice(inkPrefix.length), localStorage.getItem(k)]), localStorage.getItem(stampKey)]);
+  } catch { return '[null,[],null]'; }
+}
+function parseStamps(raw: string | null | undefined): Record<string, StampId[]> {
+  try {
+    const value: unknown = JSON.parse(raw ?? '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    const kept: Record<string, StampId[]> = {};
+    for (const [id, list] of Object.entries(value)) if (Array.isArray(list)) { const clean = stampIds.filter(item => list.includes(item)); if (clean.length && id.length <= 300) kept[id] = clean; }
+    return kept;
+  } catch { return {}; }
 }
 function subscribe(callback: () => void) {
   const events = ['storage', changed, 'tech-phase:annotations-changed'];
@@ -20,10 +31,11 @@ function subscribe(callback: () => void) {
   return () => events.forEach(e => window.removeEventListener(e, callback));
 }
 export function useSavedResearch() {
-  const raw = useSyncExternalStore(subscribe, localSnapshot, () => '[null,[]]');
-  const local = useMemo(() => {
-    const [saved, entries] = JSON.parse(raw) as [string, [string, string][]];
-    return { saved: parseSavedIds(saved), notebooks: Object.fromEntries(entries.map(([k, v]) => [k, parseAnnotations(v)])) };
+  const raw = useSyncExternalStore(subscribe, localSnapshot, () => '[null,[],null]');
+  const local = useMemo((): SavedDocument => {
+    const [saved, entries, stamps] = JSON.parse(raw) as [string, [string, string][], string | null];
+    const parsed = parseStamps(stamps);
+    return { saved: parseSavedIds(saved), notebooks: Object.fromEntries(entries.map(([k, v]) => [k, parseAnnotations(v)])), ...(Object.keys(parsed).length ? { stamps: parsed } : {}) };
   }, [raw]);
   const signedIn = useIdentitySignedIn();
   const [syncedCloud, setCloud] = useState<SavedCloud | null>(null);
@@ -76,9 +88,11 @@ export function useSavedResearch() {
     if (status !== 'guest') return sync.current?.update(change) ?? false;
     try {
       // Read again immediately before a device-only write, preserving other tabs.
-      const [ids, entries] = JSON.parse(localSnapshot()) as [string, [string, string][]];
-      const before = { saved: parseSavedIds(ids), notebooks: Object.fromEntries(entries.map(([k, v]) => [k, parseAnnotations(v)])) };
+      const [ids, entries, stampRaw] = JSON.parse(localSnapshot()) as [string, [string, string][], string | null];
+      const stamps = parseStamps(stampRaw);
+      const before: SavedDocument = { saved: parseSavedIds(ids), notebooks: Object.fromEntries(entries.map(([k, v]) => [k, parseAnnotations(v)])), ...(Object.keys(stamps).length ? { stamps } : {}) };
       const next = validateSavedDocument(change(before));
+      if (JSON.stringify(next.stamps ?? {}) !== JSON.stringify(before.stamps ?? {})) localStorage.setItem(stampKey, JSON.stringify(next.stamps ?? {}));
       if (JSON.stringify(before.saved) !== JSON.stringify(next.saved)) localStorage.setItem(savedKey, JSON.stringify(next.saved));
       for (const [key, marks] of Object.entries(next.notebooks)) if (JSON.stringify(marks) !== JSON.stringify(before.notebooks[key] ?? [])) localStorage.setItem(`${inkPrefix}${key}`, JSON.stringify(marks));
       window.dispatchEvent(new Event(changed)); window.dispatchEvent(new Event('tech-phase:annotations-changed')); return true;
@@ -91,7 +105,17 @@ export function useSavedResearch() {
       return { ...current, notebooks: { ...current.notebooks, [key]: marks } };
     });
   }
-  return { document: displayed, status, scope: cloud?.account ?? status, ready: !!cloud || status === 'guest', editable: status === 'guest' || !!cloud && status !== 'conflict', update, commitMarks,
+  /** Turn one stamp of an article on or off (no conflict: the other stamps and devices are untouched). */
+  function toggleStamp(articleId: string, stamp: StampId) {
+    return update(current => {
+      const list = current.stamps?.[articleId] ?? [];
+      const next = list.includes(stamp) ? list.filter(item => item !== stamp) : stampIds.filter(item => item === stamp || list.includes(item));
+      const stamps = { ...current.stamps, [articleId]: next };
+      if (!next.length) delete stamps[articleId];
+      return { ...current, stamps };
+    });
+  }
+  return { document: displayed, status, toggleStamp, scope: cloud?.account ?? status, ready: !!cloud || status === 'guest', editable: status === 'guest' || !!cloud && status !== 'conflict', update, commitMarks,
     retry: () => { void sync.current?.retry(); }, discardPending: () => {
       try { if (importKey) localStorage.removeItem(importKey); } catch { /* Original browser data is retained. */ }
       void sync.current?.discardPending();

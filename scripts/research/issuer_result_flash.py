@@ -54,8 +54,21 @@ LABELS = {
     'guidance-revenue': ('通期見通し 売上高', 'Full-year guidance Revenue'),
     'adjusted-eps': ('調整後EPS（希薄化後）', 'Adjusted diluted EPS'),
     'gross-margin': ('粗利益率', 'Gross margin'),
+    # read from the release's own GAAP-to-non-GAAP reconciliation, segment and cash-flow tables (Dec 2: MRVL and CRDO cards)
+    'adjusted-gross-margin': ('調整後粗利益率', 'Adjusted gross margin'),
+    'adjusted-operating-income': ('調整後営業利益', 'Adjusted operating income'),
+    'data-center-revenue': ('データセンター売上高', 'Data Center revenue'),
+    'communications-revenue': ('通信・その他売上高', 'Communications and other revenue'),
+    'operating-cash-flow': ('営業キャッシュフロー', 'Operating cash flow'),
+    'capex': ('設備投資', 'Capital expenditures'),
+    'share-repurchases': ('自社株買い', 'Share repurchases'),
+    'dividends': ('配当', 'Dividends paid'),
+    'cash': ('期末現金・現金同等物', 'Cash and cash equivalents'),
+    'cash-and-investments': ('現金・短期投資', 'Cash and short-term investments'),
 }
-ORDER = ['revenue', 'gross-margin', 'eps', 'adjusted-eps', 'net-income', 'operating-income', 'adjusted-ebitda', 'adjusted-net-income', 'guidance-revenue']
+ORDER = ['revenue', 'data-center-revenue', 'communications-revenue', 'gross-margin', 'adjusted-gross-margin', 'eps', 'adjusted-eps',
+         'net-income', 'operating-income', 'adjusted-operating-income', 'adjusted-ebitda', 'adjusted-net-income', 'operating-cash-flow',
+         'capex', 'share-repurchases', 'dividends', 'cash', 'cash-and-investments', 'guidance-revenue']
 
 
 def signed(text):
@@ -354,8 +367,11 @@ def parse_statement(text, cfg):
         if len(dated) < 1 or year is not None and year != int(dated[0]):
             raise ValueError('period-unrecognized')
         year = int(dated[0])
-    if cfg.get('paren-space'):  # "(1,442 )" with a space before the closing bracket, and an en dash for nil
-        block = re.sub(r'\(([\d,.]+) \)', r'(\1)', block).replace(' \u2013 ', ' \u2014 ')
+    # "(1,442 )" with a space before the closing bracket (Credo's IR page, Dec 1: "Provision (benefit) for income taxes 8,933 (585 )
+    # 1,049" left the tax row, and with it net income and EPS, unread); cfg 'paren-space' also reads an en dash as nil
+    block = re.sub(r'\(([\d,.]+) \)', r'(\1)', block)
+    if cfg.get('paren-space'):
+        block = block.replace(' \u2013 ', ' \u2014 ')
     if cfg.get('glue'):  # "$4.92" printed without a space after the dollar sign
         block = re.sub(r'\$(?=\d)', '$ ', block)
     n, ago, scale = cfg['columns'], cfg['year-ago'], cfg['scale']
@@ -457,9 +473,118 @@ def parse_statement(text, cfg):
     guidance = re.findall(cfg['guidance'], t[:3000]) if cfg.get('guidance') else []
     if len(guidance) == 1:
         facts.append(('guidance-revenue', '$' + guidance[0] + 'B', None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')))
+    try:
+        tables = release_tables(t, cfg, rows, ago)
+    except Exception:  # noqa: BLE001 - the extra tables never take the statement's figures down
+        tables = []
     order = {k: i for i, k in enumerate(ORDER)}
     facts.sort(key=lambda f: order[f[0]])
-    return {'period': cfg['period'](quarter, year), 'facts': facts}
+    # the release's other tables (reconciliation, segments, cash flow) ride along apart from the statement's own figures:
+    # release_extras.supplement adds them, as every caller of a flash does (Dec 2)
+    return {'period': cfg['period'](quarter, year), 'facts': facts, **({'tables': tables} if tables else {})}
+
+
+RECON_HEADING = re.compile(r'(?i)reconciliations? (?:of|from) (?:selected )?(?:GAAP|non-GAAP)[^.]{0,60}?(?:measures|to non-GAAP|financial)')
+PCT_CELL = r'(\(?-?\d+(?:\.\d+)?\)?)%'
+AMT_CELL = r'(?:\$ )?(' + AMT + r')(?!\d|%)'
+
+
+def table_row(block, label, cells, percent=False):
+    """One row of a reconciliation / segment table: `label`, then `cells` numbers (amounts, or percentages printed "52.8 %").
+    Exactly one such row in `block`, or None."""
+    cell = PCT_CELL if percent else AMT_CELL
+    found = re.findall(r'(?<![A-Za-z-])' + label + r'(?: \$)? ' + ' '.join([cell] * cells) + r'(?= |$)', block)
+    if len(found) != 1:
+        return None
+    return [signed(x) for x in (found[0] if cells > 1 else (found[0],))]
+
+
+def release_tables(t, cfg, rows, ago):
+    """More of the release's own tables (owner, Dec 2: 「数字少なすぎ」 on the MRVL and CRDO cards), each checked against the statement:
+    - the GAAP-to-non-GAAP reconciliation: GAAP and non-GAAP gross margin, non-GAAP operating income, net income and diluted EPS,
+      this quarter and the same quarter a year earlier. A margin must equal its profit / revenue (0.06 pt), non-GAAP EPS must equal
+      non-GAAP net income / non-GAAP diluted shares, and the reconciliation's GAAP revenue-side rows must equal the statement's;
+    - revenue by segment / end market (the segments must add up to revenue in both columns);
+    - cash from operations (the cash-flow statement's own row; this quarter and a year earlier).
+    A row that is missing or fails its check is left out; nothing is computed into a published figure."""
+    out = []
+    scale = cfg['scale']
+    revenue = rows['revenue']
+
+    def money(v):
+        return money_millions(v * scale)
+
+    def pct(v):
+        return format(v.normalize() if v == v.to_integral() else v, 'f') + '%'
+
+    def margin_ok(m, amount):  # a printed margin against amount / revenue in both columns
+        return m and amount and all(revenue[i] > 0 and abs(amount[i] / revenue[i] * 100 - m[i]) <= Decimal('0.06') for i in (0, ago))
+    recon = cfg.get('recon')
+    if recon is None:  # every statement layout tries the release's reconciliation (Dec 2, earnings-card-1202 §7-3); each row is checked
+        found = RECON_HEADING.search(t)
+        recon = {'heading': found.group(0)} if found else None
+    if recon:
+        start = t.find(recon['heading'])
+        block = t[start:start + 9000] if start >= 0 else ''
+        stop = block.find('Outlook', 60)  # the forward-looking reconciliation that follows repeats the labels
+        stop2 = block.find('Forward-Looking', 60)
+        ends = [x for x in (stop, stop2) if x > 0]
+        block = block[:min(ends)] if ends else block
+        block = re.sub(r'\(([\d,.]+) \)', r'(\1)', block)
+        block = re.sub(r'(?<=\d) %|(?<=\)) %', '%', block)
+        cells = ago + 1
+        gross = rows.get('gross')
+        g_margin = table_row(block, 'GAAP gross margin', cells, percent=True)
+        if gross and margin_ok(g_margin, gross):
+            out.append(('gross-margin', pct(g_margin[0]), pct(g_margin[ago])))
+        adj_gross = table_row(block, r'Non-GAAP gross (?:profit|margin)(?: \(A\))?', cells)
+        adj_g_margin = table_row(block, r'Non-GAAP gross margin(?: percentage)?', cells, percent=True)
+        if margin_ok(adj_g_margin, adj_gross):
+            out.append(('adjusted-gross-margin', pct(adj_g_margin[0]), pct(adj_g_margin[ago])))
+        gaap_op = table_row(block, 'GAAP operating income', cells)
+        adj_op = table_row(block, r'Non-GAAP operating income(?: \(A-B\))?', cells)
+        adj_op_margin = table_row(block, r'Non-GAAP operating (?:income )?margin', cells, percent=True)
+        if (gaap_op and rows.get('operating') and all(abs(gaap_op[i] - rows['operating'][i]) <= cfg['tol'] for i in (0, ago))
+                and margin_ok(adj_op_margin, adj_op)):
+            out.append(('adjusted-operating-income', money(adj_op[0]), money(adj_op[ago])))
+        adj_net = table_row(block, 'Non-GAAP net income', cells)
+        shares = table_row(block, r'Non-GAAP weighted-average shares(?: outstanding)? ?(?:—|-) ?diluted', cells)
+        adj_eps = table_row(block, 'Non-GAAP diluted net income per share', cells)
+        gaap_net = table_row(block, 'GAAP net income', cells)
+        if (adj_net and shares and adj_eps and gaap_net and rows.get('net')
+                and all(abs(gaap_net[i] - rows['net'][i]) <= cfg['tol'] for i in (0, ago))
+                and all(shares[i] > 0 and abs(adj_net[i] / shares[i] - adj_eps[i]) <= Decimal('0.015') + abs(adj_eps[i]) * Decimal('0.02')
+                        for i in (0, ago))):
+            out.append(('adjusted-net-income', money(adj_net[0]), money(adj_net[ago])))
+            out.append(('adjusted-eps', per_share(adj_eps[0]), per_share(adj_eps[ago])))
+    # the GAAP gross margin from the statement's own gross profit and revenue when the release prints no percentage (AMD, Arista, Broadcom,
+    # Palantir, Sandisk, Microsoft): the same rule as the operating margin the card derives, gross profit = revenue - cost checked first
+    gross, cost = rows.get('gross'), rows.get('cost')
+    if not any(f[0] == 'gross-margin' for f in out) and gross and all(revenue[i] > 0 for i in (0, ago)) \
+            and (not cost or all(abs(revenue[i] - cost[i] - gross[i]) <= cfg['tol'] for i in (0, ago))):
+        one = lambda a, b: format((a / b * 100).quantize(Decimal('0.1')), 'f') + '%'  # always one decimal (85.0%, not 85%)
+        out.insert(0, ('gross-margin', one(gross[0], revenue[0]), one(gross[ago], revenue[ago])))
+    segments = cfg.get('segments')
+    if segments:
+        start = t.find(segments['heading'])
+        block = t[start:start + 1500] if start >= 0 else ''
+        read = {key: table_row(block, label, ago + 1) for key, label in segments['rows']}
+        if all(read.values()) and all(abs(sum(v[i] for v in read.values()) - revenue[i]) <= cfg['tol'] for i in (0, ago)):
+            out += [(key, money(v[0]), money(v[ago])) for key, v in read.items() if key in segments.get('show', read)]
+    flow = cfg.get('cash-flow')
+    if flow:
+        start = t.find(flow['heading'])
+        block = re.sub(r'\(([\d,.]+) \)', r'(\1)', t[start:start + 6000]) if start >= 0 else ''
+        stop = block.find('Reconciliations', 60)
+        block = block[:stop] if stop > 0 else block
+        for key, label in flow['rows']:
+            found = table_row(block, label, flow['ago'] + 1)
+            if found and (key == 'operating-cash-flow' or found[0] <= 0):  # an outflow is printed in brackets; shown as its size
+                out.append((key, money(abs(found[0])), money(abs(found[flow['ago']]))))
+        cash = table_row(block, 'Cash and cash equivalents at end of period', 2)
+        if cash and cash[0] > 0:
+            out.append(('cash', money(cash[0]), money(cash[1])))
+    return out
 
 
 def first_layout(text, *layouts):
@@ -703,6 +828,13 @@ STATEMENT = {
                       'shares': r'Weighted average shares outstanding: Basic ' + AMT + ' (?:' + AMT + ' ){1,3}Diluted'}},
     'MRVL': {'identity': 'marvell', 'heading': 'Condensed Consolidated Statements of Operations', 'units': 'in millions', 'scale': Decimal(1),
              'tol': Decimal('0.15'), 'columns': 5, 'year-ago': 2, 'growth': r'grew by (\d+)% year-on-year', 'period': lambda q, y: f'Q{q} FY{y}',
+             'recon': {'heading': 'Reconciliations from GAAP to Non-GAAP'},
+             'segments': {'heading': 'Revenue by End Market (In millions)',
+                          'rows': [('data-center-revenue', 'Data center'), ('communications-revenue', 'Communications and other')]},
+             'cash-flow': {'heading': 'Condensed Consolidated Statements of Cash Flows', 'ago': 1,
+                           'rows': [('operating-cash-flow', 'Net cash provided by operating activities'),
+                                    ('capex', 'Purchases of property and equipment'), ('share-repurchases', 'Repurchases of common stock'),
+                                    ('dividends', 'Dividend payments to stockholders')]},
              'rows': {'revenue': 'Net revenue', 'cost': 'Cost of goods sold', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
                       # Q1 FY27 (May 27): "Provision (benefit) for income taxes"; a first quarter prints three columns
                       # Q3 FY26 (Dec 2, 2025): "(loss)" in every label (a loss in the year-earlier column) and "Weighted-average shares: Basic"
@@ -712,6 +844,7 @@ STATEMENT = {
                       'shares': r'(?:preferred stock assuming conversion|Weighted-average shares): Basic ' + AMT + ' (?:' + AMT + ' ){2,4}Diluted'}},
     'CRDO': {'identity': 'credo', 'heading': 'Condensed Consolidated Statements of Operations', 'units': 'in thousands', 'scale': Decimal('0.001'),
              'tol': Decimal(1), 'columns': 3, 'year-ago': 2, 'growth': r'quarter over quarter and (\d+(?:\.\d+)?)% year over year', 'period': lambda q, y: f'Q{q} FY{y}',
+             'recon': {'heading': 'Reconciliations from GAAP to Non-GAAP'},
              # Q2 FY26 (Dec 1, 2025): revenue split into product and IP lines under 'Total revenue', '(loss)' labels for the loss in the
              # year-earlier column and 'Provision for income taxes'
              'rows': {'revenue': '(?:Total r|R)evenue', 'cost': 'Cost of revenue', 'gross': 'Gross profit', 'opex': 'Total operating expenses',
@@ -2086,6 +2219,7 @@ def build(ticker, url, parsed, observed_at, publisher=None):
         'titleEn': f'{ticker} {period} earnings: ' + ', '.join(f['en'] + ' ' + f['value'] for f in first),
         'facts': facts, 'url': url, 'publisher': publisher or PROFILES[ticker]['publisher'],
         'publishedAt': observed_at, 'observedAt': observed_at, 'method': parsed.get('method', 'deterministic-issuer-table'),
+        **({'points': parsed['points']} if parsed.get('points') else {}),
     }
 
 
@@ -2196,6 +2330,8 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
             if given is not None and given < observed:
                 observed = given  # a late filing of results given out earlier keeps their own date
             key, payload = build(ticker, url, parsed, stamp(observed))
+            import release_consensus  # imported here: it reads this module's formats
+            payload = release_consensus.attach(db, payload)  # market expectations stated in stored articles (Dec 2); a later read adds them
             if key not in existing and period_already_published(db, ticker, url, parsed['period'], observed):
                 continue
             old = existing.get(key)

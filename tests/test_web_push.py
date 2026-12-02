@@ -421,33 +421,10 @@ class PushTests(unittest.TestCase):
         self.assertEqual(status['providerResponseSamples24Hours'], 0)
         self.assertEqual(status['detectionToOutcomeSamples24Hours'], 0)
 
-    def test_notebook_notice_goes_out_once_on_sunday_night_to_pro_devices(self):
-        sunday = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc).timestamp()  # Sunday 21:00 JST
-        push.register_member(self.db, {**self.member_payload(), 'accessExpiresAt': sunday + 3600}, {'MU'}, sunday - 10)
-        sent = []
-        transport = lambda sub, payload: sent.append(payload) or 201
-        entitlement = lambda owner: sunday + 3600
-        first = push.deliver_weekly(self.db, transport, sunday, wall_now=lambda: sunday, entitlement=entitlement)
-        self.assertEqual((first['attempted'], first['accepted']), (1, 1))
-        self.assertEqual((sent[0]['title'], sent[0]['url']), ('銘柄手帳', '/research/notebook'))
-        again = push.deliver_weekly(self.db, transport, sunday + 600, wall_now=lambda: sunday + 600, entitlement=entitlement)
-        self.assertEqual(again['attempted'], 0)
-        self.assertEqual(len(sent), 1)
-
-    def test_notebook_notice_stays_quiet_outside_the_sunday_window_and_when_switched_off_or_lapsed(self):
-        sunday = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc).timestamp()
-        self.assertIsNone(push.notebook_week_key(sunday - 86400))            # Saturday night
-        self.assertIsNone(push.notebook_week_key(sunday - 4 * 3600))         # Sunday 17:00 JST
-        self.assertIsNone(push.notebook_week_key(sunday + 3 * 3600))         # Monday 00:00 JST
-        self.assertEqual(push.notebook_week_key(sunday), 'notebook-2026-W43')
-        sent = []
-        transport = lambda sub, payload: sent.append(payload) or 201
-        push.register_member(self.db, {**self.member_payload(), 'accessExpiresAt': sunday + 3600, 'weeklyNotebook': False}, {'MU'}, sunday - 10)
-        push.deliver_weekly(self.db, transport, sunday, wall_now=lambda: sunday, entitlement=lambda owner: sunday + 3600)
-        self.assertEqual(sent, [])
-        push.register_member(self.db, {**self.member_payload(), 'accessExpiresAt': sunday + 3600}, {'MU'}, sunday - 5)
-        push.deliver_weekly(self.db, transport, sunday, wall_now=lambda: sunday, entitlement=lambda owner: sunday - 1)
-        self.assertEqual(sent, [])
+    def test_no_notebook_notice_is_sent(self):
+        # Owner, Dec 2: 銘柄手帳 has no phone notice; nothing sends one on Sunday night any more.
+        self.assertFalse(hasattr(push, 'deliver_weekly'))
+        self.assertFalse(hasattr(push, 'notebook_week_key'))
 
 
 class RefusalReasonTests(unittest.TestCase):
@@ -474,3 +451,16 @@ class RefusalReasonTests(unittest.TestCase):
         self.assertEqual(push.MEMBERSHIP_STATE['result'], 'access-over')
         self.assertNotIn('user_x', out.getvalue())
         self.assertEqual(push.MEMBERSHIP_STATE['environment'], 'preview')   # the health field that shows a preview deployment answers
+
+
+class MemberResultTextTests(unittest.TestCase):
+    def test_dec_2_a_members_notice_leaves_out_how_many_outlets_reported_the_figure(self):
+        """Owner, Dec 2: 「製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）」: the count is how the figure is checked."""
+        event = {'id': 'ism-2026-12', 'releasedAt': '2026-12-01T15:00:00Z',
+                 'resultJa': '製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）',
+                 'resultEn': 'Manufacturing PMI 55.4 (50 divides expansion from contraction) (the same figure from 1 outlets)'}
+        [item] = push.economic_items([], [event])
+        self.assertEqual(item['ja'], '製造業景況指数 55.4（50が拡大と縮小の境目）')
+        self.assertEqual(item['en'], 'Manufacturing PMI 55.4 (50 divides expansion from contraction)')
+        self.assertEqual(push.member_result('当選確実：A候補（3社が当確を報道）'), '当選確実：A候補')
+        self.assertEqual(push.member_result('前月比+0.3%（予想+0.2%）'), '前月比+0.3%（予想+0.2%）')

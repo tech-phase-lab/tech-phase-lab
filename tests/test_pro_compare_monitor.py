@@ -54,7 +54,8 @@ class MonitorProCompareTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             ok, codes = watch.monitor_pro_compare(ENV, fetch=site_fetch(broken, []), now=NOW)
         self.assertFalse(ok)
-        self.assertEqual(codes, ["AMD-invalid", "NVDA-missing", "pairs"])
+        # Dec 1: by cause and count, never a ticker list (the per-company detail stays in the log line).
+        self.assertEqual(codes, ["figures-1", "factors-1", "pairs"])
         self.assertEqual(cron_report.parse({"job": "pro-compare", "ok": False, "codes": codes})[0], "pro-compare")
         with redirect_stdout(io.StringIO()):
             _, refused = watch.monitor_pro_compare(ENV, fetch=lambda url, timeout, token=None: (404, None, 40, "http-error"), now=NOW)
@@ -62,13 +63,31 @@ class MonitorProCompareTests(unittest.TestCase):
         many = {t: {"missing": ["cash"], "invalid": []} for t in "ABCDEFGHIJ"}
         self.assertEqual(len(watch.incident_codes({"ok": False}, many)), 8)
 
-    def test_the_phone_text_names_the_check(self):
+    def test_the_phone_text_names_the_check_and_its_cause_in_japanese(self):
         claim = {"key": "cron:pro-compare", "category": "cron-check", "subject": "pro-compare", "transition": "opened",
-                 "severity": "critical", "errorCode": "cron-check-failed:pro-compare:NVDA-missing"}
+                 "severity": "critical", "errorCode": "cron-check-failed:pro-compare:factors-1"}
         message = cron_report.push_message(claim)
         self.assertIn("PRO銘柄比較の点検", message["title"])
-        self.assertIn("NVDA-missing", message["body"])
+        self.assertEqual(message["body"], "1社で比べる項目が欠けています（決算データは読めています）。")
         self.assertIsNotNone(incident_delivery.push_message(claim))
+        sec = cron_report.push_message({**claim, "errorCode": "cron-check-failed:pro-compare:sec-unavailable-32"})
+        self.assertIn("SECの決算データを32社分読み込めませんでした", sec["body"])
+        self.assertNotRegex(sec["body"], r"[A-Z]{2,5}-(?:invalid|missing)")
+        both = cron_report.push_message({**claim, "errorCode": "cron-check-failed:pro-compare:figures-2.price-talk-1.pairs"})
+        self.assertEqual(both["body"], "2社の数値に正しくない値があります。1社の強み・弱みに株価の話が入っています。比較そのものを作れない組があります。")
+        self.assertIn("HTTP 404", cron_report.push_message({**claim, "errorCode": "cron-check-failed:pro-compare:http-404"})["body"])
+
+    def test_dec_1_every_company_unavailable_is_the_sec_not_a_broken_comparison(self):
+        """06:56, 07:18 and 12:05 UTC: every company "status:unavailable" a few minutes after a monitor deploy; members were fine."""
+        down = pro_payload(**{"p%d" % i: {"tickers": list(pair), "ok": True,
+                                          "companies": [pro_company(t, status="unavailable") for t in pair]}
+                              for i, pair in enumerate(watch.PRO_COMPARE_PAIRS)})
+        with redirect_stdout(io.StringIO()):
+            ok, codes = watch.monitor_pro_compare(ENV, fetch=site_fetch(down, []), now=NOW)
+        self.assertEqual((ok, codes), (False, ["sec-unavailable-12"]))
+        self.assertTrue(watch.transient(codes))
+        self.assertFalse(watch.transient(["sec-unavailable-3", "figures-1"]))
+        self.assertFalse(watch.transient(["http-404"]))
 
 
 class MonitorLaneTests(unittest.TestCase):
@@ -127,6 +146,26 @@ class MonitorLaneTests(unittest.TestCase):
                 self.assertEqual(waits[:3], [watch.PRO_COMPARE_START_DELAY, watch.PRO_COMPARE_NOT_FOUND_RETRY, watch.PRO_COMPARE_RETRY])
                 events = [json.loads(line) for line in out.splitlines() if line.startswith('{"event"')]
                 self.assertEqual([e["transition"] for e in events], ["deferred", "opened"])
+
+    def test_an_sec_refusal_is_asked_again_twice_before_the_owner_is_alerted(self):
+        results = iter([(False, ["sec-unavailable-12"]), (False, ["sec-unavailable-12"]), (True, [])])
+        waits, out = self.lane(lambda: next(results), 3)
+        self.assertEqual(waits, [watch.PRO_COMPARE_START_DELAY, watch.PRO_COMPARE_TRANSIENT_RETRY, watch.PRO_COMPARE_TRANSIENT_RETRY,
+                                 watch.PRO_COMPARE_INTERVAL])
+        events = [json.loads(line) for line in out.splitlines() if line.startswith('{"event"')]
+        self.assertEqual([e["transition"] for e in events], ["retrying", "retrying", "ok"])
+        with monitor.connect(self.app.db_path) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM incident_notification_outbox").fetchone()[0], 0)
+        self.setUp()
+        results = iter([(False, ["sec-unavailable-12"])] * 3)
+        waits, out = self.lane(lambda: next(results), 3)
+        events = [json.loads(line) for line in out.splitlines() if line.startswith('{"event"')]
+        self.assertEqual([e["transition"] for e in events], ["retrying", "retrying", "opened"])
+        self.assertEqual(waits[:4], [watch.PRO_COMPARE_START_DELAY, watch.PRO_COMPARE_TRANSIENT_RETRY, watch.PRO_COMPARE_TRANSIENT_RETRY,
+                                     watch.PRO_COMPARE_RETRY])
+
+    def test_the_first_run_waits_out_the_warm_up_after_a_start(self):
+        self.assertEqual(watch.PRO_COMPARE_START_DELAY, 1800)
 
     def test_an_exception_is_logged_by_name_and_retried(self):
         def boom():

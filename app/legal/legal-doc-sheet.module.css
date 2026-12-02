@@ -1,0 +1,27 @@
+/* The legal sheet (app/legal/legal-doc-sheet.tsx). Two looks: the site's neutral dark navy (no gold, for FREE/PRO surfaces)
+   and RESOLUTE's navy with its gold hairline and serif title, on RESOLUTE's own pages. */
+.scrim { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: flex-end; justify-content: center; background: rgba(3, 6, 12, .72); animation: fade .18s ease-out; -webkit-tap-highlight-color: transparent; }
+.site { --ld-bg: #0b121d; --ld-line: #243040; --ld-soft: #1a2433; --ld-ink: #e8eef5; --ld-title: #f2f5f9; --ld-focus: #8fb4e3; font-family: "Noto Sans JP", system-ui, sans-serif; }
+.resolute { --ld-bg: linear-gradient(180deg, #101c30, #0c1320 60%); --ld-line: #685c3d; --ld-soft: rgba(216, 179, 106, .16); --ld-ink: #f0eee6; --ld-title: #e2c783; --ld-focus: #f3dfb0; font-family: var(--font-resolute-sans, "Noto Sans JP"), "Noto Sans JP", system-ui, sans-serif; }
+.panel { position: relative; display: flex; flex-direction: column; width: 100%; max-height: 85vh; max-height: 85dvh; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); border: 1px solid var(--ld-line); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--ld-bg); color: var(--ld-ink); box-shadow: 0 -12px 40px rgba(0, 0, 0, .45); transition: transform .2s ease-out; animation: rise .24s cubic-bezier(.2, .8, .2, 1); }
+.handle { flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--ld-line); }
+.head { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 10px 8px 20px; border-bottom: 1px solid var(--ld-soft); }
+.title { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--ld-title); }
+.resolute .title { font-family: var(--font-resolute-serif, "Noto Serif JP"), "Noto Serif JP", serif; font-size: 17px; }
+.close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ld-ink); cursor: pointer; }
+.close:hover { background: rgba(255, 255, 255, .08); }
+.close:focus-visible, .body:focus-visible { outline: 2px solid var(--ld-focus); outline-offset: -2px; }
+.body { flex: 1 1 auto; min-height: 30vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 20px; }
+.body article { padding-top: 4px; font-size: 14.5px; line-height: 1.95; }
+.body article > h2:first-child { margin-top: 14px; padding-top: 0; border-top: 0; }
+@media (min-width: 768px) {
+  .scrim { align-items: center; padding: 24px; }
+  .panel { width: min(720px, 100%); max-height: 85vh; border-bottom: 1px solid var(--ld-line); border-radius: 16px; animation: pop .18s ease-out; }
+  .handle { display: none; }
+  .head { padding: 12px 12px 12px 28px; }
+  .body { padding: 0 28px; }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(40px); opacity: .4; } }
+@keyframes pop { from { transform: scale(.98); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .scrim, .panel { animation: none; transition: none; } }

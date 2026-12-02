@@ -17,7 +17,7 @@ const feedOf=items=>({ok:true,enabled:false,items:[],officialUpdates:[],reportUp
 const TITLES=['Stocks slip as tariffs weigh on chipmakers','Treasury yields jump after inflation data','Oil prices surge on supply fears','Fed officials signal rates stay higher','Chip stocks tumble on export curbs'];
 const feed=feedOf(TITLES.map((t,i)=>row(t,`2026-11-27T1${i}:00:00.000Z`)));
 const draftOf=c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:{index:'nas100',session:null,reading:null},stars:null,quoteId:null,
- ja:{title:c.title.slice(0,80),source:'Example Wire',content:`Example Wireが報じました。\n${SUMMARY_QUESTION.ja}`,date:'2026年11月27日'},en:{title:c.title.slice(0,80),source:'Example Wire',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 27, 2026'}});
+ ja:{title:`見出し${c.id.slice(0,6)}`,source:'Example Wire',content:`Example Wireが報じました。\n${SUMMARY_QUESTION.ja}`,date:'2026年11月27日'},en:{title:c.title.slice(0,80),source:'Example Wire',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 27, 2026'}});
 const rankCall=calls=>async({input})=>{calls.push(JSON.parse(input).stories.map(s=>s.title));const st=JSON.parse(input).stories;
  return {market:st.map((s,i)=>({key:s.key,stars:Math.max(1,5-i),reasonJa:'市場全体に関わるニュース',reasonEn:'Market-wide news.'})),company:[]};};
 const withEnv=async(vars,fn)=>{const saved=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]]));Object.assign(process.env,vars);

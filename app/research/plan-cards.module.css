@@ -73,8 +73,6 @@
 /* FREE: the figure is a touch smaller than PRO's; the row keeps PRO's height so the cards still line up. */
 .freeCard .priceRow { --price-size:calc(clamp(30px,12.2cqw,48px) * .92); padding-top:calc(48px * .04); box-sizing:border-box; }
 .priceOldBox { display:inline-flex; flex-direction:column; align-items:flex-start; gap:1px; }
-.agreeLine { margin:14px 0 -8px; }
-.agreeLine p { margin:0; font-size:12px; line-height:1.6; color:#a9a597; text-align:center; }
-/* A row whose name carries a bracketed note (連関マップ（NVDAは無料サンプル）): the description on its own line under the name, aligned with it. */
+/* A row whose name carries a bracketed note: the description on its own line under the name, aligned with it. */
 .proCard .group li.twoLine { flex-wrap:wrap; row-gap:2px; }
 .proCard .group li.twoLine span { flex:1 0 100%; padding-left:15px; border-left:0; }

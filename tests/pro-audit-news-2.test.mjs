@@ -16,8 +16,8 @@ test("the home band, the home news list and the 速報 dot re-read a FREE answer
   assert.match(hook, /if \(!needsFullReread\(full, settled, served\.access, rereads\.current\)\) return;/);
   const pulse = read("app/research/research-pulse.tsx");
   assert.match(pulse, /const noteWireAccess = useFullReread\(\(\) => setWireKick\(value => value \+ 1\)\);/);
-  assert.match(pulse, /apply\(parseCompanyWire\(started\.data\)\.items, started\.access \?\? null\)/);
-  assert.match(pulse, /apply\(parseCompanyWire\(await response\.json\(\)\)\.items, servedAccess\(response\.headers\)\)/);
+  assert.match(pulse, /apply\(parseTopicWire\(started\.data\), started\.access \?\? null\)/);
+  assert.match(pulse, /apply\(parseTopicWire\(await response\.json\(\)\), servedAccess\(response\.headers\)\)/);
   assert.match(pulse, /if \(!kicked && performance\.now\(\) - round\.startedAt < WIRE_REPEAT_MS\) return;/);
   const list = read("app/research/news/general-news-panel.tsx");
   assert.match(list, /const noteAccess = useFullReread\(\(\) => wakeNews\.current\?\.\(\)\);/);
@@ -137,7 +137,7 @@ test("economic-indicator notices: a new device starts with all ten; stored setti
   const python = read("scripts/research/web_push.py");
   assert.match(python, /ECON_DEFAULT_ON = list\(ECON_KINDS\)/);
   assert.match(python, /INSERT INTO push_devices \(id,subscription,tickers,language,since,active,quiet_zone,econ_kinds\)/);
-  assert.match(python, /resolute_until,econ_kinds\)\n          VALUES\(\?,\?,\?,\?,\?,1,\?,\?,\?,\?,\?,\?\) ON CONFLICT\(id\) DO UPDATE SET tickers=excluded\.tickers,/);
+  assert.match(python, /resolute_until,econ_kinds\)\n          VALUES\(\?,\?,\?,\?,\?,1,\?,\?,\?,\?,\?\) ON CONFLICT\(id\) DO UPDATE SET tickers=excluded\.tickers,/);
   // Re-registering never rewrites the stored list.
   for (const update of python.match(/ON CONFLICT\(id\) DO UPDATE SET[^'"]*/g)) assert.doesNotMatch(update, /econ_kinds/);
 });

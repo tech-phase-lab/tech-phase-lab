@@ -2,11 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { ResultBrief, ResultFact } from "@/lib/research/market-results";
-import { earningsTable, type TableRow } from "@/lib/research/earnings-table";
 import type { EpsConsensus } from "@/lib/research/x-post-copy";
 import { parseAmount } from "@/lib/research/x-post-copy";
-import { withPriorOutlook } from "@/lib/research/earnings-guidance";
-import { usePriorRelease } from "./use-prior-release";
+import { cardCopy, cardLoading, earningsCard, monthlyCard, periodText, type CardRow, type Dot, type EarningsCard } from "@/lib/research/earnings-card";
+import { percentText, reactionDay, reactionLines, type ReactionQuote } from "@/lib/research/earnings-reaction";
+import { formatDisplay } from "@/lib/research/display-time";
 import calendarStyles from "./event-calendar.module.css";
 
 /** The EPS consensus (Twelve Data) for this report, matched to the EPS basis it was reported on: the adjusted EPS first, then GAAP. */
@@ -33,41 +33,124 @@ function useConsensus(ticker: string, at: string, facts: ResultFact[]): { consen
   return found.for === signature ? found : { consensus: null, key: null };
 }
 
-const yoyTone = (row: TableRow) => row.yoy && /^[+]|黒字|positive|縮小|narrowed/.test(row.yoy.en + row.yoy.ja) ? "up" : row.yoy && /^[−-]|赤字転換|拡大|widened|negative/.test(row.yoy.ja + row.yoy.en) ? "down" : undefined;
+/** The move after the release, large at the top right (見本_決算カード.png): the extended session first (時間外 / プレマーケット), then the
+ * regular session's (翌日 / 当日 / its date). 「取得中」 until a move stamped after the release exists. */
+function ReleaseMove({ ticker, releasedAt, lang }: { ticker: string; releasedAt: string; lang: "ja" | "en" }) {
+  const ja = lang === "ja";
+  const [quote, setQuote] = useState<ReactionQuote | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/research/market/quotes?tickers=${encodeURIComponent(ticker)}`, { signal: controller.signal, cache: "no-store" })
+      .then(r => r.ok ? r.json() : null).then(body => setQuote(body?.quotes?.[ticker] ?? null)).catch(() => {});
+    return () => controller.abort();
+  }, [ticker]);
+  const lines = reactionLines(quote, releasedAt);
+  const regular = lines.find(line => line.label === "通常取引"), extended = lines.find(line => line !== regular);
+  const shown = extended ?? regular;
+  const name = !shown ? (ja ? "時間外" : "After hours") : shown === extended ? (ja ? extended.label : extended.labelEn)
+    : (() => { const day = reactionDay(shown.at, releasedAt); return day === "next" ? (ja ? "翌日" : "Next day") : day === "same" ? (ja ? "当日" : "Same day") : new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).format(new Date(shown.at)); })();
+  return <p className={calendarStyles.cardMove}>
+    <small>{name}</small>
+    {shown ? <b data-tone={shown.percent < 0 ? "down" : "up"}>{percentText(shown.percent).replace("-", "−")}</b> : <b>{ja ? "取得中" : "Pending"}</b>}
+  </p>;
+}
+
+/** Company names for the card's header (the watched companies; others show the ticker alone). */
+const NAMES: Record<string, string> = { MU: "マイクロン", SKHY: "SKハイニックス", SNDK: "サンディスク", NBIS: "ネビウス", NVDA: "エヌビディア", AMD: "AMD",
+  AVGO: "ブロードコム", ARM: "アーム", TSM: "TSMC", ASML: "ASML", MRVL: "マーベル", ANET: "アリスタ", CRDO: "クレド", CRWV: "コアウィーブ",
+  VRT: "バーティブ", GEV: "GEベルノバ", DELL: "デル", PLTR: "パランティア", MSFT: "マイクロソフト", AMZN: "アマゾン", GOOGL: "アルファベット", ORCL: "オラクル" };
+
+const DotMark = ({ dot }: { dot: Dot | null }) => dot ? <i className={calendarStyles.dot} data-dot={dot} aria-hidden="true" /> : null;
+const Name = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <th scope="row">{row.label[lang]}{row.basis && <small>{row.basis[lang]}</small>}</th>;
+const Yoy = ({ row }: { row: CardRow }) => <td className={calendarStyles.cardYoy} data-tone={row.yoyTone ?? undefined}>{row.yoy?.ja ?? ""}</td>;
+
+function Copy({ text, ready, lang }: { text: string; ready: boolean; lang: "ja" | "en" }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const ja = lang === "ja";
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setState("copied"); } catch { setState("failed"); } setTimeout(() => setState("idle"), 2500); };
+  // 売上と調整後EPSがそろうまで押せない (earnings-card-1202 §5)
+  return <button type="button" className={calendarStyles.cardCopy} disabled={!ready} onClick={copy} title={ready ? undefined : (ja ? "売上と調整後EPSがそろうとコピーできます" : "Available once revenue and adjusted EPS are in")}>
+    {state === "copied" ? (ja ? "コピーしました" : "Copied") : state === "failed" ? (ja ? "コピーできませんでした" : "Copy failed") : (ja ? "X用にコピー" : "Copy for X")}
+  </button>;
+}
 
 /**
- * 項目 / 実績 / 前年比, then 次の見通し (owner, Nov 28, mock 01). A forecast is written small under the actual, in parentheses, only on
- * the figure it belongs to: 「（会社予想 …）」 under revenue (the company's outlook for this quarter from its previous release) and
- * 「（市場予想 …）」 under the EPS whose basis the consensus matched; no verdict word. An outlook shows 「従来予想を上方修正」 (green) /
- * 「下方修正」 (red) / 「据え置き」 when the previous outlook for the same period is held. `xPost` receives what the copy needs.
+ * The opened earnings card (owner, Dec 2, earnings-card-1202, 見本_決算カード.png): verdict chips, 今期の実績 (adjusted first; 予想 only
+ * when an expectation exists), 事業別の売上, 次の四半期の見通し, その他の数字 (closed), the legend of the dots, 決算資料のポイント, then the
+ * source and 「X用にコピー」. The figures are the release's own (lib/research/earnings-card.ts); no source of an expectation is named.
  */
-export default function EarningsResultTable({ ticker, releasedAt, facts, brief = null, loaded = [], lang, xPost, children }: {
-  ticker: string; releasedAt: string; facts: ResultFact[]; brief?: ResultBrief | null; loaded?: ResultBrief[]; lang: "ja" | "en";
-  xPost?: (copy: { consensus: EpsConsensus | null; consensusKey: string | null; facts: ResultFact[] }) => ReactNode;
-  /** Shown between the table and the copy for X: the share price line. */
-  children?: ReactNode;
+export default function EarningsResultTable({ ticker, releasedAt, facts, brief = null, lang, canCopy = false, source }: {
+  ticker: string; releasedAt: string; facts: ResultFact[]; brief?: ResultBrief | null; lang: "ja" | "en";
+  /** The copy for X: the owner accounts only, as before (#980). */
+  canCopy?: boolean;
+  /** The release's own link (出典). */
+  source?: ReactNode;
 }) {
   const ja = lang === "ja";
   const { consensus, key } = useConsensus(ticker, releasedAt, facts);
-  const prior = usePriorRelease(brief, loaded);
-  const outlook = withPriorOutlook({ period: brief?.period ?? "", facts }, prior);
-  const table = earningsTable(outlook.facts, consensus, key, outlook.revenueGuidance);
-  if (!table.results.length && !table.guidance.length) return null;
-  return <>
-    <table className={calendarStyles.resultTable}>
+  const monthly = brief?.researchId.startsWith("ir-monthly-") ? monthlyCard(brief.period, facts) : null;
+  const card: EarningsCard = earningsCard(facts, brief?.points ?? [], consensus, key);
+  const [now] = useState(() => Date.now());
+  // TSMC's monthly revenue report: its own small card (this month, from last month, the year to date), no results checks
+  if (monthly) return <div className={calendarStyles.card}>
+    <div className={calendarStyles.cardHead}><div><b>{ticker}</b><small>{ja ? `${NAMES[ticker] ?? ticker} ${monthly.period.ja}の月次売上` : `${ticker} monthly revenue ${monthly.period.en}`}</small></div></div>
+    <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
-      <tbody>{table.results.map(row => <tr key={row.key}>
-        <th scope="row">{row.label[lang]}</th>
-        <td>{row.actual[lang]}{row.note && <small className={calendarStyles.resultNote}>{row.note[lang]}</small>}</td>
-        <td data-tone={yoyTone(row)}>{row.yoy?.[lang] ?? "—"}</td>
-      </tr>)}</tbody>
-      {!!table.guidance.length && <tbody className={calendarStyles.guidance}>
-        <tr><th scope="colgroup" colSpan={3}>{ja ? "次の見通し" : "Outlook"}</th></tr>
-        {table.guidance.map(row => <tr key={row.key}><th scope="row">{row.label[lang]}</th><td colSpan={2}>{row.actual[lang]}
-          {row.note && <small className={calendarStyles.revision} data-tone={row.tone ?? undefined}>{row.note[lang]}</small>}</td></tr>)}
-      </tbody>}
+      <tbody>{monthly.rows.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} /></tr>,
+        r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
     </table>
-    {children}
-    {xPost?.({ consensus, consensusKey: key, facts: outlook.facts })}
-  </>;
+    <div className={calendarStyles.cardFoot}>{source && <p className={calendarStyles.sourceLine}>{ja ? "出典：" : "Source: "}{source}</p>}</div>
+  </div>;
+  if (!card.results.length && !card.outlook.length) return null;
+  const period = periodText(brief?.period ?? "");
+  const at = formatDisplay(releasedAt, lang, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const withConsensus = card.mode === "consensus";
+  const head = <div className={calendarStyles.cardHead}>
+    <div><b>{ticker}</b><small>{[ja ? NAMES[ticker] : null, period[lang]].filter(Boolean).join(" ")}・{at}</small></div>
+    <ReleaseMove ticker={ticker} releasedAt={releasedAt} lang={lang} />
+  </div>;
+  const foot = <div className={calendarStyles.cardFoot}>
+    {source && <p className={calendarStyles.sourceLine}>{ja ? "出典：" : "Source: "}{source}</p>}
+    {canCopy && <Copy text={cardCopy(ticker, period, card)} ready={card.copyReady} lang={lang} />}
+  </div>;
+  // §7-4: three or more required figures missing in the first 30 minutes: wait for the rest instead of a thin table
+  if (cardLoading(card, brief?.publishedAt ?? releasedAt, now)) return <div className={calendarStyles.card}>{head}
+    <p role="status" className={calendarStyles.cardLoading}>{ja ? "決算資料を読み込んでいます" : "Reading the results release"}</p>{foot}</div>;
+  const legend = card.legend[lang].split("|");
+  return <div className={calendarStyles.card}>
+    {head}
+    {!!card.chips.length && <ul className={calendarStyles.chips}>{card.chips.map(c => <li key={c.label.ja}><DotMark dot={c.dot} />{c.label[lang]}</li>)}</ul>}
+    <h3 className={calendarStyles.cardSection}>{ja ? "今期の実績" : "This quarter"}</h3>
+    <table className={calendarStyles.cardTable}>
+      <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}<th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
+      <tbody>{card.results.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} /></tr>)}</tbody>
+    </table>
+    {!!card.segments.length && <>
+      <h3 className={calendarStyles.cardSection}>{ja ? "事業別の売上" : "Revenue by segment"}</h3>
+      <table className={calendarStyles.cardTable}>
+        <thead><tr><th scope="col">{ja ? "事業" : "Segment"}</th><th scope="col">{ja ? "売上" : "Revenue"}</th><th scope="col">{ja ? "構成比" : "Share"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
+        <tbody>{card.segments.map(r => <tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+          <td className={calendarStyles.cardEst}>{r.share ?? ""}</td><Yoy row={r} /></tr>)}</tbody>
+      </table>
+    </>}
+    {!!card.outlook.length && <>
+      <h3 className={calendarStyles.cardSection}>{ja ? "次の四半期の見通し" : "Outlook"}</h3>
+      <table className={calendarStyles.cardTable}>
+        <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "会社見通し" : "Company"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}</tr></thead>
+        <tbody>{card.outlook.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+          {withConsensus && <td className={calendarStyles.cardEst}>{r.consensus?.[lang] ?? "—"}</td>}</tr>)}</tbody>
+      </table>
+    </>}
+    {!!card.others.length && <details className={calendarStyles.others}>
+      <summary>{ja ? "その他の数字（GAAPの数字・現金など）" : "Other figures (GAAP, cash)"}</summary>
+      <table className={calendarStyles.cardTable}>
+        <tbody>{card.others.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} /></tr>,
+          r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
+      </table>
+    </details>}
+    <p className={calendarStyles.legend}><span><DotMark dot="up" />{legend[0]}</span><span><DotMark dot="even" />{legend[1]}</span><span><DotMark dot="down" />{legend[2]}</span></p>
+    {!!card.points.length && <div className={calendarStyles.points}><h3>{ja ? "決算資料のポイント" : "From the release"}</h3><p>{card.points.map(p => p[lang]).join(ja ? "" : " ")}</p></div>}
+    {foot}
+  </div>;
 }

@@ -275,7 +275,8 @@ def english_edition(row):
 
 MAX_FAILURES = 2  # the first request and one more, about ten minutes later (owner, Dec 1)
 # The version of the translation checks (weekly_translate.check); a 'checks' result from an earlier version is asked once more.
-CHECKS_VERSION = "2026-12-01"
+# 2026-12-01b: a plural such as ETFs keeps its term (issue 1's headline).
+CHECKS_VERSION = "2026-12-01b"
 
 
 def english_kept(row):
