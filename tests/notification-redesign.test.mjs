@@ -6,7 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("the notification screen follows the Nov 4 design: on/off list up top, details in one card at the bottom", () => {
   const view = read("../app/research/notification-page-view.tsx");
-  for (const text of ["目標株価の変更", "決算の速報", "監視株ニュース", "経済指標", "銘柄手帳のまとめ", "週刊PRO", "ひとりごと", "リゼルに聞く", "詳しい設定", "決算の対象", "経済指標の種類", "おやすみモード", "運営者だけ", "オンにする"])
+  for (const text of ["目標株価の変更", "決算の速報", "監視株ニュース", "経済指標", "週刊PRO", "ひとりごと", "リゼルに聞く", "詳しい設定", "決算の対象", "経済指標の種類", "おやすみモード", "運営者だけ", "オンにする"])
     assert.ok(view.includes(text), text);
   assert.ok(!view.includes("NEW"), "no NEW mark");
   assert.doesNotMatch(view, /t\("銘柄のニュース"/, "renamed to 監視株ニュース");

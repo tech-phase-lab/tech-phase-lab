@@ -4,22 +4,21 @@ import Link from "next/link";
 import type { Language } from "@/lib/research/data";
 import { sampleStockReturns } from "@/lib/research/theme-ranking";
 import { tileDirection, tilePercent, weekSummary, type WeekMover } from "@/lib/research/watchlist-week";
-import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
+import { useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { notebookWeek } from "./notebook-data";
 import styles from "./week-moves.module.css";
 
-type Data = { asOf: string | null; from?: string | null; full: boolean; up: number; down: number; flat: number; covered: number; missing: number; ranked?: WeekMover[] };
+type Data = { asOf: string | null; from?: string | null; up: number; down: number; flat: number; covered: number; missing: number; ranked?: WeekMover[] };
 type State = "loading" | "ready" | "not-connected" | "sign-in" | "error";
 
 /** 銘柄手帳, this week's price moves for every stock in the chosen list, as a row of tiles: they do not depend on any news existing.
+ * Every signed-in member, FREE or PRO, sees each stock's move (owner, Dec 2: the notebook is FREE); signed out, the line asks to sign in.
  * A price problem is told here, in this strip only. */
 export default function WeekMoves({ tickers, lang }: { tickers: string[]; lang: Language }) {
   const t = (a: string, b: string) => lang === "ja" ? a : b;
-  const plan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
   const ownerRole = useResearchOwner();
   const owner = ownerAccount || ownerRole;
-  const full = plan === "pro" || owner;
   const key = tickers.join(",");
   const [state, setState] = useState<State>("loading");
   const [data, setData] = useState<Data | null>(null);
@@ -41,10 +40,10 @@ export default function WeekMoves({ tickers, lang }: { tickers: string[]; lang: 
   const shown = useMemo<Data | null>(() => {
     if (!sample) return data;
     const summary = weekSummary(sampleStockReturns(tickers), tickers);
-    return { asOf: "SAMPLE", full: true, ...summary };
+    return { asOf: "SAMPLE", ...summary };
   }, [sample, data, tickers]);
 
-  const rows = shown?.full || (shown && full) ? shown.ranked : undefined;
+  const rows = shown?.ranked;
   const reach = Math.max(1, ...(rows ?? []).map(item => Math.abs(item.change)));
   const retry = () => { setState("loading"); setAttempt(value => value + 1); };
 
@@ -64,17 +63,14 @@ export default function WeekMoves({ tickers, lang }: { tickers: string[]; lang: 
         {owner && <button type="button" onClick={() => setSample(true)}>{t("見本で確認(運営者のみ)", "Sample (owner only)")}</button>}</p>
       : shown && <>
         {sample && <p role="status" className={styles.sample}><b>SAMPLE</b>{t("見た目の確認用の見本です。実際の株価ではありません。", "A preview with sample numbers, not real prices.")}</p>}
-        {/* Computers (owner pack pc-3pages-1129, section 3): PRO sees the three counts and, under them, each stock's move; the phone keeps the tiles. */}
+        {/* Computers (owner pack pc-3pages-1129, section 3): the three counts and, under them, each stock's move; the phone keeps the tiles. */}
         {rows && <>{counts(styles.deskOnly)}<ul className={styles.moveList}>{[...rows].sort((a, b) => b.change - a.change).map(item => <li key={item.ticker} data-dir={tileDirection(item.change)}>
           <Link href={`/research/stocks?q=${encodeURIComponent(item.ticker)}`}><b>{item.ticker}</b><strong>{tilePercent(item.change)}</strong></Link>
         </li>)}</ul></>}
         {rows ? <ul className={`${styles.tiles} ${styles.phoneOnly}`}>{[...rows].sort((a, b) => b.change - a.change).map(item => <li key={item.ticker} data-dir={tileDirection(item.change)} style={{ "--reach": `${Math.max(8, Math.abs(item.change) / reach * 100)}%` } as CSSProperties}>
           <Link href={`/research/stocks?q=${encodeURIComponent(item.ticker)}`}><b>{item.ticker}</b><strong>{tilePercent(item.change)}</strong><i aria-hidden="true"><u /></i></Link>
         </li>)}</ul>
-        : <>
-          {counts()}
-          <p className={styles.lock}><b>FREE</b>{t("上昇・下落の数のみ表示しています。", "Counts only.")} <Link href="/research#tech-phase-pro">{t("PRO版は、どの銘柄が何％動いたかまで見られます。", "PRO shows which stocks moved, and by how much.")}</Link></p>
-        </>}
+        : counts()}
         {shown.missing > 0 && <p className={styles.fine}>{t(`株価が取れなかった銘柄が${shown.missing}件あります。`, `${shown.missing} stock(s) had no price data.`)}</p>}
       </>}
   </section>;

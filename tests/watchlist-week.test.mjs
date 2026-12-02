@@ -20,12 +20,12 @@ test("the ticker query is validated, unique, sorted and capped", () => {
   assert.equal(signedPercent(5), "+5.00%");
 });
 
-test("FREE gets counts only: the route never sends the ranking unless PRO (source check)", async () => {
+test("every signed-in member gets the ranking, FREE too (owner, Dec 2); signed out is asked to sign in (source check; tests/notebook-free-1202.test.mjs calls the route)", async () => {
   const { readFileSync } = await import("node:fs");
   const route = readFileSync(new URL("../app/api/research/notebook-week/route.ts", import.meta.url), "utf8");
-  assert.match(route, /\.\.\.\(full \? \{ ranked \} : \{\}\)/);
+  assert.match(route, /Response\.json\(\{ ok: true, from, asOf, \.\.\.summary \}/);
   assert.match(route, /status: 401/);
-  assert.match(route, /const full = proPageAllowed\(member\)/);
+  assert.doesNotMatch(route, /proPageAllowed/);
 });
 
 // Production, Nov 29 (Thanksgiving week): the page said 11/23 – 11/27, but the move was measured five trading days back, from the

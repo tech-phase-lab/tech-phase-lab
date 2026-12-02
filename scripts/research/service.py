@@ -1683,7 +1683,6 @@ class AutomaticMonitor:
                         pass
                 with web_push.connect(self.db_path) as db:
                     result = web_push.deliver(db, items)
-                    web_push.deliver_weekly(db)
                     web_push.deliver_notes(db, notes)
                     web_push.deliver_weekly_drafts(db, weekly_drafts)
                     web_push.deliver_weekly_issues(db, weekly_issue_list)
