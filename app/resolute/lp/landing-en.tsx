@@ -97,7 +97,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
     <div className={s.group}>
      <p className={s.groupNo}>02 <b>Carry</b></p>
      <div className={s.wallRow}>
-      <div className={s.lock} aria-hidden="true"><p className={s.lockDate}>Thu, Jan 15</p><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><dl><dt>Decline I can tolerate</dt><dd>−30%</dd><dt>Max per stock</dt><dd>10%</dd></dl><p className={s.lockRule}>No action until −10%</p></div>
+      <div className={s.lock} aria-hidden="true"><div className={s.lockScreen}><p className={s.lockDate}>Thu, Jan 15</p><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><div className={s.lockWidget}><dl><dt>Decline I can tolerate</dt><dd>−30%</dd><dt>Max per stock</dt><dd>10%</dd></dl><p className={s.lockRule}>No action until −10%</p></div></div></div>
       <div className={s.wallNote}><p>Every time you wake your phone, your rules are right there.</p><small>3 styles. Customize the size and colors.<br />Use your own photo too</small></div>
      </div>
      <div className={s.featureGrid}>
@@ -185,7 +185,6 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
    {/* 8 Footer */}
    <footer className={s.foot}>
     <nav className={s.footWide}><Link href="/commerce?lang=en">Legal Notice</Link><Link href="/terms?lang=en">Terms of Service</Link><Link href="/privacy?lang=en">Privacy Policy</Link></nav>
-    <p>Screens shown are for illustrative purposes only.</p>
     <Disclaimer en />
    </footer>
   </main>

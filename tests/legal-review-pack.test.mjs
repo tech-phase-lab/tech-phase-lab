@@ -84,8 +84,10 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 24 (one tick, one press): no final button after PayPal any more — coming back completes the payment with the
   // consent ticked on the buy button. Where this screen still sends a buyer on (creating an order, or an order not yet
-  // approved), the auto-renewal and refund lines sit above the consent line, which sits right above the button.
-  assert.match(live, /<CheckoutLines lines=\{resoluteBuyLines\(en\)\} \/>\n    <ConsentCheck en=\{en\} consent=\{consent\} \/>\n    <a className=\{styles\.button\} href=\{approval\}/);
+  // approved), the consent line sits right above the button. Owner, Dec 2: no auto-renewal or refund line on this screen (they are
+  // in the terms the buyer agrees to with the tick).
+  assert.match(live, /<ConsentCheck en=\{en\} consent=\{consent\} \/>\n    <a className=\{styles\.button\} href=\{approval\}/);
+  assert.ok(!live.includes("resoluteBuyLines") && !live.includes("CheckoutLines"));
   assert.ok(!live.includes("<AgreeButton"));
   assert.ok(!live.includes("支払いを確定する") && !live.includes("Complete payment"));
   // The other buttons keep their words; the footer links the full terms and the commerce notice.
@@ -112,7 +114,8 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(lpEn.includes(`<details><summary>How can I pay?</summary><p>${PE}.</p></details>`));
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
-  assert.ok(live.includes(`[en?"Payment":"お支払い",en?"${PE}":"${PM}"]`));
+  // Owner, Dec 2: 「PayPal」 on the first line, the card / bank words smaller under it (no break mid-phrase at 390px).
+  assert.ok(live.includes(`<dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd>`));
   assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
   assert.ok(termsJa.includes(`3. 支払方法は、${PM}です。`) && termsJa.includes(`PROプランの料金は、${PM}で支払います。`));
   assert.ok(termsEn.includes(`3. You can pay with ${PE}.`));

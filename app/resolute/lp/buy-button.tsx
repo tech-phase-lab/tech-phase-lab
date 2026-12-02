@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder } from "@/lib/resolute/live-checkout";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
-import { resoluteBuyLines } from "../../legal/agree-button";
 import { OWNED_COPY } from "@/lib/resolute/purchase-state";
 import { usePurchaseState } from "../checkout/owned";
 
@@ -15,9 +14,9 @@ const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAli
  * The amount is decided by the server when the order is created. If it is not the price this page showed (the page was
  * opened before the 2027-03-01 switch), the checkout page shows the order's amount first. Anything else (sales closed, an
  * error) opens the checkout page, which explains it; the link itself also leads there without JavaScript.
- * Right above the consent line (lawyer review, Nov 24), always shown: the automatic-renewal line (how and by when to stop;
- * it applies to orders made while signed in) and the refund line. The tick time goes with the order and is the consent
- * used when the payment is completed.
+ * The purchase block shows only the price, the consent tick and this button (owner, Dec 2): no auto-renewal or refund line
+ * here. Those terms stay in the FAQ, the terms, the 特商法 page and the checkout screen. The tick time goes with the order and
+ * is the consent used when the payment is completed.
  */
 export default function BuyButton({ language, shownValue, className, children, note, navigate = url => window.location.assign(url) }: {
  language: "ja" | "en"; shownValue: string; className: string; children: ReactNode; navigate?: (url: string) => void;
@@ -74,7 +73,6 @@ export default function BuyButton({ language, shownValue, className, children, n
   </div>;
  }
  return <>
-  <div data-buy-lines="">{resoluteBuyLines(en).map(line => <p key={line} style={lineStyle}>{line}</p>)}</div>
   <ConsentCheck en={en} consent={consent} />
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="paypal"
    onClick={event => { event.preventDefault(); void buy(); }}>{children}</a>

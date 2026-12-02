@@ -297,8 +297,8 @@ test('screens: exactly one checkout line behind the server flag, the account tog
   // Lawyer review (Nov 24): the line also says how to stop and by when.
   assert.ok(agree.includes('ja: "1年後から自動で更新されます。更新日の前日までアカウント画面から止められます"'));
   assert.ok(agree.includes('en: "Renews automatically after one year. You can stop it on your account page until the day before the renewal date."'));
-  // One tick, one press (owner, Nov 24): the purchase screens show the LP's auto-renewal line above the consent line.
-  assert.match(live, /<CheckoutLines lines=\{resoluteBuyLines\(en\)\} \/>\n    <ConsentCheck en=\{en\} consent=\{consent\} \/>/);
+  // Owner, Dec 2: the LP and the checkout screen no longer show the auto-renewal line (the terms say it; the tick agrees to them).
+  assert.doesNotMatch(live, /resoluteBuyLines|CheckoutLines|自動で更新|renews automatically/);
   const { resoluteCheckoutLines, RESOLUTE_CHECKOUT_LINES } = legalModule('../../legal/agree-button');
   assert.deepEqual(resoluteCheckoutLines(false, false), RESOLUTE_CHECKOUT_LINES.ja);
   assert.deepEqual(resoluteCheckoutLines(false, true), ['1年後から自動で更新されます。更新日の前日までアカウント画面から止められます', RESOLUTE_CHECKOUT_LINES.ja[1]]);

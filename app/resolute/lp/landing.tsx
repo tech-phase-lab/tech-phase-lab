@@ -98,7 +98,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <div className={s.group}>
      <p className={s.groupNo}>02 <b>持ち歩く</b></p>
      <div className={s.wallRow}>
-      <div className={s.lock} aria-hidden="true"><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><dl><dt>許容できる下落</dt><dd>−30%</dd><dt>1銘柄の上限</dt><dd>資産の10%</dd></dl><p className={s.lockRule}>−10%までは何もしない</p></div>
+      <div className={s.lock} aria-hidden="true"><div className={s.lockScreen}><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><div className={s.lockWidget}><dl><dt>許容できる下落</dt><dd>−30%</dd><dt>1銘柄の上限</dt><dd>資産の10%</dd></dl><p className={s.lockRule}>−10%までは何もしない</p></div></div></div>
       <div className={s.wallNote}><p>ロック画面を開くたびに自分のルールが目に入ります。</p><small>タイプ3種 ・ 大きさ ・ 背景色<br />自分の写真も使えます</small></div>
      </div>
      <div className={s.featureGrid}>
@@ -187,7 +187,6 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
    {/* 8 フッター */}
    <footer className={s.foot}>
     <nav><Link href="/commerce">特定商取引法</Link><Link href="/terms">利用規約</Link><Link href="/privacy">プライバシーポリシー</Link></nav>
-    <p>画面はイメージです。</p>
     <Disclaimer />
    </footer>
   </main>
