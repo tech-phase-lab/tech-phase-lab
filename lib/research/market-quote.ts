@@ -7,6 +7,8 @@ type Row = Record<string, unknown>;
 const obj = (x: unknown): Row => x !== null && typeof x === "object" && !Array.isArray(x) ? x as Row : {};
 const n = twelveNumber;
 
+/** The largest pre-market / after-hours move from the close that is shown; anything beyond is treated as a bad print and left out. */
+export const EXTENDED_MAX_MOVE = 0.5;
 export type MarketQuote = {
   ticker: string; name: string; exchange: string; currency: string;
   price: number; change: number | null; percentChange: number | null; previousClose: number | null;
@@ -43,7 +45,10 @@ export function parseQuote(raw: unknown, ticker: string): MarketQuote | null {
   // not an after-hours price: it is dropped rather than labelled 「時間外」.
   const extIso = extPrice !== null && extPrice > 0 && extAt !== null && extAt > 0 ? new Date(extAt * 1000).toISOString() : null;
   const extSession = extIso === null ? null : extendedSessionAt(extIso);
-  const extended = extIso !== null && extSession !== null && extPrice !== null
+  // A pre-market / after-hours price more than half away from the close is a broken print, not a move (owner, Dec 2: APLX at 22.22 against a 1.95
+  // close, +1039%, was another ticker's price): it is dropped, so the row shows 「時間外 —」 rather than a false number.
+  const extSane = extPrice !== null && price > 0 && Math.abs(extPrice - price) / price <= EXTENDED_MAX_MOVE;
+  const extended = extIso !== null && extSession !== null && extPrice !== null && extSane
     ? { price: extPrice, change: n(q.extended_change), percentChange: n(q.extended_percent_change), asOf: extIso, session: extSession } : null;
   const positive = (x: unknown) => { const v = n(x); return v !== null && v > 0 ? v : null; };
   return {
@@ -159,7 +164,7 @@ export function toFavoriteQuote(q: MarketQuote, intraday: Bar[] = [], now = Date
   // after-hours print was three hours old while its bars ran to the minute). A newer pre-market / after-hours bar of the row's own chart is then
   // the session's price; it is the same series the chart draws, so the price and the chart's last point agree.
   const lastBar = intraday[intraday.length - 1], barIso = lastBar && isExtendedBar(lastBar) ? easternToIso(lastBar.at) : "";
-  if (barIso && q.price > 0 && lastBar.close > 0 && (!extended || Date.parse(barIso) > Date.parse(extended.asOf))) {
+  if (barIso && q.price > 0 && lastBar.close > 0 && Math.abs(lastBar.close - q.price) / q.price <= EXTENDED_MAX_MOVE && (!extended || Date.parse(barIso) > Date.parse(extended.asOf))) {
     const minutes = Number(lastBar.at.slice(11, 13)) * 60 + Number(lastBar.at.slice(14, 16));
     extended = { price: lastBar.close, change: lastBar.close - q.price, percentChange: (lastBar.close - q.price) / q.price * 100, asOf: barIso, session: minutes < 9 * 60 + 30 ? "pre" : "post" };
   }
