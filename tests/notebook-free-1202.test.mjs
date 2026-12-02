@@ -122,3 +122,30 @@ test("owner accounts (OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID) keep the wh
   // The owner-only sample button stays for the owner's accounts.
   assert.match(read("../app/research/notebook/week-moves.tsx"), /const owner = ownerAccount \|\| ownerRole;[\s\S]*\{owner && <button/);
 });
+
+// Owner, Dec 2: 銘柄手帳 is FREE, and FREE screens use no gold. Every colour in the notebook's styles and markup is checked: none may sit
+// in the gold / amber hue band (the site's #d9b56a, #b8975a and their rgba forms included).
+test("銘柄手帳 uses no gold anywhere (CSS and TSX)", async () => {
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("../app/research/notebook/", import.meta.url);
+  const gold = [];
+  for (const name of readdirSync(dir).filter(file => /\.(css|tsx|ts)$/.test(file))) {
+    const source = readFileSync(new URL(name, dir), "utf8");
+    assert.doesNotMatch(source, /\bgold\b|goldenrod/i, name);
+    for (const match of source.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b|rgba?\((\d+),\s*(\d+),\s*(\d+)/gi)) {
+      let r, g, b;
+      if (match[1]) { const hex = match[1].length === 3 ? [...match[1]].map(c => c + c).join("") : match[1]; [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)); }
+      else [r, g, b] = [match[2], match[3], match[4]].map(Number);
+      const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255, light = (max + min) / 2, delta = max - min;
+      if (!delta) continue;
+      const saturation = delta / (1 - Math.abs(2 * light - 1));
+      const hue = max === r / 255 ? 60 * (((g - b) / 255 / delta) % 6) : max === g / 255 ? 60 * ((b - r) / 255 / delta + 2) : 60 * ((r - g) / 255 / delta + 4);
+      const h = (hue + 360) % 360;
+      if (h >= 25 && h <= 60 && saturation > 0.25) gold.push(`${name}: ${match[0]}`);
+    }
+  }
+  assert.deepEqual(gold, []);
+  const css = read("../app/research/notebook/screen.module.css");
+  assert.match(css, /\.ribbon \{[^}]*background:#5de0b0;/, "the ribbon is mint");
+  assert.match(css, /\.listButton \{[^}]*border-bottom:1px solid #5de0b0;/, "the list button's underline is mint");
+});
