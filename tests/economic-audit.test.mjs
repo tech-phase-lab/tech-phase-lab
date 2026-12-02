@@ -74,23 +74,24 @@ test("ISM's PMI has 前回 and bars from ISM's own releases (it is not on FRED)"
   assert.equal(ISM_HISTORY.find(point => point.period === "2026-10").value, 55.5);
 });
 
-test("次回: official dates through February 2027 for every indicator, claims every Thursday (DOL's only shift is Nov 25)", async () => {
+test("次回: official dates through March 2027 for every indicator, claims every Thursday (DOL's only shift is Nov 25)", async () => {
   const days = claimsReleases.map(item => item.at.slice(0, 10));
   assert.equal(days[0], "2026-12-03");
-  assert.equal(days.at(-1), "2027-02-25");
+  assert.equal(days.at(-1), "2027-03-25");
   assert.ok(days.includes("2026-12-24") && days.includes("2026-12-31"), "the Christmas and New Year holidays fall on Fridays");
-  assert.ok(claimsReleases.every(item => new Date(item.at).getUTCDay() === 4 && item.at.endsWith("T08:30:00-05:00")));
+  assert.ok(claimsReleases.every(item => new Date(item.at).getUTCDay() === 4 && item.at.endsWith(item.at < "2027-03-14" ? "T08:30:00-05:00" : "T08:30:00-04:00")),
+    "8:30 EST, then EDT from March 14, 2027");
   const scheduled = key => [...calendarEvents.filter(e => e.kind === "economic").map(e => ({ id: e.id, at: e.startsAt })), ...indicatorReleases]
     .filter(item => item.id.startsWith(`${key}-`)).map(item => item.at.slice(0, 10)).filter(day => day > "2026-11-28").toSorted();
-  assert.deepEqual(scheduled("jobs"), ["2026-12-04", "2027-01-08", "2027-02-05"], "BLS 2026 and 2027 schedules");
-  assert.deepEqual(scheduled("cpi"), ["2026-12-10", "2027-01-13", "2027-02-11"]);
-  assert.deepEqual(scheduled("ppi"), ["2026-12-15", "2027-01-14", "2027-02-12"]);
-  assert.deepEqual(scheduled("pce"), ["2026-12-23", "2027-01-28", "2027-02-25"], "BEA schedules");
-  assert.deepEqual(scheduled("gdp"), ["2026-12-23", "2027-01-28", "2027-02-25"]);
-  assert.deepEqual(scheduled("retail"), ["2026-12-16", "2027-01-15", "2027-02-17"], "Census schedule");
-  assert.deepEqual(scheduled("adp"), ["2026-12-02", "2027-01-06", "2027-02-03"]);
-  assert.deepEqual(scheduled("ism"), ["2026-12-01", "2027-01-04", "2027-02-01"]);
-  assert.deepEqual(dateOnlyEvents.filter(e => e.id.startsWith("fomc-")).map(e => e.date), ["2026-12-09", "2027-01-27"], "the Fed's calendar");
+  assert.deepEqual(scheduled("jobs"), ["2026-12-04", "2027-01-08", "2027-02-05", "2027-03-05"], "BLS 2026 and 2027 schedules");
+  assert.deepEqual(scheduled("cpi"), ["2026-12-10", "2027-01-13", "2027-02-11", "2027-03-10"]);
+  assert.deepEqual(scheduled("ppi"), ["2026-12-15", "2027-01-14", "2027-02-12", "2027-03-12"]);
+  assert.deepEqual(scheduled("pce"), ["2026-12-23", "2027-01-28", "2027-02-25", "2027-03-31"], "BEA schedules");
+  assert.deepEqual(scheduled("gdp"), ["2026-12-23", "2027-01-28", "2027-02-25", "2027-03-31"]);
+  assert.deepEqual(scheduled("retail"), ["2026-12-16", "2027-01-15", "2027-02-17", "2027-03-16"], "Census schedule");
+  assert.deepEqual(scheduled("adp"), ["2026-12-02", "2027-01-06", "2027-02-03", "2027-03-03", "2027-03-31"], "ADP's own calendar");
+  assert.deepEqual(scheduled("ism"), ["2026-12-01", "2027-01-04", "2027-02-01", "2027-03-01"]);
+  assert.deepEqual(dateOnlyEvents.filter(e => e.id.startsWith("fomc-")).map(e => e.date), ["2026-12-09", "2027-01-27", "2027-03-17"], "the Fed's calendar");
   const retail = row("retail-2026-10", "2026-11-17T13:30:00+00:00", "前月比+0.2%（売上高 748.2十億ドル）", "+0.2% from the previous month ($748.2 billion)");
   assert.equal(releaseView(retail, [retail], [], indicatorReleases, now, "ja").next.at, "2026-12-16T08:30:00-05:00");
   const panel = await readFile(new URL("../app/research/calendar/economic-results-panel.tsx", import.meta.url), "utf8");

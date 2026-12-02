@@ -54,26 +54,32 @@ const blsReleases = [
   ["jobs", "2027-02-05T08:30:00-05:00"],
   ["cpi", "2027-02-11T08:30:00-05:00"],
   ["ppi", "2027-02-12T08:30:00-05:00"],
+  // BLS 2027 schedule (blsUrl2027), checked 2026-12-02: March releases (all before daylight time begins on March 14)
+  ["jobs", "2027-03-05T08:30:00-05:00"],
+  ["cpi", "2027-03-10T08:30:00-05:00"],
+  ["ppi", "2027-03-12T08:30:00-05:00"],
 ];
 /** Weekly jobless claims (U.S. Department of Labor), every Thursday at 8:30 a.m. ET, for the opened result's 「次回」 line (owner, Nov 28:
  * claims had no next date). DOL's schedule (oui.doleta.gov/unemploy/claims_arch.asp, read 2026-11-28) lists the only releases on a day
  * other than Thursday: Wednesday, November 25, 2026, then Wednesday, November 10 and November 24, 2027. So every Thursday from
- * December 3, 2026 through February 25, 2027 is a release day (December 24 and 31 included: the holidays fall on the Fridays).
- * All before daylight time begins (March 14, 2027), so 8:30 EST. These are not calendar rows. */
-export const claimsReleases: { id: string; at: string }[] = Array.from({ length: 13 }, (_, week) => new Date(Date.UTC(2026, 11, 3 + week * 7)).toISOString().slice(0, 10))
-  .map(day => ({ id: `claims-release-${day}`, at: `${day}T08:30:00-05:00` }));
+ * December 3, 2026 through March 25, 2027 is a release day (December 24 and 31 included: the holidays fall on the Fridays; read again
+ * 2026-12-02). 8:30 EST until daylight time begins on March 14, 2027, then 8:30 EDT (March 18 and 25). These are not calendar rows. */
+export const claimsReleases: { id: string; at: string }[] = Array.from({ length: 17 }, (_, week) => new Date(Date.UTC(2026, 11, 3 + week * 7)).toISOString().slice(0, 10))
+  .map(day => ({ id: `claims-release-${day}`, at: `${day}T08:30:00${day >= "2027-03-14" ? "-04:00" : "-05:00"}` }));
 
 /** The next release dates of the indicators that have no calendar row, for the opened result's 「次回」 line. Not calendar rows.
  * - Retail sales: the Census Bureau's release schedule (census.gov/retail/release_schedule.html, read 2026-11-28), 8:30 a.m. ET.
  * - GDP: BEA's release schedules for 2026 and 2027 (bea.gov/news/schedule/full and /news/schedule/next-year, read 2026-11-28):
- *   Q3 third estimate Dec 23, Q4 advance Jan 28, Q4 second Feb 25, each at 8:30 a.m. ET.
+ *   Q3 third estimate Dec 23, Q4 advance Jan 28, Q4 second Feb 25, Q4 third Mar 31 (read again 2026-12-02), each at 8:30 a.m. ET.
+ *   Retail sales read again 2026-12-02: Dec 16, Jan 15, Feb 17 and Mar 16 (February's data; after daylight time begins, so EDT).
  * - ISM manufacturing PMI: 10:00 a.m. ET on the first business day of the month. December 1, 2026 is stated in ISM's October report
  *   (PR Newswire, Nov 2); January 4 (Jan 1 is a holiday, Jan 2-3 a weekend) and February 1, 2027 follow that rule, as ISM's own
- *   calendar page could not be read (it answers a captcha). */
+ *   calendar page could not be read (it answers a captcha). March 1, 2027 (a Monday) follows the same rule. */
 export const indicatorReleases: { id: string; at: string }[] = [
   ["retail", "2026-12-16T08:30:00-05:00"], ["retail", "2027-01-15T08:30:00-05:00"], ["retail", "2027-02-17T08:30:00-05:00"],
   ["gdp", "2026-12-23T08:30:00-05:00"], ["gdp", "2027-01-28T08:30:00-05:00"], ["gdp", "2027-02-25T08:30:00-05:00"],
-  ["ism", "2026-12-01T10:00:00-05:00"], ["ism", "2027-01-04T10:00:00-05:00"], ["ism", "2027-02-01T10:00:00-05:00"],
+  ["retail", "2027-03-16T08:30:00-04:00"], ["gdp", "2027-03-31T08:30:00-04:00"],
+  ["ism", "2026-12-01T10:00:00-05:00"], ["ism", "2027-01-04T10:00:00-05:00"], ["ism", "2027-02-01T10:00:00-05:00"], ["ism", "2027-03-01T10:00:00-05:00"],
 ].map(([key, at]) => ({ id: `${key}-release-${at.slice(0, 10)}`, at }));
 
 export const calendarEvents: CalendarEvent[] = [
@@ -87,13 +93,15 @@ export const calendarEvents: CalendarEvent[] = [
   ...blsReleases.map(([type, startsAt]) => ({ id: `${type}-${startsAt.slice(0, 10)}`, kind: "economic" as const, title: labels[type], startsAt, sourceTimezone: "America/New_York", sourceName: "BLS", sourceUrl: startsAt.startsWith("2027") ? blsUrl2027 : blsUrl })),
   // ADP National Employment Report (owner, Nov 4: it was missing from the indicator calendar). It comes on the Wednesday two days before the BLS jobs
   // report, at 8:15 a.m. ET (Aug 5, Sep 2 and Sep 30 were confirmed on ADP's release pages). Nov 4 and Dec 2 are stated in ADP's own
-  // September and October releases ("will be released on ..."); Jan 6 and Feb 3, 2027 follow the same rhythm from BLS's 2027 dates
-  // (Jan 8, Feb 5), as ADP's calendar page is drawn by script and could not be read (2026-11-28).
-  ...[["10", "2026-11-04T08:15:00-05:00"], ["11", "2026-12-02T08:15:00-05:00"], ["12", "2027-01-06T08:15:00-05:00"], ["1", "2027-02-03T08:15:00-05:00"]].map(([month, startsAt]) => ({
+  // September and October releases ("will be released on ..."). Jan 6, Feb 3, Mar 3 and Mar 31, 2027 are ADP's own calendar (the data its
+  // report page draws, adpemploymentreport.com/ner_production.json "futureReports", read 2026-12-02); Jan 6 is also stated in the November release.
+  // Every release here needs an ADP watch in scripts/research/event_watches.json (Dec 2: November's had none and never appeared).
+  ...[["10", "2026-11-04T08:15:00-05:00"], ["11", "2026-12-02T08:15:00-05:00"], ["12", "2027-01-06T08:15:00-05:00"], ["1", "2027-02-03T08:15:00-05:00"],
+    ["2", "2027-03-03T08:15:00-05:00"], ["3", "2027-03-31T08:15:00-04:00"]].map(([month, startsAt]) => ({
     id: `adp-${startsAt.slice(0, 10)}`, kind: "economic" as const,
     title: { ja: `ADP雇用統計（${month}月）`, en: `ADP employment report (${monthsEn[Number(month) - 1]})` },
     startsAt, sourceTimezone: "America/New_York", sourceName: "ADP", sourceUrl: "https://mediacenter.adp.com/",
-    note: { ja: "民間企業の雇用者数の変化です。BLSの雇用統計（金曜）の2日前、米東部時間8:15に発表されます。発表日は例年の並びに合わせています。", en: "Change in private-sector employment. It comes two days before the BLS jobs report, at 8:15 a.m. ET; the date follows ADP's usual rhythm." },
+    note: { ja: "民間企業の雇用者数の変化です。BLSの雇用統計（金曜）の2日前、米東部時間8:15に発表されます。発表日はADPの公表している予定です。", en: "Change in private-sector employment. It comes two days before the BLS jobs report, at 8:15 a.m. ET, on the date ADP has published." },
   })),
   ...[
     ["2026-08", "2026-09-30T08:30:00-04:00"],
@@ -103,6 +111,8 @@ export const calendarEvents: CalendarEvent[] = [
     // BEA's 2027 schedule (bea.gov/news/schedule/next-year, read 2026-11-28)
     ["2026-12", "2027-01-28T08:30:00-05:00"],
     ["2027-01", "2027-02-25T08:30:00-05:00"],
+    // BEA's 2027 schedule, read 2026-12-02 (after daylight time begins)
+    ["2027-02", "2027-03-31T08:30:00-04:00"],
   ].map(([period, startsAt]) => ({
     id: `pce-${period}`, kind: "economic" as const,
     title: { ja: `米国PCE物価指数（${Number(period.slice(5))}月）`, en: `U.S. PCE price index (${monthsEn[Number(period.slice(5)) - 1]})` },
@@ -460,8 +470,9 @@ export const dateOnlyEvents: DateOnlyCalendarEvent[] = [
     note: { ja: "連邦議会（下院の全議席と上院の一部）などの選挙日です。投票の締め切りと開票の時刻は州ごとに異なるため、日付のみ掲載しています。結果は日本時間の翌日以降に出そろいます。", en: "Election day for Congress (all House seats and part of the Senate) and other offices. Poll-closing and counting times differ by state, so only the date is shown." },
   },
   // Final days from the Fed's calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm, last updated Nov 18, read 2026-11-28):
-  // December 8-9, 2026, then January 26-27, 2027 (2027 has seven meetings).
-  ...["2026-12-09", "2027-01-27"].map((date): DateOnlyCalendarEvent => ({
+  // December 8-9, 2026, then January 26-27 and March 16-17, 2027 (2027 has seven meetings; read again 2026-12-02).
+  // These dates must match fomcMeetings in scripts/research/indicator_sources.json, which the statement reader follows.
+  ...["2026-12-09", "2027-01-27", "2027-03-17"].map((date): DateOnlyCalendarEvent => ({
     id: `fomc-${date}`, kind: "economic", date, sourceTimezone: "America/New_York",
     title: { ja: "FOMC会合 最終日", en: "FOMC meeting final day" }, sourceName: "Federal Reserve",
     sourceUrl: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", checkedOn: calendarReviewedOn,
@@ -497,6 +508,15 @@ export const economicResults = [{
     en: "Governor Cook and Cleveland Fed President Hammack dissented, preferring a quarter-point hike. The statement says inflation remains elevated. Chair Warsh said the number of meetings will be reduced from 2027. The rate, the vote and the dissents were checked against the Federal Reserve's statement (2026-11-28); the meeting change was said at the press conference." },
   sourceUrl: "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
   verifiedOn: "2026-11-28",
+}, {
+  // Checked on Dec 2 against ADP's own release on PR Newswire (+76,000; October revised from 86,000 to 67,000). The automatic reader had no
+  // watch for this release; it replaces this row (same id) once it reads the same figure.
+  id: "adp-2026-11", title: { ja: "ADP雇用統計（11月）", en: "ADP employment report (November)" },
+  sourceName: "ADP", releasedAt: "2026-12-02T08:15:00-05:00",
+  result: { ja: "民間の雇用者数 +76,000人", en: "Private-sector employment +76,000" },
+  detail: { ja: "ADPの発表（PR Newswire）で、11月の民間の雇用者数の変化は+76,000人でした。10月分は+86,000人から+67,000人に修正されました。", en: "ADP's release (PR Newswire) shows private-sector employment up 76,000 in November; October was revised from 86,000 to 67,000." },
+  sourceUrl: "https://www.prnewswire.com/news-releases/adp-national-employment-report-private-sector-employment-increased-by-76-000-jobs-in-november-302955374.html",
+  verifiedOn: "2026-12-02",
 }, {
   // Confirmed on the night of Nov 4 (ADP's own release on PR Newswire, CNBC and others all give +86,000). The automatic reader replaces this row (same id) when it has the same figure from the sources.
   id: "adp-2026-10", title: { ja: "ADP雇用統計（10月）", en: "ADP employment report (October)" },

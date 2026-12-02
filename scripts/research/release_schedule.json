@@ -853,6 +853,312 @@
       "phase": "release",
       "at": "2027-02-25T13:30:00.000Z",
       "titleJa": "米国PCE物価指数（1月）"
+    },
+    {
+      "id": "adp-2027-03-03",
+      "kind": "economic",
+      "indicator": "adp",
+      "phase": "release",
+      "at": "2027-03-03T13:15:00.000Z",
+      "titleJa": "ADP雇用統計（2月）"
+    },
+    {
+      "id": "jobs-2027-03-05",
+      "kind": "economic",
+      "indicator": "jobs",
+      "phase": "release",
+      "at": "2027-03-05T13:30:00.000Z",
+      "titleJa": "米国雇用統計"
+    },
+    {
+      "id": "cpi-2027-03-10",
+      "kind": "economic",
+      "indicator": "cpi",
+      "phase": "release",
+      "at": "2027-03-10T13:30:00.000Z",
+      "titleJa": "米国CPI（消費者物価指数）"
+    },
+    {
+      "id": "ppi-2027-03-12",
+      "kind": "economic",
+      "indicator": "ppi",
+      "phase": "release",
+      "at": "2027-03-12T13:30:00.000Z",
+      "titleJa": "米国PPI（生産者物価指数）"
+    },
+    {
+      "id": "adp-2027-03-31",
+      "kind": "economic",
+      "indicator": "adp",
+      "phase": "release",
+      "at": "2027-03-31T12:15:00.000Z",
+      "titleJa": "ADP雇用統計（3月）"
+    },
+    {
+      "id": "pce-2027-02",
+      "kind": "economic",
+      "indicator": "pce",
+      "phase": "release",
+      "at": "2027-03-31T12:30:00.000Z",
+      "titleJa": "米国PCE物価指数（2月）"
+    }
+  ],
+  "alertOnly": [
+    {
+      "id": "ism-release-2026-12-01",
+      "kind": "economic",
+      "indicator": "ism",
+      "phase": "release",
+      "at": "2026-12-01T15:00:00.000Z",
+      "titleJa": "ISM製造業景況指数"
+    },
+    {
+      "id": "claims-release-2026-12-03",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2026-12-03T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "fomc-2026-12-09-statement",
+      "kind": "economic",
+      "indicator": "fomc",
+      "phase": "release",
+      "at": "2026-12-09T19:00:00.000Z",
+      "titleJa": "FOMC 声明発表"
+    },
+    {
+      "id": "claims-release-2026-12-10",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2026-12-10T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "retail-release-2026-12-16",
+      "kind": "economic",
+      "indicator": "retail",
+      "phase": "release",
+      "at": "2026-12-16T13:30:00.000Z",
+      "titleJa": "米国小売売上高"
+    },
+    {
+      "id": "claims-release-2026-12-17",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2026-12-17T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "gdp-release-2026-12-23",
+      "kind": "economic",
+      "indicator": "gdp",
+      "phase": "release",
+      "at": "2026-12-23T13:30:00.000Z",
+      "titleJa": "米国GDP"
+    },
+    {
+      "id": "claims-release-2026-12-24",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2026-12-24T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2026-12-31",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2026-12-31T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "ism-release-2027-01-04",
+      "kind": "economic",
+      "indicator": "ism",
+      "phase": "release",
+      "at": "2027-01-04T15:00:00.000Z",
+      "titleJa": "ISM製造業景況指数"
+    },
+    {
+      "id": "claims-release-2027-01-07",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-01-07T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2027-01-14",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-01-14T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "retail-release-2027-01-15",
+      "kind": "economic",
+      "indicator": "retail",
+      "phase": "release",
+      "at": "2027-01-15T13:30:00.000Z",
+      "titleJa": "米国小売売上高"
+    },
+    {
+      "id": "claims-release-2027-01-21",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-01-21T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "fomc-2027-01-27-statement",
+      "kind": "economic",
+      "indicator": "fomc",
+      "phase": "release",
+      "at": "2027-01-27T19:00:00.000Z",
+      "titleJa": "FOMC 声明発表"
+    },
+    {
+      "id": "claims-release-2027-01-28",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-01-28T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "gdp-release-2027-01-28",
+      "kind": "economic",
+      "indicator": "gdp",
+      "phase": "release",
+      "at": "2027-01-28T13:30:00.000Z",
+      "titleJa": "米国GDP"
+    },
+    {
+      "id": "ism-release-2027-02-01",
+      "kind": "economic",
+      "indicator": "ism",
+      "phase": "release",
+      "at": "2027-02-01T15:00:00.000Z",
+      "titleJa": "ISM製造業景況指数"
+    },
+    {
+      "id": "claims-release-2027-02-04",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-02-04T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2027-02-11",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-02-11T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "retail-release-2027-02-17",
+      "kind": "economic",
+      "indicator": "retail",
+      "phase": "release",
+      "at": "2027-02-17T13:30:00.000Z",
+      "titleJa": "米国小売売上高"
+    },
+    {
+      "id": "claims-release-2027-02-18",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-02-18T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2027-02-25",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-02-25T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "gdp-release-2027-02-25",
+      "kind": "economic",
+      "indicator": "gdp",
+      "phase": "release",
+      "at": "2027-02-25T13:30:00.000Z",
+      "titleJa": "米国GDP"
+    },
+    {
+      "id": "ism-release-2027-03-01",
+      "kind": "economic",
+      "indicator": "ism",
+      "phase": "release",
+      "at": "2027-03-01T15:00:00.000Z",
+      "titleJa": "ISM製造業景況指数"
+    },
+    {
+      "id": "claims-release-2027-03-04",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-03-04T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2027-03-11",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-03-11T13:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "retail-release-2027-03-16",
+      "kind": "economic",
+      "indicator": "retail",
+      "phase": "release",
+      "at": "2027-03-16T12:30:00.000Z",
+      "titleJa": "米国小売売上高"
+    },
+    {
+      "id": "fomc-2027-03-17-statement",
+      "kind": "economic",
+      "indicator": "fomc",
+      "phase": "release",
+      "at": "2027-03-17T18:00:00.000Z",
+      "titleJa": "FOMC 声明発表"
+    },
+    {
+      "id": "claims-release-2027-03-18",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-03-18T12:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "claims-release-2027-03-25",
+      "kind": "economic",
+      "indicator": "claims",
+      "phase": "release",
+      "at": "2027-03-25T12:30:00.000Z",
+      "titleJa": "米国新規失業保険申請件数"
+    },
+    {
+      "id": "gdp-release-2027-03-31",
+      "kind": "economic",
+      "indicator": "gdp",
+      "phase": "release",
+      "at": "2027-03-31T12:30:00.000Z",
+      "titleJa": "米国GDP"
     }
   ]
 }

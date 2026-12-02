@@ -262,6 +262,72 @@ class FigureTests(Base):
         self.assertTrue(row["resultJa"].startswith("民間の雇用者数 +86,000人"))
         self.assertEqual(row["sources"][0]["publisher"], "ADP（公式発表）")
 
+    def test_every_scheduled_adp_release_has_a_watch_open_at_its_time(self):
+        # Dec 2, 2026: the November report (+76,000) never reached the calendar because only October's release had a watch.
+        schedule = json.loads((Path(__file__).resolve().parents[1] / "scripts/research/release_schedule.json").read_text(encoding="utf-8"))
+        releases = [ev.parse_time(row["at"]) for row in schedule["events"] if row.get("indicator") == "adp" and row.get("phase") == "release"]
+        self.assertGreaterEqual(len(releases), 2)
+        for moment in releases:
+            watches = [w for w in CONFIG["watches"] if w["id"].startswith("adp-") and ev.parse_time(w["from"]) <= moment < ev.parse_time(w["until"])]
+            self.assertEqual(len(watches), 1, moment)
+
+    def test_every_scheduled_economic_release_through_the_horizon_has_an_active_reader(self):
+        # Dec 2 (owner: launch is close; the ADP miss must not happen again): every indicator release the schedule ships, the calendar
+        # rows and the alert-only ones (claims, GDP, retail sales, ISM, FOMC), has a reader that is reading at the release time.
+        import indicator_results
+        import release_watch
+        root = Path(__file__).resolve().parents[1] / "scripts/research"
+        shipped = json.loads((root / "release_schedule.json").read_text(encoding="utf-8"))
+        signal_routes = {source["id"] for source in json.loads((root / "signal_sources.json").read_text(encoding="utf-8"))}
+        meetings = indicator_results.load_config()["fomcMeetings"]
+        releases = [row for row in [*shipped["events"], *shipped["alertOnly"]] if row["kind"] == "economic" and row["phase"] == "release"]
+        horizon = {}
+        for row in releases:
+            moment, indicator = ev.parse_time(row["at"]), row["indicator"]
+            horizon[indicator] = max(horizon.get(indicator, moment), moment)
+            with self.subTest(row["id"]):
+                if indicator in ("jobs", "cpi", "ppi"):  # BLS's release page, polled every minute and in a burst at the release
+                    self.assertIn(release_watch.OFFICIAL_ROUTES[indicator], signal_routes)
+                elif indicator == "pce":  # BEA's list of current releases
+                    self.assertIn("bea-pce", signal_routes)
+                elif indicator in ("adp", "ism"):  # a headline watch must be open at the release
+                    open_ = [w["id"] for w in CONFIG["watches"] if w["id"].startswith(indicator + "-")
+                             and ev.parse_time(w["from"]) <= moment < ev.parse_time(w["until"])]
+                    self.assertEqual(len(open_), 1, open_)
+                elif indicator == "fomc":  # the statement reader opens at 17:55 UTC on a meeting's final day
+                    day = moment.date().isoformat()
+                    self.assertIn(day, meetings)
+                    self.assertLessEqual(datetime.fromisoformat(f"{day}T17:55:00+00:00"), moment)
+                elif indicator == "claims":  # DOL's PDF is read from 8:29 a.m. ET on release days
+                    self.assertTrue(indicator_results.claims_window(moment) and indicator_results.claims_window(moment.replace(minute=59)))
+                else:  # GDP and retail sales: BEA's and the Census Bureau's pages are read on every pass
+                    self.assertIn(indicator, ("gdp", "retail"))
+                self.assertIn(indicator, (*release_watch.INDICATORS, *release_watch.RESULT_INDICATORS))
+        # The schedule reaches at least the end of March 2027 for every indicator (the owner's launch horizon).
+        march = datetime(2027, 3, 1, tzinfo=timezone.utc)
+        self.assertEqual(sorted(i for i, last in horizon.items() if last < march), [])
+        weekly = sorted(ev.parse_time(row["at"]) for row in releases if row["indicator"] == "claims")
+        self.assertTrue(all((b.date() - a.date()).days == 7 for a, b in zip(weekly, weekly[1:])), weekly)
+
+    def test_the_november_release_of_dec_2_publishes_plus_76000(self):
+        title = "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November"
+        urls = {feed["url"] for feed in CONFIG["feeds"] if feed["publisher"] == "Google News ADP 2"}
+        moment = datetime(2026, 12, 2, 13, 15, 30, tzinfo=timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+
+        def transport(url):
+            if url in urls:
+                return (f"<?xml version='1.0'?><rss><channel><item><title>{title} - PR Newswire</title><link>https://www.prnewswire.com/news-releases/"
+                        f"adp-national-employment-report-private-sector-employment-increased-by-76-000-jobs-in-november-302955374.html</link>"
+                        f"<pubDate>{moment}</pubDate><source url='https://x'>PR Newswire</source></item></channel></rss>").encode()
+            raise OSError("unreachable")
+        ev.run_once(self.path, datetime(2026, 12, 2, 14, 20, tzinfo=timezone.utc), CONFIG, transport)
+        row = self.view()[0][0]
+        self.assertEqual(row["id"], "adp-2026-11")
+        self.assertEqual(row["titleJa"], "ADP雇用統計（11月）")
+        self.assertTrue(row["resultJa"].startswith("民間の雇用者数 +76,000人"), row["resultJa"])
+        for headline in ["ADP: U.S. private employers added 76,000 jobs in November", "Private sector added 76,000 jobs in November, below expectations, ADP says"]:
+            self.assertEqual(ev.read_figure(headline, ADP["numeric"]), 76000, headline)
+
 
 class HttpTests(Base):
     def test_the_owner_lists_results_and_feeds_and_can_withdraw_through_the_editor_token(self):

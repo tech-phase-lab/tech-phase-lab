@@ -336,6 +336,8 @@ export const STATED_PREVIOUS: Record<string, { headline: number; value: number; 
   // Census, September 2026 (www2.census.gov/retail/releases/historical/marts/adv2609.pdf): July to August "revised from up 1.1 percent
   // ... to up 1.3 percent"
   "retail-2026-09": { headline: 0.8, value: 1.3, decimals: 1 },
+  // ADP, November 2026 release (PR Newswire, Dec 2): "The October total number of jobs added was revised from 86,000 to 67,000."
+  "adp-2026-11": { headline: 76_000, value: 67_000, decimals: 0 },
   // ADP, October 2026 release (PR Newswire, Nov 4): September "revised from 90,000 to 86,000"
   "adp-2026-10": { headline: 86_000, value: 86_000, decimals: 0 },
   // ADP, September 2026 release (PR Newswire, Sep 30): August "revised from 38,000 to 36,000"

@@ -1,4 +1,4 @@
-import { calendarEvents } from "./calendar.ts";
+import { calendarEvents, claimsReleases, dateOnlyEvents, indicatorReleases } from "./calendar.ts";
 
 export type ReleaseWatchEvent = {
   id: string; kind: "earnings" | "economic"; ticker?: string; indicator?: string;
@@ -36,4 +36,31 @@ export function releaseSchedule(): ReleaseWatchEvent[] {
           at: marketClose(event.startsAt), titleJa: `${event.title.ja.replace(/ 決算説明会.*$/, "")} 決算（米国市場終了後）`, approximate: true as const }]
       : [base];
   }).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
+const alertTitles: Record<string, string> = {
+  claims: "米国新規失業保険申請件数", gdp: "米国GDP", retail: "米国小売売上高", ism: "ISM製造業景況指数", fomc: "FOMC 声明発表",
+};
+/** 14:00 Eastern on `day` (the FOMC statement's usual time), as an instant. */
+function easternTwoPm(day: string): string {
+  for (const offset of ["-04:00", "-05:00"]) {
+    const candidate = new Date(`${day}T14:00:00${offset}`);
+    const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(candidate);
+    if (hour === "14") return candidate.toISOString();
+  }
+  throw new Error("fomc-time-unresolved");
+}
+
+/** Dec 2 (owner: ADP's November result never appeared and nobody was told): the indicators whose releases are not timed calendar rows
+ * (weekly claims, GDP, retail sales, ISM and the FOMC meetings, which the calendar shows by date only) are watched by the monitor for the
+ * 「⚠ 未掲載」 alert only. Kept apart from `events`, which the weekly issue reads as next week's agenda. */
+export function indicatorAlertSchedule(): ReleaseWatchEvent[] {
+  const timed = [...indicatorReleases, ...claimsReleases].map(({ id, at }) => {
+    const indicator = id.split("-")[0];
+    return { id, kind: "economic" as const, indicator, phase: "release" as const, at: new Date(at).toISOString(), titleJa: alertTitles[indicator] };
+  });
+  const fomc = dateOnlyEvents.filter(event => event.id.startsWith("fomc-")).map(event => ({
+    id: `${event.id}-statement`, kind: "economic" as const, indicator: "fomc", phase: "release" as const, at: easternTwoPm(event.date), titleJa: alertTitles.fomc,
+  }));
+  return [...timed, ...fomc].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 }

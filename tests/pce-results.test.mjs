@@ -213,6 +213,6 @@ test("the same report under two ids on one day collapses for every indicator; ot
   ]);
   assert.deepEqual(rows.filter(row => row.id.startsWith("retail")).map(row => row.id).sort(), ["retail-2026-10", "retail-2026-11"]);
   assert.ok(rows.some(row => row.id === "gdp-2026-q3-advance"));
-  const apart = mergeEconomicResults([], [], [event("adp-2026-12", "2026-12-02T13:15:00Z", "a"), event("adp-2027-01", "2027-01-06T13:15:00Z", "b")]);
+  const apart = mergeEconomicResults([], [], [event("adp-2026-12", "2027-01-06T13:15:00Z", "a"), event("adp-2027-01", "2027-02-03T13:15:00Z", "b")]);
   assert.equal(apart.filter(row => /^adp-202(6-12|7-01)$/.test(row.id)).length, 2);
 });
