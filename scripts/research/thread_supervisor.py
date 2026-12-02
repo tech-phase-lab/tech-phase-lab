@@ -8,6 +8,7 @@ configured, or stopped) is not restarted. status() and issues() put each thread 
 turns the monitor's health to "degraded" and the production check (production_watch.check_monitor_health) fails.
 """
 import json
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -22,6 +23,16 @@ FAILING_AFTER = 3
 
 def stamp(epoch):
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def thread_cpu_seconds(native_id, root="/proc/self/task"):
+    """CPU seconds (user + system) one thread has used, from Linux /proc; None elsewhere (Dec 2: which thread keeps the process busy)."""
+    try:
+        with open(f"{root}/{int(native_id)}/stat") as handle:
+            fields = handle.read().rsplit(")", 1)[1].split()
+        return round((int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK"), 1)
+    except (OSError, ValueError, IndexError, TypeError):
+        return None
 
 
 def backoff_seconds(failures):
@@ -90,6 +101,9 @@ class Supervisor:
         out = {}
         for name, entry, worker, started in items:
             entry["alive"] = worker.is_alive()
+            cpu = thread_cpu_seconds(worker.native_id) if entry["alive"] and worker.native_id is not None else None
+            if cpu is not None:
+                entry["cpuSeconds"] = cpu
             if entry["state"] == "running" and started is not None and now - started >= STABLE_RUN_SECONDS:
                 entry["consecutiveFailures"] = 0   # running well again since its last failure
             if entry["state"] in ("running", "restarting") and not entry["alive"] and worker.ident is not None:
@@ -120,5 +134,9 @@ class Supervisor:
             "failing": sorted(name for name, entry in status.items()
                               if entry["state"] in ("running", "restarting") and entry["consecutiveFailures"] >= FAILING_AFTER),
             "restartsSinceStart": sum(entry["restarts"] for entry in status.values()),
+            # Dec 2: the five threads that used the most CPU since they started (names and seconds only).
+            "busiest": [{"thread": name, "cpuSeconds": entry["cpuSeconds"]} for name, entry in
+                        sorted(((n, e) for n, e in status.items() if e.get("cpuSeconds") is not None),
+                               key=lambda item: -item[1]["cpuSeconds"])[:5]],
             "threads": status,
         }

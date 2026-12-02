@@ -7,3 +7,5 @@ header.head h1 { margin:0; font-size:26px; font-weight:700; line-height:1.25; le
 /* A control right of the title (マーケット's シェアボード button). */
 .titleRow { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .titleRow h1 { min-width:0; }
+/* A one-line note under the title (ハイテク速報's FREE line, owner pack free-note-1202): 2px under the title (the gap above), 14px before the content. */
+.withNote { margin-bottom:14px; }

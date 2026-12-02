@@ -49,6 +49,7 @@ import pipeline_status
 import preview_summaries
 import pulse_titles
 import translation_health
+import fair_lock
 import x_market_news
 import analyst_news
 import general_source_news
@@ -118,12 +119,24 @@ PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
 PUSH_BUSY_RETRY_SECONDS = (0.2, 0.6)
 WEB_PUSH_STALE_SECONDS = 30
+WEB_PUSH_SLOW_POLL_MS = 10_000
+WEB_PUSH_STALLED_SECONDS = 300
 # Nov 22: a deploy or restart can make one incident-watch pass fail (SQLITE_BUSY while the new process opens the database). The
 # owner's phone alert (and its "recovered" twin) fires only when the watch has kept failing this long; a shorter failure is shown in
 # /health's incidentWatch block (healthy=false, failingSince) but never recorded as an incident.
 INCIDENT_WATCH_ALERT_SECONDS = 600
 OWNERSHIP_CHILD_LIMIT_SECONDS = 6 * 3600  # a 13F quarter plus a first Form 4 pass; the next run resumes what is left
 DISCOVERY_METRICS_FLUSH_SECONDS = 5
+# Dec 2: how often the incident watch runs the module checks (headlines, official research, deep analysis, figures, translation rate,
+# model cost, home news). Their alerts wait minutes (3, 15, 60); the monitor's own health is still checked every 5 s.
+INCIDENT_MODULE_SYNC_SECONDS = 30
+# Dec 2: how long the background /live builds and /health reuse the intake lanes' diagnostics (public_state_detail); the monitor's own
+# health (discovery, bodies, incidents) is read on every build.
+STATE_DETAIL_MAX_AGE_SECONDS = 60
+# Dec 2: the public snapshot file is rewritten at most this often after a change, off the shared database lock (flush_snapshot).
+SNAPSHOT_WRITE_SECONDS = 30
+# Dec 2: /health and /readyz answer from a state built at most this long ago (one build shared by concurrent requests).
+HEALTH_STATE_MAX_AGE_SECONDS = 10
 DISCOVERY_METRICS_MAX_CHECKS = 1000
 PUBLICATION_FAILURE_LANES = frozenset({
     "headline-translation-unavailable", "market-translation-unavailable",
@@ -760,7 +773,10 @@ class AutomaticMonitor:
         self.body_probe_eligible_at = {}
         self.stop_event = threading.Event()
         self.backup_initial_complete = threading.Event()
-        self.db_lock = threading.Lock()
+        # Dec 2: granted in the order of asking, and a hold over 3 s is logged with its holder (fair_lock.py; the discovery worker
+        # waited tens of seconds per source check behind threads that take the lock again right after releasing it).
+        self.db_lock = fair_lock.FairLock("db")
+        self.snapshot_dirty = threading.Event()
         self.state_lock = threading.Lock()
         self.state = {
             "ready": False,
@@ -918,6 +934,7 @@ class AutomaticMonitor:
         self.news_refresh_thread = self.supervisor.thread("news-refresh", self.run_news_refresh)
         self.wire_refresh_thread = self.supervisor.thread("company-wire-refresh", self.run_company_wire_refresh)
         self.live_refresh_thread = self.supervisor.thread("live-refresh", self.run_live_refresh)
+        self.snapshot_thread = self.supervisor.thread("snapshot-writer", self.run_snapshot_writer)
         self.pulse_title_thread = self.supervisor.thread("pulse-titles", self.run_pulse_titles)
         self.official_research_thread = self.supervisor.thread("official-research", self.run_official_research)
         self.deep_analysis_thread = self.supervisor.thread("deep-analysis", self.run_deep_analysis)
@@ -1152,6 +1169,12 @@ class AutomaticMonitor:
                 issuer_result_flash.run_once(self.db_path)
             except Exception:
                 print("issuer-result-flash-unavailable", flush=True)
+            try:
+                # TSMC's monthly revenue report as its own card, apart from the quarterly results (earnings-card-1202, Dec 2).
+                import monthly_revenue
+                monthly_revenue.run_once(self.db_path)
+            except Exception:
+                print("monthly-revenue-unavailable", flush=True)
             try:
                 # Still no figures a minute after the release was detected (or no parser for the company): the core figures read from
                 # the SEC filing's results exhibit by the generic table reader, only when its own checks pass (owner, Nov 29).
@@ -1588,59 +1611,69 @@ class AutomaticMonitor:
             return
         while not self.stop_event.is_set():
             polled_at = utc_now()
+            started = time.monotonic()
+            lock_wait_ms = 0
             try:
                 items = self.public_price_targets()["items"]
-                try:
-                    # Earnings results are announced as soon as they are read (owner, Oct 15).
-                    with self.db_lock, monitor.connect(self.db_path) as results_db:
-                        items = [*items, *(item for item in market_results.public_feed(results_db) if item.get("kind") == "earnings")]
-                except Exception:
-                    print("web-push-results-unavailable", flush=True)
-                try:
-                    # Approved stock-news articles; the device's own news choices are applied inside deliver.
-                    with self.db_lock, stock_news.connect(self.db_path) as news_db:
-                        items = [*items, *({**item, "kind": "news"} for item in news_drafts.public_feed(news_db, limit=10)["items"])]
-                except Exception:
-                    print("web-push-news-unavailable", flush=True)
-                try:
-                    # A new "ひとりごと" is announced to the PR members who turned it on (owner, Nov 2).
-                    with self.db_lock, editorial_posts.connect(self.db_path) as notes_db:
-                        notes = [post for post in editorial_posts.queue(notes_db, 20, True, 0, None)["items"] if post.get("kind") == "notes"]
-                except Exception:
-                    notes = []
-                    print("web-push-notes-unavailable", flush=True)
-                try:
-                    with self.db_lock, weekly_issues.connect(self.db_path) as weekly_db:
-                        weekly_drafts = weekly_issues.recent_drafts(weekly_db)
-                except Exception:
-                    weekly_drafts = []
-                    print("web-push-weekly-unavailable", flush=True)
-                try:
-                    with self.db_lock, weekly_issues.connect(self.db_path) as weekly_db:
-                        weekly_issue_list = weekly_issues.recent_published(weekly_db)
-                except Exception:
-                    weekly_issue_list = []
-                    print("web-push-issues-unavailable", flush=True)
-                try:
-                    with self.db_lock, questions.connect(self.db_path) as question_db:
-                        answered = questions.recent_answers(question_db)
-                except Exception:
-                    answered = []
-                    print("web-push-answers-unavailable", flush=True)
-                try:
-                    # Economic releases whose result the site has already read (BLS, BEA, and the ADP reader).
-                    with self.db_lock, stock_news.connect(self.db_path) as indicator_db:
-                        updates = signals.public_official_updates(indicator_db, reference=datetime.now(timezone.utc), limit=500, read_only=True)
-                        try:
-                            route_errors = {row[0]: release_watch.persisted_error_code(row[1]) for row in indicator_db.execute(
-                                "SELECT id,error FROM signal_routes WHERE id='bls-ppi'")}
-                        except Exception:
-                            route_errors = {}
-                    with self.db_lock, event_results.connect(self.db_path) as events_db:
-                        economic = web_push.economic_items(updates, event_results.public_view(events_db), route_errors)
-                except Exception:
-                    economic = []
-                    print("web-push-economic-unavailable", flush=True)
+                # Dec 2: 98 「スマホ通知の確認の遅れ」 warnings (a poll started more than 30 s ago) in one night. Each poll took the shared
+                # database lock seven times, one read after another, and could wait behind the other workers each time (the live build
+                # waits up to 7 s for the same lock), so a poll could run past 30 s and a new member notice waited that long. The reads
+                # now share one wait, and a poll of 10 s or more logs where its time went (web-push-slow).
+                waiting = time.monotonic()
+                with self.db_lock:
+                    lock_wait_ms = round((time.monotonic() - waiting) * 1000)
+                    try:
+                        # Earnings results are announced as soon as they are read (owner, Oct 15).
+                        with monitor.connect(self.db_path) as results_db:
+                            items = [*items, *(item for item in market_results.public_feed(results_db) if item.get("kind") == "earnings")]
+                    except Exception:
+                        print("web-push-results-unavailable", flush=True)
+                    try:
+                        # Approved stock-news articles; the device's own news choices are applied inside deliver.
+                        with stock_news.connect(self.db_path) as news_db:
+                            items = [*items, *({**item, "kind": "news"} for item in news_drafts.public_feed(news_db, limit=10)["items"])]
+                    except Exception:
+                        print("web-push-news-unavailable", flush=True)
+                    try:
+                        # A new "ひとりごと" is announced to the PR members who turned it on (owner, Nov 2).
+                        with editorial_posts.connect(self.db_path) as notes_db:
+                            notes = [post for post in editorial_posts.queue(notes_db, 20, True, 0, None)["items"] if post.get("kind") == "notes"]
+                    except Exception:
+                        notes = []
+                        print("web-push-notes-unavailable", flush=True)
+                    try:
+                        with weekly_issues.connect(self.db_path) as weekly_db:
+                            weekly_drafts = weekly_issues.recent_drafts(weekly_db)
+                    except Exception:
+                        weekly_drafts = []
+                        print("web-push-weekly-unavailable", flush=True)
+                    try:
+                        with weekly_issues.connect(self.db_path) as weekly_db:
+                            weekly_issue_list = weekly_issues.recent_published(weekly_db)
+                    except Exception:
+                        weekly_issue_list = []
+                        print("web-push-issues-unavailable", flush=True)
+                    try:
+                        with questions.connect(self.db_path) as question_db:
+                            answered = questions.recent_answers(question_db)
+                    except Exception:
+                        answered = []
+                        print("web-push-answers-unavailable", flush=True)
+                    try:
+                        # Economic releases whose result the site has already read (BLS, BEA, and the ADP reader).
+                        with stock_news.connect(self.db_path) as indicator_db:
+                            updates = signals.public_official_updates(indicator_db, reference=datetime.now(timezone.utc), limit=500, read_only=True)
+                            try:
+                                route_errors = {row[0]: release_watch.persisted_error_code(row[1]) for row in indicator_db.execute(
+                                    "SELECT id,error FROM signal_routes WHERE id='bls-ppi'")}
+                            except Exception:
+                                route_errors = {}
+                        with event_results.connect(self.db_path) as events_db:
+                            economic = web_push.economic_items(updates, event_results.public_view(events_db), route_errors)
+                    except Exception:
+                        economic = []
+                        print("web-push-economic-unavailable", flush=True)
+                read_ms = round((time.monotonic() - started) * 1000)
                 if time.monotonic() - getattr(self, "_membership_probe_at", -1e9) >= 600:
                     # Which deployment answers the membership check (production or preview)? Read-only, every ten minutes.
                     self._membership_probe_at = time.monotonic()
@@ -1656,10 +1689,17 @@ class AutomaticMonitor:
                     web_push.deliver_weekly_issues(db, weekly_issue_list)
                     web_push.deliver_answers(db, answered)
                     web_push.deliver_economic(db, economic)
+                poll_ms = round((time.monotonic() - started) * 1000)
+                if poll_ms >= WEB_PUSH_SLOW_POLL_MS:
+                    # Where a slow poll spent its time: the wait for the lock, the reads, and the sending.
+                    print(json.dumps({"event": "web-push-slow", "pollMs": poll_ms, "lockWaitMs": lock_wait_ms, "readMs": read_ms}), flush=True)
                 with self.state_lock:
                     previous = self.state["webPush"]
                     self.state["webPush"] = {
                         **previous, **result, "enabled": True,
+                        "lastPollMs": poll_ms, "lastLockWaitMs": lock_wait_ms,
+                        "maxPollMsSinceStart": max(previous.get("maxPollMsSinceStart") or 0, poll_ms),
+                        "slowPollsSinceStart": (previous.get("slowPollsSinceStart") or 0) + int(poll_ms >= WEB_PUSH_SLOW_POLL_MS),
                         "polls": previous["polls"] + 1,
                         "recoveries": previous["recoveries"] + int(
                             previous["consecutiveFailures"] > 0),
@@ -1726,6 +1766,7 @@ class AutomaticMonitor:
         self.news_refresh_thread.start()
         self.wire_refresh_thread.start()
         self.live_refresh_thread.start()
+        self.snapshot_thread.start()
         self.pulse_title_thread.start()
         self.official_research_thread.start()
         self.deep_analysis_thread.start()
@@ -2420,8 +2461,9 @@ class AutomaticMonitor:
                 coverage["completionLatencyMs"] = self.priority_completion_latency_ms
         return coverage
 
-    def sync_health_incidents(self):
-        """Persist health transitions independently of traffic to the HTTP API."""
+    def sync_health_incidents(self, modules=True):
+        """Persist health transitions independently of traffic to the HTTP API. modules=False skips the publication, research,
+        figures, translation, cost and home-news checks (run_incident_watch runs them every INCIDENT_MODULE_SYNC_SECONDS)."""
         with self.state_lock:
             state = json.loads(json.dumps(self.state))
         with self.db_lock, monitor.connect(self.db_path) as db:
@@ -2498,6 +2540,13 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "push:worker")
+            # Dec 2: members' phone notices not going out for five minutes is pushed to the owner (the 30-second warning above is not).
+            push_state = state.get("webPush") or {}
+            if (state["ready"] and push_state.get("enabled") and (push_state.get("lastPollAgeSeconds") or 0) > WEB_PUSH_STALLED_SECONDS
+                    and "monitor-stale" not in issues):
+                monitor.record_operational_incident(db, "push:stalled", "web-push", "member-push", "critical", "web-push-stalled")
+            else:
+                monitor.resolve_operational_incident(db, "push:stalled")
             body_issue = next(
                 (issue for issue in issues if issue.startswith("body-fetch-")), None
             )
@@ -2508,6 +2557,11 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "body:worker")
+        if not modules:
+            return issues
+        # Dec 2: a separate hold, so the lock is released between the monitor's own checks and these (each reads up to 500 recent
+        # headlines or a day of calls); waiting threads go in between.
+        with self.db_lock, monitor.connect(self.db_path) as db:
             publication_issue = headline_translation.sync_incident(db)
             if publication_issue:
                 issues.append(publication_issue)
@@ -2534,12 +2588,12 @@ class AutomaticMonitor:
                 issues.extend(company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts))
         return issues
 
-    def check_incident_watch_once(self):
+    def check_incident_watch_once(self, modules=True):
         checked_at = utc_now()
         with self.state_lock:
             recovering = self.state["incidentWatch"]["healthy"] is False
         try:
-            self.sync_health_incidents()
+            self.sync_health_incidents(modules=modules)
         except Exception:
             with self.state_lock:
                 watch = self.state["incidentWatch"]
@@ -2567,8 +2621,15 @@ class AutomaticMonitor:
         return True
 
     def run_incident_watch(self):
+        # Dec 2: the monitor's own health (stale discovery, push, backup, threads) every incident_check_seconds (5 s); the module checks,
+        # whose alerts count in minutes, every INCIDENT_MODULE_SYNC_SECONDS. Every 5 s they held the shared database lock for most of
+        # each pass and, with the push worker, kept the discovery worker waiting (Dec 1 21:10 UTC, discovery-poll-stale).
+        modules_at = None
         while not self.stop_event.is_set():
-            self.check_incident_watch_once()
+            now = time.monotonic()
+            modules = modules_at is None or now - modules_at >= INCIDENT_MODULE_SYNC_SECONDS
+            if self.check_incident_watch_once(modules=modules) and modules:
+                modules_at = now
             self.stop_event.wait(self.incident_check_seconds)
 
     def process_incident_notification(self, transport=incident_delivery.send_webhook):
@@ -2626,8 +2687,33 @@ class AutomaticMonitor:
                 notification["lastSuccessAt"] = utc_now()
         return outcome
 
+    def log_operator_digest(self, now=None):
+        """Dec 2, second decision (owner, about the 07:40 push: 「だからなにこれ…いらんだろ」): no daily summary on the owner's phone.
+        Once a day at 07:40 JST the counts of what opened in the last 24 hours without a push go to one log line only (HQ's daily check
+        reads it, and /health carries the same counts as incidents.unpushed24Hours). Returns the counts, or None when not due."""
+        now = now or datetime.now(timezone.utc)
+        local = now.astimezone(timezone(timedelta(hours=9)))
+        if (local.hour, local.minute) < (incident_delivery.DIGEST_HOUR_JST, incident_delivery.DIGEST_MINUTE_JST):
+            return None
+        day = local.date().isoformat()
+        with self.db_lock, monitor.connect(self.db_path) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS operator_digest_days(day TEXT PRIMARY KEY, items INTEGER NOT NULL)")
+            if db.execute("SELECT 1 FROM operator_digest_days WHERE day=?", (day,)).fetchone():
+                return None
+            rows = monitor.unpushed_openings(db, (now - timedelta(days=1)).isoformat(timespec="milliseconds"))
+            with db:
+                db.execute("INSERT INTO operator_digest_days VALUES(?,?)", (day, len(rows)))
+        counts = incident_delivery.digest_counts(rows)
+        print(json.dumps({"event": "operator-digest", "day": day, "items": len(rows), "counts": counts}, ensure_ascii=False), flush=True)
+        return counts
+
     def run_notification_delivery(self):
         while not self.stop_event.is_set():
+            try:
+                self.log_operator_digest()
+            except Exception:
+                with self.state_lock:
+                    self.state["notification"]["lastError"] = "operator-digest-failed"
             try:
                 self.process_incident_notification()
             except Exception:
@@ -2683,7 +2769,65 @@ class AutomaticMonitor:
         self.next_priority_metrics_at = current + self.priority_metrics_interval
         return True
 
-    def public_state(self):
+    def read_only_connection(self):
+        db = sqlite3.connect(Path(self.db_path).resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def public_state_core(self, state, db):
+        """What the monitor's own health is judged from (derive_health) and what the dashboard counts: read on every build."""
+        state["generation"].update(monitor.generation_queue_stats(
+            db, self.generation_daily_limit, self.generation_token_limit
+        ))
+        state["bodyFetch"]["durable"] = monitor.body_fetch_batch_summary(
+            db, poll_overdue_after_seconds=max(360, self.body_interval * 2 + 60)
+        )
+        state["discoveryRuns"] = monitor.discovery_poll_summary(
+            db, poll_overdue_after_seconds=self.monitor_stale_seconds
+        )
+        state["discoveryOutage"] = monitor.discovery_outage_summary(db)
+        state["prioritySourceRuns"] = monitor.priority_source_run_summary(db)
+        state["bodyHostProbes"] = monitor.body_host_probe_summary(db)
+        state["incidents"] = monitor.operational_incident_summary(
+            db, delivery_enabled=self.notification_enabled
+        )
+        # Dec 2: what opened in the last 24 hours without a push, by kind (the owner's phone never gets this list).
+        state["incidents"]["unpushed24Hours"] = incident_delivery.digest_counts(monitor.unpushed_openings(
+            db, (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="milliseconds")))
+
+    def public_state_detail(self, db):
+        """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health."""
+        detail = {
+            "secEvidence": monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS),
+            "muEarningsMeasurement": mu_earnings_measurement.diagnostics(db),
+            "officialChannelProbe": self.channel_probe.diagnostics(),
+        }
+        intake = signals.operational_summary(db)
+        intake["xIntake"] = signals.x_operational_summary(db)
+        intake["xMarketNews"] = x_market_news.diagnostics(db)
+        detail["releaseWatch"] = release_watch.diagnostics(db, datetime.now(timezone.utc))
+        intake["analystNews"] = analyst_news.diagnostics(db)
+        intake["issuerFlash"] = issuer_result_flash.diagnostics(db)
+        intake["earningsAnnounce"] = earnings_announce.diagnostics(db)
+        detail["earningsPatrol"] = {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)}
+        intake["dart"] = dart_api.diagnostics()
+        intake["businessNews"] = general_source_news.diagnostics(db, datetime.now(timezone.utc))
+        intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ)
+        intake["resultPublication"] = market_results.diagnostics(db)
+        intake["officialResearch"] = official_research.diagnostics(db)
+        intake["issuerSyndication"] = issuer_syndication.diagnostics(db)
+        intake["issuerBusinessNews"] = issuer_business_news.diagnostics(db, datetime.now(timezone.utc))
+        detail["signalIntake"] = intake
+        try:
+            detail["companyWireTranslation"] = company_wire.translation_health(db, env=os.environ)
+        except Exception:
+            detail["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
+        return detail
+
+    def public_state(self, detail_max_age=0):
+        """detail_max_age (seconds): the background /live builds and /health reuse the lanes' diagnostics this long (Dec 2: after
+        #1097, db-lock-slow showed public_state holding the shared lock 5-15 s every 15 s, mostly for these diagnostics). The monitor's
+        own health is read on every build. A call without an argument reads everything now."""
         with self.state_lock:
             state = json.loads(json.dumps(self.state))
         state["fetchCache"] = monitor.fetch_cache_stats()
@@ -2691,49 +2835,32 @@ class AutomaticMonitor:
             state["offHours"] = self.pacing.status()
         state["secAccess"] = {**monitor.SEC_ACCESS.state(), "currentFeed": monitor.EDGAR_CURRENT.state()}
         with self.db_lock, monitor.connect(self.db_path) as db:
-            state["generation"].update(monitor.generation_queue_stats(
-                db, self.generation_daily_limit, self.generation_token_limit
-            ))
-            state["bodyFetch"]["durable"] = monitor.body_fetch_batch_summary(
-                db, poll_overdue_after_seconds=max(360, self.body_interval * 2 + 60)
-            )
-            state["discoveryRuns"] = monitor.discovery_poll_summary(
-                db, poll_overdue_after_seconds=self.monitor_stale_seconds
-            )
-            state["discoveryOutage"] = monitor.discovery_outage_summary(db)
-            state["prioritySourceRuns"] = monitor.priority_source_run_summary(db)
-            state["bodyHostProbes"] = monitor.body_host_probe_summary(db)
-            state["secEvidence"] = monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS)
-            state["muEarningsMeasurement"] = mu_earnings_measurement.diagnostics(db)
-            state["officialChannelProbe"] = self.channel_probe.diagnostics()
-            state["signalIntake"] = signals.operational_summary(db)
-            state["signalIntake"]["xIntake"] = signals.x_operational_summary(db)
-            if self.x_stream_requested:
-                with self.state_lock:
-                    state["signalIntake"]["xStream"] = dict(self.x_stream_status)
-            state["signalIntake"]["xMarketNews"] = x_market_news.diagnostics(db)
-            state["releaseWatch"] = release_watch.diagnostics(db, datetime.now(timezone.utc))
-            state["signalIntake"]["analystNews"] = analyst_news.diagnostics(db)
-            state["signalIntake"]["issuerFlash"] = issuer_result_flash.diagnostics(db)
-            state["signalIntake"]["earningsAnnounce"] = earnings_announce.diagnostics(db)
-            state["earningsPatrol"] = {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)}
-            state["signalIntake"]["dart"] = dart_api.diagnostics()
-            state["signalIntake"]["businessNews"] = general_source_news.diagnostics(db,datetime.now(timezone.utc))
-            state["signalIntake"]["headlineTranslation"] = (
-                headline_translation.diagnostics(db, env=os.environ)
-            )
-            state["signalIntake"]["resultPublication"] = market_results.diagnostics(db)
-            state["signalIntake"]["officialResearch"] = official_research.diagnostics(db)
-            state["signalIntake"]["issuerSyndication"] = issuer_syndication.diagnostics(db)
-            state["signalIntake"]["issuerBusinessNews"] = issuer_business_news.diagnostics(db,datetime.now(timezone.utc))
-            try:
-                state["companyWireTranslation"] = company_wire.translation_health(db, env=os.environ)
-            except Exception:
-                state["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
-            state["incidents"] = monitor.operational_incident_summary(
-                db, delivery_enabled=self.notification_enabled
-            )
+            self.public_state_core(state, db)
+        cached = getattr(self, "state_detail_cache", None)
+        if not (detail_max_age > 0 and cached and time.monotonic() - cached[0] <= detail_max_age):
+            # A hold of its own, after the one above: threads waiting for the lock go in between.
+            with self.db_lock, monitor.connect(self.db_path) as db:
+                cached = (time.monotonic(), self.public_state_detail(db))
+            self.state_detail_cache = cached
+        state.update(json.loads(json.dumps(cached[1])))
+        if self.x_stream_requested:
+            with self.state_lock:
+                state["signalIntake"]["xStream"] = dict(self.x_stream_status)
         self.derive_health(state)
+        return state
+
+    def health_state(self):
+        """/health and /readyz (Dec 2): a public_state built at most HEALTH_STATE_MAX_AGE_SECONDS ago, one build at a time for all
+        requests. Each /health read built it anew under the shared database lock (18 s each on Dec 1 21:20 UTC, while the discovery
+        worker waited for the same lock). A copy is returned, so callers may add to it."""
+        lock = self.__dict__.setdefault("health_lock", threading.Lock())
+        with lock:
+            cached = getattr(self, "health_cache", None)
+            if not (cached and time.monotonic() - cached[0] <= HEALTH_STATE_MAX_AGE_SECONDS):
+                cached = (time.monotonic(), self.public_state(detail_max_age=STATE_DETAIL_MAX_AGE_SECONDS))
+                self.health_cache = cached
+        state = json.loads(json.dumps(cached[1]))
+        state["lastCycleAgeSeconds"] = timestamp_age_seconds(state.get("lastCycleAt"))
         return state
 
     def public_snapshot(self):
@@ -2746,7 +2873,7 @@ class AutomaticMonitor:
         full=False builds only the operating state, all the site's freshness notice reads (Nov 22: the notice asked for /live
         on every page view, which kept the multi-second snapshot rebuilding every 15 s around the clock)."""
         started = time.monotonic()
-        state = self.public_state()
+        state = self.public_state(detail_max_age=STATE_DETAIL_MAX_AGE_SECONDS)
         state_done = time.monotonic()
         if not full:
             previous = self.live_cache
@@ -2755,10 +2882,19 @@ class AutomaticMonitor:
             payload = {"ok": True, "mode": "automatic", "monitor": state}
             self.live_state_cache = (state_done, payload)
             return payload
-        with self.db_lock:
+        try:
+            # Dec 2: read-only, without the shared lock (WAL: never waits for or blocks a writer; 3-7 s holds in db-lock-slow).
             locked = time.monotonic()
-            with monitor.connect(self.db_path) as db:
+            db = self.read_only_connection()
+            try:
                 snapshot = monitor.bounded_live_snapshot(db)
+            finally:
+                db.close()
+        except sqlite3.Error:
+            with self.db_lock:
+                locked = time.monotonic()
+                with monitor.connect(self.db_path) as db:
+                    snapshot = monitor.bounded_live_snapshot(db)
         done = time.monotonic()
         omitted = snapshot.get("omitted") or {}
         state["liveBuild"] = {
@@ -2836,6 +2972,31 @@ class AutomaticMonitor:
         with self.live_lock:
             self.build_live(full=full)
         return True
+
+    def run_snapshot_writer(self):
+        """The public snapshot file (automatic-snapshot.json), at most once every SNAPSHOT_WRITE_SECONDS after a change."""
+        while not self.stop_event.wait(SNAPSHOT_WRITE_SECONDS):
+            if self.snapshot_dirty.is_set():
+                self.flush_snapshot()
+
+    def flush_snapshot(self):
+        """Dec 2: the full snapshot (every source and run, then indented JSON) was rebuilt under the shared database lock after every
+        body and every changed discovery result. After #1097, db-lock-slow named those holds (persist_completion 3-10 s,
+        save_body_completion 4-5 s) as the most frequent long ones, and discovery stayed behind (discovery-poll-stale). The snapshot is
+        now read on its own read-only connection (one read transaction, WAL: it never blocks or waits for a writer) and never takes
+        the lock. Returns whether it was written; a failure leaves it due for the next round."""
+        self.snapshot_dirty.clear()
+        try:
+            db = self.read_only_connection()
+            try:
+                monitor.write_snapshot(db, self.snapshot_path)  # snapshot() reads in one transaction of its own
+            finally:
+                db.close()
+            return True
+        except Exception as exc:
+            self.snapshot_dirty.set()
+            print(json.dumps({"event": "snapshot-write-failed", "error": type(exc).__name__}), flush=True)
+            return False
 
     def run_live_refresh(self):
         while not self.stop_event.wait(1):
@@ -3300,7 +3461,7 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_body_incident_if_recovered(db, row["ticker"])
-            monitor.write_snapshot(db, self.snapshot_path)
+            self.snapshot_dirty.set()  # Dec 2: written by run_snapshot_writer, not under the lock (see SNAPSHOT_WRITE_SECONDS)
         batch["completed"].append(completed)
         batch["saved_outcomes"][row["url"]] = outcome
         batch["saved_at"][row["url"]] = utc_now()
@@ -3827,7 +3988,7 @@ class AutomaticMonitor:
                         )
                     company_states[ticker] = company_state
                 if changed:
-                    monitor.write_snapshot(db, self.snapshot_path)
+                    self.snapshot_dirty.set()  # Dec 2: written by run_snapshot_writer, not under the lock
 
                 cycle_duration_ms = max(
                     0, round((time.monotonic() - cycle_started) * 1000)
@@ -4363,7 +4524,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, self.news_pipeline_state(feed=True))
             return
         if path in {"/health", "/readyz"}:
-            state = self.app.public_state()
+            state = self.app.health_state()
             if path == "/health":
                 state["newsPipeline"] = self.news_pipeline_state()
             self.send_json(200 if path == "/health" or state["ready"] else 503, state)

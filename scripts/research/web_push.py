@@ -868,6 +868,8 @@ DISPLAY_NAME = {'TSM': 'TSMC'}
 
 def normalize_result(item):
     """An earnings result brief (Oct 15: results are announced to phones as soon as they are read)."""
+    if str(item.get('researchId', '')).startswith('ir-monthly-'):
+        return None  # TSMC's monthly revenue card is not a results release: no results alert (Dec 2)
     ticker = item.get('ticker')
     titles = {lang: item.get(key) for lang, key in (('ja', 'titleJa'), ('en', 'titleEn'))}
     quarter = re.search(r'Q([1-4])', str(item.get('period', '')))
@@ -1885,8 +1887,18 @@ def economic_items(updates, events, route_errors=None):
     for event in events or []:
         kind = str(event.get('id', '')).split('-', 1)[0] if isinstance(event, dict) else ''
         if kind in EVENT_KINDS and event.get('releasedAt') and event.get('resultJa'):
-            items.append({'kind': kind, 'id': event['id'], 'publishedAt': event['releasedAt'], 'ja': str(event['resultJa']), 'en': str(event.get('resultEn', ''))})
+            items.append({'kind': kind, 'id': event['id'], 'publishedAt': event['releasedAt'],
+                          'ja': member_result(event['resultJa']), 'en': member_result(event.get('resultEn', ''))})
     return items + ppi_announcements(updates, route_errors)
+
+
+# Dec 2 (owner): 「製造業景況指数 55.4（50が拡大と縮小の境目）（1社が同じ数字を報道）」. How many outlets reported the same figure is how the
+# monitor checks the number before it is published (event_results.py); a reader does not need it, so a member's notice leaves it out.
+VERIFICATION_SUFFIX = re.compile(r'（\d+社が(?:同じ数字|当確)を報道）| \((?:the same figure from|called by) \d+ outlets\)')
+
+
+def member_result(text):
+    return VERIFICATION_SUFFIX.sub('', str(text or '')).strip()
 
 
 PPI_PAGE = 'https://www.bls.gov/news.release/ppi.nr0.htm'

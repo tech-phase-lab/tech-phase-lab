@@ -37,6 +37,12 @@ PROMPT_CACHE_KEY = "techphase-weekly-issue-en"
 DAILY_LIMIT = 6
 JAPANESE = re.compile(r"[぀-ヿ㐀-鿿ｦ-ﾟ]")
 TICKER = re.compile(r"(?<![A-Za-z])[A-Z]{2,5}(?![A-Za-z])")
+# English makes a plural of a capitalized term (Dec 1: issue 1's headline, 半導体ETF -> "semiconductor ETFs", failed changed-names): ETFs still
+# names ETF. Only a lowercase s right after the capitals; a missing or different term still fails.
+PLURAL_TICKER = re.compile(r"(?<![A-Za-z])([A-Z]{2,5})s(?![A-Za-z])")
+# Common abbreviations that English may write out in full; tickers and company names have no such spelling and must stay.
+SPELLED_TERMS = {"CEO": r"\bchief executive", "CFO": r"\bchief financial officer", "ETF": r"\bexchange[- ]traded funds?\b",
+                 "GDP": r"\bgross domestic product\b", "AI": r"\bartificial intelligence\b"}
 POLICY = """You translate one issue of a Japanese weekly newsletter on U.S. tech and semiconductor stocks ("週刊 Tech Phase PRO", in English
 "PRO Weekly", written by Rizel) into clear, natural English for individual investors.
 
@@ -179,7 +185,8 @@ def check(ja, en):
     read = calendar(en, False)
     factual_validation.validate_numbers(read, ja)
     factual_validation.validate_numbers(ja, read)
-    missing = set(TICKER.findall(ja)) - set(TICKER.findall(en))
+    missing = {term for term in set(TICKER.findall(ja)) - set(TICKER.findall(en)) - set(PLURAL_TICKER.findall(en))
+               if not (term in SPELLED_TERMS and re.search(SPELLED_TERMS[term], en, re.I))}
     if missing:
         raise ValueError("changed-names")
     factual_validation.validate_names(ja, en)

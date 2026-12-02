@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 import gzip
 import importlib.util
 from pathlib import Path
+import io
 import json
+from contextlib import redirect_stdout
 import os
 import sqlite3
 import sys
@@ -284,7 +286,8 @@ class ResearchServiceTests(unittest.TestCase):
             # Nov 26: the 監視22銘柄 earnings patrol (returns at once when EARNINGS_PATROL=false).
             # Nov 27: the daily PRO Stock Comparison check (returns at once without the comparison warm settings).
             # Nov 28: the calendar's previous-release backfill (returns at once when EARNINGS_PRIOR_BACKFILL=false).
-            self.assertEqual(len(observed), 36 + app.translation_workers)
+            # Dec 2: the snapshot writer (the public snapshot file, off the database lock).
+            self.assertEqual(len(observed), 37 + app.translation_workers)
             self.assertTrue(all(observed))
 
     def test_release_watch_alerts_from_the_public_payload_and_reports_in_health(self):
@@ -1764,6 +1767,8 @@ class ResearchServiceTests(unittest.TestCase):
             self.assertIsNotNone(newest["sha256"])
             self.assertIn("Evidence body.", newest["extracted_text"])
             self.assertIsNone(older["sha256"])
+        self.assertTrue(app.snapshot_dirty.is_set())  # Dec 2: written off the database lock by the snapshot writer
+        self.assertTrue(app.flush_snapshot())
         exported = self.snapshot_path.read_text()
         self.assertIn('"extracted_chars"', exported)
         self.assertNotIn("Evidence body.", exported)
@@ -3301,9 +3306,77 @@ class ResearchServiceTests(unittest.TestCase):
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         at = start + timedelta(hours=2)
         with monitor.connect(self.db_path) as db:
-            monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+            monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
+                                                "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 監視データのバックアップに失敗しました"])
+        self.assertEqual([m["title"] for m in pushed], ["🚨 NBISの決算の深掘りが2時間たっても完成していません"])
+
+    def test_dec_2_what_members_do_not_see_goes_to_the_morning_report_not_the_phone(self):
+        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        at = start + timedelta(hours=2)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+            monitor.record_operational_incident(db, "translation:failure-rate", "translation", "pulse", "critical",
+                                                "translation-failure-rate:pulse:61", at.isoformat())
+            monitor.record_operational_incident(db, "source:SNDK", "official-source", "SNDK", "warning", "http-503", at.isoformat())
+        for _ in range(3):
+            self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "backup:database", (at + timedelta(minutes=10)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=5)), "delivered")
+        self.assertEqual(pushed, [], "no alert and no 「復旧」 for them")
+        # Dec 2, second decision (owner, about the 07:40 push: 「だからなにこれ…いらんだろ」): no morning push at all. The counts are in
+        # /health and in one log line a day.
+        morning = datetime(2030, 1, 2, 22, 41, tzinfo=timezone.utc)  # 07:41 JST
+        with monitor.connect(self.db_path) as db:
+            rows = monitor.unpushed_openings(db, (at - timedelta(hours=1)).isoformat())
+        self.assertEqual(len(rows), 3)
+        out = io.StringIO()
+        with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
+                patch.object(service.web_push, "send", side_effect=lambda sub, msg: pushed.append(msg) or 201), \
+                patch.object(service.monitor, "unpushed_openings", return_value=rows), redirect_stdout(out):
+            self.assertIsNone(app.log_operator_digest(morning - timedelta(minutes=2)), "not before 07:40 JST")
+            counts = app.log_operator_digest(morning)
+            self.assertIsNone(app.log_operator_digest(morning + timedelta(hours=1)), "once a day")
+        self.assertEqual(pushed, [], "never on the owner's phone")
+        self.assertEqual(counts, {"backup:backup-failed": 1, "official-source:http-503": 1, "translation:translation-failure-rate": 1})
+        line = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual((line["event"], line["items"]), ("operator-digest", 3))
+        self.assertIn("translation:translation-failure-rate", app.public_state()["incidents"]["unpushed24Hours"])
+
+    def test_dec_2_a_member_notice_poll_waits_for_the_database_lock_once_and_logs_a_slow_poll(self):
+        """98 「スマホ通知の確認の遅れ」 in one night: each poll took the shared lock seven times, waiting behind other workers each time."""
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        app.web_push_enabled = True
+        real = app.db_lock
+        taken = []
+
+        class Counting:
+            def __enter__(self):
+                taken.append(1)
+                return real.__enter__()
+
+            def __exit__(self, *exc):
+                return real.__exit__(*exc)
+        app.db_lock = Counting()
+        clock = iter([0.0, 0.0, 0.0, 12.0, 12.5] + [13.0] * 20)
+        out = io.StringIO()
+        with patch.object(app, "public_price_targets", return_value={"items": []}), \
+                patch.object(service.web_push, "deliver", return_value={"status": "ready"}), \
+                patch.object(service.web_push, "membership_probe", return_value=None), \
+                patch.object(service.time, "monotonic", side_effect=lambda: next(clock)), \
+                patch.object(app.stop_event, "wait", side_effect=lambda seconds: app.stop_event.set()), redirect_stdout(out):
+            app.run_web_push()
+        self.assertEqual(len(taken), 1)
+        slow = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"event": "web-push-slow"')]
+        self.assertEqual(len(slow), 1)
+        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "readMs"})
+        state = app.state["webPush"]
+        self.assertGreaterEqual(state["maxPollMsSinceStart"], service.WEB_PUSH_SLOW_POLL_MS)
+        self.assertEqual(state["slowPollsSinceStart"], 1)
 
     def test_a_warning_that_becomes_critical_while_open_alerts_once_with_its_cause(self):
         """Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and never pushed."""
@@ -3318,10 +3391,12 @@ class ResearchServiceTests(unittest.TestCase):
             record("warning", "official-research-review-overdue", at)
             self.assertEqual(record("critical", "official-research-overdue", at + timedelta(minutes=5)), "opened")
         outcomes = [self.deliver(app, pushed, at + timedelta(minutes=5, seconds=5)) for _ in range(3)]
-        # The warning's opening and its close are consumed silently; the critical opening waits out the publication hold.
+        # The warning's opening and its close are consumed silently; the critical opening waits until the commentary is 15 minutes late
+        # (it opens 5 minutes late, Dec 2: pushed only when members have waited 15 minutes).
         self.assertEqual(outcomes, ["delivered", "delivered", "held"])
-        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=7, seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の日本語解説が5分以上遅れています"])
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=14, seconds=5)), None)
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=15, seconds=5)), "delivered")
+        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の日本語解説が15分以上遅れています"])
         with monitor.connect(self.db_path) as db:
             # Back to a warning and critical again in the same outage: no second alert.
             record("warning", "official-research-review-overdue", at + timedelta(minutes=20))
@@ -3330,7 +3405,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=5)), "delivered")
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=10)), None)
         self.assertEqual([m["title"] for m in pushed],
-                         ["🚨 公式発表の日本語解説が5分以上遅れています", "✅ 公式発表の日本語解説が追いつきました"])
+                         ["🚨 公式発表の日本語解説が15分以上遅れています", "✅ 公式発表の日本語解説が追いつきました"])
 
     def test_a_resolution_whose_opening_was_only_a_warning_stays_silent(self):
         pushed = []

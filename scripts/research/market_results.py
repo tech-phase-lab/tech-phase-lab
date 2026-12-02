@@ -660,6 +660,11 @@ def public_feed(db, reference=None, earnings_hours=24, *, floor=False):
     except Exception:
         pass  # the issuer-table flashes never take the X flashes down with them
     try:
+        import monthly_revenue
+        items.extend(monthly_revenue.public_feed(db, cutoff))
+    except Exception:
+        pass  # the monthly revenue cards (TSMC) never take the results down with them
+    try:
         import earnings_announce
         items.extend(earnings_announce.public_feed(db, cutoff))
     except Exception:

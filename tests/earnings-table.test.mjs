@@ -35,11 +35,12 @@ test('the CrowdStrike card: every figure with its change, and the company guidan
   const { results, guidance } = earningsTable(crwd);
   const rows = Object.fromEntries(results.map(r => [r.key, [r.label.ja, r.actual.ja, r.yoy?.ja ?? null]]));
   assert.deepEqual(rows.revenue, ['売上高', '14.71億ドル', '+26%']);
-  assert.deepEqual(rows['net-income'], ['純利益', '531万ドル', '黒字転換']);
+  // GAAP named as such when the adjusted figure is on the card too (owner, Dec 2)
+  assert.deepEqual(rows['net-income'], ['純利益（GAAP）', '531万ドル', '黒字転換']);
   assert.deepEqual(rows['operating-income'], ['営業損失', '3,323万ドル', '赤字縮小']);
-  assert.deepEqual(rows['operating-margin'], ['営業利益率', '−2.3%', null]);
+  assert.deepEqual(rows['operating-margin'], ['営業利益率', '−2.3%', '+6.7pt'], 'Dec 2: the change in points from the year-ago operating income and revenue');
   assert.deepEqual(rows['adjusted-eps'], ['EPS（調整後）', '0.31ドル', '+35%'], 'owner, Nov 28: 「EPS」, and 「EPS（調整後）」 only for the adjusted figure');
-  assert.deepEqual(rows.eps, ['EPS', '0.01ドル', '黒字転換']);
+  assert.deepEqual(rows.eps, ['EPS（GAAP）', '0.01ドル', '黒字転換']);
   assert.deepEqual(rows.arr, ['ARR', '58.4億ドル', '+25%']);
   assert.deepEqual(rows['free-cash-flow'], ['フリーCF', '3.77億ドル', '+33%']);
   assert.deepEqual(guidance.map(r => [r.label.ja, r.actual.ja]), [
@@ -78,7 +79,7 @@ test('collapsed line and X post copy (only with revenue + EPS + guidance)', () =
   assert.match(text, /^【CRWD 決算速報】\n\n/);
   assert.match(text, /✅売上高 14\.71億ドル（前年比\+26%）/);
   assert.match(text, /✅EPS（調整後） 0\.31ドル（前年比\+35%）/);
-  assert.match(text, /✅純利益 531万ドル/);
+  assert.match(text, /✅純利益（GAAP） 531万ドル/);  // Dec 2: GAAP named next to the adjusted figure
   assert.match(text, /✅ARR 58\.4億ドル（前年比\+25%）/);
   assert.match(text, /✅売上高見通し（Q3 FY27） 15\.23〜15\.29億ドル/);
   assert.match(text, /✅調整後EPS見通し（Q3 FY27） 0\.31ドル/);
