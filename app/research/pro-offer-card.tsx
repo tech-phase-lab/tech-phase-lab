@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import styles from "./plan-cards.module.css";
 import { priceFont } from "./price-font";
-import AgreeButton, { CheckoutLines, PRO_CHECKOUT_LINE } from "../legal/agree-button";
+import AgreeButton from "../legal/agree-button";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
 
@@ -83,9 +83,10 @@ export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disa
       {price.twelveMonths && <span className={styles.priceOldBox}><del className={styles.priceOld}>{price.twelveMonths}</del></span>}
     </p>
     {onSubscribe
-      // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording and the renewal line above it.
+      // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording. No renewal line above the
+      // tick (owner, Dec 2): renewal and cancelling are in the terms the member agrees to.
       // The consent line sits right above it (lawyer review, Nov 24): without the tick, nothing starts and the red line shows under it.
-      ? <><CheckoutLines lines={[ja ? PRO_CHECKOUT_LINE.ja : PRO_CHECKOUT_LINE.en]} className={styles.agreeLine} /><ConsentCheck en={!ja} consent={consent} />
+      ? <><ConsentCheck en={!ja} consent={consent} />
         <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (at) onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} /></>
       // A card that only links on to the purchase screen has the same tick right above its button (lawyer: every purchase
       // button; owner, Nov 25). Unticked, the link does not move; ticked, the time goes with it to the account page.

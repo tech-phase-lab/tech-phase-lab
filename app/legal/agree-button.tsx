@@ -27,7 +27,6 @@ export function resoluteCheckoutLines(en: boolean, autoRenewal: boolean): readon
   const lines = RESOLUTE_CHECKOUT_LINES[en ? "en" : "ja"];
   return autoRenewal ? [RESOLUTE_AUTO_RENEWAL_LINE[en ? "en" : "ja"], lines[1]] : lines;
 }
-export const PRO_CHECKOUT_LINE = { ja: "月額・年額とも解約するまで自動更新。いつでも解約できます。", en: "Monthly and yearly plans renew automatically until you cancel. You can cancel anytime." } as const;
 
 export function termsHref(en: boolean) { return en ? "/terms?lang=en" : "/terms"; }
 
