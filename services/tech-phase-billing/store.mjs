@@ -23,12 +23,12 @@ export function billingStore(pool, mode = 'sandbox') {
       // One statement gives access, selected contract and review state the same
       // database snapshot, even if a refund arrives while this request runs.
       const row=(await pool.query(`WITH selected AS (
-        SELECT id,currency,minor,state FROM ${S}.subscriptions WHERE user_id=$1
+        SELECT id,currency,minor,state,to_jsonb(sub)->>'kind' AS kind FROM ${S}.subscriptions sub WHERE user_id=$1
         ORDER BY (state NOT IN ('cancelled','expired')) DESC,created_at DESC,id DESC LIMIT 1
       ), access AS (
         SELECT max(period_end) AS until FROM ${S}.entitlement_periods
         WHERE user_id=$1 AND period_start <= $2 AND period_end > $2
-      ) SELECT s.id,s.currency,s.minor,s.state,a.until,EXISTS (
+      ) SELECT s.id,s.currency,s.minor,s.state,s.kind,a.until,EXISTS (
         SELECT 1 FROM selected chosen WHERE
           EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=chosen.id) OR
           EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.adverse_transactions adverse USING(transaction_id)
@@ -36,7 +36,9 @@ export function billingStore(pool, mode = 'sandbox') {
       ) AS review_required FROM access a LEFT JOIN selected s ON true`,[userId,new Date(now)])).rows[0];
       const until=row.until ? new Date(row.until).toISOString() : null;
       return {environment:mode,plan:until ? 'pro' : 'free',proExpiresAt:until,
-        subscription:row.id ? {id:row.id,currency:row.currency,period:row.minor===undefined ? undefined : periodOfMinor(row.currency,row.minor),state:row.state} : null,
+        subscription:row.id ? {id:row.id,currency:row.currency,period:row.minor===undefined ? undefined : periodOfMinor(row.currency,row.minor),state:row.state,
+          // Card contracts (db/tech-phase/011_card_billing.sql) say so; a PayPal Subscriptions row reads exactly as before.
+          ...(row.kind==='card' ? {kind:'card'} : {})} : null,
         reviewRequired:row.review_required === true};
     },
     async reserve(userId, currency, termsVersion, period = 'month', consentAt) {
