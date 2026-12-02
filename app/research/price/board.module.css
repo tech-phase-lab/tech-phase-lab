@@ -34,6 +34,7 @@
 .chip.flat{background:#8c98ab1f;border-color:#8c98ab66}
 .colExt{font:400 10.5px "IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
 .colExt small{font:400 10.5px "Zen Kaku Gothic New",sans-serif;color:#8c98ab}
+.extNone{color:#8c98ab}
 /* The type switcher (owner, Nov 25): 3 columns × 2 rows of underline tabs, no frame and no filled box. Grey word and icon over a thin dark
  * underline; the chosen one mint, its icon softly lit and its underline a little thicker with a glow. Equal columns, centred; one line each. */
 .tabs{--tab-font-max:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:6px;row-gap:4px;padding:2px 0}
