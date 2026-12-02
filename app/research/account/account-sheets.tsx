@@ -35,14 +35,12 @@ export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Pr
   const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, AbortSignal.timeout(20_000), mode);
   window.location.assign(sandboxApproval(result.approvalUrl, mode));
 }
-/** How resuming a stopped plan is charged: a new period from the day of resuming; the current period is not extended. */
-export const resumeChargeLine = (ja: boolean, period: "month" | "year") => period === "year"
-  ? (ja ? "再開すると、その日から新しく1年分が請求されます。いまの期間の残りは延長されません。" : "If you resume, a new year is charged from that day. The rest of your current period is not extended.")
-  : (ja ? "再開すると、その日から新しく1か月分が請求されます。いまの期間の残りは延長されません。" : "If you resume, a new month is charged from that day. The rest of your current period is not extended.");
+/** How resuming is charged (owner, Dec 2): one line, shown only while the member still has PRO time left after stopping renewal. */
+export const RESUME_CHARGE_LINE = { ja: "今日から新しく1か月分（年額は1年分）を請求します。今の残り期間は足されません。", en: "We'll charge a new month (or year) starting today. Your remaining time isn't added." } as const;
 const SHEET_PRICE = { JPY: { month: "¥2,980", year: "¥29,800" }, USD: { month: "$20", year: "$200" } } as const;
 
 /** Resume sheet (used after stopping renewal): the consent line starts unticked; pressing the button without it shows the red line (lawyer review, Nov 24).
- * resume: opened from 「PROを続ける」 on a stopped plan; the sheet then says how resuming is charged (moved here from the cancel screen, owner pack Dec 2). */
+ * resume: the member stopped renewal and still has PRO time left; only then the sheet says how resuming is charged (owner, Dec 2). */
 export function UpgradeSheet({ ja, mode, blocked, refresh, onClose, currency = "JPY", period = "month", resume = false }: { ja: boolean; mode: Mode | null; blocked?: boolean; refresh: (force?: boolean) => Promise<unknown>; onClose: () => void; currency?: "JPY" | "USD"; period?: "month" | "year"; resume?: boolean }) {
   const consent = useConsent();
   const [busy, setBusy] = useState(false);
@@ -72,7 +70,7 @@ export function UpgradeSheet({ ja, mode, blocked, refresh, onClose, currency = "
     {error === "failed" && <p className={styles.err} role="alert">{t("お申し込みを開始できませんでした。時間をおいて、もう一度お試しください。", "Could not start checkout. Please try again shortly.")}</p>}
     {error === "existing" && <p className={styles.err} role="alert">{t("手続き中の契約があります。", "A checkout is already in progress.")} <Link href="/research/account/billing" style={{ color: "#e7c982" }}>{t("手続きを再開する", "Resume")}</Link></p>}
     <CheckoutLines lines={[ja ? PRO_CHECKOUT_LINE.ja : PRO_CHECKOUT_LINE.en]} />
-    {resume && <CheckoutLines lines={[resumeChargeLine(ja, period)]} />}
+    {resume && <p className={styles.resumeLine} data-resume-line="">{ja ? RESUME_CHARGE_LINE.ja : RESUME_CHARGE_LINE.en}</p>}
     <ConsentCheck en={!ja} consent={consent} />
     <AgreeButton en={!ja} className={`${styles.btn} ${styles.gbt}`} disabled={busy || closed} busy={busy} busyLabel={t("PayPalへ移動しています…", "Opening PayPal…")} onClick={() => void go()} />
     <ConsentError en={!ja} consent={consent} />

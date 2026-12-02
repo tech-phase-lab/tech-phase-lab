@@ -93,6 +93,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const [renewal, setRenewal] = useState<AutoRenewal>(null);
   const [renewalBusy, setRenewalBusy] = useState(false);
   const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume">("");
+  const [resumeLeft, setResumeLeft] = useState(false); // PRO time left when 「PROを続ける」 was pressed (decides the resume charge line)
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
 
   useEffect(() => {
@@ -239,7 +240,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
           </>
           : stopped ? <>
             <p className={styles.note} style={{ marginTop: 14 }}>{t("自動更新は止まっています", "Auto-renew is off")}</p>
-            <button type="button" className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} disabled={!mode} onClick={() => setSheet("resume")}>{t("PROを続ける", "Keep PRO")}</button>
+            <button type="button" className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} disabled={!mode} onClick={() => { setResumeLeft(!!c?.accessExpiresAt && Date.parse(c.accessExpiresAt) > Date.now()); setSheet("resume"); }}>{t("PROを続ける", "Keep PRO")}</button>
           </>
           : !loadingContract && <>
             <div className={styles.price}><span className={styles.priceN}>{preview ? "¥29,800" : price ?? "—"}</span><span className={styles.priceU}>/ {(preview || period === "year") ? t("年", "year") : t("月", "month")}</span></div>
@@ -362,7 +363,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
 
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
-    {sheet === "resume" && stopped && c && <UpgradeSheet ja={ja} mode={mode} refresh={refresh} onClose={closePlain} resume currency={c.currency ?? "JPY"} period={c.period ?? "month"} />}
+    {sheet === "resume" && stopped && c && <UpgradeSheet ja={ja} mode={mode} refresh={refresh} onClose={closePlain} resume={resumeLeft} currency={c.currency ?? "JPY"} period={c.period ?? "month"} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       forgetMemberHint();
       try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }

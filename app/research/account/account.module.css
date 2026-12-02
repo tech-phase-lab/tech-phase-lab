@@ -188,3 +188,5 @@
 .page .delCheck input:checked{border-color:#c43c4b;background:#a8323e}
 .page .delCheck input:checked::after{content:"";width:10px;height:6px;margin-top:-3px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg)}
 .page .delCheck input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* The resume charge line (owner, Dec 2), under the renewal line. */
+.page .resumeLine{margin:0 0 4px;font-size:12px;line-height:1.6;opacity:.75}

@@ -76,18 +76,27 @@ test("見本1-4: after cancelling, the card reads 「12/31まで」, 「自動�
     assert.doesNotMatch(card, /cancelLink|\/research\/account\/cancel|次の請求日|Next billing|¥2,980/);
   }
   const view = read("../app/research/account/account-view.tsx");
-  assert.match(view, /onClick=\{\(\) => setSheet\("resume"\)\}>\{t\("PROを続ける", "Keep PRO"\)\}/);
-  assert.match(view, /<UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} resume currency=\{c\.currency \?\? "JPY"\} period=\{c\.period \?\? "month"\} \/>/);
+  // The charge line is decided when 「PROを続ける」 is pressed: only while the stopped plan still has PRO time left.
+  assert.match(view, /onClick=\{\(\) => \{ setResumeLeft\(!!c\?\.accessExpiresAt && Date\.parse\(c\.accessExpiresAt\) > Date\.now\(\)\); setSheet\("resume"\); \}\}>\{t\("PROを続ける", "Keep PRO"\)\}/);
+  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} resume=\{resumeLeft\} currency=\{c\.currency \?\? "JPY"\} period=\{c\.period \?\? "month"\} \/>/);
+  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1, "no other place opens the sheet with the line");
 });
 
-test("the resume sheet (the existing PRO sign-up) says how resuming is charged; the plain sign-up does not", () => {
-  const plain = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {} }));
-  assert.doesNotMatch(plain, /再開すると/);
-  const month = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {}, resume: true }));
-  assert.match(month, /再開すると、その日から新しく1か月分が請求されます。いまの期間の残りは延長されません。/);
-  const yearEn = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: false, mode: "live", refresh: async () => {}, onClose: () => {}, resume: true, currency: "USD", period: "year" }));
-  assert.match(yearEn, /If you resume, a new year is charged from that day\. The rest of your current period is not extended\./);
-  assert.match(yearEn, /\$200 \/ year/);
+test("the resume charge line (owner, Dec 2): one exact line, only with PRO time left; never on a plain sign-up", () => {
+  const JA = "今日から新しく1か月分（年額は1年分）を請求します。今の残り期間は足されません。";
+  const EN = "We'll charge a new month (or year) starting today. Your remaining time isn't added.";
+  assert.deepEqual({ ...sheets.RESUME_CHARGE_LINE }, { ja: JA, en: EN });
+  const sheet = props => renderToStaticMarkup(createElement(sheets.UpgradeSheet, { mode: "live", refresh: async () => {}, onClose: () => {}, ...props }));
+  for (const props of [{ ja: true }, { ja: false }, { ja: true, resume: false, period: "year" }, { ja: true, currency: "USD" }]) {
+    const html = sheet(props);
+    assert.doesNotMatch(html, /data-resume-line|今日から新しく|We&#x27;ll charge a new/, JSON.stringify(props));
+  }
+  for (const [props, line] of [[{ ja: true, resume: true }, JA], [{ ja: true, resume: true, period: "year", currency: "USD" }, JA], [{ ja: false, resume: true, period: "year", currency: "USD" }, EN.replace("'", "&#x27;").replace("'", "&#x27;")]]) {
+    const html = sheet(props);
+    assert.equal((html.match(/data-resume-line=""/g) ?? []).length, 1);
+    assert.ok(html.includes(`data-resume-line="">${line}</p>`), JSON.stringify(props));
+  }
+  assert.doesNotMatch(read("../app/research/account/account-sheets.tsx"), /再開すると|If you resume/);
 });
 
 // ---- the cancel confirmation (見本1-3) and the screen after it (見本1-4), mounted with stubbed reads
@@ -262,6 +271,6 @@ test("the operator account still cannot be deleted and says so; English deletion
 test("the privacy policy says how payment records are kept after deletion (ja and en)", async () => {
   const { default: ja } = await import("../lib/legal/privacy-ja.ts");
   const { default: en } = await import("../lib/legal/privacy-en.ts");
-  assert.ok(ja.includes("お支払いの記録は、法令で定める期間、アカウントと結び付けない形で保管します。"));
-  assert.ok(en.includes("Payment records are kept for the period required by law, in a form not linked to your account."));
+  assert.ok(ja.includes("お支払いの記録は、法令で保存が必要な期間、保管します。"));
+  assert.ok(en.includes("Payment records are kept for the period required by law.")); assert.doesNotMatch(ja + en, /アカウントと結び付けない|not linked to your account/);
 });

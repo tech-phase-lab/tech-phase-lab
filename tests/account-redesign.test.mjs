@@ -212,7 +212,7 @@ test("the FREE view of the owner works like a FREE member's screen; the iPhone a
   // The FREE card goes straight to PayPal (no confirmation sheet); the server picks the plan from currency and period.
   // The resume sheet opens only from 「PROを続ける」 on a stopped plan (見本1-4, owner pack Dec 2).
   assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
-  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet [^\n]*resume /);
+  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet [^\n]*resume={resumeLeft} /);
   assert.match(view, /startCheckout\(mode, refresh, currency, period, consentAt\)/);
   assert.doesNotMatch(view, /planId|plan_id/);
   const pull = readFileSync(new URL("../app/research/pull-to-refresh.tsx", import.meta.url), "utf8");
