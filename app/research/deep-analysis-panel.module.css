@@ -35,4 +35,3 @@
 .chart { margin: 0; padding: 8px 10px 4px; border-radius: 10px; border: 1px solid #22313f; background: rgba(0, 0, 0, .15); }
 .chart figcaption { font-size: 11px; color: #8697a7; margin-bottom: 4px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.reactionNote { margin: 8px 0 0; font-size: 11px; line-height: 1.6; color: #8697a7; }

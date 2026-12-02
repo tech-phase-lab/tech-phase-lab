@@ -163,7 +163,6 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
             return <EarningsResultTable ticker={row.ticker} releasedAt={row.releasedAt} facts={row.figures} brief={brief} lang={lang}
               canCopy={!!brief && ownerAccount} source={links.length ? links : null} />;
           })()}
-          {row.factsFrom === "post" && <p>{ja ? "数値は速報投稿によるもので、会社資料では未確認です。" : "Figures from a results flash post, not yet checked against the company release."}</p>}
           {!row.figures.length && !!text && <p>{text.length > 500 ? `${text.slice(0, 500).replace(/[^。.!?！？]*$/, "").trim() || text.slice(0, 500)}…` : text}</p>}
           {/* with figures, the link sits at the foot of the card (EarningsResultTable) */}
           {!(row.figures.length && (({ results, outlook }) => results.length + outlook.length)(earningsCard(row.figures))) && links}

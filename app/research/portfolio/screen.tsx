@@ -510,7 +510,7 @@ function PurchaseDays({ ja, lots, day, onSave }: { ja: boolean; lots: Holding[];
   const ok = lots.every(lot => ISO_DAY.test(value(lot)) && value(lot) <= day);
   return <section className={s.purchaseDays} aria-labelledby="purchase-days-title">
     <h2 id="purchase-days-title">{t("取得日を入力してください", "Enter the purchase dates")}</h2>
-    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on each purchase date.")}</p>
+    <p>{t("円の損益は、取得日のドル円レートで計算します。", "Yen gains and losses use the USD/JPY rate on the purchase date.")}</p>
     {lots.map(lot => <label key={key(lot)}><span><b>{lot.ticker}</b>{lot.source ? <small>{lot.source}</small> : null}</span>
       <input type="date" max={day} value={value(lot)} onChange={event => setDays(current => ({ ...current, [key(lot)]: event.target.value }))} /></label>)}
     <button type="button" className={`${s.cta} ${s.wide}`} disabled={!ok} onClick={() => onSave(Object.fromEntries(lots.map(lot => [key(lot), value(lot)])))}>{t("保存する", "Save")}</button>

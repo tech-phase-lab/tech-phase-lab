@@ -18,7 +18,7 @@ export default function FinancialRadarSample({ lang }: { lang: "ja" | "en" }) {
   return <div className={styles.radar}>
     <p className={styles.genreLine}><span>{ja ? "ジャンル" : "Category"}</span><b>{ja ? genre.ja : genre.en}</b><span>{ja ? `${radar.dots.length}社` : `${radar.dots.length} companies`}</span></p>
     <div className={styles.rankingWrap}><StrengthRanking pro={radar} lang={lang} /></div>
-    <p className={styles.chartNote}>{ja ? "下のグラフはFREEでも見られます。PROは点をタップすると数字が出ます。" : "The chart below is also free. With PRO, tap a dot to see the figures."}</p>
+    <p className={styles.chartNote}>{ja ? "下のグラフはFREEでも見ることができます。PROは点を押すと数字の詳細が出ます。" : "You can view the chart below on FREE. On PRO, tap a point to see the detailed numbers."}</p>
     <section className={radarStyles.card}>
       <p className={radarStyles.axisY}>{ja ? "↑ 守る力 ｜ 現金÷(借入+リース)" : "↑ Financial resilience | Cash ÷ (debt + leases)"}</p>
       <RadarChart dots={radar.dots} selected={selected} onSelect={setSelected} lang={lang} />

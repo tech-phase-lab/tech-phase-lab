@@ -25,9 +25,6 @@ export default function MarketReactionView({ reaction: r, ticker, lang }: { reac
       <PriceLine reaction={r} ticker={ticker} ja={ja} />
       {r.benchmark && <CompareBars reaction={r} ticker={ticker} ja={ja} />}
     </div>
-    <p className={styles.reactionNote}>{ja
-      ? `日足の終値をもとに自動で計算しています。${r.benchmark ? `比較対象は${r.benchmark.ja}。` : ""}株価の動きには決算以外の要因も含まれます。価格データ：Twelve Data`
-      : `Calculated automatically from daily closes.${r.benchmark ? ` Benchmark: ${r.benchmark.en}.` : ""} Price moves also reflect factors other than the release. Prices: Twelve Data`}</p>
   </section>;
 }
 
