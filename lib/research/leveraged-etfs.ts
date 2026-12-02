@@ -75,10 +75,10 @@ const time = (value: string | null | undefined) => { const at = typeof value ===
  * change as today's). Before the open the two sides are not compared (a pre-market print may move one of them first). */
 /** A fund's day change from the provider is measured against a previous close that is not yet adjusted for a share consolidation (owner, Dec 3:
  * AAOX +1437%, IREX +1169%, APLX +1161%, ASTX +1154% on the day Tradr's funds were consolidated about 1:12, while their stocks moved a few percent).
- * When the change is beyond ±50% and the fund/stock ratio is close to a whole number (2 or more), the previous close is divided (or multiplied) by
+ * When the change is beyond ±100% (owner, Dec 3: a 2x fund can really move 50%) and the fund/stock ratio is close to a whole number (2 or more), the previous close is divided (or multiplied) by
  * it; when no whole ratio fits, the change is unknown (shown as —) rather than a false number. */
 export function splitAdjustedChange(change: number | null, underlying: number | null, leverage: number): number | null {
-  if (change === null || !Number.isFinite(change) || Math.abs(change) <= 50) return change;
+  if (change === null || !Number.isFinite(change) || Math.abs(change) <= 100) return change;
   if (underlying === null || !Number.isFinite(underlying)) return null;
   const actual = 1 + change / 100, expected = 1 + leverage * underlying / 100;
   if (!(actual > 0) || !(expected > 0)) return null;

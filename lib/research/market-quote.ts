@@ -8,7 +8,7 @@ const obj = (x: unknown): Row => x !== null && typeof x === "object" && !Array.i
 const n = twelveNumber;
 
 /** The largest pre-market / after-hours move from the close that is shown; anything beyond is treated as a bad print and left out. */
-export const EXTENDED_MAX_MOVE = 0.5;
+export const EXTENDED_MAX_MOVE = 1;
 export type MarketQuote = {
   ticker: string; name: string; exchange: string; currency: string;
   price: number; change: number | null; percentChange: number | null; previousClose: number | null;

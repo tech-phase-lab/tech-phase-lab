@@ -13,6 +13,7 @@ test("a 1:12 consolidation is taken out of the day change (owner, Dec 3)", () =>
 test("normal moves are unchanged and an unexplained jump becomes unknown", () => {
   assert.equal(splitAdjustedChange(8.66, 4.2, 2), 8.66);
   assert.equal(splitAdjustedChange(-30, -15, 2), -30);
+  assert.equal(splitAdjustedChange(80, 35, 2), 80);
   assert.equal(splitAdjustedChange(640, 1, 2), null);
   assert.equal(splitAdjustedChange(1200, null, 2), null);
 });
