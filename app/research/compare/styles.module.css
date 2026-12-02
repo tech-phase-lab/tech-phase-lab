@@ -352,3 +352,5 @@
 @media(min-width:601px){.companyProfile{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
 .traitSource{color:inherit;text-decoration:underline;text-decoration-color:#8c98ab80;text-underline-offset:2px}
 .traitSource:hover{text-decoration-color:currentColor}
+/* Owner, Dec 2: the period and data notes of a company card, folded at its foot. */
+.cardMeta{margin:12px 0 0}.cardMeta summary{width:max-content;cursor:pointer;list-style:none;font-size:11px;color:#8a96aa}.cardMeta summary::-webkit-details-marker{display:none}.cardMeta summary::after{content:"›";display:inline-block;margin-left:6px;transition:transform .15s}.cardMeta[open] summary::after{transform:rotate(90deg)}

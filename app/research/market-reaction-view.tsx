@@ -19,7 +19,6 @@ export default function MarketReactionView({ reaction: r, ticker, lang }: { reac
   ];
   return <section className={styles.reaction} aria-label={ja ? "翌日の市場の反応" : "Post-earnings reaction"}>
     <h4>{ja ? "翌日の市場の反応" : "Post-earnings reaction"}</h4>
-    <p className={styles.reactionWhen}>{ja ? `決算発表後、最初に引けた通常取引（米国 ${md(r.session)}）` : `First regular session to close after the release (U.S. ${md(r.session)})`}</p>
     <dl className={styles.stats}>{stats.map(s => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
     <div className={styles.charts}>
       <PriceLine reaction={r} ticker={ticker} ja={ja} />

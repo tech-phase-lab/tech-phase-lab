@@ -274,9 +274,8 @@ test("tour detail: the any-stock line only on the relationship map, comparison a
 });
 
 // Owner, Dec 1: the radar sample says the figures under a dot are PRO's; the chart itself is free. Wording replaced by the owner, Dec 2 (01).
-test("financial radar sample: 「PROは点を押すと数字の詳細が出ます」 and the same in English", () => {
+test("financial radar sample: only 「下のグラフはFREEでも見ることができます。」 on one line (owner, Dec 2), and the same in English", () => {
   const ui = read(`${SAMPLES}financial-radar.tsx`);
-  assert.ok(ui.includes('"下のグラフはFREEでも見ることができます。PROは点を押すと数字の詳細が出ます。"'));
-  assert.ok(ui.includes('"You can view the chart below on FREE. On PRO, tap a point to see the detailed numbers."'));
-  assert.ok(!ui.includes("下のグラフはFREEでも見られます。"));
+  assert.ok(ui.includes('"下のグラフはFREEでも見ることができます。" : "You can view the chart below on FREE."'));
+  assert.ok(!ui.includes("点を押すと") && !ui.includes("点をタップ") && !ui.includes("tap a"));
 });
