@@ -486,6 +486,90 @@
       "resultEn": "Consensus: nonfarm payrolls {value}",
       "noteJa": "報道の見出しが伝えた市場予想です(公式の数字ではありません)",
       "noteEn": "The consensus as stated in news headlines (not an official figure)."
+    },
+    {
+      "id": "adp-2026-11",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ADP雇用統計（11月）",
+      "titleEn": "ADP employment report (November)",
+      "from": "2026-12-02T13:15:00Z",
+      "until": "2026-12-05T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "must": [
+          "\\bADP\\b",
+          "\\b(?:private|jobs|payrolls?|employment|employers?|hiring|hired)\\b"
+        ],
+        "release": {
+          "label": "ADP（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ADP"
+          ],
+          "pattern": "^ADP National Employment Report: Private[- ]Sector Employment (?P<dir>Increased|Decreased) by (?P<num>[\\d,]+) Jobs in [A-Z][a-z]+"
+        }
+      },
+      "resultJa": "民間の雇用者数 {value}人",
+      "resultEn": "Private employment {value}",
+      "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+      "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
+    },
+    {
+      "id": "adp-2026-12",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ADP雇用統計（12月）",
+      "titleEn": "ADP employment report (December)",
+      "from": "2027-01-06T13:15:00Z",
+      "until": "2027-01-09T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "must": [
+          "\\bADP\\b",
+          "\\b(?:private|jobs|payrolls?|employment|employers?|hiring|hired)\\b"
+        ],
+        "release": {
+          "label": "ADP（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ADP"
+          ],
+          "pattern": "^ADP National Employment Report: Private[- ]Sector Employment (?P<dir>Increased|Decreased) by (?P<num>[\\d,]+) Jobs in [A-Z][a-z]+"
+        }
+      },
+      "resultJa": "民間の雇用者数 {value}人",
+      "resultEn": "Private employment {value}",
+      "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+      "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
+    },
+    {
+      "id": "adp-2027-01",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ADP雇用統計（1月）",
+      "titleEn": "ADP employment report (January)",
+      "from": "2027-02-03T13:15:00Z",
+      "until": "2027-02-06T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "must": [
+          "\\bADP\\b",
+          "\\b(?:private|jobs|payrolls?|employment|employers?|hiring|hired)\\b"
+        ],
+        "release": {
+          "label": "ADP（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ADP"
+          ],
+          "pattern": "^ADP National Employment Report: Private[- ]Sector Employment (?P<dir>Increased|Decreased) by (?P<num>[\\d,]+) Jobs in [A-Z][a-z]+"
+        }
+      },
+      "resultJa": "民間の雇用者数 {value}人",
+      "resultEn": "Private employment {value}",
+      "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+      "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
     }
   ]
 }
