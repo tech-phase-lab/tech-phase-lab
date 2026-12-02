@@ -118,7 +118,6 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     </div>
     {desktop ? null : <div id="market-position-description" aria-live="polite">{selected !== null ? <p className={gaugeStyles.positionDetail}><b>{positions[selected][locale]}</b>{en ? positions[selected].detailEn : positions[selected].detailJa}</p> : null}</div>}
   </section>;
-  const closing = <p className={styles.disclaimer}>{t("これからの値動きを当てるものではありません。あくまでも一つの指標として捉えてください。", "This does not predict future moves. Treat it as one indicator among many.")}</p>;
   if (desktop) {
     // PC (owner, Nov 25, 01_翌朝のひとこと_温度計_PC 2): both meters side by side; TP恐怖指数 and 4つの位置 side by side; the two
     // disclosures side by side. Panels in a row share their top and bottom edges. 「いま」 follows TP大型株100.
@@ -146,7 +145,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
         {positionsCard(large.position)}
       </div>
       <div className={gaugeStyles.pcDetails}>{methodDetails}{moreDetails}</div>
-      <div className={pc.notes}><p className={styles.disclaimer}>{THERMOMETER_NOTE[locale]}</p>{closing}</div>
+      <div className={pc.notes}><p className={styles.disclaimer}>{THERMOMETER_NOTE[locale]}</p></div>
       <FlowNavigation step={5} locale={locale} wide/>
     </div>;
   }
@@ -176,7 +175,6 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     {positionsCard(shown.position)}
     {methodDetails}
     {moreDetails}
-    {closing}
     <FlowNavigation step={5} locale={locale}/>
   </div>;
 }

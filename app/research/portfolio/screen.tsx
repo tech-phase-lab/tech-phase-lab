@@ -259,8 +259,7 @@ export function Reading({ ja, stage, onCancel, sample = false }: { ja: boolean; 
       </ul>
       <button type="button" className={s.outline} onClick={onCancel}>{ja ? "やめる" : "Cancel"}</button>
     </section>
-    <section className={s.lockNote}>{Icon.lock}<div><p>{sample ? (ja ? "体験用のサンプルです。画像の送信や読み取りは行いません。" : "Demo only—no image is uploaded or processed.")
-      : ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>
+    {!sample && <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>}
   </>;
 }
 

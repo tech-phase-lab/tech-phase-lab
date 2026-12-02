@@ -110,7 +110,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // Owner, Nov 24: RESOLUTE launches with automatic renewal; every page says the stop deadline (lawyer, Nov 24).
   assert.ok(lp.includes("1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。"));
   assert.ok(lpEn.includes("Alerts renew automatically after one year; we’ll email you 30 days before. You can stop automatic renewal on your account page until the day before the renewal date."));
-  assert.ok(lp.includes(`<details><summary>支払い方法は?</summary><p>${PM}です。</p></details>`));
+  assert.ok(lp.includes(`<details><summary>支払い方法は？</summary><p>${PM}です。</p></details>`));
   assert.ok(lpEn.includes(`<details><summary>How can I pay?</summary><p>${PE}.</p></details>`));
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
@@ -142,7 +142,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
 });
 
 test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供を続ける限り使えます」) and the refund exception, JA and EN", () => {
-  assert.ok(lp.includes("<details><summary>買い切りですか?</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。"));
+  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。"));
   assert.ok(lp.includes("更新料金は5,980円、Tech Phase PRO会員は3,980円です。1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));

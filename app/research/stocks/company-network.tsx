@@ -129,6 +129,6 @@ export function CompanyNetworkMap({ graph, lang }: Props) {
         </div>)}</div>)}
       </details>
     </div>
-    <p className={styles.footnote}>{t("線は公表された関係を示します。2段先の企業同士に直接取引があるとは限りません。", "Lines show disclosed relationships. A two-step path does not imply a direct transaction.")}</p>
+    <p className={styles.footnote}>{t("線は公表された関係を示します。", "Lines show disclosed relationships.")}</p>
   </section>;
 }

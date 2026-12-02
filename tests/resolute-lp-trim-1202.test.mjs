@@ -25,7 +25,7 @@ test("the purchase block has no auto-renewal or refund line (JA and EN)", () => 
   for (const page of [ja, en]) assert.equal((page.match(/<Buy price=\{price\}/g) ?? []).length, 3);
   // The renewal and refund wording stays where it was: the FAQ answers and the checkout screen.
   assert.ok(ja.includes("1年後から自動で更新され、更新日の30日前にメールでご案内します。"));
-  assert.ok(ja.includes("<summary>返金はできますか?</summary>"));
+  assert.ok(ja.includes("<summary>返金はできますか？</summary>"));
   assert.ok(read("../app/legal/agree-button.tsx").includes("export function resoluteBuyLines"));
 });
 
@@ -82,4 +82,43 @@ test("checkout: no 自動更新 / 止め方 rows or refund line; PayPal on its o
   assert.match(live, /\{wayOut && <>.*新しい注文へ.*RESOLUTEへ戻る.*<\/>\}/);
   assert.ok(live.includes('"購入したRESOLUTEをアカウントに紐づけます。1年間の対象期間は決済日から始まります。"'));
   assert.ok(!live.includes("ログインまたはアカウント作成後に"));
+});
+
+test("FAQ: the new question wording, and Japanese questions end with the full-width 「？」 (owner, Dec 2)", () => {
+  assert.ok(ja.includes("<summary>売買タイミングや特定の銘柄は教えてくれますか？</summary>"));
+  assert.ok(!ja.includes("特定の銘柄や売買のタイミングを教えてくれますか"));
+  const questions = [...ja.matchAll(/<summary>([^<]+)<\/summary>/g)].map(m => m[1]);
+  assert.equal(questions.length, 10);
+  for (const q of questions) assert.ok(q.endsWith("？"), q);
+  // No half-width "?" right after Japanese anywhere on the Japanese LP or the checkout screen.
+  for (const file of ["../app/resolute/lp/landing.tsx", "../app/resolute/checkout/live-screen.tsx"]) assert.doesNotMatch(read(file), /[ぁ-んァ-ヶ一-龠ー]\?/, file);
+  // English keeps "?".
+  assert.ok(en.includes("<summary>Will it tell me what to buy or when to sell?</summary>"));
+});
+
+test("hedging lines removed across the site (owner, Dec 2); lawyer-reviewed and owner-written lines stay", () => {
+  const gone = [
+    ["../public/start/index.html", "掲載する情報は特定の銘柄の売買を勧めるものではありません。"],
+    ["../app/research/radar/screen.tsx", "売買をすすめるものではありません。"],
+    ["../app/research/learn/guide.tsx", "説明用の架空の銘柄・価格"],
+    ["../app/research/pro-experience/samples/theme-ranking.tsx", "サンプルの数値です。"],
+    ["../app/research/pro-experience/samples/us-portfolio.tsx", "左はサンプルの画面です。"],
+    ["../app/research/pro-experience/samples/rizels-desk.tsx", "サンプル号"],
+    ["../app/research/capital-map/screen.tsx", "架空データの表示サンプルです。"],
+    ["../app/research/capital-map/holding-detail.tsx", "架空データの表示サンプルです。"],
+    ["../app/research/stocks/stock-directory.tsx", "SEC名簿は全銘柄を保証するものではありません。"],
+    ["../app/research/stocks/company-network.tsx", "とは限りません"],
+    ["../app/research/compare/score-method.tsx", "売買推奨ではありません"],
+    ["../app/research/compare/screen.tsx", "参考スコアは総合評価や買い推奨ではありません。"],
+    ["../app/research/calendar/calendar-insights.ts", "約束するものではありません"],
+    ["../app/research/calendar/event-calendar.tsx", "発表がないという意味ではありません。"],
+    ["../app/resolute/thermometer/screen.tsx", "これからの値動きを当てるものではありません。"],
+    ["../app/resolute/tonight/screen.tsx", "特定の売買をすすめるものではありません。"],
+    ["../app/resolute/simulation/screen.tsx", "将来の予測ではありません。"],
+    ["../app/resolute/notifications-screen.tsx", "投資助言ではありません。"],
+  ];
+  for (const [file, text] of gone) assert.ok(!read(file).includes(text), `${file}: ${text}`);
+  // Kept: the lawyer-reviewed sentences and the owner's own LP copy.
+  assert.ok(read("../lib/resolute/thermometer-copy.ts").includes("売買の時期を示すものではありません。"));
+  assert.ok(ja.includes("売買のタイミングを教えるものではありません。") && ja.includes("RESOLUTEは売買をすすめるものではありません。"));
 });
