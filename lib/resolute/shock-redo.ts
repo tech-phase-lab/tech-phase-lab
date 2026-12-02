@@ -105,6 +105,12 @@ const HEDGE = /とは限りません|とは限らない|かもしれません|�
 /** Other first-person words (the voice is 「私」). */
 const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自分も/;
 /** Buy / sell recommendations. */
+/** Closings the owner rejected (Dec 3: 「『次は〜です』でどっちも終わってる」): 「次は雇用統計です」「〜が焦点です」「〜に注目です」 and the
+ * same "what comes next" closing in other words. */
+export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15}(?:で分かります|で見えます|が焦点|に注目|を待ちます|待ち)|焦点(?:です|だ|になります|は)|注目(?:です|だ|しています|したい|は)|に注目|が焦点|で分かります|で見えてきます|で見えてくる|待ちです|を待つ(?:だけ|しかない)?(?:です|。|$)/;
+/** RESOLUTE is a crash-preparedness kit (owner, Dec 3: 「どういう立ち回りがいいのか、どう行動したらいいのか、本来の目的が書かれてない」):
+ * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
+export const STANCE = /何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[] };
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
@@ -137,6 +143,10 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   // headline or the summary.
   const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
   if (sentences.length && sentences.every(x => /[0-9０-９]/.test(x))) codes.push('no-view');
+  // At most one figure, and only to support the view (Dec 3: the line listed 5%, −4.8% and −2.6%).
+  if ((t.match(/\d+(?:[.,]\d+)*/g) ?? []).length > 1) codes.push('numbers');
+  if (NEXT_CLOSING.test(t)) codes.push('next-closing');
+  if (!STANCE.test(t)) codes.push('no-stance');
   // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
   if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
