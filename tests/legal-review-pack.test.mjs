@@ -92,7 +92,8 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.ok(!live.includes("支払いを確定する") && !live.includes("Complete payment"));
   // The other buttons keep their words; the footer links the full terms and the commerce notice.
   for (const kept of ["価格を確認して進む", "Check price and continue", "PayPalへ進む", "Continue to PayPal"]) assert.ok(live.includes(kept), kept);
-  assert.match(live, /href=\{termsHref\(en\)\} target="_blank"/); assert.match(live, /href=\{`\/commerce\$\{en/);
+  // Owner, Dec 2: both open in a sheet over the checkout; their real addresses still open a new tab without JavaScript.
+  assert.match(live, /<LegalLink doc="terms" en=\{en\} target="_blank"/); assert.match(live, /<LegalLink doc="commerce" en=\{en\} target="_blank"/);
 });
 
 test("3: PRO — the final button (account card, resume sheet) carries the same wording, with no renewal line above the tick on either (owner, Dec 2); the plan page sells nothing", () => {
@@ -235,8 +236,9 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   assert.ok(privacyJa.includes("Apple Push Notification service(Apple社)・Firebase Cloud Messaging(Google社)・Mozillaのプッシュサービス(Mozilla社)"));
   assert.ok(privacyEn.includes("Apple Push Notification service (Apple), Firebase Cloud Messaging (Google) or Mozilla's push service (Mozilla)"));
   // The commerce notice is reachable where the LPs and plan cards link.
-  assert.ok(lp.includes(`<Link href="/commerce">特定商取引法</Link>`));
-  assert.ok(lpEn.includes(`<Link href="/commerce?lang=en">Legal Notice</Link>`));
+  // Owner, Dec 2: in a sheet over the LP; the link's address is still /commerce (lib/legal/docs.ts legalHref).
+  assert.ok(lp.includes(`<LegalLink doc="commerce" en={false}>特定商取引法</LegalLink>`));
+  assert.ok(lpEn.includes(`<LegalLink doc="commerce" en>Legal Notice</LegalLink>`));
   assert.match(read("../app/research/plan-cards.tsx"), /export const TOKUSHOHO_HREF = "\/commerce";/);
   const page = read("../app/commerce/page.tsx");
   assert.match(page, /import commerce from "@\/lib\/legal\/commerce-ja";/); assert.match(page, /robots: \{ index: false, follow: false \}/);

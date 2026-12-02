@@ -1,10 +1,11 @@
 import { parseLegal } from "@/lib/legal/parse";
 import s from "./legal.module.css";
 
-export default function LegalDocument({ source }: { source: string }) {
+/** hideTitle: the legal sheet shows the title in its own top bar (app/legal/legal-doc-sheet.tsx), so the article skips it. */
+export default function LegalDocument({ source, hideTitle = false }: { source: string; hideTitle?: boolean }) {
   return <article className={s.doc}>
     {parseLegal(source).map((block, i) => {
-      if (block.kind === "title") return <h1 key={i}>{block.text}</h1>;
+      if (block.kind === "title") return hideTitle ? null : <h1 key={i}>{block.text}</h1>;
       if (block.kind === "heading") return <h2 key={i}>{block.text}</h2>;
       if (block.kind === "bullets") return <ul key={i}>{block.items.map((item, j) => <li key={j}>{item}</li>)}</ul>;
       if (block.kind === "table") return <div key={i} className={s.tableWrap}><table className={s.table}><thead><tr>{block.header.map((cell, j) => <th key={j} scope="col">{cell}</th>)}</tr></thead>

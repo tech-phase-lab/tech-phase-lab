@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BAR_STATE_KEY } from "@/lib/research/resolute-bar-state";
 import { ownedGuardScript } from "@/lib/resolute/landing-gate";
 import AlertSample from "./alert-sample";
@@ -10,6 +9,7 @@ import { Anchor, Feature, PcBar, stars } from "./parts";
 import s from "./lp.module.css";
 import Disclaimer from "../disclaimer";
 import BuyButton from "./buy-button";
+import LegalLink from "../../legal/legal-link";
 import { resolutePrice, type ResolutePrice } from "@/lib/resolute/price";
 
 // From 2027-03-01 00:00 JST the launch line and the struck-through price go and only ¥9,800 is shown (owner, Nov 2026).
@@ -186,7 +186,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
 
    {/* 8 フッター */}
    <footer className={s.foot}>
-    <nav><Link href="/commerce">特定商取引法</Link><Link href="/terms">利用規約</Link><Link href="/privacy">プライバシーポリシー</Link></nav>
+    <nav><LegalLink doc="commerce" en={false}>特定商取引法</LegalLink><LegalLink doc="terms" en={false}>利用規約</LegalLink><LegalLink doc="privacy" en={false}>プライバシーポリシー</LegalLink></nav>
     <Disclaimer />
    </footer>
   </main>

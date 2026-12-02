@@ -1,8 +1,7 @@
 "use client";
 import { useState, type CSSProperties } from "react";
-import { CONSENT_ERROR, CONSENT_LINE, NO_CONSENT, pressPurchase, privacyHref, tickConsent, type ConsentState } from "@/lib/legal/consent";
-
-const termsLink = (en: boolean) => en ? "/terms?lang=en" : "/terms";
+import { CONSENT_ERROR, CONSENT_LINE, NO_CONSENT, pressPurchase, tickConsent, type ConsentState } from "@/lib/legal/consent";
+import LegalLink from "./legal-link";
 
 /** The controls for a consent state kept by the screen (one useState). `require()` is called first by every purchase button:
  * null means stop (and the red line shows). */
@@ -30,12 +29,13 @@ const boxStyle = (checked: boolean): CSSProperties => ({ appearance: "none", Web
 const linkStyle: CSSProperties = { display: "inline", margin: 0, padding: 0, color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 };
 const errorStyle: CSSProperties = { margin: "8px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "#f07b6b", textAlign: "center" };
 
-/** 「利用規約とプライバシーポリシーに同意する」: small, one line, right above the purchase button. The links open in a new tab. */
+/** 「利用規約とプライバシーポリシーに同意する」: small, one line, right above the purchase button. The links open the
+ * document in a sheet over the page, so the tick and the scroll position stay (owner, Dec 2); without JavaScript they open a new tab. */
 export function ConsentCheck({ en, consent, className }: { en: boolean; consent: Consent; className?: string }) {
   const w = CONSENT_LINE[en ? "en" : "ja"];
   return <label className={className} style={className ? undefined : rowStyle} data-consent="">
     <input type="checkbox" style={boxStyle(consent.agreedAt !== null)} checked={consent.agreedAt !== null} aria-invalid={consent.missing || undefined} onChange={e => consent.set(e.target.checked)} />
-    <span style={textStyle}>{w.before}<a href={termsLink(en)} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</a>{w.between}<a href={privacyHref(en)} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</a>{w.after}</span>
+    <span style={textStyle}>{w.before}<LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</LegalLink>{w.between}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</LegalLink>{w.after}</span>
   </label>;
 }
 /** The red line right under the button, only after pressing it without the tick. */

@@ -10,7 +10,7 @@ function compile(path) {
   if (!cache.has(path)) {
     const out = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
     const mod = { exports: {} };
-    new Function("require", "module", "exports", out)(id => id === "@/lib/legal/disclaimer" ? require("../lib/legal/disclaimer.ts") : id === "@/lib/legal/consent" ? require("../lib/legal/consent.ts") : require(id), mod, mod.exports);
+    new Function("require", "module", "exports", out)(id => id === "@/lib/legal/disclaimer" ? require("../lib/legal/disclaimer.ts") : id === "@/lib/legal/consent" ? require("../lib/legal/consent.ts") : id === "@/lib/legal/docs" ? require("../lib/legal/docs.ts") : id === "./legal-link" ? compile("../app/legal/legal-link.tsx") : require(id), mod, mod.exports);
     cache.set(path, mod.exports);
   }
   return cache.get(path);
