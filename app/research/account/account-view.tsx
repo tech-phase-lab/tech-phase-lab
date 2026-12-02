@@ -6,7 +6,8 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, DeleteAccountSheet, NameSheet, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, DeleteAccountSheet, NameSheet, UpgradeSheet, startCheckout, type Mode } from "./account-sheets";
+import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard from "../pro-offer-card";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { ProFeatures } from "../plan-cards";
@@ -91,7 +92,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const [tick, setTick] = useState(0);
   const [renewal, setRenewal] = useState<AutoRenewal>(null);
   const [renewalBusy, setRenewalBusy] = useState(false);
-  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete">("");
+  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
 
   useEffect(() => {
@@ -180,7 +181,6 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const unknown = effective === "pro" && !preview && contract.state !== "loading" && !stopped && !activeContract;
   const loadingContract = effective === "pro" && !preview && contract.state === "loading";
   const freeUnverified = effective === "free" && !preview && !owner && (contract.state === "unknown" || (c !== null && !(c.verification === "verified" && c.status === "none")));
-  const accessUntil = formatDay(c?.accessExpiresAt, ja);
 
   // The owner is one person with no contract: "no paid contract" is shown from the start and only replaced when the server says otherwise.
   const ownerContractText = c?.verification === "verified" && c.status === "active" ? t("有料契約\nあり", "Paid subscription")
@@ -215,7 +215,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
     </div>
     {!owner && me?.iconEditable !== false && <button type="button" className={styles.pencil} aria-label={t("アイコンを変更", "Change icon")} disabled={!me} onClick={() => setSheet("avatar")}>{I.pencil}</button>}
   </div>;
-  const stopTag = <span className={`${styles.pt} ${styles.ptStop}`}>{t("自動更新停止済み", "Renewal stopped")}</span>;
+  const stopTag = <span className={`${styles.pt} ${styles.ptUntil}`}>{c?.accessExpiresAt ? untilLabel(c.accessExpiresAt, ja) : "—"}</span>;
 
   // ---- plan card
   const price = c?.amount && c.currency ? formatAmount(c.amount, c.currency) : null;
@@ -229,26 +229,30 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
           {checkout.error === "failed" && <div className={styles.ctaNote} role="alert">{t("お申し込みを開始できませんでした。時間をおいて、もう一度お試しください。", "Could not start checkout. Please try again shortly.")}</div>}
           {checkout.error === "existing" && <div className={styles.ctaNote} role="alert">{t("手続き中の契約があります。", "A checkout is already in progress.")} <Link href="/research/account/billing" prefetch={false} style={{ color: "#e7c982" }}>{t("手続きを再開する", "Resume")}</Link></div>}
         </>}><ProFeatures ja={ja} /></ProOfferCard>
-    : <div className={`${styles.cd} ${styles.cdGold} ${styles.pro}`} style={{ marginTop: 0, minHeight: loadingContract ? 285 : undefined }}>
-        <div className={styles.proHead}><Crown size={46} /><div style={{ flex: 1, minWidth: 0 }}><div className={styles.proName}>Tech Phase PRO</div>
-          <div className={styles.proTagRow}>{unknown ? <span className={`${styles.pt} ${styles.ptUnknown}`}>{t("確認できません", "Unavailable")}</span> : stopped ? stopTag : loadingContract ? <span className={`${styles.pt} ${styles.ptUnknown}`}>{t("確認中", "Checking")}</span> : <span className={`${styles.pt} ${styles.ptOn}`}><i />{t("利用中", "Active")}</span>}</div></div></div>
+    : <><div className={`${styles.cd} ${styles.cdGold} ${styles.pro}`} style={{ marginTop: 0, minHeight: loadingContract ? 285 : undefined }} data-pro-card="">
+        {/* 見本1-1 / 1-4 (owner pack, Dec 2): the crown, the name and one tag on a line; the rest follows the contract. */}
+        <div className={styles.proHead}><Crown size={40} /><div className={styles.proName} style={{ flex: 1, minWidth: 0 }}>Tech Phase PRO</div>
+          {unknown ? <span className={`${styles.pt} ${styles.ptUnknown}`}>{t("確認できません", "Unavailable")}</span> : stopped ? stopTag : loadingContract ? <span className={`${styles.pt} ${styles.ptUnknown}`}>{t("確認中", "Checking")}</span> : <span className={`${styles.pt} ${styles.ptOn}`}>{t("契約中", "Active")}</span>}</div>
         {unknown ? <>
             <p className={styles.note} style={{ marginTop: 14 }} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")}</p>
             <button type="button" className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 12 }} onClick={recheck}>{t("再確認", "Check again")}</button>
           </>
-          : <>
-            {!loadingContract && <div className={styles.kvs}>
-              <div className={styles.kv}><span>{t("料金", "Price")}</span><b>{preview ? t("¥29,800 / 年", "¥29,800 / year") : price ? `${price} / ${period === "year" ? t("年", "year") : t("月", "month")}` : "—"} {(preview || c?.currency) && <small>{preview ? "JPY" : c?.currency}</small>}</b></div>
-              {preview && <div className={styles.kv}><span>{t("次回請求日", "Next billing date")}</span><b>{t("（表示例）", "(sample)")}</b></div>}
-              {activeContract && <div className={styles.kv}><span>{t("次回請求日", "Next billing date")}</span><b>{formatDay(c?.nextBillingAt, ja)}</b></div>}
-              {stopped && <div className={styles.kv}><span>{t("利用期限", "Access until")}</span><b>{accessUntil}</b></div>}
-            </div>}
-            {stopped && <p className={styles.note}>{t("この日まで、PROの機能を利用できます。", "PRO stays available until this date.")}</p>}
-            {mode && !preview && !loadingContract && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false}>{t("支払い方法・履歴を確認", "Payment method & history")} {I.ext}</Link>}
-            {mode && !preview && activeContract && <Link className={styles.link} href="/research/account/cancel" prefetch={false}>{t("解約の手続きへ", "Cancel membership")}</Link>}
-            {preview && <button type="button" className={styles.link} disabled>{t("自動更新を停止する", "Turn off auto-renewal")}</button>}
+          : stopped ? <>
+            <p className={styles.note} style={{ marginTop: 14 }}>{t("自動更新は止まっています", "Auto-renew is off")}</p>
+            <button type="button" className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} disabled={!mode} onClick={() => setSheet("resume")}>{t("PROを続ける", "Keep PRO")}</button>
+          </>
+          : !loadingContract && <>
+            <div className={styles.price}><span className={styles.priceN}>{preview ? "¥29,800" : price ?? "—"}</span><span className={styles.priceU}>/ {(preview || period === "year") ? t("年", "year") : t("月", "month")}</span></div>
+            <div className={styles.pair} data-pair="">
+              <div><span>{t("次の請求日", "Next billing")}</span><b>{preview ? t("（表示例）", "(sample)") : c?.nextBillingAt ? dayLabel(c.nextBillingAt, ja) : "—"}</b></div>
+              <div><span>{t("お支払い", "Payment")}</span><b>PayPal</b></div>
+            </div>
+            {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("お支払いと履歴", "Billing & history")}</Link>}
           </>}
-      </div>;
+      </div>
+      {(mode || preview) && activeContract && <Link className={styles.cancelLink} href="/research/account/cancel" prefetch={false}>{t("PROを解約する", "Cancel PRO")}</Link>}
+      {preview && <button type="button" className={styles.cancelLink} disabled>{t("PROを解約する", "Cancel PRO")}</button>}
+    </>;
 
   // ---- RESOLUTE
   const resoluteCard = <div className={styles.res}>
@@ -358,7 +362,8 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
 
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
-    {sheet === "delete" && <DeleteAccountSheet ja={ja} onClose={closePlain} onDeleted={async () => {
+    {sheet === "resume" && stopped && c && <UpgradeSheet ja={ja} mode={mode} refresh={refresh} onClose={closePlain} resume currency={c.currency ?? "JPY"} period={c.period ?? "month"} />}
+    {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       forgetMemberHint();
       try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }
       window.location.assign("/research?account=deleted");
