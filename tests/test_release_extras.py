@@ -43,8 +43,8 @@ class ReleaseExtras(unittest.TestCase):
     def test_every_value_is_in_the_release(self):
         text = ' '.join(fixture('crwd-results-q2fy27.txt').split()).replace(',', '')
         for key, value, prior, *_ in self.extras('CRWD', 'crwd-results-q2fy27.txt'):
-            if key.startswith('guidance-') or key == 'arr':
-                continue
+            if key.startswith('guidance-') or key == 'arr' or key == 'gross-margin':
+                continue  # gross margin: the statement's own gross profit / revenue (issuer_result_flash.release_tables, Dec 2)
             number = value.strip('$MB')
             self.assertIn(number, text, key)
 

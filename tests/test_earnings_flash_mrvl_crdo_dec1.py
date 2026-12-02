@@ -61,14 +61,14 @@ class MarvellQ3FY27(unittest.TestCase):
 
     def test_a_reconciliation_that_does_not_add_up_is_left_out(self):
         text = flat('marvell-results-q3fy27.txt').replace('Non-GAAP diluted net income per share $ 1.11', 'Non-GAAP diluted net income per share $ 1.31')
-        facts = {f[0] for f in flash.PROFILES['MRVL']['parse'](text, None)['facts']}
+        facts = {f[0] for f in release_extras.supplement(text, flash.PROFILES['MRVL']['parse'](text, None))['facts']}
         self.assertNotIn('adjusted-eps', facts)
         self.assertNotIn('adjusted-net-income', facts)
         self.assertIn('eps', facts)
         bad_margin = flat('marvell-results-q3fy27.txt').replace('Non-GAAP gross margin 58.4 %', 'Non-GAAP gross margin 68.4 %')
-        self.assertNotIn('adjusted-gross-margin', {f[0] for f in flash.PROFILES['MRVL']['parse'](bad_margin, None)['facts']})
+        self.assertNotIn('adjusted-gross-margin', {f[0] for f in release_extras.supplement(bad_margin, flash.PROFILES['MRVL']['parse'](bad_margin, None))['facts']})
         bad_segment = flat('marvell-results-q3fy27.txt').replace('Data center $ 2,650.4', 'Data center $ 2,750.4')
-        self.assertNotIn('data-center-revenue', {f[0] for f in flash.PROFILES['MRVL']['parse'](bad_segment, None)['facts']})
+        self.assertNotIn('data-center-revenue', {f[0] for f in release_extras.supplement(bad_segment, flash.PROFILES['MRVL']['parse'](bad_segment, None))['facts']})
 
 
 class CredoQ2FY27(unittest.TestCase):
@@ -154,3 +154,15 @@ class ResultsPostExpectations(unittest.TestCase):
         # a post from before the release is not this quarter's
         db.execute("UPDATE signal_documents SET first_seen_at='2026-11-30T21:00:00+00:00'")
         self.assertFalse(any('consensus' in f.get('comparisons', {}) for f in c.attach(db, payload)['facts']))
+
+
+class TradeTheNewsExpectations(unittest.TestCase):
+    """The second results account the X intake already reads (x-tradethenews): "v ...e" pairs."""
+
+    def test_pairs_and_outlook(self):
+        import release_consensus as c
+        from decimal import Decimal as D
+        self.assertEqual([(s, k, a, e) for s, _l, k, a, e in c.ttn_readings('$MRVL Marvell Technology Q3 Adj EPS $1.11 v $1.10e; Rev $3.16B v $3.15Be')],
+                         [('results', 'share', D('1.11'), D('1.10')), ('results', 'money', D('3160.00'), D('3150.00'))])
+        self.assertEqual([(s, k, a, e) for s, _l, k, a, e in c.ttn_readings('Sees Q4 Rev $3.9B +/- 5% v $3.85Be')],
+                         [('guidance', 'money', D('3900.0'), D('3850.00'))])

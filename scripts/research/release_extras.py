@@ -19,7 +19,7 @@ import issuer_result_flash as flash
 AMOUNT = r'\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?(billion|million)\b'
 PER_SHARE = r'\$(\d+\.\d{2})\b'
 PRIOR_AMOUNT = r'(?:,? compared to (a (?:net )?loss of )?' + AMOUNT + r')?'
-PRIOR_SHARE = r'(?:,? compared to (a (?:net )?loss of )?' + PER_SHARE + r')?'
+PRIOR_SHARE = r'(?:,? compared (?:to|with) (a (?:net )?loss of )?' + PER_SHARE + r')?'
 GAP = r'[^$.;•]{0,120}?'
 NOT_RANGE = r'(?!\s*(?:to|-|\u2013|and)\s*\$)'
 
@@ -32,6 +32,8 @@ LABELS = {
     'data-center-revenue': ('データセンター売上高', 'Data Center revenue'),
     'gross-margin': ('粗利益率', 'Gross margin'),
     'cash-and-investments': ('現金・短期投資', 'Cash and short-term investments'),
+    'adjusted-gross-margin': ('調整後粗利益率', 'Adjusted gross margin'),
+    'adjusted-operating-income': ('調整後営業利益', 'Adjusted operating income'),
 }
 
 # key, pattern, kind ('amount' | 'share' | 'percent'). Groups: value [+ unit], then optional prior (loss flag, value [, unit]).
@@ -41,7 +43,7 @@ SENTENCES = (
                                 + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
     # "record non-GAAP diluted EPS of $9.45" (Dell), "non-GAAP diluted EPS was $1.22" (KLA): the words right before the figure, so an
     # outlook ("non-GAAP diluted EPS guidance of $29.68") never matches
-    ('adjusted-eps', re.compile(r'(?<![A-Za-z-])(?i:non-GAAP diluted EPS) (?:was|of) ' + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
+    ('adjusted-eps', re.compile(r'(?<![A-Za-z-])(?i:non-GAAP (?:fully )?diluted EPS) (?:was|of) ' + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
     ('adjusted-net-income', re.compile(r'(?i:non-GAAP net income)(?: attributable to [A-Za-z .,]{1,40}?)? (?:was|of) ' + AMOUNT
                                        + PRIOR_AMOUNT), 'amount'),
     ('free-cash-flow', re.compile(r'(?i:free cash flow) (?:was|totaled) ' + AMOUNT + PRIOR_AMOUNT), 'amount'),
@@ -215,6 +217,11 @@ NEXT_MARGIN = (
      ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),                                                       # MRVL, CRDO
     ('guidance-adjusted-gross-margin', re.compile(r'(?i:non-GAAP) gross margin is expected to be (?:between )?' + PCT + r' (?:to|and) ' + PCT),
      ('次四半期見通し 調整後粗利益率', 'Next-quarter guidance Adjusted gross margin')),
+    # TSMC: "Gross profit margin is expected to be between 65% and 67%; Operating profit margin is expected to be between 56.5% and 58.5%"
+    ('guidance-gross-margin', re.compile(r'Gross profit margin is expected to be between ' + PCT + r' and ' + PCT),
+     ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),
+    ('guidance-operating-margin', re.compile(r'Operating profit margin is expected to be between ' + PCT + r' and ' + PCT),
+     ('次四半期見通し 営業利益率', 'Next-quarter guidance Operating margin')),
 )
 QUARTER_NAMES = ('first', 'second', 'third', 'fourth')
 QUARTER_PHRASE = re.compile(r'(?i)\b(?:(first|second|third|fourth)[- ]quarter (?:of )?(?:fiscal (?:year )?)?(20\d\d)'
@@ -223,8 +230,8 @@ QUARTER_PHRASE = re.compile(r'(?i)\b(?:(first|second|third|fourth)[- ]quarter (?
 
 def following_quarter(period):
     """'Q2 2026' -> (3, 2026); 'Q4 FY2026' -> (1, 2027); None for any other period."""
-    m = re.fullmatch(r'Q([1-4]) (?:FY)?(20\d\d)', period or '')
-    return (int(m[1]) % 4 + 1, int(m[2]) + (m[1] == '4')) if m else None
+    m = re.fullmatch(r'Q([1-4]) (?:FYE?)?(20\d\d|\d\d)', period or '')  # 'Q2 FYE27': Arm's own name for its fiscal year
+    return (int(m[1]) % 4 + 1, (int(m[2]) if len(m[2]) == 4 else 2000 + int(m[2])) + (m[1] == '4')) if m else None
 
 
 def named_quarter(before):
@@ -319,6 +326,169 @@ def same_outlook(text, at):
     return out
 
 
+# ---- figures some companies print only in their own table shapes (earnings-card-1202 §7-3: the previous quarter of every watched company
+# read, Dec 2). Each pattern is specific to one layout; a figure is taken only when the whole row reads.
+D = r'(\d+(?:\.\d+)?)'
+TABLE_MARGINS = (
+    # Dell: "Percentage of Total Net Revenue: Gross margin 21.0 % 20.7 % ..." (this quarter, a year earlier, then year to date)
+    ('dell', re.compile(r'Percentage of Total Net Revenue: Gross margin ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 2),)),
+    # Micron: "Gross margin 47,047 35,056 5,054 47,204 35,199 5,169 Percent of revenue 86.8 % 84.6 % 44.7 % 87.0 % 84.9 % 45.7 %"
+    # (GAAP this quarter, last quarter, a year earlier, then the same three non-GAAP)
+    # Arm: "Gross margin (%) 97.1% 97.4% 97.9% 98.2%" (GAAP this quarter, a year earlier, then non-GAAP)
+    ('arm', re.compile(r'Gross margin \(%\) ' + D + r' ?% ' + D + r' ?% ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 2), ('adjusted-gross-margin', 3, 4))),
+    ('micron', re.compile(r'Gross margin [\d,]+ [\d,]+ [\d,]+ [\d,]+ [\d,]+ [\d,]+ Percent of revenue ' + D + r' ?% ' + D + r' ?% ' + D + r' ?% '
+                          + D + r' ?% ' + D + r' ?% ' + D + r' ?%'), (('gross-margin', 1, 3), ('adjusted-gross-margin', 4, 6))),
+)
+
+
+def table_margins(flat):
+    out = []
+    for _name, pattern, picks in TABLE_MARGINS:
+        found = {m.groups() for m in pattern.finditer(flat)}
+        if len(found) != 1:
+            continue
+        g = found.pop()
+        out += [(key, g[now - 1] + '%', g[ago - 1] + '%', None) for key, now, ago in picks]
+    return out
+
+
+NUM = r'(\(?-?[\d,]+(?:\.\d+)?\)?)'
+
+
+def nebius_statement(flat):
+    """Nebius prints its statement with the year-earlier column first (2025 2026): operating income and diluted EPS read from it, each
+    checked (revenues - total operating costs = operating income; net income / diluted shares = EPS) in both columns."""
+    t = re.sub(r'\(([\d,.]+) \)', r'(\1)', flat)
+    head = re.search(r'Consolidated Statements of Operations \(in millions of U\.S\. dollars.{0,200}?Revenues ' + NUM + ' ' + NUM, t)
+    if not head:
+        return []
+    block = t[head.start():head.start() + 3000]
+    val = lambda x: flash.signed(x)
+    rev = [val(head[1]), val(head[2])]
+    total = re.search(r'Total operating costs and expenses ' + NUM + ' ' + NUM, block)
+    op = re.search(r'Income / \(loss\) from operations ' + NUM + ' ' + NUM, block)
+    out = []
+    if total and op and all(abs(rev[i] - val(total[i + 1]) - val(op[i + 1])) <= Decimal('0.15') for i in (0, 1)):
+        out.append(('operating-income', flash.money_millions(val(op[2])), flash.money_millions(val(op[1])), None, ('営業損益', 'Operating income / (loss)')))
+    net = re.search(r'Net income / \(loss\) ' + NUM + ' ' + NUM + ' ' + NUM, block)
+    eps = re.search(r'Net income / \(loss\) per Class A and Class B share: Basic ' + NUM + ' ' + NUM + ' ' + NUM + ' ' + NUM + ' Diluted ' + NUM + ' ' + NUM, block)
+    shares = re.search(r'per share computation: Basic [\d,]+ [\d,]+ [\d,]+ [\d,]+ Diluted ([\d,]+) ([\d,]+)', block)
+    if net and eps and shares:
+        n = [val(net[1]), val(net[2])]
+        e = [val(eps[5]), val(eps[6])]
+        sh = [Decimal(shares[1].replace(',', '')) / 1_000_000, Decimal(shares[2].replace(',', '')) / 1_000_000]
+        if all(sh[i] > 0 and abs(n[i] / sh[i] - e[i]) <= Decimal('0.015') + abs(e[i]) * Decimal('0.02') for i in (0, 1)):
+            out.append(('eps', flash.per_share(e[1]), flash.per_share(e[0]), None, ('EPS（希薄化後）', 'Diluted EPS')))
+    return out
+
+
+def broadcom_highlights(flat):
+    """Broadcom's 'Financial Highlights' table (GAAP and non-GAAP, this quarter and a year earlier) and its revenue by segment."""
+    m = re.search(r'Financial Highlights GAAP Non-GAAP \(Dollars in millions, except per share data\) Q(\d) (\d\d) Q\1 (\d\d) Change Q\1 \2 Q\1 \3 Change (.{0,700})', flat)
+    if not m:
+        return []
+    block, out = m[4], []
+    cell = r'\$ ([\d,]+(?:\.\d+)?) \$ ([\d,]+(?:\.\d+)?) [+-]\d+ % '
+    for key, label, kind in (('adjusted-operating-income', 'Operating income', 'amount'), ('adjusted-net-income', 'Net income', 'amount'),
+                             ('adjusted-eps', r'Earnings per common share - diluted', 'share')):
+        r = re.search(label + ' ' + cell + cell, block)
+        if not r:
+            continue
+        a, b = Decimal(r[3].replace(',', '')), Decimal(r[4].replace(',', ''))
+        out.append((key, flash.per_share(a) if kind == 'share' else flash.money_millions(a), flash.per_share(b) if kind == 'share' else flash.money_millions(b), None))
+    seg = re.search(r'Net revenue by segment \(Dollars in millions\) Q\d \d\d Q\d \d\d Change Semiconductor solutions \$ ([\d,]+) \d+ % \$ ([\d,]+) \d+ % [+-]\d+ % '
+                    r'Infrastructure software ([\d,]+) \d+ ([\d,]+) \d+ [+-]\d+ % Total net revenue \$ ([\d,]+) 100 % \$ ([\d,]+) 100 %', flat)
+    if seg:
+        v = [Decimal(x.replace(',', '')) for x in seg.groups()]
+        if v[0] + v[2] == v[4] and v[1] + v[3] == v[5]:  # the segments add up in both columns
+            out += [('segment-semiconductor-revenue', flash.money_millions(v[0]), flash.money_millions(v[1]), None, ('半導体ソリューション', 'Semiconductor solutions')),
+                    ('segment-software-revenue', flash.money_millions(v[2]), flash.money_millions(v[3]), None, ('インフラソフトウェア', 'Infrastructure software'))]
+    return out
+
+
+def tsmc_table(flat):
+    """TSMC: the gross margin of this quarter and a year earlier from its own table (Net sales and Gross profit, NT$ million)."""
+    m = re.search(r'Net sales ([\d,]+) ([\d,]+) -?[\d.]+ [\d,]+ -?[\d.]+ Gross profit ([\d,]+) ([\d,]+) ', flat)
+    if not m or 'TSMC' not in flat[:4000]:
+        return []
+    v = [Decimal(x.replace(',', '')) for x in m.groups()]
+    if not (v[0] > 0 and v[1] > 0):
+        return []
+    q = lambda a, b: format((a / b * 100).quantize(Decimal('0.1')), 'f') + '%'
+    out = [('gross-margin', q(v[2], v[0]), q(v[3], v[1]), None)]
+    # earnings-card-1202 §7-1: TSMC's EPS per share (NT$) and per ADR unit (US$), both as the release prints them
+    adr = {m[1] for m in re.finditer(r'diluted earnings per share of NT\$\d+\.\d\d \(US\$(\d+\.\d\d) per ADR unit\)', flat)}
+    if len(adr) == 1:
+        out.append(('adr-eps', flash.per_share(Decimal(adr.pop())), None, None, ('EPS（ADR1単位）', 'EPS per ADR unit')))
+    outlook = re.search(r'expects the overall performance for (?:first|second|third|fourth) quarter 20\d\d to be as follows(.{0,600})', flat)
+    if outlook:
+        for key, label, ja in (('guidance-gross-margin', 'Gross profit margin', '粗利益率'), ('guidance-operating-margin', 'Operating profit margin', '営業利益率')):
+            g = re.search(label + r' is expected to be between ' + PCT + r' and ' + PCT, outlook[1])
+            if g:
+                out.append((key, f'{g[1]}%-{g[2]}%', None, None, (f'次四半期見通し {ja}', f'Next-quarter guidance {label}')))
+    return out
+
+
+QUARTER_WORD = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4}
+AMOUNT_B = r'\$' + N + r' (billion|million)'
+
+
+def company_outlooks(flat, period):
+    """The next quarter's outlook in layouts the sentence readers above do not know (Dec 2): Amazon, Sandisk's outlook table, Vertiv's
+    midpoints, Arm's guidance table, ASML's euros. Only for the quarter after the release's own."""
+    want = following_quarter(period)
+    out = []
+    if not want:
+        return out
+    m = re.search(r'(First|Second|Third|Fourth) Quarter (20\d\d) Guidance\s?•\s?Net sales are expected to be between ' + AMOUNT_B + ' and ' + AMOUNT_B, flat)
+    if m and (QUARTER_WORD[m[1].lower()], int(m[2])) == want:  # Amazon
+        lo, hi = millions(m[3], m[4]), millions(m[5], m[6])
+        if 0 < lo < hi:
+            out.append(('guidance-revenue', flash.money_millions(lo) + '-' + flash.money_millions(hi), None, None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')))
+    m = re.search(r'Business Outlook for Fiscal (First|Second|Third|Fourth) Quarter of (20\d\d).{0,120}?GAAP Non-GAAP(?:\(\d\))? Revenue \$([\d,]+) - \$([\d,]+) '
+                  r'Gross Margin ' + D + r'% - ' + D + r'% ' + D + r'% - ' + D + r'% Operating Expenses \$([\d,]+) - \$([\d,]+) \$([\d,]+) - \$([\d,]+)', flat)
+    if m and (QUARTER_WORD[m[1].lower()], int(m[2])) == want:  # Sandisk (in millions)
+        rng = lambda a, b: flash.money_millions(millions(a, 'million')) + '-' + flash.money_millions(millions(b, 'million'))
+        out += [('guidance-revenue', rng(m[3], m[4]), None, None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')),
+                ('guidance-gross-margin', f'{m[5]}%-{m[6]}%', None, None, ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),
+                ('guidance-adjusted-gross-margin', f'{m[7]}%-{m[8]}%', None, None, ('次四半期見通し 調整後粗利益率', 'Next-quarter guidance Adjusted gross margin')),
+                ('guidance-operating-expenses', rng(m[9], m[10]), None, None, ('次四半期見通し 営業費用', 'Next-quarter guidance Operating expenses')),
+                ('guidance-adjusted-operating-expenses', rng(m[11], m[12]), None, None, ('次四半期見通し 調整後営業費用', 'Next-quarter guidance Adjusted operating expenses'))]
+        eps = re.search(r'N/A \$(\d+\.\d\d) - \$(\d+\.\d\d) Diluted Shares', flat[m.end():m.end() + 600])
+        if eps:
+            out.append(('guidance-adjusted-eps', flash.per_share(Decimal(eps[1])) + '-' + flash.per_share(Decimal(eps[2])), None, None,
+                        ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS')))
+    m = re.search(r'Expects (first|second|third|fourth) quarter (20\d\d) net sales of \$([\d,]+) million', flat)
+    if m and (QUARTER_WORD[m[1].lower()], int(m[2])) == want:  # Vertiv: the midpoint of its range
+        out.append(('guidance-revenue', flash.money_millions(millions(m[3], 'million')), None, None, ('次四半期見通し 売上高（中央値）', 'Next-quarter guidance Revenue (midpoint)')))
+        e = re.search(r'quarter ' + m[2] + r' diluted EPS of \$(\d+\.\d\d) and adjusted diluted EPS of \$(\d+\.\d\d), each at the midpoint', flat)
+        if e:
+            out += [('guidance-eps', flash.per_share(Decimal(e[1])), None, None, ('次四半期見通し EPS（中央値）', 'Next-quarter guidance EPS (midpoint)')),
+                    ('guidance-adjusted-eps', flash.per_share(Decimal(e[2])), None, None, ('次四半期見通し 調整後EPS（中央値）', 'Next-quarter guidance Adjusted EPS (midpoint)'))]
+    m = re.search(r'Q([1-4]) FYE(\d\d)Guidance Q([1-4]) FYE(\d\d)Results Q([1-4]) FYE(\d\d)Guidance Revenue \$([\d.]+)bn \+/- \$(\d+)m \$([\d.]+)bn '
+                  r'\$([\d.]+)bn \+/- \$(\d+)m Non-GAAP operating expense(?: \(\d\))? ~\$(\d+)m \$(\d+)m ~\$(\d+)m Non-GAAP fully diluted earnings per share'
+                  r'(?: \(\d\))? \$(\d+\.\d\d) \+/- \$(\d+\.\d\d) \$(\d+\.\d\d) \$(\d+\.\d\d) \+/- \$(\d+\.\d\d)', flat)
+    if m and (int(m[5]), 2000 + int(m[6])) == want:  # Arm's guidance table: last quarter's guidance, its result, next quarter's guidance
+        out += [('guidance-revenue', f'{flash.money_millions(millions(m[10], "billion"))} ± {flash.money_millions(Decimal(m[11]))}', None, None,
+                 ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')),
+                ('guidance-adjusted-operating-expenses', flash.money_millions(Decimal(m[14])), None, None, ('次四半期見通し 調整後営業費用（約）', 'Next-quarter guidance Adjusted operating expenses (approx.)')),
+                ('guidance-adjusted-eps', f'{flash.per_share(Decimal(m[18]))} ± {flash.per_share(Decimal(m[19]))}', None, None,
+                 ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS'))]
+    m = re.search(r'forward-looking guidance for Q([1-4]) FY (20\d\d): •Total revenues are expected to grow between ' + D + r'% and ' + D + r'% in constant currency and USD\.'
+                  r'.{0,220}?Non-GAAP earnings per share is expected to be between \$(\d+\.\d\d) and \$(\d+\.\d\d) in constant currency and between '
+                  r'\$(\d+\.\d\d) and \$(\d+\.\d\d) in USD', flat)
+    if m and (int(m[1]), int(m[2])) == want:  # Oracle: revenue as growth (constant currency and USD alike), EPS in USD
+        out += [('guidance-revenue-growth', f'{m[3]}%-{m[4]}%', None, None, ('次四半期見通し 売上高の伸び（前年比）', 'Next-quarter guidance Revenue growth')),
+                ('guidance-adjusted-eps', flash.per_share(Decimal(m[7])) + '-' + flash.per_share(Decimal(m[8])), None, None,
+                 ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS'))]
+    m = re.search(r'ASML expects Q([1-4]) (20\d\d) total net sales between €(\d+(?:\.\d+)?) billion and €(\d+(?:\.\d+)?) billion, and a gross margin '
+                  r'(?:around|of approximately|between) (\d+(?:\.\d+)?)%', flat)
+    if m and (int(m[1]), int(m[2])) == want:  # ASML, in euros as it reports
+        out += [('guidance-revenue', f'€{m[3]}B-€{m[4]}B', None, None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')),
+                ('guidance-gross-margin', f'{m[5]}%', None, None, ('次四半期見通し 粗利益率（前後）', 'Next-quarter guidance Gross margin (around)'))]
+    return out
+
+
 MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december')
 ACQUISITION = re.compile(r'(?:On ([A-Z][a-z]+) (\d{1,2}), (20\d\d), )?(?:the Company|[A-Z][A-Za-z]+(?: Technology)?(?:, Inc\.)?|we) '
                          r'(?:entered into|signed) (?:a definitive |an |a )?(?:merger )?agreement to acquire [A-Z][A-Za-z0-9.&\- ]{1,60}? \((?:“|")([A-Z][A-Za-z0-9&\-]{1,30})(?:”|")\)')
@@ -351,9 +521,18 @@ def supplement(text, parsed):
         head = flat[:outlook.start()] if outlook else flat[:12000]
         have = {f[0] for f in parsed['facts']}
         extra = []
-        stated = [] if 'guidance-revenue' in have else (next_quarter_guidance(flat, parsed.get('period')) or sentence_guidance(flat))
-        for fact in sentence_facts(head) + table_guidance(flat) + stated:
-            if fact[0] in have or fact[0] in {e[0] for e in extra}:
+        # the table parser's own revenue outlook stays; the company layouts still add the rest of that outlook (ASML's gross margin)
+        stated = company_outlooks(flat, parsed.get('period')) if 'guidance-revenue' in have else (
+            next_quarter_guidance(flat, parsed.get('period')) or company_outlooks(flat, parsed.get('period')) or sentence_guidance(flat))
+        facts_now = list(parsed['facts'])
+        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + sentence_facts(head) + table_guidance(flat) + stated:
+            if fact[0] in have:
+                # the same figure without its year-earlier value: a table that prints both fills it in (TSMC's gross margin)
+                i = next(i for i, f in enumerate(facts_now) if f[0] == fact[0])
+                if fact[1] == facts_now[i][1] and len(facts_now[i]) > 2 and facts_now[i][2] is None and fact[2]:
+                    facts_now[i] = (facts_now[i][0], facts_now[i][1], fact[2], *facts_now[i][3:])
+                continue
+            if fact[0] in {e[0] for e in extra}:
                 continue
             if fact[0] == 'guidance-revenue' and 'guidance-revenue' in have:
                 continue
@@ -361,13 +540,15 @@ def supplement(text, parsed):
         points = release_points(flat)
         if points:
             parsed = {**parsed, 'points': points}
+        if facts_now != list(parsed['facts']) or 'tables' in parsed:
+            parsed = {k: v for k, v in {**parsed, 'facts': facts_now}.items() if k != 'tables'}
         if not extra:
             return parsed
         facts = list(parsed['facts'])
         # results figures go before the outlook, the outlook stays last
         at = next((i for i, f in enumerate(facts) if f[0].startswith('guidance-') or f[0] == 'capex-guidance'), len(facts))
         for key, value, prior, growth, *labels in extra:
-            ja, en = labels[0] if labels else LABELS[key]
+            ja, en = labels[0] if labels else LABELS.get(key) or flash.LABELS[key]
             fact = (key, value, prior, (ja, en), growth) if growth else (key, value, prior, (ja, en))
             if key.startswith('guidance-'):
                 facts.append(fact)

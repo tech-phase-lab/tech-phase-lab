@@ -59,7 +59,9 @@ OUTLOOK = {
     'STX': (['$4.1B ± $100M', '$7.30 ± $0.20'], ['$4.8B ± $100M', '$9.20 ± $0.20']), 'ALAB': (['$540M-$560M'], ['$730M-$750M']),
     'AAOI': (['$255M-$290M'], ['$385M-$420M']), 'MRVL': (['$2.7B ± 5%', '$0.93 ± $0.05'], ['$3.15B ± 5%', '$1.10 ± $0.05']), 'CRDO': (['$465M-$475M'], ['$525M-$535M']),  # Dec 2: MRVL's non-GAAP EPS outlook is read too
     'AMAT': (['$10.25B ± $500M', '$4.02 ± $0.20'], ['$11.1B ± $500M', '$4.35 ± $0.20']),
-    'GOOGL': ([], []), 'MSFT': ([], []), 'GEV': ([], []), 'ORCL': ([], []), 'VRT': ([], []), 'IONQ': ([], []),
+    'GOOGL': ([], []), 'MSFT': ([], []), 'GEV': ([], []), 'IONQ': ([], []),
+    'ORCL': ([], ['$1.85-$1.93']),  # Dec 2: Oracle's non-GAAP EPS outlook in USD (its revenue outlook is a growth rate, guidance-revenue-growth)
+    'VRT': ([], ['$4.413B', '$2.25']),  # Dec 2: Vertiv's midpoints ("Expects fourth quarter 2026 net sales of $4,413 million")
 }
 
 

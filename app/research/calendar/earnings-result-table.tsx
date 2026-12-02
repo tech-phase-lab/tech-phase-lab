@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ResultBrief, ResultFact } from "@/lib/research/market-results";
 import type { EpsConsensus } from "@/lib/research/x-post-copy";
 import { parseAmount } from "@/lib/research/x-post-copy";
-import { cardCopy, cardLoading, earningsCard, periodText, type CardRow, type Dot, type EarningsCard } from "@/lib/research/earnings-card";
+import { cardCopy, cardLoading, earningsCard, monthlyCard, periodText, type CardRow, type Dot, type EarningsCard } from "@/lib/research/earnings-card";
 import { percentText, reactionDay, reactionLines, type ReactionQuote } from "@/lib/research/earnings-reaction";
 import { formatDisplay } from "@/lib/research/display-time";
 import calendarStyles from "./event-calendar.module.css";
@@ -88,8 +88,19 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
 }) {
   const ja = lang === "ja";
   const { consensus, key } = useConsensus(ticker, releasedAt, facts);
+  const monthly = brief?.researchId.startsWith("ir-monthly-") ? monthlyCard(brief.period, facts) : null;
   const card: EarningsCard = earningsCard(facts, brief?.points ?? [], consensus, key);
   const [now] = useState(() => Date.now());
+  // TSMC's monthly revenue report: its own small card (this month, from last month, the year to date), no results checks
+  if (monthly) return <div className={calendarStyles.card}>
+    <div className={calendarStyles.cardHead}><div><b>{ticker}</b><small>{ja ? `${NAMES[ticker] ?? ticker} ${monthly.period.ja}の月次売上` : `${ticker} monthly revenue ${monthly.period.en}`}</small></div></div>
+    <table className={calendarStyles.cardTable}>
+      <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
+      <tbody>{monthly.rows.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} /></tr>,
+        r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
+    </table>
+    <div className={calendarStyles.cardFoot}>{source && <p className={calendarStyles.sourceLine}>{ja ? "出典：" : "Source: "}{source}</p>}</div>
+  </div>;
   if (!card.results.length && !card.outlook.length) return null;
   const period = periodText(brief?.period ?? "");
   const at = formatDisplay(releasedAt, lang, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -112,8 +123,8 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     <h3 className={calendarStyles.cardSection}>{ja ? "今期の実績" : "This quarter"}</h3>
     <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}<th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
-      <tbody>{card.results.map(r => <tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
-        {withConsensus && <td className={calendarStyles.cardEst}>{r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} /></tr>)}</tbody>
+      <tbody>{card.results.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} /></tr>)}</tbody>
     </table>
     {!!card.segments.length && <>
       <h3 className={calendarStyles.cardSection}>{ja ? "事業別の売上" : "Revenue by segment"}</h3>
@@ -127,7 +138,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
       <h3 className={calendarStyles.cardSection}>{ja ? "次の四半期の見通し" : "Outlook"}</h3>
       <table className={calendarStyles.cardTable}>
         <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "会社見通し" : "Company"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}</tr></thead>
-        <tbody>{card.outlook.map(r => <tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+        <tbody>{card.outlook.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
           {withConsensus && <td className={calendarStyles.cardEst}>{r.consensus?.[lang] ?? "—"}</td>}</tr>)}</tbody>
       </table>
     </>}

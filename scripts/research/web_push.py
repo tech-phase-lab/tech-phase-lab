@@ -868,6 +868,8 @@ DISPLAY_NAME = {'TSM': 'TSMC'}
 
 def normalize_result(item):
     """An earnings result brief (Oct 15: results are announced to phones as soon as they are read)."""
+    if str(item.get('researchId', '')).startswith('ir-monthly-'):
+        return None  # TSMC's monthly revenue card is not a results release: no results alert (Dec 2)
     ticker = item.get('ticker')
     titles = {lang: item.get(key) for lang, key in (('ja', 'titleJa'), ('en', 'titleEn'))}
     quarter = re.search(r'Q([1-4])', str(item.get('period', '')))

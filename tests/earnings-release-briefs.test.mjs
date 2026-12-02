@@ -19,7 +19,8 @@ const rows = table => [...table.results, ...table.guidance].map(r => `${r.label.
 
 test('DELL Q3 FY27: 会社予想 from the Sep 1 release, the outlook raised from the release\'s own Previous column', () => {
   const { latest, outlook, table } = card('DELL');
-  assert.deepEqual(rows(table), ['売上高 549.37億ドル +103% （会社予想 490億ドル）', '営業利益 74.42億ドル +251%', '営業利益率 13.5% +5.7pt', '純利益 56.73億ドル +266%',
+  // Dec 2: Dell's 「Percentage of Total Net Revenue」 gross margin is read too
+  assert.deepEqual(rows(table), ['売上高 549.37億ドル +103% （会社予想 490億ドル）', '粗利益率 21.0% +0.3pt', '営業利益 74.42億ドル +251%', '営業利益率 13.5% +5.7pt', '純利益 56.73億ドル +266%',
     'EPS（GAAP） 8.82ドル +287%', 'EPS（調整後） 9.45ドル +265%', '次四半期売上 563億ドル', '次四半期EPS（調整後） 8.40ドル', '通期売上 2,020億ドル 従来予想を上方修正',
     '通期EPS（調整後） 29.68ドル 従来予想を上方修正']);
   assert.equal(buildXPost({ ...latest, facts: outlook.facts }, null, 'consensus'), `【DELL 決算速報】
@@ -31,6 +32,7 @@ test('DELL Q3 FY27: 会社予想 from the Sep 1 release, the outlook raised from
 ✅EPS（調整後） 9.45ドル（前年比+265%）
 ✅純利益 56.73億ドル（前年比+266%）
 ✅営業利益 74.42億ドル（前年比+251%）
+✅粗利益率（GAAP） 21.0%（前年比+0.3pt）
 ✅次四半期売上見通し 563億ドル
 ✅次四半期調整後EPS見通し 8.40ドル`);
 });
@@ -67,8 +69,10 @@ test('MU Q4 FY26: the outlook in Micron\'s own form (midpoint ± dollars), 会�
   assert.equal(rows(table)[0], '売上高 542.29億ドル +379% （会社予想 500億ドル±10億ドル）');
   assert.deepEqual(rows(table).slice(-2), ['次四半期売上 615億ドル±15億ドル', '次四半期EPS（調整後） 38.15ドル±1.00ドル']);
   // the table's YoY with a thousands separator, as the X copy writes it
-  assert.equal(rows(table)[1], '営業利益 437.51億ドル +1,097%');
-  assert.equal(rows(table)[5], 'EPS（調整後） 33.42ドル +1,003%');
+  assert.ok(rows(table).includes('営業利益 437.51億ドル +1,097%'));
+  assert.ok(rows(table).includes('EPS（調整後） 33.42ドル +1,003%'));
+  // Dec 2: Micron's 「Percent of revenue」 row, GAAP and non-GAAP, with the year-ago column
+  assert.ok(rows(table).includes('粗利益率（GAAP） 86.8% +42.1pt') && rows(table).includes('粗利益率（調整後） 87.0% +41.3pt'));
   assert.equal(buildXPost({ ...latest, facts: outlook.facts }, null, 'short'), `【MU 決算速報】
 
 ✅売上高 542.29億ドル（前年比+379%）
@@ -76,6 +80,7 @@ test('MU Q4 FY26: the outlook in Micron\'s own form (midpoint ± dollars), 会�
 ✅EPS（調整後） 33.42ドル（前年比+1,003%）
 ✅純利益 377.01億ドル（前年比+1,078%）
 ✅営業利益 437.51億ドル（前年比+1,097%）
+✅粗利益率（調整後） 87.0%（前年比+41.3pt）
 ✅次四半期売上見通し 615億ドル±15億ドル
 ✅次四半期調整後EPS見通し 38.15ドル±1.00ドル`);
 });

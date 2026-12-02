@@ -148,3 +148,49 @@ test('the card: source at its foot next to the copy button, その他の数字 c
   const css = readFileSync(new URL('../app/research/calendar/event-calendar.module.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css.slice(css.indexOf('.card{')), /#d4af37|#ffd700|#c9a227|#e6b800|goldenrod/i);
 });
+
+test('TSMC (6-K, NT$): EPS per share and per ADR unit, the gross margin a year earlier and the margin outlook, all in the release currency', () => {
+  const f = (key, value, yearAgo) => ({ key, ja: key, en: key, value, ...(yearAgo ? { comparisons: { yearAgo } } : {}) });
+  const card = earningsCard([f('revenue', 'NT$1494.243B', 'NT$989.918B'), f('gross-margin', '66.4%', '59.5%'), f('eps', 'NT$29.43', 'NT$17.44'),
+    f('net-income', 'NT$763.064B', 'NT$452.302B'), f('operating-income', 'NT$876.445B', 'NT$500.685B'), f('adr-eps', '$4.60'),
+    f('guidance-revenue', '$52.3B-$54.3B'), f('guidance-gross-margin', '65%-67%'), f('guidance-operating-margin', '56.5%-58.5%')]);
+  const r = Object.fromEntries(card.results.map(x => [x.label.ja, [x.actual.ja, x.yoy?.ja ?? '']]));
+  assert.deepEqual(r['売上高'], ['14,942億台湾ドル', '+51%']);
+  assert.deepEqual(r['EPS'], ['29.43台湾ドル', '+69%']);
+  assert.deepEqual(r['EPS（ADR1単位）'], ['4.60ドル', '記載なし'], 'the release prints no year-ago figure per ADR unit');
+  assert.deepEqual(r['粗利益率'], ['66.4%', '+6.9pt']);
+  assert.deepEqual(card.outlook.map(x => [x.label.ja, x.actual.ja]), [['売上高', '523〜543億ドル'], ['粗利益率', '65〜67%'], ['営業利益率', '56.5〜58.5%']]);
+});
+
+test('TSMC monthly revenue: its own card (ir-monthly-), this month with its changes and the year to date, never grouped with a quarter', async () => {
+  const { monthlyCard } = await import('../lib/research/earnings-card.ts');
+  const { oneResultPerQuarter } = await import('../lib/research/earnings-results-history.ts');
+  const { earningsResults } = await import('../lib/research/earnings-results.ts');
+  const payload = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(root + 'scripts/research')})
+import monthly_revenue as m
+p = m.parse(open(${JSON.stringify(root + 'tests/fixtures/tsmc-revenue-2026-10.txt')}).read())
+_k, payload = m.build('TSM', 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000796/tsm-revenue20261110.htm', p, '2026-11-10T08:31:00+00:00')
+payload.update(publicAt=payload['publishedAt'], processingMs=0, sourceToDetectionMs=None, detectionToPublicMs=None)
+print(json.dumps(payload))`]).toString());
+  const [brief] = parseResultBriefs([payload]);
+  assert.ok(brief && brief.researchId.startsWith('ir-monthly-'));
+  const card = monthlyCard(brief.period, brief.facts);
+  assert.equal(card.period.ja, '2026年10月');
+  assert.deepEqual(card.rows.map(r => [r.label.ja, r.actual.ja, r.yoy.ja, r.note?.ja ?? null]),
+    [['売上高（10月）', '5,869億台湾ドル', '+59.7%', '前月比 +14.7%'], ['年初来（1〜10月）', '44,856億台湾ドル', '+43.3%', null]]);
+  const quarter = { ...brief, id: '9', researchId: 'ir-flash-9', period: 'Q3 2026', publishedAt: '2026-11-11T05:00:00.000+00:00' };
+  assert.equal(oneResultPerQuarter([brief, quarter]).length, 2, 'never merged with a quarterly result');
+  assert.match(earningsResults([], [brief])[0].title.ja, /月次売上（2026年10月）/);
+  assert.equal(earningsResults([], [brief, quarter]).length, 2, 'two rows in the calendar');
+});
+
+test('a figure the release does not print reads 「資料に記載なし」 (Alphabet: no gross margin, no quarterly outlook), and stays out of the copy', () => {
+  const f = (key, value, yearAgo) => ({ key, ja: key, en: key, value, ...(yearAgo ? { comparisons: { yearAgo } } : {}) });
+  const card = earningsCard([f('revenue', '$102.3B', '$88.3B'), f('eps', '$3.10', '$2.12'), f('net-income', '$38.0B', '$26.3B'), f('operating-income', '$34.0B', '$28.5B')]);
+  assert.deepEqual(card.results.map(r => [r.label.ja, r.actual.ja, r.absent ?? false]),
+    [['売上高', '1,023億ドル', false], ['EPS', '3.10ドル', false], ['粗利益率', '資料に記載なし', true], ['営業利益', '340.0億ドル', false], ['営業利益率', '33.2%', false], ['純利益', '380.0億ドル', false]]);
+  assert.deepEqual(card.outlook.map(r => [r.label.ja, r.actual.ja]), [['会社見通し', '資料に記載なし']]);
+  assert.doesNotMatch(cardCopy('GOOGL', periodText('Q3 2026'), card), /記載なし/);
+});
