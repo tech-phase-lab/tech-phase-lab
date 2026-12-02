@@ -69,8 +69,14 @@ def parse_release(text):
         rf"The index for all items less food and energy {VERB} {NUMBER} percent in {month}\b", flat)
     core_year = re.findall(
         rf"The all items less food and energy index {VERB} {NUMBER} percent over the (?:year|last 12 months)", flat)
+    # Dec 2: the October 2026 release has no 12-month changes (no October 2025 data were collected in the 2025 lapse in appropriations),
+    # so the whole release failed here and the October CPI never reached the site by itself. When BLS says so in the release itself, the
+    # two monthly changes are published alone; a 12-month change that is merely missing still fails closed.
+    no_year = (not headline_year and not core_year
+               and re.search(rf"BLS cannot publish 12-month percent changes for {month} {year}\b", flat) is not None)
     # BLS repeats a sentence in its summary and detail; repeats must agree exactly.
-    if not all(len(set(found)) == 1 for found in (headline_month, headline_year, core_month, core_year)):
+    measures = (headline_month, core_month) if no_year else (headline_month, headline_year, core_month, core_year)
+    if not all(len(set(found)) == 1 for found in measures):
         raise ValueError("bls-cpi-measures-missing-or-ambiguous")
 
     def signed(found):
@@ -79,8 +85,17 @@ def parse_release(text):
             raise ValueError("bls-cpi-measure-out-of-range")
         return ("+" if direction in {"increased", "rose"} else "-") + number + "%"
 
-    hm, hy, cm, cy = (signed(found) for found in (headline_month, headline_year, core_month, core_year))
     number = MONTHS.index(month) + 1
+    if no_year:
+        hm, cm = signed(headline_month), signed(core_month)
+        return {
+            "publishedAt": released.isoformat(),
+            "url": release_url(released),
+            "period": f"{year}-{number:02d}",
+            "title": f"U.S. {month} CPI: headline {hm} MoM; core {cm} MoM (no 12-month change published)",
+            "translationJa": f"米国{number}月CPI：総合 前月比{hm}／コア 前月比{cm}（前年比は公表なし）",
+        }
+    hm, hy, cm, cy = (signed(found) for found in (headline_month, headline_year, core_month, core_year))
     return {
         "publishedAt": released.isoformat(),
         "url": release_url(released),

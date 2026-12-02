@@ -570,6 +570,126 @@
       "resultEn": "Private employment {value}",
       "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
       "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
+    },
+    {
+      "id": "adp-2027-02",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ADP雇用統計（2月）",
+      "titleEn": "ADP employment report (February)",
+      "from": "2027-03-03T13:15:00Z",
+      "until": "2027-03-06T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "must": [
+          "\\bADP\\b",
+          "\\b(?:private|jobs|payrolls?|employment|employers?|hiring|hired)\\b"
+        ],
+        "release": {
+          "label": "ADP（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ADP"
+          ],
+          "pattern": "^ADP National Employment Report: Private[- ]Sector Employment (?P<dir>Increased|Decreased) by (?P<num>[\\d,]+) Jobs in [A-Z][a-z]+"
+        }
+      },
+      "resultJa": "民間の雇用者数 {value}人",
+      "resultEn": "Private employment {value}",
+      "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+      "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
+    },
+    {
+      "id": "adp-2027-03",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ADP雇用統計（3月）",
+      "titleEn": "ADP employment report (March)",
+      "from": "2027-03-31T12:15:00Z",
+      "until": "2027-04-03T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "must": [
+          "\\bADP\\b",
+          "\\b(?:private|jobs|payrolls?|employment|employers?|hiring|hired)\\b"
+        ],
+        "release": {
+          "label": "ADP（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ADP"
+          ],
+          "pattern": "^ADP National Employment Report: Private[- ]Sector Employment (?P<dir>Increased|Decreased) by (?P<num>[\\d,]+) Jobs in [A-Z][a-z]+"
+        }
+      },
+      "resultJa": "民間の雇用者数 {value}人",
+      "resultEn": "Private employment {value}",
+      "noteJa": "ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+      "noteEn": "Read from ADP's release and news headlines; check ADP's official release."
+    },
+    {
+      "id": "ism-2027-03",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ISM製造業景況指数（2月）",
+      "titleEn": "ISM manufacturing PMI (February)",
+      "from": "2027-03-01T14:55:00Z",
+      "until": "2027-03-04T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "level": true,
+        "range": [
+          30,
+          75
+        ],
+        "must": [
+          "\\bISM\\b|Manufacturing PMI",
+          "manufactur"
+        ],
+        "mustNot": [
+          "non-?manufacturing",
+          "\\bservices\\b"
+        ],
+        "release": {
+          "label": "ISM（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ISM"
+          ],
+          "pattern": "^Manufacturing PMI®? at (?P<num>\\d{2}\\.\\d)%"
+        }
+      },
+      "resultJa": "製造業景況指数 {value}（50が拡大と縮小の境目）",
+      "resultEn": "Manufacturing PMI {value} (50 separates expansion from contraction)",
+      "noteJa": "ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+      "noteEn": "Read from ISM's release and news headlines; check ISM's official release."
+    },
+    {
+      "id": "expected-jobs-2027-02",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "米国雇用統計の市場予想（2月）",
+      "titleEn": "U.S. jobs report consensus (February)",
+      "from": "2027-03-05T00:00:00Z",
+      "until": "2027-03-09T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "expected": true,
+        "must": [
+          "\\b(?:non-?farm|NFP|payrolls?|jobs report)\\b"
+        ],
+        "mustNot": [
+          "\\bADP\\b",
+          "\\bprivate\\b",
+          "\\bJOLTS\\b",
+          "\\bopenings\\b",
+          "\\bclaims\\b"
+        ]
+      },
+      "resultJa": "市場予想 非農業部門雇用者数 {value}人",
+      "resultEn": "Consensus: nonfarm payrolls {value}",
+      "noteJa": "報道の見出しが伝えた市場予想です(公式の数字ではありません)",
+      "noteEn": "The consensus as stated in news headlines (not an official figure)."
     }
   ]
 }

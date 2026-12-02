@@ -46,6 +46,48 @@ class ReleaseWatchTests(unittest.TestCase):
         self.assertTrue(any(e['id'] == 'cpi-2026-10-14' and e['at'] == AT for e in events))
         self.assertTrue(all(e['phase'] in {'release', 'call'} for e in events))
 
+    def test_every_shipped_economic_release_is_watched_for_the_missing_alert(self):
+        # Dec 2: ADP's calendar row was dropped here (only jobs, CPI, PPI and PCE were kept), so November's ADP result never appeared
+        # and no 「⚠ 未掲載」 came. Every indicator release the schedule ships, timed calendar row or alert-only, must survive loading.
+        shipped = json.loads(watch.SCHEDULE_PATH.read_text())
+        economic = [e for e in [*shipped['events'], *shipped['alertOnly']] if e['kind'] == 'economic' and e['phase'] == 'release']
+        loaded = {e['id'] for e in watch.load_schedule()}
+        self.assertEqual([e['id'] for e in economic if e['id'] not in loaded], [])
+        indicators = {e['indicator'] for e in economic}
+        self.assertLessEqual({'jobs', 'cpi', 'ppi', 'pce', 'adp', 'ism', 'fomc', 'gdp', 'retail', 'claims'}, indicators)
+        self.assertIn('adp-2026-12-02', loaded)
+
+    def test_a_watched_indicator_without_a_stored_result_alerts_the_owner_after_its_grace(self):
+        at = datetime(2026, 12, 2, 13, 15, tzinfo=timezone.utc)
+        adp = {'id': 'adp-2026-12-02', 'kind': 'economic', 'indicator': 'adp', 'phase': 'release', 'at': at, 'titleJa': 'ADP雇用統計（11月）'}
+        # A preview that merely names ADP, and October's stored result, are not November's result.
+        payload = {'officialUpdates': [{'title': 'ADP preview: economists expect 50,000', 'newsCategory': 'economic',
+                                        'publishedAt': iso(at + timedelta(minutes=1))}],
+                   'eventResults': [{'id': 'adp-2026-10', 'releasedAt': '2026-11-04T13:15:12+00:00'},
+                                    {'id': 'expected-jobs-2026-11', 'releasedAt': iso(at + timedelta(minutes=2))}]}
+        self.assertEqual(watch.check(self.db, payload, at + timedelta(minutes=14, seconds=59), self.transport, [adp]), [])
+        alerts = watch.check(self.db, payload, at + timedelta(minutes=15), self.transport, [adp])
+        self.assertEqual([(a['kind'], a['delivered']) for a in alerts], [('missing', 1)])
+        self.assertEqual(self.sent[0][1]['title'], '⚠ 未掲載：ADP雇用統計（11月）')
+        self.assertIn('予定時刻から15分', self.sent[0][1]['body'])
+        # The ADP watch's stored result counts as published (recorded, not pushed), and no burst polls X for it.
+        self.db.execute('DELETE FROM release_watch_alerts')
+        stored = {'eventResults': [{'id': 'adp-2026-11', 'releasedAt': '2026-12-02T13:15:30+00:00'}]}
+        alerts = watch.check(self.db, stored, at + timedelta(minutes=4), self.transport, [adp])
+        self.assertEqual([(a['kind'], a['delaySeconds']) for a in alerts], [('published', 30)])
+        self.assertEqual(watch.burst_routes(at, [adp]), set())
+
+    def test_the_alert_only_indicators_alert_from_their_readers_results(self):
+        at = datetime(2026, 12, 9, 19, 0, tzinfo=timezone.utc)
+        fomc = {'id': 'fomc-2026-12-09-statement', 'kind': 'economic', 'indicator': 'fomc', 'phase': 'release', 'at': at, 'titleJa': 'FOMC 声明発表'}
+        claims = {'id': 'claims-release-2026-12-10', 'kind': 'economic', 'indicator': 'claims', 'phase': 'release',
+                  'at': datetime(2026, 12, 10, 13, 30, tzinfo=timezone.utc), 'titleJa': '米国新規失業保険申請件数'}
+        self.assertEqual(watch.check(self.db, {}, at + timedelta(minutes=4, seconds=59), self.transport, [fomc]), [])
+        self.assertEqual([a['kind'] for a in watch.check(self.db, {}, at + timedelta(minutes=5), self.transport, [fomc])], ['missing'])
+        payload = {'eventResults': [{'id': 'claims-2026-12-05', 'releasedAt': '2026-12-10T13:30:00+00:00'}]}
+        self.assertEqual([a['kind'] for a in watch.check(self.db, payload, claims['at'] + timedelta(minutes=1), self.transport, [claims])],
+                         ['published'])
+
     def test_burst_covers_one_minute_before_to_fifteen_after_a_release_only(self):
         self.assertEqual(watch.burst_routes(AT - timedelta(seconds=61), [CPI]), set())
         self.assertEqual(watch.burst_routes(AT - timedelta(seconds=60), [CPI]), {'x-wallstengine', 'bls-cpi'})
