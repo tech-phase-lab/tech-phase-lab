@@ -12,8 +12,8 @@ test("every page heading uses the watchlist's form: English small capitals over 
     "app/research/calendar/event-calendar.tsx": "CALENDAR", "app/research/faq/faq.tsx": "FAQ", "app/research/learn/guide.tsx": "GETTING STARTED",
     "app/research/price-targets/screen.tsx": "PRICE TARGETS", "app/research/account/screen.tsx": "MY ACCOUNT" };
   for (const [file, name] of Object.entries(pages)) assert.match(read(file), new RegExp(`eyebrow="${name}"`), file);
-  // The PRO plan page sits in the account page's frame and uses its heading (owner pack, Nov 29).
-  assert.match(read("app/research/account/billing/screen.tsx"), /<div className=\{`\$\{a\.kick\} \$\{a\.kickGold\}`\}>PRO MEMBERSHIP<\/div>\n\s*<h1 className=\{a\.h1\}>/);
+  // The billing page sits in the account page's frame and uses its heading (owner pack, Nov 29; 見本1-2 「BILLING」, Dec 2).
+  assert.match(read("app/research/account/billing/screen.tsx"), /<div className=\{`\$\{a\.kick\} \$\{a\.kickGold\}`\}>BILLING<\/div>\n\s*<h1 className=\{a\.h1\}>/);
   for (const file of ["app/research/notebook/screen.module.css", "app/research/radar/radar.module.css", "app/research/notification-page.module.css", "app/research/portfolio/portfolio.module.css"]) {
     const source = read(file);
     assert.match(source, /letter-spacing: ?\.16em; ?color: ?#8e9aaa/, file);

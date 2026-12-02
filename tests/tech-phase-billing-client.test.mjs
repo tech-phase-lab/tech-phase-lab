@@ -10,7 +10,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {billingReturn,billingSummary,sandboxApproval,billingRequest,verifyBillingReturn} from '../lib/membership/billing-client.ts';
 const id='00000000-0000-4000-8000-000000000001';
-// The PRO plan page (owner pack, Nov 29) reads only: the contract, readiness and the checkout state. It never creates,
+// The billing page (見本1-2, owner pack Dec 2; the Nov 29 PRO plan page) reads only: the contract and the checkout state. It never creates,
 // reconciles without a PayPal return, or cancels, and a failed status read leaves the contract view as it is.
 function plansScreen({returned = {id: null, cancelled: false}, statusFails = false, mode = 'sandbox'} = {}) {
  const require = createRequire(import.meta.url);
@@ -50,7 +50,7 @@ function plansScreen({returned = {id: null, cancelled: false}, statusFails = fal
 test('plan page: reads the contract and the checkout state, remembers an interrupted checkout, never buys or cancels', async () => {
  const sandbox = plansScreen();
  await sandbox.run();
- assert.deepEqual([...sandbox.calls].sort(), ['account', 'readiness', 'status']);
+ assert.deepEqual([...sandbox.calls].sort(), ['account', 'status']);
  assert.deepEqual(sandbox.state[0], {state: 'ok', contract: {accessPlan: 'free', verification: 'verified', status: 'none', payments: []}});
  assert.deepEqual(sandbox.state[2], {currency: 'USD', period: 'year'}, 'the interrupted checkout is resumed with its own currency and period');
  const live = plansScreen({mode: 'live'});

@@ -6,9 +6,8 @@ import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
 import { billingRequest, billingReturn, billingSummary, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
-import { UpgradeSheet } from "../account-sheets";
 import { getJson, readContract, type Contract } from "../account-data";
-import { LIST_PRICE, billingState, dayLabel, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract, untilLabel,
+import { LIST_PRICE, billingState, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
   type BillingMode, type Currency, type Period, type PreviewKind } from "./billing-data";
 import a from "../account.module.css";
 import styles from "./styles.module.css";
@@ -23,7 +22,8 @@ const FEATURES: [string, string][] = [["RIZEL'S DESK", "RIZEL'S DESK"], ["トレ
 const crown = <span className={styles.crown} aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2a1f05" strokeWidth="1.8" strokeLinejoin="round"><path d="M3.5 8l4.5 4 4-7 4 7 4.5-4-1.8 10H5.3z" /></svg></span>;
 
 /**
- * The PRO plan page (owner pack, Nov 29): 1 active, 2 renewal stopped (PRO until the end of the paid period), 3 no contract.
+ * 「お支払いと履歴」 (見本1-2, owner pack Dec 2; it replaces the Nov 29 「PROの契約」 page): payment method, history and, while the plan renews,
+ * 「PROを解約する」. The plan itself is on the account page's PRO card. A member with no contract still sees the Nov 29 no-contract view.
  * Nothing is bought here: a new subscription starts from the PRO card on the account page. A member who comes back from PayPal
  * (?billing=…) is still checked automatically, and an interrupted checkout is resumed from that card with the same currency and period.
  */
@@ -34,8 +34,6 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const [view, setView] = useState<View>(() => preview ? { state: "ok", contract: sampleContract(preview.kind, preview.period, preview.currency) } : { state: "loading" });
   const [notice, setNotice] = useState("");
   const [resume, setResume] = useState<{ currency: Currency; period: Period } | null>(null);
-  const [salesOpen, setSalesOpen] = useState(mode === "sandbox");
-  const [restart, setRestart] = useState(false);
   const automaticCheck = useRef<string | null>(null);
 
   // Live: the account contract (the same read the account page uses). Sandbox: the same projection from the Sandbox service.
@@ -51,7 +49,6 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     const controller = new AbortController(), signal = controller.signal;
     const returned = billingReturn(window.location.search);
     const contract = load(signal);
-    billingRequest("readiness", undefined, signal, mode).then(r => { if (!signal.aborted) setSalesOpen(r.enabled === true && (mode === "sandbox" || r.salesEnabled === true)); }).catch(() => {});
     (async () => {
       if (returned.id && returned.cancelled) setNotice("returned-cancelled");
       // The checkout state: an interrupted checkout (resumed from the PRO card) and the automatic check after PayPal.
@@ -86,15 +83,20 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const state = contract ? billingState(contract) : null;
   const perUnit = (period: Period | null) => period === "year" ? t("/ 年", "/ year") : period === "month" ? t("/ 月", "/ month") : "";
   const head = (tag?: ReactNode) => <div className={styles.head}>{crown}<p className={styles.name}>Tech Phase <b>PRO</b></p>{tag}</div>;
-  const box = (label: string, value: string) => <div className={styles.box}><span>{label}</span><b>{value}</b></div>;
 
+  // 見本1-2 (owner pack, Dec 2): 「履歴」 rows read date, plan and amount; 「支払い済み」 is not shown, a refund or reversal still is.
   const history = contract && <>
-    <h2 className={styles.label}>{t("支払いの履歴", "Payment history")}</h2>
+    <h2 className={styles.label}>{t("履歴", "History")}</h2>
     {contract.payments === null ? <p className={styles.empty} role="status">{t("支払いの履歴を確認できませんでした。", "Could not load your payment history.")}</p>
       : contract.payments.length === 0 ? <p className={styles.empty}>{t("まだ支払いはありません", "No payments yet")}</p>
       : <ul className={styles.history}>{contract.payments.map((p, i) => <li key={`${p.paidAt}-${i}`}>
           <time dateTime={p.paidAt}>{historyDate(p.paidAt, ja)}</time><b>{paymentPlan(p, ja)}</b>
-          <span className={p.status === "paid" ? styles.paid : styles.adverse}>{money(p.amount, p.currency)} {paymentStatus(p, ja)}</span></li>)}</ul>}
+          <span className={p.status === "paid" ? styles.amount : styles.adverse}>{money(p.amount, p.currency)}{p.status !== "paid" && ` ${paymentStatus(p, ja)}`}</span></li>)}</ul>}
+  </>;
+  const method = () => contract && <>
+    <h2 className={styles.label}>{t("お支払い方法", "Payment method")}</h2>
+    <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
+      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")} ›</a></div>
   </>;
 
   let body: ReactNode;
@@ -105,27 +107,15 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     {!preview && <button type="button" className={`${a.btn} ${a.gbtO} ${a.btnS}`} style={{ marginTop: 14 }} onClick={reload}>{t("もう一度確認する", "Check again")}</button>}
   </section>;
   else if (state?.kind === "active") body = <>
-    <section className={`${a.cd} ${a.cdGold} ${styles.card}`}>
-      {head(<span className={`${a.pt} ${a.ptOn} ${styles.tag}`}>{t("契約中", "Active")}</span>)}
-      <p className={styles.price}><b>{money(state.amount, state.currency)}</b><span>{perUnit(state.period)}{t("・自動更新", " · auto-renews")}</span></p>
-      <div className={styles.pair} data-pair="">{box(t("次回の請求", "Next charge"), dayLabel(state.nextBillingAt, ja))}{state.startedAt && box(t("開始日", "Started"), dayLabel(state.startedAt, ja))}</div>
-    </section>
-    <h2 className={styles.label}>{t("支払い方法", "Payment method")}</h2>
-    <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract!.paymentMethod, ja)}</span>
-      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")}</a></div>
+    {method()}
     {history}
     {/* 「年額に切り替える（2か月分お得）」 is left out: the billing service cannot change the plan of a running subscription yet. */}
-    <Link className={styles.cancel} href="/research/account/cancel" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("解約する", "Cancel")}</Link>
+    <Link className={styles.cancel} href="/research/account/cancel" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("PROを解約する", "Cancel PRO")}</Link>
   </>;
+  // Renewal stopped: the same page without the cancel link; 「PROを続ける」 is on the account page's PRO card (見本1-4).
   else if (state?.kind === "stopped") body = <>
-    <section className={`${a.cd} ${a.cdGold} ${styles.card} ${styles.dim}`}>
-      {head(<span className={`${a.pt} ${styles.tag} ${styles.untilTag}`}>{untilLabel(state.accessExpiresAt, ja)}</span>)}
-      <p className={styles.price}><b>{money(state.amount, state.currency)}</b><span>{perUnit(state.period)}{t("・自動更新は止まっています", " · Auto-renew is off")}</span></p>
-      <div className={styles.pair} data-pair="">{box(t("PROを使える期限", "PRO until"), dayLabel(state.accessExpiresAt, ja))}{box(t("次回の請求", "Next charge"), t("なし", "None"))}</div>
-      <p className={styles.oneLine} data-one-line="">{t("期限を過ぎるとFREEに戻ります。", "Your plan returns to FREE after this date.")}</p>
-    </section>
+    {method()}
     {history}
-    <button type="button" className={`${a.btn} ${a.gbt} ${styles.cta}`} onClick={() => { if (!preview) setRestart(true); }}>{t("もう一度PROに申し込む", "Restart PRO")}</button>
   </>;
   else if (state?.kind === "none") {
     const currency: Currency = state.currency ?? (ja ? "JPY" : "USD");
@@ -142,16 +132,14 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     </>;
   }
 
-  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={t("PROの契約", "Your PRO plan")} description="">
+  return <ResearchToolShell showTools={false} showHeading={false} lang={lang} setLang={setLang} title={t("お支払いと履歴", "Billing & history")} description="">
     <div className={`${a.page} ${styles.wrap}`}>
-      <div className={`${a.kick} ${a.kickGold}`}>PRO MEMBERSHIP</div>
-      <h1 className={a.h1}>{t("PROの契約", "Your PRO plan")}</h1>
+      <div className={`${a.kick} ${a.kickGold}`}>BILLING</div>
+      <h1 className={a.h1}>{t("お支払いと履歴", "Billing & history")}</h1>
       {mode === "sandbox" && !preview && <p className={a.previewBar}>{t("PayPal Sandboxのテスト環境です。実際の請求や本番のPRO会員状態への変更はありません。", "PayPal Sandbox test environment. No real charge and no change to production PRO membership.")}</p>}
       {preview && <p className={a.previewBar} role="status">{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や支払いには反映されません。", "Previewing the view. Amounts and dates are samples. Nothing here changes a real plan or payment.")}</p>}
       {notice && <p className={styles.notice} role="status">{notices[notice]}</p>}
       {body}
-      <Link className={styles.back} href="/research/account" prefetch={false}>← {t("マイアカウントへ戻る", "Back to my account")}</Link>
-      {restart && state?.kind === "stopped" && <UpgradeSheet ja={ja} mode={mode} blocked={!salesOpen} refresh={refreshIdentity} onClose={() => setRestart(false)} currency={state.currency} period={state.period ?? "month"} />}
     </div>
   </ResearchToolShell>;
 }

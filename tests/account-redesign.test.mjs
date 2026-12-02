@@ -18,7 +18,9 @@ function load(path, stubs = {}) {
 const avatars = load("../app/research/account/avatars.ts");
 const displayTime = { "@/lib/research/display-time": require("../lib/research/display-time.ts") };
 const data = load("../app/research/account/account-data.ts", displayTime);
+const billingData = load("../app/research/account/billing/billing-data.ts", displayTime);
 const sheets = load("../app/research/account/account-sheets.tsx", {
+  "./billing/billing-data": billingData,
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
   "./avatars": avatars,
@@ -135,7 +137,7 @@ function renderAccount({owner=false,profile={state:'loading'},contract={state:'l
   '@clerk/nextjs':{useClerk:()=>({})},
   '../identity-provider':{useIdentityRefresh:()=>()=>{},useIdentityWordingReady:()=>true},
   '../member-display-provider':{forgetMemberHint:()=>{}},
-  './crown':{default:()=>null},'./avatars':avatars,'./account-sheets':sheets,'./account-data':data,
+  './crown':{default:()=>null},'./avatars':avatars,'./account-sheets':sheets,'./account-data':data,'./billing/billing-data':billingData,
   '../pro-offer-card':{default:({children,notice})=>createElement('div',null,'PayPalで申し込む',notice,children)},'../plan-cards':{ProFeatures:()=>createElement('span',null,'米国株の資産管理')},
  });
  return renderToStaticMarkup(createElement(view.default,{ja:true,member:{status:'signed-in',plan:owner?'pro':'free',isAdmin:owner,ownerMode:owner,testing:false,canTest:false},billingAvailable:true,upgradeFirst:false,onRecheck:()=>{}}));
@@ -207,8 +209,10 @@ test("the FREE view of the owner works like a FREE member's screen; the iPhone a
   assert.doesNotMatch(sheets, /preview\s*[=?]|setError\("preview"\)|if \(preview\)/); // no payment-blocking branch for the owner's FREE view
   const view = readFileSync(new URL("../app/research/account/account-view.tsx", import.meta.url), "utf8");
   assert.match(view, /disabled=\{!preview && \(!mode \|\| freeUnverified/);
-  // The card goes straight to PayPal (no confirmation sheet); the server picks the plan from currency and period.
-  assert.doesNotMatch(view, /UpgradeSheet/);
+  // The FREE card goes straight to PayPal (no confirmation sheet); the server picks the plan from currency and period.
+  // The resume sheet opens only from 「PROを続ける」 on a stopped plan (見本1-4, owner pack Dec 2).
+  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
+  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet [^\n]*resume={resumeLeft} /);
   assert.match(view, /startCheckout\(mode, refresh, currency, period, consentAt\)/);
   assert.doesNotMatch(view, /planId|plan_id/);
   const pull = readFileSync(new URL("../app/research/pull-to-refresh.tsx", import.meta.url), "utf8");

@@ -66,21 +66,16 @@ test("the 'themes you follow' question is gone: no screen, no tiles, no saving (
   assert.throws(() => profileInput({ themes: ["memory"] }, false), /invalid-input/);
 });
 
-test("the cancellation page: same-size buttons, the real renewal date, only real PRO features, no reason asked, no pause link", () => {
+test("the cancellation page (見本1-3, owner pack Dec 2): one confirmation, the real end day, no loss list, no keep-PRO button, no reason asked", () => {
   const screen = read("../app/research/account/cancel/screen.tsx");
   const css = read("../app/research/account/cancel/styles.module.css");
-  assert.match(screen, /PROを続ける/);
   assert.match(screen, /解約する/);
-  assert.match(css, /\.big\{[^}]*height:62px/);
-  assert.doesNotMatch(css, /\.stop\{[^}]*(height|font-size|display:none)/, "解約する is never smaller or hidden");
-  assert.match(screen, /monthDay\(contract\?\.accessExpiresAt \?\? contract\?\.nextBillingAt/);
-  assert.doesNotMatch(screen, /1か月だけ休む|理由/);
-  assert.match(screen, /お気に入りと通知の設定は残ります/);
-  assert.match(screen, /また使いたくなったら、PayPalから申し込めます/);
-  assert.doesNotMatch(screen, /そのまま再開/);
-  assert.match(screen, /PROを再開する/);
-  assert.match(screen, /再開すると、その日から新しく1か月分が請求されます。いまの期間の残りは延長されません。/);
-  assert.match(screen, /ホームへ戻る/);
+  assert.match(css, /\.stop\{[^}]*height:56px/);
+  assert.doesNotMatch(css, /\.stop\{[^}]*display:none/, "解約する is never hidden");
+  assert.match(screen, /const end = contract\?\.accessExpiresAt \?\? contract\?\.nextBillingAt;/);
+  assert.match(screen, /dayLabel\(end, ja\)/);
+  assert.doesNotMatch(screen, /1か月だけ休む|理由|PRO_ONLY_FEATURES|PROを続ける|使えなくなるもの|UpgradeSheet|再開すると/);
+  assert.match(screen, /お気に入りや通知の設定は残ります。/);
   assert.match(read("../app/research/account/account-view.tsx"), /href="\/research\/account\/cancel"/);
 });
 

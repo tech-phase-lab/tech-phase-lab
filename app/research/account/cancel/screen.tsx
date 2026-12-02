@@ -4,17 +4,18 @@ import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { billingRequest, billingSummary } from "@/lib/membership/billing-client";
-import { monthDay } from "@/lib/research/month-day";
-import { PRO_ONLY_FEATURES } from "@/lib/research/pro-features";
-import { useIdentityRefresh } from "../../identity-provider";
-import { UpgradeSheet } from "../account-sheets";
 import { getJson, readContract, type Contract } from "../account-data";
+import { dayLabel } from "../billing/billing-data";
 import styles from "./styles.module.css";
 
 type Mode = "live" | "sandbox";
 type View = { state: "loading" } | { state: "error" } | { state: "ready"; contract: Contract };
-const checkMark = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+const checkMark = <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 12.5l4 4.5 8-10" /></svg>;
 
+/**
+ * 見本1-3 / 1-4 (owner pack, Dec 2): the only confirmation. 「解約する」 here cancels; nothing is listed, nothing holds the member back,
+ * no reason is asked. The day comes from the member's own contract. How resuming is charged is said on the resume sheet, not here.
+ */
 export default function CancelScreen({ mode }: { mode: Mode }) {
   const [lang, setLang] = useResearchLanguage(), ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
@@ -22,8 +23,6 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [done, setDone] = useState(false);
-  const [resume, setResume] = useState(false);
-  const refreshIdentity = useIdentityRefresh();
   const locked = useRef(false);
   const load = useCallback(async (signal?: AbortSignal) => {
     try { setView({ state: "ready", contract: readContract(await getJson("/api/research/account/contract", signal)) }); }
@@ -46,35 +45,35 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
     finally { locked.current = false; setBusy(false); }
   }
   const contract = view.state === "ready" ? view.contract : null;
-  const until = monthDay(contract?.accessExpiresAt ?? contract?.nextBillingAt, ja);
+  const end = contract?.accessExpiresAt ?? contract?.nextBillingAt;
+  const until = end ? dayLabel(end, ja) : null;
   const stopped = contract?.status === "renewal-stopped";
   const active = contract?.status === "active" && contract.verification === "verified";
-  return <ResearchToolShell lang={lang} setLang={setLang} title={t("解約の手続き", "Cancel membership")} description="" showHeading={false}>
+  return <ResearchToolShell lang={lang} setLang={setLang} title={t("PROを解約しますか？", "Cancel PRO?")} description="" showHeading={false}>
     <div className={styles.page}>
-      {(done || stopped) && until ? <>
+      {(done || stopped) && until ? <div className={styles.done} data-cancel-done="">
         <div className={styles.doneMark}>{checkMark}</div>
-        <h1 className={styles.doneTitle}>{t("解約を受け付けました", "Cancellation received")}</h1>
-        <p className={styles.doneText}>{t(`${until}まではPROをお使いいただけます。`, `You can use PRO until ${until}.`)}<br />{t("また使いたくなったら、いつでも再開できます。", "You can come back whenever you like.")}</p>
-        <p className={styles.resumeNote}>{contract?.period === "year" ? t("再開すると、その日から新しく1年分が請求されます。いまの期間の残りは延長されません。", "If you resume, a new year is charged from that day. The rest of your current period is not extended.") : t("再開すると、その日から新しく1か月分が請求されます。いまの期間の残りは延長されません。", "If you resume, a new month is charged from that day. The rest of your current period is not extended.")}</p>
-        <button type="button" className={`${styles.big} ${styles.outline}`} onClick={() => setResume(true)}>{t("PROを再開する", "Resume PRO")}</button>
-        <Link className={`${styles.big} ${styles.plain}`} href="/research">{t("ホームへ戻る", "Back to home")}</Link>
-      </> : <>
-        <Link className={styles.back} href="/research/account">‹ {t("プランの管理", "Manage plan")}</Link>
-        <h1 className={styles.title}>{t("解約の手続き", "Cancel membership")}</h1>
-        {view.state === "loading" && <p role="status" aria-busy="true">{t("契約を確認しています…", "Checking your contract…")}</p>}
-        {view.state === "error" && <p role="alert">{t("契約の状態を確認できませんでした。時間をおいて、もう一度お試しください。", "Could not check your contract. Please try again shortly.")}</p>}
-        {contract && !active && <p role="status">{t("いま、解約できる契約はありません。", "There is no contract to cancel right now.")}</p>}
+        <h1 className={styles.doneTitle}>{t("解約しました", "PRO canceled")}</h1>
+        <p className={styles.doneText}>{t(`${until}までPROを使えます`, `You can use PRO until ${until}`)}</p>
+      </div> : <>
+        <p className={styles.kick}>CANCEL</p>
+        <h1 className={styles.title}>{t("PROを解約しますか？", "Cancel PRO?")}</h1>
+        {view.state === "loading" && <p className={styles.status} role="status" aria-busy="true">{t("契約を確認しています…", "Checking your contract…")}</p>}
+        {view.state === "error" && <p className={styles.status} role="alert">{t("契約の状態を確認できませんでした。時間をおいて、もう一度お試しください。", "Could not check your contract. Please try again shortly.")}</p>}
+        {contract && !active && <p className={styles.status} role="status">{t("いま、解約できる契約はありません。", "There is no contract to cancel right now.")}</p>}
         {active && <>
-          {until && <div className={styles.until}><span className={styles.mark}>{checkMark}</span><div><b>{t(`${until}まではPROを使えます`, `PRO stays available until ${until}`)}</b><span>{t("今すぐ使えなくなることはありません", "You will not lose access right away")}</span></div></div>}
-          <p className={styles.lead}>{t("解約すると使えなくなるもの", "What you lose when PRO ends")}</p>
-          <ul className={styles.list}>{PRO_ONLY_FEATURES.map(feature => <li key={feature.ja}><b>{ja ? feature.ja : feature.en}</b><span>{ja ? feature.descriptionJa : feature.descriptionEn}</span></li>)}</ul>
-          <p className={styles.keep}>{t("お気に入りと通知の設定は残ります。", "Your favorites and notification settings stay.")}<br />{t("また使いたくなったら、PayPalから申し込めます。", "If you want PRO again, you can subscribe through PayPal.")}</p>
-          {error && <p className={styles.err} role="alert">{t("解約できませんでした。契約の状態を確認して、もう一度お試しください。", "Could not cancel. Check your contract and try again.")}</p>}
-          <Link className={`${styles.big} ${styles.go}`} href="/research/account">{t("PROを続ける", "Keep PRO")}</Link>
-          <button type="button" className={`${styles.big} ${styles.stop}`} disabled={busy} onClick={() => void cancel()}>{busy ? t("手続きしています…", "Processing…") : t("解約する", "Cancel")}</button>
+          {until && <div className={styles.until} data-until="">
+            <b>{t(`${until}まで使えます`, `You can use PRO until ${until}`)}</b>
+            <span data-one-line="">{t("それ以降の自動更新と請求はありません。", "No more renewals or charges after that.")}</span>
+          </div>}
+          <p className={styles.keep}>{t("お気に入りや通知の設定は残ります。", "Your watchlist and alert settings stay.")}</p>
+          <div className={styles.actions}>
+            {error && <p className={styles.err} role="alert">{t("解約できませんでした。契約の状態を確認して、もう一度お試しください。", "Could not cancel. Check your contract and try again.")}</p>}
+            <button type="button" className={styles.stop} disabled={busy} onClick={() => void cancel()}>{busy ? t("手続きしています…", "Processing…") : t("解約する", "Cancel PRO")}</button>
+            <Link className={styles.back} href="/research/account" prefetch={false}>{t("戻る", "Back")}</Link>
+          </div>
         </>}
       </>}
     </div>
-    {resume && <UpgradeSheet ja={ja} mode={mode} refresh={refreshIdentity} onClose={() => setResume(false)} currency={contract?.currency ?? "JPY"} period={contract?.period ?? "month"} />}
   </ResearchToolShell>;
 }
