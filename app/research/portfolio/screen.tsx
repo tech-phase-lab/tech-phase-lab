@@ -489,12 +489,15 @@ function ManualForm({ ja, day, onAdd, onCancel }: { ja: boolean; day: string; on
   return <>
     <header className={s.head}><p className={s.kicker}>ADD</p><h1>{t("手入力で追加", "Add manually")}</h1><p className={s.sub}>{t("ティッカー、株数、平均取得価額を入力します。", "Enter the ticker, shares and average cost.")}</p></header>
     <form className={s.form} onSubmit={event => { event.preventDefault(); if (valid) onAdd({ ticker: symbol, shares: Number(qty), avgCostUsd: Number(cost), boughtOn: bought, ...(rate ? { avgCostFx: rate } : {}) }); }}>
-      <label>{t("ティッカーまたは会社名", "Ticker or company name")}<input value={ticker} onChange={event => { setTicker(event.target.value); setPicked(false); if (!event.target.value.trim()) setOptions([]); }} autoCapitalize="characters" placeholder={t("例: NVDA、エヌビディア", "e.g. NVDA, Nvidia")} autoComplete="off" /><small>{t("日本語の会社名でも探せます。候補から選んでください。", "Japanese company names work too. Pick from the suggestions.")}</small></label>
+      <label>{t("ティッカーまたは会社名", "Ticker or company name")}<input value={ticker} onChange={event => { setTicker(event.target.value); setPicked(false); if (!event.target.value.trim()) setOptions([]); }} autoCapitalize="characters" placeholder={t("例: NVDA、エヌビディア", "e.g. NVDA, Nvidia")} autoComplete="off" /></label>
       {!picked && options.length > 0 && <ul className={s.options}>{options.map(option => <li key={option.ticker}><button type="button" onClick={() => { setTicker(option.ticker); setPicked(true); setOptions([]); }}><b>{option.ticker}</b><span>{option.name}</span></button></li>)}</ul>}
-      <label>{t("株数", "Shares")}<input inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)} /><small>{t("小数点も入力できます。", "Decimals are OK.")}</small></label>
+      <label>{t("株数", "Shares")}<input inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)} /></label>
       <label>{t("平均取得価額(USD)", "Average cost (USD)")}<input inputMode="decimal" value={cost} onChange={event => setCost(event.target.value)} placeholder={t("例: 112.50", "e.g. 112.50")} /></label>
-      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /><small>{t("円での損益は、この日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on this date.")}</small></label>
-      <label><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<em>{t("任意", "Optional")}</em></span><input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /><small>{t("入力すると、取得日の終値の代わりにこのレートを使います。", "Enter a rate to override that day’s closing rate.")}</small></label>
+      <label>{t("取得日", "Purchase date")}<input type="date" max={day} value={bought} onChange={event => setBought(event.target.value)} /></label>
+      {/* Optional, so folded away (owner, Dec 2): the form shows only stock / shares / average cost / purchase date. A rate typed here still
+          replaces that day's USD/JPY close, as before. */}
+      <details className={s.fxMore}><summary>{t("為替を指定する", "Set FX rate")}</summary>
+        <label>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}<input inputMode="decimal" value={fx} onChange={event => setFx(event.target.value)} placeholder={t("例: 150.20", "e.g. 150.20")} /></label></details>
       <button type="submit" className={`${s.cta} ${s.wide}`} disabled={!valid}>{t("追加する", "Add")}</button>
       <button type="button" className={s.ghost} onClick={onCancel}>{t("やめる", "Cancel")}</button>
     </form>
@@ -510,7 +513,7 @@ function PurchaseDays({ ja, lots, day, onSave }: { ja: boolean; lots: Holding[];
   const ok = lots.every(lot => ISO_DAY.test(value(lot)) && value(lot) <= day);
   return <section className={s.purchaseDays} aria-labelledby="purchase-days-title">
     <h2 id="purchase-days-title">{t("取得日を入力してください", "Enter the purchase dates")}</h2>
-    <p>{t("円での損益を、取得日のドル円の終値で計算します。", "JPY gains and losses use the USD/JPY closing rate on each purchase date.")}</p>
+    <p>{t("円の損益は、取得日のドル円レートで計算します。", "Yen gains and losses use the USD/JPY rate on the purchase date.")}</p>
     {lots.map(lot => <label key={key(lot)}><span><b>{lot.ticker}</b>{lot.source ? <small>{lot.source}</small> : null}</span>
       <input type="date" max={day} value={value(lot)} onChange={event => setDays(current => ({ ...current, [key(lot)]: event.target.value }))} /></label>)}
     <button type="button" className={`${s.cta} ${s.wide}`} disabled={!ok} onClick={() => onSave(Object.fromEntries(lots.map(lot => [key(lot), value(lot)])))}>{t("保存する", "Save")}</button>
