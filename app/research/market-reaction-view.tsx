@@ -25,6 +25,8 @@ export default function MarketReactionView({ reaction: r, ticker, lang }: { reac
       <PriceLine reaction={r} ticker={ticker} ja={ja} />
       {r.benchmark && <CompareBars reaction={r} ticker={ticker} ja={ja} />}
     </div>
+    {/* The data credit only (Dec 2): the explanatory note above it was removed at the owner's request. */}
+    <p className={styles.reactionCredit}>{ja ? "価格データ：Twelve Data" : "Prices: Twelve Data"}</p>
   </section>;
 }
 

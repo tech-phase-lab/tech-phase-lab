@@ -39,11 +39,14 @@ test("04c: no 「数値は速報投稿によるもので…」 line anywhere", (
   assert.ok(!read("app/research/calendar/economic-results-panel.tsx").includes("速報投稿によるもので"));
 });
 
-test("04d: the next-day reaction keeps its charts without the note under them", () => {
+test("04d: the next-day reaction keeps its charts and the data credit, without the note under them", () => {
   const view = read("app/research/market-reaction-view.tsx");
   assert.ok(!view.includes("日足の終値をもとに自動で計算しています"));
   assert.ok(!view.includes("Calculated automatically from daily closes"));
+  assert.ok(!view.includes("株価の動きには決算以外の要因も含まれます"));
   assert.ok(!view.includes("reactionNote"));
+  // only the credit stays, as a small line (as the share board credits Twelve Data)
+  assert.ok(view.includes('<p className={styles.reactionCredit}>{ja ? "価格データ：Twelve Data" : "Prices: Twelve Data"}</p>'));
   assert.match(view, /<PriceLine /);
   assert.match(view, /<CompareBars /);
 });
