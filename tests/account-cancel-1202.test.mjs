@@ -76,30 +76,23 @@ test("見本1-4: after cancelling, the card reads 「12/31まで」, 「自動�
     assert.doesNotMatch(card, /cancelLink|\/research\/account\/cancel|次の請求日|Next billing|¥2,980/);
   }
   const view = read("../app/research/account/account-view.tsx");
-  // The charge line is decided when 「PROを続ける」 is pressed: only while the stopped plan still has PRO time left.
-  assert.match(view, /onClick=\{\(\) => \{ setResumeLeft\(!!c\?\.accessExpiresAt && Date\.parse\(c\.accessExpiresAt\) > Date\.now\(\)\); setSheet\("resume"\); \}\}>\{t\("PROを続ける", "Keep PRO"\)\}/);
-  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} resume=\{resumeLeft\} currency=\{c\.currency \?\? "JPY"\} period=\{c\.period \?\? "month"\} \/>/);
-  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1, "no other place opens the sheet with the line");
+  assert.match(view, /onClick=\{\(\) => setSheet\("resume"\)\}>\{t\("PROを続ける", "Keep PRO"\)\}/);
+  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} currency=\{c\.currency \?\? "JPY"\} period=\{c\.period \?\? "month"\} \/>/);
+  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
 });
 
-test("the resume charge line (owner, Dec 2): one exact line per plan, only with PRO time left; never on a plain sign-up", () => {
-  const LINES = { month: { ja: "今日から1か月分を請求します。残り期間は足されません。", en: "We'll charge one month from today. Remaining time isn't added." },
-    year: { ja: "今日から1年分を請求します。残り期間は足されません。", en: "We'll charge one year from today. Remaining time isn't added." } };
-  assert.deepEqual(JSON.parse(JSON.stringify(sheets.RESUME_CHARGE_LINE)), LINES);
+test("the sign-up / resume sheet (owner, Dec 2): above the consent line only the plan and payment box; no renewal or charge line, JA or EN", () => {
   const sheet = props => renderToStaticMarkup(createElement(sheets.UpgradeSheet, { mode: "live", refresh: async () => {}, onClose: () => {}, ...props }));
-  const esc = text => text.replaceAll("'", "&#x27;");
-  for (const props of [{ ja: true }, { ja: false }, { ja: true, resume: false, period: "year" }, { ja: false, resume: false, currency: "USD" }]) {
-    assert.doesNotMatch(sheet(props), /data-resume-line|請求します。残り期間|Remaining time isn/, JSON.stringify(props));
+  for (const ja of [true, false]) for (const period of ["month", "year"]) for (const currency of ["JPY", "USD"]) {
+    const html = sheet({ ja, period, currency });
+    for (const gone of ["月額・年額とも解約するまで自動更新。いつでも解約できます。", "Monthly and yearly plans renew automatically until you cancel.", "請求します。残り期間は足されません。",
+      "Remaining time isn&#x27;t added.", "再開すると", "If you resume", "data-checkout-lines", "data-resume-line"]) assert.ok(!html.includes(gone), `${ja} ${period} ${currency}: ${gone}`);
+    // The box, then the consent line, then the button: nothing between the box and the tick.
+    assert.match(html, /<\/b><\/div><\/div><label[^>]*data-consent=""/);
+    assert.ok(html.includes(period === "year" ? (ja ? "毎年自動で更新" : "Renews yearly") : (ja ? "毎月自動で更新" : "Renews monthly")));
   }
-  for (const period of ["month", "year"]) for (const ja of [true, false]) for (const currency of ["JPY", "USD"]) {
-    const html = sheet({ ja, resume: true, period, currency });
-    assert.equal((html.match(/data-resume-line=""/g) ?? []).length, 1);
-    assert.ok(html.includes(`data-resume-line="">${esc(LINES[period][ja ? "ja" : "en"])}</p>`), `${period} ${ja} ${currency}`);
-    const other = LINES[period === "month" ? "year" : "month"][ja ? "ja" : "en"];
-    assert.ok(!html.includes(esc(other)), "only the member's own plan");
-    assert.ok(html.includes(ja ? 'class="resumeLine " data-resume-line' : 'class="resumeLine resumeLineEn" data-resume-line'), "English only is set a little smaller");
-  }
-  assert.doesNotMatch(read("../app/research/account/account-sheets.tsx"), /再開すると|If you resume|（年額は1年分）/);
+  const source = read("../app/research/account/account-sheets.tsx");
+  assert.doesNotMatch(source, /CheckoutLines|PRO_CHECKOUT_LINE|RESUME_CHARGE_LINE|resumeLine/);
 });
 
 // ---- the cancel confirmation (見本1-3) and the screen after it (見本1-4), mounted with stubbed reads

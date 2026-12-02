@@ -48,7 +48,8 @@ test("upgrade sheet: the consent line starts unticked right above the button, wh
   assert.doesNotMatch(html, /checked=""/);
   // The final button carries the lawyer's wording (owner pack, Nov 17) as plain words (owner, Nov 29); the terms link sits in the consent line above it.
   assert.match(html, /<a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button type="button" class="btn gbt" aria-label="利用規約に同意して申し込む">利用規約に同意して申し込む<\/button>/);
-  assert.match(html, /月額・年額とも解約するまで自動更新。いつでも解約できます。/);
+  // Above the consent line only the plan and payment box (owner, Dec 2): no renewal or charge line in the sheet.
+  assert.doesNotMatch(html, /月額・年額とも解約するまで自動更新|data-checkout-lines|請求します。残り期間/);
   assert.doesNotMatch(html, /月額料金/); assert.match(html, /料金/); assert.match(html, /¥2,980 \/ 月/); assert.match(html, /毎月自動で更新/);
   const yearly = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {}, currency: "USD", period: "year" }));
   assert.match(yearly, /\$200 \/ 年/); assert.match(yearly, /毎年自動で更新/); assert.doesNotMatch(yearly, /毎月/);
@@ -212,7 +213,7 @@ test("the FREE view of the owner works like a FREE member's screen; the iPhone a
   // The FREE card goes straight to PayPal (no confirmation sheet); the server picks the plan from currency and period.
   // The resume sheet opens only from 「PROを続ける」 on a stopped plan (見本1-4, owner pack Dec 2).
   assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
-  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet [^\n]*resume={resumeLeft} /);
+  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} currency=/);
   assert.match(view, /startCheckout\(mode, refresh, currency, period, consentAt\)/);
   assert.doesNotMatch(view, /planId|plan_id/);
   const pull = readFileSync(new URL("../app/research/pull-to-refresh.tsx", import.meta.url), "utf8");
