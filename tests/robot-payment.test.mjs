@@ -404,3 +404,20 @@ test('each kickback is one row in the existing events table', async t => {
   const events = (await db.query(`SELECT event_id,event_type,transaction_id FROM tech_phase_billing_live.events`)).rows.map(r => ({...r}));
   assert.deepEqual(events, [{event_id: 'rp:payment:61:1', event_type: 'ROBOT_PAYMENT.PAID', transaction_id: 'RP61'}]);
 });
+
+test('posting the card form sends only our origin as Referer (ROBOT PAYMENT answers ER007 without one)', async () => {
+  const {JSDOM} = await import('jsdom');
+  const {postCardForm} = await import('../lib/membership/billing-client.ts');
+  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {url: 'https://techphase.app/research/account'});
+  const saved = {document: globalThis.document, sessionStorage: globalThis.sessionStorage};
+  globalThis.document = dom.window.document; globalThis.sessionStorage = dom.window.sessionStorage;
+  let submitted = null;
+  dom.window.HTMLFormElement.prototype.submit = function () { submitted = this; };
+  try {
+    postCardForm({action: 'https://credit.j-payment.co.jp/link/creditcard', fields: {aid: '135796', jb: 'CAPTURE', cod: 'P' + 'a'.repeat(32), am: '2980', tx: '0', sf: '0', actp: '4', acam: '2980', actx: '0', acsf: '0'}}, {kind: 'pro', id: '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d'});
+    assert.equal(dom.window.document.querySelector('meta[name="referrer"]').content, 'origin');
+    assert.equal(submitted.action, 'https://credit.j-payment.co.jp/link/creditcard');
+    assert.equal(submitted.method, 'post');
+    assert.throws(() => postCardForm({action: 'https://evil.example.com/', fields: {aid: '135796'}}, {kind: 'pro', id: 'x'}));
+  } finally { globalThis.document = saved.document; globalThis.sessionStorage = saved.sessionStorage; }
+});
