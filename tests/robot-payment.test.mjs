@@ -421,3 +421,65 @@ test('posting the card form sends only our origin as Referer (ROBOT PAYMENT answ
     assert.throws(() => postCardForm({action: 'https://evil.example.com/', fields: {aid: '135796'}}, {kind: 'pro', id: 'x'}));
   } finally { globalThis.document = saved.document; globalThis.sessionStorage = saved.sessionStorage; }
 });
+
+test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under the one tick; everyone else keeps one-press PayPal', async () => {
+  const {build} = await import('esbuild');
+  const {mkdtemp, rm} = await import('node:fs/promises');
+  const {join} = await import('node:path');
+  const {createRequire} = await import('node:module');
+  const {JSDOM} = await import('jsdom');
+  const dir = await mkdtemp(join(process.cwd(), '.buy-card-')), require = createRequire(import.meta.url);
+  const React = require('react'), {createRoot} = require('react-dom/client');
+  const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', 'fetch', 'sessionStorage'], before = new Map(keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  try {
+    const outfile = join(dir, 'buy.cjs');
+    await build({entryPoints: ['app/resolute/lp/buy-button.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}});
+    const BuyButton = require(outfile).default;
+    const run = async ({card, signedIn = true}) => {
+      const dom = new JSDOM('<div id="root"></div>', {url: 'https://techphase.app/resolute/lp'}), calls = [], went = [], posted = [];
+      for (const [k, v] of [['window', dom.window], ['document', dom.window.document], ['sessionStorage', dom.window.sessionStorage]]) Object.defineProperty(globalThis, k, {configurable: true, writable: true, value: v});
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      dom.window.HTMLFormElement.prototype.submit = function () { posted.push({action: this.action, cod: this.querySelector('[name=cod]').value, am: this.querySelector('[name=am]').value}); };
+      globalThis.fetch = async (url, options) => {
+        url = String(url); calls.push(url);
+        if (url === '/api/resolute/entitlements') return signedIn ? Response.json({canUseTools: false, canReceiveNotifications: false}) : Response.json({error: 'AUTH_REQUIRED'}, {status: 401});
+        if (url === '/api/research/billing/live/card-available') return Response.json({card});
+        if (url === '/api/resolute/live-payments/card-orders') {
+          const body = JSON.parse(options.body);
+          assert.deepEqual(Object.keys(body).sort(), ['consentAt', 'kind', 'language', 'requestKey']);
+          return Response.json({orderId: '12345678-1234-4234-8234-123456789abc', sandbox: false, state: 'created', quote: {kind: 'initial', currency: 'JPY', minor: 7980},
+            form: {action: 'https://credit.j-payment.co.jp/link/creditcard', fields: {aid: '135796', jb: 'CAPTURE', cod: 'R123456781234423482341234567' + '89abc', inm: 'RESOLUTE', am: '7980', tx: '0', sf: '0'}}});
+        }
+        return Response.json({orderId: '12345678-1234-4234-8234-123456789abc', sandbox: false, state: 'created', expiresAt: '2027-03-01T00:00:00Z', approvalUrl: 'https://www.paypal.com/checkoutnow?token=ORDER12345678',
+          quote: {kind: 'initial', language: 'ja', currency: 'JPY', value: '7980', priceClass: 'launch'}});
+      };
+      const root = createRoot(document.getElementById('root'));
+      await React.act(async () => root.render(React.createElement(BuyButton, {language: 'ja', shownValue: '7980', className: 'cta', navigate: url => went.push(url)}, 'RESOLUTEを手に入れる')));
+      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      const buttons = [...document.querySelectorAll('[data-buy]')].map(b => [b.getAttribute('data-buy'), b.textContent]);
+      return {dom, root, calls, went, posted, buttons};
+    };
+    // Not allowed (and signed out): one button, its own label, the PayPal flow as before.
+    for (const options of [{card: false}, {card: true, signedIn: false}]) {
+      const r = await run(options);
+      assert.deepEqual(r.buttons, [['paypal', 'RESOLUTEを手に入れる']]);
+      if (!options.signedIn && options.signedIn !== undefined) assert.equal(r.calls.includes('/api/research/billing/live/card-available'), false);
+      await React.act(async () => r.root.unmount()); r.dom.window.close();
+    }
+    // Allowed: カード and PayPal, one tick; the card button posts ROBOT PAYMENT's form (no PayPal order is created).
+    const r = await run({card: true});
+    assert.deepEqual(r.buttons, [['paypal', 'PayPalで支払う'], ['card', 'カードで支払う']]);
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    await React.act(async () => { document.querySelector('[data-buy="card"]').click(); });
+    await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
+    assert.equal(r.calls.includes('/api/resolute/live-payments/orders'), false);
+    assert.ok(r.calls.includes('/api/resolute/live-payments/card-orders'));
+    assert.deepEqual(r.posted, [{action: 'https://credit.j-payment.co.jp/link/creditcard', cod: 'R12345678123442348234123456789abc', am: '7980'}]);
+    assert.equal(document.querySelector('meta[name="referrer"]').content, 'origin');
+    await React.act(async () => r.root.unmount()); r.dom.window.close();
+  } finally {
+    for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    await rm(dir, {recursive: true, force: true});
+  }
+});
