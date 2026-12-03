@@ -77,7 +77,7 @@ export default function PlanCards({ lang }: { lang: Language }) {
   const t = (a: string, b: string) => ja ? a : b;
   const { free, pro } = plans(ja);
   return <div className={styles.stack}>
-    <ProOfferCard ja={ja} href="/research/account?upgrade=1">{groups(pro, ja)}</ProOfferCard>
+    <ProOfferCard ja={ja} href="/research/account?upgrade=1" cardCheck>{groups(pro, ja)}</ProOfferCard>
     <article className={`${styles.freeCard} ${priceFont.variable}`}>
       <div className={styles.head}><span>FREE</span></div>
       <div className={styles.tabsSpacer} aria-hidden="true" />

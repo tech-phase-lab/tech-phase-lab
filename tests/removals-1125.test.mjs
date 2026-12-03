@@ -86,7 +86,7 @@ test("PRO card with only a link: the consent tick sits right above it and the ti
   // The account page's card (onSubscribe) starts ticked with the carried time; its button sends that time to the billing API.
   assert.match(card, /carriedConsent\(new URLSearchParams\(window\.location\.search\)\.get\("consentAt"\)\) \?\? carriedConsent\(stored\)/);
   assert.match(card, /setTimeout\(\(\) => restore\(at\), 0\)/);
-  assert.match(read("app/research/plan-cards.tsx"), /<ProOfferCard ja=\{ja\} href="\/research\/account\?upgrade=1">/);
+  assert.match(read("app/research/plan-cards.tsx"), /<ProOfferCard ja=\{ja\} href="\/research\/account\?upgrade=1" cardCheck>/);
 
   const at = new Date(NOW - 60_000).toISOString();
   assert.equal(carriedConsent(at, NOW), at);

@@ -1,0 +1,14 @@
+/* Payment method choice above the consent line (owner pack checkout-1203, 見本の左). The two boxes together are exactly as wide
+   as the consent row: the row sits in a one-column grid whose width comes from the consent row alone (width:0 + min-width:100%). */
+.stack{display:grid;grid-template-columns:max-content;justify-content:center;margin:0 auto}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:0;min-width:100%;margin:12px 0 0}
+.box{position:relative;display:flex;align-items:center;gap:7px;box-sizing:border-box;min-width:0;padding:8px 8px 8px 9px;border:1px solid #232838;border-radius:10px;background:#0f1117;cursor:pointer;text-align:left}
+.box[data-selected]{border-color:#c9a55a;background:#1a160d}
+.box input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.radio{flex:none;box-sizing:border-box;width:15px;height:15px;border:1.5px solid #4a5163;border-radius:50%;display:grid;place-items:center}
+.box[data-selected] .radio{border-color:#c9a55a}
+.box[data-selected] .radio::after{content:"";width:7px;height:7px;border-radius:50%;background:#c9a55a}
+.box input:focus-visible + .radio{outline:2px solid #c9a55a;outline-offset:2px}
+.text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.title{font-size:13.5px;font-weight:700;color:#eef1f5;white-space:nowrap}
+.sub{margin-top:2px;font-size:8px;color:#8c95a8;white-space:nowrap;font-feature-settings:"palt";letter-spacing:-.01em}
