@@ -187,7 +187,7 @@ test("the contract and RESOLUTE reads start once during hydration and are consum
 });
 
 test("the top card comes with the page and the screen holds its shape while data loads", () => {
-  const page = readFileSync(new URL("../app/research/account/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/research/account/render.tsx", import.meta.url), "utf8"); // shared with /research/pro (owner pack account-compact-1203)
   assert.match(page, /readProfile\(member\.userId\)/);
   assert.match(page, /initialProfile=\{initialProfile\}/);
   const view = readFileSync(new URL("../app/research/account/account-view.tsx", import.meta.url), "utf8");

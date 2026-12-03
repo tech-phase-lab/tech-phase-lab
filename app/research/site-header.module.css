@@ -21,7 +21,7 @@
 .header .lang button { padding:3px 7px; border:0; border-radius:7px; background:none; color:var(--muted); font:inherit; font-size:11px; font-weight:700; letter-spacing:.03em; cursor:pointer; }
 .header .lang button[aria-pressed="true"] { background:#2b3b4b; color:var(--fg); }
 .tools .pro {
-  position:relative; padding:3px 8px; border:0; border-radius:8px; cursor:pointer;
+  position:relative; display:inline-block; text-decoration:none; padding:3px 8px; border:0; border-radius:8px; cursor:pointer;
   font:inherit; font-size:11px; line-height:1.45; font-weight:700; letter-spacing:.08em; color:var(--gold);
   background:linear-gradient(180deg,#352c1a,var(--gold-deep));
   box-shadow:inset 0 0 0 1px var(--gold-line),0 0 10px -4px rgba(236,208,142,.3);
@@ -186,7 +186,7 @@
 @property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
 @media (min-width:761px){
   .promo{display:flex;align-items:center;gap:10px;margin-right:8px}
-  .proBtn{position:relative;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px 0 14px;border:1px solid rgba(240,215,154,.55);border-radius:10px;overflow:hidden;cursor:pointer;font:inherit;background:linear-gradient(145deg,#2a2112,#17130b 60%,#201807);box-shadow:inset 0 1px 0 rgba(255,235,190,.22)}
+  .proBtn{position:relative;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px 0 14px;border:1px solid rgba(240,215,154,.55);border-radius:10px;overflow:hidden;cursor:pointer;text-decoration:none;font:inherit;background:linear-gradient(145deg,#2a2112,#17130b 60%,#201807);box-shadow:inset 0 1px 0 rgba(255,235,190,.22)}
   .proBtn::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,232,170,.2) 50%,transparent 65%);transform:translateX(-120%);animation:promoSheen 5s ease-in-out infinite;pointer-events:none}
   .proBtn span{position:relative;font-size:13px;font-weight:700;letter-spacing:.02em;background:linear-gradient(100deg,#f0d79a,#d9b46a 60%,#f6e6bd);-webkit-background-clip:text;background-clip:text;color:transparent}
   .proTag{position:relative;font:600 9px var(--font-geist-mono),monospace;letter-spacing:.14em;color:#d9b46a;border:1px solid rgba(217,180,106,.5);border-radius:5px;padding:0 5px;line-height:15px}
