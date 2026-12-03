@@ -36,7 +36,6 @@ const flag = value => value === 'true';
 export function robotPaymentConfig(env = {}) {
   const enabled = flag(env.ROBOT_PAYMENT_ENABLED);
   const storeId = typeof env.ROBOT_PAYMENT_STORE_ID === 'string' && /^\d{6}$/.test(env.ROBOT_PAYMENT_STORE_ID) ? env.ROBOT_PAYMENT_STORE_ID : null;
-  const ips = (env.ROBOT_PAYMENT_KICKBACK_IPS ?? '').split(',').map(s => s.trim()).filter(Boolean);
   return Object.freeze({
     enabled: enabled && Boolean(storeId),
     storeId,
@@ -50,7 +49,8 @@ export function robotPaymentConfig(env = {}) {
     // production before launch). Owner accounts are added by the web layer, which knows them.
     audience: env.ROBOT_PAYMENT_AUDIENCE === 'everyone' ? 'everyone' : 'testers',
     testers: Object.freeze((env.ROBOT_PAYMENT_TESTER_IDS ?? '').split(',').map(s => s.trim()).filter(id => /^user_[A-Za-z0-9]{1,120}$/.test(id))),
-    kickbackIps: Object.freeze(ips.length ? ips.filter(ip => /^[0-9a-f.:]{3,45}$/i.test(ip)) : [...KICKBACK_SOURCE_IPS]),
+    // Only ROBOT PAYMENT's two published addresses (confirmed by ROBOT PAYMENT support for test mode too, 2026-12-03). No override.
+    kickbackIps: KICKBACK_SOURCE_IPS,
   });
 }
 export function cardVisible(config, userId, extraAllowed = false) {

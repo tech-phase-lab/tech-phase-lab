@@ -41,6 +41,8 @@ test('flag off by default: no store ID or flag means disabled, and nothing is vi
   assert.equal(config.enabled, true); assert.equal(config.mode, 'link'); assert.equal(config.audience, 'testers');
   assert.deepEqual([...config.kickbackIps], ['54.95.223.30', '54.168.57.171']);
   assert.equal(rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_MODE: 'token'}).mode, 'token');
+  // ROBOT PAYMENT confirmed these two addresses (test and production); no setting can widen them.
+  assert.deepEqual([...rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_KICKBACK_IPS: '203.0.113.9'}).kickbackIps], ['54.95.223.30', '54.168.57.171']);
 });
 
 test('who sees card checkout: testers, everyone, and always the owner accounts', () => {

@@ -121,7 +121,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(termsJa.includes(`3. 支払方法は、${PM}です。`) && termsJa.includes(`PROプランの料金は、${PM}で支払います。`));
   assert.ok(termsEn.includes(`3. You can pay with ${PE}.`));
   // ROBOT PAYMENT (owner pack 2026-12-03 §6): the card-processor sentence follows the payment method in both tables.
-  assert.equal(commerceJa.split(`| 支払方法 | ${PM}。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |`).length - 1, 2);
+  assert.equal(commerceJa.split(`| 支払方法 | ${PM}でお支払いいただけます。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |`).length - 1, 2);
   assert.equal(commerceEn.split(`| Payment method | ${PE}. Credit card payments use the service of ROBOT PAYMENT Inc. |`).length - 1, 2);
   assert.ok(termsJa.includes("5. 利用者は、更新日の前日までに、アカウント画面から自動更新を止められます。"));
   assert.ok(commerceJa.includes("| 通知機能の更新 | 1年ごとに自動で更新します。"));
