@@ -4,7 +4,7 @@ import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
-import { billingRequest, billingReturn, billingSummary, clearPendingCardCheckout, pendingCardCheckout, verifyBillingReturn } from "@/lib/membership/billing-client";
+import { CARD_WAIT, billingRequest, billingReturn, billingSummary, cardPollDelay, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
 import { getJson, readContract, type Contract } from "../account-data";
 import { LIST_PRICE, billingState, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
@@ -44,38 +44,40 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     () => { if (!signal?.aborted) setView({ state: "error" }); }), [fetchContract]);
   const reload = useCallback(() => { setView({ state: "loading" }); void load(); }, [load]);
 
-  // Back from ROBOT PAYMENT's card form (this page is the return link): wait for the kickback, read only. Never grants anything.
+  // Back from ROBOT PAYMENT's card form (this page is the shared return link). A RESOLUTE order goes straight on to RESOLUTE's own
+  // screen, which waits there; a PRO order waits here with only the progress line (no PRO card). Read only: never grants anything.
+  const [cardWait, setCardWait] = useState(false);
   useEffect(() => {
     if (preview || mode !== "live") return;
+    const returned = cardReturnFromUrl(window.location.search), pending = returned ?? pendingCardCheckout();
     // ROBOT PAYMENT appends its result (payment and auto-charge numbers) to this URL. It is never trusted (only the kickback
     // counts); take it out of the address bar and history.
     if (new URLSearchParams(window.location.search).has("cod")) window.history.replaceState(window.history.state, "", window.location.pathname);
-    const pending = pendingCardCheckout();
     if (!pending) return;
-    const controller = new AbortController(), signal = controller.signal;
+    if (pending.kind === "resolute") { clearPendingCardCheckout(); window.location.replace(resoluteCardReturnUrl(ja ? "ja" : "en", pending.id)); return; }
+    const controller = new AbortController(), signal = controller.signal, started = Date.now();
     (async () => {
-      setNotice("checking-payment");
-      for (let i = 0; i < 30 && !signal.aborted; i++) {
+      setCardWait(true);
+      for (;;) {
         let outcome = "pending";
-        try {
-          if (pending.kind === "pro") outcome = (await billingRequest("card-status", { id: pending.id }, signal, "live")).outcome;
-          else {
-            const r = await fetch(`/api/resolute/live-payments/orders/${pending.id}`, { cache: "no-store", credentials: "same-origin", redirect: "error", signal });
-            const o = r.ok ? await r.json() : null;
-            outcome = o?.state === "paid" ? "paid" : o?.state === "declined" ? "declined" : "pending";
-          }
-        } catch { if (signal.aborted) return; }
+        try { outcome = (await billingRequest("card-status", { id: pending.id }, signal, "live")).outcome; }
+        catch { if (signal.aborted) return; }
         if (outcome !== "pending") {
           clearPendingCardCheckout();
-          setNotice(outcome === "paid" ? (pending.kind === "pro" ? "verified" : "resolute-paid") : "card-failed");
           if (outcome === "paid") { try { await refreshIdentity(); } catch { /* shown on next load */ } await load(signal); }
+          if (signal.aborted) return;
+          setCardWait(false); setNotice(outcome === "paid" ? "verified" : "card-failed");
           return;
         }
-        await new Promise(resolve => setTimeout(resolve, 3000));
+        const delay = cardPollDelay(Date.now() - started);
+        if (delay === null) break;
+        await new Promise(resolve => setTimeout(resolve, delay));
+        if (signal.aborted) return;
       }
-      if (!signal.aborted) setNotice("pending");
+      setCardWait(false); setNotice("pending");
     })();
     return () => controller.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per arrival; the language only picks the hand-off page's language
   }, [load, mode, preview, refreshIdentity]);
 
   useEffect(() => {
@@ -109,7 +111,6 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const cardFailed = t("このカードは使えませんでした。PayPalでもお支払いできます。", "This card could not be used. You can also pay with PayPal.");
   const notices: Record<string, string> = {
     "card-failed": cardFailed,
-    "resolute-paid": t("RESOLUTEのお支払いを確認しました。", "Your RESOLUTE payment is confirmed."),
     "returned-cancelled": t("PayPalでのお手続きを中断しました。お支払いは行われていません。", "You left PayPal before finishing. Nothing was charged."),
     "checking-payment": t("お支払いを確認しています。", "Checking your payment."),
     verified: t("お支払いを確認しました。", "Your payment is confirmed."),
@@ -148,7 +149,9 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   </>;
 
   let body: ReactNode;
-  if (view.state === "loading") body = <div className={a.skel} style={{ marginTop: 20, height: 420 }} aria-busy="true" aria-label={t("契約を確認しています", "Checking your plan")} />;
+  if (cardWait) body = <div className={styles.wait} role="status" aria-live="polite" data-card-wait="">
+    <span className={styles.spinner} aria-hidden="true" /><p>{ja ? CARD_WAIT.ja : CARD_WAIT.en}</p></div>;
+  else if (view.state === "loading") body = <div className={a.skel} style={{ marginTop: 20, height: 420 }} aria-busy="true" aria-label={t("契約を確認しています", "Checking your plan")} />;
   else if (view.state === "error" || state?.kind === "unknown") body = <section className={`${a.cd} ${styles.card}`}>
     {head()}
     <p className={styles.problem} role="alert">{t("契約の状態を確認できませんでした。時間をおいて、もう一度お試しください。", "Could not check your plan. Please try again shortly.")}</p>
@@ -186,7 +189,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
       <h1 className={a.h1}>{t("お支払いと履歴", "Billing & history")}</h1>
       {mode === "sandbox" && !preview && <p className={a.previewBar}>{t("PayPal Sandboxのテスト環境です。実際の請求や本番のPRO会員状態への変更はありません。", "PayPal Sandbox test environment. No real charge and no change to production PRO membership.")}</p>}
       {preview && <p className={a.previewBar} role="status">{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や支払いには反映されません。", "Previewing the view. Amounts and dates are samples. Nothing here changes a real plan or payment.")}</p>}
-      {notice && <p className={styles.notice} role="status">{notices[notice]}</p>}
+      {notice && !cardWait && <p className={styles.notice} role="status">{notices[notice]}</p>}
       {body}
     </div>
   </ResearchToolShell>;

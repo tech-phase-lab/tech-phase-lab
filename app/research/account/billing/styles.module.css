@@ -35,3 +35,10 @@
 @media(max-width:374px){.wrap .card{padding:16px}.wrap .head{column-gap:10px}.wrap .crown{width:36px;height:36px}.wrap .name{font-size:16.5px}.wrap .price b{font-size:30px}.wrap .history li{gap:8px;padding:0 12px}}
 /* 見本1-2 (owner pack, Dec 2): the amount on a history row is small and grey. */
 .wrap .amount{color:#8697ab}
+
+/* Card return (owner, Dec 3): a calm wait in place of the page body while ROBOT PAYMENT's notice arrives. */
+.wait{display:flex;flex-direction:column;align-items:center;gap:16px;margin:56px 0 0;text-align:center}
+.wait p{margin:0;font-size:14px;line-height:1.7;color:#c9d3df}
+.spinner{width:34px;height:34px;border-radius:50%;border:3px solid #ffffff1f;border-top-color:#c9d3df;animation:card-spin 1s linear infinite}
+@keyframes card-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
