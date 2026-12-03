@@ -47,6 +47,9 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   // Back from ROBOT PAYMENT's card form (this page is the return link): wait for the kickback, read only. Never grants anything.
   useEffect(() => {
     if (preview || mode !== "live") return;
+    // ROBOT PAYMENT appends its result (payment and auto-charge numbers) to this URL. It is never trusted (only the kickback
+    // counts); take it out of the address bar and history.
+    if (new URLSearchParams(window.location.search).has("cod")) window.history.replaceState(window.history.state, "", window.location.pathname);
     const pending = pendingCardCheckout();
     if (!pending) return;
     const controller = new AbortController(), signal = controller.signal;
