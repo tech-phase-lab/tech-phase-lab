@@ -99,7 +99,7 @@ export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: re
 
 // ---- The RIZEL line (owner: 「無難なことを書いても意味がない」). ----
 /** Bland lines that fit any story (the pack's banned examples and their rewordings). */
-export const BLAND_PHRASES = /ルールを守|ルール通り|いつも通り|普段(?:と同じ|通り)|冷静に|慌て(?:ず|ない)|焦ら(?:ず|ない)|様子を?見(?:ましょう|る|よう)|長期(?:目線|的な視点|で見)|一喜一憂|落ち着いて|淡々と|気にしすぎ|振り回され|気を引き締め|油断(?:せず|しない)|備えましょう|注視しましょう|見守りましょう|大切です|重要です/;
+export const BLAND_PHRASES = /ルールを守|ルール通り|いつも通り|冷静に(?!対処)|普段(?:と同じ|通り)|慌て(?:ず|ない)|焦ら(?:ず|ない)|様子を?見(?:ましょう|る|よう)|長期(?:目線|的な視点|で見)|一喜一憂|落ち着いて|淡々と|気にしすぎ|振り回され|気を引き締め|油断(?:せず|しない)|備えましょう|注視しましょう|見守りましょう|大切です|重要です/;
 /** Hedging (the pack: 「〜とは限りません」 is not a stance). */
 const HEDGE = /とは限りません|とは限らない|かもしれません|かもしれない|可能性もあります|わかりません|分かりません/;
 /** Other first-person words (the voice is 「私」). */
@@ -110,9 +110,11 @@ const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自�
 export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15}(?:で分かります|で見えます|が焦点|に注目|を待ちます|待ち)|焦点(?:です|だ|になります|は)|注目(?:です|だ|しています|したい|は)|に注目|が焦点|で分かります|で見えてきます|で見えてくる|待ちです|を待つ(?:だけ|しかない)?(?:です|。|$)/;
 /** RESOLUTE is a crash-preparedness kit (owner, Dec 3: 「どういう立ち回りがいいのか、どう行動したらいいのか、本来の目的が書かれてない」):
  * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
-export const STANCE = /何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送/;
+export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[] };
+/** The good examples' own phrases (owner, Dec 3: 「意識しすぎて同じ内容にならないように」): a drafted line must not copy them word for word. */
+export const EXAMPLE_COPY = /自分のルールを見返して|冷静に対処しましょう/;
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
 export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
   const raw = typeof line?.ja === 'string' ? line.ja : '';
@@ -147,6 +149,7 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if ((t.match(/\d+(?:[.,]\d+)*/g) ?? []).length > 1) codes.push('numbers');
   if (NEXT_CLOSING.test(t)) codes.push('next-closing');
   if (!STANCE.test(t)) codes.push('no-stance');
+  if (EXAMPLE_COPY.test(t)) codes.push('copy-example');
   // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
   if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
