@@ -35,11 +35,11 @@ async function handle(request: Request, context: { params: Promise<{ action: str
     // HQ audit account (owner, Nov 30): RESOLUTE member screens only; no purchase, claim or renewal change.
     if (isHqAuditAccount(userId) && request.method !== "GET")
       return Response.json({ error: "PAYMENT_ACCESS_DENIED" }, { status: 403, headers });
-    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "card-orders", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
+    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "card-orders", "card-confirm", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
         !(request.method === "GET" && ((!guest && (path === "audit" || path === "access" || path === "auto-renewal")) || /^orders\/[0-9a-f-]{36}$/i.test(route))))
       return Response.json({ error: "NOT_FOUND" }, { status: 404, headers });
     // Stopping automatic renewal must work even while sales are closed.
-    if (request.method === "POST" && !["claim", "recovery/claim", "auto-renewal"].includes(path) && process.env.RESOLUTE_LIVE_SALES_ENABLED !== "true")
+    if (request.method === "POST" && path !== "card-confirm" && !["claim", "recovery/claim", "auto-renewal"].includes(path) && process.env.RESOLUTE_LIVE_SALES_ENABLED !== "true")
       return Response.json({ error: "PAYMENT_DISABLED" }, { status: 503, headers });
     const incoming = new URL(request.url);
     if (incoming.search || request.method === "POST" && request.headers.get("origin") !== incoming.origin)

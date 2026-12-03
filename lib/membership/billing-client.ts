@@ -158,13 +158,16 @@ export function clearPendingCardCheckout() { try { sessionStorage.removeItem(PEN
 /** The one line shown while a card payment is being confirmed (owner, Dec 3: a calm wait, nothing more). */
 export const CARD_WAIT = { ja: "お支払いを確認しています（30秒ほどかかることがあります）", en: "Confirming your payment (this can take about 30 seconds)" } as const;
 /** ROBOT PAYMENT's return appends its result to our URL; only the order code is read (to know which product came back). */
-export function cardReturnFromUrl(search: string): { kind: "pro" | "resolute"; id: string } | null {
-  const m = /^([PR])([0-9a-f]{8})([0-9a-f]{4})(4[0-9a-f]{3})([89ab][0-9a-f]{3})([0-9a-f]{12})$/.exec(new URLSearchParams(search).get("cod") ?? "");
-  return m ? { kind: m[1] === "P" ? "pro" : "resolute", id: m.slice(2).join("-") } : null;
+export function cardReturnFromUrl(search: string): { kind: "pro" | "resolute"; id: string; gid?: string } | null {
+  const params = new URLSearchParams(search), gid = params.get("gid") ?? "";
+  const m = /^([PR])([0-9a-f]{8})([0-9a-f]{4})(4[0-9a-f]{3})([89ab][0-9a-f]{3})([0-9a-f]{12})$/.exec(params.get("cod") ?? "");
+  return m ? { kind: m[1] === "P" ? "pro" : "resolute", id: m.slice(2).join("-"), ...(/^\d{1,20}$/.test(gid) ? { gid } : {}) } : null;
 }
 /** Poll every 2 s for the first minute (ROBOT PAYMENT's notice usually lands within ~15 s), then every 5 s; stop after 3 minutes. */
 export function cardPollDelay(elapsedMs: number): number | null {
   return elapsedMs < 60_000 ? 2000 : elapsedMs < 180_000 ? 5000 : null;
 }
-/** RESOLUTE's own screen for a returning card order (the shared return URL is the billing page). */
-export const resoluteCardReturnUrl = (language: "ja" | "en", id: string) => `/resolute/checkout?${new URLSearchParams({ lang: language, order: id, card: "1" })}`;
+/** RESOLUTE's purchase-complete page for a returning card order (the shared return URL is the billing page). ROBOT PAYMENT's
+ * 決済番号 (gid) goes with it so the server can ask ROBOT PAYMENT for the result right away. */
+export const resoluteCardReturnUrl = (language: "ja" | "en", id: string, gid?: string) =>
+  `/resolute/thanks?${new URLSearchParams({ lang: language, order: id, ...(gid ? { gid } : {}) })}`;

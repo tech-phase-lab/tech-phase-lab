@@ -54,7 +54,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     // counts); take it out of the address bar and history.
     if (new URLSearchParams(window.location.search).has("cod")) window.history.replaceState(window.history.state, "", window.location.pathname);
     if (!pending) return;
-    if (pending.kind === "resolute") { clearPendingCardCheckout(); window.location.replace(resoluteCardReturnUrl(ja ? "ja" : "en", pending.id)); return; }
+    if (pending.kind === "resolute") { clearPendingCardCheckout(); window.location.replace(resoluteCardReturnUrl(ja ? "ja" : "en", pending.id, returned?.gid)); return; }
     const controller = new AbortController(), signal = controller.signal, started = Date.now();
     (async () => {
       setCardWait(true);
@@ -177,7 +177,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
           <span className={styles.or}>{t("または", "or")} {money(LIST_PRICE[currency].year, currency)} {perUnit("year")}</span></p>
         <ul className={styles.features}>{FEATURES.map(([jp, en]) => <li key={en}>{ja ? jp : en}</li>)}</ul>
       </section>
-      <Link className={`${a.btn} ${a.gbt} ${styles.cta}`} href="/research/account" prefetch={false}
+      <Link className={`${a.btn} ${a.gbt} ${styles.cta}`} href="/research/pro" prefetch={false}
         onClick={e => { if (preview) { e.preventDefault(); return; } if (resume) rememberOffer(resume.currency, resume.period); }}>{t("PROの内容を見る", "See what PRO includes")}</Link>
       {history}
     </>;
