@@ -38,7 +38,7 @@ test("the landing copy is the owner's wording, unchanged", () => {
     // Owner, Nov 24: RESOLUTE launches with automatic renewal (docs/AUTO-RENEWAL-COPY-PROPOSAL-2026-11-19.md §1, stop deadline per the lawyer).
     "自動更新を止めるには？", "更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。", "使えます。FREE会員の方でも、RESOLUTEを購入すればすべての機能を使えます。",
     "買えます。購入のあとにメールで案内が届くので、そこから受け取りの手続きをしてください。", "デジタル商品のため、購入後の返金はお受けしていません。内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。",
-    "支払い方法は？", "クレジットカード（Visa・Mastercard・JCB・American Express・Diners Club、日本円で決済）またはPayPal（クレジットカード・銀行口座払い）です。EU(欧州連合)で発行されたカードは使えません。",
+    "支払い方法は？", "クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは使えません。PayPalでは銀行口座からも支払えます。",
     ">特定商取引法<", "利用規約", "プライバシーポリシー", "<Disclaimer />",
     "THE PERSONAL EDITION", "相場に揺れない 私のルール", "自分の答えからつくる", "迷った日に立ち戻る一冊", "自分との約束", "MY RULES",
     "私が守りたい投資", "情報に背中を押されたら", "暮らしを相場に預けない", "下落した日に開くページ", "迷ったら この一冊に戻る",

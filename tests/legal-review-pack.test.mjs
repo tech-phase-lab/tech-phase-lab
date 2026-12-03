@@ -111,21 +111,23 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // Owner, Nov 24: RESOLUTE launches with automatic renewal; every page says the stop deadline (lawyer, Nov 24).
   assert.ok(lp.includes("1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。"));
   assert.ok(lpEn.includes("Alerts renew automatically after one year; we’ll email you 30 days before. You can stop automatic renewal on your account page until the day before the renewal date."));
-  // Owner, Dec 3 (lawyer review done): credit card via ROBOT PAYMENT as well as PayPal, in the LP FAQ and the terms.
-  assert.ok(lp.includes(`<details><summary>支払い方法は？</summary><p>クレジットカード（Visa・Mastercard・JCB・American Express・Diners Club、日本円で決済）または${PM}です。EU(欧州連合)で発行されたカードは使えません。</p></details>`));
-  assert.ok(lpEn.includes(`<details><summary>How can I pay?</summary><p>Credit card (Visa, Mastercard, JCB, American Express or Diners Club, charged in Japanese yen) or ${PE}. Cards issued in the EU (European Union) are not accepted.</p></details>`));
+  // Owner, Dec 3 (lawyer review done; plain sentences, no parentheses): credit card via ROBOT PAYMENT as well as PayPal.
+  assert.ok(lp.includes("<details><summary>支払い方法は？</summary><p>クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは使えません。PayPalでは銀行口座からも支払えます。</p></details>"));
+  assert.ok(lpEn.includes("<details><summary>How can I pay?</summary><p>You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club. Card payments are charged in Japanese yen. Cards issued in the EU are not accepted. With PayPal, you can also pay from a bank account.</p></details>"));
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
   // Owner, Dec 2: 「PayPal」 on the first line, the card / bank words smaller under it (no break mid-phrase at 390px).
   assert.ok(live.includes(`<dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd>`));
   assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
-  const CARD_JA = "クレジットカードは、Visa・Mastercard・JCB・American Express・Diners Clubが使え、日本円で決済します。EU(欧州連合)で発行されたカードは使えません。";
-  const CARD_EN = "Credit card payments accept Visa, Mastercard, JCB, American Express and Diners Club, and are charged in Japanese yen. Cards issued in the EU (European Union) are not accepted.";
-  assert.ok(termsJa.includes(`3. 支払方法は、クレジットカード又は${PM}です。${CARD_JA}`) && termsJa.includes(`PROプランの料金は、クレジットカード又は${PM}で支払います。${CARD_JA}月額は毎月`));
-  assert.ok(termsJa.includes("4. カードの情報は、クレジットカード決済では株式会社ROBOT PAYMENTが、PayPalではPayPalが管理し、運営者はカード番号を受け取りません。"));
-  assert.ok(termsEn.includes(`3. You can pay by credit card or with ${PE}. ${CARD_EN}`) && termsEn.includes(`PRO plan fees are paid by credit card or through ${PE}. ${CARD_EN} Monthly plans`));
-  assert.ok(termsEn.includes("4. Card details are managed by ROBOT PAYMENT Inc. for credit card payments and by PayPal for PayPal payments; the Operator never receives your card number."));
-  assert.ok(privacyJa.includes("決済(PayPal・株式会社ROBOT PAYMENT)と自動更新のための支払い方法の保存(PayPal)") && privacyEn.includes("payment (PayPal and ROBOT PAYMENT Inc.) and saving"));
+  const CARD_JA = "カードはVisa、Mastercard、JCB、American Express、Diners Clubが使え、日本円で決済します。EUで発行されたカードは使えません。PayPalでは銀行口座からも支払えます。";
+  const CARD_EN = "Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. Cards issued in the EU are not accepted. With PayPal, you can also pay from a bank account.";
+  assert.ok(termsJa.includes(`3. 支払方法は、クレジットカードかPayPalです。${CARD_JA}`) && termsJa.includes(`1. PROプランの料金は、クレジットカードかPayPalで支払います。${CARD_JA}月額は毎月`));
+  assert.ok(termsJa.includes("4. クレジットカードで払うときは、株式会社ROBOT PAYMENTがカードの情報を管理します。PayPalで払うときは、PayPalが管理します。運営者はカード番号を受け取りません。"));
+  assert.ok(termsEn.includes(`3. You can pay by credit card or PayPal. ${CARD_EN}`) && termsEn.includes(`1. PRO plan fees are paid by credit card or PayPal. ${CARD_EN} Monthly plans`));
+  assert.ok(termsEn.includes("4. When you pay by credit card, ROBOT PAYMENT Inc. manages your card details. When you pay with PayPal, PayPal manages them. The Operator never receives your card number."));
+  assert.ok(privacyJa.includes("決済のために、PayPalと株式会社ROBOT PAYMENTに支払いの情報を預けます。自動更新のために、PayPalに支払い方法を保存します。"));
+  assert.ok(privacyEn.includes("For payment, we entrust payment information to PayPal and ROBOT PAYMENT Inc. For automatic renewal, we save your payment method with PayPal."));
+  for (const text of [CARD_JA, CARD_EN]) assert.ok(!/[()（）]/.test(text));
   // 案B (owner, Dec 3): no 「お支払い後、この画面に戻ります。」 note on the RESOLUTE purchase screen.
   assert.ok(!/この画面に戻ります|come back here/.test(live));
   // ROBOT PAYMENT (owner pack 2026-12-03 §6): the card-processor sentence follows the payment method in both tables.
