@@ -105,7 +105,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
       {nav && <div className={styles.center}>{nav}</div>}
       <div className={styles.tools}>
         <div className={styles.promo}>
-          <button type="button" className={styles.proBtn} aria-label={ja ? "Tech Phase PROを見る" : "See Tech Phase PRO"} onClick={() => pro.toggle(true)}><span>Tech Phase PRO</span><b className={styles.proTag}>PRO</b></button>
+          <Link href="/research/pro" prefetch={false} className={styles.proBtn} aria-label={ja ? "Tech Phase PROを見る" : "See Tech Phase PRO"}><span>Tech Phase PRO</span><b className={styles.proTag}>PRO</b></Link>
           <Link href={ja ? "/resolute" : "/resolute?lang=en"} className={styles.rzBtn} aria-label="RESOLUTE"><span aria-hidden="true">⚓</span>RESOLUTE</Link>
         </div>
         <Link href="/research#research-main" className={`${styles.ico} ${styles.home}`} aria-label={ja ? "ホームへ" : "Home"} onClick={goHome}>
@@ -127,7 +127,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
                 <svg className={styles.ringTrack} viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /></svg>
                 <RefreshIcon />
               </button></>
-          : <button type="button" className={styles.pro} aria-label={ja ? "PROを見る" : "Explore PRO"} aria-expanded={pro.open} onClick={() => pro.toggle()}>PRO</button>}
+          : <Link href="/research/pro" prefetch={false} className={styles.pro} aria-label={ja ? "PROを見る" : "Explore PRO"}>PRO</Link>}
         <button type="button" className={`${styles.ico} ${styles.menuBtn}`} aria-label={ja ? "メニュー" : "Menu"} aria-expanded={menu} aria-controls="site-menu" onClick={() => { if (!menu) window.dispatchEvent(new Event("tech-phase:menu-open")); setMenu(value => !value); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           {signedIn === true && <MenuCheck gold={member} />}

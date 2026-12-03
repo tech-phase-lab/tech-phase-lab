@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
+import PayChoice, { type PayMethod } from "../pay-choice";
 import { CARD_FAILED, CARD_WAIT, cardPollDelay, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
@@ -40,6 +41,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  const en=language === "en", id=order?.orderId ?? orderId;
  // Card (ROBOT PAYMENT, yen only): offered to signed-in members when the server allows it for this account.
  const [cardAvailable,setCardAvailable]=useState(false);
+ const [method,setMethod]=useState<PayMethod>("card");
  useEffect(()=>{
   if(guest || !signedIn)return;
   const controller=new AbortController();
@@ -186,6 +188,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    <p className={styles.lead}>{CARD_WAIT[en?"en":"ja"]}</p>
   </section>
  </main>;
+ const consentRow=<ConsentCheck en={en} consent={consent} gold={cardAvailable} />;
  // The server refused a second first purchase (owner, Nov 30): 「購入済みです」 and the way home, not an error line under a buy button.
  if(error==="ALREADY_PURCHASED" && !order) return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}<OwnedNotice language={language}/></main>;
  return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}
@@ -208,13 +211,10 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {!id && <>
    {kind==="initial" && <LaunchPrice en={en} />}
    {salesEnabled && <PaymentRows en={en} />}
-   {salesEnabled && <ConsentCheck en={en} consent={consent} />}
-   <button className={styles.pay} disabled={busy || !salesEnabled} onClick={()=>void act("create")}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
-   {salesEnabled && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
-   {salesEnabled && cardAvailable && <>
-    <button className={styles.pay} disabled={busy} onClick={()=>void payByCard()} data-card-pay="">{en?"Pay by card (JPY)":"カードで支払う"}</button>
-    <p className={styles.note}>{en?"You’ll enter your card on our card processor’s page (ROBOT PAYMENT). Charged in Japanese yen.":"カード決済会社（ROBOT PAYMENT）の画面でカードを入力します。"}</p>
-   </>}
+   {/* Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one button to the chosen method. */}
+   {salesEnabled && (cardAvailable ? <PayChoice en={en} value={method} onChange={setMethod}>{consentRow}</PayChoice> : consentRow)}
+   <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={cardAvailable ? method : "paypal"} onClick={()=>void (cardAvailable && method==="card" ? payByCard() : act("create"))}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):cardAvailable?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
+   {salesEnabled && (!cardAvailable || method==="paypal") && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
    <ConsentError en={en} consent={consent} />
   </>}
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}

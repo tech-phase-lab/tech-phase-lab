@@ -5,6 +5,7 @@ import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-chec
 import { OWNED_COPY } from "@/lib/resolute/purchase-state";
 import { usePurchaseState } from "../checkout/owned";
 import { postCardForm } from "@/lib/membership/billing-client";
+import PayChoice, { type PayMethod } from "../pay-choice";
 
 const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAlign: "left" } as const;
 
@@ -33,6 +34,7 @@ export default function BuyButton({ language, shownValue, className, children, n
  // Card (ROBOT PAYMENT, owner pack 2026-12-03): only for a signed-in member who does not own RESOLUTE and whom the server
  // allows (testers / owner accounts now, everyone at launch). Everyone else keeps the one-press PayPal button exactly as before.
  const [card, setCard] = useState(false);
+ const [method, setMethod] = useState<PayMethod>("card");
  const signedInBuyer = purchase?.state === "available";
  useEffect(() => {
   if (!signedInBuyer) return;
@@ -100,12 +102,18 @@ export default function BuyButton({ language, shownValue, className, children, n
    <a href={`/resolute?lang=${language}`} className={className}>{copy.home}</a>
   </div>;
  }
+ // Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one 「購入する」 to the chosen method.
+ if (card) return <>
+  <PayChoice en={en} value={method} onChange={setMethod}><ConsentCheck en={en} consent={consent} gold /></PayChoice>
+  <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy={method}
+   onClick={event => { event.preventDefault(); void (method === "card" ? buyByCard() : buy()); }}>{en ? "Buy now" : "購入する"}</a>
+  <ConsentError en={en} consent={consent} />
+  {note}
+ </>;
  return <>
   <ConsentCheck en={en} consent={consent} />
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="paypal"
-   onClick={event => { event.preventDefault(); void buy(); }}>{card ? (en ? "Pay with PayPal" : "PayPalで支払う") : children}</a>
-  {card && <button type="button" className={className} style={{ marginTop: 10, width: "100%", border: 0, cursor: "pointer" }} aria-busy={busy || undefined} data-buy="card"
-   onClick={() => void buyByCard()}>{en ? "Pay by card (JPY)" : "カードで支払う"}</button>}
+   onClick={event => { event.preventDefault(); void buy(); }}>{children}</a>
   <ConsentError en={en} consent={consent} />
   {note}
  </>;
