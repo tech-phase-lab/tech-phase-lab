@@ -53,7 +53,9 @@ const subscribeNudge = (notify: () => void) => { nudgeListeners.add(notify); ret
 const nudgeSnapshot = () => { try { return Number(localStorage.getItem(NUDGE_KEY)) > Date.now() ? "hidden" : "shown"; } catch { return "shown"; } };
 function closeNudge() { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 14 * 86_400_000)); } catch { /* optional */ } nudgeListeners.forEach(listener => listener()); }
 
-export default function AccountView({ ja, member, billingAvailable, onRecheck, initialProfile = null }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; upgradeFirst: boolean; onRecheck: () => void }) {
+/** view "pro": the PRO page (/research/pro, owner pack account-compact-1203) shows only the PRO plan card (the full sign-up card for
+ * FREE readers, the subscribed card for members); the account page shows a compact card that links there. */
+export default function AccountView({ ja, member, billingAvailable, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
   const t = (a: string, b: string) => ja ? a : b;
   const clerk = useClerk();
   const refresh = useIdentityRefresh();
@@ -289,6 +291,15 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
       {preview && <button type="button" className={styles.cancelLink} disabled>{t("PROを解約する", "Cancel PRO")}</button>}
     </>;
 
+  // ---- the account page's compact PRO card (owner pack account-compact-1203): the full sign-up card lives on /research/pro.
+  const compactCard = <div className={`${styles.cd} ${styles.cdGold} ${styles.proMini}`} data-pro-compact="">
+    <div className={styles.proMiniHead}><Crown size={22} /><span className={styles.proMiniName}>TECH PHASE PRO</span>
+      <span className={styles.proMiniPrice}>{ja ? "2,980円" : "$20"}<small>{ja ? "/月" : "/mo"}</small></span></div>
+    <p className={`${styles.proMiniList} ${ja ? "" : styles.proMiniWrap}`}>{ja ? <>決算リサーチ ◆ 連関マップ ◆ テーマランキング<br />トレジャーハント ◆ クジラの足あと ◆ 銘柄比較など</>
+      : <>Earnings research ◆ Relationship maps ◆ Theme Ranking<br />Treasure Hunt ◆ Whale Tracks ◆ Stock comparison and more</>}</p>
+    <Link className={`${styles.btn} ${styles.gbt} ${styles.proMiniGo}`} href="/research/pro" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("PROの内容を見る", "See PRO")}</Link>
+  </div>;
+
   // ---- RESOLUTE
   const resoluteCard = <div className={styles.res}>
     <div className={styles.resHead}><span className={styles.resIcon}>{I.anchor}</span><span className={styles.resName}>RESOLUTE</span>
@@ -328,7 +339,11 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
       {row(I.feed, t("配信状況", "Delivery status"), { href: "/research/account/delivery", sub: t("ニュース取得とスマホ通知の送信状況", "News intake and phone-alert sending") })}
     </div></>;
 
-  return <div className={styles.page}>
+  return <div className={styles.page}>{view === "pro" ? <>
+    <div className={`${styles.kick} ${styles.kickGold}`}>TECH PHASE PRO</div>
+    <h1 className={styles.h1}>Tech Phase PRO</h1>
+    <div style={{ marginTop: 20 }}>{planCard}</div>
+  </> : <>
     <div className={`${styles.kick} ${owner || effective === "pro" ? styles.kickGold : ""}`}>{owner && !preview ? "OWNER" : effective === "pro" ? "PRO MEMBER" : "FREE MEMBER"}</div>
     <h1 className={styles.h1}>{t("アカウント", "Account")}</h1>
 
@@ -354,8 +369,8 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
       <div style={{ flex: 1, minWidth: 0 }}><div className={styles.ownerWord} style={{ letterSpacing: ".22em" }}>PRO MEMBER</div><div className={styles.ownerSub}>{t("全機能をご利用中です", "All features unlocked")}</div></div></div>}
 
     {!owner && twoFactor === false && nudge === "shown" && <div className={styles.nudge} role="note">
-      <div className={styles.nudgeText}><b>{t("アカウントを、2段階認証で守りましょう", "Protect your account with two-step verification")}</b>
-        <span>{t("ログインのときに、認証アプリのコードも使います。パスワードが知られても、不正に入られにくくなります。", "Sign in with a code from an authenticator app too. Even if your password leaks, it is much harder to get in.")}</span></div>
+      <span className={styles.nudgeIcon} aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9bdec6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12l2.2 2.2L15.5 10" /></svg></span>
+      <div className={styles.nudgeText}><b>{t("2段階認証の設定", "Two-step verification")}</b><span>{t("不正ログインを防げます", "Stop unauthorized sign-ins")}</span></div>
       <Link className={styles.nudgeGo} href="/research/account/security">{t("設定する", "Set up")}</Link>
       <button type="button" className={styles.nudgeX} aria-label={t("閉じる(14日間表示しません)", "Close (hidden for 14 days)")} onClick={closeNudge}>×</button>
     </div>}
@@ -370,7 +385,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
 
     {(!owner || preview) && <>
       <div className={styles.sl}>{t("PROプラン", "PRO plan")}</div>
-      {planCard}
+      {effective === "free" ? compactCard : planCard}
       <div className={styles.sl}>RESOLUTE</div>
       {resoluteCard}
     </>}
@@ -394,6 +409,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
     </>}
     <div className={styles.foot}>Tech Phase Research</div>
     </>}
+  </>}
 
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
