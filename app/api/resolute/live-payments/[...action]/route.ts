@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 import { isHqAuditAccount, isOwnerAccount } from "@/lib/membership/entitlements";
 import { fetchResoluteEntitlements } from "@/lib/resolute/transport";
+import { cardCheckoutAllowed } from "@/lib/membership/card-payment";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,14 +25,17 @@ async function handle(request: Request, context: { params: Promise<{ action: str
     // No second purchase (owner, Nov 30). The owner's and HQ's accounts have RESOLUTE without one: a new order is refused with the same
     // ALREADY_PURCHASED a buyer gets from the payment service (which refuses a member's second first purchase from its own ledger). A guest
     // order from a signed-in session is checked here too, so an owner of RESOLUTE cannot buy it again as a guest.
-    if (request.method === "POST" && route === "orders" && userId) {
+    // Card (ROBOT PAYMENT) orders: members allowed to see card checkout only (flag + audience/testers + owner accounts).
+    if (path === "card-orders" && !cardCheckoutAllowed(process.env, userId))
+      return Response.json({ error: "PAYMENT_DISABLED" }, { status: 503, headers });
+    if (request.method === "POST" && (route === "orders" || path === "card-orders") && userId) {
       if (isOwnerAccount(userId) || isHqAuditAccount(userId)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
       if (guest && await ownsResolute(getToken)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
     }
     // HQ audit account (owner, Nov 30): RESOLUTE member screens only; no purchase, claim or renewal change.
     if (isHqAuditAccount(userId) && request.method !== "GET")
       return Response.json({ error: "PAYMENT_ACCESS_DENIED" }, { status: 403, headers });
-    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
+    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "card-orders", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
         !(request.method === "GET" && ((!guest && (path === "audit" || path === "access" || path === "auto-renewal")) || /^orders\/[0-9a-f-]{36}$/i.test(route))))
       return Response.json({ error: "NOT_FOUND" }, { status: 404, headers });
     // Stopping automatic renewal must work even while sales are closed.

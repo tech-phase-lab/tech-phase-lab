@@ -40,9 +40,12 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * that goes straight to PayPal (no confirmation sheet), then the feature list (children). Gold is used on this card only.
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disabled = false, notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, busy = false, disabled = false, notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
+  /** Card payment (ROBOT PAYMENT, yen only). When given, the card offers 「カード」 or 「PayPal」 (owner pack 2026-12-03; visual design later). */
+  onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
 }) {
+  const [method, setMethod] = useState<"card" | "paypal">("card");
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
   const [pickedPeriod, setPeriod] = useState<OfferPeriod | null>(null);
@@ -60,19 +63,22 @@ export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disa
     return () => clearTimeout(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, [purchase]);
-  const currency: OfferCurrency = pickedCurrency ?? (ja ? "JPY" : "USD");
+  const byCard = Boolean(onCardSubscribe) && method === "card";
+  // Card payments are charged in yen only (英語版の料金も円で請求).
+  const currency: OfferCurrency = byCard ? "JPY" : pickedCurrency ?? (ja ? "JPY" : "USD");
   const period: OfferPeriod = pickedPeriod ?? "month";
   const pick = (c: OfferCurrency | null, p: OfferPeriod | null) => { const nextC = c ?? pickedCurrency ?? currency, nextP = p ?? pickedPeriod ?? period; setCurrency(nextC); setPeriod(nextP); remember({ currency: nextC, period: nextP }); };
   const price = offerPrice(currency, period, ja);
   const tab = (active: boolean, label: string, onClick: () => void) => <button type="button" className={styles.tab} aria-pressed={active} onClick={onClick}>{label}</button>;
-  const label = busy ? t("PayPalへ移動しています…", "Opening PayPal…") : t("PayPalで申し込む", "Subscribe with PayPal");
+  const label = byCard ? (busy ? t("カードの入力画面へ移動しています…", "Opening the card form…") : t("カードで申し込む", "Subscribe by card"))
+    : busy ? t("PayPalへ移動しています…", "Opening PayPal…") : t("PayPalで申し込む", "Subscribe with PayPal");
   return <article className={`${styles.proCard} ${priceFont.variable}`}>
     <div className={styles.head}>
       <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="#d9b25f" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M3 18 L2 6 L8.5 11 L13 3 L17.5 11 L24 6 L23 18 Z" /><path d="M3.5 20.5 H22.5" /></svg>
       <span>TECH PHASE PRO</span>
     </div>
     <div className={styles.tabs}>
-      <div className={styles.tabGroup}>{tab(currency === "JPY", t("日本円", "JPY"), () => pick("JPY", null))}{tab(currency === "USD", t("ドル", "USD"), () => pick("USD", null))}</div>
+      {!byCard && <div className={styles.tabGroup}>{tab(currency === "JPY", t("日本円", "JPY"), () => pick("JPY", null))}{tab(currency === "USD", t("ドル", "USD"), () => pick("USD", null))}</div>}
       <div className={styles.tabGroup}>
         {tab(period === "month", t("月額", "Monthly"), () => pick(null, "month"))}
         <span className={styles.yearTab}><span className={styles.bubble} aria-hidden="true">{t("17%OFF", "17% OFF")}<i /></span>{tab(period === "year", t("年額", "Yearly"), () => pick(null, "year"))}</span>
@@ -82,12 +88,15 @@ export default function ProOfferCard({ ja, onSubscribe, href, busy = false, disa
       <span className={styles.priceN}>{price.amount}</span><span className={styles.priceU}>{price.unit}</span>
       {price.twelveMonths && <span className={styles.priceOldBox}><del className={styles.priceOld}>{price.twelveMonths}</del></span>}
     </p>
+    {onCardSubscribe && onSubscribe && <div className={styles.tabs} role="group" aria-label={t("お支払い方法", "Payment method")} data-pay-method="">
+      <div className={styles.tabGroup}>{tab(method === "card", t("カード", "Card"), () => setMethod("card"))}{tab(method === "paypal", "PayPal", () => setMethod("paypal"))}</div>
+    </div>}
     {onSubscribe
       // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording. No renewal line above the
       // tick (owner, Dec 2): renewal and cancelling are in the terms the member agrees to.
       // The consent line sits right above it (lawyer review, Nov 24): without the tick, nothing starts and the red line shows under it.
       ? <><ConsentCheck en={!ja} consent={consent} />
-        <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (at) onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} /></>
+        <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (!at) return; if (byCard && onCardSubscribe) onCardSubscribe(period, at); else onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} /></>
       // A card that only links on to the purchase screen has the same tick right above its button (lawyer: every purchase
       // button; owner, Nov 25). Unticked, the link does not move; ticked, the time goes with it to the account page.
       : href && !disabled ? <><ConsentCheck en={!ja} consent={consent} />

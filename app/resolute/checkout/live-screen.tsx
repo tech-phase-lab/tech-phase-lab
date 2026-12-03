@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
+import { CARD_FAILED, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
 import LegalLink from "../../legal/legal-link";
@@ -36,6 +37,25 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
  const lock=useRef(false),attempt=useRef<{kind:"initial"|"renewal";language:"ja"|"en";requestKey:string;consentAt:string}|null>(null);
  const en=language === "en", id=order?.orderId ?? orderId;
+ // Card (ROBOT PAYMENT, yen only): offered to signed-in members when the server allows it for this account.
+ const [cardAvailable,setCardAvailable]=useState(false);
+ useEffect(()=>{
+  if(guest || !signedIn)return;
+  const controller=new AbortController();
+  fetch("/api/research/billing/live/card-available",{cache:"no-store",credentials:"same-origin",signal:controller.signal})
+   .then(r=>r.ok?r.json():null).then(v=>{if(!controller.signal.aborted)setCardAvailable(v?.card===true);}).catch(()=>{});
+  return ()=>controller.abort();
+ },[guest,signedIn]);
+ async function payByCard() {
+  if(lock.current)return;
+  const consentAt=consent.require(); if(!consentAt)return;
+  lock.current=true; setBusy(true); setError("");
+  try {
+   const data=await liveCheckoutRequest("card-orders",{kind,language,requestKey:crypto.randomUUID(),consentAt});
+   if(!data.form || typeof data.orderId !== "string")throw Error("PAYMENT_UNAVAILABLE");
+   postCardForm(data.form,{kind:"resolute",id:data.orderId});
+  } catch(e) { lock.current=false; setBusy(false); setError(e instanceof Error ? e.message : "PAYMENT_UNAVAILABLE"); }
+ }
  useEffect(()=>{
   if (!orderId) return;
   let active=true;const version=++generation.current;
@@ -152,12 +172,17 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {!salesEnabled && <p role="status" className={styles.reason}>{errors.PAYMENT_DISABLED[en?1:0]}</p>}
   {cancelled && <p className={styles.reason}>{en?"You returned from PayPal. Opening this page does not complete a payment.":"PayPalから戻りました。このページを開いただけで支払いは確定しません。"}</p>}
   {error && <p role="alert" className={styles.reason}>{errors[error]?.[en?1:0] ?? (en?"We couldn’t confirm the result. If you started a payment, refresh its status before creating another order.":"結果を確認できませんでした。支払い操作の後は、新しい注文を作る前に支払い状況を再確認してください。")}</p>}
+  {order?.state==="declined" && <p role="alert" className={styles.reason}>{CARD_FAILED[en?"en":"ja"]}</p>}
   {!id && <>
    {kind==="initial" && <LaunchPrice en={en} />}
    {salesEnabled && <PaymentRows en={en} />}
    {salesEnabled && <ConsentCheck en={en} consent={consent} />}
    <button className={styles.pay} disabled={busy || !salesEnabled} onClick={()=>void act("create")}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    {salesEnabled && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
+   {salesEnabled && cardAvailable && <>
+    <button className={styles.pay} disabled={busy} onClick={()=>void payByCard()} data-card-pay="">{en?"Pay by card (JPY)":"カードで支払う"}</button>
+    <p className={styles.note}>{en?"You’ll enter your card on our card processor’s page (ROBOT PAYMENT). Charged in Japanese yen.":"カード決済会社（ROBOT PAYMENT）の画面でカードを入力します。"}</p>
+   </>}
    <ConsentError en={en} consent={consent} />
   </>}
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}

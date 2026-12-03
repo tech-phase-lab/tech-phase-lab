@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { billingRequest, sandboxApproval } from "@/lib/membership/billing-client";
+import { billingRequest, postCardForm, sandboxApproval } from "@/lib/membership/billing-client";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
 import { dayLabel } from "./billing/billing-data";
@@ -34,6 +34,12 @@ export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Pr
   await refresh(true);
   const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, AbortSignal.timeout(20_000), mode);
   window.location.assign(sandboxApproval(result.approvalUrl, mode));
+}
+/** Card (ROBOT PAYMENT, live only): the server opens the checkout and builds ROBOT PAYMENT's form; the browser posts it there. */
+export async function startCardCheckout(period: "month" | "year", consentAt: string, language: "ja" | "en", email: string | null) {
+  const result = await billingRequest("card-create", { period, acceptedTerms: "pro-live-v1", consentAt, language, ...(email ? { email } : {}) }, AbortSignal.timeout(20_000), "live");
+  if (typeof result.id !== "string") throw Error("billing-unavailable");
+  postCardForm(result.form, { kind: "pro", id: result.id });
 }
 const SHEET_PRICE = { JPY: { month: "¥2,980", year: "¥29,800" }, USD: { month: "$20", year: "$200" } } as const;
 

@@ -1,0 +1,360 @@
+// ROBOT PAYMENT card payments (link method, JPY only; owner pack 2026-12-03).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+import * as rp from '../services/tech-phase-billing/robot-payment.mjs';
+import {cardStore} from '../services/tech-phase-billing/card-store.mjs';
+import {cardService} from '../services/tech-phase-billing/card.mjs';
+import {cardWiring} from '../services/tech-phase-billing/card-wiring.mjs';
+import {billingStore} from '../services/tech-phase-billing/store.mjs';
+import {accountContract} from '../services/tech-phase-billing/account-view.mjs';
+import {liveHandler} from '../services/tech-phase-billing/live-http.mjs';
+import {liveBackend} from '../services/tech-phase-billing/live-transport.mjs';
+import {paymentStore} from '../services/resolute-api/payments/store.mjs';
+import {paymentEngine} from '../services/resolute-api/payments/engine.mjs';
+import {paymentHttp} from '../services/resolute-api/payments/http.mjs';
+import {handleCardKickback, cardCheckoutAllowed, kickbackSource} from '../lib/membership/card-payment.ts';
+import {OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
+import commerceJa from '../lib/legal/commerce-ja.ts';
+
+const ON = {ROBOT_PAYMENT_ENABLED: 'true', ROBOT_PAYMENT_STORE_ID: '135796'};
+const CONSENT = '2026-12-01T00:00:00.000Z';
+const RP_IP = '54.95.223.30';
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('the RESOLUTE copy of the provider module is byte-identical to the billing service copy', () => {
+  assert.equal(read('../services/resolute-api/payments/robot-payment.mjs'), read('../services/tech-phase-billing/robot-payment.mjs'));
+});
+
+test('flag off by default: no store ID or flag means disabled, and nothing is visible', () => {
+  for (const env of [{}, {ROBOT_PAYMENT_ENABLED: 'true'}, {ROBOT_PAYMENT_STORE_ID: '135796'}, {...ON, ROBOT_PAYMENT_ENABLED: 'TRUE'}, {...ON, ROBOT_PAYMENT_STORE_ID: '13579'}]) {
+    const config = rp.robotPaymentConfig(env);
+    assert.equal(config.enabled, false);
+    assert.equal(rp.cardVisible(config, 'user_any', true), false);
+    assert.throws(() => rp.proFormFields(config, {id: randomUUID(), period: 'month'}), /CARD_DISABLED/);
+  }
+  assert.equal(cardCheckoutAllowed({}, OWNER_ACCOUNT_ID), false);
+  const config = rp.robotPaymentConfig(ON);
+  assert.equal(config.enabled, true); assert.equal(config.mode, 'link'); assert.equal(config.audience, 'testers');
+  assert.deepEqual([...config.kickbackIps], ['54.95.223.30', '54.168.57.171']);
+  assert.equal(rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_MODE: 'token'}).mode, 'token');
+});
+
+test('who sees card checkout: testers, everyone, and always the owner accounts', () => {
+  const env = {...ON, ROBOT_PAYMENT_TESTER_IDS: 'user_Tester1, bad id'};
+  assert.equal(cardCheckoutAllowed(env, 'user_Tester1'), true);
+  assert.equal(cardCheckoutAllowed(env, 'user_Other'), false);
+  assert.equal(cardCheckoutAllowed(env, null), false);
+  for (const owner of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) assert.equal(cardCheckoutAllowed(env, owner), true);
+  assert.equal(cardCheckoutAllowed({...ON, ROBOT_PAYMENT_AUDIENCE: 'everyone'}, 'user_Other'), true);
+});
+
+test('form fields: server prices, yen, automatic billing every month / year, RESOLUTE one-time', () => {
+  const config = rp.robotPaymentConfig(ON), id = '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+  const month = rp.proFormFields(config, {id, period: 'month', email: 'a@example.com', language: 'en'});
+  assert.equal(month.action, 'https://credit.j-payment.co.jp/link/creditcard');
+  assert.deepEqual(month.fields, {aid: '135796', jb: 'CAPTURE', cod: 'P0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', inm: 'Tech Phase PRO（月額）', em: 'a@example.com', lang: 'en',
+    am: '2980', tx: '0', sf: '0', actp: '4', acam: '2980', actx: '0', acsf: '0'});
+  const year = rp.proFormFields(config, {id, period: 'year'});
+  assert.equal(year.fields.am, '29800'); assert.equal(year.fields.acam, '29800'); assert.equal(year.fields.actp, '8'); assert.equal(year.fields.em, undefined);
+  assert.throws(() => rp.proFormFields(config, {id, period: '__proto__'}));
+  // Demo only: the first automatic charge tomorrow (JST), so the second charge can be tested.
+  const demo = rp.proFormFields(rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_TEST_FIRST_AUTO_CHARGE: 'next-day'}), {id, period: 'month', now: Date.parse('2026-12-31T16:00:00Z')});
+  assert.equal(demo.fields.ac4, '2027/01/02');
+  const once = rp.oneTimeFormFields(config, {id, minor: 7980, language: 'ja'});
+  assert.deepEqual(once.fields, {aid: '135796', jb: 'CAPTURE', cod: 'R0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', inm: 'RESOLUTE', am: '7980', tx: '0', sf: '0'});
+  assert.equal(once.fields.actp, undefined);
+  assert.deepEqual(rp.parseOrderCode(month.fields.cod), {line: 'P', id});
+  assert.equal(rp.parseOrderCode('P' + '0'.repeat(32)), null);
+});
+
+const q = obj => new URLSearchParams(obj);
+test('kickback parser keeps only what we use and refuses anything malformed', () => {
+  const cod = 'P0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d';
+  const k = rp.parseKickback('payment', q({gid: '1094094', rst: '1', ap: 'TestMod', ec: '', god: '204071', cod, am: '2980', tx: '0', sf: '0', ta: '2980',
+    actp: '4', acam: '2980', acid: '1000000242', id: 'ISSUED', ps: 'SECRETPW', em: 'x@example.com', pn: '0312341234'}));
+  assert.equal(k.total, 2980); assert.equal(k.acid, '1000000242'); assert.equal(rp.kickbackOutcome(k), 'paid');
+  assert.equal(JSON.stringify(k).includes('SECRETPW'), false); assert.equal(JSON.stringify(k).includes('example.com'), false);
+  assert.equal(rp.noticeKey(k), 'rp:payment:1094094:1');
+  assert.equal(rp.kickbackOutcome(rp.parseKickback('payment', q({gid: '5', rst: '2', cod, ec: 'G12'}))), 'declined');
+  for (const [rst, outcome] of [['1', 'renewed'], ['2', 'stopped-after-failure'], ['3', 'retrying'], ['4', 'stopped'], ['5', 'retrying']])
+    assert.equal(rp.kickbackOutcome(rp.parseKickback('auto', q({gid: '9', rst, cod, acid: '77'}))), outcome);
+  for (const bad of [
+    ['payment', {gid: 'x', rst: '1', cod, am: '1', tx: '0', sf: '0', ta: '1'}],
+    ['payment', {gid: '1', rst: '3', cod}],
+    ['payment', {gid: '1', rst: '1', cod: 'X123', am: '1', tx: '0', sf: '0', ta: '1'}],
+    ['payment', {gid: '1', rst: '1', cod, am: '2980', tx: '0', sf: '0', ta: '1'}],
+    ['payment', {gid: '1', rst: '1', cod, am: '2980', tx: '0', sf: '0'}],
+    ['auto', {gid: '1', rst: '1', cod}],
+    ['auto', {gid: '1', rst: '6', cod, acid: '1'}],
+    ['other', {gid: '1', rst: '1', cod, acid: '1'}],
+  ]) assert.throws(() => rp.parseKickback(bad[0], q(bad[1])), /INVALID_KICKBACK/);
+  assert.throws(() => rp.parseKickback('auto', new URLSearchParams('gid=1&gid=2&rst=1&acid=1&cod=' + cod)), /INVALID_KICKBACK/);
+});
+
+test('paid periods in Japan time fit the ledger window, including month ends, leap years and late retries', () => {
+  const DAY = 86400000, len = p => (Date.parse(p.periodEnd) - Date.parse(p.periodStart)) / DAY;
+  // Paid 2027-01-31 13:00 JST -> ends 2027-02-28 12:00 JST (anchor day clamps).
+  let p = rp.cardPeriod('2027-01-31T04:00:00Z', '2027-01-31T04:00:00Z', 'month');
+  assert.equal(p.periodEnd, '2027-02-28T03:00:00.000Z'); assert.ok(len(p) >= 27 && len(p) < 32);
+  // Renewal charged 2027-02-28 05:10 JST -> ends 2027-03-31 12:00 JST (from the anchor, not the clamped day).
+  p = rp.cardPeriod('2027-01-31T04:00:00Z', '2027-02-27T20:10:00Z', 'month');
+  assert.equal(p.periodEnd, '2027-03-31T03:00:00.000Z'); assert.ok(len(p) >= 27 && len(p) < 32);
+  // A retry that succeeds 7 days late still gets at least the minimum window.
+  p = rp.cardPeriod('2027-01-10T04:00:00Z', '2027-02-16T20:10:00Z', 'month');
+  assert.ok(len(p) >= 27 && len(p) < 32, String(len(p)));
+  // Paid just after midnight JST (previous UTC day) uses the JST date.
+  p = rp.cardPeriod('2027-03-09T15:30:00Z', '2027-03-09T15:30:00Z', 'month');
+  assert.equal(p.periodEnd, '2027-04-10T03:00:00.000Z');
+  for (const at of ['2028-02-29T03:00:00Z', '2027-12-31T14:59:00Z']) {
+    const y = rp.cardPeriod(at, at, 'year'); assert.ok(len(y) >= 364 && len(y) < 368, at);
+  }
+  assert.throws(() => rp.cardPeriod('2027-02-01T00:00:00Z', '2027-01-01T00:00:00Z', 'month'));
+});
+
+test('API transport: none by default (stop form), direct or relay only when configured, token method is a stub', async () => {
+  const config = rp.robotPaymentConfig(ON);
+  assert.equal(rp.robotPaymentApi(config, {}).available, false);
+  await assert.rejects(rp.robotPaymentApi(config, {}).stopAutoBilling('123'), /ROBOT_PAYMENT_API_UNAVAILABLE/);
+  assert.equal(rp.apiTransportConfig({ROBOT_PAYMENT_API_TRANSPORT: 'relay', ROBOT_PAYMENT_API_RELAY_URL: 'https://evil.example.com', ROBOT_PAYMENT_API_RELAY_TOKEN: 'x'.repeat(43)}).kind, 'none');
+  const calls = [];
+  const direct = rp.robotPaymentApi(config, {ROBOT_PAYMENT_API_TRANSPORT: 'direct'}, async (url, options) => { calls.push([url, String(options.body)]); return new Response('<body>OK</body>'); });
+  assert.equal(await direct.stopAutoBilling('1000000242'), 'OK');
+  assert.deepEqual(calls, [['https://credit.j-payment.co.jp/gateway/acsgate.aspx', 'aid=135796&cmd=1&acid=1000000242']]);
+  const refused = rp.robotPaymentApi(config, {ROBOT_PAYMENT_API_TRANSPORT: 'direct'}, async () => new Response('ER003'));
+  await assert.rejects(refused.stopAutoBilling('1'), /ROBOT_PAYMENT_ER003/);
+  await assert.rejects(direct.tokenCharge(), /TOKEN_METHOD_NOT_BUILT/);
+  await assert.rejects(rp.relayOperation(config, 'tokenCharge', {}), /TOKEN_METHOD_NOT_BUILT/);
+  await assert.rejects(rp.relayOperation(config, 'stop', {acid: '1', extra: '2'}), /INVALID_OPERATION/);
+  // Relay: the Next.js side never calls ROBOT PAYMENT; the static-IP host runs the operation.
+  const token = 'r'.repeat(48), relayEnv = {ROBOT_PAYMENT_RELAY_SERVER: 'true', ROBOT_PAYMENT_API_RELAY_TOKEN: token};
+  const server = rp.relayHandler(config, relayEnv, async () => new Response('OK'));
+  const client = rp.robotPaymentApi(config, {ROBOT_PAYMENT_API_TRANSPORT: 'relay', ROBOT_PAYMENT_API_RELAY_URL: 'https://relay-production.up.railway.app', ROBOT_PAYMENT_API_RELAY_TOKEN: token},
+    async (url, options) => { assert.equal(url, 'https://relay-production.up.railway.app/robot-payment/relay'); return server(new Request(url, options)); });
+  assert.equal(client.available, true); assert.equal(await client.stopAutoBilling('55'), 'OK');
+  const denied = await server(new Request('https://x.up.railway.app/robot-payment/relay', {method: 'POST', headers: {authorization: 'Bearer wrong'}, body: '{}'}));
+  assert.equal(denied.status, 401);
+  assert.equal((await rp.relayHandler(config, {}, fetch)(new Request('https://x/robot-payment/relay', {method: 'POST'}))).status, 503);
+});
+
+async function ledger() {
+  const db = new PGlite();
+  await db.exec('CREATE ROLE tech_phase_billing_live_writer');
+  await db.exec(read('../db/tech-phase/005_billing_live.sql'));
+  for (const file of ['008_yearly_plans.sql', '010_terms_consent.sql', '014_robot_payment.sql', '014_robot_payment.sql']) await db.exec(read('../db/tech-phase/' + file));
+  const pool = {query: (...a) => db.query(...a), connect: async () => ({query: (...a) => db.query(...a), release() {}})};
+  return {db, pool, store: billingStore(pool, 'live'), cards: cardStore(pool, 'live')};
+}
+const kick = (fields) => new URLSearchParams(fields).toString();
+
+test('PRO by card: subscribe, kickback grants PRO, duplicates are ignored, renewals move the next billing date', async t => {
+  const {db, pool, store, cards} = await ledger(); t.after(() => db.close());
+  let clock = Date.parse('2027-01-10T04:00:00Z');
+  const config = rp.robotPaymentConfig(ON), stops = [];
+  const api = {available: false, stopAutoBilling: async acid => { stops.push(acid); return 'OK'; }};
+  const card = cardService({cards, store, config, api, termsVersion: 'pro-live-v1', now: () => clock});
+  const user = 'user_Card1';
+  await assert.rejects(card.start(user, 'month', 'old-terms', CONSENT), /TERMS_REQUIRED/);
+  const started = await card.start(user, 'month', 'pro-live-v1', CONSENT, {email: 'm@example.com'});
+  assert.equal(started.form.fields.am, '2980'); assert.equal(started.form.fields.cod, rp.orderCode('P', started.id));
+  // Resuming the same checkout keeps the same order; another period replaces the unpaid one.
+  assert.equal((await card.start(user, 'month', 'pro-live-v1', CONSENT)).id, started.id);
+  assert.equal((await card.status(user, started.id)).outcome, 'pending');
+  const cod = started.form.fields.cod;
+  const paid = {gid: '1094094', rst: '1', ap: 'TestMod', ec: '', god: '204071', cod, am: '2980', tx: '0', sf: '0', ta: '2980', actp: '4', acam: '2980', actx: '0', acsf: '0', acid: '1000000242', id: 'X', ps: 'Y'};
+  // Wrong amount: refused, nothing granted.
+  await assert.rejects(card.kickback('payment', kick({...paid, am: '1', ta: '1'})), /PAYMENT_MISMATCH/);
+  assert.equal((await store.entitlement(user, clock)).plan, 'free');
+  assert.equal(await card.kickback('payment', kick(paid)), 'processed');
+  assert.equal(await card.kickback('payment', kick(paid)), 'duplicate');
+  const first = await store.entitlement(user, clock);
+  assert.equal(first.plan, 'pro'); assert.equal(first.proExpiresAt, '2027-02-10T03:00:00.000Z');
+  assert.equal((await card.status(user, started.id)).outcome, 'paid');
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM tech_phase_billing_live.payments")).rows[0].n, 1);
+  // Nothing from ROBOT PAYMENT's id/ps is stored anywhere.
+  const dump = JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.subscriptions')).rows) + JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.card_notices')).rows);
+  assert.equal(dump.includes('"Y"'), false); assert.equal(dump.includes('m@example.com'), false);
+  // The account page sees a card contract with the next billing date and ROBOT PAYMENT's numbers for the change form.
+  const view = await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user);
+  assert.equal(view.status, 'active'); assert.equal(view.paymentMethod.provider, 'card'); assert.equal(view.amount, '2980');
+  assert.equal(view.nextBillingAt, '2027-02-10T03:00:00.000Z');
+  assert.equal(view.card.changeUrl, 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/update?aid=135796');
+  assert.equal(view.card.paymentNumber, '1094094'); assert.equal(view.card.autoChargeNumber, '1000000242');
+  assert.equal(view.payments.length, 1);
+  // Second charge (自動課金 1回目): new period and next billing date; a repeat is ignored.
+  clock = Date.parse('2027-02-09T20:10:00Z');
+  const renewal = {gid: '2000001', rst: '1', cod, acid: '1000000242', ec: ''};
+  await assert.rejects(card.kickback('auto', kick({...renewal, acid: '999'})), /SUBSCRIPTION_NOT_FOUND/);
+  assert.equal(await card.kickback('auto', kick(renewal)), 'processed');
+  assert.equal(await card.kickback('auto', kick(renewal)), 'duplicate');
+  assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2027-03-10T03:00:00.000Z');
+  assert.equal((await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user)).nextBillingAt, '2027-03-10T03:00:00.000Z');
+  // A failed renewal that ROBOT PAYMENT will retry: card notice, PRO is not taken away early.
+  clock = Date.parse('2027-03-09T20:10:00Z');
+  assert.equal(await card.kickback('auto', kick({...renewal, gid: '2000002', rst: '3', ec: 'G12'})), 'processed');
+  let sub = await cards.get(user, started.id);
+  assert.equal(sub.state, 'suspended'); assert.equal(sub.card_notice, 'retrying');
+  assert.equal((await store.entitlement(user, clock)).plan, 'pro');
+  // The retry succeeds a week later.
+  clock = Date.parse('2027-03-16T20:10:00Z');
+  assert.equal(await card.kickback('auto', kick({...renewal, gid: '2000003'})), 'processed');
+  sub = await cards.get(user, started.id); assert.equal(sub.state, 'active'); assert.equal(sub.card_notice, null);
+  // Cancel without the static-IP stop API: the member is sent to ROBOT PAYMENT's stop form; PRO stays.
+  const cancelled = await card.cancel(user, started.id);
+  assert.equal(cancelled.status, 'stop-form');
+  assert.equal(cancelled.card.stopUrl, 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop?aid=135796');
+  assert.equal((await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user)).status, 'renewal-stopped');
+  // ROBOT PAYMENT confirms the stop (rst=4): closed, but PRO lasts to the end of the paid period.
+  const until = (await store.entitlement(user, clock)).proExpiresAt;
+  assert.equal(await card.kickback('auto', kick({...renewal, gid: '1094094', rst: '4'})), 'processed');
+  sub = await cards.get(user, started.id); assert.equal(sub.state, 'cancelled'); assert.equal(sub.next_billing_at, null);
+  assert.equal((await store.entitlement(user, clock)).proExpiresAt, until);
+  assert.equal((await store.entitlement(user, Date.parse(until) + 1000)).plan, 'free');
+  assert.equal(stops.length, 0);
+  void pool;
+});
+
+test('a refused card shows the PayPal guidance and lets the member pay with PayPal', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const config = rp.robotPaymentConfig(ON);
+  const card = cardService({cards, store, config, api: {available: false}, termsVersion: 'pro-live-v1', now: () => Date.parse('2027-01-10T04:00:00Z')});
+  const user = 'user_Declined';
+  const started = await card.start(user, 'year', 'pro-live-v1', CONSENT);
+  assert.equal(await card.kickback('payment', kick({gid: '31', rst: '2', cod: started.form.fields.cod, ec: 'G12'})), 'processed');
+  assert.equal((await card.status(user, started.id)).outcome, 'declined');
+  assert.equal(rp.CARD_FAILED_JA, 'このカードは使えませんでした。PayPalでもお支払いできます。');
+  // PayPal checkout: the unpaid card row no longer blocks the member's PayPal subscription.
+  await assert.rejects(store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT), /EXISTING_SUBSCRIPTION|PAYMENT|subscriptions/);
+  await cards.releaseUnpaid(user);
+  const row = await store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  assert.equal(row.provider, 'paypal');
+  // A late success for the abandoned card checkout is real money: recorded, PRO granted, flagged for the owner.
+  assert.equal(await card.kickback('payment', kick({gid: '32', rst: '1', cod: started.form.fields.cod, am: '29800', tx: '0', sf: '0', ta: '29800', acid: '5'})), 'processed');
+  const late = await cards.get(user, started.id);
+  assert.equal(late.card_notice, 'charged-after-cancel'); assert.equal(late.state, 'expired');
+  assert.equal((await store.entitlement(user, Date.parse('2027-01-11T00:00:00Z'))).plan, 'pro');
+});
+
+test('cancel with a static-IP transport calls the stop API and keeps the period', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const clock = Date.parse('2027-01-10T04:00:00Z'), stops = [];
+  const card = cardService({cards, store, config: rp.robotPaymentConfig(ON), termsVersion: 'pro-live-v1', now: () => clock,
+    api: {available: true, stopAutoBilling: async acid => { stops.push(acid); return 'OK'; }}});
+  const user = 'user_StopApi', started = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '41', rst: '1', cod: started.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '4100'}));
+  assert.deepEqual(await card.cancel(user, started.id), {status: 'cancelled'});
+  assert.deepEqual(stops, ['4100']);
+  assert.equal((await cards.get(user, started.id)).state, 'cancelled');
+  assert.equal((await store.entitlement(user, clock)).plan, 'pro');
+});
+
+test('flag off: no card service, card actions refused, PayPal paths unchanged', async () => {
+  assert.equal(cardWiring({env: {}, pool: null, store: null, mode: 'live', termsVersion: 'pro-live-v1'}), null);
+  const env = {VERCEL_ENV: 'production', TECH_PHASE_PAYPAL_ENV: 'live', TECH_PHASE_BILLING_LIVE_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED: 'true',
+    TECH_PHASE_BILLING_LIVE_SALES_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app'};
+  const handler = liveHandler({env, identity: async () => 'user_Member', services: async () => ({card: null})});
+  const response = await handler(new Request('https://techphase.app/live/card-create', {method: 'POST', headers: {origin: 'https://techphase.app', 'content-type': 'application/json'},
+    body: JSON.stringify({period: 'month', acceptedTerms: 'pro-live-v1', consentAt: CONSENT})}), 'card-create');
+  assert.equal(response.status, 503); assert.equal((await response.json()).error, 'card-disabled');
+  // The web kickback endpoint does not exist while the flag is off.
+  const off = await handleCardKickback(new Request('https://techphase.app/api/billing/robot-payment/kickback/payment?gid=1'), 'payment', null, {}, {pro: async () => assert.fail(), resolute: async () => assert.fail()});
+  assert.equal(off.status, 404);
+  // Billing service: a kickback needs the service token like every other internal call.
+  const backend = liveBackend({env: {TECH_PHASE_BILLING_RUNTIME: 'railway-live', TECH_PHASE_BILLING_LIVE_BRANCH: 'b', RAILWAY_GIT_BRANCH: 'b', TECH_PHASE_BILLING_LIVE_SERVICE_TOKEN: 't'.repeat(43), TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app'},
+    services: async () => assert.fail()});
+  assert.equal((await backend(new Request('https://billing.internal/robot-payment/kickback', {method: 'POST', body: '{}'}))).status, 401);
+});
+
+test('web kickback gateway: source IP, optional token, shape, dispatch by order code, HTML only on success', async () => {
+  const pro = 'P0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', res = 'R0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', calls = [], logs = [];
+  const forward = {pro: async (kind, query) => { calls.push(['pro', kind, query]); return {status: 200, result: {result: 'processed'}}; },
+    resolute: async (kind, query) => { calls.push(['resolute', kind, query]); return {status: 200, result: {result: 'processed'}}; }};
+  const req = (query, ip = RP_IP, path = 'payment') => new Request(`https://techphase.app/api/billing/robot-payment/kickback/${path}?${query}`, {headers: ip ? {'x-vercel-forwarded-for': ip} : {}});
+  const ok = 'gid=1&rst=1&cod=' + pro + '&am=2980&tx=0&sf=0&ta=2980&acid=9';
+  const good = await handleCardKickback(req(ok), 'payment', null, ON, forward, l => logs.push(l));
+  assert.equal(good.status, 200); assert.match((await good.text()).split('\n')[0], /^<html>/);
+  assert.deepEqual(calls[0], ['pro', 'payment', ok]);
+  await handleCardKickback(req('gid=2&rst=1&cod=' + res + '&am=7980&tx=0&sf=0&ta=7980'), 'payment', null, ON, forward);
+  assert.equal(calls[1][0], 'resolute');
+  // Spoofed / missing source address, wrong kind, malformed body: refused with no HTML (ROBOT PAYMENT would retry a real one).
+  for (const [request, kind] of [[req(ok, '203.0.113.9'), 'payment'], [req(ok, null), 'payment'], [req(ok), 'other'], [req('gid=1'), 'payment']]) {
+    const r = await handleCardKickback(request, kind, null, ON, forward, l => logs.push(l));
+    assert.notEqual(r.status, 200); assert.equal(await r.text(), '');
+  }
+  assert.ok(logs.some(l => l.reason === 'source' && l.source === '203.0.113.9'));
+  // x-forwarded-for alone (which a client could send to a non-Vercel host) is not trusted.
+  assert.equal(kickbackSource(new Headers({'x-forwarded-for': RP_IP})), null);
+  // Optional path token.
+  const tokenEnv = {...ON, ROBOT_PAYMENT_KICKBACK_TOKEN: 'k'.repeat(40)};
+  assert.equal((await handleCardKickback(req(ok), 'payment', null, tokenEnv, forward)).status, 404);
+  assert.equal((await handleCardKickback(req(ok), 'payment', 'k'.repeat(40), tokenEnv, forward)).status, 200);
+  // The ledger refused it or was down: no HTML, so it shows as 通知エラー and can be re-sent.
+  const failing = {pro: async () => ({status: 409, result: {error: 'payment-mismatch'}}), resolute: async () => { throw Error('down'); }};
+  assert.equal((await handleCardKickback(req(ok), 'payment', null, ON, failing, () => {})).status, 409);
+  assert.equal((await handleCardKickback(req('gid=2&rst=1&cod=' + res + '&am=7980&tx=0&sf=0&ta=7980'), 'payment', null, ON, failing, () => {})).status, 503);
+});
+
+const account = id => ({id, primaryEmailAddressId: 'email_1', emailAddresses: [{id: 'email_1', verification: {status: 'verified'}}], privateMetadata: {}});
+test('RESOLUTE by card: one-time yen payment, kickback grants once, refusal, wrong amount, flag off', async t => {
+  const boot = new PGlite(); await boot.exec('CREATE DATABASE resolute'); const data = await boot.dumpDataDir(); await boot.close();
+  const db = new PGlite({database: 'resolute', loadDataDir: data}); t.after(() => db.close());
+  for (const file of ['014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql']) await db.exec(await readFile(new URL('../db/resolute/' + file, import.meta.url), 'utf8'));
+  const query = db.query.bind(db), pool = {query, connect: async () => ({query, release() {}})}, store = paymentStore(pool, {environment: 'live'});
+  const clock = Date.parse('2026-12-20T03:00:00Z');
+  const paypal = {get: async () => assert.fail('a card order never calls PayPal'), create: async () => assert.fail()};
+  const make = card => paymentEngine({store, paypal, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => clock, card});
+  const engine = make(rp.robotPaymentConfig(ON));
+  const body = (language = 'ja') => ({kind: 'initial', language, requestKey: randomUUID(), consentAt: CONSENT});
+  await assert.rejects(make(rp.robotPaymentConfig({})).cardCreate('user_Res1', body()), /PAYMENT_DISABLED/);
+  await assert.rejects(make(rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_MODE: 'token'})).cardCreate('user_Res1', body()), /PAYMENT_DISABLED/);
+  // English page, yen price.
+  const order = await engine.cardCreate('user_Res1', body('en'));
+  assert.equal(order.state, 'created'); assert.equal(order.quote.currency, 'JPY'); assert.equal(order.quote.minor, 7980);
+  assert.equal(order.form.fields.am, '7980'); assert.equal(order.form.fields.lang, 'en'); assert.equal(order.form.fields.actp, undefined);
+  const cod = order.form.fields.cod;
+  // PayPal capture cannot touch a card order; status reads it without PayPal.
+  await assert.rejects(engine.capture('user_Res1', {orderId: order.orderId}), /ORDER_NOT_CAPTURABLE/);
+  assert.equal((await engine.status('user_Res1', order.orderId)).provider, 'card');
+  await assert.rejects(engine.cardKickback('payment', kick({gid: '7', rst: '1', cod, am: '1', tx: '0', sf: '0', ta: '1'})), /PAYMENT_MISMATCH/);
+  await assert.rejects(engine.cardKickback('auto', kick({gid: '7', rst: '1', cod, acid: '1'})), /INVALID_KICKBACK/);
+  const paid = kick({gid: '8', rst: '1', cod, am: '7980', tx: '0', sf: '0', ta: '7980'});
+  assert.deepEqual(await engine.cardKickback('payment', paid), {result: 'processed'});
+  assert.deepEqual(await engine.cardKickback('payment', paid), {result: 'duplicate'});
+  const row = await store.get(order.orderId);
+  assert.equal(row.state, 'paid'); assert.equal(row.capture_id, 'RP8');
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM resolute_payments_live.grants WHERE user_id='user_Res1'")).rows[0].n, 1);
+  // A second payment on the same order is flagged, never a second grant.
+  await assert.rejects(engine.cardKickback('payment', kick({gid: '9', rst: '1', cod, am: '7980', tx: '0', sf: '0', ta: '7980'})), /PAYMENT_MISMATCH/);
+  // A refused card: the order becomes declined (the screen shows the PayPal guidance).
+  const other = await engine.cardCreate('user_Res2', body());
+  assert.deepEqual(await engine.cardKickback('payment', kick({gid: '10', rst: '2', cod: other.form.fields.cod, ec: 'G12'})), {result: 'processed'});
+  assert.equal((await store.get(other.orderId)).state, 'declined');
+  // HTTP: the kickback route needs the service token; the member route creates card orders.
+  const http = paymentHttp({engine, store, environment: 'live', enabled: true, allowedUsers: null, authenticate: async () => 'user_Res3',
+    authenticateService: headers => headers.get('x-resolute-service-token') === 's'.repeat(43)});
+  const post = (path, payload, headers = {}) => http(new Request('https://api.test/internal/v1/live-payments/' + path, {method: 'POST', headers: {'content-type': 'application/json', ...headers}, body: JSON.stringify(payload)}));
+  assert.equal((await post('card-kickback', {kind: 'payment', query: paid})).status, 401);
+  assert.equal((await post('card-kickback', {kind: 'payment', query: paid}, {'x-resolute-service-token': 's'.repeat(43)})).status, 200);
+  const created = await post('card-orders', body());
+  assert.equal(created.status, 200); assert.equal((await created.json()).form.fields.aid, '135796');
+});
+
+test('特商法: the payment method line names ROBOT PAYMENT for card payments', () => {
+  assert.match(JSON.stringify(commerceJa), /クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。/);
+  assert.equal(rp.TOKUSHOHO_SENTENCE, 'クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。');
+});
+
+test('the one-off migration job applies 014 to one billing database and verifies it', async t => {
+  const {applyRobotPayment, main} = await import('../scripts/tech-phase/apply-robot-payment.mjs');
+  assert.deepEqual(await main({}), {event: 'TECH_PHASE_ROBOT_PAYMENT_APPLY_DISABLED'});
+  await assert.rejects(main({TECH_PHASE_APPLY_ROBOT_PAYMENT: 'live', TECH_PHASE_APPLY_DB_URL: 'postgresql://u:p@evil.example.com/tech_phase_billing_live'}), /Invalid apply scope/);
+  const db = new PGlite(); t.after(() => db.close());
+  await db.exec('CREATE ROLE tech_phase_billing_live_writer');
+  await db.exec(read('../db/tech-phase/005_billing_live.sql'));
+  const client = {query: async (sql, args) => args ? db.query(sql, args) : (await db.exec(sql)).at(-1) ?? {rows: []}};
+  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, noticeTable: true});
+  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, noticeTable: true});
+});

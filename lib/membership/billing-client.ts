@@ -53,7 +53,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "account", "create", "reconcile", "cancel"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -89,7 +89,9 @@ export async function billingRequest(action: string, body?: Record<string, unkno
   if (!response.ok) throw Error(typeof result?.error === "string" ? result.error : "billing-unavailable");
   // HTTP success alone is not evidence that renewal was stopped. A malformed
   // response must take the existing read-only recovery path, never show success.
-  if (action === "cancel" && result.status !== "cancelled") throw Error("billing-unavailable");
+  // A card contract without the static-IP stop API answers "stop-form": the member finishes on ROBOT PAYMENT's stop form.
+  if (action === "cancel" && result.status !== "cancelled" && !(result.status === "stop-form" && result.card && typeof result.card === "object")) throw Error("billing-unavailable");
+  if (action === "card-status" && !["paid", "pending", "declined"].includes(result.outcome)) throw Error("billing-unavailable");
   if (action === "create") {
     if (typeof result.id !== "string" || !uuid.test(result.id)) throw Error("billing-unavailable");
     if (result.approvalUrl !== null && result.approvalUrl !== undefined) {
@@ -104,3 +106,41 @@ export async function billingRequest(action: string, body?: Record<string, unkno
   }
   return result;
 }
+
+// ---- Card payments (ROBOT PAYMENT link method; owner pack 2026-12-03). Kept in this module so every screen that already
+// talks to billing gets them from one place.
+export const ROBOT_PAYMENT_FORM_URL = "https://credit.j-payment.co.jp/link/creditcard";
+export const CARD_FAILED = { ja: "このカードは使えませんでした。PayPalでもお支払いできます。", en: "This card could not be used. You can also pay with PayPal." } as const;
+const ALLOWED = new Set(["aid", "jb", "cod", "inm", "em", "lang", "am", "tx", "sf", "actp", "acam", "actx", "acsf", "ac4"]);
+const PENDING_KEY = "tech-phase:card-checkout:v1";
+export type CardForm = { action: string; fields: Record<string, string> };
+/** Checked copy of the server's form: only ROBOT PAYMENT's form URL and the documented fields. */
+export function cardForm(value: unknown): CardForm {
+  const v = value as CardForm;
+  if (!v || v.action !== ROBOT_PAYMENT_FORM_URL || !v.fields || typeof v.fields !== "object") throw Error("billing-unavailable");
+  const entries = Object.entries(v.fields);
+  if (!entries.length || entries.some(([k, x]) => !ALLOWED.has(k) || typeof x !== "string" || x.length > 254) ||
+      !/^\d{6}$/.test(v.fields.aid ?? "") || !/^[PR][0-9a-f]{32}$/.test(v.fields.cod ?? "") || !/^\d{1,7}$/.test(v.fields.am ?? "")) throw Error("billing-unavailable");
+  return { action: v.action, fields: Object.fromEntries(entries) };
+}
+/** Remember what we are waiting for, then leave for ROBOT PAYMENT's form (a top-level POST from our page). */
+export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"; id: string }) {
+  const form = cardForm(value);
+  try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, at: Date.now() })); } catch { /* the return page also works from the account */ }
+  const element = document.createElement("form");
+  element.method = "POST"; element.action = form.action; element.acceptCharset = "UTF-8"; element.style.display = "none";
+  for (const [name, val] of Object.entries(form.fields)) {
+    const input = document.createElement("input"); input.type = "hidden"; input.name = name; input.value = val; element.appendChild(input);
+  }
+  document.body.appendChild(element);
+  element.submit();
+}
+/** The card checkout started on this device in the last two hours, if any. */
+export function pendingCardCheckout(): { kind: "pro" | "resolute"; id: string } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
+    if (v && ["pro", "resolute"].includes(v.kind) && /^[0-9a-f-]{36}$/i.test(v.id) && Date.now() - v.at < 2 * 3600_000) return { kind: v.kind, id: v.id };
+  } catch { /* none */ }
+  return null;
+}
+export function clearPendingCardCheckout() { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* optional */ } }

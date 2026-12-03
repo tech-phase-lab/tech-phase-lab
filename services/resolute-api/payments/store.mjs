@@ -123,6 +123,32 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         await audit(db,order.id,grantAudit); return 'paid';
       });
     },
+    // ROBOT PAYMENT card orders (quote.provider='robotpayment'): no PayPal id. created -> (kickback) capturing -> paid() as usual.
+    async cardOpen(order) {
+      return tx(order.user_id, async db => {
+        await db.query(`UPDATE ${S}.orders SET state='created' WHERE id=$1 AND state='creating' AND paypal_id IS NULL AND quote->>'provider'='robotpayment'`, [order.id]);
+        const { rows } = await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id]);
+        if (rows[0]?.quote?.provider !== 'robotpayment' || rows[0].paypal_id !== null) reject('PAYMENT_MISMATCH');
+        return iso(rows[0]);
+      });
+    },
+    /** A successful card kickback: move the order to capturing (once), then paid() grants as for PayPal. */
+    async cardCapture(order, now) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`UPDATE ${S}.orders SET state='capturing',capture_checked_at=$2
+          WHERE id=$1 AND state IN ('created','declined') AND quote->>'provider'='robotpayment' RETURNING *`, [order.id, new Date(now)]);
+        if (rows.length) await audit(db, order.id, 'CARD_PAYMENT_NOTIFIED');
+        const current = rows[0] ?? (await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id])).rows[0];
+        return iso(current);
+      });
+    },
+    async cardDeclined(order) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`UPDATE ${S}.orders SET state='declined' WHERE id=$1 AND state='created' AND quote->>'provider'='robotpayment' RETURNING id`, [order.id]);
+        if (rows.length) await audit(db, order.id, 'CARD_DECLINED');
+        return rows.length > 0;
+      });
+    },
     async claim(guest, user, id, now) {
       if (environment !== 'live' || !isGuest(guest) || !/^user_[A-Za-z0-9]{1,128}$/.test(user)) reject('AUTH_REQUIRED',401);
       // Account lock serializes this claim with normal purchases and other claims.
