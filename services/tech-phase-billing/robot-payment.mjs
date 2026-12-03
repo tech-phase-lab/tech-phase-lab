@@ -45,6 +45,8 @@ export function robotPaymentConfig(env = {}) {
     // Demo testing only: ask ROBOT PAYMENT to run the first automatic charge tomorrow (課金開始日 ac4) instead of a month later,
     // so the second charge can be watched in test mode. Never set this in production.
     testNextDay: env.ROBOT_PAYMENT_TEST_FIRST_AUTO_CHARGE === 'next-day',
+    // 決済情報検索 REST API key (管理画面で発行; secret, never logged). Without it, card results come from the kickback only.
+    apiKey: typeof env.ROBOT_PAYMENT_API_KEY === 'string' && /^[0-9A-Za-z_-]{8,128}$/.test(env.ROBOT_PAYMENT_API_KEY) ? env.ROBOT_PAYMENT_API_KEY : null,
     // "everyone" opens card checkout to all members; anything else keeps it to ROBOT_PAYMENT_TESTER_IDS (demo testing on
     // production before launch). Owner accounts are added by the web layer, which knows them.
     audience: env.ROBOT_PAYMENT_AUDIENCE === 'everyone' ? 'everyone' : 'testers',
@@ -245,4 +247,27 @@ export function relayHandler(config, env = {}, fetcher = fetch) {
     try { return reply({ result: await relayOperation(config, body?.op, body?.params, fetcher) }); }
     catch (e) { const code = /^[A-Z0-9_]{3,60}$/.test(e?.message ?? '') ? e.message : 'ROBOT_PAYMENT_UNAVAILABLE'; return reply({ error: code }, code === 'INVALID_OPERATION' ? 400 : 502); }
   };
+}
+
+// ---- 決済情報検索 (REST API, https://docs.subsc-pay.jp/api/ rest-api/payment-result). Authenticated by the X-Payment-API-Key header
+// issued in the admin screen; the reference names no source-IP restriction for the REST API (unlike the HTTP API's 決済データ送信元IP).
+// Used on the buyer's return to confirm a card payment in seconds instead of waiting ~15 s for the kickback. Read only.
+export const REST_BASE = 'https://api.j-payment.co.jp/v1.0/';
+/** The payment with this 決済番号 (gid), or null when the search has no result yet. Throws ROBOT_PAYMENT_UNAVAILABLE on failure. */
+export async function searchPayment(config, gid, fetcher = fetch) {
+  if (!config?.enabled || !config.apiKey) throw Error('ROBOT_PAYMENT_API_UNAVAILABLE');
+  if (!digits(String(gid))) throw Error('INVALID_GID');
+  const call = async (path, body) => {
+    const response = await fetcher(REST_BASE + path, { method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000),
+      headers: { 'Content-Type': 'application/json', 'X-Payment-API-Key': config.apiKey }, body: JSON.stringify(body) });
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json || typeof json !== 'object') throw Error('ROBOT_PAYMENT_UNAVAILABLE');
+    return json;
+  };
+  const found = await call('charges/search/order', { gid: Number(gid) });
+  if (typeof found.sid !== 'string' || !found.sid || !Number(found.tcnt)) return null;
+  const result = await call('charges/search', { sid: found.sid });
+  const row = Array.isArray(result.dtls) ? result.dtls.find(d => String(d?.gid) === String(gid)) : null;
+  if (!row) return null;
+  return { gid: String(row.gid), rst: Number(row.rst), cod: typeof row.cod === 'string' ? row.cod : null, total: Number(row.ta), jb: row.jb ?? null };
 }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isGuest } from './guest.mjs';
 import { paypalEnvironment } from './paypal-environments.mjs';
 import { approvalUrl } from './paypal.mjs';
-import { oneTimeFormFields, parseKickback } from './robot-payment.mjs';
+import { oneTimeFormFields, parseKickback, parseOrderCode, searchPayment } from './robot-payment.mjs';
 import { consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
 // The price was fixed when the order was created (see quote); fall back to now for rows without a creation time.
 const pricedAt = (order, now) => { const at=Date.parse(order.created_at); return Number.isFinite(at) && at <= now ? at : now; };
@@ -56,6 +56,25 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     } catch { try { await store.flag(order,'AUTO_RENEWAL_ENROLL_FAILED'); } catch { /* the payment itself is settled */ } }
   }
   const renewalFlag = order => order.auto_renewal_offered === true ? { autoRenewal:true } : {};
+  // One card result (kickback or the buyer's return), applied once: rst 1 = paid, 2 = refused. Amount and order are checked.
+  async function settleCard(order,gid,rst,total) {
+    if(rst === 2) { await store.cardDeclined(order); return 'processed'; }
+    if(rst !== 1) reject('INVALID_KICKBACK',400);
+    if(order.quote.currency !== 'JPY' || total !== order.quote.minor) { await store.flag(order,'CARD_AMOUNT_MISMATCH'); reject('PAYMENT_MISMATCH'); }
+    const captureId=`RP${gid}`;
+    if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'CARD_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } return 'duplicate'; }
+    const current=await store.cardCapture(order,now());
+    if(current.state !== 'capturing') { await store.flag(order,'CARD_PAYMENT_AFTER_CLOSE'); return 'review-required'; }
+    const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
+    return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
+  }
+  // The purchase-complete page's order box: the method actually used, and for a member's card purchase the address ROBOT
+  // PAYMENT's form was filled with (its confirmation goes there). Only once paid, so the page does not call Clerk every 2 s.
+  async function receipt(order) {
+    if(order.state !== 'paid' || !isCard(order) || isGuest(order.user_id)) return {};
+    try { const u=await getUser(order.user_id); const e=u?.emailAddresses?.find(x=>x.id===u.primaryEmailAddressId)?.emailAddress; return typeof e === 'string' && e.length <= 254 ? { email:e } : {}; }
+    catch { return {}; }
+  }
   return {
     async create(userId,body) {
       requireSales();
@@ -138,7 +157,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         if(remote.status === 'COMPLETED') await settle(order,remote);
       }
       const current=await owned(userId,id);
-      if(isCard(current)) return { orderId:current.id,state:current.state,claimRequired:false,quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'card' };
+      if(isCard(current)) return { orderId:current.id,state:current.state,claimRequired:false,quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'card',...(await receipt(current)) };
       // Back from PayPal: approved tells the checkout screen to capture by itself (no second button).
       const remote=!sandbox && current.state === 'created' ? await paypal.get(current.paypal_id) : null;
       const approved=remote?.status === 'APPROVED';
@@ -169,14 +188,25 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       if(k.kind !== 'payment' || k.order.line !== 'R') reject('INVALID_KICKBACK',400);
       const order=await store.get(k.order.id);
       if(!order || !isCard(order)) reject('ORDER_NOT_FOUND',404);
-      if(k.rst === 2) { await store.cardDeclined(order); return { result:'processed' }; }
-      if(order.quote.currency !== 'JPY' || k.total !== order.quote.minor) { await store.flag(order,'CARD_AMOUNT_MISMATCH'); reject('PAYMENT_MISMATCH'); }
-      const captureId=`RP${k.gid}`;
-      if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'CARD_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } return { result:'duplicate' }; }
-      const current=await store.cardCapture(order,now());
-      if(current.state !== 'capturing') { await store.flag(order,'CARD_PAYMENT_AFTER_CLOSE'); return { result:'review-required' }; }
-      const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
-      return { result:state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required' };
+      return { result:await settleCard(order,k.gid,k.rst,k.total) };
+    },
+    /**
+     * The buyer is back from ROBOT PAYMENT's form (RESOLUTE purchase-complete page, owner pack resolute-thanks-1203): ask ROBOT
+     * PAYMENT (決済情報検索 REST API) for this payment instead of waiting for the kickback. Whichever comes first settles the order;
+     * the other finds it already settled. Without an API key this only reads the order (the kickback settles it).
+     */
+    async cardConfirm(userId,body) {
+      input(body,['orderId','gid']);
+      if(!uuid(body.orderId) || typeof body.gid !== 'string' || !/^\d{1,20}$/.test(body.gid)) reject('INVALID_PAYMENT_INPUT',400);
+      const order=await owned(userId,body.orderId);
+      if(!isCard(order)) reject('ORDER_NOT_FOUND',404);
+      if(card?.enabled && card.apiKey && !sandbox && ['created','declined','capturing'].includes(order.state)) {
+        let found=null;
+        try { found=await searchPayment(card,body.gid); } catch { found=null; } // ROBOT PAYMENT unreachable: the kickback still settles it
+        const code=found && parseOrderCode(found.cod ?? '');
+        if(found && code?.line === 'R' && code.id === order.id && (found.rst === 1 || found.rst === 2)) await settleCard(order,found.gid,found.rst,found.total);
+      }
+      return this.status(userId,body.orderId);
     },
     async claim(userId,guest,body) {
       input(body,['orderId']);
