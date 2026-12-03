@@ -49,8 +49,7 @@ test("the tour's samples never ask the network: no fetch, no API address, no Nex
   assert.match(activity, /\{live && <DeepAnalysisPanel /);
   assert.match(activity, /if \(live\) markSeen\(ticker\)/);
   assert.match(read("../app/research/price/quote-card.tsx"), /const open = link && <Link/);
-  assert.match(read("../app/research/companies/company-directory.tsx"), /const fresh=useFreshCompanies\(lang,!onOpen\);/);
-  assert.match(read("../app/research/companies/use-fresh-companies.ts"), /useEffect\(\(\) => \{\n    if \(!enabled\) return;/);
+  assert.doesNotMatch(read("../app/research/companies/company-directory.tsx"), /useFreshCompanies|useLiveQuotes|fetch\(/); // the list reads no feed at all (ticker + dot only, owner Dec 3)
   assert.match(read("../app/research/themes/parts.tsx"), /onSelect\s*\? <button type="button"/);
   // The data module computes everything with fetch disabled.
   const original = globalThis.fetch;

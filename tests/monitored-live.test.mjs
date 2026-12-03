@@ -25,10 +25,8 @@ test("監視22銘柄 list: all 22 quotes in one batched request to our quotes ro
   assert.match(hook, /fetch\(liveQuoteUrl\(key\.split\(","\)\)/);
   assert.equal(hook.match(/startLiveQuote\(trading, read, startPolling\)/g).length, 2, "both hooks: 15s while trading, paused while hidden");
   assert.doesNotMatch(hook, /twelvedata|apikey|market-data/i);
-  const directory = read("app/research/companies/company-directory.tsx");
-  assert.match(directory, /useLiveQuotes\(companies\.map\(company=>company\.ticker\),!onOpen\)/, "one hook call for the whole list; the tour sample reads nothing");
-  assert.match(directory, /<FlashValue scope=\{ticker\} value=\{quote\.price\} className=\{styles\.price\} quick>/);
-  assert.match(directory, /<FlashValue scope=\{ticker\} value=\{quote\.change\}[^>]*quick>/);
+  // The 監視22銘柄 tiles themselves show no price (owner, Dec 3: ticker + dot only); see tests/watch22-tiles.test.mjs.
+  assert.doesNotMatch(read("app/research/companies/company-directory.tsx"), /useLiveQuotes|FlashValue/);
 });
 
 test("each 監視22銘柄 page header: the gauge card is live and flashes; the stock search's dial card keeps its own polling", () => {
