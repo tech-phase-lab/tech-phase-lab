@@ -1,0 +1,248 @@
+// ROBOT PAYMENT (サブスクペイ) card payments, link method (リンク方式). JPY only.
+// Provider-specific, pure code: no I/O, no database, no secrets. The billing service (PRO) and the RESOLUTE payment
+// service use it; a byte-identical copy lives in services/resolute-api/payments/robot-payment.mjs (that image only copies
+// its own folder) and tests/robot-payment.test.mjs keeps the two equal.
+//
+// Spec (read 2026-12-03): https://jpayment.zendesk.com/hc/ja/articles/56591569323929 (link method, automatic billing),
+// 57791884894361 (link method, one-time), 201514807 (kickback source IPs), 201513497 (automatic-billing kickbacks),
+// 201513647 (card change URL), 360000007922 (stop URL), https://docs.subsc-pay.jp/api/ (HTTP API).
+// - The member is sent to ROBOT PAYMENT's own form (FORM_URL) by a browser form POST from our page. Card numbers never
+//   touch our servers, and the form does 3-D Secure itself.
+// - Results arrive as HTTP GET "kickbacks": the first payment to 決済結果通知URL, later automatic charges, retries, failures
+//   and stops to 自動課金結果通知URL. A kickback counts as delivered when the first line of our answer is HTML.
+// - Kickbacks carry no signature. We accept one only on the secret URL path, from ROBOT PAYMENT's published source IPs,
+//   for an order code we issued, with the amount we priced. id/ps (ROBOT PAYMENT's issued ID and password), e-mail and
+//   phone are dropped on parse and never stored.
+
+export const FORM_URL = 'https://credit.j-payment.co.jp/link/creditcard';
+export const CARD_CHANGE_URL = 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/update';
+export const STOP_URL = 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop';
+/** ROBOT PAYMENT's published kickback source addresses (help article 201514807, 本番環境). */
+export const KICKBACK_SOURCE_IPS = Object.freeze(['54.95.223.30', '54.168.57.171']);
+/** The one line shown when a card does not go through (owner pack 2026-12-03). PayPal stays selectable. */
+export const CARD_FAILED_JA = 'このカードは使えませんでした。PayPalでもお支払いできます。';
+export const CARD_FAILED_EN = 'This card could not be used. You can also pay with PayPal.';
+/** 特定商取引法に基づく表記, 支払方法 (ROBOT PAYMENT's requirement, owner pack §6). */
+export const TOKUSHOHO_SENTENCE = 'クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。';
+
+/** Server prices (yen, tax included). The browser never sends an amount. */
+export const PRO_CARD_OFFERS = Object.freeze({
+  month: Object.freeze({ period: 'month', minor: 2980, actp: '4', months: 1 }),
+  year: Object.freeze({ period: 'year', minor: 29800, actp: '8', months: 12 }),
+});
+
+const flag = value => value === 'true';
+/** Default OFF. Everything card-related is inert unless ROBOT_PAYMENT_ENABLED is exactly "true" and a store ID is set. */
+export function robotPaymentConfig(env = {}) {
+  const enabled = flag(env.ROBOT_PAYMENT_ENABLED);
+  const storeId = typeof env.ROBOT_PAYMENT_STORE_ID === 'string' && /^\d{6}$/.test(env.ROBOT_PAYMENT_STORE_ID) ? env.ROBOT_PAYMENT_STORE_ID : null;
+  return Object.freeze({
+    enabled: enabled && Boolean(storeId),
+    storeId,
+    // link: ROBOT PAYMENT's hosted form (12/16 launch). token: card entry inside Tech Phase (after launch; needs a static
+    // outbound IP registered as 決済データ送信元IP). Both share the ledger, kickback handler and entitlement updates.
+    mode: env.ROBOT_PAYMENT_MODE === 'token' ? 'token' : 'link',
+    // Demo testing only: ask ROBOT PAYMENT to run the first automatic charge tomorrow (課金開始日 ac4) instead of a month later,
+    // so the second charge can be watched in test mode. Never set this in production.
+    testNextDay: env.ROBOT_PAYMENT_TEST_FIRST_AUTO_CHARGE === 'next-day',
+    // "everyone" opens card checkout to all members; anything else keeps it to ROBOT_PAYMENT_TESTER_IDS (demo testing on
+    // production before launch). Owner accounts are added by the web layer, which knows them.
+    audience: env.ROBOT_PAYMENT_AUDIENCE === 'everyone' ? 'everyone' : 'testers',
+    testers: Object.freeze((env.ROBOT_PAYMENT_TESTER_IDS ?? '').split(',').map(s => s.trim()).filter(id => /^user_[A-Za-z0-9]{1,120}$/.test(id))),
+    // Only ROBOT PAYMENT's two published addresses (confirmed by ROBOT PAYMENT support for test mode too, 2026-12-03). No override.
+    kickbackIps: KICKBACK_SOURCE_IPS,
+  });
+}
+export function cardVisible(config, userId, extraAllowed = false) {
+  if (!config?.enabled || typeof userId !== 'string') return false;
+  return config.audience === 'everyone' || extraAllowed || config.testers.includes(userId);
+}
+
+// Order code (店舗オーダー番号 cod): one letter for the product line and our row id without hyphens (33 ASCII
+// characters, under the 50-byte limit). P = Tech Phase PRO subscription, R = RESOLUTE one-time order.
+const UUID = /^([0-9a-f]{8})-([0-9a-f]{4})-(4[0-9a-f]{3})-([89ab][0-9a-f]{3})-([0-9a-f]{12})$/i;
+export function orderCode(line, id) {
+  const m = typeof id === 'string' && id.match(UUID);
+  if (!['P', 'R'].includes(line) || !m) throw Error('INVALID_ORDER_CODE');
+  return line + m.slice(1).join('').toLowerCase();
+}
+export function parseOrderCode(code) {
+  const m = typeof code === 'string' && code.match(/^([PR])([0-9a-f]{8})([0-9a-f]{4})(4[0-9a-f]{3})([89ab][0-9a-f]{3})([0-9a-f]{12})$/);
+  return m ? { line: m[1], id: m.slice(2).join('-') } : null;
+}
+
+function common(config, { code, email, language, itemName }) {
+  if (!config?.enabled) throw Error('CARD_DISABLED');
+  const fields = { aid: config.storeId, jb: 'CAPTURE', cod: code, inm: itemName };
+  // Either e-mail or phone is required by the form; it fills the form's own field when we know it.
+  if (typeof email === 'string' && /^[^\s@,]{1,64}@[^\s@,]{1,189}$/.test(email)) fields.em = email;
+  if (language === 'en') fields.lang = 'en';
+  return fields;
+}
+/** Form fields for a PRO subscription (自動課金, 商品登録なし). First charge now, then every month / every year. */
+export function proFormFields(config, { id, period, email, language, now = Date.now() }) {
+  const offer = PRO_CARD_OFFERS[period];
+  if (!offer || !Object.hasOwn(PRO_CARD_OFFERS, period)) throw Error('INVALID_PERIOD');
+  const fields = common(config, { code: orderCode('P', id), email, language,
+    itemName: period === 'year' ? 'Tech Phase PRO（年額）' : 'Tech Phase PRO（月額）' });
+  const auto = { actp: offer.actp, acam: String(offer.minor), actx: '0', acsf: '0' };
+  if (config.testNextDay) { const d = jstDate(new Date(now + 86400000).toISOString()); auto.ac4 = `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}`; }
+  return { action: FORM_URL, fields: { ...fields, am: String(offer.minor), tx: '0', sf: '0', ...auto } };
+}
+/** Form fields for one RESOLUTE purchase (都度決済, 商品登録なし). The amount comes from the server quote, yen only. */
+export function oneTimeFormFields(config, { id, minor, email, language }) {
+  if (!Number.isInteger(minor) || minor < 1 || minor > 9_999_999) throw Error('INVALID_AMOUNT');
+  const fields = common(config, { code: orderCode('R', id), email, language, itemName: 'RESOLUTE' });
+  return { action: FORM_URL, fields: { ...fields, am: String(minor), tx: '0', sf: '0' } };
+}
+
+const digits = (v, max = 20) => typeof v === 'string' && new RegExp(`^\\d{1,${max}}$`).test(v);
+/**
+ * Strict kickback parser. kind: "payment" (決済結果通知URL: first payment / one-time) or "auto" (自動課金結果通知URL).
+ * Returns only the fields we use; id, ps, em, pn and free-form data are dropped. Throws INVALID_KICKBACK.
+ */
+export function parseKickback(kind, params) {
+  if (!['payment', 'auto'].includes(kind) || !(params instanceof URLSearchParams)) throw Error('INVALID_KICKBACK');
+  const one = key => { const all = params.getAll(key); if (all.length > 1) throw Error('INVALID_KICKBACK'); return all[0]; };
+  const gid = one('gid'), rst = one('rst'), cod = one('cod'), acid = one('acid') || null, ec = one('ec') ?? '';
+  const order = parseOrderCode(cod);
+  if (!digits(gid) || !order || (acid !== null && !digits(acid)) || !/^[A-Za-z0-9]{0,20}$/.test(ec)) throw Error('INVALID_KICKBACK');
+  if (kind === 'payment') {
+    if (!['1', '2'].includes(rst)) throw Error('INVALID_KICKBACK');
+    const amount = ['am', 'tx', 'sf', 'ta'].map(one);
+    if (rst === '1' && !amount.every(v => digits(v, 9))) throw Error('INVALID_KICKBACK');
+    const [am, tx, sf, ta] = amount.map(v => digits(v ?? '', 9) ? Number(v) : null);
+    if (rst === '1' && am + tx + sf !== ta) throw Error('INVALID_KICKBACK');
+    const actp = one('actp') ?? null, acam = one('acam') ?? null;
+    if ((actp !== null && !/^[2-8]$/.test(actp)) || (acam !== null && !digits(acam, 9))) throw Error('INVALID_KICKBACK');
+    return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec, total: ta, actp, acam: acam === null ? null : Number(acam) });
+  }
+  if (!['1', '2', '3', '4', '5'].includes(rst) || !acid) throw Error('INVALID_KICKBACK');
+  return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec });
+}
+/**
+ * What a kickback means for us.
+ * payment rst=1: first/one-time payment succeeded; rst=2: card refused (the member sees CARD_FAILED and may use PayPal).
+ * auto rst=1: renewal charged; rst=3/5: charge failed, ROBOT PAYMENT retries (7 days later for monthly or longer cycles);
+ * rst=2: final failure, automatic billing stopped; rst=4: automatic billing stopped (member's stop form).
+ */
+export function kickbackOutcome(k) {
+  if (k.kind === 'payment') return k.rst === 1 ? 'paid' : 'declined';
+  return { 1: 'renewed', 2: 'stopped-after-failure', 3: 'retrying', 4: 'stopped', 5: 'retrying' }[k.rst];
+}
+/** Idempotency key for one kickback: the same gid can come once as a payment and later as a stop notice (rst=4). */
+export const noticeKey = k => `rp:${k.kind}:${k.gid}:${k.rst}`;
+
+/** Exact-match check of the request's source address against the configured kickback IPs. */
+export function kickbackSourceAllowed(config, ip) {
+  return typeof ip === 'string' && config.kickbackIps.includes(ip.trim());
+}
+
+// Period arithmetic in Japan time. ROBOT PAYMENT charges on the billing date from 05:00 JST. A paid period ends at 12:00 JST
+// on the next billing date, so a member keeps PRO while that morning's charge runs. Each boundary is counted from the
+// first payment's JST date (Jan 31 -> Feb 28 -> Mar 31), like the PayPal ledger.
+const JST = 9 * 3600000, DAY = 86400000;
+export const jstDate = iso => { const d = new Date(Date.parse(iso) + JST); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; };
+function noonJst(anchor, months) {
+  const total = anchor.m + months, y = anchor.y + Math.floor(total / 12), m = ((total % 12) + 12) % 12;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(anchor.d, last), 3, 0, 0); // 12:00 JST
+}
+const WINDOW = { month: [27, 32], year: [364, 368] }; // matches the periods table check (008_yearly_plans.sql)
+/**
+ * The access period one payment buys. anchorIso: the first payment of this contract; paidIso: this payment.
+ * End = the first anchor boundary that leaves at least the minimum window; a retried charge that lands late falls back to
+ * "paid + minimum window" at 12:00 JST so the period always fits the ledger's bounds.
+ */
+export function cardPeriod(anchorIso, paidIso, period) {
+  const offer = PRO_CARD_OFFERS[period], paid = Date.parse(paidIso), anchor = Date.parse(anchorIso);
+  if (!offer || !Number.isFinite(paid) || !Number.isFinite(anchor) || anchor > paid) throw Error('INVALID_PERIOD');
+  const [min, max] = WINDOW[period], a = jstDate(anchorIso);
+  let end = null;
+  for (let k = 1; k <= 1300; k++) {
+    const boundary = noonJst(a, k * offer.months);
+    if (boundary - paid < min * DAY) continue;
+    end = boundary - paid < max * DAY ? boundary : null;
+    break;
+  }
+  if (end === null) { const day = jstDate(new Date(paid + (min + 1) * DAY).toISOString()); end = Date.UTC(day.y, day.m, day.d, 3, 0, 0); }
+  if (end - paid < min * DAY || end - paid >= max * DAY) throw Error('INVALID_PERIOD');
+  return { periodStart: new Date(paid).toISOString(), periodEnd: new Date(end).toISOString() };
+}
+
+// ---- Server-side HTTP API (IP-restricted). ------------------------------------------------------------------------
+// ROBOT PAYMENT's HTTP API (stop: acsgate.aspx; token charges: gateway_token.aspx) accepts only the one registered
+// 決済データ送信元IP (ER003 otherwise). Every such call goes through robotPaymentApi() and one transport:
+//   ROBOT_PAYMENT_API_TRANSPORT=direct  this process calls ROBOT PAYMENT itself. Only on the host whose static outbound IP is
+//                                       registered (e.g. the Railway billing service after moving to Railway Pro).
+//   ROBOT_PAYMENT_API_TRANSPORT=relay   POST the operation to ROBOT_PAYMENT_API_RELAY_URL (that Railway host), authenticated
+//                                       with ROBOT_PAYMENT_API_RELAY_TOKEN. The relay runs relayOperation() with "direct".
+//   unset / anything else              no API calls (12/16 link method): callers fall back to ROBOT PAYMENT's own forms.
+// The Next.js app never calls these APIs.
+export const API_BASE = 'https://credit.j-payment.co.jp/gateway/';
+const OPS = Object.freeze({
+  stop: { path: 'acsgate.aspx', check: p => Object.keys(p).length === 1 && digits(p.acid) },
+  // Token method (after launch): first charge of an automatic billing with a card token. Not built yet.
+  tokenCharge: { path: 'gateway_token.aspx', stub: true, check: () => true },
+});
+const validRelayToken = v => typeof v === 'string' && /^[A-Za-z0-9_-]{43,128}$/.test(v);
+export function apiTransportConfig(env = {}) {
+  const kind = env.ROBOT_PAYMENT_API_TRANSPORT;
+  if (kind === 'direct') return { kind: 'direct' };
+  if (kind === 'relay') {
+    let url; try { url = new URL(env.ROBOT_PAYMENT_API_RELAY_URL); } catch { return { kind: 'none' }; }
+    if (url.protocol !== 'https:' || !url.hostname.endsWith('.up.railway.app') || url.username || url.password || url.search || url.hash ||
+        !validRelayToken(env.ROBOT_PAYMENT_API_RELAY_TOKEN)) return { kind: 'none' };
+    return { kind: 'relay', url: new URL('/robot-payment/relay', url.origin).href, token: env.ROBOT_PAYMENT_API_RELAY_TOKEN };
+  }
+  return { kind: 'none' };
+}
+/** Runs one whitelisted operation against ROBOT PAYMENT from this host. The answer is "OK" or a short error code. */
+export async function relayOperation(config, op, params, fetcher = fetch) {
+  const spec = Object.hasOwn(OPS, op) ? OPS[op] : null;
+  if (!config?.enabled || !spec || !params || typeof params !== 'object' || !spec.check(params)) throw Error('INVALID_OPERATION');
+  if (spec.stub) throw Error('TOKEN_METHOD_NOT_BUILT');
+  const body = new URLSearchParams({ aid: config.storeId, cmd: '1', ...params });
+  const response = await fetcher(API_BASE + spec.path, { method: 'POST', body, redirect: 'error', cache: 'no-store',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(15000) });
+  const text = (await response.text()).slice(0, 512).replace(/<[^>]*>/g, '').trim();
+  if (!response.ok) throw Error('ROBOT_PAYMENT_UNAVAILABLE');
+  if (text === 'OK') return 'OK';
+  const code = text.match(/\b(ER\d{3}|[GS][0-9A-Z]{2,11})\b/);
+  throw Error(code ? `ROBOT_PAYMENT_${code[1]}` : 'ROBOT_PAYMENT_REFUSED');
+}
+/** The provider API used by the ledger. available=false means: send the member to ROBOT PAYMENT's form instead. */
+export function robotPaymentApi(config, env = {}, fetcher = fetch) {
+  const transport = apiTransportConfig(env);
+  async function call(op, params) {
+    if (transport.kind === 'direct') return relayOperation(config, op, params, fetcher);
+    if (transport.kind !== 'relay') throw Error('ROBOT_PAYMENT_API_UNAVAILABLE');
+    const response = await fetcher(transport.url, { method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: `Bearer ${transport.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ op, params }) });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result?.result !== 'OK') throw Error(typeof result?.error === 'string' && /^[A-Z0-9_]{3,60}$/.test(result.error) ? result.error : 'ROBOT_PAYMENT_UNAVAILABLE');
+    return 'OK';
+  }
+  return {
+    available: Boolean(config?.enabled) && transport.kind !== 'none',
+    transport: transport.kind,
+    /** 自動課金停止 (acsgate.aspx, cmd=1). */
+    stopAutoBilling: acid => call('stop', { acid: String(acid) }),
+    /** Token method stub: the interface the token flow will use. Always refuses until it is built. */
+    async tokenCharge() { throw Error('TOKEN_METHOD_NOT_BUILT'); },
+  };
+}
+/** The relay endpoint (POST /robot-payment/relay) for the static-IP host. Token-authenticated; whitelisted operations only. */
+export function relayHandler(config, env = {}, fetcher = fetch) {
+  return async request => {
+    const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+    if (env.ROBOT_PAYMENT_RELAY_SERVER !== 'true' || !config?.enabled || !validRelayToken(env.ROBOT_PAYMENT_API_RELAY_TOKEN)) return reply({ error: 'RELAY_DISABLED' }, 503);
+    if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
+    const { timingSafeEqual } = await import('node:crypto');
+    const got = Buffer.from(request.headers.get('authorization') ?? ''), want = Buffer.from(`Bearer ${env.ROBOT_PAYMENT_API_RELAY_TOKEN}`);
+    if (got.length !== want.length || !timingSafeEqual(got, want)) return reply({ error: 'AUTH' }, 401);
+    let body; try { const text = await request.text(); if (text.length > 1024) throw Error(); body = JSON.parse(text); } catch { return reply({ error: 'INPUT' }, 400); }
+    try { return reply({ result: await relayOperation(config, body?.op, body?.params, fetcher) }); }
+    catch (e) { const code = /^[A-Z0-9_]{3,60}$/.test(e?.message ?? '') ? e.message : 'ROBOT_PAYMENT_UNAVAILABLE'; return reply({ error: code }, code === 'INVALID_OPERATION' ? 400 : 502); }
+  };
+}

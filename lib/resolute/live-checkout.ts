@@ -30,7 +30,7 @@ export function liveOrder(value: unknown): LiveOrder {
  return o;
 }
 export async function liveCheckoutRequest(path: string, body?: object, guest = false) {
- if (!["orders","capture","access","claim","session","auto-renewal"].includes(path) && !/^orders\/[0-9a-f-]{36}$/i.test(path)) throw Error("INVALID_PAYMENT_INPUT");
+ if (!["orders","card-orders","capture","access","claim","session","auto-renewal"].includes(path) && !/^orders\/[0-9a-f-]{36}$/i.test(path)) throw Error("INVALID_PAYMENT_INPUT");
  const response = await fetch(`/api/resolute/live-payments/${guest ? "guest/" : ""}${path}`, {
   method: body ? "POST" : "GET", cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(25000),
   ...(body ? {headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {}),

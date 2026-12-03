@@ -12,10 +12,24 @@ export type Contract = {
   /** When the PayPal subscription started; null when PayPal did not say. */
   startedAt: string | null;
   /** PayPal is the only way to pay. brand/last4 only when PayPal itself returns the card (never made up). */
-  paymentMethod: { provider: "paypal"; brand: string | null; last4: string | null } | null;
+  paymentMethod: { provider: "paypal" | "card"; brand: string | null; last4: string | null } | null;
+  /** A card (ROBOT PAYMENT) contract: the numbers ROBOT PAYMENT's own card-change and stop forms ask for, and their links. */
+  card?: CardInfo | null;
   /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
   payments: Payment[] | null;
 };
+export type CardInfo = { notice: "declined" | "retrying" | "stopped-after-failure" | "stopped" | "charged-after-cancel" | null; paymentNumber: string | null;
+  autoChargeNumber: string | null; cancelRequested: boolean; changeUrl: string | null; stopUrl: string | null };
+const RP = /^https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/(update|stop)\?aid=\d{6}$/;
+export function readCard(value: unknown): CardInfo | null {
+  const v = value as Partial<CardInfo> | null;
+  if (!v || typeof v !== "object") return null;
+  const num = (x: unknown) => typeof x === "string" && /^\d{1,20}$/.test(x) ? x : null;
+  const link = (x: unknown, kind: string) => typeof x === "string" && RP.exec(x)?.[1] === kind ? x : null;
+  return { notice: ["declined", "retrying", "stopped-after-failure", "stopped", "charged-after-cancel"].includes(v.notice as string) ? v.notice as CardInfo["notice"] : null,
+    paymentNumber: num(v.paymentNumber), autoChargeNumber: num(v.autoChargeNumber), cancelRequested: v.cancelRequested === true,
+    changeUrl: link(v.changeUrl, "update"), stopUrl: link(v.stopUrl, "stop") };
+}
 export type Payment = { paidAt: string; amount: string; currency: "JPY" | "USD"; period: "month" | "year" | null; status: "paid" | "refunded" | "reversed" | "disputed" };
 
 const isDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -32,10 +46,11 @@ export function readContract(value: unknown): Contract {
     autoRenew: typeof v.autoRenew === "boolean" ? v.autoRenew : null, amount: typeof v.amount === "string" && v.amount ? v.amount : null,
     currency: v.currency === "JPY" || v.currency === "USD" ? v.currency : null, period: v.period === "month" || v.period === "year" ? v.period : null, nextBillingAt: isDate(v.nextBillingAt) ? (v.nextBillingAt as string) : null,
     accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [],
-    startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments) };
+    startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments), card: readCard((v as { card?: unknown }).card) };
 }
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
+  if (v?.provider === "card") return { provider: "card", brand: null, last4: null };
   if (!v || v.provider !== "paypal") return null;
   const last4 = typeof v.last4 === "string" && /^\d{4}$/.test(v.last4) ? v.last4 : null;
   return { provider: "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };

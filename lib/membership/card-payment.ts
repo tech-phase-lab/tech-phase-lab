@@ -1,0 +1,56 @@
+// ROBOT PAYMENT card payments, web side (owner pack 2026-12-03). Provider code lives in services/tech-phase-billing/robot-payment.mjs.
+// Everything here is inert unless ROBOT_PAYMENT_ENABLED=true and ROBOT_PAYMENT_STORE_ID are set (default OFF).
+import { isOwnerAccount } from "./entitlements.ts";
+import {
+  cardVisible, kickbackSourceAllowed, parseKickback, robotPaymentConfig,
+} from "../../services/tech-phase-billing/robot-payment.mjs";
+
+type Env = Record<string, string | undefined>;
+/** Card checkout is shown to: everyone (ROBOT_PAYMENT_AUDIENCE=everyone), or the testers list, and always the owner accounts. */
+export function cardCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
+  return Boolean(userId) && cardVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
+}
+/** The caller's address as Vercel reports it. Vercel overwrites these headers, so a client cannot choose them. */
+export function kickbackSource(headers: Headers): string | null {
+  const value = headers.get("x-vercel-forwarded-for") ?? headers.get("x-real-ip") ?? "";
+  const first = value.split(",")[0]?.trim() ?? "";
+  return /^[0-9a-fA-F:.]{3,45}$/.test(first) ? first : null;
+}
+type Forward = (kind: "payment" | "auto", query: string) => Promise<{ status: number; result: unknown }>;
+/**
+ * One ROBOT PAYMENT kickback (HTTP GET from ROBOT PAYMENT to 決済結果通知URL / 自動課金結果通知URL).
+ * ROBOT PAYMENT counts it as delivered when the first line of our answer is HTML, so "OK" (HTML) is returned only once the
+ * ledger has recorded it (or already had it). Anything else answers without HTML, ROBOT PAYMENT shows 通知エラー and can
+ * send it again. Checks: flag on, optional path token, source IP, strict shape; then forward by order code (P = PRO, R = RESOLUTE).
+ */
+export async function handleCardKickback(request: Request, kind: string, token: string | null, env: Env,
+  forward: { pro: Forward; resolute: Forward }, log: (line: object) => void = line => console.error(JSON.stringify(line))) {
+  const plain = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+  const config = robotPaymentConfig(env);
+  if (!config.enabled) return plain(404);
+  if (request.method !== "GET" || (kind !== "payment" && kind !== "auto")) return plain(404);
+  // Optional extra secret in the URL (ROBOT_PAYMENT_KICKBACK_TOKEN). When set, the registered URLs must end with /<token>.
+  const expected = env.ROBOT_PAYMENT_KICKBACK_TOKEN;
+  if (expected ? token !== expected : token !== null) return plain(404);
+  const source = kickbackSource(request.headers);
+  if (!source || !kickbackSourceAllowed(config, source)) {
+    // The address is ROBOT PAYMENT's or an attacker's; never a member's personal data. Logged so a changed source can be added.
+    log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "source", source });
+    return plain(403);
+  }
+  const query = new URL(request.url).search.slice(1);
+  let parsed;
+  try { parsed = parseKickback(kind, new URLSearchParams(query)); }
+  catch { log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "shape", kind }); return plain(400); }
+  try {
+    const { status, result } = await (parsed.order.line === "P" ? forward.pro : forward.resolute)(kind, query);
+    const ok = status === 200;
+    log({ event: ok ? "ROBOT_PAYMENT_KICKBACK_OK" : "ROBOT_PAYMENT_KICKBACK_FAILED", kind, line: parsed.order.line, rst: parsed.rst, status,
+      result: typeof (result as { result?: unknown })?.result === "string" ? (result as { result: string }).result : (result as { error?: unknown })?.error ?? null });
+    if (!ok) return plain(status >= 400 && status < 500 ? 409 : 503);
+    return new Response("<html><body>OK</body></html>\n", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  } catch {
+    log({ event: "ROBOT_PAYMENT_KICKBACK_FAILED", kind, line: parsed.order.line, rst: parsed.rst, status: 0 });
+    return plain(503);
+  }
+}

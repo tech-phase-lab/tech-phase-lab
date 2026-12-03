@@ -1,0 +1,94 @@
+import { randomUUID } from 'node:crypto';
+import { orderCode, PRO_CARD_OFFERS } from './robot-payment.mjs';
+// Ledger writes for ROBOT PAYMENT card subscriptions (db/tech-phase/014_robot_payment.sql). Same tables as PayPal:
+// subscriptions (provider='robotpayment'), payments, periods; card_notices records each kickback once.
+// Only used while ROBOT_PAYMENT_ENABLED=true, so a database without 014 is never queried for these columns.
+export function cardStore(pool, mode = 'sandbox') {
+  if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
+  const S = mode === 'live' ? 'tech_phase_billing_live' : 'tech_phase_billing_sandbox';
+  async function transaction(work) {
+    const client = await pool.connect();
+    let discard = false;
+    try { await client.query('BEGIN'); const value = await work(client); await client.query('COMMIT'); return value; }
+    catch (error) { try { await client.query('ROLLBACK'); } catch { discard = true; } throw error; }
+    finally { client.release(discard ? Error('BILLING_TRANSACTION_FAILED') : undefined); }
+  }
+  const one = async (db, sql, args) => (await db.query(sql, args)).rows[0] ?? null;
+  return {
+    /** Open (or resume) the member's card checkout. Refuses while another contract (e.g. PayPal) is open. */
+    async reserve(userId, period, termsVersion, consentAt) {
+      const offer = PRO_CARD_OFFERS[period];
+      if (!offer || typeof userId !== 'string' || !userId || userId.length > 128 || !termsVersion || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
+      return transaction(async db => {
+        const open = await one(db, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId]);
+        if (open) {
+          // An unpaid card checkout for another period is replaced; anything else (paid card, PayPal) is a contract.
+          if (open.provider !== 'robotpayment' || open.state !== 'creating') throw Error('EXISTING_SUBSCRIPTION');
+          if (open.minor === offer.minor) return open;
+          await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating'`, [open.id]);
+        }
+        const id = randomUUID();
+        return one(db, `INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at,provider,rp_code)
+          VALUES ($1,$2,'JPY',$3,$4,$5,'robotpayment',$6) RETURNING *`, [id, userId, offer.minor, termsVersion, new Date(consentAt), orderCode('P', id)]);
+      });
+    },
+    /** Before a PayPal checkout: an abandoned, unpaid card checkout must not block it. */
+    async releaseUnpaid(userId) {
+      await pool.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now()
+        WHERE user_id=$1 AND provider='robotpayment' AND state='creating' AND rp_first_gid IS NULL`, [userId]);
+    },
+    async byCode(code) { return one(pool, `SELECT * FROM ${S}.subscriptions WHERE rp_code=$1 AND provider='robotpayment'`, [code]); },
+    async byAcid(acid) { return one(pool, `SELECT * FROM ${S}.subscriptions WHERE rp_acid=$1 AND provider='robotpayment'`, [acid]); },
+    async get(userId, id) { return one(pool, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND id=$2 AND provider='robotpayment'`, [userId, id]); },
+    async latest(userId) {
+      return one(pool, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND provider='robotpayment'
+        ORDER BY (state NOT IN ('cancelled','expired')) DESC, created_at DESC, id DESC LIMIT 1`, [userId]);
+    },
+    /**
+     * Apply one kickback exactly once. apply(db, sub) runs inside the same transaction, after the notice row is written
+     * and with the subscription row locked. A repeated kickback (same key) returns { duplicate: true } and changes nothing.
+     */
+    async notice(key, subscriptionId, outcome, errorCode, apply) {
+      return transaction(async db => {
+        const sub = await one(db, `SELECT * FROM ${S}.subscriptions WHERE id=$1 AND provider='robotpayment' FOR UPDATE`, [subscriptionId]);
+        if (!sub) throw Error('SUBSCRIPTION_NOT_FOUND');
+        const inserted = await db.query(`INSERT INTO ${S}.card_notices(notice_key,subscription_id,outcome,error_code) VALUES ($1,$2,$3,$4)
+          ON CONFLICT DO NOTHING RETURNING notice_key`, [key, subscriptionId, outcome, errorCode || null]);
+        if (!inserted.rows.length) {
+          const old = await one(db, `SELECT * FROM ${S}.card_notices WHERE notice_key=$1`, [key]);
+          if (old.subscription_id !== subscriptionId || old.outcome !== outcome) throw Error('EVENT_CONFLICT');
+          return { duplicate: true, subscription: sub };
+        }
+        return { duplicate: false, subscription: await apply(db, sub) };
+      });
+    },
+    /** Inside notice(): record a paid charge and the access it buys (immutable rows keyed by ROBOT PAYMENT's gid). */
+    async pay(db, sub, { gid, paidAt, periodStart, periodEnd, eventKey }) {
+      const transactionId = `RP${gid}`;
+      await db.query(`INSERT INTO ${S}.payments(transaction_id,subscription_id,currency,minor,paid_at) VALUES ($1,$2,'JPY',$3,$4)`,
+        [transactionId, sub.id, sub.minor, new Date(paidAt)]);
+      await db.query(`INSERT INTO ${S}.events(event_id,event_type,subscription_id,transaction_id) VALUES ($1,'ROBOT_PAYMENT.CHARGE',$2,$3)`,
+        [eventKey, sub.id, transactionId]);
+      await db.query(`INSERT INTO ${S}.periods(transaction_id,period_start,period_end) VALUES ($1,$2,$3)`,
+        [transactionId, new Date(periodStart), new Date(periodEnd)]);
+    },
+    async update(db, id, fields) {
+      const allowed = ['state', 'rp_acid', 'rp_first_gid', 'rp_anchor_at', 'next_billing_at', 'cancel_requested_at', 'card_notice'];
+      const keys = Object.keys(fields);
+      if (!keys.length || keys.some(k => !allowed.includes(k))) throw Error('INVALID_UPDATE');
+      const sets = keys.map((k, i) => `${k}=$${i + 2}`).join(',');
+      return one(db, `UPDATE ${S}.subscriptions SET ${sets},updated_at=now() WHERE id=$1 RETURNING *`, [id, ...keys.map(k => fields[k])]);
+    },
+    async hasOtherOpen(db, userId, id) {
+      return Boolean(await one(db, `SELECT 1 FROM ${S}.subscriptions WHERE user_id=$1 AND id<>$2 AND state NOT IN ('cancelled','expired')`, [userId, id]));
+    },
+    async requestCancel(userId, id) {
+      return one(pool, `UPDATE ${S}.subscriptions SET cancel_requested_at=COALESCE(cancel_requested_at,now()),updated_at=now()
+        WHERE user_id=$1 AND id=$2 AND provider='robotpayment' RETURNING *`, [userId, id]);
+    },
+    async stopped(userId, id) {
+      return one(pool, `UPDATE ${S}.subscriptions SET state='cancelled',cancel_requested_at=COALESCE(cancel_requested_at,now()),updated_at=now()
+        WHERE user_id=$1 AND id=$2 AND provider='robotpayment' RETURNING *`, [userId, id]);
+    },
+  };
+}

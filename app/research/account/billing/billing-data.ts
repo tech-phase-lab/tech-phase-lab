@@ -63,6 +63,7 @@ export function historyDate(iso: string, ja: boolean, now = Date.now()) {
 const BRANDS: Record<string, string> = { VISA: "VISA", MASTERCARD: "Mastercard", AMEX: "American Express", JCB: "JCB", DISCOVER: "Discover", DINERS: "Diners Club" };
 /** 「PayPal（VISA ••••4242）」 only when PayPal returned the card; otherwise just 「PayPal」. */
 export function methodLabel(method: Contract["paymentMethod"], ja: boolean) {
+  if (method?.provider === "card") return ja ? "カード" : "Card";
   if (!method?.last4) return "PayPal";
   const card = `${method.brand ? `${BRANDS[method.brand] ?? method.brand} ` : ""}••••${method.last4}`;
   return ja ? `PayPal（${card}）` : `PayPal (${card})`;

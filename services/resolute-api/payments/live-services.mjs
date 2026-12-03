@@ -8,6 +8,7 @@ import { paymentStore } from './store.mjs';
 import { paymentEngine } from './engine.mjs';
 import { createLiveEntitlementReader } from './live-entitlements.mjs';
 import { renewalStore } from './renewal-store.mjs';
+import { robotPaymentConfig } from './robot-payment.mjs';
 
 export function livePaymentConfiguration(env) {
   const paypal=livePaypalConfig(env);
@@ -30,5 +31,7 @@ export function createLivePaymentServices(env) {
   return {store, access:createLiveEntitlementReader(pool), close:()=>pool.end(),
     engine:paymentEngine({store,paypal,recovery,environment:'live',merchantId:config.paypal.merchantId,
       getUser:id=>clerk.users.getUser(id), allowGuest:()=>env.RESOLUTE_GUEST_CHECKOUT_ENABLED === 'true', canCharge:()=>env.RESOLUTE_LIVE_SALES_ENABLED === 'true',
-      renewals, autoRenewal:()=>env.RESOLUTE_AUTO_RENEWAL_ENABLED === 'true'})};
+      renewals, autoRenewal:()=>env.RESOLUTE_AUTO_RENEWAL_ENABLED === 'true',
+      // ROBOT PAYMENT card orders: off unless ROBOT_PAYMENT_ENABLED=true and ROBOT_PAYMENT_STORE_ID are set on this service.
+      card:robotPaymentConfig(env)})};
 }

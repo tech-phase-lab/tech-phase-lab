@@ -4,7 +4,7 @@ import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
-import { billingRequest, billingReturn, billingSummary, verifyBillingReturn } from "@/lib/membership/billing-client";
+import { billingRequest, billingReturn, billingSummary, clearPendingCardCheckout, pendingCardCheckout, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
 import { getJson, readContract, type Contract } from "../account-data";
 import { LIST_PRICE, billingState, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
@@ -44,6 +44,37 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     () => { if (!signal?.aborted) setView({ state: "error" }); }), [fetchContract]);
   const reload = useCallback(() => { setView({ state: "loading" }); void load(); }, [load]);
 
+  // Back from ROBOT PAYMENT's card form (this page is the return link): wait for the kickback, read only. Never grants anything.
+  useEffect(() => {
+    if (preview || mode !== "live") return;
+    const pending = pendingCardCheckout();
+    if (!pending) return;
+    const controller = new AbortController(), signal = controller.signal;
+    (async () => {
+      setNotice("checking-payment");
+      for (let i = 0; i < 30 && !signal.aborted; i++) {
+        let outcome = "pending";
+        try {
+          if (pending.kind === "pro") outcome = (await billingRequest("card-status", { id: pending.id }, signal, "live")).outcome;
+          else {
+            const r = await fetch(`/api/resolute/live-payments/orders/${pending.id}`, { cache: "no-store", credentials: "same-origin", redirect: "error", signal });
+            const o = r.ok ? await r.json() : null;
+            outcome = o?.state === "paid" ? "paid" : o?.state === "declined" ? "declined" : "pending";
+          }
+        } catch { if (signal.aborted) return; }
+        if (outcome !== "pending") {
+          clearPendingCardCheckout();
+          setNotice(outcome === "paid" ? (pending.kind === "pro" ? "verified" : "resolute-paid") : "card-failed");
+          if (outcome === "paid") { try { await refreshIdentity(); } catch { /* shown on next load */ } await load(signal); }
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+      if (!signal.aborted) setNotice("pending");
+    })();
+    return () => controller.abort();
+  }, [load, mode, preview, refreshIdentity]);
+
   useEffect(() => {
     if (preview) return; // the display check never calls the billing service
     const controller = new AbortController(), signal = controller.signal;
@@ -71,7 +102,11 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     return () => controller.abort();
   }, [refreshIdentity, load, mode, preview]);
 
+  // The same line as CARD_FAILED in billing-client (owner pack 2026-12-03); PayPal stays selectable on the account page.
+  const cardFailed = t("このカードは使えませんでした。PayPalでもお支払いできます。", "This card could not be used. You can also pay with PayPal.");
   const notices: Record<string, string> = {
+    "card-failed": cardFailed,
+    "resolute-paid": t("RESOLUTEのお支払いを確認しました。", "Your RESOLUTE payment is confirmed."),
     "returned-cancelled": t("PayPalでのお手続きを中断しました。お支払いは行われていません。", "You left PayPal before finishing. Nothing was charged."),
     "checking-payment": t("お支払いを確認しています。", "Checking your payment."),
     verified: t("お支払いを確認しました。", "Your payment is confirmed."),
@@ -93,10 +128,20 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
           <time dateTime={p.paidAt}>{historyDate(p.paidAt, ja)}</time><b>{paymentPlan(p, ja)}</b>
           <span className={p.status === "paid" ? styles.amount : styles.adverse}>{money(p.amount, p.currency)}{p.status !== "paid" && ` ${paymentStatus(p, ja)}`}</span></li>)}</ul>}
   </>;
+  const card = contract?.paymentMethod?.provider === "card" ? contract.card ?? null : null;
   const method = () => contract && <>
     <h2 className={styles.label}>{t("お支払い方法", "Payment method")}</h2>
-    <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
-      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")} ›</a></div>
+    {contract.paymentMethod?.provider === "card"
+      // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers.
+      ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">CARD</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
+          {card?.changeUrl && <a href={card.changeUrl} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>}</div>
+        {card?.changeUrl && card.paymentNumber && card.autoChargeNumber && <p className={styles.empty} data-card-numbers="">
+          {t("変更画面で次の2つの番号を入力してください。", "The change form asks for these two numbers.")}<br />
+          {t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b> ／ {t("自動課金番号", "Auto-charge number")}: <b>{card.autoChargeNumber}</b></p>}
+        {card?.notice === "retrying" && <p className={styles.problem} role="alert">{t("カードでのお支払いができませんでした。カード情報を変更してください。数日後にもう一度請求します。", "Your card payment did not go through. Please update your card; we will try again in a few days.")}</p>}
+        {card?.notice === "stopped-after-failure" && <p className={styles.problem} role="alert">{cardFailed}</p>}</>
+      : <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
+      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")} ›</a></div>}
   </>;
 
   let body: ReactNode;

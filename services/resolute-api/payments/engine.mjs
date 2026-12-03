@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isGuest } from './guest.mjs';
 import { paypalEnvironment } from './paypal-environments.mjs';
 import { approvalUrl } from './paypal.mjs';
+import { oneTimeFormFields, parseKickback } from './robot-payment.mjs';
 import { consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
 // The price was fixed when the order was created (see quote); fall back to now for rows without a creation time.
 const pricedAt = (order, now) => { const at=Date.parse(order.created_at); return Number.isFinite(at) && at <= now ? at : now; };
@@ -23,7 +24,8 @@ function logRenewalFallback(e) {
 // renewals/autoRenewal: RESOLUTE automatic renewal (renewal-store.mjs). autoRenewal() is the server flag
 // RESOLUTE_AUTO_RENEWAL_ENABLED; while it is off no order asks PayPal to save a payment method. Stopping a plan
 // that already exists stays possible whatever the flag says.
-export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false }) {
+export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null }) {
+  const isCard = order => order?.quote?.provider === 'robotpayment';
   const selected=paypalEnvironment(environment), sandbox=environment === 'sandbox';
   const requireSales=()=>{ if (!canCharge()) reject('PAYMENT_DISABLED',503); };
   async function buyer(userId) {
@@ -97,6 +99,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       const captureConsentAt=fresh ? consentTime(body.consentAt,now()) : null;
       let order=await owned(userId,body.orderId);
       if(order.state === 'paid') return { state:'already-paid',sandbox };
+      if(isCard(order)) reject('ORDER_NOT_CAPTURABLE'); // a card order is completed only by ROBOT PAYMENT's kickback
       if(typeof order.quote?.termsConsentAt !== 'string') reject('CONSENT_REQUIRED',400);
       const consentAt=captureConsentAt ?? consentTime(order.quote.termsConsentAt,now());
       const remote=await paypal.get(order.paypal_id);
@@ -135,12 +138,45 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         if(remote.status === 'COMPLETED') await settle(order,remote);
       }
       const current=await owned(userId,id);
+      if(isCard(current)) return { orderId:current.id,state:current.state,claimRequired:false,quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'card' };
       // Back from PayPal: approved tells the checkout screen to capture by itself (no second button).
       const remote=!sandbox && current.state === 'created' ? await paypal.get(current.paypal_id) : null;
       const approved=remote?.status === 'APPROVED';
       return { orderId:current.id,state:current.state,claimRequired:isGuest(current.user_id),quote:current.quote,expiresAt:current.expires_at,sandbox,...renewalFlag(current),
         ...(!sandbox ? {approvalUrl:current.state === 'created' && !approved ? approvalUrl(remote,current.paypal_id,environment) : null,
           ...(approved ? {approved:true} : {})} : {}) };
+    },
+    /** RESOLUTE by card (ROBOT PAYMENT link method, yen only; owner pack 2026-12-03). Members only. Returns the form to post. */
+    async cardCreate(userId,body) {
+      requireSales();
+      if(!card?.enabled || sandbox) reject('PAYMENT_DISABLED',503);
+      if(card.mode === 'token') reject('PAYMENT_DISABLED',503); // token method: interface only, not built yet
+      input(body,['kind','language','requestKey','consentAt']); if(!uuid(body.requestKey) || !['ja','en'].includes(body.language)) reject('INVALID_PAYMENT_INPUT',400);
+      if(isGuest(userId)) reject('AUTH_REQUIRED',401);
+      const consentAt=consentTime(body.consentAt,now()), m=await member(userId), time=now();
+      // Yen for every buyer (英語版の料金も円で請求): the Japanese price list; the form itself follows the page language.
+      let order=await store.create(userId,body.requestKey,rights=>({...quote(body.kind,'ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment',pageLanguage:body.language}),time);
+      if(!isCard(order) || order.quote.kind !== body.kind) reject('IDEMPOTENCY_CONFLICT');
+      if(order.state === 'creating') { requireSales(); order=await store.cardOpen(order); }
+      if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null };
+      return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,
+        form:oneTimeFormFields(card,{id:order.id,minor:order.quote.minor,language:body.language}) };
+    },
+    /** One ROBOT PAYMENT kickback for a RESOLUTE order (forwarded by the web gateway after its source check). */
+    async cardKickback(kind,query) {
+      if(!card?.enabled || sandbox) reject('PAYMENT_DISABLED',503);
+      let k; try { k=parseKickback(kind,new URLSearchParams(query)); } catch { reject('INVALID_KICKBACK',400); }
+      if(k.kind !== 'payment' || k.order.line !== 'R') reject('INVALID_KICKBACK',400);
+      const order=await store.get(k.order.id);
+      if(!order || !isCard(order)) reject('ORDER_NOT_FOUND',404);
+      if(k.rst === 2) { await store.cardDeclined(order); return { result:'processed' }; }
+      if(order.quote.currency !== 'JPY' || k.total !== order.quote.minor) { await store.flag(order,'CARD_AMOUNT_MISMATCH'); reject('PAYMENT_MISMATCH'); }
+      const captureId=`RP${k.gid}`;
+      if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'CARD_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } return { result:'duplicate' }; }
+      const current=await store.cardCapture(order,now());
+      if(current.state !== 'capturing') { await store.flag(order,'CARD_PAYMENT_AFTER_CLOSE'); return { result:'review-required' }; }
+      const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
+      return { result:state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required' };
     },
     async claim(userId,guest,body) {
       input(body,['orderId']);

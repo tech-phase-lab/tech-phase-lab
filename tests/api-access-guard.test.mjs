@@ -6,6 +6,8 @@ import { join, relative } from 'node:path';
 // Every API route is either on the explicit public list below (with the reason it may be public) or it must visibly check who is asking
 // (sign-in, membership, owner, or the monitor's token). A new route that does neither fails here, so a PRO feature cannot ship open by accident.
 const PUBLIC = {
+  'billing/robot-payment/kickback/[kind]': 'ROBOT PAYMENT kickback (server to server, no member session): accepted only from ROBOT PAYMENT\'s two source IPs, for an order code we issued and the amount we priced; off unless ROBOT_PAYMENT_ENABLED',
+  'billing/robot-payment/kickback/[kind]/[token]': 'the same kickback with the optional ROBOT_PAYMENT_KICKBACK_TOKEN path segment',
   'research/macro': 'public FRED rates, no member data',
   'research/economic-history': 'public FRED history of the economic indicators for the calendar bars (FREE; no member data)',
   'research/economic-results': 'public stored economic indicator results for the calendar (FREE under the Oct 25 policy; official figures, no member data)',
