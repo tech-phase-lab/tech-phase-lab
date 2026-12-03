@@ -496,7 +496,7 @@ test('card return: which product came back, how often to poll, and where a RESOL
   assert.equal(CARD_WAIT.ja, 'お支払いを確認しています（30秒ほどかかることがあります）');
   // The billing page hands a RESOLUTE return straight on and shows only the wait line for PRO (no PRO card while confirming).
   const billing = read('../app/research/account/billing/screen.tsx');
-  assert.match(billing, /pending\.kind === "resolute"\) \{ clearPendingCardCheckout\(\); window\.location\.replace\(resoluteCardReturnUrl\(ja \? "ja" : "en", pending\.id, "gid" in pending/);
+  assert.match(billing, /pending\.kind === "resolute"\) \{ clearPendingCardCheckout\(\); window\.location\.replace\(resoluteCardReturnUrl\(ja \? "ja" : "en", pending\.id, returned\?\.gid\)/);
   assert.match(billing, /if \(cardWait\) body = <div className=\{styles\.wait\}/);
   assert.doesNotMatch(billing, /RESOLUTEのお支払いを確認しました/);
 });

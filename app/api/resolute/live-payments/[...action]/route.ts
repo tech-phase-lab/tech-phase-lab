@@ -39,7 +39,7 @@ async function handle(request: Request, context: { params: Promise<{ action: str
         !(request.method === "GET" && ((!guest && (path === "audit" || path === "access" || path === "auto-renewal")) || /^orders\/[0-9a-f-]{36}$/i.test(route))))
       return Response.json({ error: "NOT_FOUND" }, { status: 404, headers });
     // Stopping automatic renewal must work even while sales are closed.
-    if (request.method === "POST" && !["claim", "recovery/claim", "auto-renewal", "card-confirm"].includes(path) && process.env.RESOLUTE_LIVE_SALES_ENABLED !== "true")
+    if (request.method === "POST" && path !== "card-confirm" && !["claim", "recovery/claim", "auto-renewal"].includes(path) && process.env.RESOLUTE_LIVE_SALES_ENABLED !== "true")
       return Response.json({ error: "PAYMENT_DISABLED" }, { status: 503, headers });
     const incoming = new URL(request.url);
     if (incoming.search || request.method === "POST" && request.headers.get("origin") !== incoming.origin)
