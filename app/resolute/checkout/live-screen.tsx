@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PayChoice, { type PayMethod } from "../pay-choice";
-import { CARD_FAILED, postCardForm } from "@/lib/membership/billing-client";
+import { CARD_FAILED, CARD_WAIT, cardPollDelay, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
 import LegalLink from "../../legal/legal-link";
@@ -18,6 +18,7 @@ const errors: Record<string,[string,string]> = {
  INITIAL_PURCHASE_REQUIRED:["更新するには、初回購入が必要です。","Purchase RESOLUTE before renewing your alerts."],
  PRICE_CHANGED:["価格または会員資格が変わりました。新しい注文で金額を確認してください。","Your price or membership has changed. Check the price with a new order."],
  ORDER_EXPIRED:["注文の有効期限が切れました。新しい注文を作成してください。","This order has expired. Please start a new order."],
+ CARD_PENDING:["お支払いはまだ確認できていません。しばらくしてから、もう一度開いてください。","Your payment is not confirmed yet. Open this page again in a little while."],
  PAYMENT_NOT_APPROVED:["PayPalでの承認が確認できません。","PayPal hasn’t confirmed your approval yet."],
  ORDER_NOT_FOUND:["このアカウントの注文を確認できません。","We couldn’t find this order for your account."],
 };
@@ -65,6 +66,31 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    .catch(e=>{if(active && version===generation.current)setError(e instanceof Error ? e.message : "PAYMENT_UNAVAILABLE");});
   return ()=>{active=false;};
  },[orderId,guest]);
+ // Back from ROBOT PAYMENT (handed on from the shared return page with &card=1): wait here, in RESOLUTE's own screen, until
+ // the notice has settled the order (paid / declined). Read only: the kickback is what completes a card order.
+ const [cardReturn,setCardReturn]=useState(false);
+ useEffect(()=>{
+  if(!orderId || guest)return;
+  const params=new URLSearchParams(window.location.search);
+  if(params.get("card")!=="1")return;
+  const t=setTimeout(()=>setCardReturn(true),0);
+  return ()=>clearTimeout(t);
+ },[orderId,guest]);
+ const cardWaiting=cardReturn && !error && (!order || (order.provider==="card" && ["created","capturing"].includes(order.state)));
+ useEffect(()=>{
+  if(!cardReturn || !orderId)return;
+  let active=true,timer:ReturnType<typeof setTimeout>|undefined;const started=Date.now();
+  const poll=async()=>{
+   try { const next=liveOrder(await liveCheckoutRequest(`orders/${orderId}`)); if(!active)return; setOrder(next);
+    if(next.provider!=="card" || !["created","capturing"].includes(next.state)) { setCardReturn(false); return; } }
+   catch { if(!active)return; }
+   const delay=cardPollDelay(Date.now()-started);
+   if(delay===null){ setCardReturn(false); setError("CARD_PENDING"); return; }
+   timer=setTimeout(()=>void poll(),delay);
+  };
+  timer=setTimeout(()=>void poll(),1000);
+  return ()=>{active=false;if(timer)clearTimeout(timer);};
+ },[cardReturn,orderId]);
  function switchLanguage(next:"ja"|"en") {
   if(lock.current)return;
   setLanguage(next);
@@ -154,6 +180,12 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    {busy && <p role="status">{en?"Checking…":"確認しています…"}</p>}
    {error && <p role="alert" className={styles.reason}>{errors[error]?.[en?1:0] ?? (en?"We couldn’t confirm the result. Please try again.":"結果を確認できませんでした。もう一度お試しください。")}</p>}
    <p className={styles.orderNo}>{en?"Order ID":"注文番号"}: {order.orderId}</p>
+  </section>
+ </main>;
+ if(cardWaiting) return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}
+  <section className={styles.done} role="status" aria-live="polite" data-card-wait="">
+   <span className={styles.spinner} aria-hidden="true"/>
+   <p className={styles.lead}>{CARD_WAIT[en?"en":"ja"]}</p>
   </section>
  </main>;
  const consentRow=<ConsentCheck en={en} consent={consent} gold={cardAvailable} />;
