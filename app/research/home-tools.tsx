@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemberDisplay, useMemberSettled } from "./member-display-provider";
+import { useSyncExternalStore, type MouseEvent } from "react";
+import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
 import Link from "next/link";
 import type { Language, ResearchEvent } from "@/lib/research/data";
 import { dateLabel } from "@/lib/research/presentation";
@@ -15,13 +16,30 @@ export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; on
   // Once it answers, anyone who is not PRO gets the cover, the lock and the PRO wording as before.
   const settled = useMemberSettled();
   const covered = locked && settled;
+  // PRO tiles (owner pack home-tiles-1203): members and the owner's accounts (AGENTS.md, operator access); until the check
+  // answers, the remembered member hint decides, as in the sidebar, so the grid does not change shape after it appears.
+  const ownerAccount = useOwnerAccount();
+  const hint = useSyncExternalStore(() => () => {}, () => document.documentElement.dataset.memberHint ?? "", () => "");
+  const proTiles = ownerAccount || plan === "pro" || (!settled && plan === null && hint !== "");
+  // Every PRO name sits on two lines at the owner's break points; English stays on one line where it fits.
+  const name = (first: string, second: string, en: string) => lang === "ja" ? <><span>{first}</span><span>{second}</span></> : en;
+  const openWatch = (event: MouseEvent<HTMLAnchorElement>) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onWatch(); };
   return <>
-    <nav className={styles.grid} aria-label={t("よく使う機能", "Quick tools")}>
+    {proTiles ? <nav className={`${styles.grid} ${styles.proGrid}`} aria-label={t("よく使う機能", "Quick tools")}>
+      {/* PRO (owner pack home-tiles-1203): six identical tiles, icon and name only. The left column matches FREE's 決算・経済指標 and 資本マップ. */}
+      <Link href="/research/calendar"><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算・", "経済指標", "Calendar")}</strong></Link>
+      <Link href="/research#monitored-companies" onClick={openWatch}><span className={styles.icon} aria-hidden="true">🔭</span><strong>{name("監視", "22銘柄", "22 Tracked")}</strong></Link>
+      <Link href="/research/themes"><span className={styles.icon} aria-hidden="true">📊</span><strong>{name("テーマ", "ランキング", "Theme Ranking")}</strong></Link>
+      <Link href="/research/capital-map"><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{name("資本", "マップ", "Capital Map")}</strong></Link>
+      <Link href="/research/whales"><span className={styles.icon} aria-hidden="true">🐋</span><strong>{name("クジラの", "足あと", "Whale Tracks")}</strong></Link>
+      <Link href="/research/treasure-hunt"><span className={styles.icon} aria-hidden="true">🧭</span><strong>{name("トレジャー", "ハント", "Treasure Hunt")}</strong></Link>
+    </nav> : <nav className={styles.grid} aria-label={t("よく使う機能", "Quick tools")}>
+      {/* FREE (owner pack home-tiles-1203): only tools FREE can use; no PRO-only tile appears here. */}
       <Link href="/research/calendar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📅</span><strong>{t("決算・経済指標", "Market calendar")}</strong></span><small>{t("今週の予定を確認", "This week")}</small></Link>
-      <Link href="/research/themes"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📊</span><strong className={styles.longTitle}>{t("テーマランキング", "Theme Ranking")}</strong></span><small>{t("強いジャンルを見極める", "See which themes lead")}</small></Link>
+      <Link href="/research/radar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📡</span><strong>{t("財務レーダー", "Financial Radar")}</strong></span><small>{t("企業の体力をチェック", "Financial health")}</small></Link>
       <Link href="/research/capital-map"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{t("資本マップ", "Capital Map")}</strong></span><small>{t("運用会社・ETFの投資先", "Funds and ETFs")}</small></Link>
-      <Link href="/research#monitored-companies" onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onWatch(); }}><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">🔭</span><strong>{t("監視22銘柄", "22 Tracked Stocks")}</strong></span><small>{t("厳選株をリアルタイムで", "Live, curated")}</small></Link>
-    </nav>
+      <Link href="/research/share-board"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📤</span><strong>{t("シェアボード", "Share Board")}</strong></span><small>{t("SNSに貼れる株価ボード", "Price boards to share")}</small></Link>
+    </nav>}
     <nav id="rizels-desk" className={`${styles.reading} ${covered ? styles.readingLocked : ""}`} aria-label={t("リゼルのリサーチ", "RIZEL’s research")}>
       <div className={styles.deskHeading}><span>RIZEL’S DESK</span><span className={styles.deskEdition}>TECH PHASE PRO</span></div>
       <Link href="/research/notes" className={styles.deskLead}><div><strong>{t("リゼルのひとりごと", "RIZEL’s Notes")}</strong><p>{t("数字の先にある、相場の着眼点。", "A perspective beyond the numbers.")}</p></div><span aria-hidden="true">→</span></Link>
