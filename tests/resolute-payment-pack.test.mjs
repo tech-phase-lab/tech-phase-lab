@@ -161,6 +161,8 @@ test('LP button: creates the order on the server and goes straight to PayPal (me
       globalThis.fetch = async (url, options) => {
         // Owner, Nov 30: the button first asks whether this visitor already owns RESOLUTE (401 signed out; one read per page).
         if (String(url) === '/api/resolute/entitlements') { reads.push(url); return signedIn ? Response.json({ canUseTools: owned, canReceiveNotifications: owned }) : Response.json({ error: 'AUTH_REQUIRED' }, { status: 401 }); }
+        // Card checkout (ROBOT PAYMENT) is not offered to these visitors: the one-press PayPal flow stays as it is.
+        if (String(url) === '/api/research/billing/live/card-available') return Response.json({ card: false });
         const path = String(url).replace('/api/resolute/live-payments/', ''); calls.push(path);
         if (refused) return Response.json({ error: 'ALREADY_PURCHASED' }, { status: 409 });
         if (closed) return Response.json({ error: 'PAYMENT_DISABLED' }, { status: 503 });

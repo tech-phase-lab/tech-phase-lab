@@ -4,6 +4,7 @@ import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder } from "@/
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { OWNED_COPY } from "@/lib/resolute/purchase-state";
 import { usePurchaseState } from "../checkout/owned";
+import { postCardForm } from "@/lib/membership/billing-client";
 
 const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAlign: "left" } as const;
 
@@ -29,6 +30,17 @@ export default function BuyButton({ language, shownValue, className, children, n
  // Signed out, or before the answer: the button as before (the server refuses a second order in any case).
  const purchase = usePurchaseState(true);
  const [refused, setRefused] = useState(false);
+ // Card (ROBOT PAYMENT, owner pack 2026-12-03): only for a signed-in member who does not own RESOLUTE and whom the server
+ // allows (testers / owner accounts now, everyone at launch). Everyone else keeps the one-press PayPal button exactly as before.
+ const [card, setCard] = useState(false);
+ const signedInBuyer = purchase?.state === "available";
+ useEffect(() => {
+  if (!signedInBuyer) return;
+  let active = true;
+  fetch("/api/research/billing/live/card-available", { cache: "no-store", credentials: "same-origin", redirect: "error" })
+   .then(r => r.ok ? r.json() : null).then(v => { if (active) setCard(v?.card === true); }).catch(() => {});
+  return () => { active = false; };
+ }, [signedInBuyer]);
  const lock = useRef(false), requestKey = useRef<string | null>(null);
  // Coming back from PayPal with the browser's back button restores this page from memory: make the button usable again.
  useEffect(() => {
@@ -65,6 +77,22 @@ export default function BuyButton({ language, shownValue, className, children, n
    navigate(checkoutUrl(language));
   }
  }
+ // The same tick, then ROBOT PAYMENT's card form (yen). The server prices the order; the form is posted, not navigated to.
+ async function buyByCard() {
+  if (lock.current) return;
+  const consentAt = consent.require();
+  if (!consentAt) return;
+  lock.current = true; setBusy(true);
+  try {
+   const data = await liveCheckoutRequest("card-orders", { kind: "initial", language, requestKey: crypto.randomUUID(), consentAt });
+   if (!data.form || typeof data.orderId !== "string") throw Error("PAYMENT_UNAVAILABLE");
+   postCardForm(data.form, { kind: "resolute", id: data.orderId });
+  } catch (e) {
+   const code = e instanceof Error ? e.message : "";
+   if (code === "ALREADY_PURCHASED") { lock.current = false; setBusy(false); setRefused(true); return; }
+   navigate(checkoutUrl(language));
+  }
+ }
  if (refused || purchase?.state === "owned") {
   const copy = OWNED_COPY[language];
   return <div data-owned="">
@@ -75,7 +103,9 @@ export default function BuyButton({ language, shownValue, className, children, n
  return <>
   <ConsentCheck en={en} consent={consent} />
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="paypal"
-   onClick={event => { event.preventDefault(); void buy(); }}>{children}</a>
+   onClick={event => { event.preventDefault(); void buy(); }}>{card ? (en ? "Pay with PayPal" : "PayPalで支払う") : children}</a>
+  {card && <button type="button" className={className} style={{ marginTop: 10, width: "100%", border: 0, cursor: "pointer" }} aria-busy={busy || undefined} data-buy="card"
+   onClick={() => void buyByCard()}>{en ? "Pay by card (JPY)" : "カードで支払う"}</button>}
   <ConsentError en={en} consent={consent} />
   {note}
  </>;
