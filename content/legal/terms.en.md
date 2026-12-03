@@ -29,7 +29,7 @@ This is an English translation of the Japanese Terms of Service. If the English 
 
 ## Article 5 (PRO Plan Fees and Payment)
 
-1. PRO plan fees are paid by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. Cards issued in the EU are not accepted. With PayPal, you can also pay from a bank account. Monthly plans are charged automatically every month, and yearly plans every year.
+1. PRO plan fees are paid by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account. Monthly plans are charged automatically every month, and yearly plans every year.
 2. The billing date is based on the date you applied.
 3. If a payment fails, the Operator may suspend PRO features.
 4. When you pay by credit card, ROBOT PAYMENT Inc. manages your card details. When you pay with PayPal, PayPal manages them. The Operator never receives your card number.
@@ -111,7 +111,7 @@ The Japanese version of these Terms is the original, and if the English version 
 
 1. The Product costs JPY 9,800 (tax included) from March 1, 2027. Until the end of February 2027, it is sold at the launch price of JPY 7,980 (tax included).
 2. A purchase is completed when payment is completed.
-3. You can pay by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. Cards issued in the EU are not accepted. With PayPal, you can also pay from a bank account.
+3. You can pay by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.
 4. You can start using the Product within 2 days after payment is completed.
 5. The English version is sold in U.S. dollars, at the prices shown on the English pages.
 
