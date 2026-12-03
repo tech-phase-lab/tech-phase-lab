@@ -27,7 +27,7 @@ export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; on
   return <>
     {proTiles ? <nav className={`${styles.grid} ${styles.proGrid}`} aria-label={t("よく使う機能", "Quick tools")}>
       {/* PRO (owner pack home-tiles-1203): six identical tiles, icon and name only. The left column matches FREE's 決算・経済指標 and 資本マップ. */}
-      <Link href="/research/calendar"><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算・", "経済指標", "Calendar")}</strong></Link>
+      <Link href="/research/calendar"><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算", "経済指標", "Calendar")}</strong></Link>
       <Link href="/research#monitored-companies" onClick={openWatch}><span className={styles.icon} aria-hidden="true">🔭</span><strong>{name("監視", "22銘柄", "22 Tracked")}</strong></Link>
       <Link href="/research/themes"><span className={styles.icon} aria-hidden="true">📊</span><strong>{name("テーマ", "ランキング", "Theme Ranking")}</strong></Link>
       <Link href="/research/capital-map"><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{name("資本", "マップ", "Capital Map")}</strong></Link>
