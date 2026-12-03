@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { orderCode, PRO_CARD_OFFERS } from './robot-payment.mjs';
 // Ledger writes for ROBOT PAYMENT card subscriptions (db/tech-phase/014_robot_payment.sql). Same tables as PayPal:
-// subscriptions (provider='robotpayment'), payments, periods; card_notices records each kickback once.
+// subscriptions (provider='robotpayment'), payments, periods; the existing events table records each kickback once
+// (event_id rp:<kind>:<gid>:<rst>, event_type ROBOT_PAYMENT.<OUTCOME>), so member erasure needs no change.
 // Only used while ROBOT_PAYMENT_ENABLED=true, so a database without 014 is never queried for these columns.
 export function cardStore(pool, mode = 'sandbox') {
   if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
@@ -48,27 +49,26 @@ export function cardStore(pool, mode = 'sandbox') {
      * Apply one kickback exactly once. apply(db, sub) runs inside the same transaction, after the notice row is written
      * and with the subscription row locked. A repeated kickback (same key) returns { duplicate: true } and changes nothing.
      */
-    async notice(key, subscriptionId, outcome, errorCode, apply) {
+    async notice(key, subscriptionId, outcome, apply) {
       return transaction(async db => {
         const sub = await one(db, `SELECT * FROM ${S}.subscriptions WHERE id=$1 AND provider='robotpayment' FOR UPDATE`, [subscriptionId]);
         if (!sub) throw Error('SUBSCRIPTION_NOT_FOUND');
-        const inserted = await db.query(`INSERT INTO ${S}.card_notices(notice_key,subscription_id,outcome,error_code) VALUES ($1,$2,$3,$4)
-          ON CONFLICT DO NOTHING RETURNING notice_key`, [key, subscriptionId, outcome, errorCode || null]);
+        const type = `ROBOT_PAYMENT.${outcome.toUpperCase().replaceAll('-', '_')}`, transactionId = `RP${key.split(':')[2]}`;
+        const inserted = await db.query(`INSERT INTO ${S}.events(event_id,event_type,subscription_id,transaction_id) VALUES ($1,$2,$3,$4)
+          ON CONFLICT DO NOTHING RETURNING event_id`, [key, type, subscriptionId, transactionId]);
         if (!inserted.rows.length) {
-          const old = await one(db, `SELECT * FROM ${S}.card_notices WHERE notice_key=$1`, [key]);
-          if (old.subscription_id !== subscriptionId || old.outcome !== outcome) throw Error('EVENT_CONFLICT');
+          const old = await one(db, `SELECT * FROM ${S}.events WHERE event_id=$1`, [key]);
+          if (old.subscription_id !== subscriptionId || old.event_type !== type) throw Error('EVENT_CONFLICT');
           return { duplicate: true, subscription: sub };
         }
         return { duplicate: false, subscription: await apply(db, sub) };
       });
     },
     /** Inside notice(): record a paid charge and the access it buys (immutable rows keyed by ROBOT PAYMENT's gid). */
-    async pay(db, sub, { gid, paidAt, periodStart, periodEnd, eventKey }) {
+    async pay(db, sub, { gid, paidAt, periodStart, periodEnd }) {
       const transactionId = `RP${gid}`;
       await db.query(`INSERT INTO ${S}.payments(transaction_id,subscription_id,currency,minor,paid_at) VALUES ($1,$2,'JPY',$3,$4)`,
         [transactionId, sub.id, sub.minor, new Date(paidAt)]);
-      await db.query(`INSERT INTO ${S}.events(event_id,event_type,subscription_id,transaction_id) VALUES ($1,'ROBOT_PAYMENT.CHARGE',$2,$3)`,
-        [eventKey, sub.id, transactionId]);
       await db.query(`INSERT INTO ${S}.periods(transaction_id,period_start,period_end) VALUES ($1,$2,$3)`,
         [transactionId, new Date(periodStart), new Date(periodEnd)]);
     },
