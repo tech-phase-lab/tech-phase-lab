@@ -41,7 +41,7 @@ test("the English landing copy is the owner's wording, unchanged", () => {
     "No. You can purchase RESOLUTE without a Tech Phase PRO subscription. Every feature is included for the first year, with yearly renewal for the four features listed above.",
     "Can I buy without an account?", "Yes. You don’t need an account to purchase. After payment, we’ll email you a link to create an account or sign in and activate your access.",
     "Can I get a refund?", "As a digital product, RESOLUTE can't be refunded after purchase. Please review the details before you buy. We do refund double charges, or if a fault on our side stops it from working.",
-    "How can I pay?", "PayPal (credit card or bank account).",
+    "How can I pay?", "Credit card (Visa, Mastercard, JCB, American Express or Diners Club, charged in Japanese yen) or PayPal (credit card or bank account). Cards issued in the EU (European Union) are not accepted.",
     "Legal Notice", "Terms of Service", "Privacy Policy", "<Disclaimer en />",
     "THE PERSONAL EDITION", "Rules that hold when markets shake", "Built from your answers, a book to return to", "A promise to myself", "MY RULES",
     "My investing approach", "When the news makes you want to act", "Don’t put your livelihood at the mercy of the market", "The page to open on a down day", "When in doubt, come back to this book",
