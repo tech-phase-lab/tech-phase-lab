@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, DeleteAccountSheet, NameSheet, UpgradeSheet, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, DeleteAccountSheet, NameSheet, UpgradeSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard from "../pro-offer-card";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
@@ -94,6 +94,16 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const [renewalBusy, setRenewalBusy] = useState(false);
   const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
+  // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts).
+  const [cardAvailable, setCardAvailable] = useState(false);
+  useEffect(() => {
+    if (mode !== "live") return;
+    const controller = new AbortController();
+    getJson("/api/research/billing/live/card-available", controller.signal)
+      .then(value => { if (!controller.signal.aborted) setCardAvailable(value?.card === true); })
+      .catch(() => { /* PayPal only */ });
+    return () => controller.abort();
+  }, [mode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -203,6 +213,15 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
     catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
   }
 
+  // Card: the server opens the checkout and builds ROBOT PAYMENT's form (amount, order code); the browser posts it there.
+  async function subscribeByCard(period: "month" | "year", consentAt: string) {
+    if (mode !== "live" || checkout.busy) return;
+    setCheckout({ busy: true, error: "" });
+    try {
+      await startCardCheckout(period, consentAt, ja ? "ja" : "en", profile.state === "ok" ? profile.value.email : null);
+    } catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
+  }
+
   const row = (icon: ReactNode, label: ReactNode, opts: { href?: string; onClick?: () => void; value?: ReactNode; sub?: string; pro?: boolean; chevron?: boolean; className?: string; disabled?: boolean } = {}) => {
     const body = <><span className={styles.ri}>{icon}</span><span className={`${styles.rt} ${opts.className ?? ""}`}>{label}{opts.sub && <small>{opts.sub}</small>}</span>{opts.pro && <span className={styles.proTag}>PRO</span>}{opts.value}{opts.chevron !== false && chev}</>;
     return opts.href ? <Link className={styles.row} href={opts.href} prefetch={false}>{body}</Link>
@@ -223,6 +242,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const planCard = effective === "free"
     ? <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")}
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
+        onCardSubscribe={!preview && cardAvailable ? (period, consentAt) => void subscribeByCard(period, consentAt) : undefined}
         notice={<>
           {freeUnverified && <div className={styles.ctaNote} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")} <button type="button" className={styles.link} style={{ display: "inline", width: "auto", margin: 0, padding: "0 0 0 6px", color: "#e7c982" }} onClick={recheck}>{t("再確認", "Check again")}</button></div>}
           {!freeUnverified && !mode && !preview && <div className={styles.ctaNote}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</div>}
@@ -245,7 +265,7 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
             <div className={styles.price}><span className={styles.priceN}>{preview ? "¥29,800" : price ?? "—"}</span><span className={styles.priceU}>/ {(preview || period === "year") ? t("年", "year") : t("月", "month")}</span></div>
             <div className={styles.pair} data-pair="">
               <div><span>{t("次の請求日", "Next billing")}</span><b>{preview ? t("（表示例）", "(sample)") : c?.nextBillingAt ? dayLabel(c.nextBillingAt, ja) : "—"}</b></div>
-              <div><span>{t("お支払い", "Payment")}</span><b>PayPal</b></div>
+              <div><span>{t("お支払い", "Payment")}</span><b>{c?.paymentMethod?.provider === "card" ? t("カード", "Card") : "PayPal"}</b></div>
             </div>
             {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("お支払いと履歴", "Billing & history")}</Link>}
           </>}

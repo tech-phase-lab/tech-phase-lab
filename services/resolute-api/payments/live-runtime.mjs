@@ -1,5 +1,5 @@
 import { authenticateGuest } from './guest.mjs';
-import { authenticate } from '../auth.mjs';
+import { authenticate, serviceTokenMatches } from '../auth.mjs';
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../../../lib/membership/entitlements.ts';
 import { createLivePaymentServices } from './live-services.mjs';
 import { paymentHttp } from './http.mjs';
@@ -23,6 +23,7 @@ export function livePaymentRuntime(env, authConfig, createServices = createLiveP
           authenticate:headers => authenticate(headers, authConfig),
           authenticateGuest:headers => authenticateGuest(headers,authConfig),
           guestEnabled:()=>env.RESOLUTE_GUEST_CHECKOUT_ENABLED === 'true',
+          authenticateService:headers => [authConfig?.serviceToken, authConfig?.production?.serviceToken].some(token => token && serviceTokenMatches(headers.get('x-resolute-service-token'), token)),
           allowedUsers:null, auditUsers:LIVE_AUDIT_USERS });
       }
       return await handler(request);

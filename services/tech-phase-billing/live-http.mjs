@@ -1,6 +1,7 @@
 import {readBody} from './http.mjs';
 import {liveConfig,liveReturnUrl} from './paypal.mjs';
 import {liveDatabaseConfig} from './database-config.mjs';
+import {robotPaymentConfig} from './robot-payment.mjs';
 export const liveMember=id=>typeof id==='string'&&/^user_[A-Za-z0-9]{1,120}$/.test(id);
 export const liveEnabled=env=>env.VERCEL_ENV==='production'&&env.TECH_PHASE_PAYPAL_ENV==='live'&&env.TECH_PHASE_BILLING_LIVE_ENABLED==='true';
 export const liveSalesEnabled=env=>liveEnabled(env)&&env.TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED==='true'&&env.TECH_PHASE_BILLING_LIVE_SALES_ENABLED==='true';
@@ -23,7 +24,7 @@ export function liveHandler({env,identity,services}){
     if(request.method!=='POST')return response({error:'method'},405);
     return response(await(await services()).webhook(request.headers,await readBody(request,131072)));
    }
-   if(!['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile'].includes(action))return response({error:'not-found'},404);
+   if(!['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile','card-create','card-status'].includes(action))return response({error:'not-found'},404);
    if(request.method!==(['readiness','account','deletion-check','status','entitlement'].includes(action)?'GET':'POST'))return response({error:'method'},405);
    if(request.method==='POST'&&request.headers.get('origin')!==liveOrigin(env))return response({error:'origin'},403);
    const userId=await identity();if(!liveMember(userId))return response({error:'sign-in'},401);
@@ -33,6 +34,7 @@ export function liveHandler({env,identity,services}){
    if(action==='account')return response(await(await services()).accountContract(userId));
    if(action==='status')return response(await(await services()).store.summary(userId));
    if(action==='entitlement')return response(await(await services()).store.entitlement(userId));
+   if(action==='card-create'||action==='card-status')return response(await cardAction(action,userId,await readBody(request,2048),await services(),env));
    if(action==='create'){checkoutUser=userId;checkoutServices=await services();await checkoutServices.abuse?.attempt(userId);}
    const body=await readBody(request,2048),keys=action==='create'?['currency','acceptedTerms','consentAt']:['id'];
    // "period" (month|year) is optional; the server picks the PayPal plan from currency and period. No plan id is accepted.
@@ -40,7 +42,9 @@ export function liveHandler({env,identity,services}){
    if(Object.keys(body).length!==keys.length+extra||keys.some(key=>!Object.hasOwn(body,key))||(extra&&!['month','year'].includes(body.period))||
     (action==='create'?!['JPY','USD'].includes(body.currency)||body.acceptedTerms!=='pro-live-v1':!uuid.test(body.id??'')))return response({error:'input'},400);
    const svc=await services();
-   if(action==='create')return response(await svc.checkout.start(userId,body.currency,body.acceptedTerms,body.period??'month',body.consentAt));
+   if(action==='create'){await svc.card?.releaseUnpaid(userId);return response(await svc.checkout.start(userId,body.currency,body.acceptedTerms,body.period??'month',body.consentAt));}
+   // A card (ROBOT PAYMENT) contract has no PayPal id: its cancel stops automatic billing there; paid access stays.
+   if(action==='cancel'&&svc.card&&await svc.card.owns(userId,body.id))return response(await svc.card.service.cancel(userId,body.id));
    if(action==='cancel')return response(await svc.checkout.cancel(userId,body.id));
    return response(await svc.reconciliation.reconcile(userId,body.id));
   }catch(error){
@@ -51,8 +55,25 @@ export function liveHandler({env,identity,services}){
    if(code==='INVALID_SIGNATURE')return response({error:'signature'},401);
    if(['INVALID_INPUT','INVALID_EVENT'].includes(code))return response({error:'input'},400);
    if(code==='SUBSCRIPTION_NOT_FOUND')return response({error:'not-found'},404);
+   if(['CARD_DISABLED','TOKEN_METHOD_NOT_BUILT'].includes(code))return response({error:'card-disabled'},503);
+   if(code==='CONSENT_REQUIRED')return response({error:'input'},400);
    if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
    return response({error:'billing-unavailable'},503);
   }
  };
+}
+/** Card checkout (ROBOT PAYMENT). Who may see it is decided by the web layer (testers / everyone / owner accounts);
+ * the service only requires the flag and the same sales switch as PayPal. Amounts come from the server, never the body. */
+async function cardAction(action,userId,body,svc,env){
+ if(!svc.card||!robotPaymentConfig(env).enabled)throw Error('CARD_DISABLED');
+ if(action==='card-status'){
+  if(Object.keys(body).length!==1||!uuid.test(body.id??''))throw Error('INVALID_INPUT');
+  return svc.card.service.status(userId,body.id);
+ }
+ if(!liveSalesEnabled(env))throw Error('CARD_DISABLED');
+ const keys=['period','acceptedTerms','consentAt'],optional=['email','language'];
+ if(keys.some(k=>!Object.hasOwn(body,k))||Object.keys(body).some(k=>!keys.includes(k)&&!optional.includes(k))||
+  !['month','year'].includes(body.period)||body.acceptedTerms!=='pro-live-v1'||(body.language!==undefined&&!['ja','en'].includes(body.language))||
+  (body.email!==undefined&&(typeof body.email!=='string'||body.email.length>254)))throw Error('INVALID_INPUT');
+ return svc.card.service.start(userId,body.period,body.acceptedTerms,body.consentAt,{email:body.email??null,language:body.language??'ja'});
 }

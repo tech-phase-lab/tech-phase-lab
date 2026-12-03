@@ -1,8 +1,9 @@
 import {timingSafeEqual} from 'node:crypto';
 import {bounded} from './transport.mjs';
 import {liveEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
+import {relayHandler,robotPaymentConfig} from './robot-payment.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
-const actions=new Set(['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile']);
+const actions=new Set(['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile','card-create','card-status']);
 const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43,128}$/.test(value);
 export function liveTransportConfig(env){
  const token=env.TECH_PHASE_BILLING_LIVE_SERVICE_TOKEN;
@@ -39,11 +40,38 @@ export function liveBackend({env,services}){
    const url=new URL(request.url),origin=liveOrigin(env);
    const handler=liveHandler({env:{...env,VERCEL_ENV:'production'},services,identity:async()=>request.headers.get('x-tech-phase-user')});
    if(url.pathname==='/webhooks/paypal/live'&&!url.search)return handler(request,'webhook');
+   // Static-IP relay for ROBOT PAYMENT's IP-restricted API (its own token; off unless ROBOT_PAYMENT_RELAY_SERVER=true).
+   if(url.pathname==='/robot-payment/relay'&&!url.search)return relayHandler(robotPaymentConfig(env),env)(request);
    const received=Buffer.from(request.headers.get('authorization')||''),expected=Buffer.from(`Bearer ${secret}`);
    if(received.length!==expected.length||!timingSafeEqual(received,expected))return reply({error:'service-auth'},401);
+   // A ROBOT PAYMENT kickback, forwarded by the web gateway after its source-address check (service token above).
+   if(url.pathname==='/robot-payment/kickback'&&!url.search)return cardKickback(request,services);
    const action=url.pathname.split('/')[2];
    if(url.search||url.pathname!==`/live/${action}`||!actions.has(action))return reply({error:'not-found'},404);
    return handler(new Request(`${origin}/live/${action}`,{method:request.method,headers:request.headers,body:request.body,duplex:'half'}),action);
   }catch{return reply({error:'billing-unavailable'},503);}
  };
+}
+async function cardKickback(request,services){
+ if(request.method!=='POST')return reply({error:'method'},405);
+ try{
+  const body=JSON.parse((await bounded(request.body,4096))?.toString('utf8')||'null');
+  if(!body||Object.keys(body).length!==2||!['payment','auto'].includes(body.kind)||typeof body.query!=='string')return reply({error:'input'},400);
+  const card=(await services()).card;
+  if(!card)return reply({error:'card-disabled'},503);
+  return reply({result:await card.kickback(body.kind,body.query)});
+ }catch(error){
+  const code=error?.message;
+  if(['INVALID_KICKBACK','PAYMENT_MISMATCH','PAYMENT_CONFLICT','EVENT_CONFLICT'].includes(code))return reply({error:code.toLowerCase().replaceAll('_','-')},409);
+  if(code==='SUBSCRIPTION_NOT_FOUND')return reply({error:'not-found'},404);
+  return reply({error:'billing-unavailable'},503);
+ }
+}
+/** Web side: forward one kickback to the billing service. Returns the service's answer (status + result/error). */
+export async function forwardCardKickback(env,kind,query,fetcher=fetch){
+ const config=liveTransportConfig(env);
+ const upstream=await fetcher(`${config.url}/robot-payment/kickback`,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),
+  headers:{Authorization:`Bearer ${config.token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,query})});
+ const result=await upstream.json().catch(()=>null);
+ return {status:upstream.status,result};
 }

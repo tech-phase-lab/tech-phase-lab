@@ -25,11 +25,17 @@ function paymentMethod(remote) {
  return {provider:'paypal',brand:last4 ? brand : null,last4};
 }
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
-export async function accountContract({store,paypal,plans}, userId) {
+export async function accountContract({store,paypal,plans,card=null}, userId) {
  const summary=await store.summary(userId);
  const payments=await paymentHistory(store,userId);
  if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
  const local=await store.get(userId,summary.subscription.id);
+ // A ROBOT PAYMENT card contract (provider column from 014; absent on older databases, so PayPal rows take the old path).
+ if(local?.provider==='robotpayment'){
+  if(!card)return {...unknownContract(),payments};
+  try{return (await card.service.account(userId,payments)) ?? {...unknownContract(),payments,verification:'pending',reason:'approval-pending',card:card.service.view(local)};}
+  catch{return {...unknownContract(),payments};}
+ }
  if(!local?.paypal_id)return {...unknownContract(),payments,verification:'pending',reason:'approval-pending'};
  let remote;
  try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}

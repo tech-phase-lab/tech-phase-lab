@@ -13,7 +13,7 @@ This is an English translation of the Japanese notice. If the English and Japane
 | Email | support@techphase.app |
 | Price | PRO plan: JPY 2,980 per month (tax included) or JPY 29,800 per year (tax included). For users outside Japan, USD 20 per month or USD 200 per year. FREE plan: free |
 | Other costs | Internet connection costs are paid by the user |
-| Payment method | PayPal (credit card or bank account) |
+| Payment method | PayPal (credit card or bank account). Credit card payments use the service of ROBOT PAYMENT Inc. |
 | Payment timing | The first charge is made when you apply. After that, monthly plans are charged automatically every month and yearly plans every year, on the same date (both monthly and yearly plans renew automatically until cancelled) |
 | When the service is provided | You can start using it within 2 days after payment is completed |
 | Withdrawal of application | Once you have applied, the contract cannot be withdrawn |
@@ -32,7 +32,7 @@ This is an English translation of the Japanese notice. If the English and Japane
 | Email | support@techphase.app |
 | Price | JPY 9,800 (tax included) from March 1, 2027. Until the end of February 2027, the launch price of JPY 7,980 (tax included). The product itself is a one-time purchase. The Notification Features (alerts, the Follow-up Note, the Shock Gauge and RIZEL's Take) can be used for one year from the date of purchase and need renewal from the second year. Renewal of the Notification Features (from the second year): JPY 5,980 (tax included). JPY 3,980 (tax included) for Tech Phase PRO members at the time of renewal. For users outside Japan, USD 69 from March 1, 2027, and the launch price of USD 59 until the end of February 2027. Renewal of the Notification Features (from the second year): USD 39, or USD 29 for Tech Phase PRO members at the time of renewal |
 | Other costs | Internet connection costs are paid by the user |
-| Payment method | PayPal (credit card or bank account) |
+| Payment method | PayPal (credit card or bank account). Credit card payments use the service of ROBOT PAYMENT Inc. |
 | Payment timing | You pay when you apply. The renewal fee is paid automatically on each yearly renewal date with the PayPal you saved at purchase (if you stopped automatic renewal, when you complete the renewal procedure) |
 | Delivery | You can start using it within 2 days after payment is completed |
 | Renewal of the Notification Features | Renews automatically every year. We email you 30 days before the renewal date. You can stop automatic renewal from your account page until the day before the renewal date (you keep access until the end of the period). If the charge fails, we retry until 3 days after the renewal date, then stop automatic renewal and let you know |

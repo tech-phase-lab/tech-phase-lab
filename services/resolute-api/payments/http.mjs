@@ -13,7 +13,7 @@ export function paymentFailureLine(environment,method,route,e) {
 function logFailure(environment,method,route,e) {
   try { console.error(JSON.stringify(paymentFailureLine(environment,method,route,e))); } catch { /* logging never changes the answer */ }
 }
-export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers, auditUsers = [], environment = 'sandbox', access = user => store.access(user), authenticateGuest = () => null, guestEnabled = () => false }) {
+export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers, auditUsers = [], environment = 'sandbox', access = user => store.access(user), authenticateGuest = () => null, guestEnabled = () => false, authenticateService = () => false }) {
   if (!['sandbox','live'].includes(environment)) throw Error('Invalid payment environment');
   const base=environment === 'live' ? '/internal/v1/live-payments' : '/internal/v1/payments';
   const webhookPath=environment === 'live' ? '/webhooks/paypal-live' : '/webhooks/paypal';
@@ -32,6 +32,19 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
        !(new RegExp('^'+base+'/orders/[0-9a-f-]{36}$','i').test(route) && request.method === 'GET'))
       return json({error:'NOT_FOUND'},404);
     if(webhook && request.method !== 'POST') return json({error:'METHOD_NOT_ALLOWED'},405);
+    // ROBOT PAYMENT kickback for a RESOLUTE card order: forwarded by the web gateway (service token only, no member).
+    if(environment === 'live' && path === base+'/card-kickback') {
+      if(request.method !== 'POST') return json({error:'METHOD_NOT_ALLOWED'},405);
+      if(!authenticateService(request.headers)) return json({error:'AUTH_REQUIRED'},401);
+      try {
+        const body=await readJson(request,4096);
+        if(!body || Object.keys(body).length !== 2 || !['payment','auto'].includes(body.kind) || typeof body.query !== 'string') return json({error:'INVALID_PAYMENT_INPUT'},400);
+        return json(await engine.cardKickback(body.kind,body.query));
+      } catch(e) {
+        logFailure(environment,request.method,path,e);
+        return json({error:e instanceof PaymentError ? e.code : 'PAYMENT_UNAVAILABLE'},e instanceof PaymentError ? e.status : 503);
+      }
+    }
     let user;
     try {
       if(!webhook) {
@@ -53,6 +66,7 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
         if(webhook) return json(await engine.webhook(request.headers,await readJson(request)));
         if(route === base+'/orders' && request.method === 'POST') return json(await engine.create(user,await readJson(request,2048)));
         if(route === base+'/capture' && request.method === 'POST') return json(await engine.capture(user,await readJson(request,2048)));
+        if(!guestPath && path === base+'/card-orders' && request.method === 'POST') return json(await engine.cardCreate(user,await readJson(request,2048)));
         if(path === base+'/recovery/claim' && request.method === 'POST') {
           if(!guestEnabled()) return json({error:'PAYMENT_DISABLED'},503);
           return json(await engine.claimRecovery(user,request.headers.get('x-resolute-recovery-token'),await readJson(request,2048)));
