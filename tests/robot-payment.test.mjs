@@ -177,7 +177,7 @@ test('PRO by card: subscribe, kickback grants PRO, duplicates are ignored, renew
   assert.equal((await card.status(user, started.id)).outcome, 'paid');
   assert.equal((await db.query("SELECT count(*)::int AS n FROM tech_phase_billing_live.payments")).rows[0].n, 1);
   // Nothing from ROBOT PAYMENT's id/ps is stored anywhere.
-  const dump = JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.subscriptions')).rows) + JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.card_notices')).rows);
+  const dump = JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.subscriptions')).rows) + JSON.stringify((await db.query('SELECT * FROM tech_phase_billing_live.events')).rows);
   assert.equal(dump.includes('"Y"'), false); assert.equal(dump.includes('m@example.com'), false);
   // The account page sees a card contract with the next billing date and ROBOT PAYMENT's numbers for the change form.
   const view = await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user);
@@ -349,14 +349,58 @@ test('特商法: the payment method line names ROBOT PAYMENT for card payments',
   assert.equal(rp.TOKUSHOHO_SENTENCE, 'クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。');
 });
 
-test('the one-off migration job applies 014 to one billing database and verifies it', async t => {
-  const {applyRobotPayment, main} = await import('../scripts/tech-phase/apply-robot-payment.mjs');
+test('the one-off migration job: scope, owner precheck, one transaction, idempotent, and a failure line with step and code only', async t => {
+  const {applyRobotPayment, main, failureLine, ApplyError} = await import('../scripts/tech-phase/apply-robot-payment.mjs');
   assert.deepEqual(await main({}), {event: 'TECH_PHASE_ROBOT_PAYMENT_APPLY_DISABLED'});
-  await assert.rejects(main({TECH_PHASE_APPLY_ROBOT_PAYMENT: 'live', TECH_PHASE_APPLY_DB_URL: 'postgresql://u:p@evil.example.com/tech_phase_billing_live'}), /Invalid apply scope/);
+  const secretUrl = 'postgresql://writer:s3cret-pass@evil.example.com/tech_phase_billing_live';
+  for (const [url, code] of [[secretUrl, 'URL_HOST'], ['not a url', 'URL_UNREADABLE'], ['postgresql://u:p@postgres.railway.internal/railway', 'URL_DATABASE'], ['http://postgres.railway.internal/tech_phase_billing_live', 'URL_PROTOCOL']]) {
+    const error = await main({TECH_PHASE_APPLY_ROBOT_PAYMENT: 'live', TECH_PHASE_APPLY_DB_URL: url}).catch(e => e);
+    assert.deepEqual(failureLine(error), {event: 'TECH_PHASE_ROBOT_PAYMENT_APPLY_FAILED', step: 'scope', code});
+    assert.equal(JSON.stringify(failureLine(error)).includes('s3cret'), false);
+  }
+  // Connection: a network error is retried, then reported by its code; an auth error (SQLSTATE) is not retried.
+  const scoped = {TECH_PHASE_APPLY_ROBOT_PAYMENT: 'live', TECH_PHASE_APPLY_DB_URL: 'postgresql://u:pw@postgres.railway.internal/tech_phase_billing_live'};
+  let tries = 0;
+  const flaky = () => ({connect: async () => { tries++; throw Object.assign(Error('getaddrinfo ENOTFOUND postgres.railway.internal'), {code: 'ENOTFOUND'}); }, end: async () => {}});
+  assert.deepEqual(failureLine(await main(scoped, flaky, async () => {}).catch(e => e)), {event: 'TECH_PHASE_ROBOT_PAYMENT_APPLY_FAILED', step: 'connect', code: 'ENOTFOUND'});
+  assert.equal(tries, 4);
+  tries = 0;
+  const denied = () => ({connect: async () => { tries++; throw Object.assign(Error('password authentication failed for user "writer"'), {code: '28P01'}); }, end: async () => {}});
+  assert.deepEqual(failureLine(await main(scoped, denied, async () => {}).catch(e => e)), {event: 'TECH_PHASE_ROBOT_PAYMENT_APPLY_FAILED', step: 'connect', code: '28P01'});
+  assert.equal(tries, 1);
+  // A real database (PGlite): the live schema as 005 + 008 + 010 left it, with an existing PayPal row.
   const db = new PGlite(); t.after(() => db.close());
   await db.exec('CREATE ROLE tech_phase_billing_live_writer');
   await db.exec(read('../db/tech-phase/005_billing_live.sql'));
+  for (const file of ['008_yearly_plans.sql', '010_terms_consent.sql']) await db.exec(read('../db/tech-phase/' + file));
+  await db.query(`INSERT INTO tech_phase_billing_live.subscriptions(id,user_id,currency,minor,terms_version,paypal_id,state) VALUES ($1,'user_Old','JPY',29800,'pro-live-v1','I-ABCDEFGHIJKL','active')`, [randomUUID()]);
   const client = {query: async (sql, args) => args ? db.query(sql, args) : (await db.exec(sql)).at(-1) ?? {rows: []}};
-  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, noticeTable: true});
-  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, noticeTable: true});
+  const columns = async () => (await db.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema='tech_phase_billing_live' AND table_name='subscriptions'`)).rows[0].n;
+  const before = await columns();
+  // A failure inside the migration rolls everything back: no column is left behind.
+  const broken = read('../db/tech-phase/014_robot_payment.sql').replace('CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_rp_acid', 'CREATE UNIQUE INDEX subscriptions_rp_acid_bad ON nowhere.nothing(x); CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_rp_acid');
+  const failed = await applyRobotPayment(client, 'live', broken).catch(e => e);
+  assert.ok(failed instanceof ApplyError); assert.equal(failed.step, 'migrate'); assert.match(failed.code, /^[0-9A-Z]{5}$/);
+  assert.equal(await columns(), before);
+  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, providerCheck: true});
+  assert.deepEqual(await applyRobotPayment(client, 'live'), {cardColumns: true, providerCheck: true});
+  assert.equal(await columns(), before + 8);
+  const old = (await db.query(`SELECT provider,paypal_id,state FROM tech_phase_billing_live.subscriptions WHERE user_id='user_Old'`)).rows[0];
+  assert.deepEqual({...old}, {provider: 'paypal', paypal_id: 'I-ABCDEFGHIJKL', state: 'active'});
+  // No new table and no grant: only the table owner's rights are used.
+  assert.doesNotMatch(read('../db/tech-phase/014_robot_payment.sql'), /CREATE TABLE|GRANT/);
+  const missing = await applyRobotPayment({query: async () => ({rows: []})}, 'live').catch(e => e);
+  assert.deepEqual([missing.step, missing.code], ['precheck', 'TABLE_MISSING']);
+  const notOwner = await applyRobotPayment({query: async () => ({rows: [{owner: false}]})}, 'live').catch(e => e);
+  assert.deepEqual([notOwner.step, notOwner.code], ['precheck', 'NOT_TABLE_OWNER']);
+});
+
+// Kickbacks are recorded in the existing events table (no table of their own), which member erasure (009/013) already clears.
+test('each kickback is one row in the existing events table', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const card = cardService({cards, store, config: rp.robotPaymentConfig(ON), api: {available: false}, termsVersion: 'pro-live-v1', now: () => Date.parse('2027-01-10T04:00:00Z')});
+  const started = await card.start('user_Erase', 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '61', rst: '1', cod: started.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '6100'}));
+  const events = (await db.query(`SELECT event_id,event_type,transaction_id FROM tech_phase_billing_live.events`)).rows.map(r => ({...r}));
+  assert.deepEqual(events, [{event_id: 'rp:payment:61:1', event_type: 'ROBOT_PAYMENT.PAID', transaction_id: 'RP61'}]);
 });

@@ -15,14 +15,14 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
     const offer = PRO_CARD_OFFERS[periodOf(sub.minor)];
     if (k.rst === 1 && (k.total !== sub.minor || (k.actp !== null && k.actp !== offer.actp) || (k.acam !== null && k.acam !== sub.minor))) throw Error('PAYMENT_MISMATCH');
     const outcome = kickbackOutcome(k), paidAt = new Date(now()).toISOString();
-    return cards.notice(noticeKey(k), sub.id, outcome, k.ec, async (db, locked) => {
+    return cards.notice(noticeKey(k), sub.id, outcome, async (db, locked) => {
       if (outcome === 'declined') {
         // The member sees CARD_FAILED (PayPal stays). A paid or stopped contract is never downgraded by a late refusal.
         return locked.state === 'creating' ? cards.update(db, locked.id, { card_notice: 'declined' }) : locked;
       }
       if (locked.rp_first_gid && locked.rp_first_gid !== k.gid) throw Error('PAYMENT_CONFLICT');
       const span = cardPeriod(paidAt, paidAt, offer.period);
-      await cards.pay(db, locked, { gid: k.gid, paidAt, ...span, eventKey: noticeKey(k) });
+      await cards.pay(db, locked, { gid: k.gid, paidAt, ...span});
       // Paid after the checkout was abandoned for PayPal: the money is real, so the access is granted, but the row stays
       // closed and is flagged for the owner (refund or stop in the ROBOT PAYMENT admin screen).
       const late = ['cancelled', 'expired'].includes(locked.state) && await cards.hasOtherOpen(db, locked.user_id, locked.id);
@@ -34,11 +34,11 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
     const sub = await cards.byCode(`P${k.order.id.replaceAll('-', '')}`);
     if (!sub || !sub.rp_first_gid || (sub.rp_acid && sub.rp_acid !== k.acid)) throw Error('SUBSCRIPTION_NOT_FOUND');
     const outcome = kickbackOutcome(k), at = new Date(now()).toISOString();
-    return cards.notice(noticeKey(k), sub.id, outcome, k.ec, async (db, locked) => {
+    return cards.notice(noticeKey(k), sub.id, outcome, async (db, locked) => {
       const fields = locked.rp_acid ? {} : { rp_acid: k.acid };
       if (outcome === 'renewed') {
         const span = cardPeriod(iso(locked.rp_anchor_at), at, periodOf(locked.minor));
-        await cards.pay(db, locked, { gid: k.gid, paidAt: at, ...span, eventKey: noticeKey(k) });
+        await cards.pay(db, locked, { gid: k.gid, paidAt: at, ...span});
         const stopped = locked.state === 'cancelled' || Boolean(locked.cancel_requested_at);
         return cards.update(db, locked.id, { ...fields, next_billing_at: span.periodEnd, state: locked.state === 'cancelled' ? 'cancelled' : 'active',
           card_notice: stopped ? 'charged-after-cancel' : null });
