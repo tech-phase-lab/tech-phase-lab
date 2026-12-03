@@ -83,12 +83,14 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'ja: plain Japanese, 1 to 3 short sentences, at most 120 characters in all. The first person is 「私」 when needed. Calm and firm; never hedge (no 「〜とは限りません」「かもしれません」). '
  +'NEVER restate: do not repeat the headline or the summary, and do not list the day\'s numbers. Use at most ONE number, and only when it supports the stance. '
  +'NEVER close with what comes next: no 「次は〜です」, no 「次の〜で分かります」, no 「〜が焦点です」, no 「〜に注目です」, and no other "watch what comes next" ending. '
- +'Never bland (a sentence that fits any news): no 「ルールを守りましょう」「いつも通りでいきましょう」「冷静に」「様子を見ましょう」「長期目線で」「一喜一憂しない」. '
+ +'Never bland (a sentence that fits any news): no 「ルールを守りましょう」「いつも通りでいきましょう」「様子を見ましょう」「長期目線で」「一喜一憂しない」. '
  +'A measured move is what happened that day, never a level to hold or a target. Use only numbers and facts written in the input. '
  +'Few 「、」, no brackets, never the same sentence ending twice in a row, and no sentence ending (語尾) used by a comment in "avoid". '
  +'Rejected (Dec 3): 「10年債利回りが5%超で、金利敏感な株に重荷が残りました。半導体40は一時-4.8%まで崩れ、終値も-2.6%です。次は雇用統計です。」 (restates numbers, no stance, 「次は〜です」). '
  +'Good: 「長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。決めた積立の金額をそのまま続ければ十分です。」 '
  +'Good: 「チップ株の急伸は決算がきっかけで、相場全体の回復とは別の話です。上がった日に追いかけず、決めた配分を守るのが私の答えです。」 '
+ +'Good (written by the owner, Dec 3; the tone to aim for: what the day means in a few words, then what the holder does): 「金利上昇でハイテク株が重し。次に雇用統計も控えていて市場は警戒感あり。自分のルールを見返して、冷静に対処しましょう。」 '
+ +'The good examples show the shape, not the words: never copy their phrases, and make each day\'s comment fit that day\'s news with its own wording and its own action. '
  +'en: the same comment in natural English, at most 40 words. No markdown.';
 export const REDO_RIZEL_SCHEMA={type:'object',additionalProperties:false,required:['ja','en'],properties:{ja:{type:'string'},en:{type:'string'}}};
 export function redoLineFacts(article,wraps=[],extraMeasured=[]){
@@ -103,7 +105,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
   let codes=issues(line);
-  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
+  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "copy-example" = copies a good example\'s phrase, "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,codes}));return null;}
   return {ja:line.ja,en:line.en,by:'ai'};
  }catch(e){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));return null;}
