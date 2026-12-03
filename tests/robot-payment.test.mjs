@@ -483,3 +483,62 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
     await rm(dir, {recursive: true, force: true});
   }
 });
+
+test('card return: which product came back, how often to poll, and where a RESOLUTE order waits', async () => {
+  const {cardReturnFromUrl, cardPollDelay, resoluteCardReturnUrl, CARD_WAIT} = await import('../lib/membership/billing-client.ts');
+  const q = cod => `?gid=1&rst=1&cod=${cod}&am=7980`;
+  assert.deepEqual(cardReturnFromUrl(q('R12345678123442348234123456789abc')), {kind: 'resolute', id: '12345678-1234-4234-8234-123456789abc'});
+  assert.deepEqual(cardReturnFromUrl(q('P12345678123442348234123456789abc')), {kind: 'pro', id: '12345678-1234-4234-8234-123456789abc'});
+  for (const bad of ['', 'X12345678123442348234123456789abc', 'R1234']) assert.equal(cardReturnFromUrl(q(bad)), null);
+  assert.equal(cardPollDelay(0), 2000); assert.equal(cardPollDelay(59_000), 2000); assert.equal(cardPollDelay(61_000), 5000); assert.equal(cardPollDelay(181_000), null);
+  assert.equal(resoluteCardReturnUrl('en', '12345678-1234-4234-8234-123456789abc'), '/resolute/checkout?lang=en&order=12345678-1234-4234-8234-123456789abc&card=1');
+  assert.equal(CARD_WAIT.ja, 'お支払いを確認しています（30秒ほどかかることがあります）');
+  // The billing page hands a RESOLUTE return straight on and shows only the wait line for PRO (no PRO card while confirming).
+  const billing = read('../app/research/account/billing/screen.tsx');
+  assert.match(billing, /pending\.kind === "resolute"\) \{ clearPendingCardCheckout\(\); window\.location\.replace\(resoluteCardReturnUrl/);
+  assert.match(billing, /if \(cardWait\) body = <div className=\{styles\.wait\}/);
+  assert.doesNotMatch(billing, /RESOLUTEのお支払いを確認しました/);
+});
+
+test('RESOLUTE card return: RESOLUTE\'s own screen shows only the wait, then the thank-you once the notice has settled the order', async () => {
+  const {build} = await import('esbuild');
+  const {mkdtemp, rm} = await import('node:fs/promises');
+  const {join} = await import('node:path');
+  const {createRequire} = await import('node:module');
+  const {JSDOM} = await import('jsdom');
+  const dir = await mkdtemp(join(process.cwd(), '.card-return-')), require = createRequire(import.meta.url);
+  const React = require('react'), {createRoot} = require('react-dom/client');
+  const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', 'fetch'], before = new Map(keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  try {
+    const outfile = join(dir, 'screen.cjs');
+    await build({entryPoints: ['app/resolute/checkout/live-screen.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}});
+    const Screen = require(outfile).default, id = '12345678-1234-4234-8234-123456789abc';
+    const dom = new JSDOM('<div id="root"></div>', {url: `https://techphase.app/resolute/checkout?lang=ja&order=${id}&card=1`});
+    for (const [k, v] of [['window', dom.window], ['document', dom.window.document]]) Object.defineProperty(globalThis, k, {configurable: true, writable: true, value: v});
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    let state = 'created', reads = 0;
+    globalThis.fetch = async url => {
+      url = String(url);
+      if (url.endsWith(`/orders/${id}`)) { reads++; return Response.json({orderId: id, state, sandbox: false, provider: 'card', claimRequired: false, expiresAt: '2027-03-01T00:00:00Z',
+        quote: {kind: 'initial', language: 'ja', currency: 'JPY', value: '7980', priceClass: 'launch', minor: 7980}}); }
+      return Response.json({card: true});
+    };
+    const root = createRoot(document.getElementById('root'));
+    await React.act(async () => root.render(React.createElement(Screen, {orderId: id, language: 'ja', cancelled: false, salesEnabled: true, signedIn: true})));
+    await React.act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    const text = () => document.getElementById('root').textContent;
+    assert.ok(document.querySelector('[data-card-wait]'), 'the wait is shown');
+    assert.match(text(), /お支払いを確認しています（30秒ほどかかることがあります）/);
+    assert.doesNotMatch(text(), /PayPal|Tech Phase PRO|¥2,980/);
+    state = 'paid';
+    await React.act(async () => { await new Promise(r => setTimeout(r, 1100)); });
+    await React.act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    assert.equal(document.querySelector('[data-card-wait]'), null);
+    assert.match(text(), /ご購入ありがとうございます/);
+    assert.ok(reads >= 2);
+    await React.act(async () => root.unmount()); dom.window.close();
+  } finally {
+    for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    await rm(dir, {recursive: true, force: true});
+  }
+});
