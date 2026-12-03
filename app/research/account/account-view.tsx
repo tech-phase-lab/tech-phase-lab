@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
 import { AvatarSheet, DeleteAccountSheet, NameSheet, UpgradeSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
-import ProOfferCard from "../pro-offer-card";
+import ProOfferCard, { remembered } from "../pro-offer-card";
+import { carriedConsent } from "@/lib/legal/consent";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { ProFeatures } from "../plan-cards";
 import { contractComplete, formatAmount, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
@@ -221,6 +222,20 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
       await startCardCheckout(period, consentAt, ja ? "ja" : "en", profile.state === "ok" ? profile.value.email : null);
     } catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
   }
+
+  // From the PRO page's お支払い方法 sheet (owner pack checkout-1203): the member already chose card or PayPal there, with the
+  // tick carried in the link, so the chosen checkout starts once on arrival with the period and currency picked on that card.
+  const arrival = useRef(false);
+  useEffect(() => {
+    if (arrival.current || mode !== "live" || preview || effective !== "free" || contract.state !== "ok") return;
+    const params = new URLSearchParams(window.location.search), pay = params.get("pay"), at = carriedConsent(params.get("consentAt"));
+    if ((pay !== "card" && pay !== "paypal") || !at || (pay === "card" && !cardAvailable)) return;
+    arrival.current = true;
+    params.delete("pay"); window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+    const offer = remembered(), period = offer.period ?? "month";
+    const run = setTimeout(() => { if (pay === "card") void subscribeByCard(period, at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
+    return () => clearTimeout(run);
+  });
 
   const row = (icon: ReactNode, label: ReactNode, opts: { href?: string; onClick?: () => void; value?: ReactNode; sub?: string; pro?: boolean; chevron?: boolean; className?: string; disabled?: boolean } = {}) => {
     const body = <><span className={styles.ri}>{icon}</span><span className={`${styles.rt} ${opts.className ?? ""}`}>{label}{opts.sub && <small>{opts.sub}</small>}</span>{opts.pro && <span className={styles.proTag}>PRO</span>}{opts.value}{opts.chevron !== false && chev}</>;

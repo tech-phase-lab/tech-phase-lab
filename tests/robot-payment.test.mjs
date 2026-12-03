@@ -468,18 +468,121 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
       await React.act(async () => r.root.unmount()); r.dom.window.close();
     }
     // Allowed: カード and PayPal, one tick; the card button posts ROBOT PAYMENT's form (no PayPal order is created).
+    // Allowed (owner pack checkout-1203): カード (chosen first) / PayPal boxes over the tick, one 「購入する」 to the chosen method.
     const r = await run({card: true});
-    assert.deepEqual(r.buttons, [['paypal', 'PayPalで支払う'], ['card', 'カードで支払う']]);
+    assert.deepEqual(r.buttons, [['card', '購入する']]);
+    assert.deepEqual([...document.querySelectorAll('[data-pay-choice] [data-pay]')].map(b => [b.getAttribute('data-pay'), b.hasAttribute('data-selected')]), [['card', true], ['paypal', false]]);
+    assert.ok(document.querySelector('[data-pay-choice] [data-consent]'), 'the consent row sits inside the same column as the boxes');
+    assert.match(document.querySelector('[data-pay="card"]').textContent, /VISA・Master・JCB・AMEX/);
+    // No tick: nothing starts and the red line shows (as before).
+    await React.act(async () => { document.querySelector('[data-buy]').dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
+    assert.ok(document.querySelector('[data-consent-error]')); assert.equal(r.calls.some(c => c.includes('orders')), false);
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
-    await React.act(async () => { document.querySelector('[data-buy="card"]').click(); });
+    await React.act(async () => { document.querySelector('[data-buy="card"]').dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
     await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
     assert.equal(r.calls.includes('/api/resolute/live-payments/orders'), false);
     assert.ok(r.calls.includes('/api/resolute/live-payments/card-orders'));
     assert.deepEqual(r.posted, [{action: 'https://credit.j-payment.co.jp/link/creditcard', cod: 'R12345678123442348234123456789abc', am: '7980'}]);
     assert.equal(document.querySelector('meta[name="referrer"]').content, 'origin');
     await React.act(async () => r.root.unmount()); r.dom.window.close();
+    // PayPal chosen: the same button creates the PayPal order and goes to PayPal, as before.
+    const p = await run({card: true});
+    await React.act(async () => { document.querySelector('[data-pay="paypal"] input').click(); });
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    await React.act(async () => { document.querySelector('[data-buy="paypal"]').dispatchEvent(new p.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
+    await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
+    assert.ok(p.calls.includes('/api/resolute/live-payments/orders')); assert.equal(p.calls.includes('/api/resolute/live-payments/card-orders'), false);
+    assert.deepEqual(p.went, ['https://www.paypal.com/checkoutnow?token=ORDER12345678']);
+    await React.act(async () => p.root.unmount()); p.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
     await rm(dir, {recursive: true, force: true});
   }
+});
+
+test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで申し込む」; card available → 「申し込む」 → お支払い方法 sheet, rows go straight on', async () => {
+  const {build} = await import('esbuild');
+  const {mkdtemp, rm} = await import('node:fs/promises');
+  const {join} = await import('node:path');
+  const {createRequire} = await import('node:module');
+  const {JSDOM} = await import('jsdom');
+  const dir = await mkdtemp(join(process.cwd(), '.pro-sheet-')), require = createRequire(import.meta.url);
+  const React = require('react'), {createRoot} = require('react-dom/client');
+  const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', 'fetch', 'sessionStorage'], before = new Map(keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  try {
+    const outfile = join(dir, 'card.cjs');
+    const stubs = {name: 'stubs', setup(b) {
+      b.onResolve({filter: /^next\/(font\/local|font\/google|link)$/}, a => ({path: a.path, namespace: 'stub'}));
+      b.onLoad({filter: /.*/, namespace: 'stub'}, a => ({loader: 'js', resolveDir: process.cwd(), contents: a.path === 'next/link'
+        ? 'const {createElement}=require("react");module.exports=function L({children,prefetch,...p}){return createElement("a",p,children);};module.exports.default=module.exports;'
+        : 'const f=()=>({className:"",variable:"v",style:{}});module.exports=new Proxy(f,{get:(t,k)=>k==="__esModule"?false:f});'}));
+    }};
+    await build({entryPoints: ['app/research/pro-offer-card.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}, plugins: [stubs]});
+    const Card = require(outfile).default;
+    const mount = async props => {
+      const dom = new JSDOM('<div id="root"></div>', {url: 'https://techphase.app/research/account'});
+      for (const [k, v] of [['window', dom.window], ['document', dom.window.document], ['sessionStorage', dom.window.sessionStorage]]) Object.defineProperty(globalThis, k, {configurable: true, writable: true, value: v});
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      globalThis.fetch = async () => Response.json({card: false});
+      const root = createRoot(document.getElementById('root'));
+      await React.act(async () => root.render(React.createElement(Card, props, React.createElement('i', null, 'features'))));
+      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      return {dom, root, text: () => document.getElementById('root').textContent};
+    };
+    // Card unavailable (no onCardSubscribe): the card is exactly as before — no sheet, the PayPal button straight to PayPal.
+    const calls = [];
+    let m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a])});
+    assert.equal(document.querySelector('[data-subscribe]'), null);
+    assert.match(m.text(), /日本円.*ドル.*月額.*年額/);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+    // Card available: same card (currency and period tabs unchanged), 「申し込む」; no tick → no sheet, the notice shows.
+    m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a]), onCardSubscribe: (...a) => calls.push(['card', ...a])});
+    const subscribe = document.querySelector('[data-subscribe]');
+    assert.equal(subscribe.textContent, '申し込む');
+    assert.match(m.text(), /日本円.*ドル.*月額.*年額/);
+    await React.act(async () => { subscribe.click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null); assert.ok(document.querySelector('[data-consent-error]'));
+    // Yearly + USD picked, tick, 申し込む → the sheet; PayPal keeps the picked currency and period.
+    const tab = label => [...document.querySelectorAll('button')].find(b => b.textContent === label);
+    await React.act(async () => { tab('年額').click(); });
+    await React.act(async () => { tab('ドル').click(); });
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    await React.act(async () => { subscribe.click(); });
+    const sheet = document.querySelector('[data-pay-sheet]');
+    assert.ok(sheet); assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPal.*銀行口座からも払えます/);
+    await React.act(async () => { sheet.querySelector('[data-pay="paypal"]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    assert.deepEqual(calls.at(-1).slice(0, 3), ['paypal', 'USD', 'year']);
+    // Card row: straight to the card checkout with the picked period. An outside tap closes without choosing.
+    await React.act(async () => { subscribe.click(); });
+    await React.act(async () => { document.querySelector('[data-pay-sheet]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    await React.act(async () => { subscribe.click(); });
+    await React.act(async () => { document.querySelector('[data-pay="card"]').click(); });
+    assert.deepEqual(calls.at(-1).slice(0, 2), ['card', 'year']);
+    // Gold, not underlined, consent links in card mode.
+    assert.equal(document.querySelector('[data-consent] a').style.color, 'rgb(230, 196, 122)');
+    assert.equal(document.querySelector('[data-consent] a').style.textDecoration, 'none');
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+    // English
+    m = await mount({ja: false, onSubscribe: () => {}, onCardSubscribe: () => {}});
+    assert.equal(document.querySelector('[data-subscribe]').textContent, 'Subscribe');
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); document.querySelector('[data-subscribe]').click(); });
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*Bank account also accepted/);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+  } finally {
+    for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    await rm(dir, {recursive: true, force: true});
+  }
+});
+
+test('RESOLUTE choice boxes: the pair is exactly as wide as the consent row, 6px apart, colours from the pack, brands on one line', () => {
+  const css = read('../app/resolute/pay-choice.module.css');
+  assert.match(css, /\.stack\{display:grid;grid-template-columns:max-content;justify-content:center/);
+  assert.match(css, /\.row\{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:0;min-width:100%/);
+  assert.match(css, /\.box\{[^}]*border:1px solid #232838[^}]*background:#0f1117/);
+  assert.match(css, /\.box\[data-selected\]\{border-color:#c9a55a;background:#1a160d\}/);
+  assert.match(css, /\.sub\{[^}]*font-size:8px[^}]*white-space:nowrap/);
+  const sheet = read('../app/research/pay-sheet.module.css');
+  for (const colour of ['#12100b', '#6e5a2e', '#f3e2b8']) assert.ok(sheet.includes(colour), colour);
 });
