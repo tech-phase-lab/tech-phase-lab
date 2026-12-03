@@ -55,7 +55,11 @@ test('live PayPal uses only live approval/cert hosts and server callback; Sandbo
  assert.equal(JSON.parse(calls[1].options.body).webhook_id,'WH-live');
  await api.create({id:'local-order',quote:{currency:'JPY',value:'7980',language:'ja',kind:'initial',sku:'resolute_v1:initial'}});
  const context=JSON.parse(calls.at(-1).options.body).payment_source.paypal.experience_context;
- assert.equal(context.return_url,'https://shop.example.org/resolute/checkout?order=local-order&lang=ja');
+ // A first purchase comes back to the RESOLUTE purchase-complete page (owner pack resolute-thanks-1203); a renewal to checkout.
+ assert.equal(context.return_url,'https://shop.example.org/resolute/thanks?order=local-order&lang=ja');
+ assert.equal(context.cancel_url,'https://shop.example.org/resolute/thanks?order=local-order&lang=ja&cancel=1');
+ await api.create({id:'local-renewal',quote:{currency:'JPY',value:'5980',language:'ja',kind:'renewal',sku:'resolute_v1:renewal'}});
+ assert.equal(JSON.parse(calls.at(-1).options.body).payment_source.paypal.experience_context.return_url,'https://shop.example.org/resolute/checkout?order=local-renewal&lang=ja');
  const id='PAYPAL123456',remote=href=>({id,links:[{rel:'approve',href}]});
  assert.equal(approvalUrl(remote(`https://www.paypal.com/checkoutnow?token=${id}`),id,'live'),`https://www.paypal.com/checkoutnow?token=${id}`);
  // Live, Nov 24: PayPal's link shape (extra parameters, another path) no longer fails a purchase; the buyer always goes to

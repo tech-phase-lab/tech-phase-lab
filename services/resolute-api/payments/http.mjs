@@ -67,6 +67,7 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
         if(route === base+'/orders' && request.method === 'POST') return json(await engine.create(user,await readJson(request,2048)));
         if(route === base+'/capture' && request.method === 'POST') return json(await engine.capture(user,await readJson(request,2048)));
         if(!guestPath && path === base+'/card-orders' && request.method === 'POST') return json(await engine.cardCreate(user,await readJson(request,2048)));
+        if(!guestPath && path === base+'/card-confirm' && request.method === 'POST') return json(await engine.cardConfirm(user,await readJson(request,2048)));
         if(path === base+'/recovery/claim' && request.method === 'POST') {
           if(!guestEnabled()) return json({error:'PAYMENT_DISABLED'},503);
           return json(await engine.claimRecovery(user,request.headers.get('x-resolute-recovery-token'),await readJson(request,2048)));

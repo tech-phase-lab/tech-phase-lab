@@ -101,6 +101,7 @@ export function createPaypal(config, fetcher = fetch) {
   return {
     async create(order) {
       const q = order.quote, amount = { currency_code: q.currency, value: q.value };
+      const back = environment === 'sandbox' || q.kind !== 'initial' ? returnUrl : returnUrl.replace(/\/resolute\/checkout$/, '/resolute/thanks');
       // Automatic renewal (flag on, signed-in first purchase only): ask PayPal to save the buyer's PayPal for later
       // merchant-initiated renewals. PayPal shows its own consent for that; the vault id comes back with the capture.
       // https://developer.paypal.com/docs/checkout/save-payment-methods/during-purchase/orders-api/paypal/
@@ -112,8 +113,9 @@ export function createPaypal(config, fetcher = fetch) {
         // Opens PayPal on its 「銀行｜カード」 page (card/bank without a PayPal login) instead of the login page.
         // Checked in Sandbox with a JP buyer (owner, Nov 2026).
         shipping_preference: 'NO_SHIPPING', user_action: 'CONTINUE', landing_page: 'GUEST_CHECKOUT',
-        return_url: `${returnUrl}?order=${order.id}&lang=${q.language}${order.guest_id ? "&guest=1" : ""}`,
-        cancel_url: `${returnUrl}?order=${order.id}&lang=${q.language}${order.guest_id ? "&guest=1" : ""}&cancel=1`
+        // A first purchase comes back to the RESOLUTE purchase-complete page (owner pack resolute-thanks-1203); a renewal to checkout.
+        return_url: `${back}?order=${order.id}&lang=${q.language}${order.guest_id ? "&guest=1" : ""}`,
+        cancel_url: `${back}?order=${order.id}&lang=${q.language}${order.guest_id ? "&guest=1" : ""}&cancel=1`
       } } }, purchase_units: [unit(order, q, amount)] }, key);
     },
     // Merchant-initiated renewal with the saved PayPal (payer not present). PayPal-Request-Id is the order's own

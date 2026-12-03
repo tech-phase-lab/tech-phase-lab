@@ -54,7 +54,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     // counts); take it out of the address bar and history.
     if (new URLSearchParams(window.location.search).has("cod")) window.history.replaceState(window.history.state, "", window.location.pathname);
     if (!pending) return;
-    if (pending.kind === "resolute") { clearPendingCardCheckout(); window.location.replace(resoluteCardReturnUrl(ja ? "ja" : "en", pending.id)); return; }
+    if (pending.kind === "resolute") { clearPendingCardCheckout(); window.location.replace(resoluteCardReturnUrl(ja ? "ja" : "en", pending.id, "gid" in pending ? pending.gid : undefined)); return; }
     const controller = new AbortController(), signal = controller.signal, started = Date.now();
     (async () => {
       setCardWait(true);
