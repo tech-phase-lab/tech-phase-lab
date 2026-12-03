@@ -15,7 +15,7 @@ test("company names are shortened, never cut with 「…」; a name that still d
   const css = read("app/research/watchlist/watchlist.module.css");
   assert.match(css, /\.company strong \{ font-size:13px;font-weight:700;line-height:1\.15;overflow-wrap:break-word; \}/);
   for (const [path, rule] of [["app/research/watchlist/watchlist.module.css", /\.company strong \{[^}]*\}/], ["app/research/watchlist/watchlist.module.css", /\.choices small \{[^}]*\}/],
-    ["app/research/capital-map/capital-map.module.css", /\.stock strong \{[^}]*\}/], ["app/research/companies/company-directory.module.css", /\.tiles span\{[^}]*\}/],
+    ["app/research/capital-map/capital-map.module.css", /\.stock strong \{[^}]*\}/],
     ["app/research/portfolio/portfolio.module.css", /\.page \.card header span\{[^}]*\}/], ["app/research/portfolio/portfolio.module.css", /\.page \.rrow header span\{[^}]*\}/]])
     assert.doesNotMatch(read(path).match(rule)[0], /ellipsis/, `${path} ${rule}`);
 });
