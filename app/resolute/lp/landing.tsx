@@ -176,7 +176,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <details><summary>2年目の更新はいくらですか？</summary><p>5,980円です。更新日にTech Phase PROの会員なら3,980円です。購入時に保存したPayPalで、更新日に自動でお支払いいただきます。</p></details>
      <details><summary>自動更新を止めるには？</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>
      <details><summary>Tech Phase PROに入っていなくても使えますか？</summary><p>使えます。FREE会員の方でも、RESOLUTEを購入すればすべての機能を使えます。</p></details>
-     <details><summary>支払い方法は？</summary><p>PayPal（クレジットカード・銀行口座払い）です。</p></details>
+     <details><summary>支払い方法は？</summary><p>クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。</p></details>
      <details><summary>銀行口座から払えますか？</summary><p>はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。</p></details>
      <details><summary>ログインしなくても買えますか？</summary><p>買えます。購入のあとにメールで案内が届くので、そこから受け取りの手続きをしてください。</p></details>
      <details><summary>返金はできますか？</summary><p>デジタル商品のため、購入後の返金はお受けしていません。内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p></details>

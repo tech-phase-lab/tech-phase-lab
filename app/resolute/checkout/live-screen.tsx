@@ -214,7 +214,6 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    {/* Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one button to the chosen method. */}
    {salesEnabled && (cardAvailable ? <PayChoice en={en} value={method} onChange={setMethod}>{consentRow}</PayChoice> : consentRow)}
    <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={cardAvailable ? method : "paypal"} onClick={()=>void (cardAvailable && method==="card" ? payByCard() : act("create"))}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):cardAvailable?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
-   {salesEnabled && (!cardAvailable || method==="paypal") && <p className={styles.note}>{en?"You’ll go to PayPal. After paying, you’ll come back here.":"PayPalの画面に移ります。お支払い後、この画面に戻ります。"}</p>}
    <ConsentError en={en} consent={consent} />
   </>}
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}
