@@ -412,7 +412,7 @@ test('posting the card form sends only our origin as Referer (ROBOT PAYMENT answ
   const saved = {document: globalThis.document, sessionStorage: globalThis.sessionStorage};
   globalThis.document = dom.window.document; globalThis.sessionStorage = dom.window.sessionStorage;
   let submitted = null;
-  dom.window.HTMLFormElement.prototype.submit = function () { submitted = this; };
+  dom.window.HTMLFormElement.prototype.submit = function () { submitted = {action: this.action, method: this.method}; };
   try {
     postCardForm({action: 'https://credit.j-payment.co.jp/link/creditcard', fields: {aid: '135796', jb: 'CAPTURE', cod: 'P' + 'a'.repeat(32), am: '2980', tx: '0', sf: '0', actp: '4', acam: '2980', actx: '0', acsf: '0'}}, {kind: 'pro', id: '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d'});
     assert.equal(dom.window.document.querySelector('meta[name="referrer"]').content, 'origin');
