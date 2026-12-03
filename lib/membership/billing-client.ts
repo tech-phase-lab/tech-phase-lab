@@ -127,6 +127,10 @@ export function cardForm(value: unknown): CardForm {
 export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"; id: string }) {
   const form = cardForm(value);
   try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, at: Date.now() })); } catch { /* the return page also works from the account */ }
+  // The account and checkout pages send no Referer (Referrer-Policy: no-referrer). ROBOT PAYMENT's link form checks the Referer
+  // against 決済データ送信元URL (https://techphase.app/) and without one answers ER007, so for this one navigation the page sends
+  // only its origin (no path, no query). The meta tag changes this document's policy; we are leaving the page right after.
+  setReferrerOrigin(document);
   const element = document.createElement("form");
   element.method = "POST"; element.action = form.action; element.acceptCharset = "UTF-8"; element.style.display = "none";
   for (const [name, val] of Object.entries(form.fields)) {
@@ -134,6 +138,12 @@ export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"
   }
   document.body.appendChild(element);
   element.submit();
+}
+/** Switch the document's referrer policy to "origin" (only https://techphase.app/ is sent), as ROBOT PAYMENT requires. */
+export function setReferrerOrigin(doc: Document) {
+  let meta = doc.head.querySelector<HTMLMetaElement>('meta[name="referrer"]');
+  if (!meta) { meta = doc.createElement("meta"); meta.name = "referrer"; doc.head.appendChild(meta); }
+  meta.content = "origin";
 }
 /** The card checkout started on this device in the last two hours, if any. */
 export function pendingCardCheckout(): { kind: "pro" | "resolute"; id: string } | null {
