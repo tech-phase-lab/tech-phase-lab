@@ -26,6 +26,7 @@ function plansScreen({returned = {id: null, cancelled: false}, statusFails = fal
   if (name === '../../use-research-language') return {useResearchLanguage: () => ['ja', () => {}]};
   if (name === '../../pro-offer-card') return {rememberOffer: () => {}};
   if (name === '../account-sheets') return {UpgradeSheet: () => null};
+  if (name === '../cancel/card-stop') return {default: () => null};
   if (name === '../account-data') return {readContract: v => v, getJson: async url => { calls.push(url); return contract; }};
   if (name === './billing-data') return {billingState: () => ({kind: 'none', currency: null}), sampleContract: () => contract, money: String, LIST_PRICE: {JPY: {month: 2980, year: 29800}, USD: {month: 20, year: 200}}};
   if (name === '@/lib/membership/billing-client') return {billingReturn: () => returned, billingSummary,

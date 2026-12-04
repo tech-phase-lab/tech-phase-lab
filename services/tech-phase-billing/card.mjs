@@ -106,11 +106,12 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
       const sub = await cards.latest(userId);
       if (!sub || !sub.rp_first_gid) return null;
       const summary = await store.entitlement(userId, now());
+      // 「解約する」 alone does not stop ROBOT PAYMENT's auto-charge: the contract stays active (card.cancelRequested shows the stop-form
+      // guidance again) until ROBOT PAYMENT's stop kickback (rst=4) closes it (owner, Dec 4).
       const active = sub.state === 'active' || sub.state === 'suspended';
-      const stopping = active && Boolean(sub.cancel_requested_at);
-      return { accessPlan: summary.plan, verification: 'verified', status: active && !stopping ? 'active' : summary.plan === 'pro' ? 'renewal-stopped' : 'none',
-        autoRenew: active && !stopping, amount: String(sub.minor), currency: 'JPY', period: periodOf(sub.minor),
-        nextBillingAt: active && !stopping ? iso(sub.next_billing_at) : null, accessExpiresAt: summary.proExpiresAt, startedAt: iso(sub.rp_anchor_at),
+      return { accessPlan: summary.plan, verification: 'verified', status: active ? 'active' : summary.plan === 'pro' ? 'renewal-stopped' : 'none',
+        autoRenew: active, amount: String(sub.minor), currency: 'JPY', period: periodOf(sub.minor),
+        nextBillingAt: active ? iso(sub.next_billing_at) : null, accessExpiresAt: summary.proExpiresAt, startedAt: iso(sub.rp_anchor_at),
         paymentMethod: { provider: 'card', brand: null, last4: null }, payments, unavailableFields: [], reason: null, card: view(sub) };
     },
     view,
