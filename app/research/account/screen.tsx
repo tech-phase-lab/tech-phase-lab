@@ -10,6 +10,9 @@ import { readAccountReturn } from "@/lib/research/account-return";
 import AccountView from "./account-view";
 import { prefetchAccountData } from "./account-data";
 import styles from "./styles.module.css";
+import accountStyles from "./account.module.css";
+import ProOfferCard from "../pro-offer-card";
+import { FreeCard, ProFeatures } from "../plan-cards";
 const subscribeReturn = () => () => {};
 function returnSnapshot() {
   try { return readAccountReturn(window.sessionStorage); } catch { return "/research/account"; }
@@ -30,7 +33,7 @@ function AccountUnavailable() {
   </ResearchToolShell>;
 }
 type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
-function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; view?: "account" | "pro" }) {
+function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; view?: "account" | "pro" }) {
   const [lang, setLang] = useResearchLanguage(); const ja = lang === "ja";
   const { isLoaded, isSignedIn } = useAuth();
   const remembered = useAccountReturn();
@@ -84,11 +87,20 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
   // The redesigned account screen (canvas A1-A11) replaces the old signed-in card.
   // The server already knows this reader is signed in, so the screen (and its data requests, which need only the cookie) does not wait for the sign-in SDK to load.
   if (member.status === "signed-in" && (!isLoaded || isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={view === "pro" ? "Tech Phase PRO" : ja ? "アカウント" : "Account"} description="">
-    <AccountView ja={ja} initialProfile={initialProfile} member={member} billingAvailable={billingAvailable} upgradeFirst={upgradeFirst} view={view} onRecheck={() => setRetry(value => value + 1)} />
+    <AccountView ja={ja} initialProfile={initialProfile} member={member} billingAvailable={billingAvailable} cardAvailable={cardAvailable} upgradeFirst={upgradeFirst} view={view} onRecheck={() => setRetry(value => value + 1)} />
+  </ResearchToolShell>;
+  // The PRO page for signed-out readers (owner pack pro-page-flash-1204): the PRO card on top (its button signs in first, then comes
+  // back here), the FREE card under it, as on the old plan page. The card's crown and name are the heading; the h1 is for screen readers.
+  if (view === "pro" && member.status === "signed-out" && !(isLoaded && isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title="Tech Phase PRO" description="">
+    <div className={accountStyles.page}><h1 className={accountStyles.srOnly}>Tech Phase PRO</h1>
+      <div className={accountStyles.plans}><ProOfferCard ja={ja} href="/research/account" cardCheck cardAvailable={false}><ProFeatures ja={ja} /></ProOfferCard><FreeCard ja={ja} /></div>
+    </div>
   </ResearchToolShell>;
   // Between finishing the sign-in code and the redirect the screen only waits: show nothing (no empty framed card).
   const waiting = member.status !== "unavailable" && (!isLoaded || returnTo === null || (isSignedIn && member.status === "signed-out")) && member.status !== "signed-in";
-  const content = <ResearchToolShell lang={lang} setLang={setLang} eyebrow={view === "pro" ? "TECH PHASE PRO" : "MY ACCOUNT"} title={view === "pro" ? "Tech Phase PRO" : ja ? "マイアカウント" : "My account"} description="">
+  // The PRO page has no visible heading over its card (owner pack pro-page-flash-1204): one h1 for screen readers only.
+  const content = <ResearchToolShell lang={lang} setLang={setLang} showHeading={view !== "pro"} eyebrow="MY ACCOUNT" title={view === "pro" ? "Tech Phase PRO" : ja ? "マイアカウント" : "My account"} description="">
+    {view === "pro" && <h1 className={accountStyles.srOnly}>Tech Phase PRO</h1>}
     {waiting ? <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "ログイン画面を準備しています" : "Loading sign-in"} /> : <section className={styles.card}>
       {member.status === "unavailable" ? <><h2>{ja ? "会員情報を確認できませんでした" : "Could not verify your membership"}</h2><p>{ja ? "時間をおいて、もう一度お試しください。" : "Please wait a moment and try again."}</p><button onClick={() => setRetry(value => value + 1)}>{ja ? "再確認" : "Try again"}</button><Link href="/research">{ja ? "ホームへ戻る" : "Back to home"}</Link></> : (!isLoaded || !wordingReady || returnTo === null || (isSignedIn && member.status === "signed-out")) && member.status !== "signed-in" ? <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "ログイン画面を準備しています" : "Loading sign-in"} /> : member.status === "signed-out" ? (signingUp ? <SignUp routing="hash" signInUrl="/research/account" forceRedirectUrl={returnTo ?? "/research/account"} /> : <SignIn routing="hash" signUpUrl="/research/account/sign-up" forceRedirectUrl={returnTo ?? "/research/account"} />) : null}
     </section>}
@@ -122,7 +134,7 @@ function AccountCallback() {
   </>;
 }
 
-export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; view?:"account"|"pro"}) {
+export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; cardAvailable?:boolean; view?:"account"|"pro"}) {
   const callback = useSyncExternalStore(subscribeCallbackRoute, isCallbackRoute, () => false);
   // Signed in per the server: ask for the contract and RESOLUTE now, not after the screen has mounted.
   if (props.status === "signed-in") prefetchAccountData();

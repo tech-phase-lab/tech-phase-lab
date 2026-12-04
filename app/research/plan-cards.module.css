@@ -10,6 +10,8 @@
 .freeCard .head span { color:#7fe0c0; }
 .head span { font-size:14px; letter-spacing:.22em; color:#d9b25f; }
 .tabs { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+/* The remembered monthly/yearly and JPY/USD choice is read in the browser: until then the switches and the price keep their place, hidden (owner pack pro-page-flash-1204). */
+.proCard:not([data-choice]) .tabs, .proCard:not([data-choice]) .priceRow { visibility:hidden; }
 .tabGroup { display:flex; gap:18px; }
 .tab { min-height:40px; padding:0 0 3px; background:none; border:none; border-bottom:2px solid transparent; font:inherit; font-size:14px; font-weight:700; color:#6f6c63; cursor:pointer; }
 .tab[aria-pressed="true"] { color:#f0d79a; border-bottom-color:#d9b25f; }

@@ -1,4 +1,5 @@
-import localFont from "next/font/local";
-/** Noto Serif JP (the same file RESOLUTE already ships) for the price figures of the plan cards (owner's design: Noto Serif JP, 700).
- * Not preloaded: the file is fetched only when a page that shows a plan card is drawn, so every other page is unaffected. */
-export const priceFont = localFont({ src: "../resolute/fonts/noto-serif-jp.woff2", weight: "200 900", display: "swap", preload: false, variable: "--font-price-serif" });
+import styles from "./price-font.module.css";
+/** The plan cards' price font (price-font.module.css). Not preloaded here, so every page without a plan card is unaffected. */
+export const priceFont = { variable: styles.variable };
+/** The same file, preloaded by the pages that show a plan card (the PRO page and the account page; owner pack pro-page-flash-1204). */
+export const PRICE_FONT_URL = "/fonts/price/noto-serif-jp-0f4b3132c5be.woff2";

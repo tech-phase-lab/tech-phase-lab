@@ -72,18 +72,21 @@ const groups = (list: Group[], ja: boolean) => list.map(group => <section key={g
   </section>);
 /** The PRO feature list under the price (shared by the introduction card and the account card). */
 export function ProFeatures({ ja }: { ja: boolean }) { return <>{groups(plans(ja).pro, ja)}</>; }
-export default function PlanCards({ lang }: { lang: Language }) {
-  const ja = lang === "ja";
+/** The FREE plan card; also under the PRO card on /research/pro for FREE and signed-out readers (owner pack pro-page-flash-1204). */
+export function FreeCard({ ja }: { ja: boolean }) {
   const t = (a: string, b: string) => ja ? a : b;
-  const { free, pro } = plans(ja);
-  return <div className={styles.stack}>
-    <ProOfferCard ja={ja} href="/research/account?upgrade=1" cardCheck>{groups(pro, ja)}</ProOfferCard>
-    <article className={`${styles.freeCard} ${priceFont.variable}`}>
+  return <article className={`${styles.freeCard} ${priceFont.variable}`} data-free-card="">
       <div className={styles.head}><span>FREE</span></div>
       <div className={styles.tabsSpacer} aria-hidden="true" />
       <p className={styles.priceRow}><span className={styles.priceN}>{t("0円", "¥0")}</span><span className={styles.priceU}>{t("/ 月", "/ month")}</span></p>
       <h3>{t("米国株を調べる、深く知る。", "Get to know US stocks.")}</h3>
-      {groups(free, ja)}
-    </article>
+      {groups(plans(ja).free, ja)}
+    </article>;
+}
+export default function PlanCards({ lang }: { lang: Language }) {
+  const ja = lang === "ja";
+  return <div className={styles.stack}>
+    <ProOfferCard ja={ja} href="/research/account?upgrade=1" cardCheck>{groups(plans(ja).pro, ja)}</ProOfferCard>
+    <FreeCard ja={ja} />
   </div>;
 }
