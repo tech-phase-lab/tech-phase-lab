@@ -6,19 +6,19 @@ import Link from "next/link";
 import type { Language, ResearchEvent } from "@/lib/research/data";
 import { dateLabel } from "@/lib/research/presentation";
 import { useStockFavorites } from "./use-stock-favorites";
+import { deskCovered } from "@/lib/research/home-desk";
 import styles from "./home-tools.module.css";
 
-export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; onPro: () => void; onWatch: () => void }) {
+export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: () => void; onWatch: () => void }) {
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
   const plan = useMemberDisplay();
-  const locked = plan !== "pro";
   // Until the membership check answers, the DESK shows no dark cover, lock or PRO wording, so a PRO member never sees them flash (owner, Oct 21).
-  // Once it answers, anyone who is not PRO gets the cover, the lock and the PRO wording as before.
+  // Once it answers, FREE members and signed-out visitors get the cover, and the whole card is a link to the PRO page (owner, fixes-1204); the owner's accounts read as PRO, so they never do.
   const settled = useMemberSettled();
-  const covered = locked && settled;
+  const ownerAccount = useOwnerAccount();
+  const covered = deskCovered(plan, settled);
   // PRO tiles (owner pack home-tiles-1203): members and the owner's accounts (AGENTS.md, operator access); until the check
   // answers, the remembered member hint decides, as in the sidebar, so the grid does not change shape after it appears.
-  const ownerAccount = useOwnerAccount();
   const hint = useSyncExternalStore(() => () => {}, () => document.documentElement.dataset.memberHint ?? "", () => "");
   const proTiles = ownerAccount || plan === "pro" || (!settled && plan === null && hint !== "");
   // Every PRO name sits on two lines at the owner's break points; English stays on one line where it fits.
@@ -42,16 +42,17 @@ export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; on
     </nav>}
     <nav id="rizels-desk" className={`${styles.reading} ${covered ? styles.readingLocked : ""}`} aria-label={t("リゼルのリサーチ", "RIZEL’s research")}>
       <div className={styles.deskHeading}><span>RIZEL’S DESK</span><span className={styles.deskEdition}>TECH PHASE PRO</span></div>
+      <div inert={covered || undefined}>
       <Link href="/research/notes" className={styles.deskLead}><div><strong>{t("リゼルのひとりごと", "RIZEL’s Notes")}</strong><p>{t("数字の先にある、相場の着眼点。", "A perspective beyond the numbers.")}</p></div><span aria-hidden="true">→</span></Link>
       <div className={styles.deskPair}>
         <Link href="/research/qa"><strong>{t("リゼルに聞く", "Ask Rizel")}</strong><span className={styles.deskSmall}>{t("疑問から、理解を深める", "Questions worth exploring")}</span><span aria-hidden="true">→</span></Link>
         <Link href="/research/weekly"><strong>{t("週刊PRO", "PRO Weekly")}</strong><span className={styles.deskSmall}>{t("一週間の変化と展望", "Recap & outlook")}</span><span aria-hidden="true">→</span></Link>
       </div>
-      {covered && <div className={styles.deskOverlay}>
-        <div className={styles.overlayCaption}><span className={styles.overlayLabel}>TECH PHASE PRO</span><strong><span className={styles.overlayLock} aria-hidden="true">🔒</span>{t("PRO会員限定", "Exclusive to PRO")}</strong></div>
-      </div>}
+      </div>
+      {covered && <Link href="/research/pro" className={styles.deskOverlay}>
+        <span className={styles.overlayCaption}><span className={styles.overlayLabel}>TECH PHASE PRO</span><strong><span className={styles.overlayLock} aria-hidden="true">🔒</span>{t("PRO会員限定", "Exclusive to PRO")}</strong></span>
+      </Link>}
     </nav>
-    {covered && <button type="button" className={styles.proHint} onClick={onPro}><strong>{t("PROの限定機能を見る", "Explore PRO-exclusive features")} →</strong></button>}
   </>;
 }
 
