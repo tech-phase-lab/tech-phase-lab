@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/resolute/legal/commerce", destination: "/commerce", permanent: false },
       { source: "/research/value-check", destination: "/research/treasure-hunt", permanent: false },
+      // The old plan page (/research?tab=pro) became /research/pro (owner pack pro-page-flash-1204).
+      { source: "/research", has: [{ type: "query", key: "tab", value: "pro" }], destination: "/research/pro", permanent: false },
       // The pre-launch introduction pages (Oct 5) were removed (owner, Nov 29). Links given to payment providers keep working.
       { source: "/intro/terms.html", destination: "/terms", permanent: true },
       { source: "/intro/terms-en.html", destination: "/terms?lang=en", permanent: true },
