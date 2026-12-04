@@ -53,7 +53,7 @@ export default function EconomicReleaseItem({ view, time, lang, zone, withdraw }
   if (!view.expandable && !withdraw) return <li><div className={calendarStyles.plainRow}>{time}{name}</div></li>;
   const values = view.history.flatMap(item => item.value === null ? [] : [item.value]);
   const low = Math.min(...values), high = Math.max(...values);
-  const impact = view.display ? techImpact({ key: view.key, value: view.value, previous: view.previous?.value ?? null, history: view.history }, lang) : null;
+  const impact = view.display ? techImpact({ key: view.key, value: view.value, previous: view.previous?.value ?? null, forecast: view.forecast?.value ?? null, history: view.history }, lang) : null;
   return <li><details className={calendarStyles.release}>
     <summary>{time}{name}<span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
     <div className={`${calendarStyles.eventDetails} ${calendarStyles.releaseDetails}`}>
