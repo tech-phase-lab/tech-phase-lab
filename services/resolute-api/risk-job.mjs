@@ -258,11 +258,12 @@ async function summaryAttempt(candidate,input,{model,instructions,schema,pool,no
  * unlimited when absent). When the first model is refused outright (MODEL_UNAVAILABLE, e.g. not offered to this key), `run.primaryDown`
  * is set and the rest of the run uses the backstop only. `cause: false` leaves the cause out (instructions and schema), `bodyChars`
  * sends only the first part of a long article (the checks still read the whole text). */
-export async function generate(candidate,pool,now,fetcher,{log=console.log,why={},model=DEFAULT_MODEL,backstop=null,run=null,cause=true,bodyChars=null,japaneseTitle=false}={}){
+export async function generate(candidate,pool,now,fetcher,{log=console.log,why={},model=DEFAULT_MODEL,backstop=null,run=null,cause=true,bodyChars=null,japaneseTitle=false,extraInstructions=''}={}){
  if(!process.env.RESOLUTE_OPENAI_API_KEY)throw Error('MODEL_NOT_CONFIGURED');
  const dates=publicationDates(candidate.publishedAt),body=bodyChars?candidate.body.slice(0,bodyChars):candidate.body;
  const input=JSON.stringify({title:candidate.title,body,source:candidate.source,...(candidate.publisher?{publisher:candidate.publisher}:{}),...(candidate.tickers?.length?{tickers:candidate.tickers}:{}),publishedAt:candidate.publishedAt,publishedDateTokyo:dates.tokyo,publishedDateNewYork:dates.newYork});
- const base={instructions:cause?SUMMARY_INSTRUCTIONS:SUMMARY_INSTRUCTIONS_NO_CAUSE,schema:cause?OUTPUT_SCHEMA:OUTPUT_SCHEMA_NO_CAUSE,pool,now,fetcher,why,log,japaneseTitle};
+ // `extraInstructions`: a caller's own rule added at the end (the Shock Gauge redesign's short-headline rule, owner Dec 5).
+ const base={instructions:(cause?SUMMARY_INSTRUCTIONS:SUMMARY_INSTRUCTIONS_NO_CAUSE)+(typeof extraInstructions==='string'?extraInstructions:''),schema:cause?OUTPUT_SCHEMA:OUTPUT_SCHEMA_NO_CAUSE,pool,now,fetcher,why,log,japaneseTitle};
  if(!backstop||backstop===model)return summaryAttempt(candidate,input,{...base,model});
  if(!run?.primaryDown){
   try{const article=await summaryAttempt(candidate,input,{...base,model,quiet:true});if(article)return article;if(run)run.primaryRejected=(run.primaryRejected??0)+1;}
