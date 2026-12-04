@@ -110,11 +110,47 @@ const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自�
 export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15}(?:で分かります|で見えます|が焦点|に注目|を待ちます|待ち)|焦点(?:です|だ|になります|は)|注目(?:です|だ|しています|したい|は)|に注目|が焦点|で分かります|で見えてきます|で見えてくる|待ちです|を待つ(?:だけ|しかない)?(?:です|。|$)/;
 /** RESOLUTE is a crash-preparedness kit (owner, Dec 3: 「どういう立ち回りがいいのか、どう行動したらいいのか、本来の目的が書かれてない」):
  * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
-export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送/;
+export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
-export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[] };
+export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
+  /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
+  recent?: readonly string[] };
 /** The good examples' own phrases (owner, Dec 3: 「意識しすぎて同じ内容にならないように」): a drafted line must not copy them word for word. */
 export const EXAMPLE_COPY = /自分のルールを見返して|冷静に対処しましょう/;
+// ---- The same advice every day (owner, Dec 5 mail: 「決めた配分と積立」 in both stories today and yesterday; 「毎回変えないと話にならん」). ----
+/** How many days back the published and mailed lines are read (the day's own other lines are `others`). */
+export const REDO_RECENT_DAYS = 3;
+/** The core stance words: a line that uses one of them is refused when a line of the same edition or of the recent days used it. */
+export const STANCE_KEYS: readonly string[] = ['配分', '積立', '崩さ', '淡々', 'ルール', 'やることは'];
+/** Subject phrases every stance shares (「長く持つ人は」): never counted as the same advice. */
+const STANCE_FILLER = /長く持つ人|長期で持つ人|長く持つ|私の答え/g;
+const JA_SENT = (x: string) => x.normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(y => y.trim()).filter(Boolean);
+/** The sentences of a line that carry its stance (STANCE), with the filler subject, digits and punctuation taken out. */
+function stanceText(line: string): string {
+  return JA_SENT(line).filter(x => STANCE.test(x)).join('').replace(STANCE_FILLER, '').replace(/[0-9.,%+\-−、。！？!?\s]/g, '');
+}
+/** 4-character Japanese n-grams with at least one kanji or katakana (a stance phrase: 「決めた配」「慌てて手」「追いかけ」). */
+function stanceGrams(text: string): Set<string> {
+  const chars = [...text], out = new Set<string>();
+  for (let i = 0; i + 4 <= chars.length; i++) { const g = chars.slice(i, i + 4).join(''); if (/[\p{Script=Han}\p{Script=Katakana}]/u.test(g) && /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]+$/u.test(g)) out.add(g); }
+  return out;
+}
+/** What a drafted line's stance shares with earlier lines: the core stance words both use, and the 4-character stance phrases both
+ * use (a phrase that is also in this story's own headline or summary, such as 「半導体株」, does not count). Empty: new advice. */
+export function stanceRepeats(ja: string, prior: readonly string[], news = ''): string[] {
+  const mine = stanceText(ja);
+  if (!mine) return [];
+  const own = news.normalize('NFKC'), hits = new Set<string>();
+  const grams = [...stanceGrams(mine)].filter(g => !own.includes(g));
+  for (const p of prior) {
+    if (typeof p !== 'string' || !p.trim()) continue;
+    const theirs = p.normalize('NFKC');
+    for (const k of STANCE_KEYS) if (ja.normalize('NFKC').includes(k) && theirs.includes(k)) hits.add(k);
+    const other = stanceText(p);
+    for (const g of grams) if (other.includes(g)) hits.add(g);
+  }
+  return [...hits];
+}
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
 export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
   const raw = typeof line?.ja === 'string' ? line.ja : '';
@@ -157,7 +193,47 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   const endsOf = (x: string) => x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));
   const used = new Set((facts.others ?? []).flatMap(endsOf));
   if (endsOf(ja).some(e => used.has(e))) codes.push('ending-repeat');
+  // The same advice as another line of the day or of the recent editions (owner, Dec 5).
+  if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
+}
+
+// ---- The headline (owner, Dec 5: 「Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念」 should be only the cause). ----
+/** A headline is one short plain-Japanese line that says the cause or the point. */
+export const REDO_TITLE_MAX = 25;
+const JA_CHAR = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
+/** A colon that is not part of a time (「ブライアン・サリバン：」「〜：」). */
+const TITLE_COLON = /(?<!\d)[:：]|[:：](?!\d)/;
+/** The 「〜の理由」「〜のわけ」「なぜ〜か」 headline style. */
+const TITLE_WHY = /理由(?:とは)?[？?]?$|わけ[？?]?$|ワケ[？?]?$|^なぜ|なぜ[^。]*[？?]$/;
+/** A run of three or more names joined by 、 or , (「Nvidia、AMD、Intelの株」). */
+const NAME = '(?:[A-Za-z][A-Za-z0-9.&\'-]*|[\\p{Script=Katakana}ー]{2,}(?:[・･][\\p{Script=Katakana}ー]{2,})?)';
+const NAME_LIST = new RegExp(`${NAME}\\s*[、,]\\s*${NAME}\\s*(?:[、,]|と|や)\\s*${NAME}`, 'u');
+/** A space between Japanese words: a full-width space, or an ASCII space next to a Japanese character (two clauses joined). */
+const TITLE_SPACE = /\u3000|[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー] +\S|\S +[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
+/** Fixed codes for a headline that breaks the rule: 'long' (over REDO_TITLE_MAX), 'space' (two clauses joined by a space), 'speaker'
+ * (「人名：」 or another 「〜：」 prefix), 'why' (the 「〜の理由」 style), 'ticker-list' (three or more tickers or companies). */
+export function redoTitleIssues(title: unknown): string[] {
+  if (typeof title !== 'string' || !title.trim()) return ['empty'];
+  const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
+  if ([...t].length > REDO_TITLE_MAX) codes.push('long');
+  if (TITLE_SPACE.test(raw)) codes.push('space');
+  if (TITLE_COLON.test(t)) codes.push('speaker');
+  if (TITLE_WHY.test(t)) codes.push('why');
+  if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
+  return codes;
+}
+/** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
+ * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */
+export function redoTitleFallback(title: string): string {
+  if (typeof title !== 'string') return title;
+  let t = title.trim();
+  const parts = t.split(/\u3000+| +(?=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー])|(?<=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]) +/u).map(x => x.trim()).filter(Boolean);
+  if (parts.length > 1 && JA_CHAR.test(parts[parts.length - 1])) t = parts[parts.length - 1];
+  const colon = t.search(/(?<!\d)[:：]|[:：](?!\d)/);
+  if (colon >= 0 && JA_CHAR.test(t.slice(colon + 1))) t = t.slice(colon + 1).trim();
+  t = t.replace(/の?(?:理由(?:とは)?|わけ|ワケ)[？?]?$/u, '').trim();
+  return t && JA_CHAR.test(t) ? t : title.trim();
 }
 
 // ---- The pre-publish gate. ----
