@@ -110,6 +110,7 @@ async function mountCancel({ lang = "ja", value = contract(), cancelWorks = true
     "../../use-research-language": { useResearchLanguage: () => [lang, () => {}] },
     "../account-data": { readContract: v => v, getJson: async url => { calls.push(url); return current; } },
     "../billing/billing-data": billingData,
+    "./card-stop": load("../app/research/account/cancel/card-stop.tsx"),
     "@/lib/membership/billing-client": { billingSummary: v => v, billingRequest: async (action, body) => {
       calls.push(body ? `${action}:${body.id}` : action);
       if (action === "status") return { subscription: { id: "sub-1", state: "active" } };

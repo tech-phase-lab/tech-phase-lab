@@ -6,6 +6,7 @@ import { useResearchLanguage } from "../../use-research-language";
 import { billingRequest, billingSummary } from "@/lib/membership/billing-client";
 import { getJson, readCard, readContract, type CardInfo, type Contract } from "../account-data";
 import { dayLabel } from "../billing/billing-data";
+import CardStopGuide from "./card-stop";
 import styles from "./styles.module.css";
 
 type Mode = "live" | "sandbox";
@@ -55,14 +56,9 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
   const active = contract?.status === "active" && contract.verification === "verified";
   return <ResearchToolShell lang={lang} setLang={setLang} title={t("PROを解約しますか？", "Cancel PRO?")} description="" showHeading={false}>
     <div className={styles.page}>
-      {pendingStop?.stopUrl ? <div className={styles.done} data-card-stop="">
-        <h1 className={styles.doneTitle}>{t("最後に、カード決済の自動課金を止めてください", "One last step: stop the card's automatic billing")}</h1>
-        <p className={styles.doneText}>{t("下のボタンからROBOT PAYMENT（カード決済会社）の退会フォームを開き、次の2つの番号を入れて「退会」を押してください。止めた後も、" + (until ?? "期間の終わり") + "までPROを使えます。",
-          "Open ROBOT PAYMENT's (our card processor) stop form below, enter these two numbers and press the stop button. You keep PRO until " + (until ?? "the end of the paid period") + ".")}</p>
-        <p className={styles.doneText} data-card-numbers="">{t("決済番号", "Payment number")}: <b>{pendingStop.paymentNumber}</b><br />{t("自動課金番号", "Auto-charge number")}: <b>{pendingStop.autoChargeNumber}</b></p>
-        <a className={styles.stop} href={pendingStop.stopUrl} target="_blank" rel="noopener noreferrer">{t("退会フォームを開く", "Open the stop form")}</a>
+      {pendingStop?.stopUrl ? <CardStopGuide ja={ja} card={pendingStop} until={until}>
         <Link className={styles.back} href="/research/account" prefetch={false}>{t("戻る", "Back")}</Link>
-      </div> : (done || stopped) && until ? <div className={styles.done} data-cancel-done="">
+      </CardStopGuide> : (done || stopped) && until ? <div className={styles.done} data-cancel-done="">
         <div className={styles.doneMark}>{checkMark}</div>
         <h1 className={styles.doneTitle}>{t("解約しました", "PRO canceled")}</h1>
         <p className={styles.doneText}>{t(`${until}までPROを使えます`, `You can use PRO until ${until}`)}</p>

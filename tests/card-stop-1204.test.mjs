@@ -1,0 +1,53 @@
+// Owner, Dec 4: a card contract counts as stopped only when ROBOT PAYMENT's stop notice (rst=4) arrives; until then the billing
+// page shows the stop form and its two numbers again on every visit. Owner accounts keep full access throughout.
+import { legalModule } from "./support-legal-modules.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, isOwnerAccount, productionOwnerMode } from "../lib/membership/entitlements.ts";
+import { cardCheckoutAllowed } from "../lib/membership/card-payment.ts";
+
+const require = createRequire(import.meta.url);
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+function load(path, stubs = {}) {
+  const out = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : legalModule(id) ?? require(id), mod, mod.exports);
+  return mod.exports;
+}
+const Guide = load("../app/research/account/cancel/card-stop.tsx").default;
+const card = { paymentNumber: "130940208", autoChargeNumber: "1003650157", stopUrl: "https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop?aid=135796", cancelRequested: true };
+
+test("the stop form guidance uses the existing wording, the two numbers and the stop-form link (JA, EN)", () => {
+  const ja = renderToStaticMarkup(createElement(Guide, { ja: true, card, until: "1月3日", heading: "h2" }));
+  assert.match(ja, /<h2 class="doneTitle">最後に、カード決済の自動課金を止めてください<\/h2>/);
+  assert.match(ja, /止めた後も、1月3日までPROを使えます。/);
+  assert.match(ja, /決済番号: <b>130940208<\/b><br\/>自動課金番号: <b>1003650157<\/b>/);
+  assert.match(ja, /href="https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/stop\?aid=135796" target="_blank" rel="noopener noreferrer">退会フォームを開く</);
+  const en = renderToStaticMarkup(createElement(Guide, { ja: false, card, until: "Jan 3" }));
+  assert.match(en, /<h1 class="doneTitle">One last step: stop the card&#x27;s automatic billing<\/h1>/);
+  assert.match(en, /Open the stop form</);
+});
+
+test("billing shows the guidance on every visit while the stop is pending; the cancel screen shares it", () => {
+  const billing = read("../app/research/account/billing/screen.tsx");
+  assert.match(billing, /state\?\.kind === "active"\) body = <>\s*\{\/\*[^]*?\*\/\}\s*\{card\?\.cancelRequested && card\.stopUrl && card\.paymentNumber && card\.autoChargeNumber && <CardStopGuide /);
+  const cancel = read("../app/research/account/cancel/screen.tsx");
+  assert.match(cancel, /contract\?\.card\?\.cancelRequested && contract\.status === "active" \? contract\.card : null/);
+  assert.match(cancel, /<CardStopGuide ja=\{ja\} card=\{pendingStop\} until=\{until\}>/);
+  // The service no longer reports 「解約する」 alone as stopped.
+  const service = read("../services/tech-phase-billing/card.mjs");
+  assert.doesNotMatch(service, /const stopping = /);
+});
+
+test("owner accounts keep full access: both owner IDs are owners, may use card checkout, and production owner mode stays on", () => {
+  for (const owner of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) {
+    assert.equal(isOwnerAccount(owner), true);
+    assert.equal(cardCheckoutAllowed({ ROBOT_PAYMENT_ENABLED: "true", ROBOT_PAYMENT_STORE_ID: "135796" }, owner), true);
+  }
+  assert.equal(productionOwnerMode(PRODUCTION_OWNER_ACCOUNT_ID, true, "production"), true);
+});
