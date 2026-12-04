@@ -126,7 +126,10 @@ test("the saved list: RESEARCH NOTE header, four filters, the first sticky, coun
   assert.match(css, /\.savedCard\[data-bar\]::before \{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var\(--bar\); \}/);
   const saved = css.slice(css.indexOf("/* ---- 保存一覧 (owner, Dec 2)"));
   assert.doesNotMatch(saved, /#d9b56a|#b8975a|Mincho/);
-  assert.doesNotMatch(dashboard, /styles\.ribbon|MY RESEARCH/);
+  assert.doesNotMatch(dashboard, /MY RESEARCH/);
+  // fixes-1204: the mint ribbon and the saved count (a button that opens the saved list) are back at the top right, shown at 0 too.
+  assert.match(dashboard, /<span className=\{styles\.ribbon\} aria-hidden="true" \/>\n\s*<button type="button" className=\{styles\.savedCount\}[^\n]*onClick=\{\(\) => openView\("saved"\)\}><Bookmark filled \/><strong>\{savedTotal\}<\/strong><\/button>/);
+  assert.match(css, /\.savedHeader \.ribbon \{ background:#5de0b0; \}/);
 });
 
 test("the monitor keeps the same pens and stamps as the app", () => {

@@ -7,7 +7,7 @@ import { useChartStore } from "./use-chart-store";
 import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
 import { shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
-import { bannerLine, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
+import { bannerLine, closedBandClose, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
@@ -280,6 +280,8 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130)
   // and no after-hours line under the cards (owner, Nov 15).
   const closedDay = now === null ? null : closedDayClose(new Date(now));
+  // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204).
+  const bandClose = now === null ? null : closedBandClose(new Date(now));
   const shownPrice = quote?.price ?? last?.close ?? null;
   const tone = toneOf(quote?.percentChange ?? null);
   const first = indexQuotes ? Object.values(indexQuotes)[0] : undefined;
@@ -299,7 +301,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}
-      <div className={styles.state} data-closed-band={first && closedDay ? "true" : undefined}>{first ? closedDay && now !== null ? <ClosedBand ja={ja} close={closedDay} opensAt={nextPreMarketOpen(new Date(now))} minute={now} open={openLine} />
+      <div className={styles.state} data-closed-band={first && bandClose ? "true" : undefined}>{first ? bandClose && now !== null ? <ClosedBand ja={ja} close={bandClose} opensAt={nextPreMarketOpen(new Date(now))} minute={now} open={openLine} />
         : openLine : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
         const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);

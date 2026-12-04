@@ -101,6 +101,15 @@ export function closedDayClose(at: Date): ClosedDay | null {
   const d = new Date(day);
   return { month: d.getUTCMonth() + 1, day: d.getUTCDate(), weekday: d.getUTCDay() };
 }
+/** The closed-day band's close (owner, fixes-1204): everything closedDayClose covers, plus a trading weekday from the end of the after-hours session
+ * (20:00 New York time) until the next pre-market starts at 04:00, which shows that evening's (or the previous trading day's) close.
+ * closedDayClose itself is unchanged: it still marks weekends and holidays, where the after-hours line under the cards is dropped. */
+export function closedBandClose(at: Date): ClosedDay | null {
+  const weekend = closedDayClose(at);
+  if (weekend) return weekend;
+  const now = newYorkDay(at);
+  return now.minutes >= 20 * 60 || now.minutes < 4 * 60 ? lastCloseDay(at) : null;
+}
 /** The trading day whose close is the latest price while nothing trades (owner, Nov 29): `marketPhase(at)` is "closed" (a weekend, an NYSE
  * holiday, or a weekday before 04:00 or after the after-hours session). After the evening session it is that day; otherwise the trading day before. */
 export function lastCloseDay(at: Date): ClosedDay {

@@ -149,3 +149,6 @@
 .grid strong>span{display:block;white-space:nowrap}
 .grid:not(.proGrid) strong{font-weight:700}
 }
+
+/* Owner, fixes-1204: the covered card is one link to the PRO page; the cover takes the taps (the desk under it is inert). */
+a.deskOverlay{pointer-events:auto;cursor:pointer;text-decoration:none}
