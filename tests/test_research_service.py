@@ -3767,6 +3767,53 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertTrue(state["enabled"])
         self.assertEqual(state["queued"], 0)
 
+    def test_generation_thread_survives_a_locked_database_at_startup_recovery(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        rounds = []
+
+        def one_round():
+            rounds.append(1)
+            app.stop_event.set()
+
+        real_recover = monitor.recover_generation_jobs
+        calls = []
+
+        def recover(db, *args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise sqlite3.OperationalError("database is locked")
+            return real_recover(db, *args, **kwargs)
+
+        with patch.object(service, "GENERATION_BUSY_RETRY_SECONDS", (0,)), \
+                patch.object(monitor, "recover_generation_jobs", side_effect=recover), \
+                patch.object(app, "process_generation_job", side_effect=one_round):
+            app.run_generation()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(rounds, [1])
+
+    def test_generation_thread_survives_a_locked_database_while_processing_a_job(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        app.generation_interval = 0
+        rounds = []
+
+        def job():
+            rounds.append(1)
+            if len(rounds) == 1:
+                raise sqlite3.OperationalError("database is locked")
+            app.stop_event.set()
+
+        with patch.object(app, "process_generation_job", side_effect=job):
+            app.run_generation()
+        self.assertEqual(len(rounds), 2)
+
+    def test_generation_startup_recovery_still_raises_errors_other_than_a_lock(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        with patch.object(monitor, "recover_generation_jobs", side_effect=sqlite3.OperationalError("no such table: x")), \
+                patch.object(app, "process_generation_job") as job:
+            with self.assertRaises(sqlite3.OperationalError):
+                app.run_generation()
+        job.assert_not_called()
+
     def test_generation_queue_waits_for_body_then_claims_once(self):
         url = "https://nebius.com/newsroom/new-release"
         with monitor.connect(self.db_path) as db:

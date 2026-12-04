@@ -119,6 +119,8 @@ WEB_PUSH_POLL_SECONDS = 5
 PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
 PUSH_BUSY_RETRY_SECONDS = (0.2, 0.6)
+# Waits between tries of the brief-generator's startup recovery while the database is locked (the last one repeats).
+GENERATION_BUSY_RETRY_SECONDS = (0.5, 1, 2, 5, 10, 30)
 WEB_PUSH_STALE_SECONDS = 30
 WEB_PUSH_SLOW_POLL_MS = 10_000
 WEB_PUSH_STALLED_SECONDS = 300
@@ -3633,11 +3635,34 @@ class AutomaticMonitor:
                 usage=usage, retry_after_seconds=retry_after_seconds
             )
 
-    def run_generation(self):
-        with self.db_lock, monitor.connect(self.db_path) as db:
-            monitor.recover_generation_jobs(db)
+    def recover_generation_jobs_with_retry(self):
+        """Nov 30 (production, right after a restart): one "database is locked" in the startup recovery killed the brief-generator
+        thread for the rest of the process. A busy/locked database is tried again with growing waits until it succeeds or the
+        service stops; any other error is raised as before."""
+        attempt = 0
         while not self.stop_event.is_set():
-            self.process_generation_job()
+            try:
+                with self.db_lock, monitor.connect(self.db_path) as db:
+                    return monitor.recover_generation_jobs(db)
+            except sqlite3.OperationalError as exc:
+                if not web_push.is_busy(exc):
+                    raise
+                delay = GENERATION_BUSY_RETRY_SECONDS[min(attempt, len(GENERATION_BUSY_RETRY_SECONDS) - 1)]
+                attempt += 1
+                print(json.dumps({"event": "generation-recovery-retry", "attempt": attempt, "error": "database-busy"}), flush=True)
+                self.stop_event.wait(delay)
+        return None
+
+    def run_generation(self):
+        self.recover_generation_jobs_with_retry()
+        while not self.stop_event.is_set():
+            try:
+                self.process_generation_job()
+            except sqlite3.OperationalError as exc:
+                # A transient lock while claiming or finishing a job must not end the thread; the next round tries again.
+                if not web_push.is_busy(exc):
+                    raise
+                print(json.dumps({"event": "generation-job-retry", "error": "database-busy"}), flush=True)
             self.stop_event.wait(self.generation_interval)
 
     def perform_backup(self):
