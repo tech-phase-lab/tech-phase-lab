@@ -7,6 +7,7 @@ import AgreeButton from "../legal/agree-button";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
 import PaySheet, { type PayMethod } from "./pay-sheet";
+import { rememberAccountReturn } from "@/lib/research/account-return";
 
 export type OfferCurrency = "JPY" | "USD";
 export type OfferPeriod = "month" | "year";
@@ -41,7 +42,7 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * that goes straight to PayPal (no confirmation sheet), then the feature list (children). Gold is used on this card only.
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, busy = false, disabled = false, notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
   /** Card payment (ROBOT PAYMENT, yen only). When given, the button reads 「申し込む」 and opens お支払い方法 (owner pack checkout-1203). */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
@@ -49,6 +50,9 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
   cardCheck?: boolean;
   /** Card payment decided on the server before the page is sent (owner pack pro-page-flash-1204), so the first paint already has the right button. */
   cardAvailable?: boolean;
+  /** Signed-out readers on the PRO page (owner pack pro-page-flash-1204): the same 「申し込む」 and gold row; pressing it (ticked) signs in
+   * first, then comes back to this page, where the ticked consent and the chosen month/year and currency are kept. */
+  signInHref?: string;
 }) {
   // Card not available (everyone but testers and the owner until launch, and signed-out readers): the card is exactly as before.
   // null: not known yet (only a linking card the server did not decide for); the button and consent row keep their place empty until then.
@@ -61,7 +65,7 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
     return () => { active = false; };
   }, [cardCheck, href, cardAvailable]);
   const cardPending = linkCard === null;
-  const cardMode = Boolean(onCardSubscribe && onSubscribe) || (Boolean(href) && (linkCard === true || (cardCheck && cardAvailable === true)));
+  const cardMode = Boolean(signInHref) || Boolean(onCardSubscribe && onSubscribe) || (Boolean(href) && (linkCard === true || (cardCheck && cardAvailable === true)));
   const [sheet, setSheet] = useState<string | null>(null);
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
@@ -98,8 +102,13 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
     try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
     window.location.assign(`${withConsent(href, at)}&pay=${method}`);
   }
+  function signIn(to: string, at: string) {
+    remember({ currency, period });
+    try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); rememberAccountReturn(sessionStorage, window.location.pathname); } catch { /* the link still carries it */ }
+    window.location.assign(withConsent(to, at));
+  }
   const cardShape = (pending: boolean) => <><ConsentCheck en={!ja} consent={consent} gold />
-    <button type="button" className={styles.paypal} disabled={pending || busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) setSheet(at); }}>
+    <button type="button" className={styles.paypal} disabled={pending || busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else setSheet(at); } }}>
       {t("申し込む", "Subscribe")}</button>{!pending && <ConsentError en={!ja} consent={consent} />}</>;
   return <article className={`${styles.proCard} ${priceFont.variable}`} data-choice={choiceRead ? "read" : undefined}>
     <div className={styles.head}>

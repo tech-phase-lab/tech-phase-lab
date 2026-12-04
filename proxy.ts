@@ -10,6 +10,12 @@ const identity = clerkMiddleware(async (auth, request) => {
   if (href) return NextResponse.redirect(new URL(href, request.url), 307);
 });
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  // /research?tab=pro is redirected to /research/pro (next.config.ts), which carries the query over: drop the leftover tab (owner pack pro-page-flash-1204).
+  if (request.nextUrl.pathname === "/research/pro" && request.nextUrl.searchParams.has("tab")) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete("tab");
+    return NextResponse.redirect(url, 307);
+  }
   if (!process.env.CLERK_SECRET_KEY || !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) return NextResponse.next();
   return identity(request, event);
 }

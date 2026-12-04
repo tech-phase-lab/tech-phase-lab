@@ -93,7 +93,7 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
   // back here), the FREE card under it, as on the old plan page. The card's crown and name are the heading; the h1 is for screen readers.
   if (view === "pro" && member.status === "signed-out" && !(isLoaded && isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title="Tech Phase PRO" description="">
     <div className={accountStyles.page}><h1 className={accountStyles.srOnly}>Tech Phase PRO</h1>
-      <div className={accountStyles.plans}><ProOfferCard ja={ja} href="/research/account" cardCheck cardAvailable={false}><ProFeatures ja={ja} /></ProOfferCard><FreeCard ja={ja} /></div>
+      <div className={accountStyles.plans}><ProOfferCard ja={ja} signInHref="/research/account"><ProFeatures ja={ja} /></ProOfferCard><FreeCard ja={ja} /></div>
     </div>
   </ResearchToolShell>;
   // Between finishing the sign-in code and the redirect the screen only waits: show nothing (no empty framed card).

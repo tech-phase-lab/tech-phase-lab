@@ -33,7 +33,7 @@ const legalStubs = {
   "../legal/agree-button": { default: () => createElement("button", { "data-agree": "" }) },
   "../legal/consent-check": { ConsentCheck: ({ gold }) => createElement("label", { "data-consent": gold ? "gold" : "underlined" }), ConsentError: () => null, useConsent: () => ({ agreedAt: null, require: () => null, restore: () => {} }) },
 };
-const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, ...legalStubs });
+const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, ...legalStubs });
 const cards = load("../app/research/plan-cards.tsx", { "./pro-offer-card": offer, "./price-font": { priceFont: { variable: "price-font" } } });
 
 function proPage(member = {}, cardAvailable = false) {
@@ -64,6 +64,10 @@ test("/research/pro: the FREE card under the PRO card for FREE and signed-out re
   const out = signedOutPage();
   assert.match(out, /class="plans"><article class="proCard[\s\S]*data-free-card=""/);
   assert.doesNotMatch(out, /data-sign-in/);
+  // Signed out: the same 「申し込む」 and gold consent row as card members, never the old PayPal-only form (it signs in first).
+  assert.match(out, /data-consent="gold"[\s\S]*data-subscribe="">申し込む</);
+  assert.doesNotMatch(out, /PayPalで申し込む|data-agree|underlined|data-card-pending/);
+  assert.match(read("../app/research/account/screen.tsx"), /<ProOfferCard ja=\{ja\} signInHref="\/research\/account">/);
   assert.doesNotMatch(proPage({ plan: "pro" }), /data-free-card/);
 });
 
@@ -119,7 +123,12 @@ test("price font: display block; the same file preloaded only by the PRO and acc
   assert.match(read("../app/research/account/page.tsx"), /renderAccount\("account"\)/);
 });
 
-test("/research?tab=pro opens /research/pro", async () => {
+test("/research?tab=pro opens /research/pro, without the leftover tab=pro", async () => {
+  const source = read("../proxy.ts");
+  assert.match(source, /request\.nextUrl\.pathname === "\/research\/pro" && request\.nextUrl\.searchParams\.has\("tab"\)/);
+  assert.match(source, /url\.searchParams\.delete\("tab"\);\n\s*return NextResponse\.redirect\(url, 307\);/);
+  // It runs before the Clerk check, so it works with or without the sign-in keys.
+  assert.ok(source.indexOf('searchParams.delete("tab")') < source.indexOf("CLERK_SECRET_KEY"));
   const redirects = await config.redirects();
   assert.ok(redirects.some(r => r.source === "/research" && r.destination === "/research/pro" && r.permanent === false && r.has?.[0]?.type === "query" && r.has[0].key === "tab" && r.has[0].value === "pro"));
 });
