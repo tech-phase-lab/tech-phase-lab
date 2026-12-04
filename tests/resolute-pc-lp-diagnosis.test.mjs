@@ -13,7 +13,7 @@ test("the LP PC layout is CSS at 1024px and wider; the phone keeps its layout", 
   assert.match(css, /\.pcBar \{ display:none; \}/);
   assert.match(css, /\.featureGrid, \.visualPair, \.bookCard \{ display:contents; \}/);
   assert.match(pc, /\.pcBar \{ position:fixed;/);
-  assert.match(pc, /word-break:auto-phrase/);
+  assert.doesNotMatch(pc, /auto-phrase/); // pc-home-wrap-1204
   // Side-by-side panels stretch to the same height.
   for (const rule of [".featureGrid {", ".nights {", ".faq {", ".visualPair {"]) assert.match(pc.slice(pc.indexOf(rule)), /align-items:stretch/, rule);
   // Never cut words with "…".
@@ -50,7 +50,7 @@ test("the diagnosis uses the shared PC frame and the new phone look, with the sa
 test("the phone diagnosis uses the shared look (#871) and only lays out its own parts", () => {
   const diag = read("../app/resolute/diagnosis.module.css"), screen = read("../app/resolute/screen.tsx");
   const own = diag.slice(diag.indexOf("/* ① Rule diagnosis (owner, Nov 25"));
-  assert.match(own, /\.diag\{word-break:auto-phrase\}/);
+  assert.doesNotMatch(own, /auto-phrase/); // pc-home-wrap-1204
   // No own versions of the shared panels, buttons or pills.
   assert.doesNotMatch(own, /\.(primary|secondary|pill|panel)\b[^{]*\{/);
   assert.match(screen, /<SectionHeading label=\{eyebrow\}/);

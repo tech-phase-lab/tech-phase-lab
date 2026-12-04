@@ -1089,7 +1089,7 @@
 .scenarios > div { border-top:1px solid var(--line); padding-top:14px; }
 .scenarios h4 { font-size:14px; line-height:1.65; margin:0 0 7px; color:#e0e7ee; }
 .scenarios p { font-size:14px; line-height:1.9; color:#bbc7d2; margin:0; }
-.detail h2 { text-wrap:balance; }
+
 .sources {
   margin-top:25px;
   border-top:1px solid var(--line);

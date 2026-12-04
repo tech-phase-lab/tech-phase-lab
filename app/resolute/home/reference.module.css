@@ -4,7 +4,7 @@
 .root * { box-sizing:border-box; }
 .root { margin:0; position:relative; isolation:isolate; overflow:hidden; min-height:100vh; padding:20px 16px 40px;
   background:none; color:var(--ink); font-family:var(--font); font-size:16px; line-height:1.8; }
-.root, .root * { word-break:auto-phrase; overflow-wrap:break-word; }
+.root, .root * { overflow-wrap:break-word; }
 .wrap { position:relative; z-index:1; max-width:600px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
 .root a,.root button { font-family:inherit; text-align:inherit; cursor:pointer; }
 .root button { font-size:inherit; }
@@ -65,7 +65,7 @@
   background:linear-gradient(90deg,color-mix(in srgb,var(--c,#d8b36a) 12%,transparent),rgba(255,255,255,.02) 55%); }
 .news b { color:var(--c,var(--gold2)); letter-spacing:.12em; font-weight:500; font-size:14px; text-shadow:0 0 10px color-mix(in srgb,var(--c,#d8b36a) 55%,transparent); }
 .news b span { color:#33425a; }
-.headline { font-weight:600; text-wrap:balance; }
+.headline { font-weight:600; }
 @keyframes star { from { opacity:0; transform:scale(.4) rotate(-30deg); } to { opacity:1; transform:none; } }
 .news b i { font-style:normal; display:inline-block; animation:star .5s ease calc(.6s + var(--o,0s)) both; }
 .news b i:nth-child(2) { --o:.12s; } .news b i:nth-child(3) { --o:.24s; } .news b i:nth-child(4) { --o:.36s; } .news b i:nth-child(5) { --o:.48s; }
@@ -80,7 +80,7 @@
 .todayCard { position:relative; display:flex; flex-direction:column; gap:14px; padding:22px 18px; border-radius:22px; border:1px solid rgba(216,179,106,.75);
   background:radial-gradient(420px 220px at 20% 0%,rgba(216,179,106,.10),transparent 70%),linear-gradient(180deg,#141b26,#0c121b);
   box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 24px rgba(216,179,106,.10); }
-.todayCard, .todayCard * { word-break:auto-phrase; overflow-wrap:break-word; }
+.todayCard, .todayCard * { overflow-wrap:break-word; }
 .todayText { display:flex; flex-direction:column; gap:14px; min-width:0; }
 .todayEyebrow { font-size:12px; letter-spacing:.3em; color:var(--gold); }
 .todayHead { margin:0; font-family:var(--serif); font-weight:600; font-size:28px; line-height:1.35; color:var(--gold2); letter-spacing:.04em; }

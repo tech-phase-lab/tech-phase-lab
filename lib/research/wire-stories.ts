@@ -361,10 +361,30 @@ export function primaryTickers(tickers: readonly string[]) {
 export const similarStory = similar;
 export const STORY_WINDOW_MS = WINDOW_MS;
 
+/** Owner, Dec 4 (ANT shown twice: 「アンソロピック、IPO後の変動乗り越えナスダック100入り確保」 and 「Anthropicが12月21日にNasdaq-100に加入」):
+ * outlets word one event so differently, in either language and script, that neither rule above joins them. A few key facts are read
+ * in both languages, with their aliases (Nasdaq-100 / ナスダック100), into one key; two headlines of the same company within 24 hours
+ * with the same fact are one event, shown once as its earliest report. The company is the ticker, so its names (Anthropic /
+ * アンソロピック) need no list. Only an index joining is read: a headline that names the index for a market move is not an event. */
+const INDEX_ALIASES: [string, RegExp][] = [
+  ["nasdaq100", /(?:nasdaq|ナスダック)100/], ["sp500", /(?:s&p|エスアンドピー)500/], ["dow", /dowjonesindustrial|ダウ(?:工業株|平均|30)/],
+];
+const INDEX_JOIN = /\b(?:join(?:s|ed|ing)?|added|addition|inclusion|included|enters?|entering|spot)\b|入り|加入|採用|組み?入れ|追加/;
+export function eventFacts(...titles: (string | null | undefined)[]): Set<string> {
+  const facts = new Set<string>();
+  for (const title of titles) {
+    const text = (title ?? "").normalize("NFKC").toLowerCase();
+    if (!INDEX_JOIN.test(text)) continue;
+    const plain = text.replace(/[\s\-‐－・.,]+/g, "");
+    for (const [key, pattern] of INDEX_ALIASES) if (pattern.test(plain)) facts.add(`index-join:${key}`);
+  }
+  return facts;
+}
+
 function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Language, watched?: ReadonlySet<string>): WireStory[] {
   const ja = lang === "ja";
   const items = storyCandidates(wire, lang, watched);
-  type Cluster = { key: string; words: Set<string>; first: number; tickers: string[]; best: (typeof items)[number]; actions: Set<string> };
+  type Cluster = { key: string; words: Set<string>; first: number; tickers: string[]; best: (typeof items)[number]; actions: Set<string>; facts: Set<string> };
   const clusters: Cluster[] = [];
   for (const entry of items) {
     const at = Date.parse(entry.item.publishedAt), key = normalized(entry.title), tokens = words(entry.item.titleEn);
@@ -379,10 +399,13 @@ function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Languag
     // companies) still joins. MKT names no company.
     const sameCompany = (c: Cluster) => entry.ticker === "MKT" || c.tickers.includes(entry.ticker) || c.tickers.every(ticker => ticker === "MKT")
       || differing(c.words, tokens) + differing(tokens, c.words) <= 1;
-    const cluster = clusters.find(c => at - c.first <= WINDOW_MS && (actions.some(action => c.actions.has(action))
+    const facts = eventFacts(entry.item.titleEn, entry.item.titleJa, entry.title);
+    const sameEvent = (c: Cluster) => entry.ticker !== "MKT" && c.tickers.includes(entry.ticker) && [...facts].some(fact => c.facts.has(fact));
+    const cluster = clusters.find(c => at - c.first <= WINDOW_MS && (actions.some(action => c.actions.has(action)) || sameEvent(c)
       || ((c.key === key || (similar(c.words, tokens) && sameCompany(c))) && !otherAction(c))));
-    if (!cluster) { clusters.push({ key, words: tokens, first: at, tickers: [entry.ticker], best: entry, actions: new Set(actions) }); continue; }
+    if (!cluster) { clusters.push({ key, words: tokens, first: at, tickers: [entry.ticker], best: entry, actions: new Set(actions), facts }); continue; }
     for (const action of actions) cluster.actions.add(action);
+    for (const fact of facts) cluster.facts.add(fact);
     if (!cluster.tickers.includes(entry.ticker)) cluster.tickers.push(entry.ticker);
     // The company's own wire text wins over a third party's rewording of it.
     if (entry.item.origin === "wire" && cluster.best.item.origin !== "wire") cluster.best = entry;

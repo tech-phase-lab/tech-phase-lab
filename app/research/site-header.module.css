@@ -117,7 +117,7 @@
 .badge svg { width:13px; height:13px; stroke:var(--gold); stroke-width:1.5; }
 .sheet .manage { position:relative; font-size:12px; color:var(--gold); }
 .cardPaid h3 { position:relative; margin:0; font-size:15px; }
-.featline { position:relative; margin:0; font-size:clamp(10px,2.75vw,11.5px); line-height:1.6; color:#cfc6ab; letter-spacing:.01em; text-wrap:balance; }
+.featline { position:relative; margin:0; font-size:clamp(10px,2.75vw,11.5px); line-height:1.6; color:#cfc6ab; letter-spacing:.01em; }
 
 /* Two short buttons under the card. */
 .tiles { position:relative; z-index:1; display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }

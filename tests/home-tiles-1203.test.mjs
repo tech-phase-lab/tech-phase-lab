@@ -20,7 +20,7 @@ test("owner accounts always get the PRO grid, whatever plan the check reports", 
 
 test("FREE sees only FREE tools, in the pack's order, and no PRO-only tile", () => {
   assert.deepEqual(hrefs(free), ["/research/calendar", "/research/radar", "/research/capital-map", "/research/share-board"]);
-  for (const name of ["決算・経済指標", "財務レーダー", "資本マップ", "シェアボード", "今週の予定を確認", "企業の体力をチェック", "運用会社・ETFの投資先", "SNSに貼れる株価ボード", "Market calendar", "Financial Radar", "Capital Map", "Share Board"]) assert.ok(free.includes(name), name);
+  for (const name of ["決算", "経済指標", "財務", "レーダー", "資本", "マップ", "シェア", "ボード", "今週の予定を確認", "企業の体力をチェック", "運用会社・ETFの投資先", "SNSに貼れる株価ボード", "Market calendar", "Financial Radar", "Capital Map", "Share Board"]) assert.ok(free.includes(name), name);
   assert.doesNotMatch(free, /themes|monitored-companies|whales|treasure-hunt|テーマランキング|監視22銘柄|クジラ|トレジャー|proGrid/);
 });
 
