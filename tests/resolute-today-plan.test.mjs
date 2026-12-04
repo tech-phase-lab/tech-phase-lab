@@ -71,7 +71,7 @@ test('home: the 今日やること card replaces 「あなたのルール」; me
  assert.ok(card.includes("{en?'Open your rulebook →':'一冊を開く →'}")&&card.includes("{en?'A moment to breathe':'今夜のひと息'}"));
  assert.ok(card.includes('fixedTodayPlan('));
  const css=readFileSync(new URL('../app/resolute/home/reference.module.css',import.meta.url),'utf8');
- assert.match(css,/\.todayCard, \.todayCard \* \{ word-break:auto-phrase;/);
+ assert.doesNotMatch(css,/auto-phrase/); // pc-home-wrap-1204
  assert.doesNotMatch(css.slice(css.indexOf('.todayCard')),/#ffb454/,'no orange text in the card');
 });
 

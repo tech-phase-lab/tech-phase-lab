@@ -135,3 +135,17 @@
 .grid.proGrid .icon{font-size:22px;line-height:1}
 .grid.proGrid strong{display:flex;flex-direction:column;align-items:center;min-height:2.7em;justify-content:center;font-size:12px;line-height:1.35;font-weight:700;letter-spacing:0;color:#f3e2b8;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:keep-all}
 .grid.proGrid strong>span{display:block;white-space:nowrap}
+
+/* PC and tablet (owner pack pc-home-wrap-1204): one row, equal columns, fixed 104px height. Phones (650px and under) are untouched. */
+.joint{display:inline}
+@media(min-width:651px){
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.grid.proGrid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:auto}
+.grid>a,.grid.proGrid>a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:104px;min-height:0;aspect-ratio:auto;padding:10px 6px;text-align:center}
+.grid>a>small{display:none}
+.grid .cardTop{flex-direction:column;justify-content:center;gap:6px}
+.grid .joint{display:none}
+.grid strong{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:2.7em;font-size:12px;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:keep-all;text-align:center}
+.grid strong>span{display:block;white-space:nowrap}
+.grid:not(.proGrid) strong{font-weight:700}
+}

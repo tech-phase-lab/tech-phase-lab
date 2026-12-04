@@ -157,7 +157,7 @@
 .diamond { width:34px; height:34px; margin:8px 0; transform:rotate(45deg); border:1.2px solid var(--gold); display:grid; place-items:center; }
 .diamond i { transform:rotate(-45deg); font-style:normal; font-family:var(--serif); font-size:15px; color:var(--gold2); }
 .coverTitle { font-family:var(--serif); font-size:8px; line-height:1.6; color:#f4ecd6; white-space:nowrap; }
-.coverNote { font-size:5.5px; line-height:1.6; color:var(--gold); word-break:keep-all; text-wrap:balance; }
+.coverNote { font-size:5.5px; line-height:1.6; color:var(--gold); word-break:keep-all; }
 .ribbon { position:absolute; top:0; right:14px; width:9px; height:34px; background:linear-gradient(180deg,#e6c97c,#b8913f); clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); z-index:2; }
 .pageFace { position:absolute; inset:0; padding:12px 13px 11px; display:flex; flex-direction:column; color:#3a2f1a; }
 .pageTop { display:flex; justify-content:space-between; font-family:var(--serif); font-size:5.5px; letter-spacing:.22em; color:#8a6f33; border-bottom:.5px solid rgba(138,111,51,.5); padding-bottom:4px; }
@@ -194,7 +194,7 @@
 /* English review (Dec 1): the larger English book (344px wide) made the page scroll sideways at 340px; below 400px it uses the
    Japanese size, which fits. */
 @media (max-width: 400px) { .bookEn { --w:150px; --h:210px; } }
-.bookEn .coverTitle { white-space:normal; text-wrap:balance; font-size:8.5px; }
+.bookEn .coverTitle { white-space:normal; font-size:8.5px; }
 .pageEn { display:flex; flex-direction:column; gap:5px; }
 .pageEn .pageTitle { margin-top:10px !important; font-size:8.5px; line-height:1.5; gap:2px; }
 .pageEn .pageTitle i { font-size:15px; }
@@ -224,7 +224,7 @@
 .pcBar { display:none; }
 .featureGrid, .visualPair, .bookCard { display:contents; }
 @media (min-width:1024px) {
- .root { word-break:auto-phrase; }
+ .root { }
  .pcBar { position:fixed; z-index:20; top:0; left:0; right:0; display:flex; align-items:center; gap:28px; height:64px; padding:0 max(32px, calc((100vw - 1200px) / 2)); background:rgba(7,11,20,.86); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid rgba(216,179,106,.14); }
  .pcLogo { display:inline-flex; align-items:center; gap:10px; text-decoration:none; }
  .pcLogo svg { width:20px; height:20px; fill:none; stroke:var(--gold); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }

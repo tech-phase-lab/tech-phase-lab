@@ -35,7 +35,7 @@ test("home tiles (English) and the US stock basics menu", () => {
 });
 
 test("headings that broke a word over two lines keep phrases together", () => {
-  assert.match(read("../app/research/themes/themes.module.css"), /\.lock h2 \{[^}]*word-break:auto-phrase; text-wrap:balance;/);
-  assert.match(read("../app/research/account/account.module.css"), /\.page \.nudgeText b\{[^}]*word-break:auto-phrase;text-wrap:balance\}/);
+  assert.doesNotMatch(read("../app/research/themes/themes.module.css"), /auto-phrase|text-wrap:\s*balance/); // pc-home-wrap-1204: plain wrapping
+  assert.doesNotMatch(read("../app/research/account/account.module.css"), /auto-phrase|text-wrap:\s*(balance|pretty)/);
   assert.match(read("../app/research/account/account.module.css"), /\.page \.resSub:lang\(en\)\{white-space:normal;/);
 });

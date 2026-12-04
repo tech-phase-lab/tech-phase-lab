@@ -22,7 +22,7 @@ export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; on
   const hint = useSyncExternalStore(() => () => {}, () => document.documentElement.dataset.memberHint ?? "", () => "");
   const proTiles = ownerAccount || plan === "pro" || (!settled && plan === null && hint !== "");
   // Every PRO name sits on two lines at the owner's break points; English stays on one line where it fits.
-  const name = (first: string, second: string, en: string) => lang === "ja" ? <><span>{first}</span><span>{second}</span></> : en;
+  const name = (first: string, second: string, en: string, joint?: string) => lang === "ja" ? <><span>{first}</span>{joint && <span className={styles.joint}>{joint}</span>}<span>{second}</span></> : en;
   const openWatch = (event: MouseEvent<HTMLAnchorElement>) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onWatch(); };
   return <>
     {proTiles ? <nav className={`${styles.grid} ${styles.proGrid}`} aria-label={t("よく使う機能", "Quick tools")}>
@@ -35,10 +35,10 @@ export default function HomeTools({ lang, onPro, onWatch }: { lang: Language; on
       <Link href="/research/treasure-hunt"><span className={styles.icon} aria-hidden="true">🧭</span><strong>{name("トレジャー", "ハント", "Treasure Hunt")}</strong></Link>
     </nav> : <nav className={styles.grid} aria-label={t("よく使う機能", "Quick tools")}>
       {/* FREE (owner pack home-tiles-1203): only tools FREE can use; no PRO-only tile appears here. */}
-      <Link href="/research/calendar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📅</span><strong>{t("決算・経済指標", "Market calendar")}</strong></span><small>{t("今週の予定を確認", "This week")}</small></Link>
-      <Link href="/research/radar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📡</span><strong>{t("財務レーダー", "Financial Radar")}</strong></span><small>{t("企業の体力をチェック", "Financial health")}</small></Link>
-      <Link href="/research/capital-map"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{t("資本マップ", "Capital Map")}</strong></span><small>{t("運用会社・ETFの投資先", "Funds and ETFs")}</small></Link>
-      <Link href="/research/share-board"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📤</span><strong>{t("シェアボード", "Share Board")}</strong></span><small>{t("SNSに貼れる株価ボード", "Price boards to share")}</small></Link>
+      <Link href="/research/calendar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算", "経済指標", "Market calendar", "・")}</strong></span><small>{t("今週の予定を確認", "This week")}</small></Link>
+      <Link href="/research/radar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📡</span><strong>{name("財務", "レーダー", "Financial Radar")}</strong></span><small>{t("企業の体力をチェック", "Financial health")}</small></Link>
+      <Link href="/research/capital-map"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{name("資本", "マップ", "Capital Map")}</strong></span><small>{t("運用会社・ETFの投資先", "Funds and ETFs")}</small></Link>
+      <Link href="/research/share-board"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📤</span><strong>{name("シェア", "ボード", "Share Board")}</strong></span><small>{t("SNSに貼れる株価ボード", "Price boards to share")}</small></Link>
     </nav>}
     <nav id="rizels-desk" className={`${styles.reading} ${covered ? styles.readingLocked : ""}`} aria-label={t("リゼルのリサーチ", "RIZEL’s research")}>
       <div className={styles.deskHeading}><span>RIZEL’S DESK</span><span className={styles.deskEdition}>TECH PHASE PRO</span></div>

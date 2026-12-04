@@ -20,7 +20,7 @@ test("RESOLUTE phone layout carries the shared look; the PC frame does not (owne
   assert.match(theme, /\.mobile \.secondary[^{]*\{[^}]*border:1px solid #d8b36a8f;border-radius:999px;[^}]*color:var\(--gold2\)/);
   assert.match(theme, /\.pill\[aria-pressed=true\][^{]*\{border-color:var\(--gold\);color:var\(--gold2\);background:var\(--rz-pill-on\)/);
   assert.match(theme, /\.bigGold,\.mobile \.bigNumber,\.mobile \.percentNumber\{font-family:var\(--rz-serif\)/);
-  assert.match(theme, /word-break:auto-phrase/);
+  assert.doesNotMatch(theme, /auto-phrase/); // pc-home-wrap-1204
   assert.doesNotMatch(theme, /repeating-linear-gradient|text-overflow:\s*ellipsis/);
   // The home page background has no diagonal stripes; the stars band is the shared hook.
   assert.doesNotMatch(read("../app/resolute/home/reference.module.css"), /repeating-linear-gradient/);
