@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_STALE_MS, bannerLine, closedDayClose, freshnessNote, closedDayCloseLabel, marketBanner, marketPhase, usMarketSession } from "../lib/research/us-market-session.ts";
+import { BOARD_STALE_MS, bannerLine, closedBandClose, closedDayClose, freshnessNote, nextPreMarketOpen, preMarketCountdown, closedDayCloseLabel, marketBanner, marketPhase, usMarketSession } from "../lib/research/us-market-session.ts";
 
 const at = iso => usMarketSession(new Date(iso));
 
@@ -145,4 +145,28 @@ test("the status clock ticks every second, and stale prices are said separately 
   assert.doesNotMatch(board, /className=\{styles\.state\} role="status"/);
   const hook = readFileSync(new URL("../app/research/price/use-minute.ts", import.meta.url), "utf8");
   assert.match(hook, /export function useSecond\(\)[\s\S]*?1000 - \(at % 1000\)/);
+});
+
+test("closed band on weekday nights: from 20:00 New York time to the next 04:00, with the previous trading day's close (fixes-1204)", () => {
+  const band = iso => closedBandClose(new Date(iso));
+  // Winter: Fri Dec 4, 17:54 JST = 03:54 EST: Thursday's close, six minutes to the pre-market.
+  const jst1754 = "2026-12-04T08:54:00Z";
+  assert.deepEqual(band(jst1754), { month: 12, day: 3, weekday: 4 });
+  assert.equal(preMarketCountdown(nextPreMarketOpen(new Date(jst1754)) - Date.parse(jst1754), true), "0:06:00");
+  assert.equal(band("2026-12-04T09:00:00Z"), null);  // 04:00 EST: pre-market, the usual banner
+  assert.equal(band("2026-12-03T00:59:00Z"), null);  // Wed 19:59 EST: still after-hours
+  assert.deepEqual(band("2026-12-03T01:00:00Z"), { month: 12, day: 2, weekday: 3 }); // Wed 20:00 EST: Wednesday's own close
+  assert.deepEqual(band("2026-12-03T08:00:00Z"), { month: 12, day: 2, weekday: 3 }); // Thu 03:00 EST
+  assert.equal(band("2026-12-03T15:00:00Z"), null);  // Thu regular hours
+  // Summer (EDT): the same rule on New York time; Wed Jul 15 20:00 EDT = Thu 09:00 JST, 04:00 EDT = 17:00 JST.
+  assert.deepEqual(band("2026-07-16T00:00:00Z"), { month: 7, day: 15, weekday: 3 });
+  assert.equal(band("2026-07-15T23:59:00Z"), null);
+  assert.equal(band("2026-07-16T08:00:00Z"), null);  // 04:00 EDT
+  assert.deepEqual(band("2026-07-16T07:59:00Z"), { month: 7, day: 15, weekday: 3 });
+  // Weekends and holidays are unchanged; Monday 00:00-04:00 still reads Friday.
+  assert.deepEqual(band("2026-11-14T15:00:00Z"), { month: 11, day: 13, weekday: 5 });
+  assert.deepEqual(band("2026-11-16T08:59:00Z"), { month: 11, day: 13, weekday: 5 });
+  // Friday night after 20:00 is Friday's close; closedDayClose (which hides the after-hours line) still ignores weekday nights.
+  assert.deepEqual(band("2026-11-14T01:30:00Z"), { month: 11, day: 13, weekday: 5 });
+  assert.equal(closedDayClose(new Date("2026-12-04T08:54:00Z")), null);
 });

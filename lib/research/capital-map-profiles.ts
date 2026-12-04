@@ -72,7 +72,7 @@ export const capitalProfiles: Record<string, CapitalProfile> = {
     portrait: { url: "/capital-map/cisco.webp", source: "https://commons.wikimedia.org/wiki/File:Charles_H._Robbins.jpg", credit: "U.S. Army Sgt. James K. McCann / Chairman of the Joint Chiefs of Staff", license: "CC BY 2.0", licenseUrl: "https://creativecommons.org/licenses/by/2.0/" },
   },
   berkshire: { name: ["バークシャー・ハサウェイ", "Berkshire Hathaway"], descriptionSource: "https://en.wikipedia.org/wiki/Berkshire_Hathaway",
-    person: ["ウォーレン・バフェット", "Warren Buffett"], role: ["名誉会長", "Chairman Emeritus"],
+    person: ["ウォーレン・バフェット", "Warren Buffett"], role: ["元CEO", "Former CEO"],
     leadership: ["現CEO：グレッグ・アベル", "Current CEO: Greg Abel"],
     description: ["米ネブラスカ州オマハに本社を置く持株会社。もとは繊維会社で、1965年からウォーレン・バフェットのもとで保険や鉄道、エネルギーなどの事業を傘下に収め、上場株式にも投資する。", "A holding company based in Omaha, Nebraska. Originally a textile maker, it has grown under Warren Buffett since 1965 into a group of insurance, railroad and energy businesses that also invests in listed stocks."],
     source: "https://www.berkshirehathaway.com/news/sep1826.pdf",

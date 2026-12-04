@@ -1910,6 +1910,9 @@ span.savedMark { cursor:default; }
 .savedHeader .savedCount { position:absolute; top:2px; right:calc(var(--ribbon-right) + var(--ribbon-width) + 20px); padding:5px 12px; gap:6px; }
 .savedHeader .savedCount strong { font-size:14px; }
 .savedHeader .savedCount span { font-size:12px; }
+/* Owner, fixes-1204: FREE screens stay mint, so the ribbon is mint here and the count is a button. */
+.savedHeader .ribbon { background:#5de0b0; }
+button.savedCount { font:inherit; background:none; cursor:pointer; }
 
 /* ---- リサーチノートの記事 (owner, Dec 2): 何が発表されたか / 数字 / 投資家にとって大事な点, then the original release ---- */
 .savedMark { min-height:40px; padding:0 16px; border:1px solid #2f8f6a; border-radius:12px; background:#123227; color:#8eeac6; font-size:14px; font-weight:700; }

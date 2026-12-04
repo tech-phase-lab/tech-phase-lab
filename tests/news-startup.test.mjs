@@ -19,5 +19,5 @@ test('failed early request resolves safely for existing retry handling',async()=
 });
 test('DESK stays locked unless the effective plan is PRO, including owner FREE preview',()=>{
  const source=readFileSync(new URL('../app/research/home-tools.tsx',import.meta.url),'utf8');
- assert.match(source,/const locked = plan !== "pro"/);assert.doesNotMatch(source,/!isPro/);
+ assert.match(source,/const covered = deskCovered\(plan, settled\)/);assert.match(readFileSync(new URL('../lib/research/home-desk.ts',import.meta.url),'utf8'),/return plan !== "pro" && settled/);assert.doesNotMatch(source,/!isPro/);
 });
