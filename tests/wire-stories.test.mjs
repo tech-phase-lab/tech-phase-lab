@@ -423,3 +423,23 @@ test('brand stunts naming a CEO, "another connection" teasers and celebrity triv
   assert.deepEqual(wireStories(wire, 'ja', WATCHED).map(story => story.id), ['guide']);
   assert.deepEqual(wireStories(wire, 'en', WATCHED).map(story => story.id), ['guide']);
 });
+
+test('the same event in other wording, language and script is one row, kept as its earliest report (owner, Dec 4: ANT twice)', () => {
+  const wire = { ANT: [
+    item('later', 'Anthropic secures Nasdaq-100 spot after post-IPO volatility', 'アンソロピック、IPO後の変動乗り越えナスダック100入り確保', '2026-12-04T01:41:00Z'),
+    item('earlier', 'Anthropic to join the Nasdaq-100 on December 21', 'Anthropicが12月21日にNasdaq-100に加入', '2026-12-04T01:18:00Z'),
+  ] };
+  for (const lang of ['ja', 'en']) {
+    const stories = wireStories(wire, lang);
+    assert.deepEqual(stories.map(story => story.id), ['earlier'], lang);
+    assert.equal(stories[0].at, '2026-12-04T01:18:00.000Z');
+  }
+  assert.equal(wireStories(wire, 'ja')[0].title, 'Anthropicが12月21日にNasdaq-100に加入');
+  // Judged on the Japanese headlines alone as well.
+  const jaOnly = { ANT: wire.ANT.map(row => ({ ...row, titleEn: row.id === 'later' ? 'Anthropic clears post-listing swings' : 'Anthropic news on December 21' })) };
+  assert.deepEqual(wireStories(jaOnly, 'ja').map(story => story.id), ['earlier']);
+  // Another company's index entry, or the same index named for a market move, stays apart.
+  const apart = { ANT: [wire.ANT[1], item('move', 'Nasdaq-100 falls as AI stocks slide', 'ナスダック100が下落、AI株安', '2026-12-04T02:00:00Z')],
+                  PLTR: [item('pltr', 'Palantir to join the Nasdaq-100', 'パランティアがNasdaq-100に加入', '2026-12-04T01:30:00Z')] };
+  assert.deepEqual(wireStories(apart, 'ja').map(story => story.id).sort(), ['earlier', 'move', 'pltr']);
+});
