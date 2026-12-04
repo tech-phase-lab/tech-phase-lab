@@ -3,7 +3,7 @@
 .root { --bg:#0a1018; --bg2:#101a27; --panel:#131d2b; --ink:#f1ece1; --sub:#9aa8b8; --line:#263447; --gold:#d8b36a; --gold2:#f3dfae; --gold-ink:#1a1306; --soft:rgba(216,179,106,.10); --red:#f0868c; --green:#8fd6a8;
   --font:var(--font-resolute-sans),"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif; --serif:var(--font-resolute-serif),"Hiragino Mincho ProN","Yu Mincho",serif; color-scheme:dark; }
 .root * { box-sizing:border-box; }
-.root { margin:0; padding:0; width:100%; color:var(--ink); font-family:var(--font); font-size:16px; line-height:1.8; word-break:auto-phrase; }
+.root { margin:0; padding:0; width:100%; color:var(--ink); font-family:var(--font); font-size:16px; line-height:1.8; }
 .wrap { max-width:600px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
 .phrase { display:inline-block; white-space:nowrap; }
 .grid { display:flex; flex-direction:column; gap:16px; }

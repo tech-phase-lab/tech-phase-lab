@@ -14,14 +14,14 @@
 .wrap { max-width:600px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
 .brand { text-align:center; font-family:var(--serif); letter-spacing:.32em; font-size:12px; color:var(--gold); }
 .root h1 { font-family:var(--serif); font-size:30px; line-height:1.4; margin:0; text-align:center; font-weight:700; color:var(--gold2); }
-.lead { margin:0; text-align:center; color:var(--sub); font-size:15px; text-wrap:balance; }
+.lead { margin:0; text-align:center; color:var(--sub); font-size:15px; }
 .date { text-align:center; font-size:13px; color:var(--sub); letter-spacing:.06em; }
 .tabs { display:flex; gap:6px; padding:5px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.02); }
 .tab { flex:1; border:0; background:none; color:var(--sub); font-family:inherit; font-size:15px; padding:11px 8px; border-radius:999px; cursor:pointer; min-width:0; -webkit-tap-highlight-color:transparent; }
 .tab[aria-selected="true"] { background:linear-gradient(135deg,var(--gold2),var(--gold)); color:var(--gold-ink); font-weight:700; }
 .card { background:linear-gradient(180deg,var(--panel),var(--bg2)); border:1px solid var(--line); border-radius:16px; padding:24px 20px; display:flex; flex-direction:column; gap:18px; box-shadow:0 12px 40px rgba(0,0,0,.3); }
 .eyebrow { font-size:12px; color:var(--gold); letter-spacing:.24em; }
-.head { font-family:var(--serif); font-size:20px; line-height:1.7; margin:0; font-weight:700; text-wrap:balance; }
+.head { font-family:var(--serif); font-size:20px; line-height:1.7; margin:0; font-weight:700; }
 .risk { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 12px; margin:-6px 0 0; position:relative; }
 .risk .k { font-size:13px; color:var(--gold); letter-spacing:.14em; white-space:nowrap; flex:none; }
 .risk .s { font-size:24px; letter-spacing:.12em; color:var(--gold2); }
@@ -64,7 +64,7 @@
 
 .meter .scale { gap:12px; flex-wrap:wrap; }
 .meter .rnote { margin:0; }
-.today .v { text-wrap:balance; }
+
 
 /* Claude home reference: 120ms between stars, including the original entrance and sparkle. */
 @keyframes star { from { opacity:0; transform:scale(.4) rotate(-30deg); } to { opacity:1; transform:none; } }

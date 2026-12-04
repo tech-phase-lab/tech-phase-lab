@@ -24,7 +24,7 @@
 .langs { margin-top: auto; align-self: flex-start; display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #0d1520; }
 .langs button { min-width: 40px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--sub); font: inherit; font-size: 13px; }
 .langs button[aria-pressed="true"] { background: #1e2a3e; color: var(--gold2); }
-.main { min-width: 0; padding: 44px 48px 56px; word-break: auto-phrase; }
+.main { min-width: 0; padding: 44px 48px 56px; }
 
 /* Page heading: the eyebrow, the title and the lead (one sentence per line), with the tabs on the right. */
 .content { max-width: 1120px; display: flex; flex-direction: column; gap: 22px; }
