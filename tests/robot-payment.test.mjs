@@ -208,11 +208,21 @@ test('PRO by card: subscribe, kickback grants PRO, duplicates are ignored, renew
   const cancelled = await card.cancel(user, started.id);
   assert.equal(cancelled.status, 'stop-form');
   assert.equal(cancelled.card.stopUrl, 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop?aid=135796');
-  assert.equal((await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user)).status, 'renewal-stopped');
+  // Owner, Dec 4: 「解約する」 alone does not stop ROBOT PAYMENT. Until its stop notice arrives the contract stays active (still
+  // billed), and every billing-page visit shows the stop form and its two numbers again (card.cancelRequested).
+  let pending = await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user);
+  assert.equal(pending.status, 'active'); assert.equal(pending.autoRenew, true); assert.notEqual(pending.nextBillingAt, null);
+  assert.equal(pending.card.cancelRequested, true); assert.equal(pending.card.paymentNumber, '1094094'); assert.equal(pending.card.autoChargeNumber, '1000000242');
+  assert.equal(pending.card.stopUrl, 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop?aid=135796');
+  // Pressing 「解約する」 again leads to the same form; buying the other period meanwhile is refused (never billed twice).
+  assert.equal((await card.cancel(user, started.id)).status, 'stop-form');
+  await assert.rejects(card.start(user, 'year', 'pro-live-v1', CONSENT), /EXISTING_SUBSCRIPTION/);
   // ROBOT PAYMENT confirms the stop (rst=4): closed, but PRO lasts to the end of the paid period.
   const until = (await store.entitlement(user, clock)).proExpiresAt;
   assert.equal(await card.kickback('auto', kick({...renewal, gid: '1094094', rst: '4'})), 'processed');
   sub = await cards.get(user, started.id); assert.equal(sub.state, 'cancelled'); assert.equal(sub.next_billing_at, null);
+  pending = await accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user);
+  assert.equal(pending.status, 'renewal-stopped'); assert.equal(pending.autoRenew, false); assert.equal(pending.card.stopUrl, null);
   assert.equal((await store.entitlement(user, clock)).proExpiresAt, until);
   assert.equal((await store.entitlement(user, Date.parse(until) + 1000)).plan, 'free');
   assert.equal(stops.length, 0);

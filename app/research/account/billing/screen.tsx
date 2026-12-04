@@ -7,7 +7,8 @@ import { useIdentityRefresh } from "../../identity-provider";
 import { CARD_WAIT, billingRequest, billingReturn, billingSummary, cardPollDelay, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
 import { getJson, readContract, type Contract } from "../account-data";
-import { LIST_PRICE, billingState, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
+import CardStopGuide from "../cancel/card-stop";
+import { LIST_PRICE, billingState, dayLabel, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
   type BillingMode, type Currency, type Period, type PreviewKind } from "./billing-data";
 import a from "../account.module.css";
 import styles from "./styles.module.css";
@@ -158,6 +159,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     {!preview && <button type="button" className={`${a.btn} ${a.gbtO} ${a.btnS}`} style={{ marginTop: 14 }} onClick={reload}>{t("もう一度確認する", "Check again")}</button>}
   </section>;
   else if (state?.kind === "active") body = <>
+    {/* 「解約する」 was pressed but ROBOT PAYMENT has not stopped the auto-charge yet: the stop form again, every visit (owner, Dec 4). */}
+    {card?.cancelRequested && card.stopUrl && card.paymentNumber && card.autoChargeNumber && <CardStopGuide ja={ja} card={card} heading="h2" until={contract?.accessExpiresAt ? dayLabel(contract.accessExpiresAt, ja) : null} />}
     {method()}
     {history}
     {/* 「年額に切り替える（2か月分お得）」 is left out: the billing service cannot change the plan of a running subscription yet. */}
