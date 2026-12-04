@@ -13,7 +13,7 @@ function load(path, stubs = {}) {
   new Function('require', 'module', 'exports', out)(id => id.endsWith('.module.css') ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : legalModule(id) ?? require(id), mod, mod.exports);
   return mod.exports;
 }
-const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null } });
+const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null }, '@/lib/research/account-return': { rememberAccountReturn: () => {} } });
 const html = (ja, extra = {}) => renderToStaticMarkup(createElement(card.default, { ja, href: '/research/account?upgrade=1', ...extra }, createElement('i', null, 'features')));
 
 test('prices: JPY and USD, monthly and yearly, JA and EN, with the 12-month strike-through only for yearly', () => {
@@ -55,13 +55,14 @@ test('the FREE card shows 0円 / 月 with the same price classes as PRO; no note
   assert.doesNotMatch(src, /PROプランは自動更新です|PRO renews automatically|Legal Notice|styles\.note/);
   assert.doesNotMatch(readFileSync(new URL('../app/research/account/account-view.tsx', import.meta.url), 'utf8'), /料金と規約を確認してから/);
 });
-test('price figures use Noto Serif JP 700 on both cards, loaded lazily (not preloaded)', () => {
+test('price figures use Noto Serif JP 700 on both cards, loaded lazily (preloaded only by the plan-card pages)', () => {
   const css = readFileSync(new URL('../app/research/plan-cards.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.priceN \{ font-family:var\(--font-price-serif\),"Noto Serif JP"[^}]*font-size:var\(--price-size\); font-weight:700/);
   assert.match(css, /--price-size:clamp\(30px,12\.2cqw,48px\)/); // 48px on a wide card, smaller on a phone so the price row stays one line
   assert.match(css, /\.priceRow \{[^}]*flex-wrap:nowrap/);
   assert.match(css, /\.freeCard \.priceRow \{ --price-size:calc\(clamp\(30px,12\.2cqw,48px\) \* \.92\)/); // FREE is slightly smaller than PRO
-  const font = readFileSync(new URL('../app/research/price-font.ts', import.meta.url), 'utf8');
-  assert.match(font, /preload: false/);
+  // A plain @font-face (no next/font preload); the PRO and account pages preload it themselves (tests/pro-page-flash-1204.test.mjs).
+  const font = readFileSync(new URL('../app/research/price-font.module.css', import.meta.url), 'utf8');
+  assert.match(font, /font-display:block; src:url\(\/fonts\/price\/noto-serif-jp-[0-9a-f]{12}\.woff2\)/);
   for (const f of ['pro-offer-card.tsx', 'plan-cards.tsx']) assert.match(readFileSync(new URL('../app/research/' + f, import.meta.url), 'utf8'), /priceFont\.variable/);
 });

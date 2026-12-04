@@ -527,7 +527,7 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
         ? 'const {createElement}=require("react");module.exports=function L({children,prefetch,...p}){return createElement("a",p,children);};module.exports.default=module.exports;'
         : 'const f=()=>({className:"",variable:"v",style:{}});module.exports=new Proxy(f,{get:(t,k)=>k==="__esModule"?false:f});'}));
     }};
-    await build({entryPoints: ['app/research/pro-offer-card.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}, plugins: [stubs]});
+    await build({entryPoints: ['app/research/pro-offer-card.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime', '/fonts/*'], loader: {'.css': 'empty'}, alias: {'@': '.'}, plugins: [stubs]});
     const Card = require(outfile).default;
     const mount = async props => {
       const dom = new JSDOM('<div id="root"></div>', {url: 'https://techphase.app/research/account'});

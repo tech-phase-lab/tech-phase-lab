@@ -11,7 +11,7 @@ import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
-import { ProFeatures } from "../plan-cards";
+import { FreeCard, ProFeatures } from "../plan-cards";
 import { contractComplete, formatAmount, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
 import styles from "./account.module.css";
 
@@ -55,7 +55,7 @@ function closeNudge() { try { localStorage.setItem(NUDGE_KEY, String(Date.now() 
 
 /** view "pro": the PRO page (/research/pro, owner pack account-compact-1203) shows only the PRO plan card (the full sign-up card for
  * FREE readers, the subscribed card for members); the account page shows a compact card that links there. */
-export default function AccountView({ ja, member, billingAvailable, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
+export default function AccountView({ ja, member, billingAvailable, cardAvailable = false, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; cardAvailable?: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
   const t = (a: string, b: string) => ja ? a : b;
   const clerk = useClerk();
   const refresh = useIdentityRefresh();
@@ -97,16 +97,8 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
   const [renewalBusy, setRenewalBusy] = useState(false);
   const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
-  // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts).
-  const [cardAvailable, setCardAvailable] = useState(false);
-  useEffect(() => {
-    if (mode !== "live") return;
-    const controller = new AbortController();
-    getJson("/api/research/billing/live/card-available", controller.signal)
-      .then(value => { if (!controller.signal.aborted) setCardAvailable(value?.card === true); })
-      .catch(() => { /* PayPal only */ });
-    return () => controller.abort();
-  }, [mode]);
+  // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts). The server
+  // decides it before sending the page (render.tsx), so the card never shows the PayPal-only button first (owner pack pro-page-flash-1204).
 
   useEffect(() => {
     const controller = new AbortController();
@@ -339,10 +331,12 @@ export default function AccountView({ ja, member, billingAvailable, onRecheck, i
       {row(I.feed, t("配信状況", "Delivery status"), { href: "/research/account/delivery", sub: t("ニュース取得とスマホ通知の送信状況", "News intake and phone-alert sending") })}
     </div></>;
 
+  // The PRO page (owner pack pro-page-flash-1204): the card is on top and its crown and name are the heading (the h1 is for screen
+  // readers); FREE readers (and the owner previewing FREE) also see the FREE card under it, as on the old plan page. PRO: unchanged.
+  const showFree = effective === "free" && (!owner || preview);
   return <div className={styles.page}>{view === "pro" ? <>
-    <div className={`${styles.kick} ${styles.kickGold}`}>TECH PHASE PRO</div>
-    <h1 className={styles.h1}>Tech Phase PRO</h1>
-    <div style={{ marginTop: 20 }}>{planCard}</div>
+    <h1 className={styles.srOnly}>Tech Phase PRO</h1>
+    {showFree ? <div className={styles.plans} data-plan-cards="">{planCard}<FreeCard ja={ja} /></div> : planCard}
   </> : <>
     <div className={`${styles.kick} ${owner || effective === "pro" ? styles.kickGold : ""}`}>{owner && !preview ? "OWNER" : effective === "pro" ? "PRO MEMBER" : "FREE MEMBER"}</div>
     <h1 className={styles.h1}>{t("アカウント", "Account")}</h1>

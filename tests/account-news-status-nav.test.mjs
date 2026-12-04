@@ -35,6 +35,7 @@ new Function("require", "module", "exports", compiled)(id => {
   if (id === "../identity-provider") return { useIdentityRefresh: () => async () => {}, useIdentityWordingReady: () => true };
   if (id === "./account-data") return { prefetchAccountData() {} };
   if (id === "./account-view") return { default: ({ member }) => createElement("p", null, `account-view:${member.ownerMode}:${member.isAdmin}`) };
+  if (id === "../pro-offer-card" || id === "../plan-cards") return { default: () => null, FreeCard: () => null, ProFeatures: () => null };
   return require(id);
 }, compiledModule, compiledModule.exports);
 const AccountScreen = compiledModule.exports.default;

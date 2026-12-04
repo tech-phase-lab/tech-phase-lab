@@ -1,0 +1,5 @@
+/* Noto Serif JP (the same file RESOLUTE ships, under a content-hashed public name) for the plan cards' price figures (owner's design: 700).
+ * Only a page that shows a plan card loads this file. display "block" (owner pack pro-page-flash-1204): the price keeps its place empty until
+ * the font is in, never drawn first in another face. The PRO and account pages preload it (account/render.tsx, PRICE_FONT_URL). */
+@font-face { font-family:"Tech Phase Price Serif"; font-style:normal; font-weight:200 900; font-display:block; src:url(/fonts/price/noto-serif-jp-0f4b3132c5be.woff2) format("woff2"); }
+.variable { --font-price-serif:"Tech Phase Price Serif"; }
