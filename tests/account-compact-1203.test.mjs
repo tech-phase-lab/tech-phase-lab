@@ -48,7 +48,7 @@ test("account page: a compact PRO card (crown, price, two ◆ lines, gold 「PRO
   const en = render({ ja: false });
   assert.match(en, /\$20<small>\/mo<\/small>/);
   assert.match(en, /Stock comparison and more/);
-  assert.match(en, /href="\/research\/pro">See PRO</);
+  assert.match(en, /href="\/research\/pro">Explore PRO</);
 });
 
 test("/research/pro: the full sign-up card (unchanged component) for FREE members and for the owner", () => {

@@ -78,7 +78,7 @@ export function FavoriteResearch({ lang, events, onOpenResearch }: { lang: Langu
     {!favorites.length ? <div className={styles.favoriteEmpty}><p>{t("銘柄をウォッチリストに追加すると、公開済みリサーチをここで確認できます。", "Add stocks to your watchlist to see published research here.")}</p><Link href="/research/watchlist">{t("ウォッチリストを設定する", "Set up your watchlist")} →</Link></div> : <>
       {matches.length ? <ul className={styles.favoriteList}>{matches.slice(0, 3).map((event) => <li key={event.id}><button onClick={() => onOpenResearch(event)}><span className={styles.favoriteTicker}>{event.ticker}</span><span className={styles.favoriteTitle}>{event.title[lang]}</span><time dateTime={event.publishedOn}>{dateLabel(event.publishedOn, lang)}</time><span aria-hidden="true">→</span></button></li>)}</ul> : <p className={styles.favoriteEmptyCopy}>{t("ウォッチリストの銘柄に関する公開リサーチはまだありません。", "No published research is available for your watchlist yet.")}</p>}
       {uncovered.length > 0 && <p className={styles.favoriteCoverage}>{t("公開リサーチ未掲載", "No published research yet")}: {uncovered.join(", ")}</p>}
-      <p className={styles.favoriteFoot}>{t("公開済みの過去リサーチです。", "Published historical research.")}</p>
+      <p className={styles.favoriteFoot}>{t("公開済みの過去リサーチです。", "Previously published research.")}</p>
     </>}
   </section>;
 }

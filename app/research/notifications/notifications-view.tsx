@@ -16,7 +16,7 @@ export default function NotificationsView({ access }: { access?: { pro: boolean;
       <div className={styles.titleRow}><h1 className={styles.title}>{ja ? "スマホ通知" : "Mobile notifications"}</h1>{pro && <ProTag />}</div>
       <div className={styles.subRow}>
         <p className={styles.sub}>{ja ? "大事な動きを、スマホにお知らせします。" : "Get important updates on your phone."}</p>
-        {pro && <button type="button" className={styles.jump} onClick={() => document.getElementById("details")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{ja ? "詳しい設定 ↓" : "Details ↓"}</button>}
+        {pro && <button type="button" className={styles.jump} onClick={() => document.getElementById("details")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{ja ? "詳しい設定 ↓" : "More settings ↓"}</button>}
       </div>
     </div>
     <NotificationSettings lang={lang} page initialAccess={access} />

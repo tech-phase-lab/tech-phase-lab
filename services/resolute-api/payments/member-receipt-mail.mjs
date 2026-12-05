@@ -34,9 +34,9 @@ export function memberReceiptMail(order, origin) {
   const card = q.provider === 'robotpayment';
   const link = `${origin}/resolute${en ? '?lang=en' : ''}`;
   if (en) {
-    return { subject: renewal ? 'Your RESOLUTE alerts are renewed' : 'Thank you for purchasing RESOLUTE', text:
-      `${renewal ? 'Thank you for renewing your RESOLUTE alerts. They now run for another year.' : 'Thank you for purchasing RESOLUTE. You can use it from today.'}\n\n` +
-      `Product: ${renewal ? 'RESOLUTE alerts renewal' : 'RESOLUTE'}\nAmount: ${price(q, true)}\nPayment: ${card ? 'Card' : 'PayPal'}\nDate: ${day(order.paid_at, true)}\nOrder: ${order.id}\n\n` +
+    return { subject: renewal ? 'Your RESOLUTE alerts have been renewed' : 'Thank you for purchasing RESOLUTE', text:
+      `${renewal ? 'Thank you for renewing your RESOLUTE alerts. We\'ve extended them for another year.' : 'Thank you for purchasing RESOLUTE. You can start using it today.'}\n\n` +
+      `Product: ${renewal ? 'RESOLUTE alerts renewal' : 'RESOLUTE'}\nAmount: ${price(q, true)}\nPayment method: ${card ? 'Card' : 'PayPal'}\nPayment date: ${day(order.paid_at, true)}\nOrder number: ${order.id}\n\n` +
       `Open RESOLUTE:\n${link}` };
   }
   return { subject: renewal ? 'RESOLUTE 通知機能の更新ありがとうございます' : 'RESOLUTEのご購入ありがとうございます', text:

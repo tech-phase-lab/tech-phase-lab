@@ -290,7 +290,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
       <span className={styles.proMiniPrice}>{ja ? "2,980円" : "$20"}<small>{ja ? "/月" : "/mo"}</small></span></div>
     <p className={`${styles.proMiniList} ${ja ? "" : styles.proMiniWrap}`}>{ja ? <>決算リサーチ ◆ 連関マップ ◆ テーマランキング<br />トレジャーハント ◆ クジラの足あと ◆ 銘柄比較など</>
       : <>Earnings research ◆ Relationship maps ◆ Theme Ranking<br />Treasure Hunt ◆ Whale Tracks ◆ Stock comparison and more</>}</p>
-    <Link className={`${styles.btn} ${styles.gbt} ${styles.proMiniGo}`} href="/research/pro" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("PROの内容を見る", "See PRO")}</Link>
+    <Link className={`${styles.btn} ${styles.gbt} ${styles.proMiniGo}`} href="/research/pro" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("PROの内容を見る", "Explore PRO")}</Link>
   </div>;
 
   // ---- RESOLUTE

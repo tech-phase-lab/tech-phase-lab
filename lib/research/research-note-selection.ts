@@ -16,7 +16,7 @@ export type NoteVerdict = NoteCategory | "exclude" | null;
 /** Lower comes first when a company has more than two announcements on one day (the order of the owner's list). */
 const priority: Record<NoteCategory, number> = { earnings: 0, acquisition: 1, partnership: 2, buyback: 3, dividend: 3, management: 4, capex: 5, regulation: 6, product: 7 };
 export const noteCategoryLabel: Record<NoteCategory, { ja: string; en: string }> = {
-  earnings: { ja: "決算", en: "Earnings" }, acquisition: { ja: "買収", en: "M&A" }, partnership: { ja: "提携", en: "Deal" },
+  earnings: { ja: "決算", en: "Earnings" }, acquisition: { ja: "買収", en: "M&A" }, partnership: { ja: "提携", en: "Partnership" },
   buyback: { ja: "自社株買い", en: "Buyback" }, dividend: { ja: "配当", en: "Dividend" }, management: { ja: "経営陣", en: "Leadership" },
   capex: { ja: "設備投資", en: "Capex" }, regulation: { ja: "規制", en: "Regulation" }, product: { ja: "製品", en: "Product" },
 };

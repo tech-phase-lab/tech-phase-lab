@@ -139,7 +139,7 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
   const toolPointer = useRef(false);
   const [activeMark, setActiveMark] = useState<string | null>(null);
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
-  const labels: Record<InkKind, string> = { highlight: t("マーカー", "Marker"), underline: t("線", "Line"), box: t("囲む", "Box"), note: t("付箋", "Sticky") };
+  const labels: Record<InkKind, string> = { highlight: t("マーカー", "Highlighter"), underline: t("線", "Line"), box: t("囲む", "Box"), note: t("付箋", "Note") };
   const openNote = useRef<(id: string) => void>(() => {});
 
   useEffect(() => {
@@ -329,7 +329,7 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
       if (id) { savedRange.current = null; setActiveMark(id); setSelection([]); setDraft(null); setEditing(true); }
     }}>{rendered}</div>
     {enabled && inkMarks.length > 0 && <details ref={list} className={styles.markList}>
-      <summary>{t("マーカー・線・囲む", "Markers, lines & boxes")} <span>{inkMarks.length}</span></summary>
+      <summary>{t("マーカー・線・囲む", "Highlights, lines & boxes")} <span>{inkMarks.length}</span></summary>
       <p>{t("記事が更新された箇所の書き込みは非表示になります。", "Marks on changed passages are hidden.")}</p>
       {presentMarks.filter(mark => mark.kind !== "note").map(mark => <div key={mark.id} className={styles.markItem} style={{ borderLeftColor: inkColors[mark.color] }}>
         <span>{labels[mark.kind]}</span><blockquote>{mark.parts.map(p => p.quote).join(" ")}</blockquote>

@@ -69,7 +69,7 @@ test("five pens in the owner's order; older yellow/red/blue marks still read; a 
 
 test("the shelf: マーカー・線・囲む・付箋 in that order, five colours, a mint frame and no gold; the long-press and 完了 behaviour stay", () => {
   assert.match(notebook, /const toolOrder: InkKind\[\] = \["highlight", "underline", "box", "note"\];/);
-  assert.match(notebook, /highlight: t\("マーカー", "Marker"\), underline: t\("線", "Line"\), box: t\("囲む", "Box"\), note: t\("付箋", "Sticky"\)/);
+  assert.match(notebook, /highlight: t\("マーカー", "Highlighter"\), underline: t\("線", "Line"\), box: t\("囲む", "Box"\), note: t\("付箋", "Note"\)/);
   assert.match(notebook, /inkColorOrder\.map\(value =>/);
   for (const text of ["この書き込みを削除", "元に戻す", "本文をなぞると、1行ずつ選べます", "完了", "書き込む", "PDF保存"]) assert.ok(notebook.includes(text), text);
   // A long-press selection opens the shelf without pressing 書き込む.

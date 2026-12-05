@@ -4927,7 +4927,7 @@
       "business": "Develops GPUs for AI computing and gaming, alongside supporting software.",
       "revenue": "Sells data-center chips, networking equipment and gaming GPUs.",
       "strength": "Combines GPUs with CUDA development tools and integrated systems.",
-      "risks": "Export restrictions, constrained manufacturing capacity and customers adopting their own chips.",
+      "risks": "Export restrictions, limited manufacturing capacity and customers using their own chips.",
       "competition": "AMD, Intel and custom AI chips developed by Google, Amazon and others.",
       "relationships": "TSMC and others manufacture its chips; SK hynix, Micron and Samsung supply memory."
     },

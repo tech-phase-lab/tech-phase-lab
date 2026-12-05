@@ -338,7 +338,7 @@ export const ABOVE_CARD = TOP_ROW + SUB_ROW + 8;
 export type ShareShape = "tall" | "square";
 export const SHARE_SHAPES: readonly ShareShape[] = ["tall", "square"];
 export const SHARE_SHAPE_LABEL: Record<ShareShape, { ja: string; en: string; noteJa: string; noteEn: string }> = {
-  tall: { ja: "縦長", en: "Tall", noteJa: "LINE・ストーリー向け", noteEn: "For LINE and Stories" },
+  tall: { ja: "縦長", en: "Portrait", noteJa: "LINE・ストーリー向け", noteEn: "For LINE and Stories" },
   square: { ja: "正方形", en: "Square", noteJa: "X・インスタ向け", noteEn: "For X and Instagram" },
 };
 export const SQUARE_CARD = 460, SQUARE_IMAGE = 1080;

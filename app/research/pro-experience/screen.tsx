@@ -26,7 +26,7 @@ export function ProExperienceList() {
       {/* No 「‹ メニュー」 link here (owner, Nov 16): it only went home, and a second tap on a feature page's back link landed on it. */}
       <p className={styles.eyebrow}>PRO PREVIEW</p>
       <h1 className={styles.listTitle}>{ja ? "PRO機能体験" : "PRO feature tour"}</h1>
-      <p className={styles.lead}>{ja ? "PROの機能を、サンプルで実際に触って試せます。" : "Try PRO features hands-on with samples."}</p>
+      <p className={styles.lead}>{ja ? "PROの機能を、サンプルで実際に触って試せます。" : "Try PRO features with sample data."}</p>
       <div className={styles.listLayout}><div className={styles.listMain}>
       <ul className={styles.list}>{proFeatures.map(feature => <li key={feature.id}>
         <Link className={styles.row} href={`/research/pro-experience/${feature.id}`}>
@@ -36,11 +36,11 @@ export function ProExperienceList() {
           <span className={styles.chev} aria-hidden="true">›</span>
         </Link></li>)}</ul>
       {/* Not a feature page: the one difference that is only a number, in words (owner, Nov 5). Nothing here opens a page. */}
-      <h2 className={styles.others}><span>{ja ? "そのほかのPROの違い" : "Other differences with PRO"}</span></h2>
+      <h2 className={styles.others}><span>{ja ? "そのほかのPROの違い" : "More with PRO"}</span></h2>
       <div className={styles.diff}>
         <p className={styles.diffName}>{ja ? "ハイテク速報" : "Tech Alerts"}</p>
         <p className={styles.diffLine}><b className={styles.free}>FREE</b><span>{ja ? "30分遅れ・新着5件まで" : "Latest 5 · 30-min delay"}</span></p>
-        <p className={styles.diffLine}><b className={styles.pro}>PRO</b><span>{ja ? "リアルタイム・件数の制限なし" : "Real-time · no limit on items"}</span></p>
+        <p className={styles.diffLine}><b className={styles.pro}>PRO</b><span>{ja ? "リアルタイム・件数の制限なし" : "Real-time · all updates"}</span></p>
       </div>
       </div><JoinPanel ja={ja} /></div>
     </div>
