@@ -1,6 +1,6 @@
 // Owner pack free-note-1202 (Dec 2): the gold FREE box (`.freeNote`: a gold FREE pill, 「版　30分遅延・新着5件」 and an underlined
 // 「PRO版は、リアルタイム・全件」 link) on ハイテク速報 and in the company page's news monitor becomes one grey 12px line with no link:
-// 「FREE版・30分遅れ・新着5件」 / "FREE · 30 min behind · latest 5". PRO and the owner see nothing, nor does the PRO tour's watch-22 sample.
+// 「FREE版・30分遅れ・新着5件」 / "FREE · 30-min delay · latest 5". PRO and the owner see nothing, nor does the PRO tour's watch-22 sample.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -32,7 +32,7 @@ async function mount(element) {
   return { container, done: async () => { await act(async () => root.unmount()); container.remove(); } };
 }
 
-const JA = "FREE版・30分遅れ・新着5件", EN = "FREE · 30 min behind · latest 5";
+const JA = "FREE版・30分遅れ・新着5件", EN = "FREE · 30-min delay · latest 5";
 const OLD = /30分遅延|PRO版は、リアルタイム・全件|PRO: real-time access to all updates|freeNote/;
 const { default: FreeAlertsLine } = load("../app/research/free-alerts-line.tsx");
 const { default: PageHeading } = load("../app/research/page-heading.tsx");
@@ -57,7 +57,7 @@ function newsScreen(member, lang) {
   }).default;
 }
 
-test("the FREE line reads exactly 「FREE版・30分遅れ・新着5件」 / \"FREE · 30 min behind · latest 5\", one line with no link", async () => {
+test("the FREE line reads exactly 「FREE版・30分遅れ・新着5件」 / \"FREE · 30-min delay · latest 5\", one line with no link", async () => {
   for (const [lang, text] of [["ja", JA], ["en", EN]]) {
     const view = await mount(h(FreeAlertsLine, { lang }));
     try {

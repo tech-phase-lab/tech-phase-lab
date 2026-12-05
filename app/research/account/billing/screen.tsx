@@ -125,7 +125,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const method = () => contract && <>
     <h2 className={styles.label}>{t("お支払い方法", "Payment method")}</h2>
     {contract.paymentMethod?.provider === "card"
-      // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers.
+      // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers. English readers get the
+      // form's English version, lang=en (owner, Dec 5; checked on the real form: "Information Change Form", button "Next").
       ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">CARD</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
           {/* 「変更 ›」 opens the カードの変更 sheet with the two numbers and copy buttons (owner pack pro-thanks-1205); no numbers box here. */}
           {card?.changeUrl && (card.paymentNumber && card.autoChargeNumber
