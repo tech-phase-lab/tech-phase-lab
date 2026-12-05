@@ -47,6 +47,9 @@ export function robotPaymentConfig(env = {}) {
     testNextDay: env.ROBOT_PAYMENT_TEST_FIRST_AUTO_CHARGE === 'next-day',
     // 決済情報検索 REST API key (管理画面で発行; secret, never logged). Without it, card results come from the kickback only.
     apiKey: typeof env.ROBOT_PAYMENT_API_KEY === 'string' && /^[0-9A-Za-z_-]{8,128}$/.test(env.ROBOT_PAYMENT_API_KEY) ? env.ROBOT_PAYMENT_API_KEY : null,
+    // PRO only (owner pack pro-thanks-1205): ask ROBOT PAYMENT for the result when the member comes back, instead of waiting for the
+    // kickback. Off until the API key is issued after ROBOT PAYMENT's review; then ROBOT_PAYMENT_RESULT_INQUIRY=on turns it on.
+    inquiry: env.ROBOT_PAYMENT_RESULT_INQUIRY === 'on',
     // "everyone" opens card checkout to all members; anything else keeps it to ROBOT_PAYMENT_TESTER_IDS (demo testing on
     // production before launch). Owner accounts are added by the web layer, which knows them.
     audience: env.ROBOT_PAYMENT_AUDIENCE === 'everyone' ? 'everyone' : 'testers',
@@ -270,5 +273,6 @@ export async function searchPayment(config, gid, fetcher = fetch) {
   const result = await call('charges/search', { sid: found.sid });
   const row = Array.isArray(result.dtls) ? result.dtls.find(d => String(d?.gid) === String(gid)) : null;
   if (!row) return null;
-  return { gid: String(row.gid), rst: Number(row.rst), cod: typeof row.cod === 'string' ? row.cod : null, total: Number(row.ta), jb: row.jb ?? null };
+  return { gid: String(row.gid), rst: Number(row.rst), cod: typeof row.cod === 'string' ? row.cod : null, total: Number(row.ta), jb: row.jb ?? null,
+    acid: row.acid && digits(String(row.acid)) ? String(row.acid) : null };
 }

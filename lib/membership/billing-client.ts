@@ -167,6 +167,11 @@ export function cardReturnFromUrl(search: string): { kind: "pro" | "resolute"; i
 export function cardPollDelay(elapsedMs: number): number | null {
   return elapsedMs < 60_000 ? 2000 : elapsedMs < 180_000 ? 5000 : null;
 }
+/** PRO's sign-up complete page (owner pack pro-thanks-1205). Card returns carry the checkout id and ROBOT PAYMENT's 決済番号 (gid);
+ * PayPal returns carry the subscription id (and cancel=1 when the member left PayPal). The shared return URL is still the billing page. */
+export const proThanksUrl = (language: "ja" | "en", back: { card?: string; paypal?: string; gid?: string; cancel?: boolean }) =>
+  `/research/pro/thanks?${new URLSearchParams({ lang: language, ...(back.card ? { card: back.card } : {}), ...(back.paypal ? { paypal: back.paypal } : {}),
+    ...(back.gid ? { gid: back.gid } : {}), ...(back.cancel ? { cancel: "1" } : {}) })}`;
 /** RESOLUTE's purchase-complete page for a returning card order (the shared return URL is the billing page). ROBOT PAYMENT's
  * 決済番号 (gid) goes with it so the server can ask ROBOT PAYMENT for the result right away. */
 export const resoluteCardReturnUrl = (language: "ja" | "en", id: string, gid?: string) =>

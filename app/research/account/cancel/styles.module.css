@@ -18,3 +18,5 @@
 .doneMark{display:grid;place-items:center;width:74px;height:74px;margin:56px auto 0;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold)}
 .doneTitle{margin:30px 0 0;font-size:26px;font-weight:700}
 .doneText{margin:18px 0 0;font-size:14px;line-height:1.8;color:#9aa6bb}
+.copyRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0}
+.copy{flex:none;padding:6px 12px;border:0;border-radius:999px;background:#e6c47a;color:#1d1608;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}

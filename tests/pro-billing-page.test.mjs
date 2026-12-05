@@ -191,7 +191,7 @@ test('the return from PayPal is still checked automatically, and an interrupted 
   assert.match(source, /if \(resume\) rememberOffer\(resume\.currency, resume\.period\)/);
   assert.match(read('app/research/pro-offer-card.tsx'), /export const rememberOffer = \(currency: OfferCurrency, period: OfferPeriod\) => remember\(\{ currency, period \}\)/);
   // The display check never reaches the billing service.
-  assert.match(source, /if \(preview\) return; \/\/ the display check never calls the billing service/);
+  assert.match(source, /if \(preview \|\| handingOff\) return; \/\/ the display check never calls the billing service/);
 });
 
 test('the display check of every state is owner only (both owner accounts), before any live-sales check', async () => {

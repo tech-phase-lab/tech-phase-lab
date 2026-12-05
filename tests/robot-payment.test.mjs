@@ -611,10 +611,12 @@ test('card return: which product came back, how often to poll, and where a RESOL
   assert.equal(resoluteCardReturnUrl('en', '12345678-1234-4234-8234-123456789abc', '130940208'), '/resolute/thanks?lang=en&order=12345678-1234-4234-8234-123456789abc&gid=130940208');
   assert.equal(cardReturnFromUrl('?gid=130940208&cod=R12345678123442348234123456789abc').gid, '130940208');
   assert.equal(CARD_WAIT.ja, 'お支払いを確認しています（30秒ほどかかることがあります）');
-  // The billing page hands a RESOLUTE return straight on and shows only the wait line for PRO (no PRO card while confirming).
+  // The billing page hands a RESOLUTE return to RESOLUTE's page and a PRO return to PRO's complete page (owner pack pro-thanks-1205);
+  // the 「30秒ほどかかることがあります」 wait is no longer shown for PRO.
   const billing = read('../app/research/account/billing/screen.tsx');
-  assert.match(billing, /pending\.kind === "resolute"\) \{ clearPendingCardCheckout\(\); window\.location\.replace\(resoluteCardReturnUrl\(ja \? "ja" : "en", pending\.id, returned\?\.gid\)/);
-  assert.match(billing, /if \(cardWait\) body = <div className=\{styles\.wait\}/);
+  assert.match(billing, /window\.location\.replace\(pending\.kind === "resolute" \? resoluteCardReturnUrl\(language, pending\.id, returned\?\.gid\) : proThanksUrl\(language, \{ card: pending\.id, gid: returned\?\.gid \}\)\)/);
+  assert.match(billing, /if \(paypal\.id\) window\.location\.replace\(proThanksUrl\(language, \{ paypal: paypal\.id, cancel: paypal\.cancelled \}\)\)/);
+  assert.doesNotMatch(billing, /CARD_WAIT|data-card-wait/);
   assert.doesNotMatch(billing, /RESOLUTEのお支払いを確認しました/);
 });
 
@@ -725,4 +727,56 @@ test('RESOLUTE card confirm on return: ROBOT PAYMENT\'s search settles the order
     assert.equal((await noKey.cardConfirm('user_Fast2', {orderId: other.orderId, gid: '902'})).state, 'created');
     assert.equal(seen.length, calls);
   } finally { if (saved) Object.defineProperty(globalThis, 'fetch', saved); }
+});
+
+test('PRO return (owner pack pro-thanks-1205): the result inquiry and the kickback settle one payment once, whichever comes first; off without the flag', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const clock = Date.parse('2027-01-10T04:00:00Z'), calls = [];
+  let answer = null;
+  const search = async (config, gid) => { calls.push(gid); return answer; };
+  const make = env => cardService({cards, store, config: rp.robotPaymentConfig(env), api: {available: false}, termsVersion: 'pro-live-v1', now: () => clock, search});
+  const off = make({...ON, ROBOT_PAYMENT_API_KEY: 'key12345678'}), on = make({...ON, ROBOT_PAYMENT_API_KEY: 'key12345678', ROBOT_PAYMENT_RESULT_INQUIRY: 'on'});
+  assert.equal(rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_RESULT_INQUIRY: 'on'}).inquiry, true); assert.equal(rp.robotPaymentConfig(ON).inquiry, false);
+  const payments = async () => (await db.query('SELECT count(*)::int AS n FROM tech_phase_billing_live.payments')).rows[0].n;
+  // Flag off (today, until the API key comes after ROBOT PAYMENT's review): no inquiry, the kickback settles it.
+  const a = await off.start('user_Inq1', 'month', 'pro-live-v1', CONSENT);
+  answer = {gid: '501', rst: 1, cod: a.form.fields.cod, total: 2980, acid: '7001'};
+  const pendingOff = await off.status('user_Inq1', a.id, '501');
+  assert.equal(pendingOff.outcome, 'pending'); assert.equal(calls.length, 0);
+  assert.equal(pendingOff.period, 'month'); assert.equal(pendingOff.amount, '2980'); assert.equal(pendingOff.nextBillingAt, null);
+  // Flag on: the inquiry settles it at once (with the auto-charge number), then the late kickback is a no-op.
+  const paid = await on.status('user_Inq1', a.id, '501');
+  assert.equal(paid.outcome, 'paid'); assert.equal(paid.plan, 'pro'); assert.equal(paid.nextBillingAt, '2027-02-10T03:00:00.000Z');
+  assert.equal((await cards.get('user_Inq1', a.id)).rp_acid, '7001');
+  const kickback = {gid: '501', rst: '1', ec: '', cod: a.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7001'};
+  assert.equal(await on.kickback('payment', kick(kickback)), 'duplicate');
+  assert.equal(await payments(), 1);
+  // Kickback first, then the inquiry: still one payment, and no second call once it is paid.
+  const b = await on.start('user_Inq2', 'year', 'pro-live-v1', CONSENT);
+  assert.equal(await on.kickback('payment', kick({...kickback, gid: '502', cod: b.form.fields.cod, am: '29800', ta: '29800', acid: '7002'})), 'processed');
+  const before = calls.length;
+  assert.equal((await on.status('user_Inq2', b.id, '502')).outcome, 'paid'); assert.equal(calls.length, before);
+  assert.equal(await payments(), 2);
+  // Another order's payment or a wrong amount is ignored (left to the kickback); a refused card shows as declined.
+  const c = await on.start('user_Inq3', 'month', 'pro-live-v1', CONSENT);
+  answer = {gid: '503', rst: 1, cod: b.form.fields.cod, total: 2980, acid: '7003'};
+  assert.equal((await on.status('user_Inq3', c.id, '503')).outcome, 'pending');
+  answer = {gid: '503', rst: 1, cod: c.form.fields.cod, total: 1, acid: '7003'};
+  assert.equal((await on.status('user_Inq3', c.id, '503')).outcome, 'pending');
+  answer = {gid: '503', rst: 2, cod: c.form.fields.cod, total: 0, acid: null};
+  assert.equal((await on.status('user_Inq3', c.id, '503')).outcome, 'declined');
+  // ROBOT PAYMENT unreachable: no error to the member, the kickback still settles it.
+  const d = await on.start('user_Inq4', 'month', 'pro-live-v1', CONSENT);
+  const failing = cardService({cards, store, config: rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_API_KEY: 'key12345678', ROBOT_PAYMENT_RESULT_INQUIRY: 'on'}), api: {available: false}, termsVersion: 'pro-live-v1', now: () => clock, search: async () => { throw Error('ROBOT_PAYMENT_UNAVAILABLE'); }});
+  assert.equal((await failing.status('user_Inq4', d.id, '504')).outcome, 'pending');
+  assert.equal(await payments(), 2);
+});
+
+test('card-status takes the 決済番号 (gid) from the return; nothing else', async () => {
+  const source = read('../services/tech-phase-billing/live-http.mjs');
+  assert.match(source, /Object\.keys\(body\)\.some\(k=>!\['id','gid'\]\.includes\(k\)\)\|\|!uuid\.test\(body\.id\?\?''\)\|\|\(body\.gid!==undefined&&!\/\^\\d\{1,20\}\$\/\.test\(body\.gid\?\?''\)\)/);
+  assert.match(source, /svc\.card\.service\.status\(userId,body\.id,body\.gid\?\?null\)/);
+  // The search answer carries the auto-charge number so the change and stop forms have both numbers right away.
+  const fetcher = async url => Response.json(url.endsWith('/order') ? {sid: 'S', tcnt: 1} : {dtls: [{gid: 9, rst: 1, cod: 'P' + 'a'.repeat(32), ta: 2980, acid: 1003653031}]});
+  assert.deepEqual(await rp.searchPayment({enabled: true, apiKey: 'key12345678'}, '9', fetcher), {gid: '9', rst: 1, cod: 'P' + 'a'.repeat(32), total: 2980, jb: null, acid: '1003653031'});
 });

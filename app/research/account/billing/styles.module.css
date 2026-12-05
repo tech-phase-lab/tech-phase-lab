@@ -42,3 +42,5 @@
 .spinner{width:34px;height:34px;border-radius:50%;border:3px solid #ffffff1f;border-top-color:#c9d3df;animation:card-spin 1s linear infinite}
 @keyframes card-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+.wrap .method .change{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;background:none;font:inherit;font-size:13px;color:#e7c982;cursor:pointer}
+.wrap .method .change:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
