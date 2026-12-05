@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useContext, useEffect, useSyncExternalStore } from "react";
 import type { Language } from "@/lib/research/data";
+import { writeResearchLanguageCookie } from "@/lib/research/research-language-cookie";
+import { ServerResearchLanguage } from "./research-language-provider";
 
 const key = "tech-phase:research-language:v1";
 const eventName = "tech-phase:research-language";
@@ -32,7 +34,11 @@ function subscribe(notify: () => void) {
 }
 
 export function useResearchLanguage() {
-  const lang = useSyncExternalStore(subscribe, snapshot, () => "ja" as Language);
+  // The server drew the page in the cookie's (or the browser's) language; hydration starts from the same one, so nothing switches.
+  const serverLang = useContext(ServerResearchLanguage);
+  const lang = useSyncExternalStore(subscribe, snapshot, () => serverLang);
+  // Keeps the cookie in step with the language shown (a device that chose before the cookie existed gets it here).
+  useEffect(() => { if (lang !== serverLang) writeResearchLanguageCookie(lang); }, [lang, serverLang]);
   useEffect(() => {
     const previous = document.documentElement.lang;
     document.documentElement.lang = lang;
@@ -41,6 +47,7 @@ export function useResearchLanguage() {
   function setLang(value: Language) {
     sessionLanguage = value;
     try { localStorage.setItem(key, value); } catch { /* Language still changes for this session. */ }
+    writeResearchLanguageCookie(value);
     window.dispatchEvent(new Event(eventName));
   }
   return [lang, setLang] as const;

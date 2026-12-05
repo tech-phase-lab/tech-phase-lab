@@ -11,6 +11,7 @@ import { leveragedRows } from "../lib/research/leveraged-etfs.ts";
 import { reactionLines } from "../lib/research/earnings-reaction.ts";
 import * as chain from "../lib/research/chain-map-data.ts";
 import { isUsListedTicker } from "../lib/research/us-listed-tickers.ts";
+import * as sourceLabel from '../lib/research/source-label.ts';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ext = (asOf, percentChange, session = "post", price = 63.25) => ({ price, percentChange, asOf, session });
@@ -145,7 +146,8 @@ function compile(file, extra) {
   new Function("require", "module", "exports", compiled)(name => name.endsWith(".css") ? { default: {} } : extra[name] ?? require(name), mod, mod.exports);
   return mod.exports;
 }
-const sourceList = compile("source-list", {});
+const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
+const sourceList = compile("source-list", SOURCE_LIST_DEPS);
 const { StockChainMap } = compile("stock-chain-map", { "@/lib/research/chain-map-core": chain, "./source-list": sourceList });
 const { renderToStaticMarkup } = require("react-dom/server");
 const { createElement } = require("react");

@@ -116,6 +116,23 @@ export function TreasureHuntCard({ ja, basis, top, children }: { ja: boolean; ba
   </section>;
 }
 
+/** The PRO-only card FREE members and signed-out visitors see (owner, Dec 5: Theme Ranking shows the same one as Treasure Hunt):
+ * the eyebrow, the title, one line and the PRO link, in the Treasure Hunt card's own styles. */
+export function ProLockCard({ eyebrow, title, message, cta, id }: { eyebrow: string; title: string; message: string; cta: string; id: string }) {
+  return <section className={styles.card} aria-labelledby={id}>
+    <header className={styles.head}>
+      <div>
+        <p className={styles.eyebrow}><span aria-hidden="true" />{eyebrow}</p>
+        <h1 id={id}>{title}</h1>
+      </div>
+    </header>
+    <div className={styles.lock}>
+      <p>{message}</p>
+      <Link href="/research#tech-phase-pro">{cta}</Link>
+    </div>
+  </section>;
+}
+
 export function UniverseSwitch({ universe, onChange, ja }: { universe: ValueUniverse; onChange: (universe: ValueUniverse) => void; ja: boolean }) {
   return <div className={styles.switch} role="group" aria-label={ja ? "対象" : "Coverage"}>
     {VALUE_UNIVERSES.map(option => <button key={option.id} type="button" aria-pressed={universe === option.id} onClick={() => onChange(option.id)}>{ja ? option.ja : option.en}</button>)}

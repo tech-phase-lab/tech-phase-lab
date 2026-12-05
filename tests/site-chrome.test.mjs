@@ -50,7 +50,7 @@ test("header label follows the plan in both languages; signed-out reads FREE", a
 });
 
 test("first visit follows the browser language; a saved choice wins", async () => {
-  const { browserLanguage } = await load("app/research/use-research-language.ts", [[/^"use client";/, ""], [/import \{ useEffect, useSyncExternalStore \} from "react";/, "const useEffect=()=>{},useSyncExternalStore=()=>{};"]]);
+  const { browserLanguage } = await load("app/research/use-research-language.ts", [[/^"use client";/, ""], [/import \{ useContext, useEffect, useSyncExternalStore \} from "react";/, "const useContext=()=>{},useEffect=()=>{},useSyncExternalStore=()=>{};"], [/import \{ writeResearchLanguageCookie \} from "@\/lib\/research\/research-language-cookie";/, "const writeResearchLanguageCookie=()=>{};"], [/import \{ ServerResearchLanguage \} from "\.\/research-language-provider";/, "const ServerResearchLanguage=null;"]]);
   assert.equal(browserLanguage(["ja-JP", "en-US"]), "ja");
   assert.equal(browserLanguage(["en-US", "ja"]), "en");
   assert.equal(browserLanguage(["fr-FR"]), "en");
