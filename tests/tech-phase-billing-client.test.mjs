@@ -20,13 +20,14 @@ function plansScreen({returned = {id: null, cancelled: false}, statusFails = fal
  let stateIndex = 0, refIndex = 0, effect;
  const contract = {accessPlan: 'free', verification: 'verified', status: 'none', payments: []};
  new Function('require', 'module', 'exports', compiled)(name => {
-  if (name === 'react') return {...require(name), useCallback: fn => fn, useRef: initial => refs[refIndex++] ?? (refs[refIndex - 1] = {current: initial}), useEffect: callback => { effect = callback; },
+  if (name === 'react') return {...require(name), useCallback: fn => fn, useRef: initial => refs[refIndex++] ?? (refs[refIndex - 1] = {current: initial}), useEffect: callback => { effect = callback; }, useSyncExternalStore: (_subscribe, _get, server) => server(),
    useState: initial => { const index = stateIndex++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], value => { state[index] = value; }]; }};
   if (name === '../../identity-provider') return {useIdentityRefresh: () => async () => {}};
   if (name === '../../use-research-language') return {useResearchLanguage: () => ['ja', () => {}]};
   if (name === '../../pro-offer-card') return {rememberOffer: () => {}};
   if (name === '../account-sheets') return {UpgradeSheet: () => null};
   if (name === '../cancel/card-stop') return {default: () => null};
+  if (name === './card-change-sheet') return {default: () => null};
   if (name === '../account-data') return {readContract: v => v, getJson: async url => { calls.push(url); return contract; }};
   if (name === './billing-data') return {billingState: () => ({kind: 'none', currency: null}), sampleContract: () => contract, money: String, LIST_PRICE: {JPY: {month: 2980, year: 29800}, USD: {month: 20, year: 200}}};
   if (name === '@/lib/membership/billing-client') return {billingReturn: () => returned, billingSummary,

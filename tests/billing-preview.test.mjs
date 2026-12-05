@@ -15,7 +15,7 @@ test('the display check is reachable only by the owner, before any live-sales ch
   assert.match(page, /search\?\.preview === "purchase" \? "none"/);
 });
 test('in the display check no API is called and every action is inert', () => {
-  assert.match(screen, /if \(preview\) return; \/\/ the display check never calls the billing service/);
+  assert.match(screen, /if \(preview \|\| handingOff\) return; \/\/ the display check never calls the billing service/);
   assert.doesNotMatch(screen, /setRestart|UpgradeSheet/, 'nothing on the billing page buys (見本1-2, Dec 2)');
   assert.match(screen, /if \(preview\) \{ e\.preventDefault\(\); return; \}/);
   assert.equal((screen.match(/onClick=\{preview \? e => e\.preventDefault\(\) : undefined\}/g) ?? []).length, 2, 'the PayPal change link and 「PROを解約する」');
