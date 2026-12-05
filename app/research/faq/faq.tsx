@@ -35,7 +35,7 @@ const questions = [
     "どの銘柄を取り扱っていますか？",
     "Which stocks do you cover?",
     "米国ハイテク株全般を取り扱っています。特に重点的に追っている銘柄は「監視22銘柄リスト」で確認できます。",
-    "We cover US high-tech stocks broadly. For the companies we follow most closely, see our 22-stock watch list."
+    "We cover US high-tech stocks broadly. For the companies we follow most closely, see our 22-stock watchlist."
   ],
   [
     "質問をすると必ず回答されますか？",

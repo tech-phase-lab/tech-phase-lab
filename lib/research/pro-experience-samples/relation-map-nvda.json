@@ -251,7 +251,7 @@
      {
       "type": "down",
       "text": "NVIDIA搭載のAIサーバー「Dell AI Factory」を提供",
-      "text_en": "Offers NVIDIA-based AI servers, \"Dell AI Factory\"",
+      "text_en": "Offers NVIDIA-based AI servers through Dell AI Factory",
       "source": {
        "label": "Dell の発表",
        "label_en": "Dell announcement",
@@ -531,7 +531,7 @@
      {
       "type": "tie",
       "text": "NVIDIAがNebiusに約20億ドルを出資。提携により、NebiusはRubinなどを先行して利用できる",
-      "text_en": "NVIDIA invested about $2 billion in Nebius; the partnership gives Nebius early access to the forthcoming Rubin platform and other NVIDIA products",
+      "text_en": "NVIDIA invested about $2 billion in Nebius, giving it early access to the upcoming Rubin platform and other NVIDIA products",
       "source": {
        "label": "The Next Web の報道",
        "label_en": "The Next Web report",

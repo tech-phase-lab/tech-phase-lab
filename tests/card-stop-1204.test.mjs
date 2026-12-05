@@ -29,8 +29,8 @@ test("the stop form guidance uses the existing wording, the two numbers and the 
   assert.match(ja, /決済番号: <b>130940208<\/b><br\/>自動課金番号: <b>1003650157<\/b>/);
   assert.match(ja, /href="https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/stop\?aid=135796" target="_blank" rel="noopener noreferrer">退会フォームを開く</);
   const en = renderToStaticMarkup(createElement(Guide, { ja: false, card, until: "Jan 3" }));
-  assert.match(en, /<h1 class="doneTitle">One last step: stop the card&#x27;s automatic billing<\/h1>/);
-  assert.match(en, /Open the stop form</);
+  assert.match(en, /<h1 class="doneTitle">One last step: cancel automatic card payments<\/h1>/);
+  assert.match(en, /Open cancellation form</);
 });
 
 test("billing shows the guidance on every visit while the stop is pending; the cancel screen shares it", () => {

@@ -141,9 +141,9 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
       ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">CARD</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
           {card?.changeUrl && <a href={card.changeUrl} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>}</div>
         {card?.changeUrl && card.paymentNumber && card.autoChargeNumber && <p className={styles.empty} data-card-numbers="">
-          {t("変更画面で次の2つの番号を入力してください。", "The change form asks for these two numbers.")}<br />
-          {t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b> ／ {t("自動課金番号", "Auto-charge number")}: <b>{card.autoChargeNumber}</b></p>}
-        {card?.notice === "retrying" && <p className={styles.problem} role="alert">{t("カードでのお支払いができませんでした。カード情報を変更してください。数日後にもう一度請求します。", "Your card payment did not go through. Please update your card; we will try again in a few days.")}</p>}
+          {t("変更画面で次の2つの番号を入力してください。", "Enter these two numbers in the update form.")}<br />
+          {t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b>{ja ? " ／ " : <br />}{t("自動課金番号", "Recurring payment number")}: <b>{card.autoChargeNumber}</b></p>}
+        {card?.notice === "retrying" && <p className={styles.problem} role="alert">{t("カードでのお支払いができませんでした。カード情報を変更してください。数日後にもう一度請求します。", "Your card payment didn't go through. Please update your card details. We'll try again in a few days.")}</p>}
         {card?.notice === "stopped-after-failure" && <p className={styles.problem} role="alert">{cardFailed}</p>}</>
       : <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
       <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")} ›</a></div>}

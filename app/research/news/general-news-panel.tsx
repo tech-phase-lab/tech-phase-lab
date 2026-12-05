@@ -242,6 +242,6 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     </>}
     </>}
     <FeedPagination page={current} pages={pages} ja={lang === "ja"} onChange={n => { turnPageInPlace(panel.current?.closest<HTMLElement>("#home-news") ?? panel.current, panel.current); setPage(n); }} />
-    {!generalOnly && <Link className={styles.seeAll} href="/research/general-news">{lang === "ja" ? "注目トピックですべて見る" : "See all in Top Topics"} <span aria-hidden="true">›</span></Link>}
+    {!generalOnly && <Link className={styles.seeAll} href="/research/general-news">{lang === "ja" ? "注目トピックですべて見る" : "See all Top Topics"} <span aria-hidden="true">›</span></Link>}
   </section>;
 }

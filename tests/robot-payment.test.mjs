@@ -582,7 +582,7 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
     m = await mount({ja: false, onSubscribe: () => {}, onCardSubscribe: () => {}});
     assert.equal(document.querySelector('[data-subscribe]').textContent, 'Subscribe');
     await React.act(async () => { document.querySelector('[data-consent] input').click(); document.querySelector('[data-subscribe]').click(); });
-    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*Bank account also accepted/);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*You can also pay from a bank account/);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];

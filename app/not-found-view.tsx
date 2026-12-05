@@ -13,7 +13,7 @@ export default function NotFoundView() {
       <p className={styles.code}>404</p>
       <h1 id="not-found-title" className={styles.title}>{ja ? "ページが見つかりません" : "Page not found"}</h1>
       <p className={styles.text}>{ja ? "お探しのページは移動したか、削除されたか、URLが間違っている可能性があります。" : "The page may have moved or been removed, or the address may be mistyped."}</p>
-      <Link className={styles.home} href="/research">{ja ? "Tech Phaseのホームへ" : "Go to Tech Phase home"}</Link>
+      <Link className={styles.home} href="/research">{ja ? "Tech Phaseのホームへ" : "Back to Tech Phase"}</Link>
     </section>
   </main>;
 }

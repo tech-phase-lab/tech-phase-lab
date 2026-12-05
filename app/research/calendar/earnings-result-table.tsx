@@ -62,14 +62,14 @@ const NAMES: Record<string, string> = { MU: "マイクロン", SKHY: "SKハイ�
 
 const DotMark = ({ dot }: { dot: Dot | null }) => dot ? <i className={calendarStyles.dot} data-dot={dot} aria-hidden="true" /> : null;
 const Name = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <th scope="row">{row.label[lang]}{row.basis && <small>{row.basis[lang]}</small>}</th>;
-const Yoy = ({ row }: { row: CardRow }) => <td className={calendarStyles.cardYoy} data-tone={row.yoyTone ?? undefined}>{row.yoy?.ja ?? ""}</td>;
+const Yoy = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <td className={calendarStyles.cardYoy} data-tone={row.yoyTone ?? undefined}>{row.yoy?.[lang] ?? ""}</td>;
 
 function Copy({ text, ready, lang }: { text: string; ready: boolean; lang: "ja" | "en" }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const ja = lang === "ja";
   const copy = async () => { try { await navigator.clipboard.writeText(text); setState("copied"); } catch { setState("failed"); } setTimeout(() => setState("idle"), 2500); };
   // 売上と調整後EPSがそろうまで押せない (earnings-card-1202 §5)
-  return <button type="button" className={calendarStyles.cardCopy} disabled={!ready} onClick={copy} title={ready ? undefined : (ja ? "売上と調整後EPSがそろうとコピーできます" : "Available once revenue and adjusted EPS are in")}>
+  return <button type="button" className={calendarStyles.cardCopy} disabled={!ready} onClick={copy} title={ready ? undefined : (ja ? "売上と調整後EPSがそろうとコピーできます" : "Copy once revenue and adjusted EPS are available.")}>
     {state === "copied" ? (ja ? "コピーしました" : "Copied") : state === "failed" ? (ja ? "コピーできませんでした" : "Copy failed") : (ja ? "X用にコピー" : "Copy for X")}
   </button>;
 }
@@ -96,7 +96,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     <div className={calendarStyles.cardHead}><div><b>{ticker}</b><small>{ja ? `${NAMES[ticker] ?? ticker} ${monthly.period.ja}の月次売上` : `${ticker} monthly revenue ${monthly.period.en}`}</small></div></div>
     <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
-      <tbody>{monthly.rows.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} /></tr>,
+      <tbody>{monthly.rows.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} lang={lang} /></tr>,
         r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
     </table>
     <div className={calendarStyles.cardFoot}>{source && <p className={calendarStyles.sourceLine}>{ja ? "出典：" : "Source: "}{source}</p>}</div>
@@ -115,7 +115,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
   </div>;
   // §7-4: three or more required figures missing in the first 30 minutes: wait for the rest instead of a thin table
   if (cardLoading(card, brief?.publishedAt ?? releasedAt, now)) return <div className={calendarStyles.card}>{head}
-    <p role="status" className={calendarStyles.cardLoading}>{ja ? "決算資料を読み込んでいます" : "Reading the results release"}</p>{foot}</div>;
+    <p role="status" className={calendarStyles.cardLoading}>{ja ? "決算資料を読み込んでいます" : "Loading the earnings release"}</p>{foot}</div>;
   const legend = card.legend[lang].split("|");
   return <div className={calendarStyles.card}>
     {head}
@@ -124,20 +124,20 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}<th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
       <tbody>{card.results.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
-        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} /></tr>)}</tbody>
+        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} lang={lang} /></tr>)}</tbody>
     </table>
     {!!card.segments.length && <>
       <h3 className={calendarStyles.cardSection}>{ja ? "事業別の売上" : "Revenue by segment"}</h3>
       <table className={calendarStyles.cardTable}>
         <thead><tr><th scope="col">{ja ? "事業" : "Segment"}</th><th scope="col">{ja ? "売上" : "Revenue"}</th><th scope="col">{ja ? "構成比" : "Share"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
         <tbody>{card.segments.map(r => <tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
-          <td className={calendarStyles.cardEst}>{r.share ?? ""}</td><Yoy row={r} /></tr>)}</tbody>
+          <td className={calendarStyles.cardEst}>{r.share ?? ""}</td><Yoy row={r} lang={lang} /></tr>)}</tbody>
       </table>
     </>}
     {!!card.outlook.length && <>
       <h3 className={calendarStyles.cardSection}>{ja ? "次の四半期の見通し" : "Outlook"}</h3>
       <table className={calendarStyles.cardTable}>
-        <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "会社見通し" : "Company"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}</tr></thead>
+        <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "会社見通し" : "Guidance"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}</tr></thead>
         <tbody>{card.outlook.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
           {withConsensus && <td className={calendarStyles.cardEst}>{r.consensus?.[lang] ?? "—"}</td>}</tr>)}</tbody>
       </table>
@@ -145,7 +145,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     {!!card.others.length && <details className={calendarStyles.others}>
       <summary>{ja ? "その他の数字（GAAPの数字・現金など）" : "Other figures (GAAP, cash)"}</summary>
       <table className={calendarStyles.cardTable}>
-        <tbody>{card.others.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} /></tr>,
+        <tbody>{card.others.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} lang={lang} /></tr>,
           r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
       </table>
     </details>}

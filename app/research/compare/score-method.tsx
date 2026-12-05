@@ -9,7 +9,7 @@ export default function ScoreMethod({lang,embedded=false}:{lang:"ja"|"en";embedd
     <p>{ja?"収益性：直近四半期の営業利益率を使用。0%＝0点、25%＝5点、50%＝10点。":"Profitability: operating margin for the latest quarter. A 0% margin scores 0, 25% scores 5, and 50% scores 10."}</p>
     <p>{ja?"資金創出：営業CFから設備投資支出を引いた簡易FCFの売上比率。−25%＝0点、0%＝5点、+25%＝10点。買収支出等は網羅しません。":"Cash generation: operating cash flow minus cash capital expenditures, divided by revenue. A −25% margin scores 0, 0% scores 5, and +25% scores 10. This measure doesn't include all acquisition spending."}</p>
     {Object.entries(twelveFactorMethods).map(([id,m])=><p key={id}>{m[lang]}</p>)}
-    <p>{ja?"欠損は「—」で表示し、0点にはしません。トレジャーハントの対象外の銘柄は割安性が未取得です。取得日時はデータ更新日と区別します。":"These reference scores use the same scale for every company. Missing values appear as —, not zero. Valuation is unavailable for stocks outside Treasure Hunt's coverage."}</p>
+    <p>{ja?"欠損は「—」で表示し、0点にはしません。トレジャーハントの対象外の銘柄は割安性が未取得です。取得日時はデータ更新日と区別します。":"These reference scores use the same scale for every company. Missing values appear as —, not zero. Valuation is unavailable for stocks outside Treasure Hunt's coverage. The time we retrieved the data may differ from the time it was last updated."}</p>
     <p>{ja?"長所・短所は取得済みの数値から抽出します。インサイダー売買、国別の売上構成、訴訟などは別の根拠が必要で、数値スコアだけでは網羅しません。":"Strengths and weaknesses are based on the available figures. Insider transactions, geographic exposure, and litigation need separate research; the scores alone don't cover them."}</p>
   </>;
   return embedded ? <div className={styles.scoreMethod}>{content}</div> : <details className={styles.scoreMethod}><summary>{ja?"スコアの見方":"How to read the scores"}</summary>{content}</details>;

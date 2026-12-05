@@ -136,7 +136,7 @@ function Similar({h,locale,index}:{h:SimilarHistory;locale:'ja'|'en';index:'nas1
 }
 function BigDrops({drops,locale,index}:{drops:BigDrop[];locale:'ja'|'en';index:'nas100'|'sox'}){
  const en=locale==='en',name=TONIGHT_INDEX_NAME[index][locale];
- return <><p className={s.leadSmall}>{en?`The big falls of ${name} in the past 10 years, and how long it took to get back to where each began.`:`過去10年の${name}の大きな下落と、元の高さに戻るまでの期間です`}</p>
+ return <><p className={s.leadSmall}>{en?`Major drops in the ${name} over the past 10 years, and how long it took to recover to pre-drop levels.`:`過去10年の${name}の大きな下落と、元の高さに戻るまでの期間です`}</p>
   <ul className={`${s.days} ${s.bigDays}`}>{drops.map(d=><li key={d.peak}><span>{dayLabel(d.trough,locale)}</span>{d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>}</li>)}</ul></>;
 }
 function NextLine({line,en}:{line:TonightLine;en:boolean}){

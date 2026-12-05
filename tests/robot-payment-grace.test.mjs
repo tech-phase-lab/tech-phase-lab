@@ -51,11 +51,11 @@ test('the card payment emails and the notice: exact words, no parentheses, links
   assert.deepEqual(cardPaymentMail('stopped', 'ja', 'https://techphase.app'), {subject: 'Tech Phase PROを停止しました',
     text: 'お支払いができなかったため、PROを停止しました。\n\nもう一度申し込む場合はこちらから\nhttps://techphase.app/research/pro'});
   assert.deepEqual(cardPaymentMail('failed', 'en', 'https://techphase.app'), {subject: 'Your card payment did not go through',
-    text: 'Your card payment did not go through. Please change your card.\n\nChange your card here:\nhttps://techphase.app/research/account/billing?lang=en'});
-  assert.deepEqual(cardPaymentMail('stopped', 'en', 'https://techphase.app'), {subject: 'Your Tech Phase PRO has stopped',
-    text: 'We could not take your payment, so your PRO plan has stopped.\n\nTo sign up again:\nhttps://techphase.app/research/pro?lang=en'});
+    text: "Your card payment didn't go through. Please use a different card.\n\nUpdate your payment card here:\nhttps://techphase.app/research/account/billing?lang=en"});
+  assert.deepEqual(cardPaymentMail('stopped', 'en', 'https://techphase.app'), {subject: 'Your Tech Phase PRO access has ended',
+    text: "We couldn't process your payment, so your PRO access has ended.\n\nTo subscribe again:\nhttps://techphase.app/research/pro?lang=en"});
   assert.equal(PAYMENT_NOTICE.ja, 'カードのお支払いができませんでした。カードを変更してください。');
-  assert.equal(PAYMENT_NOTICE.en, 'Your card payment did not go through. Please change your card.');
+  assert.equal(PAYMENT_NOTICE.en, "Your card payment didn't go through. Please use a different card.");
   assert.ok(cardPaymentMail('failed', 'ja', 'https://techphase.app').text.startsWith(PAYMENT_NOTICE.ja));
   for (const kind of ['failed', 'stopped']) for (const lang of ['ja', 'en']) { const m = cardPaymentMail(kind, lang, 'https://techphase.app'); assert.doesNotMatch(m.subject + m.text, /[()（）]/); }
   for (const text of Object.values(PAYMENT_NOTICE)) assert.doesNotMatch(text, /[()（）]/);

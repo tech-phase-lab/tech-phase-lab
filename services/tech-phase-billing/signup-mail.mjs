@@ -27,9 +27,9 @@ export function signupMail(row, origin) {
     : `$${Number.isInteger(row.minor / 100) ? row.minor / 100 : (row.minor / 100).toFixed(2)}`;
   const link = `${origin}/research/account/billing${en ? '?lang=en' : ''}`;
   if (en) return { subject: 'Thank you for joining Tech Phase PRO', text:
-    `Thank you for joining Tech Phase PRO. All PRO features are open to you from today.\n\n` +
-    `Plan: Tech Phase PRO ${year ? 'yearly' : 'monthly'}\nAmount: ${amount}\nPayment: ${card ? 'Card' : 'PayPal'}\nDate: ${day(row.paid_at, true)}\n\n` +
-    `You can check or cancel your plan on your account page.\n${link}` };
+    `Thank you for joining Tech Phase PRO. You now have access to all PRO features.\n\n` +
+    `Plan: Tech Phase PRO ${year ? 'yearly' : 'monthly'}\nAmount: ${amount}\nPayment method: ${card ? 'Card' : 'PayPal'}\nPayment date: ${day(row.paid_at, true)}\n\n` +
+    `You can view or cancel your plan on your account page.\n${link}` };
   return { subject: 'Tech Phase PROのお申し込みありがとうございます', text:
     `Tech Phase PROにお申し込みいただき、ありがとうございます。今日からPROのすべての機能を使えます。\n\n` +
     `プラン：Tech Phase PRO ${year ? '年額' : '月額'}\n金額：${amount}\nお支払い：${card ? 'カード' : 'PayPal'}\n決済日：${day(row.paid_at, false)}\n\n` +
@@ -150,10 +150,10 @@ export function cardPaymentMail(kind, language, origin) {
   if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) throw Error('Public origin required');
   const en = language === 'en', q = en ? '?lang=en' : '';
   if (kind === 'failed') return en
-    ? { subject: 'Your card payment did not go through', text: `Your card payment did not go through. Please change your card.\n\nChange your card here:\n${origin}${CARD_CHANGE_PATH}${q}` }
+    ? { subject: 'Your card payment did not go through', text: `Your card payment didn't go through. Please use a different card.\n\nUpdate your payment card here:\n${origin}${CARD_CHANGE_PATH}${q}` }
     : { subject: 'カードのお支払いができませんでした', text: `カードのお支払いができませんでした。カードを変更してください。\n\nカードの変更はこちらから\n${origin}${CARD_CHANGE_PATH}` };
   if (kind === 'stopped') return en
-    ? { subject: 'Your Tech Phase PRO has stopped', text: `We could not take your payment, so your PRO plan has stopped.\n\nTo sign up again:\n${origin}${SIGNUP_AGAIN_PATH}${q}` }
+    ? { subject: 'Your Tech Phase PRO access has ended', text: `We couldn't process your payment, so your PRO access has ended.\n\nTo subscribe again:\n${origin}${SIGNUP_AGAIN_PATH}${q}` }
     : { subject: 'Tech Phase PROを停止しました', text: `お支払いができなかったため、PROを停止しました。\n\nもう一度申し込む場合はこちらから\n${origin}${SIGNUP_AGAIN_PATH}` };
   throw Error('Unknown card payment mail');
 }
