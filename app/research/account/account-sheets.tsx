@@ -123,6 +123,7 @@ const DELETION_REASON: Record<string, [string, string]> = {
   "owner-account": ["このアカウント(運営用)は削除できません。", "This operator account cannot be deleted."],
   "deletion-unavailable": ["いまは削除の受付を停止しています。時間をおいてお試しいただくか、お問い合わせください。", "Deletion is not available right now. Please try again later or contact us."],
   "contract-unverified": ["PROの契約の状態を確認できませんでした。時間をおいてもう一度お試しください。続く場合はお問い合わせください。", "We could not confirm your PRO contract. Please try again later, or contact us if this continues."],
+  "card-stop-required": ["カード決済のPROの自動課金が続いています。先に「PROを解約する」から自動課金を止めてください。止まったことを確認できると、アカウントを削除できます。", "Your PRO card payments are still active. Cancel them first from Cancel PRO. Once we confirm they have stopped, you can delete your account."],
   "pro-cancel-unverified": ["PROの解約を確認できなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not confirm the PRO cancellation, so your account was not deleted. Please try again later."],
   "resolute-unverified": ["RESOLUTEの自動更新の状態を確認できませんでした。時間をおいてもう一度お試しください。", "We could not confirm your RESOLUTE automatic renewal. Please try again later."],
   "resolute-stop-unverified": ["RESOLUTEの自動更新を止められなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not stop RESOLUTE automatic renewal, so your account was not deleted. Please try again later."],
