@@ -276,3 +276,12 @@ test("the dot beside 自動で更新中 blinks only while a check runs, and neve
   assert.match(panel, /const updating = generalOnly && \(!wireAt \|\| \(!!receivedAt && Date\.parse\(wireAt\) < Date\.parse\(receivedAt\)\)\)/);
   assert.match(panel, /updating=\{updating\}/);
 });
+
+test("注目トピック shows the headlines the monitor judged one event (eventKey) as one card (owner, Dec 5)", () => {
+  const items = (key) => parseCompanyWire({ ok: true, items: { NVDA: [
+    { ...row("e1", "Nvidia to invest $2 billion in Synopsys", "エヌビディア、シノプシスに20億ドル出資へ", { minutes: 90 }), ...(key ? { eventKey: key } : {}) },
+    { ...row("e2", "Synopsys shares jump on $2B Nvidia stake", "シノプシス株が急騰、エヌビディアが20億ドル出資", { minutes: 30, publisher: "Benzinga" }), ...(key ? { eventKey: key } : {}) },
+  ] } }).items;
+  assert.equal(topicCards(null, items(null), "ja").length, 2, "without the verdict, as before");
+  assert.equal(topicCards(null, items("68c787a9345f436cd5d3ebb4c7dd2ff8"), "ja").length, 1);
+});
