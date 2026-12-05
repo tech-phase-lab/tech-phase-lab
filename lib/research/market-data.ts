@@ -2,7 +2,7 @@ import "server-only";
 import { calendarEvents, dateOnlyEarnings } from "./calendar";
 import { shapePeriod, periodSeries, isIntradayPeriod, type BoardPeriod } from "./market-board-periods.ts";
 import { MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
-import { LEVERAGED_ETFS, averageDailyVolume, leveragedAdvDue, leveragedDue, type LeveragedSnapshot } from "./leveraged-etfs.ts";
+import { LEVERAGED_ETFS, averageDailyVolume, leveragedAdvDue, leveragedAnomalies, leveragedDue, type LeveragedAnomaly, type LeveragedSnapshot } from "./leveraged-etfs.ts";
 import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
@@ -405,6 +405,15 @@ export async function peekLeveragedSnapshot(): Promise<{ quotes: Record<string, 
   if (!snapshot) return null;
   return { quotes: Object.fromEntries(Object.entries(snapshot.quotes).map(([symbol, entry]) => [symbol, entry.value])),
     adv: Object.fromEntries(Object.entries(snapshot.liquidity ?? {}).map(([etf, entry]) => [etf, entry.adv])) };
+}
+
+/** The funds on the レバETF list whose day change is beyond ±100% (lib/research/leveraged-etfs.ts leveragedAnomalies), from the snapshot as it
+ * is (never fills it or asks the provider). The minute job hands them to the monitor for its operator alert (owner, Dec 3). */
+export async function leveragedAnomalyReport(now = Date.now()): Promise<LeveragedAnomaly[]> {
+  const snapshot = await peekLeveragedSnapshot();
+  if (!snapshot) return [];
+  const shaped = Object.fromEntries(Object.entries(snapshot.quotes).map(([symbol, q]) => [symbol, { price: q.price, percentChange: q.percentChange, volume: q.volume, session: q.session ?? null, lastTradeAt: q.lastTradeAt ?? null }]));
+  return leveragedAnomalies(shaped, now, snapshot.adv);
 }
 
 /** マーケット: every tab's cards and each tab's first chart in ONE shared snapshot (lib/research/market-snapshot.ts; owner, Nov 25: a tab not
