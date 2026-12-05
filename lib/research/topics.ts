@@ -80,7 +80,7 @@ export function sameTopic(a: string, b: string) {
   return (shared >= 3 && share >= 0.6) || (shared >= 5 && share >= 0.5);
 }
 
-type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean };
+type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string };
 
 function better(a: Entry, b: Entry) {
   return a.rank - b.rank || Number(b.reviewed) - Number(a.reviewed) || Number(!!b.card.summary) - Number(!!a.card.summary) || a.time - b.time;
@@ -94,6 +94,7 @@ const companies = (entry: Entry) => entry.tickers.filter(ticker => ticker !== "M
 function sameStory(a: Entry, b: Entry) {
   const x = companies(a), y = companies(b);
   if (x.length && y.length && !x.some(ticker => y.includes(ticker))) return false;
+  if (a.event && a.event === b.event) return true;
   if (a.key === b.key || similarStory(a.words, b.words)) return true;
   const shared = a.tickers.length ? a.tickers.some(ticker => b.tickers.includes(ticker)) : !b.tickers.length;
   return shared && sameTopic(a.titleEn, b.titleEn);
@@ -115,10 +116,10 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
   const ja = lang === "ja";
   const entries: Entry[] = [];
   const seen = new Set<string>();
-  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean) => {
+  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, event?: string) => {
     const time = Date.parse(card.at);
     if (!Number.isFinite(time)) return;
-    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed });
+    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, ...(event ? { event } : {}) });
   };
   for (const item of data?.enabled ? data.items : []) {
     const title = ja ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title;
@@ -136,7 +137,7 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
     if (already) { if (!already.tickers.includes(ticker)) already.tickers.push(ticker); continue; }
     const summary = summaryOf(ja ? item.summaryJa : item.summaryEn, ja);
     add({ id: `wire-${item.id}`, tickers: "", impact: impactOf(undefined, item.sentiment), at: item.publishedAt, title,
-      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false);
+      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false, item.eventKey);
   }
   // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under.
   const kept = entries.filter(entry => !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers));

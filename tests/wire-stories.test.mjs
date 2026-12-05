@@ -443,3 +443,51 @@ test('the same event in other wording, language and script is one row, kept as i
                   PLTR: [item('pltr', 'Palantir to join the Nasdaq-100', 'パランティアがNasdaq-100に加入', '2026-12-04T01:30:00Z')] };
   assert.deepEqual(wireStories(apart, 'ja').map(story => story.id).sort(), ['earlier', 'move', 'pltr']);
 });
+
+// Owner, Dec 5 (「同じニュースが2回出るのは絶対にダメ」): any other event, judged once by the monitor's model when the headlines were translated,
+// arrives as one eventKey on every headline of that event (scripts/research/company_wire.py judge_same_events).
+test('headlines the monitor judged one event (eventKey) are one row, kept as the earliest report; without a key nothing changes', () => {
+  const keyed = (row, eventKey) => ({ ...row, eventKey });
+  const pairs = {
+    ANT: [item('ant-late', 'Anthropic secures spot in tech index after post-IPO volatility', 'アンソロピック、IPO後の変動乗り越えナスダック100入り確保', '2026-12-04T01:41:00Z'),
+      item('ant-early', 'Anthropic gets December 21 listing date', 'Anthropicが12月21日にNasdaq-100に加入', '2026-12-04T01:18:00Z')],
+    NVDA: [item('nv-early', 'Nvidia to invest $2 billion in Synopsys', 'エヌビディア、シノプシスに20億ドル出資へ', '2026-12-04T00:00:00Z'),
+      item('nv-late', 'Synopsys shares jump on $2B Nvidia stake', 'シノプシス株が急騰、エヌビディアが20億ドル出資', '2026-12-04T01:00:00Z')],
+    MSFT: [item('ms-early', 'Microsoft names Judson Althoff CEO of commercial business', 'マイクロソフト、ジャドソン・アルトホフ氏を商業部門CEOに任命', '2026-12-03T20:00:00Z'),
+      item('ms-late', 'Microsoft reshuffles leadership, Althoff to run sales unit', 'マイクロソフトが経営陣を刷新、アルトホフ氏が営業部門を統括', '2026-12-03T20:40:00Z')],
+    AMD: [item('amd-early', 'AMD wins multibillion-dollar OpenAI chip order', 'AMD、OpenAIから数十億ドル規模の半導体受注', '2026-12-04T00:40:00Z'),
+      item('amd-late', 'OpenAI to deploy 6 gigawatts of AMD Instinct GPUs', 'OpenAI、AMDのInstinct GPUを6ギガワット導入へ', '2026-12-04T01:30:00Z')],
+  };
+  // The same company, a shared word, different events: the model said no, so they carry no key (or keys of their own).
+  const negatives = {
+    ANT: [item('ant-move', 'Anthropic shares slide 6% as Nasdaq tumbles', 'Nasdaq急落でアンソロピック株が6%下落', '2026-12-04T02:50:00Z')],
+    NVDA: [keyed(item('nv-china', 'Nvidia wins approval to ship H200 chips to China', 'エヌビディア、H200の中国向け出荷の承認を取得', '2026-12-04T01:00:00Z'), 'aaaa1111'),
+      keyed(item('nv-probe', 'Nvidia falls as China probes past Mellanox deal', '中国がメラノックス買収を調査、エヌビディア株が下落', '2026-12-04T01:30:00Z'), 'bbbb2222')],
+  };
+  const merge = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(t => [t, [...(a[t] ?? []), ...(b[t] ?? [])]]));
+  const ids = (wire, lang) => wireStories(wire, lang).map(story => story.id).sort();
+  // Fail-safe: before (or without) the model's verdict, the rows are shown as today: only the ANT pair is joined, by the index rule
+  // on its Japanese headlines (the fast path); the other three events show twice.
+  const plain = merge(pairs, negatives);
+  assert.deepEqual(ids(plain, 'ja'), ['amd-early', 'amd-late', 'ant-early', 'ant-move', 'ms-early', 'ms-late', 'nv-china', 'nv-early', 'nv-late', 'nv-probe']);
+  const KEYS = { ANT: 'aee32744', NVDA: '68c787a9', MSFT: '966963e4', AMD: 'd393c14d' };
+  const judged = merge(Object.fromEntries(Object.entries(pairs).map(([t, rows]) => [t, rows.map(row => keyed(row, KEYS[t]))])), negatives);
+  for (const lang of ['ja', 'en']) {
+    assert.deepEqual(ids(judged, lang), ['amd-early', 'ant-early', 'ant-move', 'ms-early', 'nv-china', 'nv-early', 'nv-probe'], lang);
+    const ant = wireStories(judged, lang).find(story => story.id === 'ant-early');
+    assert.equal(ant.at, '2026-12-04T01:18:00.000Z', 'the earliest report and its time');
+  }
+  assert.equal(wireStories(judged, 'ja').find(story => story.id === 'ant-early').title, 'Anthropicが12月21日にNasdaq-100に加入');
+  // A key joins only within 24 hours.
+  const days = { NVDA: [keyed(pairs.NVDA[0], 'cccc3333'), keyed({ ...pairs.NVDA[1], publishedAt: '2026-12-05T06:00:00Z' }, 'cccc3333')] };
+  assert.deepEqual(ids(days, 'ja'), ['nv-early', 'nv-late']);
+});
+
+test('the deterministic index rule stays the fast path without any key (PR #1146)', () => {
+  const wire = { ANT: [
+    item('later', 'Anthropic secures Nasdaq-100 spot after post-IPO volatility', 'アンソロピック、IPO後の変動乗り越えナスダック100入り確保', '2026-12-04T01:41:00Z'),
+    item('earlier', 'Anthropic to join the Nasdaq-100 on December 21', 'Anthropicが12月21日にNasdaq-100に加入', '2026-12-04T01:18:00Z'),
+  ] };
+  assert.ok(wire.ANT.every(row => !('eventKey' in row)));
+  assert.deepEqual(wireStories(wire, 'ja').map(story => story.id), ['earlier']);
+});
