@@ -20,4 +20,13 @@ const server=createServer({requestTimeout:20000,headersTimeout:10000,maxHeaderSi
   }catch{res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"error":"billing-unavailable"}');}
 });
 server.listen(Number(env.PORT||8080),'::');
+// PRO signup confirmation email (signup-mail.mjs): live only, off unless TECH_PHASE_SIGNUP_MAIL_ENABLED=true. Counts only in the log.
+if(live&&runtime.signupMail){
+  let running=false;
+  const tick=async()=>{if(running)return;running=true;
+    try{const r=await runtime.signupMail();if(r.accepted||r.errors||r.uncertain||r.blocked||r.closed)console.log(JSON.stringify({event:'TECH_PHASE_SIGNUP_MAIL',...r}));}
+    catch{console.log(JSON.stringify({event:'TECH_PHASE_SIGNUP_MAIL',error:'SIGNUP_MAIL_UNAVAILABLE'}));}
+    finally{running=false;}};
+  setTimeout(tick,30000).unref();setInterval(tick,3*60000).unref();
+}
 for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>{runtime.close().finally(()=>process.exit(0));});setTimeout(()=>process.exit(1),10000).unref();});

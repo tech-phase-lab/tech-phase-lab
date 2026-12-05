@@ -4,8 +4,9 @@
  * check: read-only catalog queries (the session is READ ONLY) reporting, as booleans, whether the objects of the live
  *        payment migrations exist on the dedicated `resolute` database: 015 (live writer role), 016 (entitlement view
  *        grants to the three consumer roles), 021 (orders.guest_id), 022 (guest_receipts), 023 (guest receipt sender
- *        role), 025 (renewal_plans and the writer's INSERT grant), plus whether the two roles can log in.
- * apply: applies only the missing migrations, in the order 015 → 016 → 021 → 022 → 023 → 025 (025 always runs; it is
+ *        role), 025 (renewal_plans and the writer's INSERT grant), 034 (member_receipts, the members' purchase
+ *        confirmation queue), plus whether the two roles can log in.
+ * apply: applies only the missing migrations, in the order 015 → 016 → 021 → 022 → 023 → 025 → 034 (025 always runs; it is
  *        re-runnable), each in its own transaction with short lock/statement timeouts. Then it sets the live writer's
  *        login password from RESOLUTE_PAYMENT_LIVE_DB_PASSWORD (it must equal the password inside the API's
  *        RESOLUTE_PAYMENT_LIVE_DB_URL), and gives the guest receipt sender a login from RESOLUTE_GUEST_RECEIPT_DB_PASSWORD
@@ -33,6 +34,7 @@ export const MIGRATIONS = [
   ['022', '022_guest_receipt_queue.sql'],
   ['023', '023_guest_receipt_sender.sql'],
   ['025', '025_auto_renewal.sql'],
+  ['034', '034_member_receipt_queue.sql'],
 ];
 const ALWAYS = new Set(['025']);
 
@@ -79,6 +81,7 @@ export async function checkLiveDb(client) {
     `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'orders' AND column_name = 'guest_id') AS ok`, [S])).ok === true : false;
   const receipts = await one(client, 'SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.guest_receipts`]);
   const plans = await one(client, 'SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.renewal_plans`]);
+  const memberReceipts = await one(client, 'SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.member_receipts`]);
   const writerInsert = plans.ok && role(WRITER) ? (await one(client, `SELECT has_table_privilege($1, $2, 'INSERT') AS ok`,
     [WRITER, `${S}.renewal_plans`])).ok === true : false;
   return {
@@ -91,6 +94,7 @@ export async function checkLiveDb(client) {
       '022': receipts.ok === true,
       '023': Boolean(role(SENDER)),
       '025': plans.ok === true && writerInsert,
+      '034': memberReceipts?.ok === true,
     },
     roles: {
       [WRITER]: {exists: Boolean(role(WRITER)), login: role(WRITER)?.rolcanlogin === true},

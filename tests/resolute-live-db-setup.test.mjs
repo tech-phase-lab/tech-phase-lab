@@ -14,7 +14,7 @@ async function resoluteDb(t) {
   const d = new PGlite({database: 'resolute', loadDataDir: data}); t.after(() => d.close());
   return d;
 }
-const allFalse = {'015': false, '016': false, '021': false, '022': false, '023': false, '025': false};
+const allFalse = {'015': false, '016': false, '021': false, '022': false, '023': false, '025': false, '034': false};
 // Nothing secret may appear anywhere in the output.
 const clean = (out, ...secrets) => { const s = JSON.stringify(out); for (const x of secrets) assert.ok(!s.includes(x)); assert.ok(!/postgres(ql)?:\/\//.test(s)); };
 
@@ -61,13 +61,13 @@ test('check mode runs read-only and prints names and booleans only', async () =>
   assert.deepEqual(ended, [true]);
   assert.deepEqual(out, {event: 'RESOLUTE_LIVE_DB_SETUP_CHECK', mode: 'check', database: 'resolute', config: {paymentClerkKeySet: true, paymentClerkKeyLive: true},
     adminConnection: true, liveLedger: true,
-    migrations: {'015': true, '016': false, '021': true, '022': true, '023': false, '025': false},
+    migrations: {'015': true, '016': false, '021': true, '022': true, '023': false, '025': false, '034': false},
     roles: {resolute_payment_live_writer: {exists: true, login: true}, resolute_guest_mail_sender: {exists: false, login: false}}});
   clean(out, 'hidden', 'c'.repeat(32));
 });
 
 test('every migration file is loaded in order with its own BEGIN/COMMIT removed', () => {
-  assert.deepEqual(MIGRATIONS.map(m => m[0]), ['015', '016', '021', '022', '023', '025']);
+  assert.deepEqual(MIGRATIONS.map(m => m[0]), ['015', '016', '021', '022', '023', '025', '034']);
   const loaded = loadMigrations();
   for (const m of loaded) { assert.doesNotMatch(m.body, /^BEGIN;$/m); assert.doesNotMatch(m.body, /^COMMIT;$/m); }
   assert.throws(() => loadMigrations(() => 'CREATE TABLE x();'), /migration-015-shape/);
@@ -92,9 +92,9 @@ test('apply brings a bare live ledger to the full state once, is safe to repeat,
   await assert.rejects(applyLiveDb(client, {...env, RESOLUTE_GUEST_RECEIPT_DB_PASSWORD: WRITER_PW}), /password-reuse/);
 
   const first = await applyLiveDb(client, {...env, RESOLUTE_GUEST_RECEIPT_DB_PASSWORD: SENDER_PW});
-  assert.deepEqual(first.applied, ['015', '016', '021', '022', '023', '025']);
+  assert.deepEqual(first.applied, ['015', '016', '021', '022', '023', '025', '034']);
   assert.equal(first.senderLoginEnabled, true); assert.equal(first.writerPasswordSet, true);
-  assert.deepEqual(first.after.migrations, {'015': true, '016': true, '021': true, '022': true, '023': true, '025': true});
+  assert.deepEqual(first.after.migrations, {'015': true, '016': true, '021': true, '022': true, '023': true, '025': true, '034': true});
   assert.deepEqual(first.after.roles, {resolute_payment_live_writer: {exists: true, login: true}, resolute_guest_mail_sender: {exists: true, login: true}});
   clean(first, WRITER_PW, SENDER_PW);
 
@@ -116,7 +116,7 @@ test('apply fills only the gaps, and a failing migration rolls back and names it
   assert.equal(mid.roles.resolute_payment_live_writer.login, false);
   await d.exec('CREATE ROLE resolute_api_reader NOLOGIN');
   const r = await applyLiveDb(client, env);
-  assert.deepEqual(r.applied, ['016', '022', '023', '025']);
+  assert.deepEqual(r.applied, ['016', '022', '023', '025', '034']);
   assert.ok(Object.values(r.after.migrations).every(Boolean));
 });
 
