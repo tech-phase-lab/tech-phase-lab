@@ -20,7 +20,7 @@ async function ledger() {
   await db.exec(read('../db/tech-phase/005_billing_live.sql'));
   for (const file of ['008_yearly_plans.sql', '010_terms_consent.sql', '014_robot_payment.sql']) await db.exec(read('../db/tech-phase/' + file));
   const pool = {query: (...a) => db.query(...a), connect: async () => ({query: (...a) => db.query(...a), release() {}})};
-  return {db, store: billingStore(pool, 'live'), cards: cardStore(pool, 'live')};
+  return {db, store: billingStore(pool, 'live', {cardGrace: true}), cards: cardStore(pool, 'live')};
 }
 async function subscribed(user, period, first) {
   const {db, store, cards} = await ledger();
@@ -45,10 +45,11 @@ test('monthly: a failed charge, then ROBOT PAYMENT\'s retry succeeds: PRO comes 
   assert.equal(await s.auto('201', '3', {ec: 'G12'}), 'duplicate'); // the same failure notice again changes nothing
   let sub = await s.cards.get('user_Retry', s.started.id);
   assert.equal(sub.state, 'suspended'); assert.equal(sub.card_notice, 'retrying'); assert.equal(sub.cancel_requested_at, null);
-  // Between the failure and the retry: PRO until noon of the billing day (paid), then FREE (terms 第5条3: PRO may stop when a
-  // payment fails). The contract is not cancelled: the billing page shows the card notice and the retry day as next billing.
+  // Between the failure and the retry the member keeps PRO (owner, Dec 5: card-failure grace, to one day after the retry day).
+  // The contract is not cancelled: the billing page shows the card notice and the retry day as next billing.
   assert.equal((await s.plan('2027-03-10T02:59:00Z')).plan, 'pro');
-  assert.equal((await s.plan('2027-03-12T00:00:00Z')).plan, 'free');
+  assert.equal((await s.plan('2027-03-12T00:00:00Z')).plan, 'pro');
+  assert.equal((await s.plan('2027-03-12T00:00:00Z')).paymentNotice, 'card-failed');
   let view = await s.contract();
   assert.equal(view.status, 'active'); assert.equal(view.autoRenew, true); assert.equal(view.card.notice, 'retrying');
   assert.equal(view.nextBillingAt, '2027-03-17T03:00:00.000Z'); assert.equal(RETRY_DAYS, 7);

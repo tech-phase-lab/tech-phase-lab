@@ -62,21 +62,24 @@ export function signupMailProvider({ apiKey, from }, request = fetch) {
     return response.json();
   }
   return { from,
-    async send(id, to, mail) {
-      if (!uuid(id) || !email(to)) throw Error('Invalid signup mail');
-      const data = await api('/emails', { from, to: [to], subject: mail.subject, text: mail.text, tags: [{ name: 'techphase_pro_signup', value: id }] }, 'techphase-pro-signup-' + id);
+    // tag: which mail (the signup by default; techphase_card_payment for the card payment emails). The id is the row's own uuid
+    // and, with the tag, the Resend idempotency key.
+    async send(id, to, mail, tag = SIGNUP_TAG) {
+      if (!uuid(id) || !email(to) || !TAGS.has(tag)) throw Error('Invalid signup mail');
+      const data = await api('/emails', { from, to: [to], subject: mail.subject, text: mail.text, tags: [{ name: tag, value: id }] }, tag.replaceAll('_', '-') + '-' + id);
       if (!uuid(data?.id)) throw Error('Invalid signup mail');
       return data.id;
     },
-    async inspect(row) {
+    async inspect(row, tag = SIGNUP_TAG, id = row.subscription_id) {
       const data = await api('/emails/' + row.provider_id);
       if (data?.id !== row.provider_id || hash(data.from ?? '') !== row.from_hash || !Array.isArray(data.to) || data.to.length !== 1 || hash(data.to[0]) !== row.recipient_hash ||
-        !Array.isArray(data.tags) || !data.tags.some(t => t.name === 'techphase_pro_signup' && t.value === row.subscription_id)) throw Error('Signup mail mismatch');
+        !Array.isArray(data.tags) || !data.tags.some(t => t.name === tag && t.value === id)) throw Error('Signup mail mismatch');
       return events.has(data.last_event) ? data.last_event : 'unknown';
     },
   };
 }
 
+const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', TAGS = new Set([SIGNUP_TAG, CARD_TAG]);
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');
 /**
  * One run. Exactly once: claimed (ready → attempting, compare-and-set) before the send; an answer lost after the send
@@ -131,6 +134,84 @@ export function signupMailWorker({ pool, mode = 'live', provider, getUser, origi
       }
     }
     const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.signup_mails WHERE state IN ('uncertain','blocked')`);
+    return { ...report, needsReview: unresolved.rows[0].n };
+  };
+}
+
+// ---- Card payment emails (owner, Dec 5), Tech Phase PRO paid by ROBOT PAYMENT. Queue: <schema>.card_payment_mails
+// (db/tech-phase/016_card_payment_mails.sql), one row per failure / final-failure kickback, written by the database.
+// failed: the automatic charge failed and ROBOT PAYMENT retries about 7 days later; PRO stays meanwhile (store.mjs grace()).
+// stopped: the retry failed too; billing stopped and the member is FREE again.
+/** Where the card is changed: お支払いと履歴, whose 「変更」 opens ROBOT PAYMENT's card-change form with the two numbers it asks for. */
+export const CARD_CHANGE_PATH = '/research/account/billing';
+export const SIGNUP_AGAIN_PATH = '/research/pro';
+export function cardPaymentMail(kind, language, origin) {
+  const u = new URL(origin);
+  if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) throw Error('Public origin required');
+  const en = language === 'en', q = en ? '?lang=en' : '';
+  if (kind === 'failed') return en
+    ? { subject: 'Your card payment did not go through', text: `Your card payment did not go through. Please change your card.\n\nChange your card here:\n${origin}${CARD_CHANGE_PATH}${q}` }
+    : { subject: 'カードのお支払いができませんでした', text: `カードのお支払いができませんでした。カードを変更してください。\n\nカードの変更はこちらから\n${origin}${CARD_CHANGE_PATH}` };
+  if (kind === 'stopped') return en
+    ? { subject: 'Your Tech Phase PRO has stopped', text: `We could not take your payment, so your PRO plan has stopped.\n\nTo sign up again:\n${origin}${SIGNUP_AGAIN_PATH}${q}` }
+    : { subject: 'Tech Phase PROを停止しました', text: `お支払いができなかったため、PROを停止しました。\n\nもう一度申し込む場合はこちらから\n${origin}${SIGNUP_AGAIN_PATH}` };
+  throw Error('Unknown card payment mail');
+}
+/**
+ * One run, same rules as the signup email: claimed before the send, an answer lost after the send is never resent. A mail whose
+ * moment has passed is closed unsent: the failure email once the notice is gone (card changed and paid), the stop email if the
+ * contract is no longer stopped after a failure.
+ */
+export function cardPaymentMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now }) {
+  if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
+  const S = `tech_phase_billing_${mode}`;
+  return async () => {
+    const report = { enabled, accepted: 0, delivered: 0, uncertain: 0, blocked: 0, closed: 0, errors: 0 };
+    if (!enabled) return report;
+    const time = now(), later = new Date(time + 10 * 60000);
+    await pool.query(`UPDATE ${S}.card_payment_mails SET state='uncertain' WHERE state='attempting' AND checked_at<$1 AND provider_id IS NULL`, [new Date(time - 10 * 60000)]);
+    const rows = (await pool.query(`SELECT m.*,s.user_id,s.currency,s.state AS sub_state,s.card_notice FROM ${S}.card_payment_mails m
+      JOIN ${S}.subscriptions s ON s.id=m.subscription_id
+      WHERE m.state IN ('ready','accepted','attempting') AND m.next_check_at<=$1 ORDER BY m.created_at LIMIT 10`, [new Date(time)])).rows;
+    for (const raw of rows) {
+      const row = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
+      try {
+        const current = row.kind === 'failed' ? row.sub_state === 'suspended' && row.card_notice === 'retrying'
+          : row.sub_state === 'cancelled' && row.card_notice === 'stopped-after-failure';
+        if (row.state === 'ready' && (!current || !member(row.user_id) || time >= Date.parse(row.created_at) + SIGNUP_MAIL_WINDOW)) {
+          await pool.query(`UPDATE ${S}.card_payment_mails SET state='closed' WHERE event_id=$1 AND state='ready'`, [row.event_id]);
+          report.closed++; continue;
+        }
+        if (row.provider_id) {
+          const event = await provider.inspect(row, CARD_TAG, row.mail_id), state = bad.has(event) ? 'blocked' : event === 'delivered' ? 'delivered' : 'accepted';
+          await pool.query(`UPDATE ${S}.card_payment_mails SET state=$2,last_event=$3,checked_at=$4,next_check_at=$5 WHERE event_id=$1 AND state IN ('accepted','attempting') AND provider_id=$6`,
+            [row.event_id, state, event, new Date(time), later, row.provider_id]);
+          if (state === 'delivered') report.delivered++; if (state === 'blocked') report.blocked++; continue;
+        }
+        if (row.state !== 'ready') { report.uncertain++; continue; }
+        const to = clerkPrimaryEmail(await getUser(row.user_id));
+        if (!to) throw Error('Verified primary address unavailable');
+        const recipientHash = hash(to), fromHash = hash(provider.from);
+        // Same language rule as the signup email: yen in Japanese, dollars in English (card payments are always yen).
+        const mail = cardPaymentMail(row.kind, row.currency === 'USD' ? 'en' : 'ja', origin);
+        const claim = await pool.query(`UPDATE ${S}.card_payment_mails m SET state='attempting',recipient_hash=$2,from_hash=$3,attempts=attempts+1,checked_at=$4,next_check_at=$5
+          WHERE event_id=$1 AND state='ready' AND EXISTS(SELECT 1 FROM ${S}.subscriptions s WHERE s.id=m.subscription_id AND s.user_id=$6) RETURNING event_id`,
+          [row.event_id, recipientHash, fromHash, new Date(time), later, row.user_id]);
+        if (!claim.rows.length) continue;
+        try {
+          const id = await provider.send(row.mail_id, to, mail, CARD_TAG);
+          const bound = await pool.query(`UPDATE ${S}.card_payment_mails SET provider_id=$2,state='accepted' WHERE event_id=$1 AND state='attempting' AND provider_id IS NULL RETURNING event_id`, [row.event_id, id]);
+          if (!bound.rows.length) throw Error('Card payment mail not recorded');
+          report.accepted++;
+        } catch {
+          await pool.query(`UPDATE ${S}.card_payment_mails SET state='uncertain' WHERE event_id=$1 AND state='attempting' AND provider_id IS NULL`, [row.event_id]); report.uncertain++;
+        }
+      } catch {
+        await pool.query(`UPDATE ${S}.card_payment_mails SET next_check_at=$2,attempts=attempts+1,state=CASE WHEN attempts>=11 AND state='ready' THEN 'blocked' ELSE state END WHERE event_id=$1`, [row.event_id, later]);
+        report.errors++;
+      }
+    }
+    const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.card_payment_mails WHERE state IN ('uncertain','blocked')`);
     return { ...report, needsReview: unresolved.rows[0].n };
   };
 }

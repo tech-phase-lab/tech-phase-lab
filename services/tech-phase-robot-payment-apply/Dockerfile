@@ -7,7 +7,7 @@ COPY scripts/tech-phase/apply-robot-payment.mjs ./scripts/tech-phase/apply-robot
 COPY db/tech-phase/014_robot_payment.sql ./db/tech-phase/014_robot_payment.sql
 # PRO signup email queue (015): same image, start command `node scripts/tech-phase/apply-signup-mail.mjs` with TECH_PHASE_APPLY_SIGNUP_MAIL.
 COPY scripts/tech-phase/apply-signup-mail.mjs ./scripts/tech-phase/apply-signup-mail.mjs
-COPY db/tech-phase/015_signup_mail.sql ./db/tech-phase/015_signup_mail.sql
+COPY db/tech-phase/015_signup_mail.sql db/tech-phase/016_card_payment_mails.sql ./db/tech-phase/
 USER node
 ENV NODE_ENV=production
 # Inert unless TECH_PHASE_APPLY_ROBOT_PAYMENT=live|sandbox is set on the (temporary) service; otherwise it prints DISABLED and exits 0.

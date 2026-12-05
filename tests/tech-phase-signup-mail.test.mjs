@@ -146,9 +146,11 @@ test('the one-off apply job for 015: scope, owner precheck, idempotent', async t
   await db.exec('CREATE ROLE tech_phase_billing_live_writer');
   await db.exec(read('../db/tech-phase/005_billing_live.sql'));
   const client = {query: async (sql, args) => args ? db.query(sql, args) : (await db.exec(sql)).at(-1) ?? {rows: []}};
-  assert.deepEqual(await applySignupMail(client, 'live'), {queueTable: true, firstPaymentTrigger: true});
-  assert.deepEqual(await applySignupMail(client, 'live'), {queueTable: true, firstPaymentTrigger: true});
   const docker = read('../services/tech-phase-robot-payment-apply/Dockerfile');
+  const all = {queueTable: true, firstPaymentTrigger: true, cardMailTable: true, cardMailTrigger: true};
+  assert.deepEqual(await applySignupMail(client, 'live'), all);
+  assert.deepEqual(await applySignupMail(client, 'live'), all);
+  assert.ok(docker.includes('db/tech-phase/016_card_payment_mails.sql'));
   assert.ok(docker.includes('db/tech-phase/015_signup_mail.sql')); assert.ok(docker.includes('scripts/tech-phase/apply-signup-mail.mjs'));
 });
 
