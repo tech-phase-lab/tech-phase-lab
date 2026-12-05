@@ -264,7 +264,7 @@ test("sample portfolio: every holding has an English name, used in English only 
 // Owner, Dec 1: 「PROなら好きな銘柄で使えます」 only where PRO lets you pick any stock; never on a sample of fixed stocks or themes. English the same.
 test("tour detail: the any-stock line only on the relationship map, comparison and portfolio samples, and the shorter back link", async () => {
   const { START_NOTE, START_NOTE_FEATURES } = await import("../lib/research/pro-experience-samples.ts");
-  assert.deepEqual(START_NOTE, { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock you like" });
+  assert.deepEqual(START_NOTE, { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock" });
   assert.deepEqual([...START_NOTE_FEATURES].sort(), ["compare", "relation-map", "us-portfolio"]);
   for (const fixed of ["watch-22", "rizels-desk", "theme-ranking", "treasure-hunt", "whale-tracks", "financial-radar"]) assert.ok(!START_NOTE_FEATURES.includes(fixed), fixed);
   const screen = read("../app/research/pro-experience/screen.tsx");

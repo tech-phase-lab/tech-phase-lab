@@ -2,7 +2,7 @@
  * it goes away once the card is changed and the payment goes through. Same words as the email (services/tech-phase-billing/signup-mail.mjs). */
 export const PAYMENT_NOTICE = {
   ja: "カードのお支払いができませんでした。カードを変更してください。",
-  en: "Your card payment did not go through. Please change your card.",
+  en: "Your card payment didn't go through. Please use a different card.",
 } as const;
 /** お支払いと履歴: its 「変更」 opens ROBOT PAYMENT's card-change form, with the two numbers the form asks for. */
 export const CARD_CHANGE_PATH = "/research/account/billing";

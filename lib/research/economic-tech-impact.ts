@@ -47,11 +47,11 @@ function weakness(more: boolean): Record<ImpactCase, Partial<Record<Variant, Cop
   return {
     tailwind: { plain: { ja: "利下げ期待が一段と高まる結果。", en: "Rate-cut hopes rise further." },
       [weaker[0]]: { ja: "利下げ期待が高まる流れ。", en: "Rate-cut hopes keep building." },
-      [weaker[1]]: { ja: "利下げ期待が一段と高まる局面。", en: "Rate-cut hopes at their strongest in a while." } },
-    headwind: { plain: { ja: "利下げ期待には重しとなる結果。", en: "A weight on rate-cut hopes." },
-      [stronger[0]]: { ja: "利下げ期待には重しが続く流れ。", en: "A weight on rate-cut hopes that lingers." },
-      [stronger[1]]: { ja: "利下げ期待には重しとなる局面。", en: "A stretch that weighs on rate-cut hopes." } },
-    neutral: { plain: { ja: "方向感は出にくい結果。", en: "Little to give direction." } },
+      [weaker[1]]: { ja: "利下げ期待が一段と高まる局面。", en: "Rate-cut hopes are rising further." } },
+    headwind: { plain: { ja: "利下げ期待には重しとなる結果。", en: "The result weighs on rate-cut hopes." },
+      [stronger[0]]: { ja: "利下げ期待には重しが続く流れ。", en: "Rate-cut hopes remain under pressure." },
+      [stronger[1]]: { ja: "利下げ期待には重しとなる局面。", en: "Conditions weigh on rate-cut hopes." } },
+    neutral: { plain: { ja: "方向感は出にくい結果。", en: "The result gives little sense of direction." } },
   };
 }
 export const MEANING: Record<Rule, Partial<Record<ImpactCase, Partial<Record<Variant, Copy>> & { plain: Copy }>>> = {
@@ -224,21 +224,21 @@ function firstHalf(key: string, rule: Rule, value: Value, bench: Benchmark | nul
     case "prices": {
       const name = key === "ppi" ? (ja ? "仕入れ価格の伸び" : "Producer price growth") : (ja ? "物価の伸び" : "Price growth");
       return ja ? (vs === 0 ? `${name}は${pct(now, d)}で${same}` : `${name}は${pct(now, d)}と${against}${rel}`)
-        : (vs === 0 ? `${name} ${pct(now, d)}, in line with ${against}` : `${name} ${pct(now, d)}, ${rel} ${against}`);
+        : (vs === 0 ? `${name} was ${pct(now, d)}, in line with ${against}` : `${name} ${pct(now, d)}, ${rel} ${against}`);
     }
     case "claims": return ja ? (vs === 0 ? `申請は${claimsText(now, lang)}で${same}` : `申請は${claimsText(now, lang)}と${against}${rel}`)
-      : (vs === 0 ? `Claims ${claimsText(now, lang)}, in line with ${against}` : `Claims ${claimsText(now, lang)}, ${rel} ${against}`);
+      : (vs === 0 ? `Claims were ${claimsText(now, lang)}, in line with ${against}` : `Claims were ${claimsText(now, lang)}, ${rel} ${against}`);
     case "jobs": {
       const subject = jobsCount(now, lang);
       if (ja) return vs === 0 ? `${same}の${subject}` : `${against}${rel}${subject}`;
       return `${key === "adp" ? "Private payrolls" : "Payrolls"} ${subject}, ${vs === 0 ? "in line with" : rel} ${against}`;
     }
     case "retail": return ja ? (vs === 0 ? `売上の伸びは${pct(now, d)}で${same}` : `売上の伸びは${pct(now, d)}と${against}${rel}`)
-      : `Sales growth ${pct(now, d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
+      : `Sales growth was ${pct(now, d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
     case "gdp": return ja ? (vs === 0 ? `GDPは${pct(now, d)}で${same}` : `GDPは${pct(now, d)}と${against}${rel}`)
-      : `GDP growth ${pct(now, d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
+      : `GDP growth was ${pct(now, d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
     case "ism": return ja ? (vs === 0 ? `景況指数は${now.toFixed(d)}で${same}` : `景況指数は${now.toFixed(d)}と${against}${rel}`)
-      : `The index ${now.toFixed(d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
+      : `The index was ${now.toFixed(d)}, ${vs === 0 ? "in line with" : rel} ${against}`;
   }
 }
 /** The forecast as the screen shows it. */

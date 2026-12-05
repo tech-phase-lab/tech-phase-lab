@@ -101,7 +101,7 @@ export const calendarEvents: CalendarEvent[] = [
     id: `adp-${startsAt.slice(0, 10)}`, kind: "economic" as const,
     title: { ja: `ADP雇用統計（${month}月）`, en: `ADP employment report (${monthsEn[Number(month) - 1]})` },
     startsAt, sourceTimezone: "America/New_York", sourceName: "ADP", sourceUrl: "https://mediacenter.adp.com/",
-    note: { ja: "民間企業の雇用者数の変化です。BLSの雇用統計（金曜）の2日前、米東部時間8:15に発表されます。発表日はADPの公表している予定です。", en: "Change in private-sector employment. It comes two days before the BLS jobs report, at 8:15 a.m. ET, on the date ADP has published." },
+    note: { ja: "民間企業の雇用者数の変化です。BLSの雇用統計（金曜）の2日前、米東部時間8:15に発表されます。発表日はADPの公表している予定です。", en: "Tracks changes in private-sector employment. Released at 8:15 a.m. ET, two days before Friday's BLS jobs report. Dates follow ADP's published schedule." },
   })),
   ...[
     ["2026-08", "2026-09-30T08:30:00-04:00"],

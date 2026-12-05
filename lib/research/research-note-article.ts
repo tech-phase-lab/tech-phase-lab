@@ -22,19 +22,19 @@ export const curatedNotes: Record<string, ResearchNote & { headline: Copy }> = {
     headline: copy("Nebius、4〜6月期のグループ売上は$582.3M。前年同期は$105.1M", "Nebius Q2 group revenue $582.3M, versus $105.1M a year earlier"),
     announced: copy("Nebiusが2026年4〜6月期の決算を発表しました。グループ売上は$582.3Mで、前年同期は$105.1Mでした。", "Nebius reported results for the April–June 2026 quarter. Group revenue was $582.3M, versus $105.1M a year earlier."),
     numbers: [],
-    why: copy("売上は前年同期から大きく増えた一方、継続事業の純損失は$190.4Mです。AIクラウドのARRは四半期最終月の売上を12倍した指標で、年間の売上実績ではありません。", "Revenue grew sharply from a year earlier, while the net loss from continuing operations was $190.4M. AI cloud ARR multiplies the quarter’s final month of revenue by 12; it is not realized annual revenue."),
+    why: copy("売上は前年同期から大きく増えた一方、継続事業の純損失は$190.4Mです。AIクラウドのARRは四半期最終月の売上を12倍した指標で、年間の売上実績ではありません。", "Revenue grew sharply from a year earlier, while the net loss from continuing operations was $190.4M. AI cloud ARR is revenue from the quarter’s final month multiplied by 12, not actual revenue for a full year."),
   },
   "nbis-capacity-2026": {
     headline: copy("Nebius、2026年末の契約電力の目標を5GWに引き上げ", "Nebius raises its year-end 2026 contracted-power target to 5 GW"),
     announced: copy("Nebiusは、2026年末の契約電力の目標を5GWに引き上げました。", "Nebius raised its year-end 2026 contracted-power target to 5 GW."),
     numbers: [],
-    why: copy("契約電力は確保する電力の目標で、5GWすべてが稼働しているという意味ではありません。稼働率や実際の売上は、この数字だけでは分かりません。", "Contracted power is a target for secured power; it does not mean 5 GW is operating. Utilization and realized revenue cannot be derived from this figure alone."),
+    why: copy("契約電力は確保する電力の目標で、5GWすべてが稼働しているという意味ではありません。稼働率や実際の売上は、この数字だけでは分かりません。", "The target is to secure 5 GW of power, not to have it all in operation. This figure alone does not show utilization or actual revenue."),
   },
   "nbis-q1-2026": {
     headline: copy("Nebius、1〜3月期のグループ売上は$399.0M。営業損失は$128.0M", "Nebius Q1 group revenue $399.0M; operating loss $128.0M"),
     announced: copy("Nebiusが2026年1〜3月期の決算を発表しました。グループ売上は$399.0M、営業損失は$128.0Mでした。", "Nebius reported results for the January–March 2026 quarter. Group revenue was $399.0M and the operating loss was $128.0M."),
     numbers: [{ label: copy("売上高", "Revenue"), value: copy("$399.0M", "$399.0M") }, { label: copy("営業損益", "Operating income / loss"), value: copy("-$128.0M", "-$128.0M") }],
-    why: copy("継続事業の純利益$621.2Mには、投資有価証券の評価益$780.6Mが含まれます。本業の営業損益は$128.0Mの損失です。", "Net income from continuing operations of $621.2M included $780.6M of investment revaluation gains. Operations ran a $128.0M loss."),
+    why: copy("継続事業の純利益$621.2Mには、投資有価証券の評価益$780.6Mが含まれます。本業の営業損益は$128.0Mの損失です。", "Net income from continuing operations of $621.2M included $780.6M of investment revaluation gains. The operating loss was $128.0M."),
   },
   "mu-q3-2026": {
     headline: copy("マイクロン、3〜5月期の売上高は前の四半期から73.7%増。粗利益率84.6%", "Micron: March–May quarter revenue up 73.7% from the prior quarter; gross margin 84.6%"),
@@ -51,7 +51,7 @@ export const curatedNotes: Record<string, ResearchNote & { headline: Copy }> = {
       { label: copy("次の四半期の売上見通し", "Next-quarter revenue outlook"), value: copy("615億ドル±15億ドル", "$61.5B ± $1.5B") },
       { label: copy("調整後粗利益率", "Adjusted gross margin"), value: copy("87.0%", "87.0%") },
     ],
-    why: copy("会社は次の四半期の売上を615億ドル±15億ドル、調整後EPSを38.15ドル±1ドルと見込んでいます。調整後粗利益率の見通しは86.25%で、今回の87.0%をやや下回ります。", "The company guides next-quarter revenue to $61.5B ± $1.5B and adjusted EPS to $38.15 ± $1.00. Its adjusted gross margin outlook of 86.25% is slightly below the reported 87.0%."),
+    why: copy("会社は次の四半期の売上を615億ドル±15億ドル、調整後EPSを38.15ドル±1ドルと見込んでいます。調整後粗利益率の見通しは86.25%で、今回の87.0%をやや下回ります。", "The company expects next-quarter revenue of $61.5B ± $1.5B and adjusted EPS of $38.15 ± $1.00. Its adjusted gross margin outlook of 86.25% is slightly below this quarter's 87.0%."),
   },
 };
 

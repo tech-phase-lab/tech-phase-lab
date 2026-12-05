@@ -81,7 +81,7 @@ export default function CoverageCompanyDashboard({ company, companies, generated
         <article><span>2</span><h3>{t("比較できる数値", "Comparable metrics")}</h3><p>{t("前回と同じ対象・期間・会計基準の数値だけを並べます。", "Only values with matching scope, period, and accounting basis are compared.")}</p></article>
         <article><span>3</span><h3>{t("影響と未確認事項", "Impact and unknowns")}</h3><p>{t("発表された事実と、業績・関連銘柄への解釈を分けて記録します。", "Published facts are kept separate from interpretations about financial and related-stock impact.")}</p></article>
       </div></section>
-      <footer className={styles.footer}>TECH PHASE RESEARCH<p>{t("このページは取得状況の確認版です。", "This page shows intake progress.")}</p></footer>
+      <footer className={styles.footer}>TECH PHASE RESEARCH<p>{t("このページは取得状況の確認版です。", "This page shows data collection progress.")}</p></footer>
     </main>
   </div>;
 }
