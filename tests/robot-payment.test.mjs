@@ -58,9 +58,13 @@ test('form fields: server prices, yen, automatic billing every month / year, RES
   const config = rp.robotPaymentConfig(ON), id = '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
   const month = rp.proFormFields(config, {id, period: 'month', email: 'a@example.com', language: 'en'});
   assert.equal(month.action, 'https://credit.j-payment.co.jp/link/creditcard');
-  assert.deepEqual(month.fields, {aid: '135796', jb: 'CAPTURE', cod: 'P0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', inm: 'Tech Phase PRO（月額）', em: 'a@example.com', lang: 'en',
+  assert.deepEqual(month.fields, {aid: '135796', jb: 'CAPTURE', cod: 'P0a1b2c3d4e5f4a6b8c7d0e1f2a3b4c5d', inm: 'Tech Phase PRO (Monthly)', em: 'a@example.com', lang: 'en',
     am: '2980', tx: '0', sf: '0', actp: '4', acam: '2980', actx: '0', acsf: '0'});
   const year = rp.proFormFields(config, {id, period: 'year'});
+  // Product names follow the purchase language (owner, Dec 5): English on an English purchase, Japanese otherwise.
+  assert.equal(year.fields.inm, 'Tech Phase PRO（年額）'); assert.equal(rp.proFormFields(config, {id, period: 'month', language: 'ja'}).fields.inm, 'Tech Phase PRO（月額）');
+  assert.equal(rp.proFormFields(config, {id, period: 'year', language: 'en'}).fields.inm, 'Tech Phase PRO (Yearly)');
+  assert.equal(rp.oneTimeFormFields(config, {id, minor: 7980, language: 'en'}).fields.inm, 'RESOLUTE');
   assert.equal(year.fields.am, '29800'); assert.equal(year.fields.acam, '29800'); assert.equal(year.fields.actp, '8'); assert.equal(year.fields.em, undefined);
   assert.throws(() => rp.proFormFields(config, {id, period: '__proto__'}));
   // Demo only: the first automatic charge tomorrow (JST), so the second charge can be tested.
