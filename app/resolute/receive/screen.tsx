@@ -59,7 +59,7 @@ export default function ReceiveScreen({ language, hasLink, signingUp, orderId }:
   return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>
     <PurchaseBar language={language} hrefFor={next => `/resolute/receive?lang=${next}${expectedOrder ? `&order=${expectedOrder}` : ""}${signingUp ? "&signup=1" : ""}`} />
     <div className={styles.wrap}>
-    <h1 className={styles.title}>{en ? "Activate your purchase" : "購入したRESOLUTEを受け取る"}</h1>
+    <h1 className={en ? styles.title : `${styles.title} ${styles.keepAll}`}>{en ? "Activate your purchase" : <>購入したRESOLUTEを<wbr />受け取る</>}</h1>
     {/* Without the email link (owner, Nov 25): the reason in one line above the two panels. */}
     {error && <p role="alert" className={styles.above}>{errors[error] ?? (en ? "We couldn’t connect this purchase. Check that you’re using the correct account. Do not purchase again; contact support with your order number if this continues." : "受け取りを確認できませんでした。ログイン中のアカウントを確認してください。解決しない場合は再購入せず、注文番号を添えてお問い合わせください。")}</p>}
     {claimed ? <section className={`${styles.panel} ${styles.single}`}><p role="status">{en ? "Your purchase is linked to your account." : "このアカウントで受け取りが完了しました。"}</p><a className={styles.button} href={`/resolute?lang=${language}`}>{en ? "Open RESOLUTE" : "RESOLUTEを開く"}</a></section> : null}

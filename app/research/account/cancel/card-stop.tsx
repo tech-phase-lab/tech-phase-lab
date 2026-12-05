@@ -5,15 +5,17 @@ import styles from "./styles.module.css";
 /**
  * ROBOT PAYMENT's stop form, with the two numbers it asks for. Shown after 「解約する」 and, until ROBOT PAYMENT's stop notice
  * (rst=4) arrives, again each time the member opens the billing page (owner, Dec 4): closing the form does not stop the charge.
+ * English (owner, Dec 5): the form opens with lang=en (checked on the real form, iPhone: "Form of Secession", button "Next"); the
+ * guidance names no Japanese label and not the last screen's button, which can only be seen after the numbers are entered.
  */
 export default function CardStopGuide({ ja, card, until, children, heading = "h1" }: { ja: boolean; card: CardInfo; until: string | null; children?: ReactNode; heading?: "h1" | "h2" }) {
   const t = (jp: string, en: string) => ja ? jp : en, Heading = heading;
   return <div className={styles.done} data-card-stop="">
     <Heading className={styles.doneTitle}>{t("最後に、カード決済の自動課金を止めてください", "One last step: cancel automatic card payments")}</Heading>
     <p className={styles.doneText}>{t("下のボタンからROBOT PAYMENT（カード決済会社）の退会フォームを開き、次の2つの番号を入れて「退会」を押してください。止めた後も、" + (until ?? "期間の終わり") + "までPROを使えます。",
-      "Open the cancellation form from our card processor, ROBOT PAYMENT, below. Enter these two numbers, then press “退会” to cancel. You can keep using PRO until " + (until ?? "the end of the paid period") + ".")}</p>
+      "Open the cancellation form from our card processor, ROBOT PAYMENT, below. Enter these two numbers and select Next, then confirm the cancellation on the next screen. You can keep using PRO until " + (until ?? "the end of the paid period") + ".")}</p>
     <p className={styles.doneText} data-card-numbers="">{t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b><br />{t("自動課金番号", "Recurring payment number")}: <b>{card.autoChargeNumber}</b></p>
-    {card.stopUrl && <a className={styles.stop} href={card.stopUrl} target="_blank" rel="noopener noreferrer">{t("退会フォームを開く", "Open cancellation form")}</a>}
+    {card.stopUrl && <a className={styles.stop} href={ja ? card.stopUrl : `${card.stopUrl}&lang=en`} target="_blank" rel="noopener noreferrer">{t("退会フォームを開く", "Open cancellation form")}</a>}
     {children}
   </div>;
 }

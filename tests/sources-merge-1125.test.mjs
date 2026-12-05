@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as chain from '../lib/research/chain-map-data.ts';
 import { companyIntroductionFor } from '../lib/research/company-introductions.ts';
+import * as sourceLabel from '../lib/research/source-label.ts';
 
 const require = createRequire(import.meta.url);
 const { renderToStaticMarkup } = require('react-dom/server');
@@ -18,7 +19,8 @@ function compile(file, extra = {}) {
   new Function('require', 'module', 'exports', compiled)(name => name.endsWith('.css') ? { default: {} } : extra[name] ?? require(name), mod, mod.exports);
   return mod.exports;
 }
-const sourceList = compile('source-list');
+const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
+const sourceList = compile('source-list', SOURCE_LIST_DEPS);
 const { chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList });
 const panel = compile('company-introduction', { './chain-map': { CompanyNetworkMap: () => null }, './source-list': sourceList });
 const NOTE_JA = '公式資料で確認できた関係のみ';
@@ -89,7 +91,7 @@ test('the stock search page: one note in the footer, none in the map, the 企業
   assert.match(directory, /企業情報・公式資料/);
   const workspace = read('app/research/stocks/market-workspace.tsx');
   assert.match(workspace, /<CompanyIntroductionPanel [^>]*note=\{false\}/);
-  assert.match(workspace, /<MergedSources lang=\{lang\}><CompanyNetworkMap /);
+  assert.match(workspace, /<MergedSources lang=\{lang\} gatedRoot=\{network\.chained \? network\.root : undefined\}><CompanyNetworkMap /);
   // Inside <MergedSources> the maps hand their sources up and draw neither their own 「出典」 nor their note.
   for (const file of ['stock-chain-map', 'chain-map']) assert.match(read(`app/research/stocks/${file}.tsx`), /!merged ?&& ?<>/);
 });

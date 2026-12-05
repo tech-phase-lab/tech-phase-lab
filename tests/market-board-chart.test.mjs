@@ -78,7 +78,7 @@ test("the board chart: no per-band words or dotted band lines, a mint band, the 
   const board = readFileSync(new URL("../app/research/price/market-board.tsx", import.meta.url), "utf8");
   const chart = readFileSync(new URL("../app/research/price/price-chart.tsx", import.meta.url), "utf8");
   assert.ok(!/bands=\{/.test(board), "the board no longer draws a band per extended run");
-  assert.match(board, /live=\{shownIntraday \? \{ phase \} : undefined\}/);
+  assert.match(board, /live=\{shownIntraday && phase \? \{ phase \} : undefined\}/);
   assert.match(board, /sessionTicks=\{shownPeriod === "15m"\}/);
   assert.match(board, /tag = shownPrice === null \? undefined : \{ price: shownPrice, text: num\(shownPrice\), tone \}/);
   assert.match(board, /drawnSeries\(shownPeriod, store\.shown \?\? \{ bars: \[\], before: \[\] \}\)/);
