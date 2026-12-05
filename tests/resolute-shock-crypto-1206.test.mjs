@@ -50,25 +50,28 @@ test('Dec 6: a bitcoin crash is market-wide news, a must-capture topic, and pass
  const {stories}=editionIntake(feed,new Date('2026-12-04T21:00:00Z'));
  assert.deepEqual(stories.map(s=>s.title),['Bitcoin slides 8% to $41,800']);assert.equal(stories[0].group,'market');
 });
-test('Dec 6: the rule — bitcoin down about 7% or a big level break is a shock, ★ like a sector row (★3 at most)',()=>{
- assert.equal(CRYPTO_POLICY.shockPercent,7);
- const m=(changePercent,previousClose,close,low)=>({changePercent,previousClose,close,...(low?{low}:{})});
- assert.deepEqual(cryptoShock(m(-8.2,45600,41860)),{shock:true,reason:'move'});
- assert.deepEqual(cryptoShock(m(-5.1,46000,43650,43400)),{shock:true,reason:'level',level:45000},'through $45,000 with a 5% fall');
- assert.equal(cryptoShock(m(-2,46000,45080)).shock,false);assert.equal(cryptoShock(m(-4.5,49000,46795)).shock,false,'no $5,000 level broken');
- assert.equal(cryptoShock(m(7.4,40000,42960)).shock,true,'a rally of the same size too');
- assert.equal(cryptoStars(m(-8.2,45600,41860)),3);assert.equal(cryptoStars(m(-4.5,49000,46795)),2);assert.equal(cryptoStars(m(-1,45000,44550)),1);assert.equal(cryptoStars(null),null);
- assert.deepEqual(cryptoLines({btc:m(-8.2,45600,41860),stocks:{COIN:{changePercent:-11.3},MARA:{changePercent:-14}}}),['ビットコイン　−8.2%（1BTC＝41,860ドル）','暗号資産関連株　COIN −11.3%、MARA −14.0%']);
+test('Dec 6 (owner: U.S. stocks first): only an extreme bitcoin move counts — 10% or more on the day, or 15% or more over 3 days; ★3 at most',()=>{
+ assert.equal(CRYPTO_POLICY.dayPercent,10);assert.equal(CRYPTO_POLICY.threeDayPercent,15);
+ const m=(changePercent,previousClose,close,threeDayPercent)=>({changePercent,previousClose,close,...(threeDayPercent!==undefined?{threeDayPercent}:{})});
+ assert.deepEqual(cryptoShock(m(-13.9,52853,45500)),{shock:true,reason:'day'},'Dec 4: 52,853 → 45,500');
+ assert.deepEqual(cryptoShock(m(-6.5,45500,42546,-16.6)),{shock:true,reason:'three-day'},'Dec 5: −6.5% on the day, about −17% over 3 days');
+ assert.equal(cryptoShock(m(-8.2,45600,41860)).shock,false,'the old 7% rule is gone');
+ assert.equal(cryptoShock(m(-5.1,46000,43650,-9)).shock,false,'the old level-break rule is gone');
+ assert.equal(cryptoShock(m(-9.9,50000,45050,-14.9)).shock,false);
+ assert.equal(cryptoShock(m(11,40000,44400)).shock,true,'a rally of the same size too');
+ assert.equal(cryptoStars(m(-13.9,52853,45500)),3);assert.equal(cryptoStars(m(-8.2,45600,41860)),null,'not extreme: never picked');assert.equal(cryptoStars(null),null);
+ assert.deepEqual(cryptoLines({btc:m(-13.9,52853,45500,-15.2),stocks:{COIN:{changePercent:-6.2},MSTR:{changePercent:-9.2}}}),['ビットコイン　−13.9%、3日で−15.2%（1BTC＝45,500ドル）','暗号資産関連株　COIN −6.2%、MSTR −9.2%']);
 });
 test('Dec 6: bitcoin and the crypto stocks are read through Twelve Data (BTC/USD, one daily batch) with the session\'s moves',async()=>{
  assert.deepEqual(CRYPTO_SYMBOLS,['BTC/USD','COIN','MSTR','MARA','RIOT','HOOD']);
- const bars=[{date:'2026-12-04',close:'41860',low:'41200',high:'45900'},{date:'2026-12-03',close:'45600'}];
- assert.deepEqual(cryptoMoveOn(bars,'2026-12-04'),{changePercent:-8.2,close:41860,previousClose:45600,low:41200,high:45900});
- assert.equal(cryptoMoveOn(bars,'2026-12-03'),null);
+ const bars=[{date:'2026-12-04',close:'45500',low:'42000',high:'53000'},{date:'2026-12-03',close:'52853.16'},{date:'2026-12-02',close:'54000'},{date:'2026-12-01',close:'56000'}];
+ assert.deepEqual(cryptoMoveOn(bars,'2026-12-04'),{changePercent:-13.9,close:45500,previousClose:52853.16,threeDayPercent:-18.7,low:42000,high:53000});
+ assert.equal(cryptoMoveOn(bars,'2026-12-03').threeDayPercent,undefined,'no bar 3 days before');
+ assert.equal(cryptoMoveOn(bars,'2026-12-01'),null);
  const urls=[];const fetcher=async u=>{urls.push(String(u));return Response.json({'BTC/USD':{values:bars.map(b=>({datetime:b.date,...b}))},COIN:{values:[{datetime:'2026-12-04',close:'200'},{datetime:'2026-12-03',close:'225'}]}});};
  const read=withCryptoMoves(async()=>({'2026-12-04':{nas100:{changePercent:-0.6}}}),{apiKey:'k',fetcher,log:()=>{}});
  const got=await read(['2026-12-04']);
- assert.equal(got['2026-12-04'].nas100.changePercent,-0.6);assert.equal(got['2026-12-04'].crypto.btc.changePercent,-8.2);assert.deepEqual(got['2026-12-04'].crypto.stocks,{COIN:{changePercent:-11.1}});
+ assert.equal(got['2026-12-04'].nas100.changePercent,-0.6);assert.equal(got['2026-12-04'].crypto.btc.changePercent,-13.9);assert.deepEqual(got['2026-12-04'].crypto.stocks,{COIN:{changePercent:-11.1}});
  assert.equal(urls.length,1);assert.match(urls[0],/^https:\/\/api\.twelvedata\.com\/time_series\?/);assert.match(decodeURIComponent(urls[0]),/symbol=BTC\/USD,COIN,MSTR,MARA,RIOT,HOOD/);
  // Fails soft.
  const down=withCryptoMoves(async()=>({'2026-12-04':{}}),{apiKey:'k',fetcher:async()=>new Response('',{status:500}),log:()=>{}});
@@ -77,22 +80,26 @@ test('Dec 6: bitcoin and the crypto stocks are read through Twelve Data (BTC/USD
 });
 test('Dec 6: on a bitcoin crash day the crypto story is planned with ★3 even when the large-cap index barely moved',async()=>{
  const now=new Date('2026-12-04T21:00:00Z');
- const crypto={btc:{changePercent:-8.2,close:41860,previousClose:45600},stocks:{COIN:{changePercent:-11.3},MSTR:{changePercent:-12.5}}};
+ const crypto={btc:{changePercent:-13.9,close:45500,previousClose:52853},stocks:{COIN:{changePercent:-6.2},MSTR:{changePercent:-9.2}}};
  const moves={'2026-12-04':{nas100:{previousDate:'2026-12-03',changePercent:-0.6,typicalPercent:0.9,up:40,down:60,total:100},sox:{previousDate:'2026-12-03',changePercent:-0.8,typicalPercent:2,up:15,down:25,total:40},fear:{level:22,previousLevel:19},crypto}};
  const title='Bitcoin slides 8% to $41,800, dragging Coinbase and Strategy';
  const feed={ok:true,enabled:false,items:[],officialUpdates:[],reportUpdates:[{title,bodyEn:`${title}. Crypto-related stocks fell sharply as bitcoin dropped during the session.`,url:'https://news.example/btc',publishedAt:'2026-12-04T18:00:00.000Z',publisher:'CNBC',tickers:[],lane:'market',sentiment:'neutral'}],reportCoverage:{configured:true,marketLane:true}};
  // The judgement says the story did not move the large-cap index: the bitcoin move still puts it in.
- const judge=async({stories,crypto:c})=>{assert.equal(c.btc.changePercent,-8.2);return {by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'指数の動きの理由ではありません',en:'x'}}))};};
+ const judge=async({stories,crypto:c})=>{assert.equal(c.btc.changePercent,-13.9);return {by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'指数の動きの理由ではありません',en:'x'}}))};};
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'ビットコインが8%下落し関連株も安い',source:'CNBC',content:`ビットコインが8%下がり、コインベースなどの関連株も売られました。\n${Q}`,date:'2026年12月5日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
  const built=await buildRedoPlan({feed,now,moves,judge,summarize,draft:async()=>({ja:'ビットコインの急落は暗号資産関連株に直接響きます。関連株を多く持つ人は保有比率を確かめてください。',en:'x',by:'ai'})});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
- assert.deepEqual(built.planned[0].crypto,['ビットコイン　−8.2%（1BTC＝41,860ドル）','暗号資産関連株　COIN −11.3%、MSTR −12.5%']);
- assert.equal(built.diagnostics.crypto.shock,'move');
+ assert.deepEqual(built.planned[0].crypto,['ビットコイン　−13.9%（1BTC＝45,500ドル）','暗号資産関連株　COIN −6.2%、MSTR −9.2%']);
+ assert.equal(built.diagnostics.crypto.shock,'day');
  const c=built.candidates.find(x=>x.id===built.planned[0].id);assert.equal(c.suggested.stars,3);assert.match(c.suggested.reason.ja,/ビットコイン/);
  const text=redoMailText({mode:'first',day:'2026-12-05',candidates:built.candidates,planned:built.planned});
- assert.match(text,/ビットコイン　−8\.2%/);assert.match(text,/★3/);
+ assert.match(text,/ビットコイン　−13\.9%/);assert.match(text,/★3/);
  // A quiet bitcoin day: no crypto ★.
- const calm={'2026-12-04':{...moves['2026-12-04'],crypto:{btc:{changePercent:-1.1,close:45100,previousClose:45600}}}};
- const quiet=await buildRedoPlan({feed,now,moves:calm,judge:async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'理由ではありません',en:'x'}}))}),summarize,draft:async()=>null});
- assert.equal(quiet.planned.length,0);
+ // An 8% day (the old 7% rule) is not extreme: the crypto story is listed but never picked, even when judged causal.
+ const calm={'2026-12-04':{...moves['2026-12-04'],crypto:{btc:{changePercent:-8.2,close:41860,previousClose:45600,threeDayPercent:-11}}}};
+ const causal=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
+ const quiet=await buildRedoPlan({feed,now,moves:calm,judge:causal,summarize,draft:async()=>({ja:'ビットコインの急落は暗号資産関連株に直接響きます。関連株を多く持つ人は保有比率を確かめてください。',en:'x',by:'ai'})});
+ assert.equal(quiet.planned.length,0);assert.equal(quiet.candidates[0].suggested.stars,null);
+ const unread=await buildRedoPlan({feed,now,moves:{'2026-12-04':{...moves['2026-12-04'],crypto:undefined}},judge:causal,summarize,draft:async()=>({ja:'x',en:'x',by:'ai'})});
+ assert.equal(unread.planned.length,0,'without the bitcoin move, no crypto pick');
 });

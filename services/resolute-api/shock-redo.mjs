@@ -209,6 +209,8 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    if(best){const c=asMarketWide(best),at=ranked.findIndex(x=>x.c.id===best.id);const x={c,v:{key:'crypto',causal:true,adjust:0,movedIndex:false,reason:CRYPTO_REASON},order:-1,stars:cs,crypto:true};if(at>=0)ranked[at]=x;else ranked.push(x);}
   }
  }
+ // Not an extreme crypto move (or not measured): a crypto story is listed but never picked (owner, Dec 6: U.S. stocks first).
+ else for(const x of ranked)if(cryptoSide(x))x.stars=null;
  ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order);
  const measuredOf=(x,cand)=>[...ndxLine(cand),...(x.crypto?cryptoLines(crypto):[])];
  const candidates=[],entries=[];let summaries=0,lines=0,titlesTranslated=0;const written=[],titleFixes={redraft:0,fallback:0};
@@ -268,7 +270,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   // The side that drove the ★: the chip index when its row is higher than the large-cap row.
   const soxDrove=Math.abs(sox)>=STAR_BANDS.sox[1]&&Math.abs(ndx)<STAR_BANDS.nas100[1],sign=Math.sign(soxDrove?sox:ndx),dir=sign<0?'down':sign>0?'up':null;
   const rank=c=>(soxDrove?(storyScope(c.title)==='semis'?0:1):(storyScope(c.title)==='market'?0:1))*4+(dir&&headlineDirection(c.title)===dir?0:2)+(isWrapTitle(c.title)?0:1);
-  const options=daySide.filter(c=>(!dir||!headlineDirection(c.title)||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c))&&!candidates.some(k=>k.id===c.id&&k.withheld))
+  const options=daySide.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&(!dir||!headlineDirection(c.title)||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c))&&!candidates.some(k=>k.id===c.id&&k.withheld))
    .sort((a,b)=>rank(a)-rank(b)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,3);
   fallback='none';
   for(const pick of options){
@@ -355,13 +357,13 @@ export function withNdxClose(readMoves,{apiKey,fetcher=fetch,lease=null,log=cons
 /** The series read for the crypto move: bitcoin and the crypto-related stocks, one Twelve Data daily batch (the existing market data
  * path, 6 credits a run). */
 export const CRYPTO_SYMBOLS=['BTC/USD',...CRYPTO_STOCKS];
-/** Bitcoin's move on an ET date from daily bars (New York days): that day's bar against the bar before it, with the day's low and high
- * (a level break). Null when either bar is missing. */
+/** Bitcoin's move on an ET date from daily bars (New York days): that day's bar against the bar before it, and against the bar 3 days
+ * before (threeDayPercent). Null when either of the first two bars is missing. */
 export function cryptoMoveOn(rows,date){
  const bars=(rows??[]).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r?.date)&&Number(r.close)>0).sort((a,b)=>a.date.localeCompare(b.date));
  const at=bars.findIndex(r=>r.date===date);if(at<1)return null;
- const prev=Number(bars[at-1].close),close=Number(bars[at].close),ch=Math.round((close/prev-1)*1000)/10;
- return {changePercent:Object.is(ch,-0)?0:ch,close,previousClose:prev,...(Number(bars[at].low)>0?{low:Number(bars[at].low)}:{}),...(Number(bars[at].high)>0?{high:Number(bars[at].high)}:{})};
+ const prev=Number(bars[at-1].close),close=Number(bars[at].close),r=x=>{const v=Math.round(x*1000)/10;return Object.is(v,-0)?0:v;};
+ return {changePercent:r(close/prev-1),close,previousClose:prev,...(at>=3?{threeDayPercent:r(close/Number(bars[at-3].close)-1)}:{}),...(Number(bars[at].low)>0?{low:Number(bars[at].low)}:{}),...(Number(bars[at].high)>0?{high:Number(bars[at].high)}:{})};
 }
 /** Adds `crypto: {btc, stocks}` to each session the reader returns (fails soft: without it, no crypto ★). */
 export function withCryptoMoves(readMoves,{apiKey,fetcher=fetch,log=console.log}={}){

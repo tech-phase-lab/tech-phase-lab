@@ -4,8 +4,9 @@
  * Why it was missed: a bitcoin headline named no index, no chip word and no rostered company, so the feed screen dropped it as
  * unrelated (or as a bare price move), the wider sources ranked its teaser last, and with no measured move of its own it could never
  * get a ★. Now a bitcoin / crypto headline is market-wide news (risk-scope MACRO), a large crypto move is a must-capture topic
- * (shock-priority 'crypto'), and the day's bitcoin move (Twelve Data BTC/USD, read with the session's moves) gives the story its ★ like
- * a sector row: ★3 on a shock day, never ★4 / ★5 (those come only from the large-cap close, owner decision Dec 2). */
+ * (shock-priority 'crypto'), and bitcoin's move (Twelve Data BTC/USD, read with the session's moves) decides: on an extreme move
+ * (CRYPTO_POLICY) the story is picked with ★3 like a sector row, never ★4 / ★5 (those come only from the large-cap close, owner
+ * decision Dec 2); otherwise a crypto story is never picked (U.S. stocks are the main topic). */
 export const CRYPTO = /\b(?:bitcoin|BTC|cryptos?|cryptocurrenc(?:y|ies)|crypto-?currenc(?:y|ies)|ether(?:eum)?|digital assets?|stablecoins?|crypto[- ]?(?:stocks?|markets?|assets?|selloff|sell-off|rout|crash|winter))\b|ビットコイン|暗号資産|仮想通貨|イーサリアム/i;
 /** The crypto-related stocks the owner named. */
 export const CRYPTO_STOCKS: readonly string[] = Object.freeze(['COIN', 'MSTR', 'MARA', 'RIOT', 'HOOD']);
@@ -26,40 +27,30 @@ export function cryptoShockHeadline(title: unknown): boolean {
   if (BIG_MOVE.test(t)) return true;
   return (t.match(/(\d+(?:\.\d+)?)\s*%/g) ?? []).some(x => parseFloat(x) >= 5);
 }
-/** The owner's rule (Dec 6): bitcoin down about 7% or more on the day, or a big level break (through a round $5,000 level with a move
- * of 4% or more), is a shock; up moves count the same way. ★ like a sector row: 3 at most. */
-export const CRYPTO_POLICY = Object.freeze({ shockPercent: 7, levelStep: 5000, levelMinMove: 4, notablePercent: 4, maxStars: 3 });
-export type CryptoMove = { changePercent: number; close: number; previousClose: number; low?: number | null; high?: number | null };
+/** The owner's rule (Dec 6, U.S. stocks are the main topic: crypto only on an extreme move, like this week's fall of about 20%):
+ * bitcoin moving 10% or more on the day, or 15% or more over 3 days, is a shock; up moves count the same way. Only then is a crypto
+ * story picked, with ★ like a sector row: 3 at most. */
+export const CRYPTO_POLICY = Object.freeze({ dayPercent: 10, threeDayPercent: 15, maxStars: 3 });
+export type CryptoMove = { changePercent: number; close: number; previousClose: number; threeDayPercent?: number | null; low?: number | null; high?: number | null };
 export type CryptoDay = { btc: CryptoMove | null; stocks?: Record<string, { changePercent: number }> };
 const valid = (m: CryptoMove | null | undefined): m is CryptoMove => !!m && [m.changePercent, m.close, m.previousClose].every(x => typeof x === 'number' && Number.isFinite(x)) && m.close > 0 && m.previousClose > 0;
-/** Whether the day's bitcoin move is a shock, and why ('move': 7% or more; 'level': a round $5,000 level broken with 4% or more). */
-export function cryptoShock(m: CryptoMove | null | undefined): { shock: boolean; reason: 'move' | 'level' | null; level?: number } {
+/** Whether bitcoin's move is a shock, and why ('day': 10% or more on the day; 'three-day': 15% or more over 3 days). */
+export function cryptoShock(m: CryptoMove | null | undefined): { shock: boolean; reason: 'day' | 'three-day' | null } {
   if (!valid(m)) return { shock: false, reason: null };
-  if (Math.abs(m.changePercent) >= CRYPTO_POLICY.shockPercent) return { shock: true, reason: 'move' };
-  const step = CRYPTO_POLICY.levelStep;
-  if (m.changePercent <= -CRYPTO_POLICY.levelMinMove) {
-    const low = Math.min(m.close, typeof m.low === 'number' && m.low > 0 ? m.low : m.close);
-    const level = Math.floor(m.previousClose / step) * step;
-    if (level > 0 && low < level) return { shock: true, reason: 'level', level };
-  }
-  if (m.changePercent >= CRYPTO_POLICY.levelMinMove) {
-    const high = Math.max(m.close, typeof m.high === 'number' && m.high > 0 ? m.high : m.close);
-    const level = Math.ceil(m.previousClose / step) * step;
-    if (high >= level && level > m.previousClose) return { shock: true, reason: 'level', level };
-  }
+  if (Math.abs(m.changePercent) >= CRYPTO_POLICY.dayPercent) return { shock: true, reason: 'day' };
+  if (typeof m.threeDayPercent === 'number' && Number.isFinite(m.threeDayPercent) && Math.abs(m.threeDayPercent) >= CRYPTO_POLICY.threeDayPercent) return { shock: true, reason: 'three-day' };
   return { shock: false, reason: null };
 }
-/** The ★ the bitcoin move gives a crypto story (null when not measured): ★3 on a shock day, ★2 at 4% or more, else ★1. */
+/** The ★ the bitcoin move gives a crypto story: ★3 on a shock day; null otherwise (a crypto story is not picked). */
 export function cryptoStars(m: CryptoMove | null | undefined): number | null {
-  if (!valid(m)) return null;
-  if (cryptoShock(m).shock) return CRYPTO_POLICY.maxStars;
-  return Math.abs(m.changePercent) >= CRYPTO_POLICY.notablePercent ? 2 : 1;
+  return cryptoShock(m).shock ? CRYPTO_POLICY.maxStars : null;
 }
 const pct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x * 10) / 10).toFixed(1)}%`;
 /** The measured lines of the day's crypto move, as the mail and the RIZEL facts show them. */
 export function cryptoLines(day: CryptoDay | null | undefined): string[] {
   if (!day || !valid(day.btc)) return [];
-  const out = [`ビットコイン　${pct(day.btc.changePercent)}（1BTC＝${Math.round(day.btc.close).toLocaleString('en-US')}ドル）`];
+  const three = typeof day.btc.threeDayPercent === 'number' && Number.isFinite(day.btc.threeDayPercent) ? `、3日で${pct(day.btc.threeDayPercent)}` : '';
+  const out = [`ビットコイン　${pct(day.btc.changePercent)}${three}（1BTC＝${Math.round(day.btc.close).toLocaleString('en-US')}ドル）`];
   const stocks = Object.entries(day.stocks ?? {}).filter(([k, v]) => CRYPTO_STOCKS.includes(k) && Number.isFinite(v?.changePercent));
   if (stocks.length) out.push(`暗号資産関連株　${stocks.map(([k, v]) => `${k} ${pct(v.changePercent)}`).join('、')}`);
   return out;
