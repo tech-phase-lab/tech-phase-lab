@@ -5,6 +5,7 @@
  * Order = priority. Plain regular expressions only. */
 import { calendarEvents } from '../research/calendar.ts';
 import { namedCompanies } from './risk-companies.ts';
+import { cryptoShockHeadline } from './shock-crypto.ts';
 export type PriorityTopic = { key: string; ja: string; pattern: RegExp; test?: (t: string) => boolean };
 /** The watched companies (owner, Dec 2: 「いいニュースひとつもない」 while Marvell and Credo had reported the night before): every
  * company with an earnings event on the research calendar (lib/research/calendar.ts). */
@@ -30,6 +31,8 @@ export const PRIORITY_TOPICS: readonly PriorityTopic[] = [
   { key: 'hormuz', ja: 'ホルムズ海峡', pattern: /\b(?:Strait of Hormuz|Hormuz)\b|\bIran\w*\b.*\b(?:shipping|tankers?|strait)\b|ホルムズ/i },
   { key: 'rates', ja: '金利', pattern: /\b(?:interest rates?|rate (?:hikes?|cuts?|increase|decision)|Fed|Federal Reserve|FOMC|Powell|Treasury yields?|bond yields?|BOJ|Bank of Japan)\b|金利|利上げ|利下げ|FRB|日銀|米国債利回り/i },
   { key: 'oil', ja: '原油', pattern: /\b(?:oil|crude|OPEC\+?|Brent|WTI)\b|原油|石油輸出国機構/i },
+  // A large crypto move (owner, Dec 6: bitcoin's fall to the low $40Ks was not even a candidate), shock-crypto.ts.
+  { key: 'crypto', ja: '暗号資産の急変', pattern: /(?!)/, test: t => cryptoShockHeadline(t) },
 ];
 /** The must-capture topics a headline is about, in priority order (empty when none). */
 export function priorityTopics(title: string): PriorityTopic[] {
