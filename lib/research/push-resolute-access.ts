@@ -1,4 +1,5 @@
 import { isOwnerAccount } from "../membership/entitlements.ts";
+import { proPageAllowed, type PageMember } from "../membership/pro-access.ts";
 
 /** RESOLUTE ③④ by phone notification (owner, Nov 17). Who may turn this device's notifications on, and for what:
  * - Tech Phase PRO: every Tech Phase notice, as before (and the RESOLUTE row too when the member bought RESOLUTE).
@@ -41,4 +42,19 @@ export const hasResolute = (access: PushAccess, now = Date.now()) => access.reso
 /** What a member without PRO may save: the RESOLUTE row only. */
 export function resoluteOnlyPreferences(value: unknown): boolean {
   return !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every(key => key === "resolute");
+}
+
+/** What /research/notifications shows, decided on the server before anything is drawn (owner pack account-bottom-1203).
+ * - PRO members and either owner account (proPageAllowed, every environment, also while previewing FREE): the full page.
+ * - A FREE member who bought RESOLUTE: the RESOLUTE row and this device only; no PRO tag, no PRO rows, no 詳しい設定.
+ * - A FREE member without RESOLUTE: "account", the page sends them back to the account page.
+ * - RESOLUTE could not be asked, or the membership could not be read: nothing PRO is drawn; the page says it could not check.
+ * - Signed out: null, the page asks them to sign in as before. */
+export function notificationPageAccess(member: PageMember, resoluteUntil: number | undefined, now = Date.now()): { pro: boolean; resolute: boolean } | "account" | null {
+  if (member.status === "signed-out") return null;
+  if (member.status !== "signed-in") return { pro: false, resolute: false };
+  if (proPageAllowed(member, now)) return { pro: true, resolute: false };
+  const decision = pushAccessDecision({ pro: false, resoluteUntil }, now);
+  if (decision === "pro-required") return "account";
+  return { pro: false, resolute: decision === "allowed" };
 }

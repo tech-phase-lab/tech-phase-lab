@@ -129,6 +129,12 @@ export default function NotificationPageView(p: PageViewProps) {
     <li><button type="button" className={styles.more} onClick={open}><span className={styles.icon}>{icon}</span><span className={styles.rowTitleBig}>{title}</span><span className={styles.value}>{value}</span><span className={styles.chev} aria-hidden="true">›</span></button></li>;
   const statusText = state === "unavailable" || state === "unknown" ? t("通知の状態を確認できませんでした。", "Could not check the notification status.")
     : needsAccount || !p.usable ? p.label : on ? t("選んだ通知が届きます", "The alerts you pick below reach this device.") : t("オンにすると届きます", "Turn on notifications, then choose which updates you'd like to receive.");
+  const testBlock = on && <div className={styles.testBlock}>
+        <button type="button" className={styles.testButton} disabled={p.busy} onClick={p.onTest}><span>{t("テスト通知を送る", "Send test notification")}</span><span className={styles.value}>{t("動作の確認", "Check it works")}</span></button>
+        {p.testSent && !p.received && <button type="button" className={styles.testButton} onClick={p.onReceived}>{t("届きました", "Received")}</button>}
+        {p.message && <p className={styles.note} role="status">{p.message}</p>}
+        {p.received && <p className={styles.note} role="status">{t("この端末で受信を確認しました。", "Receipt confirmed on this device.")}</p>}
+      </div>;
   return <div className={styles.page}>
     <div className={styles.status}>
       <div className={styles.statusRow}>
@@ -177,21 +183,17 @@ export default function NotificationPageView(p: PageViewProps) {
     </>}
     {p.prefsMessage && <p className={styles.note} role="status">{p.prefsMessage}</p>}
     {p.prefsState === "unsupported" && <p className={styles.note} role="status">{t("届く内容の保存は、現在準備中です。", "Saving what you receive is not available yet.")}</p>}
-    <section id="details" className={styles.details} aria-label={t("詳しい設定", "Details")}>
+    {/* A FREE member with RESOLUTE (owner pack account-bottom-1203): no 詳しい設定 heading or card, only the test notice for this device. */}
+    {pro ? <section id="details" className={styles.details} aria-label={t("詳しい設定", "Details")}>
       <h2 className={styles.detailsHead}>{t("詳しい設定", "Details")}<span>{t("対象や時間を細かく決められます", "Choose what you get and when")}</span></h2>
-      {pro && <ul className={`${styles.moreList} ${on ? "" : styles.rowsOff}`}>
+      <ul className={`${styles.moreList} ${on ? "" : styles.rowsOff}`}>
         {more(icons.earnings, t("決算の対象", "Earnings coverage"), t(`${monitored.length + tracked.length}社`, `${monitored.length + tracked.length}`), () => setSheet("earnings"))}
         {more(icons.news, t("監視株ニュース", "News for selected stocks"), t(`${news.length}銘柄`, `${news.length}`), () => setSheet("news"))}
         {more(icons.calendar, t("経済指標の種類", "Economic indicators"), t(`${kinds.length}件`, `${kinds.length}`), () => setSheet("economic"))}
         {more(icons.moon, t("おやすみモード", "Quiet hours"), quietText, openQuiet)}
-      </ul>}
-      {on && <div className={styles.testBlock}>
-        <button type="button" className={styles.testButton} disabled={p.busy} onClick={p.onTest}><span>{t("テスト通知を送る", "Send test notification")}</span><span className={styles.value}>{t("動作の確認", "Check it works")}</span></button>
-        {p.testSent && !p.received && <button type="button" className={styles.testButton} onClick={p.onReceived}>{t("届きました", "Received")}</button>}
-        {p.message && <p className={styles.note} role="status">{p.message}</p>}
-        {p.received && <p className={styles.note} role="status">{t("この端末で受信を確認しました。", "Receipt confirmed on this device.")}</p>}
-      </div>}
-    </section>
+      </ul>
+      {testBlock}
+    </section> : testBlock}
     {p.owner && <><p className={styles.section}>{t("運営者だけ", "OWNER ONLY")}</p>
       <ul className={`${styles.rows} ${on ? "" : styles.rowsOff}`}>{row(icons.pencil, t("週刊の下書き", "Weekly drafts"), t("下書きができたときにお知らせ", "When a draft is ready"), prefs.weeklyDraft ?? false, v => p.onPrefs({ weeklyDraft: v }))}</ul></>}
     {p.diagnostic}

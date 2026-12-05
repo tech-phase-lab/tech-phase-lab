@@ -11,7 +11,7 @@ test("the notification screen follows the Nov 4 design: on/off list up top, deta
   assert.ok(!view.includes("NEW"), "no NEW mark");
   assert.doesNotMatch(view, /t\("銘柄のニュース"/, "renamed to 監視株ニュース");
   assert.match(view, /weeklyIssue: false, rizelAnswer: false, quiet: \{ on: true, start: 23, end: 7 \}/);
-  assert.match(read("../app/research/notifications/page.tsx"), /詳しい設定 ↓/);
+  assert.match(read("../app/research/notifications/notifications-view.tsx"), /詳しい設定 ↓/);
 });
 
 test("the ten indicators all start on for a new device (owner, Nov 29), and every one has a result reader (jobless claims since Nov 21)", () => {
@@ -32,8 +32,9 @@ test("the monitor sends the new notices, and the site gives the monitor the ques
 });
 
 test("notifications page: the title reads 「スマホ通知」 with the PRO tag beside it, not on the small NOTIFICATIONS line (owner, Nov 17)", () => {
-  const page = read("../app/research/notifications/page.tsx");
-  assert.match(page, /<div className=\{styles\.titleRow\}><h1 className=\{styles\.title\}>\{ja \? "スマホ通知" : "Mobile notifications"\}<\/h1><ProTag \/><\/div>/);
+  // The client part moved to notifications-view.tsx (owner pack account-bottom-1203); the PRO tag shows for PRO members (and the owner) only.
+  const page = read("../app/research/notifications/notifications-view.tsx");
+  assert.match(page, /<div className=\{styles\.titleRow\}><h1 className=\{styles\.title\}>\{ja \? "スマホ通知" : "Mobile notifications"\}<\/h1>\{pro && <ProTag \/>\}<\/div>/);
   assert.doesNotMatch(page, /スマホ通知設定/);
   assert.doesNotMatch(page, /<span>NOTIFICATIONS<\/span><b>PRO<\/b>/);
 });
