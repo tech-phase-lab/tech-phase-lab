@@ -43,7 +43,7 @@ export const CONFIRM_WORD = "delete-my-account";
 
 export type Eligibility = {
   canDelete: boolean;
-  reason: "ready" | "owner-account" | "deletion-unavailable" | "contract-unverified" | "resolute-unverified" | "resolute-renewal-review";
+  reason: "ready" | "owner-account" | "deletion-unavailable" | "contract-unverified" | "card-stop-required" | "resolute-unverified" | "resolute-renewal-review";
   proWillBeCancelled: boolean;
   resoluteRenewalWillStop: boolean;
   proAccessLostAtDeletion: string | null;
@@ -59,6 +59,9 @@ export async function deletionEligibility(userId: string, ports: DeletionPorts):
   const [contract, renewal] = await Promise.all([ports.contract(), ports.resoluteRenewal()]);
   const lost = contract.proAccessLostAtDeletion ?? null;
   if (contract.verification !== "verified" || typeof contract.autoRenew !== "boolean") return { ...base, proAccessLostAtDeletion: lost, reason: "contract-unverified" };
+  // PRO paid by card (ROBOT PAYMENT, Dec 5): only the member can stop its automatic charge, on ROBOT PAYMENT's stop form that
+  // 「PROを解約する」 leads to. Deletion waits until that stop has reached us; it is never cancelled for the member here.
+  if (contract.reason === "card-stop-required") return { ...base, proAccessLostAtDeletion: lost, reason: "card-stop-required" };
   if (renewal === "unverified") return { ...base, proAccessLostAtDeletion: lost, reason: "resolute-unverified" };
   if (renewal === "review") return { ...base, proAccessLostAtDeletion: lost, reason: "resolute-renewal-review" };
   return { canDelete: true, reason: "ready", proWillBeCancelled: contract.autoRenew, resoluteRenewalWillStop: renewal === "active", proAccessLostAtDeletion: lost };
@@ -78,6 +81,7 @@ export async function deleteOwnAccount(userId: string, confirm: unknown, ports: 
   // 2. PRO contract.
   let contract = await ports.contract();
   if (contract.verification !== "verified" || typeof contract.autoRenew !== "boolean") { log("blocked", { reason: "contract-unverified" }); return refuse(409, "contract-unverified"); }
+  if (contract.reason === "card-stop-required") { log("blocked", { reason: "card-stop-required" }); return refuse(409, "card-stop-required"); }
   if (contract.autoRenew) {
     const subscription = await ports.proSubscription().catch(() => null);
     const cancelled = subscription && ["active", "suspended"].includes(subscription.state) ? await ports.cancelPro(subscription.id).catch(() => false) : false;
