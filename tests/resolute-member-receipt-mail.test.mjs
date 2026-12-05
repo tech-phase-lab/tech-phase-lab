@@ -46,10 +46,10 @@ test('the member confirmation email: plain copy, no parentheses, page language, 
     '注文番号：0b7c0f2e-1d3a-4c5b-9e8f-112233445566\n\nRESOLUTEはこちらから\nhttps://techphase.app/resolute' });
   const en = memberReceiptMail({ ...order, quote: { ...order.quote, pageLanguage: 'en' } }, 'https://techphase.app');
   assert.equal(en.subject, 'Thank you for purchasing RESOLUTE');
-  assert.match(en.text, /^Thank you for purchasing RESOLUTE\. You can use it from today\.\n\nProduct: RESOLUTE\nAmount: ¥7,980 tax incl\.\nPayment: Card\nDate: December 5, 2026\n/);
+  assert.match(en.text, /^Thank you for purchasing RESOLUTE\. You can start using it today\.\n\nProduct: RESOLUTE\nAmount: ¥7,980 tax incl\.\nPayment method: Card\nPayment date: December 5, 2026\n/);
   assert.match(en.text, /https:\/\/techphase\.app\/resolute\?lang=en$/);
   const usd = memberReceiptMail({ ...order, quote: { kind: 'initial', language: 'en', currency: 'USD', value: '59.00' } }, 'https://techphase.app');
-  assert.match(usd.text, /Amount: \$59\nPayment: PayPal\n/);
+  assert.match(usd.text, /Amount: \$59\nPayment method: PayPal\n/);
   const renewal = memberReceiptMail({ ...order, quote: { kind: 'renewal', language: 'ja', currency: 'JPY', value: '3980' } }, 'https://techphase.app');
   assert.equal(renewal.subject, 'RESOLUTE 通知機能の更新ありがとうございます');
   assert.match(renewal.text, /^RESOLUTEの通知機能を更新いただき、ありがとうございます。通知機能を1年間延長しました。\n\n商品：RESOLUTE 通知機能の更新\n金額：3,980円 税込\nお支払い：PayPal\n/);
@@ -127,7 +127,7 @@ test('member purchases by PayPal and by card are each emailed exactly once, to t
     const mail = sent.at(-1);
     assert.equal(mail.to, 'user_CardMember@example.test');
     assert.equal(mail.mail.subject, 'Thank you for purchasing RESOLUTE'); // English page, yen price
-    assert.match(mail.mail.text, /Amount: ¥7,980 tax incl\.\nPayment: Card\n/);
+    assert.match(mail.mail.text, /Amount: ¥7,980 tax incl\.\nPayment method: Card\n/);
   });
 
   await t.test('two workers at once: the claim lets only one send', async () => {

@@ -121,16 +121,16 @@ export function dayLabel(date: string, locale: 'ja' | 'en'): string {
 export function periodLabel(days: number, locale: 'ja' | 'en'): string {
   const en = locale === 'en';
   if (days < 14) return en ? `${days} day${days === 1 ? '' : 's'}` : `${days}日`;
-  if (days < 30) { const w = Math.round(days / 7); return en ? `about ${w} weeks` : `約${w}週間`; }
+  if (days < 30) { const w = Math.round(days / 7); return en ? `~${w} weeks` : `約${w}週間`; }
   const months = Math.round(days / 30.44);
-  if (months < 12) return en ? `about ${months} month${months === 1 ? '' : 's'}` : `約${months}か月`;
+  if (months < 12) return en ? `~${months} month${months === 1 ? '' : 's'}` : `約${months}か月`;
   const y = Math.floor(months / 12), r = months % 12;
-  if (en) return `about ${y} year${y === 1 ? '' : 's'}${r ? ` ${r} month${r === 1 ? '' : 's'}` : ''}`;
+  if (en) return r ? `~${y} yr${y === 1 ? '' : 's'} ${r} mo` : `~${y} year${y === 1 ? '' : 's'}`; // fits the drop card on a phone
   return `約${y}年${r ? `${r}か月` : ''}`;
 }
 /** 「約1か月〜1年」: the shortest and longest time to recover. */
 export function periodRange(min: number, max: number, locale: 'ja' | 'en'): string {
   const a = periodLabel(min, locale), b = periodLabel(max, locale);
   if (a === b) return a;
-  return locale === 'en' ? `${a} to ${a.startsWith('about ') ? b.replace(/^about /, '') : b}` : `${a}〜${a.startsWith('約') ? b.replace(/^約/, '') : b}`;
+  return locale === 'en' ? `${a} to ${a.startsWith('~') ? b.replace(/^~/, '') : b}` : `${a}〜${a.startsWith('約') ? b.replace(/^約/, '') : b}`;
 }

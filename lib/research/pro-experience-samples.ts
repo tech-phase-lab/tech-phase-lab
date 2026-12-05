@@ -24,7 +24,7 @@ export function showStartButton(member: { settled: boolean; plan: string | null;
 /** The line under 「PROではじめる」 (owner, Dec 1): only on the samples where PRO really lets you pick any stock: the relationship map of a stock
  * you search for, a comparison of the stocks you choose, and your own holdings. The samples on a fixed set of stocks or of themes (監視22銘柄,
  * RIZEL'S DESK, テーマランキング, トレジャーハント, クジラの足あと, 財務レーダー) show no line, in Japanese or English. */
-export const START_NOTE = { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock you like" } as const;
+export const START_NOTE = { ja: "PROなら好きな銘柄で使えます", en: "With PRO, use it with any stock" } as const;
 export const START_NOTE_FEATURES: readonly SampleFeature[] = ["relation-map", "compare", "us-portfolio"];
 
 /** What a tap inside a sample may not do: leave for another screen. A link (or a control marked data-pro-only) that the sample did not handle

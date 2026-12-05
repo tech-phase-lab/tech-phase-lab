@@ -39,9 +39,9 @@ test('the PRO signup email: plain copy, no parentheses, yen in Japanese, dollars
   assert.match(year.text, /プラン：Tech Phase PRO 年額\n金額：29,800円 税込\nお支払い：PayPal\n/);
   const usd = signupMail({...base, currency: 'USD', minor: 2000, transaction_id: '5AB12345CD678901E'}, 'https://techphase.app');
   assert.deepEqual(usd, {subject: 'Thank you for joining Tech Phase PRO', text:
-    'Thank you for joining Tech Phase PRO. All PRO features are open to you from today.\n\n' +
-    'Plan: Tech Phase PRO monthly\nAmount: $20\nPayment: PayPal\nDate: December 5, 2026\n\n' +
-    'You can check or cancel your plan on your account page.\nhttps://techphase.app/research/account/billing?lang=en'});
+    'Thank you for joining Tech Phase PRO. You now have access to all PRO features.\n\n' +
+    'Plan: Tech Phase PRO monthly\nAmount: $20\nPayment method: PayPal\nPayment date: December 5, 2026\n\n' +
+    'You can view or cancel your plan on your account page.\nhttps://techphase.app/research/account/billing?lang=en'});
   for (const mail of [month, year, usd]) assert.doesNotMatch(mail.subject + mail.text, /[()（）]/);
   assert.throws(() => signupMail({...base, currency: 'JPY', minor: 2980, transaction_id: 'RP1'}, 'https://techphase.app/x'), /Public origin/);
   assert.equal(clerkPrimaryEmail(clerkUser('user_A')), 'user_A@example.test');

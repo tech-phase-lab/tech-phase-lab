@@ -58,7 +58,7 @@ test("US portfolio: heading, line, three steps and the same button beside the im
   const ui = read(`${SAMPLES}us-portfolio.tsx`);
   assert.match(ui, /"スクショを選ぶだけで登録" : "Add holdings from one screenshot"/);
   assert.match(ui, /"証券アプリの保有銘柄の画面を撮って選ぶと、銘柄と株数を読み取って一覧にします。"/);
-  assert.match(ui, /"Take a screenshot of your holdings in your broker's app and pick it\. We read the tickers and share counts and list them for you\."/);
+  assert.match(ui, /"Upload a screenshot of your holdings from your brokerage app\. We'll read the tickers and share counts and list them for you\."/);
   for (const [ja, en] of [["証券アプリの保有銘柄を撮る", "Screenshot your holdings"], ["Tech Phaseで画像を選ぶ", "Pick the image in Tech Phase"], ["読み取った内容を確かめて登録", "Check what we read and save"]])
     assert.match(ui, new RegExp(`\\{ ja: "${ja}", en: "${en}" \\}`));
   // Order on the right: heading, line, steps, (phone-only line), the existing button with its existing action.

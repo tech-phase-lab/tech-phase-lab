@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import io
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -229,6 +230,19 @@ class TechPhaseLiveBackupTests(unittest.TestCase):
         self.assertEqual(backup.expected_inventory(with_erasures), tuple(with_erasures))
         for bad in (required[:-1], sorted(required + ['unreviewed']), required + ['payments'], 'payments', None):
             self.assertIsNone(backup.expected_inventory(bad))
+
+    def test_inventory_accepts_the_reviewed_mail_queues_from_015_and_016(self):
+        # Dec 5: 015/016 added these two tables to the live ledger; the backup stopped with "unexpected PRO schema inventory".
+        required = list(backup.TABLES)
+        for extra in (['signup_mails'], ['signup_mails', 'card_payment_mails'], ['signup_mails', 'card_payment_mails', 'member_erasures']):
+            listed = sorted(required + extra)
+            self.assertEqual(backup.expected_inventory(listed), tuple(listed))
+        self.assertIsNone(backup.expected_inventory(sorted(required + ['signup_mails', 'unreviewed'])))
+        for migration in ('015_signup_mail.sql', '016_card_payment_mails.sql'):
+            text = (Path(__file__).resolve().parents[1] / 'db' / 'tech-phase' / migration).read_text()
+            created = re.findall(r'CREATE TABLE IF NOT EXISTS %1\$I\.(\w+)', text)
+            self.assertTrue(created)
+            self.assertTrue(set(created) <= set(backup.OPTIONAL_TABLES), migration)
 
     def test_verify_ledger_counts_member_erasures_after_migration_009(self):
         listed = sorted(list(backup.TABLES) + ['member_erasures'])

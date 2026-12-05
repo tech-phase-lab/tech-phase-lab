@@ -40,9 +40,9 @@ export default function PortfolioSample({ lang }: { lang: "ja" | "en" }) {
       <div className={styles.shotSide}>
         <h2 className={styles.shotTitle}>{ja ? "スクショを選ぶだけで登録" : "Add holdings from one screenshot"}</h2>
         <p className={styles.shotLead}>{ja ? "証券アプリの保有銘柄の画面を撮って選ぶと、銘柄と株数を読み取って一覧にします。"
-          : "Take a screenshot of your holdings in your broker's app and pick it. We read the tickers and share counts and list them for you."}</p>
+          : "Upload a screenshot of your holdings from your brokerage app. We'll read the tickers and share counts and list them for you."}</p>
         <ol className={styles.shotSteps}>{PORTFOLIO_STEPS.map((step, index) => <li key={step.en}><span aria-hidden="true">{index + 1}</span>{ja ? step.ja : step.en}</li>)}</ol>
-        <p className={styles.shotPhone}>{ja ? "証券アプリの保有銘柄の画面です" : "Holdings screenshot (a Japanese broker app)"}</p>
+        <p className={styles.shotPhone}>{ja ? "証券アプリの保有銘柄の画面です" : "Holdings screenshot (Japanese brokerage app)"}</p>
         <button type="button" className={styles.tryButton} onClick={start} disabled={phase === "preparing" || phase === "reading"}>{ja ? "この画像で試す" : "Try this image"}</button>
       </div>
     </div>

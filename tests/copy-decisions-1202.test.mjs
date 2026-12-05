@@ -60,7 +60,7 @@ test("04d: the next-day reaction keeps its charts and the data credit, without t
 
 test("05: the FREE price-alert line is one short sentence", () => {
   const detail = read("app/research/price/quote-detail.tsx");
-  assert.ok(detail.includes('t("スマホ通知はPRO限定ですが、設定は保存できます。", "Phone alerts are PRO-only, but your settings are saved.")'));
+  assert.ok(detail.includes('t("スマホ通知はPRO限定ですが、設定は保存できます。", "Phone alerts require PRO, but you can still save your settings.")'));
   assert.ok(!detail.includes("スマホへの価格通知はPRO会員向けです。"));
   // 23 full-width characters at 14px fit the 354px sheet at 390px
   assert.ok("スマホ通知はPRO限定ですが、設定は保存できます。".length * 14 <= 354);

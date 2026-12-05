@@ -8,7 +8,7 @@ export type PayMethod = "card" | "paypal";
 export type CardYen = { amount: string; usd: string };
 const COPY = {
   ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "銀行口座からも払えます" },
-  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "Bank account also accepted" },
+  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "You can also pay from a bank account" },
 } as const;
 /** PRO 「申し込む」 → お支払い方法 (owner pack checkout-1203). A row goes straight on; a tap outside or a pull down closes it. */
 export default function PaySheet({ ja, onChoose, onClose, cardYen }: { ja: boolean; onChoose: (method: PayMethod) => void; onClose: () => void; cardYen?: CardYen }) {

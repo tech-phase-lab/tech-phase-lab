@@ -8,10 +8,10 @@ export const THANKS = {
     box: { product: "商品", paid: "お支払い", method: "方法", card: "カード", paypal: "PayPal", taxIncl: "（税込）" },
   },
   en: {
-    checking: { title: "Checking your payment", lines: ["This takes a few seconds.", "Please wait here."] },
-    paid: { title: "Thank you for your purchase", line1: "RESOLUTE is ready to use.", mailTo: (email: string) => `We sent a confirmation to ${email}.`, mail: "We sent a confirmation.", button: "Start RESOLUTE" },
-    slow: { title: "This is taking a little longer", lines: ["We will email you once it is confirmed.", "Closing this page will not cancel your purchase."], button: "Check again" },
+    checking: { title: "Checking your payment", lines: ["This usually takes a few seconds.", "Please wait here."] },
+    paid: { title: "Thank you for your purchase", line1: "RESOLUTE is ready to use.", mailTo: (email: string) => `We sent a confirmation email to ${email}.`, mail: "We sent a confirmation email.", button: "Start RESOLUTE" },
+    slow: { title: "This is taking a little longer", lines: ["We'll email you once your payment is confirmed.", "Closing this page will not cancel your purchase."], button: "Check again" },
     failed: { title: "No payment was made", paypal: "You left PayPal before finishing.", card: "This card could not be used. You can also pay with PayPal.", button: "Back to checkout" },
-    box: { product: "Product", paid: "Paid", method: "Method", card: "Card", paypal: "PayPal", taxIncl: " (tax incl.)" },
+    box: { product: "Product", paid: "Amount", method: "Method", card: "Card", paypal: "PayPal", taxIncl: " (tax incl.)" },
   },
 } as const;

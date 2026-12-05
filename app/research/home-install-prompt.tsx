@@ -91,7 +91,7 @@ export default function HomeInstallPrompt() {
             <li className={styles.step}><span className={styles.n}>3</span><span className={styles.t}>{ja ? <>右上の<b>追加</b>をタップ</> : <>Tap <b>Add</b> at the top right</>}</span>{done}</li>
           </ol>
           {kind === "ios-safari"
-            ? <div className={styles.foot}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/a2hs/safari.png" alt="" width={16} height={16} />{ja ? "Safari以外のブラウザでは追加できません" : "Only Safari can add it to the Home Screen"}</div>
+            ? <div className={styles.foot}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/a2hs/safari.png" alt="" width={16} height={16} />{ja ? "Safari以外のブラウザでは追加できません" : "Use Safari to add it to your Home Screen"}</div>
             : <>
               <button type="button" className={styles.copy} onClick={() => void copy()}>{copied === "done" ? (ja ? "コピーしました" : "Copied") : copied === "failed" ? (ja ? "コピーできませんでした" : "Could not copy") : (ja ? "アドレスをコピー" : "Copy address")}</button>
               <div className={`${styles.foot} ${styles.footPlain}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/a2hs/safari.png" alt="" width={16} height={16} />{ja ? "Safariに貼り付けて開いてください" : "Paste it into Safari to open"}</div>

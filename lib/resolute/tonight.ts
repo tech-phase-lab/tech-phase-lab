@@ -46,7 +46,7 @@ export function recordView(record: TonightRecord, locale: 'ja' | 'en') {
   const en = locale === 'en';
   const past = Math.max(0, record.total - (record.tonight ? 1 : 0)), calm = Math.min(record.pastCalm, past);
   let sentence: string;
-  if (past === 0) sentence = en ? 'Tonight will be your first record.' : '今夜が1回目の記録になります';
+  if (past === 0) sentence = en ? 'Your first entry starts tonight.' : '今夜が1回目の記録になります';
   else if (calm === past) sentence = past === 1
     ? (en ? 'Last time, you reached the morning without placing a hasty order.' : 'これまでの1回は、慌てて注文せずに朝を迎えています')
     : (en ? `All ${past} times so far, you reached the morning without placing a hasty order.` : `これまでの${past}回は、${past}回とも慌てて注文せずに朝を迎えています`);

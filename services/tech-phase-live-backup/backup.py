@@ -21,7 +21,8 @@ TABLES = ('adverse_transactions', 'events', 'payments', 'periods',
           'recovery_queue', 'review_holds', 'security_alerts', 'security_windows', 'subscriptions')
 # Tables a reviewed migration may add. Present or absent, the inventory still matches; any other table fails it.
 # member_erasures: db/tech-phase/009_member_erasure.sql (+ 013 grants this backup login SELECT on it).
-OPTIONAL_TABLES = ('member_erasures',)
+# signup_mails: 015_signup_mail.sql; card_payment_mails: 016_card_payment_mails.sql (applied to live on Dec 5; hashes and counts only).
+OPTIONAL_TABLES = ('card_payment_mails', 'member_erasures', 'signup_mails')
 
 
 def expected_inventory(tables):

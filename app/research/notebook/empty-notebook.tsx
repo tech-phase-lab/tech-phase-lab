@@ -13,7 +13,7 @@ export default function EmptyNotebook({ lang, range, listLabel, disabled, onAdd 
   const samples = [{ kind: "earnings", label: t("決算", "Earnings"), ticker: "NVDA" }, { kind: "targets", label: t("目標株価", "Target"), ticker: "AMD" }] as const;
   return <>
     <div className={styles.emptyColumns}>
-      <section className={styles.book} aria-label={t("まだ何も書かれていません", "Nothing written yet")}>
+      <section className={styles.book} aria-label={t("まだ何も書かれていません", "No updates yet")}>
         <span className={styles.backTwo} aria-hidden="true" /><span className={styles.backOne} aria-hidden="true" />
         <div className={styles.sheet}>
           <span className={styles.spine} aria-hidden="true" />
@@ -21,8 +21,8 @@ export default function EmptyNotebook({ lang, range, listLabel, disabled, onAdd 
           <div className={styles.paper}>
             <div className={styles.dates}><time>{range}</time><span>{t("今週", "This week")}</span></div>
             <svg className={styles.pen} width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5de0b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" /><path d="M14.5 6.5l3 3" /></svg>
-            <h2>{t("まだ何も書かれていません", "Nothing written yet")}</h2>
-            <p>{lang === "ja" ? <>ウォッチリストに銘柄を入れると<br />決算、目標株価、ニュースが<br />ここに書き込まれます</> : <>Add stocks to your watchlist and<br />earnings, price targets and news<br />will be written here</>}</p>
+            <h2>{t("まだ何も書かれていません", "No updates yet")}</h2>
+            <p>{lang === "ja" ? <>ウォッチリストに銘柄を入れると<br />決算、目標株価、ニュースが<br />ここに書き込まれます</> : <>Add stocks to your watchlist<br />to see their earnings, price targets<br />and news here.</>}</p>
             <ul className={styles.samples} aria-hidden="true">
               {samples.map(sample => <li key={sample.kind} data-kind={sample.kind}><span>{sample.label}</span><b>{sample.ticker}</b><i><u /><u /></i></li>)}
             </ul>
