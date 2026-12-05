@@ -7,6 +7,9 @@ export type CompanyWireItem = {
   /** Owner, Nov 15 (注目トピックの要約): the Stock News API article's short English text, and its checked Japanese translation (only beside
    * a Japanese headline). Absent for other feeds, for articles without text, and when the Japanese failed its checks. */
   summaryEn?: string; summaryJa?: string;
+  /** Owner, Dec 5 (one event is one row): the monitor's model judged this headline to report the same event as another headline of the
+   * same company within 24 hours; every headline of that event carries the same key (the earliest report's article id). Absent otherwise. */
+  eventKey?: string;
 };
 export type WireSentiment = "positive" | "negative" | "neutral";
 const SENTIMENTS: readonly string[] = ["positive", "negative", "neutral"];
@@ -17,6 +20,7 @@ const text = (value: unknown, max: number) => typeof value === "string" && !!val
 /** The monitor keeps at most 1,000 characters of English text and 300 of Japanese; anything longer or malformed is dropped (the headline stays). */
 export const SUMMARY_EN_MAX = 1200, SUMMARY_JA_MAX = 300;
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
+const EVENT_KEY = /^[0-9a-f]{8,64}$/;
 
 /** Rejected rows are dropped one by one; nothing malformed reaches the page. */
 export function parseCompanyWire(value: unknown): CompanyWireFeed {
@@ -41,7 +45,8 @@ export function parseCompanyWire(value: unknown): CompanyWireFeed {
         ...(typeof v.source === "string" && /^[a-z0-9-]{1,24}$/.test(v.source) ? { source: v.source } : {}),
         ...(typeof v.sentiment === "string" && SENTIMENTS.includes(v.sentiment) ? { sentiment: v.sentiment as WireSentiment } : {}),
         ...(text(v.summaryEn, SUMMARY_EN_MAX) ? { summaryEn: (v.summaryEn as string).trim() } : {}),
-        ...(v.titleJa !== null && text(v.summaryJa, SUMMARY_JA_MAX) && JAPANESE.test(v.summaryJa as string) ? { summaryJa: (v.summaryJa as string).trim() } : {}) });
+        ...(v.titleJa !== null && text(v.summaryJa, SUMMARY_JA_MAX) && JAPANESE.test(v.summaryJa as string) ? { summaryJa: (v.summaryJa as string).trim() } : {}),
+        ...(typeof v.eventKey === "string" && EVENT_KEY.test(v.eventKey) ? { eventKey: v.eventKey } : {}) });
     }
     if (kept.length) items[ticker] = kept;
   }

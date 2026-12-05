@@ -384,7 +384,7 @@ export function eventFacts(...titles: (string | null | undefined)[]): Set<string
 function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Language, watched?: ReadonlySet<string>): WireStory[] {
   const ja = lang === "ja";
   const items = storyCandidates(wire, lang, watched);
-  type Cluster = { key: string; words: Set<string>; first: number; tickers: string[]; best: (typeof items)[number]; actions: Set<string>; facts: Set<string> };
+  type Cluster = { key: string; words: Set<string>; first: number; tickers: string[]; best: (typeof items)[number]; actions: Set<string>; facts: Set<string>; events: Set<string> };
   const clusters: Cluster[] = [];
   for (const entry of items) {
     const at = Date.parse(entry.item.publishedAt), key = normalized(entry.title), tokens = words(entry.item.titleEn);
@@ -400,11 +400,16 @@ function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Languag
     const sameCompany = (c: Cluster) => entry.ticker === "MKT" || c.tickers.includes(entry.ticker) || c.tickers.every(ticker => ticker === "MKT")
       || differing(c.words, tokens) + differing(tokens, c.words) <= 1;
     const facts = eventFacts(entry.item.titleEn, entry.item.titleJa, entry.title);
-    const sameEvent = (c: Cluster) => entry.ticker !== "MKT" && c.tickers.includes(entry.ticker) && [...facts].some(fact => c.facts.has(fact));
+    // Owner, Dec 5 (「同じニュースが2回出るのは絶対にダメ」): any other event the monitor's model judged the same, once, when the headlines were
+    // translated (eventKey, scripts/research/company_wire.py judge_same_events). The facts above stay the fast path.
+    const event = entry.item.eventKey;
+    const sameEvent = (c: Cluster) => (!!event && c.events.has(event))
+      || (entry.ticker !== "MKT" && c.tickers.includes(entry.ticker) && [...facts].some(fact => c.facts.has(fact)));
     const cluster = clusters.find(c => at - c.first <= WINDOW_MS && (actions.some(action => c.actions.has(action)) || sameEvent(c)
       || ((c.key === key || (similar(c.words, tokens) && sameCompany(c))) && !otherAction(c))));
-    if (!cluster) { clusters.push({ key, words: tokens, first: at, tickers: [entry.ticker], best: entry, actions: new Set(actions), facts }); continue; }
+    if (!cluster) { clusters.push({ key, words: tokens, first: at, tickers: [entry.ticker], best: entry, actions: new Set(actions), facts, events: new Set(event ? [event] : []) }); continue; }
     for (const action of actions) cluster.actions.add(action);
+    if (event) cluster.events.add(event);
     for (const fact of facts) cluster.facts.add(fact);
     if (!cluster.tickers.includes(entry.ticker)) cluster.tickers.push(entry.ticker);
     // The company's own wire text wins over a third party's rewording of it.
