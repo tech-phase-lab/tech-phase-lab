@@ -5,7 +5,7 @@ import test from "node:test";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const lp = ["landing-en.tsx", "alert-sample.tsx", "book.tsx"].map(file => read(`../app/resolute/lp/${file}`)).join("\n").replaceAll("&apos;", "'").replaceAll("\\'", "'");
 
-test("the English landing copy is the owner's wording, unchanged", () => {
+test("the English landing copy is the approved wording (owner, Dec 5: the English review's SC-27 to SC-30 and SC-41 adopted)", () => {
   const phrases = [
     "BY RIZEL", "When markets crash,", "when markets soar,", "stick to your rules.", "Keep your investing rules on your phone for days when the market gets wild.",
     "Shock Gauge", "All →", "US widens curbs on AI chip exports to China", "Market Gauge", "Hot", "Your Rulebook", "Rules Wallpaper",
@@ -20,23 +20,23 @@ test("the English landing copy is the owner's wording, unchanged", () => {
     "Get an alert when a stock closes at or beyond a level you set", "Return to your rules through market ups and downs",
     "10", "features", "in one kit.", "Q 7 / 30", "A stock you own is down 20% in a month. What do you do?", "Do nothing", "Buy more, but only if it fits my plan", "Sell some and wait",
     "Rules Quiz", "Tap your way through 30 questions to build a set of investing rules based on your answers.", "Portfolio Simulator", "See how your portfolio could move in a drop or a rally, before it happens.",
-    "Thu, Jan 15", "9:41", "Decline I can tolerate", "Max per stock", "No action until −10%", "Every time you wake your phone, your rules are right there.", "3 styles. Customize the size and colors.", "Use your own photo too",
+    "Thu, Jan 15", "9:41", "Decline I can tolerate", "Max per stock", "No action until −10%", "Your rules, right on your lock screen.", "3 styles. Customize the size and colors.", "Use your own photo too",
     "Turn your rules into a lock screen wallpaper and take them everywhere.", "Your quiz answers become a book of your own", "Every rule from your quiz, gathered in one book. Open it when you’re second-guessing yourself.",
     "5:00 PM", "Tap to open Today's alert", "Close",
     "Warm", "TP Large Cap 100", "Cold", "Closing-price Alerts",
     "When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day.",
-    "Follow-up Note", "One short note the day after an alert, at your alert time, to read with a rested mind.", "Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective.",
+    "Follow-up Note", "A short note the day after an alert, sent at your chosen alert time, so you can read it with a clear head.", "Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective.",
     "See all →", "US Commerce Dept. plans wider limits on AI chip exports to China", "A major cloud provider scales back its data center spending plan", "A Moment to Breathe", "From RIZEL", "1:40",
     "When the Market Tumbles", "A short video from RIZEL and the \"won't do\" list you made, on one screen. A reminder that you don't have to decide tonight.",
-    "Shock Gauge", "Picks the day’s notable news and rates it 1–5 stars from the actual index moves and the article’s content. No major news, no update.", "RIZEL's Take", "A one-line take from RIZEL on each story.",
-    "Before the next market storm,", "have your rules ready.", "Creator of RESOLUTE",
+    "Shock Gauge", "Picks the day’s notable news and rates it 1–5 stars based on actual index moves and the article’s content. No major news, no update.", "RIZEL's Take", "A one-line take from RIZEL on each story.",
+    "Set your rules before", "the next market storm.", "Creator of RESOLUTE",
     "It’s easy to feel anxious when markets crash and get carried away when prices soar. Having your own rules in place before emotions run high can help you stay grounded.",
     "RESOLUTE brings together what I’ve learned about staying grounded in the market in a kit anyone can use. It won’t tell you when to buy or sell. I designed every part to help you think clearly when markets move sharply.",
     "A market crash doesn’t have to throw you off course.", "When the market gets rough, remember RESOLUTE.",
     "Common questions", "I'm new to investing. Can I use it?", "Yes. Just tap to answer 30 straightforward questions. You don’t need any investing knowledge to get started.",
     "Will it tell me what to buy or when to sell?", "No. RESOLUTE doesn't recommend trades. It turns the rules you set into something you can hold onto, so you can come back to them when the market moves.",
     "Is it a one-time purchase?", "Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members. Alerts renew automatically after one year; we’ll email you 30 days before. You can stop automatic renewal on your account page until the day before the renewal date. Everything else is a one-time purchase you can keep using for as long as we provide RESOLUTE.",
-    "How much does renewal cost?", "Renewal costs $39 per year, or $29 if you are a Tech Phase PRO member on the renewal date. It is paid automatically on the renewal date with the PayPal you saved at purchase.",
+    "How much does renewal cost?", "Renewal costs $39 per year, or $29 if you are a Tech Phase PRO member on the renewal date. It is paid automatically on the renewal date using the PayPal payment method saved at purchase.",
     "How do I stop automatic renewal?", "You can stop it under “Auto-renewal” on your account page until the day before the renewal date. After you stop it, you can keep using the alerts until the end of the period.", "Do I need Tech Phase PRO?",
     "No. You can purchase RESOLUTE without a Tech Phase PRO subscription. Every feature is included for the first year, with yearly renewal for the four features listed above.",
     "Can I buy without an account?", "Yes. You don’t need an account to purchase. After payment, we’ll email you a link to create an account or sign in and activate your access.",

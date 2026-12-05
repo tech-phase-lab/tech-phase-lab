@@ -31,6 +31,11 @@ test("the stop form guidance uses the existing wording, the two numbers and the 
   const en = renderToStaticMarkup(createElement(Guide, { ja: false, card, until: "Jan 3" }));
   assert.match(en, /<h1 class="doneTitle">One last step: cancel automatic card payments<\/h1>/);
   assert.match(en, /Open cancellation form</);
+  // Owner, Dec 5: English readers get ROBOT PAYMENT's English stop form and no Japanese button name.
+  assert.match(en, /href="https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/stop\?aid=135796&amp;lang=en"/);
+  assert.match(en, /Enter these two numbers and select Next, then confirm the cancellation on the next screen\. You can keep using PRO until Jan 3\./);
+  assert.doesNotMatch(en, /[\u3040-\u30ff\u4e00-\u9fff]/);
+  assert.match(ja, /stop\?aid=135796" target/);
 });
 
 test("billing shows the guidance on every visit while the stop is pending; the cancel screen shares it", () => {
