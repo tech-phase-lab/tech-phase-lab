@@ -1,6 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { FREE_SAMPLE_TICKER } from "@/lib/research/map-access";
+import { plainSourceLabel } from "@/lib/research/source-label";
+import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import styles from "./source-list.module.css";
 
 /** One company line under a source: name, tag (供給・提携・出資…) and its one-line description. */
@@ -48,7 +51,7 @@ export function SourceList({ blocks, lang, reviewedOn }: { blocks: SourceBlock[]
     <summary><span className={styles.title}>{ja ? "出典" : "Sources"} <span className={styles.count}>{ja ? `${blocks.length}件` : blocks.length}</span></span>
       {reviewedOn && <small className={styles.reviewed}>{ja ? "確認日" : "Reviewed"} <time dateTime={reviewedOn}>{slash(reviewedOn)}</time></small>}</summary>
     {blocks.length > 0 && <ol style={{ "--who": who } as CSSProperties}>{blocks.map((block, index) => <li key={index} className={styles.block}>
-      <p className={styles.doc}><a href={block.url} target="_blank" rel="noopener noreferrer">{block.label}</a>{block.press && <> <em>{ja ? "報道" : "Media report"}</em></>}
+      <p className={styles.doc}><a href={block.url} target="_blank" rel="noopener noreferrer">{plainSourceLabel(block.label, block.url)}</a>{block.press && <> <em>{ja ? "報道" : "Media report"}</em></>}
         {block.date && <small>{block.dateKind === "checked" ? ja ? "確認日" : "Reviewed" : ja ? "発表日" : "Published"} <time dateTime={block.date}>{slash(block.date)}</time></small>}</p>
       {block.quote && <q lang="en">{block.quote}</q>}
       {block.notes.map(note => <p key={note} className={styles.note}>{note}</p>)}
@@ -75,13 +78,17 @@ export function useSourcesSlot(blocks: SourceBlock[]) {
 
 /** The stock page's one 「出典」: the relationship map's blocks first, then the company profile's own sources, and the profile's 確認日 in the heading.
  * `note`: the one note below it, for pages without the stock search footer that already carries it. */
-export function MergedSources({ children, lang, reviewedOn, extra = [], note = false }: { children: ReactNode; lang: "ja" | "en"; reviewedOn?: string; extra?: SourceBlock[]; note?: boolean }) {
+/** `gatedRoot`: the company of a PRO relationship map on the page. FREE and signed-out readers see its lock, so the list that backs that map
+ * is not shown to them either (pre-launch QA, Dec 5); the NVDA free sample, PRO members and the owner keep it. */
+export function MergedSources({ children, lang, reviewedOn, extra = [], note = false, gatedRoot }: { children: ReactNode; lang: "ja" | "en"; reviewedOn?: string; extra?: SourceBlock[]; note?: boolean; gatedRoot?: string }) {
   const [mapBlocks, setMapBlocks] = useState<SourceBlock[]>([]);
+  const plan = useMemberDisplay(), ownerAccount = useOwnerAccount(), ownerRole = useResearchOwner();
+  const hidden = !!gatedRoot && gatedRoot !== FREE_SAMPLE_TICKER && !(plan === "pro" || ownerAccount || ownerRole);
   const slot = useCallback<Slot>(blocks => setMapBlocks(blocks ?? []), []);
   return <SourcesSlot.Provider value={slot}>
     {children}
     {/* A profile source the map already links (same address) is not listed twice. */}
-    <SourceList blocks={[...mapBlocks, ...extra.filter(block => !mapBlocks.some(shown => shown.url === block.url))]} lang={lang} reviewedOn={reviewedOn} />
+    {!hidden && <SourceList blocks={[...mapBlocks, ...extra.filter(block => !mapBlocks.some(shown => shown.url === block.url))]} lang={lang} reviewedOn={reviewedOn} />}
     {note && <p className={styles.footnote}>{lang === "ja" ? SOURCES_NOTE.ja : SOURCES_NOTE.en}</p>}
   </SourcesSlot.Provider>;
 }

@@ -38,6 +38,6 @@ export function MarketWorkspace({ ticker, name, lang, introduction, network, asO
 
     {/* The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25). */}
     {!etf && introduction && <CompanyIntroductionPanel introduction={introduction} network={network} lang={lang} note={false} />}
-    {!etf && !introduction && network && <MergedSources lang={lang}><CompanyNetworkMap key={network.root} graph={network} lang={lang} /></MergedSources>}
+    {!etf && !introduction && network && <MergedSources lang={lang} gatedRoot={network.chained ? network.root : undefined}><CompanyNetworkMap key={network.root} graph={network} lang={lang} /></MergedSources>}
   </section>;
 }
