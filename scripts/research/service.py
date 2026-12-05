@@ -35,6 +35,8 @@ import signal_source_detail
 import retained_source_detail
 import stock_news
 import company_wire
+import large_holder_filings
+import leveraged_alerts
 import news_drafts
 import news_history
 import editorial_posts
@@ -953,6 +955,8 @@ class AutomaticMonitor:
         self.event_results_thread = self.supervisor.thread("event-results", self.run_event_results)
         self.news_thread = self.supervisor.thread("stock-news-intake", self.run_stock_news)
         self.company_wire_thread = self.supervisor.thread("company-wire", self.run_company_wire)
+        # Dec 3 (owner): a 5%-plus holder's Schedule 13G / 13D on a watched company, as a company headline (large_holder_filings.py).
+        self.large_holder_thread = self.supervisor.thread("large-holder-filings", self.run_large_holder_filings)
         self.company_wire_errors = {}
         # Set by an intake round that stored new headlines; the translator runs right after it (owner, Nov 15: 待たない).
         self.company_wire_arrived = threading.Event()
@@ -1433,9 +1437,25 @@ class AutomaticMonitor:
             return
         while not self.stop_event.is_set():
             result = comparison_warm.run_once()
+            alerts = result.pop("leveragedAlerts", None)
             with self.state_lock:
-                self.state["comparisonWarm"] = {**result, "checkedAt": utc_now()}
+                self.state["comparisonWarm"] = {**result, "leveragedAlerts": len(alerts or []), "checkedAt": utc_now()}
+            if result.get("status") == "ok":
+                self.sync_leveraged_alerts(alerts or [])
             self.stop_event.wait(comparison_warm.seconds_to_next_minute(time.time()))
+
+    def sync_leveraged_alerts(self, alerts, now=None):
+        """Owner, Dec 3: a レバETF fund whose day change is beyond ±100% (the split adjustment stepped in, or could not make it plausible)
+        alerts the owner at once, one push per fund a New York trading date (leveraged_alerts.py; delivered as an operational incident)."""
+        try:
+            with self.db_lock, monitor.connect(self.db_path) as db:
+                opened = leveraged_alerts.sync(db, alerts, now)
+            for key in opened:
+                print(json.dumps({"event": "leveraged-etf-alert", "key": key}), flush=True)
+            return opened
+        except Exception as error:
+            print(f"leveraged-alerts-failed {type(error).__name__}", flush=True)
+            return []
 
     def run_pro_compare(self, check=None):
         """HQ's daily check of the PRO-only Stock Comparison on production (production_watch.monitor_pro_compare): five minutes after
@@ -1763,6 +1783,7 @@ class AutomaticMonitor:
             self.x_stream_trial_thread.start()
         self.news_thread.start()
         self.company_wire_thread.start()
+        self.large_holder_thread.start()
         self.company_wire_translation_thread.start()
         self.note_translation_thread.start()
         for thread in self.headline_translation_threads:
@@ -1812,6 +1833,7 @@ class AutomaticMonitor:
             self.x_stream_trial_thread.join(timeout=45)
         self.news_thread.join(timeout=25)
         self.company_wire_thread.join(timeout=25)
+        self.large_holder_thread.join(timeout=25)
         self.company_wire_translation_thread.join(timeout=25)
         self.note_translation_thread.join(timeout=45)
         for thread in self.headline_translation_threads:
@@ -1884,6 +1906,29 @@ class AutomaticMonitor:
                 self.company_wire_arrived.set()
                 added = 0
             self.stop_event.wait(6)
+
+    def run_large_holder_filings(self):
+        """Every large_holder_filings.POLL_SECONDS: the watched companies' new Schedule 13G / 13D filings (SEC, with the monitor's own
+        User-Agent and request window). Off with LARGE_HOLDER_FILINGS_ENABLED=false, and idle while the SEC User-Agent has no contact
+        address (no request is ever sent without one)."""
+        if not large_holder_filings.enabled():
+            return
+        while not self.stop_event.is_set():
+            try:
+                monitor.sec_user_agent()
+            except ValueError:
+                self.stop_event.wait(large_holder_filings.POLL_SECONDS)
+                continue
+            try:
+                with company_wire.connect(self.db_path) as db:
+                    result = large_holder_filings.run_once(db)
+                with self.state_lock:
+                    self.state["largeHolderFilings"] = {**result, "checkedAt": utc_now()}
+                if result.get("published"):
+                    print(json.dumps({"event": "large-holder-filings", **result}), flush=True)
+            except Exception as error:
+                print(f"large-holder-filings-failed {type(error).__name__}", flush=True)
+            self.stop_event.wait(large_holder_filings.POLL_SECONDS)
 
     def run_company_wire_translation(self):
         if os.environ.get("COMPANY_WIRE_ENABLED", "true").lower() == "false":

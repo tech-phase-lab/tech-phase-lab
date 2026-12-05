@@ -31,7 +31,11 @@ def run_once(env=None, opener=urllib.request.urlopen):
     try:
         with opener(request, timeout=55) as response:
             body = json.loads(response.read(65536) or b"{}")
-        return {"status": "ok" if body.get("ok") else "error", "spent": body.get("spent"), "tickers": len(body.get("tickers") or [])}
+        result = {"status": "ok" if body.get("ok") else "error", "spent": body.get("spent"), "tickers": len(body.get("tickers") or [])}
+        # Owner, Dec 3: the レバETF funds whose day change is beyond ±100% (validated again by leveraged_alerts.parse).
+        if isinstance(body.get("leveragedAlerts"), list):
+            result["leveragedAlerts"] = body["leveragedAlerts"][:60]
+        return result
     except Exception as exc:  # the next minute simply tries again
         return {"status": "error", "error": type(exc).__name__}
 
