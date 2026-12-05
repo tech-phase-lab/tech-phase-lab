@@ -38,6 +38,11 @@ test("the stop form guidance uses the existing wording, the two numbers and the 
   assert.match(ja, /stop\?aid=135796" target/);
 });
 
+test("English readers open ROBOT PAYMENT's card-change form in English (owner, Dec 5)", () => {
+  const billing = read("../app/research/account/billing/screen.tsx");
+  assert.match(billing, /<a href=\{ja \? card\.changeUrl : `\$\{card\.changeUrl\}&lang=en`\} target="_blank" rel="noopener noreferrer">\{t\("変更", "Change"\)\} ›<\/a>/);
+});
+
 test("billing shows the guidance on every visit while the stop is pending; the cancel screen shares it", () => {
   const billing = read("../app/research/account/billing/screen.tsx");
   assert.match(billing, /state\?\.kind === "active"\) body = <>\s*\{\/\*[^]*?\*\/\}\s*\{card\?\.cancelRequested && card\.stopUrl && card\.paymentNumber && card\.autoChargeNumber && <CardStopGuide /);
