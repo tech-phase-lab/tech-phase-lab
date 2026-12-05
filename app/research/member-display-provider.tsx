@@ -44,6 +44,8 @@ const ResearchOwner = createContext(false);
 const OwnerMode = createContext(false);
 const OwnerAccount = createContext(false);
 const MemberSettled = createContext(false);
+/** "card-failed" while a failed card charge awaits ROBOT PAYMENT's retry (server-decided, from the billing ledger). */
+const PaymentNotice = createContext<"card-failed" | null>(null);
 /** In-memory presentation state only. Every protected API still verifies membership server-side. */
 export function MemberDisplayProvider({ children, initial }: { children: ReactNode; initial?: InitialDisplay }) {
   const refreshIdentity = useIdentityRefresh();
@@ -54,6 +56,7 @@ export function MemberDisplayProvider({ children, initial }: { children: ReactNo
   const [ownerAccount, setOwnerAccount] = useState(initial?.ownerAccount ?? false);
   // Owner, Oct 10: the app must not open on FREE before the check answers.
   const [settled, setSettled] = useState(initial !== undefined);
+  const [paymentNotice, setPaymentNotice] = useState<"card-failed" | null>(null);
   useEffect(() => {
     let active = true, generation = 0, lastChecked = 0;
     let request: AbortController | null = null;
@@ -92,6 +95,7 @@ export function MemberDisplayProvider({ children, initial }: { children: ReactNo
         setOwnerAccount(member.status === "signed-in" && member.ownerAccount === true);
         // A signed-out or restoring session is not a verified FREE membership.
         setPlan(member.status === "signed-in" ? (pro ? "pro" : "free") : null);
+        setPaymentNotice(member.status === "signed-in" && member.paymentNotice === "card-failed" ? "card-failed" : null);
         // The owner account's live access window is only about an hour (and it may read as a member without a paid plan),
         // so its display hint keeps its own 7-day life instead of the server's access time.
         const ownerHint = member.status === "signed-in" && member.ownerAccount === true;
@@ -121,7 +125,7 @@ export function MemberDisplayProvider({ children, initial }: { children: ReactNo
     window.addEventListener("pageshow", focused);
     return () => { active = false; request?.abort(); clearTimeout(expiry); clearTimeout(retryTimer); clearInterval(timer); window.removeEventListener("online", reconnected); window.removeEventListener("tech-phase:membership-changed", changed); window.removeEventListener("focus", focused); document.removeEventListener("visibilitychange", focused); window.removeEventListener("pageshow", focused); };
   }, [initial, refreshIdentity]);
-  return <MemberDisplay.Provider value={plan}><ResearchOwner.Provider value={owner}><OwnerMode.Provider value={ownerMode}><OwnerAccount.Provider value={ownerAccount}><MemberSettled.Provider value={settled}>{children}</MemberSettled.Provider></OwnerAccount.Provider></OwnerMode.Provider></ResearchOwner.Provider></MemberDisplay.Provider>;
+  return <MemberDisplay.Provider value={plan}><ResearchOwner.Provider value={owner}><OwnerMode.Provider value={ownerMode}><OwnerAccount.Provider value={ownerAccount}><MemberSettled.Provider value={settled}><PaymentNotice.Provider value={paymentNotice}>{children}</PaymentNotice.Provider></MemberSettled.Provider></OwnerAccount.Provider></OwnerMode.Provider></ResearchOwner.Provider></MemberDisplay.Provider>;
 }
 export function useMemberDisplay() { return useContext(MemberDisplay); }
 export function useResearchOwner() { return useContext(ResearchOwner); }
@@ -130,3 +134,5 @@ export function useOwnerMode() { return useContext(OwnerMode); }
 export function useOwnerAccount() { return useContext(OwnerAccount); }
 /** False while the first membership check is still running (header shows no plan yet). */
 export function useMemberSettled() { return useContext(MemberSettled); }
+/** "card-failed" while the member's card payment failed and awaits its retry; null otherwise. */
+export function usePaymentNotice() { return useContext(PaymentNotice); }
