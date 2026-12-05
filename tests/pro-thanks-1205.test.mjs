@@ -19,7 +19,7 @@ async function bundle(entry, stubs) {
   const dir = await mkdtemp(join(process.cwd(), ".pro-thanks-")), outfile = join(dir, "out.cjs");
   await build({ entryPoints: [entry], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic", external: ["react", "react/jsx-runtime", "react-dom"],
     loader: { ".css": "empty" }, alias: { "@": "." }, logLevel: "silent",
-    plugins: [{ name: "stubs", setup(b) { for (const [filter, contents] of stubs) b.onResolve({ filter }, () => ({ path: filter.source, namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: stubs.find(([f]) => f.source === a.path)[1], loader: "tsx" })); } }] });
+    plugins: [{ name: "stubs", setup(b) { for (const [filter] of stubs) b.onResolve({ filter }, () => ({ path: filter.source, namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: stubs.find(([f]) => f.source === a.path)[1], loader: "tsx" })); } }] });
   return { mod: require(outfile), dir };
 }
 async function dom(run) {
