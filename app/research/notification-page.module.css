@@ -112,3 +112,5 @@ button.chipOn { border-color:var(--gold); background:linear-gradient(90deg,var(-
 .free .bellOn { color:#9fe8c8; border-color:#5de0b0; box-shadow:0 0 22px rgba(93,224,176,.35); }
 .free .statusOn { background:linear-gradient(120deg,#9fe8c8,#5fcca2); color:#05281d; }
 .free .statusOff { border-color:#5de0b0; color:#9fe8c8; }
+.free .switchOn { border-color:#5fcca2; background:linear-gradient(90deg,#5fcca2,#9fe8c8); }
+.free .switchOn::after { background:#05281d; }
