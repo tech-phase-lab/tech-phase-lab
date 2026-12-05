@@ -6,6 +6,7 @@ import { OWNED_COPY } from "@/lib/resolute/purchase-state";
 import { usePurchaseState } from "../checkout/owned";
 import { postCardForm } from "@/lib/membership/billing-client";
 import PayChoice, { type PayMethod } from "../pay-choice";
+import { setCardYen } from "./price-switch";
 
 const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAlign: "left" } as const;
 
@@ -43,6 +44,10 @@ export default function BuyButton({ language, shownValue, className, children, n
    .then(r => r.ok ? r.json() : null).then(v => { if (active) setCard(v?.card === true); }).catch(() => {});
   return () => { active = false; };
  }, [signedInBuyer]);
+ // English: Card selected → the page's price shows the yen amount charged (owner, Dec 5). Japanese is always yen already.
+ const cardYen = en && card && method === "card" && !refused && purchase?.state !== "owned";
+ useEffect(() => { setCardYen(cardYen); }, [cardYen]);
+ useEffect(() => () => setCardYen(false), []);
  const lock = useRef(false), requestKey = useRef<string | null>(null);
  // Coming back from PayPal with the browser's back button restores this page from memory: make the button usable again.
  useEffect(() => {
