@@ -5,8 +5,11 @@ COPY services/resolute-api/package.json services/resolute-api/package-lock.json 
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY scripts/tech-phase/apply-robot-payment.mjs ./scripts/tech-phase/apply-robot-payment.mjs
 COPY db/tech-phase/014_robot_payment.sql ./db/tech-phase/014_robot_payment.sql
+# PRO signup email queue (015): same image, start command `node scripts/tech-phase/apply-signup-mail.mjs` with TECH_PHASE_APPLY_SIGNUP_MAIL.
+COPY scripts/tech-phase/apply-signup-mail.mjs ./scripts/tech-phase/apply-signup-mail.mjs
+COPY db/tech-phase/015_signup_mail.sql ./db/tech-phase/015_signup_mail.sql
 USER node
 ENV NODE_ENV=production
 # Inert unless TECH_PHASE_APPLY_ROBOT_PAYMENT=live|sandbox is set on the (temporary) service; otherwise it prints DISABLED and exits 0.
-RUN node scripts/tech-phase/apply-robot-payment.mjs
+RUN node scripts/tech-phase/apply-robot-payment.mjs && node scripts/tech-phase/apply-signup-mail.mjs
 CMD ["timeout", "--signal=TERM", "--kill-after=10s", "120s", "node", "scripts/tech-phase/apply-robot-payment.mjs"]

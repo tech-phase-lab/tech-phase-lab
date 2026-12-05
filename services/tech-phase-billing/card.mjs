@@ -2,6 +2,13 @@ import { CARD_CHANGE_URL, STOP_URL, PRO_CARD_OFFERS, cardPeriod, kickbackOutcome
 import { consentTime } from './checkout.mjs';
 const periodOf = minor => Object.values(PRO_CARD_OFFERS).find(o => o.minor === minor)?.period ?? null;
 const iso = v => v ? new Date(v).toISOString() : null;
+const DAY = 86400000, JST = 9 * 3600000;
+/** ROBOT PAYMENT retries a failed automatic charge 7 days later (monthly or longer cycles; help 201513497 / 201513437). */
+export const RETRY_DAYS = 7;
+/** A charge that lands this long after the paid period ended is still the retry of that cycle (not a fresh start). */
+export const RETRY_SPAN = 20 * DAY;
+/** 12:00 JST on the JST date `days` after `iso`: the expected retry day shown as the next billing date. */
+const retryDay = (iso, days) => { const d = new Date(Date.parse(iso) + JST + days * DAY); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 3)).toISOString(); };
 /**
  * Tech Phase PRO paid by card through ROBOT PAYMENT. Same ledger as PayPal (subscriptions/payments/periods), so PRO access,
  * the account page and the cancel flow read one source. Only kickbacks change payment state; the return from the card
@@ -37,13 +44,20 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
     return cards.notice(noticeKey(k), sub.id, outcome, async (db, locked) => {
       const fields = locked.rp_acid ? {} : { rp_acid: k.acid };
       if (outcome === 'renewed') {
-        const span = cardPeriod(iso(locked.rp_anchor_at), at, periodOf(locked.minor));
+        // A retried charge that succeeds after the paid period ended pays for that same cycle: the new period starts where
+        // the last one ended (no lost days, next billing date stays on the contract's day). An on-time charge starts now.
+        const last = await cards.lastPeriodEnd(db, locked.id), paid = Date.parse(at);
+        const start = last && Date.parse(last) < paid && paid - Date.parse(last) <= RETRY_SPAN ? last : at;
+        const span = cardPeriod(iso(locked.rp_anchor_at), start, periodOf(locked.minor));
         await cards.pay(db, locked, { gid: k.gid, paidAt: at, ...span});
         const stopped = locked.state === 'cancelled' || Boolean(locked.cancel_requested_at);
         return cards.update(db, locked.id, { ...fields, next_billing_at: span.periodEnd, state: locked.state === 'cancelled' ? 'cancelled' : 'active',
           card_notice: stopped ? 'charged-after-cancel' : null });
       }
-      if (outcome === 'retrying') return cards.update(db, locked.id, { ...fields, state: locked.state === 'cancelled' ? 'cancelled' : 'suspended', card_notice: 'retrying' });
+      // Failed, ROBOT PAYMENT retries: the contract stays (never cancelled here); paid periods are untouched, so PRO lasts to the end
+      // of the paid period and comes back with the retry. The account page shows the card notice and the retry day as next billing.
+      if (outcome === 'retrying') return cards.update(db, locked.id, { ...fields, state: locked.state === 'cancelled' ? 'cancelled' : 'suspended', card_notice: 'retrying',
+        ...(locked.state === 'cancelled' ? {} : { next_billing_at: retryDay(at, RETRY_DAYS) }) });
       // stopped / stopped-after-failure: no more charges. Paid periods stay, so PRO lasts to the end of the paid period.
       return cards.update(db, locked.id, { ...fields, state: 'cancelled', next_billing_at: null, card_notice: outcome,
         cancel_requested_at: locked.cancel_requested_at ?? new Date(at) });

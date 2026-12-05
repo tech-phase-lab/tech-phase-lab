@@ -72,6 +72,12 @@ export function cardStore(pool, mode = 'sandbox') {
       await db.query(`INSERT INTO ${S}.periods(transaction_id,period_start,period_end) VALUES ($1,$2,$3)`,
         [transactionId, new Date(periodStart), new Date(periodEnd)]);
     },
+    /** Inside notice(): the end of the latest paid period of this subscription (null before the first payment). */
+    async lastPeriodEnd(db, id) {
+      const row = await one(db, `SELECT max(r.period_end) AS until FROM ${S}.periods r JOIN ${S}.payments p ON p.transaction_id=r.transaction_id
+        WHERE p.subscription_id=$1`, [id]);
+      return row?.until ? new Date(row.until).toISOString() : null;
+    },
     async update(db, id, fields) {
       const allowed = ['state', 'rp_acid', 'rp_first_gid', 'rp_anchor_at', 'next_billing_at', 'cancel_requested_at', 'card_notice'];
       const keys = Object.keys(fields);
