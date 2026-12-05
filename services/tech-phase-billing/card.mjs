@@ -1,4 +1,4 @@
-import { CARD_CHANGE_URL, STOP_URL, PRO_CARD_OFFERS, cardPeriod, kickbackOutcome, noticeKey, parseKickback, proFormFields } from './robot-payment.mjs';
+import { CARD_CHANGE_URL, STOP_URL, PRO_CARD_OFFERS, cardPeriod, kickbackOutcome, noticeKey, parseKickback, parseOrderCode, proFormFields, searchPayment } from './robot-payment.mjs';
 import { consentTime } from './checkout.mjs';
 const periodOf = minor => Object.values(PRO_CARD_OFFERS).find(o => o.minor === minor)?.period ?? null;
 const iso = v => v ? new Date(v).toISOString() : null;
@@ -14,7 +14,7 @@ const retryDay = (iso, days) => { const d = new Date(Date.parse(iso) + JST + day
  * the account page and the cancel flow read one source. Only kickbacks change payment state; the return from the card
  * form never does. cards: cardStore(); api: robotPaymentApi() (stop via the static-IP transport when one is configured).
  */
-export function cardService({ cards, store, config, api, termsVersion, now = Date.now }) {
+export function cardService({ cards, store, config, api, termsVersion, now = Date.now, search = searchPayment }) {
   const ready = () => { if (!config?.enabled) throw Error('CARD_DISABLED'); };
   async function payment(k) {
     const sub = await cards.byCode(`P${k.order.id.replaceAll('-', '')}`);
@@ -81,12 +81,25 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
       return { id: row.id, form: proFormFields(config, { id: row.id, period, email, language, now: now() }) };
     },
     /** Read only: the return page polls this until the kickback has arrived. */
-    async status(userId, id) {
+    async status(userId, id, gid = null) {
       ready();
-      const sub = await cards.get(userId, id);
+      let sub = await cards.get(userId, id);
       if (!sub) throw Error('SUBSCRIPTION_NOT_FOUND');
+      // Back from the card form (owner pack pro-thanks-1205): when the inquiry is on, ask ROBOT PAYMENT for this payment now. It goes
+      // through the same handler and notice key as the kickback, so whichever arrives first settles it and the other is a no-op.
+      if (gid !== null && config.inquiry && config.apiKey && !sub.rp_first_gid && sub.card_notice !== 'declined') {
+        let found = null;
+        try { found = await search(config, gid); } catch { found = null; } // unreachable: the kickback still settles it
+        const order = found && parseOrderCode(found.cod ?? '');
+        if (found && order?.line === 'P' && order.id === sub.id && (found.rst === 1 || found.rst === 2)) {
+          try { await payment({ kind: 'payment', gid: found.gid, rst: found.rst, order, acid: found.acid, ec: '', total: found.total, actp: null, acam: null }); }
+          catch { /* a mismatch is left to the kickback and the owner's review */ }
+          sub = await cards.get(userId, id);
+        }
+      }
       const outcome = sub.rp_first_gid ? 'paid' : sub.card_notice === 'declined' ? 'declined' : 'pending';
-      return { id: sub.id, outcome, ...(await store.entitlement(userId, now())) };
+      return { id: sub.id, outcome, period: periodOf(sub.minor), amount: String(sub.minor), currency: 'JPY', nextBillingAt: iso(sub.next_billing_at),
+        ...(await store.entitlement(userId, now())) };
     },
     /** One kickback (already checked for source and shape by the gateway). Returns 'processed' or 'duplicate'. */
     async kickback(kind, query) {

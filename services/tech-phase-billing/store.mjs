@@ -34,8 +34,10 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
     async deletionContracts(userId) {
       // No state filter: a historical row must not conceal a still-live provider contract.
       // The extra row makes truncation detectable. This is not a deletion authority.
-      return (await pool.query(`SELECT id,user_id,paypal_id,currency,minor,state,updated_at
-        FROM ${S}.subscriptions WHERE user_id=$1 ORDER BY id LIMIT 21`,[userId])).rows;
+      // provider / rp_first_gid come from 014 (ROBOT PAYMENT card); read through to_jsonb so a database without 014 still answers.
+      return (await pool.query(`SELECT id,user_id,paypal_id,currency,minor,state,updated_at,created_at,
+        to_jsonb(s)->>'provider' AS provider,to_jsonb(s)->>'rp_first_gid' AS rp_first_gid
+        FROM ${S}.subscriptions s WHERE user_id=$1 ORDER BY id LIMIT 21`,[userId])).rows;
     },
     async summary(userId, now = Date.now()) {
       if (!Number.isFinite(now)) throw Error('INVALID_TIME');

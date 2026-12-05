@@ -49,3 +49,8 @@
   outline: 2px solid #fbbf24;
   outline-offset: 3px;
 }
+
+/* FREE and signed-out viewers (no PRO/owner hint on <html>): the code and the button in mint instead of the yellow (owner, Dec 5). PRO keeps it. */
+:global(html:not([data-member-hint])) .code { color: #5de0b0; }
+:global(html:not([data-member-hint])) .home { background: #5de0b0; color: #05281d; }
+:global(html:not([data-member-hint])) .home:focus-visible { outline-color: #5de0b0; }

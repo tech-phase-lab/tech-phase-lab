@@ -110,7 +110,7 @@ async function mountCancel({ lang = "ja", value = contract(), cancelWorks = true
     "../../use-research-language": { useResearchLanguage: () => [lang, () => {}] },
     "../account-data": { readContract: v => v, getJson: async url => { calls.push(url); return current; } },
     "../billing/billing-data": billingData,
-    "./card-stop": load("../app/research/account/cancel/card-stop.tsx"),
+    "./card-stop": load("../app/research/account/cancel/card-stop.tsx", { "../copy-button": load("../app/research/account/copy-button.tsx") }),
     "@/lib/membership/billing-client": { billingSummary: v => v, billingRequest: async (action, body) => {
       calls.push(body ? `${action}:${body.id}` : action);
       if (action === "status") return { subscription: { id: "sub-1", state: "active" } };
@@ -175,7 +175,7 @@ test("English copy: as short as the Japanese", async () => {
   try {
     assert.equal(page.host.querySelector("h1").textContent, "Cancel PRO?");
     assert.deepEqual([...page.host.querySelector("[data-until]").children].map(el => el.textContent), ["You can use PRO until Dec 31", "No more renewals or charges after that."]);
-    assert.equal(page.host.querySelector(".keep").textContent, "Your watchlist and alert settings stay.");
+    assert.equal(page.host.querySelector(".keep").textContent, "Your watchlist and alert settings will be kept.");
     assert.deepEqual([...page.host.querySelectorAll(".actions button, .actions a")].map(el => el.textContent), ["Cancel PRO", "Back"]);
     await page.click("Cancel PRO");
     assert.equal(page.host.querySelector("[data-cancel-done]").textContent, "PRO canceledYou can use PRO until Dec 31");
@@ -257,9 +257,9 @@ test("the operator account still cannot be deleted and says so; English deletion
   const en = await mountDelete({ ja: false, info: ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END, resoluteRenewalWillStop: true }) });
   try {
     assert.deepEqual([...en.host.querySelectorAll(".delWarn, .delLine")].map(el => el.textContent.replace(/^!/, "")),
-      ["This cannot be undone. All your saved data is deleted too.", "PRO auto-renewal stops too. The time left until Dec 31 is lost, with no refund.", "The RESOLUTE you bought can no longer be used."]);
+      ["This cannot be undone. All your saved data is deleted too.", "PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, through Dec 31, with no refund.", "You'll also lose access to your RESOLUTE purchase."]);
     await en.press(en.button("Delete my account"));
-    assert.equal(en.host.querySelector("[data-need-tick]").textContent, "Please tick the box to confirm");
+    assert.equal(en.host.querySelector("[data-need-tick]").textContent, "Please check the box to confirm");
   } finally { await en.done(); }
   // The account page passes what it already knows about RESOLUTE; the deletion mechanics are untouched.
   assert.match(read("../app/research/account/account-view.tsx"), /<DeleteAccountSheet ja=\{ja\} resoluteBought=\{resolute\.state === "bought"\}/);

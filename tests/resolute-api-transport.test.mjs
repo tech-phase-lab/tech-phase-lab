@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {authenticate,authConfig} from '../services/resolute-api/auth.mjs';
 import {createHandler} from '../services/resolute-api/handler.mjs';
+import { createRateLimiter } from '../services/resolute-api/rate-limit.mjs';
 import {fetchResoluteEntitlements,validateSnapshot,ResoluteRateLimited} from '../lib/resolute/transport.ts';
 
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
@@ -36,7 +37,8 @@ test('Railway requires service secret and a signed, current, allowed Clerk sessi
  assert.throws(()=>authConfig({...config,RESOLUTE_CLERK_ISSUER:issuer}));
 });
 test('internal endpoint scopes identity, rejects selectors and methods, and bounds rate',async()=>{
- const reads=[];const handler=createHandler(config,async id=>{reads.push(id);return missing});
+ // A fixed clock: the burst of 60 is not refilled while the test runs (services/resolute-api/rate-limit.mjs, Dec 5).
+ const reads=[];const handler=createHandler(config,async id=>{reads.push(id);return missing},undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,createRateLimiter({now:()=>0}));
  const request=(suffix='',options={})=>new Request('https://railway.test/internal/v1/entitlements'+suffix,
    {headers:headers(token()),...options});
  assert.equal((await handler(new Request('https://railway.test/internal/v1/entitlements'))).status,401);
@@ -45,7 +47,7 @@ test('internal endpoint scopes identity, rejects selectors and methods, and boun
  let res=await handler(request());assert.equal(res.status,200);assert.deepEqual(reads,['user_test']);
  assert.deepEqual(await res.json(),missing);assert.equal(res.headers.get('cache-control'),'private, no-store');
  for(let i=1;i<60;i++)assert.equal((await handler(request())).status,200);
- res=await handler(request());assert.equal(res.status,429);assert.equal(res.headers.get('retry-after'),'60');
+ res=await handler(request());assert.equal(res.status,429);assert.equal(res.headers.get('retry-after'),'1');
  const failed=createHandler(config,async()=>{throw Error('postgres://secret')});
  res=await failed(request());assert.equal(res.status,503);assert.deepEqual(await res.json(),{error:'ENTITLEMENT_UNAVAILABLE'});
 });

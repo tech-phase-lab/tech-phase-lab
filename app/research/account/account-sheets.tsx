@@ -123,6 +123,7 @@ const DELETION_REASON: Record<string, [string, string]> = {
   "owner-account": ["このアカウント(運営用)は削除できません。", "This operator account cannot be deleted."],
   "deletion-unavailable": ["いまは削除の受付を停止しています。時間をおいてお試しいただくか、お問い合わせください。", "Deletion is not available right now. Please try again later or contact us."],
   "contract-unverified": ["PROの契約の状態を確認できませんでした。時間をおいてもう一度お試しください。続く場合はお問い合わせください。", "We could not confirm your PRO contract. Please try again later, or contact us if this continues."],
+  "card-stop-required": ["カード決済のPROの自動課金が続いています。先に「PROを解約する」から自動課金を止めてください。止まったことを確認できると、アカウントを削除できます。", "Your PRO card payments are still active. Cancel them first from Cancel PRO. Once we confirm they have stopped, you can delete your account."],
   "pro-cancel-unverified": ["PROの解約を確認できなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not confirm the PRO cancellation, so your account was not deleted. Please try again later."],
   "resolute-unverified": ["RESOLUTEの自動更新の状態を確認できませんでした。時間をおいてもう一度お試しください。", "We could not confirm your RESOLUTE automatic renewal. Please try again later."],
   "resolute-stop-unverified": ["RESOLUTEの自動更新を止められなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not stop RESOLUTE automatic renewal, so your account was not deleted. Please try again later."],
@@ -184,13 +185,13 @@ export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDele
     {value?.canDelete && <>
       <p className={styles.delWarn}><i aria-hidden="true">!</i><span>{t("削除すると元に戻せません。保存したデータもすべて消えます。", "This cannot be undone. All your saved data is deleted too.")}</span></p>
       {proLine && <p className={styles.delLine} data-delete-pro=""><span className={`${styles.delDot} ${styles.delDotPro}`}>{crownDot}</span>
-        <span>{until ? t(`PROの自動更新も止まります。${until}までの残り期間は使えなくなり、返金はありません。`, `PRO auto-renewal stops too. The time left until ${until} is lost, with no refund.`)
-          : t("PROの自動更新も止まります。残り期間は使えなくなり、返金はありません。", "PRO auto-renewal stops too. The time left is lost, with no refund.")}</span></p>}
+        <span>{until ? t(`PROの自動更新も止まります。${until}までの残り期間は使えなくなり、返金はありません。`, `PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, through ${until}, with no refund.`)
+          : t("PROの自動更新も止まります。残り期間は使えなくなり、返金はありません。", "PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, with no refund.")}</span></p>}
       {resoluteLine && <p className={styles.delLine} data-delete-resolute=""><span className={`${styles.delDot} ${styles.delDotRes}`}>{anchorDot}</span>
-        <span>{t("購入したRESOLUTEも使えなくなります。", "The RESOLUTE you bought can no longer be used.")}</span></p>}
+        <span>{t("購入したRESOLUTEも使えなくなります。", "You'll also lose access to your RESOLUTE purchase.")}</span></p>}
       <label className={styles.delCheck}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => { setConfirmed(event.target.checked); if (event.target.checked) setNeedTick(false); }} />
         <span>{t("確認して削除します", "I understand. Delete my account")}</span></label>
-      {needTick && !confirmed && <p className={styles.err} role="alert" data-need-tick="">{t("確認のチェックを入れてください", "Please tick the box to confirm")}</p>}
+      {needTick && !confirmed && <p className={styles.err} role="alert" data-need-tick="">{t("確認のチェックを入れてください", "Please check the box to confirm")}</p>}
       {error && <p className={styles.err} role="alert">{deletionReason(ja, error)}</p>}
       <button type="button" className={`${styles.btn} ${styles.delGo}`} disabled={busy} onClick={() => void run()}>{busy ? t("削除しています…", "Deleting…") : t("アカウントを削除する", "Delete my account")}</button>
     </>}

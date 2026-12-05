@@ -73,7 +73,7 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
             <b>{t(`${until}まで使えます`, `You can use PRO until ${until}`)}</b>
             <span data-one-line="">{t("それ以降の自動更新と請求はありません。", "No more renewals or charges after that.")}</span>
           </div>}
-          <p className={styles.keep}>{t("お気に入りや通知の設定は残ります。", "Your watchlist and alert settings stay.")}</p>
+          <p className={styles.keep}>{t("お気に入りや通知の設定は残ります。", "Your watchlist and alert settings will be kept.")}</p>
           <div className={styles.actions}>
             {error && <p className={styles.err} role="alert">{t("解約できませんでした。契約の状態を確認して、もう一度お試しください。", "Could not cancel. Check your contract and try again.")}</p>}
             <button type="button" className={styles.stop} disabled={busy} onClick={() => void cancel()}>{busy ? t("手続きしています…", "Processing…") : t("解約する", "Cancel PRO")}</button>

@@ -218,8 +218,9 @@ Postgres(PRO 台帳・RESOLUTE)は毎日の削除ジョブが処理する。支�
 2. 課金DB(`tech_phase_billing_live`): `009_member_erasure.sql` → `013_member_erasure_protected.sql` を同じ作業で適用。適用後にバックアップを手動実行して成功を確認。
 3. RESOLUTE DB(`resolute`): `026_member_erasure.sql` → `033_member_erasure_protected.sql` を適用(026 は適用済みでも再実行してよい)。
 4. 専用ログイン `tech_phase_member_erasure`(課金DB)と `resolute_member_erasure`(RESOLUTE DB)を作成し、手順2・3のファイルをもう一度流して権限を付ける。
+   手順2〜4は1回きりのジョブ `scripts/member-erasure-apply.mjs`(`services/member-erasure-apply/Dockerfile`)で行う。`MEMBER_ERASURE_APPLY=check` で読み取りだけの確認、`billing` で 009→013 と課金DBのログイン、`resolute` で 026→033 と RESOLUTE のログイン。ログインのパスワードは `MEMBER_ERASURE_BILLING_DB_PASSWORD` / `MEMBER_ERASURE_RESOLUTE_DB_PASSWORD`(64文字の16進。削除ジョブのサービスに置き、適用ジョブからは参照する)。何度流しても同じ結果になり、URL とパスワードは出力しない。
 5. モニター(`research-monitor`): 新しいコードで再デプロイし、`MEMBER_ERASURE_ENABLED=true`。
-6. 削除ジョブ: `node scripts/member-erasure-job.mjs` を1日1回動かす Railway の cron サービスを作成(変数は §6 の 7 と同じ)。
+6. 削除ジョブ: `node scripts/member-erasure-job.mjs` を1日1回動かす Railway の cron サービスを作成(変数は §6 の 7 と同じ)。イメージは `services/member-erasure-job/Dockerfile`。
 7. ウェブ(Vercel 本番): `MEMBER_ERASURE_ENABLED=true`。確認メールを出すなら `ACCOUNT_DELETION_MAIL_ENABLED=true`、`ACCOUNT_DELETION_RESEND_API_KEY`、`ACCOUNT_DELETION_MAIL_FROM`(RESOLUTE と同じ送信ドメイン)。再デプロイ。
 8. Clerk: 画面以外の削除(Clerk の UserProfile や管理画面)は PRO の解約を通らないため、Clerk の「ユーザー自身による削除」は OFF にする。管理画面から消した場合に備えて、§6 の 6(`user.deleted` Webhook と `CLERK_WEBHOOK_SIGNING_SECRET`)を手順7と同時に行う。
 9. 本番確認: 本番でテスト用会員を作り、保存・お気に入り・Push 登録をしてから画面で削除 → Vercel のログに `account-deletion` の `done`、モニターのログに件数、翌日のジョブで `steps` が増えること。オーナー・HQ のアカウントでは試さない(画面で「削除できません」と出ることだけ確認する)。

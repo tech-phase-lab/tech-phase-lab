@@ -314,7 +314,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
                     <h3>{researchNoteHeadline(event)[lang]}</h3>
                     {stickies[0] && <span className={styles.savedSticky}><span>{stickies[0].note}</span></span>}
                     <span className={styles.savedFoot}>
-                      {ink.length > 0 && <span aria-label={t(`書き込み${ink.length}件`, `${ink.length} marks`)}>🖍 {ink.length}</span>}
+                      {ink.length > 0 && <span aria-label={t(`書き込み${ink.length}件`, `${ink.length} ${ink.length === 1 ? "annotation" : "annotations"}`)}>🖍 {ink.length}</span>}
                       {stickies.length > 0 && <span aria-label={t(`付箋${stickies.length}枚`, `${stickies.length} notes`)}>📝 {stickies.length}</span>}
                       <time dateTime={event.publishedOn}>{`${event.publishedOn.slice(5, 7)}/${event.publishedOn.slice(8, 10)}`}</time>
                       {stamps.length > 0 && <span className={styles.savedStamps} aria-label={stamps.map(stamp => stampLabels[stamp][lang]).join("・")}>{stamps.map(stamp => <span key={stamp} aria-hidden="true">{stampLabels[stamp].emoji}</span>)}</span>}

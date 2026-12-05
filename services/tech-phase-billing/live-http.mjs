@@ -67,8 +67,8 @@ export function liveHandler({env,identity,services}){
 async function cardAction(action,userId,body,svc,env){
  if(!svc.card||!robotPaymentConfig(env).enabled)throw Error('CARD_DISABLED');
  if(action==='card-status'){
-  if(Object.keys(body).length!==1||!uuid.test(body.id??''))throw Error('INVALID_INPUT');
-  return svc.card.service.status(userId,body.id);
+  if(Object.keys(body).some(k=>!['id','gid'].includes(k))||!uuid.test(body.id??'')||(body.gid!==undefined&&!/^\d{1,20}$/.test(body.gid??'')))throw Error('INVALID_INPUT');
+  return svc.card.service.status(userId,body.id,body.gid??null);
  }
  if(!liveSalesEnabled(env))throw Error('CARD_DISABLED');
  const keys=['period','acceptedTerms','consentAt'],optional=['email','language'];

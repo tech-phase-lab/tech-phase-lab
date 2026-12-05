@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
+import { ProLockCard } from "../treasure-hunt/screen";
 import PageHeading from "../page-heading";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { useResearchLanguage } from "../use-research-language";
@@ -80,7 +80,9 @@ export default function ThemeRankingScreen() {
   const memberPlan = useMemberDisplay();
   const settled = useMemberSettled();
   // Signed-out visitors and an unreachable membership service both read as "not PRO" once the check has answered.
-  const plan = memberPlan ?? (settled ? "free" : null);
+  // The owner's accounts always have every feature (owner, Nov 13), even while their membership reads as FREE.
+  const ownerAccount = useOwnerAccount();
+  const plan = ownerAccount ? "pro" : memberPlan ?? (settled ? "free" : null);
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
@@ -88,7 +90,6 @@ export default function ThemeRankingScreen() {
   const [group, setGroup] = useState<GroupFilter>("all");
   const { state, data, retry } = useThemeData(group, plan);
   // Owner-only: look at the finished screen with clearly labelled sample numbers while the price feed is not connected.
-  const ownerAccount = useOwnerAccount();
   const ownerRole = useResearchOwner();
   const owner = ownerAccount || ownerRole;
   const [sample, setSample] = useState(false);
@@ -96,19 +97,13 @@ export default function ThemeRankingScreen() {
   const shown = useMemo<ThemeData | null>(() => sample ? { stocks: sampleStockReturns(group === "all" ? THEMES.flatMap(theme => theme.tickers) : tickersOf(group)), asOf: "SAMPLE", fetchedAt: 0, marketOpen: false, validUntil: 0 } : data, [sample, data, group]);
   const rows = useMemo(() => shown ? rankThemes(shown.stocks, period, themes) : [], [shown, period, themes]);
 
-  return <ResearchToolShell lang={lang} setLang={setLang} title={t("テーマランキング", "Theme Ranking")} showHeading={!ja}
+  return <ResearchToolShell lang={lang} setLang={setLang} title={t("テーマランキング", "Theme Ranking")} showHeading={!ja && plan !== "free"}
     description={t("米国株をジャンルごとに、値動きの強弱で並べます。", "See how U.S. stock themes rank by performance.")}>
-    {ja && <PageHeading eyebrow="THEME RANKING" title="テーマランキング" description="米国株をジャンルごとに、値動きの強弱で並べます。" />}
+    {ja && plan !== "free" && <PageHeading eyebrow="THEME RANKING" title="テーマランキング" description="米国株をジャンルごとに、値動きの強弱で並べます。" />}
 
     {plan === null && <p role="status" className={styles.note}>{t("会員情報を確認中…", "Checking membership…")}</p>}
 
-    {plan === "free" && <section className={styles.lock} aria-labelledby="theme-lock">
-      <svg className={styles.gem} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 9-7 9-7-9z" /></svg>
-      <h2 id="theme-lock">{t("テーマランキングはPRO会員限定です", "Theme Ranking is exclusive to PRO")}</h2>
-      <p>{t("AI半導体、メモリ、光・フォトニクスなどのハイテクをはじめ、資源・金融・ヘルスケアなど7ジャンルのテーマを、期間ごとの強さ順に確認できます。", "Explore stock themes across seven categories, from AI chips, memory and optics to resources, financials and healthcare, ranked by strength over each period.")}</p>
-      <ol className={styles.teaser} aria-label={t("対象のテーマ", "Themes covered")}>{themesOf("tech").map(theme => <li key={theme.id}><span aria-hidden="true">◇</span>{ja ? theme.ja : theme.en}<b aria-hidden="true">••••</b></li>)}</ol>
-      <Link className={styles.cta} href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "See Tech Phase PRO")}</Link>
-    </section>}
+    {plan === "free" && <ProLockCard id="theme-ranking-title" eyebrow="THEME RANKING" title={t("テーマランキング", "Theme Ranking")} message={t("テーマランキングはPRO会員限定です", "Theme Ranking is available to PRO members")} cta={t("Tech Phase PROを見る", "Explore Tech Phase PRO")} />}
 
     {plan === "pro" && <section aria-label={t("テーマランキング", "Theme Ranking")}>
       <GenreWheel value={group} onChange={next => { setGroup(next); setSample(false); }} ja={ja} />

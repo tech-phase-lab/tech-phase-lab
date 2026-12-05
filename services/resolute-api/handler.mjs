@@ -9,12 +9,14 @@ import { readPlanMutation, PlanBodyError } from '../../lib/resolute/plan-http.ts
 import { PlanInputError } from '../../lib/resolute/plan-data.ts';
 import { PlanAccessDenied, PlanConflict } from '../../lib/resolute/plan-database.ts';
 import { parseTonightInput, TonightInputError } from '../../lib/resolute/tonight-database.ts';
+import { createRateLimiter } from './rate-limit.mjs';
 
 const headers={'Cache-Control':'private, no-store','Content-Type':'application/json',
   'X-Content-Type-Options':'nosniff'};
 const json=(value,status=200,extra={})=>Response.json(value,{status,headers:{...headers,...extra}});
-export function createHandler(config, read, verify=authenticatePrincipal, plans, notifications, risk, rizel, aiCheck, mailStop, latestAlert, thermometer, todayPlan, tonight) {
-  const windows=new Map(); let active=0;
+export function createHandler(config, read, verify=authenticatePrincipal, plans, notifications, risk, rizel, aiCheck, mailStop, latestAlert, thermometer, todayPlan, tonight, limiter=createRateLimiter()) {
+  // Limits: services/resolute-api/rate-limit.mjs (per member 300 a minute with a burst of 60; 64 in flight in all).
+  const limited=retryAfter=>json({error:'RATE_LIMITED'},429,{'Retry-After':String(retryAfter)});
   return async request => {
     const url=new URL(request.url);
     // This capability only turns mail OFF. Its encrypted bearer token replaces
@@ -23,9 +25,9 @@ export function createHandler(config, read, verify=authenticatePrincipal, plans,
       if(request.method!=='POST'||url.search)return json({error:'METHOD_NOT_ALLOWED'},405,{Allow:'POST'});
       if(!serviceTokenMatches(request.headers.get('x-resolute-service-token'),config.serviceToken)&&!serviceTokenMatches(request.headers.get('x-resolute-service-token'),config.production?.serviceToken))return json({error:'AUTH_REQUIRED'},401);
       if(!mailStop)return json({error:'STOP_UNAVAILABLE'},503);
-      if(active>=8)return json({error:'RATE_LIMITED'},429,{'Retry-After':'60'});
-      active++;
-      try{return await mailStop(request);}catch{return json({error:'STOP_UNAVAILABLE'},503);}finally{active--;}
+      const slot=limiter.enterShared();
+      if(!slot.ok)return limited(slot.retryAfter);
+      try{return await mailStop(request);}catch{return json({error:'STOP_UNAVAILABLE'},503);}finally{slot.leave();}
     }
     const isAiCheck=url.pathname==='/internal/v1/ai-check';
     const isRizel=url.pathname==='/internal/v1/rizel/owner';
@@ -50,13 +52,8 @@ export function createHandler(config, read, verify=authenticatePrincipal, plans,
     const readAccess=id=>read(id,ownerAccess);
     if(!userId)return json({error:'AUTH_REQUIRED'},401);
     if(userId===PRODUCTION_OWNER_ACCOUNT_ID&&!hasOwnerAccess(ownerAccess,userId))return json({error:'OWNER_MFA_REQUIRED'},403);
-    const now=Date.now();
-    // At most 1,000 identity windows; no growing cache or external paid limiter.
-    for(const [id,w] of windows)if(w.until<=now)windows.delete(id);
-    const w=windows.get(userId) ?? {count:0,until:now+60000};
-    if(active>=8 || w.count>=60 || (!windows.has(userId) && windows.size>=1000))
-      return json({error:'RATE_LIMITED'},429,{'Retry-After':'60'});
-    w.count++;windows.set(userId,w);active++;
+    const slot=limiter.enter(userId);
+    if(!slot.ok)return limited(slot.retryAfter);
     try{
       if(isAiCheck){if(!aiCheck)return json({error:'CHECK_UNAVAILABLE'},503);return await aiCheck(request,userId);}
       if(isRizel){if(!rizel)return json({error:'RIZEL_UNAVAILABLE'},503);return await rizel(request,userId,readAccess);}
@@ -99,6 +96,6 @@ export function createHandler(config, read, verify=authenticatePrincipal, plans,
       if(isPlan && error instanceof PlanInputError)return json({error:'INVALID_PLAN'},400);
       return json({error:isPlan?'PLAN_UNAVAILABLE':'ENTITLEMENT_UNAVAILABLE'},503);
     }
-    finally{active--;}
+    finally{slot.leave();}
   };
 }

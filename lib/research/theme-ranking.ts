@@ -81,8 +81,9 @@ export function rankThemes(stocks: readonly StockReturns[], period: Period, them
 }
 
 /** Same rule as the other PRO tools: signed in, PRO, and the access window still open. */
-export function themeRankingAccess(member: { status: string; plan: string; accessExpiresAt?: number }, now = Date.now()): 200 | 401 | 403 | 503 {
+export function themeRankingAccess(member: { status: string; plan: string; accessExpiresAt?: number; ownerAccount?: boolean }, now = Date.now()): 200 | 401 | 403 | 503 {
   if (member.status === "unavailable") return 503;
+  if (member.status === "signed-in" && member.ownerAccount === true) return 200; // the owner's accounts always have every feature
   if (member.status !== "signed-in") return 401;
   return member.plan === "pro" && Number.isFinite(member.accessExpiresAt) && member.accessExpiresAt! > now ? 200 : 403;
 }

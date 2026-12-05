@@ -51,7 +51,10 @@ export function money(n: Num, outlook = false): Text {
   const ja = v >= 1e11 ? `${Math.round(oku).toLocaleString("en-US")}億` : v >= 1e8 ? `${fixed(oku, outlook ? written : oku >= 100 ? 1 : oku < 10 && n.decimalsM >= 3 ? 3 : 2)}億`
     : `${Math.round(v / 1e4).toLocaleString("en-US")}万`;
   const [x, u] = v >= 1e9 ? [v / 1e9, "B"] : v >= 1e6 ? [v / 1e6, "M"] : [v, ""];
-  return { ja: `${sign}${ja}${unitJa(n.currency)}`, en: `${sign}${n.currency}${fixed(x, x < 10 ? 2 : 1)}${u}` };
+  // an outlook in English keeps the release's digits too ($1.719B–$1.724B, not $1.72B–$1.72B)
+  const printed = u === n.unit ? n.decimals : u === "B" && n.unit === "M" ? n.decimals + 3 : 0;
+  const digits = Math.max(x < 10 ? 2 : 1, outlook ? printed : 0);
+  return { ja: `${sign}${ja}${unitJa(n.currency)}`, en: `${sign}${n.currency}${fixed(x, digits)}${u}` };
 }
 const perShare = (v: number, currency = "$"): Text => ({ ja: `${v < 0 ? "−" : ""}${fixed(Math.abs(v), 2)}${unitJa(currency)}`, en: `${v < 0 ? "−" : ""}${currency}${fixed(Math.abs(v), 2)}` });
 const isPerShare = (key: string) => /(^|-)eps$/.test(key);  // eps, adjusted-eps, adr-eps, guidance-…-eps
@@ -127,7 +130,7 @@ function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | n
   if (d.stated && /^[+-]\d+(?:\.\d+)?%$/.test(d.stated)) { const v = Number(d.stated.slice(0, -1)); return { yoy: pct(v, digits), change: v }; }
   if (d.before === null || d.before === 0) return { yoy: null, change: null };
   if (d.before > 0 && d.now >= 0) { const v = (d.now - d.before) / d.before * 100; return { yoy: pct(v, digits), change: v }; }
-  const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Turned positive" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Turned negative" }
+  const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Swung to a profit" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Swung to a loss" }
     : d.now > d.before ? { ja: "赤字縮小", en: "Loss narrowed" } : { ja: "赤字拡大", en: "Loss widened" };
   return { yoy: words, change: d.now > d.before ? 1 : -1 };
 }
@@ -202,7 +205,7 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
     if (adjusted) add("results", `adjusted-${metric}`, LABEL[metric], ADJ);
     add(adjusted ? "others" : "results", metric, LABEL[metric], adjusted || hasAdjusted(byKey) ? GAAP : null);
     // TSMC: the EPS per ADR unit in US dollars right under its NT$ EPS (§7-1)
-    if (metric === "eps") add("results", "adr-eps", { ja: "EPS（ADR1単位）", en: "EPS per ADR unit" }, null);
+    if (metric === "eps") add("results", "adr-eps", { ja: "EPS（ADR1単位）", en: "EPS per ADR" }, null);
   }
   // segments as the release names them: MRVL's end markets, and any `segment-*-revenue` (Broadcom's two segments, Dec 2)
   for (const key of [...SEGMENTS, ...facts.map(f => f.key).filter(k => /^segment-[a-z]+-revenue$/.test(k))])
@@ -249,7 +252,7 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
   const gaapAgo = num(byKey.get("net-income")?.comparisons?.yearAgo), adjAgo = num(byKey.get("adjusted-net-income")?.comparisons?.yearAgo);
   const net = others.find(r => r.key === "net-income");
   if (net && gaapAgo && adjAgo && adjAgo.value > 0 && gaapAgo.value > adjAgo.value * 1.5)
-    net.note = { ja: "前年同期は一時的な利益があったため大きく減っています", en: "The year-ago quarter included one-time gains" };
+    net.note = { ja: "前年同期は一時的な利益があったため大きく減っています", en: "The sharp decline reflects one-time gains in the year-ago quarter." };
 
   const NOT_IN: Text = { ja: "資料に記載なし", en: "Not in the release" };
   const absent = (key: string, label: Text): CardRow => ({ key, label, basis: null, actual: NOT_IN, consensus: null, yoy: null, yoyTone: null, dot: null, absent: true });
@@ -259,7 +262,7 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
     const keys = metric === "operating-income" ? ["operating-income", "adjusted-operating-income", "operating-margin", "adjusted-operating-margin"] : [metric, `adjusted-${metric}`];
     if (!results.some(r => keys.includes(r.key))) results.splice(Math.min(results.length, i + 1), 0, absent(`absent-${metric}`, LABEL[metric]));
   }
-  for (const r of results) if (!r.absent && !r.yoy && !NO_YOY.has(r.key)) r.yoy = { ja: "記載なし", en: "n/a" };
+  for (const r of results) if (!r.absent && !r.yoy && !NO_YOY.has(r.key)) r.yoy = { ja: "記載なし", en: "Not reported" };
   if (!outlookRows.length) outlookRows.push(absent("absent-outlook", { ja: "会社見通し", en: "Company outlook" }));
   const chips: Chip[] = [];
   const chip = (r: CardRow | undefined, ja: string, en: string) => {
@@ -346,7 +349,7 @@ export function monthlyCard(period: string, facts: ResultFact[]): MonthlyCard | 
     return { key: fact.key, label, basis: null, actual: money(n), consensus: null, yoy: g === null ? null : pct(g, 1), yoyTone: g === null ? null : g < 0 ? "down" : "up",
       dot: g === null ? null : Math.abs(g) <= 2 ? "even" : g > 0 ? "up" : "down", ...(extra ? { note: extra } : {}) };
   };
-  const rows = [row(revenue, { ja: `売上高（${month}月）`, en: "Revenue" }, mom ? { ja: `前月比 ${mom.replace("-", "−")}`, en: `${mom} from last month` } : undefined),
+  const rows = [row(revenue, { ja: `売上高（${month}月）`, en: "Revenue" }, mom ? { ja: `前月比 ${mom.replace("-", "−")}`, en: `${mom} vs. last month` } : undefined),
     row(facts.find(f => f.key === "revenue-ytd"), { ja: `年初来（1〜${month}月）`, en: "Year to date" })].filter((r): r is CardRow => !!r);
   return { period: { ja: `${m[1]}年${month}月`, en: `${m[1]}-${m[2]}` }, rows };
 }

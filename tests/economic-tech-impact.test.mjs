@@ -72,7 +72,7 @@ test("check 2, no forecast: the average of the last 3 releases (4 weeks for clai
   assert.equal(ja.badge, "tailwind");
   assert.match(ja.text, /^直近3カ月の平均を下回る6,000人減、4カ月ぶりの低さ。/);
   assert.equal(impact("jobs", n(-6_000), n(165_000), bars(186_000, 60_000, 165_000, -6_000)).text, "直近3カ月の平均を下回る6,000人減、直近4カ月で最低。利下げ期待が一段と高まる局面。");
-  assert.equal(impact("jobs", n(-6_000), n(165_000), bars(186_000, 60_000, 165_000, -6_000), "en").text, "Payrolls −6,000, below the 3-month average, lowest of the last 4 months. Rate-cut hopes at their strongest in a while.");
+  assert.equal(impact("jobs", n(-6_000), n(165_000), bars(186_000, 60_000, 165_000, -6_000), "en").text, "Payrolls −6,000, below the 3-month average, lowest of the last 4 months. Rate-cut hopes are rising further.");
   // never against 前回 alone: 前回 0.1 is below 0.3, which alone would read 逆風, but the average of 0.9, 0.9 and 0.1 is higher
   const cpi = impact("cpi", v(0.3), v(0.1), bars(1.0, 0.9, 0.9, 0.1, 0.3));
   assert.equal(cpi.badge, "tailwind");
@@ -93,7 +93,7 @@ test("check 3, jobless claims above the forecast: 追い風; below it 逆風; no
   assert.deepEqual([more.badge, more.badgeText], ["tailwind", "追い風"]);
   assert.equal(more.text, "申請は26万件と予想24万件を上回る。利下げ期待が一段と高まる結果。");
   assert.equal(against("claims", n(189_000), n(202_000)).badge, "headwind", "fewer than forecast");
-  assert.equal(against("claims", n(189_000), n(202_000), n(190_000), [], "en").text, "Claims 189K, below the 202K forecast. A weight on rate-cut hopes.");
+  assert.equal(against("claims", n(189_000), n(202_000), n(190_000), [], "en").text, "Claims were 189K, below the 202K forecast. The result weighs on rate-cut hopes.");
 });
 
 test("check 4, CPI above the forecast: 逆風", () => {
@@ -145,9 +145,9 @@ test("fact 1, an n-period low or high: 「Nカ月ぶりの低さ」 from three p
   // a tie is not beyond: 0.5 two months ago stops the run
   assert.equal(f("cpi", v(0.6), v(0.4), bars(0.5, 0.6, 0.4, 0.6)), null);
   assert.equal(impact("claims", n(189_000), n(202_000), bars(195_000, 195_000, 191_000, 202_000, 202_000, 189_000)).text, "申請は18.9万件と直近4週の平均を下回る、直近6週で最少。利下げ期待には重しとなる局面。");
-  assert.equal(impact("claims", n(189_000), n(202_000), bars(195_000, 195_000, 191_000, 202_000, 202_000, 189_000), "en").text, "Claims 189K, below the 4-week average, fewest of the last 6 weeks. A stretch that weighs on rate-cut hopes.");
+  assert.equal(impact("claims", n(189_000), n(202_000), bars(195_000, 195_000, 191_000, 202_000, 202_000, 189_000), "en").text, "Claims were 189K, below the 4-week average, fewest of the last 6 weeks. Conditions weigh on rate-cut hopes.");
   assert.equal(impact("retail", v(0.2), v(0.8), bars(1.0, 0.2, -0.4, 1.5, 0.8, 0.2)).text, "売上の伸びは0.2%と直近3カ月の平均を下回る、2カ月連続。利下げ期待が高まる流れ。");
-  assert.equal(impact("gdp", v(3.4), v(2.2), bars(4.0, 3.9, 0.2, 2.5, 2.2, 3.4), "en").text, "GDP growth 3.4%, above the 3-month average. A weight on rate-cut hopes.");
+  assert.equal(impact("gdp", v(3.4), v(2.2), bars(4.0, 3.9, 0.2, 2.5, 2.2, 3.4), "en").text, "GDP growth was 3.4%, above the 3-month average. The result weighs on rate-cut hopes.");
   // more claims than the 4-week average: 追い風, and the high reads as a standout
   assert.equal(impact("claims", n(203_000), n(202_000), bars(200_000, 195_000, 195_000, 191_000, 202_000, 203_000)).text, "申請は20.3万件と直近4週の平均を上回る、直近6週で最多。利下げ期待が一段と高まる局面。");
 });
@@ -163,7 +163,7 @@ test("fact 2, a streak: two or more moves the same way, shown when the high or l
   assert.deepEqual(viaStreak.fact, { kind: "high", n: 5, since: false });
   assert.equal(viaStreak.text, "直近3カ月の平均を上回る14.5万人増、直近5カ月で最高。利下げ期待には重しとなる局面。");
   assert.equal(impact("adp", n(145_000), n(123_000), bars(50_000, 80_000, 100_000, 123_000, 145_000), "en").text,
-    "Private payrolls +145K, above the 3-month average, highest of the last 5 months. A stretch that weighs on rate-cut hopes.");
+    "Private payrolls +145K, above the 3-month average, highest of the last 5 months. Conditions weigh on rate-cut hopes.");
   assert.equal(impact("jobs", n(145_000), n(123_000), bars(50_000, 80_000, 100_000, 123_000, 145_000)).text, "直近3カ月の平均を上回る14.5万人増、直近5カ月で最高。利下げ期待には重しとなる局面。");
   // neither fits: no fact, the plain phrase
   const none = impact("claims", n(260_000), n(240_000), bars(200_000, 210_000, 220_000, 230_000, 240_000, 260_000));

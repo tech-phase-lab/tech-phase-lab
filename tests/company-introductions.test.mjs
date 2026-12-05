@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as networkHelpers from '../lib/research/company-network.ts';
 import { companyNetworkFor } from '../lib/research/company-network.server.ts';
 import { companyIntroductions, companyIntroductionFields, companyIntroductionFor } from '../lib/research/company-introductions.ts';
+import * as sourceLabel from '../lib/research/source-label.ts';
 
 test('every published company has six bilingual answers and dated primary sources', () => {
   const identities = new Set();
@@ -40,10 +41,11 @@ function compileComponent(file, extra = {}) {
   new Function('require','module','exports',compiled)(name => name.endsWith('.css') ? {default:{}} : extra[name] ?? require(name), mod, mod.exports);
   return mod.exports;
 }
-const networkComponent = compileComponent('company-network', {'@/lib/research/company-network':networkHelpers});
+const networkComponent = compileComponent('company-network', {'@/lib/research/company-network':networkHelpers,'@/lib/research/source-label':sourceLabel});
 // Retain the historical biography/map fixture assertions. The live quoted map
 // has its own cap/evidence tests and real-browser interaction checks.
-const sourceList = compileComponent('source-list');
+const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
+const sourceList = compileComponent('source-list', SOURCE_LIST_DEPS);
 const panel = compileComponent('company-introduction', {'./chain-map':networkComponent,'./source-list':sourceList});
 const {renderToStaticMarkup} = require('react-dom/server');
 const {createElement} = require('react');

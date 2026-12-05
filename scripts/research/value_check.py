@@ -841,9 +841,14 @@ def merged_records(db):
     records = load_records(db)
     for ticker, payload in db.execute('SELECT ticker, payload FROM value_check_statements'):
         try:
-            records[ticker] = supplement(records.get(ticker), json.loads(payload))
+            merged = supplement(records.get(ticker), json.loads(payload))
         except ValueError:
             continue
+        # The Stock Comparison's job (compare_values.py) stores statements in the same table for companies outside Treasure Hunt; an empty
+        # read for a company with no SEC record leaves nothing to add. It used to be kept as None, and every daily run then stopped on
+        # AttributeError (r.get) from Nov 30 to Dec 5, so the ranking stayed at the Nov 25 close.
+        if isinstance(merged, dict):
+            records[ticker] = merged
     return records
 
 

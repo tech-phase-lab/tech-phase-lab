@@ -174,7 +174,10 @@ function ClosedBand({ ja, close, opensAt, minute, open }: { ja: boolean; close: 
 function StatusClock({ ja, fetchedAt }: { ja: boolean; fetchedAt: number | null }) {
   const now = useSecond();
   const stale = freshnessNote(ja, fetchedAt, now);
-  return <><span className={styles.clock}>{bannerLine(marketPhase(new Date(now ?? fetchedAt ?? 0)), ja, now)}</span>
+  // No session word before the page has its clock: the server's first screen once said 「アフター取引中」 on a Saturday (pre-launch QA, Dec 5).
+  // The line keeps its height until the clock comes.
+  if (now === null) return <span className={styles.clock} aria-hidden="true">{"\u00a0"}</span>;
+  return <><span className={styles.clock}>{bannerLine(marketPhase(new Date(now)), ja, now)}</span>
     {stale && <span className={styles.stale} role="status">{stale}</span>}</>;
 }
 
@@ -276,7 +279,8 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const drawn = useMemo(() => drawnSeries(shownPeriod, store.shown ?? { bars: [], before: [] }), [store.shown, shownPeriod]);
   const last = !store.busy && chart.bars.length ? chart.bars[chart.bars.length - 1] : null;
   const now = useMinute();
-  const phase = marketPhase(new Date(now ?? 0)), banner = marketBanner(phase);
+  // Before the page has a clock (the server's first screen) the session is not known: no lit point and no 時間外 slot yet.
+  const phase = now === null ? null : marketPhase(new Date(now)), banner = phase === null ? null : marketBanner(phase);
   // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130)
   // and no after-hours line under the cards (owner, Nov 15).
   const closedDay = now === null ? null : closedDayClose(new Date(now));
@@ -297,7 +301,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const pick = (id: string) => { setSelected(id); setActive(null); };
   const name = (p: BoardPeriod) => PERIOD_LABEL[p][ja ? "ja" : "en"];
   const tabs = useFittedLabels(lang);
-  const openLine = <><span key={board.at} className={styles.dot} data-open={banner.lit} data-pulse={banner.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
+  const openLine = <><span key={board.at} className={styles.dot} data-open={banner?.lit ?? false} data-pulse={banner?.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}
@@ -307,7 +311,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
         const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);
         // Owner, Dec 2: outside the regular session (or whenever another card shows one) every card keeps the 時間外 slot, so the three stay the same height;
         // a card with no extended trade yet shows a grey 「時間外 —」 and switches to the number once a trade comes in.
-        const extSlot = !closedDay && (phase !== "regular" || INDEX_ETFS.some(other => shownExtended(indexQuotes?.[other.id]?.extended, indexQuotes?.[other.id]?.asOf)));
+        const extSlot = phase !== null && !closedDay && (phase !== "regular" || INDEX_ETFS.some(other => shownExtended(indexQuotes?.[other.id]?.extended, indexQuotes?.[other.id]?.asOf)));
         return <button type="button" key={item.id} className={styles.col} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setActive(null); if (lev) setCategory(CATEGORIES[0].id); }} aria-label={`${item.short} ${ja ? item.sub.ja : item.sub.en}`}>
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
@@ -338,7 +342,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
       {/* While the chart is on its way, its frame (and the OHLC row above) already hold their places, so the page does not grow when it arrives. */}
       <div className={styles.chartBox}>{loading ? <div>{mode === "candles" && <div className={chartStyles.legend} aria-hidden="true">&nbsp;</div>}<div className={`${chartStyles.frame} ${chartStyles.board}`} role="status"><span className={chartStyles.empty}>{t("チャートを読み込み中…", "Loading the chart…")}</span></div></div>
         : chart.bars.length < 2 ? <p className={styles.note} role="status">{t("この銘柄のチャートを取得できませんでした。", "The chart for this symbol could not be loaded.")} <button type="button" className={styles.retry} onClick={() => { store.drop(key); setReload(n => n + 1); }}>{t("もう一度読み込む", "Try again")}</button></p>
-        : <PriceChart defaultVolume={day ? day.volume : undefined} bars={drawn.bars} jst={shownIntraday && ja} tag={tag} live={shownIntraday ? { phase } : undefined} sessionTicks={shownPeriod === "15m"} busy={store.busy} before={drawn.before} mode={mode} interval={periodInterval(shownPeriod)} variant="board" ja={ja} maPeriods={[25, 75]} accent="#7fe3c0" lineColor="#7fe3c0" onActive={setActive} />}</div>
+        : <PriceChart defaultVolume={day ? day.volume : undefined} bars={drawn.bars} jst={shownIntraday && ja} tag={tag} live={shownIntraday && phase ? { phase } : undefined} sessionTicks={shownPeriod === "15m"} busy={store.busy} before={drawn.before} mode={mode} interval={periodInterval(shownPeriod)} variant="board" ja={ja} maPeriods={[25, 75]} accent="#7fe3c0" lineColor="#7fe3c0" onActive={setActive} />}</div>
       <div className={styles.ranges} role="group" aria-label={t("チャートの期間", "Chart range")}>{PRIMARY_PERIODS.map(p => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{name(p)}</button>)}
         <MoreMenu period={period} onPick={setPeriod} ja={ja} /></div>
     </section></>}

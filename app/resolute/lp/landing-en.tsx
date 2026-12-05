@@ -109,7 +109,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      <p className={s.groupNo}>02 <b>Carry</b></p>
      <div className={s.wallRow}>
       <div className={s.lock} aria-hidden="true"><div className={s.lockScreen}><p className={s.lockDate}>Thu, Jan 15</p><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><div className={s.lockWidget}><dl><dt>Decline I can tolerate</dt><dd>−30%</dd><dt>Max per stock</dt><dd>10%</dd></dl><p className={s.lockRule}>No action until −10%</p></div></div></div>
-      <div className={s.wallNote}><p>Every time you wake your phone, your rules are right there.</p><small>3 styles. Customize the size and colors.<br />Use your own photo too</small></div>
+      <div className={s.wallNote}><p>Your rules, right on your lock screen.</p><small>3 styles. Customize the size and colors.<br />Use your own photo too</small></div>
      </div>
      <div className={s.featureGrid}>
       <Feature title="Rules Wallpaper" text="Turn your rules into a lock screen wallpaper and take them everywhere." />
@@ -129,7 +129,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      </div>
      <div className={s.featureGrid}>
      <Feature title="Closing-price Alerts" text="When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day." />
-     <Feature title="Follow-up Note" text="One short note the day after an alert, at your alert time, to read with a rested mind." />
+     <Feature title="Follow-up Note" text="A short note the day after an alert, sent at your chosen alert time, so you can read it with a clear head." />
      <Feature title="Market Gauge" text="Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective." />
      </div>
     </div>
@@ -146,7 +146,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      </div>
      <div className={s.featureGrid}>
      <Feature title="When the Market Tumbles" text={'A short video from RIZEL and the "won\'t do" list you made, on one screen. A reminder that you don\'t have to decide tonight.'} />
-     <Feature title="Shock Gauge" text="Picks the day’s notable news and rates it 1–5 stars from the actual index moves and the article’s content. No major news, no update." />
+     <Feature title="Shock Gauge" text="Picks the day’s notable news and rates it 1–5 stars based on actual index moves and the article’s content. No major news, no update." />
      <Feature title="RIZEL's Take" text="A one-line take from RIZEL on each story." />
      </div>
     </div>
@@ -155,7 +155,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
    {/* 5 Purchase */}
    <section className={`${s.sec} ${s.final}`}>
     <Anchor className={s.anchor} />
-    <h2 className={s.h2}>Before the next market storm,<br /><em>have your rules ready.</em></h2>
+    <h2 className={s.h2}>Set your rules before<br /><em>the next market storm.</em></h2>
     <PriceSwitch usd={<Price price={price} />} yen={<YenPrice price={price} />} />
     <Buy price={price} />
    </section>
@@ -183,7 +183,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      <details><summary>I&apos;m new to investing. Can I use it?</summary><p>Yes. Just tap to answer 30 straightforward questions. You don’t need any investing knowledge to get started.</p></details>
      <details><summary>Will it tell me what to buy or when to sell?</summary><p>No. RESOLUTE doesn&apos;t recommend trades. It turns the rules you set into something you can hold onto, so you can come back to them when the market moves.</p></details>
      <details><summary>Is it a one-time purchase?</summary><p>Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members. Alerts renew automatically after one year; we’ll email you 30 days before. You can stop automatic renewal on your account page until the day before the renewal date. Everything else is a one-time purchase you can keep using for as long as we provide RESOLUTE.</p></details>
-     <details><summary>How much does renewal cost?</summary><p>Renewal costs $39 per year, or $29 if you are a Tech Phase PRO member on the renewal date. It is paid automatically on the renewal date with the PayPal you saved at purchase.</p></details>
+     <details><summary>How much does renewal cost?</summary><p>Renewal costs $39 per year, or $29 if you are a Tech Phase PRO member on the renewal date. It is paid automatically on the renewal date using the PayPal payment method saved at purchase.</p></details>
      <details><summary>How do I stop automatic renewal?</summary><p>You can stop it under “Auto-renewal” on your account page until the day before the renewal date. After you stop it, you can keep using the alerts until the end of the period.</p></details>
      <details><summary>Do I need Tech Phase PRO?</summary><p>No. You can purchase RESOLUTE without a Tech Phase PRO subscription. Every feature is included for the first year, with yearly renewal for the four features listed above.</p></details>
      <details><summary>How can I pay?</summary><p>You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club. Card payments are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.</p></details>

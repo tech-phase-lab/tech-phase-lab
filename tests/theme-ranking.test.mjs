@@ -69,6 +69,18 @@ test("access is PRO only, with an open access window", () => {
   assert.equal(themeRankingAccess({ status: "signed-in", plan: "free" }, now), 403);
   assert.equal(themeRankingAccess({ status: "signed-out", plan: "free" }, now), 401);
   assert.equal(themeRankingAccess({ status: "unavailable", plan: "free" }, now), 503);
+  // Owner accounts keep full access even while their membership reads as FREE; signed-out never does.
+  assert.equal(themeRankingAccess({ status: "signed-in", plan: "free", ownerAccount: true }, now), 200);
+  assert.equal(themeRankingAccess({ status: "signed-out", plan: "free", ownerAccount: true }, now), 401);
+});
+
+test("non-PRO viewers get only the compact PRO card; the owner account is treated as PRO on the screen", () => {
+  const screen = readFileSync(new URL("../app/research/themes/screen.tsx", import.meta.url), "utf8");
+  assert.match(screen, /<ProLockCard /);
+  assert.match(screen, /テーマランキングはPRO会員限定です/);
+  assert.match(screen, /Theme Ranking is available to PRO members/);
+  assert.doesNotMatch(screen, /teaser|themesOf\("tech"\)\.map/);
+  assert.match(screen, /ownerAccount \? "pro"/);
 });
 
 test("the Twelve Data answer is parsed per symbol, newest first, skipping bad symbols", async () => {

@@ -22,14 +22,14 @@ This is an English translation of the Japanese Terms of Service. If the English 
 
 ## Article 4 (Accounts)
 
-1. You must register accurate information and manage your sign-in details on your own responsibility.
+1. You must register accurate information and are responsible for managing your sign-in details.
 2. Accounts may not be lent, borrowed or transferred.
 3. The Operator is not liable for damage caused by unauthorized use of an account, except where the Operator acted intentionally or negligently.
 4. Minors must obtain the consent of a parent or other legal representative before applying for the PRO plan or buying the Product.
 
 ## Article 5 (PRO Plan Fees and Payment)
 
-1. PRO plan fees are paid by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account. Monthly plans are charged automatically every month, and yearly plans every year.
+1. PRO plan fees are paid by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account. Monthly plans are billed automatically each month, and yearly plans each year.
 2. The billing date is based on the date you applied.
 3. If a payment fails, the Operator may suspend PRO features.
 4. When you pay by credit card, ROBOT PAYMENT Inc. manages your card details. When you pay with PayPal, PayPal manages them. The Operator never receives your card number.
@@ -84,7 +84,7 @@ Rights in the text, design and programs of the Service and the Product belong to
 
 ## Article 14 (Changes to and Suspension of the Service)
 
-The Operator may change, temporarily suspend or end all or part of the Service or the Product for maintenance, changes of data provider and similar reasons. The Operator will announce an ending in advance. The end date will match the end of the last period paid for, and no further charges will be made. Features of the Product without a set period of use can be used until the Operator stops providing the Product. If the Operator stops providing the Product, it will give notice at least three months before the end date.
+The Operator may change, temporarily suspend or end all or part of the Service or the Product for maintenance, changes of data provider and similar reasons. The Operator will announce any discontinuation in advance. The end date will match the end of the last period paid for, and no further charges will be made. Features of the Product without a set period of use can be used until the Operator stops providing the Product. If the Operator stops providing the Product, it will give notice at least three months before the end date.
 
 ## Article 15 (Disclaimer)
 
@@ -102,8 +102,8 @@ The Japanese version of these Terms is the original, and if the English version 
 
 ## Article 18 (What the Product Is)
 
-1. The Product is a tool that helps you set your own investing rules and return to them when markets are rough or keep rising. It includes the diagnosis, the market gauge, alerts, the Shock Gauge, the rule charm, a moment to breathe tonight, the tax estimate and My Book.
-2. "Your investing rules" shown as the result of the diagnosis are a guide based on your answers and a calculation method the Operator set in advance, and you can change them freely. They do not recommend buying or selling any particular security or the timing of trades.
+1. The Product is a tool that helps you set your own investing rules and return to them when markets are rough or keep rising. It includes the Rules Quiz, the market gauge, alerts, the Shock Gauge, the Rules Wallpaper, a moment to breathe tonight, the tax estimate and Your Rulebook.
+2. "Your investing rules" shown as the result of the Rules Quiz are a guide based on your answers and a calculation method the Operator set in advance, and you can change them freely. They do not recommend buying or selling any particular security or the timing of trades.
 3. The tax estimate is provided in the Japanese version only. It shows general calculation examples and is not tax advice. Check actual filing and payment with a tax accountant or tax office.
 4. FREE members of Tech Phase can also buy the Product. Buying the Product is separate from joining the PRO plan.
 
@@ -111,7 +111,7 @@ The Japanese version of these Terms is the original, and if the English version 
 
 1. The Product costs JPY 9,800 (tax included) from March 1, 2027. Until the end of February 2027, it is sold at the launch price of JPY 7,980 (tax included).
 2. A purchase is completed when payment is completed.
-3. You can pay by credit card or PayPal. Cards accepted are Visa, Mastercard, JCB, American Express and Diners Club, charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.
+3. You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.
 4. You can start using the Product within 2 days after payment is completed.
 5. The English version is sold in U.S. dollars, at the prices shown on the English pages.
 
