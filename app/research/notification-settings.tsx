@@ -18,8 +18,9 @@ type State = "checking" | "off" | "on" | "unknown" | "blocked" | "unsupported" |
 /** scope "resolute" (owner, Nov 17): the same part on RESOLUTE's ③ and ④ screens, worded 「この端末で受け取る」 for the RESOLUTE notices. */
 /** `onState` hears this device's settled state; `enableRef` gets a function that turns this device on, for a button elsewhere on the
  * page (RESOLUTE ③'s 「スマホ通知がオフです［オンにする］」 banner, owner Nov 25). Call it inside the tap, so the permission prompt can show. */
-export default function NotificationSettings({ lang, initiallyOpen = false, page = false, scope = "research", onState, enableRef }: { lang: Language; initiallyOpen?: boolean; page?: boolean; scope?: "research" | "resolute";
-  onState?: (state: State) => void; enableRef?: { current: (() => void) | null } }) {
+export default function NotificationSettings({ lang, initiallyOpen = false, page = false, scope = "research", onState, enableRef, initialAccess }: { lang: Language; initiallyOpen?: boolean; page?: boolean; scope?: "research" | "resolute";
+  onState?: (state: State) => void; enableRef?: { current: (() => void) | null };
+  /** The page's server-side answer (notifications/page.tsx), so a FREE member with RESOLUTE never sees the PRO rows while this checks. */ initialAccess?: { pro: boolean; resolute: boolean } }) {
   const resoluteScope = scope === "resolute";
   const ownerMode = useOwnerMode();
   const ownerAccount = useOwnerAccount();
@@ -36,7 +37,7 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   const [testSent, setTestSent] = useState(false);
   const [received, setReceived] = useState(false);
   // What this member may receive, as the server decided: PRO (the Tech Phase notices) and/or RESOLUTE (its ③④ notices).
-  const [access, setAccess] = useState<{ pro: boolean; resolute: boolean; priceAlerts?: boolean }>({ pro: true, resolute: false });
+  const [access, setAccess] = useState<{ pro: boolean; resolute: boolean; priceAlerts?: boolean }>(initialAccess ?? { pro: true, resolute: false });
   const [retryAt, setRetryAt] = useState(0);
   const inspection = useRef(0);
   const operation = useRef(false);

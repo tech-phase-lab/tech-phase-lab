@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, DeleteAccountSheet, NameSheet, UpgradeSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, UpgradeSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -37,6 +37,7 @@ const I = {
   pencil: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#c9d3df" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z" /><path d="M14 7l3 3" /></svg>,
   seal: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2a1f05" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" /><path d="M12 7.6l3.6 4-3.6 5-3.6-5z" /></svg>,
 };
+const lockMark = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5d6c80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 const chev = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5d6c80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>;
 
 
@@ -95,7 +96,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const [tick, setTick] = useState(0);
   const [renewal, setRenewal] = useState<AutoRenewal>(null);
   const [renewalBusy, setRenewalBusy] = useState(false);
-  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume">("");
+  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume" | "contact">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
   // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts). The server
   // decides it before sending the page (render.tsx), so the card never shows the PayPal-only button first (owner pack pro-page-flash-1204).
@@ -231,8 +232,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     return () => clearTimeout(run);
   });
 
-  const row = (icon: ReactNode, label: ReactNode, opts: { href?: string; onClick?: () => void; value?: ReactNode; sub?: string; pro?: boolean; chevron?: boolean; className?: string; disabled?: boolean } = {}) => {
-    const body = <><span className={styles.ri}>{icon}</span><span className={`${styles.rt} ${opts.className ?? ""}`}>{label}{opts.sub && <small>{opts.sub}</small>}</span>{opts.pro && <span className={styles.proTag}>PRO</span>}{opts.value}{opts.chevron !== false && chev}</>;
+  const row = (icon: ReactNode, label: ReactNode, opts: { href?: string; onClick?: () => void; value?: ReactNode; sub?: string; pro?: boolean; chevron?: boolean; className?: string; iconClassName?: string; disabled?: boolean } = {}) => {
+    const body = <><span className={`${styles.ri} ${opts.iconClassName ?? ""}`}>{icon}</span><span className={`${styles.rt} ${opts.className ?? ""}`}>{label}{opts.sub && <small>{opts.sub}</small>}</span>{opts.pro && <span className={styles.proTag}>PRO</span>}{opts.value}{opts.chevron !== false && chev}</>;
     return opts.href ? <Link className={styles.row} href={opts.href} prefetch={false}>{body}</Link>
       : opts.onClick ? <button type="button" className={styles.row} disabled={opts.disabled} onClick={opts.onClick}>{body}</button>
       : <div className={styles.row} style={{ cursor: "default" }}>{body}</div>;
@@ -309,8 +310,16 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
 
   // ---- security / support
   const twoValue = <span className={`${styles.rv} ${twoFactor ? styles.rvOn : ""}`}>{twoFactor === null ? t("確認できません", "Unavailable") : twoFactor ? t("オン", "On") : t("オフ", "Off")}</span>;
+  // スマホ通知 (owner pack account-bottom-1203): FREE without RESOLUTE sees a dim, locked row that does nothing; FREE with RESOLUTE opens
+  // the RESOLUTE notices with no PRO tag; PRO and the owner keep the PRO row. The owner previewing FREE sees the locked row.
+  const freeView = effective === "free" && (!owner || preview);
+  const notifyLabel = t("スマホ通知の設定", "Mobile notifications");
+  const notifyRow = freeView && (preview || resolute.state === "none")
+    ? <div className={`${styles.row} ${styles.rowLocked}`} aria-disabled="true" data-notify-locked=""><span className={styles.ri}>{I.bell}</span><span className={styles.rt}>{notifyLabel}</span><span className={`${styles.proTag} ${styles.proTagDim}`}>PRO</span><span className={styles.lockMark}>{lockMark}</span></div>
+    : freeView && resolute.state === "bought" ? row(I.bell, notifyLabel, { href: "/research/notifications", sub: t("RESOLUTEの暴落アラート", "RESOLUTE crash alerts") })
+    : row(I.bell, notifyLabel, { href: "/research/notifications", pro: true });
   const security = <div className={styles.cd} style={{ marginTop: 0 }}>
-    {row(I.bell, t("スマホ通知の設定", "Mobile notifications"), { href: "/research/notifications", pro: true })}
+    {notifyRow}
     {passwordRow && row(I.key, t("パスワードを変更", "Change password"), { href: "/research/account/security" })}
     {/* The owner's two-step verification is required for admin access: when it is on it is only shown (never offered to turn off);
         when it is off or cannot be read, the row opens the security page so it can be set up. */}
@@ -393,13 +402,12 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
       <div className={styles.sl}>{t("サポート", "Support")}</div>
       <div className={styles.cd} style={{ marginTop: 0 }}>
         {row(I.doc, t("よくある質問・使い方", "FAQ & help"), { href: "/research/faq#add-to-home" })}
-        {row(I.mail, t("お問い合わせ", "Contact"), { href: "/research/faq" })}
+        {row(I.mail, t("お問い合わせ", "Contact"), { onClick: () => setSheet("contact"), sub: SUPPORT_EMAIL })}
         {row(I.doc, t("利用規約", "Terms"), { href: "/terms" })}
         {row(I.lock, t("プライバシーポリシー", "Privacy policy"), { href: "/privacy" })}
+        {/* Self-service deletion (owner, Nov 30; moved into this card by owner pack account-bottom-1203): the sheet asks the server what will happen, then confirms. */}
+        {row(I.trash, t("アカウントを削除", "Delete account"), { onClick: () => setSheet("delete"), className: styles.danger, iconClassName: styles.riDanger })}
       </div>
-      {/* Self-service deletion (owner, Nov 30): the sheet asks the server what will happen, then confirms. */}
-      <div className={styles.delBlock}><h2>{t("アカウントの削除", "Delete account")}</h2><p>{t("アカウントと会員データを削除します。元に戻せません。", "Delete your account and member data. This cannot be undone.")}</p>
-        <button type="button" className={styles.delOpen} onClick={() => setSheet("delete")}>{t("アカウントを削除する", "Delete account")}</button></div>
     </>}
     <div className={styles.foot}>Tech Phase Research</div>
     </>}
@@ -407,6 +415,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
 
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
+    {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
     {sheet === "resume" && stopped && c && <UpgradeSheet ja={ja} mode={mode} refresh={refresh} onClose={closePlain} currency={c.currency ?? "JPY"} period={c.period ?? "month"} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       forgetMemberHint();

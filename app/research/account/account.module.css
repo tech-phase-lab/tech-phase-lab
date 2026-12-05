@@ -149,9 +149,6 @@
 .page .skel{height:150px;border-radius:20px;background:linear-gradient(90deg,#10161f 25%,#18212d 50%,#10161f 75%) 0 0/200% 100%;animation:sh 1.4s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.page .skel{animation:none}
 }
-.page .delBlock{margin-top:12px;padding:16px 18px;border-radius:18px;border:1px solid #1e2a3a;background:#0e1520}
-.page .delBlock h2{margin:0;font-size:15px;font-weight:700;color:#e8edf3}
-.page .delBlock p{margin:8px 0 0;font-size:13px;line-height:1.8;color:#7d8ca0}
 .page .stopBtn{background:transparent;border:1px solid #7a2f3c;color:#f08a96}
 .page .nudge{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px;border-radius:16px;border:1px solid rgba(155,222,198,.35);background:linear-gradient(160deg,#0f1f22,#0d1419 70%)}
 .page .nudgeText{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.6;color:#a9c4c0}
@@ -166,7 +163,6 @@
 .page .delCheck{display:flex;gap:10px;align-items:flex-start;margin:6px 0 16px;font-size:13.5px;line-height:1.7;color:#e8edf3;cursor:pointer}
 .page .delCheck input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:#e5838c}
 .page .delGo{background:#a8323e;color:#fff}
-.page .delOpen{margin-top:12px;padding:10px 16px;border-radius:12px;border:1px solid #5a2a30;background:none;font:inherit;font-size:13.5px;font-weight:700;color:#e5838c;cursor:pointer}
 /* 見本1-1 / 1-4 (owner pack, Dec 2): the PRO card's two boxes of the same height, its "12/31まで" tag and the small cancel link under it. */
 .page .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .page .pair>div{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;padding:10px 14px;border-radius:14px;border:1px solid #2c2a22;background:rgba(10,13,18,.55)}
@@ -209,3 +205,13 @@
 /* The PRO page (owner pack pro-page-flash-1204): the h1 for screen readers only, and the PRO card above the FREE card. */
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .page .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:36px}
+/* Owner pack account-bottom-1203: the locked スマホ通知 row (FREE without RESOLUTE), the red delete row, and the contact sheet (no gold). */
+.page .rowLocked{cursor:default}
+.page .rowLocked .ri,.page .rowLocked .rt,.page .rowLocked .lockMark{opacity:.45}
+.page .proTagDim{background:#2c2618;color:#6f6038}
+.page .lockMark{display:flex;align-items:center}
+.page .riDanger{border-color:#5a2a30;background:#160f13}
+.page .contactSheet .handle{background:#243449}
+.page .contactSheet .btn:focus-visible,.page .contactSheet .sCancel:focus-visible{outline:2px solid #5fcca2;outline-offset:2px}
+.page .contactAddr{margin:0 0 20px;font-size:20px;font-weight:600;color:#e8edf3;word-break:break-all;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.page .nbtO{background:transparent;border:1px solid #2a3647;color:#e8edf3}

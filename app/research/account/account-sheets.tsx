@@ -10,7 +10,7 @@ import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-chec
 
 export type Mode = "live" | "sandbox";
 
-function Sheet({ title, onClose, children, plain = false, dismissible = true }: { title: string; onClose: () => void; children: ReactNode; plain?: boolean; dismissible?: boolean }) {
+function Sheet({ title, onClose, children, plain = false, dismissible = true, className = "" }: { title: string; onClose: () => void; children: ReactNode; plain?: boolean; dismissible?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -20,7 +20,7 @@ function Sheet({ title, onClose, children, plain = false, dismissible = true }: 
     return () => { document.removeEventListener("keydown", key); previous?.focus?.(); };
   }, [onClose, dismissible]);
   return <div className={styles.scrim} onClick={() => dismissible && onClose()}>
-    <div ref={ref} tabIndex={-1} className={`${styles.sheet} ${plain ? styles.sheetPlain : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}>
+    <div ref={ref} tabIndex={-1} className={`${styles.sheet} ${plain ? styles.sheetPlain : ""} ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}>
       <div className={styles.handle} />
       <h2 className={styles.sTitle}>{title}</h2>
       {children}
@@ -195,5 +195,51 @@ export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDele
       <button type="button" className={`${styles.btn} ${styles.delGo}`} disabled={busy} onClick={() => void run()}>{busy ? t("削除しています…", "Deleting…") : t("アカウントを削除する", "Delete my account")}</button>
     </>}
     <button type="button" className={styles.sCancel} disabled={busy} onClick={onClose}>{t("やめる", "Keep my account")}</button>
+  </Sheet>;
+}
+
+// ---- お問い合わせ (owner pack account-bottom-1203): no mail-app link (on iPhone it opens the unused Mail app). Copy the address, or open Gmail.
+export const SUPPORT_EMAIL = "support@techphase.app";
+export const GMAIL_WEB = `https://mail.google.com/mail/?view=cm&fs=1&to=${SUPPORT_EMAIL}`;
+export const GMAIL_APP = `googlegmail://co?to=${SUPPORT_EMAIL}`;
+export const isIos = (ua: string, touchPoints = 0) => /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+
+/** iPhone: the Gmail app; when it did not open within about a second (the page never went to the background), Gmail on the web.
+ * Android and computers: Gmail on the web (Android hands that link to the Gmail app). */
+export function openGmail() {
+  if (!isIos(navigator.userAgent, navigator.maxTouchPoints)) { window.open(GMAIL_WEB, "_blank", "noopener"); return; }
+  let left = false;
+  const away = () => { left = true; };
+  const hidden = () => { if (document.visibilityState === "hidden") left = true; };
+  document.addEventListener("visibilitychange", hidden);
+  window.addEventListener("pagehide", away);
+  window.addEventListener("blur", away);
+  setTimeout(() => {
+    document.removeEventListener("visibilitychange", hidden);
+    window.removeEventListener("pagehide", away);
+    window.removeEventListener("blur", away);
+    if (!left && document.visibilityState === "visible") window.location.assign(GMAIL_WEB);
+  }, 1000);
+  window.location.assign(GMAIL_APP);
+}
+
+async function copyText(text: string) {
+  try { await navigator.clipboard.writeText(text); return; } catch { /* older browsers: the selection below */ }
+  const area = document.createElement("textarea");
+  area.value = text; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+  document.body.appendChild(area); area.select();
+  try { if (!document.execCommand("copy")) throw Error("copy"); } finally { area.remove(); }
+}
+
+export function ContactSheet({ ja, onClose }: { ja: boolean; onClose: () => void }) {
+  const t = (a: string, b: string) => ja ? a : b;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { if (!copied) return; const id = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(id); }, [copied]);
+  async function copy() { try { await copyText(SUPPORT_EMAIL); setCopied(true); } catch { /* the address stays selectable */ } }
+  return <Sheet title={t("お問い合わせ", "Contact")} onClose={onClose} plain className={styles.contactSheet}>
+    <p className={styles.contactAddr} data-contact-address="">{SUPPORT_EMAIL}</p>
+    <button type="button" className={`${styles.btn} ${styles.mbt}`} aria-live="polite" onClick={() => void copy()}>{copied ? t("コピーしました", "Copied") : t("アドレスをコピー", "Copy address")}</button>
+    <button type="button" className={`${styles.btn} ${styles.nbtO}`} style={{ marginTop: 10 }} onClick={openGmail}>{t("Gmailで開く", "Open in Gmail")}</button>
+    <button type="button" className={styles.sCancel} style={{ marginTop: 10 }} onClick={onClose}>{t("閉じる", "Close")}</button>
   </Sheet>;
 }
