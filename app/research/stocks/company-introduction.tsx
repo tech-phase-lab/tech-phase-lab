@@ -43,7 +43,7 @@ export function CompanyIntroductionPanel({ introduction, network, lang, note = t
       </div>)}
     </dl>
     {/* One 「出典」 for the whole profile: the relationship map's sources and the profile's own, with its 確認日 (owner, Nov 25). */}
-    <MergedSources lang={lang} reviewedOn={introduction.reviewedOn} note={note}
+    <MergedSources lang={lang} reviewedOn={introduction.reviewedOn} note={note} gatedRoot={network?.chained ? network.root : undefined}
       extra={introduction.sources.map(source => ({ url: source.url, label: source.label, notes: [], rows: [] }))}>
       {network ? <CompanyNetworkMap key={network.root} graph={network} lang={lang} /> : !introduction[lang].relationships ? <LiteMaps introduction={introduction} lang={lang} /> : mapHeadings.some(([topic]) => introduction[lang][topic]) && <div className={styles.maps}>
         {/* Only the cards shown are numbered, so an absent 「競合は？」 never leaves a gap (owner, Nov 29: 01–04 then 06). */}

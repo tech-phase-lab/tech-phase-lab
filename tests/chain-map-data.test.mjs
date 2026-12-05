@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as chain from '../lib/research/chain-map-data.ts';
 import { companyNetworkFor } from '../lib/research/chain-network.server.ts';
+import * as sourceLabel from '../lib/research/source-label.ts';
 
 const data = chain.chainDataFor('NVDA');
 const ALL = readdirSync(new URL('../data/chain/', import.meta.url)).filter(name => name.endsWith('.json')).map(name => name.slice(0, -5)).sort();
@@ -127,7 +128,8 @@ function compile(file, extra) {
   new Function('require', 'module', 'exports', compiled)(name => name.endsWith('.css') ? { default: {} } : extra[name] ?? require(name), mod, mod.exports);
   return mod.exports;
 }
-const sourceList = compile('source-list', {});
+const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
+const sourceList = compile('source-list', SOURCE_LIST_DEPS);
 const { StockChainMap, chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList });
 const { renderToStaticMarkup } = require('react-dom/server');
 const { createElement } = require('react');
