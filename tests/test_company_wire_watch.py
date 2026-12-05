@@ -98,6 +98,9 @@ class TranslationWatchTests(unittest.TestCase):
         # Owner, Nov 15 (まとめて訳す・待たない): no waiting for headlines to pile up; one call per 30; no call when nothing waits.
         calls = []
         def counting(payload, key):
+            # Dec 5: the round's same-event check (its own small call) is not a translation call.
+            if payload['text']['format']['name'] == 'company_wire_same_event':
+                return {'status': 'completed', 'output_text': json.dumps({'items': []})}
             calls.append(len(json.loads(payload['input'])))
             return answer(payload, key)
         self.arrive(self.start, 2)

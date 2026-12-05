@@ -22,3 +22,29 @@ test("rows without a pre/after trade keep a grey — while a session is under wa
   assert.match(list, /const slot = !row\.extended && sessionMark \? sessionMark : ""/);
   assert.match(list, /data-ext-none><span className=\{styles\.extNone\}>—<\/span>/);
 });
+
+test("a fund beyond ±100% is reported for the operator alert: adjusted, unknown or still over (owner, Dec 3)", async () => {
+  const { leveragedAnomalies } = await import("../lib/research/leveraged-etfs.ts");
+  const now = Date.parse("2026-12-03T15:30:00Z"); // regular session in New York
+  const q = (price, percentChange, volume = 5_000_000) => ({ price, percentChange, volume, session: "2026-12-03", lastTradeAt: "2026-12-03T15:29:00Z" });
+  const adv = { AAOX: 3_000_000, IREX: 3_000_000, APLX: 3_000_000, NVDL: 3_000_000, MUU: 3_000_000 };
+  const quotes = {
+    AAOX: q(24.59, 1161.03), AAOI: q(30, 2.5),      // 1:12 consolidation: adjusted
+    IREX: q(12, 640), IREN: q(40, 1),                // no whole ratio: unknown
+    APLX: q(10, 1100), APLD: q(20, 100),             // stock doubled and a 1:4 consolidation: still 200% after the check
+    NVDL: q(80, 3.1), NVDA: q(190, 1.5),             // normal: not reported
+    MUU: q(50, 150, 10),                             // no stock quote, but the fund row is shown: unknown
+  };
+  const found = Object.fromEntries(leveragedAnomalies(quotes, now, adv).map(a => [a.etf, a]));
+  assert.deepEqual(Object.keys(found).sort(), ["AAOX", "APLX", "IREX", "MUU"]);
+  assert.equal(found.AAOX.kind, "adjusted"); assert.equal(found.AAOX.raw, 1161.03); assert.ok(Math.abs(found.AAOX.adjusted - 5.1) < 1.5);
+  assert.deepEqual([found.IREX.kind, found.IREX.adjusted, found.IREX.underlying], ["unknown", null, "IREN"]);
+  assert.deepEqual([found.APLX.kind, found.APLX.adjusted], ["over-100", 200]);
+  // A thin fund is not on the screen, so it is not reported.
+  assert.deepEqual(leveragedAnomalies(quotes, now, { ...adv, AAOX: 10 }).map(a => a.etf).includes("AAOX"), false);
+});
+test("the minute job hands the funds to the monitor in its answer", () => {
+  const route = readFileSync(new URL("../app/api/research/compare/warm/route.ts", import.meta.url), "utf8");
+  assert.match(route, /const leveragedAlerts = await leveragedAnomalyReport\(\)\.catch\(\(\) => \[\]\)/);
+  assert.match(route, /leveraged: lev, leveragedAlerts,/);
+});

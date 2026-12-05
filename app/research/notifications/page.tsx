@@ -1,22 +1,23 @@
-"use client";
-import ResearchToolShell from "../research-tool-shell";
-import NotificationSettings from "../notification-settings";
-import { useResearchLanguage } from "../use-research-language";
-import ProTag from "../pro-experience/pro-tag";
-import styles from "../notification-page.module.css";
-export default function NotificationsPage() {
-  const [lang, setLang] = useResearchLanguage();
-  const ja = lang === "ja";
-  return <ResearchToolShell lang={lang} setLang={setLang} title={ja ? "スマホ通知" : "Mobile notifications"} description="" showHeading={false}>
-    <div className={styles.page} style={{ paddingBottom: 0 }}>
-      <div className={styles.eyebrow}><span>NOTIFICATIONS</span></div>
-      {/* Owner, Nov 17: the PRO tag sits beside the big title, as on every other PRO page, so it reads 「スマホ通知 PRO」. */}
-      <div className={styles.titleRow}><h1 className={styles.title}>{ja ? "スマホ通知" : "Mobile notifications"}</h1><ProTag /></div>
-      <div className={styles.subRow}>
-        <p className={styles.sub}>{ja ? "大事な動きを、スマホにお知らせします。" : "Get important updates on your phone."}</p>
-        <button type="button" className={styles.jump} onClick={() => document.getElementById("details")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{ja ? "詳しい設定 ↓" : "Details ↓"}</button>
-      </div>
-    </div>
-    <NotificationSettings lang={lang} page />
-  </ResearchToolShell>;
+import { redirect } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
+import { getMembership } from "@/lib/membership/server";
+import { getResoluteEntitlementsForSession } from "@/lib/resolute/server";
+import { proPageAllowed } from "@/lib/membership/pro-access";
+import { notificationPageAccess, resoluteNotificationUntil } from "@/lib/research/push-resolute-access";
+import NotificationsView from "./notifications-view";
+export const dynamic = "force-dynamic";
+
+/** Owner pack account-bottom-1203: the member's access is decided here, before anything is drawn, so a FREE member never sees the
+ * PRO page even for a moment. FREE without RESOLUTE goes back to the account page; FREE with RESOLUTE sees the RESOLUTE row only.
+ * PRO members and either owner account (proPageAllowed) see the full page. */
+export default async function NotificationsPage() {
+  const member = await getMembership().catch(() => ({ status: "unavailable", plan: "free" }) as const);
+  const until = member.status === "signed-in" && !proPageAllowed(member) ? await resoluteNotificationUntil(member.userId, async () => {
+    const token = await (await auth()).getToken();
+    if (!token) throw new Error("Authentication unavailable");
+    return getResoluteEntitlementsForSession(token);
+  }) : undefined;
+  const access = notificationPageAccess(member, until);
+  if (access === "account") redirect("/research/account");
+  return <NotificationsView access={access ?? undefined} />;
 }

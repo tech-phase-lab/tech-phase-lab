@@ -133,7 +133,8 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
       // Card allowed (owner pack checkout-1203): the same card, 「申し込む」, then お支払い方法 (カード / PayPal). No tick: no sheet.
       // While the purchase screen is still checking (disabled), the same shape, greyed, so it never turns into the PayPal-only button.
       ? <>{cardShape(false)}
-        {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)} />}</>
+        {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)}
+          cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : onSubscribe
       // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording. No renewal line above the
       // tick (owner, Dec 2): renewal and cancelling are in the terms the member agrees to.

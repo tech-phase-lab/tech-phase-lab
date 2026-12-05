@@ -1,6 +1,6 @@
 import { validSyncToken } from "@/lib/membership/sync-auth";
 import { warmMinute } from "@/lib/research/comparison-warm";
-import { refreshBoardSnapshot, refreshLeveragedSnapshot, refreshMonitoredFacts } from "@/lib/research/market-data";
+import { leveragedAnomalyReport, refreshBoardSnapshot, refreshLeveragedSnapshot, refreshMonitoredFacts } from "@/lib/research/market-data";
 import { refreshFocusSnapshot } from "@/lib/research/search-focus-server";
 import { refreshThemeGroups } from "@/lib/research/theme-prices";
 import { refreshShareBoardSnapshot } from "@/lib/research/share-board-server";
@@ -15,7 +15,8 @@ const THEME_CREDITS_PER_MINUTE = 80;
  * (lib/research/market-data.ts refreshLeveragedSnapshot, refreshBoardSnapshot), and the 銘柄検索「今日の注目」 snapshot
  * (lib/research/search-focus-server.ts refreshFocusSnapshot: daily bars once per settled session, at most 24 a minute; during the regular
  * session live quotes, at most 20 a minute).
- * The answer carries tickers and credit counts only, never data or keys. */
+ * The answer carries tickers and credit counts only, never data or keys, plus `leveragedAlerts`: the レバETF funds whose day change is beyond
+ * ±100% (fund, stock, the provider's change and the adjusted one), for the monitor's operator alert (owner, Dec 3). */
 export async function GET(request: Request) {
   const auth = request.headers.get("authorization");
   if (!validSyncToken(auth, process.env.COMPARISON_WARM_SECRET) && !validSyncToken(auth, process.env.CRON_SECRET)) return Response.json({ ok: false }, { status: 401, headers });
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
   // than 48), then the comparison with what is left of the minute. A failure here never stops the comparison.
   const lev = await refreshLeveragedSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
   console.info(`leveraged snapshot spent=${lev.spent} read=${lev.read} failed=${lev.failed}`);
+  const leveragedAlerts = await leveragedAnomalyReport().catch(() => []);
+  if (leveragedAlerts.length) console.warn(`leveraged change beyond 100% ${leveragedAlerts.map(a => `${a.etf}:${a.kind}:${a.raw}:${a.adjusted ?? "-"}`).join(",")}`);
   // Owner, Nov 25: every マーケット tab at once. ~12 credits a minute while U.S. stocks trade (~8 otherwise), never more than 25, on the warm
   // tier (it yields to the member reserve); a copy members already read this minute costs nothing.
   const board = await refreshBoardSnapshot().catch(() => ({ spent: 0, read: 0, failed: -1 }));
@@ -50,7 +53,7 @@ export async function GET(request: Request) {
   try {
     const report = await warmMinute(Date.now(), lev.spent + board.spent + focus.spent + facts.spent + themes.spent + share.spent);
     console.info(`comparison warm ${report.minute} spent=${report.spent} filings=${report.filings ?? 0} tickers=${report.tickers.join(",")} skipped=${report.skipped.join(",") || "-"}`);
-    return Response.json({ ok: true, ...report, leveraged: lev, board, share, focus, facts, themes: { spent: themes.spent, refreshed: themes.refreshed.length, failed: themes.failed.length } }, { headers });
+    return Response.json({ ok: true, ...report, leveraged: lev, leveragedAlerts, board, share, focus, facts, themes: { spent: themes.spent, refreshed: themes.refreshed.length, failed: themes.failed.length } }, { headers });
   } catch (error) {
     console.warn(`comparison warm failed: ${error instanceof Error ? error.message : "error"}`);
     return Response.json({ ok: false }, { status: 503, headers });

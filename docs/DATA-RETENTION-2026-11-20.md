@@ -26,6 +26,7 @@
 | `review_holds` / `adverse_transactions` | 返金・異議の記録 | 不正・返金対応 | 無期限 | 何もしない |
 | `recovery_queue` | 契約ID、確認状態 | PayPal との突き合わせ | 無期限 | 何もしない |
 | `security_windows` / `security_alerts` | `actor_ref`(ハッシュ)、回数 | 濫用対策(10分窓) | **無期限(削除処理なし)** | 何もしない |
+| `signup_mails` (015, 2026-12-05) | 宛先・送信元のハッシュ | PRO申し込みの確認メール | 契約と同じ | 契約を消すときに一緒に消える |
 
 メールアドレスや氏名、カード情報はこのDBにない(PayPal 側)。日次・週次の暗号化バックアップ(`services/tech-phase-live-backup`)は7日分+4週分。
 
@@ -41,6 +42,7 @@
 | `renewal_plans` | **PayPal の保管トークン(`token_id`)・顧客ID**、同意日時 | 通知機能の自動更新 | 無期限 | 何もしない |
 | `renewal_charges` / `renewal_notices` | Clerk ID、更新の試行・お知らせ | 自動更新 | 無期限 | 何もしない |
 | `guest_receipts` | 宛先・送信元のハッシュ | ゲスト購入の領収書 | 無期限 | (ゲストは対象外) |
+| `member_receipts` (034, 2026-12-05) | 宛先・送信元のハッシュ | ログイン購入の確認メール | 注文と同じ | 注文を消すときに一緒に消える |
 
 メールアドレスはDBに置かず、送信時に Clerk から取得(Resend で送信)。
 

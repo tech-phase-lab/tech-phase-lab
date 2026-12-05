@@ -134,7 +134,8 @@ test("the notifications page shows the RESOLUTE row to buyers only, and only tha
   assert.match(view, /"RESOLUTE \(crash alerts\)"/);
   assert.match(view, /prefs\.resolute \?\? true/, "starts on");
   assert.match(view, /\{pro && <><div className=\{on \? "" : styles\.rowsOff\}>\s*<p className=\{styles\.section\}>\{t\("銘柄", "STOCKS"\)\}/);
-  assert.match(view, /\{pro && <ul className=\{`\$\{styles\.moreList\}/);
+  // Without PRO the whole 詳しい設定 card is left out, heading included (owner pack account-bottom-1203).
+  assert.match(view, /\{pro \? <section id="details"[^]*?<ul className=\{`\$\{styles\.moreList\}[^]*?<\/section> : testBlock\}/);
   const settings = read("../app/research/notification-settings.tsx");
   assert.match(settings, /setAccess\(\{ pro: config\.pro !== false, resolute: config\.resolute === true, priceAlerts: config\.priceAlerts === true \}\)/);
   assert.match(settings, /resoluteScope \? t\("この端末で受け取る", "Get them on this device"\)/);

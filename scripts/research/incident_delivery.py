@@ -274,6 +274,9 @@ def push_message(claim):
     figures = figures_message(claim, code)
     if figures:
         return figures
+    leveraged = leveraged_message(claim, opened_code)
+    if leveraged:
+        return leveraged
     news = news_message(claim, code)
     if news:
         return news
@@ -300,6 +303,29 @@ def push_message(claim):
         title = "%sで異常: %s" % (where, code_meaning(code))
         body = "コード %s。%s。" % (code or "不明", code_meaning(code))
     return {"title": "🚨 " + title, "body": body, "tag": tag, "url": "/research"}
+
+
+LEVERAGED_KIND = {
+    "adjusted": "併合（株式の統合）とみて前日終値を直し、%s%%と表示しています",
+    "unknown": "整数の併合比率が合わず、騰落率を「—」で表示しています",
+    "over-100": "併合の補正をしても%s%%で、100%%を超えたまま表示されています",
+}
+
+
+def leveraged_message(claim, code):
+    """Owner, Dec 3: a レバETF fund whose provider day change is beyond ±100% (leveraged_alerts.py), one push per fund a day.
+    code: leveraged-change:<kind>:<provider change>:<adjusted or none>:<stock>."""
+    if claim.get("category") != "leveraged-etf":
+        return None
+    fund = _subject(claim) or "?"
+    parts = (code.split(":") + ["", "", "", "", ""])[:5]
+    _, kind, raw, adjusted, stock = parts
+    sign = lambda value: value if value.startswith("-") else "+" + value
+    shown = LEVERAGED_KIND.get(kind, "表示を確認してください")
+    shown = shown % sign(adjusted) if "%s" in shown else shown
+    return {"title": "🚨 レバETF %sの前日比が提供元で%s%%" % (fund, sign(raw or "?")),
+            "body": "データ提供元の前日比が±100%%を超えています（対象株%s）。%s。マーケットのレバETFを確認してください。" % (stock or "?", shown),
+            "tag": "incident-" + claim["key"], "url": "/research"}
 
 
 FIGURES_CAUSE = {
@@ -388,8 +414,10 @@ DIGEST_CODES = frozenset({
 })
 PUSH_CATEGORIES = frozenset({
     "monitor", "official-discovery", "publication", "deep-analysis", "earnings-figures", "company-wire", "stock-news",
-    "cron-check", "earnings-patrol", "translation", "web-push",
+    "cron-check", "earnings-patrol", "translation", "web-push", "leveraged-etf",
 })
+# Alerts that are a look-now notice with nothing to restore: their resolution (the next date) is never pushed.
+SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf"})
 TRANSLATION_PUSH_LANES = frozenset({"headline", "x", "research"})
 
 
@@ -448,6 +476,8 @@ def send_owner_push(claim, devices, sender, now=None):
     anything else (warnings, old rows) is consumed without a push, so enabling this can never replay the history. Returns the number
     of devices reached; raises DeliveryFailed when a critical transition reached none."""
     if claim.get("severity") != "critical":
+        return 0
+    if claim.get("transition") == "resolved" and claim.get("category") in SILENT_RESOLUTION_CATEGORIES:
         return 0
     if claim.get("transition") == "opened" and not urgent(claim):
         return 0  # only counted (digest_counts); its resolution stays silent as well

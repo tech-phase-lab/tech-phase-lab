@@ -3,6 +3,7 @@ import { isGuest } from './guest.mjs';
 import { paypalEnvironment } from './paypal-environments.mjs';
 import { approvalUrl } from './paypal.mjs';
 import { oneTimeFormFields, parseKickback, parseOrderCode, searchPayment } from './robot-payment.mjs';
+import { primaryEmail } from './renewal.mjs';
 import { consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
 // The price was fixed when the order was created (see quote); fall back to now for rows without a creation time.
 const pricedAt = (order, now) => { const at=Date.parse(order.created_at); return Number.isFinite(at) && at <= now ? at : now; };
@@ -24,7 +25,7 @@ function logRenewalFallback(e) {
 // renewals/autoRenewal: RESOLUTE automatic renewal (renewal-store.mjs). autoRenewal() is the server flag
 // RESOLUTE_AUTO_RENEWAL_ENABLED; while it is off no order asks PayPal to save a payment method. Stopping a plan
 // that already exists stays possible whatever the flag says.
-export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null }) {
+export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null, memberReceipts = () => false }) {
   const isCard = order => order?.quote?.provider === 'robotpayment';
   const selected=paypalEnvironment(environment), sandbox=environment === 'sandbox';
   const requireSales=()=>{ if (!canCharge()) reject('PAYMENT_DISABLED',503); };
@@ -68,11 +69,20 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
     return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
   }
-  // The purchase-complete page's order box: the method actually used, and for a member's card purchase the address ROBOT
-  // PAYMENT's form was filled with (its confirmation goes there). Only once paid, so the page does not call Clerk every 2 s.
+  // The purchase-complete page's order box. memberReceipts() is the server flag RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED (the
+  // same switch as the member confirmation email, member-receipt-mail.mjs). While it is off, as before: only a member's card
+  // purchase shows the address ROBOT PAYMENT's form was filled with (its own confirmation goes there); a PayPal member gets
+  // no address. While it is on: card and PayPal members see the verified Clerk primary address our confirmation goes to.
+  // Only once paid, so the page does not call Clerk every 2 s.
   async function receipt(order) {
-    if(order.state !== 'paid' || !isCard(order) || isGuest(order.user_id)) return {};
-    try { const u=await getUser(order.user_id); const e=u?.emailAddresses?.find(x=>x.id===u.primaryEmailAddressId)?.emailAddress; return typeof e === 'string' && e.length <= 254 ? { email:e } : {}; }
+    if(order.state !== 'paid' || isGuest(order.user_id)) return {};
+    const on=memberReceipts() === true;
+    if(!on && !isCard(order)) return {};
+    try {
+      const u=await getUser(order.user_id);
+      const e=on ? primaryEmail(u) : u?.emailAddresses?.find(x=>x.id===u.primaryEmailAddressId)?.emailAddress;
+      return typeof e === 'string' && e.length <= 254 ? { email:e } : {};
+    }
     catch { return {}; }
   }
   return {
@@ -161,7 +171,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       // Back from PayPal: approved tells the checkout screen to capture by itself (no second button).
       const remote=!sandbox && current.state === 'created' ? await paypal.get(current.paypal_id) : null;
       const approved=remote?.status === 'APPROVED';
-      return { orderId:current.id,state:current.state,claimRequired:isGuest(current.user_id),quote:current.quote,expiresAt:current.expires_at,sandbox,...renewalFlag(current),
+      return { orderId:current.id,state:current.state,claimRequired:isGuest(current.user_id),quote:current.quote,expiresAt:current.expires_at,sandbox,...renewalFlag(current),...(await receipt(current)),
         ...(!sandbox ? {approvalUrl:current.state === 'created' && !approved ? approvalUrl(remote,current.paypal_id,environment) : null,
           ...(approved ? {approved:true} : {})} : {}) };
     },
