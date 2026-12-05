@@ -152,6 +152,7 @@ export const SUMMARY_INSTRUCTIONS=SUMMARY_BASE_INSTRUCTIONS+SUMMARY_CAUSE_INSTRU
 export const CANDIDATE_PUBLISHABLE_RULE='For this list (the owner\'s daily pick, ranked by importance) the publishable rule is wider and replaces the one above: '
  +'publishable is true when the text states at least one concrete fact about what happened (an announcement, a decision, guidance, results, economic data, a deal, '
  +'regulation, an index addition or removal, an executive change, or a stated price move with its stated reason), about companies, the stock market, the economy or policy, in either direction. '
+ +'A large move of bitcoin or other crypto assets, and its effect on crypto-related stocks (Coinbase, Strategy, MARA, Riot, Robinhood), counts as stock market news here. '
  +'A teaser of one or two sentences is enough: write one or two sentences from it and leave out what it does not give. '
  +'publishable is false only for opinion, ranking or promotional pieces, a futures move, a movers list, and text that does not say what happened. ';
 /** The Shock Gauge candidates' summary (owner pick): the same rules without the cause, which the candidates never carry (Nov 28: fewer

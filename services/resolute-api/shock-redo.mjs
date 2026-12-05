@@ -6,6 +6,7 @@ import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS} from '../../lib/resolute/shock-redo.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
+import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
 import {headlineDirection,storyScope} from '../../lib/resolute/risk-scope.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
@@ -37,14 +38,16 @@ export const CAUSE_INSTRUCTIONS='You decide which news actually moved the U.S. s
  +'movedIndex: true only for a mega-cap\'s own news that the wraps say moved the index. '
  +'On a day with a large index move (the large-cap index 2% or more, or the chip index 3% or more), mark as causal at least the story that best explains that move. '
  +'Stories about other countries\' markets (Asia, Europe) are never causal for the U.S. move. '
+ +'"bitcoin" (when given) is bitcoin\'s measured move that day: a story about a large crypto move (bitcoin, crypto-related stocks such as Coinbase, Strategy, MARA, Riot, Robinhood) is causal when it reports that measured bitcoin move, even when the large-cap index did not move much. '
  +'List only stories you judge (at most 12), the biggest market mover first; good and bad news alike. '
  +'reasonJa: one plain Japanese sentence (at most 60 characters) saying what the wraps say about it; reasonEn: the same in English (at most 25 words); no prediction, no advice, no number that is not in the input. No markdown.';
 const causeItem={type:'object',additionalProperties:false,required:['key','causal','adjust','movedIndex','reasonJa','reasonEn'],properties:{key:{type:'string'},causal:{type:'boolean'},adjust:{type:'integer'},movedIndex:{type:'boolean'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
 export const CAUSE_SCHEMA={type:'object',additionalProperties:false,required:['stories'],properties:{stories:{type:'array',maxItems:12,items:causeItem}}};
 const indexFacts=reading=>{const f=x=>x?{closePercent:x.changePercent,...(x.intraday?{intradayExtremePercent:x.intraday.changePercent}:{})}:null;return reading?{tpLargeCap100:f(reading.nas100),tpSemiconductor40:f(reading.sox)}:null;};
-export function causeInput({day,stories,wraps}){
+export function causeInput({day,stories,wraps,crypto=null}){
  const reading=stories.find(c=>c.market?.reading)?.market.reading??null;
- return {day,indexes:indexFacts(reading),wraps:wraps.slice(0,6).map(w=>({title:w.title,publisher:w.publisher,text:String(w.text??'').slice(0,900)})),
+ const btc=crypto?.btc&&Number.isFinite(crypto.btc.changePercent)?{bitcoin:{dayPercent:crypto.btc.changePercent,closeUsd:Math.round(crypto.btc.close)}}:{};
+ return {day,indexes:indexFacts(reading),...btc,wraps:wraps.slice(0,6).map(w=>({title:w.title,publisher:w.publisher,text:String(w.text??'').slice(0,900)})),
   stories:stories.slice(0,REDO_JUDGE_STORIES).map((c,i)=>({key:`s${i+1}`,title:c.title,publisher:c.publisher??null,text:c.body.slice(0,300),measured:readingParts(c.market,'en').map(l=>l.text),table:tableStars(c.market)}))};
 }
 export function validateCauses(output,input){
@@ -67,9 +70,9 @@ export function ruleCauses(stories,wraps){
  return stories.slice(0,REDO_JUDGE_STORIES).map((c,i)=>({key:`s${i+1}`,causal:wrapMention(c.title,texts)>=0.5,adjust:0,movedIndex:false,reason:RULE_CAUSE_REASON,score:wrapMention(c.title,texts)}))
   .filter(x=>x.causal).sort((a,b)=>b.score-a.score).map(x=>{const y={...x};delete y.score;return y;});
 }
-export async function judgeCauses({day,stories,wraps,budgetPool,now,fetcher=fetch,call=callJsonModel}){
+export async function judgeCauses({day,stories,wraps,crypto=null,budgetPool,now,fetcher=fetch,call=callJsonModel}){
  if(!stories.length)return {verdicts:[],by:'rule'};
- const input=causeInput({day,stories,wraps});
+ const input=causeInput({day,stories,wraps,crypto});
  for(let i=0;i<2;i++){
   try{const got=validateCauses(await call({input:JSON.stringify(input),instructions:CAUSE_INSTRUCTIONS,name:'resolute_shock_cause',schema:CAUSE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800}),input);if(got)return {verdicts:got,by:'ai'};}
   catch{/* retried, then the rule */}
@@ -89,6 +92,7 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'NEVER close with what comes next: no 「次は〜です」, no 「次の〜で分かります」, no 「〜が焦点です」, no 「〜に注目です」, and no other "watch what comes next" ending. '
  +'Never bland (a sentence that fits any news): no 「ルールを守りましょう」「いつも通りでいきましょう」「様子を見ましょう」「長期目線で」「一喜一憂しない」. '
  +'A measured move is what happened that day, never a level to hold or a target. Use only numbers and facts written in the input. '
+ +'SUGGEST, never limit or command absolutely (owner, Dec 6): no restrictive だけ / のみ / しか about what the reader does (not 「保有比率と現金の余力だけ確認してください」 but 「保有比率と現金の余力を確認してください」; no 「〜だけ続けます」「〜しかありません」「〜だけで十分です」). '
  +'Few 「、」, no brackets, never the same sentence ending twice in a row, and no sentence ending (語尾) used by a comment in "avoid". '
  +'Rejected (Dec 3): 「10年債利回りが5%超で、金利敏感な株に重荷が残りました。半導体40は一時-4.8%まで崩れ、終値も-2.6%です。次は雇用統計です。」 (restates numbers, no stance, 「次は〜です」). '
  +'Good: 「長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。」 '
@@ -112,7 +116,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
   let codes=issues(line);
-  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "copy-example" = copies a good example\'s phrase, "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
+  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does (suggest instead: 〜を確認してください), "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,codes}));return null;}
   return {ja:line.ja,en:line.en,by:'ai'};
  }catch(e){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));return null;}
@@ -168,6 +172,8 @@ export function mergeFeeds(feed,extra){
  * (`exclude`, the previous day's article ids) is never repeated; an older story measured on an earlier session has no numbers here
  * and fails the gate. */
 export const CARRY_HOURS=24;
+/** The reason shown with a crypto story the bitcoin move put in (owner, Dec 6). */
+export const CRYPTO_REASON={ja:'ビットコインが大きく動き、暗号資産関連株にも響いた日のニュースです',en:'Bitcoin made a large move that hit crypto-related stocks.'};
 /** The table ★ of the session's market move from which a day must have a market-wide pick (★3: the large-cap close 2% or a clear
  * chip-sector move). */
 export const BIG_DAY_STARS=3;
@@ -177,16 +183,34 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const stories=intake.stories.filter(c=>!exclude.has(c.id));
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
- // (backtest, Dec 2).
+ // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
  const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0};
- const pool=stories.filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)?'otherSession':null;if(why)skipped[why]++;return !why;});
+ const pool=stories.filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':null;if(why)skipped[why]++;return !why;});
  // ★4 / ★5 on the NASDAQ-100's own close when the moves carry it (withNdxClose), else TP大型株100's.
  const basis={ndxClose:edition?.session?moves?.[edition.session]?.ndx?.changePercent??null:null};
  // The NASDAQ-100's close as a measured line the note may use (market-wide stories only).
  const ndxLine=c=>basis.ndxClose!==null&&c.market?.index!=='company'?[`ナスダック100　終値 ${basis.ndxClose>0?'+':basis.ndxClose<0?'−':''}${Math.abs(basis.ndxClose).toFixed(1)}%`]:[];
- const {verdicts,by}=await judge({day,stories:pool,wraps,budgetPool,now,fetcher});
- const ranked=verdicts.map((v,order)=>{const c=pool[Number(v.key.slice(1))-1];return c?{c,v,order,stars:redoStars(c.market,v,c.tickers??[],basis)}:null;}).filter(Boolean)
-  .sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order);
+ // The day's bitcoin move (withCryptoMoves, Twelve Data BTC/USD) and the crypto-related stocks (owner, Dec 6).
+ const crypto=edition?.session?moves?.[edition.session]?.crypto??null:null,cryptoDay=crypto?.btc?cryptoShock(crypto.btc):{shock:false,reason:null};
+ const {verdicts,by}=await judge({day,stories:pool,wraps,crypto,budgetPool,now,fetcher});
+ const ranked=verdicts.map((v,order)=>{const c=pool[Number(v.key.slice(1))-1];return c?{c,v,order,stars:redoStars(c.market,v,c.tickers??[],basis)}:null;}).filter(Boolean);
+ // A large crypto move is treated like the other market-wide shocks: its story takes the ★ of the bitcoin move (a sector row: ★3 on a
+ // shock day; the large-cap row when higher), measured on the session's market-wide numbers. When the judgement did not list a
+ // crypto story, the best one of the pool is added with a fixed reason.
+ const sessionMarket=pool.concat(stories).map(c=>c.market).find(m=>m?.index!=='company'&&m?.reading)??null;
+ const asMarketWide=c=>c.market?.reading||!sessionMarket?c:{...c,market:{index:'nas100',session:sessionMarket.session,reading:sessionMarket.reading}};
+ const cryptoSide=x=>isCryptoStory(x.c.title,x.c.tickers??[]);
+ if(cryptoDay.shock){
+  const cs=cryptoStars(crypto.btc),dir=crypto.btc.changePercent<0?'down':'up';
+  for(const x of ranked)if(cryptoSide(x)){x.c=asMarketWide(x.c);x.stars=Math.max(x.stars??0,cs);x.crypto=true;if(x.v.causal!==true)x.v={...x.v,causal:true,reason:CRYPTO_REASON};}
+  if(!ranked.some(x=>x.crypto)){
+   const best=pool.filter(c=>isCryptoStory(c.title,c.tickers??[])&&(!headlineDirection(c.title)||headlineDirection(c.title)===dir))
+    .sort((a,b)=>Number(cryptoShockHeadline(b.title))-Number(cryptoShockHeadline(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
+   if(best){const c=asMarketWide(best),at=ranked.findIndex(x=>x.c.id===best.id);const x={c,v:{key:'crypto',causal:true,adjust:0,movedIndex:false,reason:CRYPTO_REASON},order:-1,stars:cs,crypto:true};if(at>=0)ranked[at]=x;else ranked.push(x);}
+  }
+ }
+ ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order);
+ const measuredOf=(x,cand)=>[...ndxLine(cand),...(x.crypto?cryptoLines(crypto):[])];
  const candidates=[],entries=[];let summaries=0,lines=0,titlesTranslated=0;const written=[],titleFixes={redraft:0,fallback:0};
  // The summary in Japanese, one Japanese form per name (ジェンセン・フアン). A Japanese summary whose headline came back in English gets
  // its headline translated (Dec 2 rerun: causal stories were dropped only for an English headline); withheld only when that fails.
@@ -223,11 +247,11 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   // One pick per event or topic (backtest, Dec 2: three Fed speakers, three Nvidia rebound items): the others stay listed.
   if(entries.some(e=>sameTopic(e.story,x.c))){skipped.sameTopic=(skipped.sameTopic??0)+1;continue;}
   const article=publishedArticle(cand,{stars:x.stars,source:'auto',moves,edition});
-  lines++;const rizel=await draft({article,stars:x.stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured:ndxLine(cand)});
+  lines++;const rizel=await draft({article,stars:x.stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured:measuredOf(x,cand)});
   const item={id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market,rizel};
-  const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,ndxLine(cand)),others:written,recent}});
+  const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,measuredOf(x,cand)),others:written,recent}});
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes}));continue;}
-  written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
+  written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
  }
  // The big days always have a pick (Dec 2 rerun: Nov 20, −5.6%, and Dec 1, SOX +5.1%, had none): when the session's market move is
  // BIG_DAY_STARS or more and no
@@ -261,7 +285,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';break;
   }
  }
- return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),titlesTranslated,titleFixes,recentLines:recent.length,cause:by,judged:verdicts.length,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
+ return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),titlesTranslated,titleFixes,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),cause:by,judged:verdicts.length,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
 
 // ---- NASDAQ-100's own close (the ★4 / ★5 basis, backtest Dec 2). ----
@@ -320,6 +344,44 @@ export function withNdxClose(readMoves,{apiKey,fetcher=fetch,lease=null,log=cons
    const tp=moves[s]?.nas100?.changePercent,check=saneNdx(changes[s],tp);
    if(check.value!==null)moves[s]={...(moves[s]??{}),ndx:{changePercent:check.value}};
    else if(check.reason!=='missing')log(JSON.stringify({event:'RIZEL_SHOCK_NDX_DISAGREES',session:s,ndx:changes[s],tp,reason:check.reason,level:'warning'}));
+  }
+  return moves;
+ };
+ read.stats=readMoves.stats;read.end=readMoves.end;
+ return read;
+}
+
+// ---- Bitcoin's move (owner, Dec 6: a crypto crash was missed). ----
+/** The series read for the crypto move: bitcoin and the crypto-related stocks, one Twelve Data daily batch (the existing market data
+ * path, 6 credits a run). */
+export const CRYPTO_SYMBOLS=['BTC/USD',...CRYPTO_STOCKS];
+/** Bitcoin's move on an ET date from daily bars (New York days): that day's bar against the bar before it, with the day's low and high
+ * (a level break). Null when either bar is missing. */
+export function cryptoMoveOn(rows,date){
+ const bars=(rows??[]).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r?.date)&&Number(r.close)>0).sort((a,b)=>a.date.localeCompare(b.date));
+ const at=bars.findIndex(r=>r.date===date);if(at<1)return null;
+ const prev=Number(bars[at-1].close),close=Number(bars[at].close),ch=Math.round((close/prev-1)*1000)/10;
+ return {changePercent:Object.is(ch,-0)?0:ch,close,previousClose:prev,...(Number(bars[at].low)>0?{low:Number(bars[at].low)}:{}),...(Number(bars[at].high)>0?{high:Number(bars[at].high)}:{})};
+}
+/** Adds `crypto: {btc, stocks}` to each session the reader returns (fails soft: without it, no crypto ★). */
+export function withCryptoMoves(readMoves,{apiKey,fetcher=fetch,log=console.log}={}){
+ if(!readMoves)return readMoves;
+ let series=null;
+ const load=()=>series??=(async()=>{
+  if(!apiKey)return {};
+  try{const u=new URL('https://api.twelvedata.com/time_series');u.search=new URLSearchParams({symbol:CRYPTO_SYMBOLS.join(','),interval:'1day',outputsize:'10',timezone:'America/New_York',apikey:apiKey}).toString();
+   const r=await fetcher(u,{signal:AbortSignal.timeout(15000)});if(!r.ok){log(JSON.stringify({event:'RIZEL_SHOCK_CRYPTO_UNREAD',code:`http-${r.status}`,level:'warning'}));return {};}
+   const data=await r.json(),out={};
+   for(const s of CRYPTO_SYMBOLS){const v=(data?.[s]??(CRYPTO_SYMBOLS.length===1?data:null))?.values;if(Array.isArray(v))out[s]=v.map(x=>({date:String(x.datetime).slice(0,10),close:Number(x.close),low:Number(x.low),high:Number(x.high)}));}
+   return out;}
+  catch{log(JSON.stringify({event:'RIZEL_SHOCK_CRYPTO_UNREAD',code:'error',level:'warning'}));return {};}
+ })();
+ const read=async sessions=>{
+  const moves=await readMoves(sessions)??{},bars=await load();
+  for(const s of sessions){
+   const btc=cryptoMoveOn(bars['BTC/USD'],s);if(!btc)continue;
+   const stocks={};for(const t of CRYPTO_STOCKS){const m=cryptoMoveOn(bars[t],s);if(m)stocks[t]={changePercent:m.changePercent};}
+   moves[s]={...(moves[s]??{}),crypto:{btc,stocks}};
   }
   return moves;
  };
@@ -427,7 +489,7 @@ export function redoMailText({mode,day,candidates,planned,wraps=[]}){
   const c=candidates.find(x=>x.id===p.id);if(!c)return;const when=storyTime(c.publishedAt,'ja');
   const mark=p.swappedIn?`【入れ替え】1回目のあとに出た大きなニュースです${p.swappedIn.replaced?`（「${candidates.find(x=>x.id===p.swappedIn.replaced)?.ja.title??'1回目の候補'}」と入れ替え）`:''}`:p.owner?'【オーナーの修正を反映】':'';
   lines.push(`${i+1}. ${c.ja.title}`,...(mark?[mark]:[]),...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'').replace(/\n/g,'\n  ')}`);
-  const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');if(typeof p.ndxClose==='number')lines.push(`  ナスダック100　終値 ${p.ndxClose>0?'+':p.ndxClose<0?'−':''}${Math.abs(p.ndxClose).toFixed(1)}%（★の基準、QQQで計測）`);for(const l of n)lines.push(`  ${l.text}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
+  const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');if(typeof p.ndxClose==='number')lines.push(`  ナスダック100　終値 ${p.ndxClose>0?'+':p.ndxClose<0?'−':''}${Math.abs(p.ndxClose).toFixed(1)}%（★の基準、QQQで計測）`);for(const l of n)lines.push(`  ${l.text}`);for(const l of Array.isArray(p.crypto)?p.crypto:[])lines.push(`  ${l}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
   lines.push(`出典: ${c.source.publisher?c.source.publisher+' ':''}${c.url}`,`このニュースを直す: ${OWNER_PAGE_URL}?edit=${c.id}`,'');
  });
  const rest=candidates.filter(c=>!c.withheld&&!planned.some(p=>p.id===c.id)).slice(0,8);

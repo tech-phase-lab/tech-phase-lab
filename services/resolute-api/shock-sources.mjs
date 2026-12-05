@@ -2,7 +2,7 @@ import {isWrapTitle} from '../../lib/resolute/shock-redo.ts';
 import {sameEvent} from '../../lib/resolute/risk-scope.ts';
 import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
 /** Market news first when article pages are read (the page cap is spent on what can move stocks, not on lifestyle stories). */
-const MARKET_WORDS=/\b(?:stocks?|shares|Nasdaq|S&P|Dow|Wall Street|chips?|chipmakers?|semiconductors?|AI|Fed|rates?|yields?|Treasur\w+|earnings|guidance|outlook|oil|crude|tariffs?|inflation|jobs|payrolls)\b/i;
+const MARKET_WORDS=/\b(?:stocks?|shares|Nasdaq|S&P|Dow|Wall Street|chips?|chipmakers?|semiconductors?|AI|Fed|rates?|yields?|Treasur\w+|earnings|guidance|outlook|oil|crude|tariffs?|inflation|jobs|payrolls|bitcoin|crypto\w*)\b/i;
 export const marketRelevant=t=>namedCompanies(t).length>0||MARKET_WORDS.test(t);
 
 /** Shock Gauge redesign, wider sources (owner pack shock-gauge-redo-1202 §2): the day's U.S. market wrap articles and the market
