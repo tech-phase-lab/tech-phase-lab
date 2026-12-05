@@ -88,6 +88,20 @@ export function splitAdjustedChange(change: number | null, underlying: number | 
   if (down !== null) return (actual * down - 1) * 100;
   return null;
 }
+/** Operator alert (owner, Dec 3): a fund on the list whose provider day change is beyond ±100% — the split adjustment above stepped in
+ * ("adjusted": a whole ratio fitted), found no whole ratio ("unknown": the screen shows —), or still leaves more than ±100% ("over-100").
+ * Only rows the screen shows are judged (a thin fund, or one dated for another session, is not on it). The minute job reports these to the
+ * monitor, which pushes one alert per fund a day (scripts/research/leveraged_alerts.py). */
+export type LeveragedAnomaly = { etf: string; underlying: string; raw: number; adjusted: number | null; kind: "adjusted" | "unknown" | "over-100" };
+export function leveragedAnomalies(quotes: Record<string, LeveragedQuote | undefined>, now = Date.now(), adv: Record<string, number | null | undefined> = {}): LeveragedAnomaly[] {
+  return leveragedRows(quotes, now, adv).flatMap(row => {
+    const raw = quotes[row.etf]?.percentChange;
+    if (typeof raw !== "number" || !Number.isFinite(raw) || Math.abs(raw) <= 100) return [];
+    const adjusted = row.percentChange;
+    const kind = adjusted === null ? "unknown" as const : Math.abs(adjusted) > 100 ? "over-100" as const : "adjusted" as const;
+    return [{ etf: row.etf, underlying: row.underlying, raw: Math.round(raw * 100) / 100, adjusted: adjusted === null ? null : Math.round(adjusted * 100) / 100, kind }];
+  });
+}
 export function leveragedRows(quotes: Record<string, LeveragedQuote | undefined>, now = Date.now(), adv: Record<string, number | null | undefined> = {}): LeveragedRow[] {
   const phase = marketPhase(new Date(now)), today = phase === "regular" || phase === "post" ? easternDate.format(now) : null;
   return LEVERAGED_ETFS.flatMap(item => {
