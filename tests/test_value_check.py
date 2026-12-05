@@ -112,6 +112,21 @@ class TwelveMonths(unittest.TestCase):
         self.assertEqual(len(read), 1)  # only OLD: NEW is a day old, ERR keeps its weekly read
         db.close()
 
+    def test_an_empty_statements_read_for_a_company_without_sec_figures_does_not_stop_the_run(self):
+        # Dec 5: compare_values.py stores {'income_statement': []} for companies outside Treasure Hunt in the shared table; the daily run
+        # stopped on AttributeError at every attempt from Nov 30, and the ranking stayed at the Nov 25 close.
+        db = sqlite3.connect(':memory:')
+        vc.schema(db)
+        db.execute('INSERT INTO value_check_statements(ticker,fetched_at,payload) VALUES(?,?,?)', ('ZZZZ', 0, json.dumps({'income_statement': []})))
+        self.assertNotIn('ZZZZ', vc.merged_records(db))
+        now = datetime(2026, 12, 4, 23, 0, tzinfo=timezone.utc)
+        universe = {'tech': ['AAA'], 'all': ['AAA'], 'companies': {'AAA': {'cik': 1, 'en': 'AAA'}}}
+        snapshot = vc.run_once(db, universe=universe, transport=lambda path, params: {'current_usage': 0} if path == 'api_usage' else {},
+                               sec=lambda cik: None, sec_pause=0, now=now, sleep=lambda s: None)
+        self.assertIn('computedAt', snapshot)
+        self.assertIsNotNone(vc.snapshot(db))
+        db.close()
+
     def test_revenue_takes_the_widest_name(self):
         rows = {'facts': {'us-gaap': {
             'RevenueFromContractWithCustomerExcludingAssessedTax': {'units': {'USD': [fact(5, '2024-01-01', '2024-12-31', '2025-02-10', '10-K')]}},

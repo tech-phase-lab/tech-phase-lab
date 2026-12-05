@@ -15,6 +15,7 @@ import { requestPlan } from "@/lib/resolute/plan-client";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
 import styles from "./diagnosis.module.css";
 import { forget, recall, remember } from "@/lib/resolute/view-memory";
+import { entitlementRetryDelay, transientEntitlementStatus } from "@/lib/resolute/entitlement-retry";
 import HomeLink from "./home-link";
 import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
 import pc_ from "./pc.module.css";
@@ -54,9 +55,18 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
   const controller=new AbortController();
   // A language already shown in this tab (saved or just tapped) stays; the saved one is used when nothing is known yet.
   if(recall("locale")===undefined) void requestPreferences(undefined,controller.signal).then(p=>{ if(!controller.signal.aborted && p.locale && recall("locale")===undefined) { remember("locale",p.locale); setNormalLocale(p.locale); } },()=>{});
-  let inFlight=false, failures=0, retry:ReturnType<typeof setTimeout>|undefined;
+  let inFlight=false, failures=0, busy=0, retry:ReturnType<typeof setTimeout>|undefined;
   // Right after the app is reopened the sign-in cookie may still be refreshing: ask again a few times before saying anything.
   const retryLater=()=>{ if(failures>=3) return false; failures++; retry=setTimeout(()=>void check(),1200*failures); return true; };
+  // A busy (429) or briefly unavailable (5xx, network) answer says nothing about the purchase (production QA, Dec 5): ask again with a
+  // short backoff, and keep the access already confirmed in this tab meanwhile. Only a page with nothing confirmed, after about 20
+  // seconds of busy answers, says it could not check.
+  const retryBusy=(retryAfter:string|null=null)=>{
+   const delay=entitlementRetryDelay(busy,retryAfter);
+   if(delay!==null){ busy++; clearTimeout(retry); retry=setTimeout(()=>void check(),delay); return; }
+   busy=0;
+   if(!recall("entitlement")) setAccess("unavailable");
+  };
   async function check() {
    if(inFlight) return; inFlight=true;
    try {
@@ -70,15 +80,21 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
      if(!controller.signal.aborted) setAccess(code==="OWNER_MFA_REQUIRED" ? "mfa" : "unavailable");
      return;
     }
+    if(transientEntitlementStatus(r.status)) {retryBusy(r.headers.get("Retry-After"));return;}
     if(!r.ok) throw new Error("unavailable");
     const text=await r.text(); if(text.length>8192) throw new Error("unavailable");
     const value=validateSnapshot(JSON.parse(text));
-    failures=0; writeBarState({owned:value.canUseTools,anon:false});
+    failures=0; busy=0; writeBarState({owned:value.canUseTools,anon:false});
     if(value.canUseTools) remember("entitlement",value); else forget("entitlement");
     // The saved plan is fetched once in the background, so the first rules page opened from here does not show "Loading…".
     if(value.canUseTools && recall("plan")===undefined) void requestPlan(undefined,controller.signal).catch(()=>{});
     if(!controller.signal.aborted) {setEntitlement(value);setAccess(value.canUseTools ? "allowed" : "denied");}
-   } catch {if(!controller.signal.aborted && !retryLater()) {forget("entitlement");setAccess("unavailable");}} finally {inFlight=false;}
+   } catch (error) {
+    if(controller.signal.aborted) return;
+    // A network error (the request never got an answer) is busy too; an answer of the wrong shape is not.
+    if(error instanceof TypeError) {retryBusy();return;}
+    if(!retryLater()) {forget("entitlement");setAccess("unavailable");}
+   } finally {inFlight=false;}
   }
   void check(); const timer=setInterval(()=>void check(),60000);
   const focus=()=>void check(); window.addEventListener("focus",focus);
