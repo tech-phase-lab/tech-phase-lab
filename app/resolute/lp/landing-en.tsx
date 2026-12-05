@@ -11,6 +11,8 @@ import Disclaimer from "../disclaimer";
 import BuyButton from "./buy-button";
 import LegalLink from "../../legal/legal-link";
 import { resolutePrice, type ResolutePrice } from "@/lib/resolute/price";
+import { yenNote } from "@/lib/membership/card-yen";
+import PriceSwitch from "./price-switch";
 
 // From 2027-03-01 00:00 JST the launch line and the struck-through price go and only $69 is shown (owner, Nov 2026).
 function Price({ price }: { price: ResolutePrice }) {
@@ -20,6 +22,15 @@ function Price({ price }: { price: ResolutePrice }) {
  return <div className={s.price}>
   <p className={s.launch}>Launch price · Through Feb 28, 2027</p>
   <p className={s.amount}><del>$69</del><b>$59</b></p>
+ </div>;
+}
+// Card selected (owner, Dec 5): the card is charged in yen, so the price shows the yen amount and one line on the rate.
+function YenPrice({ price }: { price: ResolutePrice }) {
+ const yen = resolutePrice("ja"), usd = price.launch ? "$59" : "$69";
+ return <div className={s.price} data-card-yen="">
+  {yen.launch && <p className={s.launch}>Launch price · Through Feb 28, 2027</p>}
+  <p className={s.amount}>{yen.launch && <del>¥9,800</del>}<b>¥{Number(yen.value).toLocaleString("en-US")}</b></p>
+  <p className={s.guest}>{yenNote(usd)}</p>
  </div>;
 }
 function Buy({ price, small = false, id }: { price: ResolutePrice; small?: boolean; id?: string }) {
@@ -49,7 +60,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      <div className={s.miniCard}><span className={s.miniHead}><span className={s.miniLab}>Market Gauge</span><span className={s.miniAll}>Hot</span></span><div className={s.track}><i style={{ left: "66%" }} /></div></div>
      <div className={s.miniTiles}><span>Your Rulebook</span><span>Rules Wallpaper</span></div>
     </div></div>
-    <Price price={price} />
+    <PriceSwitch usd={<Price price={price} />} yen={<YenPrice price={price} />} />
     <Buy price={price} id="buy" />
    </section>
 
@@ -145,7 +156,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
    <section className={`${s.sec} ${s.final}`}>
     <Anchor className={s.anchor} />
     <h2 className={s.h2}>Before the next market storm,<br /><em>have your rules ready.</em></h2>
-    <Price price={price} />
+    <PriceSwitch usd={<Price price={price} />} yen={<YenPrice price={price} />} />
     <Buy price={price} />
    </section>
 

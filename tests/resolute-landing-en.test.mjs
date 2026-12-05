@@ -57,7 +57,9 @@ test("the English landing copy is the owner's wording, unchanged", () => {
 test("English differences: RIZEL, ten features, dollars, no tax feature, no tax or ¥ wording", () => {
   const page = read("../app/resolute/lp/landing-en.tsx");
   assert.equal((page.match(/<Feature /g) ?? []).length, 10);
-  assert.ok(!/Tax|税|¥|リゼル/.test(lp));
+  // Owner, Dec 5: the only yen on the English page is the card price (YenPrice), shown while Card is selected.
+  const yenBlock = lp.slice(lp.indexOf("function YenPrice"), lp.indexOf("function Buy("));
+  assert.ok(yenBlock.includes("¥") && !/Tax|税|¥|リゼル/.test(lp.replace(yenBlock, "")));
   assert.ok(!/Real-time|real-time|guarantee|never lose/i.test(lp));
 });
 
