@@ -99,16 +99,27 @@ test('member purchases by PayPal and by card are each emailed exactly once, to t
   });
 
   await t.test('card: ROBOT PAYMENT kickback retried and the buyer\'s return confirm do not queue a second email', async () => {
+    let delivery = false;
     const engine = paymentEngine({ store, paypal: { get: async () => assert.fail() }, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => clock,
-      card: rp.robotPaymentConfig({ ROBOT_PAYMENT_ENABLED: 'true', ROBOT_PAYMENT_STORE_ID: '135796' }) });
+      card: rp.robotPaymentConfig({ ROBOT_PAYMENT_ENABLED: 'true', ROBOT_PAYMENT_STORE_ID: '135796' }), memberReceipts: () => delivery });
     const created = await engine.cardCreate('user_CardMember', { kind: 'initial', language: 'en', requestKey: randomUUID(), consentAt: '2026-12-01T00:00:00.000Z' });
     const paid = kick({ gid: '8', rst: '1', cod: created.form.fields.cod, am: '7980', tx: '0', sf: '0', ta: '7980' });
     assert.deepEqual(await engine.cardKickback('payment', paid), { result: 'processed' });
     assert.deepEqual(await engine.cardKickback('payment', paid), { result: 'duplicate' });
     assert.deepEqual(await engine.cardKickback('payment', paid), { result: 'duplicate' });
-    // The thanks page shows the address the confirmation goes to (card and PayPal alike).
+    // Member delivery off (RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED unset): the thanks page is as before. A card purchase
+    // shows the address ROBOT PAYMENT's form used; a PayPal member is not told an address our mail went to.
+    assert.equal((await engine.status('user_CardMember', created.orderId)).email, 'user_CardMember@example.test');
+    assert.equal('email' in (await engine.status('user_PaypalMember', paypalOrder.id)), false);
+    // Delivery on: the page shows the address the confirmation goes to, card and PayPal alike.
+    delivery = true;
     assert.equal((await engine.status('user_CardMember', created.orderId)).email, 'user_CardMember@example.test');
     assert.equal((await engine.status('user_PaypalMember', paypalOrder.id)).email, 'user_PaypalMember@example.test');
+    // Only the exact flag value turns it on; the default engine keeps it off.
+    delivery = 'true';
+    assert.equal('email' in (await engine.status('user_PaypalMember', paypalOrder.id)), false);
+    const plain = paymentEngine({ store, paypal: { get: async () => assert.fail() }, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => clock });
+    assert.equal('email' in (await plain.status('user_PaypalMember', paypalOrder.id)), false);
     assert.equal((await query(`SELECT count(*)::int AS n FROM ${S}.member_receipts WHERE order_id=$1`, [created.orderId])).rows[0].n, 1);
     const before = sent.length;
     await run(); await run();
@@ -208,6 +219,11 @@ test('member erasure: a queued email is not sent to an erased member, and the pu
   await query(`DELETE FROM ${S}.grants WHERE order_id=$1`, [order.id]);
   await query(`DELETE FROM ${S}.orders WHERE id=$1`, [order.id]);
   assert.equal((await query(`SELECT count(*)::int AS n FROM ${S}.member_receipts`)).rows[0].n, 0);
+});
+
+test('resolute-api shows the member address on the thanks page only behind the same delivery flag', async () => {
+  const source = await readFile(new URL('../services/resolute-api/payments/live-services.mjs', import.meta.url), 'utf8');
+  assert.match(source, /memberReceipts:\(\)=>env\.RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED === 'true'/);
 });
 
 test('the receipt job runs the member emails only behind their own flag, after the guest receipts', async () => {

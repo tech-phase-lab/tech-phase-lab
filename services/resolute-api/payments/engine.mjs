@@ -25,7 +25,7 @@ function logRenewalFallback(e) {
 // renewals/autoRenewal: RESOLUTE automatic renewal (renewal-store.mjs). autoRenewal() is the server flag
 // RESOLUTE_AUTO_RENEWAL_ENABLED; while it is off no order asks PayPal to save a payment method. Stopping a plan
 // that already exists stays possible whatever the flag says.
-export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null }) {
+export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null, memberReceipts = () => false }) {
   const isCard = order => order?.quote?.provider === 'robotpayment';
   const selected=paypalEnvironment(environment), sandbox=environment === 'sandbox';
   const requireSales=()=>{ if (!canCharge()) reject('PAYMENT_DISABLED',503); };
@@ -69,12 +69,20 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
     return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
   }
-  // The purchase-complete page's order box: for a member (card or PayPal) the verified Clerk primary address that the
-  // purchase confirmation goes to (member-receipt-mail.mjs; a card's ROBOT PAYMENT form is filled with the same address).
+  // The purchase-complete page's order box. memberReceipts() is the server flag RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED (the
+  // same switch as the member confirmation email, member-receipt-mail.mjs). While it is off, as before: only a member's card
+  // purchase shows the address ROBOT PAYMENT's form was filled with (its own confirmation goes there); a PayPal member gets
+  // no address. While it is on: card and PayPal members see the verified Clerk primary address our confirmation goes to.
   // Only once paid, so the page does not call Clerk every 2 s.
   async function receipt(order) {
     if(order.state !== 'paid' || isGuest(order.user_id)) return {};
-    try { const e=primaryEmail(await getUser(order.user_id)); return e && e.length <= 254 ? { email:e } : {}; }
+    const on=memberReceipts() === true;
+    if(!on && !isCard(order)) return {};
+    try {
+      const u=await getUser(order.user_id);
+      const e=on ? primaryEmail(u) : u?.emailAddresses?.find(x=>x.id===u.primaryEmailAddressId)?.emailAddress;
+      return typeof e === 'string' && e.length <= 254 ? { email:e } : {};
+    }
     catch { return {}; }
   }
   return {
