@@ -117,3 +117,12 @@ test("contact sheet: the address, copy, Gmail and close; Gmail with the address 
   const rules = css.split("\n").filter(line => /contactSheet|contactAddr|nbtO/.test(line)).join("\n");
   assert.doesNotMatch(rules, /e7c982|6b5a2e|3a3220|var\(--gold\)/);
 });
+
+test("FREE with RESOLUTE: the device card and its button are mint, never gold; PRO keeps gold", () => {
+  const view = read("../app/research/notification-page-view.tsx");
+  assert.match(view, /<div className=\{`\$\{styles\.page\} \$\{pro \? "" : styles\.free\}`\}>/);
+  const rules = read("../app/research/notification-page.module.css").split("\n").filter(line => line.startsWith(".free ")).join("\n");
+  for (const part of [".status", ".bell", ".bellOn", ".statusOn", ".statusOff"]) assert.ok(rules.includes(`.free ${part} {`), part);
+  assert.doesNotMatch(rules, /gold|6b5a2e|e7c982|217,181,106/);
+  assert.match(rules, /5de0b0/);
+});

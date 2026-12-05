@@ -135,7 +135,8 @@ export default function NotificationPageView(p: PageViewProps) {
         {p.message && <p className={styles.note} role="status">{p.message}</p>}
         {p.received && <p className={styles.note} role="status">{t("この端末で受信を確認しました。", "Receipt confirmed on this device.")}</p>}
       </div>;
-  return <div className={styles.page}>
+  // FREE with RESOLUTE (no PRO): the device card uses mint, never gold (owner rule: no gold on FREE screens). PRO is unchanged.
+  return <div className={`${styles.page} ${pro ? "" : styles.free}`}>
     <div className={styles.status}>
       <div className={styles.statusRow}>
         <span className={`${styles.bell} ${on ? styles.bellOn : ""}`}>{icons.bell}</span>

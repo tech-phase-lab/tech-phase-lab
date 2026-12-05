@@ -106,3 +106,9 @@ button.chipOn { border-color:var(--gold); background:linear-gradient(90deg,var(-
 
 /* Desktop (1100px and wider, beside the site sidebar; owner, Nov 29): a readable settings column beside the sidebar instead of the phone column. */
 @media (min-width:1100px) { .page { max-width:760px; } }
+/* FREE with RESOLUTE (owner rule: no gold on FREE screens): the device card and its button in mint. PRO keeps the gold above. */
+.free .status { border-color:#2f6b57; background:radial-gradient(120% 90% at 0% 0%,rgba(93,224,176,.10),transparent 60%),linear-gradient(160deg,#0c1814,#0e1118); box-shadow:0 0 40px rgba(93,224,176,.05); }
+.free .bell { border-color:#2f6b57; color:#5de0b0; background:rgba(93,224,176,.08); }
+.free .bellOn { color:#9fe8c8; border-color:#5de0b0; box-shadow:0 0 22px rgba(93,224,176,.35); }
+.free .statusOn { background:linear-gradient(120deg,#9fe8c8,#5fcca2); color:#05281d; }
+.free .statusOff { border-color:#5de0b0; color:#9fe8c8; }
