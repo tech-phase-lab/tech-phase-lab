@@ -137,9 +137,10 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const method = () => contract && <>
     <h2 className={styles.label}>{t("お支払い方法", "Payment method")}</h2>
     {contract.paymentMethod?.provider === "card"
-      // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers.
+      // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers. English readers get the
+      // form's English version, lang=en (owner, Dec 5; checked on the real form: "Information Change Form", button "Next").
       ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">CARD</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
-          {card?.changeUrl && <a href={card.changeUrl} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>}</div>
+          {card?.changeUrl && <a href={ja ? card.changeUrl : `${card.changeUrl}&lang=en`} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>}</div>
         {card?.changeUrl && card.paymentNumber && card.autoChargeNumber && <p className={styles.empty} data-card-numbers="">
           {t("変更画面で次の2つの番号を入力してください。", "Enter these two numbers in the update form.")}<br />
           {t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b>{ja ? " ／ " : <br />}{t("自動課金番号", "Recurring payment number")}: <b>{card.autoChargeNumber}</b></p>}
