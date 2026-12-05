@@ -21,6 +21,7 @@
 .langLink[aria-current]{background:#1e2a3e;color:var(--gold2)}
 .wrap{max-width:940px;margin:0 auto}
 .title{margin:32px 0 22px;font-family:var(--rz-serif);font-size:clamp(24px,6vw,30px);font-weight:500;letter-spacing:.08em;text-align:center;color:var(--ink)}
+.keepAll{word-break:keep-all}
 .pair{display:grid;gap:16px}
 .panel{display:flex;flex-direction:column;min-width:0;padding:24px 22px;border:1px solid transparent;background:var(--rz-panel-fill) padding-box,var(--rz-panel-edge) border-box;border-radius:22px;box-shadow:0 18px 40px #0007,inset 0 1px 0 #f3dfae12}
 .panel h2,.panel h3{margin:0 0 8px;font-family:var(--rz-serif);font-size:18px;font-weight:500;letter-spacing:.06em;color:var(--ink)}
