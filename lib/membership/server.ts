@@ -38,5 +38,8 @@ export async function getMembershipForUser(userId: string, sessionClaims?: unkno
   return { accessExpiresAt: Number.isFinite(accessExpiresAt) ? accessExpiresAt : 0, status: "signed-in", plan: live ? live.plan : ownerMode ? "pro" : hqAudit ? "pro" : testPlan ?? resolvePlan(user.privateMetadata), userId, isAdmin, ownerMode, adminMfaRequired,
     // Owner label: the approved account itself, unless it is previewing a member plan.
     ownerAccount: isOwnerAccount(userId) && testPlan === null,
-    canTest: isAdmin && process.env.VERCEL_ENV === "preview", testing: testPlan !== null } as const;
+    canTest: isAdmin && process.env.VERCEL_ENV === "preview", testing: testPlan !== null,
+    // A failed card charge awaiting its retry (owner, Dec 5): the PRO screens show the card notice. Never for owner accounts,
+    // which do not read the billing ledger (full access whatever it says).
+    paymentNotice: live?.paymentNotice === "card-failed" ? "card-failed" as const : null } as const;
 }

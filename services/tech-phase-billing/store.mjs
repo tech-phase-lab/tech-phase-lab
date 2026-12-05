@@ -1,9 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
 // A pg Pool-compatible dependency. No process-global pool or fallback database.
-export function billingStore(pool, mode = 'sandbox') {
+// cardGrace: true only while ROBOT PAYMENT card payments are on (the 014 columns exist then). See grace() below.
+export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {}) {
   if(!['sandbox','live'].includes(mode))throw Error('BILLING_DISABLED');
   const S=mode==='live'?'tech_phase_billing_live':'tech_phase_billing_sandbox';
+  /**
+   * Card-failure grace (owner, Dec 5): from a failed automatic card charge until ROBOT PAYMENT's retry about 7 days later, the
+   * member keeps PRO. The contract is 'suspended' with card_notice 'retrying' and next_billing_at = the retry day (card.mjs);
+   * access runs to one day after that, so a retry answered a little late does not drop PRO. The retry's success ('renewed')
+   * clears the notice and pays the period; its final failure cancels the contract, which ends the grace at once (FREE).
+   * Refunds, reversals and disputes still remove access. Never used for PayPal contracts.
+   */
+  async function grace(db, userId, at) {
+    if (!cardGrace) return { until: null, notice: false };
+    const row = (await db.query(`SELECT max(s.next_billing_at + interval '1 day') AS until FROM ${S}.subscriptions s
+      WHERE s.user_id=$1 AND s.provider='robotpayment' AND s.state='suspended' AND s.card_notice='retrying' AND s.next_billing_at IS NOT NULL
+        AND s.next_billing_at + interval '1 day' > $2 AND s.next_billing_at <= $2 + interval '10 days'
+        AND NOT EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=s.id)
+        AND NOT EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.adverse_transactions a USING(transaction_id) WHERE p.subscription_id=s.id)`,
+      [userId, at])).rows[0];
+    return row?.until ? { until: new Date(row.until).toISOString(), notice: true } : { until: null, notice: false };
+  }
+  const later = (a, b) => !a ? b : !b ? a : (Date.parse(a) >= Date.parse(b) ? a : b);
   async function transaction(work) {
     const client = await pool.connect();
     let discard=false;
@@ -34,7 +53,7 @@ export function billingStore(pool, mode = 'sandbox') {
           EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.adverse_transactions adverse USING(transaction_id)
             WHERE p.subscription_id=chosen.id)
       ) AS review_required FROM access a LEFT JOIN selected s ON true`,[userId,new Date(now)])).rows[0];
-      const until=row.until ? new Date(row.until).toISOString() : null;
+      const until=later(row.until ? new Date(row.until).toISOString() : null,(await grace(pool,userId,new Date(now))).until);
       return {environment:mode,plan:until ? 'pro' : 'free',proExpiresAt:until,
         subscription:row.id ? {id:row.id,currency:row.currency,period:row.minor===undefined ? undefined : periodOfMinor(row.currency,row.minor),state:row.state} : null,
         reviewRequired:row.review_required === true};
@@ -102,8 +121,10 @@ export function billingStore(pool, mode = 'sandbox') {
       if (!Number.isFinite(now)) throw Error('INVALID_TIME');
       const row = (await pool.query(`SELECT max(period_end) AS until FROM ${S}.entitlement_periods
         WHERE user_id=$1 AND period_start <= $2 AND period_end > $2`,[userId,new Date(now)])).rows[0];
-      const until = row?.until ? new Date(row.until).toISOString() : null;
-      return { environment:mode, plan:until ? 'pro' : 'free', proExpiresAt:until };
+      const extra = await grace(pool, userId, new Date(now));
+      const until = later(row?.until ? new Date(row.until).toISOString() : null, extra.until);
+      // paymentNotice: the PRO screens show 「カードのお支払いができませんでした。…」 while a failed card charge awaits its retry.
+      return { environment:mode, plan:until ? 'pro' : 'free', proExpiresAt:until, ...(cardGrace ? { paymentNotice:extra.notice ? 'card-failed' : null } : {}) };
     },
     async hasReviewHold(userId, id) {
       const row = (await pool.query(`SELECT EXISTS (
