@@ -86,7 +86,8 @@ export function proFormFields(config, { id, period, email, language, now = Date.
   const offer = PRO_CARD_OFFERS[period];
   if (!offer || !Object.hasOwn(PRO_CARD_OFFERS, period)) throw Error('INVALID_PERIOD');
   const fields = common(config, { code: orderCode('P', id), email, language,
-    itemName: period === 'year' ? 'Tech Phase PRO（年額）' : 'Tech Phase PRO（月額）' });
+    itemName: language === 'en' ? (period === 'year' ? 'Tech Phase PRO (Yearly)' : 'Tech Phase PRO (Monthly)')
+      : period === 'year' ? 'Tech Phase PRO（年額）' : 'Tech Phase PRO（月額）' });
   const auto = { actp: offer.actp, acam: String(offer.minor), actx: '0', acsf: '0' };
   if (config.testNextDay) { const d = jstDate(new Date(now + 86400000).toISOString()); auto.ac4 = `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}`; }
   return { action: FORM_URL, fields: { ...fields, am: String(offer.minor), tx: '0', sf: '0', ...auto } };
