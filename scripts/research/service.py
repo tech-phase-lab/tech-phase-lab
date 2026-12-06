@@ -1943,6 +1943,8 @@ class AutomaticMonitor:
             try:
                 # run_once (inside run_round) records every result (and turns an unexpected error into a code) for the translation watch.
                 results = company_wire.run_round(self.db_path)
+                # Dec 6 (owner: the LIVE band headline is one line): then the one-line band headlines still missing.
+                company_wire.run_band_shorts(self.db_path)
                 for result in results:
                     if company_wire.failing(result):
                         print(f"company-wire-translation-failed {company_wire.result_code(result)}", flush=True)

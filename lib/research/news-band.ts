@@ -69,18 +69,39 @@ export function bandFallback(candidates: readonly (string | undefined | null)[],
 
 const sameStory = (text: string) => text.normalize("NFKC").replace(/[\s、。,.:：・·「」『』"'’“”-]/g, "").toLowerCase();
 
-/** Stories that have a short headline, newest first, with the same headline never shown twice. */
+/** Dec 6 (owner: the LIVE band headline is one line, never wrapped and never cut): every headline of a story the band may show, in the
+ * order it prefers them. The band measures them on the screen and shows the first that fits on one line at 12.5px or larger; a story
+ * none of whose headlines fits is skipped there (it stays in the news list). The character limits only choose which comes first: a
+ * short line such as 「Anthropic・OpenAI、暗号の脅威を政府に警告」 (28 characters, but Latin letters are narrow) still fits. */
+export function bandCandidates(candidates: readonly (string | undefined | null)[], ja: boolean, wide = false) {
+  const max = wide ? (ja ? BAND_WIDE_MAX_JA : BAND_WIDE_MAX_EN) : (ja ? BAND_MAX_JA : BAND_MAX_EN) * 2;
+  const out: string[] = [];
+  for (const candidate of candidates) {
+    const raw = candidate?.trim() ?? "";
+    const text = raw.replace(/[。.]$/, "").trim();
+    if (!text || /[\r\n]/.test(text) || /(?:…|\.\.\.)$/.test(raw) || Array.from(text).length > max || isGenericPulseLabel(text) || (ja && !JAPANESE.test(text))) continue;
+    if (!out.includes(text)) out.push(text);
+  }
+  return out;
+}
+
+/** Stories that have a short headline, newest first, with the same headline never shown twice. `bands`: every headline the band may
+ * show for the story, `band` first (see bandCandidates). */
 export function bandItems<T extends { headlines: readonly string[]; title: string }>(items: readonly T[], ja: boolean, limit = 5, wide = false) {
   const seen = new Set<string>();
-  const shown: (T & { band: string })[] = [];
+  const shown: (T & { band: string; bands: string[] })[] = [];
   for (const item of items) {
     // Wide: the full headline first (it names more), the short one when the full one is too long even there.
-    const band = bandTitle(wide ? [item.title, ...item.headlines] : [...item.headlines, item.title], ja, wide)
-      || (wide ? "" : bandFallback([item.title, ...item.headlines], ja));
+    // On a phone the short line within the band's limit first, then the other headlines in order (a short line with narrow Latin letters
+    // can be over the limit and still fit), then the Dec 1 fallback.
+    const ordered = wide ? [item.title, ...item.headlines] : [...item.headlines, item.title];
+    const bands = [...new Set([bandTitle(ordered, ja, wide), ...bandCandidates(ordered, ja, wide),
+      wide ? "" : bandFallback([item.title, ...item.headlines], ja)].filter(Boolean))];
+    const band = bands[0] ?? "";
     const key = sameStory(band);
     if (!band || seen.has(key)) continue;
     seen.add(key);
-    shown.push({ ...item, band });
+    shown.push({ ...item, band, bands });
     if (shown.length >= limit) break;
   }
   return shown;

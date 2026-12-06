@@ -43,6 +43,14 @@ LEDGER_PREFIX = 'pulse:'
 # about 20 and never more than 22; the check must not be stricter than the band. Until Nov 20 it still rejected 23 and 24
 # characters as too-long, which was the most common rejection of this lane (83 of 147 retrying jobs on staging).
 MAX_JA = 24
+
+
+def band_width(text):
+    """How wide a line is on the band, in Japanese characters: a Latin letter, digit, space or symbol is about half as wide (0.6 to
+    be safe). Dec 6: 「Anthropic・OpenAI、暗号の脅威を政府に警告」 is 28 characters but about 22 wide, and fits the band at 390px."""
+    return sum(1 if ord(char) > 0xff else 0.6 for char in text)
+
+
 # A headline this short already fits a phone and needs no call.
 FITS_JA = MAX_JA
 # The English band shows at most BAND_MAX_EN (48) characters; a longer English title was stored but never shown.
@@ -103,19 +111,20 @@ def revision(ja, en):
 
 def fits(ja, en):
     """A headline that already fits the strip needs no model call."""
-    return len(ja) <= FITS_JA and len(en) <= MAX_EN
+    return band_width(ja) <= FITS_JA and len(en) <= MAX_EN
 
 
-def validate(result, ja, en):
-    """Return (shortJa, shortEn) when every check against the published headline passes."""
+def validate(result, ja, en, allow_same=False):
+    """Return (shortJa, shortEn) when every check against the published headline passes. ``allow_same``: a Japanese headline that
+    already fits the band may be its own short line (company_wire.write_band_shorts asks for both lines even then)."""
     if not isinstance(result, dict) or set(result) != set(FIELDS):
         raise ValueError('invalid-translation')
     short_ja, short_en = (result[key].strip().rstrip('。.') if isinstance(result[key], str) else '' for key in FIELDS)
     # A specific code tells the retry exactly what to fix.
-    if len(short_ja) > MAX_JA or len(short_en) > MAX_EN:
+    if band_width(short_ja) > MAX_JA or len(short_en) > MAX_EN:
         raise ValueError('too-long')
-    if (not 4 <= len(short_ja) <= MAX_JA or not 8 <= len(short_en) <= MAX_EN or not JAPANESE.search(short_ja)
-            or UNSAFE.search(short_ja) or UNSAFE.search(short_en) or len(short_ja) >= len(ja)):
+    if (len(short_ja) < 4 or not 8 <= len(short_en) <= MAX_EN or not JAPANESE.search(short_ja)
+            or UNSAFE.search(short_ja) or UNSAFE.search(short_en) or (len(short_ja) >= len(ja) and not (allow_same and short_ja == ja))):
         raise ValueError('invalid-translation')
     source = ja + '\n' + en
     for text in (short_ja, short_en):
@@ -194,7 +203,8 @@ def rejection_hint(kind, ja, en):
     "will"/"expects" the headline has). The hint states the limit or the words that must stay, from the headline itself."""
     if kind == 'too-long':
         return ('too-long: shortJa must be at most %d characters and shortEn at most %d characters, counting every letter, digit, '
-                'space and symbol. Drop secondary details, never the main fact.' % (MAX_JA, MAX_EN))
+                'space and symbol (in shortJa a Latin letter, digit, space or symbol counts 0.6 of a Japanese character). Drop '
+                'secondary details, never the main fact.' % (MAX_JA, MAX_EN))
     if kind == 'changed-qualifier':
         keep = []
         for japanese, english in QUALIFIERS:
