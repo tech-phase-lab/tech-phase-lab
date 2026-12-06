@@ -11,7 +11,7 @@ import companySubjects from "./company-subjects.json" with { type: "json" };
  * several publishers, and the lists showed it five times. One story is one row, listing every company it
  * names; headlines that are not news about the company (community posts, "stocks to buy" lists, fund
  * trades) are left out. */
-export type WireStory = { id: string; tickers: string[]; title: string; url: string; publisher: string; origin: CompanyWireItem["origin"]; at: string; /** One line of 22 characters or fewer for the news band (Japanese only, when made). */ short?: string; /** The Stock News API's sentiment, when known (topics page). */ sentiment?: CompanyWireItem["sentiment"] };
+export type WireStory = { id: string; tickers: string[]; title: string; url: string; publisher: string; origin: CompanyWireItem["origin"]; at: string; /** One line for the news band, in the shown language, when made (Japanese since Nov 5, English since Dec 6). */ short?: string; /** The Stock News API's sentiment, when known (topics page). */ sentiment?: CompanyWireItem["sentiment"] };
 
 /** PRO audit, Nov 29 (ハイテク速報 listed "Black Friday Nintendo deals are still live" and "SanDisk … Drops by $111 for Cyber Monday" as SNDK
  * news, and "Surface Laptop 8 … drops to lowest price yet on Amazon" as MSFT news): a shopping deal is not news about the company whose
@@ -417,7 +417,7 @@ function buildWireStories(wire: Record<string, CompanyWireItem[]>, lang: Languag
   }
   return topicGroups(clusters.map(({ tickers, best, first, actions }) => ({ tickers, best, first, topic: actions.size || BROKER.test(best.item.titleEn) ? new Set<string>() : topicWords(best.item.titleEn, tickers) }))).map(({ tickers, best, first }) => ({
     id: best.item.id, tickers: primaryTickers([...tickers].sort()), title: best.title, url: best.item.url, publisher: best.item.publisher,
-    origin: best.item.origin, at: new Date(first).toISOString(), short: ja ? best.item.shortJa ?? undefined : undefined,
+    origin: best.item.origin, at: new Date(first).toISOString(), short: (ja ? best.item.shortJa : best.item.shortEn) ?? undefined,
     ...(best.item.sentiment ? { sentiment: best.item.sentiment } : {}),
   })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
