@@ -271,13 +271,13 @@ test("weekly bars close at Friday's close where the sessions reach; older weeks 
   // A week the sessions only partly reach keeps the provider's bar.
   assert.strictEqual(sessionWeeks(sessions.slice(1), provider)[1], provider[1]);
   assert.strictEqual(sessionWeeks([], provider), provider);
-  // Pages of 5,000 2-hour bars: the 1年 chart's 326 sessions take 2, the 5年 chart's 334 weeks at most 6.
-  assert.equal(twoHourPages("1day", 326), 2);
-  assert.equal(twoHourPages("1week", 334), 6);
-  assert.equal(twoHourPages("1week", 178), 3);
+  // Pages of 5,000 2-hour bars: the 1年 chart's 326 sessions take 2. Weekly bars reuse that daily copy (no 2-hour read of their own).
+  assert.equal(twoHourPages(326), 2);
+  assert.equal(twoHourPages(66), 1);
   const source = read("lib/research/market-data.ts");
   assert.match(source, /const bySession = \(interval === "1day" \|\| interval === "1week"\) && weekendReopen\(ticker\) !== null;/);
   assert.match(source, /\$\{bySession \? "\|session" : ""\}/);
+  assert.match(source, /const sessions = await bars\(ticker, "1day", daily, /);
   assert.match(source, /interval: "2h", outputsize: "5000", order: "desc", timezone: "America\/New_York"/);
   // A refused or failed later page fails the read (the last good copy stays); only "no data" (400 / 404) ends the history early.
   assert.match(source, /if \(page === 0 \|\| isBudgetError\(error\) \|\| !\/ \(400\|404\) \/\.test\(/);

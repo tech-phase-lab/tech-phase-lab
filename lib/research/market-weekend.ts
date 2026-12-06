@@ -127,5 +127,5 @@ export function sessionWeeks(sessions: Bar[], providerWeeks: Bar[]): Bar[] {
   });
   return [...providerWeeks.filter(bar => bar.at < firstWhole), ...built].sort((a, b) => a.at.localeCompare(b.at));
 }
-/** How many pages of 5,000 2-hour bars cover `count` daily or weekly bars (a week holds 84 two-hour bars, closed hours included), at most 6. */
-export const twoHourPages = (interval: "1day" | "1week", count: number) => Math.min(6, Math.max(1, Math.ceil((interval === "1week" ? count * 84 : Math.ceil(count * 7 / 5) * 12 + 48) / 5000)));
+/** How many pages of 5,000 2-hour bars cover `count` sessions (12 a day, closed hours included), at most 3. */
+export const twoHourPages = (count: number) => Math.min(3, Math.max(1, Math.ceil((Math.ceil(count * 7 / 5) * 12 + 48) / 5000)));

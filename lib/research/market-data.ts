@@ -161,8 +161,11 @@ async function barsEntry(ticker: string, interval: string, size: number, { slotM
     const target = MARKET_SYMBOLS[ticker] ? await marketTarget(ticker) : null;
     if (bySession) {
       const asked = target ? { symbol: target.symbol, ...target.extra } : { symbol: providerSymbol(ticker) };
-      const sessions = sessionBars(ticker, await twoHourBars(asked, twoHourPages(interval as "1day" | "1week", size), tier));
-      if (interval === "1day") return sessions;
+      if (interval === "1day") return sessionBars(ticker, await twoHourBars(asked, twoHourPages(size), tier));
+      // Weekly: the daily periods' shared session copy (no extra 2-hour reads) rebuilds the weeks it covers (about 15 months); older weeks
+      // of the 5年 chart keep the provider's bars.
+      const daily = periodSeries("1d").size;
+      const sessions = await bars(ticker, "1day", daily, { slotMs: Math.max(10 * 60_000, barSlotMs(ticker, "1day", Date.now())), tier });
       return sessionWeeks(sessions, parseBars(await call("time_series", { ...asked, ...base }, tier)));
     }
     return withoutWeekendBars(ticker, parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
