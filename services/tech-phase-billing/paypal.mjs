@@ -44,12 +44,35 @@ class ProviderSubscriptionNotFound extends Error {
 // and the bare HTTP status. Never the provider body, headers, ids or credentials. Recovery logs only these
 // allowlisted fields so a failed reconciliation can be explained without a diagnostic redeploy.
 class ProviderUnavailable extends Error {
-  constructor(stage, status) {
+  constructor(stage, status, extra = {}) {
     super('PAYPAL_UNAVAILABLE');
-    this.detail = Object.freeze({ stage, ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}) });
+    this.detail = Object.freeze({ stage, ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}), ...extra });
   }
 }
-const unavailable = (stage, status) => { throw new ProviderUnavailable(stage, status); };
+const unavailable = (stage, status, extra) => { throw new ProviderUnavailable(stage, status, extra); };
+// A refused request also says which call it was and PayPal's short error codes (owner, Dec 6: a live create got 403 and the
+// log could not tell the plan read from the subscription create, nor PayPal's error name). Only fixed labels and short codes:
+// never the body, message text, headers other than PayPal's debug id, ids of members or subscriptions, or credentials.
+const shortCode = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : undefined;
+const operation = (method, path) => method === 'POST' && path === '/v1/billing/subscriptions' ? 'subscription-create'
+  : method === 'GET' && path.startsWith('/v1/billing/plans/') ? 'plan-read'
+  : method === 'POST' && /\/cancel$/.test(path) ? 'subscription-cancel'
+  : method === 'GET' && /\/transactions\?/.test(path) ? 'subscription-transactions'
+  : method === 'GET' && path.startsWith('/v1/billing/subscriptions/') ? 'subscription-read'
+  : path === '/v1/notifications/verify-webhook-signature' ? 'webhook-verify' : 'other';
+async function refusal(res, op) {
+  let body = null;
+  try {
+    if (res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
+      const text = await res.text(); if (text.length <= 16384) body = JSON.parse(text);
+    } else await res.body?.cancel();
+  } catch { /* unreadable: the status alone is logged */ }
+  const extra = { op, name: shortCode(body?.name) ?? shortCode(body?.error), issue: shortCode(body?.details?.[0]?.issue),
+    debugId: shortCode(body?.debug_id) ?? shortCode(res.headers.get('paypal-debug-id') ?? undefined),
+    // No PayPal debug id at all usually means the answer came from the network edge in front of PayPal, not PayPal's API.
+    paypalAnswered: Boolean(body?.debug_id || res.headers.get('paypal-debug-id')) };
+  return Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined));
+}
 const failureStage = error => error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'network';
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const yearlyPlans = (jpy, usd) => ({ ...(jpy === undefined || jpy === '' ? {} : { JPY_YEAR: planId(jpy) }),
@@ -160,9 +183,8 @@ export function createPaypal(config, fetcher = fetch) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       if (!res.ok) {
         if (res.status === 401 && token === credential) token = undefined;
-        await res.body?.cancel();
-        if (subscriptionRead && res.status === 404) throw new ProviderSubscriptionNotFound();
-        unavailable('request', res.status);
+        if (subscriptionRead && res.status === 404) { await res.body?.cancel(); throw new ProviderSubscriptionNotFound(); }
+        unavailable('request', res.status, await refusal(res, operation(method, path)));
       }
       if (res.status === 204) return null;
       try { return await json(res); } catch { unavailable('response', res.status); }
