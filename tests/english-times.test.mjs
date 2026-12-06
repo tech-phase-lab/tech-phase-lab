@@ -127,7 +127,8 @@ test("the changed screens take their times from the display-time helper", () => 
     "../app/research/stocks/stock-directory.tsx": /asOfLabel\(displayClock\(asOf, lang\), lang\)/,
     "../app/research/deep-analysis-panel.tsx": /zoneLabel\(lang\)/,
     "../app/research/freshness-notice.tsx": /zoneLabel\(lang\)/,
-    "../app/research/account/billing/billing-data.ts": /displayParts\(Date\.parse\(iso\), ja \? "ja" : "en"/,
+    // Billing and contract dates: the Japan-time billing day on both sites (Dec 6), still through the helper.
+    "../app/research/account/billing/billing-data.ts": /displayParts\(Date\.parse\(iso\), "ja"/,
     "../app/resolute/home/screen.tsx": /formatDisplay/,
     "../app/resolute/checkout/screen.tsx": /formatDisplay/,
   };
