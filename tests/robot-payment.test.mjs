@@ -825,7 +825,8 @@ test('coming back after stopping (owner, Dec 6): a new card plan starts where th
   const {liveHandler: handler} = await import('../services/tech-phase-billing/live-http.mjs');
   const env = {VERCEL_ENV: 'production', TECH_PHASE_PAYPAL_ENV: 'live', TECH_PHASE_BILLING_LIVE_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED: 'true',
     TECH_PHASE_BILLING_LIVE_SALES_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app'};
-  const failing = Object.assign(new Error('PAYPAL_UNAVAILABLE'), {detail: {stage: 'request', status: 422}});
+  const failing = Object.assign(new Error('PAYPAL_UNAVAILABLE'), {detail: {stage: 'request', status: 422, op: 'subscription-create', name: 'UNPROCESSABLE_ENTITY',
+    issue: 'private detail with spaces', debugId: 'f00dbabe12345', paypalAnswered: true, body: 'private'}});
   const logged = [], original = console.error; console.error = line => logged.push(line);
   try {
     const live = handler({env, identity: async () => 'user_Member', services: async () => ({card: null, checkout: {start: async () => { throw failing; }}})});
@@ -833,7 +834,8 @@ test('coming back after stopping (owner, Dec 6): a new card plan starts where th
       body: JSON.stringify({currency: 'JPY', period: 'month', acceptedTerms: 'pro-live-v1', consentAt: CONSENT})}), 'create');
     assert.equal(response.status, 503);
   } finally { console.error = original; }
-  assert.deepEqual(logged.map(line => JSON.parse(line)), [{event: 'TECH_PHASE_CHECKOUT_FAILED', action: 'create', code: 'PAYPAL_UNAVAILABLE', stage: 'request', status: 422}]);
+  assert.deepEqual(logged.map(line => JSON.parse(line)), [{event: 'TECH_PHASE_CHECKOUT_FAILED', action: 'create', code: 'PAYPAL_UNAVAILABLE', stage: 'request', status: 422,
+    op: 'subscription-create', name: 'UNPROCESSABLE_ENTITY', debugId: 'f00dbabe12345', paypalAnswered: true}]);
 });
 
 test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card or deletion; a resumed plan shows its real last day', async t => {

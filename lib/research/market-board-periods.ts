@@ -160,3 +160,20 @@ export function volumeBars(bars: Bar[], height: number): { height: number; exten
     return { height: volume > 0 ? Math.max(VOLUME_FLOOR, volume / max * height) : 0, extended: segmentOf(bar.at) !== "regular" };
   });
 }
+
+/** The chart's right-axis numbers (owner, Dec 6: ドル円 read 「161」「161」「161」, ユーロ円 「174」 on every line). The old rule gave a price of 100 or more no
+ * decimals whatever the span, so four grid lines 0.03 yen apart all printed the same. The number of decimals now follows the gap between two grid
+ * lines (`span` / 4): at least the old count, and enough that neighbouring lines differ (at most 6). Wide spans print exactly as before. */
+export function axisFormatter(span: number): (value: number) => string {
+  const gap = span / 4;
+  const need = gap > 0 && Number.isFinite(gap) ? Math.min(6, Math.max(0, Math.ceil(-Math.log10(gap)))) : 0;
+  return (value: number) => {
+    const a = Math.abs(value);
+    if (a >= 10000) {
+      const thousands = value >= 100000 ? 0 : 1;
+      if (gap >= 10 ** (3 - thousands)) return `${(value / 1000).toFixed(thousands)}K`;
+      return value.toFixed(need);
+    }
+    return value.toFixed(Math.max(a >= 100 ? 0 : a >= 10 ? 2 : 4, need));
+  };
+}

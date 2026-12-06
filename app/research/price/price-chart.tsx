@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { liveBand, sessionTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { axisFormatter, liveBand, sessionTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -15,7 +15,6 @@ function jstText(at: string): string {
   const p = Object.fromEntries(displayParts(iso, "ja", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-CA").map(part => [part.type, part.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:00`;
 }
-const axis = (value: number) => Math.abs(value) >= 10000 ? `${(value / 1000).toFixed(value >= 100000 ? 0 : 1)}K` : Math.abs(value) >= 100 ? value.toFixed(0) : Math.abs(value) >= 10 ? value.toFixed(2) : value.toFixed(4);
 
 /** The chart of the design's F and G sheets: candles (or an area line), volume bars, moving averages, thin grid, a gold crosshair with price
  * and date tags on the axes. `detail` is 390×350 with volume; `market` is 390×260 without. Everything is drawn in a 390-wide frame that scales. */
@@ -83,10 +82,15 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   const pad = (hi0 - lo0 || hi0 * 0.02) * (variant === "detail" ? 0.08 : 0.1), lo = lo0 - pad, hi = hi0 + pad, step = pw / slots, bw = Math.max(1.2, Math.min(14, step * 0.62));
   const X = (k: number) => step * (k + 0.5), Y = (v: number) => PT + (hi - v) / (hi - lo) * (priceBottom - PT);
   const rising = bars[n - 1].close >= bars[0].close;
+  // The axis numbers carry as many decimals as the span needs (owner, Dec 6: 「161」 on every line of ドル円).
+  const axis = axisFormatter(hi - lo);
   const grid = [0, 1, 2, 3].map(i => { const v = hi - (hi - lo) * (i + 0.5) / 4; return { y: Y(v), label: axis(v) }; });
   const ticks = bySession ? sessionTicks(bars, before[before.length - 1], ja ? "ja" : "en").filter((tick, k, all) => !k || step * (tick.index - all[k - 1].index) >= 34) : null;
-  const dateIdx = ticks ? [] : (interval === "intraday" && jst && bars[0].at.slice(0, 10) !== bars[n - 1].at.slice(0, 10) ? [0.12, 0.37, 0.62, 0.87] : [0.1, 0.3, 0.5, 0.7, 0.9]).map(f => Math.min(n - 1, Math.round(n * f)));
   const local = (at: string) => jst && interval === "intraday" ? jstText(at) : at;
+  // Four places, not five, when the labels carry a date ("12/6 15:35"): the same test as `label` below, on the times as shown (owner, Dec 6: ユーロ円 5分
+  // ran 「12/6 15:3512/6 18:45…」 together, because the New York dates were one day while the Japan-time labels spanned two).
+  const twoDays = interval === "intraday" && local(bars[0].at).slice(0, 10) !== local(bars[n - 1].at).slice(0, 10);
+  const dateIdx = ticks ? [] : (twoDays ? [0.12, 0.37, 0.62, 0.87] : [0.1, 0.3, 0.5, 0.7, 0.9]).map(f => Math.min(n - 1, Math.round(n * f)));
   const label = (raw: string) => { const at = local(raw); return interval === "intraday" ? (local(bars[0].at).slice(0, 10) === local(bars[n - 1].at).slice(0, 10) ? at.slice(11, 16) : `${Number(at.slice(5, 7))}/${Number(at.slice(8, 10))} ${at.slice(11, 16)}`)
     : interval === "weekly" ? `${at.slice(2, 4)}/${Number(at.slice(5, 7))}` : `${Number(at.slice(5, 7))}/${Number(at.slice(8, 10))}`; };
   const volumes = withVolume ? volumeBars(bars, VH) : [];

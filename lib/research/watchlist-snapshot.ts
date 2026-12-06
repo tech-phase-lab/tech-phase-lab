@@ -1,8 +1,8 @@
 import { parseFavoriteLists, usableFavoriteQuote, type FavoriteLists, type FavoriteQuote } from "./favorite-lists.ts";
 
 /** The watchlist's last screen on this device (owner, Nov 25: the rows must show their price and chart the moment the page opens).
- * The page draws its rows from this copy at once and asks the server in the background as before, so it costs no provider credit:
- * the requests are the ones the page always made, only nothing waits for them. Quotes are public market data, kept per device.
+ * Owner, Dec 6 (「前回の株価が一瞬表示される」): the stored quotes are no longer drawn as a row's price before the server answers; they only
+ * give a live answer without a path the day's earlier path. Quotes are public market data, kept per device.
  * A signed-in member's lists are kept beside them only with the sign-in they belong to (`owner`), and shown only while the same
  * sign-in is still loading; a stale price keeps its existing 「最終取得」 label (lib/research/watchlist-freshness.ts). */
 export const watchlistSnapshotKey = "tech-phase:watchlist-snapshot:v1";
