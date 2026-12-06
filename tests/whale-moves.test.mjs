@@ -159,17 +159,21 @@ test("fast open (owner, Nov 26): one shared server copy behind the membership ch
 });
 
 // Owner, Dec 6: the four tabs (役員売買・自社株買い・空売り・機関) on one row again on phones. #1068 (Dec 1) had made them two rows of two.
-// Then 14px in English too (no smaller English font): the tabs lose their side padding on phones instead.
-test("whale tracks: the four tabs stay on one row, each label on one line, 14px in both languages", () => {
+// Then: never cram (the English labels had run together at 360px). At least 16px between labels; English is one row at 14px, else one
+// row at 13px, else two rows of two at 14px, by the width of the tab row. Japanese is one row at 14px everywhere.
+test("whale tracks: the tabs never run together; English falls back to 13px, then to two rows of two", () => {
   const css = readFileSync(new URL("../app/research/whales/whales.module.css", import.meta.url), "utf8");
-  assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, auto\);/m);
+  assert.match(css, /^\.sheet \{[^}]*container:whale-sheet \/ inline-size;/m);
+  assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, auto\); column-gap:16px;/m);
   const button = css.match(/^\.tabs button \{([^}]*)\}/m)?.[1] ?? "";
   assert.match(button, /font-size:14px;/);
   assert.match(button, /white-space:nowrap;/);
-  const phone = css.match(/@media \(max-width: 420px\) \{(.*)\}\s*$/m)?.[1] ?? "";
-  assert.match(phone, /\.tabs button \{ padding:0; \}/);
-  assert.doesNotMatch(css, /repeat\(2, 1fr\)/);
-  assert.doesNotMatch(css, /\.tabs[^{]*\{[^}]*font-size:(?!14px)/);
+  assert.match(button, /padding:0;/);
+  // 14px English labels take about 286px: with three 16px gaps, 334px. 13px: 266px, 314px.
+  assert.match(css, /^@container whale-sheet \(max-width: 333\.98px\) \{ \.tabs:lang\(en\) button \{ font-size:13px; \} \}$/m);
+  assert.match(css, /^@container whale-sheet \(max-width: 313\.98px\) \{ \.tabs:lang\(en\) \{ grid-template-columns:repeat\(2, 1fr\); column-gap:0; \} \.tabs:lang\(en\) button \{ font-size:14px; \} \}$/m);
+  assert.doesNotMatch(css, /\.tabs[^{]*\{[^}]*font-size:(?!1[34]px)/);
+  assert.doesNotMatch(css, /:lang\(ja\)/);
   assert.deepEqual(WHALE_TABS.map(tab => tab.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
   assert.deepEqual(WHALE_TABS.map(tab => tab.en), ["Insiders", "Buybacks", "Short interest", "Institutions"]);
 });
