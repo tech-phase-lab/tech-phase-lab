@@ -67,6 +67,14 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
           typeof termsVersion !== 'string' || !termsVersion || termsVersion.length > 128 ||
           typeof consentAt !== 'string' || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
       return transaction(async db => {
+        // A PayPal checkout whose create failed (no PayPal subscription id, no payment, past the create window) is not a contract:
+        // the member never saw an approval link. It must not block a new checkout for another plan or currency (production, Dec 6:
+        // 409 existing-subscription after a failed monthly create). Closed the way the card checkout closes it ('expired').
+        // A row still inside the window, or with a PayPal id, keeps today's behaviour (resume / EXISTING_SUBSCRIPTION).
+        // Card rows are left to the card store (releaseUnpaid); provider is read through to_jsonb so a database without 014 works.
+        await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now()
+          WHERE user_id=$1 AND ${NEVER_ATTACHED_SQL(S)} AND coalesce(to_jsonb(subscriptions)->>'provider','paypal')<>'robotpayment'`,
+          [userId,new Date()]);
         // The partial unique index also protects different keys and concurrent requests.
         // terms_consent_at needs db/tech-phase/010_terms_consent.sql applied first (scripts/tech-phase/apply-terms-consent.mjs).
         await db.query(`INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at)
