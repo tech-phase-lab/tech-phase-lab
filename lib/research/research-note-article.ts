@@ -70,6 +70,8 @@ function splitFact(text: Copy): { label: Copy; value: Copy } | null {
 const metricNumbers = (event: ResearchEvent) => event.metrics.slice(0, 4).map(metric => ({ label: metricNames[metric.name] ?? copy(metric.name, metric.name), value: copy(valueLabel(metric), valueLabel(metric)) }));
 
 export function researchNoteArticle(event: ResearchEvent): ResearchNote {
+  // Dec 6 (owner): the article written from the announcement's full text, when the monitor has one; only those are offered.
+  if (event.noteArticle) return event.noteArticle;
   const curated = curatedNotes[event.id];
   if (curated) return { ...curated, numbers: curated.numbers.length ? curated.numbers : metricNumbers(event) };
   if (event.id.startsWith("ir-result-")) {

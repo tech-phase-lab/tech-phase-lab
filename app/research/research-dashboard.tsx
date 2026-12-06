@@ -347,7 +347,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
               {(tab === "saved" || saved.includes(active.id)) && <ResearchStamps chosen={collection.document.stamps?.[active.id] ?? []} lang={lang} editable={collection.editable} onToggle={stamp => setStorageError(!collection.toggleStamp(active.id, stamp))} />}
               <section className={styles.noteSection}><h3 data-pdf="section">{t("何が発表されたか", "What was announced")}</h3><p data-ink-para="">{activeNote!.announced[lang]}</p></section>
               {activeNote!.numbers.length > 0 && <section className={styles.noteSection}><h3 data-pdf="section">{t("数字", "Key numbers")}</h3><div className={styles.noteNumbers} data-pdf="numbers" data-ink-para="">{activeNote!.numbers.map((item, index) => <div key={index}><span>{item.label[lang]}</span><strong>{item.value[lang]}</strong></div>)}</div></section>}
-              {activeNote!.why[lang].trim() && <section className={styles.noteSection}><h3 data-pdf="section">{t("投資家にとって大事な点", "Why it matters")}</h3><div className={styles.noteWhy} data-pdf="why" data-ink-para=""><p>{activeNote!.why[lang]}</p></div></section>}
+              {activeNote!.why[lang].trim() && <section className={styles.noteSection}><h3 data-pdf="section">{t("投資家にとって大事な点", "Why it matters")}</h3><div className={styles.noteWhy} data-pdf="why" data-ink-para="">{activeNote!.why[lang].split("\n\n").map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div></section>}
               {active.sources[0]?.url && <a className={styles.noteOriginal} href={active.sources[0].url} target="_blank" rel="noreferrer" data-pdf="original">{t("元の発表を読む", "Read the original")} ›</a>}
               </ResearchNotebook>
             </article>}

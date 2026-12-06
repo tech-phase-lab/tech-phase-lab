@@ -26,7 +26,7 @@ async function LiveHomeData() {
   }
   // The news feed is not embedded in this public page: it carries the watched companies' stories in full, and FREE may see only the
   // limited feed that /api/research/news returns after a server-side membership check (the page starts that request with the HTML).
-  return <LiveHomeUpdate events={currentEvents.map(publicEvent)} news={null} />;
+  return <LiveHomeUpdate events={currentEvents.map(publicEvent)} news={null} articles={live.articles} />;
 }
 
 export default function ResearchPage() {

@@ -1929,6 +1929,7 @@ button.savedCount { font:inherit; background:none; cursor:pointer; }
 .noteNumbers strong { font-size:17px; font-weight:700; line-height:1.45; color:#f2f6fa; overflow-wrap:anywhere; }
 .noteWhy { padding:12px 16px; border-left:3px solid #3fd6a5; border-radius:8px; background:#0f1f1b; }
 .noteWhy p { font-size:15px; }
+.noteWhy p + p { margin-top:12px; }
 .noteOriginal { display:block; margin-top:20px; padding-top:14px; border-top:1px solid #1f2b3a; color:#3fd6a5; font-size:14.5px; text-decoration:none; }
 .noteOriginal:hover { text-decoration:underline; }
 @media (max-width:400px) { .detail .noteCompany + h2 { font-size:23px; } .noteSection p { font-size:15px; } .noteNumbers strong { font-size:16px; } }
