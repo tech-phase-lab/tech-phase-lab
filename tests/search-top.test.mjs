@@ -127,7 +127,7 @@ test("the first screen: snapshot only for members, the minute job keeps it withi
   assert.match(historyCss, /\.root\{[^}]*margin:22px 0 0/);
   assert.match(historyCss, /\.logo\{[^}]*border-radius:50%/);
   assert.match(historyCss, /\.logo img\{[^}]*width:71%/);
-  assert.match(themes, /"今日の注目" : "In focus today"/);
+  assert.match(themes, /"注目の銘柄" : "In focus"/);
   assert.match(themes, /"今日は大きな動きはありませんでした"/);
   assert.match(css, /\.panel\{[^}]*height:var\(--panel-h\)/);
   assert.match(css, /--panel-h:clamp\(252px,[^;]*,330px\)/);

@@ -142,7 +142,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   const drawn = useMemo(() => store.shown === null ? null : drawnSeries(shownRange, store.shown), [store.shown, shownRange]);
   const now = useMinute();
   const phase = marketPhase(new Date(now ?? 0));
-  const title = fixedTitle ?? shortName(profile?.name ?? quote?.name ?? ticker);
+  const title = fixedTitle ?? shortName(profile?.name ?? quote?.name ?? ticker, ticker);
   const toggleStar = () => {
     if (registered) { for (const list of favorites.lists) if (list.tickers.includes(ticker)) favorites.setMembership(list.id, ticker, false); }
     else favorites.toggle(ticker, quote?.name ?? ticker);
@@ -188,7 +188,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
         <div className={styles.alert}><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20a2 2 0 0 0 4 0" /></svg>{t("価格通知", "Price alert")}</span><button type="button" onClick={() => setAlertOpen(true)}>{t("設定する", "Set up")}</button></div>
         {quote && <dl className={styles.info}>
           <div className={styles.row}><dt>{t("前日終値", "Previous close")}</dt><dd>{quote.previousClose ? plain(quote.previousClose) : "—"}</dd></div>
-          <div className={styles.rowGauge}><div className={styles.line}><span>{t("本日の値幅", "Today's range")}</span><span>{quote.low && quote.high ? `${plain(quote.low)} — ${plain(quote.high)}` : "—"}</span></div><GaugeBar low={quote.low ?? null} high={quote.high ?? null} price={quote.price} /></div>
+          <div className={styles.rowGauge}><div className={styles.line}><span>{t("1日の値幅", "Day's range")}</span><span>{quote.low && quote.high ? `${plain(quote.low)} — ${plain(quote.high)}` : "—"}</span></div><GaugeBar low={quote.low ?? null} high={quote.high ?? null} price={quote.price} /></div>
           <div className={styles.rowGauge}><div className={styles.line}><span>{t("52週の値幅", "52-week range")}</span><span>{quote.week52Low && quote.week52High ? `${plain(quote.week52Low)} — ${plain(quote.week52High)}` : "—"}</span></div><GaugeBar low={quote.week52Low ?? null} high={quote.week52High ?? null} price={quote.price} /></div>
           {!bare && <>
             <div className={styles.row} style={{ borderTop: "1px solid rgba(217,180,106,.14)" }}><dt>{t("出来高", "Volume")}</dt><dd>{quote.volume ? compact(quote.volume) : "—"}</dd></div>

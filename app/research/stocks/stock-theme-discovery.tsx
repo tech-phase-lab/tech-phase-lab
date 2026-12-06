@@ -57,7 +57,7 @@ export default function StockThemeDiscovery({ lang, onSelect, focus }: { lang: L
       <div className={styles.stocks}>
         {theme ? <ul className={styles.rows}>{theme.stocks.map(([ticker, name]) => <Row key={ticker} ticker={ticker} name={name} change={changes[ticker]} onSelect={onSelect} />)}</ul>
           : <>
-            <div className={styles.focusHead}><h3>{ja ? "今日の注目" : "In focus today"}</h3>{focus?.session && <span>{focusLabel(focus, lang)}</span>}</div>
+            <div className={styles.focusHead}><h3>{ja ? "注目の銘柄" : "In focus"}</h3>{focus?.session && <span>{focusLabel(focus, lang)}</span>}</div>
             {focus && focus.session && !focus.rows.length ? <p className={styles.quiet}>{ja ? "今日は大きな動きはありませんでした" : "No big moves today"}</p>
               : <ul className={`${styles.rows} ${styles.focusRows}`}>{(focus?.rows ?? []).map(row => <Row key={row.ticker} ticker={row.ticker} name={THEME_NAMES[row.ticker] ?? row.name} change={row.change} onSelect={onSelect} />)}</ul>}
           </>}

@@ -59,7 +59,7 @@ export default function SearchRows({ results, lang, onSelect, sectors = {} }: { 
     const chart = shown ? favoriteIntradayChart(shown) : null;
     const values = chart && shown && Date.parse(shown.asOf) > Date.parse(chart.end) && shown.price !== chart.values[chart.values.length - 1] ? [...chart.values, shown.price] : chart?.values;
     const tag = searchResultTag(entry.ticker, sectors[entry.ticker], fetchedSectors[entry.ticker])?.[lang];
-    const name = searchResultName(entry.ticker, shortName((quote ? data?.[entry.ticker]?.name : undefined) ?? entry.name), lang);
+    const name = searchResultName(entry.ticker, shortName((quote ? data?.[entry.ticker]?.name : undefined) ?? entry.name, entry.ticker), lang);
     const registered = favorites.lists.some(item => item.tickers.includes(entry.ticker));
     return <li className={styles.row} key={keyOf(entry)} data-ticker={entry.ticker}>
       <button type="button" className={styles.main} onClick={() => onSelect(entry)} aria-label={`${entry.name} ${entry.ticker}`}>
