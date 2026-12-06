@@ -242,12 +242,13 @@ except the 22, which are already in ハイテク速報), and must feel like news
   The call plan is unchanged (one request per round, the same 240-second pace).
 - **The watched companies are left out of 注目トピック** (`TOPIC_EXCLUDED` / `watchedTopic` in `lib/research/topics.ts`): a story filed
   under any of the 22 (GOOG counting as GOOGL) is not a topic card, even when it is filed under another company too. Market news
-  (MKT) stays. The home band and the home list still carry the watched companies' Stock News API stories (their design and rules
-  are unchanged; they read the same feed, so they also see the longer window below and the off-topic rule).
+  (MKT) stays. The home band and the home list still carry the watched companies' Stock News API stories, unchanged.
 - **72 hours and higher caps for the market and the other companies** (`company_wire.public_feed`): `PUBLIC_TOPIC_HOURS` = 72, so a
   weekend still shows the latest items, newest first; MKT up to `PUBLIC_MARKET_ROWS` = 60 rows, any other company up to
   `PUBLIC_TOPIC_PER_COMPANY` = 20, all of them together up to `PUBLIC_TOPIC_ROWS` = 400. The watched companies keep 24 hours and their
-  own allowance (ハイテク速報 is unchanged). The site keeps a company's newest `WIRE_ROWS_MAX` = 60 rows (`lib/research/company-wire.ts`);
+  own allowance (ハイテク速報 is unchanged). The home has not changed: a row outside the home's earlier window and cap (24 hours, the
+  newest ten per company) carries `topicOnly`, and only 注目トピック shows it (`parseTopicWire`); the home band and list
+  (`homeStockWire`, `withoutTopicOnly`) and every page that reads the feed with `parseCompanyWire`'s default leave it out. The site keeps a company's newest `WIRE_ROWS_MAX` = 60 rows (`lib/research/company-wire.ts`);
   before, a company with more than 20 rows was dropped whole. The site reads the feed up to `COMPANY_WIRE_MAX_BYTES` (2 MB, was 400 KB).
 - **TV and talk channels are dropped before translation** (`company_wire.TALK_PUBLISHER`, the same pattern as `TV_PUBLISHER` in
   `lib/research/topic-noise.ts`): Bloomberg Markets and Finance, Bloomberg Television, CNBC Television, CNBC International TV,
@@ -255,9 +256,13 @@ except the 22, which are already in ハイテク速報), and must feel like news
   stored rows are not sent to the model. They appear under `stockNewsPublishers.dropped` on `/health`.
 - **Follow-ups rise to the top.** A card that joins several reports of one story (the same event, the same headline, or the
   same-story word rule) carries the newest report's time, so a story with a newer report moves to the top.
-- **Market-stream lifestyle stories are off topic** (`company_wire.MARKET_OFF_TOPIC`, `MARKET_OFF_TOPIC` in
-  `lib/research/topic-noise.ts`): a market-stream (MKT) headline about skiing, resorts, travel, restaurants, food and drink,
-  fashion, sports or entertainment is dropped before translation (WSJ's "The Boss Behind the Ikon Ski Pass Bets There Is Still
-  Room to Grow" reached 注目トピック at 05:00 on Dec 6). A company's own story with those words, under its ticker, is kept. The
-  translator's relevance rule also names travel, leisure, hospitality, ski resorts, restaurants, food and drink, fashion,
-  real-estate features and non-tech executive profiles as off-topic.
+- **Relevance (owner, Dec 6: 「市場のことは？有事は？ゴールドとかは？米国の優秀な企業、有名企業とかは普通に配信してほしい」).** No keyword
+  filter: the translator's relevance rule (`company_wire.POLICY`) decides. Relevant: (a) US high-tech; (b) market and macro news
+  (indices, rates and central banks, jobs, inflation, oil and energy, politics, tariffs, wars, geopolitics and emergencies);
+  (c) gold, silver, copper, other commodities and the dollar; (d) real company news (results, deals, guidance, executives,
+  lawsuits, regulation, big moves) of well-known or large US companies in any sector (JPMorgan, Walmart, Costco, Lilly, Disney,
+  Nike, McDonald's, Starbucks, Carnival, Boeing, Caterpillar, Berkshire ...); (e) crypto only for an extreme or market-wide move.
+  Off-topic only: pure lifestyle and feature pieces (travel tips, recipes, profiles of leisure businesses such as WSJ's "The Boss
+  Behind the Ikon Ski Pass Bets There Is Still Room to Grow"), celebrity, sports results, local news, and small or little-known
+  companies outside high tech. The earlier blanket exclusion of consumer goods, retail, banks, insurers, health, pharma and crypto
+  is gone. This rule applies to every translated headline, so the home and ハイテク速報 stop missing these stories too.

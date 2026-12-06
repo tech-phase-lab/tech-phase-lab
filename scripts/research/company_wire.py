@@ -439,7 +439,7 @@ Also write shortJa for every news item: the same headline as one short Japanese 
 Also judge each headline (kind). "news" states a concrete fact about the company's business or its stock: results, guidance, a deal, order, investment, product, partnership, lawsuit, regulatory step, executive change, an analyst rating or price-target change, or a market move together with its stated cause.
 "not-news" is everything else, for example: investment advice or opinion ("should you buy", "which stock is better", "X vs Y", "a buying opportunity", "buy the dip"); comparisons and listicles; price predictions and forecasts; any headline that asks a question or starts with "Why" or "What" without giving the answer; teasers that hide their answer ("here is why"); what-if or past-returns pieces; human-interest, hiring, workplace, lifestyle, culture, entertainment or feature stories (for example a vocational graduate getting a job, an employee's life story, a TV programme); and promotional or community posts.
 Also "not-news" (owner, Nov 9: judge strictly; when in doubt, choose not-news): an analyst blog's or columnist's own view or rating call about the company ("This isn't over (Upgrade)", "Why we are bullish", "3 key points for long-term investors"); vague mood or sector commentary with no concrete figure or event ("faces market challenges amid the AI sell-off", "stocks slide as investors worry"); how-to, tips and usage advice ("IT admins should check out the new features"); a headline where the named company is only incidental to another company's story; and rehashed older news with nothing new.
-Also judge relevance (owner, Nov 10). The site is about US high-tech stocks and what moves the market. Use "off-topic" for any headline outside both: relevant are (a) US high-tech companies and their sectors (semiconductors, AI, cloud, software, internet, devices, EVs, space, data centers, networking) and (b) market-moving macro news: stock indices, oil and energy prices, bond yields, interest rates and central banks, inflation and jobs data, politics and policy, tariffs, wars and geopolitics (for example the Strait of Hormuz), and statements by figures such as Trump or Musk that move stocks. Consumer goods, retail, banks and insurers (unless the story is about interest rates or markets), health and pharma, crypto, sports, entertainment, celebrity, local and lifestyle news are "off-topic". Travel, leisure, hospitality, ski resorts and season passes, restaurants, food and drink, fashion, real-estate features and profiles of executives of companies outside high tech are "off-topic" too (owner, Dec 6: "The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" = off-topic). A headline can be both news and off-topic: choose "off-topic" then.
+Also judge relevance (owner, Nov 10; widened Dec 6). The site is about US high-tech stocks, what moves the market, and the news of well-known US companies. Relevant (never "off-topic"): (a) US high-tech companies and their sectors (semiconductors, AI, cloud, software, internet, devices, EVs, space, data centers, networking); (b) market and macro news: stock indices, bond yields, interest rates and central banks (a Fed decision), inflation and jobs data, oil and energy prices, politics and policy, tariffs, wars, geopolitics and emergencies (for example the Strait of Hormuz, an attack, a disaster), and statements by figures such as Trump or Musk that move stocks; (c) gold, silver, copper and other commodities, and the dollar; (d) real company news (results, deals, guidance, executive changes, lawsuits, regulation, big stock moves) about well-known or large US companies in any sector, for example banks such as JPMorgan, retailers such as Walmart and Costco, pharma such as Lilly, consumer brands such as Disney, Nike, McDonald's and Starbucks, travel and leisure companies such as Carnival, industrials such as Boeing and Caterpillar, and Berkshire Hathaway; (e) crypto only for an extreme or market-wide move (a Bitcoin crash). Only these are "off-topic": pure lifestyle and feature pieces (travel tips, recipes, profiles of leisure businesses or their bosses, for example "The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" = off-topic), celebrity, sports results, local news, and news of small or little-known companies outside high tech. A headline can be both news and off-topic: choose "off-topic" then.
 Examples: "Why AMD, Micron, Sandisk and Nvidia stocks are falling in premarket today" = not-news. "Which AI memory stock is the better buy?" = not-news. "ASML has orders and pricing power, but what it lacks is time" (an editorial take with no concrete business fact) = not-news. "At 21 at SK hynix, at 27 a home in Seoul: a vocational school's comeback" = not-news. "Sandisk: This isn't over (Upgrade)" = not-news. "CoreWeave faces market challenges amid AI sector sell-off" = not-news. "Core Scientific: 3 key points for long-term investors" = not-news. "IT admins should check out new features recently added to Entra" = not-news. "Micron raises fiscal Q1 guidance on HBM demand" = news. "Nvidia shares fall 3% after tighter export curbs" = news. When a headline states a concrete business fact, use "news" even if it is minor.
 """ + japanese_names.policy_line() + """
 Translate every clause of the headline, including a reversal or contrast ("days after saying it wouldn't", "despite", "but"): "Nvidia brings back Jensen Huang as CEO, days after saying it wouldn't" = 「エヌビディア、復帰させないと述べた数日後に一転、ジェンセン・フアン氏をCEOに復帰」, never only 「数日でCEO復帰」. Translate idioms by their meaning, not word by word: "a market reckoning" = 市場の厳しい調整, never 市場評価.
@@ -845,28 +845,12 @@ def off_subject(ticker, title):
     return bool(own) and not own.search(title or '') and not ticker_named(ticker, title)
 
 
-# Owner, Dec 6 (WSJ's "The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" reached 注目トピック at 05:00 under 市場):
-# the market stream (MKT) carries lifestyle, leisure, sports and entertainment stories that are neither tech nor market news. Such a
-# headline in the market stream is dropped before translation. Only MKT rows are judged: a company's own story (Airbnb's bookings,
-# Netflix's sports rights) comes under its ticker. The same words are MARKET_OFF_TOPIC in lib/research/topic-noise.ts.
-MARKET_OFF_TOPIC = re.compile(
-    r'\b(?:ski(?:ing|ers?)?|ski[- ]?pass(?:es)?|snowboard\w*|golf(?:ers?|ing)?|tennis|NFL|NBA|MLB|NHL|Super Bowl|World Cup|Olympics?|soccer'
-    r'|baseball|basketball|hockey|cruises?|cruise lines?|vacations?|resorts?|restaurants?|chefs?|recipes?|wines?|whiske?y|cocktails?'
-    r'|fashion|handbags?|celebrit(?:y|ies)|weddings?|royal family|horoscopes?|box office|Oscars?|Grammys?|Emmys?|theme parks?)\b', re.I)
-
-
-def market_off_topic(ticker, title):
-    """True for a market-stream (MKT) headline about lifestyle, leisure, sports or entertainment (MARKET_OFF_TOPIC)."""
-    return ticker == 'MKT' and bool(MARKET_OFF_TOPIC.search(title or ''))
-
-
 def locally_rejected(row, ticker=None):
-    """A row that is never sent to the model: its title is hidden by the site anyway, its Stock News publisher is not taken, it is
-    a search-feed copy filed under a company it is not about (off_subject; judged when the row or the caller names the ticker), or a
-    market-stream lifestyle story (market_off_topic)."""
+    """A row that is never sent to the model: its title is hidden by the site anyway, its Stock News publisher is not taken, or it is
+    a search-feed copy filed under a company it is not about (off_subject; judged when the row or the caller names the ticker)."""
     if ticker is None and 'ticker' in row.keys():
         ticker = row['ticker']
-    return (hidden_title(row['title']) or dropped_publisher(row) or market_off_topic(ticker, row['title'])
+    return (hidden_title(row['title']) or dropped_publisher(row)
             or bool(ticker and 'source' in row.keys() and row['source'] in SEARCH_FEEDS and off_subject(ticker, row['title'])))
 
 
@@ -977,7 +961,7 @@ def prefilter(db, now_ts):
     the reason 'prefilter', so it is never sent to the model, and count it in the day's ``prefiltered``. Returns how many were marked.
     It changes nothing on the site: public_feed hides these titles by the same checks."""
     since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
-    rows = db.execute('''SELECT w.article, w.ticker, w.title, w.source, w.publisher, w.url FROM company_wire w
+    rows = db.execute('''SELECT w.article, w.title, w.source, w.publisher, w.url FROM company_wire w
       LEFT JOIN company_wire_article_ja j ON j.article=w.article LEFT JOIN company_wire_article_attempts a ON a.article=w.article
       WHERE j.article IS NULL AND a.article IS NULL AND w.published_at>=?''', (since,)).fetchall()
     verdict = {}
@@ -1374,7 +1358,11 @@ def public_feed(db, now_ts=None):
       j.title_ja, j.short_ja, j.short_en, j.summary_ja
       FROM company_wire w JOIN company_wire_article_ja j ON j.article=w.article WHERE w.published_at>=? AND w.source='stocknews'
       AND w.ticker NOT IN ({marks}) ORDER BY w.published_at DESC LIMIT 3000''', (topic_since, *sorted(WATCHED))).fetchall()
+    # The home's band and list keep what they showed before Dec 6 (the owner has not changed the home): a row is marked topicOnly
+    # unless it is within PUBLIC_HOURS and among its company's newest PUBLIC_PER_COMPANY such rows, the window and cap of before. The
+    # site shows a topicOnly row on 注目トピック only.
     served = 0
+    home = {}
     for r in extra:
         cap = PUBLIC_MARKET_ROWS if r['ticker'] == 'MKT' else PUBLIC_TOPIC_PER_COMPANY
         if served >= PUBLIC_TOPIC_ROWS:
@@ -1382,9 +1370,12 @@ def public_feed(db, now_ts=None):
         if r['ticker'] in WATCHED or locally_rejected(r) or LAW_FIRM_SOLICITATION.search(r['title_ja'] or '') or len(items.get(r['ticker'], [])) >= cap:
             continue
         served += 1
+        on_home = r['published_at'] >= since and home.get(r['ticker'], 0) < PUBLIC_PER_COMPANY
+        home[r['ticker']] = home.get(r['ticker'], 0) + on_home
         items.setdefault(r['ticker'], []).append({'id': r['key'], 'titleEn': r['title'], 'titleJa': r['title_ja'], 'shortJa': r['short_ja'] or None, 'shortEn': r['short_en'] or None,
                                                  'publisher': r['publisher'], 'origin': r['origin'], 'url': r['url'], 'publishedAt': r['published_at'],
-                                                 'source': 'stocknews', **sentiment_field(r), **summary_fields(r), **event_field(r, events)})
+                                                 'source': 'stocknews', **sentiment_field(r), **summary_fields(r), **event_field(r, events),
+                                                 **({} if on_home else {'topicOnly': True})})
     return {'ok': True, 'items': items}
 
 

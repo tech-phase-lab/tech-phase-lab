@@ -70,11 +70,34 @@ test("a story with a newer report carries the newest report's time and rises to 
   assert.equal(alone[0].at, iso(180));
 });
 
-test("a market-stream lifestyle story is not a topic; a company's own story with the same words is", () => {
-  assert.equal(topicNoise("The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow", "WSJ", ["MKT"]), "off-topic");
-  assert.equal(topicNoise("Cruise lines see record bookings", "Reuters", ["MKT"]), "off-topic");
-  assert.equal(topicNoise("Treasury yields jump after jobs report", "WSJ", ["MKT"]), null);
-  assert.equal(topicNoise("Hormuz disruption has cost Qatar billions, energy minister says", "CNBC", ["MKT"]), null);
-  assert.equal(topicNoise("Airbnb expands into ski resorts with a new booking feature", "Reuters", ["ABNB"]), null);
-  assert.equal(topicNoise("Netflix wins NFL streaming rights", "Reuters", ["NFLX", "MKT"]), null);
+test("no keyword filter drops market, emergency, gold or well-known US company news (owner, Dec 6)", () => {
+  for (const [title, tickers] of [
+    ["Gold hits a record as the dollar slides", ["MKT"]], ["Oil jumps after an attack on tankers in the Strait of Hormuz", ["MKT"]],
+    ["Fed holds rates steady and signals two cuts next year", ["MKT"]], ["Walmart beats earnings estimates and raises its outlook", ["WMT"]],
+    ["JPMorgan profit rises on trading boom", ["JPM"]], ["Disney names a new chief executive", ["DIS"]],
+    ["Carnival raises its outlook as cruise bookings hit a record", ["CCL"]], ["Cruise lines see record bookings", ["MKT"]],
+    ["Netflix wins NFL streaming rights", ["NFLX", "MKT"]], ["Bitcoin plunges 14% in a market-wide crypto sell-off", ["MKT"]],
+  ]) assert.equal(topicNoise(title, "Reuters", tickers), null, title);
+  const wire = parseCompanyWire({ ok: true, items: {
+    MKT: [row("Gold hits a record as the dollar slides", "金が最高値、ドル安", 2)], WMT: [row("Walmart beats earnings estimates", "ウォルマート、予想上回る決算", 3)],
+    DIS: [row("Disney names a new chief executive", "ディズニー、新CEOを指名", 4)], CCL: [row("Carnival raises its outlook", "カーニバル、見通し引き上げ", 5)],
+  } }).items;
+  assert.equal(topicCards(null, wire, "ja").length, 4);
+});
+
+test("the home band and list leave out the rows only 注目トピック shows (topicOnly); 注目トピック keeps them", async () => {
+  const { parseTopicWire, withoutTopicOnly } = await import("../lib/research/company-wire.ts");
+  const { homeStockStories } = await import("../lib/research/home-stock-news.ts");
+  const answer = { ok: true, items: {
+    MKT: [row("Treasury yields rise on Fed bets", "米国債利回りが上昇", 10), { ...row("Gold hits a record on Friday", "金が金曜に最高値", 60 * 50), topicOnly: true }],
+    AAPL: [{ ...row("Apple opens a factory in Texas", "アップル、テキサスに工場", 60 * 30), topicOnly: true }],
+  } };
+  const topics = parseTopicWire(answer);
+  assert.deepEqual(topicCards(null, topics, "ja").map(card => card.title), ["米国債利回りが上昇", "アップル、テキサスに工場", "金が金曜に最高値"]);
+  assert.deepEqual(homeStockStories(topics, "ja").map(story => story.title), ["米国債利回りが上昇"], "the home is as before");
+  assert.deepEqual(Object.keys(withoutTopicOnly(topics)), ["MKT"]);
+  // Every other page parses the feed as before: no topicOnly row.
+  const plain = parseCompanyWire(answer).items;
+  assert.deepEqual(Object.keys(plain), ["MKT"]);
+  assert.equal(plain.MKT.length, 1);
 });

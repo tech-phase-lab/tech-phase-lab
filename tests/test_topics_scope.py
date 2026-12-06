@@ -85,17 +85,60 @@ class TopicFeedTests(unittest.TestCase):
             items = self.feed()
         self.assertEqual(sum(len(rows) for rows in items.values()), 25)
 
-    def test_tv_channels_and_market_lifestyle_stories_are_dropped_before_translation(self):
+    def test_the_home_keeps_its_24_hours_and_ten_rows_per_company(self):
+        """Owner, Dec 6: the home band and list read the same feed but have not changed; rows past the home's window or cap are marked
+        topicOnly, so only 注目トピック shows them."""
+        for i in range(14):
+            self.add('MKT', 1 + i)
+        self.add('MKT', 30, 'Market story from yesterday morning')
+        self.add('AAPL', 50, 'Apple story from two days ago')
+        self.add('AAPL', 3, 'Apple story from today')
+        items = self.feed()
+        home = [r for r in items['MKT'] if not r.get('topicOnly')]
+        self.assertEqual(len(home), company_wire.PUBLIC_PER_COMPANY)
+        self.assertEqual([r['titleEn'] for r in home], [r['titleEn'] for r in items['MKT'][:company_wire.PUBLIC_PER_COMPANY]], 'the newest ten')
+        self.assertEqual(len(items['MKT']), 15)
+        self.assertTrue(next(r for r in items['MKT'] if r['titleEn'] == 'Market story from yesterday morning')['topicOnly'])
+        self.assertEqual({r['titleEn']: r.get('topicOnly', False) for r in items['AAPL']},
+                         {'Apple story from today': False, 'Apple story from two days ago': True})
+
+    def test_tv_channels_are_dropped_before_translation_and_lifestyle_is_left_to_the_model(self):
         self.add('MKT', 1, 'Trump Puts Chips at Center of National Security', translated=False, publisher='Bloomberg Markets and Finance')
         self.add('MKT', 1, 'Fed officials weigh a December cut', translated=False, publisher='CNBC Television')
         self.add('MKT', 1, 'The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow', translated=False, publisher='WSJ')
-        self.add('MKT', 1, 'Treasury yields jump after jobs report', translated=False, publisher='WSJ')
-        self.add('ABNB', 1, 'Airbnb expands into ski resorts with new booking feature', translated=False, publisher='Reuters')
+        self.add('MKT', 1, 'Carnival raises its outlook as cruise bookings hit a record', translated=False, publisher='Reuters')
         with company_wire.connect(self.path) as db:
             company_wire.schema_translation(db)
             company_wire.prefilter(db, NOW.timestamp())
             pending = [r['title'] for r in company_wire.pending_rows(db, NOW.timestamp())]
-        self.assertEqual(sorted(pending), ['Airbnb expands into ski resorts with new booking feature', 'Treasury yields jump after jobs report'])
+        # No keyword filter (owner, Dec 6): the ski-pass profile goes to the model, which judges it off-topic by the prompt rules.
+        self.assertEqual(sorted(pending), ['Carnival raises its outlook as cruise bookings hit a record',
+                                           'The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow'])
+        self.assertFalse(hasattr(company_wire, 'MARKET_OFF_TOPIC'))
+
+
+class RelevancePromptTests(unittest.TestCase):
+    """Owner, Dec 6 (「市場のことは？有事は？ゴールドとかは？米国の優秀な企業、有名企業とかは普通に配信してほしい」)."""
+    def setUp(self):
+        start = company_wire.POLICY.index('Also judge relevance')
+        self.rule = company_wire.POLICY[start:company_wire.POLICY.index('\n', start)]
+        self.relevant, self.off = self.rule.split('Only these are "off-topic":')
+
+    def test_markets_emergencies_gold_and_well_known_us_companies_are_relevant(self):
+        for phrase in ('a Fed decision', 'wars, geopolitics and emergencies', 'gold, silver, copper', 'the dollar', 'JPMorgan', 'Walmart',
+                       'Costco', 'Lilly', 'Disney', 'Carnival', 'Nike', "McDonald's", 'Starbucks', 'Boeing', 'Caterpillar', 'Berkshire',
+                       'any sector', 'results, deals, guidance', 'a Bitcoin crash', 'US high-tech companies', 'stock indices', 'jobs data'):
+            self.assertIn(phrase, self.relevant, phrase)
+        for word in ('Disney', 'Carnival', 'Walmart', 'JPMorgan', 'gold', 'Fed', 'war'):
+            self.assertNotIn(word, self.off, word)
+
+    def test_only_lifestyle_features_celebrity_sports_local_and_small_companies_are_off_topic(self):
+        self.assertIn('"The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" = off-topic', self.off)
+        for phrase in ('travel tips', 'recipes', 'celebrity', 'sports results', 'local news', 'small or little-known companies outside high tech'):
+            self.assertIn(phrase, self.off, phrase)
+        # The old blanket exclusions are gone.
+        for phrase in ('Consumer goods, retail, banks and insurers', 'health and pharma', 'crypto, sports'):
+            self.assertNotIn(phrase, self.rule, phrase)
 
 
 class InStepTests(unittest.TestCase):
@@ -106,10 +149,8 @@ class InStepTests(unittest.TestCase):
         self.assertGreaterEqual(company_wire.PUBLIC_MARKET_ROWS, company_wire.PUBLIC_TOPIC_PER_COMPANY)
         self.assertGreaterEqual(company_wire.PUBLIC_MARKET_ROWS, company_wire.PUBLIC_PER_COMPANY + company_wire.PUBLIC_UNTRANSLATED)
 
-    def test_the_market_lifestyle_and_tv_patterns_match_the_sites(self):
+    def test_the_tv_pattern_matches_the_sites(self):
         source = (ROOT / 'lib' / 'research' / 'topic-noise.ts').read_text()
-        block = re.search(r'export const MARKET_OFF_TOPIC = new RegExp\(\[(.*?)\]\.join', source, re.S).group(1)
-        self.assertEqual(''.join(re.findall(r'String\.raw`([^`]*)`', block)), company_wire.MARKET_OFF_TOPIC.pattern)
         tv = re.search(r'const TV_PUBLISHER = /(.*?)/i;', source).group(1)
         self.assertEqual(tv, company_wire.TALK_PUBLISHER.pattern)
 

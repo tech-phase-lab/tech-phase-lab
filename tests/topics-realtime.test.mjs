@@ -68,7 +68,7 @@ test("ハイテク速報's FREE rule is unchanged: 30 minutes behind, newest fiv
   assert.ok(shown.every(row => Date.parse(row.at) <= now - 30 * 60_000), "nothing newer than 30 minutes");
   assert.ok(shown.length <= 5);
   // The routes and the first paint keep the projection for ハイテク速報.
-  assert.match(read("../app/api/research/company-wire/route.ts"), /items: projectFreeWire\(wire\.items, freeTechSelection\(feed, wire\.items\)\), stockNews: stockNewsWire\(wire\.items\)/);
+  assert.match(read("../app/api/research/company-wire/route.ts"), /const home = withoutTopicOnly\(wire\.items\);\n    return Response\.json\(\{ ok: true, items: projectFreeWire\(home, freeTechSelection\(feed, home\)\), stockNews: stockNewsWire\(wire\.items\)/);
   assert.match(read("../app/api/research/news/route.ts"), /feed = projectFreeNews\(feed, freeTechSelection\(feed, wire\)\);/);
   for (const path of ["../app/research/news/flash-page.tsx", "../app/research/companies/company-activity.tsx", "../app/research/use-alerts-unread.ts", "../lib/research/flash-rows.ts"]) {
     assert.doesNotMatch(read(path), /parseTopicWire|stockNews/, `${path} reads only the limited answer`);
