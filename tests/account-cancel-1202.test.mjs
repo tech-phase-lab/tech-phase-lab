@@ -194,30 +194,78 @@ async function mountDelete({ ja = true, info, resoluteBought = false }) {
 }
 const ready = over => ({ canDelete: true, reason: "ready", proWillBeCancelled: false, resoluteRenewalWillStop: false, proAccessLostAtDeletion: null, ...over });
 
-test("見本2: FREE only, PRO, and PRO with RESOLUTE show exactly the lines that apply", async () => {
-  const lines = host => [...host.querySelectorAll(".delWarn, .delLine")].map(el => el.textContent.replace(/^!/, ""));
-  const warn = "削除すると元に戻せません。保存したデータもすべて消えます。";
-  const pro = "PROの自動更新も止まります。12月31日までの残り期間は使えなくなり、返金はありません。";
-  const res = "購入したRESOLUTEも使えなくなります。";
-  for (const [info, bought, expected] of [
-    [ready(), false, [warn]],
-    [ready({ proAccessLostAtDeletion: `${year - 1}-10-01T03:00:00Z` }), false, [warn]], // PRO that already ran out: FREE
-    [ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END }), false, [warn, pro]],
-    [ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END }), true, [warn, pro, res]],
-    [ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END, resoluteRenewalWillStop: true }), false, [warn, pro, res]],
+// Owner pack account-delete-sheet-1206: no red box; a red "cannot be undone" line, then rows (name + one-line note).
+// Saved data always; PRO with the same condition as before; RESOLUTE with the same condition as before.
+const rows = host => [...host.querySelectorAll(".delLine")].map(el => [el.querySelector("b").textContent, el.querySelector("small").textContent]);
+const DATA_JA = ["保存したデータ", "ウォッチリスト、リサーチノートなど"], PRO_JA = ["PRO", "自動更新は止まり、残り期間は返金なし"], RES_JA = ["RESOLUTE", "購入した分も使えなくなります"];
+const DATA_EN = ["Saved data", "Watchlist, research notes, etc."], PRO_EN = ["PRO", "Auto-renewal stops; no refund for the rest"], RES_EN = ["RESOLUTE", "Your purchase will no longer be available"];
+const OLD_COPY = /削除すると元に戻せません。|保存したデータもすべて消えます|PROの自動更新も止まります|返金はありません|購入したRESOLUTEも|確認して削除します|This cannot be undone|All your saved data is deleted too|PRO auto-renewal will also stop|You'll also lose access|I understand\. Delete my account/;
+
+test("1206: the four PRO / RESOLUTE combinations show exactly the rows that apply (ja and en)", async () => {
+  const PRO = { proWillBeCancelled: true, proAccessLostAtDeletion: END };
+  for (const ja of [true, false]) {
+    const [data, pro, res] = ja ? [DATA_JA, PRO_JA, RES_JA] : [DATA_EN, PRO_EN, RES_EN];
+    for (const [name, info, bought, expected] of [
+      ["neither", ready(), false, [data]],
+      ["PRO only", ready(PRO), false, [data, pro]],
+      ["RESOLUTE only", ready(), true, [data, res]],
+      ["PRO and RESOLUTE", ready(PRO), true, [data, pro, res]],
+    ]) {
+      const sheet = await mountDelete({ ja, info, resoluteBought: bought });
+      try {
+        assert.deepEqual(rows(sheet.host), expected, `${ja ? "ja" : "en"} ${name}`);
+        assert.equal(sheet.host.querySelector(".delWarn").textContent, ja ? "削除すると元に戻せません" : "This can’t be undone");
+        assert.equal(sheet.host.querySelectorAll("[data-delete-pro]").length, expected.includes(pro) ? 1 : 0);
+        assert.equal(sheet.host.querySelectorAll("[data-delete-resolute]").length, expected.includes(res) ? 1 : 0);
+        assert.deepEqual([...sheet.host.querySelectorAll("button")].map(el => el.textContent), ja ? ["アカウントを削除する", "やめる"] : ["Delete my account", "Keep my account"]);
+      } finally { await sheet.done(); }
+    }
+  }
+});
+
+test("1206: the PRO and RESOLUTE conditions are the ones the sheet used before", async () => {
+  for (const [info, bought, pro, res] of [
+    [ready({ proAccessLostAtDeletion: `${year - 1}-10-01T03:00:00Z` }), false, false, false], // PRO that already ran out: FREE
+    [ready({ proAccessLostAtDeletion: END }), false, true, false], // a future end day alone shows the PRO row
+    [ready({ proWillBeCancelled: true }), false, true, false],
+    [ready({ resoluteRenewalWillStop: true }), false, false, true], // RESOLUTE renewal on record, even when the page did not pass resoluteBought
   ]) {
     const sheet = await mountDelete({ info, resoluteBought: bought });
     try {
-      assert.deepEqual(lines(sheet.host), expected);
-      const text = sheet.host.textContent;
-      assert.match(text, /確認して削除します/);
-      assert.doesNotMatch(text, /ログイン情報|保存した記事|お支払いの記録|法令|同じメールアドレス|内容を確認し/);
-      assert.deepEqual([...sheet.host.querySelectorAll("button")].map(el => el.textContent), ["アカウントを削除する", "やめる"]);
+      assert.equal(!!sheet.host.querySelector("[data-delete-pro]"), pro);
+      assert.equal(!!sheet.host.querySelector("[data-delete-resolute]"), res);
+      assert.ok(sheet.host.querySelector("[data-delete-data]"), "saved data is always shown");
     } finally { await sheet.done(); }
   }
 });
 
-test("見本2: pressing without the tick asks for it above the button and deletes nothing; with the tick the existing DELETE runs", async () => {
+test("1206: the tick reads 上記の内容を確認しました / I have read the above and sits right above the button; no old copy remains", async () => {
+  for (const ja of [true, false]) {
+    const sheet = await mountDelete({ ja, info: ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END }), resoluteBought: true });
+    try {
+      const label = sheet.host.querySelector("label");
+      assert.equal(label.textContent, ja ? "上記の内容を確認しました" : "I have read the above");
+      assert.equal(label.nextElementSibling, sheet.button(ja ? "アカウントを削除する" : "Delete my account"));
+      assert.equal(label.previousElementSibling.matches(".delLine"), true, "the tick comes after the rows");
+      assert.doesNotMatch(sheet.host.textContent, OLD_COPY);
+      assert.doesNotMatch(sheet.host.textContent, /ログイン情報|保存した記事|お支払いの記録|法令|同じメールアドレス/);
+    } finally { await sheet.done(); }
+  }
+  const source = read("../app/research/account/account-sheets.tsx");
+  assert.doesNotMatch(source, OLD_COPY);
+  const css = read("../app/research/account/account.module.css");
+  const rule = name => css.match(new RegExp(`\\.page \\.${name}\\{([^}]*)\\}`))?.[1] ?? "";
+  assert.doesNotMatch(rule("delWarn"), /border|background|padding/, "no red box");
+  assert.match(rule("delWarn"), /font-size:14\.5px/); assert.match(rule("delWarn"), /color:#f08a92/); assert.match(rule("delWarn"), /font-weight:700/);
+  assert.match(source, /fill="#e0656f"/);
+  assert.match(rule("delLine"), /border-bottom:1px solid #1f232b/);
+  assert.match(rule("delDot"), /width:30px;height:30px/);
+  assert.match(rule("delDotPro"), /#8a7038/); assert.match(rule("delDotRes"), /#3d5570/);
+  assert.match(rule("delText>b"), /font-size:13\.5px/); assert.match(rule("delText>small"), /font-size:11\.5px/);
+  assert.match(rule("delText>small"), /color:#a9a2a5/); assert.match(rule("delText>small"), /white-space:nowrap/);
+});
+
+test("the button cannot delete until the box is ticked (unchanged): pressing without the tick asks for it and deletes nothing; with the tick the existing DELETE runs", async () => {
   const sheet = await mountDelete({ info: ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END }) });
   try {
     const go = sheet.button("アカウントを削除する");
@@ -243,8 +291,7 @@ test("the operator account still cannot be deleted and says so; English deletion
   } finally { await owner.done(); }
   const en = await mountDelete({ ja: false, info: ready({ proWillBeCancelled: true, proAccessLostAtDeletion: END, resoluteRenewalWillStop: true }) });
   try {
-    assert.deepEqual([...en.host.querySelectorAll(".delWarn, .delLine")].map(el => el.textContent.replace(/^!/, "")),
-      ["This cannot be undone. All your saved data is deleted too.", "PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, through Dec 31, with no refund.", "You'll also lose access to your RESOLUTE purchase."]);
+    assert.deepEqual(rows(en.host), [DATA_EN, PRO_EN, RES_EN]);
     await en.press(en.button("Delete my account"));
     assert.equal(en.host.querySelector("[data-need-tick]").textContent, "Please check the box to confirm");
   } finally { await en.done(); }
