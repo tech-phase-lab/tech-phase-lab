@@ -419,6 +419,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
     {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
+      (window as { techPhaseAccountLeaving?: boolean }).techPhaseAccountLeaving = true; window.dispatchEvent(new Event("tech-phase:account-leaving"));
       forgetMemberHint();
       try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }
       window.location.assign("/research?account=deleted");
