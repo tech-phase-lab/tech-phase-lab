@@ -3,7 +3,7 @@
 The BLS (jobs, CPI, PPI) and BEA (PCE) results reach the site as official headlines (signal_events), and the news feed shows only
 the last seven days of those. Each such official result is copied once into event_results, under the same id the calendar gives it
 (lib/research/pce-results.ts: "cpi-2026-10", "pce-2026-09"), with the official wording unchanged and the official page as its one
-source. The other indicators (FOMC, GDP, retail sales, jobless claims, ADP, ISM) are already stored there by their own readers.
+source. The other indicators (FOMC, GDP, retail sales, jobless claims, ADP, ISM manufacturing and services) are already stored there by their own readers.
 
 `answer()` gives the calendar every published indicator result (newest first, bounded), not only the news feed's newest 20.
 The copied rows carry "archived": "official" and are left out of the news feed's event results (`public_view`), so the feed and the
@@ -33,7 +33,7 @@ BLS = (
 )
 PCE_PATH = re.compile(r"/news/(20\d{2})/personal-income-and-outlays-([a-z]+)-(20\d{2})")
 # Every indicator the calendar shows, by the id's leading word.
-INDICATORS = ("pce", "cpi", "ppi", "jobs", "adp", "retail", "gdp", "claims", "ism", "fomc")
+INDICATORS = ("pce", "cpi", "ppi", "jobs", "adp", "retail", "gdp", "claims", "ism", "ismsvc", "fomc")
 ANSWER_LIMIT = 400
 
 

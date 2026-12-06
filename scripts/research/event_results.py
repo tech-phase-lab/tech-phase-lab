@@ -15,7 +15,7 @@ A watch can also be numeric (ADP's private payrolls, Nov 4): the figure is read 
 42,000 jobs") and published only when at least two different outlets give the very same signed figure. A figure that comes after
 a word of expectation ("expected", "forecast", "likely", ...) is never read, and a weekly or average figure is never read.
 
-A numeric watch can also read a level with one decimal (ISM's manufacturing PMI, Nov 5; "level": true): "ISM manufacturing PMI comes in at 55.5"
+A numeric watch can also read a level with one decimal (ISM's manufacturing PMI, Nov 5, and its services PMI, Dec 6; "level": true): "ISM manufacturing PMI comes in at 55.5"
 reads as 55.5, while a figure after "versus", "from", "above the" or a word of expectation is never read; the issuer's own release
 (PR Newswire) stands alone, anything else needs two different outlets."""
 
@@ -130,7 +130,8 @@ def read_release(title, outlet, spec):
 
 LEVEL = r"(?<![\d.])(?P<num>\d{2}\.\d)(?![\d.])"
 # After these words a level is the thing compared against, not the result ("vs 54.5", "from 54.5", "above the 54.6 forecast"). "to" and "at" are not here: "rises to 55.5" is the result.
-LEVEL_COMPARING = re.compile(r"(?:\bvs\.?|\bversus|\bthan|\bfrom|\bprior|\bprevious\w*|\brevised?|\b(?:above|below|beating|missing|topping|exceeding)(?: the)?)\W*(?:\w+\W+){0,1}$", re.I)
+# "since" too (Dec 6, a real services headline: "...THE HIGHEST PMI READING SINCE FEBRUARY (56.1)" gives February's figure, not November's).
+LEVEL_COMPARING = re.compile(r"(?:\bvs\.?|\bversus|\bthan|\bfrom|\bsince|\bprior|\bprevious\w*|\brevised?|\b(?:above|below|beating|missing|topping|exceeding)(?: the)?)\W*(?:\w+\W+){0,1}$", re.I)
 LEVEL_EXPECTED_AFTER = re.compile(r"\s*%?\s*(?:est\w*|forecasts?|expected|expectations?|consensus|projection)\b", re.I)
 
 

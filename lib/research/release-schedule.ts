@@ -39,7 +39,7 @@ export function releaseSchedule(): ReleaseWatchEvent[] {
 }
 
 const alertTitles: Record<string, string> = {
-  claims: "米国新規失業保険申請件数", gdp: "米国GDP", retail: "米国小売売上高", ism: "ISM製造業景況指数", fomc: "FOMC 声明発表",
+  claims: "米国新規失業保険申請件数", gdp: "米国GDP", retail: "米国小売売上高", ism: "ISM製造業景況指数", ismsvc: "ISM非製造業景況指数", fomc: "FOMC 声明発表",
 };
 /** 14:00 Eastern on `day` (the FOMC statement's usual time), as an instant. */
 function easternTwoPm(day: string): string {
@@ -52,7 +52,7 @@ function easternTwoPm(day: string): string {
 }
 
 /** Dec 2 (owner: ADP's November result never appeared and nobody was told): the indicators whose releases are not timed calendar rows
- * (weekly claims, GDP, retail sales, ISM and the FOMC meetings, which the calendar shows by date only) are watched by the monitor for the
+ * (weekly claims, GDP, retail sales, ISM manufacturing and services, and the FOMC meetings, which the calendar shows by date only) are watched by the monitor for the
  * 「⚠ 未掲載」 alert only. Kept apart from `events`, which the weekly issue reads as next week's agenda. */
 export function indicatorAlertSchedule(): ReleaseWatchEvent[] {
   const timed = [...indicatorReleases, ...claimsReleases].map(({ id, at }) => {

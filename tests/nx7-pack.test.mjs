@@ -103,6 +103,7 @@ test("FOMC, ISM, GDP, retail sales and jobless claims have result readers wired 
   assert.ok(sources.fomcMeetings.includes("2026-12-09"));
   const watches = JSON.parse(read("../scripts/research/event_watches.json")).watches.map(watch => watch.id);
   for (const id of ["ism-2026-11", "ism-2026-12", "ism-2027-01", "ism-2027-02"]) assert.ok(watches.includes(id), id);
+  for (const id of ["ismsvc-2026-12", "ismsvc-2027-01", "ismsvc-2027-02", "ismsvc-2027-03"]) assert.ok(watches.includes(id), id);
   const view = read("../app/research/notification-page-view.tsx");
   for (const key of ["fomc", "ism", "gdp", "retail", "claims"]) assert.match(view, new RegExp(`key: "${key}"[^\\n]*ready: true`));
 });

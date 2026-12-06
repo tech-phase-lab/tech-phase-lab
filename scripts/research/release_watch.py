@@ -53,9 +53,10 @@ INDICATORS = {
 # indicator_results.py for the FOMC statement, GDP, retail sales and weekly claims) and reach the site as the payload's eventResults,
 # under an id that starts with the indicator ("adp-2026-11", "claims-2026-11-28"). Only such a stored result counts as published:
 # a post that merely names the indicator (a preview) never does. Their X routes are not polled in a burst.
-RESULT_INDICATORS = ('adp', 'ism', 'fomc', 'gdp', 'retail', 'claims')
+# Dec 6 (owner): ISM's services PMI ('ismsvc', ISM非製造業景況指数) is read like the manufacturing one, from its own headline watches.
+RESULT_INDICATORS = ('adp', 'ism', 'ismsvc', 'fomc', 'gdp', 'retail', 'claims')
 # Their readers poll every few minutes (ADP and ISM: headline feeds every five minutes, two outlets needed), so the alert waits longer.
-ALERT_GRACE = {'adp': timedelta(minutes=15), 'ism': timedelta(minutes=15), 'fomc': timedelta(minutes=5), 'gdp': timedelta(minutes=5),
+ALERT_GRACE = {'adp': timedelta(minutes=15), 'ism': timedelta(minutes=15), 'ismsvc': timedelta(minutes=15), 'fomc': timedelta(minutes=5), 'gdp': timedelta(minutes=5),
                'retail': timedelta(minutes=5), 'claims': timedelta(minutes=5)}
 
 
