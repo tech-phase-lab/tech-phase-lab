@@ -127,7 +127,7 @@ export default function NotificationPageView(p: PageViewProps) {
     <li className={styles.row}><span className={styles.icon}>{icon}</span><div className={styles.rowText}><p className={styles.rowTitle}>{title}</p><p className={styles.rowDesc}>{desc}</p></div>{sw(title, checked, onChange)}</li>;
   const more = (icon: ReactNode, title: string, value: string, open: () => void) =>
     <li><button type="button" className={styles.more} onClick={open}><span className={styles.icon}>{icon}</span><span className={styles.rowTitleBig}>{title}</span><span className={styles.value}>{value}</span><span className={styles.chev} aria-hidden="true">›</span></button></li>;
-  const statusText = state === "unavailable" || state === "unknown" ? t("通知の状態を確認できませんでした。", "Could not check the notification status.")
+  const statusText = state === "unavailable" || state === "unknown" ? t("状態を確認できません", "Status unavailable")
     : needsAccount || !p.usable ? p.label : on ? t("選んだ通知が届きます", "The alerts you pick below reach this device.") : t("オンにすると届きます", "Turn on notifications, then choose which updates you'd like to receive.");
   const testBlock = on && <div className={styles.testBlock}>
         <button type="button" className={styles.testButton} disabled={p.busy} onClick={p.onTest}><span>{t("テスト通知を送る", "Send test notification")}</span><span className={styles.value}>{t("動作の確認", "Check it works")}</span></button>

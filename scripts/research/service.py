@@ -44,6 +44,7 @@ import questions
 import favorite_lists
 import saved_research
 import research_note_selection
+import research_note_article
 import thread_supervisor
 import note_translation
 import question_translation
@@ -941,6 +942,7 @@ class AutomaticMonitor:
         self.pulse_title_thread = self.supervisor.thread("pulse-titles", self.run_pulse_titles)
         self.official_research_thread = self.supervisor.thread("official-research", self.run_official_research)
         self.deep_analysis_thread = self.supervisor.thread("deep-analysis", self.run_deep_analysis)
+        self.note_article_thread = self.supervisor.thread("research-note-articles", self.run_note_articles)
         self.watch_earnings_thread = self.supervisor.thread("watch-earnings", self.run_watch_earnings)
         self.earnings_patrol_thread = self.supervisor.thread("earnings-patrol", self.run_earnings_patrol)
         self.earnings_prior_thread = self.supervisor.thread("earnings-prior-backfill", self.run_earnings_prior_backfill)
@@ -1232,6 +1234,17 @@ class AutomaticMonitor:
                     print("research-note-relevance-unavailable", flush=True)
             if not self.stop_event.is_set():
                 wake.wait(5)
+
+    def run_note_articles(self):
+        # Research Note articles from the full announcement text (owner, Dec 6); idle unless RESEARCH_NOTE_ARTICLES_ENABLED=true.
+        # Its own thread: an article takes up to two model calls, which must not hold up the issuer notes.
+        while not self.stop_event.is_set():
+            state = None
+            try:
+                state = research_note_article.run_once(self.db_path)
+            except Exception:
+                print("research-note-article-unavailable", flush=True)
+            self.stop_event.wait(60 if state in (None, "idle", "budget", "disabled") else 5)
 
     def run_deep_analysis(self):
         # PRO analysis by RESEARCH_DEEP_MODEL; idle unless configured.
@@ -1798,6 +1811,7 @@ class AutomaticMonitor:
         self.pulse_title_thread.start()
         self.official_research_thread.start()
         self.deep_analysis_thread.start()
+        self.note_article_thread.start()
         self.mu_measurement_thread.start()
         self.channel_probe_thread.start()
         self.comparison_warm_thread.start()
@@ -1843,6 +1857,7 @@ class AutomaticMonitor:
         self.preview_summary_thread.join(timeout=45)
         self.official_research_thread.join(timeout=45)
         self.deep_analysis_thread.join(timeout=45)
+        self.note_article_thread.join(timeout=45)
         self.mu_measurement_thread.join(timeout=45)
         self.channel_probe_thread.join(timeout=20)
         self.comparison_warm_thread.join(timeout=60)
@@ -2168,6 +2183,11 @@ class AutomaticMonitor:
                     payload = {**payload, "eventResults": event_results.public_view(events_db)}
             except Exception:
                 print("event-results-read-unavailable", flush=True)
+            try:
+                # Research Note articles written from the full announcement (owner, Dec 6): the app offers only the notes listed here.
+                payload = {**payload, "researchNotes": research_note_article.public_view(db)}
+            except Exception:
+                print("research-note-articles-read-unavailable", flush=True)
             if original_preview and original_preview_enabled():
                 try:
                     return step("preview", pulse_titles.attach(

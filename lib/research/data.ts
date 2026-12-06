@@ -26,6 +26,9 @@ export type ResearchEvent = {
   noteCategory?: "earnings" | "acquisition" | "partnership" | "buyback" | "dividend" | "management" | "capex" | "regulation" | "product";
   /** The Research Note article: what was announced, its key numbers and why it matters (lib/research/research-note-article.ts). */
   note?: ResearchNote;
+  /** The article the monitor wrote from the announcement's full text and checked (scripts/research/research_note_article.py, owner Dec 6).
+   *  The Research Note offers only announcements that have one. */
+  noteArticle?: ResearchNote;
 };
 export type ResearchNote = { headline?: Copy; announced: Copy; numbers: { label: Copy; value: Copy }[]; why: Copy };
 

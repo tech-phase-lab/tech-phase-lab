@@ -173,7 +173,9 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     });
     if (response.status === 401 || response.status === 403) { setState(response.status === 401 ? "sign-in" : "pro-required"); throw new Error(resoluteScope ? t("ログインと終値アラートの利用期間を確認してください。", "Check your sign-in and your closing-price alert access.") : t("ログインとPRO会員の有効期限を確認してください。", "Check your sign-in and PRO membership.")); }
     const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(refusalMessage(result?.error) ?? t("接続できませんでした。もう一度お試しください。", "Unable to connect. Please try again."));
+    // The refusal code goes with the error, so enablePushDevice can make a new subscription for a device another account registered (Dec 6).
+    if (!response.ok || !result.ok) throw Object.assign(new Error(refusalMessage(result?.error) ?? t("接続できませんでした。もう一度お試しください。", "Unable to connect. Please try again.")),
+      { refusal: typeof result?.error === "string" ? result.error : undefined });
     return result;
   }
   // updateViaCache "none": the browser always fetches research-sw.js from the network when it checks for a new version.
