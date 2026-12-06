@@ -21,7 +21,13 @@ export function cardStore(pool, mode = 'sandbox') {
       const offer = PRO_CARD_OFFERS[period];
       if (!offer || typeof userId !== 'string' || !userId || userId.length > 128 || !termsVersion || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
       return transaction(async db => {
-        const open = await one(db, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId]);
+        let open = await one(db, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId]);
+        // A PayPal checkout that never got a PayPal subscription (create failed, e.g. PayPal refused it) is not a contract: the member
+        // never saw an approval link, so nothing can be approved or charged. It must not block the card (owner, Dec 6).
+        if (open && open.provider !== 'robotpayment' && open.state === 'creating' && !open.paypal_id) {
+          await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating' AND paypal_id IS NULL`, [open.id]);
+          open = null;
+        }
         if (open) {
           // An unpaid card checkout for another period is replaced; anything else (paid card, PayPal) is a contract.
           if (open.provider !== 'robotpayment' || open.state !== 'creating') throw Error('EXISTING_SUBSCRIPTION');

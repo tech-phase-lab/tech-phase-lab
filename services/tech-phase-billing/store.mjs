@@ -121,10 +121,17 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
     },
     async entitlement(userId, now = Date.now()) {
       if (!Number.isFinite(now)) throw Error('INVALID_TIME');
-      const row = (await pool.query(`SELECT max(period_end) AS until FROM ${S}.entitlement_periods
-        WHERE user_id=$1 AND period_start <= $2 AND period_end > $2`,[userId,new Date(now)])).rows[0];
+      // A paid period that starts where the current one ends (a plan resumed after stopping, owner Dec 6) continues the access:
+      // follow the chain, so the screens say the real last day, not the end of the current period.
+      const rows = (await pool.query(`SELECT period_start, period_end FROM ${S}.entitlement_periods
+        WHERE user_id=$1 AND period_end > $2 ORDER BY period_start`,[userId,new Date(now)])).rows;
+      let current = null;
+      for (const r of rows) {
+        const start = new Date(r.period_start).getTime(), end = new Date(r.period_end).getTime();
+        if (start <= now || (current !== null && start <= current)) current = Math.max(current ?? 0, end);
+      }
       const extra = await grace(pool, userId, new Date(now));
-      const until = later(row?.until ? new Date(row.until).toISOString() : null, extra.until);
+      const until = later(current !== null ? new Date(current).toISOString() : null, extra.until);
       // paymentNotice: the PRO screens show 「カードのお支払いができませんでした。…」 while a failed card charge awaits its retry.
       return { environment:mode, plan:until ? 'pro' : 'free', proExpiresAt:until, ...(cardGrace ? { paymentNotice:extra.notice ? 'card-failed' : null } : {}) };
     },
