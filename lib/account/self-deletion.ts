@@ -62,7 +62,7 @@ export async function deletionEligibility(userId: string, ports: DeletionPorts):
   // PRO paid by card (ROBOT PAYMENT, Dec 5): only the member can stop its automatic charge, on ROBOT PAYMENT's stop form that
   // 「PROを解約する」 leads to. Deletion waits until that stop has reached us; it is never cancelled for the member here.
   if (contract.reason === "card-stop-required") return { ...base, proAccessLostAtDeletion: lost, reason: "card-stop-required" };
-  // A PayPal checkout opened in the last three hours and not yet approved (billing stale-checkout.mjs): it can still become a
+  // A PayPal checkout opened in the last 72 hours and not yet approved (billing stale-checkout.mjs): it can still become a
   // contract, so deletion waits until the member finishes it or the approval window has passed (Dec 6).
   if (contract.reason === "checkout-pending") return { ...base, proAccessLostAtDeletion: lost, reason: "checkout-pending" };
   if (renewal === "unverified") return { ...base, proAccessLostAtDeletion: lost, reason: "resolute-unverified" };

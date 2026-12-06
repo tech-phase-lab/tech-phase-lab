@@ -2,7 +2,7 @@
 // The member had opened a PayPal checkout and never approved it, so PayPal reported the subscription as APPROVAL_PENDING and the
 // deletion check counted that as "unconfirmed". PayPal's Cancel endpoint does not take an APPROVAL_PENDING subscription, so nothing
 // can be stopped. Rule: opened at PayPal, never approved, nothing paid, no review hold:
-//   - older than the approval window (3 hours): not the member's contract; deletion goes ahead and erase_member closes it (017);
+//   - older than the approval window (72 hours, owner decision; the same constant as the recovery job's abandonment threshold): not the member's contract; deletion goes ahead and erase_member closes it (017);
 //   - inside the window: deletion waits with its own reason 'checkout-pending' (the member can still approve it on PayPal).
 // The account card shows such a checkout as an interrupted checkout ('pending'), not as an unconfirmed contract.
 import test from 'node:test';
@@ -12,6 +12,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {accountDeletionCheck} from '../services/tech-phase-billing/account-deletion-check.mjs';
 import {accountContract} from '../services/tech-phase-billing/account-view.mjs';
 import {APPROVAL_WINDOW_MS, unapprovedCheckout} from '../services/tech-phase-billing/stale-checkout.mjs';
+import {ABANDON_AFTER_MS} from '../services/tech-phase-billing/live-recovery.mjs';
 import {billingStore} from '../services/tech-phase-billing/store.mjs';
 import {deleteOwnAccount, deletionEligibility, CONFIRM_WORD} from '../lib/account/self-deletion.ts';
 import {OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
@@ -21,7 +22,7 @@ const user = 'user_HqTest03';
 const NOW = Date.parse('2026-12-06T18:00:00Z');
 const at = hoursAgo => new Date(NOW - hoursAgo * 3600000).toISOString();
 const row = (over = {}) => ({id: 'p1', user_id: user, paypal_id: 'I-PENDING01', currency: 'JPY', minor: 2980, state: 'approval_pending',
-  updated_at: at(4), created_at: at(4), provider: null, rp_first_gid: null, has_payments: false, held: false, ...over});
+  updated_at: at(73), created_at: at(73), provider: null, rp_first_gid: null, has_payments: false, held: false, ...over});
 const failedCreate = (id, hours) => ({id, user_id: user, paypal_id: null, currency: 'JPY', minor: 29800, state: 'expired', updated_at: at(hours),
   created_at: at(hours), provider: null, rp_first_gid: null, has_payments: false, held: false});
 function fixture(rows, remote = {status: 'APPROVAL_PENDING'}, review = false) {
@@ -30,12 +31,14 @@ function fixture(rows, remote = {status: 'APPROVAL_PENDING'}, review = false) {
     paypal: {get: async id => ({id, custom_id: rows.find(r => r.paypal_id === id).id, plan_id: 'plan', ...remote})}};
 }
 
-test('the rule: only an APPROVAL_PENDING, never-paid, unheld PayPal checkout; abandoned after the three-hour window', () => {
-  assert.equal(APPROVAL_WINDOW_MS, 3 * 3600000);
+test('the rule: only an APPROVAL_PENDING, never-paid, unheld PayPal checkout; abandoned after the 72-hour window', () => {
+  assert.equal(APPROVAL_WINDOW_MS, 72 * 3600000);
+  assert.equal(ABANDON_AFTER_MS, APPROVAL_WINDOW_MS);
   const remote = {status: 'APPROVAL_PENDING'};
   assert.equal(unapprovedCheckout(row(), remote, NOW), 'abandoned');
   assert.equal(unapprovedCheckout(row({created_at: at(1)}), remote, NOW), 'pending');
-  assert.equal(unapprovedCheckout(row({created_at: at(2.99)}), remote, NOW), 'pending');
+  assert.equal(unapprovedCheckout(row({created_at: at(4)}), remote, NOW), 'pending');
+  assert.equal(unapprovedCheckout(row({created_at: at(71.99)}), remote, NOW), 'pending');
   for (const [r, rem] of [
     [row({has_payments: true}), remote], [row({held: true}), remote], [row({has_payments: undefined}), remote],
     [row(), {status: 'APPROVAL_PENDING', billing_info: {last_payment: {time: at(1)}}}], [row(), {status: 'APPROVED'}], [row(), {status: 'ACTIVE'}],
@@ -130,9 +133,10 @@ test('the ledger read carries payment and hold flags; erase_member (017) closes 
     const S = 'tech_phase_billing_live';
     const add = (id, member, paypal, hours) => db.query(`INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,paypal_id,state,created_at)
       VALUES ($1,$2,'JPY',2980,'pro-live-v1',$3,'approval_pending',now() - make_interval(hours => $4))`, [id, member, paypal, hours]);
-    await add('00000000-0000-4000-8000-00000000000a', 'user_Abandoned', 'I-ABANDONED1', 4);
+    await add('00000000-0000-4000-8000-00000000000a', 'user_Abandoned', 'I-ABANDONED1', 73);
     await add('00000000-0000-4000-8000-00000000000b', 'user_Young', 'I-YOUNGCHK01', 1);
-    await add('00000000-0000-4000-8000-00000000000c', 'user_Paid', 'I-PAIDCHK001', 4);
+    await add('00000000-0000-4000-8000-00000000000d', 'user_Day2', 'I-DAY2CHK001', 48);
+    await add('00000000-0000-4000-8000-00000000000c', 'user_Paid', 'I-PAIDCHK001', 73);
     await db.query(`INSERT INTO ${S}.payments(transaction_id,subscription_id,currency,minor,paid_at) VALUES ('TX-1','00000000-0000-4000-8000-00000000000c','JPY',2980,now())`);
     const store = billingStore({query: (...args) => db.query(...args)}, 'live');
     const [abandoned] = await store.deletionContracts('user_Abandoned');
@@ -143,6 +147,7 @@ test('the ledger read carries payment and hold flags; erase_member (017) closes 
     const closed = (await db.query(`SELECT user_id,state FROM ${S}.subscriptions WHERE paypal_id='I-ABANDONED1'`)).rows[0];
     assert.equal(closed.state, 'expired'); assert.match(closed.user_id, /^user_erased/);
     assert.match(await erase('user_Young'), /open-contract/);
+    assert.match(await erase('user_Day2'), /open-contract/);
     assert.match(await erase('user_Paid'), /open-contract/);
     for (const owner of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) assert.match(await erase(owner), /owner-account/);
   } finally { await db.close(); }
@@ -151,5 +156,10 @@ test('the ledger read carries payment and hold flags; erase_member (017) closes 
 test('the SQL window and the code window are the same', () => {
   const sql = read('../db/tech-phase/017_member_erasure_unapproved_checkout.sql');
   assert.ok(sql.includes(`interval '${APPROVAL_WINDOW_MS / 3600000} hours'`));
+  assert.ok(sql.includes("interval '72 hours'") && !sql.includes("interval '3 hours'"));
+  assert.match(read('../services/tech-phase-billing/live-recovery.mjs'), /export const ABANDON_AFTER_MS=APPROVAL_WINDOW_MS;/);
+  const sheets = read('../app/research/account/account-sheets.tsx');
+  assert.ok(sheets.includes('PayPalの画面を閉じて3日ほどたってからもう一度お試しください。') && sheets.includes('try again in about 3 days.'));
+  assert.ok(!sheets.includes('3時間ほど'));
   assert.match(sql, /FILE ONLY/);
 });

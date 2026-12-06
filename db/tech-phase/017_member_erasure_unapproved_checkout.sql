@@ -4,9 +4,10 @@
 -- job runs 009 → 013 → 017). Idempotent (CREATE OR REPLACE).
 --
 -- Change against 013: erase_member first closes a PayPal checkout the member opened but never approved: state approval_pending,
--- a PayPal subscription id, created more than three hours ago, no payment, no webhook event and no review hold. Before this,
+-- a PayPal subscription id, created more than 72 hours ago, no payment, no webhook event and no review hold. Before this,
 -- such a row made erase_member refuse with 'open-contract' for ever (PayPal's Cancel endpoint does not take APPROVAL_PENDING).
--- The same rule and window as services/tech-phase-billing/stale-checkout.mjs (APPROVAL_WINDOW_MS; a test keeps them equal).
+-- The same rule and window as services/tech-phase-billing/stale-checkout.mjs (APPROVAL_WINDOW_MS, 72 hours, shared with the live
+-- recovery job's abandonment threshold ABANDON_AFTER_MS; a test keeps them equal).
 -- Everything else (protected accounts, never-attached checkouts removed, open contracts block, payment evidence kept) is unchanged.
 BEGIN;
 DO $$ BEGIN
@@ -37,12 +38,12 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM tech_phase_billing_live.review_holds h WHERE h.subscription_id = s.id)
      AND NOT EXISTS (SELECT 1 FROM tech_phase_billing_live.recovery_queue q WHERE q.subscription_id = s.id);
   -- 017: a PayPal checkout opened but never approved (services/tech-phase-billing/stale-checkout.mjs unapprovedCheckout): PayPal
-  -- created the subscription, nothing was paid, no webhook event or review hold, and the three-hour approval window has passed.
+  -- created the subscription, nothing was paid, no webhook event or review hold, and the 72-hour approval window has passed.
   -- PayPal cannot cancel an APPROVAL_PENDING subscription, and the self-service deletion check has just confirmed it at PayPal.
   -- It is closed ('expired', marker unapproved-checkout-closed), never deleted: it is pseudonymised with the rest below.
   UPDATE tech_phase_billing_live.subscriptions s SET state = 'expired', updated_at = now()
    WHERE s.user_id = p_user_id AND s.state = 'approval_pending' AND s.paypal_id IS NOT NULL
-     AND s.created_at < now() - interval '3 hours'
+     AND s.created_at < now() - interval '72 hours'
      AND NOT EXISTS (SELECT 1 FROM tech_phase_billing_live.payments p WHERE p.subscription_id = s.id)
      AND NOT EXISTS (SELECT 1 FROM tech_phase_billing_live.events e WHERE e.subscription_id = s.id)
      AND NOT EXISTS (SELECT 1 FROM tech_phase_billing_live.review_holds h WHERE h.subscription_id = s.id);
