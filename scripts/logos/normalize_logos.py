@@ -43,6 +43,9 @@ WORDMARK, WIDE_PAD = 5.0, 5    # widest mark kept; a mark wider than 2.3:1 (reje
 # The foreign listings' famous wordmarks (Samsung 6.5:1, Sony, Keyence, Advantest) are recognised by their shape and colour even when thin; up to
 # 7:1 there (each checked by eye).
 if INTL: WORDMARK = 7.0
+# Dec 6 (production: Garmin showed 「GR」 on the Capital Map): U.S. companies whose only logo in both sources is a wordmark between 5:1 and 7:1
+# (Garmin 6.6:1). Each tile was checked by eye against the company's name, as for the foreign listings above; up to 7:1 for these only.
+WIDE_US = set("AGMB BAX BLK COO EVRG FERG GLW GRMN HEI HON JBL KHC OMC TDG TER TXT UMC WSO XEL".split())
 NOT_LOGOS["td"] |= {"ITX.MC", "ASM.AS", "2345.TW", "035420.KS"}
 os.makedirs(OUT, exist_ok=True)
 
@@ -58,7 +61,7 @@ def load(path):
     except Exception:
         return None
 
-def analyse(im):
+def analyse(im, widest=None):
     """Returns (mark RGBA cropped, tile background RGB, reason or None)."""
     w, h = im.size
     alpha = im.getchannel("A")
@@ -85,7 +88,7 @@ def analyse(im):
         ink = tuple(sum(p[i] for p in px) / len(px) for i in range(3))
     mw, mh = mark.size
     aspect = max(mw / mh, mh / mw)
-    if aspect > WORDMARK: return None, None, f"wordmark {aspect:.1f}:1"
+    if aspect > (widest or WORDMARK): return None, None, f"wordmark {aspect:.1f}:1"
     if contrast(ink, bg) < 1.6 and transparent:
         bg = LIGHT if bg == DARK else DARK
     if contrast(ink, bg) < 1.6: return None, None, f"faint {contrast(ink, bg):.2f}"
@@ -116,7 +119,7 @@ for t in tickers:
     for source in ("fmp", "td"):
         im = None if t in NOT_LOGOS.get(source, ()) else load(os.path.join(SRC, source, t))
         if im is None: continue
-        mark, bg, why = analyse(im)
+        mark, bg, why = analyse(im, 7.0 if t in WIDE_US and not INTL else None)
         if why: reasons.append(f"{source}: {why}"); continue
         out = tile(mark, bg).quantize(colors=48, method=Image.Quantize.MEDIANCUT)
         out.save(os.path.join(OUT, f"{t}.png"), optimize=True)

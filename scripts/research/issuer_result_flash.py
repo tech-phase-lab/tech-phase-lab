@@ -31,6 +31,12 @@ import result_fallback
 
 VERSION = 'issuer-flash-v1'
 WINDOW = timedelta(days=7)
+# Dec 6 (SNOW Q3 FY2027: PR #1199's reader of its adjusted EPS reached production four days after the release, and the card still had
+# only the GAAP EPS): a release older than the 36-hour freshness bound is never read again as a new flash, so a newer parser never
+# reached a result already published. Each process (every deploy) now re-reads, once, the stored releases it has already published
+# from the last RECHECK_WINDOW: the calendar's results history shows this month and the two before it. Corrections only: such a
+# re-read never publishes a new result, never records an unreadable state over a published one, and keeps every figure already shown.
+RECHECK_WINDOW = timedelta(days=62)
 # While an unpublished results release is looking for its table (the PDF is linked a little after the page appears),
 # retry quickly for the first half hour and slowly afterwards.
 RETRY_FAST_SECONDS = 10
@@ -2251,6 +2257,8 @@ def build(ticker, url, parsed, observed_at, publisher=None):
 
 
 _attempts = {}
+# (url, sha256) of old releases already re-read by this process (RECHECK_WINDOW): once per deploy, not every cycle.
+_rechecked = set()
 # Last outcome per release (short codes only), so /health shows why a results table was not published.
 STATUS = {}
 
@@ -2305,14 +2313,23 @@ def candidates(db, reference):
     markers = {t: p['marker'] for t, p in PROFILES.items() if p.get('marker')}
     # sentence-only companies (no table parser): any stored release whose first lines name a quarter's results
     markers.update({t: None for t, p in PROFILES.items() if p.get('sentences-only') or p.get('results-head')})
+    published = set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='issuer_result_publications'").fetchone():
+        published = {r['url'] for r in db.execute('SELECT url FROM issuer_result_publications WHERE julianday(observed_at)>=julianday(?)',
+                                                   ((reference - RECHECK_WINDOW).isoformat(),))}
     for row in db.execute('SELECT s.url,s.ticker,s.sha256,s.published_on,s.sec_acceptance_datetime,e.detected_at AS event_at,'
                           'COALESCE(e.detected_at,s.discovered_at) AS detected '
                           'FROM sources s LEFT JOIN release_events e ON e.url=s.url '
                           "WHERE s.ticker IN (%s) AND s.status NOT IN ('held','rejected') "
                           'AND julianday(COALESCE(e.detected_at,s.discovered_at))>=julianday(?)' % ','.join('?' for _ in markers),
-                          (*markers, cutoff)).fetchall():
-        if not new_release(row, reference):
-            continue
+                          (*markers, (reference - max(WINDOW, RECHECK_WINDOW)).isoformat())).fetchall():
+        recheck = False
+        if (instant(row['detected']) or reference) < reference - WINDOW or not new_release(row, reference):
+            # an old release: only a correction of a result already published from it, read once per process
+            if row['url'] not in published or (row['url'], row['sha256']) in _rechecked:
+                continue
+            recheck = True
+            _rechecked.add((row['url'], row['sha256']))
         parts = urlsplit(row['url'])
         if (parts.scheme != 'https' or parts.query or parts.fragment or parts.username
                 or parts.hostname not in monitor.HOSTS.get(row['ticker'], set()) or len(row['url']) > 240):
@@ -2322,7 +2339,7 @@ def candidates(db, reference):
         # The stored text keeps the page's line breaks ("Summary\nGAAP" in NVIDIA's Q3 FY27 release, Nov 17): compare on single spaces.
         flat = ' '.join((revision['extracted_text'] or '').split()) if revision else ''
         if revision and (markers[row['ticker']] in flat if markers[row['ticker']] else sentence_candidate(flat)):
-            yield row['ticker'], row['url'], row['detected'], revision['extracted_text']
+            yield (row['ticker'], row['url'], row['detected'], revision['extracted_text']) + (('recheck',) if recheck else ())
 
 
 def run_once(path, reference=None, fetch=None, fetch_pdf=None):
@@ -2332,7 +2349,7 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
     changed = 0
     with monitor.connect(path) as db:
         schema(db)
-        for ticker, url, detected, body in list(candidates(db, reference)):
+        for ticker, url, detected, body, *recheck in list(candidates(db, reference)):
             observed = instant(detected)
             if observed is None or observed > reference:
                 continue
@@ -2347,12 +2364,15 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
                 import release_extras  # imported here: it reads this module's formats
                 parsed = release_extras.supplement(text, parse_with_sentences(ticker, text, url))
             except Exception as exc:
+                if recheck:
+                    continue  # the newer parser cannot read an old release: the published result stays as it is
                 code = str(exc) if isinstance(exc, ValueError) and re.fullmatch(r'[a-z0-9-]{1,40}', str(exc)) else type(exc).__name__
                 STATUS[url] = {'ticker': ticker, 'state': 'unreadable', 'reason': code, 'at': stamp()}
                 remember(db, ticker, url, 'unreadable', code)
                 continue
-            STATUS[url] = {'ticker': ticker, 'state': 'published', 'reason': None, 'at': stamp()}
-            remember(db, ticker, url, 'published', None, parsed['period'])
+            if not recheck:
+                STATUS[url] = {'ticker': ticker, 'state': 'published', 'reason': None, 'at': stamp()}
+                remember(db, ticker, url, 'published', None, parsed['period'])
             given = parsed.get('givenAt')
             if given is not None and given < observed:
                 observed = given  # a late filing of results given out earlier keeps their own date
@@ -2362,6 +2382,8 @@ def run_once(path, reference=None, fetch=None, fetch_pdf=None):
             if key not in existing and period_already_published(db, ticker, url, parsed['period'], observed):
                 continue
             old = existing.get(key)
+            if recheck and (old is None or not {f['key'] for f in json.loads(old['payload'])['facts']} <= {f['key'] for f in payload['facts']}):
+                continue  # an old release: only the same result, with every figure it already showed
             if old and json.loads(old['payload'])['facts'] == payload['facts'] \
                     and json.loads(old['payload']).get('publishedAt') == payload['publishedAt']:
                 continue

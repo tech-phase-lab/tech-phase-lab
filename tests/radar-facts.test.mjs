@@ -140,3 +140,28 @@ test("a revenue name restated narrower than the total uses the total (IREN: cont
   assert.equal(latest.ocfMargin, (210 + 53 - 14) / 695 * 100);
   assert.equal(Math.round(latest.revenueGrowth), -5, "no trailing year a year ago: the quarter against the same quarter, 228 / 240");
 });
+
+// Dec 6: SentinelOne (S) stayed on 2026-07-31 though its 10-Q for 2026-10-31 was filed. Its new convertible notes are only in
+// ConvertibleLongTermNotesPayable, and ProceedsFromConvertibleDebt said it had borrowed, so the latest balance date was dropped.
+// Figures from its SEC company facts (thousands of dollars; fiscal year ends January 31).
+test("non-current convertible notes filed as ConvertibleLongTermNotesPayable count as debt (SentinelOne, 2026-10-31)", () => {
+  const filedFor = (end, form) => form === "10-K" ? "2026-03-19" : end < "2026-08-01" ? "2026-08-28" : "2026-12-04";
+  const at = (end, val, form = "10-Q") => ({ end, val: val * 1000, form, filed: filedFor(end, form) });
+  const flow = (start, end, val, form = "10-Q") => ({ ...at(end, val, form), start });
+  const data = facts({
+    RevenueFromContractWithCustomerExcludingAssessedTax: [flow("2024-02-01", "2025-01-31", 821461, "10-K"), flow("2025-02-01", "2026-01-31", 1001278, "10-K"), flow("2025-02-01", "2025-07-31", 471212), flow("2026-02-01", "2026-07-31", 568638), flow("2025-02-01", "2025-10-31", 730125), flow("2026-02-01", "2026-10-31", 883314)],
+    NetCashProvidedByUsedInOperatingActivities: [flow("2025-02-01", "2026-01-31", 76616, "10-K"), flow("2025-02-01", "2025-07-31", 51231), flow("2026-02-01", "2026-07-31", 31948), flow("2025-02-01", "2025-10-31", 72245), flow("2026-02-01", "2026-10-31", 65256)],
+    PaymentsToAcquirePropertyPlantAndEquipment: [flow("2025-02-01", "2026-01-31", 713, "10-K"), flow("2025-02-01", "2025-07-31", 410), flow("2026-02-01", "2026-07-31", 494), flow("2025-02-01", "2025-10-31", 519), flow("2026-02-01", "2026-10-31", 828)],
+    CashAndCashEquivalentsAtCarryingValue: [at("2026-07-31", 200951), at("2026-10-31", 1266014)],
+    ShortTermInvestments: [at("2026-07-31", 454297), at("2026-10-31", 371219)],
+    ConvertibleLongTermNotesPayable: [at("2026-10-31", 1408230)],
+    ProceedsFromConvertibleDebt: [flow("2025-02-01", "2025-10-31", 0), flow("2026-02-01", "2026-10-31", 1437500)],
+  });
+  const result = radarFacts(data, Date.parse("2026-12-06T00:00:00Z"));
+  assert.equal(result.latest?.end, "2026-10-31");
+  assert.equal(result.latest.basis, "ttm");
+  assert.equal(Math.round(result.latest.cover * 100) / 100, 1.16);   // (1,266,014 + 371,219) / 1,408,230
+  assert.equal(Math.round(result.latest.fcfMargin * 10) / 10, 5.9); // (76,616 + 65,256 - 72,245) - (713 + 828 - 519) = 68,605 / 1,154,467
+  assert.equal(result.previous?.end, "2026-07-31");
+  assert.equal(result.previous.cover, Number.POSITIVE_INFINITY, "the notes were issued after July 31");
+});

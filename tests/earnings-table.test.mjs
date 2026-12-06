@@ -36,11 +36,12 @@ test('the CrowdStrike card: every figure with its change, and the company guidan
   const rows = Object.fromEntries(results.map(r => [r.key, [r.label.ja, r.actual.ja, r.yoy?.ja ?? null]]));
   assert.deepEqual(rows.revenue, ['売上高', '14.71億ドル', '+26%']);
   // GAAP named as such when the adjusted figure is on the card too (owner, Dec 2)
-  assert.deepEqual(rows['net-income'], ['純利益（GAAP）', '531万ドル', '黒字転換']);
-  assert.deepEqual(rows['operating-income'], ['営業損失', '3,323万ドル', '赤字縮小']);
+  // a loss on either side: the year-ago figure, as the card's 前年比 cell (Dec 6)
+  assert.deepEqual(rows['net-income'], ['純利益（GAAP）', '531万ドル', '−7,015万']);
+  assert.deepEqual(rows['operating-income'], ['営業損失', '3,323万ドル', '−1.05億']);
   assert.deepEqual(rows['operating-margin'], ['営業利益率', '−2.3%', '+6.7pt'], 'Dec 2: the change in points from the year-ago operating income and revenue');
   assert.deepEqual(rows['adjusted-eps'], ['EPS（調整後）', '0.31ドル', '+35%'], 'owner, Nov 28: 「EPS」, and 「EPS（調整後）」 only for the adjusted figure');
-  assert.deepEqual(rows.eps, ['EPS（GAAP）', '0.01ドル', '黒字転換']);
+  assert.deepEqual(rows.eps, ['EPS（GAAP）', '0.01ドル', '−0.07']);
   assert.deepEqual(rows.arr, ['ARR', '58.4億ドル', '+25%']);
   assert.deepEqual(rows['free-cash-flow'], ['フリーCF', '3.77億ドル', '+33%']);
   assert.deepEqual(guidance.map(r => [r.label.ja, r.actual.ja]), [
@@ -71,7 +72,7 @@ test('the company forecast under revenue is the outlook for this quarter from th
 });
 
 test('collapsed line and X post copy (only with revenue + EPS + guidance)', () => {
-  assert.equal(headline(crwd, 'ja'), '売上高 14.71億ドル（+26%）・調整後EPS 0.31ドル（+35%）・純利益 531万ドル（黒字転換）');
+  assert.equal(headline(crwd, 'ja'), '売上高 14.71億ドル（+26%）・調整後EPS 0.31ドル（+35%）・純利益 531万ドル（−7,015万）');
   assert.equal(postable(crwd), true);
   assert.equal(postable(crwd.filter(x => !x.key.startsWith('guidance-'))), false);
   assert.equal(postable(crwd.filter(x => x.key !== 'revenue')), false);
@@ -85,6 +86,32 @@ test('collapsed line and X post copy (only with revenue + EPS + guidance)', () =
   assert.match(text, /✅調整後EPS見通し（Q3 FY27） 0\.31ドル/);
   assert.doesNotMatch(text, /フリーキャッシュフロー|Twelve/);
   assert.ok(text.split('\n').slice(2).every(line => /^(⭕️|❌|⚠️|✅)/.test(line)), 'every line carries a mark');
+});
+
+// Dec 6: the SNOW Q3 FY2027 list line read 「EPS −0.65ドル（赤字縮小）・純損失 2.29億ドル（赤字縮小）」 while the opened card shows the
+// year-ago figure (−0.87, −2.940億) where a percentage goes; the owner rejected word-only labels and the 「前年」 prefix.
+const snow = [
+  f('revenue', '売上高', 'Revenue', '$1.735375B', { yearAgo: '$1.212909B', consensus: '$1.65B' }),
+  f('eps', 'EPS（希薄化後）', 'Diluted EPS', '$-0.65', { yearAgo: '$-0.87' }),
+  f('net-income', '純損益', 'Net income / (loss)', '$-228.789M', { yearAgo: '$-293.957M' }),
+  f('operating-income', '営業損益', 'Operating income / (loss)', '$-224.513M', { yearAgo: '$-329.473M' }),
+  f('gross-margin', '粗利益率', 'Gross margin', '65.9%', { yearAgo: '67.8%' }),
+];
+test('a loss in the collapsed line shows the year-ago figure, as the card does, never a word', () => {
+  assert.equal(headline(snow, 'ja'), '売上高 17.35億ドル（+43%）・EPS −0.65ドル（−0.87）・純損失 2.29億ドル（−2.94億）');
+  assert.equal(headline(snow, 'en'), 'Revenue $1.74B (+43%) · EPS −$0.65 (−$0.87) · Net loss $228.8M (−$294M)');
+  // after the re-read with the adjusted EPS (PR #1199's reader): the adjusted EPS takes the EPS place with its percentage
+  const reread = [...snow, f('adjusted-eps', '調整後EPS', 'Adjusted EPS', '$0.57', { yearAgo: '$0.35' })];
+  assert.equal(headline(reread, 'ja'), '売上高 17.35億ドル（+43%）・調整後EPS 0.57ドル（+63%）・純損失 2.29億ドル（−2.94億）');
+  // a swing to a loss shows the (positive) year-ago figure
+  assert.equal(headline([f('net-income', '純損益', 'Net income / (loss)', '$-5M', { yearAgo: '$12.3M' })], 'ja'), '純損失 500万ドル（1,230万）');
+  assert.doesNotMatch(headline(snow, 'ja') + headline(snow, 'en'), /赤字|黒字|前年|Loss narrowed|Turned/);
+});
+
+test('a negative rate is written with the minus sign (U+2212), never an ASCII hyphen', () => {
+  const { results } = earningsTable([f('gross-margin', '粗利益率', 'Gross margin', '-5.2%')]);
+  assert.equal(results[0].actual.ja, '−5.2%');
+  assert.deepEqual(earningsTable(snow).results.find(r => r.key === 'operating-margin').actual, { ja: '−12.9%', en: '−12.9%' });
 });
 
 test('the issuer flash may carry up to 16 figures, new keys and a stated growth rate', () => {

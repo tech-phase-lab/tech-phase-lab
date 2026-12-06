@@ -37,7 +37,10 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
       // The extra row makes truncation detectable. This is not a deletion authority.
       // provider / rp_first_gid come from 014 (ROBOT PAYMENT card); read through to_jsonb so a database without 014 still answers.
       return (await pool.query(`SELECT id,user_id,paypal_id,currency,minor,state,updated_at,created_at,
-        to_jsonb(s)->>'provider' AS provider,to_jsonb(s)->>'rp_first_gid' AS rp_first_gid
+        to_jsonb(s)->>'provider' AS provider,to_jsonb(s)->>'rp_first_gid' AS rp_first_gid,
+        EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=s.id) AS has_payments,
+        (EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=s.id) OR
+         EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.adverse_transactions a USING(transaction_id) WHERE p.subscription_id=s.id)) AS held
         FROM ${S}.subscriptions s WHERE user_id=$1 ORDER BY id LIMIT 21`,[userId])).rows;
     },
     async summary(userId, now = Date.now()) {

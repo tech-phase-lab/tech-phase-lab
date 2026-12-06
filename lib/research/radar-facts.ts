@@ -54,8 +54,10 @@ export const CASH = ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalen
 const CASH_AND_INVESTMENTS = ["CashCashEquivalentsAndShortTermInvestments", "CashCashEquivalentsAndMarketableSecurities"];
 const SHORT_INVESTMENTS = ["MarketableSecuritiesCurrent", "ShortTermInvestments", "DebtSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "AvailableForSaleSecuritiesCurrent", "OtherShortTermInvestments"];
 const DEBT_TOTAL = ["DebtLongtermAndShorttermCombinedAmount", "LongTermDebt", "DebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities", "DebtInstrumentCarryingAmount", "ifrs-full:Borrowings"];
-const DEBT_CURRENT = ["DebtCurrent", "LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "NotesPayableCurrent", "ConvertibleNotesPayableCurrent", "ConvertibleDebtCurrent", "ifrs-full:CurrentBorrowings"];
-const DEBT_LONG = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "LongTermNotesPayable", "ConvertibleNotesPayableNoncurrent", "ConvertibleDebtNoncurrent", "SeniorNotesNoncurrent", "NotesPayableNoncurrent", "LongTermLineOfCredit", "ConvertibleDebt", "ConvertibleNotesPayable", "SeniorNotes", "SecuredDebt", "ifrs-full:NoncurrentBorrowings"];
+const DEBT_CURRENT = ["DebtCurrent", "LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "NotesPayableCurrent", "ConvertibleNotesPayableCurrent", "ConvertibleDebtCurrent", "SeniorNotesCurrent", "ifrs-full:CurrentBorrowings"];
+// Dec 6: SentinelOne filed its new convertible notes only as ConvertibleLongTermNotesPayable (the non-current convertible notes), which
+// was not read; its convertible-debt proceeds then made the balance date unusable and the radar stayed on the quarter before.
+const DEBT_LONG = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "LongTermNotesPayable", "ConvertibleLongTermNotesPayable", "ConvertibleNotesPayableNoncurrent", "ConvertibleDebtNoncurrent", "SeniorNotesNoncurrent", "NotesPayableNoncurrent", "LongTermLineOfCredit", "ConvertibleDebt", "ConvertibleNotesPayable", "SeniorNotes", "SecuredDebt", "ifrs-full:NoncurrentBorrowings"];
 const SHORT_BORROWINGS = ["ShortTermBorrowings", "CommercialPaper", "LinesOfCreditCurrent", "ShortTermBankLoansAndNotesPayable"];
 // IFRS has one lease model: its lease liabilities sit with the operating leases.
 const LEASE_OPERATING = { total: ["OperatingLeaseLiability", "ifrs-full:LeaseLiabilities"], current: ["OperatingLeaseLiabilityCurrent", "ifrs-full:CurrentLeaseLiabilities"], long: ["OperatingLeaseLiabilityNoncurrent", "ifrs-full:NoncurrentLeaseLiabilities"] };
@@ -132,7 +134,7 @@ function cashAt(data: CompanyFacts, end: string): number | null {
   if (cash === null) return null;
   return cash + (instant(data, SHORT_INVESTMENTS, end) ?? 0);
 }
-const BORROWING_NAME = /^(?:DebtInstrument|LongTermDebt|ShortTermBorrow|NotesPayable|ConvertibleNotes|ConvertibleDebt|LineOfCredit|LinesOfCredit|CommercialPaper|SeniorNotes|SecuredDebt|DebtCurrent|DebtLongterm|ProceedsFromIssuanceOfDebt|ProceedsFromIssuanceOfLongTermDebt|RepaymentsOfDebt|RepaymentsOfLongTermDebt|ProceedsFromNotesPayable|ProceedsFromConvertibleDebt)/;
+const BORROWING_NAME = /^(?:DebtInstrument|LongTermDebt|ShortTermBorrow|NotesPayable|ConvertibleNotes|ConvertibleLongTermNotes|ConvertibleDebt|ConvertibleSubordinatedDebt|LineOfCredit|LinesOfCredit|CommercialPaper|SeniorNotes|SecuredDebt|DebtCurrent|DebtLongterm|ProceedsFromIssuanceOfDebt|ProceedsFromIssuanceOfLongTermDebt|RepaymentsOfDebt|RepaymentsOfLongTermDebt|ProceedsFromNotesPayable|ProceedsFromConvertibleDebt)/;
 /** True when nothing was borrowed under any name in the year to `end`: such a company files no debt line, so an
  * absent line means no debt. */
 function noRecentBorrowing(data: CompanyFacts, end: string): boolean {

@@ -49,6 +49,14 @@ function normalizedSearch(value: string) {
     .replace(/(?<=\p{L})\.(?=\p{L}$|\p{L}\s)/gu, "-");
 }
 
+/** The term begins a word of the name (Dec 6: 「DELL」 listed LyondellBasell, whose name holds "dell" inside a word). Japanese names (aliases) still
+ * match anywhere: they are written without spaces. */
+function wordStart(field: string, term: string) {
+  for (let at = field.indexOf(term); at >= 0; at = field.indexOf(term, at + 1))
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(field[at - 1])) return true;
+  return false;
+}
+
 export function searchStocks<T extends { ticker: string; name: string; tracked?: boolean; cik?: number }>(entries: T[], query: string, limit = 24): T[] {
   const q = normalizedSearch(query).slice(0, 80);
   if (!q) return [];
@@ -59,12 +67,11 @@ export function searchStocks<T extends { ticker: string; name: string; tracked?:
     const ticker = normalizedSearch(entry.ticker);
     const name = normalizedSearch(entry.name);
     const aliases = searchNamesOf(entry.ticker, entry.cik).map(normalizedSearch);
-    const fields = [ticker, name, ...aliases];
-    if (!terms.every(term => fields.some(field => field.includes(term)))) {
+    if (!terms.every(term => ticker.includes(term) || wordStart(name, term) || aliases.some(alias => alias.includes(term)))) {
       const distance = sounds.get(entry);
       return distance === undefined ? [] : [{ entry, score: 60 + distance }];
     }
-    const score = ticker === q ? 0 : aliases.includes(q) ? 5 : ticker.startsWith(q) ? 10 : name.startsWith(q) || aliases.some(alias => alias.startsWith(q)) ? 20 : name.includes(q) || aliases.some(alias => alias.includes(q)) ? 30 : ticker.includes(q) ? 40 : 50;
+    const score = ticker === q ? 0 : aliases.includes(q) ? 5 : ticker.startsWith(q) ? 10 : name.startsWith(q) || aliases.some(alias => alias.startsWith(q)) ? 20 : wordStart(name, q) || aliases.some(alias => alias.includes(q)) ? 30 : ticker.includes(q) ? 40 : 50;
     return [{ entry, score }];
   }).toSorted((a, b) => a.score - b.score || Number(Boolean(b.entry.tracked)) - Number(Boolean(a.entry.tracked)) || a.entry.ticker.localeCompare(b.entry.ticker))
     .slice(0, Math.min(Math.max(1, limit), 40)).map(({ entry }) => entry);
