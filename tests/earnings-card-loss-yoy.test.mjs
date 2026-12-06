@@ -6,7 +6,8 @@ import { cardCopy, earningsCard, periodText } from '../lib/research/earnings-car
 // /api/research/earnings-results?month=2026-12 stores them (SEC 8-K of Dec 2, 2026). A loss has no meaningful percentage change,
 // so the card wrote only 赤字縮小; the year-ago figure, which the stored result already carries, now takes the percentage's place.
 // Owner, same day: 「赤字縮小（前年−0.87ドル）これにしたら枠に収まらないだろ？行数が変わるかどうかも常に意識してくれ」: the cell holds the
-// figure alone (前年−0.87, "vs −$0.87"), one line like a percentage; the words go to the copy for X and the cell's title.
+// figure alone, one line like a percentage; the words go to the copy for X and the cell's title. Owner, on 前年−3.295億: 「予想があった場合は
+// いらなくない？もう少し削れるならいいけど」: amounts are rounded (前年−3.3億, "vs −$329M"), and the text must fit beside an expectation.
 const SNOW = [
   { key: 'revenue', ja: '売上高', en: 'Revenue', value: '$1.735375B', comparisons: { yearAgo: '$1.212909B', consensus: '$1.65B' } },
   { key: 'eps', ja: 'EPS', en: 'EPS', value: '$-0.65', comparisons: { yearAgo: '$-0.87' } },
@@ -20,8 +21,10 @@ test('SNOW Q3 FY2027: each loss row shows the year-ago figure where the percenta
   const card = earningsCard(SNOW);
   const rows = rowsOf(card);
   assert.deepEqual(rows.eps.yoy, { ja: '前年−0.87', en: 'vs −$0.87' });
-  assert.deepEqual(rows['operating-income'].yoy, { ja: '前年−3.295億', en: 'vs −$329.5M' });
-  assert.deepEqual(rows['net-income'].yoy, { ja: '前年−2.940億', en: 'vs −$294.0M' });
+  assert.deepEqual(rows['operating-income'].yoy, { ja: '前年−3.3億', en: 'vs −$329M' });
+  assert.deepEqual(rows['net-income'].yoy, { ja: '前年−2.9億', en: 'vs −$294M' });
+  // the exact figure stays in the words (copy for X, the cell's title)
+  assert.deepEqual(rows['operating-income'].yoyWords, { ja: '赤字縮小（前年−3.295億ドル）', en: 'Loss narrowed (yr ago −$329.5M)' });
   // narrowed is the colour of a better year, as a rising percentage is
   assert.equal(rows.eps.yoyTone, 'up');
   assert.deepEqual(rows.eps.yoyWords, { ja: '赤字縮小（前年−0.87ドル）', en: 'Loss narrowed (yr ago −$0.87)' });
@@ -47,26 +50,29 @@ test('a swing shows the year-ago figure and keeps its word for the copy; a profi
 
 // The one-line rule. Every cell but the item name is nowrap, so a wider 前年比 text widens its column, the item names wrap onto more
 // lines and the table runs out of the card (the Dec 6 PR head at 360px: 赤字縮小（前年−3.295億ドル） past the card's edge, 売上高 on two
-// lines). Measured Dec 6 at 360px, deviceScaleFactor 2, on the SNOW, NBIS, CRWV and CRDO cards: a loss row's 前年比 cell has 82px in
-// Japanese before any cell gains a line, and English has no more than the 78px "Loss widened" it already shows (CRWV). The cell's type
-// is 12px Geist with tabular digits (前年−0.87 56px, vs −$329.5M 74px), so 6.5em is the most any of these texts may take.
-const YOY_CELL_EM = 6.5;
+// lines). Measured Dec 6 at 360px, deviceScaleFactor 2, on the SNOW, NBIS, CRWV and CRDO cards with an expectation in every loss row
+// (SNOW 営業損失 予想−2.10億, 純損失 −2.20億; NBIS 純利益 0.85億; CRWV 純損失 −6.50億): a loss row's 前年比 cell has 82px in Japanese
+// before any cell gains a line, 67px in English (NBIS, beside its 予想). The cell's type is 12px Geist with tabular digits (前年−0.87
+// 56px, vs −$999M 64px), so 6.5em (78px) Japanese and 5.5em (66px) English are the most these texts may take; every English one is
+// also narrower than the 79px "Loss widened" the cards showed before.
+const YOY_CELL_EM = { ja: 6.5, en: 5.5 };
 const textEm = text => [...text].reduce((em, ch) => em + (/[　-ヿ一-鿿＀-￯]/.test(ch) ? 1 : /[0-9−$+%]/.test(ch) ? 0.6
   : /[.,ijlt]/.test(ch) ? 0.3 : ch === ' ' ? 0.27 : /[MW]/.test(ch) ? 0.95 : /[A-Z]/.test(ch) ? 0.8 : /[mw]/.test(ch) ? 0.85 : 0.56), 0);
 
 test('the width model matches what the browser measured', () => {
-  for (const [text, px] of [['前年−0.87', 56], ['前年−3.295億', 75], ['vs −$329.5M', 74], ['赤字縮小', 48]])
+  for (const [text, px] of [['前年−0.87', 56], ['前年−3.3億', 60], ['前年−3,800万', 75], ['vs −$329M', 64], ['vs −$12.34', 63], ['vs −$329.5M', 74], ['赤字縮小', 48]])
     assert.ok(Math.abs(textEm(text) * 12 - px) <= 3, `${text}: ${textEm(text) * 12}px, measured ${px}px`);
-  // the full form the owner turned down does not fit
-  assert.ok(textEm('赤字縮小（前年−0.87ドル）') > YOY_CELL_EM && textEm('Loss narrowed (yr ago −$0.87)') > YOY_CELL_EM);
+  // the full form the owner turned down does not fit, nor the unrounded English
+  assert.ok(textEm('赤字縮小（前年−0.87ドル）') > YOY_CELL_EM.ja && textEm('Loss narrowed (yr ago −$0.87)') > YOY_CELL_EM.en);
+  assert.ok(textEm('vs −$329.5M') > YOY_CELL_EM.en);
 });
 
-test('every loss 前年比 text fits the one line a percentage takes, at any size of figure', () => {
+test('every loss 前年比 text fits the one line a percentage takes beside an expectation, at any size of figure', () => {
   // year-ago figures from a cent to the largest losses a card could show, as the releases print them (thousands, millions, billions);
   // each as a narrowed loss, a widened loss and a swing to a profit, and a profit a year ago as a swing to a loss
   const perShare = ['-0.01', '-0.87', '-9.99', '-12.34', '-99.99', '0.05', '12.34'];
-  const amounts = ['-0.001M', '-0.756M', '-37.5M', '-119.6M', '-293.957M', '-998.765M', '-1.054955B', '-9.999B', '-12.345B', '-99.99B',
-    '-123.4B', '-999.9B', '0.5M', '2M', '450.5M', '9.999B', '123.4B'];
+  const amounts = ['-0.001M', '-0.756M', '-9.996M', '-37.5M', '-119.6M', '-293.957M', '-998.765M', '-999.6M', '-1.054955B', '-9.999B', '-12.345B', '-99.99B',
+    '-123.4B', '-499.9B', '0.5M', '2M', '450.5M', '9.999B', '123.4B'];
   const cases = [...['eps', 'adjusted-eps'].flatMap(key => perShare.map(ago => [key, ago, ''])),
     ...['net-income', 'operating-income', 'adjusted-net-income'].flatMap(key => amounts.map(ago => [key, ago.slice(0, -1), ago.slice(-1)]))];
   for (const [key, ago, unit] of cases) {
@@ -74,14 +80,28 @@ test('every loss 前年比 text fits the one line a percentage takes, at any siz
     for (const now of before < 0 ? [before / 2, before * 2, -before] : [-before]) {
       const value = `$${now.toFixed(unit ? 4 : 2)}${unit}`;
       const card = earningsCard([{ key: 'revenue', ja: '', en: '', value: '$1B', comparisons: { yearAgo: '$0.9B' } },
-        { key, ja: '', en: '', value, comparisons: { yearAgo: `$${ago}${unit}` } }]);
+        // an expectation in the same row (the 予想 column filled, the owner's worst case)
+        { key, ja: '', en: '', value, comparisons: { yearAgo: `$${ago}${unit}`, consensus: `$${(now * 1.1).toFixed(unit ? 3 : 2)}${unit}` } }]);
       const row = [...card.results, ...card.others].find(r => r.key === key);
       assert.ok(row?.yoyWords, `${key} ${value} vs ${ago}${unit}: a loss row`);
+      assert.ok(row.consensus, `${key}: the 予想 column is filled`);
       for (const lang of ['ja', 'en']) {
         const text = row.yoy[lang];
-        assert.ok(textEm(text) <= YOY_CELL_EM, `${key} ${value} vs ${ago} (${lang}): "${text}" is ${textEm(text).toFixed(2)}em, more than the ${YOY_CELL_EM}em one line holds`);
+        assert.ok(textEm(text) <= YOY_CELL_EM[lang], `${key} ${value} vs ${ago}${unit} (${lang}): "${text}" is ${textEm(text).toFixed(2)}em, more than the ${YOY_CELL_EM[lang]}em one line holds`);
         assert.doesNotMatch(text, /[（(]/, `${lang}: no bracketed second part`);
       }
     }
   }
+});
+
+test('rounded year-ago amounts', () => {
+  const ago = yearAgo => rowsOf(earningsCard([{ key: 'revenue', ja: '', en: '', value: '$1B', comparisons: { yearAgo: '$0.9B' } },
+    { key: 'net-income', ja: '', en: '', value: '$-1M', comparisons: { yearAgo } }]))['net-income'].yoy;
+  assert.deepEqual(ago('$-119.6M'), { ja: '前年−1.2億', en: 'vs −$120M' });
+  assert.deepEqual(ago('$-37.5M'), { ja: '前年−3,800万', en: 'vs −$38M' });
+  assert.deepEqual(ago('$-0.756M'), { ja: '前年−76万', en: 'vs −$756K' });
+  assert.deepEqual(ago('$-9.996M'), { ja: '前年−1,000万', en: 'vs −$10M' });
+  assert.deepEqual(ago('$-999.6M'), { ja: '前年−10億', en: 'vs −$1.00B' });
+  assert.deepEqual(ago('$-1.054955B'), { ja: '前年−11億', en: 'vs −$1.05B' });
+  assert.deepEqual(ago('$-12.345B'), { ja: '前年−123億', en: 'vs −$12B' });
 });
