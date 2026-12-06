@@ -42,8 +42,14 @@
 .chartTabs { display:flex; gap:8px; }
 .chartTabs button { border:1px solid var(--line); background:rgba(255,255,255,.02); color:var(--sub); border-radius:999px; padding:3px 12px; font-size:12px; }
 .chartTabs button[aria-pressed="true"] { border-color:var(--gold); color:var(--gold2); background:var(--soft); }
-.chartHead { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.chartHead { display:flex; align-items:baseline; gap:10px; flex-wrap:nowrap; white-space:nowrap; min-width:0; }
 .chartStage { font-family:var(--serif); font-size:24px; color:var(--gold2)!important; font-weight:600; }
+/* One line on a 360px phone (pack resolute-home-1206 §1): 「やや冷えている　前日比 −1.9%　12/4 終値」. */
+.chartHead .chartStage { font-size:20px; }
+.chartMove { display:inline-flex; align-items:baseline; gap:4px; }
+.moveLabel { font-size:10.5px; color:#a3a8b5; }
+/* The move itself in the card's own font (owner, Dec 6: it read as a different, serif face), with tabular numerals. */
+.chartMove .moveFigure { font-family:var(--font); font-size:18px; font-variant-numeric:tabular-nums; }
 .chartWaiting { font-family:var(--font); font-size:14px; font-weight:400; color:var(--sub)!important; }
 .chartHead small { margin-left:auto; font-size:11px; color:var(--sub); }
 .up { color:var(--up); font-family:var(--serif); font-size:18px; }
@@ -57,7 +63,17 @@
 .dotDown { background:#ff6b74; --glow:#ff6b74; }
 @keyframes pulse { 0%,100% { box-shadow:0 0 6px var(--glow,#7ff0b8); } 50% { box-shadow:0 0 16px 3px var(--glow,#7ff0b8); } }
 .chartNote { margin:0; font-size:11px; line-height:1.6; color:var(--sub); opacity:.8; }
-.chartBox { position:relative; }
+.chartBox { position:relative; padding-right:34px; }
+.chartPlot { position:relative; }
+.chartPlot .chart { position:relative; }
+/* % from the first day: thin dotted lines, the 0% line a little brighter and solid; the numbers right of the line. */
+.grid { position:absolute; left:0; right:0; height:0; border-top:1px dotted #2a2f3a; }
+.gridZero { border-top:1px solid #5a5440; }
+.axisTick { position:absolute; left:calc(100% + 6px); transform:translateY(-50%); font-size:10px; line-height:1; color:#8a8f9a; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.months { position:relative; height:15px; margin-top:4px; }
+.months span { position:absolute; top:0; transform:translateX(-50%); font-size:10px; line-height:1.4; color:#8a8f9a; white-space:nowrap; }
+.months span[data-align="start"] { transform:none; }
+.months span[data-align="end"] { left:auto!important; right:0; transform:none; }
 
 /* Shock Gauge: phone list. */
 .news { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:10px; }
@@ -100,6 +116,31 @@
 /* Check rows (owner, Nov 26 §3): the number alone on the right never wraps; the left words take all the rest. On a narrow phone the
    row gives the words a little more room so no line is left with a word or two. */
 @media (max-width: 400px) { .checks li { grid-template-columns:24px minmax(0,1fr) auto; gap:9px; padding:11px 11px; } .checks li > i { width:24px; height:24px; } .checks b { font-size:13.5px; } .checkValue { font-size:17px; } }
+/* 今日やること with rules (pack resolute-home-1206 §4): the count top right, the headline, one line, up to three tasks to tick.
+   Every line stays on one line (the words are chosen to fit a 360px phone in lib/resolute/today-tasks.ts). */
+.todayTop { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.todayCount { font-size:11px; color:#a8977a; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+.todayCard[data-kind] .todayText { gap:4px; }
+.todayCard[data-kind] .todayHead { margin-top:6px; font-family:var(--font); font-size:18px; font-weight:700; line-height:1.5; letter-spacing:.02em; color:#f3e9d2; }
+.todayLine { margin:0; font-size:12px; line-height:1.7; color:#cfc6b4; white-space:nowrap; }
+.tasks { list-style:none; margin:-4px 0 0; padding:0; display:flex; flex-direction:column; }
+.task { border-top:1px solid rgba(255,255,255,.08); }
+.taskRow { display:flex; align-items:center; gap:10px; min-height:44px; }
+.task .tick { flex:none; width:20px; height:20px; padding:0; border-radius:6px; border:1.5px solid #8a7038; background:transparent; color:var(--gold-ink); display:grid; place-items:center; font-size:13px; font-weight:700; line-height:1; text-align:center!important; }
+.task[data-done] .tick { background:linear-gradient(135deg,var(--gold2),var(--gold)); border-color:var(--gold); }
+.taskBody { flex:1; min-width:0; display:flex; align-items:center; gap:8px; padding:10px 0; border:0; background:none; color:inherit; font:inherit; }
+.taskText { flex:1; min-width:0; white-space:nowrap; font-size:13.5px; font-weight:700; color:#f3e9d2; line-height:1.4; }
+.task[data-done] .taskText { color:rgba(243,233,210,.42); text-decoration:line-through; text-decoration-color:rgba(216,179,106,.8); }
+.taskValue { flex:none; white-space:nowrap; font-size:11px; color:#a8977a; font-variant-numeric:tabular-nums; }
+.taskMore { flex:none; color:var(--gold); font-size:17px; line-height:1; }
+.buyList { list-style:none; margin:0 0 10px 30px; padding:8px 12px; border-radius:10px; background:rgba(10,15,24,.6); border:1px solid #2a3547; display:flex; flex-direction:column; gap:4px; }
+.buyList li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; font-size:12px; color:#cfc6b4; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.buyList b { color:#f3e9d2; font-weight:700; }
+/* No saved rules (§3): one row, the bold line and a small gold button; never taller than before. */
+.todayStartCard { gap:10px; }
+.todayStart { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.todayStart b { min-width:0; white-space:nowrap; font-size:13.5px; font-weight:700; color:#f3e9d2; }
+.todayStartBtn { flex:none; white-space:nowrap; border-radius:999px; padding:8px 14px; font-size:12.5px; font-weight:700; line-height:1.3; color:var(--gold-ink)!important; background:linear-gradient(135deg,var(--gold2),var(--gold)); box-shadow:0 4px 14px rgba(216,179,106,.22); }
 .todayActions { display:flex; gap:10px; flex-wrap:wrap; }
 .todayActions a { flex:1 1 140px; min-height:46px; display:flex; align-items:center; justify-content:center; text-align:center!important; border-radius:999px; font-size:15px; font-weight:700; padding:10px 16px; }
 .todayPrimary { background:linear-gradient(135deg,var(--gold2),var(--gold)); color:var(--gold-ink)!important; box-shadow:0 6px 18px rgba(216,179,106,.25); }
@@ -156,6 +197,7 @@
 .todayPc { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-areas:"text checks" "actions checks"; grid-template-rows:1fr auto; gap:18px 28px; padding:30px 32px; }
 .todayPc > .todayText { grid-area:text; }
 .todayPc > .checks { grid-area:checks; align-self:center; }
+.todayPc > .tasks { grid-area:checks; align-self:center; margin:0; }
 .todayPc > .todayActions { grid-area:actions; align-items:center; }
 .todayPc > .todayActions a { flex:0 0 auto; }
 .todayPc > .todayActions .todayGhost { border:0; background:none; padding-inline:6px; font-size:14px; }
