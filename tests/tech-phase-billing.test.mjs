@@ -177,8 +177,17 @@ test('ledger deduplicates renewals and rolls back conflicts, cancellation retain
 test('uncertain creation older than provider idempotency window requires reconciliation',async()=>database(async(store,db)=>{
  const row=await store.reserve('user_a','JPY','sandbox-v1','month',CONSENT);
  await db.query("UPDATE tech_phase_billing_sandbox.subscriptions SET created_at='2020-01-01Z' WHERE id=$1",[row.id]);
- const svc=checkoutService({store,paypal:{create(){throw Error('must not create');}},termsVersion:'sandbox-v1'});
- await assert.rejects(svc.start('user_a','JPY','sandbox-v1','month',CONSENT),/RECONCILIATION_REQUIRED/);
+ // The checkout guard itself is unchanged: an unattached row older than PayPal's key window is never re-created with that key.
+ const old={...row,created_at:new Date('2020-01-01Z')};
+ const guarded=checkoutService({store:{...store,reserve:async()=>old},paypal:{create(){throw Error('must not create');}},termsVersion:'sandbox-v1'});
+ await assert.rejects(guarded.start('user_a','JPY','sandbox-v1','month',CONSENT),/RECONCILIATION_REQUIRED/);
+ // The ledger no longer hands such a row back (stale-checkout rule, Dec 6): the member never saw an approval link, so it is closed
+ // ('expired') and the new checkout gets its own key instead of being blocked for good.
+ const created=[];
+ const svc=checkoutService({store,paypal:{create:async r=>{created.push(r.id);return {id:'I-AFTERSTALE0001',approvalUrl:'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-ABCDEFGHIJKL'};}},termsVersion:'sandbox-v1'});
+ const out=await svc.start('user_a','JPY','sandbox-v1','month',CONSENT);
+ assert.notEqual(out.id,row.id);assert.deepEqual(created,[out.id]);
+ assert.equal((await store.get('user_a',row.id)).state,'expired');
 }));
 
 import { sandboxDatabaseConfig } from '../services/tech-phase-billing/database-config.mjs';

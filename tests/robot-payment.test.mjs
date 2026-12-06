@@ -930,3 +930,36 @@ test('owner accounts and the operator rules are unchanged by the stale-checkout 
   // The rule lives only in the billing ledger; the membership and operator code does not read it.
   for (const file of ['../lib/membership/entitlements.ts', '../lib/membership/server.ts']) assert.doesNotMatch(read(file), /stale-checkout|neverAttached/);
 });
+
+test('live ledger: a failed monthly PayPal create no longer blocks the yearly PayPal checkout; attached, fresh, paid and card rows keep today\'s behaviour (production, Dec 6)', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const S = 'tech_phase_billing_live';
+  const age = (id, ms) => db.query(`UPDATE ${S}.subscriptions SET created_at=now() - ($2 || ' milliseconds')::interval WHERE id=$1`, [id, String(ms)]);
+  const row = async id => (await db.query(`SELECT state,provider FROM ${S}.subscriptions WHERE id=$1`, [id])).rows[0];
+  // Production: monthly-JPY create failed at 12:45:58Z; yearly at 12:47Z and 12:59Z answered 409 existing-subscription.
+  const user = 'user_StaleYear';
+  const failed = await store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  await assert.rejects(store.reserve(user, 'JPY', 'pro-live-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/); // 12:47Z, inside the window
+  await age(failed.id, 13 * 60000); // 12:59Z
+  const yearly = await store.reserve(user, 'JPY', 'pro-live-v1', 'year', CONSENT);
+  assert.equal(yearly.minor, 29800); assert.equal(yearly.provider, 'paypal');
+  assert.deepEqual(await row(failed.id), {state: 'expired', provider: 'paypal'});
+  assert.equal((await store.summary(user)).subscription.id, yearly.id);
+  // With a PayPal id: still refused however old.
+  const pending = await store.reserve('user_StalePending', 'JPY', 'pro-live-v1', 'month', CONSENT);
+  await store.attach('user_StalePending', pending.id, 'I-ABCDEFGH9012'); await age(pending.id, 60 * 60000);
+  await assert.rejects(store.reserve('user_StalePending', 'JPY', 'pro-live-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  // A recorded payment: never closed.
+  const paid = await store.reserve('user_StalePaid', 'JPY', 'pro-live-v1', 'month', CONSENT);
+  await db.query(`INSERT INTO ${S}.payments(transaction_id,subscription_id,currency,minor,paid_at) VALUES ('TX-LIVE-STALE',$1,'JPY',2980,now())`, [paid.id]);
+  await age(paid.id, 60 * 60000);
+  await assert.rejects(store.reserve('user_StalePaid', 'JPY', 'pro-live-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  assert.equal((await row(paid.id)).state, 'creating');
+  // An unpaid card form is the card store's to release (releaseUnpaid, before every PayPal create), not this rule's.
+  const form = await cards.reserve('user_StaleCard', 'month', 'pro-live-v1', CONSENT); await age(form.id, 60 * 60000);
+  await assert.rejects(store.reserve('user_StaleCard', 'JPY', 'pro-live-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  assert.deepEqual(await row(form.id), {state: 'creating', provider: 'robotpayment'});
+  await cards.releaseUnpaid('user_StaleCard');
+  assert.equal((await store.reserve('user_StaleCard', 'JPY', 'pro-live-v1', 'year', CONSENT)).minor, 29800);
+  assert.match(read('../services/tech-phase-billing/store.mjs'), /async reserve[\s\S]*NEVER_ATTACHED_SQL\(S\)[\s\S]*INSERT INTO/);
+});
