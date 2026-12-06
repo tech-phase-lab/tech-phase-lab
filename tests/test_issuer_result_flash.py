@@ -234,6 +234,27 @@ class Parsers(unittest.TestCase):
             self.assertIn(old_rev,text,ticker)
             with self.assertRaises(ValueError): parse(text.replace(old_rev,new_rev))
             with self.assertRaises(ValueError): parse(re.sub(flash.STATEMENT[ticker]['identity'],'someone else',text,flags=re.I))
+    def test_snowflake_non_gaap_eps_is_read_from_its_reconciliation(self):
+        # Dec 6 (owner, SNOW Q3 FY2027 card: 「予想を結局載せてるの？ほとんど予想なんてないじゃん」): the card had only the GAAP EPS
+        # (-$0.65), so Twelve Data's consensus, which is on the non-GAAP basis (estimate 0.60, actual 0.57 on Dec 2), had nothing to sit
+        # beside. Fixtures: the 8-K exhibits of Dec 2 (Q3) and Sep 2 (Q2), as the monitor extracts them.
+        import release_extras
+        parse = flash.PROFILES['SNOW']['parse']
+        for name, net, eps in (('snow-results-q3fy27.txt', ('$221.23M', '$131.183M'), ('$0.57', '$0.35')),
+                               ('snow-results-q2fy27.txt', ('$235.308M', '$129.289M'), ('$0.62', '$0.35'))):
+            text = fixture(name)
+            facts = {f[0]: (f[1], f[2]) for f in release_extras.supplement(text, parse(text))['facts']}
+            self.assertEqual(facts['adjusted-eps'], eps, name)
+            self.assertEqual(facts['adjusted-net-income'], net, name)
+            self.assertEqual(facts['eps'][0], '$-0.65' if 'q3' in name else '$-0.55', name)
+        text = fixture('snow-results-q3fy27.txt')
+        # a non-GAAP EPS that does not equal non-GAAP net income / diluted shares, or a GAAP net loss unlike the statement's, is left out
+        for old, new in (('common stockholders—diluted\n$\n0.57', 'common stockholders—diluted\n$\n0.67'),
+                         ('GAAP net loss attributable to Snowflake Inc.\n$\n(228,789)', 'GAAP net loss attributable to Snowflake Inc.\n$\n(238,789)')):
+            self.assertIn(old, text)
+            keys = [f[0] for f in release_extras.supplement(text.replace(old, new), parse(text.replace(old, new)))['facts']]
+            self.assertNotIn('adjusted-eps', keys, old)
+
     def test_semiconductor_equipment_storage_and_power_statements_batch3(self):
         cases={
          'KLAC':('klac-results-q1fy27.txt','Q1 FY2027',[('revenue','$4.136015B','$3.209696B'),('eps','$1.18','$0.85'),('net-income','$1.548588B','$1.12104B')],

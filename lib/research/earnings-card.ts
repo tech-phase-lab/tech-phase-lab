@@ -103,7 +103,7 @@ const COST = new Set(["capex", "operating-expenses", "adjusted-operating-expense
 /** No change from a year ago is shown for these (§2: the period's buyback amount). */
 const NO_YOY = new Set(["share-repurchases"]);
 
-type Draft = { key: string; label: Text; basis: Text | null; kind: "money" | "share" | "percent"; now: number; before: number | null; actual: Text;
+type Draft = { key: string; label: Text; basis: Text | null; kind: "money" | "share" | "percent"; now: number; before: number | null; beforeText?: Text; actual: Text;
   consensus: number | null; consensusText: Text | null; stated?: string; share?: string; note?: Text };
 
 function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | null {
@@ -117,8 +117,9 @@ function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | nul
   const n = num(fact.value);
   if (!n) return null;
   const share = isPerShare(fact.key);
-  const est = num(c?.consensus);
-  return { key: fact.key, label, basis, kind: share ? "share" : "money", now: n.value, before: num(c?.yearAgo)?.value ?? null,
+  const est = num(c?.consensus), ago = num(c?.yearAgo);
+  return { key: fact.key, label, basis, kind: share ? "share" : "money", now: n.value, before: ago?.value ?? null,
+    ...(ago ? { beforeText: share ? perShare(ago.value, ago.currency) : money(ago) } : {}),
     actual: share ? perShare(n.value, n.currency) : money(n), consensus: est?.value ?? null,
     consensusText: est ? (share ? { ja: fixed(est.value, 2), en: `$${fixed(est.value, 2)}` } : (() => { const m = money(est, true); return { ja: m.ja.replace(/ドル$/, ""), en: m.en }; })()) : null,
     stated: (c as { growth?: string } | undefined)?.growth };
@@ -132,7 +133,10 @@ function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | n
   if (d.before > 0 && d.now >= 0) { const v = (d.now - d.before) / d.before * 100; return { yoy: pct(v, digits), change: v }; }
   const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Swung to a profit" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Swung to a loss" }
     : d.now > d.before ? { ja: "赤字縮小", en: "Loss narrowed" } : { ja: "赤字拡大", en: "Loss widened" };
-  return { yoy: words, change: d.now > d.before ? 1 : -1 };
+  // Dec 6 (owner: 「赤字縮小だけってどういうこと？数字は？」): a loss has no meaningful percentage, so the year-ago figure itself follows the word
+  // (SNOW Q3 FY2027: EPS −0.65ドル, 赤字縮小（前年−0.87ドル）).
+  const withAgo = d.beforeText ? { ja: `${words.ja}（前年${d.beforeText.ja}）`, en: `${words.en} (yr ago ${d.beforeText.en})` } : words;
+  return { yoy: withAgo, change: d.now > d.before ? 1 : -1 };
 }
 
 /** ±1% against the expectation (rates: the same tenth of a point), above or below otherwise. */

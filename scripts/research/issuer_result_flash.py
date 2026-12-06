@@ -557,6 +557,29 @@ def release_tables(t, cfg, rows, ago):
                         for i in (0, ago))):
             out.append(('adjusted-net-income', money(adj_net[0]), money(adj_net[ago])))
             out.append(('adjusted-eps', per_share(adj_eps[0]), per_share(adj_eps[ago])))
+    # Dec 6 (owner, on the SNOW Q3 FY2027 card: 「予想を結局載せてるの？ほとんど予想なんてないじゃん」): Snowflake's reconciliation table
+    # ("GAAP to Non-GAAP Reconciliations") names its rows "... attributable to Snowflake Inc. ..." and prints a share of revenue after
+    # each amount, so the rows above never matched, and the search above stops at the guidance sentence ("reconciliation of GAAP
+    # guidance measures"). Without the non-GAAP EPS the card had no figure on the basis of Twelve Data's consensus. Same checks as above:
+    # the GAAP net income equals the statement's, and non-GAAP EPS equals non-GAAP net income / non-GAAP diluted shares in both columns.
+    named = cfg.get('adjusted-eps-rows')
+    if named and not any(f[0] == 'adjusted-eps' for f in out):
+        start = t.find(named['heading'])
+        block = re.sub(r'\(([\d,.]+) \)', r'(\1)', t[start:start + 20000]) if start >= 0 else ''
+        share_of_revenue = r'(?: \(?-?\d+(?:\.\d+)?%\)?)?'
+
+        def named_row(label, cells):  # the first `cells` columns of the one row so labelled, each amount optionally followed by its %
+            found = re.findall(r'(?<![A-Za-z-])' + label + r'(?:\(\d\))? ' + ' '.join([r'(?:\$ )?(' + AMT + r')' + share_of_revenue] * cells) + r'(?= |$)', block)
+            return [signed(x) for x in (found[0] if cells > 1 else (found[0],))] if len(found) == 1 else None
+        cells = ago + 1
+        gaap_net, adj_net = named_row(named['gaap-net'], cells), named_row(named['net'], cells)
+        adj_eps, shares = named_row(named['eps'], cells), named_row(named['shares'], cells)
+        if (adj_net and shares and adj_eps and gaap_net and rows.get('net')
+                and all(abs(gaap_net[i] - rows['net'][i]) <= cfg['tol'] for i in (0, ago))
+                and all(shares[i] > 0 and abs(adj_net[i] / shares[i] - adj_eps[i]) <= Decimal('0.015') + abs(adj_eps[i]) * Decimal('0.02')
+                        for i in (0, ago))):
+            out.append(('adjusted-net-income', money(adj_net[0]), money(adj_net[ago])))
+            out.append(('adjusted-eps', per_share(adj_eps[0]), per_share(adj_eps[ago])))
     # the GAAP gross margin from the statement's own gross profit and revenue when the release prints no percentage (AMD, Arista, Broadcom,
     # Palantir, Sandisk, Microsoft): the same rule as the operating margin the card derives, gross profit = revenue - cost checked first
     gross, cost = rows.get('gross'), rows.get('cost')
@@ -754,7 +777,11 @@ STATEMENT = {
                       # Q3 FY26 (Dec 3, 2025): "net income (loss) attributable to noncontrolling interest" (a loss in one column)
                       'nci': r'Less: net income(?: \(loss\))? attributable to noncontrolling interest', 'attrib': r'Net loss attributable to Snowflake Inc\.',
                       'eps': r'Net loss per share attributable to Snowflake Inc\. common stockholders—basic and diluted',
-                      'shares': r'Weighted-average shares used in computing net loss per share attributable to Snowflake Inc\. common stockholders—basic and diluted'}},
+                      'shares': r'Weighted-average shares used in computing net loss per share attributable to Snowflake Inc\. common stockholders—basic and diluted'},
+             'adjusted-eps-rows': {'heading': 'GAAP to Non-GAAP Reconciliations(in thousands', 'gaap-net': r'GAAP net loss attributable to Snowflake Inc\.',
+                                   'net': r'Non-GAAP net income attributable to Snowflake Inc\.',
+                                   'eps': r'Non-GAAP net income per share attributable to Snowflake Inc\. common stockholders—diluted',
+                                   'shares': r'Non-GAAP weighted-average shares used in computing non-GAAP net income per share attributable to Snowflake Inc\. common stockholders—diluted'}},
     'CRM': {'identity': 'salesforce', 'heading': 'Condensed Consolidated Statements of Operations(in millions', 'end': 'Amounts include amortization', 'units': 'in millions', 'scale': Decimal(1), 'tol': Decimal(1),
             'columns': 4, 'year-ago': 1, 'net-chain': 'additive', 'growth': r'Revenue of \$[\d.]+ billion, up (\d+)% Y/Y',
             'period-re': r'Salesforce [A-Za-z ]*?(First|Second|Third|Fourth) Quarter Fiscal (20\d\d) Results', 'period': lambda q, y: f'Q{q} FY{y}',
