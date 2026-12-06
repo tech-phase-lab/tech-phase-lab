@@ -172,7 +172,8 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
     <p className={calendarStyles.credit}>{ja ? "数値：各社の決算資料（SEC提出書類・IR） 株価・市場予想：Twelve Data" : "Figures: each company's release (SEC filing or IR). Prices and consensus: Twelve Data"}</p>
   </section>;
   if (kind === "earnings") return <>{earningsSection || null}</>;
-  return <>{earningsSection || null}<DeepAnalysisPanel lang={lang} kind="indicator" />
+  // The results first, the PRO deep dive under them (owner, Dec 6).
+  return <>{earningsSection || null}
   <section className={styles.section} aria-label={ja ? "経済指標の結果" : "Economic releases"}>
     <h2>{ja ? "経済指標の結果" : "Economic releases"}</h2>
     {failed && <p role="status" className={styles.description}>{ja ? "最新の結果を取得できません。保存済みの公式確認結果を表示しています。" : "Latest results are unavailable. Showing saved, verified results."}</p>}
@@ -183,5 +184,6 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
       return <EconomicReleaseItem key={event.id} lang={lang} zone={zone} time={time(event.releasedAt)} withdraw={withdraw}
         view={releaseView(event, allEconomic, expectations, economicSchedule, openedAt, lang, backfill)} />;
     })} />
-  </section></>;
+  </section>
+  <DeepAnalysisPanel lang={lang} kind="indicator" /></>;
 }
