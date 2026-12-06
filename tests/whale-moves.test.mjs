@@ -163,15 +163,22 @@ test("fast open (owner, Nov 26): one shared server copy behind the membership ch
 // row at 13px, else two rows of two at 14px, by the width of the tab row. Japanese is one row at 14px everywhere.
 test("whale tracks: the tabs never run together; English falls back to 13px, then to two rows of two", () => {
   const css = readFileSync(new URL("../app/research/whales/whales.module.css", import.meta.url), "utf8");
-  assert.match(css, /^\.sheet \{[^}]*container:whale-sheet \/ inline-size;/m);
+  // The layout follows the tab row's own width (.tabsBox), which the PRO trial sample widens to the PRO page's (owner: the sample matches).
+  assert.match(css, /^\.tabsBox \{ container:whale-tabs \/ inline-size; margin:16px 0 0; \}$/m);
   assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, auto\); column-gap:16px;/m);
+  const screen = readFileSync(new URL("../app/research/whales/screen.tsx", import.meta.url), "utf8");
+  assert.match(screen, /<div className=\{styles\.tabsBox\} data-whale-tabs=""><div className=\{styles\.tabs\} role="tablist"/);
+  // The sample frame takes 13px a side (12px padding, 1px border); the sample's tab row reaches that far into the card's 16px padding.
+  const samples = readFileSync(new URL("../app/research/pro-experience/samples/samples.module.css", import.meta.url), "utf8");
+  assert.match(samples, /^\.sampleBox\{[^}]*padding:12px;border:1px dashed/m);
+  assert.match(samples, /^\.tool \[data-whale-tabs\]\{margin-inline:-13px\}$/m);
   const button = css.match(/^\.tabs button \{([^}]*)\}/m)?.[1] ?? "";
   assert.match(button, /font-size:14px;/);
   assert.match(button, /white-space:nowrap;/);
   assert.match(button, /padding:0;/);
   // 14px English labels take about 286px: with three 16px gaps, 334px. 13px: 266px, 314px.
-  assert.match(css, /^@container whale-sheet \(max-width: 333\.98px\) \{ \.tabs:lang\(en\) button \{ font-size:13px; \} \}$/m);
-  assert.match(css, /^@container whale-sheet \(max-width: 313\.98px\) \{ \.tabs:lang\(en\) \{ grid-template-columns:repeat\(2, 1fr\); column-gap:0; \} \.tabs:lang\(en\) button \{ font-size:14px; \} \}$/m);
+  assert.match(css, /^@container whale-tabs \(max-width: 333\.98px\) \{ \.tabs:lang\(en\) button \{ font-size:13px; \} \}$/m);
+  assert.match(css, /^@container whale-tabs \(max-width: 313\.98px\) \{ \.tabs:lang\(en\) \{ grid-template-columns:repeat\(2, 1fr\); column-gap:0; \} \.tabs:lang\(en\) button \{ font-size:14px; \} \}$/m);
   assert.doesNotMatch(css, /\.tabs[^{]*\{[^}]*font-size:(?!1[34]px)/);
   assert.doesNotMatch(css, /:lang\(ja\)/);
   assert.deepEqual(WHALE_TABS.map(tab => tab.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
