@@ -516,16 +516,45 @@ def indicator_sources(db, reference):
     for item in market_results.public_feed(db, reference=reference):
         if item.get('kind') != 'economic':
             continue
-        lines = []
-        for fact in item['facts']:
-            compared = fact.get('comparisons') or {}
-            extra = ', '.join(f'{name} {compared[name]}' for name in ('forecast', 'previous') if compared.get(name))
-            lines.append(f"{fact['en']}: {fact['value']}" + (f' ({extra})' if extra else ''))
-        text = item['titleEn'] + '\n' + '\n'.join(lines)
+        text = indicator_text(item)
         sha = hashlib.sha256(text.encode()).hexdigest()
         rows.append({'ref': 'flash:%s' % item['id'], 'kind': 'indicator', 'subject': item['period'], 'sha': sha,
                      'title': item['titleEn'], 'url': item['url'], 'excerpts': {'0': text}})
     return rows
+
+
+def indicator_text(item):
+    """The figures an indicator analysis is written from (and checked against): the flash's title and one line per fact."""
+    lines = []
+    for fact in item['facts']:
+        compared = fact.get('comparisons') or {}
+        extra = ', '.join(f'{name} {compared[name]}' for name in ('forecast', 'previous') if compared.get(name))
+        lines.append(f"{fact['en']}: {fact['value']}" + (f' ({extra})' if extra else ''))
+    return item['titleEn'] + '\n' + '\n'.join(lines)
+
+
+def indicator_still_read(db, ref, title):
+    """Dec 6: an indicator analysis stands only while the current parser still reads its post as a result with the figures it was written
+    from (the numbers of the flash's title, stored as source_title). The Nov 19 claims post's insured unemployment rate (1.1%) had been
+    read as the unemployment rate, and its analysis kept 「失業率1.1%」 after the reading was fixed. False when the post is no longer read
+    as a result or its figures differ; None when it cannot be told (the stored post is gone), which keeps the analysis."""
+    import market_results
+    match = re.fullmatch(r'flash:(\d+)', ref or '')
+    if not match:
+        return None
+    try:
+        row = db.execute('''SELECT d.text AS body,e.tickers_json FROM market_result_publications p JOIN signal_documents d
+          ON d.source_id=p.source_id AND d.url=p.url AND d.sha=p.sha JOIN signal_events e ON e.id=p.event_id WHERE p.event_id=?''',
+                         (int(match[1]),)).fetchone()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    current = market_results.projection(row['body'], json.loads(row['tickers_json'] or '[]'))
+    if not current or current.get('kind') != 'economic':
+        return False
+    figures = lambda text: sorted(re.findall(r'[-+]?\d+(?:\.\d+)?%?', str(text or '')))
+    return figures(current.get('titleEn')) == figures(title)
 
 
 UNIT_HEADER = re.compile(r'(?i)\bin\s+(?:usd\s*\$?\s*|us\$\s*|u\.s\.\s*\$?\s*|eur\s*\u20ac?\s*|\$\s*|\u20ac\s*)?(thousands|millions|billions)\b|\bin\s+(thousands|millions|billions)\s+of\s+(?:u\.s\.\s*dollars|us\s*dollars|dollars|euros)')
@@ -980,6 +1009,8 @@ def member_view(db, reference=None, limit=30, kind=None, subject=None):
                 continue  # one release analysed under several events, pages or revisions shows once (the newest)
             if published:
                 shown.append((row['subject'], datetime.fromisoformat(published)))
+        if row['kind'] == 'indicator' and indicator_still_read(db, row['source_ref'], row['source_title']) is False:
+            continue  # its figures are no longer what the post is read as (an insured rate taken for the unemployment rate)
         try:
             note = json.loads(row['payload'])
         except (TypeError, ValueError):

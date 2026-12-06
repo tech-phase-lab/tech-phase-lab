@@ -33,7 +33,6 @@ export default function PriceTargetsPanel({ lang, sample = null, heading = true,
   const [page, setPage] = useState(1);
   useEffect(() => {
     let active = true;
-    let visible = false;
     let session: AbortController | null = null;
     let fallbackRequest: AbortController | null = null;
     let resumedAt = -Infinity;
@@ -131,7 +130,7 @@ export default function PriceTargetsPanel({ lang, sample = null, heading = true,
       }
     };
     const syncVisibility = () => {
-      if (visible && !document.hidden) {
+      if (!document.hidden) {
         if (!session) {
           session = new AbortController();
           // Display the shared snapshot immediately; SSE connects independently.
@@ -140,8 +139,9 @@ export default function PriceTargetsPanel({ lang, sample = null, heading = true,
         }
       } else { session?.abort(); session = null; }
     };
-    // Start the initial snapshot immediately, even below the fold. Only the
-    // long-lived SSE connection depends on viewport visibility.
+    // Start the initial snapshot and the SSE connection immediately, even below the fold. Dec 6 (production, two independent checks):
+    // the SSE waited until the box came within 300px of the screen, so below the fold the box said 「接続中…」 indefinitely while it showed
+    // data (a full-page capture never scrolls). The connection now follows the page's own activity only, as the news feed does.
     const lifetime = new AbortController();
     const pause = () => {
       // iOS may suspend network callbacks and timeout clocks while hidden.
@@ -157,15 +157,8 @@ export default function PriceTargetsPanel({ lang, sample = null, heading = true,
       syncVisibility();
     };
     if (!document.hidden) resume();
-    const panel = panelRef.current;
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      syncVisibility();
-    }, { rootMargin: "300px" });
-    if (observer && panel) observer.observe(panel);
-    else { visible = true; syncVisibility(); }
     const stopObserving = observePageActivity(resume, pause);
-    return () => { active = false; lifetime.abort(); pause(); observer?.disconnect(); stopObserving(); };
+    return () => { active = false; lifetime.abort(); pause(); stopObserving(); };
   }, []);
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
   // The sample row (if any) first; paging counts it.

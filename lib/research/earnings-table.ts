@@ -80,7 +80,7 @@ const SEGMENTS = new Set(["data-center-revenue", "communications-revenue"]);
 /** A margin the release does not state: profit ÷ revenue, both the release's own figures, this quarter and (for 前年比) a year earlier. */
 const DERIVED_MARGIN: Record<string, string> = { "operating-margin": "operating-income", "adjusted-operating-margin": "adjusted-operating-income" };
 
-function yearOnYear(fact: ResultFact, now: Parsed | null): TableRow["yoy"] {
+function yearOnYear(key: string, fact: ResultFact, now: Parsed | null): TableRow["yoy"] {
   const stated = (fact.comparisons as { growth?: string } | undefined)?.growth;
   if (stated && /^[+-]\d+(?:\.\d+)?%$/.test(stated)) { const n = Number(stated.slice(0, -1)); return { ja: pct(n, stated.includes(".") ? 1 : 0), en: pct(n, stated.includes(".") ? 1 : 0) }; }
   const before = fact.comparisons?.yearAgo;
@@ -93,15 +93,17 @@ function yearOnYear(fact: ResultFact, now: Parsed | null): TableRow["yoy"] {
   if (!now || !prior || now.currency !== prior.currency) return null;
   const a = now.value, b = prior.value;
   if (b > 0 && a >= 0) return { ja: pct((a - b) / b * 100), en: pct((a - b) / b * 100) };
-  // a loss on either side: no percentage, the direction in words (computed from the two printed figures)
-  if (b < 0 && a >= 0) return { ja: "黒字転換", en: "Turned positive" };
-  if (b >= 0 && a < 0) return { ja: "赤字転換", en: "Turned negative" };
-  if (b < 0 && a < 0) return a > b ? { ja: "赤字縮小", en: "Loss narrowed" } : a < b ? { ja: "赤字拡大", en: "Loss widened" } : { ja: "横ばい", en: "Flat" };
-  return null;
+  if (b === 0) return null;
+  // A loss on either side has no meaningful percentage: the year-ago figure with its sign, as the card's 前年比 cell writes it (Dec 6,
+  // owner: 「赤字縮小だけってどういうこと？数字は？」, then no 「前年」 and no words, 「普通に-3.300億みたいに書けばいいだけ」), in this line's own
+  // notation without ドル: 「EPS −0.65ドル（−0.87）・純損失 2.29億ドル（−2.94億）」.
+  const sign = b < 0 ? "−" : "", currency = prior.currency || "$";
+  return PER_SHARE.has(key) ? { ja: `${sign}${Math.abs(b).toFixed(2)}`, en: `${sign}${currency}${Math.abs(b).toFixed(2)}` }
+    : { ja: `${sign}${moneyJa(b, currency).replace(/(?<!台湾)ドル$/, "")}`, en: `${sign}${moneyEn(b, currency)}` };
 }
 
 function valueOf(key: string, fact: ResultFact): { actual: TableRow["actual"]; parsed: Parsed | null } | null {
-  if (fact.value.endsWith("%") && /^-?\d+(?:\.\d+)?%$/.test(fact.value)) return { actual: { ja: fact.value, en: fact.value }, parsed: null };
+  if (fact.value.endsWith("%") && /^-?\d+(?:\.\d+)?%$/.test(fact.value)) { const t = fact.value.replace(/^-/, "−"); return { actual: { ja: t, en: t }, parsed: null }; }
   const parsed = parseFigure(fact.value);
   if (!parsed) return null;
   if (PER_SHARE.has(key)) return { actual: perShare(parsed.value, parsed.currency || "$"), parsed };
@@ -216,7 +218,7 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
       note = { ja: `（売上構成比 ${Math.round(shown.parsed.value / revenueValue.value * 100)}%）`, en: `(${Math.round(shown.parsed.value / revenueValue.value * 100)}% of revenue)` };
     if (!note && oneOffYearAgo && (key === "net-income" || key === "eps"))
       note = { ja: "（前年同期は一時的な利益を含む。調整後の数字では除外）", en: "(Year-ago quarter included one-time gains, excluded from the adjusted figure)" };
-    results.push({ key, label, actual: shown.actual, yoy: yearOnYear(fact, shown.parsed), note, tone: null });
+    results.push({ key, label, actual: shown.actual, yoy: yearOnYear(key, fact, shown.parsed), note, tone: null });
   }
   const guidance: TableRow[] = [];
   for (const fact of facts) {
