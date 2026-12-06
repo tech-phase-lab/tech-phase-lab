@@ -716,5 +716,31 @@ class OwnerRequestTests(Base):
         self.assertIn("この下書きを作るときの依頼:", screen)
 
 
+class ListTitleTests(Base):
+    """Owner, Dec 6: a short one-line title for the past-issues list, chosen from the model's candidates in the same single call."""
+
+    def test_the_first_candidate_that_passes_every_rule_is_kept_and_the_headline_is_unchanged(self):
+        out = model_output(listTitles=["MU決算と雇用統計の弱さが残した宿題でした", "MU決算（増収）", "MU増収と雇用統計の弱さ"],
+                           listTitlesEn=["MU grew while payrolls disappointed this week.", "MU growth, soft payrolls"])
+        model = FakeModel(out)
+        saved = gen.generate(self.db, SATURDAY, transport=model, env=ENV)
+        self.assertEqual(len(model.calls), 1, "no second model call for the title")
+        row = self.db.execute("SELECT headline,list_title,list_title_en FROM weekly_issues WHERE id=?", (saved["id"],)).fetchone()
+        self.assertEqual(tuple(row), ("MU決算と、雇用統計の弱さが残した宿題", "MU増収と雇用統計の弱さ", "MU growth, soft payrolls"))
+        self.assertIn("listTitles", model.calls[0]["text"]["format"]["schema"]["required"])
+        self.assertIn("listTitles: 「これまでの号」の一覧に出す短いタイトル", model.calls[0]["instructions"])
+
+    def test_a_candidate_with_a_figure_the_evidence_does_not_have_is_skipped(self):
+        evidence = gen.collect(self.db, SATURDAY)
+        self.assertEqual(gen.pick_list_title(["失業率5.9%と MU決算", "失業率4.2%と MU決算"], evidence), "失業率4.2%と MU決算")
+        self.assertEqual(gen.pick_list_title(["Jobless rate 5.9%", "Jobless rate 4.2%"], evidence, "en"), "Jobless rate 4.2%")
+
+    def test_with_no_usable_candidate_nothing_is_stored_and_nothing_is_cut(self):
+        saved = gen.generate(self.db, SATURDAY, transport=FakeModel(model_output(listTitles=["半導体と雇用とAI株とメモリーと金利の全部が動いた一週間"], listTitlesEn=[])), env=ENV)
+        row = self.db.execute("SELECT list_title,list_title_en FROM weekly_issues WHERE id=?", (saved["id"],)).fetchone()
+        self.assertEqual(tuple(row), ("", ""))
+        self.assertEqual(gen.pick_list_title(None, []), "")
+
+
 if __name__ == "__main__":
     unittest.main()

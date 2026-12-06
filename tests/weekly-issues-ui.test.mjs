@@ -35,6 +35,22 @@ test("the screen has the past-issues list, one closed source fold, and an off-by
   assert.equal((screen.match(/<details/g) ?? []).length, 5, "the sources, the owner's draft, its closed review memo fold, the closed old-drafts fold and the closed archive");
   assert.ok(!screen.includes("毎週木曜"));
 });
+test("a past issue is two rows: number, date and 最新 above, the short title on one line below (owner, Dec 6)", () => {
+  const screen = read("app/research/weekly/issues.tsx"), css = read("app/research/weekly/issues.module.css");
+  assert.match(css, /\.past li button\{display:grid;grid-template-columns:auto auto 1fr auto;grid-template-areas:"number date \. latest" "title title title title";/);
+  assert.match(css, /\.past li b\{grid-area:number;font-size:14px;font-weight:700;color:#e7c982\}/);
+  assert.match(css, /\.past li span\{grid-area:date;font:12px ui-monospace,monospace;color:#8a8f9a\}/);
+  assert.match(css, /\.past li em\{grid-area:title;font-style:normal;font-size:13\.5px;min-width:0;white-space:nowrap;overflow:hidden;color:#e8e6e0\}/);
+  assert.match(css, /\.past li i\{grid-area:latest;justify-self:end;/);
+  assert.match(css, /\.past li button\[aria-current=true\]\{border-color:#8f7851\}/, "the open issue keeps its gold frame");
+  // 最新 only on the latest issue; a title that would not fit one line is replaced by the number and date, never wrapped or cut with "…".
+  assert.match(screen, /\{item\.number === latest && <i>\{ja \? "最新" : "Latest"\}<\/i>\}/);
+  assert.match(screen, /fallback=\{`\$\{ja \? `第\$\{item\.number\}号` : `Issue \$\{item\.number\}`\} · \$\{shortDate\(item\.date\)\}`\}/);
+  assert.match(screen, /element\.scrollWidth > element\.clientWidth \+ 1\) setTooLong\(text\)/);
+  assert.doesNotMatch(screen.slice(screen.indexOf("function ListTitle"), screen.indexOf("/** The issue as an English reader")), /…|\.\.\./);
+  // Picking an issue still opens it.
+  assert.match(screen, /onClick=\{\(\) => \{ setNumber\(item\.number\); setPreview\(null\); setPick\(false\); \}\}/);
+});
 test("the weekly-draft notice setting is the owner's alone", () => {
   assert.match(read("app/research/notification-page-view.tsx"), /p\.owner && <>/);
   assert.match(read("app/api/research/notifications/route.ts"), /weeklyDraft === true \&\& !member\.isAdmin/);

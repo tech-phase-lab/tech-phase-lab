@@ -1,4 +1,5 @@
 import {assertSubscription} from './settlement.mjs';
+import {neverAttached} from './stale-checkout.mjs';
 
 export const unknownDeletionCheck = () => ({verification:'unavailable',autoRenew:null,reason:'contract-unverified',proAccessLostAtDeletion:null});
 const fingerprint = rows => JSON.stringify(rows.map(r=>[r.id,r.user_id,r.paypal_id,r.currency,r.state,r.updated_at,r.provider??null,r.rp_first_gid??null]));
@@ -31,7 +32,7 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
    const states=await Promise.all(rows.slice(start,start+5).map(async local=>{
     if(local.provider==='robotpayment')return cardContractState(local,now());
     // Never attached to PayPal (the create failed or its answer was lost before the member saw an approval link): nothing to stop.
-    if(!local.paypal_id)return local.state==='creating'?'CANCELLED':'unknown';
+    if(!local.paypal_id)return neverAttached(local,now())?'CANCELLED':'unknown';
     try{const remote=await paypal.get(local.paypal_id);assertSubscription(local,remote,plans);return remote.status;}catch{return 'unknown';}
    }));
    active ||= states.includes('ACTIVE');

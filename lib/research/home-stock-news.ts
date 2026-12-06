@@ -1,5 +1,5 @@
 import type { Language } from "./data";
-import type { CompanyWireItem } from "./company-wire.ts";
+import { withoutTopicOnly, type CompanyWireItem } from "./company-wire.ts";
 import { wireStories, type WireStory } from "./wire-stories.ts";
 import { topicNoise, RELEASE_TICKERS, PRESS_RELEASE_WIRE, type TopicNoise } from "./topic-noise.ts";
 
@@ -42,7 +42,8 @@ const homeMemo = new WeakMap<object, Record<string, CompanyWireItem[]>>();
 export function homeStockWire(wire: Record<string, CompanyWireItem[]>): Record<string, CompanyWireItem[]> {
   const cached = homeMemo.get(wire);
   if (cached) return cached;
-  const stock = stockNewsWire(wire);
+  // Owner, Dec 6: the home keeps its 24 hours and ten rows per company; the rows only 注目トピック shows are left out.
+  const stock = stockNewsWire(withoutTopicOnly(wire));
   const filedUnder = new Map<string, string[]>();
   for (const [ticker, list] of Object.entries(stock)) for (const item of list) filedUnder.set(item.url, [...(filedUnder.get(item.url) ?? []), ticker]);
   const out: Record<string, CompanyWireItem[]> = {};

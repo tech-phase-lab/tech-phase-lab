@@ -101,6 +101,8 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 
 【形】
 - headline: 号の見出し(短く、1文)。lead: 「今週のひとこと」(2〜3文)。どちらも必須です。
+- listTitles: 「これまでの号」の一覧に出す短いタイトルの候補を、よい順に3つ。headline とは別に書きます。20文字くらいまでの見出しの形にします(半角は0.5文字)。「〜しました」「〜でした」など文で終わらせません。括弧は使いません。数字は資料にあるものだけです(例: 雇用の弱さとAI株の選別が交錯、QQQ +7.0%、半導体ETF +10.0%)。
+- listTitlesEn: listTitles と同じ内容の英語の候補を、よい順に3つ。同じ決まりで、40文字くらいまでの見出しの形にし、文にせず、括弧を使いません(例: Weak jobs, choosier AI stocks)。
 - text は heading と body。timeline は heading と points(when, event, comment, tone)。tone は上げ=up、下げ=down、どちらでもない=flat。
 - highlight は、大きく出す1文だけ(text)。使うのは1つまで。
 - 使わない項目は null か空の配列にしてください。
@@ -134,8 +136,9 @@ def response_schema():
                            "refs": {"type": "array", "items": ref}, "points": {"type": "array", "items": point}}}
     comment = {"type": "object", "additionalProperties": False, "required": ["id", "comment"],
                "properties": {"id": {"type": "string"}, "comment": {"type": "string"}}}
-    return {"type": "object", "additionalProperties": False, "required": ["headline", "lead", "takeaways", "parts", "scheduleComments", "skipped"],
-            "properties": {"headline": {"type": "string"}, "lead": {"type": "string"},
+    titles = {"type": "array", "maxItems": 3, "items": {"type": "string"}}
+    return {"type": "object", "additionalProperties": False, "required": ["headline", "lead", "listTitles", "listTitlesEn", "takeaways", "parts", "scheduleComments", "skipped"],
+            "properties": {"headline": {"type": "string"}, "lead": {"type": "string"}, "listTitles": titles, "listTitlesEn": titles,
                            "takeaways": {"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": False, "required": ["text", "evidenceIds"],
                                                                                  "properties": {"text": {"type": "string"}, "evidenceIds": ids}}},
                            "parts": {"type": "array", "maxItems": 8, "items": part},
@@ -1211,6 +1214,23 @@ def prepare(db, now, news=(), env=None, market=None, request=""):
     return {"date": issue_date.isoformat(), "evidence": evidence, "schedule": schedule, "notes": notes, "market": market, "request": request}
 
 
+def pick_list_title(candidates, evidence, lang="ja"):
+    """The first of the model's list-title candidates (owner, Dec 6) that passes every rule (weekly_issues.list_title: about 20 characters, a
+    heading and not a sentence, no brackets, one line at 360px) and whose figures are in the evidence; '' when none does. A candidate that
+    fails is never shortened: the next one is taken, and with none the list shows the headline (if it fits one line) or the number and date."""
+    everything = "\n".join(item["quote"] for item in evidence)
+    for candidate in (candidates if isinstance(candidates, list) else [])[:3]:
+        title = weekly_issues.list_title(candidate, lang)
+        if not title:
+            continue
+        try:
+            factual_validation.validate_numbers(title, everything)
+        except ValueError:
+            continue
+        return title
+    return ""
+
+
 def finish(week, output):
     """The draft (date, headline, lead, parts, sources, notes) from the model's answer, after every check."""
     evidence = week["evidence"]
@@ -1226,7 +1246,8 @@ def finish(week, output):
     if week.get("market") and any(part["type"] in ("moves", "numbers") and part["section"] == "market" for part in parts):
         sources.append(weekly_market.source(week["market"]))  # the prices, listed once at the bottom with the articles
     return {"date": week["date"], "headline": headline[:120], "lead": lead[:400], "parts": parts, "sources": sources,
-            "notes": finish_notes(week["notes"] + more)}
+            "notes": finish_notes(week["notes"] + more), "listTitle": pick_list_title(output.get("listTitles"), evidence),
+            "listTitleEn": pick_list_title(output.get("listTitlesEn"), evidence, "en")}
 
 
 def run_if_due(db_path, now=None, news=(), transport=None, env=None):

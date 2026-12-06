@@ -825,7 +825,8 @@ test('coming back after stopping (owner, Dec 6): a new card plan starts where th
   const {liveHandler: handler} = await import('../services/tech-phase-billing/live-http.mjs');
   const env = {VERCEL_ENV: 'production', TECH_PHASE_PAYPAL_ENV: 'live', TECH_PHASE_BILLING_LIVE_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED: 'true',
     TECH_PHASE_BILLING_LIVE_SALES_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app'};
-  const failing = Object.assign(new Error('PAYPAL_UNAVAILABLE'), {detail: {stage: 'request', status: 422}});
+  const failing = Object.assign(new Error('PAYPAL_UNAVAILABLE'), {detail: {stage: 'request', status: 422, op: 'subscription-create', name: 'UNPROCESSABLE_ENTITY',
+    issue: 'private detail with spaces', debugId: 'f00dbabe12345', paypalAnswered: true, body: 'private'}});
   const logged = [], original = console.error; console.error = line => logged.push(line);
   try {
     const live = handler({env, identity: async () => 'user_Member', services: async () => ({card: null, checkout: {start: async () => { throw failing; }}})});
@@ -833,7 +834,8 @@ test('coming back after stopping (owner, Dec 6): a new card plan starts where th
       body: JSON.stringify({currency: 'JPY', period: 'month', acceptedTerms: 'pro-live-v1', consentAt: CONSENT})}), 'create');
     assert.equal(response.status, 503);
   } finally { console.error = original; }
-  assert.deepEqual(logged.map(line => JSON.parse(line)), [{event: 'TECH_PHASE_CHECKOUT_FAILED', action: 'create', code: 'PAYPAL_UNAVAILABLE', stage: 'request', status: 422}]);
+  assert.deepEqual(logged.map(line => JSON.parse(line)), [{event: 'TECH_PHASE_CHECKOUT_FAILED', action: 'create', code: 'PAYPAL_UNAVAILABLE', stage: 'request', status: 422,
+    op: 'subscription-create', name: 'UNPROCESSABLE_ENTITY', debugId: 'f00dbabe12345', paypalAnswered: true}]);
 });
 
 test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card or deletion; a resumed plan shows its real last day', async t => {
@@ -846,7 +848,9 @@ test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card
   assert.equal(left.paypal_id, null);
   const {accountDeletionCheck} = await import('../services/tech-phase-billing/account-deletion-check.mjs');
   const paypal = {get: async () => assert.fail('no PayPal call for a row PayPal never had')};
-  const check = await accountDeletionCheck({store, paypal, plans: {}, now: () => clock}, user);
+  // Within the create window (a create still running) it is kept; past it, it is nothing to stop (owner, Dec 6).
+  assert.equal((await accountDeletionCheck({store, paypal, plans: {}, now: () => Date.now()}, user)).reason, 'contract-unverified');
+  const check = await accountDeletionCheck({store, paypal, plans: {}, now: () => Date.now() + 11 * 60000}, user);
   assert.notEqual(check.reason, 'contract-unverified');
   // The card checkout goes ahead; the stale PayPal row is closed.
   const started = await card.start(user, 'month', 'pro-live-v1', CONSENT);
@@ -864,4 +868,65 @@ test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card
   await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: yearly.form.fields.cod, am: '29800', tx: '0', sf: '0', ta: '29800', acid: '7200'}));
   assert.equal(first, '2027-01-06T03:00:00.000Z');
   assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2028-01-06T03:00:00.000Z');
+});
+
+test('a checkout that never became a contract is not the member\'s contract: the account falls back to the real card plan (owner, Dec 6)', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  const now = Date.now();
+  const card = cardService({cards, store, config: rp.robotPaymentConfig(ON), api: {available: false}, termsVersion: 'pro-live-v1', now: () => now});
+  const contract = user => accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user);
+  const age = (id, ms) => db.query(`UPDATE tech_phase_billing_live.subscriptions SET created_at=now() - ($2 || ' milliseconds')::interval WHERE id=$1`, [id, String(ms)]);
+  // hq-member-01's state on production: a yearly card plan, stopped but paid, then a PayPal create that PayPal refused (403).
+  const user = 'user_Stale1';
+  const yearly = await card.start(user, 'year', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '81', rst: '1', ec: '', cod: yearly.form.fields.cod, am: '29800', tx: '0', sf: '0', ta: '29800', acid: '8100'}));
+  await card.kickback('auto', kick({gid: '81', rst: '4', ec: '', cod: yearly.form.fields.cod, acid: '8100'}));
+  const stale = await store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  // While the create could still be running, it is the open checkout as before.
+  assert.equal((await store.summary(user)).subscription.id, stale.id);
+  // Past the create window, never attached: the card plan is the contract again — 自動更新停止済み with its end date, not 「確認できません」.
+  await age(stale.id, 11 * 60000);
+  assert.equal((await store.summary(user)).subscription.id, yearly.id);
+  const view = await contract(user);
+  assert.equal(view.verification, 'verified'); assert.equal(view.status, 'renewal-stopped'); assert.equal(view.reason, null);
+  assert.equal(view.accessExpiresAt, (await store.entitlement(user)).proExpiresAt); assert.notEqual(view.accessExpiresAt, null);
+  // An active card plan reads active even with an old failed PayPal row and an abandoned card form beside it.
+  const user2 = 'user_Stale2';
+  const monthly = await card.start(user2, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '82', rst: '1', ec: '', cod: monthly.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '8200'}));
+  await db.query(`INSERT INTO tech_phase_billing_live.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at,state,created_at)
+    VALUES ($1,$2,'JPY',2980,'pro-live-v1',now(),'expired',now())`, [randomUUID(), user2]);
+  assert.equal((await contract(user2)).status, 'active');
+  // A PayPal checkout that has a PayPal subscription id (approval pending) is still the member's checkout, as today.
+  const user3 = 'user_Stale3', pending = await store.reserve(user3, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  await store.attach(user3, pending.id, 'I-ABCDEFGH5678'); await age(pending.id, 11 * 60000);
+  assert.equal((await store.summary(user3)).subscription.state, 'approval_pending');
+  // A never-attached row alone is no contract at all once the window has passed (FREE, not 「確認できません」).
+  const user4 = 'user_Stale4', lone = await store.reserve(user4, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  await age(lone.id, 11 * 60000);
+  assert.equal((await contract(user4)).status, 'none');
+  // The same rule for deletion and the card checkout.
+  const {neverAttached, CREATE_WINDOW_MS} = await import('../services/tech-phase-billing/stale-checkout.mjs');
+  assert.equal(CREATE_WINDOW_MS, 600000);
+  assert.equal(neverAttached({state: 'creating', paypal_id: null, created_at: new Date(Date.now() - 11 * 60000)}), true);
+  assert.equal(neverAttached({state: 'creating', paypal_id: null, created_at: new Date()}), false);
+  assert.equal(neverAttached({state: 'creating', paypal_id: null, created_at: new Date()}, Date.now(), 0), true);
+  assert.equal(neverAttached({state: 'creating', paypal_id: 'I-X', created_at: new Date(0)}), false);
+  assert.equal(neverAttached({state: 'active', paypal_id: null, created_at: new Date(0)}), false);
+  for (const file of ['../services/tech-phase-billing/store.mjs', '../services/tech-phase-billing/card-store.mjs', '../services/tech-phase-billing/account-deletion-check.mjs'])
+    assert.match(read(file), /stale-checkout\.mjs/, file);
+});
+
+test('owner accounts and the operator rules are unchanged by the stale-checkout rule', async () => {
+  const e = await import('../lib/membership/entitlements.ts');
+  for (const owner of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) {
+    assert.equal(e.isOwnerAccount(owner), true);
+    assert.equal(cardCheckoutAllowed({...ON}, owner), true);
+  }
+  assert.equal(e.isOwnerAccount('user_Stale1'), false);
+  assert.equal(e.productionOwnerMode(PRODUCTION_OWNER_ACCOUNT_ID, true, 'production'), true);
+  assert.equal(e.productionOwnerMode(PRODUCTION_OWNER_ACCOUNT_ID, false, 'production'), false);
+  assert.equal(e.productionOwnerMode(OWNER_ACCOUNT_ID, true, 'production'), false);
+  // The rule lives only in the billing ledger; the membership and operator code does not read it.
+  for (const file of ['../lib/membership/entitlements.ts', '../lib/membership/server.ts']) assert.doesNotMatch(read(file), /stale-checkout|neverAttached/);
 });

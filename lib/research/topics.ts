@@ -3,6 +3,7 @@ import type { CompanyWireItem } from "./company-wire.ts";
 import type { GeneralNewsFeed, GeneralNewsItem } from "./general-news.ts";
 import { stockNewsWire } from "./home-stock-news.ts";
 import { topicNoise } from "./topic-noise.ts";
+import { providers as watchedProviders } from "./intake.ts";
 import { cleanTitle, lawFirmSolicitation, otcName, otcTicker, primaryTickers, similarStory, STORY_WINDOW_MS, storyCandidates, storyKey, storyWords, tickerLabel } from "./wire-stories.ts";
 
 /** プラス / マイナス / 中立 (owner, Nov 15): mixed, neutral and uncertain all read as 中立. */
@@ -80,6 +81,12 @@ export function sameTopic(a: string, b: string) {
   return (shared >= 3 && share >= 0.6) || (shared >= 5 && share >= 0.5);
 }
 
+/** Owner, Dec 6: ハイテク速報 covers the 22 watched stocks; 注目トピック covers market news and every other large-cap tech stock. A story
+ * filed under a watched company (GOOG counts as the watched GOOGL) is therefore not a topic card, even when it is also filed under
+ * another company; the market stream's stories (MKT) stay. */
+export const TOPIC_EXCLUDED: ReadonlySet<string> = new Set([...watchedProviders.map(provider => provider.ticker), "GOOG"]);
+export const watchedTopic = (tickers: readonly string[]) => tickers.some(ticker => TOPIC_EXCLUDED.has(ticker));
+
 type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string };
 
 function better(a: Entry, b: Entry) {
@@ -106,7 +113,8 @@ const summaryOf = (summary: string | null | undefined, ja: boolean) => summary ?
 const tickersOf = (tickers: readonly string[], ja: boolean) =>
   [...new Set(primaryTickers(tickers).filter(ticker => !otcTicker(ticker) || otcName(ticker, ja)).map(ticker => tickerLabel(ticker, ja)))].join(" · ");
 
-/** The 注目トピック page's cards, newest first: the reviewed Stock News API articles (with their checked summaries) and the
+/** The 注目トピック page's cards, newest first (a card of several reports at its newest report's time), without the watched companies'
+ * stories (watchedTopic): the reviewed Stock News API articles (with their checked summaries) and the
  * Stock News API stories of the company headline feed (with the article's own summary when one was given and, on the Japanese page,
  * checked). The same article (same link) appears once, the reviewed one winning; the same story from several publishers (within 24
  * hours: the same headline, half the words shared, or for the same company the rule of sameTopic) appears once, as the most reputable
@@ -140,7 +148,8 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
       ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false, item.eventKey);
   }
   // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under.
-  const kept = entries.filter(entry => !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers));
+  // Owner, Dec 6: nor is a watched company's story (watchedTopic), which belongs to ハイテク速報.
+  const kept = entries.filter(entry => !watchedTopic(entry.tickers) && !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers));
   kept.sort((a, b) => a.time - b.time);
   const clusters: { first: number; members: Entry[] }[] = [];
   for (const entry of kept) {
@@ -148,12 +157,15 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
     if (cluster) cluster.members.push(entry);
     else clusters.push({ first: entry.time, members: [entry] });
   }
-  return clusters.map(({ first, members }) => {
+  return clusters.map(({ members }) => {
     const best = [...members].sort(better)[0];
     // A company's own press release is not market news (owner, Nov 26: Freedom Gold's offering showed 「市場」): its card drops the
     // market stream's MKT label.
     const tickers = [...new Set([best, ...members].flatMap(member => member.tickers))].sort()
       .filter(ticker => ticker !== "MKT" || publisherRank(best.card.publisher) !== PRESS_RELEASE_TIER);
-    return { ...best.card, tickers: tickersOf(tickers, ja), at: members.length > 1 ? new Date(first).toISOString() : best.card.at };
+    // Owner, Dec 6 (follow-ups): a card that joins several reports of one story carries the newest report's time, so a story with a
+    // newer report rises to the top. Before, it kept the earliest report's time and a follow-up never moved it.
+    const newest = Math.max(...members.map(member => member.time));
+    return { ...best.card, tickers: tickersOf(tickers, ja), at: members.length > 1 ? new Date(newest).toISOString() : best.card.at };
   }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

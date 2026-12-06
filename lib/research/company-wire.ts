@@ -11,6 +11,9 @@ export type CompanyWireItem = {
   /** Owner, Dec 5 (one event is one row): the monitor's model judged this headline to report the same event as another headline of the
    * same company within 24 hours; every headline of that event carries the same key (the earliest report's article id). Absent otherwise. */
   eventKey?: string;
+  /** Owner, Dec 6: a row that only 注目トピック shows (older than the home's 24 hours, or past its company's ten). The home band and list,
+   * and every page that reads the feed with parseCompanyWire's default, leave it out, so they show what they showed before. */
+  topicOnly?: true;
 };
 export type WireSentiment = "positive" | "negative" | "neutral";
 const SENTIMENTS: readonly string[] = ["positive", "negative", "neutral"];
@@ -23,18 +26,27 @@ export const SUMMARY_EN_MAX = 1200, SUMMARY_JA_MAX = 300;
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const EVENT_KEY = /^[0-9a-f]{8,64}$/;
 
-/** Rejected rows are dropped one by one; nothing malformed reaches the page. */
-export function parseCompanyWire(value: unknown): CompanyWireFeed {
+/** Owner, Dec 6: at most this many rows of one company are kept, the newest (the monitor sends each company's rows newest first). A
+ * busier company was dropped whole when it had more than 20 rows; now its newest rows are kept. The same number as the monitor's
+ * largest cap (PUBLIC_MARKET_ROWS, the market stream's MKT, in scripts/research/company_wire.py); a test keeps the two in step. */
+export const WIRE_ROWS_MAX = 60;
+/** The largest company headline feed read from the monitor, in bytes (owner, Dec 6: 72 hours of market and other companies' rows). */
+export const COMPANY_WIRE_MAX_BYTES = 2_000_000;
+
+/** Rejected rows are dropped one by one; nothing malformed reaches the page. A topicOnly row is kept only with `topics` (the
+ * company-wire route, and parseTopicWire for the pages built on the Stock News API); everyone else reads the feed as before Dec 6. */
+export function parseCompanyWire(value: unknown, { topics = false }: { topics?: boolean } = {}): CompanyWireFeed {
   if (!value || typeof value !== "object" || (value as { ok?: unknown }).ok !== true) throw new Error("Invalid company wire");
   const raw = (value as { items?: unknown }).items;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid company wire");
   const items: Record<string, CompanyWireItem[]> = {};
   for (const [ticker, rows] of Object.entries(raw)) {
-    if (!TICKER.test(ticker) || !Array.isArray(rows) || rows.length > 20) continue;
+    if (!TICKER.test(ticker) || !Array.isArray(rows)) continue;
     const kept: CompanyWireItem[] = [];
-    for (const row of rows) {
+    for (const row of rows.slice(0, WIRE_ROWS_MAX)) {
       if (!row || typeof row !== "object") continue;
       const v = row as Record<string, unknown>;
+      if (v.topicOnly === true && !topics) continue;
       if (!text(v.id, 64) || !text(v.titleEn, 400) || !(v.titleJa === null || text(v.titleJa, 400))
         || typeof v.publisher !== "string" || v.publisher.length > 200 || !["wire", "third-party", "unknown"].includes(v.origin as string)
         || !text(v.url, 2000) || !text(v.publishedAt, 40) || !Number.isFinite(Date.parse(v.publishedAt as string))) continue;
@@ -48,7 +60,8 @@ export function parseCompanyWire(value: unknown): CompanyWireFeed {
         ...(typeof v.sentiment === "string" && SENTIMENTS.includes(v.sentiment) ? { sentiment: v.sentiment as WireSentiment } : {}),
         ...(text(v.summaryEn, SUMMARY_EN_MAX) ? { summaryEn: (v.summaryEn as string).trim() } : {}),
         ...(v.titleJa !== null && text(v.summaryJa, SUMMARY_JA_MAX) && JAPANESE.test(v.summaryJa as string) ? { summaryJa: (v.summaryJa as string).trim() } : {}),
-        ...(typeof v.eventKey === "string" && EVENT_KEY.test(v.eventKey) ? { eventKey: v.eventKey } : {}) });
+        ...(typeof v.eventKey === "string" && EVENT_KEY.test(v.eventKey) ? { eventKey: v.eventKey } : {}),
+        ...(v.topicOnly === true ? { topicOnly: true as const } : {}) });
     }
     if (kept.length) items[ticker] = kept;
   }
@@ -74,15 +87,29 @@ export function companyWireDelay(loaded: boolean, failures: number) {
  * `stockNews`, so no Yahoo Finance or Google News row (ハイテク速報's own sources) arrives through it. An answer without the field (PRO,
  * or an older server) is used as it is. */
 export function parseTopicWire(value: unknown): Record<string, CompanyWireItem[]> {
-  const { items } = parseCompanyWire(value);
+  const { items } = parseCompanyWire(value, { topics: true });
   const raw = (value as { stockNews?: unknown }).stockNews;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return items;
   let extra: Record<string, CompanyWireItem[]>;
-  try { extra = parseCompanyWire({ ok: true, items: raw }).items; } catch { return items; }
+  try { extra = parseCompanyWire({ ok: true, items: raw }, { topics: true }).items; } catch { return items; }
   const out: Record<string, CompanyWireItem[]> = {};
   for (const ticker of new Set([...Object.keys(items), ...Object.keys(extra)])) {
     const kept = [...(items[ticker] ?? []).filter(item => item.source !== "stocknews"), ...(extra[ticker] ?? []).filter(item => item.source === "stocknews")];
     if (kept.length) out[ticker] = kept;
   }
+  return out;
+}
+
+const homeMemo = new WeakMap<object, Record<string, CompanyWireItem[]>>();
+/** The feed without the topicOnly rows (owner, Dec 6): what the home band and list read, as before 注目トピック's wider window. */
+export function withoutTopicOnly(wire: Record<string, CompanyWireItem[]>): Record<string, CompanyWireItem[]> {
+  const cached = homeMemo.get(wire);
+  if (cached) return cached;
+  const out: Record<string, CompanyWireItem[]> = {};
+  for (const [ticker, list] of Object.entries(wire)) {
+    const kept = list.filter(item => !item.topicOnly);
+    if (kept.length) out[ticker] = kept;
+  }
+  homeMemo.set(wire, out);
   return out;
 }

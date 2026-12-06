@@ -1,5 +1,5 @@
 import { buildPublicNews } from "@/lib/research/public-news-response";
-import { parseCompanyWire } from "@/lib/research/company-wire";
+import { COMPANY_WIRE_MAX_BYTES, parseCompanyWire } from "@/lib/research/company-wire";
 import { alertsAccessHeader } from "@/lib/research/alerts-access";
 import { freeTechSelection, projectFreeNews } from "@/lib/research/tech-news-access";
 import { PRIVATE_HEADERS, viewerHasFullNews } from "@/lib/research/tech-news-server";
@@ -24,7 +24,7 @@ export async function GET() {
     // Both feeds are shared by every request this instance serves (lib/research/monitor-read.ts): one monitor read per feed every two
     // seconds whatever the number of visitors, and the last good copy when the monitor does not answer.
     const fullAccess = viewerHasFullNews();
-    const freeWire = fullAccess.then(full => full ? null : readMonitorFeed("company-wire", 400_000, 2_500).then(raw => wireOf(raw as object)).catch(() => null));
+    const freeWire = fullAccess.then(full => full ? null : readMonitorFeed("company-wire", COMPANY_WIRE_MAX_BYTES, 2_500).then(raw => wireOf(raw as object)).catch(() => null));
     const raw = await readMonitorFeed("news", 500_000, 10_000) as object;
     const upstreamMs = performance.now() - startedAt;
     const full = await fullAccess;

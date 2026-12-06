@@ -14,6 +14,11 @@ import accountStyles from "./account.module.css";
 import ProOfferCard from "../pro-offer-card";
 import { FreeCard, ProFeatures } from "../plan-cards";
 const subscribeReturn = () => () => {};
+// After a member deletes their account the screen only waits for the sign-out and the move to the home page (owner, Dec 6:
+// a membership/sign-in message flashed there). The deletion sets this flag and sends the event; the screen then shows nothing.
+const LEAVING_EVENT = "tech-phase:account-leaving";
+const subscribeLeaving = (notify: () => void) => { window.addEventListener(LEAVING_EVENT, notify); return () => window.removeEventListener(LEAVING_EVENT, notify); };
+const leavingSnapshot = () => (window as { techPhaseAccountLeaving?: boolean }).techPhaseAccountLeaving === true;
 function returnSnapshot() {
   try { return readAccountReturn(window.sessionStorage); } catch { return "/research/account"; }
 }
@@ -84,6 +89,9 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
     };
   }, [isLoaded, isSignedIn, member.plan, member.ownerMode, member.accessExpiresAt]);
   const upgradeFirst = useUpgradeFirst();
+  const leaving = useSyncExternalStore(subscribeLeaving, leavingSnapshot, () => false);
+  // The account was just deleted: nothing but the empty placeholder until the move to the home page (owner, Dec 6).
+  if (leaving) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={ja ? "アカウント" : "Account"} description=""><div className={styles.placeholder} aria-busy="true" /></ResearchToolShell>;
   // The redesigned account screen (canvas A1-A11) replaces the old signed-in card.
   // The server already knows this reader is signed in, so the screen (and its data requests, which need only the cookie) does not wait for the sign-in SDK to load.
   if (member.status === "signed-in" && (!isLoaded || isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={view === "pro" ? "Tech Phase PRO" : ja ? "アカウント" : "Account"} description="">
