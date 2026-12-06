@@ -71,11 +71,21 @@ test('the band changes every five seconds, holds while pressed, resumes on relea
   runtime.feed=null;assert.equal(render(owner,{lang:'ja'}),null);
 });
 
-test('Dec 1: a story with no short headline is shown with its full headline (on two lines), not dropped',()=>{
+test('Dec 6: a story is shown with the headline its measurement found on one line, and skipped when none fits (never wrapped)',()=>{
   reset();const owner=context();
-  runtime.feed=feedAt;runtime.wire={NVDA:[story('a','2026-10-03T23:15:00Z','アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日',null),story('b','2026-10-03T22:15:00Z','NVDA、増配を発表')]};
-  const tree=render(owner,{lang:'ja'});
-  assert.equal(shown(tree).band,'アメリカの大手半導体メーカーが過去最高の売上高を発表しました本日');
+  runtime.feed=feedAt;runtime.wire={NVDA:[story('a','2026-10-03T23:15:00Z','AnthropicとOpenAI、暗号技術の脅威を政府に共同で警告と発表',null),story('b','2026-10-03T22:15:00Z','NVDA、増配を発表')]};
+  let tree=render(owner,{lang:'ja'});
+  // Before it is measured (the first render, before the first paint) the story offers its full headline.
+  assert.equal(shown(tree).band,'AnthropicとOpenAI、暗号技術の脅威を政府に共同で警告と発表');
+  const sizers=()=>tree.props.children[0].props.children[0];
+  const sizer=sizers().find(child=>child.props.line.id.endsWith('a'));
+  assert.deepEqual(sizer.props.line.bands,['AnthropicとOpenAI、暗号技術の脅威を政府に共同で警告と発表']);
+  // The measurement says it fits on no line: the band skips it and shows the next story.
+  sizer.props.onFit(`${sizer.props.line.id}\u0001${sizer.props.line.bands.join('\u0001')}`,null);
+  tree=render(owner,{lang:'ja'});
+  assert.equal(shown(tree).band,'NVDA、増配を発表');
+  assert.equal(runtime.timers.size,0,'one story left: no rotation');
+  assert.equal(sizers().length,2,'the skipped story is still measured, so a wider screen can show it again');
 });
 
 test('a fresh open shows the first company-headline answer at once, without waiting for later rounds (Nov 19)',async()=>{
