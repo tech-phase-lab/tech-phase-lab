@@ -159,12 +159,17 @@ test("fast open (owner, Nov 26): one shared server copy behind the membership ch
 });
 
 // Owner, Dec 6: the four tabs (役員売買・自社株買い・空売り・機関) on one row again on phones. #1068 (Dec 1) had made them two rows of two.
-test("whale tracks: the four tabs stay on one row on phones, each label on one line", () => {
+// Then 14px in English too (no smaller English font): the tabs lose their side padding on phones instead.
+test("whale tracks: the four tabs stay on one row, each label on one line, 14px in both languages", () => {
   const css = readFileSync(new URL("../app/research/whales/whales.module.css", import.meta.url), "utf8");
+  assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, auto\);/m);
+  const button = css.match(/^\.tabs button \{([^}]*)\}/m)?.[1] ?? "";
+  assert.match(button, /font-size:14px;/);
+  assert.match(button, /white-space:nowrap;/);
   const phone = css.match(/@media \(max-width: 420px\) \{(.*)\}\s*$/m)?.[1] ?? "";
-  assert.match(phone, /\.tabs \{ grid-template-columns:repeat\(4, auto\); \}/);
-  assert.match(phone, /\.tabs button \{ white-space:nowrap; \}/);
+  assert.match(phone, /\.tabs button \{ padding:0; \}/);
   assert.doesNotMatch(css, /repeat\(2, 1fr\)/);
-  assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, 1fr\);/m);
+  assert.doesNotMatch(css, /\.tabs[^{]*\{[^}]*font-size:(?!14px)/);
   assert.deepEqual(WHALE_TABS.map(tab => tab.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
+  assert.deepEqual(WHALE_TABS.map(tab => tab.en), ["Insiders", "Buybacks", "Short interest", "Institutions"]);
 });

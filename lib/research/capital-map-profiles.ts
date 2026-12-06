@@ -73,7 +73,7 @@ export const capitalProfiles: Record<string, CapitalProfile> = {
   },
   berkshire: { name: ["バークシャー・ハサウェイ", "Berkshire Hathaway"], descriptionSource: "https://en.wikipedia.org/wiki/Berkshire_Hathaway",
     person: ["ウォーレン・バフェット", "Warren Buffett"], role: ["名誉会長", "Chairman Emeritus"],
-    leadership: ["現CEO：グレッグ・アベル", "Current CEO: Greg Abel"],
+    leadership: ["現CEOはグレッグ・アベル", "Current CEO is Greg Abel"],
     description: ["米ネブラスカ州オマハに本社を置く持株会社。もとは繊維会社で、1965年からウォーレン・バフェットのもとで保険や鉄道、エネルギーなどの事業を傘下に収め、上場株式にも投資する。", "A holding company based in Omaha, Nebraska. Originally a textile maker, it has grown under Warren Buffett since 1965 into a group of insurance, railroad and energy businesses that also invests in listed stocks."],
     source: "https://www.berkshirehathaway.com/news/sep1826.pdf",
     portrait: { url: "/capital-map/berkshire.webp", source: "https://commons.wikimedia.org/wiki/File:Warren_Buffett_at_the_2015_SelectUSA_Investment_Summit_(cropped).jpg", credit: "USA International Trade Administration", license: "Public domain", licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/" },
@@ -117,7 +117,7 @@ export function capitalRoleLine(profile: Pick<CapitalProfile, "role" | "leadersh
   const role = profile.role[index], note = profile.leadership?.[index];
   if (!note) return role;
   const former = /^(?:元|前|Former\s+)(.+)$/i.exec(role.trim())?.[1];
-  const current = /^(?:現|Current\s+)([^：:]+)[：:]/i.exec(note.trim())?.[1];
+  const current = /^(?:現|Current\s+)(.+?)(?:[：:]|は|\s+is\s)/i.exec(note.trim())?.[1];
   if (former && current && former.trim().toLowerCase() === current.trim().toLowerCase()) return role;
   return `${role} · ${note}`;
 }

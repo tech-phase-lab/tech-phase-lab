@@ -13,13 +13,14 @@
 .about dt { font-weight:700; color:var(--gold); }
 .about dd { margin:0; }
 
-.tabs { display:grid; grid-template-columns:repeat(4, 1fr); margin:16px 0 0; border-bottom:1px solid var(--line); }
-.tabs button { min-height:40px; padding:0 2px; border:0; border-bottom:2px solid transparent; background:transparent; color:#aab3bf; font-size:14px; font-weight:500; cursor:pointer; }
+/* The four tabs always on one row (owner, Dec 6; the two rows of two from Dec 1, #1068, undone), 14px in both languages. Each tab is as
+ * wide as its label and never breaks it ("Short interest", 「自社株買い」); the rest of the row is shared out evenly. Equal 1fr columns
+ * broke "Short interest" over two lines at 430px. On phones the tabs lose their side padding: the English labels at 14px take about
+ * 285px, which fits the 294px row of the PRO page at 360px. */
+.tabs { display:grid; grid-template-columns:repeat(4, auto); margin:16px 0 0; border-bottom:1px solid var(--line); }
+.tabs button { min-height:40px; padding:0 2px; border:0; border-bottom:2px solid transparent; background:transparent; color:#aab3bf; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .tabs button[aria-selected="true"] { border-bottom-color:var(--gold); color:#f1f4f8; font-weight:700; }
-/* Phones: the four tabs stay on one row (owner, Dec 6; the two rows of two from Dec 1, #1068, undone). Each tab is as wide as its label
- * and never breaks it ("Short interest", 「自社株買い」), the rest of the row is shared out evenly. The Japanese labels fit at 14px; the
- * English ones (about 290px at 14px) need 12px to fit the 268px row of a 360px phone. */
-@media (max-width: 420px) { .tabs { grid-template-columns:repeat(4, auto); } .tabs button { white-space:nowrap; } .tabs:lang(en) button { font-size:12px; } }
+@media (max-width: 420px) { .tabs button { padding:0; } }
 .asOf { margin:12px 0 0; font-size:12px; line-height:1.5; color:var(--muted); }
 .sorts { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
 .sorts button { min-height:32px; padding:0 12px; border:1px solid rgba(255,255,255,.16); border-radius:999px; background:transparent; color:#c3cad4; font-size:13px; font-weight:500; cursor:pointer; }
