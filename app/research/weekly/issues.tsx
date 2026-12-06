@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
@@ -25,7 +25,20 @@ const SECTION_TITLES: Partial<Record<Section, [string, string]>> = { earnings: [
 export type Issue = { id: string; number: number | null; status: "draft" | "published"; date: string; headline: string; lead: string; parts: Part[]; sources: { title: string; url: string }[]; notes?: string[]; auto?: boolean; createdAt?: string; updatedAt?: string; archivedAt?: string | null; request?: string;
   /** The English edition (owner, Nov 30), only while it matches the Japanese; `english` is its state for the owner's panel. */
   en?: Pick<Issue, "headline" | "lead" | "parts" | "sources">; english?: { state: "fresh" | "pending" | "retry" | "failed" | "checks" | "stale" | "none"; kept: string[] } };
-type Listed = { number: number; date: string; headline: string; headlineEn?: string };
+// listTitle / listTitleEn: the short one-line title of the past-issues list (owner, Dec 6), from the monitor; the issue's own headline is unchanged.
+type Listed = { number: number; date: string; headline: string; headlineEn?: string; listTitle?: string; listTitleEn?: string };
+/** One past-issue title on one line (owner, Dec 6: never wrapped, never cut with "…"). A title that would not fit the row is replaced by the
+ * issue number and its date. */
+function ListTitle({ text, fallback }: { text: string; fallback: string }) {
+  const ref = useRef<HTMLElement>(null), [tooLong, setTooLong] = useState<string | null>(null);
+  const shown = tooLong === text ? fallback : text;
+  useLayoutEffect(() => {
+    const element = ref.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the row's width is known only once it is drawn; swapped before paint
+    if (element && shown === text && element.scrollWidth > element.clientWidth + 1) setTooLong(text);
+  }, [shown, text]);
+  return <em ref={ref}>{shown}</em>;
+}
 /** The issue as an English reader sees it: the English edition when there is one, else the Japanese original (never nothing). */
 export function readerIssue(issue: Issue, lang: "ja" | "en"): { issue: Issue; japaneseShown: boolean } {
   if (lang === "ja") return { issue, japaneseShown: false };
@@ -474,7 +487,7 @@ export default function WeeklyIssues({ initial, initialOwner, standby = false }:
       </div>
       {pick && <section className={styles.past} aria-label={ja ? "これまでの号" : "Past issues"}>
         <header><h2>{ja ? "これまでの号" : "Past issues"}</h2><button type="button" aria-label={ja ? "閉じる" : "Close"} onClick={() => setPick(false)}>✕</button></header>
-        <ul>{list.map(item => <li key={item.number}><button type="button" aria-current={issue?.number === item.number ? "true" : undefined} onClick={() => { setNumber(item.number); setPreview(null); setPick(false); }}><b>{ja ? `第${item.number}号` : `Issue ${item.number}`}</b><span>{shortDate(item.date)}</span><em>{ja ? item.headline : item.headlineEn ?? item.headline}</em>{item.number === latest && <i>{ja ? "最新" : "Latest"}</i>}</button></li>)}</ul>
+        <ul>{list.map(item => <li key={item.number}><button type="button" aria-current={issue?.number === item.number ? "true" : undefined} onClick={() => { setNumber(item.number); setPreview(null); setPick(false); }}><b>{ja ? `第${item.number}号` : `Issue ${item.number}`}</b><span>{shortDate(item.date)}</span>{item.number === latest && <i>{ja ? "最新" : "Latest"}</i>}<ListTitle text={ja ? item.listTitle ?? item.headline : item.listTitleEn ?? item.headlineEn ?? item.headline} fallback={`${ja ? `第${item.number}号` : `Issue ${item.number}`} · ${shortDate(item.date)}`} /></button></li>)}</ul>
         {hasMore && <button type="button" className={styles.older} onClick={() => void olderPage()}>{ja ? "さらに前の号を見る" : "See older issues"}</button>}
       </section>}
       {message && <p className={styles.ok} role="status">{message}</p>}
