@@ -128,6 +128,9 @@ test("the first half states the difference from the forecast, in each indicator'
   assert.equal(against("retail", v(0.2), v(0.8)).text, "売上の伸びは0.2%と予想0.8%を下回る。利下げ期待が一段と高まる結果。");
   assert.equal(against("ism", v(55.5), v(54.5)).text, "景況指数は55.5と予想54.5を上回る。利下げ期待には重しとなる結果。");
   assert.equal(against("ism", v(54.5), v(54.5)).text, "景況指数は54.5で予想どおり。方向感は出にくい結果。");
+  // ISM services (owner, Dec 6) reads like ISM manufacturing
+  assert.equal(RULE_OF.ismsvc, "ism");
+  assert.equal(against("ismsvc", v(55.8), v(54.6)).text, "景況指数は55.8と予想54.6を上回る。利下げ期待には重しとなる結果。");
   assert.equal(against("adp", n(-12_000), n(30_000)).text, "予想3万人増を下回る1.2万人減。利下げ期待が一段と高まる結果。");
   assert.equal(against("cpi", v(0.6), v(0.4), null, [], "en").text, "Price growth 0.6%, above the 0.4% forecast. Rate cuts slip further away.");
 });

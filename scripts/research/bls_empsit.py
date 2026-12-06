@@ -83,6 +83,10 @@ def parse_release(text):
         raise ValueError("bls-jobs-invalid-release-time")
     up, down = "|".join(UP), "|".join(DOWN)
     payrolls = [m.replace(",", "") for m in re.findall(rf"nonfarm payroll employment \(([+-]\d{{1,3}}(?:,\d{{3}})*)\)(?:[^.]|\d\.\d){{0,160}}? in {month}\b", flat, re.I)]
+    # Dec 4 (November 2026 report): "Total nonfarm payroll employment was essentially unchanged in November (-6,000)". The figure
+    # follows the month here, and no row was published because this wording was not read. Words only between "employment" and the month.
+    payrolls += [m.replace(",", "") for m in re.findall(
+        rf"total nonfarm payroll employment (?:[a-z]+ ){{1,4}}in {month} \(([+-]\d{{1,3}}(?:,\d{{3}})*)\)", flat, re.I)]
     payrolls += [("" if verb.lower() in UP else "-") + n.replace(",", "") for verb, n in re.findall(
         rf"total nonfarm payroll employment ({up}|{down}) by {AMOUNT} in {month}\b", flat, re.I)]
     payrolls = [p if p.startswith("-") else p.lstrip("+") for p in payrolls]

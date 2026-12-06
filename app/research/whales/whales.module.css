@@ -13,11 +13,17 @@
 .about dt { font-weight:700; color:var(--gold); }
 .about dd { margin:0; }
 
-.tabs { display:grid; grid-template-columns:repeat(4, 1fr); margin:16px 0 0; border-bottom:1px solid var(--line); }
-.tabs button { min-height:40px; padding:0 2px; border:0; border-bottom:2px solid transparent; background:transparent; color:#aab3bf; font-size:14px; font-weight:500; cursor:pointer; }
+/* The four tabs (owner, Dec 6): each tab as wide as its label, never breaking it ("Short interest", 「自社株買い」), at least 16px between
+ * neighbouring labels so they read as four tabs (at 360px the English labels had run together), the rest of the row shared out evenly.
+ * Japanese (196px) is one row at 14px in every frame. English, by the width of the tab row (.tabsBox): one row at 14px
+ * (labels about 286px, 334px with the gaps); else one row at 13px (266px, 314px); else two rows of two at 14px — never crammed
+ * (owner: 「どうしても無理なら英語版だけ2列に」). */
+.tabsBox { container:whale-tabs / inline-size; margin:16px 0 0; }
+.tabs { display:grid; grid-template-columns:repeat(4, auto); column-gap:16px; border-bottom:1px solid var(--line); }
+.tabs button { min-height:40px; padding:0; border:0; border-bottom:2px solid transparent; background:transparent; color:#aab3bf; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .tabs button[aria-selected="true"] { border-bottom-color:var(--gold); color:#f1f4f8; font-weight:700; }
-/* Review, Dec 1 (340px): four tabs in one row broke "Short interest" / 「自社株買い」 over two lines; phones get two rows of two. */
-@media (max-width: 420px) { .tabs { grid-template-columns:repeat(2, 1fr); } .tabs button { white-space:nowrap; } }
+@container whale-tabs (max-width: 333.98px) { .tabs:lang(en) button { font-size:13px; } }
+@container whale-tabs (max-width: 313.98px) { .tabs:lang(en) { grid-template-columns:repeat(2, 1fr); column-gap:0; } .tabs:lang(en) button { font-size:14px; } }
 .asOf { margin:12px 0 0; font-size:12px; line-height:1.5; color:var(--muted); }
 .sorts { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
 .sorts button { min-height:32px; padding:0 12px; border:1px solid rgba(255,255,255,.16); border-radius:999px; background:transparent; color:#c3cad4; font-size:13px; font-weight:500; cursor:pointer; }

@@ -90,15 +90,19 @@ test("the topics page drops them, shows one ticker per company, no 市場 on a p
   // Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」): the press releases of companies outside the megatech names and the 22 watched
   // stocks are dropped too (Kioxia, Cyber Corp. and IQM here).
   assert.deepEqual(topicCards(null, wire, "ja").map(card => [card.tickers, card.title]), [["市場", "韓国銀行、利上げ再開"]]);
-  // The same stories reported by news outlets: one ticker per company, IQM's order once. A watched company's own release filed under
-  // MKT too shows no 市場.
+  // The same stories reported by news outlets: one ticker per company, IQM's order once. A megatech company's own release filed under
+  // MKT too shows no 市場 (owner, Dec 6: a watched company's story is ハイテク速報's, not a topic).
   const outlet = (list, publisher = "Reuters") => list.map(row => ({ ...row, publisher }));
+  const release = { titleEn: "Apple Announces New Mac Systems for Sovereign AI", titleJa: "アップル、ソブリンAI向け新Macシステムを発表", url: "https://news.example/nv" };
   const reported = { ...wire, KXHCF: outlet(wire.KXHCF), KXIAY: outlet(wire.KXIAY), IQMX: outlet(wire.IQMX),
-    MKT: [...wire.MKT.filter(row => row.id !== "m1"), { ...wire.MKT.find(row => row.id === "m1"), titleEn: "NVIDIA Announces New Blackwell Systems for Sovereign AI", titleJa: "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", url: "https://news.example/nv" }],
-    NVDA: [{ ...wire.MKT.find(row => row.id === "m1"), id: "m1b", titleEn: "NVIDIA Announces New Blackwell Systems for Sovereign AI", titleJa: "エヌビディア、ソブリンAI向け新Blackwellシステムを発表", url: "https://news.example/nv" }] };
+    MKT: [...wire.MKT.filter(row => row.id !== "m1"), { ...wire.MKT.find(row => row.id === "m1"), ...release }],
+    AAPL: [{ ...wire.MKT.find(row => row.id === "m1"), id: "m1b", ...release }] };
   const cards = topicCards(null, reported, "ja");
   assert.deepEqual(cards.map(card => [card.tickers, card.title]), [
-    ["キオクシア", "キオクシアとエヌビディアが協業"], ["NVDA", "エヌビディア、ソブリンAI向け新Blackwellシステムを発表"], ["市場", "韓国銀行、利上げ再開"], ["IQMX", "IQM、韓国QAI社から量子コンピュータを受注"]]);
+    ["キオクシア", "キオクシアとエヌビディアが協業"], ["AAPL", "アップル、ソブリンAI向け新Macシステムを発表"], ["市場", "韓国銀行、利上げ再開"], ["IQMX", "IQM、韓国QAI社から量子コンピュータを受注"]]);
+  // The same release filed under a watched company is left to ハイテク速報.
+  const watched = { ...reported, NVDA: reported.AAPL, AAPL: [] };
+  assert.ok(!topicCards(null, watched, "ja").some(card => card.title.startsWith("アップル")));
   assert.equal(sameTopic("Nvidia shares rise after earnings beat", "Nvidia shares fall after earnings miss"), false);
   assert.equal(sameTopic("Klarna Expands Price Comparison Tool Across Europe", "Klarna Announces Major Canada Expansion With Launch of Flexible Virtual Card"), false);
   assert.equal(sameTopic("Kioxia and NVIDIA Collaborate to Expand Effective High-Bandwidth Memory Capacity with SSDs",

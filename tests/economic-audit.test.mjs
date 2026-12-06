@@ -74,6 +74,42 @@ test("ISM's PMI has 前回 and bars from ISM's own releases (it is not on FRED)"
   assert.equal(ISM_HISTORY.find(point => point.period === "2026-10").value, 55.5);
 });
 
+test("the economic results come first and the PRO deep dive (経済指標の深掘り分析) under them (owner, Dec 6)", async () => {
+  const panel = await readFile(new URL("../app/research/calendar/economic-results-panel.tsx", import.meta.url), "utf8");
+  const tail = panel.slice(panel.indexOf('if (kind === "earnings") return'));
+  const earnings = tail.indexOf("{earningsSection || null}", tail.indexOf("return <>{earningsSection"));
+  const results = tail.indexOf('aria-label={ja ? "経済指標の結果" : "Economic releases"}');
+  const dive = tail.indexOf('<DeepAnalysisPanel lang={lang} kind="indicator" />');
+  assert.ok(earnings >= 0 && results > earnings && dive > results, "earnings, then the economic results, then the deep dive");
+  assert.equal(panel.match(/<DeepAnalysisPanel /g).length, 1, "shown once");
+});
+
+test("ISM services (ISM非製造業景況指数, owner Dec 6) is shown like ISM manufacturing: name, 前回, bars, 次回 and its own link", () => {
+  // The hand-kept November row (ISM's release on PR Newswire, Dec 3), as the calendar lists it.
+  const services = economicResults.find(item => item.id === "ismsvc-2026-12");
+  assert.equal(services.releasedAt, "2026-12-03T10:00:00-05:00");
+  assert.equal(services.sourceUrl, "https://www.prnewswire.com/news-releases/services-pmi-at-55-8-november-2026-ism-services-pmi-report-302955892.html");
+  const opened = Date.parse("2026-12-06T12:00:00Z");
+  const ja = releaseView(services, [services], [], indicatorReleases, opened, "ja");
+  assert.deepEqual([ja.name, ja.display, ja.unit, ja.previous.display, ja.move.direction, ja.move.size, ja.move.tone], ["ISM非製造業景況指数（11月）", "55.8", "index", "54.5", "up", "1.3", "good"]);
+  assert.deepEqual(ja.history.map(bar => [bar.label, bar.display]), [["6月", "54.0"], ["7月", "54.1"], ["8月", "55.4"], ["9月", "54.9"], ["10月", "54.5"], ["11月", "55.8"]]);
+  assert.equal(ja.next.at, "2027-01-07T10:00:00-05:00", "ISM's November report: the next one on Thursday, January 7, 2027");
+  assert.equal(ja.about, "サービス業の購買担当者へのアンケート。50を上回ると景気の拡大を示します。");
+  assert.deepEqual([ja.link.name, ja.link.official], ["ISM", true]);
+  const en = releaseView(services, [services], [], indicatorReleases, opened, "en");
+  assert.deepEqual([en.name, en.display, en.previous.display], ["ISM services (Nov)", "55.8", "54.5"]);
+  // Mirrors the manufacturing row's naming: 「ISM製造業景況指数（11月）」 / "ISM manufacturing (Nov)".
+  const manufacturing = row("ism-2026-12", "2026-12-01T15:00:00Z", "製造業景況指数 55.4（50が拡大と縮小の境目）", "Manufacturing PMI 55.4 (50 separates expansion from contraction)", { ja: "ISM製造業景況指数（11月）", en: "ISM manufacturing PMI (November)" });
+  assert.equal(releaseName(manufacturing, "ja"), "ISM製造業景況指数（11月）");
+  assert.equal(releaseName(manufacturing, "en"), "ISM manufacturing (Nov)");
+  // Each keeps its own 前回 and 次回: the manufacturing row never takes the services figures, nor the other way round.
+  const both = [manufacturing, services];
+  assert.equal(releaseView(manufacturing, both, [], indicatorReleases, opened, "ja").next.at, "2027-01-05T10:00:00-05:00");
+  assert.equal(releaseView(services, both, [], indicatorReleases, opened, "ja").previous.display, "54.5");
+  // The result written by the automatic reader (scripts/research/event_watches.json) reads the same way.
+  assert.deepEqual(readValue("ismsvc-2027-01", { ja: "非製造業景況指数 56.2（50が拡大と縮小の境目）（3社が同じ数字を報道）", en: "Services PMI 56.2 (50 separates expansion from contraction) (the same figure from 3 outlets)" }), { value: 56.2, decimals: 1 });
+});
+
 test("次回: official dates through March 2027 for every indicator, claims every Thursday (DOL's only shift is Nov 25)", async () => {
   const days = claimsReleases.map(item => item.at.slice(0, 10));
   assert.equal(days[0], "2026-12-03");
@@ -90,7 +126,10 @@ test("次回: official dates through March 2027 for every indicator, claims ever
   assert.deepEqual(scheduled("gdp"), ["2026-12-23", "2027-01-28", "2027-02-25", "2027-03-31"]);
   assert.deepEqual(scheduled("retail"), ["2026-12-16", "2027-01-15", "2027-02-17", "2027-03-16"], "Census schedule");
   assert.deepEqual(scheduled("adp"), ["2026-12-02", "2027-01-06", "2027-02-03", "2027-03-03", "2027-03-31"], "ADP's own calendar");
-  assert.deepEqual(scheduled("ism"), ["2026-12-01", "2027-01-04", "2027-02-01", "2027-03-01"]);
+  // ISM's November reports (PR Newswire, Dec 1 and Dec 3): manufacturing on Tuesday, January 5, services on Thursday, January 7, 2027
+  assert.deepEqual(scheduled("ism"), ["2026-12-01", "2027-01-05", "2027-02-01", "2027-03-01"]);
+  assert.deepEqual(scheduled("ismsvc"), ["2026-12-03", "2027-01-07", "2027-02-03", "2027-03-03"], "ISM services: the third business day, the fourth in January");
+  assert.ok(indicatorReleases.filter(item => /^ism(?:svc)?-/.test(item.id)).every(item => item.at.endsWith("T10:00:00-05:00")), "10:00 a.m. ET");
   assert.deepEqual(dateOnlyEvents.filter(e => e.id.startsWith("fomc-")).map(e => e.date), ["2026-12-09", "2027-01-27", "2027-03-17"], "the Fed's calendar");
   const retail = row("retail-2026-10", "2026-11-17T13:30:00+00:00", "前月比+0.2%（売上高 748.2十億ドル）", "+0.2% from the previous month ($748.2 billion)");
   assert.equal(releaseView(retail, [retail], [], indicatorReleases, now, "ja").next.at, "2026-12-16T08:30:00-05:00");

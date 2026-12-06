@@ -53,6 +53,30 @@ class BlsJobsTests(unittest.TestCase):
         self.assertIn("nonfarm payrolls -33K", result["title"])
         self.assertIn("-33,000人", result["translationJa"])
 
+    def test_the_november_2026_wording_with_the_figure_after_the_month_is_read(self):
+        # Dec 4, 2026 (production): bls-jobs failed from 13:30 UTC with invalid-source-response (20 failures by Dec 6), so the
+        # November report was never stored and left the calendar with the 24-hour result post. The page's sentences, as BLS published them.
+        text = """Employment Situation Summary
+Transmission of material in this news release is embargoed until USDL-26-1747
+8:30 a.m. (ET) Friday, December 4, 2026
+THE EMPLOYMENT SITUATION - NOVEMBER 2026
+Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the unemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported today. Employment in all major industries showed little or no change over the month.
+Both the unemployment rate, at 4.0 percent, and the number of unemployed people, at 6.9 million, changed little in November.
+Among the major worker groups, the unemployment rate for people who are White (3.5 percent) edged down in November.
+Total nonfarm payroll employment was essentially unchanged in November (-6,000), following an average monthly gain of 67,000 over the prior 12 months.
+In November, average hourly earnings for all employees on private nonfarm payrolls increased by 8 cents, or 0.2 percent, to $38.10. Over the past 12 months, average hourly earnings have increased by 3.0 percent.
+The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000.
+"""
+        result = bls_empsit.parse_release(text)
+        self.assertEqual(result["publishedAt"], "2026-12-04T08:30:00-05:00")
+        self.assertEqual(result["period"], "2026-11")
+        self.assertEqual(result["url"], "https://www.bls.gov/news.release/archives/empsit_12042026.htm")
+        self.assertEqual(result["title"], "U.S. November jobs report: nonfarm payrolls -6K / unemployment rate 4.0% / average hourly earnings +0.2% m/m (+3.0% y/y)")
+        self.assertEqual(result["translationJa"], "米国11月雇用統計：非農業部門雇用者数 -6,000人／失業率 4.0%／平均時給 前月比+0.2%（前年比+3.0%）")
+        # The same wording with a different figure elsewhere is still ambiguous, and fails closed.
+        with self.assertRaises(ValueError):
+            bls_empsit.parse_release(text + "Total nonfarm payroll employment changed little in November (+4,000).")
+
     def test_fails_closed_when_anything_is_missing_ambiguous_or_inconsistent(self):
         broken = {
             "no heading": TEXT.replace("THE EMPLOYMENT SITUATION - SEPTEMBER 2026", ""),

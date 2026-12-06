@@ -1,3 +1,4 @@
+import { NEVER_ATTACHED_SQL } from './stale-checkout.mjs';
 import { randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
 // A pg Pool-compatible dependency. No process-global pool or fallback database.
@@ -44,7 +45,7 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
       // One statement gives access, selected contract and review state the same
       // database snapshot, even if a refund arrives while this request runs.
       const row=(await pool.query(`WITH selected AS (
-        SELECT id,currency,minor,state FROM ${S}.subscriptions WHERE user_id=$1
+        SELECT id,currency,minor,state FROM ${S}.subscriptions WHERE user_id=$1 AND NOT ${NEVER_ATTACHED_SQL(S)}
         ORDER BY (state NOT IN ('cancelled','expired')) DESC,created_at DESC,id DESC LIMIT 1
       ), access AS (
         SELECT max(period_end) AS until FROM ${S}.entitlement_periods

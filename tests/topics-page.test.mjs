@@ -15,24 +15,26 @@ const now = Date.parse("2026-11-15T03:00:00Z"); // 12:00 on Nov 15, Japan time
 const iso = minutes => new Date(now - minutes * 60_000).toISOString();
 const row = (id, titleEn, titleJa, { source = "stocknews", minutes = 10, sentiment, publisher = "Reuters", url = `https://news.example/${id}` } = {}) => ({
   id, titleEn, titleJa, shortJa: null, publisher, origin: "third-party", url, publishedAt: iso(minutes), source, ...(sentiment ? { sentiment } : {}) });
+// Owner, Dec 6: 注目トピック covers the market and the large-cap tech companies outside the 22 watched ones (those are ハイテク速報's), so
+// these stories are filed under companies that are not watched.
 const wire = () => parseCompanyWire({ ok: true, items: {
-  MU: [row("s1", "Micron moves HBM4 shipments forward", "マイクロン、HBM4の量産出荷を前倒しと発表", { sentiment: "positive", minutes: 30 })],
-  SNDK: [row("s2", "Sandisk cuts data center SSD prices", "サンディスク、データセンター向けSSDの価格を引き下げ", { sentiment: "negative", minutes: 60 })],
-  AMD: [row("s3", "AMD sets the date for its new AI accelerator", "AMD、新しいAIアクセラレーターの発表日を公表", { minutes: 24 * 60 + 30 })],
+  INTC: [row("s1", "Intel moves 18A shipments forward", "インテル、18Aの量産出荷を前倒しと発表", { sentiment: "positive", minutes: 30 })],
+  QCOM: [row("s2", "Qualcomm cuts data center chip prices", "クアルコム、データセンター向けチップの価格を引き下げ", { sentiment: "negative", minutes: 60 })],
+  ADBE: [row("s3", "Adobe sets the date for its new AI suite", "アドビ、新しいAIスイートの発表日を公表", { minutes: 24 * 60 + 30 })],
   MKT: [row("s4", "Oil jumps on Hormuz tension", "ホルムズ緊張で原油が急騰", { sentiment: "neutral", minutes: 90 })],
-  NVDA: [row("y1", "Nvidia ships a new rack system", "エヌビディアが新ラックを出荷", { source: "yahoo", minutes: 5, sentiment: "positive" }),
-    row("s5", "Nvidia signs a new Taiwan contract", null, { minutes: 15 })],
+  ORCL: [row("y1", "Oracle ships a new rack system", "オラクルが新ラックを出荷", { source: "yahoo", minutes: 5, sentiment: "positive" }),
+    row("s5", "Oracle signs a new Taiwan contract", null, { minutes: 15 })],
 } }).items;
-const draft = { id: "d1", title: "Micron moves HBM4 shipments forward", url: "https://news.example/s1", publisher: "Bloomberg", tickers: ["MU"],
-  publishedAt: iso(30), observedAt: iso(29), approvedAt: iso(20), summaryJa: "次世代メモリHBM4の出荷開始を当初計画より1四半期早める。", summaryEn: "Shipments of HBM4 start a quarter early.",
-  shortTitleJa: "マイクロン、HBM4の出荷を前倒し", shortTitleEn: "Micron brings HBM4 forward", impactJa: "影響", impactEn: "Impact", impactLabel: "mixed", confidence: "high" };
+const draft = { id: "d1", title: "Intel moves 18A shipments forward", url: "https://news.example/s1", publisher: "Bloomberg", tickers: ["INTC"],
+  publishedAt: iso(30), observedAt: iso(29), approvedAt: iso(20), summaryJa: "次世代プロセス18Aの出荷開始を当初計画より1四半期早める。", summaryEn: "Shipments of 18A start a quarter early.",
+  shortTitleJa: "インテル、18Aの出荷を前倒し", shortTitleEn: "Intel brings 18A forward", impactJa: "影響", impactEn: "Impact", impactLabel: "mixed", confidence: "high" };
 const feed = { ok: true, enabled: true, items: [draft] };
 
 test("the Stock News API sentiment is read from the company headline feed; anything else is left out", () => {
   const items = wire();
-  assert.equal(items.MU[0].sentiment, "positive");
-  assert.equal(items.SNDK[0].sentiment, "negative");
-  assert.equal("sentiment" in items.AMD[0], false);
+  assert.equal(items.INTC[0].sentiment, "positive");
+  assert.equal(items.QCOM[0].sentiment, "negative");
+  assert.equal("sentiment" in items.ADBE[0], false);
   const odd = parseCompanyWire({ ok: true, items: { MU: [{ ...row("x", "Micron item", "マイクロンの記事"), sentiment: "Bullish" }, { ...row("z", "Micron other", null), sentiment: 1 }] } }).items;
   assert.deepEqual(odd.MU.map(item => "sentiment" in item), [false, false]);
 });
@@ -69,7 +71,7 @@ test("a law firm's shareholder solicitation is never a topic card, from the comp
 test("a reviewed article shows its checked summary and impactLabel, and the same article is listed once", () => {
   const ja = topicCards(feed, wire(), "ja");
   assert.deepEqual(ja.map(card => card.id), ["news-d1", "wire-s2", "wire-s4", "wire-s3"]);
-  assert.deepEqual({ ...ja[0] }, { id: "news-d1", tickers: "MU", impact: "neutral", at: draft.publishedAt, title: draft.shortTitleJa,
+  assert.deepEqual({ ...ja[0] }, { id: "news-d1", tickers: "INTC", impact: "neutral", at: draft.publishedAt, title: draft.shortTitleJa,
     summary: draft.summaryJa, publisher: "Bloomberg", url: "https://news.example/s1" });
   assert.equal(topicCards(feed, wire(), "en")[1].summary, draft.summaryEn);
   // Publication switched off: only the company headline stories.
@@ -107,16 +109,16 @@ test("the page: TOPICS / 注目トピック, an automatic-update line, open card
   assert.deepEqual([...html.matchAll(/<h2 class="topicDay">([^<]+)<\/h2>/g)].map(match => match[1]), ["今日", "昨日"]);
   assert.equal((html.match(/<article /g) ?? []).length, 4);
   assert.match(html, /<time dateTime="[^"]+">11:30<\/time>/, "the time alone, in Japan time");
-  assert.match(html, /<span class="topicTicker">MU<\/span><span class="topicImpact">● 中立<\/span>/);
+  assert.match(html, /<span class="topicTicker">INTC<\/span><span class="topicImpact">● 中立<\/span>/);
   assert.match(html, /class="topicCard topicNegative"/);
   assert.match(html, /<div class="topicFoot"><p class="topicPublisher">Bloomberg<\/p><button type="button" class="topicMore" aria-expanded="false" aria-controls="news-d1-summary" aria-label="要約をすべて表示">＋<\/button><\/div>/);
   // Owner, Nov 21: the articles are in English, so the Japanese headline is plain text with no link.
-  assert.match(html, /<h3 class="topicTitle" lang="ja">マイクロン、HBM4の出荷を前倒し<\/h3>/, "the Japanese headline is plain text");
+  assert.match(html, /<h3 class="topicTitle" lang="ja">インテル、18Aの出荷を前倒し<\/h3>/, "the Japanese headline is plain text");
   assert.doesNotMatch(html, /元記事を読む|Read the article|↗/, "no per-card link row");
   assert.equal((html.match(/<a |href=|target=/g) ?? []).length, 0, "no link to the English article on the Japanese page");
   const en = renderToStaticMarkup(React.createElement(Topics, { lang: "en", data: feed, wire: wire(), wireReady: true, error: false,
     receivedAt: new Date(now).toISOString(), page: 1, onPage: () => {} }));
-  assert.match(en, /<h3 class="topicTitle" lang="en"><a href="https:\/\/news\.example\/s1" target="_blank" rel="noopener noreferrer">Micron brings HBM4 forward<\/a><\/h3>/, "the English headline is the link");
+  assert.match(en, /<h3 class="topicTitle" lang="en"><a href="https:\/\/news\.example\/s1" target="_blank" rel="noopener noreferrer">Intel brings 18A forward<\/a><\/h3>/, "the English headline is the link");
   assert.equal((en.match(/<a /g) ?? []).length, (en.match(/<article /g) ?? []).length, "one link per English card: its headline");
   assert.match(html, /<\/div><p class="topicCredit">提供：Stock News API<\/p><\/section>$/, "one credit line at the bottom");
   const empty = renderToStaticMarkup(React.createElement(Topics, { lang: "ja", data: { ok: true, enabled: false, items: [] }, wire: {}, wireReady: true, error: false, receivedAt: null, page: 1, onPage: () => {} }));
@@ -167,13 +169,13 @@ test("the feed carries the Stock News article summary in English and, beside a J
 
 test("a card shows the summary under the headline: Japanese on the Japanese page, English on the English page; headline-only rows show none", () => {
   const items = { META: [meta("m1", "Meta fined $887 million by Italian antitrust regulator", "メタ、伊競争当局から8億8700万ドルの制裁金", "Reuters", 20, { summaryEn, summaryJa })],
-    NVDA: [meta("n1", "Nvidia signs a supply deal with Foxconn", "エヌビディア、フォックスコンと供給契約", "Reuters", 25, { summaryEn: "Nvidia signed a deal." })] };
+    DELL: [meta("n1", "Dell signs a supply deal with Foxconn", "デル、フォックスコンと供給契約", "Reuters", 25, { summaryEn: "Dell signed a deal." })] };
   const wireItems = parseCompanyWire({ ok: true, items }).items;
   const ja = topicCards(null, wireItems, "ja"), en = topicCards(null, wireItems, "en");
   assert.equal(ja[0].summary, summaryJa);
   assert.equal(en[0].summary, summaryEn);
   assert.equal(ja[1].summary, undefined, "no Japanese summary: the Japanese card shows the headline only");
-  assert.equal(en[1].summary, "Nvidia signed a deal.");
+  assert.equal(en[1].summary, "Dell signed a deal.");
   assert.equal(topicCards(null, wire(), "ja").every(card => card.summary === undefined), true);
 });
 
@@ -182,14 +184,15 @@ test("the same story from different publishers is one card, the most reputable p
     META: [meta("m1", "Italy fines Meta 887 mln euros over WhatsApp AI chatbots", "イタリア、メタに8億8700万ユーロの制裁金", "Business Insider", 50),
       meta("m2", "Meta fined $887 million by Italian antitrust regulator", "メタ、伊競争当局から制裁金8億8700万", "Reuters", 40, { summaryEn, summaryJa }),
       meta("m3", "Meta launches a new Llama model for business", "メタ、企業向けの新Llamaモデルを発表", "TechCrunch", 30)],
-    GOOGL: [meta("g1", "Italy fines Google over Android Auto access", "イタリア、グーグルに制裁金", "Reuters", 45)],
+    AMZN: [meta("g1", "Italy fines Amazon over Prime access", "イタリア、アマゾンに制裁金", "Reuters", 45)],
   } }).items;
   const ja = topicCards(null, items, "ja");
-  assert.deepEqual(ja.map(card => card.id), ["wire-m3", "wire-g1", "wire-m2"], "the Italian fine is listed once; Google's own fine stays separate");
+  // Owner, Dec 6 (follow-ups): the card of the fine carries its newest report's time (40 minutes ago), not the first one's (50).
+  assert.deepEqual(ja.map(card => card.id), ["wire-m3", "wire-m2", "wire-g1"], "the Italian fine is listed once; Amazon's own fine stays separate");
   const fine = ja.find(card => card.id === "wire-m2");
   assert.equal(fine.publisher, "Reuters");
   assert.equal(fine.summary, summaryJa);
-  assert.equal(fine.at, iso(50), "the story is dated when it first appeared");
+  assert.equal(fine.at, iso(40), "the story is dated at its newest report");
   assert.equal(topicCards(null, items, "en").length, 3);
   // A story more than 24 hours apart is a new card.
   const later = parseCompanyWire({ ok: true, items: { META: [meta("a", "Meta fined $887 million by Italian antitrust regulator", "メタに制裁金8億8700万", "Reuters", 26 * 60),
@@ -205,14 +208,14 @@ test("different companies' look-alike headlines are separate cards; the same art
     DBX: [meta("c1", "Dropbox Launches AI Search for Enterprise Teams", "Dropbox、企業向けAI検索を開始", "Business Wire", 20)],
     CTSH: [meta("c2", "Cognizant Launches AI Search for Enterprise Teams", "コグニザント、企業向けAI検索を開始", "PRNewsWire", 50)],
     MKT: [meta("k1", "Kioxia and NVIDIA Collaborate to Expand Effective HBM Capacity", "キオクシアとエヌビディアが協業", "Reuters", 10, { url: "https://news.example/k" })],
-    NVDA: [meta("k2", "Kioxia and NVIDIA Collaborate to Expand Effective HBM Capacity", "キオクシアとエヌビディアが協業", "Reuters", 10, { url: "https://news.example/k" })],
+    TSLA: [meta("k2", "Kioxia and NVIDIA Collaborate to Expand Effective HBM Capacity", "キオクシアとエヌビディアが協業", "Reuters", 10, { url: "https://news.example/k" })],
   } }).items;
   // Owner, Dec 2: press releases of companies outside the megatech names and the 22 watched stocks are not topics.
-  assert.deepEqual(topicCards(null, items, "ja").map(card => card.tickers), ["市場 · NVDA"]);
+  assert.deepEqual(topicCards(null, items, "ja").map(card => card.tickers), ["市場 · TSLA"]);
   // The same headlines from a news outlet: each company is its own card.
   const reported = Object.fromEntries(Object.entries(items).map(([ticker, list]) => [ticker, list.map(row => ({ ...row, publisher: "Reuters" }))]));
   const ja = topicCards(null, reported, "ja");
-  assert.deepEqual(ja.map(card => card.tickers), ["市場 · NVDA", "DBX", "CTSH", "LICT", "GDS"]);
+  assert.deepEqual(ja.map(card => card.tickers), ["市場 · TSLA", "DBX", "CTSH", "LICT", "GDS"]);
   assert.equal(ja.find(card => card.tickers === "LICT").at, iso(60), "each card keeps its own time");
 });
 
@@ -278,7 +281,7 @@ test("the dot beside 自動で更新中 blinks only while a check runs, and neve
 });
 
 test("注目トピック shows the headlines the monitor judged one event (eventKey) as one card (owner, Dec 5)", () => {
-  const items = (key) => parseCompanyWire({ ok: true, items: { NVDA: [
+  const items = (key) => parseCompanyWire({ ok: true, items: { SNPS: [
     { ...row("e1", "Nvidia to invest $2 billion in Synopsys", "エヌビディア、シノプシスに20億ドル出資へ", { minutes: 90 }), ...(key ? { eventKey: key } : {}) },
     { ...row("e2", "Synopsys shares jump on $2B Nvidia stake", "シノプシス株が急騰、エヌビディアが20億ドル出資", { minutes: 30, publisher: "Benzinga" }), ...(key ? { eventKey: key } : {}) },
   ] } }).items;

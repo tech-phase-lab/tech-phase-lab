@@ -14,7 +14,7 @@ export function publicEvent(event: ResearchEvent): ResearchEvent {
     title: event.title, summary: event.summary, change: event.change, facts: event.facts,
     sources: event.sources, metrics: event.metrics, previous: event.previous,
     ...(event.noteRelevance ? { noteRelevance: event.noteRelevance } : {}), ...(event.noteCategory ? { noteCategory: event.noteCategory } : {}),
-    note,
+    note, ...(event.noteArticle ? { noteArticle: event.noteArticle } : {}),
     interpretation: { ja: "", en: "" }, unknown: { ja: "", en: "" }, next: { ja: "", en: "" }, locked: true,
   };
 }

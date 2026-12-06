@@ -456,5 +456,91 @@ class Ism(unittest.TestCase):
             db.close()
 
 
+class IsmServices(unittest.TestCase):
+    """ISM's services PMI (ISM非製造業景況指数; owner, Dec 6), read like the manufacturing one above and kept apart from it."""
+    CONFIG = events.load_config()
+    SPEC = next(w for w in CONFIG["watches"] if w["id"] == "ismsvc-2026-12")["numeric"]
+    MANUFACTURING = next(w for w in CONFIG["watches"] if w["id"] == "ism-2026-12")["numeric"]
+    FEED = Path(__file__).resolve().parent / "fixtures/ism-services-google-news-2026-12-06.xml"
+
+    def test_the_result_is_read_and_what_it_is_compared_with_is_not(self):
+        for title, expected in (("November ISM services PMI comes in at 55.8, beating estimates", 55.8),
+                                ("US ISM services PMI for November 55.8 versus 54.6 expected", 55.8),
+                                ("The US ISM services PMI rises to 55.8, above the 54.6 forecast and the previous reading of 54.5", 55.8),
+                                ("ISM Non-Manufacturing PMI rises to 55.8 from 54.5", 55.8),
+                                ("ISM services PMI up from 54.5 to 55.8", 55.8),
+                                ("US ISM services PMI expected at 54.6", None),
+                                ("ISM services PMI seen at 54.6 ahead of release", None),
+                                # a real headline of Dec 3: the figure in brackets is February's, the highest since then
+                                ("US ISM: OVERALL SERVICES SECTOR REMAINS STRONG, WITH THE HIGHEST PMI READING SINCE FEBRUARY (56.1) A", None),
+                                ("ISM manufacturing PMI comes in at 55.4", None),
+                                ("ISM manufacturing and services PMIs at 55.4 and 55.8", None),
+                                ("S&P Global US Services PMI at 54.9", None),
+                                ("ISM services PMI at 155.8", None)):
+            self.assertEqual(events.read_level(title, self.SPEC), expected, title)
+        # and the manufacturing watch never takes a services headline
+        for title in ("ISM services PMI comes in at 55.8", "ISM Non-Manufacturing PMI rises to 55.8", "Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report"):
+            self.assertIsNone(events.read_level(title, self.MANUFACTURING), title)
+            self.assertIsNone(events.read_release(title, "PR Newswire", self.MANUFACTURING), title)
+
+    def test_the_issuers_release_is_read_with_or_without_a_decimal(self):
+        self.assertEqual(events.read_release("Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report", "PR Newswire", self.SPEC), 55.8)
+        # ISM writes a whole number as "54%" (June 2026's report, PR Newswire, Jul 6)
+        self.assertEqual(events.read_release("Services PMI® at 54%; June 2026 ISM® Services PMI® Report", "PR Newswire", self.SPEC), 54.0)
+        self.assertIsNone(events.read_release("Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report", "Forex Factory", self.SPEC))
+        self.assertIsNone(events.read_release("Manufacturing PMI® at 55.4%; November 2026 ISM® Manufacturing PMI® Report", "PR Newswire", self.SPEC))
+
+    def test_the_issuers_own_release_stands_alone_and_two_outlets_are_needed_otherwise(self):
+        config = self.CONFIG
+        now = datetime(2026, 12, 3, 15, 20, tzinfo=timezone.utc)
+        moment = datetime(2026, 12, 3, 15, 0, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            db = events.connect(Path(tmp) / "t.sqlite")
+            one = [("US ISM Services PMI rose to 55.8 in November", "https://a.test/1", moment, "FXStreet")]
+            events.ingest(db, config, "Google News ISM services 1", one, now, "markets"); events.evaluate(db, config, now)
+            self.assertEqual(db.execute("SELECT count(*) FROM event_results").fetchone()[0], 0, "one outlet is not enough")
+            two = [("Gold rises after ISM Services PMI improves to 55.8 in November", "https://a.test/2", moment, "Kitco")]
+            events.ingest(db, config, "Google News ISM services 1", two, now, "markets"); events.evaluate(db, config, now)
+            row = json.loads(db.execute("SELECT payload FROM event_results WHERE id='ismsvc-2026-12'").fetchone()["payload"])
+            self.assertEqual((row["titleJa"], row["titleEn"]), ("ISM非製造業景況指数（11月）", "ISM services PMI (November)"))
+            self.assertIn("非製造業景況指数 55.8（50が拡大と縮小の境目）", row["resultJa"])
+            self.assertTrue(row["resultEn"].startswith("Services PMI 55.8 (50 separates expansion from contraction)"))
+            db.execute("DELETE FROM event_results"); db.execute("DELETE FROM event_observations"); db.commit()
+            release = [("Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report", "https://prn.test/1", moment, "PR Newswire")]
+            events.ingest(db, config, "Google News ISM services 1", release, now, "markets"); events.evaluate(db, config, now)
+            self.assertEqual([r["id"] for r in db.execute("SELECT id FROM event_results")], ["ismsvc-2026-12"], "ISM's own release is enough")
+            db.close()
+
+    def test_two_different_levels_are_held_as_a_conflict(self):
+        now = datetime(2026, 12, 4, 3, 0, tzinfo=timezone.utc); moment = datetime(2026, 12, 3, 15, 0, tzinfo=timezone.utc)
+        rows = [(f"ISM services PMI at {level}", f"https://a.test/{i}", moment, outlet) for i, (level, outlet) in enumerate((("55.8", "A"), ("55.8", "B"), ("56.1", "C"), ("56.1", "D")))]
+        with tempfile.TemporaryDirectory() as tmp:
+            db = events.connect(Path(tmp) / "t.sqlite")
+            events.ingest(db, self.CONFIG, "Google News ISM services 1", rows, now, "markets"); events.evaluate(db, self.CONFIG, now)
+            self.assertEqual(db.execute("SELECT state FROM event_results WHERE id='ismsvc-2026-12'").fetchone()["state"], "conflict")
+            db.close()
+
+    def test_the_real_november_report_of_dec_3_reads_55_8_and_leaves_manufacturing_alone(self):
+        # The Google News feed "ISM services PMI when:7d" as read on 2026-12-06: ISM's own release (PR Newswire, Dec 3 15:00 UTC,
+        # "Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report"), outlets' headlines, and November's manufacturing report.
+        rows = events.parse_feed(self.FEED.read_bytes())
+        self.assertIn(("Services PMI® at 55.8%; November 2026 ISM® Services PMI® Report", "PR Newswire"), [(r[0], r[3]) for r in rows])
+        # While both November watches are open (Dec 3, 15:10 UTC), each reads only its own report.
+        now = datetime(2026, 12, 3, 15, 10, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            db = events.connect(Path(tmp) / "t.sqlite")
+            events.ingest(db, self.CONFIG, "Google News ISM services 2", [r for r in rows if r[2] <= now], now, "markets")
+            events.evaluate(db, self.CONFIG, now)
+            stored = {r["id"]: (r["state"], json.loads(r["payload"])) for r in db.execute("SELECT id,state,payload FROM event_results")}
+            state, row = stored["ismsvc-2026-12"]
+            self.assertEqual(state, "published")
+            self.assertTrue(row["resultJa"].startswith("非製造業景況指数 55.8（"), row["resultJa"])
+            self.assertEqual(row["releasedAt"], "2026-12-03T15:00:00+00:00")
+            self.assertIn("ISM（公式発表）", [s["publisher"] for s in row["sources"]])
+            self.assertEqual(stored["ism-2026-12"][0], "published")
+            self.assertTrue(stored["ism-2026-12"][1]["resultJa"].startswith("製造業景況指数 55.4（"))
+            db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

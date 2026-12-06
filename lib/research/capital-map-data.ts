@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CapitalPortfolio, CapitalSnapshot } from "./capital-map";
+import { listedOutsideUs, type CapitalPortfolio, type CapitalSnapshot } from "./capital-map.ts";
 import { capitalHoldingName } from "./capital-holding-names.ts";
 
 /** 資本マップ: every reported portfolio (public, the same for everyone). Speed, Nov 26: the page had embedded all of them, every holding of
@@ -17,7 +17,9 @@ export async function loadCapitalPortfolios(): Promise<CapitalPortfolio[]> {
   ]);
   const previous = history as Record<string, CapitalSnapshot>;
   // The names as people write them ("OCCIDENTAL PETE CORP" → "Occidental Petroleum"); the filed data stays as it is (capital-holding-names.ts).
-  const named = (snapshot: CapitalSnapshot | undefined) => snapshot && { ...snapshot, holdings: snapshot.holdings.map(row => ({ ...row, name: capitalHoldingName(row.name, row.ticker) })) };
+  // A holding listed outside the U.S. keeps its own issuer name: its local ticker is another company's U.S. symbol in 20 ACWI rows (Dec 6:
+  // London "TSCO" showed "Tractor Supply" for Tesco, Paris "DG" "Dollar General" for Vinci, Toronto "T" "AT&T" for Telus).
+  const named = (snapshot: CapitalSnapshot | undefined) => snapshot && { ...snapshot, holdings: snapshot.holdings.map(row => ({ ...row, name: capitalHoldingName(row.name, listedOutsideUs(row.securityId) ? null : row.ticker) })) };
   return ([...disclosures, ...corporate, ...additionalCorporate, acwi, ...additional] as CapitalPortfolio[]).map(portfolio => ({ ...portfolio, current: named(portfolio.current)!, previous: named(previous[portfolio.id] ?? portfolio.previous) }));
 }
 

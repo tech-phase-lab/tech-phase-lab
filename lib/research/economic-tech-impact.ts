@@ -33,7 +33,7 @@ export const MAX_JA = 45;
  * Weaker than expected is a tailwind: lower prices, retail, GDP and ISM, fewer jobs, but MORE jobless claims. */
 type Rule = "prices" | "claims" | "jobs" | "retail" | "gdp" | "ism" | "fomc";
 const MORE_IS_WEAK: Rule[] = ["claims"];
-export const RULE_OF: Record<string, Rule> = { pce: "prices", cpi: "prices", ppi: "prices", claims: "claims", jobs: "jobs", adp: "jobs", retail: "retail", gdp: "gdp", ism: "ism", fomc: "fomc" };
+export const RULE_OF: Record<string, Rule> = { pce: "prices", cpi: "prices", ppi: "prices", claims: "claims", jobs: "jobs", adp: "jobs", retail: "retail", gdp: "gdp", ism: "ism", ismsvc: "ism", fomc: "fomc" };
 
 /** Which second half: after a streak up or down, after an n-period high or low, or plain. A variant is written only where it fits the
  * cell (a 6-week high of claims is not 「底堅さが際立つ」); any other fact keeps the plain phrase. */

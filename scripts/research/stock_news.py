@@ -258,21 +258,32 @@ STREAMS = {
     "market": {"path": "/api/v1/category", "params": {"section": "general"}, "seconds": 360},
 }
 MONTHLY_TARGET = 44000
-# Big tech outside the provider's Technology sector (owner, Nov 15). ANT (Anthropic) is not added by default: it has no listing yet
-# and the provider's handling of an unknown ticker is unverified; STOCK_NEWS_EXTRA_TICKERS=ANT adds it once a probe shows it works.
-BIG_TECH = ("GOOGL", "GOOG", "META", "AMZN", "NFLX", "TSLA")
+# The large-cap tech companies the "tickers" stream names beside the 22 watched ones (owner, Dec 6: ハイテク速報 covers the 22 watched
+# stocks; 注目トピック covers market news and every other large-cap tech stock). US-listed technology, semiconductors, internet,
+# software, AI infrastructure and communication-services platforms with a market capitalisation of roughly $50 billion or more, in
+# priority order: the request carries at most MAX_TICKERS symbols, the watched roster and EARNINGS_WATCH_EXTRA first, so this list
+# fills exactly the slots left (a test keeps the request at MAX_TICKERS with none of these cut). The watched names (MSFT, GOOGL, ARM,
+# TSM, ASML, ANET, PLTR, ...) are on the roster and not repeated here; GOOG is left out as the same company as the watched GOOGL.
+# ANT (Anthropic) is not added by default: it has no listing yet and the provider's handling of an unknown ticker is unverified;
+# STOCK_NEWS_EXTRA_TICKERS=ANT adds it (ahead of this list) once a probe shows it works. Documented in docs/NEWS-API-INTAKE.md.
+LARGE_CAP_TECH = (
+    "AAPL", "AMZN", "META", "TSLA", "ORCL", "NFLX", "DELL",
+    "CRM", "ADBE", "NOW", "INTU", "IBM", "CSCO",
+    "QCOM", "TXN", "INTC", "AMAT", "LRCX", "KLAC", "ADI",
+    "UBER", "SHOP", "PANW", "CRWD", "SNPS", "CDNS", "BABA", "SPOT",
+)
 # The first 22 of the earnings watch list (earnings_backtest.WATCH) that are not on the watched roster; a test keeps them in step.
 EARNINGS_WATCH_EXTRA = ("DELL", "AMZN", "ORCL")
 MAX_TICKERS = 50   # symbols in one Company Ticker News request (see docs/NEWS-API-INTAKE.md)
 
 
 def stream_tickers():
-    """The symbols the "tickers" stream names: the watched roster, the rest of the first 22 of the earnings watch list, BIG_TECH and
-    STOCK_NEWS_EXTRA_TICKERS (comma list), in that order without repeats, at most MAX_TICKERS."""
+    """The symbols the "tickers" stream names: the watched roster, the rest of the first 22 of the earnings watch list,
+    STOCK_NEWS_EXTRA_TICKERS (comma list) and LARGE_CAP_TECH, in that order without repeats, at most MAX_TICKERS."""
     import company_wire
     extra = [t.strip().upper() for t in os.environ.get("STOCK_NEWS_EXTRA_TICKERS", "").split(",")]
     chosen = []
-    for ticker in [*company_wire.roster(), *EARNINGS_WATCH_EXTRA, *BIG_TECH, *extra]:
+    for ticker in [*company_wire.roster(), *EARNINGS_WATCH_EXTRA, *extra, *LARGE_CAP_TECH]:
         if re.fullmatch(r"[A-Z][A-Z0-9.-]{0,9}", ticker) and ticker not in chosen:
             chosen.append(ticker)
     return chosen[:MAX_TICKERS]

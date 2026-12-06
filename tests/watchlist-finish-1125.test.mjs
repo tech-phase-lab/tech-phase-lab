@@ -11,7 +11,7 @@ test("company names are shortened, never cut with 「…」; a name that still d
   assert.equal(shortCompanyName("Alphabet / Google"), "Alphabet");
   assert.equal(shortCompanyName("Micron Technology Inc"), "Micron Technology");
   assert.equal(shortCompanyName("NVIDIA"), "NVIDIA");
-  assert.match(read("app/research/watchlist/watchlist.tsx"), /<strong>\{shortCompanyName\(item\?\.name \?\? names\[ticker\] \?\? ticker\)\}<\/strong>/);
+  assert.match(read("app/research/watchlist/watchlist.tsx"), /<strong>\{shortCompanyName\(item\?\.name \?\? names\[ticker\] \?\? ticker, ticker\)\}<\/strong>/);
   const css = read("app/research/watchlist/watchlist.module.css");
   assert.match(css, /\.company strong \{ font-size:13px;font-weight:700;line-height:1\.15;overflow-wrap:break-word; \}/);
   for (const [path, rule] of [["app/research/watchlist/watchlist.module.css", /\.company strong \{[^}]*\}/], ["app/research/watchlist/watchlist.module.css", /\.choices small \{[^}]*\}/],

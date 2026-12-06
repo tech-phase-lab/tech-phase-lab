@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
-import { inWeekendClosure, seriesTimezone, weekendReopen, withoutWeekendBars } from "../lib/research/market-weekend.ts";
+import { inWeekendClosure, seriesTimezone, sessionBars, sessionDate, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "../lib/research/market-weekend.ts";
 import { axisFormatter, drawnSeries, shapePeriod } from "../lib/research/market-board-periods.ts";
 
 const require = createRequire(import.meta.url);
@@ -20,12 +20,14 @@ test("currency pairs, metals and crypto are asked in New York time on intraday i
     for (const interval of ["5min", "15min", "30min"]) assert.deepEqual(seriesTimezone(id, interval), { timezone: "America/New_York" }, `${id} ${interval}`);
     for (const interval of ["1day", "1week"]) assert.deepEqual(seriesTimezone(id, interval), {}, `${id} ${interval}`);
   }
-  for (const id of ["SPY", "NVDA", "HG1"]) assert.deepEqual(seriesTimezone(id, "15min"), {}, id);
+  for (const id of ["SPY", "NVDA"]) assert.deepEqual(seriesTimezone(id, "15min"), {}, id);
+  // COMEX copper ("HG1") comes in Sydney time too (its 15-minute bar of Fri Dec 4 19:15 New York came as "2026-12-05 11:15:00").
+  assert.deepEqual(seriesTimezone("HG1", "15min"), { timezone: "America/New_York" });
   const source = read("lib/research/market-data.ts");
   // The bar loader asks with it, keeps those copies under a key of their own (a copy in the provider's Sydney / UTC stamps is never read again)
   // and drops the closed weekend hours before the copy is shared.
   assert.match(source, /const zone = seriesTimezone\(ticker, interval\);/);
-  assert.match(source, /`\$\{ticker\}\|\$\{interval\}\|\$\{size\}\$\{zone\.timezone \? "\|ny" : ""\}`/);
+  assert.match(source, /`\$\{ticker\}\|\$\{interval\}\|\$\{size\}\$\{zone\.timezone \? "\|ny" : ""\}\$\{bySession \? "\|session" : ""\}`/);
   assert.match(source, /const base = \{ interval, outputsize: String\(size\), order: "desc", \.\.\.zone \};/);
   assert.match(source, /return withoutWeekendBars\(ticker, parseBars\(/);
 });
@@ -150,4 +152,135 @@ test("the watchlist never draws this device's stored price as the row's price; t
   assert.equal(answered.props.value, 727.08);
   assert.equal(answered.props.children, "727.08");
   assert.match(read("app/research/watchlist/watchlist.tsx"), /: quotes\[ticker\];\n/);
+});
+
+// Owner, Dec 6: 「土日は金曜の値動きを出してください。株価カードと同じく、最後に取引があった日の終値と、その前の取引日の終値を比べる形で」
+// and 「ユーロドル、ポンドドル、銀、銅、プラチナとかも全部やってください」.
+test("every FX pair and commodity on the site has its weekend window; crypto none", () => {
+  for (const id of ["USD/JPY", "EUR/JPY", "EUR/USD", "GBP/USD"]) assert.equal(weekendReopen(id), 17 * 60, id);
+  for (const id of ["XAU/USD", "XAG/USD", "XPT/USD", "XCU/USD", "WTI/USD", "HG1"]) assert.equal(weekendReopen(id), 18 * 60, id);
+  for (const id of ["BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD"]) assert.equal(weekendReopen(id), null, id);
+  // Every non-crypto symbol the board, its snapshot and シェアボード read is covered.
+  const source = read("lib/research/market-data.ts");
+  const ids = [...source.slice(source.indexOf("export const MARKET_SYMBOLS"), source.indexOf("export const isMarketChartSymbol")).matchAll(/"?([A-Z0-9/]+)"?: \{ variants/g)].map(m => m[1]);
+  assert.ok(ids.length >= 15, ids.join(","));
+  for (const id of ids) if (id.includes("/") || id === "HG1") assert.equal(weekendReopen(id) === null, /^(BTC|ETH|SOL|XRP)\//.test(id), id);
+  // 銅 reads COMEX copper, never the symbol search (it answered Jiangxi Copper's Shanghai share, 28.96 CNY).
+  assert.match(source, /"XCU\/USD": \{ variants: \[\{ symbol: "HG1", exchange: "COMMODITY" \}, \{ symbol: "HG1", mic_code: "COMMODITY" \}\] \},/);
+  // The closed window is ours, never the provider's is_market_open (true on Sunday, Dec 6).
+  const sundayMorning = Date.parse("2026-12-06T05:47:00Z"), sundayFxOpen = Date.parse("2026-12-06T22:30:00Z"), monday = Date.parse("2026-12-07T15:00:00Z");
+  assert.equal(weekendClosedNow("USD/JPY", sundayMorning), true);
+  assert.equal(weekendClosedNow("USD/JPY", sundayFxOpen), false, "FX is open again at 17:30 Sunday New York time");
+  assert.equal(weekendClosedNow("XAU/USD", sundayFxOpen), true, "gold opens at 18:00");
+  assert.equal(weekendClosedNow("XAU/USD", monday), false);
+  assert.equal(weekendClosedNow("BTC/USD", sundayMorning), false);
+  assert.equal(weekendClosedNow("USD/JPY", Date.parse("2026-12-04T21:59:00Z")), false, "Friday 16:59");
+  assert.equal(weekendClosedNow("USD/JPY", Date.parse("2026-12-04T22:00:00Z")), true, "Friday 17:00");
+});
+
+const hour = (at, open, high, low, close) => ({ at, open, high, low, close, volume: null });
+/** Hourly bars, New York time, Wednesday evening to Sunday: Thursday's session ends at `thu`, Friday's at `fri`; the weekend carries noise at `noise`. */
+function hours({ thu, fri, noise, high, low }) {
+  const out = [];
+  for (let h = 17; h < 24; h++) out.push(hour(`2026-12-02 ${clock(h * 60)}`, thu - 1, thu - 0.5, thu - 1.5, thu - 1));
+  for (let h = 0; h < 17; h++) out.push(hour(`2026-12-03 ${clock(h * 60)}`, thu, thu, thu, h === 16 ? thu : thu - 1));
+  for (let h = 17; h < 24; h++) out.push(hour(`2026-12-03 ${clock(h * 60)}`, thu, thu, thu, thu));
+  for (let h = 0; h < 17; h++) out.push(hour(`2026-12-04 ${clock(h * 60)}`, fri, h === 10 ? high : fri, h === 12 ? low : fri, fri));
+  for (const day of ["2026-12-04", "2026-12-05", "2026-12-06"]) for (let h = day === "2026-12-04" ? 17 : 0; h < 24; h++) out.push(hour(`${day} ${clock(h * 60)}`, noise, noise + 0.01, noise - 0.01, noise));
+  return out.filter(bar => bar.at < "2026-12-06 01:00:00");
+}
+const provider = (price, extra = {}) => ({ ticker: "x", name: "x", exchange: "Forex", currency: "USD", price, change: 0.0045, percentChange: 0.0028, previousClose: price, open: price, high: price, low: price, volume: null, week52Low: null, week52High: null, asOf: "2026-12-06T04:50:00.000Z", marketOpen: true, extended: null, session: "2026-12-06", lastTradeAt: null, ...extra });
+
+test("over the weekend the card shows Friday's close and its change from Thursday's close (Twelve Data hourly closes, Dec 3 / Dec 4)", () => {
+  const now = Date.parse("2026-12-06T05:47:00Z");
+  // USD/JPY: Thursday 16:00–17:00 bar closed 160.88835, Friday's 160.71725 (the provider's quote said 160.69861, +0.00%).
+  const yen = weekendQuote(provider(160.69861), "USD/JPY", hours({ thu: 160.88835, fri: 160.71725, noise: 160.695, high: 161.2, low: 160.5 }), now);
+  assert.equal(yen.price, 160.71725);
+  assert.equal(yen.previousClose, 160.88835);
+  assert.ok(Math.abs(yen.change - (160.71725 - 160.88835)) < 1e-9);
+  assert.equal(yen.percentChange.toFixed(3), "-0.106");
+  assert.equal(yen.high, 161.2); assert.equal(yen.low, 160.5);
+  assert.equal(yen.marketOpen, false);
+  assert.equal(yen.asOf, "2026-12-04T22:00:00.000Z");
+  // XAU/USD: 3733.6651 → 3792.38851, +1.57% (the provider's quote said 3790.53, −0.00%).
+  const gold = weekendQuote(provider(3790.53506), "XAU/USD", hours({ thu: 3733.6651, fri: 3792.38851, noise: 3790.47, high: 3793.3, low: 3704.5 }), now);
+  assert.equal(gold.price, 3792.38851);
+  assert.equal(gold.percentChange.toFixed(2), "1.57");
+  // On a weekday, for crypto, or without both closes, nothing changes (the provider's quote is kept).
+  assert.equal(weekendQuote(provider(160.7), "USD/JPY", hours({ thu: 1, fri: 2, noise: 2, high: 3, low: 1 }), Date.parse("2026-12-03T15:00:00Z")), null);
+  assert.equal(weekendQuote(provider(44000), "BTC/USD", hours({ thu: 1, fri: 2, noise: 2, high: 3, low: 1 }), now), null);
+  assert.equal(weekendQuote(provider(160.7), "USD/JPY", hours({ thu: 1, fri: 2, noise: 2, high: 3, low: 1 }).filter(bar => !bar.at.startsWith("2026-12-03")), now), null);
+  // Saturday and Sunday before the reopen read the same Friday.
+  assert.equal(weekendQuote(provider(160.7), "EUR/USD", hours({ thu: 1.0841, fri: 1.08275, noise: 1.083, high: 1.09, low: 1.08 }), Date.parse("2026-12-05T18:00:00Z")).price, 1.08275);
+  const source = read("lib/research/market-data.ts");
+  assert.match(source, /return \{ variant, quote: await weekendBoardQuote\(id, symbol, extra, quote, tier\) \};/);
+  assert.match(source, /interval: "1h", outputsize: "120", order: "desc", timezone: "America\/New_York"/);
+});
+
+test("the daily chart loses the Sunday-dated bar of FX and metals (closed hours only); weekly bars and crypto keep theirs", () => {
+  const daily = ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"].map(at => bar(at, 1, 1, 1, 1));
+  assert.deepEqual(withoutWeekendBars("XAU/USD", daily, "1day").map(b => b.at), ["2026-12-03", "2026-12-04", "2026-12-05"]);
+  assert.deepEqual(withoutWeekendBars("EUR/USD", daily, "1day").length, 3);
+  assert.equal(withoutWeekendBars("XAU/USD", daily, "1week").length, 4);
+  assert.equal(withoutWeekendBars("BTC/USD", daily, "1day").length, 4);
+  assert.equal(withoutWeekendBars("SPY", daily, "1day").length, 4);
+  assert.match(read("lib/research/market-data.ts"), /tier\)\), interval\);/);
+});
+
+// Owner via coordinator, Dec 6: the 1日 panel closed at 3,791 while the header said $3,792 (the provider's Saturday-dated daily bar). Daily and
+// weekly bars of FX and metals follow the New York session: Thursday 17:00 to Friday 17:00 is Friday's bar.
+/** 2-hour bars (New York time, starting on odd hours) from Monday Nov 30 01:00 to Sunday Dec 6 03:00; each session's last bar closes at `close(day)`. */
+function twoHours(close, weekend) {
+  const out = [];
+  for (let t = Date.UTC(2026, 10, 30, 1); t <= Date.UTC(2026, 11, 6, 3); t += 2 * 3600_000) {
+    const at = new Date(t).toISOString().replace("T", " ").slice(0, 19), day = sessionDate(at), hourOf = Number(at.slice(11, 13));
+    const closing = hourOf === 15, value = at >= "2026-12-04 17:00:00" ? weekend : closing ? close(day) : close(day) - 1;
+    out.push(hour(at, value, value + (hourOf === 9 ? 5 : 0.01), value - (hourOf === 11 ? 5 : 0.01), value));
+  }
+  return out;
+}
+test("daily bars of FX and metals are New York sessions: Friday's bar runs Thursday 17:00 to Friday 17:00 and closes at Friday's close", () => {
+  assert.equal(sessionDate("2026-12-03 17:00:00"), "2026-12-04");
+  assert.equal(sessionDate("2026-12-04 15:00:00"), "2026-12-04");
+  assert.equal(sessionDate("2026-12-06 17:00:00"), "2026-12-07");
+  const closes = { "2026-11-30": 3630.8, "2026-12-01": 3606.78, "2026-12-02": 3660.29, "2026-12-03": 3733.6651, "2026-12-04": 3792.38851 };
+  const days = sessionBars("XAU/USD", twoHours(day => closes[day] ?? 3600, 3790.47));
+  // No Saturday or Sunday bar; Friday's closes at Friday's close (Twelve Data, Dec 4 15:00–17:00 bar: 3792.38851), not the weekend's 3790.47.
+  assert.deepEqual(days.map(b => b.at), ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+  const friday = days.at(-1);
+  assert.equal(friday.close, 3792.38851);
+  assert.equal(friday.open, 3792.38851 - 1, "opens with Thursday 17:00's bar (the fixture's bars of a session sit one below its close)");
+  // The header's weekend quote (built from the same session) and the panel's last daily bar agree.
+  const now = Date.parse("2026-12-06T05:47:00Z");
+  const header = weekendQuote(provider(3790.53), "XAU/USD", twoHours(day => closes[day] ?? 3600, 3790.47), now);
+  assert.equal(header.price, friday.close);
+  assert.deepEqual([header.open, header.high, header.low], [friday.open, friday.high, friday.low]);
+  // A metal's Sunday 17:00–19:00 bar (it opens at 18:00) starts Monday's session; FX's Sunday 15:00 bar is closed and dropped.
+  const sunday = [hour("2026-12-06 15:00:00", 1, 1, 1, 1), hour("2026-12-06 17:00:00", 2, 3, 1.5, 2.5), hour("2026-12-06 19:00:00", 2.5, 2.6, 2.4, 2.45)];
+  assert.deepEqual(sessionBars("XAU/USD", sunday).map(b => [b.at, b.open, b.close]), [["2026-12-07", 2, 2.45]]);
+  assert.deepEqual(sessionBars("USD/JPY", sunday).map(b => [b.at, b.open]), [["2026-12-07", 2]]);
+});
+
+test("weekly bars close at Friday's close where the sessions reach; older weeks keep the provider's bar; no monthly series exists", () => {
+  // Twelve Data's weekly bar of Nov 30 closed at 3790.43657 (a Sunday value); Friday's close was 3792.38851.
+  const sessions = [["2026-11-23", 3532.8, 3560], ["2026-11-27", 3560, 3654.4141], ["2026-11-30", 3654.66, 3630.8], ["2026-12-04", 3733.5, 3792.38851]].map(([at, open, close]) => bar(at, open, Math.max(open, close) + 1, Math.min(open, close) - 1, close));
+  const provider = [bar("2026-11-16", 3880, 3901, 3503, 3532.82841), bar("2026-11-23", 3532, 3689, 3426, 3654.55725), bar("2026-11-30", 3654, 3793.3, 3571, 3790.43657)];
+  const weeks = sessionWeeks(sessions, provider);
+  assert.deepEqual(weeks.map(b => [b.at, b.close]), [["2026-11-16", 3532.82841], ["2026-11-23", 3654.4141], ["2026-11-30", 3792.38851]]);
+  assert.equal(weeks[2].open, 3654.66);
+  // A week the sessions only partly reach keeps the provider's bar.
+  assert.strictEqual(sessionWeeks(sessions.slice(1), provider)[1], provider[1]);
+  assert.strictEqual(sessionWeeks([], provider), provider);
+  // Pages of 5,000 2-hour bars: the 1年 chart's 326 sessions take 2. Weekly bars reuse that daily copy (no 2-hour read of their own).
+  assert.equal(twoHourPages(326), 2);
+  assert.equal(twoHourPages(66), 1);
+  const source = read("lib/research/market-data.ts");
+  assert.match(source, /const bySession = \(interval === "1day" \|\| interval === "1week"\) && weekendReopen\(ticker\) !== null;/);
+  assert.match(source, /\$\{bySession \? "\|session" : ""\}/);
+  assert.match(source, /const sessions = await bars\(ticker, "1day", daily, /);
+  assert.match(source, /interval: "2h", outputsize: "5000", order: "desc", timezone: "America\/New_York"/);
+  // A refused or failed later page fails the read (the last good copy stays); only "no data" (400 / 404) ends the history early.
+  assert.match(source, /if \(page === 0 \|\| isBudgetError\(error\) \|\| !\/ \(400\|404\) \/\.test\(/);
+  // The board has no monthly series (1ヶ月 / 6ヶ月 / 1年 are daily bars, 1週間 / 5年 weekly).
+  assert.doesNotMatch(read("lib/research/market-board-periods.ts"), /1month/);
 });

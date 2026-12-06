@@ -159,11 +159,12 @@ class PublisherTests(unittest.TestCase):
                 'source_name': publisher, 'date': 'Sun, 15 Nov 2026 01:00:00 +0000', 'tickers': ['NVDA']}
 
     def test_the_lists_classify_the_named_publishers(self):
-        for name in ('Reuters', 'Bloomberg Markets and Finance (video)', 'CNBC Television', 'Wall Street Journal (articles)',
+        for name in ('Reuters', 'Bloomberg', 'CNBC', 'Wall Street Journal (articles)',
                      'Financial Times', 'Associated Press', 'Business Wire', 'PR Newswire'):
             self.assertTrue(company_wire.stock_news_publisher_kept(name), name)
+        # Owner, Dec 6: the TV and talk channels are dropped before translation.
         for name in ('Seeking Alpha', 'The Motley Fool', 'Zacks Investment Research', 'Investor Place', 'InvestorPlace', 'Benzinga',
-                     'A Brand New Blog'):
+                     'A Brand New Blog', 'Bloomberg Markets and Finance (video)', 'CNBC Television'):
             self.assertFalse(company_wire.stock_news_publisher_kept(name), name)
         self.assertFalse(company_wire.KEEP_KEYS & company_wire.DROP_KEYS)
         with patch.dict(os.environ, {'STOCK_NEWS_PUBLISHER_FILTER': 'false'}):

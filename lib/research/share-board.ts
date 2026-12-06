@@ -217,7 +217,7 @@ export function heatColor(percent: number | null | undefined): string {
 const rgb = (c: number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 export const HEAT_LEGEND = `linear-gradient(90deg,${heatColor(-HEAT_FULL)},${heatColor(-0.0001)} 49%,${heatColor(0.0001)} 51%,${heatColor(HEAT_FULL)})`;
 
-/** Logos (owner pack §4, sample 03): the company's logo from public/logos in a white disc; TSM and LITE have none and show their first two
+/** Logos (owner pack §4, sample 03): the company's logo from public/logos in a white disc; a ticker with none (LITE) shows its first two
  * letters in the disc. */
 export const heatLogo = (ticker: string): { src: string } | { letters: string } => STOCK_LOGOS.has(ticker) ? { src: `/logos/${encodeURIComponent(ticker)}.png` } : { letters: ticker.slice(0, 2) };
 

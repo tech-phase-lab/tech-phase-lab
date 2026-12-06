@@ -54,8 +54,34 @@ class ReleaseWatchTests(unittest.TestCase):
         loaded = {e['id'] for e in watch.load_schedule()}
         self.assertEqual([e['id'] for e in economic if e['id'] not in loaded], [])
         indicators = {e['indicator'] for e in economic}
-        self.assertLessEqual({'jobs', 'cpi', 'ppi', 'pce', 'adp', 'ism', 'fomc', 'gdp', 'retail', 'claims'}, indicators)
+        self.assertLessEqual({'jobs', 'cpi', 'ppi', 'pce', 'adp', 'ism', 'ismsvc', 'fomc', 'gdp', 'retail', 'claims'}, indicators)
         self.assertIn('adp-2026-12-02', loaded)
+
+    def test_ism_services_alerts_after_fifteen_minutes_like_manufacturing(self):
+        # Dec 6 (owner): ISM非製造業景況指数 is watched like ISM製造業景況指数. The dates are ISM's own (the November reports, Dec 1 and Dec 3).
+        loaded = {e['id']: e for e in watch.load_schedule()}
+        services, manufacturing = loaded['ismsvc-release-2027-01-07'], loaded['ism-release-2027-01-05']
+        self.assertEqual((services['at'], services['titleJa']), (datetime(2027, 1, 7, 15, 0, tzinfo=timezone.utc), 'ISM非製造業景況指数'))
+        self.assertEqual(manufacturing['at'], datetime(2027, 1, 5, 15, 0, tzinfo=timezone.utc))
+        self.assertNotIn('ism-release-2027-01-04', loaded)
+        self.assertEqual(sorted(i for i in loaded if i.startswith('ismsvc-')),
+                         ['ismsvc-release-2026-12-03', 'ismsvc-release-2027-01-07', 'ismsvc-release-2027-02-03', 'ismsvc-release-2027-03-03'])
+        at = services['at']
+        # the manufacturing result of the same month is not the services result
+        payload = {'eventResults': [{'id': 'ism-2027-01', 'releasedAt': '2027-01-05T15:00:30+00:00'},
+                                    {'id': 'ismsvc-2026-12', 'releasedAt': '2026-12-03T15:00:00+00:00'}]}
+        self.assertEqual(watch.check(self.db, payload, at + timedelta(minutes=14, seconds=59), self.transport, [services]), [])
+        alerts = watch.check(self.db, payload, at + timedelta(minutes=15), self.transport, [services])
+        self.assertEqual([(a['kind'], a['delivered']) for a in alerts], [('missing', 1)])
+        self.assertEqual(self.sent[0][1]['title'], '⚠ 未掲載：ISM非製造業景況指数')
+        self.assertIn('予定時刻から15分', self.sent[0][1]['body'])
+        self.db.execute('DELETE FROM release_watch_alerts')
+        stored = {'eventResults': [{'id': 'ismsvc-2027-01', 'releasedAt': '2027-01-07T15:03:00+00:00'}]}
+        alerts = watch.check(self.db, stored, at + timedelta(minutes=4), self.transport, [services])
+        self.assertEqual([(a['kind'], a['delaySeconds']) for a in alerts], [('published', 180)])
+        self.assertEqual(watch.burst_routes(at, [services]), set())
+        # and the services result never counts for manufacturing
+        self.assertEqual(watch.matches(manufacturing, {'eventResults': [{'id': 'ismsvc-2027-01', 'releasedAt': '2027-01-07T15:03:00+00:00'}]}), [])
 
     def test_a_watched_indicator_without_a_stored_result_alerts_the_owner_after_its_grace(self):
         at = datetime(2026, 12, 2, 13, 15, tzinfo=timezone.utc)

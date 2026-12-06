@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { buildPublicNews } from "./public-news-response";
-import { parseCompanyWire, type CompanyWireItem } from "./company-wire";
+import { COMPANY_WIRE_MAX_BYTES, parseCompanyWire, type CompanyWireItem } from "./company-wire";
 import { freeTechSelection, projectFreeNews, projectFreeWire } from "./tech-news-access";
 import { readMonitor } from "./tech-news-server";
 import type { GeneralNewsFeed } from "./general-news";
@@ -21,7 +21,7 @@ async function signedOutVisitor(): Promise<boolean> {
 
 export async function loadFirstNews(): Promise<FirstNews | null> {
   if (!await signedOutVisitor()) return null;
-  const [raw, rawWire] = await Promise.all([readMonitor("news", 500_000, 5_000), readMonitor("company-wire", 400_000, 2_500).catch(() => null)]);
+  const [raw, rawWire] = await Promise.all([readMonitor("news", 500_000, 5_000), readMonitor("company-wire", COMPANY_WIRE_MAX_BYTES, 2_500).catch(() => null)]);
   const checkedAt = Date.now();
   const feed = buildPublicNews(raw);
   const wire = rawWire ? parseCompanyWire(rawWire).items : null;

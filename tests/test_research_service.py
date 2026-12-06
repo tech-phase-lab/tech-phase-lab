@@ -288,7 +288,8 @@ class ResearchServiceTests(unittest.TestCase):
             # Nov 28: the calendar's previous-release backfill (returns at once when EARNINGS_PRIOR_BACKFILL=false).
             # Dec 2: the snapshot writer (the public snapshot file, off the database lock).
             # Dec 3: the large-holder (Schedule 13G / 13D) filing reader (idle without an SEC User-Agent).
-            self.assertEqual(len(observed), 38 + app.translation_workers)
+            # Dec 6: the Research Note article writer (idle unless RESEARCH_NOTE_ARTICLES_ENABLED=true).
+            self.assertEqual(len(observed), 39 + app.translation_workers)
             self.assertTrue(all(observed))
 
     def test_release_watch_alerts_from_the_public_payload_and_reports_in_health(self):

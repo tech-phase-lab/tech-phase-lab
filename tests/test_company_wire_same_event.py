@@ -163,7 +163,7 @@ class SameEventTests(unittest.TestCase):
     def test_old_verdicts_are_pruned(self):
         self.judge(judging([]))
         with company_wire.connect(self.path) as db:
-            db.execute('UPDATE company_wire_same_event SET judged_at=?', ((datetime.now(timezone.utc) - timedelta(days=4)).timestamp(),))
+            db.execute('UPDATE company_wire_same_event SET judged_at=?', ((datetime.now(timezone.utc) - timedelta(days=company_wire.SAME_EVENT_KEEP_DAYS + 1)).timestamp(),))
             company_wire.prune(db)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_same_event').fetchone()[0], 0)
 
