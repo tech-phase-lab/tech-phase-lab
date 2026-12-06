@@ -56,10 +56,12 @@ test("a member's lists are kept only with the sign-in they belong to; signing ou
   assert.match(hook, /editable: status === "guest" \|\| !!cloud && status !== "conflict"/, "nothing can be edited from the early copy");
 });
 
-test("the watchlist draws rows from the last screen at once and asks the server exactly as before (no extra provider credit)", () => {
+// Owner, Dec 6 (「前回の株価が一瞬表示される」) replaces Nov 25's "rows from the last screen at once": the stored copy is never a row's price
+// (tests/market-weekend-1206.test.mjs renders it); it only lends a live answer without a path the day's earlier path.
+test("the watchlist keeps each answer on this device, never draws the stored price, and asks the server exactly as before (no extra provider credit)", () => {
   const page = read("app/research/watchlist/watchlist.tsx");
   assert.match(page, /useFavoriteLists\(\{ early: true \}\)/);
-  assert.match(page, /const shown = live \? \(!live\.history\?\.length && last\?\.history\?\.length \? \{ \.\.\.live, history: last\.history \} : live\) : last \?\? quotes\[ticker\];/);
+  assert.match(page, /const shown = live \? \(!live\.history\?\.length && last\?\.history\?\.length \? \{ \.\.\.live, history: last\.history \} : live\) : quotes\[ticker\];/);
   assert.match(page, /useEffect\(\(\) => \{ if \(fetchedQuotes\) saveWatchlistQuotes\(fetchedQuotes\); \}, \[fetchedQuotes\]\);/);
   // The switch from the stored copy to the first answer does not glow; later answers do, as before.
   assert.match(page, /scope=\{`\$\{list\.id\}:\$\{ticker\}:\$\{sessionView\}:\$\{liveQuotes\[ticker\] \? "live" : "last"\}`\}/);
