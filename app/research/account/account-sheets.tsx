@@ -100,10 +100,15 @@ async function forgetThisDevice() {
   try { sessionStorage.clear(); } catch { /* optional */ }
 }
 
+const warnMark = <svg width="16" height="15" viewBox="0 0 16 15" aria-hidden="true"><path d="M8 .8 15.4 14.2H.6z" fill="#e0656f" stroke="#e0656f" strokeWidth="1.2" strokeLinejoin="round" /><path d="M8 5v4.6" stroke="#0c1118" strokeWidth="1.8" strokeLinecap="round" /><circle cx="8" cy="11.9" r="1" fill="#0c1118" /></svg>;
+const folderDot = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b8b2b5" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M3 6.5h6l2 2.5h10v10H3z" /><path d="M3 11h18" /></svg>;
 const crownDot = <svg width="13" height="13" viewBox="0 0 24 24" fill="#e0b95c" stroke="#8a6a22" strokeWidth="1" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8l4.5 4 4-7 4 7 4.5-4-1.8 10H5.3z" /></svg>;
 const anchorDot = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fc3dc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2" /><path d="M12 7.2V21M7 11h10M5 15c0 3 3 6 7 6s7-3 7-6" /></svg>;
+/** One row of what deletion does: a round icon, a bold name and a one-line note under it. */
+const delRow = (icon: ReactNode, ring: string, name: string, note: string, mark: Record<string, string>) => <div className={styles.delLine} {...mark}>
+  <span className={`${styles.delDot} ${ring}`}>{icon}</span><span className={styles.delText}><b>{name}</b><small>{note}</small></span></div>;
 
-/** 見本2 (owner pack, Dec 2): one line in the red box; a PRO line and a RESOLUTE line only for members they apply to; a tick, then the button. */
+/** 見本 (owner pack account-delete-sheet-1206): a red "cannot be undone" line, then saved data always, PRO and RESOLUTE only for members they apply to, the tick, then the button. */
 export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDeleted }: { ja: boolean; resoluteBought?: boolean; onClose: () => void; onDeleted: () => Promise<void> }) {
   const t = (a: string, b: string) => ja ? a : b;
   const [info, setInfo] = useState<{ state: "loading" } | { state: "error" } | { state: "ok"; value: DeletionInfo }>({ state: "loading" });
@@ -143,14 +148,12 @@ export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDele
     {info.state === "error" && <p className={styles.err} role="alert">{t("いまは確認できませんでした。時間をおいてもう一度お試しください。", "Could not check right now. Please try again later.")}</p>}
     {value && !value.canDelete && <p className={styles.warn} role="status">{deletionReason(ja, value.reason)}</p>}
     {value?.canDelete && <>
-      <p className={styles.delWarn}><i aria-hidden="true">!</i><span>{t("削除すると元に戻せません。保存したデータもすべて消えます。", "This cannot be undone. All your saved data is deleted too.")}</span></p>
-      {proLine && <p className={styles.delLine} data-delete-pro=""><span className={`${styles.delDot} ${styles.delDotPro}`}>{crownDot}</span>
-        <span>{until ? t(`PROの自動更新も止まります。${until}までの残り期間は使えなくなり、返金はありません。`, `PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, through ${until}, with no refund.`)
-          : t("PROの自動更新も止まります。残り期間は使えなくなり、返金はありません。", "PRO auto-renewal will also stop. You'll lose access for the rest of your paid period, with no refund.")}</span></p>}
-      {resoluteLine && <p className={styles.delLine} data-delete-resolute=""><span className={`${styles.delDot} ${styles.delDotRes}`}>{anchorDot}</span>
-        <span>{t("購入したRESOLUTEも使えなくなります。", "You'll also lose access to your RESOLUTE purchase.")}</span></p>}
+      <p className={styles.delWarn}>{warnMark}<span>{t("削除すると元に戻せません", "This can’t be undone")}</span></p>
+      {delRow(folderDot, styles.delDotData, t("保存したデータ", "Saved data"), t("すべて消えます", "All of it will be deleted"), { "data-delete-data": "" })}
+      {proLine && delRow(crownDot, styles.delDotPro, "PRO", t("自動更新は止まり、残り期間は返金なし", "Auto-renewal stops; no refund for the rest"), { "data-delete-pro": "" })}
+      {resoluteLine && delRow(anchorDot, styles.delDotRes, "RESOLUTE", t("購入した分も使えなくなります", "Your purchase will no longer be available"), { "data-delete-resolute": "" })}
       <label className={styles.delCheck}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => { setConfirmed(event.target.checked); if (event.target.checked) setNeedTick(false); }} />
-        <span>{t("確認して削除します", "I understand. Delete my account")}</span></label>
+        <span>{t("上記の内容を確認しました", "I have read the above")}</span></label>
       {needTick && !confirmed && <p className={styles.err} role="alert" data-need-tick="">{t("確認のチェックを入れてください", "Please check the box to confirm")}</p>}
       {error && <p className={styles.err} role="alert">{deletionReason(ja, error)}</p>}
       <button type="button" className={`${styles.btn} ${styles.delGo}`} disabled={busy} onClick={() => void run()}>{busy ? t("削除しています…", "Deleting…") : t("アカウントを削除する", "Delete my account")}</button>
