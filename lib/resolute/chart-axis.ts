@@ -12,7 +12,8 @@ export function fromFirstPct(closes: readonly number[]): number[] {
 
 /** The line and 「前日比」 tell the same story (owner, Dec 6: 「グラフなんか変じゃね？」): the line's last two points must be the
  * move's own two closes (date and previous date) and their change the move's, within the line's 0.01 rounding. Both come from the
- * same basket levels (thermometer-provider.ts basketTrail, thermometer-basket.ts dailyMove), so a mismatch means the stored data is broken: the line is then not drawn. */
+ * same basket levels (thermometer-provider.ts basketTrail, thermometer-basket.ts dailyMove), so a mismatch means the stored data is broken: the card
+ * still draws the line and reports the mismatch (market-chart-card.tsx reportMismatch). */
 export function lineAgreesWithMove(line: readonly { date: string; close: number }[], move: { date: string; previousDate: string; changePercent: number } | null | undefined): boolean {
   if (!move) return true;
   const last = line.at(-1), prev = line.at(-2);

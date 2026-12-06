@@ -21,6 +21,15 @@ export function chartPoints(line:readonly {close:number}[]){
  return {points:values.map((v,i)=>({x:Math.round(i/(values.length-1)*W*10)/10,y:yOf(v,top,bottom)})),ticks:ticks.map(v=>({v,y:yOf(v,top,bottom)}))};
 }
 
+/** A line whose last day disagrees with 「前日比」 is still drawn (both are the stored closes; hiding would make the chart vanish
+ * for everyone with no sign of why) but is reported once per index and day in each server process and browser tab; the server
+ * render logs it too, so it reaches the service logs. */
+const reported=new Set<string>();
+function reportMismatch(index:Index,line:readonly {date:string;close:number}[],move:{date:string;previousDate:string;changePercent:number}|null){
+ const key=`${index}:${line.at(-1)?.date}`;if(reported.has(key))return;reported.add(key);
+ console.error(JSON.stringify({event:'RESOLUTE_CHART_MOVE_MISMATCH',index,line:line.slice(-2),move}));
+}
+
 /** Home chart card (owner, Nov 25: 01 ホーム; pack resolute-home-1206 §1): TP大型株100 / TP半導体40 tabs, one line with the gauge
  * stage, 「前日比」 and the day's move (up green, down red) and the close date, then the last three months as a line that draws left to
  * right once, the last close glowing, with % from the first day on the right and the months underneath. Every number is the stored
@@ -30,7 +39,8 @@ export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'
  const reading=sample?null:gaugeReading(snapshot,index);
  const label=sample?temperatureLabels[locale][4]:reading?temperatureLabels[locale][reading.band]:gaugeStatus(snapshot,index,en);
  const dayMove=reading?snapshot?.moves?.[index]??null:null,move=dayMove?.changePercent??null;
- const trail=reading?snapshot?.trail?.[index]??null:null,line=trail&&lineAgreesWithMove(trail,dayMove)?trail:null,{points,ticks}=line?chartPoints(line):{points:[],ticks:[]};
+ const line=reading?snapshot?.trail?.[index]??null:null,{points,ticks}=line?chartPoints(line):{points:[],ticks:[]};
+ if(line&&!lineAgreesWithMove(line,dayMove))reportMismatch(index,line,dayMove);
  const months=line&&points.length?monthMarks(line.map(b=>b.date),locale):[];
  const d=points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' '),last=points.at(-1);
  const close=reading?new Intl.DateTimeFormat(en?'en-US':'ja-JP',{month:en?'short':'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(reading.asOf+'T12:00:00Z')):null;

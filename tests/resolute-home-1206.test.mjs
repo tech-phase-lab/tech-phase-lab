@@ -28,7 +28,7 @@ test('chart axis: % from the first close; the step is the smallest of 2/4/5/10 t
  assert.deepEqual([4,0,-4,-8].map(tickLabel),['+4%','0%','−4%','−8%']);
  // TP大型株100 and TP半導体40 get their own lines: the card computes them from each index's own series.
  const chart=read('app/resolute/home/market-chart-card.tsx');
- assert.match(chart,/const trail=reading\?snapshot\?\.trail\?\.\[index\]\?\?null:null,line=trail&&lineAgreesWithMove\(trail,dayMove\)\?trail:null,\{points,ticks\}=line\?chartPoints\(line\)/);
+ assert.match(chart,/const line=reading\?snapshot\?\.trail\?\.\[index\]\?\?null:null,\{points,ticks\}=line\?chartPoints\(line\)/);
  assert.match(chart,/key=\{`g-\$\{index\}-\$\{t\.v\}`\}/);
 });
 
@@ -195,7 +195,7 @@ test('operator access is untouched: the owner accounts still open the home with 
 
 // Owner, Dec 6 (「グラフなんか変じゃね？」): the screenshot's TP半導体40 line fell from +7.8% to +1.5% on its last day while 前日比 read
 // +0.8%. That review snapshot had been made by hand (12/3 107.75 → 12/4 101.5 = −5.8%); the real snapshot takes both from the same levels.
-test('chart: the last point is the last close and agrees with 前日比; a line that disagrees is not drawn',async()=>{
+test('chart: the last point is the last close and agrees with 前日比; a line that disagrees is still drawn and reported',async()=>{
  const {basketTrail}=await import('../lib/resolute/thermometer-provider.ts');
  const {dailyMove}=await import('../lib/resolute/thermometer-basket.ts');
  const dates=[];for(let d=new Date('2026-08-20T12:00:00Z');dates.length<70;d.setUTCDate(d.getUTCDate()+1))if(d.getUTCDay()%6&&d.toISOString().slice(0,10)!=='2026-11-26')dates.push(d.toISOString().slice(0,10));
@@ -214,6 +214,9 @@ test('chart: the last point is the last close and agrees with 前日比; a line 
  assert.equal(lineAgreesWithMove(shot,{date:'2026-12-04',previousDate:'2026-12-03',changePercent:-5.8}),true);
  assert.equal(lineAgreesWithMove(shot,{date:'2026-12-04',previousDate:'2026-12-02',changePercent:-5.8}),false,'another previous day');
  assert.equal(lineAgreesWithMove(shot.slice(0,2),{date:'2026-12-04',previousDate:'2026-12-03',changePercent:0.8}),false,'another last day');
+ const card=read('app/resolute/home/market-chart-card.tsx');
+ assert.ok(card.includes("if(line&&!lineAgreesWithMove(line,dayMove))reportMismatch(index,line,dayMove);"));
+ assert.ok(card.includes("console.error(JSON.stringify({event:'RESOLUTE_CHART_MOVE_MISMATCH',index,line:line.slice(-2),move}));"));
  // The line is straight segments between the closes (no curve that could overshoot them).
  const chart=read('app/resolute/home/market-chart-card.tsx');
  assert.ok(chart.includes("const d=points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ')"));assert.ok(!/bezier|catmull|spline|[CQST]\$\{p/i.test(chart));
