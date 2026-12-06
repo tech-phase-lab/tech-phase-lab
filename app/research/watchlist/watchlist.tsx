@@ -84,8 +84,9 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   // `keep` (owner, Nov 25): adding a stock changes the request, and the rows already shown keep their prices and charts while it is answered.
   const { data: fetchedQuotes } = useQuotes(favorites.slice(0, 100), true, true, true);
   const liveQuotes: Record<string, FavoriteQuote> = fetchedQuotes ?? {};
-  // Owner, Nov 25: rows show their price and chart at once. Until the server's answer for a row arrives, the row shows what this device showed
-  // last (use-watchlist-snapshot.ts); each answer is kept for the next visit. No extra request: the same polls as before.
+  // Each answer is kept on this device (use-watchlist-snapshot.ts). Owner, Dec 6 (「前回の株価が一瞬表示される」): that copy is never drawn as the
+  // row's price. Until the server's answer for a row arrives, the row shows its empty price 「—」 (as for any row without a quote yet); the
+  // copy only lends a live answer the day's earlier path when the answer carries none. No extra request: the same polls as before.
   useEffect(() => { if (fetchedQuotes) saveWatchlistQuotes(fetchedQuotes); }, [fetchedQuotes]);
   const router = useRouter();
   const [sessionView, setSessionView] = useState<WatchlistSession>("auto");
@@ -126,7 +127,7 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   const displayedQuotes: Record<string, FavoriteQuote> = {}, baseQuotes: Record<string, FavoriteQuote> = {};
   for (const ticker of favorites) {
     const live = liveQuotes[ticker], last = lastScreen.quotes[ticker];
-    const shown = live ? (!live.history?.length && last?.history?.length ? { ...live, history: last.history } : live) : last ?? quotes[ticker];
+    const shown = live ? (!live.history?.length && last?.history?.length ? { ...live, history: last.history } : live) : quotes[ticker];
     const quote = quoteForSession(shown, ticker, sessionView);
     if (quote && quoteFreshness(quote, quoteNow) !== "invalid") displayedQuotes[ticker] = quote;
     const own = quoteForSession(shown, ticker, "regular") ?? quoteForSession(shown, ticker, "closed");
