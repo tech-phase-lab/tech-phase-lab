@@ -45,7 +45,8 @@ test("an EN reader gets the English edition; without one, the Japanese and a not
 
 test("the past-issues list uses the English headline for EN readers; the owner's draft says how its English edition stands", () => {
   const screen = read("app/research/weekly/issues.tsx");
-  assert.match(screen, /<em>\{ja \? item\.headline : item\.headlineEn \?\? item\.headline\}<\/em>/);
+  // Owner, Dec 6: the list shows the short list title (English for EN readers), the headline only when the monitor has none.
+  assert.match(screen, /<ListTitle text=\{ja \? item\.listTitle \?\? item\.headline : item\.listTitleEn \?\? item\.headlineEn \?\? item\.headline\}/);
   assert.match(screen, /\{value\.english && <p className=\{styles\.askLine\} data-english=\{value\.english\.state\}>\{englishLine\(value\.english, value !== draft\)\}<\/p>\}/);
   assert.match(screen, /onPreview\(value === draft \? value : \{ \.\.\.value, en: undefined \}\)/, "an edited draft previews without its old English");
   // The owner keeps full access: the route lets the owner read without PRO, as before.

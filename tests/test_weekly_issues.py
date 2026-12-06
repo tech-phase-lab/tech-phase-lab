@@ -305,5 +305,75 @@ class DraftNoticeTests(unittest.TestCase):
             db.close()
 
 
+class ListTitleTests(unittest.TestCase):
+    """Owner, Dec 6: the past-issues list shows a short title of about 20 characters on one line; the issue's headline stays as it is."""
+    PRODUCTION = ((1, "2026-11-28", "QQQが7.0%上昇、半導体ETFは10.0%高でした"), (2, "2026-12-05", "半導体は小幅高、雇用の弱さとAI株の選別が交錯しました"))
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = weekly.connect(Path(self.temp.name) / "weekly.sqlite")
+
+    def tearDown(self):
+        self.db.close(); self.temp.cleanup()
+
+    def published(self, number, day, headline, short="", short_en=""):
+        self.db.execute("INSERT INTO weekly_issues(id,number,status,date,headline,lead,parts,sources,created_at,updated_at,published_at,list_title,list_title_en) "
+                        "VALUES(?,?,'published',?,?,'ひとこと。','[]','[]',?,?,?,?,?)", (f"issue-{number}", number, day, headline, day, day, day, short, short_en))
+        self.db.commit()
+
+    def listed(self):
+        return {item["number"]: item for item in weekly.member_issues(self.db)["issues"]}
+
+    def test_the_owners_titles_of_issues_1_and_2_pass_every_rule_in_both_languages(self):
+        for ja, en in weekly.OWNER_LIST_TITLES.values():
+            self.assertEqual(weekly.list_title(ja), ja)
+            self.assertEqual(weekly.list_title(en, "en"), en)
+            self.assertLessEqual(weekly.list_title_width(ja), weekly.LIST_TITLE_WIDTH)
+            self.assertLessEqual(weekly.list_title_width(en), weekly.LIST_TITLE_WIDTH)
+
+    def test_a_sentence_a_bracket_a_long_or_a_too_wide_title_is_refused_never_shortened(self):
+        for bad in ("雇用の弱さとAI株の選別が交錯しました", "QQQは7.0%上昇でした", "半導体が上がります", "AI株の選別（雇用統計）", "「雇用」の弱さ",
+                    "半導体は小幅高、雇用の弱さとAI株の選別が交錯", "", "   ", None, 12):
+            self.assertEqual(weekly.list_title(bad), "", bad)
+        for bad in ("Chip stocks rose this week.", "Weak jobs (and AI)", "Why did chips rise?", "雇用の弱さ and AI",
+                    "Weak payrolls meet a far more selective market for AI stocks"):
+            self.assertEqual(weekly.list_title(bad, "en"), "", bad)
+        self.assertEqual(weekly.list_title("  雇用の弱さと  AI株  "), "雇用の弱さと AI株", "spaces are tidied, nothing is cut")
+
+    def test_issues_1_and_2_show_the_owners_short_titles_and_their_headlines_are_unchanged(self):
+        for number, day, headline in self.PRODUCTION:
+            self.published(number, day, headline)
+        listed = self.listed()
+        self.assertEqual((listed[2]["listTitle"], listed[2]["listTitleEn"]), ("雇用の弱さとAI株の選別が交錯", "Weak jobs, choosier AI stocks"))
+        self.assertEqual((listed[1]["listTitle"], listed[1]["listTitleEn"]), ("QQQ +7.0%、半導体ETF +10.0%", "QQQ +7.0%, Chip ETF +10.0%"))
+        self.assertEqual([listed[n]["headline"] for n in (1, 2)], [h for _, _, h in self.PRODUCTION], "the headline is not changed")
+        self.assertEqual(weekly.member_issues(self.db, 2)["issue"]["headline"], "半導体は小幅高、雇用の弱さとAI株の選別が交錯しました", "the issue page keeps its headline")
+
+    def test_a_generated_title_is_kept_with_the_draft_through_edits_and_publication(self):
+        saved = weekly.save_draft(self.db, {**issue(), "auto": True, "publishNow": False, "listTitle": "MU決算と雇用統計", "listTitleEn": "MU results and payrolls"})["item"]
+        weekly.save_draft(self.db, {**issue(headline="見出しを直しました"), "id": saved["id"]})
+        weekly.publish(self.db, {"id": saved["id"]})
+        item = self.listed()[1]
+        self.assertEqual((item["listTitle"], item["listTitleEn"], item["headline"]), ("MU決算と雇用統計", "MU results and payrolls", "見出しを直しました"))
+
+    def test_a_title_that_breaks_the_rules_is_not_stored_and_the_list_falls_back(self):
+        saved = weekly.save_draft(self.db, {**issue(headline="MU決算と、ADPからPCEで変わった相場の一週間をふりかえります"), "auto": True, "publishNow": False,
+                                            "listTitle": "MU決算と雇用統計でした", "listTitleEn": "MU beat (again)"})["item"]
+        row = self.db.execute("SELECT list_title,list_title_en FROM weekly_issues WHERE id=?", (saved["id"],)).fetchone()
+        self.assertEqual(tuple(row), ("", ""))
+        weekly.publish(self.db, {"id": saved["id"]})
+        item = self.listed()[1]
+        self.assertEqual((item["listTitle"], item["listTitleEn"]), ("第1号 · 10/01", "Issue 1 · 10/01"), "a headline too wide for one line is never shown wrapped")
+
+    def test_without_a_list_title_a_headline_that_fits_one_line_is_used(self):
+        self.published(3, "2026-12-12", "NVDA決算と米CPI")
+        self.assertEqual(self.listed()[3]["listTitle"], "NVDA決算と米CPI")
+        self.assertEqual(self.listed()[3]["listTitleEn"], "Issue 3 · 12/12", "no English edition yet: the number and date, not Japanese")
+
+    def test_an_issue_that_replaces_issue_2_on_another_date_keeps_its_own_title(self):
+        self.published(2, "2026-12-06", "別の号の見出し", "別の号の短いタイトル")
+        self.assertEqual(self.listed()[2]["listTitle"], "別の号の短いタイトル")
+
+
 if __name__ == "__main__":
     unittest.main()
