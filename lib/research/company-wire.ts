@@ -22,6 +22,13 @@ export const SUMMARY_EN_MAX = 1200, SUMMARY_JA_MAX = 300;
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const EVENT_KEY = /^[0-9a-f]{8,64}$/;
 
+/** Owner, Dec 6: at most this many rows of one company are kept, the newest (the monitor sends each company's rows newest first). A
+ * busier company was dropped whole when it had more than 20 rows; now its newest rows are kept. The same number as the monitor's
+ * largest cap (PUBLIC_MARKET_ROWS, the market stream's MKT, in scripts/research/company_wire.py); a test keeps the two in step. */
+export const WIRE_ROWS_MAX = 60;
+/** The largest company headline feed read from the monitor, in bytes (owner, Dec 6: 72 hours of market and other companies' rows). */
+export const COMPANY_WIRE_MAX_BYTES = 2_000_000;
+
 /** Rejected rows are dropped one by one; nothing malformed reaches the page. */
 export function parseCompanyWire(value: unknown): CompanyWireFeed {
   if (!value || typeof value !== "object" || (value as { ok?: unknown }).ok !== true) throw new Error("Invalid company wire");
@@ -29,9 +36,9 @@ export function parseCompanyWire(value: unknown): CompanyWireFeed {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid company wire");
   const items: Record<string, CompanyWireItem[]> = {};
   for (const [ticker, rows] of Object.entries(raw)) {
-    if (!TICKER.test(ticker) || !Array.isArray(rows) || rows.length > 20) continue;
+    if (!TICKER.test(ticker) || !Array.isArray(rows)) continue;
     const kept: CompanyWireItem[] = [];
-    for (const row of rows) {
+    for (const row of rows.slice(0, WIRE_ROWS_MAX)) {
       if (!row || typeof row !== "object") continue;
       const v = row as Record<string, unknown>;
       if (!text(v.id, 64) || !text(v.titleEn, 400) || !(v.titleJa === null || text(v.titleJa, 400))

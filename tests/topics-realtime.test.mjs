@@ -8,7 +8,8 @@ import { topicCards } from "../lib/research/topics.ts";
 import { homePulseItems } from "../lib/research/news-pulse-items.ts";
 import { flashRows } from "../lib/research/flash-rows.ts";
 
-// Owner, Dec 1: 注目トピック is real time for everyone, FREE included, the 22 watched companies too. The 30-minute, newest-five rule
+// Owner, Dec 1: 注目トピック is real time for everyone, FREE included (since Dec 6 without the 22 watched companies, which belong to
+// ハイテク速報; the home band still carries them). The 30-minute, newest-five rule
 // stays on ハイテク速報 only, and none of ハイテク速報's own sources (Yahoo Finance, Google News) reaches 注目トピック through this.
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const now = Date.parse("2026-12-01T08:30:00Z");
@@ -24,14 +25,19 @@ const full = parseCompanyWire({ ok: true, items: {
   TSM: [row("t1", "TSMC monthly sales jump", "TSMC月次売上が急増", 7)],
   MU: [row("u1", "Micron lifts its HBM forecast", "マイクロン、HBM見通し引き上げ", 8)],
   MKT: [row("k1", "Treasury yields rise on Fed bets", "米国債利回りが上昇", 9)],
+  // Owner, Dec 6: 注目トピック covers the market and every other large-cap tech company (the watched ones belong to ハイテク速報).
+  ORCL: [row("o1", "Oracle signs a cloud deal with OpenAI", "オラクル、OpenAIとクラウド契約", 10)],
+  INTC: [row("i1", "Intel names a new foundry chief", "インテル、新たなファウンドリー責任者を任命", 11)],
+  QCOM: [row("q1", "Qualcomm wins a modem order", "クアルコム、モデムを受注", 12)],
+  CRM: [row("c1", "Salesforce raises its revenue outlook", "セールスフォース、売上見通しを引き上げ", 13)],
 } }).items;
 const news = { ok: true, enabled: false, items: [] };
 // What the two routes send a FREE viewer.
 const selection = freeTechSelection(news, full, now);
 const freeWireAnswer = JSON.parse(JSON.stringify({ ok: true, items: projectFreeWire(full, selection), stockNews: stockNewsWire(full) }));
 
-test("注目トピック has no delay and no five-item limit for FREE, the watched companies included", () => {
-  // The limited answer alone would hold none of these fresh watched-company stories (that is ハイテク速報's rule).
+test("注目トピック has no delay and no five-item limit for FREE; the watched companies are left to ハイテク速報 (owner, Dec 6)", () => {
+  // The limited answer alone would hold none of these fresh stories (that is ハイテク速報's rule).
   assert.equal(stockNewsWire(parseCompanyWire(freeWireAnswer).items).NVDA, undefined, "ハイテク速報's items hold back the fresh NVDA story");
   const wire = parseTopicWire(freeWireAnswer);
   const feed = projectFreeNews(news, selection);
@@ -39,8 +45,8 @@ test("注目トピック has no delay and no five-item limit for FREE, the watch
   const pro = topicCards(news, full, "ja");
   assert.deepEqual(free.map(card => card.id), pro.map(card => card.id), "FREE sees exactly what PRO sees");
   assert.ok(free.length > 5, "more than five");
-  assert.equal(free[0].id, "wire-n1");
-  assert.equal(Date.parse(free[0].at), now - 60_000, "a one-minute-old watched-company story at once");
+  assert.deepEqual(free.map(card => card.id), ["wire-a1", "wire-k1", "wire-o1", "wire-i1", "wire-q1", "wire-c1"], "no watched company's story");
+  assert.equal(Date.parse(free[0].at), now - 5 * 60_000, "a five-minute-old story at once");
   // The home band reads the same unlimited Stock News API rows.
   assert.deepEqual(homePulseItems(feed, "ja", now, wire, 400).map(item => item.id).slice(0, 3), ["wire-n1", "wire-m1", "wire-a1"]);
 });

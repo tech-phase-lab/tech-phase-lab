@@ -73,6 +73,15 @@ const MINING = new RegExp([
   String.raw`|\bpreliminary economic assessment\b|\bfeasibility study\b|\bexploration (?:program|project|permit|update)\b`,
 ].join(""), "i");
 
+/** Owner, Dec 6 (WSJ's "The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" shown under 市場 at 05:00): a market-stream
+ * (MKT only) story about lifestyle, leisure, sports or entertainment is neither tech nor market news. The same words are MARKET_OFF_TOPIC
+ * in scripts/research/company_wire.py, which drops such a headline before translation; this catches one translated before. */
+export const MARKET_OFF_TOPIC = new RegExp([
+  String.raw`\b(?:ski(?:ing|ers?)?|ski[- ]?pass(?:es)?|snowboard\w*|golf(?:ers?|ing)?|tennis|NFL|NBA|MLB|NHL|Super Bowl|World Cup|Olympics?|soccer`,
+  String.raw`|baseball|basketball|hockey|cruises?|cruise lines?|vacations?|resorts?|restaurants?|chefs?|recipes?|wines?|whiske?y|cocktails?`,
+  String.raw`|fashion|handbags?|celebrit(?:y|ies)|weddings?|royal family|horoscopes?|box office|Oscars?|Grammys?|Emmys?|theme parks?)\b`,
+].join(""), "i");
+
 /** Press-release wires (owner, Dec 1 and Dec 2: Business Wire, PR Newswire, GlobeNewswire, Accesswire and similar). */
 export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire|access ?(?:news)?wire|newsfile|thenewswire|einpresswire|ein presswire|newswire\.ca|cision|prweb|marketwired/i;
 /** Owner, Dec 2 (「プレスリリースもほぼ取得しなくていい」, after equipifi's Jack Henry partner program on PR Newswire): the only press
@@ -81,7 +90,7 @@ export const PRESS_RELEASE_WIRE = /business ?wire|pr ?newswire|globe ?news ?wire
 export const MEGATECH: readonly string[] = ["AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "AVGO"];
 export const RELEASE_TICKERS: ReadonlySet<string> = new Set([...watched.map(provider => provider.ticker), ...MEGATECH]);
 
-export type TopicNoise = "press-release" | "small-wire" | "mining" | "conference" | "earnings-date" | "option-grant" | "small-financing" | "deficiency" | "talk" | "promo" | "etf-options";
+export type TopicNoise = "press-release" | "small-wire" | "mining" | "conference" | "earnings-date" | "option-grant" | "small-financing" | "deficiency" | "talk" | "promo" | "etf-options" | "off-topic";
 
 /** Why a headline is not a topic, or null. ``tickers`` are the companies it is filed under; a covered one keeps its earnings dates,
  * financing and listing news. */
@@ -98,6 +107,7 @@ export function topicNoise(titleEn: string, publisher: string, tickers: readonly
   if (!covered && !marketStory && MINING.test(title)) return "mining";
   if (!covered && SMALL_WIRE.test(publisher ?? "")) return "small-wire";
   if (TV_PUBLISHER.test(publisher ?? "") || TALK.test(title)) return "talk";
+  if (tickers.length > 0 && tickers.every(ticker => ticker === "MKT") && MARKET_OFF_TOPIC.test(title)) return "off-topic";
   // A contract award or a deal with a figure is news, not a prize ("Lockheed wins $1.2 billion Army contract award").
   if ((PROMO.test(title) || EVENT.test(title)) && !DEAL.test(title)) return "promo";
   if (ETF_OPTIONS.test(title)) return "etf-options";

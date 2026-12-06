@@ -217,3 +217,47 @@ that should be kept can be added. Rows already stored from a dropped publisher a
   tickers or streams it came under), under the same 400 calls a day and the token-bucket pacing above.
 - **/health.** `companyWireTranslation.daily.today.stockNewsStreams` shows the new articles per stream (the stream that found the
   article first), `kept` / `dropped` by the publisher filter.
+
+## 注目トピック scope: the market and every other large-cap tech stock (owner, 2026-12-06)
+
+Owner decision: ハイテク速報 covers the 22 watched stocks; 注目トピック covers market news plus every other large-cap tech stock (everything
+except the 22, which are already in ハイテク速報), and must feel like news that is always moving.
+
+- **The large-cap list (`stock_news.LARGE_CAP_TECH`).** The `tickers` stream now asks for the 22 watched companies, DELL, AMZN and
+  ORCL (`EARNINGS_WATCH_EXTRA`), any `STOCK_NEWS_EXTRA_TICKERS`, and then this explicit list, which fills the free slots of the
+  50-symbol request exactly (a test keeps the request at 50 with none of the list cut). It replaces `BIG_TECH`. US-listed technology,
+  semiconductors, internet, software, AI-infrastructure and communication-services platforms with a market capitalisation of roughly
+  $50 billion or more, in priority order:
+
+  | Group | Symbols |
+  | --- | --- |
+  | Megatech and the earnings watch list | AAPL, AMZN, META, TSLA, ORCL, NFLX, DELL |
+  | Software and IT services | CRM, ADBE, NOW, INTU, IBM, CSCO |
+  | Semiconductors and equipment | QCOM, TXN, INTC, AMAT, LRCX, KLAC, ADI |
+  | Internet, security, EDA and platforms | UBER, SHOP, PANW, CRWD, SNPS, CDNS, BABA, SPOT |
+
+  The watched names (MSFT, GOOGL, ARM, TSM, ASML, ANET, PLTR, ...) are on the roster and not repeated. GOOG is left out as the same
+  company as the watched GOOGL. The `tech` stream still carries the provider's whole Technology sector, so large caps that do not
+  fit in the 50 symbols (ACN, FTNT, ABNB, BKNG, PYPL, SNOW, DDOG, NET, WDAY, ADSK, PDD, SONY and others) still arrive through it.
+  The call plan is unchanged (one request per round, the same 240-second pace).
+- **The watched companies are left out of 注目トピック** (`TOPIC_EXCLUDED` / `watchedTopic` in `lib/research/topics.ts`): a story filed
+  under any of the 22 (GOOG counting as GOOGL) is not a topic card, even when it is filed under another company too. Market news
+  (MKT) stays. The home band and the home list still carry the watched companies' Stock News API stories (their design and rules
+  are unchanged; they read the same feed, so they also see the longer window below and the off-topic rule).
+- **72 hours and higher caps for the market and the other companies** (`company_wire.public_feed`): `PUBLIC_TOPIC_HOURS` = 72, so a
+  weekend still shows the latest items, newest first; MKT up to `PUBLIC_MARKET_ROWS` = 60 rows, any other company up to
+  `PUBLIC_TOPIC_PER_COMPANY` = 20, all of them together up to `PUBLIC_TOPIC_ROWS` = 400. The watched companies keep 24 hours and their
+  own allowance (ハイテク速報 is unchanged). The site keeps a company's newest `WIRE_ROWS_MAX` = 60 rows (`lib/research/company-wire.ts`);
+  before, a company with more than 20 rows was dropped whole. The site reads the feed up to `COMPANY_WIRE_MAX_BYTES` (2 MB, was 400 KB).
+- **TV and talk channels are dropped before translation** (`company_wire.TALK_PUBLISHER`, the same pattern as `TV_PUBLISHER` in
+  `lib/research/topic-noise.ts`): Bloomberg Markets and Finance, Bloomberg Television, CNBC Television, CNBC International TV,
+  YouTube and podcasts were translated and then hidden by the talk rule; now they are not written into the home table and their
+  stored rows are not sent to the model. They appear under `stockNewsPublishers.dropped` on `/health`.
+- **Follow-ups rise to the top.** A card that joins several reports of one story (the same event, the same headline, or the
+  same-story word rule) carries the newest report's time, so a story with a newer report moves to the top.
+- **Market-stream lifestyle stories are off topic** (`company_wire.MARKET_OFF_TOPIC`, `MARKET_OFF_TOPIC` in
+  `lib/research/topic-noise.ts`): a market-stream (MKT) headline about skiing, resorts, travel, restaurants, food and drink,
+  fashion, sports or entertainment is dropped before translation (WSJ's "The Boss Behind the Ikon Ski Pass Bets There Is Still
+  Room to Grow" reached 注目トピック at 05:00 on Dec 6). A company's own story with those words, under its ticker, is kept. The
+  translator's relevance rule also names travel, leisure, hospitality, ski resorts, restaurants, food and drink, fashion,
+  real-estate features and non-tech executive profiles as off-topic.

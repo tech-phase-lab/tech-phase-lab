@@ -1,4 +1,4 @@
-import { parseCompanyWire } from "@/lib/research/company-wire";
+import { COMPANY_WIRE_MAX_BYTES, parseCompanyWire } from "@/lib/research/company-wire";
 import { buildPublicNews } from "@/lib/research/public-news-response";
 import { alertsAccessHeader } from "@/lib/research/alerts-access";
 import { freeTechSelection, projectFreeWire } from "@/lib/research/tech-news-access";
@@ -22,7 +22,7 @@ export async function GET() {
     // Both feeds are shared by every request this instance serves (lib/research/monitor-read.ts).
     const fullAccess = viewerHasFullNews();
     const freeFeed = fullAccess.then(full => full ? null : readMonitorFeed("news", 500_000, 5_000).then(raw => ({ feed: feedOf(raw as object) })).catch(() => null));
-    const wire = wireOf(await readMonitorFeed("company-wire", 400_000, 10_000) as object);
+    const wire = wireOf(await readMonitorFeed("company-wire", COMPANY_WIRE_MAX_BYTES, 10_000) as object);
     if (await fullAccess) return Response.json(wire, { headers: { ...headers, ...alertsAccessHeader(true) } });
     // FREE: only the headlines inside the same 30-minute-delayed newest five that /api/research/news allows.
     // The selection needs the news feed too; without it nothing is sent rather than everything.
