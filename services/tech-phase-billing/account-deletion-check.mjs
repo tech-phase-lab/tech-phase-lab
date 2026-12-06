@@ -30,7 +30,8 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
   for(let start=0;start<rows.length;start+=5){
    const states=await Promise.all(rows.slice(start,start+5).map(async local=>{
     if(local.provider==='robotpayment')return cardContractState(local,now());
-    if(!local.paypal_id)return 'unknown';
+    // Never attached to PayPal (the create failed or its answer was lost before the member saw an approval link): nothing to stop.
+    if(!local.paypal_id)return local.state==='creating'?'CANCELLED':'unknown';
     try{const remote=await paypal.get(local.paypal_id);assertSubscription(local,remote,plans);return remote.status;}catch{return 'unknown';}
    }));
    active ||= states.includes('ACTIVE');
