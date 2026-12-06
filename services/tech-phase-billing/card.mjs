@@ -22,19 +22,22 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
     const offer = PRO_CARD_OFFERS[periodOf(sub.minor)];
     if (k.rst === 1 && (k.total !== sub.minor || (k.actp !== null && k.actp !== offer.actp) || (k.acam !== null && k.acam !== sub.minor))) throw Error('PAYMENT_MISMATCH');
     const outcome = kickbackOutcome(k), paidAt = new Date(now()).toISOString();
+    // Paid while an earlier (stopped) plan still runs: the new period starts where that one ends (owner, Dec 6), never overlapping it.
+    const current = outcome === 'paid' && !sub.rp_first_gid ? await store.entitlement(sub.user_id, now()) : null;
+    const startAt = current?.plan === 'pro' && Date.parse(current.proExpiresAt) > Date.parse(paidAt) ? current.proExpiresAt : paidAt;
     return cards.notice(noticeKey(k), sub.id, outcome, async (db, locked) => {
       if (outcome === 'declined') {
         // The member sees CARD_FAILED (PayPal stays). A paid or stopped contract is never downgraded by a late refusal.
         return locked.state === 'creating' ? cards.update(db, locked.id, { card_notice: 'declined' }) : locked;
       }
       if (locked.rp_first_gid && locked.rp_first_gid !== k.gid) throw Error('PAYMENT_CONFLICT');
-      const span = cardPeriod(paidAt, paidAt, offer.period);
+      const span = { ...cardPeriod(startAt, startAt, offer.period), periodStart: startAt };
       await cards.pay(db, locked, { gid: k.gid, paidAt, ...span});
       // Paid after the checkout was abandoned for PayPal: the money is real, so the access is granted, but the row stays
       // closed and is flagged for the owner (refund or stop in the ROBOT PAYMENT admin screen).
       const late = ['cancelled', 'expired'].includes(locked.state) && await cards.hasOtherOpen(db, locked.user_id, locked.id);
       return cards.update(db, locked.id, { state: late ? locked.state : 'active', rp_first_gid: k.gid, rp_acid: k.acid ?? locked.rp_acid,
-        rp_anchor_at: paidAt, next_billing_at: span.periodEnd, card_notice: late ? 'charged-after-cancel' : null });
+        rp_anchor_at: startAt, next_billing_at: span.periodEnd, card_notice: late ? 'charged-after-cancel' : null });
     });
   }
   async function automatic(k) {
@@ -78,7 +81,8 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
       if (!termsVersion || acceptedTerms !== termsVersion) throw Error('TERMS_REQUIRED');
       if (!Object.hasOwn(PRO_CARD_OFFERS, period)) throw Error('INVALID_INPUT');
       const row = await cards.reserve(userId, period, termsVersion, consentTime(consentAt, now()));
-      return { id: row.id, form: proFormFields(config, { id: row.id, period, email, language, now: now() }) };
+      const current = await store.entitlement(userId, now()); // a stopped plan still in its paid period: the new one follows it
+      return { id: row.id, form: proFormFields(config, { id: row.id, period, email, language, now: now(), startsAt: current.plan === 'pro' ? current.proExpiresAt : null }) };
     },
     /** Read only: the return page polls this until the kickback has arrived. */
     async status(userId, id, gid = null) {

@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, UpgradeSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -222,7 +222,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   // tick carried in the link, so the chosen checkout starts once on arrival with the period and currency picked on that card.
   const arrival = useRef(false);
   useEffect(() => {
-    if (arrival.current || mode !== "live" || preview || effective !== "free" || contract.state !== "ok") return;
+    if (arrival.current || mode !== "live" || preview || (effective !== "free" && !stopped) || contract.state !== "ok") return;
     const params = new URLSearchParams(window.location.search), pay = params.get("pay"), at = carriedConsent(params.get("consentAt"));
     if ((pay !== "card" && pay !== "paypal") || !at || (pay === "card" && !cardAvailable)) return;
     arrival.current = true;
@@ -249,8 +249,9 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   // ---- plan card
   const price = c?.amount && c.currency ? formatAmount(c.amount, c.currency) : null;
   const period = c?.period === "year" ? "year" : "month"; // the contract's billing period; the amount above is per period
-  const planCard = effective === "free"
-    ? <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")}
+  // The sign-up card (card / PayPal chooser, gold consent row, 「申し込む」): FREE readers, and on the PRO page also a member whose
+  // automatic renewal is stopped (owner, Dec 6: 「PROを続ける」 leads here, never to the old one-button sheet).
+  const offerCard = <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")}
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
         onCardSubscribe={!preview && cardAvailable ? (period, consentAt) => void subscribeByCard(period, consentAt) : undefined}
         notice={<>
@@ -258,7 +259,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
           {!freeUnverified && !mode && !preview && <div className={styles.ctaNote}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</div>}
           {checkout.error === "failed" && <div className={styles.ctaNote} role="alert">{t("お申し込みを開始できませんでした。時間をおいて、もう一度お試しください。", "Could not start checkout. Please try again shortly.")}</div>}
           {checkout.error === "existing" && <div className={styles.ctaNote} role="alert">{t("手続き中の契約があります。", "A checkout is already in progress.")} <Link href="/research/account/billing" prefetch={false} style={{ color: "#e7c982" }}>{t("手続きを再開する", "Resume")}</Link></div>}
-        </>}><ProFeatures ja={ja} /></ProOfferCard>
+        </>}><ProFeatures ja={ja} /></ProOfferCard>;
+  const planCard = effective === "free" ? offerCard
     : <><div className={`${styles.cd} ${styles.cdGold} ${styles.pro}`} style={{ marginTop: 0, minHeight: loadingContract ? 285 : undefined }} data-pro-card="">
         {/* 見本1-1 / 1-4 (owner pack, Dec 2): the crown, the name and one tag on a line; the rest follows the contract. */}
         <div className={styles.proHead}><Crown size={40} /><div className={styles.proName} style={{ flex: 1, minWidth: 0 }}>Tech Phase PRO</div>
@@ -269,7 +271,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
           </>
           : stopped ? <>
             <p className={styles.note} style={{ marginTop: 14 }}>{t("自動更新は止まっています", "Auto-renew is off")}</p>
-            <button type="button" className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} disabled={!mode} onClick={() => setSheet("resume")}>{t("PROを続ける", "Keep PRO")}</button>
+            <Link className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} href="/research/pro" prefetch={false} data-keep-pro="" onClick={preview ? e => e.preventDefault() : undefined}>{t("PROを続ける", "Keep PRO")}</Link>
           </>
           : !loadingContract && <>
             <div className={styles.price}><span className={styles.priceN}>{preview ? "¥29,800" : price ?? "—"}</span><span className={styles.priceU}>/ {(preview || period === "year") ? t("年", "year") : t("月", "month")}</span></div>
@@ -345,7 +347,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const showFree = effective === "free" && (!owner || preview);
   return <div className={styles.page}>{view === "pro" ? <>
     <h1 className={styles.srOnly}>Tech Phase PRO</h1>
-    {showFree ? <div className={styles.plans} data-plan-cards="">{planCard}<FreeCard ja={ja} /></div> : planCard}
+    {showFree ? <div className={styles.plans} data-plan-cards="">{planCard}<FreeCard ja={ja} /></div> : stopped ? offerCard : planCard}
   </> : <>
     <div className={`${styles.kick} ${owner || effective === "pro" ? styles.kickGold : ""}`}>{owner && !preview ? "OWNER" : effective === "pro" ? "PRO MEMBER" : "FREE MEMBER"}</div>
     <h1 className={styles.h1}>{t("アカウント", "Account")}</h1>
@@ -416,7 +418,6 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
     {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
-    {sheet === "resume" && stopped && c && <UpgradeSheet ja={ja} mode={mode} refresh={refresh} onClose={closePlain} currency={c.currency ?? "JPY"} period={c.period ?? "month"} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       forgetMemberHint();
       try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }

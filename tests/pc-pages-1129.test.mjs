@@ -19,7 +19,7 @@ test("sign-up box: yen and dollar figures, the owner's English, the existing pur
   assert.equal(joinCurrency(undefined, true), "JPY");
   assert.equal(joinCurrency(undefined, false), "USD");
   assert.equal(joinCurrency("USD", true), "USD", "a dollar choice made on a PRO card is kept");
-  assert.equal(JOIN_HREF, "/research/account?upgrade=1", "the same purchase flow as 「PROではじめる」");
+  assert.equal(JOIN_HREF, "/research/pro", "the same purchase flow as 「PROではじめる」");
   assert.equal(ACCOUNT_HREF, "/research/account");
 });
 
