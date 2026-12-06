@@ -279,6 +279,8 @@ test("weekly bars close at Friday's close where the sessions reach; older weeks 
   assert.match(source, /const bySession = \(interval === "1day" \|\| interval === "1week"\) && weekendReopen\(ticker\) !== null;/);
   assert.match(source, /\$\{bySession \? "\|session" : ""\}/);
   assert.match(source, /interval: "2h", outputsize: "5000", order: "desc", timezone: "America\/New_York"/);
+  // A refused or failed later page fails the read (the last good copy stays); only "no data" (400 / 404) ends the history early.
+  assert.match(source, /if \(page === 0 \|\| isBudgetError\(error\) \|\| !\/ \(400\|404\) \/\.test\(/);
   // The board has no monthly series (1ヶ月 / 6ヶ月 / 1年 are daily bars, 1週間 / 5年 weekly).
   assert.doesNotMatch(read("lib/research/market-board-periods.ts"), /1month/);
 });

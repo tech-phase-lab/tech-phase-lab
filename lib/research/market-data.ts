@@ -178,7 +178,9 @@ async function twoHourBars(asked: Record<string, string>, pages: number, tier: T
   for (let page = 0; page < pages; page++) {
     let got: Bar[];
     try { got = parseBars(await call("time_series", { ...asked, interval: "2h", outputsize: "5000", order: "desc", timezone: "America/New_York", ...(end ? { end_date: end } : {}) }, tier)); }
-    catch (error) { if (page === 0) throw error; break; }
+    // A refused minute is not the end of the history: the read fails (the last good copy stays) rather than keep a short series. Only an
+    // answer with no older data (the provider's 400 "No data is available" / 404 "Data not found") ends the pages early.
+    catch (error) { if (page === 0 || isBudgetError(error) || !/ (400|404) /.test(error instanceof Error ? error.message : "")) throw error; break; }
     for (const bar of got) all.set(bar.at, bar);
     if (got.length < 5000 || !got.length || got[0].at === end) break;
     end = got[0].at;
