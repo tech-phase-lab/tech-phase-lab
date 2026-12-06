@@ -61,15 +61,15 @@ test('checks: at most three, ✓ until a line is reached, numbers only from the 
  assert.deepEqual(fixedTodayPlan(base).checks,[],'no stocks and no gauge: no rows');
 });
 
-test('home: the 今日やること card replaces 「あなたのルール」; members without a plan keep 「ルールを決める」',()=>{
+test('home: the 今日やること card replaces 「あなたのルール」; members without a plan get 「今すぐ作る」 (pack resolute-home-1206 §3)',()=>{
  const home=readFileSync(new URL('../app/resolute/home/screen.tsx',import.meta.url),'utf8');
  const card=readFileSync(new URL('../app/resolute/home/today-card.tsx',import.meta.url),'utf8');
  assert.ok(home.includes("<ShockGaugeTitle locale={locale} compact/>"));assert.ok(home.includes("{en?'Details →':'詳細 →'}"));
  assert.ok(!home.includes('あなたのルール')&&!home.includes('ルールを読み返す')&&!home.includes('shockRule'));
  assert.ok(home.includes('<TodayCard '));
- assert.ok(card.includes("<Link href=\"/resolute/diagnosis\">{en?'Set your rules →':'ルールを決める →'}</Link>"));
+ assert.ok(card.includes("<Link className={s.todayStartBtn} href=\"/resolute/diagnosis\">{en?'Start now':'今すぐ作る'}</Link>"));
  assert.ok(card.includes("{en?'Open your rulebook →':'一冊を開く →'}")&&card.includes("{en?'A moment to breathe':'今夜のひと息'}"));
- assert.ok(card.includes('fixedTodayPlan('));
+ assert.ok(card.includes('todayViewWithAi('));
  const css=readFileSync(new URL('../app/resolute/home/reference.module.css',import.meta.url),'utf8');
  assert.doesNotMatch(css,/auto-phrase/); // pc-home-wrap-1204
  assert.doesNotMatch(css.slice(css.indexOf('.todayCard')),/#ffb454/,'no orange text in the card');

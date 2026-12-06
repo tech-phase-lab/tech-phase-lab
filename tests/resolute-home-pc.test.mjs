@@ -43,9 +43,9 @@ test('the home chart line: about three months of the stored basket levels, valid
  assert.deepEqual(snap.trail,{nas100:trail,sox:null});
 });
 
-test('phone home: chart card on top (the gauge card is gone, its note stays small), TODAY, Shock Gauge, picture tiles, one ALERTS panel',()=>{
+test('phone home: chart card on top (the gauge card is gone; its note left the home, pack resolute-home-1206 §2), TODAY, Shock Gauge, picture tiles, one ALERTS panel',()=>{
  const home=read('app/resolute/home/screen.tsx'),chart=read('app/resolute/home/market-chart-card.tsx'),tiles=read('app/resolute/home/rules-alerts.tsx'),css=read('app/resolute/home/reference.module.css');
- assert.ok(!home.includes('MarketGaugeCard'));assert.match(chart,/\{THERMOMETER_NOTE\[locale\]\}/);
+ assert.ok(!home.includes('MarketGaugeCard'));assert.doesNotMatch(chart,/THERMOMETER_NOTE/);
  assert.match(css,/\.chartLine \{[^}]*animation:draw 1s/);assert.match(css,/\.chartDot \{[^}]*pulse 2\.4s/);
  assert.ok(home.indexOf('<MarketChartCard')<home.indexOf('TODAY</div>{today}{shock}'));
  assert.match(tiles,/role="switch"/);assert.match(tiles,/className=\{s\.alerts\}/);
@@ -73,7 +73,7 @@ test('PC home: 今日やること beside the needle meter, cards in a subgrid, t
  assert.ok(!/…/.test(section+read('app/resolute/home/today-card.tsx')),'no "…" truncation');
 });
 
-test('今日やること reads the AI plan route first and falls back to fixedTodayPlan',async()=>{
+test('今日やること reads the AI plan route first and falls back to the fixed words',async()=>{
  const {parseTodayPlanResponse}=await import('../lib/resolute/today-plan.ts');
  const ai={date:'2026-11-24',source:'ai',direction:'up',headline:{ja:'浮かれて買い足さない',en:'Don’t chase the rally'},body:{ja:'一行目。\n二行目。',en:'One.\nTwo.'},
   checks:[{label:{ja:'買い増しライン −10%',en:'Buy-more line −10%'},rule:{ja:'どの銘柄も届いていません',en:'No stock has reached it'},today:{ja:'—',en:'—'},state:'ok'}],estimate:null};
@@ -84,5 +84,5 @@ test('今日やること reads the AI plan route first and falls back to fixedTo
   assert.equal(parseTodayPlanResponse({plan:bad}),null);
  const card=read('app/resolute/home/today-card.tsx');
  assert.match(card,/fetch\('\/api\/resolute\/today-plan',\{cache:'no-store',credentials:'same-origin'/);
- assert.match(card,/plan=\{member\.ai\?\?fixedTodayPlan\(todayInput\(feed,snapshot,member\)\)\}/);
+ assert.match(card,/view=\{todayViewWithAi\(todayTaskInput\(feed,snapshot,member\),member\.ai\)\}/);
 });

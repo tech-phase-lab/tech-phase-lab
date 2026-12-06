@@ -16,8 +16,10 @@ import {FirstLineMeter,useFirstLine} from './first-line-meter';
 import {renewalHref} from '@/lib/resolute/renewal-link';
 import {articleTime} from '@/lib/resolute/story-time';
 import s from './reference.module.css';
+/** Opened from 今日やること's 「★のニュースを読む」 (/resolute/news?story=<id>): that story's tab is shown first. */
+function linkedStory(){try{const id=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('story');return id&&id.length<=200?id:'';}catch{return '';}}
 export default function NewsScreen({identityReady=true}:{identityReady?:boolean}){return <ToolShell identityReady={identityReady}>{locale=><News locale={locale}/>}</ToolShell>;}
-function News({locale}:{locale:'ja'|'en'}){const en=locale==='en',live=useRisk(),review=useReview(),impactMember=useImpactMember(review===null),feed=live.feed,status=live.status,[selected,setSelected]=useState('');
+function News({locale}:{locale:'ja'|'en'}){const en=locale==='en',live=useRisk(),review=useReview(),impactMember=useImpactMember(review===null),feed=live.feed,status=live.status,[selected,setSelected]=useState(linkedStory);
  // A PC has no detail page: the home opens each story under its cards (owner, Nov 25). The owner preview keeps this page.
  const desktop=useDesktop(),router=useRouter();
  useEffect(()=>{if(desktop&&!review)router.replace('/resolute#shock-gauge');},[desktop,review,router]);

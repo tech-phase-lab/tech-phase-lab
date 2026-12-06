@@ -1,9 +1,11 @@
 "use client";
 import {useEffect,useState} from 'react';
+import {readRaw,parseStored} from '@/lib/portfolio/store';
 import {ReviewLink as Link,useNotificationClient,usePlanClient,useReview} from '../review-context';
 import {recall,remember} from '@/lib/resolute/view-memory';
 import {HOME_STALE_AFTER_MS} from './use-fresh-home';
-import {fixedTodayPlan,parseTodayPlanResponse,type TodayInput,type TodayPlan} from '@/lib/resolute/today-plan';
+import {parseTodayPlanResponse,type TodayInput,type TodayPlan} from '@/lib/resolute/today-plan';
+import {todayViewWithAi,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
 import {firstDropPct,FIRST_LINE_PRICE_MAX_AGE_MS} from '@/lib/resolute/first-line';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
 import {gaugeReading,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
@@ -13,8 +15,9 @@ import ds from '../diagnosis.module.css';
 
 type Lines=TodayInput['lines'];
 /** ai: the member's stored AI plan for the latest close (GET /api/resolute/today-plan), null when the route is off, has nothing
- * or fails; the card then shows fixedTodayPlan. */
-export type TodayMember={lines:Lines;stocks:TodayInput['stocks'];ai?:TodayPlan|null};
+ * or fails; the card then shows the fixed words (lib/resolute/today-tasks.ts). rules: the saved rules the task rows read; shares: the
+ * current share (%) of each holding in this device's asset tool, null when it cannot be worked out (never estimated). */
+export type TodayMember={lines:Lines;stocks:TodayInput['stocks'];ai?:TodayPlan|null;rules?:TodayRules|null;shares?:Record<string,number>|null};
 const round1=(n:number)=>Math.round(n*10)/10;
 /** How long the first paint waits for the alert stocks' prices. Past this the card is drawn with the saved lines only and the
  * stock rows join when the prices arrive (the shared quote copy is normally much faster). */
@@ -51,21 +54,34 @@ export function useTodayMember(enabled:boolean,withPrices:boolean):TodayMember|n
    const ai=aiResult.status==='fulfilled'?aiResult.value:null;
    const settings=settingsResult.status==='fulfilled'?settingsResult.value.settings:null;
    const lines:Lines={buyDropPct:firstDropPct(plan.buyLines),stopLossPct:plan.stopLossPct??null,surgeCapPct:settings?.surgeCapPct??null};
+   const rules:TodayRules={currency:plan.currency,buyLines:plan.buyLines,stopLossPct:plan.stopLossPct??null,reserveMonths:plan.reserveMonths>0?plan.reserveMonths:null,
+    perStockCapPct:plan.perStockCapPct>0?plan.perStockCapPct:null,budgetSet:plan.buyBudgetPct!==null&&plan.buyBudgetPct>0};
    const items=settings?settings.watchItems.filter(i=>i.referencePrice>0):[];
-   if(ai||!withPrices||!items.length){done({lines,stocks:[],ai});return;}
-   const late=setTimeout(()=>{if(!c.signal.aborted)setMember(m=>m===undefined?{lines,stocks:[],ai}:m);},TODAY_PRICE_WAIT_MS);
+   // The rows are always the rule-made ones (owner pack resolute-home-1206 §4), so the prices are read with an AI plan too.
+   const holdings=withPrices?parseStored(readRaw()):[];
+   const tickers=[...new Set([...items.map(i=>i.symbol),...holdings.map(h=>h.ticker)])].slice(0,100);
+   if(!withPrices||!tickers.length){done({lines,stocks:[],ai,rules,shares:null});return;}
+   const late=setTimeout(()=>{if(!c.signal.aborted)setMember(m=>m===undefined?{lines,stocks:[],ai,rules,shares:null}:m);},TODAY_PRICE_WAIT_MS);
    try{
-    const tickers=[...new Set(items.map(i=>i.symbol))];
     const r=await fetch(`/api/research/market/quotes?tickers=${encodeURIComponent(tickers.join(','))}`,{signal:c.signal});
     if(!r.ok)throw Error('quotes');
     const body=await r.json() as {quotes?:Record<string,FavoriteQuote>};
-    done({lines,ai,stocks:items.flatMap(i=>{const q=body.quotes?.[i.symbol];if(!usableFavoriteQuote(q,i.symbol))return [];const at=Date.parse(q.asOf);
-     if(!Number.isFinite(at)||Date.now()-at>FIRST_LINE_PRICE_MAX_AGE_MS)return [];return [{symbol:i.symbol,fromReferencePct:round1((q.price/i.referencePrice-1)*100)}];})});
-   }catch{done({lines,stocks:[],ai});}finally{clearTimeout(late);}
+    const price=(symbol:string)=>{const q=body.quotes?.[symbol];if(!usableFavoriteQuote(q,symbol))return null;const at=Date.parse(q.asOf);
+     return Number.isFinite(at)&&Date.now()-at<=FIRST_LINE_PRICE_MAX_AGE_MS?q.price:null;};
+    done({lines,ai,rules,shares:holdingShares(holdings,price),stocks:items.flatMap(i=>{const p=price(i.symbol);return p===null?[]:[{symbol:i.symbol,fromReferencePct:round1((p/i.referencePrice-1)*100)}];})});
+   }catch{done({lines,stocks:[],ai,rules,shares:null});}finally{clearTimeout(late);}
   })();
   return()=>c.abort();
  },[enabled,withPrices,requestPlan,requestSettings,reviewing]);
  return enabled?member:undefined;
+}
+
+/** Each holding's share (%) of the holdings at today's prices. Only when every holding has a usable price; otherwise null. */
+export function holdingShares(holdings:readonly {ticker:string;shares:number}[],price:(symbol:string)=>number|null):Record<string,number>|null{
+ const by=new Map<string,number>();
+ for(const h of holdings){const p=price(h.ticker);if(p===null||!(h.shares>0))return null;by.set(h.ticker,(by.get(h.ticker)??0)+h.shares*p);}
+ const total=[...by.values()].reduce((a,b)=>a+b,0);
+ return total>0?Object.fromEntries([...by].map(([t,v])=>[t,v/total*100])):null;
 }
 
 /** The fixed plan's input from the day's Shock Gauge feed, the market gauge and the member's lines. */
@@ -79,28 +95,60 @@ export function todayInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,
  return {date:feed.date??'',news,thermometer,lines:member.lines,stocks:member.stocks};
 }
 
-/** 今日やること (owner, Nov 25): the gold-bordered card at the top of TODAY. Gold headline, pale beige body, ✓ (green) / ! (gold)
- * checks, and 「一冊を開く」「今夜のひと息」. The AI plan when one is stored for the member, otherwise the fixed plan.
- * member: from useTodayMember in the home, which holds its first paint until it is known (no card popping in later). */
+/** The task rows' input: the day's feed and gauge, the member's lines and rules, the day's highest-rated story. The stored AI plan's
+ * investment estimate (server-computed figures, not AI words) is what can tell that the exit line was reached. */
+export function todayTaskInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,member:TodayMember):TodayTaskInput{
+ const top=feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
+ return {...todayInput(feed,snapshot,member),estimate:member.ai?.estimate??null,rules:member.rules??null,shares:member.shares??null,topStory:top?{id:top.id,stars:top.stars!}:null};
+}
+
+/** 今日やること (owner, Nov 25; pack resolute-home-1206 §3–4): the gold-bordered card at the top of TODAY.
+ * No saved rules: one line, 「自分のルールを決めましょう」 and a small gold 「今すぐ作る」. With rules: the day's headline, one line, and up to
+ * three tasks to tick, then 「一冊を開く」「今夜のひと息」. member: from useTodayMember in the home, which holds its first paint until it is
+ * known (no card popping in later). */
 export default function TodayCard({locale,feed,snapshot,member,pc=false}:{locale:'ja'|'en';feed:RiskFeed;snapshot?:ThermometerSnapshot;member:TodayMember|null|undefined;pc?:boolean}){
  const en=locale==='en';
  if(member===undefined)return null;
- if(member===null)return <div className={`${s.todayCard} ${pc?s.todayPc:''}`}><div className={s.todayEyebrow}>{en?'What to do today':'今日やること'}</div><p className={s.todayBody}>{en?'You haven’t set a rule for a day like this yet. ':'この日のためのルールがまだありません。'}<Link href="/resolute/diagnosis">{en?'Set your rules →':'ルールを決める →'}</Link></p></div>;
- return <TodayPlanView plan={member.ai??fixedTodayPlan(todayInput(feed,snapshot,member))} locale={locale} pc={pc}/>;
+ if(member===null)return <div className={`${s.todayCard} ${s.todayStartCard}`}><div className={s.todayEyebrow}>{en?'What to do today':'今日やること'}</div><div className={s.todayStart}><b>{en?'Set your rules':'自分のルールを決めましょう'}</b><Link className={s.todayStartBtn} href="/resolute/diagnosis">{en?'Start now':'今すぐ作る'}</Link></div></div>;
+ return <TodayPlanView view={todayViewWithAi(todayTaskInput(feed,snapshot,member),member.ai)} locale={locale} pc={pc}/>;
 }
 
-/** pc: the words and buttons on the left, the checks on the right (02_ホーム_PC). On a phone the buttons are the shared ones. */
-export function TodayPlanView({plan,locale,pc=false}:{plan:TodayPlan;locale:'ja'|'en';pc?:boolean}){
- const en=locale==='en';
- return <div className={`${s.todayCard} ${pc?s.todayPc:''}`} lang={locale} data-direction={plan.direction} data-source={plan.source}>
-  <div className={s.todayText}><div className={s.todayEyebrow}>{en?'What to do today':'今日やること'}</div>
-  <h2 className={s.todayHead}>{plan.headline[locale]}</h2>
-  <p className={s.todayBody}>{plan.body[locale].split('\n').map((l,i)=><span key={i}>{l}</span>)}</p></div>
-  {plan.checks.length?<ul className={s.checks}>{plan.checks.map((c,i)=><li key={i} data-state={c.state}>
-   <i aria-hidden="true">{c.state==='ok'?'✓':'!'}</i>
-   <div><small>{c.label[locale]}</small><b>{c.rule[locale].split('\n').map((l,j)=><span key={j}>{l}</span>)}</b></div>
-   <span className={s.checkValue}>{c.today[locale]}</span>
-  </li>)}</ul>:null}
+/** Today's ticks, on this device only: read after the first paint, written on each tick, emptied when the date changes. */
+function useTodayChecks(){
+ const [state,setState]=useState<{day:string;ids:string[]}>({day:'',ids:[]});
+ useEffect(()=>{
+  const load=()=>{const day=localDay();setState(v=>{if(v.day===day)return v;let raw:string|null=null;try{raw=localStorage.getItem(TODAY_CHECKS_KEY);}catch{/* no storage */}return {day,ids:readChecks(raw,day)};});};
+  load();const timer=setInterval(load,60_000);return()=>clearInterval(timer);
+ },[]);
+ const toggle=(id:string)=>{const day=localDay();setState(v=>{const ids=v.day===day?v.ids:[];const next=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];
+  try{localStorage.setItem(TODAY_CHECKS_KEY,writeChecks(next,day));}catch{/* kept for this view only */}return {day,ids:next};});};
+ return {ids:state.ids,toggle};
+}
+
+/** One task: the gold-edged box ticks it (only the box); a row that opens a page, a story or the list opens it from anywhere else. */
+function TaskRow({task,done,onTick,locale}:{task:TodayTask;done:boolean;onTick:()=>void;locale:'ja'|'en'}){
+ const en=locale==='en',[open,setOpen]=useState(false);
+ const words=<><span className={s.taskText}>{task.text[locale]}</span>{task.value?<span className={s.taskValue}>{task.value[locale]}</span>:task.href||task.list?<span className={s.taskMore} aria-hidden="true">›</span>:null}</>;
+ return <li className={s.task} data-done={done||undefined}>
+  <div className={s.taskRow}>
+   <button type="button" className={s.tick} role="checkbox" aria-checked={done} aria-label={task.text[locale]} onClick={onTick}>{done?'✓':''}</button>
+   {task.href?<Link className={s.taskBody} href={task.href}>{words}</Link>
+    :task.list?<button type="button" className={s.taskBody} aria-expanded={open} onClick={()=>setOpen(o=>!o)}>{words}</button>
+    :<div className={s.taskBody}>{words}</div>}
+  </div>
+  {task.list&&open?<ul className={s.buyList} aria-label={en?'Stocks at a line':'ラインに届いた銘柄'}>{task.list.map(i=><li key={i.symbol}><b>{i.symbol}</b><span>−{i.linePct}%</span><span>{i.amount?.[locale]??''}</span></li>)}</ul>:null}
+ </li>;
+}
+
+/** pc: the words and buttons on the left, the tasks on the right (02_ホーム_PC). On a phone the buttons are the shared ones. */
+export function TodayPlanView({view,locale,pc=false}:{view:TodayView;locale:'ja'|'en';pc?:boolean}){
+ const en=locale==='en',{ids,toggle}=useTodayChecks();
+ const key=(t:TodayTask)=>`${view.kind}:${t.id}`,done=view.tasks.filter(t=>ids.includes(key(t))).length;
+ return <div className={`${s.todayCard} ${pc?s.todayPc:''}`} lang={locale} data-kind={view.kind} data-source={view.source}>
+  <div className={s.todayText}><div className={s.todayTop}><div className={s.todayEyebrow}>{en?'What to do today':'今日やること'}</div>{view.tasks.length?<span className={s.todayCount}>{done}/{view.tasks.length}</span>:null}</div>
+  <h2 className={s.todayHead}>{view.headline[locale]}</h2>
+  {view.line?<p className={s.todayLine}>{view.line[locale]}</p>:null}</div>
+  {view.tasks.length?<ul className={s.tasks}>{view.tasks.map(t=><TaskRow key={key(t)} task={t} locale={locale} done={ids.includes(key(t))} onTick={()=>toggle(key(t))}/>)}</ul>:null}
   <div className={s.todayActions}><Link className={pc?s.todayPrimary:`${ds.primary} ${s.todayBtn}`} href="/resolute/notebook">{en?'Open your rulebook →':'一冊を開く →'}</Link><Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href="/resolute/tonight">{en?'A moment to breathe':'今夜のひと息'}</Link></div>
  </div>;
 }

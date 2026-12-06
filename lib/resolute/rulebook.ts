@@ -67,3 +67,8 @@ export function numberChapters(chapters:BookChapter[]):BookChapter[] {
   return {...chapter,kicker:`${String(order.indexOf(group)+1).padStart(2,"0")} / ${chapter.kicker.replace(/^\d+\s*\/\s*/,"")}`};
  });
 }
+/** The chapter a link asks for (/resolute/notebook?chapter=exit, from 今日やること), as an index into the chapters, or −1. */
+export function linkedChapter(chapters:readonly Pick<BookChapter,"id">[],search:string=typeof window==="undefined"?"":window.location.search):number {
+ let id:string|null=null;try{id=new URLSearchParams(search).get("chapter");}catch{return -1;}
+ return id&&/^[a-z-]{1,30}\d{0,2}$/.test(id)?chapters.findIndex(c=>c.id===id):-1;
+}
