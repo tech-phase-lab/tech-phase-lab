@@ -541,6 +541,16 @@ export const economicResults = [{
   sourceUrl: "https://mediacenter.adp.com/2026-09-30-ADP-National-Employment-Report-Private-Sector-Employment-Increased-by-90,000-Jobs-in-September",
   verifiedOn: "2026-09-30",
 }, {
+  // Dec 6: the monitor's BLS reader failed on this release's wording ("was essentially unchanged in November (-6,000)") and stored
+  // nothing. The row the calendar showed came from a result post (flash:7036), which the feed keeps for 24 hours only, so it went
+  // away on Dec 5. Checked against BLS's release; a stored result of the same id replaces it.
+  id: "jobs-2026-11", title: { ja: "米国雇用統計（11月）", en: "U.S. employment report (November 2026)" },
+  sourceName: "BLS", releasedAt: "2026-12-04T08:30:00-05:00",
+  result: { ja: "非農業部門雇用者数 -6,000人／失業率 4.0%", en: "Nonfarm payrolls -6,000; unemployment rate 4.0%" },
+  detail: { ja: "平均時給：前月比+0.2%・前年比+3.0%。雇用者数修正：9月 +60,000人→+3,000人、10月は21,000人の下方修正。2か月合計で78,000人の下方修正。BLS公式本文と照合して掲載。", en: "Average hourly earnings: +0.2% MoM and +3.0% YoY. Payroll revisions: September +60,000 to +3,000; October revised down by 21,000. Combined downward revision: 78,000. Checked against the official BLS release." },
+  sourceUrl: "https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+  verifiedOn: "2026-12-06",
+}, {
   // Read from BLS's release (2026-11-28); a stored result of the same id replaces it.
   id: "jobs-2026-10", title: { ja: "米国雇用統計（10月）", en: "U.S. employment report (October 2026)" },
   sourceName: "BLS", releasedAt: "2026-11-06T08:30:00-05:00",

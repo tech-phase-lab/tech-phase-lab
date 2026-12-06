@@ -50,3 +50,34 @@ test("the calendar reads the stored results, and the route answers the same for 
   assert.match(server, /import "server-only";/);
   assert.match(server, /readMonitor\("economic-results"/);
 });
+
+// Dec 6 (owner, iPhone 13:18 JST): 「経済指標の結果が消えた」. Production's /api/research/economic-results held 14 rows and no
+// jobs-2026-11: the monitor's BLS reader failed on "was essentially unchanged in November (-6,000)" from Dec 4 13:30 UTC, and the
+// row shown until then came from a result post the feed keeps for 24 hours. The calendar lists that answer plus the hand-kept rows;
+// the November report must now come first, then claims, ADP and ISM, newest first.
+test("with production's Dec 6 answer the November jobs report is listed first and every row is newest first", async () => {
+  const captured = JSON.parse(await readFile(new URL("./fixtures/economic-results-prod-2026-12-06.json", import.meta.url), "utf8"));
+  const archive = parseArchive(captured.eventResults);
+  assert.equal(archive.some(row => row.id === "jobs-2026-11"), false, "the captured answer is the one without the November report");
+  const rows = mergeEconomicResults([], [], withArchive([], archive));
+  assert.deepEqual(rows.slice(0, 4).map(row => row.id), ["jobs-2026-11", "claims-2026-11-28", "adp-2026-11", "ism-2026-12"]);
+  const jobs = rows[0];
+  assert.equal(jobs.releasedAt, "2026-12-04T08:30:00-05:00");
+  assert.equal(jobs.result.ja, "非農業部門雇用者数 -6,000人／失業率 4.0%");
+  assert.equal(jobs.sourceUrl, "https://www.bls.gov/news.release/archives/empsit_12042026.htm");
+  const times = rows.map(row => Date.parse(row.releasedAt));
+  assert.deepEqual(times, [...times].sort((a, b) => b - a));
+  // every stored row of the answer is still listed: under its own id, or as the one row of that indicator and day (Nov 19: the
+  // FOMC statement reader's "fomc-2026-10-28" and the hand-kept "fomc-2026-10" are one release); "expected-…" joins its report.
+  const day = at => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  for (const row of archive.filter(item => !item.id.startsWith("expected-"))) assert.ok(rows.some(item => item.id === row.id
+    || (/^[a-z]+/.exec(item.id)[0] === /^[a-z]+/.exec(row.id)[0] && day(item.releasedAt) === day(row.releasedAt))), row.id);
+  // once the monitor stores the BLS release itself, it replaces the hand-kept row
+  const official = { id: "jobs-2026-11", titleJa: "米国雇用統計（11月）", titleEn: "U.S. employment report (2026-11)", sourceName: "BLS", releasedAt: "2026-12-04T13:30:00+00:00",
+    resultJa: "米国11月雇用統計：非農業部門雇用者数 -6,000人／失業率 4.0%／平均時給 前月比+0.2%（前年比+3.0%）", resultEn: "U.S. November jobs report: nonfarm payrolls -6K / unemployment rate 4.0%",
+    detailJa: "BLS公式発表から取得。", detailEn: "From the official BLS release.", sourceUrl: "https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+    sources: [{ publisher: "BLS", title: "release", url: "https://www.bls.gov/news.release/archives/empsit_12042026.htm" }], verifiedOn: "2026-12-04", archived: "official" };
+  const replaced = mergeEconomicResults([], [], withArchive([], parseArchive([official, ...captured.eventResults])));
+  assert.equal(replaced.filter(row => row.id.startsWith("jobs-2026-11")).length, 1);
+  assert.match(replaced[0].result.ja, /平均時給/);
+});
