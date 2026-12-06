@@ -780,3 +780,45 @@ test('card-status takes the 決済番号 (gid) from the return; nothing else', a
   const fetcher = async url => Response.json(url.endsWith('/order') ? {sid: 'S', tcnt: 1} : {dtls: [{gid: 9, rst: 1, cod: 'P' + 'a'.repeat(32), ta: 2980, acid: 1003653031}]});
   assert.deepEqual(await rp.searchPayment({enabled: true, apiKey: 'key12345678'}, '9', fetcher), {gid: '9', rst: 1, cod: 'P' + 'a'.repeat(32), total: 2980, jb: null, acid: '1003653031'});
 });
+
+test('coming back after stopping (owner, Dec 6): a new card plan starts where the paid period ends, the next charge is one cycle after it; PayPal starts billing then too', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  let clock = Date.parse('2026-12-06T00:30:00Z');
+  const config = rp.robotPaymentConfig(ON);
+  const card = cardService({cards, store, config, api: {available: false}, termsVersion: 'pro-live-v1', now: () => clock});
+  const user = 'user_Resume1';
+  // The first monthly plan: paid Dec 5, stopped through ROBOT PAYMENT's form (rst=4); PRO stays until Jan 5 12:00 JST.
+  clock = Date.parse('2026-12-05T01:00:00Z');
+  const first = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '61', rst: '1', ec: '', cod: first.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '6100'}));
+  await card.kickback('auto', kick({gid: '61', rst: '4', ec: '', cod: first.form.fields.cod, acid: '6100'}));
+  clock = Date.parse('2026-12-06T00:30:00Z');
+  const until = (await store.entitlement(user, clock)).proExpiresAt;
+  assert.equal(until, '2027-01-05T03:00:00.000Z');
+  // 「PROを続ける」 → card: the form charges now and sets the first automatic charge one month after Jan 5.
+  const again = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  assert.equal(again.form.fields.ac4, '2027/02/05');
+  assert.equal(await card.kickback('payment', kick({gid: '62', rst: '1', ec: '', cod: again.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '6200'})), 'processed');
+  const periods = (await db.query("SELECT period_start, period_end FROM tech_phase_billing_live.entitlement_periods WHERE user_id=$1 ORDER BY period_start", [user])).rows
+    .map(r => [new Date(r.period_start).toISOString(), new Date(r.period_end).toISOString()]);
+  assert.deepEqual(periods.at(-1), ['2027-01-05T03:00:00.000Z', '2027-02-05T03:00:00.000Z'], 'the new month follows the paid one: no overlap, no double charge');
+  assert.equal((await store.entitlement(user, Date.parse('2027-01-20T00:00:00Z'))).proExpiresAt, '2027-02-05T03:00:00.000Z');
+  const sub = await cards.get(user, again.id);
+  assert.equal(new Date(sub.next_billing_at).toISOString(), '2027-02-05T03:00:00.000Z');
+  // A member with no paid period left starts today (no ac4), as before.
+  const fresh = await card.start('user_Resume2', 'month', 'pro-live-v1', CONSENT);
+  assert.equal(fresh.form.fields.ac4, undefined);
+  // PayPal: the subscription is created with start_time at the end of the paid period.
+  const {checkoutService} = await import('../services/tech-phase-billing/checkout.mjs');
+  const created = [];
+  const fakeStore = {reserve: async () => ({id: randomUUID(), currency: 'JPY', minor: 2980, created_at: new Date(clock).toISOString(), paypal_id: null}),
+    attach: async (u, id, paypalId) => ({id, paypal_id: paypalId}), entitlement: async () => ({plan: 'pro', proExpiresAt: until})};
+  const paypal = {create: async args => { created.push(args); return {id: 'I-ABCDEFGH1234', approvalUrl: 'https://www.paypal.com/x'}; }};
+  await checkoutService({store: fakeStore, paypal, termsVersion: 'pro-live-v1', now: () => clock}).start(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  assert.equal(created[0].startTime, until);
+  await checkoutService({store: {...fakeStore, entitlement: async () => ({plan: 'free', proExpiresAt: null})}, paypal, termsVersion: 'pro-live-v1', now: () => clock}).start(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
+  assert.equal(created[1].startTime, undefined);
+  assert.match(read('../services/tech-phase-billing/paypal.mjs'), /\.\.\.\(startTime \? \{ start_time: new Date\(startTime\)\.toISOString\(\) \} : \{\}\)/);
+  // A failed checkout now leaves its code (only the code) in the log.
+  assert.match(read('../services/tech-phase-billing/live-http.mjs'), /event:'TECH_PHASE_CHECKOUT_FAILED',action,code:/);
+});

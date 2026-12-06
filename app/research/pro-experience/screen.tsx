@@ -122,7 +122,7 @@ export function ProExperienceDetail({ id }: { id: string }) {
       </figure>}
       {after && <p className={styles.text}>{after}</p>}
       {showStart && <div className={styles.start}>
-        <Link className={styles.go} href="/research/account?upgrade=1" prefetch={false}>{ja ? "PROではじめる" : "Start PRO"}</Link>
+        <Link className={styles.go} href="/research/pro" prefetch={false}>{ja ? "PROではじめる" : "Start PRO"}</Link>
         {sample && START_NOTE_FEATURES.includes(sample) && <p className={styles.startNote}>{START_NOTE[lang]}</p>}
       </div>}
       {/* Owner, Nov 23: back to the tour on the left, the next feature on the right, on one line (the last feature leads to the first). */}

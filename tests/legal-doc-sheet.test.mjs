@@ -146,7 +146,7 @@ test('every purchase flow and its 特定商取引法 link use the sheet', () => 
   assert.match(consent, /<LegalLink doc="privacy" en=\{en\} target="_blank" rel="noopener" style=\{linkStyle\}>/);
   assert.doesNotMatch(consent, /<a href/);
   // The consent line is the one used by every agree-checkbox flow (RESOLUTE LP, checkout, PRO card, upgrade sheet).
-  for (const file of ['../app/resolute/lp/buy-button.tsx', '../app/resolute/checkout/live-screen.tsx', '../app/resolute/checkout/screen.tsx', '../app/research/pro-offer-card.tsx', '../app/research/account/account-sheets.tsx'])
+  for (const file of ['../app/resolute/lp/buy-button.tsx', '../app/resolute/checkout/live-screen.tsx', '../app/resolute/checkout/screen.tsx', '../app/research/pro-offer-card.tsx'])
     assert.match(read(file), /from "(\.\.\/)+legal\/consent-check"/, file);
   for (const [file, en] of [['../app/resolute/lp/landing.tsx', '\\{false\\}'], ['../app/resolute/lp/landing-en.tsx', '']]) {
     const lp = read(file);

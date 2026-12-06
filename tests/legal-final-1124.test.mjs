@@ -73,7 +73,7 @@ test('client: the RESOLUTE LP button starts nothing without the tick, shows the 
 
 test('client: every purchase button has the consent line right above it and the red line right under it', () => {
   const expect = {
-    '../app/research/pro-offer-card.tsx': 3, '../app/research/account/account-sheets.tsx': 1,
+    '../app/research/pro-offer-card.tsx': 3,
     '../app/resolute/checkout/live-screen.tsx': 2, '../app/resolute/checkout/screen.tsx': 2, '../app/resolute/lp/buy-button.tsx': 2,
   };
   for (const [file, n] of Object.entries(expect)) {
@@ -87,6 +87,8 @@ test('client: every purchase button has the consent line right above it and the 
   // RESOLUTE (owner, Nov 24): no button after PayPal; 「PayPalへ進む」 for an order not yet approved has its own line.
   assert.match(read('../app/resolute/checkout/live-screen.tsx'), /<ConsentCheck en=\{en\} consent=\{consent\} \/>\n\s*<a className=\{styles\.button\} href=\{approval\}[^\n]*toPaypal\(approval\)[^\n]*\n\s*<ConsentError/);
   assert.match(read('../app/research/account/account-sheets.tsx'), /billingRequest\("create", \{ currency, period, acceptedTerms: [^}]*, consentAt \}/);
+  // Owner, Dec 6: the old 「PROにアップグレード」 sheet is gone; its consent row and button no longer exist anywhere.
+  assert.doesNotMatch(read('../app/research/account/account-sheets.tsx'), /<ConsentCheck|<AgreeButton|UpgradeSheet/);
 });
 
 test('server (RESOLUTE): no order or capture without a consent time; the time is stored with the order', async () => {
