@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
+import {APPROVAL_WINDOW_MS} from './stale-checkout.mjs';
 // Allowlisted failure description for the run log: an error code from this service, where a PayPal call
 // failed and its bare HTTP status, and the queue row's local state. Never ids, user ids, bodies or messages
 // from elsewhere (those become OTHER). Without this a failed item is a bare "failed 1" (incident 2026-11-25).
@@ -18,10 +19,11 @@ export function describeFailure(error,item){
 }
 // An abandoned sign-up: still approval_pending 72 hours after it was created, with no payment, no
 // payment event, no review hold and no adverse record. PayPal approval links do not outlive that, and the
-// member's own checkout refuses to resume such a row after 71 hours (RECONCILIATION_REQUIRED).
-export const ABANDON_AFTER_MS=72*3600000;
+// member's own checkout refuses to resume such a row after 71 hours (RECONCILIATION_REQUIRED). One shared constant with
+// account deletion's approval window (stale-checkout.mjs APPROVAL_WINDOW_MS, 72 hours; also in SQL in 017).
+export const ABANDON_AFTER_MS=APPROVAL_WINDOW_MS;
 const S='tech_phase_billing_live';
-const abandonedSql=(sub,now)=>`(${sub}.state='approval_pending' AND ${sub}.created_at <= ${now}::timestamptz - interval '72 hours'
+const abandonedSql=(sub,now)=>`(${sub}.state='approval_pending' AND ${sub}.created_at <= ${now}::timestamptz - interval '${ABANDON_AFTER_MS/3600000} hours'
      AND NOT EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=${sub}.id)
      AND NOT EXISTS (SELECT 1 FROM ${S}.events e WHERE e.subscription_id=${sub}.id)
      AND NOT EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=${sub}.id))`;

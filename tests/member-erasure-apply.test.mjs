@@ -10,6 +10,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const PW = 'a'.repeat(64), PW2 = 'b'.repeat(64);
 const billingUrl = 'postgresql://postgres:adminsecret@postgres.railway.internal:5432/tech_phase_billing_live';
 const resoluteUrl = 'postgresql://postgres:adminsecret@postgres.railway.internal:5432/resolute';
+const MARKER = 'unapproved-checkout-closed';
 const migrations = target => target.files.map(([id]) => ({id, body: `-- MIGRATION ${id}`}));
 
 /** A fake catalog: which migrations ran, whether the login exists. Records every statement. */
@@ -29,6 +30,7 @@ function fakeClient({database = 'tech_phase_billing_live', admin = true, applied
       if (m) { state.applied.add(m[1]); return rows(null); }
       // The real files (main loads them): 009/026 create member_erasures; 013/033 carry the HQ refusal.
       if (/CREATE TABLE IF NOT EXISTS \w+\.member_erasures/.test(sql)) { state.applied.add(first); return rows(null); }
+      if (sql.includes('CREATE OR REPLACE FUNCTION') && sql.includes(MARKER)) { state.applied.add('017'); return rows(null); }
       if (sql.includes('CREATE OR REPLACE FUNCTION') && sql.includes(HQ_AUDIT_ACCOUNT_ID)) { state.applied.add(second); return rows(null); }
       if (/^CREATE ROLE/.test(sql)) { state.role = true; return rows(null); }
       if (sql.includes('current_database() AS name')) return rows({name: database});
@@ -36,6 +38,7 @@ function fakeClient({database = 'tech_phase_billing_live', admin = true, applied
       if (sql.includes('to_regclass($1)') && String(params[0]).endsWith('.member_erasures')) return rows({ok: state.applied.has(first)});
       if (sql.includes('to_regclass($1)')) return rows({ok: true});
       if (sql.includes('to_regprocedure($1) IS NOT NULL')) return rows({ok: state.applied.has(first)});
+      if (sql.includes('pg_get_functiondef') && params[0] === MARKER) return rows({ok: state.applied.has('017')});
       if (sql.includes('pg_get_functiondef')) { assert.equal(params[0], HQ_AUDIT_ACCOUNT_ID); return rows({ok: state.applied.has(second)}); }
       if (sql.includes('rolcanlogin, rolsuper')) return rows(state.role ? {rolcanlogin: true, rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false} : null);
       if (sql.includes('has_database_privilege') || sql.includes('has_function_privilege')) return rows({ok: state.role});
@@ -73,11 +76,11 @@ test('refuses a wrong host, database, scoped user or bad password before connect
 });
 
 test('check mode is read only and always rolled back', async () => {
-  const client = fakeClient({applied: ['009', '013'], role: true});
+  const client = fakeClient({applied: ['009', '013', '017'], role: true});
   const out = await main({MEMBER_ERASURE_APPLY: 'check', MEMBER_ERASURE_APPLY_DB_URL: billingUrl}, () => client);
   assert.equal(out.event, 'MEMBER_ERASURE_APPLY_CHECK');
   assert.equal(out.ready, true);
-  assert.deepEqual(out.migrations, {'009': true, '013': true});
+  assert.deepEqual(out.migrations, {'009': true, '013': true, '017': true});
   assert.equal(client.state.statements[0], 'BEGIN READ ONLY');
   assert.equal(client.state.statements.at(-1), 'ROLLBACK');
   assert.ok(!client.state.statements.some(s => /^(CREATE|ALTER|GRANT|-- MIGRATION|COMMIT)/.test(s)));
@@ -89,15 +92,15 @@ test('check mode is read only and always rolled back', async () => {
   assert.equal(typeof fresh.todayPlans, 'boolean');
 });
 
-test('billing: 009 then 013 then the login with EXECUTE only; a second run only sets the same password again', async () => {
+test('billing: 009 then 013 then 017 then the login with EXECUTE only; a second run only sets the same password again', async () => {
   const client = fakeClient();
   const out = await applyTarget(client, TARGETS.billing, {MEMBER_ERASURE_BILLING_DB_PASSWORD: PW}, migrations(TARGETS.billing));
-  assert.deepEqual(out.applied, ['009', '013']);
+  assert.deepEqual(out.applied, ['009', '013', '017']);
   assert.equal(out.before.login.exists, false);
   assert.equal(ready(out.after), true);
   const s = client.state.statements;
   const at = needle => s.findIndex(x => x.startsWith(needle));
-  assert.ok(at('-- MIGRATION 009') < at('-- MIGRATION 013') && at('-- MIGRATION 013') < at('CREATE ROLE tech_phase_member_erasure LOGIN'));
+  assert.ok(at('-- MIGRATION 009') < at('-- MIGRATION 013') && at('-- MIGRATION 013') < at('-- MIGRATION 017') && at('-- MIGRATION 017') < at('CREATE ROLE tech_phase_member_erasure LOGIN'));
   assert.ok(s.includes("SET LOCAL lock_timeout = '5s'"));
   assert.ok(s.includes('GRANT EXECUTE ON FUNCTION tech_phase_billing_live.erase_member(text) TO tech_phase_member_erasure'));
   assert.ok(s.includes('GRANT EXECUTE ON FUNCTION tech_phase_billing_live.purge_expired(timestamptz) TO tech_phase_member_erasure'));
@@ -107,7 +110,7 @@ test('billing: 009 then 013 then the login with EXECUTE only; a second run only 
   // The password appears only in the one role statement, never in the result.
   assert.equal(s.filter(x => x.includes(PW)).length, 1);
   assert.ok(!JSON.stringify(out).includes(PW));
-  const again = fakeClient({applied: ['009', '013'], role: true});
+  const again = fakeClient({applied: ['009', '013', '017'], role: true});
   const second = await applyTarget(again, TARGETS.billing, {MEMBER_ERASURE_BILLING_DB_PASSWORD: PW}, migrations(TARGETS.billing));
   assert.equal(second.before.login.exists, true);
   assert.ok(again.state.statements.some(x => x.startsWith('ALTER ROLE tech_phase_member_erasure LOGIN PASSWORD')));
@@ -147,17 +150,20 @@ test('the whole run prints one line with no URL or password', async () => {
 test('the real migration files load, and the HQ account matches entitlements', () => {
   for (const target of Object.values(TARGETS)) {
     const loaded = loadMigrations(target);
-    assert.equal(loaded.length, 2);
+    assert.equal(loaded.length, target === TARGETS.billing ? 3 : 2);
     for (const m of loaded) { assert.doesNotMatch(m.body, /^BEGIN;$/m); assert.doesNotMatch(m.body, /^COMMIT;$/m); }
   }
   assert.equal(HQ_AUDIT_ACCOUNT_ID, ENTITLEMENT_HQ);
   assert.ok(read('../db/tech-phase/013_member_erasure_protected.sql').includes(HQ_AUDIT_ACCOUNT_ID));
+  // 017 keeps 013's refusal of the protected accounts and carries the marker the check looks for.
+  const sql017 = read('../db/tech-phase/017_member_erasure_unapproved_checkout.sql');
+  assert.ok(sql017.includes(HQ_AUDIT_ACCOUNT_ID) && sql017.includes(MARKER));
   assert.ok(read('../db/resolute/033_member_erasure_protected.sql').includes(HQ_AUDIT_ACCOUNT_ID));
 });
 
 test('Dockerfiles: the apply image holds the four migrations; the job image holds only the job and pg; both are inert by default', () => {
   const apply = read('../services/member-erasure-apply/Dockerfile');
-  for (const file of ['scripts/member-erasure-apply.mjs', '009_member_erasure.sql', '013_member_erasure_protected.sql', '026_member_erasure.sql', '033_member_erasure_protected.sql']) assert.ok(apply.includes(file), file);
+  for (const file of ['scripts/member-erasure-apply.mjs', '009_member_erasure.sql', '013_member_erasure_protected.sql', '017_member_erasure_unapproved_checkout.sql', '026_member_erasure.sql', '033_member_erasure_protected.sql']) assert.ok(apply.includes(file), file);
   assert.match(apply, /^USER node$/m);
   assert.match(apply, /^RUN node scripts\/member-erasure-apply\.mjs$/m);
   const job = read('../services/member-erasure-job/Dockerfile');
