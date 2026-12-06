@@ -68,7 +68,8 @@ test("at most two per company per day still holds, counted among the written art
   ];
   const all = Object.fromEntries(day.map(event => [event.id, googl.article]));
   assert.deepEqual(selectResearchNotes(withNoteArticles(day, all)).map(e => e.id), ["ir-result-1", "ir-result-2"]);
-  const { ["ir-result-1"]: _thin, ...rest } = all;
+  const rest = { ...all };
+  delete rest["ir-result-1"]; // the results note turned out thin: no article
   assert.deepEqual(selectResearchNotes(withNoteArticles(day, rest)).map(e => e.id), ["ir-result-2", "ir-result-3"]);
 });
 
