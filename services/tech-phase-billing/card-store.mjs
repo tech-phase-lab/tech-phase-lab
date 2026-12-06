@@ -1,3 +1,4 @@
+import { neverAttached } from './stale-checkout.mjs';
 import { randomUUID } from 'node:crypto';
 import { orderCode, PRO_CARD_OFFERS } from './robot-payment.mjs';
 // Ledger writes for ROBOT PAYMENT card subscriptions (db/tech-phase/014_robot_payment.sql). Same tables as PayPal:
@@ -24,7 +25,7 @@ export function cardStore(pool, mode = 'sandbox') {
         let open = await one(db, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId]);
         // A PayPal checkout that never got a PayPal subscription (create failed, e.g. PayPal refused it) is not a contract: the member
         // never saw an approval link, so nothing can be approved or charged. It must not block the card (owner, Dec 6).
-        if (open && open.provider !== 'robotpayment' && open.state === 'creating' && !open.paypal_id) {
+        if (open && open.provider !== 'robotpayment' && neverAttached(open, Date.now(), 0)) {
           await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating' AND paypal_id IS NULL`, [open.id]);
           open = null;
         }
@@ -48,8 +49,9 @@ export function cardStore(pool, mode = 'sandbox') {
     async byAcid(acid) { return one(pool, `SELECT * FROM ${S}.subscriptions WHERE rp_acid=$1 AND provider='robotpayment'`, [acid]); },
     async get(userId, id) { return one(pool, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND id=$2 AND provider='robotpayment'`, [userId, id]); },
     async latest(userId) {
+      // An abandoned card form (never charged) is not the contract: a paid contract comes first, then open ones (owner, Dec 6).
       return one(pool, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND provider='robotpayment'
-        ORDER BY (state NOT IN ('cancelled','expired')) DESC, created_at DESC, id DESC LIMIT 1`, [userId]);
+        ORDER BY (rp_first_gid IS NOT NULL) DESC, (state NOT IN ('cancelled','expired')) DESC, created_at DESC, id DESC LIMIT 1`, [userId]);
     },
     /**
      * Apply one kickback exactly once. apply(db, sub) runs inside the same transaction, after the notice row is written
