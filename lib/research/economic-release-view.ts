@@ -4,7 +4,7 @@
  * expectation when we hold one, a short history, the next scheduled date and one official link. Nothing here makes up a number:
  * every value is read from a stored result; a value we cannot read is simply left out.
  */
-import { ISM_HISTORY, shiftMonth, shiftQuarter, shiftWeek, type Backfill, type BackfillPoint } from "./economic-history.ts";
+import { ISM_HISTORY, ISM_SERVICES_HISTORY, shiftMonth, shiftQuarter, shiftWeek, type Backfill, type BackfillPoint } from "./economic-history.ts";
 
 type Lang = "ja" | "en";
 type Copy = { ja: string; en: string };
@@ -50,6 +50,10 @@ export const INDICATORS: Record<string, Spec> = {
     official: { host: /(^|\.)federalreserve\.gov$/, url: "https://www.federalreserve.gov/newsevents/pressreleases.htm", name: { ja: "FRB", en: "Federal Reserve" } } },
   ism: { unit: "index", label: { ja: "景況指数", en: "PMI" }, en: /PMI\s*(\d+(?:\.\d+)?)/, ja: /指数\s*(\d+(?:\.\d+)?)/,
     about: { ja: "製造業の購買担当者へのアンケートから作る景況感です。50を上回ると拡大、下回ると縮小を示します。", en: "Business conditions from a survey of factory purchasing managers. Above 50 means expansion, below 50 contraction." },
+    official: { host: /(^|\.)ismworld\.org$/, url: "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/", name: { ja: "ISM", en: "ISM" } } },
+  // ISM's services PMI (owner, Dec 6), kept like the manufacturing one above.
+  ismsvc: { unit: "index", label: { ja: "景況指数", en: "PMI" }, en: /PMI\s*(\d+(?:\.\d+)?)/, ja: /指数\s*(\d+(?:\.\d+)?)/,
+    about: { ja: "サービス業の購買担当者へのアンケートから作る景況感です。50を上回ると拡大、下回ると縮小を示します。", en: "Business conditions from a survey of services purchasing managers. Above 50 means expansion, below 50 contraction." },
     official: { host: /(^|\.)ismworld\.org$/, url: "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/", name: { ja: "ISM", en: "ISM" } } },
   claims: { unit: "count", label: { ja: "新規申請件数", en: "Initial claims" }, en: new RegExp(`^${num} \\(`), ja: new RegExp(`^${num}件`),
     revised: { en: /(?:(up|down) ([\d,]+)|(unchanged)) from the previous week's revised level/i, ja: /前週改定値から(?:([\d,]+)件(増|減)|(変わらず))/ },
@@ -153,6 +157,7 @@ const NAMES: Record<string, Copy> = {
   retail: { ja: "小売売上高", en: "Retail sales" }, adp: { ja: "ADP雇用統計", en: "ADP payrolls" }, jobs: { ja: "雇用統計", en: "Jobs report" },
   cpi: { ja: "消費者物価指数", en: "CPI" }, ppi: { ja: "生産者物価指数", en: "PPI" }, pce: { ja: "PCE物価指数", en: "PCE prices" },
   gdp: { ja: "GDP", en: "GDP" }, fomc: { ja: "FOMC政策金利", en: "FOMC rate decision" }, ism: { ja: "ISM製造業景況指数", en: "ISM manufacturing" },
+  ismsvc: { ja: "ISM非製造業景況指数", en: "ISM services" },
   claims: { ja: "新規失業保険申請", en: "Initial jobless claims" },
 };
 export function releaseName(row: Pick<ReleaseRow, "id" | "title">, lang: Lang) {
@@ -166,7 +171,7 @@ export function releaseName(row: Pick<ReleaseRow, "id" | "title">, lang: Lang) {
 }
 
 /** Which way is good for the indicator (owner, Nov 28): fewer claims, more jobs and sales, lower prices. FOMC has no good side. */
-const GOOD_WHEN_UP: Record<string, boolean | null> = { claims: false, cpi: false, ppi: false, pce: false, retail: true, adp: true, jobs: true, gdp: true, ism: true, fomc: null };
+const GOOD_WHEN_UP: Record<string, boolean | null> = { claims: false, cpi: false, ppi: false, pce: false, retail: true, adp: true, jobs: true, gdp: true, ism: true, ismsvc: true, fomc: null };
 export type Move = { direction: "up" | "down" | "same"; size: string | null; tone: "good" | "bad" | "neutral" };
 
 type FigureUnit = "pct" | "level" | "persons" | "billion";
@@ -292,6 +297,7 @@ const ABOUT: Record<string, Copy> = {
   gdp: { ja: "国内で生み出したモノやサービスの合計。景気が育つ速さを示します。", en: "The total output of goods and services. How fast the economy is growing." },
   fomc: { ja: "FRBが決める政策金利。株・ドル・債券の利回りのすべてに影響します。", en: "The policy rate set by the Fed. It moves stocks, the dollar and bond yields." },
   ism: { ja: "工場の購買担当者へのアンケート。50を上回ると景気の拡大を示します。", en: "A survey of factory purchasing managers. Above 50 means expansion." },
+  ismsvc: { ja: "サービス業の購買担当者へのアンケート。50を上回ると景気の拡大を示します。", en: "A survey of services purchasing managers. Above 50 means expansion." },
 };
 
 export type ReleaseView = {
@@ -360,6 +366,8 @@ export const STATED_PREVIOUS: Record<string, { headline: number; value: number; 
   "gdp-2026-q3-second": { headline: 4.3, value: 2.2, decimals: 1 },
   // ISM, October 2026 Manufacturing PMI report (PR Newswire, Nov 2): "above the September figure of 54.5 percent"
   "ism-2026-11": { headline: 55.5, value: 54.5, decimals: 1 },
+  // ISM, November 2026 Services PMI report (PR Newswire, Dec 3): "an increase of 1.3 percentage points compared to October's figure of 54.5"
+  "ismsvc-2026-12": { headline: 55.8, value: 54.5, decimals: 1 },
 };
 
 function statedPrevious(id: string, value: Value | null): Value | null {
@@ -368,7 +376,7 @@ function statedPrevious(id: string, value: Value | null): Value | null {
 }
 
 /** The earlier periods of an indicator: FRED's, or for ISM (not on FRED) the months kept from ISM's own releases. */
-const seriesOf = (key: string, backfill: Backfill): BackfillPoint[] => backfill[key] ?? (key === "ism" ? ISM_HISTORY : []);
+const seriesOf = (key: string, backfill: Backfill): BackfillPoint[] => backfill[key] ?? (key === "ism" ? ISM_HISTORY : key === "ismsvc" ? ISM_SERVICES_HISTORY : []);
 
 /** The previous figure as revised, worked out from the stated change ("189,000件（前週改定値から13,000件減）" → 202,000). */
 function revisedPrevious(row: ReleaseRow, value: Value | null): Value | null {
@@ -385,7 +393,7 @@ export type HistoryBar = { id: string; label: string | null; releasedAt: string;
 
 const MONTH_LABEL_EN = MONTHS_EN.map(month => month.slice(0, 3));
 /** The period a stored result is for: the week-ending day of jobless claims, the quarter of GDP, else the month (ISM's id carries the
- * month it is released in, one after the month it covers). Null for FOMC (meetings, not periods). */
+ * month it is released in, one after the month it covers; so do the services PMI's). Null for FOMC (meetings, not periods). */
 export function periodOfRow(id: string): { frequency: "week" | "month" | "quarter"; period: string } | null {
   const key = indicatorKey(id);
   if (key === "fomc") return null;
@@ -393,7 +401,7 @@ export function periodOfRow(id: string): { frequency: "week" | "month" | "quarte
   if (key === "gdp") { const m = /^gdp-(\d{4})-q([1-4])/.exec(id); return m ? { frequency: "quarter", period: `${m[1]}-Q${m[2]}` } : null; }
   const m = /^[a-z]+-(\d{4}-\d{2})$/.exec(id);
   if (!m) return null;
-  return { frequency: "month", period: key === "ism" ? shiftMonth(m[1], -1) : m[1] };
+  return { frequency: "month", period: key === "ism" || key === "ismsvc" ? shiftMonth(m[1], -1) : m[1] };
 }
 const shiftPeriod = (frequency: "week" | "month" | "quarter", period: string, n: number) => frequency === "week" ? shiftWeek(period, n) : frequency === "month" ? shiftMonth(period, n) : shiftQuarter(period, n);
 function periodText(frequency: "week" | "month" | "quarter", period: string, lang: Lang) {

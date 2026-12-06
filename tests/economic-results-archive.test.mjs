@@ -54,13 +54,14 @@ test("the calendar reads the stored results, and the route answers the same for 
 // Dec 6 (owner, iPhone 13:18 JST): 「経済指標の結果が消えた」. Production's /api/research/economic-results held 14 rows and no
 // jobs-2026-11: the monitor's BLS reader failed on "was essentially unchanged in November (-6,000)" from Dec 4 13:30 UTC, and the
 // row shown until then came from a result post the feed keeps for 24 hours. The calendar lists that answer plus the hand-kept rows;
-// the November report must now come first, then claims, ADP and ISM, newest first.
+// the November report must now come first, then ISM services, claims, ADP and ISM manufacturing, newest first.
 test("with production's Dec 6 answer the November jobs report is listed first and every row is newest first", async () => {
   const captured = JSON.parse(await readFile(new URL("./fixtures/economic-results-prod-2026-12-06.json", import.meta.url), "utf8"));
   const archive = parseArchive(captured.eventResults);
   assert.equal(archive.some(row => row.id === "jobs-2026-11"), false, "the captured answer is the one without the November report");
   const rows = mergeEconomicResults([], [], withArchive([], archive));
-  assert.deepEqual(rows.slice(0, 4).map(row => row.id), ["jobs-2026-11", "claims-2026-11-28", "adp-2026-11", "ism-2026-12"]);
+  // Dec 6 (owner): the hand-kept ISM services row of Dec 3 (ISM非製造業景況指数, never stored: it had no reader) takes its place by time.
+  assert.deepEqual(rows.slice(0, 5).map(row => row.id), ["jobs-2026-11", "ismsvc-2026-12", "claims-2026-11-28", "adp-2026-11", "ism-2026-12"]);
   const jobs = rows[0];
   assert.equal(jobs.releasedAt, "2026-12-04T08:30:00-05:00");
   assert.equal(jobs.result.ja, "非農業部門雇用者数 -6,000人／失業率 4.0%");

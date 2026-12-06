@@ -127,6 +127,21 @@
       "group": "markets"
     },
     {
+      "publisher": "Google News ISM services 1",
+      "url": "https://news.google.com/rss/search?q=%22Services+PMI%22+ISM+when%3A2d&hl=en-US&gl=US&ceid=US%3Aen",
+      "group": "markets"
+    },
+    {
+      "publisher": "Google News ISM services 2",
+      "url": "https://news.google.com/rss/search?q=ISM+services+PMI+when%3A2d&hl=en-US&gl=US&ceid=US%3Aen",
+      "group": "markets"
+    },
+    {
+      "publisher": "Google News ISM services 3",
+      "url": "https://news.google.com/rss/search?q=%22Services+PMI%22+ISM+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen",
+      "group": "markets"
+    },
+    {
       "publisher": "Google News NFP 1",
       "url": "https://news.google.com/rss/search?q=nonfarm+payrolls+expected+when%3A2d&hl=en-US&gl=US&ceid=US%3Aen",
       "group": "markets"
@@ -311,8 +326,8 @@
       "feedGroup": "markets",
       "titleJa": "ISM製造業景況指数（12月）",
       "titleEn": "ISM manufacturing PMI (December)",
-      "from": "2027-01-04T14:55:00Z",
-      "until": "2027-01-07T00:00:00Z",
+      "from": "2027-01-05T14:55:00Z",
+      "until": "2027-01-08T00:00:00Z",
       "requirePublishers": 2,
       "numeric": {
         "level": true,
@@ -690,6 +705,150 @@
       "resultEn": "Consensus: nonfarm payrolls {value}",
       "noteJa": "報道の見出しが伝えた市場予想です(公式の数字ではありません)",
       "noteEn": "The consensus as stated in news headlines (not an official figure)."
+    },
+    {
+      "id": "ismsvc-2026-12",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ISM非製造業景況指数（11月）",
+      "titleEn": "ISM services PMI (November)",
+      "from": "2026-12-03T14:55:00Z",
+      "until": "2026-12-06T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "level": true,
+        "range": [
+          30,
+          75
+        ],
+        "must": [
+          "\\bISM\\b",
+          "\\bservices?\\b|non-?manufacturing"
+        ],
+        "mustNot": [
+          "(?<!non-)(?<!non )\\bmanufactur"
+        ],
+        "release": {
+          "label": "ISM（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ISM"
+          ],
+          "pattern": "^Services PMI®? at (?P<num>\\d{2}(?:\\.\\d)?)%"
+        }
+      },
+      "resultJa": "非製造業景況指数 {value}（50が拡大と縮小の境目）",
+      "resultEn": "Services PMI {value} (50 separates expansion from contraction)",
+      "noteJa": "ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+      "noteEn": "Read from ISM's release and news headlines; check ISM's official release."
+    },
+    {
+      "id": "ismsvc-2027-01",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ISM非製造業景況指数（12月）",
+      "titleEn": "ISM services PMI (December)",
+      "from": "2027-01-07T14:55:00Z",
+      "until": "2027-01-10T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "level": true,
+        "range": [
+          30,
+          75
+        ],
+        "must": [
+          "\\bISM\\b",
+          "\\bservices?\\b|non-?manufacturing"
+        ],
+        "mustNot": [
+          "(?<!non-)(?<!non )\\bmanufactur"
+        ],
+        "release": {
+          "label": "ISM（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ISM"
+          ],
+          "pattern": "^Services PMI®? at (?P<num>\\d{2}(?:\\.\\d)?)%"
+        }
+      },
+      "resultJa": "非製造業景況指数 {value}（50が拡大と縮小の境目）",
+      "resultEn": "Services PMI {value} (50 separates expansion from contraction)",
+      "noteJa": "ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+      "noteEn": "Read from ISM's release and news headlines; check ISM's official release."
+    },
+    {
+      "id": "ismsvc-2027-02",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ISM非製造業景況指数（1月）",
+      "titleEn": "ISM services PMI (January)",
+      "from": "2027-02-03T14:55:00Z",
+      "until": "2027-02-06T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "level": true,
+        "range": [
+          30,
+          75
+        ],
+        "must": [
+          "\\bISM\\b",
+          "\\bservices?\\b|non-?manufacturing"
+        ],
+        "mustNot": [
+          "(?<!non-)(?<!non )\\bmanufactur"
+        ],
+        "release": {
+          "label": "ISM（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ISM"
+          ],
+          "pattern": "^Services PMI®? at (?P<num>\\d{2}(?:\\.\\d)?)%"
+        }
+      },
+      "resultJa": "非製造業景況指数 {value}（50が拡大と縮小の境目）",
+      "resultEn": "Services PMI {value} (50 separates expansion from contraction)",
+      "noteJa": "ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+      "noteEn": "Read from ISM's release and news headlines; check ISM's official release."
+    },
+    {
+      "id": "ismsvc-2027-03",
+      "kind": "indicator",
+      "feedGroup": "markets",
+      "titleJa": "ISM非製造業景況指数（2月）",
+      "titleEn": "ISM services PMI (February)",
+      "from": "2027-03-03T14:55:00Z",
+      "until": "2027-03-06T00:00:00Z",
+      "requirePublishers": 2,
+      "numeric": {
+        "level": true,
+        "range": [
+          30,
+          75
+        ],
+        "must": [
+          "\\bISM\\b",
+          "\\bservices?\\b|non-?manufacturing"
+        ],
+        "mustNot": [
+          "(?<!non-)(?<!non )\\bmanufactur"
+        ],
+        "release": {
+          "label": "ISM（公式発表）",
+          "outlets": [
+            "PR Newswire",
+            "ISM"
+          ],
+          "pattern": "^Services PMI®? at (?P<num>\\d{2}(?:\\.\\d)?)%"
+        }
+      },
+      "resultJa": "非製造業景況指数 {value}（50が拡大と縮小の境目）",
+      "resultEn": "Services PMI {value} (50 separates expansion from contraction)",
+      "noteJa": "ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+      "noteEn": "Read from ISM's release and news headlines; check ISM's official release."
     }
   ]
 }

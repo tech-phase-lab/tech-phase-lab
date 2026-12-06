@@ -72,14 +72,20 @@ export const claimsReleases: { id: string; at: string }[] = Array.from({ length:
  * - GDP: BEA's release schedules for 2026 and 2027 (bea.gov/news/schedule/full and /news/schedule/next-year, read 2026-11-28):
  *   Q3 third estimate Dec 23, Q4 advance Jan 28, Q4 second Feb 25, Q4 third Mar 31 (read again 2026-12-02), each at 8:30 a.m. ET.
  *   Retail sales read again 2026-12-02: Dec 16, Jan 15, Feb 17 and Mar 16 (February's data; after daylight time begins, so EDT).
- * - ISM manufacturing PMI: 10:00 a.m. ET on the first business day of the month. December 1, 2026 is stated in ISM's October report
- *   (PR Newswire, Nov 2); January 4 (Jan 1 is a holiday, Jan 2-3 a weekend) and February 1, 2027 follow that rule, as ISM's own
- *   calendar page could not be read (it answers a captcha). March 1, 2027 (a Monday) follows the same rule. */
+ * - ISM manufacturing PMI: 10:00 a.m. ET on the first business day of the month, except January (the second). December 1, 2026 is stated
+ *   in ISM's October report (PR Newswire, Nov 2); January 5, 2027 is stated in ISM's November report (PR Newswire, Dec 1: "in January
+ *   ... the second business day", "Tuesday, January 5, 2027"; it was January 4 here until Dec 6). February 1 and March 1, 2027 (Mondays)
+ *   follow the rule, as ISM's own calendar page could not be read (it answers a captcha or a sign-in).
+ * - ISM services PMI (ISM非製造業景況指数; owner, Dec 6): 10:00 a.m. ET on the third business day of the month, except January (the
+ *   fourth). December 3, 2026 is stated in ISM's October Services report (PR Newswire, Nov 4); January 7, 2027 in its November report
+ *   (PR Newswire, Dec 3: "Thursday, January 7, 2027"). February 3 and March 3, 2027 (Wednesdays) follow the rule stated there. Every
+ *   release needs an "ismsvc-" watch in scripts/research/event_watches.json. */
 export const indicatorReleases: { id: string; at: string }[] = [
   ["retail", "2026-12-16T08:30:00-05:00"], ["retail", "2027-01-15T08:30:00-05:00"], ["retail", "2027-02-17T08:30:00-05:00"],
   ["gdp", "2026-12-23T08:30:00-05:00"], ["gdp", "2027-01-28T08:30:00-05:00"], ["gdp", "2027-02-25T08:30:00-05:00"],
   ["retail", "2027-03-16T08:30:00-04:00"], ["gdp", "2027-03-31T08:30:00-04:00"],
-  ["ism", "2026-12-01T10:00:00-05:00"], ["ism", "2027-01-04T10:00:00-05:00"], ["ism", "2027-02-01T10:00:00-05:00"], ["ism", "2027-03-01T10:00:00-05:00"],
+  ["ism", "2026-12-01T10:00:00-05:00"], ["ism", "2027-01-05T10:00:00-05:00"], ["ism", "2027-02-01T10:00:00-05:00"], ["ism", "2027-03-01T10:00:00-05:00"],
+  ["ismsvc", "2026-12-03T10:00:00-05:00"], ["ismsvc", "2027-01-07T10:00:00-05:00"], ["ismsvc", "2027-02-03T10:00:00-05:00"], ["ismsvc", "2027-03-03T10:00:00-05:00"],
 ].map(([key, at]) => ({ id: `${key}-release-${at.slice(0, 10)}`, at }));
 
 export const calendarEvents: CalendarEvent[] = [
@@ -517,6 +523,15 @@ export const economicResults = [{
   detail: { ja: "ADPの発表（PR Newswire）で、11月の民間の雇用者数の変化は+76,000人でした。10月分は+86,000人から+67,000人に修正されました。", en: "ADP's release (PR Newswire) shows private-sector employment up 76,000 in November; October was revised from 86,000 to 67,000." },
   sourceUrl: "https://www.prnewswire.com/news-releases/adp-national-employment-report-private-sector-employment-increased-by-76-000-jobs-in-november-302955374.html",
   verifiedOn: "2026-12-02",
+}, {
+  // Dec 6 (owner): ISM's services PMI had no reader before this day, so the November report (Dec 3) was never stored. Checked against
+  // ISM's own release on PR Newswire (55.8; October's figure 54.5). The automatic reader replaces this row (same id) when it reads it.
+  id: "ismsvc-2026-12", title: { ja: "ISM非製造業景況指数（11月）", en: "ISM services PMI (November)" },
+  sourceName: "ISM", releasedAt: "2026-12-03T10:00:00-05:00",
+  result: { ja: "非製造業景況指数 55.8（50が拡大と縮小の境目）", en: "Services PMI 55.8 (50 separates expansion from contraction)" },
+  detail: { ja: "ISMの発表（PR Newswire）で、11月の非製造業景況指数は55.8でした。10月の54.5から1.3ポイント上昇しました。", en: "ISM's release (PR Newswire) shows the Services PMI at 55.8 in November, up 1.3 points from October's 54.5." },
+  sourceUrl: "https://www.prnewswire.com/news-releases/services-pmi-at-55-8-november-2026-ism-services-pmi-report-302955892.html",
+  verifiedOn: "2026-12-06",
 }, {
   // Confirmed on the night of Nov 4 (ADP's own release on PR Newswire, CNBC and others all give +86,000). The automatic reader replaces this row (same id) when it has the same figure from the sources.
   id: "adp-2026-10", title: { ja: "ADP雇用統計（10月）", en: "ADP employment report (October)" },

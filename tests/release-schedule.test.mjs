@@ -25,7 +25,9 @@ test("the indicators that are not timed calendar rows are shipped for the missin
   assert.equal(at("ism-release-2027-03-01"), "2027-03-01T15:00:00.000Z");
   assert.ok(alerts.every(event => event.kind === "economic" && event.phase === "release" && event.titleJa && event.indicator));
   // Kept apart from the calendar rows, which the weekly issue lists as next week's agenda.
-  assert.ok(!releaseSchedule().some(event => /^(?:claims|gdp|retail|ism)-release-/.test(event.id)));
+  assert.equal(at("ismsvc-release-2027-03-03"), "2027-03-03T15:00:00.000Z");
+  assert.equal(alerts.find(event => event.id === "ismsvc-release-2027-01-07")?.titleJa, "ISM非製造業景況指数");
+  assert.ok(!releaseSchedule().some(event => /^(?:claims|gdp|retail|ism|ismsvc)-release-/.test(event.id)));
   const adp = releaseSchedule().filter(event => event.indicator === "adp").map(event => event.at);
   assert.deepEqual(adp.slice(-3), ["2027-02-03T13:15:00.000Z", "2027-03-03T13:15:00.000Z", "2027-03-31T12:15:00.000Z"]);
 });

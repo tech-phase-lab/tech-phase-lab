@@ -65,6 +65,13 @@ class Archive(unittest.TestCase):
             self.assertEqual(web_push.economic_items([], events.public_view(db) + archive.answer(db)["eventResults"])[0]["kind"], "claims")
             self.assertFalse(any(item["kind"] in ("pce", "cpi", "jobs") for item in web_push.economic_items([], archive.answer(db)["eventResults"])))
 
+    def test_ism_services_results_are_answered_beside_manufacturing(self):
+        # Dec 6 (owner): ISM非製造業景況指数 ("ismsvc-…", stored by its headline watch) is kept for the calendar like the manufacturing PMI.
+        with events.connect(self.path) as db:
+            events._store(db, "ismsvc-2026-12", "published", {"id": "ismsvc-2026-12", "releasedAt": "2026-12-03T15:00:00+00:00", "resultJa": "非製造業景況指数 55.8"}, NOW)
+            events._store(db, "ism-2026-12", "published", {"id": "ism-2026-12", "releasedAt": "2026-12-01T15:01:06+00:00", "resultJa": "製造業景況指数 55.4"}, NOW)
+            self.assertEqual([row["id"] for row in archive.answer(db)["eventResults"]], ["ismsvc-2026-12", "ism-2026-12"])
+
     def test_a_withdrawn_row_and_another_readers_row_are_left_alone_a_better_translation_is_taken(self):
         with events.connect(self.path) as db:
             archive.archive(db, [PCE, CPI], NOW)
