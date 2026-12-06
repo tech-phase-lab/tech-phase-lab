@@ -62,7 +62,8 @@ const NAMES: Record<string, string> = { MU: "マイクロン", SKHY: "SKハイ�
 
 const DotMark = ({ dot }: { dot: Dot | null }) => dot ? <i className={calendarStyles.dot} data-dot={dot} aria-hidden="true" /> : null;
 const Name = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <th scope="row">{row.label[lang]}{row.basis && <small>{row.basis[lang]}</small>}</th>;
-const Yoy = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <td className={calendarStyles.cardYoy} data-tone={row.yoyTone ?? undefined}>{row.yoy?.[lang] ?? ""}</td>;
+// a loss shows only the year-ago figure (one line, as a percentage); its words (赤字縮小（前年−0.87ドル）) are the cell's title
+const Yoy = ({ row, lang }: { row: CardRow; lang: "ja" | "en" }) => <td className={calendarStyles.cardYoy} data-tone={row.yoyTone ?? undefined} title={row.yoyWords?.[lang]}>{row.yoy?.[lang] ?? ""}</td>;
 
 function Copy({ text, ready, lang }: { text: string; ready: boolean; lang: "ja" | "en" }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");

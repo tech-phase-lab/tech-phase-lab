@@ -16,6 +16,9 @@ export type Dot = "up" | "even" | "down";
 export type CardRow = {
   key: string; label: Text; basis: Text | null; actual: Text; consensus: Text | null; yoy: Text | null; yoyTone: "up" | "down" | null;
   dot: Dot | null; share?: string; note?: Text;
+  /** A loss on either side: the words with the year-ago figure written out (赤字縮小（前年−0.87ドル）), for the copy for X and the
+   * cell's title; the cell itself shows only the year-ago figure (`yoy`: 前年−0.87), so it keeps the one line a percentage takes. */
+  yoyWords?: Text;
   /** A figure the card must show that the release does not print (owner, Dec 2: 「資料に記載なし」). */
   absent?: boolean;
 };
@@ -125,7 +128,7 @@ function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | nul
     stated: (c as { growth?: string } | undefined)?.growth };
 }
 
-function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | null } {
+function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | null; words?: Text } {
   if (NO_YOY.has(d.key)) return { yoy: null, change: null };
   if (d.kind === "percent") return d.before === null ? { yoy: null, change: null } : { yoy: pt(round(d.now, 1) - round(d.before, 1)), change: round(d.now, 1) - round(d.before, 1) };
   if (d.stated && /^[+-]\d+(?:\.\d+)?%$/.test(d.stated)) { const v = Number(d.stated.slice(0, -1)); return { yoy: pct(v, digits), change: v }; }
@@ -133,10 +136,18 @@ function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | n
   if (d.before > 0 && d.now >= 0) { const v = (d.now - d.before) / d.before * 100; return { yoy: pct(v, digits), change: v }; }
   const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Swung to a profit" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Swung to a loss" }
     : d.now > d.before ? { ja: "赤字縮小", en: "Loss narrowed" } : { ja: "赤字拡大", en: "Loss widened" };
-  // Dec 6 (owner: 「赤字縮小だけってどういうこと？数字は？」): a loss has no meaningful percentage, so the year-ago figure itself follows the word
-  // (SNOW Q3 FY2027: EPS −0.65ドル, 赤字縮小（前年−0.87ドル）).
-  const withAgo = d.beforeText ? { ja: `${words.ja}（前年${d.beforeText.ja}）`, en: `${words.en} (yr ago ${d.beforeText.en})` } : words;
-  return { yoy: withAgo, change: d.now > d.before ? 1 : -1 };
+  // Dec 6 (owner: 「赤字縮小だけってどういうこと？数字は？」): a loss has no meaningful percentage, so the year-ago figure is shown instead.
+  // Owner, same day: 「赤字縮小（前年−0.87ドル）これにしたら枠に収まらないだろ？行数が変わるかどうかも常に意識してくれ」: the cell takes the
+  // place of a percentage and must stay one line inside the card at 360px, so it holds only the figure, written as the 予想 column
+  // writes one (no ドル: 前年−0.87, 前年−3.295億; "vs −$0.87"). Narrowed / widened is the cell's colour, as for a percentage; the words
+  // stay in the copy for X and the cell's title (`yoyWords`). tests/earnings-card-loss-yoy.test.mjs keeps every such text within
+  // the width measured at 360px.
+  if (!d.beforeText) return { yoy: words, change: d.now > d.before ? 1 : -1 };
+  // under a million in English in millions too (money() writes −$756000.0, which the cell cannot hold)
+  const currency = /^−?(\D+?)\d/.exec(d.beforeText.en)?.[1] ?? "$";
+  const en = d.kind === "money" && Math.abs(d.before) < 1e6 ? `${d.before < 0 ? "−" : ""}${currency}${fixed(Math.abs(d.before) / 1e6, 2)}M` : d.beforeText.en;
+  const ago = { ja: `前年${d.beforeText.ja.replace(/(?<!台湾)ドル$/, "")}`, en: `vs ${en}` };
+  return { yoy: ago, change: d.now > d.before ? 1 : -1, words: { ja: `${words.ja}（前年${d.beforeText.ja}）`, en: `${words.en} (yr ago ${d.beforeText.en})` } };
 }
 
 /** ±1% against the expectation (rates: the same tenth of a point), above or below otherwise. */
@@ -244,11 +255,11 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
 
   const mode: EarningsCard["mode"] = [...drafts.results, ...drafts.outlook].some(d => d.consensus !== null) ? "consensus" : "yoy";
   const row = (d: Draft, digits: number): CardRow => {
-    const { yoy, change } = yoyOf(d, digits);
+    const { yoy, change, words } = yoyOf(d, digits);
     const dot = mode === "consensus" ? versus(d) : d.key.startsWith("guidance-") ? null : versusYearAgo(d, change);
     return { key: d.key, label: d.label, basis: d.basis, actual: d.actual, consensus: d.consensusText, yoy,
       yoyTone: yoy ? (change !== null && change < 0 ? "down" : change !== null && change > 0 ? "up" : null) : null, dot,
-      ...(d.share ? { share: d.share } : {}), ...(d.note ? { note: d.note } : {}) };
+      ...(d.share ? { share: d.share } : {}), ...(d.note ? { note: d.note } : {}), ...(words ? { yoyWords: words } : {}) };
   };
   const others = drafts.others.map(d => row(d, 1));
   // a year-ago GAAP net income far above the adjusted one (both the release's reconciliation) carried one-time gains (MRVL Q3 FY26 sold
@@ -315,7 +326,7 @@ export function cardCopy(ticker: string, period: Text, card: EarningsCard): stri
   const name = (r: CardRow) => `${r.label.ja}${r.basis ? `（${r.basis.ja}）` : ""}`;
   const est = (r: CardRow) => !r.consensus ? "" : `（予想 ${r.consensus.ja}${r.consensus.ja.endsWith("%") ? "" : "ドル"}）`;
   const line = (r: CardRow, withShare = false) => [`🔹 ${name(r)} ${r.actual.ja}${est(r)}`, card.mode === "consensus" && r.consensus ? mark(r.dot) : "",
-    withShare && r.share ? `構成比${r.share}` : "", r.yoy && r.yoy.ja !== "記載なし" ? `前年比${r.yoy.ja}` : ""].filter(Boolean).join(" ");
+    withShare && r.share ? `構成比${r.share}` : "", r.yoy && r.yoy.ja !== "記載なし" ? `前年比${(r.yoyWords ?? r.yoy).ja}` : ""].filter(Boolean).join(" ");
   const shown = (rows: CardRow[]) => rows.filter(r => !r.absent);
   const blocks = [`【$${ticker} ${period.ja} 決算速報】`, shown(card.results).map(r => line(r)).join("\n")];
   if (card.segments.length) blocks.push(["事業別の売上", ...card.segments.map(r => line(r, true))].join("\n"));
