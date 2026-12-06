@@ -52,7 +52,7 @@ test("capital map holdings show their usual names, not SEC capitals", () => {
   assert.equal(capitalIssuerName("ISHARES TR"), "iShares Trust");
   assert.equal(capitalIssuerName("BARRICK MNG CORP"), "Barrick Mining");
   assert.equal(capitalHoldingName("Bank of America", "BAC"), "Bank of America");
-  assert.match(read("lib/research/capital-map-data.ts"), /name: capitalHoldingName\(row\.name, row\.ticker\)/);
+  assert.match(read("lib/research/capital-map-data.ts"), /name: capitalHoldingName\(row\.name, listedOutsideUs\(row\.securityId\) \? null : row\.ticker\)/);
 });
 
 test("no member sees the reviewers' English check memos in a source name", () => {

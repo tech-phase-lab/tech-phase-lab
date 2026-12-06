@@ -4,8 +4,10 @@
  * new tiles go to public/logos and are added to STOCK_LOGOS (lib/research/stock-logos.ts); every tile already there is kept as it is.
  *
  * Usage (from the repository root): node --experimental-strip-types scripts/logos/daily_logos.mts <work dir> [TICKER ...]
- * Without tickers it needs RESEARCH_MONITOR_URL and RESEARCH_MONITOR_TOKEN (the site's monitor address and server token). The tiles reach the
- * site with the next deploy of the changed files; this script never commits, pushes or deploys. */
+ * Without tickers it reads the list from LOGOS_WANTED_URL — the site's public route (https://techphase.app/api/research/logos/wanted), which
+ * reads the monitor with the site's own server token, so the daily GitHub Actions job (.github/workflows/daily-logos.yml) needs no secret —
+ * or else from the monitor itself (RESEARCH_MONITOR_URL and RESEARCH_MONITOR_TOKEN). The tiles reach the site with the next deploy of the
+ * changed files; this script never commits, pushes or deploys (the workflow opens a pull request). */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -16,7 +18,16 @@ export const MAX_PER_RUN = 200;
 
 /** The tickers the monitor holds, most asked first. */
 export async function wantedTickers(env: Record<string, string | undefined> = process.env, fetcher: typeof fetch = fetch): Promise<string[]> {
-  if (!env.RESEARCH_MONITOR_URL || !env.RESEARCH_MONITOR_TOKEN) throw new Error("RESEARCH_MONITOR_URL and RESEARCH_MONITOR_TOKEN are needed");
+  if (env.LOGOS_WANTED_URL) {
+    const url = new URL(env.LOGOS_WANTED_URL);
+    if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("LOGOS_WANTED_URL must be https");
+    const response = await fetcher(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+    const body = await response.json().catch(() => null) as { ok?: boolean; tickers?: unknown; available?: boolean } | null;
+    if (!response.ok || !body?.ok || !Array.isArray(body.tickers)) throw new Error(`site answered ${response.status}`);
+    if (body.available === false) console.log("the site could not read the monitor's list (not deployed yet, or unreachable): nothing to make");
+    return body.tickers.filter((t): t is string => typeof t === "string");
+  }
+  if (!env.RESEARCH_MONITOR_URL || !env.RESEARCH_MONITOR_TOKEN) throw new Error("LOGOS_WANTED_URL, or RESEARCH_MONITOR_URL and RESEARCH_MONITOR_TOKEN, are needed");
   const url = new URL(env.RESEARCH_MONITOR_URL);
   url.pathname = `${url.pathname.replace(/\/$/, "")}/logos/wanted/list`; url.search = ""; url.hash = "";
   const response = await fetcher(url, { method: "POST", headers: { Authorization: `Bearer ${env.RESEARCH_MONITOR_TOKEN}`, "Content-Type": "application/json" },

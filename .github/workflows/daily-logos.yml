@@ -1,0 +1,75 @@
+name: Daily logos
+
+# Owner, Dec 6: 「新しい銘柄のロゴを毎日作る仕組みを動かしましょう」. A stock opened from the stock search without a logo tile is noted by the site
+# (lib/research/logo-requests.ts → the monitor's POST /logos/wanted). Once a day this job reads that list from the site's public route
+# https://techphase.app/api/research/logos/wanted (ticker symbols only; the site reads the monitor with its own server token), makes the tiles
+# with the same pipeline as every other logo (scripts/logos/daily_logos.mts → fetch_logos.mts → normalize_logos.py; the logo sources need no
+# key) and, only when tiles were added, opens a pull request into codex/research-preview. It needs no repository secret (GITHUB_TOKEN only).
+# It never merges or deploys; a person looks at the new tiles and runs the preview checks before they ship.
+
+on:
+  schedule:
+    - cron: "23 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-logos
+  cancel-in-progress: false
+
+jobs:
+  logos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/research-preview
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: python -m pip install pillow==12.3.0
+      - name: Make the tiles still wanted
+        id: logos
+        env:
+          LOGOS_WANTED_URL: https://techphase.app/api/research/logos/wanted
+        run: |
+          node --experimental-strip-types scripts/logos/daily_logos.mts "$RUNNER_TEMP/logos" | tee "$RUNNER_TEMP/logos.log"
+          git add -N public/logos
+          if git diff --quiet -- public/logos lib/research/stock-logos.ts; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "made=$(grep -m1 '^made ' "$RUNNER_TEMP/logos.log" | cut -c1-200)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open a pull request
+        if: steps.logos.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MADE: ${{ steps.logos.outputs.made }}
+        run: |
+          branch="logos/daily-$(date -u +%Y-%m-%d)"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::notice::$branch already exists; not opening another pull request."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add public/logos lib/research/stock-logos.ts
+          git commit -m "ロゴ: 銘柄検索で開かれた銘柄のタイルを追加 ($MADE)"
+          git push origin "$branch"
+          # Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests"; without it the
+          # branch is still pushed and the run says where to open the pull request by hand.
+          gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="ロゴ: 新しい銘柄のタイル $(date -u +%Y-%m-%d)" \
+            -f head="$branch" -f base="codex/research-preview" \
+            -f body="Made by .github/workflows/daily-logos.yml (scripts/logos/daily_logos.mts) for the stocks opened from the stock search without a logo. $MADE. Look at each new tile in public/logos (a wrong or unreadable picture goes to NOT_LOGOS in scripts/logos/normalize_logos.py) and run the preview checks before merging." \
+            || echo "::warning::Pushed $branch but could not open the pull request; open it from ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/codex/research-preview...$branch"
