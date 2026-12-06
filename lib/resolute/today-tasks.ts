@@ -238,6 +238,12 @@ export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | un
   return { ...fixed, line, source: "ai" };
 }
 
+/** 今夜のひと息 is for a night after a fall (lib/resolute/tonight.ts; the home's rule tile reads 「暴落の夜に開く」; owner, Dec 6:
+ * 「今夜のひと息って暴落の時に見るんじゃないの？」). Its button is shown only on the days that come from a fall: the exit line reached,
+ * a buy-more line reached, and a ★3+ news day that did not rise (むやみに動かない). Never on an ordinary day or a rising one. */
+export const TONIGHT_KINDS: readonly TodayKind[] = ["exit", "buy", "still"];
+export const showsTonight = (kind: TodayKind) => TONIGHT_KINDS.includes(kind);
+
 // ── Today's ticks ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Ticks are for today only, kept on this device; on another day they are all empty again. */
 export const TODAY_CHECKS_KEY = "resolute-today-checks";

@@ -48,6 +48,8 @@
 .chartHead .chartStage { font-size:20px; }
 .chartMove { display:inline-flex; align-items:baseline; gap:4px; }
 .moveLabel { font-size:10.5px; color:#a3a8b5; }
+/* The move itself in the card's own font (owner, Dec 6: it read as a different, serif face), with tabular numerals. */
+.chartMove .moveFigure { font-family:var(--font); font-size:18px; font-variant-numeric:tabular-nums; }
 .chartWaiting { font-family:var(--font); font-size:14px; font-weight:400; color:var(--sub)!important; }
 .chartHead small { margin-left:auto; font-size:11px; color:var(--sub); }
 .up { color:var(--up); font-family:var(--serif); font-size:18px; }

@@ -1,7 +1,7 @@
 "use client";
 import {useState} from 'react';
 import {gaugeReading,gaugeStatus,temperatureLabels,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
-import {chartTicks,fromFirstPct,monthMarks,tickLabel} from '@/lib/resolute/chart-axis';
+import {chartTicks,fromFirstPct,lineAgreesWithMove,monthMarks,tickLabel} from '@/lib/resolute/chart-axis';
 import {ReviewLink as Link} from '../review-context';
 import s from './reference.module.css';
 
@@ -29,8 +29,8 @@ export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'
  const en=locale==='en',[index,setIndex]=useState<Index>('nas100');
  const reading=sample?null:gaugeReading(snapshot,index);
  const label=sample?temperatureLabels[locale][4]:reading?temperatureLabels[locale][reading.band]:gaugeStatus(snapshot,index,en);
- const move=reading?snapshot?.moves?.[index]?.changePercent??null:null;
- const line=reading?snapshot?.trail?.[index]??null:null,{points,ticks}=line?chartPoints(line):{points:[],ticks:[]};
+ const dayMove=reading?snapshot?.moves?.[index]??null:null,move=dayMove?.changePercent??null;
+ const trail=reading?snapshot?.trail?.[index]??null:null,line=trail&&lineAgreesWithMove(trail,dayMove)?trail:null,{points,ticks}=line?chartPoints(line):{points:[],ticks:[]};
  const months=line&&points.length?monthMarks(line.map(b=>b.date),locale):[];
  const d=points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' '),last=points.at(-1);
  const close=reading?new Intl.DateTimeFormat(en?'en-US':'ja-JP',{month:en?'short':'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(reading.asOf+'T12:00:00Z')):null;
@@ -38,7 +38,7 @@ export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'
   <div className={s.chartTabs} role="group" aria-label={en?'Index':'指数'}>{(['nas100','sox'] as const).map(i=><button key={i} type="button" aria-pressed={index===i} onClick={()=>setIndex(i)}>{NAME[i][locale]}</button>)}</div>
   <div className={s.chartHead} aria-live="polite" aria-atomic="true">
    <Link href="/resolute/thermometer" className={`${s.chartStage} ${reading||sample?'':s.chartWaiting}`}>{label}</Link>
-   {move!==null?<span className={s.chartMove}><span className={s.moveLabel}>{en?'1D':'前日比'}</span><span className={move>0?s.up:move<0?s.down:''}>{signed(move)}</span></span>:null}
+   {move!==null?<span className={s.chartMove}><span className={s.moveLabel}>{en?'1D':'前日比'}</span><span className={`${s.moveFigure} ${move>0?s.up:move<0?s.down:''}`}>{signed(move)}</span></span>:null}
    {sample?<small>{en?'Display sample':'表示見本'}</small>:close?<small>{en?`${close} close`:`${close} 終値`}</small>:null}
   </div>
   {d&&last?<div className={s.chartBox}><div className={s.chartPlot}>

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chartTicks,fromFirstPct,monthMarks,tickLabel} from '../lib/resolute/chart-axis.ts';
+import {chartTicks,fromFirstPct,lineAgreesWithMove,monthMarks,tickLabel} from '../lib/resolute/chart-axis.ts';
 import {todayView,todayViewWithAi,todayKind,taskFits,lineFits,textUnits,textWidthPx,PHONE_TEXT_PX,TASK_MAX_UNITS,VALUE_MAX_UNITS,TODAY_HEADLINES,
- amountCopy,readChecks,writeChecks,localDay,rulebookHref,storyHref} from '../lib/resolute/today-tasks.ts';
+ amountCopy,readChecks,writeChecks,localDay,rulebookHref,storyHref,showsTonight,TONIGHT_KINDS} from '../lib/resolute/today-tasks.ts';
 import {linkedChapter,rulebookChapters} from '../lib/resolute/rulebook.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
@@ -28,7 +28,7 @@ test('chart axis: % from the first close; the step is the smallest of 2/4/5/10 t
  assert.deepEqual([4,0,-4,-8].map(tickLabel),['+4%','0%','−4%','−8%']);
  // TP大型株100 and TP半導体40 get their own lines: the card computes them from each index's own series.
  const chart=read('app/resolute/home/market-chart-card.tsx');
- assert.match(chart,/const line=reading\?snapshot\?\.trail\?\.\[index\]\?\?null:null,\{points,ticks\}=line\?chartPoints\(line\)/);
+ assert.match(chart,/const trail=reading\?snapshot\?\.trail\?\.\[index\]\?\?null:null,line=trail&&lineAgreesWithMove\(trail,dayMove\)\?trail:null,\{points,ticks\}=line\?chartPoints\(line\)/);
  assert.match(chart,/key=\{`g-\$\{index\}-\$\{t\.v\}`\}/);
 });
 
@@ -191,4 +191,47 @@ test('no rules yet: one row, 「自分のルールを決めましょう」 and a
 test('operator access is untouched: the owner accounts still open the home with every feature',async()=>{
  const {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID,isOwnerAccount}=await import('../lib/membership/entitlements.ts');
  for(const id of [OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID])assert.equal(isOwnerAccount(id),true);
+});
+
+// Owner, Dec 6 (「グラフなんか変じゃね？」): the screenshot's TP半導体40 line fell from +7.8% to +1.5% on its last day while 前日比 read
+// +0.8%. That review snapshot had been made by hand (12/3 107.75 → 12/4 101.5 = −5.8%); the real snapshot takes both from the same levels.
+test('chart: the last point is the last close and agrees with 前日比; a line that disagrees is not drawn',async()=>{
+ const {basketTrail}=await import('../lib/resolute/thermometer-provider.ts');
+ const {dailyMove}=await import('../lib/resolute/thermometer-basket.ts');
+ const dates=[];for(let d=new Date('2026-08-20T12:00:00Z');dates.length<70;d.setUTCDate(d.getUTCDate()+1))if(d.getUTCDay()%6&&d.toISOString().slice(0,10)!=='2026-11-26')dates.push(d.toISOString().slice(0,10));
+ let level=1834.27;const levels=dates.map((date,i)=>({date,close:level*=1+Math.sin(i*1.7)*0.012}));
+ const session=dates.at(-1),line=basketTrail(levels,session),move=dailyMove(levels,session);
+ assert.equal(line.at(-1).date,session);assert.equal(line.at(-2).date,move.previousDate);
+ const pct=fromFirstPct(line.map(b=>b.close));
+ const real=(levels.at(-1).close/levels.at(-63).close-1)*100;
+ assert.ok(Math.abs(pct.at(-1)-real)<0.02,'the last point is the last close, as % from the first day');
+ assert.ok(Math.abs((pct.at(-1)+100)/(pct.at(-2)+100)*100-100-move.changePercent)<0.02,'the last segment is the day’s move');
+ assert.equal(lineAgreesWithMove(line,move),true);
+ assert.equal(lineAgreesWithMove(line,null),true,'no move stored: nothing to contradict');
+ // The hand-made review data behind the owner's screenshot.
+ const shot=[{date:'2026-12-02',close:106.99},{date:'2026-12-03',close:107.75},{date:'2026-12-04',close:101.5}];
+ assert.equal(lineAgreesWithMove(shot,{date:'2026-12-04',previousDate:'2026-12-03',changePercent:0.8}),false);
+ assert.equal(lineAgreesWithMove(shot,{date:'2026-12-04',previousDate:'2026-12-03',changePercent:-5.8}),true);
+ assert.equal(lineAgreesWithMove(shot,{date:'2026-12-04',previousDate:'2026-12-02',changePercent:-5.8}),false,'another previous day');
+ assert.equal(lineAgreesWithMove(shot.slice(0,2),{date:'2026-12-04',previousDate:'2026-12-03',changePercent:0.8}),false,'another last day');
+ // The line is straight segments between the closes (no curve that could overshoot them).
+ const chart=read('app/resolute/home/market-chart-card.tsx');
+ assert.ok(chart.includes("const d=points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ')"));assert.ok(!/bezier|catmull|spline|[CQST]\$\{p/i.test(chart));
+ // The end dot is unchanged: green, red on a down day.
+ assert.ok(chart.includes("className={`${s.chartDot} ${move!==null&&move<0?s.dotDown:''}`}"));
+});
+
+test('chart head: the move is set in the card’s own font with tabular numerals (not the serif face)',()=>{
+ const chart=read('app/resolute/home/market-chart-card.tsx'),css=read('app/resolute/home/reference.module.css');
+ assert.ok(chart.includes("<span className={`${s.moveFigure} ${move>0?s.up:move<0?s.down:''}`}>{signed(move)}</span>"));
+ assert.match(css,/\.chartMove \.moveFigure \{ font-family:var\(--font\); font-size:18px; font-variant-numeric:tabular-nums; \}/);
+});
+
+test('今夜のひと息: the button is shown only on a day after a fall (exit line, buy-more line, むやみに動かない)',()=>{
+ assert.deepEqual([...TONIGHT_KINDS],['exit','buy','still']);
+ const shown=Object.fromEntries(Object.keys(TODAY_HEADLINES).map(k=>[k,showsTonight(k)]));
+ assert.deepEqual(shown,{exit:true,buy:true,overbuy:false,chase:false,still:true,usual:false});
+ const card=read('app/resolute/home/today-card.tsx');
+ assert.ok(card.includes("{showsTonight(view.kind)?<Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href=\"/resolute/tonight\">{en?'A moment to breathe':'今夜のひと息'}</Link>:null}"));
+ assert.ok(card.includes("href=\"/resolute/notebook\">{en?'Open your rulebook →':'一冊を開く →'}</Link>"),'一冊を開く stays on every day');
 });

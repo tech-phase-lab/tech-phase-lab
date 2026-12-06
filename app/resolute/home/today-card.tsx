@@ -5,7 +5,7 @@ import {ReviewLink as Link,useNotificationClient,usePlanClient,useReview} from '
 import {recall,remember} from '@/lib/resolute/view-memory';
 import {HOME_STALE_AFTER_MS} from './use-fresh-home';
 import {parseTodayPlanResponse,type TodayInput,type TodayPlan} from '@/lib/resolute/today-plan';
-import {todayViewWithAi,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
+import {todayViewWithAi,showsTonight,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
 import {firstDropPct,FIRST_LINE_PRICE_MAX_AGE_MS} from '@/lib/resolute/first-line';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
 import {gaugeReading,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
@@ -104,7 +104,7 @@ export function todayTaskInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefi
 
 /** 今日やること (owner, Nov 25; pack resolute-home-1206 §3–4): the gold-bordered card at the top of TODAY.
  * No saved rules: one line, 「自分のルールを決めましょう」 and a small gold 「今すぐ作る」. With rules: the day's headline, one line, and up to
- * three tasks to tick, then 「一冊を開く」「今夜のひと息」. member: from useTodayMember in the home, which holds its first paint until it is
+ * three tasks to tick, then 「一冊を開く」 and, on a day after a fall only, 「今夜のひと息」 (showsTonight). member: from useTodayMember in the home, which holds its first paint until it is
  * known (no card popping in later). */
 export default function TodayCard({locale,feed,snapshot,member,pc=false}:{locale:'ja'|'en';feed:RiskFeed;snapshot?:ThermometerSnapshot;member:TodayMember|null|undefined;pc?:boolean}){
  const en=locale==='en';
@@ -149,6 +149,6 @@ export function TodayPlanView({view,locale,pc=false}:{view:TodayView;locale:'ja'
   <h2 className={s.todayHead}>{view.headline[locale]}</h2>
   {view.line?<p className={s.todayLine}>{view.line[locale]}</p>:null}</div>
   {view.tasks.length?<ul className={s.tasks}>{view.tasks.map(t=><TaskRow key={key(t)} task={t} locale={locale} done={ids.includes(key(t))} onTick={()=>toggle(key(t))}/>)}</ul>:null}
-  <div className={s.todayActions}><Link className={pc?s.todayPrimary:`${ds.primary} ${s.todayBtn}`} href="/resolute/notebook">{en?'Open your rulebook →':'一冊を開く →'}</Link><Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href="/resolute/tonight">{en?'A moment to breathe':'今夜のひと息'}</Link></div>
+  <div className={s.todayActions}><Link className={pc?s.todayPrimary:`${ds.primary} ${s.todayBtn}`} href="/resolute/notebook">{en?'Open your rulebook →':'一冊を開く →'}</Link>{showsTonight(view.kind)?<Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href="/resolute/tonight">{en?'A moment to breathe':'今夜のひと息'}</Link>:null}</div>
  </div>;
 }

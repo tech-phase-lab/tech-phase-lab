@@ -10,6 +10,16 @@ export function fromFirstPct(closes: readonly number[]): number[] {
   return first > 0 ? closes.map(c => (c / first - 1) * 100) : [];
 }
 
+/** The line and 「前日比」 tell the same story (owner, Dec 6: 「グラフなんか変じゃね？」): the line's last two points must be the
+ * move's own two closes (date and previous date) and their change the move's, within the line's 0.01 rounding. Both come from the
+ * same basket levels (thermometer-provider.ts basketTrail, thermometer-basket.ts dailyMove), so a mismatch means the stored data is broken: the line is then not drawn. */
+export function lineAgreesWithMove(line: readonly { date: string; close: number }[], move: { date: string; previousDate: string; changePercent: number } | null | undefined): boolean {
+  if (!move) return true;
+  const last = line.at(-1), prev = line.at(-2);
+  if (!last || !prev || last.date !== move.date || prev.date !== move.previousDate || !(prev.close > 0)) return false;
+  return Math.abs((last.close / prev.close - 1) * 100 - move.changePercent) <= 0.1;
+}
+
 /** The gridlines (top first) for a series of % values: the smallest step in TICK_STEPS that needs at most five lines to cover the
  * values (0% included); fewer than three are widened to three. A series wider than five lines of 10 keeps the step of 10. */
 export function chartTicks(values: readonly number[]): number[] {
