@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlanSnapshot } from "@/lib/resolute/plan-data";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
-import { rulebookChapters, bookMoney, chapterGroup, type BookChapter } from "@/lib/resolute/rulebook";
+import { rulebookChapters, bookMoney, chapterGroup, linkedChapter, type BookChapter } from "@/lib/resolute/rulebook";
 import { BookCover } from "./book";
 import styles from "../diagnosis.module.css";
 import b from "./book-pc.module.css";
@@ -71,6 +71,15 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
  const bookRef = useRef<HTMLDivElement>(null), sources = useRef<HTMLDivElement>(null), scratch = useRef<HTMLDivElement>(null);
  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
  const total = pages.length, last = Math.ceil(total / 2), shown = Math.min(spread, last);
+ // Opened from 今日やること (/resolute/notebook?chapter=exit and so on): the spread with that chapter's first page, kept while the pages
+ // are measured, until the reader turns a page.
+ const linked = useRef<number>(-2);
+ useEffect(() => {
+  if (linked.current === -2) linked.current = linkedChapter(chapters);
+  if (linked.current < 0) return;
+  const at = pages.findIndex(p => p.chapter === linked.current);
+  if (at >= 0) setSpread(Math.ceil((at + 1) / 2));
+ }, [pages, chapters]);
 
  const atom = (index: number): ReactNode => {
   const unit = units[index], chapter = chapters[unit.chapter];
@@ -136,6 +145,7 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
 
  const go = useCallback((to: number) => {
   if (turn || to < 0 || to > last || to === shown) return;
+  linked.current = -1;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setSpread(to); return; }
   setTurn({ from: shown, to });
   timer.current = setTimeout(() => { setSpread(to); setTurn(null); }, TURN_MS);

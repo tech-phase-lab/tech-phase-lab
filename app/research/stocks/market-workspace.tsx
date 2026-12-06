@@ -31,7 +31,7 @@ export function MarketWorkspace({ ticker, name, lang, introduction, network, asO
   const etf = isEtf(ticker, name);
   return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
 
-    {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name)} embedded /></div> : <div className={styles.chartSlot}>
+    {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name, ticker)} embedded /></div> : <div className={styles.chartSlot}>
       <QuoteCard ticker={ticker} variant="dial" from="search" name={name} star />
       {asOf && <p className={styles.asOf}>{asOf}</p>}
     </div>}

@@ -75,7 +75,9 @@ export function noteCategory(event: ResearchEvent): NoteCategory | null {
 
 /** The article list: offered announcements only, at most two per company per day, chosen by the category order above. */
 export function selectResearchNotes<T extends ResearchEvent>(events: T[]): (T & { noteCategory: NoteCategory })[] {
-  const offered = events.flatMap(event => { const category = noteCategory(event); return category ? [{ ...event, noteCategory: category }] : []; });
+  // Dec 6 (owner): only an announcement whose article was written from its full text and passed the checks is offered. One whose text
+  // was too thin, could not be read or failed the checks has none (scripts/research/research_note_article.py).
+  const offered = events.flatMap(event => { const category = event.noteArticle ? noteCategory(event) : null; return category ? [{ ...event, noteCategory: category }] : []; });
   const kept = new Set<string>();
   const groups = new Map<string, typeof offered>();
   for (const event of offered) {

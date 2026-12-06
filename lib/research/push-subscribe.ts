@@ -54,6 +54,17 @@ export function staleSubscription(subscription: SubscriptionLike, key: Uint8Arra
   return bytes.length !== key.length || bytes.some((value, index) => value !== key[index]);
 }
 
+/** Dec 6 (owner's iPhone home-screen app, PRO bought in ROBOT PAYMENT test mode): 「オンにする」 failed with 「接続できませんでした」.
+ * The monitor refused the register with "device-owned-by-another-member" (log line push-action-refused, 04:48:40Z): this phone's push
+ * subscription had been registered by another account signed in earlier on the same phone, and the subscription is kept per browser,
+ * not per account. The refused subscription is dropped and a new one is made (the push service gives it a new endpoint), then it is
+ * registered once more. The other account's row keeps its old endpoint, which the push service no longer accepts, so it is never
+ * delivered to and is removed on its next send. The monitor's rule that one device belongs to one member is unchanged. */
+export const PUSH_DEVICE_TAKEN = "device-owned-by-another-member";
+export function refusedAsTaken(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && (error as { refusal?: unknown }).refusal === PUSH_DEVICE_TAKEN);
+}
+
 /** A server refusal (the request reached the server) is final; a network failure before it (TypeError) never reached it. */
 function retryable(stage: PushEnableStage, error: unknown): boolean {
   const name = pushErrorName(error);
@@ -88,7 +99,18 @@ export async function enablePushDevice<S extends SubscriptionLike, R>({ prepare,
       subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       subscribed(subscription);
       stage = "register";
-      const result = await register(subscription);
+      let result: R;
+      try { result = await register(subscription); }
+      catch (error) {
+        if (!refusedAsTaken(error)) throw error;
+        stage = "unsubscribe";
+        await subscription.unsubscribe();
+        stage = "subscribe";
+        subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        subscribed(subscription);
+        stage = "register";
+        result = await register(subscription);
+      }
       if (first) report({ ...first, retry: "ok" });
       return { subscription, result, attempts: attempt };
     } catch (error) {

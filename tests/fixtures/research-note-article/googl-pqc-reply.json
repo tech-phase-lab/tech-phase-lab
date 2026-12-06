@@ -1,0 +1,24 @@
+{
+ "publish": true,
+ "announced": {
+  "ja": "グーグルは、セキュリティ技術担当副社長のヘザー・アドキンス氏の名前で、米政府が出した量子後暗号（PQC）への移行指針を支持すると発表した。米政府の指針は、各組織に米国立標準技術研究所（NIST）が定めたPQC標準のアルゴリズムへ移り、その移行をできるだけ早く進めるよう求めている。グーグル自身は2015年からこの移行を推し進めてきたとし、自社の移行時期を2029年に前倒ししたと説明した。支持の表明は単独ではなく、ほかのIT企業と連名の声明という形をとった。理由について同社は、組織が量子後暗号へ早く切り替えるほど安全になると述べている。",
+  "en": "Google, in a post by Heather Adkins, its VP of Security Engineering, said it supports the U.S. government's guidance on moving to post-quantum cryptography (PQC). The guidance urges organizations to move to the algorithms in the NIST PQC standards and to accelerate the migration as soon as possible. Google said it has been championing this transition since 2015 and has accelerated its own timeline to 2029. It made its support public through a statement signed jointly with other technology companies. Its stated reason is that the sooner organizations switch to post-quantum cryptography, the safer they will be.",
+  "quotes": ["We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible", "We’ve been championing this transition since 2015 — and we accelerated our timeline to 2029", "the sooner organizations switch to post-quantum cryptography, the safer they’ll be"]
+ },
+ "numbers": [
+  {"label": {"ja": "移行を推進してきた起点", "en": "Championing the transition since"}, "value": {"ja": "2015年", "en": "2015"}, "quote": "We’ve been championing this transition since 2015"},
+  {"label": {"ja": "グーグルの移行目標", "en": "Google's accelerated timeline"}, "value": {"ja": "2029年", "en": "2029"}, "quote": "and we accelerated our timeline to 2029"}
+ ],
+ "points": [
+  {"ja": "事業とのつながりについて、グーグルは今後も最良の実践例の共有、官民のパートナーへの移行支援、第三者による新しい研究の評価を続けるとしている。ただし、これらにかかる費用や、どの事業の売上にどう効くかを示す数字は本文にない。業績への影響は、この発表だけでは測れない。",
+   "en": "On the business side, Google says it will keep sharing best practices, supporting public and private partners through the transition and evaluating new third-party research. The post gives no cost and no figure showing how this affects revenue in any of its businesses. Its effect on results cannot be measured from this announcement alone.",
+   "quotes": ["We'll continue working to help organizations stay ahead of threats by sharing best practices, supporting public and private partners through the transition, and evaluating new third-party research"]},
+  {"ja": "同じ声明には、上場企業ではマイクロソフト（MSFT）、アマゾン（AMZN）、アップル（AAPL）、オラクル（ORCL）、クラウドフレア（NET）が加わり、アンソロピックとオープンAIも名を連ねた。名を連ねた各社も同じ指針を支持しており、本文の範囲では、早期移行の姿勢はグーグルだけのものとしては示されていない。本文には、各社それぞれの移行時期は書かれていない。",
+   "en": "Among listed companies, Microsoft (MSFT), Amazon (AMZN), Apple (AAPL), Oracle (ORCL) and Cloudflare (NET) joined the same statement, as did Anthropic and OpenAI. Since the other signers back the same guidance, the post does not present early migration as something unique to Google. The post does not give the other companies' own timelines.",
+   "quotes": ["alongside Amazon, Anthropic, Apple, Cloudflare, Microsoft, OpenAI, and Oracle on the transition to post-quantum cryptography"]},
+  {"ja": "次に確かめたいのは、グーグルが前倒しした目標に向けて、どこまで移行が進んだかを示すかどうかだ。声明は、インターネット全体で変更を実装する組織や政府を支援するとしているが、対象のサービスの範囲や進み具合の数字は今回出ていない。今後の発表で、移行済みの範囲や目標時期の変更が示されるかを見ておきたい。",
+   "en": "The next thing to check is whether Google reports how far it has moved toward its accelerated target. The statement says the companies are working to support organizations and governments in implementing the change across the internet, but no scope of services or progress figures were given. Later announcements may show how much has been migrated or whether the target date changes.",
+   "quotes": ["We are working to support organizations and governments in implementing this change across the internet"]}
+ ],
+ "related": [{"ticker": "MSFT", "name": "Microsoft"}, {"ticker": "AMZN", "name": "Amazon"}, {"ticker": "AAPL", "name": "Apple"}, {"ticker": "ORCL", "name": "Oracle"}, {"ticker": "NET", "name": "Cloudflare"}]
+}

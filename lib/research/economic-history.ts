@@ -82,6 +82,11 @@ export function shiftWeek(day: string, n: number) {
 export const ISM_HISTORY: BackfillPoint[] = [
   ["2026-03", 52.7], ["2026-04", 52.7], ["2026-05", 54.0], ["2026-06", 53.3], ["2026-07", 55.6], ["2026-08", 54.6], ["2026-09", 54.5], ["2026-10", 55.5],
 ].map(([period, value]) => ({ period: period as string, value: value as number, decimals: 1 }));
+/** ISM's Services PMI, the same way (owner, Dec 6): each month from ISM's own release on PR Newswire ("Services PMI® at X%; <Month> 2026
+ * ISM® Services PMI® Report", read 2026-12-06; "54%" is 54.0). Keyed by the month the index covers. */
+export const ISM_SERVICES_HISTORY: BackfillPoint[] = [
+  ["2026-03", 54.0], ["2026-04", 53.6], ["2026-05", 54.5], ["2026-06", 54.0], ["2026-07", 54.1], ["2026-08", 55.4], ["2026-09", 54.9], ["2026-10", 54.5],
+].map(([period, value]) => ({ period: period as string, value: value as number, decimals: 1 }));
 
 /** Only what the bars need: the last 14 points per indicator, numbers only. */
 export function parseBackfill(value: unknown): Backfill {

@@ -273,7 +273,7 @@ class FigureTests(Base):
 
     def test_every_scheduled_economic_release_through_the_horizon_has_an_active_reader(self):
         # Dec 2 (owner: launch is close; the ADP miss must not happen again): every indicator release the schedule ships, the calendar
-        # rows and the alert-only ones (claims, GDP, retail sales, ISM, FOMC), has a reader that is reading at the release time.
+        # rows and the alert-only ones (claims, GDP, retail sales, ISM manufacturing and services, FOMC), has a reader that is reading at the release time.
         import indicator_results
         import release_watch
         root = Path(__file__).resolve().parents[1] / "scripts/research"
@@ -290,7 +290,7 @@ class FigureTests(Base):
                     self.assertIn(release_watch.OFFICIAL_ROUTES[indicator], signal_routes)
                 elif indicator == "pce":  # BEA's list of current releases
                     self.assertIn("bea-pce", signal_routes)
-                elif indicator in ("adp", "ism"):  # a headline watch must be open at the release
+                elif indicator in ("adp", "ism", "ismsvc"):  # a headline watch must be open at the release
                     open_ = [w["id"] for w in CONFIG["watches"] if w["id"].startswith(indicator + "-")
                              and ev.parse_time(w["from"]) <= moment < ev.parse_time(w["until"])]
                     self.assertEqual(len(open_), 1, open_)

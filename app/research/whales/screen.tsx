@@ -171,9 +171,10 @@ export function WhaleTracksSheet({ ja, top, children }: { ja: boolean; top?: Rea
 }
 
 export function WhaleTabBar({ tab, onChange, ja }: { tab: WhaleTab; onChange: (tab: WhaleTab) => void; ja: boolean }) {
-  return <div className={styles.tabs} role="tablist" aria-label={ja ? "データの種類" : "Data type"}>
+  // The box is what the tab layout measures (the PRO trial sample widens it into its frame's padding, so both pages match).
+  return <div className={styles.tabsBox} data-whale-tabs=""><div className={styles.tabs} role="tablist" aria-label={ja ? "データの種類" : "Data type"}>
     {WHALE_TABS.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => onChange(item.id)}>{ja ? item.ja : item.en}</button>)}
-  </div>;
+  </div></div>;
 }
 
 /** One tab: the as-of line, the sort buttons and the list. withYear: the tour's sample shows the made-up year (owner, Nov 22). */

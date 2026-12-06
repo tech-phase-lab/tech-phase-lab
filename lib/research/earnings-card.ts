@@ -16,6 +16,9 @@ export type Dot = "up" | "even" | "down";
 export type CardRow = {
   key: string; label: Text; basis: Text | null; actual: Text; consensus: Text | null; yoy: Text | null; yoyTone: "up" | "down" | null;
   dot: Dot | null; share?: string; note?: Text;
+  /** A loss on either side: the words with the year-ago figure written out (赤字縮小（前年−0.87ドル）), for the copy for X and the
+   * cell's title; the cell itself shows only the year-ago figure (`yoy`: 前年−0.87), so it keeps the one line a percentage takes. */
+  yoyWords?: Text;
   /** A figure the card must show that the release does not print (owner, Dec 2: 「資料に記載なし」). */
   absent?: boolean;
 };
@@ -103,7 +106,7 @@ const COST = new Set(["capex", "operating-expenses", "adjusted-operating-expense
 /** No change from a year ago is shown for these (§2: the period's buyback amount). */
 const NO_YOY = new Set(["share-repurchases"]);
 
-type Draft = { key: string; label: Text; basis: Text | null; kind: "money" | "share" | "percent"; now: number; before: number | null; actual: Text;
+type Draft = { key: string; label: Text; basis: Text | null; kind: "money" | "share" | "percent"; now: number; before: number | null; beforeText?: Text; actual: Text;
   consensus: number | null; consensusText: Text | null; stated?: string; share?: string; note?: Text };
 
 function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | null {
@@ -117,14 +120,15 @@ function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | nul
   const n = num(fact.value);
   if (!n) return null;
   const share = isPerShare(fact.key);
-  const est = num(c?.consensus);
-  return { key: fact.key, label, basis, kind: share ? "share" : "money", now: n.value, before: num(c?.yearAgo)?.value ?? null,
+  const est = num(c?.consensus), ago = num(c?.yearAgo);
+  return { key: fact.key, label, basis, kind: share ? "share" : "money", now: n.value, before: ago?.value ?? null,
+    ...(ago ? { beforeText: share ? perShare(ago.value, ago.currency) : money(ago) } : {}),
     actual: share ? perShare(n.value, n.currency) : money(n), consensus: est?.value ?? null,
     consensusText: est ? (share ? { ja: fixed(est.value, 2), en: `$${fixed(est.value, 2)}` } : (() => { const m = money(est, true); return { ja: m.ja.replace(/ドル$/, ""), en: m.en }; })()) : null,
     stated: (c as { growth?: string } | undefined)?.growth };
 }
 
-function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | null } {
+function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | null; words?: Text } {
   if (NO_YOY.has(d.key)) return { yoy: null, change: null };
   if (d.kind === "percent") return d.before === null ? { yoy: null, change: null } : { yoy: pt(round(d.now, 1) - round(d.before, 1)), change: round(d.now, 1) - round(d.before, 1) };
   if (d.stated && /^[+-]\d+(?:\.\d+)?%$/.test(d.stated)) { const v = Number(d.stated.slice(0, -1)); return { yoy: pct(v, digits), change: v }; }
@@ -132,7 +136,18 @@ function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | n
   if (d.before > 0 && d.now >= 0) { const v = (d.now - d.before) / d.before * 100; return { yoy: pct(v, digits), change: v }; }
   const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Swung to a profit" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Swung to a loss" }
     : d.now > d.before ? { ja: "赤字縮小", en: "Loss narrowed" } : { ja: "赤字拡大", en: "Loss widened" };
-  return { yoy: words, change: d.now > d.before ? 1 : -1 };
+  // Dec 6 (owner: 「赤字縮小だけってどういうこと？数字は？」): a loss has no meaningful percentage, so the year-ago figure is shown instead.
+  // Owner, same day: 「赤字縮小（前年−0.87ドル）これにしたら枠に収まらないだろ？行数が変わるかどうかも常に意識してくれ」, then
+  // 「前年比なんだから前年なんていらなくね？普通にさっきみたいに-3.300億みたいに書けばいいだけ」: the cell, under the 前年比 heading, holds the
+  // year-ago figure alone, written as the 実績 column writes it without ドル (−3.295億, −0.87; "−$329.5M"; under $1M in thousands, −$756K),
+  // one line like a percentage. Narrowed / widened is the cell's colour, as for a percentage; the words stay in the copy for X and the
+  // cell's title (`yoyWords`). tests/earnings-card-loss-yoy.test.mjs keeps every such text within the width measured at 360px with an
+  // expectation in the row.
+  if (!d.beforeText) return { yoy: words, change: d.now > d.before ? 1 : -1 };
+  const currency = /^−?(\D+?)\d/.exec(d.beforeText.en)?.[1] ?? "$", small = d.kind === "money" && Math.round(Math.abs(d.before) / 1e3) < 1000;
+  const ago = { ja: d.beforeText.ja.replace(/(?<!台湾)ドル$/, ""),
+    en: small ? `${d.before < 0 ? "−" : ""}${currency}${Math.round(Math.abs(d.before) / 1e3)}K` : d.beforeText.en };
+  return { yoy: ago, change: d.now > d.before ? 1 : -1, words: { ja: `${words.ja}（前年${d.beforeText.ja}）`, en: `${words.en} (yr ago ${d.beforeText.en})` } };
 }
 
 /** ±1% against the expectation (rates: the same tenth of a point), above or below otherwise. */
@@ -240,11 +255,11 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
 
   const mode: EarningsCard["mode"] = [...drafts.results, ...drafts.outlook].some(d => d.consensus !== null) ? "consensus" : "yoy";
   const row = (d: Draft, digits: number): CardRow => {
-    const { yoy, change } = yoyOf(d, digits);
+    const { yoy, change, words } = yoyOf(d, digits);
     const dot = mode === "consensus" ? versus(d) : d.key.startsWith("guidance-") ? null : versusYearAgo(d, change);
     return { key: d.key, label: d.label, basis: d.basis, actual: d.actual, consensus: d.consensusText, yoy,
       yoyTone: yoy ? (change !== null && change < 0 ? "down" : change !== null && change > 0 ? "up" : null) : null, dot,
-      ...(d.share ? { share: d.share } : {}), ...(d.note ? { note: d.note } : {}) };
+      ...(d.share ? { share: d.share } : {}), ...(d.note ? { note: d.note } : {}), ...(words ? { yoyWords: words } : {}) };
   };
   const others = drafts.others.map(d => row(d, 1));
   // a year-ago GAAP net income far above the adjusted one (both the release's reconciliation) carried one-time gains (MRVL Q3 FY26 sold
@@ -311,7 +326,7 @@ export function cardCopy(ticker: string, period: Text, card: EarningsCard): stri
   const name = (r: CardRow) => `${r.label.ja}${r.basis ? `（${r.basis.ja}）` : ""}`;
   const est = (r: CardRow) => !r.consensus ? "" : `（予想 ${r.consensus.ja}${r.consensus.ja.endsWith("%") ? "" : "ドル"}）`;
   const line = (r: CardRow, withShare = false) => [`🔹 ${name(r)} ${r.actual.ja}${est(r)}`, card.mode === "consensus" && r.consensus ? mark(r.dot) : "",
-    withShare && r.share ? `構成比${r.share}` : "", r.yoy && r.yoy.ja !== "記載なし" ? `前年比${r.yoy.ja}` : ""].filter(Boolean).join(" ");
+    withShare && r.share ? `構成比${r.share}` : "", r.yoy && r.yoy.ja !== "記載なし" ? `前年比${(r.yoyWords ?? r.yoy).ja}` : ""].filter(Boolean).join(" ");
   const shown = (rows: CardRow[]) => rows.filter(r => !r.absent);
   const blocks = [`【$${ticker} ${period.ja} 決算速報】`, shown(card.results).map(r => line(r)).join("\n")];
   if (card.segments.length) blocks.push(["事業別の売上", ...card.segments.map(r => line(r, true))].join("\n"));

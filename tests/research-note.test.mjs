@@ -7,19 +7,23 @@ import { researchNoteArticle, researchNoteHeadline, curatedNotes } from "../lib/
 import { officialResultEvents } from "../lib/research/official-result-events.ts";
 import { publicEvent } from "../lib/research/access.ts";
 import { events as curated } from "../lib/research/content.ts";
+import { withNoteArticles } from "../lib/research/research-note-articles.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const fixture = JSON.parse(read("./fixtures/research-note-selection.json"));
 const dashboard = read("../app/research/research-dashboard.tsx");
 
 const copy = (ja, en = ja) => ({ ja, en });
+// Dec 6: only announcements with an article written from their full text are offered; these rules are tested on such notes.
+const written = { announced: copy("本文から書いた記事。"), numbers: [{ label: copy("金額"), value: copy("$1M") }], why: copy("段落1。\n\n段落2。") };
+const withArticles = events => withNoteArticles(events, Object.fromEntries(events.map(event => [event.id, written])));
 let serial = 0;
 function issuerNote({ ticker = "MRVL", source, title = source, summary = "The company made an announcement.", publishedOn = "2026-12-02", ...rest }) {
   const id = `ir-result-${++serial}`;
   return { id, ticker, company: ticker, category: "other", kind: "product", publishedOn, reviewedOn: publishedOn,
     title: copy(title), summary: copy(summary), change: copy(summary), interpretation: copy("会社はデータセンター向けの事業を広げるとしている。", "The company says it will expand its data center business."),
     facts: [{ text: copy("事実1。", "Fact one."), sourceIds: [id] }, { text: copy("事実2。", "Fact two."), sourceIds: [id] }, { text: copy("事実3。", "Fact three."), sourceIds: [id] }],
-    unknown: copy(""), next: copy(""), sources: [{ id, url: "https://investor.marvell.com/x", title: source, publisher: `${ticker} IR`, publishedOn, location: "Company announcement" }], metrics: [], ...rest };
+    unknown: copy(""), next: copy(""), sources: [{ id, url: "https://investor.marvell.com/x", title: source, publisher: `${ticker} IR`, publishedOn, location: "Company announcement" }], metrics: [], noteArticle: written, ...rest };
 }
 
 test("the app's rules match the monitor's on every shared case (tests/fixtures/research-note-selection.json)", () => {
@@ -65,7 +69,7 @@ test("at most two per company per day, chosen by the owner's category order", ()
 
 test("third-party posts and outside research are not official announcements; existing records are filtered too", () => {
   assert.equal(noteCategory({ ...issuerNote({ source: "Q3 results" }), id: "x-result-1", kind: "earnings" }), null);
-  const offered = selectResearchNotes(curated).map(event => event.id);
+  const offered = selectResearchNotes(withArticles(curated)).map(event => event.id);
   for (const id of ["nbis-clustermax-platinum-2026-09-23", "nbis-funding-q2-2026", "nbis-spot-pricing-2026-09-22"]) assert.ok(!offered.includes(id), id);
   for (const id of ["mu-q3-2026", "mu-q4-2026", "nbis-q2-2026", "nbis-palantir-2026-09-08"]) assert.ok(offered.includes(id), id);
 });
@@ -84,7 +88,7 @@ test("category labels are the owner's eight (with 配当 for a dividend), mint o
 test("the MU record is rebuilt from Micron's official release, with no PRO sample label", () => {
   const mu = curated.find(event => event.id === "mu-q3-2026");
   const note = researchNoteArticle(mu);
-  assert.equal(noteCategory(mu), "earnings");
+  assert.equal(noteCategory({ ...mu, noteArticle: written }), "earnings");
   assert.match(researchNoteHeadline(mu).ja, /73\.7%/);
   assert.deepEqual(note.numbers.map(item => item.value.ja), ["$41,456M", "84.6%"]);
   for (const text of [note.announced.ja, note.why.ja, researchNoteHeadline(mu).ja]) assert.doesNotMatch(text, /TrendForce|PER|目標株価|好況|PRO/);
@@ -94,7 +98,7 @@ test("the MU record is rebuilt from Micron's official release, with no PRO sampl
 
 test("an issuer note becomes the three sections: summary and first fact, its checked numbers, the company's stated purpose", () => {
   const event = issuerNote({ source: "Marvell to Acquire Lumentum in All-Stock Transaction", summary: "マーベルがLumentumを買収することで合意した。",
-    keyNumbers: [{ label: copy("支払い方法", "Payment"), value: copy("全株式交換", "All stock") }] });
+    keyNumbers: [{ label: copy("支払い方法", "Payment"), value: copy("全株式交換", "All stock") }], noteArticle: undefined });
   event.summary = copy("マーベルがLumentumを買収することで合意した。", "Marvell agreed to acquire Lumentum.");
   const shown = publicEvent(event);
   assert.equal(shown.note.announced.ja, "マーベルがLumentumを買収することで合意した。事実1。");

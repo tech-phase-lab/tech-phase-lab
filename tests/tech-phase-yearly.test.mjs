@@ -180,3 +180,43 @@ test('ledger: yearly checkout, reconcile and entitlement for a full year (migrat
   await assert.rejects(db.query("INSERT INTO tech_phase_billing_sandbox.subscriptions(id,user_id,currency,minor,terms_version) VALUES (gen_random_uuid(),'x','JPY',12345,'v')"), /check constraint/);
   await db.exec(readFileSync(new URL('../db/tech-phase/008_yearly_plans.sql', import.meta.url), 'utf8')); // reapplying is safe
 }));
+
+test('a failed PayPal create (never attached, past the create window) no longer blocks a yearly or USD checkout (production, Dec 6)', () => database(async (store, db) => {
+  const S = 'tech_phase_billing_sandbox';
+  const age = (id, ms) => db.query(`UPDATE ${S}.subscriptions SET created_at=now() - ($2 || ' milliseconds')::interval WHERE id=$1`, [id, String(ms)]);
+  const state = async id => (await db.query(`SELECT state FROM ${S}.subscriptions WHERE id=$1`, [id])).rows[0].state;
+  // Stale monthly-JPY row (create failed 11 minutes ago): the yearly checkout succeeds and the old row is closed as 'expired'.
+  const stale = await store.reserve('user_stale', 'JPY', 'sandbox-v1', 'month', CONSENT);
+  await age(stale.id, 11 * 60000);
+  const yearly = await store.reserve('user_stale', 'JPY', 'sandbox-v1', 'year', CONSENT);
+  assert.notEqual(yearly.id, stale.id); assert.equal(yearly.minor, offer('JPY', 'year').minor); assert.equal(yearly.state, 'creating');
+  assert.equal(await state(stale.id), 'expired');
+  // The same for another currency.
+  const staleUsd = await store.reserve('user_stale_usd', 'JPY', 'sandbox-v1', 'month', CONSENT);
+  await age(staleUsd.id, 11 * 60000);
+  assert.equal((await store.reserve('user_stale_usd', 'USD', 'sandbox-v1', 'month', CONSENT)).currency, 'USD');
+  // Inside the create window: the same plan resumes the row, another plan is still refused.
+  const fresh = await store.reserve('user_fresh', 'JPY', 'sandbox-v1', 'month', CONSENT);
+  await age(fresh.id, 9 * 60000);
+  assert.equal((await store.reserve('user_fresh', 'JPY', 'sandbox-v1', 'month', CONSENT)).id, fresh.id);
+  await assert.rejects(store.reserve('user_fresh', 'JPY', 'sandbox-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  assert.equal(await state(fresh.id), 'creating');
+  // With a PayPal subscription id (approval pending): a real checkout, refused as before however old.
+  const attached = await store.reserve('user_attached', 'JPY', 'sandbox-v1', 'month', CONSENT);
+  await store.attach('user_attached', attached.id, 'I-STALEATTACHED1');
+  await age(attached.id, 60 * 60000);
+  await assert.rejects(store.reserve('user_attached', 'JPY', 'sandbox-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  assert.equal((await store.get('user_attached', attached.id)).paypal_id, 'I-STALEATTACHED1');
+  // A row with a recorded payment is never closed, even still 'creating' without a PayPal id.
+  const paid = await store.reserve('user_paid', 'JPY', 'sandbox-v1', 'month', CONSENT);
+  await db.query(`INSERT INTO ${S}.payments(transaction_id,subscription_id,currency,minor,paid_at) VALUES ('TX-STALE-PAID',$1,'JPY',$2,now())`, [paid.id, paid.minor]);
+  await age(paid.id, 60 * 60000);
+  await assert.rejects(store.reserve('user_paid', 'JPY', 'sandbox-v1', 'year', CONSENT), /EXISTING_SUBSCRIPTION/);
+  assert.equal(await state(paid.id), 'creating');
+  // The checkout service then runs the PayPal create for the yearly plan with the new row's key.
+  const created = [];
+  const svc = checkoutService({ store, paypal: { create: async r => { created.push(r); return { id: 'I-YEARLYAFTERSTALE', approvalUrl: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-ABCDEFGHIJKL' }; } }, termsVersion: 'sandbox-v1' });
+  const failed = await store.reserve('user_svc', 'JPY', 'sandbox-v1', 'month', CONSENT); await age(failed.id, 11 * 60000);
+  const out = await svc.start('user_svc', 'JPY', 'sandbox-v1', 'year', CONSENT);
+  assert.notEqual(out.id, failed.id); assert.deepEqual(created.map(r => [r.id, r.period]), [[out.id, 'year']]);
+}));

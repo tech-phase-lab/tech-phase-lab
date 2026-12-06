@@ -195,7 +195,7 @@ test("one shape for every indicator (owner, Nov 28): big number, bars, one line 
   assert.match(css, /\.releaseBars li\[data-current\] i\{background:var\(--mint\)\}/);
   assert.match(css, /\.release\[open\]>summary \.releaseRight\{display:none\}/);
   assert.doesNotMatch(css, /gold|#d4af37|#c9a227/i, "FREE screens use no gold");
-  const about = ["claims", "pce", "cpi", "ppi", "retail", "adp", "jobs", "gdp", "fomc", "ism"].map(key => releaseView(row(`${key}-2026-10`, "2026-11-01T12:00:00Z", "x", "x"), [], [], [], now, "ja").about);
+  const about = ["claims", "pce", "cpi", "ppi", "retail", "adp", "jobs", "gdp", "fomc", "ism", "ismsvc"].map(key => releaseView(row(`${key}-2026-10`, "2026-11-01T12:00:00Z", "x", "x"), [], [], [], now, "ja").about);
   for (const sentence of about) assert.ok(sentence.length >= 28 && sentence.length <= 42, sentence);
 });
 

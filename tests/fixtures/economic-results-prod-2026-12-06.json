@@ -1,0 +1,396 @@
+{
+ "capturedAt": "2026-12-06T04:24:16Z",
+ "source": "GET https://techphase.app/api/research/economic-results",
+ "eventResults": [
+  {
+   "id": "claims-2026-11-28",
+   "titleJa": "米国新規失業保険申請件数（11月28日終了週）",
+   "titleEn": "U.S. initial jobless claims (week ending November 28, 2026)",
+   "sourceName": "DOL",
+   "releasedAt": "2026-12-03T13:30:00+00:00",
+   "resultJa": "181,000件（前週改定値から10,000件減）",
+   "resultEn": "181,000 (down 10,000 from the previous week's revised level)",
+   "detailJa": "4週平均：194,000件（前週比2,500件減）。継続受給者数：1,730,000人（11月21日終了週・前週比44,000人増）。季節調整済みの新規失業保険申請件数（速報値）を、米国労働省の週次発表から取得。市場予想との比較は含みません。",
+   "detailEn": "4-week average: 194,000 (down 2,500 from the previous week). Continuing claims: 1,730,000 (week ending November 21, up 44,000 from the previous week). Seasonally adjusted advance initial claims from the Department of Labor's weekly release. No consensus comparison is included.",
+   "sourceUrl": "https://www.dol.gov/ui/data.pdf",
+   "verifiedOn": "2026-12-03",
+   "sources": [
+    {
+     "publisher": "U.S. Department of Labor",
+     "title": "Unemployment Insurance Weekly Claims",
+     "url": "https://www.dol.gov/ui/data.pdf"
+    }
+   ]
+  },
+  {
+   "id": "adp-2026-11",
+   "titleJa": "ADP雇用統計（11月）",
+   "titleEn": "ADP employment report (November)",
+   "sourceName": "investingLive・ADP Media Center・bloomingbit・Traders Unionほか(報道)",
+   "releasedAt": "2026-12-02T13:19:33+00:00",
+   "resultJa": "民間の雇用者数 +76,000人（31社が同じ数字を報道）",
+   "resultEn": "Private employment +76,000 (the same figure from 31 outlets)",
+   "detailJa": "investingLive・ADP Media Center・bloomingbit・Traders Unionほかの見出しが、同じ数字を伝えました。ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+   "detailEn": "Headlines from investingLive, ADP Media Center, bloomingbit, Traders Union and others gave the same figure. Read from ADP's release and news headlines; check ADP's official release.",
+   "sourceUrl": "https://news.google.com/rss/articles/CBMihAFBVV95cUxQRkxHUzNSUjc1R3FDcE1VZ1dseGkyR0Nsb0JDVU1OUWtiZlYyRVVYc2h4WUZfYUhQNXdINXlrbFU5NW9iTXoycl9QMWpGMml1YVhDaFVfai1hY1lTdG10RWRsLWg4VUZEaENxb1NXMG9SQzFabzcyWDgwaXJTdmFMXzVOMGI?oc=5",
+   "verifiedOn": "2026-12-06",
+   "sources": [
+    {
+     "publisher": "investingLive",
+     "title": "US November ADP employment +76K vs +80K expected",
+     "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxQRkxHUzNSUjc1R3FDcE1VZ1dseGkyR0Nsb0JDVU1OUWtiZlYyRVVYc2h4WUZfYUhQNXdINXlrbFU5NW9iTXoycl9QMWpGMml1YVhDaFVfai1hY1lTdG10RWRsLWg4VUZEaENxb1NXMG9SQzFabzcyWDgwaXJTdmFMXzVOMGI?oc=5"
+    },
+    {
+     "publisher": "ADP Media Center",
+     "title": "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November",
+     "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPODhYV0pEdUJKZUVvNkpLa2xPWndfM3VXU3NkeEZEYzJ2emo2XzF2d2ZiQU83dE13eDJmNmxNNnpGc2tUVW4yc1lOY0pXU2pHUVhTRnc0VFpjdXpLeElTa2xOOUJBRmxpSFJ0OXFJVzlfbHhTRm9Xd2ZZTThFdVUtNjV5eDdTbTAzNFJUbnEzV1QxQmt2V3pfQzVsWmltS2N2bzY3X2JyNEowZVphNlRIS3ZKZUZ0MG1wY2hQQlZ2R3RvY1Y3MUVuWjRxMk8?oc=5"
+    },
+    {
+     "publisher": "bloomingbit",
+     "title": "US November ADP Private Payrolls Rise 76,000, Missing Estimates",
+     "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5NWC11d25wMWliUGUzVVptcG9aLW9OVzlzSTMxSzFBdVc3TWFDY0dPN01NQUNrdDVDQjNjZ0VsaHQ5dDFvaTRwV0NXSXN5dW1EOHp0OA?oc=5"
+    },
+    {
+     "publisher": "Traders Union",
+     "title": "ADP says U.S. private payrolls add 76,000 jobs in November",
+     "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPX0FPbHhXRFFjV3VDX0l1djZpLW9pSF9IQjZaUFlfSUM5cnZkREswX2laSk83ZjdoN01NdkpJMGtNSzRfV0RfbUE0S0NVTzR6WGlxc1RrVUVGRXl1QTNxQUd4RlNfYTFBdzZXTnBBTWdHRW1HLXlUaWxldVdOa2J5OTh3OUE1Skl4LTkzZmo3NEt2LXdJTHBV?oc=5"
+    },
+    {
+     "publisher": "Fox Business",
+     "title": "Private sector added 76,000 jobs in November, slightly below expectations, ADP says",
+     "url": "https://www.foxbusiness.com/economy/private-sector-added-76000-jobs-november-below-expectations-adp-says"
+    },
+    {
+     "publisher": "Yahoo Finance",
+     "title": "Private sector added 76,000 jobs in November, slightly below expectations, ADP says",
+     "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxPWll6SWpjVGhKNVUtR0hKUjFtUVc3dEVtSVZFQmV0Nk5LMTVsdmRhOXRnbUlVT1phOENmTjdYcmpWT1FueHE3UWpxcnJnaUh2TjZIQTdKX3BvS0hhOVZ0anI4S0c5OU5rYUVrZmUzS1F2TFNxVUV2ck10ZVR0RGgtTHBDamtBdTZGUy1LTnpn?oc=5"
+    }
+   ]
+  },
+  {
+   "id": "ism-2026-12",
+   "titleJa": "ISM製造業景況指数（11月）",
+   "titleEn": "ISM manufacturing PMI (November)",
+   "sourceName": "ISM（公式発表）・investingLive・Kitco・FXStreetほか(報道)",
+   "releasedAt": "2026-12-01T15:01:06+00:00",
+   "resultJa": "製造業景況指数 55.4（50が拡大と縮小の境目）（17社が同じ数字を報道）",
+   "resultEn": "Manufacturing PMI 55.4 (50 separates expansion from contraction) (the same figure from 17 outlets)",
+   "detailJa": "ISM（公式発表）・investingLive・Kitco・FXStreetほかの見出しが、同じ数字を伝えました。ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+   "detailEn": "Headlines from ISM（公式発表）, investingLive, Kitco, FXStreet and others gave the same figure. Read from ISM's release and news headlines; check ISM's official release.",
+   "sourceUrl": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOM3diYkx0QkhYbDlVYXFMUHc5aXZMUHFsdUxyTzZZZXhKMWRvQzNEcVg2NFRlR1NhRC1kMzVjTU5NQk5pX3ZveGEwbmhkWnJ6WFpOVjc4RXgxTmctNmFZS2VaWE9aRnM4SjRoSDRBSTZud0tzMmdvU1NzRlFWaXM2cURuY3dxQlRPcThpNi1YMk14Y2gwWEdMY2dpMEQyMTNqazRpbHNST1R0cG1TZkZTcExOYjF5OEhheXBOSGpfR3NUQQ?oc=5",
+   "verifiedOn": "2026-12-06",
+   "sources": [
+    {
+     "publisher": "ISM（公式発表）",
+     "title": "Manufacturing PMI® at 55.4%; November 2026 ISM® Manufacturing PMI® Report",
+     "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOM3diYkx0QkhYbDlVYXFMUHc5aXZMUHFsdUxyTzZZZXhKMWRvQzNEcVg2NFRlR1NhRC1kMzVjTU5NQk5pX3ZveGEwbmhkWnJ6WFpOVjc4RXgxTmctNmFZS2VaWE9aRnM4SjRoSDRBSTZud0tzMmdvU1NzRlFWaXM2cURuY3dxQlRPcThpNi1YMk14Y2gwWEdMY2dpMEQyMTNqazRpbHNST1R0cG1TZkZTcExOYjF5OEhheXBOSGpfR3NUQQ?oc=5"
+    },
+    {
+     "publisher": "investingLive",
+     "title": "US ISM manufacturing PMI for November 55.4 versus 55.0 expected",
+     "url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxQcS1qa0E4ZjllWU9EZlEyTFR5RmJMaGJRa0FaWm5EMUc3dnBJN3RpTERva2NaSWVrNkZlQ0RFMmhMdEJsblc1OFd2SVZvdlctN05oRnBGY0NpX25NU2hJSVMzalRCRWhqaTh2S2g5RFdTbXRVSVZKZ3FER29DWk5hdjBGXzlGbTZlNnhBZzlwcGszcDBvSFVyZ2lpQQ?oc=5"
+    },
+    {
+     "publisher": "Kitco",
+     "title": "Gold price turns negative after ISM Manufacturing PMI dips to 55.4, prices moderate",
+     "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxQaG9fQVRBSEoxZElUdVNYTnFsWjB2X2dwMEJ5MEYtall6TDI0YnJPNXRCWHVfcG9GWmsyb0JKbko4RjZYcEd3QXZDVTZNTVNRZFVKS0l4dUtCYnl6UVAwZjlCcWhHS2JNckpNXzZIRVNNdmhOU3ROTmdEaDRPaEZRUU53cGd6WktXNmdwemZGOFI0ZGtMTHl5VXl0NUdqRE5ERTExaTVYYnRuLXcwMWNudWEzakJXdw?oc=5"
+    },
+    {
+     "publisher": "FXStreet",
+     "title": "Breaking: US ISM Manufacturing PMI came in at 55.4 in November",
+     "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxOSGtoWDNPdk80TU9MSFlOZ2ZLT282NF9iNUJXR3FZUG9zVVhLRmZZUEZlN0YtYjNVU0tnbEs3ZE81Q0pXb3QzWnRxWkdsMTkwaE8tdFhuY3ZYcVpuSnJTUFRWdFUzLTNZZVpQazJ0RnI0Mm5yZndNN3FaVkZWOTlEZ2hjR2k5Zmp3VUo4elEwdVNiV0FYZmEzcUtkQ3lFXzNJY2w2WW9ETHlXTlZ3V1N4Y1JhdGhLZXJGbklXMg?oc=5"
+    },
+    {
+     "publisher": "Forex Factory",
+     "title": "US Manufacturing PMI at 55.4%; November 2026 ISM Manufacturing PMI Report",
+     "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxNVTEwYkEyVlFfLU9XNFFZVjllLXF5TFM0RkpzY0NhaHpwSjAwVHhOTGdPWWR3dEFUZGVXdHNSQms0Zmg5LWI4X1VOaVptMFUyYjY2VjVxMWNBekdaV2NaWDhUVlVadG9tMURueWJiYnFoM0tXVzRaWHRiazdMTzJ5VVpXOXJJM2MzSHE3WC1jMU7SAZYBQVVfeXFMT1VkY3lQc0xrdVNCSEc2UUkwRmxUVHFvRXp6bHVsVW1IMzZ0VWZHQWtwUzVCSXRHbXhaRzY1RlhwTnlKQ011ZFpEd0xfU1A4MTBzUjBpMERfTUJXb2R3X1gyZVA5OUxRWnRhZDJHUGxqZUl0aWVaVkxLbnpYZHNlbzQzcnNNWDg3aVVqUUhEMl83YnhnYzJ3?oc=5"
+    },
+    {
+     "publisher": "CNBC",
+     "title": "November ISM manufacturing PMI comes in at 55.4, above estimates",
+     "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOMGlHeVJoeDg4VmpuYmdtY0FfbzNweWF4VGVIVVNXdkpEQ2FnQnNNTHZ4elRhcFUxaXZmQmlaS3IyeFRMNlluemNOZEJkSUM3cWJuQnFVLWtTM1BHNHhIYlU4S3lEdWdJNkJwTG8weWpWaVRiVXUtZ1VoZXo4a19tQlJMalFYQlVuZHNXTkJMVDl2UGVBRVN0N3dTN1ZWOVRBQjJpbGFCWkNfdG42RnR4TGxBWjU?oc=5"
+    }
+   ]
+  },
+  {
+   "id": "claims-2026-11-21",
+   "titleJa": "米国新規失業保険申請件数（11月21日終了週）",
+   "titleEn": "U.S. initial jobless claims (week ending November 21, 2026)",
+   "sourceName": "DOL",
+   "releasedAt": "2026-11-25T13:30:00+00:00",
+   "resultJa": "189,000件（前週改定値から13,000件減）",
+   "resultEn": "189,000 (down 13,000 from the previous week's revised level)",
+   "detailJa": "4週平均：196,000件（前週比1,500件減）。継続受給者数：1,697,000人（11月14日終了週・前週比95,000人減）。季節調整済みの新規失業保険申請件数（速報値）を、米国労働省の週次発表から取得。市場予想との比較は含みません。",
+   "detailEn": "4-week average: 196,000 (down 1,500 from the previous week). Continuing claims: 1,697,000 (week ending November 14, down 95,000 from the previous week). Seasonally adjusted advance initial claims from the Department of Labor's weekly release. No consensus comparison is included.",
+   "sourceUrl": "https://www.dol.gov/ui/data.pdf",
+   "verifiedOn": "2026-11-25",
+   "sources": [
+    {
+     "publisher": "U.S. Department of Labor",
+     "title": "Unemployment Insurance Weekly Claims",
+     "url": "https://www.dol.gov/ui/data.pdf"
+    }
+   ]
+  },
+  {
+   "id": "gdp-2026-q3-second",
+   "titleJa": "米国GDP（7〜9月期・改定値）",
+   "titleEn": "U.S. GDP (Q3 2026, second estimate)",
+   "sourceName": "BEA",
+   "releasedAt": "2026-11-25T13:30:00+00:00",
+   "resultJa": "実質GDP 前期比年率+4.3%",
+   "resultEn": "Real GDP +4.3% annualized",
+   "detailJa": "実質GDPの前期比年率をBEAの公式発表から取得。市場予想との比較は含みません。",
+   "detailEn": "Annualized quarterly change in real GDP from BEA's release. No consensus comparison is included.",
+   "sourceUrl": "https://www.bea.gov/news/2026/gdp-second-estimate-and-corporate-profits-3rd-quarter-2026",
+   "verifiedOn": "2026-11-28",
+   "sources": [
+    {
+     "publisher": "BEA",
+     "title": "GDP (Second Estimate)",
+     "url": "https://www.bea.gov/news/2026/gdp-second-estimate-and-corporate-profits-3rd-quarter-2026"
+    }
+   ]
+  },
+  {
+   "id": "pce-2026-10",
+   "titleJa": "米国PCE物価指数（10月）",
+   "titleEn": "U.S. PCE price index (2026-10)",
+   "sourceName": "BEA",
+   "releasedAt": "2026-11-25T13:30:00+00:00",
+   "resultJa": "米国10月PCE：総合 前月比+0.3%・前年比+3.8%／コア 前月比+0.3%・前年比+3.3%",
+   "resultEn": "U.S. October PCE: headline +0.3% MoM / +3.8% YoY; core +0.3% MoM / +3.3% YoY",
+   "detailJa": "総合とコアの前月比・前年比をBEA公式発表から取得。市場予想との比較は含みません。",
+   "detailEn": "Headline and core monthly and annual changes from the official BEA release. No consensus comparison.",
+   "sourceUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-2026",
+   "verifiedOn": "2026-11-25",
+   "sources": [
+    {
+     "publisher": "BEA",
+     "title": "Personal Income and Outlays",
+     "url": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-2026"
+    }
+   ]
+  },
+  {
+   "id": "claims-2026-11-14",
+   "titleJa": "米国新規失業保険申請件数（11月14日終了週）",
+   "titleEn": "U.S. initial jobless claims (week ending November 14, 2026)",
+   "sourceName": "DOL",
+   "releasedAt": "2026-11-19T13:30:00+00:00",
+   "resultJa": "203,000件（前週改定値から1,000件増）",
+   "resultEn": "203,000 (up 1,000 from the previous week's revised level)",
+   "detailJa": "4週平均：197,750件。継続受給者数：1,763,000人（11月7日終了週）。季節調整済みの新規失業保険申請件数（速報値）を、米国労働省の週次発表から取得。市場予想との比較は含みません。",
+   "detailEn": "4-week average: 197,750. Continuing claims: 1,763,000 (week ending November 7). Seasonally adjusted advance initial claims from the Department of Labor's weekly release. No consensus comparison is included.",
+   "sourceUrl": "https://www.dol.gov/ui/data.pdf",
+   "verifiedOn": "2026-11-25",
+   "sources": [
+    {
+     "publisher": "U.S. Department of Labor",
+     "title": "Unemployment Insurance Weekly Claims",
+     "url": "https://www.dol.gov/ui/data.pdf"
+    }
+   ]
+  },
+  {
+   "id": "retail-2026-10",
+   "titleJa": "米国小売売上高（10月・速報）",
+   "titleEn": "U.S. retail sales (October 2026, advance)",
+   "sourceName": "Census Bureau",
+   "releasedAt": "2026-11-17T13:30:00+00:00",
+   "resultJa": "前月比+0.2%（売上高 748.2十億ドル）",
+   "resultEn": "+0.2% from the previous month ($748.2 billion)",
+   "detailJa": "小売・飲食サービス売上高の前月比を、米国勢調査局の公式発表から取得。市場予想との比較は含みません。",
+   "detailEn": "Monthly change in retail and food services sales from the Census Bureau's release. No consensus comparison is included.",
+   "sourceUrl": "https://www.census.gov/retail/sales.html",
+   "verifiedOn": "2026-11-17",
+   "sources": [
+    {
+     "publisher": "Census Bureau",
+     "title": "Advance Monthly Sales for Retail and Food Services",
+     "url": "https://www.census.gov/retail/sales.html"
+    }
+   ]
+  },
+  {
+   "id": "expected-jobs-2026-10",
+   "titleJa": "米国雇用統計の市場予想（10月）",
+   "titleEn": "U.S. jobs report consensus (October)",
+   "sourceName": "EBC Financial Group・investingLive・FXStreet(報道)",
+   "releasedAt": "2026-11-06T13:32:15+00:00",
+   "resultJa": "市場予想 非農業部門雇用者数 +65,000人（3社が同じ数字を報道）",
+   "resultEn": "Consensus: nonfarm payrolls +65,000 (the same figure from 3 outlets)",
+   "detailJa": "EBC Financial Group・investingLive・FXStreetの見出しが、同じ数字を伝えました。報道の見出しが伝えた市場予想です(公式の数字ではありません)",
+   "detailEn": "Headlines from EBC Financial Group, investingLive, FXStreet gave the same figure. The consensus as stated in news headlines (not an official figure).",
+   "sourceUrl": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPd0NvUlBSRkt1Z0VvQVFKLXI3MkVCbFlJN2JvYUVCYzNNalBKLTBLclhpUllPRzdJWm9jVEpBeGs4TEVFSmdibDlCZmFVbS1UWFptQ2J4alFTSmpydEQxaWdiRzBzOFJPT2R2ZlQxR3FqZXVPWXJHVEx1Q1JnSjVtMFd0c3g4V2hqRG9iVUZjdEJiT1ZSTFNiZlFYQ212YnVIMC1J?oc=5",
+   "verifiedOn": "2026-12-06",
+   "sources": [
+    {
+     "publisher": "EBC Financial Group",
+     "title": "Non-Farm Payrolls (NFP) Employment for October 2026 - Previous: 29k Forecast: 65k",
+     "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPd0NvUlBSRkt1Z0VvQVFKLXI3MkVCbFlJN2JvYUVCYzNNalBKLTBLclhpUllPRzdJWm9jVEpBeGs4TEVFSmdibDlCZmFVbS1UWFptQ2J4alFTSmpydEQxaWdiRzBzOFJPT2R2ZlQxR3FqZXVPWXJHVEx1Q1JnSjVtMFd0c3g4V2hqRG9iVUZjdEJiT1ZSTFNiZlFYQ212YnVIMC1J?oc=5"
+    },
+    {
+     "publisher": "investingLive",
+     "title": "US October non-farm payrolls +165K vs +65K expected",
+     "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOTHVhQnVFTzJjdDlmN09fbXRWN2Z1ekRkOTZvNDNOWEFPVTRONWRpYUxsUlVLWkw0WmhGd0t3ZGQ2bnIxZE5pYks0UjJYVldwNnZtYmc5Q2NJbWZnY2VCWUx5QkFoVmx2NWVHNW9iaDFqeUhiSENidFpBUlNxX0F1a1ZYVnEzLUNV?oc=5"
+    },
+    {
+     "publisher": "FXStreet",
+     "title": "Breaking: US Nonfarm Payrolls rise by 165K in October vs. 65K expected",
+     "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxOUFBwaUVfUXExdVh5cWYtUE1iLUNlS2FuRmdXYXlibnlNYVlmMWRtSUpBSk96Y0taXzEyTHZHLU9VRFhKeDVXaWVwcjcyTUxzQ3hDNVducG1FcHdnM01Pd2dTbUhKamJrVzIyaEM1UEQwRThKdFA1RDVYWlhFd2EzQWpFOExlcHFvSnJVMnNQU2tvdEdFdHlHXw?oc=5"
+    }
+   ]
+  },
+  {
+   "id": "adp-2026-10",
+   "titleJa": "ADP雇用統計（10月）",
+   "titleEn": "ADP employment report (October)",
+   "sourceName": "ADP（公式発表）・investingLive・bloomingbit・ADP Media Centerほか(報道)",
+   "releasedAt": "2026-11-04T13:15:12+00:00",
+   "resultJa": "民間の雇用者数 +86,000人（20社が同じ数字を報道）",
+   "resultEn": "Private employment +86,000 (the same figure from 20 outlets)",
+   "detailJa": "ADP（公式発表）・investingLive・bloomingbit・ADP Media Centerほかの見出しが、同じ数字を伝えました。ADPの発表と報道の見出しから読み取った数字です。ADPの公式発表で確認してください。",
+   "detailEn": "Headlines from ADP（公式発表）, investingLive, bloomingbit, ADP Media Center and others gave the same figure. Read from ADP's release and news headlines; check ADP's official release.",
+   "sourceUrl": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxQcmF4eVhPOVczbGJDVW01NVNKNDJZV2xGQmpaaTdOOFB4cm5pRnBtLUtGMV9Fdm51MkJlTUdlY1E3NHUwaXJwbzNLT00zNHJvZURKNW5UdTk2WnQtTFZnTFpmSktMSXJXcnNTMm5PNjBVeXF4aklhVmFFZHBLeENtUnhWLWMyVDctb2dfMjJkeDNlZ2J6dVNLaEhUc2lWb1NlbTlFaktmd2gxWVE5by1FT2NlZVktNjhMUTRfWjZsTEppZU13TDU2RDl5eVR0WWZMSGUycFhORWVaTVNMWnYwZG1n?oc=5",
+   "verifiedOn": "2026-12-06",
+   "sources": [
+    {
+     "publisher": "ADP（公式発表）",
+     "title": "ADP National Employment Report: Private-Sector Employment Increased by 86,000 Jobs in October",
+     "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxQcmF4eVhPOVczbGJDVW01NVNKNDJZV2xGQmpaaTdOOFB4cm5pRnBtLUtGMV9Fdm51MkJlTUdlY1E3NHUwaXJwbzNLT00zNHJvZURKNW5UdTk2WnQtTFZnTFpmSktMSXJXcnNTMm5PNjBVeXF4aklhVmFFZHBLeENtUnhWLWMyVDctb2dfMjJkeDNlZ2J6dVNLaEhUc2lWb1NlbTlFaktmd2gxWVE5by1FT2NlZVktNjhMUTRfWjZsTEppZU13TDU2RDl5eVR0WWZMSGUycFhORWVaTVNMWnYwZG1n?oc=5"
+    },
+    {
+     "publisher": "investingLive",
+     "title": "US October ADP employment +86K vs +65K expected",
+     "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxNNjJ0dDNleF8ybHFaZDlfTkQ4QTFIX1Bmd2xUNmZDeVcxNVpfRzFpbWFqbWViR21HSWtHRnRvckNoRVZWdzhZbnJiR1FxalBGQnVDR0ZZZWllYlVwVEZaNDJqRUhzcXhvVE9kUHl5d2ZVVi1KWkFUQ1RlT0w0Sk51SnRmbw?oc=5"
+    },
+    {
+     "publisher": "bloomingbit",
+     "title": "US October ADP Private Nonfarm Payrolls Rise 86,000, Beating Estimates",
+     "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE40ajFDUWdwbks3em42VmVDckZia3lnSVpVWDZLUXdXaHJPR3llU2dXd1BjbFZmMEpBUkFGUU9JQW5xS2laUnNrOUNFdGxFYnluSWMtQw?oc=5"
+    },
+    {
+     "publisher": "ADP Media Center",
+     "title": "ADP National Employment Report: Private-Sector Employment Increased by 86,000 Jobs in October",
+     "url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPQnkyTjFWWFBVRE0wQnI0ZEVSdWFCWUx4Tk1zVzNDY3MyejB0TmZfdHBPcFFPN3Q4VDBJSjJzaFIzekhEdGRnWFNtQlZvUHYwbWhkVUQzN1FQcXY0VHFCSldsejJNc3JDZktZdEJUSExfUzJWYktvanBqdXhBZjJqR0IxeEd1ZUV3d0ltN1NXMVUxUGJla1ZVOE41MmVScDdtZlN6NFdwTW5BQ1loOFdTWG9DWXRlcno4eDVfUWE2VVdfZVVDeV9RdXlHMA?oc=5"
+    },
+    {
+     "publisher": "Forex Factory",
+     "title": "ADP: US Private-Sector Employment Increased by 86,000 Jobs in October",
+     "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxPeGJoMFJsaE5iUHpVRnN6MUgySm1pZlJvUTRHVHNScGFST0poTk4yYlhPT05JNnhTTEVwa1l1UE9mVmVjUVNjVzRIM18tQUlEQmpjTlNkckRWUVluUkg4VmZNcW1CNGNVbW9qUmQtbDdoZU9ObFRyanhWV2MxTF9IR0VNN3lya3AwWFpCUmdSUmZjV2NuQzN2SmNUcmZyZFZfWVo4RtIBpAFBVV95cUxPeGJoMFJsaE5iUHpVRnN6MUgySm1pZlJvUTRHVHNScGFST0poTk4yYlhPT05JNnhTTEVwa1l1UE9mVmVjUVNjVzRIM18tQUlEQmpjTlNkckRWUVluUkg4VmZNcW1CNGNVbW9qUmQtbDdoZU9ObFRyanhWV2MxTF9IR0VNN3lya3AwWFpCUmdSUmZjV2NuQzN2SmNUcmZyZFZfWVo4Rg?oc=5"
+    },
+    {
+     "publisher": "BigGo Finance",
+     "title": "US Private Sector Adds 86,000 Jobs in October, ADP Says; White-Collar Roles Shrink for Third Straight Month",
+     "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9wSjB6RXNzYW5JazVUVjFFMnhNQjVWRDR5S2x6Z0RTSjlHQTB6THJ6V3JOSmNSQXVaVlRFNUpKQ3RsdVlBSlJDNElsZHdabFl4OWtXd2tYTjEzLTdTQ295dTVLcjhBM1BMcDVTeWhHZXlma3pwc1E?oc=5"
+    }
+   ]
+  },
+  {
+   "id": "ism-2026-11",
+   "titleJa": "ISM製造業景況指数（10月）",
+   "titleEn": "ISM manufacturing PMI (October)",
+   "sourceName": "ISM（公式発表）・investingLive・Forex Factory・Action Forexほか(報道)",
+   "releasedAt": "2026-11-02T15:00:17+00:00",
+   "resultJa": "製造業景況指数 55.5（50が拡大と縮小の境目）（13社が同じ数字を報道）",
+   "resultEn": "Manufacturing PMI 55.5 (50 separates expansion from contraction) (the same figure from 13 outlets)",
+   "detailJa": "ISM（公式発表）・investingLive・Forex Factory・Action Forexほかの見出しが、同じ数字を伝えました。ISMの発表と報道の見出しから読み取った数字です。ISMの公式発表で確認してください。",
+   "detailEn": "Headlines from ISM（公式発表）, investingLive, Forex Factory, Action Forex and others gave the same figure. Read from ISM's release and news headlines; check ISM's official release.",
+   "sourceUrl": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxPeXZFdHl4Z1dCVlg3UnRpOXZQMDJlU0dGbkJGXzZDMEN3RzAxZ1hXd2VtTDc4bE5zQzdzMXZQTTlmRWNmYlRoMHVWVUNBR0NiYkw3NEVrNWhWYjRoc0pOUF9YWlRuMmxkRzlrckUtZ1Npc3l5WjBFYURtRldsaDQtN3JKZk1LWlB1ZHY1VEFpYXh1RWtNamlyWjdXLUpMMW04bHBfajJicVRDSjA3X3c2MG5sSEk5dWd6YnM0MzIxTEg?oc=5",
+   "verifiedOn": "2026-12-06",
+   "sources": [
+    {
+     "publisher": "ISM（公式発表）",
+     "title": "Manufacturing PMI® at 55.5%; October 2026 ISM® Manufacturing PMI® Report",
+     "url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxPeXZFdHl4Z1dCVlg3UnRpOXZQMDJlU0dGbkJGXzZDMEN3RzAxZ1hXd2VtTDc4bE5zQzdzMXZQTTlmRWNmYlRoMHVWVUNBR0NiYkw3NEVrNWhWYjRoc0pOUF9YWlRuMmxkRzlrckUtZ1Npc3l5WjBFYURtRldsaDQtN3JKZk1LWlB1ZHY1VEFpYXh1RWtNamlyWjdXLUpMMW04bHBfajJicVRDSjA3X3c2MG5sSEk5dWd6YnM0MzIxTEg?oc=5"
+    },
+    {
+     "publisher": "investingLive",
+     "title": "US ISM manufacturing PMI for October 55.5 versus 54.5 estimate",
+     "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxPSkloa3VrX3JWNGVfZFFuZlhIY2piUGtoUUxhQUpxTk5FS055MzF0N0M5VFY1Y3BRTnoyYjZuUl9CU2o2N0kwaVJ0VzhoTVVuZ0pBRDdic1J3TWY5Q2pyUDR2eUJCZ1BwV3NSaEdYRFQ0WFVZVkJ5WkhrSmlHUjVWanN5WFVfTlVSa2VoVFVYcEM4RFh4NEJJdlV3?oc=5"
+    },
+    {
+     "publisher": "Forex Factory",
+     "title": "US Manufacturing PMI at 55.5%; October 2026 ISM Manufacturing PMI Report",
+     "url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxNaENOZ0FleGo5V28wZWJ4UU0xdi16cDVub0E4NFY0OURuZkVZaDE5Mk9mSUN6UXJKQ1lIUHJHRGc3NUZxcDVodE44LThjZWVMTDhlRmlDWFRRT2YzWEQwRXNoQUV1WjUyQVFDOS1kMlhJeG9ESG9hOGk4bHNubDFoWXJYcWFOUVRNWkJ5N3M0ONIBlAFBVV95cUxOOXdSWTVZWG9LdDBseDlYcVdCX2tGLUhoQTJCMExqZzNtQl9iMzhIeFRCQ1VaVzNZcUlUaVRRcno0eW5HWnJvcGVWZlk3VzhFME8wTzZGRkljQzdwMFg1R2JyMWhGbnJDMWs4Ul9SaWszQUxweFQ4LUlJVkZsaDE4dkFqMjE5cGp0dDhfY3d5ZlZjdkVq?oc=5"
+    },
+    {
+     "publisher": "Action Forex",
+     "title": "US ISM Manufacturing Jumps to 55.5 as Production Surges, But Price Pressures Persist",
+     "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxPYTRFUWRTSlNxTlVrT1lYV2g1aERkZVY3U2I4Q1lKZ0g5ZXJ4RGpGRmVJMHloRE5La0xxRHNwMG1oQ21zTGpId3JFRjZOOTFXVVAzc09aQ1h1OTc0Q3pqaWZvSEVCRS1JTVFJZG43SmlycHJiRlE5ZHVHb2xVbjlscm1famNUTUJPZE5pWFhPWEUzV2J3RHYtcHlrZ19ZWk5kV1ktMzRhYkNzTVFIQVhFVEtmT0phUFFzSFR3ekFaSzFucm1kWjRnSl9KRjNUdw?oc=5"
+    },
+    {
+     "publisher": "CNBC",
+     "title": "October ISM manufacturing PMI comes in at 55.5, beating estimates",
+     "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxPNU5mNVVScHlsX3N0VzB2eFFvbE5Wc21nUDB2NVRIQk5wWHNfRE0wMG9XMkZST09XdEdSS0FSQkFwWkNyRzM1blZMUEJoakdFSzRSdVR4Q2VOVHZIZ2hEQVZRT1FXcThXMTVkcDVSWW8tQkZ4LTRGUXdTQXhkSVlXNFNrLWF0QzlOTnJMTnFNS2doZXVDMXF4dnhWTThUS01HLWFSSWRCb1U?oc=5"
+    },
+    {
+     "publisher": "TipRanks",
+     "title": "October ISM manufacturing PMI rises to 55.5 from 54.5, consensus 54.6",
+     "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxPWEVuenFYcjF2Tzh5akZnOFBOYmhNenllMXFFWVhHd05fNktlc1RGOTB4dGZqVVdac1dVSEh1SDhUS05Ba0dnc1dnVUFUNmREc0tjLU1lVGhBZlZFR3hLc1d6czZzQVl6eGR1OEZXSDN0MWxkaXZZRVZmS1BaaF9uOTNuZ3JJem9hdDB6Nms1dUdiQ0hsNlRYV2w0aHRCZjRkUDlabGVnTHIxalNidFp0cWJVT1RYZk41aEE?oc=5"
+    }
+   ]
+  },
+  {
+   "id": "gdp-2026-q3-advance",
+   "titleJa": "米国GDP（7〜9月期・速報）",
+   "titleEn": "U.S. GDP (Q3 2026, advance estimate)",
+   "sourceName": "BEA",
+   "releasedAt": "2026-10-29T12:30:00+00:00",
+   "resultJa": "実質GDP 前期比年率+3.4%",
+   "resultEn": "Real GDP +3.4% annualized",
+   "detailJa": "実質GDPの前期比年率をBEAの公式発表から取得。市場予想との比較は含みません。",
+   "detailEn": "Annualized quarterly change in real GDP from BEA's release. No consensus comparison is included.",
+   "sourceUrl": "https://www.bea.gov/news/2026/gdp-advance-estimate-3rd-quarter-2026",
+   "verifiedOn": "2026-11-05",
+   "sources": [
+    {
+     "publisher": "BEA",
+     "title": "GDP (Advance Estimate)",
+     "url": "https://www.bea.gov/news/2026/gdp-advance-estimate-3rd-quarter-2026"
+    }
+   ]
+  },
+  {
+   "id": "fomc-2026-10-28",
+   "titleJa": "FOMC 政策金利（10月会合）",
+   "titleEn": "FOMC rate decision (October 2026)",
+   "sourceName": "FRB",
+   "releasedAt": "2026-10-28T18:00:00+00:00",
+   "resultJa": "政策金利を据え置き（3.75〜4.00%）",
+   "resultEn": "Policy rate held: target range 3.75% to 4.00%",
+   "detailJa": "FRBの声明文から、フェデラルファンド金利の誘導目標レンジを取得。賛成10・反対2の採決でした。市場予想との比較は含みません。",
+   "detailEn": "Target range for the federal funds rate from the Fed's statement. The vote was 10 to 2. No consensus comparison is included.",
+   "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+   "verifiedOn": "2026-11-05",
+   "sources": [
+    {
+     "publisher": "Federal Reserve",
+     "title": "Federal Reserve issues FOMC statement",
+     "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"
+    }
+   ]
+  },
+  {
+   "id": "retail-2026-09",
+   "titleJa": "米国小売売上高（9月・速報）",
+   "titleEn": "U.S. retail sales (September 2026, advance)",
+   "sourceName": "Census Bureau",
+   "releasedAt": "2026-10-15T12:30:00+00:00",
+   "resultJa": "前月比+0.8%（売上高 745.0十億ドル）",
+   "resultEn": "+0.8% from the previous month ($745.0 billion)",
+   "detailJa": "小売・飲食サービス売上高の前月比を、米国勢調査局の公式発表から取得。市場予想との比較は含みません。",
+   "detailEn": "Monthly change in retail and food services sales from the Census Bureau's release. No consensus comparison is included.",
+   "sourceUrl": "https://www.census.gov/retail/sales.html",
+   "verifiedOn": "2026-11-05",
+   "sources": [
+    {
+     "publisher": "Census Bureau",
+     "title": "Advance Monthly Sales for Retail and Food Services",
+     "url": "https://www.census.gov/retail/sales.html"
+    }
+   ]
+  }
+ ]
+}

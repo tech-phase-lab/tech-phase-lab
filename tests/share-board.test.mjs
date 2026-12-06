@@ -257,8 +257,8 @@ test("the card's heatmap (fixture caps): MU, AMD, ARM, MRVL, PLTR, SNDK, COHR, C
 });
 
 // ---- logos ----
-test("logos from public/logos; TSM and LITE show their first two letters in the white disc", () => {
-  assert.deepEqual(heatLogo("TSM"), { letters: "TS" });
+test("logos from public/logos; LITE (no readable logo) shows its first two letters in the white disc; TSM has its logo (owner, Dec 6)", () => {
+  assert.deepEqual(heatLogo("TSM"), { src: "/logos/TSM.png" });
   assert.deepEqual(heatLogo("LITE"), { letters: "LI" });
   assert.deepEqual(heatLogo("NVDA"), { src: "/logos/NVDA.png" });
   for (const t of [...HEAT_TICKERS, ...BOARD_SYMBOLS]) {

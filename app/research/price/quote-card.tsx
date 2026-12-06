@@ -113,7 +113,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
   const [sampleHidden, setSampleHidden] = useState(false);
   const [hidden, setHidden] = link ? [sharedHidden, setSharedHidden] : [sampleHidden, setSampleHidden];
   // Watched-22 cards carry their own short English names; search results arrive with the SEC's upper-case registrant name, so the provider's name comes first there.
-  const title = shortName(variant === "dial" ? (quote?.name ?? name ?? ticker) : (name ?? quote?.name ?? ticker));
+  const title = shortName(variant === "dial" ? (quote?.name ?? name ?? ticker) : (name ?? quote?.name ?? ticker), ticker);
   const frame = variant === "gauge" ? styles.gaugeCard : styles.dialCard;
   // An ETF (owner, Nov 30): no EPS and no 次回決算 row, which a fund never has (lib/research/etf.ts).
   const etf = isEtf(ticker, quote?.name, name);
@@ -148,7 +148,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
       <Extended quote={quote} ja={ja} />
       <div className={styles.lower}>
         <div className={styles.gauges}>
-          <Gauge ja={ja} label={ja ? "本日の値幅" : "Today's range"} low={quote.low ?? null} high={quote.high ?? null} price={quote.price} />
+          <Gauge ja={ja} label={ja ? "1日の値幅" : "Day's range"} low={quote.low ?? null} high={quote.high ?? null} price={quote.price} />
           <Gauge ja={ja} label={ja ? "52週の値幅" : "52-week range"} low={quote.week52Low ?? null} high={quote.week52High ?? null} price={quote.price} />
         </div>
         <div className={styles.statRows}>

@@ -2,7 +2,7 @@
 import { useEffect,useRef,useState } from "react";
 import type { PlanSnapshot } from "@/lib/resolute/plan-data";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
-import { rulebookChapters,bookMoney } from "@/lib/resolute/rulebook";
+import { rulebookChapters,bookMoney,linkedChapter } from "@/lib/resolute/rulebook";
 import { formatDisplay } from "@/lib/research/display-time";
 import styles from "../diagnosis.module.css";
 export default function Rulebook({plan,locale}:{plan:NonNullable<PlanSnapshot["plan"]>;locale:DiagnosisLocale}) {
@@ -11,6 +11,11 @@ export default function Rulebook({plan,locale}:{plan:NonNullable<PlanSnapshot["p
  const stage=useRef<HTMLElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),locked=useRef(false),touch=useRef<{x:number;y:number}|null>(null),swiped=useRef(0);
  const current=Math.min(index,chapters.length),visible=turn?.to??current;
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
+ // Opened from 今日やること (/resolute/notebook?chapter=exit and so on): that chapter's page is shown first.
+ useEffect(()=>{const at=linkedChapter(chapters);if(at>=0)setIndex(at+1);
+ // Only on opening; turning pages afterwards is the reader's.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  function move(to:number) {
   if(locked.current||to<0||to>chapters.length||to===current)return;
   locked.current=true;

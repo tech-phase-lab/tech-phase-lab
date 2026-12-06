@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { buildPublicNews } from '../lib/research/public-news-response.ts';
 let source = (await readFile(new URL('../lib/research/live-result-events.ts', import.meta.url), 'utf8')).replace("import 'server-only';", '');
-for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events', 'monitor-read', 'shared-read']) {
+for (const name of ['public-news-response', 'general-news', 'market-results', 'official-result-events', 'monitor-read', 'shared-read', 'research-note-articles']) {
   source = source.replaceAll(`'./${name}'`, JSON.stringify(new URL(`../lib/research/${name}.ts`, import.meta.url).href));
 }
 const { loadLiveHomeNews } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
@@ -23,7 +23,7 @@ test('home reuses one monitor response for sanitized initial news and events, an
     assert.ok(result.news.checkedAt <= Date.now());
     assert.ok(!JSON.stringify(result).includes(payload.privateToken));
     globalThis.fetch = async () => new Response('', { status: 503 });
-    assert.deepEqual(await loadLiveHomeNews(), { events: [], news: null });
+    assert.deepEqual(await loadLiveHomeNews(), { events: [], news: null, articles: {} });
   } finally {
     globalThis.fetch = original.fetch;
     for (const [key, value] of [['RESEARCH_MONITOR_URL', original.url], ['RESEARCH_MONITOR_TOKEN', original.token]]) {

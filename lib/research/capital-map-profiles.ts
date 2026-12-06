@@ -72,8 +72,8 @@ export const capitalProfiles: Record<string, CapitalProfile> = {
     portrait: { url: "/capital-map/cisco.webp", source: "https://commons.wikimedia.org/wiki/File:Charles_H._Robbins.jpg", credit: "U.S. Army Sgt. James K. McCann / Chairman of the Joint Chiefs of Staff", license: "CC BY 2.0", licenseUrl: "https://creativecommons.org/licenses/by/2.0/" },
   },
   berkshire: { name: ["バークシャー・ハサウェイ", "Berkshire Hathaway"], descriptionSource: "https://en.wikipedia.org/wiki/Berkshire_Hathaway",
-    person: ["ウォーレン・バフェット", "Warren Buffett"], role: ["元CEO", "Former CEO"],
-    leadership: ["現CEO：グレッグ・アベル", "Current CEO: Greg Abel"],
+    person: ["ウォーレン・バフェット", "Warren Buffett"], role: ["名誉会長", "Chairman Emeritus"],
+    leadership: ["現CEOはグレッグ・アベル", "Current CEO is Greg Abel"],
     description: ["米ネブラスカ州オマハに本社を置く持株会社。もとは繊維会社で、1965年からウォーレン・バフェットのもとで保険や鉄道、エネルギーなどの事業を傘下に収め、上場株式にも投資する。", "A holding company based in Omaha, Nebraska. Originally a textile maker, it has grown under Warren Buffett since 1965 into a group of insurance, railroad and energy businesses that also invests in listed stocks."],
     source: "https://www.berkshirehathaway.com/news/sep1826.pdf",
     portrait: { url: "/capital-map/berkshire.webp", source: "https://commons.wikimedia.org/wiki/File:Warren_Buffett_at_the_2015_SelectUSA_Investment_Summit_(cropped).jpg", credit: "USA International Trade Administration", license: "Public domain", licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/" },
@@ -107,4 +107,17 @@ export const capitalProfiles: Record<string, CapitalProfile> = {
 export function capitalPortfolioName(id: string, fallback: string, lang: string) {
   const name = capitalProfiles[id.split("-")[0]]?.name;
   return lang === "ja" && name ? name[0] : fallback;
+}
+
+/** The line under the person's name: the role, then the leadership note (e.g. the company's current CEO) after " · ". A note that names the
+ * same title the role says the person held before (元CEO with 現CEO：…, Former CEO with Current CEO: …) is left out: the two read as one
+ * person's contradictory roles (owner, Dec 6: 「元CEO・現CEO」). */
+export function capitalRoleLine(profile: Pick<CapitalProfile, "role" | "leadership">, lang: string): string {
+  const index = lang === "ja" ? 0 : 1;
+  const role = profile.role[index], note = profile.leadership?.[index];
+  if (!note) return role;
+  const former = /^(?:元|前|Former\s+)(.+)$/i.exec(role.trim())?.[1];
+  const current = /^(?:現|Current\s+)(.+?)(?:[：:]|は|\s+is\s)/i.exec(note.trim())?.[1];
+  if (former && current && former.trim().toLowerCase() === current.trim().toLowerCase()) return role;
+  return `${role} · ${note}`;
 }
