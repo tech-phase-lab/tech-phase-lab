@@ -97,7 +97,7 @@ test('the account screen says why, and a delete request stops before touching an
 });
 
 test('the web accepts the new reason from the billing service, and the sheet words it', () => {
-  assert.match(read('../lib/account/deletion.ts'), /value\.autoRenew\?\['auto-renew-active','card-stop-required'\]:\['no-renewing-contract'\]/);
+  assert.match(read('../lib/account/deletion.ts'), /value\.autoRenew\?\['auto-renew-active','card-stop-required'\]:\['no-renewing-contract','checkout-pending'\]/);
   const sheets = read('../app/research/account/account-sheets.tsx');
   assert.ok(sheets.includes('"card-stop-required": ["カード決済のPROの自動課金が続いています。先に「PROを解約する」から自動課金を止めてください。止まったことを確認できると、アカウントを削除できます。"'));
   assert.ok(sheets.includes('"Your PRO card payments are still active. Cancel them first from Cancel PRO. Once we confirm they have stopped, you can delete your account."'));

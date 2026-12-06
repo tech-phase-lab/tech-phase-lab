@@ -1,5 +1,5 @@
 /** Browser side of the account APIs (docs/ACCOUNT-API-HANDOFF-2026-10-31.md). Nothing here guesses a value. */
-import { formatDisplay } from "@/lib/research/display-time";
+import { displayParts, formatDisplay } from "@/lib/research/display-time";
 export type Profile = {
   displayName: string; email: string | null; plan: "free" | "pro" | "owner"; ownerAccess: boolean;
   passwordEnabled: boolean; twoFactorEnabled: boolean; icon: string; iconEditable: boolean;
@@ -102,6 +102,17 @@ export async function patchProfile(body: { displayName?: string; icon?: string }
   if (!response.ok) throw Object.assign(Error("patch"), { status: response.status });
   return readProfile(await response.json());
 }
+/** A billing or contract date (next billing, access end): the Japan-time calendar day on both sites, like billingDayParts
+ * (billing/billing-data.ts); only the wording follows the language ("2027年1月6日" / "January 6, 2027"). */
+export const formatBillingDay = (iso: string | null | undefined, ja: boolean) => {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  // Japan zone, the language's own wording (displayParts in the "ja" zone, then laid out per language).
+  const p = displayParts(ms, "ja", { year: "numeric", month: "numeric", day: "numeric" }, "en-US");
+  const get = (type: string) => Number(p.find(x => x.type === type)?.value);
+  return ja ? `${get("year")}年${get("month")}月${get("day")}日` : `${EN_MONTH_LONG[get("month") - 1]} ${get("day")}, ${get("year")}`;
+};
+const EN_MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const formatDay = (iso: string | null | undefined, ja: boolean) => {
   const ms = iso ? Date.parse(iso) : NaN;
   // The day in Japan time on the Japanese site and U.S. Eastern time on the English site (owner, Nov 17).

@@ -1,8 +1,8 @@
 import {assertSubscription} from './settlement.mjs';
-import {neverAttached} from './stale-checkout.mjs';
+import {neverAttached, unapprovedCheckout} from './stale-checkout.mjs';
 
 export const unknownDeletionCheck = () => ({verification:'unavailable',autoRenew:null,reason:'contract-unverified',proAccessLostAtDeletion:null});
-const fingerprint = rows => JSON.stringify(rows.map(r=>[r.id,r.user_id,r.paypal_id,r.currency,r.state,r.updated_at,r.provider??null,r.rp_first_gid??null]));
+const fingerprint = rows => JSON.stringify(rows.map(r=>[r.id,r.user_id,r.paypal_id,r.currency,r.state,r.updated_at,r.provider??null,r.rp_first_gid??null,r.has_payments??null,r.held??null]));
 /** A card checkout that never got its first charge, left longer than this, is abandoned (erase_member removes it). */
 export const CARD_ABANDONED_MS = 24 * 3600000;
 
@@ -26,18 +26,25 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
  try {
   const rows=await store.deletionContracts(userId);
   if(!Array.isArray(rows)||rows.length>20||rows.some(r=>r.user_id!==userId))return unknownDeletionCheck();
-  let active=false,unconfirmed=false,card=false;
+  let active=false,unconfirmed=false,card=false,pending=false;
   // Bounded concurrency; never include provider data or IDs in the response.
   for(let start=0;start<rows.length;start+=5){
    const states=await Promise.all(rows.slice(start,start+5).map(async local=>{
     if(local.provider==='robotpayment')return cardContractState(local,now());
     // Never attached to PayPal (the create failed or its answer was lost before the member saw an approval link): nothing to stop.
-    if(!local.paypal_id)return neverAttached(local,now())?'CANCELLED':'unknown';
-    try{const remote=await paypal.get(local.paypal_id);assertSubscription(local,remote,plans);return remote.status;}catch{return 'unknown';}
+    // A failed create that a later checkout already closed ('expired' by reserve, #1203) is the same: nothing to stop (Dec 6).
+    if(!local.paypal_id)return local.state==='expired'||neverAttached(local,now())?'CANCELLED':'unknown';
+    try{
+     const remote=await paypal.get(local.paypal_id);assertSubscription(local,remote,plans);
+     // Opened at PayPal but never approved or paid (stale-checkout.mjs): nothing to stop; inside the approval window, wait.
+     const unapproved=unapprovedCheckout(local,remote,now());
+     return unapproved==='abandoned'?'CANCELLED':unapproved==='pending'?'CHECKOUT_PENDING':remote.status;
+    }catch{return 'unknown';}
    }));
    active ||= states.includes('ACTIVE');
    card ||= states.includes('CARD_ACTIVE');
-   unconfirmed ||= states.some(state=>!['ACTIVE','CARD_ACTIVE','CANCELLED','EXPIRED'].includes(state));
+   pending ||= states.includes('CHECKOUT_PENDING');
+   unconfirmed ||= states.some(state=>!['ACTIVE','CARD_ACTIVE','CANCELLED','EXPIRED','CHECKOUT_PENDING'].includes(state));
   }
   const summary=await store.summary(userId);
   const latest=await store.deletionContracts(userId);
@@ -49,6 +56,8 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
   if(card)return unknownDeletionCheck();
   if(active)return {verification:'verified',autoRenew:true,reason:'auto-renew-active',proAccessLostAtDeletion:expiry};
   if(unconfirmed||summary.reviewRequired===true)return unknownDeletionCheck();
+  // A PayPal checkout opened in the last few hours and not yet approved: it can still become a contract, so deletion waits.
+  if(pending)return {verification:'verified',autoRenew:false,reason:'checkout-pending',proAccessLostAtDeletion:expiry};
   return {verification:'verified',autoRenew:false,reason:'no-renewing-contract',proAccessLostAtDeletion:expiry};
  }catch{return unknownDeletionCheck();}
 }
