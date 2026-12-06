@@ -10,7 +10,7 @@ import { clockTime, lateDetection, officialTime, recentPublication } from "@/lib
 import { createNewsPoller, noteNewsAccess as notePollAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
 import { observePageActivity } from "@/lib/research/page-activity";
 import { publishWire, serverWireSnapshot, subscribeWire, wireSnapshot } from "@/lib/research/wire-store";
-import { parseTopicWire } from "@/lib/research/company-wire";
+import { parseTopicWire, withoutTopicOnly } from "@/lib/research/company-wire";
 import { tickerLabel, wireStories } from "@/lib/research/wire-stories";
 import { homeStockStories } from "@/lib/research/home-stock-news";
 import Link from "next/link";
@@ -186,7 +186,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     ...(stockOnly ? [] : official).map(item => { const time = officialTime(item), shown = clockTime(time.at, time.kind, item.observedAt);
       return { kind: "official" as const, item, publication: { ...shown, dated: time.kind }, at: shown.kind === "date" ? `${shown.at}T00:00:00Z` : shown.at }; }),
     ...market.map(item => ({ kind: "market" as const, item, at: item.publishedAt })),
-    ...(officialOnly || generalOnly ? [] : (stockOnly ? stockStories : wireStories(wire, lang)).map(story => ({ kind: "wire" as const, story, at: story.at }))),
+    ...(officialOnly || generalOnly ? [] : (stockOnly ? stockStories : wireStories(withoutTopicOnly(wire), lang)).map(story => ({ kind: "wire" as const, story, at: story.at }))),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   // The home list shows five stories per page, five pages at most; the whole list is on the Top Topics page (owner, Nov 5).
   const { pages, current, start, end } = pageWindow(updates.length + news.length, page, generalOnly ? Infinity : HOME_STORIES);

@@ -62,7 +62,7 @@ test("the home list asks for the Stock News API stories; the Top Topics page and
   assert.match(panel, /const news = officialOnly \|\| stockOnly \? \[\] :/);
   assert.match(panel, /const market = officialOnly \|\| generalOnly \|\| stockOnly \? \[\] :/);
   assert.match(panel, /const originalPreview = officialOnly \|\| generalOnly \|\| stockOnly \? \[\] :/);
-  assert.match(panel, /\(stockOnly \? stockStories : wireStories\(wire, lang\)\)/);
+  assert.match(panel, /\(stockOnly \? stockStories : wireStories\(withoutTopicOnly\(wire\), lang\)\)/);
   assert.doesNotMatch(read("../app/research/general-news/screen.tsx"), /stockNews/);
 });
 
@@ -148,7 +148,8 @@ test("TV clips and press releases stay off 注目トピック, the home band and
     ["エヌビディアが新Blackwell発表", "シスコが売上見通し引き上げ", "OpenAIとAnthropicがAI抑制に代償", "米国債利回りが連銀利上げ期待で上昇"]);
   assert.deepEqual(homeStockStories(items, "ja").map(story => `wire-${story.id}`), expected, "the home list leaves out the same items");
   assert.equal(homeStockWire(items), homeStockWire(items), "the same feed gives the same object");
-  assert.deepEqual(topicCards(feed, items, "ja").map(card => card.id), expected, "注目トピック leaves out the same items");
+  // Owner, Dec 6: 注目トピック also leaves out the watched companies' stories (NVDA's release), which belong to ハイテク速報.
+  assert.deepEqual(topicCards(feed, items, "ja").map(card => card.id), expected.filter(id => id !== "wire-nvda"), "注目トピック leaves out the same items");
   // The large-cap list of Dec 1 is gone; the home loads no ticker universe.
   assert.doesNotMatch(read("../lib/research/home-stock-news.ts") + read("../lib/research/topic-noise.ts"), /^import .* from "\.\/(?:value-check-universe|home-release-tickers)\.json"/m);
 });

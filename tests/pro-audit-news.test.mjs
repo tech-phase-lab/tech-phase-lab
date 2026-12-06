@@ -32,7 +32,7 @@ test("both 速報 routes say which view they sent", () => {
   assert.match(news, /Response\.json\(feed, \{ headers: \{ \.\.\.headers, \.\.\.alertsAccessHeader\(full\),/);
   const wire = read("app/api/research/company-wire/route.ts");
   assert.match(wire, /if \(await fullAccess\) return Response\.json\(wire, \{ headers: \{ \.\.\.headers, \.\.\.alertsAccessHeader\(true\) \} \}\);/);
-  assert.match(wire, /projectFreeWire\(wire\.items, freeTechSelection\(feed, wire\.items\)\), stockNews: stockNewsWire\(wire\.items\) \}, \{ headers: \{ \.\.\.headers, \.\.\.alertsAccessHeader\(false\) \} \}\);/);
+  assert.match(wire, /projectFreeWire\(home, freeTechSelection\(feed, home\)\), stockNews: stockNewsWire\(wire\.items\) \}, \{ headers: \{ \.\.\.headers, \.\.\.alertsAccessHeader\(false\) \} \}\);/);
   // The answers stay private to the viewer.
   assert.match(read("lib/research/tech-news-server.ts"), /"Cache-Control": "private, no-store", Vary: "Cookie"/);
 });

@@ -80,8 +80,8 @@ test("top topics: times and day dividers follow ET in English and JST in Japanes
   const row = (id, titleEn, titleJa, publishedAt) => ({ id, titleEn, titleJa, shortJa: null, publisher: "Reuters", origin: "third-party",
     url: `https://news.example/${id}`, publishedAt, source: "stocknews" });
   const wire = parseCompanyWire({ ok: true, items: {
-    MU: [row("a", "Micron ships HBM4 early", "マイクロン、HBM4を前倒し出荷", "2026-11-05T02:30:00Z")],
-    AMD: [row("b", "AMD sets a launch date", "AMD、発表日を公表", "2026-11-04T04:30:00Z")],
+    INTC: [row("a", "Intel ships a new chip early", "インテル、新チップを前倒し出荷", "2026-11-05T02:30:00Z")],
+    QCOM: [row("b", "Qualcomm sets a launch date", "クアルコム、発表日を公表", "2026-11-04T04:30:00Z")],
   } }).items;
   const render = lang => text(renderToStaticMarkup(React.createElement(Topics, { lang, data: null, wire, wireReady: true, error: false,
     receivedAt: new Date(now).toISOString(), page: 1, onPage: () => {} })));

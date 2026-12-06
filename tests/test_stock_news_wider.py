@@ -42,9 +42,17 @@ class PublisherAliasTests(unittest.TestCase):
     def test_the_provider_spellings_of_kept_outlets_are_kept(self):
         for name in ("WSJ", "wsj", "The Wall Street Journal", "Wall Street Journal", "Wall Street Journal (WSJ)",
                      "FT", "Financial Times", "The Financial Times", "AP", "Associated Press", "The Associated Press",
-                     "Barron's", "Barrons", "MarketWatch", "Market Watch", "Bloomberg", "Bloomberg News", "Bloomberg Television",
-                     "Bloomberg Markets and Finance (video)", "BLOOMBERG TECHNOLOGY", "The Guardian", "Guardian", "The Verge"):
+                     "Barron's", "Barrons", "MarketWatch", "Market Watch", "Bloomberg", "Bloomberg News",
+                     "BLOOMBERG TECHNOLOGY", "The Guardian", "Guardian", "The Verge"):
             self.assertTrue(company_wire.stock_news_publisher_kept(name), name)
+
+    def test_tv_and_talk_channels_are_dropped_before_translation(self):
+        """Owner, Dec 6: they were translated and then hidden by 注目トピック's talk rule; now they are never taken."""
+        for name in ("Bloomberg Markets and Finance", "Bloomberg Markets and Finance (video)", "Bloomberg Television", "CNBC Television",
+                     "CNBC TV", "CNBC International TV", "Some Podcast", "YouTube"):
+            self.assertFalse(company_wire.stock_news_publisher_kept(name), name)
+        self.assertTrue(company_wire.locally_rejected({"source": "stocknews", "publisher": "CNBC Television", "title": "Nvidia wins a large order",
+                                                       "url": "https://publisher.example/a", "ticker": "MKT"}))
 
     def test_opinion_outlets_stay_dropped(self):
         for name in ("Bloomberg Opinion", "The Motley Fool", "Motley Fool", "Seeking Alpha", "TheStreet", "The Street",
@@ -73,16 +81,31 @@ class TickerStreamTests(unittest.TestCase):
 
     def test_the_stream_names_the_watched_companies_and_big_tech(self):
         tickers = news.stream_tickers()
-        for ticker in [*company_wire.roster(), *earnings_backtest.WATCH[:22], "GOOGL", "GOOG", "META", "AMZN", "NFLX", "TSLA"]:
+        for ticker in [*company_wire.roster(), *earnings_backtest.WATCH[:22], "GOOGL", "META", "AMZN", "NFLX", "TSLA"]:
             self.assertIn(ticker, tickers)
         self.assertEqual(len(tickers), len(set(tickers)))
         self.assertLessEqual(len(tickers), news.MAX_TICKERS)
         self.assertEqual(tickers[:len(company_wire.roster())], company_wire.roster(), "watched companies first")
         self.assertNotIn("ANT", tickers, "unverified with the provider")
         with patch.dict(os.environ, {"STOCK_NEWS_EXTRA_TICKERS": " ant, NVDA,bad ticker!"}):
-            self.assertEqual(news.stream_tickers()[-1], "ANT")
+            # An extra symbol goes ahead of the large-cap list, so it is never cut by the 50-symbol limit.
+            self.assertIn("ANT", news.stream_tickers())
+            self.assertEqual(len(news.stream_tickers()), news.MAX_TICKERS)
             self.assertEqual(news.stream_tickers().count("NVDA"), 1)
         self.assertIn("tickers", news.stream_names())
+
+    def test_the_large_cap_list_fills_every_free_slot(self):
+        """Owner, Dec 6: 注目トピック covers every other large-cap tech stock, so the list fills the request to MAX_TICKERS, none of
+        it cut, none of it watched, and Alphabet only as the watched GOOGL."""
+        tickers = news.stream_tickers()
+        self.assertEqual(len(tickers), news.MAX_TICKERS)
+        for ticker in news.LARGE_CAP_TECH:
+            self.assertIn(ticker, tickers)
+        self.assertEqual(len(news.LARGE_CAP_TECH), len(set(news.LARGE_CAP_TECH)))
+        self.assertFalse(set(news.LARGE_CAP_TECH) & set(company_wire.roster()))
+        self.assertNotIn("GOOG", tickers)
+        for ticker in ("AAPL", "META", "AMZN", "NFLX", "TSLA", "ORCL", "CRM", "QCOM", "INTC", "AMAT", "CRWD", "UBER"):
+            self.assertIn(ticker, news.LARGE_CAP_TECH)
 
     def test_the_request_goes_to_the_ticker_endpoint_with_the_symbols(self):
         seen = []
