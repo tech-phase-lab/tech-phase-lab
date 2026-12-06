@@ -8,8 +8,8 @@ import * as rp from '../services/tech-phase-billing/robot-payment.mjs';
 import {cardStore} from '../services/tech-phase-billing/card-store.mjs';
 import {cardService} from '../services/tech-phase-billing/card.mjs';
 import {billingStore} from '../services/tech-phase-billing/store.mjs';
-import {signupMail, signupMailWorker, clerkPrimaryEmail, clerkUsers, SIGNUP_MAIL_WINDOW, OWNER_IDS, testMember} from '../services/tech-phase-billing/signup-mail.mjs';
-import {OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
+import {signupMail, signupMailWorker, clerkPrimaryEmail, clerkUsers, SIGNUP_MAIL_WINDOW, HQ_TEST_IDS} from '../services/tech-phase-billing/signup-mail.mjs';
+import {OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, HQ_AUDIT_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 
 const ON = {ROBOT_PAYMENT_ENABLED: 'true', ROBOT_PAYMENT_STORE_ID: '135796'};
 const CONSENT = '2026-12-01T00:00:00.000Z';
@@ -137,32 +137,32 @@ test('card and PayPal signups each get one email; renewals, kickback and webhook
   try { await run(); } finally { await db.exec('RESET ROLE'); }
 });
 
-test('HQ test members get no signup email and never count as blocked or needsReview; the owner is emailed even on the test list (Dec 6)', async t => {
+test('the six HQ test accounts get no signup email and never count as blocked or needsReview; owners and techphase.r3 are emailed (Dec 6)', async t => {
   const {db, query, pool, store} = await ledger(); t.after(() => db.close());
   const clock = Date.now() + 1000, sent = [];
-  const provider = {from: 'support@techphase.app', send: async (id, to, mail) => { sent.push({id, to}); return randomUUID(); }, inspect: async () => 'bounced'};
-  // The billing service's list: two HQ test members and, by mistake or on purpose, both owner accounts.
-  const skip = testMember(['user_HqTestA', 'user_HqTestB', OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]);
-  const run = signupMailWorker({pool, provider, getUser: async id => clerkUser(id), origin: 'https://techphase.app', enabled: true, now: () => clock, skip});
-  const pay = async (user, i) => { const sub = await store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT);
-    await store.recordPayment({eventId: `WH-T${i}`, eventType: 'PAYMENT.SALE.COMPLETED', id: sub.id, transactionId: `CAB12345CD67890${i}E`, currency: 'JPY', minor: 2980, paidAt: new Date(clock).toISOString()});
+  const provider = {from: 'support@techphase.app', send: async (id, to) => { sent.push({id, to}); return randomUUID(); }, inspect: async () => 'bounced'};
+  const run = signupMailWorker({pool, provider, getUser: async id => clerkUser(id), origin: 'https://techphase.app', enabled: true, now: () => clock});
+  const HQ = ['user_3Ml5gAiMzyr1GsYSq7BMzSqErb3', 'user_3N4v7S8twEtEuE57YgsDxNqTKC6', 'user_3N4v7at226WGwdX29tofRfpdDzY',
+    'user_3N4v7dnLAfioJImzSkyzxXKMkOi', 'user_3N4v7ZvMK2sGnh8mvG00G1W3pI4', 'user_3N4v7hRMEAbWz3lKXbi6zftLTAr'];
+  assert.deepEqual([...HQ_TEST_IDS], HQ); assert.equal(HQ_TEST_IDS[0], HQ_AUDIT_ACCOUNT_ID);
+  // The owner's own test account (techphase.r3) is on ROBOT_PAYMENT_TESTER_IDS in production and must keep getting the emails.
+  const R3 = 'user_3MlhdI4qTpJRYIObE5eQlargZlT';
+  let n = 0;
+  const pay = async user => { const sub = await store.reserve(user, 'JPY', 'pro-live-v1', 'month', CONSENT); const i = String(n++).padStart(2, '0');
+    await store.recordPayment({eventId: `WH-T${i}`, eventType: 'PAYMENT.SALE.COMPLETED', id: sub.id, transactionId: `CAB12345CD6789${i}E`, currency: 'JPY', minor: 2980, paidAt: new Date(clock).toISOString()});
     return sub.id; };
-  const testers = [await pay('user_HqTestA', 0), await pay('user_HqTestB', 1)];
-  const owners = [await pay(OWNER_ACCOUNT_ID, 2), await pay(PRODUCTION_OWNER_ACCOUNT_ID, 3)];
-  const member = await pay('user_RealMember', 4);
-  const report = await run();
-  assert.equal(report.closed, 2); assert.equal(report.accepted, 3); assert.equal(report.blocked, 0); assert.equal(report.needsReview, 0);
-  assert.deepEqual(sent.map(m => m.id).sort(), [...owners, member].sort());
-  assert.ok(!sent.some(m => testers.includes(m.id)));
+  const hq = []; for (const user of HQ) hq.push(await pay(user));
+  const emailed = [await pay(OWNER_ACCOUNT_ID), await pay(PRODUCTION_OWNER_ACCOUNT_ID), await pay(R3), await pay('user_RealMember')];
+  let report = await run(); report = {...report, ...(await run())}; // at most ten rows per run
+  assert.deepEqual(sent.map(m => m.id).sort(), [...emailed].sort());
+  assert.deepEqual(sent.map(m => m.to).sort(), [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, R3, 'user_RealMember'].map(id => `${id}@example.test`).sort());
   const state = async id => (await query(`SELECT state FROM ${S}.signup_mails WHERE subscription_id=$1`, [id])).rows[0].state;
-  for (const id of testers) assert.equal(await state(id), 'closed');
+  for (const id of hq) assert.equal(await state(id), 'closed');
+  assert.equal(report.blocked, 0); assert.equal(report.needsReview, 0);
   // Closed rows are never picked up again, so a later run cannot send them or turn them into blocked.
-  await run(); assert.equal(sent.length, 3);
-  assert.deepEqual(OWNER_IDS, [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]);
-  assert.equal(testMember([])('user_HqTestA'), false);
-  assert.equal(testMember([OWNER_ACCOUNT_ID])(OWNER_ACCOUNT_ID), false);
-  // The live runtime passes ROBOT_PAYMENT_TESTER_IDS to both workers.
-  assert.match(read('../services/tech-phase-billing/live-runtime.mjs'), /skip:testMember\(robotPaymentConfig\(env\)\.testers\)/);
+  await run(); assert.equal(sent.length, 4);
+  // No tester list is involved: the worker is wired as before.
+  assert.doesNotMatch(read('../services/tech-phase-billing/live-runtime.mjs'), /testMember|TESTER/);
 });
 
 test('the one-off apply job for 015: scope, owner precheck, idempotent', async t => {

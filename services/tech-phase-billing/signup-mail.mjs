@@ -81,22 +81,22 @@ export function signupMailProvider({ apiKey, from }, request = fetch) {
 
 const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', TAGS = new Set([SIGNUP_TAG, CARD_TAG]);
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');
-/** The owner's accounts (same ids as lib/membership/entitlements.ts; this image ships only services/tech-phase-billing/*.mjs). */
-export const OWNER_IDS = Object.freeze(['user_3JulL4D07KtVl5Eg2zdY1iczKbC', 'user_3LHR1K8f8zwyDcVzMg7ud6KB9Wb']);
 /**
- * HQ test members get no email (owner, Dec 6: three signup emails to test addresses bounced and stayed in needsReview).
- * A test member is an id on ROBOT_PAYMENT_TESTER_IDS, the existing per-member test list. The owner's accounts are always
- * emailed, even when they are on that list. Their mails are closed unsent, so they never count as blocked or needsReview.
+ * HQ's test accounts get no email (owner, Dec 6: three signup emails to HQ test members bounced and stayed in needsReview).
+ * A fixed list, not ROBOT_PAYMENT_TESTER_IDS: that list also holds the owner's own test account, which must keep receiving the
+ * purchase emails. Their mails are closed unsent, so they never count as blocked or needsReview. Everyone else is emailed.
  */
-export function testMember(testers = []) {
-  const ids = new Set(testers.filter(id => !OWNER_IDS.includes(id)));
-  return id => ids.has(id);
-}
+export const HQ_TEST_IDS = Object.freeze([
+  'user_3Ml5gAiMzyr1GsYSq7BMzSqErb3', // HQ audit account (lib/membership/entitlements.ts HQ_AUDIT_ACCOUNT_ID)
+  'user_3N4v7S8twEtEuE57YgsDxNqTKC6', 'user_3N4v7at226WGwdX29tofRfpdDzY', 'user_3N4v7dnLAfioJImzSkyzxXKMkOi',
+  'user_3N4v7ZvMK2sGnh8mvG00G1W3pI4', 'user_3N4v7hRMEAbWz3lKXbi6zftLTAr', // HQ test members (hq-test-member-job, Dec 6)
+]);
+const hqTest = id => HQ_TEST_IDS.includes(id);
 /**
  * One run. Exactly once: claimed (ready → attempting, compare-and-set) before the send; an answer lost after the send
  * stays 'uncertain' for review and is never sent again automatically.
  */
-export function signupMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now, skip = () => false }) {
+export function signupMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now }) {
   if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
   const S = `tech_phase_billing_${mode}`;
   return async () => {
@@ -110,7 +110,7 @@ export function signupMailWorker({ pool, mode = 'live', provider, getUser, origi
     for (const raw of rows) {
       const row = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
       try {
-        if (row.state === 'ready' && (!member(row.user_id) || skip(row.user_id) || time >= Date.parse(row.paid_at) + SIGNUP_MAIL_WINDOW)) {
+        if (row.state === 'ready' && (!member(row.user_id) || hqTest(row.user_id) || time >= Date.parse(row.paid_at) + SIGNUP_MAIL_WINDOW)) {
           await pool.query(`UPDATE ${S}.signup_mails SET state='closed' WHERE subscription_id=$1 AND state='ready'`, [row.subscription_id]);
           report.closed++; continue;
         }
@@ -173,7 +173,7 @@ export function cardPaymentMail(kind, language, origin) {
  * moment has passed is closed unsent: the failure email once the notice is gone (card changed and paid), the stop email if the
  * contract is no longer stopped after a failure.
  */
-export function cardPaymentMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now, skip = () => false }) {
+export function cardPaymentMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now }) {
   if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
   const S = `tech_phase_billing_${mode}`;
   return async () => {
@@ -189,7 +189,7 @@ export function cardPaymentMailWorker({ pool, mode = 'live', provider, getUser, 
       try {
         const current = row.kind === 'failed' ? row.sub_state === 'suspended' && row.card_notice === 'retrying'
           : row.sub_state === 'cancelled' && row.card_notice === 'stopped-after-failure';
-        if (row.state === 'ready' && (!current || !member(row.user_id) || skip(row.user_id) || time >= Date.parse(row.created_at) + SIGNUP_MAIL_WINDOW)) {
+        if (row.state === 'ready' && (!current || !member(row.user_id) || hqTest(row.user_id) || time >= Date.parse(row.created_at) + SIGNUP_MAIL_WINDOW)) {
           await pool.query(`UPDATE ${S}.card_payment_mails SET state='closed' WHERE event_id=$1 AND state='ready'`, [row.event_id]);
           report.closed++; continue;
         }

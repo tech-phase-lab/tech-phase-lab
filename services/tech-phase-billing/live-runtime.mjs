@@ -12,7 +12,7 @@ import {reconciliationService} from './settlement.mjs';
 import {webhookService} from './webhook.mjs';
 import {cardWiring} from './card-wiring.mjs';
 import {robotPaymentConfig} from './robot-payment.mjs';
-import {cardPaymentMailWorker,clerkUsers,signupMailProvider,signupMailWorker,testMember} from './signup-mail.mjs';
+import {cardPaymentMailWorker,clerkUsers,signupMailProvider,signupMailWorker} from './signup-mail.mjs';
 export function liveRuntime(env){
  let cached,pool;
  return {
@@ -32,9 +32,7 @@ export function liveRuntime(env){
    const origin=new URL(env.TECH_PHASE_MAIL_PUBLIC_ORIGIN??'');
    if(origin.protocol!=='https:'||origin.origin!==env.TECH_PHASE_MAIL_PUBLIC_ORIGIN)throw Error('Public origin required');
    const mail={pool,mode:'live',enabled:true,origin:origin.origin,getUser:clerkUsers({secretKey:env.TECH_PHASE_CLERK_SECRET_KEY}),
-    provider:signupMailProvider({apiKey:env.TECH_PHASE_RESEND_API_KEY,from:env.TECH_PHASE_MAIL_FROM}),
-    // HQ test members (ROBOT_PAYMENT_TESTER_IDS) are closed unsent; the owner's accounts are always emailed.
-    skip:testMember(robotPaymentConfig(env).testers)};
+    provider:signupMailProvider({apiKey:env.TECH_PHASE_RESEND_API_KEY,from:env.TECH_PHASE_MAIL_FROM})};
    const report=await signupMailWorker(mail)();
    // Card payment emails (failed charge / PRO stopped), same flag; only while card payments are on. Needs db/tech-phase/016.
    if(!robotPaymentConfig(env).enabled)return report;
