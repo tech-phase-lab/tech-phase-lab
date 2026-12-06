@@ -157,3 +157,14 @@ test("fast open (owner, Nov 26): one shared server copy behind the membership ch
   assert.match(screen, /const shown = plan === "free" \? null :/);
   assert.match(screen, /useWhaleMoves\(plan\)/);
 });
+
+// Owner, Dec 6: the four tabs (役員売買・自社株買い・空売り・機関) on one row again on phones. #1068 (Dec 1) had made them two rows of two.
+test("whale tracks: the four tabs stay on one row on phones, each label on one line", () => {
+  const css = readFileSync(new URL("../app/research/whales/whales.module.css", import.meta.url), "utf8");
+  const phone = css.match(/@media \(max-width: 420px\) \{(.*)\}\s*$/m)?.[1] ?? "";
+  assert.match(phone, /\.tabs \{ grid-template-columns:repeat\(4, auto\); \}/);
+  assert.match(phone, /\.tabs button \{ white-space:nowrap; \}/);
+  assert.doesNotMatch(css, /repeat\(2, 1fr\)/);
+  assert.match(css, /^\.tabs \{ display:grid; grid-template-columns:repeat\(4, 1fr\);/m);
+  assert.deepEqual(WHALE_TABS.map(tab => tab.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
+});

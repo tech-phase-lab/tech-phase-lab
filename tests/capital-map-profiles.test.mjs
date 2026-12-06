@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { capitalRows } from '../lib/research/capital-map.ts';
-import { capitalPortfolioName, capitalProfiles } from '../lib/research/capital-map-profiles.ts';
+import { capitalPortfolioName, capitalProfiles, capitalRoleLine } from '../lib/research/capital-map-profiles.ts';
 
 const load = name => JSON.parse(readFileSync(new URL(`../lib/research/${name}.json`, import.meta.url), 'utf8'));
 const portfolios = [load('capital-map-disclosures'), load('capital-map-corporate'), load('capital-map-additional-corporate'), load('capital-map-additional-managers')].flat();
@@ -99,4 +99,32 @@ test('added corporate 13F reports reconcile full SEC totals for both quarters', 
   }
   const uber = data.find(p => p.id === 'uber-13f');
   assert.equal(uber.current.holdings.find(h => h.ticker === 'RIVN').securityId, '76954A103');
+});
+
+// Owner, Dec 6: 「元CEO · 現CEO：グレッグ・アベル」 read as Buffett's two roles. Berkshire's release of September 18, 2026 (the profile's
+// source, berkshirehathaway.com/news/sep1826.pdf): Warren E. Buffett became Chairman Emeritus and remains a director; Greg Abel is CEO.
+test('Buffett is shown as Chairman Emeritus, with Greg Abel as the current CEO', () => {
+  const berkshire = capitalProfiles.berkshire;
+  assert.deepEqual(berkshire.role, ['名誉会長', 'Chairman Emeritus']);
+  assert.equal(berkshire.source, 'https://www.berkshirehathaway.com/news/sep1826.pdf');
+  assert.equal(capitalRoleLine(berkshire, 'ja'), '名誉会長 · 現CEO：グレッグ・アベル');
+  assert.equal(capitalRoleLine(berkshire, 'en'), 'Chairman Emeritus · Current CEO: Greg Abel');
+});
+
+test('a former title and a current title of the same name are never joined on one line', () => {
+  const leadership = ['現CEO：グレッグ・アベル', 'Current CEO: Greg Abel'];
+  assert.equal(capitalRoleLine({ role: ['元CEO', 'Former CEO'], leadership }, 'ja'), '元CEO');
+  assert.equal(capitalRoleLine({ role: ['元CEO', 'Former CEO'], leadership }, 'en'), 'Former CEO');
+  assert.equal(capitalRoleLine({ role: ['前CEO', 'former ceo'], leadership }, 'en'), 'former ceo');
+  assert.equal(capitalRoleLine({ role: ['元会長', 'Former Chairman'], leadership }, 'ja'), '元会長 · 現CEO：グレッグ・アベル');
+  assert.equal(capitalRoleLine({ role: ['創業者', 'Founder'] }, 'en'), 'Founder');
+  // Every person on the Capital Map: no line pairs a former and a current title of the same name.
+  for (const [id, profile] of Object.entries(capitalProfiles)) {
+    for (const lang of ['ja', 'en']) {
+      const line = capitalRoleLine(profile, lang);
+      assert.doesNotMatch(line, /(?:元|前)([^\s·]+) · 現\1[：:]/, `${id} ${lang}`);
+      assert.doesNotMatch(line, /Former (\S+) · Current \1:/i, `${id} ${lang}`);
+    }
+  }
+  assert.match(readFileSync(new URL('../app/research/capital-map/screen.tsx', import.meta.url), 'utf8'), /<small>\{capitalRoleLine\(profile, lang\)\}<\/small>/);
 });
