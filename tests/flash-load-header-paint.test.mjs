@@ -47,7 +47,7 @@ test("the alert APIs start the membership check (and FREE's second monitor read)
   const news = read("../app/api/research/news/route.ts");
   const fullAt = news.indexOf("const fullAccess = viewerHasFullNews();");
   assert.ok(fullAt > 0 && fullAt < news.indexOf('await readMonitorFeed("news"'), "news: membership starts before the monitor read");
-  assert.match(news, /fullAccess\.then\(full => full \? null : readMonitorFeed\("company-wire", 400_000, 2_500\)\.then\(raw => wireOf\(raw as object\)\)\.catch\(\(\) => null\)\)/);
+  assert.match(news, /fullAccess\.then\(full => full \? null : readMonitorFeed\("company-wire", COMPANY_WIRE_MAX_BYTES, 2_500\)\.then\(raw => wireOf\(raw as object\)\)\.catch\(\(\) => null\)\)/);
   assert.match(news, /const full = await fullAccess;/);
   const wire = read("../app/api/research/company-wire/route.ts");
   const wireAt = wire.indexOf("const fullAccess = viewerHasFullNews();");

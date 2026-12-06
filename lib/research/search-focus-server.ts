@@ -1,6 +1,6 @@
 import "server-only";
 import { calendarEvents, dateOnlyEarnings } from "./calendar";
-import { parseCompanyWire } from "./company-wire";
+import { COMPANY_WIRE_MAX_BYTES, parseCompanyWire } from "./company-wire";
 import { companyDisplayName } from "./company-display-names";
 import { checkedBriefs } from "./earnings-results-history";
 import { FLASH_TICKERS, flashRows } from "./flash-rows";
@@ -55,7 +55,7 @@ async function readFlags(session: string): Promise<FocusFlags> {
   const next = new Date(Date.parse(`${session}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const [news, wire, results] = await Promise.all([
     readMonitor("news", 500_000, 8_000).then(raw => buildPublicNews(raw)).catch(() => null),
-    readMonitor("company-wire", 400_000, 5_000).then(raw => parseCompanyWire(raw).items).catch(() => ({})),
+    readMonitor("company-wire", COMPANY_WIRE_MAX_BYTES, 5_000).then(raw => parseCompanyWire(raw).items).catch(() => ({})),
     readMonitor("earnings-results", 1_500_000, 8_000, { from: session, to: next }).then(raw => checkedBriefs((raw as { resultBriefs?: unknown }).resultBriefs)).catch(() => null),
   ]);
   // The monitor could not be reached at all: keep the flags read before (the caller's fallback).

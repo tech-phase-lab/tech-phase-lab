@@ -217,3 +217,52 @@ that should be kept can be added. Rows already stored from a dropped publisher a
   tickers or streams it came under), under the same 400 calls a day and the token-bucket pacing above.
 - **/health.** `companyWireTranslation.daily.today.stockNewsStreams` shows the new articles per stream (the stream that found the
   article first), `kept` / `dropped` by the publisher filter.
+
+## 注目トピック scope: the market and every other large-cap tech stock (owner, 2026-12-06)
+
+Owner decision: ハイテク速報 covers the 22 watched stocks; 注目トピック covers market news plus every other large-cap tech stock (everything
+except the 22, which are already in ハイテク速報), and must feel like news that is always moving.
+
+- **The large-cap list (`stock_news.LARGE_CAP_TECH`).** The `tickers` stream now asks for the 22 watched companies, DELL, AMZN and
+  ORCL (`EARNINGS_WATCH_EXTRA`), any `STOCK_NEWS_EXTRA_TICKERS`, and then this explicit list, which fills the free slots of the
+  50-symbol request exactly (a test keeps the request at 50 with none of the list cut). It replaces `BIG_TECH`. US-listed technology,
+  semiconductors, internet, software, AI-infrastructure and communication-services platforms with a market capitalisation of roughly
+  $50 billion or more, in priority order:
+
+  | Group | Symbols |
+  | --- | --- |
+  | Megatech and the earnings watch list | AAPL, AMZN, META, TSLA, ORCL, NFLX, DELL |
+  | Software and IT services | CRM, ADBE, NOW, INTU, IBM, CSCO |
+  | Semiconductors and equipment | QCOM, TXN, INTC, AMAT, LRCX, KLAC, ADI |
+  | Internet, security, EDA and platforms | UBER, SHOP, PANW, CRWD, SNPS, CDNS, BABA, SPOT |
+
+  The watched names (MSFT, GOOGL, ARM, TSM, ASML, ANET, PLTR, ...) are on the roster and not repeated. GOOG is left out as the same
+  company as the watched GOOGL. The `tech` stream still carries the provider's whole Technology sector, so large caps that do not
+  fit in the 50 symbols (ACN, FTNT, ABNB, BKNG, PYPL, SNOW, DDOG, NET, WDAY, ADSK, PDD, SONY and others) still arrive through it.
+  The call plan is unchanged (one request per round, the same 240-second pace).
+- **The watched companies are left out of 注目トピック** (`TOPIC_EXCLUDED` / `watchedTopic` in `lib/research/topics.ts`): a story filed
+  under any of the 22 (GOOG counting as GOOGL) is not a topic card, even when it is filed under another company too. Market news
+  (MKT) stays. The home band and the home list still carry the watched companies' Stock News API stories, unchanged.
+- **72 hours and higher caps for the market and the other companies** (`company_wire.public_feed`): `PUBLIC_TOPIC_HOURS` = 72, so a
+  weekend still shows the latest items, newest first; MKT up to `PUBLIC_MARKET_ROWS` = 60 rows, any other company up to
+  `PUBLIC_TOPIC_PER_COMPANY` = 20, all of them together up to `PUBLIC_TOPIC_ROWS` = 400. The watched companies keep 24 hours and their
+  own allowance (ハイテク速報 is unchanged). The home has not changed: a row outside the home's earlier window and cap (24 hours, the
+  newest ten per company) carries `topicOnly`, and only 注目トピック shows it (`parseTopicWire`); the home band and list
+  (`homeStockWire`, `withoutTopicOnly`) and every page that reads the feed with `parseCompanyWire`'s default leave it out. The site keeps a company's newest `WIRE_ROWS_MAX` = 60 rows (`lib/research/company-wire.ts`);
+  before, a company with more than 20 rows was dropped whole. The site reads the feed up to `COMPANY_WIRE_MAX_BYTES` (2 MB, was 400 KB).
+- **TV and talk channels are dropped before translation** (`company_wire.TALK_PUBLISHER`, the same pattern as `TV_PUBLISHER` in
+  `lib/research/topic-noise.ts`): Bloomberg Markets and Finance, Bloomberg Television, CNBC Television, CNBC International TV,
+  YouTube and podcasts were translated and then hidden by the talk rule; now they are not written into the home table and their
+  stored rows are not sent to the model. They appear under `stockNewsPublishers.dropped` on `/health`.
+- **Follow-ups rise to the top.** A card that joins several reports of one story (the same event, the same headline, or the
+  same-story word rule) carries the newest report's time, so a story with a newer report moves to the top.
+- **Relevance (owner, Dec 6: 「市場のことは？有事は？ゴールドとかは？米国の優秀な企業、有名企業とかは普通に配信してほしい」).** No keyword
+  filter: the translator's relevance rule (`company_wire.POLICY`) decides. Relevant: (a) US high-tech; (b) market and macro news
+  (indices, rates and central banks, jobs, inflation, oil and energy, politics, tariffs, wars, geopolitics and emergencies);
+  (c) gold, silver, copper, other commodities and the dollar; (d) real company news (results, deals, guidance, executives,
+  lawsuits, regulation, big moves) of well-known or large US companies in any sector (JPMorgan, Walmart, Costco, Lilly, Disney,
+  Nike, McDonald's, Starbucks, Carnival, Boeing, Caterpillar, Berkshire ...); (e) crypto only for an extreme or market-wide move.
+  Off-topic only: pure lifestyle and feature pieces (travel tips, recipes, profiles of leisure businesses such as WSJ's "The Boss
+  Behind the Ikon Ski Pass Bets There Is Still Room to Grow"), celebrity, sports results, local news, and small or little-known
+  companies outside high tech. The earlier blanket exclusion of consumer goods, retail, banks, insurers, health, pharma and crypto
+  is gone. This rule applies to every translated headline, so the home and ハイテク速報 stop missing these stories too.

@@ -68,6 +68,10 @@ def connect(path):
                          ("en_checks_version", "TEXT NOT NULL DEFAULT ''")):
         if column not in columns:
             db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} {kind}")
+    # The short one-line titles of the past-issues list (owner, Dec 6), Japanese and English; '' when none passed the checks (list_title).
+    for column in ("list_title", "list_title_en"):
+        if column not in columns:
+            db.execute(f"ALTER TABLE weekly_issues ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     db.commit()
     return db
 
@@ -249,6 +253,89 @@ def validate(value):
     return {"date": day, "headline": _text(value.get("headline"), "headline", 120), "lead": _text(value.get("lead"), "lead", 400), "parts": parts, "sources": sources, "notes": notes}
 
 
+# ---- the past-issues list title (owner, Dec 6) ----------------------------------
+
+# The list shows a short title of its own; the issue's headline (the top of the issue page) is not changed. A title is a heading of about
+# 20 characters (a half-width character counts as half), never a sentence, without brackets, and on one line of the list at a 360px-wide
+# screen. One that fails is not used (never cut with "…"): the generator takes its next candidate, and the list falls back.
+LIST_TITLE_UNITS = 22  # "20文字くらいまで": full-width characters count 1, half-width 0.5
+# The width the title has in the list at 360px is 264px (the screen minus the page, list and row paddings and borders, measured on the built
+# page, Dec 6); 8px are kept for fonts that draw a little wider. The estimated widths of the characters at the list's 13.5px are rounded up
+# so an estimate that passes fits (the page also swaps a title that still would not fit for the number and date).
+LIST_TITLE_WIDTH = 256
+LIST_TITLE_FONT = 13.5
+_NARROW = {" ": 0.3, ".": 0.3, ",": 0.3, ":": 0.3, ";": 0.3, "'": 0.25, "!": 0.3, "|": 0.3, "i": 0.28, "l": 0.28, "j": 0.3, "I": 0.32,
+           "f": 0.36, "t": 0.38, "r": 0.4, "-": 0.4, "%": 0.95, "&": 0.75, "+": 0.62, "/": 0.4, "$": 0.6, "m": 0.9, "w": 0.8, "M": 0.9, "W": 1.0}
+_BRACKETS = re.compile(r"[()（）\[\]［］{}｛｝「」『』【】〔〕〈〉《》<>＜＞\"“”‘’]")
+_JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uff01-\uff60]")
+# A sentence, not a heading: a closing stop, or a predicate ending (〜しました, 〜でした, 〜です, 〜した ...).
+_SENTENCE_JA = re.compile(r"(?:[。．！？!?]|です|ます|ました|でした|ません|でしょう|だった|である|した|った|いた|えた|けた|れた|ている|ていた)$")
+_SENTENCE_EN = re.compile(r"(?:[!?]|[a-z]{2,}\.)$")
+
+
+def _wide(char):
+    return bool(_JAPANESE.match(char)) or ord(char) > 0x2E7F
+
+
+def list_title_width(text):
+    """The estimated width in px of `text` in the past-issues list (13.5px), never smaller than the drawn width."""
+    em = 0.0
+    for char in text:
+        if _wide(char):
+            em += 1.0
+        elif char in _NARROW:
+            em += _NARROW[char]
+        elif char.isupper() or char.isdigit():
+            em += 0.68 if char.isupper() else 0.6
+        else:
+            em += 0.58
+    return em * LIST_TITLE_FONT
+
+
+def list_title_fits(text):
+    return list_title_width(text) <= LIST_TITLE_WIDTH
+
+
+def list_title(value, lang="ja"):
+    """`value` as a list title when it passes every rule of the owner's Dec 6 note, else '' (never shortened here)."""
+    if not isinstance(value, str) or "\x00" in value:
+        return ""
+    value = re.sub(r"\s+", " ", value).strip()
+    if not value or _BRACKETS.search(value) or not list_title_fits(value):
+        return ""
+    if lang == "ja":
+        units = sum(1 if _wide(char) else 0.5 for char in value)
+        return value if units <= LIST_TITLE_UNITS and not _SENTENCE_JA.search(value) else ""
+    return value if not _JAPANESE.search(value) and len(value) <= 2 * LIST_TITLE_UNITS and not _SENTENCE_EN.search(value) else ""
+
+
+# Issues 1 and 2 were published before list titles existed; the owner wrote their list titles (Dec 6). Keyed by number and date, so an issue
+# that replaces one of them keeps its own.
+OWNER_LIST_TITLES = {(1, "2026-11-28"): ("QQQ +7.0%、半導体ETF +10.0%", "QQQ +7.0%, Chip ETF +10.0%"),
+                     (2, "2026-12-05"): ("雇用の弱さとAI株の選別が交錯", "Weak jobs, choosier AI stocks")}
+
+
+def _short_date(day):
+    try:
+        day = Date.fromisoformat(day)
+    except (TypeError, ValueError):
+        return ""
+    return f"{day.month:02d}/{day.day:02d}"
+
+
+def list_titles(row, edition=None):
+    """(Japanese, English) list titles of a published issue: the generated one, else the owner's (issues 1 and 2), else the headline when it
+    fits one line, else the number and the date (never a wrapped or cut title)."""
+    owner = OWNER_LIST_TITLES.get((row["number"], row["date"]), ("", ""))
+    headline = breaks(row["headline"]).strip()
+    english = (edition or {}).get("headline", "").strip()
+    ja = (list_title(row["list_title"]) or list_title(owner[0]) or (headline if list_title_fits(headline) and "\n" not in headline else "")
+          or f"第{row['number']}号 · {_short_date(row['date'])}")
+    en = (list_title(row["list_title_en"], "en") or list_title(owner[1], "en") or (english if english and list_title_fits(english) and "\n" not in english else "")
+          or f"Issue {row['number']} · {_short_date(row['date'])}")
+    return ja, en
+
+
 # ---- the English edition ------------------------------------------------------
 
 def row_issue(row):
@@ -359,7 +446,9 @@ def member_issues(db, number=None, limit=6, before=None):
     listed = []
     for row in rows[:limit]:
         edition = english_edition(row)
-        listed.append({"number": row["number"], "date": row["date"], "headline": row["headline"], **({"headlineEn": edition["headline"]} if edition else {})})
+        short, short_en = list_titles(row, edition)
+        listed.append({"number": row["number"], "date": row["date"], "headline": row["headline"], **({"headlineEn": edition["headline"]} if edition else {}),
+                       "listTitle": short, "listTitleEn": short_en})
     return {"issues": listed, "hasMore": len(rows) > limit,
             "latest": latest, "issue": _issue(shown) if shown else None}
 
@@ -451,9 +540,11 @@ def save_draft(db, payload):
             # The request is the generator's record of what the owner asked for; a person's later edit of the draft never changes it.
             request = _text(payload.get("request"), "request", 200, False) if payload.get("auto") is True else ""
             # A generated draft asks for its English edition at once (owner, Nov 30: translate when the draft is made or made again).
-            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,owner_request,created_at,updated_at,en_state) VALUES(?,'draft',?,?,?,?,?,?,?,?,?,?,?)",
+            # The list titles come with a generated draft (owner, Dec 6); one that fails the rules is not stored and the list falls back.
+            db.execute("INSERT INTO weekly_issues(id,status,date,headline,lead,parts,sources,notes,auto,owner_request,created_at,updated_at,en_state,list_title,list_title_en) VALUES(?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (issue_id, value["date"], value["headline"], value["lead"], json.dumps(value["parts"], ensure_ascii=False), json.dumps(value["sources"], ensure_ascii=False),
-                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), request, now, now, "wanted" if payload.get("auto") is True else ""))
+                        json.dumps(value["notes"], ensure_ascii=False), int(payload.get("auto") is True), request, now, now, "wanted" if payload.get("auto") is True else "",
+                        list_title(payload.get("listTitle")), list_title(payload.get("listTitleEn"), "en")))
             # Automatic publication (owner, Nov 29): only the Saturday run's draft, and only when the week has no published issue yet.
             if (payload.get("auto") is True and payload.get("publishNow", True) is True and settings(db)["autoPublish"]
                     and not same_week(db, value["date"], "published")):
