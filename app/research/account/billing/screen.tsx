@@ -6,7 +6,7 @@ import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
 import { billingRequest, billingReturn, billingSummary, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, proThanksUrl, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
-import { getJson, readContract, type Contract } from "../account-data";
+import { getJson, readContract, rpFormUrl, type Contract } from "../account-data";
 import CardStopGuide from "../cancel/card-stop";
 import CardChangeSheet from "./card-change-sheet";
 import { LIST_PRICE, billingState, dayLabel, historyDate, methodLabel, money, paymentPlan, paymentStatus, paypalAutopayUrl, sampleContract,
@@ -131,7 +131,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
           {/* 「変更 ›」 opens the カードの変更 sheet with the two numbers and copy buttons (owner pack pro-thanks-1205); no numbers box here. */}
           {card?.changeUrl && (card.paymentNumber && card.autoChargeNumber
             ? <button type="button" className={styles.change} data-card-change="" onClick={() => setChangeSheet(true)}>{t("変更", "Change")} ›</button>
-            : <a href={ja ? card.changeUrl : `${card.changeUrl}&lang=en`} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>)}</div>
+            : <a href={rpFormUrl(card.changeUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("変更", "Change")} ›</a>)}</div>
         {changeSheet && card?.changeUrl && card.paymentNumber && card.autoChargeNumber && <CardChangeSheet ja={ja} paymentNumber={card.paymentNumber} autoChargeNumber={card.autoChargeNumber}
           changeUrl={card.changeUrl} onClose={closeChangeSheet} />}
         {card?.notice === "retrying" && <p className={styles.problem} role="alert">{t("カードでのお支払いができませんでした。カード情報を変更してください。数日後にもう一度請求します。", "Your card payment didn't go through. Please update your card details. We'll try again in a few days.")}</p>}

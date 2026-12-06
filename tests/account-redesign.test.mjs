@@ -42,23 +42,10 @@ test("the icon sheet offers the initial and exactly 23 distinct emoji tiles, no 
   assert.doesNotMatch(html, /type="file"/);
 });
 
-test("upgrade sheet: the consent line starts unticked right above the button, which stays pressable (lawyer review, Nov 24)", () => {
-  const html = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {} }));
-  assert.match(html, /type="checkbox"/);
-  assert.doesNotMatch(html, /checked=""/);
-  // The final button carries the lawyer's wording (owner pack, Nov 17) as plain words (owner, Nov 29); the terms link sits in the consent line above it.
-  assert.match(html, /<a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button type="button" class="btn gbt" aria-label="利用規約に同意して申し込む">利用規約に同意して申し込む<\/button>/);
-  // Above the consent line only the plan and payment box (owner, Dec 2): no renewal or charge line in the sheet.
-  assert.doesNotMatch(html, /月額・年額とも解約するまで自動更新|data-checkout-lines|請求します。残り期間/);
-  assert.doesNotMatch(html, /月額料金/); assert.match(html, /料金/); assert.match(html, /¥2,980 \/ 月/); assert.match(html, /毎月自動で更新/);
-  const yearly = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: "live", refresh: async () => {}, onClose: () => {}, currency: "USD", period: "year" }));
-  assert.match(yearly, /\$200 \/ 年/); assert.match(yearly, /毎年自動で更新/); assert.doesNotMatch(yearly, /毎月/);
-});
-
-test("with billing closed the upgrade sheet says so and cannot proceed", () => {
-  const html = renderToStaticMarkup(createElement(sheets.UpgradeSheet, { ja: true, mode: null, refresh: async () => {}, onClose: () => {} }));
-  assert.match(html, /受付は、現在停止中/);
-  assert.match(html, /disabled=""[^>]*aria-label="利用規約に同意して申し込む"/);
+test("Dec 6: the old 「PROにアップグレード」 sheet is gone; every sign-up goes through the PRO page's card (chooser, gold consent row, 「申し込む」)", () => {
+  assert.equal(sheets.UpgradeSheet, undefined);
+  const source = readFileSync(new URL("../app/research/account/account-sheets.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /PROにアップグレード|Upgrade to PRO|<AgreeButton|<ConsentCheck/);
 });
 
 test("a contract is drawn only when every printed value came from the server", () => {
@@ -211,9 +198,8 @@ test("the FREE view of the owner works like a FREE member's screen; the iPhone a
   const view = readFileSync(new URL("../app/research/account/account-view.tsx", import.meta.url), "utf8");
   assert.match(view, /disabled=\{!preview && \(!mode \|\| freeUnverified/);
   // The FREE card goes straight to PayPal (no confirmation sheet); the server picks the plan from currency and period.
-  // The resume sheet opens only from 「PROを続ける」 on a stopped plan (見本1-4, owner pack Dec 2).
-  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
-  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} currency=/);
+  // No resume sheet any more (owner, Dec 6): 「PROを続ける」 opens the PRO page.
+  assert.doesNotMatch(view, /UpgradeSheet/);
   assert.match(view, /startCheckout\(mode, refresh, currency, period, consentAt\)/);
   assert.doesNotMatch(view, /planId|plan_id/);
   const pull = readFileSync(new URL("../app/research/pull-to-refresh.tsx", import.meta.url), "utf8");

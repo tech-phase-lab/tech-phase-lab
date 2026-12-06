@@ -30,6 +30,11 @@ export function readCard(value: unknown): CardInfo | null {
     paymentNumber: num(v.paymentNumber), autoChargeNumber: num(v.autoChargeNumber), cancelRequested: v.cancelRequested === true,
     changeUrl: link(v.changeUrl, "update"), stopUrl: link(v.stopUrl, "stop") };
 }
+/** ROBOT PAYMENT's change and stop forms with the 決済番号 already filled in (owner, Dec 6). The form fills its 決済番号 field from
+ * `tid` when the number is a real payment of this store, so the member only types the 自動課金番号. It does not take the 自動課金番号
+ * from the URL (checked on the demo store, iPhone, Dec 6). English readers get the English form (lang=en). */
+export const rpFormUrl = (base: string, paymentNumber: string | null, ja: boolean) =>
+  `${base}${paymentNumber ? `&tid=${encodeURIComponent(paymentNumber)}` : ""}${ja ? "" : "&lang=en"}`;
 export type Payment = { paidAt: string; amount: string; currency: "JPY" | "USD"; period: "month" | "year" | null; status: "paid" | "refunded" | "reversed" | "disputed" };
 
 const isDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));

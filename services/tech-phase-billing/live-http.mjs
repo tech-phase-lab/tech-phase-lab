@@ -49,6 +49,10 @@ export function liveHandler({env,identity,services}){
    return response(await svc.reconciliation.reconcile(userId,body.id));
   }catch(error){
    const code=error?.message;
+   // Checkout failures had left no trace (owner, Dec 6). The code only: never the member, the body or a provider response.
+   // PayPal failures also say where (auth | request | timeout | network | response) and PayPal's HTTP status, nothing more.
+   if(['create','card-create'].includes(action)){const d=error?.detail;console.error(JSON.stringify({event:'TECH_PHASE_CHECKOUT_FAILED',action,code:typeof code==='string'&&/^[A-Z0-9_]{2,60}$/.test(code)?code:'UNKNOWN',
+    ...(d&&['auth','request','timeout','network','response'].includes(d.stage)?{stage:d.stage}:{}),...(Number.isInteger(d?.status)?{status:d.status}:{})}));}
    if(code==='RATE_LIMITED')return new Response(JSON.stringify({error:'rate-limited'}),{status:429,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':String(Math.min(600,Math.max(1,error.retryAfter||600)))}});
    if(checkoutUser && checkoutServices?.abuse)try{await checkoutServices.abuse.failure(checkoutUser);}catch{ /* No raw exception, credentials or request body in logs. */ }
 

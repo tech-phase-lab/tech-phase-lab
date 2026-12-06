@@ -1,12 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { billingRequest, postCardForm, sandboxApproval } from "@/lib/membership/billing-client";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
 import { dayLabel } from "./billing/billing-data";
-import AgreeButton from "../../legal/agree-button";
-import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 
 export type Mode = "live" | "sandbox";
 
@@ -41,44 +38,7 @@ export async function startCardCheckout(period: "month" | "year", consentAt: str
   if (typeof result.id !== "string") throw Error("billing-unavailable");
   postCardForm(result.form, { kind: "pro", id: result.id });
 }
-const SHEET_PRICE = { JPY: { month: "¥2,980", year: "¥29,800" }, USD: { month: "$20", year: "$200" } } as const;
-
-/** Resume sheet (used after stopping renewal): the consent line starts unticked; pressing the button without it shows the red line (lawyer review, Nov 24).
- * Above the consent line only the plan and payment box (owner, Dec 2): renewal and charging are in the terms the member agrees to. */
-export function UpgradeSheet({ ja, mode, blocked, refresh, onClose, currency = "JPY", period = "month" }: { ja: boolean; mode: Mode | null; blocked?: boolean; refresh: (force?: boolean) => Promise<unknown>; onClose: () => void; currency?: "JPY" | "USD"; period?: "month" | "year" }) {
-  const consent = useConsent();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const t = (a: string, b: string) => ja ? a : b;
-  const closed = !mode || blocked;
-  async function go() {
-    if (!mode || busy) return;
-    const consentAt = consent.require();
-    if (!consentAt) return;
-    setBusy(true); setError("");
-    try {
-      await startCheckout(mode, refresh, currency, period, consentAt);
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed");
-    }
-  }
-  return <Sheet title={t("PROにアップグレード", "Upgrade to PRO")} onClose={onClose} dismissible={!busy}>
-    <div className={styles.sBox}>
-      <div className={styles.kv}><span>{t("プラン", "Plan")}</span><b>Tech Phase PRO</b></div>
-      <div className={styles.kv}><span>{t("料金", "Price")}</span><b>{SHEET_PRICE[currency][period]} / {period === "year" ? t("年", "year") : t("月", "month")}</b></div>
-      <div className={styles.kv}><span>{t("更新", "Renewal")}</span><b>{period === "year" ? t("毎年自動で更新", "Renews yearly") : t("毎月自動で更新", "Renews monthly")}</b></div>
-      <div className={styles.kv}><span>{t("お支払い", "Payment")}</span><b>PayPal</b></div>
-    </div>
-    {closed && <p className={styles.err}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</p>}
-    {error === "failed" && <p className={styles.err} role="alert">{t("お申し込みを開始できませんでした。時間をおいて、もう一度お試しください。", "Could not start checkout. Please try again shortly.")}</p>}
-    {error === "existing" && <p className={styles.err} role="alert">{t("手続き中の契約があります。", "A checkout is already in progress.")} <Link href="/research/account/billing" style={{ color: "#e7c982" }}>{t("手続きを再開する", "Resume")}</Link></p>}
-    <ConsentCheck en={!ja} consent={consent} />
-    <AgreeButton en={!ja} className={`${styles.btn} ${styles.gbt}`} disabled={busy || closed} busy={busy} busyLabel={t("PayPalへ移動しています…", "Opening PayPal…")} onClick={() => void go()} />
-    <ConsentError en={!ja} consent={consent} />
-    <button type="button" className={styles.sCancel} disabled={busy} onClick={onClose}>{t("キャンセル", "Cancel")}</button>
-  </Sheet>;
-}
+// The old resume sheet is gone (owner, Dec 6): 「PROを続ける」 opens the PRO page's sign-up card instead.
 
 /** A9: the initial, or one of 23 emoji tiles. No photo upload. */
 export function AvatarSheet({ ja, initial, current, onSave, onClose }: { ja: boolean; initial: string; current: string; onSave: (id: string) => Promise<void>; onClose: () => void }) {

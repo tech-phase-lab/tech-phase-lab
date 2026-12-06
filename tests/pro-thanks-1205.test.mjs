@@ -152,7 +152,7 @@ test("カードの変更 sheet: two numbers with copy buttons (「コピーし�
       assert.equal(text, ja ? "カードの変更変更はカード決済会社の画面で行います次の2つの番号をコピーして入力してください決済番号131016384コピー自動課金番号1003653031コピー変更の画面を開く閉じる"
         : "Change cardCard changes are made on our card processor's page.Copy these two numbers into it.Payment number131016384CopyRecurring payment number1003653031CopyOpen the change pageClose");
       const open = document.querySelector("[data-card-change-sheet] a");
-      assert.equal(open.getAttribute("href"), "https://credit.j-payment.co.jp/link/creditcard/auto-charge/update?aid=135796" + (ja ? "" : "&lang=en"));
+      assert.equal(open.getAttribute("href"), "https://credit.j-payment.co.jp/link/creditcard/auto-charge/update?aid=135796&tid=131016384" + (ja ? "" : "&lang=en"));
       assert.equal(open.getAttribute("target"), "_blank");
       const button = document.querySelector('[data-copy="1003653031"]');
       await React.act(async () => { button.click(); await new Promise(r => setTimeout(r, 10)); });
@@ -167,7 +167,7 @@ test("カードの変更 sheet: two numbers with copy buttons (「コピーし�
   // The stop guidance has the same copy buttons, and its form opens in English for English readers.
   const stop = read("../app/research/account/cancel/card-stop.tsx");
   assert.equal((stop.match(/<CopyButton ja=\{ja\}/g) ?? []).length, 2);
-  assert.match(stop, /href=\{ja \? card\.stopUrl : `\$\{card\.stopUrl\}&lang=en`\}/);
+  assert.match(stop, /href=\{rpFormUrl\(card\.stopUrl, card\.paymentNumber, ja\)\}/);
 });
 
 test("owner accounts keep full access: card checkout and its status for both owner IDs, and the complete page is behind the sign-in proxy", async () => {

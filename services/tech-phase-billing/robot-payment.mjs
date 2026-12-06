@@ -85,14 +85,18 @@ function common(config, { code, email, language, itemName }) {
   return fields;
 }
 /** Form fields for a PRO subscription (自動課金, 商品登録なし). First charge now, then every month / every year. */
-export function proFormFields(config, { id, period, email, language, now = Date.now() }) {
+export function proFormFields(config, { id, period, email, language, now = Date.now(), startsAt = null }) {
   const offer = PRO_CARD_OFFERS[period];
   if (!offer || !Object.hasOwn(PRO_CARD_OFFERS, period)) throw Error('INVALID_PERIOD');
   const fields = common(config, { code: orderCode('P', id), email, language,
     itemName: language === 'en' ? (period === 'year' ? 'Tech Phase PRO (Yearly)' : 'Tech Phase PRO (Monthly)')
       : period === 'year' ? 'Tech Phase PRO（年額）' : 'Tech Phase PRO（月額）' });
   const auto = { actp: offer.actp, acam: String(offer.minor), actx: '0', acsf: '0' };
-  if (config.testNextDay) { const d = jstDate(new Date(now + 86400000).toISOString()); auto.ac4 = `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}`; }
+  const day = d => `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}`;
+  if (config.testNextDay) auto.ac4 = day(jstDate(new Date(now + 86400000).toISOString()));
+  // Coming back while a paid period still runs (owner, Dec 6): this first charge pays for the period after it, so the next automatic
+  // charge (課金開始日 ac4) is one cycle after the current period's end, not one cycle from today. Nobody pays twice for the same days.
+  else if (startsAt && Date.parse(startsAt) > now) { const e = jstDate(startsAt); auto.ac4 = day(jstDate(new Date(Date.UTC(e.y, e.m + offer.months, e.d, 3)).toISOString())); }
   return { action: FORM_URL, fields: { ...fields, am: String(offer.minor), tx: '0', sf: '0', ...auto } };
 }
 /** Form fields for one RESOLUTE purchase (都度決済, 商品登録なし). The amount comes from the server quote, yen only. */

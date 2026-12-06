@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import CopyButton from "../copy-button";
+import { rpFormUrl } from "../account-data";
 import styles from "./card-change-sheet.module.css";
 
 /** 「変更 ›」 on a card contract (owner pack pro-thanks-1205, 見本③): the two numbers ROBOT PAYMENT's change form asks for, each with
@@ -26,7 +27,7 @@ export default function CardChangeSheet({ ja, paymentNumber, autoChargeNumber, c
         <span>{t("次の2つの番号をコピーして入力してください", "Copy these two numbers into it.")}</span></p>
       {row(t("決済番号", "Payment number"), paymentNumber)}
       {row(t("自動課金番号", "Recurring payment number"), autoChargeNumber)}
-      <a className={styles.open} href={ja ? changeUrl : `${changeUrl}&lang=en`} target="_blank" rel="noopener noreferrer">{t("変更の画面を開く", "Open the change page")}</a>
+      <a className={styles.open} href={rpFormUrl(changeUrl, paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("変更の画面を開く", "Open the change page")}</a>
       <button type="button" className={styles.close} onClick={onClose}>{t("閉じる", "Close")}</button>
     </div>
   </div>;

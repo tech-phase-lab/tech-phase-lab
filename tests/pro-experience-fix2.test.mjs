@@ -271,7 +271,7 @@ test("every feature page uses the new back link; the list page has no 「‹ メ
   try {
     const first = page.container.querySelector("a");
     assert.equal(first.textContent.trim(), "‹ PRO機能体験に戻る");
-    assert.equal(page.container.querySelector(`a[href="/research/account?upgrade=1"]`).textContent, "PROではじめる");
+    assert.equal(page.container.querySelector(`a[href="/research/pro"]`).textContent, "PROではじめる");
   } finally { await page.done(); }
 });
 

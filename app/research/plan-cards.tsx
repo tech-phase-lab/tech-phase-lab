@@ -86,7 +86,7 @@ export function FreeCard({ ja }: { ja: boolean }) {
 export default function PlanCards({ lang }: { lang: Language }) {
   const ja = lang === "ja";
   return <div className={styles.stack}>
-    <ProOfferCard ja={ja} href="/research/account?upgrade=1" cardCheck>{groups(plans(ja).pro, ja)}</ProOfferCard>
+    <ProOfferCard ja={ja} href="/research/pro" cardCheck>{groups(plans(ja).pro, ja)}</ProOfferCard>
     <FreeCard ja={ja} />
   </div>;
 }
