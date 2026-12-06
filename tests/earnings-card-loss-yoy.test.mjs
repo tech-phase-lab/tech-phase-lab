@@ -105,3 +105,13 @@ test('year-ago amounts as the 実績 column writes them, without ドル', () => 
   assert.deepEqual(ago('$-12.345B'), { ja: '−123.5億', en: '−$12.3B' });
   assert.deepEqual(ago('$2M'), { ja: '200万', en: '$2.00M' });
 });
+
+test('a negative rate on the card is written with the minus sign (U+2212) like every other figure', () => {
+  // Dec 6 (production, SNOW Q3 FY2027): 営業利益率 read "-12.9%" with an ASCII hyphen beside −0.65 and −2.288億
+  const rows = rowsOf(earningsCard(SNOW));
+  assert.deepEqual(rows['operating-margin'].actual, { ja: '−12.9%', en: '−12.9%' });
+  const card = earningsCard([...SNOW, { key: 'adjusted-gross-margin', ja: '', en: '', value: '-3.4%', comparisons: { consensus: '-2.0%' } }]);
+  const adjusted = rowsOf(card)['adjusted-gross-margin'];
+  assert.deepEqual([adjusted.actual.ja, adjusted.consensus.ja], ['−3.4%', '−2.0%']);
+  assert.doesNotMatch(JSON.stringify(card), /"-\d/);
+});

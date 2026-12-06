@@ -56,9 +56,9 @@ test('the three states come only from a confirmed contract; anything unconfirmed
 
 test('dates, amounts and labels follow the design in both languages', () => {
   assert.equal(data.dayLabel('2026-12-29T03:00:00Z', true, NOW), '12月29日');
-  assert.equal(data.dayLabel('2026-12-29T03:00:00Z', false, NOW), 'Dec 28'); // U.S. Eastern on the English site
+  assert.equal(data.dayLabel('2026-12-29T03:00:00Z', false, NOW), 'Dec 29'); // the same Japan-time billing day on the English site (Dec 6)
   assert.equal(data.dayLabel('2027-10-30T03:00:00Z', true, NOW), '2027/10/30'); // a yearly plan's next charge keeps its year
-  assert.equal(data.dayLabel('2027-10-30T03:00:00Z', false, NOW), 'Oct 29, 2027');
+  assert.equal(data.dayLabel('2027-10-30T03:00:00Z', false, NOW), 'Oct 30, 2027');
   assert.equal(data.untilLabel('2026-12-29T03:00:00Z', true, NOW), '12/29まで');
   assert.equal(data.untilLabel('2026-12-30T12:00:00Z', false, NOW), 'Until Dec 30');
   assert.equal(data.untilLabel('2027-10-30T12:00:00Z', true, NOW), '2027/10/30まで');

@@ -518,6 +518,7 @@ class Publication(unittest.TestCase):
         self.path=str(Path(self.tmp.name)/'db.sqlite')
         with monitor.connect(self.path) as db: signals.schema(db)
         flash._attempts.clear()
+        flash._rechecked.clear()
     def source(self,url,ticker,detected=DETECTED,body=None):
         sha=hashlib.sha256((body or url).encode()).hexdigest()
         with monitor.connect(self.path) as db:
@@ -614,6 +615,47 @@ class Publication(unittest.TestCase):
         self.assertEqual(item['publicAt'],'2026-11-10T21:08:20.000+00:00')  # ... at the time the site first had the result
         self.assertEqual(item['detectionToPublicMs'],32000)
         self.assertEqual(item['sourceToDetectionMs'],115000)        # SEC acceptance 21:05:53 -> detection 21:07:48
+    def test_a_deploy_re_reads_an_old_published_release_once_and_only_adds_figures(self):
+        # Dec 6: PR #1199 taught the parser SNOW's adjusted EPS, but SNOW's release (accepted Dec 2) was past the 36-hour freshness bound
+        # when the monitor was deployed on Dec 6, so it was never read again and the card kept only the GAAP EPS.
+        body='EX-99.1 '+fixture('coreweave-results-q326.txt')
+        self.source(CR_URL,'CRWV','2026-11-10T21:07:48+00:00',body)
+        self.accept(CR_URL,'2026-11-10T21:05:53+00:00')
+        first=datetime(2026,11,10,21,8,20,tzinfo=timezone.utc)
+        self.assertEqual(flash.run_once(self.path,first,self.fetcher()),1)
+        original=flash.parse_with_sentences
+        def newer(ticker,text,url):  # a newer parser that also reads the adjusted EPS
+            parsed=original(ticker,text,url)
+            return {**parsed,'facts':[*parsed['facts'],('adjusted-eps','$0.57','$0.35')]}
+        def fewer(ticker,text,url):
+            parsed=original(ticker,text,url)
+            return {**parsed,'facts':parsed['facts'][:2]}
+        def broken(ticker,text,url):
+            raise ValueError('table-not-found')
+        deploy=datetime(2026,11,14,12,0,tzinfo=timezone.utc)  # four days later: far past the freshness bound
+        with monitor.connect(self.path) as db: before=flash.public_feed(db,'2026-11-05T00:00:00+00:00')[0]
+        for reader in (broken,fewer):  # an old release is never made unreadable, nor loses a figure, by a re-read
+            flash._rechecked.clear()
+            with mock.patch.object(flash,'parse_with_sentences',reader):
+                self.assertEqual(flash.run_once(self.path,deploy,self.fetcher()),0)
+        with monitor.connect(self.path) as db:
+            self.assertEqual(flash.public_feed(db,'2026-11-05T00:00:00+00:00')[0]['facts'],before['facts'])
+            self.assertEqual(db.execute("SELECT state FROM issuer_result_attempts WHERE url=?",(CR_URL,)).fetchone()[0],'published')
+        flash._rechecked.clear()  # the next deploy
+        with mock.patch.object(flash,'parse_with_sentences',newer):
+            self.assertEqual(flash.run_once(self.path,deploy,self.fetcher()),1)
+            self.assertEqual(flash.run_once(self.path,deploy,self.fetcher()),0)   # once per process, not every cycle
+        with monitor.connect(self.path) as db:
+            [item]=flash.public_feed(db,'2026-11-05T00:00:00+00:00')
+        self.assertEqual(item['facts'][-1],{'key':'adjusted-eps','ja':flash.LABELS['adjusted-eps'][0],'en':flash.LABELS['adjusted-eps'][1],
+                                            'value':'$0.57','comparisons':{'yearAgo':'$0.35'}})
+        self.assertEqual(item['publicAt'],before['publicAt'])  # the time the site first had the result
+        # a stale release never published is still never announced
+        other='https://www.sec.gov/Archives/edgar/data/1769628/000176962826000099/crwv-ex991.htm'
+        self.source(other,'CRWV','2026-11-11T21:07:48+00:00',body)
+        self.accept(other,'2026-11-11T21:05:53+00:00')
+        flash._rechecked.clear()
+        self.assertEqual(flash.run_once(self.path,deploy,self.fetcher()),0)
     def test_source_to_detection_only_from_a_stored_sec_acceptance_within_a_week(self):
         self.assertIsNone(flash.source_to_detection_ms(None,'2026-11-10T21:07:48+00:00'))
         self.assertIsNone(flash.source_to_detection_ms('2026-11-10T21:09:00+00:00','2026-11-10T21:07:48+00:00'))  # a late 6-K: given out earlier

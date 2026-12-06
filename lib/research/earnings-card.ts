@@ -39,6 +39,8 @@ export function num(text: string | undefined): Num | null {
   const decimals = (m[4] ?? "").length, shift = m[5] === "B" ? 3 : m[5] === "T" ? 6 : m[5] === "M" ? 0 : -6;
   return Number.isFinite(value) ? { value, currency: m[1] ?? "$", decimalsM: Math.max(0, decimals - shift), decimals, unit: m[5] } : null;
 }
+/** A rate as the card writes it: one decimal, a minus sign (U+2212) like every other figure (Dec 6: SNOW's 営業利益率 read "-12.9%"). */
+const percent = (p: number) => `${p < 0 && p.toFixed(1) !== "-0.0" ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 const pctNum = (text: string | undefined) => { const m = /^(-?\d+(?:\.\d+)?)%$/.exec(text ?? ""); return m ? Number(m[1]) : null; };
 /** Half up on the printed decimal (775.5M -> 7.76億, not the binary 7.75). */
 const round = (n: number, digits: number) => Number(`${Math.round(Number(`${n}e${digits}`))}e-${digits}`);
@@ -114,8 +116,8 @@ function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | nul
   const p = pctNum(fact.value);
   if (p !== null) {
     const est = pctNum(c?.consensus);
-    return { key: fact.key, label, basis, kind: "percent", now: p, before: pctNum(c?.yearAgo), actual: { ja: `${p.toFixed(1)}%`, en: `${p.toFixed(1)}%` },
-      consensus: est, consensusText: est === null ? null : { ja: `${est.toFixed(1)}%`, en: `${est.toFixed(1)}%` } };
+    return { key: fact.key, label, basis, kind: "percent", now: p, before: pctNum(c?.yearAgo), actual: { ja: percent(p), en: percent(p) },
+      consensus: est, consensusText: est === null ? null : { ja: percent(est), en: percent(est) } };
   }
   const n = num(fact.value);
   if (!n) return null;

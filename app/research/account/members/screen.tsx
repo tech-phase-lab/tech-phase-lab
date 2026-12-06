@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { memberCsv } from "@/lib/membership/csv";
 import OwnerGate from "../owner-gate";
-import { formatDay, getJson, maskEmail } from "../account-data";
+import { formatBillingDay, getJson, maskEmail } from "../account-data";
 import styles from "../account.module.css";
 
 type Contract = { status: "active" | "renewal-stopped" | "none" | null; verification: string; amount: string | null; currency: string | null; nextBillingAt: string | null; accessExpiresAt: string | null };
@@ -51,8 +51,8 @@ function Members({ ja }: { ja: boolean }) {
     const c = r.contract;
     if (r.plan === null || !c) return t("契約の状態を確認できませんでした。", "Could not check the contract.");
     if (r.plan === "owner") return t("運営者（有料契約なし）", "Owner (no paid contract)");
-    if (c.status === "active") return `${t("次回請求日", "Next billing")}　${formatDay(c.nextBillingAt, ja) ?? t("確認できません", "unavailable")}`;
-    if (c.status === "renewal-stopped") return `${t("利用期限", "Access until")}　${formatDay(c.accessExpiresAt, ja) ?? t("確認できません", "unavailable")}`;
+    if (c.status === "active") return `${t("次回請求日", "Next billing")}　${formatBillingDay(c.nextBillingAt, ja) ?? t("確認できません", "unavailable")}`;
+    if (c.status === "renewal-stopped") return `${t("利用期限", "Access until")}　${formatBillingDay(c.accessExpiresAt, ja) ?? t("確認できません", "unavailable")}`;
     if (c.status === "none") return t("有料契約はありません", "No paid contract");
     return t("契約の状態を確認できませんでした。", "Could not check the contract.");
   };

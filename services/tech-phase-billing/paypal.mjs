@@ -112,17 +112,46 @@ function moneyMatches(money, expected) {
   const pattern = expected.currency === 'JPY' ? /^(0|[1-9]\d*)(\.0{1,2})?$/ : /^(0|[1-9]\d*)(\.\d{1,2})?$/;
   return pattern.test(money.value) && Number(money.value) === Number(expected.value);
 }
+// A refused plan says which checks failed and what the plan showed (owner, Dec 6: a live yearly JPY checkout failed with
+// PLAN_MISMATCH and the log could not say why). Only fixed check names and the plan's own non-secret facts (status, cycle,
+// price, setup fee, taxes, preferences); never credentials, member, subscription or buyer data.
+class PlanMismatch extends Error {
+  constructor(detail) { super('PLAN_MISMATCH'); this.detail = Object.freeze(detail); }
+}
+const fact = value => typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) ? value
+  : typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : undefined;
+function planFacts(plan, id, q, unit) {
+  const cycles = plan?.billing_cycles, cycle = Array.isArray(cycles) ? cycles[0] : undefined, scheme = cycle?.pricing_scheme,
+    price = scheme?.fixed_price, fee = plan?.payment_preferences?.setup_fee, taxes = plan?.taxes;
+  const facts = { expectedIntervalUnit: unit, expectedCurrency: q.currency, expectedValue: q.value,
+    planIdMatches: plan?.id === id, planStatus: fact(plan?.status), planQuantitySupported: fact(plan?.quantity_supported),
+    planCycles: Array.isArray(cycles) ? cycles.length : undefined, planTenureType: fact(cycle?.tenure_type), planSequence: fact(cycle?.sequence),
+    planTotalCycles: fact(cycle?.total_cycles), planIntervalUnit: fact(cycle?.frequency?.interval_unit),
+    planIntervalCount: fact(cycle?.frequency?.interval_count), planPriceCurrency: fact(price?.currency_code), planPriceValue: fact(price?.value),
+    planPricingModel: fact(scheme?.pricing_model), planTiers: Array.isArray(scheme?.tiers) ? scheme.tiers.length : undefined,
+    planSetupFee: Boolean(fee), planSetupFeeCurrency: fact(fee?.currency_code), planSetupFeeValue: fact(fee?.value),
+    planTaxes: Boolean(taxes), planTaxPercentage: fact(typeof taxes?.percentage === 'number' ? String(taxes.percentage) : taxes?.percentage),
+    planTaxInclusive: fact(taxes?.inclusive), planAutoBillOutstanding: fact(plan?.payment_preferences?.auto_bill_outstanding) };
+  return Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined));
+}
 export function assertPlan(plan, id, currency, period = 'month') {
-  const q = offer(currency, period), cycles = plan?.billing_cycles, cycle = cycles?.[0];
+  const q = offer(currency, period), cycles = plan?.billing_cycles, unit = period === 'year' ? 'YEAR' : 'MONTH';
+  const one = Array.isArray(cycles) && cycles.length === 1, cycle = one ? cycles[0] : undefined;
   // No trials, setup charges, volume pricing or additional tax. Refuse drift before checkout.
-  if (plan?.id !== id || plan.status !== 'ACTIVE' || plan.quantity_supported === true ||
-      !Array.isArray(cycles) || cycles.length !== 1 || cycle.tenure_type !== 'REGULAR' ||
-      cycle.sequence !== 1 || cycle.total_cycles !== 0 || cycle.frequency?.interval_unit !== (period === 'year' ? 'YEAR' : 'MONTH') ||
-      cycle.frequency.interval_count !== 1 || !moneyMatches(cycle.pricing_scheme?.fixed_price, q) ||
-      cycle.pricing_scheme?.pricing_model || cycle.pricing_scheme?.tiers?.length ||
-      (plan.taxes && (!/^(0|0\.0+)$/.test(String(plan.taxes.percentage)) || plan.taxes.inclusive !== true)) ||
-      (plan.payment_preferences?.setup_fee && !moneyMatches(plan.payment_preferences.setup_fee, { ...q, value: '0' })) ||
-      plan.payment_preferences?.auto_bill_outstanding !== false) fail('PLAN_MISMATCH');
+  // The same conditions as before, each named so a refusal can say which ones failed (cycle checks only for a single cycle).
+  const checks = [
+    ['id', plan?.id !== id], ['status', plan?.status !== 'ACTIVE'], ['quantity_supported', plan?.quantity_supported === true],
+    ['cycles', !one], ['tenure_type', one && cycle?.tenure_type !== 'REGULAR'], ['sequence', one && cycle?.sequence !== 1],
+    ['total_cycles', one && cycle?.total_cycles !== 0], ['interval_unit', one && cycle?.frequency?.interval_unit !== unit],
+    ['interval_count', one && cycle?.frequency?.interval_count !== 1],
+    ['fixed_price', one && !moneyMatches(cycle?.pricing_scheme?.fixed_price, q)],
+    ['pricing_model', one && Boolean(cycle?.pricing_scheme?.pricing_model)], ['tiers', one && Boolean(cycle?.pricing_scheme?.tiers?.length)],
+    ['taxes', Boolean(plan?.taxes && (!/^(0|0\.0+)$/.test(String(plan.taxes.percentage)) || plan.taxes.inclusive !== true))],
+    ['setup_fee', Boolean(plan?.payment_preferences?.setup_fee && !moneyMatches(plan.payment_preferences.setup_fee, { ...q, value: '0' }))],
+    ['auto_bill_outstanding', plan?.payment_preferences?.auto_bill_outstanding !== false],
+  ];
+  const failed = checks.filter(([, bad]) => bad).map(([name]) => name);
+  if (failed.length) throw new PlanMismatch({ mismatch: failed.join(','), ...planFacts(plan, id, q, unit) });
   return q;
 }
 export function approvalUrl(remote, mode = 'sandbox') {

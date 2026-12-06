@@ -36,29 +36,36 @@ export const money = (amount: string | number, currency: Currency) => {
 /** Display prices for the no-contract card (the same figures as the PRO card; the charge itself is set on the server and PayPal). */
 export const LIST_PRICE: Record<Currency, Record<Period, number>> = { JPY: { month: 2980, year: 29800 }, USD: { month: 20, year: 200 } };
 
-const parts = (iso: string, ja: boolean) => {
-  const p = displayParts(Date.parse(iso), ja ? "ja" : "en", { year: "numeric", month: "numeric", day: "numeric" }, "en-US");
+/**
+ * Billing and contract dates (next billing, access end, payment history, the deletion sheet) are calendar days in Japan time on
+ * both sites (Dec 6). The same contract showed 「2027/1/6」 in Japanese and "Jan 5, 2027" in English for one stored instant
+ * (2027-01-06T03:00Z = 12:00 JST): the general site rule (owner, Nov 17: English in U.S. Eastern) moved it to the day before.
+ * Billing runs in Japan: card periods end at 12:00 JST on the billing date (robot-payment.mjs), and the payment mails, Japanese
+ * and English, already print the Japan-time date (signup-mail.mjs). `ja` only picks the wording, never the day.
+ */
+export const billingDayParts = (iso: string) => {
+  const p = displayParts(Date.parse(iso), "ja", { year: "numeric", month: "numeric", day: "numeric" }, "en-US");
   const get = (type: string) => Number(p.find(x => x.type === type)?.value);
   return { year: get("year"), month: get("month"), day: get("day") };
 };
 const EN_MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const thisYear = (ja: boolean, now: number) => parts(new Date(now).toISOString(), ja).year;
-/** "12月29日" / "Dec 29": Japan time on the Japanese site, U.S. Eastern on the English site (owner, Nov 17). A date in another
+const thisYear = (now: number) => billingDayParts(new Date(now).toISOString()).year;
+/** "12月29日" / "Dec 29": the Japan-time billing day on both sites (billingDayParts). A date in another
  * year keeps its year ("2027/10/30" / "Oct 30, 2027"), so a yearly plan's next charge never reads like its start day. */
 export function dayLabel(iso: string, ja: boolean, now = Date.now()) {
-  const { year, month, day } = parts(iso, ja), other = year !== thisYear(ja, now);
+  const { year, month, day } = billingDayParts(iso), other = year !== thisYear(now);
   if (other) return ja ? `${year}/${month}/${day}` : `${EN_MONTH[month - 1]} ${day}, ${year}`; // fits the half-width box on a phone
   return ja ? `${month}月${day}日` : `${EN_MONTH[month - 1]} ${day}`;
 }
 /** "12/29まで" / "Until Dec 29" ("2027/10/30まで" / "Until Oct 30, 2027" in another year). */
 export function untilLabel(iso: string, ja: boolean, now = Date.now()) {
-  const { year, month, day } = parts(iso, ja), other = year !== thisYear(ja, now);
+  const { year, month, day } = billingDayParts(iso), other = year !== thisYear(now);
   return ja ? `${other ? `${year}/` : ""}${month}/${day}まで` : `Until ${EN_MONTH[month - 1]} ${day}${other ? `, ${year}` : ""}`;
 }
 /** History rows: "11/29"; a payment from another year keeps its year ("2025/11/29"). */
 export function historyDate(iso: string, ja: boolean, now = Date.now()) {
-  const { year, month, day } = parts(iso, ja);
-  return year === thisYear(ja, now) ? `${month}/${day}` : `${year}/${month}/${day}`;
+  const { year, month, day } = billingDayParts(iso);
+  return year === thisYear(now) ? `${month}/${day}` : `${year}/${month}/${day}`;
 }
 const BRANDS: Record<string, string> = { VISA: "VISA", MASTERCARD: "Mastercard", AMEX: "American Express", JCB: "JCB", DISCOVER: "Discover", DINERS: "Diners Club" };
 /** 「PayPal（VISA ••••4242）」 only when PayPal returned the card; otherwise just 「PayPal」. */

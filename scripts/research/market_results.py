@@ -29,7 +29,10 @@ METRICS = [
     ('gross-margin', '粗利益率', 'Gross margin', r'(?:(?:adjusted|adj\.?|non[- ]?GAAP|GAAP|調整後)\s*)?(?:gross margin|粗利(?:益)?率)', False),
     ('operating-cash-flow', '営業キャッシュフロー', 'Operating cash flow', r'(?:operating cash flow|営業キャッシュフロー)', True),
 ]
-MACRO = re.compile(r'\b(?:ADP|CPI|PPI|PCE|FOMC|NFP|non[- ]?farm payrolls|GDP|unemployment rate|(?:average|avg\.?) hourly earnings)\b', re.I)
+# Dec 6: Wall St Engine's weekly claims post (Nov 19) ends "Insured unemployment rate: 1.1% (unchanged)"; read as the unemployment rate it
+# became 「失業率 1.1%」 and a PRO deep dive cited it (November's rate is 4.0%). The insured rate (claims ÷ covered employment) is another
+# measure: never the unemployment rate.
+MACRO = re.compile(r'\b(?:ADP|CPI|PPI|PCE|FOMC|NFP|non[- ]?farm payrolls|GDP|(?<!insured )unemployment rate|(?:average|avg\.?) hourly earnings)\b', re.I)
 PREVIEW = re.compile(r'earnings preview|upcoming|ahead of|will report|scheduled to|expected to report', re.I)
 
 

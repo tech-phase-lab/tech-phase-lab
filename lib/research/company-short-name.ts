@@ -7,11 +7,22 @@ export function shortCompanyName(name: string, ticker?: string): string {
   const first = name.split(" / ")[0].trim() || name;
   // 「JPMorgan Chase & Co.」 loses 「Co.」 and the 「&」 left before it (HQ, Nov 29: 「JPMorgan Chase &」); a depositary-share mark and stacked suffixes go
   // too, so 「Taiwan Semiconductor Manufacturing Company Ltd. ADR」 no longer takes four lines of the card.
-  let short = first.replace(/\s+(?:Sponsored\s+)?(?:ADR|ADS)$/i, "");
+  // Dec 6: the quote provider names the listed security, not the company (「Dell Technologies Inc. Class C Common Stock」 took three lines of the
+  // stock search's row, 「Snowflake Inc. Common Stock」, 「ASML Holding N.V. NY Registered Shares」): everything from the share class on goes.
+  // A unit, warrant, right or preferred share keeps its word: its ticker is a different security from the common stock's.
+  let short = first.replace(SECURITY, "").replace(/\s*\/[A-Z]{2,3}\/?$/, "");
   for (let pass = 0; pass < 2; pass++)
-    short = short.replace(/[,.]?\s+(Inc|Incorporated|Corp|Corporation|Co|Company|Ltd|Limited|PLC|Plc|N\.V|S\.A|Holdings?)\.?(\s+Class [A-C])?$/i, "").replace(/\s*[&,]$/, "");
+    short = short.replace(/[,.]?\s+(Inc|Incorporated|Corp|Corporation|Co|Company|Ltd|Limited|PLC|Plc|N\.V|S\.A|SE|AG|LLC|L\.?P|Holdings?)\.?(\s+Class [A-C])?$/i, "").replace(/\s*[&,]$/, "");
   return short.replace(/\s+/g, " ").trim() || first;
 }
+
+/** The share class and kind of a listed security, from where it starts to the end of the name: "Class C Common Stock", "Common Stock",
+ * "Ordinary Shares", "American Depositary Shares (each representing …)", "Sponsored ADR", "NY Registered Shares", "Class B". */
+const SECURITY = new RegExp("[,.]?\\s+(?:" + [
+  "Class [A-Z](?=$|\\s+(?:Common|Ordinary|Capital|Subordinate|Voting|Shares|Stock))",
+  "(?:Common|Ordinary|Capital) (?:Stock|Shares)", "(?:Subordinate )?Voting Shares",
+  "(?:Sponsored )?American Depositary (?:Shares|Receipts)", "(?:Sponsored )?(?:ADR|ADS)s?\\b", "(?:NY|New York) Registered Shares", "Registered Shares",
+].join("|") + ").*$", "i");
 
 /** The short name a company is commonly called by, for a name that takes two lines or more on the price card (owner, Dec 6: 「Taiwan Semiconductor
  * Manufacturing」 took three lines of TSM's card). Keyed by ticker and the same on the price card, the stock page, the watchlist and the stock

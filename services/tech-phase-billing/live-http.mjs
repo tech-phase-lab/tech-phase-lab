@@ -12,6 +12,10 @@ export function liveReadiness(env){
  return {environment:'live',enabled:liveEnabled(env),salesEnabled:liveSalesEnabled(env),configurationReady,connectionVerified:false};
 }
 const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
+// Plan facts a PLAN_MISMATCH refusal may log (paypal.mjs assertPlan). Plan facts only: no member, buyer or credential.
+const PLAN_FACTS=['expectedIntervalUnit','expectedCurrency','expectedValue','planIdMatches','planStatus','planQuantitySupported','planCycles',
+ 'planTenureType','planSequence','planTotalCycles','planIntervalUnit','planIntervalCount','planPriceCurrency','planPriceValue','planPricingModel',
+ 'planTiers','planSetupFee','planSetupFeeCurrency','planSetupFeeValue','planTaxes','planTaxPercentage','planTaxInclusive','planAutoBillOutstanding'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function liveHandler({env,identity,services}){
  return async(request,action)=>{
@@ -55,7 +59,11 @@ export function liveHandler({env,identity,services}){
     ...(d&&['auth','request','timeout','network','response'].includes(d.stage)?{stage:d.stage}:{}),...(Number.isInteger(d?.status)?{status:d.status}:{}),
     // Which PayPal call refused, PayPal's error name / first issue / debug id (short codes only) and whether PayPal's API answered.
     ...Object.fromEntries(['op','name','issue','debugId'].filter(k=>typeof d?.[k]==='string'&&/^[A-Za-z0-9_.:-]{1,80}$/.test(d[k])).map(k=>[k,d[k]])),
-    ...(typeof d?.paypalAnswered==='boolean'?{paypalAnswered:d.paypalAnswered}:{})}));}
+    ...(typeof d?.paypalAnswered==='boolean'?{paypalAnswered:d.paypalAnswered}:{}),
+    // PLAN_MISMATCH: which plan checks failed and the plan's own facts (status, cycle, price, setup fee, taxes), short values only.
+    ...(code==='PLAN_MISMATCH'&&typeof d?.mismatch==='string'&&/^[a-z_,]{1,300}$/.test(d.mismatch)?{mismatch:d.mismatch}:{}),
+    ...(code==='PLAN_MISMATCH'?Object.fromEntries(PLAN_FACTS.filter(k=>typeof d?.[k]==='boolean'||(typeof d?.[k]==='number'&&Number.isFinite(d[k]))||
+     (typeof d?.[k]==='string'&&/^[A-Za-z0-9_.:-]{1,80}$/.test(d[k]))).map(k=>[k,d[k]])):{})}));}
    if(code==='RATE_LIMITED')return new Response(JSON.stringify({error:'rate-limited'}),{status:429,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':String(Math.min(600,Math.max(1,error.retryAfter||600)))}});
    if(checkoutUser && checkoutServices?.abuse)try{await checkoutServices.abuse.failure(checkoutUser);}catch{ /* No raw exception, credentials or request body in logs. */ }
 

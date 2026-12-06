@@ -3,7 +3,8 @@
  *
  * check:    read-only session (BEGIN READ ONLY, always rolled back). Reports, as booleans, whether the erasure migrations and the
  *           dedicated erasure login are in place on the database named by MEMBER_ERASURE_APPLY_DB_URL. Changes nothing.
- * billing:  database tech_phase_billing_live. Runs the check, then 009_member_erasure.sql → 013_member_erasure_protected.sql (each in
+ * billing:  database tech_phase_billing_live. Runs the check, then 009_member_erasure.sql → 013_member_erasure_protected.sql →
+ *           017_member_erasure_unapproved_checkout.sql (each in
  *           its own transaction with short timeouts), then creates the login tech_phase_member_erasure (or sets its password when it
  *           already exists) with EXECUTE on erase_member/purge_expired only, then runs the check again.
  * resolute: database resolute. The same with 026_member_erasure.sql → 033_member_erasure_protected.sql and resolute_member_erasure.
@@ -28,7 +29,8 @@ export const HQ_AUDIT_ACCOUNT_ID = 'user_3Ml5gAiMzyr1GsYSq7BMzSqErb3';
 export const TARGETS = {
   billing: {
     database: 'tech_phase_billing_live', schema: 'tech_phase_billing_live', role: 'tech_phase_member_erasure',
-    passwordVar: 'MEMBER_ERASURE_BILLING_DB_PASSWORD', files: [['009', 'tech-phase/009_member_erasure.sql'], ['013', 'tech-phase/013_member_erasure_protected.sql']],
+    passwordVar: 'MEMBER_ERASURE_BILLING_DB_PASSWORD', files: [['009', 'tech-phase/009_member_erasure.sql'], ['013', 'tech-phase/013_member_erasure_protected.sql'],
+      ['017', 'tech-phase/017_member_erasure_unapproved_checkout.sql', 'unapproved-checkout-closed']],
     functions: ['erase_member(text)', 'purge_expired(timestamptz)'], backupReader: 'tech_phase_billing_live_backup', dataSchemas: ['tech_phase_billing_live'],
   },
   resolute: {
@@ -84,6 +86,10 @@ export async function checkTarget(client, target) {
   // 013 / 033: erase_member also refuses the HQ audit account.
   const protectedHq = fns['erase_member(text)'] ? (await one(client, 'SELECT position($1 in pg_get_functiondef(to_regprocedure($2))) > 0 AS ok',
     [HQ_AUDIT_ACCOUNT_ID, `${s}.erase_member(text)`])).ok === true : false;
+  // Later files (017): erase_member carries the file's marker text.
+  const later = {};
+  for (const [id, , marker] of target.files.slice(2)) later[id] = fns['erase_member(text)'] ? (await one(client, 'SELECT position($1 in pg_get_functiondef(to_regprocedure($2))) > 0 AS ok',
+    [marker, `${s}.erase_member(text)`])).ok === true : false;
   const role = await one(client, 'SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = $1', [target.role]);
   const exists = role.rolcanlogin !== undefined;
   let execute = false, connect = false, noTables = false;
@@ -100,7 +106,7 @@ export async function checkTarget(client, target) {
   const result = {
     database: db.name === target.database,
     adminConnection: admin.ok === true,
-    migrations: {[target.files[0][0]]: table.ok === true && Object.values(fns).every(Boolean), [target.files[1][0]]: protectedHq},
+    migrations: {[target.files[0][0]]: table.ok === true && Object.values(fns).every(Boolean), [target.files[1][0]]: protectedHq, ...later},
     login: {exists, canLogin: role.rolcanlogin === true, limited: exists && !role.rolsuper && !role.rolcreaterole && !role.rolcreatedb && !role.rolbypassrls,
       connect, execute, noTableAccess: noTables},
   };

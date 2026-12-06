@@ -17,3 +17,24 @@ export function neverAttached(row, now = Date.now(), window = CREATE_WINDOW_MS) 
  * with a recorded payment is never skipped. */
 export const NEVER_ATTACHED_SQL = (S) => `(state='creating' AND paypal_id IS NULL AND created_at < $2::timestamptz - interval '${CREATE_WINDOW_MS / 1000} seconds'
   AND NOT EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=${S}.subscriptions.id))`;
+
+/**
+ * A PayPal checkout the member opened but never approved (production, Dec 6: HQ test member 03 could not delete the account).
+ * PayPal created the subscription (we hold its id) and still reports APPROVAL_PENDING, nothing was ever paid (no payment row, no
+ * last_payment at PayPal) and no review hold exists. PayPal's Cancel endpoint only stops ACTIVE / SUSPENDED subscriptions, so
+ * there is nothing we can stop at PayPal; the only way it can still become a contract is the member approving it on the open
+ * PayPal page. Window (owner, Dec 6): 72 hours, the same as the live recovery job's abandonment threshold (live-recovery.mjs
+ * ABANDON_AFTER_MS is this constant); after that window the pending subscription is not the member's contract.
+ *   'abandoned': older than the window, account deletion counts it as nothing to stop (erase_member closes it, 017).
+ *   'pending':   inside the window, deletion waits (reason 'checkout-pending': finish or leave the PayPal page, then wait).
+ *   null:        anything else (approved, paid, held, not APPROVAL_PENDING): today's rules apply.
+ * The window and conditions are repeated in SQL in db/tech-phase/017_member_erasure_unapproved_checkout.sql (a test keeps them equal).
+ */
+export const APPROVAL_WINDOW_MS = 72 * 3600000;
+export function unapprovedCheckout(row, remote, now = Date.now(), window = APPROVAL_WINDOW_MS) {
+  if (!row?.paypal_id || !['creating', 'approval_pending'].includes(row.state) || remote?.status !== 'APPROVAL_PENDING') return null;
+  if (row.has_payments !== false || row.held !== false || remote.billing_info?.last_payment) return null;
+  const created = time(row.created_at);
+  if (!Number.isFinite(created) || !Number.isFinite(now)) return null;
+  return now - created > window ? 'abandoned' : 'pending';
+}
