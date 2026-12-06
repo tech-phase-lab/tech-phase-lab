@@ -8,7 +8,7 @@ import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
-import { seriesTimezone, withoutWeekendBars } from "./market-weekend.ts";
+import { seriesTimezone, weekendClosedNow, weekendQuote, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
@@ -63,7 +63,9 @@ export const MARKET_SYMBOLS: Record<string, Market> = {
   "USD/JPY": { variants: [{}] }, "EUR/JPY": { variants: [{}] }, "EUR/USD": { variants: [{}] }, "GBP/USD": { variants: [{}] },
   "BTC/USD": { variants: [{}] }, "ETH/USD": { variants: [{}] }, "SOL/USD": { variants: [{}] }, "XRP/USD": { variants: [{}] },
   "XAU/USD": { variants: [{}] }, "XAG/USD": { variants: [{}] }, "XPT/USD": { variants: [{}] },
-  "XCU/USD": { variants: [{}, { symbol: "COPPER" }], search: "copper" },
+  // 銅 (owner, Dec 6: 「銅…も全部」): COMEX copper, the same "Copper Spot" (HG1, USD) シェアボード reads. "XCU/USD" and "COPPER" are not symbols on this
+  // plan, and the search for "copper" answered Jiangxi Copper's Shanghai share first (production card, Dec 6: 28.96 CNY).
+  "XCU/USD": { variants: [{ symbol: "HG1", exchange: "COMMODITY" }, { symbol: "HG1", mic_code: "COMMODITY" }] },
   // 原油・米国債's WTI card (audit, Nov 30: FRED/EIA's spot price is published weekly). Not a board card; the snapshot keeps its quote.
   "WTI/USD": { variants: [{}] },
   // シェアボード's copper (share-board-5-1201): COMEX copper, Twelve Data's "Copper Spot" (HG1, USD). Asked on its own exchange only: "HG1"
@@ -88,7 +90,7 @@ async function resolveFresh(id: string, tier: Tier = "user"): Promise<Board> {
       const quote = parseQuote(await call("quote", { symbol, ...extra, prepost: "true" }, tier), symbol);
       if (!quote) throw new Error("no quote");
       resolvedVariant.set(id, variant);
-      return { variant, quote };
+      return { variant, quote: await weekendBoardQuote(id, symbol, extra, quote, tier) };
     } catch (error) { if (isBudgetError(error)) refused = true; tried.push(`${JSON.stringify(variant)}: ${error instanceof Error ? error.message : "failed"}`); return null; }
   };
   const order = known ? [known, ...entry.variants.filter(v => v !== known)] : entry.variants;
@@ -103,6 +105,21 @@ async function resolveFresh(id: string, tier: Tier = "user"): Promise<Board> {
   }
   if (!refused) { console.warn(`market symbol ${id} could not be resolved. ${tried.join(" | ")}`); unresolved.set(id, Date.now() + 20_000); }
   throw new Error(`unresolved ${id}`);
+}
+/** FX and metals over the weekend (owner, Dec 6): Friday's close and its change from Thursday's close, as a stock's card shows on a weekend
+ * (market-weekend.ts weekendQuote). Read from the symbol's hourly bars in New York time, one shared copy per symbol and half hour (they do not
+ * change while the market is closed). The provider's own quote stays when the bars cannot be read or do not reach both closes. */
+const WEEKEND_SPEC: ReadSpec = { name: "md-weekend-v1", slotMs: 30 * 60_000, staleMs: STALE_LIMIT_MS };
+async function weekendBoardQuote(id: string, symbol: string, extra: Variant, quote: MarketQuote, tier: Tier): Promise<MarketQuote> {
+  const now = Date.now();
+  if (!weekendClosedNow(id, now)) return quote;
+  try {
+    const got = await sharedReader.read<Bar[]>(WEEKEND_SPEC, id, async () => parseBars(await call("time_series", { symbol, ...extra, interval: "1h", outputsize: "120", order: "desc", timezone: "America/New_York" }, tier)));
+    const friday = got ? weekendQuote(quote, id, got.value, now) : null;
+    if (friday) return friday;
+    console.warn(`market symbol ${id}: the weekend quote could not be built from its hourly bars; the provider's quote is kept`);
+  } catch (error) { console.warn(`market symbol ${id}: weekend bars unavailable (${error instanceof Error ? error.message : "failed"})`); }
+  return quote;
 }
 /** `fast` (the three index cards and the chart being looked at) keeps a quote 15 seconds; everything else on the board a minute. */
 const boardSpec = (fast: boolean): ReadSpec => ({ name: "md-board-v1", slotMs: fast ? 15_000 : 60_000, staleMs: STALE_LIMIT_MS, swr: true });
@@ -141,7 +158,7 @@ async function barsEntry(ticker: string, interval: string, size: number, { slotM
     const base = { interval, outputsize: String(size), order: "desc", ...zone };
     const target = MARKET_SYMBOLS[ticker] ? await marketTarget(ticker) : null;
     return withoutWeekendBars(ticker, parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
-      : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier)));
+      : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier)), interval);
   } : null);
   if (!got) throw new Error("bars-unavailable");
   return got;

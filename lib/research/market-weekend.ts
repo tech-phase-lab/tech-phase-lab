@@ -1,4 +1,4 @@
-import type { Bar } from "./market-quote.ts";
+import { easternToIso, type Bar, type MarketQuote } from "./market-quote.ts";
 
 /** Currency pairs, metals and crypto on the market board (owner, Dec 6: ドル円 15分 with long wicks and 「161」 on every axis label, 金・銀 5分 a solid
  * block of red / green candles at 3790–3791 with ±0.00%).
@@ -10,14 +10,20 @@ import type { Bar } from "./market-quote.ts";
  *    for the closed hours: a flat line with a few hundredths of noise (XAU/USD 3790.39–3790.62 from Fri 17:00 on Dec 4; USD/JPY bodies of 0.003 yen
  *    inside 0.012-yen ranges). Drawn as the newest day, they filled the chart: the scale zoomed in on the noise, so the wicks looked long and the
  *    axis rounded to one number. Those bars are left out, so the chart shows the last session (Friday) until the market opens again.
- * Crypto trades through the weekend and keeps all its bars. */
+ * Crypto trades through the weekend and keeps all its bars. COMEX copper ("HG1") is stamped in Sydney time too and is treated the same way. */
 const CRYPTO = new Set(["BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD"]);
 
-/** When a symbol opens again on Sunday (minutes after midnight, New York time), or null when it trades through the weekend (crypto, stocks are not
- * concerned: they have no weekend bars). FX: 17:00. Metals and oil: 18:00 (the provider's gold and silver bars stay flat until then, Nov 29). */
+/** When a symbol opens again on Sunday (minutes after midnight, New York time), or null when it trades through the weekend (crypto; stocks are not
+ * concerned: they have no weekend bars). Every one closes on Friday at 17:00. Read from the provider's own 15-minute bars (New York time):
+ * - FX (USD/JPY, EUR/JPY, EUR/USD, GBP/USD): 17:00. The bars never stop; Friday 17:00 to Sunday 17:00 they only carry noise.
+ * - Gold, silver, platinum (XAU/XAG/XPT): 18:00. Flat bars all weekend (XAU 3532.75–3533.21 on Sunday Nov 22 until 17:45), the first real move at
+ *   18:00 (XAU 3533 → 3569 on Nov 22, 3654 → 3693 on Nov 29; XPT 1305 → 1316 on Nov 22).
+ * - Copper (COMEX, "HG1"; the board's XCU/USD reads it) and WTI oil: 18:00. A few stray bars after Friday 17:00 and from Sunday 17:00 / 17:30 at
+ *   Friday's level, the first real move at 18:00 (WTI 83.72 → 83.00, HG1 5.47 → 5.56 on Nov 22). */
 export function weekendReopen(symbol: string): number | null {
+  if (symbol === "HG1") return 18 * 60;
   if (!symbol.includes("/") || CRYPTO.has(symbol)) return null;
-  return /^(XAU|XAG|XPT|XCU|WTI)\//.test(symbol) ? 18 * 60 : 17 * 60;
+  return /^(XAU|XAG|XPT|XPD|XCU|WTI)\//.test(symbol) ? 18 * 60 : 17 * 60;
 }
 
 /** True for a bar stamped (New York time, "YYYY-MM-DD HH:MM:SS") inside the weekend closure: Friday from 17:00, Saturday, Sunday before `reopen`.
@@ -29,14 +35,52 @@ export function inWeekendClosure(at: string, reopen: number): boolean {
   return weekday === 6 || (weekday === 5 && minutes >= 17 * 60) || (weekday === 0 && minutes < reopen);
 }
 
-/** The bars of a series without the closed weekend hours (FX and metals); every other series is returned as it is. */
-export function withoutWeekendBars(symbol: string, bars: Bar[]): Bar[] {
+const weekdayOf = (date: string) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))).getUTCDay();
+/** The bars of a series without the closed weekend hours (FX and metals); every other series is returned as it is. Daily bars (`interval` "1day")
+ * also lose the Sunday-dated bar: the provider's day ends at 15:00 New York time, so its Sunday bar holds the closed hours only (XAU/USD Dec 6:
+ * 3790.39–3790.62, owner Dec 6). Weekly bars are dated Mondays and kept. */
+export function withoutWeekendBars(symbol: string, bars: Bar[], interval = ""): Bar[] {
   const reopen = weekendReopen(symbol);
-  return reopen === null ? bars : bars.filter(bar => !inWeekendClosure(bar.at, reopen));
+  if (reopen === null) return bars;
+  return bars.filter(bar => bar.at.length < 16 ? !(interval === "1day" && weekdayOf(bar.at) === 0) : !inWeekendClosure(bar.at, reopen));
+}
+
+const newYorkClock = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** "YYYY-MM-DD HH:MM:00", New York time. */
+export function newYorkStamp(now: number): string {
+  const p = Object.fromEntries(newYorkClock.formatToParts(new Date(now)).map(part => [part.type, part.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:00`;
+}
+/** True while `symbol` (FX or a metal) is in its weekend closure now. The provider's is_market_open is not used: it answered true on Sunday, Dec 6. */
+export function weekendClosedNow(symbol: string, now: number): boolean {
+  const reopen = weekendReopen(symbol);
+  return reopen !== null && inWeekendClosure(newYorkStamp(now), reopen);
+}
+const shiftDay = (date: string, days: number) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + days)).toISOString().slice(0, 10);
+
+/** Owner, Dec 6 (「土日は金曜の値動きを出してください。株価カードと同じく、最後に取引があった日の終値と、その前の取引日の終値を比べる形で」):
+ * while FX or a metal is closed for the weekend, its quote is Friday's: the price is Friday's close (the last bar before 17:00 New York time), the
+ * change runs from Thursday's close (the last bar before Thursday 17:00), and open / high / low are Friday's session (Thursday 17:00 to Friday
+ * 17:00, the way these markets count a day). `bars`: the symbol's intraday bars in New York time. null when the bars do not reach both closes
+ * (the provider's own quote is then kept). */
+export function weekendQuote(quote: MarketQuote, symbol: string, bars: Bar[], now: number): MarketQuote | null {
+  if (!weekendClosedNow(symbol, now)) return null;
+  const today = newYorkStamp(now).slice(0, 10), back = { 5: 0, 6: 1, 0: 2 }[weekdayOf(today)];
+  if (back === undefined) return null;
+  const friday = shiftDay(today, -back), thursday = shiftDay(friday, -1);
+  const kept = withoutWeekendBars(symbol, bars).filter(bar => bar.at.length >= 16).sort((a, b) => a.at.localeCompare(b.at));
+  const before = (stamp: string) => { for (let k = kept.length - 1; k >= 0; k--) if (kept[k].at < stamp) return kept[k]; return null; };
+  const close = before(`${friday} 17:00:00`), previous = before(`${thursday} 17:00:00`);
+  const session = kept.filter(bar => bar.at >= `${thursday} 17:00:00` && bar.at < `${friday} 17:00:00`);
+  if (!close || !previous || !session.length || close.at.slice(0, 10) !== friday || previous.at.slice(0, 10) !== thursday || !(previous.close > 0)) return null;
+  const asOf = easternToIso(`${friday} 17:00:00`);
+  return { ...quote, price: close.close, change: close.close - previous.close, percentChange: (close.close / previous.close - 1) * 100, previousClose: previous.close,
+    open: session[0].open, high: Math.max(...session.map(bar => bar.high)), low: Math.min(...session.map(bar => bar.low)), asOf, marketOpen: false, extended: null,
+    session: friday, lastTradeAt: asOf };
 }
 
 /** The time zone to ask an intraday series of a currency pair, metal or crypto in: New York, the zone the charts read (stocks already come in it).
  * Daily and weekly bars carry dates only and are asked as before. */
 export function seriesTimezone(symbol: string, interval: string): { timezone?: "America/New_York" } {
-  return symbol.includes("/") && /min$|h$/.test(interval) ? { timezone: "America/New_York" } : {};
+  return (symbol.includes("/") || symbol === "HG1") && /min$|h$/.test(interval) ? { timezone: "America/New_York" } : {};
 }
