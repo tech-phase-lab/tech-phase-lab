@@ -110,13 +110,16 @@ const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自�
 export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15}(?:で分かります|で見えます|が焦点|に注目|を待ちます|待ち)|焦点(?:です|だ|になります|は)|注目(?:です|だ|しています|したい|は)|に注目|が焦点|で分かります|で見えてきます|で見えてくる|待ちです|を待つ(?:だけ|しかない)?(?:です|。|$)/;
 /** RESOLUTE is a crash-preparedness kit (owner, Dec 3: 「どういう立ち回りがいいのか、どう行動したらいいのか、本来の目的が書かれてない」):
  * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
-export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)/;
+export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|保有比率|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
   /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
   recent?: readonly string[] };
 /** The good examples' own phrases (owner, Dec 3: 「意識しすぎて同じ内容にならないように」): a drafted line must not copy them word for word. */
 export const EXAMPLE_COPY = /自分のルールを見返して|冷静に対処しましょう/;
+/** A restrictive or absolute limit on what the reader does (owner, Dec 6: 「保有比率と現金の余力だけ確認してください」 reads as too
+ * absolute; the owner writes 「…余力を確認してください」): 〜だけ確認 / 〜だけ続け / 〜のみ / 〜しかない. A line suggests, it never limits. */
+export const RESTRICTIVE = /(?:だけ|のみ)(?:を|は)?(?:確認|確かめ|点検|見直|見返|続け|守|持ち続け|買|売|見て|見れ|やれ|して|すれ|にして|に絞|考え|意識)|(?:だけ|のみ)で(?:十分|いい|よい|足り|大丈夫|OK)|ことだけ(?:です|が|を|に)?|しか(?:ない|ありません|しない|しません|できない|できません|やらない|やりません)|ほかに(?:は)?(?:ない|ありません)/;
 // ---- The same advice every day (owner, Dec 5 mail: 「決めた配分と積立」 in both stories today and yesterday; 「毎回変えないと話にならん」). ----
 /** How many days back the published and mailed lines are read (the day's own other lines are `others`). */
 export const REDO_RECENT_DAYS = 3;
@@ -186,6 +189,7 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (NEXT_CLOSING.test(t)) codes.push('next-closing');
   if (!STANCE.test(t)) codes.push('no-stance');
   if (EXAMPLE_COPY.test(t)) codes.push('copy-example');
+  if (RESTRICTIVE.test(t)) codes.push('restrictive');
   // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
   if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
@@ -361,7 +365,7 @@ export const FUTURES = /\bfutures?\b|先物/i;
 const STOP = new Set(['the', 'and', 'for', 'its', 'new', 'but', 'are', 'was', 'has', 'not', 'all', 'out', 'off', 'per', 'now', 'set', 'say', 'see', 'sees', 'top', 'big', 'next', 'stock', 'stocks', 'shares', 'share', 'market', 'markets', 'after', 'amid', 'says', 'said', 'with', 'from', 'into', 'over', 'what', 'this', 'that', 'will', 'more', 'than', 'their', 'about', 'report', 'reports', 'news', 'today', 'week', 'investors', 'wall', 'street', 'rises', 'falls', 'rally', 'drop', 'gains', 'higher', 'lower', 'record', 'year', 'could', 'would', 'should', 'here', 'why', 'how']);
 const keyWords = (t: string) => new Set((t.normalize('NFKC').toLowerCase().match(/[a-z][a-z'’-]{2,}/g) ?? []).map(w => w.replace(/['’]s$/, '')).filter(w => !STOP.has(w)));
 /** Topics where every story is "the same event" for one day's edition (Nov 20: three Fed speakers were three picks). */
-const ONE_PER_TOPIC = new Set(['rates', 'oil', 'tariff', 'retaliation', 'hormuz', 'recession', 'index', 'crash']);
+const ONE_PER_TOPIC = new Set(['rates', 'oil', 'tariff', 'retaliation', 'hormuz', 'recession', 'index', 'crash', 'crypto']);
 /** Two stories about the same event or topic (one pick each day): the same event (risk-scope sameEvent), the same named company,
  * the same must-capture topic of the macro kind (rates, oil, tariffs…), or two or more shared key words of the headlines. */
 export function sameTopic(a: { title: string; tickers?: readonly string[] }, b: { title: string; tickers?: readonly string[] }): boolean {
