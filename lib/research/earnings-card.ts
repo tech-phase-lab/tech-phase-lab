@@ -137,36 +137,17 @@ function yoyOf(d: Draft, digits: number): { yoy: Text | null; change: number | n
   const words = d.before < 0 && d.now >= 0 ? { ja: "黒字転換", en: "Swung to a profit" } : d.before >= 0 && d.now < 0 ? { ja: "赤字転換", en: "Swung to a loss" }
     : d.now > d.before ? { ja: "赤字縮小", en: "Loss narrowed" } : { ja: "赤字拡大", en: "Loss widened" };
   // Dec 6 (owner: 「赤字縮小だけってどういうこと？数字は？」): a loss has no meaningful percentage, so the year-ago figure is shown instead.
-  // Owner, same day: 「赤字縮小（前年−0.87ドル）これにしたら枠に収まらないだろ？行数が変わるかどうかも常に意識してくれ」 and, on 前年−3.295億:
-  // 「予想があった場合はいらなくない？もう少し削れるならいいけど」: the cell takes the place of a percentage and must stay one line inside the
-  // card at 360px even beside an expectation, so it holds only the year-ago figure, rounded (amounts to two significant figures in 億 / 万:
-  // 前年−3.3億, 前年−3,800万; "vs −$329M", "vs −$1.05B"; per share as printed: 前年−0.87). Narrowed / widened is the cell's colour, as for a
-  // percentage; the words and the exact figure stay in the copy for X and the cell's title (`yoyWords`). tests/earnings-card-loss-yoy.test.mjs
-  // keeps every such text within the width measured at 360px with an expectation in the row.
+  // Owner, same day: 「赤字縮小（前年−0.87ドル）これにしたら枠に収まらないだろ？行数が変わるかどうかも常に意識してくれ」, then
+  // 「前年比なんだから前年なんていらなくね？普通にさっきみたいに-3.300億みたいに書けばいいだけ」: the cell, under the 前年比 heading, holds the
+  // year-ago figure alone, written as the 実績 column writes it without ドル (−3.295億, −0.87; "−$329.5M"; under $1M in thousands, −$756K),
+  // one line like a percentage. Narrowed / widened is the cell's colour, as for a percentage; the words stay in the copy for X and the
+  // cell's title (`yoyWords`). tests/earnings-card-loss-yoy.test.mjs keeps every such text within the width measured at 360px with an
+  // expectation in the row.
   if (!d.beforeText) return { yoy: words, change: d.now > d.before ? 1 : -1 };
-  const ago = { ja: `前年${d.kind === "money" ? agoJa(d.before, d.beforeText.ja) : d.beforeText.ja.replace(/(?<!台湾)ドル$/, "")}`,
-    en: `vs ${d.kind === "money" ? agoEn(d.before, /^−?(\D+?)\d/.exec(d.beforeText.en)?.[1] ?? "$") : d.beforeText.en}` };
+  const currency = /^−?(\D+?)\d/.exec(d.beforeText.en)?.[1] ?? "$", small = d.kind === "money" && Math.round(Math.abs(d.before) / 1e3) < 1000;
+  const ago = { ja: d.beforeText.ja.replace(/(?<!台湾)ドル$/, ""),
+    en: small ? `${d.before < 0 ? "−" : ""}${currency}${Math.round(Math.abs(d.before) / 1e3)}K` : d.beforeText.en };
   return { yoy: ago, change: d.now > d.before ? 1 : -1, words: { ja: `${words.ja}（前年${d.beforeText.ja}）`, en: `${words.en} (yr ago ${d.beforeText.en})` } };
-}
-
-/** A year-ago amount for the 前年比 cell, rounded to fit it: 1億 and over to 0.1億 (whole 億 from 10億), under 1億 to two significant
- * figures in 万 (−329.473M -> −3.3億, −37.5M -> −3,800万). The dollar is left out as the 予想 column leaves it; another currency keeps its name. */
-function agoJa(value: number, written: string): string {
-  const v = Math.abs(value), sign = value < 0 ? "−" : "", unit = /(台湾ドル|ユーロ|ウォン)$/.exec(written)?.[1] ?? "";
-  const oku = round(v / 1e8, 1);
-  if (oku >= 10) return `${sign}${Math.round(v / 1e8).toLocaleString("en-US")}億${unit}`;
-  if (oku >= 1) return `${sign}${oku.toFixed(1)}億${unit}`;
-  const man = v / 1e4, step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(man, 1))) - 1), r = Math.round(man / step) * step;
-  return r >= 1e4 ? `${sign}1.0億${unit}` : `${sign}${r.toLocaleString("en-US")}万${unit}`;
-}
-/** The same in English, three significant figures at most: no decimals from $10M or $10B (−$329.473M -> −$329M), two below them; under $1M in thousands. */
-function agoEn(value: number, currency: string): string {
-  const v = Math.abs(value), sign = value < 0 ? "−" : "";
-  if (Math.round(v / 1e3) < 1000) return `${sign}${currency}${Math.round(v / 1e3)}K`;  // under a million in thousands (−$756K)
-  const [x, u] = v >= 1e9 ? [v / 1e9, "B"] : [v / 1e6, "M"];
-  const whole = round(x, 2) >= 10, shown = whole ? Math.round(x) : round(x, 2);
-  if (u === "M" && shown >= 1000) return `${sign}${currency}${(shown / 1000).toFixed(2)}B`;
-  return `${sign}${currency}${whole ? shown.toLocaleString("en-US") : shown.toFixed(2)}${u}`;
 }
 
 /** ±1% against the expectation (rates: the same tenth of a point), above or below otherwise. */
