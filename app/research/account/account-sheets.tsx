@@ -149,7 +149,7 @@ export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDele
     {value && !value.canDelete && <p className={styles.warn} role="status">{deletionReason(ja, value.reason)}</p>}
     {value?.canDelete && <>
       <p className={styles.delWarn}>{warnMark}<span>{t("削除すると元に戻せません", "This can’t be undone")}</span></p>
-      {delRow(folderDot, styles.delDotData, t("保存したデータ", "Saved data"), t("すべて消えます", "All of it will be deleted"), { "data-delete-data": "" })}
+      {delRow(folderDot, styles.delDotData, t("保存したデータ", "Saved data"), t("ウォッチリスト、リサーチノートなど", "Watchlist, research notes, etc."), { "data-delete-data": "" })}
       {proLine && delRow(crownDot, styles.delDotPro, "PRO", t("自動更新は止まり、残り期間は返金なし", "Auto-renewal stops; no refund for the rest"), { "data-delete-pro": "" })}
       {resoluteLine && delRow(anchorDot, styles.delDotRes, "RESOLUTE", t("購入した分も使えなくなります", "Your purchase will no longer be available"), { "data-delete-resolute": "" })}
       <label className={styles.delCheck}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => { setConfirmed(event.target.checked); if (event.target.checked) setNeedTick(false); }} />

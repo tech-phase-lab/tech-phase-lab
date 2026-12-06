@@ -197,8 +197,8 @@ const ready = over => ({ canDelete: true, reason: "ready", proWillBeCancelled: f
 // Owner pack account-delete-sheet-1206: no red box; a red "cannot be undone" line, then rows (name + one-line note).
 // Saved data always; PRO with the same condition as before; RESOLUTE with the same condition as before.
 const rows = host => [...host.querySelectorAll(".delLine")].map(el => [el.querySelector("b").textContent, el.querySelector("small").textContent]);
-const DATA_JA = ["保存したデータ", "すべて消えます"], PRO_JA = ["PRO", "自動更新は止まり、残り期間は返金なし"], RES_JA = ["RESOLUTE", "購入した分も使えなくなります"];
-const DATA_EN = ["Saved data", "All of it will be deleted"], PRO_EN = ["PRO", "Auto-renewal stops; no refund for the rest"], RES_EN = ["RESOLUTE", "Your purchase will no longer be available"];
+const DATA_JA = ["保存したデータ", "ウォッチリスト、リサーチノートなど"], PRO_JA = ["PRO", "自動更新は止まり、残り期間は返金なし"], RES_JA = ["RESOLUTE", "購入した分も使えなくなります"];
+const DATA_EN = ["Saved data", "Watchlist, research notes, etc."], PRO_EN = ["PRO", "Auto-renewal stops; no refund for the rest"], RES_EN = ["RESOLUTE", "Your purchase will no longer be available"];
 const OLD_COPY = /削除すると元に戻せません。|保存したデータもすべて消えます|PROの自動更新も止まります|返金はありません|購入したRESOLUTEも|確認して削除します|This cannot be undone|All your saved data is deleted too|PRO auto-renewal will also stop|You'll also lose access|I understand\. Delete my account/;
 
 test("1206: the four PRO / RESOLUTE combinations show exactly the rows that apply (ja and en)", async () => {
