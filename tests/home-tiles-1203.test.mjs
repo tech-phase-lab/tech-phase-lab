@@ -30,7 +30,7 @@ test("PRO gets six identical tiles in the pack's order, icon and two-line name o
   assert.deepEqual(names, [["決算", "経済指標", "Calendar"], ["監視", "22銘柄", "22 Tracked"], ["テーマ", "ランキング", "Theme Ranking"], ["資本", "マップ", "Capital Map"], ["クジラの", "足あと", "Whale Tracks"], ["トレジャー", "ハント", "Treasure Hunt"]]);
   assert.doesNotMatch(pro.replace(/\{\/\*[^]*?\*\/\}/g, ""), /<small|className=\{styles\.(?!icon)|👑|PRO|badge/i);
   assert.match(css, /\.grid\.proGrid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);grid-auto-rows:1fr\}/);
-  assert.match(css, /background:linear-gradient\(180deg,#16130d,#0d0c0a\);border:1px solid #6e5a2e;border-radius:14px/);
+  assert.match(css, /linear-gradient\(125deg,#15191c,#0d151c 65%,#11181f\);border:1px solid #7a694b80;border-radius:14px/);
   assert.match(css, /\.grid\.proGrid \.icon\{font-size:22px/);
   assert.match(css, /font-size:12px;line-height:1\.35;font-weight:700;letter-spacing:0;color:#f3e2b8/);
 });

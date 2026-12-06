@@ -40,7 +40,7 @@ export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: (
       <Link href="/research/capital-map"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{name("資本", "マップ", "Capital Map")}</strong></span><small>{t("運用会社・ETFの投資先", "Funds and ETFs")}</small></Link>
       <Link href="/research/share-board"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📤</span><strong>{name("シェア", "ボード", "Share Board")}</strong></span><small>{t("SNSに貼れる株価ボード", "Price boards to share")}</small></Link>
     </nav>}
-    <nav id="rizels-desk" className={`${styles.reading} ${covered ? styles.readingLocked : ""}`} aria-label={t("リゼルのリサーチ", "RIZEL’s research")}>
+    <nav id="rizels-desk" className={`${styles.reading} ${covered ? styles.readingLocked : ""} ${proTiles && !covered ? styles.proDesk : ""}`} aria-label={t("リゼルのリサーチ", "RIZEL’s research")}>
       <div className={styles.deskHeading}><span>RIZEL’S DESK</span><span className={styles.deskEdition}>TECH PHASE PRO</span></div>
       <div inert={covered || undefined}>
       <Link href="/research/notes" className={styles.deskLead}><div><strong>{t("リゼルのひとりごと", "RIZEL’s Notes")}</strong><p>{t("数字の先にある、相場の着眼点。", "A perspective beyond the numbers.")}</p></div><span aria-hidden="true">→</span></Link>
