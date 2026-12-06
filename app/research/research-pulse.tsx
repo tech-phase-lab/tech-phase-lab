@@ -24,11 +24,16 @@ const TAP_PX = 10;
 const ROTATE_MS = 5000;
 /** A news answer this soon after the last company-headline request does not ask again. */
 const WIRE_REPEAT_MS = 3_000;
-/** The headline starts at 14.5px and shrinks by 0.5px to 12.5px; a headline that is still too long then wraps onto more lines at 12.5px.
- * It is never cut with an ellipsis (owner, Nov 18: the whole headline must be readable). */
+/** The headline starts at 14.5px and shrinks by 0.5px to 12.5px. It is never cut with an ellipsis (owner, Nov 18: the whole headline
+ * must be readable) and never wraps (owner, Dec 6: 「AnthropicとOpenAI、暗号技術の脅威を政府に共同で警告と発表」 showed on two lines at 390px):
+ * the band shows the story's first headline that fits on one line at 12.5px or larger, and skips a story none of whose headlines does. */
 const START_PX = 14.5;
 const MIN_PX = 12.5;
 const STEP_PX = 0.5;
+/** Stories the band measures, so that five remain after skipping those that fit on no line (Dec 6). */
+const BAND_POOL = 12;
+/** How many stories rotate in the band. */
+const BAND_SHOWN = 5;
 /** Largest size, from the start size down, at which the text fits its box; the minimum when none does. */
 export function fitFontSize(fits: (size: number) => boolean) {
   let size = START_PX;
@@ -36,22 +41,45 @@ export function fitFontSize(fits: (size: number) => boolean) {
   return size;
 }
 
-type BandLine = { id: string; band: string; ticker: string; at: string; kind: string };
-/** `sizer`: an invisible copy in the same place, one per headline in rotation, so the band is as tall as its longest headline needs and
- * does not change height (moving the page) when a two-line headline comes round. */
-function Line({ line, ja, leaving, sizer }: { line: BandLine; ja: boolean; leaving?: boolean; sizer?: boolean }) {
+/** Dec 6: the first headline that fits on one line at some size from 14.5px down to 12.5px, or null when none does (the story is then
+ * skipped by the band, never wrapped). `fits(text, size)` says whether `text` fits on one line at `size`. */
+export function oneLineHeadline(candidates: readonly string[], fits: (text: string, size: number) => boolean) {
+  for (const text of candidates) if (fits(text, fitFontSize(size => fits(text, size)))) return text;
+  return null;
+}
+
+/** The fit verdicts are kept per story and per list of headlines (a language switch gives other headlines). */
+const fitKey = (line: { id: string; bands?: readonly string[]; band: string }) => `${line.id}\u0001${(line.bands ?? [line.band]).join("\u0001")}`;
+/** A probe: one candidate headline laid out on one line at its natural width, out of the flow and invisible (Dec 6). */
+const PROBE = { position: "absolute", left: 0, top: 0, width: "max-content", whiteSpace: "nowrap", visibility: "hidden", flex: "none" } as const;
+
+type BandLine = { id: string; band: string; bands?: string[]; ticker: string; at: string; kind: string };
+/** `sizer`: an invisible copy in the same place, one per story the band may show, so the band keeps one height while it rotates. The sizer
+ * also measures the story's headlines (`bands`) and reports, through `onFit`, the first that fits on one line, or null (Dec 6). */
+function Line({ line, ja, leaving, sizer, onFit }: { line: BandLine; ja: boolean; leaving?: boolean; sizer?: boolean; onFit?: (key: string, band: string | null) => void }) {
   const element = useRef<HTMLSpanElement>(null);
-  // Before the first paint, so a headline never shows for a frame at the wrong size.
+  const probes = useRef<(HTMLSpanElement | null)[]>([]);
+  const candidates = sizer && onFit ? line.bands ?? [line.band] : [];
+  const key = fitKey(line);
+  // Before the first paint, so a headline never shows for a frame at the wrong size, and a story that fits on no line is never shown.
   useLayoutEffect(() => {
     const target = element.current;
     if (!target) return;
     let frame = 0;
-    // Measured on one line; the headline then lays out normally, so one that does not fit even at 12.5px wraps instead of being cut.
+    // Measured on one line and kept on one line: it never wraps (owner, Dec 6).
     const fit = () => {
       frame = 0;
       target.style.whiteSpace = "nowrap"; target.style.overflow = "hidden";
       target.style.fontSize = `${fitFontSize(size => { target.style.fontSize = `${size}px`; return target.scrollWidth <= target.clientWidth; })}px`;
-      target.style.whiteSpace = ""; target.style.overflow = "";
+      target.style.overflow = "";
+      if (!onFit || !candidates.length) return;
+      const room = target.clientWidth;
+      onFit(key, oneLineHeadline(candidates, (text, size) => {
+        const probe = probes.current[candidates.indexOf(text)];
+        if (!probe) return false;
+        probe.style.fontSize = `${size}px`;
+        return probe.scrollWidth <= room;
+      }));
     };
     const request = () => { if (!frame) frame = requestAnimationFrame(fit); };
     fit();
@@ -59,18 +87,22 @@ function Line({ line, ja, leaving, sizer }: { line: BandLine; ja: boolean; leavi
     observer.observe(target);
     void document.fonts.ready.then(request);
     return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, [line.band]);
+  }, [line.band, key, onFit]); // eslint-disable-line react-hooks/exhaustive-deps
   const symbols = [...line.ticker.split(/[\s·]+/), ...WATCH_TICKERS];
   // A headline that does not name its company gets the symbol in front (owner, Nov 12: "which company is this about?").
-  const lead = bandLead(line.ticker, line.band);
+  const headline = (text: string) => {
+    const lead = bandLead(line.ticker, text);
+    return <>
+      {lead ? <><b className={styles.sym}>{lead}</b>{" "}</> : null}
+      {bandParts(text, symbols).map((part, index) => part.symbol ? <b key={index} className={styles.sym}>{part.text}</b> : part.text)}
+    </>;
+  };
   // Japan time in Japanese and U.S. Eastern time in English, as before.
   const timestamp = pulseClock(line.at, line.kind, ja);
   return <div className={`${styles.item} ${sizer ? styles.sizer : leaving ? styles.out : styles.in}`} aria-hidden={leaving || sizer || undefined}>
     <span className={styles.live}>LIVE</span>
-    <span ref={element} className={styles.hd} lang={ja ? "ja" : "en"} title={line.band}>
-      {lead ? <><b className={styles.sym}>{lead}</b>{" "}</> : null}
-      {bandParts(line.band, symbols).map((part, index) => part.symbol ? <b key={index} className={styles.sym}>{part.text}</b> : part.text)}
-    </span>
+    <span ref={element} className={styles.hd} lang={ja ? "ja" : "en"} title={line.band}>{headline(line.band)}</span>
+    {candidates.map((text, index) => <span key={text} ref={node => { probes.current[index] = node; }} className={styles.hd} style={PROBE} lang={ja ? "ja" : "en"}>{headline(text)}</span>)}
     <time className={styles.tm} dateTime={line.at} title={timestamp}>{timestamp}</time>
   </div>;
 }
@@ -102,6 +134,9 @@ export default function ResearchPulse({ lang }: { lang: Language }) {
   const [flash, setFlash] = useState(0);
   const ja = lang === "ja";
   const [wire, setWire] = useState<Record<string, CompanyWireItem[]>>({});
+  // Dec 6: per story (fitKey), the headline that fits on one line on this screen, or null when none does (the story is skipped).
+  const [fits, setFits] = useState<Record<string, string | null>>({});
+  const [reportFit] = useState(() => (key: string, band: string | null) => setFits(value => value[key] === band ? value : { ...value, [key]: band }));
   // Owner, Oct 25: the strip must not open on the news-only headline and then jump to a newer company headline,
   // so it waits for the first company-wire answer (or a short grace period) before it shows anything.
   const [wireSettled, setWireSettled] = useState(false);
@@ -157,8 +192,13 @@ export default function ResearchPulse({ lang }: { lang: Language }) {
   useEffect(() => { setRemembered(readPulseCache(lang)); }, [lang]);
   const liveKey = live.map(item => item.id).join("|");
   useEffect(() => { if (live.length) writePulseCache(lang, bandItems(live, ja, 8, wide)); }, [lang, liveKey, wide]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Only stories with a short headline are shown; the rest stay in the news list and the band moves on to the next.
-  const items = bandItems(live.length ? live : remembered, ja, 5, wide);
+  // Only stories with a headline that fits on one line are shown; the rest stay in the news list and the band moves on to the next.
+  // A story not measured yet (the first render) shows its first headline; the measuring runs before the first paint.
+  const pool = bandItems(live.length ? live : remembered, ja, BAND_POOL, wide);
+  const items = pool.flatMap(entry => {
+    const band = fits[fitKey(entry)];
+    return band === null ? [] : [band === undefined ? entry : { ...entry, band }];
+  }).slice(0, BAND_SHOWN);
   const first = items[0]?.id ?? "";
   // Pressing the band holds the headline; letting go resumes. Reduced motion stops everything.
   const stopped = held || reduced;
@@ -195,7 +235,7 @@ export default function ResearchPulse({ lang }: { lang: Language }) {
     onPointerDown={event => { pressX.current = event?.clientX ?? 0; setHeld(true); }} onPointerUp={event => finish(event?.clientX ?? 0)}
     onPointerCancel={() => { pressX.current = null; release(); }} onPointerLeave={() => { pressX.current = null; release(); }}>
     <div className={styles.strip} aria-live="polite">
-      {items.map(entry => <Line key={`size-${entry.id}`} line={entry} ja={ja} sizer />)}
+      {pool.map(entry => <Line key={`size-${entry.id}`} line={{ ...entry, band: fits[fitKey(entry)] || entry.band }} ja={ja} sizer onFit={reportFit} />)}
       {leaving && <Line key={`out-${leaving.id}`} line={leaving} ja={ja} leaving />}
       <Line key={item.id} line={item} ja={ja} />
     </div>
