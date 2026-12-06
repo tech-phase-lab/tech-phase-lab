@@ -84,3 +84,48 @@ export function weekendQuote(quote: MarketQuote, symbol: string, bars: Bar[], no
 export function seriesTimezone(symbol: string, interval: string): { timezone?: "America/New_York" } {
   return (symbol.includes("/") || symbol === "HG1") && /min$|h$/.test(interval) ? { timezone: "America/New_York" } : {};
 }
+
+/** Daily and weekly bars of FX and metals by the New York session (owner, Dec 6: the 1日 panel closed at 3,791 while the header said $3,792).
+ * The provider's own day ends at 15:00 New York time (20:00 UTC: its XAU/USD bar of Dec 4 closed at 3784.24, the 14:00–15:00 close), so its
+ * Saturday-dated bar held Friday's last two hours and then the closed hours, and its weekly bar closed on a Sunday value (XAU/USD week of
+ * Nov 30: 3790.44 against Friday's 3792.39; USD/JPY 160.698 against 160.717). These markets count a day from 17:00 to 17:00: Thursday 17:00 to
+ * Friday 17:00 is Friday's bar, so Friday's bar closes at Friday's close, the price the header shows over the weekend.
+ * Built from the provider's 2-hour bars in New York time, which start on odd hours (15:00–17:00, 17:00–19:00), so no bar straddles 17:00. */
+const naive = (at: string) => Date.UTC(Number(at.slice(0, 4)), Number(at.slice(5, 7)) - 1, Number(at.slice(8, 10)), Number(at.slice(11, 13)), Number(at.slice(14, 16)));
+const naiveStamp = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
+/** The session date (New York) a bar starting at `at` belongs to: the next day from 17:00. */
+export const sessionDate = (at: string) => naiveStamp(naive(at) + 7 * 3600_000).slice(0, 10);
+/** One bar per New York session (dated by the day it ends), from 2-hour bars in New York time. A bar lying wholly inside the weekend closure is
+ * left out (Sunday's 17:00–19:00 bar of a metal, which opens at 18:00, is kept: it belongs to Monday). No Saturday or Sunday session remains. */
+export function sessionBars(symbol: string, twoHour: Bar[]): Bar[] {
+  const reopen = weekendReopen(symbol);
+  const kept = [...twoHour].filter(bar => bar.at.length >= 16).sort((a, b) => a.at.localeCompare(b.at))
+    .filter(bar => reopen === null || !(inWeekendClosure(bar.at, reopen) && inWeekendClosure(naiveStamp(naive(bar.at) + 119 * 60_000), reopen)));
+  const out: Bar[] = [];
+  let day = "", group: Bar[] = [];
+  const flush = () => {
+    if (!group.length || [0, 6].includes(weekdayOf(day))) { group = []; return; }
+    const volumes = group.map(bar => bar.volume).filter((v): v is number => v !== null);
+    out.push({ at: day, open: group[0].open, high: Math.max(...group.map(bar => bar.high)), low: Math.min(...group.map(bar => bar.low)), close: group[group.length - 1].close, volume: volumes.length ? volumes.reduce((a, b) => a + b, 0) : null });
+    group = [];
+  };
+  for (const bar of kept) { const d = sessionDate(bar.at); if (d !== day) { flush(); day = d; } group.push(bar); }
+  flush();
+  return out;
+}
+/** Weekly bars (dated Monday, as the provider dates them) from the sessions: a week the sessions cover whole is rebuilt from them (it closes at
+ * Friday's close); an older week the 2-hour history does not reach keeps the provider's bar. */
+export function sessionWeeks(sessions: Bar[], providerWeeks: Bar[]): Bar[] {
+  if (!sessions.length) return providerWeeks;
+  const monday = (date: string) => shiftDay(date, -((weekdayOf(date) + 6) % 7));
+  const first = sessions[0].at, firstWhole = weekdayOf(first) === 1 ? first : shiftDay(monday(first), 7);
+  const weeks = new Map<string, Bar[]>();
+  for (const bar of sessions) { const key = monday(bar.at); if (key >= firstWhole) weeks.set(key, [...(weeks.get(key) ?? []), bar]); }
+  const built = [...weeks].map(([at, group]) => {
+    const volumes = group.map(bar => bar.volume).filter((v): v is number => v !== null);
+    return { at, open: group[0].open, high: Math.max(...group.map(bar => bar.high)), low: Math.min(...group.map(bar => bar.low)), close: group[group.length - 1].close, volume: volumes.length ? volumes.reduce((a, b) => a + b, 0) : null };
+  });
+  return [...providerWeeks.filter(bar => bar.at < firstWhole), ...built].sort((a, b) => a.at.localeCompare(b.at));
+}
+/** How many pages of 5,000 2-hour bars cover `count` daily or weekly bars (a week holds 84 two-hour bars, closed hours included), at most 6. */
+export const twoHourPages = (interval: "1day" | "1week", count: number) => Math.min(6, Math.max(1, Math.ceil((interval === "1week" ? count * 84 : Math.ceil(count * 7 / 5) * 12 + 48) / 5000)));

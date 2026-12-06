@@ -8,7 +8,7 @@ import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
-import { seriesTimezone, weekendClosedNow, weekendQuote, withoutWeekendBars } from "./market-weekend.ts";
+import { seriesTimezone, sessionBars, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
@@ -153,15 +153,38 @@ async function barsEntry(ticker: string, interval: string, size: number, { slotM
   // Currency pairs, metals and crypto are asked in New York time and drawn without the closed weekend hours (market-weekend.ts, owner Dec 6).
   // Their copies have a key of their own, so a copy stamped in the provider's own zone is never read again.
   const zone = seriesTimezone(ticker, interval);
-  const got = await sharedReader.read<Bar[]>(spec, `${ticker}|${interval}|${size}${zone.timezone ? "|ny" : ""}`, fetch ? async () => {
+  // FX and metals: daily and weekly bars by the New York session (market-weekend.ts sessionBars, owner Dec 6), under keys of their own.
+  const bySession = (interval === "1day" || interval === "1week") && weekendReopen(ticker) !== null;
+  const got = await sharedReader.read<Bar[]>(spec, `${ticker}|${interval}|${size}${zone.timezone ? "|ny" : ""}${bySession ? "|session" : ""}`, fetch ? async () => {
     if (typeof fetch === "function" && !fetch()) throw new Error("no-read-allowance");
     const base = { interval, outputsize: String(size), order: "desc", ...zone };
     const target = MARKET_SYMBOLS[ticker] ? await marketTarget(ticker) : null;
+    if (bySession) {
+      const asked = target ? { symbol: target.symbol, ...target.extra } : { symbol: providerSymbol(ticker) };
+      const sessions = sessionBars(ticker, await twoHourBars(asked, twoHourPages(interval as "1day" | "1week", size), tier));
+      if (interval === "1day") return sessions;
+      return sessionWeeks(sessions, parseBars(await call("time_series", { ...asked, ...base }, tier)));
+    }
     return withoutWeekendBars(ticker, parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
       : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier)), interval);
   } : null);
   if (!got) throw new Error("bars-unavailable");
   return got;
+}
+/** The provider's 2-hour bars in New York time, newest pages first, `pages` reads of 5,000 at most (fewer when the history ends). */
+async function twoHourBars(asked: Record<string, string>, pages: number, tier: Tier): Promise<Bar[]> {
+  const all = new Map<string, Bar>();
+  let end: string | null = null;
+  for (let page = 0; page < pages; page++) {
+    let got: Bar[];
+    try { got = parseBars(await call("time_series", { ...asked, interval: "2h", outputsize: "5000", order: "desc", timezone: "America/New_York", ...(end ? { end_date: end } : {}) }, tier)); }
+    catch (error) { if (page === 0) throw error; break; }
+    for (const bar of got) all.set(bar.at, bar);
+    if (got.length < 5000 || !got.length || got[0].at === end) break;
+    end = got[0].at;
+  }
+  if (!all.size) throw new Error("no-2h-bars");
+  return [...all.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 /** Every bar fetched for a range (the drawn ones and the ones before them). Pre-market and after-hours bars are included for 1D / 1W. */
 const readAll = (ticker: string, range: ChartRange, options?: { slotMs?: number; fetch?: boolean | (() => boolean) }) => { const spec = chartSpec(range); return bars(ticker, spec.interval, spec.size, options); };

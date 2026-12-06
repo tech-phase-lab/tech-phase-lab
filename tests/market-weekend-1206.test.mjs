@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
-import { inWeekendClosure, seriesTimezone, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "../lib/research/market-weekend.ts";
+import { inWeekendClosure, seriesTimezone, sessionBars, sessionDate, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "../lib/research/market-weekend.ts";
 import { axisFormatter, drawnSeries, shapePeriod } from "../lib/research/market-board-periods.ts";
 
 const require = createRequire(import.meta.url);
@@ -27,7 +27,7 @@ test("currency pairs, metals and crypto are asked in New York time on intraday i
   // The bar loader asks with it, keeps those copies under a key of their own (a copy in the provider's Sydney / UTC stamps is never read again)
   // and drops the closed weekend hours before the copy is shared.
   assert.match(source, /const zone = seriesTimezone\(ticker, interval\);/);
-  assert.match(source, /`\$\{ticker\}\|\$\{interval\}\|\$\{size\}\$\{zone\.timezone \? "\|ny" : ""\}`/);
+  assert.match(source, /`\$\{ticker\}\|\$\{interval\}\|\$\{size\}\$\{zone\.timezone \? "\|ny" : ""\}\$\{bySession \? "\|session" : ""\}`/);
   assert.match(source, /const base = \{ interval, outputsize: String\(size\), order: "desc", \.\.\.zone \};/);
   assert.match(source, /return withoutWeekendBars\(ticker, parseBars\(/);
 });
@@ -225,4 +225,60 @@ test("the daily chart loses the Sunday-dated bar of FX and metals (closed hours 
   assert.equal(withoutWeekendBars("BTC/USD", daily, "1day").length, 4);
   assert.equal(withoutWeekendBars("SPY", daily, "1day").length, 4);
   assert.match(read("lib/research/market-data.ts"), /tier\)\), interval\);/);
+});
+
+// Owner via coordinator, Dec 6: the 1日 panel closed at 3,791 while the header said $3,792 (the provider's Saturday-dated daily bar). Daily and
+// weekly bars of FX and metals follow the New York session: Thursday 17:00 to Friday 17:00 is Friday's bar.
+/** 2-hour bars (New York time, starting on odd hours) from Monday Nov 30 01:00 to Sunday Dec 6 03:00; each session's last bar closes at `close(day)`. */
+function twoHours(close, weekend) {
+  const out = [];
+  for (let t = Date.UTC(2026, 10, 30, 1); t <= Date.UTC(2026, 11, 6, 3); t += 2 * 3600_000) {
+    const at = new Date(t).toISOString().replace("T", " ").slice(0, 19), day = sessionDate(at), hourOf = Number(at.slice(11, 13));
+    const closing = hourOf === 15, value = at >= "2026-12-04 17:00:00" ? weekend : closing ? close(day) : close(day) - 1;
+    out.push(hour(at, value, value + (hourOf === 9 ? 5 : 0.01), value - (hourOf === 11 ? 5 : 0.01), value));
+  }
+  return out;
+}
+test("daily bars of FX and metals are New York sessions: Friday's bar runs Thursday 17:00 to Friday 17:00 and closes at Friday's close", () => {
+  assert.equal(sessionDate("2026-12-03 17:00:00"), "2026-12-04");
+  assert.equal(sessionDate("2026-12-04 15:00:00"), "2026-12-04");
+  assert.equal(sessionDate("2026-12-06 17:00:00"), "2026-12-07");
+  const closes = { "2026-11-30": 3630.8, "2026-12-01": 3606.78, "2026-12-02": 3660.29, "2026-12-03": 3733.6651, "2026-12-04": 3792.38851 };
+  const days = sessionBars("XAU/USD", twoHours(day => closes[day] ?? 3600, 3790.47));
+  // No Saturday or Sunday bar; Friday's closes at Friday's close (Twelve Data, Dec 4 15:00–17:00 bar: 3792.38851), not the weekend's 3790.47.
+  assert.deepEqual(days.map(b => b.at), ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+  const friday = days.at(-1);
+  assert.equal(friday.close, 3792.38851);
+  assert.equal(friday.open, 3792.38851 - 1, "opens with Thursday 17:00's bar (the fixture's bars of a session sit one below its close)");
+  // The header's weekend quote (built from the same session) and the panel's last daily bar agree.
+  const now = Date.parse("2026-12-06T05:47:00Z");
+  const header = weekendQuote(provider(3790.53), "XAU/USD", twoHours(day => closes[day] ?? 3600, 3790.47), now);
+  assert.equal(header.price, friday.close);
+  assert.deepEqual([header.open, header.high, header.low], [friday.open, friday.high, friday.low]);
+  // A metal's Sunday 17:00–19:00 bar (it opens at 18:00) starts Monday's session; FX's Sunday 15:00 bar is closed and dropped.
+  const sunday = [hour("2026-12-06 15:00:00", 1, 1, 1, 1), hour("2026-12-06 17:00:00", 2, 3, 1.5, 2.5), hour("2026-12-06 19:00:00", 2.5, 2.6, 2.4, 2.45)];
+  assert.deepEqual(sessionBars("XAU/USD", sunday).map(b => [b.at, b.open, b.close]), [["2026-12-07", 2, 2.45]]);
+  assert.deepEqual(sessionBars("USD/JPY", sunday).map(b => [b.at, b.open]), [["2026-12-07", 2]]);
+});
+
+test("weekly bars close at Friday's close where the sessions reach; older weeks keep the provider's bar; no monthly series exists", () => {
+  // Twelve Data's weekly bar of Nov 30 closed at 3790.43657 (a Sunday value); Friday's close was 3792.38851.
+  const sessions = [["2026-11-23", 3532.8, 3560], ["2026-11-27", 3560, 3654.4141], ["2026-11-30", 3654.66, 3630.8], ["2026-12-04", 3733.5, 3792.38851]].map(([at, open, close]) => bar(at, open, Math.max(open, close) + 1, Math.min(open, close) - 1, close));
+  const provider = [bar("2026-11-16", 3880, 3901, 3503, 3532.82841), bar("2026-11-23", 3532, 3689, 3426, 3654.55725), bar("2026-11-30", 3654, 3793.3, 3571, 3790.43657)];
+  const weeks = sessionWeeks(sessions, provider);
+  assert.deepEqual(weeks.map(b => [b.at, b.close]), [["2026-11-16", 3532.82841], ["2026-11-23", 3654.4141], ["2026-11-30", 3792.38851]]);
+  assert.equal(weeks[2].open, 3654.66);
+  // A week the sessions only partly reach keeps the provider's bar.
+  assert.strictEqual(sessionWeeks(sessions.slice(1), provider)[1], provider[1]);
+  assert.strictEqual(sessionWeeks([], provider), provider);
+  // Pages of 5,000 2-hour bars: the 1年 chart's 326 sessions take 2, the 5年 chart's 334 weeks at most 6.
+  assert.equal(twoHourPages("1day", 326), 2);
+  assert.equal(twoHourPages("1week", 334), 6);
+  assert.equal(twoHourPages("1week", 178), 3);
+  const source = read("lib/research/market-data.ts");
+  assert.match(source, /const bySession = \(interval === "1day" \|\| interval === "1week"\) && weekendReopen\(ticker\) !== null;/);
+  assert.match(source, /\$\{bySession \? "\|session" : ""\}/);
+  assert.match(source, /interval: "2h", outputsize: "5000", order: "desc", timezone: "America\/New_York"/);
+  // The board has no monthly series (1ヶ月 / 6ヶ月 / 1年 are daily bars, 1週間 / 5年 weekly).
+  assert.doesNotMatch(read("lib/research/market-board-periods.ts"), /1month/);
 });
