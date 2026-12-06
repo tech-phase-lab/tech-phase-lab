@@ -78,6 +78,7 @@ import value_check
 import compare_values
 import twelve_allocator
 import twelve_copies
+import logo_requests
 import official_research
 import deep_analysis
 import llm_cost
@@ -4942,6 +4943,28 @@ class Handler(BaseHTTPRequestHandler):
             # "meter-unknown": nothing granted, and the caller learns the minute could not be judged (the site shows its last copies;
             # RESOLUTE's alerts keep their own pace).
             self.send_json(200, {"ok": True, "granted": decision == "granted", **({"reason": "meter-unknown"} if decision == "meter-unknown" else {})})
+            return
+        if path in ("/logos/wanted", "/logos/wanted/list"):
+            # Stocks opened from the stock search without a logo tile (logo_requests.py): the site adds one, the daily logo batch
+            # (scripts/logos/daily_logos.mts) reads the list. The site's server token only.
+            if not os.environ.get("RESEARCH_API_TOKEN") or not self.authorized():
+                self.send_json(401, {"ok": False})
+                return
+            try:
+                payload = self.read_json(4096)
+                db = logo_requests.connect(logo_requests.path_for(self.app.db_path))
+                try:
+                    if path.endswith("/list"):
+                        self.send_json(200, {"ok": True, "tickers": logo_requests.listed(db)})
+                    else:
+                        self.send_json(200, {"ok": True, "recorded": logo_requests.want(db, payload)})
+                finally:
+                    db.close()
+            except ValueError as exc:
+                self.send_json(400, {"ok": False, "error": str(exc)[:40]})
+            except Exception as exc:
+                print(json.dumps({"event": "logo-requests-failed", "error": type(exc).__name__}), flush=True)
+                self.send_json(503, {"ok": False})
             return
         if path in ("/twelve/copies/get", "/twelve/copies/put"):
             # Durable copies of the site's costly Twelve Data answers (twelve_copies.py): the runtime cache loses them within hours.

@@ -21,7 +21,7 @@ test("the cards follow the design: eye button only on the gauge card, five stars
   const card = await read("app/research/price/quote-card.tsx");
   assert.match(card, /variant === "gauge" && <Eye/);
   assert.match(card, /＊＊＊＊＊/);
-  assert.match(card, /本日の値幅/); assert.match(card, /52週の値幅/); assert.match(card, /52週の位置/);
+  assert.match(card, /1日の値幅/); assert.match(card, /52週の値幅/); assert.match(card, /52週の位置/);
   for (const label of ["EPS", "時価総額", "配当利回り", "次回決算"]) assert.match(card, new RegExp(label));
   assert.match(card, /提供：Twelve Data/);
   assert.doesNotMatch(card, /NEW/);

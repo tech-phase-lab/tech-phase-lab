@@ -1,5 +1,10 @@
 import { SPLIT_OVERRIDES, splitFactor, type StockSplit } from "./stock-splits.ts";
 
+/** An ETF holding listed outside the U.S. (scripts/capital-map/import-acwi.py writes "acwi:<exchange>:<ticker>:<name>"). Its local ticker is not
+ * the U.S. symbol the site's logos are keyed by (London "TSCO" is Tesco, not Tractor Supply; Xetra "DTE" is Deutsche Telekom), so it keeps its
+ * letters instead of another company's logo (Dec 6). */
+export const listedOutsideUs = (securityId: string) => securityId.startsWith("acwi:") && !/^acwi:(NYSE|NASDAQ|Cboe BZX):/.test(securityId);
+
 export type CapitalHolding = {
   securityId: string;
   ticker: string;

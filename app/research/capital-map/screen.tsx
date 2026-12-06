@@ -6,7 +6,7 @@ import { capitalPortfolioName, capitalProfiles } from "@/lib/research/capital-ma
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HoldingDetail from "./holding-detail";
-import { capitalRows, etfOverlap, type CapitalPortfolio } from "@/lib/research/capital-map";
+import { capitalRows, etfOverlap, listedOutsideUs, type CapitalPortfolio } from "@/lib/research/capital-map";
 import type { CapitalHoldings } from "@/lib/research/capital-map-data";
 import { compactUsd } from "@/lib/research/compact-usd";
 import PageHeading from "../page-heading";
@@ -221,7 +221,7 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
               listPosition.current = { y: window.scrollY, element: event.currentTarget, container, top: container?.scrollTop ?? 0 };
               window.history.pushState(null, "", `?${detailParams}`);
             }}>
-              <div className={styles.positionStock}><span className={styles.positionColor} style={{ background: colorIndex >= 0 ? sliceColor(colorIndex) : "#536072" }} /><StockLogo ticker={row.ticker} /><div className={styles.stock}><strong title={row.name}>{row.name}</strong><small>{row.ticker || `CUSIP ${row.securityId}`}{row.instrument !== "stock" && <b className={styles.option}>{row.instrument.toUpperCase()}</b>}</small></div></div>
+              <div className={styles.positionStock}><span className={styles.positionColor} style={{ background: colorIndex >= 0 ? sliceColor(colorIndex) : "#536072" }} /><StockLogo ticker={row.ticker} noLogo={listedOutsideUs(row.securityId)} /><div className={styles.stock}><strong title={row.name}>{row.name}</strong><small>{row.ticker || `CUSIP ${row.securityId}`}{row.instrument !== "stock" && <b className={styles.option}>{row.instrument.toUpperCase()}</b>}</small></div></div>
               <span className={styles.positionWeight}><strong>{percent(row.weight)}</strong><i style={{ width: `${Math.min(100, row.weight)}%`, background: colorIndex >= 0 ? sliceColor(colorIndex) : "#536072" }} /></span>
               <span className={styles.positionValue} title={hasValues ? `$${row.value.toLocaleString("en-US")}` : t("評価額は未収録", "Value not included")}>{hasValues ? money(row.value) : "—"}</span>
               <span className={styles.positionChange} data-change={row.change} title={row.change === "unknown" ? t("比較できる前回データがありません", "No comparable prior data") : `${row.shares.toLocaleString("en-US")} ${row.instrument === "bond" ? t("USD（元本）", "USD principal") : t("株", "shares")}`}><strong>{row.shareChangePercent === null ? labels[row.change] ?? "—" : signed(row.shareChangePercent)}</strong>{row.shareChangePercent !== null && labels[row.change] && <small>{labels[row.change]}</small>}</span>

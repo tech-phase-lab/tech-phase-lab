@@ -45,7 +45,7 @@ const SNAPSHOT_SPEC: ReadSpec = { name: "md-focus-snap-v1", slotMs: 60_000, stal
 /** The stock page's five-year daily series (lib/research/market-data.ts loadDailyCloses): a copy read after the session settled is used. */
 const DAILY_COPY_SPEC: ReadSpec = { name: "md-bars-v1", slotMs: 30 * 60_000, staleMs: STALE_LIMIT_MS };
 
-export const focusName = (ticker: string) => THEME_NAMES[ticker] ?? shortCompanyName(companyDisplayName(ticker).en);
+export const focusName = (ticker: string) => THEME_NAMES[ticker] ?? shortCompanyName(companyDisplayName(ticker).en, ticker);
 
 export async function currentFocusSnapshot(): Promise<FocusSnapshot | null> {
   return (await sharedReader.read<FocusSnapshot>(SNAPSHOT_SPEC, "all", null).catch(() => null))?.value ?? null;
