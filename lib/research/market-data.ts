@@ -8,6 +8,7 @@ import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.
 import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
+import { seriesTimezone, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
@@ -132,12 +133,15 @@ async function bars(ticker: string, interval: string, size: number, options: { s
 /** The same read, with the copy's time and whether it is this slot's (fresh) or a last good copy. */
 async function barsEntry(ticker: string, interval: string, size: number, { slotMs, fetch = true, tier = "user" }: { slotMs?: number; fetch?: boolean | (() => boolean); tier?: Tier } = {}): Promise<Result<Bar[]>> {
   const spec: ReadSpec = { name: "md-bars-v1", slotMs: slotMs ?? barSlotMs(ticker, interval, Date.now()), staleMs: STALE_LIMIT_MS };
-  const got = await sharedReader.read<Bar[]>(spec, `${ticker}|${interval}|${size}`, fetch ? async () => {
+  // Currency pairs, metals and crypto are asked in New York time and drawn without the closed weekend hours (market-weekend.ts, owner Dec 6).
+  // Their copies have a key of their own, so a copy stamped in the provider's own zone is never read again.
+  const zone = seriesTimezone(ticker, interval);
+  const got = await sharedReader.read<Bar[]>(spec, `${ticker}|${interval}|${size}${zone.timezone ? "|ny" : ""}`, fetch ? async () => {
     if (typeof fetch === "function" && !fetch()) throw new Error("no-read-allowance");
-    const base = { interval, outputsize: String(size), order: "desc" };
+    const base = { interval, outputsize: String(size), order: "desc", ...zone };
     const target = MARKET_SYMBOLS[ticker] ? await marketTarget(ticker) : null;
-    return parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
-      : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier));
+    return withoutWeekendBars(ticker, parseBars(target ? await call("time_series", { symbol: target.symbol, ...base, ...intradayParams(ticker, interval), ...target.extra }, tier)
+      : await call("time_series", { symbol: providerSymbol(ticker), ...base, ...intradayParams(ticker, interval) }, tier)));
   } : null);
   if (!got) throw new Error("bars-unavailable");
   return got;
