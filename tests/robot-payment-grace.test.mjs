@@ -10,7 +10,7 @@ import {cardStore} from '../services/tech-phase-billing/card-store.mjs';
 import {cardService} from '../services/tech-phase-billing/card.mjs';
 import {billingStore} from '../services/tech-phase-billing/store.mjs';
 import {accountContract} from '../services/tech-phase-billing/account-view.mjs';
-import {cardPaymentMail, cardPaymentMailWorker, signupMailProvider} from '../services/tech-phase-billing/signup-mail.mjs';
+import {cardPaymentMail, cardPaymentMailWorker, signupMailProvider, testMember} from '../services/tech-phase-billing/signup-mail.mjs';
 import {PAYMENT_NOTICE, paymentNoticeHref, paymentNoticeShown} from '../lib/membership/payment-notice.ts';
 import {OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, isOwnerAccount, resolveAdmin} from '../lib/membership/entitlements.ts';
 
@@ -39,7 +39,7 @@ async function subscribed(user) {
   const auto = (gid, rst, extra = {}) => card.kickback('auto', kick({gid, rst, cod: started.form.fields.cod, acid: '9000', ec: '', ...extra}));
   const sent = [];
   const provider = {from: 'support@techphase.app', send: async (id, to, mail, tag) => { sent.push({id, to, mail, tag}); return randomUUID(); }, inspect: async () => 'delivered'};
-  const mails = () => cardPaymentMailWorker({pool, provider, getUser: async id => clerkUser(id), origin: 'https://techphase.app', enabled: true, now: () => Date.now() + 1000})();
+  const mails = skip => cardPaymentMailWorker({pool, provider, getUser: async id => clerkUser(id), origin: 'https://techphase.app', enabled: true, now: () => Date.now() + 1000, ...(skip ? {skip} : {})})();
   const queued = async () => (await query(`SELECT kind,state FROM ${S}.card_payment_mails ORDER BY created_at`)).rows.map(r => ({...r}));
   return {db, store, cards, card, started, auto, failAt, paidUntil, sent, mails, queued, query, set: ms => { clock = ms; },
     plan: ms => store.entitlement(user, ms), contract: () => accountContract({store, paypal: {}, plans: {}, card: {service: card}}, user)};
@@ -94,6 +94,17 @@ test('failure → PRO kept with the notice and one email → card changed and pa
   assert.ok(Date.parse(after.proExpiresAt) - (t0 + 7 * DAY) > 20 * DAY);
   assert.equal((await s.contract()).card.notice, null);
   await s.mails(); assert.equal(s.sent.length, 1); // nothing else is sent
+});
+
+test('HQ test members (ROBOT_PAYMENT_TESTER_IDS) get no card payment email; the owner gets it even on that list (Dec 6)', async t => {
+  for (const [user, emailed] of [['user_HqTester', false], [PRODUCTION_OWNER_ACCOUNT_ID, true]]) {
+    const s = await subscribed(user); t.after(() => s.db.close());
+    s.set(s.failAt); await s.auto('401', '3', {ec: 'G12'});
+    const report = await s.mails(testMember(['user_HqTester', PRODUCTION_OWNER_ACCOUNT_ID]));
+    assert.equal(s.sent.length, emailed ? 1 : 0, user);
+    assert.equal(report.closed, emailed ? 0 : 1); assert.equal(report.blocked, 0); assert.equal(report.needsReview, 0);
+    assert.deepEqual(await s.queued(), [{kind: 'failed', state: emailed ? 'accepted' : 'closed'}]);
+  }
 });
 
 test('a failure email not yet sent when the card is changed and paid is closed, never sent late', async t => {
