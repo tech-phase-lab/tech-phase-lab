@@ -104,7 +104,7 @@ export function todayTaskInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefi
 
 /** 今日やること (owner, Nov 25; pack resolute-home-1206 §3–4): the gold-bordered card at the top of TODAY.
  * No saved rules: one line, 「自分のルールを決めましょう」 and a small gold 「今すぐ作る」. With rules: the day's headline, one line, and up to
- * three tasks to tick, then 「一冊を開く」 and, on a day after a fall only, 「今夜のひと息」 (showsTonight). member: from useTodayMember in the home, which holds its first paint until it is
+ * three tasks to tick, then 「一冊を開く」 and, on every day except いつも通りでいい, 「今夜のひと息」 (showsTonight). member: from useTodayMember in the home, which holds its first paint until it is
  * known (no card popping in later). */
 export default function TodayCard({locale,feed,snapshot,member,pc=false}:{locale:'ja'|'en';feed:RiskFeed;snapshot?:ThermometerSnapshot;member:TodayMember|null|undefined;pc?:boolean}){
  const en=locale==='en';

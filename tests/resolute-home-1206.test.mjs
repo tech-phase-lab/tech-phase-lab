@@ -230,10 +230,10 @@ test('chart head: the move is set in the card’s own font with tabular numerals
  assert.match(css,/\.chartMove \.moveFigure \{ font-family:var\(--font\); font-size:18px; font-variant-numeric:tabular-nums; \}/);
 });
 
-test('今夜のひと息: the button is shown only on a day after a fall (exit line, buy-more line, むやみに動かない)',()=>{
- assert.deepEqual([...TONIGHT_KINDS],['exit','buy','still']);
+test('今夜のひと息: the button is shown on every day except いつも通りでいい (falls and surges)',()=>{
+ assert.deepEqual([...TONIGHT_KINDS],['exit','buy','overbuy','chase','still']);
  const shown=Object.fromEntries(Object.keys(TODAY_HEADLINES).map(k=>[k,showsTonight(k)]));
- assert.deepEqual(shown,{exit:true,buy:true,overbuy:false,chase:false,still:true,usual:false});
+ assert.deepEqual(shown,{exit:true,buy:true,overbuy:true,chase:true,still:true,usual:false});
  const card=read('app/resolute/home/today-card.tsx');
  assert.ok(card.includes("{showsTonight(view.kind)?<Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href=\"/resolute/tonight\">{en?'A moment to breathe':'今夜のひと息'}</Link>:null}"));
  assert.ok(card.includes("href=\"/resolute/notebook\">{en?'Open your rulebook →':'一冊を開く →'}</Link>"),'一冊を開く stays on every day');
