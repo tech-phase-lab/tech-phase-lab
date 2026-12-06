@@ -2,7 +2,7 @@
  * charged amounts are set on the server and in PayPal (app/research/pro-offer-card.tsx carries the same figures). */
 export type JoinCurrency = "JPY" | "USD";
 
-export const JOIN_HREF = "/research/account?upgrade=1";
+export const JOIN_HREF = "/research/pro";
 export const ACCOUNT_HREF = "/research/account";
 
 const MONTH: Record<JoinCurrency, string> = { JPY: "¥2,980", USD: "$20" };

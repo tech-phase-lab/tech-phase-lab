@@ -98,8 +98,8 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
 
 test("3: PRO — the final button (account card, resume sheet) carries the same wording, with no renewal line above the tick on either (owner, Dec 2); the plan page sells nothing", () => {
   assert.doesNotMatch(read("../app/research/account/billing/screen.tsx"), /<AgreeButton|<ConsentCheck|<select|<fieldset/);
-  for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) assert.doesNotMatch(read(file), /CheckoutLines|PRO_CHECKOUT_LINE|月額・年額とも解約するまで自動更新/, file);
-  for (const file of ["../app/research/pro-offer-card.tsx", "../app/research/account/account-sheets.tsx"]) {
+  for (const file of ["../app/research/pro-offer-card.tsx"]) assert.doesNotMatch(read(file), /CheckoutLines|PRO_CHECKOUT_LINE|月額・年額とも解約するまで自動更新/, file);
+  for (const file of ["../app/research/pro-offer-card.tsx"]) {
     const src = read(file);
     assert.match(src, /<AgreeButton en=\{!ja\}/, file);
   }

@@ -101,7 +101,7 @@ test("the video does not start by itself: tap to play, inline on a phone, poster
 test("「PROではじめる」 is for people who are not PRO, goes to the plan page, and the next-feature link follows it", () => {
   const screen = read("../app/research/pro-experience/screen.tsx");
   assert.match(screen, /const showStart = showStartButton\(\{ settled, plan: plan \?\? null, ownerAccount: owner, ownerRole \}\);/);
-  assert.match(screen, /\{showStart && <div className=\{styles\.start\}>\s*<Link className=\{styles\.go\} href="\/research\/account\?upgrade=1"/);
+  assert.match(screen, /\{showStart && <div className=\{styles\.start\}>\s*<Link className=\{styles\.go\} href="\/research\/pro"/);
   assert.ok(screen.indexOf("PROではじめる") < screen.indexOf("次の機能"));
   // Owner, Nov 23: the last row is 「‹ PRO機能体験に戻る」 on the left and the next feature on the right, on one line.
   assert.match(screen, /<div className=\{styles\.nextRow\}><BackToList ja=\{ja\} \/>\s*\{next && <Link className=\{styles\.next\}/);

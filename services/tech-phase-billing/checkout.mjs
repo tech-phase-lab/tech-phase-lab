@@ -19,7 +19,12 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now })
         // PayPal retains create keys for 72h. Never blindly retry after that window.
         const age = now() - new Date(row.created_at).getTime();
         if (!Number.isFinite(age) || age < 0 || age >= 71 * 3600000) throw Error('RECONCILIATION_REQUIRED');
-        const remote = await paypal.create({ id: row.id, currency: row.currency, period: periodOfMinor(row.currency, row.minor) });
+        // Coming back while a paid period still runs (owner, Dec 6): PayPal starts billing when that period ends, so the member
+        // keeps PRO without a gap and never pays twice for the same days.
+        let current = { plan: 'free' };
+        try { current = await store.entitlement(userId, now()); } catch { /* no paid period known: start now, as before */ }
+        const startTime = current.plan === 'pro' && Date.parse(current.proExpiresAt) > now() + 3600000 ? current.proExpiresAt : null;
+        const remote = await paypal.create({ id: row.id, currency: row.currency, period: periodOfMinor(row.currency, row.minor), ...(startTime ? { startTime } : {}) });
         row = await store.attach(userId, row.id, remote.id);
         return { id: row.id, approvalUrl: remote.approvalUrl };
       }

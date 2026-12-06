@@ -67,32 +67,19 @@ test("見本1-1: the active PRO card shows the contract's own price, the next bi
   }
 });
 
-test("見本1-4: after cancelling, the card reads 「12/31まで」, 「自動更新は止まっています」 and a gold 「PROを続ける」 that opens the resume sheet", () => {
+test("見本1-4: after cancelling, the card reads 「12/31まで」, 「自動更新は止まっています」 and a gold 「PROを続ける」 that opens the PRO page (owner, Dec 6)", () => {
   for (const ja of [true, false]) {
     const card = renderAccount({ ja, value: contract({ status: "renewal-stopped", autoRenew: false, nextBillingAt: null }) });
     assert.ok(card.includes(ja ? ">12/31まで<" : ">Until Dec 31<"), "the tag is the member's own end day");
     assert.ok(card.includes(ja ? "自動更新は止まっています" : "Auto-renew is off"));
-    assert.ok(card.includes(`class="btn gbt"`) && card.includes(ja ? ">PROを続ける<" : ">Keep PRO<"));
+    assert.match(card, new RegExp(`<a class="btn gbt"[^>]*href="/research/pro"[^>]*data-keep-pro=""[^>]*>${ja ? "PROを続ける" : "Keep PRO"}</a>`));
     assert.doesNotMatch(card, /cancelLink|\/research\/account\/cancel|次の請求日|Next billing|¥2,980/);
   }
   const view = read("../app/research/account/account-view.tsx");
-  assert.match(view, /onClick=\{\(\) => setSheet\("resume"\)\}>\{t\("PROを続ける", "Keep PRO"\)\}/);
-  assert.match(view, /\{sheet === "resume" && stopped && c && <UpgradeSheet ja=\{ja\} mode=\{mode\} refresh=\{refresh\} onClose=\{closePlain\} currency=\{c\.currency \?\? "JPY"\} period=\{c\.period \?\? "month"\} \/>/);
-  assert.equal((view.match(/<UpgradeSheet /g) ?? []).length, 1);
-});
-
-test("the sign-up / resume sheet (owner, Dec 2): above the consent line only the plan and payment box; no renewal or charge line, JA or EN", () => {
-  const sheet = props => renderToStaticMarkup(createElement(sheets.UpgradeSheet, { mode: "live", refresh: async () => {}, onClose: () => {}, ...props }));
-  for (const ja of [true, false]) for (const period of ["month", "year"]) for (const currency of ["JPY", "USD"]) {
-    const html = sheet({ ja, period, currency });
-    for (const gone of ["月額・年額とも解約するまで自動更新。いつでも解約できます。", "Monthly and yearly plans renew automatically until you cancel.", "請求します。残り期間は足されません。",
-      "Remaining time isn&#x27;t added.", "再開すると", "If you resume", "data-checkout-lines", "data-resume-line"]) assert.ok(!html.includes(gone), `${ja} ${period} ${currency}: ${gone}`);
-    // The box, then the consent line, then the button: nothing between the box and the tick.
-    assert.match(html, /<\/b><\/div><\/div><label[^>]*data-consent=""/);
-    assert.ok(html.includes(period === "year" ? (ja ? "毎年自動で更新" : "Renews yearly") : (ja ? "毎月自動で更新" : "Renews monthly")));
-  }
-  const source = read("../app/research/account/account-sheets.tsx");
-  assert.doesNotMatch(source, /CheckoutLines|PRO_CHECKOUT_LINE|RESUME_CHARGE_LINE|resumeLine/);
+  assert.doesNotMatch(view, /setSheet\("resume"\)|UpgradeSheet/);
+  // On the PRO page a stopped member gets the sign-up card (card / PayPal chooser), never the stopped card again.
+  assert.match(view, /: stopped \? offerCard : planCard\}/);
+  assert.match(view, /\(effective !== "free" && !stopped\)/);
 });
 
 // ---- the cancel confirmation (見本1-3) and the screen after it (見本1-4), mounted with stubbed reads
