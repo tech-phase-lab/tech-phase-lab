@@ -26,6 +26,8 @@ import StockThemeDiscovery from "./stock-theme-discovery";
 import StockSearchHistory from "./stock-search-history";
 import { useStockHistory } from "./use-stock-history";
 import { stockSearchReturnPosition, stockSearchUrl } from "@/lib/research/stock-search-navigation";
+import { themeReturnHref } from "@/lib/research/theme-return";
+import themeReturn from "./theme-return.module.css";
 import { displayClock } from "@/lib/research/display-time";
 import { asOfLabel } from "@/lib/research/search-result-card";
 import type { SectorLabel } from "@/lib/research/watchlist-sector";
@@ -72,6 +74,9 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const routeQuery = searchParams.get("q") ?? "";
   const routeSelection = searchParams.get("stock");
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  // Opened from Theme Ranking (from=themes, owner Dec 6): a way back to the ranking with the genre picked there. Kept for this visit,
+  // since the search rewrites the address as the visitor moves between the results and a stock.
+  const [themeBack] = useState(() => themeReturnHref(searchParams.toString()));
   const favorites = useStockFavorites();
   const { history, remember, clear: clearHistory, error: historyError } = useStockHistory();
   const [results, setResults] = useState<StockDirectoryEntry[]>([]);
@@ -271,6 +276,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
     <aside className={shell.toolSidebar}><HomeSidebar lang={lang} tab="home" standalone pathname="/research/stocks" /></aside>
     <WatchToast />
     <main id="stock-search-main" className={`${styles.main} ${styles.sidebarMain}`}>
+      {themeBack && <Link href={themeBack} className={themeReturn.back}>← {t("テーマランキング", "Theme Ranking")}</Link>}
       {detail && <div className={searchStyles.detailBar}>
         <button type="button" className={searchStyles.backButton} onClick={showSearchResults}><span aria-hidden="true">‹</span>{t("検索結果", "Results")}</button>
         <div className={searchStyles.slimField}>

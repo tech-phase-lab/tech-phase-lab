@@ -1,0 +1,4 @@
+/* 「← テーマランキング」: the same look and place as 「← 監視22銘柄リスト」 on the 監視22銘柄 pages (companies/company-switcher.module.css). */
+.back { display: block; width: fit-content; margin-bottom: 24px; color: var(--muted); font-size: .875rem; }
+.back:hover { color: var(--mint); }
+@media (max-width: 650px) { .back { margin-bottom: 20px; } }

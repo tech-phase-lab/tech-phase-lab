@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import ResearchToolShell from "../research-tool-shell";
 import { ProLockCard } from "../treasure-hunt/screen";
 import PageHeading from "../page-heading";
@@ -7,6 +7,7 @@ import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner }
 import { useResearchLanguage } from "../use-research-language";
 import { GROUPS, THEMES, groupOf, themesOf, tickersOf, type GroupFilter } from "@/lib/research/theme-definitions";
 import { rankThemes, sampleStockReturns } from "@/lib/research/theme-ranking";
+import { themeDetailHref, themeGroupParam } from "@/lib/research/theme-return";
 import { BasisLine, DataProblem, DivergingChart, PeriodPills, updateNote, usePeriod, useThemeData, type ThemeData } from "./parts";
 import styles from "./themes.module.css";
 
@@ -32,9 +33,23 @@ export function GenreWheel({ value, onChange, ja }: { value: GroupFilter; onChan
     if (element) setAtEnd(element.scrollLeft + element.clientWidth >= element.scrollWidth - 3);
   }, []);
   useEffect(() => { measureEnd(); }, [measureEnd]);
+  // A genre set from outside the wheel (the address's ?group=, back from a stock opened here) is brought to the left edge at once,
+  // as a tap would; a genre the visitor picks on the wheel scrolls in choose() and is not moved again here.
+  // The wheel first rests on its first item (すべて); any other genre it opens with is brought into place by the effect.
+  const placed = useRef<GroupFilter>(OPTIONS[0].id);
+  useEffect(() => {
+    if (value === placed.current) return;
+    placed.current = value;
+    const element = scroller.current, button = element?.querySelector<HTMLElement>(`[data-id="${value}"]`);
+    if (!element || !button) return;
+    programmatic.current = true;
+    element.scrollTo({ left: button.offsetLeft - 7, behavior: "instant" });
+    const timer = setTimeout(() => { programmatic.current = false; measureEnd(); }, 450);
+    return () => clearTimeout(timer);
+  }, [value, measureEnd]);
 
   const choose = (next: GroupFilter, fromScroll: boolean) => {
-    if (next !== value) { tick(probe.current); onChange(next); }
+    if (next !== value) { placed.current = next; tick(probe.current); onChange(next); }
     if (!fromScroll) {
       const element = scroller.current, button = element?.querySelector<HTMLElement>(`[data-id="${next}"]`);
       if (element && button) {
@@ -76,6 +91,10 @@ export function GenreWheel({ value, onChange, ja }: { value: GroupFilter; onChan
   </div>;
 }
 
+const noSubscription = () => () => {};
+const linkedGroupSnapshot = () => themeGroupParam(window.location.search);
+const allGroups = (): GroupFilter => "all";
+
 export default function ThemeRankingScreen() {
   const memberPlan = useMemberDisplay();
   const settled = useMemberSettled();
@@ -87,7 +106,10 @@ export default function ThemeRankingScreen() {
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
   const [period, setPeriod] = usePeriod();
-  const [group, setGroup] = useState<GroupFilter>("all");
+  // The genre in the address (?group=, the back link from a stock opened here) until the visitor picks another one.
+  const linkedGroup = useSyncExternalStore(noSubscription, linkedGroupSnapshot, allGroups);
+  const [picked, setGroup] = useState<GroupFilter | null>(null);
+  const group = picked ?? linkedGroup;
   const { state, data, retry } = useThemeData(group, plan);
   // Owner-only: look at the finished screen with clearly labelled sample numbers while the price feed is not connected.
   const ownerRole = useResearchOwner();
@@ -117,7 +139,7 @@ export default function ThemeRankingScreen() {
       {(state === "error" || state === "sign-in" || state === "pro-required") && !sample && <DataProblem state={state} ja={ja} onRetry={retry} />}
       {((state === "ready" && data) || sample) && shown && <>
         {sample && <p role="status" className={styles.sample}><b>SAMPLE</b>{t("見た目の確認用の見本です。実際の株価ではありません（運営者のみに表示）", "A look at the finished screen with made-up numbers — not real prices (owner only).")}<button type="button" onClick={() => setSample(false)}>{t("閉じる", "Close")}</button></p>}
-        {rows.length ? <DivergingChart ja={ja} rows={rows.map(row => ({ id: row.id, rank: row.rank, value: row.value, href: `/research/themes/${row.id}`, name: ja ? row.ja : row.en, tag: ja ? groupOf(row.group)?.ja : groupOf(row.group)?.en }))} />
+        {rows.length ? <DivergingChart ja={ja} rows={rows.map(row => ({ id: row.id, rank: row.rank, value: row.value, href: themeDetailHref(row.id, group), name: ja ? row.ja : row.en, tag: ja ? groupOf(row.group)?.ja : groupOf(row.group)?.en }))} />
           : <p className={styles.empty}>{t("この期間のランキングを作れるだけのデータがありません。", "Not enough data to rank this period.")}</p>}
         <div className={styles.fine}>
           <p>{t("強い順に、上から並びます。", "Ranked from the strongest, top to bottom.")}</p>
