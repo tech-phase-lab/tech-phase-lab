@@ -821,4 +821,17 @@ test('coming back after stopping (owner, Dec 6): a new card plan starts where th
   assert.match(read('../services/tech-phase-billing/paypal.mjs'), /\.\.\.\(startTime \? \{ start_time: new Date\(startTime\)\.toISOString\(\) \} : \{\}\)/);
   // A failed checkout now leaves its code (only the code) in the log.
   assert.match(read('../services/tech-phase-billing/live-http.mjs'), /event:'TECH_PHASE_CHECKOUT_FAILED',action,code:/);
+  // PayPal's stage and HTTP status go with it (owner, Dec 6), so the next PayPal create failure shows its cause.
+  const {liveHandler: handler} = await import('../services/tech-phase-billing/live-http.mjs');
+  const env = {VERCEL_ENV: 'production', TECH_PHASE_PAYPAL_ENV: 'live', TECH_PHASE_BILLING_LIVE_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED: 'true',
+    TECH_PHASE_BILLING_LIVE_SALES_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app'};
+  const failing = Object.assign(new Error('PAYPAL_UNAVAILABLE'), {detail: {stage: 'request', status: 422}});
+  const logged = [], original = console.error; console.error = line => logged.push(line);
+  try {
+    const live = handler({env, identity: async () => 'user_Member', services: async () => ({card: null, checkout: {start: async () => { throw failing; }}})});
+    const response = await live(new Request('https://techphase.app/live/create', {method: 'POST', headers: {origin: 'https://techphase.app', 'content-type': 'application/json'},
+      body: JSON.stringify({currency: 'JPY', period: 'month', acceptedTerms: 'pro-live-v1', consentAt: CONSENT})}), 'create');
+    assert.equal(response.status, 503);
+  } finally { console.error = original; }
+  assert.deepEqual(logged.map(line => JSON.parse(line)), [{event: 'TECH_PHASE_CHECKOUT_FAILED', action: 'create', code: 'PAYPAL_UNAVAILABLE', stage: 'request', status: 422}]);
 });
