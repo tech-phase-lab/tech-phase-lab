@@ -25,6 +25,9 @@
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .card{padding:16px;border:1px solid #4a3d20;border-radius:18px;background:#0e121a;min-width:0}
 .card h4{margin:0 0 8px;font-size:14px;font-weight:500;color:#a99876}
+/* A shared leading word of consecutive cards, once, above them (owner, Dec 7: 「米雇用統計」), a little larger than a card's name, in the
+   section number's gold. */
+.cardGroup{grid-column:1/-1;margin:4px 0 -2px;font-size:15px;font-weight:600;line-height:1.5;color:#d8b36a}
 .card p{margin:0}
 .big{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.big b{font:600 34px ui-monospace,monospace;color:#f4e7c1;overflow-wrap:anywhere}.big small{font-size:14px;color:#9aa4b0}
 .outlook{margin-top:8px!important;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:14px;color:#a9b3bd}.outlook b{font:600 20px ui-monospace,monospace;color:#eef2f6}
@@ -129,6 +132,7 @@
   .card>*{min-width:0}.card>.badge{justify-self:start}
   .card h4{margin:0 0 6px;font-size:13px;line-height:1.5;color:#9aa4b0;word-break:keep-all;line-break:strict}
   .card h4 .word{white-space:nowrap}
+  .cardGroup{margin:0 0 6px;font-size:14.5px}
   .big b{font-size:26px}
   .big small{font-size:12px}
   .outlook{font-size:12px}.outlook b{font-size:16px}

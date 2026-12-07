@@ -81,7 +81,12 @@ test("Weekly PRO number cards: short one-line names (owner, Dec 7)", () => {
   assert.match(issues, /"ナスダック100連動ETF（QQQ）": "QQQ \(NASDAQ100連動\)", "S&P500連動ETF（SPY）": "SPY \(S&P500連動\)"/);
   assert.doesNotMatch(issues, /非農業部門雇用者数"/); // owner, Dec 7 round 3: the label stays, breaking after 「米雇用統計」
   assert.match(read("app/research/weekly/issues.module.css"), /\.card h4\{[^}]*word-break:keep-all;line-break:strict\}/);
-  assert.match(issues, /<h4><CardLabel label=\{cardLabel\(card\.label\)\} \/><\/h4>/);
+  assert.match(issues, /<h4><CardLabel label=\{card\.label\} \/><\/h4>/);
+  // Owner, Dec 7 round 3: consecutive cards sharing a leading word (「米雇用統計 」) show it once as a heading; no CPI rewrite.
+  assert.match(issues, /\{heading && <p className=\{styles\.cardGroup\}>\{heading\}<\/p>\}/);
+  assert.match(issues, /const cardPrefix = \(label: string\) => \/\^\(\\S\+\) \(\?=\[\^\\x00-\\x7F\]\)\//);
+  assert.doesNotMatch(issues, /米国CPI"|非農業部門雇用者数"/);
+  assert.match(read("app/research/weekly/issues.module.css"), /\.cardGroup\{grid-column:1\/-1;[^}]*color:#d8b36a\}/);
   assert.match(issues, /<span className=\{styles\.word\}>\{word\}<\/span>/);
   assert.match(read("app/research/weekly/issues.module.css"), /\.card h4 \.word\{white-space:nowrap\}/);
 });
