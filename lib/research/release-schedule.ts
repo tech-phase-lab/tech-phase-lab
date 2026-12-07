@@ -53,7 +53,7 @@ function easternTwoPm(day: string): string {
 
 /** Dec 2 (owner: ADP's November result never appeared and nobody was told): the indicators whose releases are not timed calendar rows
  * (weekly claims, GDP, retail sales, ISM manufacturing and services, and the FOMC meetings, which the calendar shows by date only) are watched by the monitor for the
- * 「⚠ 未掲載」 alert only. Kept apart from `events`, which the weekly issue reads as next week's agenda. */
+ * 「【異常】結果が未掲載」 alert only. Kept apart from `events`, which the weekly issue reads as next week's agenda. */
 export function indicatorAlertSchedule(): ReleaseWatchEvent[] {
   const timed = [...indicatorReleases, ...claimsReleases].map(({ id, at }) => {
     const indicator = id.split("-")[0];

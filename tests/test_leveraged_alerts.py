@@ -69,11 +69,11 @@ class LeveragedAlertsTests(unittest.TestCase):
             claim = {"key": key, "category": "leveraged-etf", "subject": key.split(":")[1], "transition": "opened", "errorCode": code, "severity": "critical"}
             self.assertTrue(incident_delivery.urgent(claim))
             messages[claim["subject"]] = incident_delivery.push_message(claim)
-        self.assertEqual(messages["AAOX"]["title"], "🚨 レバETF AAOXの前日比が提供元で+1437.2%")
+        self.assertEqual(messages["AAOX"]["title"], "【要対応】レバETF AAOXの前日比が+1437.2%")
         self.assertIn("対象株AAOI", messages["AAOX"]["body"])
         self.assertIn("+3.2%と表示", messages["AAOX"]["body"])
         self.assertIn("「—」", messages["IREX"]["body"])
-        self.assertEqual(messages["APLX"]["title"], "🚨 レバETF APLXの前日比が提供元で-250.0%")
+        self.assertEqual(messages["APLX"]["title"], "【要対応】レバETF APLXの前日比が-250.0%")
         self.assertIn("-150.5%で、100%を超えたまま", messages["APLX"]["body"])
         self.assertEqual(messages["AAOX"]["url"], "/research")
 
@@ -84,7 +84,7 @@ class LeveragedAlertsTests(unittest.TestCase):
                 "occurredAt": NOW.isoformat(), "errorCode": "leveraged-change:adjusted:1437.2:3.2:AAOI"}
         self.assertEqual(incident_delivery.send_owner_push({**base, "transition": "resolved"}, ["{}"], sender, NOW), 0)
         self.assertEqual(incident_delivery.send_owner_push({**base, "transition": "opened"}, ["{}"], sender, NOW), 1)
-        self.assertEqual(sent, ["🚨 レバETF AAOXの前日比が提供元で+1437.2%"])
+        self.assertEqual(sent, ["【要対応】レバETF AAOXの前日比が+1437.2%"])
 
     def test_warm_answer_carries_the_alerts_to_the_monitor(self):
         class FakeResponse(io.BytesIO):

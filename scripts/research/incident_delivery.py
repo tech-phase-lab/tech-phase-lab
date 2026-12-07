@@ -139,55 +139,63 @@ PUSH_MAX_AGE_SECONDS = 30 * 60
 # Dec 1 (owner: 「こういう系たまーにくるけど大丈夫？」 about 「監視で異常を検知しました」 / 「復旧しました」): every incident push says what failed and
 # which feature it affects, in short Japanese. Each code a sync_incident can open is listed here; the open text is (title, body) and the
 # resolved title says what came back. A code that is not listed still gets its plain meaning (code_meaning), never a bare "something".
+# Dec 7 (owner: the recovery notice was hard to understand; a phone's lock screen cuts the text): every title starts with its conclusion.
+# A problem starts with 【異常】 (something is broken) or 【要対応】 (the owner has to change or check something), a recovery with 【復旧】 and
+# what came back, information with 【お知らせ】; the key part fits in about 20 characters and the details follow in the body.
+TAG_PROBLEM = "【異常】"
+TAG_ACTION = "【要対応】"
+TAG_RECOVERED = "【復旧】"
+TAG_INFO = "【お知らせ】"
+TITLE_TAGS = (TAG_PROBLEM, TAG_ACTION, TAG_RECOVERED, TAG_INFO)
 PUSH_TEXT = {
-    "discovery-all-sources-failing": ("公式発表の巡回が全社失敗しています", "決算・指標の検知が止まっている可能性があります。"),
-    "monitor-stale": ("監視サーバーの巡回が止まっています", "公式発表の巡回が60秒以上進んでいません。決算速報・ニュースの検知が遅れます。"),
-    "backup-failed": ("監視データのバックアップに失敗しました", "データの控えが取れていません。会員向けの表示には影響しません。"),
-    "backup-overdue": ("監視データのバックアップが遅れています", "最後のバックアップから期限を過ぎています。会員向けの表示には影響しません。"),
-    "incident-watch-failed": ("障害の見張りが動いていません", "監視サーバーの異常検知そのものが失敗しています（データベースが使えない可能性）。ほかの異常の通知が届きません。"),
-    "worker-thread-dead": ("監視サーバーの処理が1つ止まりました",
+    "discovery-all-sources-failing": ("【異常】公式発表の巡回が全社で失敗", "決算・指標の検知が止まっている可能性があります。"),
+    "monitor-stale": ("【異常】監視サーバーの巡回が止まっています", "公式発表の巡回が60秒以上進んでいません。決算速報・ニュースの検知が遅れます。"),
+    "backup-failed": ("【異常】監視データのバックアップに失敗", "データの控えが取れていません。会員向けの表示には影響しません。"),
+    "backup-overdue": ("【異常】監視データのバックアップが遅延", "最後のバックアップから期限を過ぎています。会員向けの表示には影響しません。"),
+    "incident-watch-failed": ("【異常】障害の見張りが止まっています", "監視サーバーの異常検知そのものが失敗しています（データベースが使えない可能性）。ほかの異常の通知が届きません。"),
+    "worker-thread-dead": ("【異常】監視サーバーの処理が1つ停止",
                            "処理（スレッド）が例外で止まり、再開できていません。その処理の機能（翻訳・通知・巡回など）が更新されません。名前は /health の workerThreads にあります。"),
-    "worker-thread-failing": ("監視サーバーの処理が失敗を繰り返しています",
+    "worker-thread-failing": ("【異常】監視サーバーの処理が失敗を反復",
                               "処理（スレッド）が3回続けて失敗し、再開を繰り返しています。その処理の機能の更新が遅れます。名前は /health の workerThreads にあります。"),
-    "worker-thread-not-started": ("監視サーバーの処理が起動していません",
+    "worker-thread-not-started": ("【異常】監視サーバーの処理が未起動",
                                   "作られた処理（スレッド）が起動されていません。その処理の機能が動いていません。名前は /health の workerThreads.notStarted にあります。"),
-    "headline-translation-configuration": ("公式発表の見出し翻訳が設定の問題で止まっています",
-                                           "日本語の見出しが作れず、新しい公式発表が日本語の画面に載りません。翻訳の設定（キー・承認）を確認してください。"),
-    "headline-translation-budget": ("公式発表の見出し翻訳が1日の上限に達しました", "新しい公式発表が日本語の画面に載りません。上限は24時間の中で回復します。"),
-    "headline-translation-overdue": ("公式発表の見出しが15分以上翻訳されていません",
-                                     "確認済みの日本語がなく、その発表は日本語の画面に出ていません。5〜30分おきに理由つきで翻訳をやり直しています。"),
-    "official-research-overdue": ("公式発表の日本語解説が15分以上遅れています", "自動で作る解説が出ず、日本語の画面はその発表の見出しだけです。"),
-    "web-push-stalled": ("会員へのスマホ通知が5分以上送られていません", "決算速報・目標株価・経済指標などの通知が会員に届いていません。"),
+    "headline-translation-configuration": ("【要対応】公式発表の翻訳が設定の問題で停止",
+                                           "見出しの日本語が作れず、新しい公式発表が日本語の画面に載りません。翻訳の設定（キー・承認）を確認してください。"),
+    "headline-translation-budget": ("【異常】公式発表の翻訳が1日の上限で停止", "見出しの翻訳が1日の上限に達し、新しい公式発表が日本語の画面に載りません。上限は24時間の中で回復します。"),
+    "headline-translation-overdue": ("【異常】公式発表の翻訳が15分以上遅延",
+                                     "見出しの確認済みの日本語がなく、その発表は日本語の画面に出ていません。5〜30分おきに理由つきで翻訳をやり直しています。"),
+    "official-research-overdue": ("【異常】公式発表の解説が15分以上遅延", "自動で作る日本語解説が出ず、日本語の画面はその発表の見出しだけです。"),
+    "web-push-stalled": ("【異常】会員へのスマホ通知が止まっています", "5分以上送られていません。決算速報・目標株価・経済指標などの通知が会員に届いていません。"),
     # Dec 7: the site's own feeds (feed_watchdog.py), opened after two bad reads five minutes apart.
-    "feed-stale:quotes": ("取引中なのに株価が20分以上止まっています", "サイトの株価・騰落率が古いままです。Twelve Data の取得（上限・キー・障害）を確認してください。"),
-    "feed-unavailable:quotes": ("サイトの株価が取得できません", "株価の窓口がエラーを返しています。会員の画面で株価が出ていません。"),
-    "feed-stale:fx": ("ドル円が30分以上更新されていません", "マーケットの為替と、ポートフォリオの円換算が古いままです。"),
-    "feed-unavailable:fx": ("サイトのマーケット一覧が取得できません", "為替・指数の一覧の窓口がエラーを返しています。"),
-    "feed-unreachable:site-monitor": ("サイトが監視サーバーに届いていません", "会員の画面に「最新情報を取得できていません」が出ます。サイトの監視サーバーの設定（URL・トークン）か監視サーバーの公開を確認してください。"),
-    "feed-unavailable:site-monitor": ("サイトの更新状況の窓口が応答しません", "サイト（Vercel）側のエラーの可能性があります。"),
-    "feed-unavailable:pt-stream": ("目標株価の速報ストリームが使えません", "サイトが入場券を出せず、ページ上の目標株価の即時更新が止まっています。サイトの監視サーバーの設定を確認してください。"),
+    "feed-stale:quotes": ("【異常】株価が20分止まっています", "取引中なのにサイトの株価・騰落率が古いままです。Twelve Data の取得（上限・キー・障害）を確認してください。"),
+    "feed-unavailable:quotes": ("【異常】サイトの株価が取得できません", "株価の窓口がエラーを返しています。会員の画面で株価が出ていません。"),
+    "feed-stale:fx": ("【異常】ドル円が30分止まっています", "マーケットの為替と、ポートフォリオの円換算が古いままです。"),
+    "feed-unavailable:fx": ("【異常】マーケット一覧が取得できません", "為替・指数の一覧の窓口がエラーを返しています。"),
+    "feed-unreachable:site-monitor": ("【要対応】サイトが監視サーバーに届きません", "会員の画面に「最新情報を取得できていません」が出ます。サイトの監視サーバーの設定（URL・トークン）か監視サーバーの公開を確認してください。"),
+    "feed-unavailable:site-monitor": ("【異常】サイトの更新状況の窓口が無応答", "サイト（Vercel）側のエラーの可能性があります。"),
+    "feed-unavailable:pt-stream": ("【要対応】目標株価の速報が止まっています", "サイトが入場券を出せず、ページ上の目標株価の即時更新（ストリーム）が止まっています。サイトの監視サーバーの設定を確認してください。"),
 }
 RESOLVED_TEXT = {
-    "discovery-all-sources-failing": ("✅ 公式発表の巡回が復旧しました", "決算・指標の検知が再開しました。"),
-    "monitor-stale": ("✅ 監視サーバーの巡回が再開しました", "決算速報・ニュースの検知が元に戻りました。"),
-    "backup-failed": ("✅ 監視データのバックアップが取れました", "データの控えが元どおり取れています。"),
-    "backup-overdue": ("✅ 監視データのバックアップが取れました", "データの控えが元どおり取れています。"),
-    "incident-watch-failed": ("✅ 障害の見張りが再開しました", "異常の検知と通知が元に戻りました。"),
-    "worker-thread-dead": ("✅ 止まっていた監視サーバーの処理が再開しました", "止まっていた機能の更新が元に戻りました。"),
-    "worker-thread-failing": ("✅ 監視サーバーの処理が安定しました", "失敗の繰り返しが止まりました。"),
-    "worker-thread-not-started": ("✅ 監視サーバーの処理がすべて起動しました", "起動していなかった処理が動いています。"),
-    "headline-translation-configuration": ("✅ 公式発表の見出し翻訳が再開しました", "新しい公式発表がまた日本語の画面に載ります。"),
-    "headline-translation-budget": ("✅ 公式発表の見出し翻訳が再開しました", "新しい公式発表がまた日本語の画面に載ります。"),
-    "headline-translation-overdue": ("✅ 公式発表の見出し翻訳が追いつきました", "遅れていた発表が日本語の画面に載りました。"),
-    "official-research-overdue": ("✅ 公式発表の日本語解説が追いつきました", "遅れていた解説が出ました。"),
-    "web-push-stalled": ("✅ 会員へのスマホ通知が再開しました", "通知の送信が元に戻りました。"),
-    "feed-stale:quotes": ("✅ 株価の更新が再開しました", "サイトの株価が新しくなっています。"),
-    "feed-unavailable:quotes": ("✅ サイトの株価が戻りました", "株価の窓口が正常に応答しています。"),
-    "feed-stale:fx": ("✅ ドル円の更新が再開しました", "為替が新しくなっています。"),
-    "feed-unavailable:fx": ("✅ マーケット一覧が戻りました", "為替・指数の一覧が正常に応答しています。"),
-    "feed-unreachable:site-monitor": ("✅ サイトと監視サーバーの接続が戻りました", "会員の画面の取得エラー表示が消えます。"),
-    "feed-unavailable:site-monitor": ("✅ サイトの更新状況の窓口が戻りました", "正常に応答しています。"),
-    "feed-unavailable:pt-stream": ("✅ 目標株価の速報ストリームが戻りました", "ページ上の即時更新が再開しました。"),
+    "discovery-all-sources-failing": ("【復旧】公式発表の巡回は正常に戻りました", "決算・指標の検知が再開しました。"),
+    "monitor-stale": ("【復旧】監視サーバーの巡回は正常に戻りました", "決算速報・ニュースの検知が元に戻りました。"),
+    "backup-failed": ("【復旧】バックアップは正常に戻りました", "データの控えが元どおり取れています。"),
+    "backup-overdue": ("【復旧】バックアップは正常に戻りました", "データの控えが元どおり取れています。"),
+    "incident-watch-failed": ("【復旧】障害の見張りは正常に戻りました", "異常の検知と通知が元に戻りました。"),
+    "worker-thread-dead": ("【復旧】監視サーバーの処理は再開しました", "止まっていた処理が動き、その機能の更新が元に戻りました。"),
+    "worker-thread-failing": ("【復旧】監視サーバーの処理は安定しました", "失敗の繰り返しが止まりました。"),
+    "worker-thread-not-started": ("【復旧】監視サーバーの処理はすべて起動しました", "起動していなかった処理が動いています。"),
+    "headline-translation-configuration": ("【復旧】公式発表の翻訳は正常に戻りました", "見出しの翻訳が再開し、新しい公式発表がまた日本語の画面に載ります。"),
+    "headline-translation-budget": ("【復旧】公式発表の翻訳は正常に戻りました", "見出しの翻訳が再開し、新しい公式発表がまた日本語の画面に載ります。"),
+    "headline-translation-overdue": ("【復旧】公式発表の翻訳の遅れは解消しました", "遅れていた発表の見出しが日本語の画面に載りました。"),
+    "official-research-overdue": ("【復旧】公式発表の解説の遅れは解消しました", "遅れていた日本語解説が出ました。"),
+    "web-push-stalled": ("【復旧】会員へのスマホ通知は正常に戻りました", "通知の送信が元に戻りました。"),
+    "feed-stale:quotes": ("【復旧】株価の更新は正常に戻りました", "サイトの株価が新しくなっています。"),
+    "feed-unavailable:quotes": ("【復旧】サイトの株価は正常に戻りました", "株価の窓口が正常に応答しています。"),
+    "feed-stale:fx": ("【復旧】ドル円の更新は正常に戻りました", "為替が新しくなっています。"),
+    "feed-unavailable:fx": ("【復旧】マーケット一覧は正常に戻りました", "為替・指数の一覧が正常に応答しています。"),
+    "feed-unreachable:site-monitor": ("【復旧】監視サーバーへの接続は正常に戻りました", "サイトが監視サーバーに届いています。会員の画面の取得エラー表示が消えます。"),
+    "feed-unavailable:site-monitor": ("【復旧】更新状況の窓口は正常に戻りました", "サイトの更新状況の窓口が正常に応答しています。"),
+    "feed-unavailable:pt-stream": ("【復旧】目標株価の速報は正常に戻りました", "ページ上の目標株価の即時更新（ストリーム）が再開しました。"),
 }
 # The plain meaning of a code nobody listed above, by its shape (codes are fixed words such as "http-503" or "source-fetch-failed").
 CODE_MEANING = (
@@ -243,10 +251,10 @@ def earnings_patrol_message(claim, code):
     who = "" if ticker in ("", "SITE") else ticker + "の"
     tag = "incident-" + claim["key"]
     if claim["transition"] == "resolved":
-        return {"title": "✅ %s決算の欄の点検が合格に戻りました" % who, "body": "サイトの決算の表示とSECの発表が合っています。",
+        return {"title": "【復旧】%s決算の表示は正常に戻りました" % who, "body": "決算の欄の点検が合格し、サイトの表示とSECの発表が合っています。",
                 "tag": tag, "url": "/research"}
     found = [EARNINGS_PATROL_TEXT.get(part) or "%s（%s）" % (part, code_meaning(part)) for part in code.split(".") if part]
-    return {"title": "🚨 %s決算の表示に問題があります" % who, "body": "、".join(found or ["点検が不合格です"]) + "。決算ページを確認してください。",
+    return {"title": "【要対応】%s決算の表示に問題があります" % who, "body": "、".join(found or ["点検が不合格です"]) + "。決算ページを確認してください。",
             "tag": tag, "url": "/research"}
 
 
@@ -268,9 +276,9 @@ def translation_message(claim, code):
     name, effect = TRANSLATION_LANE.get(lane, ("翻訳（%s）" % (lane or "?"), "その翻訳が出ていません。"))
     tag = "incident-" + claim["key"]
     if claim["transition"] == "resolved":
-        return {"title": "✅ %sの失敗率が20%%以下に戻りました" % name, "body": "直近24時間の翻訳の失敗が基準内に収まりました。",
+        return {"title": "【復旧】%sは正常に戻りました" % name, "body": "直近24時間の失敗率が基準の20%以下に下がりました。",
                 "tag": tag, "url": "/research"}
-    return {"title": "🚨 %sが%s%%失敗しています" % (name, percent or "?"),
+    return {"title": "【異常】%sが%s%%失敗しています" % (name, percent or "?"),
             "body": "直近24時間の呼び出しのうち%s%%が失敗し、20%%を超えた状態が1時間続いています。%s" % (percent or "?", effect),
             "tag": tag, "url": "/research"}
 
@@ -284,10 +292,10 @@ def push_message(claim):
         _, ticker, check = (opened_code.split(":", 2) + ["", ""])[:3]
         ticker = ticker or _subject(claim) or "?"
         if claim["transition"] == "resolved":
-            return {"title": "✅ %sの決算の深掘りが完成しました" % ticker, "body": "遅れていた深掘りがサイトに出ました。",
+            return {"title": "【復旧】%sの決算の深掘りが完成しました" % ticker, "body": "遅れていた深掘りがサイトに出ました。",
                     "tag": "incident-" + claim["key"], "url": "/research"}
-        return {"title": "🚨 %sの決算の深掘りが2時間たっても完成していません" % ticker,
-                "body": "落ちた検査: %s。決算は発表済みで、深掘りだけが出ていません。監視の状態を確認してください。" % (check or "不明"),
+        return {"title": "【異常】%sの決算の深掘りが未完成" % ticker,
+                "body": "2時間たっても完成していません。落ちた検査: %s。決算は発表済みで、深掘りだけが出ていません。監視の状態を確認してください。" % (check or "不明"),
                 "tag": "incident-" + claim["key"], "url": "/research"}
     figures = figures_message(claim, code)
     if figures:
@@ -312,15 +320,15 @@ def push_message(claim):
     subject = _subject(claim)
     where = category + ("（%s）" % subject if subject else "")
     if claim["transition"] == "resolved":
-        title, body = RESOLVED_TEXT.get(opened_code) or ("✅ %sが復旧しました" % where,
+        title, body = RESOLVED_TEXT.get(opened_code) or (TAG_RECOVERED + "%sは正常に戻りました" % where,
                                                           "%sの異常（%s）が解消しました。" % (where, opened_code or "コード不明"))
         return {"title": title, "body": body, "tag": tag, "url": "/research"}
     if code in PUSH_TEXT:
         title, body = PUSH_TEXT[code]
     else:
-        title = "%sで異常: %s" % (where, code_meaning(code))
-        body = "コード %s。%s。" % (code or "不明", code_meaning(code))
-    return {"title": "🚨 " + title, "body": body, "tag": tag, "url": "/research"}
+        title = TAG_PROBLEM + "%sに問題があります" % where
+        body = "%s。コード %s。" % (code_meaning(code), code or "不明")
+    return {"title": title, "body": body, "tag": tag, "url": "/research"}
 
 
 LEVERAGED_KIND = {
@@ -341,7 +349,7 @@ def leveraged_message(claim, code):
     sign = lambda value: value if value.startswith("-") else "+" + value
     shown = LEVERAGED_KIND.get(kind, "表示を確認してください")
     shown = shown % sign(adjusted) if "%s" in shown else shown
-    return {"title": "🚨 レバETF %sの前日比が提供元で%s%%" % (fund, sign(raw or "?")),
+    return {"title": "【要対応】レバETF %sの前日比が%s%%" % (fund, sign(raw or "?")),
             "body": "データ提供元の前日比が±100%%を超えています（対象株%s）。%s。マーケットのレバETFを確認してください。" % (stock or "?", shown),
             "tag": "incident-" + claim["key"], "url": "/research"}
 
@@ -360,12 +368,12 @@ def figures_message(claim, code):
     ticker = str(claim.get("subject") or "?")
     tag = "incident-" + claim["key"]
     if claim["transition"] == "resolved":
-        return {"title": "✅ %sの決算の数値がサイトに出ました" % ticker, "body": "「決算を発表しました」から数値つきの表示に変わりました。",
+        return {"title": "【復旧】%sの決算の数値がサイトに出ました" % ticker, "body": "「決算を発表しました」から数値つきの表示に変わりました。",
                 "tag": tag, "url": "/research"}
     reason = code.split(":", 2)[2] if code.count(":") >= 2 else ""
     cause = FIGURES_CAUSE.get(reason) or "検査で止まった理由: %s" % (reason or "不明")
-    return {"title": "🚨 %sの決算の数値が3分たっても出ていません" % ticker,
-            "body": "専用パーサーも汎用リーダーも数値を出せず、サイトは「決算を発表しました」のままです。%s。" % cause,
+    return {"title": "【異常】%sの決算の数値が出ていません" % ticker,
+            "body": "検知から3分たっても、専用パーサーも汎用リーダーも数値を出せず、サイトは「決算を発表しました」のままです。%s。" % cause,
             "tag": tag, "url": "/research"}
 
 
@@ -385,24 +393,25 @@ def news_message(claim, code):
     tag = "incident-" + claim["key"]
     if claim["transition"] == "resolved":
         if category == "stock-news":
-            return {"title": "✅ Stock News API の取り込みが復旧しました", "body": "ホームのニュースがまた更新されます。", "tag": tag, "url": "/research"}
-        return {"title": "✅ 日本語ニュースの翻訳が復旧しました", "body": "新着がまた日本語のホームに出ます。", "tag": tag, "url": "/research"}
+            return {"title": "【復旧】ニュースの取り込みは正常に戻りました", "body": "Stock News API の取り込みが再開し、ホームのニュースがまた更新されます。",
+                    "tag": tag, "url": "/research"}
+        return {"title": "【復旧】ニュースの翻訳は正常に戻りました", "body": "新着がまた日本語のホームに出ます。", "tag": tag, "url": "/research"}
     detail = code.split(":", 1)[1] if ":" in code else ""
     if code.startswith("company-wire-translation-budget"):
-        return {"title": "🚨 日本語ニュースの翻訳が回数の上限で90分以上待っています",
+        return {"title": "【要対応】ニュースの翻訳が回数の上限で停滞",
                 "body": "翻訳の呼び出し（1日%s回まで・均等配分）が足りず、新着が90分以上日本語のホームに出ていない状態が1時間続いています。COMPANY_WIRE_TRANSLATION_DAILY_LIMIT を確認してください。" % (detail or "?"),
                 "tag": tag, "url": "/research"}
     if code.startswith("company-wire-translation-failing"):
         cause = TRANSLATION_CAUSE.get(detail) or "エラー %s" % (detail or "不明")
-        return {"title": "🚨 日本語ニュースの翻訳が15分失敗し続けています",
+        return {"title": "【異常】ニュースの翻訳が15分失敗しています",
                 "body": "原因: %s。新着が日本語のホームに出ません。" % cause, "tag": tag, "url": "/research"}
     if code.startswith("company-wire-translation-stalled"):
         cause = TRANSLATION_CAUSE.get(detail) or "最後の結果 %s" % (detail or "不明")
-        return {"title": "🚨 日本語ニュースの翻訳が止まっています",
+        return {"title": "【異常】ニュースの翻訳が止まっています",
                 "body": "20分以上前に届いたニュースが30分間訳されないまま新着だけが増えています。原因: %s。" % cause, "tag": tag, "url": "/research"}
     if code.startswith("stock-news-intake-stale"):
-        return {"title": "🚨 Stock News API の取り込みが30分止まっています",
-                "body": "テック記事の取得に30分成功していません。ホームのニュースが更新されません。", "tag": tag, "url": "/research"}
+        return {"title": "【異常】ニュースの取り込みが30分止まっています",
+                "body": "Stock News API からテック記事の取得に30分成功していません。ホームのニュースが更新されません。", "tag": tag, "url": "/research"}
     return None
 
 

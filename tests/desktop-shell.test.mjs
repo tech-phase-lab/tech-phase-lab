@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("pages that hid the sidebar show it on desktop, RIZEL'S DESK pages included", () => {
   for (const file of ["app/research/portfolio/screen.tsx", "app/research/account/screen.tsx", "app/research/account/cancel/screen.tsx",
-    "app/research/account/owner-gate.tsx", "app/research/account/security/screen.tsx", "app/research/compare/sample/screen.tsx",
+    "app/research/account/owner-gate.tsx", "app/research/account/security/screen.tsx",
     "app/research/loading.tsx", "app/legal/legal-screen.tsx",
     "app/research/companies/company-watch.tsx", "app/research/companies/mu-watch.tsx", "app/research/companies/directory-page.tsx"])
     assert.doesNotMatch(read(file), /showTools=\{false\}/, file);

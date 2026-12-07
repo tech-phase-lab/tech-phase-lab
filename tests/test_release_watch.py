@@ -73,7 +73,7 @@ class ReleaseWatchTests(unittest.TestCase):
         self.assertEqual(watch.check(self.db, payload, at + timedelta(minutes=14, seconds=59), self.transport, [services]), [])
         alerts = watch.check(self.db, payload, at + timedelta(minutes=15), self.transport, [services])
         self.assertEqual([(a['kind'], a['delivered']) for a in alerts], [('missing', 1)])
-        self.assertEqual(self.sent[0][1]['title'], '⚠ 未掲載：ISM非製造業景況指数')
+        self.assertEqual(self.sent[0][1]['title'], '【異常】結果が未掲載：ISM非製造業景況指数')
         self.assertIn('予定時刻から15分', self.sent[0][1]['body'])
         self.db.execute('DELETE FROM release_watch_alerts')
         stored = {'eventResults': [{'id': 'ismsvc-2027-01', 'releasedAt': '2027-01-07T15:03:00+00:00'}]}
@@ -94,7 +94,7 @@ class ReleaseWatchTests(unittest.TestCase):
         self.assertEqual(watch.check(self.db, payload, at + timedelta(minutes=14, seconds=59), self.transport, [adp]), [])
         alerts = watch.check(self.db, payload, at + timedelta(minutes=15), self.transport, [adp])
         self.assertEqual([(a['kind'], a['delivered']) for a in alerts], [('missing', 1)])
-        self.assertEqual(self.sent[0][1]['title'], '⚠ 未掲載：ADP雇用統計（11月）')
+        self.assertEqual(self.sent[0][1]['title'], '【異常】結果が未掲載：ADP雇用統計（11月）')
         self.assertIn('予定時刻から15分', self.sent[0][1]['body'])
         # The ADP watch's stored result counts as published (recorded, not pushed), and no burst polls X for it.
         self.db.execute('DELETE FROM release_watch_alerts')
@@ -179,7 +179,7 @@ class ReleaseWatchTests(unittest.TestCase):
                                      'publishedAt': iso(AT - timedelta(hours=8)), 'publicAt': iso(AT - timedelta(hours=8) + timedelta(seconds=56))}]}
         self.assertEqual(watch.match(CALL, payload), AT - timedelta(hours=8) + timedelta(seconds=56))
         self.assertEqual([a['kind'] for a in watch.check(self.db, payload, AT, self.transport, [CALL])], ['published'])
-        self.assertEqual(watch.notification(CALL, 'published', 0)['title'][:1], '✅')
+        self.assertEqual(watch.notification(CALL, 'published', 0)['title'][:6], '【お知らせ】')
         # A result from the previous day is still not this call's result.
         old = {'resultBriefs': [{**payload['resultBriefs'][0], 'publishedAt': iso(AT - timedelta(hours=13))}]}
         self.assertIsNone(watch.match(CALL, old))

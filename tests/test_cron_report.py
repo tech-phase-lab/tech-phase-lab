@@ -60,7 +60,7 @@ class ParseAndRecordTests(unittest.TestCase):
         message = incident_delivery.push_message(claim)
         self.assertIn("本番点検", message["title"])
         self.assertIn("live、news", message["body"])
-        self.assertIn("✅", incident_delivery.push_message({**claim, "transition": "resolved"})["title"])
+        self.assertTrue(incident_delivery.push_message({**claim, "transition": "resolved"})["title"].startswith("【復旧】"))
 
 
 class SendTests(unittest.TestCase):

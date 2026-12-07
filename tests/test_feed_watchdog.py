@@ -121,7 +121,7 @@ class IncidentTests(unittest.TestCase):
         self.assertTrue(delivery.urgent(claim))
         self.assertIn("株価", delivery.push_message(claim)["title"])
         resolved = delivery.push_message({**claim, "transition": "resolved", "errorCode": None, "lastErrorCode": "feed-stale:quotes"})
-        self.assertTrue(resolved["title"].startswith("✅"))
+        self.assertTrue(resolved["title"].startswith("【復旧】"))
         for code in ("feed-unavailable:quotes", "feed-stale:fx", "feed-unavailable:fx", "feed-unreachable:site-monitor",
                      "feed-unavailable:site-monitor", "feed-unavailable:pt-stream"):
             self.assertIn(code, delivery.PUSH_TEXT)
