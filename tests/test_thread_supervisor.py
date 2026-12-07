@@ -140,8 +140,80 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(sup.status()['compare-values']['state'], 'created')
         self.assertEqual(sup.issues(), [])
 
+    def test_start_all_starts_every_registered_thread_once_and_join_all_waits_for_them(self):
+        stop = threading.Event()
+        sup, _ = self.make(stop)
+        ran = []
+        for name in ('a', 'b', 'c'):
+            sup.thread(name, lambda name=name: ran.append(name) or stop.wait(5))
+        self.assertEqual(sup.start_all(), ['a', 'b', 'c'])
+        self.assertEqual(sup.start_all(), [])   # a second call starts nothing twice
+        stop.set()
+        self.assertEqual(sup.join_all({'a': 5}, default=5), [])
+        self.assertEqual(sorted(ran), ['a', 'b', 'c'])
+
+    def test_dec_7_a_thread_left_unstarted_after_start_all_is_a_health_issue(self):
+        """Dec 7: feed-watchdog sat in "created" (alive false) on /health with FEED_WATCHDOG=true and nothing flagged it."""
+        stop = threading.Event()
+        sup, _ = self.make(stop)
+        sup.thread('started', lambda: stop.wait(5))
+        sup.start_all()
+        sup.thread('feed-watchdog', lambda: None)   # created after the service started its threads, never started
+        status = sup.status()
+        self.assertEqual(status['feed-watchdog']['state'], 'not-started')
+        self.assertIn('worker-thread-not-started', sup.issues(status))
+        self.assertEqual(sup.summary(status)['notStarted'], ['feed-watchdog'])
+        stop.set()
+        sup.join_all(default=5)
+
 
 class ServiceWiringTests(unittest.TestCase):
+    def started_names(self, env):
+        """Thread names AutomaticMonitor.start() starts (Thread.start patched: nothing runs)."""
+        import service
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', env):
+            app = service.AutomaticMonitor(Path(folder) / 'monitor.sqlite', Path(folder) / 'snapshot.json')
+            started = []
+            with patch.object(threading.Thread, 'start', lambda thread: started.append(thread.name)):
+                app.start()
+            return app, started
+
+    def test_dec_7_every_created_worker_thread_is_started(self):
+        """Dec 7 (PR #1228's feed watchdog was created but never started): whatever threads the registry holds, with the optional
+        ones switched on too, start() starts each exactly once. A thread added to __init__ cannot be left out again."""
+        for env in ({'FEED_WATCHDOG': 'true'},
+                    {'FEED_WATCHDOG': 'true', 'X_FILTERED_STREAM_ENABLED': 'true'}):
+            with self.subTest(env=sorted(env)):
+                app, started = self.started_names(env)
+                registry = list(app.supervisor.threads)
+                self.assertIn('feed-watchdog', registry)
+                self.assertCountEqual(started, registry)
+                self.assertEqual(len(started), len(set(started)))
+                for attribute, value in vars(app).items():   # every *_thread attribute is in the registry
+                    if attribute.endswith('_thread') and isinstance(value, threading.Thread):
+                        self.assertIs(app.supervisor.threads.get(value.name), value, attribute)
+                    if attribute.endswith('_threads') and isinstance(value, list):
+                        for worker in value:
+                            self.assertIs(app.supervisor.threads.get(worker.name), worker, attribute)
+
+    def test_dec_7_the_feed_watchdog_runs_when_switched_on_and_stop_joins_it(self):
+        import service
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', {'FEED_WATCHDOG': 'true'}):
+            app = service.AutomaticMonitor(Path(folder) / 'monitor.sqlite', Path(folder) / 'snapshot.json')
+            entered = threading.Event()
+            def watchdog():
+                entered.set()
+                app.stop_event.wait(30)
+            with patch.object(app.supervisor, 'start_all', lambda: app.feed_watchdog_thread.start()), \
+                    patch.object(app, 'run_feed_watchdog', watchdog):
+                # Only the watchdog is started here; the real start_all is covered above.
+                app.feed_watchdog_thread = app.supervisor.thread('feed-watchdog', app.run_feed_watchdog)
+                app.start()
+                self.assertTrue(entered.wait(5))
+                state = app.public_state()['workerThreads']['threads']['feed-watchdog']
+                self.assertEqual((state['state'], state['alive']), ('running', True))
+                app.stop()
+            self.assertFalse(app.feed_watchdog_thread.is_alive())
     def test_every_monitor_thread_is_supervised_and_on_health(self):
         import service
         with tempfile.TemporaryDirectory() as folder:
@@ -166,7 +238,7 @@ class ServiceWiringTests(unittest.TestCase):
 
     def test_the_owner_alert_has_words_for_both_issues(self):
         import incident_delivery
-        for code in ('worker-thread-dead', 'worker-thread-failing'):
+        for code in ('worker-thread-dead', 'worker-thread-failing', 'worker-thread-not-started'):
             message = incident_delivery.push_message({'errorCode': code, 'transition': 'opened', 'key': 'k'})
             self.assertNotEqual(message['title'], '🚨 監視で異常を検知しました')
 

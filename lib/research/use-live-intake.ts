@@ -33,7 +33,7 @@ export type MonitorState = {
   };
   health?: {
     status: "starting" | "ready" | "degraded";
-    issues: Array<"monitor-stale" | "backup-failed" | "backup-overdue" | "incident-watch-failed" | "body-fetch-failed" | "body-fetch-stale" | "discovery-poll-stale" | "priority-source-pending" | "priority-source-degraded" | "priority-source-metrics-failed" | "web-push-stale" | "worker-thread-dead" | "worker-thread-failing">;
+    issues: Array<"monitor-stale" | "backup-failed" | "backup-overdue" | "incident-watch-failed" | "body-fetch-failed" | "body-fetch-stale" | "discovery-poll-stale" | "priority-source-pending" | "priority-source-degraded" | "priority-source-metrics-failed" | "web-push-stale" | "worker-thread-dead" | "worker-thread-failing" | "worker-thread-not-started">;
     monitorStaleAfterSeconds: number;
   };
   incidentWatch?: {

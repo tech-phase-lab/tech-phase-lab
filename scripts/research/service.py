@@ -119,6 +119,10 @@ LEGACY_FULL_TICKERS = (
     "GOOGL", "ORCL",
 )
 DISCOVERY_OUTAGE_GRACE_SECONDS = 600  # a freshly started process has not polled every source yet
+# Dec 7: after that day's deploy the site's freshness check read "delayed" for about ten minutes, because /health carried
+# discovery-poll-stale until the new process's first discovery passes completed under the start-up load. The margin added to one
+# normal cycle before a durable poll clock counts as stale after a start (AutomaticMonitor.startup_stale_grace_seconds).
+STARTUP_STALE_MARGIN_SECONDS = 600
 PRIORITY_SEC_TICKERS = ("TSM", "MRVL", "ANET", "VRT", "PLTR")
 WEB_PUSH_POLL_SECONDS = 5
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
@@ -134,6 +138,19 @@ WEB_PUSH_STALLED_SECONDS = 300
 INCIDENT_WATCH_ALERT_SECONDS = 600
 OWNERSHIP_CHILD_LIMIT_SECONDS = 6 * 3600  # a 13F quarter plus a first Form 4 pass; the next run resumes what is left
 DISCOVERY_METRICS_FLUSH_SECONDS = 5
+# How long stop() waits for each supervised thread (thread name -> seconds; the values the hand-written join list used). Every other
+# thread, including those the old list left out (Dec 7: the feed watchdog), is waited for STOP_JOIN_DEFAULT_SECONDS.
+STOP_JOIN_SECONDS = {
+    "research-monitor": 15, "brief-generator": 45, "database-backup": 15, "offsite-backup": 15, "release-watch": 15,
+    "incident-watch": 15, "incident-delivery": 15, "research-signals": 45, "x-metadata-preflight": 45, "x-filtered-stream": 45,
+    "x-receive-only-trial": 45, "stock-news-intake": 25, "company-wire": 25, "large-holder-filings": 25,
+    "company-wire-translation": 25, "note-translation": 45, "market-translation": 45, "result-publication": 15,
+    "preview-summary": 45, "official-research": 45, "deep-analysis": 45, "research-note-articles": 45,
+    "mu-earnings-measurement": 45, "official-channel-probe": 20, "comparison-warm-clock": 60, "radar-refresh-clock": 90,
+    "pro-compare-check": 5, "watch-earnings": 10, "earnings-patrol": 10, "earnings-prior-backfill": 10, "web-push-pilot": 15,
+    "price-alerts": 15, "value-check": 15, "compare-values": 15, "push-demo-target": 15,
+}
+STOP_JOIN_DEFAULT_SECONDS = 5
 # Dec 2: how often the incident watch runs the module checks (headlines, official research, deep analysis, figures, translation rate,
 # model cost, home news). Their alerts wait minutes (3, 15, 60); the monitor's own health is still checked every 5 s.
 INCIDENT_MODULE_SYNC_SECONDS = 30
@@ -855,6 +872,9 @@ class AutomaticMonitor:
             },
             # Dec 7: the daily encrypted off-site copy (offsite_backup.py). Off unless TECH_PHASE_EXTERNAL_BACKUP_ENABLED=true.
             "offsiteBackup": offsite_backup.public_state(offsite_backup.load_state(self.db_path.parent)),
+            # Dec 7: the hourly member-data retention purge (enforce_data_retention, after each backup). Counts and times only.
+            "retentionPurge": {"enabled": member_data_retention.purge_enabled(), "runsAfter": "hourly-backup",
+                               "lastRunAt": None, "lastStatus": None, "lastCounts": None, "lastError": None, "runsSinceStart": 0},
             "incidentWatch": {
                 "enabled": True, "intervalSeconds": self.incident_check_seconds,
                 "lastCheckAt": None, "healthy": None, "lastError": None, "failingSince": None,
@@ -1810,98 +1830,16 @@ class AutomaticMonitor:
                 print(json.dumps({"event": "research-backlog-released", "jobs": backlog}), flush=True)
         except Exception as exc:
             log_publication_failure("official-research-unavailable", exc)
-        self.thread.start()
-        self.generation_thread.start()
-        self.backup_thread.start()
-        self.offsite_backup_thread.start()
-        self.release_watch_thread.start()
-        self.incident_thread.start()
-        self.notification_thread.start()
-        self.signals_thread.start()
-        if self.x_preflight_thread:
-            self.x_preflight_thread.start()
-        if self.x_stream_thread:
-            self.x_stream_thread.start()
-        if self.x_stream_trial_thread:
-            self.x_stream_trial_thread.start()
-        self.news_thread.start()
-        self.company_wire_thread.start()
-        self.large_holder_thread.start()
-        self.company_wire_translation_thread.start()
-        self.note_translation_thread.start()
-        for thread in self.headline_translation_threads:
-            thread.start()
-        self.market_translation_thread.start()
-        self.result_thread.start()
-        self.preview_summary_thread.start()
-        self.news_refresh_thread.start()
-        self.wire_refresh_thread.start()
-        self.live_refresh_thread.start()
-        self.snapshot_thread.start()
-        self.pulse_title_thread.start()
-        self.official_research_thread.start()
-        self.deep_analysis_thread.start()
-        self.note_article_thread.start()
-        self.mu_measurement_thread.start()
-        self.channel_probe_thread.start()
-        self.comparison_warm_thread.start()
-        self.radar_refresh_thread.start()
-        self.pro_compare_thread.start()
-        self.weekly_thread.start()
-        self.ownership_thread.start()
-        self.event_results_thread.start()
-        self.watch_earnings_thread.start()
-        self.earnings_patrol_thread.start()
-        self.earnings_prior_thread.start()
-        self.push_thread.start()
-        self.price_alert_thread.start()
-        self.value_check_thread.start()
-        self.compare_values_thread.start()
-        self.push_demo_thread.start()
+        # Dec 7: every supervised thread starts from the registry (the feed watchdog was created but never started from the old
+        # hand-written list). Threads that are switched off return at once; a thread never started is a /health issue.
+        self.supervisor.start_all()
 
     def stop(self):
         self.stop_event.set()
         self.wake_publication_workers()
-        self.thread.join(timeout=15)
-        self.generation_thread.join(timeout=45)
-        self.backup_thread.join(timeout=15)
-        self.offsite_backup_thread.join(timeout=15)
-        self.release_watch_thread.join(timeout=15)
-        self.incident_thread.join(timeout=15)
-        self.notification_thread.join(timeout=15)
-        self.signals_thread.join(timeout=45)
-        if self.x_preflight_thread:
-            self.x_preflight_thread.join(timeout=45)
-        if self.x_stream_thread:
-            self.x_stream_thread.join(timeout=45)
-        if self.x_stream_trial_thread:
-            self.x_stream_trial_thread.join(timeout=45)
-        self.news_thread.join(timeout=25)
-        self.company_wire_thread.join(timeout=25)
-        self.large_holder_thread.join(timeout=25)
-        self.company_wire_translation_thread.join(timeout=25)
-        self.note_translation_thread.join(timeout=45)
-        for thread in self.headline_translation_threads:
-            thread.join(timeout=45)
-        self.market_translation_thread.join(timeout=45)
-        self.result_thread.join(timeout=15)
-        self.preview_summary_thread.join(timeout=45)
-        self.official_research_thread.join(timeout=45)
-        self.deep_analysis_thread.join(timeout=45)
-        self.note_article_thread.join(timeout=45)
-        self.mu_measurement_thread.join(timeout=45)
-        self.channel_probe_thread.join(timeout=20)
-        self.comparison_warm_thread.join(timeout=60)
-        self.radar_refresh_thread.join(timeout=90)
-        self.pro_compare_thread.join(timeout=5)
-        self.watch_earnings_thread.join(timeout=10)
-        self.earnings_patrol_thread.join(timeout=10)
-        self.earnings_prior_thread.join(timeout=10)
-        self.push_thread.join(timeout=15)
-        self.price_alert_thread.join(timeout=15)
-        self.value_check_thread.join(timeout=15)
-        self.compare_values_thread.join(timeout=15)
-        self.push_demo_thread.join(timeout=15)
+        self.supervisor.join_all({**STOP_JOIN_SECONDS, **{f"headline-translation-{index}": 45
+                                                          for index in range(self.translation_workers)}},
+                                 default=STOP_JOIN_DEFAULT_SECONDS)
 
     def run_stock_news(self):
         # No schema writes or network activity until explicitly enabled.
@@ -2410,6 +2348,11 @@ class AutomaticMonitor:
             # shared lock; no worker should see an uncommitted source revision.
             self.wake_publication_workers()
 
+    def startup_stale_grace_seconds(self):
+        """Seconds after a start during which the durable discovery and body-fetch clocks are not reported as stale: one normal
+        cycle (the discovery overdue threshold, RESEARCH_MONITOR_STALE_SECONDS) plus STARTUP_STALE_MARGIN_SECONDS."""
+        return self.monitor_stale_seconds + STARTUP_STALE_MARGIN_SECONDS
+
     def interval_for(self, ticker):
         provider = monitor.PROVIDERS[ticker]
         if provider.get("pollSeconds"):
@@ -2536,9 +2479,19 @@ class AutomaticMonitor:
         durable_body_fetch["completedSinceStart"] = timestamp_at_or_after(
             durable_body_fetch.get("lastCompletedAt"), state.get("startedAt")
         )
+        # Dec 7: right after a restart the durable poll clocks still hold the previous process's last run, and the first passes of the
+        # new process run under the start-up load (job recovery, cache loads, the first backup). For one normal cycle plus a margin
+        # (startup_stale_grace_seconds) an overdue durable clock is not reported; afterwards real staleness is reported as before.
+        started_age = timestamp_age_seconds(state["startedAt"])
+        startup_grace = self.startup_stale_grace_seconds()
+        in_startup_grace = started_age is not None and started_age < startup_grace
+        state["startupGrace"] = {"graceSeconds": startup_grace, "active": in_startup_grace,
+                                 "suppresses": ["discovery-poll-stale", "body-fetch-stale"]}
+        if isinstance(state.get("retentionPurge"), dict):
+            state["retentionPurge"]["enabled"] = member_data_retention.purge_enabled()   # the variable as read now
         if (
             state["ready"] and durable_body_fetch.get("pollOverdue")
-            and "monitor-stale" not in issues
+            and "monitor-stale" not in issues and not in_startup_grace
         ):
             issues.append("body-fetch-stale")
         durable_discovery = state.get("discoveryRuns") or {}
@@ -2548,11 +2501,10 @@ class AutomaticMonitor:
         if (
             state["ready"] and durable_discovery.get("lastCompletedAt")
             and durable_discovery.get("pollOverdue")
-            and "monitor-stale" not in issues
+            and "monitor-stale" not in issues and not in_startup_grace
         ):
             issues.append("discovery-poll-stale")
         outage = state.get("discoveryOutage") or {}
-        started_age = timestamp_age_seconds(state["startedAt"])
         if state["ready"] and outage.get("allFailing") and started_age is not None and started_age >= DISCOVERY_OUTAGE_GRACE_SECONDS:
             issues.append("discovery-all-sources-failing")
         if monitor.user_agent_normalized():
@@ -3922,9 +3874,14 @@ class AutomaticMonitor:
         return ok
 
     def enforce_data_retention(self):
-        """Nov 20 (owner-approved): purge expired member data after each backup. Off unless RESEARCH_RETENTION_PURGE_ENABLED=true."""
-        if not member_data_retention.purge_enabled():
-            return
+        """Nov 20 (owner-approved): purge expired member data after each backup. Off unless RESEARCH_RETENTION_PURGE_ENABLED=true.
+        Dec 7: each run (or failure) is on /health's retentionPurge block: when, the status and the counts, never a member id."""
+        enabled = member_data_retention.purge_enabled()
+        with self.state_lock:
+            self.state["retentionPurge"]["enabled"] = enabled
+        if not enabled:
+            return None
+        ran_at = utc_now()
         try:
             db = sqlite3.connect(self.db_path, timeout=20)
             try:
@@ -3932,8 +3889,17 @@ class AutomaticMonitor:
             finally:
                 db.close()
             print(json.dumps({"event": "retention-purge", **result}), flush=True)
+            update = {"lastStatus": result.get("status"), "lastError": None,
+                      "lastCounts": {key: value for key, value in result.items() if key != "status"}}
         except Exception as exc:
             print(json.dumps({"event": "retention-purge-failed", "error": type(exc).__name__}), flush=True)
+            result = None
+            update = {"lastStatus": "failed", "lastError": type(exc).__name__}
+        with self.state_lock:
+            purge = self.state["retentionPurge"]
+            purge.update(update, lastRunAt=ran_at)
+            purge["runsSinceStart"] += 1
+        return result
 
     def enforce_backup_retention(self):
         """Delete leftover temporaries and the generations the volume cannot hold; the newest verified snapshot and the live database stay."""
