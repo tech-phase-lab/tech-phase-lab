@@ -569,7 +569,10 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
     assert.equal(document.querySelector('[data-pay-sheet]'), null); assert.ok(document.querySelector('[data-consent-error]'));
     // Yearly + USD picked, tick, 申し込む → the sheet; PayPal keeps the picked currency and period.
     const tab = label => [...document.querySelectorAll('button')].find(b => b.textContent === label);
+    assert.equal(document.querySelector('[data-first-time]'), null); // monthly: the 17%OFF bubble alone (owner pack yearly-first-1207)
     await React.act(async () => { tab('年額').click(); });
+    assert.equal(document.querySelector('[data-first-time]').textContent, '初回限定!!');
+    assert.equal(document.querySelector('[data-first-time]').nextElementSibling.textContent, '17%OFF');
     await React.act(async () => { tab('ドル').click(); });
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await React.act(async () => { subscribe.click(); });

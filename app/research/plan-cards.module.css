@@ -16,7 +16,11 @@
 .tab { min-height:40px; padding:0 0 3px; background:none; border:none; border-bottom:2px solid transparent; font:inherit; font-size:14px; font-weight:700; color:#6f6c63; cursor:pointer; }
 .tab[aria-pressed="true"] { color:#f0d79a; border-bottom-color:#d9b25f; }
 .yearTab { position:relative; display:inline-block; }
-.bubble { position:absolute; bottom:calc(100% - 2px); right:-4px; pointer-events:none; white-space:nowrap; padding:2px 7px; border-radius:7px; background:#e3c07a; color:#140f03; font-size:10px; font-weight:700; letter-spacing:.02em; }
+/* The 17%OFF bubble sits at the bottom of a stack anchored where the bubble always was, so it never moves. With 年額 chosen,
+   「初回限定!!」 is added above it (owner pack yearly-first-1207): the same shape, red, 3px apart; both as wide as the wider one. */
+.bubbleStack { position:absolute; bottom:calc(100% - 2px); right:-4px; display:flex; flex-direction:column; align-items:stretch; gap:3px; pointer-events:none; }
+.bubble { position:relative; pointer-events:none; white-space:nowrap; text-align:center; padding:2px 7px; border-radius:7px; background:#e3c07a; color:#140f03; font-size:10px; font-weight:700; letter-spacing:.02em; }
+.firstTime { white-space:nowrap; text-align:center; padding:2px 7px; border-radius:7px; background:#d63a34; color:#ffffff; font-size:10px; font-weight:700; letter-spacing:.02em; }
 .bubble i { position:absolute; bottom:-3px; right:13px; width:7px; height:7px; background:#e3c07a; transform:rotate(45deg); }
 /* One price block for both cards (PRO and FREE): same size, weight, line height, spacing and margins, so the numbers line up side by side. */
 .priceRow { --price-size:clamp(30px,12.2cqw,48px); display:flex; align-items:baseline; flex-wrap:nowrap; gap:clamp(5px,1.6cqw,8px); margin:10px 0 0; min-height:calc(48px * 1.1); }

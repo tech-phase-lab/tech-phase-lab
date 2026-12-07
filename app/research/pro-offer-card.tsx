@@ -42,7 +42,7 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * was still shown where card payment was not offered, e.g. the owner viewing as FREE).
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearlyEligible = true, notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
   /** Card payment (ROBOT PAYMENT, yen only). When given, 「申し込む」 opens お支払い方法; without it, 「申し込む」 goes straight to PayPal. */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
@@ -53,6 +53,8 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
   /** Signed-out readers on the PRO page (owner pack pro-page-flash-1204): the same 「申し込む」 and gold row; pressing it (ticked) signs in
    * first, then comes back to this page, where the ticked consent and the chosen month/year and currency are kept. */
   signInHref?: string;
+  /** false: this member may not choose yearly (owner pack yearly-first-1207, 4): no 年額 tab, no 17%OFF, no 初回限定!!; monthly only. */
+  yearlyEligible?: boolean;
 }) {
   // Whether 「申し込む」 opens お支払い方法 or goes straight on. The button and consent row never depend on it (owner, Dec 7).
   const [linkCard, setLinkCard] = useState(false);
@@ -87,7 +89,7 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, [purchase]);
   const currency: OfferCurrency = pickedCurrency ?? (ja ? "JPY" : "USD");
-  const period: OfferPeriod = pickedPeriod ?? "month";
+  const period: OfferPeriod = yearlyEligible ? pickedPeriod ?? "month" : "month";
   const pick = (c: OfferCurrency | null, p: OfferPeriod | null) => { const nextC = c ?? pickedCurrency ?? currency, nextP = p ?? pickedPeriod ?? period; setCurrency(nextC); setPeriod(nextP); remember({ currency: nextC, period: nextP }); };
   const price = offerPrice(currency, period, ja);
   const tab = (active: boolean, label: string, onClick: () => void) => <button type="button" className={styles.tab} aria-pressed={active} onClick={onClick}>{label}</button>;
@@ -123,7 +125,10 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
       <div className={styles.tabGroup}>{tab(currency === "JPY", t("日本円", "JPY"), () => pick("JPY", null))}{tab(currency === "USD", t("ドル", "USD"), () => pick("USD", null))}</div>
       <div className={styles.tabGroup}>
         {tab(period === "month", t("月額", "Monthly"), () => pick(null, "month"))}
-        <span className={styles.yearTab}><span className={styles.bubble} aria-hidden="true">{t("17%OFF", "17% OFF")}<i /></span>{tab(period === "year", t("年額", "Yearly"), () => pick(null, "year"))}</span>
+        {yearlyEligible && <span className={styles.yearTab}><span className={styles.bubbleStack} aria-hidden="true">
+          {/* 年額 chosen: 「初回限定!!」 right above the bubble (owner pack yearly-first-1207). Monthly: the bubble alone, as before. */}
+          {period === "year" && <span className={styles.firstTime} data-first-time="">{t("初回限定!!", "At Signup Only")}</span>}
+          <span className={styles.bubble}>{t("17%OFF", "17% OFF")}<i /></span></span>{tab(period === "year", t("年額", "Yearly"), () => pick(null, "year"))}</span>}
       </div>
     </div>
     <p className={styles.priceRow} aria-live="polite">
