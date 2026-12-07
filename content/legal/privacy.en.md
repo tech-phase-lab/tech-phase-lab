@@ -8,13 +8,13 @@ This is an English translation of the Japanese Privacy Policy. If the English an
 - Contract information: plan, contract start date and end date (payment status). We do not receive card numbers or PayPal account details
 - RESOLUTE purchase information: purchase date, payment method, when the Notification Features expire, your automatic renewal setting, and the payment method identifier issued by PayPal (for automatic renewal). We do not receive the card or bank account numbers themselves
 - Settings: display language, notification settings and favorite stocks
-- Saved content: research you save and your memos (notes), the text of questions you send to Ask Rizel, and your reactions to posts
+- Saved content: the text of questions you send to Ask Rizel, your reactions to posts, and research you save and your memos (notes)
 - Notification information: device identifiers needed for browser notifications (Web Push) and phone notifications
 - Access information: pages viewed, device and browser type, and error records
 - Inquiries: the content of your emails
 - RESOLUTE quiz information: your quiz answers and the rules you set (see Section 2)
 
-Holdings information is stored only on your device and not on the Operator's servers (see Section 2).
+As described in Section 2, holdings information is stored only on your device and not on the Operator's servers.
 
 The text of questions you send to Ask Rizel may be shown to other PRO members, without your name or account. Please do not include personal information in your questions.
 
