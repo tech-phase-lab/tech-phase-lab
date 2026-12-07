@@ -58,3 +58,54 @@ WAL内の会員メモ復元、保存先から取得したファイルの使用�
 Railway管理への再接続・鍵再入力は試さず、朝ジョブも変更していない。
 元データにアクセスできる段階で実行し、実ログと保存結果を確認する必要がある。
 保存ゲートはOFF、使用済みAI診断claimは保持。Render待機先は別工程として残す。
+
+## 2026-12-07 追記: モニターの中で毎日実行する(既定 OFF)
+
+公開前のデータ監査で、研究DBの写しが同じ volume 上の約4時間分しかないことを確認した(Railway の volume
+バックアップのスケジュールもなし)。volume は1つのサービスにしか付けられず、別サービスからは研究DBを
+読めないため、上記の処理をモニターの中で1日1回動かす(`scripts/research/offsite_backup.py`)。
+
+- 元: 毎時のローカルスナップショット(`persistence.create_backup` がDBロック下で作成・検証済み)の最新
+  (3時間以内)。DBロック下で `RESEARCH_DATA_DIR/offsite-staging/` にハードリンクしてから写すので、
+  毎時の世代整理で途中に消えない。稼働中のDBへの追加のロックはない。
+- 処理: `external_research_backup.backup()` をそのまま使う(暗号化 → 条件付き保存 → 取得し直し →
+  サイズ/SHA → 認証付き復号・隔離復元・整合性 → 完了manifest → manifest の読み戻し)。保存先は
+  `resolute-backup-external` の `tech-phase/research/v1/dumps/`。バケット内のものは消さない。
+- 通信: boto3 を入れず、`voice_inbox.py` と同じく署名(AWS Signature V4)を自前で付ける。署名は AWS の
+  公開例でテストしている。
+- 時刻: 毎日 `RESEARCH_OFFSITE_BACKUP_HOUR_UTC`(既定 07 UTC = 16:00 JST)。失敗した日は3時間ごとに
+  再試行。結果は `RESEARCH_DATA_DIR/offsite-backup-state.json`(時刻・サイズ・失敗工程のみ)に残し、
+  再起動後も引き継ぐ。
+- 失敗時: ログ `TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_FAILED`(stage と HTTP 状態のみ)、運用インシデント
+  `backup:offsite`(critical)、任意の Healthchecks(`RESEARCH_OFFSITE_BACKUP_PING_URL`、未実行も検知)。
+- /health: `offsiteBackup`(enabled, hourUtc, lastAttemptAt, lastSuccessAt, lastError, lastHttpStatus,
+  lastBytes, restoreVerified, status, overdue)。26時間成功がなければ `offsite-backup-overdue`。
+  バケット名・endpoint・オブジェクト名・鍵は出さない。
+- 一時領域: 写し・暗号文・取得した暗号文・隔離復元が同時にあるため、スナップショットの約4.2倍が必要
+  (現在 約360MB → 約1.5GB)。既定はコンテナの一時領域で、足りなければ volume 上の非公開フォルダー
+  `RESEARCH_DATA_DIR/offsite-work`(中断した回の残りは次の回の前に消す)を使う。どちらも足りなければ
+  `capacity` で止まる。`RESEARCH_OFFSITE_BACKUP_WORKDIR` を設定するとその場所だけを使う。
+- 上限: 元DB 1GiB、SQLite のコピーは120秒(現状の約360MBで約40秒)。
+- `Dockerfile.research-monitor` に `scripts/tech-phase/external_research_backup.py` の COPY を追加。
+  Railway の watch パターンは `scripts/research/**` のため、このファイルだけの変更では再ビルドされない。
+
+### 本番で有効にする手順(オーナー承認が必要。未実施)
+
+研究モニター(env `research-staging` / `research-monitor-staging`)に次を設定する(値はチャットに出さない):
+
+| 変数 | 内容 |
+| --- | --- |
+| `TECH_PHASE_EXTERNAL_BACKUP_ENABLED` | `true` |
+| `MIRROR_DESTINATION_ENDPOINT` | R2 のアカウント endpoint(`https://<account>.r2.cloudflarestorage.com`) |
+| `MIRROR_DESTINATION_BUCKET` | `resolute-backup-external`(これ以外は拒否) |
+| `MIRROR_DESTINATION_REGION` | `auto` |
+| `MIRROR_DESTINATION_ACCESS_KEY_ID` / `MIRROR_DESTINATION_SECRET_ACCESS_KEY` | 研究DB専用の R2 APIトークン(このバケットの Object Read & Write のみ。削除は不要) |
+| `TECH_PHASE_EXTERNAL_KEY_HEX` | 研究DB専用の 32 バイト乱数(64桁16進)。写しを Railway の外に保管 |
+| `RESEARCH_OFFSITE_BACKUP_PING_URL`(任意・新規) | Healthchecks の新しいチェック(日次、猶予3時間) |
+| `RESEARCH_OFFSITE_BACKUP_HOUR_UTC` / `RESEARCH_OFFSITE_BACKUP_WORKDIR`(任意・新規) | 実行時刻 / 一時領域 |
+
+R2 側: `tech-phase/research/v1/dumps/` にライフサイクル(例: 90日で削除)を設定する。1日約360MBなので、
+90日で約32GB(R2 Standard で月0.5ドル未満)。Railway の volume バックアップはこのワークスペースのプランでは
+使えないため、これが研究DBの唯一の外部コピーになる。設定後の最初の起動で1回実行され、`TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_OK`
+(`restore_verified: true`)と /health の `offsiteBackup.status: ok` を確認する。本番データの隔離復元
+(取り出したファイルからの手元復元)は別作業。
