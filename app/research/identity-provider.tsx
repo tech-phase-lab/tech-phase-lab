@@ -50,8 +50,10 @@ function loadLocalizations(): Promise<void> {
       signUp: {...jaJP.signUp, start: {...jaJP.signUp?.start,
         title: "Tech Phaseの無料会員登録", titleCombined: "Tech Phaseの無料会員登録",
         subtitle: "", subtitleCombined: "", actionText: "登録済みの方はこちら", actionLink: "ログイン"}},
+      // The profile row's button: 「プロフィールを更新」 left the name cut to 「HQ …」 on a phone (owner, Dec 7: 「変更」 / "Edit").
+      userProfile: {...jaJP.userProfile, start: {...jaJP.userProfile?.start, profileSection: {...jaJP.userProfile?.start?.profileSection, primaryButton: "変更"}}},
     };
-    localized.en = enUS;
+    localized.en = {...enUS, userProfile: {...enUS.userProfile, start: {...enUS.userProfile?.start, profileSection: {...enUS.userProfile?.start?.profileSection, primaryButton: "Edit"}}}};
   }).catch(error => { loading = null; throw error; });
 }
 // Started as soon as this module runs in the browser, alongside the identity SDK's own download.

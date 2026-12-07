@@ -38,7 +38,9 @@
 .quiet{margin:auto 0;padding:0 4px 20px;color:#8c98ab;font-size:13px;line-height:1.6;text-align:center}
 /* A short phone (375x667): the panel is shorter (above), so the rows' logo and type are a little smaller. */
 @media(max-height:740px){.root{margin-top:18px}.heading{margin-bottom:9px}.logo{width:28px;height:28px;border-radius:8px}.row{grid-template-columns:28px minmax(0,1fr) auto;column-gap:8px}.names b{font-size:13px}.names span{font-size:10.5px}.change{font-size:12.5px}.themes button{height:34px}}
-@media(max-width:374px){.panel{grid-template-columns:132px minmax(0,1fr)}.themes button{padding-left:14px}}
+/* 360px: the theme column 4px wider and its side padding 10px/6px, so 「サイバーセキュリティ」 fits at the existing smaller size, uncut
+   (owner, Dec 7: no smaller tier). */
+@media(max-width:374px){.panel{grid-template-columns:136px minmax(0,1fr)}.themes button{padding-left:10px;padding-right:6px}}
 /* 「今日の注目」 keeps twelve stocks for the PC; a phone shows the first six, as before. */
 .focusRows li:nth-child(n+7){display:none}
 /* PC (1024px+, owner's sample 03, Nov 29): the panel as wide as the search field; the theme list on the left as before, 「今日の注目」 in two

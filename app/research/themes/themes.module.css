@@ -33,6 +33,9 @@
 .chart ol { list-style:none; margin:0; padding:0; }
 .chart li + li { border-top:1px solid #1c2438; }
 .row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"rank who figure" "track track track"; align-items:start; column-gap:12px; row-gap:10px; padding:14px 16px 16px; color:inherit; text-decoration:none; }
+/* 360px: a little less space around the name, so 「サイバーセキュリティ」 keeps one line in the PRO tour's narrower frame (owner, Dec 7; the
+   text size is unchanged). */
+@media (max-width:374px) { .row { column-gap:8px; padding-left:12px; padding-right:12px; } }
 .row:hover { background:#0f1522; }
 .row:focus-visible { outline:2px solid #ecd08e; outline-offset:-2px; }
 .rowButton { width:100%; border:0; background:none; font:inherit; text-align:left; cursor:pointer; }
@@ -40,7 +43,8 @@
 .rankGold { border-color:transparent; color:#241b07; background:linear-gradient(135deg,#fbeab8,#d4aa55 55%,#b8923f); box-shadow:0 0 12px #d4aa5547; }
 .who { grid-area:who; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
 .whoWide { grid-column:rank / who; }
-.who strong { color:#f2f0ea; font:700 16px/1.35 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; overflow-wrap:anywhere; }
+/* Theme names fit one line (lib/research/theme-definitions.ts); a name that still wraps never starts a line with a small kana or 「ー」. */
+.who strong { color:#f2f0ea; font:700 16px/1.35 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; overflow-wrap:anywhere; line-break:strict; }
 .who .ticker { color:#f2c36b; font:700 16px/1.35 "IBM Plex Mono","Geist Mono",ui-monospace,monospace; letter-spacing:.02em; }
 .sub { color:#c5ced9; font:500 14px/1.35 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; overflow-wrap:anywhere; }
 .tag { padding:2px 9px; border:1px solid #8f7a46; border-radius:7px; color:#e0bb69; font:500 12px/1.4 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; font-style:normal; white-space:nowrap; }

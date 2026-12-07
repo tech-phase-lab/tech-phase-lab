@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CHAIN_TAGS, chainAbove, chainCounts, chainLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
+import { CHAIN_TAGS, chainAbove, chainCounts, chainLabel, chainNodeLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
 import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } from "@/lib/research/chain-map-core";
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
@@ -48,7 +48,7 @@ function Card({ company, lang, data, anchor = true }: { company: ChainCompany; l
 /** The one footer line under every relationship map (owner, Nov 25). */
 export const CHAIN_NOTE = { ja: "公式資料で確認できた関係のみ", en: "Only relationships confirmed in official materials" } as const;
 
-const farLabel = (byId: Map<string, ChainCompany>, id: string, lang: "ja" | "en") => { const company = byId.get(id); return company ? chainLabel(company, lang) : id; };
+const farLabel = (byId: Map<string, ChainCompany>, id: string, lang: "ja" | "en") => { const company = byId.get(id); return company ? chainNodeLabel(company, lang) : id; };
 
 /** Every relation's and far link's source as blocks: one per document and quote, listing each company it backs (owner, Nov 25). */
 export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): SourceBlock[] {
@@ -139,7 +139,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   }
 
   const chipOf = (company: ChainCompany) => {
-    const kinds = chainTags(data, company), label = chainLabel(company, lang);
+    const kinds = chainTags(data, company), label = chainNodeLabel(company, lang);
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
