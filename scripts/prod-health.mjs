@@ -20,7 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { memberCookies } from "./prod-smoke.mjs";
-import { marketPhase, usMarketSession } from "../lib/research/us-market-session.ts";
+import { usMarketSession } from "../lib/research/us-market-session.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -254,11 +254,7 @@ export async function run({ base, monitor, now, state, sleep = ms => new Promise
   const site = p => get(`${base}${p}`);
   const http = (r, what) => r.error ? ["FAIL", `${what}: ${r.error}`] : r.status !== 200 || !r.body ? ["FAIL", `${what}: HTTP ${r.status}`] : null;
   const session = usMarketSession(new Date(now));
-  // The overnight session (21:00 to 04:00 New York time, owner overnight-1207) is named, but the price checks still judge it as closed: Twelve Data
-  // gives no overnight prices.
-  const phase = marketPhase(new Date(now));
-  add("市場", "米国市場の状態", ["PASS", phase === "overnight" ? "夜間取引中（株価は直近の終値で判定）" : phase === "pause" ? "夜間取引前の停止中（20:00〜21:00 NY）"
-    : { regular: "通常取引中", pre: "プレマーケット", post: "アフターマーケット", closed: "休場（夜間・週末）", holiday: "米国の祝日" }[session] ?? "カレンダー範囲外"]);
+  add("市場", "米国市場の状態", ["PASS", { regular: "通常取引中", pre: "プレマーケット", post: "アフターマーケット", closed: "休場（夜間・週末）", holiday: "米国の祝日" }[session] ?? "カレンダー範囲外"]);
 
   // Monitor
   const monitorAuth = monitorHeaders(monitor);

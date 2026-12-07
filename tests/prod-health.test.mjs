@@ -22,10 +22,6 @@ test("quotes: minutes old in the session, the last close outside it (no overnigh
   assert.equal(judgeQuotes(quotes(Date.parse("2026-12-04T20:59:00Z")), night)[0], "PASS");
   assert.equal(judgeQuotes(quotes(Date.parse("2026-12-03T20:59:00Z")), night)[0], "FAIL");
   assert.equal(judgeQuotes({ quotes: {} }, night)[0], "FAIL");
-  // Owner, overnight-1207: the overnight session (Tue 01:00 ET = Tue 15:00 JST) is judged against the last close too, never as a live session.
-  const overnight = Date.parse("2026-12-08T06:00:00Z");
-  assert.equal(judgeQuotes(quotes(Date.parse("2026-12-07T20:59:00Z")), overnight)[0], "PASS");
-  assert.equal(judgeQuotes(quotes(Date.parse("2026-12-07T21:30:00Z")), overnight)[0], "PASS");
 });
 
 test("dollar-yen: stale only while FX trades", () => {

@@ -1,6 +1,6 @@
 import type { FavoriteQuote } from "./favorite-lists.ts";
 import { twelveNumber } from "./twelve-data-values.ts";
-import { marketPhase, overnightSession, regularCloseMinutes, usMarketSession } from "./us-market-session.ts";
+import { marketPhase, regularCloseMinutes, usMarketSession } from "./us-market-session.ts";
 
 /** Pure helpers for the Twelve Data price display (cards, detail page, indices). No network, no key. */
 type Row = Record<string, unknown>;
@@ -14,9 +14,8 @@ export type MarketQuote = {
   price: number; change: number | null; percentChange: number | null; previousClose: number | null;
   open: number | null; high: number | null; low: number | null; volume: number | null;
   week52Low: number | null; week52High: number | null; asOf: string; marketOpen: boolean;
-  /** Pre-market / after-hours price (prepost=true), when the provider has one. "overnight": a print stamped inside the overnight session (21:00 to
-   * 04:00 New York time; owner, overnight-1207). Twelve Data gives none yet (Dec 7); only the market board's three cards show one (shownOvernight). */
-  extended: { price: number; change: number | null; percentChange: number | null; asOf: string; session: "pre" | "post" | "overnight" } | null;
+  /** Pre-market / after-hours price (prepost=true), when the provider has one. */
+  extended: { price: number; change: number | null; percentChange: number | null; asOf: string; session: "pre" | "post" } | null;
   /** The provider's session date (`datetime`, YYYY-MM-DD): the day the change and volume belong to. Absent in copies stored before Nov 27. */
   session?: string | null;
   /** The last trade's time (`last_quote_at`) when the provider gives one; never the day bar's opening `timestamp`. */
@@ -45,7 +44,7 @@ export function parseQuote(raw: unknown, ticker: string): MarketQuote | null {
   // A print stamped inside the regular session (owner, Nov 29: BJRI's 「After 12:59:00」 on the 13:00 half day) is the regular session's last trade,
   // not an after-hours price: it is dropped rather than labelled 「時間外」.
   const extIso = extPrice !== null && extPrice > 0 && extAt !== null && extAt > 0 ? new Date(extAt * 1000).toISOString() : null;
-  const extSession = extIso === null ? null : overnightSession(new Date(extIso)) ? "overnight" as const : extendedSessionAt(extIso);
+  const extSession = extIso === null ? null : extendedSessionAt(extIso);
   // A pre-market / after-hours price more than half away from the close is a broken print, not a move (owner, Dec 2: APLX at 22.22 against a 1.95
   // close, +1039%, was another ticker's price): it is dropped, so the row shows 「時間外 —」 rather than a false number.
   const extSane = extPrice !== null && price > 0 && Math.abs(extPrice - price) / price <= EXTENDED_MAX_MOVE;
@@ -164,32 +163,27 @@ export function toFavoriteQuote(q: MarketQuote, intraday: Bar[] = [], now = Date
   // The provider's extended_timestamp / price can stand still for hours for some stocks while their 5-minute bars go on (owner, Nov 25: GOOGL's
   // after-hours print was three hours old while its bars ran to the minute). A newer pre-market / after-hours bar of the row's own chart is then
   // the session's price; it is the same series the chart draws, so the price and the chart's last point agree.
-  // An overnight bar (21:00 to 04:00) is not a pre-market / after-hours price (owner, overnight-1207).
-  const lastBar = intraday[intraday.length - 1], barIso = lastBar && isExtendedBar(lastBar) && !overnightSession(new Date(easternToIso(lastBar.at))) ? easternToIso(lastBar.at) : "";
+  const lastBar = intraday[intraday.length - 1], barIso = lastBar && isExtendedBar(lastBar) ? easternToIso(lastBar.at) : "";
   if (barIso && q.price > 0 && lastBar.close > 0 && Math.abs(lastBar.close - q.price) / q.price <= EXTENDED_MAX_MOVE && (!extended || Date.parse(barIso) > Date.parse(extended.asOf))) {
     const minutes = Number(lastBar.at.slice(11, 13)) * 60 + Number(lastBar.at.slice(14, 16));
     extended = { price: lastBar.close, change: lastBar.close - q.price, percentChange: (lastBar.close - q.price) / q.price * 100, asOf: barIso, session: minutes < 9 * 60 + 30 ? "pre" : "post" };
   }
   // A copy stored before the regular-session check (parseQuote) may still carry a print from inside the regular session: never a 時間外 price.
-  // An overnight print is never labelled プレ / 時間外 either (owner, overnight-1207): extendedSessionAt gives null for it.
-  const session = extended ? extendedSessionAt(extended.asOf) : null;
-  const shown = extended && session !== null ? { ...extended, session } : null;
+  if (extended) { const at = extendedSessionAt(extended.asOf); extended = at === null ? null : { ...extended, session: at }; }
   const history = intraday.map(b => ({ at: easternToIso(b.at), price: b.close })).filter(p => Number.isFinite(Date.parse(p.at)));
   return { ticker: q.ticker, price: q.price, change: q.change, percentChange: q.percentChange, currency: q.currency, asOf: q.asOf,
     session: q.marketOpen ? "regular" : "closed", delayed: false, source: "twelve-data", ...(history.length > 1 ? { history } : {}),
-    ...(shown && shown.percentChange !== null && Number.isFinite(shown.percentChange) ? { extended: { price: shown.price, percentChange: shown.percentChange, asOf: shown.asOf, session: shown.session, live: extendedIsCurrent(shown, now) } } : {}) };
+    ...(extended && extended.percentChange !== null && Number.isFinite(extended.percentChange) ? { extended: { price: extended.price, percentChange: extended.percentChange, asOf: extended.asOf, session: extended.session, live: extendedIsCurrent(extended, now) } } : {}) };
 }
 
 const easternDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 
 const easternWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" });
 /** The extended session a print's time belongs to (New York clock, NYSE calendar with its 13:00 early closes): "pre" before 09:30, "post" from the
- * regular close (16:00, or 13:00 on an early-close day) on, or null for a print stamped inside the regular session, on a weekend or on a holiday,
- * or inside the overnight session (21:00 to 04:00; owner, overnight-1207: an overnight price is 「夜間」, never 「プレ」 / 「時間外」). */
+ * regular close (16:00, or 13:00 on an early-close day) on, or null for a print stamped inside the regular session, on a weekend or on a holiday. */
 export function extendedSessionAt(asOf: string): "pre" | "post" | null {
   const at = Date.parse(asOf);
   if (!Number.isFinite(at)) return null;
-  if (overnightSession(new Date(at))) return null;
   const known = usMarketSession(new Date(at));
   if (known === "regular" || known === "holiday") return null;
   if (known === null && marketPhase(new Date(at)) === "regular") return null;
@@ -201,7 +195,7 @@ export const EXTENDED_MIN_PERCENT = 0.005;
 /** The pre-market / after-hours line a page may show for a quote, or null (owner, Nov 28–29). Left out: a move that rounds to ±0.00%, a print stamped
  * inside the regular session (BJRI 「After 12:59」 on the 13:00 half day), and a print older than the quote's own regular-session price (an earlier
  * day's after-hours, or a pre-market price once that day's regular session has traded). The session is re-read from the print's own time. */
-export function shownExtended<E extends { price: number; percentChange: number | null; asOf: string; session: "pre" | "post" | "overnight" }>(
+export function shownExtended<E extends { price: number; percentChange: number | null; asOf: string; session: "pre" | "post" }>(
   ext: E | null | undefined, regularAsOf?: string | null): (E & { percentChange: number }) | null {
   if (!ext || !Number.isFinite(ext.price) || !(ext.price > 0)) return null;
   const percent = ext.percentChange;
@@ -216,23 +210,9 @@ export function shownExtended<E extends { price: number; percentChange: number |
   }
   return { ...ext, session, percentChange: percent };
 }
-/** The overnight line of the market board's three cards (owner, overnight-1207 §2/§3), or null: a print stamped inside the overnight session under
- * way now (21:00 to 04:00 New York time), with its move from the previous regular session's close (the provider's extended_percent_change, as for
- * 時間外). Twelve Data gives no overnight prices yet (Dec 7): the cards show 「夜間 —」 until it does, then this number by itself. */
-export function shownOvernight<E extends { price: number; percentChange: number | null; asOf: string; session: string }>(
-  ext: E | null | undefined, now: number): (E & { percentChange: number }) | null {
-  if (!ext || !Number.isFinite(ext.price) || !(ext.price > 0)) return null;
-  const at = Date.parse(ext.asOf), percent = ext.percentChange;
-  if (!Number.isFinite(at) || !Number.isFinite(now) || at > now + 60_000 || now - at > OVERNIGHT_HOURS * 3_600_000) return null;
-  if (!overnightSession(new Date(now)) || !overnightSession(new Date(at))) return null;
-  if (percent === null || !Number.isFinite(percent) || Math.abs(percent) < EXTENDED_MIN_PERCENT) return null;
-  return { ...ext, percentChange: percent };
-}
-/** The overnight session's length (21:00 to 04:00): a print older than this is from an earlier night. */
-const OVERNIGHT_HOURS = 7;
 /** True while the pre-market / after-hours session the price belongs to is the one under way now (New York clock, same day). However old the print
  * (the provider's time trails the clock, and a stock can go long without a print), it is still that session's latest price, so every row of a list
- * shows 「プレ」/「時間外」 during that session (owner, Nov 18: SNDK; Nov 25: MRVL, then GOOGL with a print three hours old). */
+ * shows 「プレ」/「アフター」 during that session (owner, Nov 18: SNDK; Nov 25: MRVL, then GOOGL with a print three hours old). */
 export function extendedIsCurrent(extended: { asOf: string; session: "pre" | "post" }, now = Date.now()): boolean {
   const at = Date.parse(extended.asOf);
   if (!Number.isFinite(at) || !Number.isFinite(now) || at > now + 60_000) return false;

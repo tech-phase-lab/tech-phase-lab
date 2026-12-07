@@ -1,4 +1,4 @@
-import { displayClock, zoneLabel } from "./display-time.ts";
+import { displayClock, displayParts, zoneLabel } from "./display-time.ts";
 /** U.S. stock market session from the clock and the NYSE holiday calendar.
  * The calendar below covers 2026 and 2027 only; outside it the session is
  * unknown (null) rather than guessed. Verify and extend it each December. */
@@ -43,34 +43,23 @@ export function usMarketSession(at: Date): MarketSession | null {
   return "closed";
 }
 
-/** What the market-board banner says: pre-market, regular trading, after-hours, the overnight session, the one-hour pause before it, or closed
- * (weekends and holidays included). Decided on New York time, so daylight saving needs no fixed Tokyo hours. Outside the holiday calendar the
- * weekday and the clock decide, and there is no overnight session (overnightSession).
- * The overnight session (owner, overnight-1207: Nasdaq and NYSE Arca from Sun Dec 6, 2026): 21:00 to 04:00 New York time, from Sunday 21:00 to
- * Friday 04:00; "pause" is 20:00 to 21:00 Monday to Thursday, the hour before an overnight session. Twelve Data gives no overnight prices yet
- * (checked Dec 7), so "overnight" and "pause" are not a live price session anywhere: only the market board's words change (quietPhase). */
-export type MarketPhase = "pre" | "regular" | "post" | "overnight" | "pause" | "closed";
+/** What the market-board banner says: pre-market, regular trading, after-hours, or closed (weekends and holidays included).
+ * Decided on New York time, so daylight saving needs no fixed Tokyo hours. Outside the holiday calendar the weekday and the clock decide. */
+export type MarketPhase = "pre" | "regular" | "post" | "closed";
 export function marketPhase(at: Date): MarketPhase {
-  if (overnightSession(at)) return "overnight";
   const known = usMarketSession(at);
   if (known === "pre" || known === "regular" || known === "post") return known;
-  if (known !== null) return overnightPause(at) ? "pause" : "closed";
+  if (known !== null) return "closed";
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(at).map(part => [part.type, part.value]));
   if (parts.weekday === "Sat" || parts.weekday === "Sun") return "closed";
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);
   return minutes >= 570 && minutes < 960 ? "regular" : minutes >= 240 && minutes < 570 ? "pre" : minutes >= 960 && minutes < 1200 ? "post" : "closed";
 }
-/** True for the phases with no price the site can show now: closed, the 20:00–21:00 pause, and the overnight session while Twelve Data gives no
- * overnight prices (Dec 7). Pages that showed a close while the market was shut keep doing so then (watchlist, stock page). */
-export const quietPhase = (phase: MarketPhase) => phase === "closed" || phase === "pause" || phase === "overnight";
-/** "取引中 ・ 06:20 JST" parts: the state word (Japanese / English) and whether the mint point is lit. The overnight session's point stays dark
- * while Twelve Data gives no overnight prices (owner, overnight-1207 §3); the market board lights it once overnight prices come in. The pause
- * reads as closed (the board shows its countdown band instead). */
+/** "取引中 ・ 06:20 JST" parts: the state word (Japanese / English) and whether the mint point is lit. */
 export function marketBanner(phase: MarketPhase): { ja: string; en: string; lit: boolean } {
   return phase === "pre" ? { ja: "プレ取引中", en: "Pre-market", lit: true } : phase === "regular" ? { ja: "取引中", en: "Open", lit: true }
-    : phase === "post" ? { ja: "アフター取引中", en: "After-hours", lit: true } : phase === "overnight" ? { ja: "夜間取引中", en: "Overnight", lit: false }
-    : { ja: "取引終了", en: "Closed", lit: false };
+    : phase === "post" ? { ja: "アフター取引中", en: "After-hours", lit: true } : { ja: "取引終了", en: "Closed", lit: false };
 }
 /** "取引中 ・ 06:20:35 JST" / "Open · 16:20:35 ET": the state word and a running clock (to the second; Japan time in Japanese, U.S. Eastern in English,
  * owner Nov 17). `clockAt` is the current time, ticking every second on the page (owner, Nov 24: the time stood still at the last read); no time before
@@ -105,8 +94,6 @@ function newYorkDay(at: Date): { date: string; weekday: number; minutes: number 
 /** A New York calendar date ("2026-11-13", read as UTC noon so steps of a day never slip) is a trading day: a weekday that is not a listed holiday. */
 const tradingDate = (noon: number) => { const d = new Date(noon), weekday = d.getUTCDay(); return weekday !== 0 && weekday !== 6 && !HOLIDAYS.has(d.toISOString().slice(0, 10)); };
 export function closedDayClose(at: Date): ClosedDay | null {
-  // Sunday 21:00 to Monday 04:00 is an overnight session now (owner, overnight-1207): not a closed day.
-  if (overnightSession(at)) return null;
   const now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
   if (tradingDate(noon) && (now.minutes >= 4 * 60 || tradingDate(noon - DAY_MS))) return null;
   let day = noon - DAY_MS;
@@ -118,8 +105,6 @@ export function closedDayClose(at: Date): ClosedDay | null {
  * (20:00 New York time) until the next pre-market starts at 04:00, which shows that evening's (or the previous trading day's) close.
  * closedDayClose itself is unchanged: it still marks weekends and holidays, where the after-hours line under the cards is dropped. */
 export function closedBandClose(at: Date): ClosedDay | null {
-  // Not during the overnight session (owner, overnight-1207 §3: the weekday-night band is not shown in its hours).
-  if (overnightSession(at)) return null;
   const weekend = closedDayClose(at);
   if (weekend) return weekend;
   const now = newYorkDay(at);
@@ -147,20 +132,28 @@ export function closedDayCloseLabel(close: ClosedDay, ja: boolean): string {
 }
 /** The words before the countdown on the closed-day band. */
 export const preMarketCountdownLead = (ja: boolean) => ja ? "プレ開始まで" : "Pre-market in";
-/** The same words when the band counts down to an overnight session (owner, overnight-1207). */
-export const overnightCountdownLead = (ja: boolean) => ja ? "夜間取引開始まで" : "Overnight in";
+/** The band counts down only when the next pre-market opens within this (owner, market-board-1207 §1); further away (after Friday's session,
+ * weekends, before a holiday) it names the day and time it opens instead, never a count with days in it. */
+export const PRE_COUNTDOWN_MS = 86_400_000;
+/** The words before the opening day and time on the closed-day band. */
+export const preMarketOpensLead = (ja: boolean) => ja ? "プレ開始" : "Pre-market opens";
+/** "12/14(月) 18:00" (Japan time) / "Mon 12/14 04:00" (U.S. Eastern, as the English site's other times; no zone label, as the pack writes it, so
+ * the line keeps one line at 360px): when the next pre-market opens (nextPreMarketOpen: 04:00 New York time, so daylight saving moves the Japan
+ * time by itself). */
+export function preMarketOpensAt(opensAt: number, ja: boolean): string {
+  const lang = ja ? "ja" : "en";
+  const parts = Object.fromEntries(displayParts(opensAt, lang, { weekday: "short", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-US")
+    .map(part => [part.type, part.value]));
+  const weekday = WEEKDAYS.indexOf(parts.weekday), clock = `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`;
+  return ja ? `${parts.month}/${parts.day}(${"日月火水木金土"[weekday]}) ${clock}` : `${parts.weekday} ${parts.month}/${parts.day} ${clock}`;
+}
 
 /** 04:00 New York time on a New York date ("2026-11-30", read as UTC noon), as an instant: 09:00 UTC in standard time, 08:00 UTC in daylight time.
  * The clocks change at 02:00, so 04:00 is never skipped or doubled. */
 function preMarketOpenAt(noon: number): number {
-  return newYorkHourAt(noon, 4);
-}
-/** `hour`:00 New York time on a New York date (read as UTC noon), as an instant: the hour in standard time (UTC-5), one hour earlier in daylight
- * time. The clocks change at 02:00, so 04:00 and 21:00 are never skipped or doubled. */
-function newYorkHourAt(noon: number, hour: number): number {
-  const standard = noon + (hour + 5 - 12) * 3_600_000;
-  const seen = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).format(new Date(standard)));
-  return standard - ((seen - hour + 24) % 24) * 3_600_000;
+  const standard = noon - 3 * 3_600_000; // 09:00 UTC that day
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).format(new Date(standard)));
+  return standard - (hour - 4) * 3_600_000;
 }
 /** When the next pre-market opens (04:00 New York time on the next trading day), from `at`, using the same holiday calendar and daylight-saving rules
  * as closedDayClose: today's 04:00 when today trades and it is not 04:00 yet, else the next trading day's. The closed-day band counts down to it. */
@@ -169,42 +162,6 @@ export function nextPreMarketOpen(at: Date): number {
   let day = tradingDate(noon) && now.minutes < 4 * 60 ? noon : noon + DAY_MS;
   while (!tradingDate(day)) day += DAY_MS;
   return preMarketOpenAt(day);
-}
-/** Whether an overnight session (owner, overnight-1207) runs from 21:00 New York time on the evening of `evening` (a New York date read as UTC
- * noon) to 04:00 the next morning: when the next day trades and the evening is a trading day or a Sunday. Around an NYSE holiday (the night before
- * it and the night of it) Nasdaq's own schedule is not known here, so there is none (§2: 分からないときは夜間取引なし); outside the 2026–2027
- * holiday calendar there is none either. */
-function overnightAfter(evening: number): boolean {
-  const next = evening + DAY_MS, known = (t: number) => { const year = new Date(t).getUTCFullYear(); return year >= 2026 && year <= 2027; };
-  if (!known(evening) || !known(next)) return false;
-  return tradingDate(next) && (tradingDate(evening) || new Date(evening).getUTCDay() === 0);
-}
-/** True during an overnight session: 21:00 to 04:00 New York time, from Sunday 21:00 to Friday 04:00 (overnightAfter). */
-export function overnightSession(at: Date): boolean {
-  if (!Number.isFinite(at.getTime())) return false;
-  const now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
-  if (now.minutes >= 21 * 60) return overnightAfter(noon);
-  if (now.minutes < 4 * 60) return overnightAfter(noon - DAY_MS);
-  return false;
-}
-/** True during the one-hour pause (20:00 to 21:00 New York time, Monday to Thursday) before an overnight session. */
-export function overnightPause(at: Date): boolean {
-  if (!Number.isFinite(at.getTime())) return false;
-  const now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
-  // A Sunday's 20:00 is still the weekend (closed); the pause follows a trading day's after-hours session.
-  return now.minutes >= 20 * 60 && now.minutes < 21 * 60 && tradingDate(noon) && overnightAfter(noon);
-}
-/** What the closed-day band counts down to (owner, overnight-1207): the next overnight session's start (21:00 New York time) when it comes before
- * the next pre-market (04:00), else the pre-market. During the pause and on a weekend that is the overnight session; around a holiday, where no
- * overnight session is held, the pre-market as before. */
-export function nextSessionOpen(at: Date): { at: number; overnight: boolean } {
-  const pre = nextPreMarketOpen(at), now = newYorkDay(at), noon = Date.parse(`${now.date}T12:00:00Z`);
-  for (let day = now.minutes < 21 * 60 ? noon : noon + DAY_MS; day < noon + 10 * DAY_MS; day += DAY_MS) {
-    if (!overnightAfter(day)) continue;
-    const start = newYorkHourAt(day, 21);
-    return start < pre ? { at: start, overnight: true } : { at: pre, overnight: false };
-  }
-  return { at: pre, overnight: false };
 }
 /** The countdown on the closed-day band (owner, login-check-market-1130): "6:12:01" (hours:minutes:seconds), with the days in front from 24 hours
  * on ("1日 21:12:01" / "1d 21:12:01"). Whole seconds are rounded up, so the last second shown is 0:00:01 and the band switches at 0. */

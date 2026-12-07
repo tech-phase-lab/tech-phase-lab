@@ -10,7 +10,7 @@ import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, show
 import { useResearchLanguage } from "../use-research-language";
 import StarButton from "./star-button";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
-import { closeOfDayLabel, lastCloseDay, marketPhase, quietPhase } from "@/lib/research/us-market-session";
+import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
 import { useMinute } from "./use-minute";
 import styles from "./price.module.css";
 
@@ -38,9 +38,8 @@ export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote;
   const open = quote.session === "regular";
   const minute = useMinute();
   const now = at ?? minute;
-  // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値"). The overnight session
-  // and the pause before it count as that while Twelve Data gives no overnight prices (owner, overnight-1207).
-  if (!open && now !== null && quietPhase(marketPhase(new Date(now)))) {
+  // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
+  if (!open && now !== null && marketPhase(new Date(now)) === "closed") {
     const close = lastCloseDay(new Date(now));
     return <><span className={styles.dot} data-open={false} aria-hidden="true" /><span>{ja ? `取引終了・${closeOfDayLabel(close, true)}` : `Closed · ${closeOfDayLabel(close, false).replace("Close · ", "")} close`}</span></>;
   }
@@ -53,7 +52,7 @@ export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {
   if (!ext) return null;
   const amount = ext.price - quote.price, tone = toneOf(ext.percentChange);
   return <div className={styles.ext}>
-    <span className={styles.extLeft}><span className={styles.extLabel}>{ext.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "時間外" : "After")}</span><span className={styles.extTime}><span className={styles.live} aria-hidden="true" />{clock(ext.asOf, true, ja)}</span></span>
+    <span className={styles.extLeft}><span className={styles.extLabel}>{ext.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After")}</span><span className={styles.extTime}><span className={styles.live} aria-hidden="true" />{clock(ext.asOf, true, ja)}</span></span>
     <span className={styles.extRight}><b>{plain(ext.price)}</b><span className={styles[tone]}>{signedBoth(amount, ext.percentChange)}</span></span>
   </div>;
 }
@@ -126,7 +125,6 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
   const hide = variant === "gauge" && hidden;
   const tone = toneOf(quote.percentChange);
-  const arrow = tone === "up" ? "▲" : tone === "down" ? "▼" : "–";
   const open = link && <Link className={styles.open} href={detailHref(ticker, from)} aria-label={ja ? `${title}（${ticker}）の詳細を開く` : `Open ${title} (${ticker}) details`} />;
   const eye = star ? <StarButton ticker={ticker} name={title} /> : variant === "gauge" && <Eye hidden={hidden} onToggle={() => setHidden(!hidden)} label={hidden ? (ja ? "数字を表示する" : "Show numbers") : (ja ? "数字を隠す" : "Hide numbers")} />;
   if (hide) return <><section className={`${styles.card} ${styles.hiddenCard}`} aria-label={`${title} ${ticker}`}>{open}
@@ -138,7 +136,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
   </div>;
   const priceText = plain(quote.price);
-  const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>
+  const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>
     <span className={`${styles.amount} ${styles[tone]}`}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></>;
   return <><section className={`${styles.card} ${frame}`} aria-label={`${title} ${ticker}`}>{open}{header}
     {variant === "gauge" ? <>

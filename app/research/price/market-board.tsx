@@ -6,8 +6,8 @@ import { useMinute, useSecond } from "./use-minute";
 import { useChartStore } from "./use-chart-store";
 import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
-import { shownExtended, shownOvernight, signedPercent, type Bar } from "@/lib/research/market-quote";
-import { bannerLine, closedBandClose, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextSessionOpen, overnightCountdownLead, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
+import { extendedIsCurrent, shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
+import { PRE_COUNTDOWN_MS, bannerLine, closedBandClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, preMarketOpensAt, preMarketOpensLead, type ClosedDay } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
@@ -152,22 +152,29 @@ function BigPrice({ scope, value, text }: { scope: string; value: number | null;
 }
 function ExtLine({ id, ext, label }: { id: string; ext: NonNullable<BoardQuote["extended"]>; label: string }) {
   const flash = useFlash(id, ext.price);
-  return <span key={flash.n} className={`${styles.colExt} ${styles[toneOf(ext.percentChange)]} ${flashClass(flash.dir)}`}><small>{label}</small>{signedPercent(ext.percentChange ?? 0)}</span>;
+  return <span key={flash.n} className={`${styles.colExt} ${flashClass(flash.dir)}`}><small>{label}</small><span className={styles[toneOf(ext.percentChange)]}>{signedPercent(ext.percentChange ?? 0)}</span></span>;
 }
 
 /** The running clock of the status line (owner, Nov 24: "プレ取引中 ・ 22:23:50 JST" did not move). Its own component, so only these words
  * re-render every second, not the board and its chart. The age of the prices is said beside it when the reads have stopped, never by freezing it. */
 /** The closed-day band (owner, login-check-market-1130), one line: 「11/27(金)終値」, a thin divider, 「プレ開始まで」 and a countdown to the next
- * pre-market open (04:00 New York time), ticking every second. At 0 it gives way to the usual line (`open`). During the 20:00–21:00 pause and on
- * weekends it counts down to the overnight session (21:00 New York time) with 「夜間取引開始まで」 (owner, overnight-1207; `overnight`). */
-function ClosedBand({ ja, close, opensAt, overnight, minute, open }: { ja: boolean; close: ClosedDay; opensAt: number; overnight: boolean; minute: number; open: ReactNode }) {
+ * pre-market open (04:00 New York time), ticking every second. At 0 it gives way to the usual pre-market line (`open`). */
+function ClosedBand({ ja, close, opensAt, minute, open }: { ja: boolean; close: ClosedDay; opensAt: number; minute: number; open: ReactNode }) {
   const now = useSecond() ?? minute;
   const left = opensAt - now;
   if (left <= 0) return open;
+  // Owner, market-board-1207 §1: more than 24 hours away (after Friday's session, weekends, before a holiday) the band names the day and time the
+  // pre-market opens, in near-white text: 「12/11(金)終値 ｜ プレ開始 12/14(月) 18:00」. Within 24 hours, the mint countdown as before.
+  if (left > PRE_COUNTDOWN_MS) return <span className={styles.closedBand}>
+    <span className={styles.closedText}>{closedDayCloseLabel(close, ja)}</span>
+    <i className={styles.closedRule} aria-hidden="true" />
+    <span className={styles.closedText}>{preMarketOpensLead(ja)}</span>
+    <span className={styles.opensAt}>{preMarketOpensAt(opensAt, ja)}</span>
+  </span>;
   return <span className={styles.closedBand}>
     <span className={styles.closedText}>{closedDayCloseLabel(close, ja)}</span>
     <i className={styles.closedRule} aria-hidden="true" />
-    <span className={styles.closedText}>{overnight ? overnightCountdownLead(ja) : preMarketCountdownLead(ja)}</span>
+    <span className={styles.closedText}>{preMarketCountdownLead(ja)}</span>
     <b className={styles.countdown}>{preMarketCountdown(left, ja)}</b>
   </span>;
 }
@@ -282,15 +289,9 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const now = useMinute();
   // Before the page has a clock (the server's first screen) the session is not known: no lit point and no 時間外 slot yet.
   const phase = now === null ? null : marketPhase(new Date(now)), banner = phase === null ? null : marketBanner(phase);
-  // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130)
-  // and no after-hours line under the cards (owner, Nov 15).
-  const closedDay = now === null ? null : closedDayClose(new Date(now));
-  // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204). Since the
-  // overnight session (owner, overnight-1207) that is the 20:00–21:00 pause only; it counts down to the overnight session, as weekends do.
-  const bandClose = now === null ? null : closedBandClose(new Date(now)), opens = now === null ? null : nextSessionOpen(new Date(now));
-  // The overnight session (21:00 to 04:00 New York time): 「夜間 —」 under each card while Twelve Data gives no overnight prices (Dec 7); a card
-  // whose quote carries a print of tonight's session shows its move from the previous close (「夜間 +0.12%」) by itself, and the point lights then.
-  const overnight = phase === "overnight", overnightPriced = overnight && now !== null && INDEX_ETFS.some(item => shownOvernight(indexQuotes?.[item.id]?.extended, now));
+  // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130).
+  // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204).
+  const bandClose = now === null ? null : closedBandClose(new Date(now));
   const shownPrice = quote?.price ?? last?.close ?? null;
   const tone = toneOf(quote?.percentChange ?? null);
   const first = indexQuotes ? Object.values(indexQuotes)[0] : undefined;
@@ -300,30 +301,37 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const bar = active ?? day ?? last;
 
   const t = (a: string, b: string) => ja ? a : b;
+  // The pre-market / after-hours move of a card, only while that session is under way now (owner, market-board-1207 §1); null otherwise.
+  const sessionMove = (q: BoardQuote | undefined) => {
+    if (now === null || (phase !== "pre" && phase !== "post")) return null;
+    const ext = shownExtended(q?.extended, q?.asOf);
+    return ext && ext.session === phase && extendedIsCurrent(ext, now) ? ext : null;
+  };
+  const sessionLabel = phase === "pre" ? t("プレ", "Pre") : t("アフター", "After");
   const num = (value: number) => formatPrice(value, entry.kind).replace(/^\$/, "");
   // The price tag on the right shows the big price above (owner, Nov 14); the mint band and its one word only while it is pre-market or after-hours now (intraday charts).
   const tag = shownPrice === null ? undefined : { price: shownPrice, text: num(shownPrice), tone };
   const pick = (id: string) => { setSelected(id); setActive(null); };
   const name = (p: BoardPeriod) => PERIOD_LABEL[p][ja ? "ja" : "en"];
   const tabs = useFittedLabels(lang);
-  const lit = (banner?.lit ?? false) || overnightPriced;
-  const openLine = <><span key={board.at} className={styles.dot} data-open={lit} data-pulse={lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
+  const openLine = <><span key={board.at} className={styles.dot} data-open={banner?.lit ?? false} data-pulse={banner?.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}
-      <div className={styles.state} data-closed-band={first && bandClose ? "true" : undefined}>{first ? bandClose && now !== null && opens ? <ClosedBand ja={ja} close={bandClose} opensAt={opens.at} overnight={opens.overnight} minute={now} open={openLine} />
+      <div className={styles.state} data-closed-band={first && bandClose ? "true" : undefined}>{first ? bandClose && now !== null ? <ClosedBand ja={ja} close={bandClose} opensAt={nextPreMarketOpen(new Date(now))} minute={now} open={openLine} />
         : openLine : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
-        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = overnight ? now === null ? null : shownOvernight(q?.extended, now) : shownExtended(q?.extended, q?.asOf);
-        const extLabel = overnight ? t("夜間 ", "Overnight ") : t("時間外 ", "Ext. ");
-        // Owner, Dec 2: outside the regular session (or whenever another card shows one) every card keeps the 時間外 slot, so the three stay the same height;
-        // a card with no extended trade yet shows a grey 「時間外 —」 and switches to the number once a trade comes in.
-        const extSlot = phase !== null && !closedDay && (phase !== "regular" || INDEX_ETFS.some(other => shownExtended(indexQuotes?.[other.id]?.extended, indexQuotes?.[other.id]?.asOf)));
+        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = sessionMove(q);
+        // Owner, market-board-1207 §1: the line under each card only while the pre-market (「プレ +0.30%」) or the after-hours session (「アフター +0.30%」)
+        // is under way, with that session's own move. Never in the hours without data (20:00 to 04:00 New York time), on weekends or holidays (not even
+        // the last after-hours move), nor in the regular session. A card with no move yet keeps the line's height but shows nothing (no 「—」);
+        // when none of the three has one, the line is left out of all three, so they stay the same height.
+        const extSlot = INDEX_ETFS.some(other => sessionMove(indexQuotes?.[other.id]));
         return <button type="button" key={item.id} className={styles.col} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setActive(null); if (lev) setCategory(CATEGORIES[0].id); }} aria-label={`${item.short} ${ja ? item.sub.ja : item.sub.en}`}>
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
-          <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : `${tn === "up" ? "▲" : tn === "down" ? "▼" : "–"} ${signedPercent(q.percentChange)}`}</span>
-          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={extLabel} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none><small>{extLabel}</small>—</span>)}
+          <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : signedPercent(q.percentChange)}</span>
+          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={sessionLabel} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none aria-hidden="true"><small>{sessionLabel}</small>+0.00%</span>)}
         </button>;
       })}</div>
     </section>
@@ -342,7 +350,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
         : <h2 className={styles.panelName}>{ja ? entry.ja : entry.en}</h2>}
         <div className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></div></div>
       <div className={styles.big}><BigPrice scope={selected} value={shownPrice} text={shownPrice === null ? "—" : formatPrice(shownPrice, entry.kind)} />
-        {quote?.percentChange != null && <span className={`${styles.chip} ${styles[tone]}`} style={{ fontSize: 13 }}>{tone === "up" ? "▲" : tone === "down" ? "▼" : "–"} {signedPercent(quote.percentChange)}</span>}</div>
+        {quote?.percentChange != null && <span className={`${styles.chip} ${styles[tone]}`} style={{ fontSize: 13 }}>{signedPercent(quote.percentChange)}</span>}</div>
       {mode === "candles" && bar && <div className={styles.ohlc} aria-live="polite">
         <span><small>{t("始値", "Open")}</small><b>{num(bar.open)}</b></span><span><small>{t("高値", "High")}</small><b>{num(bar.high)}</b></span><span><small>{t("安値", "Low")}</small><b>{num(bar.low)}</b></span><span data-close="true"><small>{t("終値", "Close")}</small><b>{num(bar.close)}</b></span></div>}
       {mode === "candles" && !bar && loading && <div className={styles.ohlc} aria-hidden="true" style={{ visibility: "hidden" }}>{[0, 1, 2, 3].map(index => <span key={index}><small>&nbsp;</small><b>&nbsp;</b></span>)}</div>}

@@ -8,7 +8,7 @@ import { groupOf, themeById, type GroupFilter, type ThemeDefinition } from "@/li
 import { themeGroupParam, themeStockHref } from "@/lib/research/theme-return";
 import { rankThemes, type ThemeRow } from "@/lib/research/theme-ranking";
 import namesFile from "@/lib/research/theme-stock-names.json";
-import { BasisLine, DataProblem, DivergingChart, PeriodPills, arrow, signed, toneClass, updateNote, usePeriod, useThemeData } from "./parts";
+import { BasisLine, DataProblem, DivergingChart, PeriodPills, signed, toneClass, updateNote, usePeriod, useThemeData } from "./parts";
 import styles from "./themes.module.css";
 
 const names = namesFile as Record<string, { ja: string; en: string }>;
@@ -24,7 +24,7 @@ export function ThemeCard({ theme, row, ja }: { theme: ThemeDefinition; row: The
     <p className={styles.label}>THEME</p>
     <h2>{ja ? theme.ja : theme.en}</h2>
     <div className={styles.themeMeta}>{group && <em className={styles.tag}>{ja ? group.ja : group.en}</em>}<span>{t(`${theme.tickers.length}銘柄`, `${theme.tickers.length} stocks`)}</span></div>
-    {row && <div className={styles.themeBig}><strong className={toneClass(row.value)}>{arrow(row.value)} {signed(row.value)}</strong><span>{t(`テーマ内${row.covered}銘柄の平均`, row.covered === theme.tickers.length ? `Average of ${row.covered} ${row.covered === 1 ? "stock" : "stocks"}` : `Based on ${row.covered} of ${theme.tickers.length} stocks`)}</span></div>}
+    {row && <div className={styles.themeBig}><strong className={toneClass(row.value)}>{signed(row.value)}</strong><span>{t(`テーマ内${row.covered}銘柄の平均`, row.covered === theme.tickers.length ? `Average of ${row.covered} ${row.covered === 1 ? "stock" : "stocks"}` : `Based on ${row.covered} of ${theme.tickers.length} stocks`)}</span></div>}
   </section>;
 }
 

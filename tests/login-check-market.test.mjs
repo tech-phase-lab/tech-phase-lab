@@ -75,10 +75,8 @@ test("countdown: weekends count to Monday 04:00 New York time, with the days in 
 });
 
 test("countdown: Monday daytime in Japan (still Sunday night in New York) counts to 18:00 JST", () => {
-  // Owner, overnight-1207: from 21:00 ET on Sunday (Mon 11:00 JST) the overnight session runs, so the closed-day band ends there.
-  assert.equal(closedDayClose(at("2026-11-30T02:47:59Z")), null);
-  assert.deepEqual(closedDayClose(at("2026-11-30T01:47:59Z")), { month: 11, day: 27, weekday: 5 }); // Mon 10:47:59 JST
-  assert.equal(left("2026-11-30T02:47:59Z"), "6:12:01"); // Mon 11:47:59 JST, the owner's example (the time to the pre-market itself)
+  assert.deepEqual(closedDayClose(at("2026-11-30T02:47:59Z")), { month: 11, day: 27, weekday: 5 });
+  assert.equal(left("2026-11-30T02:47:59Z"), "6:12:01"); // Mon 11:47:59 JST, the owner's example
   assert.equal(left("2026-11-30T08:59:59.400Z"), "0:00:01"); // the last second shown
   assert.equal(nextPreMarketOpen(at("2026-11-30T08:59:59Z")), Date.parse("2026-11-30T09:00:00Z"));
   // At 0 the band gives way to the usual pre-market line.
@@ -126,10 +124,10 @@ test("closed-day band: one line — the close, a thin rule, 「プレ開始ま�
   assert.ok(!band.includes("・"));
   assert.match(band, /const now = useSecond\(\) \?\? minute;/);
   assert.match(band, /if \(left <= 0\) return open;/);
-  assert.match(band, /<span className=\{styles\.closedText\}>\{closedDayCloseLabel\(close, ja\)\}<\/span>\n    <i className=\{styles\.closedRule\} aria-hidden="true" \/>\n    <span className=\{styles\.closedText\}>\{overnight \? overnightCountdownLead\(ja\) : preMarketCountdownLead\(ja\)\}<\/span>\n    <b className=\{styles\.countdown\}>\{preMarketCountdown\(left, ja\)\}<\/b>/);
-  // Owner, overnight-1207: the band counts down to the next session start, the overnight session's 21:00 when it comes first.
-  assert.match(board, /bandClose && now !== null && opens \? <ClosedBand ja=\{ja\} close=\{bandClose\} opensAt=\{opens\.at\} overnight=\{opens\.overnight\}/);
-  assert.match(board, /const extSlot = phase !== null && !closedDay && /); // no after-hours line on a closed day, as before
+  assert.match(band, /<span className=\{styles\.closedText\}>\{closedDayCloseLabel\(close, ja\)\}<\/span>\n    <i className=\{styles\.closedRule\} aria-hidden="true" \/>\n    <span className=\{styles\.closedText\}>\{preMarketCountdownLead\(ja\)\}<\/span>\n    <b className=\{styles\.countdown\}>\{preMarketCountdown\(left, ja\)\}<\/b>/);
+  assert.match(board, /bandClose && now !== null \? <ClosedBand ja=\{ja\} close=\{bandClose\} opensAt=\{nextPreMarketOpen\(new Date\(now\)\)\}/);
+  // Owner, market-board-1207 §1: more than 24 hours before the pre-market the band names the day and time it opens, never a count with days.
+  assert.match(band, /if \(left > PRE_COUNTDOWN_MS\) return <span className=\{styles\.closedBand\}>[^]*?<span className=\{styles\.closedText\}>\{preMarketOpensLead\(ja\)\}<\/span>\n    <span className=\{styles\.opensAt\}>\{preMarketOpensAt\(opensAt, ja\)\}<\/span>/);
   const css = read("app/research/price/board.module.css");
   assert.match(css, /\.state\[data-closed-band\]\{flex-wrap:nowrap;padding:7px 6px 5px\}/);
   assert.match(css, /\.closedBand\{display:flex;align-items:center;justify-content:center;[^}]*white-space:nowrap;line-height:1\}/);

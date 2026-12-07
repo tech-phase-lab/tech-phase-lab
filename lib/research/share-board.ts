@@ -314,14 +314,14 @@ export const showsChange = (layout: HeatLayout) => layout.mode !== "ticker" && l
 // ---- the card's top line and formats ----
 const WEEK_JA = "日月火水木金土", MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** The card's time (owner pack share-board-2-1201 §4), at the right end of the row under the title: the U.S. state, then the time in Japan.
- * 「11/30(月) 引け・12/1 06:00 JST」「取引中・12/1 23:41 JST」「プレ・…」「時間外・…」; English "Nov 30 close · Dec 1 06:00 JST" (the pack's form). */
+ * 「11/30(月) 引け・12/1 06:00 JST」「取引中・12/1 23:41 JST」「プレ・…」「アフター・…」; English "Nov 30 close · Dec 1 06:00 JST" (the pack's form). */
 export function stampParts(now: number, ja: boolean, phase: MarketPhase = marketPhase(new Date(now))): [string, string] {
   const parts = Object.fromEntries(displayParts(now, "ja", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-US").map(p => [p.type, p.value]));
   const month = Number(parts.month), clock = `${ja ? `${month}/${parts.day}` : `${MONTH_EN[month - 1]} ${parts.day}`} ${parts.hour === "24" ? "00" : parts.hour}:${parts.minute} ${zoneLabel("ja")}`;
   let state: string;
   if (phase === "regular") state = ja ? "取引中" : "Open";
   else if (phase === "pre") state = ja ? "プレ" : "Pre-market";
-  else if (phase === "post") state = ja ? "時間外" : "After-hours";
+  else if (phase === "post") state = ja ? "アフター" : "After-hours";
   else { const close = lastCloseDay(new Date(now)); state = ja ? `${close.month}/${close.day}(${WEEK_JA[close.weekday]}) 引け` : `${MONTH_EN[close.month - 1]} ${close.day} close`; }
   return [`${state}${ja ? "・" : " · "}`, clock];
 }

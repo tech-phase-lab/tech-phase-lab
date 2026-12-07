@@ -22,8 +22,8 @@ const toneOf = (value: number | null | undefined) => value == null || value === 
 
 /** The search results (owner, Nov 25; design sheet 01_銘柄検索_検索結果): one card per stock, every card the same height however many there are.
  * Logo; the ticker large with the company name and the watchlist's tag under it (the tag moves to its own line when it does not fit, never cut
- * with an ellipsis); the watchlist's intraday sparkline without its high / low figures; the price, ▲▼ and the day's change, and while pre-market /
- * after-hours trading is under way 「時間外 +0.46%」 (none without extended data), all right-aligned in tabular figures; the star.
+ * with an ellipsis); the watchlist's intraday sparkline without its high / low figures; the price and the day's signed change (no ▲▼, owner
+ * market-board-1207), and while pre-market / after-hours trading is under way 「アフター +0.46%」 (none without extended data), all right-aligned in tabular figures; the star.
  * Prices, sparklines and SEC tags are read only for cards that have been on screen, in one batched quotes request (the Twelve Data lease path). */
 export default function SearchRows({ results, lang, onSelect, sectors = {} }: { results: Entry[]; lang: "ja" | "en"; onSelect: (entry: Entry) => unknown; sectors?: Record<string, SectorLabel> }) {
   const ja = lang === "ja";
@@ -71,8 +71,8 @@ export default function SearchRows({ results, lang, onSelect, sectors = {} }: { 
         <span className={styles.spark}>{chart && values ? <AreaChart className={styles.sparkChart} values={values} reference={chart.reference} levels={false} label={ja ? `${entry.ticker}の当日の値動き` : `${entry.ticker} intraday trend`} /> : null}</span>
         <span className={styles.quote}>
           <b>{quote ? number(quote.price) : "—"}</b>
-          <span className={styles[tone]}>{quote?.percentChange == null ? "" : `${tone === "up" ? "▲ " : tone === "down" ? "▼ " : ""}${percent(quote.percentChange)}`}</span>
-          {extended && <span className={styles.extended}><small className={styles.extTag}>{extended.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "時間外" : "After")}</small><span className={styles[toneOf(extended.percentChange)]}>{percent(extended.percentChange)}</span></span>}
+          <span className={styles[tone]}>{quote?.percentChange == null ? "" : percent(quote.percentChange)}</span>
+          {extended && <span className={styles.extended}><small className={styles.extTag}>{extended.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After")}</small><span className={styles[toneOf(extended.percentChange)]}>{percent(extended.percentChange)}</span></span>}
         </span>
       </button>
       <button type="button" className={styles.star} aria-pressed={registered} disabled={!favorites.editable} aria-label={registered ? (ja ? `${entry.ticker}をウォッチリストから外す` : `Remove ${entry.ticker} from watchlist`) : (ja ? `${entry.ticker}をウォッチリストに追加` : `Add ${entry.ticker} to watchlist`)}
