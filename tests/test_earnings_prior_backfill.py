@@ -208,7 +208,7 @@ class Background(unittest.TestCase):
         self.assertTrue(prior.enabled({}))
         service = (ROOT / 'scripts/research/service.py').read_text()
         self.assertIn('self.supervisor.thread("earnings-prior-backfill", self.run_earnings_prior_backfill)', service)
-        self.assertIn('self.earnings_prior_thread.start()', service)
+        self.assertIn('self.supervisor.start_all()', service)   # Dec 7: every registered thread starts from the registry
         self.assertEqual(prior.INTERVAL, timedelta(hours=6))
 
 

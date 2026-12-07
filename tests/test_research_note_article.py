@@ -203,7 +203,7 @@ class SourceTests(unittest.TestCase):
         service = (Path(__file__).resolve().parents[1] / 'scripts/research/service.py').read_text()
         self.assertIn('"researchNotes": research_note_article.public_view(db)', service)
         self.assertIn('research_note_article.run_once(self.db_path)', service)
-        self.assertIn('self.note_article_thread.start()', service)
+        self.assertIn('self.supervisor.start_all()', service)   # Dec 7: every registered thread starts from the registry
 
 
 if __name__ == '__main__':
