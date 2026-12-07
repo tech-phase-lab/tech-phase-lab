@@ -324,8 +324,14 @@ export async function run({ base, monitor, now, state, sleep = ms => new Promise
       else {
         add("PRO", "会員判定(PRO)", me.body.plan === "pro" && me.body.accessExpiresAt > now ? ["PASS", "PRO有効"] : ["FAIL", `plan=${me.body.plan}`]);
         const weekly = await member("/api/research/weekly-issues");
-        const published = [weekly.body?.issue?.publishedAt, ...list(weekly.body?.issues).map(i => i?.publishedAt)].filter(Boolean);
+        // The list carries the issue date (YYYY-MM-DD, JST) rather than publishedAt; read either.
+        const published = [weekly.body?.issue?.publishedAt, weekly.body?.issue?.date, ...list(weekly.body?.issues).flatMap(i => [i?.publishedAt, i?.date])].filter(Boolean);
         add("PRO", "週刊レポート(最新号)", http(weekly, "週刊") ?? judgeNewest("週刊レポート", published, now, { warnHours: 9 * 24, failHours: 16 * 24, trading: false }));
+        const ent = await member("/api/resolute/entitlements");
+        // The audit account may hold PRO only: without RESOLUTE the two RESOLUTE checks cannot run (account limit, not a site fault).
+        const hasResolute = ent.status === 200 && ent.body?.canUseTools === true;
+        if (ent.status === 200 && !hasResolute) add("RESOLUTE", "RESOLUTE（衝撃度ゲージ・利用権）", ["SKIP", "点検用アカウントに RESOLUTE がないため未実施（サイトの障害ではありません）"]);
+        else {
         const risk = await member("/api/resolute/risk");
         const today = new Date(now + 9 * HOUR).toISOString().slice(0, 10), yesterday = new Date(now - 15 * HOUR).toISOString().slice(0, 10);
         // The Shock Gauge edition is published at 08:20 JST every day; before 08:50 JST yesterday's edition is still the latest.
@@ -333,8 +339,8 @@ export async function run({ base, monitor, now, state, sleep = ms => new Promise
         add("RESOLUTE", "衝撃度ゲージ(今日の号)", http(risk, "衝撃度") ?? (risk.body.state === "failed" ? ["FAIL", "更新に失敗した号です"]
           : risk.body.date >= expected && list(risk.body.articles).length ? ["PASS", `${risk.body.date}号・${list(risk.body.articles).length}本`]
             : ["FAIL", `最新が${risk.body.date ?? "なし"}号（${expected}号が出ているはず）・状態 ${risk.body.state}`]));
-        const ent = await member("/api/resolute/entitlements");
         add("RESOLUTE", "RESOLUTE 利用権", http(ent, "利用権") ?? (ent.body.canUseTools === true ? ["PASS", "利用可"] : ["FAIL", "利用できません"]));
+        }
         const billing = await member("/api/research/billing/live/status");
         add("課金", "課金サービス(本番)の応答", billing.status === 200 && billing.body && !billing.body.error ? ["PASS", `応答 ${billing.ms}ms`]
           : ["FAIL", `HTTP ${billing.status}${billing.body?.error ? `（${billing.body.error}）` : ""}`]);
