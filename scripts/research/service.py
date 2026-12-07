@@ -2497,6 +2497,9 @@ class AutomaticMonitor:
             push_poll_age = timestamp_age_seconds(state["startedAt"])
         push["lastPollAgeSeconds"] = push_poll_age
         push["priceAlerts"] = price_alerts.public_status()
+        # The Twelve Data plan's last hour (twelve_allocator.public_status): minutes at 80% of the plan, members refused. Counts only.
+        allocator = twelve_allocator.installed()
+        state["twelveCredits"] = allocator.public_status() if allocator is not None else None
         push["pollOverdueAfterSeconds"] = WEB_PUSH_STALE_SECONDS
         push["pollOverdue"] = bool(
             push["enabled"]
