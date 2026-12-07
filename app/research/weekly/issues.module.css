@@ -128,6 +128,7 @@
   .card{display:grid;grid-row:span 6;grid-template-rows:subgrid;align-content:start;padding:0 0 20px;border:0;border-radius:0;background:none}
   .card>*{min-width:0}.card>.badge{justify-self:start}
   .card h4{margin:0 0 6px;font-size:13px;line-height:1.5;color:#9aa4b0;word-break:keep-all;line-break:strict}
+  .card h4 .word{white-space:nowrap}
   .big b{font-size:26px}
   .big small{font-size:12px}
   .outlook{font-size:12px}.outlook b{font-size:16px}

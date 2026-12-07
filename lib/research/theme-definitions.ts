@@ -13,7 +13,7 @@ export const GROUPS: readonly { id: GroupId; ja: string; en: string }[] = [
 export type ThemeDefinition = { id: string; group: GroupId; ja: string; en: string; tickers: readonly string[] };
 
 // Every name fits one line of the ranking at 360px (owner, Dec 7: 「他が1行なのにこれだけ2行なのは違和感」); 量子コンピュータ is written
-// without the long vowel mark, as in the stock search.
+// without the long vowel mark, as in the stock search; 「サイバーセキュリティ」 stays whole (the rows make room for it at 360px).
 export const THEMES: readonly ThemeDefinition[] = [
   { group: "tech", id: "ai-chips", ja: "AI半導体", en: "AI chips", tickers: ["NVDA", "AMD", "AVGO", "MRVL", "TSM", "ARM"] },
   { group: "tech", id: "memory", ja: "メモリ", en: "Memory", tickers: ["MU", "SKHY", "SNDK", "WDC", "STX"] },
@@ -25,7 +25,7 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "tech", id: "ai-servers", ja: "AIサーバー", en: "AI servers", tickers: ["DELL", "SMCI", "HPE"] },
   { group: "tech", id: "power-cooling", ja: "電力・冷却", en: "Power & cooling", tickers: ["VRT", "GEV", "BE", "VST", "CEG"] },
   { group: "tech", id: "software", ja: "ソフトウェア", en: "Software", tickers: ["MSFT", "ORCL", "CRM", "NOW", "ADBE", "PLTR"] },
-  { group: "tech", id: "cybersecurity", ja: "セキュリティ", en: "Cybersecurity", tickers: ["CRWD", "PANW", "ZS", "FTNT", "OKTA"] },
+  { group: "tech", id: "cybersecurity", ja: "サイバーセキュリティ", en: "Cybersecurity", tickers: ["CRWD", "PANW", "ZS", "FTNT", "OKTA"] },
   { group: "tech", id: "robotics", ja: "ロボティクス", en: "Robotics", tickers: ["ISRG", "SYM", "TER", "ROK"] },
   { group: "tech", id: "drones", ja: "ドローン", en: "Drones", tickers: ["AVAV", "KTOS", "RCAT", "ONDS"] },
   { group: "tech", id: "space", ja: "宇宙", en: "Space", tickers: ["RKLB", "ASTS", "IRDM", "LUNR"] },
@@ -46,7 +46,7 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "finance", id: "payments", ja: "決済", en: "Payments", tickers: ["V", "MA", "PYPL", "AXP", "COF"] },
   { group: "finance", id: "insurance", ja: "保険", en: "Insurance", tickers: ["PGR", "TRV", "CB", "ALL", "AIG"] },
   { group: "finance", id: "asset-managers", ja: "資産運用・PE", en: "Asset managers & PE", tickers: ["BX", "KKR", "APO", "BLK", "ARES"] },
-  { group: "finance", id: "crypto", ja: "暗号資産", en: "Crypto", tickers: ["COIN", "MSTR", "MARA", "CLSK", "RIOT"] },
+  { group: "finance", id: "crypto", ja: "暗号資産関連", en: "Crypto", tickers: ["COIN", "MSTR", "MARA", "CLSK", "RIOT"] },
   { group: "finance", id: "exchanges", ja: "取引所", en: "Exchanges", tickers: ["ICE", "CME", "NDAQ", "CBOE"] },
   // Health & biotech
   { group: "health", id: "big-pharma", ja: "大手製薬", en: "Big pharma", tickers: ["LLY", "JNJ", "MRK", "PFE", "ABBV"] },

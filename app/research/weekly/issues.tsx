@@ -82,7 +82,7 @@ function Numbers({ part, ja }: { part: Extract<Part, { type: "numbers" }>; ja: b
     <div className={styles.cards}>{part.cards.map((card, index) => {
       const badge = cardBadge(card, ja ? "ja" : "en");
       return <article key={index} className={styles.card}>
-        <h4>{cardLabel(card.label)}</h4>
+        <h4><CardLabel label={cardLabel(card.label)} /></h4>
         {card.value !== null && <p className={styles.big}><b>{formatNumber(card.value, card.digits)}</b>{card.unit && <small>{card.unit}</small>}</p>}
         {card.outlook !== null && <p className={styles.outlook}><span>{card.value !== null ? (ja ? "次四半期の見通し" : "Next-quarter outlook") : (ja ? "見通し" : "Outlook")}</span> <b className={badge ? styles[`val_${badge.tone}`] : undefined}>{formatNumber(card.outlook)}</b>{(card.outlookUnit || card.unit) && <small>{card.outlookUnit || card.unit}</small>}</p>}
         {card.previous !== null && <p className={styles.previous}><span>{ja ? "前回" : "Previous"}</span> {formatNumber(card.previous, card.digits)}{card.unit}</p>}
@@ -98,10 +98,14 @@ function Numbers({ part, ja }: { part: Extract<Part, { type: "numbers" }>; ja: b
  * also uses (「ナスダック100連動ETF（QQQ）は週間で…」); only the card heading is shortened. */
 const CARD_LABELS: Readonly<Record<string, string>> = {
   "ナスダック100連動ETF（QQQ）": "QQQ (NASDAQ100連動)", "S&P500連動ETF（SPY）": "SPY (S&P500連動)",
-  "米雇用統計 非農業部門雇用者数": "非農業部門雇用者数",
   "Semiconductor ETF (SMH)": "Chip ETF (SMH)", "Semiconductor ETF (SOXX)": "Chip ETF (SOXX)", "U.S. Unemployment Rate": "U.S. Jobless Rate",
 };
-const cardLabel = (label: string) => CARD_LABELS[label] ?? label.replace(/^米(?:国)?CPI[（(]消費者物価指数[）)]/, "米国CPI").replace(/^米雇用統計 (?=非農業部門雇用者数)/, "");
+const cardLabel = (label: string) => CARD_LABELS[label] ?? label.replace(/^米(?:国)?CPI[（(]消費者物価指数[）)]/, "米国CPI");
+/** A card name with a space breaks only at the space: each word is kept whole (owner, Dec 7: 「米雇用統計 非農業部門雇／用者数」 at 390px). */
+function CardLabel({ label }: { label: string }) {
+  const words = label.split(" ");
+  return words.length < 2 ? label : <>{words.map((word, index) => <Fragment key={index}>{index > 0 && " "}<span className={styles.word}>{word}</span></Fragment>)}</>;
+}
 function Timeline({ part, format }: { part: Extract<Part, { type: "timeline" }>; format: Format }) {
   return <ol className={styles.timeline}>{part.points.map((point, index) => <li key={index} className={styles[`dot_${point.tone}`]}>
     <time>{point.when}</time><b>{point.event}</b>{point.comment && <p>{format(point.comment)}</p>}
