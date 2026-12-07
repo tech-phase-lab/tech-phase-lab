@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, isOwnerAccount } from "../lib/membership/entitlements.ts";
 import { cardCheckoutAllowed } from "../lib/membership/card-payment.ts";
 import { proThanksUrl } from "../lib/membership/billing-client.ts";
-import { paidLabel, nextLabel, proThanksDelay } from "../app/research/pro/thanks/logic.ts";
+import { paidLabel, nextLabel, proThanksDelay, proThanksReconcileDue } from "../app/research/pro/thanks/logic.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const require = createRequire(import.meta.url);
@@ -37,6 +37,9 @@ test("small parts: the return link, the polling pace, the amount and the next pa
   assert.equal(proThanksUrl("ja", { card: ID, gid: "131016384" }), `/research/pro/thanks?lang=ja&card=${ID}&gid=131016384`);
   assert.equal(proThanksUrl("en", { paypal: ID, cancel: true }), `/research/pro/thanks?lang=en&paypal=${ID}&cancel=1`);
   assert.equal(proThanksDelay(0), 2000); assert.equal(proThanksDelay(61_000), 5000); assert.equal(proThanksDelay(901_000), null);
+  // PayPal: reconcile on arrival, every 10 s for two minutes, then every minute.
+  assert.equal(proThanksReconcileDue(0, null), true); assert.equal(proThanksReconcileDue(2_000, 0), false); assert.equal(proThanksReconcileDue(10_000, 0), true);
+  assert.equal(proThanksReconcileDue(130_000, 120_500), false); assert.equal(proThanksReconcileDue(181_000, 120_500), true);
   assert.equal(paidLabel(2980, "JPY", true), "2,980円（税込）"); assert.equal(paidLabel(29800, "JPY", false), "¥29,800"); assert.equal(paidLabel(20, "USD", false), "$20");
   assert.equal(nextLabel("2027-01-05T03:00:00.000Z", true), "2027年1月5日"); assert.equal(nextLabel("2027-01-05T03:00:00.000Z", false), "Jan 5, 2027");
   // The billing page hands both returns to this page, and no longer shows the 30-second wait or the numbers box.
@@ -119,6 +122,32 @@ test("PRO complete page: card ① checking → ② welcome (header told at once)
       assert.match(r.view().text, /Welcome to PROYou now have every PRO feature\.We sent a confirmation email\.PlanYearly PROPaid\$200Next paymentDec 5, 2027Start PRO/);
       assert.equal(r.events.length, 1);
       await React.act(async () => r.root.unmount());
+    });
+    // PayPal back before PayPal has taken the first payment (Dec 8 launch audit): the first reconcile finds no payment, so the page
+    // asks PayPal again 10 s later instead of waiting for the webhook, and becomes PRO then. Not on every 2-second poll.
+    await dom(async () => {
+      const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift;
+      try {
+        let reconciled = 0, paidNow = false;
+        const sub = state => ({ id: ID, currency: "JPY", period: "month", state });
+        const r = await run({ paypal: ID }, url => {
+          if (url.endsWith("/reconcile")) { reconciled++; if (reconciled >= 2) paidNow = true;
+            return paidNow ? { status: "verified", environment: "live", plan: "pro", proExpiresAt: "2027-01-08T03:00:00.000Z" } : { status: "payment-pending", environment: "live", plan: "free", proExpiresAt: null }; }
+          if (url.endsWith("/status")) return paidNow ? { environment: "live", plan: "pro", proExpiresAt: "2027-01-08T03:00:00.000Z", subscription: sub("active") }
+            : { environment: "live", plan: "free", proExpiresAt: null, subscription: sub("approval_pending") };
+          if (url.endsWith("/account/contract")) return { nextBillingAt: "2027-01-08T03:00:00.000Z" };
+          return {};
+        });
+        await r.settle(50);
+        assert.equal(reconciled, 1); assert.equal(r.view().phase, "checking");
+        await r.settle(2100);
+        assert.equal(reconciled, 1, "the 2-second status poll does not ask PayPal each time");
+        shift = 11_000; await r.settle(2100);
+        assert.equal(reconciled, 2, "asked PayPal again after 10 s");
+        assert.equal(r.view().phase, "paid");
+        assert.equal(r.events.length, 1);
+        await React.act(async () => r.root.unmount());
+      } finally { Date.now = realNow; }
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../../identity-provider";
 import { billingRequest, billingSummary, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { getJson } from "../../account/account-data";
 import { PRO_THANKS } from "./copy";
-import { nextLabel, paidLabel, proThanksDelay, type Phase } from "./logic";
+import { nextLabel, paidLabel, proThanksDelay, proThanksReconcileDue, type Phase } from "./logic";
 import styles from "./styles.module.css";
 
 type Info = { period: "month" | "year" | null; amount: number | null; currency: "JPY" | "USD"; next: string | null };
@@ -15,7 +15,8 @@ const PRICE = { JPY: { month: 2980, year: 29800 }, USD: { month: 20, year: 200 }
 /**
  * PRO sign-up complete (owner pack pro-thanks-1205), built like RESOLUTE's (resolute-thanks-1203). ① checking → ② welcome, or ③ after
  * a minute (still checking in the background). Card: the server is asked every 2 s and, when the inquiry is on, asks ROBOT PAYMENT
- * itself; the kickback settles it too, whichever comes first. PayPal: the subscription is reconciled with PayPal once on arrival.
+ * itself; the kickback settles it too, whichever comes first. PayPal: the subscription is reconciled with PayPal on arrival and again
+ * while the first payment is not in yet (every 10 s, then every minute).
  * When PRO is confirmed the header is told at once (fresh session token, then the membership check).
  */
 export default function ProThanksScreen({ language, card, paypal, gid, cancelled }: { language: "ja" | "en"; card: string | null; paypal: string | null; gid: string | null; cancelled: boolean }) {
@@ -26,7 +27,7 @@ export default function ProThanksScreen({ language, card, paypal, gid, cancelled
   const method: "card" | "paypal" = card ? "card" : "paypal";
   const [phase, setPhase] = useState<Phase>(paypal && cancelled ? "failed" : "checking");
   const [info, setInfo] = useState<Info>({ period: null, amount: null, currency: "JPY", next: null });
-  const started = useRef(0), reconciled = useRef(false), done = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const started = useRef(0), reconciledAt = useRef<number | null>(null), done = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const again = useRef<() => void>(() => {});
 
   const confirmed = useCallback(async (next: string | null) => {
@@ -56,9 +57,11 @@ export default function ProThanksScreen({ language, card, paypal, gid, cancelled
         if (sub?.id === paypal) {
           const period = sub.period === "year" ? "year" : "month";
           setInfo(value => ({ ...value, period, amount: PRICE[sub.currency][period], currency: sub.currency }));
-          // Back from PayPal: ask PayPal now (once) instead of waiting for its webhook; the webhook settles it too.
-          if (summary.plan !== "pro" && !reconciled.current) {
-            reconciled.current = true;
+          // Back from PayPal: ask PayPal now instead of waiting for its webhook, and again while the first payment is not in yet
+          // (proThanksReconcileDue); the webhook and the recovery job settle it too.
+          const elapsed = Date.now() - started.current;
+          if (summary.plan !== "pro" && proThanksReconcileDue(elapsed, reconciledAt.current)) {
+            reconciledAt.current = elapsed;
             const result = await verifyBillingReturn({ id: paypal, cancelled: false }, summary, signal);
             if (result) summary = result.summary;
           }
