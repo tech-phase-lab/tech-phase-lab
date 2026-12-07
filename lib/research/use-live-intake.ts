@@ -401,7 +401,8 @@ export function useLiveIntake(initialSnapshot: IntakeSnapshot, intervalMs = 60_0
       if (!active || document.hidden || inFlight) return;
       inFlight = true;
       try {
-        const response = await fetch("/api/research/live");
+        // The full feed is the owner's (operator view); /api/research/live alone answers only the public summary (Dec 7).
+        const response = await fetch("/api/research/live?view=operator");
         const payload = await response.json() as { mode?: "automatic" | "snapshot"; monitor?: MonitorState; error?: LiveState["error"]; diagnosticReason?: unknown; snapshot?: IntakeSnapshot };
         if (!active || !payload.snapshot || snapshotIssues(payload.snapshot).length) return;
         setState({

@@ -160,7 +160,9 @@ def check_live(data, now):
     monitor = data.get("monitor") or {}
     generated = newest_age_seconds([snapshot.get("generatedAt")], now)
     cycle = monitor.get("lastCycleAgeSeconds")
-    sources = len(snapshot.get("sources") or [])
+    # Dec 7: the anonymous answer is the public summary (lib/research/live-public.ts), which carries the count, not the sources.
+    count = snapshot.get("sourceCount")
+    sources = count if isinstance(count, int) and not isinstance(count, bool) else len(snapshot.get("sources") or [])
     return {"valid": (data.get("ok") is True and data.get("mode") == "automatic" and not data.get("error")
                       and not data.get("diagnosticReason") and sources >= 100 and fresh(generated, 600)
                       and isinstance(cycle, (int, float)) and cycle <= 600),
