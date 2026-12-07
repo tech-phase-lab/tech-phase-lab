@@ -1,8 +1,8 @@
 "use client";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
-/** The final pay button's wording after the lawyer's review (owner pack, Nov 17, section 3), for RESOLUTE and PRO alike. */
-export const AGREE_LABEL = { ja: "利用規約に同意して申し込む", en: "Agree to the Terms and buy" } as const;
+// The purchase buttons read 「申し込む」 (PRO) and 「購入する」 (RESOLUTE) since owner pack checkout-1203. The former
+// lawyer-wording button (AgreeButton) was removed (owner, Dec 7); the terms are agreed to in the consent row right above each button.
 /** The small lines right above the final button. */
 export const RESOLUTE_CHECKOUT_LINES = {
   ja: ["通知機能は1年間。2年目からの更新（5,980円・PRO会員3,980円）は、更新時期にお知らせし、ご希望の方だけ更新します。", "お客様都合の返金はできません(二重課金・当方の不具合で使えない場合を除く)"],
@@ -34,15 +34,4 @@ const lineStyle: CSSProperties = { margin: "0 0 4px", fontSize: 12, lineHeight: 
 /** The small lines above the button. */
 export function CheckoutLines({ lines, className }: { lines: readonly string[]; className?: string }) {
   return <div className={className} data-checkout-lines="">{lines.map(line => <p key={line} style={className ? undefined : lineStyle}>{line}</p>)}</div>;
-}
-
-/** 「利用規約に同意して申し込む」: plain words on the button (owner, Nov 29: no underlined link inside a button). The terms are
- * linked in the consent line right above every purchase button, and in each checkout's footer. */
-export default function AgreeButton({ en, className, disabled, onClick, busy, busyLabel }: {
-  en: boolean; className?: string; disabled?: boolean; onClick: () => void; busy?: boolean; busyLabel?: ReactNode;
-}) {
-  const label = en ? AGREE_LABEL.en : AGREE_LABEL.ja;
-  return <button type="button" className={className} disabled={disabled} onClick={onClick} aria-label={busy && typeof busyLabel === "string" ? busyLabel : label}>
-    {busy && busyLabel ? busyLabel : label}
-  </button>;
 }

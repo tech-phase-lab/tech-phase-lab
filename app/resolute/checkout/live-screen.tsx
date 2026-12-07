@@ -188,7 +188,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    <p className={styles.lead}>{CARD_WAIT[en?"en":"ja"]}</p>
   </section>
  </main>;
- const consentRow=<ConsentCheck en={en} consent={consent} gold={cardAvailable} />;
+ const consentRow=<ConsentCheck en={en} consent={consent} />;
  // The server refused a second first purchase (owner, Nov 30): 「購入済みです」 and the way home, not an error line under a buy button.
  if(error==="ALREADY_PURCHASED" && !order) return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}<OwnedNotice language={language}/></main>;
  return <main className={`${theme.page} ${theme.mobile} ${styles.shell}`} lang={language}>{bar}

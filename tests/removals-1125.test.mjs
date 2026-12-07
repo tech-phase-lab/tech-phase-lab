@@ -79,10 +79,11 @@ test("relationship maps: one closed 「出典」 at the bottom, short footer, no
 
 test("PRO card with only a link: the consent tick sits right above it and the time travels to the purchase screen", () => {
   const card = read("app/research/pro-offer-card.tsx");
-  const linkPath = card.slice(card.indexOf(": href && !disabled ?"));
-  assert.match(linkPath, /^: href && !disabled \? <><ConsentCheck en=\{!ja\} consent=\{consent\} \/>\s*<Link className=\{styles\.paypal\} href=\{consent\.agreedAt \? withConsent\(href, consent\.agreedAt\) : href\}/);
-  assert.match(linkPath, /const at = consent\.require\(\);\s*if \(!at\) \{ event\.preventDefault\(\); return; \}/);
-  assert.match(linkPath, /<\/Link><ConsentError en=\{!ja\} consent=\{consent\} \/><\/>/);
+  // Owner, Dec 7: the linking card has the same gold row and 「申し込む」 as every PRO card; ticked, the time goes with it (no sheet
+  // unless card payment is offered to this reader).
+  const straight = card.slice(card.indexOf("function straight(at: string)"));
+  assert.match(straight, /^function straight\(at: string\) \{\n\s*if \(onSubscribe\) \{ onSubscribe\(currency, period, at\); return; \}\n\s*if \(!href\) return;\n\s*try \{ sessionStorage\.setItem\(CARRIED_CONSENT_KEY, at\); \}[^\n]*\n\s*window\.location\.assign\(withConsent\(href, at\)\);/);
+  assert.match(card, /const at = consent\.require\(\); if \(at\) \{ if \(signInHref\) signIn\(signInHref, at\); else if \(cardOffered\) setSheet\(at\); else straight\(at\); \}/);
   // The account page's card (onSubscribe) starts ticked with the carried time; its button sends that time to the billing API.
   assert.match(card, /carriedConsent\(new URLSearchParams\(window\.location\.search\)\.get\("consentAt"\)\) \?\? carriedConsent\(stored\)/);
   assert.match(card, /setTimeout\(\(\) => restore\(at\), 0\)/);

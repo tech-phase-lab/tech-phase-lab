@@ -109,7 +109,7 @@ export default function BuyButton({ language, shownValue, className, children, n
  }
  // Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one 「購入する」 to the chosen method.
  if (card) return <>
-  <PayChoice en={en} value={method} onChange={setMethod}><ConsentCheck en={en} consent={consent} gold /></PayChoice>
+  <PayChoice en={en} value={method} onChange={setMethod}><ConsentCheck en={en} consent={consent} /></PayChoice>
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy={method}
    onClick={event => { event.preventDefault(); void (method === "card" ? buyByCard() : buy()); }}>{en ? "Buy now" : "購入する"}</a>
   <ConsentError en={en} consent={consent} />

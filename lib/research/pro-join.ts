@@ -12,12 +12,25 @@ export function joinPanelText(currency: JoinCurrency, ja: boolean) {
   return {
     price: MONTH[currency],
     unit: ja ? "/ 月" : "/ month",
-    yearly: ja ? `年額 ${YEAR[currency]}（2か月分お得）` : `Yearly ${YEAR[currency]} (2 months free)`,
+    yearly: ja ? `年額 ${YEAR[currency]}（17%OFF）` : `Yearly ${YEAR[currency]} (17% OFF)`,
     start: ja ? "PROに申し込む" : "Start PRO",
     cancel: ja ? "いつでも解約できます" : "Cancel anytime",
     member: ja ? "PRO会員です" : "You're a PRO member",
     account: ja ? "マイアカウントへ" : "Go to my account",
   };
+}
+
+/** Whether the box shows the yearly line (owner, Dec 7): hidden only when the billing service says this member may not choose
+ * yearly (`yearlyEligible` false in /api/research/account/contract); true, null, missing, signed out or unreadable show it. */
+export function joinYearlyShown(contract: unknown): boolean {
+  return !(contract && typeof contract === "object" && (contract as { yearlyEligible?: unknown }).yearlyEligible === false);
+}
+
+/** The yearly line's state in the box: signed-out readers see it at once; a signed-in FREE member waits (unseen, place kept) for
+ * the contract answer (undefined until then; null when it could not be read, which shows it), so it never shows and then goes. */
+export function joinYearlyState(plan: string | null, answer: boolean | null | undefined): "shown" | "pending" | "hidden" {
+  if (plan !== "free") return "shown";
+  return answer === undefined ? "pending" : answer === false ? "hidden" : "shown";
 }
 
 /** Yen unless the reader picked dollars on a PRO card in this tab, or reads in English (the PRO card's own first choice). */

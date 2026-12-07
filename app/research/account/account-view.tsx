@@ -227,7 +227,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     if ((pay !== "card" && pay !== "paypal") || !at || (pay === "card" && !cardAvailable)) return;
     arrival.current = true;
     params.delete("pay"); window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
-    const offer = remembered(), period = offer.period ?? "month";
+    const offer = remembered(), period = !owner && c?.yearlyEligible === false ? "month" : offer.period ?? "month";
     const run = setTimeout(() => { if (pay === "card") void subscribeByCard(period, at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
     return () => clearTimeout(run);
   });
@@ -251,9 +251,13 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const period = c?.period === "year" ? "year" : "month"; // the contract's billing period; the amount above is per period
   // The sign-up card (card / PayPal chooser, gold consent row, 「申し込む」): FREE readers, and on the PRO page also a member whose
   // automatic renewal is stopped (owner, Dec 6: 「PROを続ける」 leads here, never to the old one-button sheet).
-  const offerCard = <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")}
+  // Yearly is hidden only when the billing service says this member may not choose it (false; true, null, missing or a failed
+  // read show it). Until the answer is in, it waits unseen in its place (owner, Dec 7: no flash). The owner accounts always see it.
+  const yearly = owner ? "shown" : contract.state === "loading" ? "pending" : c?.yearlyEligible === false ? "hidden" : "shown";
+  const offerCard = <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")} yearly={yearly}
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
-        onCardSubscribe={!preview && cardAvailable ? (period, consentAt) => void subscribeByCard(period, consentAt) : undefined}
+        // The owner viewing as FREE sees what a FREE member sees, the sheet included when card payment is on (nothing is charged in that view).
+        onCardSubscribe={!cardAvailable ? undefined : preview ? () => undefined : (period, consentAt) => void subscribeByCard(period, consentAt)}
         notice={<>
           {freeUnverified && <div className={styles.ctaNote} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")} <button type="button" className={styles.link} style={{ display: "inline", width: "auto", margin: 0, padding: "0 0 0 6px", color: "#e7c982" }} onClick={recheck}>{t("再確認", "Check again")}</button></div>}
           {!freeUnverified && !mode && !preview && <div className={styles.ctaNote}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</div>}

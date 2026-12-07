@@ -26,20 +26,19 @@ const textStyle: CSSProperties = { display: "inline", minWidth: 0 };
 const TICK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1f05' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E\")";
 const boxStyle = (checked: boolean): CSSProperties => ({ appearance: "none", WebkitAppearance: "none", boxSizing: "border-box", width: 18, height: 18, margin: 0, flex: "none", cursor: "pointer",
   border: "1.5px solid #d9b25f", borderRadius: 4, background: checked ? `#d9b25f ${TICK} center / 14px no-repeat` : "transparent" });
-const linkStyle: CSSProperties = { display: "inline", margin: 0, padding: 0, color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 };
-// Purchase screens with the card / PayPal choice (owner pack checkout-1203): the two links in gold, no underline.
-const goldLinkStyle: CSSProperties = { ...linkStyle, color: "#e6c47a", textDecoration: "none" };
+// Every purchase screen (owner pack checkout-1203, 4; owner, Dec 7: the underlined links were still on screens without card
+// payment): the two links in gold, never underlined. The links open the same documents as before.
+export const CONSENT_LINK_COLOR = "#e6c47a";
+const linkStyle: CSSProperties = { display: "inline", margin: 0, padding: 0, color: CONSENT_LINK_COLOR, textDecoration: "none" };
 const errorStyle: CSSProperties = { margin: "8px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "#f07b6b", textAlign: "center" };
 
 /** 「利用規約とプライバシーポリシーに同意する」: small, one line, right above the purchase button. The links open the
  * document in a sheet over the page, so the tick and the scroll position stay (owner, Dec 2); without JavaScript they open a new tab. */
-export function ConsentCheck({ en, consent, className, gold = false }: { en: boolean; consent: Consent; className?: string; gold?: boolean }) {
+export function ConsentCheck({ en, consent, className }: { en: boolean; consent: Consent; className?: string }) {
   const w = CONSENT_LINE[en ? "en" : "ja"];
   return <label className={className} style={className ? undefined : rowStyle} data-consent="">
     <input type="checkbox" style={boxStyle(consent.agreedAt !== null)} checked={consent.agreedAt !== null} aria-invalid={consent.missing || undefined} onChange={e => consent.set(e.target.checked)} />
-    {gold
-      ? <span style={textStyle}>{w.before}<LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={goldLinkStyle}>{w.terms}</LegalLink>{w.between}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={goldLinkStyle}>{w.privacy}</LegalLink>{w.after}</span>
-      : <span style={textStyle}>{w.before}<LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</LegalLink>{w.between}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</LegalLink>{w.after}</span>}
+    <span style={textStyle}>{w.before}<LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</LegalLink>{w.between}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</LegalLink>{w.after}</span>
   </label>;
 }
 /** The red line right under the button, only after pressing it without the tick. */

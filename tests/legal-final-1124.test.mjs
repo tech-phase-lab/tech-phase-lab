@@ -73,7 +73,7 @@ test('client: the RESOLUTE LP button starts nothing without the tick, shows the 
 
 test('client: every purchase button has the consent line right above it and the red line right under it', () => {
   const expect = {
-    '../app/research/pro-offer-card.tsx': 3,
+    '../app/research/pro-offer-card.tsx': 1,
     '../app/resolute/checkout/live-screen.tsx': 2, '../app/resolute/checkout/screen.tsx': 2, '../app/resolute/lp/buy-button.tsx': 2,
   };
   for (const [file, n] of Object.entries(expect)) {
@@ -83,7 +83,8 @@ test('client: every purchase button has the consent line right above it and the 
     assert.match(src, /consent\.require\(\)/, file);
     assert.doesNotMatch(src, /disabled=\{!agreed/, file); // the button is never greyed out for want of the tick
   }
-  assert.match(read('../app/research/pro-offer-card.tsx'), /<ConsentCheck en=\{!ja\} consent=\{consent\} \/>\n\s*<AgreeButton[^\n]*\/><ConsentError/);
+  // One consent row and one 「申し込む」 for every PRO card (owner, Dec 7).
+  assert.match(read('../app/research/pro-offer-card.tsx'), /<ConsentCheck en=\{!ja\} consent=\{consent\} \/>\n\s*<button type="button" className=\{styles\.paypal\}[^\n]*consent\.require\(\)[^\n]*\n\s*\{t\("申し込む", "Subscribe"\)\}<\/button><ConsentError/);
   // RESOLUTE (owner, Nov 24): no button after PayPal; 「PayPalへ進む」 for an order not yet approved has its own line.
   assert.match(read('../app/resolute/checkout/live-screen.tsx'), /<ConsentCheck en=\{en\} consent=\{consent\} \/>\n\s*<a className=\{styles\.button\} href=\{approval\}[^\n]*toPaypal\(approval\)[^\n]*\n\s*<ConsentError/);
   assert.match(read('../app/research/account/account-sheets.tsx'), /billingRequest\("create", \{ currency, period, acceptedTerms: [^}]*, consentAt \}/);
