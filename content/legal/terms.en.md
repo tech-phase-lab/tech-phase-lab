@@ -71,6 +71,7 @@ You must not do any of the following.
 - Anything that disrupts the operation of the Service or the Product (including excessive access and unauthorized access)
 - Automatically collecting, reposting, reselling or redistributing the content of the Service or the Product
 - Sharing PRO-only content or content for buyers of the Product with third parties
+- Posting PRO features or content publicly, on social media or anywhere else, through screenshots or other copies
 - Using the information in this service to give others investment advice or solicit investments
 - Anything else the Operator reasonably judges to be inappropriate
 
