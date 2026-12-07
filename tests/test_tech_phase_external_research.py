@@ -91,13 +91,15 @@ class ExternalResearchTests(unittest.TestCase):
             verifier = module.verify_restore
             restored_paths = []
 
-            def inspect(archive, manifest, key):
+            def inspect(archive, manifest, key, workdir=None):
                 restored_paths.append(archive)
+                # Dec 7: the isolated restore stays in the run's own private folder (the monitor points it at a sized disk).
+                self.assertEqual(Path(workdir), archive.parent)
                 self.assertEqual(archive.name, 'downloaded.aesgcm')
                 self.assertEqual(archive.read_bytes(), store.objects[manifest['key']])
                 self.assertEqual(archive.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(len(store.objects), 1)
-                return verifier(archive, manifest, key)
+                return verifier(archive, manifest, key, workdir=workdir)
 
             with patch.object(module, 'verify_restore', side_effect=inspect):
                 module.backup(path, store, 'external', b'x' * 32)
