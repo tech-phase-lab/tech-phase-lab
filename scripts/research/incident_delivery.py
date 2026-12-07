@@ -156,6 +156,14 @@ PUSH_TEXT = {
                                      "確認済みの日本語がなく、その発表は日本語の画面に出ていません。5〜30分おきに理由つきで翻訳をやり直しています。"),
     "official-research-overdue": ("公式発表の日本語解説が15分以上遅れています", "自動で作る解説が出ず、日本語の画面はその発表の見出しだけです。"),
     "web-push-stalled": ("会員へのスマホ通知が5分以上送られていません", "決算速報・目標株価・経済指標などの通知が会員に届いていません。"),
+    # Dec 7: the site's own feeds (feed_watchdog.py), opened after two bad reads five minutes apart.
+    "feed-stale:quotes": ("取引中なのに株価が20分以上止まっています", "サイトの株価・騰落率が古いままです。Twelve Data の取得（上限・キー・障害）を確認してください。"),
+    "feed-unavailable:quotes": ("サイトの株価が取得できません", "株価の窓口がエラーを返しています。会員の画面で株価が出ていません。"),
+    "feed-stale:fx": ("ドル円が30分以上更新されていません", "マーケットの為替と、ポートフォリオの円換算が古いままです。"),
+    "feed-unavailable:fx": ("サイトのマーケット一覧が取得できません", "為替・指数の一覧の窓口がエラーを返しています。"),
+    "feed-unreachable:site-monitor": ("サイトが監視サーバーに届いていません", "会員の画面に「最新情報を取得できていません」が出ます。サイトの監視サーバーの設定（URL・トークン）か監視サーバーの公開を確認してください。"),
+    "feed-unavailable:site-monitor": ("サイトの更新状況の窓口が応答しません", "サイト（Vercel）側のエラーの可能性があります。"),
+    "feed-unavailable:pt-stream": ("目標株価の速報ストリームが使えません", "サイトが入場券を出せず、ページ上の目標株価の即時更新が止まっています。サイトの監視サーバーの設定を確認してください。"),
 }
 RESOLVED_TEXT = {
     "discovery-all-sources-failing": ("✅ 公式発表の巡回が復旧しました", "決算・指標の検知が再開しました。"),
@@ -170,6 +178,13 @@ RESOLVED_TEXT = {
     "headline-translation-overdue": ("✅ 公式発表の見出し翻訳が追いつきました", "遅れていた発表が日本語の画面に載りました。"),
     "official-research-overdue": ("✅ 公式発表の日本語解説が追いつきました", "遅れていた解説が出ました。"),
     "web-push-stalled": ("✅ 会員へのスマホ通知が再開しました", "通知の送信が元に戻りました。"),
+    "feed-stale:quotes": ("✅ 株価の更新が再開しました", "サイトの株価が新しくなっています。"),
+    "feed-unavailable:quotes": ("✅ サイトの株価が戻りました", "株価の窓口が正常に応答しています。"),
+    "feed-stale:fx": ("✅ ドル円の更新が再開しました", "為替が新しくなっています。"),
+    "feed-unavailable:fx": ("✅ マーケット一覧が戻りました", "為替・指数の一覧が正常に応答しています。"),
+    "feed-unreachable:site-monitor": ("✅ サイトと監視サーバーの接続が戻りました", "会員の画面の取得エラー表示が消えます。"),
+    "feed-unavailable:site-monitor": ("✅ サイトの更新状況の窓口が戻りました", "正常に応答しています。"),
+    "feed-unavailable:pt-stream": ("✅ 目標株価の速報ストリームが戻りました", "ページ上の即時更新が再開しました。"),
 }
 # The plain meaning of a code nobody listed above, by its shape (codes are fixed words such as "http-503" or "source-fetch-failed").
 CODE_MEANING = (
@@ -188,7 +203,7 @@ CATEGORY_TEXT = {
     "monitor": "監視サーバー", "backup": "監視データのバックアップ", "official-discovery": "公式発表の巡回",
     "official-source": "公式発表の取得", "article-body": "記事本文の取得", "publication": "日本語の掲載",
     "web-push": "スマホ通知の送信", "llm-cost": "AIの利用額", "earnings-patrol": "決算の欄の点検",
-    "earnings-dive": "決算の深掘り", "earnings-reconcile": "決算の数値の照合",
+    "earnings-dive": "決算の深掘り", "earnings-reconcile": "決算の数値の照合", "site-feed": "サイトのデータ",
 }
 EARNINGS_PATROL_TEXT = {
     "section-stale": "サイトの決算の欄が新しい発表に変わっていません",
@@ -414,7 +429,7 @@ DIGEST_CODES = frozenset({
 })
 PUSH_CATEGORIES = frozenset({
     "monitor", "official-discovery", "publication", "deep-analysis", "earnings-figures", "company-wire", "stock-news",
-    "cron-check", "earnings-patrol", "translation", "web-push", "leveraged-etf",
+    "cron-check", "earnings-patrol", "translation", "web-push", "leveraged-etf", "site-feed",
 })
 # Alerts that are a look-now notice with nothing to restore: their resolution (the next date) is never pushed.
 SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf"})

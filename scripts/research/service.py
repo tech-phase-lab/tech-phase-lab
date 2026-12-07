@@ -93,6 +93,7 @@ import official_channel_probe
 import comparison_warm
 import radar_refresh
 import production_watch
+import feed_watchdog
 import web_push
 import voice_inbox
 import event_results
@@ -953,6 +954,7 @@ class AutomaticMonitor:
         self.comparison_warm_thread = self.supervisor.thread("comparison-warm-clock", self.run_comparison_warm)
         self.radar_refresh_thread = self.supervisor.thread("radar-refresh-clock", self.run_radar_refresh)
         self.pro_compare_thread = self.supervisor.thread("pro-compare-check", self.run_pro_compare)
+        self.feed_watchdog_thread = self.supervisor.thread("feed-watchdog", self.run_feed_watchdog)
         self.weekly_thread = self.supervisor.thread("weekly-auto-draft-clock", self.run_weekly)
         self.ownership_thread = self.supervisor.thread("ownership-data", self.run_ownership)
         self.event_results_thread = self.supervisor.thread("event-results", self.run_event_results)
@@ -1514,6 +1516,28 @@ class AutomaticMonitor:
                 print(json.dumps({"event": "pro-compare-failed", "error": type(exc).__name__}, separators=(",", ":")), flush=True)
                 wait = production_watch.PRO_COMPARE_RETRY
             self.stop_event.wait(wait)
+
+    def run_feed_watchdog(self, evaluate=None):
+        """Owner, Dec 7: share prices, dollar-yen, the site's link to the monitor and the price-target stream ticket, read from the site
+        every five minutes while they should move; two bad reads in a row open an operational incident (feed_watchdog.py), which the
+        incident delivery pushes to the owner's phone. Off unless FEED_WATCHDOG=true. The reads happen outside the database lock."""
+        if not feed_watchdog.enabled():
+            print("feed-watchdog off (FEED_WATCHDOG is not true)", flush=True)
+            return
+        evaluate = evaluate or (lambda: feed_watchdog.evaluate(time.time(), production_watch.request, feed_watchdog.site()))
+        watchdog = feed_watchdog.Watchdog()
+        if self.stop_event.wait(feed_watchdog.START_DELAY):
+            return
+        while not self.stop_event.is_set():
+            try:
+                verdicts = evaluate()
+                with self.db_lock, monitor.connect(self.db_path) as db:
+                    opened, resolved = watchdog.apply(db, verdicts, monitor)
+                if opened or resolved or any(verdicts.values()):
+                    print(feed_watchdog.log_line(verdicts, opened, resolved), flush=True)
+            except Exception as exc:
+                print(json.dumps({"event": "feed-watchdog-failed", "error": type(exc).__name__}, separators=(",", ":")), flush=True)
+            self.stop_event.wait(feed_watchdog.INTERVAL)
 
     def run_radar_refresh(self, now=lambda: datetime.now(timezone.utc)):
         # The Financial Radar: every company calculated again at 08:00 and 22:30 JST (off unless the comparison warm settings are set).
@@ -3013,6 +3037,14 @@ class AutomaticMonitor:
                     cached = (time.monotonic(), self.build_live(full=not freshness))
         payload = cached[1]
         state = dict(payload["monitor"])
+        # Dec 7: off-hours builds are 60 s apart and served up to 90 s, so a build's own lastCycleAt was often older than the
+        # 60-second stale limit while the cycle itself ran seconds ago: the site's freshness answered "delayed" about every other
+        # minute at night and on weekends (members could see 「更新が遅れています」). The cycle time is the live one, not the build's.
+        with self.state_lock:
+            current = self.state.get("lastCycleAt")
+        current_age, built_age = timestamp_age_seconds(current), timestamp_age_seconds(state.get("lastCycleAt"))
+        if current_age is not None and (built_age is None or current_age < built_age):
+            state["lastCycleAt"] = current
         age = timestamp_age_seconds(state.get("lastCycleAt"))
         state["lastCycleAgeSeconds"] = age
         health = dict(state.get("health") or {})

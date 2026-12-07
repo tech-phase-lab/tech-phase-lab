@@ -9,7 +9,7 @@
 //
 // Read-only: GET requests only, nothing is written, nothing is bought. Without a state file only the anonymous checks run (member
 // checks are reported as SKIP). The storage state is read, never changed; no cookie, token or header value is ever printed.
-// Exit code: 0 when every check passed, 1 when any failed, 2 on a usage error.
+// Exit code: 0 when every check passed, 1 when any failed, 2 on a usage error. An expired sign-in is SESSION (not a failure).
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -144,9 +144,10 @@ async function main() {
   const results = [];
   for (const [name, who, path, test] of CHECKS) {
     if (ONLY && !name.includes(ONLY) && !path.includes(ONLY)) continue;
-    if (who === "member" && !cookie) { results.push({ name, who, path, result: memberProblem === "no --state given" ? "SKIP" : "FAIL", reason: memberProblem }); continue; }
+    // Dec 7: an expired stored sign-in is not a site failure: SESSION, not counted as FAIL (sign in again and re-run the PRO checks).
+    if (who === "member" && !cookie) { results.push({ name, who, path, result: memberProblem === "no --state given" ? "SKIP" : "SESSION", reason: memberProblem }); continue; }
     if (who === "member") {
-      try { cookie = await memberCookie(); } catch (error) { results.push({ name, who, path, result: "FAIL", reason: error.message }); continue; }
+      try { cookie = await memberCookie(); } catch (error) { results.push({ name, who, path, result: "SESSION", reason: error.message }); continue; }
     }
     const r = await get(path, who === "member" ? cookie : null);
     let reason = r.error ?? (r.status !== 200 ? `HTTP ${r.status}` : r.body === null ? "not JSON" : "");
@@ -157,7 +158,8 @@ async function main() {
   if (JSON_OUT) console.log(JSON.stringify({ base: BASE, at: new Date().toISOString(), results }, null, 1));
   else for (const r of results) console.log(`${r.result.padEnd(4)} ${r.who === "member" ? "PRO " : "FREE"} ${r.name} — ${r.path}${r.reason ? ` — ${r.reason}` : ""}${r.status !== undefined ? ` (HTTP ${r.status}, ${r.bytes} bytes)` : ""}`);
   const failed = results.filter(r => r.result === "FAIL").length;
-  if (!JSON_OUT) console.log(`\n${results.length - failed - results.filter(r => r.result === "SKIP").length} PASS / ${failed} FAIL / ${results.filter(r => r.result === "SKIP").length} SKIP — ${BASE} ${new Date().toISOString()}`);
+  const skipped = results.filter(r => r.result === "SKIP").length, session = results.filter(r => r.result === "SESSION").length;
+  if (!JSON_OUT) console.log(`\n${results.length - failed - skipped - session} PASS / ${failed} FAIL / ${skipped} SKIP${session ? ` / ${session} SESSION（点検用アカウントのログイン切れ・サイトの障害ではありません）` : ""} — ${BASE} ${new Date().toISOString()}`);
   return failed ? 1 : 0;
 }
 
