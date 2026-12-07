@@ -94,6 +94,8 @@
 .compare figure{margin:0;padding:12px 14px;border:1px solid #4a3d20;border-radius:16px;background:#0b0e14}
 .compare figcaption{margin:0 0 8px;font-size:14px;color:#cfd6df;overflow-wrap:anywhere}
 .cmpRow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:#8e98a3}
+/* The English labels (Forecast, Previous) are wider than the 40px column sized for 予想/前回; the bar ran over "Forecast" (display audit, Dec 7). */
+.cmpRow.cmpEn{grid-template-columns:64px minmax(0,1fr) auto}
 .cmpRow i{display:block;height:10px;min-width:4px;border-radius:999px;background:#4a5262}
 .cmpRow b{font:600 13px ui-monospace,monospace;color:#cfd6df;white-space:nowrap}
 .cmpMain{color:#f4e7c1}.cmpMain i{height:14px;background:linear-gradient(90deg,#c9a257,#f0dca0)}.cmpMain b{color:#f4e7c1}

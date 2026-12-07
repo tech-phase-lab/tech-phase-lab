@@ -71,7 +71,7 @@ function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>
 function Compare({ rows, ja }: { rows: NonNullable<Extract<Part, { type: "numbers" }>["compare"]>; ja: boolean }) {
   return <div className={styles.compare} role="group" aria-label={ja ? "予想・前回との比較" : "Compared with the forecast and prior reading"}>{rows.map((row, index) => {
     const top = Math.max(...row.values.map(v => Math.abs(v.value)), Number.MIN_VALUE);
-    return <figure key={index}><figcaption>{row.label}</figcaption>{row.values.map(v => <div key={v.name} className={`${styles.cmpRow} ${v.name === "結果" || v.name === "発表値" ? styles.cmpMain : ""}`}>
+    return <figure key={index}><figcaption>{row.label}</figcaption>{row.values.map(v => <div key={v.name} className={`${styles.cmpRow} ${v.name === "結果" || v.name === "発表値" ? styles.cmpMain : ""} ${ja ? "" : styles.cmpEn}`}>
       <span>{ja ? v.name : ({ 結果: "Result", 発表値: "Result", 予想: "Forecast", 前回: "Previous" } as Record<string, string>)[v.name] ?? v.name}</span>
       <i style={{ width: `${Math.max((Math.abs(v.value) / top) * 100, 2)}%` }} /><b>{formatNumber(v.value)}{row.unit}</b>
     </div>)}</figure>;
