@@ -16,6 +16,18 @@ export const rangePlaces = (low: number, high: number, currency: DiveCurrency, p
   while (p < 3 && low !== high && diveScaled(low, currency, lang, p) === diveScaled(high, currency, lang, p)) p += 1;
   return p;
 };
+/** A range such as 「16,631.4〜17,267.4」 or "NT$1,663.1–1,726.7B" breaks only after its 〜 / –, never inside a number (display audit, Dec 7). */
+const RANGE = /^(.*?[\d.,])([〜–])(.+)$/;
+function TileValue({ value }: { value: string }) {
+  const range = RANGE.exec(value);
+  return range ? <><b>{range[1]}{range[2]}</b><wbr /><b>{range[3]}</b></> : <b>{value}</b>;
+}
+/** The widest unbreakable piece of a tile's number, in monospace columns (a full-width 〜 counts as two). */
+const tileChars = (value: string) => {
+  const range = RANGE.exec(value);
+  const width = (piece: string) => [...piece].reduce((sum, char) => sum + (char === "〜" ? 2 : 1), 0);
+  return range ? Math.max(width(range[1] + range[2]), width(range[3])) : width(value);
+};
 const pctText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 const LABELS: Record<DiveSection["key"], Copy> = {
   happened: { ja: "何が起きたか", en: "What happened" }, good: { ja: "いい点", en: "The good" }, watch: { ja: "気をつける点", en: "Watch out" },
@@ -179,6 +191,8 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     ...(numbers.guidance ? [{ label: ja ? "次期の見通し" : "Next quarter", value: range(numbers.guidance.low, numbers.guidance.high),
       unit: ja ? `${diveUnit(currency, lang)}(売上)` : "", note: (outlookNote ?? COMPANY_OUTLOOK)[lang] }] : []),
   ];
+  // On a phone the numbers keep one size across the tiles, small enough that the widest piece fits its column (display audit, Dec 7).
+  const tilesStyle = { gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, "--fit-chars": Math.max(...tiles.map(tile => tileChars(tile.value))) } as React.CSSProperties;
   return <section className={styles.dive}>
     {header}
     {/* The green "reflected" pills were a maker's check; members see only the waiting pill (owner, 11/26). */}
@@ -188,9 +202,9 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     {summary && <section className={`${styles.card} ${styles.takeaway}`} aria-labelledby="dive-takeaway">
       <p className={styles.cardNo} id="dive-takeaway">{ja ? "結論" : "Takeaway"}</p>
       {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{paragraph[lang]}</p>)}
-      <div className={styles.tiles} style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong>{tile.value}</strong>{tile.unit && <small>{tile.unit}</small>}<em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
+      <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
     </section>}
-    {!summary && <div className={styles.tiles} style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong>{tile.value}</strong>{tile.unit && <small>{tile.unit}</small>}<em>{tile.note}</em></div>)}</div>}
+    {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em>{tile.note}</em></div>)}</div>}
     <EpsCard numbers={numbers} currency={currency} lang={lang} />
     {summary?.cards.growth && <Growth card={summary.cards.growth} numbers={numbers} currency={currency} lang={lang} />}
     {summary?.cards.change && <Change card={summary.cards.change} numbers={numbers} history={history} periodQuarter={lastQuarter} currency={currency} lang={lang} />}

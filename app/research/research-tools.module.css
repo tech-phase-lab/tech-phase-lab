@@ -1,5 +1,8 @@
 .main { max-width: 1120px; margin: auto; padding: 24px 28px 56px; }
 .main h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 22px 0 10px; }
+/* Clerk's sign-in title keeps the size set in lib/clerk-appearance.ts: at the page h1 size 「Tech Phaseにログイン」 took two lines at 360px
+   (display audit, Dec 7). */
+.main h1:global(.cl-headerTitle) { font-size: 20px; }
 .main h2 { font-size: 1.1rem; }
 .main h2 small { color: var(--mint); margin-left: 10px; }
 .links { display: flex; flex-wrap: wrap; gap: 8px 22px; }

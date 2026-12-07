@@ -34,6 +34,8 @@ export default function StockThemeDiscovery({ lang, onSelect, focus }: { lang: L
     for (const label of panel.current?.querySelectorAll<HTMLElement>("[data-name],[data-fit]") ?? []) {
       label.removeAttribute("data-tight");
       if (label.scrollWidth > label.clientWidth + 0.5) label.setAttribute("data-tight", "");
+      // 「サイバーセキュリティ」 was still cut at 360px at the smaller size (display audit, Dec 7): one size smaller again.
+      if (label.scrollWidth > label.clientWidth + 0.5) label.setAttribute("data-tight", "more");
     }
   }, [lang, id, focus]);
   useLayoutEffect(() => {

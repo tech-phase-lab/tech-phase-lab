@@ -21,7 +21,8 @@
 .rowText{display:flex;flex-direction:column;gap:3px;min-width:0}
 .videoPill{align-self:flex-start;padding:2px 8px;border:1px solid #2c3a4a;border-radius:999px;background:#1a2230;color:#aab6c4;font-size:11px;font-weight:700;line-height:1.5}
 .name{margin:0;font-size:16px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
-.summary{margin:0;font-size:12.5px;line-height:1.5;color:#9aa7b7;overflow-wrap:anywhere}
+/* A summary that needs two lines breaks after 「、」 or 「・」, not inside a word (display audit, Dec 7). */
+.summary{margin:0;font-size:12.5px;line-height:1.5;color:#9aa7b7;overflow-wrap:anywhere;word-break:keep-all}
 .chev{color:#6f7c8c;font-size:20px;text-align:right}
 .row:focus-visible{outline:2px solid #8fe3c0;outline-offset:3px}
 /* The feature pages are read by FREE visitors: no gold in their frame or text (owner, Nov 16); green as in the owner's mockups. */
@@ -64,6 +65,8 @@
   .listMain{min-width:0}
   .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .list>li{display:flex;min-width:0}
+  /* 「銘柄検索から開ける企業のつながり」 fits one line of the card (it left 「り」 alone, display audit, Dec 7). */
+  .row{gap:0 12px}.summary{font-size:12px}
   .row{flex:1;box-sizing:border-box;padding:14px 16px;border:1px solid #4a3d1c;border-radius:14px;background:linear-gradient(160deg,#15130d,#0d1118 70%)}
   .row:hover{border-color:#7a6330}
   .titleEnd{display:flex;margin-left:auto}

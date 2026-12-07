@@ -23,16 +23,18 @@ export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: (
   const proTiles = ownerAccount || plan === "pro" || (!settled && plan === null && hint !== "");
   // Every PRO name sits on two lines at the owner's break points; English stays on one line where it fits.
   const name = (first: string, second: string, en: string, joint?: string) => lang === "ja" ? <><span>{first}</span>{joint && <span className={styles.joint}>{joint}</span>}<span>{second}</span></> : en;
+  // PRO tiles: the English names sit on two lines too, every tile alike (owner, Dec 7: 「Theme Ranking」 alone took two lines).
+  const tileName = (first: string, second: string, enFirst: string, enSecond: string) => lang === "ja" ? name(first, second, "") : <><span>{enFirst}</span><span>{enSecond}</span></>;
   const openWatch = (event: MouseEvent<HTMLAnchorElement>) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onWatch(); };
   return <>
     {proTiles ? <nav className={`${styles.grid} ${styles.proGrid}`} aria-label={t("よく使う機能", "Quick tools")}>
       {/* PRO (owner pack home-tiles-1203): six identical tiles, icon and name only. The left column matches FREE's 決算・経済指標 and 資本マップ. */}
-      <Link href="/research/calendar"><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算", "経済指標", "Calendar")}</strong></Link>
-      <Link href="/research#monitored-companies" onClick={openWatch}><span className={styles.icon} aria-hidden="true">🔭</span><strong>{name("監視", "22銘柄", "22 Tracked")}</strong></Link>
-      <Link href="/research/themes"><span className={styles.icon} aria-hidden="true">📊</span><strong>{name("テーマ", "ランキング", "Theme Ranking")}</strong></Link>
-      <Link href="/research/capital-map"><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{name("資本", "マップ", "Capital Map")}</strong></Link>
-      <Link href="/research/whales"><span className={styles.icon} aria-hidden="true">🐋</span><strong>{name("クジラの", "足あと", "Whale Tracks")}</strong></Link>
-      <Link href="/research/treasure-hunt"><span className={styles.icon} aria-hidden="true">🧭</span><strong>{name("トレジャー", "ハント", "Treasure Hunt")}</strong></Link>
+      <Link href="/research/calendar"><span className={styles.icon} aria-hidden="true">📅</span><strong>{tileName("決算", "経済指標", "Market", "Calendar")}</strong></Link>
+      <Link href="/research#monitored-companies" onClick={openWatch}><span className={styles.icon} aria-hidden="true">🔭</span><strong>{tileName("監視", "22銘柄", "22 Tracked", "Stocks")}</strong></Link>
+      <Link href="/research/themes"><span className={styles.icon} aria-hidden="true">📊</span><strong>{tileName("テーマ", "ランキング", "Theme", "Ranking")}</strong></Link>
+      <Link href="/research/capital-map"><span className={styles.icon} aria-hidden="true">🗺️</span><strong>{tileName("資本", "マップ", "Capital", "Map")}</strong></Link>
+      <Link href="/research/whales"><span className={styles.icon} aria-hidden="true">🐋</span><strong>{tileName("クジラの", "足あと", "Whale", "Tracks")}</strong></Link>
+      <Link href="/research/treasure-hunt"><span className={styles.icon} aria-hidden="true">🧭</span><strong>{tileName("トレジャー", "ハント", "Treasure", "Hunt")}</strong></Link>
     </nav> : <nav className={styles.grid} aria-label={t("よく使う機能", "Quick tools")}>
       {/* FREE (owner pack home-tiles-1203): only tools FREE can use; no PRO-only tile appears here. */}
       <Link href="/research/calendar"><span className={styles.cardTop}><span className={styles.icon} aria-hidden="true">📅</span><strong>{name("決算", "経済指標", "Market calendar", "・")}</strong></span><small>{t("今週の予定を確認", "This week")}</small></Link>

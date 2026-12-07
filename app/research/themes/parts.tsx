@@ -120,7 +120,7 @@ export function DivergingChart({ rows, ja, mono = false, onSelect }: { rows: Cha
     <div className={styles.scale}><span className={styles.scaleDown}>← {ja ? "下落" : "Down"} {falling}</span><span className={styles.scaleZero}>0</span><span className={styles.scaleUp}>{ja ? "上昇" : "Up"} {rows.length - falling} →</span></div>
     <ol>{rows.map(row => { const content = <>
         {row.rank !== undefined && <span className={`${styles.rankDot} ${row.rank === 1 ? styles.rankGold : ""}`}>{row.rank}</span>}
-        <span className={`${styles.who} ${row.rank === undefined ? styles.whoWide : ""}`}><strong className={mono ? styles.ticker : undefined}>{row.name}</strong>{row.sub && <span className={styles.sub}>{row.sub}</span>}{row.tag && <em className={styles.tag}>{row.tag}</em>}</span>
+        <span className={`${styles.who} ${row.rank === undefined ? styles.whoWide : ""}`}><strong className={mono ? styles.ticker : undefined}>{mono ? row.name : <NameParts name={row.name} />}</strong>{row.sub && <span className={styles.sub}>{row.sub}</span>}{row.tag && <em className={styles.tag}>{row.tag}</em>}</span>
         <span className={`${styles.figure} ${toneClass(row.value)}`}><i aria-hidden="true">{arrow(row.value)}</i>{signed(row.value)}</span>
         <span className={styles.track} aria-hidden="true"><i className={styles.mid} />
           <b className={`${styles.bar} ${shown(row.value) < 0 ? styles.barDown : styles.barUp}`} style={{ width: `${Math.abs(row.value) / widest * 48}%` }} /></span>
@@ -147,4 +147,10 @@ export function useScrolledToEnd() {
   }, []);
   useEffect(() => { check(); }, [check]);
   return { ref, atEnd, check };
+}
+
+/** A theme name in pieces after each 「・」: a name too long for its line breaks between the pieces (「暗号資産・／ブロックチェーン」), not
+ * inside a word (display audit, Dec 7: 「ブロックチ／ェーン」). */
+function NameParts({ name }: { name: ReactNode }) {
+  return typeof name === "string" ? <>{name.split(/(?<=・)/).map((part, index) => <span key={index}>{part}</span>)}</> : name;
 }

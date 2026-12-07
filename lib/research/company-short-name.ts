@@ -12,7 +12,7 @@ export function shortCompanyName(name: string, ticker?: string): string {
   // A unit, warrant, right or preferred share keeps its word: its ticker is a different security from the common stock's.
   let short = first.replace(SECURITY, "").replace(/\s*\/[A-Z]{2,3}\/?$/, "");
   for (let pass = 0; pass < 2; pass++)
-    short = short.replace(/[,.]?\s+(Inc|Incorporated|Corp|Corporation|Co|Company|Ltd|Limited|PLC|Plc|N\.V|S\.A|SE|AG|LLC|L\.?P|Holdings?)\.?(\s+Class [A-C])?$/i, "").replace(/\s*[&,]$/, "");
+    short = short.replace(/[,.]?\s+(Inc|Incorporated|Corp|Corporation|Co|Company|Ltd|Limited|PLC|Plc|N\.?V|S\.A|SE|AG|LLC|L\.?P|Holdings?)\.?(\s+Class [A-C])?$/i, "").replace(/\s*[&,]$/, "");
   return short.replace(/\s+/g, " ").trim() || first;
 }
 
@@ -28,7 +28,8 @@ const SECURITY = new RegExp("[,.]?\\s+(?:" + [
  * Manufacturing」 took three lines of TSM's card). Keyed by ticker and the same on the price card, the stock page, the watchlist and the stock
  * search's rows, in Japanese and in English. A long name with no common short form stays as it is (Applied Materials). */
 export const SHORT_NAMES: Readonly<Record<string, string>> = {
-  TSM: "TSMC", AMD: "AMD", SMCI: "Supermicro", IBM: "IBM", MU: "Micron", PLTR: "Palantir", CRDO: "Credo", GOOGL: "Alphabet", GOOG: "Alphabet",
+  // ASML: the quote provider's 「ASML HOLDING NV」 took two lines of the stock page (display audit, Dec 7).
+  ASML: "ASML", TSM: "TSMC", AMD: "AMD", SMCI: "Supermicro", IBM: "IBM", MU: "Micron", PLTR: "Palantir", CRDO: "Credo", GOOGL: "Alphabet", GOOG: "Alphabet",
   AAOI: "Applied Opto", AAL: "American Airlines", ADM: "ADM", ADP: "ADP", AEP: "AEP", AIG: "AIG", AKAM: "Akamai", ALGM: "Allegro", AMKR: "Amkor",
   APD: "Air Products", APO: "Apollo", ARE: "Alexandria", ASX: "ASE", AWK: "American Water", BNY: "BNY Mellon", BR: "Broadridge", CASY: "Casey's",
   CDNS: "Cadence", CFG: "Citizens", CHKP: "Check Point", CHRW: "C.H. Robinson", CHTR: "Charter", CMG: "Chipotle", COF: "Capital One",

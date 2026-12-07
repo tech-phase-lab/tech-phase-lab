@@ -26,6 +26,9 @@ export const clerkAppearance = {
     formButtonPrimary: { color: field, minHeight: "44px", height: "auto", whiteSpace: "nowrap", fontWeight: 600 },
     formButtonReset: { color: accent, minHeight: "40px", height: "auto", whiteSpace: "nowrap" },
     profileSectionPrimaryButton: { color: accent, whiteSpace: "nowrap", minHeight: "36px", height: "auto" },
+    // The name beside the avatar keeps its width; on a phone the one-line 「プロフィールを更新」 button moves under it instead of cutting the
+    // name to 「HQ …」 (display audit, Dec 7).
+    profileSectionItem__profile: { flexWrap: "wrap", rowGap: "6px", "& .cl-userPreview": { flex: "1 0 auto", maxWidth: "100%" } },
     profileSectionTitleText: { color: text },
     socialButtonsBlockButton: { color: text, background: "#1c303b", border: `1px solid #55717c`, minHeight: "44px", height: "auto", "&:has(.cl-lastAuthenticationStrategyBadge)": { marginTop: "26px" } },
     socialButtonsBlockButtonText: { color: text },

@@ -14,6 +14,7 @@
 .themes button{position:relative;display:flex;align-items:center;width:100%;height:38px;padding:0 10px 0 18px;border:0;background:transparent;color:#8c98ab;font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .themes button [data-name]{display:block;min-width:0;width:100%;white-space:nowrap;overflow:hidden}
 .themes button [data-tight]{font-size:12px;letter-spacing:-.02em}
+.themes button [data-tight="more"]{font-size:11px;letter-spacing:-.04em}
 .themes button[aria-pressed="true"]{color:#eef2f8;font-weight:700;background:linear-gradient(90deg,rgba(127,227,192,.16),rgba(127,227,192,0) 92%)}
 .themes button[aria-pressed="true"]::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:0 3px 3px 0;background:#7fe3c0;box-shadow:0 0 10px rgba(127,227,192,.85)}
 .themes button:focus-visible,.row:focus-visible{outline:2px solid #7fe3c0;outline-offset:-2px}
