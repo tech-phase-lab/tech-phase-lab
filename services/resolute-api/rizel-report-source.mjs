@@ -9,7 +9,8 @@ export const REPORT_LANES_MAX=2;
 // start. Default 30 pages per lane (Monday reaches back 78 hours), hard ceiling 40; RESOLUTE_REPORT_MAX_PAGES lowers it.
 export const REPORT_MAX_PAGES_DEFAULT=30;
 export const REPORT_MAX_PAGES_CAP=40;
-export const REPORT_UPDATES_LIMIT=REPORT_PAGE_ITEMS*REPORT_LANES_MAX*REPORT_MAX_PAGES_CAP;
+// One more page for the trending headlines (Dec 7).
+export const REPORT_UPDATES_LIMIT=REPORT_PAGE_ITEMS*(REPORT_LANES_MAX*REPORT_MAX_PAGES_CAP+1);
 /** Pages per lane from RESOLUTE_REPORT_MAX_PAGES (1..40); anything else is the default. */
 export function reportMaxPages(raw=process.env.RESOLUTE_REPORT_MAX_PAGES){
  const n=typeof raw==='string'&&/^\d{1,2}$/.test(raw.trim())?Number(raw.trim()):NaN;
@@ -18,15 +19,24 @@ export function reportMaxPages(raw=process.env.RESOLUTE_REPORT_MAX_PAGES){
 // Fixed reasons a reporting read failed; logged as `check` (never the URL, token or body).
 export const REPORT_CHECKS=Object.freeze(['report-network','report-http-4xx','report-http-5xx','report-not-json','report-shape','report-rows-invalid']);
 
+/** The Shock Gauge's must-watch tickers (owner, Dec 7: Tesla / SpaceX, Nvidia's Taiwan shipments and Anthropic were missed): added to
+ * the configured roster in the same company-lane request (one request names up to 50 tickers), so they cost no extra call. The
+ * configured roster comes first; the union is cut at 50. */
+export const SHOCK_WATCH_TICKERS=Object.freeze(['TSLA','NVDA','AAPL','MSFT','AMZN','GOOGL','META','AVGO','TSM','AMD','ANT','NFLX','PLTR','ORCL','MU','INTC','ARM','ASML','COIN','MSTR']);
+export const REPORT_ROSTER_MAX=50;
+/** The provider's trending headlines (one request a run, read only with `trending`): fail-soft, never fails the read. */
+export const TRENDING_URL='https://stocknewsapi.com/api/v1/trending-headlines';
 // Separate, opt-in reporting intake. Does not enable the home feed or access
 // editor/monitor credentials. Only the provider API is fetched, never articles.
-export function createReportReader({enabled=false,token,tickers,marketWide=false,maxPages=REPORT_MAX_PAGES_DEFAULT,fetcher=fetch}={}){
+export function createReportReader({enabled=false,token,tickers,marketWide=false,maxPages=REPORT_MAX_PAGES_DEFAULT,fetcher=fetch,watch=[],trending=false}={}){
  if(!enabled)return null;
  if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>REPORT_MAX_PAGES_CAP)throw Error('REPORT_SOURCE_CONFIG');
  if(typeof token!=='string'||!token.trim()||token.length>512||/[\s\x00-\x1f]/.test(token))throw Error('REPORT_SOURCE_CONFIG');
  if(typeof tickers!=='string')throw Error('REPORT_SOURCE_CONFIG');
- const roster=[...new Set(tickers.split(','))];
- if(!roster.length||roster.length>50||roster.some(t=>! /^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(t)))throw Error('REPORT_SOURCE_CONFIG');
+ const configured=[...new Set(tickers.split(','))];
+ if(!configured.length||configured.length>REPORT_ROSTER_MAX||configured.some(t=>! /^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(t)))throw Error('REPORT_SOURCE_CONFIG');
+ if(!Array.isArray(watch)||watch.some(t=>typeof t!=='string'||! /^[A-Z]{1,5}$/.test(t)))throw Error('REPORT_SOURCE_CONFIG');
+ const roster=[...new Set([...configured,...watch])].slice(0,REPORT_ROSTER_MAX);
  const readPage=async(lane,page)=>{
   const url=new URL(lane==='market'?'https://stocknewsapi.com/api/v1/category':'https://stocknewsapi.com/api/v1');
   const params={items:String(REPORT_PAGE_ITEMS),page:String(page),token};
@@ -73,16 +83,37 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
   }
   return {...out,oldestPublishedAt:out.oldest===null?null:new Date(out.oldest).toISOString()};
  };
+ // Trending headlines (fail-soft): rows in the provider's article shape are kept as market-lane items; any failure or another shape is
+ // counted and ignored, so the read never fails because of it.
+ const readTrending=async()=>{
+  const out={items:[],returned:0,skipped:0,failed:null};
+  try{
+   const url=new URL(TRENDING_URL);url.search=new URLSearchParams({page:'1',token}).toString();
+   const response=await fetcher(url,{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+   if(!response.ok){out.failed=response.status>=500?'report-http-5xx':'report-http-4xx';return out;}
+   if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??'')){out.failed='report-not-json';return out;}
+   const payload=await boundedJSON(response,2000000);
+   if(!payload||!Array.isArray(payload.data)){out.failed='report-shape';return out;}
+   for(const raw of payload.data.slice(0,REPORT_PAGE_ITEMS)){
+    out.returned++;
+    const row=raw&&typeof raw==='object'?{...raw,title:raw.title??raw.headline,text:raw.text??raw.title??raw.headline,tickers:Array.isArray(raw.tickers)?raw.tickers:[]}:raw;
+    try{const item=reportItem(row,'market',roster);if(item)out.items.push(item);}catch{out.skipped++;}
+   }
+  }catch{out.failed=out.failed??'report-network';}
+  return out;
+ };
  return async({since}={})=>{
   try{
    const company=await readLane('company',since);
    // Market-wide lane (macro, policy, sector-wide stress). Any failure fails the whole read: no false quiet day.
    const market=marketWide?await readLane('market',since):null;
+   const trend=trending?await readTrending():null;
    const seen=new Set(),items=[];
-   for(const item of [...company.items,...(market?.items??[])])if(!seen.has(item.url)){seen.add(item.url);items.push(item);}
+   for(const item of [...company.items,...(market?.items??[]),...(trend?.items??[])])if(!seen.has(item.url)){seen.add(item.url);items.push(item);}
    const lanes=[company,market].filter(Boolean);
    const oldest=lanes.map(l=>l.oldestPublishedAt).filter(Boolean).sort().pop()??null; // the shallowest lane limits coverage
-   return {items,skipped:lanes.reduce((n,l)=>n+l.skipped,0),returned:lanes.reduce((n,l)=>n+l.returned,0),pages:lanes.reduce((n,l)=>n+l.pages,0),possiblyTruncated:lanes.some(l=>l.possiblyTruncated),oldestPublishedAt:oldest,marketLane:!!market};
+   return {items,skipped:lanes.reduce((n,l)=>n+l.skipped,0),returned:lanes.reduce((n,l)=>n+l.returned,0),pages:lanes.reduce((n,l)=>n+l.pages,0),possiblyTruncated:lanes.some(l=>l.possiblyTruncated),oldestPublishedAt:oldest,marketLane:!!market,roster:roster.length,
+    ...(trend?{trending:{returned:trend.returned,kept:trend.items.length,skipped:trend.skipped,...(trend.failed?{failed:trend.failed}:{})}}:{})};
   }catch(error){const e=sourceError('REPORT_SOURCE_UNAVAILABLE',error?.retryable===true);if(typeof error?.check==='string')e.check=error.check;throw e;}
  };
 }
@@ -115,6 +146,6 @@ export function withReportReader(readOfficial,readReports){
  return async(options={})=>{
   const official=await readOfficial();
   const report=await readReports(options);
-  return {...official,reportUpdates:report.items,reportCoverage:{configured:true,returned:report.returned,...(Number.isSafeInteger(report.pages)?{pages:report.pages}:{}),possiblyTruncated:report.possiblyTruncated,oldestPublishedAt:report.oldestPublishedAt??null,marketLane:report.marketLane===true,skipped:Number.isSafeInteger(report.skipped)?report.skipped:0}};
+  return {...official,reportUpdates:report.items,reportCoverage:{configured:true,returned:report.returned,...(Number.isSafeInteger(report.pages)?{pages:report.pages}:{}),possiblyTruncated:report.possiblyTruncated,oldestPublishedAt:report.oldestPublishedAt??null,marketLane:report.marketLane===true,skipped:Number.isSafeInteger(report.skipped)?report.skipped:0,...(Number.isSafeInteger(report.roster)?{roster:report.roster}:{}),...(report.trending?{trending:report.trending}:{})}};
  };
 }
