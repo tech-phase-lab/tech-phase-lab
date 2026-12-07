@@ -1,6 +1,7 @@
 import { NEVER_ATTACHED_SQL, LAPSED_ROW_SQL } from './stale-checkout.mjs';
 import { randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
+import { logCheckoutClosed } from './checkout-log.mjs';
 // A pg Pool-compatible dependency. No process-global pool or fallback database.
 // cardGrace: true only while ROBOT PAYMENT card payments are on (the 014 columns exist then). See grace() below.
 export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {}) {
@@ -87,20 +88,24 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
       if (typeof userId !== 'string' || !userId || userId.length > 128 ||
           typeof termsVersion !== 'string' || !termsVersion || termsVersion.length > 128 ||
           typeof consentAt !== 'string' || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
-      return transaction(async db => {
+      const at = Date.now();
+      let closed = [];
+      const row = await transaction(async db => {
         // A PayPal checkout whose create failed (no PayPal subscription id, no payment, past the create window) is not a contract:
         // the member never saw an approval link. It must not block a new checkout for another plan or currency (production, Dec 6:
         // 409 existing-subscription after a failed monthly create). Closed the way the card checkout closes it ('expired').
         // A row still inside the window, or with a PayPal id, keeps today's behaviour (resume / EXISTING_SUBSCRIPTION).
         // Card rows are left to the card store (releaseUnpaid); provider is read through to_jsonb so a database without 014 works.
-        await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now()
-          WHERE user_id=$1 AND ${NEVER_ATTACHED_SQL(S)} AND coalesce(to_jsonb(subscriptions)->>'provider','paypal')<>'robotpayment'`,
-          [userId,new Date()]);
+        // RETURNING feeds the TECH_PHASE_CHECKOUT_CLOSED line (plan and age only), written after the commit.
+        closed = (await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now()
+          WHERE user_id=$1 AND ${NEVER_ATTACHED_SQL(S)} AND coalesce(to_jsonb(subscriptions)->>'provider','paypal')<>'robotpayment'
+          RETURNING currency,minor,created_at`,
+          [userId,new Date(at)])).rows;
         // The partial unique index also protects different keys and concurrent requests.
         // terms_consent_at needs db/tech-phase/010_terms_consent.sql applied first (scripts/tech-phase/apply-terms-consent.mjs).
-        await db.query(`INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at)
-          VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (user_id) WHERE state NOT IN ('cancelled','expired') DO NOTHING`,
-          [randomUUID(),userId,q.currency,q.minor,termsVersion,new Date(consentAt)]);
+        const inserted = (await db.query(`INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at)
+          VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (user_id) WHERE state NOT IN ('cancelled','expired') DO NOTHING RETURNING id`,
+          [randomUUID(),userId,q.currency,q.minor,termsVersion,new Date(consentAt)])).rows.length === 1;
         // Resuming an open checkout keeps its first consent; a row from before the column existed gets this one.
         await db.query(`UPDATE ${S}.subscriptions SET terms_consent_at=$2 WHERE user_id=$1 AND state NOT IN ('cancelled','expired') AND terms_consent_at IS NULL`,
           [userId,new Date(consentAt)]);
@@ -110,8 +115,14 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
         // yearly, active or ended) on another contract refuses a yearly checkout. Resuming this same contract when it is itself paid
         // (a running yearly plan) is not a new purchase. Throwing here rolls back the row just reserved.
         if (q.period === 'year' && await paidElsewhere(db, userId, row.id)) throw Error('YEARLY_FIRST_TIME_ONLY');
+        // Whether an open checkout row was resumed (TECH_PHASE_CHECKOUT_CREATED). Not enumerable: the row itself is unchanged.
+        Object.defineProperty(row, 'resumed', { value: !inserted, enumerable: false });
         return row;
       });
+      // Logged only once committed: a refusal above (EXISTING_SUBSCRIPTION, YEARLY_FIRST_TIME_ONLY) rolls the close back.
+      for (const old of closed) logCheckoutClosed({ reason: 'never-attached', source: 'checkout', provider: 'paypal', previousState: 'creating',
+        currency: old.currency, minor: old.minor, createdAt: old.created_at, now: at });
+      return row;
     },
     /** The member's open PayPal checkout (our PayPal id, still creating / approval_pending), with the ledger facts lapsedCheckout()
      * needs: any payment row, any webhook event, any review hold. null when there is none. Read only. */
