@@ -239,8 +239,9 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
     const at = text.split("\n").findIndex(line => line.startsWith(`| ${label} |`));
     if (at >= 0) assert.match(text.split("\n")[at + 1], /^\| (事業者の氏名|Seller's name) \|/);
   }
-  assert.ok(privacyJa.includes("## 9. お問い合わせ・苦情の窓口\n\n運営者: リゼル\n\n所在地: 〒160-0022 東京都新宿区新宿2丁目8番15号 パークフロント新宿 202号室\n\n氏名はご請求があればお知らせします\n\n窓口: support@techphase.app"));
-  assert.ok(privacyEn.includes("## 9. Contact and Complaints\n\nOperator: RIZEL\n\nAddress: Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan\n\nWe will give the Operator's name on request.\n\nContact: support@techphase.app"));
+  // Owner, Dec 7: the last section is the email address only; the operator, address and name are on the commerce page (checked above).
+  assert.ok(privacyJa.endsWith("## 9. お問い合わせ・苦情の窓口\n\nsupport@techphase.app\n"));
+  assert.ok(privacyEn.endsWith("## 9. Contact and Complaints\n\nsupport@techphase.app\n"));
   // The commerce notice is reachable where the LPs and plan cards link.
   // Owner, Dec 2: in a sheet over the LP; the link's address is still /commerce (lib/legal/docs.ts legalHref).
   assert.ok(lp.includes(`<LegalLink doc="commerce" en={false}>特定商取引法</LegalLink>`));

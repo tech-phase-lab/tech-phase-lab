@@ -62,10 +62,4 @@ We will announce changes to this policy in the Service.
 
 ## 9. Contact and Complaints
 
-Operator: RIZEL
-
-Address: Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan
-
-We will give the Operator's name on request.
-
-Contact: support@techphase.app
+support@techphase.app
