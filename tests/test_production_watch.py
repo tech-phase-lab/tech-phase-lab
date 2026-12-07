@@ -257,5 +257,38 @@ class ProCompareTests(unittest.TestCase):
 # daily_checks.py (report instead of crash, Nov 23) is tested in test_cron_report.py.
 
 
+class MonitorHealthTokenTests(unittest.TestCase):
+    """Owner, Dec 7: the monitor's /health needs a token; it goes to the monitor's /health only, never to the site."""
+
+    def test_health_token_goes_only_to_the_monitor_health(self):
+        public, seen = fetcher(healthy()), []
+
+        def fetch(url, timeout, token=None):
+            seen.append((url, token))
+            if url.endswith("/health"):
+                return public(url, timeout) if token == "h" * 40 else (401, None, 20, "http-error")
+            assert token is None
+            return public(url, timeout)
+        summary = watch.run(fetch=fetch, now=NOW, health_token="h" * 40)
+        self.assertTrue(summary["ok"], summary)
+        self.assertEqual([url for url, token in seen if token], [f"{watch.MONITOR}/health"])
+        self.assertFalse(watch.run(fetch=fetch, now=NOW)["checks"]["monitorHealth"]["ok"])
+
+    def test_no_token_to_a_plain_http_monitor(self):
+        seen = []
+
+        def fetch(url, timeout, token=None):
+            seen.append(token)
+            return fetcher(healthy())(url, timeout)
+        watch.run(fetch=fetch, now=NOW, monitor="http://monitor.example.test", health_token="h" * 40)
+        self.assertFalse(any(seen))
+
+    def test_token_choice(self):
+        self.assertIsNone(watch.monitor_token({}))
+        self.assertEqual(watch.monitor_token({"RESEARCH_CRON_REPORT_TOKEN": "cron"}), "cron")
+        self.assertEqual(watch.monitor_token({"RESEARCH_CRON_REPORT_TOKEN": "cron", "RESEARCH_MONITOR_TOKEN": "site"}), "site")
+        self.assertEqual(watch.monitor_token({"RESEARCH_API_TOKEN": "api", "RESEARCH_CRON_REPORT_TOKEN": "cron"}), "api")
+
+
 if __name__ == "__main__":
     unittest.main()

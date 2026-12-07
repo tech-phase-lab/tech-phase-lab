@@ -1,13 +1,18 @@
-// Site-wide security headers (owner request, Nov 19). The Content-Security-Policy is sent as Report-Only first:
-// violations are reported to /api/csp-report and show in the Vercel logs, nothing is blocked. After 1–2 weeks without
-// unexpected reports, rename the header key to "Content-Security-Policy" (see CSP_HEADER_KEY) to enforce it.
+// Site-wide security headers (owner request, Nov 19). The Content-Security-Policy was sent as Report-Only from Nov 19; it is
+// enforced since Dec 7 (owner approval) after the production reports of Nov 30 – Dec 7 were reviewed (Clerk Protect's probe hosts,
+// ROBOT PAYMENT's card form; see the PR). Violations are still reported (report-uri and report-to) to /api/csp-report and show in
+// the Vercel logs as `csp-violation directive=... blocked=...`.
 //
 // A nonce policy (Next.js guide) would force every page to render per request (no static pages, no CDN cache), so this
 // is an allow-list policy that keeps 'unsafe-inline' for scripts: Next.js and our boot scripts are inline. It still limits
 // where scripts, connections and frames may come from, which is what protects the sign-in and payment pages.
 
-export const CSP_HEADER_KEY = "Content-Security-Policy-Report-Only";
+export const CSP_HEADER_KEY = "Content-Security-Policy";
 export const CSP_REPORT_PATH = "/api/csp-report";
+/** The Reporting API group name (Reporting-Endpoints header + report-to directive). */
+export const CSP_REPORT_GROUP = "csp";
+/** ROBOT PAYMENT's card form (lib/membership/billing-client.ts ROBOT_PAYMENT_FORM_URL): the checkout pages POST to it. */
+const ROBOT_PAYMENT = "https://credit.j-payment.co.jp";
 const PRODUCTION_CLERK = "https://clerk.techphase.app";
 const CLERK_PROTECT_SCRIPT = "https://cdn.protect.clerk.com";
 const CLERK_PROTECT_PROBE = "https://*.client.protect.clerk.com:*";
@@ -26,7 +31,8 @@ export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = fals
   const clerkHosts = [...new Set([PRODUCTION_CLERK, clerk ?? PRODUCTION_CLERK])];
   // Preview deployments use a Clerk development instance (telemetry) and the Vercel toolbar.
   const previewScript = preview ? ["https://vercel.live"] : [];
-  const previewConnect = preview ? ["https://clerk-telemetry.com", "https://vercel.live"] : [];
+  const previewConnect = preview ? ["https://clerk-telemetry.com", "https://vercel.live", "wss://ws-us3.pusher.com"] : [];
+  const previewFont = preview ? ["https://vercel.live", "https://assets.vercel.com"] : [];
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Clerk's script, Clerk Protect (seen on production /research, Nov 19) and Cloudflare Turnstile (Clerk bot protection on sign-up).
@@ -34,10 +40,10 @@ export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = fals
     // (script-src-elem, *.client.protect.clerk.com). Without it an enforced policy would break Clerk's bot protection.
     ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, CLERK_PROTECT_PROBE, "https://challenges.cloudflare.com", ...previewScript]],
     // Inline style attributes are used throughout; /start loads Google Fonts.
-    ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"]],
+    ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", ...previewScript]],
     // Notes / RIZEL'S DESK show owner-provided images from any HTTPS host; Clerk avatars; favicons.
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
-    ["font-src", ["'self'", "data:", "https://fonts.gstatic.com"]],
+    ["font-src", ["'self'", "data:", "https://fonts.gstatic.com", ...previewFont]],
     // Clerk and Clerk Protect's probes (several ports); the monitor's price-target stream (Railway); direct uploads of DESK audio and photos (Cloudflare R2).
     ["connect-src", ["'self'", ...clerkHosts, CLERK_PROTECT_PROBE, "https://*.up.railway.app", "https://*.r2.cloudflarestorage.com", ...previewConnect]],
     ["media-src", ["'self'", "blob:", "https:"]],
@@ -47,9 +53,12 @@ export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = fals
     ["manifest-src", ["'self'"]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
-    ["form-action", ["'self'"]],
+    // ROBOT PAYMENT's card form: PRO and RESOLUTE card checkout leave with a top-level POST to it (production reports Dec 3–6:
+    // form-action credit.j-payment.co.jp). PayPal is a plain navigation (location.assign), which form-action does not cover.
+    ["form-action", ["'self'", ROBOT_PAYMENT]],
     ["frame-ancestors", ["'none'"]],
     ["report-uri", [CSP_REPORT_PATH]],
+    ["report-to", [CSP_REPORT_GROUP]],
   ];
   return directives.map(([name, values]) => `${name} ${values.join(" ")}`).join("; ");
 }
@@ -62,6 +71,7 @@ export function siteSecurityHeaders(env: Record<string, string | undefined> = pr
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     // The DESK voice memo records from the microphone on our own pages only.
     { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+    { key: "Reporting-Endpoints", value: `${CSP_REPORT_GROUP}="${CSP_REPORT_PATH}"` },
     { key: CSP_HEADER_KEY, value: contentSecurityPolicy({ clerk: clerkFrontendHost(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY), preview: env.VERCEL_ENV === "preview" }) },
   ];
 }
