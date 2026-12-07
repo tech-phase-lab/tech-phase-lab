@@ -15,6 +15,14 @@ export const CLIENT_NAME='TechPhaseNewsBot/1.0 (+https://techphase.app)';
 /** The sources. Reuters has no public feed (its pages need a licence): not used. AP's hub page is read for its wrap headline only. */
 /** Checked from the sandbox on Dec 2: CNBC and MarketWatch / WSJ feeds read; Yahoo's feed host disallows every path in its robots.txt
  * (kept: it is skipped by the robots check, and used if that changes); AP answers 403 to this client (fails soft). */
+/** Bloomberg's public RSS feeds (owner, Dec 7: 「SpaceX and Tesla Call Off Talks for Would-Be Blockbuster Merger」 was in the
+ * technology feed while the Shock Gauge had nothing). robots.txt allows the feed host. A feed holds only its latest 20 items, so the
+ * feeds are also polled every 15 minutes and stored (shock-feed-store.mjs). `headlineOnly`: the article pages are paywalled and are
+ * NEVER fetched; the story is the headline and the feed's one-sentence description, and the summary is written from those only. */
+export const BLOOMBERG_SOURCES=Object.freeze(['markets','technology','economics','politics','industries','wealth'].map(topic=>
+ ({id:`bloomberg-${topic}`,kind:'rss',url:`https://feeds.bloomberg.com/${topic}/news.rss`,publisher:'Bloomberg',headlineOnly:true})));
+/** The text of a headline-only story: the headline and the description (never the article page). */
+export const headlineText=(title,summary)=>{const t=String(title??'').trim(),s=String(summary??'').trim();return s&&s!==t?`${t}. ${s}`:t;};
 export const REDO_SOURCES=Object.freeze([
  {id:'cnbc-markets',kind:'rss',url:'https://www.cnbc.com/id/20910258/device/rss/rss.html',publisher:'CNBC'},
  {id:'cnbc-top',kind:'rss',url:'https://www.cnbc.com/id/100003114/device/rss/rss.html',publisher:'CNBC'},
@@ -23,10 +31,13 @@ export const REDO_SOURCES=Object.freeze([
  {id:'wsj-markets',kind:'rss',url:'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain',publisher:'WSJ'},
  {id:'yahoo-indexes',kind:'rss',url:'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,%5ESOX&region=US&lang=en-US',publisher:'Yahoo Finance'},
  {id:'ap-markets',kind:'links',url:'https://apnews.com/hub/financial-markets',publisher:'AP',match:/How major US stock indexes fared|Stock market today/i},
+ ...BLOOMBERG_SOURCES,
 ]);
 export const MAX_ARTICLE_FETCHES=12,FETCH_TIMEOUT_MS=15000,MAX_BYTES=1_500_000;
 /** A teaser shorter than this is backfilled from a full article on the same topic, or dropped. */
 export const MIN_BODY_CHARS=400;
+/** A headline-only story needs a description: the headline and the description together at least this long. */
+export const MIN_HEADLINE_CHARS=100;
 const decode=s=>String(s??'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 const tag=(xml,name)=>{const m=new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`,'i').exec(xml);return m?decode(m[1]):'';};
 /** RSS 2.0 / Atom items: title, link, publishedAt (ISO), summary. Malformed items are skipped. */
@@ -103,14 +114,20 @@ export function sourceReader({fetcher=fetch,log=()=>{}}={}){
 /** The day's extra stories and wraps (fail soft): every source's items inside [since, until]; wraps (isWrapTitle) get their article
  * text when allowed. Teasers (shorter than MIN_BODY_CHARS) get the text of a full article on the same topic (a wrap's text when it
  * names the same event, or the article page itself), else they are dropped. */
-export async function readExtraSources({since,until,now=new Date(until),reader=sourceReader(),sources=REDO_SOURCES}){
- const all=[];for(const s of sources)all.push(...(await reader.feed(s,now)).map(x=>({...x,source:s.id})));
+export async function readExtraSources({since,until,now=new Date(until),reader=sourceReader(),sources=REDO_SOURCES,stored=[]}){
+ const headlineOnly=new Set(sources.filter(s=>s.headlineOnly).map(s=>s.id));
+ // The items the poller stored during the day (Bloomberg's feeds keep 20 items each), then the live read; one per URL.
+ const all=[...stored.map(x=>({...x,headlineOnly:true}))];
+ for(const s of sources)all.push(...(await reader.feed(s,now)).map(x=>({...x,source:s.id,...(headlineOnly.has(s.id)?{headlineOnly:true}:{})})));
  const inWindow=all.filter(x=>{const t=Date.parse(x.publishedAt);return t>=since&&t<=until;});
  const seen=new Set(),items=inWindow.filter(x=>{const k=x.url.replace(/#.*$/,'');if(seen.has(k))return false;seen.add(k);return true;});
  const wraps=[];
- for(const w of items.filter(x=>isWrapTitle(x.title)).slice(0,6)){const text=await reader.article(w.url);wraps.push({...w,text:text??w.summary});}
+ // A headline-only wrap (Bloomberg 「Markets Wrap」) is market-wide context from its description; its page is never fetched.
+ for(const w of items.filter(x=>isWrapTitle(x.title)).slice(0,6)){const text=w.headlineOnly?null:await reader.article(w.url);wraps.push({...w,text:text??w.summary});}
  const stories=[];let dropped=0;
  for(const x of items.filter(x=>!isWrapTitle(x.title)).sort((a,b)=>marketRelevant(b.title)-marketRelevant(a.title))){
+  // Headline-only sources: the headline and the description are the story (never the paywalled page).
+  if(x.headlineOnly){const body=headlineText(x.title,x.summary);if(body.length<MIN_HEADLINE_CHARS){dropped++;continue;}stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body,source:x.source,headlineOnly:true});continue;}
   let body=x.summary;
   if(body.length<MIN_BODY_CHARS){
    const full=stories.find(s=>s.body.length>=MIN_BODY_CHARS&&sameEvent(s,x));

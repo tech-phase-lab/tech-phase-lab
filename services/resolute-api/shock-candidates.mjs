@@ -90,7 +90,10 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
   if(earlierSessionMention(storyLead(c.title,c.body),edition)){d.earlierSession++;continue;}
   const market=measureStory(c,moves,edition);
   if(percentMismatch(c.title,measuredPercents(c.title,market))){d.percentMismatch++;continue;}
-  if(kept.some(k=>sameEvent(k,c))){d.sameEvent++;continue;}
+  // One story per event; a headline-only story (Bloomberg's headline and description) gives way to the same event with a full text
+  // (Stock News API), in the same place (owner, Dec 7: the richer text is summarised).
+  const same=kept.findIndex(k=>sameEvent(k,c));
+  if(same>=0){d.sameEvent++;if(kept[same].headlineOnly&&!c.headlineOnly&&c.body.length>kept[same].body.length){kept[same]={...c,group:groupOf(c.title),market};d.richerText=(d.richerText??0)+1;}continue;}
   kept.push({...c,group:groupOf(c.title),market});
  }
  const out=[];for(const g of ['market','company']){const all=kept.filter(c=>c.group===g),must=all.filter(c=>pr(c)<99),list=[...must,...all.filter(c=>pr(c)===99).slice(0,Math.max(0,INTAKE_MAX[g]-must.length))];d.groups[g]=list.length;out.push(...list);}
