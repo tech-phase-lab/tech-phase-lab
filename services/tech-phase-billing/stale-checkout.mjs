@@ -52,3 +52,36 @@ export function missingCheckout(row, error, now = Date.now(), window = APPROVAL_
   if (error?.message !== 'PAYPAL_SUBSCRIPTION_NOT_FOUND') return null;
   return unapprovedCheckout(row, {status: 'APPROVAL_PENDING'}, now, window);
 }
+
+/**
+ * Subscribing again after an abandoned PayPal checkout (production, Dec 7, after release #1218: HQ test members 03/04/05 saw
+ * 「契約の状態を確認できませんでした」 and a disabled 申し込む; their monthly checkout from Dec 6 was never approved and PayPal answers 404).
+ * Our open checkout row blocks a new one (one open contract per member), so the member's next checkout first asks PayPal about it:
+ *   - PayPal answers (authenticated) 404, or CANCELLED / EXPIRED with no payment: the old approval link can no longer be approved or
+ *     charged. The row is closed ('expired', as the recovery job and erase_member close it) and a new checkout is opened for the plan
+ *     the member chose now (same or different plan, PayPal or card).
+ *   - PayPal still answers APPROVAL_PENDING (or APPROVED / ACTIVE / anything else), or PayPal cannot be reached: the row stays open.
+ *     PayPal cannot cancel an APPROVAL_PENDING subscription, so closing ours would leave a second approvable link: if the member later
+ *     approved the old one, the webhook (findSubscription has no state filter) would reconcile it, record the payment and grant a period
+ *     on the closed row while the new contract also bills, with no review hold. So the same plan resumes the same PayPal subscription
+ *     (its approval link), and a different plan or the card is refused as before (EXISTING_SUBSCRIPTION) until PayPal drops the link.
+ * Row conditions: our PayPal id, still creating / approval_pending, no payment row, no webhook event, no review hold, and older than the
+ * create window (10 minutes), so a 404 right after a create (PayPal not yet consistent) never closes a live checkout.
+ */
+export function lapsedCheckout(row, {remote = null, error = null} = {}, now = Date.now()) {
+  if (!row?.paypal_id || !['creating', 'approval_pending'].includes(row.state)) return false;
+  if (row.has_payments !== false || row.has_events !== false || row.held !== false) return false;
+  const created = time(row.created_at);
+  if (!Number.isFinite(created) || !Number.isFinite(now) || now - created <= CREATE_WINDOW_MS) return false;
+  if (error) return error.message === 'PAYPAL_SUBSCRIPTION_NOT_FOUND';
+  return remote?.id === row.paypal_id && remote.custom_id === row.id && ['CANCELLED', 'EXPIRED'].includes(remote.status) &&
+    !remote.billing_info?.last_payment;
+}
+/** The same row conditions in SQL for the closing UPDATE ($1 user, $2 row id, $3 PayPal id, $4 now), re-checked in one statement so a
+ * payment, webhook event or review hold that lands meanwhile keeps the row open. Card rows are never touched here. */
+export const LAPSED_ROW_SQL = (S) => `user_id=$1 AND id=$2 AND paypal_id=$3 AND state IN ('creating','approval_pending')
+  AND coalesce(to_jsonb(subscriptions)->>'provider','paypal')<>'robotpayment'
+  AND created_at < $4::timestamptz - interval '${CREATE_WINDOW_MS / 1000} seconds'
+  AND NOT EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=${S}.subscriptions.id)
+  AND NOT EXISTS (SELECT 1 FROM ${S}.events e WHERE e.subscription_id=${S}.subscriptions.id)
+  AND NOT EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=${S}.subscriptions.id)`;

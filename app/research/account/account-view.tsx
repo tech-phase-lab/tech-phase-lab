@@ -12,7 +12,7 @@ import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { FreeCard, ProFeatures } from "../plan-cards";
-import { contractComplete, formatAmount, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
+import { contractComplete, formatAmount, freeMayCheckout, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
 import styles from "./account.module.css";
 
 export type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
@@ -186,7 +186,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   // PRO members whose contract cannot be confirmed (or contradicts the plan) see the "could not check" card.
   const unknown = effective === "pro" && !preview && contract.state !== "loading" && !stopped && !activeContract;
   const loadingContract = effective === "pro" && !preview && contract.state === "loading";
-  const freeUnverified = effective === "free" && !preview && !owner && (contract.state === "unknown" || (c !== null && !(c.verification === "verified" && c.status === "none")));
+  // FREE members may subscribe when the billing service confirms no contract, or only an interrupted checkout (production, Dec 7).
+  const freeUnverified = effective === "free" && !preview && !owner && (contract.state === "unknown" || (c !== null && !freeMayCheckout(c)));
 
   // The owner is one person with no contract: "no paid contract" is shown from the start and only replaced when the server says otherwise.
   const ownerContractText = c?.verification === "verified" && c.status === "active" ? t("有料契約\nあり", "Paid subscription")
