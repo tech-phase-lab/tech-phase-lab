@@ -38,3 +38,17 @@ export function unapprovedCheckout(row, remote, now = Date.now(), window = APPRO
   if (!Number.isFinite(created) || !Number.isFinite(now)) return null;
   return now - created > window ? 'abandoned' : 'pending';
 }
+/**
+ * The same checkout when PayPal answers 404 for it (production, Dec 7: HQ test member 03, a monthly checkout opened 14:19Z and never
+ * approved; hours later PayPal's authenticated GET answered 404, so the deletion check, the account card and the recovery job all read
+ * it as unconfirmed although nothing was ever approved or paid). PayPal keeps an unapproved subscription only while its approval link
+ * lives; after that it no longer knows it, so it cannot be approved, charged or stopped. Same row conditions as above (our PayPal id,
+ * still creating / approval_pending, no payment row, no review hold) and the same 72-hour window, so deletion, the recovery job (which
+ * closes such a row as 'expired' after 72 hours on the same 404) and erase_member (017) agree:
+ *   'abandoned' after the window, 'pending' inside it (deletion waits with 'checkout-pending'), null for anything else.
+ * Only a genuine authenticated 404 (PAYPAL_SUBSCRIPTION_NOT_FOUND) qualifies; PayPal being unreachable never does.
+ */
+export function missingCheckout(row, error, now = Date.now(), window = APPROVAL_WINDOW_MS) {
+  if (error?.message !== 'PAYPAL_SUBSCRIPTION_NOT_FOUND') return null;
+  return unapprovedCheckout(row, {status: 'APPROVAL_PENDING'}, now, window);
+}

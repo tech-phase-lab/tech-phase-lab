@@ -1,5 +1,6 @@
 import {assertSubscription, amountMinor, localPeriod} from './settlement.mjs';
 import {periodOfMinor} from './paypal.mjs';
+import {missingCheckout} from './stale-checkout.mjs';
 const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 export const unknownContract = () => ({accessPlan:null,verification:'unavailable',status:null,autoRenew:null,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments:null,unavailableFields:['status','amount','nextBillingAt','accessExpiresAt']});
 const major = (currency, minor) => currency === 'JPY' ? String(minor) : currency === 'USD' ? (minor / 100).toFixed(2) : null;
@@ -37,12 +38,24 @@ export async function accountContract({store,paypal,plans,card=null}, userId) {
   catch{return {...unknownContract(),payments};}
  }
  if(!local?.paypal_id)return {...unknownContract(),payments,verification:'pending',reason:'approval-pending'};
+ const interrupted=()=>({...unknownContract(),accessPlan:summary.plan,currency:local.currency,accessExpiresAt:date(summary.proExpiresAt),payments,verification:'pending',reason:'approval-pending'});
  let remote;
- try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}
+ try {remote=await paypal.getDetails(local.paypal_id);}
+ catch(error){
+  // PayPal no longer knows a checkout that was never approved (authenticated 404 once its approval link lapsed; production, Dec 7):
+  // an interrupted checkout too, but only when the ledger shows no payment and no review hold for that row (stale-checkout.mjs).
+  if(error?.message==='PAYPAL_SUBSCRIPTION_NOT_FOUND'&&!summary.reviewRequired&&typeof store.deletionContracts==='function'){
+   try{
+    const row=(await store.deletionContracts(userId)).find(r=>r.id===local.id&&r.user_id===userId);
+    if(row&&row.paypal_id===local.paypal_id&&missingCheckout(row,error))return interrupted();
+   }catch{}
+  }
+  return {...unknownContract(),payments};
+ }
+ try {assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}
  // Opened at PayPal but never approved and never paid (production, Dec 6): an interrupted checkout, not an unconfirmed contract.
  // The same 'pending' as a checkout PayPal never created; nothing is charged unless the member approves it.
- if(remote.status==='APPROVAL_PENDING'&&!remote.billing_info?.last_payment&&!summary.reviewRequired)
-  return {...unknownContract(),accessPlan:summary.plan,currency:local.currency,accessExpiresAt:date(summary.proExpiresAt),payments,verification:'pending',reason:'approval-pending'};
+ if(remote.status==='APPROVAL_PENDING'&&!remote.billing_info?.last_payment&&!summary.reviewRequired)return interrupted();
  const active=remote.status==='ACTIVE', stopped=remote.status==='CANCELLED', expired=remote.status==='EXPIRED';
  // Suspended/pending/review states must never masquerade as "no contract".
  const status=summary.reviewRequired ? null : active ? 'active' : stopped ? 'renewal-stopped' : expired ? 'none' : null;

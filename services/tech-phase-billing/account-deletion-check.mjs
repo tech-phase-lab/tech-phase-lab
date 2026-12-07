@@ -1,5 +1,5 @@
 import {assertSubscription} from './settlement.mjs';
-import {neverAttached, unapprovedCheckout} from './stale-checkout.mjs';
+import {missingCheckout, neverAttached, unapprovedCheckout} from './stale-checkout.mjs';
 
 export const unknownDeletionCheck = () => ({verification:'unavailable',autoRenew:null,reason:'contract-unverified',proAccessLostAtDeletion:null});
 const fingerprint = rows => JSON.stringify(rows.map(r=>[r.id,r.user_id,r.paypal_id,r.currency,r.state,r.updated_at,r.provider??null,r.rp_first_gid??null,r.has_payments??null,r.held??null]));
@@ -34,12 +34,14 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
     // Never attached to PayPal (the create failed or its answer was lost before the member saw an approval link): nothing to stop.
     // A failed create that a later checkout already closed ('expired' by reserve, #1203) is the same: nothing to stop (Dec 6).
     if(!local.paypal_id)return local.state==='expired'||neverAttached(local,now())?'CANCELLED':'unknown';
-    try{
-     const remote=await paypal.get(local.paypal_id);assertSubscription(local,remote,plans);
-     // Opened at PayPal but never approved or paid (stale-checkout.mjs): nothing to stop; inside the approval window, wait.
-     const unapproved=unapprovedCheckout(local,remote,now());
-     return unapproved==='abandoned'?'CANCELLED':unapproved==='pending'?'CHECKOUT_PENDING':remote.status;
-    }catch{return 'unknown';}
+    const decide=unapproved=>unapproved==='abandoned'?'CANCELLED':unapproved==='pending'?'CHECKOUT_PENDING':null;
+    let remote;
+    // PayPal no longer knows an unapproved, unpaid checkout once its approval link has lapsed (authenticated 404, Dec 7): the same
+    // rule as APPROVAL_PENDING. Any other failure, or a 404 for a row that was approved, paid or held, stays 'unknown'.
+    try{remote=await paypal.get(local.paypal_id);}catch(error){return decide(missingCheckout(local,error,now()))??'unknown';}
+    try{assertSubscription(local,remote,plans);}catch{return 'unknown';}
+    // Opened at PayPal but never approved or paid (stale-checkout.mjs): nothing to stop; inside the approval window, wait.
+    return decide(unapprovedCheckout(local,remote,now()))??remote.status;
    }));
    active ||= states.includes('ACTIVE');
    card ||= states.includes('CARD_ACTIVE');
