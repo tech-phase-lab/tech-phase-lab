@@ -1,13 +1,14 @@
 import { clerkClient } from "@clerk/nextjs/server";
-import { getMembership } from "@/lib/membership/server";
+import { ownerIdentity } from "@/lib/account/server";
 import { resolvePlan } from "@/lib/membership/entitlements";
 import { memberCsv } from "@/lib/membership/csv";
 export const dynamic = "force-dynamic";
+// Every member's email address, name and plan: the owner accounts only (privacy audit, Dec 7), the same check as the members
+// page (/api/research/account/admin/members). A Clerk `role: admin` flag alone is no longer enough.
 export async function GET() {
   const headers = {"Cache-Control":"private, no-store", Vary:"Cookie"};
+  try { await ownerIdentity(); } catch { return new Response("Forbidden", {status:403, headers}); }
   try {
-    const member = await getMembership();
-    if (!("isAdmin" in member) || !member.isAdmin) return new Response("Forbidden", {status:403, headers});
     const client = await clerkClient();
     const rows: unknown[][] = [["会員ID", "登録日時（UTC）", "メールアドレス", "メール確認済み", "表示名", "プラン", "PRO有効期限", "最終ログイン（UTC）"]];
     for (let offset = 0; ; offset += 100) {

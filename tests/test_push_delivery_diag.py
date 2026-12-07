@@ -37,7 +37,7 @@ class LockedPreferencesTests(unittest.TestCase):
         self.now = datetime(2026, 11, 16, 3, 18, 13, tzinfo=timezone.utc).timestamp()
         self.payload = {'memberId': 'user_fixture', 'subscription': subscription('web.push.apple.com'),
                         'accessExpiresAt': self.now + 3600, 'allTargets': True, 'questionOwner': 'a' * 64}
-        self.env = patch.dict(os.environ, {'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
+        self.env = patch.dict(os.environ, {'RESEARCH_API_TOKEN': 'fixture-service-token', 'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
                                            'WEB_PUSH_PUBLIC_KEY': 'fixture', 'WEB_PUSH_SUBJECT': 'mailto:fixture@example.test'})
         self.env.start()
         push.register_member(self.db, self.payload, {'MU'}, self.now - 10)
@@ -113,7 +113,7 @@ class HandlerRetryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name) / 'test.sqlite'
-        self.env = patch.dict(os.environ, {'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
+        self.env = patch.dict(os.environ, {'RESEARCH_API_TOKEN': 'fixture-service-token', 'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
                                            'WEB_PUSH_PUBLIC_KEY': 'fixture', 'WEB_PUSH_SUBJECT': 'mailto:fixture@example.test'})
         self.env.start()
 
@@ -197,7 +197,7 @@ class SendLogTests(unittest.TestCase):
         self.sub = subscription('web.push.apple.com')
         self.payload = {'memberId': 'user_fixture', 'subscription': self.sub, 'accessExpiresAt': self.now + 3600, 'allTargets': True}
         self.device = hashlib.sha256(self.sub['endpoint'].encode()).hexdigest()
-        self.env = patch.dict(os.environ, {'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
+        self.env = patch.dict(os.environ, {'RESEARCH_API_TOKEN': 'fixture-service-token', 'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
                                            'WEB_PUSH_PUBLIC_KEY': 'fixture', 'WEB_PUSH_SUBJECT': 'mailto:fixture@example.test'})
         self.env.start()
         push.SEND_LOG.clear()

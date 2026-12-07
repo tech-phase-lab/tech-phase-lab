@@ -4486,6 +4486,11 @@ class Handler(BaseHTTPRequestHandler):
                 state["companyDelivery"] = {"error": "company-delivery-unavailable"}
         return state
 
+    def member_authorized(self):
+        # Member data (watchlists, questions, push devices) is never served without the server token: unlike authorized(), an
+        # unset RESEARCH_API_TOKEN refuses the request instead of opening the path (privacy audit, Dec 7).
+        return bool(os.environ.get("RESEARCH_API_TOKEN")) and self.authorized()
+
     def editor_authorized(self):
         token = os.environ.get("RESEARCH_EDITOR_TOKEN")
         if not token:
@@ -4605,7 +4610,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/push/send-log":
             # Nov 16: the last sends for the owner's panel (the website allows owner accounts only): a short device hash, the push
             # service's host, its HTTP status and whether the device is still registered. Never an endpoint, a key or a member.
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False})
                 return
             try:
@@ -4818,7 +4823,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/favorite-lists":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -4845,11 +4850,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/questions":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
-                owner_key = self.headers.get("X-Question-Owner", "")
+                owner_key =self.headers.get("X-Question-Owner", "")
                 limit = int(parse_qs(parsed.query).get("limit", ["20"])[0])
                 self.send_json(200, {"ok": True, **self.app.member_questions(owner_key, limit, self.headers.get("X-Question-Audience") == "pro-board", int(parse_qs(parsed.query).get("page", ["1"])[0]), self.headers.get("X-Question-Owner-View") == "1")})
             except (TypeError, ValueError) as exc:
@@ -5202,7 +5207,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/favorite-lists":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -5231,7 +5236,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/questions":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -5245,7 +5250,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in {"/push/register", "/push/remove", "/push/status", "/push/test", "/push/member/register", "/push/member/remove", "/push/member/status", "/push/member/test", "/push/member/revoke", "/push/member/preferences", "/push/member/save-preferences",
                     # Nov 16: the app's own banner for a notice sent to this device (web_push.notice_action).
                     "/push/member/recent-notice", "/push/member/notice-opened", "/push/member/notice-dismissed", "/push/member/notice-status"}:
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False})
                 return
             if not web_push.configuration()["enabled"]:
