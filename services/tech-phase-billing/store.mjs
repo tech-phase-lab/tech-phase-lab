@@ -23,6 +23,19 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
       [userId, at])).rows[0];
     return row?.until ? { until: new Date(row.until).toISOString(), notice: true } : { until: null, notice: false };
   }
+  /** Whether the member has any recorded Tech Phase PRO payment (this schema's payments table: PayPal and card). RESOLUTE
+   * payments live in other tables and are never counted. Refunded or disputed payments still count: the member has been PRO. */
+  async function paidHistory(db, userId) {
+    return (await db.query(`SELECT EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id
+      WHERE s.user_id=$1) AS paid`, [userId])).rows[0]?.paid === true;
+  }
+  /** Paid history on any contract but this one, unless this one is itself paid (resuming or renewing a running contract). */
+  async function paidElsewhere(db, userId, id) {
+    const row = (await db.query(`SELECT
+      EXISTS (SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 AND s.id<>$2) AS other,
+      EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=$2) AS own`, [userId, id])).rows[0];
+    return row?.other === true && row?.own !== true;
+  }
   const later = (a, b) => !a ? b : !b ? a : (Date.parse(a) >= Date.parse(b) ? a : b);
   async function transaction(work) {
     const client = await pool.connect();
@@ -32,6 +45,11 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
     finally{client.release(discard?Error('BILLING_TRANSACTION_FAILED'):undefined);}
   }
   return {
+    /** Yearly plan eligibility (owner, Dec 7): true only for a member with no recorded Tech Phase PRO payment. */
+    async yearlyEligible(userId) {
+      if (typeof userId !== 'string' || !userId) throw Error('INVALID_INPUT');
+      return !(await paidHistory(pool, userId));
+    },
     async deletionContracts(userId) {
       // No state filter: a historical row must not conceal a still-live provider contract.
       // The extra row makes truncation detectable. This is not a deletion authority.
@@ -88,6 +106,10 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
           [userId,new Date(consentAt)]);
         const row = (await db.query(`SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired')`,[userId])).rows[0];
         if (!row || row.currency !== currency || row.minor !== q.minor || row.terms_version !== termsVersion) throw Error('EXISTING_SUBSCRIPTION');
+        // Yearly is for first-time PRO members only (owner, Dec 7): any recorded Tech Phase PRO payment (PayPal or card, monthly or
+        // yearly, active or ended) on another contract refuses a yearly checkout. Resuming this same contract when it is itself paid
+        // (a running yearly plan) is not a new purchase. Throwing here rolls back the row just reserved.
+        if (q.period === 'year' && await paidElsewhere(db, userId, row.id)) throw Error('YEARLY_FIRST_TIME_ONLY');
         return row;
       });
     },

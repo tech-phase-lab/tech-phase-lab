@@ -72,7 +72,7 @@ export function liveHandler({env,identity,services}){
    if(code==='SUBSCRIPTION_NOT_FOUND')return response({error:'not-found'},404);
    if(['CARD_DISABLED','TOKEN_METHOD_NOT_BUILT'].includes(code))return response({error:'card-disabled'},503);
    if(code==='CONSENT_REQUIRED')return response({error:'input'},400);
-   if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
+   if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED','YEARLY_FIRST_TIME_ONLY'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
    return response({error:'billing-unavailable'},503);
   }
  };

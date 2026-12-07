@@ -60,7 +60,7 @@ export function sandboxHandler({env,identity,ownerId,services}) {
       if(code==='INVALID_SIGNATURE') return response({error:'signature'},401);
       if(['INVALID_INPUT','INVALID_EVENT'].includes(code))return response({error:'input'},400);
       if(code==='SUBSCRIPTION_NOT_FOUND')return response({error:'not-found'},404);
-      if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
+      if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED','YEARLY_FIRST_TIME_ONLY'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
       return response({error:'billing-unavailable'},503); // Never leak SQL, credentials or payer responses.
     }
   };
