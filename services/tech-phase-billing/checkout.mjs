@@ -1,4 +1,5 @@
 import { approvalUrl, periodOfMinor } from './paypal.mjs';
+import { lapsedCheckout } from './stale-checkout.mjs';
 // The time the member ticked 「利用規約とプライバシーポリシーに同意する」 above the button (lawyer review, Nov 24).
 // Required for every new checkout and stored on the subscription row (terms_consent_at, db/tech-phase/010_terms_consent.sql).
 // Only the format and "not in the future" (10 minutes of clock skew) are checked: it is the member's own clock.
@@ -10,10 +11,29 @@ export function consentTime(value, now) {
 // Internal authenticated-service API, not a public HTTP handler. userId must come
 // from verified Clerk authentication. No return-page input can grant membership.
 export function checkoutService({ store, paypal, termsVersion, now = Date.now }) {
+  /**
+   * Before a new checkout (PayPal or card): close the member's open PayPal checkout when PayPal says it can no longer be approved
+   * (404, or CANCELLED / EXPIRED with no payment; stale-checkout.mjs lapsedCheckout). A checkout PayPal still holds as APPROVAL_PENDING
+   * stays open (same plan resumes it, anything else is EXISTING_SUBSCRIPTION as before), and so does every row when PayPal cannot be
+   * reached. Never throws: the checkout that follows keeps today's behaviour. true when a row was closed.
+   */
+  async function releaseLapsed(userId) {
+    if (typeof store.openPaypalCheckout !== 'function' || typeof store.closeLapsedCheckout !== 'function') return false;
+    try {
+      const row = await store.openPaypalCheckout(userId);
+      if (!row || !lapsedCheckout(row, { error: Error('PAYPAL_SUBSCRIPTION_NOT_FOUND') }, now())) return false; // row conditions only
+      let remote = null, error = null;
+      try { remote = await paypal.get(row.paypal_id); } catch (e) { error = e; }
+      if (!lapsedCheckout(row, { remote, error }, now())) return false;
+      return await store.closeLapsedCheckout(userId, row.id, row.paypal_id, now());
+    } catch { return false; }
+  }
   return {
+    releaseLapsed,
     async start(userId, currency, acceptedTerms, period = 'month', consentAt) {
       if (!termsVersion || acceptedTerms !== termsVersion) throw Error('TERMS_REQUIRED');
       const agreedAt = consentTime(consentAt, now());
+      await releaseLapsed(userId);
       let row = await store.reserve(userId, currency, termsVersion, period, agreedAt);
       if (!row.paypal_id) {
         // PayPal retains create keys for 72h. Never blindly retry after that window.

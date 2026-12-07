@@ -20,6 +20,9 @@ export type Contract = {
   /** Yearly plan eligibility from the billing service (owner, Dec 7: yearly is for first-time PRO members only). false: this member
    * has a recorded Tech Phase PRO payment and a yearly checkout is refused (409 yearly-first-time-only); null: not known. Not shown yet. */
   yearlyEligible?: boolean | null;
+  /** "approval-pending": a checkout the member opened (PayPal or card) but never approved or paid; nothing was charged and it is not
+   * a contract (billing account-view.mjs, #1205/#1214). The member can start a new checkout (production, Dec 7). Anything else: null. */
+  reason?: "approval-pending" | null;
 };
 export type CardInfo = { notice: "declined" | "retrying" | "stopped-after-failure" | "stopped" | "charged-after-cancel" | null; paymentNumber: string | null;
   autoChargeNumber: string | null; cancelRequested: boolean; changeUrl: string | null; stopUrl: string | null };
@@ -55,7 +58,8 @@ export function readContract(value: unknown): Contract {
     currency: v.currency === "JPY" || v.currency === "USD" ? v.currency : null, period: v.period === "month" || v.period === "year" ? v.period : null, nextBillingAt: isDate(v.nextBillingAt) ? (v.nextBillingAt as string) : null,
     accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [],
     startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments), card: readCard((v as { card?: unknown }).card),
-    yearlyEligible: typeof v.yearlyEligible === "boolean" ? v.yearlyEligible : null };
+    yearlyEligible: typeof v.yearlyEligible === "boolean" ? v.yearlyEligible : null,
+    reason: (v as { reason?: unknown }).reason === "approval-pending" ? "approval-pending" : null };
 }
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
@@ -80,6 +84,14 @@ export function contractComplete(contract: Contract) {
   if (contract.status === "active") return !!contract.amount && !!contract.currency && !!contract.nextBillingAt;
   if (contract.status === "renewal-stopped") return !!contract.amount && !!contract.currency && !!contract.accessExpiresAt;
   return contract.status === "none";
+}
+/** Whether a FREE member's contract answer lets them start a checkout: the billing service confirms no contract, or the only open
+ * checkout is one they opened (PayPal or card) but never approved or paid ('pending' / 'approval-pending'; production, Dec 7: an
+ * abandoned PayPal checkout, PayPal may already answer 404 for it). Nothing was charged; the billing service resumes the same PayPal
+ * checkout or replaces one PayPal can no longer approve. Anything else (unconfirmed, review, PRO access) keeps 申し込む disabled. */
+export function freeMayCheckout(contract: Contract) {
+  if (contract.verification === "verified") return contract.status === "none";
+  return contract.verification === "pending" && contract.reason === "approval-pending" && contract.accessPlan !== "pro";
 }
 const EARLY = ["/api/research/account/contract", "/api/resolute/entitlements"];
 const early = new Map<string, { task: Promise<unknown>; at: number }>();

@@ -90,5 +90,7 @@ async function cardAction(action,userId,body,svc,env){
  if(keys.some(k=>!Object.hasOwn(body,k))||Object.keys(body).some(k=>!keys.includes(k)&&!optional.includes(k))||
   !['month','year'].includes(body.period)||body.acceptedTerms!=='pro-live-v1'||(body.language!==undefined&&!['ja','en'].includes(body.language))||
   (body.email!==undefined&&(typeof body.email!=='string'||body.email.length>254)))throw Error('INVALID_INPUT');
+ // An abandoned PayPal checkout that PayPal can no longer approve must not block the card (production, Dec 7; stale-checkout.mjs).
+ await svc.checkout?.releaseLapsed?.(userId);
  return svc.card.service.start(userId,body.period,body.acceptedTerms,body.consentAt,{email:body.email??null,language:body.language??'ja'});
 }

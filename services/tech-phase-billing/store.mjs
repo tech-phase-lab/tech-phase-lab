@@ -1,4 +1,4 @@
-import { NEVER_ATTACHED_SQL } from './stale-checkout.mjs';
+import { NEVER_ATTACHED_SQL, LAPSED_ROW_SQL } from './stale-checkout.mjs';
 import { randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
 // A pg Pool-compatible dependency. No process-global pool or fallback database.
@@ -112,6 +112,25 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
         if (q.period === 'year' && await paidElsewhere(db, userId, row.id)) throw Error('YEARLY_FIRST_TIME_ONLY');
         return row;
       });
+    },
+    /** The member's open PayPal checkout (our PayPal id, still creating / approval_pending), with the ledger facts lapsedCheckout()
+     * needs: any payment row, any webhook event, any review hold. null when there is none. Read only. */
+    async openPaypalCheckout(userId) {
+      if (typeof userId !== 'string' || !userId) throw Error('INVALID_INPUT');
+      return (await pool.query(`SELECT s.id,s.user_id,s.paypal_id,s.currency,s.minor,s.state,s.created_at,
+        EXISTS (SELECT 1 FROM ${S}.payments p WHERE p.subscription_id=s.id) AS has_payments,
+        EXISTS (SELECT 1 FROM ${S}.events e WHERE e.subscription_id=s.id) AS has_events,
+        EXISTS (SELECT 1 FROM ${S}.review_holds h WHERE h.subscription_id=s.id) AS held
+        FROM ${S}.subscriptions s WHERE s.user_id=$1 AND s.paypal_id IS NOT NULL AND s.state IN ('creating','approval_pending')
+        AND coalesce(to_jsonb(s)->>'provider','paypal')<>'robotpayment' LIMIT 1`, [userId])).rows[0] ?? null;
+    },
+    /** Close that checkout after PayPal said it can no longer be approved (lapsedCheckout). Every row condition is re-checked in the same
+     * statement; only state / updated_at change, nothing is deleted or granted. true when it was closed. */
+    async closeLapsedCheckout(userId, id, paypalId, now = Date.now()) {
+      if (!Number.isFinite(now)) throw Error('INVALID_TIME');
+      const result = await pool.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE ${LAPSED_ROW_SQL(S)} RETURNING id`,
+        [userId, id, paypalId, new Date(now)]);
+      return result.rows.length === 1;
     },
     /** The member's own payment history, newest first (at most 12): read only, from the recorded payments.
      * A refunded, reversed or disputed payment keeps its row and says so; nothing is invented or hidden. */
