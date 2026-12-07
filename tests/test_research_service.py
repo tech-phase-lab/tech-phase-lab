@@ -3351,7 +3351,7 @@ class ResearchServiceTests(unittest.TestCase):
             app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
             outcomes = [app.process_incident_notification() for _ in range(5)]
         self.assertEqual(outcomes[:2], ["delivered", "delivered"])  # the warning is consumed silently, the critical one is pushed
-        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の巡回が全社失敗しています"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】公式発表の巡回が全社で失敗"])
         self.assertEqual(outcomes[2:], [None, None, None])
         self.assertEqual(app.public_state()["incidents"]["heldNotifications"], 20)
 
@@ -3395,11 +3395,11 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), "held")
         self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), None)  # not due again before the hold ends
         self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=3, seconds=31)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 監視サーバーの処理が1つ止まりました"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】監視サーバーの処理が1つ停止"])
         with monitor.connect(self.db_path) as db:
             monitor.resolve_operational_incident(db, "monitor:worker-threads", (start + timedelta(minutes=10)).isoformat())
         self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=10, seconds=5)), "delivered")
-        self.assertEqual(pushed[-1]["title"], "✅ 止まっていた監視サーバーの処理が再開しました")
+        self.assertEqual(pushed[-1]["title"], "【復旧】監視サーバーの処理は再開しました")
 
     def test_an_outage_away_from_a_restart_outside_the_flap_categories_is_pushed_at_once(self):
         pushed = []
@@ -3410,7 +3410,7 @@ class ResearchServiceTests(unittest.TestCase):
             monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
                                                 "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 NBISの決算の深掘りが2時間たっても完成していません"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】NBISの決算の深掘りが未完成"])
 
     def test_dec_2_what_members_do_not_see_goes_to_the_morning_report_not_the_phone(self):
         """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
@@ -3497,7 +3497,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(outcomes, ["delivered", "delivered", "held"])
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=14, seconds=5)), None)
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=15, seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["🚨 公式発表の日本語解説が15分以上遅れています"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】公式発表の解説が15分以上遅延"])
         with monitor.connect(self.db_path) as db:
             # Back to a warning and critical again in the same outage: no second alert.
             record("warning", "official-research-review-overdue", at + timedelta(minutes=20))
@@ -3506,7 +3506,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=5)), "delivered")
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=10)), None)
         self.assertEqual([m["title"] for m in pushed],
-                         ["🚨 公式発表の日本語解説が15分以上遅れています", "✅ 公式発表の日本語解説が追いつきました"])
+                         ["【異常】公式発表の解説が15分以上遅延", "【復旧】公式発表の解説の遅れは解消しました"])
 
     def test_a_resolution_whose_opening_was_only_a_warning_stays_silent(self):
         pushed = []

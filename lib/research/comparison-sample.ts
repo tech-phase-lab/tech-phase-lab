@@ -2,8 +2,9 @@ import { buildTwelveFinancials } from "./twelve-data-financials.ts";
 import type { ComparisonResult } from "./comparison.ts";
 import { applyValueCheck, type ValueFigure } from "./comparison-value.ts";
 
-/** Fictional companies and fabricated financial inputs, solely for UI interaction.
- * Keep out of stock search, provider caches, normal comparison API and real tickers.
+/** Fictional companies and fabricated financial inputs, now only a fixture for the comparison tests.
+ * Dec 7 (owner): no page shows them any more (the old sample page answers 404).
+ * Keep out of stock search, provider caches, normal comparison API, real tickers and every page.
  */
 export function buildComparisonSample(): ComparisonResult {
   const now=Date.parse("2026-10-04T10:00:00Z"),retrievedAt=new Date(now).toISOString();

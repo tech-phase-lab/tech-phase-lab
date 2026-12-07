@@ -92,17 +92,17 @@ class OwnerPushTests(unittest.TestCase):
         sent = []
         reached = delivery.send_owner_push(self.claim(), ['{"endpoint":"a"}', '{"endpoint":"b"}'], lambda sub, msg: sent.append((sub, msg)) or 201, now=self.NOW)
         self.assertEqual(reached, 2)
-        self.assertEqual(sent[0][1]["title"], "🚨 公式発表の巡回が全社失敗しています")
+        self.assertEqual(sent[0][1]["title"], "【異常】公式発表の巡回が全社で失敗")
         self.assertEqual(sent[0][1]["tag"], "incident-discovery:all-sources")
 
     def test_a_late_deep_analysis_names_the_company_and_the_check_in_japanese(self):
         claim = {**self.claim(), "key": "deep-analysis:NBIS", "errorCode": "deep-analysis-overdue:NBIS:copy-too-long"}
         message = delivery.push_message(claim)
-        self.assertEqual(message["title"], "🚨 NBISの決算の深掘りが2時間たっても完成していません")
+        self.assertEqual(message["title"], "【異常】NBISの決算の深掘りが未完成")
         self.assertIn("copy-too-long", message["body"])
         self.assertEqual(message["tag"], "incident-deep-analysis:NBIS")
         resolved = {**claim, "transition": "resolved", "errorCode": None, "lastErrorCode": claim["errorCode"], "category": "deep-analysis"}
-        self.assertEqual(delivery.push_message(resolved)["title"], "✅ NBISの決算の深掘りが完成しました")
+        self.assertEqual(delivery.push_message(resolved)["title"], "【復旧】NBISの決算の深掘りが完成しました")
 
     def test_warnings_and_stale_rows_are_consumed_without_a_push(self):
         sent = []
@@ -124,7 +124,7 @@ class OwnerPushTests(unittest.TestCase):
         claim = self.claim(transition="resolved")
         claim.update(errorCode=None, lastErrorCode="discovery-all-sources-failing")
         delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 200, now=self.NOW)
-        self.assertEqual(sent[0]["title"], "✅ 公式発表の巡回が復旧しました")
+        self.assertEqual(sent[0]["title"], "【復旧】公式発表の巡回は正常に戻りました")
 
     # Every code a sync_incident opens as critical (service.sync_health_incidents, headline_translation, official_research).
     CRITICAL_CODES = {
@@ -156,25 +156,73 @@ class OwnerPushTests(unittest.TestCase):
     def test_the_worker_thread_alerts_from_1082_say_what_stopped_and_where_to_look(self):
         dead = delivery.push_message({**self.claim(), "category": "monitor", "errorCode": "worker-thread-dead"})
         failing = delivery.push_message({**self.claim(), "category": "monitor", "errorCode": "worker-thread-failing"})
-        self.assertEqual(dead["title"], "🚨 監視サーバーの処理が1つ止まりました")
+        self.assertEqual(dead["title"], "【異常】監視サーバーの処理が1つ停止")
         self.assertIn("workerThreads", dead["body"])
-        self.assertEqual(failing["title"], "🚨 監視サーバーの処理が失敗を繰り返しています")
+        self.assertEqual(failing["title"], "【異常】監視サーバーの処理が失敗を反復")
         self.assertIn("3回続けて失敗", failing["body"])
+
+    def owner_messages(self):
+        """(opened, resolved) phone texts for every kind of incident the owner's phone can get."""
+        cases = [(category, code, None) for category, codes in self.CRITICAL_CODES.items() for code in codes]
+        cases += [("site-feed", code, code.split(":")[1]) for code in delivery.PUSH_TEXT if code.startswith("feed-")]
+        cases += [("translation", "translation-failure-rate:%s:35" % lane, lane) for lane in delivery.TRANSLATION_LANE]
+        cases += [("company-wire", "company-wire-translation-budget:400", "translation-budget"),
+                  ("company-wire", "company-wire-translation-failing:idle", "headline"),
+                  ("company-wire", "company-wire-translation-stalled:no-worker", "headline"),
+                  ("stock-news", "stock-news-intake-stale", "tech"),
+                  ("deep-analysis", "deep-analysis-overdue:NBIS:figures", "NBIS"),
+                  ("earnings-figures", "earnings-figures-missing:MRVL:no-parser", "MRVL"),
+                  ("earnings-patrol", "eps-mismatch.section-stale", "NVDA"),
+                  ("leveraged-etf", "leveraged-change:adjusted:1437.2:1.5:AAPL", "AAOX"),
+                  ("cron-check", "cron-check-failed:production-watch:live", "production-watch"),
+                  ("cron-check", "cron-check-failed:pro-compare:figures-2", "pro-compare"),
+                  ("official-source", "http-503", "SNDK")]
+        for category, code, subject in cases:
+            base = {"key": "%s:%s" % (category, subject or "x"), "category": category, "subject": subject}
+            opened = delivery.push_message({**self.claim(), **base, "errorCode": code})
+            resolved = delivery.push_message({**self.claim(transition="resolved"), **base, "errorCode": None, "lastErrorCode": code})
+            yield category, code, opened, resolved
+
+    def test_every_owner_push_title_starts_with_its_conclusion(self):
+        """Dec 7 (owner: the recovery notice was hard to understand and the phone cuts the text): a problem starts with 【異常】 or
+        【要対応】, a recovery with 【復旧】, and the title stays short enough for the lock screen; details go in the body."""
+        for category, code, opened, resolved in self.owner_messages():
+            with self.subTest(code=code):
+                self.assertTrue(opened["title"].startswith((delivery.TAG_PROBLEM, delivery.TAG_ACTION)), opened["title"])
+                messages = [opened]
+                if category not in delivery.SILENT_RESOLUTION_CATEGORIES:  # a レバETF notice's resolution is never pushed
+                    self.assertTrue(resolved["title"].startswith(delivery.TAG_RECOVERED), resolved["title"])
+                    messages.append(resolved)
+                for message in messages:
+                    self.assertNotRegex(message["title"], "[🚨✅⚠]")
+                    self.assertLessEqual(len(message["title"]), 30, message["title"])  # with a ticker or a figure in it
+                    self.assertTrue(message["body"])
+        for title, _ in list(delivery.PUSH_TEXT.values()) + list(delivery.RESOLVED_TEXT.values()):
+            with self.subTest(title=title):
+                self.assertTrue(title.startswith(delivery.TITLE_TAGS))
+                self.assertLessEqual(len(title), 24)
+
+    def test_the_translation_recovery_says_it_recovered_first(self):
+        resolved = delivery.push_message({**self.claim(transition="resolved"), "key": "translation:health", "category": "translation",
+                                          "subject": "headline", "errorCode": None, "lastErrorCode": "translation-failure-rate:headline:35"})
+        self.assertEqual(resolved["title"], "【復旧】公式発表の見出し翻訳は正常に戻りました")
+        self.assertEqual(resolved["body"], "直近24時間の失敗率が基準の20%以下に下がりました。")
 
     def test_an_unlisted_code_still_says_its_category_and_plain_meaning(self):
         message = delivery.push_message({**self.claim(), "category": "official-source", "subject": "SNDK", "errorCode": "http-503"})
-        self.assertEqual(message["title"], "🚨 公式発表の取得（SNDK）で異常: 相手のサーバーが一時的にエラーを返しています")
+        self.assertEqual(message["title"], "【異常】公式発表の取得（SNDK）に問題があります")
+        self.assertIn("相手のサーバーが一時的にエラーを返しています", message["body"])
         self.assertIn("http-503", message["body"])
         resolved = delivery.push_message({**self.claim(transition="resolved"), "category": "official-source", "subject": "SNDK",
                                           "errorCode": None, "lastErrorCode": "http-503"})
-        self.assertEqual(resolved["title"], "✅ 公式発表の取得（SNDK）が復旧しました")
+        self.assertEqual(resolved["title"], "【復旧】公式発表の取得（SNDK）は正常に戻りました")
         self.assertIn("http-503", resolved["body"])
 
     def test_earnings_patrol_names_the_company_and_each_check(self):
         claim = {**self.claim(), "key": "earnings-patrol:NVDA", "category": "earnings-patrol", "subject": "NVDA",
                  "errorCode": "eps-mismatch.section-stale"}
         message = delivery.push_message(claim)
-        self.assertEqual(message["title"], "🚨 NVDAの決算の表示に問題があります")
+        self.assertEqual(message["title"], "【要対応】NVDAの決算の表示に問題があります")
         self.assertIn("サイトのEPSがSECの発表と合いません", message["body"])
         self.assertIn("サイトの決算の欄が新しい発表に変わっていません", message["body"])
 

@@ -258,19 +258,19 @@ class TranslationWatchTests(unittest.TestCase):
         def claim(key, category, code, transition='opened'):
             return {'key': key, 'category': category, 'errorCode': code, 'transition': transition}
         budget = incident_delivery.push_message(claim('company-wire:translation-budget', 'company-wire', 'company-wire-translation-budget:6000'))
-        self.assertEqual(budget['title'], '🚨 日本語ニュースの翻訳が回数の上限で90分以上待っています')
+        self.assertEqual(budget['title'], '【要対応】ニュースの翻訳が回数の上限で停滞')
         self.assertIn('6000回', budget['body'])
         failing = incident_delivery.push_message(claim('company-wire:translation-failing', 'company-wire', 'company-wire-translation-failing:model-TimeoutError'))
-        self.assertEqual(failing['title'], '🚨 日本語ニュースの翻訳が15分失敗し続けています')
+        self.assertEqual(failing['title'], '【異常】ニュースの翻訳が15分失敗しています')
         self.assertIn('model-TimeoutError', failing['body'])
         stalled = incident_delivery.push_message(claim('company-wire:translation-stalled', 'company-wire', 'company-wire-translation-stalled:disabled'))
         self.assertIn('翻訳が無効', stalled['body'])
         intake = incident_delivery.push_message(claim('stock-news:intake-tech', 'stock-news', 'stock-news-intake-stale:tech'))
-        self.assertEqual(intake['title'], '🚨 Stock News API の取り込みが30分止まっています')
+        self.assertEqual(intake['title'], '【異常】ニュースの取り込みが30分止まっています')
         done = incident_delivery.push_message(claim('company-wire:translation-stalled', 'company-wire', None, 'resolved'))
-        self.assertEqual(done['title'], '✅ 日本語ニュースの翻訳が復旧しました')
+        self.assertEqual(done['title'], '【復旧】ニュースの翻訳は正常に戻りました')
         self.assertEqual(incident_delivery.push_message(claim('stock-news:intake-tech', 'stock-news', None, 'resolved'))['title'],
-                         '✅ Stock News API の取り込みが復旧しました')
+                         '【復旧】ニュースの取り込みは正常に戻りました')
 
 
 if __name__ == '__main__':
