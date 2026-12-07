@@ -1,5 +1,5 @@
 """Off-hours pacing (Nov 22): slower background work only while U.S. markets are closed and no scheduled release is near."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import importlib.util
 from pathlib import Path
 import sys
@@ -161,6 +161,26 @@ class ServiceTests(unittest.TestCase):
         full = self.app.live_payload()
         self.assertIn("snapshot", full)
         self.assertIs(self.app.newest_live_state(), self.app.live_state_cache)
+
+    def test_a_cached_off_hours_build_does_not_report_a_running_monitor_as_stale(self):
+        """Dec 7: builds are 60 s apart off hours; the build's own cycle time (80 s old here) said "delayed" while cycles ran."""
+        self.use(et(2026, 11, 22, 3, 0))  # Sunday night
+        self.app.live_payload(view="freshness")
+        old = (datetime.now(timezone.utc) - timedelta(seconds=80)).isoformat(timespec="milliseconds")
+        at, build = self.app.live_state_cache
+        self.app.live_state_cache = (at, {**build, "monitor": {**build["monitor"], "ready": True, "lastCycleAt": old}})
+        with self.app.state_lock:
+            self.app.state.update(ready=True, lastCycleAt=datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
+        answer = self.app.live_payload(view="freshness")["monitor"]
+        self.assertLess(answer["lastCycleAgeSeconds"], 5)
+        self.assertNotIn("monitor-stale", answer.get("health", {}).get("issues", []))
+        # A monitor whose cycles really stopped is still stale: the live time is used only when it is newer.
+        with self.app.state_lock:
+            self.app.state["lastCycleAt"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(timespec="milliseconds")
+        answer = self.app.live_payload(view="freshness")["monitor"]
+        self.assertGreaterEqual(answer["lastCycleAgeSeconds"], 75)
+        if answer.get("health"):
+            self.assertIn("monitor-stale", answer["health"]["issues"])
 
 
 if __name__ == "__main__":
