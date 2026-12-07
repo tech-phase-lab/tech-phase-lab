@@ -205,7 +205,7 @@ class MonitorClockTests(unittest.TestCase):
         self.assertLessEqual(service.PUSH_DEMO_CHECK_SECONDS, 10)
         source = (ROOT / 'scripts/research/service.py').read_text()
         self.assertIn('self.supervisor.thread("push-demo-target", self.run_push_demo)', source)
-        self.assertIn('self.push_demo_thread.start()', source)
+        self.assertIn('self.supervisor.start_all()', source)   # Dec 7: every registered thread starts from the registry
         self.assertNotIn('/push/member/demo-target', source)
 
     def test_the_monitor_loop_sends_once_when_the_time_comes(self):

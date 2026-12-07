@@ -163,7 +163,7 @@ export function judgeMonitor(h, now) {
   add("監視サーバーの巡回", !h.ready || cycle > 300 ? "FAIL" : issues.length ? "WARN" : "PASS",
     !h.ready ? "準備できていません" : cycle > 300 ? `巡回が${Math.round(cycle / 60)}分止まっています` : issues.length ? `注意: ${issues.join(", ")}` : `巡回 ${Math.round(cycle)}秒前・問題なし`);
   const w = h.workerThreads ?? {};
-  const dead = [...list(w.dead), ...list(w.failed)], failing = list(w.failing);
+  const dead = [...list(w.dead), ...list(w.failed), ...list(w.notStarted)], failing = list(w.failing);
   add("監視サーバーの処理(スレッド)", dead.length ? "FAIL" : failing.length ? "WARN" : "PASS",
     dead.length ? `止まった処理: ${dead.join(", ")}` : failing.length ? `失敗を繰り返す処理: ${failing.join(", ")}` : `${w.running ?? "?"}/${w.total ?? "?"} 稼働`);
   const b = h.backup ?? {};
