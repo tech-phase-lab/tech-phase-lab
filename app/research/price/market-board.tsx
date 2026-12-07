@@ -6,8 +6,8 @@ import { useMinute, useSecond } from "./use-minute";
 import { useChartStore } from "./use-chart-store";
 import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
-import { shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
-import { bannerLine, closedBandClose, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
+import { shownExtended, shownOvernight, signedPercent, type Bar } from "@/lib/research/market-quote";
+import { bannerLine, closedBandClose, closedDayClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextSessionOpen, overnightCountdownLead, preMarketCountdown, preMarketCountdownLead, type ClosedDay } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
@@ -158,15 +158,16 @@ function ExtLine({ id, ext, label }: { id: string; ext: NonNullable<BoardQuote["
 /** The running clock of the status line (owner, Nov 24: "プレ取引中 ・ 22:23:50 JST" did not move). Its own component, so only these words
  * re-render every second, not the board and its chart. The age of the prices is said beside it when the reads have stopped, never by freezing it. */
 /** The closed-day band (owner, login-check-market-1130), one line: 「11/27(金)終値」, a thin divider, 「プレ開始まで」 and a countdown to the next
- * pre-market open (04:00 New York time), ticking every second. At 0 it gives way to the usual pre-market line (`open`). */
-function ClosedBand({ ja, close, opensAt, minute, open }: { ja: boolean; close: ClosedDay; opensAt: number; minute: number; open: ReactNode }) {
+ * pre-market open (04:00 New York time), ticking every second. At 0 it gives way to the usual line (`open`). During the 20:00–21:00 pause and on
+ * weekends it counts down to the overnight session (21:00 New York time) with 「夜間取引開始まで」 (owner, overnight-1207; `overnight`). */
+function ClosedBand({ ja, close, opensAt, overnight, minute, open }: { ja: boolean; close: ClosedDay; opensAt: number; overnight: boolean; minute: number; open: ReactNode }) {
   const now = useSecond() ?? minute;
   const left = opensAt - now;
   if (left <= 0) return open;
   return <span className={styles.closedBand}>
     <span className={styles.closedText}>{closedDayCloseLabel(close, ja)}</span>
     <i className={styles.closedRule} aria-hidden="true" />
-    <span className={styles.closedText}>{preMarketCountdownLead(ja)}</span>
+    <span className={styles.closedText}>{overnight ? overnightCountdownLead(ja) : preMarketCountdownLead(ja)}</span>
     <b className={styles.countdown}>{preMarketCountdown(left, ja)}</b>
   </span>;
 }
@@ -284,8 +285,12 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130)
   // and no after-hours line under the cards (owner, Nov 15).
   const closedDay = now === null ? null : closedDayClose(new Date(now));
-  // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204).
-  const bandClose = now === null ? null : closedBandClose(new Date(now));
+  // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204). Since the
+  // overnight session (owner, overnight-1207) that is the 20:00–21:00 pause only; it counts down to the overnight session, as weekends do.
+  const bandClose = now === null ? null : closedBandClose(new Date(now)), opens = now === null ? null : nextSessionOpen(new Date(now));
+  // The overnight session (21:00 to 04:00 New York time): 「夜間 —」 under each card while Twelve Data gives no overnight prices (Dec 7); a card
+  // whose quote carries a print of tonight's session shows its move from the previous close (「夜間 +0.12%」) by itself, and the point lights then.
+  const overnight = phase === "overnight", overnightPriced = overnight && now !== null && INDEX_ETFS.some(item => shownOvernight(indexQuotes?.[item.id]?.extended, now));
   const shownPrice = quote?.price ?? last?.close ?? null;
   const tone = toneOf(quote?.percentChange ?? null);
   const first = indexQuotes ? Object.values(indexQuotes)[0] : undefined;
@@ -301,14 +306,16 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const pick = (id: string) => { setSelected(id); setActive(null); };
   const name = (p: BoardPeriod) => PERIOD_LABEL[p][ja ? "ja" : "en"];
   const tabs = useFittedLabels(lang);
-  const openLine = <><span key={board.at} className={styles.dot} data-open={banner?.lit ?? false} data-pulse={banner?.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
+  const lit = (banner?.lit ?? false) || overnightPriced;
+  const openLine = <><span key={board.at} className={styles.dot} data-open={lit} data-pulse={lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}
-      <div className={styles.state} data-closed-band={first && bandClose ? "true" : undefined}>{first ? bandClose && now !== null ? <ClosedBand ja={ja} close={bandClose} opensAt={nextPreMarketOpen(new Date(now))} minute={now} open={openLine} />
+      <div className={styles.state} data-closed-band={first && bandClose ? "true" : undefined}>{first ? bandClose && now !== null && opens ? <ClosedBand ja={ja} close={bandClose} opensAt={opens.at} overnight={opens.overnight} minute={now} open={openLine} />
         : openLine : <span role="status">{indexQuotes === null ? t("読み込み中…", "Loading…") : t("株価を取得できませんでした", "Prices unavailable")}</span>}</div>
       <div className={styles.cols}>{INDEX_ETFS.map(item => {
-        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = shownExtended(q?.extended, q?.asOf);
+        const q = indexQuotes?.[item.id], tn = toneOf(q?.percentChange ?? null), itemExt = overnight ? now === null ? null : shownOvernight(q?.extended, now) : shownExtended(q?.extended, q?.asOf);
+        const extLabel = overnight ? t("夜間 ", "Overnight ") : t("時間外 ", "Ext. ");
         // Owner, Dec 2: outside the regular session (or whenever another card shows one) every card keeps the 時間外 slot, so the three stay the same height;
         // a card with no extended trade yet shows a grey 「時間外 —」 and switches to the number once a trade comes in.
         const extSlot = phase !== null && !closedDay && (phase !== "regular" || INDEX_ETFS.some(other => shownExtended(indexQuotes?.[other.id]?.extended, indexQuotes?.[other.id]?.asOf)));
@@ -316,7 +323,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
           <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : `${tn === "up" ? "▲" : tn === "down" ? "▼" : "–"} ${signedPercent(q.percentChange)}`}</span>
-          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={t("時間外 ", "Ext. ")} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none><small>{t("時間外 ", "Ext. ")}</small>—</span>)}
+          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={extLabel} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none><small>{extLabel}</small>—</span>)}
         </button>;
       })}</div>
     </section>

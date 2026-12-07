@@ -26,7 +26,7 @@ import { useWatchlistSectors } from "./use-watchlist-sectors";
 import { watchlistSector } from "@/lib/research/watchlist-sector";
 import styles from "./watchlist.module.css";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
-import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
+import { closeOfDayLabel, lastCloseDay, marketPhase, quietPhase } from "@/lib/research/us-market-session";
 import { useMinute } from "../price/use-minute";
 import { useIdentitySignedIn } from "../identity-provider";
 import { shownExtended } from "@/lib/research/market-quote";
@@ -59,7 +59,8 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   const minute = useMinute();
   const signedIn = useIdentitySignedIn();
   const desktop = useDesktopTable();
-  const closedNow = minute !== null && marketPhase(new Date(minute)) === "closed" ? minute : null;
+  // The overnight session and the pause before it show the close too, while Twelve Data gives no overnight prices (owner, overnight-1207).
+  const closedNow = minute !== null && quietPhase(marketPhase(new Date(minute))) ? minute : null;
   const { lists, names, update, error, status, retry, discardPending, canImport, importLocal, editable, ready } = useFavoriteLists({ early: true });
   const lastScreen = useWatchlistSnapshot();
   const [listId, setListId] = useWatchlistSelection();

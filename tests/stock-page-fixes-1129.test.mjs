@@ -36,7 +36,10 @@ test("a print stamped inside the regular session is not after-hours, including t
   // Weekend and holiday stamps are no session; a late-evening print on a trading day is still after the close.
   assert.equal(extendedSessionAt("2026-11-28T15:00:00Z"), null);
   assert.equal(extendedSessionAt("2026-11-26T22:00:00Z"), null);
-  assert.equal(extendedSessionAt("2026-11-25T04:30:00Z"), "post");
+  assert.equal(extendedSessionAt("2026-11-25T00:30:00Z"), "post"); // Tue 19:30 ET
+  // Owner, overnight-1207: 23:30 ET falls in the overnight session (21:00–04:00): never 「時間外」 / 「プレ」.
+  assert.equal(extendedSessionAt("2026-11-25T04:30:00Z"), null);
+  assert.equal(extendedSessionAt("2026-11-25T08:30:00Z"), null); // Wed 03:30 ET
   assert.equal(extendedSessionAt("2026-11-25T12:00:00Z"), "pre");
   // The provider's quote: the 12:59 print is dropped at the source, a 13:30 print on the half day is kept as "post".
   const raw = { symbol: "BJRI", close: "63.25", change: "1.89", percent_change: "3.08", datetime: "2026-11-27", last_quote_at: Date.parse("2026-11-27T17:59:00Z") / 1000, is_market_open: false };

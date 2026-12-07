@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Language } from "@/lib/research/data";
-import { usMarketSession, type MarketSession } from "@/lib/research/us-market-session";
+import { overnightSession, usMarketSession, type MarketSession } from "@/lib/research/us-market-session";
 import { formatDisplay } from "@/lib/research/display-time";
 import styles from "./home-hero.module.css";
 
@@ -21,10 +21,11 @@ export default function HomeHero({ lang }: { lang: Language }) {
     return () => { clearTimeout(first); clearInterval(timer); };
   }, []);
   const date = useSyncExternalStore(() => () => {}, () => dateLabel(lang), () => "");
-  const session = now ? usMarketSession(new Date(now)) : null;
-  const labels: Record<MarketSession, [string, string]> = {
+  // The overnight session (21:00 to 04:00 New York time; owner, overnight-1207) reads 「米国市場 夜間取引中」 instead of 閉場中.
+  const session = now ? overnightSession(new Date(now)) ? "overnight" : usMarketSession(new Date(now)) : null;
+  const labels: Record<MarketSession | "overnight", [string, string]> = {
     regular: ["米国市場 取引中", "US MARKET OPEN"], pre: ["米国市場 プレマーケット", "US PRE-MARKET"], post: ["米国市場 時間外取引", "US AFTER-HOURS"],
-    closed: ["米国市場 閉場中", "US MARKET CLOSED"], holiday: ["米国市場 休場日", "US MARKET HOLIDAY"],
+    closed: ["米国市場 閉場中", "US MARKET CLOSED"], holiday: ["米国市場 休場日", "US MARKET HOLIDAY"], overnight: ["米国市場 夜間取引中", "US market: Overnight"],
   };
   return <header className={styles.hero}>
     <p className={styles.status}>

@@ -7,7 +7,9 @@ const css = readFileSync(new URL("../app/research/price/board.module.css", impor
 
 test("index cards keep a grey 時間外 — slot when there is no extended trade (owner, Dec 2)", () => {
   assert.match(board, /const extSlot = phase !== null && !closedDay && \(phase !== "regular" \|\| INDEX_ETFS\.some\(/);
-  assert.match(board, /itemExt \? <ExtLine[^]*?: <span className=\{`\$\{styles\.colExt\} \$\{styles\.extNone\}`\} data-ext-none><small>\{t\("時間外 ", "Ext\. "\)\}<\/small>—<\/span>/);
+  assert.match(board, /itemExt \? <ExtLine[^]*?: <span className=\{`\$\{styles\.colExt\} \$\{styles\.extNone\}`\} data-ext-none><small>\{extLabel\}<\/small>—<\/span>/);
+  // Owner, overnight-1207: during the overnight session the same grey slot reads 「夜間 —」 / "Overnight —".
+  assert.match(board, /const extLabel = overnight \? t\("夜間 ", "Overnight "\) : t\("時間外 ", "Ext\. "\);/);
   assert.match(css, /\.extNone\{color:#8c98ab\}/);
 });
 

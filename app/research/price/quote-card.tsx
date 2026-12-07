@@ -10,7 +10,7 @@ import { compact, type MarketFacts, nextEarningsText, plain, rangePosition, show
 import { useResearchLanguage } from "../use-research-language";
 import StarButton from "./star-button";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
-import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
+import { closeOfDayLabel, lastCloseDay, marketPhase, quietPhase } from "@/lib/research/us-market-session";
 import { useMinute } from "./use-minute";
 import styles from "./price.module.css";
 
@@ -38,8 +38,9 @@ export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote;
   const open = quote.session === "regular";
   const minute = useMinute();
   const now = at ?? minute;
-  // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
-  if (!open && now !== null && marketPhase(new Date(now)) === "closed") {
+  // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値"). The overnight session
+  // and the pause before it count as that while Twelve Data gives no overnight prices (owner, overnight-1207).
+  if (!open && now !== null && quietPhase(marketPhase(new Date(now)))) {
     const close = lastCloseDay(new Date(now));
     return <><span className={styles.dot} data-open={false} aria-hidden="true" /><span>{ja ? `取引終了・${closeOfDayLabel(close, true)}` : `Closed · ${closeOfDayLabel(close, false).replace("Close · ", "")} close`}</span></>;
   }
