@@ -514,7 +514,7 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
   }
 });
 
-test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで申し込む」; card available → 「申し込む」 → お支払い方法 sheet, rows go straight on', async () => {
+test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gold row; card available → お支払い方法 sheet, rows go straight on; card off → straight to PayPal, no sheet (owner, Dec 7)', async () => {
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
@@ -543,11 +543,22 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
       await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
       return {dom, root, text: () => document.getElementById('root').textContent};
     };
-    // Card unavailable (no onCardSubscribe): the card is exactly as before — no sheet, the PayPal button straight to PayPal.
+    // Card not offered (card payments off, or not this reader yet; no onCardSubscribe): the same 「申し込む」 and gold row
+    // (owner, Dec 7); no tick → nothing; ticked → straight to PayPal, no sheet.
     const calls = [];
     let m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a])});
-    assert.equal(document.querySelector('[data-subscribe]'), null);
+    assert.equal(document.querySelector('[data-subscribe]').textContent, '申し込む');
     assert.match(m.text(), /日本円.*ドル.*月額.*年額/);
+    await React.act(async () => { document.querySelector('[data-subscribe]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null); assert.ok(document.querySelector('[data-consent-error]'));
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    assert.equal(calls.length, 0);
+    await React.act(async () => { document.querySelector('[data-subscribe]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    assert.deepEqual(calls.at(-1).slice(0, 3), ['paypal', 'JPY', 'month']);
+    assert.equal(document.querySelector('[data-consent] a').style.color, 'rgb(230, 196, 122)');
+    assert.equal(document.querySelector('[data-consent] a').style.textDecoration, 'none');
+    calls.length = 0;
     await React.act(async () => m.root.unmount()); m.dom.window.close();
     // Card available: same card (currency and period tabs unchanged), 「申し込む」; no tick → no sheet, the notice shows.
     m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a]), onCardSubscribe: (...a) => calls.push(['card', ...a])});
@@ -558,7 +569,10 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
     assert.equal(document.querySelector('[data-pay-sheet]'), null); assert.ok(document.querySelector('[data-consent-error]'));
     // Yearly + USD picked, tick, 申し込む → the sheet; PayPal keeps the picked currency and period.
     const tab = label => [...document.querySelectorAll('button')].find(b => b.textContent === label);
+    assert.equal(document.querySelector('[data-first-time]'), null); // monthly: the 17%OFF bubble alone (owner pack yearly-first-1207)
     await React.act(async () => { tab('年額').click(); });
+    assert.equal(document.querySelector('[data-first-time]').textContent, '初回限定!!');
+    assert.equal(document.querySelector('[data-first-time]').nextElementSibling.textContent, '17%OFF');
     await React.act(async () => { tab('ドル').click(); });
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await React.act(async () => { subscribe.click(); });
@@ -574,7 +588,7 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
     await React.act(async () => { subscribe.click(); });
     await React.act(async () => { document.querySelector('[data-pay="card"]').click(); });
     assert.deepEqual(calls.at(-1).slice(0, 2), ['card', 'year']);
-    // Gold, not underlined, consent links in card mode.
+    // Gold, not underlined, consent links (the same row as without card).
     assert.equal(document.querySelector('[data-consent] a').style.color, 'rgb(230, 196, 122)');
     assert.equal(document.querySelector('[data-consent] a').style.textDecoration, 'none');
     await React.act(async () => m.root.unmount()); m.dom.window.close();
@@ -860,14 +874,16 @@ test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card
   const user2 = 'user_E2e2', other = await store.reserve(user2, 'JPY', 'pro-live-v1', 'month', CONSENT);
   await store.attach(user2, other.id, 'I-ABCDEFGH1234');
   await assert.rejects(card.start(user2, 'month', 'pro-live-v1', CONSENT), /EXISTING_SUBSCRIPTION/);
-  // Resume: a paid period that starts where the current one ends continues the access (PRO until 2028-01-06, not 2027-01-06).
+  // Resume: a paid period that starts where the current one ends continues the access (PRO until 2027-02-06, not 2027-01-06).
+  // Yearly is for first-time PRO members only (owner, Dec 7), so a member who has paid comes back on the monthly plan.
   await card.kickback('payment', kick({gid: '71', rst: '1', ec: '', cod: started.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7100'}));
   const first = (await store.entitlement(user, clock)).proExpiresAt;
   await card.kickback('auto', kick({gid: '71', rst: '4', ec: '', cod: started.form.fields.cod, acid: '7100'}));
-  const yearly = await card.start(user, 'year', 'pro-live-v1', CONSENT);
-  await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: yearly.form.fields.cod, am: '29800', tx: '0', sf: '0', ta: '29800', acid: '7200'}));
+  await assert.rejects(card.start(user, 'year', 'pro-live-v1', CONSENT), /YEARLY_FIRST_TIME_ONLY/);
+  const again = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: again.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7200'}));
   assert.equal(first, '2027-01-06T03:00:00.000Z');
-  assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2028-01-06T03:00:00.000Z');
+  assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2027-02-06T03:00:00.000Z');
 });
 
 test('a checkout that never became a contract is not the member\'s contract: the account falls back to the real card plan (owner, Dec 6)', async t => {

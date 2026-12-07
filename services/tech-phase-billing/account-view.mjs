@@ -1,5 +1,6 @@
 import {assertSubscription, amountMinor, localPeriod} from './settlement.mjs';
 import {periodOfMinor} from './paypal.mjs';
+import {missingCheckout} from './stale-checkout.mjs';
 const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 export const unknownContract = () => ({accessPlan:null,verification:'unavailable',status:null,autoRenew:null,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments:null,unavailableFields:['status','amount','nextBillingAt','accessExpiresAt']});
 const major = (currency, minor) => currency === 'JPY' ? String(minor) : currency === 'USD' ? (minor / 100).toFixed(2) : null;
@@ -24,8 +25,18 @@ function paymentMethod(remote) {
  const last4 = typeof card?.last_digits === 'string' && /^\d{4}$/.test(card.last_digits) ? card.last_digits : null;
  return {provider:'paypal',brand:last4 ? brand : null,last4};
 }
+/** Yearly plan eligibility (owner, Dec 7): true when the member has no recorded Tech Phase PRO payment, false when they have one,
+ * null when it could not be read (the checkout itself still enforces the rule: 409 yearly-first-time-only). */
+async function yearlyEligible(store, userId) {
+ if (typeof store.yearlyEligible !== 'function') return null;
+ try { const value = await store.yearlyEligible(userId); return typeof value === 'boolean' ? value : null; } catch { return null; }
+}
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
-export async function accountContract({store,paypal,plans,card=null}, userId) {
+export async function accountContract(deps, userId) {
+ const view = await contractView(deps, userId);
+ return {...view, yearlyEligible: await yearlyEligible(deps.store, userId)};
+}
+async function contractView({store,paypal,plans,card=null}, userId) {
  const summary=await store.summary(userId);
  const payments=await paymentHistory(store,userId);
  if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
@@ -37,12 +48,24 @@ export async function accountContract({store,paypal,plans,card=null}, userId) {
   catch{return {...unknownContract(),payments};}
  }
  if(!local?.paypal_id)return {...unknownContract(),payments,verification:'pending',reason:'approval-pending'};
+ const interrupted=()=>({...unknownContract(),accessPlan:summary.plan,currency:local.currency,accessExpiresAt:date(summary.proExpiresAt),payments,verification:'pending',reason:'approval-pending'});
  let remote;
- try {remote=await paypal.getDetails(local.paypal_id);assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}
+ try {remote=await paypal.getDetails(local.paypal_id);}
+ catch(error){
+  // PayPal no longer knows a checkout that was never approved (authenticated 404 once its approval link lapsed; production, Dec 7):
+  // an interrupted checkout too, but only when the ledger shows no payment and no review hold for that row (stale-checkout.mjs).
+  if(error?.message==='PAYPAL_SUBSCRIPTION_NOT_FOUND'&&!summary.reviewRequired&&typeof store.deletionContracts==='function'){
+   try{
+    const row=(await store.deletionContracts(userId)).find(r=>r.id===local.id&&r.user_id===userId);
+    if(row&&row.paypal_id===local.paypal_id&&missingCheckout(row,error))return interrupted();
+   }catch{}
+  }
+  return {...unknownContract(),payments};
+ }
+ try {assertSubscription(local,remote,plans);}catch{return {...unknownContract(),payments};}
  // Opened at PayPal but never approved and never paid (production, Dec 6): an interrupted checkout, not an unconfirmed contract.
  // The same 'pending' as a checkout PayPal never created; nothing is charged unless the member approves it.
- if(remote.status==='APPROVAL_PENDING'&&!remote.billing_info?.last_payment&&!summary.reviewRequired)
-  return {...unknownContract(),accessPlan:summary.plan,currency:local.currency,accessExpiresAt:date(summary.proExpiresAt),payments,verification:'pending',reason:'approval-pending'};
+ if(remote.status==='APPROVAL_PENDING'&&!remote.billing_info?.last_payment&&!summary.reviewRequired)return interrupted();
  const active=remote.status==='ACTIVE', stopped=remote.status==='CANCELLED', expired=remote.status==='EXPIRED';
  // Suspended/pending/review states must never masquerade as "no contract".
  const status=summary.reviewRequired ? null : active ? 'active' : stopped ? 'renewal-stopped' : expired ? 'none' : null;

@@ -68,18 +68,16 @@ test("2: the gauge's one-line note (JA/EN) and the collapsible method outline si
   assert.equal(rosters.nasdaq100.tickers.length, 100); assert.equal(rosters.semiconductors.tickers.length, 40);
 });
 
-test("3: RESOLUTE checkout — only the final pay button reads 「利用規約に同意して申し込む」, with the two small lines right above it", async () => {
+test("3: RESOLUTE checkout — the two small lines; the old 「利用規約に同意して申し込む」 button is gone (owner pack checkout-1203; owner, Dec 7)", async () => {
   const agree = legalModule("../../legal/agree-button");
-  assert.deepEqual(agree.AGREE_LABEL, { ja: "利用規約に同意して申し込む", en: "Agree to the Terms and buy" });
+  assert.equal(agree.AGREE_LABEL, undefined); assert.equal(agree.default, undefined);
   // Owner decision 案B: renewal as implemented today, the same for everyone (notice, then renew only if you choose).
   assert.deepEqual(agree.RESOLUTE_CHECKOUT_LINES.ja, ["通知機能は1年間。2年目からの更新（5,980円・PRO会員3,980円）は、更新時期にお知らせし、ご希望の方だけ更新します。", "お客様都合の返金はできません(二重課金・当方の不具合で使えない場合を除く)"]);
   assert.deepEqual(agree.RESOLUTE_CHECKOUT_LINES.en, ["Alerts run for one year. For renewal from year two ($39, PRO $29), we'll let you know when it's time to renew; only those who choose to renew are renewed.", "No refunds for change of mind (except double charges or if a fault on our side stops it from working)."]);
   assert.equal(agree.PRO_CHECKOUT_LINE, undefined, "the PRO renewal line is gone from every PRO sign-up (owner, Dec 2)");
-  const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server");
-  const ja = renderToStaticMarkup(createElement(agree.default, { en: false, onClick: () => {} })), en = renderToStaticMarkup(createElement(agree.default, { en: true, onClick: () => {} }));
-  // Owner, Nov 29: no underlined link inside the button; the terms are linked in the consent line right above it.
-  assert.equal(ja, '<button type="button" aria-label="利用規約に同意して申し込む">利用規約に同意して申し込む</button>');
-  assert.equal(en, '<button type="button" aria-label="Agree to the Terms and buy">Agree to the Terms and buy</button>');
+  // RESOLUTE_RENEWAL_STOP_NOTE stays (account screen, RESOLUTE section).
+  assert.equal(agree.RESOLUTE_RENEWAL_STOP_NOTE.ja, "自動更新は、更新日（有効期限の日）の前日までにここで止められます。");
+  assert.match(read("../app/research/account/account-view.tsx"), /import \{ RESOLUTE_RENEWAL_STOP_NOTE \} from "\.\.\/\.\.\/legal\/agree-button";/);
   assert.doesNotMatch(read("../app/legal/agree-button.tsx"), /role="link"|textDecoration/);
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 24 (one tick, one press): no final button after PayPal any more — coming back completes the payment with the
@@ -96,12 +94,13 @@ test("3: RESOLUTE checkout — only the final pay button reads 「利用規約�
   assert.match(live, /<LegalLink doc="terms" en=\{en\} target="_blank"/); assert.match(live, /<LegalLink doc="commerce" en=\{en\} target="_blank"/);
 });
 
-test("3: PRO — the final button (account card, resume sheet) carries the same wording, with no renewal line above the tick on either (owner, Dec 2); the plan page sells nothing", () => {
+test("3: PRO — 「申し込む」 on every PRO card, with no renewal line above the tick (owner, Dec 2); the plan page sells nothing", () => {
   assert.doesNotMatch(read("../app/research/account/billing/screen.tsx"), /<AgreeButton|<ConsentCheck|<select|<fieldset/);
   for (const file of ["../app/research/pro-offer-card.tsx"]) assert.doesNotMatch(read(file), /CheckoutLines|PRO_CHECKOUT_LINE|月額・年額とも解約するまで自動更新/, file);
   for (const file of ["../app/research/pro-offer-card.tsx"]) {
     const src = read(file);
-    assert.match(src, /<AgreeButton en=\{!ja\}/, file);
+    assert.doesNotMatch(src, /AgreeButton|AGREE_LABEL/, file);
+    assert.match(src, /\{t\("申し込む", "Subscribe"\)\}<\/button>/, file);
   }
   assert.ok(!read("../app/research/account/account-sheets.tsx").includes('t("PayPalへ進む", "Continue to PayPal")'));
 });

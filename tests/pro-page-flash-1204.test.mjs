@@ -28,10 +28,11 @@ const sheets = load("../app/research/account/account-sheets.tsx", {
   "next/link": link, "./avatars": avatars, "./account-data": data, "./billing/billing-data": billingData,
   "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
 });
-// The real card; the agree button and the consent row are marked so the test can tell the PayPal-only shape from the card shape.
+// The real card; the consent row is a marker (its gold, never underlined links are pinned in tests/pro-offer-card.test.mjs).
+// The old agree button would render data-agree if anything ever imported it again.
 const legalStubs = {
   "../legal/agree-button": { default: () => createElement("button", { "data-agree": "" }) },
-  "../legal/consent-check": { ConsentCheck: ({ gold }) => createElement("label", { "data-consent": gold ? "gold" : "underlined" }), ConsentError: () => null, useConsent: () => ({ agreedAt: null, require: () => null, restore: () => {} }) },
+  "../legal/consent-check": { ConsentCheck: () => createElement("label", { "data-consent": "gold" }), ConsentError: () => null, useConsent: () => ({ agreedAt: null, require: () => null, restore: () => {} }) },
 };
 const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, ...legalStubs });
 const cards = load("../app/research/plan-cards.tsx", { "./pro-offer-card": offer, "./price-font": { priceFont: { variable: "price-font" } } });
@@ -84,9 +85,16 @@ test("operator access: the owner accounts still get the owner's PRO view on /res
   // Previewing PRO shows the members' PRO card; previewing FREE shows what FREE readers see.
   assert.doesNotMatch(proPage({ isAdmin: true, testing: true, plan: "pro" }), /data-free-card|class="proCard/);
   assert.match(proPage({ isAdmin: true, testing: true, plan: "free" }), /data-free-card/);
+  // Owner, Dec 7: previewing FREE (with or without card payment on the server) shows 「申し込む」 and the gold row, never the old button.
+  for (const cardAvailable of [true, false]) {
+    const preview = proPage({ isAdmin: true, testing: true, plan: "free" }, cardAvailable);
+    assert.match(preview, /data-consent="gold"[\s\S]*data-subscribe="">申し込む</);
+    assert.doesNotMatch(preview, /data-agree|利用規約に同意して申し込む|PayPalで申し込む/);
+  }
+  assert.match(read("../app/research/account/account-view.tsx"), /onCardSubscribe=\{!cardAvailable \? undefined : preview \? \(\) => undefined : /);
 });
 
-test("no PayPal-only button or underlined consent row before card payment is known", () => {
+test("no PayPal-only button or underlined consent row, whether or not card payment is known (owner, Dec 7)", () => {
   const html = extra => renderToStaticMarkup(createElement(offer.default, { ja: true, ...extra }, "features"));
   // The purchase card with card payment (decided on the server): 「申し込む」 and the gold row from the first HTML, also while still checking.
   for (const disabled of [false, true]) {
@@ -94,13 +102,18 @@ test("no PayPal-only button or underlined consent row before card payment is kno
     assert.doesNotMatch(card, /data-agree|underlined/);
     assert.match(card, /data-consent="gold"[\s\S]*data-subscribe="">申し込む</);
   }
-  // A linking card the server did not decide for: the place is kept, hidden, until the answer.
-  const pending = html({ href: "/research/account?upgrade=1", cardCheck: true });
-  assert.doesNotMatch(pending, /data-agree|underlined|PayPalで申し込む/);
-  assert.match(pending, /data-card-pending=""/);
-  // The PRO page's first paint: the server's answer is used directly.
-  assert.match(proPage({}, true), /data-subscribe="">申し込む</);
-  assert.doesNotMatch(proPage({}, true), /data-agree|underlined/);
+  // A linking card the server did not decide for, and purchase cards without card payment: the same button at once (the answer
+  // only decides whether the sheet's カード row can be pressed), so nothing is hidden or swapped.
+  for (const extra of [{ href: "/research/account?upgrade=1", cardCheck: true }, { onSubscribe: () => {} }, { onSubscribe: () => {}, busy: true }]) {
+    const card = html(extra);
+    assert.doesNotMatch(card, /data-agree|underlined|PayPalで申し込む|data-card-pending/);
+    assert.match(card, /data-consent="gold"[\s\S]*data-subscribe="">申し込む</);
+  }
+  // The PRO page's first paint, with and without card payment.
+  for (const cardAvailable of [true, false]) {
+    assert.match(proPage({}, cardAvailable), /data-subscribe="">申し込む</);
+    assert.doesNotMatch(proPage({}, cardAvailable), /data-agree|underlined/);
+  }
   // The remembered month/year and JPY/USD choice: hidden (place kept) until read in the browser.
   assert.doesNotMatch(html({ onSubscribe: () => {} }), /data-choice=/);
   assert.match(read("../app/research/plan-cards.module.css"), /\.proCard:not\(\[data-choice\]\) \.tabs, \.proCard:not\(\[data-choice\]\) \.priceRow \{ visibility:hidden; \}/);
