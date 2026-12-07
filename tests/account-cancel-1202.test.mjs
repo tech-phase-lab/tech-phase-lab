@@ -303,5 +303,8 @@ test("the privacy policy says how payment records are kept after deletion (ja an
   const { default: ja } = await import("../lib/legal/privacy-ja.ts");
   const { default: en } = await import("../lib/legal/privacy-en.ts");
   assert.ok(ja.includes("お支払いの記録は、法令で保存が必要な期間、保管します。"));
-  assert.ok(en.includes("Payment records are kept for the period required by law.")); assert.doesNotMatch(ja + en, /アカウントと結び付けない|not linked to your account/);
+  assert.ok(en.includes("Payment records are kept for the period required by law."));
+  // Owner, Dec 7: after withdrawal the records are kept pseudonymised (erase_member: user_id -> user_erased + random hex, no lookup table).
+  assert.ok(ja.includes("退会後は、アカウントのIDを無作為の文字列に置き換え、そのままでは本人がわからない形で保管します。"));
+  assert.ok(en.includes("After you close your account, we replace your account ID with a random string, so the records no longer identify you on their own."));
 });

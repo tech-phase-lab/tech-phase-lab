@@ -8,14 +8,19 @@ This is an English translation of the Japanese Privacy Policy. If the English an
 - Contract information: plan, contract start date and end date (payment status). We do not receive card numbers or PayPal account details
 - RESOLUTE purchase information: purchase date, payment method, when the Notification Features expire, your automatic renewal setting, and the payment method identifier issued by PayPal (for automatic renewal). We do not receive the card or bank account numbers themselves
 - Settings: display language, notification settings and favorite stocks
+- Saved content: research you save and your memos (notes), the text of questions you send to Ask Rizel, and your reactions to posts
 - Notification information: device identifiers needed for browser notifications (Web Push) and phone notifications
 - Access information: pages viewed, device and browser type, and error records
 - Inquiries: the content of your emails
 - RESOLUTE quiz information: your quiz answers and the rules you set (see Section 2)
 
+Holdings information is stored only on your device and not on the Operator's servers (see Section 2).
+
+The text of questions you send to Ask Rizel may be shown to other PRO members, without your name or account. Please do not include personal information in your questions.
+
 ## 2. Holdings and Quiz Information
 
-Holdings you enter or import (stocks, number of shares, purchase price and so on) are stored on your device and not on the Operator's servers. When holdings are read from a screenshot, the image is sent to an external AI service and used only for reading it. It is not stored on the Operator's servers. All confirmed RESOLUTE quiz answers and rules (currency and exchange-rate settings, how you buy, conditions for not buying, conditions for stopping, stop-loss levels and so on) are stored on the Operator's servers for each member account. Only you can see them, while signed in and with access to RESOLUTE. You can delete what is stored. When you delete it, it is also deleted from the Operator's servers. It may remain in backups kept for recovery from failures for up to 30 days, but it is erased automatically after that period, and even if data is restored from a backup, deleted data and notification settings you turned off are not brought back. Answers in progress (drafts) are stored only in your browser and disappear after a certain time. They are not sent to the server.
+Holdings you enter or import (stocks, number of shares, purchase price and so on) are stored on your device and not on the Operator's servers. When holdings are read from a screenshot, the image is sent to an external AI service and used only for reading it. It is not stored on the Operator's servers. All confirmed RESOLUTE quiz answers and rules (currency and exchange-rate settings, how you buy, conditions for not buying, conditions for stopping, stop-loss levels and so on) are stored on the Operator's servers for each member account. Only you can see them, while signed in and with access to RESOLUTE. You can delete what is stored. When you delete it, it is also deleted from the Operator's servers. It may remain in backups kept for recovery from failures for up to 35 days, but it is erased automatically after that period, and even if data is restored from a backup, deleted data and notification settings you turned off are not brought back. Answers in progress (drafts) are stored only in your browser and disappear after a certain time. They are not sent to the server.
 
 ## 3. How We Use Information
 
@@ -35,7 +40,7 @@ We use cookies and browser storage to keep you signed in and to save your settin
 
 ## 5. Retention Period
 
-We keep information for as long as needed for the purposes of use. Quiz answers and rules are kept while you have an account. When you close your account, we delete them, including from backups, within 30 days, except for information we must keep by law. Payment records are kept for the period required by law.
+We keep information for as long as needed for the purposes of use. Quiz answers and rules are kept while you have an account. When you close your account, we delete them, including from backups, within 35 days, except for information we must keep by law. Payment records are kept for the period required by law. After you close your account, we replace your account ID with a random string, so the records no longer identify you on their own.
 
 ## 6. Requests for Disclosure, Correction and Deletion
 
@@ -49,11 +54,7 @@ We take reasonable measures such as access restrictions and encrypted communicat
 
 We will announce changes to this policy in the Service.
 
-## 9. Third-Party Services
-
-We use third-party services for sign-in (Clerk), payments, reading screenshots, and sending emails and notifications. Payments are handled by PayPal and ROBOT PAYMENT Inc. For automatic renewal, we save your payment method with PayPal. Phone and browser notifications (Web Push) are delivered, depending on your device and browser, through Apple Push Notification service (Apple), Firebase Cloud Messaging (Google) or Mozilla's push service (Mozilla). We may have these businesses handle your information to the extent necessary. They include businesses in the United States and other countries outside Japan. We do not provide personal data to third parties without your consent, except as permitted by the Act on the Protection of Personal Information.
-
-## 10. Operator and Contact
+## 9. Operator and Contact
 
 Operator: RIZEL
 

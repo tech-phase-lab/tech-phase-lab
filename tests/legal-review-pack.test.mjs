@@ -124,8 +124,8 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(termsJa.includes("4. クレジットカードで支払う時は、株式会社ROBOT PAYMENTがカードの情報を管理します。PayPalで支払う時は、PayPalが管理します。運営者はカード番号を受け取りません。"));
   assert.ok(termsEn.includes(`3. You can pay by credit card or PayPal. ${CARD_EN}`) && termsEn.includes(`1. PRO plan fees are paid by credit card or PayPal. ${CARD_EN} Monthly plans`));
   assert.ok(termsEn.includes("4. When you pay by credit card, ROBOT PAYMENT Inc. manages your card details. When you pay with PayPal, PayPal manages them. The Operator never receives your card number."));
-  assert.ok(privacyJa.includes("決済のために、PayPalと株式会社ROBOT PAYMENTに支払いの情報を預けます。自動更新のために、PayPalに支払い方法を保存します。"));
-  assert.ok(privacyEn.includes("Payments are handled by PayPal and ROBOT PAYMENT Inc. For automatic renewal, we save your payment method with PayPal."));
+  // Owner, Dec 7: the privacy policy no longer has the section that listed external providers (PayPal, ROBOT PAYMENT, push services, ...).
+  assert.ok(!/外部の事業者への利用|Third-Party Services|ROBOT PAYMENT|Firebase Cloud Messaging/.test(privacyJa + privacyEn));
   for (const text of [CARD_JA, CARD_EN]) assert.ok(!/[()（）]/.test(text));
   // 案B (owner, Dec 3): no 「お支払い後、この画面に戻ります。」 note on the RESOLUTE purchase screen.
   assert.ok(!/この画面に戻ります|come back here/.test(live));
@@ -219,9 +219,10 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
     "翌朝のひとこと、衝撃度チェッカー、RIZELの一言及びアラート通知（終値アラートを含みます。）(以下「通知機能」)は、購入日から1年間使えます。"]) assert.ok(termsJa.includes(phrase), phrase);
   assert.equal(termsJa, source("terms.ja.md")); assert.equal(privacyJa, source("privacy.ja.md")); assert.equal(commerceJa, source("commerce.ja.md"));
   assert.equal(termsEn, source("terms.en.md")); assert.equal(privacyEn, source("privacy.en.md")); assert.equal(commerceEn, source("commerce.en.md"));
-  // Owner, Nov 27: backups keep a deleted item up to 30 days, and account deletion finishes within 30 days; no 「●」 placeholder is left.
+  // Owner, Dec 7: backups keep a deleted item up to 35 days (billing and RESOLUTE keep 7 daily + 4 weekly dumps; the research
+  // monitor at most 168 hourly snapshots), and account deletion finishes within 35 days; no 「●」 placeholder is left.
   assert.equal((privacyJa.match(/●/g) ?? []).length, 0); assert.equal((privacyEn.match(/●/g) ?? []).length, 0);
-  assert.ok(privacyJa.includes("最長30日間") && privacyEn.includes("up to 30 days"));
+  assert.ok(privacyJa.includes("最長35日間") && privacyEn.includes("up to 35 days") && !/30日|30 days/.test(privacyJa + privacyEn));
   // No 運営責任者 row. Operator wording (owner, Nov 19), the same for Tech Phase Research and RESOLUTE: seller リゼル / RIZEL,
   // the name and the phone number by email on request, RESOLUTE's address without "same as".
   assert.ok(!commerceJa.includes("運営責任者"));
@@ -238,13 +239,8 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
     const at = text.split("\n").findIndex(line => line.startsWith(`| ${label} |`));
     if (at >= 0) assert.match(text.split("\n")[at + 1], /^\| (事業者の氏名|Seller's name) \|/);
   }
-  assert.ok(privacyJa.includes("## 10. 運営者・お問い合わせ窓口\n\n運営者: リゼル\n\n所在地: 〒160-0022 東京都新宿区新宿2丁目8番15号 パークフロント新宿 202号室\n\n氏名はご請求があればお知らせします\n\n個人情報の取扱いに関するお問い合わせ・苦情の申出先: support@techphase.app"));
-  assert.ok(privacyEn.includes("## 10. Operator and Contact\n\nOperator: RIZEL\n\nAddress: Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan\n\nWe will give the Operator's name on request.\n\nContact for inquiries and complaints about the handling of personal information: support@techphase.app"));
-  // Web Push delivery services: exactly the push hosts web_push.py allows.
-  const allowed = read("../scripts/research/web_push.py").match(/'fcm\.googleapis\.com', 'updates\.push\.services\.mozilla\.com', 'web\.push\.apple\.com'/);
-  assert.ok(allowed, "the allowlist in web_push.py");
-  assert.ok(privacyJa.includes("Apple Push Notification service(Apple社)・Firebase Cloud Messaging(Google社)・Mozillaのプッシュサービス(Mozilla社)"));
-  assert.ok(privacyEn.includes("Apple Push Notification service (Apple), Firebase Cloud Messaging (Google) or Mozilla's push service (Mozilla)"));
+  assert.ok(privacyJa.includes("## 9. 運営者・お問い合わせ窓口\n\n運営者: リゼル\n\n所在地: 〒160-0022 東京都新宿区新宿2丁目8番15号 パークフロント新宿 202号室\n\n氏名はご請求があればお知らせします\n\n個人情報の取扱いに関するお問い合わせ・苦情の申出先: support@techphase.app"));
+  assert.ok(privacyEn.includes("## 9. Operator and Contact\n\nOperator: RIZEL\n\nAddress: Park Front Shinjuku Room 202, 2-8-15 Shinjuku, Shinjuku-ku, Tokyo 160-0022, Japan\n\nWe will give the Operator's name on request.\n\nContact for inquiries and complaints about the handling of personal information: support@techphase.app"));
   // The commerce notice is reachable where the LPs and plan cards link.
   // Owner, Dec 2: in a sheet over the LP; the link's address is still /commerce (lib/legal/docs.ts legalHref).
   assert.ok(lp.includes(`<LegalLink doc="commerce" en={false}>特定商取引法</LegalLink>`));
