@@ -29,9 +29,14 @@ export function cardStore(pool, mode = 'sandbox') {
           await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating' AND paypal_id IS NULL`, [open.id]);
           open = null;
         }
+        // An unpaid card checkout is replaced or resumed below; anything else open (paid card, PayPal) is a contract.
+        if (open && (open.provider !== 'robotpayment' || open.state !== 'creating')) throw Error('EXISTING_SUBSCRIPTION');
+        // Yearly is for first-time PRO members only (owner, Dec 7): any recorded Tech Phase PRO payment (PayPal or card) refuses it,
+        // also when resuming an unpaid yearly card checkout opened before this rule.
+        if (offer.period === 'year' && await one(db, `SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 LIMIT 1`, [userId]))
+          throw Error('YEARLY_FIRST_TIME_ONLY');
         if (open) {
-          // An unpaid card checkout for another period is replaced; anything else (paid card, PayPal) is a contract.
-          if (open.provider !== 'robotpayment' || open.state !== 'creating') throw Error('EXISTING_SUBSCRIPTION');
+          // An unpaid card checkout for another period is replaced.
           if (open.minor === offer.minor) return open;
           await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating'`, [open.id]);
         }

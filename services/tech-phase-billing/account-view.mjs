@@ -25,8 +25,18 @@ function paymentMethod(remote) {
  const last4 = typeof card?.last_digits === 'string' && /^\d{4}$/.test(card.last_digits) ? card.last_digits : null;
  return {provider:'paypal',brand:last4 ? brand : null,last4};
 }
+/** Yearly plan eligibility (owner, Dec 7): true when the member has no recorded Tech Phase PRO payment, false when they have one,
+ * null when it could not be read (the checkout itself still enforces the rule: 409 yearly-first-time-only). */
+async function yearlyEligible(store, userId) {
+ if (typeof store.yearlyEligible !== 'function') return null;
+ try { const value = await store.yearlyEligible(userId); return typeof value === 'boolean' ? value : null; } catch { return null; }
+}
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
-export async function accountContract({store,paypal,plans,card=null}, userId) {
+export async function accountContract(deps, userId) {
+ const view = await contractView(deps, userId);
+ return {...view, yearlyEligible: await yearlyEligible(deps.store, userId)};
+}
+async function contractView({store,paypal,plans,card=null}, userId) {
  const summary=await store.summary(userId);
  const payments=await paymentHistory(store,userId);
  if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};

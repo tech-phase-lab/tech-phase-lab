@@ -17,6 +17,9 @@ export type Contract = {
   card?: CardInfo | null;
   /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
   payments: Payment[] | null;
+  /** Yearly plan eligibility from the billing service (owner, Dec 7: yearly is for first-time PRO members only). false: this member
+   * has a recorded Tech Phase PRO payment and a yearly checkout is refused (409 yearly-first-time-only); null: not known. Not shown yet. */
+  yearlyEligible?: boolean | null;
 };
 export type CardInfo = { notice: "declined" | "retrying" | "stopped-after-failure" | "stopped" | "charged-after-cancel" | null; paymentNumber: string | null;
   autoChargeNumber: string | null; cancelRequested: boolean; changeUrl: string | null; stopUrl: string | null };
@@ -51,7 +54,8 @@ export function readContract(value: unknown): Contract {
     autoRenew: typeof v.autoRenew === "boolean" ? v.autoRenew : null, amount: typeof v.amount === "string" && v.amount ? v.amount : null,
     currency: v.currency === "JPY" || v.currency === "USD" ? v.currency : null, period: v.period === "month" || v.period === "year" ? v.period : null, nextBillingAt: isDate(v.nextBillingAt) ? (v.nextBillingAt as string) : null,
     accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [],
-    startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments), card: readCard((v as { card?: unknown }).card) };
+    startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments), card: readCard((v as { card?: unknown }).card),
+    yearlyEligible: typeof v.yearlyEligible === "boolean" ? v.yearlyEligible : null };
 }
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;

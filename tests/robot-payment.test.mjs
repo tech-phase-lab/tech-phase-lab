@@ -874,14 +874,16 @@ test('E2E on production, Dec 6: a failed PayPal create no longer blocks the card
   const user2 = 'user_E2e2', other = await store.reserve(user2, 'JPY', 'pro-live-v1', 'month', CONSENT);
   await store.attach(user2, other.id, 'I-ABCDEFGH1234');
   await assert.rejects(card.start(user2, 'month', 'pro-live-v1', CONSENT), /EXISTING_SUBSCRIPTION/);
-  // Resume: a paid period that starts where the current one ends continues the access (PRO until 2028-01-06, not 2027-01-06).
+  // Resume: a paid period that starts where the current one ends continues the access (PRO until 2027-02-06, not 2027-01-06).
+  // Yearly is for first-time PRO members only (owner, Dec 7), so a member who has paid comes back on the monthly plan.
   await card.kickback('payment', kick({gid: '71', rst: '1', ec: '', cod: started.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7100'}));
   const first = (await store.entitlement(user, clock)).proExpiresAt;
   await card.kickback('auto', kick({gid: '71', rst: '4', ec: '', cod: started.form.fields.cod, acid: '7100'}));
-  const yearly = await card.start(user, 'year', 'pro-live-v1', CONSENT);
-  await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: yearly.form.fields.cod, am: '29800', tx: '0', sf: '0', ta: '29800', acid: '7200'}));
+  await assert.rejects(card.start(user, 'year', 'pro-live-v1', CONSENT), /YEARLY_FIRST_TIME_ONLY/);
+  const again = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: again.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7200'}));
   assert.equal(first, '2027-01-06T03:00:00.000Z');
-  assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2028-01-06T03:00:00.000Z');
+  assert.equal((await store.entitlement(user, clock)).proExpiresAt, '2027-02-06T03:00:00.000Z');
 });
 
 test('a checkout that never became a contract is not the member\'s contract: the account falls back to the real card plan (owner, Dec 6)', async t => {
