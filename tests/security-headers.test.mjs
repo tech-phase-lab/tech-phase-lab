@@ -5,7 +5,7 @@ import { blockedHost, clerkFrontendHost, contentSecurityPolicy, parseCspReports,
 
 const directive = (policy, name) => policy.split(";").map(part => part.trim()).find(part => part.split(" ")[0] === name)?.split(" ").slice(1) ?? null;
 
-test("every path gets the site-wide security headers, and the CSP is report-only", async () => {
+test("every path gets the site-wide security headers, and the CSP is enforced with reporting kept", async () => {
   const rules = await config.headers();
   const site = rules.find(rule => rule.source === "/:path*");
   assert.ok(site, "a rule for every path");
@@ -14,12 +14,14 @@ test("every path gets the site-wide security headers, and the CSP is report-only
   assert.equal(value("X-Content-Type-Options"), "nosniff");
   assert.equal(value("Referrer-Policy"), "strict-origin-when-cross-origin");
   assert.equal(value("Permissions-Policy"), "camera=(), geolocation=(), microphone=(self)");
-  // Report-only until the owner switches it on; an enforcing CSP must not appear by accident.
-  assert.equal(value("Content-Security-Policy"), undefined);
-  const policy = value("Content-Security-Policy-Report-Only");
+  // Enforced since Dec 7 (owner approval); the report-only header is gone, and violations are still reported both ways.
+  assert.equal(value("Content-Security-Policy-Report-Only"), undefined);
+  const policy = value("Content-Security-Policy");
   assert.deepEqual(directive(policy, "frame-ancestors"), ["'none'"]);
   assert.deepEqual(directive(policy, "object-src"), ["'none'"]);
   assert.deepEqual(directive(policy, "report-uri"), ["/api/csp-report"]);
+  assert.deepEqual(directive(policy, "report-to"), ["csp"]);
+  assert.equal(value("Reporting-Endpoints"), 'csp="/api/csp-report"');
   // The site-wide rule comes first so the stricter account and billing rules (no-referrer) win.
   assert.equal(rules.indexOf(site), 0);
   for (const source of ["/research/account/:path*", "/resolute/checkout/:path*", "/api/research/billing/:path*", "/api/resolute/payments/:path*"]) {
@@ -44,6 +46,8 @@ test("the policy allows what sign-in, the DESK, YouTube and the price stream nee
   assert.deepEqual(directive(policy, "frame-src"), ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com"]);
   assert.ok(directive(policy, "img-src").includes("https:"));
   assert.ok(directive(policy, "worker-src").includes("'self'"));
+  // ROBOT PAYMENT's card form (production reports Dec 3–6, form-action credit.j-payment.co.jp); nothing else may receive a form.
+  assert.deepEqual(directive(policy, "form-action"), ["'self'", "https://credit.j-payment.co.jp"]);
   // No wildcard script host and no eval in production. The one exception is Clerk Protect's per-visit probe hosts, which live
   // under Clerk's own domain and change on every visit (production CSP reports, Dec 6–7).
   const clerkProbe = "https://*.client.protect.clerk.com:*";
@@ -57,7 +61,7 @@ test("a preview Clerk instance is added from its publishable key; production kee
   assert.equal(clerkFrontendHost(key("example-1.clerk.accounts.dev")), "https://example-1.clerk.accounts.dev");
   assert.equal(clerkFrontendHost(undefined), null);
   assert.equal(clerkFrontendHost("nonsense"), null);
-  const preview = siteSecurityHeaders({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: key("example-1.clerk.accounts.dev"), VERCEL_ENV: "preview" }).find(h => h.key === "Content-Security-Policy-Report-Only").value;
+  const preview = siteSecurityHeaders({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: key("example-1.clerk.accounts.dev"), VERCEL_ENV: "preview" }).find(h => h.key === "Content-Security-Policy").value;
   assert.ok(directive(preview, "script-src").includes("https://example-1.clerk.accounts.dev"));
   assert.ok(directive(preview, "script-src").includes("https://clerk.techphase.app"));
 });
