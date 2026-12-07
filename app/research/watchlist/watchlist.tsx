@@ -135,7 +135,7 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   }
   const quoteSessions = [...new Set(Object.values(displayedQuotes).map(quote => quote.session))];
   const sharedSession = sessionView !== "auto" ? sessionView : quoteSessions.length === 1 ? quoteSessions[0] : null;
-  const stateLabels = { regular: t("取引中", "Market open"), pre: t("プレ", "Pre-market"), post: t("時間外", "After-hours"), closed: t("前日比", "Daily change") };
+  const stateLabels = { regular: t("取引中", "Market open"), pre: t("プレ", "Pre-market"), post: t("アフター", "After-hours"), closed: t("前日比", "Daily change") };
   const ordered = sortFavorites(favorites, displayedQuotes, sort);
   const fullName = (index: number) => slots[index]?.name || t(`マイリスト${index + 1}`, `My list ${index + 1}`);
   // Owner, Nov 13: names are nine characters at most and never end in "…". A name saved longer before is shown by its first nine
@@ -216,7 +216,7 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
           const quote = displayedQuotes[ticker] ?? null;
           const freshness = quote ? quoteFreshness(quote, quoteNow) : "unknown";
           const oldLabel = freshness === "stale" || freshness === "delayed" ? freshnessLabel(freshness, lang) : "";
-          const extendedTag = quote?.session === "pre" ? t("プレ", "Pre") : quote?.session === "post" ? t("時間外", "After") : "";
+          const extendedTag = quote?.session === "pre" ? t("プレ", "Pre") : quote?.session === "post" ? t("アフター", "After") : "";
           const chart = quote ? favoriteIntradayChart(quote) : null;
           // The dot sits on the latest price: the quote, when it is newer than the last 5-minute bar.
           const values = chart && quote && Date.parse(quote.asOf) > Date.parse(chart.end) && quote.price !== chart.values[chart.values.length - 1] ? [...chart.values, quote.price] : chart?.values;
@@ -235,12 +235,12 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
                 <FlashValue scope={`${list.id}:${ticker}:${sessionView}:${liveQuotes[ticker] ? "live" : "last"}`} value={quote?.price ?? null} className={styles.priceValue}>{quote ? number(quote.price) : "—"}</FlashValue>
                 <span className={styles.rate} data-direction={direction}>
                   {oldLabel ? <small className={styles.oldLabel}>{oldLabel}</small> : extendedTag && <small className={styles.sessionTag}>{extendedTag}</small>}
-                  {quote?.percentChange == null ? "—" : <>{direction === "up" ? "▲" : direction === "down" ? "▼" : ""}{direction !== "flat" && " "}{percent(quote.percentChange)}</>}
+                  {quote?.percentChange == null ? "—" : percent(quote.percentChange)}
                 </span>
               </span>
               {desktop && <>
                 <span className={styles.pcPrice}>{pc ? number(pc.price) : "—"}</span>
-                <span className={styles.pcRate} data-direction={pcDirection}>{oldLabel && <small className={styles.oldLabel}>{oldLabel}</small>}{pc?.percentChange == null ? "—" : <>{pcDirection === "up" ? "▲" : pcDirection === "down" ? "▼" : ""}{pcDirection !== "flat" && " "}{percent(pc.percentChange)}</>}</span>
+                <span className={styles.pcRate} data-direction={pcDirection}>{oldLabel && <small className={styles.oldLabel}>{oldLabel}</small>}{pc?.percentChange == null ? "—" : percent(pc.percentChange)}</span>
                 <span className={styles.pcExt}>{ext ? <><b>{number(ext.price)}</b><small>{percent(ext.percentChange)}</small></> : "—"}</span>
                 <CapCell ticker={ticker} className={styles.pcCap} />
               </>}

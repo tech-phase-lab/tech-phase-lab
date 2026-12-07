@@ -170,3 +170,30 @@ test("closed band on weekday nights: from 20:00 New York time to the next 04:00,
   assert.deepEqual(band("2026-11-14T01:30:00Z"), { month: 11, day: 13, weekday: 5 });
   assert.equal(closedDayClose(new Date("2026-12-04T08:54:00Z")), null);
 });
+
+// Owner, market-board-1207 §1: within 24 hours the band counts down to the pre-market; further away it names the day and time it opens
+// (04:00 New York time: 18:00 JST in winter, 17:00 in summer), in Japan time for Japanese and U.S. Eastern for English.
+test("pre-market opening: the countdown within 24 hours, otherwise the day and time it opens (DST and holidays from the calendar)", async () => {
+  const { PRE_COUNTDOWN_MS, preMarketOpensAt, preMarketOpensLead } = await import("../lib/research/us-market-session.ts");
+  const jst = text => new Date(`${text}+09:00`);
+  const opens = text => nextPreMarketOpen(jst(text));
+  // Mon 12:00 JST (Sun 22:00 EST): 6 hours, the countdown.
+  assert.equal(preMarketCountdown(opens("2026-12-07T12:00:00") - jst("2026-12-07T12:00:00").getTime(), true), "6:00:00");
+  // Tue 12:00 JST (Mon 22:00 EST): 6 hours too.
+  assert.ok(opens("2026-12-08T12:00:00") - jst("2026-12-08T12:00:00").getTime() <= PRE_COUNTDOWN_MS);
+  // Sat 12:00 JST: Monday 18:00 JST, more than 24 hours away.
+  assert.ok(opens("2026-12-12T12:00:00") - jst("2026-12-12T12:00:00").getTime() > PRE_COUNTDOWN_MS);
+  assert.equal(preMarketOpensAt(opens("2026-12-12T12:00:00"), true), "12/14(月) 18:00");
+  assert.equal(preMarketOpensAt(opens("2026-12-12T12:00:00"), false), "Mon 12/14 04:00");
+  // The night before Thanksgiving (Thu 12:00 JST = Wed 22:00 EST): Friday's pre-market, 30 hours away.
+  assert.equal(preMarketOpensAt(opens("2026-11-26T12:00:00"), true), "11/27(金) 18:00");
+  assert.ok(opens("2026-11-26T12:00:00") - jst("2026-11-26T12:00:00").getTime() > PRE_COUNTDOWN_MS);
+  // Summer time: an hour earlier in Japan.
+  assert.equal(preMarketOpensAt(opens("2026-07-11T12:00:00"), true), "7/13(月) 17:00");
+  assert.equal(preMarketOpensAt(opens("2026-07-11T12:00:00"), false), "Mon 7/13 04:00");
+  assert.equal(preMarketCountdown(opens("2026-07-14T12:00:00") - jst("2026-07-14T12:00:00").getTime(), true), "5:00:00");
+  // MLK weekend: Tuesday's pre-market.
+  assert.equal(preMarketOpensAt(opens("2027-01-16T12:00:00"), true), "1/19(火) 18:00");
+  assert.equal(preMarketOpensLead(true), "プレ開始");
+  assert.equal(preMarketOpensLead(false), "Pre-market opens");
+});

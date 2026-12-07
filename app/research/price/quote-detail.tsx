@@ -147,7 +147,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
     if (registered) { for (const list of favorites.lists) if (list.tickers.includes(ticker)) favorites.setMembership(list.id, ticker, false); }
     else favorites.toggle(ticker, quote?.name ?? ticker);
   };
-  const tone = toneOf(quote?.percentChange ?? null), arrow = tone === "up" ? "▲" : tone === "down" ? "▼" : "–";
+  const tone = toneOf(quote?.percentChange ?? null);
   const interval = shownRange === "ytd" ? "daily" : periodInterval(shownRange);
   const intraday = shownRange !== "ytd" && isIntradayPeriod(shownRange);
   // Owner, Nov 27: when the map is part of the company introduction, no separate 「連関マップ」 heading or pointer sentence.
@@ -172,7 +172,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
           <svg viewBox="0 0 24 24" fill={registered ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" /></svg>{registered ? t("登録済み", "Saved") : t("登録", "Save")}</button>}</div>
         {quote ? <div className={styles.priceBlock}>
           <div className={styles.priceLine}><FlashValue scope={ticker} value={quote.price} className={styles.price} quick>{plain(quote.price)}</FlashValue><span className={styles.usd}>{quote.currency}</span></div>
-          <FlashValue scope={ticker} value={quote.change} className={`${styles.changeLine} ${styles[tone]}`} quick><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span><span className={styles.amount}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></FlashValue>
+          <FlashValue scope={ticker} value={quote.change} className={`${styles.changeLine} ${styles[tone]}`} quick><span className={`${styles.chip} ${styles[tone]}`}>{quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span><span className={styles.amount}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></FlashValue>
           {!bare && <div className={styles.pcOnly}><Extended quote={quote} ja={ja} /></div>}
           <div className={styles.stateRow}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span>
             <span className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>

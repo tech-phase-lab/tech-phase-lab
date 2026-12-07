@@ -17,7 +17,6 @@ export type DataState = "loading" | "ready" | "not-connected" | "error" | "sign-
 export const shown = (value: number) => Math.round(value * 10) / 10 || 0;
 export const signed = (value: number) => { const v = shown(value); return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`; };
 export const toneClass = (value: number) => shown(value) > 0 ? styles.up : shown(value) < 0 ? styles.down : styles.flat;
-export const arrow = (value: number) => shown(value) > 0 ? "▲" : shown(value) < 0 ? "▼" : "";
 
 export const periodLabel = (period: Period, ja: boolean): string => ({
   "1d": ja ? "1日" : "1D", "1w": ja ? "1週間" : "1W", "1m": ja ? "1ヵ月" : "1M", "3m": ja ? "3ヵ月" : "3M",
@@ -121,7 +120,7 @@ export function DivergingChart({ rows, ja, mono = false, onSelect }: { rows: Cha
     <ol>{rows.map(row => { const content = <>
         {row.rank !== undefined && <span className={`${styles.rankDot} ${row.rank === 1 ? styles.rankGold : ""}`}>{row.rank}</span>}
         <span className={`${styles.who} ${row.rank === undefined ? styles.whoWide : ""}`}><strong className={mono ? styles.ticker : undefined}>{row.name}</strong>{row.sub && <span className={styles.sub}>{row.sub}</span>}{row.tag && <em className={styles.tag}>{row.tag}</em>}</span>
-        <span className={`${styles.figure} ${toneClass(row.value)}`}><i aria-hidden="true">{arrow(row.value)}</i>{signed(row.value)}</span>
+        <span className={`${styles.figure} ${toneClass(row.value)}`}>{signed(row.value)}</span>
         <span className={styles.track} aria-hidden="true"><i className={styles.mid} />
           <b className={`${styles.bar} ${shown(row.value) < 0 ? styles.barDown : styles.barUp}`} style={{ width: `${Math.abs(row.value) / widest * 48}%` }} /></span>
       </>;

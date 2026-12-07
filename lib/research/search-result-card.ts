@@ -29,7 +29,7 @@ export function tagNeedsProfile(ticker: string, registered?: SectorLabel) {
 }
 
 export type ExtendedLine = { session: "pre" | "post"; percentChange: number };
-/** The third line (「時間外 +0.46%」 / 「プレ」): only while that pre-market / after-hours session is under way and the quote carries its price.
+/** The third line (「アフター +0.46%」 / 「プレ」): only while that pre-market / after-hours session is under way and the quote carries its price.
  * A ticker without extended data, or outside those hours, has no line at all. */
 export function searchExtendedLine(quote: FavoriteQuote | null | undefined, now: number | null): ExtendedLine | null {
   const ext = quote?.extended;

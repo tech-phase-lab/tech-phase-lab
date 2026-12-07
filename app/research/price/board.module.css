@@ -14,6 +14,8 @@
 .closedText{display:inline-flex;align-items:center;font-size:12px;line-height:1;color:#8c98ab}
 .closedRule{display:block;flex:none;width:1px;height:10px;margin:0 7px;background:#3a4452}
 .countdown{display:inline-flex;align-items:center;margin-left:7px;font:700 13.5px/1 "IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#4fe3a6}
+/* More than 24 hours before the pre-market (owner, market-board-1207 §1, sample 2): the day and time it opens, in near-white words, not the mint count. */
+.opensAt{display:inline-flex;align-items:center;margin-left:7px;font-size:12px;line-height:1;color:#e6ebf2;font-variant-numeric:tabular-nums}
 .dot{width:6px;height:6px;border-radius:50%;background:#8c98ab}
 .dot[data-open="true"]{background:#4fe3a6}
 .dot[data-closed="true"]{background:#6f7c8c}
@@ -32,9 +34,12 @@
 .chip.up{background:#4fe3a61f;border-color:#4fe3a666}
 .chip.down{background:#ff7b7b1f;border-color:#ff7b7b66}
 .chip.flat{background:#8c98ab1f;border-color:#8c98ab66}
-.colExt{font:400 10.5px "IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
-.colExt small{font:400 10.5px "Zen Kaku Gothic New",sans-serif;color:#8c98ab}
-.extNone{color:#8c98ab}
+/* The line under each card while the pre-market or after-hours session is under way (owner, market-board-1207 §1, samples 3 and 4): the label
+   (「プレ」/「アフター」) a size smaller and fainter, 8px before the number, so 「アフター」's 「ー」 never runs into a minus; the number signed, green or
+   red, fixed-width, never boxed. A card without a move keeps the line's height but shows nothing (no 「—」). */
+.colExt{font:400 10.5px "IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.colExt small{margin-right:8px;font:400 9.5px "Zen Kaku Gothic New",sans-serif;color:#6f7c8c}
+.extNone{visibility:hidden}
 /* The type switcher (owner, Nov 25): 3 columns × 2 rows of underline tabs, no frame and no filled box. Grey word and icon over a thin dark
  * underline; the chosen one mint, its icon softly lit and its underline a little thicker with a glow. Equal columns, centred; one line each. */
 .tabs{--tab-font-max:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:6px;row-gap:4px;padding:2px 0}

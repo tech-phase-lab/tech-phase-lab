@@ -1,4 +1,4 @@
-import { displayClock, zoneLabel } from "./display-time.ts";
+import { displayClock, displayParts, zoneLabel } from "./display-time.ts";
 /** U.S. stock market session from the clock and the NYSE holiday calendar.
  * The calendar below covers 2026 and 2027 only; outside it the session is
  * unknown (null) rather than guessed. Verify and extend it each December. */
@@ -132,6 +132,21 @@ export function closedDayCloseLabel(close: ClosedDay, ja: boolean): string {
 }
 /** The words before the countdown on the closed-day band. */
 export const preMarketCountdownLead = (ja: boolean) => ja ? "プレ開始まで" : "Pre-market in";
+/** The band counts down only when the next pre-market opens within this (owner, market-board-1207 §1); further away (after Friday's session,
+ * weekends, before a holiday) it names the day and time it opens instead, never a count with days in it. */
+export const PRE_COUNTDOWN_MS = 86_400_000;
+/** The words before the opening day and time on the closed-day band. */
+export const preMarketOpensLead = (ja: boolean) => ja ? "プレ開始" : "Pre-market opens";
+/** "12/14(月) 18:00" (Japan time) / "Mon 12/14 04:00" (U.S. Eastern, as the English site's other times; no zone label, as the pack writes it, so
+ * the line keeps one line at 360px): when the next pre-market opens (nextPreMarketOpen: 04:00 New York time, so daylight saving moves the Japan
+ * time by itself). */
+export function preMarketOpensAt(opensAt: number, ja: boolean): string {
+  const lang = ja ? "ja" : "en";
+  const parts = Object.fromEntries(displayParts(opensAt, lang, { weekday: "short", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-US")
+    .map(part => [part.type, part.value]));
+  const weekday = WEEKDAYS.indexOf(parts.weekday), clock = `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`;
+  return ja ? `${parts.month}/${parts.day}(${"日月火水木金土"[weekday]}) ${clock}` : `${parts.weekday} ${parts.month}/${parts.day} ${clock}`;
+}
 
 /** 04:00 New York time on a New York date ("2026-11-30", read as UTC noon), as an instant: 09:00 UTC in standard time, 08:00 UTC in daylight time.
  * The clocks change at 02:00, so 04:00 is never skipped or doubled. */

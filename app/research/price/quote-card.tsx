@@ -52,7 +52,7 @@ export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {
   if (!ext) return null;
   const amount = ext.price - quote.price, tone = toneOf(ext.percentChange);
   return <div className={styles.ext}>
-    <span className={styles.extLeft}><span className={styles.extLabel}>{ext.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "時間外" : "After")}</span><span className={styles.extTime}><span className={styles.live} aria-hidden="true" />{clock(ext.asOf, true, ja)}</span></span>
+    <span className={styles.extLeft}><span className={styles.extLabel}>{ext.session === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After")}</span><span className={styles.extTime}><span className={styles.live} aria-hidden="true" />{clock(ext.asOf, true, ja)}</span></span>
     <span className={styles.extRight}><b>{plain(ext.price)}</b><span className={styles[tone]}>{signedBoth(amount, ext.percentChange)}</span></span>
   </div>;
 }
@@ -125,7 +125,6 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
   const hide = variant === "gauge" && hidden;
   const tone = toneOf(quote.percentChange);
-  const arrow = tone === "up" ? "▲" : tone === "down" ? "▼" : "–";
   const open = link && <Link className={styles.open} href={detailHref(ticker, from)} aria-label={ja ? `${title}（${ticker}）の詳細を開く` : `Open ${title} (${ticker}) details`} />;
   const eye = star ? <StarButton ticker={ticker} name={title} /> : variant === "gauge" && <Eye hidden={hidden} onToggle={() => setHidden(!hidden)} label={hidden ? (ja ? "数字を表示する" : "Show numbers") : (ja ? "数字を隠す" : "Hide numbers")} />;
   if (hide) return <><section className={`${styles.card} ${styles.hiddenCard}`} aria-label={`${title} ${ticker}`}>{open}
@@ -137,7 +136,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
   </div>;
   const priceText = plain(quote.price);
-  const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{arrow} {quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>
+  const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>
     <span className={`${styles.amount} ${styles[tone]}`}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></>;
   return <><section className={`${styles.card} ${frame}`} aria-label={`${title} ${ticker}`}>{open}{header}
     {variant === "gauge" ? <>

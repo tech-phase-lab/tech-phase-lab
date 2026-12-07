@@ -23,7 +23,7 @@ export default function HomeHero({ lang }: { lang: Language }) {
   const date = useSyncExternalStore(() => () => {}, () => dateLabel(lang), () => "");
   const session = now ? usMarketSession(new Date(now)) : null;
   const labels: Record<MarketSession, [string, string]> = {
-    regular: ["米国市場 取引中", "US MARKET OPEN"], pre: ["米国市場 プレマーケット", "US PRE-MARKET"], post: ["米国市場 時間外取引", "US AFTER-HOURS"],
+    regular: ["米国市場 取引中", "US MARKET OPEN"], pre: ["米国市場 プレマーケット", "US PRE-MARKET"], post: ["米国市場 アフター取引", "US AFTER-HOURS"],
     closed: ["米国市場 閉場中", "US MARKET CLOSED"], holiday: ["米国市場 休場日", "US MARKET HOLIDAY"],
   };
   return <header className={styles.hero}>
