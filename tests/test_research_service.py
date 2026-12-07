@@ -1780,6 +1780,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(summary["updatedBaselineNeverFetched24Hours"], 1)
         self.assertEqual(summary["updatedExtractionPending24Hours"], 0)
 
+    @patch.dict(os.environ, {"RESEARCH_API_TOKEN": "health-test-token"})
     def test_liveness_does_not_wait_for_first_official_source_cycle(self):
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
         server = service.ThreadingHTTPServer(("127.0.0.1", 0), service.Handler)
@@ -1791,11 +1792,12 @@ class ResearchServiceTests(unittest.TestCase):
             with urlopen(f"{base}/livez", timeout=2) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.loads(response.read()), {"ok": True, "status": "alive"})
-            with urlopen(f"{base}/health", timeout=2) as response:
+            auth = {"Authorization": "Bearer health-test-token"}
+            with urlopen(Request(f"{base}/health", headers=auth), timeout=2) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.loads(response.read())["health"]["status"], "starting")
             with self.assertRaises(HTTPError) as starting:
-                urlopen(f"{base}/readyz", timeout=2)
+                urlopen(Request(f"{base}/readyz", headers=auth), timeout=2)
             self.assertEqual(starting.exception.code, 503)
             self.assertEqual(json.loads(starting.exception.read())["health"]["status"], "starting")
         finally:
