@@ -121,11 +121,27 @@ class EndpointTests(unittest.TestCase):
 
 
 class DailyChecksTests(unittest.TestCase):
-    def run_main(self, checks, report):
+    def run_main(self, checks, report, slept=None):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = daily_checks.main(checks, report=report)
+            code = daily_checks.main(checks, report=report, sleep=(slept if slept is not None else []).append)
         return code, [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def test_an_undelivered_report_is_sent_once_more_after_twenty_seconds(self):
+        # Dec 8: on Dec 7 22:34 UTC the production watch's report timed out at 15 s while the monitor's database lock was held.
+        answers, reports, slept = ["failed", "delivered"], [], []
+        code, lines = self.run_main((("production-watch", lambda: ["monitorHealth"]),),
+                                    lambda *a: reports.append(a) or answers.pop(0), slept)
+        self.assertEqual(code, 0)
+        self.assertEqual(slept, [daily_checks.REPORT_RETRY_SECONDS])
+        self.assertEqual(daily_checks.REPORT_RETRY_SECONDS, 20)
+        self.assertEqual(len(reports), 2)
+        self.assertEqual(lines, [{"check": "production-watch", "report": "delivered", "retried": True}])
+
+    def test_not_configured_is_not_retried(self):
+        reports, slept = [], []
+        code, _ = self.run_main((("production-watch", lambda: ["live"]),), lambda *a: reports.append(a) or "not-configured", slept)
+        self.assertEqual((code, len(reports), slept), (1, 1, []))
 
     def test_a_reported_failure_exits_0(self):
         reports = []
