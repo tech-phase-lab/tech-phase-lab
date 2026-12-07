@@ -251,10 +251,10 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const period = c?.period === "year" ? "year" : "month"; // the contract's billing period; the amount above is per period
   // The sign-up card (card / PayPal chooser, gold consent row, 「申し込む」): FREE readers, and on the PRO page also a member whose
   // automatic renewal is stopped (owner, Dec 6: 「PROを続ける」 leads here, never to the old one-button sheet).
-  // Yearly is hidden only when the billing service says this member may not choose it (false; true, null or missing show it).
-  // The owner accounts always see it, in every view.
-  const yearlyEligible = owner || c?.yearlyEligible !== false;
-  const offerCard = <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")} yearlyEligible={yearlyEligible}
+  // Yearly is hidden only when the billing service says this member may not choose it (false; true, null, missing or a failed
+  // read show it). Until the answer is in, it waits unseen in its place (owner, Dec 7: no flash). The owner accounts always see it.
+  const yearly = owner ? "shown" : contract.state === "loading" ? "pending" : c?.yearlyEligible === false ? "hidden" : "shown";
+  const offerCard = <ProOfferCard ja={ja} busy={checkout.busy} disabled={!preview && (!mode || freeUnverified || contract.state === "loading")} yearly={yearly}
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
         // The owner viewing as FREE sees what a FREE member sees, the sheet included when card payment is on (nothing is charged in that view).
         onCardSubscribe={!cardAvailable ? undefined : preview ? () => undefined : (period, consentAt) => void subscribeByCard(period, consentAt)}

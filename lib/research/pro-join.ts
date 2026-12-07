@@ -26,6 +26,13 @@ export function joinYearlyShown(contract: unknown): boolean {
   return !(contract && typeof contract === "object" && (contract as { yearlyEligible?: unknown }).yearlyEligible === false);
 }
 
+/** The yearly line's state in the box: signed-out readers see it at once; a signed-in FREE member waits (unseen, place kept) for
+ * the contract answer (undefined until then; null when it could not be read, which shows it), so it never shows and then goes. */
+export function joinYearlyState(plan: string | null, answer: boolean | null | undefined): "shown" | "pending" | "hidden" {
+  if (plan !== "free") return "shown";
+  return answer === undefined ? "pending" : answer === false ? "hidden" : "shown";
+}
+
 /** Yen unless the reader picked dollars on a PRO card in this tab, or reads in English (the PRO card's own first choice). */
 export function joinCurrency(remembered: JoinCurrency | undefined, ja: boolean): JoinCurrency {
   return remembered ?? (ja ? "JPY" : "USD");

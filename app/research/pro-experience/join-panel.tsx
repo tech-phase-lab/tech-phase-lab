@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { remembered } from "../pro-offer-card";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
-import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText, joinYearlyShown, type JoinCurrency } from "@/lib/research/pro-join";
+import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText, joinYearlyShown, joinYearlyState, type JoinCurrency } from "@/lib/research/pro-join";
 import styles from "./join-panel.module.css";
 
 function useJoin(ja: boolean) {
@@ -11,16 +11,19 @@ function useJoin(ja: boolean) {
   const [picked, setPicked] = useState<JoinCurrency | undefined>(undefined);
   useEffect(() => { const id = setTimeout(() => setPicked(remembered().currency), 0); return () => clearTimeout(id); }, []);
   const mode = joinPanelMode({ settled, plan: plan ?? null, ownerAccount, ownerRole });
-  // Yearly eligibility (owner, Dec 7): asked only for the sign-up; the owner's accounts are "member" here, never asked.
-  const [yearly, setYearly] = useState(true);
+  // Yearly eligibility (owner, Dec 7): asked only for a signed-in FREE member's sign-up; signed-out readers see the line at once,
+  // and the owner's accounts are "member" here, never asked. A failed read shows the line.
+  const signedInFree = mode === "join" && plan === "free";
+  const [answer, setAnswer] = useState<boolean | null | undefined>(undefined);
   useEffect(() => {
-    if (mode !== "join") return;
+    if (!signedInFree) return;
     const controller = new AbortController();
     fetch("/api/research/account/contract", { cache: "no-store", credentials: "same-origin", signal: controller.signal })
-      .then(r => r.ok ? r.json() : null).then(v => { if (!controller.signal.aborted) setYearly(joinYearlyShown(v)); }).catch(() => {});
+      .then(r => r.ok ? r.json() : null).then(v => { if (!controller.signal.aborted) setAnswer(v ? joinYearlyShown(v) : null); })
+      .catch(() => { if (!controller.signal.aborted) setAnswer(null); });
     return () => controller.abort();
-  }, [mode]);
-  return { mode, yearly, text: joinPanelText(joinCurrency(picked, ja), ja) };
+  }, [signedInFree]);
+  return { mode, yearly: joinYearlyState(plan ?? null, answer), text: joinPanelText(joinCurrency(picked, ja), ja) };
 }
 
 const Crown = () => <span className={styles.crown} aria-hidden="true">
@@ -35,8 +38,8 @@ export function JoinPanel({ ja }: { ja: boolean }) {
     <p className={styles.head}><Crown /><span>Tech Phase <b>PRO</b></span></p>
     {mode === "join" && <>
       <p className={styles.price}><strong>{text.price}</strong><span>{text.unit}</span></p>
-      {/* Not eligible for yearly: the line keeps its place, unseen, so nothing below it moves. */}
-      <p className={styles.yearly} style={yearly ? undefined : { visibility: "hidden" }} aria-hidden={yearly ? undefined : true} data-yearly={yearly ? "" : "hidden"}>{text.yearly}</p>
+      {/* Not eligible for yearly, or the answer not in yet: the line keeps its place, unseen, so nothing below it moves. */}
+      <p className={styles.yearly} style={yearly === "shown" ? undefined : { visibility: "hidden" }} aria-hidden={yearly === "shown" ? undefined : true} data-yearly={yearly}>{text.yearly}</p>
       <Link className={styles.button} href={JOIN_HREF} prefetch={false}>{text.start}</Link>
       <p className={styles.cancel}>{text.cancel}</p>
     </>}

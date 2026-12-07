@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText, joinYearlyShown } from "../lib/research/pro-join.ts";
+import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText, joinYearlyShown, joinYearlyState } from "../lib/research/pro-join.ts";
 import { addFavoriteToList, watchlistSlots } from "../lib/research/favorite-lists.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -27,10 +27,16 @@ test("sign-up box (owner, Dec 7): the yearly line is hidden only for yearlyEligi
   for (const v of [{ yearlyEligible: true }, { yearlyEligible: null }, {}, null, undefined, { error: "sign-in" }]) assert.equal(joinYearlyShown(v), true);
   assert.equal(joinYearlyShown({ yearlyEligible: false }), false);
   const panel = read("../app/research/pro-experience/join-panel.tsx");
-  assert.match(panel, /<p className=\{styles\.yearly\} style=\{yearly \? undefined : \{ visibility: "hidden" \}\}/);
+  assert.match(panel, /<p className=\{styles\.yearly\} style=\{yearly === "shown" \? undefined : \{ visibility: "hidden" \}\}/);
+  // Owner, Dec 7 (no flash): signed out → at once; a signed-in FREE member waits, unseen, for the answer; a failed read shows it.
+  assert.equal(joinYearlyState(null, undefined), "shown");
+  assert.equal(joinYearlyState("free", undefined), "pending");
+  assert.equal(joinYearlyState("free", true), "shown");
+  assert.equal(joinYearlyState("free", null), "shown");
+  assert.equal(joinYearlyState("free", false), "hidden");
   assert.match(panel, /fetch\("\/api\/research\/account\/contract"/);
   // The owner's accounts are "member" in this box (they never see the sign-up), so they are never asked.
-  assert.match(panel, /if \(mode !== "join"\) return;/);
+  assert.match(panel, /const signedInFree = mode === "join" && plan === "free";/); assert.match(panel, /if \(!signedInFree\) return;/);
 });
 
 test("sign-up box: PRO members and the owner's accounts see 「PRO会員です」, never the button; nothing flashes before the check", () => {

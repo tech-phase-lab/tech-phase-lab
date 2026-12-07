@@ -90,13 +90,16 @@ test('owner pack yearly-first-1207: 「初回限定!!」 / "First time" only wit
     for (const ja of [true, false]) {
       const out = html(ja, extra);
       assert.doesNotMatch(out, /初回限定|First time|data-first-time/);
-      assert.match(out, /<span class="bubbleStack" aria-hidden="true"><span class="bubble">(17%OFF|17% OFF)<i><\/i><\/span><\/span>/);
+      assert.match(out, /<span class="yearTab" data-yearly="shown"><span class="bubbleStack" aria-hidden="true"><span class="bubble">(17%OFF|17% OFF)<i><\/i><\/span><\/span>/);
     }
-  // Not eligible for yearly: no 年額 tab, no bubble, no tag; the price stays monthly.
-  for (const ja of [true, false]) {
-    const out = html(ja, { href: undefined, onSubscribe: () => {}, yearlyEligible: false });
-    assert.doesNotMatch(out, /年額|Yearly|17%OFF|17% OFF|初回限定|First time|bubble/);
+  // Not eligible for yearly, or (owner, Dec 7) a signed-in member whose answer is not in yet: the 年額 tab, bubble and tag are
+  // unseen and cannot be reached, but keep their place, so nothing shows and then disappears and nothing moves. Monthly price.
+  for (const yearly of ['hidden', 'pending']) for (const ja of [true, false]) {
+    const out = html(ja, { href: undefined, onSubscribe: () => {}, yearly });
+    assert.match(out, new RegExp(`<span class="yearTab" style="visibility:hidden" aria-hidden="true" inert="" data-yearly="${yearly}">`));
+    assert.doesNotMatch(out, /初回限定|First time/);
     assert.match(out, ja ? /2,980円/ : /\$20</);
+    assert.doesNotMatch(out, /class="priceRow"[^>]*visibility/); // monthly: the price is shown
   }
   // The tag: the bubble's shape and type, red and white, 3px above it, no tail, never a capsule; the stack sits where the bubble was.
   const css = readFileSync(new URL('../app/research/plan-cards.module.css', import.meta.url), 'utf8');
@@ -113,5 +116,5 @@ test('owner pack yearly-first-1207: 「初回限定!!」 / "First time" only wit
   assert.equal(data.readContract(base).yearlyEligible, null); // missing: not known, shown
   assert.equal(data.readContract({ ...base, yearlyEligible: true }).yearlyEligible, true);
   assert.equal(data.readContract({ ...base, yearlyEligible: false }).yearlyEligible, false);
-  assert.match(readFileSync(new URL('../app/research/account/account-view.tsx', import.meta.url), 'utf8'), /const yearlyEligible = owner \|\| c\?\.yearlyEligible !== false;/);
+  assert.match(readFileSync(new URL('../app/research/account/account-view.tsx', import.meta.url), 'utf8'), /const yearly = owner \? "shown" : contract\.state === "loading" \? "pending" : c\?\.yearlyEligible === false \? "hidden" : "shown";/);
 });
