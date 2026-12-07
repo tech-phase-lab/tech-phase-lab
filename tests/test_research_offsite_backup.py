@@ -201,6 +201,24 @@ class RunTests(unittest.TestCase):
         self.assertEqual(store.requests, [])
         self.assertEqual(list((self.root / offsite_backup.STAGING_DIR).iterdir()), [])
 
+    def test_small_temp_disk_falls_back_to_a_private_folder_on_the_volume(self):
+        tmp = self.root / 'container-tmp'
+        tmp.mkdir()
+        leftover = self.root / offsite_backup.VOLUME_WORKDIR / 'research-external-interrupted'
+        leftover.mkdir(parents=True)
+        (leftover / 'snapshot.sqlite').write_bytes(b'old')
+        real = offsite_backup.shutil.disk_usage
+        usage = lambda path: type('Usage', (), {'free': 1})() if str(path) == str(tmp) else real(path)
+        store = FakeR2()
+        with patch.object(offsite_backup.tempfile, 'gettempdir', return_value=str(tmp)), \
+             patch.object(offsite_backup.shutil, 'disk_usage', side_effect=usage):
+            report = offsite_backup.run_once(self.db, self.backups, threading.Lock(), env=ENV, urlopen=store)
+        self.assertTrue(report['restore_verified'])
+        volume = self.root / offsite_backup.VOLUME_WORKDIR
+        self.assertEqual(volume.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(list(volume.iterdir()), [])          # the interrupted run's copy and this run's copies are gone
+        self.assertEqual(list(tmp.iterdir()), [])
+
     def test_ping_accepts_only_a_healthchecks_url(self):
         store = FakeR2()
         url = 'https://hc-ping.com/12345678-1234-1234-1234-123456789abc'

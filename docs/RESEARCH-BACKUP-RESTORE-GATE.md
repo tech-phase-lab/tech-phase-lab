@@ -82,8 +82,9 @@ Railway管理への再接続・鍵再入力は試さず、朝ジョブも変更�
   lastBytes, restoreVerified, status, overdue)。26時間成功がなければ `offsite-backup-overdue`。
   バケット名・endpoint・オブジェクト名・鍵は出さない。
 - 一時領域: 写し・暗号文・取得した暗号文・隔離復元が同時にあるため、スナップショットの約4.2倍が必要
-  (現在 約360MB → 約1.5GB)。既定はコンテナの一時領域。足りなければ `capacity` で止まるので、
-  `RESEARCH_OFFSITE_BACKUP_WORKDIR` で別の場所(例: volume を広げたうえで `/data/offsite-work`)を指定する。
+  (現在 約360MB → 約1.5GB)。既定はコンテナの一時領域で、足りなければ volume 上の非公開フォルダー
+  `RESEARCH_DATA_DIR/offsite-work`(中断した回の残りは次の回の前に消す)を使う。どちらも足りなければ
+  `capacity` で止まる。`RESEARCH_OFFSITE_BACKUP_WORKDIR` を設定するとその場所だけを使う。
 - 上限: 元DB 1GiB、SQLite のコピーは120秒(現状の約360MBで約40秒)。
 - `Dockerfile.research-monitor` に `scripts/tech-phase/external_research_backup.py` の COPY を追加。
   Railway の watch パターンは `scripts/research/**` のため、このファイルだけの変更では再ビルドされない。
@@ -103,7 +104,8 @@ Railway管理への再接続・鍵再入力は試さず、朝ジョブも変更�
 | `RESEARCH_OFFSITE_BACKUP_PING_URL`(任意・新規) | Healthchecks の新しいチェック(日次、猶予3時間) |
 | `RESEARCH_OFFSITE_BACKUP_HOUR_UTC` / `RESEARCH_OFFSITE_BACKUP_WORKDIR`(任意・新規) | 実行時刻 / 一時領域 |
 
-R2 側: `tech-phase/research/v1/dumps/` にライフサイクル(例: 35日で削除)を設定する。1日約360MBなので、
-35日で約12GB。設定後の最初の起動で1回実行され、`TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_OK`
+R2 側: `tech-phase/research/v1/dumps/` にライフサイクル(例: 90日で削除)を設定する。1日約360MBなので、
+90日で約32GB(R2 Standard で月0.5ドル未満)。Railway の volume バックアップはこのワークスペースのプランでは
+使えないため、これが研究DBの唯一の外部コピーになる。設定後の最初の起動で1回実行され、`TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_OK`
 (`restore_verified: true`)と /health の `offsiteBackup.status: ok` を確認する。本番データの隔離復元
 (取り出したファイルからの手元復元)は別作業。

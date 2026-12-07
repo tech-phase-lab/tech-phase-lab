@@ -198,6 +198,35 @@ def latest_snapshot(backup_dir, now=None):
     return None, None
 
 
+VOLUME_WORKDIR = "offsite-work"
+
+
+def needed_bytes(snapshot_bytes):
+    # The snapshot copy, the ciphertext, the downloaded ciphertext and the isolated restore exist at the same time.
+    return snapshot_bytes * 4.2 + 64 * 1024 * 1024
+
+
+def choose_workdir(db_path, snapshot_bytes, explicit=None):
+    """Where the temporary copies go. A configured folder is used as is. Otherwise the container's temp disk, and when that is too
+    small, a private folder on the volume (cleared of an interrupted run's leftovers first). Neither fits: ValueError (stage capacity)."""
+    need = needed_bytes(snapshot_bytes)
+    if explicit:
+        if shutil.disk_usage(explicit).free < need:
+            raise ValueError("not enough temporary space")
+        return str(explicit)
+    if shutil.disk_usage(tempfile.gettempdir()).free >= need:
+        return tempfile.gettempdir()
+    volume = Path(db_path).parent / VOLUME_WORKDIR
+    volume.mkdir(mode=0o700, exist_ok=True)
+    volume.chmod(0o700)
+    for leftover in volume.iterdir():
+        if leftover.name.startswith("research-external-") and leftover.is_dir() and not leftover.is_symlink():
+            shutil.rmtree(leftover)
+    if shutil.disk_usage(volume).free < need:
+        raise ValueError("not enough temporary space")
+    return str(volume)
+
+
 def run_once(db_path, backup_dir, lock, env=None, urlopen=urllib.request.urlopen, workdir=None, now=None):
     """One off-site copy. Returns external.backup's report; raises external.BackupStageError(stage) on failure."""
     env = os.environ if env is None else env
@@ -207,6 +236,7 @@ def run_once(db_path, backup_dir, lock, env=None, urlopen=urllib.request.urlopen
     staging = db_path.parent / STAGING_DIR
     with external.stage("snapshot"):
         staging.mkdir(mode=0o700, exist_ok=True)
+        staging.chmod(0o700)
         for leftover in staging.iterdir():       # a run that died mid-way
             leftover.unlink()
         with lock:                               # create_backup prunes under the same lock
@@ -216,11 +246,8 @@ def run_once(db_path, backup_dir, lock, env=None, urlopen=urllib.request.urlopen
             linked = staging / snapshot.name
             os.link(snapshot, linked)
     try:
-        workdir = workdir or env.get("RESEARCH_OFFSITE_BACKUP_WORKDIR") or tempfile.gettempdir()
         with external.stage("capacity"):
-            # The snapshot copy, the ciphertext, the downloaded ciphertext and the isolated restore exist at the same time.
-            if shutil.disk_usage(workdir).free < manifest["bytes"] * 4.2 + 64 * 1024 * 1024:
-                raise ValueError("not enough temporary space")
+            workdir = choose_workdir(db_path, manifest["bytes"], workdir or env.get("RESEARCH_OFFSITE_BACKUP_WORKDIR"))
         with external.stage("client"):
             client = R2Client(values, urlopen=urlopen)
         return external.backup(linked, client, values["BUCKET"], key, workdir=workdir)
