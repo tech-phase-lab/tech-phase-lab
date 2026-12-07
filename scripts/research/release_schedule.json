@@ -807,6 +807,14 @@
       "titleJa": "米国PPI（生産者物価指数）"
     },
     {
+      "id": "gev-q4-2026-webcast",
+      "kind": "earnings",
+      "ticker": "GEV",
+      "phase": "call",
+      "at": "2027-01-27T12:30:00.000Z",
+      "titleJa": "GE Vernova 決算説明会（2026年Q4）"
+    },
+    {
       "id": "pce-2026-12",
       "kind": "economic",
       "indicator": "pce",

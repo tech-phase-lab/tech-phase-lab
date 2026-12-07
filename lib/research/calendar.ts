@@ -25,7 +25,7 @@ export type DateOnlyCalendarEvent = {
   note?: Copy;
 };
 
-export const calendarReviewedOn = "2026-10-31";
+export const calendarReviewedOn = "2026-12-07";
 const blsUrl = "https://www.bls.gov/schedule/2026/";
 const monthsEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // BLS's 2027 schedule (bls.gov/schedule/2027/home.htm, read 2026-11-28) for the releases from January 2027.
@@ -47,7 +47,7 @@ const blsReleases = [
   ["jobs", "2026-12-04T08:30:00-05:00"],
   ["cpi", "2026-12-10T08:30:00-05:00"],
   ["ppi", "2026-12-15T08:30:00-05:00"],
-  // BLS 2027 schedule (blsUrl2027), checked 2026-11-28
+  // BLS 2027 schedule (blsUrl2027), checked 2026-11-28; January 8, 13 and 14 read again 2026-12-07 (bls.gov/schedule/2027/01_sched.htm)
   ["jobs", "2027-01-08T08:30:00-05:00"],
   ["cpi", "2027-01-13T08:30:00-05:00"],
   ["ppi", "2027-01-14T08:30:00-05:00"],
@@ -419,6 +419,13 @@ export const calendarEvents: CalendarEvent[] = [
     sourceUrl: "https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/default.aspx",
     note: { ja: "説明会の開始予定です。決算資料の公開時刻を示すものではありません。", en: "Scheduled call start, not the publication time of the earnings release." },
   },
+  // Weekly review 2026-12-07: GE Vernova's own investor events page lists the Q4 2026 webcast (the release time is not stated there).
+  {
+    id: "gev-q4-2026-webcast", ticker: "GEV", kind: "earnings" as const, title: { ja: "GE Vernova 決算説明会（2026年Q4）", en: "GE Vernova Q4 2026 earnings webcast" },
+    startsAt: "2027-01-27T07:30:00-05:00", sourceTimezone: "America/New_York", sourceName: "GE Vernova IR",
+    sourceUrl: "https://www.gevernova.com/investors/events/4th-quarter-2026-earnings-webcast",
+    note: { ja: "ウェブキャストの開始予定です。決算資料の公開時刻を示すものではありません。", en: "Scheduled webcast start, not the publication time of the earnings release." },
+  },
   {
     id: "fomc-2026-10-28", kind: "economic" as const, title: { ja: "FOMC 声明発表（会合最終日）", en: "FOMC statement (final day of meeting)" },
     startsAt: "2026-10-28T14:00:00-04:00", sourceTimezone: "America/New_York", sourceName: "Federal Reserve",
@@ -476,7 +483,7 @@ export const dateOnlyEvents: DateOnlyCalendarEvent[] = [
     note: { ja: "連邦議会（下院の全議席と上院の一部）などの選挙日です。投票の締め切りと開票の時刻は州ごとに異なるため、日付のみ掲載しています。結果は日本時間の翌日以降に出そろいます。", en: "Election day for Congress (all House seats and part of the Senate) and other offices. Poll-closing and counting times differ by state, so only the date is shown." },
   },
   // Final days from the Fed's calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm, last updated Nov 18, read 2026-11-28):
-  // December 8-9, 2026, then January 26-27 and March 16-17, 2027 (2027 has seven meetings; read again 2026-12-02).
+  // December 8-9, 2026, then January 26-27 and March 16-17, 2027 (2027 has seven meetings; read again 2026-12-02 and 2026-12-07).
   // These dates must match fomcMeetings in scripts/research/indicator_sources.json, which the statement reader follows.
   ...["2026-12-09", "2027-01-27", "2027-03-17"].map((date): DateOnlyCalendarEvent => ({
     id: `fomc-${date}`, kind: "economic", date, sourceTimezone: "America/New_York",
