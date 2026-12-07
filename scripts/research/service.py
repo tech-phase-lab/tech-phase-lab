@@ -28,6 +28,7 @@ import brief_generator
 import incident_delivery
 import cron_report
 import persistence
+import offsite_backup
 import signals
 import price_target_reconciliation
 import price_target_reader
@@ -854,6 +855,8 @@ class AutomaticMonitor:
                 "lastSuccessAt": None, "healthy": None, "backupCount": 0,
                 "lastError": None,
             },
+            # Dec 7: the daily encrypted off-site copy (offsite_backup.py). Off unless TECH_PHASE_EXTERNAL_BACKUP_ENABLED=true.
+            "offsiteBackup": offsite_backup.public_state(offsite_backup.load_state(self.db_path.parent)),
             "incidentWatch": {
                 "enabled": True, "intervalSeconds": self.incident_check_seconds,
                 "lastCheckAt": None, "healthy": None, "lastError": None, "failingSince": None,
@@ -913,6 +916,7 @@ class AutomaticMonitor:
         self.thread = self.supervisor.thread("research-monitor", self.run_supervised)
         self.generation_thread = self.supervisor.thread("brief-generator", self.run_generation)
         self.backup_thread = self.supervisor.thread("database-backup", self.run_backup)
+        self.offsite_backup_thread = self.supervisor.thread("offsite-backup", self.run_offsite_backup)
         self.release_watch_thread = self.supervisor.thread("release-watch", self.run_release_watch)
         self.incident_thread = self.supervisor.thread("incident-watch", self.run_incident_watch)
         self.notification_thread = self.supervisor.thread("incident-delivery", self.run_notification_delivery)
@@ -1811,6 +1815,7 @@ class AutomaticMonitor:
         self.thread.start()
         self.generation_thread.start()
         self.backup_thread.start()
+        self.offsite_backup_thread.start()
         self.release_watch_thread.start()
         self.incident_thread.start()
         self.notification_thread.start()
@@ -1862,6 +1867,7 @@ class AutomaticMonitor:
         self.thread.join(timeout=15)
         self.generation_thread.join(timeout=45)
         self.backup_thread.join(timeout=15)
+        self.offsite_backup_thread.join(timeout=15)
         self.release_watch_thread.join(timeout=15)
         self.incident_thread.join(timeout=15)
         self.notification_thread.join(timeout=15)
@@ -2486,6 +2492,19 @@ class AutomaticMonitor:
             issues.append("backup-failed")
         elif backup["status"] == "overdue":
             issues.append("backup-overdue")
+        offsite = state.get("offsiteBackup")
+        if offsite and offsite.get("enabled"):
+            offsite_age = timestamp_age_seconds(offsite.get("lastSuccessAt"))
+            offsite["lastSuccessAgeSeconds"] = offsite_age
+            offsite["overdueAfterSeconds"] = offsite_backup.OVERDUE_SECONDS
+            reference = offsite_age if offsite_age is not None else timestamp_age_seconds(state["startedAt"])
+            offsite["overdue"] = reference is None or reference > offsite_backup.OVERDUE_SECONDS
+            offsite["status"] = ("failed" if offsite.get("healthy") is False else "overdue" if offsite["overdue"]
+                                 else "ok" if offsite.get("healthy") is True else "waiting")
+            if offsite["status"] in ("failed", "overdue"):
+                issues.append("offsite-backup-" + offsite["status"])
+        elif offsite is not None:
+            offsite["status"] = "disabled"
         watch = state["incidentWatch"]
         if watch["healthy"] is False:
             failing_for = timestamp_age_seconds(watch.get("failingSince"))
@@ -2592,6 +2611,11 @@ class AutomaticMonitor:
                 )
             else:
                 monitor.resolve_operational_incident(db, "backup:database")
+            offsite_issue = next((issue for issue in issues if issue.startswith("offsite-backup-")), None)
+            if offsite_issue:
+                monitor.record_operational_incident(db, "backup:offsite", "backup", "offsite", "critical", offsite_issue)
+            else:
+                monitor.resolve_operational_incident(db, "backup:offsite")
             if "incident-watch-failed" in issues:
                 monitor.record_operational_incident(
                     db, "monitor:incident-watch", "monitor", "incident-watch",
@@ -3844,6 +3868,60 @@ class AutomaticMonitor:
                 self.backup_initial_complete.set()
             self.enforce_data_retention()
             self.stop_event.wait(self.backup_interval)
+
+    def run_offsite_backup(self):
+        """Dec 7: once a day (RESEARCH_OFFSITE_BACKUP_HOUR_UTC, default 07 UTC), an encrypted copy of the newest hourly snapshot to
+        R2, read back and restored in isolation before it counts (offsite_backup.py). A failed day is retried every three hours."""
+        if not offsite_backup.enabled():
+            return
+        self.backup_initial_complete.wait(600)   # the first hourly snapshot (or a recent one found at start) comes first
+        while not self.stop_event.is_set():
+            with self.state_lock:
+                saved = dict(self.state["offsiteBackup"])
+            wait = offsite_backup.seconds_until_due(datetime.now(timezone.utc), saved, offsite_backup.hour_utc())
+            if wait > 0:
+                if self.stop_event.wait(min(wait, 3600)):
+                    return
+                continue
+            self.perform_offsite_backup()
+
+    def perform_offsite_backup(self, urlopen=None):
+        attempted_at = utc_now()
+        url = os.environ.get("RESEARCH_OFFSITE_BACKUP_PING_URL", "")
+        kwargs = {} if urlopen is None else {"urlopen": urlopen}
+        started = offsite_backup.ping(url, "start", **kwargs)
+        try:
+            report = offsite_backup.run_once(self.db_path, self.backup_dir, self.db_lock, **kwargs)
+            update = {"lastAttemptAt": attempted_at, "lastSuccessAt": utc_now(), "lastError": None, "lastHttpStatus": None,
+                      "lastBytes": report["bytes"], "restoreVerified": report["restore_verified"] is True}
+            event = {"event": "TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_OK", "bytes": report["bytes"], "sha256": report["sha256"],
+                     "restore_verified": report["restore_verified"], "promotion": False}
+            ok = True
+        except Exception as exc:
+            stage, status = offsite_backup.failure(exc)
+            update = {"lastAttemptAt": attempted_at, "lastError": stage, "lastHttpStatus": status}
+            event = {"event": "TECH_PHASE_RESEARCH_EXTERNAL_BACKUP_FAILED", "stage": stage, "http_status": status}
+            ok = False
+        finished = offsite_backup.ping(url, "success" if ok else "fail", **kwargs)
+        print(json.dumps({**event, "monitor_start": started, "monitor_finish": finished}), flush=True)
+        with self.state_lock:
+            current = self.state["offsiteBackup"]
+            current.update(update)
+            current["healthy"] = ok
+            saved = dict(current)
+        try:
+            offsite_backup.save_state(self.db_path.parent, saved)
+        except OSError as exc:
+            print(json.dumps({"event": "offsite-backup-state-not-saved", "error": type(exc).__name__}), flush=True)
+        try:
+            with self.db_lock, monitor.connect(self.db_path) as db:
+                if ok:
+                    monitor.resolve_operational_incident(db, "backup:offsite")
+                else:
+                    monitor.record_operational_incident(db, "backup:offsite", "backup", "offsite", "critical", "offsite-backup-failed")
+        except Exception as exc:
+            print(json.dumps({"event": "offsite-backup-incident-not-recorded", "error": type(exc).__name__}), flush=True)
+        return ok
 
     def enforce_data_retention(self):
         """Nov 20 (owner-approved): purge expired member data after each backup. Off unless RESEARCH_RETENTION_PURGE_ENABLED=true."""

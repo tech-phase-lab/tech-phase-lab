@@ -66,3 +66,10 @@ test("the owner's line names the automatic retry and the texts that failed the c
   assert.match(page, /english\.state === "checks"\) return `英語版: \$\{english\.kept\.length\}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。/);
   assert.doesNotMatch(page, /同じ日本語では自動でやり直しません/);
 });
+
+test("the English comparison labels (Forecast, Previous) get a column wide enough that the bar does not run over them (display audit, Dec 7)", () => {
+  const view = read("app/research/weekly/issues.tsx"), css = read("app/research/weekly/issues.module.css");
+  assert.match(view, /\$\{ja \? "" : styles\.cmpEn\}/);
+  assert.match(css, /\.cmpRow\.cmpEn\{grid-template-columns:64px minmax\(0,1fr\) auto\}/);
+  assert.match(css, /\.cmpRow\{display:grid;grid-template-columns:40px /, "the Japanese column is unchanged");
+});
