@@ -26,7 +26,13 @@ export function liveHandler({env,identity,services}){
    if(action==='webhook'){
     if(!notifications)return response({error:'billing-disabled'},503);
     if(request.method!=='POST')return response({error:'method'},405);
-    return response(await(await services()).webhook(request.headers,await readBody(request,131072)));
+    const event=await readBody(request,131072);
+    // One line per PayPal notification (Dec 8 launch audit: a 200 alone could not say which event came or what it did). The event
+    // type and our outcome only: never ids, the member, amounts or PayPal's body.
+    const type=typeof event.event_type==='string'&&/^[A-Z][A-Z0-9_.]{2,80}$/.test(event.event_type)?event.event_type:'OTHER';
+    try{const result=await(await services()).webhook(request.headers,event);
+     console.log(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,outcome:outcomeOf(result),...planOf(result)}));return response(result);}
+    catch(error){console.error(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,...failureOf(error)}));throw error;}
    }
    if(!['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile','card-create','card-status'].includes(action))return response({error:'not-found'},404);
    if(request.method!==(['readiness','account','deletion-check','status','entitlement'].includes(action)?'GET':'POST'))return response({error:'method'},405);
@@ -49,8 +55,8 @@ export function liveHandler({env,identity,services}){
    if(action==='create'){await svc.card?.releaseUnpaid(userId);return response(await svc.checkout.start(userId,body.currency,body.acceptedTerms,body.period??'month',body.consentAt));}
    // A card (ROBOT PAYMENT) contract has no PayPal id: its cancel stops automatic billing there; paid access stays.
    if(action==='cancel'&&svc.card&&await svc.card.owns(userId,body.id))return response(await svc.card.service.cancel(userId,body.id));
-   if(action==='cancel')return response(await svc.checkout.cancel(userId,body.id));
-   return response(await svc.reconciliation.reconcile(userId,body.id));
+   if(action==='cancel')return response(logged(action,await svc.checkout.cancel(userId,body.id)));
+   return response(logged(action,await svc.reconciliation.reconcile(userId,body.id)));
   }catch(error){
    const code=error?.message;
    // Checkout failures had left no trace (owner, Dec 6). The code only: never the member, the body or a provider response.
@@ -64,6 +70,8 @@ export function liveHandler({env,identity,services}){
     ...(code==='PLAN_MISMATCH'&&typeof d?.mismatch==='string'&&/^[a-z_,]{1,300}$/.test(d.mismatch)?{mismatch:d.mismatch}:{}),
     ...(code==='PLAN_MISMATCH'?Object.fromEntries(PLAN_FACTS.filter(k=>typeof d?.[k]==='boolean'||(typeof d?.[k]==='number'&&Number.isFinite(d[k]))||
      (typeof d?.[k]==='string'&&/^[A-Za-z0-9_.:-]{1,80}$/.test(d[k]))).map(k=>[k,d[k]])):{})}));}
+   // A failed reconcile (the thanks page, after PayPal) or cancel says why, the same allowlisted fields as the webhook line.
+   if(['reconcile','cancel'].includes(action))console.error(JSON.stringify({event:'TECH_PHASE_BILLING_ACTION',action,...failureOf(error)}));
    if(code==='RATE_LIMITED')return new Response(JSON.stringify({error:'rate-limited'}),{status:429,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':String(Math.min(600,Math.max(1,error.retryAfter||600)))}});
    if(checkoutUser && checkoutServices?.abuse)try{await checkoutServices.abuse.failure(checkoutUser);}catch{ /* No raw exception, credentials or request body in logs. */ }
 
@@ -77,6 +85,18 @@ export function liveHandler({env,identity,services}){
   }
  };
 }
+// Allowlisted log fields for the webhook / reconcile / cancel lines (Dec 8 launch audit). Fixed outcome words, the resulting plan
+// ('pro' | 'free'), our own error code and PayPal's stage / HTTP status. Never ids, members, amounts, bodies or credentials.
+const OUTCOMES=new Set(['ignored','review-required','verified','payment-pending','cancelled']);
+const outcomeOf=result=>OUTCOMES.has(result?.status)?result.status:'other';
+const planOf=result=>['pro','free'].includes(result?.plan)?{plan:result.plan}:{};
+function failureOf(error){
+ const code=error?.message,d=error?.detail;
+ return {code:typeof code==='string'&&/^[A-Z0-9_]{2,60}$/.test(code)?code:'UNKNOWN',
+  ...(d&&['auth','request','timeout','network','response'].includes(d.stage)?{stage:d.stage}:{}),...(Number.isInteger(d?.status)?{status:d.status}:{}),
+  ...(typeof d?.op==='string'&&/^[a-z-]{1,40}$/.test(d.op)?{op:d.op}:{})};
+}
+function logged(action,result){console.log(JSON.stringify({event:'TECH_PHASE_BILLING_ACTION',action,outcome:outcomeOf(result),...planOf(result)}));return result;}
 /** Card checkout (ROBOT PAYMENT). Who may see it is decided by the web layer (testers / everyone / owner accounts);
  * the service only requires the flag and the same sales switch as PayPal. Amounts come from the server, never the body. */
 async function cardAction(action,userId,body,svc,env){
