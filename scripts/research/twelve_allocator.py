@@ -37,6 +37,8 @@ YIELDING_TIERS = ('warm', 'background')
 MEMBER_RESERVE_MIN = 60               # warm 420 + 60 = members' 480: members always have at least this much above the jobs
 MEMBER_RESERVE_FACTOR = 2             # room for twice the busiest recent minute of members' asks
 MEMBER_WINDOW = 5                     # minutes of members' asks remembered
+PRESSURE_FRACTION = 0.8   # launch audit (Dec 7): a minute whose provider meter reached 80% of the plan is a pressure minute
+PRESSURE_WINDOW = 60      # minutes of pressure history kept for /health
 CALLER = re.compile(r'[a-z][a-z0-9_-]{0,31}')  # a caller's label in the summary (the provider path); anything else counts under its tier
 
 RESOLUTE_TIERS = ('critical', 'warm', 'background')  # RESOLUTE's jobs (lib/resolute/twelve-lease.ts); never a member page's tiers
@@ -93,11 +95,12 @@ class Allocator:
         self.fast_granted = {}  # minute -> credits granted to it
         self.minute = None
         self.summary = self._empty_summary()
+        self.history = []  # (minute, meter peak or None, member credits refused, meter unknown asks): the last PRESSURE_WINDOW minutes
         self.log = print
 
     @staticmethod
     def _empty_summary():
-        return {'granted': {}, 'refused': {}, 'monitor': 0, 'meter': None}
+        return {'granted': {}, 'refused': {}, 'monitor': 0, 'meter': None, 'peak': None, 'unknown': 0}
 
     def _roll(self, now):
         """At a new minute: print the last minute's summary (aggregate counters only) and forget member asks older than the window."""
@@ -106,9 +109,20 @@ class Allocator:
             return
         previous, summary = self.minute, self.summary
         self.minute, self.summary = minute, self._empty_summary()
+        member_refused = self.member_refused.get(previous, 0)  # read before the books forget minutes older than the window
         for book in (self.member_asks, self.member_refused, self.fast_asks, self.fast_granted):
             for m in [m for m in book if m < minute - MEMBER_WINDOW]:
                 del book[m]
+        if previous is not None:
+            self.history = [h for h in self.history if h[0] > minute - PRESSURE_WINDOW] + [(previous, summary['peak'], member_refused, summary['unknown'])]
+            if member_refused or (summary['peak'] or 0) >= PRESSURE_FRACTION * PLAN_CREDITS_PER_MINUTE:
+                # One line a minute, only in a minute members were refused or the meter reached 80% of the plan (aggregate counts only).
+                try:
+                    self.log(json.dumps({'event': 'twelve-pressure', 'level': 'warning', 'minute': time.strftime('%Y-%m-%dT%H:%M', time.gmtime(previous * 60)),
+                                         'meterPeak': summary['peak'], 'plan': PLAN_CREDITS_PER_MINUTE, 'memberRefused': member_refused,
+                                         'refused': summary['refused']}, sort_keys=True), flush=True)
+                except Exception:
+                    pass
         if previous is not None and (summary['granted'] or summary['refused'] or summary['monitor']):
             try:
                 line = {'event': 'twelve-minute', 'minute': time.strftime('%Y-%m-%dT%H:%M', time.gmtime(previous * 60)),
@@ -149,6 +163,7 @@ class Allocator:
             if used is not None:
                 self.events.append((self.meter[1], 1))  # the reading itself
                 self.summary['meter'] = used
+                self.summary['peak'] = max(used, self.summary['peak'] or 0)
         used, at = self.meter
         if used is None:
             return None
@@ -184,6 +199,7 @@ class Allocator:
             unknown = used is None
             if unknown:
                 self.stats['unknownMeter'] += 1
+                self.summary['unknown'] += 1
                 ok = False
             else:
                 ok = used + cost <= self.ceiling(tier)
@@ -202,6 +218,20 @@ class Allocator:
                 if tier in MEMBER_TIERS:
                     self.member_refused[minute] = self.member_refused.get(minute, 0) + cost
             return 'granted' if ok else 'meter-unknown' if unknown else 'refused'
+
+    def public_status(self):
+        """For /health (aggregate counts only, never a key or a caller's data): the last PRESSURE_WINDOW finished minutes."""
+        with self.lock:
+            self._roll(self.clock())
+            history = list(self.history)
+            peaks = [h[1] for h in history if h[1] is not None]
+            return {'plan': PLAN_CREDITS_PER_MINUTE, 'windowMinutes': PRESSURE_WINDOW, 'minutes': len(history),
+                    'meterPeak': max(peaks, default=None),
+                    'pressureMinutes': sum(1 for p in peaks if p >= PRESSURE_FRACTION * PLAN_CREDITS_PER_MINUTE),
+                    'memberRefusedMinutes': sum(1 for h in history if h[2] > 0),
+                    'memberRefusedCredits': sum(h[2] for h in history),
+                    'meterUnknownMinutes': sum(1 for h in history if h[3] > 0),
+                    'memberReserve': self._member_reserve(self._minute(self.clock())), **self.stats}
 
     def record(self, cost):
         """Credits this monitor's own jobs sent (they decide with usage() first)."""

@@ -197,6 +197,34 @@ class MembersFirst(unittest.TestCase):
         self.assertNotIn('secret', json.dumps(line))
 
 
+    def test_a_pressure_line_and_health_counts_when_members_are_refused_or_the_meter_reaches_80_percent(self):
+        """Launch audit, Dec 7: nothing said when the plan's minute ran short. A minute whose meter reached 80% of the plan, or in which
+        members were refused, prints one twelve-pressure line; /health counts such minutes over the last hour (aggregate counts only)."""
+        clock, used, lines = Clock(), {'n': 100}, []
+        a = ta.Allocator(read_meter=lambda: used['n'], clock=clock)
+        a.log = lambda text, flush=False: lines.append(json.loads(text))
+        a.grant(10, 'user', 'quote')
+        clock.t += 60
+        a.grant(10, 'user', 'quote')                      # a quiet minute: no pressure line
+        self.assertEqual([l['event'] for l in lines], ['twelve-minute'])
+        used['n'] = 500                                     # 82% of 610
+        clock.t += 60
+        a.grant(10, 'warm', 'compare-statistics')
+        self.assertFalse(a.grant(30, 'user', 'quote'))      # 500 + 1 + 30 > 480: a member refused
+        used['n'] = 100
+        clock.t += 60
+        a.grant(1, 'user', 'quote')
+        pressure = [l for l in lines if l['event'] == 'twelve-pressure']
+        self.assertEqual(len(pressure), 1)
+        self.assertEqual((pressure[0]['meterPeak'], pressure[0]['memberRefused'], pressure[0]['plan']), (500, 30, 610))
+        status = a.public_status()
+        self.assertEqual((status['pressureMinutes'], status['memberRefusedMinutes'], status['memberRefusedCredits'], status['meterPeak']), (1, 1, 30, 500))
+        self.assertEqual(status['memberReserve'], ta.CEILING['user'])
+        clock.t += 60 * (ta.PRESSURE_WINDOW + 1)
+        a.grant(1, 'user', 'quote')
+        self.assertEqual(a.public_status()['pressureMinutes'], 0, 'an hour later the minute has left the window')
+        self.assertNotIn('apikey', json.dumps(lines))
+
 class Endpoint(unittest.TestCase):
     def test_only_the_sites_server_token_and_a_valid_request_get_an_answer(self):
         server = service.ThreadingHTTPServer(('127.0.0.1', 0), service.Handler)
