@@ -1,9 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import styles from "./plan-cards.module.css";
 import { priceFont } from "./price-font";
-import AgreeButton from "../legal/agree-button";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
 import PaySheet, { type PayMethod } from "./pay-sheet";
@@ -38,25 +36,26 @@ function remember(value: { currency: OfferCurrency | null; period: OfferPeriod |
 export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => remember({ currency, period });
 
 /**
- * The PRO introduction card (docs/design/pro-card-pack): JPY/USD and monthly/yearly switch on the card, price, a PayPal button
- * that goes straight to PayPal (no confirmation sheet), then the feature list (children). Gold is used on this card only.
+ * The PRO introduction card (docs/design/pro-card-pack): JPY/USD and monthly/yearly switch on the card, price, the gold consent
+ * row and one 「申し込む」 that opens お支払い方法 (カード / PayPal, owner pack checkout-1203), then the feature list (children).
+ * Gold is used on this card only. Every caller gets the same button and consent row (owner, Dec 7: the old lawyer-wording button
+ * was still shown where card payment was not offered, e.g. the owner viewing as FREE).
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
 export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
-  /** Card payment (ROBOT PAYMENT, yen only). When given, the button reads 「申し込む」 and opens お支払い方法 (owner pack checkout-1203). */
+  /** Card payment (ROBOT PAYMENT, yen only). When given, 「申し込む」 opens お支払い方法; without it, 「申し込む」 goes straight to PayPal. */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
-  /** The linking card (PRO page): ask the server whether this reader may pay by card; if so, the same 「申し込む」 and sheet. */
+  /** The linking card (PRO introduction): ask the server whether this reader may pay by card; if so, 「申し込む」 opens the sheet. */
   cardCheck?: boolean;
-  /** Card payment decided on the server before the page is sent (owner pack pro-page-flash-1204), so the first paint already has the right button. */
+  /** Card payment decided on the server before the page is sent (owner pack pro-page-flash-1204). */
   cardAvailable?: boolean;
   /** Signed-out readers on the PRO page (owner pack pro-page-flash-1204): the same 「申し込む」 and gold row; pressing it (ticked) signs in
    * first, then comes back to this page, where the ticked consent and the chosen month/year and currency are kept. */
   signInHref?: string;
 }) {
-  // Card not available (everyone but testers and the owner until launch, and signed-out readers): the card is exactly as before.
-  // null: not known yet (only a linking card the server did not decide for); the button and consent row keep their place empty until then.
-  const [linkCard, setLinkCard] = useState<boolean | null>(cardCheck && href && cardAvailable === undefined ? null : false);
+  // Whether 「申し込む」 opens お支払い方法 or goes straight on. The button and consent row never depend on it (owner, Dec 7).
+  const [linkCard, setLinkCard] = useState(false);
   useEffect(() => {
     if (!cardCheck || !href || cardAvailable !== undefined) return;
     let active = true;
@@ -64,8 +63,9 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
       .then(r => r.ok ? r.json() : null).then(v => { if (active) setLinkCard(v?.card === true); }).catch(() => { if (active) setLinkCard(false); });
     return () => { active = false; };
   }, [cardCheck, href, cardAvailable]);
-  const cardPending = linkCard === null;
-  const cardMode = Boolean(signInHref) || Boolean(onCardSubscribe && onSubscribe) || (Boolean(href) && (linkCard === true || (cardCheck && cardAvailable === true)));
+  // Signed out: 「申し込む」 signs in first; card is decided after that, on the purchase screen.
+  const cardOffered = Boolean(signInHref) || (onSubscribe ? Boolean(onCardSubscribe) : Boolean(href) && (linkCard || (cardCheck && cardAvailable === true)));
+  const canStart = Boolean(signInHref || onSubscribe || (href && !disabled));
   const [sheet, setSheet] = useState<string | null>(null);
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
@@ -91,7 +91,6 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
   const pick = (c: OfferCurrency | null, p: OfferPeriod | null) => { const nextC = c ?? pickedCurrency ?? currency, nextP = p ?? pickedPeriod ?? period; setCurrency(nextC); setPeriod(nextP); remember({ currency: nextC, period: nextP }); };
   const price = offerPrice(currency, period, ja);
   const tab = (active: boolean, label: string, onClick: () => void) => <button type="button" className={styles.tab} aria-pressed={active} onClick={onClick}>{label}</button>;
-  const label = busy ? t("PayPalへ移動しています…", "Opening PayPal…") : t("PayPalで申し込む", "Subscribe with PayPal");
   // The sheet's choice (the period and currency picked above stay as they are). Card is charged in yen.
   function choose(method: PayMethod) {
     const at = sheet; setSheet(null);
@@ -102,14 +101,19 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
     try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
     window.location.assign(`${withConsent(href, at)}&pay=${method}`);
   }
+  // Card payment not offered (card payments off, or not this reader yet): no sheet, straight to PayPal (owner, Dec 7). The linking
+  // card goes on to the purchase screen with the tick time, as before.
+  function straight(at: string) {
+    if (onSubscribe) { onSubscribe(currency, period, at); return; }
+    if (!href) return;
+    try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
+    window.location.assign(withConsent(href, at));
+  }
   function signIn(to: string, at: string) {
     remember({ currency, period });
     try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); rememberAccountReturn(sessionStorage, window.location.pathname); } catch { /* the link still carries it */ }
     window.location.assign(withConsent(to, at));
   }
-  const cardShape = (pending: boolean) => <><ConsentCheck en={!ja} consent={consent} gold />
-    <button type="button" className={styles.paypal} disabled={pending || busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else setSheet(at); } }}>
-      {t("申し込む", "Subscribe")}</button>{!pending && <ConsentError en={!ja} consent={consent} />}</>;
   return <article className={`${styles.proCard} ${priceFont.variable}`} data-choice={choiceRead ? "read" : undefined}>
     <div className={styles.head}>
       <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="#d9b25f" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M3 18 L2 6 L8.5 11 L13 3 L17.5 11 L24 6 L23 18 Z" /><path d="M3.5 20.5 H22.5" /></svg>
@@ -126,30 +130,16 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
       <span className={styles.priceN}>{price.amount}</span><span className={styles.priceU}>{price.unit}</span>
       {price.twelveMonths && <span className={styles.priceOldBox}><del className={styles.priceOld}>{price.twelveMonths}</del></span>}
     </p>
-    {cardPending
-      // Not known yet: the same place, kept empty (never the PayPal-only button for a moment).
-      ? <div style={{ visibility: "hidden" }} aria-hidden="true" inert data-card-pending="">{cardShape(true)}</div>
-      : cardMode
-      // Card allowed (owner pack checkout-1203): the same card, 「申し込む」, then お支払い方法 (カード / PayPal). No tick: no sheet.
-      // While the purchase screen is still checking (disabled), the same shape, greyed, so it never turns into the PayPal-only button.
-      ? <>{cardShape(false)}
+    {canStart
+      // Owner pack checkout-1203, every branch alike (owner, Dec 7: card available, PayPal only, signed out / link): the gold consent
+      // row and one 「申し込む」. With card payment it opens お支払い方法 (カード / PayPal); without it, PayPal straight away. No tick:
+      // nothing starts, the red line instead. While the purchase screen is still checking (disabled), the same shape, greyed.
+      ? <><ConsentCheck en={!ja} consent={consent} />
+        <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else if (cardOffered) setSheet(at); else straight(at); } }}>
+          {t("申し込む", "Subscribe")}</button><ConsentError en={!ja} consent={consent} />
         {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
-      : onSubscribe
-      // The account page's button goes straight to PayPal, so it is the final one: the lawyer's wording. No renewal line above the
-      // tick (owner, Dec 2): renewal and cancelling are in the terms the member agrees to.
-      // The consent line sits right above it (lawyer review, Nov 24): without the tick, nothing starts and the red line shows under it.
-      ? <><ConsentCheck en={!ja} consent={consent} />
-        <AgreeButton en={!ja} className={styles.paypal} disabled={busy || disabled} busy={busy} busyLabel={label} onClick={() => { const at = consent.require(); if (at) onSubscribe(currency, period, at); }} /><ConsentError en={!ja} consent={consent} /></>
-      // A card that only links on to the purchase screen has the same tick right above its button (lawyer: every purchase
-      // button; owner, Nov 25). Unticked, the link does not move; ticked, the time goes with it to the account page.
-      : href && !disabled ? <><ConsentCheck en={!ja} consent={consent} />
-        <Link className={styles.paypal} href={consent.agreedAt ? withConsent(href, consent.agreedAt) : href} prefetch={false} onClick={event => {
-          const at = consent.require();
-          if (!at) { event.preventDefault(); return; }
-          try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
-        }}>{label}</Link><ConsentError en={!ja} consent={consent} /></>
-      : <button type="button" className={styles.paypal} disabled>{label}</button>}
+      : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}
     {notice}
     <p className={styles.includes}>{t("無料プランのすべての機能に加えて", "Everything in Free, plus")}</p>
     {children}

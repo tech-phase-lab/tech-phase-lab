@@ -27,26 +27,43 @@ test('prices: JPY and USD, monthly and yearly, JA and EN, with the 12-month stri
 });
 test('first render: monthly (lowest price first); JPY for Japanese, USD for English; the 17% bubble is not interactive', () => {
   const ja = html(true), en = html(false);
-  assert.match(ja, /2,980円/); assert.doesNotMatch(ja, /35,760円/); assert.match(ja, /17%OFF/); assert.match(ja, /PayPalで申し込む/);
+  assert.match(ja, /2,980円/); assert.doesNotMatch(ja, /35,760円/); assert.match(ja, /17%OFF/); assert.match(ja, />申し込む<\/button>/);
   assert.match(ja, /無料プランのすべての機能に加えて/);
-  assert.match(en, /\$20</); assert.match(en, /17% OFF/); assert.match(en, /Subscribe with PayPal/); assert.match(en, /Everything in Free, plus/);
+  assert.match(en, /\$20</); assert.match(en, /17% OFF/); assert.match(en, />Subscribe<\/button>/); assert.match(en, /Everything in Free, plus/);
   assert.match(en, /JPY/); assert.match(en, /Monthly/); assert.match(en, /Yearly/);
   assert.doesNotMatch(ja, /自動更新|返金|NEW/); // no renewal/refund prose inside the card
   const css = readFileSync(new URL('../app/research/plan-cards.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.bubble \{[^}]*pointer-events:none/);
   assert.match(css, /prefers-reduced-motion:reduce\) \{ \.paypal::after \{ animation:none/);
 });
-test('the PayPal button goes straight to PayPal: a real button when a handler is given, never a sheet', () => {
+test('owner pack checkout-1203 (owner, Dec 7): every PRO purchase card has one 「申し込む」 / "Subscribe" button, never the old wording', () => {
+  const variants = [
+    { href: undefined, onSubscribe: () => {} },                                   // purchase screen, card not offered
+    { href: undefined, onSubscribe: () => {}, onCardSubscribe: () => {} },        // purchase screen, card offered
+    { href: undefined, onSubscribe: () => {}, busy: true },                      // while the checkout opens
+    { href: undefined, onSubscribe: () => {}, disabled: true },                  // while the screen checks the contract
+    { href: '/research/pro', cardCheck: true },                                  // PRO introduction (link)
+    { href: '/research/pro', cardCheck: true, cardAvailable: true },
+    { href: undefined, signInHref: '/research/account' },                        // signed out
+    { href: undefined },                                                         // nothing to start
+  ];
+  for (const extra of variants) for (const ja of [true, false]) {
+    const out = html(ja, extra);
+    const buttons = out.match(/<button[^>]*class="paypal"[^>]*>[^<]*<\/button>/g) ?? [];
+    assert.equal(buttons.length, 1, JSON.stringify(extra));
+    assert.match(buttons[0], ja ? />申し込む<\/button>$/ : />Subscribe<\/button>$/, JSON.stringify(extra));
+    assert.doesNotMatch(out, /利用規約に同意して申し込む|Agree to the Terms and buy|PayPalで申し込む|Subscribe with PayPal|PayPalへ移動しています|Opening PayPal|data-agree|data-card-pending/, JSON.stringify(extra));
+  }
+  // The consent tick sits right above the button; no renewal line above it (owner, Dec 2). Links: gold, never underlined.
   const button = html(true, { href: undefined, onSubscribe: () => {} });
-  // The account page's button is the final one (owner pack, Nov 17): the lawyer's wording, 「利用規約」 opening the terms, the renewal line above.
-  assert.match(button, /<button[^>]*class="paypal"[^>]*aria-label="利用規約に同意して申し込む"[^>]*>利用規約に同意して申し込む<\/button>/);
-  // Lawyer review (Nov 24): the consent tick line sits right above the button; no renewal line above it (owner, Dec 2).
   assert.doesNotMatch(button + html(false, { href: undefined, onSubscribe: () => {} }), /月額・年額とも解約するまで自動更新|Monthly and yearly plans renew automatically|data-checkout-lines/);
   assert.match(button, /<\/p><label[^>]*data-consent=""><input type="checkbox"[^>]*\/><span[^>]*><a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button/);
-  assert.match(html(false, { href: undefined, onSubscribe: () => {} }), /aria-label="Agree to the Terms and buy"[^>]*>Agree to the Terms and buy<\/button>/);
-  // The introduction card's link only leads to the account page, so it keeps 「PayPalで申し込む」.
-  assert.match(html(true, { href: "/research/account?upgrade=1" }), />PayPalで申し込む<\/a>/);
-  assert.match(html(true, { href: undefined, onSubscribe: () => {}, busy: true }), /disabled=""[^>]*>PayPalへ移動しています/);
+  for (const link of button.match(/<a href="\/(terms|privacy)"[^>]*>/g)) {
+    assert.match(link, /color:#e6c47a/); assert.match(link, /text-decoration:none/); assert.doesNotMatch(link, /underline/);
+  }
+  // The AGREE_LABEL button is gone from the code, so nothing can bring it back by importing it.
+  assert.doesNotMatch(readFileSync(new URL('../app/legal/agree-button.tsx', import.meta.url), 'utf8'), /AGREE_LABEL|export default function AgreeButton|利用規約に同意して申し込む/);
+  assert.doesNotMatch(readFileSync(new URL('../app/research/pro-offer-card.tsx', import.meta.url), 'utf8'), /agree-button|AgreeButton|AGREE_LABEL/);
 });
 test('the FREE card shows 0円 / 月 with the same price classes as PRO; no note under the cards', () => {
   const src = readFileSync(new URL('../app/research/plan-cards.tsx', import.meta.url), 'utf8');

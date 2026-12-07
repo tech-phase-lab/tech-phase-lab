@@ -514,7 +514,7 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
   }
 });
 
-test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで申し込む」; card available → 「申し込む」 → お支払い方法 sheet, rows go straight on', async () => {
+test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gold row; card available → お支払い方法 sheet, rows go straight on; card off → straight to PayPal, no sheet (owner, Dec 7)', async () => {
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
@@ -543,11 +543,22 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
       await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
       return {dom, root, text: () => document.getElementById('root').textContent};
     };
-    // Card unavailable (no onCardSubscribe): the card is exactly as before — no sheet, the PayPal button straight to PayPal.
+    // Card not offered (card payments off, or not this reader yet; no onCardSubscribe): the same 「申し込む」 and gold row
+    // (owner, Dec 7); no tick → nothing; ticked → straight to PayPal, no sheet.
     const calls = [];
     let m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a])});
-    assert.equal(document.querySelector('[data-subscribe]'), null);
+    assert.equal(document.querySelector('[data-subscribe]').textContent, '申し込む');
     assert.match(m.text(), /日本円.*ドル.*月額.*年額/);
+    await React.act(async () => { document.querySelector('[data-subscribe]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null); assert.ok(document.querySelector('[data-consent-error]'));
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    assert.equal(calls.length, 0);
+    await React.act(async () => { document.querySelector('[data-subscribe]').click(); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    assert.deepEqual(calls.at(-1).slice(0, 3), ['paypal', 'JPY', 'month']);
+    assert.equal(document.querySelector('[data-consent] a').style.color, 'rgb(230, 196, 122)');
+    assert.equal(document.querySelector('[data-consent] a').style.textDecoration, 'none');
+    calls.length = 0;
     await React.act(async () => m.root.unmount()); m.dom.window.close();
     // Card available: same card (currency and period tabs unchanged), 「申し込む」; no tick → no sheet, the notice shows.
     m = await mount({ja: true, onSubscribe: (...a) => calls.push(['paypal', ...a]), onCardSubscribe: (...a) => calls.push(['card', ...a])});
@@ -574,7 +585,7 @@ test('PRO card (owner pack checkout-1203): card unavailable keeps 「PayPalで�
     await React.act(async () => { subscribe.click(); });
     await React.act(async () => { document.querySelector('[data-pay="card"]').click(); });
     assert.deepEqual(calls.at(-1).slice(0, 2), ['card', 'year']);
-    // Gold, not underlined, consent links in card mode.
+    // Gold, not underlined, consent links (the same row as without card).
     assert.equal(document.querySelector('[data-consent] a').style.color, 'rgb(230, 196, 122)');
     assert.equal(document.querySelector('[data-consent] a').style.textDecoration, 'none');
     await React.act(async () => m.root.unmount()); m.dom.window.close();
