@@ -141,6 +141,8 @@ INCIDENT_MODULE_SYNC_SECONDS = 30
 STATE_DETAIL_MAX_AGE_SECONDS = 60
 # Dec 2: the public snapshot file is rewritten at most this often after a change, off the shared database lock (flush_snapshot).
 SNAPSHOT_WRITE_SECONDS = 30
+# Dec 7: the monitor's operating detail needs a token (Handler.health_authorized); /livez stays open for Railway's healthcheck.
+HEALTH_PATHS = frozenset({"/health", "/readyz", "/health/news"})
 # Dec 2: /health and /readyz answer from a state built at most this long ago (one build shared by concurrent requests).
 HEALTH_STATE_MAX_AGE_SECONDS = 10
 DISCOVERY_METRICS_MAX_CHECKS = 1000
@@ -4494,6 +4496,20 @@ class Handler(BaseHTTPRequestHandler):
         # unset RESEARCH_API_TOKEN refuses the request instead of opening the path (privacy audit, Dec 7).
         return bool(os.environ.get("RESEARCH_API_TOKEN")) and self.authorized()
 
+    def health_authorized(self, path):
+        """/health, /readyz and /health/news (owner, Dec 7): the monitor's operating detail (lanes, issues, counts, timings) is no longer
+        public. They answer with the site's server token (RESEARCH_API_TOKEN, the scheme of every other server read) or the daily cron's
+        report token (RESEARCH_CRON_REPORT_TOKEN, which the cron container already holds for its reports; read-only here). An unset token
+        never opens them. Railway's healthcheck uses /livez, which stays open and says nothing but that the process answers.
+        RESEARCH_HEALTH_ALLOW_ANONYMOUS=true keeps anonymous reads working for a deploy transition; every anonymous read is logged
+        (path and a shortened user agent only) so a remaining anonymous reader can be found."""
+        if self.member_authorized() or cron_report.token_ok(self.headers.get("Authorization", "")):
+            return True
+        allowed = os.environ.get("RESEARCH_HEALTH_ALLOW_ANONYMOUS", "").strip().lower() == "true"
+        agent = re.sub(r"[^A-Za-z0-9._/;() -]", "?", self.headers.get("User-Agent", "") or "-")[:60]
+        print(f"health-anonymous path={path} served={'yes' if allowed else 'no'} ua={agent}", flush=True)
+        return allowed
+
     def editor_authorized(self):
         token = os.environ.get("RESEARCH_EDITOR_TOKEN")
         if not token:
@@ -4633,6 +4649,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/livez":
             self.send_json(200, {"ok": True, "status": "alive"})
+            return
+        if path in HEALTH_PATHS and not self.health_authorized(path):
+            self.send_json(401, {"ok": False, "error": "unauthorized"})
             return
         if path == "/health/news":
             # The news part of /health on its own: counts, codes and timings only.

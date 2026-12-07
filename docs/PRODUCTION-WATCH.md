@@ -2,7 +2,7 @@
 
 ## 何をするか
 
-1日1回、本番（techphase.app）の公開APIと研究モニターの `/health` を、閲覧者のブラウザーと同じ匿名GETで1回ずつ読み、
+1日1回、本番（techphase.app）の公開APIを閲覧者のブラウザーと同じ匿名GETで、研究モニターの `/health` をトークン付きGET（12/7から）で1回ずつ読み、
 **ステータスだけでなく中身**を確かめます。読み取りのみで、書き込み・資格情報の送信はしません。
 
 | 名前 | 対象 | 合格条件 | 応答時間の上限 |
@@ -13,11 +13,13 @@
 | `freshness` | `/api/research/freshness`（全ページの遅延表示） | `status:"ok"`、最終巡回10分以内 | 8秒 |
 | `earningsResults` | `/api/research/earnings-results?month=recent`（カレンダーの決算結果） | `ok`、`complete:true`（保存版から）、1件以上で数値つきが1件以上、最新が30日以内 | 5秒 |
 | `compareSearch` | `/api/research/stocks?scope=compare&q=NVDA`（銘柄比較の検索） | `ok`、NVDAが見つかる | 5秒 |
-| `monitorHealth` | 研究モニター `https://research-monitor-staging-research-staging.up.railway.app/health` | `ready`、`health.status:"ready"`、`issues`なし、最終巡回10分以内 | 15秒 |
+| `monitorHealth` | 研究モニター `https://research-monitor-staging-research-staging.up.railway.app/health`（12/7から要トークン。下記） | `ready`、`health.status:"ready"`、`issues`なし、最終巡回10分以内 | 15秒 |
 
 | `proCompare`（11/27追加） | `/api/research/internal/pro-check`（PRO限定の銘柄比較を固定6組 BRK-B/ORCL・NVDA/AMD・JPM/GS・PG/KO・MET/PRU・AAPL/MSFT で実行） | 全12社が `ready`、7項目（財務・収益性・割安性・安定性・株価モメンタム・成長性・資金創出）がすべて揃い、不正な数値（NaN・無限大・利益率±100%超・負の負債や現金・0以下の売上・0〜10外のスコアなど）がない | 60秒 |
 
-`proCompare` だけは匿名ではありません。監視サービスが比較のバックグラウンド更新にすでに送っている `COMPARISON_WARM_SECRET` を
+`monitorHealth` も12/7から匿名ではありません（オーナー承認：監視サーバーの `/health`・`/readyz`・`/health/news` に認証を追加）。環境の `RESEARCH_MONITOR_TOKEN`・`RESEARCH_API_TOKEN`・`RESEARCH_CRON_REPORT_TOKEN` の順で最初にあるものを `Authorization: Bearer` で、監視サーバーの `/health` にだけ（https のみ）送ります。日次cron（earnings-selfcheck）はすでに持っている `RESEARCH_CRON_REPORT_TOKEN` を使い、監視サーバーは同じ値を `/health` の読み取りにも受け付けます。変数の追加は不要です。
+
+`proCompare` も匿名ではありません。監視サービスが比較のバックグラウンド更新にすでに送っている `COMPARISON_WARM_SECRET` を
 `Authorization: Bearer` で、サイトのホストにだけ（https）送ります。サイト側のルートはこの値と定数時間で照合し、違えば・無ければ・ブラウザーからの
 リクエスト（Origin / Sec-Fetch ヘッダーあり）なら中身のない404を返します。CORSヘッダーなし、会員情報は読まず返しません。比較は会員の比較と同じ
 共有ストアから組み立て（リクエストからデータ提供元は呼びません）、割安性の未取得分を監視に依頼することもしません（読み取りのみ）。

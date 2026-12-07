@@ -4,8 +4,8 @@ Requests the public production pages' APIs on techphase.app and the research mon
 not only the status: non-empty answers, fresh timestamps, no snapshot fallback or diagnostic error mode, and response times.
 It prints ONE line of JSON of true/false values, counts, HTTP statuses and milliseconds (never titles, URLs, figures or any
 environment value). Run on its own it exits 1 when any check fails; in the daily cron (daily_checks.py, Nov 23) the result goes to
-the monitor's incident alerts instead and the run exits 0. It writes nothing and sends no credential: every request is the same
-anonymous GET a visitor's browser makes.
+the monitor's incident alerts instead and the run exits 0. It writes nothing. Every site request is the same anonymous GET a
+visitor's browser makes; the monitor's /health needs a token since Dec 7 (monitor_token below).
 
     PRODUCTION_WATCH=true python3 scripts/research/production_watch.py
 
@@ -315,11 +315,26 @@ def checks(site=SITE, monitor=MONITOR):
     ]
 
 
-def run(fetch=None, now=None, site=SITE, monitor=MONITOR, token=None, public=True):
-    """public=False: the proCompare check alone (the monitor's own daily run, monitor_pro_compare)."""
+def monitor_token(env=None):
+    """Dec 7 (owner): the monitor's /health needs a token. The site's server token when this runs by hand (RESEARCH_MONITOR_TOKEN, or the
+    monitor's own name for it, RESEARCH_API_TOKEN), else the daily cron's report token, which the cron container already holds and the
+    monitor accepts for /health (read-only). None when none is set (then /health answers 401 and the check fails)."""
+    env = os.environ if env is None else env
+    for name in ("RESEARCH_MONITOR_TOKEN", "RESEARCH_API_TOKEN", "RESEARCH_CRON_REPORT_TOKEN"):
+        value = str(env.get(name, "")).strip()
+        if value and "\r" not in value and "\n" not in value:
+            return value
+    return None
+
+
+def run(fetch=None, now=None, site=SITE, monitor=MONITOR, token=None, public=True, health_token=None):
+    """public=False: the proCompare check alone (the monitor's own daily run, monitor_pro_compare). health_token goes only to the
+    monitor's /health, over https (or a local http host)."""
     fetch = fetch or request  # looked up at call time
     results, details = {}, {}
-    plan = [(name, url, validator, limit, None) for name, url, validator, limit in checks(site, monitor)] if public else []
+    monitor_secret = health_token if health_token and token_allowed(monitor) else None
+    plan = [(name, url, validator, limit, monitor_secret if name == "monitorHealth" else None)
+            for name, url, validator, limit in checks(site, monitor)] if public else []
     if token and token_allowed(site):
         plan.append(("proCompare", f"{site}/api/research/internal/pro-check", check_pro_compare, PRO_COMPARE_LIMIT, token))
     else:
@@ -355,7 +370,7 @@ def check():
     site = os.environ.get("PRODUCTION_WATCH_SITE_URL", "").strip().rstrip("/") or SITE
     monitor = os.environ.get("PRODUCTION_WATCH_MONITOR_URL", "").strip().rstrip("/") or MONITOR
     token = os.environ.get("COMPARISON_WARM_SECRET", "").strip()
-    summary = run(site=site, monitor=monitor, token=token if len(token) >= 32 else None)
+    summary = run(site=site, monitor=monitor, token=token if len(token) >= 32 else None, health_token=monitor_token())
     details = summary.pop("details")
     print_lines(summary, details)
     return list(summary["failed"])
