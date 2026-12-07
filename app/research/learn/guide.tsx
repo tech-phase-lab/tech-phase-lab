@@ -6,10 +6,10 @@ import { useResearchLanguage } from "../use-research-language";
 import styles from "./styles.module.css";
 
 const steps = [
-  ["口座を開く", "Open an account", "米国株を買える証券会社を選び、本人確認を済ませましょう。使いやすさと、売買・両替にかかる費用が選ぶときのポイントです。", "Choose a broker that offers US shares and complete its identity checks. Look at ease of use, trading fees and currency-conversion costs."],
+  ["口座を開く", "Open account", "米国株を買える証券会社を選び、本人確認を済ませましょう。使いやすさと、売買・両替にかかる費用が選ぶときのポイントです。", "Choose a broker that offers US shares and complete its identity checks. Look at ease of use, trading fees and currency-conversion costs."],
   ["入金する", "Add funds", "口座開設が完了したら、使う分だけ入金します。生活費や近いうちに使うお金は分けておきましょう。", "Once your account is ready, add the amount you plan to use. Keep living expenses and money you’ll need soon separate."],
   ["銘柄を探す", "Find a stock", "会社名か銘柄コードで検索します。例えばNVIDIAならNVDA、MicronならMUといった感じです。似た名前の商品もあるので、会社名とコードの両方を確認してください。", "Search by company name or ticker—for example, NVDA for NVIDIA or MU for Micron. Check both the name and ticker so you don’t select a similarly named product."],
-  ["注文する", "Place an order", "買う株数と注文方法を選び、手数料込みの金額を確認して注文します。送信後は注文履歴へ。「約定」と表示されていれば、その株数の売買が成立しています。", "Choose the number of shares and order type, check the total including fees, then submit. Check your order history afterward: a filled quantity means that many shares have traded."],
+  ["注文する", "Place order", "買う株数と注文方法を選び、手数料込みの金額を確認して注文します。送信後は注文履歴へ。「約定」と表示されていれば、その株数の売買が成立しています。", "Choose the number of shares and order type, check the total including fees, then submit. Check your order history afterward: a filled quantity means that many shares have traded."],
 ] as const;
 
 function StepIcon({ index }: { index: number }) {

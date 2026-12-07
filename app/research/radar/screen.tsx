@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { quarterOf } from "@/lib/research/radar-period";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { arrow, proRankPlaces, radarGenres, zoneLabel, zoneOf, xPosition, yPosition, type RadarDotPro, type RadarGenreId, type RadarPayload, type Zone } from "@/lib/research/radar";
@@ -99,7 +98,7 @@ const LOCKED_SAMPLE = [sampleCard("SAMPLE", 48.2, 2.4, 18), sampleCard("SAMPL", 
 function LockedRanking({ asOf, lang }: { asOf: string | null; lang: "ja" | "en" }) {
   const ja = lang === "ja", t = (a: string, b: string) => ja ? a : b;
   return <section className={styles.ranking} aria-label={t("体力ランキング（PRO限定）", "Financial strength ranking (PRO)")}>
-    <header><h2>{t("体力ランキング", "Financial strength ranking")}</h2>{asOf && <small>{ja ? `最新の決算（${quarterOf(asOf, true)}）` : `Latest results (${quarterOf(asOf, false)})`}</small>}</header>
+    <header><h2>{t("体力ランキング", "Financial strength ranking")}</h2>{asOf && <small>{t("決算ごとに自動更新", "Updated with each report")}</small>}</header>
     <div className={styles.lockedRest}>
       <div className={styles.ghosts} aria-hidden="true" inert>{LOCKED_SAMPLE.map(dot => <RankCard key={dot.ticker} dot={dot} lang={lang} />)}</div>
       <div className={styles.lockCta}>
@@ -118,7 +117,7 @@ export function StrengthRanking({ pro, lang }: { pro: ProRadar; lang: "ja" | "en
   // The zone tag is the zone the dot sits in on the (rank) chart (owner, Nov 26); the order of the cards is unchanged.
   const zones = proRankPlaces(pro.dots).places;
   return <section className={styles.ranking}>
-    <header><h2>{t("体力ランキング", "Financial strength ranking")}</h2><small>{ja ? `最新の決算（${quarterOf(pro.asOf, true)}）・決算ごとに自動更新` : `Latest results (${quarterOf(pro.asOf, false)}) · updated with each report`}</small></header>
+    <header><h2>{t("体力ランキング", "Financial strength ranking")}</h2><small>{t("決算ごとに自動更新", "Updated with each report")}</small></header>
     <p className={styles.order}>{t("並び順:稼ぐ力と守る力の点数の平均。グラフの右上ほど上位です", "Ranked by the average of the cash-generation and resilience scores. The closer to the upper right, the higher the rank.")}</p>
     {ranked.map(dot => <RankCard key={dot.ticker} dot={dot} zone={zones[dot.ticker]?.zone} lang={lang} />)}
     {unranked.map(dot => <p key={dot.ticker} className={styles.unranked}><b>{dot.ticker}</b>{t(`売上がまだないため順位なし ・ 守る力 ${fmtCover(dot.cover, lang)}`, `Not ranked: no revenue yet · Resilience ${fmtCover(dot.cover, lang)}`)}</p>)}

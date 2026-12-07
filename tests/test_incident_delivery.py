@@ -128,7 +128,8 @@ class OwnerPushTests(unittest.TestCase):
 
     # Every code a sync_incident opens as critical (service.sync_health_incidents, headline_translation, official_research).
     CRITICAL_CODES = {
-        "monitor": ["monitor-stale", "incident-watch-failed", "worker-thread-dead", "worker-thread-failing"],
+        "monitor": ["monitor-stale", "incident-watch-failed", "worker-thread-dead", "worker-thread-failing",
+                    "worker-thread-not-started"],
         "backup": ["backup-failed", "backup-overdue"],
         "official-discovery": ["discovery-all-sources-failing"],
         "publication": ["headline-translation-configuration", "headline-translation-budget", "headline-translation-overdue",

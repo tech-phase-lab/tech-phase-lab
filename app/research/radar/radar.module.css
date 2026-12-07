@@ -15,8 +15,9 @@ div.page h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.25; font-weight:
 .tappable { cursor: pointer; }
 .ranking { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .ranking header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.ranking h2 { margin: 0; font-size: 17px; font-weight: 600; }
-.ranking small { font-size: 11px; color: #8392a5; }
+/* 体力ランキング / "Financial strength ranking" keeps one line; the note beside it is only 「決算ごとに自動更新」 (owner, Dec 7) and wraps itself. */
+.ranking h2 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.ranking small { min-width: 0; font-size: 11px; color: #8392a5; text-align: right; }
 .rank { padding: 14px 16px; border: 1px solid #1f2b3a; border-radius: 14px; background: linear-gradient(180deg, #0e1620, #0a111a); display: flex; flex-direction: column; gap: 9px; }
 .rankTop { display: flex; align-items: center; gap: 10px; }
 .rankTop b { font-family: var(--font-geist-mono, monospace); font-size: 14.5px; letter-spacing: .02em; }

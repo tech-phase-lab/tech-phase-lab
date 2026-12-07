@@ -212,7 +212,7 @@ export function shownExtended<E extends { price: number; percentChange: number |
 }
 /** True while the pre-market / after-hours session the price belongs to is the one under way now (New York clock, same day). However old the print
  * (the provider's time trails the clock, and a stock can go long without a print), it is still that session's latest price, so every row of a list
- * shows 「プレ」/「時間外」 during that session (owner, Nov 18: SNDK; Nov 25: MRVL, then GOOGL with a print three hours old). */
+ * shows 「プレ」/「アフター」 during that session (owner, Nov 18: SNDK; Nov 25: MRVL, then GOOGL with a print three hours old). */
 export function extendedIsCurrent(extended: { asOf: string; session: "pre" | "post" }, now = Date.now()): boolean {
   const at = Date.parse(extended.asOf);
   if (!Number.isFinite(at) || !Number.isFinite(now) || at > now + 60_000) return false;

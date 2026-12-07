@@ -26,8 +26,9 @@ test("FREE sees only FREE tools, in the pack's order, and no PRO-only tile", () 
 
 test("PRO gets six identical tiles in the pack's order, icon and two-line name only", () => {
   assert.deepEqual(hrefs(pro), ["/research/calendar", "/research#monitored-companies", "/research/themes", "/research/capital-map", "/research/whales", "/research/treasure-hunt"]);
-  const names = [...pro.matchAll(/name\("([^"]+)", "([^"]+)", "([^"]+)"\)/g)].map(match => match.slice(1));
-  assert.deepEqual(names, [["決算", "経済指標", "Calendar"], ["監視", "22銘柄", "22 Tracked"], ["テーマ", "ランキング", "Theme Ranking"], ["資本", "マップ", "Capital Map"], ["クジラの", "足あと", "Whale Tracks"], ["トレジャー", "ハント", "Treasure Hunt"]]);
+  // Owner, Dec 7: the English names sit on two lines too, every tile alike.
+  const names = [...pro.matchAll(/tileName\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\)/g)].map(match => match.slice(1));
+  assert.deepEqual(names, [["決算", "経済指標", "Market", "Calendar"], ["監視", "22銘柄", "22 Tracked", "Stocks"], ["テーマ", "ランキング", "Theme", "Ranking"], ["資本", "マップ", "Capital", "Map"], ["クジラの", "足あと", "Whale", "Tracks"], ["トレジャー", "ハント", "Treasure", "Hunt"]]);
   assert.doesNotMatch(pro.replace(/\{\/\*[^]*?\*\/\}/g, ""), /<small|className=\{styles\.(?!icon)|👑|PRO|badge/i);
   assert.match(css, /\.grid\.proGrid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);grid-auto-rows:1fr\}/);
   assert.match(css, /linear-gradient\(125deg,#15191c,#0d151c 65%,#11181f\);border:1px solid #7a694b80;border-radius:14px/);

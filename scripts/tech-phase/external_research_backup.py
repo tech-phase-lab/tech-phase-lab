@@ -100,10 +100,11 @@ def readback(client, bucket, key, expected_size, expected_hash, destination=None
         raise ValueError('readback mismatch')
 
 
-def backup(source, client, bucket, key):
+def backup(source, client, bucket, key, workdir=None):
+    # workdir (Dec 7): where the four temporary copies go (snapshot, ciphertext, readback, isolated restore). Default: the system temp.
     if len(key) != 32:
         raise ValueError('invalid encryption key')
-    with tempfile.TemporaryDirectory(prefix='research-external-') as directory:
+    with tempfile.TemporaryDirectory(prefix='research-external-', dir=workdir) as directory:
         plain = Path(directory) / 'snapshot.sqlite'
         cipher = Path(directory) / 'snapshot.aesgcm'
         # A single SQLite transaction snapshot contains every table, not only
@@ -130,7 +131,7 @@ def backup(source, client, bucket, key):
         # Verify the downloaded object, never the pre-upload local archive.
         # Publish the completion manifest only after authenticated isolated restore.
         with stage('restore'):
-            verify_restore(downloaded, manifest, key)
+            verify_restore(downloaded, manifest, key, workdir=directory)
         manifest['restore_verified'] = True
         raw = json.dumps(manifest, sort_keys=True).encode()
         with stage('manifest_upload'):
@@ -177,7 +178,7 @@ def validate_output(output):
     return output
 
 
-def verify_restore(archive, manifest, key, output=None):
+def verify_restore(archive, manifest, key, output=None, workdir=None):
     """Verify privately; optionally export a new offline DB, never promote it."""
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
     archive = Path(archive)
@@ -203,7 +204,7 @@ def verify_restore(archive, manifest, key, output=None):
     # Keep staging on the output filesystem so publication can use an atomic,
     # non-overwriting hard link only after all authentication/DB checks pass.
     with tempfile.TemporaryDirectory(prefix='research-restore-',
-                                     dir=output.parent if output is not None else None) as directory:
+                                     dir=output.parent if output is not None else workdir) as directory:
         target = Path(directory) / 'snapshot.sqlite'
         with archive.open('rb') as encrypted, target.open('xb') as plain:
             target.chmod(0o600)

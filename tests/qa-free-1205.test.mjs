@@ -31,7 +31,8 @@ test("the market board shows no session word before it has its clock", () => {
   const board = read("app/research/price/market-board.tsx");
   assert.match(board, /if \(now === null\) return <span className=\{styles\.clock\} aria-hidden="true">/);
   assert.match(board, /const phase = now === null \? null : marketPhase\(new Date\(now\)\)/);
-  assert.match(board, /const extSlot = phase !== null && !closedDay/);
+  // Owner, market-board-1207 §1: the line under the cards only during the pre-market / after-hours session (none before the clock).
+  assert.match(board, /if \(now === null \|\| \(phase !== "pre" && phase !== "post"\)\) return null;/);
   assert.ok(!board.includes("marketPhase(new Date(now ?? 0))"));
 });
 

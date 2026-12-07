@@ -5,7 +5,8 @@
 //
 //   - quotes must be minutes old during the regular session, and carry the last close outside it (Twelve Data has no overnight session);
 //   - an earnings release or an economic indicator in the release schedule must be on the site within minutes of its time;
-//   - the monitor's own lanes (backups, threads, push, streams, radar refresh, earnings patrol) must be healthy on /health.
+//   - the monitor's own lanes (backups, threads, push, streams, radar refresh, earnings patrol) must be healthy on /health
+//     (Dec 7: /health needs a token; set RESEARCH_MONITOR_TOKEN, RESEARCH_API_TOKEN or RESEARCH_CRON_REPORT_TOKEN in the environment).
 //
 //   node scripts/prod-health.mjs                      public checks only (PRO checks are SKIP)
 //   node scripts/prod-health.mjs --state <file>       + PRO / RESOLUTE / billing checks with the HQ audit account's Playwright storage state
@@ -153,7 +154,7 @@ export function judgeEarnings(schedule, briefs, now) {
   return ["PASS", done.length ? `直近4日の${[...new Set(done)].join("・")}は掲載済み` : "直近4日の決算予定なし"];
 }
 
-/** The monitor's own lanes, from its public /health. */
+/** The monitor's own lanes, from its /health (read with the server token since Dec 7). */
 export function judgeMonitor(h, now) {
   const out = [];
   const add = (name, result, reason) => out.push([name, result, reason]);
@@ -163,7 +164,7 @@ export function judgeMonitor(h, now) {
   add("監視サーバーの巡回", !h.ready || cycle > 300 ? "FAIL" : issues.length ? "WARN" : "PASS",
     !h.ready ? "準備できていません" : cycle > 300 ? `巡回が${Math.round(cycle / 60)}分止まっています` : issues.length ? `注意: ${issues.join(", ")}` : `巡回 ${Math.round(cycle)}秒前・問題なし`);
   const w = h.workerThreads ?? {};
-  const dead = [...list(w.dead), ...list(w.failed)], failing = list(w.failing);
+  const dead = [...list(w.dead), ...list(w.failed), ...list(w.notStarted)], failing = list(w.failing);
   add("監視サーバーの処理(スレッド)", dead.length ? "FAIL" : failing.length ? "WARN" : "PASS",
     dead.length ? `止まった処理: ${dead.join(", ")}` : failing.length ? `失敗を繰り返す処理: ${failing.join(", ")}` : `${w.running ?? "?"}/${w.total ?? "?"} 稼働`);
   const b = h.backup ?? {};
@@ -237,6 +238,16 @@ async function streamCheck(base, route) {
 
 // ---- the run ----
 
+/** Dec 7 (owner): the monitor's /health needs a token. The site's server token (RESEARCH_MONITOR_TOKEN; the monitor calls it
+ * RESEARCH_API_TOKEN) or the daily cron's RESEARCH_CRON_REPORT_TOKEN, from the environment; sent to an https monitor (or a local one) only. */
+export function monitorHeaders(monitor, env = process.env) {
+  const token = ["RESEARCH_MONITOR_TOKEN", "RESEARCH_API_TOKEN", "RESEARCH_CRON_REPORT_TOKEN"].map(k => env[k]?.trim()).find(v => v && !/[\r\n]/.test(v));
+  let url;
+  try { url = new URL(monitor); } catch { return null; }
+  const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  return token && (url.protocol === "https:" || local) ? { Authorization: `Bearer ${token}` } : null;
+}
+
 export async function run({ base, monitor, now, state, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const results = [];
   const add = (group, name, [result, reason]) => results.push({ group, name, result, reason });
@@ -246,8 +257,10 @@ export async function run({ base, monitor, now, state, sleep = ms => new Promise
   add("市場", "米国市場の状態", ["PASS", { regular: "通常取引中", pre: "プレマーケット", post: "アフターマーケット", closed: "休場（夜間・週末）", holiday: "米国の祝日" }[session] ?? "カレンダー範囲外"]);
 
   // Monitor
-  const health = await get(`${monitor}/health`, { timeout: 60_000 });
-  if (http(health, "監視サーバー")) add("監視", "監視サーバー /health", http(health, "監視サーバー"));
+  const monitorAuth = monitorHeaders(monitor);
+  const health = monitorAuth ? await get(`${monitor}/health`, { headers: monitorAuth, timeout: 60_000 }) : null;
+  if (!health) add("監視", "監視サーバー /health", ["FAIL", "監視サーバーの合言葉（RESEARCH_MONITOR_TOKEN など）が環境にないため読めません"]);
+  else if (http(health, "監視サーバー")) add("監視", "監視サーバー /health", http(health, "監視サーバー"));
   else for (const [name, result, reason] of judgeMonitor(health.body, now)) add("監視", name, [result, reason]);
 
   // The site's link to the monitor (the "delayed" banner). One delayed read is common for a few seconds: read again after 40 s.

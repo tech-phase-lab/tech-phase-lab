@@ -49,6 +49,28 @@ class Supervisor:
         self.threads = {}   # name -> threading.Thread
         self.state = {}     # name -> public state (no message, no value)
         self.started = {}   # name -> epoch seconds the current run started
+        self.launched = False   # start_all has run: from then on a thread that was never started is a health issue
+
+    def start_all(self):
+        """Start every registered thread that has not been started, in the order they were created, and return their names.
+        Dec 7: the feed watchdog was created but never started (it sat in "created" on /health with FEED_WATCHDOG=true), because the
+        service started its threads from a hand-written list. Starting from the registry means a new thread cannot be left out."""
+        with self.lock:
+            pending = [(name, worker) for name, worker in self.threads.items() if worker.ident is None]
+            self.launched = True
+        for _name, worker in pending:
+            worker.start()
+        return [name for name, _worker in pending]
+
+    def join_all(self, timeouts=None, default=15):
+        """Join every started thread (per-name timeouts in seconds, `default` otherwise); the names still alive are returned."""
+        timeouts = timeouts or {}
+        with self.lock:
+            workers = list(self.threads.items())
+        for name, worker in workers:
+            if worker.ident is not None:
+                worker.join(timeout=timeouts.get(name, default))
+        return [name for name, worker in workers if worker.is_alive()]
 
     def thread(self, name, target, *args, restart=True):
         """A daemon thread named `name` that runs target(*args) under supervision. restart=False: a failure is logged and shown on
@@ -108,15 +130,20 @@ class Supervisor:
                 entry["consecutiveFailures"] = 0   # running well again since its last failure
             if entry["state"] in ("running", "restarting") and not entry["alive"] and worker.ident is not None:
                 entry["state"] = "dead"
+            if entry["state"] == "created" and worker.ident is None and self.launched:
+                entry["state"] = "not-started"
             out[name] = entry
         return out
 
     def issues(self, status=None):
-        """Health issues: a thread that died (worker-thread-dead) or keeps failing (worker-thread-failing)."""
+        """Health issues: a thread that died (worker-thread-dead), keeps failing (worker-thread-failing) or was created but never
+        started after the service started its threads (worker-thread-not-started)."""
         status = self.status() if status is None else status
         issues = []
         if any(entry["state"] == "dead" for entry in status.values()):
             issues.append("worker-thread-dead")
+        if any(entry["state"] == "not-started" for entry in status.values()):
+            issues.append("worker-thread-not-started")
         if any(entry["state"] in ("running", "restarting") and entry["consecutiveFailures"] >= FAILING_AFTER
                for entry in status.values()):
             issues.append("worker-thread-failing")
@@ -130,6 +157,7 @@ class Supervisor:
             "running": sum(entry["state"] == "running" for entry in status.values()),
             "restarting": sorted(name for name, entry in status.items() if entry["state"] == "restarting"),
             "dead": sorted(name for name, entry in status.items() if entry["state"] == "dead"),
+            "notStarted": sorted(name for name, entry in status.items() if entry["state"] == "not-started"),
             "failed": sorted(name for name, entry in status.items() if entry["state"] == "failed"),
             "failing": sorted(name for name, entry in status.items()
                               if entry["state"] in ("running", "restarting") and entry["consecutiveFailures"] >= FAILING_AFTER),

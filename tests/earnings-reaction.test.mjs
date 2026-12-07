@@ -20,7 +20,7 @@ test('an after-hours or pre-market move of ±0.00% is left out, and a line witho
   const flat = { price: 100, percentChange: 3.2, asOf: at, session: 'post', extended: { price: 100, percentChange: 0.004, asOf: at, session: 'post' } };
   assert.deepEqual(reactionLines(flat, released).map(l => l.label), ['通常取引']);
   assert.deepEqual(reactionLines({ ...flat, extended: { ...flat.extended, percentChange: -0.0049 } }, released).map(l => l.label), ['通常取引']);
-  assert.deepEqual(reactionLines({ ...flat, extended: { ...flat.extended, percentChange: 0.005 } }, released).map(l => l.label), ['通常取引', '時間外']);
+  assert.deepEqual(reactionLines({ ...flat, extended: { ...flat.extended, percentChange: 0.005 } }, released).map(l => l.label), ['通常取引', 'アフター']);
   assert.deepEqual(reactionLines({ ...flat, percentChange: null, extended: { ...flat.extended, percentChange: undefined } }, released), []);
   assert.deepEqual(reactionLines({ ...flat, percentChange: undefined, asOf: undefined, extended: { price: 100, percentChange: 1.5, asOf: undefined, session: 'post' } }, released), []);
 });

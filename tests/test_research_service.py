@@ -289,7 +289,10 @@ class ResearchServiceTests(unittest.TestCase):
             # Dec 2: the snapshot writer (the public snapshot file, off the database lock).
             # Dec 3: the large-holder (Schedule 13G / 13D) filing reader (idle without an SEC User-Agent).
             # Dec 6: the Research Note article writer (idle unless RESEARCH_NOTE_ARTICLES_ENABLED=true).
-            self.assertEqual(len(observed), 39 + app.translation_workers)
+            # Dec 7: the daily off-site backup (returns at once unless TECH_PHASE_EXTERNAL_BACKUP_ENABLED=true).
+            # Dec 7: the feed watchdog (created by PR #1228 but never started until start() started from the registry).
+            self.assertEqual(len(observed), 41 + app.translation_workers)
+            self.assertEqual(len(observed), len(app.supervisor.threads))
             self.assertTrue(all(observed))
 
     def test_release_watch_alerts_from_the_public_payload_and_reports_in_health(self):
@@ -1096,7 +1099,7 @@ class ResearchServiceTests(unittest.TestCase):
             monitor.record_body_fetch_poll(db, old_poll, 2)
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
         recent = service.utc_now()
-        app.state.update({"ready": True, "lastCycleAt": recent})
+        app.state.update({"ready": True, "lastCycleAt": recent, "startedAt": self.past_start(app)})
         app.state["backup"].update({"healthy": True, "lastSuccessAt": recent})
         app.state["incidentWatch"]["healthy"] = True
         state = app.public_state()
@@ -1111,6 +1114,100 @@ class ResearchServiceTests(unittest.TestCase):
         stale_monitor = app.public_state()
         self.assertIn("monitor-stale", stale_monitor["health"]["issues"])
         self.assertNotIn("body-fetch-stale", stale_monitor["health"]["issues"])
+
+    @staticmethod
+    def past_start(app, extra_seconds=1):
+        """A start time just past the start-up grace (Dec 7), so the durable poll clocks are judged as usual."""
+        return (datetime.now(timezone.utc) - timedelta(seconds=app.startup_stale_grace_seconds() + extra_seconds)
+                ).isoformat(timespec="milliseconds")
+
+    def test_dec_7_a_restart_does_not_report_old_poll_clocks_as_stale_during_the_startup_grace(self):
+        """Dec 7: after the deploy, /api/research/freshness flapped to "delayed" for about ten minutes, because /health carried
+        discovery-poll-stale until the new process's first discovery passes completed. The durable clocks from before the restart are
+        not stale for one normal cycle plus the margin; after that, real staleness is reported again."""
+        old = datetime.now(timezone.utc) - timedelta(minutes=10)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_discovery_poll_batch(
+                db, (old - timedelta(seconds=1)).isoformat(timespec="milliseconds"),
+                old.isoformat(timespec="milliseconds"), 1000, 1, 0, 0, (500,))
+            monitor.record_body_fetch_poll(db, old.isoformat(timespec="milliseconds"), 2)
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        grace = app.startup_stale_grace_seconds()
+        self.assertEqual(grace, app.monitor_stale_seconds + service.STARTUP_STALE_MARGIN_SECONDS)
+        self.assertGreater(grace, app.monitor_stale_seconds)   # longer than one normal cycle
+        recent = service.utc_now()
+        app.state.update({"ready": True, "lastCycleAt": recent})
+        app.state["backup"].update({"healthy": True, "lastSuccessAt": recent})
+        app.state["incidentWatch"]["healthy"] = True
+
+        for seconds_since_start in (0, 60, 300, grace - 5):
+            with self.subTest(seconds_since_start=seconds_since_start):
+                app.state["startedAt"] = (datetime.now(timezone.utc) - timedelta(seconds=seconds_since_start)).isoformat(
+                    timespec="milliseconds")
+                state = app.public_state()
+                self.assertTrue(state["discoveryRuns"]["pollOverdue"])          # the clock itself still says how old it is
+                self.assertTrue(state["bodyFetch"]["durable"]["pollOverdue"])
+                self.assertEqual(state["health"]["issues"], [])
+                self.assertEqual(state["health"]["status"], "ready")
+                self.assertTrue(state["startupGrace"]["active"])
+                self.assertEqual(state["startupGrace"]["graceSeconds"], grace)
+                app.sync_health_incidents()
+                self.assertIsNone(self.incident("discovery:worker"))
+
+        app.state["startedAt"] = self.past_start(app)
+        after = app.public_state()
+        self.assertFalse(after["startupGrace"]["active"])
+        self.assertEqual(after["health"]["issues"], ["body-fetch-stale", "discovery-poll-stale"])
+        app.sync_health_incidents()
+        self.assertEqual(self.incident("discovery:worker")["code"], "discovery-poll-stale")
+
+    def test_dec_7_the_startup_grace_never_hides_a_stalled_main_cycle(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        app.state.update({"ready": True, "lastCycleAt": "2026-01-01T00:00:00+00:00"})
+        state = app.public_state()
+        self.assertTrue(state["startupGrace"]["active"])
+        self.assertIn("monitor-stale", state["health"]["issues"])
+
+    def test_dec_7_the_retention_purge_runs_after_the_hourly_backup_logs_and_is_on_health(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        with patch.dict(os.environ, {"RESEARCH_RETENTION_PURGE_ENABLED": ""}):
+            self.assertIsNone(app.enforce_data_retention())
+            off = app.public_state()["retentionPurge"]
+            self.assertEqual((off["enabled"], off["lastRunAt"], off["runsSinceStart"]), (False, None, 0))
+        calls = []
+        def one_pass():
+            calls.append("backup")
+            app.stop_event.set()                  # one hourly pass, then the service stops
+            return True
+        with patch.dict(os.environ, {"RESEARCH_RETENTION_PURGE_ENABLED": "true"}), \
+                patch.object(service.persistence, "recover_latest_backup", return_value=None), \
+                patch.object(app, "perform_backup", side_effect=one_pass), \
+                patch("builtins.print") as printed:
+            app.run_backup()
+            health = app.public_state()["retentionPurge"]
+        self.assertEqual(calls, ["backup"])
+        events = [json.loads(call.args[0]) for call in printed.call_args_list
+                  if call.args and isinstance(call.args[0], str) and call.args[0].startswith("{")]
+        purge = [event for event in events if event.get("event") == "retention-purge"]
+        self.assertEqual(len(purge), 1)
+        self.assertEqual(purge[0]["status"], "purged")
+        self.assertTrue(health["enabled"])
+        self.assertEqual((health["lastStatus"], health["lastError"], health["runsSinceStart"]), ("purged", None, 1))
+        self.assertIsNotNone(health["lastRunAt"])
+        self.assertEqual(set(health["lastCounts"]), {"inactiveDevices", "orphanRows", "testAttempts", "deletedQuestionText",
+                                                     "erasureLog"})
+        self.assertNotIn("user_", json.dumps(health))
+
+    def test_dec_7_a_failed_retention_purge_is_logged_and_shown_without_its_message(self):
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        with patch.dict(os.environ, {"RESEARCH_RETENTION_PURGE_ENABLED": "true"}), \
+                patch.object(service.member_data_retention, "purge_expired", side_effect=sqlite3.OperationalError("secret detail")), \
+                patch("builtins.print") as printed:
+            app.enforce_data_retention()
+        self.assertEqual(json.loads(printed.call_args.args[0]), {"event": "retention-purge-failed", "error": "OperationalError"})
+        health = app.public_state()["retentionPurge"]
+        self.assertEqual((health["lastStatus"], health["lastError"]), ("failed", "OperationalError"))
+        self.assertNotIn("secret", json.dumps(health))
 
     def outage_app(self, started_minutes_ago):
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
@@ -1181,7 +1278,7 @@ class ResearchServiceTests(unittest.TestCase):
             monitor.record_body_fetch_poll(db, service.utc_now(), 0)
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
         recent = service.utc_now()
-        app.state.update({"ready": True, "lastCycleAt": recent})
+        app.state.update({"ready": True, "lastCycleAt": recent, "startedAt": self.past_start(app)})
         app.state["backup"].update({"healthy": True, "lastSuccessAt": recent})
         app.state["incidentWatch"]["healthy"] = True
 
@@ -1683,6 +1780,7 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(summary["updatedBaselineNeverFetched24Hours"], 1)
         self.assertEqual(summary["updatedExtractionPending24Hours"], 0)
 
+    @patch.dict(os.environ, {"RESEARCH_API_TOKEN": "health-test-token"})
     def test_liveness_does_not_wait_for_first_official_source_cycle(self):
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
         server = service.ThreadingHTTPServer(("127.0.0.1", 0), service.Handler)
@@ -1694,11 +1792,12 @@ class ResearchServiceTests(unittest.TestCase):
             with urlopen(f"{base}/livez", timeout=2) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.loads(response.read()), {"ok": True, "status": "alive"})
-            with urlopen(f"{base}/health", timeout=2) as response:
+            auth = {"Authorization": "Bearer health-test-token"}
+            with urlopen(Request(f"{base}/health", headers=auth), timeout=2) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.loads(response.read())["health"]["status"], "starting")
             with self.assertRaises(HTTPError) as starting:
-                urlopen(f"{base}/readyz", timeout=2)
+                urlopen(Request(f"{base}/readyz", headers=auth), timeout=2)
             self.assertEqual(starting.exception.code, 503)
             self.assertEqual(json.loads(starting.exception.read())["health"]["status"], "starting")
         finally:

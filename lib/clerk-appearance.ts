@@ -14,6 +14,9 @@ export const clerkAppearance = {
     cardBox: { width: "100%", boxShadow: "none" },
     card: { padding: "24px", boxShadow: "none" },
     headerTitle: { fontSize: "20px", lineHeight: "1.5" },
+    // The account screen's side title (アカウント / Account) is one word: on a wide screen Clerk's column is a few pixels too
+    // narrow for the Japanese word at Clerk's size and it broke as アカ / ウント (display audit, Dec 7). Keep it on one line.
+    navbar: { "& h1": { whiteSpace: "nowrap" } },
     footerAction: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "6px" },
     footerActionText: { margin: 0, textAlign: "center" },
     footerActionLink: { display: "inline", margin: 0, color: accent },

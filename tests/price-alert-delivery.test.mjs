@@ -25,7 +25,8 @@ test("the site gives the monitor the member's watchlist key and passes on the mo
   assert.match(route, /priceAlerts: config\.enabled === true && config\.priceAlerts === true/);
   const service = read("../scripts/research/service.py");
   assert.match(service, /"priceAlerts": price_alerts\.enabled\(\)/);
-  assert.match(service, /self\.price_alert_thread\.start\(\)/);
+  assert.match(service, /self\.price_alert_thread = self\.supervisor\.thread\("price-alerts"/);
+  assert.match(service, /self\.supervisor\.start_all\(\)/);   // Dec 7: every registered thread starts from the registry
   const monitor = read("../scripts/research/price_alerts.py");
   assert.match(monitor, /get\('PRICE_ALERT_PUSH_ENABLED', ''\)\.strip\(\)\.lower\(\) == 'true'/, "off unless the owner turns it on");
 });

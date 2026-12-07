@@ -11,6 +11,8 @@ COPY lib/research/dives lib/research/dives
 COPY scripts/research/requirements.txt scripts/research/requirements.txt
 RUN pip install --no-cache-dir -r scripts/research/requirements.txt
 COPY scripts/research scripts/research
+# Dec 7: the daily off-site copy (scripts/research/offsite_backup.py) reuses the reviewed encrypt/readback/restore code.
+COPY scripts/tech-phase/external_research_backup.py scripts/tech-phase/external_research_backup.py
 
 RUN useradd --create-home --uid 10001 monitor \
   && mkdir -p /data \

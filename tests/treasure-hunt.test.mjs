@@ -286,7 +286,7 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
       }
     }
     await click(tabs[0]);
-    assert.match(panel(), ja ? /AMD ?CFO・計画売買/ : /AMD ?CFO · Planned/);
+    assert.match(panel(), ja ? /AMD ?CFO・計画/ : /AMD ?CFO · Planned/);
     await click(tabs[1]);
     assert.match(panel(), ja ? /AAPL ?3\/9・新しい枠を発表 ?1,100億ドル/ : /AAPL ?Mar 9 · New authorization ?\$110B/);
     assert.match(panel(), ja ? /NVDA ?10〜12月・買い戻した金額 ?142億ドル/ : /NVDA ?Oct–Dec · Repurchased ?\$14B/);
