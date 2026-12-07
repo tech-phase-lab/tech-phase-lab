@@ -30,7 +30,9 @@ export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = fals
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Clerk's script, Clerk Protect (seen on production /research, Nov 19) and Cloudflare Turnstile (Clerk bot protection on sign-up).
-    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, "https://challenges.cloudflare.com", ...previewScript]],
+    // Clerk Protect also loads probe scripts from its per-visit hosts: the only report production sent from Dec 6 to Dec 7
+    // (script-src-elem, *.client.protect.clerk.com). Without it an enforced policy would break Clerk's bot protection.
+    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, CLERK_PROTECT_PROBE, "https://challenges.cloudflare.com", ...previewScript]],
     // Inline style attributes are used throughout; /start loads Google Fonts.
     ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"]],
     // Notes / RIZEL'S DESK show owner-provided images from any HTTPS host; Clerk avatars; favicons.
