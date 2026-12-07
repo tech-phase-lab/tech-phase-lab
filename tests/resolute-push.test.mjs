@@ -234,7 +234,7 @@ test("copy: phone notification wording across RESOLUTE screens, LP, diagnosis an
     [files.alerts, "届く通知の例"], [files.tonight, "お知らせの内容はもう読みましたね。"], [files.tonight, "You’ve read the alert. Now take a breath."],
     [files.lp, "選んだ朝の時間にスマホ通知でお知らせします。"], [files.diagnosis, "スマホ通知が届くので"],
     // The legal pages are the lawyer-reviewed full texts since Nov 17; their notification wording is checked here.
-    [files.privacy, "ブラウザ通知(Web Push)やスマートフォンへの通知に必要な端末の識別情報"], [files.terms, "ブラウザ通知やスマートフォンへの通知などは"]];
+    [files.privacy, "ブラウザやスマートフォンに通知を送るための端末の識別情報"], [files.terms, "ブラウザ通知やスマートフォンへの通知などは"]];
   for (const [text, phrase] of present) assert.ok(text.includes(phrase), phrase);
   // The email itself stays as it is (fallback): templates and unsubscribe unchanged.
   assert.match(read("../lib/resolute/mail-templates.ts"), /【RESOLUTE】あなたの計画のラインに届いた銘柄があります/);

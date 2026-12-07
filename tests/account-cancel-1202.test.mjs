@@ -302,7 +302,7 @@ test("the operator account still cannot be deleted and says so; English deletion
 test("the privacy policy says how payment records are kept after deletion (ja and en)", async () => {
   const { default: ja } = await import("../lib/legal/privacy-ja.ts");
   const { default: en } = await import("../lib/legal/privacy-en.ts");
-  assert.ok(ja.includes("お支払いの記録は、法令で保存が必要な期間、保管します。"));
+  assert.ok(ja.includes("お支払いの記録は法令で決められた期間保管します。"));
   assert.ok(en.includes("Payment records are kept for the period required by law."));
   // Owner, Dec 7: after withdrawal the records are kept pseudonymised (erase_member: user_id -> user_erased + random hex, no lookup table).
   assert.ok(ja.includes("退会後は、アカウントのIDを無作為の文字列に置き換え、そのままでは本人がわからない形で保管します。"));
