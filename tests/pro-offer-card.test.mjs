@@ -84,18 +84,18 @@ test('price figures use Noto Serif JP 700 on both cards, loaded lazily (preloade
   for (const f of ['pro-offer-card.tsx', 'plan-cards.tsx']) assert.match(readFileSync(new URL('../app/research/' + f, import.meta.url), 'utf8'), /priceFont\.variable/);
 });
 
-test('owner pack yearly-first-1207: 「初回限定!!」 / "At Signup Only" only with 年額 chosen, right above the 17%OFF bubble; ineligible members see no yearly at all', () => {
+test('owner pack yearly-first-1207: 「初回限定!!」 / "First time" only with 年額 chosen, right above the 17%OFF bubble; ineligible members see no yearly at all', () => {
   // First paint is monthly: the bubble alone, exactly as before, in every branch.
   for (const extra of [{ href: undefined, onSubscribe: () => {} }, { href: undefined, onSubscribe: () => {}, onCardSubscribe: () => {} }, { href: '/research/pro', cardCheck: true }, { href: undefined, signInHref: '/research/account' }])
     for (const ja of [true, false]) {
       const out = html(ja, extra);
-      assert.doesNotMatch(out, /初回限定|At Signup Only|data-first-time/);
+      assert.doesNotMatch(out, /初回限定|First time|data-first-time/);
       assert.match(out, /<span class="bubbleStack" aria-hidden="true"><span class="bubble">(17%OFF|17% OFF)<i><\/i><\/span><\/span>/);
     }
   // Not eligible for yearly: no 年額 tab, no bubble, no tag; the price stays monthly.
   for (const ja of [true, false]) {
     const out = html(ja, { href: undefined, onSubscribe: () => {}, yearlyEligible: false });
-    assert.doesNotMatch(out, /年額|Yearly|17%OFF|17% OFF|初回限定|At Signup Only|bubble/);
+    assert.doesNotMatch(out, /年額|Yearly|17%OFF|17% OFF|初回限定|First time|bubble/);
     assert.match(out, ja ? /2,980円/ : /\$20</);
   }
   // The tag: the bubble's shape and type, red and white, 3px above it, no tail, never a capsule; the stack sits where the bubble was.
@@ -106,7 +106,7 @@ test('owner pack yearly-first-1207: 「初回限定!!」 / "At Signup Only" only
   assert.doesNotMatch(css, /\.firstTime i/);
   // 年額 chosen: the tag comes first in the stack, so it sits above the bubble.
   const src = readFileSync(new URL('../app/research/pro-offer-card.tsx', import.meta.url), 'utf8');
-  assert.match(src, /\{period === "year" && <span className=\{styles\.firstTime\} data-first-time="">\{t\("初回限定!!", "At Signup Only"\)\}<\/span>\}\n\s*<span className=\{styles\.bubble\}>/);
+  assert.match(src, /\{period === "year" && <span className=\{styles\.firstTime\} data-first-time="">\{t\("初回限定!!", "First time"\)\}<\/span>\}\n\s*<span className=\{styles\.bubble\}>/);
   // The account card reads the billing service's yearlyEligible (missing = eligible); the owner's preview always shows yearly.
   const data = load('../app/research/account/account-data.ts', { '@/lib/research/display-time': { displayParts: () => ({}), formatDisplay: () => '' } });
   const base = { verification: 'verified', status: 'none' };

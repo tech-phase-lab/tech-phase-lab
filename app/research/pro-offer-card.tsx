@@ -127,7 +127,7 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
         {tab(period === "month", t("月額", "Monthly"), () => pick(null, "month"))}
         {yearlyEligible && <span className={styles.yearTab}><span className={styles.bubbleStack} aria-hidden="true">
           {/* 年額 chosen: 「初回限定!!」 right above the bubble (owner pack yearly-first-1207). Monthly: the bubble alone, as before. */}
-          {period === "year" && <span className={styles.firstTime} data-first-time="">{t("初回限定!!", "At Signup Only")}</span>}
+          {period === "year" && <span className={styles.firstTime} data-first-time="">{t("初回限定!!", "First time")}</span>}
           <span className={styles.bubble}>{t("17%OFF", "17% OFF")}<i /></span></span>{tab(period === "year", t("年額", "Yearly"), () => pick(null, "year"))}</span>}
       </div>
     </div>

@@ -2,25 +2,35 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText } from "../lib/research/pro-join.ts";
+import { ACCOUNT_HREF, JOIN_HREF, joinCurrency, joinPanelMode, joinPanelText, joinYearlyShown } from "../lib/research/pro-join.ts";
 import { addFavoriteToList, watchlistSlots } from "../lib/research/favorite-lists.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const desktop = css => { const at = css.indexOf("@media (min-width:1024px)") >= 0 ? css.indexOf("@media (min-width:1024px)") : css.indexOf("@media (min-width: 1024px)"); assert.ok(at >= 0, "has a 1024px block"); return css.slice(at); };
 
 test("sign-up box: yen and dollar figures, the owner's English, the existing purchase flow", () => {
-  assert.deepEqual(joinPanelText("JPY", true), { price: "¥2,980", unit: "/ 月", yearly: "年額 ¥29,800（2か月分お得）", start: "PROに申し込む", cancel: "いつでも解約できます", member: "PRO会員です", account: "マイアカウントへ" });
+  assert.deepEqual(joinPanelText("JPY", true), { price: "¥2,980", unit: "/ 月", yearly: "年額 ¥29,800（17%OFF）", start: "PROに申し込む", cancel: "いつでも解約できます", member: "PRO会員です", account: "マイアカウントへ" });
   const en = joinPanelText("USD", false);
   assert.equal(`${en.price} ${en.unit}`, "$20 / month");
-  assert.equal(en.yearly, "Yearly $200 (2 months free)");
+  assert.equal(en.yearly, "Yearly $200 (17% OFF)");
   assert.equal(en.start, "Start PRO");
   assert.equal(en.cancel, "Cancel anytime");
-  assert.equal(joinPanelText("USD", true).yearly, "年額 $200（2か月分お得）");
+  assert.equal(joinPanelText("USD", true).yearly, "年額 $200（17%OFF）");
   assert.equal(joinCurrency(undefined, true), "JPY");
   assert.equal(joinCurrency(undefined, false), "USD");
   assert.equal(joinCurrency("USD", true), "USD", "a dollar choice made on a PRO card is kept");
   assert.equal(JOIN_HREF, "/research/pro", "the same purchase flow as 「PROではじめる」");
   assert.equal(ACCOUNT_HREF, "/research/account");
+});
+
+test("sign-up box (owner, Dec 7): the yearly line is hidden only for yearlyEligible false, and keeps its place so nothing moves", () => {
+  for (const v of [{ yearlyEligible: true }, { yearlyEligible: null }, {}, null, undefined, { error: "sign-in" }]) assert.equal(joinYearlyShown(v), true);
+  assert.equal(joinYearlyShown({ yearlyEligible: false }), false);
+  const panel = read("../app/research/pro-experience/join-panel.tsx");
+  assert.match(panel, /<p className=\{styles\.yearly\} style=\{yearly \? undefined : \{ visibility: "hidden" \}\}/);
+  assert.match(panel, /fetch\("\/api\/research\/account\/contract"/);
+  // The owner's accounts are "member" in this box (they never see the sign-up), so they are never asked.
+  assert.match(panel, /if \(mode !== "join"\) return;/);
 });
 
 test("sign-up box: PRO members and the owner's accounts see 「PRO会員です」, never the button; nothing flashes before the check", () => {

@@ -12,12 +12,18 @@ export function joinPanelText(currency: JoinCurrency, ja: boolean) {
   return {
     price: MONTH[currency],
     unit: ja ? "/ 月" : "/ month",
-    yearly: ja ? `年額 ${YEAR[currency]}（2か月分お得）` : `Yearly ${YEAR[currency]} (2 months free)`,
+    yearly: ja ? `年額 ${YEAR[currency]}（17%OFF）` : `Yearly ${YEAR[currency]} (17% OFF)`,
     start: ja ? "PROに申し込む" : "Start PRO",
     cancel: ja ? "いつでも解約できます" : "Cancel anytime",
     member: ja ? "PRO会員です" : "You're a PRO member",
     account: ja ? "マイアカウントへ" : "Go to my account",
   };
+}
+
+/** Whether the box shows the yearly line (owner, Dec 7): hidden only when the billing service says this member may not choose
+ * yearly (`yearlyEligible` false in /api/research/account/contract); true, null, missing, signed out or unreadable show it. */
+export function joinYearlyShown(contract: unknown): boolean {
+  return !(contract && typeof contract === "object" && (contract as { yearlyEligible?: unknown }).yearlyEligible === false);
 }
 
 /** Yen unless the reader picked dollars on a PRO card in this tab, or reads in English (the PRO card's own first choice). */
