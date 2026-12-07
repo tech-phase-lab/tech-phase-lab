@@ -165,7 +165,10 @@ test('特商法: start within 2 days of payment and "no withdrawal after applyin
 test('privacy: the four purposes first, the existing ones not covered by them kept', () => {
   const ja = privacyJa.split('## 3. 利用目的')[1].split('## 4.')[0].split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2));
   assert.deepEqual(ja, ['会員登録と本人確認のため', 'サービスの料金の請求のため', '料金や更新のご案内メールを送るため', 'サービスの向上のため',
-    '本サービスと本商品の提供、ログイン、契約や購入の管理、更新時期のお知らせ、自動更新の課金、診断の結果とルールの保存・表示、ルールに基づく通知', '通知の送信', 'お問い合わせへの回答', '不正利用の防止、障害の原因調査', '重要なお知らせの連絡']);
+    '本サービスと本商品の提供、ログイン、契約や購入の管理、更新時期のお知らせ、自動更新の課金、診断の結果とルールの保存と表示、ルールに基づく通知', '通知の送信', 'お問い合わせへの回答', '不正利用の防止と障害の原因調査', '重要なお知らせの連絡']);
+  // Owner, Dec 7: the third-party sentence lives here since the external-provider section was removed.
+  assert.ok(privacyJa.split('## 3. 利用目的')[1].split('## 4.')[0].includes('個人情報保護法で認められる場合を除き、ご本人の同意なく個人データを第三者に提供しません。'));
+  assert.ok(privacyEn.includes('We do not provide personal data to third parties without your consent, except as permitted by the Act on the Protection of Personal Information.'));
   const en = privacyEn.split('## 3. How We Use Information')[1].split('## 4.')[0].split('\n').filter(l => l.startsWith('- '));
   assert.equal(en.length, 9); assert.equal(en[0], '- To register members and verify their identity');
 });
@@ -201,7 +204,7 @@ test('RESOLUTE auto-renewal copy: LP FAQ, 特商法, Terms Article 21 and privac
   assert.ok(termsJa.includes('4. 決済完了後2日以内に利用を開始できます。')); assert.doesNotMatch(termsJa, /すぐに使え/);
   assert.ok(termsEn.includes('4. You can start using the Product within 2 days after payment is completed.')); assert.doesNotMatch(termsEn, /right after purchase/);
   assert.ok(privacyJa.includes('自動更新のためにPayPalが発行する支払い方法の識別子') && privacyJa.includes('自動更新の課金'));
-  assert.ok(privacyEn.includes('the payment method identifier issued by PayPal (for automatic renewal)'));
+  assert.ok(privacyEn.includes('the payment method identifier PayPal issues for automatic renewal'));
 });
 
 test('no page says RESOLUTE is never charged or renewed automatically any more', () => {

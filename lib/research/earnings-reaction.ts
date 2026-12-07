@@ -16,7 +16,7 @@ export function reactionLines(quote: ReactionQuote | null | undefined, releasedA
   // A pre-market / after-hours move of ±0.00% is left out, as on the market board (owner, Nov 27), and so is a print stamped inside the regular
   // session (owner, Nov 29): shownExtended.
   const x = shownExtended(quote.extended);
-  if (x && Date.parse(x.asOf) >= since) out.push({ label: x.session === "pre" ? "プレマーケット" : "時間外", labelEn: x.session === "pre" ? "Pre-market" : "After hours", percent: x.percentChange, at: x.asOf, base: "通常取引の終値比", baseEn: "vs. regular-session close" });
+  if (x && Date.parse(x.asOf) >= since) out.push({ label: x.session === "pre" ? "プレマーケット" : "アフター", labelEn: x.session === "pre" ? "Pre-market" : "After hours", percent: x.percentChange, at: x.asOf, base: "通常取引の終値比", baseEn: "vs. regular-session close" });
   return out;
 }
 export const percentText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p).toFixed(2)}%`;

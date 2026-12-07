@@ -151,6 +151,15 @@ export function roleLabel(role: string, ja: boolean) {
   return out.slice(0, 2).join(ja ? "・" : " · ");
 }
 
+/** An insider's line in the list: the most senior role only, then 「計画」 / "Planned" for a planned (10b5-1) trade, so it keeps one line on a
+ * phone (owner, Dec 7: 「CEO・取締役・計画売買」 took two lines). The full roles stay in the row's title. */
+const ROLE_RANK = ["CEO", "CFO", "COO", "CTO", "会長", "Chair", "社長", "President", "取締役", "Director", "大株主", "10% owner", "役員", "Officer"];
+export function insiderLine(role: string, planned: boolean, ja: boolean) {
+  const roles = roleLabel(role, ja).split(ja ? "・" : " · ").filter(Boolean);
+  const top = roles.sort((a, b) => ROLE_RANK.indexOf(a) - ROLE_RANK.indexOf(b))[0] ?? "";
+  return [top, planned ? (ja ? "計画" : "Planned") : ""].filter(Boolean).join(ja ? "・" : " · ");
+}
+
 /** The small line above each tab's list (owner's sheet). withYear: the PRO feature tour's sample, whose made-up year must show (owner, Nov 22). */
 export function asOfLine(tab: WhaleTab, data: WhaleSnapshot, ja: boolean, withYear = false) {
   if (tab === "institutions") {
@@ -174,7 +183,7 @@ export const ABOUT: Record<WhaleTab, { ja: string; en: string }> = {
     en: "The share of a company's outstanding shares held by institutional investors, calculated from 13F filings (quarterly, about 2.5 months delayed). Some stocks exceed 100% because lent-out shares are counted twice." },
   short: { ja: "発行済み株数に対する空売り残高の割合です。買い戻しは、空売りをすべて買い戻すのにかかる日数の目安です（空売り残高÷平均出来高）。FINRAが月2回公表しています。",
     en: "Short interest as a percentage of shares outstanding. Days to cover estimates how many days it would take to buy back all short positions (short interest ÷ average volume). Published twice a month by FINRA." },
-  insiders: { ja: "役員や大株主が市場で自社株を売買したときにSECに出す届け出（Form 4）です。計画売買は、あらかじめ決めた計画どおりの売買です。外国企業は対象外です。",
+  insiders: { ja: "役員や大株主が市場で自社株を売買したときにSECに出す届け出（Form 4）です。「計画」は計画売買（あらかじめ決めた計画どおりの売買）です。外国企業は対象外です。",
     en: "Form 4 filings made when officers, directors or major shareholders buy or sell shares on the open market. \"Planned\" means trades made under a pre-set 10b5-1 plan. Foreign companies are not covered." },
   buybacks: { ja: "会社が自分の株を買い戻した金額と、新しく発表した買い戻しの枠です。", en: "The amount a company spent buying back its own shares, and newly announced buyback authorizations." },
 };

@@ -58,7 +58,7 @@ test("result cards reuse the watchlist's sparkline, tag, logo and quotes path; h
   assert.match(rows, /<StockLogo /);
   assert.match(rows, /useQuotes\(tickers, true, false, true\)/);
   assert.match(rows, /IntersectionObserver/);
-  assert.match(rows, /ja \? "時間外" : "After"/);
+  assert.match(rows, /ja \? "アフター" : "After"/); // owner, market-board-1207 §3
   assert.doesNotMatch(rows, /…/);
   assert.match(css, /\.row\{[^}]*height:88px/);
   assert.match(css, /\.quote\{[^}]*font-variant-numeric:tabular-nums/);

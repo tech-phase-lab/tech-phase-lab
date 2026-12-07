@@ -79,20 +79,53 @@ function Compare({ rows, ja }: { rows: NonNullable<Extract<Part, { type: "number
 }
 function Numbers({ part, ja }: { part: Extract<Part, { type: "numbers" }>; ja: boolean }) {
   return <>
-    <div className={styles.cards}>{part.cards.map((card, index) => {
+    <div className={styles.cards}>{cardGroups(part.cards).map(({ heading, cards }, group) => <Fragment key={group}>
+      {heading && <p className={styles.cardGroup}>{heading}</p>}
+      {cards.map((card, index) => {
       const badge = cardBadge(card, ja ? "ja" : "en");
       return <article key={index} className={styles.card}>
-        <h4>{card.label}</h4>
+        <h4><CardLabel label={card.label} /></h4>
         {card.value !== null && <p className={styles.big}><b>{formatNumber(card.value, card.digits)}</b>{card.unit && <small>{card.unit}</small>}</p>}
         {card.outlook !== null && <p className={styles.outlook}><span>{card.value !== null ? (ja ? "次四半期の見通し" : "Next-quarter outlook") : (ja ? "見通し" : "Outlook")}</span> <b className={badge ? styles[`val_${badge.tone}`] : undefined}>{formatNumber(card.outlook)}</b>{(card.outlookUnit || card.unit) && <small>{card.outlookUnit || card.unit}</small>}</p>}
         {card.previous !== null && <p className={styles.previous}><span>{ja ? "前回" : "Previous"}</span> {formatNumber(card.previous, card.digits)}{card.unit}</p>}
         {badge && <p className={`${styles.badge} ${styles[badge.tone]}`}><b>{badge.text}</b><span>{badge.caption}</span></p>}
         {card.range && <p className={styles.range}>{card.range}</p>}
       </article>;
-    })}</div>
+    })}</Fragment>)}</div>
     {part.compare && part.compare.length > 0 && <Compare rows={part.compare} ja={ja} />}
     {part.note && <p className={styles.partNote}>{part.note}</p>}
   </>;
+}
+/** The number cards' short names (owner, Dec 7: one line each, the two cards of a row level). The issue keeps its own wording, which its text
+ * also uses (「ナスダック100連動ETF（QQQ）は週間で…」); only the card heading is shortened. */
+const CARD_LABELS: Readonly<Record<string, string>> = {
+  "ナスダック100連動ETF（QQQ）": "QQQ (NASDAQ100連動)", "S&P500連動ETF（SPY）": "SPY (S&P500連動)",
+  "Semiconductor ETF (SMH)": "Chip ETF (SMH)", "Semiconductor ETF (SOXX)": "Chip ETF (SOXX)", "U.S. Unemployment Rate": "U.S. Jobless Rate",
+};
+const cardLabel = (label: string) => CARD_LABELS[label] ?? label;
+/** The word a card name starts with when a Japanese name follows it after a half-width space (「米雇用統計 失業率」 -> 「米雇用統計」). */
+const cardPrefix = (label: string) => /^(\S+) (?=[^\x00-\x7F])/.exec(label)?.[1] ?? null;
+/** Consecutive number cards whose names share that leading word are shown under it once, as a small heading, and each card keeps the rest
+ * of its name (owner, Dec 7: 「米雇用統計」 over 「非農業部門雇用者数」 and 「失業率」; also 「CRDO」 over 「売上高」「調整後EPS」). English names
+ * and cards without a shared word are shown as they are. */
+type NumberCard = Extract<Part, { type: "numbers" }>["cards"][number];
+function cardGroups(cards: readonly NumberCard[]) {
+  const groups: { heading: string | null; cards: NumberCard[] }[] = [];
+  const named = cards.map(card => ({ ...card, label: cardLabel(card.label) }));
+  for (let i = 0; i < named.length;) {
+    const prefix = cardPrefix(named[i].label);
+    let j = i + 1;
+    while (prefix && j < named.length && cardPrefix(named[j].label) === prefix) j++;
+    if (prefix && j - i >= 2) groups.push({ heading: prefix, cards: named.slice(i, j).map(card => ({ ...card, label: card.label.slice(prefix.length + 1) })) });
+    else { groups.push({ heading: null, cards: [named[i]] }); j = i + 1; }
+    i = j;
+  }
+  return groups;
+}
+/** A card name with a space breaks only at the space: each word is kept whole (owner, Dec 7: 「米雇用統計 非農業部門雇／用者数」 at 390px). */
+function CardLabel({ label }: { label: string }) {
+  const words = label.split(" ");
+  return words.length < 2 ? label : <>{words.map((word, index) => <Fragment key={index}>{index > 0 && " "}<span className={styles.word}>{word}</span></Fragment>)}</>;
 }
 function Timeline({ part, format }: { part: Extract<Part, { type: "timeline" }>; format: Format }) {
   return <ol className={styles.timeline}>{part.points.map((point, index) => <li key={index} className={styles[`dot_${point.tone}`]}>

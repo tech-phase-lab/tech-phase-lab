@@ -20,7 +20,7 @@ test("the pages carry the owner's Markdown byte for byte", () => {
 // policy (days until backups are erased): it stays as written until the real retention is confirmed.
 test("every line of the text is shown exactly as written, no placeholder left", () => {
   for (const [source, placeholders] of [[terms, ["月額2,980円(税込)または年額29,800円(税込)", "東京地方裁判所を第一審の合意管轄"]],
-    [privacy, ["最長30日間", "バックアップを含めて30日以内に削除します"]],
+    [privacy, ["最長35日間", "バックアップを含めて35日以内に削除します"]],
     [commerce, ["| 事業者の氏名 | ご請求があればメールでお知らせします |", "support@techphase.app"]]]) {
     const lines = source.split("\n").filter(line => line.trim()).map(line => line.trimEnd());
     assert.deepEqual(blockTexts(parseLegal(source)), lines);
@@ -28,9 +28,9 @@ test("every line of the text is shown exactly as written, no placeholder left", 
   }
 });
 
-test("terms has 22 articles, privacy 10 sections, and the commerce notice one table each for Tech Phase Research and RESOLUTE", () => {
+test("terms has 22 articles, privacy 9 sections, and the commerce notice one table each for Tech Phase Research and RESOLUTE", () => {
   assert.equal(parseLegal(terms).filter(b => b.kind === "heading").length, 22);
-  assert.equal(parseLegal(privacy).filter(b => b.kind === "heading").length, 10);
+  assert.equal(parseLegal(privacy).filter(b => b.kind === "heading").length, 9); // the external-provider section removed (owner, Dec 7)
   const tables = parseLegal(commerce).filter(b => b.kind === "table");
   assert.deepEqual(parseLegal(commerce).filter(b => b.kind === "heading").map(b => b.text), ["Tech Phase Research", "RESOLUTE"]);
   assert.deepEqual(tables.map(t => t.rows.length), [14, 14]); // + 申し込みの撤回 (lawyer review, Nov 24)

@@ -323,7 +323,7 @@ test("the time line: state then Japan time, in the pack's forms", () => {
   assert.equal(stampLine(at, false, "closed"), "Nov 30 close · Dec 1 06:00 JST");
   assert.equal(stampLine(Date.parse("2026-12-01T14:41:00Z"), true, "regular"), "取引中・12/1 23:41 JST");
   assert.equal(stampLine(at, true, "pre"), "プレ・12/1 06:00 JST");
-  assert.equal(stampLine(at, true, "post"), "時間外・12/1 06:00 JST");
+  assert.equal(stampLine(at, true, "post"), "アフター・12/1 06:00 JST"); // owner, market-board-1207 §3
 });
 test("QR code to techphase.app, drawn in the browser with the library the site already uses", () => {
   assert.equal(SHARE_QR_URL, "https://techphase.app");

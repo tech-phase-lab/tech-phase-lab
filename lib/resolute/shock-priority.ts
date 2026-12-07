@@ -17,6 +17,20 @@ export function watchedEarnings(title: string): string | null {
   if (!RESULTS.test(t)) return null;
   return namedCompanies(t).find(x => WATCHED_EARNINGS_TICKERS.has(x)) ?? null;
 }
+/** The companies whose own hard news moves U.S. tech stocks (owner, Dec 7: 「テスラとスペースX、合併協議打ち切り」「NVDA 台湾出荷再点検」
+ * 「アンソロピックのAI減速」 were not picked; 「こういうの拾えないならRESOLUTE無理だよ」): the mega-caps by ticker, and the AI labs and
+ * Musk companies by name (not listed: no stock price here, but their news moves the listed ones). */
+export const BIG_TECH_TICKERS: ReadonlySet<string> = new Set(['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO', 'TSM', 'AMD', 'NFLX', 'PLTR', 'ORCL', 'MU', 'INTC', 'ASML', 'ARM']);
+export const AI_LABS = /\b(?:OpenAI|Anthropic|xAI|SpaceX|DeepMind|Mistral AI|Oracle|Sam Altman|Altman|Dario Amodei|Amodei|Elon Musk|Musk|ChatGPT|Claude|Gemini)\b|オープンAI|アンソロピック|スペースX|イーロン・マスク|マスク氏/i;
+/** A hard corporate event: a deal or its collapse, a probe, a filing problem, a shipment or production problem, a halt, a delay or a
+ * slowdown, a ban. Not a price move or an opinion (those have their own rules). */
+const HARD_EVENT = /\b(?:merger|merge[sd]?|acquisitions?|acquir\w*|takeover|buyout|deals?|talks|calls? off|called off|scrap\w*|terminat\w*|collaps\w*|abandon\w*|walk(?:s|ed)? away|probes?|investigat\w*|antitrust|lawsuits?|sues?|sued|subpoena\w*|recall\w*|delay\w*|postpon\w*|halt\w*|suspend\w*|paus\w*|slow(?:s|ed|ing|down)?|slowdown|ban(?:s|ned)?|blocks?|blocked|export (?:curbs?|controls?|ban)|shipments?|re-?inspect\w*|inspect\w*|review(?:s|ing)? (?:of )?(?:its |all )?(?:shipments?|orders?|accounts?)|material weakness\w*|restat\w*|late filing|NT 10-[QK]|10-[QK] (?:delay\w*|filing)|accounting|layoffs?|job cuts|outage|breach|hack\w*|resign\w*|ousted|fired|steps? down)\b|合併|買収|協議|打ち切り|撤回|延期|停止|出荷|点検|調査|提訴|訴訟|減速|中断|規制/i;
+/** Big-tech hard news: a big-tech company (BIG_TECH_TICKERS by name or ticker) or an AI lab named in the headline, with a hard event. */
+export function bigTechEvent(title: string): boolean {
+  const t = typeof title === 'string' ? title.normalize('NFKC') : '';
+  if (!HARD_EVENT.test(t)) return false;
+  return AI_LABS.test(t) || namedCompanies(t).some(x => BIG_TECH_TICKERS.has(x));
+}
 export const PRIORITY_TOPICS: readonly PriorityTopic[] = [
   { key: 'crash', ja: '急落・暴落', pattern: /\b(?:plung\w*|crash\w*|sell-?offs?|selloffs?|routs?|tumbl\w*|nosediv\w*|freefall)\b|急落|暴落|急反落|大暴落/i },
   // Index additions and removals (owner, Dec 1: CoreWeave and Nebius leaving the Nasdaq-100 is the kind of story to catch).
@@ -26,6 +40,8 @@ export const PRIORITY_TOPICS: readonly PriorityTopic[] = [
   { key: 'recession', ja: '恐慌・リセッション', pattern: /\b(?:depression|recessions?|recessionary|panic\w*)\b|世界恐慌|恐慌|リセッション|景気後退/i },
   { key: 'downgrade', ja: '格下げ', pattern: /\b(?:downgrad\w*|cut to (?:sell|underperform|underweight|neutral|hold|junk)|creditwatch negative|outlook (?:to )?negative|negative outlook)\b|格下げ|格付け.*引き下げ|見通し.*ネガティブ/i },
   { key: 'resign', ja: '辞任・退任', pattern: /\b(?:resign\w*|step(?:s|ping)? down|stepped down|ousted|ouster|exits?|departure|depart\w*|fired|retir\w+)\b(?=.*\b(?:CEO|CFO|COO|chair\w*|chief|president|founder)\b)|\b(?:CEO|CFO|COO|chair\w*|chief executive|chief financial officer|president|founder)\b.*\b(?:resign\w*|step(?:s|ping)? down|stepped down|ousted|ouster|exits?|departure|to leave|leaves|fired|retir\w+)\b|辞任|退任|解任/i },
+  // Big-tech hard news (owner, Dec 7): a deal ending, a shipment review, an AI lab's slowdown.
+  { key: 'bigtech', ja: '大手テック・AI企業の重要ニュース', pattern: /(?!)/, test: t => bigTechEvent(t) },
   { key: 'tariff', ja: '関税', pattern: /\b(?:tariffs?|duties|trade war)\b|関税|貿易戦争/i },
   { key: 'retaliation', ja: '報復', pattern: /\b(?:retaliat\w*|countermeasures?)\b|報復|対抗措置/i },
   { key: 'hormuz', ja: 'ホルムズ海峡', pattern: /\b(?:Strait of Hormuz|Hormuz)\b|\bIran\w*\b.*\b(?:shipping|tankers?|strait)\b|ホルムズ/i },

@@ -50,7 +50,9 @@
 .lower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;padding-top:12px;border-top:1px solid rgba(217,180,106,.14)}
 .gauges{display:flex;flex-direction:column;gap:12px;min-width:0}
 .gauge{display:flex;flex-direction:column;gap:5px}
-.gaugeHead{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:#8c98ab}
+/* The label and the range each keep one line; when both do not fit (「52-week range  124.50–243.37」 at 360px) the range goes under the
+   label, right-aligned, instead of 「52-week / range」 beside 「124.50– / 243.37」 (display audit, Dec 7). */
+.gaugeHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;font-size:10.5px;color:#8c98ab}.gaugeHead span{white-space:nowrap}.gaugeHead span:last-child{margin-left:auto}
 .gaugeHead span:last-child{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#a3aec0}
 .bar{position:relative;height:5px;border-radius:3px;background:linear-gradient(90deg,rgba(255,123,123,.4),rgba(140,152,171,.2) 50%,rgba(79,227,166,.4))}
 .mark{position:absolute;top:-4px;width:3px;height:13px;margin-left:-1.5px;border-radius:2px;background:#f3d98b}

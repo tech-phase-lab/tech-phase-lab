@@ -44,7 +44,10 @@
 .chips > .chip:not(.root) b[data-long] { font-size: 10px; letter-spacing: 0; overflow-wrap: anywhere; }
 /* A company without a U.S. ticker is shown by its name (owner, Nov 29): set in the text face, not the ticker face. */
 .chip b[data-name], .itHead b[data-name] { font-family: inherit; letter-spacing: 0; }
-.chips > .chip:not(.root) b[data-name] { font-size: 10.5px; line-height: 1.25; overflow-wrap: anywhere; }
+/* A name of two lines starts under the tone dots and leaves room for its tallest glyphs: 「Samsung Electronics」 ran into the dots and into
+   the label under it (display audit, Dec 7). */
+.chips > .chip:not(.root) b[data-name] { margin-top: 5px; font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.chips > .chip:not(.root) b[data-name] + small { margin-top: 1px; }
 .chips > .chip:has(> b[data-name]) { padding-inline: 7px; }
 .chip[data-tone] { border-color: var(--tone); }
 .chip[data-tone="up"] { background: #0f1d2a; } .chip[data-tone="down"] { background: #241d12; } .chip[data-tone="tie"] { background: #0f2220; }

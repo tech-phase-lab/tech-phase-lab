@@ -7,6 +7,7 @@ import { priorityTopics } from './shock-priority.ts';
 import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
 import { namedCompanies } from './risk-companies.ts';
+import { rubricStars, measuredCap } from './shock-rubric.ts';
 /** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
  *
  * What it publishes: the news that actually moved the U.S. market that day, 1–3 stories, confirmed by the day's market wrap
@@ -247,6 +248,9 @@ export type RedoItem = {
   rizel?: { ja: string; by?: string } | null;
   /** An owner-written line or an owner-added story: the owner's text is never checked. */
   owner?: boolean;
+  /** A story the rescue pass planned on an edition without measured numbers (a weekend or holiday edition): published without
+   * numbers, like an owner-added story (owner, Dec 7: 「毎日公開」). */
+  unmeasured?: boolean;
 };
 export const GATE_CODES = ['english', 'no-numbers', 'no-url', 'no-stars', 'bland-line'] as const;
 const stripQuestion = (t: string, q?: string) => { const s = t.trim(); return q && s.endsWith(q) ? s.slice(0, -q.length).trim() : s; };
@@ -257,7 +261,7 @@ export function gateIssues(item: RedoItem, { question, facts }: { question?: str
   if (!isJapaneseText(stripQuestion(item.ja?.content ?? '', question)) || !isJapaneseHeadline(item.ja?.title)) codes.push('english');
   let parts: unknown[] = [];
   try { parts = readingParts(item.market, 'ja'); } catch { parts = []; }
-  if (!parts.length && !item.owner) codes.push('no-numbers');
+  if (!parts.length && !item.owner && !item.unmeasured) codes.push('no-numbers');
   if (!item.url || !/^https:\/\//.test(item.url) || badSourceUrl(item.url)) codes.push('no-url');
   if (!Number.isInteger(item.stars)) codes.push('no-stars');
   if (!item.owner) {
@@ -278,6 +282,20 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
     if (codes.length) skipped.push({ id: x.id, codes }); else chosen.push(x);
   }
   return { chosen, skipped };
+}
+
+// ---- Every edition publishes (owner, Dec 7: the 12/7 edition published nothing). ----
+/** The line codes that only say the line repeats another line (of the day or of the recent days). When the strict pass planned
+ * nothing, the rescue pass accepts a line that breaks only these; every other RIZEL rule still applies. */
+export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat'];
+export const onlySoftCodes = (codes: readonly string[]) => codes.length > 0 && codes.every(c => SOFT_LINE_CODES.includes(c));
+/** A rescued story was not confirmed as the cause of a measured move: ★3 at most (★4 / ★5 only from the large-cap close). */
+export const RESCUE_MAX_STARS = 3;
+/** The ★ of a rescued story that has none from the cause judgement: the keyword rubric's usual ★, moved to the measured move's
+ * table ★ when there is one, capped by measuredCap (★3 without numbers) and RESCUE_MAX_STARS. */
+export function rescueStars(c: { title: string; tickers?: readonly string[]; market: RiskMarket }, basis?: StarBasis): number {
+  const t = tableStars(c.market, basis);
+  return Math.max(1, Math.min(RESCUE_MAX_STARS, measuredCap(rubricStars(c.title, c.tickers ?? [], t), t)));
 }
 
 // ---- The two mails and the publish (owner is a night owl). ----
@@ -324,7 +342,7 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
 // ---- Wraps: what moved the market. ----
 /** A market-close wrap headline (CNBC 「Stock market today」, AP 「How major US stock indexes fared」, Reuters 「Wall St」 closes,
  * MarketWatch / Yahoo Finance close wraps). */
-export const WRAP_TITLE = /\b(?:stock market today|how major us stock indexes fared|wall st(?:reet)?\b.*\b(?:clos\w*|ends?|ended|finish\w*|rall\w*|fall\w*|fell|slid\w*|rise\w*|rose|gain\w*|drops?|dropped|record)|stocks? (?:close|closed|end|ended|finish|finished|settle|settled|rally|rallied|fall|fell|slide|slid|rise|rose|jump|jumped|drop|dropped|sink|sank)|dow,? s&p(?: 500)?,? (?:and |& )?nasdaq|s&p 500,? (?:dow|nasdaq)|nasdaq,? (?:dow|s&p)|(?:dow|s&p 500|nasdaq)(?: composite)? (?:closes|closed|ends|ended|finishes|finished|rallies|rallied|falls|fell|jumps|jumped|slides|slid|sinks|sank|rises|rose|gains|gained))\b/i;
+export const WRAP_TITLE = /\b(?:stock market today|markets wrap|how major us stock indexes fared|wall st(?:reet)?\b.*\b(?:clos\w*|ends?|ended|finish\w*|rall\w*|fall\w*|fell|slid\w*|rise\w*|rose|gain\w*|drops?|dropped|record)|stocks? (?:close|closed|end|ended|finish|finished|settle|settled|rally|rallied|fall|fell|slide|slid|rise|rose|jump|jumped|drop|dropped|sink|sank)|dow,? s&p(?: 500)?,? (?:and |& )?nasdaq|s&p 500,? (?:dow|nasdaq)|nasdaq,? (?:dow|s&p)|(?:dow|s&p 500|nasdaq)(?: composite)? (?:closes|closed|ends|ended|finishes|finished|rallies|rallied|falls|fell|jumps|jumped|slides|slid|sinks|sank|rises|rose|gains|gained))\b/i;
 /** Two index names and a move in one headline (「Dow clinches 6th straight day of gains as tech rally boosts Nasdaq, S&P 500」). */
 const TWO_INDEXES = /\b(?:Dow|S&P(?: 500)?|Nasdaq)\b.*\b(?:Dow|S&P(?: 500)?|Nasdaq)\b/i;
 const MOVE_WORD = /\b(?:gain\w*|ris\w*|rose|climb\w*|rall\w*|fall\w*|fell|drop\w*|slid\w*|sink\w*|sank|tumbl\w*|jump\w*|record|ends?|ended|close\w*|boost\w*|weigh\w*)\b/i;

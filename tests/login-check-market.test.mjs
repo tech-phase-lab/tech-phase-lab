@@ -126,7 +126,8 @@ test("closed-day band: one line — the close, a thin rule, 「プレ開始ま�
   assert.match(band, /if \(left <= 0\) return open;/);
   assert.match(band, /<span className=\{styles\.closedText\}>\{closedDayCloseLabel\(close, ja\)\}<\/span>\n    <i className=\{styles\.closedRule\} aria-hidden="true" \/>\n    <span className=\{styles\.closedText\}>\{preMarketCountdownLead\(ja\)\}<\/span>\n    <b className=\{styles\.countdown\}>\{preMarketCountdown\(left, ja\)\}<\/b>/);
   assert.match(board, /bandClose && now !== null \? <ClosedBand ja=\{ja\} close=\{bandClose\} opensAt=\{nextPreMarketOpen\(new Date\(now\)\)\}/);
-  assert.match(board, /const extSlot = phase !== null && !closedDay && /); // no after-hours line on a closed day, as before
+  // Owner, market-board-1207 §1: more than 24 hours before the pre-market the band names the day and time it opens, never a count with days.
+  assert.match(band, /if \(left > PRE_COUNTDOWN_MS\) return <span className=\{styles\.closedBand\}>[^]*?<span className=\{styles\.closedText\}>\{preMarketOpensLead\(ja\)\}<\/span>\n    <span className=\{styles\.opensAt\}>\{preMarketOpensAt\(opensAt, ja\)\}<\/span>/);
   const css = read("app/research/price/board.module.css");
   assert.match(css, /\.state\[data-closed-band\]\{flex-wrap:nowrap;padding:7px 6px 5px\}/);
   assert.match(css, /\.closedBand\{display:flex;align-items:center;justify-content:center;[^}]*white-space:nowrap;line-height:1\}/);

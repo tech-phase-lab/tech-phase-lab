@@ -22,7 +22,7 @@
 .askBar{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;min-height:64px;margin:0 0 16px;padding:0 18px;border:1px solid #6e5a2a;border-radius:20px;background:linear-gradient(160deg,#1c160a,#0d1016 70%);color:#ecdcb0;font:inherit;text-align:left;cursor:pointer}
 .askBar:disabled{opacity:.6;cursor:default}
 .askBarIcon{display:inline-flex;color:#d8b36a}.askBarIcon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.askBar b{flex:1;font-size:19px;font-weight:500}
+.askBar b{flex:1;min-width:0;font-size:19px;font-weight:500;white-space:nowrap}
 .askBar small{padding:6px 14px;border:1px solid #3a3f4a;border-radius:999px;font:14px ui-monospace,monospace;letter-spacing:.04em;color:#a99876;white-space:nowrap}
 .askPanel{margin:0 0 16px;padding:18px;border:1px solid #6e5a2a;border-radius:24px;background:linear-gradient(160deg,#1c160a,#0d1016 70%)}
 .askPanel header{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
@@ -69,5 +69,8 @@
 .trash svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .trash:disabled{opacity:.4}
 .askMore{display:block;margin:18px auto 0;min-height:46px;padding:0 26px;border:1px solid #6e5a2a;border-radius:999px;background:transparent;color:#e7c982;font:500 16px inherit;font-family:inherit;cursor:pointer}
-@media(max-width:420px){.askBar{padding:0 14px}.askBar b{font-size:17px}.qText{font-size:18px}.a p{font-size:17px}}
+/* Phones: 「リゼルに質問する」 keeps one line beside 「今日あと 2 件」 (display audit, Dec 7: it broke as 「…質問す／る」 at 360px). */
+@media(max-width:420px){.askBar{gap:10px;padding:0 14px}.askBar b{font-size:17px}.qText{font-size:18px}.a p{font-size:17px}}
+/* 360px: 10px narrower side padding inside 「今日あと 2 件」 (same text size), so 「リゼルに質問する」 keeps one line. */
+@media(max-width:374px){.askBar small{padding:6px 9px}}
 .askChips{gap:6px}.askChips span{padding:5px 11px;font-size:13px}

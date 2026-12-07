@@ -4,6 +4,7 @@
  * shock-candidates.mjs editionIntake) drops them before the AI sees them. Concrete events (announcements, guidance, results, deals,
  * regulation, index additions and removals) are preferred. Plain regular expressions only; deterministic. */
 import { isBarePriceMove } from './risk-scope.ts';
+import { bigTechEvent } from './shock-priority.ts';
 
 export type NotNewsKind = 'futures' | 'opinion' | 'chatter' | 'price-only';
 export const NOT_NEWS_KINDS: readonly NotNewsKind[] = ['futures', 'opinion', 'chatter', 'price-only'];
@@ -23,7 +24,10 @@ export function notNewsKind(title: string, publisher?: string | null): NotNewsKi
   if (!t) return null;
   const p = typeof publisher === 'string' ? publisher.trim() : '';
   if (FUTURES.test(t)) return 'futures';
-  if (OPINION_OUTLETS.test(p) || /^Seeking Alpha$/i.test(p) && ANALYSIS_TITLE.test(t) || OPINION.test(t)) return 'opinion';
+  if (OPINION.test(t)) return 'opinion';
+  // Dec 7: an outlet that mostly writes opinion (Investor's Business Daily, Zacks, Seeking Alpha) also reports hard news; a headline
+  // that states a big-tech or AI-lab hard event (shock-priority bigTechEvent: 「Tesla, SpaceX end merger talks」) is news.
+  if ((OPINION_OUTLETS.test(p) || /^Seeking Alpha$/i.test(p) && ANALYSIS_TITLE.test(t)) && !bigTechEvent(t)) return 'opinion';
   if (CHATTER.test(t)) return 'chatter';
   if (isBarePriceMove(t)) return 'price-only';
   return null;

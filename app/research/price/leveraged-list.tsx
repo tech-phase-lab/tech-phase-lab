@@ -13,7 +13,7 @@ const EVERY_MS = 60_000, QUICK_RETRY_MS = 8_000, QUICK_TRIES = 8, READ_TIMEOUT_M
 
 /** マーケット「レバETF」(owner, Nov 25; FREE page, so mint and no gold): the long 2x / 3x funds in compact rows. Left: the fund's ticker and its
  * 「2倍」/「3倍」 mark, under it the stock and that stock's day change only. Right: price and day change, under them the pre-market / after-hours
- * price and change with its 「プレ」/「時間外」 mark while that session is under way. Nothing is cut with an ellipsis. */
+ * price and change with its 「プレ」/「アフター」 mark while that session is under way. Nothing is cut with an ellipsis. */
 export default function LeveragedList({ ja }: { ja: boolean }) {
   const [sort, setSort] = useState<LeveragedSort>("gainers");
   const [state, setState] = useState(LEVERAGED_START);
@@ -42,7 +42,7 @@ export default function LeveragedList({ ja }: { ja: boolean }) {
   const now = useMinute();
   // The refresh stopped: the whole last list stays, with the time it is from.
   const asOf = rows?.length && state.at !== null && now !== null && now - state.at > LEVERAGED_STALE_MS ? leveragedAsOf(state.at, ja) : null;
-  const sessionRow = rows?.find(row => row.extended), sessionMark = sessionRow?.extended ? sessionRow.extended.session === "pre" ? t("プレ", "Pre") : t("時間外", "After") : "";
+  const sessionRow = rows?.find(row => row.extended), sessionMark = sessionRow?.extended ? sessionRow.extended.session === "pre" ? t("プレ", "Pre") : t("アフター", "After") : "";
   return <section className={styles.wrap} aria-label={t("レバレッジETF", "Leveraged ETFs")}>
     <div className={styles.sorts} role="group" aria-label={t("並び替え", "Sort")}>{LEVERAGED_SORTS.map(item =>
       <button key={item} type="button" aria-pressed={sort === item} onClick={() => setSort(item)}>{SORT_LABEL[item][ja ? "ja" : "en"]}</button>)}</div>
@@ -51,7 +51,7 @@ export default function LeveragedList({ ja }: { ja: boolean }) {
     {rows === null ? <p className={styles.note} role="status">{t("読み込み中…", "Loading…")}</p>
       : !rows.length ? <p className={styles.note} role="status">{t("データを取得できませんでした", "Data could not be loaded")}</p>
       : <ul className={styles.rows}>{rows.map(row => {
-        const mark = row.extended ? row.extended.session === "pre" ? t("プレ", "Pre") : t("時間外", "After") : "";
+        const mark = row.extended ? row.extended.session === "pre" ? t("プレ", "Pre") : t("アフター", "After") : "";
         // Owner, Dec 3: while a pre-market / after-hours session is under way (another row shows one), a row without a trade yet keeps the same
         // place with a grey 「—」 and the session's mark, and switches to the number once a trade comes in.
         const slot = !row.extended && sessionMark ? sessionMark : "";
