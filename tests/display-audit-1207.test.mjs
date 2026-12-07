@@ -6,6 +6,9 @@ import { readFileSync } from "node:fs";
 import { chainBoxName, chainNodeLabel } from "../lib/research/chain-map-core.ts";
 import { shortCompanyName } from "../lib/research/company-short-name.ts";
 import { sectorChipText } from "../lib/research/watchlist-sector.ts";
+import { THEMES } from "../lib/research/theme-definitions.ts";
+import { SEARCH_THEMES } from "../lib/research/search-themes.ts";
+import { insiderLine } from "../lib/research/whale-moves.ts";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -16,10 +19,11 @@ test("Financial Radar: beside 体力ランキング only 「決算ごとに自�
   assert.match(css, /\.ranking h2 \{[^}]*white-space: nowrap;/);
 });
 
-test("earnings tiles: a range breaks only after 〜 / –, and the numbers shrink together to fit a phone column", () => {
+test("earnings tiles: a number breaks only between its pieces, and never shrinks below 14px", () => {
   const dive = read("app/research/companies/earnings-dive.tsx"), css = read("app/research/companies/earnings-dive.module.css");
   assert.match(dive, /const RANGE = \/\^\(\.\*\?\[\\d\.,\]\)\(\[〜–\]\)\(\.\+\)\$\/;/);
-  assert.match(dive, /<b>\{range\[1\]\}\{range\[2\]\}<\/b><wbr \/><b>\{range\[3\]\}<\/b>/);
+  assert.match(dive, /\{index > 0 && <wbr \/>\}<b>\{piece\}<\/b>/);
+  assert.match(css, /font-size:max\(14px,min\(/);
   assert.equal((dive.match(/<strong><TileValue value=\{tile\.value\} \/><\/strong>/g) ?? []).length, 2);
   assert.match(dive, /"--fit-chars": Math\.max\(\.\.\.tiles\.map\(tile => tileChars\(tile\.value\)\)\)/);
   assert.doesNotMatch(css, /\.tiles strong\{white-space:normal;overflow-wrap:anywhere\}/);
@@ -47,8 +51,45 @@ test("capital map: \"Share change\" without (QoQ) (owner, Dec 7); the top-5 labe
   assert.match(screen, /t\("上位5銘柄の構成比", "TOP 5 WEIGHT"\)/);
 });
 
-test("calendar: the English heading on one line, the eyebrow already says CALENDAR (owner, Dec 7)", () => {
-  assert.match(read("app/research/calendar/event-calendar.tsx"), /eyebrow="CALENDAR" title=\{t\("決算・経済指標カレンダー", "Earnings & macro"\)\}/);
+test("calendar: the English heading is the home and menu name, Market Calendar (owner, Dec 7)", () => {
+  assert.match(read("app/research/calendar/event-calendar.tsx"), /eyebrow="CALENDAR" title=\{t\("決算・経済指標カレンダー", "Market Calendar"\)\}/);
+});
+
+test("theme names are short enough for one line, the same everywhere (owner, Dec 7)", () => {
+  const byId = Object.fromEntries(THEMES.map(theme => [theme.id, theme]));
+  assert.deepEqual([byId.crypto.ja, byId.crypto.en], ["暗号資産", "Crypto"]);
+  assert.deepEqual([byId.quantum.ja, byId.quantum.en], ["量子コンピュータ", "Quantum"]);
+  assert.deepEqual([byId.cybersecurity.ja, byId["chip-equipment"].en, byId.optical.en], ["セキュリティ", "Chip equipment", "Photonics"]);
+  assert.deepEqual([byId.silver.en, byId.copper.en, byId.nuclear.en, byId.infrastructure.en, byId.machinery.en], ["Silver miners", "Copper & metals", "Nuclear & uranium", "Infrastructure", "Machinery"]);
+  for (const theme of [...THEMES, ...SEARCH_THEMES]) assert.doesNotMatch(theme.ja, /コンピューター/, theme.id);
+  assert.equal(SEARCH_THEMES.find(theme => theme.id === "security").ja, "セキュリティ");
+  for (const theme of THEMES) { assert.ok([...theme.ja].length <= 9, theme.ja); assert.ok(theme.en.length <= 19, theme.en); }
+});
+
+test("whale tracks: an insider's line is the senior role and 「計画」, one line (owner, Dec 7)", () => {
+  assert.equal(insiderLine("President and Chief Executive Officer, Director", true, true), "CEO・計画");
+  assert.equal(insiderLine("Director, 10% owner", true, true), "取締役・計画");
+  assert.equal(insiderLine("Director, 10% owner", true, false), "Director · Planned");
+  assert.equal(insiderLine("EVP & Chief Financial Officer", false, true), "CFO");
+  assert.match(read("app/research/whales/screen.tsx"), /title=\{\[roleLabel\(row\.role, ja\)/);
+});
+
+test("Weekly PRO number cards: short one-line names (owner, Dec 7)", () => {
+  const issues = read("app/research/weekly/issues.tsx");
+  assert.match(issues, /"ナスダック100連動ETF（QQQ）": "QQQ \(NASDAQ100連動\)", "S&P500連動ETF（SPY）": "SPY \(S&P500連動\)"/);
+  assert.match(issues, /"米雇用統計 非農業部門雇用者数": "非農業部門雇用者数"/);
+  assert.match(issues, /<h4>\{cardLabel\(card\.label\)\}<\/h4>/);
+});
+
+test("security screen: the profile button reads 「変更」 / Edit and stays beside the name (owner, Dec 7)", () => {
+  const provider = read("app/research/identity-provider.tsx");
+  assert.match(provider, /profileSection: \{\.\.\.jaJP\.userProfile\?\.start\?\.profileSection, primaryButton: "変更"\}/);
+  assert.match(provider, /profileSection: \{\.\.\.enUS\.userProfile\?\.start\?\.profileSection, primaryButton: "Edit"\}/);
+  assert.doesNotMatch(read("lib/clerk-appearance.ts"), /profileSectionItem__profile/);
+});
+
+test("price card (English): \"52-week\" beside \"Day's range\" (owner, Dec 7)", () => {
+  assert.match(read("app/research/price/quote-card.tsx"), /label=\{ja \? "52週の値幅" : "52-week"\}/);
 });
 
 test("watchlist sector chips show a short common form, never 「Semicond…」 (owner, Dec 7: Semi)", () => {
@@ -69,25 +110,23 @@ test("ASML is named ASML, not the provider's 「ASML HOLDING NV」", () => {
 
 test("short labels keep one line; a Japanese label breaks after 「・」/「、」, never before a small kana or ー", () => {
   const css = file => read(file);
-  assert.match(css("app/research/themes/themes.module.css"), /\.who strong \{[^}]*overflow-wrap:anywhere; line-break:strict; \}\n\.who strong > span \{ display:inline-block; max-width:100%; \}/);
-  assert.match(read("app/research/themes/parts.tsx"), /\{mono \? row\.name : <NameParts name=\{row\.name\} \/>\}/);
-  assert.match(read("app/research/themes/parts.tsx"), /name\.split\(\/\(\?<=・\)\/\)/);
-  assert.match(css("app/research/stocks/stock-theme-discovery.module.css"), /\.themes button \[data-tight="more"\]\{font-size:11px/);
-  assert.match(read("app/research/stocks/stock-theme-discovery.tsx"), /label\.setAttribute\("data-tight", "more"\)/);
+  assert.match(css("app/research/themes/themes.module.css"), /\.who strong \{[^}]*overflow-wrap:anywhere; line-break:strict; \}/);
+  assert.doesNotMatch(css("app/research/stocks/stock-theme-discovery.module.css"), /data-tight="more"/);
   assert.match(css("app/research/pro-experience/styles.module.css"), /\.summary\{[^}]*word-break:keep-all\}/);
-  assert.match(css("app/research/pro-experience/styles.module.css"), /\.row\{gap:0 12px\}\.summary\{font-size:12px\}/);
+  assert.match(read("lib/research/pro-experience.json"), /"summaryJa": "銘柄から開ける企業のつながり"/);
+  assert.match(css("app/research/home-tools.module.css"), /\.grid\.proGrid \.icon\{font-size:22px;line-height:1\.3\}/);
   assert.match(css("app/research/qa/styles.module.css"), /\.askBar b\{flex:1;min-width:0;font-size:19px;font-weight:500;white-space:nowrap\}/);
   assert.match(css("app/research/account/account.module.css"), /\.page \.resSub:lang\(ja\)\{white-space:normal;line-height:1\.5;word-break:keep-all;overflow-wrap:anywhere\}/);
   assert.match(css("app/research/whales/whales.module.css"), /\.company \{[^}]*word-break:keep-all; line-break:strict; \}/);
-  assert.match(css("app/research/stocks/map-lock.module.css"), /@media \(max-width:430px\) \{ \.sample \{ padding-inline:16px; font-size:15px; letter-spacing:0; \} \}/);
+  assert.match(css("app/research/stocks/map-lock.module.css"), /@media \(max-width:430px\) \{ \.sample \{ padding-inline:16px; \} \}/);
   assert.match(css("app/research/price/price.module.css"), /\.gaugeHead\{display:flex;flex-wrap:wrap;[^}]*\}\.gaugeHead span\{white-space:nowrap\}/);
   assert.match(css("app/research/deep-analysis-panel.module.css"), /\.stats dt \{[^}]*word-break: keep-all; line-break: strict; \}/);
   assert.match(css("app/research/weekly/issues.module.css"), /\.card\{display:grid;grid-row:span 6;grid-template-rows:subgrid;/);
   assert.match(css("app/research/compare/styles.module.css"), /\.overlayHead h2,\.scoreHeading h2\{[^}]*white-space:nowrap\}/);
   assert.match(css("app/resolute/pc.module.css"), /\.item span \{ flex: 1; min-width: 0; white-space: nowrap; \}/);
   assert.match(css("app/research/research-tools.module.css"), /\.main h1:global\(\.cl-headerTitle\) \{ font-size: 20px; \}/);
-  assert.match(read("lib/clerk-appearance.ts"), /profileSectionItem__profile: \{ flexWrap: "wrap"/);
-  assert.match(css("app/research/learn/styles.module.css"), /\.flow strong\{font-size:11px;white-space:nowrap\}/);
+  assert.match(css("app/research/learn/styles.module.css"), /\.flow strong\{font-size:11px;white-space:nowrap\}\.flow li\+li:before/);
+  assert.match(read("app/research/learn/guide.tsx"), /"Open account"[^]*"Place order"/);
 });
 
 test("none of these fixes brings back balance/pretty wrapping or auto-phrase (owner pack pc-home-wrap-1204)", () => {

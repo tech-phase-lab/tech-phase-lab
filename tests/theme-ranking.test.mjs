@@ -172,7 +172,7 @@ test("genres follow what the companies are (owner, Nov 10): Oracle is AI cloud a
   assert.deepEqual([...inGroup("LMT")], ["industrials"]);
   assert.deepEqual([...inGroup("O")], ["defensive"]);
   assert.equal(themeById("nuclear").ja, "原子力・ウラン");
-  assert.equal(themeById("crypto").ja, "暗号資産・ブロックチェーン");
+  assert.equal(themeById("crypto").ja, "暗号資産");
 });
 
 // HQ PRO audit, Nov 29: production rows checked against the issuers' filings and a second price source.

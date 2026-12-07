@@ -13,7 +13,7 @@ export const SEARCH_THEMES: readonly SearchTheme[] = [
   { id: "network", ja: "ネットワーク・接続", en: "Networking & connectivity", short: "Networking", stocks: [["ALAB", "Astera Labs"], ["ANET", "Arista"], ["APH", "Amphenol"]] },
   { id: "power", ja: "電力・冷却", en: "Power & cooling", stocks: [["VRT", "Vertiv"], ["GEV", "GE Vernova"], ["BE", "Bloom Energy"], ["VST", "Vistra"]] },
   { id: "software", ja: "ソフトウェア", en: "Software", stocks: [["MSFT", "Microsoft"], ["CRM", "Salesforce"], ["NOW", "ServiceNow"], ["ADBE", "Adobe"], ["PLTR", "Palantir"], ["APP", "AppLovin"]] },
-  { id: "security", ja: "サイバーセキュリティ", en: "Cybersecurity", stocks: [["CRWD", "CrowdStrike"], ["PANW", "Palo Alto"], ["ZS", "Zscaler"], ["FTNT", "Fortinet"]] },
+  { id: "security", ja: "セキュリティ", en: "Cybersecurity", stocks: [["CRWD", "CrowdStrike"], ["PANW", "Palo Alto"], ["ZS", "Zscaler"], ["FTNT", "Fortinet"]] },
   { id: "space", ja: "宇宙関連", en: "Space", stocks: [["RKLB", "Rocket Lab"], ["ASTS", "AST SpaceMobile"], ["IRDM", "Iridium"], ["SPCX", "SpaceX"], ["PL", "Planet Labs"]] },
   { id: "drones", ja: "ドローン", en: "Drones", stocks: [["AVAV", "AeroVironment"], ["ONDS", "Ondas"], ["RCAT", "Red Cat"]] },
   { id: "quantum", ja: "量子コンピュータ", en: "Quantum computing", short: "Quantum", stocks: [["IONQ", "IonQ"], ["RGTI", "Rigetti"], ["QBTS", "D-Wave Quantum"]] },

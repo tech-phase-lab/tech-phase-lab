@@ -124,7 +124,7 @@
 @media (max-width:600px){
   /* The two cards of a row share their row lines (subgrid), so a label of two lines beside a label of one no longer pushes its number
      below the other's; a label breaks after 「・」 or before 「（」, never inside a word (display audit, Dec 7: 「…連動ETF／（QQQ）」, 「…物価指／数）」). */
-  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
   .card{display:grid;grid-row:span 6;grid-template-rows:subgrid;align-content:start;padding:0 0 20px;border:0;border-radius:0;background:none}
   .card>*{min-width:0}.card>.badge{justify-self:start}
   .card h4{margin:0 0 6px;font-size:13px;line-height:1.5;color:#9aa4b0;word-break:keep-all;line-break:strict}

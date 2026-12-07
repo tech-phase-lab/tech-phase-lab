@@ -21,12 +21,12 @@
 .tiles>div:first-child{padding-left:0}.tiles>div:last-child{border:0}
 .tiles span{font-size:12.5px;color:#8c98ab}
 .tiles strong{font:700 clamp(15px,4.6vw,23px)/1.15 var(--font-geist-mono),ui-monospace,monospace;color:#fff;white-space:nowrap}
-/* Phones: a range breaks only after its 〜 / – (TileValue), never inside a number, and every tile's number shrinks to the size at which the
-   widest piece (--fit-chars, monospace columns) fits its column, so 「16,631.4〜17,267.4」 is two whole numbers (display audit, Dec 7). */
+/* Phones: a number breaks only between its pieces (TileValue), never inside a number, and the tiles' numbers share one size, at most a little
+   smaller (never under 14px) so the widest piece (--fit-chars, monospace columns) fits its column (display audit, Dec 7). */
 .tiles strong b{font:inherit;color:inherit;white-space:nowrap}
 /* Wider screens keep the range on one line, as before (Chrome breaks at a <wbr> even under nowrap). */
 @media(min-width:521px){.tiles strong wbr{display:none}}
-@media(max-width:520px){.tiles>div{container-type:inline-size}.tiles strong{white-space:normal;overflow-wrap:normal;font-size:min(clamp(15px,4.6vw,23px),calc(100cqi / var(--fit-chars,1) / .62))}}
+@media(max-width:520px){.tiles>div{container-type:inline-size}.tiles strong{white-space:normal;overflow-wrap:normal;font-size:max(14px,min(clamp(15px,4.6vw,23px),calc(100cqi / var(--fit-chars,1) / .62)))}}
 .tiles small{font-size:11px;color:#6b7589}
 .tiles em{font-style:normal;font-size:12.5px;color:#8c98ab}
 .t_up{color:#4fe0a8!important}.t_down{color:#f0a98a!important}

@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import Link from "next/link";
 import ProTag from "../pro-experience/pro-tag";
 import type { Copy } from "@/lib/research/data";
@@ -16,18 +17,21 @@ export const rangePlaces = (low: number, high: number, currency: DiveCurrency, p
   while (p < 3 && low !== high && diveScaled(low, currency, lang, p) === diveScaled(high, currency, lang, p)) p += 1;
   return p;
 };
-/** A range such as 「16,631.4〜17,267.4」 or "NT$1,663.1–1,726.7B" breaks only after its 〜 / –, never inside a number (display audit, Dec 7). */
+/** A tile's number in pieces that never break inside: a range such as 「16,631.4〜17,267.4」 or "NT$1,663.1–1,726.7B" breaks only after its
+ * 〜 / –, and a currency mark of two letters or more ("NT$") may stand on its own line, so the amount keeps a readable size (display audit,
+ * Dec 7; owner: never shrink a figure to a tiny size to force one line). */
 const RANGE = /^(.*?[\d.,])([〜–])(.+)$/;
+const tilePieces = (value: string) => {
+  const prefix = /^[A-Z]{1,3}\$(?=[\d−])/.exec(value)?.[0];
+  const rest = prefix && prefix.length > 1 ? value.slice(prefix.length) : value;
+  const range = RANGE.exec(rest);
+  return [...(rest === value ? [] : [prefix!]), ...(range ? [range[1] + range[2], range[3]] : [rest])];
+};
 function TileValue({ value }: { value: string }) {
-  const range = RANGE.exec(value);
-  return range ? <><b>{range[1]}{range[2]}</b><wbr /><b>{range[3]}</b></> : <b>{value}</b>;
+  return <>{tilePieces(value).map((piece, index) => <Fragment key={index}>{index > 0 && <wbr />}<b>{piece}</b></Fragment>)}</>;
 }
 /** The widest unbreakable piece of a tile's number, in monospace columns (a full-width 〜 counts as two). */
-const tileChars = (value: string) => {
-  const range = RANGE.exec(value);
-  const width = (piece: string) => [...piece].reduce((sum, char) => sum + (char === "〜" ? 2 : 1), 0);
-  return range ? Math.max(width(range[1] + range[2]), width(range[3])) : width(value);
-};
+const tileChars = (value: string) => Math.max(...tilePieces(value).map(piece => [...piece].reduce((sum, char) => sum + (char === "〜" ? 2 : 1), 0)));
 const pctText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 const LABELS: Record<DiveSection["key"], Copy> = {
   happened: { ja: "何が起きたか", en: "What happened" }, good: { ja: "いい点", en: "The good" }, watch: { ja: "気をつける点", en: "Watch out" },

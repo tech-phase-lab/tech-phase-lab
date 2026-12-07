@@ -7,7 +7,7 @@ import StockRowLink from "../stock-row-link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "../member-display-provider";
 import { useResearchLanguage } from "../use-research-language";
 import {
-  ABOUT, DEFAULT_WHALE_TAB, SORTS, WHALE_TABS, asOfLine, dateStack, filterInsiders, money, monthDay, parseWhaleSnapshot, percent, quarterLabel, roleLabel, signedPoints,
+  ABOUT, DEFAULT_WHALE_TAB, SORTS, WHALE_TABS, asOfLine, dateStack, filterInsiders, money, monthDay, parseWhaleSnapshot, percent, quarterLabel, roleLabel, insiderLine, signedPoints,
   sortBuybacks, sortInstitutions, sortShort, stockHref, type WhaleSnapshot, type WhaleTab,
 } from "@/lib/research/whale-moves";
 import styles from "./whales.module.css";
@@ -125,7 +125,7 @@ function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
       <StockLogo ticker={row.ticker} className={styles.logo} full />
       <span className={styles.names}>
         <b className={styles.ticker}>{row.ticker}</b>
-        <span className={styles.company}>{[roleLabel(row.role, ja), row.planned ? (ja ? "計画売買" : "Planned") : ""].filter(Boolean).join(ja ? "・" : " · ")}</span>
+        <span className={styles.company} title={[roleLabel(row.role, ja), row.planned ? (ja ? "計画売買" : "Planned trade") : ""].filter(Boolean).join(ja ? "・" : " · ")}>{insiderLine(row.role, row.planned, ja)}</span>
       </span>
       <span className={styles.figure}>
         <i className={row.side === "buy" ? styles.buyTag : styles.sellTag}>{row.side === "buy" ? (ja ? "買い" : "Bought") : (ja ? "売り" : "Sold")}</i>
