@@ -23,7 +23,7 @@ import WatchMenu from "./watch-menu";
 import FlashValue from "../price/flash-value";
 import EmptyWatchlist from "./empty-watchlist";
 import { useWatchlistSectors } from "./use-watchlist-sectors";
-import { watchlistSector } from "@/lib/research/watchlist-sector";
+import { sectorChipText, watchlistSector } from "@/lib/research/watchlist-sector";
 import styles from "./watchlist.module.css";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
 import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
@@ -210,8 +210,9 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
         <div className={styles.tableHead} aria-hidden="true"><span>{t("銘柄", "Stock")}</span><span>{t("1日の動き", "1-day move")}</span><span>{t("株価", "Price")}</span><span>{t("前日比", "Change")}</span><span>{t("時間外", "Extended hours")}</span><span>{t("時価総額", "Market cap")}</span></div>
         <ul className={styles.quoteRows} data-watchlist-rows>{ordered.map(ticker => {
           const item = companies.find(entry => entry.ticker === ticker) ?? known[ticker];
-          const sector = (watchlistSector(ticker, item?.sector) ?? fetchedSectors[ticker])?.[lang];
-          const sectorSource = !watchlistSector(ticker, item?.sector) && fetchedSectors[ticker] ? `SEC SIC ${fetchedSectors[ticker].sic}: ${fetchedSectors[ticker].description}` : undefined;
+          const sectorLabel = watchlistSector(ticker, item?.sector) ?? fetchedSectors[ticker];
+          const sector = sectorLabel && sectorChipText(sectorLabel, lang);
+          const sectorSource = !watchlistSector(ticker, item?.sector) && fetchedSectors[ticker] ? `SEC SIC ${fetchedSectors[ticker].sic}: ${fetchedSectors[ticker].description}` : sectorLabel && sector !== sectorLabel[lang] ? sectorLabel[lang] : undefined;
           const quote = displayedQuotes[ticker] ?? null;
           const freshness = quote ? quoteFreshness(quote, quoteNow) : "unknown";
           const oldLabel = freshness === "stale" || freshness === "delayed" ? freshnessLabel(freshness, lang) : "";

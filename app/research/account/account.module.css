@@ -78,6 +78,8 @@
 .page .resSub{width:100%;order:3;font-size:10.5px;white-space:nowrap;color:#8697ab;letter-spacing:0}
 /* The English line is longer than the card: it ran past the right edge on a phone (site sweep, Nov 29). */
 .page .resSub:lang(en){white-space:normal;line-height:1.5}
+/* Japanese ran about 20px past the card's border at 360px (display audit, Dec 7): it wraps inside the card, after a 「、」 only. */
+.page .resSub:lang(ja){white-space:normal;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 @media(max-width:350px){.page .resSub{font-size:9.5px}
 }.page .stack{display:grid;gap:10px;margin-top:14px}
 .page .foot{margin-top:22px;text-align:center;font-size:11px;color:#4c5d72}

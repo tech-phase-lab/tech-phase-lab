@@ -149,7 +149,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
       <div className={styles.lower}>
         <div className={styles.gauges}>
           <Gauge ja={ja} label={ja ? "1日の値幅" : "Day's range"} low={quote.low ?? null} high={quote.high ?? null} price={quote.price} />
-          <Gauge ja={ja} label={ja ? "52週の値幅" : "52-week range"} low={quote.week52Low ?? null} high={quote.week52High ?? null} price={quote.price} />
+          <Gauge ja={ja} label={ja ? "52週の値幅" : "52-week"} low={quote.week52Low ?? null} high={quote.week52High ?? null} price={quote.price} />
         </div>
         <div className={styles.statRows}>
           {!etf && <div className={styles.statRow}><span>EPS</span><span>{eps(facts?.eps)}</span></div>}

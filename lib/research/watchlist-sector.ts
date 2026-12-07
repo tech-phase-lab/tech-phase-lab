@@ -43,6 +43,40 @@ export function watchlistSector(ticker: string, registered?: SectorLabel): Secto
   return Object.hasOwn(themes, ticker) ? themes[ticker] : registered;
 }
 
+/** The watchlist's small sector chip has room for about ten letters: a longer label was cut with 「…」 (display audit, Dec 7: NVIDIA's
+ * 「Semicond…」). The chip shows a short common form; its title keeps the full label. */
+const CHIP_EN: Readonly<Record<string, string>> = {
+  "Semiconductors": "Semi", "Semiconductors · Memory": "Memory", "Semiconductor test equipment": "Chip test", "Chipmaking equipment": "Chip tools",
+  "Chip foundry": "Foundry", "Smartphones & devices": "Devices", "Crypto-related": "Crypto", "Optics & Photonics": "Photonics",
+  "Networking": "Network", "Computers": "Hardware", "Storage hardware": "Storage", "Telecom equipment": "Telecom", "Telecom services": "Telecom",
+  "Communications": "Telecom", "Electronic components": "Electronic", "Electrical & electronics": "Electrical", "Machinery & computers": "Machinery",
+  "Industrial machinery": "Machinery", "Instruments & medical devices": "Precision", "Medical devices": "Medtech", "Pharmaceuticals": "Pharma",
+  "Biopharma": "Biotech", "Healthcare services": "Health", "Blank-check companies": "SPAC", "Holding & investment": "Holdings",
+  "Securities services": "Securities", "Credit & lending": "Lending", "Insurance brokerage": "Insurance", "Real estate": "Property",
+  "Online services": "Online", "Data processing": "Data", "Electric utilities": "Utilities", "Agricultural services": "Farming",
+  "Fishing & hunting": "Fishing", "Metal mining": "Mining", "Nonmetallic mining": "Mining", "Construction": "Building",
+  "Civil construction": "Infra", "Specialty construction": "Builders", "Publishing & printing": "Printing", "Petroleum refining": "Refining",
+  "Rubber & plastics": "Plastics", "Leather goods": "Leather", "Glass & mineral products": "Glass", "Primary metals": "Metals",
+  "Metal products": "Metalwork", "Transport equipment": "Vehicles", "Other manufacturing": "Other mfg", "Passenger transport": "Transit",
+  "Trucking & warehousing": "Trucking", "Postal services": "Postal", "Air transport": "Airlines", "Transport services": "Logistics",
+  "Durable-goods wholesale": "Wholesale", "Nondurable wholesale": "Wholesale", "Building-supply retail": "Retail", "General retail": "Retail",
+  "Automotive retail": "Auto retail", "Apparel retail": "Apparel", "Home-goods retail": "Homeware", "Other retail": "Retail",
+  "Restaurants": "Dining", "Personal services": "Services", "Business services": "Business", "Automotive services": "Auto care",
+  "Repair services": "Repair", "Motion pictures": "Film", "Entertainment": "Leisure", "Legal services": "Legal", "Social services": "Social care",
+  "Cultural institutions": "Culture", "Membership organizations": "Nonprofit", "Professional services": "Services",
+  "Private households": "Household", "Other services": "Services", "Government": "Gov't", "Justice & public safety": "Gov't",
+  "Public finance": "Gov't", "Human-resource administration": "Gov't", "Environmental administration": "Gov't", "Economic administration": "Gov't",
+  "National security": "Defense",
+};
+const CHIP_JA: Readonly<Record<string, string>> = {
+  "機械・コンピューター": "機械", "証券・金融サービス": "証券", "光・フォトニクス": "光技術", "電力・ガス・水道": "公益", "スマホ・デバイス": "デバイス", "SPAC・白紙会社": "SPAC", "その他サービス": "サービス",
+  "コンピューター": "PC・機器", "ネットサービス": "ネット", "半導体・メモリ": "メモリ", "半導体受託製造": "受託製造", "半導体検査装置": "検査装置", "半導体製造装置": "製造装置", "家具・家電小売": "家具家電",
+  "持株・投資会社": "持株会社", "環境・住宅行政": "行政", "精密・医療機器": "精密機器", "自動車サービス": "自動車", "電機・電子部品": "電子部品", "ストレージ機器": "ストレージ", "ガラス・建材": "建材", "クリプト関連": "クリプト",
+  "ソフトウェア": "ソフト", "ネットワーク": "通信網", "バイオ医薬品": "バイオ", "パイプライン": "パイプ", "事業サービス": "事業支援", "修理サービス": "修理", "医療サービス": "医療", "専門サービス": "専門業務",
+  "法律サービス": "法律", "生活サービス": "生活", "福祉サービス": "福祉", "輸送サービス": "物流", "農業サービス": "農業", "通信サービス": "通信", "非耐久財卸売": "卸売",
+};
+export const sectorChipText = (sector: SectorLabel, lang: "ja" | "en") => lang === "ja" ? CHIP_JA[sector.ja] ?? sector.ja : CHIP_EN[sector.en] ?? sector.en;
+
 // SIC major groups, not guessed company themes. Short bilingual display labels.
 // https://www.osha.gov/data/sic-manual
 // https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list

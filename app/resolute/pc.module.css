@@ -14,11 +14,13 @@
 .sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #6b5629, transparent); }
 .item { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 4px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
 .item svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.item span { flex: 1; min-width: 0; }
+/* A menu name keeps one line ("A moment to breathe" broke at 1280px, display audit, Dec 7). */
+.item { position: relative; }
+.item span { flex: 1; min-width: 0; white-space: nowrap; }
 .stepItem i:first-child { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid #8d7442; border-radius: 50%; color: var(--gold2); font-style: normal; font-size: 12px; }
 .item[aria-current="page"] { background: linear-gradient(90deg, #3a2f17, #1a1710 70%, transparent); box-shadow: inset 2px 0 0 var(--gold); color: var(--gold2); }
 .item:hover { background-color: #ffffff08; }
-.item > i:last-child { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.item > i:last-child { position: absolute; right: 4px; top: 50%; margin-top: -3px; width: 6px; height: 6px; border-radius: 50%; }
 .sideFoot { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid #1d2738; }
 .sideFoot .item { font-size: 13px; color: var(--sub); }
 .langs { margin-top: auto; align-self: flex-start; display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #0d1520; }

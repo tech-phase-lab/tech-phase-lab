@@ -192,8 +192,9 @@
 
 /* result: status overlay, explanation */
 .overlayCard,.scoreOverview{padding:18px 16px;border:1px solid #2a3652;border-radius:22px;background:linear-gradient(160deg,#16233a,#0e1522)}
-.overlayHead,.scoreHeading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.overlayHead h2,.scoreHeading h2{margin:0;font-size:17px;font-weight:700}
+/* The heading keeps one line; the 「参考スコア / 10」 note moves under it when both do not fit (display audit, Dec 7). */
+.overlayHead,.scoreHeading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.overlayHead h2,.scoreHeading h2{margin:0;font-size:17px;font-weight:700;white-space:nowrap}
 .overlayHead small,.scoreHeading small{font-size:11px;color:#7d8ca0}
 .overlayCard .statusChart svg{display:block;width:100%;max-width:340px;height:auto;margin:6px auto 0;aspect-ratio:1}
 .overlayLegend{display:flex;justify-content:center;gap:18px;margin-top:6px;font:12px var(--font-geist-mono),ui-monospace,monospace;color:#d6dbea}
