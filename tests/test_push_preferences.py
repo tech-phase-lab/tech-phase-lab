@@ -23,7 +23,7 @@ class PreferenceTests(unittest.TestCase):
         self.payload = {'memberId': 'user_fixture', 'subscription': subscription(),
                         'accessExpiresAt': self.now + 60, 'allTargets': True}
         self.device = hashlib.sha256(subscription()['endpoint'].encode()).hexdigest()
-        self.env = patch.dict(os.environ, {'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
+        self.env = patch.dict(os.environ, {'RESEARCH_API_TOKEN': 'fixture-service-token', 'WEB_PUSH_ENABLED': 'true', 'WEB_PUSH_PRIVATE_KEY': 'fixture',
                                          'WEB_PUSH_PUBLIC_KEY': 'fixture', 'WEB_PUSH_SUBJECT': 'mailto:fixture@example.test'})
         self.env.start()
         push.register_member(self.db, self.payload, {'MU', 'NVDA'}, self.now - 10)

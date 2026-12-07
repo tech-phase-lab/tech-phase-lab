@@ -979,3 +979,36 @@ test('live ledger: a failed monthly PayPal create no longer blocks the yearly Pa
   assert.equal((await store.reserve('user_StaleCard', 'JPY', 'pro-live-v1', 'year', CONSENT)).minor, 29800);
   assert.match(read('../services/tech-phase-billing/store.mjs'), /async reserve[\s\S]*NEVER_ATTACHED_SQL\(S\)[\s\S]*INSERT INTO/);
 });
+
+test('the live billing backup accepts a card plan that starts where the paid period ends (Dec 7: the strict ledger rule stopped the daily backup)', async t => {
+  const {db, store, cards} = await ledger(); t.after(() => db.close());
+  // The exact ledger query the live backup and the weekly restore check run (services/tech-phase-live-backup/backup.py verify_ledger).
+  const sql = read('../services/tech-phase-live-backup/backup.py').match(/invalid = query\(f"""([\s\S]*?)"""\)/)[1].replaceAll('{SCHEMA}', 'tech_phase_billing_live');
+  const invalid = async () => Number((await db.query(sql)).rows[0].count);
+  let clock = Date.parse('2026-12-05T01:00:00Z');
+  const card = cardService({cards, store, config: rp.robotPaymentConfig(ON), api: {available: false}, termsVersion: 'pro-live-v1', now: () => clock});
+  const user = 'user_BackupDeferred1';
+  const first = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '71', rst: '1', ec: '', cod: first.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7100'}));
+  await card.kickback('auto', kick({gid: '71', rst: '4', ec: '', cod: first.form.fields.cod, acid: '7100'}));
+  assert.equal(await invalid(), 0);
+  clock = Date.parse('2026-12-06T00:30:00Z');
+  const again = await card.start(user, 'month', 'pro-live-v1', CONSENT);
+  await card.kickback('payment', kick({gid: '72', rst: '1', ec: '', cod: again.form.fields.cod, am: '2980', tx: '0', sf: '0', ta: '2980', acid: '7200'}));
+  const S = 'tech_phase_billing_live';
+  const later = (await db.query(`SELECT p.paid_at < g.period_start AS later FROM ${S}.payments p JOIN ${S}.periods g USING(transaction_id) WHERE transaction_id='RP72'`)).rows[0].later;
+  assert.equal(later, true, 'the new period begins after the payment');
+  assert.equal(await invalid(), 0, 'the backup must accept it');
+  // Still rejected: a start more than a yearly period ahead, a period that ended before its payment, a PayPal period that starts after its payment.
+  for (const table of ['periods', 'payments', 'subscriptions']) await db.exec(`ALTER TABLE ${S}.${table} DISABLE TRIGGER USER`);
+  const move = (start, end) => db.exec(`UPDATE ${S}.periods SET period_start='${start}', period_end='${end}' WHERE transaction_id='RP72'`);
+  await move('2028-03-05T03:00:00Z', '2028-04-05T03:00:00Z');
+  assert.equal(await invalid(), 1, 'more than a yearly period ahead');
+  await move('2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z');
+  assert.equal(await invalid(), 1, 'paid after the period ended');
+  await move('2027-01-05T03:00:00Z', '2027-02-05T03:00:00Z');
+  assert.equal(await invalid(), 0);
+  await db.exec(`ALTER TABLE ${S}.subscriptions DROP CONSTRAINT IF EXISTS subscriptions_provider_check`);
+  await db.exec(`UPDATE ${S}.subscriptions SET provider='paypal' WHERE id=(SELECT subscription_id FROM ${S}.payments WHERE transaction_id='RP72')`);
+  assert.equal(await invalid(), 1, 'a PayPal period must contain its payment');
+});

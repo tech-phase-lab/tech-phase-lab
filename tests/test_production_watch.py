@@ -63,6 +63,17 @@ class ProductionWatchTests(unittest.TestCase):
             for value in result.values():
                 self.assertTrue(value is None or isinstance(value, (bool, int, str)))
 
+    def test_live_public_summary_is_counted_by_its_source_count(self):
+        # Dec 7: anyone but the owner gets the summary (lib/research/live-public.ts): a count, never the sources themselves.
+        payloads = healthy()
+        payloads["/api/research/live"] = {"ok": True, "mode": "automatic", "monitor": {"lastCycleAgeSeconds": 12},
+                                          "snapshot": {"generatedAt": (NOW - timedelta(seconds=20)).isoformat(), "sourceCount": 1175}}
+        summary = watch.run(fetch=fetcher(payloads), now=NOW)
+        self.assertEqual(summary["failed"], [], summary)
+        self.assertEqual(summary["checks"]["live"]["sources"], 1175)
+        payloads["/api/research/live"]["snapshot"]["sourceCount"] = 3
+        self.assertEqual(watch.run(fetch=fetcher(payloads), now=NOW)["failed"], ["live"])
+
     def test_snapshot_fallback_on_live_fails_the_run(self):
         payloads = healthy()
         payloads["/api/research/live"] = {"ok": False, "mode": "snapshot", "error": "monitor-unavailable",

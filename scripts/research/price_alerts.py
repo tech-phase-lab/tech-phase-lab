@@ -7,8 +7,9 @@ process never derives a member's key.
 
 How it runs
 - Only while the U.S. regular session is open (9:30 to 16:00 ET, 13:00 on early-close days, NYSE holidays off), once every
-  CHECK_SECONDS. One batched Twelve Data /quote read per pass: 1 credit per distinct ticker (at most MAX_SYMBOLS), and only when the
-  key's credits used this minute leave room for the site's own price screens (CREDIT_CEILING of the plan's per-minute limit).
+  CHECK_SECONDS. Batched Twelve Data /quote reads: 1 credit per distinct ticker, MAX_SYMBOLS tickers a read, every alerted ticker each
+  pass, each read only when the key's credits used this minute leave room (CREDIT_CEILING of the plan's per-minute limit); the
+  tickers a minute had no room for are read a minute later.
 - An alert fires when the price CROSSES its level: "above" when it reaches the level from below, "below" when it reaches it from above.
   The first time an alert is seen, the side it starts on is taken from the previous close, so a gap through the level at the open
   counts, and an alert saved on the wrong side of the price (already met) waits until the price has gone back.
@@ -39,7 +40,7 @@ import web_push
 ET = ZoneInfo('America/New_York')
 CHECK_SECONDS = 300
 BUSY_RETRY_SECONDS = 60  # a pass the minute had no room for is tried again in the next minute
-MAX_SYMBOLS = 120
+MAX_SYMBOLS = 120  # one batched read (twelve_allocator.MAX_COST); more alerted tickers are read in several batches
 # The plan's per-minute credit limit is shared by the site's price screens, the comparison, the thermometer and this check
 # (lib/research/twelve-credit-gate.ts: 610). A pass waits for a later turn when this minute's use plus its own cost would pass this.
 CREDIT_CEILING = 600  # critical tier (lib/research/twelve-budget.ts): above the site's page views (480) and background jobs (400)
@@ -59,7 +60,9 @@ HOLIDAYS = frozenset({
 })
 EARLY_CLOSE = frozenset({"2026-11-27", "2026-12-24", "2027-11-26"})
 
-STATUS = {'passes': 0, 'skippedForCredits': 0, 'quoted': 0, 'sent': 0, 'splitAdjusted': 0, 'held': 0, 'lastPassAt': None, 'lastError': None}
+STATUS = {'passes': 0, 'skippedForCredits': 0, 'quoted': 0, 'sent': 0, 'splitAdjusted': 0, 'held': 0, 'alertTickers': 0, 'lastPassAt': None, 'lastError': None}
+# The first ticker of the batch a pass had no credits for: the next pass starts there (None: from the beginning). Never in /health.
+RESUME = {'from': None}
 
 
 def enabled(env=None):
@@ -259,16 +262,32 @@ def run_once(db, *, transport=None, now=None, env=None, send=None, entitlement=N
     transport = transport or (lambda path, params: _get(path, params, env))
     schema(db)
     alerts = member_alerts(db)
-    tickers = sorted({a['ticker'] for found in alerts.values() for a in found})[:MAX_SYMBOLS]
-    STATUS.update(passes=STATUS['passes'] + 1, lastPassAt=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds'))
-    if not tickers:
+    every = sorted({a['ticker'] for found in alerts.values() for a in found})
+    STATUS.update(passes=STATUS['passes'] + 1, lastPassAt=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds'),
+                  alertTickers=len(every))
+    if not every:
+        RESUME['from'] = None
         _prune(db, alerts, now)
         return {'status': 'ready', 'tickers': 0, 'sent': 0}
-    used = credits_used(transport)
-    if used is not None and used + len(tickers) > CREDIT_CEILING:
-        STATUS['skippedForCredits'] += 1
+    # Launch audit (Dec 7): every alerted ticker is read, MAX_SYMBOLS at a time (one batched read each, the allocator's largest lease),
+    # each batch only while the minute has room under CREDIT_CEILING. Before, the list was cut at the first 120 tickers in alphabetical
+    # order, so with more members the alerts on the others were never checked. A batch the minute has no room for waits for the
+    # next pass (a minute later), which starts where this one stopped instead of reading the earlier batches again.
+    start = RESUME['from']
+    tickers = [t for t in every if start is None or t >= start] or every
+    quotes, busy = {}, False
+    for i in range(0, len(tickers), MAX_SYMBOLS):
+        batch = tickers[i:i + MAX_SYMBOLS]
+        used = credits_used(transport)
+        if used is not None and used + len(batch) > CREDIT_CEILING:
+            STATUS['skippedForCredits'] += 1
+            RESUME['from'], busy = batch[0], True
+            break
+        quotes.update(read_quotes(batch, transport))
+    if not busy:
+        RESUME['from'] = None
+    if busy and not quotes:
         return {'status': 'credits-busy', 'tickers': len(tickers)}
-    quotes = read_quotes(tickers, transport)
     STATUS['quoted'] += len(quotes)
     usable = {}
     lookups = 0
@@ -334,7 +353,8 @@ def run_once(db, *, transport=None, now=None, env=None, send=None, entitlement=N
                     (owner, alert['ticker'], alert['direction'], alert['price'], alert['currency'], row['first_seen'], armed, crossings, sent_day, now))
     STATUS['sent'] += sent
     _prune(db, alerts, now)
-    return {'status': 'ready', 'tickers': len(tickers), 'quoted': len(quotes), 'sent': sent}
+    # A pass that stopped part-way is 'credits-busy' too, so the service tries the rest a minute later.
+    return {'status': 'credits-busy' if busy else 'ready', 'tickers': len(tickers), 'quoted': len(quotes), 'sent': sent}
 
 
 def _prune(db, alerts, now):

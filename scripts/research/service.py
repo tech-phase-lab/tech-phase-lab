@@ -93,6 +93,7 @@ import official_channel_probe
 import comparison_warm
 import radar_refresh
 import production_watch
+import feed_watchdog
 import web_push
 import voice_inbox
 import event_results
@@ -953,6 +954,7 @@ class AutomaticMonitor:
         self.comparison_warm_thread = self.supervisor.thread("comparison-warm-clock", self.run_comparison_warm)
         self.radar_refresh_thread = self.supervisor.thread("radar-refresh-clock", self.run_radar_refresh)
         self.pro_compare_thread = self.supervisor.thread("pro-compare-check", self.run_pro_compare)
+        self.feed_watchdog_thread = self.supervisor.thread("feed-watchdog", self.run_feed_watchdog)
         self.weekly_thread = self.supervisor.thread("weekly-auto-draft-clock", self.run_weekly)
         self.ownership_thread = self.supervisor.thread("ownership-data", self.run_ownership)
         self.event_results_thread = self.supervisor.thread("event-results", self.run_event_results)
@@ -1514,6 +1516,28 @@ class AutomaticMonitor:
                 print(json.dumps({"event": "pro-compare-failed", "error": type(exc).__name__}, separators=(",", ":")), flush=True)
                 wait = production_watch.PRO_COMPARE_RETRY
             self.stop_event.wait(wait)
+
+    def run_feed_watchdog(self, evaluate=None):
+        """Owner, Dec 7: share prices, dollar-yen, the site's link to the monitor and the price-target stream ticket, read from the site
+        every five minutes while they should move; two bad reads in a row open an operational incident (feed_watchdog.py), which the
+        incident delivery pushes to the owner's phone. Off unless FEED_WATCHDOG=true. The reads happen outside the database lock."""
+        if not feed_watchdog.enabled():
+            print("feed-watchdog off (FEED_WATCHDOG is not true)", flush=True)
+            return
+        evaluate = evaluate or (lambda: feed_watchdog.evaluate(time.time(), production_watch.request, feed_watchdog.site()))
+        watchdog = feed_watchdog.Watchdog()
+        if self.stop_event.wait(feed_watchdog.START_DELAY):
+            return
+        while not self.stop_event.is_set():
+            try:
+                verdicts = evaluate()
+                with self.db_lock, monitor.connect(self.db_path) as db:
+                    opened, resolved = watchdog.apply(db, verdicts, monitor)
+                if opened or resolved or any(verdicts.values()):
+                    print(feed_watchdog.log_line(verdicts, opened, resolved), flush=True)
+            except Exception as exc:
+                print(json.dumps({"event": "feed-watchdog-failed", "error": type(exc).__name__}, separators=(",", ":")), flush=True)
+            self.stop_event.wait(feed_watchdog.INTERVAL)
 
     def run_radar_refresh(self, now=lambda: datetime.now(timezone.utc)):
         # The Financial Radar: every company calculated again at 08:00 and 22:30 JST (off unless the comparison warm settings are set).
@@ -2473,6 +2497,9 @@ class AutomaticMonitor:
             push_poll_age = timestamp_age_seconds(state["startedAt"])
         push["lastPollAgeSeconds"] = push_poll_age
         push["priceAlerts"] = price_alerts.public_status()
+        # The Twelve Data plan's last hour (twelve_allocator.public_status): minutes at 80% of the plan, members refused. Counts only.
+        allocator = twelve_allocator.installed()
+        state["twelveCredits"] = allocator.public_status() if allocator is not None else None
         push["pollOverdueAfterSeconds"] = WEB_PUSH_STALE_SECONDS
         push["pollOverdue"] = bool(
             push["enabled"]
@@ -3013,6 +3040,14 @@ class AutomaticMonitor:
                     cached = (time.monotonic(), self.build_live(full=not freshness))
         payload = cached[1]
         state = dict(payload["monitor"])
+        # Dec 7: off-hours builds are 60 s apart and served up to 90 s, so a build's own lastCycleAt was often older than the
+        # 60-second stale limit while the cycle itself ran seconds ago: the site's freshness answered "delayed" about every other
+        # minute at night and on weekends (members could see 「更新が遅れています」). The cycle time is the live one, not the build's.
+        with self.state_lock:
+            current = self.state.get("lastCycleAt")
+        current_age, built_age = timestamp_age_seconds(current), timestamp_age_seconds(state.get("lastCycleAt"))
+        if current_age is not None and (built_age is None or current_age < built_age):
+            state["lastCycleAt"] = current
         age = timestamp_age_seconds(state.get("lastCycleAt"))
         state["lastCycleAgeSeconds"] = age
         health = dict(state.get("health") or {})
@@ -4454,6 +4489,11 @@ class Handler(BaseHTTPRequestHandler):
                 state["companyDelivery"] = {"error": "company-delivery-unavailable"}
         return state
 
+    def member_authorized(self):
+        # Member data (watchlists, questions, push devices) is never served without the server token: unlike authorized(), an
+        # unset RESEARCH_API_TOKEN refuses the request instead of opening the path (privacy audit, Dec 7).
+        return bool(os.environ.get("RESEARCH_API_TOKEN")) and self.authorized()
+
     def editor_authorized(self):
         token = os.environ.get("RESEARCH_EDITOR_TOKEN")
         if not token:
@@ -4573,7 +4613,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/push/send-log":
             # Nov 16: the last sends for the owner's panel (the website allows owner accounts only): a short device hash, the push
             # service's host, its HTTP status and whether the device is still registered. Never an endpoint, a key or a member.
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False})
                 return
             try:
@@ -4786,7 +4826,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/favorite-lists":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -4813,11 +4853,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/questions":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
-                owner_key = self.headers.get("X-Question-Owner", "")
+                owner_key =self.headers.get("X-Question-Owner", "")
                 limit = int(parse_qs(parsed.query).get("limit", ["20"])[0])
                 self.send_json(200, {"ok": True, **self.app.member_questions(owner_key, limit, self.headers.get("X-Question-Audience") == "pro-board", int(parse_qs(parsed.query).get("page", ["1"])[0]), self.headers.get("X-Question-Owner-View") == "1")})
             except (TypeError, ValueError) as exc:
@@ -5170,7 +5210,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/favorite-lists":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -5199,7 +5239,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok": False})
             return
         if path == "/questions":
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
@@ -5213,7 +5253,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in {"/push/register", "/push/remove", "/push/status", "/push/test", "/push/member/register", "/push/member/remove", "/push/member/status", "/push/member/test", "/push/member/revoke", "/push/member/preferences", "/push/member/save-preferences",
                     # Nov 16: the app's own banner for a notice sent to this device (web_push.notice_action).
                     "/push/member/recent-notice", "/push/member/notice-opened", "/push/member/notice-dismissed", "/push/member/notice-status"}:
-            if not self.authorized():
+            if not self.member_authorized():
                 self.send_json(401, {"ok": False})
                 return
             if not web_push.configuration()["enabled"]:

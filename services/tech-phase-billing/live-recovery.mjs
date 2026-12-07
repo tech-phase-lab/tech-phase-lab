@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import {APPROVAL_WINDOW_MS} from './stale-checkout.mjs';
+import {logCheckoutClosed} from './checkout-log.mjs';
 // Allowlisted failure description for the run log: an error code from this service, where a PayPal call
 // failed and its bare HTTP status, and the queue row's local state. Never ids, user ids, bodies or messages
 // from elsewhere (those become OTHER). Without this a failed item is a bare "failed 1" (incident 2026-11-25).
@@ -44,7 +45,7 @@ export function liveRecoveryQueue(pool){
      SET lease_token=$2,lease_until=$1::timestamptz+interval '5 minutes'
      FROM candidate c,tech_phase_billing_live.subscriptions s
      WHERE q.subscription_id=c.subscription_id AND s.id=q.subscription_id
-     RETURNING q.subscription_id AS id,s.user_id,q.lease_token AS token,q.failures,s.state,
+     RETURNING q.subscription_id AS id,s.user_id,q.lease_token AS token,q.failures,s.state,s.currency,s.minor,s.created_at,
        EXISTS (SELECT 1 FROM tech_phase_billing_live.payments p WHERE p.subscription_id=s.id) AS has_payments,
        ${abandonedSql('s','$1')} AS abandoned`,[new Date(now),token]);
    return result.rows[0]??null;
@@ -100,6 +101,8 @@ export async function runLiveRecovery({env,services,signal,now=Date.now,wait=ms=
     // PayPal (authenticated) has no such subscription: close the sign-up as expired, reason "abandoned"
     // in the run log. Nothing is deleted or granted; the closed row is no longer claimed.
     closed=true;outcome='verified';
+    logCheckoutClosed({reason:'paypal-not-found',source:'recovery',provider:'paypal',previousState:item.state,
+     currency:item.currency,minor:item.minor,createdAt:item.created_at,now:now()});
    }else if(abandoned&&code==='PAYPAL_UNAVAILABLE'){
     // PayPal could not answer for an abandoned, never-paid sign-up: nothing can be owed or granted, so
     // this is not an alert. Keep the row unchanged and ask again in six hours; it closes on a 404.

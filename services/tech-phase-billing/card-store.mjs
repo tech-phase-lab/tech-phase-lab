@@ -1,4 +1,5 @@
 import { neverAttached } from './stale-checkout.mjs';
+import { logCheckoutClosed } from './checkout-log.mjs';
 import { randomUUID } from 'node:crypto';
 import { orderCode, PRO_CARD_OFFERS } from './robot-payment.mjs';
 // Ledger writes for ROBOT PAYMENT card subscriptions (db/tech-phase/014_robot_payment.sql). Same tables as PayPal:
@@ -21,12 +22,15 @@ export function cardStore(pool, mode = 'sandbox') {
     async reserve(userId, period, termsVersion, consentAt) {
       const offer = PRO_CARD_OFFERS[period];
       if (!offer || typeof userId !== 'string' || !userId || userId.length > 128 || !termsVersion || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
-      return transaction(async db => {
+      const at = Date.now();
+      let closed = null;
+      const row = await transaction(async db => {
         let open = await one(db, `SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId]);
         // A PayPal checkout that never got a PayPal subscription (create failed, e.g. PayPal refused it) is not a contract: the member
         // never saw an approval link, so nothing can be approved or charged. It must not block the card (owner, Dec 6).
-        if (open && open.provider !== 'robotpayment' && neverAttached(open, Date.now(), 0)) {
+        if (open && open.provider !== 'robotpayment' && neverAttached(open, at, 0)) {
           await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating' AND paypal_id IS NULL`, [open.id]);
+          closed = open;
           open = null;
         }
         // An unpaid card checkout is replaced or resumed below; anything else open (paid card, PayPal) is a contract.
@@ -37,13 +41,18 @@ export function cardStore(pool, mode = 'sandbox') {
           throw Error('YEARLY_FIRST_TIME_ONLY');
         if (open) {
           // An unpaid card checkout for another period is replaced.
-          if (open.minor === offer.minor) return open;
+          // Whether the open card checkout was resumed (TECH_PHASE_CHECKOUT_CREATED). Not enumerable: the row itself is unchanged.
+          if (open.minor === offer.minor) return Object.defineProperty(open, 'resumed', { value: true, enumerable: false });
           await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating'`, [open.id]);
         }
         const id = randomUUID();
         return one(db, `INSERT INTO ${S}.subscriptions(id,user_id,currency,minor,terms_version,terms_consent_at,provider,rp_code)
           VALUES ($1,$2,'JPY',$3,$4,$5,'robotpayment',$6) RETURNING *`, [id, userId, offer.minor, termsVersion, new Date(consentAt), orderCode('P', id)]);
       });
+      // Logged only once committed: YEARLY_FIRST_TIME_ONLY / EXISTING_SUBSCRIPTION above roll the close back.
+      if (closed) logCheckoutClosed({ reason: 'never-attached', source: 'card-checkout', provider: 'paypal', previousState: closed.state,
+        currency: closed.currency, minor: closed.minor, createdAt: closed.created_at, now: at });
+      return row;
     },
     /** Before a PayPal checkout: an abandoned, unpaid card checkout must not block it. */
     async releaseUnpaid(userId) {

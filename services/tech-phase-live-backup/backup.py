@@ -204,12 +204,17 @@ def verify_ledger(env):
     if inventory is None:
         raise RuntimeError('unexpected PRO schema inventory')
     counts = {table: int(query(f'SELECT count(*) FROM {SCHEMA}.{table}')) for table in inventory}
+    # A payment is never made after the period it buys. A card (ROBOT PAYMENT) plan bought while an earlier paid period
+    # still runs starts where that period ends (owner, Dec 6; services/tech-phase-billing/card.mjs), so its period can
+    # begin after the payment, by at most one yearly period. PayPal periods must still contain their payment.
+    # Dec 7: the strict rule rejected the first such live row and stopped the daily backup.
     invalid = query(f"""SELECT count(*) FROM {SCHEMA}.payments p
         JOIN {SCHEMA}.subscriptions s ON s.id=p.subscription_id
         LEFT JOIN {SCHEMA}.periods g USING(transaction_id)
         WHERE p.currency<>s.currency OR p.minor<>s.minor
         OR (g.transaction_id IS NOT NULL AND
-            (p.paid_at<g.period_start OR p.paid_at>=g.period_end))""")
+            (p.paid_at>=g.period_end OR (p.paid_at<g.period_start AND NOT (
+              s.provider='robotpayment' AND g.period_start<=p.paid_at+interval '400 days'))))""")
     if invalid != '0':
         raise RuntimeError('restored payment ledger inconsistent')
     # A two-way comparison detects a view that accidentally resurrects holds,

@@ -1,5 +1,6 @@
 import { approvalUrl, periodOfMinor } from './paypal.mjs';
 import { lapsedCheckout } from './stale-checkout.mjs';
+import { lapsedReason, logCheckoutClosed, logCheckoutCreated } from './checkout-log.mjs';
 // The time the member ticked 「利用規約とプライバシーポリシーに同意する」 above the button (lawyer review, Nov 24).
 // Required for every new checkout and stored on the subscription row (terms_consent_at, db/tech-phase/010_terms_consent.sql).
 // Only the format and "not in the future" (10 minutes of clock skew) are checked: it is the member's own clock.
@@ -25,7 +26,11 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now })
       let remote = null, error = null;
       try { remote = await paypal.get(row.paypal_id); } catch (e) { error = e; }
       if (!lapsedCheckout(row, { remote, error }, now())) return false;
-      return await store.closeLapsedCheckout(userId, row.id, row.paypal_id, now());
+      const at = now();
+      const closed = await store.closeLapsedCheckout(userId, row.id, row.paypal_id, at);
+      if (closed === true) logCheckoutClosed({ reason: lapsedReason({ remote, error }), source: 'checkout', provider: 'paypal',
+        previousState: row.state, currency: row.currency, minor: row.minor, createdAt: row.created_at, now: at });
+      return closed;
     } catch { return false; }
   }
   return {
@@ -45,11 +50,15 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now })
         try { current = await store.entitlement(userId, now()); } catch { /* no paid period known: start now, as before */ }
         const startTime = current.plan === 'pro' && Date.parse(current.proExpiresAt) > now() + 3600000 ? current.proExpiresAt : null;
         const remote = await paypal.create({ id: row.id, currency: row.currency, period: periodOfMinor(row.currency, row.minor), ...(startTime ? { startTime } : {}) });
+        const resumed = row.resumed === true;
         row = await store.attach(userId, row.id, remote.id);
+        logCheckoutCreated({ provider: 'paypal', currency: row.currency, minor: row.minor, resumed });
         return { id: row.id, approvalUrl: remote.approvalUrl };
       }
       const remote = await paypal.get(row.paypal_id);
       if (remote.id !== row.paypal_id || remote.custom_id !== row.id) throw Error('SUBSCRIPTION_MISMATCH');
+      // An open PayPal checkout (it already has a PayPal subscription) is always resumed.
+      logCheckoutCreated({ provider: 'paypal', currency: row.currency, minor: row.minor, resumed: true });
       return { id: row.id, status: remote.status,
         approvalUrl: remote.status === 'APPROVAL_PENDING' ? approvalUrl(remote,paypal.environment ?? 'sandbox') : null };
     },

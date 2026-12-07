@@ -35,6 +35,8 @@ test("the policy allows what sign-in, the DESK, YouTube and the price stream nee
   assert.ok(directive(policy, "script-src").includes("https://challenges.cloudflare.com"));
   // Clerk Protect, loaded by Clerk on production /research.
   assert.ok(directive(policy, "script-src").includes("https://cdn.protect.clerk.com"));
+  // Clerk Protect's probe scripts (production CSP reports, Dec 6–7: script-src-elem *.client.protect.clerk.com).
+  assert.ok(directive(policy, "script-src").includes("https://*.client.protect.clerk.com:*"));
   assert.ok(directive(policy, "connect-src").includes("https://*.client.protect.clerk.com:*"));
   assert.ok(directive(policy, "connect-src").includes("https://clerk.techphase.app"));
   assert.ok(directive(policy, "connect-src").includes("https://*.up.railway.app"));
@@ -42,8 +44,10 @@ test("the policy allows what sign-in, the DESK, YouTube and the price stream nee
   assert.deepEqual(directive(policy, "frame-src"), ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com"]);
   assert.ok(directive(policy, "img-src").includes("https:"));
   assert.ok(directive(policy, "worker-src").includes("'self'"));
-  // No wildcard script host and no eval in production.
-  assert.equal(directive(policy, "script-src").some(source => source.includes("*") || source === "'unsafe-eval'" || source === "https:"), false);
+  // No wildcard script host and no eval in production. The one exception is Clerk Protect's per-visit probe hosts, which live
+  // under Clerk's own domain and change on every visit (production CSP reports, Dec 6–7).
+  const clerkProbe = "https://*.client.protect.clerk.com:*";
+  assert.equal(directive(policy, "script-src").some(source => (source.includes("*") && source !== clerkProbe) || source === "'unsafe-eval'" || source === "https:"), false);
   assert.equal(policy.includes("vercel.live"), false);
   assert.ok(contentSecurityPolicy({ preview: true }).includes("https://vercel.live"));
 });

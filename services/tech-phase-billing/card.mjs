@@ -1,5 +1,6 @@
 import { CARD_CHANGE_URL, STOP_URL, PRO_CARD_OFFERS, cardPeriod, kickbackOutcome, noticeKey, parseKickback, parseOrderCode, proFormFields, searchPayment } from './robot-payment.mjs';
 import { consentTime } from './checkout.mjs';
+import { logCheckoutCreated } from './checkout-log.mjs';
 const periodOf = minor => Object.values(PRO_CARD_OFFERS).find(o => o.minor === minor)?.period ?? null;
 const iso = v => v ? new Date(v).toISOString() : null;
 const DAY = 86400000, JST = 9 * 3600000;
@@ -82,6 +83,7 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
       if (!Object.hasOwn(PRO_CARD_OFFERS, period)) throw Error('INVALID_INPUT');
       const row = await cards.reserve(userId, period, termsVersion, consentTime(consentAt, now()));
       const current = await store.entitlement(userId, now()); // a stopped plan still in its paid period: the new one follows it
+      logCheckoutCreated({ provider: 'robotpayment', period, currency: 'JPY', resumed: row.resumed === true });
       return { id: row.id, form: proFormFields(config, { id: row.id, period, email, language, now: now(), startsAt: current.plan === 'pro' ? current.proExpiresAt : null }) };
     },
     /** Read only: the return page polls this until the kickback has arrived. */

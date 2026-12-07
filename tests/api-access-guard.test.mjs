@@ -28,7 +28,7 @@ const PUBLIC = {
   'research/company-earnings': 'the 監視銘柄 pages\' earnings key figures (FREE under the Oct 25 policy) and yes/no checks of the dive, for the monitor\'s earnings patrol; no member data',
   'research/price-targets': 'public price-target feed',
   'research/company-wire': 'public company wire',
-  'research/live': 'public live feed',
+  'research/live': 'public summary only (whether the monitor runs, a source count); the full intake feed needs the owner\'s session (?view=operator, Dec 7)',
   'research/freshness': 'public freshness stamps',
   'research/logos/wanted': 'ticker symbols still waiting for a logo tile, for the daily logo job (.github/workflows/daily-logos.yml); no member data, cached an hour',
   'research/radar/freshness': 'tickers and codes of radar companies behind their SEC filing (no figures, no dates); cached an hour',

@@ -50,6 +50,7 @@ class Base(unittest.TestCase):
         self.entitled = True
         for state in pa.STATUS:
             pa.STATUS[state] = 0 if isinstance(pa.STATUS[state], int) else None
+        pa.RESUME['from'] = None
 
     def tearDown(self):
         self.env.stop(); self.db.close(); self.tmp.cleanup()
@@ -165,6 +166,55 @@ class Scope(Base):
         self.run_at(self.now + 300)
         self.assertEqual([c[0] for c in self.calls], ['api_usage', 'quote'])
         self.assertEqual(self.calls[1][1]['symbol'], 'BRK.B,MU,NVDA', "one read for all members' tickers, in the provider's spelling")
+
+    def device(self, owner, n):
+        """Another member's phone with price alerts on (only members with such a device have their alerts checked)."""
+        sub = {**subscription(), 'endpoint': f'https://fcm.googleapis.com/push/member-{n}'}
+        push.register_member(self.db, {**self.payload, 'memberId': f'user_other{n}', 'subscription': sub, 'favoritesOwner': owner}, {'MU'}, self.now - 10)
+
+    def test_every_alerted_ticker_is_read_beyond_one_batch(self):
+        """Launch audit, Dec 7: the list used to be cut at the first 120 tickers in alphabetical order, so an alert on a ticker after them
+        (here ZZ299) was never checked once members' alerts named more than 120 tickers."""
+        names = [f'ZZ{i:03d}' for i in range(300)]
+        self.device(OTHER_FAV, 1); self.device('d' * 64, 2)
+        self.alerts([{'ticker': t, 'price': 50, 'direction': 'above', 'currency': 'USD'} for t in names[:100]])
+        self.alerts([{'ticker': t, 'price': 50, 'direction': 'above', 'currency': 'USD'} for t in names[100:200]], owner=OTHER_FAV)
+        self.alerts([{'ticker': t, 'price': 50, 'direction': 'above', 'currency': 'USD'} for t in names[200:]], owner='d' * 64)
+        self.prices.update({t: 40 for t in names}); self.previous.update({t: 40 for t in names})
+        self.run_at(self.now)
+        reads = [c[1]['symbol'].split(',') for c in self.calls if c[0] == 'quote']
+        self.assertEqual([len(r) for r in reads], [120, 120, 60], 'three batched reads of at most MAX_SYMBOLS')
+        self.assertEqual(sorted(t for r in reads for t in r), names, 'every alerted ticker, each once')
+        self.assertEqual(pa.STATUS['alertTickers'], 300)
+        self.prices['ZZ099'] = 55
+        self.run_at(self.now + 300)
+        self.assertEqual([m['title'] for m in self.sent], ['ZZ099 価格通知'], "the last batch's alert fires like the first's")
+
+    def test_a_pass_the_minute_has_no_room_for_resumes_where_it_stopped(self):
+        names = [f'YY{i:03d}' for i in range(200)]
+        self.device(OTHER_FAV, 1)
+        self.alerts([{'ticker': t, 'price': 50, 'direction': 'above', 'currency': 'USD'} for t in names[:100]])
+        self.alerts([{'ticker': t, 'price': 50, 'direction': 'above', 'currency': 'USD'} for t in names[100:]], owner=OTHER_FAV)
+        self.prices.update({t: 40 for t in names})
+        quoted = []
+        base = self.transport
+        def transport(path, params):
+            if path == 'quote':
+                quoted.append(params['symbol'].split(','))
+                self.usage += len(quoted[-1])
+            return base(path, params)
+        self.transport = transport
+        self.usage = pa.CREDIT_CEILING - 150  # room for the first batch (120), not the second (80)
+        result = self.run_at(self.now)
+        self.assertEqual(result['status'], 'credits-busy', 'the service tries the rest a minute later')
+        self.assertEqual([len(q) for q in quoted], [120])
+        self.usage = 100
+        result = self.run_at(self.now + 60)
+        self.assertEqual(result['status'], 'ready')
+        self.assertEqual(quoted[1], names[120:], 'the next pass reads only the batch that waited, not the first again')
+        quoted.clear()
+        self.run_at(self.now + 360)
+        self.assertEqual([len(q) for q in quoted], [120, 80], 'after a full pass the next one starts from the beginning')
 
     def test_only_this_members_devices_with_the_switch_on_and_pro_or_owner(self):
         self.alerts([{'ticker': 'NVDA', 'price': 150, 'direction': 'above', 'currency': 'USD'}], owner=OTHER_FAV)
