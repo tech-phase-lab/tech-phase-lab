@@ -226,6 +226,36 @@
             "note": "購入の節目に応じて段階的に権利確定します。",
             "note_en": "Vests in tranches only on specified purchase milestones."
           }
+        },
+        {
+          "type": "down",
+          "text": "MetaがHeliosラックの初期分を設置し、試験中",
+          "text_en": "Meta has installed initial Helios racks and is testing them",
+          "source": {
+            "label": "AMD の発表(2026年10月)",
+            "label_en": "AMD announcement (October 2026)",
+            "url": "https://ir.amd.com/news-events/press-releases/detail/1302",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "Initial AMD Helios rackscale solutions are installed and being tested by Meta on the path to a broader deployment in the near future.",
+            "note": "本格導入は今後の予定です。",
+            "note_en": "Broader deployment is still to come."
+          }
+        },
+        {
+          "type": "tie",
+          "text": "Metaの株式募集に10億ドルを出資",
+          "text_en": "AMD will invest $1B in Meta’s equity offering",
+          "source": {
+            "label": "AMD の発表(2026年10月)",
+            "label_en": "AMD announcement (October 2026)",
+            "url": "https://ir.amd.com/news-events/press-releases/detail/1302",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "In addition, AMD will invest $1 billion in Meta’s equity offering.",
+            "note": "発表時点の予定です。",
+            "note_en": "Planned as of the announcement."
+          }
         }
       ]
     },
@@ -694,6 +724,33 @@
             "quote": "IBM (NYSE: IBM) and AMD (NASDAQ: AMD) announced plans to develop next-generation computing architectures based on the combination of quantum computers and high-performance computing",
             "note": "構想の発表段階です。",
             "note_en": "Plans announced."
+          }
+        }
+      ]
+    },
+    {
+      "id": "Taalas",
+      "ticker": "Taalas",
+      "name": "Taalas",
+      "sub": "AI推論半導体",
+      "sub_en": "AI inference chips",
+      "sub_short": "AI半導体",
+      "sub_short_en": "AI chips",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "AI推論向け専用半導体のTaalasを買収する最終契約を結んだ",
+          "text_en": "AMD reached a definitive agreement to acquire Taalas, a maker of specialized AI inference silicon",
+          "source": {
+            "label": "AMD の発表(2026年8月)",
+            "label_en": "AMD announcement (August 2026)",
+            "url": "https://ir.amd.com/news-events/press-releases/detail/1296",
+            "level": "official",
+            "date": "2026-08-06",
+            "quote": "today announced it has reached a definitive agreement to acquire Taalas, a pioneer in specialized AI inference silicon.",
+            "note": "買収の完了には通常の条件と規制当局の承認が必要です。Taalasは未上場です。",
+            "note_en": "Closing is subject to customary conditions and regulatory approvals. Taalas is not listed."
           }
         }
       ]

@@ -170,6 +170,32 @@
             "note": "米国防総省のプログラム(RAMP-C/Secure Enclave)の文脈の記載です。",
             "note_en": "Context is the DoD RAMP-C / Secure Enclave program."
           }
+        },
+        {
+          "type": "down",
+          "text": "複数年契約で、次世代XeonのDiamond RapidsなどをAzure向けに供給",
+          "text_en": "Multi-year agreement confirms Xeon supply for Azure, including next-generation Diamond Rapids",
+          "source": {
+            "label": "Intel ニュースルーム(2026年11月)",
+            "label_en": "Intel newsroom (Nov 2026)",
+            "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+            "level": "official",
+            "date": "2026-11-18",
+            "quote": "the agreement confirms multi-year Intel® Xeon® supply capacity – including instances of next generation server CPUs, codenamed Diamond Rapids"
+          }
+        },
+        {
+          "type": "down",
+          "text": "MicrosoftがAzureの自社半導体にIntel FoundryのEMIBを採用した最初の会社に",
+          "text_en": "Microsoft is the first company to announce use of Intel Foundry’s EMIB for Azure first-party silicon",
+          "source": {
+            "label": "Intel ニュースルーム(2026年11月)",
+            "label_en": "Intel newsroom (Nov 2026)",
+            "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+            "level": "official",
+            "date": "2026-11-18",
+            "quote": "Microsoft is the first company to announce use of Intel Foundry’s EMIB™ (Embedded Multi-die Interconnect Bridge) advanced packaging technology for Azure first-party silicon."
+          }
         }
       ]
     },

@@ -442,13 +442,17 @@
       "relations": [
         {
           "type": "down",
-          "text": "OCIでBlackwell搭載のスーパークラスタを提供",
-          "text_en": "Offers Blackwell-based superclusters on OCI",
+          "text": "OCIでVera Rubin NVL72を数GW規模に拡大する計画。Vera CPUもOCIで提供",
+          "text_en": "Plans to scale Vera Rubin NVL72 on OCI to multi-gigawatt scale; Vera CPUs also on OCI",
           "source": {
-            "label": "Oracle ブログ",
-            "label_en": "Oracle blog",
-            "url": "https://blogs.oracle.com/cloud-infrastructure/supercluster-nvidia-blackwell-dedicated-alloy",
-            "level": "official"
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-oracle-expand-nvidia-vera-rubin-to-multi-gigawatt-scale-and-bring-nvidia-vera-cpu-to-oracle-cloud-infrastructure",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "NVIDIA and Oracle today announced plans to expand Oracle Cloud Infrastructure (OCI) Superclusters with NVIDIA Vera Rubin NVL72 systems to multi-gigawatt scale",
+            "note": "数GW規模への拡大は発表時点の計画です。",
+            "note_en": "Multi-gigawatt scale is a plan as of the announcement."
           }
         }
       ]
@@ -474,6 +478,36 @@
             "level": "official",
             "date": "2026-02-17",
             "quote": "This partnership will enable the large-scale deployment of NVIDIA CPUs and millions of NVIDIA Blackwell and Rubin GPUs."
+          }
+        },
+        {
+          "type": "down",
+          "text": "MetaがVera RubinとVera CPUの導入を拡大する方針",
+          "text_en": "Meta intends to expand its deployment of Vera Rubin and Vera CPUs",
+          "source": {
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-meta-to-expand-collaboration-on-muse-and-muse-family-of-models-amid-robust-growth",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "Meta intends to expand the deployment of NVIDIA infrastructure, including Vera Rubin and Vera CPUs",
+            "note": "発表時点の計画で、導入量は示されていません。",
+            "note_en": "A plan as of the announcement; volumes are not given."
+          }
+        },
+        {
+          "type": "tie",
+          "text": "Museモデルでの協業を拡大し、Metaの株式募集に30億ドルを出資",
+          "text_en": "Expanding work on Muse models; NVIDIA will invest $3B in Meta’s equity offering",
+          "source": {
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-meta-to-expand-collaboration-on-muse-and-muse-family-of-models-amid-robust-growth",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "In addition, NVIDIA will invest $3 billion in Meta’s equity offering.",
+            "note": "発表時点の予定です。",
+            "note_en": "Planned as of the announcement."
           }
         }
       ]

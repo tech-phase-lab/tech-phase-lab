@@ -117,6 +117,36 @@
             "level": "official",
             "date": "2026-02"
           }
+        },
+        {
+          "type": "up",
+          "text": "AMDのHeliosラックの初期分を設置し、試験中",
+          "text_en": "Initial AMD Helios racks are installed and being tested at Meta",
+          "source": {
+            "label": "AMD の発表(2026年10月)",
+            "label_en": "AMD announcement (October 2026)",
+            "url": "https://ir.amd.com/news-events/press-releases/detail/1302",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "Initial AMD Helios rackscale solutions are installed and being tested by Meta on the path to a broader deployment in the near future.",
+            "note": "本格導入は今後の予定です。",
+            "note_en": "Broader deployment is still to come."
+          }
+        },
+        {
+          "type": "tie",
+          "text": "AMDがMetaの株式募集に10億ドルを出資",
+          "text_en": "AMD will invest $1B in Meta’s equity offering",
+          "source": {
+            "label": "AMD の発表(2026年10月)",
+            "label_en": "AMD announcement (October 2026)",
+            "url": "https://ir.amd.com/news-events/press-releases/detail/1302",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "In addition, AMD will invest $1 billion in Meta’s equity offering.",
+            "note": "発表時点の予定です。",
+            "note_en": "Planned as of the announcement."
+          }
         }
       ]
     },
@@ -154,6 +184,36 @@
             "url": "https://nvidianews.nvidia.com/news/meta-builds-ai-infrastructure-with-nvidia",
             "level": "official",
             "date": "2026-02"
+          }
+        },
+        {
+          "type": "up",
+          "text": "NVIDIAのVera RubinとVera CPUの導入を拡大する方針",
+          "text_en": "Intends to expand deployment of NVIDIA Vera Rubin and Vera CPUs",
+          "source": {
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-meta-to-expand-collaboration-on-muse-and-muse-family-of-models-amid-robust-growth",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "Meta intends to expand the deployment of NVIDIA infrastructure, including Vera Rubin and Vera CPUs",
+            "note": "発表時点の計画で、導入量は示されていません。",
+            "note_en": "A plan as of the announcement; volumes are not given."
+          }
+        },
+        {
+          "type": "tie",
+          "text": "Museモデルでの協業を拡大し、NVIDIAがMetaの株式募集に30億ドルを出資",
+          "text_en": "Expanding work on Muse models; NVIDIA will invest $3B in Meta’s equity offering",
+          "source": {
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-meta-to-expand-collaboration-on-muse-and-muse-family-of-models-amid-robust-growth",
+            "level": "official",
+            "date": "2026-10-26",
+            "quote": "In addition, NVIDIA will invest $3 billion in Meta’s equity offering.",
+            "note": "発表時点の予定です。",
+            "note_en": "Planned as of the announcement."
           }
         }
       ]
