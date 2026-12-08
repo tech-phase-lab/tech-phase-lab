@@ -20,7 +20,6 @@ import sys
 import threading
 import time
 import traceback
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import monitor
@@ -164,15 +163,6 @@ SNAPSHOT_WRITE_SECONDS = 30
 HEALTH_PATHS = frozenset({"/health", "/readyz", "/health/news"})
 # Dec 2: /health and /readyz answer from a state built at most this long ago (one build shared by concurrent requests).
 HEALTH_STATE_MAX_AGE_SECONDS = 10
-# Dec 8: /health and /readyz never build the state on the request thread (it took 12-35 s on weekdays and the daily production
-# watch timed out at 25 s). They answer the last build at once and start a background rebuild when it is older than the age above.
-# Only the very first read after a start waits for a build, at most this long; a build older than the stale limit is an issue.
-HEALTH_FIRST_BUILD_WAIT_SECONDS = 20
-HEALTH_STATE_STALE_SECONDS = 180
-# Dec 8: a state-detail build slower than this writes one state-detail-slow line naming the slowest diagnostics (codes and ms only).
-STATE_DETAIL_SLOW_MS = 5000
-# Dec 8: an incident module check that holds the shared lock longer than this writes one incident-module-slow line.
-INCIDENT_MODULE_SLOW_MS = 2000
 DISCOVERY_METRICS_MAX_CHECKS = 1000
 PUBLICATION_FAILURE_LANES = frozenset({
     "headline-translation-unavailable", "market-translation-unavailable",
@@ -2651,34 +2641,31 @@ class AutomaticMonitor:
             return issues
         # Dec 2: a separate hold, so the lock is released between the monitor's own checks and these (each reads up to 500 recent
         # headlines or a day of calls); waiting threads go in between.
-        # Dec 8: one hold per module. The single hold of all of them lasted 7-14 s on Dec 7 (db-lock-slow sync_health_incidents),
-        # and /health, the push worker and the daily cron report waited behind it. A module slower than INCIDENT_MODULE_SLOW_MS is
-        # named in one incident-module-slow line.
-        checks = [
-            ("headline-translation", headline_translation.sync_incident),
-            ("official-research", official_research.sync_incident),
-            ("deep-analysis", deep_analysis.sync_incident),
+        with self.db_lock, monitor.connect(self.db_path) as db:
+            publication_issue = headline_translation.sync_incident(db)
+            if publication_issue:
+                issues.append(publication_issue)
+            research_issue = official_research.sync_incident(db)
+            if research_issue:
+                issues.append(research_issue)
+            deep_issue = deep_analysis.sync_incident(db)
+            if deep_issue:
+                issues.append(deep_issue)
             # Owner, Nov 29: a results release still without figures three minutes after detection pushes an alert at once.
-            ("generic-results", generic_results.sync_incident),
+            figures_issue = generic_results.sync_incident(db)
+            if figures_issue:
+                issues.append(figures_issue)
             # Owner, Dec 1: a translation lane that fails more than 5% of its calls for an hour alerts the owner (translation_health).
-            ("translation-health", translation_health.sync_incident),
-            ("llm-cost", llm_cost.sync_incident),  # a warning only: counting the cost never stops or delays a publication
-        ]
-        # Owner, Nov 15: the Japanese home news must never empty silently. Checked once a minute (the alerts count in minutes).
-        if self.company_wire_watch_at is None or time.monotonic() - self.company_wire_watch_at >= 60:
-            self.company_wire_watch_at = time.monotonic()
-            checks.append(("company-wire", lambda db: company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts)))
-        for name, sync in checks:
-            with self.db_lock, monitor.connect(self.db_path) as db:
-                started = time.monotonic()
-                found = sync(db)
-                held = round((time.monotonic() - started) * 1000)
-            if held > INCIDENT_MODULE_SLOW_MS:
-                print(json.dumps({"event": "incident-module-slow", "module": name, "ms": held}), flush=True)
-            if isinstance(found, list):
-                issues.extend(found)
-            elif found:
-                issues.append(found)
+            translation_issue = translation_health.sync_incident(db)
+            if translation_issue:
+                issues.append(translation_issue)
+            cost_issue = llm_cost.sync_incident(db)  # a warning only: counting the cost never stops or delays a publication
+            if cost_issue:
+                issues.append(cost_issue)
+            # Owner, Nov 15: the Japanese home news must never empty silently. Checked once a minute (the alerts count in minutes).
+            if self.company_wire_watch_at is None or time.monotonic() - self.company_wire_watch_at >= 60:
+                self.company_wire_watch_at = time.monotonic()
+                issues.extend(company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts))
         return issues
 
     def check_incident_watch_once(self, modules=True):
@@ -2889,92 +2876,51 @@ class AutomaticMonitor:
             db, (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="milliseconds")))
 
     def public_state_detail(self, db):
-        """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health.
-        Dec 8: each part is timed; a build slower than STATE_DETAIL_SLOW_MS names its slowest parts in one state-detail-slow line."""
-        spans = {}
-        started = time.monotonic()
-
-        def take(name, read):
-            begun = time.monotonic()
-            try:
-                return read()
-            finally:
-                spans[name] = round((time.monotonic() - begun) * 1000)
-
-        def now():
-            return datetime.now(timezone.utc)
-
+        """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health."""
         detail = {
-            "secEvidence": take("secEvidence", lambda: monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS)),
-            "muEarningsMeasurement": take("muEarningsMeasurement", lambda: mu_earnings_measurement.diagnostics(db)),
-            "officialChannelProbe": take("officialChannelProbe", self.channel_probe.diagnostics),
+            "secEvidence": monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS),
+            "muEarningsMeasurement": mu_earnings_measurement.diagnostics(db),
+            "officialChannelProbe": self.channel_probe.diagnostics(),
         }
-        intake = take("signals", lambda: signals.operational_summary(db))
-        intake["xIntake"] = take("xIntake", lambda: signals.x_operational_summary(db))
-        intake["xMarketNews"] = take("xMarketNews", lambda: x_market_news.diagnostics(db))
-        detail["releaseWatch"] = take("releaseWatch", lambda: release_watch.diagnostics(db, now()))
-        intake["analystNews"] = take("analystNews", lambda: analyst_news.diagnostics(db))
-        intake["issuerFlash"] = take("issuerFlash", lambda: issuer_result_flash.diagnostics(db))
-        intake["earningsAnnounce"] = take("earningsAnnounce", lambda: earnings_announce.diagnostics(db))
-        detail["earningsPatrol"] = take("earningsPatrol", lambda: {
-            **earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)})
-        intake["dart"] = take("dart", dart_api.diagnostics)
-        intake["businessNews"] = take("businessNews", lambda: general_source_news.diagnostics(db, now()))
-        intake["headlineTranslation"] = take("headlineTranslation", lambda: headline_translation.diagnostics(db, env=os.environ))
-        intake["resultPublication"] = take("resultPublication", lambda: market_results.diagnostics(db))
-        intake["officialResearch"] = take("officialResearch", lambda: official_research.diagnostics(db))
-        intake["issuerSyndication"] = take("issuerSyndication", lambda: issuer_syndication.diagnostics(db))
-        intake["issuerBusinessNews"] = take("issuerBusinessNews", lambda: issuer_business_news.diagnostics(db, now()))
+        intake = signals.operational_summary(db)
+        intake["xIntake"] = signals.x_operational_summary(db)
+        intake["xMarketNews"] = x_market_news.diagnostics(db)
+        detail["releaseWatch"] = release_watch.diagnostics(db, datetime.now(timezone.utc))
+        intake["analystNews"] = analyst_news.diagnostics(db)
+        intake["issuerFlash"] = issuer_result_flash.diagnostics(db)
+        intake["earningsAnnounce"] = earnings_announce.diagnostics(db)
+        detail["earningsPatrol"] = {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)}
+        intake["dart"] = dart_api.diagnostics()
+        intake["businessNews"] = general_source_news.diagnostics(db, datetime.now(timezone.utc))
+        intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ)
+        intake["resultPublication"] = market_results.diagnostics(db)
+        intake["officialResearch"] = official_research.diagnostics(db)
+        intake["issuerSyndication"] = issuer_syndication.diagnostics(db)
+        intake["issuerBusinessNews"] = issuer_business_news.diagnostics(db, datetime.now(timezone.utc))
         detail["signalIntake"] = intake
         try:
-            detail["companyWireTranslation"] = take("companyWireTranslation",
-                                                    lambda: company_wire.translation_health(db, env=os.environ))
+            detail["companyWireTranslation"] = company_wire.translation_health(db, env=os.environ)
         except Exception:
             detail["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
-        total = round((time.monotonic() - started) * 1000)
-        if total > STATE_DETAIL_SLOW_MS:
-            slowest = dict(sorted(spans.items(), key=lambda item: -item[1])[:6])
-            print(json.dumps({"event": "state-detail-slow", "ms": total, "slowest": slowest}), flush=True)
         return detail
-
-    def read_state(self, read):
-        """Dec 8: the operating state's reads (public_state) on a read-only connection, without the shared database lock.
-
-        db-lock-slow named public_state as the longest holder all day on Dec 7 (the lanes' diagnostics: 11-35 s, about once a minute),
-        and /health, the members' push worker (run_web_push waited 21.8 s) and the daily cron report waited behind it; the production
-        watch's /health read was too slow or timed out on Dec 1-4 and Dec 7. These reads never write, so they need no lock: in WAL a
-        read-only connection never waits for or blocks a writer (as flush_snapshot and build_live since Dec 2). When the read-only
-        path fails (no database or table yet, a reader that would write, or any other error) the same read runs under the lock as before, with one
-        state-read-fallback line."""
-        try:
-            db = self.read_only_connection()
-        except sqlite3.Error:
-            db = None
-        if db is not None:
-            try:
-                return read(db)
-            except Exception as exc:  # any failure off the lock is read again the old way; one there is raised as before
-                print(json.dumps({"event": "state-read-fallback", "error": type(exc).__name__}), flush=True)
-            finally:
-                db.close()
-        with self.db_lock, monitor.connect(self.db_path) as db:
-            return read(db)
 
     def public_state(self, detail_max_age=0):
         """detail_max_age (seconds): the background /live builds and /health reuse the lanes' diagnostics this long (Dec 2: after
         #1097, db-lock-slow showed public_state holding the shared lock 5-15 s every 15 s, mostly for these diagnostics). The monitor's
-        own health is read on every build. A call without an argument reads everything now. Dec 8: both reads are off the shared lock
-        (read_state)."""
+        own health is read on every build. A call without an argument reads everything now."""
         with self.state_lock:
             state = json.loads(json.dumps(self.state))
         state["fetchCache"] = monitor.fetch_cache_stats()
         if getattr(self, "pacing", None) is not None:
             state["offHours"] = self.pacing.status()
         state["secAccess"] = {**monitor.SEC_ACCESS.state(), "currentFeed": monitor.EDGAR_CURRENT.state()}
-        self.read_state(lambda db: self.public_state_core(state, db))
+        with self.db_lock, monitor.connect(self.db_path) as db:
+            self.public_state_core(state, db)
         cached = getattr(self, "state_detail_cache", None)
         if not (detail_max_age > 0 and cached and time.monotonic() - cached[0] <= detail_max_age):
-            cached = (time.monotonic(), self.read_state(self.public_state_detail))
+            # A hold of its own, after the one above: threads waiting for the lock go in between.
+            with self.db_lock, monitor.connect(self.db_path) as db:
+                cached = (time.monotonic(), self.public_state_detail(db))
             self.state_detail_cache = cached
         state.update(json.loads(json.dumps(cached[1])))
         if self.x_stream_requested:
@@ -2983,81 +2929,18 @@ class AutomaticMonitor:
         self.derive_health(state)
         return state
 
-    def health_setup(self):
-        self.__dict__.setdefault("health_lock", threading.Lock())
-        self.__dict__.setdefault("health_built", threading.Event())
-        self.__dict__.setdefault("health_refresh_thread", None)
-        self.__dict__.setdefault("health_news", None)
-
-    def refresh_health_state(self, news=None):
-        """One build of the /health state (public_state, plus the news part when /health asked for it). Runs on its own thread
-        (start_health_refresh); a failure keeps the last build and writes one health-refresh-failed line."""
-        try:
-            state = self.public_state(detail_max_age=STATE_DETAIL_MAX_AGE_SECONDS)
-            if news is not None:
-                try:
-                    state["newsPipeline"] = news()
-                except Exception:
-                    state["newsPipeline"] = {"error": "news-pipeline-unavailable"}
-            self.health_cache = (time.monotonic(), state)
-        except Exception as exc:
-            print(json.dumps({"event": "health-refresh-failed", "error": type(exc).__name__}), flush=True)
-        finally:
-            with self.health_lock:
-                self.health_refresh_thread = None
-            self.health_built.set()
-
-    def start_health_refresh(self, news=None):
-        """Start a background build unless one is running. Returns the thread (or the running one)."""
-        self.health_setup()
-        with self.health_lock:
-            if news is not None:
-                self.health_news = news
-            running = self.health_refresh_thread
-            if running is not None:
-                return running
-            thread = threading.Thread(target=self.refresh_health_state, args=(self.health_news,),
-                                      name="health-refresh", daemon=True)
-            self.health_refresh_thread = thread
-        thread.start()
-        return thread
-
-    def health_state(self, news=None):
-        """/health and /readyz. Dec 2: one build shared by all requests. Dec 8: never built on the request thread and never waits for
-        the shared database lock. The last build is answered at once; one older than HEALTH_STATE_MAX_AGE_SECONDS starts a background
-        rebuild. Only the first read after a start waits for a build (at most HEALTH_FIRST_BUILD_WAIT_SECONDS; None when there is none
-        yet). As for /live, the cycle time and monitor-stale are those of the moment of the answer, and a build older than
-        HEALTH_STATE_STALE_SECONDS adds health-state-stale, so a stuck rebuild never hides a problem. news: the /health reader's news
-        part (newsPipeline), built on the same background thread. A copy is returned, so callers may add to it."""
-        self.health_setup()
-        cached = getattr(self, "health_cache", None)
-        wants_news = news is not None and self.health_news is None
-        if not cached or wants_news or time.monotonic() - cached[0] > HEALTH_STATE_MAX_AGE_SECONDS:
-            self.start_health_refresh(news)
-        if not cached:
-            self.health_built.wait(HEALTH_FIRST_BUILD_WAIT_SECONDS)
+    def health_state(self):
+        """/health and /readyz (Dec 2): a public_state built at most HEALTH_STATE_MAX_AGE_SECONDS ago, one build at a time for all
+        requests. Each /health read built it anew under the shared database lock (18 s each on Dec 1 21:20 UTC, while the discovery
+        worker waited for the same lock). A copy is returned, so callers may add to it."""
+        lock = self.__dict__.setdefault("health_lock", threading.Lock())
+        with lock:
             cached = getattr(self, "health_cache", None)
-            if not cached:
-                return None
-        built_age = time.monotonic() - cached[0]
+            if not (cached and time.monotonic() - cached[0] <= HEALTH_STATE_MAX_AGE_SECONDS):
+                cached = (time.monotonic(), self.public_state(detail_max_age=STATE_DETAIL_MAX_AGE_SECONDS))
+                self.health_cache = cached
         state = json.loads(json.dumps(cached[1]))
-        with self.state_lock:
-            current = self.state.get("lastCycleAt")
-        current_age, state_age = timestamp_age_seconds(current), timestamp_age_seconds(state.get("lastCycleAt"))
-        if current_age is not None and (state_age is None or current_age < state_age):
-            state["lastCycleAt"] = current
-        age = timestamp_age_seconds(state.get("lastCycleAt"))
-        state["lastCycleAgeSeconds"] = age
-        health = dict(state.get("health") or {})
-        issues = list(health.get("issues") or [])
-        if state.get("ready") and (age is None or age > self.monitor_stale_seconds) and "monitor-stale" not in issues:
-            issues.append("monitor-stale")
-        if built_age > HEALTH_STATE_STALE_SECONDS and "health-state-stale" not in issues:
-            issues.append("health-state-stale")
-        if health and issues != list(health.get("issues") or []):
-            health["issues"] = issues
-            health["status"] = "degraded"
-            state["health"] = health
+        state["lastCycleAgeSeconds"] = timestamp_age_seconds(state.get("lastCycleAt"))
         return state
 
     def public_snapshot(self):
@@ -4819,19 +4702,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, self.news_pipeline_state(feed=True))
             return
         if path in {"/health", "/readyz"}:
-            # Dec 8: the last background build, never waiting for the shared database lock (AutomaticMonitor.health_state).
+            state = self.app.health_state()
             if path == "/health":
-                app = self.app
-                state = app.health_state(news=lambda: Handler.news_pipeline_state(SimpleNamespace(app=app)))
-            else:
-                state = self.app.health_state()
-            if state is None:
-                self.send_json(503, {"ok": False, "ready": False, "error": "health-state-starting"})
-                return
-            if path == "/readyz":
-                state.pop("newsPipeline", None)
-            elif "newsPipeline" not in state:
-                state["newsPipeline"] = {"error": "news-pipeline-pending"}
+                state["newsPipeline"] = self.news_pipeline_state()
             self.send_json(200 if path == "/health" or state["ready"] else 503, state)
             return
         if path == "/admin/pipeline":
