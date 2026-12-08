@@ -3,6 +3,9 @@
 .label { margin-top:4px; font-size:12px; letter-spacing:.24em; color:var(--gold); }
 .pills { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .fields input { width:100%; min-height:50px; font-size:16px; font-weight:600; }
+/* audit-fixes-1208 B13: the time zone list, the same size as the field it replaced. */
+.fields select.zone { width:100%; min-height:50px; font-family:inherit; font-size:16px; font-weight:600; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+.fields select.zone:focus { border-color:var(--gold); outline:none; }
 .fields :disabled { opacity:.55; }
 .hint { font-size:13px; line-height:1.7; color:var(--sub); margin:0; overflow-wrap:anywhere; }
 .fields button[type="submit"] { margin-top:4px; }

@@ -56,7 +56,8 @@ function AlertSheet({ ticker, currency, ja, onClose }: { ticker: string; currenc
   const t = (a: string, b: string) => ja ? a : b;
   return <div className={styles.sheetBack} onClick={onClose}><div className={styles.sheet} role="dialog" aria-modal="true" aria-label={t("価格通知", "Price alert")} onClick={event => event.stopPropagation()}>
     <h2>{t("価格通知", "Price alert")}</h2>
-    {delivery === "live" ? <p>{t("この価格に届いたら1回通知します", "One alert when the price reaches this level")} <Link href="/research/notifications">{t("通知の設定", "Notification settings")}</Link></p>
+    {/* audit-fixes-1208 B11: the sentence on its own line, the settings link under it. */}
+    {delivery === "live" ? <><p>{t("この価格に届いたら1回通知します", "One alert when the price reaches this level")}</p><p><Link href="/research/notifications">{t("通知の設定", "Notification settings")}</Link></p></>
       : delivery === "pro-required" ? <p>{t("スマホ通知はPRO限定ですが、設定は保存できます。", "Phone alerts require PRO, but you can still save your settings.")}</p>
       : delivery === "not-ready" ? <p>{t("設定のみ保存できます。通知配信は準備中です。", "You can save your settings, but alerts aren't being sent yet.")}</p> : null}
     <form onSubmit={event => {

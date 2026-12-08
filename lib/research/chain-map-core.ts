@@ -2,6 +2,7 @@
  * without carrying every company's map in their bundle; the maps themselves are served by the PRO-gated API. */
 /** One stock's reviewed chain map: boxes by business row, lines by relation type, plus two-step links.
  * Add another stock by dropping data/chain/<TICKER>.json in the same shape and listing it below. */
+import { nonUsName } from "./non-us-names.ts";
 export type ChainKind = "up" | "down" | "tie" | "rival";
 export type ChainSource = { label: string; label_en: string; url: string; level: "official" | "press"; date?: string; quote?: string; note?: string; note_en?: string };
 export type ChainRelation = { type: ChainKind; text: string; text_en: string; source: ChainSource };
@@ -87,5 +88,10 @@ const FOREIGN_SYMBOL = /^(?:\d{4,6}(?:\.[A-Z]{1,3})?|[A-Z0-9]{1,6}\.[A-Z]{1,3})$
 /** The map with each company's `listed` set from the U.S. symbol list (server side): a symbol neither listed in the U.S. nor a foreign market code
  * is the map's own id for a private company, and is shown by name. */
 export function chainWithListing(data: ChainMapData, usListed: (symbol: string) => boolean): ChainMapData {
-  return { ...data, companies: data.companies.map(company => ({ ...company, listed: usListed(company.ticker) || FOREIGN_SYMBOL.test(company.ticker) })) };
+  return chainNonUsNames({ ...data, companies: data.companies.map(company => ({ ...company, listed: usListed(company.ticker) || FOREIGN_SYMBOL.test(company.ticker) })) });
+}
+/** audit-fixes-1208 B6: a symbol that is not a U.S. ticker (SKHY) is shown by the company's name: 「SKハイニックス」 / "SK hynix". */
+export function chainNonUsNames(data: ChainMapData): ChainMapData {
+  return { ...data, companies: data.companies.map(company => nonUsName(company.ticker, true)
+    ? { ...company, listed: false, name: nonUsName(company.ticker, true)!, name_en: nonUsName(company.ticker, false)! } : company) };
 }

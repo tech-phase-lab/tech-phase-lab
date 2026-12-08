@@ -125,7 +125,9 @@ test("samples: the owner's mockups (Nov 22), on a made-up 2035 timeline", () => 
     ["INTC", 84, 18.4, 1.7, 3], ["MRVL", 81, 22.9, 7.2, 22], ["TXN", 79, 24.3, 8.1, 6]]);
   // Owner, Nov 22: the scores take the magnitude production showed at the Nov 20 close.
   assert.deepEqual(tech.items.map(i => i.score), [93, 89, 86, 86, 84, 81, 79]);
-  assert.deepEqual(t.universes.all.items.map(i => i.score), [93, 89, 86, 86, 85, 84, 84]);
+  assert.deepEqual(t.universes.all.items.map(i => i.score), [93, 89, 89, 86, 86, 85, 84]);
+  // audit-fixes-1208 B14: a stock in both lists has the same score in both (the score compares a stock with its own history).
+  for (const item of t.universes.all.items) { const same = tech.items.find(i => i.ticker === item.ticker); if (same) assert.equal(item.score, same.score, item.ticker); }
   for (const universe of ["tech", "all"]) {
     const list = t.universes[universe];
     assert.equal(list.items.length, valueLib.FIRST_ROWS, `${universe}: the podium and 4th to 7th`);
@@ -241,7 +243,7 @@ test("Treasure Hunt sample: サンプル・PRO機能体験 on top, the switch wo
     assert.equal(c.querySelector("#treasure-hunt-about").textContent, valueLib.aboutText("trailing", ja), "the i text is the page's");
     await click(switchButtons[1]);
     assert.equal(switchButtons[1].getAttribute("aria-pressed"), "true");
-    assert.deepEqual(tickers(), ["PFE", "MU", "QCOM", "AMAT", "MRK", "ADBE", "CVX"]);
+    assert.deepEqual(tickers(), ["PFE", "MU", "QCOM", "AMAT", "ADBE", "MRK", "CVX"]);
     assert.match(text(c), ja ? /※実際は約500銘柄のランキングです/ : /about 500 stocks/);
     const before = navigations;
     await click(c.querySelector("[data-pro-only]"));
@@ -289,7 +291,7 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     assert.match(panel(), ja ? /AMD ?CFO・計画/ : /AMD ?CFO · Planned/);
     await click(tabs[1]);
     assert.match(panel(), ja ? /AAPL ?3\/9・新しい枠を発表 ?1,100億ドル/ : /AAPL ?Mar 9 · New authorization ?\$110B/);
-    assert.match(panel(), ja ? /NVDA ?10〜12月・買い戻した金額 ?142億ドル/ : /NVDA ?Oct–Dec · Repurchased ?\$14B/);
+    assert.match(panel(), ja ? /NVDA ?10〜12月・買い戻した金額 ?142億ドル/ : /NVDA ?Oct–Dec · Repurchased ?\$14.2B/);
     // Owner pack pro-samples-pc2-1201: no gold frame on 「新しい枠を発表」; every buyback row is the same plain card.
     assert.equal(c.querySelectorAll("[class~=goldCard]").length, 0);
     const rowClasses = [...c.querySelectorAll('[role="tabpanel"] [data-pro-only]')].map(el => el.className);

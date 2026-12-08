@@ -45,9 +45,10 @@ test("the notes and the disclaimer open from the 「i」 beside the heading, for
 
 test("PRO ranking: 「前受け金除く」 sits under 「稼ぐ力」 and the number column has a fixed width (owner, Nov 25: IREN overflowed)", () => {
   const screen = read("../app/research/radar/screen.tsx"), css = read("../app/research/radar/radar.module.css");
-  assert.match(screen, /<span>\{ja \? "稼ぐ力" : "Cash generation"\}\{dot\.prepaid && <small className=\{styles\.review\}>/);
+  // audit-fixes-1208 B14 / member-audit-1208 P12: the ranking bar says "Cash margin" (one line; "Cash generation" took two on a computer); the definition is the tooltip.
+  assert.match(screen, /<span title=\{ja \? "営業CF÷売上" : "Operating cash flow ÷ revenue"\}>\{ja \? "稼ぐ力" : "Cash margin"\}\{dot\.prepaid && <small className=\{styles\.review\}>/);
   assert.ok(!/<strong>\{dot\.prepaid/.test(screen));
-  assert.match(css, /\.bar \{ display: grid; grid-template-columns: 66px minmax\(0, 1fr\) 76px;/);
+  assert.match(css, /\.bar \{ display: grid; grid-template-columns: 80px minmax\(0, 1fr\) 76px;/);
 });
 
 test("the server decides PRO and a FREE caller is sent the dots only", () => {
@@ -102,7 +103,7 @@ test("the page opens with the first genre's dots already in it, and the screen n
 });
 
 test("the English view has no Japanese left in the radar page (owner, Nov 6)", () => {
-  for (const text of ["Financial Radar", "Cash generation", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash generation — cash flow / sales", "Compare earning power and financial strength within each category.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Rank vs. last report", "Period ended",
+  for (const text of ["Financial Radar", "Cash margin", "Financial resilience", "Financial strength ranking", "Financial cushion — cash vs. debt", "Cash margin — cash flow / sales", "Compare earning power and financial strength within each category.", "See each stock's numbers, the strength ranking, and changes since the last report.", "Excl. prepayments", "Not ranked: no revenue yet", "Revenue up", "Hollow = no revenue comparison", "Dotted = since the previous report", "Rank vs. last report", "Period ended",
     "Each dot shows a company's rank in its category.", " Tap a dot to see its figures."]) assert.ok(screen.includes(text), text);
   const chart = read("../app/research/radar/chart.tsx");
   assert.equal((chart.match(/ja \? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category\. The horizontal axis/g) ?? []).length, 2); // PRO and FREE (Nov 26)
@@ -151,7 +152,7 @@ test("PRO chart: rank places like FREE, no ticks or edge arrows, gold ring and g
   assert.match(css, /\.picked \{[^}]*border: 1px solid rgba\(217, 181, 106/);
   const proCard = screen.slice(screen.indexOf("{pro ? <section className={styles.card}>"), screen.indexOf("radar.tier === \"free\""));
   const freeCard = screen.slice(screen.indexOf("radar.tier === \"free\""), screen.indexOf("<StrengthRanking pro={pro}"));
-  for (const line of ['t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")', 't("稼ぐ力　売上のうち現金で残る割合 →", "Cash generation — cash flow / sales →")',
+  for (const line of ['t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")', 't("稼ぐ力　売上のうち現金で残る割合 →", "Cash margin — cash flow / sales →")',
     't("売上が増加", "Revenue up")', 't("売上が減少", "Revenue down")', 't("点の大きさ＝売上の規模", "Dot size = revenue")']) { assert.ok(proCard.includes(line), line); assert.ok(freeCard.includes(line), line); }
   assert.equal((proCard.match(/styles\.legendLine/g) ?? []).length, 2);
 });
