@@ -18,7 +18,7 @@ import { PlanClientError } from "@/lib/resolute/plan-client";
 import type { PlanSnapshot } from "@/lib/resolute/plan-data";
 import type { PlanQuestionId } from "@/lib/resolute/plan-answers";
 const messages = {
- ja: { title:"あなただけの投資ルールを30問の質問でつくる", intro:"暴落の夜も、上昇の朝も、自分のルールに立ち戻るためのキット。",
+ ja: { title:"あなただけの投資ルールを30問の質問でつくる", intro:"暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。",
  closingFirst:"マイルールを定めれば", closingLast:"暴落も上昇も怖くない",
  start:"はじめる", redo:"回答を見直す", next:"次へ", back:"戻る", result:"結果を見る", rules:"あなたの投資ルール", advice:"このルールを使うために",
  save:"このルールを保存する", saving:"保存しています…", saved:"ルールを保存しました。", simulation:"② シミュレーションへ進む", edit:"回答に戻る",
@@ -31,7 +31,7 @@ const messages = {
  private:"個人が特定できる情報は書かないでください", free:"自由記述（任意・1行に1件）",
  later:"まだ決めていない買い増しラインは空のまま保存します。", rate:"アクセスが集中しています。1分ほどおいてから保存内容を確認してください。",
  check:"確認できた保存済みの計画だけをシミュレーションに使います。" },
- en: { title:"Build your own investing rules in 30 questions.", intro:"A kit to help you return to your own rules, through sell-offs and rallies.",
+ en: { title:"Build your own investing rules in 30 questions.", intro:"A kit to help you return to your own rules when markets crash and when they soar.",
  closingFirst:"With rules of your own,", closingLast:"crashes and rallies lose their grip.",
  start:"Start", redo:"Review my answers", next:"Next", back:"Back", result:"See my results", rules:"Your investing rules", advice:"Put your rules to work",
  save:"Save these rules", saving:"Saving…", saved:"Your rules are saved.", simulation:"② Open the simulator", edit:"Back to my answers",
