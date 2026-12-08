@@ -424,6 +424,24 @@ export async function fastRefresh<T>(reader: ReturnType<typeof createReader>, ma
   }
   return { got: out, granted };
 }
+/** Speed audit (Dec 8, 「ウォッチリストの株価が出るまで数秒」): a member's own list is a URL no one else asks for, so the shared edge cache
+ * never answers it, and the 15-second refresh (above) made the first answer wait for the allocator and the provider: ~3 s on production
+ * while the minute copy was ready in ~0.15 s. The route now waits at most FAST_REFRESH_WAIT_MS for the refresh; when it takes longer, the
+ * answer carries the minute copy (its own time, X-Quote-Refresh: 60s, kept by the shared cache one second only) and the same refresh keeps
+ * running after the response (`background`), so the next 15-second poll finds its copy. No extra provider read: the refresh is the same one. */
+export const FAST_REFRESH_WAIT_MS = 1_000;
+const LATE = Symbol("late");
+/** `work`'s result when it settles within `ms`; otherwise null, with `work` handed to `background` to finish after the response. */
+export async function withinWait<T>(work: Promise<T>, ms: number, background: (work: Promise<unknown>) => void): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof LATE>(resolve => { timer = setTimeout(() => resolve(LATE), ms); });
+  try {
+    const result = await Promise.race([work, late]);
+    if (result !== LATE) return result as T;
+    background(work);
+    return null;
+  } finally { clearTimeout(timer); }
+}
 /** At most this many quote symbols / bar series a single request may send to the provider; the rest show their last good copy. */
 export const MAX_QUOTES_PER_REQUEST = 24;
 export const MAX_SPARKLINES_PER_REQUEST = 8;

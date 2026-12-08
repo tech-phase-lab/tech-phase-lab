@@ -21,6 +21,7 @@ import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
 import pc_ from "./pc.module.css";
 import { useDesktop } from "./use-desktop";
 import { useResoluteTitle } from "./resolute-title";
+import { useKnownSignedOut } from "./identity-state";
 type Access = "loading"|"allowed"|"denied"|"signed-out"|"unavailable"|"mfa";
 const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Follow-up note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
 const TOOLS: [string,string,string,ReactNode][] = [
@@ -53,6 +54,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  useEffect(()=>{ document.documentElement.lang=locale; },[locale]);
  // audit-fixes-1208 B5: the browser tab follows the language shown too.
  useResoluteTitle(locale);
+ const signedOut=useKnownSignedOut();
  useEffect(()=>{
   if(!identityReady || reviewing) return;
   const controller=new AbortController();
@@ -75,7 +77,8 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
    try {
     const r=await fetch("/api/resolute/entitlements",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
     if(controller.signal.aborted) return;
-    if(r.status===401) {if(!retryLater()) {forget();setAccess("signed-out");}return;}
+    // No session at all (identity-state.ts): a 401 is final, no retries (speed audit, Dec 8).
+    if(r.status===401) {if(signedOut || !retryLater()) {forget();setAccess("signed-out");}return;}
     if(r.status===403) {
      // The owner's access needs two-step verification in THIS sign-in; turning it on in settings is not enough.
      let code=""; try { const body=await r.json(); code=typeof body?.error==="string"?body.error:""; } catch { /* not JSON */ }
@@ -102,7 +105,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
   void check(); const timer=setInterval(()=>void check(),60000);
   const focus=()=>void check(); window.addEventListener("focus",focus);
   return()=>{controller.abort();clearInterval(timer);clearTimeout(retry);window.removeEventListener("focus",focus);};
- },[identityReady,attempt,reviewing]);
+ },[identityReady,attempt,reviewing,signedOut]);
  const en=locale==="en";
  const message=access==="signed-out" ?
   (en?"Sign in to use RESOLUTE.":"RESOLUTEを使うにはログインしてください。") : access==="mfa" ?

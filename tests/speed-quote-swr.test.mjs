@@ -68,7 +68,7 @@ test("a copy older than two slots is not answered early: the request waits for t
 test("the routes keep an answer holding an earlier copy out of the shared cache, and report no refresh when every quote is earlier", () => {
   const quotes = readFileSync(new URL("../app/api/research/market/quotes/route.ts", import.meta.url), "utf8");
   assert.match(quotes, /const staleHeaders = \{ "Cache-Control": "public, s-maxage=1" \};/);
-  assert.match(quotes, /stale \? staleHeaders : fast \? fastHeaders : headers/);
+  assert.match(quotes, /stale \|\| pending \? staleHeaders : fast \? fastHeaders : headers/);
   assert.match(quotes, /const allStale = stale > 0 && stale >= Object\.keys\(quotes\)\.length;/);
   assert.match(quotes, /\.\.\.\(allStale \? \{\} : \{ "X-Quote-Refresh": granted \? "15s" : "60s" \}\)/);
   const board = readFileSync(new URL("../app/api/research/market/board/route.ts", import.meta.url), "utf8");
