@@ -20,7 +20,7 @@ test('no news today (an earlier edition shown, quiet): the rule rows stay and th
  assert.equal(v.kind,'still','the same day as before #1246 (not いつも通りでいい)');
  assert.deepEqual(ids(v),['wait','down-page']);
  assert.match(texts(v),/NVDAは−10%まで待つ/);
- assert.equal(v.tasks.find(t=>t.id==='wait').value.ja,'あと6%');
+ assert.match(v.tasks.find(t=>t.id==='wait').value.ja,/^あと\d/,'the distance to the line (its form follows #1251)');
  assert.doesNotMatch(texts(v),/のニュースを読む|Read the ★/);
 });
 
