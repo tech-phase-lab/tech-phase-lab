@@ -23,7 +23,7 @@ async function ledger(t) {
   const boot = new PGlite(); await boot.exec('CREATE DATABASE resolute'); const data = await boot.dumpDataDir(); await boot.close();
   const db = new PGlite({ database: 'resolute', loadDataDir: data }); t.after(() => db.close());
   for (const f of ['014_payments_live.sql', '015_payments_live_role.sql', '021_guest_payments.sql', '022_guest_receipt_queue.sql',
-    '023_guest_receipt_sender.sql', '025_auto_renewal.sql', '034_member_receipt_queue.sql'])
+    '023_guest_receipt_sender.sql', '025_auto_renewal.sql', '036_card_auto_renewal.sql', '034_member_receipt_queue.sql'])
     await db.exec(await readFile(new URL('../db/resolute/' + f, import.meta.url), 'utf8'));
   const query = db.query.bind(db), pool = { query, connect: async () => ({ query, release() {} }) };
   return { db, query, pool, store: paymentStore(pool, { environment: 'live' }) };

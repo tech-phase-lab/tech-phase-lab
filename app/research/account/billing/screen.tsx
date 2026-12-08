@@ -105,6 +105,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     verified: t("お支払いを確認しました。", "Your payment is confirmed."),
     pending: t("お支払いはまだ確認できていません。しばらくしてから、もう一度開いてください。", "Your payment is not confirmed yet. Open this page again in a little while."),
     review: t("このお支払いは運営側での確認が必要です。", "This payment needs a manual review."),
+    "preview-locked": t("表示の確認中のため、操作はできません", "You are previewing this view, so this can’t be used."),
   };
 
   const contract = view.state === "ok" ? view.contract : null;
@@ -137,7 +138,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
         {card?.notice === "retrying" && <p className={styles.problem} role="alert">{t("カードでのお支払いができませんでした。カード情報を変更してください。数日後にもう一度請求します。", "Your card payment didn't go through. Please update your card details. We'll try again in a few days.")}</p>}
         {card?.notice === "stopped-after-failure" && <p className={styles.problem} role="alert">{cardFailed}</p>}</>
       : <div className={styles.method}><span className={styles.pp} aria-hidden="true">PP</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>
-      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => e.preventDefault() : undefined}>{t("変更", "Change")} ›</a></div>}
+      <a href={paypalAutopayUrl(mode)} target="_blank" rel="noopener noreferrer" onClick={preview ? e => { e.preventDefault(); setNotice("preview-locked"); } : undefined}>{t("変更", "Change")} ›</a></div>}
   </>;
 
   let body: ReactNode;
@@ -153,7 +154,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     {method()}
     {history}
     {/* 「年額に切り替える（2か月分お得）」 is left out: the billing service cannot change the plan of a running subscription yet. */}
-    <Link className={styles.cancel} href="/research/account/cancel" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("PROを解約する", "Cancel PRO")}</Link>
+    {/* View mode (audit-fixes-1208 D2): the owner goes on to the same cancel screen, where 「解約する」 is locked. */}
+    <Link className={styles.cancel} href={preview ? "/research/account/cancel?preview=1" : "/research/account/cancel"} prefetch={false}>{t("PROを解約する", "Cancel PRO")}</Link>
   </>;
   // Renewal stopped: the same page without the cancel link; 「PROを続ける」 is on the account page's PRO card (見本1-4).
   else if (state?.kind === "stopped") body = <>

@@ -317,7 +317,7 @@ const account = id => ({id, primaryEmailAddressId: 'email_1', emailAddresses: [{
 test('RESOLUTE by card: one-time yen payment, kickback grants once, refusal, wrong amount, flag off', async t => {
   const boot = new PGlite(); await boot.exec('CREATE DATABASE resolute'); const data = await boot.dumpDataDir(); await boot.close();
   const db = new PGlite({database: 'resolute', loadDataDir: data}); t.after(() => db.close());
-  for (const file of ['014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql']) await db.exec(await readFile(new URL('../db/resolute/' + file, import.meta.url), 'utf8'));
+  for (const file of ['014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql', '036_card_auto_renewal.sql']) await db.exec(await readFile(new URL('../db/resolute/' + file, import.meta.url), 'utf8'));
   const query = db.query.bind(db), pool = {query, connect: async () => ({query, release() {}})}, store = paymentStore(pool, {environment: 'live'});
   const clock = Date.parse('2026-12-20T03:00:00Z');
   const paypal = {get: async () => assert.fail('a card order never calls PayPal'), create: async () => assert.fail()};
@@ -711,7 +711,7 @@ test('RESOLUTE purchase complete (owner pack resolute-thanks-1203): ① checking
 test('RESOLUTE card confirm on return: ROBOT PAYMENT\'s search settles the order once; the kickback then finds it settled; no key → kickback only', async t => {
   const boot = new PGlite(); await boot.exec('CREATE DATABASE resolute'); const data = await boot.dumpDataDir(); await boot.close();
   const db = new PGlite({database: 'resolute', loadDataDir: data}); t.after(() => db.close());
-  for (const file of ['014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql']) await db.exec(await readFile(new URL('../db/resolute/' + file, import.meta.url), 'utf8'));
+  for (const file of ['014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql', '036_card_auto_renewal.sql']) await db.exec(await readFile(new URL('../db/resolute/' + file, import.meta.url), 'utf8'));
   const query = db.query.bind(db), pool = {query, connect: async () => ({query, release() {}})}, store = paymentStore(pool, {environment: 'live'});
   const make = env => paymentEngine({store, paypal: {get: async () => assert.fail()}, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => Date.parse('2026-12-20T03:00:00Z'), card: rp.robotPaymentConfig(env)});
   const withKey = make({...ON, ROBOT_PAYMENT_API_KEY: '1234567890'}), noKey = make(ON);

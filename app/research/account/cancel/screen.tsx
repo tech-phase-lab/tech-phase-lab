@@ -5,7 +5,7 @@ import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { billingRequest, billingSummary } from "@/lib/membership/billing-client";
 import { getJson, readCard, readContract, type CardInfo, type Contract } from "../account-data";
-import { dayLabel } from "../billing/billing-data";
+import { dayLabel, sampleContract } from "../billing/billing-data";
 import CardStopGuide from "./card-stop";
 import styles from "./styles.module.css";
 
@@ -17,10 +17,11 @@ const checkMark = <svg width="30" height="30" viewBox="0 0 24 24" fill="none" st
  * 見本1-3 / 1-4 (owner pack, Dec 2): the only confirmation. 「解約する」 here cancels; nothing is listed, nothing holds the member back,
  * no reason is asked. The day comes from the member's own contract. How resuming is charged is said on the resume sheet, not here.
  */
-export default function CancelScreen({ mode }: { mode: Mode }) {
+export default function CancelScreen({ mode, preview = false }: { mode: Mode; preview?: boolean }) {
   const [lang, setLang] = useResearchLanguage(), ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
-  const [view, setView] = useState<View>({ state: "loading" });
+  // View mode (audit-fixes-1208 D2): the owner sees this screen with a sample contract; no billing call, 「解約する」 is locked.
+  const [view, setView] = useState<View>(() => preview ? { state: "ready", contract: sampleContract("active", "year", "JPY") } : { state: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [done, setDone] = useState(false);
@@ -31,9 +32,9 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
     try { setView({ state: "ready", contract: readContract(await getJson("/api/research/account/contract", signal)) }); }
     catch { if (!signal?.aborted) setView({ state: "error" }); }
   }, []);
-  useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load]);
+  useEffect(() => { if (preview) return; const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load, preview]);
   async function cancel() {
-    if (locked.current) return;
+    if (locked.current || preview) return;
     locked.current = true; setBusy(true); setError(false);
     try {
       // The same two calls the account page used for "自動更新を停止する": find this member's contract, then stop its renewal.
@@ -76,7 +77,8 @@ export default function CancelScreen({ mode }: { mode: Mode }) {
           <p className={styles.keep}>{t("お気に入りや通知の設定は残ります。", "Your watchlist and alert settings will be kept.")}</p>
           <div className={styles.actions}>
             {error && <p className={styles.err} role="alert">{t("解約できませんでした。契約の状態を確認して、もう一度お試しください。", "Could not cancel. Check your contract and try again.")}</p>}
-            <button type="button" className={styles.stop} disabled={busy} onClick={() => void cancel()}>{busy ? t("手続きしています…", "Processing…") : t("解約する", "Cancel PRO")}</button>
+            {preview && <p className={styles.err} role="status" data-preview-locked="">{t("表示の確認中のため、操作はできません", "You are previewing this view, so this can’t be used.")}</p>}
+            <button type="button" className={styles.stop} disabled={busy || preview} onClick={() => void cancel()}>{busy ? t("手続きしています…", "Processing…") : t("解約する", "Cancel PRO")}</button>
             <Link className={styles.back} href="/research/account" prefetch={false}>{t("戻る", "Back")}</Link>
           </div>
         </>}

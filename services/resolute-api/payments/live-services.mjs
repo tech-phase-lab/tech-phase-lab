@@ -8,7 +8,7 @@ import { paymentStore } from './store.mjs';
 import { paymentEngine } from './engine.mjs';
 import { createLiveEntitlementReader } from './live-entitlements.mjs';
 import { renewalStore } from './renewal-store.mjs';
-import { robotPaymentConfig } from './robot-payment.mjs';
+import { robotPaymentApi, robotPaymentConfig } from './robot-payment.mjs';
 
 export function livePaymentConfiguration(env) {
   const paypal=livePaypalConfig(env);
@@ -34,6 +34,8 @@ export function createLivePaymentServices(env) {
       renewals, autoRenewal:()=>env.RESOLUTE_AUTO_RENEWAL_ENABLED === 'true',
       // ROBOT PAYMENT card orders: off unless ROBOT_PAYMENT_ENABLED=true and ROBOT_PAYMENT_STORE_ID are set on this service.
       card:robotPaymentConfig(env),
+      // Stopping a card renewal plan (audit-fixes-1208 E): the stop API only with ROBOT_PAYMENT_API_TRANSPORT set; otherwise the stop form.
+      cardApi:robotPaymentApi(robotPaymentConfig(env),env),
       // Member purchase confirmation email: the thanks page names the address only while delivery is on (same flag as
       // services/resolute-api/payments/receipt-worker.mjs; set it on both services together).
       memberReceipts:()=>env.RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED === 'true'})};
