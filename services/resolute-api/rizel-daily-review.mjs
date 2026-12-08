@@ -51,6 +51,9 @@ export function candidateScore(c){
  if(c.providerNegative)score+=2;
  if(PRICE_MOVE.test(c.title))score-=1;
  if(c.source==='official'||c.rostered||c.tickers?.length)score+=1;
+ // Dec 9: the provider's trending headlines point at this article (rizel-report-source.mjs trendingMatch). A modest hint, below the
+ // headline and the provider's Negative sentiment; never shown and never by itself a reason to publish.
+ if(c.trending)score+=1;
  if(OPINION.test(c.title)||/\?\s*$/.test(c.title))score-=4;
  if(c.video)score-=3;
  return score;
