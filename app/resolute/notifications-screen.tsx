@@ -22,6 +22,7 @@ import DeviceNotifications from "@/app/research/notification-settings";
 import { deliveryClock,deliveryLabel,deliveryZone } from "@/lib/resolute/delivery-time";
 import pc from "./pc.module.css";
 import { useDesktop,useTouchDevice } from "./use-desktop";
+import Phrases from "../research/phrases";
 import SectionHeading from "./section-heading";
 
 const tips={
@@ -87,6 +88,8 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   return()=>c.abort();
  },[reviewPath,requestPlan]);
  const en=locale==="en",t=(ja:string,eng:string)=>en?eng:ja,isMorning=mode==="morning";
+ // Short notes whose last word fell onto a line of its own (owner pack audit-fixes-1208 §C1: 「す。」「す」).
+ const tp=(ja:string,eng:string)=>en?eng:<Phrases text={ja}/>;
  // ④ in English (English review, Dec 1): the note is sent at the member's alert time on the Japan day after the alert, which the English
  // site shows in ET (5–8 PM, the U.S. evening; delivery-time.ts, notification-job.ts). It is not a morning there, so English calls it a
  // follow-up note sent the day after an alert. Japanese is unchanged (翌朝 7–10時 日本時間 is true in Japan).
@@ -130,7 +133,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   {locked&&message!=="preparing"?<button className={styles.secondary} disabled={busy||loading} onClick={()=>{setLoading(true);setAttempt(v=>v+1);}}>{t("保存済みの設定を読み込む（現在の入力を置き換えます）","Load saved settings (replaces your current changes)")}</button>:null}
  </>;
  const saveButton=(className:string)=><button type="button" className={className} onClick={()=>void save()} disabled={!snapshot||busy||loading||locked}>{busy?t("保存しています…","Saving…"):t("通知設定を保存する","Save notification settings")}</button>;
- const deliveryNote=<p className={styles.disclaimer}>{snapshot?.delivery?t("この画面の試算で通知は送信されません。","Using this screen will not send a notification."):t("通知の配信は準備中です。この画面の試算で通知は送信されません。","Notification delivery is not available yet. Using this screen will not send a notification.")}</p>;
+ const deliveryNote=<p className={styles.disclaimer}>{snapshot?.delivery?tp("この画面の試算で通知は送信されません。","Using this screen will not send a notification."):tp("通知の配信は準備中です。この画面の試算で通知は送信されません。","Notification delivery is not available yet. Using this screen will not send a notification.")}</p>;
  const planDialogElement=<>{/* 「計画を開く」 from the morning answer. */}
   <dialog ref={planDialog} className={styles.planDialog} onClose={()=>setPlanOpen(false)} onCancel={()=>setPlanOpen(false)} aria-labelledby="morning-plan-title">
    <h2 id="morning-plan-title">{t("あなたの計画", "Your plan")}</h2>
@@ -159,12 +162,12 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
    :<SectionHeading label={noteKicker} title={t("翌朝のひとこと","Follow-up note")} description={noteLead}/>;
   const goodMorning=<section className={`${styles.card} ${styles.hero} ${desktop?pc.panel:""} ${pc.morningPanel}`}>
    {draft.morningEnabled?morningPicker:<><span className={styles.eyebrow}>{noteKicker}</span>{morningOff}</>}
-   <p className={`${styles.disclaimer} ${pc.morningOnce}`}>{t("この通知は、昨日のお知らせについて1回だけ届きます。","We send this once per alert.")}</p>
+   <p className={`${styles.disclaimer} ${pc.morningOnce}`}>{tp("この通知は、昨日のお知らせについて1回だけ届きます。","We send this once per alert.")}</p>
   </section>;
   const howYouGetIt=<fieldset className={`${styles.settingsFields} ${pc.column}`} disabled={loading||busy||locked}>
    <section className={`${styles.card} ${desktop?pc.panel:""} ${pc.settings} ${pc.grow} ${pc.morningSettings}`}>
     <h2>{t("受け取り方","How you get it")}</h2>
-    <label className={`${styles.switchRow} ${pc.lined}`}><span className={pc.switchText}><span>{en?"Get the follow-up note":<><span className={styles.phrase}>翌朝のひとことを</span><span className={styles.phrase}>受け取る</span></>}</span><small>{t("オンにするとお知らせと同じ時間に届きます","Turn it on to get a note the day after an alert, at the same time as your alerts.")}</small></span><input type="checkbox" role="switch" checked={draft.morningEnabled} onChange={e=>update({morningEnabled:e.target.checked})}/></label>
+    <label className={`${styles.switchRow} ${pc.lined}`}><span className={pc.switchText}><span>{en?"Get the follow-up note":<><span className={styles.phrase}>翌朝のひとことを</span><span className={styles.phrase}>受け取る</span></>}</span><small>{tp("オンにするとお知らせと同じ時間に届きます","Turn it on to get a note the day after an alert, at the same time as your alerts.")}</small></span><input type="checkbox" role="switch" checked={draft.morningEnabled} onChange={e=>update({morningEnabled:e.target.checked})}/></label>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届く時間","Delivery time")}<small>{deliveryZone(locale)}</small></h3>{timeButtons}</div>
     <div className={`${pc.lined} ${pc.morningBlock}`}><h3 className={pc.blockTitle}>{t("届け先","Where it goes")}</h3>
      {touch||!desktop?<div className={pc.thisDevice}>{reviewPath===undefined?<DeviceNotifications lang={locale} scope="resolute" initiallyOpen/>:null}<p className={styles.muted}>{mailText}</p></div>

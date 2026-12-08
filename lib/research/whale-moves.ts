@@ -86,24 +86,39 @@ export function filterInsiders(items: InsiderRow[], sort: string) {
   const kept = sort === "buy" || sort === "sell" ? items.filter(r => r.side === sort) : items;
   return [...kept].sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
 }
+/** 役員売買 shows 20 filings first, then 20 more each tap (owner pack audit-fixes-1208 §C4: all of them ran past 30,000px on a phone). */
+export const INSIDER_PAGE = 20;
+/** The 「もっと見る」 button for `shown` of `total` filings, or null when every filing is on screen. */
+export function insiderMore(shown: number, total: number, ja: boolean) {
+  const left = total - shown;
+  if (left <= 0) return null;
+  const next = Math.min(INSIDER_PAGE, left);
+  return ja ? { button: `もっと見る（${next}件）`, left: `残り ${left.toLocaleString("ja-JP")}件` }
+    : { button: `Show ${next} more`, left: `${left.toLocaleString("en-US")} remaining` };
+}
 export function sortBuybacks(items: BuybackRow[], sort: string) {
   return [...items].sort(sort === "amount" ? (a, b) => b.amount - a.amount : (a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
 }
 
 const trim = (value: number, digits: number) => value.toFixed(digits).replace(/\.?0+$/, "");
 const grouped = (value: number) => Math.round(value).toLocaleString("en-US");
-/** 2.98億ドル / 420万ドル / 1,100億ドル; in English $298M / $4.2M / $110B. */
-export function money(value: number, ja: boolean) {
+/** 2.98億ドル / 420万ドル / 1,100億ドル; in English $298M / $4.2M / $110B. English keeps three significant figures below 1,000 of a
+ * unit, as the Japanese amounts do (owner pack member-audit-1208 P21: NTNX 5,010万ドル read $50M; now $50.1M), and a figure that rounds
+ * up to 1,000 of a unit moves to the next one ($999.6M is $1B, not $1,000M). */
+/** sample: the PRO feature tour's sample keeps its earlier English rounding ($14B); its amounts belong to another change (pack
+ * audit-fixes-1208 §B14). */
+export function money(value: number, ja: boolean, sample = false): string {
   if (ja) {
     if (value >= 1e8) { const oku = value / 1e8; return `${oku < 10 ? trim(oku, 2) : grouped(oku)}億ドル`; }
     if (value >= 1e4) return `${grouped(value / 1e4)}万ドル`;
     return `${grouped(value)}ドル`;
   }
-  const short = (v: number, unit: string) => `$${v < 10 ? trim(v, 1) : grouped(v)}${unit}`;
-  if (value >= 1e9) return short(value / 1e9, "B");
-  if (value >= 1e6) return short(value / 1e6, "M");
-  if (value >= 1e3) return short(value / 1e3, "K");
-  return `$${grouped(value)}`;
+  const figure = (v: number) => sample ? (v < 10 ? trim(v, 1) : grouped(v)) : v < 9.995 ? trim(v, 2) : v < 99.95 ? trim(v, 1) : grouped(v);
+  if (value >= 1e9) return `$${figure(value / 1e9)}B`;
+  for (const [size, unit] of [[1e6, "M"], [1e3, "K"]] as const) {
+    if (value >= size) return Math.round(value / size) >= 1000 ? money(size * 1000, false, sample) : `$${figure(value / size)}${unit}`;
+  }
+  return Math.round(value) >= 1000 ? "$1K" : `$${grouped(value)}`;
 }
 export const percent = (value: number, digits = 1) => `${value.toFixed(digits)}%`;
 /** A change in percentage points: "+3.1pt" in Japanese, "+3.1 pts" in English. */
@@ -161,11 +176,24 @@ export function insiderLine(role: string, planned: boolean, ja: boolean) {
 }
 
 /** The small line above each tab's list (owner's sheet). withYear: the PRO feature tour's sample, whose made-up year must show (owner, Nov 22). */
-export function asOfLine(tab: WhaleTab, data: WhaleSnapshot, ja: boolean, withYear = false) {
+/** The quarter after `asOf` while SEC has not yet published its 13F data set (owner pack member-audit-1208 P20). Holders file 13F
+ * up to 45 days after a quarter ends and SEC publishes the data set of a three-month filing window only after that window closes
+ * (Sep–Nov for the end-September holdings), so the end-June figures stay the latest until about the new year. Within 150 days of
+ * the next quarter's end the page says so; later than that the plain line stays (a late data set is then a fault to look at). */
+export function awaitedQuarter(asOf: string | null, now: Date): number | null {
+  if (!asOf || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return null;
+  const y = Number(asOf.slice(0, 4)), m = Number(asOf.slice(5, 7));
+  const nextEnd = Date.UTC(m + 3 > 12 ? y + 1 : y, (m + 3 - 1) % 12 + 1, 0); // last day of the month three months on
+  const days = (now.getTime() - nextEnd) / 86_400_000;
+  return days > 0 && days <= 150 ? (m + 3 - 1) % 12 + 1 : null;
+}
+export function asOfLine(tab: WhaleTab, data: WhaleSnapshot, ja: boolean, withYear = false, now = new Date()) {
   if (tab === "institutions") {
     const at = data.institutionalAsOf;
     const month = at ? Number(at.slice(5, 7)) : null;
     const year = withYear && at ? at.slice(0, 4) : "";
+    const next = withYear ? null : awaitedQuarter(at, now);
+    if (next !== null) return ja ? `${month}月末時点・13F（${next}月末分はSECのデータ公開待ち）` : `As of end-${MONTHS[month! - 1]} · 13F (end-${MONTHS[next - 1]} data not yet released by the SEC)`;
     return ja ? `${year ? `${year}年` : ""}${month ?? "—"}月末時点・13F（四半期ごとに更新）` : `As of end-${month ? MONTHS[month - 1] : "—"}${year ? ` ${year}` : ""} · 13F (updated quarterly)`;
   }
   if (tab === "short") {

@@ -11,6 +11,7 @@ import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-li
 import {gaugeReading,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
 import type {RiskFeed} from '@/lib/resolute/risk';
 import s from './reference.module.css';
+import Phrases from '../../research/phrases';
 import ds from '../diagnosis.module.css';
 
 type Lines=TodayInput['lines'];
@@ -147,7 +148,7 @@ export function TodayPlanView({view,locale,pc=false}:{view:TodayView;locale:'ja'
  return <div className={`${s.todayCard} ${pc?s.todayPc:''}`} lang={locale} data-kind={view.kind} data-source={view.source}>
   <div className={s.todayText}><div className={s.todayTop}><div className={s.todayEyebrow}>{en?'What to do today':'今日やること'}</div>{view.tasks.length?<span className={s.todayCount}>{done}/{view.tasks.length}</span>:null}</div>
   <h2 className={s.todayHead}>{view.headline[locale]}</h2>
-  {view.line?<p className={s.todayLine}>{view.line[locale]}</p>:null}</div>
+  {view.line?<p className={s.todayLine}><Phrases text={view.line[locale]}/></p>:null}</div>
   {view.tasks.length?<ul className={s.tasks}>{view.tasks.map(t=><TaskRow key={key(t)} task={t} locale={locale} done={ids.includes(key(t))} onTick={()=>toggle(key(t))}/>)}</ul>:null}
   <div className={s.todayActions}><Link className={pc?s.todayPrimary:`${ds.primary} ${s.todayBtn}`} href="/resolute/notebook">{en?'Open your rulebook →':'一冊を開く →'}</Link>{showsTonight(view.kind)?<Link className={pc?s.todayGhost:`${ds.secondary} ${s.todayBtn}`} href="/resolute/tonight">{en?'A moment to breathe':'今夜のひと息'}</Link>:null}</div>
  </div>;

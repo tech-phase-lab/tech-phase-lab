@@ -7,9 +7,10 @@ import StockRowLink from "../stock-row-link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "../member-display-provider";
 import { useResearchLanguage } from "../use-research-language";
 import {
-  ABOUT, DEFAULT_WHALE_TAB, SORTS, WHALE_TABS, asOfLine, dateStack, filterInsiders, money, monthDay, parseWhaleSnapshot, percent, quarterLabel, roleLabel, insiderLine, signedPoints,
+  ABOUT, DEFAULT_WHALE_TAB, INSIDER_PAGE, SORTS, WHALE_TABS, asOfLine, dateStack, filterInsiders, insiderMore, money, monthDay, parseWhaleSnapshot, percent, quarterLabel, roleLabel, insiderLine, signedPoints,
   sortBuybacks, sortInstitutions, sortShort, stockHref, type WhaleSnapshot, type WhaleTab,
 } from "@/lib/research/whale-moves";
+import Phrases from "../phrases";
 import styles from "./whales.module.css";
 
 /** クジラの足あと / Whale Tracks (owner, Nov 22: the English name was Whale Moves). Internal names (whales, WHALE_MOVES_ENABLED) stay. */
@@ -111,11 +112,15 @@ function Short({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: bool
   </li>)}</ul>;
 }
 
-function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: boolean }) {
-  const items = filterInsiders(data.insiders, sort);
-  if (!items.length) return <p className={styles.note}>{ja ? "該当する届け出はありません。" : "No filings to show."}</p>;
-  const newestYear = items.reduce((year, row) => row.date.slice(0, 4) > year ? row.date.slice(0, 4) : year, "");
-  return <ul className={styles.timeline}>{items.map((row, index) => {
+/** 20 filings first; each tap on 「もっと見る」 adds 20. The panel keys this by the filter, so 「買いだけ」「売りだけ」 start again from 20 (§C4). */
+function Insiders({ data, sort, ja, sample = false }: { data: WhaleSnapshot; sort: string; ja: boolean; sample?: boolean }) {
+  const [count, setCount] = useState(INSIDER_PAGE);
+  const all = filterInsiders(data.insiders, sort);
+  if (!all.length) return <p className={styles.note}>{ja ? "該当する届け出はありません。" : "No filings to show."}</p>;
+  const newestYear = all.reduce((year, row) => row.date.slice(0, 4) > year ? row.date.slice(0, 4) : year, "");
+  const items = all.slice(0, count);
+  const more = insiderMore(items.length, all.length, ja);
+  return <><ul className={styles.timeline}>{items.map((row, index) => {
     const date = index === 0 || items[index - 1].date !== row.date ? dateStack(row.date, ja, newestYear) : null;
     return <li key={`${row.ticker}-${row.date}-${index}`}>
     <span className={styles.date}>{date && <time dateTime={row.date} aria-label={date.label}>
@@ -129,14 +134,17 @@ function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
       </span>
       <span className={styles.figure}>
         <i className={row.side === "buy" ? styles.buyTag : styles.sellTag}>{row.side === "buy" ? (ja ? "買い" : "Bought") : (ja ? "売り" : "Sold")}</i>
-        <b className={styles.amount}>{money(row.value, ja)}</b>
+        <b className={styles.amount}>{money(row.value, ja, sample)}</b>
       </span>
     </StockRowLink>
   </li>;
-  })}</ul>;
+  })}</ul>
+  {more && <button type="button" className={styles.more} onClick={() => setCount(n => n + INSIDER_PAGE)}>
+    <b>{more.button}</b><span>{more.left}</span>
+  </button>}</>;
 }
 
-function Buybacks({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: boolean }) {
+function Buybacks({ data, sort, ja, sample = false }: { data: WhaleSnapshot; sort: string; ja: boolean; sample?: boolean }) {
   return <ul className={styles.stack}>{sortBuybacks(data.buybacks, sort).map((row, index) => <li key={`${row.ticker}-${row.kind}-${row.date}-${index}`}>
     <StockRowLink href={stockHref(row.ticker)} className={styles.card}>
       <StockLogo ticker={row.ticker} className={styles.logo} full />
@@ -146,7 +154,7 @@ function Buybacks({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
           ? (ja ? `${monthDay(row.date)}・新しい枠を発表` : `${monthDay(row.date, false)} · New authorization`)
           : (ja ? `${quarterLabel(row.end ?? row.date, true)}・買い戻した金額` : `${quarterLabel(row.end ?? row.date, false)} · Repurchased`)}</span>
       </span>
-      <b className={styles.amount}>{money(row.amount, ja)}</b>
+      <b className={styles.amount}>{money(row.amount, ja, sample)}</b>
     </StockRowLink>
   </li>)}</ul>;
 }
@@ -182,11 +190,11 @@ export function WhalePanel({ data, tab, sort, onSort, ja, withYear = false }: { 
   const body = useMemo(() => {
     if (tab === "institutions") return <Institutions data={data} sort={sort} ja={ja} />;
     if (tab === "short") return <Short data={data} sort={sort} ja={ja} />;
-    if (tab === "insiders") return <Insiders data={data} sort={sort} ja={ja} />;
-    return <Buybacks data={data} sort={sort} ja={ja} />;
-  }, [data, tab, sort, ja]);
+    if (tab === "insiders") return <Insiders key={sort} data={data} sort={sort} ja={ja} sample={withYear} />;
+    return <Buybacks data={data} sort={sort} ja={ja} sample={withYear} />;
+  }, [data, tab, sort, ja, withYear]);
   return <div role="tabpanel">
-    <p className={styles.asOf}>{asOfLine(tab, data, ja, withYear)}</p>
+    <p className={styles.asOf}>{ja ? <Phrases text={asOfLine(tab, data, ja, withYear)} /> : asOfLine(tab, data, ja, withYear)}</p>
     <div className={styles.sorts} role="group" aria-label={ja ? "並び替え" : "Sort"}>
       {SORTS[tab].map(option => <button key={option.id} type="button" aria-pressed={sort === option.id} onClick={() => onSort(option.id)}>{ja ? option.ja : option.en}</button>)}
     </div>

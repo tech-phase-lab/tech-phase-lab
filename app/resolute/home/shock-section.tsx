@@ -9,6 +9,7 @@ import {useRemembered} from '../features/use-remembered';
 import {shortRules,articleLink} from '@/lib/resolute/plan-short-rules';
 import type {PlanSnapshot} from '@/lib/resolute/plan-data';
 import {articleTime} from '@/lib/resolute/story-time';
+import Phrases from '../../research/phrases';
 import s from './reference.module.css';
 
 /** The RIZEL line the feed assigned to a story. The frontend proxy passes approved lines to members only once
@@ -30,7 +31,7 @@ export function RizelSay({quote,locale}:{quote:RizelQuote|undefined;locale:'ja'|
  * リゼルの一言 (only when there is one). The left edge is red for ★4–5, gold for ★1–3. */
 export function ShockList({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'|'en';sample:boolean;member?:ImpactMember}){
  return <ul className={s.news}>{feed.articles.map(a=><li key={a.id} className={s.shockItem} style={{'--c':starColor(a.stars)} as CSSProperties}>
-  <span className={s.headline}>{headline(a,locale,sample)}</span>
+  <span className={s.headline}><Phrases text={headline(a,locale,sample)}/></span>
   {a.stars!==null?<ShockBadge stars={a.stars} locale={locale}/>:<span className={s.waiting}>{noStarsLabel(a,locale)}</span>}
   <ImpactGauge impact={member?storyImpact(a.impact,member):undefined} locale={locale}/>
   <ShockTableView market={a.market} locale={locale}/>
@@ -51,7 +52,7 @@ export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja
   <div className={s.shockGrid}>{feed.articles.slice(0,3).map(a=>{
    const q=assignedQuote(feed,a,sample),isOpen=a.id===open;
    return <article key={a.id} className={s.shockCard} data-open={isOpen||undefined} style={{'--c':starColor(a.stars)} as CSSProperties}>
-    <h3 className={s.cardHead}>{headline(a,locale,sample)}</h3>
+    <h3 className={s.cardHead}><Phrases text={headline(a,locale,sample)}/></h3>
     {a.stars!==null?<ShockBadge stars={a.stars} locale={locale}/>:<span className={s.waiting}>{noStarsLabel(a,locale)}</span>}
     <ImpactGauge impact={member?storyImpact(a.impact,member):undefined} locale={locale}/>
     <div className={s.tableCell}><ShockTableView market={a.market} locale={locale}/></div>
