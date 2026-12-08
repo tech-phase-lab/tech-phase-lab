@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { calendarDateKey, dateOnlyEvents, selectDateOnlyEvents, calendarEvents, selectCalendarEvents, resultPosted, type CalendarEvent, type ReportedRow } from "@/lib/research/calendar";
+import { calendarDateKey, dateOnlyShownEvents, selectDateOnlyEvents, calendarShownEvents, selectCalendarEvents, resultPosted, type CalendarEvent, type ReportedRow } from "@/lib/research/calendar";
 import { useCalendarClock } from "../use-calendar-clock";
 import { shortCalendarTitle } from "@/lib/research/calendar-title";
 import coverage from "@/lib/research/calendar-coverage.json";
@@ -59,13 +59,15 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
   useEffect(() => { const timer = setTimeout(() => setResultsKnown(true), 3_500); return () => clearTimeout(timer); }, []);
   const now = resultsKnown ? clock : null;
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
-  const visible = now === null ? [] : selectCalendarEvents(calendarEvents, kind, "today-upcoming", now, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).filter(event => !posted(event));
+  const visible = now === null ? [] : selectCalendarEvents(calendarShownEvents, kind, "today-upcoming", now, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).filter(event => !posted(event));
   // Until the posted results are known, each upcoming row's place is kept (CLS, Nov 26: a 240px box was replaced by the rows, 0.39).
-  const pendingRows = now === null && clock !== null ? selectCalendarEvents(calendarEvents, kind, "today-upcoming", clock, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).length : 0;
-  const visibleDateOnly = now === null ? [] : selectDateOnlyEvents(dateOnlyEvents, kind, "today-upcoming", now).filter(event => period === "all" || event.date.startsWith(period)).filter(event => !posted(event));
+  const pendingRows = now === null && clock !== null ? selectCalendarEvents(calendarShownEvents, kind, "today-upcoming", clock, zone).filter(event => period === "all" || calendarDateKey(event.startsAt, zone).startsWith(period)).length : 0;
+  const visibleDateOnly = now === null ? [] : selectDateOnlyEvents(dateOnlyShownEvents, kind, "today-upcoming", now).filter(event => period === "all" || event.date.startsWith(period)).filter(event => !posted(event));
   const months = [...new Set(view === "results"
     ? [...reported.map(row => calendarDateKey(new Date(row.at).toISOString(), zone).slice(0, 7)), ...(kind === "economic" ? [] : historyMonths)]
-    : now === null ? [] : [...selectCalendarEvents(calendarEvents, kind, "today-upcoming", now, zone).map(event => calendarDateKey(event.startsAt, zone).slice(0, 7)), ...selectDateOnlyEvents(dateOnlyEvents, kind, "today-upcoming", now).map(event => event.date.slice(0, 7))])].sort();
+    : now === null ? [] : [...selectCalendarEvents(calendarShownEvents, kind, "today-upcoming", now, zone).map(event => calendarDateKey(event.startsAt, zone).slice(0, 7)), ...selectDateOnlyEvents(dateOnlyShownEvents, kind, "today-upcoming", now).map(event => event.date.slice(0, 7))])].sort();
+  // audit-fixes-1208 B2/B3: a date-only row reads like the timed rows ("1/27(水)" / "Wed, Jan 27"), never "01/27" or "2026-01-27".
+  const dayLabel = (date: string, year = false) => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: "UTC", ...(year ? { year: "numeric" } : {}), month: lang === "ja" ? (year ? "long" : "numeric") : "short", day: "numeric", weekday: "short" }).format(new Date(`${date}T12:00:00Z`));
   const stamp = (value: string, zone: string) => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
   return <ResearchToolShell lang={lang} setLang={(value) => { setLang(value); setZoneOverride(null); setPeriod("all"); }} eyebrow="CALENDAR" title={t("決算・経済指標カレンダー", "Market Calendar")} description={t("相場の転機を、見逃さない。", "Don’t miss the moments that move markets.")} freshness>
     <div className={calendarStyles.filters}>
@@ -86,8 +88,8 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     <ol className={calendarStyles.agenda} hidden={pendingRows > 0}>{visible.map((event) => <li key={event.id}>
       <details>
         <summary>
-          <time dateTime={event.startsAt}>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, month: "numeric", day: "numeric", weekday: "short" }).format(new Date(event.startsAt))}<small>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.startsAt))} {zoneLabel(zone)}</small></time>
-          <span className={calendarStyles.eventName}>{shortCalendarTitle(event, calendarEvents, lang)}{now !== null && Date.parse(event.startsAt) < now && <small>{t("予定時刻を経過", "Scheduled time passed")}</small>}</span>
+          <time dateTime={event.startsAt}>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, month: lang === "ja" ? "numeric" : "short", day: "numeric", weekday: "short" }).format(new Date(event.startsAt))}<small>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.startsAt))} {zoneLabel(zone)}</small></time>
+          <span className={calendarStyles.eventName}>{shortCalendarTitle(event, calendarShownEvents, lang)}{now !== null && Date.parse(event.startsAt) < now && <small>{t("予定時刻を経過", "Scheduled time passed")}</small>}</span>
           <span className={calendarStyles.expand} aria-hidden="true">＋</span>
         </summary>
         <div className={calendarStyles.eventDetails}>
@@ -103,9 +105,9 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     <section className={styles.section}>
       {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Time not announced")}</h2>
       <ol className={calendarStyles.agenda}>{visibleDateOnly.map((event) => <li key={event.id}><details>
-        <summary><time dateTime={event.date}>{event.date.slice(5).replace("-", "/")}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
+        <summary><time dateTime={event.date}>{dayLabel(event.date)}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={calendarStyles.eventDetails}>
-          <IndicatorGuide id={event.id} lang={lang} />{event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}<p>{event.note?.[lang] ?? t("公式掲載日です。時刻未公表のためET/JSTへの日付換算はしていません。", "Official calendar date; not converted to ET/JST because no time has been confirmed.")}</p><details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{event.date}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
+          <IndicatorGuide id={event.id} lang={lang} />{event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}<p>{event.note?.[lang] ?? t("公式掲載日です。時刻未公表のためET/JSTへの日付換算はしていません。", "Official calendar date; not converted to ET/JST because no time has been confirmed.")}</p><details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{dayLabel(event.date, true)}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
       </details></li>)}</ol></>}
 
     </section>
@@ -116,6 +118,6 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
         <div className={calendarStyles.coverageList} tabIndex={0} role="region" aria-label={t("決算の追跡対象一覧", "Companies covered")}><ul>{coverage.map((company) => <li key={company.ticker}><a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.name}</a></li>)}</ul></div>
       </details>
     </section>
-    <p className={calendarStyles.publicationNote}>{t("公式発表の確認結果と数値速報を掲載。決算速報のスマホ通知はPRO会員向けです。", "Officially verified results and early figures are shown. Earnings push notifications are available to PRO members.")}</p>
+    <p className={calendarStyles.publicationNote}>{t("公式発表の確認結果と数値速報を掲載。決算速報のスマホ通知はPRO会員向けです。", "Results checked against official releases, plus early figures. Earnings push notifications are available to PRO members.")}</p>
   </ResearchToolShell>;
 }

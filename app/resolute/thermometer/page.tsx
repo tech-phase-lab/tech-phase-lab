@@ -5,7 +5,7 @@ import { membershipConfigured } from "@/lib/membership/server";
 import ResoluteIdentity from "../identity";
 import { loadThermometerSnapshot } from "@/lib/resolute/thermometer-server";
 import ThermometerScreen from "./screen";
-export const metadata:Metadata={title:"RESOLUTE | Market gauge",robots:{index:false,follow:false}};
+export const metadata:Metadata={title:"RESOLUTE | 相場の温度計",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 export default async function Page(){
  const snapshot = await loadThermometerSnapshot();

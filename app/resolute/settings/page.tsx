@@ -5,7 +5,7 @@ import { membershipConfigured } from "@/lib/membership/server";
 import SettingsScreen from "./screen";
 import AuthenticatedSettings from "./identity";
 
-export const metadata: Metadata = { title: "RESOLUTE | Settings", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "RESOLUTE | 言語とタイムゾーン", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default function ResoluteSettingsPage() {

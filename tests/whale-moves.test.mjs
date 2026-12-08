@@ -71,6 +71,9 @@ test("amounts in Japanese units and short English units (owner's sheet)", () => 
   assert.equal(money(297942896.4, false), "$298M");
   assert.equal(money(4200000, false), "$4.2M");
   assert.equal(money(110000000000, false), "$110B");
+  // audit-fixes-1208 B14: the same precision as the Japanese.
+  assert.equal(money(12500000, false), "$12.5M");
+  assert.equal(money(14200000000, false), "$14.2B");
   assert.equal(signedPoints(3.14), "+3.1pt");
   assert.equal(signedPoints(-0.09, 2), "−0.09pt");
   assert.equal(signedPoints(0.04), "±0.0pt");

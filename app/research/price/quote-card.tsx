@@ -43,7 +43,13 @@ export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote;
     const close = lastCloseDay(new Date(now));
     return <><span className={styles.dot} data-open={false} aria-hidden="true" /><span>{ja ? `取引終了・${closeOfDayLabel(close, true)}` : `Closed · ${closeOfDayLabel(close, false).replace("Close · ", "")} close`}</span></>;
   }
-  return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span>{open ? (ja ? "取引中" : "Open") : (ja ? "取引終了" : "Closed")}{ja ? " ・ " : " · "}{clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} {zoneLabel(ja ? "ja" : "en")}{update ? (ja ? " 更新" : " updated") : ""}</span></>;
+  // audit-fixes-1208 B1: during the pre-market and after-hours sessions, the same words as the market board instead of 「取引終了」.
+  const phase = open ? "regular" : now !== null ? marketPhase(new Date(now)) : null;
+  const word = open ? (ja ? "取引中" : "Open") : phase === "pre" ? (ja ? "プレ取引中" : "Pre-market") : phase === "post" ? (ja ? "アフター取引中" : "After hours") : (ja ? "取引終了" : "Closed");
+  const time = `${clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} ${zoneLabel(ja ? "ja" : "en")}`;
+  // English reads "Closed · Updated 19:56 ET" (was "Closed · 19:56 ET updated").
+  // The time and 「更新」 stay together: on a phone a longer state word moves them to the next line whole, never 「新」 alone.
+  return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span>{word}{ja ? " ・ " : " · "}<span style={{ whiteSpace: "nowrap" }}>{ja ? `${time}${update ? " 更新" : ""}` : `${update ? "Updated " : ""}${time}`}</span></span></>;
 }
 /** The pre-market / after-hours line: the label, a pulsing point and the time of the latest extended quote, then its price and its move from the close. */
 export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {

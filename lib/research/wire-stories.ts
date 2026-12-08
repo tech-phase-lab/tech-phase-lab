@@ -5,6 +5,7 @@ import { calendarEvents, dateOnlyEarnings } from "./calendar.ts";
 import { CONTRIBUTOR_OPINION_EN } from "./contributor-opinion.ts";
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from "./marketing-showcase.ts";
 import { offSubject } from "./company-subjects.ts";
+import { nonUsName } from "./non-us-names.ts";
 import companySubjects from "./company-subjects.json" with { type: "json" };
 
 /** Company headlines as stories (owner, Oct 17): the same story arrives for several companies and from
@@ -252,7 +253,8 @@ const OTC_NAMES: Record<string, { ja: string; en: string }> = {
  * instead (owner, Nov 26: 「KXHCF・KXIAY」 → キオクシア). */
 export const otcTicker = (ticker: string) => /^[A-Z]{4}F$/.test(ticker) || (/^[A-Z]{4}Y$/.test(ticker) && ticker in OTC_NAMES);
 export const otcName = (ticker: string, ja: boolean) => OTC_NAMES[ticker] ? (ja ? OTC_NAMES[ticker].ja : OTC_NAMES[ticker].en) : null;
-export const tickerLabel = (ticker: string, ja: boolean) => ticker === "MKT" ? (ja ? "市場" : "Market") : otcName(ticker, ja) ?? ticker;
+// audit-fixes-1208 B6: a company with no U.S. ticker (SKHY) is labelled by its name (non-us-names.ts).
+export const tickerLabel = (ticker: string, ja: boolean) => ticker === "MKT" ? (ja ? "市場" : "Market") : nonUsName(ticker, ja) ?? otcName(ticker, ja) ?? ticker;
 /** A contributor's own rating call (": Buy", "(Rating Upgrade)", "So I'm Buying"), unless a brokerage is named (owner, Nov 26). */
 export const contributorOpinion = (text: string) => CONTRIBUTOR_OPINION_EN.test(text) && !BROKER.test(text);
 export const isNotNews = (text: string, english = text) => NOT_NEWS.some(pattern => pattern.test(text)) || lowValue(text, english) || contributorOpinion(english);

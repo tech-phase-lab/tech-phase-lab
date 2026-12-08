@@ -361,7 +361,9 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
       <strong className={styles.notificationTitle}>{resoluteScope ? t("RESOLUTEのスマホ通知", "RESOLUTE phone notifications") : t("目標株価・決算速報のスマホ通知", "Price target and earnings phone alerts")}</strong>
       <p role="status">{label}</p>
       {(state === "unavailable" || state === "checking") && <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>{t("再確認", "Try again")}</button>}
-      {(state === "sign-in" || (state === "pro-required" && !resoluteScope)) && <Link href="/research/account">{t("ログイン・会員情報", "Sign in or view plans")}</Link>}
+      {/* audit-fixes-1208 B14: "Sign in" goes to the account page; "View plans" is its own link to /research/pro. */}
+      {(state === "sign-in" || (state === "pro-required" && !resoluteScope && lang === "ja")) && <Link href="/research/account">{t("ログイン・会員情報", "Sign in")}</Link>}
+      {(state === "sign-in" || (state === "pro-required" && !resoluteScope)) && lang !== "ja" && <Link href="/research/pro">View plans</Link>}
       {!usable && hasSubscription && <button type="button" disabled={busy} onClick={() => void run("disable")}>{t("この端末の通知をオフ", "Turn off on this device")}</button>}
       {state === "unsupported" && <p>{t("iPhoneではSafariの共有メニューからホーム画面に追加し、そのアイコンから開いてください。", "On iPhone, add this site to your Home Screen using Safari’s Share menu, then open that icon.")}</p>}
       {state === "blocked" && <p>{t("端末またはブラウザの設定で、Tech Phaseの通知を許可してください。", "Allow Tech Phase notifications in your device or browser settings.")}</p>}
