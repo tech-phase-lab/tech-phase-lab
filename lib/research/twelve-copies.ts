@@ -40,10 +40,14 @@ async function post(path: string, body: unknown): Promise<Record<string, unknown
   } catch { return null; }
 }
 
-/** The stored copies of these keys ({} when none, or when the monitor cannot be reached). */
-export async function durableGet(kind: DurableKind, keys: string[]): Promise<Record<string, Entry<unknown>>> {
+/** The stored copies of these keys ({} when none, or when the monitor cannot be reached). `attempts`: how many times to ask when the
+ *  monitor does not answer (a time-out or an error, not an answer without the key). Dec 8: a single lost read of a price series showed
+ *  price momentum as 「—」 (PRO check, AAPL and MSFT at 08:22 UTC), so the series is asked twice (twelve-store keptSeries). */
+export async function durableGet(kind: DurableKind, keys: string[], attempts = 1): Promise<Record<string, Entry<unknown>>> {
   if (!keys.length) return {};
-  const answer = await post("/twelve/copies/get", { kind, keys: [...new Set(keys)].slice(0, 64) });
+  const body = { kind, keys: [...new Set(keys)].slice(0, 64) };
+  let answer = await post("/twelve/copies/get", body);
+  for (let i = 1; i < attempts && !answer && monitorEndpoint("/twelve/copies/get"); i++) answer = await post("/twelve/copies/get", body);
   const copies = answer?.copies;
   const out: Record<string, Entry<unknown>> = {};
   if (!copies || typeof copies !== "object") return out;
