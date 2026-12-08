@@ -66,7 +66,7 @@ test("P06: every guidance note in a dive file has a Japanese explanation; the pa
     assert.equal(companyDiveForMember(dive, pro, 100).labels.guidanceNoteJa, dive.labels.guidanceNoteJa);
     assert.equal(companyDiveForMember(dive, { status: "signed-out" }, 100).labels.guidanceNoteJa, null);
   }
-  assert.equal(validateCompanyDive(file("TSM"), "TSM").labels.guidanceNoteJa, "会社の見通しは523〜543億米ドル。ここでは会社想定の1米ドル＝31.8台湾ドルで換算しています。");
+  assert.equal(validateCompanyDive(file("TSM"), "TSM").labels.guidanceNoteJa, "会社の見通しは523〜543億ドル。ここでは会社想定の1ドル＝31.8台湾ドルで換算しています。");
 });
 
 test("P01: a newer quarter's draft that still carries the file's figure-bearing note does not show it", () => {
