@@ -24,7 +24,7 @@ test('every tried story judged not-publishable is a quiet day: saved as ready wi
   const bound=Math.min(seven.items.length,RISK_POLICY.dailyAttempts);
   assert.equal(calls,bound);
   assert.deepEqual(result.diagnostics.withheld,{'not-publishable':bound});
-  assert.deepEqual(saved,[{state:'ready',articles:[]}],'the app shows 「今日は、気にするニュースはありません」');
+  assert.deepEqual(saved,[{state:'ready',articles:[]}],'the app shows 「今日は大きなニュースはありません」');
   assert.equal((await db.query('SELECT state FROM resolute_rizel_daily_runs')).rows[0].state,'ready');
  }finally{await db.close();}
 });

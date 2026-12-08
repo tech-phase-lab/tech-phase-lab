@@ -68,7 +68,7 @@ test('PC home: 今日やること beside the needle meter, cards in a subgrid, t
  assert.match(css,/\.shockCard\[data-open\] \{[^}]*rgba\(255,90,100/);
  assert.ok(shell.includes('href==="/resolute/news"?"/resolute#shock-gauge":href'));
  assert.ok(shell.includes('{en?"Language & time zone":"言語とタイムゾーン"}</span>')&&shell.includes('{en?"Tech Phase":"Tech Phaseへ"}</span>'));
- assert.match(read('app/resolute/news/screen.tsx'),/if\(desktop&&!review\)router\.replace\('\/resolute#shock-gauge'\)/);
+ assert.match(read('app/resolute/news/screen.tsx'),/if\(desktop&&!review\)\{const id=linkedStoryId\(\);router\.replace\(id\?`\/resolute\?story=\$\{encodeURIComponent\(id\)\}#shock-gauge`:'\/resolute#shock-gauge'\);\}/,'the linked story goes with it (AD06)');
  assert.doesNotMatch(css,/auto-phrase/); // owner pack pc-home-wrap-1204
  assert.ok(!/…/.test(section+read('app/resolute/home/today-card.tsx')),'no "…" truncation');
 });

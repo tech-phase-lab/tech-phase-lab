@@ -47,8 +47,10 @@ const md=(day:string)=>{const [,m,d]=day.split('-');return `${Number(m)}/${Numbe
 /** The label and the short neutral line shown above an earlier edition (「11/28の衝撃度」). Null for today's own edition. */
 export function previousEditionText(feed:Pick<RiskFeed,'date'|'previous'>|null|undefined,locale:'ja'|'en'):{label:string;line:string}|null{
  if(!feed?.previous||!feed.date)return null;const d=md(feed.date);
- if(locale==='en')return {label:`Shock Gauge for ${d}`,line:feed.previous.reason==='quiet'?`No news needs your attention today. Showing the latest edition (${d}).`:`Today's edition is on its way. Showing the latest edition (${d}).`};
- return {label:`${d}の衝撃度`,line:feed.previous.reason==='quiet'?`今日は、気にするニュースはありません。直近（${d}）の内容を表示しています。`:`今日の衝撃度は準備中です。直近（${d}）の内容を表示しています。`};
+ // A day with no story of its own (owner, Dec 8 §A6): 「今日は大きなニュースはありません。12/6のニュースを表示しています」, with the shown edition's date.
+ if(locale==='en'){const day=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(feed.date+'T12:00:00Z'));
+  return {label:`Shock Gauge for ${d}`,line:feed.previous.reason==='quiet'?`No major news today. Showing the news from ${day}.`:`Today's edition is on its way. Showing the latest edition (${d}).`};}
+ return {label:`${d}の衝撃度`,line:feed.previous.reason==='quiet'?`今日は大きなニュースはありません。${d}のニュースを表示しています`:`今日の衝撃度は準備中です。直近（${d}）の内容を表示しています。`};
 }
 const parsePrevious=(v:unknown,date:string|null):RiskPrevious|undefined=>{if(v===undefined||v===null)return undefined;const x=v as RiskPrevious;if(!x||typeof x!=='object'||typeof x.today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.today)||!['missing','quiet'].includes(x.reason)||date===null||!(date<x.today))throw Error('INVALID_FEED');return {today:x.today,reason:x.reason};};
 /** Lawyer-reviewed disclaimer (Nov 2026, section 6). EN follows the Terms of Service, Article 2(2). */

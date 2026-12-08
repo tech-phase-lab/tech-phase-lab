@@ -11,7 +11,7 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
+import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {pollFeeds} from './shock-feed-store.mjs';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
@@ -84,9 +84,14 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     say('RIZEL_SHOCK_CANDIDATES',r);}
   }else if(redoEnabled()){
    const now=new Date();
-   if(!isPublishRunHour(now))console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}));
-   else{const result=await publishRedo({pool:budgetPool,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now});say('RIZEL_SHOCK_PUBLISH',result);
-    if(['ready','no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}}
+   // The 08:20 publish (unchanged), else the one-off RESOLUTE_SHOCK_PUBLISH_RETRY_DAY retry: today's final plan rebuilt and published
+   // at once when the day was published empty or failed (publishRedoOrRetry).
+   const {event,result,published}=await publishRedoOrRetry({hour:isPublishRunHour(now),now,pool:budgetPool,readFeed,
+    readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),
+    buildMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})});
+   if(published)say('RIZEL_SHOCK_PUBLISH',published);
+   say(event,result);
+   if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}
   }else if(ownerPick){
    const now=new Date();
    const moves=withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY);
