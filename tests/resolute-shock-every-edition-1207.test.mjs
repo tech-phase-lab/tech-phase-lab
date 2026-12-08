@@ -75,7 +75,7 @@ test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is 
  const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:realDraft,recent,log:x=>logs.push(JSON.parse(x))});
  assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_SOFT'&&l.codes.includes('stance-repeat')),'the rewritten line is kept');
  assert.ok(!logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'),'never dropped for a repeat');
- assert.ok(built.planned.length>=2,'the edition is never empty');
+ assert.ok(built.planned.length>=1,'the edition is never empty');
  assert.ok(built.planned.every(p=>p.rizel?.ja));
  // The measured stories keep their numbers (not unmeasured) and their ★ from the judgement.
  assert.ok(built.planned.some(p=>!p.unmeasured));
@@ -85,7 +85,7 @@ test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is 
 test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used: the story is published with the safe line',async()=>{
  const bad=async()=>({ja:'テスラは買い時です。',en:'x'});
  const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:x=>draftRizel({...x,call:bad}),recent});
- assert.ok(built.planned.length>=2,'the stories stay');
+ assert.ok(built.planned.length>=1,'the stories stay');
  assert.ok(built.planned.every(p=>p.rizel?.fallback===true&&!/買い時/.test(p.rizel.ja)),JSON.stringify(built.planned.map(p=>p.rizel)));
  // The safe lines pass the 08:20 gate: every planned story is published.
  const pub=redoPublishedArticles({row:{candidates:built.candidates,planned:built.planned},day:'2026-12-08'});

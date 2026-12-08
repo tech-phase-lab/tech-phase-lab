@@ -37,6 +37,12 @@ const PATTERNS: [string, RegExp, RegExp][] = Object.entries(NAMES).filter(([t]) 
 const EXACT = new Set(['ARM', 'ON', 'AXON', 'META', 'APP', 'TER', 'KLAC', 'AMD', 'ASML', 'NXPI', 'UMC']);
 // Bare symbols that are also ordinary words or other names (the Australian exchange "ASX", "ON", "APP"): matched by name only.
 const NO_SYMBOL = new Set(['ASX', 'ON', 'APP', 'ARM', 'TER', 'STM']);
+/** The company's name for a Japanese headline (owner, Dec 8 §A5): its usual Japanese name (エヌビディア), else its English name (Credo).
+ * Null for a ticker the rosters do not name. */
+export function companyNameJa(ticker: string): string | null {
+  const names = NAMES[ticker]?.split('|') ?? [];
+  return names.find(n => /\p{Script=Katakana}/u.test(n) && !/[\\()?:]/.test(n)) ?? names.find(n => !/[\\()?:[\]]/.test(n)) ?? null;
+}
 /** The rostered companies a headline names, in the order they appear. */
 export function namedCompanies(title: string): string[] {
   const t = typeof title === 'string' ? title.normalize('NFKC') : '';
