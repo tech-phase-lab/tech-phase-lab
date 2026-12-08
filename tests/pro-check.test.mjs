@@ -116,7 +116,7 @@ test("route: the token gets the pairs, no-store and no CORS header", async () =>
   const body = await response.json();
   assert.equal(body.ok, true); assert.equal(typeof body.generatedAt, "string"); assert.equal(body.pairs.length, 2);
   const [first] = body.pairs;
-  assert.deepEqual(Object.keys(first.companies[0]).sort(), ["factors", "invalid", "priceTalk", "status", "strengths", "ticker", "unexplained", "weaknesses", "why"]);
+  assert.deepEqual(Object.keys(first.companies[0]).sort(), ["factors", "invalid", "priceTalk", "stale", "status", "strengths", "ticker", "unexplained", "weaknesses", "why"]);
   assert.deepEqual(Object.keys(first.companies[0].factors).sort(), ["kinds", "missing", "present"]);
   assert.doesNotMatch(JSON.stringify(body), /user_|email|clerk|membership/i, "no member data");
   delete process.env.COMPARISON_WARM_SECRET;

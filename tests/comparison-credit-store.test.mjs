@@ -68,6 +68,7 @@ async function loadStore(kept = null) {
     // The allocator grants everything here (the simulated provider refuses past the plan); the meter is the provider's own count.
     .replace(/import \{ reserveCredits, sharedMeterUsage \}[^;]*;/, `const reserveCredits = async () => {}; const sharedMeterUsage = async () => { const r = await fetch("https://api.twelvedata.com/api_usage?apikey=test"); return parseUsage(await r.json()); };`)
     .replace(/import \{ durableGet, durablePut \}[^;]*;/, "const { durableGet, durablePut } = globalThis.__store;")
+    .replace('"./twelve-copies-wire"', JSON.stringify(here("twelve-copies-wire.ts")))
     .replace(/import type \{ Tier \}[^;]*;/, "");
   const mod = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(text)).toString("base64") + `#${Math.random()}`);
   return { mod, cache, afterJobs };
@@ -160,8 +161,51 @@ test("a price series the runtime cache does not hold (another region) is read ba
   const got = await mod.userSeries("BRK-B");
   assert.ok(got && got.adjust === "splits"); assert.deepEqual(state.calls, []);
   assert.equal(await mod.hasSeriesToday("BRK-B", Date.parse(got.retrievedAt)), true, "a kept copy from today is not bought again");
+  // Dec 8: kept as long as price momentum accepts a series (seven days), not three.
   clock.advance(3.1 * 86_400_000); cache.clear();
-  assert.equal(await mod.userSeries("BRK-B"), null, "older than three days: no copy");
+  assert.ok(await mod.userSeries("BRK-B"), "3.1 days: still the last good copy");
+  clock.advance(3.4 * 86_400_000); cache.clear();
+  assert.ok(await mod.userSeries("BRK-B"), "6.9 days (the read above was ten hours after the job's)");
+  clock.advance(0.2 * 86_400_000); cache.clear(); kept.clear();
+  assert.equal(await mod.userSeries("BRK-B"), null, "older than seven days: no copy, not even this instance's last good one");
+}));
+
+// Production, Dec 8: MSFT's series was read and kept by the monitor at 00:03 UTC; at 08:22 and 09:55 the PRO check found MSFT's (and AAPL's)
+// price momentum 「—」 because the one read of the monitor's copy did not come back in time, and at 10:06 it was there again.
+test("cold runtime cache + a monitor that does not answer: the last good series and statistics are still shown (Dec 8, MSFT)", () => withClock(realNow(), async clock => {
+  provider(clock);
+  const kept = new Map();
+  const { mod, cache } = await loadStore(kept);
+  await mod.warmSeries("MSFT", clock.now()); await mod.warmStatistics("MSFT", clock.now());
+  assert.ok(kept.has("compare-series|MSFT") && kept.has("compare-statistics|MSFT"));
+  clock.advance((8 * 60 + 19) * 60_000); cache.clear();
+  assert.ok(await mod.userSeries("MSFT"), "08:22: the runtime cache has lost it, the monitor's copy is read");
+  // 09:55: the runtime cache has lost it again and the monitor gives no answer (a time-out or a 499): the copy read at 08:22 is used.
+  clock.advance(93 * 60_000); cache.clear(); kept.clear();
+  const series = await mod.userSeries("MSFT"), statistics = await mod.cachedStatistics("MSFT");
+  assert.equal(series?.payload?.meta?.symbol, "MSFT", "price momentum keeps its series");
+  assert.ok(statistics, "financial strength keeps its statistics");
+  // A fresh instance that never read it, with the monitor down: nothing to show, said as such (no figure is invented).
+  const cold = await loadStore(new Map());
+  assert.equal(await cold.mod.userSeries("MSFT"), null);
+}));
+
+// Production, Dec 8 00:00 UTC: the minute's credits ran out and AAPL's series was skipped. A company skipped several days in a row (a full
+// minute every day) used to lose its series after three days although price momentum accepts one up to seven days old.
+test("quota exhausted for days: the last kept series and statistics stay in use up to seven days, then the gap is honest", () => withClock(realNow(), async clock => {
+  provider(clock);
+  const kept = new Map();
+  const { mod, cache } = await loadStore(kept);
+  await mod.warmSeries("AAPL", clock.now()); await mod.warmStatistics("AAPL", clock.now());
+  // Every refresh skipped (no room in the company's minute), the runtime cache gone each time: the monitor's copy.
+  for (const day of [1, 3, 5, 6.9]) {
+    clock.advance((day - (day === 1 ? 0 : [1, 3, 5, 6.9][[1, 3, 5, 6.9].indexOf(day) - 1])) * 86_400_000); cache.clear();
+    assert.ok(await mod.userSeries("AAPL"), `${day} days without a refresh: the last good series`);
+    assert.ok(await mod.cachedStatistics("AAPL"), `${day} days: the last good statistics`);
+  }
+  clock.advance(0.2 * 86_400_000); cache.clear();
+  assert.equal(await mod.userSeries("AAPL"), null, "past seven days: honestly missing (the PRO check alerts)");
+  assert.equal(await mod.cachedStatistics("AAPL"), null);
 }));
 
 test("the statements (200 credits) a runtime cache has lost are read back from the monitor; the job does not buy them again", () => withClock(NOW, async clock => {

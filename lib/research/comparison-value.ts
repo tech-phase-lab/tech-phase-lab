@@ -23,11 +23,14 @@ const BASES = ["pe-ps", "ps", "pb"] as const;
 /** One entry of the monitor's list, compact ([score, exact, basis, period]) or a full row; null when it does not fit (a bad entry never
  *  breaks Treasure Hunt or the comparison). */
 export function parseValueFigure(raw: unknown, asOf: string): ValueFigure | null {
-  const r = Array.isArray(raw) ? { score: raw[0], exact: raw[1], basis: raw[2], period: raw[3] } : (raw ?? {}) as Record<string, unknown>;
+  const r = Array.isArray(raw) ? { score: raw[0], exact: raw[1], basis: raw[2], period: raw[3], asOf: raw[4] } : (raw ?? {}) as Record<string, unknown>;
   if (!finite(r.score) || !finite(r.exact) || Math.abs(r.exact) > 100_000) return null;
   const basis = BASES.find(b => b === r.basis);
   if (!basis) return null;
-  return { score: Math.round(r.score), exact: r.exact, basis, period: r.period === "listed" || r.period === "data" ? r.period : null, asOf };
+  // A company whose figure for the list's close is not calculated yet keeps its last one, with its own (older) close as a fifth element
+  // (scripts/research/value_check.py compare_list); never a close later than the list's.
+  const own = typeof r.asOf === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.asOf) && r.asOf < asOf ? r.asOf : asOf;
+  return { score: Math.round(r.score), exact: r.exact, basis, period: r.period === "listed" || r.period === "data" ? r.period : null, asOf: own };
 }
 
 /** A figure counts only while its close is at most VALUE_MAX_AGE_DAYS old (reviewer, Nov 26: if the monitor stopped, an old score would
@@ -37,6 +40,17 @@ export function valueFigureCurrent(v: ValueFigure, now = Date.now()): boolean {
   const age = now - Date.parse(`${v.asOf}T23:59:59Z`);
   return Number.isFinite(age) && age <= VALUE_MAX_AGE_DAYS * 86_400_000;
 }
+/** Dec 2-7: Treasure Hunt's daily run failed from Nov 30 (fixed Dec 5, next run Dec 7 after the close), its list stayed at the Nov 25 close
+ *  and from Dec 2 every company's valuation was 「—」 on the PRO comparison. A figure past VALUE_MAX_AGE_DAYS is now still shown and scored,
+ *  with the close it describes said on the line and under the comparison (valueFigureText / valueAsOfLine), up to VALUE_STALE_MAX_DAYS; the
+ *  PRO check reports it as stale (lib/research/pro-check.ts), so the monitor still alerts while the list is late. Older is 未取得. */
+export const VALUE_STALE_MAX_DAYS = 30;
+export function valueFigureUsable(v: ValueFigure, now = Date.now()): boolean {
+  const age = now - Date.parse(`${v.asOf}T23:59:59Z`);
+  return Number.isFinite(age) && age <= VALUE_STALE_MAX_DAYS * 86_400_000;
+}
+/** Usable, but older than VALUE_MAX_AGE_DAYS: shown with its own close date. */
+export const valueFigureStale = (v: ValueFigure, now = Date.now()) => valueFigureUsable(v, now) && !valueFigureCurrent(v, now);
 
 /** Points out of ten: the average itself scores 5, 50% below scores 10, 50% above scores 0 (clamp(5 + score / 10, 0, 10)). */
 export function valueFigureScore(v: ValueFigure): number {
@@ -63,14 +77,26 @@ export const VALUE_LABELS = {
   traitLines: 1 as 1 | 2,
   /** The close the valuation describes, under the comparison snapshot (as Treasure Hunt's footer). */
   asOf: { ja: (md: string) => `割安性は${md}の終値で計算`, en: (md: string) => `Valuation as of the ${md} close` },
+  /** A figure older than VALUE_MAX_AGE_DAYS: its own close before the line, and a note under the comparison. */
+  staleLine: { ja: (md: string, text: string) => `${md}終値時点：${text}`, en: (md: string, text: string) => `As of the ${md} close: ${text}` },
+  staleAsOf: { ja: (md: string) => `割安性は${md}の終値で計算（最新の計算が遅れています）`, en: (md: string) => `Valuation as of the ${md} close (the latest calculation is delayed)` },
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** 「割安性は11/25の終値で計算」 / "Valuation as of the Nov 25 close" for the newest current figure among the companies; null without one. */
 export function valueAsOfLine(companies: { valueCheck?: ValueFigure | null }[], lang: "ja" | "en", now = Date.now()): string | null {
-  const day = companies.map(c => c.valueCheck).filter((v): v is ValueFigure => !!v && valueFigureCurrent(v, now)).map(v => v.asOf).sort().at(-1);
-  if (!day) return null;
-  const md = lang === "ja" ? `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}` : `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
-  return VALUE_LABELS.asOf[lang](md);
+  const figures = companies.map(c => c.valueCheck).filter((v): v is ValueFigure => !!v && valueFigureUsable(v, now));
+  // A late figure is named by its own (oldest) close, so the note never makes an old figure look current.
+  const stale = figures.filter(v => !valueFigureCurrent(v, now)).map(v => v.asOf).sort()[0];
+  if (stale) return VALUE_LABELS.staleAsOf[lang](monthDay(stale, lang));
+  const day = figures.map(v => v.asOf).sort().at(-1);
+  return day ? VALUE_LABELS.asOf[lang](monthDay(day, lang)) : null;
+}
+const monthDay = (day: string, lang: "ja" | "en") =>
+  lang === "ja" ? `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}` : `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+/** valueFigureText, with its own close before it when the figure is older than VALUE_MAX_AGE_DAYS (「11/25終値時点：5年平均より36%安い」). */
+export function valueFigureLine(v: ValueFigure, lang: "ja" | "en", now = Date.now()): string {
+  const text = valueFigureText(v, lang);
+  return valueFigureCurrent(v, now) ? text : VALUE_LABELS.staleLine[lang](monthDay(v.asOf, lang), text);
 }
 
 /** 「5年平均より36%安い」 / "36% below its 5-year average", with Treasure Hunt's shorter period named when the history is shorter, and
@@ -101,7 +127,7 @@ export function applyValueCheck<T extends Financials & { ticker: string }>(compa
   return companies.map(c => {
     if (c.referenceEvaluation) return c;
     const found = snapshot?.values?.[c.ticker] ?? null;
-    const valueCheck = found && valueFigureCurrent(found, now) ? found : null;
+    const valueCheck = found && valueFigureUsable(found, now) ? found : null;
     const prepared = c.preparedAnalysis ? { ...c.preparedAnalysis, items: c.preparedAnalysis.items.filter(item => item.id !== "valuation") } : c.preparedAnalysis;
     return { ...c, valueCheck, preparedAnalysis: prepared };
   });

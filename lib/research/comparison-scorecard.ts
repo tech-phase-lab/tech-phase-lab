@@ -1,5 +1,5 @@
 import { periodMaxAgeDays, twelveExtraFactors, twelveFactorMetric } from "./twelve-data-factors.ts";
-import { valueFigureCurrent, valueFigureScore, valueFigureText } from "./comparison-value.ts";
+import { valueFigureLine, valueFigureScore, valueFigureUsable } from "./comparison-value.ts";
 import type { Financials } from "./comparison.ts";
 import { ALTERNATIVE_SCALES, lossTrendPct, runway } from "./comparison-alternatives.ts";
 import { ALTERNATIVE_LABELS } from "./comparison-labels.ts";
@@ -99,7 +99,7 @@ export function comparisonScores(c: Financials, now = Date.now()): ComparisonSco
     {id:"financial",label:{ja:"財務健全性",en:"Financial strength"},...(recent ? pick(c.sectorKind ? null : extra?.financial ?? financial, "financial") : { value: balanceOnly && !c.sectorKind ? financial : null })},
     {id:"profitability",label:{ja:"収益性",en:"Profitability"},...pick(profitability, "profitability")},
     // Treasure Hunt's figure (comparison-value.ts): the price against the company's own history, independent of the latest quarter.
-    {id:"valuation",label:{ja:"割安性",en:"Valuation"},value:c.valueCheck && valueFigureCurrent(c.valueCheck,now) ? valueFigureScore(c.valueCheck) : null},
+    {id:"valuation",label:{ja:"割安性",en:"Valuation"},value:c.valueCheck && valueFigureUsable(c.valueCheck,now) ? valueFigureScore(c.valueCheck) : null},
     {id:"stability",label:{ja:"安定性",en:"Stability"},...(recent ? { value: extra?.stability ?? null } : pick(null, "stability"))},
     {id:"momentum",label:{ja:"株価モメンタム",en:"Price momentum"},value:extra?.momentum ?? null},
     {id:"growth",label:{ja:"成長性",en:"Growth"},...pick(growth, "growth")},
@@ -162,7 +162,7 @@ export function balanceDebt(c: Financials): number | null {
 /** Display actual measurements beside the reference bars, including unscored factors. */
 export function comparisonMetric(c: Financials, id: ScoreId, lang: "ja"|"en", now=Date.now()): string {
   const reference=c.referenceEvaluation?.factors.find(f=>f.id===id);
-  if(id==="valuation" && !reference) return c.valueCheck && valueFigureCurrent(c.valueCheck,now) ? valueFigureText(c.valueCheck,lang) : missingReason(c,id,lang==="ja");
+  if(id==="valuation" && !reference) return c.valueCheck && valueFigureUsable(c.valueCheck,now) ? valueFigureLine(c.valueCheck,lang,now) : missingReason(c,id,lang==="ja");
   // A company with no revenue yet: its balance sheet scores financial strength; the revenue factors say "no revenue yet", not "unverified".
   const balanceOnly=!hasRecentQuarter(c,now) && hasRecentBalance(c,now);
   if(balanceOnly && id!=="financial" && id!=="momentum") return alternativeMetric(c,id,lang,false,true) ?? missingReason(c,id,lang==="ja");

@@ -401,6 +401,10 @@ def step(db, *, transport=None, sec=None, directory=None, now=None, sleep=time.s
                 db.execute('INSERT OR REPLACE INTO compare_values(ticker,as_of,payload) VALUES(?,?,?)', (ticker, as_of, json.dumps(value)))
                 reasons.pop(ticker, None)
                 report['computed'] += 1
+            elif reason == 'stale-price':
+                # Its new close is not stored yet (step 1 reads them a chunk at a time and marks the company again when it does): the last
+                # figure stays, with its own close (value_check.compare_list), so the comparison never shows "—" while it waits.
+                reasons[ticker] = reason
             else:
                 db.execute('DELETE FROM compare_values WHERE ticker=?', (ticker,))
                 reasons[ticker] = reason

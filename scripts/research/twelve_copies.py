@@ -37,6 +37,9 @@ def connect(path):
     db.execute('PRAGMA journal_mode=WAL')
     db.execute('CREATE TABLE IF NOT EXISTS copies (kind TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL, value TEXT NOT NULL, '
                'PRIMARY KEY (kind, key))')
+    # Each write removes copies past KEEP_SECONDS by time: without this index that was a scan of every copy inside the write lock
+    # (Dec 8: writes of 0.6-1.1 s at 00:00 UTC and two lost to the site's 1.5 s limit).
+    db.execute('CREATE INDEX IF NOT EXISTS copies_at ON copies (at)')
     db.execute('CREATE TABLE IF NOT EXISTS parts (kind TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL, part INTEGER NOT NULL, '
                'parts INTEGER NOT NULL, chunk TEXT NOT NULL, received REAL NOT NULL, PRIMARY KEY (kind, key, at, part))')
     return db

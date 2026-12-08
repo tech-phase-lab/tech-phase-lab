@@ -164,12 +164,18 @@ test("the period and P/B wordings, the age limit and the date line", () => {
   assert.equal(valueFigureText(f(-15, "pe-ps", "listed"), "en"), "15% above its average since listing");
   assert.equal(valueFigureText(f(20, "pb", "data"), "ja"), "純資産倍率（PBR）が決算データのある期間の平均より20%安い");
   assert.equal(valueFigureText(f(0, "pb", null), "en"), "P/B in line with its 5-year average");
-  // An old figure (the monitor stopped) is 未取得, never shown as current.
+  // An old figure (the monitor stopped) is never shown as current: past a week it is shown with its own close (Dec 8: from Dec 2 to Dec 7
+  // every valuation was 「—」 while Treasure Hunt's list was late), and past 30 days it is 未取得.
   assert.ok(valueFigureCurrent(f(10, "ps", null, "2026-09-27"), now));
   assert.ok(!valueFigureCurrent(f(10, "ps", null, "2026-09-25"), now));
   const [old] = applyValueCheck([structuredClone(base.NVDA)], { values: { NVDA: f(36, "pe-ps", null, "2026-09-20") } }, now);
-  assert.equal(comparisonScores(old, now).find(s => s.id === "valuation").value, null);
-  assert.equal(comparisonMetric(old, "valuation", "ja", now), "未取得");
+  assert.equal(comparisonScores(old, now).find(s => s.id === "valuation").value, 8.6);
+  assert.equal(comparisonMetric(old, "valuation", "ja", now), "9/20終値時点：5年平均より36%安い");
+  assert.equal(comparisonMetric(old, "valuation", "en", now), "As of the Sep 20 close: 36% below its 5-year average");
+  assert.equal(valueAsOfLine([old], "ja", now), "割安性は9/20の終値で計算（最新の計算が遅れています）");
+  const [gone] = applyValueCheck([structuredClone(base.NVDA)], { values: { NVDA: f(36, "pe-ps", null, "2026-08-31") } }, now);
+  assert.equal(comparisonScores(gone, now).find(s => s.id === "valuation").value, null);
+  assert.equal(comparisonMetric(gone, "valuation", "ja", now), "未取得");
   assert.equal(valueAsOfLine(compareAll(["NVDA", "AMD"]), "ja", now), "割安性は10/2の終値で計算");
   assert.equal(valueAsOfLine(compareAll(["NVDA", "AMD"]), "en", now), "Valuation as of the Oct 2 close");
   assert.equal(VALUE_LABELS.traitLines, 1, "option A (two lines) waits for the owner");
