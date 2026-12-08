@@ -50,6 +50,11 @@ PRO_COMPARE_LIMIT = 110
 ROTATION_SKIPS = ("time-budget", "unknown-company")
 # Invalid-figure codes that are wrong for any company (lib/research/pro-check.ts invalidNumbers); "absurd:" margins are not among them.
 ROTATION_INVALID = ("nonFinite", "negative", "nonPositive", "score", "date")
+# Dec 8: the checks that ask once more, RETRY_SECONDS later, before they fail. The monitor's /health timed out once at 25 s on Dec 7
+# (a long hold of the monitor's database lock at that moment) and paged the owner; the site's freshness read waits on the same
+# monitor (12-13 s on Dec 3 and 4).
+RETRY_CHECKS = frozenset({"monitorHealth", "freshness"})
+RETRY_SECONDS = 20
 
 
 def enabled(env=None):
@@ -327,10 +332,12 @@ def monitor_token(env=None):
     return None
 
 
-def run(fetch=None, now=None, site=SITE, monitor=MONITOR, token=None, public=True, health_token=None):
+def run(fetch=None, now=None, site=SITE, monitor=MONITOR, token=None, public=True, health_token=None, sleep=None):
     """public=False: the proCompare check alone (the monitor's own daily run, monitor_pro_compare). health_token goes only to the
-    monitor's /health, over https (or a local http host)."""
+    monitor's /health, over https (or a local http host). A check in RETRY_CHECKS that fails is asked once more RETRY_SECONDS later
+    (sleep: for tests); its first answer is kept under "retried"."""
     fetch = fetch or request  # looked up at call time
+    sleep = sleep or time.sleep
     results, details = {}, {}
     monitor_secret = health_token if health_token and token_allowed(monitor) else None
     plan = [(name, url, validator, limit, monitor_secret if name == "monitorHealth" else None)
@@ -340,26 +347,38 @@ def run(fetch=None, now=None, site=SITE, monitor=MONITOR, token=None, public=Tru
     else:
         results["proCompare"] = {"ok": True, "skipped": "no-token" if not token else "insecure-site"}
     for name, url, validator, limit, secret in plan:
-        status, data, ms, error = fetch(url, limit + 10, secret) if secret else fetch(url, limit + 10)
-        result = {"status": status, "ms": ms, "fast": ms <= limit * 1000}
-        if error:
-            result["error"] = error
-        if isinstance(data, dict):
-            try:
-                verdict = validator(data, now or datetime.now(timezone.utc))
-                if "detail" in verdict:
-                    details[name] = verdict.pop("detail")
-                result.update(verdict)
-            except Exception:
-                result["valid"] = False
-                result["error"] = "unexpected-shape"
-        else:
-            result["valid"] = False
-        result["ok"] = status == 200 and result["valid"] and result["fast"] and not error
+        result = attempt(fetch, url, limit, secret, validator, details, name, now)
+        if not result["ok"] and name in RETRY_CHECKS:
+            # Dec 8: one slow or timed-out answer is not a failure on its own; ask once more after RETRY_SECONDS.
+            first = {key: result[key] for key in ("status", "ms", "error") if key in result}
+            sleep(RETRY_SECONDS)
+            result = attempt(fetch, url, limit, secret, validator, details, name, now)
+            result["retried"] = first
         results[name] = result
     failed = [name for name, result in results.items() if not result["ok"]]
     return {"ok": not failed, "failed": failed, "checks": results, "details": details,
             "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def attempt(fetch, url, limit, secret, validator, details, name, now=None):
+    """One request and its verdict: {"status", "ms", "fast", ("error"), validator fields..., "ok"}."""
+    status, data, ms, error = fetch(url, limit + 10, secret) if secret else fetch(url, limit + 10)
+    result = {"status": status, "ms": ms, "fast": ms <= limit * 1000}
+    if error:
+        result["error"] = error
+    if isinstance(data, dict):
+        try:
+            verdict = validator(data, now or datetime.now(timezone.utc))
+            if "detail" in verdict:
+                details[name] = verdict.pop("detail")
+            result.update(verdict)
+        except Exception:
+            result["valid"] = False
+            result["error"] = "unexpected-shape"
+    else:
+        result["valid"] = False
+    result["ok"] = status == 200 and result["valid"] and result["fast"] and not error
+    return result
 
 
 def check():
