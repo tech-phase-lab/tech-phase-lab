@@ -9,6 +9,7 @@ import {createReviewSamplePlan} from '../lib/resolute/review-sample.ts';
 import {todayView} from '../lib/resolute/today-tasks.ts';
 import {firstLineView} from '../lib/resolute/first-line.ts';
 import {QUESTIONS_JA} from '../lib/resolute/diagnosis-questions-ja.ts';
+import {EN_QUESTIONS} from '../lib/resolute/diagnosis-copy.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const plan=()=>({...createReviewSamplePlan(),updatedAt:'2026-12-08T00:00:00Z'});
 
@@ -50,15 +51,28 @@ test('R03: 今日やること 「あと○%」 is the fall from the current pric
  assert.equal(gauge.awayPct,7.4);
 });
 
-test('R05: Q04 and Q23 labels no longer overlap; Q01 is unchanged; option ids and values stay',()=>{
+test('R05: Q04 and Q23 labels no longer overlap; option ids and values stay. Q01 (owner, Dec 8): 1年未満 … 10年以上',()=>{
  const q=id=>QUESTIONS_JA.find(x=>x.id===id).o.map(o=>[o.id,o.label,o.val]);
  assert.deepEqual(q('q04').slice(0,5),[['m0','1か月未満',0],['m1','1〜3か月未満',1],['m3','3〜6か月未満',3],['m6','6〜12か月未満',6],['m12','12か月以上',12]]);
  assert.deepEqual(q('q23').map(x=>x.slice(0,2)),[['lt10','10%未満'],['p10to30','10〜30%未満'],['p30to50','30〜50%'],['gt50','50%超'],['none','まだ持っていない']]);
- assert.deepEqual(q('q01').map(x=>x[1]),['はじめて','1〜3年','3〜5年','5〜7年','7〜10年','10年以上']);
+ assert.deepEqual(q('q01').map(x=>x.slice(0,2)),[['first','1年未満'],['1to3','1〜3年'],['3to5','3〜5年'],['5to10','5〜10年'],['10plus','10年以上']]);
+ assert.deepEqual(EN_QUESTIONS.q01.options,['Less than 1 year','1–3 years','3–5 years','5–10 years','10+ years']);
+ // Scoring: only "first" (now 1年未満) counts, +2 for the learner type, and it keeps its rulebook line.
+ assert.match(read('lib/resolute/diagnosis.ts'),/p\(is\(i, "q01", "first"\), 2\)/);
+ assert.match(read('lib/resolute/rulebook.ts'),/a\.q01==="first"\|\|a\.q10==="no_drop_yet"/);
+ assert.doesNotMatch(read('lib/resolute/diagnosis.ts'),/"q01", "(?:1to3|3to5|5to10|10plus|5to7|7to10)"/);
 });
 
 test('AD07 and R08: the morning preview note and the account of 「ほかの利益」',()=>{
  assert.match(read('app/resolute/notifications-screen.tsx'),/isMorning\?"このプレビューから通知は送信されません。"/);
  const tax=read('app/resolute/tax/screen.tsx');
  assert.equal(tax.split('t("今年のほかの利益\\n（特定・一般口座）", "Other gains this year\\n(taxable accounts)")').length-1,2,'phone and PC');
+});
+
+test('B8: the quiz start screen says 急騰の夜も, as the landing page does',()=>{
+ const s=read('app/resolute/screen.tsx');
+ assert.match(s,/intro:"暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。"/);
+ assert.match(s,/intro:"A kit to help you return to your own rules when markets crash and when they soar\."/);
+ // The account page's RESOLUTE line says the same in both languages (#1250 changed its Japanese).
+ assert.ok(read('app/research/account/account-view.tsx').includes('t("暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。", "A kit to help you return to your own rules when markets crash and when they soar.")'));
 });

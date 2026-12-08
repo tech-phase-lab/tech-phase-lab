@@ -7,6 +7,7 @@ import TechPhaseBack from "./tech-phase-back";
 import OwnedRedirect from "./owned-redirect";
 import { Anchor, Feature, PcBar, stars } from "./parts";
 import s from "./lp.module.css";
+import Phrases from "../../research/phrases";
 import Disclaimer from "../disclaimer";
 import BuyButton from "./buy-button";
 import LegalLink from "../../legal/legal-link";
@@ -45,7 +46,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <p className={s.lead}>相場が荒れた日に立ち戻る場所を<br />あなたのスマホに置いておくキットです。</p>
     <div className={s.phone} aria-hidden="true"><div className={s.screen}>
      <p className={s.miniBrand}>RESOLUTE</p>
-     <div className={s.miniCard}><span className={s.miniHead}><span className={s.miniLab}>衝撃度チェッカー</span><span className={s.miniEn}>SHOCK GAUGE</span></span><p>米商務省がAI半導体の対中規制を拡大へ</p>{stars(4)}</div>
+     <div className={s.miniCard}><span className={s.miniHead}><span className={s.miniLab}>衝撃度チェッカー</span><span className={s.miniEn}>SHOCK GAUGE</span></span><p><Phrases text="米商務省がAI半導体の対中規制を拡大へ" /></p>{stars(4)}</div>
      <div className={s.miniCard}><span className={s.miniLab}>相場の温度計</span><div className={s.track}><i style={{ left: "66%" }} /></div></div>
      <div className={s.miniTiles}><span>迷った日の一冊</span><span>ルールのお守り</span></div>
     </div></div>
@@ -72,7 +73,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <li><span>01</span><b>決める</b><p>30問の診断であなたのルールができあがる</p></li>
      <li><span>02</span><b>持ち歩く</b><p>壁紙と一冊にして毎日目に入る場所へ</p></li>
      <li><span>03</span><b>知らせる</b><p>相場が大きく動いた日はアラートが届く</p></li>
-     <li><span>04</span><b>立ち戻る</b><p>暴落の夜も急騰の夜もルールへ戻る</p></li>
+     <li><span>04</span><b>立ち戻る</b><p><Phrases text="暴落の夜も急騰の夜もルールへ戻る" /></p></li>
     </ol>
    </section>
 
@@ -91,7 +92,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <div className={s.featureGrid}>
       <Feature title="ルール診断" text="ボタンを押すだけの30問。終わるとあなた専用の投資ルールができあがります。" />
       <Feature title="資産シミュレーション" text="下落した場合も上昇した場合も、資産がどう動くかを先に試せます。" />
-      <Feature title="税金の目安" text="急騰で利益を確定する前に、手取りがいくらになるかが分かります。NISAと特定口座の違いや損失の繰り越しまで計算します。" />
+      <Feature title="税金の目安" text="急騰で利益を確定する前に、手取りがいくらになるかが分かります。特定口座と一般口座の違いや損失の繰り越しまで計算します。" />
      </div>
     </div>
 

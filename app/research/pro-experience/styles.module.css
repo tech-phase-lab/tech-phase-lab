@@ -72,7 +72,9 @@
 /* The phone-notification page on a computer (owner pack pro-samples-pc2-1201, mockup 02): the video as it is on the left, the real
  * settings' alerts on the right (about 440px), both tops level, the pair centred. Phones unchanged. */
 @media (min-width:1024px){
-  .videoFigure{display:grid;grid-template-columns:min(360px,calc(70svh * 720 / 1566)) 440px;gap:48px;justify-content:center;align-items:start;margin:22px 0 0}
+  /* wrap-fix-1208: the right column is up to 448px (it was 440px, 1px short of "Important moves, straight to your phone" on one line), and
+     narrower when the screen is (it ran off the right edge at 1024px). */
+  .videoFigure{display:grid;grid-template-columns:min(360px,calc(70svh * 720 / 1566)) minmax(0,448px);gap:48px;justify-content:center;align-items:start;margin:22px 0 0}
   .videoFigure .media{width:100%;margin:0}
   .mobileOnlyText{display:none}
   .videoSide{display:flex;flex-direction:column;min-width:0}

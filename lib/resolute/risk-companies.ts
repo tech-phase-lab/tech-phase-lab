@@ -43,8 +43,8 @@ export function companyNameJa(ticker: string): string | null {
   const names = NAMES[ticker]?.split('|') ?? [];
   return names.find(n => /\p{Script=Katakana}/u.test(n) && !/[\\()?:]/.test(n)) ?? names.find(n => !/[\\()?:[\]]/.test(n)) ?? null;
 }
-/** The rostered companies a headline names, in the order they appear. */
-export function namedCompanies(title: string): string[] {
+/** The rostered companies a headline names, each with where it is first named, in the order they appear. */
+export function namedCompaniesAt(title: string): [number, string][] {
   const t = typeof title === 'string' ? title.normalize('NFKC') : '';
   const found: [number, string][] = [];
   for (const [ticker, name, symbol] of PATTERNS) {
@@ -52,5 +52,26 @@ export function namedCompanies(title: string): string[] {
     const at = Math.min(byName ? byName.index : Infinity, bySymbol ? bySymbol.index : Infinity);
     if (Number.isFinite(at)) found.push([at, ticker]);
   }
-  return found.sort((a, b) => a[0] - b[0]).map(([, ticker]) => ticker);
+  return found.sort((a, b) => a[0] - b[0]);
+}
+/** The rostered companies a headline names, in the order they appear. */
+export function namedCompanies(title: string): string[] {
+  return namedCompaniesAt(title).map(([, ticker]) => ticker);
+}
+/** Well-known companies outside the rosters (never measured), named only so that a Japanese headline says who the story is about
+ * (owner, Dec 8 follow-up: 「テスラとスペースX、合併交渉が決裂」, not 「メガマージャー交渉が決裂」). key → Japanese name, then the other names. */
+const OTHER_NAMES: Record<string, string[]> = {
+  SPACEX: ['スペースX', 'SpaceX'], OPENAI: ['OpenAI', 'オープンAI'], ANTHROPIC: ['アンソロピック', 'Anthropic'], XAI: ['xAI'],
+  BERKSHIRE: ['バークシャー・ハサウェイ', 'Berkshire Hathaway', 'Berkshire'], PARAMOUNT: ['パラマウント', 'Paramount'],
+  WBD: ['ワーナー・ブラザース・ディスカバリー', 'Warner Bros. Discovery', 'Warner Bros'], DISNEY: ['ディズニー', 'Disney'],
+};
+const OTHER_PATTERNS = Object.entries(OTHER_NAMES).map(([key, names]) => [key, names[0], new RegExp(`(?:^|[^A-Za-z0-9])(?:${names.map(n => n.replace(/[.]/g, '\\.')).join('|')})(?:['’]s)?(?![A-Za-z0-9])`)] as const);
+/** The unlisted (or unrostered) well-known companies a headline names, each with where it is named and its Japanese name. */
+export function otherCompanies(title: string): { at: number; key: string; name: string }[] {
+  const t = typeof title === 'string' ? title.normalize('NFKC') : '';
+  return OTHER_PATTERNS.flatMap(([key, name, re]) => { const m = re.exec(t); return m ? [{ at: m.index, key, name }] : []; }).sort((a, b) => a.at - b.at);
+}
+/** The plain names of an unrostered company (for checking a headline), [] for any other key. */
+export function otherCompanyAliases(key: string): string[] {
+  return OTHER_NAMES[key] ?? [];
 }

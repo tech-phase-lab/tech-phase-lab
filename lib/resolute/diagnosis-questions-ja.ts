@@ -7,7 +7,7 @@ export const QUESTIONS_JA = [
     "o": [
       {
         "id": "first",
-        "label": "はじめて"
+        "label": "1年未満"
       },
       {
         "id": "1to3",
@@ -18,12 +18,8 @@ export const QUESTIONS_JA = [
         "label": "3〜5年"
       },
       {
-        "id": "5to7",
-        "label": "5〜7年"
-      },
-      {
-        "id": "7to10",
-        "label": "7〜10年"
+        "id": "5to10",
+        "label": "5〜10年"
       },
       {
         "id": "10plus",

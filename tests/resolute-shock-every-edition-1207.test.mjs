@@ -79,7 +79,7 @@ test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is 
  assert.ok(built.planned.every(p=>p.rizel?.ja));
  // The measured stories keep their numbers (not unmeasured) and their ★ from the judgement.
  assert.ok(built.planned.some(p=>!p.unmeasured));
- assert.deepEqual([...SOFT_LINE_CODES],['stance-repeat','ending-repeat']);
+ assert.deepEqual([...SOFT_LINE_CODES],['stance-repeat','ending-repeat','opening-repeat'],'opening-repeat (Dec 8 follow-up) only rewrites too');
  assert.ok(onlySoftCodes(['stance-repeat']));assert.ok(!onlySoftCodes(['stance-repeat','bland']));assert.ok(!onlySoftCodes([]));
 });
 test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used: the story is published with the safe line',async()=>{

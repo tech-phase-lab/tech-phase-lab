@@ -47,9 +47,11 @@ test('12/8 shape: one strict pick plus Tesla/SpaceX and Micron whose lines fail 
  assert.equal(built.planned.length,3,JSON.stringify(logs.filter(l=>/GATE|LINE/.test(l.event))));
  assert.deepEqual(built.planned.map(p=>title(p.id).slice(0,4)).sort(),['エヌビディ','テスラとス','マイクロン'].map(x=>x.slice(0,4)).sort());
  assert.ok(!logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'&&!l.error&&l.codes?.every(c=>['stance-repeat','ending-repeat'].includes(c))),'a repeat never drops');
- // Tesla: rewritten, still a repeat → the rewritten line is kept. Micron: still generic → the safe line.
+ // Tesla: rewritten (and rewritten twice more from other angles), still a repeat → a safe line that repeats nothing (Dec 8 follow-up:
+ // a repeat survives only as the last resort; before, the repeating line was kept). Micron: still generic → the safe line.
  const tesla=built.planned.find(p=>title(p.id).startsWith('テスラ')),micron=built.planned.find(p=>title(p.id).startsWith('マイクロン'));
- assert.equal(tesla.rizel.ja,MODEL.テスラ);assert.equal(micron.rizel.fallback,true);assert.match(micron.rizel.ja,/マイクロン|メモリー/);
+ assert.equal(tesla.rizel.fallback,true);assert.notEqual(tesla.rizel.ja,MODEL.テスラ);assert.match(tesla.rizel.ja,/テスラ|スペースX/);
+ assert.equal(micron.rizel.fallback,true);assert.notEqual(micron.rizel.ja,tesla.rizel.ja);assert.match(micron.rizel.ja,/マイクロン|メモリー/);
  assert.ok(built.planned.every(p=>p.stars>=1&&!p.rescue),'all three by the news (strict), none dropped for the line');
  // 08:20: all three published.
  const pub=redoPublishedArticles({row:{candidates:built.candidates,planned:built.planned},day:'2026-12-08'});
