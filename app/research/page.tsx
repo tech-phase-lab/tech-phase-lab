@@ -26,7 +26,10 @@ async function LiveHomeData() {
   }
   // The news feed is not embedded in this public page: it carries the watched companies' stories in full, and FREE may see only the
   // limited feed that /api/research/news returns after a server-side membership check (the page starts that request with the HTML).
-  return <LiveHomeUpdate events={currentEvents.map(publicEvent)} news={null} articles={live.articles} />;
+  // The live events already carry their articles; only the hand-checked records' articles are sent again (Dec 8: up to 60 articles).
+  const listed = new Set(currentEvents.map(event => event.id));
+  const articles = Object.fromEntries(Object.entries(live.articles).filter(([id]) => !listed.has(id)));
+  return <LiveHomeUpdate events={currentEvents.map(publicEvent)} news={null} articles={articles} />;
 }
 
 export default function ResearchPage() {

@@ -1,5 +1,6 @@
 """Research Note articles written from the whole announcement (owner, Dec 6): the checks, the model call and what the feed serves."""
 import copy
+from datetime import timedelta
 import json
 from pathlib import Path
 import sqlite3
@@ -66,8 +67,11 @@ class ChecksTests(unittest.TestCase):
             article.validate(short, BODY, 'GOOGL')
 
     def test_a_figure_the_text_does_not_state_is_refused(self):
+        # Dec 8: the box is left out (the other is shown); with no box left the article is refused.
+        written = article.validate(changed(numbers__1__value={'ja': '2030年', 'en': '2030'}), BODY, 'GOOGL')
+        self.assertEqual([n['value']['en'] for n in written['numbers']], ['2015'])
         with self.assertRaisesRegex(ValueError, 'number-not-in-quote'):
-            article.validate(changed(numbers__1__value={'ja': '2030年', 'en': '2030'}), BODY, 'GOOGL')
+            article.validate(changed(numbers=[changed(numbers__1__value={'ja': '2030年', 'en': '2030'})['numbers'][1]]), BODY, 'GOOGL')
         with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
             article.validate(changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約5億ドルで、業績への影響は')), BODY, 'GOOGL')
 
@@ -201,9 +205,112 @@ class SourceTests(unittest.TestCase):
 
     def test_the_news_feed_carries_the_articles_and_a_thread_writes_them(self):
         service = (Path(__file__).resolve().parents[1] / 'scripts/research/service.py').read_text()
-        self.assertIn('"researchNotes": research_note_article.public_view(db)', service)
+        self.assertIn('"researchNotes": research_note_article.fitted(payload, research_note_article.public_view(db))', service)
         self.assertIn('research_note_article.run_once(self.db_path)', service)
         self.assertIn('self.supervisor.start_all()', service)   # Dec 7: every registered thread starts from the registry
+
+
+
+class VarietyTests(unittest.TestCase):
+    """Dec 8 (owner: 「いろいろな記事から選べるぐらいにして」): 41 of 42 drafts failed, 34 on a quote that differed by a character."""
+
+    def test_a_quote_is_compared_word_for_word(self):
+        key = article.word_key('Acme\u2122 today announced the NVIDIA\u00a0H200 \u201cAI factory\u201d \u2014 its largest manu-\nfacturing site ever.')
+        self.assertTrue(article.quoted('ACME today announced the NVIDIA H200 "AI factory" - its largest manufacturing site ever', key))
+        self.assertTrue(article.quoted("Acme today announced the NVIDIA H200 ... its largest manufacturing site ever.", key))
+        self.assertFalse(article.quoted('Acme today announced the NVIDIA H100', key))  # a different word
+        self.assertFalse(article.quoted('Acme today announced ... record profits', key))  # one part is not in the text
+        self.assertFalse(article.quoted('アクメは本日発表した', key))  # translated
+        self.assertFalse(article.quoted('Acme today', key))  # too short to show anything
+
+    def test_one_stray_quote_or_figure_no_longer_sinks_the_article(self):
+        value = changed(points__1__quotes=REPLY['points'][1]['quotes'] + ['Google expects billions in new security revenue'])
+        value['numbers'] = value['numbers'] + [{'label': {'ja': '投資額', 'en': 'Investment'}, 'value': {'ja': '50億ドル', 'en': '$5 billion'},
+                                               'quote': 'Google will invest $5 billion in the transition'}]
+        written = article.validate(value, BODY, 'GOOGL')
+        self.assertEqual([n['value']['en'] for n in written['numbers']], ['2015', '2029'])  # the unverified box is left out
+        # A section with no quote in the text, or no figure box left, is still refused, with what failed.
+        with self.assertRaises(article.Rejected) as caught:
+            article.validate(changed(points__1__quotes=['Google expects billions in new security revenue']), BODY, 'GOOGL')
+        self.assertEqual(str(caught.exception), 'unquoted')
+        self.assertIn('Google expects billions in new security revenue', caught.exception.detail)
+        with self.assertRaisesRegex(ValueError, 'number-not-in-quote'):
+            article.validate(changed(numbers=[{**REPLY['numbers'][0], 'value': {'ja': '2030年', 'en': '2030'}}]), BODY, 'GOOGL')
+
+
+class VarietyGenerationTests(GenerationTests):
+    def test_the_retry_names_the_quote_that_failed(self):
+        bad = changed(points__1__quotes=['Google expects billions in new security revenue'])
+        self.assertEqual(article.run_once(self.path, self.transport(bad, REPLY), ENV, NOW.timestamp()), 'ok')
+        self.assertIn('Google expects billions in new security revenue', json.loads(self.calls[1]['input'])['previousAttemptRejected'])
+
+    def test_drafts_rejected_under_the_older_checks_are_written_again_once(self):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model) VALUES(?,?,?,?,?,?,?)",
+                       ('ir-result-6984', article.source_sha(self.sources[0]), 'rejected', None, 'unquoted', '2026-12-06T12:13:35+00:00', 'm'))
+            db.commit()
+        bad = changed(points__1__quotes=['Google expects billions in new security revenue'])
+        self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, NOW.timestamp()), 'rejected')
+        self.assertEqual(len(self.calls), 2)
+        # Rejected under the current checks: final for this text.
+        self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp() + 86401), 'idle')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_each_article_carries_its_announcements_details(self):
+        meta = {'ticker': 'GOOGL', 'kind': 'product', 'category': 'regulation', 'title': {'ja': '量子後暗号', 'en': 'Post-quantum'},
+                'summary': None, 'url': 'https://blog.google/x', 'sourceTitle': 'PQC', 'publisher': 'GOOGL IR', 'publishedOn': '2026-12-03',
+                'dateBasis': 'publication'}
+        self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp()), 'ok')
+        [item] = self.feed()
+        self.assertNotIn('event', item)  # written before it had details
+        self.sources[0]['meta'] = meta
+        self.assertEqual(article.run_once(self.path, self.transport(), ENV, NOW.timestamp() + 60), 'idle')  # details added, no call
+        [item] = self.feed()
+        self.assertEqual(item['event'], {k: v for k, v in meta.items() if v is not None})
+        self.assertEqual(len(self.calls), 1)
+
+    def test_the_news_copy_keeps_only_what_fits(self):
+        items = [{'id': f'ir-result-{i}', 'article': {'announced': {'ja': 'あ' * 500, 'en': 'a' * 900}}} for i in range(200)]
+        kept = article.fitted({'officialUpdates': []}, items)
+        self.assertLess(len(kept), 200)
+        self.assertLessEqual(len(json.dumps({'officialUpdates': [], 'researchNotes': kept}, ensure_ascii=False, separators=(',', ':')).encode()),
+                             article.NEWS_BYTES)
+        self.assertEqual(kept, items[:len(kept)])
+
+
+class OlderReleaseTests(unittest.TestCase):
+    """The company's releases older than the news feed's seven days are written too (NOTE_WINDOW_DAYS)."""
+
+    def setUp(self):
+        import test_official_research as fixture
+        self.fixture = fixture
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'db.sqlite'
+        with research.connect(self.path) as db:
+            db.execute('INSERT INTO sources(url,ticker,title,published_on,discovered_at,sha256) VALUES(?,?,?,?,?,?)',
+                       (fixture.URL, 'NBIS', fixture.TITLE, '2026-10-01', NOW.isoformat(), 'body-v1'))
+            db.execute('INSERT INTO release_events(url,ticker,detected_at) VALUES(?,?,?)', (fixture.URL, 'NBIS', NOW.isoformat()))
+            db.execute('INSERT INTO source_revisions(url,sha256,observed_at,extracted_text,extracted_chars) VALUES(?,?,?,?,?)',
+                       (fixture.URL, 'body-v1', NOW.isoformat(), fixture.BODY, len(fixture.BODY)))
+        self.assertEqual(research.run_once(self.path, fixture.response, HEADLINE_ENV, NOW.timestamp()), 'done')
+
+    def sources(self, days):
+        with research.connect(self.path) as db:
+            return article.note_sources(db, NOW + timedelta(days=days))
+
+    def test_a_release_stays_a_source_for_thirty_days_with_its_details(self):
+        [fresh] = [s for s in self.sources(0) if s['id'].startswith('ir-result-')]
+        self.assertEqual(fresh['meta']['category'], 'acquisition')
+        self.assertEqual(fresh['meta']['url'], self.fixture.URL)
+        self.assertEqual(fresh['meta']['title']['en'], 'Nebius acquires Inferize')
+        self.assertEqual(fresh['body'], self.fixture.BODY)
+        with research.connect(self.path) as db:
+            self.assertEqual(research.feed_publications(db, NOW + timedelta(days=10)), [])  # the news feed's window has passed
+        [older] = [s for s in self.sources(10) if s['id'].startswith('ir-result-')]
+        self.assertEqual(older, fresh)
+        self.assertEqual([s for s in self.sources(31) if s['id'].startswith('ir-result-')], [])
 
 
 if __name__ == '__main__':
