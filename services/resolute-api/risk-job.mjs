@@ -220,11 +220,18 @@ export function validateGeneration(output,candidate,why={},{japaneseTitle=false}
  * outright (UNBILLED_STATUSES). `prompt_cache_key` (the schema name) keeps the calls of one kind on the provider's prompt cache, so the
  * long fixed instructions of consecutive calls are billed at the cached price. A refused request throws MODEL_UNAVAILABLE with its
  * HTTP status on `error.status`. */
-export async function callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens=1800,model=DEFAULT_MODEL}){
- const requestBody={model,store:false,reasoning:{effort:'none'},max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
+/** `temperature` (Dec 8, Shock Gauge determinism: the cause judgement swung from 6 causal to 0 on the same day's news at the model's
+ * default temperature): sent only when given (reasoning effort 'none' accepts it). A request the API refuses with 400 while it carries
+ * a temperature is sent once more without it (400 is unbilled), and the process stops sending it. */
+let temperatureRefused=false;
+export const temperatureState=()=>({refused:temperatureRefused});
+export async function callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens=1800,model=DEFAULT_MODEL,temperature=null}){
+ const withTemperature=Number.isFinite(temperature)&&!temperatureRefused;
+ const requestBody={model,store:false,reasoning:{effort:'none'},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
  input,text:{format:{type:'json_schema',name,strict:true,schema}}};
  const body=serializeBudgetedRequest(requestBody),settle=await reserveAiSpend(pool,now,{model,reserve:requestCostBound(body,model,maxTokens)});
  const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(40000),body});
+ if(!response.ok&&withTemperature&&response.status===400){await settle.release?.();temperatureRefused=true;return callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens,model});}
  if(!response.ok){if(UNBILLED_STATUSES.includes(response.status))await settle.release?.();const e=Error('MODEL_UNAVAILABLE');e.status=response.status;throw e;}
  const data=await boundedJSON(response,50000);if(data.status!=='completed')throw Error('MODEL_INCOMPLETE');await settle(data.usage);
  return JSON.parse((data.output??[]).flatMap(x=>x.content??[]).filter(x=>x.type==='output_text').map(x=>x.text).join(''));
