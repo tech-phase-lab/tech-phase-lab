@@ -59,7 +59,9 @@ FTS_URL = 'https://efts.sec.gov/LATEST/search-index'
 TWELVE_BATCH = 20          # symbols per /quote call (1 credit each)
 TWELVE_MAX_USED = 400      # background tier (lib/research/twelve-budget.ts): yields to members' pages (480) and price alerts (600)
 FORM4_LOOKBACK_DAYS = 120
+SHORT_STALE_DAYS = 20     # FINRA settlement date not advanced for longer than this: warning (short_staleness)
 FORM4_MAX_PER_RUN = 4000
+REMARKS_REREAD = ':remarks-reread'  # ownership_form4_seen.status suffix: read again once for its title, still "See Remarks"
 FILINGS_PER_TICKER = 2     # 10-Q/10-K documents read per ticker the first time
 FTS_LOOKBACK_DAYS = 730
 BATCH_PAUSE = 0.5          # seconds between tickers (low priority: the monitor's own lanes come first)
@@ -191,7 +193,8 @@ def load_config(path=UNIVERSE_FILE):
 
 
 def universe(config=None, value_check=VALUE_CHECK_FILE, providers=PROVIDERS_FILE):
-    """Value Check ハイテク (its own file when present, else the snapshot here) plus the 22 watched companies."""
+    """Value Check ハイテク (its own file when present, else the snapshot here), the 22 watched companies and the config's
+    "extra" list (Dec 8: GOOGL, AMZN, TSLA, NFLX)."""
     config = config or load_config()
     tech = list(config['tech'])
     try:
@@ -199,7 +202,7 @@ def universe(config=None, value_check=VALUE_CHECK_FILE, providers=PROVIDERS_FILE
     except (OSError, ValueError, KeyError, TypeError):
         pass
     watched = [p['ticker'] for p in json.loads(Path(providers).read_text(encoding='utf-8')) if p.get('scope') != 'earnings']
-    return sorted(set(tech) | set(watched))
+    return sorted(set(tech) | set(watched) | set(config.get('extra', [])))
 
 
 def cik_map(config=None, value_check=VALUE_CHECK_FILE):
@@ -624,7 +627,42 @@ def fill_volumes(db, settlement, stop_event=None):
     return f'volume+={filled}/{len(missing)}'
 
 
+def short_staleness(db, now=None, limit_days=SHORT_STALE_DAYS):
+    """Dec 8: a warning when the snapshot's FINRA settlement date has not advanced for more than limit_days. FINRA publishes twice a
+    month, so a new settlement date normally arrives every 13-17 days. The age is counted from when the newest settlement date was
+    first stored (its earliest fetched_at), not from the settlement date itself, which is already about 8 business days old when
+    published. Recorded in ownership_issues (job 'short', ticker '*', reason 'finra-settlement-stale-<date>') and printed as one
+    JSON line; cleared once a newer date is stored. Returns the issue reason or None."""
+    now = now or utc_now()
+    row = db.execute('SELECT settlement_date, min(fetched_at) FROM ownership_short WHERE settlement_date='
+                     '(SELECT max(settlement_date) FROM ownership_short)').fetchone()
+    db.execute("DELETE FROM ownership_issues WHERE job='short' AND ticker='*' AND reason LIKE 'finra-settlement-stale-%'")
+    if not row or not row[0] or not row[1]:
+        return None
+    try:
+        first = datetime.fromisoformat(row[1].replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    days = (now - first).total_seconds() / 86400
+    if days <= limit_days:
+        return None
+    reason = f'finra-settlement-stale-{row[0]}'
+    issue(db, 'short', '*', reason)
+    print(json.dumps({'event': 'ownership-data-warning', 'job': 'short', 'reason': reason, 'days': int(days)}), flush=True)
+    return reason
+
+
 def run_short(db, tickers, config, ciks, stop_event=None, twelve=True):
+    try:
+        return _run_short(db, tickers, config, ciks, stop_event=stop_event, twelve=twelve)
+    finally:
+        try:
+            short_staleness(db)
+        except Exception as error:  # the warning never changes the job's own result
+            print(json.dumps({'event': 'ownership-data-warning', 'job': 'short', 'reason': f'staleness-check-{type(error).__name__}'}), flush=True)
+
+
+def _run_short(db, tickers, config, ciks, stop_event=None, twelve=True):
     settlement = latest_settlement()
     if settlement is None:
         raise RuntimeError('finra-no-settlement')
@@ -758,8 +796,12 @@ def run_form4(db, tickers, config, ciks, stop_event=None, lookback_days=FORM4_LO
     fetched = stored = 0
     # Forms stored before the remarks were read for the title (member-audit-1208) are read once more: their rows are replaced
     # with the title; a remark without one leaves "Officer", so they are not read again.
+    # Dec 8: some forms still read "See Remarks" after that one re-read (a title box the parser does not recognise, or rows the new
+    # parse no longer stores), so the same six were fetched every hourly run (fetched=6:rows=15 at 09:26, 10:33, 11:35, 12:42 UTC).
+    # Such a form is marked REMARKS_REREAD in the seen table after its re-read and is never deleted again.
     db.execute("DELETE FROM ownership_form4_seen WHERE accession IN (SELECT DISTINCT accession FROM ownership_insider_trades "
-               "WHERE lower(owner_role) LIKE '%see remark%' AND filed >= ?)", (since,))
+               "WHERE lower(owner_role) LIKE '%see remark%' AND filed >= ?) AND coalesce(status, '') NOT LIKE ?",
+               (since, '%' + REMARKS_REREAD))
     for ticker in tickers:
         if pause(stop_event):
             break
@@ -798,6 +840,9 @@ def run_form4(db, tickers, config, ciks, stop_event=None, lookback_days=FORM4_LO
                             row['owner_role'], row['code'], row['side'], row['category'], row['shares'], row['price'],
                             row['value'], row['plan_10b5_1'], row['plan_basis']))
                 stored += 1
+            if db.execute("SELECT 1 FROM ownership_insider_trades WHERE accession=? AND lower(owner_role) LIKE '%see remark%'",
+                          (f['accessionNumber'],)).fetchone():
+                status += REMARKS_REREAD  # still "See Remarks" after this read: not read again (see the DELETE above)
             db.execute('INSERT OR REPLACE INTO ownership_form4_seen VALUES(?,?,?,?)', (f['accessionNumber'], ticker, f['filingDate'], status))
         db.commit()
     return f'fetched={fetched}:rows={stored}'
@@ -1223,16 +1268,17 @@ def run_due(db_path, stop_event=None, now=None):
         db.close()
 
 
-def page_companies(config=None, value_check=VALUE_CHECK_FILE):
-    """{ticker: (ja, en)} for the page: the Value Check ハイテク list (owner, Nov 22: クジラの足あと uses the same stocks)."""
+def page_companies(config=None, value_check=VALUE_CHECK_FILE, providers=PROVIDERS_FILE):
+    """{ticker: (ja, en)} for the page: every company the jobs collect (universe: the Value Check ハイテク list, owner Nov 22, plus
+    the watched companies and the "extra" list). Until Dec 8 only the ハイテク list was shown, so GOOGL was collected but never shown."""
     config = config or load_config()
     try:
-        data = json.loads(Path(value_check).read_text(encoding='utf-8'))
-        names = data.get('companies', {})
-        tech = data['tech']
-    except (OSError, ValueError, KeyError, TypeError):
-        names, tech = {}, config['tech']
-    return {t: ((names.get(t) or {}).get('ja') or t, (names.get(t) or {}).get('en') or t) for t in tech}
+        names = json.loads(Path(value_check).read_text(encoding='utf-8')).get('companies', {})
+    except (OSError, ValueError, AttributeError):
+        names = {}
+    names = names if isinstance(names, dict) else {}
+    return {t: ((names.get(t) or {}).get('ja') or t, (names.get(t) or {}).get('en') or t)
+            for t in universe(config, value_check=value_check, providers=providers)}
 
 
 def _rows(db, sql, args=()):
