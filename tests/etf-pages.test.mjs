@@ -44,7 +44,8 @@ test("an ETF stock page shows no company profile, relationship map, EPS or 次�
   // The rest of the board stays: price alert, ranges, volume, market cap and dividend yield are not gated.
   assert.doesNotMatch(detail, /!etf && <div className=\{styles\.row[^"]*\}><dt>\{t\("(出来高|時価総額|配当利回り)"/);
   const card = read("app/research/price/quote-card.tsx");
-  assert.equal((card.match(/\{!etf && <div/g) ?? []).length, 4);
+  // Four on the card and two on its loading shape (stock search, owner Dec 8).
+  assert.equal((card.match(/\{!etf && <div/g) ?? []).length, 6);
   assert.match(card, /const etf = isEtf\(ticker, quote\?\.name, name\)/);
   const workspace = read("app/research/stocks/market-workspace.tsx");
   assert.match(workspace, /\{!etf && introduction && <CompanyIntroductionPanel/);

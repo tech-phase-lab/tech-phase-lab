@@ -32,7 +32,7 @@ test("監視22銘柄 list: all 22 quotes in one batched request to our quotes ro
 test("each 監視22銘柄 page header: the gauge card is live and flashes; the stock search's dial card keeps its own polling", () => {
   const card = read("app/research/price/quote-card.tsx");
   assert.match(card, /props\.variant === "gauge" \? <LiveQuoteCard/);
-  assert.match(card, /function LiveQuoteCard[\s\S]*?useLiveQuote\(ticker\)[\s\S]*?live \/>/);
+  assert.match(card, /function LiveQuoteCard[\s\S]*?useLiveQuote\(ticker\)[\s\S]*?live asOf=\{asOf\} \/>/);
   assert.match(card, /live \? <FlashValue scope=\{ticker\} value=\{quote\.price\} className=\{styles\.price\} quick>/);
   assert.match(card, /live \? <FlashValue scope=\{ticker\} value=\{quote\.change\} className=\{styles\.moves\} quick>/);
   for (const page of ["company-watch.tsx", "mu-watch.tsx"]) assert.match(read(`app/research/companies/${page}`), /<QuoteCard ticker=(\{[^}]+\}|"[A-Z]+") variant="gauge"/);
