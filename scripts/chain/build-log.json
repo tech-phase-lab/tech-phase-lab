@@ -14499,7 +14499,7 @@
    "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NBIS": {
-   "companies": 14,
+   "companies": 15,
    "status": "ready",
    "in_universe": true
   },
@@ -14714,7 +14714,7 @@
    ]
   },
   "NET": {
-   "companies": 10,
+   "companies": 11,
    "status": "ready",
    "in_universe": true
   },
