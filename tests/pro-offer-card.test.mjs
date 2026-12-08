@@ -57,7 +57,8 @@ test('owner pack checkout-1203 (owner, Dec 7): every PRO purchase card has one �
   // The consent tick sits right above the button; no renewal line above it (owner, Dec 2). Links: gold, never underlined.
   const button = html(true, { href: undefined, onSubscribe: () => {} });
   assert.doesNotMatch(button + html(false, { href: undefined, onSubscribe: () => {} }), /月額・年額とも解約するまで自動更新|Monthly and yearly plans renew automatically|data-checkout-lines/);
-  assert.match(button, /<\/p><label[^>]*data-consent=""><input type="checkbox"[^>]*\/><span[^>]*><a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><button/);
+  // wrap-fix-1208: the two documents are each kept whole, so a wrapped line breaks only between them.
+  assert.match(button, /<\/p><label[^>]*data-consent=""><input type="checkbox"[^>]*\/><span[^>]*><span style="white-space:nowrap"><a href="\/terms"[^>]*>利用規約<\/a><\/span><span style="white-space:nowrap">と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/span><\/label><button/);
   for (const link of button.match(/<a href="\/(terms|privacy)"[^>]*>/g)) {
     assert.match(link, /color:#e6c47a/); assert.match(link, /text-decoration:none/); assert.doesNotMatch(link, /underline/);
   }

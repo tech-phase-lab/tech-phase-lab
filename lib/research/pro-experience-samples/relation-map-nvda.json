@@ -140,7 +140,7 @@
     "relations": [
      {
       "type": "tie",
-      "text": "NVIDIAが20億ドルを出資。あわせて光部品を購入する契約も結んでいる",
+      "text": "NVIDIAが20億ドル出資。光部品の購入契約も結ぶ",
       "text_en": "NVIDIA invested $2 billion in Lumentum; also signed a purchase agreement for optical components",
       "source": {
        "label": "Lumentum 8-K 添付の発表文",
@@ -165,7 +165,7 @@
     "relations": [
      {
       "type": "tie",
-      "text": "NVIDIAが20億ドルを出資。あわせて光部品を購入する契約も結んでいる",
+      "text": "NVIDIAが20億ドル出資。光部品の購入契約も結ぶ",
       "text_en": "NVIDIA invested $2 billion in Coherent; also signed a purchase agreement for optical components",
       "source": {
        "label": "SiliconANGLE の報道",
@@ -214,7 +214,7 @@
     "relations": [
      {
       "type": "tie",
-      "text": "NVIDIAが50億ドルを出資。x86とRTXを一体にしたチップを開発している",
+      "text": "NVIDIAが50億ドル出資。x86とRTXの一体チップ開発",
       "text_en": "NVIDIA invested $5 billion in Intel; developing chips that combine x86 and RTX",
       "source": {
        "label": "The Decoder の報道",
