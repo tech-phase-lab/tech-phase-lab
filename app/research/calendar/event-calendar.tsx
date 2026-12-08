@@ -14,6 +14,7 @@ import EconomicResultsPanel, { reportedRows, uniqueBriefs } from "./economic-res
 import { zoneFor } from "@/lib/research/display-time";
 import type { FirstCalendar } from "@/lib/research/calendar-first-paint";
 import { checkedBriefs } from "@/lib/research/earnings-results-history";
+import { keepTail } from "../../keep-tail";
 
 const earningsFocus: Record<string, { ja: string; en: string }> = {
   MU: { ja: "注目点：DRAM・NANDの売上と価格動向／粗利益率／HBMと設備投資／次四半期の会社見通し", en: "Watch: DRAM/NAND revenue and pricing; gross margin; HBM and capex; next-quarter guidance." },
@@ -118,6 +119,7 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
         <div className={calendarStyles.coverageList} tabIndex={0} role="region" aria-label={t("決算の追跡対象一覧", "Companies covered")}><ul>{coverage.map((company) => <li key={company.ticker}><a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.name}</a></li>)}</ul></div>
       </details>
     </section>
-    <p className={calendarStyles.publicationNote}>{t("公式発表の確認結果と数値速報を掲載。決算速報のスマホ通知はPRO会員向けです。", "Results checked against official releases, plus early figures. Earnings push notifications are available to PRO members.")}</p>
+    {/* wrap-fix-1208: where the note still wraps, its last words go down together (never "members." alone). */}
+    <p className={calendarStyles.publicationNote}>{keepTail(t("公式発表の確認結果と数値速報を掲載。決算速報のスマホ通知はPRO会員向けです。", "Results checked against official releases, plus early figures. Earnings push notifications are available to PRO members."), lang !== "ja")}</p>
   </ResearchToolShell>;
 }

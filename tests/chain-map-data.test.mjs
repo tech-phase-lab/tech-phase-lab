@@ -130,7 +130,7 @@ function compile(file, extra) {
 }
 const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
 const sourceList = compile('source-list', SOURCE_LIST_DEPS);
-const { StockChainMap, chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList });
+const { StockChainMap, chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail', {}) });
 const { renderToStaticMarkup } = require('react-dom/server');
 const { createElement } = require('react');
 

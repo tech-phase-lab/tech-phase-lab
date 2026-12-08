@@ -21,7 +21,9 @@ test('all 30 final question IDs and every JA/EN option agree with the storage co
   const en=questionCopy(q,'en');assert.equal(en.options.length,q.o.length);assert.ok(en.text);
   assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/u.test(en.text+en.options.map(o=>o.label).join('')));
  }
- assert.deepEqual(PLAN_ANSWER_OPTIONS.q01,['first','1to3','3to5','5to7','7to10','10plus']);
+ // Dec 8 (owner): 1年未満 / 1〜3年 / 3〜5年 / 5〜10年 / 10年以上; 5to7 and 7to10 are still accepted from saved plans and read as 5to10.
+ assert.deepEqual(PLAN_ANSWER_OPTIONS.q01,['first','1to3','3to5','5to10','10plus']);
+ for(const old of ['5to7','7to10'])assert.equal(parsePlanAnswers({...emptyPlanAnswers(),q01:old}).q01,'5to10');
  assert.ok(PLAN_ANSWER_OPTIONS.q25.includes('unknown'));assert.ok(PLAN_ANSWER_OPTIONS.q26.includes('b5'));
  assert.throws(()=>parsePlanAnswers({...emptyPlanAnswers(),q01:'3plus'}));
 });
