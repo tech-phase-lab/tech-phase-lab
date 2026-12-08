@@ -149,7 +149,9 @@ export default function NotificationPageView(p: PageViewProps) {
       </div>
       {(state === "unavailable" || state === "unknown") && <div className={styles.aux}><button type="button" disabled={p.busy} onClick={state === "unknown" ? p.onStatus : p.onRetry}>{t("もう一度確認する", "Check again")}</button></div>}
       {(needsAccount || (!p.usable && p.hasSubscription)) && <div className={styles.aux}>
-        {needsAccount && <Link href="/research/account">{t("ログイン・会員情報", "Sign in or view plans")}</Link>}
+        {/* audit-fixes-1208 B14: the English link says where it goes (Sign in → account); the plans have their own link (View plans → /research/pro). */}
+        {needsAccount && (lang === "ja" || state === "sign-in") && <Link href="/research/account">{t("ログイン・会員情報", "Sign in")}</Link>}
+        {needsAccount && lang !== "ja" && <Link href="/research/pro">View plans</Link>}
         {!p.usable && p.hasSubscription && <button type="button" disabled={p.busy} onClick={p.onDisable}>{t("通知をオフにする", "Turn off notifications")}</button>}
       </div>}
       {state === "unsupported" && <p className={styles.note}>{t("iPhoneではSafariの共有メニューからホーム画面に追加し、そのアイコンから開いてください。", "On iPhone, add this site to your Home Screen using Safari’s Share menu, then open that icon.")}</p>}

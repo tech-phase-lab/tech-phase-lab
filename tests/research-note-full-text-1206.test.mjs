@@ -76,8 +76,9 @@ test("at most two per company per day still holds, counted among the written art
 test("the page wires the monitor's articles to the live and the hand-checked records, and shows the points as paragraphs", () => {
   const live = read("../lib/research/live-result-events.ts");
   assert.match(live, /parseResearchNotes\(payload\.researchNotes\)/);
-  assert.match(live, /withNoteArticles\(\[\.\.\.issuerEvents, \.\.\.numericalEvents\], articles\)/);
-  assert.match(read("../app/research/page.tsx"), /<LiveHomeUpdate events=\{currentEvents\.map\(publicEvent\)\} news=\{null\} articles=\{live\.articles\} \/>/);
+  assert.match(live, /readMonitorFeed\('research-notes'/);
+  assert.match(live, /withNoteArticles\(\[\.\.\.issuerEvents, \.\.\.numericalEvents, \.\.\.noteEvents\], articles\)/);
+  assert.match(read("../app/research/page.tsx"), /<LiveHomeUpdate events=\{currentEvents\.map\(publicEvent\)\} news=\{null\} articles=\{articles\} \/>/);
   assert.match(read("../app/research/home-dashboard.tsx"), /withNoteArticles\(deduplicateResearchEvents\(\[\.\.\.live\.events, \.\.\.events\]\), live\.articles \?\? \{\}\)/);
   assert.match(read("../app/research/research-dashboard.tsx"), /activeNote!\.why\[lang\]\.split\("\\n\\n"\)\.map\(\(paragraph, index\) => <p key=\{index\}>\{paragraph\}<\/p>\)/);
 });

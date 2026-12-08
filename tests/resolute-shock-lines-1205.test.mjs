@@ -43,9 +43,10 @@ test('Dec 5: a repeated stance is redrafted with the earlier lines as "do not re
  assert.match(REDO_RIZEL_INSTRUCTIONS,/doNotReuse/);assert.match(REDO_RIZEL_INSTRUCTIONS,/never reuse their phrasings or their advice/);
  assert.match(REDO_RIZEL_INSTRUCTIONS,/what to check in one\\?'s own portfolio/);assert.match(REDO_RIZEL_INSTRUCTIONS,/when it does not/);
  assert.ok(!REDO_RIZEL_INSTRUCTIONS.includes('決めた積立の金額をそのまま続ければ十分です'),'the examples no longer teach the allocation/DCA line');
- // Still the same advice after the redraft: dropped (never published with the repeat).
- const logs=[];assert.equal(await draftRizel({article,stars:3,recent:YESTERDAY,call:async()=>({ja:REPEAT,en:'x'}),log:l=>logs.push(l)}),null);
- assert.ok(logs[0].includes('stance-repeat'));
+ // Still the same advice after the redraft: Dec 8 (owner) the repeat rules only ask for the rewrite; the rewritten line is kept and
+ // logged, and the story is never dropped for it.
+ const logs=[];assert.equal((await draftRizel({article,stars:3,recent:YESTERDAY,call:async()=>({ja:REPEAT,en:'x'}),log:l=>logs.push(l)})).ja,REPEAT);
+ assert.ok(logs[0].includes('RIZEL_REDO_LINE_SOFT')&&logs[0].includes('stance-repeat'));
 });
 
 test('Dec 5: recent lines are read from the mailed plans and the published days of the last 3 days',async()=>{

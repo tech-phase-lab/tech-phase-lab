@@ -20,6 +20,7 @@ import HomeLink from "./home-link";
 import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
 import pc_ from "./pc.module.css";
 import { useDesktop } from "./use-desktop";
+import { useResoluteTitle } from "./resolute-title";
 type Access = "loading"|"allowed"|"denied"|"signed-out"|"unavailable"|"mfa";
 const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Follow-up note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
 const TOOLS: [string,string,string,ReactNode][] = [
@@ -50,6 +51,8 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  },[reviewing]);
  // The page language follows the language shown.
  useEffect(()=>{ document.documentElement.lang=locale; },[locale]);
+ // audit-fixes-1208 B5: the browser tab follows the language shown too.
+ useResoluteTitle(locale);
  useEffect(()=>{
   if(!identityReady || reviewing) return;
   const controller=new AbortController();

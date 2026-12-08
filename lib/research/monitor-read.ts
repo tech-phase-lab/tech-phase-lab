@@ -9,7 +9,7 @@ import { createSharedRead } from "./shared-read.ts";
  * FRESH_MS per instance, whatever the number of visitors, and the last good copy (at most LAST_GOOD_MS old) when the monitor does not
  * answer, instead of an empty screen. A local run and the tests (no VERCEL variable) read the monitor on every call, as before.
  * The answer is the parsed JSON; callers must not modify it (the routes build new objects from it). */
-export type MonitorFeed = "news" | "company-wire" | "earnings-results" | "economic-results" | "company-dives" | "price-targets";
+export type MonitorFeed = "news" | "research-notes" | "company-wire" | "earnings-results" | "economic-results" | "company-dives" | "price-targets";
 
 /** The monitor recomputes /news at most every 2 seconds (RESEARCH_NEWS_CACHE_SECONDS); a shorter copy here would not be newer. */
 export const FRESH_MS = 2_000;

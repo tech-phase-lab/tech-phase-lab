@@ -33,6 +33,13 @@
 .atom > * { margin-top: 0; }
 .body > :first-child, .body > :first-child > :first-child { margin-top: 0; }
 .continued { margin-top: 0; padding-top: 0; border-top: 0; }
+/* A chapter set a little tighter so its last short sentence stays on its page (member-audit-1208 R02): spacing first, then type. */
+.body.tight1 p, .body.tight1 li { line-height: 1.85; }
+.body.tight1 p { margin-bottom: 10px; }
+.body.tight1 .atom > dl { margin: 10px 0; padding: 10px 0; }
+.body.tight2 p, .body.tight2 li { line-height: 1.8; font-size: 12.5px; }
+.body.tight2 p { margin-bottom: 8px; }
+.body.tight2 .atom > dl { margin: 8px 0; padding: 8px 0; }
 
 /* The leaf being turned: the page being left on the front, the page that comes next on the back. Light: transform only. */
 .leaf { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 4; transform-style: preserve-3d; pointer-events: none; }

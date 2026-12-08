@@ -207,7 +207,9 @@ test('API and streamed HTML fail closed outside preview and opt in only on the e
       const response = await GET(new Request('https://frontend.example.com/api/research/news?originalPreview=1'));
       const api = await response.json(), home = await loadLiveHomeNews();
       assert.equal(response.status, 200); assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
-      assert.deepEqual(requests, Array(2).fill(`https://monitor.example.com/news${env === 'preview' ? '?originalPreview=1' : ''}`));
+      // Dec 8: the home page also reads the Research Note articles, never with the preview flag.
+      assert.deepEqual(requests.filter(url => !url.endsWith('/research-notes')), Array(2).fill(`https://monitor.example.com/news${env === 'preview' ? '?originalPreview=1' : ''}`));
+      assert.deepEqual(requests.filter(url => url.endsWith('/research-notes')), ['https://monitor.example.com/research-notes']);
       for (const data of [api, home.news.data]) assert.deepEqual(data.originalPreviewItems, env === 'preview' ? [original, notice] : undefined);
     }
     globalThis.fetch = async () => Response.json({ ...wire(), padding: 'x'.repeat(500_000) });

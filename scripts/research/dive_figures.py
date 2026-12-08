@@ -132,28 +132,32 @@ def highlight(text, label, after, before=None, unit='million'):
 def credo(t):
     ops, bs = 'Condensed Consolidated Statements of Operations', 'Condensed Consolidated Balance Sheets'
     rec, out = 'Reconciliations from GAAP to Non-GAAP', 'Reconciliation of GAAP Forward-Looking Estimates'
+    # From the second quarter the tables add year-to-date columns ("Six Months Ended", "Nine Months Ended": five cells a row, Dec 8:
+    # the Q2 FY2027 release of Dec 1 was not read and its dive never built). The first three are still this quarter, the previous
+    # quarter and a year earlier; a row is read only at the table's own width, as before.
+    w = {'width': 5} if re.search(r'\b(?:Six|Nine) Months Ended\b', between(t, ops, bs)) else {}
     f = {
-        'revenue': row(t, 'Revenue', 3, ops, bs, thousands=True),
-        'opex': row(t, 'Total operating expenses', 3, ops, bs, thousands=True),
-        'operatingIncome': row(t, 'Operating income', 3, ops, bs, thousands=True),
-        'epsGaap': row(t, 'Diluted', 3, ops, 'Weighted-average shares', unit='per-share'),
+        'revenue': row(t, 'Revenue', 3, ops, bs, thousands=True, **w),
+        'opex': row(t, 'Total operating expenses', 3, ops, bs, thousands=True, **w),
+        'operatingIncome': row(t, 'Operating income', 3, ops, bs, thousands=True, **w),
+        'epsGaap': row(t, 'Diluted', 3, ops, 'Weighted-average shares', unit='per-share', **w),
         'cash': row(t, 'Cash and cash equivalents', 2, bs, rec, thousands=True),
         'shortTerm': row(t, 'Short-term investments', 2, bs, rec, thousands=True),
         'goodwill': row(t, 'Goodwill', 2, bs, rec, thousands=True),
-        'gmGaap': row(t, 'GAAP gross margin', 3, rec, out, unit='percent'),
-        'gm': row(t, 'Non-GAAP gross margin', 3, rec, out, unit='percent'),
-        'opexNonGaap': row(t, 'Total Non-GAAP operating expenses (B)', 3, rec, out, thousands=True),
-        'opMarginGaap': row(t, 'GAAP operating income margin', 3, rec, out, unit='percent'),
-        'netIncomeNonGaap': row(t, 'Non-GAAP net income', 3, rec, out, thousands=True),
-        'netMarginNonGaap': row(t, 'Non-GAAP net income margin', 3, rec, out, unit='percent'),
-        'netMarginGaap': row(t, 'GAAP net income margin', 3, rec, out, unit='percent'),
-        'eps': row(t, 'Non-GAAP diluted net income per share', 3, rec, out, unit='per-share'),
-        'sbc': row(t, 'Share-based compensation', 3, 'GAAP net income $', 'Non-GAAP net income', thousands=True),
+        'gmGaap': row(t, 'GAAP gross margin', 3, rec, out, unit='percent', **w),
+        'gm': row(t, 'Non-GAAP gross margin', 3, rec, out, unit='percent', **w),
+        'opexNonGaap': row(t, 'Total Non-GAAP operating expenses (B)', 3, rec, out, thousands=True, **w),
+        'opMarginGaap': row(t, 'GAAP operating income margin', 3, rec, out, unit='percent', **w),
+        'netIncomeNonGaap': row(t, 'Non-GAAP net income', 3, rec, out, thousands=True, **w),
+        'netMarginNonGaap': row(t, 'Non-GAAP net income margin', 3, rec, out, unit='percent', **w),
+        'netMarginGaap': row(t, 'GAAP net income margin', 3, rec, out, unit='percent', **w),
+        'eps': row(t, 'Non-GAAP diluted net income per share', 3, rec, out, unit='per-share', **w),
+        'sbc': row(t, 'Share-based compensation', 3, 'GAAP net income $', 'Non-GAAP net income', thousands=True, **w),
         'guidanceRevenue': sentence(t, r'Revenue is expected to be between \$([\d,.]+) million and \$([\d,.]+) million', (1, 2)),
         'guidanceGm': sentence(t, r'non-GAAP gross margin is expected to be between ([\d.]+)% and ([\d.]+)%', (1, 2), unit='percent'),
         'guidanceOpex': sentence(t, r'non-GAAP operating expenses are expected to be between \$([\d,.]+) million and \$([\d,.]+) million', (1, 2)),
     }
-    f['netIncome'] = row(t, 'Net income', 3, 'Provision', bs, thousands=True)
+    f['netIncome'] = row(t, 'Net income', 3, 'Provision', bs, thousands=True, **w)
     return f
 
 

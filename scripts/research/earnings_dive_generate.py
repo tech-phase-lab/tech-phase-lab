@@ -47,6 +47,28 @@ def schema(db):
       payload TEXT, fixture TEXT, errors TEXT, model TEXT, at TEXT NOT NULL, PRIMARY KEY(ticker, release_accession, attempt))''')
 
 
+# The version of the drafts this module builds. A release whose passed draft was built by an older version is built again at the next
+# patrol (a new attempt; the newest passed draft is the one served). 2 (Dec 8, member audit P01/P03): the guidance note is this
+# release's own, and CRDO's second-quarter tables are read.
+BUILD = 'build:2'
+# A note that carries a figure (an amount, a percentage, a rate) describes one release only and is never carried into another quarter.
+NOTE_FIGURE = re.compile(r'[$€₩]|\d%|\d[\d,]*\.\d')
+
+
+def quarter_basis(previous, written=None):
+    """The draft's basis: the previous file's accounting labels, with the guidance note of THIS release when its writer gives one
+    ({'en', 'ja'}). A previous note with figures in it is left out rather than shown under another quarter (member audit P01, Dec 8:
+    MRVL's Q3 page showed Q2's "$3.150B ± 5%, 57.5–58.5%" under its $3.9B ± 5% outlook)."""
+    basis = dict((previous or {}).get('basis') or {})
+    note = (written or {}).get('guidanceNote')
+    if note:
+        basis['guidance'], basis['guidanceJa'] = note['en'], note['ja']
+    elif NOTE_FIGURE.search(str(basis.get('guidance') or '')):
+        basis.pop('guidance', None)
+        basis.pop('guidanceJa', None)
+    return basis or None
+
+
 def previous_dive(ticker, folder=None):
     path = (folder or DIVES) / f'{ticker}.json'
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else None
@@ -409,7 +431,7 @@ def build(ticker, release, previous, note, today):
     sources += [s for s in previous.get('sources') or [] if s['url'] in prev_url_used and s['url'] != url]
     return {'ticker': ticker, 'name': previous['name'], 'exchange': previous['exchange'], 'quoteTicker': previous['quoteTicker'],
             'period': period, 'periodQuarter': int(period[1]), 'releasedOn': release['releasedOn'], 'periodEnd': end, 'reviewedOn': today,
-            'currency': currency, 'basis': previous.get('basis'), 'sources': sources, 'evidence': evidence, 'tiles': tiles[:3],
+            'currency': currency, 'basis': quarter_basis(previous), 'sources': sources, 'evidence': evidence, 'tiles': tiles[:3],
             'numbers': numbers, 'history': history, 'summary': summary}
 
 
@@ -471,7 +493,7 @@ def company_dive(ticker, release, previous, writer, text, url, period, end, toda
     sources += [s for s in previous.get('sources') or [] if s['url'] in used and s['url'] not in {x['url'] for x in sources}]
     return {'ticker': ticker, 'name': previous['name'], 'exchange': previous['exchange'], 'quoteTicker': previous['quoteTicker'],
             'period': period, 'periodQuarter': int(period[1]), 'releasedOn': release['releasedOn'], 'periodEnd': end, 'reviewedOn': today,
-            'currency': previous['currency'], 'basis': previous.get('basis'), 'sources': sources, 'evidence': evidence,
+            'currency': previous['currency'], 'basis': quarter_basis(previous, written), 'sources': sources, 'evidence': evidence,
             'tiles': written['tiles'], 'numbers': written['numbers'], 'history': history, 'summary': written['summary']}
 
 
@@ -653,7 +675,8 @@ def generate(db, ticker, release, now=None, previous=None, note=None):
     schema(db)
     now = now or datetime.now(timezone.utc)
     previous = previous if previous is not None else previous_dive(ticker)
-    if db.execute("SELECT 1 FROM generated_dives WHERE ticker=? AND release_accession=? AND state='passed'", (ticker, dive_key(release))).fetchone():
+    if db.execute("SELECT 1 FROM generated_dives WHERE ticker=? AND release_accession=? AND state='passed' AND model=?",
+                  (ticker, dive_key(release), BUILD)).fetchone():
         return 'passed'
     note = note if note is not None else stored_analysis(db, ticker, release['accepted'])
     texts = {release['url']: check_dives.normalize(release['text'])}
@@ -680,7 +703,7 @@ def generate(db, ticker, release, now=None, previous=None, note=None):
         db.execute('INSERT INTO generated_dives VALUES(?,?,?,?,?,?,?,?,?,?)',
                    (ticker, str((draft or {}).get('period') or release.get('period') or ''), dive_key(release), attempt, state,
                     json.dumps(draft, ensure_ascii=False) if draft is not None else None, fixture,
-                    json.dumps(problems[:20], ensure_ascii=False), None, now.isoformat(timespec='seconds')))
+                    json.dumps(problems[:20], ensure_ascii=False), BUILD, now.isoformat(timespec='seconds')))
     at = now.isoformat(timespec='seconds')
     if state == 'failed':
         monitor.record_operational_incident(db, INCIDENT_PREFIX + ticker, CATEGORY, ticker, 'warning', 'checks-failed', seen_at=at)

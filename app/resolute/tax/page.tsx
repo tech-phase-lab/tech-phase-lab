@@ -4,7 +4,7 @@ import { clerkAppearance } from "@/lib/clerk-appearance";
 import { membershipConfigured } from "@/lib/membership/server";
 import ResoluteIdentity from "../identity";
 import TaxScreen from "./screen";
-export const metadata:Metadata={title:"RESOLUTE | Tax estimate (Japan)",robots:{index:false,follow:false}};
+export const metadata:Metadata={title:"RESOLUTE | 税金の目安",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 export default function Page(){
  if(!membershipConfigured())return <TaxScreen/>;

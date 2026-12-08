@@ -8,6 +8,7 @@ import MarketBoard from "../price/market-board";
 import styles from "./market.module.css";
 
 import type { MacroQuote } from "@/lib/research/macro";
+import { dayLabel } from "@/lib/research/display-time";
 import type { MarketSnapshotView } from "../price/market-board";
 
 /** `initial`: the values the server drew into the page (page.tsx); then nothing is asked here. */
@@ -51,7 +52,7 @@ function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null
         <p className={styles.macroUnit}>{item.unit}</p>
         <p className={styles.macroValue}>{value === undefined ? "—" : `${oil ? "$" : ""}${value.toFixed(2)}${oil ? "" : "%"}`}</p>
         <p className={styles.macroChange}>{change === null ? (quotes === null ? (ja ? "読込中…" : "Loading…") : (ja ? "取得できませんでした" : "Data unavailable")) : `${ja ? "前回比" : "Change"} ${change > 0 ? "+" : ""}${oil ? change.toFixed(2) + " USD" : (change * 100).toFixed(0) + " bp"}`}</p>
-        {quote?.date && <time dateTime={quote.date}>{quote.date}</time>}
+        {quote?.date && <time dateTime={quote.date}>{dayLabel(quote.date, ja ? "ja" : "en")}</time>}
       </article>;
     })}</div>
     <p className={styles.note}>{ja ? <>出典：{macroSources(quotes, true)}<br />掲載日付時点の値です。</> : `Source: ${macroSources(quotes, false)}. Values as of the dates shown.`}</p>

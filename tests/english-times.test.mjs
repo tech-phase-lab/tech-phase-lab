@@ -123,7 +123,8 @@ test("the changed screens take their times from the display-time helper", () => 
     "../app/research/price/quote-card.tsx": /zoneLabel/,
     "../app/research/watchlist/watchlist.tsx": /<CurrentTime lang=\{lang\} \/> \{zoneLabel\(lang\)\}/,
     "../app/research/columns/columns.tsx": /zoneLabel\(lang\)/,
-    "../app/research/compare/screen.tsx": /displayDateTime\(result\.generatedAt, lang\)/,
+    // audit-fixes-1208 B3: "2026年12月8日 09:05 JST" through dayLabel / displayClock / zoneLabel.
+    "../app/research/compare/screen.tsx": /shownTime\(result\.generatedAt, lang\)/,
     "../app/research/stocks/stock-directory.tsx": /asOfLabel\(displayClock\(asOf, lang\), lang\)/,
     "../app/research/deep-analysis-panel.tsx": /zoneLabel\(lang\)/,
     "../app/research/freshness-notice.tsx": /zoneLabel\(lang\)/,

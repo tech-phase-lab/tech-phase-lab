@@ -19,7 +19,7 @@ import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-d
 import styles from "./company-activity.module.css";
 import DeepAnalysisPanel from "../deep-analysis-panel";
 import StockNewsBell from "./stock-news-bell";
-import { displayClock, displayDayKey, formatDisplay, zoneLabel } from "@/lib/research/display-time";
+import { dayLabel, displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
 
 type Tag = "flash" | "analyst" | "news";
 type Row = {
@@ -35,9 +35,10 @@ const clock = (at: string, lang: Language) => displayClock(at, lang);
  * `now`: "today" is measured from it — the real clock on the live page, the sample's own made-up moment in the PRO feature tour (owner, Nov 30). */
 function timeCell(row: Row, lang: Language, now: number) {
   // A date-only source has no publication time; the time it was found is shown separately and labelled (owner, Oct 14).
-  if (row.kind === "date") { const [, month, day] = row.at.split("-"); return <time dateTime={row.at}>{Number(month)}/{Number(day)}{row.observedAt && <span className={styles.found}>{lang === "ja" ? "取得" : "Found"} {clock(row.observedAt, lang)}</span>}</time>; }
+  if (row.kind === "date") return <time dateTime={row.at}>{dayLabel(row.at, lang)}{row.observedAt && <span className={styles.found}>{lang === "ja" ? "取得" : "Found"} {clock(row.observedAt, lang)}</span>}</time>;
   const today = displayDayKey(row.at, lang) === displayDayKey(now, lang);
-  return <time dateTime={row.at}>{!today && <span>{formatDisplay(row.at, lang, { month: "numeric", day: "numeric" }, "en-GB")}</span>}{clock(row.at, lang)}</time>;
+  // audit-fixes-1208 B3: "3/10" / "Mar 10" (the day-first 「10/03」 read as October 3).
+  return <time dateTime={row.at}>{!today && <span>{dayLabel(row.at, lang)}</span>}{clock(row.at, lang)}</time>;
 }
 
 // Reads the existing public feed only; collection, translation and publication
@@ -164,7 +165,7 @@ export default function CompanyActivity({ ticker, lang, sample, openOnComputer =
     <h2 className={styles.rtTitle}><button type="button" className={styles.head} aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
       <span className={styles.ttl}><svg className={styles.chev} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>{full ? (ja ? 'リアルタイム監視' : sample ? 'Demo news' : 'Live news') : (ja ? 'ニュース監視' : 'News monitor')}{!full && <small className={styles.delayTag}>{ja ? '30分遅れ' : '30-minute delay'}</small>}</span>
       <span className={styles.state} data-failed={failed}>{hasFresh ? <span className={styles.badge}>{ja ? "新着" : "New"} {freshCount > 9 ? "9+" : freshCount}</span> : <span>{status}</span>}<i className={styles.dot} data-live={!!data && !failed && !paused} aria-hidden="true"/></span>
-      {!open && <span className={styles.peek}>{newest ? <>{newest.kind === "date" ? <time>{newest.at.slice(5).replace("-", "/")}</time> : <time>{clock(newest.at, lang)}</time>}<span>{newest.title}</span></> : <span>{data ? (ja ? "現在の配信データ内に該当銘柄の記事はありません。" : "No matching articles in the current feed window.") : (ja ? "配信済み記事を読み込んでいます…" : "Loading updates…")}</span>}</span>}
+      {!open && <span className={styles.peek}>{newest ? <>{newest.kind === "date" ? <time>{dayLabel(newest.at, lang)}</time> : <time>{clock(newest.at, lang)}</time>}<span>{newest.title}</span></> : <span>{data ? (ja ? "現在の配信データ内に該当銘柄の記事はありません。" : "No matching articles in the current feed window.") : (ja ? "配信済み記事を読み込んでいます…" : "Loading updates…")}</span>}</span>}
     </button></h2>
     <div id={bodyId} hidden={!open}>
       {/* FREE only (never the PRO tour's sample, which counts as full): one grey line at the top of the opened panel (owner pack free-note-1202). */}

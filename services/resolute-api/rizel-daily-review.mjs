@@ -287,7 +287,7 @@ export async function prepareDailyReview({enabled=false,readFeed,selectionPool,b
    await selectionPool.query('UPDATE public.resolute_rizel_daily_runs SET selection_refs=$2 WHERE day=$1',[day,JSON.stringify(refs)]);
   }
   // Nothing qualified today (owner, Nov 23): when the model judged every story it was given to be outside the brief
-  // ('not-publishable'), the day is a normal quiet day (「今日は、気にするニュースはありません」), saved as ready and exit 0.
+  // ('not-publishable'), the day is a normal quiet day (「今日は大きなニュースはありません」), saved as ready and exit 0.
   // A story that did qualify but failed the copy checks (new number, amount, banned wording) is still a failed day.
   const tried=picks?picks.length:selected.length;
   const noneQualified=tried>0&&!articles.length&&withheld.length===attempts&&withheld.every(r=>r==='not-publishable');

@@ -12,7 +12,7 @@
  "basis": {
   "eps": "adjusted diluted",
   "grossMargin": "GAAP, calculated as gross profit / revenue",
-  "guidance": "Next-quarter revenue range, as stated. No gross margin guidance."
+  "guidance": "Next-quarter revenue range, as stated. No gross margin guidance.", "guidanceJa": "次四半期の売上の範囲は、会社の発表どおりです。粗利益率の見通しはありません。"
  },
  "sources": [
   {

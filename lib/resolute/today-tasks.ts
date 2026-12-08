@@ -207,10 +207,14 @@ function tasksFor(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]):
     case "chase": return [readStory, upPage];
     case "still": {
       const first = input.lines.buyDropPct, near = first === null ? null : [...input.stocks].sort((a, b) => a.fromReferencePct - b.fromReferencePct)[0] ?? null;
-      const away = near && first !== null ? Math.round((first + near.fromReferencePct) * 10) / 10 : null;
+      // How far the price still has to fall from the current price to reach the line, in % of the current price: the same number the
+      // Shock Gauge's 「最初のラインまで」 shows (lib/resolute/first-line.ts; member-audit-1208 R03). Price / reference = 1 + from/100,
+      // line / reference = 1 − first/100, so (price − line) / price = (first + from) / (100 + from).
+      const raw = near && first !== null && near.fromReferencePct > -100 ? (first + near.fromReferencePct) / (100 + near.fromReferencePct) * 100 : null;
+      const away = raw !== null && raw > 0 ? Math.max(0.1, Math.round(raw * 10) / 10) : null;
       return [
         readStory,
-        near && away !== null && away > 0 ? { id: "wait", text: both(`${near.symbol}は−${num(first!)}%まで待つ`, `Wait for ${near.symbol} −${num(first!)}%`), value: both(`あと${num(away)}%`, `${num(away)} pts to go`) } : null,
+        near && away !== null ? { id: "wait", text: both(`${near.symbol}は−${num(first!)}%まで待つ`, `Wait for ${near.symbol} −${num(first!)}%`), value: both(`あと${num(away)}%`, `${num(away)}% away`) } : null,
         downPage,
       ];
     }

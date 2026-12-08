@@ -130,7 +130,9 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   {locked&&message!=="preparing"?<button className={styles.secondary} disabled={busy||loading} onClick={()=>{setLoading(true);setAttempt(v=>v+1);}}>{t("保存済みの設定を読み込む（現在の入力を置き換えます）","Load saved settings (replaces your current changes)")}</button>:null}
  </>;
  const saveButton=(className:string)=><button type="button" className={className} onClick={()=>void save()} disabled={!snapshot||busy||loading||locked}>{busy?t("保存しています…","Saving…"):t("通知設定を保存する","Save notification settings")}</button>;
- const deliveryNote=<p className={styles.disclaimer}>{snapshot?.delivery?t("この画面の試算で通知は送信されません。","Using this screen will not send a notification."):t("通知の配信は準備中です。この画面の試算で通知は送信されません。","Notification delivery is not available yet. Using this screen will not send a notification.")}</p>;
+ // 翌朝のひとこと shows a preview, not an estimate (member-audit-1208 AD07); 終値アラート keeps its TRY IT wording.
+ const noSend=isMorning?"このプレビューから通知は送信されません。":"この画面の試算で通知は送信されません。";
+ const deliveryNote=<p className={styles.disclaimer}>{snapshot?.delivery?t(noSend,"Using this screen will not send a notification."):t(`通知の配信は準備中です。${noSend}`,"Notification delivery is not available yet. Using this screen will not send a notification.")}</p>;
  const planDialogElement=<>{/* 「計画を開く」 from the morning answer. */}
   <dialog ref={planDialog} className={styles.planDialog} onClose={()=>setPlanOpen(false)} onCancel={()=>setPlanOpen(false)} aria-labelledby="morning-plan-title">
    <h2 id="morning-plan-title">{t("あなたの計画", "Your plan")}</h2>
