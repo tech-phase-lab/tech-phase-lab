@@ -24,7 +24,7 @@ const load = (path, modules) => {
   return target.exports;
 };
 const icons = load("../app/research/notification-icons.tsx", {});
-const side = load("../app/research/pro-experience/phone-alerts-side.tsx", { "@/lib/research/intake": { providers, earningsOnlyProviders }, "../notification-icons": icons });
+const side = load("../app/research/pro-experience/phone-alerts-side.tsx", { "@/lib/research/intake": { providers, earningsOnlyProviders }, "../notification-icons": icons, "../../keep-tail": load("../app/keep-tail.tsx", {}) });
 
 test("phone notifications: beside the video, the real settings' PRO alerts with the same names, lines and icons, in the same order", () => {
   const view = read("../app/research/notification-page-view.tsx");
@@ -40,7 +40,7 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
   for (const ja of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(side.default, { ja }));
     assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">受け取りたい通知だけ選べます。<\/p>/
-      : /<h2 class="sideTitle">Important moves, straight to your phone<\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
+      : /<h2 class="sideTitle">Important moves, straight to <span style="white-space:nowrap">your phone<\/span><\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
     assert.equal((html.match(/class="alertItem"/g) ?? []).length, 7);
     assert.equal((html.match(/<svg /g) ?? []).length, 7, "each row has its line icon");
   }
@@ -49,7 +49,8 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
   const css = read("../app/research/pro-experience/styles.module.css");
   assert.match(phone(css), /\.videoSide\{display:none\}/, "phones: the video alone, as before");
   const pc = desktop(css);
-  assert.match(pc, /\.videoFigure\{display:grid;grid-template-columns:min\(360px,calc\(70svh \* 720 \/ 1566\)\) 440px;gap:48px;justify-content:center;align-items:start;/);
+  // wrap-fix-1208: the right column is up to 448px (so the English heading fits on one line) and narrows with the screen.
+  assert.match(pc, /\.videoFigure\{display:grid;grid-template-columns:min\(360px,calc\(70svh \* 720 \/ 1566\)\) minmax\(0,448px\);gap:48px;justify-content:center;align-items:start;/);
   assert.match(pc, /\.alertIcon\{[^}]*width:30px;height:30px;[^}]*border-radius:8px;[^}]*color:#e3c47e/);
   assert.match(pc, /\.alertItem\{[^}]*border-bottom:1px solid/);
 });

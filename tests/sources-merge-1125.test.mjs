@@ -21,7 +21,7 @@ function compile(file, extra = {}) {
 }
 const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
 const sourceList = compile('source-list', SOURCE_LIST_DEPS);
-const { chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList });
+const { chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail') });
 const panel = compile('company-introduction', { './chain-map': { CompanyNetworkMap: () => null }, './source-list': sourceList });
 const NOTE_JA = '公式資料で確認できた関係のみ';
 

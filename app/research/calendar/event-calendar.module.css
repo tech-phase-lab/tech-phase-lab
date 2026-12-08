@@ -29,7 +29,8 @@
 .coverageList a:hover{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
 .coverageList a:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:3px}
 @media(max-width:350px){.coverageList ul{grid-template-columns:1fr}}
-.publicationNote{margin:20px 0 8px;padding-left:12px;border-left:2px solid var(--line);color:var(--muted);font-size:12px;line-height:1.8;max-width:75ch}
+/* wrap-fix-1208: no 75ch cap (it left "PRO members." alone on a second line at 1366px). */
+.publicationNote{margin:20px 0 8px;padding-left:12px;border-left:2px solid var(--line);color:var(--muted);font-size:12px;line-height:1.8}
 
 @media(max-width:600px){.displayOptions select{font-size:16px}}
 /* Frame shown until the list is known (a short moment), so nothing appears and then moves. */

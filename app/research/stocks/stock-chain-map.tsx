@@ -5,6 +5,7 @@ import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } fro
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
 import styles from "./stock-chain-map.module.css";
+import { keepTail } from "../../keep-tail";
 
 type Line = { d: string; tone: ChainTone; on: boolean };
 const CARD = "chain-card-";
@@ -32,6 +33,16 @@ function foldRivals(members: ChainCompany[], main: string[], keep: number) {
 const standardRival = (relation: ChainCompany["relations"][number], root: ChainMapData["root"], ja: boolean) =>
   relation.type === "rival" && (ja ? relation.text === `${root.name}と競合する` : relation.text_en === `Competes with ${root.name_en ?? root.name}`);
 
+/** A card's line never leaves a word or a few characters alone on its last line (wrap-fix-1208). A short Japanese line of two short
+ * sentences (「NVIDIAが20億ドル出資。NVLink Fusionで連携」), when the card is too narrow for one line, moves its second sentence whole
+ * to the second line; both parts are short enough for a line of their own, so it never takes more than the two lines it would take
+ * anyway. Any other line keeps its last phrase or last two words together (keepTail). */
+function cardLine(text: string | undefined, ja: boolean) {
+  if (!text) return text;
+  const parts = ja ? /^([^。]{1,19}。)([^。]{1,18})$/.exec(text) : null;
+  return parts ? <>{parts[1]}<span className={styles.lnRest}>{parts[2]}</span></> : keepTail(text, !ja);
+}
+
 function Card({ company, lang, data, anchor = true }: { company: ChainCompany; lang: "ja" | "en"; data: ChainMapData; anchor?: boolean }) {
   const ja = lang === "ja";
   const line = company.relations.find(relation => !standardRival(relation, data.root, ja));
@@ -41,7 +52,7 @@ function Card({ company, lang, data, anchor = true }: { company: ChainCompany; l
   return <div className={styles.it} id={anchor ? CARD + company.id : undefined} data-tone={tags[0]}>
     <div className={styles.itHead}>{company.listed === false ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
       {tags.map(tag => <span key={tag} className={styles.tg} data-tone={tag}>{chainText(tag, "tag", lang)}</span>)}</div>
-    {line && <p className={styles.ln}>{ja ? line.text : line.text_en}</p>}
+    {line && <p className={styles.ln}>{cardLine(ja ? line.text : line.text_en, ja)}</p>}
   </div>;
 }
 
@@ -217,7 +228,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
           <h4 className={styles.gh}><i />{chainText("far", "group", lang)} <small>{ja ? `${data.far.length}件` : data.far.length}</small></h4>
           <div className={styles.items}>{data.far.map((link, index) => <div className={styles.it} key={index}>
             <div className={styles.itHead}><b>{farLabel(byId, link.from, lang)}</b><span>×</span><b>{farLabel(byId, link.to, lang)}</b><span className={styles.tg} data-tone="far">{chainText("far", "tag", lang)}</span></div>
-            <p className={styles.ln}>{ja ? link.text : link.text_en}</p>
+            <p className={styles.ln}>{cardLine(ja ? link.text : link.text_en, ja)}</p>
           </div>)}</div>
         </div>}
       </div>

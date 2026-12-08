@@ -18,6 +18,7 @@ import pc from "../pc.module.css";
 import bp from "./book-pc.module.css";
 import { useDesktop } from "../use-desktop";
 import SectionHeading from "../section-heading";
+import { keepTail, phrases } from "../../keep-tail";
 export default function NotebookScreen({identityReady=true}:{identityReady?:boolean}) {
  return <ToolShell identityReady={identityReady} pc>{(locale,deny)=><Notebook locale={locale} deny={deny}/>}</ToolShell>;
 }
@@ -77,7 +78,7 @@ function Notebook({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
  if(desktop)return <div className={pc.content}>
   <header className={pc.head}><div><p className={pc.eyebrow}><b>MY RULES</b>{en?"My rulebook":"マイルール"}</p><h1 className={pc.title}>{en?"A book to return to":"迷った日に開く一冊"}</h1><p className={pc.lead}>{en?"My rules, my resolve":"相場に揺れない私のルール"}</p></div></header>
   <SpreadBook plan={plan} locale={locale} actions={<><button className={styles.primary} disabled={!!edits||busy} onClick={download}>{en?"Save this book":"この一冊を保存する"}</button><button className={styles.secondary} disabled={busy||!!edits} onClick={()=>{setEdits(notebookEdits(plan));setMessage("");}}>{en?"Review my rules":"ルールを見直す"}</button></>}
-   notes={<p className={bp.notes}><span>{en?"Read it anytime, even offline.":"通信なしで読み返せます。"}</span><span>{en?"Keep it somewhere only you can access.":"自分だけが開ける場所に保管してください。"}</span><span>{result.disclaimer}</span></p>}/>
+   notes={<p className={bp.notes}><span>{en?"Read it anytime, even offline.":"通信なしで読み返せます。"}</span><span>{en?"Keep it somewhere only you can access.":"自分だけが開ける場所に保管してください。"}</span><span>{phrases(result.disclaimer,en)}</span></p>}/>
   <div className={bp.below}>{editorPanel}</div>
  </div>;
  return <div className={styles.section}>
@@ -86,6 +87,6 @@ function Notebook({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
   <div className={styles.bookUtility}><button className={styles.secondary} disabled={busy||!!edits} onClick={()=>{setEdits(notebookEdits(plan));setMessage("");}}>{en?"Review my rules":"ルールを見直す"}</button></div>
   {editorPanel}
   <section className={styles.bookActions}><button className={styles.primary} disabled={!!edits||busy} onClick={download}>{en?"Save this book":"この一冊を保存する"}</button><p>{en?"Read it anytime, even offline.":"通信なしで読み返せます。"}<br/>{en?"Keep it somewhere only you can access.":"自分だけが開ける場所に保管してください。"}</p></section>
-  <p className={styles.disclaimer}>{result.disclaimer}</p>
+  <p className={styles.disclaimer}>{keepTail(result.disclaimer,en)}</p>
  </div>;
 }

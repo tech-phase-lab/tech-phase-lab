@@ -6,6 +6,7 @@ import { rulebookChapters, bookMoney, chapterGroup, linkedChapter, type BookChap
 import { BookCover } from "./book";
 import styles from "../diagnosis.module.css";
 import b from "./book-pc.module.css";
+import { keepTail, phrases } from "../../keep-tail";
 
 /* PC rulebook (owner, Nov 25, 01_税金の目安_マイルール_PC part 2): a two-page spread (01–02, 03–04 and so on) after the cover alone.
  * Clicking the right page turns forward, the left page back, as do ← → and the buttons under the book. The table of contents
@@ -109,16 +110,16 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
 
  const atom = (index: number): ReactNode => {
   const unit = units[index], chapter = chapters[unit.chapter];
-  if (unit.kind === "head") return <div className={b.head}><span className={styles.chapterKicker}>{chapter.kicker}</span><h2>{chapter.title}</h2><p className={styles.chapterLead}>{chapter.lead}</p></div>;
+  if (unit.kind === "head") return <div className={b.head}><span className={styles.chapterKicker}>{chapter.kicker}</span><h2>{phrases(chapter.title,en)}</h2><p className={styles.chapterLead}>{phrases(chapter.lead,en)}</p></div>;
   if (unit.kind === "metrics") return <dl className={styles.chapterMetrics}>{chapter.metrics.map(metric => <div key={metric.label} data-text={metric.text || undefined}><dt>{metric.label}</dt><dd>{metric.value}</dd>{metric.detail ? <dd className={styles.metricDetail}>{metric.detail}</dd> : null}</div>)}</dl>;
   if (unit.kind === "ladder") return <ol className={styles.purchaseLadder}>{chapter.lines!.map((line, i) => <li key={line.dropPct}><span className={styles.ladderDot}>{i + 1 + (Number(chapter.id.split("-").at(-1)) || 0) * 3}</span><div><strong>−{line.dropPct}%</strong><span>{en ? "from reference price" : "基準株価から"}</span></div><b>{bookMoney(line.amount, plan.currency, locale)}</b></li>)}</ol>;
   if (unit.kind === "practiceTitle") return <h3>{chapter.practice!.title}</h3>;
-  if (unit.kind === "closing") return <p className={styles.chapterClosing}>{chapter.closing}</p>;
+  if (unit.kind === "closing") return <p className={styles.chapterClosing}>{keepTail(chapter.closing!, en)}</p>;
   return null;
  };
  const body = (indexes: number[]) => blocksOf(indexes, units, en).map((block, i) => block.kind === "atom" ? <div key={i} className={b.atom}>{atom(block.unit)}</div>
-  : block.kind === "prose" ? <div key={i} className={styles.chapterProse}>{block.paras.map((text, k) => <p key={k}>{text}</p>)}</div>
-  : <section key={i} className={`${styles.chapterPractice} ${block.title === null ? b.continued : ""}`}>{block.title !== null ? atom(block.title) : null}{block.items.length ? <ol start={block.start}>{block.items.map((text, k) => <li key={k}>{text}</li>)}</ol> : null}</section>);
+  : block.kind === "prose" ? <div key={i} className={styles.chapterProse}>{block.paras.map((text, k) => <p key={k}>{keepTail(text, en)}</p>)}</div>
+  : <section key={i} className={`${styles.chapterPractice} ${block.title === null ? b.continued : ""}`}>{block.title !== null ? atom(block.title) : null}{block.items.length ? <ol start={block.start}>{block.items.map((text, k) => <li key={k}>{keepTail(text, en)}</li>)}</ol> : null}</section>);
 
  // Measuring: the same markup is built in an invisible page of the same size, a unit at a time; a unit that does not fit
  // starts the next page. A heading is never left alone at the bottom of a page.
