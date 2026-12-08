@@ -41,6 +41,11 @@ async function contractView({store,paypal,plans,card=null}, userId) {
  const payments=await paymentHistory(store,userId);
  if(!summary.subscription)return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
  const local=await store.get(userId,summary.subscription.id);
+ // A closed, never-paid checkout ('expired': closed by reserve, recovery or the 72-hour rule) is no contract: nothing can be approved or
+ // charged on it. Asking PayPal about it again only failed (production, Dec 8: a FREE member's old monthly checkout showed
+ // 「契約の状態を確認できませんでした」 and blocked 申し込む). Only when the member was never charged and nothing is under review.
+ if(local?.state==='expired'&&summary.plan!=='pro'&&!summary.reviewRequired&&Array.isArray(payments)&&payments.length===0)
+  return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
  // A ROBOT PAYMENT card contract (provider column from 014; absent on older databases, so PayPal rows take the old path).
  if(local?.provider==='robotpayment'){
   if(!card)return {...unknownContract(),payments};
