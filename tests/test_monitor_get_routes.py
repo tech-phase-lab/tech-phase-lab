@@ -24,7 +24,7 @@ import service  # noqa: E402
 
 # Every monitor address the site (app/api/**, lib/**) reads with GET.
 GET_READS = {
-    '/news', '/company-wire', '/earnings-results', '/economic-results', '/company-dives', '/price-targets', '/deep-analyses', '/live',
+    '/news', '/research-notes', '/company-wire', '/earnings-results', '/economic-results', '/company-dives', '/price-targets', '/deep-analyses', '/live',
     '/posts', '/desk-reactions', '/favorite-lists', '/saved-research', '/questions', '/ownership', '/watch-earnings', '/annual-brief',
     '/value-check', '/value-check/values', '/weekly/issues', '/admin/weekly', '/admin/inbox/items', '/admin/inbox/file',
     '/admin/inbox/key', '/admin/questions', '/admin/official-research', '/admin/posts', '/admin/news', '/admin/signals',
