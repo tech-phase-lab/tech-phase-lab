@@ -1,11 +1,11 @@
 import "server-only";
 import { calendarEvents, dateOnlyEarnings } from "./calendar";
 import { shapePeriod, periodSeries, isIntradayPeriod, type BoardPeriod } from "./market-board-periods.ts";
-import { MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
+import { FAST_REFRESH_WAIT_MS, MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, withinWait, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
 import { LEVERAGED_ETFS, averageDailyVolume, leveragedAdvDue, leveragedAnomalies, leveragedDue, type LeveragedAnomaly, type LeveragedSnapshot } from "./leveraged-etfs.ts";
 import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
-import { isBudgetError, sharedReader, twelveCall } from "./twelve-gateway";
+import { isBudgetError, keepRunning, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
 import { seriesTimezone, sessionBars, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "./market-weekend.ts";
@@ -37,16 +37,21 @@ export async function loadMarketQuotes(tickers: string[], options: { fast?: bool
 /** Quotes from the shared one-minute copy (fifteen minutes while stocks do not trade). At most MAX_QUOTES_PER_REQUEST symbols are read from
  * the provider for one request, never-read and oldest first; the others keep their last good copy, whose own time the screen shows.
  * `fast` (the watchlist and a stock's page): a copy older than 15 seconds is read again under the "fast" tier (450, at most FAST_PER_MINUTE credits a minute). */
-export async function loadMarketQuotesWithRefresh(tickers: string[], { fast = false }: { fast?: boolean } = {}): Promise<{ quotes: Record<string, MarketQuote>; fast: boolean; stale: number }> {
+export async function loadMarketQuotesWithRefresh(tickers: string[], { fast = false }: { fast?: boolean } = {}): Promise<{ quotes: Record<string, MarketQuote>; fast: boolean; stale: number; pending: boolean }> {
   const spec = quoteSpec(Date.now());
   const got = await sharedReader.readMany<MarketQuote>(spec, tickers, group => fetchQuotes(group), { maxFetch: MAX_QUOTES_PER_REQUEST });
-  let granted = fast, all = got;
+  let granted = fast, all = got, pending = false;
   // fast: one provider read per symbol and 15-second slot for everyone (twelve-budget.ts fastRefresh), under the "fast" tier (450; twelve-budget.ts FAST_PER_MINUTE).
-  if (fast) ({ got: all, granted } = await fastRefresh<MarketQuote>(sharedReader, spec, got, group => fetchQuotes(group, "fast")).catch(() => ({ got, granted: false })));
+  // Waited for at most FAST_REFRESH_WAIT_MS (speed audit, Dec 8); a slower refresh finishes after the response (twelve-budget.ts withinWait).
+  if (fast) {
+    const refresh = fastRefresh<MarketQuote>(sharedReader, spec, got, group => fetchQuotes(group, "fast")).catch(() => ({ got, granted: false }));
+    const done = await withinWait(refresh, FAST_REFRESH_WAIT_MS, keepRunning);
+    if (done) ({ got: all, granted } = done); else { granted = false; pending = true; }
+  }
   const out: Record<string, MarketQuote> = {};
   let stale = 0;
   for (const t of new Set(tickers)) { const hit = all[t]; if (hit?.value) { out[t] = hit.value; if (!hit.fresh) stale++; } }
-  return { quotes: out, fast: granted, stale };
+  return { quotes: out, fast: granted, stale, pending };
 }
 
 type Variant = Record<string, string>;
@@ -271,16 +276,24 @@ const easternDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_Yor
  * after-hours price when that is a different day: before the open, the new day has only a few pre-market bars). Owner, Nov 11: charts vanished at 5am ET.
  * A sparkline is shared five minutes (one new 5-minute bar at most); one request reads at most MAX_SPARKLINES_PER_REQUEST of them from the provider. */
 export async function loadIntraday(quotes: MarketQuote[]): Promise<Record<string, Bar[]>> {
+  return loadIntradayAlong(quotes.map(q => q.ticker), Promise.resolve(Object.fromEntries(quotes.map(q => [q.ticker, q]))));
+}
+/** The same sparklines, read together with the quotes instead of after them (speed audit, Dec 8: the watchlist's answer waited for the
+ * quotes, then for the bars). Only the day filter needs the quote; a ticker the quotes do not answer gets no entry, as before. */
+export async function loadIntradayAlong(tickers: string[], quotes: Promise<Record<string, MarketQuote>>): Promise<Record<string, Bar[]>> {
   const out: Record<string, Bar[]> = {};
   let allowance = MAX_SPARKLINES_PER_REQUEST;
-  await Promise.all(quotes.map(async q => {
+  const answered = quotes.catch(() => ({} as Record<string, MarketQuote>));
+  await Promise.all(tickers.map(async ticker => {
+    // Owner, Nov 25 (NVDA, TSM, AMD without a chart): the allowance is spent only by a real provider read, not by a sparkline already shared
+    // by everyone, so a longer list is not left without charts after its first eight rows.
+    const bars = readAll(ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0 }).then(all => all, () => null);
+    const [all, q] = await Promise.all([bars, answered.then(found => found[ticker])]);
+    if (!q) return;
     try {
       const days = new Set([easternDay.format(Date.parse(q.asOf)), ...(q.extended ? [easternDay.format(Date.parse(q.extended.asOf))] : [])]);
-      // Owner, Nov 25 (NVDA, TSM, AMD without a chart): the allowance is spent only by a real provider read, not by a sparkline already shared
-      // by everyone, so a longer list is not left without charts after its first eight rows.
-      const all = await readAll(q.ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0 });
-      out[q.ticker] = all.filter(bar => { const iso = easternToIso(bar.at); return iso !== "" && days.has(easternDay.format(Date.parse(iso))); });
-    } catch { out[q.ticker] = []; }
+      out[ticker] = (all ?? []).filter(bar => { const iso = easternToIso(bar.at); return iso !== "" && days.has(easternDay.format(Date.parse(iso))); });
+    } catch { out[ticker] = []; }
   }));
   return out;
 }

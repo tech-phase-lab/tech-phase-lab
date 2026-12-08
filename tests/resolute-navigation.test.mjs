@@ -82,7 +82,7 @@ test("moving between RESOLUTE pages draws the page once with what the tab alread
   assert.match(shell, /const shown=reviewing \? identityReady : access==="allowed";/);
   assert.match(shell, /const body=shown \? children\(/);
   // A refusal or failed check forgets the remembered access.
-  assert.match(shell, /r\.status===401\) \{if\(!retryLater\(\)\) \{forget\(\);setAccess\("signed-out"\);\}/);
+  assert.match(shell, /r\.status===401\) \{if\(signedOut \|\| !retryLater\(\)\) \{forget\(\);setAccess\("signed-out"\);\}/);
   assert.match(shell, /if\(value\.canUseTools\) remember\("entitlement",value\); else forget\("entitlement"\);/);
   const identity = await read("../app/resolute/identity.tsx");
   assert.match(identity, /if\(isLoaded\) viewSession\(loadedSession \?\? null\);/);

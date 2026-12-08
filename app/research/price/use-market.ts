@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { MarketFacts } from "@/lib/research/market-quote";
 import type { FavoriteQuote } from "@/lib/research/favorite-lists";
 import { keepHistory } from "@/lib/research/quote-history";
+import { takeQuoteStartup } from "@/lib/research/quote-startup";
 
 export type CardQuote = FavoriteQuote & {
   name?: string; exchange?: string; open?: number | null; high?: number | null; low?: number | null; previousClose?: number | null; volume?: number | null;
@@ -29,10 +30,11 @@ export function usePolled<T>(url: string | null, pick: (body: Record<string, unk
       controller = new AbortController();
       let wait = every;
       try {
-        const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
-        const body = await response.json() as Record<string, unknown>;
+        // The watchlist's first answer may already be on its way from the page's first HTML (lib/research/quote-startup.ts).
+        const early = takeQuoteStartup(url);
+        const { ok, body } = early ? await early : await fetch(url, { signal: controller.signal, cache: "no-store" }).then(async response => ({ ok: response.ok, body: await response.json() as Record<string, unknown> }));
         if (stopped) return;
-        const picked = response.ok && body.ok === true ? pick(body) : null;
+        const picked = ok && body.ok === true ? pick(body) : null;
         if (retry && (picked === null || retry.when(body))) wait = retry.ms;
         const at = Date.now();
         setState(old => {
