@@ -8,7 +8,7 @@ import {ShockGaugeTitle} from '../features/shock-gauge';
 import {validateSnapshot} from '@/lib/resolute/transport';
 import {formatDisplay} from '@/lib/research/display-time';
 import s from './reference.module.css';
-import MarketChartCard,{NeedleCard} from './market-chart-card';
+import MarketChartCard from './market-chart-card';
 import TodayCard,{useTodayMember} from './today-card';
 import MarketClosedNote from './market-closed-note';
 import ds from '../diagnosis.module.css';
@@ -81,7 +81,7 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
   expiry={expiry?`${en?'Access until ':'利用期限 '}${formatDisplay(expiry,en?'en':'ja',{dateStyle:'long'})}`:entitlement?.accessBasis==='owner'||entitlement?.accessBasis==='hq_audit'?(en?'Operator access · no end date':'運営者アカウント・期限なし'):(en?'Access period not available':'利用期限は未確認です')}
   morning={settings?.settings.morningEnabled??null} saving={saving} onMorning={locked?null:on=>void setMorning(on)}/></section>;
  const foot=<footer className={s.foot}><Link href="/resolute/diagnosis">{en?'Retake the quiz':'診断をやり直す'}</Link></footer>;
- // PC (02_ホーム_PC): TODAY with the date, 今日やること beside the needle meter (same height), the Shock Gauge cards, YOUR RULES,
+ // PC (02_ホーム_PC): TODAY with the date, 今日やること beside the three-month chart card (same height; audit-fixes-1208 §C2), the Shock Gauge cards, YOUR RULES,
  // ALERTS and 診断をやり直す. The menu is the shared PC frame's (ToolShell `pc`).
  if(!firstPaint)return <section className={ds.loadingBrand} role="status" aria-live="polite">
   <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4" /><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4" /></svg>
@@ -89,7 +89,7 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  if(pc)return <div className={`${s.root} ${s.pcRoot}`}><div className={s.pcWrap}>
   <div className={s.pcToday}><b>TODAY</b><span>{date??'—'}</span></div>
   <MarketClosedNote locale={locale}/>
-  <div className={`${s.pcTop} ${today?'':s.pcTopSolo}`}>{today}<NeedleCard locale={locale} snapshot={thermometerSnapshot} sample={displaySample}/></div>
+  <div className={`${s.pcTop} ${today?'':s.pcTopSolo}`}>{today}<MarketChartCard locale={locale} snapshot={thermometerSnapshot} sample={displaySample} pc/></div>
   {shock}{rules}{alerts}{foot}
  </div></div>;
  return <div className={s.root}><div className={s.wrap}>

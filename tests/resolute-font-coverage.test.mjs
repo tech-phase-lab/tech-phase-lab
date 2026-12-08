@@ -60,3 +60,23 @@ for(const [name,file] of [['Noto Sans JP','noto-sans-jp.woff2'],['Noto Serif JP'
   for(const ch of NOT_IN_NOTO_JP)assert.ok(!cmap.has(ch.codePointAt(0)),`${ch} is in the font now: take it off NOT_IN_NOTO_JP`);
  });
 }
+
+// Shock Gauge (owner, Dec 8 follow-up): the fixed words the headline and RIZEL line generators add to a published story live in
+// services/ (not read by the character list above): the safe-line templates, the words that replace a coined headline word, the
+// Japanese names of the companies the headline rule adds, and the joining words. They are shown in RESOLUTE's font, so the subsets
+// hold them too. (The AI's own words are dynamic: any character the subsets lack is drawn by the device's Japanese font, see
+// app/resolute/fonts/README.md.)
+test('the Shock Gauge generators\' fixed words (safe lines, headline names and replacements) are in both subsets',async()=>{
+ const {FALLBACK_LINES,FALLBACK_MOVE_LINES}=await import('../services/resolute-api/shock-redo.mjs');
+ const {redoTitleFallback}=await import('../lib/resolute/shock-redo.ts');
+ const {otherCompanies}=await import('../lib/resolute/risk-companies.ts');
+ const text=[...FALLBACK_LINES.map(f=>f('')[0]),...FALLBACK_MOVE_LINES.map(f=>f('','−3.4%')[0]),
+  ...['メガマージャー','メガディール','超大型買収','メガ再編'].map(w=>redoTitleFallback(`${w}交渉`,[{ticker:'TSLA',name:'テスラ'},{ticker:'SPACEX',name:'スペースX'}])),
+  ...otherCompanies('SpaceX OpenAI Anthropic xAI Berkshire Hathaway Paramount Warner Bros. Discovery Disney').map(o=>o.name)].join('');
+ const chars=[...new Set(text)].filter(ch=>ch.codePointAt(0)>0x7e);
+ for(const file of ['noto-sans-jp.woff2','noto-serif-jp.woff2']){
+  const cmap=woff2Cmap(new URL('../app/resolute/fonts/'+file,import.meta.url));
+  const missing=chars.filter(ch=>!cmap.has(ch.codePointAt(0))&&!NOT_IN_NOTO_JP.has(ch));
+  assert.deepEqual(missing,[],`${file} is missing ${missing.join('')}`);
+ }
+});

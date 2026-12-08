@@ -50,6 +50,10 @@ PRO_COMPARE_LIMIT = 110
 ROTATION_SKIPS = ("time-budget", "unknown-company")
 # Invalid-figure codes that are wrong for any company (lib/research/pro-check.ts invalidNumbers); "absurd:" margins are not among them.
 ROTATION_INVALID = ("nonFinite", "negative", "nonPositive", "score", "date")
+# Dec 8 (08:22 UTC): AAPL and MSFT had every figure but price momentum, whose price series the site could not read at that moment (the
+# screen's own reason, lib/research/comparison-scorecard.ts missingReason). A run whose only gap is that is asked again before the owner
+# is alerted, like an SEC refusal; "Not enough price history" (a series that was read but is too short or too old) is not.
+PRICES_NOT_LOADED = "Price data not loaded yet"
 
 
 def enabled(env=None):
@@ -283,8 +287,12 @@ def check_pro_compare(data, now):
                 problems.append(ticker + ":invalid=" + ",".join(invalid))
             if price:
                 problems.append(ticker + ":price=" + ",".join(price))
+            # The screen's reason for each missing factor (pro-check.ts summarizeCompany "why"), so the log says why, not only what.
+            why = company.get("why") if isinstance(company.get("why"), dict) else {}
+            reasons = {f: str(why[f])[:80] for f in missing if why.get(f)}
             detail[ticker] = {"missing": missing, "invalid": invalid, "strengths": len(company.get("strengths") or []),
-                              "weaknesses": len(company.get("weaknesses") or []), **({"price": price} if price else {})}
+                              "weaknesses": len(company.get("weaknesses") or []), **({"why": reasons} if reasons else {}),
+                              **({"price": price} if price else {})}
     complete = len(detail) == sum(len(t) for t in PRO_COMPARE_PAIRS)
     rotation = check_rotation([pair for pair in pairs if pair.get("rotation")])
     problems.extend(rotation["problems"])
@@ -447,12 +455,13 @@ def incident_codes(result, detail):
 
 def alert_codes(result, detail):
     """The owner's alert codes, by cause and count, never a ticker list: sec-unavailable-<n> (companies whose SEC figures could not be
-    read: status unavailable), figures-<n> (a wrong figure), factors-<n> (a factor missing although the figures were read),
-    price-talk-<n>, unexplained-<n>, pairs (a comparison that could not be built), or the route's own error (http-404, ...).
+    read: status unavailable), figures-<n> (a wrong figure), prices-<n> (only price momentum missing because the price series could not
+    be read at that moment), factors-<n> (a factor missing although the figures were read), price-talk-<n>, unexplained-<n>, pairs
+    (a comparison that could not be built), or the route's own error (http-404, ...).
     The per-company detail stays in the log line (print_lines)."""
     detail = dict(detail or {})
     rotation = detail.pop("rotation", None) or {}
-    unavailable = figures = factors = price = unexplained = 0
+    unavailable = figures = factors = prices = price = unexplained = 0
     for name, company in [*detail.items(), *rotation.items()]:
         if name == "summary":
             price += bool(company.get("summaryPrice"))
@@ -462,11 +471,16 @@ def alert_codes(result, detail):
             unavailable += 1
             continue
         figures += bool([code for code in invalid if not code.startswith("status:")])
-        factors += bool(company.get("missing"))
+        missing = company.get("missing") or []
+        if missing == ["momentum"] and (company.get("why") or {}).get("momentum") == PRICES_NOT_LOADED:
+            prices += 1
+        else:
+            factors += bool(missing)
         price += bool(company.get("price"))
         unexplained += bool(company.get("unexplained"))
-    codes = [("%s-%d" % (name, count)) for name, count in (("sec-unavailable", unavailable), ("figures", figures), ("factors", factors),
-                                                            ("price-talk", price), ("unexplained", unexplained)) if count]
+    codes = [("%s-%d" % (name, count)) for name, count in (("sec-unavailable", unavailable), ("figures", figures), ("prices", prices),
+                                                            ("factors", factors), ("price-talk", price), ("unexplained", unexplained))
+             if count]
     if result.get("pairs") is not None and result["pairs"] < len(PRO_COMPARE_PAIRS):
         codes.append("pairs")
     if result.get("rotationProblems") and not rotation:
@@ -478,8 +492,9 @@ def alert_codes(result, detail):
 
 
 def transient(codes):
-    """Only the SEC's figures could not be read (a refusal or a time-out of the SEC, not a wrong comparison): asked again first."""
-    return bool(codes) and all(code.startswith("sec-unavailable-") for code in codes)
+    """Only the SEC's figures or the price series could not be read (a refusal or a time-out, not a wrong comparison): asked again
+    first (service.run_pro_compare: ten minutes later, twice), and alerted only when it lasts."""
+    return bool(codes) and all(code.startswith(("sec-unavailable-", "prices-")) for code in codes)
 
 
 def monitor_pro_compare(env=None, fetch=None, now=None):

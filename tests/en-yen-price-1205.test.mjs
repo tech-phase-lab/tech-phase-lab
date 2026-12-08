@@ -25,7 +25,7 @@ test("the line under the yen price, with the matching USD amount and no parenthe
 });
 
 test("PRO payment-method sheet: the Card row shows ¥2,980 / month or ¥29,800 / year and the line in English; Japanese is unchanged", () => {
-  const Sheet = load("../app/research/pay-sheet.tsx", { "@/lib/membership/card-yen": { yenNote } }).default;
+  const Sheet = load("../app/research/pay-sheet.tsx", { "@/lib/membership/card-yen": { yenNote }, "@/lib/membership/paypal-sdk": {} }).default;
   const render = (ja, cardYen) => renderToStaticMarkup(createElement(Sheet, { ja, onChoose() {}, onClose() {}, cardYen }));
   const month = render(false, { amount: "¥2,980 / month", usd: "$20" });
   assert.match(month, /data-pay="card"[^]*?<span class="yen" data-card-yen="">¥2,980 \/ month<\/span><span class="yenNote">Charged in Japanese yen\. About \$20; your card company sets the exact rate\.<\/span>[^]*?data-pay="paypal"/);

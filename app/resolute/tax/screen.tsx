@@ -35,8 +35,8 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
     <div className={styles.tabs} role="group" aria-label={t("計算の種類", "Calculation")}><button aria-pressed={tab === "sale"} onClick={() => setTab("sale")}>{t("売却したとき", "Selling")}</button><button aria-pressed={tab === "loss"} onClick={() => setTab("loss")}>{t("損切りしたとき", "Selling at a loss")}</button></div>
     <section className={styles.card}><h2>{t("口座の種類", "Account type")}</h2>
       <div className={styles.accountChoices}>{([
-        ["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"], ["nisa", "NISA口座", "NISA account"]] as const).map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
-      <p className={styles.muted}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
+        ["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"]] as const).map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
+      <p className={styles.muted}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.")}</p>
 
       {tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={styles.mailDetails}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益\n（特定・一般口座）", "Other gains this year\n(taxable accounts)"))}</>}
     </section>
@@ -48,7 +48,7 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
       </dl></> : null}
       {loss?.supported ? <><p className={x.resultLabel}>{loss.taxChange < 0 ? t("税金は次の金額だけ少なくなる計算です", "Estimated tax saving") : t("税金は変わらない計算です", "Estimated tax stays the same")}</p><p className={`${styles.bigGold} ${x.big}`}>{money(-loss.taxChange)}</p><dl className={x.rows}>
         <div><dt>{t("確定する前の税金", "Tax before selling at a loss")}</dt><dd>{money(loss.taxBefore.total)}</dd></div><div className={x.goldRow}><dt>{t("確定したあとの税金", "Tax after selling at a loss")}</dt><dd>{money(loss.taxAfter.total)}</dd></div><div><dt>{t("繰り越せる損失", "Loss you can carry forward")}</dt><dd>{money(loss.carryforward.newLossToCarry)}</dd></div>
-      </dl><p className={styles.muted}>{account === "nisa" ? t("NISA口座の損失は、ほかの利益と通算できず、繰り越しもできないため、税金は変わりません。損を確定するかどうかは、ご自身で決めてください。", "NISA losses can't be offset against other gains or carried forward, so your tax doesn't change. Whether to sell at a loss is up to you.") : t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
+      </dl><p className={styles.muted}>{t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
       {notes.length ? <ul className={styles.taxNotes}>{notes.map(code => <li key={code}>{NOTE_TEXT[code]?.[locale]}</li>)}</ul> : null}
     </section>}
     {/* この計算の前提 as a list; each item opens with a tap (owner, Nov 25, mobile 12). */}
@@ -67,7 +67,7 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
   </div>;
 }
 
-const ACCOUNTS = [["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"], ["nisa", "NISA口座", "NISA account"]] as const;
+const ACCOUNTS = [["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"]] as const;
 const NOT_INCLUDED = [["配当や給与などのほかの所得", "Dividends, salary and other income"], ["外国税額控除などの特例", "Special rules such as foreign tax credits"], ["手数料以外の費用", "Costs other than fees"], ["前年までの繰越損失", "Losses carried forward from prior years"]] as const;
 type PcProps = {
   locale: DiagnosisLocale; tab: "sale" | "loss"; setTab: (tab: "sale" | "loss") => void; account: AccountType; setAccount: (account: AccountType) => void; valid: boolean;
@@ -75,7 +75,7 @@ type PcProps = {
   money: (n: number) => string; field: (key: "proceeds" | "cost" | "fees" | "loss" | "other", label: string) => ReactNode; t: (ja: string, eng: string) => string;
 };
 /** PC (owner, Nov 25, 01_税金の目安_マイルール_PC part 1): the heading with the switch on the right, the inputs and the result side by side
- * at the same height, the six assumptions as 3 × 2 cards of the same height, then the disclaimer and the way back / forward. */
+ * at the same height, the five assumptions as cards of the same height (3 + 2, the last one wide), then the disclaimer and the way back / forward. */
 function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, notes, money, field, t }: PcProps) {
   const en = locale === "en";
   const minus = (n: number) => n > 0 ? "−" + money(n) : money(n);
@@ -88,7 +88,7 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
     <div className={x.pair}>
       <section className={`${styles.card} ${pc.panel} ${x.inputs}`}><h2 className={x.panelTitle}>{t("口座の種類", "Account type")}</h2>
         <div className={`${styles.accountChoices} ${x.accounts}`}>{ACCOUNTS.map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
-        <p className={x.accountNote}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
+        <p className={x.accountNote}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.")}</p>
         <div className={x.fields}>{tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={`${styles.mailDetails} ${x.more}`}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益\n（特定・一般口座）", "Other gains this year\n(taxable accounts)"))}</>}</div>
       </section>
       <section className={`${styles.card} ${pc.panel} ${x.result}`} aria-live="polite">
@@ -103,10 +103,9 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
           <div><dt>{t("確定する前の税金", "Tax before selling at a loss")}</dt><dd>{money(loss.taxBefore.total)}</dd></div>
           <div className={x.goldRow}><dt>{t("確定したあとの税金", "Tax after selling at a loss")}</dt><dd>{money(loss.taxAfter.total)}</dd></div>
           <div><dt>{t("繰り越せる損失", "Loss you can carry forward")}</dt><dd>{money(loss.carryforward.newLossToCarry)}</dd></div>
-        </dl><p className={x.small}>{account === "nisa" ? t("NISA口座の損失は、ほかの利益と通算できず、繰り越しもできないため、税金は変わりません。損を確定するかどうかは、ご自身で決めてください。", "NISA losses can't be offset against other gains or carried forward, so your tax doesn't change. Whether to sell at a loss is up to you.") : t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
+        </dl><p className={x.small}>{t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
         {notes.length ? <ul className={`${styles.taxNotes} ${x.small}`}>{notes.map(code => <li key={code}>{NOTE_TEXT[code]?.[locale]}</li>)}</ul> : null}
-        {/* The taxed-account rate is not shown under a NISA result, where nothing is taxed (English review, Dec 1). */}
-        <p className={`${x.small} ${x.rate}`}>{account === "nisa" ? t("NISA口座の利益は、非課税として計算しています。", "NISA gains are treated as tax-free in this estimate.") : t("税率は所得税15%・住民税5%・復興特別所得税の合計20.315%で計算しています。", "Calculated at 20.315%: income tax 15%, resident tax 5% and the reconstruction surtax.")}</p>
+        <p className={`${x.small} ${x.rate}`}>{t("税率は所得税15%・住民税5%・復興特別所得税の合計20.315%で計算しています。", "Calculated at 20.315%: income tax 15%, resident tax 5% and the reconstruction surtax.")}</p>
       </section>
     </div>
     <section className={pc.rules} aria-labelledby="tax-assumptions">

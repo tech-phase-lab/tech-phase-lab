@@ -1,5 +1,6 @@
 import { sandboxMemberAllowed } from './access.mjs';
 import { sandboxReadiness } from './readiness.mjs';
+import { sandboxConfig } from './paypal.mjs';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 export const sandboxEnabled = env => env.VERCEL_ENV === 'preview' && env.TECH_PHASE_BILLING_SANDBOX_ENABLED === 'true' && env.TECH_PHASE_PAYPAL_ENV === 'sandbox';
@@ -36,13 +37,15 @@ export function sandboxHandler({env,identity,ownerId,services}) {
         const event=await readBody(request,131072);
         return response(await (await services()).webhook(request.headers,event));
       }
-      if(!['status','account','create','reconcile','cancel'].includes(action)) return response({error:'not-found'},404);
-      if(request.method !== (['status','account'].includes(action)?'GET':'POST')) return response({error:'method'},405);
+      if(!['status','account','paypal-client','create','reconcile','cancel'].includes(action)) return response({error:'not-found'},404);
+      if(request.method !== (['status','account','paypal-client'].includes(action)?'GET':'POST')) return response({error:'method'},405);
       if(request.method==='POST' && request.headers.get('origin')!==new URL(request.url).origin) return response({error:'origin'},403);
       const userId=await identity();
       if(!userId) return response({error:'sign-in'},401);
       if(!sandboxMemberAllowed(env,ownerId,userId)) return response({error:'owner-only'},403);
       if(action==='status') return response(await (await services()).store.summary(userId));
+      // The public REST app id for the PayPal JS SDK button (PRO). Never the secret.
+      if(action==='paypal-client') return response({clientId:sandboxConfig(env).clientId});
       // Read-only contract view for the PRO plan page (same projection as Live: amounts, dates, payment history).
       if(action==='account') return response(await (await services()).accountContract(userId));
       const body=await readBody(request,2048);

@@ -60,8 +60,10 @@
 .sheet h2{margin:0 0 6px;font-size:20px}
 .sheet p{margin:0 0 14px;color:#9aa6bb;font-size:14px}
 .sheet form{display:grid;gap:12px}
-.sheet input,.sheet select{min-height:48px;padding:0 12px;border:1px solid #33425e;border-radius:10px;background:#0a1119;color:#eff2f6;font:17px "IBM Plex Mono",ui-monospace,monospace}
-.sheetRow{display:grid;grid-template-columns:1fr 96px;gap:10px}
+/* wrap-fix-1208: the fields use the sheet's own font, as its buttons and saved rows do (no monospace "0.00" or "At or above"), and the
+   price field may shrink: its default width pushed the English sheet 12px past the right edge of a 375px phone. */
+.sheet input,.sheet select{min-width:0;min-height:48px;padding:0 12px;border:1px solid #33425e;border-radius:10px;background:#0a1119;color:#eff2f6;font:17px "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}
+.sheetRow{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}
 .sheetActions{display:flex;gap:10px}
 .sheetActions button{flex:1;min-height:48px;border:1px solid rgba(217,180,106,.45);border-radius:12px;background:#100e09;color:#f3d98b;font:700 16px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
 .sheetActions button[type="submit"]{border:0;background:linear-gradient(135deg,#f3d98b,#c9a14e);color:#1a1305}

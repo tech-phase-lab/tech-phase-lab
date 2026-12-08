@@ -11,6 +11,14 @@ export function sandboxApproval(value: unknown, mode: "sandbox" | "live" = "sand
     !/^BA-[A-Z0-9]{8,64}$/.test(url.searchParams.get("ba_token") ?? "")) throw Error("billing-unavailable");
   return url.href;
 }
+/** The PayPal subscription id (I-…) and the public REST client id the billing service returns with a new PRO checkout. */
+export type PaypalButtonCheckout = { id: string; paypalId: string; clientId: string };
+export function paypalButtonCheckout(value: unknown): PaypalButtonCheckout | null {
+  const v = value as Partial<PaypalButtonCheckout> | null;
+  if (!v || typeof v.id !== "string" || !uuid.test(v.id) || typeof v.paypalId !== "string" || !/^I-[A-Z0-9]{8,32}$/.test(v.paypalId) ||
+    typeof v.clientId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(v.clientId)) return null;
+  return { id: v.id, paypalId: v.paypalId, clientId: v.clientId };
+}
 export function billingReturn(search: string) {
   const params = new URLSearchParams(search), ids = params.getAll("billing");
   return { id: ids.length === 1 && uuid.test(ids[0]) ? ids[0] : null, cancelled: params.get("cancel") === "1" };
@@ -53,7 +61,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "account", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "paypal-client", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -91,11 +99,14 @@ export async function billingRequest(action: string, body?: Record<string, unkno
   // response must take the existing read-only recovery path, never show success.
   // A card contract without the static-IP stop API answers "stop-form": the member finishes on ROBOT PAYMENT's stop form.
   if (action === "cancel" && result.status !== "cancelled" && !(result.status === "stop-form" && result.card && typeof result.card === "object")) throw Error("billing-unavailable");
+  if (action === "paypal-client" && (typeof result.clientId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(result.clientId))) throw Error("billing-unavailable");
   if (action === "card-status" && !["paid", "pending", "declined"].includes(result.outcome)) throw Error("billing-unavailable");
   if (action === "create") {
     if (typeof result.id !== "string" || !uuid.test(result.id)) throw Error("billing-unavailable");
     if (result.approvalUrl !== null && result.approvalUrl !== undefined) {
       sandboxApproval(result.approvalUrl, mode);
+      // The PayPal JS SDK button (paypal-sdk.ts) needs both or neither; an older billing service sends neither.
+      if ((result.paypalId !== undefined || result.clientId !== undefined) && !paypalButtonCheckout(result)) throw Error("billing-unavailable");
     } else if (!["APPROVED", "ACTIVE", "SUSPENDED", "CANCELLED", "EXPIRED"].includes(result.status)) {
       throw Error("billing-unavailable");
     }

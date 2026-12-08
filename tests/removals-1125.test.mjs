@@ -83,7 +83,7 @@ test("PRO card with only a link: the consent tick sits right above it and the ti
   // unless card payment is offered to this reader).
   const straight = card.slice(card.indexOf("function straight(at: string)"));
   assert.match(straight, /^function straight\(at: string\) \{\n\s*if \(onSubscribe\) \{ onSubscribe\(currency, period, at\); return; \}\n\s*if \(!href\) return;\n\s*try \{ sessionStorage\.setItem\(CARRIED_CONSENT_KEY, at\); \}[^\n]*\n\s*window\.location\.assign\(withConsent\(href, at\)\);/);
-  assert.match(card, /const at = consent\.require\(\); if \(at\) \{ if \(signInHref\) signIn\(signInHref, at\); else if \(cardOffered\) setSheet\(at\); else straight\(at\); \}/);
+  assert.match(card, /const at = consent\.require\(\); if \(at\) \{ if \(signInHref\) signIn\(signInHref, at\); else if \(cardOffered \|\| paypalButton\) setSheet\(at\); else straight\(at\); \}/);
   // The account page's card (onSubscribe) starts ticked with the carried time; its button sends that time to the billing API.
   assert.match(card, /carriedConsent\(new URLSearchParams\(window\.location\.search\)\.get\("consentAt"\)\) \?\? carriedConsent\(stored\)/);
   assert.match(card, /setTimeout\(\(\) => restore\(at\), 0\)/);

@@ -1,6 +1,7 @@
 import { earningsOnlyProviders, providers } from "@/lib/research/intake";
 import { icons } from "../notification-icons";
 import styles from "./styles.module.css";
+import { keepTail } from "../../keep-tail";
 
 const monitored = providers.length, tracked = earningsOnlyProviders.length;
 type Icon = keyof typeof icons;
@@ -21,7 +22,8 @@ export const PHONE_ALERT_ITEMS: { icon: Icon; ja: string; en: string; descJa: st
 /** Beside the phone-notification video on a computer (mockup 02, lower half): a heading, one line, then the alerts. Phones never show it. */
 export default function PhoneAlertsSide({ ja }: { ja: boolean }) {
   return <div className={styles.videoSide}>
-    <h2 className={styles.sideTitle}>{ja ? "大事な動きを、スマホにお知らせ" : "Important moves, straight to your phone"}</h2>
+    {/* wrap-fix-1208: where the column is narrower than the heading (1024px), "your phone" goes down together. */}
+    <h2 className={styles.sideTitle}>{ja ? "大事な動きを、スマホにお知らせ" : keepTail("Important moves, straight to your phone", true)}</h2>
     <p className={styles.sideLead}>{ja ? "受け取りたい通知だけ選べます。" : "Pick only the alerts you want."}</p>
     <ul className={styles.alertList}>{PHONE_ALERT_ITEMS.map(item => <li key={item.icon} className={styles.alertItem}>
       <span className={styles.alertIcon} aria-hidden="true">{icons[item.icon]}</span>

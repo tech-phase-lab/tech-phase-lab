@@ -68,6 +68,11 @@
 .buyTag, .sellTag { padding:1px 7px; border-radius:6px; font-size:11px; font-weight:700; font-style:normal; }
 .buyTag { background:rgba(79,212,154,.16); color:var(--green); }
 .sellTag { background:rgba(255,123,123,.16); color:var(--red); }
+/* 「もっと見る（20件）」 with 「残り ○件」 under it, inside one button (owner sample 見本_クジラの足あと, Dec 8). */
+.more { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; min-height:56px; margin:14px 0 0; padding:10px 12px;
+  border:1px solid rgba(233,196,106,.45); border-radius:14px; background:transparent; color:var(--gold); cursor:pointer; }
+.more b { font-size:15px; font-weight:700; line-height:1.4; }
+.more span { font-size:12px; line-height:1.4; color:var(--muted); font-variant-numeric:tabular-nums; }
 .amount { margin-top:3px; font-size:16px; font-weight:800; color:#f1f4f8; font-variant-numeric:tabular-nums; white-space:nowrap; }
 
 /* 自社株買い: every row on the same plain card (owner pack pro-samples-pc2-1201: the gold frame on 「新しい枠を発表」 alone carried no

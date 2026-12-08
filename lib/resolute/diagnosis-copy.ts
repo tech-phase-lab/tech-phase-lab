@@ -1,7 +1,7 @@
 import type { Amounts, DiagnosisInput, DiagnosisResult, ResultRow, TypeId } from "./diagnosis.ts";
 export type DiagnosisLocale = "ja" | "en";
 export const EN_QUESTIONS: Record<string, { text: string; options: string[]; note?: string }> = {
- q01: { text: "How long have you been investing?", options: ["Just starting", "1–3 years", "3–5 years", "5–7 years", "7–10 years", "10+ years"] },
+ q01: { text: "How long have you been investing?", options: ["Less than 1 year", "1–3 years", "3–5 years", "5–10 years", "10+ years"] },
  q02: { text: "What are your monthly living expenses?", options: ["Up to ¥150,000", "¥150,000–250,000", "¥250,000–400,000", "¥400,000 or more", "Enter an amount"] },
  q03: { text: "How steady is your income?", options: ["About the same each month", "It varies", "No income right now"] },
  q04: { text: "How many months of living expenses do your savings cover?", options: ["Less than 1 month", "1–3 months", "3–6 months", "6–12 months", "12 months or more", "Enter a number"] },

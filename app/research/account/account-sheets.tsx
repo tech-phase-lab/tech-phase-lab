@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { billingRequest, postCardForm, sandboxApproval } from "@/lib/membership/billing-client";
+import { billingRequest, paypalButtonCheckout, postCardForm, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
+import { loadPaypalSdk } from "@/lib/membership/paypal-sdk";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
 import { dayLabel } from "./billing/billing-data";
@@ -31,6 +32,21 @@ export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Pr
   await refresh(true);
   const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, AbortSignal.timeout(20_000), mode);
   window.location.assign(sandboxApproval(result.approvalUrl, mode));
+}
+/** The public client id of the PayPal app that creates PRO subscriptions (billing service), for PayPal's own button. */
+export async function readPaypalClient(mode: Mode, signal: AbortSignal): Promise<string> {
+  return (await billingRequest("paypal-client", undefined, signal, mode)).clientId as string;
+}
+/** Load PayPal's script before 「申し込む」, so the button is there when お支払い方法 opens. */
+export function preloadPaypal(clientId: string) { loadPaypalSdk(clientId).catch(() => {}); }
+/** The same checkout for PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card). Called when the
+ * member presses the PayPal button; the button then opens PayPal's window for the subscription the server created. */
+export async function startPaypalButtonCheckout(mode: Mode, refresh: (force?: boolean) => Promise<unknown>, currency: "JPY" | "USD", period: "month" | "year", consentAt: string): Promise<PaypalButtonCheckout> {
+  await refresh(true);
+  const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, AbortSignal.timeout(20_000), mode);
+  const button = paypalButtonCheckout(result);
+  if (!button) throw Error("billing-unavailable");
+  return button;
 }
 /** Card (ROBOT PAYMENT, live only): the server opens the checkout and builds ROBOT PAYMENT's form; the browser posts it there. */
 export async function startCardCheckout(period: "month" | "year", consentAt: string, language: "ja" | "en", email: string | null) {

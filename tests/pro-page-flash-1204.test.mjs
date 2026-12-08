@@ -26,7 +26,7 @@ const billingData = load("../app/research/account/billing/billing-data.ts", disp
 const avatars = load("../app/research/account/avatars.ts");
 const sheets = load("../app/research/account/account-sheets.tsx", {
   "next/link": link, "./avatars": avatars, "./account-data": data, "./billing/billing-data": billingData,
-  "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
+  "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
 });
 // The real card; the consent row is a marker (its gold, never underlined links are pinned in tests/pro-offer-card.test.mjs).
 // The old agree button would render data-agree if anything ever imported it again.

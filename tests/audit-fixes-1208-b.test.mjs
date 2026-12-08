@@ -116,7 +116,8 @@ test("B14: wording from the FREE check", () => {
   assert.match(read("app/research/notification-settings.tsx"), /<Link href="\/research\/pro">View plans<\/Link>/);
   const relation = JSON.parse(read("lib/research/pro-experience-samples/relation-map-nvda.json"));
   const lumentum = relation.data.companies.find(c => c.ticker === "LITE").relations.find(r => r.text.includes("出資"));
-  assert.equal(lumentum.text, "NVIDIAが20億ドルを出資。あわせて光部品を購入する契約も結んでいる");
+  // wrap-fix-1208: shortened so the card is one line at 1366px (the subject stays).
+  assert.equal(lumentum.text, "NVIDIAが20億ドル出資。光部品の購入契約も結ぶ");
   assert.match(lumentum.text_en, /^NVIDIA invested \$2 billion in Lumentum;/);
   assert.match(read("app/research/calendar/earnings-result-table.tsx"), /Where there is a loss, YoY shows the prior-year figure\./);
 });

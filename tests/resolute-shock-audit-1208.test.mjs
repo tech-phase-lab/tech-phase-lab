@@ -57,7 +57,10 @@ test('§A4: a day with only ordinary news publishes nothing (no rescue of unimpo
 test('§A4: an important story the strict pass lost is still picked (a must-capture topic)',async()=>{
  assert.notEqual(priorityRank(STORIES.ba.title),null,'Netflix is must-capture big-tech news');
  const {built,titles}=await plan(['wmt','ba','pfe'],[]);
- assert.deepEqual(titles,['Netflix']);assert.equal(built.planned[0].rescue,true);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
+ // Dec 8 (determinism): Netflix's own stock moved +4.1% (★3 by the table) on must-capture news, so it is a measured company shock:
+ // picked by the strict pass with its own move as the evidence, no longer left to the rescue.
+ assert.deepEqual(titles,['Netflix']);assert.equal(built.planned[0].rescue,undefined);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
+ assert.equal(built.diagnostics.forcedShocks,1);
 });
 
 // ---- §A5 (owner, Dec 8): a company story's Japanese headline names the company. ----
@@ -83,7 +86,7 @@ test('§A5: in the plan, a company story whose summary headline leaves out the c
  const noName=async c=>{const a=await summarize(c);return {...a,ja:{...a.ja,title:'メモリー価格の下落を警告',content:`マイクロンはメモリー価格の下落が続くと警告しました。\n${Q}`}};};
  const asked=[];
  const built=await buildRedoPlan({feed,now:NOW,moves:MOVES,judge:judgeOf(['Micron']),summarize:noName,draft:drafter(),retitle:x=>{asked.push(x.company);return draftTitle({...x,call:async()=>({title:'マイクロン、メモリー価格の下落を警告'})});}});
- assert.deepEqual(asked,[{ticker:'MU',name:'マイクロン'}]);
+ assert.deepEqual(asked,[[{ticker:'MU',name:'マイクロン'}]]);
  assert.equal(built.candidates[0].ja.title,'マイクロン、メモリー価格の下落を警告');
 });
 
@@ -97,8 +100,9 @@ test('§A6: the top line says there is no major news today and names the shown e
 });
 test('§A6: without today\'s edition, 今日やること never shows 「★○のニュースを読む」',()=>{
  const card=readFileSync(new URL('../app/resolute/home/today-card.tsx',import.meta.url),'utf8');
- assert.match(card,/const top=feed\.previous\?undefined:feed\.articles/,'no top story when an earlier edition is shown');
- assert.match(card,/const news=feed\.previous\?\.reason==='quiet'\?\[\]:feed\.articles\.map\(/,'a quiet day has no news to act on');
+ assert.match(card,/topStory:todayTopStory\(feed\)/,'no top story when an earlier edition is shown (todayTopStory)');
+ // Owner correction (Dec 8, follow-up): only the ★ row goes; the shown edition's stories still count, so the rule rows stay.
+ assert.doesNotMatch(card,/reason==='quiet'\?\[\]/,'a quiet day keeps its news for the rule rows');
  const base={date:'2026-12-08',thermometer:null,lines:{buyDropPct:10,stopLossPct:25,surgeCapPct:null},stocks:[{symbol:'NVDA',fromReferencePct:-4}],estimate:null,rules:null,shares:null};
  const withStory=todayView({...base,news:[{stars:3,changePercent:-1.2}],topStory:{id:'x',stars:3}});
  assert.ok(withStory.tasks.some(t=>t.id==='story'),'today\'s own edition: the row is there');
@@ -119,5 +123,6 @@ test('AD06: the task links to its story; the phone opens its tab, the PC opens i
  assert.match(hook,/scrollIntoView\(\{block:'start'/);assert.match(hook,/STORY_FLASH_MS=2400/);
  for(const f of ['app/resolute/news/reference.module.css','app/resolute/home/reference.module.css']){const css=read(f);assert.match(css,/@keyframes storyFlash/,f);assert.match(css,/prefers-reduced-motion: reduce/,f);}
  // §A6: no link at all on a day without today's edition (the row is not there; see the §A6 test above).
- assert.match(read('app/resolute/home/today-card.tsx'),/const top=feed\.previous\?undefined:/);
+ assert.match(read('app/resolute/home/today-card.tsx'),/topStory:todayTopStory\(feed\)/);
+ assert.match(read('lib/resolute/today-tasks.ts'),/if \(feed\.previous\) return null;/);
 });
