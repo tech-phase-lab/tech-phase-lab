@@ -5,7 +5,7 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank} from '../../lib/resolute/shock-priority.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
@@ -58,8 +58,9 @@ export const CAUSE_INSTRUCTIONS='You decide which news actually moved the U.S. s
  +'"bitcoin" (when given) is bitcoin\'s measured move that day: a story about a large crypto move (bitcoin, crypto-related stocks such as Coinbase, Strategy, MARA, Riot, Robinhood) is causal when it reports that measured bitcoin move, even when the large-cap index did not move much. '
  +'THAT DAY ONLY (owner, Dec 6: last week\'s OpenAI revenue report came back in a later edition): "window" is this edition\'s window (from, to, and the session it covers); "published" lists the stories of the last published editions. '
  +'rehash: true when the story re-reports, recaps or analyses an event that happened before window.from, or the same event as a story in "published" (a new article with different wording about the same report, data or announcement is a rehash); false only for an event that happened inside the window, or a genuinely new development. '
+ +'A story whose own company\'s stock is measured with a large move on THIS session is this edition\'s news (the market reaction is new) unless it is the same event as a story in "published". '
  +'eventDate: the New York date (YYYY-MM-DD) of the main event as the article itself states or implies it ("last week", "on Tuesday", a date); "" when it does not say. '
- +'List only stories you judge (at most 12), the biggest market mover first; good and bad news alike. '
+ +'Return exactly one entry for EVERY story in "stories" (each key once), the biggest market mover first; good and bad news alike. '
  +'reasonJa: one plain Japanese sentence (at most 60 characters) saying what the wraps say about it; reasonEn: the same in English (at most 25 words); no prediction, no advice, no number that is not in the input. No markdown.';
 const causeItem={type:'object',additionalProperties:false,required:['key','causal','adjust','movedIndex','rehash','eventDate','reasonJa','reasonEn'],properties:{key:{type:'string'},causal:{type:'boolean'},adjust:{type:'integer'},movedIndex:{type:'boolean'},rehash:{type:'boolean'},eventDate:{type:'string'},reasonJa:{type:'string'},reasonEn:{type:'string'}}};
 export const CAUSE_SCHEMA={type:'object',additionalProperties:false,required:['stories'],properties:{stories:{type:'array',maxItems:12,items:causeItem}}};
@@ -91,14 +92,27 @@ export function ruleCauses(stories,wraps){
  return stories.slice(0,REDO_JUDGE_STORIES).map((c,i)=>({key:`s${i+1}`,causal:wrapMention(c.title,texts)>=0.5,adjust:0,movedIndex:false,reason:RULE_CAUSE_REASON,score:wrapMention(c.title,texts)}))
   .filter(x=>x.causal).sort((a,b)=>b.score-a.score).map(x=>{const y={...x};delete y.score;return y;});
 }
+/** The cause judgement reads the stories in batches of this many (each story gets a verdict, so each verdict can be cached), with
+ * temperature 0 (Dec 8: at the model's default temperature the same 12/8 news gave rehash 4 / causal 2 at 04:05Z and rehash 11 /
+ * causal 0 at 08:18Z). About 0.016 USD a batch; a day's later runs read the cached verdicts and pay nothing. */
+export const REDO_CAUSE_BATCH=12,REDO_CAUSE_TEMPERATURE=0;
+/** `covered`: the keys of the batches the AI read (each story there has its verdict, or was left out: both cacheable); a batch whose
+ * AI calls all failed takes the rule and is not cached. */
 export async function judgeCauses({day,stories,wraps,crypto=null,window=null,published=[],budgetPool,now,fetcher=fetch,call=callJsonModel}){
- if(!stories.length)return {verdicts:[],by:'rule'};
- const input=causeInput({day,stories,wraps,crypto,window,published});
- for(let i=0;i<2;i++){
-  try{const got=validateCauses(await call({input:JSON.stringify(input),instructions:CAUSE_INSTRUCTIONS,name:'resolute_shock_cause',schema:CAUSE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800}),input);if(got)return {verdicts:got,by:'ai'};}
-  catch{/* retried, then the rule */}
+ if(!stories.length)return {verdicts:[],by:'rule',covered:[]};
+ const list=stories.slice(0,REDO_JUDGE_STORIES),verdicts=[],covered=[];let ai=0,rule=0;
+ for(let at=0;at<list.length;at+=REDO_CAUSE_BATCH){
+  const part=list.slice(at,at+REDO_CAUSE_BATCH),input=causeInput({day,stories:part,wraps,crypto,window,published});
+  const shift=v=>({...v,key:`s${Number(v.key.slice(1))+at}`});
+  let got=null;
+  for(let i=0;i<2&&!got;i++){
+   try{got=validateCauses(await call({input:JSON.stringify(input),instructions:CAUSE_INSTRUCTIONS,name:'resolute_shock_cause',schema:CAUSE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:2400,temperature:REDO_CAUSE_TEMPERATURE}),input);}
+   catch{/* retried, then the rule */}
+  }
+  if(got){ai++;verdicts.push(...got.map(shift));for(let i=0;i<part.length;i++)covered.push(`s${i+1+at}`);}
+  else{rule++;verdicts.push(...ruleCauses(part,wraps).map(shift));}
  }
- return {verdicts:ruleCauses(stories,wraps),by:'rule'};
+ return {verdicts,by:rule?(ai?'mixed':'rule'):'ai',covered};
 }
 
 // ---- 2. The RIZEL draft (pack §4). ----
@@ -310,11 +324,17 @@ export const BIG_DAY_STARS=3;
  * market-wide and single-company stories in turn, each list in the intake's order. Dec 7: the intake lists the market-wide stories
  * first, so on a busy day (24 market-wide stories) no single-company story reached the judgement: 「Tesla and SpaceX end merger
  * talks」 could never be judged, so never get a ★. */
+/** Dec 8 (owner: Tesla −11% and NVDA −5.8% must be judged before minor stories): the measured company shocks (companyShock: a
+ * must-capture story whose own stock moved ★3 or more by the table) come first, the largest move first (the id on a tie), so feed
+ * timing never pushes them past the stories the judgement reads. */
 export function judgeOrder(stories){
- const pri=stories.filter(c=>priorityRank(c.title)!==null),rest=stories.filter(c=>priorityRank(c.title)===null);
+ const shock=new Map(stories.map(c=>[c,companyShock(c)]));
+ const shocks=stories.filter(c=>shock.get(c)>0).sort((a,b)=>shock.get(b)-shock.get(a)||(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||String(a.id).localeCompare(String(b.id)));
+ const others=stories.filter(c=>!(shock.get(c)>0));
+ const pri=others.filter(c=>priorityRank(c.title)!==null),rest=others.filter(c=>priorityRank(c.title)===null);
  const sort=list=>[...list].sort((a,b)=>priorityRank(a.title)-priorityRank(b.title));
  const weave=list=>{const m=list.filter(c=>c.group!=='company'),k=list.filter(c=>c.group==='company'),out=[];for(let i=0;i<Math.max(m.length,k.length);i++){if(m[i])out.push(m[i]);if(k[i])out.push(k[i]);}return out;};
- return [...weave(sort(pri)),...weave(rest)];
+ return [...shocks,...weave(sort(pri)),...weave(rest)];
 }
 /** Fewer stories than this left for the judgement after the edition's filters is logged as a warning (RIZEL_SHOCK_FUNNEL). */
 export const REDO_MIN_POOL=8;
@@ -341,11 +361,37 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const ndxLine=c=>basis.ndxClose!==null&&c.market?.index!=='company'?[`ナスダック100　終値 ${basis.ndxClose>0?'+':basis.ndxClose<0?'−':''}${Math.abs(basis.ndxClose).toFixed(1)}%`]:[];
  // The day's bitcoin move (withCryptoMoves, Twelve Data BTC/USD) and the crypto-related stocks (owner, Dec 6).
  const crypto=edition?.session?moves?.[edition.session]?.crypto??null:null,cryptoDay=crypto?.btc?cryptoShock(crypto.btc):{shock:false,reason:null};
- const judged=await judge({day,stories:pool,wraps,crypto,window:windowInfo,published:previous,budgetPool,now,fetcher}),by=judged.by;
+ // Same news, same result (owner, Dec 8): each story's verdict is cached for the day with the numbers it was given (shock-ai-cache.mjs);
+ // only the stories without one are sent to the model, and the verdicts are read in the pool's own order (never the model's order).
+ const head=pool.slice(0,REDO_JUDGE_STORIES),known=new Map();
+ for(const [i,c] of head.entries()){const e=cache.get('cause',c);if(e&&typeof e==='object'&&e.m===causeMeasureKey(c.market))known.set(i,e.v??null);}
+ const ask=head.map((_,i)=>i).filter(i=>!known.has(i));
+ const asked=ask.length?await judge({day,stories:ask.map(i=>head[i]),wraps,crypto,window:windowInfo,published:previous,budgetPool,now,fetcher}):{verdicts:[],by:'ai',covered:[]};
+ const fresh=new Map();
+ for(const v of asked.verdicts??[]){const at=ask[Number(v.key.slice(1))-1];if(at!==undefined&&!fresh.has(at))fresh.set(at,v);}
+ const coveredKeys=new Set(Array.isArray(asked.covered)?asked.covered:asked.by==='ai'?ask.map((_,j)=>`s${j+1}`):[]);
+ for(const [j,i] of ask.entries())if(coveredKeys.has(`s${j+1}`)){const v=fresh.get(i)??null;cache.put('cause',head[i],{m:causeMeasureKey(head[i].market),v});}
+ if(ask.length)await cache.flush?.();
+ const by=ask.length?asked.by:'ai',causeCached=known.size;
+ const judged={by,verdicts:head.map((_,i)=>{const v=known.has(i)?known.get(i):fresh.get(i)??null;return v?{...v,key:`s${i+1}`}:null;}).filter(Boolean)};
  // A rehash of an earlier event, or an event the article dates before the window, is never this edition's news (owner, Dec 6).
+ // Except a measured company shock (Dec 8): its own stock moved on THIS session, so the market reaction is this edition's news
+ // (a story already published in an earlier edition is never in the pool: sameEvent with `previous` above).
  const drop=v=>{const c=pool[Number(v.key.slice(1))-1];if(c)notNew.add(c.id);return false;};
- const verdicts=judged.verdicts.filter(v=>{if(v.rehash===true){skipped.rehash++;return drop(v);}if(v.eventDate&&minEventDate&&v.eventDate<minEventDate){skipped.oldEvent++;return drop(v);}return true;});
- const ranked=verdicts.map((v,order)=>{const c=pool[Number(v.key.slice(1))-1];return c?{c,v,order,stars:redoStars(c.market,v,c.tickers??[],basis)}:null;}).filter(Boolean);
+ const shockAt=v=>companyShock(pool[Number(v.key.slice(1))-1]??{title:''})>0;
+ const keep=()=>{skipped.shockKept=(skipped.shockKept??0)+1;return true;};
+ const verdicts=judged.verdicts.filter(v=>{if(v.rehash===true){if(shockAt(v))return keep();skipped.rehash++;return drop(v);}if(v.eventDate&&minEventDate&&v.eventDate<minEventDate){if(shockAt(v))return keep();skipped.oldEvent++;return drop(v);}return true;});
+ // A measured company shock is causal by its own stock's move, whatever the model said and whether it was read at all (Dec 8: Tesla,
+ // NVDA and Micron were starred on one run and dropped on the next).
+ let forcedShocks=0;
+ for(const [i,c] of pool.entries()){
+  if(notNew.has(c.id)||!(companyShock(c)>0))continue;
+  const at=verdicts.findIndex(v=>v.key===`s${i+1}`);
+  if(at>=0&&verdicts[at].causal===true)continue;
+  const v={key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:OWN_MOVE_REASON};
+  if(at>=0)verdicts[at]=v;else verdicts.push(v);forcedShocks++;
+ }
+ const ranked=verdicts.map(v=>{const i=Number(v.key.slice(1))-1,c=pool[i];return c?{c,v,order:i,stars:redoStars(c.market,v,c.tickers??[],basis)}:null;}).filter(Boolean);
  // A large crypto move is treated like the other market-wide shocks: its story takes the ★ of the bitcoin move (a sector row: ★3 on a
  // shock day; the large-cap row when higher), measured on the session's market-wide numbers. When the judgement did not list a
  // crypto story, the best one of the pool is added with a fixed reason.
@@ -363,7 +409,8 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  }
  // Not an extreme crypto move (or not measured): a crypto story is listed but never picked (owner, Dec 6: U.S. stocks first).
  else for(const x of ranked)if(cryptoSide(x))x.stars=null;
- ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order);
+ // Deterministic order: ★, then the measured company shocks (largest move first), then the pool's order (never the model's).
+ ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||companyShock(b.c)-companyShock(a.c)||a.order-b.order);
  const measuredOf=(x,cand)=>[...ndxLine(cand),...(x.crypto?cryptoLines(crypto):[])];
  const candidates=[],entries=[];let summaries=0,lines=0,titlesTranslated=0;const written=[],titleFixes={redraft:0,fallback:0};
  // The lines that broke only the repeat codes, and the stories already drafted (the rescue pass reuses them, never pays twice).
@@ -434,7 +481,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news}));continue;}
   drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars:x.stars,extraMeasured:measuredOf(x,cand),calls:lines<REDO_LINE_CALLS});
   if(!rizel)continue;
-  written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
+  written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(companyShock(x.c)>0?{shock:true}:{}),...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
  }
  // The big days always have a pick (Dec 2 rerun: Nov 20, −5.6%, and Dec 1, SOX +5.1%, had none): when the session's market move is
  // BIG_DAY_STARS or more and no
@@ -446,7 +493,11 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const daySide=stories.filter(c=>c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
  const dayStars=Math.max(0,...daySide.map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
  let fallback=null;
- if(dayStars>=BIG_DAY_STARS&&!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';})){
+ // Dec 8: the fallback never takes the place of a measured company shock; a plan full of them already explains the day.
+ const evictable=()=>{for(let i=entries.length-1;i>=0;i--)if(!entries[i].shock)return i;return -1;};
+ const noMarketPick=!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';});
+ if(dayStars>=BIG_DAY_STARS&&noMarketPick&&entries.length>=REDO_POLICY.maxStories&&evictable()<0)fallback='explained';
+ else if(dayStars>=BIG_DAY_STARS&&noMarketPick){
   const r=daySide[0].market.reading,ndx=basis.ndxClose??r.nas100?.changePercent??0,sox=r.sox?.changePercent??0;
   // The side that drove the ★: the chip index when its row is higher than the large-cap row.
   const soxDrove=Math.abs(sox)>=STAR_BANDS.sox[1]&&Math.abs(ndx)<STAR_BANDS.nas100[1],sign=Math.sign(soxDrove?sox:ndx),dir=sign<0?'down':sign>0?'up':null;
@@ -465,7 +516,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    if(!rizel){fallback='line';continue;}
    const at=candidates.findIndex(k=>k.id===cand.id);if(at>=0)candidates.splice(at,1);
    candidates.unshift(cand);written.push(rizel.ja);entries.unshift({id:cand.id,stars:dayStars,rizel,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
-   if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';break;
+   if(entries.length>REDO_POLICY.maxStories){const out=evictable();entries.splice(out>=0?out:entries.length-1,1);}fallback='planned';break;
   }
  }
  // The rescue pass (owner, Dec 7: 「毎日公開」; the 12/7 edition published nothing): when the strict passes planned nothing, the best
@@ -535,7 +586,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const repeats=lineStats.duplicate+lineStats.fallbackRepeat;
  log(JSON.stringify({event:'RIZEL_REDO_LINE_STATS',day,...(repeats?{level:'warning',state:'repeat'}:{state:'ok'}),...lineStats,extraLeft:extraBudget.left}));
  log(JSON.stringify({event:'RIZEL_SHOCK_FUNNEL',day,...(thin?{level:'warning',state:!entries.length?'empty':'thin'}:{state:'ok'}),minPool:REDO_MIN_POOL,...funnel}));
- return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,fallbackLines:lineStats.fallback,lineStats,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),cause:by,judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
+ return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,fallbackLines:lineStats.fallback,lineStats,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),cause:by,causeCached,forcedShocks,judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
 
 // ---- NASDAQ-100's own close (the ★4 / ★5 basis, backtest Dec 2). ----
@@ -679,9 +730,11 @@ export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Dat
  const day=riskDate(now);
  const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
  if(row?.published_at)return {state:'already-published',day};
- const {built,planned,extra,stored}=await buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+ const {built,planned,extra,stored,cache}=await buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
  await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4)
   ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at WHERE resolute.shock_candidates.published_at IS NULL`,[day,JSON.stringify(built.candidates),JSON.stringify(planned),now.toISOString()]);
+ // The day's first run wrote its row just now: the AI results it cached before (cause verdicts, summaries) are stored now.
+ await cache?.flush?.();
  const sent=await mail({mode,day,candidates:built.candidates,planned,wraps:built.wraps});
  log(JSON.stringify({event:'RIZEL_SHOCK_REDO_MAIL',mode,day,planned:planned.length,swapped:planned.filter(p=>p.swappedIn).length,diagnostics:built.diagnostics,sources:extra.stats?{...extra.stats,stored:stored.length}:null,mail:sent.state}));
  return {state:'ready',mode,day,planned:planned.length,mail:sent.state};
@@ -703,7 +756,11 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous});
  let planned=built.planned;
  if(mode==='final'){
-  const first=[...ownerEntries(row),...(Array.isArray(row?.planned)?row.planned.filter(p=>!ownerEntries(row).some(o=>o.id===p.id)):[])];
+  // A day already published (a retry or a replacement of today's edition, Dec 8): its published stories are kept with their ★ and
+  // line even when this run's verdict differs (the 08:18Z replacement dropped the 04:05Z edition's Tesla/SpaceX and NVDA stories
+  // because the model called them rehashes on its second read).
+  const sticky=!!row?.published_at;
+  const first=[...ownerEntries(row),...(Array.isArray(row?.planned)?row.planned.filter(p=>!ownerEntries(row).some(o=>o.id===p.id)).map(p=>sticky?{...p,kept:true}:p):[])];
   // Only stories with a RIZEL line (Dec 7: stories with a ★ but no line could take the three places, and the plan was then emptied by
   // the line filter below). A story of the first plan keeps its first line when this run wrote none.
   const lineOf=id=>built.planned.find(p=>p.id===id)?.rizel??first.find(p=>p.id===id)?.rizel;
@@ -715,7 +772,7 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
   const flags=id=>{const p=built.planned.find(x=>x.id===id)??first.find(x=>x.id===id);return {...(p?.rescue?{rescue:true}:{}),...(p?.unmeasured?{unmeasured:true}:{})};};
   planned=finalPlan(first.length?first:[],fresh).filter(p=>p.rizel?.ja).map(p=>({...p,...flags(p.id)}));
  }
- return {built,planned,extra,stored};
+ return {built,planned,extra,stored,cache};
 }
 /** The 08:20 publish (pack §6.3): the final plan as stored (no waiting for the owner), each story checked by the gate again; a story
  * that fails is swapped for the next candidate with a ★ and a line, or the day has fewer. The owner's own lines and stories pass
@@ -809,11 +866,12 @@ export async function retryRedoDay({env=process.env,realNow=new Date(),pool,read
  try{
   const now=new Date(runAt),edition=editionAt(now);
   const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
-  const {built,planned,extra}=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+  const {built,planned,extra,cache}=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
   // The rebuilt plan is stored (the owner page and the owner mail read it); the day stays marked as published.
   await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4,$4)
    ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at,published_at=COALESCE(resolute.shock_candidates.published_at,EXCLUDED.published_at)`,
    [day,JSON.stringify(built.candidates),JSON.stringify(planned),stamp]);
+  await cache?.flush?.();
   const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
   const {articles,skipped}=redoPublishedArticles({row:{...(row??{}),candidates:built.candidates,planned},moves,edition,day});
   // A replacement that finds no story keeps the published edition (never an empty day in place of a published one).

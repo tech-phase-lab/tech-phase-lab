@@ -380,6 +380,34 @@ export function rescueStars(c: { title: string; tickers?: readonly string[]; mar
   return Math.max(1, Math.min(RESCUE_MAX_STARS, measuredCap(rubricStars(c.title, c.tickers ?? [], t), t)));
 }
 
+// ---- Same news, same result (owner, Dec 8: the 12/8 edition gave 5 causal / 2 causal / 0 causal on three runs over the same news). ----
+/** The table ★ from which a single-company story's own measured move is a shock (STAR_BANDS.stock: 4% at the close or intraday). */
+export const COMPANY_SHOCK_STARS = 3;
+/** A measured company shock: single-company news about a must-capture topic (priorityTopics) whose own stock, measured on this
+ * session, moved COMPANY_SHOCK_STARS or more by the owner's table, the headline not saying the other direction. Returns the size of
+ * the stock's strongest move in % (close or intraday), 0 when it is not a shock. Pure numbers and headline rules: the same story on
+ * the same session always gives the same answer (12/8: Tesla −11%, NVDA −5.8% / −8.8% intraday, Micron). */
+export function companyShock(c: { title: string; market?: RiskMarket | null }): number {
+  const m = c?.market;
+  if (!m || m.index !== 'company' || !m.company || !m.reading?.company) return 0;
+  if ((tableStars(m) ?? 0) < COMPANY_SHOCK_STARS || !priorityTopics(c.title).length) return 0;
+  const x = m.reading.company, close = Number(x.changePercent), intra = intradayOf(x);
+  const strongest = typeof intra === 'number' && Number.isFinite(intra) && Math.abs(intra) > Math.abs(close) ? intra : close;
+  if (!Number.isFinite(strongest) || strongest === 0) return 0;
+  const dir = headlineDirection(c.title);
+  if (dir && dir !== (strongest > 0 ? 'up' : 'down')) return 0;
+  return Math.abs(strongest);
+}
+/** The measured numbers a cached cause verdict was given for (session, table ★, closes to 0.1%): a verdict is reused only for the
+ * same article text on the same day with the same numbers (the 01:00 run reads a session still trading, so 06:00 asks again). */
+export function causeMeasureKey(market: RiskMarket | null | undefined): string {
+  const r = market?.reading;
+  const f = (x: { changePercent: number } | null | undefined) => x && Number.isFinite(x.changePercent) ? x.changePercent.toFixed(1) : '-';
+  return [market?.index ?? '-', market?.session ?? '-', tableStars(market as RiskMarket) ?? '-', f(r?.nas100), f(r?.sox), f(r?.company ?? null), market?.company?.ticker ?? '-'].join('|');
+}
+/** The reason shown with a measured company shock the cause judgement did not confirm (its own stock's move is the evidence). */
+export const OWN_MOVE_REASON = { ja: 'この会社の株価がこの日のニュースで大きく動きました', en: 'The company\'s own stock moved sharply on this news that session.' };
+
 // ---- The two mails and the publish (owner is a night owl). ----
 export type RedoRun = 'first' | 'final' | 'publish';
 const jstMinutes = (now: Date) => { const t = new Date(now.getTime() + 9 * 3600000); return t.getUTCHours() * 60 + t.getUTCMinutes(); };
@@ -391,7 +419,9 @@ export function redoRunAt(now: Date, windowMinutes = 30): RedoRun | null {
     if (m >= hm(at) && m < hm(at) + windowMinutes) return run;
   return null;
 }
-export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null } };
+/** `kept`: a story of a plan that was already published (a retry or a replacement of the same day): it stays, with the fresh ★ when
+ * there is one, else its published ★ (Dec 8: the same day's own published stories are never dropped by a second read). */
+export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null }; kept?: boolean };
 /** The final plan at 06:00 (pack §6.2): the owner's picks and edits from the first mail are kept (the owner's ★ when the owner set it,
  * else the ★ of the close); the service's own stories are re-starred on the close, dropped when they no longer qualify (null ★), and a
  * bigger story that came out between 01:00 and 06:00 replaces the smallest of the service's own stories (marked swappedIn). */
@@ -404,6 +434,7 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
     const f = byId.get(e.id), ownerStars = e.owner?.stars === true;
     if (e.owner?.picked || ownerStars || e.owner?.rizel) { kept.push({ ...e, stars: ownerStars ? e.stars : (f?.stars ?? e.stars) }); continue; }
     if (f && f.stars !== null) kept.push({ ...e, stars: f.stars, rizel: e.rizel ?? f.rizel });
+    else if (e.kept) kept.push({ ...e });
   }
   const taken = new Set(kept.map(e => e.id));
   const newer = fresh.filter(f => !taken.has(f.id) && f.stars !== null && !first.some(e => e.id === f.id)).sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
@@ -418,7 +449,7 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
     kept.forEach((e, i) => { if (!e.owner && !e.swappedIn && (at < 0 || e.stars < kept[at].stars)) at = i; });
     if (at >= 0 && (f.stars as number) > kept[at].stars) { const replaced = kept[at].id; kept[at] = { id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}), swappedIn: { replaced } }; taken.add(f.id); }
   }
-  return kept.slice(0, max);
+  return kept.slice(0, max).map(e => { if (!e.kept) return e; const rest = { ...e }; delete rest.kept; return rest; });
 }
 
 // ---- Wraps: what moved the market. ----
@@ -472,7 +503,10 @@ export function sameTopic(a: { title: string; tickers?: readonly string[] }, b: 
   if (sameEvent(a, b)) return true;
   const ca = new Set([...namedCompanies(a.title), ...(a.tickers ?? [])]), cb = [...namedCompanies(b.title), ...(b.tickers ?? [])];
   if (cb.some(x => ca.has(x))) return true;
-  const ta = new Set(priorityTopics(a.title).map(t => t.key).filter(k => ONE_PER_TOPIC.has(k)));
+  // Dec 8 (owner: Tesla −11%, NVDA −5.8% and Micron on one day): two DIFFERENT companies' own falls are two stories; the 'crash'
+  // topic is one per day only for market-wide falls (a company story's plunge took the other companies' places).
+  const companies = ca.size > 0 && cb.length > 0;
+  const ta = new Set(priorityTopics(a.title).map(t => t.key).filter(k => ONE_PER_TOPIC.has(k) && !(companies && k === 'crash')));
   if (priorityTopics(b.title).some(t => ta.has(t.key))) return true;
   const ka = keyWords(a.title); let shared = 0;
   for (const w of keyWords(b.title)) if (ka.has(w)) shared++;

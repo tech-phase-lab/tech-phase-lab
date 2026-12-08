@@ -57,7 +57,10 @@ test('§A4: a day with only ordinary news publishes nothing (no rescue of unimpo
 test('§A4: an important story the strict pass lost is still picked (a must-capture topic)',async()=>{
  assert.notEqual(priorityRank(STORIES.ba.title),null,'Netflix is must-capture big-tech news');
  const {built,titles}=await plan(['wmt','ba','pfe'],[]);
- assert.deepEqual(titles,['Netflix']);assert.equal(built.planned[0].rescue,true);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
+ // Dec 8 (determinism): Netflix's own stock moved +4.1% (★3 by the table) on must-capture news, so it is a measured company shock:
+ // picked by the strict pass with its own move as the evidence, no longer left to the rescue.
+ assert.deepEqual(titles,['Netflix']);assert.equal(built.planned[0].rescue,undefined);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
+ assert.equal(built.diagnostics.forcedShocks,1);
 });
 
 // ---- §A5 (owner, Dec 8): a company story's Japanese headline names the company. ----
