@@ -12,7 +12,7 @@ import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CR
 import {headlineDirection,storyScope,sameEvent} from '../../lib/resolute/risk-scope.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
-import {editionAt,latestClosedSession} from '../../lib/resolute/risk-edition.ts';
+import {editionAt,latestClosedSession,publishRunOf} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
@@ -539,9 +539,20 @@ export function ownerEntries(row){
 /** The first (01:00) or final (06:00) run: builds the plan, stores it with the candidates (the owner page reads the same columns),
  * and mails the owner. The final run keeps the owner's picks and edits (finalPlan) and marks the stories swapped in. */
 export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,mail=sendRedoMail,readSources=null,build=buildRedoPlan,log=console.log,readRecent=recentRedoLines,readPrevious=publishedStories,readStored=readStoredFeedItems}){
- const day=riskDate(now),edition=firstEdition(mode,now);
+ const day=riskDate(now);
  const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
  if(row?.published_at)return {state:'already-published',day};
+ const {built,planned,extra,stored}=await buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+ await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4)
+  ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at WHERE resolute.shock_candidates.published_at IS NULL`,[day,JSON.stringify(built.candidates),JSON.stringify(planned),now.toISOString()]);
+ const sent=await mail({mode,day,candidates:built.candidates,planned,wraps:built.wraps});
+ log(JSON.stringify({event:'RIZEL_SHOCK_REDO_MAIL',mode,day,planned:planned.length,swapped:planned.filter(p=>p.swappedIn).length,diagnostics:built.diagnostics,sources:extra.stats?{...extra.stats,stored:stored.length}:null,mail:sent.state}));
+ return {state:'ready',mode,day,planned:planned.length,mail:sent.state};
+}
+/** The plan of a first or final run (shared by runRedoMail and the retry, retryRedoDay): reads the edition's news, builds the plan, and
+ * for the final run keeps the owner's picks and edits from the stored row (finalPlan). Writes nothing. */
+async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored}){
+ const edition=firstEdition(mode,now);
  const since=redoWindowFrom(edition);
  const feed=await readFeed({since});
  // The headline feeds stored by the 15-minute poller (shock-feed-store.mjs) join the live read; none when the table cannot be read.
@@ -567,11 +578,7 @@ export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Dat
   const flags=id=>{const p=built.planned.find(x=>x.id===id)??first.find(x=>x.id===id);return {...(p?.rescue?{rescue:true}:{}),...(p?.unmeasured?{unmeasured:true}:{})};};
   planned=finalPlan(first.length?first:[],fresh).filter(p=>p.rizel?.ja).map(p=>({...p,...flags(p.id)}));
  }
- await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4)
-  ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at WHERE resolute.shock_candidates.published_at IS NULL`,[day,JSON.stringify(built.candidates),JSON.stringify(planned),now.toISOString()]);
- const sent=await mail({mode,day,candidates:built.candidates,planned,wraps:built.wraps});
- log(JSON.stringify({event:'RIZEL_SHOCK_REDO_MAIL',mode,day,planned:planned.length,swapped:planned.filter(p=>p.swappedIn).length,diagnostics:built.diagnostics,sources:extra.stats?{...extra.stats,stored:stored.length}:null,mail:sent.state}));
- return {state:'ready',mode,day,planned:planned.length,mail:sent.state};
+ return {built,planned,extra,stored};
 }
 /** The 08:20 publish (pack §6.3): the final plan as stored (no waiting for the owner), each story checked by the gate again; a story
  * that fails is swapped for the next candidate with a ★ and a line, or the day has fewer. The owner's own lines and stories pass
@@ -601,6 +608,58 @@ export async function publishRedo({pool,readMoves=null,now=new Date(),log=consol
  await pool.query("UPDATE resolute.shock_candidates SET published_source='auto' WHERE day=$1::date",[day]);
  log(JSON.stringify({event:'RIZEL_SHOCK_REDO_PUBLISH',day,count:articles.length,skipped}));
  return {state:articles.length?'ready':'no-candidates',day,count:articles.length,skipped:skipped.length};
+}
+/** The minutes a day left 'processing' (or not stored yet) stays in a run's hands before a retry may take it (as STALE_CLAIM_MINUTES). */
+export const REDO_RETRY_STALE_MINUTES=12;
+/** One-off retry of today's edition (owner, Dec 8: the 12/8 edition was published at 08:20 JST with no story because the 06:00 final
+ * plan was built by older code). Runs only when RESOLUTE_SHOCK_PUBLISH_RETRY_DAY names today's JST date, after the 08:20 publish run.
+ * A day published empty or failed is retried at once (any hour); a day missing or 'processing' only after REDO_RETRY_STALE_MINUTES
+ * (a run may still hold it). The claim (compare-and-set on resolute.risk_days) lets only one run publish; a day with stories is never
+ * replaced. The final plan is rebuilt with the current code exactly as the 06:00 final run builds it (same edition window, ending at the
+ * publish run time; the owner's picks and edits kept; no mail-time gate), stored, and published with the 08:20 gate. Left in place, the
+ * flag does nothing once the day has stories, and nothing on any other day. */
+export async function retryRedoDay({env=process.env,realNow=new Date(),pool,readFeed,readMoves=null,buildMoves=readMoves,budgetPool=pool,fetcher=fetch,readSources=null,build=buildRedoPlan,log=console.log,readRecent=recentRedoLines,readPrevious=publishedStories,readStored=readStoredFeedItems}){
+ const day=env?.RESOLUTE_SHOCK_PUBLISH_RETRY_DAY;
+ if(!day)return {state:'retry-off'};
+ const runAt=publishRunOf(realNow);
+ if(day!==riskDate(realNow)||realNow.getTime()<runAt)return {state:'retry-not-today',day};
+ const settled=realNow.getTime()>=runAt+REDO_RETRY_STALE_MINUTES*60000;
+ const stamp=realNow.toISOString(),stale=new Date(realNow.getTime()-REDO_RETRY_STALE_MINUTES*60000).toISOString();
+ const inserted=settled?await pool.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1::date,'processing','[]',$2) ON CONFLICT(day) DO NOTHING RETURNING day",[day,stamp]):{rows:[]};
+ const claimed=inserted.rows.length||(await pool.query(`UPDATE resolute.risk_days SET state='processing',articles='[]',updated_at=$2 WHERE day=$1::date
+  AND (state='failed' OR state='ready' AND jsonb_array_length(articles)=0 OR state='processing' AND updated_at<$3::timestamptz) RETURNING day`,[day,stamp,stale])).rows.length;
+ if(!claimed){
+  const held=(await pool.query('SELECT state FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
+  return {state:!held||held.state==='processing'?'retry-wait':'retry-not-needed',day};
+ }
+ try{
+  const now=new Date(runAt),edition=editionAt(now);
+  const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
+  const {built,planned,extra}=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+  // The rebuilt plan is stored (the owner page and the owner mail read it); the day stays marked as published.
+  await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4,$4)
+   ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at,published_at=COALESCE(resolute.shock_candidates.published_at,EXCLUDED.published_at)`,
+   [day,JSON.stringify(built.candidates),JSON.stringify(planned),stamp]);
+  const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
+  const {articles,skipped}=redoPublishedArticles({row:{...(row??{}),candidates:built.candidates,planned},moves,edition,day});
+  await saveRiskDay(pool,day,articles,realNow);
+  await pool.query("UPDATE resolute.shock_candidates SET published_source='auto' WHERE day=$1::date",[day]);
+  log(JSON.stringify({event:'RIZEL_SHOCK_REDO_RETRY',day,planned:planned.length,count:articles.length,skipped,diagnostics:built.diagnostics,sources:extra.stats??null}));
+  return {state:articles.length?'retried-ready':'retried-no-candidates',day,count:articles.length,planned:planned.length,skipped:skipped.length};
+ }catch(error){await saveRiskDay(pool,day,null,realNow).catch(()=>{});const e=Error('SHOCK_PUBLISH_FAILED');e.code=typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED';throw e;}
+}
+/** The redo publish job (owner, Dec 8). In the publish hour the 08:20 publish goes first, exactly as before; when it finds the day
+ * already claimed (a later manual run), the retry runs at once. Outside the publish hour only the retry can publish. `published` is the
+ * publish run's own result when the retry answered instead. */
+export async function publishRedoOrRetry({hour,now=new Date(),env=process.env,pool,readMoves=null,log=console.log,...opts}){
+ if(hour){
+  const published=await publishRedo({pool,readMoves,now,log});
+  if(published.state!=='already-published')return {event:'RIZEL_SHOCK_PUBLISH',result:published};
+  const retry=await retryRedoDay({...opts,env,realNow:now,pool,readMoves,log});
+  return retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',result:published}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',result:retry,published};
+ }
+ const retry=await retryRedoDay({...opts,env,realNow:now,pool,readMoves,log});
+ return retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',result:{state:'outside-window'}}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',result:retry};
 }
 /** An owner edit after the publish (pack §6): the published day is replaced at once with the owner's picks, ★ and lines. */
 export async function republishOwnerEdit({pool,day,now=new Date()}){
