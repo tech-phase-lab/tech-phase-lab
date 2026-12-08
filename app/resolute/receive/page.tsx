@@ -5,7 +5,7 @@ import { clerkAppearance } from "@/lib/clerk-appearance";
 import { membershipConfigured } from "@/lib/membership/server";
 import ReceiveScreen from "./screen";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "RESOLUTE | Activate your purchase", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "RESOLUTE | 購入したRESOLUTEを受け取る", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export default async function ReceivePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams, language = params.lang === "en" ? "en" : "ja";
   if (!membershipConfigured() || process.env.RESOLUTE_PAYPAL_LIVE_ENABLED !== "true" || process.env.RESOLUTE_GUEST_CHECKOUT_ENABLED !== "true")

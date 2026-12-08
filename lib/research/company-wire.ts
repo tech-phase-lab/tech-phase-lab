@@ -33,6 +33,17 @@ export const WIRE_ROWS_MAX = 60;
 /** The largest company headline feed read from the monitor, in bytes (owner, Dec 6: 72 hours of market and other companies' rows). */
 export const COMPANY_WIRE_MAX_BYTES = 2_000_000;
 
+/** Audit Dec 8 (A2): a headline showed 「サンディスク」 with an invisible word joiner (U+2060) between every letter. Zero-width spaces and
+ * joiners, direction marks, word joiners, invisible operators and the byte-order mark are removed from a row's text before it is checked,
+ * so rows the monitor stored before it removed them itself (scripts/research/company_wire.py INVISIBLE) are shown clean too. */
+export const INVISIBLE = /[​-‏⁠-⁤﻿]/g;
+const INVISIBLE_FIELDS = ["titleEn", "titleJa", "shortJa", "shortEn", "publisher", "summaryEn", "summaryJa"] as const;
+function withoutInvisible(row: Record<string, unknown>) {
+  const clean = { ...row };
+  for (const field of INVISIBLE_FIELDS) if (typeof clean[field] === "string") clean[field] = (clean[field] as string).replace(INVISIBLE, "");
+  return clean;
+}
+
 /** Rejected rows are dropped one by one; nothing malformed reaches the page. A topicOnly row is kept only with `topics` (the
  * company-wire route, and parseTopicWire for the pages built on the Stock News API); everyone else reads the feed as before Dec 6. */
 export function parseCompanyWire(value: unknown, { topics = false }: { topics?: boolean } = {}): CompanyWireFeed {
@@ -45,7 +56,7 @@ export function parseCompanyWire(value: unknown, { topics = false }: { topics?: 
     const kept: CompanyWireItem[] = [];
     for (const row of rows.slice(0, WIRE_ROWS_MAX)) {
       if (!row || typeof row !== "object") continue;
-      const v = row as Record<string, unknown>;
+      const v = withoutInvisible(row as Record<string, unknown>);
       if (v.topicOnly === true && !topics) continue;
       if (!text(v.id, 64) || !text(v.titleEn, 400) || !(v.titleJa === null || text(v.titleJa, 400))
         || typeof v.publisher !== "string" || v.publisher.length > 200 || !["wire", "third-party", "unknown"].includes(v.origin as string)

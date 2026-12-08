@@ -144,7 +144,7 @@ test("the name 注目トピック is used everywhere the page is named", () => {
   assert.match(read("../app/research/site-header.tsx"), /item\("\/research\/general-news", "news", ja \? "注目トピック" : "Top Topics"\)/);
   // English FREE card (owner, Nov 22): the short table names it "Top US market stories"; the Japanese row keeps 注目トピック.
   assert.match(read("../app/research/plan-cards.tsx"), /\[t\("米国市場の注目トピック", "Top US market stories"\)\]/);
-  assert.match(read("../app/research/news/general-news-panel.tsx"), /注目トピックですべて見る/);
+  assert.match(read("../app/research/news/general-news-panel.tsx"), /注目トピックをすべて見る/);
   for (const file of ["../app/research/home-sidebar.tsx", "../app/research/site-header.tsx", "../app/research/plan-cards.tsx", "../app/research/news/general-news-panel.tsx", "../app/research/general-news/screen.tsx"]) {
     assert.doesNotMatch(read(file), /一般ニュース|General News|GENERAL NEWS/, file);
   }

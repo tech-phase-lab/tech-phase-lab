@@ -149,7 +149,7 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
   </section>;
 }
 
-const COMPANY_OUTLOOK: Copy = { ja: "会社の予定", en: "Company outlook" };
+const COMPANY_OUTLOOK: Copy = { ja: "会社見通し", en: "Company outlook" };
 const MU_MARGIN: Copy = { ja: "調整後粗利益率", en: "Adj. gross margin" }, MU_EPS: Copy = { ja: "調整後EPS", en: "Adjusted EPS" };
 /** What the dive needs from MU's live snapshot (WatchEarnings) or from a reviewed lib/research/dives/<TICKER>.json. */
 export type DiveLive = { period: string; releasedOn: string; publicAt?: string | null; dive: Dive | null };

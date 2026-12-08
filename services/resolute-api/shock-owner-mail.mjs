@@ -22,7 +22,7 @@ const summaryOf=a=>{const q=SUMMARY_QUESTION.ja,t=a.ja.content.trim();return (t.
 export function ownerShockMailText({day,articles,quotes,fallback,withheld=[]}){
  const shown=byStars(articles.filter(isShownStory));
  const lines=[`衝撃度チェッカー ${day}`,''];
- if(!shown.length)lines.push('今日は、★をつけるニュースはありませんでした。会員には「今日は、気にするニュースはありません」と表示されます。','');
+ if(!shown.length)lines.push('今日は、★をつけるニュースはありませんでした。会員には「今日は大きなニュースはありません」と表示されます。','');
  shown.forEach((a,i)=>{
   const q=a.quoteId?quotes.find(x=>x.id===a.quoteId):null;
   lines.push(`${i+1}. ${a.ja.title}`);

@@ -1,5 +1,4 @@
 import japaneseDirectory from "./japanese-company-names.json" with { type: "json" };
-import { kanaNameMatches } from "./kana-fuzzy.ts";
 
 // Match public Japanese names by SEC issuer ID, never by a guessed ticker.
 const namesByCik: Record<string, string[]> = japaneseDirectory.namesByCik;
@@ -61,16 +60,13 @@ export function searchStocks<T extends { ticker: string; name: string; tracked?:
   const q = normalizedSearch(query).slice(0, 80);
   if (!q) return [];
   const terms = q.split(/\s+/);
-  // A kana query also finds companies whose English name sounds the same (アービュータス → Arbutus), ranked after every spelled match.
-  const sounds = kanaNameMatches(entries, query);
+  // audit-fixes-1208 B12 (owner): a katakana query lists only the companies whose Japanese name matches. The sound match against English
+  // names (アービュータス → Arbutus, Nov 15) is no longer used: 「テスラ」 also listed HLSQ Tessera Defense.
   return entries.flatMap(entry => {
     const ticker = normalizedSearch(entry.ticker);
     const name = normalizedSearch(entry.name);
     const aliases = searchNamesOf(entry.ticker, entry.cik).map(normalizedSearch);
-    if (!terms.every(term => ticker.includes(term) || wordStart(name, term) || aliases.some(alias => alias.includes(term)))) {
-      const distance = sounds.get(entry);
-      return distance === undefined ? [] : [{ entry, score: 60 + distance }];
-    }
+    if (!terms.every(term => ticker.includes(term) || wordStart(name, term) || aliases.some(alias => alias.includes(term)))) return [];
     const score = ticker === q ? 0 : aliases.includes(q) ? 5 : ticker.startsWith(q) ? 10 : name.startsWith(q) || aliases.some(alias => alias.startsWith(q)) ? 20 : wordStart(name, q) || aliases.some(alias => alias.includes(q)) ? 30 : ticker.includes(q) ? 40 : 50;
     return [{ entry, score }];
   }).toSorted((a, b) => a.score - b.score || Number(Boolean(b.entry.tracked)) - Number(Boolean(a.entry.tracked)) || a.entry.ticker.localeCompare(b.entry.ticker))

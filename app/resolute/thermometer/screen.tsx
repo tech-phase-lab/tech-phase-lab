@@ -15,6 +15,7 @@ import type { ThermometerIndex } from "@/lib/resolute/thermometer";
 import { THERMOMETER_NOTE, THERMOMETER_METHOD } from "@/lib/resolute/thermometer-copy";
 import { FEAR_BOUNDARIES, FEAR_COPY, fearBand, fearMarkerPosition, formatFearPercent } from "@/lib/resolute/fear-index";
 import { marketPosition } from "@/lib/resolute/market-position";
+import { dayLabel } from "@/lib/research/display-time";
 const positions = [
   { ja: "上向き × 冷えている", en: "Rising × Cool", detailJa: "上昇が続いていますが、相場の価格は最近の水準より低い状態です。", detailEn: "The market is trending upward, but prices are below recent levels." },
   { ja: "上向き × 熱い", en: "Rising × Hot", detailJa: "上昇が続いていて、相場の価格が最近の水準より高い状態です。", detailEn: "The market is trending upward, with prices above recent levels." },
@@ -45,6 +46,8 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
   const [index, setIndex] = useState<ThermometerIndex>("nas100");
   const [selected, setSelected] = useState<number | null>(null);
   const en = locale === "en", t = (ja: string, eng: string) => en ? eng : ja;
+  // audit-fixes-1208 B3: "12/7" / "Dec 7", never "2026-12-07".
+  const closeDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayLabel(day, locale) : day;
   const indexName = (i: ThermometerIndex) => i === "nas100" ? t("TP大型株100", "TP Large Cap 100") : t("TP半導体40", "TP Semiconductor 40");
   const indexAverage = (i: ThermometerIndex) => i === "nas100" ? t("大型株100銘柄の平均", "Average of 100 large-cap stocks") : t("半導体40銘柄の平均", "Average of 40 semiconductor stocks");
   const view = (i: ThermometerIndex) => {
@@ -68,7 +71,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     <circle cx="150" cy="150" r="9" fill="#0a1018" stroke="#d8b36a" strokeWidth="2"/>
     <text x="15" y="165" fill="currentColor" fontSize="12">{t("冷えている", "Cool")}</text><text x="285" y="165" textAnchor="end" fill="currentColor" fontSize="12">{t("熱い", "Hot")}</text>
   </svg>;
-  const statusLine = (i: ThermometerIndex, r: ReturnType<typeof view>["reading"]) => sample ? t("表示見本・実際の相場ではありません", "Sample · Not market data") : r ? `${r.asOf} ${t("米国市場の終値", "US market close")}` : gaugeStatus(snapshot, i, en);
+  const statusLine = (i: ThermometerIndex, r: ReturnType<typeof view>["reading"]) => sample ? t("表示見本・実際の相場ではありません", "Sample · Not market data") : r ? `${closeDay(r.asOf)} ${t("米国市場の終値", "US market close")}` : gaugeStatus(snapshot, i, en);
   const methodDetails = <details className={`${styles.card} ${styles.disclosure}`}><summary>{t("計算方法の概要", "How it’s calculated")}</summary><dl className={styles.methodRows}>
     {THERMOMETER_METHOD.map(row => <div key={row.en.term}><dt>{row[locale].term}</dt><dd>{row[locale].text}</dd></div>)}
   </dl></details>;
@@ -86,7 +89,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
     <h2 id="tp-fear-index-heading">{fear.title}</h2>
     <div className={gaugeStyles.fearReading}>
       <p className={gaugeStyles.fearNumber}>{vix ? formatFearPercent(vix.level) : "—"}</p>
-      <p className={styles.muted}>{vix ? `${vix.asOf} ${t("米国市場の終値", "US market close")}` : t("確定したデータの取得後に表示します。", "Shown once confirmed data is available.")}</p>
+      <p className={styles.muted}>{vix ? `${closeDay(vix.asOf)} ${t("米国市場の終値", "US market close")}` : t("確定したデータの取得後に表示します。", "Shown once confirmed data is available.")}</p>
     </div>
     <div className={gaugeStyles.fearScale}>
       <div className={gaugeStyles.fearMarkerTrack} aria-hidden="true">{vix ? <span className={gaugeStyles.fearMarker} style={{ left: `clamp(10px, ${fearMarkerPosition(vix.level)}%, calc(100% - 10px))` }}/> : null}</div>

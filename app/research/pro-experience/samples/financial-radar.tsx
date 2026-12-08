@@ -18,11 +18,11 @@ export default function FinancialRadarSample({ lang }: { lang: "ja" | "en" }) {
   return <div className={styles.radar}>
     <p className={styles.genreLine}><span>{ja ? "ジャンル" : "Category"}</span><b>{ja ? genre.ja : genre.en}</b><span>{ja ? `${radar.dots.length}社` : `${radar.dots.length} companies`}</span></p>
     <div className={styles.rankingWrap}><StrengthRanking pro={radar} lang={lang} /></div>
-    <p className={styles.chartNote}>{ja ? "下のグラフはFREEでも見ることができます。" : "You can view the chart below on FREE."}</p>
+    <p className={styles.chartNote}>{ja ? "このグラフはFREEでも見られます。" : "This chart is also available on FREE."}</p>
     <section className={radarStyles.card}>
       <p className={radarStyles.axisY}>{ja ? "↑ 守る力 ｜ 現金÷(借入+リース)" : "↑ Financial resilience | Cash ÷ (debt + leases)"}</p>
       <RadarChart dots={radar.dots} selected={selected} onSelect={setSelected} lang={lang} />
-      <p className={radarStyles.axisX}>{ja ? "稼ぐ力 ｜ 売上に対する営業キャッシュフロー →" : "Cash generation | Operating cash flow as % of revenue →"}</p>
+      <p className={radarStyles.axisX}>{ja ? "稼ぐ力 ｜ 売上に対する営業キャッシュフロー →" : "Cash margin | Operating cash flow as % of revenue →"}</p>
       <PickedDot dots={radar.dots} selected={selected} lang={lang} />
     </section>
   </div>;

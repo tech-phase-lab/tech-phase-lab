@@ -9,6 +9,7 @@ import {useRemembered} from '../features/use-remembered';
 import {shortRules,articleLink} from '@/lib/resolute/plan-short-rules';
 import type {PlanSnapshot} from '@/lib/resolute/plan-data';
 import {articleTime} from '@/lib/resolute/story-time';
+import {linkedStoryId,useStoryFlash} from '../features/linked-story';
 import s from './reference.module.css';
 
 /** The RIZEL line the feed assigned to a story. The frontend proxy passes approved lines to members only once
@@ -42,7 +43,9 @@ export function ShockList({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'
  * 「くわしく ▾」. Subgrid rows keep the ★ row, the impact row, the table and the line above リゼル level across the cards (a one-line
  * and a two-line headline never shift the rows below), and the cards end at the same height, also with one or two cards. */
 export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'|'en';sample:boolean;member?:ImpactMember}){
- const en=locale==='en',[open,setOpen]=useState<string|null>(null);
+ // Opened from 今日やること's 「★○のニュースを読む」 (?story=<id>, AD06): that card is open, brought into view and highlighted.
+ const [linked]=useState(()=>{const id=linkedStoryId();return feed.articles.slice(0,3).some(a=>a.id===id)?id:'';});
+ const en=locale==='en',[open,setOpen]=useState<string|null>(()=>linked||null),flash=useStoryFlash(linked,!!linked);
  const article=feed.articles.find(a=>a.id===open)??null,published=article?articleTime(article,locale):null,quote=article?assignedQuote(feed,article,sample):undefined;
  const firstLine=useFirstLine(!!article&&!sample);
  // あなたのルール (owner, Nov 27 trial): the member's own saved rules, shortest form, from the plan this tab already loaded (no new read).
@@ -50,7 +53,7 @@ export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja
  return <>
   <div className={s.shockGrid}>{feed.articles.slice(0,3).map(a=>{
    const q=assignedQuote(feed,a,sample),isOpen=a.id===open;
-   return <article key={a.id} className={s.shockCard} data-open={isOpen||undefined} style={{'--c':starColor(a.stars)} as CSSProperties}>
+   return <article key={a.id} className={s.shockCard} data-story-id={a.id} data-linked={flash&&a.id===linked||undefined} data-open={isOpen||undefined} style={{'--c':starColor(a.stars)} as CSSProperties}>
     <h3 className={s.cardHead}>{headline(a,locale,sample)}</h3>
     {a.stars!==null?<ShockBadge stars={a.stars} locale={locale}/>:<span className={s.waiting}>{noStarsLabel(a,locale)}</span>}
     <ImpactGauge impact={member?storyImpact(a.impact,member):undefined} locale={locale}/>
