@@ -3,7 +3,7 @@ import { readingParts, formatReading, type RiskMarket } from './risk.ts';
 import { isJapaneseText, isJapaneseHeadline } from './ja-text.ts';
 import { storyTerms, normalizeNote, RIZEL_LINES, RIZEL_MAX_CHARS, RIZEL_CLICHES, rizelEcho, RIZEL_ECHO_MAX } from './shock-picks.ts';
 import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
-import { priorityTopics } from './shock-priority.ts';
+import { priorityTopics, BIG_TECH_TICKERS } from './shock-priority.ts';
 import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
 import { namedCompanies, namedCompaniesAt, companyNameJa, otherCompanies, otherCompanyAliases } from './risk-companies.ts';
@@ -383,19 +383,25 @@ export function rescueStars(c: { title: string; tickers?: readonly string[]; mar
 // ---- Same news, same result (owner, Dec 8: the 12/8 edition gave 5 causal / 2 causal / 0 causal on three runs over the same news). ----
 /** The table ★ from which a single-company story's own measured move is a shock (STAR_BANDS.stock: 4% at the close or intraday). */
 export const COMPANY_SHOCK_STARS = 3;
-/** A measured company shock: single-company news about a must-capture topic (priorityTopics) whose own stock, measured on this
+/** A measured company shock: single-company news about a must-capture topic (priorityTopics), or about a big-tech company
+ * (BIG_TECH_TICKERS, MEGACAPS), whose own stock, measured on this
  * session, moved COMPANY_SHOCK_STARS or more by the owner's table, the headline not saying the other direction. Returns the size of
  * the stock's strongest move in % (close or intraday), 0 when it is not a shock. Pure numbers and headline rules: the same story on
  * the same session always gives the same answer (12/8: Tesla −11%, NVDA −5.8% / −8.8% intraday, Micron). */
 export function companyShock(c: { title: string; market?: RiskMarket | null }): number {
   const m = c?.market;
   if (!m || m.index !== 'company' || !m.company || !m.reading?.company) return 0;
-  if ((tableStars(m) ?? 0) < COMPANY_SHOCK_STARS || !priorityTopics(c.title).length) return 0;
+  // Dec 9 (audit): a big-tech company's own ≥4% move is a shock when the headline itself reports that move, whatever its other words
+  // (「Nvidia slides as investors weigh China demand」 named no must-capture topic, so a −6% NVDA day still depended on the model's first
+  // read). Without a must-capture topic the headline must state the move's direction (never 「Apple opens new store」 on a −5% day).
+  const priority = priorityTopics(c.title).length > 0, bigTech = BIG_TECH_TICKERS.has(m.company.ticker) || MEGACAPS.has(m.company.ticker);
+  if ((tableStars(m) ?? 0) < COMPANY_SHOCK_STARS || (!priority && !bigTech)) return 0;
   const x = m.reading.company, close = Number(x.changePercent), intra = intradayOf(x);
   const strongest = typeof intra === 'number' && Number.isFinite(intra) && Math.abs(intra) > Math.abs(close) ? intra : close;
   if (!Number.isFinite(strongest) || strongest === 0) return 0;
   const dir = headlineDirection(c.title);
   if (dir && dir !== (strongest > 0 ? 'up' : 'down')) return 0;
+  if (!priority && !dir) return 0;
   return Math.abs(strongest);
 }
 /** The measured numbers a cached cause verdict was given for (session, table ★, closes to 0.1%): a verdict is reused only for the
@@ -508,6 +514,10 @@ export function sameTopic(a: { title: string; tickers?: readonly string[] }, b: 
   const companies = ca.size > 0 && cb.length > 0;
   const ta = new Set(priorityTopics(a.title).map(t => t.key).filter(k => ONE_PER_TOPIC.has(k) && !(companies && k === 'crash')));
   if (priorityTopics(b.title).some(t => ta.has(t.key))) return true;
+  // Dec 9 (audit): two different named companies are never one topic by shared headline words (「Marvell raises outlook as AI data
+  // center demand surges」 and 「Credo revenue jumps as AI connectivity demand surges」 shared "demand" and "surges", so only one of
+  // the two measured results could be published on 12/2).
+  if (companies) return false;
   const ka = keyWords(a.title); let shared = 0;
   for (const w of keyWords(b.title)) if (ka.has(w)) shared++;
   return shared >= 2;
@@ -527,7 +537,11 @@ export function scoredOnOwnSession(c: { title: string; publishedAt: string }, se
 }
 
 /** Other countries' markets (Dec 2 rerun: an Asia-market story took the NASDAQ-100's ★5): the gauge is about the U.S. market. */
-export const FOREIGN_MARKET = /\b(?:Nikkei|Topix|Hang Seng|Kospi|Sensex|Nifty|FTSE|DAX|CAC 40|Stoxx|Shanghai Composite)\b|\b(?:Asia(?:n)?|Asia-Pacific|Europe(?:an)?|Japan(?:ese)?|Nikkei|Topix|China|Chinese|Hang Seng|Hong Kong|Shanghai|Shenzhen|Kospi|Korea(?:n)?|Taiwan(?:ese)?|India(?:n)?|Sensex|Nifty|FTSE|DAX|CAC|Stoxx|Australia(?:n)?|ASX)\b(?=.*\b(?:stocks?|shares|markets?|equities|index|indices|bourse|trading)\b)|(?:アジア|欧州|日本|中国|香港|韓国|台湾|インド)(?:株|市場)|日経平均|ハンセン|上海総合/i;
+/** Dec 9 (audit): the country had to be followed ANYWHERE later by a market word, so a U.S. company's own news that names a country
+ * ("Nvidia halts H20 sales to China, shares drop", "Nvidia falls as China probe widens; chip stocks slide") was taken for another
+ * country's market and dropped before the judgement. The country (or region) must now name the market itself: directly followed by
+ * the market word, at most one sector word between ("Asian stocks", "Hong Kong tech shares", "China's equities", "Asia markets"). */
+export const FOREIGN_MARKET = /\b(?:Nikkei|Topix|Hang Seng|Kospi|Sensex|Nifty|FTSE|DAX|CAC 40|Stoxx|Shanghai Composite)\b|\b(?:Asia(?:n)?|Asia-Pacific|Europe(?:an)?|Japan(?:ese)?|China|Chinese|Hong Kong|Shanghai|Shenzhen|Korea(?:n)?|Taiwan(?:ese)?|India(?:n)?|Australia(?:n)?|ASX|Emerging[- ]market)(?:['’]s)?\s+(?:(?:tech|chip|bank|property|auto|blue-chip|benchmark|stock|equity|technology|developed)\s+)?(?:stocks?|shares|markets?|equities|index|indices|indexes|bourses?|trading)\b|(?:アジア|欧州|日本|中国|香港|韓国|台湾|インド)(?:株|市場)|日経平均|ハンセン|上海総合/i;
 export const isForeignMarketStory = (title: string) => typeof title === 'string' && FOREIGN_MARKET.test(title.normalize('NFKC'));
 /** One Japanese form per name (Dec 2 rerun: 「黄仁勲」「黄氏」「Huang」「Jensen Huang」 in one edition). */
 export const JA_NAMES: readonly [RegExp, string][] = [

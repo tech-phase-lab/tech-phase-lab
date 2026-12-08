@@ -1,6 +1,7 @@
 import {isWrapTitle} from '../../lib/resolute/shock-redo.ts';
 import {sameEvent} from '../../lib/resolute/risk-scope.ts';
 import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
+import {priorityRank} from '../../lib/resolute/shock-priority.ts';
 /** Market news first when article pages are read (the page cap is spent on what can move stocks, not on lifestyle stories). */
 const MARKET_WORDS=/\b(?:stocks?|shares|Nasdaq|S&P|Dow|Wall Street|chips?|chipmakers?|semiconductors?|AI|Fed|rates?|yields?|Treasur\w+|earnings|guidance|outlook|oil|crude|tariffs?|inflation|jobs|payrolls|bitcoin|crypto\w*)\b/i;
 export const marketRelevant=t=>namedCompanies(t).length>0||MARKET_WORDS.test(t);
@@ -127,12 +128,17 @@ export async function readExtraSources({since,until,now=new Date(until),reader=s
  const stories=[];let dropped=0;
  for(const x of items.filter(x=>!isWrapTitle(x.title)).sort((a,b)=>marketRelevant(b.title)-marketRelevant(a.title))){
   // Headline-only sources: the headline and the description are the story (never the paywalled page).
-  if(x.headlineOnly){const body=headlineText(x.title,x.summary);if(body.length<MIN_HEADLINE_CHARS){dropped++;continue;}stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body,source:x.source,headlineOnly:true});continue;}
+  // Dec 9 (audit): a must-capture headline (shock-priority.ts) is kept with a short or missing description (「SpaceX and Tesla Call Off
+  // Talks for Would-Be Blockbuster Merger」 alone is 63 characters): the intake keeps must-capture stories with a short text too.
+  const must=priorityRank(x.title)!==null;
+  if(x.headlineOnly){const body=headlineText(x.title,x.summary);if(body.length<MIN_HEADLINE_CHARS&&!must){dropped++;continue;}stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body,source:x.source,headlineOnly:true});continue;}
   let body=x.summary;
   if(body.length<MIN_BODY_CHARS){
    const full=stories.find(s=>s.body.length>=MIN_BODY_CHARS&&sameEvent(s,x));
    body=full?full.body:(await reader.article(x.url))??'';
   }
+  // A must-capture teaser without a full text is kept as a headline-only story (its own headline and teaser, never the page).
+  if(body.length<MIN_BODY_CHARS&&must){stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body:headlineText(x.title,x.summary),source:x.source,headlineOnly:true});continue;}
   if(body.length<MIN_BODY_CHARS){dropped++;continue;}
   stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body,source:x.source});
  }
