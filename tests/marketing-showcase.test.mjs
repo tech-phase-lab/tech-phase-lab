@@ -111,3 +111,13 @@ test('the roster names are one file, read by scripts/research/company_wire.py an
   assert.match(python, /lib\/research\/company-subjects\.json/);
   assert.match(readFileSync(new URL('../Dockerfile.research-monitor', import.meta.url), 'utf8'), /COPY lib\/research\/company-subjects\.json lib\/research\/company-subjects\.json/);
 });
+
+// Owner, Dec 8: 速報 showed the GEV row 「GEベルノバがギネス世界記録樹立、子供向けに7万5000のSTEAM玩具寄付」.
+test('world-record stunts, toy donations and STEM outreach are not news; real deals and results are (owner, Dec 8)', () => {
+  for (const title of ['GE Vernova sets Guinness World Record, donates 75,000 STEAM toys to children',
+    'Micron volunteers build STEM kits for local schools', 'Intel employees donate backpacks to students'])
+    assert.equal(isNotNews(title), true, title);
+  assert.equal(isNotNews('GEベルノバがギネス世界記録樹立、子供向けに7万5000のSTEAM玩具寄付', 'x'), true);
+  for (const title of ['GE Vernova wins $2 billion grid order', 'GE Vernova raises 2026 guidance', 'Nvidia hits record revenue of $57 billion'])
+    assert.equal(isNotNews(title), false, title);
+});

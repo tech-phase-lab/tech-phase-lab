@@ -21,6 +21,9 @@ export const MARKETING_SHOWCASE_EN = new RegExp([
   String.raw`|\bbrings? (?:[\w'’-]+ ){0,5}(?:to life|magic)\b|\bholiday magic\b`,
   String.raw`|\bhow [A-Z][\w&.'’-]*(?: [A-Z][\w&.'’-]*){0,3} (?:uses|is using|used|built|builds|is building|scaled|scales|transformed|transforms|cut|saved|boosted)\b`,
   String.raw`|\b(?:builds?|built|creates?|created|makes?|made|scales?|scaled|powers?|powered|transforms?|transformed|reimagines?|reimagined) (?:[\w'’-]+ ){1,5}with (?:Gemini|Vertex AI|Google Cloud|Google Flow|Flow|Veo|Imagen|NotebookLM|Azure(?: AI)?|Copilot|Microsoft Foundry|Amazon Bedrock|AWS|Omniverse|NVIDIA (?:AI Enterprise|Omniverse|NIM)|NIM|Llama|Meta AI|ChatGPT|Claude)\b`,
+  // Owner, Dec 8 (速報 showed 「GEベルノバがギネス世界記録樹立、子供向けに7万5000のSTEAM玩具寄付」): world-record stunts, donations of toys
+  // or kits, STEM/STEAM outreach and volunteering carry no business fact.
+  String.raw`|\bguinness\b|\bworld records?\b|\b(?:donat(?:es?|ed|ing)|gift(?:s|ed|ing)?|distribut(?:es?|ed|ing))\b.{0,60}\b(?:toys?|kits?|backpacks|school supplies|meals)\b|\bSTEA?M (?:toys?|kits?|education|programs?|camps?|outreach)\b|\bvolunteer(?:s|ed|ing)?\b`,
 ].join(""), "i");
 /** The same posts as they were translated. */
-export const MARKETING_SHOWCASE_JA = /を見てみよう|見てみましょう|が作っているもの|(?:\d+|[一二三四五六七八九十]+)つの(?:方法|使い方|ヒント|アイデア|活用法)|(?:使い方|活用法|活用術|ヒント)\d+選|舞台裏|のヒント(?:集)?$|活用事例|(?:で|を使って|を活用して).{0,40}(?:物語|作品|夢|ビジョン|アイデア)を(?:実現|形に)|命を吹き込|ホリデーマジック/;
+export const MARKETING_SHOWCASE_JA = /ギネス|世界記録|(?:玩具|おもちゃ|キット|教材|学用品).{0,12}寄付|寄付.{0,20}(?:玩具|おもちゃ|キット|教材)|STEA?M(?:玩具|教育|キット|プログラム)|ボランティア|を見てみよう|見てみましょう|が作っているもの|(?:\d+|[一二三四五六七八九十]+)つの(?:方法|使い方|ヒント|アイデア|活用法)|(?:使い方|活用法|活用術|ヒント)\d+選|舞台裏|のヒント(?:集)?$|活用事例|(?:で|を使って|を活用して).{0,40}(?:物語|作品|夢|ビジョン|アイデア)を(?:実現|形に)|命を吹き込|ホリデーマジック/;
