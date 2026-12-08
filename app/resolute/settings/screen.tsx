@@ -17,8 +17,8 @@ import { recall, remember } from "@/lib/resolute/view-memory";
 
 const copy = {
   ja: { title: "言語とタイムゾーン", intro: "RESOLUTEで使う言語と、日時を表示する地域を設定します。",
-    language: "言語", choose: "選択してください", zone: "タイムゾーン", zoneHint: "例：Asia/Tokyo（日本）・America/New_York（米国東部）",
-    device: "端末のタイムゾーンを使う", deviceError: "端末の地域を取得できませんでした。入力してください。",
+    language: "言語", choose: "選択してください", zone: "タイムゾーン",
+    device: "端末のタイムゾーンを使う", deviceError: "端末の地域を取得できませんでした。一覧から選んでください。",
     save: "設定を保存", saving: "保存しています…", loading: "設定を読み込んでいます…",
     unset: "設定がまだ保存されていません。言語とタイムゾーンを選んで保存してください。",
     saved: "設定を保存しました。", changed: "変更はまだ保存されていません。", invalid: "言語と有効なタイムゾーンを選んでください。",
@@ -27,8 +27,8 @@ const copy = {
     reload: "保存済みの設定を再読込", login: "設定を保存するにはログインしてください。",
     account: "ログイン画面へ", afterLogin: "ログイン後にこの画面へ戻り、設定を再読込してください。" },
   en: { title: "Language & time zone", intro: "Choose the language for RESOLUTE and the time zone used to display dates and times.",
-    language: "Language", choose: "Please select", zone: "Time zone", zoneHint: "For example: Asia/Tokyo (Japan) or America/New_York (US Eastern)",
-    device: "Use this device’s time zone", deviceError: "We couldn’t detect your time zone. Please enter it.",
+    language: "Language", choose: "Please select", zone: "Time zone",
+    device: "Use this device’s time zone", deviceError: "We couldn’t detect your time zone. Please choose one from the list.",
     save: "Save settings", saving: "Saving…", loading: "Loading settings…",
     unset: "Your settings haven’t been saved yet. Choose a language and time zone, then save.",
     saved: "Settings saved.", changed: "You have unsaved changes.", invalid: "Choose a language and a valid time zone.",
@@ -37,6 +37,20 @@ const copy = {
     reload: "Reload saved settings", login: "Sign in to save your settings.", account: "Go to sign-in",
     afterLogin: "After signing in, return here and reload your settings." },
 };
+/** audit-fixes-1208 B13: the time zone is chosen from a list (it was typed, 「America/New_York」). The device's zone and a saved zone that
+ * is not listed here are added to the list under their own names. The Japanese names use only characters in RESOLUTE's font subset. */
+const ZONES: readonly (readonly [string, string, string])[] = [
+  ["Asia/Tokyo", "日本", "Japan"], ["America/New_York", "米国東部", "US Eastern"], ["America/Chicago", "米国中部", "US Central"],
+  ["America/Denver", "米国マウンテン", "US Mountain"], ["America/Los_Angeles", "米国太平洋", "US Pacific"], ["Pacific/Honolulu", "ハワイ", "Hawaii"],
+  ["Europe/London", "英国", "UK"], ["Europe/Paris", "ドイツ・フランス", "Germany & France"], ["Asia/Shanghai", "中国", "China"],
+  ["Asia/Taipei", "台湾", "Taiwan"], ["Asia/Seoul", "韓国", "South Korea"], ["Asia/Kolkata", "インド", "India"],
+  ["Australia/Sydney", "オーストラリア東部", "Australia Eastern"], ["UTC", "世界標準時", "UTC"],
+];
+/** The device's zone when it is a valid one, else Japan. */
+function deviceZone(): string {
+  try { return parsePreferences({ locale: "ja", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })?.timezone ?? "Asia/Tokyo"; }
+  catch { return "Asia/Tokyo"; }
+}
 type Phase = "loading" | "ready" | "saving" | "saved" | "signed-out" | "error";
 type Message = "unset" | "saved" | "changed" | "invalid" | "loadError" | "saveError" | "deviceError" | null;
 
@@ -68,14 +82,15 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
   function load(controller: AbortController) {
     return requestPreferences(undefined, controller.signal).then(value => {
       if (controller.signal.aborted) return;
-      setLocale(value.locale ?? ""); setTimezone(value.timezone ?? "");
+      // Nothing saved yet: the device's zone (else Japan) is chosen to start with (B13).
+      setLocale(value.locale ?? ""); setTimezone(value.timezone ?? deviceZone());
       // The saved language is used only when this tab has not shown one yet, so a reader on the English pages is not
       // switched to the saved (or Japanese) language just by opening settings.
       if (value.locale && !asked.current && recall("locale") === undefined) setViewLocale(value.locale);
       setLoaded(true); setPhase("ready"); setMessage(value.configured ? null : "unset");
     }, error => {
       if (controller.signal.aborted) return;
-      setLoaded(false);
+      setLoaded(false); setTimezone(current => current || deviceZone());
       const signedOut = error instanceof PreferencesError && error.kind === "signed-out";
       setPhase(signedOut ? "signed-out" : "error"); setMessage(signedOut ? null : "loadError");
     });
@@ -144,12 +159,11 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
                 onClick={() => { setLocale(value); setMessage("changed"); }}>{name}</button>)}
           </div>
           <label htmlFor="resolute-timezone" className={styles.label}>{c.zone}</label>
-          <input id="resolute-timezone" name="timezone" required maxLength={100} list="resolute-zones"
-            autoComplete="off" spellCheck={false} value={timezone} aria-describedby="zone-hint"
-            onChange={event => { setTimezone(event.target.value); setMessage("changed"); }} />
-          <datalist id="resolute-zones"><option value="Asia/Tokyo" /><option value="America/New_York" />
-            <option value="America/Los_Angeles" /><option value="Europe/London" /><option value="UTC" /></datalist>
-          <p id="zone-hint" className={styles.hint}>{c.zoneHint}</p>
+          <select id="resolute-timezone" name="timezone" required className={styles.zone} value={timezone}
+            onChange={event => { setTimezone(event.target.value); setMessage("changed"); }}>
+            {timezone && !ZONES.some(([zone]) => zone === timezone) ? <option value={timezone}>{timezone}</option> : null}
+            {ZONES.map(([zone, ja, english]) => <option key={zone} value={zone}>{en ? `${english} (${zone})` : `${ja}（${zone}）`}</option>)}
+          </select>
           <button type="button" className={d.secondary} onClick={useDeviceZone}>{c.device}</button>
           <button type="submit" className={d.primary}>{phase === "saving" ? c.saving : c.save}</button>
         </fieldset>

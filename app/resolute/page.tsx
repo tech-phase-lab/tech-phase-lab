@@ -11,7 +11,7 @@ import ResoluteIdentity from "./identity";
 import EntryGate from "./entry-gate";
 import Landing from "./lp/landing";
 import LandingEn from "./lp/landing-en";
-export const metadata: Metadata = { title: "RESOLUTE | Your investing rules", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "RESOLUTE | あなたの投資ルール", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 export default async function ResolutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
  if(!membershipConfigured()) return <HomeScreen />;

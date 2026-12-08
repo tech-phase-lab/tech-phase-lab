@@ -55,3 +55,12 @@ export function displayDayKey(value: When, lang: DisplayLang) {
 export function displayDateTime(value: When, lang: DisplayLang) {
   return `${formatDisplay(value, lang, { year: "numeric", month: "numeric", day: "numeric", hour: lang === "ja" ? "numeric" : "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })} ${zoneLabel(lang)}`;
 }
+
+/** audit-fixes-1208 B3: a calendar date as the screen shows it — "12/7" in Japanese, "Dec 7" in English ("2026年12月7日" / "Dec 7, 2026" with
+ * `year`), never "2026-12-07". `date` is a "YYYY-MM-DD" day (read as that day, no zone shift) or an instant (read in the display zone). */
+export function dayLabel(date: When, lang: DisplayLang, year = false) {
+  const plainDay = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const at = plainDay ? new Date(`${date}T12:00:00Z`) : toDate(date);
+  const options: Intl.DateTimeFormatOptions = { month: lang === "ja" ? (year ? "long" : "numeric") : "short", day: "numeric", ...(year ? { year: "numeric" } as const : {}) };
+  return new Intl.DateTimeFormat(localeFor(lang), { ...options, timeZone: plainDay ? "UTC" : zoneFor(lang) }).format(at);
+}

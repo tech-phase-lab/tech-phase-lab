@@ -5,7 +5,15 @@ export type DiveCurrency = "USD" | "EUR" | "TWD" | "KRW";
 export const DIVE_CURRENCIES: readonly DiveCurrency[] = ["USD", "EUR", "TWD", "KRW"];
 type Lang = "ja" | "en";
 
-const trim = (value: number, places: number) => { const text = value.toFixed(places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
+/** `value` at `places` decimals, rounded half up on its decimal digits, as the monitor's writers round (Python Decimal ROUND_HALF_UP).
+ * toFixed rounds the binary value instead, so 4.095 became 4.09 on the chart while the card's text said 4.10 (member audit P02, Dec 8:
+ * MRVL "$3.71–4.09B" beside "$3.71–4.10B"). Every amount of the deep dive goes through this one rounding. */
+export function fixedHalfUp(value: number, places: number): string {
+  const abs = Math.abs(value), shifted = Math.round(Number(`${abs}e${places}`));
+  const rounded = Number.isFinite(shifted) && !String(abs).includes("e") ? Number(`${shifted}e-${places}`) : abs;
+  return `${value < 0 && rounded !== 0 ? "-" : ""}${rounded.toFixed(places)}`;
+}
+const trim = (value: number, places: number) => { const text = fixedHalfUp(value, places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
 const group = (text: string) => { const [whole, fraction] = text.split("."); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : ""); };
 
 /** The scale of the chart, the outlook range and the revenue tile: 億 (10^8) for USD/EUR/TWD, 兆 (10^12) for KRW in Japanese;
@@ -24,7 +32,7 @@ const PER_SHARE: Record<DiveCurrency, { ja: string; en: string; places: number }
 export function diveScaled(million: number, currency: DiveCurrency, lang: Lang, places = 2): string {
   const unit = UNIT[currency];
   // Japanese drops trailing zeros (113.15億ドル, 5.8億ドル); English keeps the fixed places ($11.30B), as MU's dive always has.
-  return lang === "ja" ? group(trim(million / unit.jaDivisor, places)) : group((million / unit.enDivisor).toFixed(places));
+  return lang === "ja" ? group(trim(million / unit.jaDivisor, places)) : group(fixedHalfUp(million / unit.enDivisor, places));
 }
 /** The scale unit for a caption: "億ドル", "$B", "₩T". */
 export function diveUnit(currency: DiveCurrency, lang: Lang): string {
@@ -40,6 +48,6 @@ export function diveMoney(million: number, currency: DiveCurrency, lang: Lang): 
 }
 /** A per-share amount: "1.23ドル" / "$1.23", "2,345ウォン" / "₩2,345". */
 export function divePerShare(value: number, currency: DiveCurrency, lang: Lang): string {
-  const unit = PER_SHARE[currency], sign = value < 0 ? "−" : "", text = group(Math.abs(value).toFixed(unit.places));
+  const unit = PER_SHARE[currency], sign = value < 0 ? "−" : "", text = group(fixedHalfUp(Math.abs(value), unit.places));
   return lang === "ja" ? `${sign}${text}${unit.ja}` : `${sign}${unit.en}${text}`;
 }

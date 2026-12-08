@@ -3,7 +3,7 @@ import { getMembership, membershipConfigured } from "@/lib/membership/server";
 import { proPageAllowed } from "@/lib/membership/pro-access";
 import PortfolioScreen from "./screen";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "米国株の資産管理 | Tech Phase", robots: { index: false, follow: false } };
+export const metadata = { title: "米国株の資産管理 | Tech Phase Research", robots: { index: false, follow: false } };
 export default async function Page() {
   if (!membershipConfigured()) return <p>会員機能に接続できませんでした。</p>;
   const member = await getMembership();

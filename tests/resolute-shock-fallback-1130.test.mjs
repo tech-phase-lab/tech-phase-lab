@@ -53,7 +53,7 @@ test('display fallback: today missing, failed, still running or empty → the la
   await putDay(pool,'2026-11-30','ready',[]);
   const quiet=await publicRiskFeed(pool,false,NOON_1130);
   assert.equal(quiet.date,'2026-11-28');assert.equal(quiet.previous.reason,'quiet');
-  assert.match(previousEditionText(quiet,'ja').line,/^今日は、気にするニュースはありません。/);
+  assert.match(previousEditionText(quiet,'ja').line,/^今日は大きなニュースはありません。\d+\/\d+のニュースを表示しています$/);
   // Today's own edition is shown as itself, with no label.
   await putDay(pool,'2026-11-30','processing',[]);await db.query("UPDATE resolute.risk_days SET state='ready',articles=$1::jsonb WHERE day='2026-11-30'",[JSON.stringify([story('Today story',3)])]);
   const own=await publicRiskFeed(pool,false,NOON_1130);
