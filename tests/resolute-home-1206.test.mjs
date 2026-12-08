@@ -116,8 +116,8 @@ test('day types: the owner’s lines and rows for each of the five days; いつ�
  assert.equal(chase.headline.ja,'浮かれて買い足さない');assert.equal(chase.line.ja,'★4のニュースで大きく上がった日です。');
  assert.deepEqual(rows(chase),[['★4のニュースを読む','›'],['上昇した日のページを開く','›']]);assert.equal(chase.tasks[0].href,'/resolute/news?story=a1');
  assert.equal(still.headline.ja,'むやみに動かない');assert.equal(still.line.ja,'★4のニュースですが、ラインには届いていません。');
- assert.deepEqual(rows(still),[['★4のニュースを読む','›'],['NVDAは−15%まで待つ','あと6.8%'],['下落した日のページを開く','›']]);
- assert.equal(still.tasks[2].href,'/resolute/notebook?chapter=decline');assert.equal(still.tasks[1].value.en,'6.8 pts to go');
+ assert.deepEqual(rows(still),[['★4のニュースを読む','›'],['NVDAは−15%まで待つ','あと7.4%'],['下落した日のページを開く','›']]);
+ assert.equal(still.tasks[2].href,'/resolute/notebook?chapter=decline');assert.equal(still.tasks[1].value.en,'7.4% away');
  assert.equal(usual.headline.ja,'いつも通りでいい');assert.equal(usual.line.ja,'大きなニュースはなく、ラインにも届いていません。');assert.deepEqual(usual.tasks,[]);
  assert.deepEqual(Object.values(TODAY_HEADLINES).map(h=>h.ja),['決めたラインに届いた','決めていた買い増しの日','買いすぎに気をつける','浮かれて買い足さない','むやみに動かない','いつも通りでいい']);
  for(const v of scenarios()){assert.ok(v.tasks.length<=3);for(const t of [v.line?.ja??'',v.line?.en??'',...v.tasks.flatMap(t=>[t.text.ja,t.text.en,t.value?.ja??'',t.value?.en??''])])assert.doesNotMatch(t,/[()（）]|…/);}
