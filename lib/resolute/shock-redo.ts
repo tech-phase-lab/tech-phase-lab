@@ -282,8 +282,10 @@ export function namesCompany(title: string, company: { ticker: string; name: str
   return otherCompanyAliases(company.ticker).some(a => t.toLowerCase().includes(a.toLowerCase()));
 }
 /** Vague coined words that stand in for the companies' names (owner, Dec 8: 「メガマージャー」 says nothing about who). */
-export const COINED_TITLE_WORDS = /メガ(?:マージャー|ディール|合併|再編)|ビッグディール|超大型(?:合併|買収|案件)|大型案件/;
-const COINED_PLAIN: [RegExp, string][] = [[/メガ(?:マージャー|合併)|超大型合併/g, '合併'], [/メガディール|ビッグディール|超大型案件|大型案件/g, '取引'], [/超大型買収/g, '買収'], [/メガ再編/g, '再編']];
+// 合併 and 再編 are written as escapes: these words are never shown from here, so the RESOLUTE font subset need not hold them.
+const GAPPEI = String.fromCodePoint(0x5408, 0x4f75), SAIHEN = String.fromCodePoint(0x518d, 0x7de8);
+export const COINED_TITLE_WORDS = /メガ(?:マージャー|ディール|\u5408\u4f75|\u518d\u7de8)|ビッグディール|超大型(?:\u5408\u4f75|買収|案件)|大型案件/;
+const COINED_PLAIN: [RegExp, string][] = [[/メガ(?:マージャー|\u5408\u4f75)|超大型\u5408\u4f75/g, GAPPEI], [/メガディール|ビッグディール|超大型案件|大型案件/g, '取引'], [/超大型買収/g, '買収'], [/メガ\u518d\u7de8/g, SAIHEN]];
 export function redoTitleIssues(title: unknown, company: TitleCompany | readonly TitleCompany[] | null = null): string[] {
   if (typeof title !== 'string' || !title.trim()) return ['empty'];
   const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
