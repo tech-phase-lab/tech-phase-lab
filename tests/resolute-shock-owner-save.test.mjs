@@ -156,7 +156,7 @@ test('intake: the not-news stories never reach the AI; the Nasdaq-100 removal st
  const {stories,diagnostics}=editionIntake(feed,run);
  const titles=stories.map(s=>s.title);
  for(const t of ['NASDAQ futures up 300','Stocks making the biggest moves midday: NVDA, TSLA','Nvidia Stock: Selloff Overdone','Is Broadcom Still A Buy After The Rally?'])assert.ok(!titles.includes(t),t);
- assert.deepEqual(diagnostics.notNews,{futures:1,opinion:2,chatter:1,'price-only':0});
+ assert.deepEqual(diagnostics.notNews,{futures:1,opinion:2,chatter:1,'price-only':0,'law-firm':0});
  assert.equal(stories.filter(s=>s.group==='company')[0].title,'Nebius and CoreWeave set to be removed from the Nasdaq-100 in annual reconstitution');
  assert.ok(titles.includes('Micron raises guidance on HBM demand'));
 });

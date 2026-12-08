@@ -17,6 +17,7 @@ import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
 import {duringSession,newsInstant} from '../../lib/resolute/risk-market.ts';
+import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
 
 /** Shock Gauge redesign worker (owner pack shock-gauge-redo-1202). Off unless RESOLUTE_SHOCK_REDO is 'true' (the switch waits for the
  * owner's approval of the 10-day backtest). Runs:
@@ -529,7 +530,13 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  }
  if(cryptoDay.shock){
   const cs=cryptoStars(crypto.btc),dir=crypto.btc.changePercent<0?'down':'up';
-  for(const x of ranked)if(cryptoSide(x)){x.c=asMarketWide(x.c);x.stars=Math.max(x.stars??0,cs);x.crypto=true;if(x.v.causal!==true)x.v={...x.v,causal:true,reason:CRYPTO_REASON};}
+  // Dec 9 (production backtest, 12/4 edition): only a crypto story that reports the crash itself (cryptoShockHeadline) or that the
+  // judgement called causal takes the bitcoin move; 「Stablecoin demand bolsters dollar, lowers Treasury yields, BIS study shows」 took a
+  // ★3 place on a SOX +5% day. The other crypto stories are listed, never picked.
+  for(const x of ranked)if(cryptoSide(x)){
+   if(x.v.causal!==true&&!cryptoShockHeadline(x.c.title)){x.stars=null;continue;}
+   x.c=asMarketWide(x.c);x.stars=Math.max(x.stars??0,cs);x.crypto=true;if(x.v.causal!==true)x.v={...x.v,causal:true,reason:CRYPTO_REASON};
+  }
   if(!ranked.some(x=>x.crypto)){
    const best=pool.filter(c=>isCryptoStory(c.title,c.tickers??[])&&(!headlineDirection(c.title)||headlineDirection(c.title)===dir))
     .sort((a,b)=>Number(cryptoShockHeadline(b.title))-Number(cryptoShockHeadline(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
@@ -539,7 +546,10 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // Not an extreme crypto move (or not measured): a crypto story is listed but never picked (owner, Dec 6: U.S. stocks first).
  else for(const x of ranked)if(cryptoSide(x))x.stars=null;
  // Deterministic order: ★, then the measured company shocks (largest move first), then the pool's order (never the model's).
- ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||companyShock(b.c)-companyShock(a.c)||a.order-b.order);
+ // Dec 9 (production backtest, 12/8): on the same move a story about one company comes before a story naming several (「S&P 500:
+ // Tesla and Nvidia losses extend selloff」 took Tesla's place and, sharing Nvidia, also kept Nvidia's own story out).
+ const named=c=>Math.max(1,new Set([...namedCompanies(c.title),...(c.tickers??[])]).size);
+ ranked.sort((a,b)=>(b.stars??0)-(a.stars??0)||companyShock(b.c)-companyShock(a.c)||named(a.c)-named(b.c)||a.order-b.order);
  const measuredOf=(x,cand)=>[...ndxLine(cand),...(x.crypto?cryptoLines(crypto):[])];
  const candidates=[],entries=[];let summaries=0,lines=0,titlesTranslated=0;const written=[],titleFixes={redraft:0,fallback:0};
  // The lines that broke only the repeat codes, and the stories already drafted (the rescue pass reuses them, never pays twice).
@@ -624,14 +634,15 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  let fallback=null;
  // Dec 8: the fallback never takes the place of a measured company shock; a plan full of them already explains the day.
  const evictable=()=>{for(let i=entries.length-1;i>=0;i--)if(!entries[i].shock)return i;return -1;};
- const noMarketPick=!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company';});
+ // A crypto story is not the market-wide pick of a stock-market move (Dec 9 backtest, 12/4: two crypto stories, no chip story on SOX +5%).
+ const noMarketPick=!entries.some(e=>{const c=candidates.find(k=>k.id===e.id);return c&&c.market.index!=='company'&&!e.crypto;});
  if(dayStars>=BIG_DAY_STARS&&noMarketPick&&entries.length>=REDO_POLICY.maxStories&&evictable()<0)fallback='explained';
  else if(dayStars>=BIG_DAY_STARS&&noMarketPick){
   // The side that drove the ★: the chip index when its row is higher than the large-cap row (dayDriver).
   const {soxDrove,dir}=driver;
   const rank=c=>(soxDrove?(storyScope(c.title)==='semis'?0:1):(storyScope(c.title)==='market'?0:1))*4+(dir&&headlineDirection(c.title)===dir?0:2)+(isWrapTitle(c.title)?0:1);
   // Dec 9: up to BIG_DAY_FALLBACK_TRIES stories (12/5 and 12/8 ran out of the three with 'summary' / 'gate').
-  const options=daySide.filter(c=>!notNew.has(c.id)&&!previous.some(p=>sameEvent(p,c))&&!isCryptoStory(c.title,c.tickers??[])&&(!dir||!headlineDirection(c.title)||headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c))&&!candidates.some(k=>k.id===c.id&&k.withheld))
+  const options=daySide.filter(c=>!notNew.has(c.id)&&!previous.some(p=>sameEvent(p,c))&&!isCryptoStory(c.title,c.tickers??[])&&/* Dec 9 backtest (12/2: 「Anthropic seen joining Nasdaq-100」 as the story of a SOX +5% day): the story states the move, or is a wrap */(isWrapTitle(c.title)||!!dir&&headlineDirection(c.title)===dir)&&!entries.some(e=>sameTopic(e.story,c))&&!candidates.some(k=>k.id===c.id&&k.withheld))
    .sort((a,b)=>rank(a)-rank(b)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)||String(a.id).localeCompare(String(b.id))).slice(0,BIG_DAY_FALLBACK_TRIES);
   fallback='none';
   for(const pick of options){
@@ -690,10 +701,12 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
     const at=candidates.indexOf(cand);
     cand=parseCandidate({...cand,suggested:{stars:o.stars,reason:cand.suggested.stars===null?RESCUE_REASON:cand.suggested.reason,by:cand.suggested.by}});restar={at,cand};
    }
-   const extraMeasured=[...ndxLine(cand),...(o.crypto?cryptoLines(crypto):[])];
+
    const article=publishedArticle(cand,{stars:o.stars,source:'auto',moves,edition});
    let parts=[];try{parts=readingParts(cand.market,'ja');}catch{parts=[];}
    const unmeasured=!parts.length;
+   // An unmeasured story's line never cites the session's numbers (Dec 9 backtest, 12/7: 「トランプをめぐる−2.6%の値動き」 for a Sunday story).
+   const extraMeasured=unmeasured?[]:[...ndxLine(cand),...(o.crypto?cryptoLines(crypto):[])];
    // The news checks first (never the line); then the line: the one already written, a new draft, or the safe line.
    const news=newsIssues({id:cand.id,url:cand.url,stars:o.stars,ja:cand.ja,market:cand.market,unmeasured});
    if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news,rescue:true}));continue;}
