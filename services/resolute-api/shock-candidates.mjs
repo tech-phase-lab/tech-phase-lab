@@ -677,8 +677,9 @@ async function publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,bu
 /** One-off (owner, Nov 30): produce TODAY's edition after the 08:20 JST publish run failed, was killed, did not run or published no
  * story, with the same selection the publish run uses (the owner's picks made before the deadline, else the planned three, else the
  * automatic selection from the day's news; the AI budget guard applies to every model call). Runs only when
- * RESOLUTE_SHOCK_PUBLISH_RETRY_DAY names today's JST date, at least STALE_CLAIM_MINUTES after the publish run, and only while today's
- * day is missing, failed, published with no story, or left 'processing' by a killed run. A day with stories is never replaced, and
+ * RESOLUTE_SHOCK_PUBLISH_RETRY_DAY names today's JST date, after the publish run time, and only while today's day is failed or
+ * published with no story (at once, owner Dec 7: also during the publish hour), or missing or left 'processing' by a killed run (only
+ * STALE_CLAIM_MINUTES after the publish run / the last update, so a run still in flight is never raced). A day with stories is never replaced, and
  * the claim (compare-and-set on resolute.risk_days) lets only one run publish. The selection reads the news exactly as the publish
  * run would have (its clock is the publish run time), so tomorrow's edition does not repeat today's stories. Left in place, the flag
  * does nothing once the day has stories, and nothing on any other day. */
@@ -686,17 +687,39 @@ export async function retryPublishDay({env=process.env,realNow=new Date(),pool,r
  const day=env?.RESOLUTE_SHOCK_PUBLISH_RETRY_DAY;
  if(!day)return {state:'retry-off'};
  const runAt=publishRunOf(realNow);
- if(day!==riskDate(realNow)||realNow.getTime()<runAt+STALE_CLAIM_MINUTES*60000)return {state:'retry-not-today',day};
+ if(day!==riskDate(realNow)||realNow.getTime()<runAt)return {state:'retry-not-today',day};
+ // A final day (failed, or published with no story) is retried at once. A missing day may still be in the publish run's hands (it
+ // stores the day only at the end), so it is produced only once the stale-claim margin has passed, like a 'processing' day.
+ const settled=realNow.getTime()>=runAt+STALE_CLAIM_MINUTES*60000;
  const stamp=realNow.toISOString(),stale=new Date(realNow.getTime()-STALE_CLAIM_MINUTES*60000).toISOString();
- const inserted=await pool.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1::date,'processing','[]',$2) ON CONFLICT(day) DO NOTHING RETURNING day",[day,stamp]);
+ const inserted=settled?await pool.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1::date,'processing','[]',$2) ON CONFLICT(day) DO NOTHING RETURNING day",[day,stamp]):{rows:[]};
  const claimed=inserted.rows.length||(await pool.query(`UPDATE resolute.risk_days SET state='processing',articles='[]',updated_at=$2 WHERE day=$1::date
   AND (state='failed' OR state='ready' AND jsonb_array_length(articles)=0 OR state='processing' AND updated_at<$3::timestamptz) RETURNING day`,[day,stamp,stale])).rows.length;
- if(!claimed)return {state:'retry-not-needed',day};
+ if(!claimed){
+  // Refused: the day has stories ('retry-not-needed'), or it is still in a run's hands ('retry-wait': missing or 'processing', younger than the margin).
+  const held=(await pool.query('SELECT state FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
+  return {state:!held||held.state==='processing'?'retry-wait':'retry-not-needed',day};
+ }
  // The candidates row: kept as it is (the owner's picks and the plan stay usable); created when the candidate run left none.
  await pool.query("INSERT INTO resolute.shock_candidates(day,state,built_at,published_at) VALUES($1::date,'failed',$2,$2) ON CONFLICT(day) DO UPDATE SET published_at=COALESCE(resolute.shock_candidates.published_at,EXCLUDED.published_at)",[day,stamp]);
  const row=(await pool.query(`SELECT ${PICK_COLUMNS} FROM resolute.shock_candidates WHERE day=$1::date`,[day])).rows[0]??{state:'failed'};
  try{const r=await publishClaimed({pool,readFeed,readMoves,now:new Date(runAt),budgetPool,fetcher,build,line,vary,log,day,row});return {...r,state:`retried-${r.state}`};}
  catch(error){await saveRiskDay(pool,day,null,realNow).catch(()=>{});const e=Error('SHOCK_PUBLISH_FAILED');e.code=typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED';throw e;}
+}
+
+/** The scheduled publish job's run (owner, Dec 7). In the publish hour the publish run goes first, exactly as before; when it finds the
+ * day already claimed (a manual run after the 08:20 run), the one-off retry runs at once, so a day published empty or failed is redone
+ * without waiting. Outside the publish hour only the retry can publish. `published` is the publish run's own result when the retry
+ * answered instead (logged too, so a refused takeover is still reported). */
+export async function publishOrRetry({hour,now=new Date(),env=process.env,...opts}){
+ if(hour){
+  const published=await publishPicks({...opts,now});
+  if(published.state!=='already-published')return {event:'RIZEL_SHOCK_PUBLISH',result:published};
+  const retry=await retryPublishDay({...opts,env,realNow:now});
+  return retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',result:published}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',result:retry,published};
+ }
+ const retry=await retryPublishDay({...opts,env,realNow:now});
+ return retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',result:{state:'outside-window'}}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',result:retry};
 }
 
 // ---- The owner's candidate mail (06:00 JST, 06:30 on an after-close earnings day). ----
