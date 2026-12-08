@@ -37,9 +37,12 @@ export async function warmMinute(now = Date.now(), alreadySpent = 0): Promise<Wa
   const releases = filings.then(() => Promise.all(due.map(({ ticker }) => pendingRelease(ticker, now).catch(() => null))));
   // Companies of the last few minutes whose refresh was skipped (a full minute) go first, then this minute's (statistics and series). The
   // retries only use room beyond what this minute's own companies need, so a retry never pushes today's companies out in turn.
+  // The one-credit series first, then the 50-credit statistics. Dec 8, 00:00 UTC: the four statistics took the minute to its ceiling and
+  // all four series (AAPL's among them) were skipped for one credit each. A skipped series has only three days of copies behind it
+  // (twelve-store keptSeries) and then price momentum is 「—」; skipped statistics keep the last good copy for seven days.
   const refresh = async ({ ticker }: { ticker: string }) => {
-    if (!await hasStatisticsToday(ticker, now)) await spend(ticker, "statistics", COST.statistics, () => warmStatistics(ticker, now));
     if (!await hasSeriesToday(ticker, now)) await spend(ticker, "series", COST.series, () => warmSeries(ticker, now));
+    if (!await hasStatisticsToday(ticker, now)) await spend(ticker, "statistics", COST.statistics, () => warmStatistics(ticker, now));
   };
   const own = new Set(due.map(d => d.ticker)), ownNeed = due.length * (COST.statistics + COST.series);
   for (const retry of retryTickers(universe, now).filter(r => !own.has(r.ticker))) {

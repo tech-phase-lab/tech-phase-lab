@@ -244,6 +244,21 @@ test("no stored statistics: price-to-sales from the filing (close × diluted sha
   assert.equal(buildSecMarketEvidence(ifrs, series, undefined, NOW).statistics, null);
 });
 
+// Production, Dec 8 00:00 UTC: "spent=200 ... skipped=IIIN:series,RMCO:series,AAPL:series,WING:series". The four 50-credit statistics took
+// the minute to its ceiling and the four one-credit series were skipped; at 08:22 the PRO check found AAPL's price momentum 「—」.
+test("a minute that fills up keeps the one-credit price series: the series go first, only a statistics read waits (Dec 8, AAPL)", () => withClock(Date.UTC(2026, 11, 8, 0, 0, 10), async clock => {
+  const p = provider(clock); p.site = 219;
+  const directory = Array.from({ length: 5541 }, (_, i) => ({ ticker: `C${i}`, cik: i, exchange: "NYSE" }));
+  const { warm } = await loadWarm(clock, { directory, needs: () => false });
+  const report = await warm.warmMinute(clock.now());
+  assert.equal(report.usedAtStart, 220);
+  assert.equal(p.calls.filter(c => c.startsWith("time_series:")).length, 4, "every company's series is refreshed");
+  assert.ok(!report.skipped.some(s => s.endsWith(":series")), report.skipped.join(","));
+  assert.equal(p.calls.filter(c => c.startsWith("statistics:")).length, 3); // 220 + 4 + 3 × 50 = 374; a fourth would make 424
+  assert.equal(report.skipped.filter(s => s.endsWith(":statistics")).length, 1);
+  assert.ok(p.peak <= WARM_CEILING, `peak ${p.peak}`);
+}));
+
 test("a company whose statistics were skipped in a full minute is tried first in the next minute with room, never from yesterday's minutes", () => withClock(Date.UTC(2026, 10, 15, 0, 5, 10), async clock => {
   const p = provider(clock); p.site = 300;
   const directory = Array.from({ length: 5600 }, (_, i) => ({ ticker: `C${i}`, cik: i, exchange: "NYSE" }));

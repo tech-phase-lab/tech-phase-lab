@@ -123,3 +123,44 @@ test("wiring: the statements (200 credits) and portfolio splits (20 a ticker a d
   assert.ok(splits.indexOf('durableGet("portfolio-splits"') < splits.indexOf("await reserveCredits(20"), "today's kept copy is read before any credit is asked");
   assert.match(splits, /await durablePut\("portfolio-splits", ticker, \{ at: read\.at, value: read\.splits \}\)/);
 });
+
+// Dec 8, 08:22 UTC: the PRO check found AAPL's and MSFT's price momentum 「—」 while every other figure was there. The price series is the
+// one copy whose loss shows on screen, so its read from the monitor is asked a second time when the monitor did not answer.
+async function loadCopies() {
+  const text = read("lib/research/twelve-copies.ts").replace('import "server-only";', "")
+    .replace(/import type [^;]*;/g, "")
+    .replace('"./twelve-copies-wire.ts"', JSON.stringify(new URL("../lib/research/twelve-copies-wire.ts", import.meta.url).href));
+  const { stripTypeScriptTypes } = await import("node:module");
+  return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(text)).toString("base64") + `#${Math.random()}`);
+}
+test("a series read the monitor did not answer is asked once more; an answer without the copy is not asked again (Dec 8)", async () => {
+  const realFetch = globalThis.fetch, env = { ...process.env };
+  process.env.RESEARCH_MONITOR_URL = "https://monitor.example"; process.env.RESEARCH_MONITOR_TOKEN = "t".repeat(40);
+  const series = { meta: { symbol: "AAPL" }, values: [] };
+  let calls = 0, mode = "lost-once";
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    assert.equal(String(url), "https://monitor.example/twelve/copies/get");
+    const { keys } = JSON.parse(init.body);
+    if (mode === "lost-once" && calls === 1) throw new DOMException("timed out", "TimeoutError");
+    if (mode === "down") throw new DOMException("timed out", "TimeoutError");
+    return Response.json({ ok: true, copies: mode === "none" ? {} : { [keys[0]]: { at: 1796688180000, value: series } } });
+  };
+  try {
+    const { durableGet } = await loadCopies();
+    assert.deepEqual(await durableGet("compare-series", ["AAPL"], 2), { AAPL: { at: 1796688180000, value: series } });
+    assert.equal(calls, 2, "lost once, answered the second time");
+    calls = 0;
+    assert.deepEqual(await durableGet("compare-series", ["AAPL"]), {}, "other copies are asked once, as before");
+    assert.equal(calls, 1);
+    calls = 0; mode = "none";
+    assert.deepEqual(await durableGet("compare-series", ["AAPL"], 2), {});
+    assert.equal(calls, 1, "an answer without the copy is final");
+    calls = 0; mode = "down";
+    assert.deepEqual(await durableGet("compare-series", ["AAPL"], 2), {}, "a monitor that is down is a miss, never an error");
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = realFetch; process.env = env;
+  }
+  assert.match(read("lib/research/twelve-store.ts"), /durableGet\("compare-series", \[ticker\], 2\)/);
+});

@@ -98,7 +98,8 @@ const readSeries = async (ticker: string): Promise<Series> => {
  *  comparison served in kix1 never saw the series the job stored in sfo1 (BRK-B against ORCL: 「株価 —」). */
 const SERIES_KEPT_DAYS = 3;
 async function keptSeries(ticker: string, now: number): Promise<Series | null> {
-  const kept = (await durableGet("compare-series", [ticker]).catch(() => ({})) as Record<string, { at: number; value: unknown }>)[ticker];
+  // Asked twice when the monitor does not answer: this copy is the last one before price momentum shows 「—」 (Dec 8, PRO check).
+  const kept = (await durableGet("compare-series", [ticker], 2).catch(() => ({})) as Record<string, { at: number; value: unknown }>)[ticker];
   if (!kept || kept.value === null || kept.value === undefined || now - kept.at > SERIES_KEPT_DAYS * 86400_000) return null;
   return { payload: kept.value, adjust: "splits", retrievedAt: new Date(kept.at).toISOString() };
 }

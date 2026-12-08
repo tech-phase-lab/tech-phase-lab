@@ -90,6 +90,34 @@ class MonitorProCompareTests(unittest.TestCase):
         self.assertFalse(watch.transient(["http-404"]))
 
 
+    def test_dec_8_momentum_without_its_price_series_is_asked_again_and_says_why(self):
+        """08:22 UTC: AAPL and MSFT had every figure but price momentum, whose price series the site could not read at that moment."""
+        def gap(ticker, why):
+            company = pro_company(ticker, missing=("momentum",))
+            company["why"] = {"momentum": why}
+            return company
+        lost = pro_payload(p5={"tickers": ["AAPL", "MSFT"], "ok": True, "companies": [
+            gap("AAPL", "Price data not loaded yet"), gap("MSFT", "Price data not loaded yet")]})
+        out = io.StringIO()
+        with redirect_stdout(out):
+            ok, codes = watch.monitor_pro_compare(ENV, fetch=site_fetch(lost, []), now=NOW)
+        self.assertEqual((ok, codes), (False, ["prices-2"]))
+        self.assertTrue(watch.transient(codes), "asked again ten minutes later before the owner is alerted")
+        detail = json.loads(out.getvalue().strip().splitlines()[1])["companies"]
+        self.assertEqual(detail["AAPL"]["why"], {"momentum": "Price data not loaded yet"}, "the log says why")
+        # A series that was read but is too short, or any other missing factor, is a real gap: alerted at once.
+        short = pro_payload(p5={"tickers": ["AAPL", "MSFT"], "ok": True, "companies": [
+            gap("AAPL", "Not enough price history"), gap("MSFT", "Price data not loaded yet")]})
+        with redirect_stdout(io.StringIO()):
+            _, mixed = watch.monitor_pro_compare(ENV, fetch=site_fetch(short, []), now=NOW)
+        self.assertEqual(mixed, ["prices-1", "factors-1"])
+        self.assertFalse(watch.transient(mixed))
+        claim = {"key": "cron:pro-compare", "category": "cron-check", "subject": "pro-compare", "transition": "opened",
+                 "severity": "critical", "errorCode": "cron-check-failed:pro-compare:prices-2"}
+        self.assertEqual(cron_report.push_message(claim)["body"],
+                         "2社の株価データを読み込めず、株価モメンタムが欠けています（10分おきに3回とも失敗。決算データは読めています）。")
+
+
 class MonitorLaneTests(unittest.TestCase):
     def setUp(self):
         global service
