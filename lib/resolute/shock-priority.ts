@@ -31,6 +31,7 @@ export function bigTechEvent(title: string): boolean {
   if (!HARD_EVENT.test(t)) return false;
   return AI_LABS.test(t) || namedCompanies(t).some(x => BIG_TECH_TICKERS.has(x));
 }
+const LAW_FIRM_AD_COPY = /\b(?:LLP|P\.C\.|P\.A\.|law (?:group|firm|offices?)|lead plaintiff|investors? with (?:substantial )?losses|encourages (?:investors|shareholders|stockholders)|(?:shareholder|stockholder|investor|deadline) alert|lawsuit deadline|on behalf of (?:long-term )?(?:stockholders|shareholders|investors)|discuss your rights|contact the firm)\b|\b(?:securities (?:fraud|law violations?)|class action)\b.*\b(?:contact|deadline|reminds?|announces?)\b/i;
 export const PRIORITY_TOPICS: readonly PriorityTopic[] = [
   { key: 'crash', ja: '急落・暴落', pattern: /\b(?:plung\w*|crash\w*|sell-?offs?|selloffs?|routs?|tumbl\w*|nosediv\w*|freefall)\b|急落|暴落|急反落|大暴落/i },
   // Index additions and removals (owner, Dec 1: CoreWeave and Nebius leaving the Nasdaq-100 is the kind of story to catch).
@@ -53,6 +54,9 @@ export const PRIORITY_TOPICS: readonly PriorityTopic[] = [
 /** The must-capture topics a headline is about, in priority order (empty when none). */
 export function priorityTopics(title: string): PriorityTopic[] {
   const t = typeof title === 'string' ? title.normalize('NFKC') : '';
+  // A law firm's class-action advertisement is never a must-capture topic (Dec 9; shock-news-kind.ts LAW_FIRM_AD, kept here as a
+  // plain copy: that module imports this one).
+  if (LAW_FIRM_AD_COPY.test(t)) return [];
   return PRIORITY_TOPICS.filter(p => p.test ? p.test(t) : p.pattern.test(t));
 }
 /** The headline's best priority rank (0 = the first topic), or null when it is about none of them. */

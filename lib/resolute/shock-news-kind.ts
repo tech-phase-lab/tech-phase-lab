@@ -6,8 +6,13 @@
 import { isBarePriceMove } from './risk-scope.ts';
 import { bigTechEvent } from './shock-priority.ts';
 
-export type NotNewsKind = 'futures' | 'opinion' | 'chatter' | 'price-only';
-export const NOT_NEWS_KINDS: readonly NotNewsKind[] = ['futures', 'opinion', 'chatter', 'price-only'];
+export type NotNewsKind = 'futures' | 'opinion' | 'chatter' | 'price-only' | 'law-firm';
+export const NOT_NEWS_KINDS: readonly NotNewsKind[] = ['futures', 'opinion', 'chatter', 'price-only', 'law-firm'];
+/** A law firm's class-action solicitation (Dec 9, production backtest: 「Nvidia sued for securities law violations - contact the DJS Law
+ * Group」, 「NVDA SHAREHOLDER ALERT: investors with losses may seek to lead the class action」 and 「INTC DEADLINE ALERT: Faruqi & Faruqi,
+ * LLP reminds investors」 were published as the day's news: the lawsuit words made them must-capture big-tech events). An advertisement,
+ * never news. A report of a lawsuit itself (「Nvidia faces class action over disclosures」) is not matched. */
+export const LAW_FIRM_AD = /\b(?:LLP|P\.C\.|P\.A\.|law (?:group|firm|offices?)|lead plaintiff|investors? with (?:substantial )?losses|encourages (?:investors|shareholders|stockholders)|(?:shareholder|stockholder|investor|deadline) alert|lawsuit deadline|on behalf of (?:long-term )?(?:stockholders|shareholders|investors)|discuss your rights|contact the firm)\b|\b(?:securities (?:fraud|law violations?)|class action)\b.*\b(?:contact|deadline|reminds?|announces?)\b/i;
 
 /** A headline about index futures or premarket index moves. */
 const FUTURES = /\b(?:(?:stock|equity|index|nasdaq(?:[- ]100)?|dow|s&p(?: 500)?|ndx|spx|es|nq)[- ]futures?|futures? (?:rise|rises|rose|fall|falls|fell|slip|slips|climb|climbs|jump|jumps|edge|edges|point|points|are|were|up|down|higher|lower|flat|mixed|gain|gains|drop|drops|rally|rallies|tick|ticks|steady|extend)|futures (?:market|contracts?) (?:up|down))\b|先物/i;
@@ -23,6 +28,7 @@ export function notNewsKind(title: string, publisher?: string | null): NotNewsKi
   const t = typeof title === 'string' ? title.normalize('NFKC').trim() : '';
   if (!t) return null;
   const p = typeof publisher === 'string' ? publisher.trim() : '';
+  if (LAW_FIRM_AD.test(t)) return 'law-firm';
   if (FUTURES.test(t)) return 'futures';
   if (OPINION.test(t)) return 'opinion';
   // Dec 7: an outlet that mostly writes opinion (Investor's Business Daily, Zacks, Seeking Alpha) also reports hard news; a headline
