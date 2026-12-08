@@ -155,6 +155,20 @@ export function stanceRepeats(ja: string, prior: readonly string[], news = ''): 
   }
   return [...hits];
 }
+/** The sentence endings of a line (the last three characters before 。), as the ending-repeat rule compares them. */
+export function lineEndings(x: string): string[] {
+  return x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));
+}
+/** What a rewrite must avoid (owner, Dec 8 follow-up: work hard so a repeated line is not published): the endings the day's other
+ * lines use, and the stance words and phrases this line shares with the day's and the recent lines, plus every core stance word
+ * (STANCE_KEYS) those lines already use. Given to the model explicitly, as lists. */
+export function lineBans(ja: string, facts: RedoLineFacts): { endings: string[]; stances: string[] } {
+  const prior = [...(facts.others ?? []), ...(facts.recent ?? [])].filter((p): p is string => typeof p === 'string' && !!p.trim());
+  const endings = [...new Set((facts.others ?? []).flatMap(lineEndings))];
+  const keys = STANCE_KEYS.filter(k => prior.some(p => p.normalize('NFKC').includes(k)));
+  const stances = [...new Set([...stanceRepeats(ja, prior, `${facts.title} ${facts.summary}`), ...keys])];
+  return { endings: endings.slice(0, 20), stances: stances.slice(0, 20) };
+}
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
 export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
   const raw = typeof line?.ja === 'string' ? line.ja : '';
@@ -195,9 +209,8 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
   // Endings vary across the day's comments (`others`: the lines already written today).
-  const endsOf = (x: string) => x.split(/(?<=[。！？!?])|\n/u).map(y => y.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(y => y.slice(-3));
-  const used = new Set((facts.others ?? []).flatMap(endsOf));
-  if (endsOf(ja).some(e => used.has(e))) codes.push('ending-repeat');
+  const used = new Set((facts.others ?? []).flatMap(lineEndings));
+  if (lineEndings(ja).some(e => used.has(e))) codes.push('ending-repeat');
   // The same advice as another line of the day or of the recent editions (owner, Dec 5).
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
