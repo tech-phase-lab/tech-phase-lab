@@ -32,7 +32,9 @@ Answers in progress are stored only in your browser and disappear after a certai
 - To bill for the service
 - To send emails about prices and renewals
 - To improve the service
-- Providing the Service and the Product (including signing in and managing contracts and purchases)
+- Providing the Service and the Product
+
+- Signing in, and managing contracts and purchases
 
 - Automatic renewal charges and renewal notices
 

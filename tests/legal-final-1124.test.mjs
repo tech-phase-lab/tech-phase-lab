@@ -165,12 +165,12 @@ test('特商法: start within 2 days of payment and "no withdrawal after applyin
 test('privacy: the four purposes first, the existing ones not covered by them kept', () => {
   const ja = privacyJa.split('## 3. 利用目的')[1].split('## 4.')[0].split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2));
   assert.deepEqual(ja, ['会員登録と本人確認のため', 'サービスの料金の請求のため', '料金や更新のご案内メールを送るため', 'サービスの向上のため',
-    '本サービスと本商品の提供（ログイン、契約と購入の管理を含む）', '自動更新の課金と、更新時期のお知らせ', '診断の結果とルールの保存と表示', '通知の送信', 'お問い合わせへの回答', '不正利用の防止と障害の原因調査', '重要なお知らせの連絡']);
+    '本サービスと本商品の提供', 'ログインと、契約・購入の管理', '自動更新の課金と、更新時期のお知らせ', '診断の結果とルールの保存と表示', '通知の送信', 'お問い合わせへの回答', '不正利用の防止と障害の原因調査', '重要なお知らせの連絡']);
   // Owner, Dec 7: the third-party sentence lives here since the external-provider section was removed.
   assert.ok(privacyJa.split('## 3. 利用目的')[1].split('## 4.')[0].includes('個人情報保護法で認められる場合を除き、ご本人の同意なく個人データを第三者に提供しません。'));
   assert.ok(privacyEn.includes('We do not provide personal data to third parties without your consent, except as permitted by the Act on the Protection of Personal Information.'));
   const en = privacyEn.split('## 3. How We Use Information')[1].split('## 4.')[0].split('\n').filter(l => l.startsWith('- '));
-  assert.equal(en.length, 11); assert.equal(en[0], '- To register members and verify their identity');
+  assert.equal(en.length, 12); assert.equal(en[0], '- To register members and verify their identity');
 });
 
 test('name: 「危険度チェッカー」 / "Risk Checker" appear nowhere a user can see', () => {
