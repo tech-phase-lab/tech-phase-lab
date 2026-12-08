@@ -32,7 +32,13 @@ Answers in progress are stored only in your browser and disappear after a certai
 - To bill for the service
 - To send emails about prices and renewals
 - To improve the service
-- Providing the Service and the Product, signing in, managing contracts and purchases, renewal notices, automatic renewal charges, saving and showing quiz results and rules, and notifications based on your rules
+- Providing the Service and the Product
+
+- Signing in, and managing contracts and purchases
+
+- Automatic renewal charges and renewal notices
+
+- Saving and showing quiz results and rules
 - Sending notifications
 - Answering inquiries
 - Preventing misuse and investigating the causes of failures

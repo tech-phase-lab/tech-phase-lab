@@ -167,7 +167,7 @@ test("RESOLUTE can measure the top inset (viewport-fit=cover), asks again quietl
   assert.match(await read("../app/resolute/layout.tsx"), /viewportFit: "cover"/);
   const shell = await read("../app/resolute/tool-shell.tsx");
   assert.match(shell, /const retryLater=/);
-  assert.match(shell, /r\.status===401\) \{if\(!retryLater\(\)\) \{forget\(\);setAccess\("signed-out"\);\}/);
+  assert.match(shell, /r\.status===401\) \{if\(signedOut \|\| !retryLater\(\)\) \{forget\(\);setAccess\("signed-out"\);\}/);
   assert.match(shell, /\/resolute\/settings#home-screen/);
   const settings = await read("../app/resolute/settings/screen.tsx");
   assert.match(settings, /id="home-screen"/);

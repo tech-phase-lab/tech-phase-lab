@@ -253,6 +253,33 @@
       ]
     },
     {
+      "id": "META",
+      "ticker": "META",
+      "name": "Meta Platforms",
+      "sub": "SNS・AI",
+      "sub_en": "Social & AI",
+      "sub_short": "SNS・AI",
+      "sub_short_en": "Social",
+      "row": 1,
+      "relations": [
+        {
+          "type": "down",
+          "text": "Metaの自社AI半導体MTIAを支える技術を2029年まで提供する計画。初期のコミットメントは1GW超",
+          "text_en": "Plans to deliver technology supporting Meta’s MTIA chips through 2029; the initial commitment exceeds 1GW",
+          "source": {
+            "label": "Broadcom の発表(2026年4月)",
+            "label_en": "Broadcom announcement (April 2026)",
+            "url": "https://www.broadcom.com/company/news/product-releases/64236",
+            "level": "official",
+            "date": "2026-04-14",
+            "quote": "Broadcom will deliver technology supporting Meta Training and Inference Accelerator (MTIA) chips",
+            "note": "初期1GW超のコミットメントは、全てが稼働済みという意味ではありません。",
+            "note_en": "The initial commitment of over 1GW does not mean it is all operating."
+          }
+        }
+      ]
+    },
+    {
       "id": "Anthropic",
       "ticker": "Anthropic",
       "name": "Anthropic",

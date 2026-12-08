@@ -408,6 +408,33 @@
         }
       ],
       "name_en": "Mitsubishi UFJ Financial Group (MUFG)"
+    },
+    {
+      "id": "NET",
+      "ticker": "NET",
+      "name": "Cloudflare",
+      "sub": "ネットワーク・セキュリティ",
+      "sub_en": "Network & security",
+      "sub_short": "通信網",
+      "sub_short_en": "Security",
+      "row": 2,
+      "relations": [
+        {
+          "type": "tie",
+          "text": "Cloudflareの防御・負荷分散などを、NebiusのAPIとコンソールから使えるようにする提携",
+          "text_en": "Partnership to make Cloudflare’s application security and delivery services accessible through the Nebius API and console",
+          "source": {
+            "label": "Nebius ニュースルーム の発表(2026-12-08)",
+            "label_en": "Nebius newsroom press release (2026-12-08)",
+            "url": "https://nebius.com/newsroom/cloudflare-and-nebius-partner-to-simplify-and-secure-ai-production-for-enterprises",
+            "level": "official",
+            "date": "2026-12-08",
+            "quote": "The companies will deliver a native integration to make Cloudflare’s application security and delivery services accessible directly through the Nebius API and console.",
+            "note": "統合は今後提供される予定です。",
+            "note_en": "The integration is planned, not yet delivered."
+          }
+        }
+      ]
     }
   ],
   "far": [],

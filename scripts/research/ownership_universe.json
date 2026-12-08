@@ -1,5 +1,5 @@
 {
- "note": "Fallback universe for ownership_data.py: the Value Check \"tech\" list as built on 2026-11-22 (Theme Ranking tech tickers + Nasdaq-100 technology/telecom and semiconductor members + S&P 500 IT and semiconductor members + listed U.S. semiconductor/software names). lib/research/value-check-universe.json is read instead when it exists; the 22 watched companies (providers.json) are always added. cusips: 13F CUSIPs per ticker (common stock / ADS), matched on 13F NAMEOFISSUER in the SEC Form 13F data set 2026-06..08 and reviewed. adsShares: ordinary shares per ADS for ADR listings (13F counts ADS).",
+ "note": "Fallback universe for ownership_data.py: the Value Check \"tech\" list as built on 2026-11-22 (Theme Ranking tech tickers + Nasdaq-100 technology/telecom and semiconductor members + S&P 500 IT and semiconductor members + listed U.S. semiconductor/software names). lib/research/value-check-universe.json is read instead when it exists; the 22 watched companies (providers.json) are always added. cusips: 13F CUSIPs per ticker (common stock / ADS), matched on 13F NAMEOFISSUER in the SEC Form 13F data set 2026-06..08 and reviewed. adsShares: ordinary shares per ADS for ADR listings (13F counts ADS). extra (Dec 8): large platforms followed by the whale page beyond the Value Check list (always added, like the watched companies). CUSIPs: AMZN 023135106, TSLA 88160R101, NFLX 64110L106 as in the Capital Map 13F holdings; SKHY 78392B206 is the ADS CUSIP on the issuer's Schedule 13G cover page (SEC accession 0001193125-26-459140: one ADS = one-tenth of a common share, no CUSIP for the common shares).",
  "tech": [
   "NVDA",
   "AMD",
@@ -158,6 +158,12 @@
   "DIOD",
   "AMBA"
  ],
+ "extra": [
+  "GOOGL",
+  "AMZN",
+  "TSLA",
+  "NFLX"
+ ],
  "cik": {
   "AAOI": 1158114,
   "AAPL": 320193,
@@ -174,6 +180,7 @@
   "AMBA": 1280263,
   "AMD": 2488,
   "AMKR": 1047127,
+  "AMZN": 1018724,
   "ANET": 1596532,
   "APH": 820313,
   "APLD": 1144879,
@@ -257,6 +264,7 @@
   "MU": 723125,
   "NBIS": 1513845,
   "NET": 1477333,
+  "NFLX": 1065280,
   "NOW": 1373715,
   "NTAP": 1002047,
   "NTNX": 1618732,
@@ -303,6 +311,7 @@
   "TMUS": 1283699,
   "TRI": 1075124,
   "TRMB": 864749,
+  "TSLA": 1318605,
   "TSM": 1046179,
   "TTD": 1671933,
   "TWLO": 1447669,
@@ -362,6 +371,9 @@
   ],
   "AMKR": [
    "031652100"
+  ],
+  "AMZN": [
+   "023135106"
   ],
   "ANET": [
    "040413205",
@@ -616,6 +628,9 @@
   "NET": [
    "18915M107"
   ],
+  "NFLX": [
+   "64110L106"
+  ],
   "NOW": [
    "81762P102"
   ],
@@ -700,6 +715,9 @@
   "SITM": [
    "82982T106"
   ],
+  "SKHY": [
+   "78392B206"
+  ],
   "SMCI": [
    "86800U302",
    "86800U104"
@@ -753,6 +771,9 @@
   "TRMB": [
    "896239100"
   ],
+  "TSLA": [
+   "88160R101"
+  ],
   "TSM": [
    "874039100"
   ],
@@ -796,6 +817,7 @@
  },
  "adsShares": {
   "TSM": 5,
-  "PDD": 4
+  "PDD": 4,
+  "SKHY": 0.1
  }
 }

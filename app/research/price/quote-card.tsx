@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import StockLogo from "../watchlist/stock-logo";
 import { useFacts, useNumbersHidden, useQuotes, shortName, type CardQuote } from "./use-market";
@@ -87,30 +87,32 @@ const eps = (value: number | null | undefined) => value == null ? "—" : value 
 
 /** The price card. `gauge` (today's range + 52-week range, eye button) is for the watched-22 pages; `dial` (position in the 52-week range, no eye
  * button) is for the stock search. Pressing the card opens the full detail page. Sizes follow the design's E sheet. */
-type CardProps = { ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean };
+/** `asOf` (the stock search): 「23:07 時点」 on the credit's row, at its right end (owner, Dec 8). */
+type CardProps = { ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean; asOf?: ReactNode };
 export default function QuoteCard(props: CardProps) {
   return props.variant === "gauge" ? <LiveQuoteCard {...props} /> : <PolledQuoteCard {...props} />;
 }
 /** The watched-22 pages (owner, Nov 27: their numbers move in real time): the stock page's live quote — every 15 seconds while U.S. stocks
  * trade, paused while the tab is hidden — and the price and day change flash mint up / red down (text colour only). */
-function LiveQuoteCard({ ticker, variant, from, name, star = false }: CardProps) {
+function LiveQuoteCard({ ticker, variant, from, name, star = false, asOf }: CardProps) {
   const { quote, failed, loaded } = useLiveQuote(ticker);
   const facts = useFacts(ticker).data;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={quote ?? undefined} facts={facts} loaded={loaded} failed={failed} live />;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={quote ?? undefined} facts={facts} loaded={loaded} failed={failed} live asOf={asOf} />;
 }
-function PolledQuoteCard({ ticker, variant, from, name, star = false }: CardProps) {
+function PolledQuoteCard({ ticker, variant, from, name, star = false, asOf }: CardProps) {
   const { data, failed, loaded } = useQuotes([ticker]);
   const facts = useFacts(ticker).data;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={facts} loaded={loaded} failed={failed} />;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={facts} loaded={loaded} failed={failed} asOf={asOf} />;
 }
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`
  * (a sample never leaves for the detail page); the live card above passes what it fetched. */
-export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at }: {
+export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at, asOf }: {
   ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean;
   quote: CardQuote | undefined; facts: MarketFacts | null | undefined; loaded?: boolean; failed?: boolean; link?: boolean; live?: boolean;
   /** A sample's made-up moment: the card's state line is read at it, never at the real clock. */
   at?: number;
+  asOf?: ReactNode;
 }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
@@ -118,17 +120,46 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
   // In a sample the eye only hides this card: the visitor's real setting for the 22 stocks is left alone.
   const [sampleHidden, setSampleHidden] = useState(false);
   const [hidden, setHidden] = link ? [sharedHidden, setSharedHidden] : [sampleHidden, setSampleHidden];
+  const minute = useMinute();
   // Watched-22 cards carry their own short English names; search results arrive with the SEC's upper-case registrant name, so the provider's name comes first there.
   const title = shortName(variant === "dial" ? (quote?.name ?? name ?? ticker) : (name ?? quote?.name ?? ticker), ticker);
   const frame = variant === "gauge" ? styles.gaugeCard : styles.dialCard;
   // An ETF (owner, Nov 30): no EPS and no 次回決算 row, which a fund never has (lib/research/etf.ts).
   const etf = isEtf(ticker, quote?.name, name);
+  // 「提供：Twelve Data」 left and 「23:07 時点」 right on one row, one baseline, with no gap of its own below (owner, Dec 8).
+  const credit = asOf ? <div className={styles.creditRow}><p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p><p className={styles.creditTime}>{asOf}</p></div>
+    : <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p>;
+  // The stock search (owner, Dec 8: too many screen changes): while the first price is on its way the dial card already has its final shape —
+  // the price, the move, the 52-week dial and the four figures in their places — so the answer fills it in instead of growing it.
+  const phase = minute === null ? null : marketPhase(new Date(minute));
+  const waiting = phase === "pre" || phase === "post" ? phase : null;
+  if (!quote && !loaded && variant === "dial") return <><section className={`${styles.card} ${frame}`} aria-busy="true" aria-label={`${title} ${ticker}`}>
+    <div className={styles.head}><Tile ticker={ticker} size="dial" /><div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state} role="status">{ja ? "株価を読み込み中…" : "Loading the price…"}</span></div>{star && <StarButton ticker={ticker} name={title} />}</div>
+    <div className={styles.priceRow}>
+      <div className={styles.dialLeft}>
+        <span className={styles.priceLine}><span className={`${styles.price} ${styles.skeleton}`} aria-hidden="true">000.00</span><span className={styles.usd}>USD</span></span>
+        <span className={`${styles.both} ${styles.skeleton}`} aria-hidden="true">+0.00 (+0.00%)</span>
+      </div>
+      <Dial position={null} low={null} high={null} label={ja ? "52週の位置" : "52-week position"} />
+    </div>
+    {/* Pre-market or after hours: the extended line's place is kept too, so its arrival does not push the figures down. */}
+    {waiting && <div className={styles.ext} aria-hidden="true">
+      <span className={styles.extLeft}><span className={styles.extLabel}>{waiting === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After")}</span><span className={`${styles.extTime} ${styles.skeleton}`}>00:00:00</span></span>
+      <span className={`${styles.extRight} ${styles.skeleton}`}><b>000.00</b><span>+0.00 (+0.00%)</span></span>
+    </div>}
+    <dl className={styles.facts}>
+      {!etf && <div><dt>EPS</dt><dd>—</dd></div>}
+      <div><dt>{ja ? "時価総額" : "Mkt cap"}</dt><dd>—</dd></div>
+      <div><dt>{ja ? "配当利回り" : "Div. yield"}</dt><dd>—</dd></div>
+      {!etf && <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd>—</dd></div>}
+    </dl>
+  </section>{credit}</>;
   if (!quote) return <><section className={`${styles.card} ${frame}`} aria-busy={!loaded}>
     <div className={styles.head}><Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} /><div className={styles.who}><h3 className={styles.name}>{title}</h3></div></div>
     <p className={styles.note} role="status">{!loaded ? (ja ? "株価を読み込み中…" : "Loading the price…") : failed ? (ja ? "株価を取得できませんでした。しばらくしてからもう一度お試しください。" : "Could not load the price. Please try again shortly.")
       // The answer came back without this stock's quote: said so, rather than an empty card (HQ, Nov 29: BRK-B).
       : (ja ? "この銘柄の株価は表示できません。" : "No price is available for this stock.")}</p></section>
-    <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
+    {credit}</>;
   const hide = variant === "gauge" && hidden;
   const tone = toneOf(quote.percentChange);
   const open = link && <Link className={styles.open} href={detailHref(ticker, from)} aria-label={ja ? `${title}（${ticker}）の詳細を開く` : `Open ${title} (${ticker}) details`} />;
@@ -136,7 +167,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
   if (hide) return <><section className={`${styles.card} ${styles.hiddenCard}`} aria-label={`${title} ${ticker}`}>{open}
     <div className={styles.head}><Tile ticker={ticker} /><div className={styles.who}><h3 className={styles.name}>{title}</h3></div>{eye}</div>
     <span className={styles.stars} aria-label={ja ? "数字は非表示です" : "Numbers hidden"}>＊＊＊＊＊</span></section>
-    <p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
+    {credit}</>;
   const header = <div className={styles.head}>
     <Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} />
     <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
@@ -179,5 +210,5 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
         {!etf && <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div>}
       </dl>
     </>}
-  </section><p className={styles.credit}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p></>;
+  </section>{credit}</>;
 }

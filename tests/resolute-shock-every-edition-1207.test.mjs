@@ -162,9 +162,10 @@ test('the must-watch tickers (Tesla, Nvidia, Anthropic…) ride in the same comp
  const roster=company.searchParams.get('tickers').split(',');
  assert.deepEqual(roster.slice(0,2),['NVDA','MU'],'the configured roster first');assert.ok(roster.includes('TSLA')&&roster.includes('ANT'));assert.ok(roster.length<=REPORT_ROSTER_MAX);
  assert.equal(urls.filter(u=>u.pathname==='/api/v1').length,1,'no extra request for the added tickers');
- assert.deepEqual(out.items.map(i=>i.title).sort(),['Tesla and SpaceX end merger talks after failing to agree on terms','Tesla, SpaceX call off merger talks'].sort());
- // Dec 9: a skipped row is counted by code, with the field names of the first row (never values).
- assert.deepEqual(out.trending,{returned:2,kept:1,skipped:1,why:{INVALID_ITEM:1},keys:Object.keys(providerRow('x',[])).filter(k=>/^[a-z_]{1,30}$/i.test(k))});assert.equal(out.roster,roster.length);
+ // Dec 9: a trending row is never published itself; it marks the matching lane article as trending (a ranking hint).
+ assert.deepEqual(out.items.map(i=>[i.title,i.trending===true]),[['Tesla and SpaceX end merger talks after failing to agree on terms',true]]);
+ // A skipped row is counted by code, with the field names of the first row (never values).
+ assert.deepEqual(out.trending,{returned:2,hints:1,matched:1,skipped:1,why:{INVALID_DATE:1},keys:Object.keys(providerRow('x',[])).filter(k=>/^[a-z_]{1,30}$/i.test(k))});assert.equal(out.roster,roster.length);
  // A failing trending read never fails the day's read.
  const down=createReportReader({enabled:true,token:'synthetic-provider-token',tickers:'NVDA',fetcher:async url=>String(url).startsWith(TRENDING_URL)?new Response('no',{status:403}):json([]),trending:true});
  const r=await down({since:Date.parse('2026-12-06T23:20:00Z')});assert.equal(r.trending.failed,'report-http-4xx');

@@ -32,12 +32,31 @@ import { displayClock } from "@/lib/research/display-time";
 import { asOfLabel } from "@/lib/research/search-result-card";
 import type { SectorLabel } from "@/lib/research/watchlist-sector";
 import type { FocusView } from "@/lib/research/search-focus-server";
+import { prewarm, quotesUrl } from "../price/use-market";
 
 type SearchResponse = { ok: boolean; results?: StockDirectoryEntry[]; error?: string; source?: string; asOf?: string };
 type IntroducedStockProfile = StockProfile & { introduction?: CompanyIntroduction | null; network?: CompanyNetwork | null };
 type ProfileResponse = { ok: boolean; profile?: IntroducedStockProfile; error?: string; profileSource?: string; asOf?: string };
 type BusinessResponse = { ok: boolean; brief?: AnnualFilingBrief | null; briefStatus?: "approved" | "pending"; error?: string };
 type BriefStatus = "idle" | "loading" | "approved" | "pending" | "source-unavailable";
+
+/** The profile read a result's touch already started (owner, Dec 8: slow to open): the click takes it instead of asking again. Kept 10 seconds. */
+const profileReads = new Map<string, { at: number; answer: Promise<{ ok: boolean; data: ProfileResponse }> }>();
+function readProfile(ticker: string) {
+  const held = profileReads.get(ticker);
+  if (held && Date.now() - held.at < 10_000) return held.answer;
+  const answer = fetch(`/api/research/stocks?ticker=${encodeURIComponent(ticker)}`).then(async response => ({ ok: response.ok, data: await response.json() as ProfileResponse }));
+  answer.catch(() => profileReads.delete(ticker));
+  profileReads.set(ticker, { at: Date.now(), answer });
+  return answer;
+}
+/** A result pressed (pointer down, before the click): its profile (cached by the CDN) and, on a phone, its card's price
+ * (a light read the result rows already made) start before the click. The PC board (1024px+) reads its own live quote. The figures are not
+ * started: a touch that only scrolls the list would spend the provider's heavier reads (app/api/research/market/facts/route.ts). */
+function prefetchStock(entry: StockDirectoryEntry) {
+  void readProfile(entry.ticker).catch(() => undefined);
+  if (!window.matchMedia("(min-width:1024px)").matches) prewarm(quotesUrl([entry.ticker]));
+}
 
 function exchangeLabel(exchange: string) {
   return exchange === "Nasdaq" ? "NASDAQ" : exchange.toUpperCase();
@@ -82,6 +101,9 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const [results, setResults] = useState<StockDirectoryEntry[]>([]);
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null);
   const [directQuote, setDirectQuote] = useState<{ticker:string; exchange:string; name:string} | null>(null);
+  // The chosen result itself (owner, Dec 8: too many screen changes, too slow): its card is drawn at once from the result while the profile
+  // is read, so the price is read alongside the profile instead of after it and no separate loading box comes and goes.
+  const [chosen, setChosen] = useState<StockDirectoryEntry | null>(null);
   const [profile, setProfile] = useState<IntroducedStockProfile | null>(null);
   const [brief, setBrief] = useState<AnnualFilingBrief | null>(null);
   const [briefStatus, setBriefStatus] = useState<BriefStatus>("idle");
@@ -116,6 +138,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
     businessRequest.current += 1;
     setSelectedResultKey(null);
     setProfile(null);
+    setChosen(null);
     setDirectQuote(null);
     setProfileLoading(false);
     setBrief(null);
@@ -154,6 +177,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
     profileRequest.current += 1;
     businessRequest.current += 1;
     setProfile(null);
+    setChosen(null);
     setDirectQuote(null);
     setProfileLoading(false);
     setResults([]);
@@ -207,7 +231,8 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
       window.history.pushState({ stockSearch: state.stockSearch }, "", stockSearchUrl(query, key));
     }
     setSelectedResultKey(key);
-    setProfile(null);
+    setProfile(current => current?.ticker === entry.ticker ? current : null);
+    setChosen(entry);
     setDirectQuote(null);
     const requestId = ++profileRequest.current;
     businessRequest.current += 1;
@@ -218,10 +243,10 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
 
     setError(null);
     try {
-      const response = await fetch(`/api/research/stocks?ticker=${encodeURIComponent(entry.ticker)}`);
-      const data = await response.json() as ProfileResponse;
+      const { ok, data } = await readProfile(entry.ticker);
+      profileReads.delete(entry.ticker);
       if (requestId !== profileRequest.current) return;
-      if (!response.ok || !data.ok || !data.profile) throw new Error(data.error || "profile-failed");
+      if (!ok || !data.ok || !data.profile) throw new Error(data.error || "profile-failed");
       setProfile(data.profile);
       remember(data.profile.ticker);
       setAsOf(data.asOf ?? asOf);
@@ -264,6 +289,8 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const detail = Boolean(selectedResultKey);
   // The slim field names the chosen stock (sheet: 「⌕ NVDA ×」); the search itself (e.g. 「NV」) is kept for 「‹ 検索結果」 and Back.
   const selectedTicker = directQuote?.ticker ?? profile?.ticker ?? selectedResultKey?.split(":")[0] ?? "";
+  // The card under the search: the profile once read, the chosen result until then — the same card (one key), so it is never drawn twice.
+  const stock = profile ?? chosen;
   const asOfNote = asOf ? <time dateTime={asOf}>{asOfLabel(displayClock(asOf, lang), lang)}</time> : null;
   // The first screen (owner, Nov 26): nothing typed and no stock chosen. It fits one phone screen, so the page's footer is left out there.
   const start = !query.trim() && !detail && !profile && !errorMessage;
@@ -310,16 +337,16 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
           <div className={searchStyles.listHead}><h2 id="results-title" style={{ margin: 0, fontSize: 13, fontWeight: 400, color: "#8c98ab" }}>{t("検索結果", "Search results")}</h2><span aria-live="polite">{loading ? t("検索中…", "Searching…") : `${results.length}${t("件", results.length === 1 ? " result" : " results")}`}</span></div>
           {errorMessage && <div className={styles.error} role="alert"><strong>{t("取得経路を確認中", "Source unavailable")}</strong><p>{errorMessage}</p></div>}
           {!error && query.trim() && !loading && results.length === 0 && <div className={styles.empty}><strong>{t("該当銘柄が見つかりません", "No matching ticker")}</strong><p>{t("英語の企業名またはティッカーで検索してください。", "Try an English company name or ticker.")}</p></div>}
-          <SearchRows results={results} lang={lang} onSelect={selectStock} sectors={sectors} />
+          <SearchRows results={results} lang={lang} onSelect={selectStock} onPrefetch={prefetchStock} sectors={sectors} />
           {asOf && <p className={styles.asOf}><time dateTime={asOf}>{asOfLabel(displayClock(asOf, lang), lang)}</time></p>}
         </section>
 
       </div>}
 
-      {(selectedResultKey || profileLoading || profile || directQuote) && <div ref={marketTarget} className={polish.marketTarget}>
-        {profileLoading && <div className={polish.profileLoading} role="status"><span className={styles.loader} /><strong>{t("銘柄情報を読み込み中…", "Loading company…")}</strong></div>}
+      {(selectedResultKey || profileLoading || profile || directQuote) && <div ref={marketTarget} className={polish.marketTarget} aria-busy={profileLoading}>
+        {profileLoading && !stock && !directQuote && <div className={polish.profileLoading} role="status"><span className={styles.loader} /><strong>{t("銘柄情報を読み込み中…", "Loading company…")}</strong></div>}
         {directQuote && !profile && <MarketWorkspace key={`${directQuote.ticker}:${lang}`} {...directQuote} lang={lang} asOf={asOfNote} />}
-        {profile && <MarketWorkspace key={`${profile.exchange}:${profile.ticker}`} ticker={profile.ticker} exchange={profile.exchange} name={profile.name} lang={lang} introduction={profile.introduction} network={profile.network} asOf={asOfNote} />}
+        {stock && !directQuote && <MarketWorkspace key={`stock:${stock.ticker}`} ticker={stock.ticker} exchange={stock.exchange} name={stock.name} lang={lang} introduction={profile?.introduction} network={profile?.network} asOf={asOfNote} />}
       </div>}
 
       {profile && !profile.introduction && briefStatus === "approved" && brief && <section className={filingStyles.brief} aria-labelledby="annual-brief-title">

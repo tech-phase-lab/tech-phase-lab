@@ -70,6 +70,32 @@
       "name_en": "Taiwan Semiconductor Manufacturing"
     },
     {
+      "id": "AAPL",
+      "ticker": "AAPL",
+      "name": "アップル",
+      "sub": "スマートフォン・PC",
+      "sub_en": "Smartphones & PCs",
+      "sub_short": "スマホ",
+      "sub_short_en": "Phones",
+      "row": 0,
+      "relations": [
+        {
+          "type": "down",
+          "text": "iPhone 18 Proのカメラの新しい可変絞り向け技術を生産する提携を、Appleが拡大した",
+          "text_en": "Apple expanded its partnership with Qnity to produce technology for the new variable aperture in the iPhone 18 Pro camera",
+          "source": {
+            "label": "Apple ニュースルーム",
+            "label_en": "Apple Newsroom",
+            "url": "https://www.apple.com/newsroom/2026/10/apple-announces-american-manufacturing-program-partners-for-latest-iphone-lineup/",
+            "level": "official",
+            "date": "2026-10-20",
+            "quote": "Apple is also expanding its partnership with Qnity Electronics, headquartered in Delaware, to produce technology for the new variable aperture in the iPhone 18 Pro camera system"
+          }
+        }
+      ],
+      "name_en": "Apple"
+    },
+    {
       "id": "ENTG",
       "ticker": "ENTG",
       "name": "エンテグリス",

@@ -160,8 +160,6 @@
 .header h2 { flex-wrap:wrap; }
 .header > div { min-width:0; }
 .company { overflow-wrap:anywhere; }
-/* 「15:16 時点」 under the quote card's right edge (stock search, owner Nov 25). */
-.asOf { margin:6px 2px 0; text-align:right; color:#7d8a9a; font-size:11px; font-variant-numeric:tabular-nums; }
 /* PC (1024px+, owner's sample 2, Nov 29): the price board's two cards stand on the page itself, and the company introduction follows below. */
 @media(min-width:1024px) {
   .workspace { margin-top:16px; border:0; border-radius:0; background:none; box-shadow:none; }

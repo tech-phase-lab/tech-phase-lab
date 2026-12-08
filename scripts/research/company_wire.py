@@ -764,6 +764,8 @@ MARKETING_SHOWCASE_EN = (
     r"|\bbrings? (?:[\w'’-]+ ){0,5}(?:to life|magic)\b|\bholiday magic\b"
     r"|\bhow [A-Z][\w&.'’-]*(?: [A-Z][\w&.'’-]*){0,3} (?:uses|is using|used|built|builds|is building|scaled|scales|transformed|transforms|cut|saved|boosted)\b"
     r"|\b(?:builds?|built|creates?|created|makes?|made|scales?|scaled|powers?|powered|transforms?|transformed|reimagines?|reimagined) (?:[\w'’-]+ ){1,5}with (?:Gemini|Vertex AI|Google Cloud|Google Flow|Flow|Veo|Imagen|NotebookLM|Azure(?: AI)?|Copilot|Microsoft Foundry|Amazon Bedrock|AWS|Omniverse|NVIDIA (?:AI Enterprise|Omniverse|NIM)|NIM|Llama|Meta AI|ChatGPT|Claude)\b"
+    # Owner, Dec 8: world-record stunts, donations of toys or kits, STEM/STEAM outreach and volunteering.
+    r"|\bguinness\b|\bworld records?\b|\b(?:donat(?:es?|ed|ing)|gift(?:s|ed|ing)?|distribut(?:es?|ed|ing))\b.{0,60}\b(?:toys?|kits?|backpacks|school supplies|meals)\b|\bSTEA?M (?:toys?|kits?|education|programs?|camps?|outreach)\b|\bvolunteer(?:s|ed|ing)?\b"
 )
 LOW_VALUE = re.compile(LOW_VALUE_EN, re.I)
 LOW_VALUE_SOFT = re.compile(LOW_VALUE_SOFT_EN, re.I)

@@ -20,7 +20,7 @@ type MarketWorkspaceProps = {
   favoriteControl?: ReactNode;
   network?: CompanyNetwork | null;
   introduction?: CompanyIntroduction | null;
-  /** 「15:16 時点」 / "As of 15:16", small under the quote card's right edge (stock search, owner Nov 25). */
+  /** 「15:16 時点」 / "As of 15:16", small at the right end of the card's credit row (stock search, owner Nov 25; one row, owner Dec 8). */
   asOf?: ReactNode;
 };
 
@@ -32,8 +32,7 @@ export function MarketWorkspace({ ticker, name, lang, introduction, network, asO
   return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
 
     {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name, ticker)} embedded /></div> : <div className={styles.chartSlot}>
-      <QuoteCard ticker={ticker} variant="dial" from="search" name={name} star />
-      {asOf && <p className={styles.asOf}>{asOf}</p>}
+      <QuoteCard ticker={ticker} variant="dial" from="search" name={name} star asOf={asOf} />
     </div>}
 
     {/* The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25). */}
