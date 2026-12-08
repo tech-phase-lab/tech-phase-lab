@@ -563,7 +563,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   if(x.stars!==null||x.v.causal!==true||x.c.market?.index!=='company'||x.c.market?.company||x.c.market?.reading||!sessionMarket||cryptoSide(x))continue;
   if(!priorityTopics(x.c.title).some(t=>t.key==='bigtech'))continue;
   const c=asMarketWide(x.c),st=redoStars(c.market,{...x.v,movedIndex:false},[],basis);
-  if(st!==null){x.c=c;x.stars=Math.min(st,REDO_POLICY.companyMaxStars);aiLabs++;}
+  if(st!==null){x.c=c;x.stars=Math.min(st,REDO_POLICY.companyNoStockMaxStars);aiLabs++;}
  }
  if(cryptoDay.shock){
   const cs=cryptoStars(crypto.btc),dir=crypto.btc.changePercent<0?'down':'up';

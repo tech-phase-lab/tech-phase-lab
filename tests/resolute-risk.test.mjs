@@ -48,14 +48,14 @@ test('the published criteria text is plain, generated from the levels, in both l
   '・その範囲の中で、測った動きの★に合わせます。TP大型株100とTP半導体40のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。',
   '・TP大型株100：★1 1%未満、★2 1〜2%、★3 2〜3.5%、★4 3.5〜5%、★5 5%以上',
   '・TP半導体40：★1 1.6%未満、★2 1.6〜3.2%、★3 3.2〜5.6%、★4 5.6〜8%、★5 8%以上',
-  '・1社だけのニュースは、その会社の株価と、その業種の指標のうち★が多いほうで決めます。株価：★1 2%未満、★2 2〜4%、★3 4〜7%、★4 7〜10%、★5 10%以上',
+  '・1社だけのニュースは、その会社の株価の終値の動きで決めます。株価：★2 5%未満、★3 5〜10%、★4 10%以上。★5は市場全体が大きく動いた日だけです。',
   '・恐怖指数が前の日より20%以上上がった日は、★を1つ足します。★5が上限です。',
   '・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。',
   '・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。'].join('\n'));
  // English review (Dec 1): the published ★ is the morning pick's (owner or suggested), within the news type's range; the table is one session.
  assert.match(starCriteria('en'),/^How stars are set\n- Each kind of news has a range of stars, for example: war or military conflict ★4–5,/);
  assert.match(starCriteria('en'),/the change at the close and the largest intraday move/);
- assert.match(starCriteria('en'),/its industry index/);
+ assert.match(starCriteria('en'),/single company uses the close of the company’s own stock\. Stock: ★2 under 5%, ★3 5–10%, ★4 10% or more\. ★5 is only for a day the whole market moved sharply\./);
  assert.ok(starSummary('ja').includes('表の数字は、ニュースのあとの米国の取引日1日分の動きです。見出しの数字とは、期間が違うことがあります。'));
  assert.ok(starSummary('en').includes('The table shows one U.S. trading day after the news, so a figure in a headline may cover a different period.'));
  for(const x of STAR_RANGE_EXAMPLES){const r=SHOCK_RUBRIC.find(y=>y.key===x.key);assert.ok(r,x.key);assert.deepEqual([x.min,x.max],[r.min,r.max],x.key);}
