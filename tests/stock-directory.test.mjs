@@ -288,7 +288,7 @@ test("stock search UI separates free identity data from licensed prices and news
   assert.match(page, /briefStatus === "approved" && brief/);
   assert.match(page, /<details className=\{polish.sourceDrawer\}/);
   assert.doesNotMatch(page, /stockFavorite|ニュース権利と分離/);
-  assert.match(market, /<QuoteCard [^>]* star \/>/);
+  assert.match(market, /<QuoteCard [^>]* star asOf=\{asOf\} \/>/);
   assert.doesNotMatch(page, /FavoriteListPicker ticker=/);
   assert.match(page, /useStockFavorites\(\)/);
   assert.match(market, /<QuoteCard ticker=\{ticker\} variant="dial" from="search"/);

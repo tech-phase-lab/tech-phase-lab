@@ -11,6 +11,25 @@ export type CardQuote = FavoriteQuote & {
 };
 type State<T> = { data: T | null; failed: boolean; loaded: boolean; /** when the last good answer arrived (ms) */ at?: number | null };
 
+type Answer = { ok: boolean; body: Record<string, unknown> };
+const read = (url: string, signal?: AbortSignal): Promise<Answer> => fetch(url, { signal, cache: "no-store" }).then(async response => ({ ok: response.ok, body: await response.json() as Record<string, unknown> }));
+/** Reads started before a card exists (the stock search, owner Dec 8: the finger touching a result starts its price): the card's first read
+ * takes the answer instead of asking again. Kept 10 seconds, used once. */
+const warm = new Map<string, { at: number; answer: Promise<Answer> }>();
+const WARM_MS = 10_000;
+export function prewarm(url: string) {
+  const held = warm.get(url);
+  if (held && Date.now() - held.at < WARM_MS) return;
+  const answer = read(url);
+  answer.catch(() => { /* the card asks again */ });
+  warm.set(url, { at: Date.now(), answer });
+}
+function takeWarm(url: string) {
+  const held = warm.get(url);
+  warm.delete(url);
+  return held && Date.now() - held.at < WARM_MS ? held.answer : null;
+}
+
 /** Reads a JSON endpoint now and again every `every` ms while the tab is visible. The server caches for about a minute.
  * `keep`: when the address changes (a stock added to the watchlist), the last answer stays on the screen until the new one arrives, instead of
  * every row going blank for a moment (owner, Nov 25); only what the old answer did not have (the added stock) waits. */
@@ -25,14 +44,17 @@ export function usePolled<T>(url: string | null, pick: (body: Record<string, unk
   });
   useEffect(() => {
     if (!url) return;
-    let stopped = false, timer: ReturnType<typeof setTimeout> | undefined, controller: AbortController | undefined;
+    let stopped = false, first = true, timer: ReturnType<typeof setTimeout> | undefined, controller: AbortController | undefined;
     const run = async () => {
       controller = new AbortController();
       let wait = every;
       try {
-        // The watchlist's first answer may already be on its way from the page's first HTML (lib/research/quote-startup.ts).
+        // The watchlist's first answer may already be on its way from the page's first HTML (lib/research/quote-startup.ts);
+        // otherwise a read started when the search result was touched is reused once.
         const early = takeQuoteStartup(url);
-        const { ok, body } = early ? await early : await fetch(url, { signal: controller.signal, cache: "no-store" }).then(async response => ({ ok: response.ok, body: await response.json() as Record<string, unknown> }));
+        const warmed = !early && first ? takeWarm(url) : null;
+        first = false;
+        const { ok, body } = await (early ?? warmed ?? read(url, controller.signal));
         if (stopped) return;
         const picked = ok && body.ok === true ? pick(body) : null;
         if (retry && (picked === null || retry.when(body))) wait = retry.ms;
@@ -60,10 +82,12 @@ const pickFacts = (body: Record<string, unknown>) => {
 };
 const factsRetry = { ms: 60_000, when: (body: Record<string, unknown>) => body.complete === false };
 /** `fast` (the watchlist and a stock's page): asked every 15 seconds; the server reads the provider again only while the plan's minute leaves room. */
+export const quotesUrl = (tickers: string[], history = false, fast = false) => `/api/research/market/quotes?tickers=${encodeURIComponent(tickers.join(","))}${history ? "&history=1" : ""}${fast ? "&fast=1" : ""}`;
+export const factsUrl = (ticker: string) => `/api/research/market/facts?ticker=${encodeURIComponent(ticker)}`;
 export const useQuotes = (tickers: string[], history = false, fast = false, keep = false, initial: { quotes: Record<string, unknown>; at: number } | null = null) => usePolled<Record<string, CardQuote>>(
-  tickers.length ? `/api/research/market/quotes?tickers=${encodeURIComponent(tickers.join(","))}${history ? "&history=1" : ""}${fast ? "&fast=1" : ""}` : null, pickQuotes, fast ? 15_000 : 60_000, keep, history ? keepHistory : undefined,
+  tickers.length ? quotesUrl(tickers, history, fast) : null, pickQuotes, fast ? 15_000 : 60_000, keep, history ? keepHistory : undefined,
   undefined, initial && { body: { ok: true, quotes: initial.quotes }, at: initial.at });
-export const useFacts = (ticker: string) => usePolled<MarketFacts>(`/api/research/market/facts?ticker=${encodeURIComponent(ticker)}`, pickFacts, 6 * 3600_000, false, undefined, factsRetry);
+export const useFacts = (ticker: string) => usePolled<MarketFacts>(factsUrl(ticker), pickFacts, 6 * 3600_000, false, undefined, factsRetry);
 
 const key = "tech-phase:quote-numbers-hidden:v1", event = "tech-phase:quote-numbers-hidden";
 const subscribe = (notify: () => void) => { window.addEventListener("storage", notify); window.addEventListener(event, notify); return () => { window.removeEventListener("storage", notify); window.removeEventListener(event, notify); }; };

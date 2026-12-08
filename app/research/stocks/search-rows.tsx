@@ -25,7 +25,8 @@ const toneOf = (value: number | null | undefined) => value == null || value === 
  * with an ellipsis); the watchlist's intraday sparkline without its high / low figures; the price and the day's signed change (no ▲▼, owner
  * market-board-1207), and while pre-market / after-hours trading is under way 「アフター +0.46%」 (none without extended data), all right-aligned in tabular figures; the star.
  * Prices, sparklines and SEC tags are read only for cards that have been on screen, in one batched quotes request (the Twelve Data lease path). */
-export default function SearchRows({ results, lang, onSelect, sectors = {} }: { results: Entry[]; lang: "ja" | "en"; onSelect: (entry: Entry) => unknown; sectors?: Record<string, SectorLabel> }) {
+/** `onPrefetch`: a finger or the mouse button is down on a result, so its page can start reading before the click (owner, Dec 8: slow to open). */
+export default function SearchRows({ results, lang, onSelect, onPrefetch, sectors = {} }: { results: Entry[]; lang: "ja" | "en"; onSelect: (entry: Entry) => unknown; onPrefetch?: (entry: Entry) => unknown; sectors?: Record<string, SectorLabel> }) {
   const ja = lang === "ja";
   const favorites = useStockFavorites();
   const now = useQuoteClock();
@@ -62,7 +63,7 @@ export default function SearchRows({ results, lang, onSelect, sectors = {} }: { 
     const name = searchResultName(entry.ticker, shortName((quote ? data?.[entry.ticker]?.name : undefined) ?? entry.name, entry.ticker), lang);
     const registered = favorites.lists.some(item => item.tickers.includes(entry.ticker));
     return <li className={styles.row} key={keyOf(entry)} data-ticker={entry.ticker}>
-      <button type="button" className={styles.main} onClick={() => onSelect(entry)} aria-label={`${entry.name} ${entry.ticker}`}>
+      <button type="button" className={styles.main} onPointerDown={() => onPrefetch?.(entry)} onClick={() => onSelect(entry)} aria-label={`${entry.name} ${entry.ticker}`}>
         <StockLogo ticker={entry.ticker} className={styles.tile} />
         <span className={styles.names}>
           <b>{entry.ticker}</b>
