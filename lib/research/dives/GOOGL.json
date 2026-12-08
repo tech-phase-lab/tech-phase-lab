@@ -13,7 +13,7 @@
   "eps": "GAAP diluted only (adjustedEPS null)",
   "grossMargin": "not reported (null)",
   "segmentMargin": "segment operating income / segment revenue, calculated",
-  "guidance": "No guidance given."
+  "guidance": "No guidance given.", "guidanceJa": "見通しは示されていません。"
  },
  "sources": [
   {

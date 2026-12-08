@@ -6,7 +6,7 @@ import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
 import { priorityTopics } from './shock-priority.ts';
 import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
-import { namedCompanies } from './risk-companies.ts';
+import { namedCompanies, companyNameJa } from './risk-companies.ts';
 import { rubricStars, measuredCap } from './shock-rubric.ts';
 /** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
  *
@@ -218,9 +218,23 @@ const NAME_LIST = new RegExp(`${NAME}\\s*[、,]\\s*${NAME}\\s*(?:[、,]|と|や)
 const TITLE_SPACE = /\u3000|[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー] +\S|\S +[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
 /** Fixed codes for a headline that breaks the rule: 'long' (over REDO_TITLE_MAX), 'space' (two clauses joined by a space), 'speaker'
  * (「人名：」 or another 「〜：」 prefix), 'why' (the 「〜の理由」 style), 'ticker-list' (three or more tickers or companies). */
-export function redoTitleIssues(title: unknown): string[] {
+/** The one company a story is about (owner, Dec 8 §A5: its Japanese headline must name it): a single-company story (its group or
+ * tickers), or a headline that names exactly one rostered company. Null for market-wide stories and unrostered companies. */
+export function titleCompany(story: { title: string; tickers?: readonly string[]; group?: string }): { ticker: string; name: string } | null {
+  const named = namedCompanies(story.title);
+  const ticker = story.group === 'company' ? named[0] ?? (story.tickers ?? []).find(t => companyNameJa(t)) : named.length === 1 ? named[0] : undefined;
+  const name = ticker ? companyNameJa(ticker) : null;
+  return ticker && name ? { ticker, name } : null;
+}
+/** True when a Japanese headline names the company (by any of its names or its ticker). */
+export function namesCompany(title: string, company: { ticker: string; name: string }): boolean {
+  const t = title.normalize('NFKC');
+  return t.includes(company.name.normalize('NFKC')) || namedCompanies(t).includes(company.ticker);
+}
+export function redoTitleIssues(title: unknown, company: { ticker: string; name: string } | null = null): string[] {
   if (typeof title !== 'string' || !title.trim()) return ['empty'];
   const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
+  if (company && !namesCompany(t, company)) codes.push('no-company');
   if ([...t].length > REDO_TITLE_MAX) codes.push('long');
   if (TITLE_SPACE.test(raw)) codes.push('space');
   if (TITLE_COLON.test(t)) codes.push('speaker');
@@ -230,8 +244,9 @@ export function redoTitleIssues(title: unknown): string[] {
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
  * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */
-export function redoTitleFallback(title: string): string {
+export function redoTitleFallback(title: string, company: { ticker: string; name: string } | null = null): string {
   if (typeof title !== 'string') return title;
+  if (company) { const f = redoTitleFallback(title); return namesCompany(f, company) ? f : `${company.name}、${f}`; }
   let t = title.trim();
   const parts = t.split(/\u3000+| +(?=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー])|(?<=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]) +/u).map(x => x.trim()).filter(Boolean);
   if (parts.length > 1 && JA_CHAR.test(parts[parts.length - 1])) t = parts[parts.length - 1];

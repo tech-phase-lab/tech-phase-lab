@@ -87,10 +87,16 @@ export function sameTopic(a: string, b: string) {
 export const TOPIC_EXCLUDED: ReadonlySet<string> = new Set([...watchedProviders.map(provider => provider.ticker), "GOOG"]);
 export const watchedTopic = (tickers: readonly string[]) => tickers.some(ticker => TOPIC_EXCLUDED.has(ticker));
 
-type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string };
+type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string;
+  /** Audit Dec 8: the article has an English summary, the same on both pages (see better). */ summarized: boolean };
 
+/** The report that stands for a card of several. Audit Dec 8 (Tesla-SpaceX): it must be the same article on the Japanese and the English
+ * page. It was chosen by whether the card had a summary in the page's language, and a Japanese summary is missing whenever it failed its
+ * checks, so the Japanese page showed "Tesla-SpaceX Merger Collapses, Nvidia Crisis Deepens" (with its summary) where the English page
+ * showed "Tesla-SpaceX Merger May Not Be Dead Yet: William Blair": the Japanese headline and summary of another article. The article's
+ * English summary decides now, the same on both pages. */
 function better(a: Entry, b: Entry) {
-  return a.rank - b.rank || Number(b.reviewed) - Number(a.reviewed) || Number(!!b.card.summary) - Number(!!a.card.summary) || a.time - b.time;
+  return a.rank - b.rank || Number(b.reviewed) - Number(a.reviewed) || Number(b.summarized) - Number(a.summarized) || a.time - b.time;
 }
 
 /** Owner, Nov 26 (seven companies' quarterly results shown as one card): stories filed under different companies are two stories,
@@ -124,10 +130,10 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
   const ja = lang === "ja";
   const entries: Entry[] = [];
   const seen = new Set<string>();
-  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, event?: string) => {
+  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, summarized: boolean, event?: string) => {
     const time = Date.parse(card.at);
     if (!Number.isFinite(time)) return;
-    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, ...(event ? { event } : {}) });
+    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, summarized, ...(event ? { event } : {}) });
   };
   for (const item of data?.enabled ? data.items : []) {
     const title = ja ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title;
@@ -137,7 +143,7 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
       || lawFirmSolicitation(item.title) || lawFirmSolicitation(title)) continue;
     seen.add(item.url);
     add({ id: `news-${item.id}`, tickers: "", impact: impactOf(item.impactLabel), at: item.publishedAt, title,
-      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [...item.tickers], item.title, true);
+      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [...item.tickers], item.title, true, !!item.summaryEn);
   }
   for (const { ticker, item, title } of storyCandidates(stockNewsWire(wire), lang)) {
     if ((ja && !JAPANESE.test(title)) || !item.url || !item.publisher.trim()) continue;
@@ -145,7 +151,7 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
     if (already) { if (!already.tickers.includes(ticker)) already.tickers.push(ticker); continue; }
     const summary = summaryOf(ja ? item.summaryJa : item.summaryEn, ja);
     add({ id: `wire-${item.id}`, tickers: "", impact: impactOf(undefined, item.sentiment), at: item.publishedAt, title,
-      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false, item.eventKey);
+      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false, !!item.summaryEn, item.eventKey);
   }
   // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under.
   // Owner, Dec 6: nor is a watched company's story (watchedTopic), which belongs to ハイテク速報.

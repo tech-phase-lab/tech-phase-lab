@@ -9,6 +9,7 @@ import type { PriceTarget } from "@/lib/research/price-targets";
 import { notebookSources } from "./notebook-data";
 import { buildNotebook, type Notebook, type NotebookNews } from "@/lib/research/stock-notebook";
 import { displayClock, displayDayKey, formatDisplay } from "@/lib/research/display-time";
+import { useIdentitySignedIn } from "../identity-provider";
 import styles from "./stock-notebook.module.css";
 
 type Kind = "earnings" | "targets" | "news";
@@ -56,6 +57,7 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
   const [now, setNow] = useState(0);
   const [filter, setFilter] = useState<"all" | Kind>("all");
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const signedIn = useIdentitySignedIn();
 
   useEffect(() => {
     let active = true;
@@ -120,10 +122,12 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
           })}</ul>
         </section>)}
         {/* The empty line follows the chip (Dec 1 review): with 決算 chosen, prices and news may still have moved that week. */}
-        {!shown.length && <p className={styles.note}>{filter === "earnings" ? t("この週は、登録銘柄の決算はありませんでした。", "No earnings updates this week.")
+        {/* audit-fixes-1208 B14: signed out, the empty line asks to sign in instead of saying nothing moved; 「動きなし」 only for a real empty week. */}
+        {!shown.length && <p className={styles.note}>{signedIn === false ? t("ログインすると、ウォッチ銘柄の週ごとの動きを確認できます。", "Sign in to see your watchlist’s weekly moves.")
+          : filter === "earnings" ? t("この週は、登録銘柄の決算はありませんでした。", "No earnings updates this week.")
           : filter === "targets" ? t("この週は、登録銘柄の目標株価の変更はありませんでした。", "No price target changes this week.")
           : filter === "news" ? t("この週は、登録銘柄のニュースはありませんでした。", "No news for your stocks this week.")
-          : t("この週は、登録銘柄に目立った動きはありませんでした。", "No notable moves for your stocks this week.")}</p>}
+          : t("この条件に当てはまるニュース・決算・目標株価の更新はありません。", "No news, earnings or target updates for this selection.")}</p>}
       </div>
       <p className={styles.fine}>{t("ニュースは、取得対象の銘柄だけに表示されます。", "News covers the stocks Tech Phase monitors.")}</p>
     </>}

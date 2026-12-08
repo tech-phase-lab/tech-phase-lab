@@ -12,7 +12,7 @@
  "basis": {
   "eps": "non-GAAP diluted (excluding the impact from investments in OpenAI)",
   "grossMargin": "GAAP, calculated as gross margin dollars / total revenue",
-  "guidance": "Guidance is provided on the earnings call, not in the release."
+  "guidance": "Guidance is provided on the earnings call, not in the release.", "guidanceJa": "見通しは決算説明会で示され、決算発表の資料には載っていません。"
  },
  "sources": [
   {

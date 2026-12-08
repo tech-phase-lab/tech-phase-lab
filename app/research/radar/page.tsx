@@ -4,7 +4,7 @@ import { buildRadar, radarGenres } from "@/lib/research/radar";
 import { afterRadar, loadGenreEntries } from "@/lib/research/radar-server";
 import RadarScreen from "./screen";
 
-export const metadata: Metadata = { title: "財務レーダー | Tech Phase", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "財務レーダー | Tech Phase Research", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /** The first genre's dots are drawn into the page itself, so the chart is there the moment the page opens. This is public

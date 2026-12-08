@@ -12,7 +12,7 @@
  "basis": {
   "eps": "adjusted diluted",
   "grossMargin": "not reported as a percentage; the text uses adjusted operating margin",
-  "guidance": "Company range for Q4 net sales: $4,313–4,513M. No gross margin guidance."
+  "guidance": "Company range for Q4 net sales: $4,313–4,513M. No gross margin guidance.", "guidanceJa": "第4四半期の売上の会社見通しは43.13億〜45.13億ドル。粗利益率の見通しはありません。"
  },
  "sources": [
   {
@@ -367,7 +367,7 @@
     "en": "Net sales were $4.31B, up 31.7% from the previous quarter and 61% from a year earlier. The Americas led and made up about 70% of sales. Adjusted operating margin rose to 25.2%."
    },
    {
-    "ja": "受注は前年同期の2倍を超え、会社は年間の売上見通しを6.5億ドル引き上げました。一方、次の四半期の売上見通しの下限は今回の実績と同じ水準で、前期比の伸びは小さくなる予定です。",
+    "ja": "受注は前年同期の2倍を超え、会社は年間の売上見通しを6.5億ドル引き上げました。一方、次の四半期の売上見通しの下限は今回の実績と同じ水準です。見通しどおりなら、前期比の伸びは鈍化します。",
     "en": "Organic orders more than doubled year over year, and the company raised its full-year sales outlook by $650M. But the low end of next quarter's outlook equals this quarter's sales, so sequential growth is set to slow."
    }
   ],
