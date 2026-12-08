@@ -18,9 +18,10 @@ function subscribe(notify: () => void) {
   window.addEventListener("tech-phase:favorite-stocks", notify);
   return () => { window.removeEventListener("storage", storage); window.removeEventListener(eventName, notify); window.removeEventListener("tech-phase:favorite-stocks", notify); };
 }
+/** The server and the hydrating page cannot read this device's storage: "" until the browser's own copy is read (`read: false`). */
 function useLocalFavoriteLists() {
-  const raw = useSyncExternalStore(subscribe, snapshot, () => "[null,null]");
-  const state = useMemo(() => { const [lists, legacy] = JSON.parse(raw); return parseFavoriteLists(lists, legacy); }, [raw]);
+  const raw = useSyncExternalStore(subscribe, snapshot, () => "");
+  const state = useMemo(() => { const [lists, legacy] = JSON.parse(raw || "[null,null]"); return parseFavoriteLists(lists, legacy); }, [raw]);
   const [error, setError] = useState(false);
   function update(change: (current: FavoriteLists) => FavoriteLists) {
     try {
@@ -37,7 +38,7 @@ function useLocalFavoriteLists() {
       setError(false); return true;
     } catch { setError(true); return false; }
   }
-  return { ...state, update, error };
+  return { ...state, update, error, read: raw !== "" };
 }
 
 /** `early` (the watchlist, owner Nov 25: rows at once): while the identity SDK and the saved lists are still loading, show this device's lists
@@ -115,7 +116,9 @@ export function useFavoriteLists({ early = false }: { early?: boolean } = {}) {
     else if (signedIn === false) saveWatchlistLists(null, null);
   }, [early, signedIn, syncedCloud, hint]);
   const earlyLists = early && status === "loading" ? (hint === "out" ? local : hint && snapshot.owner === hint ? snapshot.lists : null) : null;
-  const displayed = favoriteDisplayDocument(cloud, status, local) ?? earlyLists;
+  // A visitor known from the first HTML (identity-provider.tsx `visitor`) is a guest before this device's lists can be read: the page keeps
+  // its loading rows until then instead of drawing an empty watchlist for a moment (owner, Dec 8: pages that switch while opening).
+  const displayed = status === "guest" && !local.read ? null : favoriteDisplayDocument(cloud, status, local) ?? earlyLists;
   return { ...(displayed ?? { lists: [{ id: "default", name: "", tickers: [] }], names: {}, alerts: [] }), ready: displayed !== null, update, error: status === "guest" && local.error, status,
     retry: () => { void sync.current?.retry(); },
     discardPending: () => { void sync.current?.discardPending(); },

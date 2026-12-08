@@ -49,7 +49,9 @@ export default function TopicsList({ lang, data, wire, wireReady, updating = fal
     <p className={styles.topicLive}><span aria-hidden="true" className={updating ? styles.topicLiveUpdating : undefined} />{ja ? "自動で更新中" : "Updating automatically"}</p>
     {!cards.length ? (error
       ? <p role="status" className={styles.topicEmpty}>{ja ? "トピックを読み込めません" : "Topics can't be loaded"}</p>
-      : !data && !wireReady
+      // 「掲載中のトピックはありません」 only once both feeds have answered: the visitor's first HTML carries the news feed alone, and the
+      // company headlines often hold the topics, so the empty line had shown for a moment before them (owner, Dec 8).
+      : !data || !wireReady
         ? <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "トピックを取得中" : "Fetching topics"} />
         : <p role="status" className={styles.topicEmpty}>{ja ? "現在、掲載中のトピックはありません。" : "No topics are currently listed."}</p>)
       : <div className={styles.topicList}>{withDayDividers(visible.map(card => ({ card, dayKey: dayKey(card.at, "time", lang) }))).map(({ entry: { card }, divider }) => {

@@ -62,13 +62,13 @@ function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null
 
 /** マーケット. `initialSnapshot` / `initialMacro`: the shared copies the server drew into the first HTML (page.tsx), so the cards, the first
  * chart and 原油・米国債 are on screen before the page's script has loaded (speed, Nov 26); the screen then refreshes them as before. */
-export default function MarketScreen({ initialSnapshot = null, initialMacro = null }: { initialSnapshot?: MarketSnapshotView | null; initialMacro?: MacroQuote[] | null }) {
+export default function MarketScreen({ initialSnapshot = null, initialMacro = null, initialNow = null }: { initialSnapshot?: MarketSnapshotView | null; initialMacro?: MacroQuote[] | null; initialNow?: number | null }) {
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   // シェアボード (owner pack share-board-1201): a mint-outlined button right of the title, with the share icon. Nothing else on the page changes.
   const share = <Link className={styles.shareBoard} href="/research/share-board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" /></svg>{ja ? "シェアボード" : "Share Board"}</Link>;
   return <ResearchToolShell lang={lang} setLang={setLang} title={ja ? "マーケット" : "Markets"} description="" eyebrow="MARKET" headingAction={share} freshness>
-    <MarketBoard initialSnapshot={initialSnapshot} />
+    <MarketBoard initialSnapshot={initialSnapshot} initialNow={initialNow} />
     <MacroCards ja={ja} initial={initialMacro} />
   </ResearchToolShell>;
 }

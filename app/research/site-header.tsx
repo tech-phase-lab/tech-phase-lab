@@ -92,7 +92,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   return <>
     <header className={styles.header} data-plan={tier} data-promo={home ? "home" : "on"}>
       <Link href="/research" className={styles.brand} aria-label="Tech Phase Research">
-        <span className={styles.markWrap}><span className={`${base.logoMark} ${styles.mark}`} aria-hidden="true" /></span>
+        <span className={styles.markWrap}><span className={`${base.logoMark} ${styles.mark}${home ? "" : ` ${styles.markInline}`}`} aria-hidden="true" /></span>
         <span className={styles.words}><span className={`${base.brandText} ${styles.name}`}>TECH PHASE</span><small className={styles.sub}>
           {tier === "pro" && <svg className={styles.planIcon} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>}
           {tier === "owner" && <svg className={styles.planIcon} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" /><path d="M12 8l3.2 3.5L12 16l-3.2-4.5z" /></svg>}

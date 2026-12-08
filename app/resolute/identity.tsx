@@ -34,8 +34,10 @@ function Screens({ simulation=false, notification, extra, thermometerSnapshot }:
  return simulation ? <SimulationScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} /> :
  <DiagnosisScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} draftSession={sessionId ?? undefined} />;
 }
-/** The screens, told when the identity SDK has loaded with no session (identity-state.ts: no 401 retries for a signed-out visitor). */
-export default function ResoluteIdentity(props: {thermometerSnapshot?:ThermometerSnapshot;simulation?:boolean;notification?:"alerts"|"morning";extra?:"home"|"tax"|"thermometer"|"notebook"|"wall"|"tonight"|"news"}) {
+/** The screens, told when the identity SDK has loaded with no session (identity-state.ts: no 401 retries for a signed-out visitor).
+ * `visitor` (server-identity.tsx): the server saw no session cookie at all, so the same is known before the SDK has loaded and the
+ * signed-out card is drawn in the first HTML. */
+export default function ResoluteIdentity({visitor=false,...props}: {visitor?:boolean;thermometerSnapshot?:ThermometerSnapshot;simulation?:boolean;notification?:"alerts"|"morning";extra?:"home"|"tax"|"thermometer"|"notebook"|"wall"|"tonight"|"news"}) {
  const {isLoaded,sessionId}=useAuth();
- return <SignedOutProvider value={isLoaded && !sessionId}><Screens {...props}/></SignedOutProvider>;
+ return <SignedOutProvider value={isLoaded ? !sessionId : visitor}><Screens {...props}/></SignedOutProvider>;
 }

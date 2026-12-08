@@ -3,7 +3,7 @@ import {ClerkProvider} from '@clerk/nextjs';
 import {clerkAppearance} from '@/lib/clerk-appearance';
 import {membershipConfigured} from '@/lib/membership/server';
 import {loadThermometerSnapshot} from '@/lib/resolute/thermometer-server';
-import ResoluteIdentity from '../identity';
+import ResoluteIdentity from '../server-identity';
 import TonightScreen from './screen';
 export const dynamic='force-dynamic';
 export const metadata:Metadata={title:'RESOLUTE | 今夜のひと息',robots:{index:false,follow:false}};

@@ -46,7 +46,7 @@ test("the detail page has the owner's ranges, chart types, tabs, alert band and 
 });
 test("the market page is the design's board: SPY / QQQ / DIA cards, five categories, chart with volume, FRED cards below", async () => {
   const page = await read("app/research/market/screen.tsx"), board = await read("app/research/price/market-board.tsx");
-  assert.match(page, /eyebrow="MARKET"/); assert.match(page, /<MarketBoard initialSnapshot=\{initialSnapshot\} \/>/); assert.match(page, /<MacroCards/);
+  assert.match(page, /eyebrow="MARKET"/); assert.match(page, /<MarketBoard initialSnapshot=\{initialSnapshot\} initialNow=\{initialNow\} \/>/); assert.match(page, /<MacroCards/);
   assert.doesNotMatch(page, /セクター別騰落率|ヒートマップ|Heatmap/);
   for (const label of ["為替", "暗号資産", "金属", "債券ETF", "半導体ETF"]) assert.match(board, new RegExp(label));
   for (const id of ["SPY", "QQQ", "DIA", "USD/JPY", "EUR/JPY", "EUR/USD", "GBP/USD", "BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "XAU/USD", "XAG/USD", "XCU/USD", "XPT/USD", "SHY", "IEF", "TLT", "SMH", "SOXX"]) assert.ok(board.includes(`"${id}"`), id);

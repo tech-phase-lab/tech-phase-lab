@@ -23,7 +23,9 @@ export function GatedChainMap({ root, lang }: { root: string; lang: "ja" | "en" 
   const full = plan === "pro" || ownerAccount || ownerRole;
   useEffect(() => {
     const controller = new AbortController();
-    setState(current => current.kind === "ready" ? current : { kind: "loading" });
+    // A map or a lock already on screen stays while the membership display settles and the map is asked again (a FREE member's lock
+    // had given way to the loading outline and come back: lock → outline → lock). The new answer then replaces it in one step.
+    setState(current => current.kind === "ready" || current.kind === "locked" ? current : { kind: "loading" });
     (async () => {
       try {
         const response = await fetch(`/api/research/chain-map?ticker=${encodeURIComponent(root)}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });

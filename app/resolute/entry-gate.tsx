@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BAR_EVENT, BAR_STATE_KEY, barStateFromAnswer, needsRefresh, parseBarState, writeBarState } from "@/lib/research/resolute-bar-state";
-import { FIRST_VISIT_KEY, entryDecision, signedInFromCookies, staleNotOwned } from "@/lib/resolute/landing-gate";
+import { FIRST_VISIT_KEY, entryDecision, ownedGuardScript, signedInFromCookies, staleNotOwned } from "@/lib/resolute/landing-gate";
 import { requestPlan } from "@/lib/resolute/plan-client";
 
 /** Opening RESOLUTE: a purchaser goes to the home (the quiz first, once), everyone else sees the landing page.
@@ -17,12 +17,16 @@ const ownerHintNow = () => { try { const hint = JSON.parse(localStorage.getItem(
 const snapshot = () => {
  try { return `${localStorage.getItem(BAR_STATE_KEY) ?? ""}|${signedInFromCookies(document.cookie) ? "1" : "0"}|${localStorage.getItem(FIRST_VISIT_KEY) ?? ""}|${ownerHintNow()}`; } catch { return "|||"; }
 };
-const serverSnapshot = () => "";
+/** `visitor` (the server saw no session cookie and no user): the first HTML is drawn as this device would decide with nothing remembered,
+ * the landing page, instead of a plain dark screen until hydration. A device that remembers a purchase hides it before the first paint
+ * (ownedGuardScript) and then opens the home, as before. */
+export const visitorSnapshot = "|0||0";
 const splash = <div style={{ minHeight: "100vh", background: "#070b14" }} aria-hidden="true" />;
 
-export default function EntryGate({ landing, children }: { landing: ReactNode; children: ReactNode }) {
+export default function EntryGate({ landing, children, visitor = false }: { landing: ReactNode; children: ReactNode; visitor?: boolean }) {
  const router = useRouter();
  const [failed, setFailed] = useState(false);
+ const serverSnapshot = useCallback(() => visitor ? visitorSnapshot : "", [visitor]);
  const raw = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
  const [stateRaw, signedRaw, visited, ownerRaw] = raw.split("|");
  const signedIn = raw === "" ? null : signedRaw === "1";
@@ -68,5 +72,5 @@ export default function EntryGate({ landing, children }: { landing: ReactNode; c
  // If the answer cannot be had, the home explains and offers a retry; the landing page is never guessed.
  if (decision === "unknown" && failed) return <>{children}</>;
  if (decision === "unknown" || firstVisit) return splash;
- return decision === "home" ? <>{children}</> : <>{landing}</>;
+ return decision === "home" ? <>{children}</> : <>{visitor && <script dangerouslySetInnerHTML={{ __html: ownedGuardScript(BAR_STATE_KEY) }} />}{landing}</>;
 }

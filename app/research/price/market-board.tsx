@@ -179,11 +179,12 @@ function ClosedBand({ ja, close, opensAt, minute, open }: { ja: boolean; close: 
   </span>;
 }
 
-function StatusClock({ ja, fetchedAt }: { ja: boolean; fetchedAt: number | null }) {
-  const now = useSecond();
+function StatusClock({ ja, fetchedAt, initialNow = null }: { ja: boolean; fetchedAt: number | null; initialNow?: number | null }) {
+  const now = useSecond(initialNow);
   const stale = freshnessNote(ja, fetchedAt, now);
   // No session word before the page has its clock: the server's first screen once said 「アフター取引中」 on a Saturday (pre-launch QA, Dec 5).
-  // The line keeps its height until the clock comes.
+  // The line keeps its height until the clock comes. The マーケット page hands the server's own time of this request (`initialNow`), so the
+  // first paint names the real session instead of the line and the cards' 時間外 slot appearing after hydration.
   if (now === null) return <span className={styles.clock} aria-hidden="true">{"\u00a0"}</span>;
   return <><span className={styles.clock}>{bannerLine(marketPhase(new Date(now)), ja, now)}</span>
     {stale && <span className={styles.stale} role="status">{stale}</span>}</>;
@@ -212,7 +213,7 @@ function MoreMenu({ period, onPick, ja }: { period: BoardPeriod; onPick: (period
   </div>;
 }
 
-export default function MarketBoard({ initialSnapshot = null }: { initialSnapshot?: MarketSnapshotView | null }) {
+export default function MarketBoard({ initialSnapshot = null, initialNow = null }: { initialSnapshot?: MarketSnapshotView | null; initialNow?: number | null }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
   const [category, setCategory] = useState("fx");
@@ -286,8 +287,9 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   // Kept per series, so a zoomed chart is not reset on every render.
   const drawn = useMemo(() => drawnSeries(shownPeriod, store.shown ?? { bars: [], before: [] }), [store.shown, shownPeriod]);
   const last = !store.busy && chart.bars.length ? chart.bars[chart.bars.length - 1] : null;
-  const now = useMinute();
-  // Before the page has a clock (the server's first screen) the session is not known: no lit point and no 時間外 slot yet.
+  const now = useMinute(initialNow);
+  // Before the page has a clock the session is not known: no lit point and no 時間外 slot yet. With the server's time (`initialNow`, the
+  // マーケット page) the first paint already has them, so the cards do not grow by the 時間外 line once the script runs.
   const phase = now === null ? null : marketPhase(new Date(now)), banner = phase === null ? null : marketBanner(phase);
   // Weekends and NYSE holidays (until the next pre-market): the closed-day band 「11/27(金)終値 | プレ開始まで 6:12:01」 (owner, login-check-market-1130).
   // Weekday nights (20:00 to 04:00 New York time) show the same band, but keep the after-hours line under the cards (owner, fixes-1204).
@@ -314,7 +316,7 @@ export default function MarketBoard({ initialSnapshot = null }: { initialSnapsho
   const pick = (id: string) => { setSelected(id); setActive(null); };
   const name = (p: BoardPeriod) => PERIOD_LABEL[p][ja ? "ja" : "en"];
   const tabs = useFittedLabels(lang);
-  const openLine = <><span key={board.at} className={styles.dot} data-open={banner?.lit ?? false} data-pulse={banner?.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} /></>;
+  const openLine = <><span key={board.at} className={styles.dot} data-open={banner?.lit ?? false} data-pulse={banner?.lit ? "1" : undefined} /><StatusClock ja={ja} fetchedAt={board.at} initialNow={initialNow} /></>;
   return <div className={styles.wrap}>
     <section className={styles.indices} aria-label={t("主要3指数に連動するETF", "ETFs tracking the three major indices")}>
       {/* Not a live region: a clock read aloud every second would drown a screen reader. Only the loading / failure words are announced. */}

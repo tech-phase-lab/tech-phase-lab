@@ -40,7 +40,9 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  const [entitlement,setEntitlement]=useState<ReturnType<typeof validateSnapshot>|null>(()=>recall("entitlement")??null);
  const pathname=usePathname();
  const review=useReview(), reviewing=review !== null;
- const [normalLocale,setNormalLocale]=useState<DiagnosisLocale>(()=>recall<DiagnosisLocale>("locale")??"ja"), [access,setAccess]=useState<Access>(()=>recall("entitlement")?"allowed":"loading"), [attempt,setAttempt]=useState(0);
+ const signedOut=useKnownSignedOut();
+ // A browser with no session at all (identity.tsx `visitor`) opens on the sign-in card at once: that is what the check answers for it.
+ const [normalLocale,setNormalLocale]=useState<DiagnosisLocale>(()=>recall<DiagnosisLocale>("locale")??"ja"), [access,setAccess]=useState<Access>(()=>recall("entitlement")?"allowed":signedOut && !reviewing?"signed-out":"loading"), [attempt,setAttempt]=useState(0);
  const chooseLocale=(next:DiagnosisLocale)=>{remember("locale",next);setNormalLocale(next);};
  const locale=review?.locale ?? normalLocale, setLocale=review?.setLocale ?? chooseLocale;
  // A link that names the language (?lang=en / ?lang=ja) opens the page in it and keeps it, like tapping EN/JA (production QA, Nov 24).
@@ -54,7 +56,6 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  useEffect(()=>{ document.documentElement.lang=locale; },[locale]);
  // audit-fixes-1208 B5: the browser tab follows the language shown too.
  useResoluteTitle(locale);
- const signedOut=useKnownSignedOut();
  useEffect(()=>{
   if(!identityReady || reviewing) return;
   const controller=new AbortController();
@@ -115,7 +116,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  const current=review?.path ?? pathname;
  const shown=reviewing ? identityReady : access==="allowed";
  // While access is being checked the page shows only the RESOLUTE loader: the disclaimer belongs under real content (owner, Nov 18).
- const checking=!shown && (!identityReady || access==="loading");
+ const checking=!shown && (access==="loading" || (!identityReady && access!=="signed-out"));
  const body=shown ? children(locale,()=>{forget("entitlement");setAccess("denied");},entitlement) : checking ? <section className={styles.loadingBrand} role="status" aria-live="polite">
    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4" /><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4" /></svg>
    <b>RESOLUTE</b><span>{en?"Checking…":"確認中…"}</span></section> : <section className={styles.card}>
