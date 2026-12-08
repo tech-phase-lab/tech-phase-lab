@@ -80,13 +80,17 @@ test("wiring: the facts specs are durable, the shared reader uses the monitor, a
   assert.match(gateway, /export const sharedReader = createReader\(dataCache, Date\.now, durableCopies, keepRunning\);/);
   assert.match(gateway, /monitorEndpoint\("\/twelve\/lease"\)/);
   const store = read("lib/research/twelve-store.ts");
-  assert.match(store, /await durablePut\("compare-statistics", ticker, \{ at: Date\.parse\(raw\.retrievedAt\), value: raw\.payload \}\)/);
+  assert.match(store, /await keep\("compare-statistics", ticker, raw\.payload, raw\.retrievedAt\)/);
+  // Dec 8: the comparison's copies are written WRITE_ATTEMPTS times and read COMPARE_READ_ATTEMPTS times, READ_TIMEOUT_MS each.
+  assert.match(store, /durablePut\(kind, ticker, \{ at: Date\.parse\(at\), value \}, WRITE_ATTEMPTS, WRITE_TIMEOUT_MS\)/);
+  assert.match(store, /durableGet\(kind, \[ticker\], COMPARE_READ_ATTEMPTS, READ_TIMEOUT_MS\)/);
   // The runtime copy is read back over the whole STATISTICS_MAX_AGE_DAYS window (claude/compare-valuation), then the monitor's copy.
-  assert.match(store, /return fresh\(await peek\(statisticsDay, ticker, Array\.from\(\{ length: STATISTICS_MAX_AGE_DAYS \+ 1 \}, \(_, i\) => d - i\)\)\) \?\? fresh\(await keptStatistics\(ticker\)\);/);
+  assert.match(store, /remember\("statistics", ticker, fresh\(await peek\(statisticsDay, ticker, Array\.from\(\{ length: STATISTICS_MAX_AGE_DAYS \+ 1 \}, \(_, i\) => d - i\)\)\) \?\? fresh\(await keptStatistics\(ticker\)\)\)/);
   assert.match(store, /daySlot\(Date\.parse\(kept\.retrievedAt\)\) === daySlot\(now\)/, "a lost copy is not bought again the same day");
   const copies = read("lib/research/twelve-copies.ts");
   assert.match(copies, /^import "server-only";/);
-  assert.match(copies, /signal: AbortSignal\.timeout\(1_500\)/);
+  assert.match(copies, /signal: AbortSignal\.timeout\(timeoutMs\)/);
+  assert.match(copies, /const DEFAULT_TIMEOUT_MS = 1_500;/, "other kinds keep the single 1.5 s request");
   assert.match(copies, /"\/twelve\/copies\/get"/);
   assert.match(copies, /"\/twelve\/copies\/put"/);
 });
@@ -116,8 +120,8 @@ test("wire: small copies go as they are, large ones gzip-compressed, and ones st
 
 test("wiring: the statements (200 credits) and portfolio splits (20 a ticker a day) are kept by the monitor too", () => {
   const store = read("lib/research/twelve-store.ts");
-  assert.match(store, /await durablePut\("compare-statements", ticker, \{ at: Date\.parse\(statements\.retrievedAt\), value: \{ income: statements\.income, cashFlow: statements\.cashFlow \} \}\)/);
-  assert.match(store, /return await peek\(statementsWeek, ticker, \[w, w - 1\]\) \?\? keptStatements\(ticker, now\);/);
+  assert.match(store, /await keep\("compare-statements", ticker, \{ income: statements\.income, cashFlow: statements\.cashFlow \}, statements\.retrievedAt\)/);
+  assert.match(store, /remember\("statements", ticker, await peek\(statementsWeek, ticker, \[w, w - 1\]\) \?\? await keptStatements\(ticker, now\)\)/);
   const splits = read("lib/portfolio/split-feed.ts");
   assert.match(splits, /if \(kept && Array\.isArray\(kept\.value\) && etDay\(kept\.at\) === etDay\(\)\) return \{ splits: kept\.value as StockSplit\[\], at: kept\.at \};/);
   assert.ok(splits.indexOf('durableGet("portfolio-splits"') < splits.indexOf("await reserveCredits(20"), "today's kept copy is read before any credit is asked");
@@ -129,7 +133,7 @@ test("wiring: the statements (200 credits) and portfolio splits (20 a ticker a d
 async function loadCopies() {
   const text = read("lib/research/twelve-copies.ts").replace('import "server-only";', "")
     .replace(/import type [^;]*;/g, "")
-    .replace('"./twelve-copies-wire.ts"', JSON.stringify(new URL("../lib/research/twelve-copies-wire.ts", import.meta.url).href));
+    .replaceAll('"./twelve-copies-wire.ts"', JSON.stringify(new URL("../lib/research/twelve-copies-wire.ts", import.meta.url).href));
   const { stripTypeScriptTypes } = await import("node:module");
   return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(text)).toString("base64") + `#${Math.random()}`);
 }
@@ -162,5 +166,47 @@ test("a series read the monitor did not answer is asked once more; an answer wit
   } finally {
     globalThis.fetch = realFetch; process.env = env;
   }
-  assert.match(read("lib/research/twelve-store.ts"), /durableGet\("compare-series", \[ticker\], 2\)/);
+  assert.match(read("lib/research/twelve-store.ts"), /const copy = await kept\("compare-series", ticker, patient\);/);
+});
+
+// Dec 8, 09:55:36 UTC: five reads took the monitor 1.55-1.57 s and the site, waiting 1.5 s, gave up on four of them (499) and on AAPL's and
+// MSFT's price series with them; at 08:22 the monitor answered in under 0.3 s and the site's own busy function still ran out of its 1.5 s.
+// The comparison's copies are now asked up to COMPARE_READ_ATTEMPTS times, READ_TIMEOUT_MS each, and written up to WRITE_ATTEMPTS times.
+test("the comparison's copies: a 499, a 503 and a slow monitor are asked again with a longer wait; a lost write is sent again (Dec 8)", async () => {
+  const realFetch = globalThis.fetch, realTimeout = AbortSignal.timeout, env = { ...process.env };
+  process.env.RESEARCH_MONITOR_URL = "https://monitor.example"; process.env.RESEARCH_MONITOR_TOKEN = "t".repeat(40);
+  const waits = [];
+  AbortSignal.timeout = ms => { waits.push(ms); return realTimeout.call(AbortSignal, ms); };
+  const series = { meta: { symbol: "MSFT", interval: "1day", currency: "USD" }, values: [{ datetime: "2026-12-07", close: "480" }] };
+  let answers = [], calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url).replace("https://monitor.example", ""));
+    const next = answers.shift() ?? "ok";
+    if (next === "timeout") throw new DOMException("timed out", "TimeoutError");
+    if (typeof next === "number") return new Response("", { status: next });
+    const body = JSON.parse(init.body);
+    return Response.json(body.keys ? { ok: true, copies: { [body.keys[0]]: { at: 1796688180000, value: series } } } : { ok: true, stored: true });
+  };
+  try {
+    const { durableGet, durablePut, COMPARE_READ_ATTEMPTS, READ_TIMEOUT_MS, WRITE_ATTEMPTS, WRITE_TIMEOUT_MS } = await loadCopies();
+    assert.equal(COMPARE_READ_ATTEMPTS, 3); assert.ok(READ_TIMEOUT_MS >= 4000, "longer than the 1.55 s the monitor took on Dec 8");
+    answers = [499, 503];
+    assert.deepEqual(await durableGet("compare-series", ["MSFT"], COMPARE_READ_ATTEMPTS, READ_TIMEOUT_MS), { MSFT: { at: 1796688180000, value: series } });
+    assert.equal(calls.length, 3, "499, 503, then the copy");
+    assert.deepEqual(waits, [READ_TIMEOUT_MS, READ_TIMEOUT_MS, READ_TIMEOUT_MS]);
+    calls = []; waits.length = 0; answers = ["timeout", "timeout", "timeout"];
+    assert.deepEqual(await durableGet("compare-series", ["MSFT"], COMPARE_READ_ATTEMPTS, READ_TIMEOUT_MS), {}, "down three times: a miss, never an error");
+    assert.equal(calls.length, 3);
+    // Writes: Dec 8 00:02:09 and 08:20:05, a copy lost to a 1.5 s time-out.
+    calls = []; waits.length = 0; answers = ["timeout", 499];
+    assert.equal(await durablePut("compare-series", "MSFT", { at: 1796688180000, value: series }, WRITE_ATTEMPTS, WRITE_TIMEOUT_MS), true);
+    assert.deepEqual(calls, ["/twelve/copies/put", "/twelve/copies/put", "/twelve/copies/put"]);
+    assert.deepEqual(waits, [WRITE_TIMEOUT_MS, WRITE_TIMEOUT_MS, WRITE_TIMEOUT_MS]);
+    // Other kinds keep one 1.5 s request, as before.
+    calls = []; waits.length = 0; answers = ["timeout"];
+    assert.deepEqual(await durableGet("md-facts-stats-v2", ["MSFT"]), {});
+    assert.equal(calls.length, 1); assert.deepEqual(waits, [1500]);
+  } finally {
+    globalThis.fetch = realFetch; AbortSignal.timeout = realTimeout; process.env = env;
+  }
 });

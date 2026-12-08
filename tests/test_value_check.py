@@ -382,6 +382,29 @@ class Credits(unittest.TestCase):
         self.assertIsNone(vc.due(datetime(2026, 11, 20, 21, 0, tzinfo=timezone.utc), None))  # 16:00 Eastern
         self.assertIsNone(vc.due(datetime(2026, 11, 21, 22, 40, tzinfo=timezone.utc), None))  # Saturday
 
+    def test_a_missed_close_is_made_up_at_once_even_on_a_weekend(self):
+        """Dec 2-7: the runs failed from Nov 30 (the list stayed at the Nov 25 close); the fix landed on Saturday Dec 5 (#1173) and, the
+        run being weekdays-only, the list was renewed on Monday Dec 7 at 22:39 UTC. Every PRO comparison showed valuation 「—」 meanwhile."""
+        saturday = datetime(2026, 12, 5, 16, 0, tzinfo=timezone.utc)
+        self.assertEqual(vc.expected_close(saturday), '2026-12-04')
+        self.assertEqual(vc.next_run(saturday, None, {'asOf': '2026-11-25'}), ('catch-up', '2026-12-04'))
+        # Tried once per missed close: a holiday (no new close) costs one run, not one every five minutes.
+        self.assertEqual(vc.next_run(saturday, None, {'asOf': '2026-11-25'}, '2026-12-04'), (None, None))
+        self.assertEqual(vc.next_run(saturday, None, {'asOf': '2026-12-04'}), (None, None))
+        monday_morning = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)  # 10:00 Eastern: Friday's close is the newest
+        self.assertEqual(vc.expected_close(monday_morning), '2026-12-04')
+        self.assertEqual(vc.next_run(monday_morning, None, {'asOf': '2026-12-04'}), (None, None))
+        self.assertEqual(vc.next_run(datetime(2026, 12, 7, 22, 40, tzinfo=timezone.utc), None, {'asOf': '2026-12-04'}), ('due', '2026-12-07'))
+        self.assertEqual(vc.next_run(saturday, None, None), ('first', None))
+
+    def test_a_restart_after_the_days_run_does_not_run_it_again(self):
+        """Dec 8: four monitor deploys after the Dec 7 run (00:24, 00:39, 03:32, 04:32 UTC) each ran the same 593-credit run again."""
+        after = datetime(2026, 12, 8, 0, 24, tzinfo=timezone.utc)  # 19:24 Eastern, Dec 7
+        self.assertEqual(vc.next_run(after, None, {'asOf': '2026-12-07'}), ('done', '2026-12-07'))
+        self.assertEqual(vc.next_run(after, None, {'asOf': '2026-12-04'}), ('due', '2026-12-07'))
+        service = (Path(__file__).resolve().parents[1] / 'scripts' / 'research' / 'service.py').read_text(encoding='utf-8')
+        self.assertIn('plan, slot = value_check.next_run(now(), last_day, value_check.snapshot(db), caught)', service)
+
     def test_universe_file(self):
         universe = vc.load_universe()
         self.assertGreaterEqual(len(universe['tech']), 140)

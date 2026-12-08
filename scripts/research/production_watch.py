@@ -245,8 +245,11 @@ def check_rotation(pairs):
                 problems.append(ticker + ":unexplained=" + ",".join(unexplained))
             if invalid:
                 problems.append(ticker + ":invalid=" + ",".join(invalid))
-            if price or unexplained or invalid:
-                detail[ticker] = {"price": price, "unexplained": unexplained, "invalid": invalid}
+            stale = [str(f) for f in (company.get("stale") or []) if f in PRO_FACTORS]
+            if stale:
+                problems.append(ticker + ":stale=" + ",".join(stale))
+            if price or unexplained or invalid or stale:
+                detail[ticker] = {"price": price, "unexplained": unexplained, "invalid": invalid, **({"stale": stale} if stale else {})}
     return {"checked": checked, "skipped": skipped, "problems": problems, "detail": detail}
 
 
@@ -257,7 +260,7 @@ def check_pro_compare(data, now):
     pairs = [pair for pair in (data.get("pairs") or []) if isinstance(pair, dict)]
     by_tickers = {tuple(pair.get("tickers") or ()): pair for pair in pairs if not pair.get("rotation")}
     detail, problems, missing_total, invalid_total, failed_pairs = {}, [], 0, 0, []
-    price_total = 0
+    price_total = stale_total = 0
     for tickers in PRO_COMPARE_PAIRS:
         pair = by_tickers.get(tickers)
         if not pair or pair.get("ok") is not True:
@@ -278,6 +281,9 @@ def check_pro_compare(data, now):
             if company.get("status") != "ready" and not any(code.startswith("status:") for code in invalid):
                 invalid.append("status:" + str(company.get("status")))
             price = [str(i) for i in (company.get("priceTalk") or [])][:5]
+            # A factor shown from a late figure with its own date (pro-check.ts "stale"): fine for the member, still alerted here.
+            stale = [f for f in (company.get("stale") or []) if f in PRO_FACTORS]
+            stale_total += len(stale)
             missing_total += len(missing)
             invalid_total += len(invalid)
             price_total += len(price)
@@ -287,19 +293,21 @@ def check_pro_compare(data, now):
                 problems.append(ticker + ":invalid=" + ",".join(invalid))
             if price:
                 problems.append(ticker + ":price=" + ",".join(price))
+            if stale:
+                problems.append(ticker + ":stale=" + ",".join(stale))
             # The screen's reason for each missing factor (pro-check.ts summarizeCompany "why"), so the log says why, not only what.
             why = company.get("why") if isinstance(company.get("why"), dict) else {}
             reasons = {f: str(why[f])[:80] for f in missing if why.get(f)}
             detail[ticker] = {"missing": missing, "invalid": invalid, "strengths": len(company.get("strengths") or []),
                               "weaknesses": len(company.get("weaknesses") or []), **({"why": reasons} if reasons else {}),
-                              **({"price": price} if price else {})}
+                              **({"price": price} if price else {}), **({"stale": stale} if stale else {})}
     complete = len(detail) == sum(len(t) for t in PRO_COMPARE_PAIRS)
     rotation = check_rotation([pair for pair in pairs if pair.get("rotation")])
     problems.extend(rotation["problems"])
     return {"valid": data.get("ok") is True and complete and not failed_pairs and missing_total == 0 and invalid_total == 0
-            and price_total == 0 and not rotation["problems"],
+            and price_total == 0 and stale_total == 0 and not rotation["problems"],
             "pairs": len(PRO_COMPARE_PAIRS) - len(set(failed_pairs)), "companies": len(detail), "missingFactors": missing_total,
-            "invalidNumbers": invalid_total, "priceTalk": price_total, "rotationCompanies": rotation["checked"],
+            "invalidNumbers": invalid_total, "priceTalk": price_total, "staleFactors": stale_total, "rotationCompanies": rotation["checked"],
             "rotationSkipped": len(rotation["skipped"]), "rotationProblems": len(rotation["problems"]),
             "problems": ";".join(problems)[:600], "detail": {**detail, **({"rotation": rotation["detail"]} if rotation["detail"] else {})}}
 
@@ -434,12 +442,14 @@ def incident_codes(result, detail):
             codes.append(ticker + "-invalid")
         if company.get("price"):
             codes.append(ticker + "-price")
+        if company.get("stale"):
+            codes.append(ticker + "-stale")
     for ticker, company in sorted(rotation.items()):
         if ticker == "summary":
             if company.get("summaryPrice"):
                 codes.append("summary-price")
             continue
-        for kind in ("price", "unexplained", "invalid"):
+        for kind in ("price", "unexplained", "invalid", "stale"):
             if company.get(kind):
                 codes.append(ticker + "-" + kind)
     if result.get("rotationProblems") and not rotation:
@@ -456,12 +466,13 @@ def incident_codes(result, detail):
 def alert_codes(result, detail):
     """The owner's alert codes, by cause and count, never a ticker list: sec-unavailable-<n> (companies whose SEC figures could not be
     read: status unavailable), figures-<n> (a wrong figure), prices-<n> (only price momentum missing because the price series could not
-    be read at that moment), factors-<n> (a factor missing although the figures were read), price-talk-<n>, unexplained-<n>, pairs
+    be read at that moment), factors-<n> (a factor missing although the figures were read), price-talk-<n>, unexplained-<n>, stale-<n> (a factor shown from a
+    late figure with its own date: Treasure Hunt's list older than a week), pairs
     (a comparison that could not be built), or the route's own error (http-404, ...).
     The per-company detail stays in the log line (print_lines)."""
     detail = dict(detail or {})
     rotation = detail.pop("rotation", None) or {}
-    unavailable = figures = factors = prices = price = unexplained = 0
+    unavailable = figures = factors = prices = price = unexplained = stale = 0
     for name, company in [*detail.items(), *rotation.items()]:
         if name == "summary":
             price += bool(company.get("summaryPrice"))
@@ -478,8 +489,10 @@ def alert_codes(result, detail):
             factors += bool(missing)
         price += bool(company.get("price"))
         unexplained += bool(company.get("unexplained"))
+        stale += bool(company.get("stale"))
     codes = [("%s-%d" % (name, count)) for name, count in (("sec-unavailable", unavailable), ("figures", figures), ("prices", prices),
-                                                            ("factors", factors), ("price-talk", price), ("unexplained", unexplained))
+                                                            ("factors", factors), ("price-talk", price), ("unexplained", unexplained),
+                                                            ("stale", stale))
              if count]
     if result.get("pairs") is not None and result["pairs"] < len(PRO_COMPARE_PAIRS):
         codes.append("pairs")

@@ -118,6 +118,32 @@ class MonitorProCompareTests(unittest.TestCase):
                          "2社の株価データを読み込めず、株価モメンタムが欠けています（10分おきに3回とも失敗。決算データは読めています）。")
 
 
+    def test_dec_8_a_late_valuation_is_shown_with_its_date_and_still_alerted(self):
+        """Dec 2-7: Treasure Hunt's list stayed at the Nov 25 close. The site now shows that figure with its own close instead of 「—」;
+        the check reports it as stale, which is alerted at once (not a transient read failure)."""
+        def late(ticker):
+            company = pro_company(ticker)
+            company["stale"] = ["valuation"]
+            return company
+        payload = pro_payload(p5={"tickers": ["AAPL", "MSFT"], "ok": True, "companies": [late("AAPL"), late("MSFT")]})
+        out = io.StringIO()
+        with redirect_stdout(out):
+            ok, codes = watch.monitor_pro_compare(ENV, fetch=site_fetch(payload, []), now=NOW)
+        self.assertEqual((ok, codes), (False, ["stale-2"]))
+        self.assertFalse(watch.transient(codes))
+        lines = [json.loads(line) for line in out.getvalue().strip().splitlines()]
+        self.assertEqual(lines[1]["companies"]["AAPL"]["stale"], ["valuation"])
+        self.assertIn("AAPL:stale=valuation", lines[0]["checks"]["proCompare"]["problems"])
+        claim = {"key": "cron:pro-compare", "category": "cron-check", "subject": "pro-compare", "transition": "opened",
+                 "severity": "critical", "errorCode": "cron-check-failed:pro-compare:stale-2"}
+        self.assertEqual(cron_report.push_message(claim)["body"],
+                         "2社の割安性が古い終値のままです（画面にはその日付を表示中。トレジャーハントの毎日の計算を確認してください）。")
+        # A company without the field (an older site) is read as before.
+        fine = pro_payload()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(watch.monitor_pro_compare(ENV, fetch=site_fetch(fine, []), now=NOW), (True, []))
+
+
 class MonitorLaneTests(unittest.TestCase):
     def setUp(self):
         global service

@@ -1647,19 +1647,26 @@ class AutomaticMonitor:
 
     def run_value_check(self, now=lambda: datetime.now(timezone.utc)):
         """割安判別ツール (Nov 22): off unless VALUE_CHECK_ENABLED is "true". Builds the five-year history once (paced, resumable),
-        then one run each weekday after the close (value_check.due)."""
+        then one run each weekday after the close (value_check.due), and one make-up run for a missed close (value_check.next_run)."""
         if not value_check.enabled():
             return
-        last_day = None
+        last_day = caught = None
         while not self.stop_event.is_set():
             try:
                 db = value_check.connect(self.value_check_path())
                 try:
-                    slot = value_check.due(now(), last_day) or (None if value_check.snapshot(db) else "first")
-                    if slot:
+                    plan, slot = value_check.next_run(now(), last_day, value_check.snapshot(db), caught)
+                    if plan == "done":
+                        last_day = slot
+                    if plan in ("due", "first", "catch-up"):
                         result = value_check.run_once(db, should_stop=self.stop_event.is_set)
-                        last_day = slot if slot != "first" else (value_check.due(now(), None) or last_day)
-                        print(json.dumps({"event": "value-check-run", "asOf": result.get("asOf"), "credits": result.get("credits"),
+                        if plan == "due":
+                            last_day = slot
+                        elif plan == "first":
+                            last_day = value_check.due(now(), None) or last_day
+                        else:
+                            caught = slot
+                        print(json.dumps({"event": "value-check-run", "plan": plan, "asOf": result.get("asOf"), "credits": result.get("credits"),
                                           "ranked": {k: len(v["items"]) for k, v in result["universes"].items()},
                                           # the first ten of each list (public tickers), so the ranking can be checked from the logs
                                           "top": {k: [f'{i["ticker"]}:{i["score"]}' for i in v["items"][:10]] for k, v in result["universes"].items()},
