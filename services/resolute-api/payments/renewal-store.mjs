@@ -39,6 +39,39 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
       await pool.query(`UPDATE ${S}.orders SET auto_renewal_consent_at=$2 WHERE id=$1 AND auto_renewal_offered
         AND auto_renewal_consent_at IS NULL AND state='capturing'`, [order.id, new Date(now)]);
     },
+    /** Card order (ROBOT PAYMENT, audit-fixes-1208 E): the terms tick sent with the card order is the consent (the same tick as PayPal's). */
+    async cardConsent(order, now) {
+      await pool.query(`UPDATE ${S}.orders SET auto_renewal_consent_at=$2 WHERE id=$1 AND auto_renewal_offered
+        AND auto_renewal_consent_at IS NULL AND state IN ('creating','created') AND quote->>'provider'='robotpayment'`, [order.id, new Date(now)]);
+    },
+    /**
+     * A paid card first purchase that asked for automatic billing: keep ROBOT PAYMENT's 決済番号 and 自動課金番号 and the fixed renewal fee.
+     * ROBOT PAYMENT charges it every year from the renewal day; we never charge a card plan ourselves. Idempotent per member.
+     */
+    async enrollCard(orderId, card, now) {
+      if (!/^\d{1,20}$/.test(card?.gid ?? '') || !/^\d{1,20}$/.test(card?.acid ?? '')) reject('INVALID_EVENT', 400);
+      const order = iso((await pool.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [orderId])).rows[0]);
+      if (!order) reject('UNKNOWN_PAYMENT', 503);
+      return store.tx(order.user_id, async db => {
+        const { rows } = await db.query(`SELECT o.*, g.expires_at AS grant_expires_at FROM ${S}.orders o
+          JOIN ${S}.grants g ON g.order_id=o.id AND g.user_id=o.user_id AND g.state='active'
+          WHERE o.id=$1 AND o.state='paid' AND o.auto_renewal_offered AND o.auto_renewal_consent_at IS NOT NULL
+            AND o.quote->>'kind'='initial' AND o.quote->>'provider'='robotpayment' AND o.user_id ~ '^user_' FOR UPDATE OF o`, [orderId]);
+        const paid = iso(rows[0]);
+        const minor = Number(paid?.quote?.cardRenewalMinor);
+        if (!paid || !Number.isInteger(minor)) return 'not-eligible';
+        const existing = await plan(db, paid.user_id, true);
+        if (existing) return existing.rp_acid === card.acid ? 'already-enrolled' : 'not-eligible';
+        // The language of the notices: the page the member bought on (a card order is priced in yen for everyone).
+        const language = paid.quote.pageLanguage === 'en' ? 'en' : 'ja';
+        await db.query(`INSERT INTO ${S}.renewal_plans(user_id,source_order_id,token_id,customer_id,language,consent_at,consent_version,next_renewal_at,
+          provider,rp_gid,rp_acid,card_minor,created_at,updated_at)
+          VALUES ($1,$2,NULL,NULL,$3,$4,$5,$6,'card',$7,$8,$9,$10,$10)`, [paid.user_id, paid.id, language, paid.auto_renewal_consent_at,
+          AUTO_RENEWAL_CONSENT_VERSION, paid.grant_expires_at, card.gid, card.acid, minor, new Date(now)]);
+        await store.audit(db, paid.id, 'AUTO_RENEWAL_ENROLLED');
+        return 'enrolled';
+      });
+    },
     /** Save the PayPal vault token for a paid first purchase whose buyer consented. Idempotent per member. */
     async enroll(orderId, vault, now) {
       if (!validToken(vault?.id) || (vault.customer != null && !validToken(vault.customer))) reject('INVALID_EVENT', 400);
@@ -79,14 +112,58 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
     async view(user) {
       const row = await plan(pool, user);
       if (!row) return { available: false, enabled: false, state: null, nextRenewalAt: null };
+      if (row.provider === 'card') {
+        // A card plan is stopped at ROBOT PAYMENT: until its stop notice arrives it stays on, and once stopped it cannot be restarted
+        // there (a new card purchase would be needed). While a stop is asked for, the member gets the two numbers for the stop form.
+        const asked = row.state === 'active' && Boolean(row.stop_requested_at);
+        return { available: row.state === 'active', enabled: row.state === 'active', state: row.state, nextRenewalAt: row.next_renewal_at,
+          provider: 'card', card: { stopRequested: asked, paymentNumber: asked ? row.rp_gid : null, autoChargeNumber: asked ? row.rp_acid : null } };
+      }
       return { available: ['active', 'stopped'].includes(row.state), enabled: row.state === 'active', state: row.state,
         nextRenewalAt: row.next_renewal_at };
+    },
+    /** The card plan's numbers for the stop API (server side only). */
+    async cardOf(user) {
+      const row = await plan(pool, user);
+      return row?.provider === 'card' ? { state: row.state, acid: row.rp_acid, gid: row.rp_gid } : null;
+    },
+    /** The member asked to stop a card plan; ROBOT PAYMENT's stop notice (or the stop API) ends it. */
+    async requestCardStop(user, now) {
+      return store.tx(user, async db => {
+        const row = await plan(db, user, true);
+        if (!row || row.provider !== 'card' || row.state !== 'active') reject('AUTO_RENEWAL_UNAVAILABLE', 409);
+        if (!row.stop_requested_at) {
+          await db.query(`UPDATE ${S}.renewal_plans SET stop_requested_at=$2,updated_at=$2 WHERE user_id=$1`, [user, new Date(now)]);
+          await store.audit(db, row.source_order_id, 'AUTO_RENEWAL_CARD_STOP_REQUESTED');
+        }
+        return 'ok';
+      });
+    },
+    /** ROBOT PAYMENT stopped the automatic billing (the stop API answered OK, or its stop notice rst=4 arrived). */
+    async cardStopped(user, reason, now) {
+      return store.tx(user, async db => {
+        const row = await plan(db, user, true);
+        if (!row || row.provider !== 'card' || !['active', 'review'].includes(row.state)) return 'unchanged';
+        await db.query(`UPDATE ${S}.renewal_plans SET state='ended',end_reason=$2,stopped_at=$3,updated_at=$3 WHERE user_id=$1`, [user, reason, new Date(now)]);
+        await store.audit(db, row.source_order_id, 'AUTO_RENEWAL_STOPPED', !row.stop_requested_at && reason !== 'CARD_STOPPED_BY_MEMBER');
+        return 'ended';
+      });
     },
     /** Stop (always allowed) or restart (only a stopped plan, before its renewal day). */
     async set(user, enabled, now) {
       return store.tx(user, async db => {
         const row = await plan(db, user, true);
         if (!row) reject('AUTO_RENEWAL_UNAVAILABLE', 404);
+        if (row.provider === 'card') {
+          // Stopping goes through ROBOT PAYMENT (paymentEngine.setAutoRenewal). Turning it back on only withdraws a stop that was
+          // asked for but not finished on ROBOT PAYMENT's form.
+          if (!enabled || row.state !== 'active') reject('AUTO_RENEWAL_UNAVAILABLE', 409);
+          if (row.stop_requested_at) {
+            await db.query(`UPDATE ${S}.renewal_plans SET stop_requested_at=NULL,updated_at=$2 WHERE user_id=$1`, [user, new Date(now)]);
+            await store.audit(db, row.source_order_id, 'AUTO_RENEWAL_RESUMED');
+          }
+          return 'ok';
+        }
         if (!enabled) {
           if (row.state === 'active') {
             await db.query(`UPDATE ${S}.renewal_plans SET state='stopped',stopped_at=$2,updated_at=$2 WHERE user_id=$1`, [user, new Date(now)]);
@@ -103,13 +180,14 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
 
     // ---- renewal job
     async plansDue(now) {
-      return (await pool.query(`SELECT * FROM ${S}.renewal_plans WHERE state='active' AND next_renewal_at <= $1
+      // Card plans are charged by ROBOT PAYMENT itself (automatic billing), never by this job.
+      return (await pool.query(`SELECT * FROM ${S}.renewal_plans WHERE state='active' AND provider='paypal' AND next_renewal_at <= $1
         AND (next_attempt_at IS NULL OR next_attempt_at <= $2) ORDER BY next_renewal_at LIMIT 50`,
         [new Date(now + 86400000), new Date(now)])).rows.map(iso);
     },
     async openCharges() {
       return (await pool.query(`SELECT c.*, p.token_id, p.language AS plan_language FROM ${S}.renewal_charges c
-        JOIN ${S}.renewal_plans p ON p.user_id=c.user_id
+        JOIN ${S}.renewal_plans p ON p.user_id=c.user_id AND p.provider='paypal'
         WHERE c.state IN ('charging','pending','uncertain') ORDER BY c.created_at LIMIT 50`)).rows.map(iso);
     },
     async order(id) { return iso((await pool.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [id])).rows[0]); },
@@ -201,10 +279,56 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
       });
     },
 
+    // ---- card plans (ROBOT PAYMENT automatic billing). Its notices arrive on the web gateway and are forwarded here.
+    async cardPlan(acid) {
+      if (!/^\d{1,20}$/.test(acid ?? '')) return null;
+      return iso((await pool.query(`SELECT * FROM ${S}.renewal_plans WHERE provider='card' AND rp_acid=$1`, [acid])).rows[0]);
+    },
+    /**
+     * ROBOT PAYMENT charged the yearly renewal (自動課金 rst=1, 決済番号 gid): record it as a renewal order that store.paid() then
+     * grants, the same as a PayPal renewal. One order per gid: a repeated notice finds the same order. Never charges anything.
+     */
+    async cardRenewal(planRow, gid, now, makeQuote) {
+      if (!/^\d{1,20}$/.test(gid ?? '')) reject('INVALID_EVENT', 400);
+      return store.tx(planRow.user_id, async db => {
+        const seen = iso((await db.query(`SELECT * FROM ${S}.orders WHERE user_id=$1 AND quote->>'rpGid'=$2`, [planRow.user_id, gid])).rows[0]);
+        if (seen) return { order: seen, repeated: true };
+        const p = await plan(db, planRow.user_id, true);
+        if (!p || p.provider !== 'card' || p.rp_acid !== planRow.rp_acid) reject('PAYMENT_MISMATCH');
+        const q = { ...makeQuote(), minor: p.card_minor, value: String(p.card_minor), currency: 'JPY', provider: 'robotpayment', rpGid: gid };
+        const { rows } = await db.query(`INSERT INTO ${S}.orders(id,user_id,request_key,capture_key,quote,state,created_at,expires_at,capture_checked_at)
+          VALUES ($1,$2,$3,$4,$5,'capturing',$6,$7,$6) RETURNING *`, [randomUUID(), p.user_id, randomUUID(), randomUUID(), q, new Date(now), new Date(now + PENDING_LIMIT)]);
+        const order = iso(rows[0]);
+        await db.query(`INSERT INTO ${S}.renewal_charges(order_id,user_id,period_end,attempt,state,created_at,updated_at)
+          VALUES ($1,$2,$3,1,'charging',$4,$4) ON CONFLICT DO NOTHING`, [order.id, p.user_id, new Date(p.next_renewal_at), new Date(now)]);
+        // Charged while a stop was asked for (the member did not finish the stop form) or the plan is no longer active: the money is
+        // real, so the year is granted, and the owner is told.
+        const expected = p.state === 'active' && !p.stop_requested_at;
+        await store.audit(db, order.id, expected ? 'AUTO_RENEWAL_CARD_CHARGED' : 'AUTO_RENEWAL_CARD_CHARGED_AFTER_STOP', !expected);
+        return { order, repeated: false };
+      });
+    },
+    /** ROBOT PAYMENT could not charge the card: 'retrying' (it tries again 7 days later) or 'stopped-after-failure' (final). */
+    async cardFailed(planRow, outcome, key, now) {
+      return store.tx(planRow.user_id, async db => {
+        const p = await plan(db, planRow.user_id, true);
+        if (!p || p.provider !== 'card' || p.state !== 'active') return 'unchanged';
+        if (outcome === 'retrying') {
+          await db.query(`UPDATE ${S}.renewal_plans SET failures=LEAST(failures+1,3),updated_at=$2 WHERE user_id=$1`, [p.user_id, new Date(now)]);
+          await store.audit(db, p.source_order_id, 'AUTO_RENEWAL_DECLINED', false, key);
+          return 'retry';
+        }
+        // The same end as a PayPal plan after its last declined attempt: the "could not renew" email goes out (noticesDue).
+        await db.query(`UPDATE ${S}.renewal_plans SET state='failed',end_reason='DECLINED',updated_at=$2 WHERE user_id=$1`, [p.user_id, new Date(now)]);
+        await store.audit(db, p.source_order_id, 'AUTO_RENEWAL_FAILED', true, key);
+        return 'failed';
+      });
+    },
+
     // ---- notices (30 days before, as the terms say; and after a final failure)
     async noticesDue(now) {
       const window = new Date(now + NOTICE_WINDOW), at = new Date(now);
-      const auto = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'upcoming_auto' AS kind FROM ${S}.renewal_plans
+      const auto = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'upcoming_auto' AS kind, provider, card_minor FROM ${S}.renewal_plans
         WHERE state='active' AND next_renewal_at > $1 AND next_renewal_at <= $2`, [at, window])).rows;
       const failed = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'failed' AS kind FROM ${S}.renewal_plans
         WHERE state='failed' AND updated_at > $1`, [new Date(now - 30 * 86400000)])).rows;

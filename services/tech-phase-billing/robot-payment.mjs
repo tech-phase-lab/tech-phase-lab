@@ -105,6 +105,21 @@ export function oneTimeFormFields(config, { id, minor, email, language }) {
   const fields = common(config, { code: orderCode('R', id), email, language, itemName: 'RESOLUTE' });
   return { action: FORM_URL, fields: { ...fields, am: String(minor), tx: '0', sf: '0' } };
 }
+/** 自動課金周期 1年 (actp=8). RESOLUTE's yearly automatic renewal by card (owner, audit-fixes-1208 E). */
+export const RESOLUTE_RENEWAL_ACTP = '8';
+/**
+ * Form fields for a RESOLUTE first purchase with automatic yearly renewal (自動課金, 商品登録なし): the first year now (am), then
+ * the renewal fee (acam) every year from 課金開始日 ac4 = the renewal day in Japan time. ROBOT PAYMENT fixes acam on its side when the
+ * form is sent; changing it later needs its amount-change API (事前申請, the registered sending IP), which is not built.
+ */
+export function resoluteAutoFormFields(config, { id, minor, renewalMinor, renewalAt, email, language, now = Date.now() }) {
+  const first = oneTimeFormFields(config, { id, minor, email, language });
+  if (!Number.isInteger(renewalMinor) || renewalMinor < 1 || renewalMinor > 9_999_999) throw Error('INVALID_AMOUNT');
+  if (!Number.isFinite(Date.parse(renewalAt))) throw Error('INVALID_PERIOD');
+  const d = jstDate(config.testNextDay ? new Date(now + 86400000).toISOString() : renewalAt);
+  return { action: FORM_URL, fields: { ...first.fields, actp: RESOLUTE_RENEWAL_ACTP, acam: String(renewalMinor), actx: '0', acsf: '0',
+    ac4: `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}` } };
+}
 
 const digits = (v, max = 20) => typeof v === 'string' && new RegExp(`^\\d{1,${max}}$`).test(v);
 /**

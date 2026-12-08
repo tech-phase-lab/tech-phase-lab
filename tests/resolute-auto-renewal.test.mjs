@@ -28,7 +28,7 @@ const account = (id, pro = false) => ({ id, primaryEmailAddressId: 'e1', emailAd
 async function ledger() {
   const boot = new PGlite(); await boot.exec('CREATE DATABASE resolute'); const data = await boot.dumpDataDir(); await boot.close();
   const db = new PGlite({ database: 'resolute', loadDataDir: data });
-  for (const file of ['010_payments_sandbox.sql', '014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql', '025_auto_renewal.sql'])
+  for (const file of ['010_payments_sandbox.sql', '014_payments_live.sql', '021_guest_payments.sql', '025_auto_renewal.sql', '025_auto_renewal.sql', '036_card_auto_renewal.sql', '036_card_auto_renewal.sql'])
     await db.exec(read('../db/resolute/' + file));
   const query = db.query.bind(db), pool = { query, connect: async () => ({ query, release() {} }) };
   const store = paymentStore(pool, { environment: 'live' });

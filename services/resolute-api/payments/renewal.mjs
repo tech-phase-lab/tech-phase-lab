@@ -5,7 +5,9 @@ import { SAME_KEY_WINDOW, PENDING_LIMIT } from './renewal-store.mjs';
 // RESOLUTE automatic renewal job (owner request 2026-11-19). One run:
 //  1. settles renewal charges whose answer is not final yet (lost answer, bank-funded PENDING capture),
 //  2. charges plans whose renewal day (JST) has come, with the saved PayPal and the renewal price of that moment
-//     (PRO members get the member price, read from Clerk on the server at charge time),
+//     (PRO members get the member price, read from Clerk on the server at charge time). Card plans (ROBOT PAYMENT automatic
+//     billing, audit-fixes-1208 E) are charged by ROBOT PAYMENT on the renewal day and recorded from its notice (engine.mjs);
+//     this job only sends their notices,
 //  3. sends the renewal notice once by email 30 days before the renewal date (owner, Nov 19: as the terms say;
 //     no phone notice), plus the "could not renew" email after the last declined attempt.
 // Never: a second charge for the same period, a charge without a saved PayPal and recorded consent, a retry after an
@@ -29,18 +31,19 @@ export const NOTICE_DAYS = 30;
 /** Where automatic renewal is stopped: the account page's RESOLUTE section (lawyer review, Nov 24: the URL goes in the 30-day email). */
 export const RENEWAL_STOP_URL = { ja: 'https://techphase.app/research/account', en: 'https://techphase.app/research/account?lang=en' };
 /**
- * The owner's wording (Nov 19), word for word. upcoming_auto: saved PayPal, renews automatically; upcoming_manual:
+ * The owner's wording (Nov 19), word for word. upcoming_auto: saved PayPal (or, method 'card', the card registered with ROBOT
+ * PAYMENT's automatic billing: the same wording with カード / card), renews automatically; upcoming_manual:
  * no saved PayPal (bank/guest-page payers, stopped renewals) — renew from the account page. failed: after the last
  * declined attempt (not part of the owner's wording; plain notice that nothing was charged).
  */
-export function renewalMessage(kind, language, periodEnd, price = null) {
-  const en = language === 'en', date = renewalDate(periodEnd, language);
+export function renewalMessage(kind, language, periodEnd, price = null, method = 'paypal') {
+  const en = language === 'en', date = renewalDate(periodEnd, language), card = method === 'card';
   if (kind === 'upcoming_auto') {
     if (!price) throw Error('Renewal price required');
     return en ? { subject: 'Your RESOLUTE alerts renewal',
-      text: `Your RESOLUTE alerts will renew automatically for another year on ${date}. The renewal fee of ${price} will be charged to your PayPal account on file. To stop the renewal, please do so from your account page before ${date}.\n\nIf you'd like to stop renewing, you can do it here:\n${RENEWAL_STOP_URL.en}` }
+      text: `Your RESOLUTE alerts will renew automatically for another year on ${date}. The renewal fee of ${price} will be charged to your ${card ? 'card' : 'PayPal account'} on file. To stop the renewal, please do so from your account page before ${date}.\n\nIf you'd like to stop renewing, you can do it here:\n${RENEWAL_STOP_URL.en}` }
       : { subject: 'RESOLUTE 通知機能の更新のお知らせ',
-      text: `${date}に、RESOLUTEの通知機能を1年分自動で更新します。\n更新料は${price}で、ご登録のPayPalにてお支払いいただきます。\n停止をご希望の方は、更新日の前日までにアカウント画面からお手続きください。\n\n更新をやめたい人はこちらから手続きしてください\n${RENEWAL_STOP_URL.ja}` };
+      text: `${date}に、RESOLUTEの通知機能を1年分自動で更新します。\n更新料は${price}で、ご登録の${card ? 'カード' : 'PayPal'}にてお支払いいただきます。\n停止をご希望の方は、更新日の前日までにアカウント画面からお手続きください。\n\n更新をやめたい人はこちらから手続きしてください\n${RENEWAL_STOP_URL.ja}` };
   }
   if (kind === 'upcoming_manual') {
     return en ? { subject: 'Your RESOLUTE alerts renewal', text: `Your RESOLUTE alerts end on ${date}. To keep using them, please renew from your account page.` }
@@ -79,7 +82,7 @@ export function renewalMailProvider({ apiKey, from }, request = fetch) {
 
 export function renewalJob({ store, renewals, paypal, merchantId, getUser, mail = null, now = Date.now, enabled = false }) {
   return async () => {
-    const report = { enabled, charged: 0, pending: 0, declined: 0, failed: 0, uncertain: 0, review: 0, skipped: 0, notices: 0, noticeErrors: 0, errors: 0 };
+    const report = { enabled, charged: 0, pending: 0, declined: 0, failed: 0, uncertain: 0, review: 0, skipped: 0, notices: 0, noticeErrors: 0, errors: 0, cardPriceDiffers: 0 };
     if (!enabled) return report;
     const time = now();
     async function declined(order, attempt) {
@@ -144,8 +147,16 @@ export function renewalJob({ store, renewals, paypal, merchantId, getUser, mail 
         try {
           const user = await getUser(n.user_id), to = primaryEmail(user);
           let price = null;
-          if (n.kind === 'upcoming_auto') price = renewalPrice(quote('renewal', n.language, identity(user, time), { use: true }, time));
-          const message = renewalMessage(n.kind, n.language, n.period_end, price);
+          const card = n.provider === 'card';
+          if (n.kind === 'upcoming_auto') {
+            const today = quote('renewal', card ? 'ja' : n.language, identity(user, time), { use: true }, time);
+            // A card plan is charged the fee ROBOT PAYMENT holds (fixed when the card was registered); the email says that amount.
+            // When the price for this member today differs (PRO status changed), the owner is told: the amount can only be
+            // changed on ROBOT PAYMENT's side (admin screen, or its amount-change API, which is not built).
+            if (card && Number(n.card_minor) !== today.minor) { report.cardPriceDiffers++; try { await store.flag({ user_id: n.user_id }, 'AUTO_RENEWAL_CARD_PRICE_DIFFERS'); } catch { /* the notice still goes */ } }
+            price = renewalPrice(card ? { currency: 'JPY', value: String(n.card_minor) } : today);
+          }
+          const message = renewalMessage(n.kind, n.language, n.period_end, price, card ? 'card' : 'paypal');
           if (to && mail) { await mail.send(n.key, to, message); state = 'mail'; }
         } catch { /* retried next run (claimNotice allows a few attempts) */ }
         await renewals.finishNotice(n, state, time);
