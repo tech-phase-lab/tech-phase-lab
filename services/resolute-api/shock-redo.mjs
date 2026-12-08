@@ -5,7 +5,7 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,onlySoftCodes,rescueStars} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,onlySoftCodes,rescueStars,RESCUE_MAX_STARS} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank} from '../../lib/resolute/shock-priority.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
@@ -346,25 +346,28 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // (must-capture topics first, market-wide before single-company, newest first). ★ from rescueStars (★3 at most). A story without
  // measured numbers (a weekend or holiday edition) is published without them (`unmeasured`). The RIZEL line keeps every rule but
  // the repeat codes (SOFT_LINE_CODES); a line already written in the strict pass is reused.
+ // Dec 8 (owner): the rescue also fills a strict selection under maxStories up to maxStories, with the same rules. The strict picks
+ // are never replaced or reordered: the rescued stories are only appended after them.
  const rescuePlan=async()=>{
+  const strict=entries.length;
   const out={tried:0,planned:0,summaries:0,lines:0,soft:0,unmeasured:0};
   const judgedIds=new Map(judged.verdicts.map((v,i)=>[pool[Number(v.key.slice(1))-1]?.id,i]));
   const byRank=new Map(ranked.map((x,i)=>[x.c.id,{x,i}]));
   const tier=c=>{const r=byRank.get(c.id);return r&&r.x.stars!==null?0:judgedIds.has(c.id)?1:2;};
   const options=pool.filter(c=>!notNew.has(c.id)&&!candidates.some(k=>k.id===c.id&&k.withheld))
    .map(c=>{const r=byRank.get(c.id),x=r?.x,story=x?x.c:c,crypto=isCryptoStory(c.title,c.tickers??[]);
-    const stars=x&&x.stars!==null?x.stars:crypto?null:rescueStars(story,basis);
+    const judgedStars=x&&x.stars!==null?x.stars:crypto?null:rescueStars(story,basis),stars=judgedStars===null?null:Math.min(judgedStars,RESCUE_MAX_STARS);
     return {c:story,stars,crypto:!!x?.crypto,t:tier(c),i:r?.i??judgedIds.get(c.id)??0};})
    .filter(o=>o.stars!==null)
    .sort((a,b)=>a.t-b.t||(a.t===0?a.i-b.i:0)||(priorityRank(a.c.title)??99)-(priorityRank(b.c.title)??99)||(a.c.group==='company')-(b.c.group==='company')||(a.t===1?a.i-b.i:0)||Date.parse(b.c.publishedAt)-Date.parse(a.c.publishedAt));
   for(const o of options){
    if(entries.length>=REDO_POLICY.maxStories||out.tried>=REDO_RESCUE_TRIES)break;
-   if(entries.some(e=>sameTopic(e.story,o.c)))continue;
+   if(entries.some(e=>e.id===o.c.id||sameTopic(e.story,o.c)))continue;
    const has=softLines.get(o.c.id)??null;
    if(drafted.has(o.c.id)&&!has)continue;
    if(!has&&out.lines>=REDO_RESCUE_LINES)continue;
    out.tried++;
-   let cand=candidates.find(k=>k.id===o.c.id&&!k.withheld);
+   let cand=candidates.find(k=>k.id===o.c.id&&!k.withheld),restar=null;
    if(!cand){
     if(out.summaries>=REDO_RESCUE_SUMMARIES)continue;
     out.summaries++;const copy=await summaryOf(o.c);if(!copy)continue;
@@ -372,8 +375,9 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
     cand=parseCandidate({id:o.c.id,url:o.c.url,publishedAt:o.c.publishedAt,group,rank:candidates.filter(k=>k.group===group).length+1,source:{title:o.c.title.slice(0,200),tickers:o.c.tickers??[],publisher:o.c.publisher??null},ja:copy.ja,en:copy.en,market:o.c.market,suggested:{stars:o.stars,reason:RESCUE_REASON,by:'rule'}});
     candidates.push(cand);
    }else if(cand.suggested.stars!==o.stars){
+    // The listed candidate takes the rescue ★ only when the story is planned (a story that fails the gate keeps its own).
     const at=candidates.indexOf(cand);
-    cand=parseCandidate({...cand,suggested:{stars:o.stars,reason:cand.suggested.stars===null?RESCUE_REASON:cand.suggested.reason,by:cand.suggested.by}});candidates[at]=cand;
+    cand=parseCandidate({...cand,suggested:{stars:o.stars,reason:cand.suggested.stars===null?RESCUE_REASON:cand.suggested.reason,by:cand.suggested.by}});restar={at,cand};
    }
    const extraMeasured=[...ndxLine(cand),...(o.crypto?cryptoLines(crypto):[])];
    const article=publishedArticle(cand,{stars:o.stars,source:'auto',moves,edition});
@@ -386,13 +390,14 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    // The gate without the repeat comparisons (the soft codes); every other check as before.
    const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,extraMeasured),others:[],recent:[]}});
    if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,rescue:true}));continue;}
+   if(restar)candidates[restar.at]=restar.cand;
    written.push(rizel.ja);out.planned++;if(unmeasured)out.unmeasured++;
    entries.push({id:cand.id,stars:o.stars,rizel,story:{title:o.c.title,tickers:o.c.tickers??[]},rescue:true,...(unmeasured?{unmeasured:true}:{}),...(o.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
   }
-  log(JSON.stringify({event:'RIZEL_REDO_RESCUE',day,...(out.planned?{}:{level:'warning',state:'empty'}),...out,options:options.length}));
+  log(JSON.stringify({event:'RIZEL_REDO_RESCUE',day,...(entries.length?{}:{level:'warning',state:'empty'}),strict,...out,options:options.length}));
   return out;
  };
- const rescue=entries.length?null:await rescuePlan();
+ const rescue=entries.length<REDO_POLICY.maxStories?await rescuePlan():null;
  // The candidates at each stage (Dec 7: an empty edition must be visible in the log before the publish, not after it).
  const funnel={inspected:diagnostics.inspected??0,intake:intake.stories.length,window:stories.length,pool:pool.length,judged:judged.verdicts.length,starred:ranked.filter(x=>x.stars!==null).length,
   summarised:candidates.filter(k=>!k.withheld).length,withheld:candidates.filter(k=>k.withheld).length,planned:entries.length,...(rescue?{rescued:rescue.planned}:{})};

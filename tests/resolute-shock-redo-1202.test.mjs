@@ -444,7 +444,9 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'原因とは言えません',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'AI株の売りでナスダックが急落':'FRB高官がAIの過熱に懸念',source:'CNBC',content:`AI関連株が売られ、指数が大きく下げました。\n${Q}`,date:'2026年11月21日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 20, 2026'}});
  const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'AIへの資金の偏りが一気に逆回転した日です。下げた日に慌てて手放さず決めた積立を続けます。',en:'x',by:'ai'})});
- assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
+ // Dec 8: the rescue fills the strict selection after the big-day pick (appended, never ahead of it; ★3 at most).
+ assert.equal(built.planned.length,2);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
+ assert.equal(built.planned[0].rescue,undefined);assert.equal(built.planned[1].rescue,true);assert.ok(built.planned[1].stars<=3);
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');assert.equal(built.diagnostics.bigDayFallback,'planned');
  assert.match(CAUSE_INSTRUCTIONS,/large index move/);
  const {BIG_DAY_STARS}=await import('../services/resolute-api/shock-redo.mjs');assert.equal(BIG_DAY_STARS,3);
