@@ -91,7 +91,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     buildMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})});
    if(published)say('RIZEL_SHOCK_PUBLISH',published);
    say(event,result);
-   if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}
+   if(['ready','no-candidates','retried-ready','replaced-ready','retried-no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}
   }else if(ownerPick){
    const now=new Date();
    const moves=withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY);
