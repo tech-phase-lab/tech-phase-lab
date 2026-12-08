@@ -20,11 +20,11 @@
 .sec > .lab { font-size:12px; color:var(--gold); letter-spacing:.24em; padding-inline:4px; }
 
 /* Panels: thin gold gradient edge, navy inside. */
-.card, .chartCard, .needleCard, .ruleTile, .alerts { position:relative; border:1px solid transparent; border-radius:22px;
+.card, .chartCard, .ruleTile, .alerts { position:relative; border:1px solid transparent; border-radius:22px;
   background:var(--rz-panel-fill) padding-box, var(--rz-panel-edge) border-box;
   box-shadow:0 12px 28px rgba(0,0,0,.45); }
 .card { padding:18px; display:flex; flex-direction:column; gap:12px; }
-.card h2, .needleCard h2 { font-family:var(--serif); font-size:18px; margin:0; color:var(--gold2); line-height:1.5; font-weight:500; }
+.card h2, .chartPc h2 { font-family:var(--serif); font-size:18px; margin:0; color:var(--gold2); line-height:1.5; font-weight:500; }
 .row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .more { color:var(--gold)!important; font-size:14px; white-space:nowrap; background:none; border:0; padding:0; }
 .high { box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 26px rgba(255,77,85,.16); background:linear-gradient(180deg,#1a1d2c,#0d1522) padding-box, linear-gradient(150deg,rgba(255,120,120,.6),rgba(255,77,85,.10) 40%,rgba(255,77,85,.45)) border-box; }
@@ -55,9 +55,12 @@
 .up { color:var(--up); font-family:var(--serif); font-size:18px; }
 .down { color:var(--down); font-family:var(--serif); font-size:18px; }
 .chart { display:block; width:100%; height:120px; overflow:visible; }
-.chartLine { fill:none; stroke:#f3dfae; stroke-width:1.8; vector-effect:non-scaling-stroke; stroke-dasharray:1; stroke-dashoffset:1; filter:drop-shadow(0 0 4px rgba(243,223,174,.55)); animation:draw 1s ease-out forwards; }
+/* The line draws left to right by uncovering it (audit-fixes-1208 §C3). It used to be a dash of pathLength 1: with the stroke's
+ * non-scaling width, browsers measure that dash in screen pixels, so wherever the chart is drawn wider than its 300-unit box (a
+ * phone's pixels, the PC card) the dash ran out part way and the line stopped in October although the data reached the last close. */
+.chartLine { fill:none; stroke:#f3dfae; stroke-width:1.8; vector-effect:non-scaling-stroke; clip-path:inset(-8px calc(100% + 8px) -8px -8px); filter:drop-shadow(0 0 4px rgba(243,223,174,.55)); animation:draw 1s ease-out forwards; }
 .chartArea { opacity:0; animation:fade .6s ease-out .6s forwards; }
-@keyframes draw { to { stroke-dashoffset:0; } }
+@keyframes draw { to { clip-path:inset(-8px -8px -8px -8px); } }
 @keyframes fade { to { opacity:1; } }
 .chartDot { position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#7ff0b8; box-shadow:0 0 10px var(--glow,#7ff0b8); opacity:0; animation:fade .2s ease-out 1s forwards, pulse 2.4s ease-in-out 1.2s infinite; }
 .dotDown { background:#ff6b74; --glow:#ff6b74; }
@@ -192,9 +195,9 @@
 .pcWrap { position:relative; z-index:1; max-width:1120px; display:flex; flex-direction:column; gap:22px; }
 .pcToday { display:flex; gap:18px; align-items:baseline; font-size:13px; letter-spacing:.14em; color:var(--sub); }
 .pcToday b { color:var(--gold); letter-spacing:.3em; font-weight:500; }
-.pcTop { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(280px,1fr); gap:24px; align-items:stretch; }
+.pcTop { display:grid; grid-template-columns:minmax(0,1.33fr) minmax(360px,1fr); gap:24px; align-items:stretch; }
 .pcTopSolo { grid-template-columns:minmax(280px,420px); }
-.todayPc { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-areas:"text checks" "actions checks"; grid-template-rows:1fr auto; gap:18px 28px; padding:30px 32px; }
+.todayPc { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); grid-template-areas:"text checks" "actions checks"; grid-template-rows:1fr auto; gap:18px 28px; padding:30px 32px; }
 .todayPc > .todayText { grid-area:text; }
 .todayPc > .checks { grid-area:checks; align-self:center; }
 .todayPc > .tasks { grid-area:checks; align-self:center; margin:0; }
@@ -202,11 +205,20 @@
 .todayPc > .todayActions a { flex:0 0 auto; }
 .todayPc > .todayActions .todayGhost { border:0; background:none; padding-inline:6px; font-size:14px; }
 .todayPc .todayHead { font-size:32px; }
-.needleCard { padding:24px 26px; display:flex; flex-direction:column; gap:6px; }
-.needleSvg { width:100%; max-width:300px; margin:6px auto 0; display:block; }
-.needleLabel { text-align:center; font-family:var(--serif); font-size:28px; color:var(--gold2); font-weight:600; line-height:1.3; }
-.needleCard .scale { border-bottom:1px solid var(--line); padding:0 18px 6px; }
-.needleCard .chartNote { margin-top:auto; padding-top:8px; }
+/* The one line wraps inside its own column on a PC instead of running under the tasks (§C2). */
+.todayPc .todayLine { white-space:normal; }
+/* The PC chart card (owner pack audit-fixes-1208 §C2, 見本_PC_RESOLUTEホーム): 相場の温度計 and くわしく → on top, then the phone card's
+   tabs, stage line and three-month line, larger; the chart takes the rest of the card so it ends level with 今日やること. */
+.chartPc { padding:24px 26px 18px; gap:12px; }
+.chartPc h2 { letter-spacing:.2em; }
+.chartPc .chartTabs button { padding:6px 16px; font-size:14px; }
+.chartPc .chartHead .chartStage { font-size:24px; }
+.chartPc .moveLabel { font-size:12px; }
+.chartPc .chartHead small { font-size:12px; }
+.chartPc .chartBox { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding-right:40px; }
+.chartPc .chart { height:200px; }
+.chartPc .axisTick { font-size:11px; }
+.chartPc .months span { font-size:12px; }
 .shockPc { padding:26px 28px; gap:18px; scroll-margin-top:24px; border-left:0; }
 .shockPc::before { content:""; position:absolute; left:-1px; top:24px; bottom:24px; width:3px; border-radius:3px; background:linear-gradient(180deg,#ff4d55,#f0a24a); }
 .shockGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(6,auto); column-gap:18px; row-gap:12px; }
@@ -260,4 +272,4 @@
 .pcRoot .alertRow { padding:18px 26px; }
 
 @media(max-width:360px){ .root h1 { font-size:25px; gap:8px; } .ruleTile b { font-size:15px; } .card { padding:16px; } .todayHead { font-size:25px; } }
-@media(prefers-reduced-motion:reduce){ .root *, .root *::before, .root *::after { animation:none!important; transition:none!important; } .chartLine { stroke-dashoffset:0; } .chartArea, .chartDot { opacity:1; } }
+@media(prefers-reduced-motion:reduce){ .root *, .root *::before, .root *::after { animation:none!important; transition:none!important; } .chartLine { clip-path:none; } .chartArea, .chartDot { opacity:1; } }

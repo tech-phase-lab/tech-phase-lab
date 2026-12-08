@@ -16,6 +16,7 @@ import { THERMOMETER_NOTE, THERMOMETER_METHOD } from "@/lib/resolute/thermometer
 import { FEAR_BOUNDARIES, FEAR_COPY, fearBand, fearMarkerPosition, formatFearPercent } from "@/lib/resolute/fear-index";
 import { marketPosition } from "@/lib/resolute/market-position";
 import { dayLabel } from "@/lib/research/display-time";
+import Phrases from "../../research/phrases";
 const positions = [
   { ja: "上向き × 冷えている", en: "Rising × Cool", detailJa: "上昇が続いていますが、相場の価格は最近の水準より低い状態です。", detailEn: "The market is trending upward, but prices are below recent levels." },
   { ja: "上向き × 熱い", en: "Rising × Hot", detailJa: "上昇が続いていて、相場の価格が最近の水準より高い状態です。", detailEn: "The market is trending upward, with prices above recent levels." },
@@ -134,7 +135,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
         <p className={gaugeStyles.pcGaugeSub}>{indexAverage(i)}</p>
         {dial(i, v.score, v.label)}
         <div className={gaugeStyles.reading}>
-          <p className={styles.gaugeEmpty}>{v.label}</p>
+          <p className={styles.gaugeEmpty}><Phrases text={v.label} /></p>
           {v.band !== undefined ? <p className={gaugeStyles.explanation}>{temperatureDescriptions[locale][v.band]}</p> : null}
           <p className={styles.status}>{statusLine(i, v.reading)}</p>
         </div>
@@ -164,7 +165,7 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
       <p className={styles.muted}>{indexAverage(index)}</p>
       {dial(index, score, label)}
       <div className={gaugeStyles.reading} aria-live="polite" aria-atomic="true">
-        <p className={styles.gaugeEmpty}>{label}</p>
+        <p className={styles.gaugeEmpty}><Phrases text={label} /></p>
         {band !== undefined ? <p className={gaugeStyles.explanation}>{temperatureDescriptions[locale][band]}</p> : null}
         <p className={styles.status}>{statusLine(index, reading)}</p>
       </div>

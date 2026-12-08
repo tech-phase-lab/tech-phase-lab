@@ -34,7 +34,9 @@ function reportMismatch(index:Index,line:readonly {date:string;close:number}[],m
  * stage, 「前日比」 and the day's move (up green, down red) and the close date, then the last three months as a line that draws left to
  * right once, the last close glowing, with % from the first day on the right and the months underneath. Every number is the stored
  * gauge snapshot; nothing is drawn without it. */
-export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'ja'|'en';snapshot?:ThermometerSnapshot;sample?:boolean}){
+/** pc (owner pack audit-fixes-1208 §C2, 見本_PC_RESOLUTEホーム): the same card beside 今日やること on a PC, under 「相場の温度計」 and
+ * 「くわしく →」 (the needle meter stays on the gauge page). */
+export default function MarketChartCard({locale,snapshot,sample=false,pc=false}:{locale:'ja'|'en';snapshot?:ThermometerSnapshot;sample?:boolean;pc?:boolean}){
  const en=locale==='en',[index,setIndex]=useState<Index>('nas100');
  const reading=sample?null:gaugeReading(snapshot,index);
  const label=sample?temperatureLabels[locale][4]:reading?temperatureLabels[locale][reading.band]:gaugeStatus(snapshot,index,en);
@@ -44,7 +46,8 @@ export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'
  const months=line&&points.length?monthMarks(line.map(b=>b.date),locale):[];
  const d=points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' '),last=points.at(-1);
  const close=reading?new Intl.DateTimeFormat(en?'en-US':'ja-JP',{month:en?'short':'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(reading.asOf+'T12:00:00Z')):null;
- return <div className={s.chartCard}>
+ return <div className={`${s.chartCard} ${pc?s.chartPc:''}`}>
+  {pc?<div className={s.row}><h2>{en?'Market gauge':'相場の温度計'}</h2><Link className={s.more} href="/resolute/thermometer">{en?'Details →':'くわしく →'}</Link></div>:null}
   <div className={s.chartTabs} role="group" aria-label={en?'Index':'指数'}>{(['nas100','sox'] as const).map(i=><button key={i} type="button" aria-pressed={index===i} onClick={()=>setIndex(i)}>{NAME[i][locale]}</button>)}</div>
   <div className={s.chartHead} aria-live="polite" aria-atomic="true">
    <Link href="/resolute/thermometer" className={`${s.chartStage} ${reading||sample?'':s.chartWaiting}`}>{label}</Link>
@@ -57,30 +60,8 @@ export default function MarketChartCard({locale,snapshot,sample=false}:{locale:'
    <svg className={s.chart} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
    <defs><linearGradient id={`fill-${index}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8b36a" stopOpacity=".38"/><stop offset="1" stopColor="#d8b36a" stopOpacity="0"/></linearGradient></defs>
    <path key={`a-${index}`} className={s.chartArea} d={`${d} L${W} ${H} L0 ${H} Z`} fill={`url(#fill-${index})`}/>
-   <path key={`l-${index}`} className={s.chartLine} d={d} pathLength={1}/>
+   <path key={`l-${index}`} className={s.chartLine} d={d}/>
   </svg><i key={`p-${index}`} className={`${s.chartDot} ${move!==null&&move<0?s.dotDown:''}`} style={{left:`${last.x/W*100}%`,top:`${last.y/H*100}%`}} aria-hidden="true"/></div>
   {months.length?<div className={s.months} aria-hidden="true">{months.map(m=><span key={m.label} data-align={m.align} style={{left:`${m.at*100}%`}}>{m.label}</span>)}</div>:null}</div>:null}
- </div>;
-}
-
-/** PC: the needle meter beside 今日やること (02_ホーム_PC). TP大型株100, as on the gauge page's first view. */
-export function NeedleCard({locale,snapshot,sample=false}:{locale:'ja'|'en';snapshot?:ThermometerSnapshot;sample?:boolean}){
- const en=locale==='en',reading=sample?null:gaugeReading(snapshot,'nas100');
- const score=sample?86:reading?.score;
- const label=sample?temperatureLabels[locale][4]:reading?temperatureLabels[locale][reading.band]:gaugeStatus(snapshot,'nas100',en);
- const ticks=Array.from({length:5},(_,k)=>{const a=(180-k*45)*Math.PI/180;return {x1:150+96*Math.cos(a),y1:150-96*Math.sin(a),x2:150+84*Math.cos(a),y2:150-84*Math.sin(a)};});
- return <div className={s.needleCard}>
-  <div className={s.row}><h2>{en?'Market gauge':'相場の温度計'}</h2><Link className={s.more} href="/resolute/thermometer">{en?'Details →':'くわしく →'}</Link></div>
-  <small className={s.sampleLabel}>{NAME.nas100[locale]}{sample?` · ${en?'Display sample':'表示見本'}`:reading?` · ${reading.asOf} ${en?'US market close':'米国市場の終値'}`:''}</small>
-  <svg className={s.needleSvg} viewBox="0 0 300 165" aria-hidden="true">
-   <defs><linearGradient id="needle-arc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#5d86c0"/><stop offset=".55" stopColor="#d8b36a"/><stop offset="1" stopColor="#e0604c"/></linearGradient></defs>
-   <path d="M44 150 A106 106 0 0 1 256 150" fill="none" stroke="url(#needle-arc)" strokeWidth="13" strokeLinecap="round" opacity={score!==undefined?1:.3}/>
-   {ticks.map((t,k)=><line key={k} {...t} stroke="#0a1018" strokeWidth="2"/>)}
-   {score!==undefined?<line x1="150" y1="150" x2="150" y2="66" stroke="#f3dfae" strokeWidth="3" strokeLinecap="round" transform={`rotate(${score*1.8-90} 150 150)`}/>:null}
-   <circle cx="150" cy="150" r="7" fill="#f3dfae"/>
-  </svg>
-  <div className={s.needleLabel} aria-live="polite">{label}</div>
-  <div className={s.scale}><span>{en?'Cool':'冷えている'}</span><span>{en?'Hot':'熱い'}</span></div>
-
  </div>;
 }

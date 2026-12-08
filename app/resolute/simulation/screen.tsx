@@ -13,6 +13,7 @@ import { useRemembered } from "../features/use-remembered";
 import { simulateDrop,simulateSurge } from "@/lib/resolute/simulate";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
 import pc from "../pc.module.css";
+import Phrases from "../../research/phrases";
 import { useDesktop } from "../use-desktop";
 import { capBars, dropGauge, formatMoney, ruleFacts, toleranceVerdict } from "@/lib/resolute/plan-rules";
 export default function SimulationScreen({identityReady=true}:{identityReady?:boolean}) {
@@ -84,7 +85,7 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
     <div><p className={pc.eyebrow}><b>SIMULATION</b>{t("資産額シミュレーション","Portfolio simulator")}</p><h1 className={pc.title}>{t("資産額シミュレーション","Portfolio simulator")}</h1>
      <p className={pc.lead}><span>{introFirst}</span><span>{introRest.join(" ")}</span></p></div>
     {tabs}
-   </header>:<><SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={intro}/>{tabs}</>}
+   </header>:<><SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={en?intro:<Phrases text={intro}/>}/>{tabs}</>}
    <div className={`${pc.pair} ${tab==="drop"?pc.pairDrop:pc.pairSurge}`}>
     <section className={`${styles.card} ${pc.panel}`}>
      <div className={styles.scenario}><p className={styles.muted}>{t("もしも、持っている株が",tab==="drop"?"What if your stocks fell":"What if your stocks rose")}</p><p className={`${styles.percentNumber} ${pc.percent}`}>{tab==="drop"?"−"+drop:"+"+rise}%</p><p className={styles.muted}>{t(tab==="drop"?"下がったら？":"上がったら？","from their current value?")}</p></div>
@@ -133,7 +134,7 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
   </div>;
  }
  return <div className={styles.section}>
-  <SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={intro}/>
+  <SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={en?intro:<Phrases text={intro}/>}/>
   {state!=="ready"?<section className={styles.card}><p role="status">{state==="loading"?t("保存済みの計画を読み込んでいます…","Loading your saved plan…"):state==="empty"?t("先にルールを保存してください。","Save your rules first."):t("計画を読み込めませんでした。","Couldn’t load your plan.")}</p>
    {state==="error"?<button className={styles.secondary} onClick={()=>{setState("loading");setAttempt(n=>n+1);}}>{t("再読込","Try again")}</button>:null}
    <Link href="/resolute/diagnosis" prefetch={false} className={styles.secondary}>{t("① ルール診断へ戻る","① Back to your rules")}</Link>
