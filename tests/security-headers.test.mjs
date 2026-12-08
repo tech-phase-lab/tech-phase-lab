@@ -43,7 +43,7 @@ test("the policy allows what sign-in, the DESK, YouTube and the price stream nee
   assert.ok(directive(policy, "connect-src").includes("https://clerk.techphase.app"));
   assert.ok(directive(policy, "connect-src").includes("https://*.up.railway.app"));
   assert.ok(directive(policy, "connect-src").includes("https://*.r2.cloudflarestorage.com"));
-  assert.deepEqual(directive(policy, "frame-src"), ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com"]);
+  assert.deepEqual(directive(policy, "frame-src"), ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com", "https://www.paypal.com"]);
   assert.ok(directive(policy, "img-src").includes("https:"));
   assert.ok(directive(policy, "worker-src").includes("'self'"));
   // ROBOT PAYMENT's card form (production reports Dec 3–6, form-action credit.j-payment.co.jp); nothing else may receive a form.

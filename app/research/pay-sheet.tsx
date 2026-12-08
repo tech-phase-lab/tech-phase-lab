@@ -2,16 +2,59 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./pay-sheet.module.css";
 import { yenNote } from "@/lib/membership/card-yen";
+import { loadPaypalSdk, proSubscriptionButtons } from "@/lib/membership/paypal-sdk";
 
 export type PayMethod = "card" | "paypal";
 /** English only (owner, Dec 5): the card is charged in yen, so its row says the yen price and that the card company sets the rate. */
 export type CardYen = { amount: string; usd: string };
+/** PayPal's own button (owner, Dec 8): PayPal log-in only, no guest card. start() creates the subscription on the billing service. */
+export type PaypalButton = { clientId: string; start: () => Promise<{ id: string; paypalId: string }> };
 const COPY = {
-  ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "銀行口座からも払えます" },
-  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "You can also pay from a bank account" },
+  ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "銀行口座からも払えます",
+    paypalNote: "PayPalにログインしてお支払いください。", paypalLoading: "PayPalのボタンを読み込んでいます…", paypalApproved: "お申し込みを確認しています…",
+    paypalError: "PayPalを開けませんでした。時間をおいて、もう一度お試しください。" },
+  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "You can also pay from a bank account",
+    paypalNote: "Please sign in to PayPal to pay.", paypalLoading: "Loading the PayPal button…", paypalApproved: "Confirming your subscription…",
+    paypalError: "Could not open PayPal. Please try again shortly." },
 } as const;
-/** PRO 「申し込む」 → お支払い方法 (owner pack checkout-1203). A row goes straight on; a tap outside or a pull down closes it. */
-export default function PaySheet({ ja, onChoose, onClose, cardYen }: { ja: boolean; onChoose: (method: PayMethod) => void; onClose: () => void; cardYen?: CardYen }) {
+
+/** The PayPal part of the sheet: one sentence and PayPal's button. The box keeps the button's height so nothing moves. */
+function PaypalPart({ ja, paypal }: { ja: boolean; paypal: PaypalButton }) {
+  const c = COPY[ja ? "ja" : "en"];
+  const box = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"loading" | "ready" | "approved" | "error">("loading");
+  const start = useRef(paypal.start);
+  useEffect(() => { start.current = paypal.start; });
+  useEffect(() => {
+    let active = true, close: (() => Promise<void>) | undefined;
+    loadPaypalSdk(paypal.clientId).then(async sdk => {
+      if (!active || !box.current) return;
+      const buttons = proSubscriptionButtons(sdk, () => start.current(), {
+        onApproved: path => { setState("approved"); window.location.assign(path); },
+        onCancel: () => undefined, // PayPal's window was closed: the sheet stays, the member may press the button again.
+        onError: () => { if (active) setState("error"); },
+      });
+      if (!buttons.isEligible()) throw Error("paypal-sdk");
+      close = buttons.close;
+      // The button shows as soon as PayPal draws it; render() itself can settle a few seconds later.
+      setState(current => current === "loading" ? "ready" : current);
+      await buttons.render(box.current);
+    }).catch(() => { if (active) setState("error"); });
+    return () => { active = false; void close?.().catch(() => {}); };
+  }, [paypal.clientId]);
+  return <div className={styles.paypal} data-pay="paypal">
+    <p className={styles.paypalNote}>{c.paypalNote}</p>
+    <div ref={box} className={styles.paypalBox} data-paypal-button="" aria-busy={state === "loading"} />
+    {state === "loading" && <p className={styles.paypalWait} role="status">{c.paypalLoading}</p>}
+    {state === "approved" && <p className={styles.paypalWait} role="status">{c.paypalApproved}</p>}
+    {state === "error" && <p className={styles.paypalError} role="alert">{c.paypalError}</p>}
+  </div>;
+}
+
+/** PRO 「申し込む」 → お支払い方法 (owner pack checkout-1203). A row goes straight on; a tap outside or a pull down closes it.
+ * card: the card row (ROBOT PAYMENT switch on). paypal: PayPal's own button in place of the PayPal row (owner, Dec 8); without it
+ * (PayPal button not available, e.g. the PRO introduction card) the PayPal row as before. */
+export default function PaySheet({ ja, onChoose, onClose, cardYen, card = true, paypal }: { ja: boolean; onChoose: (method: PayMethod) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton }) {
   const c = COPY[ja ? "ja" : "en"];
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null), ref = useRef<HTMLDivElement>(null);
@@ -36,8 +79,8 @@ export default function PaySheet({ ja, onChoose, onClose, cardYen }: { ja: boole
       onTouchEnd={() => { const pulled = drag; start.current = null; setDrag(0); if (pulled > 70) onClose(); }}>
       <div className={styles.handle} aria-hidden="true" />
       <h2 className={styles.title}>{c.title}</h2>
-      {row("card", c.card, c.cardSub)}
-      {row("paypal", "PayPal", c.paypalSub)}
+      {card && row("card", c.card, c.cardSub)}
+      {paypal ? <PaypalPart ja={ja} paypal={paypal} /> : row("paypal", "PayPal", c.paypalSub)}
     </div>
   </div>;
 }

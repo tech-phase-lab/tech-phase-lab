@@ -16,6 +16,12 @@ const ROBOT_PAYMENT = "https://credit.j-payment.co.jp";
 const PRODUCTION_CLERK = "https://clerk.techphase.app";
 const CLERK_PROTECT_SCRIPT = "https://cdn.protect.clerk.com";
 const CLERK_PROTECT_PROBE = "https://*.client.protect.clerk.com:*";
+/** PayPal's JS SDK for PRO's subscription button (owner, Dec 8; lib/membership/paypal-sdk.ts). The script comes from www.paypal.com
+ * (and its assets from www.paypalobjects.com); the button frame and its logger are on www.paypal.com for a live client id and on
+ * www.sandbox.paypal.com for a sandbox one (checked in Chrome with the SDK: those were the only hosts it used). */
+const PAYPAL = "https://www.paypal.com";
+const PAYPAL_OBJECTS = "https://www.paypalobjects.com";
+const PAYPAL_SANDBOX = "https://www.sandbox.paypal.com";
 
 /** The Clerk Frontend API host named by a publishable key (pk_live_/pk_test_ + base64("host$")); the key is public. */
 export function clerkFrontendHost(publishableKey: string | undefined): string | null {
@@ -33,21 +39,24 @@ export function contentSecurityPolicy({ clerk = PRODUCTION_CLERK, preview = fals
   const previewScript = preview ? ["https://vercel.live"] : [];
   const previewConnect = preview ? ["https://clerk-telemetry.com", "https://vercel.live", "wss://ws-us3.pusher.com"] : [];
   const previewFont = preview ? ["https://vercel.live", "https://assets.vercel.com"] : [];
+  // Preview deployments use the PayPal sandbox app; production only the live one.
+  const paypalFrames = preview ? [PAYPAL, PAYPAL_SANDBOX] : [PAYPAL];
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Clerk's script, Clerk Protect (seen on production /research, Nov 19) and Cloudflare Turnstile (Clerk bot protection on sign-up).
     // Clerk Protect also loads probe scripts from its per-visit hosts: the only report production sent from Dec 6 to Dec 7
     // (script-src-elem, *.client.protect.clerk.com). Without it an enforced policy would break Clerk's bot protection.
-    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, CLERK_PROTECT_PROBE, "https://challenges.cloudflare.com", ...previewScript]],
+    ["script-src", ["'self'", "'unsafe-inline'", ...clerkHosts, CLERK_PROTECT_SCRIPT, CLERK_PROTECT_PROBE, "https://challenges.cloudflare.com", PAYPAL, PAYPAL_OBJECTS, ...previewScript]],
     // Inline style attributes are used throughout; /start loads Google Fonts.
     ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", ...previewScript]],
     // Notes / RIZEL'S DESK show owner-provided images from any HTTPS host; Clerk avatars; favicons.
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["font-src", ["'self'", "data:", "https://fonts.gstatic.com", ...previewFont]],
     // Clerk and Clerk Protect's probes (several ports); the monitor's price-target stream (Railway); direct uploads of DESK audio and photos (Cloudflare R2).
-    ["connect-src", ["'self'", ...clerkHosts, CLERK_PROTECT_PROBE, "https://*.up.railway.app", "https://*.r2.cloudflarestorage.com", ...previewConnect]],
+    ["connect-src", ["'self'", ...clerkHosts, CLERK_PROTECT_PROBE, "https://*.up.railway.app", "https://*.r2.cloudflarestorage.com", ...paypalFrames, ...previewConnect]],
     ["media-src", ["'self'", "blob:", "https:"]],
-    ["frame-src", ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com", ...previewScript]],
+    // PayPal's subscription button is an iframe (PRO checkout); PayPal's approval opens in its own window, which CSP does not cover.
+    ["frame-src", ["https://www.youtube-nocookie.com", "https://challenges.cloudflare.com", ...paypalFrames, ...previewScript]],
     // The notification service worker, the PDF viewer worker and Clerk's blob worker.
     ["worker-src", ["'self'", "blob:"]],
     ["manifest-src", ["'self'"]],

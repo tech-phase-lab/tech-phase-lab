@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, preloadPaypal, readPaypalClient, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -98,6 +98,21 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const [renewalBusy, setRenewalBusy] = useState(false);
   const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume" | "contact">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
+  // PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card): the public client id of the app that creates
+  // the subscriptions, read from the billing service. "none" (an older billing service, or the read failed): PayPal goes on as before.
+  const [paypalClient, setPaypalClient] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mode) return;
+    const controller = new AbortController();
+    readPaypalClient(mode, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setPaypalClient(value); })
+      .catch(() => { if (!controller.signal.aborted) setPaypalClient("none"); });
+    return () => controller.abort();
+  }, [mode]);
+  const paypalClientId = paypalClient && paypalClient !== "none" ? paypalClient : undefined;
+  // Load PayPal's script before 「申し込む」, so the button is there when お支払い方法 opens.
+  useEffect(() => { if (paypalClientId) preloadPaypal(paypalClientId); }, [paypalClientId]);
+  const [openSheetAt, setOpenSheetAt] = useState<string | null>(null);
   // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts). The server
   // decides it before sending the page (render.tsx), so the card never shows the PayPal-only button first (owner pack pro-page-flash-1204).
 
@@ -210,6 +225,22 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
   }
 
+  // PayPal's button in お支払い方法: pressing it creates the checkout here; the button opens PayPal's window for it.
+  async function paypalStart(currency: "JPY" | "USD", period: "month" | "year", consentAt: string) {
+    if (preview || !mode || checkout.busy) throw Error("billing-unavailable");
+    setCheckout({ busy: true, error: "" });
+    try {
+      const result = await startPaypalButtonCheckout(mode, refresh, currency, period, consentAt);
+      // The button only approves subscriptions made by the same PayPal app.
+      if (result.clientId !== paypalClientId) throw Error("billing-unavailable");
+      setCheckout({ busy: false, error: "" });
+      return result;
+    } catch (e) {
+      setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" });
+      throw e;
+    }
+  }
+
   // Card: the server opens the checkout and builds ROBOT PAYMENT's form (amount, order code); the browser posts it there.
   async function subscribeByCard(period: "month" | "year", consentAt: string) {
     if (mode !== "live" || checkout.busy) return;
@@ -226,10 +257,12 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     if (arrival.current || mode !== "live" || preview || (effective !== "free" && !stopped) || contract.state !== "ok") return;
     const params = new URLSearchParams(window.location.search), pay = params.get("pay"), at = carriedConsent(params.get("consentAt"));
     if ((pay !== "card" && pay !== "paypal") || !at || (pay === "card" && !cardAvailable)) return;
+    if (pay === "paypal" && paypalClient === null) return; // wait for the PayPal button's answer
     arrival.current = true;
     params.delete("pay"); window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
     const offer = remembered(), period = !owner && c?.yearlyEligible === false ? "month" : offer.period ?? "month";
-    const run = setTimeout(() => { if (pay === "card") void subscribeByCard(period, at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
+    // PayPal's window opens only from a press, so PayPal opens お支払い方法 with its button (the card keeps the choice made there).
+    const run = setTimeout(() => { if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
     return () => clearTimeout(run);
   });
 
@@ -259,6 +292,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
         // The owner viewing as FREE sees what a FREE member sees, the sheet included when card payment is on (nothing is charged in that view).
         onCardSubscribe={!cardAvailable ? undefined : preview ? () => undefined : (period, consentAt) => void subscribeByCard(period, consentAt)}
+        paypalClientId={paypalClientId} onPaypalStart={paypalStart} openSheetAt={openSheetAt}
         notice={<>
           {freeUnverified && <div className={styles.ctaNote} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")} <button type="button" className={styles.link} style={{ display: "inline", width: "auto", margin: 0, padding: "0 0 0 6px", color: "#e7c982" }} onClick={recheck}>{t("再確認", "Check again")}</button></div>}
           {!freeUnverified && !mode && !preview && <div className={styles.ctaNote}>{t("お申し込みの受付は、現在停止中です。", "New subscriptions are closed right now.")}</div>}

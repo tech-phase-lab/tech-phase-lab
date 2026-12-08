@@ -23,7 +23,7 @@ const avatars = load("../app/research/account/avatars.ts");
 const link = { default: ({ children, prefetch: _prefetch, ...props }) => createElement("a", props, children) };
 const sheets = load("../app/research/account/account-sheets.tsx", {
   "next/link": link, "./avatars": avatars, "./account-data": data, "./billing/billing-data": billingData,
-  "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
+  "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
 });
 
 function render({ ja = true, view, member = {} }) {
