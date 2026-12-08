@@ -153,18 +153,19 @@ const draft=async({article})=>({ja:`${article.ja.title.slice(0,8)}の件でSOX�
 test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip rally and the watched results are, with numbers and lines',async()=>{
  const built=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,summarize:japaneseSummarize,draft});
  const title=id=>built.candidates.find(c=>c.id===id).ja.title;
- assert.ok(!built.planned.some(p=>title(p.id).includes('原油')),'never the tanker story');
+ // Never a strict pick (no ★ from the judgement); since Dec 8 the rescue may fill the third place with it (★3 at most).
+ assert.ok(!built.planned.some(p=>title(p.id).includes('原油')&&!p.rescue),'never the tanker story as a cause');
  assert.ok(built.planned.length>=1&&built.planned.length<=3);
  assert.ok(built.planned.every(p=>p.rizel?.ja&&p.stars<=3),'lines, and ★3 at most on a +4.4% SOX day');
- const oil=built.candidates.find(c=>c.ja.title.includes('原油'));assert.equal(oil?.suggested.stars??null,null);
+ const oil=built.candidates.find(c=>c.ja.title.includes('原油'));if(!built.planned.some(p=>p.id===oil?.id))assert.equal(oil?.suggested.stars??null,null);
  const text=redoMailText({mode:'final',day:'2026-12-02',candidates:built.candidates,planned:built.planned,wraps:built.wraps});
  assert.ok(text.includes('最終版'));assert.ok(!/リゼルの一言: なし/.test(text));assert.ok(text.includes('数字:'));assert.ok(text.includes('確かめたまとめ記事:'));
  // An English summary never reaches the plan: withheld as needing a summary.
  const english=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,draft,summarize:async c=>{const a=await japaneseSummarize(c);return {...a,ja:{...a.ja,content:`Chip stocks rallied as AI demand lifted semiconductors on Tuesday.\n${Q}`}};}});
  assert.equal(english.planned.length,0);assert.ok(english.candidates.every(c=>c.withheld==='not-japanese'));
- // A bland line drops the story.
+ // A bland line is never used (owner, Dec 8: the story stays, with the safe line).
  const bland=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,summarize:japaneseSummarize,draft:async()=>({ja:'いつも通りでいきましょう。',en:'x',by:'ai'})});
- assert.equal(bland.planned.length,0);
+ assert.ok(bland.planned.length>=1);assert.ok(bland.planned.every(p=>p.rizel.fallback===true));
  assert.equal(mergeFeeds(feedOf([]),{stories:[{title:'t',body:'b',url:'https://x.example/',publishedAt:'2026-12-01T20:00:00Z',publisher:'CNBC'}]}).reportUpdates.length,1);
 });
 
@@ -450,9 +451,11 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');assert.equal(built.diagnostics.bigDayFallback,'planned');
  assert.match(CAUSE_INSTRUCTIONS,/large index move/);
  const {BIG_DAY_STARS}=await import('../services/resolute-api/shock-redo.mjs');assert.equal(BIG_DAY_STARS,3);
- // A quiet day (★2 at most) with nothing causal has no pick.
+ // A quiet day (★2 at most) with nothing causal has no strict pick: only the rescue's (★3 at most), each with the safe line when
+ // no line was written (owner, Dec 8: the line never decides).
  const quiet={'2026-11-20':{...moves['2026-11-20'],nas100:{...moves['2026-11-20'].nas100,changePercent:-0.4},ndx:{changePercent:-0.5},sox:{...moves['2026-11-20'].sox,changePercent:-0.6}}};
- assert.equal((await buildRedoPlan({feed:f,now,moves:quiet,judge:noCause,summarize,draft:async()=>null})).planned.length,0);
+ const q=await buildRedoPlan({feed:f,now,moves:quiet,judge:noCause,summarize,draft:async()=>null});
+ assert.ok(q.planned.every(p=>p.rescue===true&&p.stars<=3&&p.rizel.fallback===true));assert.equal(q.diagnostics.bigDayFallback,undefined);
 });
 
 // ---- Run 4 (Dec 2, 141d0dc1). ----
@@ -466,7 +469,8 @@ test('run 4: Dec 1 (NDX +1.8%, SOX +5.1%) gets a pick: the day\'s ★ and the fa
  const draftSome=async({article})=>article.ja.title.startsWith('マーベル')?null:{ja:'ナスダックの戻りは半導体株の買いが中心でした。上がった日に追いかけず決めた配分を守ります。',en:'x',by:'ai'};
  const built=await buildRedoPlan({feed:f,now:NOW,moves,judge:judgeOne,summarize,draft:draftSome});
  assert.equal(built.diagnostics.dayStars,3,'SOX +5.1% is ★3');assert.equal(built.diagnostics.bigDayFallback,'planned');
- assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
+ // Dec 8: the causal Marvell story stays (its failed line replaced by the safe line), after the market-wide pick.
+ assert.equal(built.planned.length,2);assert.equal(built.planned[0].stars,3);assert.equal(built.planned[1].rizel.fallback,true);
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'ナスダックが上昇、相場は落ち着きを取り戻す');
  // The reasons use one Japanese form of the name too.
  assert.ok(built.candidates.some(c=>c.suggested.reason.ja==='ジェンセン・フアン氏の発言も材料になりました'));

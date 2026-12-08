@@ -69,25 +69,27 @@ const monMoves={'2026-12-07':{nas100:{previousDate:'2026-12-04',changePercent:-2
 const monday=feedOf([row('Tesla, SpaceX call off merger talks after failing to agree on terms','2026-12-07T15:30:00.000Z'),row('Nvidia re-inspects shipments in Taiwan','2026-12-07T16:00:00.000Z',{lane:'company',tickers:['NVDA']}),
  row('Chipmakers slide after Nvidia re-inspects Taiwan shipments','2026-12-07T18:00:00.000Z')]);
 const recent=['テスラを多く持つ人は持ち株の偏りを一度確かめてください。','半導体の比重が大きい人は持ち株の偏りを一度確かめてください。','AI関連の比重が大きい人は持ち株の偏りを一度確かめてください。'];
-test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is not dropped for good — the rescue pass uses it without another AI call',async()=>{
- let calls=0;
- const realDraft=x=>draftRizel({...x,call:async({input})=>{calls++;return {ja:lineFor(JSON.parse(input).title),en:'x'};}});
+test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is rewritten, then kept — never a reason to drop the story (owner, Dec 8)',async()=>{
+ const realDraft=x=>draftRizel({...x,call:async({input})=>({ja:lineFor(JSON.parse(input).title),en:'x'})});
  const logs=[];
  const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:realDraft,recent,log:x=>logs.push(JSON.parse(x))});
- assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'&&l.codes.includes('stance-repeat')),'the strict pass drops it as before');
- assert.ok(built.planned.length>=1,'the edition is never empty');
- const callsAfterStrict=calls;
- assert.ok(built.diagnostics.rescue.soft>=1,'the strict pass\'s line is reused');
- assert.equal(calls,callsAfterStrict);
+ assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_SOFT'&&l.codes.includes('stance-repeat')),'the rewritten line is kept');
+ assert.ok(!logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'),'never dropped for a repeat');
+ assert.ok(built.planned.length>=2,'the edition is never empty');
+ assert.ok(built.planned.every(p=>p.rizel?.ja));
  // The measured stories keep their numbers (not unmeasured) and their ★ from the judgement.
  assert.ok(built.planned.some(p=>!p.unmeasured));
  assert.deepEqual([...SOFT_LINE_CODES],['stance-repeat','ending-repeat']);
  assert.ok(onlySoftCodes(['stance-repeat']));assert.ok(!onlySoftCodes(['stance-repeat','bland']));assert.ok(!onlySoftCodes([]));
 });
-test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used, rescue or not',async()=>{
+test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used: the story is published with the safe line',async()=>{
  const bad=async()=>({ja:'テスラは買い時です。',en:'x'});
  const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:x=>draftRizel({...x,call:bad}),recent});
- assert.equal(built.planned.length,0);
+ assert.ok(built.planned.length>=2,'the stories stay');
+ assert.ok(built.planned.every(p=>p.rizel?.fallback===true&&!/買い時/.test(p.rizel.ja)),JSON.stringify(built.planned.map(p=>p.rizel)));
+ // The safe lines pass the 08:20 gate: every planned story is published.
+ const pub=redoPublishedArticles({row:{candidates:built.candidates,planned:built.planned},day:'2026-12-08'});
+ assert.equal(pub.articles.length,built.planned.length,JSON.stringify(pub.skipped));
 });
 test('the final mail: stories with a ★ but no RIZEL line never take the three places',async()=>{
  const cand=(id,stars)=>({id:id.repeat(64),url:'https://news.example/'+id,publishedAt:'2026-12-07T16:00:00.000Z',group:'market',rank:1,source:{title:'t'+id,tickers:[],publisher:'CNBC'},

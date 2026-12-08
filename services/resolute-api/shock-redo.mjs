@@ -5,12 +5,12 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,onlySoftCodes,rescueStars,RESCUE_MAX_STARS} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,RESCUE_MAX_STARS,SOFT_LINE_CODES} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank} from '../../lib/resolute/shock-priority.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
 import {headlineDirection,storyScope,sameEvent} from '../../lib/resolute/risk-scope.ts';
-import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote} from '../../lib/resolute/shock-picks.ts';
+import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote,storyTerms} from '../../lib/resolute/shock-picks.ts';
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {editionAt,latestClosedSession,publishRunOf} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
@@ -112,11 +112,12 @@ export function redoLineFacts(article,wraps=[],extraMeasured=[]){
  const q=SUMMARY_QUESTION.ja,t=article.ja.content.trim();let measured=[];try{measured=article.market?formatReading(article.market,'ja'):[];}catch{measured=[];}
  return {title:article.ja.title,summary:(t.endsWith(q)?t.slice(0,-q.length):t).trim(),titleEn:article.en?.title??'',measured:[...extraMeasured,...measured],wraps:wraps.slice(0,4).map(w=>`${w.title} ${String(w.text??'').slice(0,600)}`)};
 }
-/** One draft, redrafted once with the codes; null when it still breaks a rule (the story is then dropped from the plan).
+/** One draft, redrafted once with the codes; null when it still breaks a hard rule (the caller then uses fallbackRizel: the story is
+ * never dropped for its line, owner Dec 8).
  * Dec 7 (12/8 edition: every line was dropped for 'stance-repeat' alone, so nothing was planned): a line that breaks only the
- * repeat codes (SOFT_LINE_CODES) is handed to `onSoft` (the rescue pass may use it without another call), and with `soft` it is
- * returned. Every other rule stays hard. */
-export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],soft=false,onSoft=null}){
+ * repeat codes (SOFT_LINE_CODES, or an exact repeat) after the rewrite is returned (and handed to `onSoft`). Every other rule stays
+ * hard. */
+export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null}){
  // The lines already written today and those of the recent editions: the model is told not to reuse them (owner, Dec 5).
  const doNotReuse=[...new Set([...avoid,...recent])].slice(0,REDO_RECENT_LINES);
  const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid,recent},input={...redoLineFacts(article,wraps,extraMeasured),stars,...(avoid.length?{avoid}:{}),...(doNotReuse.length?{doNotReuse}:{})};
@@ -126,16 +127,34 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
   let codes=issues(line);
   if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "ending-repeat" = an ending another comment of the day uses, "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does (suggest instead: 〜を確認してください), "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
-  if(codes.length&&onlySoftCodes(codes)){
+  // The repeat rules (stance-repeat, ending-repeat, an exact repeat) only ask for the rewrite above; the rewritten line is kept
+  // (owner, Dec 8: the line never decides whether a story is published).
+  if(codes.length&&codes.every(c=>SOFT_LINE_CODES.includes(c)||c==='repeat')){
    const kept={ja:line.ja,en:line.en,by:'ai'};
-   if(soft){log(JSON.stringify({event:'RIZEL_REDO_LINE_SOFT',articleId:article.id,codes}));return kept;}
-   onSoft?.(kept,codes);
+   log(JSON.stringify({event:'RIZEL_REDO_LINE_SOFT',articleId:article.id,codes}));onSoft?.(kept,codes);return kept;
   }
   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,codes}));return null;}
   return {ja:line.ja,en:line.en,by:'ai'};
  }catch(e){log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',articleId:article.id,error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));return null;}
 }
 
+/** The safe RIZEL line (owner, Dec 8): used when the drafted line still breaks a hard rule after the rewrite, or no AI call is left.
+ * It names a word of the story, gives a holder's stance, has no figure, no advice and no next-closing; the first template that passes
+ * every hard rule (redoLineIssues without the repeat comparisons) is used. Null only when the story has no usable word. */
+const FALLBACK_LINES=[
+ t=>[`${t}の件は持ち株への響き方を見る材料です。${t}に関わる持ち株の比重を一度確かめてください。`,'A cue to check how much of your holdings this story touches.'],
+ t=>[`${t}をめぐる動きは配分を変える理由にはなりません。決めた積立をそのまま続けます。`,'Not a reason to change the allocation; the plan stays as it is.'],
+ t=>[`${t}の話は長く持つ人ほど落ち着いて受け止めたい出来事です。手持ちの中で${t}に近い銘柄の比重を確認してください。`,'Take it calmly and check how much of your holdings is close to it.'],
+];
+export function fallbackRizel(facts){
+ const f={...facts,others:[],recent:[]};
+ const terms=storyTerms(f.title??'',f.summary??'').filter(w=>!/\d/.test(w)&&[...w].length>=2&&[...w].length<=12&&!/^[A-Za-z]/.test(w));
+ for(const t of [...terms,...storyTerms(f.title??'').filter(w=>!/\d/.test(w)&&[...w].length<=16)])for(const make of FALLBACK_LINES){
+  const [ja,en]=make(t),line={ja,en,by:'ai',fallback:true};
+  if(!redoLineIssues(line,f).length)return line;
+ }
+ return null;
+}
 /** At most this many earlier lines are read and given to the model (3 days, up to 3 stories a day, plus the day's own). */
 export const REDO_RECENT_LINES=15;
 /** The RIZEL lines of the last REDO_RECENT_DAYS days before `day`: the lines mailed to the owner (resolute.shock_candidates planned and
@@ -287,6 +306,19 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   }
   cache.put('summary',c,copy??{withheld:why.reason??'not-japanese'});await cache.flush?.();return copy;
  };
+ // The news decides (owner, Dec 8): a story is selected on its own merits (event, ★, the news checks of the gate), then its line is
+ // written. A line that still breaks a hard rule after the rewrite is replaced by fallbackRizel; the repeat rules only rewrite.
+ const newsIssues=item=>gateIssues({...item,rizel:null}).filter(c=>c!=='bland-line');
+ const lineFor=async({id,article,stars,extraMeasured,reuse=null,calls=true})=>{
+  const facts={...redoLineFacts(article,wraps,extraMeasured),others:[],recent:[]};
+  let rizel=reuse;
+  if(!rizel&&calls){lines++;rizel=await draft({article,stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured,onSoft:l=>softLines.set(id,l)}).catch(()=>null);}
+  if(rizel?.ja&&!redoLineIssues(rizel,facts).length)return rizel;
+  const fb=fallbackRizel(facts);fallbackLines++;
+  log(JSON.stringify({event:'RIZEL_REDO_LINE_FALLBACK',articleId:id,...(fb?{}:{level:'warning',state:'none'})}));
+  return fb;
+ };
+ let fallbackLines=0;
  for(const x of ranked){
   if(summaries>=REDO_SUMMARIES)break;
   const draftCopy=await summaryOf(x.c);
@@ -296,15 +328,14 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    ja:{title:x.c.title.slice(0,200),source:x.c.publisher??'—',content:WITHHELD_REASON_JA['not-japanese'],date:'—'},en:{title:x.c.title.slice(0,200),source:x.c.publisher??'—',content:'No summary.',date:'—'},market:x.c.market,suggested:{stars:x.stars,reason,by:by==='ai'?'ai':'rule'}}));continue;}
   const cand=parseCandidate({id:x.c.id,url:x.c.url,publishedAt:x.c.publishedAt,group,rank,source:{title:x.c.title.slice(0,200),tickers:x.c.tickers??[],publisher:x.c.publisher??null},ja:draftCopy.ja,en:draftCopy.en,market:x.c.market,suggested:{stars:x.stars,reason,by:by==='ai'?'ai':'rule'}});
   candidates.push(cand);
-  if(x.stars===null||entries.length>=REDO_POLICY.maxStories||lines>=REDO_LINE_CALLS)continue;
+  if(x.stars===null||entries.length>=REDO_POLICY.maxStories)continue;
   // One pick per event or topic (backtest, Dec 2: three Fed speakers, three Nvidia rebound items): the others stay listed.
   if(entries.some(e=>sameTopic(e.story,x.c))){skipped.sameTopic=(skipped.sameTopic??0)+1;continue;}
   const article=publishedArticle(cand,{stars:x.stars,source:'auto',moves,edition});
-  lines++;drafted.add(cand.id);const rizel=await draft({article,stars:x.stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured:measuredOf(x,cand),onSoft:l=>softLines.set(cand.id,l)});
-  const item={id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market,rizel};
-  const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,measuredOf(x,cand)),others:written,recent}});
-  // A line that was written but failed the gate (no numbers on a weekend edition, a repeat) is kept for the rescue pass's own gate.
-  if(codes.length){if(rizel)softLines.set(cand.id,rizel);log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes}));continue;}
+  const news=newsIssues({id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market});
+  if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news}));continue;}
+  drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars:x.stars,extraMeasured:measuredOf(x,cand),calls:lines<REDO_LINE_CALLS});
+  if(!rizel)continue;
   written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[]},...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
  }
  // The big days always have a pick (Dec 2 rerun: Nov 20, −5.6%, and Dec 1, SOX +5.1%, had none): when the session's market move is
@@ -330,10 +361,10 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    const reason={ja:'この日の相場全体の大きな動きを伝えるニュースです',en:'It reports the day\'s large market-wide move.'};
    const cand=parseCandidate({id:pick.id,url:pick.url,publishedAt:pick.publishedAt,group:'market',rank:1,source:{title:pick.title.slice(0,200),tickers:pick.tickers??[],publisher:pick.publisher??null},ja:copy.ja,en:copy.en,market:pick.market,suggested:{stars:dayStars,reason,by:'rule'}});
    const article=publishedArticle(cand,{stars:dayStars,source:'auto',moves,edition});
-   drafted.add(cand.id);const rizel=await draft({article,stars:dayStars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured:ndxLine(cand),onSoft:l=>softLines.set(cand.id,l)});
-   const item={id:cand.id,url:cand.url,stars:dayStars,ja:cand.ja,market:cand.market,rizel};
-   const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,ndxLine(cand)),others:written,recent}});
-   if(codes.length){if(rizel)softLines.set(cand.id,rizel);fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,fallback:true}));continue;}
+   const news=newsIssues({id:cand.id,url:cand.url,stars:dayStars,ja:cand.ja,market:cand.market});
+   if(news.length){fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news,fallback:true}));continue;}
+   drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars:dayStars,extraMeasured:ndxLine(cand)});
+   if(!rizel){fallback='line';continue;}
    const at=candidates.findIndex(k=>k.id===cand.id);if(at>=0)candidates.splice(at,1);
    candidates.unshift(cand);written.push(rizel.ja);entries.unshift({id:cand.id,stars:dayStars,rizel,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
    if(entries.length>REDO_POLICY.maxStories)entries.pop();fallback='planned';break;
@@ -365,7 +396,6 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    if(entries.some(e=>e.id===o.c.id||sameTopic(e.story,o.c)))continue;
    const has=softLines.get(o.c.id)??null;
    if(drafted.has(o.c.id)&&!has)continue;
-   if(!has&&out.lines>=REDO_RESCUE_LINES)continue;
    out.tried++;
    let cand=candidates.find(k=>k.id===o.c.id&&!k.withheld),restar=null;
    if(!cand){
@@ -381,15 +411,15 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    }
    const extraMeasured=[...ndxLine(cand),...(o.crypto?cryptoLines(crypto):[])];
    const article=publishedArticle(cand,{stars:o.stars,source:'auto',moves,edition});
-   let rizel=has;
-   if(rizel)out.soft++;
-   else{out.lines++;drafted.add(cand.id);rizel=await draft({article,stars:o.stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured,soft:true});}
    let parts=[];try{parts=readingParts(cand.market,'ja');}catch{parts=[];}
    const unmeasured=!parts.length;
-   const item={id:cand.id,url:cand.url,stars:o.stars,ja:cand.ja,market:cand.market,rizel,unmeasured};
-   // The gate without the repeat comparisons (the soft codes); every other check as before.
-   const codes=gateIssues(item,{question:SUMMARY_QUESTION.ja,facts:{...redoLineFacts(article,wraps,extraMeasured),others:[],recent:[]}});
-   if(codes.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes,rescue:true}));continue;}
+   // The news checks first (never the line); then the line: the one already written, a new draft, or the safe line.
+   const news=newsIssues({id:cand.id,url:cand.url,stars:o.stars,ja:cand.ja,market:cand.market,unmeasured});
+   if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news,rescue:true}));continue;}
+   if(has)out.soft++;
+   const calls=!has&&out.lines<REDO_RESCUE_LINES;if(calls){out.lines++;drafted.add(cand.id);}
+   const rizel=await lineFor({id:cand.id,article,stars:o.stars,extraMeasured,reuse:has,calls});
+   if(!rizel){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:['no-line'],rescue:true}));continue;}
    if(restar)candidates[restar.at]=restar.cand;
    written.push(rizel.ja);out.planned++;if(unmeasured)out.unmeasured++;
    entries.push({id:cand.id,stars:o.stars,rizel,story:{title:o.c.title,tickers:o.c.tickers??[]},rescue:true,...(unmeasured?{unmeasured:true}:{}),...(o.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
@@ -403,7 +433,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   summarised:candidates.filter(k=>!k.withheld).length,withheld:candidates.filter(k=>k.withheld).length,planned:entries.length,...(rescue?{rescued:rescue.planned}:{})};
  const thin=funnel.pool<REDO_MIN_POOL||!entries.length;
  log(JSON.stringify({event:'RIZEL_SHOCK_FUNNEL',day,...(thin?{level:'warning',state:!entries.length?'empty':'thin'}:{state:'ok'}),minPool:REDO_MIN_POOL,...funnel}));
- return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),cause:by,judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
+ return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,fallbackLines,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),cause:by,judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
 
 // ---- NASDAQ-100's own close (the ★4 / ★5 basis, backtest Dec 2). ----
@@ -600,6 +630,13 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});
    return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:asRizel(p.rizel)});
   return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:p.rizel??null,owner:!!p.owner,unmeasured:p.unmeasured===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
+ // Owner, Dec 8: a story is never dropped for its line. A stored AI line that fails the gate here is replaced by the safe line.
+ for(const x of items){
+  if(x.owner||x.rizel?.by==='owner'||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).every(c=>c==='bland-line')||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).length)continue;
+  let measured=[];try{measured=formatReading(x.article.market,'ja');}catch{measured=[];}
+  const fb=fallbackRizel({title:x.ja.title,summary:stripQ(x.ja.content),measured});
+  if(fb){x.rizel=fb;x.article=parseRiskArticle({...x.article,rizel:asRizel(fb)});}
+ }
  const {chosen,skipped}=choosePublished(items,x=>gateIssues(x,{question:SUMMARY_QUESTION.ja}));
  return {articles:chosen.map(x=>x.article),skipped,day};
 }
