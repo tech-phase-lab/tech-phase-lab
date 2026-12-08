@@ -1729,6 +1729,23 @@ def crwv(f, url, before_previous, report=None, events=None, previous=None, prior
 
 # ---- Nebius (NBIS): the results 6-K's release and shareholder letter (EX-99.1, EX-99.2); columns are a year earlier, then this quarter ---
 
+def previous_ebitda(previous):
+    """(value, evidence entry) of the previous quarter's adjusted EBITDA: the previous file's tiles[1] figure, this quarter's column of
+    its quoted row ("Adjusted EBITDA / (loss) (5.2 ) 465.8 n/m" → 465.8). None when the previous file does not quote it so."""
+    import dive_figures
+    label = 'Adjusted EBITDA / (loss)'
+    entry = next((e for e in (previous or {}).get('evidence') or [] if e.get('field') == 'tiles[1].value' and str(e.get('quote', '')).startswith(label)), None)
+    if not entry:
+        return None
+    cells = dive_figures.CELL.findall(entry['quote'][len(label):])
+    if len(cells) < 2:
+        return None
+    try:
+        return dive_figures._number(cells[1])[0], entry
+    except ArithmeticError:
+        return None
+
+
 def nbis(f, url, before_previous, report=None, events=None, previous=None):
     need(f, 'revenue', 'ebitda', 'netIncome', 'adjNetIncome', 'cost', 'costShare', 'depreciation', 'interest', 'cfo', 'capex', 'debt', 'deferred',
          'nonRecurring', 'guidance', 'capexGuidance')
@@ -1781,8 +1798,17 @@ def nbis(f, url, before_previous, report=None, events=None, previous=None):
     if be:
         ev.add('summary.cards.change.sections[3]', be)
     loss = ni.values[1] < 0
+    # The card is 前回からの変化: its EBITDA chip runs from the previous quarter (the previous file's own figure and quote). The release
+    # prints only the year-ago column; without the previous file's figure the chip says it is the year-ago one (member audit P05, Dec 8:
+    # the year-ago −$5.2M stood under CHANGE FROM LAST QUARTER with no period).
+    before = previous_ebitda(previous)
+    if before:
+        ev.items.append({**before[1], 'field': 'summary.cards.change.chips[0]'})
+        eb_chip = chip(tone(eb.values[1] - before[0]), f'調整後EBITDA {usd(before[0])["ja"]} → {usd(eb.values[1])["ja"]}', f'Adj. EBITDA {usd(before[0])["en"]} → {usd(eb.values[1])["en"]}')
+    else:
+        eb_chip = chip(tone(eb.values[1] - eb.values[0]), f'調整後EBITDA 前年同期 {usd(eb.values[0])["ja"]} → {usd(eb.values[1])["ja"]}', f'Adj. EBITDA YoY {usd(eb.values[0])["en"]} → {usd(eb.values[1])["en"]}')
     changes = card('調整後EBITDAは黒字、GAAPの赤字は残る' if loss and eb.values[1] > 0 else '調整後EBITDAと最終損益', 'Adjusted EBITDA positive; GAAP loss remains' if loss and eb.values[1] > 0 else 'Adjusted EBITDA and the bottom line', [
-        chip(tone(eb.values[1] - eb.values[0]), f'調整後EBITDA {usd(eb.values[0])["ja"]} → {usd(eb.values[1])["ja"]}', f'Adj. EBITDA {usd(eb.values[0])["en"]} → {usd(eb.values[1])["en"]}'),
+        eb_chip,
         chip('down' if loss else 'up', f'継続事業の純{"損失" if loss else "利益"} {usd(abs(ni.values[1]))["ja"]}', f'Continuing net {"loss" if loss else "income"} {usd(abs(ni.values[1]))["en"]}'),
         chip('down', f'支払利息 {usd(-it.values[1])["ja"]}', f'Interest expense {usd(-it.values[1])["en"]}')], [
         sec('happened', f'調整後EBITDAは前年同期の{usd(eb.values[0])["ja"]}から{usd(eb.values[1])["ja"]}になりました。売上に対する原価の割合は{csh.values[0]}%から{csh.values[1]}%になりました。',

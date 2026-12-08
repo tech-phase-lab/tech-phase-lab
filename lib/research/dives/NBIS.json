@@ -12,7 +12,7 @@
  "basis": {
   "eps": "not reported (Nebius reports adjusted EBITDA and adjusted net income, not adjusted EPS)",
   "grossMargin": "not reported",
-  "guidance": "Annual guidance only: 2026 revenue at the low end of $3.0–3.4B. No quarterly revenue guidance."
+  "guidance": "Annual guidance only: 2026 revenue at the low end of $3.0–3.4B. No quarterly revenue guidance.", "guidanceJa": "通期の見通しだけです。2026年の売上は30億〜34億ドルの下限の見込みで、四半期の売上見通しはありません。"
  },
  "sources": [
   {
@@ -213,6 +213,11 @@
    "quote": "Adjusted EBITDA / (loss) (5.2 ) 465.8 n/m"
   },
   {
+   "field": "summary.cards.change.chips[0]",
+   "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926094568/tm2622968d1_ex99-1.htm",
+   "quote": "Adjusted EBITDA / (loss) (21.0 ) 236.2 n/m"
+  },
+  {
    "field": "tiles[2].value",
    "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_ex99-1.htm",
    "quote": "Purchases of property and equipment and intangible assets (955.5 ) (7,300.4 ) 664 %",
@@ -395,8 +400,8 @@
      {
       "tone": "up",
       "text": {
-       "ja": "調整後EBITDA −0.05億 → 4.66億ドル",
-       "en": "Adj. EBITDA −$5.2M → $465.8M"
+       "ja": "調整後EBITDA 2.36億 → 4.66億ドル",
+       "en": "Adj. EBITDA $236.2M → $465.8M"
       }
      },
      {

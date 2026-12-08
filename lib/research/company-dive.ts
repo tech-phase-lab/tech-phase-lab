@@ -11,9 +11,10 @@ export type DiveSource = { url: string; title: string; location: string };
 export type DiveEvidence = { field: string; url: string; quote: string };
 /** The file's own words on the accounting basis: e.g. {"eps": "non-GAAP diluted", "grossMargin": "TIFRS (no adjusted measure)",
  * "guidance": "implied Q4 = full-year guidance minus nine months"}. */
-export type DiveBasis = { eps: string | null; grossMargin: string | null; guidance: string | null };
-/** The labels the page shows for the margin and EPS, read from `basis`, and the guidance note (English, as the file gives it). */
-export type DiveLabels = { margin: Copy; eps: Copy; guidanceNote: string | null };
+export type DiveBasis = { eps: string | null; grossMargin: string | null; guidance: string | null; guidanceJa: string | null };
+/** The labels the page shows for the margin and EPS, read from `basis`, and the guidance note (English, as the file gives it) with its
+ * Japanese explanation when the file gives one (`basis.guidanceJa`, member audit P06, Dec 8: the Japanese page showed only English). */
+export type DiveLabels = { margin: Copy; eps: Copy; guidanceNote: string | null; guidanceNoteJa: string | null };
 
 /** "non-GAAP …" / "adjusted …" → adjusted; otherwise the reported standard named in the text (TIFRS, IFRS, GAAP). */
 function standard(text: string | null): "adjusted" | "TIFRS" | "IFRS" | "GAAP" | null {
@@ -35,6 +36,7 @@ export function diveLabels(basis: DiveBasis | null): DiveLabels {
     eps: eps === "adjusted" || (!basis?.eps) ? { ja: "調整後EPS", en: "Adjusted EPS" }
       : eps ? { ja: `EPS(${eps}${k ? `・${k.ja}` : ""})`, en: `${eps}${k ? ` ${k.en}` : ""} EPS` } : { ja: "EPS", en: "EPS" },
     guidanceNote: basis?.guidance ?? null,
+    guidanceNoteJa: basis?.guidance ? basis.guidanceJa ?? null : null,
   };
 }
 /** One ticker's deep dive file, checked. `numbers` and `summary` are the same shapes MU's live dive uses. */
@@ -74,7 +76,8 @@ const basisText = (value: unknown, at: string): string | null => value === undef
 const basis = (value: unknown): DiveBasis | null => {
   if (value === undefined || value === null) return null;
   const r = record(value, "basis");
-  return { eps: basisText(r.eps, "basis.eps"), grossMargin: basisText(r.grossMargin, "basis.grossMargin"), guidance: basisText(r.guidance, "basis.guidance") };
+  return { eps: basisText(r.eps, "basis.eps"), grossMargin: basisText(r.grossMargin, "basis.grossMargin"), guidance: basisText(r.guidance, "basis.guidance"),
+    guidanceJa: basisText(r.guidanceJa, "basis.guidanceJa") };
 };
 
 /** Every number in `numbers` and `history` that must be backed by a quoted source line, as "numbers.revenue.current",
@@ -193,6 +196,19 @@ export function validateCompanyDive(raw: unknown, expectedTicker: string): Compa
   };
 }
 
+/** A note with a figure in it (an amount, a percentage, a rate) describes one release only (scripts/research/earnings_dive_generate.py
+ * NOTE_FIGURE). */
+const NOTE_FIGURE = /[$€₩]|\d%|\d[\d,]*\.\d/;
+/** A monitor draft of a newer quarter whose guidance note is still the committed file's, word for word, with the file's figures in it,
+ * was built before the monitor wrote each release's own note (member audit P01, Dec 8: MRVL's Q3 page showed Q2's "$3.150B ± 5%,
+ * 57.5–58.5%"). That note is left out until the monitor builds the draft again; the labels are read again without it. */
+export function withOwnGuidanceNote(draft: CompanyDive, file: CompanyDive): CompanyDive {
+  const note = draft.basis?.guidance;
+  if (!draft.basis || !note || note !== file.basis?.guidance || !NOTE_FIGURE.test(note)) return draft;
+  const basis = { ...draft.basis, guidance: null, guidanceJa: null };
+  return { ...draft, basis, labels: diveLabels(basis) };
+}
+
 /** What the page receives. The deep dive itself (numbers, chart, cards, conclusion) is PRO: for anyone else it is left out on the
  * server, never sent and hidden. The facts and the top tiles are the same as the legacy page shows to everyone. */
 export type CompanyDiveView = Omit<CompanyDive, "evidence" | "numbers" | "history" | "summary"> & {
@@ -203,7 +219,7 @@ export function companyDiveView(dive: CompanyDive, paid: boolean): CompanyDiveVi
   void _evidence;
   if (paid) return { ...facts, dive: { numbers, history, summary } };
   // The basis notes describe the paid figures (e.g. the outlook range), so they stay on the server too; the labels are kept.
-  return { ...facts, basis: null, labels: { ...facts.labels, guidanceNote: null }, dive: null };
+  return { ...facts, basis: null, labels: { ...facts.labels, guidanceNote: null, guidanceNoteJa: null }, dive: null };
 }
 
 /** The server boundary of a company page's dive: paid for a signed-in PRO member with unexpired access, and always for the owner

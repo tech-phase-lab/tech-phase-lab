@@ -2,7 +2,7 @@ import "server-only";
 import { readMonitor } from "./tech-news-server";
 import { liveRelease, type LiveDecision, type Shown } from "./company-earnings-live.ts";
 import { loadCompanyDive } from "./company-dive-loader.ts";
-import { validateCompanyDive, type CompanyDive } from "./company-dive.ts";
+import { validateCompanyDive, withOwnGuidanceNote, type CompanyDive } from "./company-dive.ts";
 
 /** How long one read of the monitor's stored results serves every company page of this server instance. A release reaches the
  * page within this plus the monitor's own detection (seconds after the filing). One shared read a minute, never one per reader. */
@@ -50,7 +50,7 @@ export async function loadEffectiveDive(ticker: string, now = Date.now()): Promi
   if (!file || !raw) return file;
   try {
     const draft = validateCompanyDive(raw, ticker);
-    return draft.releasedOn > file.releasedOn && draft.period !== file.period ? draft : file;
+    return draft.releasedOn > file.releasedOn && draft.period !== file.period ? withOwnGuidanceNote(draft, file) : file;
   } catch (error) {
     console.error(`[company-dive] ${ticker}: the monitor's draft was dropped (${(error as Error).message}); the committed file stays`);
     return file;

@@ -241,8 +241,16 @@ def crdo(f, url, before_previous, report=None, events=None, previous=None):
           f'Revenue was {usd(r0)["en"]}, about {times} times a year earlier and {sign(qoq)} from the previous quarter. Non-GAAP gross margin was {pc(gm.values[0])}.'),
         c(f'GAAPの営業利益は{usd(f["operatingIncome"].values[1])["ja"]}から{usd(f["operatingIncome"].values[0])["ja"]}になりました。GAAPと調整後の利益の差に目を向けたい決算です。',
           f'GAAP operating income went from {usd(f["operatingIncome"].values[1])["en"]} to {usd(f["operatingIncome"].values[0])["en"]}; the gap between GAAP and non-GAAP profit is worth watching.')]
-    return {'tiles': tiles, 'numbers': {**numbers, 'guidance': guidance}, 'evidence': ev.items,
+    g, gg = f['guidanceRevenue'], f['guidanceGm']
+    note = c(f'会社の見通しは{usd(low)["ja"].removesuffix("ドル")}〜{usd(high)["ja"]}。粗利益率は、調整後(non-GAAP)の見通し{gg.raws[0]}〜{gg.raws[1]}%の中央値です。',
+             f'Company range: ${trim_raw(g.raws[0])}–{trim_raw(g.raws[1])}M. Gross margin is the midpoint of the {gg.raws[0]}–{gg.raws[1]}% non-GAAP range.')
+    return {'tiles': tiles, 'numbers': {**numbers, 'guidance': guidance}, 'evidence': ev.items, 'guidanceNote': note,
             'summary': {'conclusion': conclusion, 'cards': {'growth': growth, 'change': changes, 'caution': caution, 'next': nxt}}}
+
+
+def trim_raw(raw):
+    """A printed figure without trailing zeros ("645.0" → "645"), as the hand-made notes write a range."""
+    return raw.rstrip('0').rstrip('.') if '.' in raw else raw
 
 
 # ---- Marvell (MRVL) ---------------------------------------------------------------------------------------------------------
@@ -349,7 +357,11 @@ def mrvl(f, url, before_previous, report=None, events=None, previous=None):
            + (' It also said preliminary revenue for the next quarter was in line with guidance.' if prelim else ''))
          if deal else
          c(f'通信・その他の売上は{usd(co.values[0])["ja"]}で、前期比{sign(co_qoq, 0)}でした。', f'Communications and other revenue was {usd(co.values[0])["en"]}, {sign(co_qoq, 0)} QoQ.'))]
-    return {'tiles': tiles, 'numbers': {**numbers, 'guidance': guidance}, 'evidence': ev.items,
+    # The guidance basis of this release (member audit P01, Dec 8: the Q3 page carried the Q2 note "$3.150B ± 5%, 57.5–58.5%").
+    g = f['guidanceRevenue']
+    note = c(f'会社の見通しは{usd(mid)["ja"]}±{g.raws[1]}%で、上限と下限はここから計算しています。粗利益率は、調整後(non-GAAP)の見通し{f["guidanceGm"].raws[0]}〜{f["guidanceGm"].raws[1]}%の中央値です。',
+             f'Revenue of ${g.raws[0]}B ± {g.raws[1]}% (low and high calculated from that). Gross margin is the midpoint of the {f["guidanceGm"].raws[0]}–{f["guidanceGm"].raws[1]}% non-GAAP range.')
+    return {'tiles': tiles, 'numbers': {**numbers, 'guidance': guidance}, 'evidence': ev.items, 'guidanceNote': note,
             'summary': {'conclusion': conclusion, 'cards': {'growth': growth, 'change': changes, 'caution': caution, 'next': nxt}}}
 
 
