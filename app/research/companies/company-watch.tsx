@@ -46,11 +46,17 @@ function DiveEarnings({view,live,stale,ownerNotice,lang}:{view:CompanyDiveView;l
   <LatestHeading period={top.period} stale={stale} ownerNotice={ownerNotice} ticker={view.ticker} lang={lang}/>
   <p className={styles.dates}>{ja?'決算発表':'Released'} {top.releasedOn} <span>{top.period}{top.periodEnd?` · ${ja?'決算期末':'Period ended'} ${top.periodEnd}`:''}</span></p>
   <section className={styles.numbers} aria-label={ja?'今回の決算':'Quarterly results'}>{top.tiles.map(t=><div key={t.label.en}><span>{t.label[lang]}</span><strong>{t.value[lang]}</strong><small>{t.note[lang]}</small></div>)}</section>
+  {/* The top already shows a newer quarter: the deep dive below is the earlier one, headed as such so its outlook is not read as the
+   * latest (member audit P03, Dec 8: CRDO's Q1 dive and its $525–535M outlook stood under the Q2 results). */}
+  {live&&live.period!==view.period&&<div className={styles.sectionTitle}><h2>{ja?`過去の分析：${view.period}`:`Previous analysis: ${view.period}`}</h2></div>}
   <EarningsDive lang={lang} name={view.name} ticker={view.ticker} unlocked={!!paid} failed={false} history={paid?.history??[]}
    live={{period:view.period,releasedOn:view.releasedOn,dive:paid?{numbers:paid.numbers,summary:paid.summary,summaryAt:null,failed:false}:null}}
    currency={view.currency} periodQuarter={view.periodQuarter} reviewedOn={view.reviewedOn} marginLabel={view.labels.margin} epsLabel={view.labels.eps}
    outlookNote={/^Implied\b/.test(view.labels.guidanceNote??'')?{ja:'通期予想から算出',en:'Derived from full-year guidance'}:undefined}/>
-  {paid&&view.labels.guidanceNote&&<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）：':'Guidance basis: '}{view.labels.guidanceNote}</p>}
+  {/* Japanese first, with the English original folded (member audit P06, Dec 8); a file without a Japanese note keeps the English line. */}
+  {paid&&view.labels.guidanceNote&&(ja&&view.labels.guidanceNoteJa
+   ?<><p className={styles.dates}>次期の見通しの算出方法：{view.labels.guidanceNoteJa}</p><details className={styles.sources}><summary>算出方法の英語原文</summary><p lang="en">{view.labels.guidanceNote}</p></details></>
+   :<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）：':'Guidance basis: '}{view.labels.guidanceNote}</p>)}
   <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company earnings materials (${view.reviewedOn}).`}{ja?'。数字はすべて会社の公式決算資料から引用し、出典の文言と照合しています。':' Every figure is taken from the company\'s official earnings materials and checked against the quoted source text.'}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
  </>;
 }

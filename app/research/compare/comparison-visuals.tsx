@@ -106,6 +106,9 @@ function CompanyScoreCard({company:c,lang,now,colorIndex=0}: {company:Comparison
   // strength or weakness (owner, Nov 29): listedTraits drops them; they stay in the snapshot's scores and the radar.
   const prepared=(hasRecentQuarter(c,now) || hasRecentBalance(c,now)) && c.preparedAnalysis ? c.preparedAnalysis.items : [];
   const items=listedTraits(c,prepared,now), ja=lang==="ja";
+  // audit-fixes-1208 B3: "2026年12月4日" / "Dec 4, 2026", never "2026-12-04" (the same form as dayLabel in lib/research/display-time.ts; kept in the
+  // card so the render tests that lift the card's functions out of this file keep working).
+  const shownDay=(iso:string|null|undefined)=>iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Intl.DateTimeFormat(ja?"ja-JP":"en-US",{timeZone:"UTC",year:"numeric",month:ja?"long":"short",day:"numeric"}).format(new Date(`${iso}T12:00:00Z`)) : iso ?? "";
   const availability=comparisonAvailability(c,lang,now);
   // A filing event links to the filing itself (its form and date are in the text). Up to five weaknesses: the filing events come first.
   const point=(i:typeof items[number])=>({text:compactTrait(i.short[lang]),url:i.source?.url});
@@ -130,8 +133,8 @@ function CompanyScoreCard({company:c,lang,now,colorIndex=0}: {company:Comparison
     {/* Owner, Dec 2: the strengths and weaknesses come first; the period and data notes sit folded at the foot of the card. */}
     {(c.release || c.quarterRevenue || availability || (c.capexNotReported && !c.fcfWithheld)) && <details className={styles.cardMeta}><summary>{ja ? "決算期間" : "Reporting period"}</summary>
       {/* The newest quarter from its earnings release (comparison-release.ts) has its own period label. */}
-      {c.release && <p className={styles.periodLine}>{ja ? "決算発表" : "Released"} {c.release.day} · {ja ? "対象期間" : "Period"} {c.release.period}</p>}
-      {c.quarterRevenue && !c.release && <p className={styles.periodLine}>{c.referenceEvaluation ? `${ja ? "決算発表" : "Released"} ${c.referenceEvaluation.announced}${ja ? "（米国）" : " (US)"} · ` : ""}{ja ? "対象期間" : "Reporting period"} {c.quarterRevenue.start ? `${c.quarterRevenue.start} – ` : ""}{c.quarterRevenue.end}</p>}
+      {c.release && <p className={styles.periodLine}>{ja ? "決算発表" : "Released"} {shownDay(c.release.day)} · {ja ? "対象期間" : "Period"} {c.release.period}</p>}
+      {c.quarterRevenue && !c.release && <p className={styles.periodLine}>{c.referenceEvaluation ? `${ja ? "決算発表" : "Released"} ${shownDay(c.referenceEvaluation.announced)}${ja ? "（米国）" : " (US)"} · ` : ""}{ja ? "対象期間" : "Reporting period"} {c.quarterRevenue.start ? `${shownDay(c.quarterRevenue.start)} – ` : ""}{shownDay(c.quarterRevenue.end)}</p>}
       {availability && <p className={styles.periodLine}>{availability}</p>}
       {/* Not for a bank, broker or insurer: its cash generation is its ROE, so no free cash flow is computed (HQ audit, Nov 29: JPM). */}
       {c.capexNotReported && !c.fcfWithheld && <p className={styles.periodLine}>{ja ? "設備投資の記載が決算書にないため、0として資金創出を計算しています。" : "The filings show no capital spending line, so free cash flow counts it as zero."}</p>}

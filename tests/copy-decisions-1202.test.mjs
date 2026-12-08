@@ -9,7 +9,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"
 test("01: the radar sample line is one short line in both languages (owner, Dec 2: the first half only, one line at 390px and 360px)", () => {
   const ui = read("app/research/pro-experience/samples/financial-radar.tsx");
   // owner's correction, Dec 2: only the first half stays; the PRO tap sentence is removed entirely
-  assert.ok(ui.includes('"下のグラフはFREEでも見ることができます。" : "You can view the chart below on FREE."'));
+  assert.ok(ui.includes('"このグラフはFREEでも見られます。" : "This chart is also available on FREE."'));
   for (const gone of ["点を押すと", "点をタップ", "数字が出ます", "数字の詳細", "tap a point", "tap a dot", "下のグラフはFREEでも見られます。", "The chart below is also free."]) assert.ok(!ui.includes(gone), gone);
 });
 

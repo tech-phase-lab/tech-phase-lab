@@ -68,7 +68,7 @@ test("the list has one time on the left, no 発表 line, no seconds, and a butto
   assert.doesNotMatch(panel, /\$\{lang === "ja" \? "発表"/);
   assert.match(panel, /publication=""/);
   assert.match(panel, /href="\/research\/general-news"/);
-  assert.match(panel, /注目トピックですべて見る/);
+  assert.match(panel, /注目トピックをすべて見る/);
   assert.match(panel, /const HOME_STORIES = 25/);
   const row = read("../app/research/news/timeline-row.tsx");
   assert.doesNotMatch(row, /second/);

@@ -92,14 +92,15 @@ export function sortBuybacks(items: BuybackRow[], sort: string) {
 
 const trim = (value: number, digits: number) => value.toFixed(digits).replace(/\.?0+$/, "");
 const grouped = (value: number) => Math.round(value).toLocaleString("en-US");
-/** 2.98億ドル / 420万ドル / 1,100億ドル; in English $298M / $4.2M / $110B. */
+/** 2.98億ドル / 420万ドル / 1,100億ドル; in English $298M / $4.2M / $110B. Under 100 of a unit keeps one decimal, as the Japanese does
+ * (audit-fixes-1208 B14: 1,250万ドル is $12.5M, not $13M; 142億ドル is $14.2B, not $14B). */
 export function money(value: number, ja: boolean) {
   if (ja) {
     if (value >= 1e8) { const oku = value / 1e8; return `${oku < 10 ? trim(oku, 2) : grouped(oku)}億ドル`; }
     if (value >= 1e4) return `${grouped(value / 1e4)}万ドル`;
     return `${grouped(value)}ドル`;
   }
-  const short = (v: number, unit: string) => `$${v < 10 ? trim(v, 1) : grouped(v)}${unit}`;
+  const short = (v: number, unit: string) => `$${v < 100 ? trim(v, 1) : grouped(v)}${unit}`;
   if (value >= 1e9) return short(value / 1e9, "B");
   if (value >= 1e6) return short(value / 1e6, "M");
   if (value >= 1e3) return short(value / 1e3, "K");

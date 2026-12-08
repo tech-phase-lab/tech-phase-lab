@@ -57,7 +57,8 @@ test('actual gauge switches indices immediately, clears missing readings and iso
     assert.ok(html.includes(locale==='ja'?'>TP恐怖指数</h2>':'>TP Fear Index</h2>'));
     assert.doesNotMatch(html,/市場の警戒度|Market caution|過去10年内の位置|Position over the past 10 years|57 \/ 100|…/);
     assert.ok(html.includes(`>${level.toFixed(1)}%</p>`));assert.ok(!html.includes(level.toFixed(2)));
-    assert.ok(html.includes(locale==='ja'?'2026-10-23 米国市場の終値':'2026-10-23 US market close'));
+    // audit-fixes-1208 B3: 「10/23」 / "Oct 23", never 「2026-10-23」.
+    assert.ok(html.includes(locale==='ja'?'10/23 米国市場の終値':'Oct 23 US market close'));
     assert.equal((html.match(/data-active="true"/g)||[]).length,1);
     assert.match(html,new RegExp(`data-band="${band}" data-active="true"`));
     assert.ok(html.includes(`left:clamp(10px, ${left}%, calc(100% - 10px))`));
@@ -79,7 +80,7 @@ test('actual gauge switches indices immediately, clears missing readings and iso
     const detail=render(locale,value).html,card=home(value);
     const label=(locale==='ja'?['冷えている','やや冷え','平常','やや熱い','熱い']:['Cool','Slightly cool','Normal','Slightly hot','Hot'])[Math.min(4,Math.floor(score/20))];
     assert.ok(detail.includes(label));assert.ok(card.includes(label));
-    assert.match(detail,/2026-10-23/);assert.match(card,locale==='ja'?/10\/23 終値/:/Oct 23 close/);
+    assert.match(detail,locale==='ja'?/10\/23 米国市場の終値/:/Oct 23 US market close/);assert.doesNotMatch(detail,/2026-10-23/);assert.match(card,locale==='ja'?/10\/23 終値/:/Oct 23 close/);
     assert.match(card,/TP大型株100|TP Large Cap 100/);
    }
    const value={...snapshot(),validUntil:1000};

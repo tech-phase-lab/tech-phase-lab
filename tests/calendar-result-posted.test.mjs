@@ -59,8 +59,9 @@ test("CrowdStrike's Q3 FY2027 call is on Nov 23 before the open, from its own re
 test("the calendar hides upcoming rows (timed and date-only) through the shared guard, with each result's stored quarter", () => {
   const calendar = read("app/research/calendar/event-calendar.tsx");
   assert.match(calendar, /resultPosted\(event, reported\)/);
-  assert.match(calendar, /selectCalendarEvents\(calendarEvents, kind, "today-upcoming", now, zone\)[^\n]*\.filter\(event => !posted\(event\)\)/);
-  assert.match(calendar, /selectDateOnlyEvents\(dateOnlyEvents, kind, "today-upcoming", now\)[^\n]*\.filter\(event => !posted\(event\)\)/);
+  // audit-fixes-1208 B2: the lists with the FOMC statements as timed rows (calendarShownEvents / dateOnlyShownEvents).
+  assert.match(calendar, /selectCalendarEvents\(calendarShownEvents, kind, "today-upcoming", now, zone\)[^\n]*\.filter\(event => !posted\(event\)\)/);
+  assert.match(calendar, /selectDateOnlyEvents\(dateOnlyShownEvents, kind, "today-upcoming", now\)[^\n]*\.filter\(event => !posted\(event\)\)/);
   assert.doesNotMatch(calendar, /36 \* 3_600_000/, "the rule lives in lib/research/calendar.ts only");
   const panel = read("app/research/calendar/economic-results-panel.tsx");
   assert.match(panel, /export function reportedRows\([^)]*\): ReportedRow\[\]/);

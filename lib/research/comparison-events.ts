@@ -16,6 +16,9 @@
  * Not read (no structured, verifiable source per company): SEC or DOJ enforcement actions, legal proceedings, fines and insider selling.
  */
 import { financialFilings, type FinancialFiling } from "./comparison-filings.ts";
+import { dayLabel } from "./display-time.ts";
+/** audit-fixes-1208 B3: a filing date as the screen shows it ("2026年12月4日" / "Dec 4, 2026"), never "2026-12-04". */
+const shownDay = (iso: string, lang: "ja" | "en") => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? dayLabel(iso, lang, true) : iso;
 
 export type RiskEventKind = "going-concern" | "restatement" | "controls" | "cyber" | "late-filing" | "auditor" | "officer" | "customer";
 export type RiskEvent = { kind: RiskEventKind; form: string; filed: string; url: string; role?: "CEO" | "CFO"; pct?: number; customer?: string | null };
@@ -183,16 +186,17 @@ export async function readRiskEvents(cik: string, submissions: unknown, filings:
 /** The event as a clause of the overall summary (「ただし、UNHは…」), with its filing date. */
 export function riskEventClause(e: RiskEvent): { ja: string; en: string } {
   const late = e.form.replace(/^NT /, "").replace(/\/A$/, "");
-  const f = `${e.form} (${e.filed})`;
+  const ja = shownDay(e.filed, "ja"), en = shownDay(e.filed, "en");
+  const f = `${e.form} (${en})`;
   const words: Record<RiskEventKind, { ja: string; en: string }> = {
-    "going-concern": { ja: `${e.filed}の${e.form}で継続企業の前提に重要な疑義があると記載しています`, en: `its ${f} states substantial doubt about continuing as a going concern` },
-    restatement: { ja: `${e.filed}の${e.form}で過去の財務諸表に依拠できないと開示しています`, en: `its ${f} says prior financial statements should no longer be relied on` },
-    controls: { ja: `${e.filed}の${e.form}で内部統制が有効でないと開示しています`, en: `its ${f} reports its controls as not effective` },
-    cyber: { ja: `${e.filed}の${e.form}で重大なサイバー事案を開示しています`, en: `its ${f} discloses a material cybersecurity incident` },
-    "late-filing": { ja: `${e.filed}に${late}の提出遅延を届け出ています`, en: `it filed a late ${late} notice on ${e.filed}` },
-    auditor: { ja: `${e.filed}の${e.form}で監査人の交代を開示しています`, en: `its ${f} discloses a change of auditor` },
-    officer: { ja: `${e.filed}の${e.form}で${e.role ?? "経営陣"}の退任を開示しています`, en: `its ${f} discloses its ${e.role ?? "officer"}'s departure` },
-    customer: { ja: `${e.customer ? `最大顧客（${e.customer}）` : "顧客1社"}が売上の${e.pct}%を占めます（${e.form} ${e.filed}）`, en: `${e.customer ? `its largest customer (${e.customer})` : "one customer"} accounts for ${e.pct}% of its revenue (${e.form}, ${e.filed})` },
+    "going-concern": { ja: `${ja}の${e.form}で継続企業の前提に重要な疑義があると記載しています`, en: `its ${f} states substantial doubt about continuing as a going concern` },
+    restatement: { ja: `${ja}の${e.form}で過去の財務諸表に依拠できないと開示しています`, en: `its ${f} says prior financial statements should no longer be relied on` },
+    controls: { ja: `${ja}の${e.form}で内部統制が有効でないと開示しています`, en: `its ${f} reports its controls as not effective` },
+    cyber: { ja: `${ja}の${e.form}で重大なサイバー事案を開示しています`, en: `its ${f} discloses a material cybersecurity incident` },
+    "late-filing": { ja: `${ja}に${late}の提出遅延を届け出ています`, en: `it filed a late ${late} notice on ${en}` },
+    auditor: { ja: `${ja}の${e.form}で監査人の交代を開示しています`, en: `its ${f} discloses a change of auditor` },
+    officer: { ja: `${ja}の${e.form}で${e.role ?? "経営陣"}の退任を開示しています`, en: `its ${f} discloses its ${e.role ?? "officer"}'s departure` },
+    customer: { ja: `${e.customer ? `最大顧客（${e.customer}）` : "顧客1社"}が売上の${e.pct}%を占めます（${e.form} ${ja}）`, en: `${e.customer ? `its largest customer (${e.customer})` : "one customer"} accounts for ${e.pct}% of its revenue (${e.form}, ${en})` },
   };
   return words[e.kind];
 }
@@ -212,7 +216,7 @@ export function riskEventText(e: RiskEvent): { ja: string; en: string } {
   };
   const base = words[e.kind];
   const form = e.form.replace(/\/A$/, "/A");
-  return { ja: `${base.ja}（${form} ${e.filed}）`, en: `${base.en} (${form}, ${e.filed})` };
+  return { ja: `${base.ja}（${form} ${shownDay(e.filed, "ja")}）`, en: `${base.en} (${form}, ${shownDay(e.filed, "en")})` };
 }
 
 /** Every risk event of the company with SEC identifier `cik`: its submissions list first, then what readRiskEvents reads from it. */

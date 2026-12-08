@@ -4,7 +4,7 @@ import { clerkAppearance } from "@/lib/clerk-appearance";
 import { membershipConfigured } from "@/lib/membership/server";
 import ResoluteIdentity from "../identity";
 import NotebookScreen from "./screen";
-export const metadata:Metadata={title:"RESOLUTE | My rulebook",robots:{index:false,follow:false}};
+export const metadata:Metadata={title:"RESOLUTE | マイルール",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 export default function Page(){
  if(!membershipConfigured())return <NotebookScreen/>;

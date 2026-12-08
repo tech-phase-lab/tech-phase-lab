@@ -6,6 +6,7 @@ import type {CompanyNetwork,NetworkEdge,NetworkMode} from '@/lib/research/compan
 import {GatedChainMap} from './gated-chain-map';
 import {CHAIN_NOTE} from './stock-chain-map';
 import {groupSources,SourceList,useSourcesSlot} from './source-list';
+import {nonUsName} from '@/lib/research/non-us-names';
 import styles from './company-network.module.css';
 type Props={graph:CompanyNetwork;lang:'ja'|'en'};
 export function CompanyNetworkMap(props:Props){
@@ -13,8 +14,10 @@ export function CompanyNetworkMap(props:Props){
  if(props.graph.chained)return <GatedChainMap root={props.graph.root} lang={props.lang}/>;
  return <ChainCompanyNetworkMap {...props}/>;
 }
-export function ChainCompanyNetworkMap({graph,lang}:Props){
+export function ChainCompanyNetworkMap({graph:rawGraph,lang}:Props){
  const ja=lang==='ja',t=(a:string,b:string)=>ja?a:b;
+ // audit-fixes-1208 B6: a company whose symbol is not a U.S. ticker (SKHY) is shown by its name.
+ const graph=useMemo(()=>({...rawGraph,nodes:rawGraph.nodes.map(n=>{const name=nonUsName(n.ticker,ja);return name?{...n,ticker:undefined,name}:n;})}),[rawGraph,ja]);
  const [mode,setMode]=useState<NetworkMode>('direct'),[width,setWidth]=useState(640);
  const board=useRef<HTMLDivElement>(null);
  const focus=useMemo(()=>chainFocus(graph,mode),[graph,mode]);

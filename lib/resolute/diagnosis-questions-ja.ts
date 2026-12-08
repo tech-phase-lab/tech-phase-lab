@@ -127,7 +127,7 @@ export const QUESTIONS_JA = [
   {
     "id": "q05",
     "s": "A",
-    "text": "貯金の何か月分は手元に置いておきたい？",
+    "text": "生活費の何か月分を手元に置いておきたい？",
     "field": "reserveMonths",
     "o": [
       {

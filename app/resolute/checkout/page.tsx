@@ -8,7 +8,7 @@ import CheckoutIdentity from "./identity";
 import LiveCheckoutIdentity from "./live-identity";
 import LiveCheckoutScreen from "./live-screen";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "RESOLUTE | Checkout", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "RESOLUTE | 購入手続き", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
  const params = await searchParams;
  const language = params.lang === "en" ? "en" : "ja";

@@ -324,7 +324,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
               })}
               {tab === "saved" && filtered.length > 0 && !savedShown.length && <p className={styles.savedNone}>{t("この絞り込みに合う記事はありません。", "No saved articles match this filter.")}</p>}
               {!filtered.length && (tab === "saved" && !collection.ready ? <div className={styles.savedLoading} role="status" aria-label={t("読み込み中", "Loading saved research")}><span /><span /><span /></div> : tab === "saved" && !saved.some((id) => events.some((event) => event.id === id)) ? <SavedEmpty lang={lang} onFind={() => { clearFilters(); openView("changes"); }} />
-               : <Empty lang={lang} onReset={clearFilters} />)}
+               : <Empty lang={lang} onReset={clearFilters} pick={tab === "changes" ? (offered.length ? "filtered" : "none") : undefined} />)}
             </div>}
 
             {active && (tab !== "changes" || showingResearchArticle) && <article ref={detailRef} tabIndex={-1} className={styles.detail} aria-label={t("リサーチ詳細", "Research detail")}>
@@ -364,6 +364,11 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
   </div>;
 }
 
-function Empty({ lang, onReset, saved = false }: { lang: Language; onReset: () => void; saved?: boolean }) {
+/** `pick` (audit-fixes-1208 B14): the article picker has no keyword box, so its empty list says why it is empty: nothing to pick yet ("none",
+ * no button), or the stock chip / an earlier search leaves nothing ("filtered", a button that clears them). */
+function Empty({ lang, onReset, saved = false, pick }: { lang: Language; onReset: () => void; saved?: boolean; pick?: "none" | "filtered" }) {
+  const ja = lang === "ja";
+  if (pick === "none") return <div className={styles.empty}><Bookmark /><h3>{ja ? "選べる記事はまだありません" : "No articles to pick yet"}</h3><p>{ja ? "公式発表が入ると、ここに並びます。" : "Official announcements appear here as they come in."}</p></div>;
+  if (pick === "filtered") return <div className={styles.empty}><Bookmark /><h3>{ja ? "この絞り込みに合う記事はありません" : "No articles match this filter"}</h3><p>{ja ? "「すべて」に戻すと、ほかの記事も選べます。" : "Go back to All to see the other articles."}</p><button onClick={onReset}>{ja ? "絞り込みを解除" : "Clear filter"}</button></div>;
   return <div className={styles.empty}><Bookmark /><h3>{lang === "ja" ? "該当するリサーチがありません" : "No matching research"}</h3><p>{saved ? lang === "ja" ? "記事の保存ボタンを押すと、ここに表示されます。" : "Save a research note to find it here." : lang === "ja" ? "キーワードや絞り込み条件を変更してください。" : "Try another keyword or filter."}</p><button onClick={onReset}>{lang === "ja" ? "検索・絞り込みを解除" : "Clear search and filters"}</button></div>;
 }

@@ -38,7 +38,7 @@ test("Japanese issuer directory extends beyond monitored companies using SEC ide
   assert.equal(searchDirectory(directory, "スターバックス")[0]?.ticker, "SBUX");
   assert.equal(searchDirectory(directory, "ｽﾀｰﾊﾞｯｸｽ")[0]?.ticker, "SBUX");
   assert.deepEqual(searchDirectory(directory.filter(entry => entry.ticker !== "TSLA"), "テスラ"), []);
-  // The alias is tied to the SEC issuer ID; a different issuer under that ticker gets no alias (the name "Tesla" itself is still found by sound).
+  // The alias is tied to the SEC issuer ID; a different issuer under that ticker gets no alias.
   assert.deepEqual(searchDirectory([{ ...directory[0], cik: 99999999, name: "Unrelated company" }], "テスラ"), []);
 });
 
@@ -67,7 +67,7 @@ test("small-cap Japanese names and partial searches include the intended issuer"
  assert.deepEqual(searchStocks(entries, "アリステラ"), []);
 });
 
-// Owner, Nov 15: 「アービュータス」 found nothing. Kana is read as romaji and matched by sound against the English names in the directory.
+// Names that sounded like katakana queries when the search still matched by sound (Nov 15 to Dec 8).
 const soundDirectory = [
   [1447028, "Arbutus Biopharma Corp", "ABUS"], [1045810, "NVIDIA CORP", "NVDA"], [1321655, "Palantir Technologies Inc.", "PLTR"],
   [59478, "ELI LILLY & Co", "LLY"], [1730168, "Broadcom Inc.", "AVGO"], [1818874, "SoFi Technologies, Inc.", "SOFI"],
@@ -80,28 +80,27 @@ const soundDirectory = [
 ].map(([cik, name, ticker]) => ({ cik: cik + 900000000, name, ticker, exchange: "Nasdaq", tracked: false }));
 const soundOnly = soundDirectory.map(entry => ({ ...entry, ticker: `${entry.ticker}.X` }));
 
-test("katakana and hiragana company names find the issuer by sound across the directory", () => {
-  for (const [query, ticker] of [["アービュータス", "ABUS"], ["あーびゅーたす", "ABUS"], ["ｱｰﾋﾞｭｰﾀｽ", "ABUS"], ["エヌビディア", "NVDA"], ["パランティア", "PLTR"],
-    ["イーライリリー", "LLY"], ["イーライ・リリー", "LLY"], ["ブロードコム", "AVGO"], ["ソーファイ", "SOFI"], ["クアルコム", "QCOM"], ["ウォルマート", "WMT"]]) {
-    assert.equal(searchDirectory(soundDirectory, query)[0]?.ticker, ticker, query);
-    assert.equal(searchStocks(soundDirectory, query)[0]?.ticker, ticker, query);
-    // Without any alias for the ticker, the sound of the name alone still finds it.
-    assert.equal(searchDirectory(soundOnly, query)[0]?.ticker, `${ticker}.X`, query);
+// audit-fixes-1208 B12 (owner, Dec 8): a katakana query lists only the companies whose Japanese name matches. 「テスラ」 also listed
+// HLSQ Tessera Defense through the sound match against English names, which is no longer used.
+test("a katakana query lists only companies whose Japanese name matches", () => {
+  const directory = [
+    { cik: 1318605, name: "Tesla, Inc.", ticker: "TSLA", exchange: "Nasdaq", tracked: true },
+    { cik: 900000001, name: "Tessera Defense Corp", ticker: "HLSQ", exchange: "Nasdaq", tracked: false },
+  ];
+  assert.deepEqual(searchDirectory(directory, "テスラ").map(entry => entry.ticker), ["TSLA"]);
+  assert.deepEqual(searchStocks(directory, "テスラ").map(entry => entry.ticker), ["TSLA"]);
+  // A company with no Japanese name is not found by the sound of its English name.
+  for (const query of ["アービュータス", "あーびゅーたす", "ｱｰﾋﾞｭｰﾀｽ", "パランティア", "イーライリリー", "ソーファイ"]) {
+    assert.deepEqual(searchDirectory(soundOnly, query), [], query);
+    assert.deepEqual(searchStocks(soundOnly, query), [], query);
   }
-});
-
-test("sound matching does not flood results with unrelated companies", () => {
+  // Everyday words find nothing.
   for (const query of ["ありがとう", "こんにちは", "テスト", "さくら", "アイウエオ", "すし", "アビ", "トヨタ", "ソニー"]) {
     assert.deepEqual(searchDirectory(soundDirectory, query).map(entry => entry.ticker), [], query);
   }
-  assert.deepEqual(searchDirectory(soundOnly, "アービュータス").map(entry => entry.ticker), ["ABUS.X"]);
-  assert.deepEqual(searchDirectory(soundOnly, "パランティア").map(entry => entry.ticker), ["PLTR.X"]);
-  assert.deepEqual(searchDirectory(soundOnly, "イーライリリー").map(entry => entry.ticker), ["LLY.X"]);
-  // A close-sounding name may follow, but never ahead of the intended company.
-  assert.equal(searchDirectory(soundOnly, "ソーファイ")[0].ticker, "SOFI.X");
 });
 
-test("spelled matches outrank sound matches: exact ticker, then exact alias, then prefix, then sound", () => {
+test("spelled matches: exact ticker, then exact alias, then prefix; no sound match", () => {
   const directory = [
     { cik: 2045, name: "Anthropic, PBC", ticker: "ANT", exchange: "IPO", tracked: false },
     { cik: 2046, name: "Antero Midstream Corp", ticker: "AM", exchange: "NYSE", tracked: false },
@@ -110,7 +109,7 @@ test("spelled matches outrank sound matches: exact ticker, then exact alias, the
   ];
   assert.equal(searchDirectory(directory, "ANT")[0].ticker, "ANT");
   assert.equal(searchDirectory(directory, "アンソロピック")[0].ticker, "ANT");
-  assert.deepEqual(searchDirectory(directory, "エヌビディア").map(entry => entry.ticker), ["NVDA", "ENBX"]);
+  assert.deepEqual(searchDirectory(directory, "エヌビディア").map(entry => entry.ticker), ["NVDA"]);
 });
 
 test("kana is read as Hepburn-like romaji and both spellings share one consonant outline", async () => {
@@ -125,11 +124,11 @@ test("kana is read as Hepburn-like romaji and both spellings share one consonant
   }
 });
 
-test("sound search over a full-size directory stays fast", () => {
+test("katakana search over a full-size directory stays fast", () => {
   const big = Array.from({ length: 12000 }, (_, i) => ({ cik: i + 1, name: `Company ${i.toString(36)} Holdings Inc`, ticker: `T${i}`, exchange: "Nasdaq", tracked: false }));
-  big.push({ cik: 99999, name: "Arbutus Biopharma Corp", ticker: "ABUS", exchange: "Nasdaq", tracked: false });
-  searchDirectory(big, "アービュータス");
+  big.push({ cik: 1318605, name: "Tesla, Inc.", ticker: "TSLA", exchange: "Nasdaq", tracked: true });
+  searchDirectory(big, "テスラ");
   const started = performance.now();
-  for (let i = 0; i < 10; i++) assert.equal(searchDirectory(big, "アービュータス")[0].ticker, "ABUS");
-  assert.ok((performance.now() - started) / 10 < 150, "one query on a cached index");
+  for (let i = 0; i < 10; i++) assert.equal(searchDirectory(big, "テスラ")[0].ticker, "TSLA");
+  assert.ok((performance.now() - started) / 10 < 150, "one query");
 });
