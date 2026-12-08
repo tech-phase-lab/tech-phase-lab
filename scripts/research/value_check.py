@@ -1000,19 +1000,35 @@ def values_payload(db):
     return {'ok': True, 'asOf': data.get('asOf'), 'computedAt': data.get('computedAt'), 'values': compare_list(db, data)}
 
 
-def compact(value):
-    """[score, exact, basis, period]: what the comparison shows and scores, small enough for every comparable company."""
-    return [value['score'], value['exact'], value['basis'], value.get('period')]
+def compact(value, as_of=None):
+    """[score, exact, basis, period]: what the comparison shows and scores, small enough for every comparable company; a fifth element,
+    the close the figure describes, when it is older than the list's own close (compare_list)."""
+    row = [value['score'], value['exact'], value['basis'], value.get('period')]
+    return row + [as_of] if as_of else row
+
+
+# A figure of an older close stays in the list this long (the site shows one older than a week with its own close date, and none past 30
+# days: lib/research/comparison-value.ts VALUE_STALE_MAX_DAYS).
+OLDER_FIGURE_DAYS = 30
 
 
 def compare_list(db, data):
-    """Every comparable company's figure for the close of the snapshot (compare_values.py), Treasure Hunt's own figures first: a
-    company Treasure Hunt calculates shows exactly its number. Compact rows (compact())."""
+    """Every comparable company's figure (compare_values.py), Treasure Hunt's own figures first: a company Treasure Hunt calculates shows
+    exactly its number. Compact rows (compact()). A company whose figure for the snapshot's close is not calculated yet keeps its last
+    figure, marked with its own close (Dec 7, after Treasure Hunt's run: until the comparison's worker had worked through the new close,
+    those companies were left out of the list and showed "—")."""
     out = {}
+    as_of = data.get('asOf')
     try:
-        for ticker, payload in db.execute('SELECT ticker, payload FROM compare_values WHERE as_of=?', (data.get('asOf'),)):
+        oldest = (date.fromisoformat(as_of) - timedelta(days=OLDER_FIGURE_DAYS)).isoformat() if as_of else None
+    except ValueError:
+        oldest = None
+    try:
+        for ticker, row_as_of, payload in db.execute('SELECT ticker, as_of, payload FROM compare_values'):
+            if row_as_of != as_of and (not oldest or not isinstance(row_as_of, str) or not oldest <= row_as_of < as_of):
+                continue
             try:
-                out[ticker] = compact(json.loads(payload))
+                out[ticker] = compact(json.loads(payload), None if row_as_of == as_of else row_as_of)
             except (ValueError, KeyError, TypeError):
                 continue
     except sqlite3.Error:
@@ -1029,6 +1045,44 @@ def due(now, last_day):
         return None
     today = local.date().isoformat()
     return today if today != last_day else None
+
+
+def expected_close(now):
+    """The newest weekday whose run time (RUN_AT Eastern) has passed: the close the stored snapshot should describe by now."""
+    local = now.astimezone(EASTERN)
+    day = local.date()
+    if (local.hour, local.minute) < RUN_AT:
+        day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day.isoformat()
+
+
+def catch_up(now, stored_as_of, tried):
+    """A run to make up for a missed close (Dec 2-7: the daily runs failed from Nov 30; the fix landed on Saturday Dec 5, and since due()
+    runs only on weekdays after the close, the list stayed at the Nov 25 close until Monday evening, so every company's valuation in the
+    PRO comparison was past its age limit all weekend). The missed close's slot when the stored snapshot is older than expected_close and
+    that slot was not tried yet (a market holiday then costs one run, not one every five minutes); None otherwise."""
+    expected = expected_close(now)
+    if not stored_as_of or stored_as_of >= expected or tried == expected:
+        return None
+    return expected
+
+
+def next_run(now, last_day, stored, tried=None):
+    """What the service's loop does now (service.run_value_check): ("due", day) the weekday run after the close; ("done", day) the same,
+    but the stored snapshot already describes that close (a monitor restart after the run: Dec 8, four deploys re-ran the same 593-credit
+    run); ("first", None) no snapshot yet; ("catch-up", day) a missed close (catch_up); (None, None) nothing."""
+    stored_as_of = (stored or {}).get('asOf')
+    slot = due(now, last_day)
+    if slot and stored_as_of == slot:
+        return 'done', slot
+    if slot:
+        return 'due', slot
+    if not stored:
+        return 'first', None
+    missed = catch_up(now, stored_as_of, tried)
+    return ('catch-up', missed) if missed else (None, None)
 
 
 def main(argv=None):

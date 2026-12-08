@@ -35,7 +35,8 @@ export function aiCache({pool=null,day=null,entries={}}={}){
     if(r&&r.rowCount===0){for(const [k,e] of Object.entries(batch))if(!pending.has(k))pending.set(k,e);}
     else stats.stored+=Object.keys(batch).length;
    }
-   catch{persist=false;}
+   // Logged by the run (diagnostics.cacheFailed, Dec 9): later runs of the day then ask the model again for these articles.
+   catch{persist=false;stats.failed=true;}
   },
  };
 }

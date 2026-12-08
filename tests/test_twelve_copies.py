@@ -66,6 +66,11 @@ class Store(unittest.TestCase):
         self.assertEqual(list(tc.get(self.db, {'kind': 'compare-statistics', 'keys': ['OLD', 'NEW']}, now=later)), ['NEW'])
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM copies').fetchone()[0], 1)
 
+    def test_the_clean_up_of_each_write_uses_an_index_not_a_scan(self):
+        """Dec 8 00:00 UTC: writes took 0.6-1.1 s and two were lost to the site's 1.5 s limit; the clean-up by time scanned every copy."""
+        plan = ' '.join(str(row) for row in self.db.execute('EXPLAIN QUERY PLAN DELETE FROM copies WHERE at < ?', (MS,)))
+        self.assertIn('copies_at', plan)
+
     def test_a_large_value_arrives_in_parts_and_is_stored_once_every_part_is_there(self):
         statements = {'income': {'income_statement': [{'fiscal_date': f'2026-{i:04d}', 'sales': i} for i in range(4000)]}}
         packed = base64.b64encode(gzip.compress(os.urandom(70_000) + json.dumps(statements).encode())).decode()

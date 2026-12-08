@@ -56,7 +56,9 @@ const sharedValues = unstable_cache(readSharedValues, ["value-check-values-v1"],
  *  ValueSnapshotUnavailable when there is no ranking and the monitor cannot give one; a missing list only leaves `values` out. */
 export async function loadValueSnapshot(): Promise<ValueSnapshot> {
   const [ranking, figures] = await Promise.all([loadRanking(), sharedValues().catch(() => null)]);
-  return figures && figures.asOf === ranking.asOf ? { ...ranking, values: figures.values } : ranking;
+  // The list is used even when it describes another close than the ranking (each figure carries its own close, and an old one is shown
+  // with it, comparison-value.ts): a ranking copy refreshed before the list's own copy used to leave every company's valuation 「—」.
+  return figures ? { ...ranking, values: figures.values } : ranking;
 }
 async function loadRanking(): Promise<ValueSnapshot> {
   try { return await shared(); } catch (error) {

@@ -179,7 +179,9 @@ test('publish 08:20: the final plan as stored, gate again; the owner\'s edit aft
  assert.deepEqual(r.articles.map(a=>a.ja.title),['ニュース1','ニュース3']);assert.deepEqual(r.skipped.map(s=>s.codes),[['english']]);
  assert.ok(r.articles.every(a=>a.rizel?.ja));
  // The run: claims once, stores the day, never waits for an answer.
- const writes=[];const pool={query:async sql=>{writes.push(sql);if(sql.startsWith('UPDATE resolute.shock_candidates SET published_at'))return {rows:writes.filter(s=>s.startsWith('UPDATE resolute.shock_candidates SET published_at')).length===1?[rowState]:[]};return {rows:[{day:'2026-12-02'}]};}};
+ const writes=[];const pool={query:async sql=>{writes.push(sql);if(sql.startsWith('UPDATE resolute.shock_candidates SET published_at'))return {rows:writes.filter(s=>s.startsWith('UPDATE resolute.shock_candidates SET published_at')).length===1?[rowState]:[]};
+  // The day's row exists (Dec 9: a missing row is claimed with a new one; an existing one never twice).
+  if(sql.trim().startsWith('INSERT INTO resolute.shock_candidates'))return {rows:[]};return {rows:[{day:'2026-12-02'}]};}};
  assert.equal((await publishRedo({pool,now:new Date('2026-12-01T23:20:00Z'),log:()=>{}})).count,2);
  assert.equal((await publishRedo({pool,now:new Date('2026-12-01T23:21:00Z'),log:()=>{}})).state,'already-published');
  // Owner edit after the publish: ★ and line as the owner set them, immediately.
@@ -233,9 +235,13 @@ test('sources: RSS and hub links parsed, robots.txt respected, every source fail
  assert.ok(got.stats.failed.some(f=>f.id==='yahoo-indexes')&&got.stats.failed.some(f=>f.id==='ap-markets'&&f.code==='http-403'));
  assert.ok(got.stats.failed.some(f=>f.code==='robots'),'MarketWatch refused by its robots.txt here: not read');
  assert.ok(logs.some(l=>l.includes('RIZEL_SHOCK_SOURCE_FAILED')));
- // A teaser whose article cannot be read is dropped.
+ // A teaser whose article cannot be read is dropped; since Dec 9 a must-capture one (a watched company's results) stays as a
+ // headline-only story (its own headline and teaser, never the page).
  const r2=await readExtraSources({since:Date.parse('2026-12-01T00:00:00Z'),until:Date.parse('2026-12-01T22:00:00Z'),reader:sourceReader({fetcher:async u=>String(u).endsWith('/robots.txt')?new Response('',{status:404}):String(u).includes('cnbc.com/id/20910258')?new Response(rss):new Response('',{status:500})}),sources:REDO_SOURCES.slice(0,1)});
- assert.equal(r2.stories.length,0);assert.equal(r2.stats.teasersDropped,1);
+ assert.equal(r2.stories.length,1);assert.equal(r2.stories[0].headlineOnly,true);assert.equal(r2.stories[0].body,'Marvell raises outlook. Short teaser.');assert.equal(r2.stats.teasersDropped,0);
+ const rss3=rss.replace('Marvell raises outlook','Retail chain opens new stores');
+ const r3=await readExtraSources({since:Date.parse('2026-12-01T00:00:00Z'),until:Date.parse('2026-12-01T22:00:00Z'),reader:sourceReader({fetcher:async u=>String(u).endsWith('/robots.txt')?new Response('',{status:404}):String(u).includes('cnbc.com/id/20910258')?new Response(rss3):new Response('',{status:500})}),sources:REDO_SOURCES.slice(0,1)});
+ assert.equal(r3.stories.length,0);assert.equal(r3.stats.teasersDropped,1);
 });
 
 test('backtest: the Japanese table lists picks, ★, both indexes and the line, and explains every ★5',()=>{
@@ -446,7 +452,9 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'AI株の売りでナスダックが急落':'FRB高官がAIの過熱に懸念',source:'CNBC',content:`AI関連株が売られ、指数が大きく下げました。\n${Q}`,date:'2026年11月21日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 20, 2026'}});
  const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'AIへの資金の偏りが一気に逆回転した日です。下げた日に慌てて手放さず決めた積立を続けます。',en:'x',by:'ai'})});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
- assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');assert.equal(built.diagnostics.bigDayFallback,'planned');
+ assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');
+ // Dec 9: the market-wide floor makes the story that states the move causal before the fallback is needed.
+ assert.equal(built.diagnostics.marketFloor,'forced');assert.equal(built.diagnostics.bigDayFallback,undefined);
  assert.match(CAUSE_INSTRUCTIONS,/large index move/);
  const {BIG_DAY_STARS}=await import('../services/resolute-api/shock-redo.mjs');assert.equal(BIG_DAY_STARS,3);
  // A quiet day (★2 at most) with nothing causal: no strict pick; the rescue re-picks only an important story (a must-capture topic:

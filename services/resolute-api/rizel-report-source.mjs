@@ -86,7 +86,7 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
  // Trending headlines (fail-soft): rows in the provider's article shape are kept as market-lane items; any failure or another shape is
  // counted and ignored, so the read never fails because of it.
  const readTrending=async()=>{
-  const out={items:[],returned:0,skipped:0,failed:null};
+  const out={items:[],returned:0,skipped:0,failed:null,why:{},keys:[]};
   try{
    const url=new URL(TRENDING_URL);url.search=new URLSearchParams({page:'1',token}).toString();
    const response=await fetcher(url,{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -94,10 +94,15 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
    if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??'')){out.failed='report-not-json';return out;}
    const payload=await boundedJSON(response,2000000);
    if(!payload||!Array.isArray(payload.data)){out.failed='report-shape';return out;}
+   // Dec 9 (audit): on 12/8 all 50 trending rows were skipped. The field NAMES of the first row (never values) and the skip codes are
+   // logged so the shape can be checked; a row with the link or the source under another common name is read.
+   if(payload.data[0]&&typeof payload.data[0]==='object')out.keys=Object.keys(payload.data[0]).filter(k=>/^[a-z_]{1,30}$/i.test(k)).slice(0,20);
    for(const raw of payload.data.slice(0,REPORT_PAGE_ITEMS)){
     out.returned++;
-    const row=raw&&typeof raw==='object'?{...raw,title:raw.title??raw.headline,text:raw.text??raw.title??raw.headline,tickers:Array.isArray(raw.tickers)?raw.tickers:[]}:raw;
-    try{const item=reportItem(row,'market',roster);if(item)out.items.push(item);}catch{out.skipped++;}
+    const row=raw&&typeof raw==='object'?{...raw,title:raw.title??raw.headline,text:raw.text??raw.title??raw.headline,tickers:Array.isArray(raw.tickers)?raw.tickers:[],
+     news_url:raw.news_url??raw.url??raw.link,source_name:raw.source_name??raw.source}:raw;
+    try{const item=reportItem(row,'market',roster);if(item)out.items.push(item);}
+    catch(e){out.skipped++;const code=/^INVALID_[A-Z]{2,10}$/.test(e?.message??'')?e.message:e instanceof TypeError?'INVALID_URL':'INVALID_ITEM';out.why[code]=(out.why[code]??0)+1;}
    }
   }catch{out.failed=out.failed??'report-network';}
   return out;
@@ -113,7 +118,7 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
    const lanes=[company,market].filter(Boolean);
    const oldest=lanes.map(l=>l.oldestPublishedAt).filter(Boolean).sort().pop()??null; // the shallowest lane limits coverage
    return {items,skipped:lanes.reduce((n,l)=>n+l.skipped,0),returned:lanes.reduce((n,l)=>n+l.returned,0),pages:lanes.reduce((n,l)=>n+l.pages,0),possiblyTruncated:lanes.some(l=>l.possiblyTruncated),oldestPublishedAt:oldest,marketLane:!!market,roster:roster.length,
-    ...(trend?{trending:{returned:trend.returned,kept:trend.items.length,skipped:trend.skipped,...(trend.failed?{failed:trend.failed}:{})}}:{})};
+    ...(trend?{trending:{returned:trend.returned,kept:trend.items.length,skipped:trend.skipped,...(trend.skipped?{why:trend.why,keys:trend.keys}:{}),...(trend.failed?{failed:trend.failed}:{})}}:{})};
   }catch(error){const e=sourceError('REPORT_SOURCE_UNAVAILABLE',error?.retryable===true);if(typeof error?.check==='string')e.check=error.check;throw e;}
  };
 }

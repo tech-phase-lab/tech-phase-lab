@@ -1,6 +1,7 @@
 import "server-only";
 import type { DurableStore, Entry } from "./twelve-budget.ts";
 import { decodeValue, encodeValue } from "./twelve-copies-wire.ts";
+export { COMPARE_READ_ATTEMPTS, READ_TIMEOUT_MS, WRITE_ATTEMPTS, WRITE_TIMEOUT_MS } from "./twelve-copies-wire.ts";
 
 /** Durable copies of the costly Twelve Data answers, kept by the Railway monitor (scripts/research/twelve_copies.py, POST /twelve/copies/get
  * and /twelve/copies/put) at the site's existing monitor address and server token (RESEARCH_MONITOR_URL / RESEARCH_MONITOR_TOKEN).
@@ -28,26 +29,37 @@ export function monitorEndpoint(path: string): { url: URL; token: string } | nul
   } catch { return null; }
 }
 
-async function post(path: string, body: unknown): Promise<Record<string, unknown> | null> {
+/** One request to the monitor: 1.5 s by default (the market data reader, portfolio splits); the comparison's copies pass READ_TIMEOUT_MS /
+ *  WRITE_TIMEOUT_MS and their attempts (twelve-copies-wire.ts). */
+const DEFAULT_TIMEOUT_MS = 1_500;
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function post(path: string, body: unknown, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Record<string, unknown> | null> {
   const target = monitorEndpoint(path);
   if (!target) return null;
   try {
     const response = await fetch(target.url, { method: "POST", headers: { Authorization: `Bearer ${target.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(1_500) });
+      body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) return null;
     const answer = await response.json().catch(() => null) as Record<string, unknown> | null;
     return answer?.ok === true ? answer : null;
   } catch { return null; }
 }
+/** `post`, asked again (after a short pause) while the monitor gives no answer: a time-out, a 499/5xx or a refused connection. */
+async function postRetried(path: string, body: unknown, attempts: number, timeoutMs: number): Promise<Record<string, unknown> | null> {
+  let answer = await post(path, body, timeoutMs);
+  for (let i = 1; i < attempts && !answer && monitorEndpoint(path); i++) { await pause(150 * i); answer = await post(path, body, timeoutMs); }
+  return answer;
+}
 
 /** The stored copies of these keys ({} when none, or when the monitor cannot be reached). `attempts`: how many times to ask when the
  *  monitor does not answer (a time-out or an error, not an answer without the key). Dec 8: a single lost read of a price series showed
- *  price momentum as 「—」 (PRO check, AAPL and MSFT at 08:22 UTC), so the series is asked twice (twelve-store keptSeries). */
-export async function durableGet(kind: DurableKind, keys: string[], attempts = 1): Promise<Record<string, Entry<unknown>>> {
+ *  price momentum as 「—」 (PRO check, AAPL and MSFT at 08:22 UTC), so every comparison copy is asked up to COMPARE_READ_ATTEMPTS times
+ *  (twelve-store kept*). */
+export async function durableGet(kind: DurableKind, keys: string[], attempts = 1, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Record<string, Entry<unknown>>> {
   if (!keys.length) return {};
   const body = { kind, keys: [...new Set(keys)].slice(0, 64) };
-  let answer = await post("/twelve/copies/get", body);
-  for (let i = 1; i < attempts && !answer && monitorEndpoint("/twelve/copies/get"); i++) answer = await post("/twelve/copies/get", body);
+  const answer = await postRetried("/twelve/copies/get", body, attempts, timeoutMs);
   const copies = answer?.copies;
   const out: Record<string, Entry<unknown>> = {};
   if (!copies || typeof copies !== "object") return out;
@@ -58,15 +70,17 @@ export async function durableGet(kind: DurableKind, keys: string[], attempts = 1
   return out;
 }
 
-/** Stores a copy (the monitor keeps the newest per kind and key). false when it could not be stored. */
-export async function durablePut(kind: DurableKind, key: string, entry: Entry<unknown>): Promise<boolean> {
+/** Stores a copy (the monitor keeps the newest per kind and key). false when it could not be stored. `attempts` / `timeoutMs` as for
+ *  durableGet (the comparison's job passes WRITE_ATTEMPTS and WRITE_TIMEOUT_MS). */
+export async function durablePut(kind: DurableKind, key: string, entry: Entry<unknown>, attempts = 1, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<boolean> {
   const at = Math.round(entry.at), wire = encodeValue(entry.value);
   if (!wire) return false;
-  if ("value" in wire) return (await post("/twelve/copies/put", { kind, key, at, value: wire.value }))?.stored === true;
+  const send = (body: unknown) => postRetried("/twelve/copies/put", body, attempts, timeoutMs);
+  if ("value" in wire) return (await send({ kind, key, at, value: wire.value }))?.stored === true;
   // In order; the monitor stores the value once the last part has arrived.
   let stored = false;
   for (const [part, chunk] of wire.chunks.entries()) {
-    const answer = await post("/twelve/copies/put", { kind, key, at, part, parts: wire.chunks.length, chunk });
+    const answer = await send({ kind, key, at, part, parts: wire.chunks.length, chunk });
     if (!answer) return false;
     stored = answer.stored === true;
   }

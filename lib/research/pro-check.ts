@@ -2,6 +2,7 @@ import { validSyncToken } from "../membership/sync-auth.ts";
 import type { ComparisonResult, Financials } from "./comparison.ts";
 import { balanceDebt, comparableQuarters, comparisonMetric, comparisonScores, detailTraits, hasRecentBalance, hasRecentQuarter, listedTraits, overallComparison, type ScoreId } from "./comparison-scorecard.ts";
 import { mentionsSharePrice } from "./comparison-price-talk.ts";
+import { valueFigureStale } from "./comparison-value.ts";
 import rotation from "./pro-check-rotation.json" with { type: "json" };
 
 /** HQ's production check of the PRO-only Stock Comparison (app/api/research/internal/pro-check): the real comparison of a fixed set of large
@@ -97,6 +98,9 @@ export type ProCheckCompany = {
   unexplained: ScoreId[];
   /** Ids of the card's or the detail panel's bullets that talk about the share price (owner, Nov 29: never). Empty when the rule holds. */
   priceTalk: string[];
+  /** Factors shown from a late figure, with its own date on screen (the valuation of a close older than VALUE_MAX_AGE_DAYS): present for
+   *  the member, but the check still reports them so the monitor alerts while the data is late. */
+  stale: ScoreId[];
 };
 export type ProCheckPair = ({ tickers: string[]; ok: true; comparable: boolean; companies: ProCheckCompany[]; summaryPriceTalk?: ("ja" | "en")[] } | { tickers: string[]; ok: false; error: string })
   & { rotation?: true };
@@ -118,7 +122,8 @@ export function summarizeCompany(c: Financials, now = Date.now()): ProCheckCompa
   return { ticker: c.ticker, status: c.status, factors: { present, missing, kinds },
     strengths: traits.strengths.map(line), weaknesses: traits.weaknesses.map(line), invalid: invalidNumbers(c, now),
     why, unexplained: missing.filter(id => GENERIC_REASONS.has(why[id] ?? "")),
-    priceTalk: [...new Set(shown.filter(s => mentionsSharePrice(s.text)).map(s => s.id))] };
+    priceTalk: [...new Set(shown.filter(s => mentionsSharePrice(s.text)).map(s => s.id))],
+    stale: present.filter(id => id === "valuation" && !!c.valueCheck && valueFigureStale(c.valueCheck, now)) };
 }
 
 export function summarizeComparison(result: ComparisonResult, now = Date.now()): ProCheckPair {

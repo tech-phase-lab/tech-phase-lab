@@ -218,7 +218,38 @@ class Payload(unittest.TestCase):
             finally:
                 vc.compute = original
                 vc.DERIVED.clear()
-            self.assertEqual(vc.values_payload(db)['values'], {'XBIO': [32, 31.6, 'pb', None]})
+            # OLD's figure is of an older close: kept, with that close as a fifth element (Dec 8), never presented as the list's close.
+            self.assertEqual(vc.values_payload(db)['values'], {'XBIO': [32, 31.6, 'pb', None], 'OLD': [1, 1, 'ps', None, '2026-11-20']})
+        finally:
+            db.close()
+
+    def test_figures_of_an_older_close_stay_with_their_close_and_vanish_after_thirty_days(self):
+        """Dec 7, 22:39 UTC: Treasure Hunt's run moved the list to the Dec 7 close; every company the comparison's worker had not yet
+        recalculated was left out of the list (「—」) until it got to it. They now keep their last figure, marked with its own close."""
+        db = vc.connect(':memory:')
+        try:
+            db.execute('INSERT INTO value_check_state(key,value) VALUES(?,?)', ('snapshot', json.dumps({'ok': True, 'asOf': '2026-12-07', 'computedAt': 'c', 'universes': {}})))
+            row = json.dumps({'score': 5, 'exact': 5.2, 'basis': 'pe-ps', 'period': None})
+            for ticker, as_of in (('NEW', '2026-12-07'), ('LATE', '2026-12-04'), ('ANCIENT', '2026-10-01'), ('FUTURE', '2026-12-09')):
+                db.execute('INSERT INTO compare_values(ticker,as_of,payload) VALUES(?,?,?)', (ticker, as_of, row))
+            db.commit()
+            values = vc.compare_list(db, vc.snapshot(db))
+            self.assertEqual(values, {'LATE': [5, 5.2, 'pe-ps', None, '2026-12-04'], 'NEW': [5, 5.2, 'pe-ps', None]})
+        finally:
+            db.close()
+
+    def test_a_company_waiting_for_its_new_close_keeps_its_figure(self):
+        """compare_value answers 'stale-price' until step 1 has stored the company's new close: its last figure is no longer deleted."""
+        db = vc.connect(':memory:')
+        try:
+            db.execute('INSERT INTO value_check_state(key,value) VALUES(?,?)', ('snapshot', json.dumps({'ok': True, 'asOf': '2026-12-07', 'computedAt': 'c', 'universes': {}})))
+            db.execute('INSERT INTO compare_values(ticker,as_of,payload) VALUES(?,?,?)', ('WAIT', '2026-12-04', json.dumps({'score': 5, 'exact': 5.2, 'basis': 'pe-ps', 'period': None})))
+            db.commit()
+            self.assertEqual(cv.compare_value([('2026-12-04', 10.0, 10.0)], {'shares': [1]}, '2026-12-07'), (None, 'stale-price'))
+            source = (Path(__file__).resolve().parents[1] / 'scripts' / 'research' / 'compare_values.py').read_text(encoding='utf-8')
+            self.assertIn("elif reason == 'stale-price':", source)
+            self.assertLess(source.index("elif reason == 'stale-price':"), source.index("db.execute('DELETE FROM compare_values WHERE ticker=?', (ticker,))"))
+            self.assertEqual(vc.compare_list(db, vc.snapshot(db))['WAIT'], [5, 5.2, 'pe-ps', None, '2026-12-04'])
         finally:
             db.close()
 
