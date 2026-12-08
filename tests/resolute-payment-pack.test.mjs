@@ -86,8 +86,9 @@ test('display after the switch: no launch line, no strike-through, only ¥9,800 
     assert.ok(!enAfter.includes('Launch price') && !enAfter.includes('<del>') && !enAfter.includes('$59'));
     assert.equal(enAfter.match(/<b>\$69<\/b>/g).length, 2);
     // Lawyer review (Nov 24): the consent tick line right above each of the three buttons replaces the terms line under them.
-    assert.equal(jaBefore.match(/<label[^>]*data-consent=""[^>]*><input type="checkbox"[^>]*\/><span[^>]*><a href="\/terms"[^>]*>利用規約<\/a>と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/label><a href="\/resolute\/checkout/g).length, 3);
-    assert.equal(enBefore.match(/<span[^>]*>I agree to the <a href="\/terms\?lang=en"[^>]*>Terms of Service<\/a> and <a href="\/privacy\?lang=en"[^>]*>Privacy Policy<\/a><\/span><\/label><a href="\/resolute\/checkout/g).length, 3);
+    // wrap-fix-1208: each document is kept whole (white-space:nowrap), so a wrapped line breaks only between them.
+    assert.equal(jaBefore.match(/<label[^>]*data-consent=""[^>]*><input type="checkbox"[^>]*\/><span[^>]*><span style="white-space:nowrap"><a href="\/terms"[^>]*>利用規約<\/a><\/span><span style="white-space:nowrap">と<a href="\/privacy"[^>]*>プライバシーポリシー<\/a>に同意する<\/span><\/span><\/label><a href="\/resolute\/checkout/g).length, 3);
+    assert.equal(enBefore.match(/<span[^>]*>I agree to the <span style="white-space:nowrap"><a href="\/terms\?lang=en"[^>]*>Terms of Service<\/a><\/span> <span style="white-space:nowrap">and <a href="\/privacy\?lang=en"[^>]*>Privacy Policy<\/a><\/span><\/span><\/label><a href="\/resolute\/checkout/g).length, 3);
     assert.ok(!jaBefore.includes('に同意のうえお進みください') && !enBefore.includes('By continuing, you agree'));
     // Three buy buttons; the PC top menu (Nov 25) adds a link with the same words that only scrolls to the first one.
     assert.equal(jaBefore.match(/data-buy="paypal">RESOLUTEを手に入れる<\/a>/g).length, 3);

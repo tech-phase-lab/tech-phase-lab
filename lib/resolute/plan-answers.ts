@@ -1,6 +1,7 @@
 /** Questionnaire storage contract only. No investor type or advice classification. */
 export const PLAN_ANSWER_OPTIONS = {
-  q01: ["first", "1to3", "3to5", "5to7", "7to10", "10plus"],
+  // q01 (owner, Dec 8): 1年未満 / 1〜3年 / 3〜5年 / 5〜10年 / 10年以上. "first" keeps its id (now 1年未満).
+  q01: ["first", "1to3", "3to5", "5to10", "10plus"],
   q02: ["l15", "l25", "l40", "l40plus", "custom"],
   q03: ["stable", "uneven", "none"],
   q04: ["m0", "m1", "m3", "m6", "m12", "custom"],
@@ -49,11 +50,14 @@ export function substituteShown(id: SubstituteQuestionId, a: Partial<Record<Plan
   if (id === "q27alt") return !["steps2", "steps3", "steps4"].includes(a.q24 as string);
   return !["single", "steps2", "steps3", "steps4"].includes(a.q24 as string);
 }
+/** Answers that plans saved before an option change still carry, and what they are read as (Dec 8: q01's 5〜7年 and 7〜10年 became 5〜10年). */
+export const LEGACY_PLAN_ANSWERS: Readonly<Record<string, Readonly<Record<string, string>>>> = { q01: { "5to7": "5to10", "7to10": "5to10" } };
 /** Returns a canonical copy: the 30 original keys, plus only the substitute answers that are not null. */
 export function parsePlanAnswers(value: unknown): PlanAnswers {
   const invalid = () => { throw new Error("INVALID_PLAN_ANSWERS"); };
   if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
-  const v = value as Record<string, unknown>;
+  const v = { ...value } as Record<string, unknown>;
+  for (const [id, map] of Object.entries(LEGACY_PLAN_ANSWERS)) if (typeof v[id] === "string" && Object.hasOwn(map, v[id] as string)) v[id] = map[v[id] as string];
   if (!Object.keys(v).every(id => Object.hasOwn(PLAN_ANSWER_OPTIONS, id)) || !baseIds.every(id => Object.hasOwn(v, id))) return invalid();
   for (const id of ids) {
     if (!Object.hasOwn(v, id)) continue;

@@ -5,6 +5,7 @@ import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
 import { rulebookChapters,bookMoney,linkedChapter } from "@/lib/resolute/rulebook";
 import { formatDisplay } from "@/lib/research/display-time";
 import styles from "../diagnosis.module.css";
+import { keepTail,phrases } from "../../keep-tail";
 export default function Rulebook({plan,locale}:{plan:NonNullable<PlanSnapshot["plan"]>;locale:DiagnosisLocale}) {
  const chapters=rulebookChapters(plan,locale),en=locale==="en";
  const [index,setIndex]=useState(0),[turn,setTurn]=useState<{from:number;to:number}|null>(null);
@@ -26,11 +27,11 @@ export default function Rulebook({plan,locale}:{plan:NonNullable<PlanSnapshot["p
  function page(number:number) {
   if(number===0)return <BookCover plan={plan} locale={locale}/>;
   const chapter=chapters[number-1];
-  return <div className={styles.paperPage}><div className={styles.paperRunning}><span>RESOLUTE</span><span>MY RULES</span></div><span className={styles.chapterKicker}>{chapter.kicker}</span><h2>{chapter.title}</h2><p className={styles.chapterLead}>{chapter.lead}</p>
+  return <div className={styles.paperPage}><div className={styles.paperRunning}><span>RESOLUTE</span><span>MY RULES</span></div><span className={styles.chapterKicker}>{chapter.kicker}</span><h2>{phrases(chapter.title,en)}</h2><p className={styles.chapterLead}>{phrases(chapter.lead,en)}</p>
    {chapter.metrics.length?<dl className={styles.chapterMetrics}>{chapter.metrics.map(metric=><div key={metric.label} data-text={metric.text||undefined}><dt>{metric.label}</dt><dd>{metric.value}</dd>{metric.detail?<dd className={styles.metricDetail}>{metric.detail}</dd>:null}</div>)}</dl>:null}
    {chapter.lines?.length?<ol className={styles.purchaseLadder}>{chapter.lines.map((line,i)=><li key={line.dropPct}><span className={styles.ladderDot}>{i+1+(Number(chapter.id.split('-').at(-1))||0)*3}</span><div><strong>−{line.dropPct}%</strong><span>{en?"from reference price":"基準株価から"}</span></div><b>{bookMoney(line.amount,plan.currency,locale)}</b></li>)}</ol>:null}
-   <div className={styles.chapterProse}>{chapter.paragraphs.map((text,i)=><p key={i}>{text}</p>)}</div>
-   {chapter.practice?<section className={styles.chapterPractice}><h3>{chapter.practice.title}</h3><ol>{chapter.practice.steps.map(step=><li key={step}>{step}</li>)}</ol></section>:null}{chapter.closing?<p className={styles.chapterClosing}>{chapter.closing}</p>:null}
+   <div className={styles.chapterProse}>{chapter.paragraphs.map((text,i)=><p key={i}>{keepTail(text,en)}</p>)}</div>
+   {chapter.practice?<section className={styles.chapterPractice}><h3>{chapter.practice.title}</h3><ol>{chapter.practice.steps.map(step=><li key={step}>{keepTail(step,en)}</li>)}</ol></section>:null}{chapter.closing?<p className={styles.chapterClosing}>{keepTail(chapter.closing,en)}</p>:null}
    <footer className={styles.paperFolio}><span>{en?"A promise to myself":"自分との約束"}</span><span>{String(number).padStart(2,"0")}</span></footer>
   </div>;
  }

@@ -23,7 +23,8 @@ export const TAX_RULES: Record<number, TaxRules> = {
   },
 };
 
-export const ACCOUNT_TYPES = ['specific_withholding', 'general', 'nisa'] as const;
+// Taxable accounts only (owner, Dec 8): the NISA choice was removed from the tax estimate.
+export const ACCOUNT_TYPES = ['specific_withholding', 'general'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 export interface Tax { incomeTax: number; reconstructionTax: number; residentTax: number; total: number }
@@ -55,7 +56,7 @@ export interface LossOk {
   notes: NoteCode[]; assumptions: Assumptions; disclaimer_ja: string; disclaimer_en: string;
 }
 export type LossResult = LossOk | Unsupported;
-// specific_withholding: 特定口座(源泉徴収あり)/ general: 一般口座(特定口座の源泉徴収なしを含む)/ nisa: NISA口座
+// specific_withholding: 特定口座(源泉徴収あり)/ general: 一般口座(特定口座の源泉徴収なしを含む)
 
 export const DISCLAIMER_JA =
   '入力した条件に基づく概算であり、税務相談ではありません。';
@@ -152,25 +153,6 @@ export function calcSale(i: SaleInput): SaleResult {
     reviewedOn: rules.reviewedOn,
   };
 
-  if (i.account === 'nisa') {
-    notes.push('nisa_tax_free');
-    if (gain < 0) notes.push('nisa_loss_not_deductible');
-    return {
-      supported: true as const,
-      account: i.account,
-      gain,
-      tax: { incomeTax: 0, reconstructionTax: 0, residentTax: 0, total: 0 },
-      netProceeds: i.proceedsJpy - fees,
-      netGainAfterTax: gain,
-      taxableBase: 0,
-      carryforward: { used: [], expired: [], newLossToCarry: 0 },
-      notes,
-      assumptions,
-      disclaimer_ja: DISCLAIMER_JA,
-      disclaimer_en: DISCLAIMER_EN,
-    };
-  }
-
   // 課税口座:同じ年の他の損益と通算 → 繰越損失を控除 → 税額
   const pooled = gain + other;
   const afterOffset = Math.max(0, pooled);
@@ -230,22 +212,6 @@ export function calcLossRealization(i: LossInput): LossResult {
     reviewedOn: rules.reviewedOn,
   };
 
-  if (i.account === 'nisa') {
-    return {
-      supported: true as const,
-      account: i.account,
-      lossJpy: i.lossJpy,
-      taxBefore: { total: 0 },
-      taxAfter: { total: 0 },
-      taxChange: 0,
-      carryforward: { newLossToCarry: 0, carryYears: 0 },
-      notes: ['nisa_loss_not_deductible'],
-      assumptions,
-      disclaimer_ja: DISCLAIMER_JA,
-      disclaimer_en: DISCLAIMER_EN,
-    };
-  }
-
   const before = applyCarryforward(Math.max(0, other), i.carryforwards, i.taxYear, rules);
   const taxBefore = taxOnBase(before.taxableAfter, rules);
 
@@ -281,12 +247,12 @@ export function calcLossRealization(i: LossInput): LossResult {
   };
 }
 
-/** 計算の前提(画面にいつも出す。owner pack, Nov 17, section 7): 対象の口座・年度・為替の換算方法・確定申告が必要な場合と、
- * NISA口座の損失の扱い。calcSale / calcLossRealization の実際の動きと合わせること。 */
+/** 計算の前提(画面にいつも出す。owner pack, Nov 17, section 7): 対象の口座・年度・為替の換算方法・確定申告が必要な場合。
+ * calcSale / calcLossRealization の実際の動きと合わせること(Dec 8: NISA口座は計算の対象外)。 */
 export const TAX_ASSUMPTIONS: readonly { ja: { term: string; text: string }; en: { term: string; text: string } }[] = [
   {
-    ja: { term: '対象の口座', text: '特定口座(源泉徴収あり)と一般口座(特定口座の源泉徴収なしを含む)の売却を計算します。NISA口座の売却益は非課税として計算します。' },
-    en: { term: 'Accounts', text: 'Sales in a tokutei account with tax withheld and in a general account (including a tokutei account without withholding). Gains in a NISA account are treated as tax-free.' },
+    ja: { term: '対象の口座', text: '特定口座(源泉徴収あり)と一般口座(特定口座の源泉徴収なしを含む)の売却を計算します。' },
+    en: { term: 'Accounts', text: 'Sales in a tokutei account with tax withheld and in a general account (including a tokutei account without withholding).' },
   },
   {
     ja: { term: '年度', text: '2026年分(令和8年分)の税制で計算します。税率は所得税15%・住民税5%・復興特別所得税(所得税額の2.1%)の合計20.315%です。' },
@@ -300,22 +266,10 @@ export const TAX_ASSUMPTIONS: readonly { ja: { term: string; text: string }; en:
     ja: { term: '確定申告が必要な場合', text: '一般口座で利益が出たときは、確定申告が必要です。特定口座(源泉徴収あり)でも、損失を翌年以後に繰り越すときや、ほかの証券会社の口座の損益と通算するときは、確定申告が必要です。' },
     en: { term: 'When you need to file a return', text: 'You need to file a tax return when you have a gain in a general account. Even with a withholding tokutei account, you need to file to carry a loss forward to later years or to offset it against gains in an account at another broker.' },
   },
-  {
-    ja: { term: 'NISA口座の損失', text: 'NISA口座の損失は、ほかの利益と通算できず、繰り越しもできません。この計算でも、NISA口座の損失はほかの利益から差し引かず、繰り越す損失にも入れません。' },
-    en: { term: 'Losses in a NISA account', text: 'Losses in a NISA account can’t be offset against other gains or carried forward. This estimate does the same: a NISA loss is never deducted from other gains and is never carried forward.' },
-  },
 ];
 
 /** 注記コード → 画面に出す文章(日英)。コードはAPI/テスト用、文章はUI用。 */
 export const NOTE_TEXT: Record<string, { ja: string; en: string }> = {
-  nisa_tax_free: {
-    ja: 'NISA口座の売却益は非課税として計算しています。',
-    en: 'This estimate treats gains in a NISA account as tax-free. NISA is a Japanese account type.',
-  },
-  nisa_loss_not_deductible: {
-    ja: 'NISA口座の損失は、他の口座の利益と相殺できず、繰り越しもできません。',
-    en: 'Losses in a NISA account cannot be offset against other gains or carried forward.',
-  },
   carryforward_used: {
     ja: '確定申告で繰り越している譲渡損失を差し引いて計算しています。',
     en: 'We’ve deducted capital losses carried forward from an earlier tax return.',

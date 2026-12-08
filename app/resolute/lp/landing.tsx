@@ -92,7 +92,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <div className={s.featureGrid}>
       <Feature title="ルール診断" text="ボタンを押すだけの30問。終わるとあなた専用の投資ルールができあがります。" />
       <Feature title="資産シミュレーション" text="下落した場合も上昇した場合も、資産がどう動くかを先に試せます。" />
-      <Feature title="税金の目安" text="急騰で利益を確定する前に、手取りがいくらになるかが分かります。NISAと特定口座の違いや損失の繰り越しまで計算します。" />
+      <Feature title="税金の目安" text="急騰で利益を確定する前に、手取りがいくらになるかが分かります。特定口座と一般口座の違いや損失の繰り越しまで計算します。" />
      </div>
     </div>
 

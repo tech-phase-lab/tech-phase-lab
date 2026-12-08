@@ -5,7 +5,7 @@ import {ReviewLink as Link,useNotificationClient,usePlanClient,useReview} from '
 import {recall,remember} from '@/lib/resolute/view-memory';
 import {HOME_STALE_AFTER_MS} from './use-fresh-home';
 import {parseTodayPlanResponse,type TodayInput,type TodayPlan} from '@/lib/resolute/today-plan';
-import {todayViewWithAi,showsTonight,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
+import {todayViewWithAi,todayTopStory,showsTonight,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
 import {firstDropPct,FIRST_LINE_PRICE_MAX_AGE_MS} from '@/lib/resolute/first-line';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
 import {gaugeReading,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
@@ -88,8 +88,9 @@ export function holdingShares(holdings:readonly {ticker:string;shares:number}[],
 /** The fixed plan's input from the day's Shock Gauge feed, the market gauge and the member's lines. */
 export function todayInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,member:TodayMember):TodayInput{
  // Single-company news is measured on its industry basket (TP半導体40 or TP大型株100), so that basket gives its direction.
- // A day with no story of its own (an earlier edition shown, reason 'quiet'): today has no news to act on (owner, Dec 8 §A6).
- const news=feed.previous?.reason==='quiet'?[]:feed.articles.map(a=>{const r=a.market.reading,key=a.market.index==='company'?a.market.company?.basket??'nas100':a.market.index,own=key==='sox'?r?.sox:r?.nas100,other=key==='sox'?r?.nas100:r?.sox;
+ // The shown edition's stories count also on a day without today's own edition, so the member's rule rows stay (owner, Dec 8:
+ // only 「★○のニュースを読む」 goes on such a day, see todayTopStory).
+ const news=feed.articles.map(a=>{const r=a.market.reading,key=a.market.index==='company'?a.market.company?.basket??'nas100':a.market.index,own=key==='sox'?r?.sox:r?.nas100,other=key==='sox'?r?.nas100:r?.sox;
   return {stars:a.stars,changePercent:(own??other)?.changePercent??null};});
  const top=feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
  const index=top?.market.index==='sox'?'sox':'nas100',reading=gaugeReading(snapshot,index);
@@ -100,9 +101,8 @@ export function todayInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,
 /** The task rows' input: the day's feed and gauge, the member's lines and rules, the day's highest-rated story. The stored AI plan's
  * investment estimate (server-computed figures, not AI words) is what can tell that the exit line was reached. */
 export function todayTaskInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,member:TodayMember):TodayTaskInput{
- // Without today's edition (an earlier one is shown) there is no 「★○のニュースを読む」 (owner, Dec 8 §A6).
- const top=feed.previous?undefined:feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
- return {...todayInput(feed,snapshot,member),estimate:member.ai?.estimate??null,rules:member.rules??null,shares:member.shares??null,topStory:top?{id:top.id,stars:top.stars!}:null};
+ // Without today's edition (an earlier one is shown) there is no 「★○のニュースを読む」; every other row stays (owner, Dec 8 §A6).
+ return {...todayInput(feed,snapshot,member),estimate:member.ai?.estimate??null,rules:member.rules??null,shares:member.shares??null,topStory:todayTopStory(feed)};
 }
 
 /** 今日やること (owner, Nov 25; pack resolute-home-1206 §3–4): the gold-bordered card at the top of TODAY.

@@ -54,10 +54,10 @@ test("the home check rows: a change (not a drop) of the investments, and the dis
   assert.equal(rows[0].rule.ja, "いまの投資額の増減\n線まであと34.2%");
 });
 
-test("tax: no −0, and no taxed-account rate under a NISA result; wallpaper and thermometer labels fit at 340px", () => {
+test("tax: no −0, and the taxed-account rate under every result (no NISA choice since Dec 8); wallpaper and thermometer labels fit at 340px", () => {
   const tax = read("../app/resolute/tax/screen.tsx");
   assert.match(tax, /\.format\(n \|\| 0\)/);
-  assert.match(tax, /account === "nisa" \? t\("NISA口座の利益は、非課税として計算しています。"/);
+  assert.match(tax, /<p className=\{`\$\{x\.small\} \$\{x\.rate\}`\}>\{t\("税率は所得税15%・住民税5%・復興特別所得税の合計20\.315%で計算しています。"/);
   assert.match(read("../app/resolute/diagnosis.module.css"), /@media\(max-width:430px\)\{\.mobile:lang\(en\) \.accountChoices\{grid-template-columns:1fr\}\}/);
   assert.match(read("../app/resolute/thermometer/screen.tsx"), /t\("TP半導体40", desktop \? "TP Semiconductor 40" : "TP Semis 40"\)/);
 });

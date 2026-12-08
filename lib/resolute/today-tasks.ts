@@ -1,5 +1,6 @@
 import type { Copy } from "../research/data.ts";
 import { todayDirection, type TodayInput, type TodayPlan } from "./today-plan.ts";
+import type { RiskFeed } from "./risk.ts";
 
 /** 今日やること for members with rules (owner pack resolute-home-1206 §4): the day's headline (the six fixed ones), one line that says
  * why, and up to three tasks to tick. Every number is the member's own rule or today's figure from TodayInput; a number that is not
@@ -122,6 +123,15 @@ const share = (shares: TodayTaskInput["shares"], symbol: string) => {
 export const RULEBOOK_CHAPTERS = { exit: "exit", purchases: "purchases-0", rally: "rally", decline: "decline" } as const;
 export const rulebookHref = (chapter: keyof typeof RULEBOOK_CHAPTERS) => `/resolute/notebook?chapter=${RULEBOOK_CHAPTERS[chapter]}`;
 export const storyHref = (id: string) => `/resolute/news?story=${encodeURIComponent(id)}`;
+
+/** The story 「★○のニュースを読む」 opens: the day's highest-rated story (the first among equals). None on a day without today's own
+ * edition (an earlier one is shown, no news or still being prepared): only that row goes; the member's rule rows and the other rows
+ * stay as on any day (owner, Dec 8 §A6, corrected the same day). */
+export function todayTopStory(feed: Pick<RiskFeed, "articles" | "previous">): TodayTaskInput["topStory"] {
+  if (feed.previous) return null;
+  const top = feed.articles.filter(a => a.stars !== null).sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0))[0];
+  return top ? { id: top.id, stars: top.stars! } : null;
+}
 
 // ── The day ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Which of the six days it is, in the fixed plan's order of precedence (lib/resolute/today-plan.ts fixedTodayPlan). */

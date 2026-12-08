@@ -30,15 +30,19 @@ const boxStyle = (checked: boolean): CSSProperties => ({ appearance: "none", Web
 // payment): the two links in gold, never underlined. The links open the same documents as before.
 export const CONSENT_LINK_COLOR = "#e6c47a";
 const linkStyle: CSSProperties = { display: "inline", margin: 0, padding: 0, color: CONSENT_LINK_COLOR, textDecoration: "none" };
-const errorStyle: CSSProperties = { margin: "8px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "#f07b6b", textAlign: "center" };
+const keepTogether: CSSProperties = { whiteSpace: "nowrap" };
+const errorStyle:CSSProperties = { margin: "8px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "#f07b6b", textAlign: "center" };
 
 /** 「利用規約とプライバシーポリシーに同意する」: small, one line, right above the purchase button. The links open the
  * document in a sheet over the page, so the tick and the scroll position stay (owner, Dec 2); without JavaScript they open a new tab. */
 export function ConsentCheck({ en, consent, className }: { en: boolean; consent: Consent; className?: string }) {
   const w = CONSENT_LINE[en ? "en" : "ja"];
+  // wrap-fix-1208: when the line has to wrap (phones, and the narrowest two-column PRO page), it breaks only between the two
+  // documents: 「I agree to the Terms of Service / and Privacy Policy」, never 「Privacy / Policy」 with one word left alone.
+  const gap = w.between.match(/^\s*/)?.[0] ?? "";
   return <label className={className} style={className ? undefined : rowStyle} data-consent="">
     <input type="checkbox" style={boxStyle(consent.agreedAt !== null)} checked={consent.agreedAt !== null} aria-invalid={consent.missing || undefined} onChange={e => consent.set(e.target.checked)} />
-    <span style={textStyle}>{w.before}<LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</LegalLink>{w.between}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</LegalLink>{w.after}</span>
+    <span style={textStyle}>{w.before}<span style={keepTogether}><LegalLink doc="terms" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.terms}</LegalLink></span>{gap}<span style={keepTogether}>{w.between.slice(gap.length)}<LegalLink doc="privacy" en={en} target="_blank" rel="noopener" style={linkStyle}>{w.privacy}</LegalLink>{w.after}</span></span>
   </label>;
 }
 /** The red line right under the button, only after pressing it without the tick. */
