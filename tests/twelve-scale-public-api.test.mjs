@@ -56,7 +56,7 @@ test('each public price route asks who is calling before it reads, and an answer
   assert.match(src,new RegExp(`marketAccess\\(request, "${cost}"`),route);
   assert.match(src,/if \(access instanceof Response\) return access;/,route);
   // The check comes before any provider read.
-  const check=src.indexOf('marketAccess(request'),load=src.search(/await load\w+\(|await loadEpsConsensus/);
+  const check=src.indexOf('marketAccess(request'),load=src.search(/await load\w+\(|await loadEpsConsensus|\? loadMarketQuotesWithRefresh\(/); // quotes: the read starts beside the sparklines (speed audit, Dec 8)
   assert.ok(check>0&&check<load,route);
  }
  assert.match(read('app/api/research/market/quotes/route.ts'),/partial \? \{ "Cache-Control": "no-store" \}/);
