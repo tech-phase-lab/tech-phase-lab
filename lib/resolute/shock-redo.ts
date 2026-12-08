@@ -6,7 +6,7 @@ import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
 import { priorityTopics } from './shock-priority.ts';
 import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
-import { namedCompanies, companyNameJa } from './risk-companies.ts';
+import { namedCompanies, namedCompaniesAt, companyNameJa, otherCompanies, otherCompanyAliases } from './risk-companies.ts';
 import { rubricStars, measuredCap } from './shock-rubric.ts';
 /** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
  *
@@ -111,7 +111,7 @@ const OTHER_FIRST_PERSON = /僕|俺|わたし|あたし|ワタシ|自分は|自�
 export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15}(?:で分かります|で見えます|が焦点|に注目|を待ちます|待ち)|焦点(?:です|だ|になります|は)|注目(?:です|だ|しています|したい|は)|に注目|が焦点|で分かります|で見えてきます|で見えてくる|待ちです|を待つ(?:だけ|しかない)?(?:です|。|$)/;
 /** RESOLUTE is a crash-preparedness kit (owner, Dec 3: 「どういう立ち回りがいいのか、どう行動したらいいのか、本来の目的が書かれてない」):
  * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
-export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|保有比率|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)/;
+export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|保有比率|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)|売り急が|買い急が|(?:売ら|手放さ)(?:ない|ず|ません)|(?:比率|割合|上限|金額|配分)(?:を|は)[^。]{0,12}(?:確かめ|確認|守り|守る|守ります|変えない|変えません)/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
   /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
@@ -162,6 +162,22 @@ export function lineEndings(x: string): string[] {
 /** What a rewrite must avoid (owner, Dec 8 follow-up: work hard so a repeated line is not published): the endings the day's other
  * lines use, and the stance words and phrases this line shares with the day's and the recent lines, plus every core stance word
  * (STANCE_KEYS) those lines already use. Given to the model explicitly, as lists. */
+/** The opening of a line: its first sentence without the story's subject at its start (the run of katakana, kanji, Latin letters
+ * and digits it begins with), its next six characters. 「エヌビディアの件は持ち株への…」 and 「メガマージャーの件は持ち株への…」 share
+ * 「の件は持ち株」. Empty for a line too short to tell. */
+export function lineOpening(x: string): string {
+  const first = (x ?? '').normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(y => y.trim()).find(Boolean) ?? '';
+  const rest = first.replace(/^[\p{Script=Katakana}ー\p{Script=Han}A-Za-z0-9・&.\-]+/u, '');
+  return [...rest].length >= 3 ? [...rest].slice(0, 6).join('') : '';
+}
+/** The words that make a line about this story (the 'generic' rule): the story's own terms, plus the usual Japanese names of the
+ * companies its English headline names (owner, Dec 8 follow-up: a line naming 「テスラ」 for "Tesla, SpaceX call off merger talks"
+ * under the headline 「メガマージャー交渉が決裂」 was refused as generic). */
+export function lineTerms(facts: Pick<RedoLineFacts, 'title' | 'summary' | 'titleEn'>): string[] {
+  const en = facts.titleEn ?? '';
+  const names = [...namedCompanies(en).map(t => companyNameJa(t)), ...otherCompanies(en).map(o => o.name)].filter((n): n is string => !!n);
+  return [...new Set([...names.map(n => n.normalize('NFKC')), ...storyTerms(facts.title, facts.summary, en)])];
+}
 export function lineBans(ja: string, facts: RedoLineFacts): { endings: string[]; stances: string[] } {
   const prior = [...(facts.others ?? []), ...(facts.recent ?? [])].filter((p): p is string => typeof p === 'string' && !!p.trim());
   const endings = [...new Set((facts.others ?? []).flatMap(lineEndings))];
@@ -191,7 +207,7 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? []), ...(facts.wraps ?? [])].join(' ').normalize('NFKC');
   if ((ja.normalize('NFKC').match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
   // Concrete: a word that belongs to this story (a company, a product, a place, the event), or a measured number of it.
-  const terms = storyTerms(facts.title, facts.summary, facts.titleEn ?? '');
+  const terms = lineTerms(facts);
   const t = ja.normalize('NFKC');
   const measuredNumber = (facts.measured ?? []).join(' ').normalize('NFKC').match(/\d+(?:\.\d+)?/g)?.some(n => n.length > 1 && t.includes(n)) ?? false;
   if (!terms.some(w => t.includes(w)) && !measuredNumber) codes.push('generic');
@@ -211,6 +227,9 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   // Endings vary across the day's comments (`others`: the lines already written today).
   const used = new Set((facts.others ?? []).flatMap(lineEndings));
   if (lineEndings(ja).some(e => used.has(e))) codes.push('ending-repeat');
+  // Openings vary too (owner, Dec 8 follow-up: two lines of the 12/8 edition both began 「〜の件は持ち株への響き方を見る材料です」).
+  const opening = lineOpening(ja);
+  if (opening && (facts.others ?? []).some(o => typeof o === 'string' && lineOpening(o) === opening)) codes.push('opening-repeat');
   // The same advice as another line of the day or of the recent editions (owner, Dec 5).
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
@@ -239,15 +258,38 @@ export function titleCompany(story: { title: string; tickers?: readonly string[]
   const name = ticker ? companyNameJa(ticker) : null;
   return ticker && name ? { ticker, name } : null;
 }
+export type TitleCompany = { ticker: string; name: string };
+/** The companies a story is about (owner, Dec 8 follow-up: 「メガマージャー交渉が決裂」 should be 「テスラとスペースX、合併交渉が決裂」):
+ * the rostered companies and the few well-known unlisted ones (otherCompanies: SpaceX, OpenAI…) its English headline names, in
+ * order. Two named: both. One named (or a single-company story): that one, as titleCompany. Three or more: none (a list of names is
+ * never a headline, 'ticker-list'). */
+export function titleCompanies(story: { title: string; tickers?: readonly string[]; group?: string }): TitleCompany[] {
+  const t = typeof story.title === 'string' ? story.title.normalize('NFKC') : '';
+  const found: [number, TitleCompany][] = [];
+  for (const [at, ticker] of namedCompaniesAt(t)) { const name = companyNameJa(ticker); if (name) found.push([at, { ticker, name }]); }
+  for (const o of otherCompanies(t)) found.push([o.at, { ticker: o.key, name: o.name }]);
+  const all = found.sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+  if (all.length === 2) return all;
+  if (all.length >= 3) return [];
+  const one = titleCompany(story);
+  if (one) return [one];
+  return all.length === 1 && story.group !== 'company' ? all : [];
+}
 /** True when a Japanese headline names the company (by any of its names or its ticker). */
 export function namesCompany(title: string, company: { ticker: string; name: string }): boolean {
   const t = title.normalize('NFKC');
-  return t.includes(company.name.normalize('NFKC')) || namedCompanies(t).includes(company.ticker);
+  if (t.includes(company.name.normalize('NFKC')) || namedCompanies(t).includes(company.ticker)) return true;
+  return otherCompanyAliases(company.ticker).some(a => t.toLowerCase().includes(a.toLowerCase()));
 }
-export function redoTitleIssues(title: unknown, company: { ticker: string; name: string } | null = null): string[] {
+/** Vague coined words that stand in for the companies' names (owner, Dec 8: 「メガマージャー」 says nothing about who). */
+export const COINED_TITLE_WORDS = /メガ(?:マージャー|ディール|合併|再編)|ビッグディール|超大型(?:合併|買収|案件)|大型案件/;
+const COINED_PLAIN: [RegExp, string][] = [[/メガ(?:マージャー|合併)|超大型合併/g, '合併'], [/メガディール|ビッグディール|超大型案件|大型案件/g, '取引'], [/超大型買収/g, '買収'], [/メガ再編/g, '再編']];
+export function redoTitleIssues(title: unknown, company: TitleCompany | readonly TitleCompany[] | null = null): string[] {
   if (typeof title !== 'string' || !title.trim()) return ['empty'];
   const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
-  if (company && !namesCompany(t, company)) codes.push('no-company');
+  const companies = Array.isArray(company) ? company : company ? [company as TitleCompany] : [];
+  if (companies.some(c => !namesCompany(t, c))) codes.push('no-company');
+  if (COINED_TITLE_WORDS.test(t)) codes.push('coined');
   if ([...t].length > REDO_TITLE_MAX) codes.push('long');
   if (TITLE_SPACE.test(raw)) codes.push('space');
   if (TITLE_COLON.test(t)) codes.push('speaker');
@@ -257,15 +299,22 @@ export function redoTitleIssues(title: unknown, company: { ticker: string; name:
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
  * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */
-export function redoTitleFallback(title: string, company: { ticker: string; name: string } | null = null): string {
+export function redoTitleFallback(title: string, company: TitleCompany | readonly TitleCompany[] | null = null): string {
   if (typeof title !== 'string') return title;
-  if (company) { const f = redoTitleFallback(title); return namesCompany(f, company) ? f : `${company.name}、${f}`; }
+  const companies = Array.isArray(company) ? company : company ? [company as TitleCompany] : [];
+  if (companies.length) {
+    let f = redoTitleFallback(title);
+    for (const [re, plain] of COINED_PLAIN) f = f.replace(re, plain);
+    const missing = companies.filter(c => !namesCompany(f, c));
+    return missing.length ? `${missing.map(c => c.name).join('と')}、${f}` : f;
+  }
   let t = title.trim();
   const parts = t.split(/\u3000+| +(?=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー])|(?<=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]) +/u).map(x => x.trim()).filter(Boolean);
   if (parts.length > 1 && JA_CHAR.test(parts[parts.length - 1])) t = parts[parts.length - 1];
   const colon = t.search(/(?<!\d)[:：]|[:：](?!\d)/);
   if (colon >= 0 && JA_CHAR.test(t.slice(colon + 1))) t = t.slice(colon + 1).trim();
   t = t.replace(/の?(?:理由(?:とは)?|わけ|ワケ)[？?]?$/u, '').trim();
+  for (const [re, plain] of COINED_PLAIN) t = t.replace(re, plain);
   return t && JA_CHAR.test(t) ? t : title.trim();
 }
 
@@ -315,7 +364,10 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
 // ---- Every edition publishes (owner, Dec 7: the 12/7 edition published nothing). ----
 /** The line codes that only say the line repeats another line (of the day or of the recent days). When the strict pass planned
  * nothing, the rescue pass accepts a line that breaks only these; every other RIZEL rule still applies. */
-export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat'];
+export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat'];
+/** The repeat codes that compare a line with the edition's own other lines: never published twice in one edition (owner, Dec 8
+ * follow-up: 「同じ版で書き出しも語尾も同じ一言を出さない」). */
+export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat'];
 export const onlySoftCodes = (codes: readonly string[]) => codes.length > 0 && codes.every(c => SOFT_LINE_CODES.includes(c));
 /** A rescued story was not confirmed as the cause of a measured move: ★3 at most (★4 / ★5 only from the large-cap close). */
 export const RESCUE_MAX_STARS = 3;

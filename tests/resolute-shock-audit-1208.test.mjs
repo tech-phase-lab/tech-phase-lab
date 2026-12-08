@@ -83,7 +83,7 @@ test('§A5: in the plan, a company story whose summary headline leaves out the c
  const noName=async c=>{const a=await summarize(c);return {...a,ja:{...a.ja,title:'メモリー価格の下落を警告',content:`マイクロンはメモリー価格の下落が続くと警告しました。\n${Q}`}};};
  const asked=[];
  const built=await buildRedoPlan({feed,now:NOW,moves:MOVES,judge:judgeOf(['Micron']),summarize:noName,draft:drafter(),retitle:x=>{asked.push(x.company);return draftTitle({...x,call:async()=>({title:'マイクロン、メモリー価格の下落を警告'})});}});
- assert.deepEqual(asked,[{ticker:'MU',name:'マイクロン'}]);
+ assert.deepEqual(asked,[[{ticker:'MU',name:'マイクロン'}]]);
  assert.equal(built.candidates[0].ja.title,'マイクロン、メモリー価格の下落を警告');
 });
 

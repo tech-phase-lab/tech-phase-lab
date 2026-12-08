@@ -102,7 +102,8 @@ test('plan: Micron\'s line still repeats after all rewrites → a safe line that
  const mu=built.planned.find(p=>p.rizel.ja!==today[0]);
  assert.equal(mu.rizel.fallback,true);
  const facts={title:JA.Micron[0],summary:JA.Micron[1],others:[today[0]],recent:[]};
- assert.deepEqual(redoLineIssues(mu.rizel,facts),[],'the safe line repeats nothing of the day');
+ // The safe line may name the story's measured move (from its measured lines, which this check does not carry).
+ assert.deepEqual(redoLineIssues(mu.rizel,facts).filter(c=>c!=='number'),[],'the safe line repeats nothing of the day');
  assert.equal(calls.n,1+4,'Nvidia once; Micron: draft, redraft and two more');
  const stats=logs.find(l=>l.event==='RIZEL_REDO_LINE_STATS');
  assert.ok(stats);assert.equal(stats.state,'ok');assert.equal(stats.fallback,1);assert.equal(stats.duplicate,0);assert.equal(stats.extraCalls,2);assert.equal(stats.clean,1);
