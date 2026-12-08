@@ -116,7 +116,7 @@ test('plan: when no safe line can avoid the repeat, the drafted line is kept as 
  // Every template line already used on the recent days: no safe line is free of a repeat.
  const recent=FALLBACK_LINES.flatMap(f=>storyTerms(JA.Micron[0],JA.Micron[1]).map(t=>f(t)[0]));
  const built=await buildRedoPlan({feed:feedOf([day.reportUpdates[1]]),now:MON,moves:MOVES,judge:allCausal,summarize,
-  draft:x=>draftRizel({...x,call:async()=>({ja:'マイクロンの警告は値下がりが長引くかどうかの話です。私は手元の現金の割合を一度見ておきます。',en:'x'})}),recent,log:l=>logs.push(JSON.parse(l))});
+  draft:x=>draftRizel({...x,call:async()=>({ja:'マイクロンの警告は値下がりが長引くかどうかの話です。持ち株の比重を一度確かめてください。',en:'x'})}),recent,log:l=>logs.push(JSON.parse(l))});
  assert.equal(built.planned.length,1,'never dropped for its line');
  const stats=logs.find(l=>l.event==='RIZEL_REDO_LINE_STATS');
  assert.equal(stats.duplicate+stats.fallbackRepeat,1,JSON.stringify(stats));assert.equal(stats.state,'repeat');assert.equal(stats.level,'warning');

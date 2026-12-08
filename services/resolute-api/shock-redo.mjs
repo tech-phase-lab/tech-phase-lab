@@ -121,10 +121,10 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'Good: 「関税の話は輸入に頼る小売りや自動車ほど効きます。その比重が大きい人は持ち株の偏りを一度確かめてください。」 '
  +'Good (written by the owner, Dec 3; the tone to aim for: what the day means in a few words, then what the holder does): 「金利上昇でハイテク株が重し。次に雇用統計も控えていて市場は警戒感あり。自分のルールを見返して、冷静に対処しましょう。」 '
  +'Good: 「テスラとスペースXの協議打ち切りは一社の事情で相場全体の話ではありません。テスラの比重が大きい人は偏りを一度確かめてください。」 '
- +'Good: 「マイクロンの値下がり警告はメモリー価格の波の一つです。半導体を多く持つ人も慌てて手放さずにいられます。」 '
+ +'Good: 「マイクロンの値下がり警告はメモリー価格の波の一つです。半導体の比重が大きい人は現金の余力も一度確かめてください。」 '
  +'CHECKLIST (owner, Dec 8: every comment is checked by code, and one that fails is thrown away, so meet each point): '
  +'(1) name at least one word of "mustName" exactly as written there (the company or the event of this story); '
- +'(2) include one holder action in one of these forms, with your own words around it, choosing one that is not in "bannedStances": 何もしない / 動かない / 手を出さない / 追いかけない / 慌てて手放さない / 急いで売らない / 売り急がない / 買い急がない / そのまま持ち続ける / 保有を続ける / 見送る / 余力を確かめる / 現金の割合を確かめる / 持ち株の比重を確かめる / 持ち株の偏りを確かめる / 決めた金額を守る / 決めた上限を守る / 想定の範囲内 / 備えておく / 守りを固める; '
+ +'(2) include one holder action in one of these forms, with your own words around it, choosing one that is not in "bannedStances": 持ち株の比重を確かめる / 持ち株の偏りを確かめる / 現金の割合を確かめる / 余力を確かめる / 決めた上限を守る / 決めた金額を守る / 守りを固める / 備えておく / 想定の範囲内 / やることは特にない / 何もしない / 動かない / 手を出さない / 追いかけない / 慌てて手放さない / 売り急がない / 買い急がない; prefer a check of the holder\'s own allocation, cash or rules (as the owner\'s line does), and never tell the reader to keep holding, buy or sell a stock; '
  +'(3) no sentence may end with an ending in "bannedEndings" (the last three characters before 。), and the comment must not begin like one in "bannedOpenings" (the words right after the company or event name); '
  +'(4) at most one number, and only one written in "measured". '
  +'The good examples show the shape, not the words: never copy their phrases, and make each day\'s comment fit that day\'s news with its own wording and its own action. '
@@ -187,22 +187,23 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
 
 /** The safe RIZEL line (owner, Dec 8): used when the drafted line still breaks a hard rule after the rewrites, when it still repeats
  * the day's or the recent lines and a safe line can avoid that, or when no AI call is left. Each template names the story's company
- * or event, gives a holder's stance, has no advice and no next-closing; FALLBACK_MOVE_LINES also give the story's measured move (one
- * figure). Owner, Dec 8 follow-up (the 12/8 edition published two lines from one template: 「〜の件は持ち株への響き方を見る材料です。
- * 〜に関わる持ち株の比重を一度確かめてください。」): every template has its own opening and its own endings, and two lines of one
- * edition never share an opening or an ending. */
+ * or event and passes the same checks as an AI line (redoLineIssues: the stance, no advice, no next-closing…). Owner, Dec 8
+ * follow-up: the 12/8 edition published two lines from one template (「〜の件は持ち株への響き方を見る材料です。〜に関わる持ち株の比重
+ * を一度確かめてください。」), so every template has its own opening and its own endings, and two lines of one edition never share an
+ * opening or an ending. Like the owner's model lines (what the day means, then what the holder checks), the action is a check of the
+ * holder's own allocation, cash or rules, or that there is nothing to do today: never a call to hold, buy or sell. */
 export const FALLBACK_LINES=[
- t=>[`${t}の件は持ち株への響き方を見る材料です。${t}に関わる持ち株の比重を一度確かめてください。`,'A cue to check how much of your holdings this story touches.'],
- t=>[`${t}をめぐる動きは配分を変える理由にはなりません。決めた積立をそのまま続けます。`,'Not a reason to change the allocation; the plan stays as it is.'],
- t=>[`${t}が動いても急いで動かないのが私のやり方です。手元の現金の割合を一度見ておきます。`,'Whatever this does, I make no hurried move, and I look over how much cash I keep.'],
- t=>[`${t}の話は数年単位で持つ人には一つの出来事にすぎません。持ち続ける前提は変わらないままです。`,'For someone holding for years this is one event; the reason to keep holding has not changed.'],
- t=>[`${t}のような話が出た日は守りを点検する日にします。生活費とは別の余力があるか確かめておきましょう。`,'A day like this is a day to look over your defenses: check that you have cash aside from living costs.'],
- t=>[`${t}は値動きより中身で受け止めたい話です。上がった日も下がった日も追いかけないと決めています。`,'This one is to be taken by what it means, not by the price move; I do not chase it either way.'],
+ t=>[`${t}の件で影響を受けやすいのは関連銘柄を多く持つ人です。持ち株の比重を一度確かめてください。`,'Those most exposed are people with a large share in related stocks. Check how much of your holdings that is.'],
+ t=>[`${t}の話は一日で答えが出る出来事ではありません。長く持つ人が今日やることは特にないと私は考えます。`,'This is not something one day settles. I see nothing in particular a long-term holder needs to do today.'],
+ t=>[`${t}をきっかけに値動きが荒くなる日は守りを見直す日です。現金の余力を確かめておくと安心です。`,'A day this news makes rough is a day to review your defenses: check the cash you keep aside.'],
+ t=>[`${t}のニュースは自分で決めた上限と照らし合わせる材料です。決めた上限と配分を一度読み返しておきましょう。`,'Hold this news up against the limits you set: reread your limits and allocation once.'],
+ t=>[`${t}で目先の値動きが大きくても見るべきは自分の配分です。比重が偏っていないかを確かめる価値があります。`,'However large the move, what to look at is your own allocation: it is worth checking it is not lopsided.'],
+ t=>[`${t}は相場全体より関わる業種で受け止めたい話です。その業種の比重が大きい人は偏りを点検しておきます。`,'Take this by the industry it touches, not the whole market: if that industry is a large share for you, review the tilt.'],
 ];
 /** Templates with the story's measured move (m: 「−3.4%」), tried first when the story has one. */
 export const FALLBACK_MOVE_LINES=[
- (t,m)=>[`${t}の報道を受けた${m}は一日の値動きです。持ち続ける前提はこの幅では変えません。`,`The ${m.replace('−','-')} move on this news is one day's swing; it does not change why I hold.`],
- (t,m)=>[`${t}で${m}の値動きが出た日です。私は急いで売らずに保有を続けます。`,`A ${m.replace('−','-')} move on this news; I keep holding without a hurried sale.`],
+ (t,m)=>[`${t}の報道で${m}動いた日です。値幅に合わせて動くより自分の配分を確かめる日にしてください。`,`A ${m.replace('−','-')} move on this news: rather than react to the swing, make it a day to check your allocation.`],
+ (t,m)=>[`${t}をめぐる${m}の値動きは一日分の反応です。長く持つ人が今日やることは特にありません。`,`The ${m.replace('−','-')} move is one day's reaction; there is nothing in particular for a long-term holder to do today.`],
 ];
 /** The measured move a safe line may name: the first figure in percent of the story's measured lines (「−3.4%」), or null. */
 export function fallbackMove(measured){

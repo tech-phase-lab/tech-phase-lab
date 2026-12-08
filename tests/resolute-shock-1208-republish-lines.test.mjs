@@ -150,3 +150,15 @@ test('replace: a rebuild that fails or finds no story keeps the published editio
   }finally{await db.close();}
  }
 });
+
+// Owner (Dec 8 follow-up): a safe line never reads as a recommendation to hold, buy or sell; like the owner's model lines it says
+// what the day means, then what the holder checks (allocation, cash, their own limits) or that there is nothing to do today.
+test('the safe lines give no hold / buy / sell call, pass every AI-line check, and follow the owner\'s shape',async()=>{
+ const {FALLBACK_LINES,FALLBACK_MOVE_LINES}=await import('../services/resolute-api/shock-redo.mjs');
+ const made=[...FALLBACK_MOVE_LINES.map(f=>f('エヌビディア','−3.4%')[0]),...FALLBACK_LINES.map(f=>f('エヌビディア')[0])];
+ for(const ja of made){
+  assert.doesNotMatch(ja,/保有を続け|持ち続け|そのまま持|売らず|売らない|手放さ|買い増|買う|売る|買いましょう|売りましょう|積立を(?:続け|そのまま)/,ja);
+  assert.match(ja,/確かめ|点検|読み返|見直|やることは特に/,ja);
+  assert.deepEqual(redoLineIssues({ja},{...NVDA,others:[],recent:[]}),[],ja);
+ }
+});
