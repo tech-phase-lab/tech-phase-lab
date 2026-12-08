@@ -42,6 +42,19 @@ export const FUND_HOLDINGS = new RegExp([
   String.raw`|\bShare Price Crosses (?:Above|Below)\b.{0,40}\bMoving Average\b`,
 ].join(""), "i");
 
+/** Audit Dec 8 (A3): an insider's share filing ("Form 4 Sandisk Corp For: Dec 03 Filed by: Goeckeler David", shown as 「フォーム4提出：
+ * 12月3日、…による」; a chief legal officer's gift of 9,448 shares to a charitable fund; a CTO's shares withheld for taxes) is not ハイテク速報:
+ * the filings are on クジラの足あと. A report that only names an insider's sale is kept (Nov 29). The same pattern is INSIDER_FILING_EN in
+ * scripts/research/company_wire.py, which drops such headlines before translation; keep the two in step (a test compares them). */
+export const INSIDER_FILING = new RegExp([
+  String.raw`(?:^|\s)Form\s+(?:3|4|5|144)(?:/A)?(?![\w-])`,
+  String.raw`|\b(?:donat(?:es?|ed|ing)|gift(?:s|ed|ing)?|contribut(?:es?|ed|ing))\b.{0,40}\bshares?\b.{0,60}\b(?:charit\w*|foundation|donor[- ]advised|fund)\b`,
+  String.raw`|\bshares?\b.{0,60}\bwithh(?:e|o)ld\w*\b.{0,40}\btax(?:es)?\b|\bwithh(?:e|o)ld\w*\b.{0,40}\bshares?\b.{0,40}\btax(?:es)?\b`,
+  String.raw`|\btax withholding\b.{0,40}\bshares?\b|\bshares?\b.{0,40}\btax withholding\b`,
+].join(""), "i");
+/** The Japanese wording of the same filings, for a stored Japanese headline (「サンディスク、フォーム4提出」「法務責任者が9448株を慈善基金に寄付」). */
+const INSIDER_FILING_JA = /フォーム\s?(?:3|4|5|144)(?![0-9])|株.{0,16}(?:慈善|財団|基金).{0,8}寄付|(?:納税|税金).{0,16}株.{0,8}(?:差し引|源泉|保留)|株.{0,16}(?:納税|税金).{0,12}(?:差し引|源泉|保留)/;
+
 /** A law firm advertising a shareholder investigation or class action is not news, whatever the firm (owner, Nov 15: 注目トピック showed
  * 「GILT投資家にSBS法律事務所と…詐欺調査参加の機会」). Caught by the firm's name or by the solicitation wording, in English or Japanese;
  * news about a lawsuit itself ("SEC sues …", "Intel shareholders sue after 29% drop") is kept. The same patterns are
@@ -202,6 +215,7 @@ const NOT_NEWS = [
   /(?:^|\s)#[A-Za-z0-9_]{3,}\s*$/, // a social-media hashtag glued on the end: promotional text, not a headline (owner, Nov 2)
   RETAIL_DEAL, // shopping deals on a company's products (PRO audit, Nov 29)
   FUND_HOLDINGS, // fund position-change and moving-average templates (PRO audit, Nov 29)
+  INSIDER_FILING, INSIDER_FILING_JA, // insiders' share filings: on クジラの足あと, not ハイテク速報 (audit Dec 8, A3)
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs, and a link from any feed to GuruFocus, a social-media post or an options-chain page, are not

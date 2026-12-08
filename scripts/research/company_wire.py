@@ -123,6 +123,18 @@ def normalized(title):
     return re.sub(r'[^a-z0-9]+', ' ', title.lower()).strip()
 
 
+# Audit Dec 8 (A2): a headline showed 「サンディスク」 with an invisible word joiner (U+2060) between every letter. These invisible
+# characters (zero-width spaces and joiners, direction marks, word joiners, invisible operators, the byte-order mark) are removed from
+# every headline, summary and publisher before it is stored, from stored rows once (clean_invisible_once) and from every row the feed
+# reads (rows saved before Dec 8).
+INVISIBLE = re.compile('[​-‏⁠-⁤﻿]')
+
+
+def visible(text):
+    """``text`` without invisible characters (INVISIBLE); anything that is not a string is returned unchanged."""
+    return INVISIBLE.sub('', text) if isinstance(text, str) else text
+
+
 def fetch_feed(url):
     host = urlsplit(url).hostname
     if host not in ALLOWED_HOSTS:
@@ -331,14 +343,15 @@ def store(db, rows, name, seen_at=None):
     seen_at = seen.isoformat()
     added = 0
     for row in rows:
+        # The key and the article id come from the headline as received, so a headline stored before Dec 8 keeps its identity.
         key = hashlib.sha256(f"{row['ticker']}|{normalized(row['title'])}".encode()).hexdigest()[:32]
         article = article_id(row['title'])
         feeling = row.get('sentiment') if row.get('sentiment') in SENTIMENTS else ''
-        summary = summary_text(row.get('summary')) if row['source'] == 'stocknews' else ''
+        summary = summary_text(visible(row.get('summary'))) if row['source'] == 'stocknews' else ''
         known = db.execute('SELECT 1 FROM company_wire WHERE article=? LIMIT 1', (article,)).fetchone() is not None
         cursor = db.execute('''INSERT OR IGNORE INTO company_wire(key, ticker, source, title, publisher, url, origin, published_at,
                             first_seen_at, sentiment, article, summary_en) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
-                            (key, row['ticker'], row['source'], row['title'], row['publisher'], row['url'],
+                            (key, row['ticker'], row['source'], visible(row['title']).strip(), visible(row['publisher']), row['url'],
                              origin(row, name), row['published'].isoformat(), seen_at, feeling, article, summary))
         if not cursor.rowcount and feeling:
             # A story saved before its sentiment was kept gets it the next time the provider sends it.
@@ -443,6 +456,10 @@ Also judge relevance (owner, Nov 10; widened Dec 6). The site is about US high-t
 Examples: "Why AMD, Micron, Sandisk and Nvidia stocks are falling in premarket today" = not-news. "Which AI memory stock is the better buy?" = not-news. "ASML has orders and pricing power, but what it lacks is time" (an editorial take with no concrete business fact) = not-news. "At 21 at SK hynix, at 27 a home in Seoul: a vocational school's comeback" = not-news. "Sandisk: This isn't over (Upgrade)" = not-news. "CoreWeave faces market challenges amid AI sector sell-off" = not-news. "Core Scientific: 3 key points for long-term investors" = not-news. "IT admins should check out new features recently added to Entra" = not-news. "Micron raises fiscal Q1 guidance on HBM demand" = news. "Nvidia shares fall 3% after tighter export curbs" = news. When a headline states a concrete business fact, use "news" even if it is minor.
 """ + japanese_names.policy_line() + """
 Translate every clause of the headline, including a reversal or contrast ("days after saying it wouldn't", "despite", "but"): "Nvidia brings back Jensen Huang as CEO, days after saying it wouldn't" = 「エヌビディア、復帰させないと述べた数日後に一転、ジェンセン・フアン氏をCEOに復帰」, never only 「数日でCEO復帰」. Translate idioms by their meaning, not word by word: "a market reckoning" = 市場の厳しい調整, never 市場評価.
+Never add a fact or a word the headline does not state, for example 赤字 (losses) or 危機 (crisis). "Into the red" about shares or an index means the price fell (株価が下落), never 赤字, unless the headline is about results or losses: "Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red... KOSPI Retreats to the 5,100 Level Intraday" = 「エヌビディア急落を受けサムスン電子・SKハイニックス株も下落、KOSPIは取引時間中に5,100水準へ」. Translate slang by its meaning, never as a katakana loanword: "twitchy trading strategies" = 小さな変化に敏感に反応する取引戦略, never トゥイッチー.
+Translate the headline to its end, every clause; never stop mid-sentence. When the headline says who said something ("..., lawmakers say"), write the speaker first and finish the sentence (「議員ら、〜と指摘」), never end with 「〜と議員ら」. A headline that ends on a particle or a comma is rejected.
+Write titles, roles, company and person names in correct standard Japanese: Vice President Vance = 副大統領ヴァンス (never 副社長, which is a company officer); a contract "award" = 受注 or 契約獲得 (受賞 is only for a prize); shares "withheld" for taxes = 納税のために差し引かれた株 (never 保留); short sellers = 空売り投資家; an "affair" = 不倫関係 (never 交際).
+Each titleJa and shortJa belongs only to the item with the same id: never use the wording or facts of another item in the batch.
 A news headline with no concrete new event gets its reason as kind: opinion (view, column, interview), explainer, prediction (pure forecast), listicle, stock-pick, price-recap (move under 5% without a cause), score-template (GF Score/Value, DCF), live-blog, personal-finance, no-event (awards, surveys, ETF tallies, conference, webcast or results-date notices). Index moves, moves of 5% or more with a cause, large trades and a factual main clause stay news.
 """
 
@@ -535,6 +552,18 @@ FUND_HOLDINGS_EN = (
     r'|\b(?:LLC|L\.?P\.?|Management|Advisors|Advisers|Partners|Capital|Investments?|Wealth|Trust|Establishment)\s+(?:Acquires|Buys|Purchases|Sells|Trims|Boosts|Raises|Lifts|Increases|Reduces|Lowers|Cuts)'
     r'\s+(?:(?:New\s+)?\d[\d,]*\s+Shares|(?:Its\s+|New\s+)?(?:Stake|Position|Holdings))\b'
     r'|\bShare Price Crosses (?:Above|Below)\b.{0,40}\bMoving Average\b'
+)
+
+# Audit Dec 8 (A3): an insider's share filing ("Form 4 Sandisk Corp For: Dec 03 Filed by: Goeckeler David", shown as 「フォーム4提出：12月3日、
+# …による」; a chief legal officer's gift of 9,448 shares to a charitable fund; a CTO's shares withheld for taxes) is not ハイテク速報: the
+# filings are on クジラの足あと. Caught: a Form 3 / 4 / 5 / 144 notice, a gift or donation of shares, shares withheld for taxes. A report
+# that only names an insider's sale ("Palantir CEO Alexander Karp Sold $75.12 Million in Shares") is kept, as decided on Nov 29. The same
+# pattern is INSIDER_FILING in lib/research/wire-stories.ts; keep the two in step (a test compares them).
+INSIDER_FILING_EN = (
+    r'(?:^|\s)Form\s+(?:3|4|5|144)(?:/A)?(?![\w-])'
+    r'|\b(?:donat(?:es?|ed|ing)|gift(?:s|ed|ing)?|contribut(?:es?|ed|ing))\b.{0,40}\bshares?\b.{0,60}\b(?:charit\w*|foundation|donor[- ]advised|fund)\b'
+    r'|\bshares?\b.{0,60}\bwithh(?:e|o)ld\w*\b.{0,40}\btax(?:es)?\b|\bwithh(?:e|o)ld\w*\b.{0,40}\bshares?\b.{0,40}\btax(?:es)?\b'
+    r'|\btax withholding\b.{0,40}\bshares?\b|\bshares?\b.{0,40}\btax withholding\b'
 )
 
 
@@ -635,6 +664,8 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     (RETAIL_DEAL_EN, re.I),
     # PRO audit, Nov 29 (follow-up): MarketBeat fund position-change and moving-average templates. FUND_HOLDINGS in wire-stories.ts.
     (FUND_HOLDINGS_EN, re.I),
+    # Audit Dec 8 (A3): insiders' share filings (Form 4 notices, gifts of shares, shares withheld for taxes). INSIDER_FILING in wire-stories.ts.
+    (INSIDER_FILING_EN, re.I),
 ))
 # Owner, Nov 20 (「いらないニュース全排除で」, 速報 showed a market live blog, a "3 Taiwanese small-cap stocks" list, a stock-split explainer,
 # "Intel 18A vs. TSMC N2: How to Read the Chip Claims" and "Anthropic IPO: Here's What Its Spending Commitments Mean to …"): market live
@@ -995,6 +1026,7 @@ def previous_attempts(db, articles):
 
 def validated_translation(title_ja, title):
     import factual_validation
+    title_ja = visible(title_ja)
     if (not isinstance(title_ja, str) or not title_ja.strip() or len(title_ja.strip()) > 300
             or '\x00' in title_ja or not re.search(r'[぀-ヿ㐀-鿿]', title_ja)):
         raise ValueError('invalid-translation')
@@ -1007,13 +1039,14 @@ def validated_translation(title_ja, title):
     factual_validation.validate_names(title_ja, title)
     factual_validation.validate_reversal(title_ja, title)
     factual_validation.validate_idioms(title_ja, title)
+    factual_validation.validate_complete(title_ja)
     return title_ja
 
 
 def stale_translation(title_ja, title):
     """True for a stored Japanese headline that today's checks would not accept for these reasons: a person's variant spelling, a
-    dropped reversal or a word-for-word idiom (PRO audit, Nov 29). Such a headline is not shown in Japanese and is translated again
-    (requeue_stale_translations); the older checks are not rerun on stored headlines."""
+    dropped reversal or a word-for-word idiom (PRO audit, Nov 29), or a headline cut off mid-sentence (audit Dec 8). Such a headline is
+    translated again (requeue_stale_translations); the older checks are not rerun on stored headlines."""
     import factual_validation
     import japanese_names
     if not title_ja:
@@ -1023,12 +1056,76 @@ def stale_translation(title_ja, title):
     try:
         factual_validation.validate_reversal(title_ja, title)
         factual_validation.validate_idioms(title_ja, title)
+        factual_validation.validate_complete(title_ja)
     except ValueError:
         return True
     return False
 
 
 STALE_REQUEUE_LIMIT = 10
+
+# Audit Dec 8 (A1): stored Japanese that was wrong, checked against the English original of the same article (keyed by that English
+# headline, so by its article id). Written over the stored Japanese once (apply_reviewed_corrections) and used by the feed whatever is
+# stored (reviewed_fields). Only the fields given are replaced.
+REVIEWED_CORRECTIONS = {
+    # "Into the Red" is the share price, not a loss (赤字転落).
+    'Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red... KOSPI Retreats to the 5,100 Level Intraday': {
+        'title_ja': 'エヌビディア急落を受けサムスン電子・SKハイニックス株も下落、KOSPIは取引時間中に5,100水準へ'},
+    # 「トゥイッチーな」 was a word-for-word loanword.
+    'Twitchy Trading Strategies Are Fueling Market Volatility': {
+        'title_ja': '小さな変化に敏感に反応する取引戦略が市場の変動を増幅'},
+    # 「交際」 for "Affair" (the home LIVE band showed 「フアン氏の決定に交際が影響か疑問視」).
+    "Nvidia's Top Lawyer Says He Wonders if Affair Colored Jensen Huang's Decisions": {
+        'title_ja': 'エヌビディアの最高法務責任者、フアン氏の判断に不倫関係が影響したのではと疑問',
+        'short_ja': 'フアン氏の判断に不倫が影響か、法務責任者'},
+    # 注目トピック showed this article's card with another article's Japanese (see better in lib/research/topics.ts). Its own Japanese
+    # headline is right (「テスラとスペースXの合併はまだ終わっていない可能性：ウィリアム・ブレア」 keeps the negation); its Japanese summary
+    # had not been written, so the card had none.
+    'Tesla-SpaceX Merger May Not Be Dead Yet: William Blair': {
+        'summary_ja': 'ウィリアム・ブレアのアナリスト、ルイ・ディパルマ氏は、中国関連の規制上の懸念が合併交渉の頓挫につながった可能性があるとしつつ、'
+                      '監視が和らぎテスラの評価額が下がれば交渉は再開し得ると指摘。正式に統合しなくてもAI・半導体・ロボットで協業を続けられると説明した。'},
+}
+REVIEWED_BY_ARTICLE = {article_id(title): fields for title, fields in REVIEWED_CORRECTIONS.items()}
+
+
+def reviewed_fields(article):
+    """The reviewed Japanese fields for an article (REVIEWED_CORRECTIONS), or {}."""
+    return REVIEWED_BY_ARTICLE.get(article, {})
+
+
+def apply_reviewed_corrections(db):
+    """Write the reviewed Japanese (REVIEWED_CORRECTIONS) over a stored translation that differs. Returns the articles changed."""
+    changed = []
+    for article, fields in REVIEWED_BY_ARTICLE.items():
+        row = db.execute('SELECT title_ja, short_ja, summary_ja FROM company_wire_article_ja WHERE article=?', (article,)).fetchone()
+        if row is None or all(row[name] == value for name, value in fields.items()):
+            continue
+        assignments = ', '.join(f'{name}=?' for name in fields)
+        db.execute(f'UPDATE company_wire_article_ja SET {assignments} WHERE article=?', (*fields.values(), article))
+        changed.append(article)
+    if changed:
+        db.commit()
+    return changed
+
+
+def clean_invisible_once(db):
+    """Once (audit Dec 8, A2): remove invisible characters (INVISIBLE) from every stored headline, publisher, summary and Japanese
+    field, so the rows saved before the change are clean for every reader. The key and article id are left as they are. Returns the
+    number of rows changed."""
+    schema_watch(db)
+    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='invisible_cleanup'").fetchone() is not None:
+        return 0
+    changed = 0
+    for table, key, columns in (('company_wire', 'key', ('title', 'publisher', 'summary_en')),
+                                ('company_wire_article_ja', 'article', ('title_ja', 'short_ja', 'short_en', 'summary_ja'))):
+        for row in db.execute(f"SELECT {key}, {', '.join(columns)} FROM {table}").fetchall():
+            values = [visible(row[i + 1]) for i in range(len(columns))]
+            if values != [row[i + 1] for i in range(len(columns))]:
+                db.execute(f"UPDATE {table} SET {', '.join(c + '=?' for c in columns)} WHERE {key}=?", (*values, row[0]))
+                changed += 1
+    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('invisible_cleanup', '1')")
+    db.commit()
+    return changed
 
 
 def requeue_stale_translations(db, now_ts, limit=STALE_REQUEUE_LIMIT):
@@ -1057,6 +1154,7 @@ SHORT_MAX = 24
 def short_check(short_ja, title_ja):
     """(the one-line band headline, '') or ('', why it was not accepted). Dec 1: 16 of 162 Stock News stories had no short headline,
     and nobody knew why; the reason is now counted per day (shortsNotAccepted, shortRejectedByReason)."""
+    short_ja = visible(short_ja)
     if not isinstance(short_ja, str) or not short_ja.strip():
         return '', 'missing'
     short_ja = short_ja.strip().rstrip('。.')
@@ -1088,7 +1186,7 @@ SUMMARY_JA_MAX = 300
 # same factual rules; a short English text still gets a short summary rather than padding.
 SUMMARY_POLICY = ('Also write summaryJa. When an item has text, write it in natural Japanese of about 80 to 100 characters and never more '
                   'than 100, two or three sentences with the key facts of text (who, what, the figures, and why or what next when text '
-                  'says so), using only facts in text or the headline: keep numbers exactly, keep names, negation and direction, add '
+                  'says so), using only facts in text or the headline of the same item (never another item\'s): keep numbers exactly, keep names, negation and direction, add '
                   'nothing of your own, and leave out what you cannot keep exactly. A short text gets a shorter summaryJa; never pad it. '
                   'Without text, or for not-news or off-topic, summaryJa is "".\n')
 SUMMARY_SEND_MAX = 500          # characters of English text sent to the model per article (the page still shows up to SUMMARY_EN_MAX)
@@ -1133,6 +1231,7 @@ def validated_summary(summary_ja, text, title):
     rejects the headline."""
     if not text or not isinstance(summary_ja, str):
         return ''
+    summary_ja = visible(summary_ja)
     summary_ja = re.sub(r'[ \t]*\n+[ \t]*', '', summary_ja).strip()
     if not summary_ja or len(summary_ja) > SUMMARY_JA_MAX or '\x00' in summary_ja or not JAPANESE.search(summary_ja):
         return ''
@@ -1177,6 +1276,8 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     summary_limit = summary_daily_limit(os.environ if env is None else env)
     with connect(path) as db:
         schema_translation(db)
+        clean_invisible_once(db)
+        apply_reviewed_corrections(db)
         prefilter(db, now_ts)
         requeue_stale_translations(db, now_ts)
         rows = pending_rows(db, now_ts)
@@ -1196,7 +1297,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
         # (Stock News, newest) articles with text first; past the cap the headline is translated alone and never gets a summary.
         room = max(0, summary_limit - daily_count(db, 'summaryRequested', now_ts))
         for r in rows:
-            r['send_text'] = summary_text(r['summary_en'], SUMMARY_SEND_MAX) if r['summary_en'] and room > 0 else ''
+            r['send_text'] = summary_text(visible(r['summary_en']), SUMMARY_SEND_MAX) if r['summary_en'] and room > 0 else ''
             room -= bool(r['send_text'])
         asked = [r for r in rows if r['send_text']]
         if asked:
@@ -1227,7 +1328,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     payload = {
         'model': model, 'store': False, 'max_output_tokens': 4000 + SUMMARY_OUTPUT_TOKENS * with_text,
         'instructions': POLICY + SUMMARY_POLICY if with_text else POLICY,
-        'input': json.dumps([{'id': i, 'title': r['title'], **({'text': r['send_text']} if r['send_text'] else {}),
+        'input': json.dumps([{'id': i, 'title': visible(r['title']), **({'text': r['send_text']} if r['send_text'] else {}),
                               **({'previousRejection': earlier[r['article']]} if r['article'] in earlier else {})}
                              for i, r in by_id.items()], ensure_ascii=False),
         'text': {'format': {'type': 'json_schema', 'name': 'company_wire_translation', 'strict': True, 'schema': {
@@ -1267,9 +1368,9 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
                 skip_reason[row['article']] = NOT_EVENT + no_event(item)
                 continue
             try:
-                translated[row['article']] = validated_translation(item.get('titleJa'), row['title'])
+                translated[row['article']] = validated_translation(item.get('titleJa'), visible(row['title']))
                 shorts[row['article']], short_reasons[row['article']] = short_check(item.get('shortJa'), translated[row['article']])
-                summaries[row['article']] = validated_summary(item.get('summaryJa'), row['send_text'], row['title'])
+                summaries[row['article']] = validated_summary(item.get('summaryJa'), row['send_text'], visible(row['title']))
             except ValueError as error:
                 reasons[row['article']] = str(error)[:40] or 'invalid'
     except Exception as error:
@@ -1335,7 +1436,7 @@ def public_feed(db, now_ts=None):
           WHERE w.ticker=? AND w.published_at>=? AND COALESCE(a.reason,'') NOT IN ('not-news','off-topic')
           AND COALESCE(a.reason,'') NOT LIKE 'not-event:%' ORDER BY w.published_at DESC LIMIT 120''',
                           (ticker, since)).fetchall()
-        rows = [r for r in rows if not locally_rejected(r, ticker) and not LAW_FIRM_SOLICITATION.search(r['title_ja'] or '')]
+        rows = [r for r in map(shown_row, rows) if not locally_rejected(r, ticker) and not LAW_FIRM_SOLICITATION.search(r['title_ja'] or '')]
         # Oct 16: the Japanese view shows only translated headlines, so a company whose newest ten were
         # all still untranslated (or rejected) looked stale. Keep the newest translated ones in their own
         # allowance, plus a few untranslated ones for the English view.
@@ -1347,7 +1448,7 @@ def public_feed(db, now_ts=None):
             items[ticker] = [{'id': r['key'], 'titleEn': r['title'], 'titleJa': r['title_ja'], 'shortJa': r['short_ja'] or None, 'shortEn': r['short_en'] or None,
                               'publisher': r['publisher'], 'origin': r['origin'], 'url': r['url'],
                               'publishedAt': r['published_at'], 'source': r['source'], **sentiment_field(r), **summary_fields(r),
-                              **event_field(r, events)} for r in rows]
+                              **event_field(r, events, ticker)} for r in rows]
     # Owner, Nov 10: the home also carries high-tech companies beyond the watched ones and market news (filed under MKT), from the
     # Stock News API. Only headlines that were translated, that is judged news and on topic, are shown for them.
     # Owner, Dec 6: these rows cover PUBLIC_TOPIC_HOURS, with the caps PUBLIC_MARKET_ROWS / PUBLIC_TOPIC_PER_COMPANY / PUBLIC_TOPIC_ROWS.
@@ -1363,7 +1464,7 @@ def public_feed(db, now_ts=None):
     # site shows a topicOnly row on 注目トピック only.
     served = 0
     home = {}
-    for r in extra:
+    for r in map(shown_row, extra):
         cap = PUBLIC_MARKET_ROWS if r['ticker'] == 'MKT' else PUBLIC_TOPIC_PER_COMPANY
         if served >= PUBLIC_TOPIC_ROWS:
             break
@@ -1374,9 +1475,24 @@ def public_feed(db, now_ts=None):
         home[r['ticker']] = home.get(r['ticker'], 0) + on_home
         items.setdefault(r['ticker'], []).append({'id': r['key'], 'titleEn': r['title'], 'titleJa': r['title_ja'], 'shortJa': r['short_ja'] or None, 'shortEn': r['short_en'] or None,
                                                  'publisher': r['publisher'], 'origin': r['origin'], 'url': r['url'], 'publishedAt': r['published_at'],
-                                                 'source': 'stocknews', **sentiment_field(r), **summary_fields(r), **event_field(r, events),
+                                                 'source': 'stocknews', **sentiment_field(r), **summary_fields(r), **event_field(r, events, r['ticker']),
                                                  **({} if on_home else {'topicOnly': True})})
     return {'ok': True, 'items': items}
+
+
+SHOWN_TEXT = ('title', 'publisher', 'summary_en', 'title_ja', 'short_ja', 'short_en', 'summary_ja')
+
+
+def shown_row(row):
+    """A stored row as the feed shows it (audit Dec 8): its text without invisible characters (A2) and, for an article with reviewed
+    Japanese (REVIEWED_CORRECTIONS, A1), that Japanese whatever is stored."""
+    shown = {key: row[key] for key in row.keys()}
+    for key in SHOWN_TEXT:
+        if key in shown:
+            shown[key] = visible(shown[key])
+    if shown.get('title_ja'):
+        shown.update(reviewed_fields(shown.get('article')))
+    return shown
 
 
 def summary_fields(row):
@@ -1387,9 +1503,11 @@ def summary_fields(row):
     return {'summaryEn': row['summary_en'], **({'summaryJa': row['summary_ja']} if row['title_ja'] and row['summary_ja'] else {})}
 
 
-def event_field(row, events):
-    """Dec 5: ``eventKey`` (the earliest report's article id) for a row judged to report the same event as another one; nothing otherwise."""
-    return {'eventKey': events[row['article']]} if row['article'] in events else {}
+def event_field(row, events, ticker):
+    """Dec 5: ``eventKey`` (the earliest report's article id) for a row judged to report the same event as another one of the same
+    company (``ticker``); nothing otherwise."""
+    key = events.get((ticker, row['article']))
+    return {'eventKey': key} if key else {}
 
 
 def sentiment_field(row):
@@ -1543,8 +1661,9 @@ def judge_same_events(path, transport=None, env=None, now_ts=None):
 
 
 def same_event_keys(db, now_ts):
-    """{article: eventKey} for the articles judged to report the same event as another one: every article of a group (joined through
-    any chain of same-event verdicts) gets the article id of its earliest report. Articles in no group are left out."""
+    """{(ticker, article): eventKey} for the articles judged to report the same event as another one of the same company: every
+    article of a group (joined through any chain of same-event verdicts within that company) gets the article id of its earliest
+    report. Articles in no group are left out."""
     schema_same_event(db)
     since = now_ts - (max(PUBLIC_HOURS, PUBLIC_TOPIC_HOURS) + SAME_EVENT_HOURS) * 3600
     parent = {}
@@ -1554,25 +1673,32 @@ def same_event_keys(db, now_ts):
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
-    for a, b in db.execute('SELECT a, b FROM company_wire_same_event WHERE same=1 AND judged_at>=?', (since,)):
-        parent[root(a)] = root(b)
-    if not parent:
+    # Audit Dec 8 (A1, Tesla-SpaceX): a pair is judged within one company, but one article can be filed under several companies.
+    # Joined across companies, a story filed under several companies chained the groups: Nvidia's "Top Lawyer Says He Wonders if
+    # Affair Colored Jensen Huang's Decisions" carried the Tesla-SpaceX merger event's key on Dec 8. Each verdict now joins
+    # the two articles only under the companies both are filed under, and a key is given per company.
+    pairs = db.execute('SELECT a, b FROM company_wire_same_event WHERE same=1 AND judged_at>=?', (since,)).fetchall()
+    if not pairs:
         return {}
-    members = list(parent)
-    first = {}
-    for start in range(0, len(members), 500):
-        part = members[start:start + 500]
+    articles = sorted({article for pair in pairs for article in pair})
+    first, tickers = {}, {}
+    for start in range(0, len(articles), 500):
+        part = articles[start:start + 500]
         marks = ','.join('?' for _ in part)
-        for r in db.execute(f'SELECT article, MIN(published_at) FROM company_wire WHERE article IN ({marks}) GROUP BY article', part):
-            first[r[0]] = r[1]
+        for r in db.execute(f'SELECT article, ticker, MIN(published_at) FROM company_wire WHERE article IN ({marks}) GROUP BY article, ticker', part):
+            tickers.setdefault(r[0], set()).add(r[1])
+            first[r[0]] = min(first.get(r[0]) or r[2], r[2])
+    for a, b in pairs:
+        for ticker in (tickers.get(a, set()) & tickers.get(b, set())) - {'MKT'}:
+            parent[root((ticker, a))] = root((ticker, b))
     groups = {}
-    for article in members:
-        groups.setdefault(root(article), []).append(article)
+    for member in list(parent):
+        groups.setdefault(root(member), []).append(member)
     keys = {}
     for group in groups.values():
-        earliest = min(group, key=lambda article: (first.get(article) or '9999', article))
-        for article in group:
-            keys[article] = earliest
+        earliest = min(group, key=lambda member: (first.get(member[1]) or '9999', member[1]))[1]
+        for member in group:
+            keys[member] = earliest
     return keys
 
 
@@ -1630,10 +1756,11 @@ def band_short_pair(item, row):
     # A Japanese headline that already fits is its own short line.
     if pulse_titles.band_width(row['title_ja']) <= pulse_titles.MAX_JA:
         pair['shortJa'] = row['title_ja']
+    pair = {key: visible(value) for key, value in pair.items()}
     short_ja, short_en = pulse_titles.validate(pair, row['title_ja'], row['title'], allow_same=True)
     if short_check(short_ja, row['title_ja'])[1]:
         raise ValueError('numbers')
-    return short_ja, short_en
+    return visible(short_ja), visible(short_en)
 
 
 def write_band_shorts(path, transport=None, env=None, now_ts=None):
