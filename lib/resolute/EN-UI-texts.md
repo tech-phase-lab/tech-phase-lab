@@ -125,7 +125,6 @@ Tips shown after choosing:
 | 口座の種類 | Account type |
 | 特定口座 / 源泉徴収ありの特定口座 | Specific account / With tax withheld |
 | 一般口座 / 特定口座の源泉徴収なしを含みます | General account / Includes specific accounts without withholding |
-| NISA口座 / 利益は非課税として計算します | NISA account / Gains are treated as tax-free |
 | 今年の売却代金の合計 | Total sale proceeds this year |
 | その購入額の合計 | Total purchase cost of those shares |
 | くわしく設定する | More settings |
@@ -152,8 +151,6 @@ Tips shown after choosing:
 | 入力した条件に基づく概算であり、税務相談ではありません。 | An estimate based on what you entered. Not tax advice. |
 
 Note texts (shown under results):
-- nisa_tax_free: NISA gains are treated as tax-free.
-- nisa_loss_not_deductible: Losses in a NISA account can't offset gains elsewhere or be carried forward.
 - carryforward_used: Losses you carried forward by filing a tax return have been deducted.
 - carryforward_expired: Losses past the carry-forward period (3 following years) were not deducted.
 - net_loss_this_year: Your total for the year is a loss. File a tax return to carry it forward for the next 3 years.
