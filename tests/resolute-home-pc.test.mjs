@@ -56,10 +56,11 @@ test('phone home: chart card on top (the gauge card is gone; its note left the h
  assert.match(home,/morningEnabled:on\},baseRevision:settings\.revision/);
 });
 
-test('PC home: 今日やること beside the needle meter, cards in a subgrid, the inline detail, the menu goes to the section',()=>{
+test('PC home: 今日やること beside the three-month chart card (audit-fixes-1208 §C2), cards in a subgrid, the inline detail, the menu goes to the section',()=>{
  const home=read('app/resolute/home/screen.tsx'),section=read('app/resolute/home/shock-section.tsx'),css=read('app/resolute/home/reference.module.css'),shell=read('app/resolute/tool-shell.tsx');
  assert.match(home,/<ToolShell home pc identityReady/);
- assert.match(home,/<div className=\{`\$\{s\.pcTop\}[^>]*>\{today\}<NeedleCard/);
+ assert.match(home,/<div className=\{`\$\{s\.pcTop\}[^>]*>\{today\}<MarketChartCard locale=\{locale\} snapshot=\{thermometerSnapshot\} sample=\{displaySample\} pc\/>/);
+ assert.doesNotMatch(home,/NeedleCard/);
  assert.match(css,/\.pcTop \{[^}]*align-items:stretch/);
  assert.match(css,/\.shockGrid \{[^}]*repeat\(3,minmax\(0,1fr\)\)/);assert.match(css,/\.shockCard \{[^}]*grid-template-rows:subgrid/);
  assert.ok(section.includes("{isOpen?(en?'Close ▴':'閉じる ▴'):(en?'Details ▾':'くわしく ▾')}"));

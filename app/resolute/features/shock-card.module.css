@@ -33,6 +33,9 @@
 .table th, .table td { padding:5px 10px; white-space:nowrap; }
 .table thead th { font-size:10.5px; font-weight:400; color:var(--sub, #9aa8b8); text-align:right; padding-top:5px; padding-bottom:3px; }
 .table tbody th { text-align:left; font-weight:400; color:var(--ink, #f1ece1); }
+/* A long index name wraps between its words when the card is narrow (PC cards in English, owner pack audit-fixes-1208 §C2:
+ * the 一番下げた時 / Intraday low numbers ran past the card); its number stays with the last word. */
+.table tbody th { white-space:normal; word-break:keep-all; }
 .table tbody td { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; color:#fff; font-family:ui-monospace,"SFMono-Regular",Menlo,monospace; letter-spacing:-.02em; }
 .table tbody tr + tr > * { border-top:1px solid var(--line, #263447); }
 .table td[data-tone="down"] { color:#ff6b74; } .table td[data-tone="up"] { color:#6fd39a; }

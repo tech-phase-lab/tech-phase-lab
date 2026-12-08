@@ -43,5 +43,5 @@ export function ImpactGauge({impact,locale}:{impact:Impact|undefined;locale:'ja'
 export function ShockTableView({market,locale}:{market:RiskMarket;locale:'ja'|'en'}){
  const t=shockTable(market,locale);if(!t)return null;
  return <table className={c.table}><thead><tr><th scope="col"><span className={c.sr}>{locale==='en'?'Stock / index':'銘柄・指標'}</span></th><th scope="col">{t.close}</th><th scope="col">{t.extreme}</th></tr></thead>
-  <tbody>{t.rows.map(r=><tr key={r.label}><th scope="row">{r.label}</th><td>{r.close}</td><td data-tone={r.tone??undefined}>{r.extreme}</td></tr>)}</tbody></table>;
+  <tbody>{t.rows.map(r=><tr key={r.label}><th scope="row">{r.label.replace(/ (\S+)$/,'\u00a0$1')}</th><td>{r.close}</td><td data-tone={r.tone??undefined}>{r.extreme}</td></tr>)}</tbody></table>;
 }

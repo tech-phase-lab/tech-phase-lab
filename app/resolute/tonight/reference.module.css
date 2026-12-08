@@ -108,6 +108,8 @@
 
 /* PC: 2 × 2. Each row's two panels share one height (grid rows stretch). */
 .pc .grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:24px; align-items:stretch; }
+/* 「戻るまで」 (owner pack audit-fixes-1208 §C1): the range 「1日〜約1年6か月」 on one line on a PC; the third tile is as wide as its value. */
+.pc .tiles { grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(max-content,1.4fr); }
 .pc .card { padding:22px 24px; }
 .pc .videoCard { padding:18px; }
 .pc .disc { margin-top:4px; }

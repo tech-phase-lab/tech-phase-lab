@@ -142,6 +142,35 @@ class OwnershipDataTest(unittest.TestCase):
         checked = od.parse_form4(FORM4.replace(b'<aff10b5One>0</aff10b5One>', b'<aff10b5One>1</aff10b5One>'))
         self.assertEqual(checked[2]['plan_10b5_1'], 1)
 
+    def test_form4_title_from_remarks(self):
+        # Palantir's CEO (Form 4 of Nov 24, 2026): the title box says "See Remarks", the remarks carry the title (member-audit-1208).
+        karp = FORM4.replace(b'<officerTitle>EVP &amp; CFO</officerTitle>', b'<officerTitle>See Remarks</officerTitle>').replace(
+            b'</ownershipDocument>', b'<remarks>Officer title: Chief Executive Officer. This Form 4 has been compiled based on applicable '
+            b'requirements to reflect the specific transactions described herein.</remarks></ownershipDocument>')
+        self.assertEqual(od.parse_form4(karp)[0]['owner_role'], 'Chief Executive Officer, Director')
+        self.assertEqual(od.title_from_remarks('Chief Financial Officer', 'Officer'), 'Chief Financial Officer')
+        self.assertEqual(od.title_from_remarks('Title: EVP, General Counsel and Secretary', 'Officer'), 'EVP, General Counsel and Secretary')
+        self.assertEqual(od.title_from_remarks('Exhibit 24 - Power of Attorney.', 'Officer'), 'Officer')
+        self.assertEqual(od.title_from_remarks('', 'Officer'), 'Officer')
+        for box in ('See Remarks', 'see remarks below', 'See Remark', 'Refer to remarks.'):
+            self.assertTrue(od._see_remarks(box), box)
+        self.assertFalse(od._see_remarks('Chief Executive Officer'))
+        no_title = karp.replace(b'Officer title: Chief Executive Officer. ', b'')
+        self.assertEqual(od.parse_form4(no_title)[0]['owner_role'], 'Officer, Director', 'never "See Remarks" on screen')
+
+    def test_form4_rows_stored_with_see_remarks_are_read_again(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = od.connect(Path(folder) / 'o.sqlite')
+            today = od.date.today().isoformat()
+            db.execute('INSERT INTO ownership_insider_trades VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                       ('0001823951-26-000013', 0, 'PLTR', today, today, 'Karp Alexander C.', 'See Remarks, Director', 'S', 'sell',
+                        'open-market', 1, 1, 1, 1, 'checkbox'))
+            db.execute('INSERT INTO ownership_form4_seen VALUES(?,?,?,?)', ('0001823951-26-000013', 'PLTR', today, 'ok'))
+            db.execute('INSERT INTO ownership_form4_seen VALUES(?,?,?,?)', ('other', 'PLTR', today, 'ok'))
+            db.commit()
+            od.run_form4(db, [], {}, {})
+            self.assertEqual([r[0] for r in db.execute('SELECT accession FROM ownership_form4_seen')], ['other'])
+
     def test_quarterly_from_year_to_date(self):
         facts = [{'start': '2026-01-26', 'end': '2026-04-26', 'val': 100, 'filed': '2026-05-20'},
                  {'start': '2026-01-26', 'end': '2026-07-26', 'val': 250, 'filed': '2026-08-26'},

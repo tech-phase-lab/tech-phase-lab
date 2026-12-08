@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ABOUT, asOfLine, filterInsiders, money, parseWhaleSnapshot, quarterLabel, roleLabel, signedPoints, sortBuybacks, sortInstitutions, sortShort,
+import { ABOUT, asOfLine, awaitedQuarter, INSIDER_PAGE, insiderMore, filterInsiders, money, parseWhaleSnapshot, quarterLabel, roleLabel, signedPoints, sortBuybacks, sortInstitutions, sortShort,
   whaleMovesAccess, whaleMovesEnabled, monthDay, dateStack, SORTS, WHALE_TABS, DEFAULT_WHALE_TAB } from "../lib/research/whale-moves.ts";
 
 const now = Date.UTC(2026, 10, 22);
@@ -89,13 +89,13 @@ test("labels: quarter months, officer titles, the as-of line and the owner's i t
   assert.equal(roleLabel("EVP & Chief Financial Officer", true), "CFO");
   assert.equal(roleLabel("President and Chief Executive Officer, Director", true), "CEO・取締役");
   const data = parseWhaleSnapshot(snapshot);
-  assert.equal(asOfLine("institutions", data, true), "6月末時点・13F（四半期ごとに更新）");
+  assert.equal(asOfLine("institutions", data, true, false, new Date("2026-08-01")), "6月末時点・13F（四半期ごとに更新）");
   assert.equal(asOfLine("short", data, true), "11月14日時点・FINRA（月2回更新）");
   assert.match(ABOUT.institutions.ja, /100%を超える銘柄があります。$/);
   // English view (Nov 22 review): "Nov 14" dates, no Japanese text, no advice words in labels.
   assert.equal(quarterLabel("2026-09-30", false), "Jul–Sep");
   assert.equal(monthDay("2026-11-14", false), "Nov 14");
-  assert.equal(asOfLine("institutions", data, false), "As of end-Jun · 13F (updated quarterly)");
+  assert.equal(asOfLine("institutions", data, false, false, new Date("2026-08-01")), "As of end-Jun · 13F (updated quarterly)");
   assert.equal(asOfLine("short", data, false), "As of Nov 14 · FINRA (updated twice a month)");
   assert.equal(roleLabel("President and Chief Executive Officer, Director", false), "CEO · Director");
   const screen = read("../app/research/whales/screen.tsx");
@@ -186,4 +186,45 @@ test("whale tracks: the tabs never run together; English falls back to 13px, the
   assert.doesNotMatch(css, /:lang\(ja\)/);
   assert.deepEqual(WHALE_TABS.map(tab => tab.ja), ["役員売買", "自社株買い", "空売り", "機関"]);
   assert.deepEqual(WHALE_TABS.map(tab => tab.en), ["Insiders", "Buybacks", "Short interest", "Institutions"]);
+});
+
+// Owner pack member-audit-1208 P20: on Dec 8 the end-June 13F figures were the newest SEC had published (its latest data set is the
+// Jun–Aug filing window; the Sep–Nov one, with the end-September holdings, comes out after Nov 30). The page says so.
+test("13F: the end-June figures say the end-September data set is not out yet (P20)", () => {
+  const data = parseWhaleSnapshot(snapshot);
+  const dec8 = new Date("2026-12-08T00:00:00Z");
+  assert.equal(awaitedQuarter("2026-06-30", dec8), 9);
+  assert.equal(asOfLine("institutions", data, true, false, dec8), "6月末時点・13F（9月末分はSECのデータ公開待ち）");
+  assert.equal(asOfLine("institutions", data, false, false, dec8), "As of end-Jun · 13F (end-Sep data not yet released by the SEC)");
+  assert.equal(awaitedQuarter("2026-06-30", new Date("2026-09-15")), null, "the next quarter has not ended");
+  assert.equal(awaitedQuarter("2026-06-30", new Date("2027-03-15")), null, "too late to be timing: the plain line");
+  assert.equal(awaitedQuarter("2026-09-30", new Date("2027-01-20")), 12);
+  assert.equal(asOfLine("institutions", data, true, true, dec8), "2026年6月末時点・13F（四半期ごとに更新）", "the tour's sample keeps its line");
+});
+
+// P21: English amounts carry three significant figures, like the Japanese ones (NTNX 5,010万ドル read $50M).
+test("English amounts: three significant figures, rolling over to the next unit (P21)", () => {
+  assert.equal(money(50100000, false), "$50.1M");
+  assert.equal(money(50100000, true), "5,010万ドル");
+  assert.equal(money(12500000, false), "$12.5M");
+  assert.equal(money(14200000000, false), "$14.2B");
+  assert.equal(money(5010000, false), "$5.01M");
+  assert.equal(money(999600000, false), "$1B");
+  assert.equal(money(9996000, false), "$10M");
+  assert.equal(money(50000000, false), "$50M");
+});
+
+// Owner pack audit-fixes-1208 §C4: 20 filings first, then 20 more each tap; 買いだけ・売りだけ start again from 20.
+test("insiders: 20 at a time with 「もっと見る（20件）」 and 「残り ○件」 (§C4)", () => {
+  assert.equal(INSIDER_PAGE, 20);
+  assert.deepEqual(insiderMore(20, 336, true), { button: "もっと見る（20件）", left: "残り 316件" });
+  assert.deepEqual(insiderMore(320, 336, true), { button: "もっと見る（16件）", left: "残り 16件" });
+  assert.deepEqual(insiderMore(20, 336, false), { button: "Show 20 more", left: "316 remaining" });
+  assert.equal(insiderMore(20, 20, true), null);
+  assert.equal(insiderMore(12, 12, false), null);
+  const screen = read("../app/research/whales/screen.tsx");
+  assert.match(screen, /const \[count, setCount\] = useState\(INSIDER_PAGE\);/);
+  assert.match(screen, /const items = all\.slice\(0, count\);/);
+  assert.match(screen, /onClick=\{\(\) => setCount\(n => n \+ INSIDER_PAGE\)\}/);
+  assert.match(screen, /<Insiders key=\{sort\} data=\{data\} sort=\{sort\} ja=\{ja\} \/>/, "a new filter starts again from 20");
 });
