@@ -22,7 +22,7 @@ const billingData = load("../app/research/account/billing/billing-data.ts", disp
 const sheets = load("../app/research/account/account-sheets.tsx", {
   "./billing/billing-data": billingData,
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
-  "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
+  "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "" },
   "./avatars": avatars,
   "./account-data": data,
 });

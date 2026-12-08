@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { billingRequest, postCardForm, sandboxApproval } from "@/lib/membership/billing-client";
+import { billingRequest, paypalButtonCheckout, postCardForm, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
+import { loadPaypalSdk, proSubscriptionButtons } from "@/lib/membership/paypal-sdk";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
 import { dayLabel } from "./billing/billing-data";
@@ -25,12 +26,49 @@ function Sheet({ title, onClose, children, plain = false, dismissible = true, cl
   </div>;
 }
 
-/** Start a checkout and go straight to PayPal. The server chooses the PayPal plan from currency and period; no plan id is sent.
- * consentAt: when the member ticked 「利用規約とプライバシーポリシーに同意する」 above the button; the server refuses a checkout without it. */
-export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Promise<unknown>, currency: "JPY" | "USD", period: "month" | "year", consentAt: string) {
+/** Start a checkout. The server chooses the PayPal plan from currency and period; no plan id is sent.
+ * consentAt: when the member ticked 「利用規約とプライバシーポリシーに同意する」 above the button; the server refuses a checkout without it.
+ * Returns what the PayPal button sheet needs (owner, Dec 8: PayPal log-in only, no guest card). An older billing service that does
+ * not send the subscription and client ids still gets the old redirect to PayPal's page. */
+export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Promise<unknown>, currency: "JPY" | "USD", period: "month" | "year", consentAt: string): Promise<PaypalButtonCheckout | null> {
   await refresh(true);
   const result = await billingRequest("create", { currency, period, acceptedTerms: mode === "live" ? "pro-live-v1" : "sandbox-v1", consentAt }, AbortSignal.timeout(20_000), mode);
+  const button = paypalButtonCheckout(result);
+  if (button) return button;
   window.location.assign(sandboxApproval(result.approvalUrl, mode));
+  return null;
+}
+
+/** PayPal's own log-in button for the subscription the server just created (no card button, no guest card in PayPal's window).
+ * Pressing it opens PayPal's window; approval goes on to the billing page, which confirms with PayPal before anything changes. */
+export function PaypalSheet({ ja, checkout, onClose }: { ja: boolean; checkout: PaypalButtonCheckout; onClose: () => void }) {
+  const t = (a: string, b: string) => ja ? a : b;
+  const box = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"loading" | "ready" | "approved" | "error">("loading");
+  useEffect(() => {
+    let active = true, close: (() => Promise<void>) | undefined;
+    loadPaypalSdk(checkout.clientId).then(async paypal => {
+      if (!active || !box.current) return;
+      const buttons = proSubscriptionButtons(paypal, checkout, {
+        onApproved: path => { setState("approved"); window.location.assign(path); },
+        onCancel: () => undefined, // PayPal's window was closed: the sheet stays, the member may press the button again.
+        onError: () => { if (active) setState("error"); },
+      });
+      if (!buttons.isEligible()) throw Error("paypal-sdk");
+      close = buttons.close;
+      await buttons.render(box.current);
+      if (active) setState(current => current === "loading" ? "ready" : current);
+    }).catch(() => { if (active) setState("error"); });
+    return () => { active = false; void close?.().catch(() => {}); };
+  }, [checkout]);
+  return <Sheet title={t("PayPalでお支払い", "Pay with PayPal")} onClose={onClose} plain dismissible={state !== "approved"}>
+    <p className={styles.paypalNote}>{t("PayPalにログインしてお支払いください。PROの自動更新は、PayPalアカウントでのお支払いのみです。", "Log in to PayPal to pay. PRO renews automatically and needs a PayPal account.")}</p>
+    <div ref={box} className={styles.paypalBox} data-paypal-button="" aria-busy={state === "loading"} />
+    {state === "loading" && <p className={styles.paypalWait} role="status">{t("PayPalのボタンを読み込んでいます…", "Loading the PayPal button…")}</p>}
+    {state === "approved" && <p className={styles.paypalWait} role="status">{t("お申し込みを確認しています…", "Confirming your subscription…")}</p>}
+    {state === "error" && <p className={styles.err} role="alert">{t("PayPalを開けませんでした。時間をおいて、もう一度お試しください。", "Could not open PayPal. Please try again shortly.")}</p>}
+    <button type="button" className={styles.sCancel} disabled={state === "approved"} onClick={onClose}>{t("キャンセル", "Cancel")}</button>
+  </Sheet>;
 }
 /** Card (ROBOT PAYMENT, live only): the server opens the checkout and builds ROBOT PAYMENT's form; the browser posts it there. */
 export async function startCardCheckout(period: "month" | "year", consentAt: string, language: "ja" | "en", email: string | null) {

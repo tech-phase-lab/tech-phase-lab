@@ -6,7 +6,8 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, PaypalSheet, startCardCheckout, startCheckout, type Mode } from "./account-sheets";
+import type { PaypalButtonCheckout } from "@/lib/membership/billing-client";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -98,6 +99,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const [renewalBusy, setRenewalBusy] = useState(false);
   const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume" | "contact">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
+  // PRO by PayPal: the server-created subscription, opened with PayPal's log-in button in a sheet (owner, Dec 8: no guest card).
+  const [paypalCheckout, setPaypalCheckout] = useState<PaypalButtonCheckout | null>(null);
   // Card payment (ROBOT PAYMENT) is offered only when the server says so for this member (flag, audience, owner accounts). The server
   // decides it before sending the page (render.tsx), so the card never shows the PayPal-only button first (owner pack pro-page-flash-1204).
 
@@ -197,6 +200,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   useEffect(() => { const id = setTimeout(() => setPatient(true), 3000); return () => clearTimeout(id); }, []);
   const settled = patient || profile.state === "error" || (profile.state !== "loading" && (owner || (contract.state !== "loading" && resolute.state !== "loading")));
   const closePlain = useCallback(() => setSheet(""), []);
+  const closePaypal = useCallback(() => setPaypalCheckout(null), []);
   const ownerPreviewNote = <p className={styles.previewBar}>{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や権限には反映されません。", "Previewing the view. Amounts and dates are samples. Actions here change nothing real.")}</p>;
 
   async function saveAvatar(id: string) { setProfile({ state: "ok", value: await patchProfile({ icon: id }) }); }
@@ -206,7 +210,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   async function subscribe(currency: "JPY" | "USD", period: "month" | "year", consentAt: string) {
     if (!mode || checkout.busy) return;
     setCheckout({ busy: true, error: "" });
-    try { await startCheckout(mode, refresh, currency, period, consentAt); }
+    try { const button = await startCheckout(mode, refresh, currency, period, consentAt); if (button) { setPaypalCheckout(button); setCheckout({ busy: false, error: "" }); } }
     catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
   }
 
@@ -423,6 +427,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
     {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
+    {paypalCheckout && <PaypalSheet ja={ja} checkout={paypalCheckout} onClose={closePaypal} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       (window as { techPhaseAccountLeaving?: boolean }).techPhaseAccountLeaving = true; window.dispatchEvent(new Event("tech-phase:account-leaving"));
       forgetMemberHint();

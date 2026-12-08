@@ -33,6 +33,10 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now })
       return closed;
     } catch { return false; }
   }
+  // What the site's PayPal JS SDK button needs (no guest card path for PRO, owner Dec 8): the PayPal subscription id this checkout
+  // created and the public client id of the app that created it. Both are public (PayPal puts them in the browser anyway).
+  const sdk = paypalId => typeof paypal.clientId === 'string' && paypal.clientId && /^I-[A-Z0-9]{8,32}$/.test(paypalId ?? '')
+    ? { paypalId, clientId: paypal.clientId } : {};
   return {
     releaseLapsed,
     async start(userId, currency, acceptedTerms, period = 'month', consentAt) {
@@ -53,14 +57,14 @@ export function checkoutService({ store, paypal, termsVersion, now = Date.now })
         const resumed = row.resumed === true;
         row = await store.attach(userId, row.id, remote.id);
         logCheckoutCreated({ provider: 'paypal', currency: row.currency, minor: row.minor, resumed });
-        return { id: row.id, approvalUrl: remote.approvalUrl };
+        return { id: row.id, approvalUrl: remote.approvalUrl, ...sdk(remote.id) };
       }
       const remote = await paypal.get(row.paypal_id);
       if (remote.id !== row.paypal_id || remote.custom_id !== row.id) throw Error('SUBSCRIPTION_MISMATCH');
       // An open PayPal checkout (it already has a PayPal subscription) is always resumed.
       logCheckoutCreated({ provider: 'paypal', currency: row.currency, minor: row.minor, resumed: true });
       return { id: row.id, status: remote.status,
-        approvalUrl: remote.status === 'APPROVAL_PENDING' ? approvalUrl(remote,paypal.environment ?? 'sandbox') : null };
+        ...(remote.status === 'APPROVAL_PENDING' ? { approvalUrl: approvalUrl(remote,paypal.environment ?? 'sandbox'), ...sdk(remote.id) } : { approvalUrl: null }) };
     },
     async cancel(userId, id) {
       const row = await store.get(userId,id);

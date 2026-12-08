@@ -27,7 +27,7 @@ const avatars = load("../app/research/account/avatars.ts");
 const link = { default: ({ children, prefetch: _prefetch, ...props }) => createElement("a", props, children) };
 const sheetsWith = (billingClient = {}) => load("../app/research/account/account-sheets.tsx", {
   "next/link": link, "./avatars": avatars, "./account-data": data, "./billing/billing-data": billingData,
-  "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "", ...billingClient },
+  "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingRequest: async () => { throw Error("not called"); }, sandboxApproval: () => "", ...billingClient },
 });
 const sheets = sheetsWith();
 
@@ -98,7 +98,7 @@ async function mountCancel({ lang = "ja", value = contract(), cancelWorks = true
     "../account-data": { readContract: v => v, getJson: async url => { calls.push(url); return current; } },
     "../billing/billing-data": billingData,
     "./card-stop": load("../app/research/account/cancel/card-stop.tsx", { "../copy-button": load("../app/research/account/copy-button.tsx"), "../account-data": data }),
-    "@/lib/membership/billing-client": { billingSummary: v => v, billingRequest: async (action, body) => {
+    "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingSummary: v => v, billingRequest: async (action, body) => {
       calls.push(body ? `${action}:${body.id}` : action);
       if (action === "status") return { subscription: { id: "sub-1", state: "active" } };
       if (action === "cancel") { if (!cancelWorks) throw Error("billing-unavailable"); current = { ...current, status: "renewal-stopped", autoRenew: false }; return {}; }

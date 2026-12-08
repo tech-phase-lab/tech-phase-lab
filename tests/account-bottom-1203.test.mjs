@@ -95,7 +95,7 @@ test("contact opens a sheet (no FAQ link, no mailto:) and deletion is the last r
 
 test("contact sheet: the address, copy, Gmail and close; Gmail with the address filled in on iPhone and elsewhere", () => {
   const sheets = load("../app/research/account/account-sheets.tsx", {
-    "@/lib/membership/billing-client": {}, "./avatars": { INITIAL: "initial", TILES: [], tileBackground: () => "", tileById: () => null },
+    "@/lib/membership/billing-client": {}, "@/lib/membership/paypal-sdk": {}, "./avatars": { INITIAL: "initial", TILES: [], tileBackground: () => "", tileById: () => null },
     "./billing/billing-data": { dayLabel: () => "" },
   });
   assert.equal(sheets.SUPPORT_EMAIL, "support@techphase.app");
