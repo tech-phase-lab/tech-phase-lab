@@ -9,7 +9,7 @@
   "periodEnd": "2026-09-30",
   "reviewedOn": "2026-11-25",
   "currency": "TWD",
-  "basis": {"eps": "TIFRS diluted EPS per common share, NT$ (US$4.60 per ADR unit)", "grossMargin": "TIFRS (no adjusted measure)", "guidance": "The company guides in US dollars (US$52.3B to US$54.3B). Converted here at the company's own assumption of US$1 = NT$31.8."},
+  "basis": {"eps": "TIFRS diluted EPS per common share, NT$ (US$4.60 per ADR unit)", "grossMargin": "TIFRS (no adjusted measure)", "guidance": "The company guides in US dollars (US$52.3B to US$54.3B). Converted here at the company's own assumption of US$1 = NT$31.8.", "guidanceJa": "会社の見通しは523〜543億ドル。ここでは会社想定の1ドル＝31.8台湾ドルで換算しています。"},
   "sources": [
     {"url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm", "title": "TSMC Reports Third Quarter EPS of NT$29.43 (Form 6-K, Exhibit 99.1)", "location": "Earnings release text, fourth quarter 2026 outlook, consolidated results table"},
     {"url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26presentatione.htm", "title": "TSMC 2026 Third Quarter Earnings Conference presentation (Form 6-K, Exhibit 99.2)", "location": "Statements of Comprehensive Income, Cash Flows, Future Outlook"},

@@ -4,13 +4,13 @@ import Link from "next/link";
 import ProTag from "../pro-experience/pro-tag";
 import type { Copy } from "@/lib/research/data";
 import type { Dive, DiveCard, DiveHistory, DiveNumbers, DiveSection } from "@/lib/research/watch-earnings";
-import { diveMoney, divePerShare, diveScaled, diveUnit, type DiveCurrency } from "@/lib/research/dive-money";
+import { diveMoney, divePerShare, diveScaled, diveUnit, fixedHalfUp, type DiveCurrency } from "@/lib/research/dive-money";
 import styles from "./earnings-dive.module.css";
 
 type Lang = "ja" | "en";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const releasedLabel = (releasedOn: string, lang: Lang) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(releasedOn); return !m ? "" : lang === "ja" ? `${Number(m[2])}/${Number(m[3])}発表` : `Reported ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`; };
-const trim = (value: number, places: number) => { const text = value.toFixed(places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
+const trim = (value: number, places: number) => { const text = fixedHalfUp(value, places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
 /** Enough decimals that a narrow range never reads as one number (review, Dec 1: PLTR's $2,649–2,653M showed as "$2.65–2.65B"). */
 export const rangePlaces = (low: number, high: number, currency: DiveCurrency, places: number, lang: Lang = "en") => {
   let p = places;
@@ -92,11 +92,15 @@ function Change({ card, numbers, history, periodQuarter, currency, lang }: { car
 function Caution({ card, numbers, marginLabel, lang }: { card: DiveCard; numbers: DiveNumbers; marginLabel: Copy; lang: Lang }) {
   const seg = numbers.segments?.find(s => s.key === card.segment);
   const gm = numbers.grossMargin, guide = numbers.guidance?.grossMarginPercent;
-  const below = gm && guide != null ? guide < gm.current : null;
+  // As shown (two places at most): an outlook midpoint that reads the same as this quarter is "in line", never above or below (member
+  // audit P04, Dec 8: CRDO 68% against a 67–69% outlook was called "above").
+  const level = gm && guide != null ? (trim(guide, 2) === trim(gm.current, 2) ? "same" : guide < gm.current ? "below" : "above") : null;
+  const below = level === "below";
   const lower = gm && guide != null ? <div className={styles.lower}>
       <Bar label={lang === "ja" ? `${marginLabel.ja} 今回の実績` : `${marginLabel.en}: this quarter`} value={`${trim(gm.current, 2)}%`} width={gm.current} tone="blue" />
       <Bar label={lang === "ja" ? `${marginLabel.ja} 次期の見通し` : `${marginLabel.en}: next quarter outlook`} value={`${lang === "ja" ? "約" : "~"}${trim(guide, 2)}%`} width={guide} tone={below ? "red" : "gold"} />
-      <p className={styles.note}>{lang === "ja" ? `見通しは、今回の実績を${below ? "下回" : "上回"}ります` : `The outlook is ${below ? "below" : "above"} this quarter's result`}</p>
+      <p className={styles.note}>{level === "same" ? (lang === "ja" ? "見通しの中央値は、今回の実績とほぼ同じ水準です" : "The midpoint is roughly in line with this quarter’s result.")
+        : lang === "ja" ? `見通しは、今回の実績を${below ? "下回" : "上回"}ります` : `The outlook is ${below ? "below" : "above"} this quarter's result`}</p>
     </div> : null;
   return <Shell id="caution" heading={CARD_HEADINGS.caution} card={card} lang={lang} tail={gm && guide != null ? lower : null}>
     {seg && <><Bar label={lang === "ja" ? "前四半期" : "Previous quarter"} value={`${trim(seg.previousOperatingMargin, 1)}%`} width={seg.previousOperatingMargin} tone="blue" />

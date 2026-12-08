@@ -29,6 +29,12 @@ const list = (value: unknown, max: number): unknown[] => {
   if (!Array.isArray(value) || value.length > max) throw Error("Invalid analysis list");
   return value;
 };
+/** Literal Japanese headings of stored analyses, in the site's earnings terms (member audit P07, Dec 8, MRVL). Headings only: a body
+ * sentence keeps its own wording. */
+const HEADING_TERMS: [string, string][] = [["利益率の橋渡し", "GAAPと調整後の差"], ["営業キャッシュの記録", "営業CFが過去最高"], ["全株式取引", "全額株式交換による買収"]];
+export function headingTerms(heading: DeepCopy): DeepCopy {
+  return { ...heading, ja: HEADING_TERMS.reduce((text, [from, to]) => text.split(from).join(to), heading.ja) };
+}
 const CASES = ["base", "upside", "reassessment"] as const;
 const FALLBACK_HEADLINE: DeepCopy = { ja: "この決算の要点", en: "Key points of this release" };
 
@@ -50,7 +56,7 @@ export function parseDeepAnalyses(value: unknown): DeepAnalysis[] {
       const sections: DeepSection[] = r.sections == null ? points.map(point => ({ ...point, heading: null }))
         : list(r.sections, 5).map(raw => {
           const s = raw as Record<string, unknown>;
-          return { ...copy(s), heading: s?.heading == null ? null : withJapaneseMoney(copy(s.heading, 80)) };
+          return { ...copy(s), heading: s?.heading == null ? null : withJapaneseMoney(headingTerms(copy(s.heading, 80))) };
         }).flatMap(money);
       if (!sections.length) throw Error("Invalid analysis");
       const scenarios = list(r.scenarios, 3).map(raw => {

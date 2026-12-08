@@ -13,7 +13,7 @@
   "eps": "GAAP diluted (no adjusted EPS is reported, so adjustedEPS is null)",
   "grossMargin": "not reported (null)",
   "segmentMargin": "segment EBITDA margin as reported by the company",
-  "guidance": "Full-year guidance only; no quarterly revenue guidance."
+  "guidance": "Full-year guidance only; no quarterly revenue guidance.", "guidanceJa": "通期の見通しだけで、四半期の売上見通しはありません。"
  },
  "sources": [
   {
