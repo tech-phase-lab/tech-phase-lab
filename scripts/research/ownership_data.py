@@ -678,11 +678,34 @@ def _number(text):
         return None
 
 
+TITLE_WORDS = re.compile(r'\b(officer|president|chief|counsel|secretary|treasurer|controller|chair\w*|ceo|cfo|coo|cto|evp|svp)\b', re.I)
+
+
+def title_from_remarks(remarks, fallback):
+    """The officer title a filer put in the form's remarks when the title box says 「See Remarks」 (member-audit-1208: Palantir's CEO
+    read "See Remarks"). 「Officer title: Chief Executive Officer. This Form 4 …」 gives the text after "title:" up to the sentence end;
+    a short remark that is itself a title ("Chief Financial Officer") is used whole; anything else gives the plain fallback, never
+    "See Remarks"."""
+    text = ' '.join((remarks or '').split())
+    found = re.search(r'\btitle(?:\(s\))?\s*[:\-]\s*([^.;]+)', text, re.I)
+    if found and TITLE_WORDS.search(found.group(1)):
+        return found.group(1).strip()[:120]
+    first = re.split(r'(?<=[a-z\)])\.\s', text, maxsplit=1)[0].rstrip('.').strip()
+    if first and len(first) <= 80 and TITLE_WORDS.search(first) and not re.search(r'\bsee\b', first, re.I):
+        return first
+    return fallback
+
+
+def _see_remarks(title):
+    return re.fullmatch(r'\s*(see|refer to)\s+(the\s+)?remarks?(\s+below)?\.?\s*', title or '', re.I) is not None
+
+
 def parse_form4(xml_bytes):
     """[{...}] transaction rows (non-derivative table only: shares of the stock itself)."""
     root = ET.fromstring(xml_bytes)
     footnotes = {f.get('id'): ' '.join(''.join(f.itertext()).split()) for f in root.iter('footnote')}
     plan_flag = (root.findtext('aff10b5One') or '').strip().lower()
+    remarks = root.findtext('remarks') or ''
     names, roles = [], []
     for owner in root.findall('reportingOwner'):
         names.append((owner.findtext('reportingOwnerId/rptOwnerName') or '').strip())
@@ -691,13 +714,15 @@ def parse_form4(xml_bytes):
             continue
         flag = lambda key: (rel.findtext(key) or '').strip().lower() in ('1', 'true')
         if flag('isOfficer'):
-            roles.append((rel.findtext('officerTitle') or 'Officer').strip())
+            title = (rel.findtext('officerTitle') or 'Officer').strip()
+            roles.append(title_from_remarks(remarks, 'Officer') if _see_remarks(title) else title)
         if flag('isDirector'):
             roles.append('Director')
         if flag('isTenPercentOwner'):
             roles.append('10% Owner')
         if flag('isOther'):
-            roles.append((rel.findtext('otherText') or 'Other').strip())
+            other = (rel.findtext('otherText') or 'Other').strip()
+            roles.append(title_from_remarks(remarks, 'Other') if _see_remarks(other) else other)
     rows = []
     for line, tx in enumerate(root.findall('nonDerivativeTable/nonDerivativeTransaction')):
         code = _text(tx, 'transactionCoding/transactionCode')
@@ -731,6 +756,10 @@ def recent_filings(submissions):
 def run_form4(db, tickers, config, ciks, stop_event=None, lookback_days=FORM4_LOOKBACK_DAYS, max_fetch=FORM4_MAX_PER_RUN):
     since = (date.today() - timedelta(days=lookback_days)).isoformat()
     fetched = stored = 0
+    # Forms stored before the remarks were read for the title (member-audit-1208) are read once more: their rows are replaced
+    # with the title; a remark without one leaves "Officer", so they are not read again.
+    db.execute("DELETE FROM ownership_form4_seen WHERE accession IN (SELECT DISTINCT accession FROM ownership_insider_trades "
+               "WHERE lower(owner_role) LIKE '%see remark%' AND filed >= ?)", (since,))
     for ticker in tickers:
         if pause(stop_event):
             break
