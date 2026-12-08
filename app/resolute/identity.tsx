@@ -13,7 +13,8 @@ import WallScreen from "./wall/screen";
 import TonightScreen from "./tonight/screen";
 import NewsScreen from "./news/screen";
 import { lastViewSession, viewSession } from "@/lib/resolute/view-memory";
-export default function ResoluteIdentity({ simulation=false, notification, extra, thermometerSnapshot }: {thermometerSnapshot?:ThermometerSnapshot;simulation?:boolean;notification?:"alerts"|"morning";extra?:"home"|"tax"|"thermometer"|"notebook"|"wall"|"tonight"|"news"}) {
+import { SignedOutProvider } from "./identity-state";
+function Screens({ simulation=false, notification, extra, thermometerSnapshot }: {thermometerSnapshot?:ThermometerSnapshot;simulation?:boolean;notification?:"alerts"|"morning";extra?:"home"|"tax"|"thermometer"|"notebook"|"wall"|"tonight"|"news"}) {
  const {isLoaded,sessionId:loadedSession}=useAuth();
  useDiagnosisSessionIdentity(isLoaded,loadedSession);
  // A new sign-in (or sign-out) forgets what the previous one was shown. Until sign-in has loaded on this page, the
@@ -32,4 +33,9 @@ export default function ResoluteIdentity({ simulation=false, notification, extra
  if(notification)return <NotificationScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} mode={notification}/>;
  return simulation ? <SimulationScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} /> :
  <DiagnosisScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} draftSession={sessionId ?? undefined} />;
+}
+/** The screens, told when the identity SDK has loaded with no session (identity-state.ts: no 401 retries for a signed-out visitor). */
+export default function ResoluteIdentity(props: {thermometerSnapshot?:ThermometerSnapshot;simulation?:boolean;notification?:"alerts"|"morning";extra?:"home"|"tax"|"thermometer"|"notebook"|"wall"|"tonight"|"news"}) {
+ const {isLoaded,sessionId}=useAuth();
+ return <SignedOutProvider value={isLoaded && !sessionId}><Screens {...props}/></SignedOutProvider>;
 }

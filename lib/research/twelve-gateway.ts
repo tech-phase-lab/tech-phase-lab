@@ -107,5 +107,5 @@ const dataCache: SlotStore = {
 // Specs marked `durable` are also kept by the monitor (lib/research/twelve-copies.ts): the runtime cache loses copies within hours.
 /** A refresh started for a stale answer (specs marked `swr`) keeps running after the response is sent (`after`, the platform's waitUntil);
  * outside a request (the minute job, tests) it simply runs on. */
-const keepRunning = (work: Promise<unknown>) => { try { after(() => work.catch(() => undefined)); } catch { void work.catch(() => undefined); } };
+export const keepRunning = (work: Promise<unknown>) => { try { after(() => work.catch(() => undefined)); } catch { void work.catch(() => undefined); } };
 export const sharedReader = createReader(dataCache, Date.now, durableCopies, keepRunning);

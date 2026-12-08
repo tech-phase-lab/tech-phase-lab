@@ -63,7 +63,7 @@ test("a pressed result starts its profile and its light price read before the cl
   assert.doesNotMatch(prefetch, /factsUrl|facts\?/, "the figures cost the provider's heavier reads");
   // The card's first read takes a warm answer (10 seconds, used once); later reads ask again as before.
   assert.match(market, /const WARM_MS = 10_000;/);
-  assert.match(market, /const warmed = first \? takeWarm\(url\) : null;\n        first = false;/);
+  assert.match(market, /const warmed = !early && first \? takeWarm\(url\) : null;\n        first = false;/);
   assert.match(market, /warm\.delete\(url\);/);
   assert.match(market, /fetch\(url, \{ signal, cache: "no-store" \}\)/);
   assert.match(market, /export const quotesUrl = /);
