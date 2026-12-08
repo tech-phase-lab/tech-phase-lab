@@ -18,6 +18,9 @@ test('in the display check no API is called and every action is inert', () => {
   assert.match(screen, /if \(preview \|\| handingOff\) return; \/\/ the display check never calls the billing service/);
   assert.doesNotMatch(screen, /setRestart|UpgradeSheet/, 'nothing on the billing page buys (見本1-2, Dec 2)');
   assert.match(screen, /if \(preview\) \{ e\.preventDefault\(\); return; \}/);
-  assert.equal((screen.match(/onClick=\{preview \? e => e\.preventDefault\(\) : undefined\}/g) ?? []).length, 2, 'the PayPal change link and 「PROを解約する」');
+  // audit-fixes-1208 D2: the PayPal change link says why it does nothing; 「PROを解約する」 opens the cancel screen's display check.
+  assert.match(screen, /onClick=\{preview \? e => \{ e\.preventDefault\(\); setNotice\("preview-locked"\); \} : undefined\}/);
+  assert.match(screen, /"preview-locked": t\("表示の確認中のため、操作はできません"/);
+  assert.match(screen, /href=\{preview \? "\/research\/account\/cancel\?preview=1" : "\/research\/account\/cancel"\}/);
   assert.match(screen, /表示の確認中です。金額や日付は表示例です。/);
 });

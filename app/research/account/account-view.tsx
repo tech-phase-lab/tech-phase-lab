@@ -65,6 +65,10 @@ const subscribeNudge = (notify: () => void) => { nudgeListeners.add(notify); ret
 const nudgeSnapshot = () => { try { return Number(localStorage.getItem(NUDGE_KEY)) > Date.now() ? "hidden" : "shown"; } catch { return "shown"; } };
 function closeNudge() { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 14 * 86_400_000)); } catch { /* optional */ } nudgeListeners.forEach(listener => listener()); }
 
+/** View mode FREE / PRO (audit-fixes-1208 D2): the owner opens the member's billing and cancel pages with sample values; the confirm is locked there. */
+export const PREVIEW_BILLING = "/research/account/billing?preview=active&period=year&currency=JPY";
+export const PREVIEW_CANCEL = "/research/account/cancel?preview=1";
+
 /** view "pro": the PRO page (/research/pro, owner pack account-compact-1203) shows only the PRO plan card (the full sign-up card for
  * FREE readers, the subscribed card for members); the account page shows a compact card that links there. */
 export default function AccountView({ ja, member, billingAvailable, cardAvailable = false, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; cardAvailable?: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
@@ -295,11 +299,12 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
               <div><span>{t("次の請求日", "Next billing")}</span><b>{preview ? t("（表示例）", "(sample)") : c?.nextBillingAt ? dayLabel(c.nextBillingAt, ja) : "—"}</b></div>
               <div><span>{t("お支払い", "Payment")}</span><b>{c?.paymentMethod?.provider === "card" ? t("カード", "Card") : "PayPal"}</b></div>
             </div>
-            {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false} onClick={preview ? e => e.preventDefault() : undefined}>{t("お支払いと履歴", "Billing & history")}</Link>}
+            {/* View mode (audit-fixes-1208 D2): the owner opens the same billing page as a member, with sample values and nothing that can be confirmed. */}
+            {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href={preview ? PREVIEW_BILLING : "/research/account/billing"} prefetch={false}>{t("お支払いと履歴", "Billing & history")}</Link>}
           </>}
       </div>
       {(mode || preview) && activeContract && <Link className={styles.cancelLink} href="/research/account/cancel" prefetch={false}>{t("PROを解約する", "Cancel PRO")}</Link>}
-      {preview && <button type="button" className={styles.cancelLink} disabled>{t("PROを解約する", "Cancel PRO")}</button>}
+      {preview && <Link className={styles.cancelLink} href={PREVIEW_CANCEL} prefetch={false}>{t("PROを解約する", "Cancel PRO")}</Link>}
     </>;
 
   // ---- the account page's compact PRO card (owner pack account-compact-1203): the full sign-up card lives on /research/pro.
@@ -423,7 +428,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     <div className={styles.sl}>{t("通知・セキュリティ", "Notifications & security")}</div>
     {security}
 
-    {!owner && <>
+    {/* Members, and the owner in view mode FREE / PRO (audit-fixes-1208 D2). The owner's own view keeps the owner menu instead. */}
+    {(!owner || preview) && <>
       <div className={styles.sl}>{t("サポート", "Support")}</div>
       <div className={styles.cd} style={{ marginTop: 0 }}>
         {row(I.doc, t("よくある質問・使い方", "FAQ & help"), { href: "/research/faq#add-to-home" })}
@@ -441,7 +447,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
     {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
-    {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
+    {sheet === "delete" && <DeleteAccountSheet ja={ja} operator={owner} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       (window as { techPhaseAccountLeaving?: boolean }).techPhaseAccountLeaving = true; window.dispatchEvent(new Event("tech-phase:account-leaving"));
       forgetMemberHint();
       try { await clerk.signOut({ redirectUrl: "/research?account=deleted" }); } catch { /* the session already ended with the account */ }

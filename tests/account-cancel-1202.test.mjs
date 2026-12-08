@@ -296,7 +296,8 @@ test("the operator account still cannot be deleted and says so; English deletion
     assert.equal(en.host.querySelector("[data-need-tick]").textContent, "Please check the box to confirm");
   } finally { await en.done(); }
   // The account page passes what it already knows about RESOLUTE; the deletion mechanics are untouched.
-  assert.match(read("../app/research/account/account-view.tsx"), /<DeleteAccountSheet ja=\{ja\} resoluteBought=\{resolute\.state === "bought"\}/);
+  // audit-fixes-1208 D2: the owner (view mode) also tells the sheet it is the operator account.
+  assert.match(read("../app/research/account/account-view.tsx"), /<DeleteAccountSheet ja=\{ja\} operator=\{owner\} resoluteBought=\{resolute\.state === "bought"\}/);
 });
 
 test("the privacy policy says how payment records are kept after deletion (ja and en)", async () => {

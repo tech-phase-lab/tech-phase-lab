@@ -110,14 +110,17 @@ const delRow = (icon: ReactNode, ring: string, name: string, note: string, mark:
   <span className={`${styles.delDot} ${ring}`}>{icon}</span><span className={styles.delText}><b>{name}</b><small>{note}</small></span></div>;
 
 /** 見本 (owner pack account-delete-sheet-1206): a red "cannot be undone" line, then saved data always, PRO and RESOLUTE only for members they apply to, the tick, then the button. */
-export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDeleted }: { ja: boolean; resoluteBought?: boolean; onClose: () => void; onDeleted: () => Promise<void> }) {
+export function DeleteAccountSheet({ ja, operator = false, resoluteBought = false, onClose, onDeleted }: { ja: boolean; operator?: boolean; resoluteBought?: boolean; onClose: () => void; onDeleted: () => Promise<void> }) {
   const t = (a: string, b: string) => ja ? a : b;
-  const [info, setInfo] = useState<{ state: "loading" } | { state: "error" } | { state: "ok"; value: DeletionInfo }>({ state: "loading" });
+  // The owner (view mode FREE / PRO, audit-fixes-1208 D2) gets the existing refusal at once; the server refuses the owner accounts too.
+  const [info, setInfo] = useState<{ state: "loading" } | { state: "error" } | { state: "ok"; value: DeletionInfo }>(() => operator
+    ? { state: "ok", value: { canDelete: false, reason: "owner-account", proWillBeCancelled: false, resoluteRenewalWillStop: false, proAccessLostAtDeletion: null } } : { state: "loading" });
   const [confirmed, setConfirmed] = useState(false);
   const [needTick, setNeedTick] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (operator) return;
     const controller = new AbortController();
     fetch("/api/research/account/deletion", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]) })
       .then(async response => { const value = await response.json(); if (!response.ok || typeof value?.canDelete !== "boolean") throw Error("unavailable");
@@ -126,7 +129,7 @@ export function DeleteAccountSheet({ ja, resoluteBought = false, onClose, onDele
         setInfo({ state: "ok", value: { ...value, proAccessLostAtDeletion: lost } }); })
       .catch(() => { if (!controller.signal.aborted) setInfo({ state: "error" }); });
     return () => controller.abort();
-  }, []);
+  }, [operator]);
   async function run() {
     if (busy) return;
     if (!confirmed) { setNeedTick(true); return; }

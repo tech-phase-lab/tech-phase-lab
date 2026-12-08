@@ -158,7 +158,8 @@ test('the page (見本1-2, owner pack Dec 2): お支払い方法, 履歴 and 「
       for (const word of gone) assert.ok(!html.includes(word), `${lang} ${kind}: no ${word}`);
       assert.doesNotMatch(html, /<select|<fieldset|type="checkbox"|年額に切り替える|Switch to yearly/);
       assert.ok(html.includes(lang === 'ja' ? '表示の確認中です' : 'Previewing the view'), 'the sample values are marked');
-      assert.equal(html.includes('href="/research/account/cancel"'), kind === 'active', '「PROを解約する」 only while the plan renews');
+      // In the display check it opens the cancel screen's own display check (audit-fixes-1208 D2).
+      assert.equal(html.includes('href="/research/account/cancel?preview=1"'), kind === 'active', '「PROを解約する」 only while the plan renews');
     }
   }
   const year = render('ja', {mode: 'live', preview: {kind: 'active', period: 'year', currency: 'USD'}});
