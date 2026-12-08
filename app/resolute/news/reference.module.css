@@ -19,6 +19,10 @@
 .tabs { display:flex; gap:6px; padding:5px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.02); }
 .tab { flex:1; border:0; background:none; color:var(--sub); font-family:inherit; font-size:15px; padding:11px 8px; border-radius:999px; cursor:pointer; min-width:0; -webkit-tap-highlight-color:transparent; }
 .tab[aria-selected="true"] { background:linear-gradient(135deg,var(--gold2),var(--gold)); color:var(--gold-ink); font-weight:700; }
+/* The story opened from 今日やること (AD06): a brief gold ring. */
+@keyframes storyFlash { 0%,60% { box-shadow:0 0 0 3px var(--gold),0 0 28px rgba(216,179,106,.45); } 100% { box-shadow:0 0 0 0 transparent; } }
+.card[data-linked] { animation:storyFlash 2.4s ease-out both; scroll-margin-top:72px; }
+@media (prefers-reduced-motion: reduce) { .card[data-linked] { animation:none; box-shadow:0 0 0 3px var(--gold); } }
 .card { background:linear-gradient(180deg,var(--panel),var(--bg2)); border:1px solid var(--line); border-radius:16px; padding:24px 20px; display:flex; flex-direction:column; gap:18px; box-shadow:0 12px 40px rgba(0,0,0,.3); }
 .eyebrow { font-size:12px; color:var(--gold); letter-spacing:.24em; }
 .head { font-family:var(--serif); font-size:20px; line-height:1.7; margin:0; font-weight:700; }

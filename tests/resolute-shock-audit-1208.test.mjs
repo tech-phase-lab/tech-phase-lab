@@ -105,3 +105,19 @@ test('§A6: without today\'s edition, 今日やること never shows 「★○�
  const quiet=todayView({...base,news:[],topStory:null});
  assert.ok(!quiet.tasks.some(t=>t.id==='story'||/のニュースを読む|Read the ★/.test(t.text.ja+t.text.en)));
 });
+
+// ---- AD06 (owner, member-audit-1208): 「★3のニュースを読む」 opens that story and highlights it, on the phone and on the PC. ----
+test('AD06: the task links to its story; the phone opens its tab, the PC opens its card; both are brought into view and highlighted',()=>{
+ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+ const tasks=read('lib/resolute/today-tasks.ts'),news=read('app/resolute/news/screen.tsx'),cards=read('app/resolute/home/shock-section.tsx'),hook=read('app/resolute/features/linked-story.ts');
+ assert.match(tasks,/export const storyHref = \(id: string\) => `\/resolute\/news\?story=\$\{encodeURIComponent\(id\)\}`;/);
+ // PC: the news page sends the story on to the home instead of dropping it.
+ assert.match(news,/router\.replace\(id\?`\/resolute\?story=\$\{encodeURIComponent\(id\)\}#shock-gauge`:'\/resolute#shock-gauge'\)/);
+ assert.match(news,/data-story-id=\{article\.id\} data-linked=\{flash\|\|undefined\}/);
+ assert.match(cards,/useState<string\|null>\(\(\)=>linked\|\|null\)/,'the linked card starts open');
+ assert.match(cards,/data-story-id=\{a\.id\} data-linked=\{flash&&a\.id===linked\|\|undefined\}/);
+ assert.match(hook,/scrollIntoView\(\{block:'start'/);assert.match(hook,/STORY_FLASH_MS=2400/);
+ for(const f of ['app/resolute/news/reference.module.css','app/resolute/home/reference.module.css']){const css=read(f);assert.match(css,/@keyframes storyFlash/,f);assert.match(css,/prefers-reduced-motion: reduce/,f);}
+ // §A6: no link at all on a day without today's edition (the row is not there; see the §A6 test above).
+ assert.match(read('app/resolute/home/today-card.tsx'),/const top=feed\.previous\?undefined:/);
+});
