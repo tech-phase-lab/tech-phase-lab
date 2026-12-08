@@ -131,7 +131,7 @@ Tips shown after choosing:
 | くわしく設定する | More settings |
 | 手数料 | Fees |
 | 確定する損 | Loss to lock in |
-| 今年のほかの利益 | Other gains this year |
+| 今年のほかの利益（特定・一般口座） | Other gains this year (taxable accounts) |
 | あなたの手取りの目安は | Your take-home estimate |
 | この売却の損益 | Profit or loss on these sales |
 | 税金の目安 | Estimated tax |

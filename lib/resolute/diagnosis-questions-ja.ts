@@ -99,17 +99,17 @@ export const QUESTIONS_JA = [
       },
       {
         "id": "m1",
-        "label": "1〜3か月",
+        "label": "1〜3か月未満",
         "val": 1
       },
       {
         "id": "m3",
-        "label": "3〜6か月",
+        "label": "3〜6か月未満",
         "val": 3
       },
       {
         "id": "m6",
-        "label": "6〜12か月",
+        "label": "6〜12か月未満",
         "val": 6
       },
       {
@@ -588,11 +588,11 @@ export const QUESTIONS_JA = [
     "o": [
       {
         "id": "lt10",
-        "label": "〜10%"
+        "label": "10%未満"
       },
       {
         "id": "p10to30",
-        "label": "10〜30%"
+        "label": "10〜30%未満"
       },
       {
         "id": "p30to50",
