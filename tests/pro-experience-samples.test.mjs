@@ -49,7 +49,10 @@ test("the tour's samples never ask the network: no fetch, no API address, no Nex
   assert.match(activity, /\{live && <DeepAnalysisPanel /);
   assert.match(activity, /if \(live\) markSeen\(ticker\)/);
   assert.match(read("../app/research/price/quote-card.tsx"), /const open = link && <Link/);
-  assert.doesNotMatch(read("../app/research/companies/company-directory.tsx"), /useFreshCompanies|useLiveQuotes|fetch\(/); // the list reads no feed at all (ticker + dot only, owner Dec 3)
+  // The 「新着 N」 tag is back (owner, Dec 8); the tour's sample (onOpen) still reads nothing: the hook is disabled for it.
+  assert.doesNotMatch(read("../app/research/companies/company-directory.tsx"), /useLiveQuotes|fetch\(/);
+  assert.match(read("../app/research/companies/company-directory.tsx"), /const fresh=useFreshCompanies\(lang,!onOpen\);/);
+  assert.match(read("../app/research/companies/use-fresh-companies.ts"), /useEffect\(\(\) => \{\n    if \(!enabled\) return;/);
   assert.match(read("../app/research/themes/parts.tsx"), /onSelect\s*\? <button type="button"/);
   // The data module computes everything with fetch disabled.
   const original = globalThis.fetch;

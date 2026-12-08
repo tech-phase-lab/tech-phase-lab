@@ -4,13 +4,16 @@ import Link from 'next/link';
 import type { Language } from '@/lib/research/data';
 import base from '../research.module.css';
 import styles from './company-directory.module.css';
+import { useFreshCompanies } from './use-fresh-companies';
 import { useMemberDisplay, useOwnerAccount } from '../member-display-provider';
 import { companyHref } from '@/lib/research/company-href';
 export type DirectoryCompany = {ticker:string;name:string;sector:{ja:string;en:string};verified:boolean};
 /** `onOpen` (the PRO feature tour's fixed sample): the tiles stay on the page and report the tap; no page is linked.
- * A tile is the ticker, the company name and its status dot (owner, Dec 3: 「ここは名前と点だけ」). No price, new-item tag or legend line. */
+ * A tile is the ticker, the company name and its status dot (owner, Dec 3: 「ここは名前と点だけ」). No price or legend line; the 「新着 N」 tag is back (owner, Dec 8). */
 export default function CompanyDirectory({companies,lang,onOpen}:{companies:DirectoryCompany[];lang:Language;onOpen?:(ticker:string)=>void}) {
  const ja=lang==='ja';
+ // New items per company, as before Dec 3 (owner, Dec 8: 「前みたいに新着1とか書いて」): the 「新着 N」 tag with the blinking mint dot. Price and legend stay removed.
+ const fresh=useFreshCompanies(lang,!onOpen);
  // The company pages are PRO only (owner, Nov 25): without PRO a tile opens the stock's FREE page.
  const ownerAccount=useOwnerAccount(),plan=useMemberDisplay();
  const pro=ownerAccount||plan==='pro';
@@ -20,7 +23,7 @@ export default function CompanyDirectory({companies,lang,onOpen}:{companies:Dire
   {ja&&<PageHeading eyebrow="COMPANY WATCH" title={`監視${companies.length}銘柄リスト`} description={`厳選した${companies.length}銘柄の動きを、ひと目で。`} titleId="monitored-companies-title"/>}
   {!ja&&<div className={base.directoryHead}><div><p className={base.eyebrow}>COMPANY WATCH</p><h1 id="monitored-companies-title">{`${companies.length}-stock watchlist`}</h1></div></div>}
   {[{className:styles.desktop,columns:[['MU','NBIS'],['MRVL','LITE','PLTR'],['VRT','MSFT']]},{className:styles.mobile,columns:[['MU','LITE','PLTR'],['NBIS','MRVL','VRT','MSFT']]}].map(layout=><div key={layout.className} className={`${styles.groups} ${layout.className}`}>{layout.columns.map((anchors,index)=><div key={index}>{anchors.map(ticker=>{const entry=[...groups].find(([,members])=>members.some(company=>company.ticker===ticker));if(!entry)return null;const [sector,members]=entry;return <section key={sector}><h2>{sector}<span>{members.length}</span></h2><div className={styles.tiles}>{members.map(company=>{const label=`${company.name}（${company.ticker}）$ — ${company.verified?(ja?'決算リサーチを公開済み':'Earnings research available'):(ja?'取得状況を公開':'Intake status')}`;const content=<>
-   <strong>{company.ticker}<i className={company.verified?styles.verified:undefined} aria-hidden="true"/></strong><span>{company.name}</span>
+   <strong>{company.ticker}{fresh.has(company.ticker)?<span className={styles.freshTag}>{ja?`新着 ${fresh.get(company.ticker)}`:`New ${fresh.get(company.ticker)}`}<i className={styles.freshDot} aria-hidden="true"/></span>:<i className={company.verified?styles.verified:undefined} aria-hidden="true"/>}</strong><span>{company.name}</span>
   </>;return onOpen
    // An anchor with no address keeps the tile's look (.tiles a) but cannot leave the page.
    ?<a key={company.ticker} role="button" tabIndex={0} aria-label={label} onClick={()=>onOpen(company.ticker)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onOpen(company.ticker);}}}>{content}</a>

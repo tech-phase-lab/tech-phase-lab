@@ -11,6 +11,9 @@ import { needsFullReread, servedAccess, type AlertsAccess } from "@/lib/research
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { providers } from "@/lib/research/intake";
 import { isFreshItem } from "@/lib/research/company-freshness";
+import { lateDetection } from "@/lib/research/news-time";
+/** A 速報 row published this recently keeps its mint dot (owner, Dec 8). */
+const FRESH_DOT_MS = 30 * 60_000;
 import { createNewsPoller, noteNewsAccess, NEWS_POLL_INTERVAL_MS } from "@/lib/research/news-poller";
 import { createWatchTracker } from "@/lib/research/watch-new-items";
 import { observePageActivity } from "@/lib/research/page-activity";
@@ -201,7 +204,9 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE, current * PAGE);
-  const marked = (row: FlashRow) => unread.has(row.id) || (seenAtLoad !== null && checkedAt > 0 && row.timeKind === "published" && isFreshItem(row.at, "published", row.observedAt, seenAtLoad, checkedAt));
+  // Owner, Dec 8: 「30分以内のニュースは光る」 — a row published within the last 30 minutes is marked even when the page was opened after it.
+  const withinHalfHour = (row: FlashRow) => { const age = checkedAt - Date.parse(row.at); return Number.isFinite(age) && age >= 0 && age < FRESH_DOT_MS && !lateDetection(row.at, row.observedAt); };
+  const marked = (row: FlashRow) => unread.has(row.id) || (checkedAt > 0 && row.timeKind === "published" && (withinHalfHour(row) || (seenAtLoad !== null && isFreshItem(row.at, "published", row.observedAt, seenAtLoad, checkedAt))));
   const today = displayDayKey(checkedAt || Date.now(), lang);
   const kindLabel = { news: ja ? "ニュース" : "News", earnings: ja ? "決算" : "Earnings" };
   const item = (row: FlashRow) => <article key={row.id} className={`${timeline.item} ${marked(row) ? timeline.unread : ""}`}>
