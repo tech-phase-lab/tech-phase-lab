@@ -42,10 +42,15 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * was still shown where card payment was not offered, e.g. the owner viewing as FREE).
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearly = "shown", notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onPaypalStart, paypalClientId, openSheetAt, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearly = "shown", notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
   /** Card payment (ROBOT PAYMENT, yen only). When given, 「申し込む」 opens お支払い方法; without it, 「申し込む」 goes straight to PayPal. */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
+  /** PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card): the public client id and the server checkout
+   * started when the button is pressed. With both, 「申し込む」 always opens お支払い方法 (PayPal only while card payment is off). */
+  paypalClientId?: string; onPaypalStart?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => Promise<{ id: string; paypalId: string }>;
+  /** Open お支払い方法 with this tick time (a member who chose PayPal on the PRO introduction card arrives here). */
+  openSheetAt?: string | null;
   /** The linking card (PRO introduction): ask the server whether this reader may pay by card; if so, 「申し込む」 opens the sheet. */
   cardCheck?: boolean;
   /** Card payment decided on the server before the page is sent (owner pack pro-page-flash-1204). */
@@ -71,6 +76,8 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
   const cardOffered = Boolean(signInHref) || (onSubscribe ? Boolean(onCardSubscribe) : Boolean(href) && (linkCard || (cardCheck && cardAvailable === true)));
   const canStart = Boolean(signInHref || onSubscribe || (href && !disabled));
   const [sheet, setSheet] = useState<string | null>(null);
+  const paypalButton = Boolean(onSubscribe && onPaypalStart && paypalClientId);
+  useEffect(() => { if (!openSheetAt) return; const id = setTimeout(() => setSheet(openSheetAt), 0); return () => clearTimeout(id); }, [openSheetAt]);
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
   const [pickedPeriod, setPeriod] = useState<OfferPeriod | null>(null);
@@ -144,9 +151,13 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, href, c
       // row and one 「申し込む」. With card payment it opens お支払い方法 (カード / PayPal); without it, PayPal straight away. No tick:
       // nothing starts, the red line instead. While the purchase screen is still checking (disabled), the same shape, greyed.
       ? <><ConsentCheck en={!ja} consent={consent} />
-        <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else if (cardOffered) setSheet(at); else straight(at); } }}>
+        <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else if (cardOffered || paypalButton) setSheet(at); else straight(at); } }}>
           {t("申し込む", "Subscribe")}</button><ConsentError en={!ja} consent={consent} />
-        {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)}
+        {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)} card={cardOffered}
+          paypal={paypalButton && paypalClientId && onPaypalStart ? { clientId: paypalClientId, start: async () => {
+            // A refused checkout (e.g. one already in progress) closes the sheet so the card's own message shows.
+            try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }
+          } } : undefined}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}
     {notice}

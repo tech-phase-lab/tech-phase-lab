@@ -125,7 +125,8 @@ test('Sandbox exposes the same read-only contract view to the owner only', async
   assert.equal((await handler('user_other')(new Request('https://site.test/sandbox/account'), 'account')).status, 403);
   assert.equal((await handler('user_owner')(new Request('https://site.test/sandbox/account', {method: 'POST'}), 'account')).status, 405);
   assert.equal(calls, 1);
-  assert.match(read('services/tech-phase-billing/transport.mjs'), /\['status','account','readiness'\]\.includes\(action\)\?'GET':'POST'/);
+  // paypal-client (owner, Dec 8): the public PayPal client id for PRO's PayPal button, also a GET.
+  assert.match(read('services/tech-phase-billing/transport.mjs'), /\['status','account','readiness','paypal-client'\]\.includes\(action\)\?'GET':'POST'/);
 });
 
 const screenStubs = lang => ({

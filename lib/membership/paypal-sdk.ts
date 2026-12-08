@@ -51,16 +51,18 @@ export function loadPaypalSdk(clientId: string, doc: Document = document): Promi
   return promise;
 }
 
-/** The PayPal log-in button only (no card button), opening PayPal's approval for the subscription the server created. */
-export function proSubscriptionButtons(paypal: PaypalNamespace, checkout: { id: string; paypalId: string },
+/** The PayPal log-in button only (no card button). Pressing it asks the billing service to create the subscription (start) and
+ * opens PayPal's approval for that id; the SDK opens PayPal's window at the press, so the wait for the server is inside it. */
+export function proSubscriptionButtons(paypal: PaypalNamespace, start: () => Promise<{ id: string; paypalId: string }>,
   handlers: { onApproved: (path: string) => void; onCancel: () => void; onError: () => void }) {
+  let started: { id: string; paypalId: string } | null = null;
   return paypal.Buttons({
     fundingSource: paypal.FUNDING.PAYPAL,
     style: { layout: "vertical", color: "gold", shape: "rect", label: "paypal", height: 48 },
-    // The subscription already exists (billing service); the SDK only needs its id.
-    createSubscription: () => Promise.resolve(checkout.paypalId),
+    // The subscription is created by the billing service (reserve, plan check, custom_id, consent); never in the browser.
+    createSubscription: async () => { started = await start(); return started.paypalId; },
     // Never trusted on its own: the billing page reconciles with PayPal before anything is granted.
-    onApprove: () => handlers.onApproved(paypalReturnPath(checkout.id)),
+    onApprove: () => { if (started) handlers.onApproved(paypalReturnPath(started.id)); else handlers.onError(); },
     onCancel: handlers.onCancel,
     onError: handlers.onError,
   });

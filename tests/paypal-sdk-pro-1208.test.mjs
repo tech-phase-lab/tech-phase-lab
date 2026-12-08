@@ -43,18 +43,23 @@ test('SDK URL: subscriptions with vault, the button component, and card / PayPal
   for (const bad of ['', 'sb', 'id&disable-funding=', 'x'.repeat(129), 'abc def ghi jkl mno']) assert.throws(() => paypalSdkUrl(bad), /billing-unavailable/);
 });
 
-test('the button is PayPal only, opens the subscription the server created, and approval goes to the existing return page', async () => {
-  let options;
+test('the button is PayPal only, creates the subscription on the billing service only when pressed, and approval goes to the existing return page', async () => {
+  let options, starts = 0;
   const paypal = {FUNDING: {PAYPAL: 'paypal', CARD: 'card'}, Buttons: o => { options = o; return {isEligible: () => true, render: async () => {}}; }};
   const seen = [];
-  proSubscriptionButtons(paypal, {id: ID, paypalId: PAYPAL_ID}, {onApproved: path => seen.push(path), onCancel: () => seen.push('cancel'), onError: () => seen.push('error')});
+  proSubscriptionButtons(paypal, async () => { starts++; return {id: ID, paypalId: PAYPAL_ID}; },
+    {onApproved: path => seen.push(path), onCancel: () => seen.push('cancel'), onError: () => seen.push('error')});
   assert.equal(options.fundingSource, 'paypal');
-  assert.equal(await options.createSubscription(), PAYPAL_ID, 'no subscription is created in the browser');
+  assert.equal(starts, 0, 'nothing is created until the button is pressed');
+  assert.equal(await options.createSubscription(), PAYPAL_ID, 'the server-created id; no subscription is created in the browser');
+  assert.equal(starts, 1);
   assert.equal('createOrder' in options, false);
   await options.onApprove({subscriptionID: PAYPAL_ID});
   options.onCancel(); options.onError(Error('x'));
   assert.deepEqual(seen, [`/research/account/billing?billing=${ID}`, 'cancel', 'error']);
   assert.equal(paypalReturnPath(ID, true), `/research/account/billing?billing=${ID}&cancel=1`);
+  proSubscriptionButtons(paypal, async () => { throw Error('existing-subscription'); }, {onApproved: () => {}, onCancel: () => {}, onError: () => {}});
+  await assert.rejects(options.createSubscription(), /existing-subscription/);
 });
 
 test('the SDK is loaded once per client id with its own namespace, and a failed load can be retried', async () => {
@@ -130,12 +135,130 @@ test('the PayPal client exposes its public client id, never the secret', () => {
   assert.equal(JSON.stringify(paypal).includes('fixture-secret'), false);
 });
 
-test('screens: PRO no longer redirects to the hosted page when the button is available; RESOLUTE keeps its guest card checkout', () => {
-  const sheets = read('../app/research/account/account-sheets.tsx');
-  assert.match(sheets, /const button = paypalButtonCheckout\(result\);\n  if \(button\) return button;\n  window\.location\.assign/);
-  assert.match(sheets, /export function PaypalSheet/);
+test('billing service: the PayPal client id is a signed-in GET on live and sandbox, and never the secret', async () => {
+  const {liveHandler} = await import('../services/tech-phase-billing/live-http.mjs');
+  const env = {VERCEL_ENV: 'production', TECH_PHASE_PAYPAL_ENV: 'live', TECH_PHASE_BILLING_LIVE_ENABLED: 'true', TECH_PHASE_BILLING_LIVE_ORIGIN: 'https://techphase.app',
+    TECH_PHASE_PAYPAL_LIVE_CLIENT_ID: CLIENT, TECH_PHASE_PAYPAL_LIVE_CLIENT_SECRET: 'fixture-secret', TECH_PHASE_PAYPAL_LIVE_WEBHOOK_ID: 'WH-1',
+    TECH_PHASE_PAYPAL_LIVE_PLAN_JPY: 'P-' + 'J'.repeat(24), TECH_PHASE_PAYPAL_LIVE_PLAN_USD: 'P-' + 'U'.repeat(24)};
+  let user = 'user_A';
+  const handler = liveHandler({env, identity: async () => user, services: () => assert.fail('no services for the client id')});
+  const res = await handler(new Request('https://techphase.app/live/paypal-client'), 'paypal-client');
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.deepEqual(JSON.parse(text), {clientId: CLIENT}); assert.equal(text.includes('fixture-secret'), false);
+  assert.equal((await handler(new Request('https://techphase.app/live/paypal-client', {method: 'POST', headers: {origin: 'https://techphase.app'}}), 'paypal-client')).status, 405);
+  user = null;
+  assert.equal((await handler(new Request('https://techphase.app/live/paypal-client'), 'paypal-client')).status, 401);
+  for (const file of ['live-transport.mjs', 'transport.mjs', 'http.mjs', 'live-http.mjs']) assert.match(read(`../services/tech-phase-billing/${file}`), /paypal-client/, file);
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async url => { assert.equal(url, '/api/research/billing/live/paypal-client'); return Response.json({clientId: CLIENT}); };
+    assert.deepEqual(await billingRequest('paypal-client', undefined, undefined, 'live'), {clientId: CLIENT});
+    globalThis.fetch = async () => Response.json({clientId: 'bad id'});
+    await assert.rejects(billingRequest('paypal-client', undefined, undefined, 'live'), /billing-unavailable/);
+  } finally { globalThis.fetch = original; }
+});
+
+test('お支払い方法 (one sheet): card off → PayPal button only with one sentence; card on → the card row and the PayPal button; no client id → as before', async () => {
+  const {build} = await import('esbuild');
+  const {mkdtemp, rm} = await import('node:fs/promises');
+  const {join} = await import('node:path');
+  const {createRequire} = await import('node:module');
+  const {JSDOM} = await import('jsdom');
+  const dir = await mkdtemp(join(process.cwd(), '.paypal-sheet-')), require = createRequire(import.meta.url);
+  const React = require('react'), {createRoot} = require('react-dom/client');
+  const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', 'fetch', 'sessionStorage'], before = new Map(keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  try {
+    const outfile = join(dir, 'card.cjs');
+    const stubs = {name: 'stubs', setup(b) {
+      b.onResolve({filter: /^next\/(font\/local|font\/google|link)$/}, a => ({path: a.path, namespace: 'stub'}));
+      b.onLoad({filter: /.*/, namespace: 'stub'}, a => ({loader: 'js', resolveDir: process.cwd(), contents: a.path === 'next/link'
+        ? 'const {createElement}=require("react");module.exports=function L({children,prefetch,...p}){return createElement("a",p,children);};module.exports.default=module.exports;'
+        : 'const f=()=>({className:"",variable:"v",style:{}});module.exports=new Proxy(f,{get:(t,k)=>k==="__esModule"?false:f});'}));
+    }};
+    await build({entryPoints: ['app/research/pro-offer-card.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime', '/fonts/*'], loader: {'.css': 'empty'}, alias: {'@': '.'}, plugins: [stubs]});
+    const Card = require(outfile).default;
+    let rendered = [];
+    const mount = async props => {
+      const dom = new JSDOM('<div id="root"></div>', {url: 'https://techphase.app/research/account'});
+      for (const [k, v] of [['window', dom.window], ['document', dom.window.document], ['sessionStorage', dom.window.sessionStorage]]) Object.defineProperty(globalThis, k, {configurable: true, writable: true, value: v});
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      globalThis.fetch = async () => Response.json({card: false});
+      // The SDK script never loads in jsdom: answer it as PayPal would (its namespace with Buttons).
+      dom.window.techPhasePaypal = {FUNDING: {PAYPAL: 'paypal'}, Buttons: o => ({isEligible: () => true, render: async el => { rendered.push({o, el}); el.setAttribute('data-rendered', o.fundingSource); }, close: async () => {}})};
+      const root = createRoot(document.getElementById('root'));
+      await React.act(async () => root.render(React.createElement(Card, props, React.createElement('i', null, 'features'))));
+      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      return {dom, root};
+    };
+    const open = async () => {
+      await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+      await React.act(async () => { document.querySelector('[data-subscribe]').click(); });
+      const script = [...document.head.querySelectorAll('script')].at(-1);
+      if (script?.onload) await React.act(async () => { script.onload(); await new Promise(r => setTimeout(r, 0)); });
+      return document.querySelector('[data-pay-sheet]');
+    };
+    const starts = [], paypalCalls = [];
+    const base = {onSubscribe: (...a) => paypalCalls.push(a), paypalClientId: CLIENT, onPaypalStart: async (...a) => { starts.push(a); return {id: ID, paypalId: PAYPAL_ID}; }};
+    // Card off (today's default): 「申し込む」 now opens the sheet with the sentence and PayPal's button only.
+    for (const [ja, sentence] of [[true, 'PayPalにログインしてお支払いください。'], [false, 'Please sign in to PayPal to pay.']]) {
+      rendered = [];
+      starts.length = 0;
+      const m = await mount({ja, ...base});
+      const sheet = await open();
+      assert.ok(sheet, 'the sheet opens');
+      assert.equal(sheet.querySelector('[data-pay="card"]'), null, 'no card row while card payment is off');
+      assert.equal(sheet.querySelectorAll('[data-pay="paypal"]').length, 1);
+      assert.equal(sheet.querySelector('[data-pay="paypal"]').tagName, 'DIV', "the PayPal choice is PayPal's button, not the old row");
+      assert.equal(sheet.querySelector('[data-pay="paypal"] p').textContent, sentence);
+      assert.doesNotMatch(sheet.textContent, /自動更新|PayPalアカウントでのお支払いのみ|銀行口座からも払えます|renews/);
+      assert.equal(sheet.querySelector('[data-paypal-button]').getAttribute('data-rendered'), 'paypal');
+      assert.equal(paypalCalls.length, 0, 'no redirect checkout');
+      assert.equal(starts.length, 0, "nothing is created before PayPal's button is pressed");
+      assert.equal(await rendered[0].o.createSubscription(), PAYPAL_ID);
+      assert.deepEqual(starts.at(-1).slice(0, 2), [ja ? 'JPY' : 'USD', 'month']);
+      assert.ok(Number.isFinite(Date.parse(starts.at(-1)[2])), 'the tick time goes with the checkout');
+      await React.act(async () => m.root.unmount()); m.dom.window.close();
+    }
+    // Card on (ROBOT PAYMENT switch): the same sheet, the card row as today next to PayPal's button.
+    rendered = [];
+    const cardCalls = [];
+    let m = await mount({ja: true, ...base, onCardSubscribe: (...a) => cardCalls.push(a)});
+    let sheet = await open();
+    assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPalにログインしてお支払いください。/);
+    assert.equal(sheet.querySelector('[data-pay="card"]').tagName, 'BUTTON');
+    assert.equal(sheet.querySelector('[data-paypal-button]').getAttribute('data-rendered'), 'paypal');
+    await React.act(async () => { sheet.querySelector('[data-pay="card"]').click(); });
+    assert.deepEqual(cardCalls.at(-1).slice(0, 1), ['month']);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+    // A refused checkout closes the sheet (the card shows its own message).
+    rendered = [];
+    m = await mount({ja: true, ...base, onPaypalStart: async () => { throw Error('existing-subscription'); }});
+    sheet = await open();
+    await React.act(async () => { await assert.rejects(rendered[0].o.createSubscription(), /existing-subscription/); });
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+    // No client id (older billing service): exactly as before — card off goes straight on, card on shows the PayPal row.
+    paypalCalls.length = 0;
+    m = await mount({ja: true, onSubscribe: (...a) => paypalCalls.push(a)});
+    assert.equal(await open(), null); assert.equal(paypalCalls.length, 1);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+    m = await mount({ja: true, onSubscribe: () => {}, onCardSubscribe: () => {}});
+    sheet = await open();
+    assert.match(sheet.textContent, /カード.*PayPal.*銀行口座からも払えます/);
+    await React.act(async () => m.root.unmount()); m.dom.window.close();
+  } finally {
+    for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    await rm(dir, {recursive: true, force: true});
+  }
+});
+
+test('screens: the purchase screen passes the client id and the button checkout; PayPal from the PRO card opens the sheet; RESOLUTE keeps its guest card checkout', () => {
   const view = read('../app/research/account/account-view.tsx');
-  assert.match(view, /<PaypalSheet ja=\{ja\} checkout=\{paypalCheckout\} onClose=\{closePaypal\} \/>/);
+  assert.match(view, /paypalClientId=\{paypalClientId\} onPaypalStart=\{paypalStart\} openSheetAt=\{openSheetAt\}/);
+  assert.match(view, /else if \(paypalClientId\) setOpenSheetAt\(at\)/);
+  assert.match(view, /if \(result\.clientId !== paypalClientId\) throw Error\("billing-unavailable"\)/);
+  assert.doesNotMatch(read('../app/research/account/account-sheets.tsx'), /PaypalSheet/, 'no separate PayPal screen');
   // RESOLUTE is a one-time Orders v2 payment: guest card stays (owner, Dec 8).
   assert.match(read('../services/resolute-api/payments/paypal.mjs'), /GUEST_CHECKOUT/);
 });

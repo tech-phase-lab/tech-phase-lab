@@ -61,7 +61,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "account", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "paypal-client", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -99,6 +99,7 @@ export async function billingRequest(action: string, body?: Record<string, unkno
   // response must take the existing read-only recovery path, never show success.
   // A card contract without the static-IP stop API answers "stop-form": the member finishes on ROBOT PAYMENT's stop form.
   if (action === "cancel" && result.status !== "cancelled" && !(result.status === "stop-form" && result.card && typeof result.card === "object")) throw Error("billing-unavailable");
+  if (action === "paypal-client" && (typeof result.clientId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(result.clientId))) throw Error("billing-unavailable");
   if (action === "card-status" && !["paid", "pending", "declined"].includes(result.outcome)) throw Error("billing-unavailable");
   if (action === "create") {
     if (typeof result.id !== "string" || !uuid.test(result.id)) throw Error("billing-unavailable");

@@ -12,3 +12,10 @@
 .chev{flex:none;font-size:18px;color:#c8b68c}
 .yen{margin-top:8px;font-size:17px;font-weight:700;color:#f3e2b8}
 .yenNote{margin-top:2px;font-size:12px;line-height:1.5;color:#c8b68c}
+/* PayPal's own button (owner, Dec 8: PayPal log-in only, no guest card): one sentence, then the button. */
+.paypal{margin:0}
+.row+.paypal{margin-top:4px}
+.paypalNote{margin:0 0 10px;font-size:13.5px;line-height:1.7;color:#f3e2b8}
+.paypalBox{min-height:48px}
+.paypalWait{margin:8px 0 0;font-size:12px;line-height:1.6;color:#c8b68c;text-align:center}
+.paypalError{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#e5838c}

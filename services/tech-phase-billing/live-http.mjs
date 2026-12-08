@@ -34,11 +34,13 @@ export function liveHandler({env,identity,services}){
      console.log(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,outcome:outcomeOf(result),...planOf(result)}));return response(result);}
     catch(error){console.error(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,...failureOf(error)}));throw error;}
    }
-   if(!['readiness','account','deletion-check','status','entitlement','create','cancel','reconcile','card-create','card-status'].includes(action))return response({error:'not-found'},404);
-   if(request.method!==(['readiness','account','deletion-check','status','entitlement'].includes(action)?'GET':'POST'))return response({error:'method'},405);
+   if(!['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status'].includes(action))return response({error:'not-found'},404);
+   if(request.method!==(['readiness','account','deletion-check','status','entitlement','paypal-client'].includes(action)?'GET':'POST'))return response({error:'method'},405);
    if(request.method==='POST'&&request.headers.get('origin')!==liveOrigin(env))return response({error:'origin'},403);
    const userId=await identity();if(!liveMember(userId))return response({error:'sign-in'},401);
    if(action==='readiness')return response(liveReadiness(env));
+   // The public REST app id for the PayPal JS SDK button (PRO, owner Dec 8): the same app that creates the subscriptions. Never the secret.
+   if(action==='paypal-client')return response({clientId:liveConfig(env).clientId});
    if(action==='create'&&!liveSalesEnabled(env))return response({error:'billing-disabled'},503);
    if(action==='deletion-check')return response(await(await services()).accountDeletionCheck(userId));
    if(action==='account')return response(await(await services()).accountContract(userId));

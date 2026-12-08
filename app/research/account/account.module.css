@@ -115,10 +115,6 @@
 .page .check input:focus-visible+.box i{outline:2px solid var(--gold);outline-offset:2px}
 .page .check a{color:#e7c982;text-decoration:underline}
 .page .sCancel{display:block;width:100%;margin-top:6px;padding:12px 0;border:0;background:none;font:inherit;font-size:14px;color:#a9b6c6;cursor:pointer}
-/* PRO by PayPal (owner, Dec 8): PayPal's own log-in button in a sheet, no card button. The box keeps the button's height so nothing moves. */
-.page .paypalNote{margin:0 0 14px;font-size:13.5px;line-height:1.75;color:#c9d3df}
-.page .paypalBox{min-height:48px}
-.page .paypalWait{margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#a9b6c6;text-align:center}
 .page .sBody{margin:0 0 16px;font-size:14px;line-height:1.8;color:#c9d3df}
 .page .warn{margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid #5a3a20;background:rgba(240,178,124,.08);font-size:13px;line-height:1.7;color:#f0c59a}
 .page .dBtn{background:#6d2530;color:#ffe9eb;border:1px solid #a64453}
