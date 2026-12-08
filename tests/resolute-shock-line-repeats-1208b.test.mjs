@@ -86,7 +86,7 @@ const row=(title,publishedAt,tickers)=>({title,bodyEn:`${title}. The company dis
  url:`https://news.example/${encodeURIComponent(title).slice(0,60)}`,publishedAt,publisher:'CNBC',tickers,lane:'company',sentiment:'neutral'});
 const MON=new Date('2026-12-07T21:00:00Z');
 const MOVES={'2026-12-07':{nas100:{previousDate:'2026-12-04',changePercent:-2.1,typicalPercent:0.9,up:12,down:88,total:100},sox:{previousDate:'2026-12-04',changePercent:-3.4,typicalPercent:2,up:6,down:34,total:40},fear:{level:26,previousLevel:20},
- stocks:{MU:{previousDate:'2026-12-04',changePercent:-7.5,typicalPercent:3},NVDA:{previousDate:'2026-12-04',changePercent:-4.8,typicalPercent:2.5}}}};
+ stocks:{MU:{previousDate:'2026-12-04',changePercent:-7.5,typicalPercent:3},NVDA:{previousDate:'2026-12-04',changePercent:-5.8,typicalPercent:2.5}}}}; // Dec 9: both ★3 (5% to under 10%), the drafting order of the case
 const JA={Nvidia:['エヌビディアが台湾出荷を再点検','エヌビディアは台湾からの出荷を点検し直すと発表しました。'],Micron:['マイクロンがメモリー価格の下落を警告','マイクロンはメモリー価格の下落が続くと警告しました。']};
 const summarize=async c=>{const [title,content]=JA[c.title.split(' ')[0]];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:'CNBC',content:`${content}\n${Q}`,date:'2026年12月8日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});};

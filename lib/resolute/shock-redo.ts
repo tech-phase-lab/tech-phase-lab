@@ -13,17 +13,22 @@ import { rubricStars, measuredCap } from './shock-rubric.ts';
  * What it publishes: the news that actually moved the U.S. market that day, 1–3 stories, confirmed by the day's market wrap
  * articles. ★ comes from the measured move (RISK_POLICY.stars.bands, the owner's table), given to a story only when the AI judged,
  * from the wraps, that THIS story caused the move; the AI may move it one step up or down, never to ★5 unless the table gives ★5.
- * Single-company news is ★3 at most unless a mega-cap moved the index. Keyword types (shock-rubric.ts) never set ★: they are a
+ * Single-company news takes its stock's own close (★2 under 5%, ★3 from 5%, ★4 from 10%; owner, Dec 9) unless a mega-cap moved the index. Keyword types (shock-rubric.ts) never set ★: they are a
  * search hint only. Every published story carries an AI-drafted RIZEL line that says something only this story has; a bland line is
  * redrafted once, then the story is dropped. A pre-publish gate checks the Japanese summary, the numbers, the source URL and the line. */
 /** RISK_POLICY's bands (the owner's table), used with the Dec 2 decision below. */
 export const STAR_BANDS = RISK_POLICY.stars.bands;
+/** Single-company news (owner, Dec 9): the stock's own close, ★2 under 5%, ★3 from 5%, ★4 from 10% (RISK_POLICY.stars.company). */
+export const COMPANY_STARS = RISK_POLICY.stars.company;
 export const REDO_POLICY = Object.freeze({
   maxStories: 3, minStories: 1,
   /** The owner's two mails (owner is up until 02:00–03:00 JST): the first draft, then the final version on the close. */
   firstMailJst: '01:00', finalMailJst: '06:00', publishJst: '08:20',
-  /** Single-company news (not a mega-cap that moved the index) is capped here. */
-  companyMaxStars: 3,
+  /** Single-company news (not a mega-cap that moved the index) is capped here (owner, Dec 9: ★4, and ★4 only when the stock's own
+   * close moved 10% or more; ★3 otherwise, whatever the AI's adjust). */
+  companyMaxStars: COMPANY_STARS.maxStars,
+  /** A big-tech company's or an AI lab's news without a stock of its own, measured on the market-wide numbers: ★3 at most. */
+  companyNoStockMaxStars: 3,
   /** How far the AI may move the table ★, after reading the article. */
   maxAdjust: 1,
 });
@@ -41,11 +46,17 @@ export type CauseVerdict = {
 };
 /** The owner's decision (Dec 2):
  *   ★5 and ★4 come only from the large-cap index's CLOSE: ★5 at |close| ≥ 5%, ★4 at ≥ 3.5% (RISK_POLICY.stars.bands.nas100).
- *   ★3: the large-cap index's close ≥ 2%, or a clear sector / stock move on the close (TP半導体40 ≥ 3.2%, the stock ≥ 4%: the
- *       ★3 bounds of the same bands). Those rows never give more than ★3.
+ *   ★3: the large-cap index's close ≥ 2%, or a clear sector move on the close (TP半導体40 ≥ 3.2%: the ★3 bound of the same band).
+ *       That row never gives more than ★3.
  *   Intraday extremes (the largest move against the previous close during the session) may lift a story to ★3 at most, never to
  *   ★4 or ★5 (decided here: a recovered intraday fall is a real shock, but not a crash day).
  *   ★2 / ★1 follow the same bands below ★3.
+ * Owner, Dec 9 (「ほとんど★3で★2がない」「1社が10%、15%動いたら★4でいい」): single-company news takes its stock's own CLOSE move
+ *   (absolute %): ★2 under 5% (the force-picked 4–5% moves included), ★3 from 5%, ★4 from 10% (COMPANY_STARS). ★5 stays the
+ *   NASDAQ-100 close's alone. The AI's adjust (±1) still applies, but a company story is never above ★4, and ★4 only when its stock
+ *   closed 10% or more. Its intraday extreme does not count (a stock at −12% intraday that closed −4.5% is ★2). The force-pick
+ *   (companyShock: the stock's ≥4% move at the close or intraday) is unchanged. A mega-cap whose news moved the index keeps the
+ *   index row.
  * With Yahoo's closes as a check: Nov 20 (−5.6%) and Nov 23 (+6.9%) are ★5, Nov 24 (−2.0%, SOX −7.9%) is ★3. */
 export const MAX_FROM_SECTOR = 3, MAX_FROM_INTRADAY = 3;
 const band = (move: number, bands: readonly number[]) => { let s = 1; for (const b of bands) if (Math.abs(move) >= b) s++; return Math.min(5, s); };
@@ -61,8 +72,21 @@ export function indexRowStars(market: RiskMarket, basis?: StarBasis): number | n
   const intra = intradayOf(n);
   return Math.max(band(close, STAR_BANDS.nas100), typeof intra === 'number' ? Math.min(MAX_FROM_INTRADAY, band(intra, STAR_BANDS.nas100)) : 1);
 }
+/** Single-company news (owner, Dec 9): the stock's own close move → ★2 / ★3 / ★4 (COMPANY_STARS). Null when not measured. */
+export function companyRowStars(close: number | null | undefined): number | null {
+  if (typeof close !== 'number' || !Number.isFinite(close)) return null;
+  let s = COMPANY_STARS.minStars;
+  for (const b of COMPANY_STARS.bands) if (Math.abs(close) >= b) s++;
+  return Math.min(COMPANY_STARS.maxStars, s);
+}
+/** The highest ★ a single-company story may take (owner, Dec 9): ★4 only when the stock's own close moved 10% or more, else ★3. */
+export function companyCeiling(market: RiskMarket): number {
+  const close = market?.reading?.company?.changePercent;
+  const top = COMPANY_STARS.bands[COMPANY_STARS.bands.length - 1];
+  return typeof close === 'number' && Number.isFinite(close) && Math.abs(close) >= top ? REDO_POLICY.companyMaxStars : REDO_POLICY.companyMaxStars - 1;
+}
 /** The table stars of a story (null without a measured move). Market-wide and chip-sector news: the large-cap row, or the chip row
- * up to ★3. Single-company news: the stock's own row up to ★3 (its index rows do not count: the story is about the stock). */
+ * up to ★3. Single-company news: the stock's own close (companyRowStars; its index rows do not count: the story is about the stock). */
 export function tableStars(market: RiskMarket, basis?: StarBasis): number | null {
   const r = market?.reading;
   if (!r) return null;
@@ -71,7 +95,7 @@ export function tableStars(market: RiskMarket, basis?: StarBasis): number | null
     const intra = intradayOf(x);
     return Math.min(MAX_FROM_SECTOR, Math.max(band(x.changePercent, bands), typeof intra === 'number' ? band(intra, bands) : 1));
   };
-  if (market.index === 'company') return market.company ? capped(r.company ?? null, STAR_BANDS.stock) : null;
+  if (market.index === 'company') return market.company ? companyRowStars(r.company?.changePercent) : null;
   const rows = [r.nas100 ? indexRowStars(market, basis) : null, capped(r.sox, STAR_BANDS.sox)].filter((x): x is number => x !== null);
   return rows.length ? Math.max(...rows) : null;
 }
@@ -84,7 +108,8 @@ export function closeCeiling(market: RiskMarket, basis?: StarBasis): number {
 }
 /** The story's ★ (null: not published). No measured move → null. Not causal → null (it did not move the market; it never takes the
  * move's ★). Otherwise the table ★ moved by the AI's adjust (one step at most), never above what the large-cap close allows (★4 and
- * ★5 only from the close). Single-company news is ★3 at most unless a mega-cap's news moved the index (then the index row). */
+ * ★5 only from the close). Single-company news is ★4 at most, ★4 only when its stock closed 10% or more (companyCeiling), unless a
+ * mega-cap's news moved the index (then the index row). */
 export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: readonly string[] = [], basis?: StarBasis): number | null {
   if (!verdict || verdict.causal !== true) return null;
   const company = market?.index === 'company';
@@ -94,7 +119,7 @@ export function redoStars(market: RiskMarket, verdict: CauseVerdict, tickers: re
   if (base === null) return null;
   const adjust = Math.max(-REDO_POLICY.maxAdjust, Math.min(REDO_POLICY.maxAdjust, Math.round(Number(verdict.adjust) || 0)));
   let stars = Math.max(1, Math.min(5, base + adjust));
-  stars = Math.min(stars, company && indexBase === null ? REDO_POLICY.companyMaxStars : closeCeiling(market, basis));
+  stars = Math.min(stars, company && indexBase === null ? companyCeiling(market) : closeCeiling(market, basis));
   return stars;
 }
 
@@ -381,11 +406,12 @@ export function rescueStars(c: { title: string; tickers?: readonly string[]; mar
 }
 
 // ---- Same news, same result (owner, Dec 8: the 12/8 edition gave 5 causal / 2 causal / 0 causal on three runs over the same news). ----
-/** The table ★ from which a single-company story's own measured move is a shock (STAR_BANDS.stock: 4% at the close or intraday). */
-export const COMPANY_SHOCK_STARS = 3;
+/** The move (%) from which a single-company story's own stock is a shock (STAR_BANDS.stock's ★3 bound: 4% at the close or intraday;
+ * unchanged by the Dec 9 ★ rule, which reads the close only). */
+export const COMPANY_SHOCK_MOVE = STAR_BANDS.stock[1];
 /** A measured company shock: single-company news about a must-capture topic (priorityTopics), or about a big-tech company
  * (BIG_TECH_TICKERS, MEGACAPS), whose own stock, measured on this
- * session, moved COMPANY_SHOCK_STARS or more by the owner's table, the headline not saying the other direction. Returns the size of
+ * session, moved COMPANY_SHOCK_MOVE (4%) or more at the close or intraday, the headline not saying the other direction. Returns the size of
  * the stock's strongest move in % (close or intraday), 0 when it is not a shock. Pure numbers and headline rules: the same story on
  * the same session always gives the same answer (12/8: Tesla −11%, NVDA −5.8% / −8.8% intraday, Micron). */
 export function companyShock(c: { title: string; market?: RiskMarket | null }): number {
@@ -395,10 +421,10 @@ export function companyShock(c: { title: string; market?: RiskMarket | null }): 
   // (「Nvidia slides as investors weigh China demand」 named no must-capture topic, so a −6% NVDA day still depended on the model's first
   // read). Without a must-capture topic the headline must state the move's direction (never 「Apple opens new store」 on a −5% day).
   const priority = priorityTopics(c.title).length > 0, bigTech = BIG_TECH_TICKERS.has(m.company.ticker) || MEGACAPS.has(m.company.ticker);
-  if ((tableStars(m) ?? 0) < COMPANY_SHOCK_STARS || (!priority && !bigTech)) return 0;
+  if (!priority && !bigTech) return 0;
   const x = m.reading.company, close = Number(x.changePercent), intra = intradayOf(x);
   const strongest = typeof intra === 'number' && Number.isFinite(intra) && Math.abs(intra) > Math.abs(close) ? intra : close;
-  if (!Number.isFinite(strongest) || strongest === 0) return 0;
+  if (!Number.isFinite(strongest) || Math.abs(strongest) < COMPANY_SHOCK_MOVE) return 0;
   const dir = headlineDirection(c.title);
   if (dir && dir !== (strongest > 0 ? 'up' : 'down')) return 0;
   if (!priority && !dir) return 0;
