@@ -7,6 +7,7 @@ import {
   taxOnBase,
   TAX_RULES,
   NOTE_TEXT,
+  ACCOUNT_TYPES,
   supportedYears,
 } from './jp-tax.ts';
 
@@ -60,15 +61,11 @@ test('売却:手数料は利益から引く', () => {
   assert.ok(r.notes.includes('filing_required'));
 });
 
-test('売却:NISAは非課税。損失は通算も繰越もできない', () => {
-  const win = sale({ taxYear: 2026, account: 'nisa', proceedsJpy: 1_000_000, costJpy: 600_000 });
-  assert.equal(win.tax.total, 0);
-  assert.equal(win.netProceeds, 1_000_000);
-  assert.ok(win.notes.includes('nisa_tax_free'));
-  const lose = sale({ taxYear: 2026, account: 'nisa', proceedsJpy: 500_000, costJpy: 600_000, otherNetGainJpy: 300_000 });
-  assert.equal(lose.tax.total, 0);
-  assert.equal(lose.carryforward.newLossToCarry, 0);
-  assert.ok(lose.notes.includes('nisa_loss_not_deductible'));
+test('口座:課税口座(特定・一般)だけ。NISAは計算しない(owner, Dec 8)', () => {
+  assert.deepEqual([...ACCOUNT_TYPES], ['specific_withholding', 'general']);
+  assert.throws(() => sale({ taxYear: 2026, account: 'nisa' as never, proceedsJpy: 1_000_000, costJpy: 600_000 }), RangeError);
+  assert.throws(() => loss({ taxYear: 2026, account: 'nisa' as never, lossJpy: 300_000, otherNetGainJpy: 500_000 }), RangeError);
+  assert.ok(Object.keys(NOTE_TEXT).every(code => !code.startsWith('nisa')));
 });
 
 test('売却:同じ年の他の損と通算できる', () => {
@@ -166,12 +163,6 @@ test('損を確定:今年の利益がなければ税は変わらず、全額が�
   assert.equal(r.carryforward.newLossToCarry, 300_000);
 });
 
-test('損を確定:NISAは税が変わらない', () => {
-  const r = loss({ taxYear: 2026, account: 'nisa', lossJpy: 300_000, otherNetGainJpy: 500_000 });
-  assert.equal(r.taxChange, 0);
-  assert.ok(r.notes.includes('nisa_loss_not_deductible'));
-});
-
 test('損を確定:損失は正の数で入力する(負はエラー)', () => {
   assert.throws(() => loss({ taxYear: 2026, account: 'general', lossJpy: -1 }), RangeError);
 });
@@ -192,7 +183,7 @@ test('入力:不明な口座・数値以外はエラー', () => {
 test('文面:すべての注記コードに日英の文章がある。断定表現がない', () => {
   const codes = new Set<keyof typeof NOTE_TEXT>();
   const inputs = [
-    sale({ taxYear: 2026, account: 'nisa', proceedsJpy: 1, costJpy: 2 }),
+    sale({ taxYear: 2026, account: 'general', proceedsJpy: 1, costJpy: 2 }),
     sale({ taxYear: 2026, account: 'general', proceedsJpy: 1, costJpy: 2, carryforwards: [{ lossYear: 2024, amount: 5 }, { lossYear: 2020, amount: 5 }] }),
     sale({ taxYear: 2026, account: 'specific_withholding', proceedsJpy: 5, costJpy: 1, carryforwards: [{ lossYear: 2024, amount: 2 }] }),
     loss({ taxYear: 2026, account: 'specific_withholding', lossJpy: 10, otherNetGainJpy: 5 }),
@@ -208,7 +199,7 @@ test('文面:すべての注記コードに日英の文章がある。断定表�
 });
 
 test('入力: 円は整数のみ。小数・負の売却額・負の取得額・負の手数料はエラー', () => {
-  const base = { taxYear: 2026, account: 'nisa' as const, proceedsJpy: 1000, costJpy: 500 };
+  const base = { taxYear: 2026, account: 'general' as const, proceedsJpy: 1000, costJpy: 500 };
   assert.throws(() => calcSale({ ...base, proceedsJpy: 100.5 }), RangeError);
   assert.throws(() => calcSale({ ...base, proceedsJpy: -1 }), RangeError);
   assert.throws(() => calcSale({ ...base, costJpy: -1 }), RangeError);
