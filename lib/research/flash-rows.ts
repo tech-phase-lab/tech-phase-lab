@@ -7,6 +7,8 @@ import { analystNewsDisplay } from "./analyst-news.ts";
 import { isNotNews, officialNewsDisplay, shownInLanguage, socialChatter } from "./news-presentation.ts";
 import { NEWS_MAX_AGE_MS, firstSeenOnDay, officialTime } from "./news-time.ts";
 import { wireStories } from "./wire-stories.ts";
+import { earningsFlashTable, earningsHeadline, type EarningsFlashRow } from "./result-news.ts";
+import type { ResultBrief } from "./market-results";
 
 /** The 速報 page: one newest-first timeline of what each watched company's
  * live monitor shows (the 22 stocks) and every announced earnings result. SEC filings are not listed here yet (owner, Oct 14). */
@@ -21,7 +23,23 @@ export type FlashRow = {
   at: string; timeKind: "published" | "found" | "date"; observedAt?: string;
   /** Earnings rows: the figures of the release (e.g. "売上 $10.2B"), one per entry. */
   facts?: string[];
+  /** Earnings rows with figures (earnings-flash-1208): the two headline lines (the quarter; the first two figures, each kept whole) and
+   * the opened table. `prose`: a company release's own text beyond those figures, shown after the table as before. */
+  flash?: { period: string; figures: string[]; table: EarningsFlashRow[]; prose?: string };
 };
+
+/** An earnings row's headline and table (earnings-flash-1208), from the result posts behind it; none for a row without figures (the
+ * 「決算が発表されました。…」 line and a company release alone keep their text) or for TSMC's monthly revenue card. The release text
+ * that only repeats those figures ("売上高：$1.735375B…", result-news.ts) is not shown again under the table. */
+function flashLayout(urls: string[], briefs: ResultBrief[], body: string, lang: Language): Pick<FlashRow, "flash"> {
+  const behind = briefs.filter(brief => brief.kind === "earnings" && brief.facts.length && urls.includes(brief.url))
+    .toSorted((a, b) => Number(!a.researchId.startsWith("ir-")) - Number(!b.researchId.startsWith("ir-")));
+  const headline = behind.length ? earningsHeadline(behind[0]) : null;
+  if (!headline) return {};
+  const repeats = behind.flatMap(brief => brief.facts.map(fact => `${fact[lang]}${lang === "ja" ? "：" : ": "}`));
+  const prose = body.split(/\n+/).map(line => line.trim()).filter(line => line && !repeats.some(start => line.startsWith(start))).join("\n\n");
+  return { flash: { ...headline.lines[lang], table: earningsFlashTable(behind, lang), ...(prose ? { prose } : {}) } };
+}
 
 /** Sort key: a date-only row sits at the start of its day. */
 export const flashInstant = (row: Pick<FlashRow, "at" | "timeKind">) => Date.parse(row.timeKind === "date" ? `${row.at}T00:00:00Z` : row.at);
@@ -85,7 +103,8 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
     if (ja && !row.result.ja) continue;
     rows.push({ id: `earnings:${row.id}`, kind: "earnings", tickers: [row.ticker], title: result ? `${row.title[lang]}｜${result}` : row.title[lang],
       body: [...row.facts.map(fact => ja ? fact.ja : fact.en), (ja ? row.body.ja : row.body.en) ?? ""].filter(Boolean).join("\n") || undefined,
-      at: row.releasedAt, timeKind: "published", source: row.sourceName, facts: row.facts.map(fact => ja ? fact.ja : fact.en) });
+      at: row.releasedAt, timeKind: "published", source: row.sourceName, facts: row.facts.map(fact => ja ? fact.ja : fact.en),
+      ...flashLayout(row.sources.map(source => source.url), briefs, (ja ? row.body.ja : row.body.en) ?? "", lang) });
   }
   return rows.sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id));
 }
