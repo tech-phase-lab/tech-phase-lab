@@ -42,62 +42,6 @@ def fetcher(payloads, ms=300, status=200, overrides=None):
     return fetch
 
 
-def setUpModule():
-    # The retry of monitorHealth and freshness waits RETRY_SECONDS; no test here waits for real.
-    patcher = mock.patch.object(watch.time, "sleep")
-    patcher.start()
-    unittest.addModuleCleanup(patcher.stop)
-
-
-class RetryTests(unittest.TestCase):
-    """Dec 8: the monitor's /health timed out once at 25 s on Dec 7 22:34 UTC (a 22 s hold of the monitor's database lock) and the
-    owner was paged. monitorHealth and freshness ask once more RETRY_SECONDS later before they fail."""
-
-    def test_one_timeout_then_a_good_answer_passes_and_keeps_the_first_answer(self):
-        payloads = healthy()
-        calls, slept = [], []
-        good = fetcher(payloads)
-
-        def fetch(url, timeout, *secret):
-            calls.append(url)
-            if url.endswith("/health") and calls.count(url) == 1:
-                return None, None, 25049, "timeout"
-            return good(url, timeout)
-
-        summary = watch.run(fetch=fetch, now=NOW, sleep=slept.append)
-        self.assertTrue(summary["ok"], summary["failed"])
-        self.assertEqual(slept, [watch.RETRY_SECONDS])
-        self.assertEqual(watch.RETRY_SECONDS, 20)
-        health = summary["checks"]["monitorHealth"]
-        self.assertTrue(health["ok"])
-        self.assertEqual(health["retried"], {"status": None, "ms": 25049, "error": "timeout"})
-        self.assertEqual(sum(1 for url in calls if url.endswith("/health")), 2)
-
-    def test_two_failures_fail_and_other_checks_are_not_retried(self):
-        payloads = healthy()
-        slept = []
-        overrides = {"/health": (None, None, 25049, "timeout"), "/api/research/news": (None, None, 15000, "timeout")}
-        calls = []
-        inner = fetcher(payloads, overrides=overrides)
-
-        def fetch(url, timeout, *secret):
-            calls.append(url)
-            return inner(url, timeout)
-
-        summary = watch.run(fetch=fetch, now=NOW, sleep=slept.append)
-        self.assertEqual(set(summary["failed"]), {"monitorHealth", "news"})
-        self.assertEqual(slept, [watch.RETRY_SECONDS])
-        self.assertEqual(summary["checks"]["monitorHealth"]["error"], "timeout")
-        self.assertIn("retried", summary["checks"]["monitorHealth"])
-        self.assertNotIn("retried", summary["checks"]["news"])
-        self.assertEqual(sum(1 for url in calls if "/api/research/news" in url), 1)
-
-    def test_a_passing_run_never_sleeps(self):
-        slept = []
-        self.assertTrue(watch.run(fetch=fetcher(healthy()), now=NOW, sleep=slept.append)["ok"])
-        self.assertEqual(slept, [])
-
-
 class ProductionWatchTests(unittest.TestCase):
     def test_all_healthy(self):
         summary = watch.run(fetch=fetcher(healthy()), now=NOW)

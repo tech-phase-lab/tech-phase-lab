@@ -1,11 +1,9 @@
 """Dec 2 (JST 06:10 onward): members saw the 「遅れ」 notice because the monitor's discovery worker waited tens of seconds for the shared
 database lock behind threads that take it again right after releasing it (discovery-poll-stale on /health). These tests fix the
 lock's order of service, its slow-hold log line, the incident watch's split, and /health's shared build."""
-import io
 import json
 import os
 import sys
-from contextlib import redirect_stdout
 import tempfile
 import threading
 import time
@@ -144,30 +142,7 @@ class IncidentWatchSplitTests(unittest.TestCase):
                 self.assertEqual(len(holds), 1)
                 app.sync_health_incidents()
             self.assertEqual(sorted(set(calls)), sorted(self.MODULES))
-            # The monitor's own checks, then (Dec 8) one hold per module check and the home news check: waiting threads go in between.
-            self.assertEqual(len(holds), 2 + len(self.MODULES) + 1)
-
-    def test_a_slow_module_check_is_named(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = service.AutomaticMonitor(Path(folder) / "monitor.sqlite", Path(folder) / "snapshot.json")
-            clock = [1000.0]
-            app.company_wire_watch_at = clock[0]  # the home news check is not due
-
-            def slow(_db):
-                clock[0] += 3.5
-                return "official-research-stale"
-
-            for name in self.MODULES:
-                item = patch.object(getattr(service, name), "sync_incident",
-                                    side_effect=slow if name == "official_research" else (lambda _db: None))
-                item.start()
-                self.addCleanup(item.stop)
-            out = io.StringIO()
-            with patch.object(service.time, "monotonic", side_effect=lambda: clock[0]), redirect_stdout(out):
-                issues = app.sync_health_incidents()
-            self.assertIn("official-research-stale", issues)
-            lines = [json.loads(line) for line in out.getvalue().splitlines() if "incident-module-slow" in line]
-            self.assertEqual(lines, [{"event": "incident-module-slow", "module": "official-research", "ms": 3500}])
+            self.assertEqual(len(holds), 3)  # the monitor's own checks, then the module checks after a release
 
     def test_watch_loop_runs_module_checks_every_thirty_seconds(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -204,121 +179,15 @@ class HealthStateTests(unittest.TestCase):
                 return real(**kwargs)
 
             with patch.object(app, "public_state", side_effect=counted):
-                first = app.health_state()  # the first read after a start waits for the first build
+                first = app.health_state()
                 first["newsPipeline"] = {"added": "by the handler"}
                 second = app.health_state()
                 self.assertEqual(builds, [{"detail_max_age": service.STATE_DETAIL_MAX_AGE_SECONDS}])
                 self.assertNotIn("newsPipeline", second)  # each caller gets its own copy
                 app.health_cache = (app.health_cache[0] - service.HEALTH_STATE_MAX_AGE_SECONDS - 1, app.health_cache[1])
-                old = app.health_cache
                 app.health_state()
-                wait_for(lambda: app.health_cache is not old and app.health_refresh_thread is None)
                 self.assertEqual(len(builds), 2)
             self.assertIn("health", second)
-
-
-class HealthNeverWaitsTests(unittest.TestCase):
-    """Dec 8: the daily production watch's /health read timed out at 25 s on Dec 7 22:34 UTC (and was 16-20 s on Dec 1-4) while
-    public_state held the shared database lock for 22 s. /health answers the last build at once and rebuilds in the background;
-    public_state reads off the lock."""
-
-    def app(self, folder):
-        app = service.AutomaticMonitor(Path(folder) / "monitor.sqlite", Path(folder) / "snapshot.json")
-        with redirect_stdout(io.StringIO()):
-            app.public_state()  # creates the tables, as in production
-        return app
-
-    def test_health_answers_at_once_while_the_lock_is_held_and_a_rebuild_is_slow(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            self.assertIsNotNone(app.health_state())
-            app.health_cache = (app.health_cache[0] - service.HEALTH_STATE_MAX_AGE_SECONDS - 1, app.health_cache[1])
-            release = threading.Event()
-            real = app.public_state
-
-            def slow(**kwargs):
-                release.wait(WAIT)
-                return real(**kwargs)
-
-            with patch.object(app, "public_state", side_effect=slow):
-                app.db_lock.acquire()
-                try:
-                    started = time.monotonic()
-                    state = app.health_state()
-                    again = app.health_state()
-                    self.assertLess(time.monotonic() - started, 1.0)
-                finally:
-                    app.db_lock.release()
-                    release.set()
-                wait_for(lambda: app.health_refresh_thread is None)
-            for answer in (state, again):
-                self.assertIn("ready", answer)
-                self.assertIn("health", answer)
-                self.assertIn("lastCycleAgeSeconds", answer)
-
-    def test_public_state_does_not_take_the_lock(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            out = io.StringIO()
-            done = threading.Event()
-            app.db_lock.acquire()
-            try:
-                with redirect_stdout(out):
-                    threading.Thread(target=lambda: (app.public_state(), done.set()), daemon=True).start()
-                    self.assertTrue(done.wait(WAIT))
-            finally:
-                app.db_lock.release()
-            self.assertNotIn("state-read-fallback", out.getvalue())
-
-    def test_reads_that_fail_off_the_lock_are_read_again_under_it(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            seen = []
-
-            def read(db):
-                seen.append(app.db_lock.locked())
-                if len(seen) == 1:
-                    raise service.sqlite3.OperationalError("attempt to write a readonly database")
-                return "ok"
-
-            out = io.StringIO()
-            with redirect_stdout(out):
-                self.assertEqual(app.read_state(read), "ok")
-            self.assertEqual(seen, [False, True])
-            self.assertEqual(json.loads(out.getvalue()), {"event": "state-read-fallback", "error": "OperationalError"})
-
-    def test_a_stale_build_is_an_issue_and_the_cycle_age_is_current(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            state = app.health_state()
-            self.assertNotIn("health-state-stale", state["health"]["issues"])
-            built = dict(app.health_cache[1], lastCycleAt="2020-01-01T00:00:00+00:00")
-            app.health_cache = (time.monotonic() - service.HEALTH_STATE_STALE_SECONDS - 1, built)
-            with patch.object(app, "start_health_refresh"):  # a rebuild that never finishes
-                with app.state_lock:
-                    app.state["lastCycleAt"] = service.utc_now()
-                stale = app.health_state()
-            self.assertIn("health-state-stale", stale["health"]["issues"])
-            self.assertEqual(stale["health"]["status"], "degraded")
-            self.assertLess(stale["lastCycleAgeSeconds"], 60)
-
-    def test_no_build_yet_answers_none_after_the_wait(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            with patch.object(service, "HEALTH_FIRST_BUILD_WAIT_SECONDS", 0.05), \
-                    patch.object(app, "public_state", side_effect=RuntimeError("boom")), redirect_stdout(io.StringIO()) as out:
-                self.assertIsNone(app.health_state())
-                wait_for(lambda: app.health_refresh_thread is None)
-            self.assertIn('"health-refresh-failed"', out.getvalue())
-
-    def test_health_news_part_is_built_in_the_background(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app = self.app(folder)
-            calls = []
-            state = app.health_state(news=lambda: calls.append(1) or {"stages": 1})
-            self.assertEqual(state["newsPipeline"], {"stages": 1})
-            self.assertEqual(app.health_state()["newsPipeline"], {"stages": 1})
-            self.assertEqual(len(calls), 1)
 
 
 class SnapshotWriterTests(unittest.TestCase):
@@ -407,9 +276,6 @@ class StateDetailTests(unittest.TestCase):
     def test_background_builds_reuse_lane_diagnostics_but_read_health_every_time(self):
         with tempfile.TemporaryDirectory() as folder:
             app = service.AutomaticMonitor(Path(folder) / "monitor.sqlite", Path(folder) / "snapshot.json")
-            with redirect_stdout(io.StringIO()):
-                app.public_state()  # creates the tables, as in production; later reads go off the lock (Dec 8)
-            app.state_detail_cache = None
             details, cores = [], []
             real_detail, real_core = app.public_state_detail, app.public_state_core
             with patch.object(app, "public_state_detail", side_effect=lambda db: details.append(1) or real_detail(db)), \

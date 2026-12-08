@@ -29,11 +29,8 @@ PATHS = ("/health", "/readyz", "/health/news")
 class StubApp:
     db_path = "/nonexistent/monitor.sqlite"
 
-    def health_state(self, news=None):
-        state = {"ready": True, "health": {"status": "ready", "issues": []}}
-        if news is not None:
-            state["newsPipeline"] = news()
-        return state
+    def health_state(self):
+        return {"ready": True, "health": {"status": "ready", "issues": []}}
 
 
 class MonitorHealthAuthTests(unittest.TestCase):
