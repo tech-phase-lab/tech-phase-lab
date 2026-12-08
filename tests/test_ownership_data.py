@@ -85,6 +85,23 @@ class OwnershipDataTest(unittest.TestCase):
         self.assertTrue(set(config['tech']) <= set(tickers))
         self.assertGreaterEqual(len(tickers), 150)
 
+    def test_large_platforms_are_collected_and_shown(self):
+        # Dec 8: GOOGL was collected (a watched company) but not on the page; AMZN, TSLA and NFLX were not collected at all.
+        config = od.load_config()
+        added = ('GOOGL', 'AMZN', 'TSLA', 'NFLX')
+        self.assertTrue(set(added) <= set(od.universe(config)))
+        companies = od.page_companies(config)
+        self.assertEqual(set(companies), set(od.universe(config)))
+        for ticker in added:
+            self.assertIn(ticker, config['cusips'])
+            self.assertIn(ticker, config['cik'])
+            self.assertNotEqual(companies[ticker][1], ticker, 'a company name, not the bare ticker')
+        fallback = od.page_companies(config, value_check=ROOT / 'missing.json')
+        self.assertTrue(set(added) <= set(fallback))
+        # SK hynix: the ADS CUSIP from its Schedule 13G cover page; one ADS is one-tenth of a common share.
+        self.assertEqual(config['cusips']['SKHY'], ['78392B206'])
+        self.assertEqual(config['adsShares']['SKHY'], 0.1)
+
     def test_cusips_agree_with_capital_map(self):
         mapping = {}
         for name in ('capital-map-disclosures.json', 'capital-map-corporate.json'):
@@ -170,6 +187,62 @@ class OwnershipDataTest(unittest.TestCase):
             db.commit()
             od.run_form4(db, [], {}, {})
             self.assertEqual([r[0] for r in db.execute('SELECT accession FROM ownership_form4_seen')], ['other'])
+
+    def test_form4_still_see_remarks_after_one_reread_is_not_fetched_again(self):
+        # Dec 8: six forms were fetched every hourly run (fetched=6:rows=15) because their title stayed "See Remarks" after the re-read.
+        accession = '0001823951-26-000099'
+        form = FORM4.replace(b'<issuerTradingSymbol>NVDA</issuerTradingSymbol>', b'<issuerTradingSymbol>PLTR</issuerTradingSymbol>').replace(
+            b'<officerTitle>EVP &amp; CFO</officerTitle>', b'<officerTitle>See Remarks (1)</officerTitle>')
+        with tempfile.TemporaryDirectory() as folder:
+            db = od.connect(Path(folder) / 'o.sqlite')
+            today = od.date.today().isoformat()
+            db.execute('INSERT INTO ownership_insider_trades VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                       (accession, 0, 'PLTR', today, today, 'Karp Alexander C.', 'See Remarks, Director', 'S', 'sell',
+                        'open-market', 1, 1, 1, 1, 'checkbox'))
+            db.execute('INSERT INTO ownership_form4_seen VALUES(?,?,?,?)', (accession, 'PLTR', today, 'ok'))
+            submissions = {'filings': {'recent': {'form': ['4'], 'accessionNumber': [accession], 'filingDate': [today],
+                                                  'reportDate': [today], 'primaryDocument': ['xslF345X05/form4.xml']}}}
+            saved = od.sec_json, od.sec_get, od.BATCH_PAUSE
+            od.sec_json, od.sec_get, od.BATCH_PAUSE = (lambda url: submissions), (lambda url, limit=0: form), 0
+            try:
+                first = od.run_form4(db, ['PLTR'], {}, {'PLTR': 1321655})
+                second = od.run_form4(db, ['PLTR'], {}, {'PLTR': 1321655})
+            finally:
+                od.sec_json, od.sec_get, od.BATCH_PAUSE = saved
+            self.assertTrue(first.startswith('fetched=1:'), first)
+            self.assertTrue(second.startswith('fetched=0:'), second)
+            self.assertEqual(db.execute('SELECT status FROM ownership_form4_seen WHERE accession=?', (accession,)).fetchone()[0],
+                             'ok' + od.REMARKS_REREAD)
+
+    def test_short_settlement_not_advanced_for_20_days_is_a_warning(self):
+        db = od.connect(':memory:')
+        stored = od.datetime(2026, 11, 20, 12, tzinfo=od.timezone.utc)
+        db.execute("INSERT INTO ownership_short(ticker, settlement_date, fetched_at) VALUES('NVDA','2026-11-14',?)", (od.iso(stored),))
+        db.execute("INSERT INTO ownership_short(ticker, settlement_date, fetched_at) VALUES('MU','2026-11-14',?)",
+                   (od.iso(stored + od.timedelta(days=5)),))  # a later fill of the same date does not restart the clock
+        db.execute("INSERT INTO ownership_short(ticker, settlement_date, fetched_at) VALUES('NVDA','2026-10-31','2026-11-05T00:00:00Z')")
+        self.assertIsNone(od.short_staleness(db, now=stored + od.timedelta(days=20)))
+        self.assertEqual(db.execute('SELECT count(*) FROM ownership_issues').fetchone()[0], 0)
+        reason = od.short_staleness(db, now=stored + od.timedelta(days=21))
+        self.assertEqual(reason, 'finra-settlement-stale-2026-11-14')
+        self.assertEqual(db.execute('SELECT job, ticker, reason FROM ownership_issues').fetchall(), [('short', '*', reason)])
+        db.execute("INSERT INTO ownership_short(ticker, settlement_date, fetched_at) VALUES('NVDA','2026-11-28',?)",
+                   (od.iso(stored + od.timedelta(days=21)),))
+        self.assertIsNone(od.short_staleness(db, now=stored + od.timedelta(days=22)))
+        self.assertEqual(db.execute('SELECT count(*) FROM ownership_issues').fetchone()[0], 0, 'cleared once a newer date is stored')
+        self.assertIsNone(od.short_staleness(od.connect(':memory:')), 'nothing stored yet: no warning')
+
+    def test_short_job_checks_staleness_even_when_finra_has_no_new_date(self):
+        db = od.connect(':memory:')
+        first = od.iso(od.utc_now() - od.timedelta(days=30))
+        db.execute("INSERT INTO ownership_short(ticker, settlement_date, fetched_at) VALUES('NVDA','2026-10-31',?)", (first,))
+        saved = od.latest_settlement
+        od.latest_settlement = lambda: '2026-10-31'
+        try:
+            od.run_short(db, ['NVDA'], {}, {}, twelve=False)
+        finally:
+            od.latest_settlement = saved
+        self.assertEqual([r[0] for r in db.execute("SELECT reason FROM ownership_issues WHERE job='short'")], ['finra-settlement-stale-2026-10-31'])
 
     def test_quarterly_from_year_to_date(self):
         facts = [{'start': '2026-01-26', 'end': '2026-04-26', 'val': 100, 'filed': '2026-05-20'},
