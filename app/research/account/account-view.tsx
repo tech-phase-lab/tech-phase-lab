@@ -304,7 +304,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const resoluteCard = <div className={styles.res}>
     <div className={styles.resHead}><span className={styles.resIcon}>{I.anchor}</span><span className={styles.resName}>RESOLUTE</span>
       {resolute.state === "bought" && !preview && <span className={`${styles.pt} ${styles.ptOn}`}>{t("購入済み", "Purchased")}</span>}
-      <span className={styles.resSub}>{t("暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。", "A toolkit to help you stick to your own rules through market drops and rallies.")}</span></div>
+      <span className={styles.resSub}>{t("暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。", "A kit to help you return to your own rules when markets crash and when they soar.")}</span></div>
     {!preview && resolute.state === "unknown" && <p className={styles.note} role="status">{t("購入状況を確認できませんでした。", "Could not check your purchase.")} <button type="button" className={styles.link} onClick={recheck}>{t("再確認", "Check again")}</button></p>}
     {resolute.state === "bought" && !preview
       ? <>{resolute.alertsUntil && formatDay(resolute.alertsUntil, ja) && <div className={styles.kvs} style={{ marginTop: 6 }}><div className={styles.kv}><span>{t("通知サービスの有効期限", "Alerts valid until")}</span><b>{formatDay(resolute.alertsUntil, ja)}</b></div>

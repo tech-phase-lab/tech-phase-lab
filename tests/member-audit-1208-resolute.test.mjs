@@ -73,4 +73,6 @@ test('B8: the quiz start screen says 急騰の夜も, as the landing page does',
  const s=read('app/resolute/screen.tsx');
  assert.match(s,/intro:"暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。"/);
  assert.match(s,/intro:"A kit to help you return to your own rules when markets crash and when they soar\."/);
+ // The account page's RESOLUTE line says the same in both languages (#1250 changed its Japanese).
+ assert.ok(read('app/research/account/account-view.tsx').includes('t("暴落の夜も、急騰の夜も、自分のルールに立ち戻るためのキット。", "A kit to help you return to your own rules when markets crash and when they soar.")'));
 });
