@@ -12,7 +12,7 @@
  "basis": {
   "eps": "non-GAAP diluted",
   "grossMargin": "non-GAAP",
-  "guidance": "Full-year guidance only; no quarterly revenue guidance."
+  "guidance": "Full-year guidance only; no quarterly revenue guidance.", "guidanceJa": "通期の見通しだけで、四半期の売上見通しはありません。"
  },
  "sources": [
   {
@@ -213,7 +213,7 @@
     "en": "Profit improved sharply: GAAP operating income was $225.4M and the non-GAAP operating margin was 23.1%."
    },
    {
-    "ja": "一方で、営業キャッシュフローは2,715万ドルの流出でした。利益が出ていても、現金はまだ入ってきていません。",
+    "ja": "一方で、営業キャッシュフローは2,715万ドルの流出でした。利益は出ていますが、営業活動全体では現金の流出が流入を上回っています。",
     "en": "Operating cash flow, however, was an outflow of $27.1M. The profit has not yet turned into cash."
    }
   ],

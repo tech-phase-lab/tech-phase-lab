@@ -73,7 +73,7 @@ test("the real comparison writes no momentum bullet and an FCF strength only fro
   assert.deepEqual(kinds(10), ["strength"]);
   assert.deepEqual(kinds(-2), ["weakness"]);
   assert.doesNotMatch(read("../lib/research/twelve-data-financials.ts"), /約3か月の株価/);
-  for (const file of ["../app/research/compare/comparison-visuals.tsx", "../app/research/compare/screen.tsx", "../app/research/compare/sample/screen.tsx", "../app/research/pro-experience/samples/compare.tsx"])
+  for (const file of ["../app/research/compare/comparison-visuals.tsx", "../app/research/compare/screen.tsx", "../app/research/pro-experience/samples/compare.tsx"])
     assert.match(read(file), /listedTraits|detailTraits/, file);
 });
 

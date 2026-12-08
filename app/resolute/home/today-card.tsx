@@ -87,7 +87,8 @@ export function holdingShares(holdings:readonly {ticker:string;shares:number}[],
 /** The fixed plan's input from the day's Shock Gauge feed, the market gauge and the member's lines. */
 export function todayInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,member:TodayMember):TodayInput{
  // Single-company news is measured on its industry basket (TP半導体40 or TP大型株100), so that basket gives its direction.
- const news=feed.articles.map(a=>{const r=a.market.reading,key=a.market.index==='company'?a.market.company?.basket??'nas100':a.market.index,own=key==='sox'?r?.sox:r?.nas100,other=key==='sox'?r?.nas100:r?.sox;
+ // A day with no story of its own (an earlier edition shown, reason 'quiet'): today has no news to act on (owner, Dec 8 §A6).
+ const news=feed.previous?.reason==='quiet'?[]:feed.articles.map(a=>{const r=a.market.reading,key=a.market.index==='company'?a.market.company?.basket??'nas100':a.market.index,own=key==='sox'?r?.sox:r?.nas100,other=key==='sox'?r?.nas100:r?.sox;
   return {stars:a.stars,changePercent:(own??other)?.changePercent??null};});
  const top=feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
  const index=top?.market.index==='sox'?'sox':'nas100',reading=gaugeReading(snapshot,index);
@@ -98,7 +99,8 @@ export function todayInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,
 /** The task rows' input: the day's feed and gauge, the member's lines and rules, the day's highest-rated story. The stored AI plan's
  * investment estimate (server-computed figures, not AI words) is what can tell that the exit line was reached. */
 export function todayTaskInput(feed:RiskFeed,snapshot:ThermometerSnapshot|undefined,member:TodayMember):TodayTaskInput{
- const top=feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
+ // Without today's edition (an earlier one is shown) there is no 「★○のニュースを読む」 (owner, Dec 8 §A6).
+ const top=feed.previous?undefined:feed.articles.filter(a=>a.stars!==null).sort((a,b)=>(b.stars??0)-(a.stars??0))[0];
  return {...todayInput(feed,snapshot,member),estimate:member.ai?.estimate??null,rules:member.rules??null,shares:member.shares??null,topStory:top?{id:top.id,stars:top.stars!}:null};
 }
 

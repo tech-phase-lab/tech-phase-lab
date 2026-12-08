@@ -276,7 +276,7 @@ test('migration 030 (written, not applied by this change): the answer and the pu
 
 test('must-capture topics: every listed topic is recognised, never dropped by the screens, and ranked first (market-wide first)',()=>{
  const samples={crash:['Nasdaq plunges as AI stocks crash','日経平均が暴落'],index:['CoreWeave and Nebius face removal from the Nasdaq-100','Atlassian, Astera Labs top candidates to join S&P 500 in quarterly rebalancing','ナスダック100の入れ替え'],earnings:['Marvell beats estimates and raises guidance','Credo revenue jumps on AI demand','マーベルの決算'],recession:['Recession fears grip Wall Street','世界恐慌以来の下げ'],downgrade:['S&P puts Nvidia on CreditWatch negative','Moody\'s downgrades Intel'],
-  resign:['Apple CEO Tim Cook to step down','Intel CFO resigns','インテルCEOが辞任'],tariff:['Trump announces new chip tariffs','China slaps duties on U.S. goods'],retaliation:['Beijing vows retaliation','EU prepares countermeasures'],
+  resign:['Apple CEO Tim Cook to step down','Intel CFO resigns','インテルCEOが辞任'],bigtech:['Tesla, SpaceX call off merger talks','Anthropic delays pretraining of its next model','テスラとスペースX、合併協議打ち切り'],tariff:['Trump announces new chip tariffs','China slaps duties on U.S. goods'],retaliation:['Beijing vows retaliation','EU prepares countermeasures'],
   hormuz:['Tankers halt in Strait of Hormuz','ホルムズ海峡で緊張'],rates:['Fed holds rates steady','Treasury yields jump','日銀が利上げ'],oil:['Oil prices jump','Brent crude tops $90','OPEC+ cuts output'],
   crypto:['Bitcoin falls below $42,000','ビットコインが急落','Crypto stocks slide as bitcoin drops 8%']};
  assert.deepEqual(PRIORITY_TOPICS.map(t=>t.key),Object.keys(samples));

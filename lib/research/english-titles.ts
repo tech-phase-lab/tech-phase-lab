@@ -17,6 +17,8 @@ export const ENGLISH_TITLES: Record<string, string> = {
   "/research/qa": "Ask Rizel",
   "/research/portfolio": "U.S. stock portfolio",
   "/research/pro-experience": "PRO feature tour",
+  "/research/pro": "PRO",
+  "/research/account": "Account",
   "/research/notifications": "Notifications",
   "/research/news": "Tech Alerts",
   "/research/market": "Markets",

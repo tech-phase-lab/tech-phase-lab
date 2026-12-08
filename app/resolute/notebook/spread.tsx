@@ -16,7 +16,7 @@ type Plan = NonNullable<PlanSnapshot["plan"]>;
 type Atom = "head" | "metrics" | "ladder" | "practiceTitle" | "closing";
 type Unit = { chapter: number } & ({ kind: Atom } | { kind: "para" | "step"; item: number; text: string });
 type Block = { kind: "atom"; unit: number } | { kind: "prose"; paras: string[] } | { kind: "practice"; title: number | null; start: number; items: string[] };
-type Page = { chapter: number; units: number[] };
+type Page = { chapter: number; units: number[]; tight?: 1 | 2 };
 type Side = "cover" | "blank" | "none" | number;
 
 const TURN_MS = 620;
@@ -65,8 +65,11 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
  const en = locale === "en";
  const chapters = useMemo(() => rulebookChapters(plan, locale), [plan, locale]);
  const units = useMemo(() => bookUnits(chapters, en), [chapters, en]);
- // One page per chapter until the pages are measured (before the first paint).
- const [pages, setPages] = useState<Page[]>(() => chapters.map((_, chapter) => ({ chapter, units: units.flatMap((u, i) => u.chapter === chapter ? [i] : []) })));
+ // One page per chapter until the pages are measured (before the first paint). The measured pages are kept with the units they
+ // index: after a language switch the old pages are never drawn with the new units (member-audit-1208 AD01: the page crashed).
+ const unmeasured = useMemo<Page[]>(() => chapters.map((_, chapter) => ({ chapter, units: units.flatMap((u, i) => u.chapter === chapter ? [i] : []) })), [chapters, units]);
+ const [measured, setMeasured] = useState<{ units: Unit[]; pages: Page[] } | null>(null);
+ const pages = measured?.units === units ? measured.pages : unmeasured;
  const [spread, setSpread] = useState(0), [turn, setTurn] = useState<{ from: number; to: number } | null>(null);
  const bookRef = useRef<HTMLDivElement>(null), sources = useRef<HTMLDivElement>(null), scratch = useRef<HTMLDivElement>(null);
  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,6 +83,29 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
   const at = pages.findIndex(p => p.chapter === linked.current);
   if (at >= 0) setSpread(Math.ceil((at + 1) / 2));
  }, [pages, chapters]);
+ // Switching the language keeps the chapter in view, not the page number (member-audit-1208 AD01, R01): the two languages have a
+ // different number of pages. The chapter shown is remembered while the pages are measured; after a switch, the spread with that
+ // chapter's first page in the new language opens once its pages are measured. The chapter is the one picked in the contents
+ // while it is in view, otherwise the one on the left page.
+ const anchor = useRef<string | null>(null), relocate = useRef<string | null>(null), anchoredUnits = useRef(units), focus = useRef<string | null>(null);
+ useLayoutEffect(() => {
+  if (anchoredUnits.current === units) return;
+  anchoredUnits.current = units;
+  relocate.current = anchor.current;
+  if (anchor.current !== null) linked.current = -1;
+ }, [units]);
+ useEffect(() => {
+  if (measured?.units !== units) return;
+  if (relocate.current !== null) {
+   const group = relocate.current;
+   relocate.current = null;
+   const at = pages.findIndex(p => chapterGroup(chapters[p.chapter]) === group);
+   // Once per switch, after the new language's pages are measured: never a loop.
+   if (at >= 0) { focus.current = group; setSpread(Math.ceil((at + 1) / 2)); return; }
+  }
+  const s = Math.min(spread, Math.ceil(pages.length / 2)), seen = s === 0 ? [] : [pages[2 * s - 2], pages[2 * s - 1]].filter(p => !!p).map(p => chapterGroup(chapters[p.chapter]));
+  anchor.current = focus.current && seen.includes(focus.current) ? focus.current : seen[0] ?? null;
+ }, [measured, units, pages, chapters, spread]);
 
  const atom = (index: number): ReactNode => {
   const unit = units[index], chapter = chapters[unit.chapter];
@@ -101,8 +127,9 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
   if (!host || !source || !host.clientWidth) return;
   const area = host.querySelector<HTMLElement>("[data-body]");
   if (!area) return;
-  const draw = (indexes: number[]) => {
+  const draw = (indexes: number[], tight: 0 | 1 | 2 = 0) => {
    area.replaceChildren();
+   area.classList.toggle(b.tight1, tight === 1); area.classList.toggle(b.tight2, tight === 2);
    for (const block of blocksOf(indexes, units, en)) {
     if (block.kind === "atom") { const wrap = document.createElement("div"); wrap.className = b.atom; const node = source.querySelector(`[data-atom="${block.unit}"]`)?.firstElementChild; if (node) wrap.append(node.cloneNode(true)); area.append(wrap); continue; }
     if (block.kind === "prose") { const wrap = document.createElement("div"); wrap.className = styles.chapterProse; for (const text of block.paras) { const p = document.createElement("p"); p.textContent = text; wrap.append(p); } area.append(wrap); continue; }
@@ -113,21 +140,53 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
    }
    return area.scrollHeight <= area.clientHeight + 1;
   };
-  const next: Page[] = [];
-  chapters.forEach((_, chapter) => {
+  const fill = () => { const end = area.lastElementChild; return end ? (end.getBoundingClientRect().bottom - area.getBoundingClientRect().top) / area.clientHeight : 0; };
+  const split = (chapter: number, tight: 0 | 1 | 2) => {
+   const out: number[][] = [];
    let current: number[] = [];
    units.forEach((unit, index) => {
     if (unit.chapter !== chapter) return;
-    if (draw([...current, index])) { current.push(index); return; }
+    if (draw([...current, index], tight)) { current.push(index); return; }
     const carried: number[] = [];
     while (current.length && ["head", "practiceTitle"].includes(units[current.at(-1)!].kind)) carried.unshift(current.pop()!);
-    if (current.length) next.push({ chapter, units: current });
+    if (current.length) out.push(current);
     current = [...carried, index];
    });
-   if (current.length) next.push({ chapter, units: current });
+   if (current.length) out.push(current);
+   return out;
+  };
+  // A chapter's last page holding only a short end of its text (member-audit-1208 R02): the chapter is first set a little tighter
+  // (spacing, then spacing and slightly smaller type) when that keeps it on one page fewer; otherwise more of the text is carried
+  // over from the page before, so a short end never stands alone on a page.
+  const shortEnd = (pagesOf: number[][], tight: 0 | 1 | 2) => {
+   if (pagesOf.length < 2) return false;
+   const end = pagesOf.at(-1)!;
+   if (end.some(index => units[index].kind === "head")) return false;
+   draw(end, tight);
+   return fill() < 0.34;
+  };
+  const next: Page[] = [];
+  chapters.forEach((_, chapter) => {
+   let chosen = split(chapter, 0), tight: 0 | 1 | 2 = 0;
+   if (shortEnd(chosen, 0)) {
+    for (const level of [1, 2] as const) {
+     const tried = split(chapter, level);
+     if (tried.length < chosen.length) { chosen = tried; tight = level; break; }
+    }
+    const before = chosen.at(-2), end = chosen.at(-1);
+    while (before && end && before.slice(0, -1).some(index => !["head", "practiceTitle"].includes(units[index].kind)) && shortEnd(chosen, tight)) {
+     const moved = before.at(-1)!;
+     if (units[moved].kind === "head" || !draw([moved, ...end], tight)) break;
+     end.unshift(before.pop()!);
+     // A practice title never ends a page without its first step.
+     if (before.length > 1 && units[before.at(-1)!].kind === "practiceTitle" && draw([before.at(-1)!, ...end], tight)) end.unshift(before.pop()!);
+    }
+   }
+   for (const indexes of chosen) next.push(tight ? { chapter, units: indexes, tight } : { chapter, units: indexes });
   });
   area.replaceChildren();
-  setPages(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  area.classList.remove(b.tight1, b.tight2);
+  setMeasured(previous => previous?.units === units && JSON.stringify(previous.pages) === JSON.stringify(next) ? previous : { units, pages: next });
  }, [chapters, units, en]);
  // Measuring the laid-out page before the first paint is what a layout effect is for; the pages are set once, not in a loop.
  // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -172,7 +231,7 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
   if (side === "blank") return <div className={`${styles.paperPage} ${b.page} ${gutter}`}/>;
   return <div className={`${styles.paperPage} ${b.page} ${gutter}`}>
    <div className={styles.paperRunning}><span>RESOLUTE</span><span>MY RULES</span></div>
-   <div className={b.body}>{body(pages[side - 1]?.units ?? [])}</div>
+   <div className={`${b.body} ${pages[side - 1]?.tight === 1 ? b.tight1 : pages[side - 1]?.tight === 2 ? b.tight2 : ""}`}>{body(pages[side - 1]?.units ?? [])}</div>
    <footer className={styles.paperFolio}><span>{en ? "A promise to myself" : "自分との約束"}</span><span>{pad(side)}</span></footer>
   </div>;
  };
@@ -211,7 +270,7 @@ export default function SpreadBook({ plan, locale, actions, notes }: { plan: Pla
   </div>
   <aside className={b.contents} aria-label={en ? "Contents" : "目次"}>
    <h2>{en ? "Contents" : "目次"}</h2>
-   <ol>{contents.map(entry => <li key={entry.group}><button type="button" aria-current={entry.pages.some(n => inView.has(n)) ? "page" : undefined} onClick={() => go(Math.ceil(entry.first / 2))}><i>{pad(entry.first)}</i><span>{entry.title}</span></button></li>)}</ol>
+   <ol>{contents.map(entry => <li key={entry.group}><button type="button" aria-current={entry.pages.some(n => inView.has(n)) ? "page" : undefined} onClick={() => { focus.current = entry.group; go(Math.ceil(entry.first / 2)); }}><i>{pad(entry.first)}</i><span>{entry.title}</span></button></li>)}</ol>
    <div className={b.actions}>
     {actions}
     <button type="button" className={styles.secondary} disabled={shown === 0 || turn !== null} onClick={() => go(0)}>{en ? "Back to the cover" : "表紙に戻る"}</button>

@@ -435,7 +435,7 @@ class Live(unittest.TestCase):
             claim = monitor.claim_incident_notification(db, '2026-01-01T00:00:00Z', (DETECTED + timedelta(minutes=4)).isoformat())
         self.assertEqual((claim['transition'], claim['category'], claim['subject']), ('opened', 'earnings-figures', 'MRVL'))
         message = incident_delivery.push_message(claim)
-        self.assertEqual(message['title'], '🚨 MRVLの決算の数値が3分たっても出ていません')
+        self.assertEqual(message['title'], '【異常】MRVLの決算の数値が出ていません')
         self.assertIn('no-tables', message['body'])
         sent = []
         self.assertEqual(incident_delivery.send_owner_push(claim, ['{}'], lambda device, m: sent.append(m) or 201, now=DETECTED + timedelta(minutes=4)), 1)
@@ -446,7 +446,7 @@ class Live(unittest.TestCase):
             self.assertEqual(db.execute("SELECT status FROM operational_incidents WHERE incident_key='earnings-figures:MRVL'").fetchone()[0], 'resolved')
             monitor.finish_incident_notification(db, claim)
             resolved = monitor.claim_incident_notification(db, '2026-01-01T00:00:00Z', (DETECTED + timedelta(minutes=6)).isoformat())
-        self.assertEqual(incident_delivery.push_message(resolved)['title'], '✅ MRVLの決算の数値がサイトに出ました')
+        self.assertEqual(incident_delivery.push_message(resolved)['title'], '【復旧】MRVLの決算の数値がサイトに出ました')
 
     def test_a_release_that_never_gets_figures_closes_without_a_push(self):
         self.html = b'<html><body>no tables</body></html>'

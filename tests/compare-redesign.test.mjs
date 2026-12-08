@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
@@ -164,7 +165,18 @@ test("the result is ordered: headline, scores, sentence, overlay, explanation, s
   const order = ["<VerdictHeading", "<ScoreHeadline", "<StatusOverlay", "styles.explain", "<ScoreOverview", "styles.companiesHeading", "<DetailPanels"].map(marker => screen.indexOf(marker));
   assert.ok(order.every(index => index > 0), String(order));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  assert.match(read("../app/research/compare/sample/screen.tsx"), /<VerdictHeading[\s\S]*<ScoreHeadline[\s\S]*<StatusOverlay[\s\S]*<ScoreOverview[\s\S]*<DetailPanels/);
+});
+
+test("Dec 7 (owner): the DEMO-A/B/C comparison sample page answers 404 and nothing links to it", () => {
+  const page = read("../app/research/compare/sample/page.tsx");
+  assert.match(page, /import \{ notFound \} from "next\/navigation";/);
+  assert.match(page, /export default function Page\(\) \{\n  notFound\(\);\n\}/);
+  assert.doesNotMatch(page, /comparison-sample|SampleScreen|buildComparisonSample/);
+  assert.equal(existsSync(new URL("../app/research/compare/sample/screen.tsx", import.meta.url)), false);
+  const files = execFileSync("git", ["ls-files", "app", "lib", "public", "next.config.ts", "proxy.ts"], { cwd: new URL("..", import.meta.url), encoding: "utf8" })
+    .split("\n").filter(file => /\.(tsx?|mjs|js|json)$/.test(file) && file !== "app/research/compare/sample/page.tsx");
+  for (const file of files) assert.doesNotMatch(read(`../${file}`), /compare\/sample/, file);
+  for (const file of files.filter(file => file !== "lib/research/comparison-sample.ts")) assert.doesNotMatch(read(`../${file}`), /comparison-sample/, file);
 });
 
 test("nx9: input rings, radar layering and colours, headline colouring", () => {
@@ -205,8 +217,6 @@ test("Nov 15 verdict pack: 「総合評価」 label, the winner's code alone in 
   assert.match(pack, /\.verdictTitle\{margin:0;font-size:34px;font-weight:900;line-height:1\.15;/);
   assert.match(pack, /\.verdictBar\{display:block;width:56px;height:3px;[^}]*background:#e2c27a;box-shadow:0 0 10px #e2c27ab3\}/);
   assert.match(pack, /\.verdictSub\{margin:0;font-size:13px;[^}]*color:#c6d0dc\}/);
-  for (const file of ["../app/research/compare/screen.tsx", "../app/research/compare/sample/screen.tsx"]) {
-    const screen = read(file);
-    assert.doesNotMatch(screen, /▶/); assert.match(screen, /<span className=\{styles\.backChevron\} aria-hidden="true">‹<\/span>/);
-  }
+  const screen = read("../app/research/compare/screen.tsx");
+  assert.doesNotMatch(screen, /▶/); assert.match(screen, /<span className=\{styles\.backChevron\} aria-hidden="true">‹<\/span>/);
 });

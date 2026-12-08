@@ -22,7 +22,7 @@ export const PHONE_ALERT_ITEMS: { icon: Icon; ja: string; en: string; descJa: st
 export default function PhoneAlertsSide({ ja }: { ja: boolean }) {
   return <div className={styles.videoSide}>
     <h2 className={styles.sideTitle}>{ja ? "大事な動きを、スマホにお知らせ" : "Important moves, straight to your phone"}</h2>
-    <p className={styles.sideLead}>{ja ? "届けたい通知だけ選べます。" : "Pick only the alerts you want."}</p>
+    <p className={styles.sideLead}>{ja ? "受け取りたい通知だけ選べます。" : "Pick only the alerts you want."}</p>
     <ul className={styles.alertList}>{PHONE_ALERT_ITEMS.map(item => <li key={item.icon} className={styles.alertItem}>
       <span className={styles.alertIcon} aria-hidden="true">{icons[item.icon]}</span>
       <span className={styles.alertText}><b>{ja ? item.ja : item.en}</b><small>{ja ? item.descJa : item.descEn}</small></span>

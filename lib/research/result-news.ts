@@ -1,6 +1,8 @@
 import type { OfficialUpdate } from "./general-news";
 import type { ResultBrief, ResultFact } from "./market-results";
 import { normalizedEarningsPeriod } from "./deduplicate-events.ts";
+import { parseAmount, parsePerShare } from "./company-earnings-live.ts";
+import { fixedHalfUp, type DiveCurrency } from "./dive-money.ts";
 
 type ResultSource = { id: string; url: string; publisher: string; publishedAt: string; observedAt: string };
 type MergedResultUpdate = OfficialUpdate & { sources?: ResultSource[] };
@@ -15,10 +17,46 @@ export function resultFactText(fact: ResultFact, lang: "ja" | "en"): string {
   return `${fact[lang]}${ja ? "：" : ": "}${fact.value}${detail.length ? ja ? `（${detail.join("／")}）` : ` (${detail.join("; ")})` : ""}`;
 }
 
+const JA_UNIT: Record<DiveCurrency, string> = { USD: "ドル", EUR: "ユーロ", TWD: "台湾ドル", KRW: "ウォン" };
+const EN_PREFIX: Record<DiveCurrency, string> = { USD: "$", EUR: "€", TWD: "NT$", KRW: "₩" };
+const trimmed = (value: number, places: number) => { const text = fixedHalfUp(value, places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
+const grouped = (text: string) => { const [whole, fraction] = text.split("."); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : ""); };
+/** A result's figure for a headline: "$1.735375B" → 17.35億ドル / $1.735B, "$-0.65" → −0.65ドル / -$0.65; anything else as printed. */
+function headlineValue(value: string, lang: "ja" | "en"): string {
+  const amount = parseAmount(value);
+  if (amount) {
+    const { currency } = amount, abs = Math.abs(amount.millions), sign = amount.millions < 0 ? (lang === "ja" ? "−" : "-") : "";
+    if (lang === "ja") {
+      const [size, unit] = currency === "KRW" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
+      return `${sign}${grouped(trimmed(abs / size, size === 0.01 ? 0 : 2))}${unit}${JA_UNIT[currency]}`;
+    }
+    const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"]) : abs >= 1000 ? [1000, "B"] : [1, "M"];
+    return `${sign}${EN_PREFIX[currency]}${grouped(trimmed(abs / size, unit === "M" ? 1 : 3))}${unit}`;
+  }
+  const share = parsePerShare(value);
+  if (share) {
+    const sign = share.value < 0 ? (lang === "ja" ? "−" : "-") : "", text = grouped(fixedHalfUp(Math.abs(share.value), share.currency === "KRW" ? 0 : 2));
+    return lang === "ja" ? `${sign}${text}${JA_UNIT[share.currency]}` : `${sign}${EN_PREFIX[share.currency]}${text}`;
+  }
+  return value;
+}
+const HEADLINE_LABEL_JA: Record<string, string> = { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" };
+/** An earnings flash's headline (member audit P18, Dec 8): the ticker and quarter once, then its first two figures in the site's units
+ * ("SNOW Q3 FY2027：売上17.35億ドル・EPS −0.65ドル" / "SNOW Q3 FY2027: Revenue $1.735B · Diluted EPS -$0.65"). The figures keep their
+ * full precision in the details below the headline. null: not an earnings flash with figures (the stored headline stays). */
+export function earningsHeadline(result: ResultBrief): { ja: string; en: string } | null {
+  if (result.kind !== "earnings" || !result.facts.length || result.researchId.startsWith("ir-monthly-")) return null;
+  const first = result.facts.slice(0, 2);
+  const ja = first.map(f => { const label = HEADLINE_LABEL_JA[f.key] ?? f.ja; return `${label}${/[A-Za-z)]$/.test(label) ? " " : ""}${headlineValue(f.value, "ja")}`; });
+  const en = first.map(f => `${f.en} ${headlineValue(f.value, "en")}`);
+  return { ja: `${result.ticker} ${result.period}：${ja.join("・")}`, en: `${result.ticker} ${result.period}: ${en.join(" · ")}` };
+}
+
 export function resultNewsUpdate(result: ResultBrief): OfficialUpdate {
   // An "announced" line has no figures: it says so, and links the company's own page.
   const announced = result.facts.length === 0;
-  return {id:result.id,title:result.titleEn,translationJa:result.titleJa,
+  const headline = earningsHeadline(result);
+  return {id:result.id,title:headline?.en ?? result.titleEn,translationJa:headline?.ja ?? result.titleJa,
     bodyJa:announced ? "決算が発表されました。詳しい数字は、会社の発表から読み取り次第、掲載します。" : result.facts.map(f => resultFactText(f, "ja")).join("\n"),
     bodyEn:announced ? "The company has published its results. Figures will follow once they are read from the release." : result.facts.map(f => resultFactText(f, "en")).join("\n"),
     url:result.url,publisher:result.publisher,tickers:[result.ticker],observedAt:result.observedAt,publishedAt:result.publishedAt,

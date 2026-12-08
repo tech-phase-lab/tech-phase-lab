@@ -1,4 +1,4 @@
-import {createReportReader,withReportReader,reportMaxPages} from './rizel-report-source.mjs';
+import {createReportReader,withReportReader,reportMaxPages,SHOCK_WATCH_TICKERS} from './rizel-report-source.mjs';
 import {Pool} from 'pg';
 import {resoluteDatabaseConfig} from '../../lib/resolute/database-config.ts';
 import {riskPool} from './risk-store.mjs';
@@ -9,10 +9,11 @@ import {createMovesReader,withThermometerFallback,withSessionMovesFallback} from
 import {judgeDay} from './shock-judge.mjs';
 import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
-import {runCandidates,publishPicks,retryPublishDay,sendCandidatesMail} from './shock-candidates.mjs';
+import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {redoEnabled,runRedoMail,publishRedo,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
+import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
+import {pollFeeds} from './shock-feed-store.mjs';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
 // The owner pick (owner, Nov 27) replaces the automatic selection once RESOLUTE_SHOCK_OWNER_PICK=true (needs migration 030).
@@ -39,7 +40,9 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
   if(new URL(config.connectionString).username!=='resolute_rizel_writer')throw Error('SCOPE');
   if(!process.env.RESOLUTE_OPENAI_API_KEY)throw Error('KEY_REQUIRED');
   // A short monitor restart or deploy at 07:01 JST must not crash the job: the read is retried (5 attempts, about 10 minutes).
-  readFeed=withSourceRetry(withReportReader(createNewsReader({origin:process.env.RESOLUTE_NEWS_ORIGIN,token:process.env.RESOLUTE_NEWS_READ_TOKEN}),createReportReader({enabled:process.env.RESOLUTE_REPORT_SOURCE_ENABLED==='true',token:process.env.RESOLUTE_REPORT_SOURCE_TOKEN,tickers:process.env.RESOLUTE_REPORT_SOURCE_TICKERS,marketWide:process.env.RESOLUTE_REPORT_MARKET_LANE!=='false',maxPages:reportMaxPages()})));
+  readFeed=withSourceRetry(withReportReader(createNewsReader({origin:process.env.RESOLUTE_NEWS_ORIGIN,token:process.env.RESOLUTE_NEWS_READ_TOKEN}),createReportReader({enabled:process.env.RESOLUTE_REPORT_SOURCE_ENABLED==='true',token:process.env.RESOLUTE_REPORT_SOURCE_TOKEN,tickers:process.env.RESOLUTE_REPORT_SOURCE_TICKERS,marketWide:process.env.RESOLUTE_REPORT_MARKET_LANE!=='false',maxPages:reportMaxPages(),
+   // The Shock Gauge's must-watch tickers in the same request, and the trending headlines (Dec 7; RESOLUTE_REPORT_TRENDING=false stops it).
+   watch:[...SHOCK_WATCH_TICKERS],trending:process.env.RESOLUTE_REPORT_TRENDING!=='false'})));
   // Optional read-only thermometer access: without it every story starts as 'waiting for the market' and the react job fills it.
   readMoves=createMovesReader();
   selectionPool=new Pool({...config,max:2});selectionPool.on('error',()=>{});budgetPool=riskPool();
@@ -49,6 +52,10 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    let intake=selectDailyCandidates(feed,now);const moves=readMoves&&intake.sessions.length?await readMoves(intake.sessions):null;
    if(moves)intake=selectDailyCandidates(feed,now,{moves});
    console.log(JSON.stringify({event:'RIZEL_DAILY_REVIEW_PREVIEW',...previewSelection(intake,moves)}));
+  }else if(mode==='shock-feeds'){
+   // Every 15 minutes (owner, Dec 7): Bloomberg's public RSS feeds (headline, description, link, date only) into
+   // resolute.shock_feed_items, read by the candidate runs. No model call, no article page.
+   await pollFeeds({pool:budgetPool});
   }else if(mode==='redo-backtest'){
    // One-off, writes nothing (owner pack §7): the new pipeline over past days, as the Japanese table for the owner.
    // Dates (2026-11-18,…) or a count of the last closed sessions (10). Invalid or empty: an error, exit 1 (Dec 2: "10" read nothing).
@@ -77,21 +84,25 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     say('RIZEL_SHOCK_CANDIDATES',r);}
   }else if(redoEnabled()){
    const now=new Date();
-   if(!isPublishRunHour(now))console.log(JSON.stringify({event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}));
-   else{const result=await publishRedo({pool:budgetPool,readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),now});say('RIZEL_SHOCK_PUBLISH',result);
-    if(['ready','no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}}
+   // The 08:20 publish (unchanged), else the one-off RESOLUTE_SHOCK_PUBLISH_RETRY_DAY retry: today's final plan rebuilt and published
+   // at once when the day was published empty or failed (publishRedoOrRetry).
+   const {event,result,published}=await publishRedoOrRetry({hour:isPublishRunHour(now),now,pool:budgetPool,readFeed,
+    readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),
+    buildMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})});
+   if(published)say('RIZEL_SHOCK_PUBLISH',published);
+   say(event,result);
+   if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}
   }else if(ownerPick){
    const now=new Date();
    const moves=withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY);
-   // Outside the publish hour only the one-off RESOLUTE_SHOCK_PUBLISH_RETRY_DAY run can publish (today's day missing, failed or empty).
-   const retry=isPublishRunHour(now)?null:await retryPublishDay({pool:budgetPool,readFeed,readMoves:moves,realNow:now});
-   if(retry&&!retry.state.startsWith('retried-'))console.log(JSON.stringify(retry.state==='retry-off'?{event:'RIZEL_SHOCK_PUBLISH',state:'outside-window'}:{event:'RIZEL_SHOCK_PUBLISH_RETRY',...retry}));
-   else{const result=retry??await publishPicks({pool:budgetPool,readFeed,readMoves:moves,now});
-    say(retry?'RIZEL_SHOCK_PUBLISH_RETRY':'RIZEL_SHOCK_PUBLISH',result);
-    if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){
-     try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}
-     catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}
-    }}
+   // The publish run (unchanged), else the one-off RESOLUTE_SHOCK_PUBLISH_RETRY_DAY run (publishOrRetry).
+   const {event,result,published}=await publishOrRetry({hour:isPublishRunHour(now),now,pool:budgetPool,readFeed,readMoves:moves});
+   if(published)say('RIZEL_SHOCK_PUBLISH',published);
+   say(event,result);
+   if(['ready','no-candidates','retried-ready','retried-no-candidates'].includes(result.state)){
+    try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}
+    catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}
+   }
   }else{
   // One-off (owner, Nov 25): re-select today's stored day under the current rules, once (reselectStoredDay).
   try{const r=await reselectStoredDay({publishPool:budgetPool,selectionPool,budgetPool,apiKey:process.env.RESOLUTE_OPENAI_API_KEY,readFeed,readMoves:process.env.RESOLUTE_SHOCK_GAUGE_RESELECT_DAY?withThermometerFallback(readMoves,process.env.TWELVE_DATA_API_KEY):readMoves});

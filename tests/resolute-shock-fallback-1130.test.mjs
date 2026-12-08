@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {publicRiskFeed,riskRequest,hash} from '../services/resolute-api/risk-store.mjs';
-import {publishPicks,retryPublishDay} from '../services/resolute-api/shock-candidates.mjs';
+import {publishPicks,retryPublishDay,publishOrRetry} from '../services/resolute-api/shock-candidates.mjs';
 import {readShockGauge} from '../services/resolute-api/today-plan-job.mjs';
 import {parseRiskArticle,parseRiskFeed,previousEditionText,SUMMARY_QUESTION} from '../lib/resolute/risk.ts';
 import {parseCandidate} from '../lib/resolute/shock-picks.ts';
@@ -53,7 +53,7 @@ test('display fallback: today missing, failed, still running or empty → the la
   await putDay(pool,'2026-11-30','ready',[]);
   const quiet=await publicRiskFeed(pool,false,NOON_1130);
   assert.equal(quiet.date,'2026-11-28');assert.equal(quiet.previous.reason,'quiet');
-  assert.match(previousEditionText(quiet,'ja').line,/^今日は、気にするニュースはありません。/);
+  assert.match(previousEditionText(quiet,'ja').line,/^今日は大きなニュースはありません。\d+\/\d+のニュースを表示しています$/);
   // Today's own edition is shown as itself, with no label.
   await putDay(pool,'2026-11-30','processing',[]);await db.query("UPDATE resolute.risk_days SET state='ready',articles=$1::jsonb WHERE day='2026-11-30'",[JSON.stringify([story('Today story',3)])]);
   const own=await publicRiskFeed(pool,false,NOON_1130);
@@ -172,8 +172,10 @@ test('one-off retry: only for today, after the publish run, only while today is 
   const at=new Date('2026-11-30T08:30:00Z');
   assert.deepEqual(await retryPublishDay({...opts,env:{},realNow:at,pool}),{state:'retry-off'});
   assert.deepEqual(await retryPublishDay({...opts,env:{RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:'2026-11-29'},realNow:at,pool}),{state:'retry-not-today',day:'2026-11-29'});
-  // Not before the publish run has had its chance (08:20 JST + the stale-claim margin).
-  assert.equal((await retryPublishDay({...opts,env:{RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:'2026-11-30'},realNow:new Date('2026-11-29T23:25:00Z'),pool})).state,'retry-not-today');
+  // Not before the publish run (08:20 JST); a missing day only after the stale-claim margin (the publish run may still be running).
+  assert.equal((await retryPublishDay({...opts,env:{RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:'2026-11-30'},realNow:new Date('2026-11-29T23:15:00Z'),pool})).state,'retry-not-today');
+  assert.equal((await retryPublishDay({...opts,env:{RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:'2026-11-30'},realNow:new Date('2026-11-29T23:25:00Z'),pool})).state,'retry-wait');
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0].n,0);
   // The publish run failed: the day is 'failed'; the candidate run left a 'processing' claim.
   await putDay(pool,'2026-11-30','failed',[]);
   await db.query("INSERT INTO resolute.shock_candidates(day,state,built_at,published_at) VALUES('2026-11-30','processing','2026-11-29T21:00:00Z','2026-11-29T23:20:00Z')");
@@ -198,5 +200,59 @@ test('one-off retry: a day with no row at all and no candidates row is produced;
   assert.equal((await pool.query("SELECT state FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0].state,'failed');
   const r=await retryPublishDay({env,realNow:new Date(at.getTime()+60000),pool,readFeed:async()=>({ok:true,items:[]}),build:async()=>built(),line:async()=>null,log:()=>{}});
   assert.equal(r.state,'retried-ready');
+ }finally{await db.close();}
+});
+
+// Dec 7 (owner): a retry of an empty or failed edition runs at once, also during the publish hour; the 12-minute wait is kept only for
+// a day still 'processing' (or missing), so a run in flight is never raced; the 08:20 publish run itself is unchanged.
+const RETRY_ENV={RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:'2026-11-30'};
+const at=min=>new Date(PUBLISH_1130.getTime()+min*60000);
+test('immediate retry: published empty at 08:20 JST → a run at 08:21 JST (publish hour) retries at once and publishes; once',async()=>{
+ const {db,pool}=await resoluteDb();
+ try{
+  const opts={readFeed:async()=>({ok:true,items:[]}),line:async()=>null,log:()=>{}};
+  const empty=await publishPicks({...opts,pool,now:PUBLISH_1130,build:async()=>({candidates:[]})});
+  assert.equal(empty.count,0);
+  assert.deepEqual((await pool.query("SELECT state,jsonb_array_length(articles) AS n FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0],{state:'ready',n:0});
+  // Without the flag a run in the hour does nothing more (as before).
+  const off=await publishOrRetry({...opts,hour:true,env:{},pool,now:at(1),build:async()=>{throw Error('not built');}});
+  assert.deepEqual(off,{event:'RIZEL_SHOCK_PUBLISH',result:{state:'already-published',day:'2026-11-30'}});
+  let reads=0;
+  const r=await publishOrRetry({...opts,hour:true,env:RETRY_ENV,pool,now:at(1),build:async()=>built(),readFeed:async({since})=>{reads++;assert.equal(since,Date.parse('2026-11-29T08:20:00+09:00'));return {ok:true,items:[]};}});
+  assert.equal(r.event,'RIZEL_SHOCK_PUBLISH_RETRY');assert.equal(r.result.state,'retried-ready');assert.equal(r.result.count,3);assert.equal(reads,1);
+  assert.deepEqual(r.published,{state:'already-published',day:'2026-11-30'});
+  assert.deepEqual((await pool.query("SELECT state,jsonb_array_length(articles) AS n FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0],{state:'ready',n:3});
+  // A second run publishes nothing more.
+  const again=await publishOrRetry({...opts,hour:true,env:RETRY_ENV,pool,now:at(2),build:async()=>{throw Error('not built');}});
+  assert.deepEqual(again.result,{state:'retry-not-needed',day:'2026-11-30'});
+  assert.equal((await retryPublishDay({...opts,env:RETRY_ENV,pool,realNow:at(30),build:async()=>{throw Error('not built');}})).state,'retry-not-needed');
+  // A failed day is retried at once too.
+  await putDay(pool,'2026-11-30','failed',[]);
+  assert.equal((await retryPublishDay({...opts,env:RETRY_ENV,pool,realNow:at(3),build:async()=>built()})).state,'retried-ready');
+ }finally{await db.close();}
+});
+test('immediate retry: a day still processing and younger than 12 minutes is refused; taken over once stale',async()=>{
+ const {db,pool}=await resoluteDb();
+ try{
+  const opts={readFeed:async()=>({ok:true,items:[]}),line:async()=>null,log:()=>{},build:async()=>built()};
+  await db.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES('2026-11-30','processing','[]',$1)",[at(15).toISOString()]);
+  assert.deepEqual(await retryPublishDay({...opts,env:RETRY_ENV,pool,realNow:at(20)}),{state:'retry-wait',day:'2026-11-30'});
+  assert.deepEqual(await retryPublishDay({...opts,env:RETRY_ENV,pool,realNow:at(5)}),{state:'retry-wait',day:'2026-11-30'});
+  assert.equal((await pool.query("SELECT state FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0].state,'processing');
+  assert.equal((await retryPublishDay({...opts,env:RETRY_ENV,pool,realNow:at(28)})).state,'retried-ready');
+ }finally{await db.close();}
+});
+test('immediate retry: the 08:20 JST publish run is unchanged, even with the flag set; outside the hour without it nothing runs',async()=>{
+ const {db,pool}=await resoluteDb();
+ try{
+  const list=[cand(1,'market',1,4),cand(2,'market',2,3),cand(3,'company',1,2)];
+  await db.query("INSERT INTO resolute.shock_candidates(day,state,built_at,candidates,planned) VALUES('2026-11-30','ready','2026-11-29T21:00:00Z',$1::jsonb,$2::jsonb)",[JSON.stringify(list),JSON.stringify([{id:sid(1),stars:4},{id:sid(2),stars:3}])]);
+  const opts={readFeed:async()=>{throw Error('not read');},build:async()=>{throw Error('not built');},line:async()=>null,log:()=>{}};
+  const r=await publishOrRetry({...opts,hour:true,env:RETRY_ENV,pool,now:PUBLISH_1130});
+  assert.equal(r.event,'RIZEL_SHOCK_PUBLISH');assert.equal(r.published,undefined);
+  assert.equal(r.result.state,'ready');assert.equal(r.result.path,'planned-no-answer');assert.equal(r.result.count,2);
+  assert.equal((await publishOrRetry({...opts,hour:true,env:RETRY_ENV,pool,now:at(1)})).result.state,'retry-not-needed');
+  assert.deepEqual((await pool.query("SELECT state,jsonb_array_length(articles) AS n FROM resolute.risk_days WHERE day='2026-11-30'")).rows[0],{state:'ready',n:2});
+  assert.deepEqual(await publishOrRetry({...opts,hour:false,env:{},pool,now:at(60)}),{event:'RIZEL_SHOCK_PUBLISH',result:{state:'outside-window'}});
  }finally{await db.close();}
 });

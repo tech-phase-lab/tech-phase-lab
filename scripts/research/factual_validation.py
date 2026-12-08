@@ -588,7 +588,37 @@ REVERSAL_JA = re.compile(r'一転|翻意|撤回|覆|方針転換|反転|転換|�
 IDIOM_RULES = (
     # (English idiom, a Japanese rendering that keeps the literal word and loses the meaning)
     (re.compile(r'\breckoning\b', re.I), re.compile(r'市場評価|評価から')),
+    # Audit Dec 8 (A1): mistranslations seen on ハイテク速報, 注目トピック and the home LIVE band.
+    # "Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red" is a share-price fall, not a loss (赤字). A headline about
+    # results or losses keeps 赤字.
+    (re.compile(r'^(?!.*\b(?:loss(?:es)?|profit|earnings|quarter(?:ly)?|Q[1-4]|results|net income|operating)\b).*\binto the red\b', re.I | re.S),
+     re.compile(r'赤字')),
+    # "Twitchy Trading Strategies" became 「トゥイッチーな取引戦略」 (a word-for-word loanword).
+    (re.compile(r'\btwitchy\b', re.I), re.compile(r'トゥイッチー')),
+    # Vice President Vance became 「副社長ヴァンス」.
+    (re.compile(r'\bVance\b'), re.compile(r'副社長\s*[・･]?\s*(?:J\s*D\s*[・･.]?\s*)?ヴァンス|ヴァンス\s*副社長')),
+    # A contract award ("after Palantir's $79 million award") became 「受賞」 (a prize).
+    (re.compile(r'\$\s?\d[\d.,]*\s*(?:[KMB]|million|billion|bn|mln)?\s+(?:[\w-]+\s+){0,2}awards?\b|\baward(?:s|ed)?\b.{0,60}\b(?:contracts?|deals?|orders?)\b'
+                r'|\bcontracts?\s+awards?\b', re.I),
+     re.compile(r'受賞')),
+    # Shares withheld for taxes became 「税金支払いで保留」 (the shares were withheld, that is deducted, to pay the tax).
+    (re.compile(r'\bwithh(?:e|o)ld\w*\b.{0,60}\b(?:shares?|tax(?:es)?)\b|\b(?:shares?|tax(?:es)?)\b.{0,60}\bwithh(?:e|o)ld\w*\b', re.I),
+     re.compile(r'保留')),
+    # "short sellers" became 「空売り手」.
+    (re.compile(r'\bshort[- ]sell(?:ers?|ing)\b', re.I), re.compile(r'空売り手')),
+    # Owner, Dec 8: "Affair Colored Jensen Huang's Decisions" became 「交際が影響」.
+    (re.compile(r'\baffair\b', re.I), re.compile(r'交際')),
 )
+
+# Audit Dec 8 (A1): 「…ジェンセン・フアン氏の行動に疑問を投げかけると議員ら」 stopped mid-sentence. A Japanese headline that ends on a
+# particle, a comma or 「…と<speaker>ら」 was not translated to its end.
+INCOMPLETE_JA = re.compile(r'(?:[をがはや、，,・:：]|の|と|から|より|と[^、。\s]{1,8}ら)\s*$')
+
+
+def validate_complete(text):
+    """A Japanese headline translated to its end: it does not stop on a particle, a comma or 「…と議員ら」."""
+    if INCOMPLETE_JA.search((text or '').strip()):
+        raise ValueError('incomplete-headline')
 
 
 def validate_reversal(text, evidence):

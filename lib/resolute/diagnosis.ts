@@ -415,7 +415,7 @@ export function buildResultRows(i: DiagnosisInput, m: Amounts, lines: BuyLine[] 
       meaning:
         m.investable == null
           ? "金融資産が分かったら、やり直せます"
-          : "貯金と、3年以内に使うお金を除いた、投資に使える額です",
+          : "生活費の備えと、3年以内に使うお金を取り分けた、投資に使える額です",
     },
     {
       item: "許容できる下落",

@@ -58,12 +58,12 @@ class TranslationHealthTests(unittest.TestCase):
                          ('translation:failure-rate', 'critical', 'translation-failure-rate:research:26'))
         message = incident_delivery.push_message({'key': incident['key'], 'transition': 'opened', 'category': 'translation',
                                                   'subject': 'research', 'errorCode': incident['errorCode']})
-        self.assertEqual(message['title'], '🚨 公式発表の日本語解説が26%失敗しています')
+        self.assertEqual(message['title'], '【異常】公式発表の日本語解説が26%失敗しています')
         self.assertIn('20%を超えた状態が1時間続いています', message['body'])
         self.assertIn('解説が出ず', message['body'])
         resolved = incident_delivery.push_message({'key': incident['key'], 'transition': 'resolved', 'category': 'translation',
                                                    'subject': 'research', 'errorCode': None, 'lastErrorCode': incident['errorCode']})
-        self.assertEqual(resolved['title'], '✅ 公式発表の日本語解説の失敗率が20%以下に戻りました')
+        self.assertEqual(resolved['title'], '【復旧】公式発表の日本語解説は正常に戻りました')
 
     def test_it_resolves_when_the_lane_is_back_under_the_limit(self):
         self.calls('research:1', 34, 12)

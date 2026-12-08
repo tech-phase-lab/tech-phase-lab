@@ -2156,7 +2156,8 @@ class AutomaticMonitor:
                 print("event-results-read-unavailable", flush=True)
             try:
                 # Research Note articles written from the full announcement (owner, Dec 6): the app offers only the notes listed here.
-                payload = {**payload, "researchNotes": research_note_article.public_view(db)}
+                # Dec 8: only the newest that fit the response's size limit; the app reads them all from /research-notes.
+                payload = {**payload, "researchNotes": research_note_article.fitted(payload, research_note_article.public_view(db))}
             except Exception:
                 print("research-note-articles-read-unavailable", flush=True)
             if original_preview and original_preview_enabled():
@@ -4944,6 +4945,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True, "dives": dives})
             except Exception:
                 self.send_json(503, {"ok": False, "error": "company-dives-unavailable"})
+            return
+        if path == "/research-notes":
+            # Dec 8 (owner: 「いろいろな記事から選べるぐらいにして」): every Research Note article that passed its checks, newest
+            # announcement first, each with its announcement's details, so the app offers it after it leaves the news feed. Same token as
+            # /news; read only.
+            if not self.authorized():
+                self.send_json(401, {"ok": False, "error": "unauthorized"})
+                return
+            try:
+                db = earnings_history.connect_read_only(self.app.db_path)
+                try:
+                    notes = research_note_article.public_view(db)
+                finally:
+                    db.close()
+                self.send_json(200, {"ok": True, "notes": notes})
+            except Exception:
+                self.send_json(503, {"ok": False, "error": "research-notes-unavailable"})
             return
         if path == "/economic-results":
             # Nov 28: every stored economic indicator result for the calendar, not only the news feed's newest 20 (and BLS/BEA ones

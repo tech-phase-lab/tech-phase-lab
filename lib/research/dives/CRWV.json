@@ -9,7 +9,7 @@
   "periodEnd": "2026-09-30",
   "reviewedOn": "2026-11-25",
   "currency": "USD",
-  "basis": {"eps": "none (the company reports no adjusted EPS; GAAP net loss per share was -$1.27)", "grossMargin": "not reported", "guidance": "Implied Q4 2026 revenue: the full-year 2026 revenue guidance minus revenue for the first nine months. Calculated by Tech Phase, not a quarterly figure from the company."},
+  "basis": {"eps": "none (the company reports no adjusted EPS; GAAP net loss per share was -$1.27)", "grossMargin": "not reported", "guidance": "Implied Q4 2026 revenue: the full-year 2026 revenue guidance minus revenue for the first nine months. Calculated by Tech Phase, not a quarterly figure from the company.", "guidanceJa": "第4四半期(2026年)の売上は、2026年通期の売上見通しから1〜9月の売上を引いて求めています。Tech Phaseの計算で、会社が示した四半期の数字ではありません。"},
   "sources": [
     {"url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000461/coreweave3q26earningspress.htm", "title": "CoreWeave Reports Strong Third Quarter 2026 Results (Form 8-K, Exhibit 99.1)", "location": "Financial highlights, Third Quarter 2026 Highlights, Business Outlook, statements of operations, balance sheets, cash flows, non-GAAP reconciliations"},
     {"url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm", "title": "CoreWeave Form 10-Q for the quarter ended September 30, 2026", "location": "Significant Customers"},

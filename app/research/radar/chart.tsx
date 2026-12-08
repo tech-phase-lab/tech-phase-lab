@@ -84,9 +84,9 @@ export function PickedDot({ dots, selected, lang = "ja" }: { dots: RadarDotPro[]
   return selectedDot && place ? <div className={styles.picked} role="status">
       <p className={styles.pickedHead}><b>{selectedDot.ticker}</b><i>{zoneLabel(place.zone, lang)}</i></p>
       <dl>
-        <div><dt>{ja ? "稼ぐ力" : "Cash generation"}</dt><dd>{selectedDot.noRevenue ? (ja ? "売上なし" : "No revenue") : <><em>{fmtPercent(selectedDot.ocfMargin)}</em><span>{rankText(place.earnRank, layout.count, ja)}</span></>}</dd></div>
+        <div><dt title={ja ? "営業CF÷売上" : "Operating cash flow ÷ revenue"}>{ja ? "稼ぐ力" : "Cash margin"}</dt><dd>{selectedDot.noRevenue ? (ja ? "売上なし" : "No revenue") : <><em>{fmtPercent(selectedDot.ocfMargin)}</em><span>{rankText(place.earnRank, layout.count, ja)}</span></>}</dd></div>
         <div><dt>{ja ? "守る力" : "Resilience"}</dt><dd><em>{fmtCover(selectedDot.cover, lang)}</em><span>{rankText(place.coverRank, layout.count, ja)}</span></dd></div>
-        {place.previous && <div><dt>{ja ? "前の決算からの順位" : "Rank vs. last report"}</dt><dd>{ja ? `稼ぐ力 ${moveText(place.previous.earnMove, ja)}・守る力 ${moveText(place.previous.coverMove, ja)}` : <>Cash generation {moveText(place.previous.earnMove, ja)}<br />Resilience {moveText(place.previous.coverMove, ja)}</>}</dd></div>}
+        {place.previous && <div><dt>{ja ? "前の決算からの順位" : "Rank vs. last report"}</dt><dd>{ja ? `稼ぐ力 ${moveText(place.previous.earnMove, ja)}・守る力 ${moveText(place.previous.coverMove, ja)}` : <>Cash margin {moveText(place.previous.earnMove, ja)}<br />Resilience {moveText(place.previous.coverMove, ja)}</>}</dd></div>}
         <div><dt>{ja ? "売上の前年比" : "Revenue YoY"}</dt><dd><em>{selectedDot.growth === null ? "—" : `${selectedDot.growth > 0 ? "+" : ""}${selectedDot.growth.toFixed(0)}%`}</em></dd></div>
         <div><dt>{ja ? "対象期間末" : "Period ended"}</dt><dd><em>{selectedDot.asOf}</em></dd></div>
         {!selectedDot.noRevenue && <div><dt>{ja ? "フリーキャッシュフロー率" : "Free cash flow margin"}</dt><dd><em>{fmtPercent(selectedDot.fcfMargin)}</em></dd></div>}

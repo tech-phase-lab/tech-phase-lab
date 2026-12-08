@@ -17,7 +17,7 @@ test('home reuses one monitor response for sanitized initial news and events, an
   try {
     globalThis.fetch = async () => { requests++; return Response.json(payload); };
     const result = await loadLiveHomeNews();
-    assert.equal(requests, 1);
+    assert.equal(requests, 2); // the news feed and the Research Note articles (Dec 8)
     assert.deepEqual(result.news.data, buildPublicNews(payload));
     assert.deepEqual(result.events, []);
     assert.ok(result.news.checkedAt <= Date.now());
@@ -46,4 +46,34 @@ test('initial news cannot replace a fresher refresh or reappear after a failed c
   assert.equal(stateHelpers.initialSnapshot(initial), null);
   stateHelpers.seed(null, 0);
   assert.equal(stateHelpers.initialSnapshot({ ...initial, checkedAt: now - 120001 }), null);
+});
+
+test('the Research Note articles come from their own monitor feed and are offered after leaving the news feed (Dec 8)', async () => {
+  const original = { fetch: globalThis.fetch, url: process.env.RESEARCH_MONITOR_URL, token: process.env.RESEARCH_MONITOR_TOKEN };
+  const reply = JSON.parse(await readFile(new URL('./fixtures/research-note-article/googl-pqc-reply.json', import.meta.url), 'utf8'));
+  const article = { announced: { ja: reply.announced.ja, en: reply.announced.en }, numbers: reply.numbers.map(n => ({ label: n.label, value: n.value })),
+    why: { ja: reply.points.map(p => p.ja).join('\n\n'), en: reply.points.map(p => p.en).join('\n\n') } };
+  const event = { ticker: 'GOOGL', kind: 'product', category: 'regulation', title: { ja: '量子後暗号', en: 'Post-quantum guidance' },
+    url: 'https://blog.google/x', sourceTitle: 'Post-quantum guidance', publisher: 'GOOGL IR', publishedOn: '2026-11-20', dateBasis: 'publication' };
+  process.env.RESEARCH_MONITOR_URL = 'https://monitor.example.com';
+  process.env.RESEARCH_MONITOR_TOKEN = 'synthetic-test-token';
+  try {
+    globalThis.fetch = async url => String(url).endsWith('/research-notes')
+      ? Response.json({ ok: true, notes: [{ id: 'ir-result-6001', article, event }] })
+      : Response.json({ ok: true, enabled: true, items: [], officialUpdates: [], resultBriefs: [] });
+    const result = await loadLiveHomeNews();
+    assert.deepEqual(result.events.map(e => e.id), ['ir-result-6001']);
+    assert.deepEqual(result.events[0].noteArticle, article);
+    // Without that feed the page still has the news feed (and its bounded copy of the articles).
+    globalThis.fetch = async url => String(url).endsWith('/research-notes') ? new Response('', { status: 503 })
+      : Response.json({ ok: true, enabled: true, items: [], officialUpdates: [], resultBriefs: [], researchNotes: [{ id: 'mu-q4-2026', article }] });
+    const fallback = await loadLiveHomeNews();
+    assert.deepEqual(fallback.events, []);
+    assert.deepEqual(Object.keys(fallback.articles), ['mu-q4-2026']);
+  } finally {
+    globalThis.fetch = original.fetch;
+    for (const [key, value] of [['RESEARCH_MONITOR_URL', original.url], ['RESEARCH_MONITOR_TOKEN', original.token]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });

@@ -80,12 +80,12 @@ def push_message(claim):
     name = JOB_NAMES.get(job, job or "毎日の点検")
     tag = "incident-" + str(claim.get("key"))
     if claim.get("transition") == "resolved":
-        return {"title": "✅ %sが合格に戻りました" % name, "body": "毎日の点検の異常が解消しました。", "tag": tag, "url": "/research"}
+        return {"title": "【復旧】%sは合格に戻りました" % name, "body": "毎日の点検の異常が解消しました。", "tag": tag, "url": "/research"}
     code = str(claim.get("errorCode") or "")
     if job == "pro-compare":
-        return {"title": "🚨 %sで異常を検知しました" % name, "body": pro_compare_body(code), "tag": tag, "url": "/research"}
+        return {"title": "【要対応】%sが不合格です" % name, "body": pro_compare_body(code), "tag": tag, "url": "/research"}
     failed = code.split(":", 2)[2].replace(".", "、") if code.count(":") >= 2 else "不明"
-    return {"title": "🚨 %sで異常を検知しました" % name, "body": "不合格の項目: %s。Railwayのログで詳細を確認してください。" % failed,
+    return {"title": "【要対応】%sが不合格です" % name, "body": "不合格の項目: %s。Railwayのログで詳細を確認してください。" % failed,
             "tag": tag, "url": "/research"}
 
 

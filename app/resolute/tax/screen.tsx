@@ -27,7 +27,7 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
   const sale = valid && tab === "sale" ? calcSale({ taxYear: 2026, account, proceedsJpy: values.proceeds!, costJpy: values.cost!, feesJpy: values.fees! }) : null;
   const loss = valid && tab === "loss" ? calcLossRealization({ taxYear: 2026, account, lossJpy: values.loss!, otherNetGainJpy: values.other! }) : null;
   const notes = sale?.supported ? sale.notes : loss?.supported ? loss.notes : [];
-  const field = (key: keyof typeof inputs, label: string) => <label className={styles.compactField}><span>{label}</span><span><NumberInput decimal={key!=="fees"} value={inputs[key]} onValueChange={value=>setInputs(s=>({...s,[key]:value}))}/><small>{key==="fees"?t("円","yen"):t("万円","× ¥10,000")}</small></span></label>;
+  const field = (key: keyof typeof inputs, label: string) => <label className={styles.compactField}><span>{label.split("\n").map((line, i) => <span key={i}>{i ? <br/> : null}{line}</span>)}</span><span><NumberInput decimal={key!=="fees"} value={inputs[key]} onValueChange={value=>setInputs(s=>({...s,[key]:value}))}/><small>{key==="fees"?t("円","yen"):t("万円","× ¥10,000")}</small></span></label>;
   const desktop = useDesktop();
   if (desktop) return <TaxPc {...{ locale, tab, setTab, account, setAccount, valid, sale, loss, notes, money, field, t }}/>;
   return <div className={styles.section}>
@@ -38,7 +38,7 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
         ["specific_withholding", "特定口座", "Tax withheld"], ["general", "一般口座", "No tax withheld"], ["nisa", "NISA口座", "NISA account"]] as const).map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
       <p className={styles.muted}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
 
-      {tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={styles.mailDetails}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}
+      {tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={styles.mailDetails}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益\n（特定・一般口座）", "Other gains this year\n(taxable accounts)"))}</>}
     </section>
     {!valid ? <p role="alert" className={styles.error}>{t("0〜1兆円の整数を入力してください。", "Enter whole-yen amounts from 0 to 1 trillion.")}</p> : <section className={`${styles.card} ${x.result} ${x.phoneResult}`} aria-live="polite">
       {/* Phone (owner, Nov 25, mobile 12): the take-home amount large, then profit, the tax in red and what is left in gold. */}
@@ -89,7 +89,7 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
       <section className={`${styles.card} ${pc.panel} ${x.inputs}`}><h2 className={x.panelTitle}>{t("口座の種類", "Account type")}</h2>
         <div className={`${styles.accountChoices} ${x.accounts}`}>{ACCOUNTS.map(([id, ja, eng]) => <button className={styles.option} key={id} aria-pressed={account === id} onClick={() => setAccount(id)}>{t(ja, eng)}</button>)}</div>
         <p className={x.accountNote}>{account === "specific_withholding" ? t("源泉徴収ありの特定口座", "A tokutei account with tax withholding.") : account === "general" ? t("特定口座の源泉徴収なしを含みます。", "A general account or a tokutei account without withholding.") : t("利益は非課税として計算します。", "Gains are treated as tax-free.")}</p>
-        <div className={x.fields}>{tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={`${styles.mailDetails} ${x.more}`}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益", "Other gains this year"))}</>}</div>
+        <div className={x.fields}>{tab === "sale" ? <>{field("proceeds", t("今年の売却代金の合計", "This year’s sale proceeds"))}{field("cost", t("その購入額の合計", "What you paid for those shares"))}<details className={`${styles.mailDetails} ${x.more}`}><summary>{t("くわしく設定する", "More settings")}</summary>{field("fees", t("手数料", "Fees"))}</details></> : <>{field("loss", t("確定する損", "Loss from selling"))}{field("other", t("今年のほかの利益\n（特定・一般口座）", "Other gains this year\n(taxable accounts)"))}</>}</div>
       </section>
       <section className={`${styles.card} ${pc.panel} ${x.result}`} aria-live="polite">
         <span className={styles.eyebrow}>RESULT</span>

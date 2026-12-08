@@ -492,6 +492,25 @@ export const dateOnlyEvents: DateOnlyCalendarEvent[] = [
     note: { ja: "公式会合予定で確認できる日付のみを掲載しています。政策発表・会見の時刻は未公表です。", en: "Only the official meeting date is shown. Policy announcement and press-conference times have not been published." },
   })),
 ];
+/** audit-fixes-1208 B2: the FOMC statement always comes at 14:00 ET on the meeting's final day, so the calendar lists each meeting above
+ * as a timed row at that moment (12/10 04:00 JST for the Dec 9 meeting) instead of a 「時刻未定」 date-only row. Same ids, so a posted result
+ * still removes the row. The date-only entries stay for the monitor's statement watch (release-schedule.ts). */
+function fomcStatementAt(date: string): string {
+  for (const offset of ["-04:00", "-05:00"]) {
+    const candidate = `${date}T14:00:00${offset}`;
+    const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(new Date(candidate));
+    if (hour === "14") return candidate;
+  }
+  throw new Error("fomc-time-unresolved");
+}
+export const fomcStatementEvents: CalendarEvent[] = dateOnlyEvents.filter((event) => event.id.startsWith("fomc-")).map((event) => ({
+  id: event.id, kind: "economic", title: { ja: "FOMC 声明発表（会合最終日）", en: "FOMC statement (final day of meeting)" },
+  startsAt: fomcStatementAt(event.date), sourceTimezone: "America/New_York", sourceName: event.sourceName, sourceUrl: event.sourceUrl,
+  note: { ja: "声明の公表は米東部時間14:00の予定です。議長会見はその後に行われます。", en: "The statement is scheduled for 2:00 p.m. ET; the chair's press conference follows." },
+}));
+/** The calendar page's lists: the timed rows with the FOMC statements, and the date-only rows without them. */
+export const calendarShownEvents: CalendarEvent[] = [...calendarEvents, ...fomcStatementEvents].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+export const dateOnlyShownEvents = dateOnlyEvents.filter((event) => !event.id.startsWith("fomc-"));
 export const dateOnlyEarnings = dateOnlyEvents.filter((event) => event.kind === "earnings");
 export function selectDateOnlyEvents(events: DateOnlyCalendarEvent[], kind: "all" | CalendarEvent["kind"], period: string, now: number) {
   return events.filter((event) => (kind === "all" || event.kind === kind) && ((period === "upcoming" || period === "today-upcoming")

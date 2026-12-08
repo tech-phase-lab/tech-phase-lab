@@ -39,7 +39,7 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
   assert.equal(side.PHONE_ALERT_ITEMS[1].descJa, "監視22銘柄と追跡28社、計50社を網羅");
   for (const ja of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(side.default, { ja }));
-    assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">届けたい通知だけ選べます。<\/p>/
+    assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">受け取りたい通知だけ選べます。<\/p>/
       : /<h2 class="sideTitle">Important moves, straight to your phone<\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
     assert.equal((html.match(/class="alertItem"/g) ?? []).length, 7);
     assert.equal((html.match(/<svg /g) ?? []).length, 7, "each row has its line icon");

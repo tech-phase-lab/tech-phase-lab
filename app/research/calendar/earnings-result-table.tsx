@@ -125,7 +125,9 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th>{withConsensus && <th scope="col">{ja ? "予想" : "Est."}</th>}<th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
       <tbody>{card.results.map(r => <tr key={r.key} data-absent={r.absent || undefined}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
-        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} lang={lang} /></tr>)}</tbody>
+        {withConsensus && <td className={calendarStyles.cardEst}>{r.absent ? "" : r.consensus?.[lang] ?? "—"}</td>}<Yoy row={r} lang={lang} /></tr>)}
+        {/* audit-fixes-1208 B14: a loss row's 前年比 / YoY cell holds the prior-year figure (lib/research/earnings-card.ts yoyOf), not a change; said once under the rows. */}
+        {card.results.some(r => r.yoyWords) && <tr className={calendarStyles.cardNote}><td colSpan={withConsensus ? 4 : 3}>{ja ? "赤字がある行の前年比は、前年の値です。" : "Where there is a loss, YoY shows the prior-year figure."}</td></tr>}</tbody>
     </table>
     {!!card.segments.length && <>
       <h3 className={calendarStyles.cardSection}>{ja ? "事業別の売上" : "Revenue by segment"}</h3>

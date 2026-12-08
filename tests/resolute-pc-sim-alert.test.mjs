@@ -107,7 +107,9 @@ test("PC layout: 1024px and wider, the menu on the left, the phone layout unchan
   // ③ and ④ both have a PC layout (④ since the 11/25 morning-thermo sheet).
   assert.match(read("../app/resolute/notifications-screen.tsx"), /<ToolShell identityReady=\{identityReady\} pc>/);
   // Delivery is not running yet, so the sentence stays (owner, Nov 25, B).
-  assert.match(read("../app/resolute/notifications-screen.tsx"), /通知の配信は準備中です。この画面の試算で通知は送信されません。/);
+  assert.match(read("../app/resolute/notifications-screen.tsx"), /通知の配信は準備中です。\$\{noSend\}/);
+  // 翌朝のひとこと is a preview, not an estimate (member-audit-1208 AD07); 終値アラート keeps its TRY IT wording.
+  assert.match(read("../app/resolute/notifications-screen.tsx"), /isMorning\?"このプレビューから通知は送信されません。":"この画面の試算で通知は送信されません。"/);
   // One × per watched stock (the row's remove button), none inside the symbol field.
   assert.doesNotMatch(read("../app/resolute/stock-input.tsx"), /clearInput|onChange\(""\)/);
   // Never cut words with an ellipsis on PC.

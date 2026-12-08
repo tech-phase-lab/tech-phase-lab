@@ -238,14 +238,14 @@ def notification(event, kind, delay, result=''):
     if kind == 'missing':
         due = ('開始時刻' if event['phase'] == 'call' else '米国市場終了から10分' if event.get('approximate')
                else f"予定時刻から{int(grace(event).total_seconds() // 60)}分")
-        return {'title': f"⚠ 未掲載：{event['titleJa']}",
+        return {'title': f"【異常】結果が未掲載：{event['titleJa']}",
                 'body': f"{due}を過ぎても結果がサイトに出ていません。",
                 'tag': f"release-watch-missing-{event['id']}", 'url': '/research/calendar'}
     base = '米国市場終了' if event.get('approximate') else '予定時刻'
     timing = (f"{base}から{delay_text(delay)}" if delay >= 0 else f"{base}の{delay_text(-delay)}前")
     # Nov 13: the number itself goes in the notice, so a tap on the phone is not needed to see what the result was.
     body = f"{result.strip()[:120]}（{timing}）" if result and result.strip() else f"結果を掲載しました（{timing}）"
-    return {'title': f"✅ 掲載：{event['titleJa']}", 'body': body,
+    return {'title': f"【お知らせ】結果を掲載：{event['titleJa']}", 'body': body,
             'tag': f"release-watch-published-{event['id']}", 'url': '/research/calendar'}
 
 

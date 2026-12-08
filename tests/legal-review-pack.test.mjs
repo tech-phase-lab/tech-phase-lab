@@ -35,7 +35,9 @@ test("変えないもの: PRO card copy, the LP's 「もう暴落は怖くない
   // The LP buttons keep their wording; since the payment pack (owner, Nov 2026) they go straight to PayPal.
   assert.ok(lp.includes(">RESOLUTEを手に入れる</BuyButton>")); assert.ok(lpEn.includes(">Get RESOLUTE</BuyButton>"));
   // Diagnosis: the drop % is the reader's choice or their own number.
-  assert.equal(sha("../lib/resolute/diagnosis-questions-ja.ts"), "a961e67a5c46ea1d687e760999e92ed2be585209eb6c9facf7aa04589cfcc776");
+  // audit-fixes-1208 B9 (owner): Q5 reads 「生活費の何か月分を手元に置いておきたい？」.
+  // member-audit-1208 R05: the Q04/Q23 labels were rewritten so the ranges do not overlap (ids, values and scoring unchanged).
+  assert.equal(sha("../lib/resolute/diagnosis-questions-ja.ts"), "ee6956767809c086b943138add934a9b7d01968003e05e2a220bedd6c8cf9373");
   assert.ok(read("../lib/resolute/diagnosis-questions-ja.ts").includes("自分で数字を入れる"));
   // Tonight's videos (Nov 25: each entry also carries its length in seconds for the video buttons; the files are unchanged).
   assert.equal(sha("../lib/resolute/tonight-videos.ts"), "edfc4f35a25e93f31f4fbaedc4fac23768fa19e9a52a8ec28f03b3db397bc38d");

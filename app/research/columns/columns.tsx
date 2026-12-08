@@ -13,7 +13,7 @@ import WeeklyComposer from "../weekly/composer";
 import { weeklySections } from "@/lib/research/weekly";
 import PostActions from "../desk/post-actions";
 import DeskBody from "../desk/body";
-import { formatDisplay, zoneLabel } from "@/lib/research/display-time";
+import { displayClock, formatDisplay, zoneLabel } from "@/lib/research/display-time";
 import { ReactionBadge, ReactionFace, useReactions } from "../desk/reactions";
 import { preloadReactions, type ReactionCounts } from "../desk/reaction-state";
 import { nextSteadyOwner, useNewNoteId } from "../desk/use-minute";
@@ -133,7 +133,8 @@ export function ColumnArticle({ item, ja, ownerMode, access, fresh, reactions: p
     return () => cancelAnimationFrame(frame);
   }, [item.id, item.kind]);
   const lang = ja ? "ja" : "en";
-  const date = <time dateTime={item.publishedAt!}>{formatDisplay(item.publishedAt!, lang, { dateStyle: "medium", ...(item.kind !== "weekly" ? { timeStyle: "short", hourCycle: "h23" } as const : {}) })}</time>;
+  // audit-fixes-1208 B4: the Japanese time has two digits, as on リゼルに聞く ("2026/12/08 01:06 JST", was "1:06JST").
+  const date = <time dateTime={item.publishedAt!}>{ja && item.kind !== "weekly" ? `${formatDisplay(item.publishedAt!, lang, { dateStyle: "medium" })} ${displayClock(item.publishedAt!, lang)}` : formatDisplay(item.publishedAt!, lang, { dateStyle: "medium", ...(item.kind !== "weekly" ? { timeStyle: "short", hourCycle: "h23" } as const : {}) })}</time>;
   const answerLabel = <div className={styles.answerLabel}><Image src="/rizel-avatar.webp" alt={ja ? "リゼル" : "RIZEL"} width={32} height={32} unoptimized /><div><span>{ja ? "リゼル" : "RIZEL"}</span><small>{date} {zoneLabel(lang)}</small></div></div>;
   // The date, time and zone (JST / ET) never break apart; the pencil and trash stay on the right. The newest note (30 minutes after
   // posting) is marked with data-fresh only: no NEW tag (owner, 11/26).
