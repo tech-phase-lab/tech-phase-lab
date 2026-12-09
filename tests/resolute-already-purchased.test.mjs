@@ -132,7 +132,7 @@ test('checkout page: a signed-in first purchase is checked first; an existing or
   assert.match(identity, /const checkOwned=Boolean\(isLoaded && isSignedIn && !props\.renewal && !props\.orderId && !props\.guestOrder\);/);
   assert.match(identity, /if\(checkOwned && purchase\?\.state==="owned"\) return [^\n]*\n\s*<OwnedNotice language=\{props\.language\} renew=\{purchase\.renew\}\/>/);
   // While the answer is on its way, no buy button flashes.
-  assert.match(identity, /if\(checkOwned && purchase===null\) return/);
+  assert.match(identity, /if\(checkOwned && \(purchase===null \|\| \(cardWanted && card===null\)\)\) return/);
   const screen = read('app/resolute/checkout/live-screen.tsx');
   assert.match(screen, /if\(error==="ALREADY_PURCHASED" && !order\) return [^\n]*<OwnedNotice language=\{language\}\/>/);
 });

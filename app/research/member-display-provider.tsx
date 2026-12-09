@@ -6,6 +6,9 @@ import { writeMemberHintCookie, type FirstMemberView } from "@/lib/research/memb
 
 import { recoverMember } from "@/lib/research/member-recovery";
 import { useIdentityRefresh } from "./identity-provider";
+/** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
+ * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
+const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 
 type InitialDisplay = { plan: "free" | "pro"; owner: boolean; ownerMode: boolean; ownerAccount?: boolean; accessExpiresAt: number };
 type DisplayPlan = "free" | "pro" | null;
@@ -128,7 +131,8 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
     }
     const changed = () => { retries = 0; remembered = false; void check(true); };
     const reconnected = () => { retries = 0; void check(true, true, true); };
-    const focused = () => { if (document.visibilityState === "visible") void check(false, true); };
+    // The first load's own pageshow is not a return (the check below has just started).
+    const focused = (event?: Event) => { if (!firstLoadPageshow(event) && document.visibilityState === "visible") void check(false, true); };
     const periodic = () => { if (document.visibilityState === "visible") void check(); };
     if (seed?.plan === "pro") expiry = setTimeout(() => { setPlan(null); void check(true); }, Math.max(0, Math.min(seed.accessExpiresAt - Date.now(), 2147483647)));
     if (initial?.plan === "pro") expiry = setTimeout(() => { setPlan(null); void check(true); }, Math.max(0, Math.min(initial.accessExpiresAt - Date.now(), 2147483647)));

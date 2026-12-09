@@ -9,7 +9,7 @@ import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
-import { OwnedNotice } from "./owned";
+import { OwnedNotice, readCardAvailable } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -22,7 +22,9 @@ const errors: Record<string,[string,string]> = {
  PAYMENT_NOT_APPROVED:["PayPalでの承認が確認できません。","PayPal hasn’t confirmed your approval yet."],
  ORDER_NOT_FOUND:["このアカウントの注文を確認できません。","We couldn’t find this order for your account."],
 };
-export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,navigate=url=>window.location.assign(url)}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void}) {
+export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,initialCard,navigate=url=>window.location.assign(url)}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void;
+ /** The card answer already read with the purchase check (live-identity): the buy section opens with its final button. */
+ initialCard?:boolean}) {
  // No purchase-type choice here (owner, Nov 2026). Renewal by hand (Nov 19) is opened from the account screen's
  // 「通知サービスを更新」 button (?kind=renewal, signed-in members only) and reuses this screen's words.
  // One tick, one press (owner, Nov 24): the tick right above the button that created the order is the consent. Back from
@@ -40,15 +42,14 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  const lock=useRef(false),attempt=useRef<{kind:"initial"|"renewal";language:"ja"|"en";requestKey:string;consentAt:string}|null>(null);
  const en=language === "en", id=order?.orderId ?? orderId;
  // Card (ROBOT PAYMENT, yen only): offered to signed-in members when the server allows it for this account.
- const [cardAvailable,setCardAvailable]=useState(false);
+ const [cardAvailable,setCardAvailable]=useState(initialCard===true);
  const [method,setMethod]=useState<PayMethod>("card");
  useEffect(()=>{
-  if(guest || !signedIn)return;
-  const controller=new AbortController();
-  fetch("/api/research/billing/live/card-available",{cache:"no-store",credentials:"same-origin",signal:controller.signal})
-   .then(r=>r.ok?r.json():null).then(v=>{if(!controller.signal.aborted)setCardAvailable(v?.card===true);}).catch(()=>{});
-  return ()=>controller.abort();
- },[guest,signedIn]);
+  if(guest || !signedIn || initialCard!==undefined)return;
+  let active=true;
+  void readCardAvailable().then(card=>{if(active)setCardAvailable(card);});
+  return ()=>{active=false;};
+ },[guest,signedIn,initialCard]);
  async function payByCard() {
   if(lock.current)return;
   const consentAt=consent.require(); if(!consentAt)return;

@@ -11,6 +11,9 @@ import PushDiagnosticPanel from "./push-diagnostic-panel";
 import { PUSH_SW_OPTIONS, PUSH_SW_URL, reinstallPushWorker, type ContainerLike, type ReinstallResult } from "@/lib/research/push-sw-facts";
 import NotificationPageView, { type Preferences } from "./notification-page-view";
 import { enablePushDevice, PushEnableError, pushEnableReportLine, readyWithin, type PushEnableReport } from "@/lib/research/push-subscribe";
+/** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
+ * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
+const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 
 const DEVICE_KEY = "tech-phase:notification-device-state";
 const readDeviceState = () => { try { return localStorage.getItem(DEVICE_KEY) ?? ""; } catch { return ""; } };
@@ -145,7 +148,8 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
         } else if (active()) setState("off");
       } catch { if (!cancelled && current === inspection.current) setState("unavailable"); }
     }
-    const visible = () => { if (document.visibilityState === "visible") { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { void inspect(); }, 0); } };
+    // The first load's own pageshow is not a return: inspect() below has just started (it ran twice on every open before, Dec 9).
+    const visible = (event?: Event) => { if (!firstLoadPageshow(event) && document.visibilityState === "visible") { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { void inspect(); }, 0); } };
     void inspect();
     window.addEventListener("focus", visible);
     window.addEventListener("pageshow", visible);
