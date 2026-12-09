@@ -29,7 +29,7 @@ test('Dec 6: the restrictive line goes through the same redraft path',async()=>{
  const article=parseRiskArticle({id:hash('crypto-1206-a'),url:'https://news.example/a',publishedAt:'2026-12-04T18:00:00.000Z',market,stars:3,quoteId:null,pick:{source:'auto'},
   ja:{title:facts.title,source:'CNBC',content:`${facts.summary}\n${Q}`,date:'2026年12月5日'},en:{title:'Chip stocks fall as yields rise',source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
  const seen=[];
- const line=await draftRizel({article,stars:3,call:async x=>{seen.push(x);return seen.length===1?{ja:'半導体株の下げは金利が理由です。半導体を多く持つ人は保有比率と現金の余力だけ確認してください。',en:'x'}:{ja:'半導体株の下げは金利が理由です。半導体を多く持つ人は保有比率と現金の余力を確認してください。',en:'x'};}});
+ const line=await draftRizel({article,stars:3,call:async x=>{seen.push(x);return seen.length===1?{ja:'下げの理由が金利にあるなら稼ぐ力の話とは別です。半導体株を多く持つ人は保有比率と現金の余力だけ確認してください。',en:'x'}:{ja:'下げの理由が金利にあるなら稼ぐ力の話とは別です。半導体株を多く持つ人は保有比率と現金の余力を確認してください。',en:'x'};}});
  assert.equal(seen.length,2);assert.ok(JSON.parse(seen[1].input).codes.includes('restrictive'));assert.match(seen[1].instructions,/"restrictive"/);
  assert.ok(line.ja.endsWith('余力を確認してください。'));
 });

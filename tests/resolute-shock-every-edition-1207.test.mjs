@@ -23,10 +23,11 @@ const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publi
  en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});
 const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'相場の動きの理由には挙がっていません',en:'x'}}))});
 const allCausal=async({stories})=>({by:'ai',verdicts:stories.slice(0,12).map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が下げの理由に挙げています',en:'x'}}))});
-// A line that passes every hard rule for the stories above (it names the story's own company in the line).
-const lineFor=t=>/Anthropic|アンソロピック/.test(t)?'アンソロピックの減速はAI投資で買われた株ほど効く話です。AI関連の比重が大きい人は持ち株の偏りを一度確かめてください。'
- :/Tesla|テスラ/.test(t)?'テスラの協議打ち切りはテスラを多く持つ人ほど効く話です。テスラの比重が大きい人は持ち株の偏りを一度確かめてください。'
- :'エヌビディアの出荷点検は半導体を多く持つ人ほど効く話です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
+// A line that passes every hard rule for the stories above (it names the story's own company in the line, after an opening from
+// the reader's side: owner, Dec 9, never the headline's subject first).
+const lineFor=t=>/Anthropic|アンソロピック/.test(t)?'期待で買われた株ほど効く話がアンソロピックの減速です。AI関連の比重が大きい人は持ち株の偏りを一度確かめてください。'
+ :/Tesla|テスラ/.test(t)?'一社に寄せた持ち方ほど効く話がテスラの協議打ち切りです。テスラの比重が大きい人は持ち株の偏りを一度確かめてください。'
+ :'半導体を多く持つ人ほど効く話がエヌビディアの出荷点検です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
 const draft=async({article})=>({ja:lineFor(article.ja.title),en:'x',by:'ai'});
 
 // ---- 1. The 12/7 edition (Monday JST): a weekend window, no U.S. session of its own, nothing confirmed as a cause. ----

@@ -8,8 +8,8 @@ import {hash} from '../services/resolute-api/risk-store.mjs';
 // The owner's Dec 5 mail: the same advice in both stories, today and yesterday (「毎回変えないと話にならん」).
 const YESTERDAY=['AI株の下げは期待の剥がれが中心です。決めた配分と積立はそのまま続けます。','利下げ観測の後退で金利に敏感な株が売られました。配分を崩さず、決めた積立だけ続けます。'];
 const facts={title:'OpenAIの売上減速報道でAI投資懸念',summary:'OpenAIの売上の伸びが鈍ったと報じられ、NvidiaやAMDの株が下げました。',measured:[]};
-const REPEAT='OpenAIの減速はAI投資の期待で買われた株に効きます。決めた配分と積立を崩さないでください。';
-const FRESH='OpenAIの減速はAI投資の期待で買われた株ほど効く話です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
+const REPEAT='期待で買われた株に効くのがOpenAIの減速です。決めた配分と積立を崩さないでください。';
+const FRESH='期待で買われた株ほど効く話がOpenAIの減速です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
 
 test('Dec 5: a line that reuses the recent days\' advice (配分・積立・崩さ) is refused; advice from this news passes',()=>{
  for(const k of ['配分','積立','崩さ','淡々','ルール'])assert.ok(STANCE_KEYS.includes(k),k);
