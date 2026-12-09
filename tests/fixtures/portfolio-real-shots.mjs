@@ -47,7 +47,8 @@ export const SHOTS = {
     { ticker: "PANW", name: "パロ・アルト・ネットワ…", account: "特定", shares: 20, avgCostUsd: 357.7, avgCostJpy: null, currentPriceUsd: 8851.4, cut: true },
     { ticker: "QNT", name: "クアンティヌアム", account: "特定", shares: 200, avgCostUsd: 38.6, avgCostJpy: null, currentPriceUsd: 9698, cut: true },
     { ticker: "SPCX", name: "スペースX(スペース…", account: "特定", shares: 20, avgCostUsd: 130.6, avgCostJpy: null, currentPriceUsd: 2758.6, cut: true } ] }),
-  /** 4.jpg — kaView Prime cards: USD costs, 換算レート 104.62, no broker name. Production read every row right. */
+  /** 4.jpg — kaView Prime cards: USD costs, 換算レート 104.62 on every card (the USD/JPY of the screen's day, used for the yen value: not a
+   * rate at purchase, so fxAtPurchase stays null), no broker name, no purchase day. Production read every row right. */
   "4": j({ broker: "楽天証券", brokerSeen: null, fxRate: 104.62, reportedGainUsd: null, holdings: [
     { ticker: "NIO", name: "NIO Inc", shares: 3911, avgCostUsd: 6.78, currentPriceUsd: 61.25 },
     { ticker: "SNDL", name: "SNDL Inc", shares: 40177, avgCostUsd: 0.67, currentPriceUsd: 2.94 },

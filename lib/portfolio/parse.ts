@@ -10,7 +10,8 @@ export type Incomplete = { ticker: string; name?: string; shares: number | null;
   /** The cost per share in yen as the screen showed it, when it could not be turned into dollars (no exchange rate on the screen). */
   avgCostJpy?: number;
   /** The ticker does not fit the company name on the same row: shown as 要確認 for the reader to check. */
-  check?: true };
+  check?: true;
+  /** The purchase day, only when the row showed one. */ boughtOn?: string };
 /** A complete row; `check` as in Incomplete. */
 export type ReadHolding = Holding & { check?: true };
 export type Parsed = { /** The broker the screen came from, one canonical name (その他 when it cannot be told). */ broker: string; holdings: ReadHolding[]; incomplete: Incomplete[]; /** Tickers in the order they appear on the screen. */ order: string[]; warnings: string[]; reportedGainUsd: number | null; screenPrices: Record<string, number>;
@@ -20,7 +21,7 @@ export type Parsed = { /** The broker the screen came from, one canonical name (
 
 export const PARSE_PROMPT = `これは日本の証券会社アプリの、米国株の「保有銘柄」画面のスクリーンショットです。画面に見える銘柄の行を、すべて読み取ってください。
 JSONだけを返します(説明文や記号は付けません)。形は次のとおりです。
-{"broker":null,"brokerSeen":null,"fxRate":null,"holdings":[{"ticker":"NVDA","name":"エヌビディア","account":"特定","shares":10,"avgCostUsd":120.5,"avgCostJpy":null,"currentPriceUsd":130.2,"cut":false}],"reportedGainUsd":1234.56}
+{"broker":null,"brokerSeen":null,"fxRate":null,"holdings":[{"ticker":"NVDA","name":"エヌビディア","account":"特定","shares":10,"avgCostUsd":120.5,"avgCostJpy":null,"currentPriceUsd":130.2,"fxAtPurchase":null,"boughtOn":null,"cut":false}],"reportedGainUsd":1234.56}
 決まり:
 - broker は証券会社の名前。画面に会社名かロゴがはっきり見えるときだけ、その名前を入れ、brokerSeen に画面で見えた会社名の文字をそのまま入れる。アプリの配色・並び方・画面の名前(残高照会、口座管理など)から推測しない。見えないときは broker も brokerSeen も null。楽天証券 / SBI証券 / マネックス証券 / 松井証券 / auカブコム証券 / 大和証券 / 野村證券 / SMBC日興証券 / moomoo のどれかで答える。
 - ticker は、その行に印字されているティッカー(英字)を、1文字ずつそのまま写す。BRK.B なども画面の書き方のまま返す。知っている会社のティッカーに直したり、文字を入れ替えたりしない。HPE を HPQ に、SPCX を SPXC に、SNDU を SNDK にしない。「TRex 2倍 ロング SNDK…」の SNDK のような、銘柄名の中の英字はティッカーではない。画面にティッカーが無く会社名だけのときは、ticker を null にして name に会社名を入れる。銘柄名が途中で切れていても、そのまま name に入れてよい。
@@ -30,6 +31,8 @@ JSONだけを返します(説明文や記号は付けません)。形は次の�
 - avgCostUsd は1株あたりの平均取得価額で、取得平均・平均取得単価・取得単価の列のドルの数字。取得単価が円(¥、円)のときは avgCostUsd を null にして、avgCostJpy に円の値を入れる。
 - currentPriceUsd は1株あたりの現在値で、現在値・現在価格・株価の列のドルの数字。時価評価額・評価額・時価(株数×株価の金額)や評価損益は入れない。見えなければ null。
 - fxRate は、画面に出ているドル円の為替レートで、参考為替レート・換算レートなど。見えなければ null。
+- fxAtPurchase は、その行に「取得時為替」「約定時為替」「取得レート」のように、買ったときの為替だと書かれたレートがあるときだけ入れる。「換算レート」「参考為替レート」のような、いまの評価額を円にするためのレートは fxAtPurchase に入れない。どちらか分からないときも null。
+- boughtOn は、その行に取得日・約定日・買付日が出ているときだけ、YYYY-MM-DD で返す。出ていなければ null。今日の日付や画面の日付を入れない。
 - reportedGainUsd は画面の一番上に出ている評価損益の合計で、ドルのもの。円の値しか無いときや、見えないときは null。
 - 数字は数字だけで返し、$ や 株 などの単位とカンマは付けない。数字が画面の端で切れているときは、見えている桁だけを返して、その行の cut を true にする。
 - 構成比(%)や評価額から、株数や取得単価を計算しない。画面に無い数字は null にする。読み取れない行は、推測せずに飛ばす。
@@ -123,7 +126,7 @@ function sameName(a: string | undefined, b: string | undefined): boolean {
   return !x || !y || x.startsWith(y) || y.startsWith(x);
 }
 
-type Read = { ticker: string; name?: string; account: string; shares: number | null; avg: number | null; jpy: number | null; fx?: number; price: number | null; cut: boolean; check: boolean; converted: boolean; priceDoubt: boolean };
+type Read = { ticker: string; name?: string; account: string; shares: number | null; avg: number | null; jpy: number | null; fx?: number; boughtOn?: string; price: number | null; cut: boolean; check: boolean; converted: boolean; priceDoubt: boolean };
 
 export function normalizeParsed(raw: unknown): Parsed {
   const warnings: string[] = [];
@@ -158,13 +161,23 @@ export function normalizeParsed(raw: unknown): Parsed {
     const name = label ? label.slice(0, 40) : byName && written ? written.slice(0, 40) : undefined;
     let fx: number | undefined;
     let converted = false;
-    if (avg === null && jpy !== null && jpy > 0 && fxRate !== null) {
-      // SBI 口座管理: the cost is printed in yen only, with the screen's own 参考為替レート. Dollars at that rate; the yen cost is kept exactly.
-      avg = round4(jpy / fxRate); fx = fxRate; converted = true;
-    } else if (avg !== null && jpy !== null && jpy > 0) {
+    // The rate the row labels as the one it was bought at (取得時為替). A 換算レート or 参考為替レート is today's rate for the yen value, never this
+    // (kaView's 換算レート 104.62 is the USD/JPY of the screen's day, the same on every card: 3,911 × 61.25 × 104.62 ≈ its 時価評価額).
+    const boughtAt = num(row.fxAtPurchase);
+    if (plausibleFx(boughtAt)) fx = boughtAt;
+    if (avg === null && jpy !== null && jpy > 0 && fx !== undefined) {
+      avg = round4(jpy / fx);
+    } else if (avg === null && jpy !== null && jpy > 0 && fxRate !== null) {
+      // SBI 口座管理: the cost is printed in yen only, with the screen's own 参考為替レート. Dollars at that rate, for the dollar figures only:
+      // it is today's rate, so it is not kept as the rate at purchase (the yen gain then uses the purchase day, which the reader enters).
+      avg = round4(jpy / fxRate); converted = true;
+    } else if (avg !== null && jpy !== null && jpy > 0 && fx === undefined) {
       const derived = jpy / avg;
       if (plausibleFx(derived)) fx = derived;
     }
+    // A purchase day only when the row shows one (never today's date by default).
+    const day = typeof row.boughtOn === "string" ? row.boughtOn.normalize("NFKC").trim().replace(/\//g, "-") : "";
+    const boughtOn = /^(19[89]\d|20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day) ? day : undefined;
     let price = num(row.currentPriceUsd);
     let priceDoubt = false;
     // 時価評価額 (shares × price) read as the price (5.jpg: 6,794.40 for 20 AVGO at about 340): not a price per share, so not used.
@@ -174,7 +187,7 @@ export function normalizeParsed(raw: unknown): Parsed {
     }
     const mismatch = byName ? null : nameMismatch(ticker, label);
     if (mismatch) warnings.push(mismatch);
-    rows.push({ ticker, name, account: typeof row.account === "string" ? row.account.normalize("NFKC").trim().slice(0, 12) : "", shares, avg, jpy: jpy !== null && jpy > 0 ? jpy : null, fx, price: price !== null && price > 0 ? price : null,
+    rows.push({ ticker, name, account: typeof row.account === "string" ? row.account.normalize("NFKC").trim().slice(0, 12) : "", shares, avg, jpy: jpy !== null && jpy > 0 ? jpy : null, fx, ...(boughtOn ? { boughtOn } : {}), price: price !== null && price > 0 ? price : null,
       cut: row.cut === true, check: !!mismatch, converted, priceDoubt });
   }
 
@@ -203,7 +216,7 @@ export function normalizeParsed(raw: unknown): Parsed {
       costNote.add(row.ticker);
       warnings.push(`${row.ticker}: 取得単価を読めない行があるため、平均取得価額は空けています。入力してください。`);
     }
-    Object.assign(into, { shares, avg, jpy: avg === null ? jpy : null, fx, accounts, price: into.price ?? row.price, cut: into.cut || row.cut, converted: into.converted || row.converted, priceDoubt: into.priceDoubt || row.priceDoubt, name: into.name ?? row.name });
+    Object.assign(into, { shares, avg, jpy: avg === null ? jpy : null, fx, boughtOn: into.boughtOn === row.boughtOn ? into.boughtOn : undefined, accounts, price: into.price ?? row.price, cut: into.cut || row.cut, converted: into.converted || row.converted, priceDoubt: into.priceDoubt || row.priceDoubt, name: into.name ?? row.name });
   }
 
   const holdings: ReadHolding[] = [];
@@ -219,21 +232,21 @@ export function normalizeParsed(raw: unknown): Parsed {
         else if (lot.jpy !== null) yenOnly.push(lot.ticker);
         else if (!costNote.has(lot.ticker)) warnings.push(`${lot.ticker} の平均取得価額(ドル)を読み取れませんでした。数字を入力してください。`);
       }
-      incomplete.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.avg === null && lot.jpy !== null ? { avgCostJpy: Math.round(lot.jpy * 100) / 100 } : {}), ...(lot.check ? { check: true as const } : {}) });
+      incomplete.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.avg === null && lot.jpy !== null ? { avgCostJpy: Math.round(lot.jpy * 100) / 100 } : {}), ...(lot.boughtOn ? { boughtOn: lot.boughtOn } : {}), ...(lot.check ? { check: true as const } : {}) });
       continue;
     }
     const price = lot.price;
     // A yen figure read into the dollar field (a 円表示 screen): far above the screen's own price, or the same number as the yen cost.
     if (!lot.converted && ((price !== null && lot.avg / price >= 15) || (lot.jpy !== null && Math.abs(lot.jpy - lot.avg) < 1e-9)))
       warnings.push(`${lot.ticker}: 平均取得価額 ${lot.avg.toLocaleString("en-US")} ドルは、円の値を読んだかもしれません。確認してください。`);
-    holdings.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.fx !== undefined ? { avgCostFx: lot.fx } : {}), ...(lot.check ? { check: true as const } : {}) });
+    holdings.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.fx !== undefined ? { avgCostFx: lot.fx } : {}), ...(lot.boughtOn ? { boughtOn: lot.boughtOn } : {}), ...(lot.check ? { check: true as const } : {}) });
   }
   if (noNumbers)
     warnings.push("この画面には株数と取得単価が出ていません。構成比や評価額だけの画面なので、ティッカーだけを読み取りました。株数と平均取得価額を入力するか、株数と取得単価が出ている保有銘柄の画面を取り込んでください。");
   if (yenOnly.length)
     warnings.push(`${[...new Set(yenOnly)].join("・")} は、取得単価が円で表示されていて、画面に為替レートが見えないため、ドルに直していません。各行に画面の円の値を出しています。ドルの平均取得価額を入力してください。`);
   if (fxRate !== null && rows.some(row => row.converted))
-    warnings.push(`取得単価が円で表示されていたため、画面の為替レート(1ドル＝${fxRate}円)でドルに直しました。証券会社のドル建ての取得単価とは違うことがあります。円の取得額はそのまま使います。`);
+    warnings.push(`取得単価が円で表示されていたため、画面の為替レート(1ドル＝${fxRate}円)でドルに直しました。いまの為替なので、証券会社のドル建ての取得単価とは違うことがあります。円の損益は取得日の為替で計算します。`);
   const cut = lots.filter(lot => lot.cut).map(lot => lot.ticker);
   if (cut.length) warnings.push(`${[...new Set(cut)].join("・")} は、画面の端で数字が切れているかもしれません。平均取得価額の小数点以下を確認してください。`);
   const checkable = !rows.some(row => row.converted || row.cut || row.check || row.priceDoubt);

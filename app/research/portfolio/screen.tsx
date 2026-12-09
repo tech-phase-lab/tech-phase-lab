@@ -13,7 +13,9 @@ import { planTiles } from "@/lib/portfolio/tiles";
 import s from "./portfolio.module.css";
 import { SAMPLE_HOLDING_NAMES_EN } from "@/lib/research/pro-experience-portfolio-names";
 
-type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string; fx?: number; added?: boolean; /** The purchase day, asked when the screen showed no yen cost. */ bought?: string;
+type ReviewRow = { id: number; ticker: string; name?: string; shares: string; avg: string;
+  /** The rate at purchase (USD/JPY) the screen gave for this row (a 取得時為替, or its yen and dollar costs), editable as 取得時の為替. */ rate?: string;
+  added?: boolean; /** The purchase day: only one the screen showed, one saved before, or one the member enters; never today by default. */ bought?: string;
   /** The yen cost per share the screen showed when it could not be turned into dollars (no exchange rate on the screen): shown on the row. */ jpy?: number;
   /** The ticker does not fit the company name on the row: editable, and 要確認 until it is changed from `read`, the ticker as read. */ check?: boolean; read?: string };
 type Review = { rows: ReviewRow[]; warnings: string[]; source: string; /** The screen had no share counts or costs at all: one message, not one per row. */ noNumbers?: boolean };
@@ -175,9 +177,9 @@ export default function PortfolioScreen() {
         setReason(typeof data.reason === "string" ? data.reason : `http-${response.status}${typeof data.error === "string" ? `:${data.error}` : ""}`);
         return;
       }
-      const complete: ReviewRow[] = (data.holdings ?? []).map((h: Holding & { check?: boolean }) => ({ id: nextId++, ticker: h.ticker, name: h.name, shares: String(h.shares), avg: String(h.avgCostUsd), fx: h.avgCostFx, ...(h.check === true ? { check: true, read: h.ticker } : {}) }));
-      const partial: ReviewRow[] = (data.incomplete ?? []).map((r: { ticker: string; name?: string; shares: number | null; avgCostUsd: number | null; avgCostJpy?: number; check?: boolean }) => ({ id: nextId++, ticker: r.ticker, name: r.name, shares: r.shares === null ? "" : String(r.shares), avg: r.avgCostUsd === null ? "" : String(r.avgCostUsd),
-        ...(typeof r.avgCostJpy === "number" && r.avgCostJpy > 0 ? { jpy: r.avgCostJpy } : {}), ...(r.check === true ? { check: true, read: r.ticker } : {}) }));
+      const complete: ReviewRow[] = (data.holdings ?? []).map((h: Holding & { check?: boolean }) => ({ id: nextId++, ticker: h.ticker, name: h.name, shares: String(h.shares), avg: String(h.avgCostUsd), ...(h.avgCostFx ? { rate: String(Math.round(h.avgCostFx * 10000) / 10000) } : {}), ...(h.boughtOn ? { bought: h.boughtOn } : {}), ...(h.check === true ? { check: true, read: h.ticker } : {}) }));
+      const partial: ReviewRow[] = (data.incomplete ?? []).map((r: { ticker: string; name?: string; shares: number | null; avgCostUsd: number | null; avgCostJpy?: number; boughtOn?: string; check?: boolean }) => ({ id: nextId++, ticker: r.ticker, name: r.name, shares: r.shares === null ? "" : String(r.shares), avg: r.avgCostUsd === null ? "" : String(r.avgCostUsd),
+        ...(typeof r.avgCostJpy === "number" && r.avgCostJpy > 0 ? { jpy: r.avgCostJpy } : {}), ...(r.boughtOn ? { bought: r.boughtOn } : {}), ...(r.check === true ? { check: true, read: r.ticker } : {}) }));
       if (!complete.length && !partial.length) { setProblem("unreadable"); return; }
       // Keep the order of the screen (rows with a missing number stay where they were).
       const order: string[] = Array.isArray(data.order) ? data.order : [];
@@ -379,16 +381,22 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
   const bad = (row: ReviewRow) => !TICKER.test(row.ticker.trim().toUpperCase()) || !((num(row.shares) ?? 0) > 0) || !((num(row.avg) ?? 0) > 0);
   const edit = (id: number, patch: Partial<ReviewRow>) => setReview({ ...review, rows: review.rows.map(row => row.id === id ? { ...row, ...patch } : row) });
   const needs = review.rows.filter(bad);
-  // The purchase day of a row without a yen cost: what the member picked, else the day already saved for this broker and ticker (reading the
-  // same screen again keeps it), else today.
+  // The purchase day of a row without a yen rate: the day the screen showed or the member picked, else the day already saved for this broker
+  // and ticker (reading the same screen again keeps it), else empty. Today is never filled in by itself (owner, Dec 9: every row showed today).
   const boughtOf = (row: ReviewRow) => {
     const picked = row.bought ?? existing.find(lot => (lot.source ?? OTHER) === review.source && lot.ticker === row.ticker.trim().toUpperCase())?.boughtOn;
-    return picked && ISO_DAY.test(picked) && picked <= day ? picked : day;
+    return picked && ISO_DAY.test(picked) && picked <= day ? picked : "";
   };
-  // The yen cost the screen showed and the dollar cost typed in give the purchase rate, as when the screen shows both.
-  const fxOf = (row: ReviewRow) => { const avg = num(row.avg); const fx = row.jpy && avg ? row.jpy / avg : undefined; return row.fx ?? (fx && fx > 50 && fx < 400 ? fx : undefined); };
-  const asHolding = (row: ReviewRow): Holding => { const fx = fxOf(row); return { ticker: row.ticker.trim().toUpperCase(), ...(row.name ? { name: row.name } : {}), shares: num(row.shares) ?? 0, avgCostUsd: num(row.avg) ?? 0,
-    ...(fx ? { avgCostFx: fx } : { boughtOn: boughtOf(row) }) }; };
+  // The rate at purchase: the one on the row (as the screen gave it, or as corrected), else the yen cost the screen showed over the dollar
+  // cost typed in, as when the screen shows both.
+  const fxOf = (row: ReviewRow) => {
+    const given = row.rate === undefined ? null : num(row.rate);
+    if (given !== null && given > 50 && given < 400) return given;
+    const avg = num(row.avg); const fx = row.jpy && avg ? row.jpy / avg : undefined;
+    return fx && fx > 50 && fx < 400 ? fx : undefined;
+  };
+  const asHolding = (row: ReviewRow): Holding => { const fx = fxOf(row), bought = boughtOf(row); return { ticker: row.ticker.trim().toUpperCase(), ...(row.name ? { name: row.name } : {}), shares: num(row.shares) ?? 0, avgCostUsd: num(row.avg) ?? 0,
+    ...(fx ? { avgCostFx: fx } : bought ? { boughtOn: bought } : {}) }; };
   const save = () => {
     setAttempted(true);
     if (needs.length || !review.rows.length) return;
@@ -408,7 +416,10 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
     if (!((num(row.avg) ?? 0) > 0)) return [ja ? `${row.ticker} の平均取得価額を読み取れませんでした。数字が見えるようにもう一度取り込むか、手入力してください。` : `Could not read the average cost for ${row.ticker}. Upload again with the numbers visible, or enter it manually.`];
     return [];
   });
-  const warnings = [...review.warnings.filter(text => !/を読み取れませんでした。数字を入力してください。$/.test(text)), ...missing];
+  // Rows with neither a rate nor a day: said once. Saving is still allowed; the yen gain of those rows waits for the day (asked again on the list).
+  const noDay = !review.noNumbers && review.rows.some(row => row.ticker && !fxOf(row) && !boughtOf(row));
+  const warnings = [...review.warnings.filter(text => !/を読み取れませんでした。数字を入力してください。$/.test(text)), ...missing,
+    ...(noDay ? [ja ? "取得日は画面に出ていないため、空欄にしています。円の損益は取得日の為替で計算するので、取得日を入力してください。空欄でも登録できます。" : "The purchase date is not on the screen, so it is left empty. Enter it to see the gain in yen (it uses that day's USD/JPY). You can save without it."] : [])];
   const t = pick2(ja);
   return <>
     <header className={s.head}><h1>{t("内容の確認", "Check holdings")}</h1></header>
@@ -436,7 +447,9 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
         <div className={s.fields}>
           <label className={s.fieldBox}><span>{t("株数", "Shares")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.shares} onChange={event => edit(row.id, { shares: event.target.value })} /></label>
           <label className={s.fieldBox}><span>{t("平均取得価額(USD)", "Average cost (USD)")}{row.jpy ? t(`・画面は${row.jpy.toLocaleString("ja-JP")}円`, ` · screen: ¥${row.jpy.toLocaleString("en-US")}`) : ""}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.avg === "" ? "" : `$${row.avg.replace(/^\$/, "")}`} onChange={event => edit(row.id, { avg: event.target.value.replace(/^\$/, "") })} /></label>
-          {!fxOf(row) && <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得日", "Purchase date")}</span><input type="date" max={day} value={row.bought ?? boughtOf(row)} onChange={event => edit(row.id, { bought: event.target.value })} /></label>}
+          {row.rate !== undefined
+            ? <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得時の為替(USD/JPY)", "FX rate at purchase (USD/JPY)")}</span><input inputMode="decimal" placeholder={t("入力してください", "Enter a number")} value={row.rate} onChange={event => edit(row.id, { rate: event.target.value })} /></label>
+            : !fxOf(row) && <label className={`${s.fieldBox} ${s.fieldWide}`}><span>{t("取得日", "Purchase date")}</span><input type="date" max={day} value={boughtOf(row)} onChange={event => edit(row.id, { bought: event.target.value })} /></label>}
         </div>
       </section>;
     })}</div>

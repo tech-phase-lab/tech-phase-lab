@@ -13,16 +13,19 @@ import { SHOTS, SBI_ROWS } from "./fixtures/portfolio-real-shots.mjs";
 //   5.jpg     6行とも完全行。誤った不一致警告は出さない。取得平均が端で切れていることを知らせる。取り込み元 その他。
 //   4.jpg     5行とも正しく、警告なし。取り込み元 その他。
 //   6.jpg / 3.jpg  ティッカーだけ。株数・取得単価は空欄。「この画面には株数と取得単価が出ていません」の1文だけ。
+//   取得日: 画面に日付が無いので、どの画像でも空欄 (今日の日付を入れない)。取得時の為替: 7.jpg の参考為替レート 160.85 も、4.jpg の換算レート 104.62 も、
+//             いまの為替なので入れない。行に「取得時為替」のように書かれたレートだけを入れる。
 const read = id => { const parsed = normalizeParsed(extractJson(SHOTS[id])); return { parsed, mismatch: reconcile(parsed) }; };
 const close = (a, b, tolerance = 1e-3) => Math.abs(a - b) <= tolerance;
 const byTicker = (rows, ticker) => rows.filter(row => row.ticker === ticker);
 
-test("7.jpg: yen costs become dollars at the screen's own rate (160.85) and the yen cost is kept exactly", () => {
+test("7.jpg: yen costs become dollars at the screen's own rate (160.85), which is not kept as the rate at purchase", () => {
   const { parsed, mismatch } = read("7");
   const aapl = byTicker(parsed.holdings, "AAPL")[0];
   assert.ok(close(aapl.avgCostUsd, 54624 / 160.85), String(aapl.avgCostUsd));
-  assert.equal(aapl.avgCostFx, 160.85);
-  assert.ok(close(aapl.avgCostUsd * aapl.avgCostFx, 54624, 0.05), "the yen cost per share is unchanged");
+  assert.equal(aapl.avgCostFx, undefined, "the 参考為替レート is today's rate, not the rate at purchase");
+  assert.equal(aapl.boughtOn, undefined, "no purchase day on the screen");
+  assert.ok(parsed.warnings.some(w => /いまの為替なので、証券会社のドル建ての取得単価とは違うことがあります。円の損益は取得日の為替で計算します。/.test(w)));
   assert.equal(aapl.shares, 20);
   assert.ok(parsed.warnings.some(w => /画面の為替レート\(1ドル＝160\.85円\)でドルに直しました/.test(w)));
   assert.ok(!parsed.warnings.some(w => /平均取得価額\(ドル\)を読み取れませんでした/.test(w)), "no row asks for a cost that the screen showed in yen");
@@ -38,7 +41,7 @@ test("7.jpg: 特定 and NISA rows of one ticker add up, also when one of them is
   const nvda = byTicker(parsed.holdings, "NVDA");
   assert.equal(nvda.length, 1);
   assert.equal(nvda[0].shares, 315);
-  assert.ok(close(nvda[0].avgCostUsd * nvda[0].avgCostFx, (55 * 33186 + 260 * 8252) / 315, 0.05), "weighted yen cost");
+  assert.ok(close(nvda[0].avgCostUsd * 160.85, (55 * 33186 + 260 * 8252) / 315, 0.05), "weighted cost");
   assert.ok(parsed.warnings.some(w => /NVDA: 口座ごとの行\(特定・NISA\)を合計しました/.test(w)));
   // PLTR: 40 (特定, ¥29,951) + 109 (NISA, cost cut off) → 149 shares, cost left empty with a note, never a half-known average.
   const pltr = byTicker(parsed.incomplete, "PLTR");
@@ -191,10 +194,51 @@ test("the check screen shows the yen cost on its row, one message for a screen w
   assert.match(screen, /\(!!row\.check && row\.ticker === row\.read\)/);
   // A dollar cost typed over the yen one gives the purchase rate, so no purchase day is asked.
   assert.match(screen, /const fx = row\.jpy && avg \? row\.jpy \/ avg : undefined/);
-  assert.match(screen, /\{!fxOf\(row\) && <label/);
+  assert.match(screen, /: !fxOf\(row\) && <label/);
 });
 
 test("the fixture rows are the 19 rows of 7.jpg", () => {
   assert.equal(SBI_ROWS.length, 19);
   assert.equal(SBI_ROWS.reduce((n, row) => n + row[3], 0), 20 + 30 + 25 + 100 + 30 + 60 + 10 + 50 + 55 + 40 + 40 + 56 + 5000 + 400 + 50 + 20 + 260 + 109 + 70);
+});
+
+test("取得日: filled only when the row shows one; none of the real screenshots does, so it stays empty (never today)", () => {
+  for (const id of Object.keys(SHOTS)) {
+    const { parsed } = read(id);
+    assert.ok([...parsed.holdings, ...parsed.incomplete].every(row => row.boughtOn === undefined), id);
+  }
+  const rows = normalizeParsed({ holdings: [
+    { ticker: "NVDA", shares: 10, avgCostUsd: 120, boughtOn: "2024-03-15" }, { ticker: "MU", shares: 5, avgCostUsd: 90, boughtOn: "2024/03/15" },
+    { ticker: "AMD", shares: 5, avgCostUsd: 150, boughtOn: "15日" }, { ticker: "AVGO", shares: 1, avgCostUsd: 300, boughtOn: "2024-13-01" } ] });
+  assert.deepEqual(rows.holdings.map(h => h.boughtOn), ["2024-03-15", "2024-03-15", undefined, undefined]);
+  // Two accounts with different days: no single day is made up.
+  const merged = normalizeParsed({ holdings: [{ ticker: "NVDA", account: "特定", shares: 10, avgCostUsd: 120, boughtOn: "2024-03-15" }, { ticker: "NVDA", account: "NISA", shares: 5, avgCostUsd: 100, boughtOn: "2025-01-06" }] });
+  assert.equal(merged.holdings[0].boughtOn, undefined);
+  assert.match(PARSE_PROMPT, /boughtOn は、その行に取得日・約定日・買付日が出ているときだけ、YYYY-MM-DD で返す。出ていなければ null。今日の日付や画面の日付を入れない。/);
+});
+
+test("取得時の為替: only a rate the row labels as the one at purchase; 換算レート (4.jpg) and 参考為替レート (7.jpg) are today's rates", () => {
+  // 4.jpg: 104.62 is the same on every card and turns today's value into yen (3,911 × 61.25 × 104.62 ≈ 25,065,682円 on the card).
+  assert.ok(Math.abs(3911 * 61.25 * 104.62 - 25065682) / 25065682 < 0.001);
+  const four = read("4").parsed;
+  assert.ok(four.holdings.every(h => h.avgCostFx === undefined));
+  // Even if the reader wrongly put it on every row as the rate at purchase, it is kept only as that (the prompt rules it out).
+  assert.match(PARSE_PROMPT, /「換算レート」「参考為替レート」のような、いまの評価額を円にするためのレートは fxAtPurchase に入れない/);
+  // A row that shows its own rate at purchase: kept as 取得時の為替, and used to turn a yen-only cost into dollars.
+  const labelled = normalizeParsed({ fxRate: 160.85, holdings: [
+    { ticker: "NVDA", shares: 10, avgCostUsd: 120, fxAtPurchase: 148.3 },
+    { ticker: "MU", shares: 5, avgCostUsd: null, avgCostJpy: 15000, fxAtPurchase: 150 },
+    { ticker: "AMD", shares: 5, avgCostUsd: 150, fxAtPurchase: 9 } ] });
+  assert.deepEqual(labelled.holdings.map(h => [h.ticker, h.avgCostUsd, h.avgCostFx]), [["NVDA", 120, 148.3], ["MU", 100, 150], ["AMD", 150, undefined]]);
+  assert.ok(!labelled.warnings.some(w => /いまの為替なので/.test(w)), "a rate at purchase is not today's rate");
+});
+
+test("the check screen: 取得日 empty unless known, one note asking for it, and an editable 取得時の為替 when the screen gave one", async () => {
+  const screen = await readFile(new URL("../app/research/portfolio/screen.tsx", import.meta.url), "utf8");
+  assert.match(screen, /return picked && ISO_DAY\.test\(picked\) && picked <= day \? picked : "";/);
+  assert.match(screen, /value=\{boughtOf\(row\)\}/);
+  assert.doesNotMatch(screen, /value=\{row\.bought \?\? boughtOf\(row\)\}/);
+  assert.match(screen, /取得日は画面に出ていないため、空欄にしています。円の損益は取得日の為替で計算するので、取得日を入力してください。空欄でも登録できます。/);
+  assert.match(screen, /\{t\("取得時の為替\(USD\/JPY\)", "FX rate at purchase \(USD\/JPY\)"\)\}<\/span><input inputMode="decimal"[^>]*value=\{row\.rate\}/);
+  assert.match(screen, /\.\.\.\(h\.boughtOn \? \{ bought: h\.boughtOn \} : \{\}\)/);
 });
