@@ -190,7 +190,7 @@ test('RESOLUTE auto-renewal copy: LP FAQ, 特商法, Terms Article 21 and privac
   assert.ok(lpEn.includes('You can stop automatic renewal on your account page until the day before the renewal date.'));
   assert.ok(lpEn.includes('<details><summary>How do I stop automatic renewal?</summary><p>You can stop it under “Auto-renewal” on your account page until the day before the renewal date.'));
   const resoluteJa = commerceJa.slice(commerceJa.indexOf('## RESOLUTE')), resoluteEn = commerceEn.slice(commerceEn.indexOf('## RESOLUTE'));
-  assert.ok(resoluteJa.includes('| 支払時期 | 申込時に支払います。通知機能の更新料金は、購入から1年ごとの更新日に、購入時に保存したPayPalで自動で支払います（自動更新を止めた方は、更新の手続きをした時に支払います） |'));
+  assert.ok(resoluteJa.includes('| 支払時期 | 申込時に支払います。銀行振込は、注文から7日以内にお振り込みください。通知機能の更新料金は、購入から1年ごとの更新日に、購入時に保存したPayPalで自動で支払います（自動更新を止めた方は、更新の手続きをした時に支払います） |'));
   assert.ok(resoluteJa.includes('| 通知機能の更新 | 1年ごとに自動で更新します。更新日の30日前に、登録されたメールアドレスにお知らせします。自動更新は、更新日の前日までにアカウント画面から止められます。止めた後も、期限まで使えます。'));
   assert.ok(resoluteEn.includes('You can stop automatic renewal from your account page until the day before the renewal date'));
   const { default: termsJa } = await import('../lib/legal/terms-ja.ts'), { default: termsEn } = await import('../lib/legal/terms-en.ts');
@@ -201,8 +201,8 @@ test('RESOLUTE auto-renewal copy: LP FAQ, 特商法, Terms Article 21 and privac
   assert.ok(art21.includes('6. 自動で支払えなかったときは、更新日から3日後までの間に支払いをやり直します。'));
   assert.ok(art21En.includes('5. You can stop automatic renewal from your account page until the day before the renewal date.'));
   // Article 19(4): the lawyer asked to stop saying 「すぐ」; same start time as the 特商法 page.
-  assert.ok(termsJa.includes('4. 決済完了後2日以内に利用を開始できます。')); assert.doesNotMatch(termsJa, /すぐに使え/);
-  assert.ok(termsEn.includes('4. You can start using the Product within 2 days after payment is completed.')); assert.doesNotMatch(termsEn, /right after purchase/);
+  assert.ok(termsJa.includes('5. 決済完了後2日以内に利用を開始できます。')); assert.doesNotMatch(termsJa, /すぐに使え/);
+  assert.ok(termsEn.includes('5. You can start using the Product within 2 days after payment is completed.')); assert.doesNotMatch(termsEn, /right after purchase/);
   assert.ok(privacyJa.includes('自動更新のためにPayPalが発行する支払い方法の識別子') && privacyJa.includes('自動更新の課金'));
   assert.ok(privacyEn.includes('the payment method identifier PayPal issues for automatic renewal'));
 });
