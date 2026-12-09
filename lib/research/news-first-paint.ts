@@ -5,6 +5,7 @@ import { COMPANY_WIRE_MAX_BYTES, parseCompanyWire, type CompanyWireItem } from "
 import { freeTechSelection, projectFreeNews, projectFreeWire } from "./tech-news-access";
 import { readMonitor } from "./tech-news-server";
 import type { GeneralNewsFeed } from "./general-news";
+import { firstMemberView } from "./member-first-paint";
 
 /** What a news page draws into its first HTML for a signed-out visitor (speed, Nov 26): the FREE projection /api/research/news and
  * /api/research/company-wire give a visitor (30 minutes behind, newest five, headlines only; docs/TECH-PHASE-FREE-PRO-POLICY-2026-10-25.md),
@@ -13,10 +14,11 @@ import type { GeneralNewsFeed } from "./general-news";
  * The monitor is read once per feed (no provider is asked). `wire` is null when the company headlines could not be read in time. */
 export type FirstNews = { feed: GeneralNewsFeed; wire: Record<string, CompanyWireItem[]> | null; checkedAt: number };
 
-/** A browser holding no session: the identity SDK's readable `__client_uat` absent or "0", and no `__session`. */
+/** A browser holding no session (the identity SDK's readable `__client_uat` absent or "0", and no `__session`) and no remembered PRO/owner
+ * display: the same verdict the research shell draws the page with (lib/research/member-first-paint.ts), so a remembered member is not
+ * drawn the FREE list first. */
 async function signedOutVisitor(): Promise<boolean> {
-  const jar = await cookies();
-  return !jar.getAll().some(cookie => (/^__client_uat(?:_[A-Za-z0-9-]+)?$/.test(cookie.name) && cookie.value !== "" && cookie.value !== "0") || (/^__session(?:_[A-Za-z0-9-]+)?$/.test(cookie.name) && cookie.value !== ""));
+  return firstMemberView((await cookies()).getAll())?.kind === "visitor";
 }
 
 export async function loadFirstNews(): Promise<FirstNews | null> {

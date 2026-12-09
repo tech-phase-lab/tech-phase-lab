@@ -305,7 +305,7 @@ test("マーケット: only the シェアボード button is added next to its h
   assert.match(screen, /<Link className=\{styles\.shareBoard\} href="\/research\/share-board">/);
   assert.match(screen, /ja \? "シェアボード" : "Share Board"/);
   assert.match(screen, /headingAction=\{share\} freshness>/);
-  assert.match(screen, /<MarketBoard initialSnapshot=\{initialSnapshot\} \/>\n    <MacroCards ja=\{ja\} initial=\{initialMacro\} \/>/, "the page's content is unchanged");
+  assert.match(screen, /<MarketBoard initialSnapshot=\{initialSnapshot\} initialNow=\{initialNow\} \/>\n    <MacroCards ja=\{ja\} initial=\{initialMacro\} \/>/, "the page's content is unchanged");
 });
 
 // ---- the card's frame (2-1201) ----

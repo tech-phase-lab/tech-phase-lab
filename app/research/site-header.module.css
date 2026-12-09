@@ -12,6 +12,9 @@
 .brand { display:flex; align-items:center; gap:8px; min-width:0; color:inherit; text-decoration:none; }
 .brand:focus-visible, .header button:focus-visible { outline:2px solid var(--mint); outline-offset:2px; border-radius:10px; }
 .mark { width:30px !important; height:30px !important; }
+/* The same mark as /brand/tech-phase-mark.svg, inside the stylesheet: the header is drawn with its logo in the first paint instead of the logo
+ * popping in once the image has downloaded (owner, Dec 8: pages that open in several visible steps). Not on the home screen (its own start-up). */
+.mark.markInline { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'%3E%3Cg fill='%2391dfc4'%3E%3Cpath d='M2 32 72 2v28L2 60Z'/%3E%3Cpath d='m27 56 19-8v50l-19-9Z'/%3E%3Cpath d='m72 30 30 17v34l-49 21V65l19-9Z'/%3E%3C/g%3E%3C/svg%3E"); }
 .words { display:grid; min-width:0; line-height:1.25; }
 .name { font-size:13px; font-weight:700; letter-spacing:.1em; white-space:nowrap; }
 .sub { font-size:10px; font-weight:500; letter-spacing:.14em; color:var(--muted); white-space:nowrap; }

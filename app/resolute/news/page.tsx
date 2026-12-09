@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import {ClerkProvider} from '@clerk/nextjs';
 import {clerkAppearance} from '@/lib/clerk-appearance';
 import {membershipConfigured} from '@/lib/membership/server';
-import ResoluteIdentity from '../identity';
+import ResoluteIdentity from '../server-identity';
 import NewsScreen from './screen';
 export const dynamic='force-dynamic';
 export const metadata:Metadata={title:'RESOLUTE | 衝撃度チェッカー',robots:{index:false,follow:false}};

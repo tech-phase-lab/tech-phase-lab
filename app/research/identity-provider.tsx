@@ -2,6 +2,7 @@
 import { useDiagnosisSessionIdentity } from "../resolute/use-diagnosis-session";
 import { waitForIdentity } from "@/lib/research/member-recovery";
 import { ClerkProvider, useAuth } from "@clerk/nextjs";
+import { usePathname } from "next/navigation";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -13,7 +14,7 @@ const IdentitySignedIn = createContext<boolean | null>(false);
  * Member-only APIs (favorites, saved research, deep analysis) are called only when this is true, so a signed-out page
  * no longer fills the console with 401 answers (production QA, Nov 24). The APIs still verify membership themselves. */
 export function useIdentitySignedIn() { return useContext(IdentitySignedIn); }
-function IdentitySession({ children }: { children: ReactNode }) {
+function IdentitySession({ children, visitor }: { children: ReactNode; visitor: boolean }) {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
   useDiagnosisSessionIdentity(isLoaded,sessionId);
   const pending = useRef<{ sessionId: string | null | undefined; task: Promise<void> } | null>(null);
@@ -26,7 +27,7 @@ function IdentitySession({ children }: { children: ReactNode }) {
     pending.current = { sessionId, task };
     try { await task; return true; } finally { if (pending.current?.task === task) pending.current = null; }
   }, [isLoaded, isSignedIn, getToken, sessionId]);
-  return <IdentityRefresh.Provider value={refresh}><IdentitySignedIn.Provider value={isLoaded ? isSignedIn === true : null}>{children}</IdentitySignedIn.Provider></IdentityRefresh.Provider>;
+  return <IdentityRefresh.Provider value={refresh}><IdentitySignedIn.Provider value={isLoaded ? isSignedIn === true : visitor ? false : null}>{children}</IdentitySignedIn.Provider></IdentityRefresh.Provider>;
 }
 import { useResearchLanguage } from "./use-research-language";
 
@@ -63,8 +64,14 @@ export const WORDING_WAIT_MS = 10_000;
 /** True once Clerk's forms have their Japanese/English wording; a screen that shows <SignIn>, <SignUp> or <UserProfile> waits for it. */
 export function useIdentityWordingReady() { return useContext(WordingReady); }
 /** Keep the identity SDK mounted across research navigation so session renewal continues. */
-export default function ResearchIdentityProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
+/** `visitor`: the server saw no session cookie at all (lib/research/member-first-paint.ts), so until the SDK loads the page is drawn as
+ * signed out (for example the watchlist's 「この端末にだけ保存」 note) instead of that appearing a moment later. Not on the home screen,
+ * which keeps its own start-up (owner, Dec 8). */
+export default function ResearchIdentityProvider({ children, enabled, visitor = false }: { children: ReactNode; enabled: boolean; visitor?: boolean }) {
   const [lang] = useResearchLanguage();
+  const pathname = usePathname();
+  // The watchlist keeps waiting for the SDK as before: it draws its loading rows only while the sign-in state is unknown.
+  const [knownVisitor] = useState(() => visitor && pathname !== "/research" && !pathname.startsWith("/research/watchlist"));
   // Starts false on the server and in hydration alike (the forms render nothing before the SDK loads, which takes longer).
   const [wordingReady, setWordingReady] = useState(false);
   useEffect(() => {
@@ -78,5 +85,5 @@ export default function ResearchIdentityProvider({ children, enabled }: { childr
   const [wordingLate, setWordingLate] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setWordingLate(true), WORDING_WAIT_MS); return () => clearTimeout(timer); }, []);
   if (!enabled) return children;
-  return <ClerkProvider appearance={clerkAppearance} localization={wordingReady ? localized[lang === "ja" ? "ja" : "en"] : undefined} signInUrl="/research/account" signUpUrl="/research/account/sign-up"><WordingReady.Provider value={wordingReady || wordingLate}><IdentitySession>{children}</IdentitySession></WordingReady.Provider></ClerkProvider>;
+  return <ClerkProvider appearance={clerkAppearance} localization={wordingReady ? localized[lang === "ja" ? "ja" : "en"] : undefined} signInUrl="/research/account" signUpUrl="/research/account/sign-up"><WordingReady.Provider value={wordingReady || wordingLate}><IdentitySession visitor={knownVisitor}>{children}</IdentitySession></WordingReady.Provider></ClerkProvider>;
 }

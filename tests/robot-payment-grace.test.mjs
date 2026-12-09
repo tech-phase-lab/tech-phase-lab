@@ -168,7 +168,7 @@ test('the web membership carries the notice from the billing service; owner acco
   assert.match(server, /paymentNotice: live\?\.paymentNotice === "card-failed"/);
   for (const owner of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) { assert.equal(isOwnerAccount(owner), true); assert.equal(resolveAdmin(owner, {}), true); }
   assert.match(read('../app/api/research/member/route.ts'), /paymentNotice: "paymentNotice" in membership \? membership\.paymentNotice : null/);
-  assert.match(read('../app/research/layout.tsx'), /<MemberDisplayProvider><PaymentNotice \/>\{children\}/);
+  assert.match(read('../app/research/layout.tsx'), /<MemberDisplayProvider first=\{first\}><PaymentNotice \/>\{children\}/);
 });
 
 test('an owner account paying by card also keeps PRO through a failed charge', async t => {
