@@ -48,6 +48,17 @@ function normalizedSearch(value: string) {
     .replace(/(?<=\p{L})\.(?=\p{L}$|\p{L}\s)/gu, "-");
 }
 
+/** The ticker whose Japanese name (the spellings above and the search-only ones) is exactly this name, when exactly one company has it; else
+ * null. Used by the portfolio import for a broker screen that shows only the company name (松井証券 style 「エヌビディア」, Dec 9). */
+export function tickerForJapaneseName(name: string): string | null {
+  const wanted = normalizedSearch(name).replace(/\s*\(?ADR\)?$/, "").replace(/\s+/g, "");
+  if (!wanted) return null;
+  const found = new Set<string>();
+  for (const table of [japaneseNames, SEARCH_ONLY_NAMES] as const)
+    for (const [ticker, names] of Object.entries(table)) if (names.some(alias => normalizedSearch(alias).replace(/\s+/g, "") === wanted)) found.add(ticker);
+  return found.size === 1 ? [...found][0] : null;
+}
+
 /** The term begins a word of the name (Dec 6: 「DELL」 listed LyondellBasell, whose name holds "dell" inside a word). Japanese names (aliases) still
  * match anywhere: they are written without spaces. */
 function wordStart(field: string, term: string) {
