@@ -240,7 +240,7 @@ export const isResultsStory = (title: string) => RESULTS_WORDS.test(NFKC(title))
  * signed; null when it states none. */
 export function statedAfterHoursMove(text: string): number | null {
   const t = NFKC(text);
-  const re = /\b(?:shares?|stock)\b[^.]{0,40}?\b(fell|falls?|falling|dropped|drops?|dropping|slid|slides|sank|sinks?|sinking|tumbl\w*|plung\w*|lost|loses|losing|declin\w*|down|rose|rises|rising|jump\w*|surg\w*|soar\w*|climb\w*|gain\w*|rall\w*|up)\b[^.]{0,20}?(\d{1,2}(?:\.\d+)?)\s*%[^.]{0,40}?\b(?:after[- ]hours|extended trading|after the (?:bell|close)|late trading|pre-?market)\b/i;
+  const re = /\b(?:shares?|stock)\b[^.]{0,40}?\b(fell|falls?|falling|dropped|drops?|dropping|slid|slides|sank|sinks?|sinking|tumbl\w*|plung\w*|lost|loses|losing|declin\w*|down|rose|rise|rises|rising|edged? (?:up|higher)|jump\w*|surg\w*|soar\w*|climb\w*|gain\w*|rall\w*|up)\b[^.]{0,20}?(\d{1,2}(?:\.\d+)?)\s*%[^.]{0,40}?\b(?:after[- ]hours|extended trading|after the (?:bell|close)|late trading|pre-?market)\b/i;
   const m = re.exec(t);
   if (!m) return null;
   const down = /fell|fall|drop|slid|sank|sink|tumbl|plung|lost|loses|losing|declin|down/i.test(m[1]);

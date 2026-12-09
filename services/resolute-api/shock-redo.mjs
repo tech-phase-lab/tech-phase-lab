@@ -7,7 +7,7 @@ import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,MEGACAPS,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON,nearRepeat} from '../../lib/resolute/shock-redo.ts';
 import {macroEvents,macroTitle,macroContent,isTeaserTitle,MACRO_TITLE_MAX,macroStars,earningsStars,isResultsStory,statedAfterHoursMove,earningsPriority} from '../../lib/resolute/shock-macro.ts';
-import {BIG_TECH_TICKERS} from '../../lib/resolute/shock-priority.ts';
+import {BIG_TECH_TICKERS,WATCHED_EARNINGS_TICKERS} from '../../lib/resolute/shock-priority.ts';
 import {concreteCompanyEvent} from '../../lib/resolute/shock-news-kind.ts';
 import {hash} from './risk-store.mjs';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
@@ -583,9 +583,13 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   const stated=statedAfterHoursMove(`${c.title}. ${String(c.body??'').slice(0,1500)}`);if(stated!==null)return stated;
   const close=c.market?.index==='company'?c.market?.reading?.company?.changePercent:null;return Number.isFinite(close)?close:null;};
  const bigCompany=c=>{const t=c.market?.company?.ticker??(c.tickers??[])[0];return !!t&&(MEGACAPS.has(t)||BIG_TECH_TICKERS.has(t));};
+ const watchedCompany=c=>{const t=c.market?.company?.ticker??(c.tickers??[])[0];return !!t&&WATCHED_EARNINGS_TICKERS.has(t);};
  let forcedEarnings=0;
  for(const [i,c] of pool.entries()){
-  if(notNew.has(c.id)||!earningsPriority(earningsMove(c),bigCompany(c)))continue;
+  // Owner, Dec 10 (the moomoo 【朝イチ報】 reference: 「ブロードコム、決算受け時間外で小幅高」): a big or watched company's results with a
+  // known reaction are always in the running too, whatever the size of the move (their ★ stays the table's, ★2 under 4%).
+  const mv=earningsMove(c);
+  if(notNew.has(c.id)||!(earningsPriority(mv,bigCompany(c))||mv!==null&&(bigCompany(c)||watchedCompany(c))))continue;
   const at=verdicts.findIndex(v=>v.key===`s${i+1}`);
   if(at>=0&&verdicts[at].causal===true)continue;
   const v={key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:EARNINGS_REASON};

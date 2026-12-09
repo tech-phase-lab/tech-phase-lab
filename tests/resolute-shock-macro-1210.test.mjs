@@ -6,6 +6,7 @@ import {macroEvents,macroTitle,macroContent,policyGuidance,macroResultsFromFeed,
 import {notNewsKind,concreteCompanyEvent} from '../lib/resolute/shock-news-kind.ts';
 import {buildRedoPlan,editionGuard,storyKind,FALLBACK_LINES_REMOVED} from '../services/resolute-api/shock-redo.mjs';
 import * as redo from '../services/resolute-api/shock-redo.mjs';
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 
 // Owner, Dec 10 (the 12/10 edition, run 2026-12-09 21:06 UTC): the FOMC raised rates, but the edition carried a Reuters preview
 // 「米連邦準備制度が利上げ方針を発表へ、政策見通し更新」 (★3), a Barron's teaser 「FRB、Nvidia、Micron？株式市場は一波乱の様相」 (★4) and a
@@ -31,10 +32,16 @@ const BARRONS=row('The Fed, Nvidia, Micron? Stock Market Looks Set for a Bumpy R
 const MU_SA=row('Micron: The Market Is Pricing In An Earnings Collapse','2026-12-09T18:34:00.000Z',{publisher:'Seeking Alpha',tickers:['MU']});
 const FED_POST=row('Fed raises rates by a quarter point, signals two more hikes in 2027','2026-12-09T19:12:00.000Z',{publisher:'Reuters',
  text:'The Federal Reserve raised its benchmark rate by a quarter point to a range of 3.75% to 4.00% on Wednesday and signaled two more rate hikes in 2027, according to its projections. Two officials dissented. Stocks fell after the decision as Treasury yields rose.'});
+// The owner's reference for 12/10 (moomoo 【朝イチ報】: 「FRB利上げ継続示唆　エヌビディアは10-Qを無事提出、ファンCEOの基本給1ドルに　ブロードコム、決算受け時間外で小幅高」).
+const AVGO=row('Broadcom shares rise 2.4% after hours following fiscal fourth-quarter results','2026-12-09T21:04:00.000Z',{publisher:'CNBC',tickers:['AVGO'],
+ text:'Broadcom reported fiscal fourth-quarter results after the bell on Wednesday, with revenue above estimates and a raised dividend. Shares rose 2.4% after hours.'});
+const NVDA=row('Nvidia files 10-Q on time; Jensen Huang base salary set at $1','2026-12-09T20:40:00.000Z',{publisher:'Reuters',tickers:['NVDA']});
 const MU1=row('Micron stock plunges as investors fret over memory demand','2026-12-09T17:20:00.000Z',{tickers:['MU']});
 const MU2=row('Micron shares plunge after memory chip prices fall','2026-12-09T18:00:00.000Z',{tickers:['MU']});
 const JA=[[/^Fed raises/,'FRB、利上げを決定','FRBは政策金利を引き上げ、来年も利上げを続ける見通しを示しました。'],[/^Fed set/,'米連邦準備制度が利上げ方針を発表へ、政策見通し更新','FRBが利上げを発表する見通しです。'],
  [/^The Fed, Nvidia/,'FRB、Nvidia、Micron？株式市場は一波乱の様相','FRBの会合とNvidia、Micronの話題で相場が揺れそうです。'],[/^Micron:/,'マイクロン、決算急減を織り込む市場','市場はマイクロンの決算の落ち込みを織り込んでいるとの分析です。'],
+ [/^Broadcom/,'ブロードコム、決算受け時間外で2.4%高','ブロードコムは第4四半期決算を発表し、売上高が予想を上回りました。株価は時間外取引で2.4%上がりました。'],
+ [/^Nvidia files/,'エヌビディア、10-Qを期限内に提出','エヌビディアは四半期報告書（10-Q）を期限内に提出し、ジェンセン・フアンCEOの基本給を1ドルとしました。'],
  [/^Micron stock/,'マイクロン、メモリー需要の懸念で急落','メモリー需要への懸念から、マイクロンの株価が大きく下がりました。'],[/^Micron shares/,'マイクロン、メモリー価格の下落で急落','メモリー価格の下落を受けて、マイクロンの株価が大きく下がりました。']];
 const summarize=async c=>{const [,title,content]=JA.find(([re])=>re.test(c.title))??[null,'米国株、下落','米国株が下落しました。'];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:c.publisher??'CNBC',content:`${content}\n${Q}`,date:'2026年12月10日'},
@@ -117,6 +124,16 @@ test('C: a market-wide teaser naming companies counts as those companies; teaser
  assert.equal(notNewsKind(BARRONS.title,"Barron's"),'opinion');
  assert.equal(notNewsKind(MU_SA.title,'Seeking Alpha'),'opinion');
  assert.equal(notNewsKind('Tesla, SpaceX call off merger talks','Seeking Alpha'),null);
+});
+
+test('12/10 acceptance (the owner\'s reference): FOMC first ★4, then Broadcom\'s results reaction and Nvidia\'s 10-Q, no preview, no teaser, no Micron thesis',async()=>{
+ const b=await plan([PREVIEW,BARRONS,MU_SA,FED_POST,AVGO,NVDA],{draft:stubDraft});
+ const got=plannedOf(b);
+ assert.deepEqual(got.map(x=>x.c.source.title),[FED_POST.title,AVGO.title,NVDA.title],got.map(x=>x.c.ja.title).join(' | '));
+ assert.equal(got[0].p.stars,4);assert.equal(got[0].c.ja.title,'FOMCで0.25%利上げ。2027年も2回の利上げ見通し');
+ assert.equal(got[1].p.stars,2,'+2.4% after hours: ★2 by the results table');assert.match(got[1].c.ja.title,/ブロードコム.*2\.4%/);
+ assert.ok(got[2].p.stars>=2&&got[2].p.stars<=3);
+ assert.equal(new Set(got.map(x=>x.p.rizel.ja)).size,3);
 });
 
 test('the 12/10 failure: a drafted line that is a stock phrase, or the same for every story, is never published (no template exists)',async()=>{
