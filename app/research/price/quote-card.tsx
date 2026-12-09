@@ -28,16 +28,18 @@ export function Eye({ hidden, onToggle, label }: { hidden: boolean; onToggle: ()
     </svg>
   </button>;
 }
-export function Tile({ ticker, size = "gauge" }: { ticker: string; size?: "gauge" | "dial" | "detail" }) {
-  return <StockLogo ticker={ticker} className={`${styles.tile} ${size === "dial" ? styles.tileDial : size === "detail" ? styles.tileDetail : ""}`} />;
+export function Tile({ ticker, size = "gauge", eager = false }: { ticker: string; size?: "gauge" | "dial" | "detail"; eager?: boolean }) {
+  return <StockLogo ticker={ticker} className={`${styles.tile} ${size === "dial" ? styles.tileDial : size === "detail" ? styles.tileDetail : ""}`} eager={eager} />;
 }
 /** "取引終了 ・ 06:00 JST" / "Closed · 16:00 ET" (a green point while the regular session is open). */
 /** `updatedAt` (a stock page): the time this page last received the price, instead of the quote's own time. */
 /** `at`: a fixed moment instead of the real clock — the PRO feature tour's made-up 2035/03/12 09:00, so a sample never shows a real
  * close day such as 「11/27(金)の終値」 beside its made-up price (owner, Nov 30). */
-export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null; at?: number }) {
+/** `initialNow`: the server's time of this request (the stock page), so the first paint already says 「取引終了・12/8（火）の終値」 instead of a read
+ * time that changes to it after hydration (startup-followup, Dec 9). */
+export function Status({ quote, ja, update, updatedAt, at, initialNow = null }: { quote: CardQuote; ja: boolean; update?: boolean; updatedAt?: number | null; at?: number; initialNow?: number | null }) {
   const open = quote.session === "regular";
-  const minute = useMinute();
+  const minute = useMinute(initialNow);
   const now = at ?? minute;
   // Owner, Nov 29: while nothing trades, the close the price is from instead of a read time ("取引終了・11/28（金）の終値").
   if (!open && now !== null && marketPhase(new Date(now)) === "closed") {

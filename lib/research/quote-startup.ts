@@ -1,6 +1,7 @@
 import { favoriteListsKey } from "./favorite-lists.ts";
 import { favoriteStocksKey } from "./favorites.ts";
 import { watchlistSnapshotKey } from "./watchlist-snapshot.ts";
+import { STOCK_LOGOS } from "./stock-logos.ts";
 
 /** Speed audit (Dec 8, owner: 「ウォッチリストの株価が出るまで数秒」): the watchlist asked for its quotes only after the page's script had
  * loaded and hydrated (~1.9 s on a phone over 4G before the request even left). This script runs with the first HTML and starts the same
@@ -11,6 +12,9 @@ import { watchlistSnapshotKey } from "./watchlist-snapshot.ts";
  * The page adopts the answer only when its first request has exactly the same address (takeQuoteStartup); otherwise it is ignored and
  * the page asks as before. Nothing is shown from it that the page's own first request would not show. */
 export const QUOTE_STARTUP_MS = 15_000;
+/** Startup-followup, Dec 9: the logo tiles of the first rows (those on a phone's first screen and a little more) are asked for with the
+ * quotes, so they are there when the rows appear instead of filling in one by one afterwards. Only tickers with a tile (STOCK_LOGOS). */
+export const STARTUP_LOGOS = 12;
 export const quoteStartupScript = `(function(){try{
 if(location.pathname.replace(/\\/$/,'')!=='/research/watchlist'||document.visibilityState!=='visible'||window.__techPhaseQuoteStartup&&Date.now()-window.__techPhaseQuoteStartup.startedAt<${QUOTE_STARTUP_MS})return;
 var re=/^[A-Z][A-Z0-9.-]{0,14}$/,idRe=/^[a-zA-Z0-9-]{1,80}$/;
@@ -33,6 +37,8 @@ if(!tickers.length)return;
 var url='/api/research/market/quotes?tickers='+encodeURIComponent(tickers.join(','))+'&history=1&fast=1';
 window.__techPhaseQuoteStartup={url:url,startedAt:Date.now(),request:fetch(url,{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(body){return {ok:r.ok,body:body};});})};
 window.__techPhaseQuoteStartup.request.catch(function(){});
+try{var known=' '+${JSON.stringify([...STOCK_LOGOS].join(" "))}+' ';for(var k=0;k<tickers.length&&k<${STARTUP_LOGOS};k++){if(known.indexOf(' '+tickers[k]+' ')<0)continue;
+var link=document.createElement('link');link.rel='preload';link.as='image';link.href='/logos/'+encodeURIComponent(tickers[k])+'.png';document.head.appendChild(link);}}catch(e){}
 }catch(e){}})();`;
 
 type QuoteStartup = { url: string; startedAt: number; request: Promise<{ ok: boolean; body: Record<string, unknown> }> };

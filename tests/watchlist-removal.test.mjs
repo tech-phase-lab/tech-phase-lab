@@ -16,7 +16,9 @@ function harness(lang='ja', editable=true, ready=true, status='synced') {
   if(id==='react')return {useEffect:()=>{},useRef:()=>({current:null}),useState:initial=>{const key=index++;if(!(key in slots))slots[key]=initial;return [slots[key],v=>{slots[key]=v;}];}};
   if(id==='react/jsx-runtime')return require(id);
   if(id==='./use-favorite-lists')return {useFavoriteLists:()=>({...state,editable,ready,status,update:change=>{writes++;state=change(state);return true;}})};
-  if(id==='../price/use-market')return {useQuotes:()=>({data:null,failed:false,loaded:false})};
+  // The first price answer has come (empty here): the rows are shown (they wait for it at first, lib/research/watchlist-first-paint.ts).
+  if(id==='../price/use-market')return {useQuotes:()=>({data:null,failed:false,loaded:true})};
+  if(id==='@/lib/research/watchlist-first-paint')return require('../lib/research/watchlist-first-paint.ts');
   if(id==='../price/quote-card')return {detailHref:(t,f)=>`/research/quote/${t}?from=${f}`};
   if(id==='next/navigation')return {useRouter:()=>({push:()=>{}})};
   if(id==='../loading')return {default:'research-loading'};

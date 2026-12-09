@@ -70,8 +70,9 @@ export function useIdentityWordingReady() { return useContext(WordingReady); }
 export default function ResearchIdentityProvider({ children, enabled, visitor = false }: { children: ReactNode; enabled: boolean; visitor?: boolean }) {
   const [lang] = useResearchLanguage();
   const pathname = usePathname();
-  // The watchlist keeps waiting for the SDK as before: it draws its loading rows only while the sign-in state is unknown.
-  const [knownVisitor] = useState(() => visitor && pathname !== "/research" && !pathname.startsWith("/research/watchlist"));
+  // The watchlist too (startup-followup, Dec 9): it keeps its loading rows until this device's lists are read (watchlist.tsx listsLoading),
+  // with the signed-out note 「今はこの端末にだけ保存」 already in place, instead of the note pushing the search and rows down after hydration.
+  const [knownVisitor] = useState(() => visitor && pathname !== "/research");
   // Starts false on the server and in hydration alike (the forms render nothing before the SDK loads, which takes longer).
   const [wordingReady, setWordingReady] = useState(false);
   useEffect(() => {
