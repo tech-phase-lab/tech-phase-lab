@@ -13,17 +13,19 @@ const Arrow = ({ kind, ja }: { kind: "up" | "down" | null; ja: boolean }) => kin
 
 type Payloads = Partial<Record<RadarGenreId, RadarPayload>>;
 
-export default function RadarScreen({ initial }: { initial: RadarPayload | null }) {
+export default function RadarScreen({ initial, initialConfirmed = false }: { initial: RadarPayload | null; /** The page checked this visitor's plan for `initial` (page.tsx). */ initialConfirmed?: boolean }) {
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja", t = (a: string, b: string) => ja ? a : b;
   const [genre, setGenre] = useState<RadarGenreId>(radarGenres[0].id);
-  // The page arrives with the first genre's dots (FREE view). The API then confirms the plan and adds the PRO parts.
+  // The page arrives with the first genre's chart for this visitor's plan; when the page could not check the plan, with the public dots,
+  // and the API then confirms the plan and adds the PRO parts.
   const [payloads, setPayloads] = useState<Payloads>(() => initial ? { [initial.genre]: initial } : {});
-  const [confirmed, setConfirmed] = useState(false);
+  // With the plan already checked by the page, the chart is final from the first paint and the first genre is not asked for again.
+  const [confirmed, setConfirmed] = useState(() => !!initial && initialConfirmed);
   const [failed, setFailed] = useState<RadarGenreId | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
-  const requested = useRef(new Set<RadarGenreId>());
+  const requested = useRef(new Set<RadarGenreId>(initial && initialConfirmed ? [initial.genre] : []));
   const request = useCallback(async (id: RadarGenreId) => {
     if (requested.current.has(id)) return;
     requested.current.add(id);

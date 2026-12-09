@@ -120,7 +120,7 @@ test("contact sheet: the address, copy, Gmail and close; Gmail with the address 
 
 test("FREE with RESOLUTE: the device card, its button and the RESOLUTE switch are mint, never gold; PRO keeps gold", () => {
   const view = read("../app/research/notification-page-view.tsx");
-  assert.match(view, /<div className=\{`\$\{styles\.page\} \$\{pro \? "" : styles\.free\}`\}>/);
+  assert.match(view, /<div className=\{`\$\{styles\.page\} \$\{pro \? "" : styles\.free\}`\}(?: style=\{p\.pending \? \{ visibility: "hidden" \} : undefined\} aria-busy=\{p\.pending \|\| undefined\})?>/);
   const rules = read("../app/research/notification-page.module.css").split("\n").filter(line => line.startsWith(".free ")).join("\n");
   for (const part of [".status", ".bell", ".bellOn", ".statusOn", ".statusOff", ".switchOn", ".switchOn::after"]) assert.ok(rules.includes(`.free ${part} {`), part);
   assert.doesNotMatch(rules, /gold|6b5a2e|e7c982|217,181,106/);
