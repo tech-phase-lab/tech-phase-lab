@@ -64,7 +64,8 @@ test("the watchlist keeps each answer on this device, never draws the stored pri
   assert.match(page, /const shown = live \? \(!live\.history\?\.length && last\?\.history\?\.length \? \{ \.\.\.live, history: last\.history \} : live\) : quotes\[ticker\];/);
   assert.match(page, /useEffect\(\(\) => \{ if \(fetchedQuotes\) saveWatchlistQuotes\(fetchedQuotes\); \}, \[fetchedQuotes\]\);/);
   // The switch from the stored copy to the first answer does not glow; later answers do, as before.
-  assert.match(page, /scope=\{`\$\{list\.id\}:\$\{ticker\}:\$\{sessionView\}:\$\{liveQuotes\[ticker\] \? "live" : "last"\}`\}/);
+  // watchlist-header-1209: the 「終値｜アフター」 switch is part of the scope, so switching does not glow as a price move.
+  assert.match(page, /scope=\{`\$\{list\.id\}:\$\{ticker\}:\$\{sessionView\}:\$\{closedRow \? closeView : "live"\}:\$\{liveQuotes\[ticker\] \? "live" : "last"\}`\}/);
   assert.match(page, /useQuotes\(favorites\.slice\(0, 100\), true, true, true\)/);
   assert.match(read("app/research/price/use-market.ts"), /fast \? 15_000 : 60_000/);
 });

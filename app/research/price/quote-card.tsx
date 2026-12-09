@@ -12,6 +12,7 @@ import StarButton from "./star-button";
 import { displayClock, zoneLabel } from "@/lib/research/display-time";
 import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
 import { useMinute } from "./use-minute";
+import { hasCurrentExtended } from "@/lib/research/watchlist-close-view";
 import styles from "./price.module.css";
 
 export type DetailOrigin = "watchlist" | "watch" | "search" | "market";
@@ -44,8 +45,12 @@ export function Status({ quote, ja, update, updatedAt, at }: { quote: CardQuote;
     return <><span className={styles.dot} data-open={false} aria-hidden="true" /><span>{ja ? `取引終了・${closeOfDayLabel(close, true)}` : `Closed · ${closeOfDayLabel(close, false).replace("Close · ", "")} close`}</span></>;
   }
   // audit-fixes-1208 B1: during the pre-market and after-hours sessions, the same words as the market board instead of 「取引終了」.
-  const phase = open ? "regular" : now !== null ? marketPhase(new Date(now)) : null;
-  const word = open ? (ja ? "取引中" : "Open") : phase === "pre" ? (ja ? "プレ取引中" : "Pre-market") : phase === "post" ? (ja ? "アフター取引中" : "After hours") : (ja ? "取引終了" : "Closed");
+  // Owner, watchlist-header-1209 §5: a stock with no price of that session (ASML, BKNG, KLAC, LRCX, SAP, SHOP have none from the provider)
+  // reads 「終値」, since the price shown is the regular close.
+  const session = open ? "regular" : now !== null ? marketPhase(new Date(now)) : null;
+  // The stock page only (the one caller passing `update`); the cards elsewhere keep their words.
+  const phase = update && (session === "pre" || session === "post") && now !== null && !hasCurrentExtended(quote.extended, session, now) ? "close" : session;
+  const word = open ? (ja ? "取引中" : "Open") : phase === "pre" ? (ja ? "プレ取引中" : "Pre-market") : phase === "post" ? (ja ? "アフター取引中" : "After hours") : phase === "close" ? (ja ? "終値" : "Close") : (ja ? "取引終了" : "Closed");
   const time = `${clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} ${zoneLabel(ja ? "ja" : "en")}`;
   // English reads "Closed · Updated 19:56 ET" (was "Closed · 19:56 ET updated").
   // The time and 「更新」 stay together: on a phone a longer state word moves them to the next line whole, never 「新」 alone.
