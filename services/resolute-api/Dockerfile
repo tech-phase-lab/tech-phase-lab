@@ -8,7 +8,7 @@ COPY lib/resolute/*.ts lib/resolute/thermometer-rosters.json ./lib/resolute/
 COPY lib/membership/entitlements.ts ./lib/membership/entitlements.ts
 COPY lib/legal/ ./lib/legal/
 COPY lib/research/ ./lib/research/
-COPY scripts/research/mu_fq4_recovery.json scripts/research/sources.json ./scripts/research/
+COPY scripts/research/mu_fq4_recovery.json scripts/research/sources.json scripts/research/fiscal_year_ends.json ./scripts/research/
 USER node
 ENV NODE_ENV=production PORT=3000
 # Load the complete worker dependency graph without credentials, I/O or model calls.
