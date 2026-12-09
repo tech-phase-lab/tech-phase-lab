@@ -8,6 +8,7 @@ import { useResearchLanguage } from "../use-research-language";
 import WatchlistFrame from "./watchlist-frame";
 import ResearchToolShell from "../research-tool-shell";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useQuotes } from "../price/use-market";
 import { shortCompanyName } from "@/lib/research/company-short-name";
 import { detailHref } from "../price/quote-card";
@@ -201,9 +202,8 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
         </div>
       </header>
       {/* Signed out (owner, Nov 29): where the list is kept, and that 「ログイン」 at the top right keeps it. No button here (the header has it). */}
-      {signedIn === false && <p className={styles.deviceNote}><span>{t("今はこの端末にだけ保存されています。", "Saved on this device only.")}</span>
-        <span className={styles.notePc}>{t("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span>
-        <span className={styles.notePhone}>{t("メニュー下の「アカウント」からログインすると、ほかの端末でも見られます。", "Sign in from Account at the bottom of the menu to see it on your other devices.")}</span></p>}
+      {/* Signed out (owner, Dec 9): one yellow line — warning mark, 「この端末にだけ保存中です」 and 「ログインする ›」 to the account page. */}
+      {signedIn === false && <p className={styles.deviceNote}><svg className={styles.noteMark} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><path d="M8 6v3.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><circle cx="8" cy="11.7" r="0.95" fill="currentColor"/></svg><span className={styles.noteText}>{t("この端末にだけ保存中です", "Saved on this device only")}</span><Link href="/research/account" className={styles.noteSignIn}>{t("ログインする ›", "Sign in ›")}</Link></p>}
       {listAction && <form className={styles.listForm} onSubmit={event => {
         event.preventDefault();
         const name = listName.trim(); if (!name || Array.from(name).length > LIST_NAME_LIMIT) return;

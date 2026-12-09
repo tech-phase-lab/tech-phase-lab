@@ -30,14 +30,15 @@ test("header: 「ログイン」 right of JA/EN when signed out, the account mar
 
 test("watchlist: the signed-out note (shorter second line on a phone), the PC table, 「押すと」 on a PC", () => {
   const list = read("app/research/watchlist/watchlist.tsx");
-  assert.match(list, /\{signedIn === false && <p className=\{styles\.deviceNote\}><span>\{t\("今はこの端末にだけ保存されています。", "Saved on this device only\."\)\}<\/span>/);
-  assert.match(list, /t\("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in \(top right\) to keep it and see it on your other devices\."\)/);
-  assert.match(list, /t\("メニュー下の「アカウント」からログインすると、ほかの端末でも見られます。", "Sign in from Account at the bottom of the menu to see it on your other devices\."\)/);
+  // Owner, Dec 9: one yellow line with 「ログインする ›」 to the account page; the two long second lines are gone.
+  assert.match(list, /t\("この端末にだけ保存中です", "Saved on this device only"\)/);
+  assert.match(list, /<Link href="\/research\/account" className=\{styles\.noteSignIn\}>\{t\("ログインする ›", "Sign in ›"\)\}<\/Link>/);
+  assert.doesNotMatch(list, /notePc|notePhone|メニュー下の「アカウント」/);
   for (const head of ["銘柄", "1日の動き", "株価", "前日比", "時間外", "時価総額"]) assert.ok(list.includes(`t("${head}"`), head);
   assert.match(list, /<CapCell ticker=\{ticker\} className=\{styles\.pcCap\} \/>/);
   const css = after(read("app/research/watchlist/watchlist.module.css"), "@media (min-width:1024px)");
   assert.match(css, /\.tableHead, \.page \.rowMain \{ display:grid;grid-template-columns:30px minmax\(160px,1\.5fr\) 180px repeat\(4,minmax\(84px,1fr\)\);/);
-  assert.match(read("app/research/watchlist/watchlist.module.css"), /@media \(min-width:761px\) \{ \.notePc \{ display:inline; \} \.notePhone \{ display:none; \} \}/);
+  assert.match(read("app/research/watchlist/watchlist.module.css"), /\.deviceNote \{ display:flex;align-items:center;gap:7px;[^}]*border:1px solid #5a4a1c;border-radius:10px;background:#1a1608;color:#f0dfae;font-size:12\.5px;[^}]*white-space:nowrap; \}/);
   assert.match(read("app/research/watchlist/empty-watchlist.tsx"), /`押すと、\$\{listName\}に追加されます`/);
   // Phones never ask for the market-cap column.
   assert.match(read("app/research/watchlist/desktop-table.tsx"), /const QUERY = "\(min-width:1024px\)";/);
