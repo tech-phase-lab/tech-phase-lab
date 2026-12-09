@@ -11,6 +11,7 @@ import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/en
 import {aiCache} from '../services/resolute-api/shock-ai-cache.mjs';
 import {callJsonModel} from '../services/resolute-api/risk-job.mjs';
 import {buildRedoPlan,retryRedoDay,judgeCauses,judgeOrder,REDO_JUDGE_STORIES,REDO_CAUSE_BATCH,REDO_CAUSE_TEMPERATURE,CAUSE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
+import {stubDraft,STUB_LINES} from './fixtures/rizel-line-stub.mjs';
 
 // Dec 8 (owner, urgent): the 12/8 edition gave very different results on three runs over the same news.
 //   00:44Z redo-backtest  judged 12, causal 5, starred 5, planned 1 (NVDA; Tesla/SpaceX ★3 and Micron ★3 only listed)
@@ -63,10 +64,8 @@ const JA={Tesla:['テスラ、スペースXとの合併協議の終了で株価�
 const summarize=async c=>{const k=Object.keys(JA).find(x=>c.title.startsWith(x));const [title,content]=k?JA[k]:['米国市場のニュース','米国市場に関するニュースです。'];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:'CNBC',content:`${content}\n${Q}`,date:'2026年12月8日'},
   en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});};
-const LINES={Tesla:'テスラの急落は一社に寄せた持ち方の弱さが出る話です。テスラの比重が大きい人は持ち株の偏りを一度確かめてください。',
- Nvidia:'内部統制の不備は成長株でも信頼を傷つけます。エヌビディアの比重が大きい人は持ち株の偏りと値動き耐性を確認してください。',
- Micron:'マイクロンの下げはAI投資の期待で買われた株ほど効く話です。半導体に寄せた人は現金の余力を先に見ておいてください。'};
-const draft=async({article})=>{const k=Object.keys(LINES).find(x=>article.en.title.startsWith(x));return {ja:k?LINES[k]:'米国株の話です。',en:'x',by:'ai'};};
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+const draft=stubDraft;
 const isKey=(t,k)=>t.startsWith(k);
 // The three production reads of 12/8, as fake models: each answers for the stories it is given.
 const verdict=(i,{causal=false,rehash=false})=>({key:`s${i+1}`,causal,adjust:0,movedIndex:false,rehash,eventDate:'',reason:{ja:causal?'まとめ記事が下げの理由に挙げています':'相場の動きの理由には挙がっていません',en:'x'}});
@@ -224,8 +223,7 @@ test('replace (08:18Z): a second read that gives the published Tesla/SpaceX and 
  const T=cand(1,'Tesla, SpaceX call off merger talks','テスラとスペースX、合併交渉が決裂','テスラとスペースXの合併交渉は条件で折り合わず決裂しました。',3);
  const N=cand(2,'Nvidia discloses material weaknesses','エヌビディア、内部統制の不備を開示','エヌビディアは財務報告の内部統制に重要な不備があると開示しました。',3);
  const M=cand(3,'Micron tumbles on AI spending worries','マイクロン、AI投資への懸念で下落','マイクロンの株価がAI投資への懸念から下がりました。',3);
- const L=['テスラとスペースXの協議打ち切りは一社の事情です。テスラの比重が大きい人は偏りを一度確かめてください。','エヌビディアの不備の開示は管理の仕組みを問う話です。半導体を多く持つ人は偏りを一度確かめてください。',
-  'マイクロンの下げはAI投資の期待で買われた株ほど効く話です。半導体に寄せた人は現金の余力を先に見ておいてください。'];
+ const L=[STUB_LINES.next('テスラとスペースX'),STUB_LINES.who('エヌビディア'),STUB_LINES.scale('マイクロン')];
  try{
   // What the 04:05Z retry published: Tesla/SpaceX and NVDA.
   await db.query("INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at,published_source) VALUES($1,'ready',$2::jsonb,$3::jsonb,'2026-12-08T04:05:00Z','2026-12-08T04:05:00Z','auto')",

@@ -22,7 +22,7 @@ const reading={from:'2026-12-04',nas100:{changePercent:1.1,multiple:1.2,same:70,
 const market={index:'nas100',session:'2026-12-05',reading};
 const cand=(n,stars)=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,publishedAt:'2026-12-07T20:00:00.000Z',group:'market',rank:n,source:{title:`Story ${n}`,tickers:[],publisher:'CNBC'},
  ja:{title:`ニュース${n}`,source:'CNBC',content:`半導体株が買われました。\n${Q}`,date:'2026年12月8日'},en:{title:`Story ${n}`,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'},market,suggested:{stars,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}});
-const LINES=['SOXは4.4%高で引けました。決めた配分はそのままで十分だ。','SOXが4.4%上げた日です。上がった日に飛びつかないのが私のやり方。'];
+const LINES=['SOXが4.4%高で引けた日は半導体の稼ぐ力が改めて評価された日です。私が見るのは上げ幅より買われた理由の方だと言い切れます。','上げた日の勢いに乗りたくなる気持ちは分かります。半導体株の強さが一晩で終わる話かどうかは次の決算が決めると私は考えます。'];
 const DAY='2026-12-08',RUN=new Date('2026-12-07T23:20:00Z'),at=min=>new Date(RUN.getTime()+min*60000);
 const ENV={RESOLUTE_SHOCK_PUBLISH_RETRY_DAY:DAY};
 function builder(){
@@ -95,7 +95,7 @@ test('redo retry: a day still processing and younger than the margin is refused 
 test('redo retry: the 08:20 JST publish run is unchanged, even with the flag set; outside the hour without it nothing runs',async()=>{
  const {db,pool}=await resoluteDb();
  try{
-  await db.query("INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1,'ready',$2::jsonb,$3::jsonb,'2026-12-07T21:00:00Z')",
+  await db.query("INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1,'ready',$2::jsonb,$3::jsonb,'2026-12-07T21:30:00Z')",
    [DAY,JSON.stringify([cand(1,3),cand(2,3)]),JSON.stringify([{id:sid(1),stars:3,rizel:{ja:LINES[0],by:'ai'}}])]);
   const {calls,build}=builder();
   const r=await publishRedoOrRetry({...quiet,build,hour:true,env:ENV,pool,now:RUN});

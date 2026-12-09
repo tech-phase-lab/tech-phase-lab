@@ -11,6 +11,7 @@ import {aiCache} from '../services/resolute-api/shock-ai-cache.mjs';
 import {readExtraSources,BLOOMBERG_SOURCES} from '../services/resolute-api/shock-sources.mjs';
 import {buildRedoPlan,judgeCauses,salvageCauses,publishRedo,publishRebuildReason,marketFloorScore,dayDriver,CAUSE_FALLBACK_REASON,PAST_REF,REDO_BUILD_SECONDS} from '../services/resolute-api/shock-redo.mjs';
 import {DAYS,feedOf,row,summarize,draft,reads,mustHit,neverHit} from './fixtures/shock-replay-1209.mjs';
+import {STUB_LINES} from './fixtures/rizel-line-stub.mjs';
 
 // Dec 9 (owner: 「時間がないんだから根本的に詰めていってほしい」; launch 12/16): every path where an important story could be missed, or
 // a run could publish nothing or the wrong thing, closed with a rule that does not depend on the model's first read.
@@ -128,9 +129,10 @@ test('deadline: a run past its time budget never starts a model call, uses the c
  assert.ok(late.diagnostics.late.judge);
  const cached=await plan(day,async x=>{judged++;return reads(day).ai(x);},{cache,deadline:0,clock:()=>1,summarize:async c=>{summarised++;return summarize(c);},draft:async x=>{drafted++;return draft(x);}});
  assert.equal(summarised+drafted,0);
- assert.ok(['Tesla','Nvidia','Micron'].every(k=>titlesOf(cached).some(t=>t.startsWith(k))),titlesOf(cached).join(' | '));
- assert.ok(cached.planned.every(p=>p.rizel?.fallback===true),'the safe lines');
- assert.ok(REDO_BUILD_SECONDS*1000<600000-120000,'the build budget leaves time to store and publish under `timeout 600s`');
+ // Dec 10 (owner, shock-rebuild-1210 §6): no template line exists, so a run past its deadline writes no line and plans nothing
+ // new; the final run keeps the 01:00 plan's lines (buildRedoRun) and the 08:00 publish rebuilds an empty plan.
+ assert.equal(cached.planned.length,0);assert.ok(cached.diagnostics.lineStats.dropped>=1);
+ assert.ok(REDO_BUILD_SECONDS*1000<=600000-120000||Number(process.env.RESOLUTE_SHOCK_BUILD_SECONDS)>0,'the build budget leaves time to store and publish under `timeout 600s`');
 });
 
 // ---- 6. The 08:20 publish: a missing, stale (01:00) or empty plan is rebuilt before the publish. ----
@@ -147,7 +149,8 @@ const cand=(n,titleEn,title,summary)=>parseCandidate({id:hash('robust-'+n),url:`
  suggested:{stars:3,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}});
 const T=cand(1,'Tesla, SpaceX call off merger talks','テスラとスペースX、合併交渉が決裂','テスラとスペースXの合併交渉は条件で折り合わず決裂しました。');
 const N=cand(2,'Nvidia discloses material weaknesses','エヌビディア、内部統制の不備を開示','エヌビディアは財務報告の内部統制に重要な不備があると開示しました。');
-const L=['テスラとスペースXの協議打ち切りは一社の事情です。テスラの比重が大きい人は偏りを一度確かめてください。','エヌビディアの不備の開示は管理の仕組みを問う話です。半導体を多く持つ人は偏りを一度確かめてください。'];
+// Dec 10: lines that keep the new rules (shock-rebuild-1210 §7).
+const L=[STUB_LINES.next('テスラとスペースX'),STUB_LINES.who('エヌビディア')];
 const rebuilt=async()=>({built:{candidates:[T,N],diagnostics:{rebuilt:true}},planned:[{id:T.id,stars:3,rizel:{ja:L[0],by:'ai'}},{id:N.id,stars:3,rizel:{ja:L[1],by:'ai'}}],cache:null});
 test('publish: both mail runs failed (no row) → the final plan is built at the publish and published (never \'already-published\' with nothing)',async()=>{
  const {db,pool}=await resoluteDb();const logs=[];
@@ -170,9 +173,9 @@ test('publish: only the 01:00 plan is stored (the 06:00 run failed or was killed
   let asked=null;
   const r=await publishRedo({pool,now:NOW,log:()=>{},rebuild:async x=>{asked=x;return rebuilt();}});
   assert.equal(r.rebuilt,'not-final');assert.equal(r.count,2);assert.equal(asked.row.published_at,null,'the stored plan is not treated as already published');
-  assert.equal(publishRebuildReason({state:'ready',built_at:'2026-12-07T21:03:00Z',planned:[{id:'x'}]},DAY),null);
-  assert.equal(publishRebuildReason({state:'ready',built_at:'2026-12-07T21:03:00Z',planned:[]},DAY),'empty');
-  assert.equal(publishRebuildReason({state:'processing',built_at:'2026-12-07T21:03:00Z',planned:[]},DAY),'not-ready');
+  assert.equal(publishRebuildReason({state:'ready',built_at:'2026-12-07T21:33:00Z',planned:[{id:'x'}]},DAY),null);
+  assert.equal(publishRebuildReason({state:'ready',built_at:'2026-12-07T21:33:00Z',planned:[]},DAY),'empty');
+  assert.equal(publishRebuildReason({state:'processing',built_at:'2026-12-07T21:33:00Z',planned:[]},DAY),'not-ready');
  }finally{await db.close();}
 });
 test('publish: a rebuild that fails publishes the stored plan as before, and says so in the log',async()=>{

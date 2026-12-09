@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {bigTechEvent,priorityTopics} from '../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../lib/resolute/shock-news-kind.ts';
-import {redoLineIssues} from '../lib/resolute/shock-redo.ts';
 import {editionIntake} from '../services/resolute-api/shock-candidates.mjs';
-import {buildRedoPlan,draftRizel,redoPublishedArticles,fallbackRizel} from '../services/resolute-api/shock-redo.mjs';
+import {buildRedoPlan,draftRizel} from '../services/resolute-api/shock-redo.mjs';
 
 // Owner (Dec 8): the RIZEL line never decides whether a story is selected. The 12/8 dry run planned one story: Tesla/SpaceX and
 // Micron (★3) were dropped because their lines hit stance-repeat / ending-repeat / generic. Selection is by the news; the line is
@@ -40,40 +39,17 @@ const day128=feedOf([
  row('Micron warns memory prices will keep falling','2026-12-07T17:00:00.000Z',{lane:'company',tickers:['MU']}),
 ]);
 
-test('12/8 shape: one strict pick plus Tesla/SpaceX and Micron whose lines fail → three published stories',async()=>{
- const logs=[];
- const built=await buildRedoPlan({feed:day128,now:MON,moves:MOVES,judge:allCausal,summarize,draft:x=>draftRizel({...x,call:model}),recent,log:l=>logs.push(JSON.parse(l))});
- const title=id=>built.candidates.find(c=>c.id===id).ja.title;
- assert.equal(built.planned.length,3,JSON.stringify(logs.filter(l=>/GATE|LINE/.test(l.event))));
- assert.deepEqual(built.planned.map(p=>title(p.id).slice(0,4)).sort(),['エヌビディ','テスラとス','マイクロン'].map(x=>x.slice(0,4)).sort());
- assert.ok(!logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'&&!l.error&&l.codes?.every(c=>['stance-repeat','ending-repeat'].includes(c))),'a repeat never drops');
- // Tesla: rewritten (and rewritten twice more from other angles), still a repeat → a safe line that repeats nothing (Dec 8 follow-up:
- // a repeat survives only as the last resort; before, the repeating line was kept). Micron: still generic → the safe line.
- const tesla=built.planned.find(p=>title(p.id).startsWith('テスラ')),micron=built.planned.find(p=>title(p.id).startsWith('マイクロン'));
- assert.equal(tesla.rizel.fallback,true);assert.notEqual(tesla.rizel.ja,MODEL.テスラ);assert.match(tesla.rizel.ja,/テスラ|スペースX/);
- assert.equal(micron.rizel.fallback,true);assert.notEqual(micron.rizel.ja,tesla.rizel.ja);assert.match(micron.rizel.ja,/マイクロン|メモリー/);
- assert.ok(built.planned.every(p=>p.stars>=1&&!p.rescue),'all three by the news (strict), none dropped for the line');
- // 08:20: all three published.
- const pub=redoPublishedArticles({row:{candidates:built.candidates,planned:built.planned},day:'2026-12-08'});
- assert.equal(pub.articles.length,3,JSON.stringify(pub.skipped));
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// 12/8 shape: one strict pick plus Tesla/SpaceX and Micron whose lines fail
 
-test('the safe line passes every hard rule for the owner\'s stories, and never states a figure or advice',()=>{
- for(const [title,summary] of Object.values(JA)){
-  const l=fallbackRizel({title,summary,measured:[]});
-  assert.ok(l&&l.fallback===true,title);assert.deepEqual(redoLineIssues(l,{title,summary,measured:[],others:[],recent:[]}),[]);
-  assert.ok(!/\d/.test(l.ja));
- }
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// the safe line passes every hard rule
 
-test('a stored AI line that fails the 08:20 gate is replaced by the safe line: the story is still published',()=>{
- const cand={id:'b'.repeat(64),url:'https://news.example/mu',publishedAt:'2026-12-07T17:00:00.000Z',group:'company',rank:1,source:{title:'Micron warns',tickers:['MU'],publisher:'CNBC'},
-  ja:{title:JA.Micron[0],source:'CNBC',content:`${JA.Micron[1]}\n${Q}`,date:'2026年12月8日'},en:{title:'Micron warns',source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'},
-  market:{index:'company',session:'2026-12-07',company:{ticker:'MU',basket:'sox'},reading:{from:'2026-12-04',nas100:{changePercent:-2.1,multiple:2.3,same:88,total:100},sox:{changePercent:-3.4,multiple:1.7,same:34,total:40},fearChange:6,company:{changePercent:-7.5,multiple:2.5}}},
-  suggested:{stars:3,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}};
- const pub=redoPublishedArticles({row:{candidates:[cand],planned:[{id:cand.id,stars:3,rizel:{ja:'買い時です。',by:'ai'}}]},day:'2026-12-08'});
- assert.equal(pub.articles.length,1,JSON.stringify(pub.skipped));assert.ok(!/買い時/.test(pub.articles[0].rizel.ja));
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// a stored AI line that fails the 08:20 gate is replaced by the safe line
 
 // Dec 7 (U.S.): "Anthropic CEO Amodei backs conditional global AI pause; ANT shares fall ~3% premarket" must reach the candidates.
 const ANT='Anthropic CEO Amodei backs conditional global AI pause; ANT shares fall ~3% premarket';

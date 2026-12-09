@@ -67,10 +67,11 @@ for(const [name,file] of [['Noto Sans JP','noto-sans-jp.woff2'],['Noto Serif JP'
 // hold them too. (The AI's own words are dynamic: any character the subsets lack is drawn by the device's Japanese font, see
 // app/resolute/fonts/README.md.)
 test('the Shock Gauge generators\' fixed words (safe lines, headline names and replacements) are in both subsets',async()=>{
- const {FALLBACK_LINES,FALLBACK_MOVE_LINES}=await import('../services/resolute-api/shock-redo.mjs');
+ // Dec 10 (owner, shock-rebuild-1210 §6): the template lines are gone; the fixed words left are the macro headlines and summaries
+ // (shock-macro.ts, read by the character list above), the headline names and the replacement words.
  const {redoTitleFallback}=await import('../lib/resolute/shock-redo.ts');
  const {otherCompanies}=await import('../lib/resolute/risk-companies.ts');
- const text=[...FALLBACK_LINES.map(f=>f('')[0]),...FALLBACK_MOVE_LINES.map(f=>f('','−3.4%')[0]),
+ const text=[
   ...['メガマージャー','メガディール','超大型買収','メガ再編'].map(w=>redoTitleFallback(`${w}交渉`,[{ticker:'TSLA',name:'テスラ'},{ticker:'SPACEX',name:'スペースX'}])),
   ...otherCompanies('SpaceX OpenAI Anthropic xAI Berkshire Hathaway Paramount Warner Bros. Discovery Disney').map(o=>o.name)].join('');
  const chars=[...new Set(text)].filter(ch=>ch.codePointAt(0)>0x7e);

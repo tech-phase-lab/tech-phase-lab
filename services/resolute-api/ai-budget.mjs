@@ -3,9 +3,12 @@ import {riskDate} from '../../lib/resolute/risk.ts';
 // Use an independently committing pool, never the article transaction client:
 // rolling back an article must not roll back an already incurred API cost.
 export const AI_REQUEST_RESERVATION_USD=0.10;
+/** Dec 10 (owner: the Shock Gauge runs on the strongest model with reasoning, about 0.6–1.0 USD a day): the cap may be set up to
+ * MONTHLY_AI_LIMIT_MAX (it was 5); the value itself is the environment's RESOLUTE_AI_MONTHLY_LIMIT_USD. */
+export const MONTHLY_AI_LIMIT_MAX=60;
 export function monthlyAiLimit(raw=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD){
- if(typeof raw!=='string'||!/^\d(?:\.\d{1,2})?$/.test(raw))throw Error('AI_BUDGET_NOT_CONFIGURED');
- const limit=Number(raw);if(limit<=0||limit>5)throw Error('AI_BUDGET_NOT_CONFIGURED');return limit;
+ if(typeof raw!=='string'||!/^\d{1,2}(?:\.\d{1,2})?$/.test(raw))throw Error('AI_BUDGET_NOT_CONFIGURED');
+ const limit=Number(raw);if(limit<=0||limit>MONTHLY_AI_LIMIT_MAX)throw Error('AI_BUDGET_NOT_CONFIGURED');return limit;
 }
 /** The models the budget allows and their list prices (USD per million tokens; cached input is the provider's prompt-cache price,
  * reported as usage.input_tokens_details.cached_tokens). GPT-5.4 nano (Nov 28) writes the Shock Gauge summaries first and the
@@ -13,7 +16,13 @@ export function monthlyAiLimit(raw=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD){
 export const MODEL_PRICES=Object.freeze({
  'gpt-5.4-mini':Object.freeze({input:0.75,cachedInput:0.075,output:4.5}),
  'gpt-5.4-nano':Object.freeze({input:0.2,cachedInput:0.02,output:1.25}),
+ // Dec 10 (owner, shock-rebuild-1210 §1): the Shock Gauge's selection, headlines, summaries and RIZEL lines, with reasoning.
+ 'gpt-5.4':Object.freeze({input:2.5,cachedInput:0.25,output:15}),
 });
+/** Models that think before they answer (reasoning effort sent with every call; no temperature). */
+export const REASONING_MODELS=Object.freeze({'gpt-5.4':'medium'});
+/** Output tokens a reasoning call may use (its reasoning tokens count as output): at most this many. */
+export const MAX_REASONING_OUTPUT_TOKENS=16000;
 export const DEFAULT_MODEL='gpt-5.4-mini';
 /** What one call cost (USD, rounded up to 1/100 cent), from the provider's usage; null when the usage is not readable. */
 export function usageCost(usage,model=DEFAULT_MODEL){
@@ -35,7 +44,7 @@ export function requestCostBound(serialized,model,maxOutputTokens){
  * about 2,400 tokens; it asked for 2,500 and every attempt was refused). The monthly cap (monthlyAiLimit) is unchanged. */
 export const MAX_REQUEST_BYTES=64000,MAX_OUTPUT_TOKENS=4000;
 export function serializeBudgetedRequest(body){
- if(!Object.hasOwn(MODEL_PRICES,body.model??'')||body.tools?.length||body.service_tier||!Number.isInteger(body.max_output_tokens)||body.max_output_tokens<1||body.max_output_tokens>MAX_OUTPUT_TOKENS)throw Error('AI_REQUEST_OUTSIDE_BUDGET');
+ if(!Object.hasOwn(MODEL_PRICES,body.model??'')||body.tools?.length||body.service_tier||!Number.isInteger(body.max_output_tokens)||body.max_output_tokens<1||body.max_output_tokens>(Object.hasOwn(REASONING_MODELS,body.model)?MAX_REASONING_OUTPUT_TOKENS:MAX_OUTPUT_TOKENS))throw Error('AI_REQUEST_OUTSIDE_BUDGET');
  const serialized=JSON.stringify(body);if(Buffer.byteLength(serialized,'utf8')>MAX_REQUEST_BYTES)throw Error('AI_REQUEST_OUTSIDE_BUDGET');return serialized;
 }
 /** 「今日やること」 (one call per member per day) has its own monthly bucket and limit, so the daily member job can never use up

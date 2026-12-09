@@ -13,6 +13,7 @@ import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidate
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
 import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
+import {readStoredFeedItems} from './shock-feed-store.mjs';
 import {pollFeeds} from './shock-feed-store.mjs';
 import {isPublishRunHour} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
@@ -65,7 +66,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    let feedCheck=null;if(days.length){try{feedCheck=checkBacktestFeed(all,days);}catch(e){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:e.message,days}));process.exitCode=1;days=[];}}
    if(feedCheck)console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_FEED',days,...feedCheck,...(feedCheck.reachesFirstDay?{}:{level:'warning',note:'the feed does not reach back to the first day: the earliest days have fewer stories'})}));
    if(days.length){
-   const rows=await runRedoBacktest({days,readFeed:async()=>all,readMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}),budgetPool});
+   const rows=await runRedoBacktest({days,readStored:readStoredFeedItems,readFeed:async()=>all,readMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
    // Every day failed: an error, never a table of failures only.
    if(rows.every(r=>r.error)){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:'BACKTEST_ALL_DAYS_FAILED'}));process.exitCode=1;}

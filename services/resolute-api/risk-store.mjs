@@ -34,13 +34,15 @@ export async function saveOwnerPicks(pool,v,now=new Date()){
  if(!Number.isInteger(v.baseRevision)||v.baseRevision<0)throw Error('INVALID_INPUT');
  const rawAdded=v.added??[];if(!Array.isArray(rawAdded)||rawAdded.length>RISK_POLICY.ownerPicks.maxAdded)throw Error('INVALID_INPUT');
  let added;try{added=rawAdded.map(parseAdded);}catch{throw Error('INVALID_INPUT');}
- const row=(await pool.query('SELECT candidates,revision,published_at FROM resolute.shock_candidates WHERE day=$1::date',[v.day])).rows[0];
+ const row=(await pool.query('SELECT candidates,planned,picks,revision,published_at FROM resolute.shock_candidates WHERE day=$1::date',[v.day])).rows[0];
  // Redesign (owner pack §6): an edit after the publish is accepted and replaces the published day at once.
  if(row?.published_at&&!redo)return json({error:'ANSWER_CLOSED'},409);
  const candidates=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  let picks;try{picks=parsePicks(v.picks,[...candidates,...added]);}catch{throw Error('INVALID_INPUT');}
  const r=row?await pool.query('UPDATE resolute.shock_candidates SET picks=$2::jsonb,added=$3::jsonb,picked_at=$4,revision=revision+1 WHERE day=$1::date AND revision=$5 AND ($6 OR published_at IS NULL) RETURNING revision',[v.day,JSON.stringify(picks),JSON.stringify(added),now.toISOString(),v.baseRevision,redo])
   :await pool.query("INSERT INTO resolute.shock_candidates(day,state,added,picks,picked_at,revision) SELECT $1::date,'failed',$3::jsonb,$2::jsonb,$4,1 WHERE $5=0 ON CONFLICT(day) DO NOTHING RETURNING revision",[v.day,JSON.stringify(picks),JSON.stringify(added),now.toISOString(),v.baseRevision]);
+ // Every owner edit is recorded (owner, Dec 10; shock-edit.mjs): field names and story ids only.
+ if(r.rows.length){const {recordEdit,editChanges,currentPicks}=await import('./shock-edit.mjs');await recordEdit(pool,{day:v.day,actor:'owner',revision:r.rows[0].revision,changes:editChanges(currentPicks(row),picks)}).catch(()=>{});}
  if(r.rows.length&&redo&&row?.published_at){const {republishOwnerEdit}=await import('./shock-redo.mjs');const re=await republishOwnerEdit({pool,day:v.day,now}).catch(()=>({state:'failed'}));return json({...r.rows[0],republished:re.state});}
  return json(r.rows[0]??{error:'CONFLICT'},r.rows.length?200:409);
 }

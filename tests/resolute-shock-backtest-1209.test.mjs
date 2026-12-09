@@ -5,6 +5,7 @@ import {priorityTopics} from '../lib/resolute/shock-priority.ts';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 import {buildRedoPlan,MARKET_MOVE_REASON} from '../services/resolute-api/shock-redo.mjs';
 import {feedOf,row,summarize} from './fixtures/shock-replay-1209.mjs';
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 
 // Dec 9: the production backtest of 12/2–12/8 (redo-backtest on the real feed, afe40f25) published law firms' class-action ads as the
 // day's news, a stablecoin study as the crypto story of a SOX +5% day, an S&P 500 piece in the place of Tesla's and Nvidia's own
@@ -12,7 +13,8 @@ import {feedOf,row,summarize} from './fixtures/shock-replay-1209.mjs';
 const titles=built=>built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
 const silent=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'理由には挙がっていません',en:'x'}}))});
 const causalIf=re=>async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:re.test(s.title),adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:re.test(s.title)?'まとめ記事が理由に挙げています':'理由には挙がっていません',en:'x'}}))});
-let n=0;const draft=async({article})=>({ja:`${article.ja.title.slice(0,6)}の件は値動きより中身を見る話です${n++}。自分の配分を一度確かめてください。`,en:'x',by:'ai'});
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+const draft=stubDraft;
 const idx=(prev,nas,sox,ndx)=>({nas100:{previousDate:prev,changePercent:nas,typicalPercent:0.9,up:nas>0?80:20,down:nas>0?20:80,total:100},sox:{previousDate:prev,changePercent:sox,typicalPercent:2,up:sox>0?34:6,down:sox>0?6:34,total:40},fear:{level:20,previousLevel:20},ndx:{changePercent:ndx}});
 
 test('law firms\' class-action ads are never news and never a must-capture topic; a report of a lawsuit still is',()=>{
@@ -64,7 +66,7 @@ test('12/2 edition (SOX +5.1%): the big-day story states the move; 「Anthropic 
 test('a weekend story without numbers never gets a line that cites the session\'s move (12/7: 「トランプをめぐる−2.6%の値動き」)',async()=>{
  const moves={'2026-12-04':idx('2026-12-03',-1.9,-6.5,-2.6)};
  const stories=[row('Trump calls for giant cut in interest rates, says it is time','2026-12-06T15:00:00.000Z')];
- const built=await buildRedoPlan({feed:feedOf(stories),extra:{stories:[],wraps:[]},now:new Date('2026-12-06T23:20:00Z'),moves,judge:silent,summarize,draft:async()=>null});
+ const built=await buildRedoPlan({feed:feedOf(stories),extra:{stories:[],wraps:[]},now:new Date('2026-12-06T23:20:00Z'),moves,judge:silent,summarize,draft:stubDraft});
  assert.equal(built.planned.length,1,JSON.stringify(built.diagnostics.funnel));
  assert.ok(built.planned[0].unmeasured);assert.ok(!/[%％]/.test(built.planned[0].rizel.ja),built.planned[0].rizel.ja);
 });

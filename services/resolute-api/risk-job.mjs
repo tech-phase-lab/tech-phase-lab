@@ -1,5 +1,5 @@
 import {hasConcreteBodyDownside} from './risk-body-signals.mjs';
-import {reserveAiSpend,serializeBudgetedRequest,requestCostBound,UNBILLED_STATUSES,DEFAULT_MODEL} from './ai-budget.mjs';
+import {reserveAiSpend,serializeBudgetedRequest,requestCostBound,UNBILLED_STATUSES,DEFAULT_MODEL,REASONING_MODELS} from './ai-budget.mjs';
 import {pathToFileURL} from 'node:url';
 import {riskPool,hash,boundedJSON} from './risk-store.mjs';
 import {directionMismatch,parseRiskArticle,parseRiskCause,riskDate,isLegacyRiskArticle,SUMMARY_QUESTION,isDailyRunHour} from '../../lib/resolute/risk.ts';
@@ -225,12 +225,16 @@ export function validateGeneration(output,candidate,why={},{japaneseTitle=false}
  * a temperature is sent once more without it (400 is unbilled), and the process stops sending it. */
 let temperatureRefused=false;
 export const temperatureState=()=>({refused:temperatureRefused});
+/** A reasoning model (REASONING_MODELS, Dec 10) gets its effort, no temperature, and room for its reasoning tokens (at least
+ * REASONING_MIN_OUTPUT output tokens). */
+export const REASONING_MIN_OUTPUT=8000;
 export async function callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens=1800,model=DEFAULT_MODEL,temperature=null}){
+ const effort=REASONING_MODELS[model]??'none';if(effort!=='none'){temperature=null;maxTokens=Math.max(maxTokens,REASONING_MIN_OUTPUT);}
  const withTemperature=Number.isFinite(temperature)&&!temperatureRefused;
- const requestBody={model,store:false,reasoning:{effort:'none'},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
+ const requestBody={model,store:false,reasoning:{effort},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
  input,text:{format:{type:'json_schema',name,strict:true,schema}}};
  const body=serializeBudgetedRequest(requestBody),settle=await reserveAiSpend(pool,now,{model,reserve:requestCostBound(body,model,maxTokens)});
- const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(40000),body});
+ const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(effort!=='none'?120000:40000),body});
  if(!response.ok&&withTemperature&&response.status===400){await settle.release?.();temperatureRefused=true;return callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens,model});}
  if(!response.ok){if(UNBILLED_STATUSES.includes(response.status))await settle.release?.();const e=Error('MODEL_UNAVAILABLE');e.status=response.status;throw e;}
  const data=await boundedJSON(response,50000);if(data.status!=='completed')throw Error('MODEL_INCOMPLETE');await settle(data.usage);
