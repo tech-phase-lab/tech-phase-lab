@@ -498,10 +498,11 @@ test('Dec 3: a line gives a long-term holder\'s stance, never restates the day\'
  const codes=redoLineIssues({ja:bad},f3);
  for(const c of ['numbers','next-closing','no-stance'])assert.ok(codes.includes(c),c);
  for(const x of ['長期金利が5%を超えました。次は雇用統計です。','金利の動きが焦点です。','半導体株に注目です。','雇用統計に注目。','次のCPIで分かります。'])assert.ok(NEXT_CLOSING.test(x),x);
- // Good lines: grounded in the news, one number at most, a stance, varied endings.
+ // Good lines: grounded in the news, one number at most, a stance, varied endings, and (owner, Dec 9) never opening with the
+ // headline's subject or words.
  const good=['長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。決めた積立をそのまま続ければ十分です。',
-  '半導体株の下げは金利が理由で、会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
-  '金利の上昇で半導体株が売られた日でした。急いで動かず、下げが続いたときに使う余力を確かめておけば足りる。'];
+  '下げの理由は金利で、半導体株を作る会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
+  '売られた理由が金利なら急いで動く話ではないと私は見ます。半導体株の下げが続いたときに使う余力を確かめておけば足りる。'];
  const others=[];
  for(const g of good){assert.deepEqual(redoLineIssues({ja:g},{...f3,others}),[],g);others.push(g);}
  // Endings still vary across the day's lines.

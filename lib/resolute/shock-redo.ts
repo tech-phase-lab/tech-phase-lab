@@ -197,6 +197,66 @@ export function lineOpening(x: string): string {
   const rest = first.replace(new RegExp(`^${run}(?:と${run})?`, "u"), "");
   return [...rest].length >= 3 ? [...rest].slice(0, 6).join('') : '';
 }
+/** The first clause of a line (owner, Dec 9: 「テスラとスペースXの統合白紙は〜」「テスラをめぐる値動きは〜」): its first sentence up to the
+ * first 「、」「は」「が」, at most LINE_CLAUSE_CHARS characters. */
+export const LINE_CLAUSE_CHARS = 20;
+export function lineFirstClause(x: string): string {
+  const first = (x ?? '').normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(y => y.trim()).find(Boolean) ?? '';
+  const at = first.search(/[、,はが]/u);
+  return [...(at > 0 ? first.slice(0, at) : first)].slice(0, LINE_CLAUSE_CHARS).join('');
+}
+/** The subject phrase a headline begins with (the run of katakana, kanji, Latin letters and digits, two names joined by と as one). */
+export function titleSubject(title: string): string {
+  const t = (title ?? '').normalize('NFKC').trim();
+  const run = "[\\p{Script=Katakana}ー\\p{Script=Han}A-Za-z0-9・&.\\-]+";
+  const m = new RegExp(`^${run}(?:と${run})?`, 'u').exec(t);
+  return m && [...m[0]].length >= 2 ? m[0] : '';
+}
+/** The company names a story's headlines use (the Japanese names of the rostered companies the Japanese or English headline names,
+ * and the well-known unlisted ones with all their names). */
+function titleNames(facts: { title: string; titleEn?: string }): string[] {
+  const both = `${facts.title ?? ''} ${facts.titleEn ?? ''}`;
+  const rostered = namedCompanies(both).flatMap(t => [companyNameJa(t) ?? '', t]);
+  const other = otherCompanies(both).flatMap(o => otherCompanyAliases(o.key));
+  return [...new Set([...rostered, ...other].map(n => n.normalize('NFKC')).filter(n => [...n].length >= 2))];
+}
+/** A line that opens by restating the headline (owner, Dec 9: 「AIが書いたのが見え見え。全部同じ書き出しでタイトルを繰り返している」):
+ * its first clause begins with the headline's subject, a company the headline names or one of the headline's own words, contains the
+ * headline's subject phrase or a company it names, or shares two or more of the headline's words. A hard rule: such a line is never
+ * published (redrafted, then replaced by a safe line, which never opens with the story's name). */
+export function titleEcho(ja: string, facts: { title: string; titleEn?: string }): boolean {
+  const clause = lineFirstClause(ja);
+  if (!clause) return false;
+  const subject = titleSubject(facts.title ?? ''), names = titleNames(facts);
+  const terms = storyTerms(facts.title ?? '').map(w => w.normalize('NFKC'));
+  const lower = clause.toLowerCase();
+  if ([subject, ...names, ...terms].some(w => w && lower.startsWith(w.toLowerCase()))) return true;
+  if (subject && clause.includes(subject)) return true;
+  if (names.some(n => lower.includes(n.toLowerCase()))) return true;
+  // Shared words: a word of the headline, or for a kanji compound of three or more characters any two-character part (「統合計画」 and
+  // 「統合白紙」 share 「統合」).
+  let shared = 0;
+  for (const w of terms) {
+    const chars = [...w];
+    const parts = /^\p{Script=Han}+$/u.test(w) && chars.length >= 3 ? chars.slice(0, -1).map((c, i) => c + chars[i + 1]) : [w];
+    if (parts.some(p => lower.includes(p.toLowerCase()))) shared++;
+  }
+  return shared >= 2;
+}
+/** The first four characters of a line (two lines of an edition, or a line and a recent day's line, never share them). */
+export function openingKey(x: string): string {
+  const first = (x ?? '').normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(y => y.trim()).find(Boolean) ?? '';
+  const c = [...first.replace(/\s+/g, '')];
+  return c.length >= 4 ? c.slice(0, 4).join('') : '';
+}
+/** The opening shape of a line: 「〇〇をめぐる」, 「〇〇の件」, 「〇〇は、」 (the topic opening). Empty for any other opening. */
+export function openingShape(x: string): string {
+  const first = (x ?? '').normalize('NFKC').split(/(?<=[。！？!?])|\n/u).map(y => y.trim()).find(Boolean) ?? '';
+  if (/^[^、。]{1,24}?をめぐる/u.test(first)) return 'をめぐる';
+  if (/^[^、。]{1,16}?の件/u.test(first)) return 'の件';
+  if (/^[^、。は]{1,24}は、/u.test(first)) return 'は、';
+  return '';
+}
 /** The words that make a line about this story (the 'generic' rule): the story's own terms, plus the usual Japanese names of the
  * companies its English headline names (owner, Dec 8 follow-up: a line naming 「テスラ」 for "Tesla, SpaceX call off merger talks"
  * under the headline 「メガマージャー交渉が決裂」 was refused as generic). */
@@ -255,8 +315,13 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   const used = new Set((facts.others ?? []).flatMap(lineEndings));
   if (lineEndings(ja).some(e => used.has(e))) codes.push('ending-repeat');
   // Openings vary too (owner, Dec 8 follow-up: two lines of the 12/8 edition both began 「〜の件は持ち株への響き方を見る材料です」).
-  const opening = lineOpening(ja);
+  const opening = lineOpening(ja), key = openingKey(ja), shape = openingShape(ja);
   if (opening && (facts.others ?? []).some(o => typeof o === 'string' && lineOpening(o) === opening)) codes.push('opening-repeat');
+  // Owner, Dec 9 (「全部同じ書き出し」): the lines of one edition and of the recent days never share their first four characters or
+  // their opening shape (「〇〇は、」「〇〇をめぐる」「〇〇の件」).
+  if ([...(facts.others ?? []), ...(facts.recent ?? [])].some(o => typeof o === 'string' && o.trim() && (key && openingKey(o) === key || shape && openingShape(o) === shape))) codes.push('opening-repeat');
+  // The headline restated as the opening (owner, Dec 9): a hard rule.
+  if (titleEcho(ja, facts)) codes.push('title-echo');
   // The same advice as another line of the day or of the recent editions (owner, Dec 5).
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
