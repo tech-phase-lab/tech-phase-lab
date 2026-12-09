@@ -3,6 +3,8 @@ import type { ResultBrief, ResultFact } from "./market-results";
 import { normalizedEarningsPeriod } from "./deduplicate-events.ts";
 import { parseAmount, parsePerShare } from "./company-earnings-live.ts";
 import { fixedHalfUp, type DiveCurrency } from "./dive-money.ts";
+import { guidanceHorizon } from "./earnings-guidance.ts";
+import { flashPeriod } from "./flash-period.ts";
 
 type ResultSource = { id: string; url: string; publisher: string; publishedAt: string; observedAt: string };
 type MergedResultUpdate = OfficialUpdate & { sources?: ResultSource[] };
@@ -17,39 +19,148 @@ export function resultFactText(fact: ResultFact, lang: "ja" | "en"): string {
   return `${fact[lang]}${ja ? "：" : ": "}${fact.value}${detail.length ? ja ? `（${detail.join("／")}）` : ` (${detail.join("; ")})` : ""}`;
 }
 
-const JA_UNIT: Record<DiveCurrency, string> = { USD: "ドル", EUR: "ユーロ", TWD: "台湾ドル", KRW: "ウォン" };
 const EN_PREFIX: Record<DiveCurrency, string> = { USD: "$", EUR: "€", TWD: "NT$", KRW: "₩" };
 const trimmed = (value: number, places: number) => { const text = fixedHalfUp(value, places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
 const grouped = (text: string) => { const [whole, fraction] = text.split("."); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : ""); };
-/** A result's figure for a headline: "$1.735375B" → 17.35億ドル / $1.735B, "$-0.65" → −0.65ドル / -$0.65; anything else as printed. */
-function headlineValue(value: string, lang: "ja" | "en"): string {
+/** A result's figure as an earnings flash shows it, in its headline and in its table (earnings-flash-1208 §2): "$1.735375B" → 17.35億ドル /
+ * $1.735B, "$-228.789M" → −2.29億ドル / -$228.8M, "$-0.65" → −$0.65 / -$0.65, "$1.719B-$1.724B" → 17.19〜17.24億ドル / $1.719B–$1.724B.
+ * In Japanese, 1,000億 and more has no decimals (「8,764億」), and another currency than the dollar is written with its symbol, in 兆 from
+ * 1兆 (owner, Dec 9: 「NT$1.49兆」「NT$8,764億」「€116.62億」「€12.95」「₩83.33兆」). A percentage or any other text stays as printed. */
+export function headlineValue(raw: string, lang: "ja" | "en"): string {
+  const value = raw.trim();
+  // A range ("$1.719B-$1.724B", "€14.2B-€15.2B"): each end in the same form; in Japanese one unit word after both ends when they share it.
+  const range = /^((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)-((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)$/.exec(value);
+  if (range) {
+    const low = headlineValue(range[1], lang), high = headlineValue(range[2], lang);
+    if (lang === "en") return `${low}–${high}`;
+    // 「17.19〜17.24億ドル」, 「€142〜152億」: the unit once at the end, the symbol once at the start
+    const unit = /[万億兆]?(?:ドル)?$/.exec(high)?.[0], symbol = /^(?:NT\$|€|₩)/.exec(high)?.[0] ?? "";
+    return unit && low.endsWith(unit) && /\d$/.test(low.slice(0, -unit.length)) && (!symbol || low.startsWith(symbol))
+      ? `${low.slice(0, -unit.length)}〜${high.slice(symbol.length)}` : `${low}〜${high}`;
+  }
+  // A band ("$130.0B ± 3%"): each side in the same form.
+  const band = /^(\S+) ± (\S+)$/.exec(value);
+  if (band) return `${headlineValue(band[1], lang)} ± ${headlineValue(band[2], lang)}`;
   const amount = parseAmount(value);
   if (amount) {
     const { currency } = amount, abs = Math.abs(amount.millions), sign = amount.millions < 0 ? (lang === "ja" ? "−" : "-") : "";
     if (lang === "ja") {
-      const [size, unit] = currency === "KRW" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
-      return `${sign}${grouped(trimmed(abs / size, size === 0.01 ? 0 : 2))}${unit}${JA_UNIT[currency]}`;
+      // 1兆 and more in another currency than the dollar: 兆 (owner, Dec 9: 「売上1.49兆台湾ドル」), with the same two decimals.
+      const [size, unit] = currency !== "USD" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
+      // 1,000億 and more: no decimals (「8,764億」; owner, Dec 9); 万 never has any
+      const places = size === 0.01 || (size === 100 && abs >= 100_000) ? 0 : 2;
+      const figure = grouped(trimmed(abs / size, places));
+      return currency === "USD" ? `${sign}${figure}${unit}ドル` : `${sign}${EN_PREFIX[currency]}${figure}${unit}`;
     }
-    const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"]) : abs >= 1000 ? [1000, "B"] : [1, "M"];
+    // English: T from a trillion in another currency, as 兆 in Japanese ("NT$1.494T").
+    const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"])
+      : currency !== "USD" && abs >= 1_000_000 ? [1_000_000, "T"] : abs >= 1000 ? [1000, "B"] : [1, "M"];
     return `${sign}${EN_PREFIX[currency]}${grouped(trimmed(abs / size, unit === "M" ? 1 : 3))}${unit}`;
   }
   const share = parsePerShare(value);
   if (share) {
     const sign = share.value < 0 ? (lang === "ja" ? "−" : "-") : "", text = grouped(fixedHalfUp(Math.abs(share.value), share.currency === "KRW" ? 0 : 2));
-    return lang === "ja" ? `${sign}${text}${JA_UNIT[share.currency]}` : `${sign}${EN_PREFIX[share.currency]}${text}`;
+    // Per share reads $0.57 / −$0.65 / NT$29.43 / €12.95 in Japanese too (U+2212 before the symbol).
+    return `${sign}${EN_PREFIX[share.currency]}${text}`;
   }
   return value;
 }
-const HEADLINE_LABEL_JA: Record<string, string> = { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" };
-/** An earnings flash's headline (member audit P18, Dec 8): the ticker and quarter once, then its first two figures in the site's units
- * ("SNOW Q3 FY2027：売上17.35億ドル・EPS −0.65ドル" / "SNOW Q3 FY2027: Revenue $1.735B · Diluted EPS -$0.65"). The figures keep their
- * full precision in the details below the headline. null: not an earnings flash with figures (the stored headline stays). */
-export function earningsHeadline(result: ResultBrief): { ja: string; en: string } | null {
+/** The English headline's figure, short enough for one line (owner, Dec 9): $201.9B (one decimal in B), $981M (none in M), NT$1.49T /
+ * ₩104.62T (two in T); a per-share amount as in the table. */
+function headlineValueEn(raw: string): string {
+  const amount = parseAmount(raw.trim());
+  if (!amount) return headlineValue(raw, "en");
+  const { currency } = amount, abs = Math.abs(amount.millions), sign = amount.millions < 0 ? "-" : "";
+  const [size, unit, places] = abs >= 1_000_000 ? [1_000_000, "T", 2] : abs >= 1000 ? [1000, "B", 1] : [1, "M", 0];
+  return `${sign}${EN_PREFIX[currency]}${grouped(trimmed(abs / size, places))}${unit}`;
+}
+const HEADLINE_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" },
+  en: { revenue: "Rev", eps: "EPS", "adjusted-eps": "Adj. EPS" } };
+const headlineFigure = (fact: ResultFact, lang: "ja" | "en") => {
+  const value = lang === "ja" ? headlineValue(fact.value, "ja") : headlineValueEn(fact.value);
+  const label = HEADLINE_LABEL[lang][fact.key] ?? flashLabel(fact, lang);
+  return `${label}${lang === "en" || /[A-Za-z)]$/.test(label) ? " " : ""}${value}`;
+};
+/** An earnings flash's headline (earnings-flash-1208 §1, replacing member-audit-1208 P18): two lines under the 「SNOW 決算」 line, never
+ * the ticker again: the quarter in one form (「Q3 FY2027決算」 / "Q3 FY2027 earnings", lib/research/flash-period.ts), then its first two
+ * figures joined by 「・」 / " · " (「売上17.35億ドル・EPS −$0.65」 / "Rev $1.7B · EPS -$0.65"); a company without an EPS shows its revenue
+ * alone (owner, Dec 9: 「売上9.81億ドル」 / "Rev $981M"). `lines.*.figures` keeps each figure whole,
+ * so a narrow screen breaks only after the 「・」. ja / en: the same headline on one line. null: not an earnings flash with figures. */
+export function earningsHeadline(result: ResultBrief): { ja: string; en: string; lines: Record<"ja" | "en", { period: string; figures: string[] }> } | null {
   if (result.kind !== "earnings" || !result.facts.length || result.researchId.startsWith("ir-monthly-")) return null;
-  const first = result.facts.slice(0, 2);
-  const ja = first.map(f => { const label = HEADLINE_LABEL_JA[f.key] ?? f.ja; return `${label}${/[A-Za-z)]$/.test(label) ? " " : ""}${headlineValue(f.value, "ja")}`; });
-  const en = first.map(f => `${f.en} ${headlineValue(f.value, "en")}`);
-  return { ja: `${result.ticker} ${result.period}：${ja.join("・")}`, en: `${result.ticker} ${result.period}: ${en.join(" · ")}` };
+  const ordered = flashOrdered(result.facts), period = flashPeriod(result.ticker, result.period);
+  const first = ordered.slice(0, ordered.some(fact => fact.key === "eps" || fact.key === "adjusted-eps") ? 2 : 1);
+  const lines = {
+    ja: { period: `${period}決算`, figures: first.map(fact => headlineFigure(fact, "ja")) },
+    en: { period: `${period} earnings`, figures: first.map(fact => headlineFigure(fact, "en")) },
+  };
+  return { ja: `${lines.ja.period}：${lines.ja.figures.join("・")}`, en: `${lines.en.period}: ${lines.en.figures.join(" · ")}`, lines };
+}
+
+/** The order of an opened earnings flash's lines and of its two headline figures (owner, Dec 9: the 見本's order). Figures not named here
+ * keep their own order after 粗利益率; the outlook comes last. */
+const FLASH_ORDER = ["revenue", "eps", "adjusted-eps", "net-income", "operating-income", "adjusted-net-income", "gross-margin"];
+const flashRank = (key: string) => key.startsWith("guidance-") || key === "capex-guidance" ? 100 : FLASH_ORDER.includes(key) ? FLASH_ORDER.indexOf(key) : 50;
+function flashOrdered<T extends { key: string }>(facts: T[]): T[] {
+  return facts.map((fact, index) => ({ fact, index })).sort((a, b) => flashRank(a.fact.key) - flashRank(b.fact.key) || a.index - b.index).map(item => item.fact);
+}
+/** The standard names of the flash's figures (owner, Dec 9), whatever the filing calls them (SK hynix's 「当期利益（暫定・兆ウォン）」 is
+ * 純損益: the unit comes from the value): 「次期売上見通し」 / "Next-qtr guide" (a full-year outlook 「通期売上見通し」 / "FY revenue guide"),
+ * 「調整後EPS」 / "Adj. EPS"; in English short enough for one line at 375px. Other figures keep their own names. */
+const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = {
+  ja: { revenue: "売上高", "operating-income": "営業損益", "net-income": "純損益", "adjusted-eps": "調整後EPS", "guidance-revenue": "次期売上見通し" },
+  en: { revenue: "Revenue", "operating-income": "Op. income", "net-income": "Net income", "adjusted-net-income": "Adj. net income",
+    "adjusted-eps": "Adj. EPS", "guidance-revenue": "Next-qtr guide" } };
+function flashLabel(fact: ResultFact, lang: "ja" | "en"): string {
+  if (fact.key === "guidance-revenue" && guidanceHorizon(fact) === "year") return lang === "ja" ? "通期売上見通し" : "FY revenue guide";
+  return FLASH_LABEL[lang][fact.key] ?? fact[lang];
+}
+
+/** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name, its change against the same quarter a
+ * year earlier right of the name (earnings-yoy-1209), and its value in the flash's units. Nothing under it. */
+export type EarningsFlashRow = { key: string; label: string; value: string; change: YearChange | null };
+/** The change against a year earlier (earnings-yoy-1209 §3): the text and its colour ("up" mint, "down" red, "flat" grey). */
+export type YearChange = { text: string; tone: "up" | "down" | "flat" };
+
+/** A figure as one number of a kind: an amount (millions, with its currency), a per-share amount, or a percentage. null: anything else
+ * (a range, a band, text). */
+function figureNumber(raw: string): { kind: string; n: number } | null {
+  const value = raw.trim();
+  const amount = parseAmount(value);
+  if (amount) return { kind: `amount:${amount.currency}`, n: amount.millions };
+  const share = parsePerShare(value);
+  if (share) return { kind: `share:${share.currency}`, n: share.value };
+  return /^-?\d+(?:\.\d+)?%$/.test(value) ? { kind: "percent", n: Number(value.slice(0, -1)) } : null;
+}
+/** Costs (more is worse): no change is shown for them (earnings-yoy-1209 §3). */
+const COST_KEYS = new Set(["operating-expenses", "adjusted-operating-expenses", "capex"]);
+const YEAR_WORDS = { ja: { better: "改善", worse: "悪化", profit: "黒字化", loss: "赤字化" }, en: { better: "Better", worse: "Worse", profit: "Turned profit", loss: "Turned loss" } };
+/** The change of a figure against the same quarter a year earlier (`comparisons.yearAgo`), as the opened earnings flash shows it beside the
+ * figure's name (earnings-yoy-1209 §3): both amounts above zero → the rate (+28.5% / −3.2%); a percentage → the difference in points
+ * (+1.2pt / −0.6pt); a loss on either side → 改善 / 悪化, or 黒字化 / 赤字化 when it changed side; the same value → 0.0% in grey.
+ * null: no year-ago value (or none comparable), a cost, or the outlook. */
+export function yearChange(fact: ResultFact, lang: "ja" | "en"): YearChange | null {
+  if (fact.key.startsWith("guidance-") || COST_KEYS.has(fact.key) || !fact.comparisons?.yearAgo) return null;
+  const now = figureNumber(fact.value), then = figureNumber(fact.comparisons.yearAgo);
+  if (!now || !then || now.kind !== then.kind) return null;
+  const minus = lang === "ja" ? "−" : "-", words = YEAR_WORDS[lang];
+  if (now.n === then.n) return { text: "0.0%", tone: "flat" };
+  const tone = now.n > then.n ? "up" as const : "down" as const;
+  const signed = (value: number, unit: string) => { const text = fixedHalfUp(Math.abs(value), 1); return `${value < 0 ? minus : "+"}${text}${unit}`; };
+  if (now.kind === "percent") return { text: signed(now.n - then.n, "pt"), tone };
+  if (then.n < 0 && now.n > 0) return { text: words.profit, tone: "up" };
+  if (then.n > 0 && now.n < 0) return { text: words.loss, tone: "down" };
+  if (now.n > 0 && then.n > 0) return { text: signed((now.n / then.n - 1) * 100, "%"), tone };
+  return { text: tone === "up" ? words.better : words.worse, tone };
+}
+/** The opened earnings flash's table, from the result posts behind one row: one line per figure, the issuer's figure first when posts differ
+ * (a source's name would need a second line, so none is shown: owner, Dec 9). */
+export function earningsFlashTable(briefs: ResultBrief[], lang: "ja" | "en"): EarningsFlashRow[] {
+  const sorted = briefs.filter(brief => brief.kind === "earnings")
+    .toSorted((a, b) => Number(!a.researchId.startsWith("ir-")) - Number(!b.researchId.startsWith("ir-")));
+  const facts = sorted.flatMap(brief => brief.facts).filter((fact, index, all) => all.findIndex(other => other.key === fact.key) === index);
+  return flashOrdered(facts).map(fact => ({ key: fact.key, label: flashLabel(fact, lang), value: headlineValue(fact.value, lang),
+    change: yearChange(fact, lang) }));
 }
 
 export function resultNewsUpdate(result: ResultBrief): OfficialUpdate {

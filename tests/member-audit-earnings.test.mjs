@@ -104,15 +104,17 @@ const brief = (facts, extra = {}) => ({ id: "1", researchId: "ir-flash-1", kind:
   titleEn: "SNOW Q3 FY2027 earnings: Revenue $1.735375B, Diluted EPS $-0.65", facts, ...extra });
 const snow = [{ key: "revenue", ja: "売上高", en: "Revenue", value: "$1.735375B" }, { key: "eps", ja: "EPS（希薄化後）", en: "Diluted EPS", value: "$-0.65" }];
 
-test("P18: an earnings flash headline names the ticker and quarter once, in the site's units; the details keep the release's precision", () => {
-  assert.deepEqual(earningsHeadline(brief(snow)), { ja: "SNOW Q3 FY2027：売上17.35億ドル・EPS −0.65ドル", en: "SNOW Q3 FY2027: Revenue $1.735B · Diluted EPS -$0.65" });
+// earnings-flash-1208 replaces P18's one-line headline: the quarter, then two figures, with no ticker (tests/earnings-flash-1208.test.mjs).
+test("P18 (as replaced by earnings-flash-1208): the headline is the quarter and two figures in the site's units, never the ticker", () => {
+  const headline = earningsHeadline(brief(snow));
+  assert.deepEqual({ ja: headline.ja, en: headline.en }, { ja: "Q3 FY2027決算：売上17.35億ドル・EPS −$0.65", en: "Q3 FY2027 earnings: Rev $1.7B · EPS -$0.65" });
   const update = resultNewsUpdate(brief(snow));
-  assert.equal(update.title, "SNOW Q3 FY2027: Revenue $1.735B · Diluted EPS -$0.65");
-  assert.equal(update.translationJa, "SNOW Q3 FY2027：売上17.35億ドル・EPS −0.65ドル");
+  assert.equal(update.title, "Q3 FY2027 earnings: Rev $1.7B · EPS -$0.65");
+  assert.equal(update.translationJa, "Q3 FY2027決算：売上17.35億ドル・EPS −$0.65");
   assert.match(update.bodyEn, /Revenue: \$1\.735375B/);
   assert.match(update.bodyJa, /EPS（希薄化後）：\$-0\.65/);
-  assert.deepEqual(earningsHeadline(brief([{ key: "revenue", ja: "売上高", en: "Revenue", value: "$50.1M" }, { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "58.4%" }])),
-    { ja: "SNOW Q3 FY2027：売上5,010万ドル・粗利益率58.4%", en: "SNOW Q3 FY2027: Revenue $50.1M · Gross margin 58.4%" });
+  const small = earningsHeadline(brief([{ key: "revenue", ja: "売上高", en: "Revenue", value: "$50.1M" }, { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "58.4%" }]));
+  assert.deepEqual({ ja: small.ja, en: small.en }, { ja: "Q3 FY2027決算：売上5,010万ドル", en: "Q3 FY2027 earnings: Rev $50M" }, "no EPS: revenue alone (owner, Dec 9)");
   assert.equal(earningsHeadline(brief([])), null);                                   // an "announced" line keeps its own headline
   assert.equal(earningsHeadline(brief(snow, { researchId: "ir-monthly-1" })), null); // TSMC's monthly revenue card is not a quarter
 });

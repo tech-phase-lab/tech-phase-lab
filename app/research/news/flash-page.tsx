@@ -25,6 +25,7 @@ import styles from "./flash-page.module.css";
 import FeedPagination, { turnPageInPlace } from "./feed-pagination";
 import { displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
 import NewsStory from "./news-story";
+import EarningsFlash from "./earnings-flash";
 
 const PAGE = 20;
 /** Short company names keep each stock on one line in the coverage list. */
@@ -215,7 +216,9 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
       <div className={timeline.meta}><span className={styles.ticker}>{row.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")}</span><span className={`${timeline.tag} ${row.kind === "earnings" ? styles.earnings : timeline.news}`}>{kindLabel[row.kind]}</span></div>
       {/* A long headline shows two lines and the ＋ opens the whole text, never a cut-off "…" (owner, Oct 18). The left column carries the
           time, so no 「発表 …」 line under each item (owner, Nov 25). */}
-      <NewsStory lang={lang} label="" title={row.title} body={full ? row.body : undefined} publication="" capDetail />
+      {/* An earnings result with figures: the quarter and two figures, and the table when opened (earnings-flash-1208). */}
+      {row.flash ? <EarningsFlash flash={row.flash} lang={lang} open={full} />
+        : <NewsStory lang={lang} label="" title={row.title} body={full ? row.body : undefined} publication="" capDetail />}
     </div>
   </article>;
   // FREE: the line under the title (screen.tsx) sits 14px above the tabs (owner pack free-note-1202).
