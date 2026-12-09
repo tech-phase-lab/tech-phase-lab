@@ -7,7 +7,7 @@ import themeNames from "../research/theme-stock-names.json" with { type: "json" 
 /** What the screenshot reader returns, checked here before anything reaches the screen or storage. The model's answer is never trusted:
  * every number is range-checked, tickers are normalised, duplicates are merged and anything doubtful becomes a warning for the reader to see. */
 export type Incomplete = { ticker: string; name?: string; shares: number | null; avgCostUsd: number | null;
-  /** The cost per share in yen as the screen showed it, when it could not be turned into dollars (no exchange rate on the screen). */
+  /** The cost per share in yen as the screen showed it, on a row whose share count is missing (a complete row keeps it as its avgCostJpy). */
   avgCostJpy?: number;
   /** The ticker does not fit the company name on the same row: shown as 要確認 for the reader to check. */
   check?: true;
@@ -15,7 +15,7 @@ export type Incomplete = { ticker: string; name?: string; shares: number | null;
 /** A complete row; `check` as in Incomplete. */
 export type ReadHolding = Holding & { check?: true };
 export type Parsed = { /** The broker the screen came from, one canonical name (その他 when it cannot be told). */ broker: string; holdings: ReadHolding[]; incomplete: Incomplete[]; /** Tickers in the order they appear on the screen. */ order: string[]; warnings: string[]; reportedGainUsd: number | null; screenPrices: Record<string, number>;
-  /** The USD/JPY rate printed on the screen (SBI's 参考為替レート), when one was read. */ fxRate: number | null;
+  /** The USD/JPY rate printed on the screen (SBI's 参考為替レート), when one was read. Today's rate: never used to turn a yen cost into dollars. */ fxRate: number | null;
   /** No row had a share count or a cost (a composition chart, a yen valuation list): one message instead of one per row. */ noNumbers: boolean;
   /** The cross-check against the printed profit is meaningful only when every price and cost was read as such (not converted, cut or doubtful). */ checkable: boolean };
 
@@ -126,7 +126,7 @@ function sameName(a: string | undefined, b: string | undefined): boolean {
   return !x || !y || x.startsWith(y) || y.startsWith(x);
 }
 
-type Read = { ticker: string; name?: string; account: string; shares: number | null; avg: number | null; jpy: number | null; fx?: number; boughtOn?: string; price: number | null; cut: boolean; check: boolean; converted: boolean; priceDoubt: boolean };
+type Read = { ticker: string; name?: string; account: string; shares: number | null; avg: number | null; jpy: number | null; fx?: number; boughtOn?: string; price: number | null; cut: boolean; check: boolean; priceDoubt: boolean };
 
 export function normalizeParsed(raw: unknown): Parsed {
   const warnings: string[] = [];
@@ -160,17 +160,15 @@ export function normalizeParsed(raw: unknown): Parsed {
     if (avg !== null && (!(avg > 0) || avg > 1e7)) { warnings.push(`${ticker}: 平均取得価額(ドル)が正しくないため、飛ばしました。`); continue; }
     const name = label ? label.slice(0, 40) : byName && written ? written.slice(0, 40) : undefined;
     let fx: number | undefined;
-    let converted = false;
     // The rate the row labels as the one it was bought at (取得時為替). A 換算レート or 参考為替レート is today's rate for the yen value, never this
     // (kaView's 換算レート 104.62 is the USD/JPY of the screen's day, the same on every card: 3,911 × 61.25 × 104.62 ≈ its 時価評価額).
     const boughtAt = num(row.fxAtPurchase);
     if (plausibleFx(boughtAt)) fx = boughtAt;
+    // A yen-only cost becomes dollars only at the rate the row gives for the purchase. SBI 口座管理 prints the cost in yen with its own
+    // 参考為替レート, but that is today's rate: dividing by it gives a wrong-signed dollar gain (owner pack 12/9 B: $100 bought at 120 = 12,000円,
+    // now $90 at 150 → "$80", +$10 for a $10 loss). Such a row keeps its yen cost and shows its gain in yen only.
     if (avg === null && jpy !== null && jpy > 0 && fx !== undefined) {
       avg = round4(jpy / fx);
-    } else if (avg === null && jpy !== null && jpy > 0 && fxRate !== null) {
-      // SBI 口座管理: the cost is printed in yen only, with the screen's own 参考為替レート. Dollars at that rate, for the dollar figures only:
-      // it is today's rate, so it is not kept as the rate at purchase (the yen gain then uses the purchase day, which the reader enters).
-      avg = round4(jpy / fxRate); converted = true;
     } else if (avg !== null && jpy !== null && jpy > 0 && fx === undefined) {
       const derived = jpy / avg;
       if (plausibleFx(derived)) fx = derived;
@@ -188,7 +186,7 @@ export function normalizeParsed(raw: unknown): Parsed {
     const mismatch = byName ? null : nameMismatch(ticker, label);
     if (mismatch) warnings.push(mismatch);
     rows.push({ ticker, name, account: typeof row.account === "string" ? row.account.normalize("NFKC").trim().slice(0, 12) : "", shares, avg, jpy: jpy !== null && jpy > 0 ? jpy : null, fx, ...(boughtOn ? { boughtOn } : {}), price: price !== null && price > 0 ? price : null,
-      cut: row.cut === true, check: !!mismatch, converted, priceDoubt });
+      cut: row.cut === true, check: !!mismatch, priceDoubt });
   }
 
   // One ticker on several rows: 特定 / NISA / 旧NISA lots add up, a row repeated (two screens overlapping) is kept once. A row whose ticker
@@ -216,7 +214,7 @@ export function normalizeParsed(raw: unknown): Parsed {
       costNote.add(row.ticker);
       warnings.push(`${row.ticker}: 取得単価を読めない行があるため、平均取得価額は空けています。入力してください。`);
     }
-    Object.assign(into, { shares, avg, jpy: avg === null ? jpy : null, fx, boughtOn: into.boughtOn === row.boughtOn ? into.boughtOn : undefined, accounts, price: into.price ?? row.price, cut: into.cut || row.cut, converted: into.converted || row.converted, priceDoubt: into.priceDoubt || row.priceDoubt, name: into.name ?? row.name });
+    Object.assign(into, { shares, avg, jpy: avg === null ? jpy : null, fx, boughtOn: into.boughtOn === row.boughtOn ? into.boughtOn : undefined, accounts, price: into.price ?? row.price, cut: into.cut || row.cut, priceDoubt: into.priceDoubt || row.priceDoubt, name: into.name ?? row.name });
   }
 
   const holdings: ReadHolding[] = [];
@@ -225,11 +223,16 @@ export function normalizeParsed(raw: unknown): Parsed {
   const yenOnly: string[] = [];
   for (const lot of lots) {
     if (lot.price !== null && !lot.check) screenPrices[lot.ticker] = lot.price;
+    if (lot.shares !== null && lot.avg === null && lot.jpy !== null) {
+      // The cost in yen only: kept as read, with no dollar cost (see above).
+      yenOnly.push(lot.ticker);
+      holdings.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostJpy: Math.round(lot.jpy * 100) / 100, ...(lot.boughtOn ? { boughtOn: lot.boughtOn } : {}), ...(lot.check ? { check: true as const } : {}) });
+      continue;
+    }
     if (lot.shares === null || lot.avg === null) {
       // The row is real but a number could not be read: keep it so the reader can type it in (shown as "要確認").
       if (!noNumbers) {
         if (lot.shares === null) warnings.push(`${lot.ticker} の株数を読み取れませんでした。数字を入力してください。`);
-        else if (lot.jpy !== null) yenOnly.push(lot.ticker);
         else if (!costNote.has(lot.ticker)) warnings.push(`${lot.ticker} の平均取得価額(ドル)を読み取れませんでした。数字を入力してください。`);
       }
       incomplete.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.avg === null && lot.jpy !== null ? { avgCostJpy: Math.round(lot.jpy * 100) / 100 } : {}), ...(lot.boughtOn ? { boughtOn: lot.boughtOn } : {}), ...(lot.check ? { check: true as const } : {}) });
@@ -237,19 +240,18 @@ export function normalizeParsed(raw: unknown): Parsed {
     }
     const price = lot.price;
     // A yen figure read into the dollar field (a 円表示 screen): far above the screen's own price, or the same number as the yen cost.
-    if (!lot.converted && ((price !== null && lot.avg / price >= 15) || (lot.jpy !== null && Math.abs(lot.jpy - lot.avg) < 1e-9)))
+    if ((price !== null && lot.avg / price >= 15) || (lot.jpy !== null && Math.abs(lot.jpy - lot.avg) < 1e-9))
       warnings.push(`${lot.ticker}: 平均取得価額 ${lot.avg.toLocaleString("en-US")} ドルは、円の値を読んだかもしれません。確認してください。`);
     holdings.push({ ticker: lot.ticker, ...(lot.name ? { name: lot.name } : {}), shares: lot.shares, avgCostUsd: lot.avg, ...(lot.fx !== undefined ? { avgCostFx: lot.fx } : {}), ...(lot.boughtOn ? { boughtOn: lot.boughtOn } : {}), ...(lot.check ? { check: true as const } : {}) });
   }
   if (noNumbers)
     warnings.push("この画面には株数と取得単価が出ていません。構成比や評価額だけの画面なので、ティッカーだけを読み取りました。株数と平均取得価額を入力するか、株数と取得単価が出ている保有銘柄の画面を取り込んでください。");
   if (yenOnly.length)
-    warnings.push(`${[...new Set(yenOnly)].join("・")} は、取得単価が円で表示されていて、画面に為替レートが見えないため、ドルに直していません。各行に画面の円の値を出しています。ドルの平均取得価額を入力してください。`);
-  if (fxRate !== null && rows.some(row => row.converted))
-    warnings.push(`取得単価が円で表示されていたため、画面の為替レート(1ドル＝${fxRate}円)でドルに直しました。いまの為替なので、証券会社のドル建ての取得単価とは違うことがあります。円の損益は取得日の為替で計算します。`);
+    warnings.push(`${[...new Set(yenOnly)].join("・")} は、取得単価が円で表示されていたため、円の取得単価のまま登録します。損益は円で出します。`);
   const cut = lots.filter(lot => lot.cut).map(lot => lot.ticker);
   if (cut.length) warnings.push(`${[...new Set(cut)].join("・")} は、画面の端で数字が切れているかもしれません。平均取得価額の小数点以下を確認してください。`);
-  const checkable = !rows.some(row => row.converted || row.cut || row.check || row.priceDoubt);
+  // A yen-cost row has no dollar cost to add into the printed dollar profit.
+  const checkable = !yenOnly.length && !rows.some(row => row.cut || row.check || row.priceDoubt);
   return { broker: brokerOf(body), holdings, incomplete, order, warnings, reportedGainUsd: num(body.reportedGainUsd), screenPrices, fxRate, noNumbers, checkable };
 }
 
@@ -268,7 +270,7 @@ export function reconcile(parsed: Parsed): string | null {
   let sum = 0;
   for (const h of parsed.holdings) {
     const price = parsed.screenPrices[h.ticker];
-    if (price === undefined) return null;
+    if (price === undefined || h.avgCostUsd === undefined) return null;
     sum += (price - h.avgCostUsd) * h.shares;
   }
   const gap = Math.abs(sum - parsed.reportedGainUsd);

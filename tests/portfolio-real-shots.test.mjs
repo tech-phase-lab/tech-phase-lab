@@ -7,9 +7,9 @@ import { SHOTS, SBI_ROWS } from "./fixtures/portfolio-real-shots.mjs";
 
 // Dec 9 2026: real broker screenshots read on production (results: 円の取得単価が全部捨てられる、HPE→HPQ・SNDU→SNDK・SPCX→SPXC、
 // 時価評価額を株価と読んで誤った不一致警告、社名の無い画面が「楽天証券」、縦長が 318×1600 に縮む). Each picture's expected outcome after the fix:
-//   7.jpg     取り込み元 その他。円の取得単価を画面の為替(160.85)でドルに直して完全行に (NVDA 特定+NISA は 315株)。PLTR は 149株・取得単価は空欄。
-//             SNDK(TRex…)と SPXC は要確認でティッカーの確認を求める。為替が読めなければ各行に円の値を出す。
-//   7-top.jpg HPQ は「HPE のようです」と要確認。ほかは円→ドル換算で完全行。
+//   7.jpg     取り込み元 その他。円の取得単価は円のまま完全行に (NVDA 特定+NISA は 315株)。画面の為替(160.85)はいまの為替なので、ドルに直さない
+//             (12/9 指示書 B)。PLTR は 149株・取得単価は空欄。SNDK(TRex…)と SPXC は要確認でティッカーの確認を求める。為替が読めなくても同じ。
+//   7-top.jpg HPQ は「HPE のようです」と要確認。ほかは円の取得単価のまま完全行。
 //   5.jpg     6行とも完全行。誤った不一致警告は出さない。取得平均が端で切れていることを知らせる。取り込み元 その他。
 //   4.jpg     5行とも正しく、警告なし。取り込み元 その他。
 //   6.jpg / 3.jpg  ティッカーだけ。株数・取得単価は空欄。「この画面には株数と取得単価が出ていません」の1文だけ。
@@ -19,15 +19,16 @@ const read = id => { const parsed = normalizeParsed(extractJson(SHOTS[id])); ret
 const close = (a, b, tolerance = 1e-3) => Math.abs(a - b) <= tolerance;
 const byTicker = (rows, ticker) => rows.filter(row => row.ticker === ticker);
 
-test("7.jpg: yen costs become dollars at the screen's own rate (160.85), which is not kept as the rate at purchase", () => {
+test("7.jpg: yen costs stay in yen; the screen's own rate (160.85) is today's rate and never makes a dollar cost (12/9 B)", () => {
   const { parsed, mismatch } = read("7");
   const aapl = byTicker(parsed.holdings, "AAPL")[0];
-  assert.ok(close(aapl.avgCostUsd, 54624 / 160.85), String(aapl.avgCostUsd));
+  assert.equal(aapl.avgCostUsd, undefined, "no dollar cost from today's rate");
+  assert.equal(aapl.avgCostJpy, 54624);
   assert.equal(aapl.avgCostFx, undefined, "the 参考為替レート is today's rate, not the rate at purchase");
   assert.equal(aapl.boughtOn, undefined, "no purchase day on the screen");
-  assert.ok(parsed.warnings.some(w => /いまの為替なので、証券会社のドル建ての取得単価とは違うことがあります。円の損益は取得日の為替で計算します。/.test(w)));
   assert.equal(aapl.shares, 20);
-  assert.ok(parsed.warnings.some(w => /画面の為替レート\(1ドル＝160\.85円\)でドルに直しました/.test(w)));
+  assert.ok(parsed.warnings.some(w => /^AAPL・CRWD・.*は、取得単価が円で表示されていたため、円の取得単価のまま登録します。損益は円で出します。$/.test(w)));
+  assert.ok(!parsed.warnings.some(w => /ドルに直しました|いまの為替なので/.test(w)));
   assert.ok(!parsed.warnings.some(w => /平均取得価額\(ドル\)を読み取れませんでした/.test(w)), "no row asks for a cost that the screen showed in yen");
   assert.ok(!parsed.warnings.some(w => /円の値を読んだかもしれません/.test(w)));
   assert.equal(mismatch, null);
@@ -41,7 +42,8 @@ test("7.jpg: 特定 and NISA rows of one ticker add up, also when one of them is
   const nvda = byTicker(parsed.holdings, "NVDA");
   assert.equal(nvda.length, 1);
   assert.equal(nvda[0].shares, 315);
-  assert.ok(close(nvda[0].avgCostUsd * 160.85, (55 * 33186 + 260 * 8252) / 315, 0.05), "weighted cost");
+  assert.equal(nvda[0].avgCostUsd, undefined);
+  assert.ok(close(nvda[0].avgCostJpy, (55 * 33186 + 260 * 8252) / 315, 0.01), "weighted yen cost");
   assert.ok(parsed.warnings.some(w => /NVDA: 口座ごとの行\(特定・NISA\)を合計しました/.test(w)));
   // PLTR: 40 (特定, ¥29,951) + 109 (NISA, cost cut off) → 149 shares, cost left empty with a note, never a half-known average.
   const pltr = byTicker(parsed.incomplete, "PLTR");
@@ -51,17 +53,17 @@ test("7.jpg: 特定 and NISA rows of one ticker add up, also when one of them is
   assert.deepEqual(parsed.order.filter(t => t === "NVDA" || t === "PLTR"), ["NVDA", "PLTR"], "one place in the screen order each");
 });
 
-test("7.jpg without the rate: the yen costs stay on the rows (要確認) with one clear note, and 特定+NISA rows still add up", () => {
+test("7.jpg without the rate: the same yen rows as with it, one clear note, and 特定+NISA rows still add up", () => {
   const { parsed } = read("7-no-rate");
-  assert.equal(parsed.holdings.length, 0);
-  const aapl = byTicker(parsed.incomplete, "AAPL")[0];
-  assert.deepEqual([aapl.shares, aapl.avgCostUsd, aapl.avgCostJpy], [20, null, 54624]);
-  const nvda = byTicker(parsed.incomplete, "NVDA");
+  assert.deepEqual(parsed.holdings.map(h => h.ticker), read("7").parsed.holdings.map(h => h.ticker));
+  const aapl = byTicker(parsed.holdings, "AAPL")[0];
+  assert.deepEqual([aapl.shares, aapl.avgCostUsd, aapl.avgCostJpy], [20, undefined, 54624]);
+  const nvda = byTicker(parsed.holdings, "NVDA");
   assert.equal(nvda.length, 1);
   assert.equal(nvda[0].shares, 315);
   assert.ok(close(nvda[0].avgCostJpy, (55 * 33186 + 260 * 8252) / 315, 0.01));
   assert.equal(byTicker(parsed.incomplete, "PLTR")[0].shares, 149);
-  assert.ok(parsed.warnings.some(w => /^AAPL・CRWD・.*は、取得単価が円で表示されていて、画面に為替レートが見えないため、ドルに直していません/.test(w)));
+  assert.ok(parsed.warnings.some(w => /^AAPL・CRWD・.*は、取得単価が円で表示されていたため、円の取得単価のまま登録します。/.test(w)));
   assert.ok(!parsed.warnings.some(w => /AAPL の平均取得価額\(ドル\)を読み取れませんでした/.test(w)));
 });
 
@@ -188,12 +190,13 @@ test("a row repeated in the overlap of two slices is kept once", () => {
 
 test("the check screen shows the yen cost on its row, one message for a screen without numbers, and lets a doubtful ticker be corrected", async () => {
   const screen = await readFile(new URL("../app/research/portfolio/screen.tsx", import.meta.url), "utf8");
-  assert.match(screen, /・画面は\$\{row\.jpy\.toLocaleString\("ja-JP"\)\}円/);
+  assert.match(screen, /\{t\("平均取得価額\(円\)", "Average cost \(JPY\)"\)\}<\/span><input inputMode="decimal"[^>]*value=\{row\.yen\}/);
   assert.match(screen, /const missing = review\.noNumbers \? \[\] :/);
   assert.match(screen, /\{row\.added \|\| row\.check \? <input className=\{s\.tickerInput\}/);
   assert.match(screen, /\(!!row\.check && row\.ticker === row\.read\)/);
-  // A dollar cost typed over the yen one gives the purchase rate, so no purchase day is asked.
-  assert.match(screen, /const fx = row\.jpy && avg \? row\.jpy \/ avg : undefined/);
+  // A yen-cost row is saved in yen only (no dollar cost, rate or purchase day), owner pack 12/9 B.
+  assert.match(screen, /return row\.yen !== undefined \? \{ \.\.\.head, avgCostJpy: num\(row\.yen\) \?\? 0 \}/);
+  assert.doesNotMatch(screen, /row\.jpy/);
   assert.match(screen, /: !fxOf\(row\) && <label/);
 });
 

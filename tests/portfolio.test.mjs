@@ -38,7 +38,8 @@ test("doubtful rows become warnings instead of numbers; duplicates are merged an
     { ticker: "META", shares: 5, avgCostUsd: null, avgCostJpy: 90000 },
     "junk", null,
   ] });
-  assert.deepEqual(parsed.holdings.map(h => [h.ticker, h.shares, h.avgCostUsd]), [["NVDA", 1000, 120.5]]);
+  // META's cost is in yen only: kept in yen, no dollar cost (owner pack 12/9 B).
+  assert.deepEqual(parsed.holdings.map(h => [h.ticker, h.shares, h.avgCostUsd, h.avgCostJpy]), [["NVDA", 1000, 120.5, undefined], ["META", 5, undefined, 90000]]);
   assert.ok(parsed.warnings.length >= 5);
   assert.deepEqual(normalizeParsed(null).holdings, []);
   assert.deepEqual(normalizeParsed({ holdings: "x" }).holdings, []);

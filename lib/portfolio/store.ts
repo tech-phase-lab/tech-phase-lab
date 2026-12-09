@@ -21,8 +21,11 @@ export function parseStored(raw: string): Holding[] {
     const out: Holding[] = [];
     for (const item of value.holdings.slice(0, 400)) {
       if (typeof item?.ticker !== "string" || !/^[A-Z][A-Z0-9.\-]{0,9}$/.test(item.ticker)) continue;
-      if (!(item.shares > 0) || !(item.avgCostUsd > 0) || !Number.isFinite(item.shares) || !Number.isFinite(item.avgCostUsd)) continue;
-      out.push({ ticker: item.ticker, ...(typeof item.name === "string" ? { name: item.name.slice(0, 40) } : {}), shares: item.shares, avgCostUsd: item.avgCostUsd,
+      if (!(item.shares > 0) || !Number.isFinite(item.shares)) continue;
+      // A dollar cost, or (a lot whose screen showed its cost in yen only) a yen cost and no dollar cost: kept as read, never converted.
+      const usd = item.avgCostUsd !== undefined;
+      if (usd ? !(item.avgCostUsd > 0) || !Number.isFinite(item.avgCostUsd) : !(item.avgCostJpy > 0) || !Number.isFinite(item.avgCostJpy)) continue;
+      out.push({ ticker: item.ticker, ...(typeof item.name === "string" ? { name: item.name.slice(0, 40) } : {}), shares: item.shares, ...(usd ? { avgCostUsd: item.avgCostUsd } : { avgCostJpy: item.avgCostJpy }),
         ...(item.avgCostFx > 50 && item.avgCostFx < 400 ? { avgCostFx: item.avgCostFx } : {}),
         ...(typeof item.checkedAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.checkedAt) ? { checkedAt: item.checkedAt } : {}),
         ...(typeof item.boughtOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.boughtOn) ? { boughtOn: item.boughtOn } : {}),
