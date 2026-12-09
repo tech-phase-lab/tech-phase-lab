@@ -3,7 +3,6 @@ import type { ResultBrief, ResultFact } from "./market-results";
 import { normalizedEarningsPeriod } from "./deduplicate-events.ts";
 import { parseAmount, parsePerShare } from "./company-earnings-live.ts";
 import { fixedHalfUp, type DiveCurrency } from "./dive-money.ts";
-import { orderedFacts } from "./earnings-results.ts";
 
 type ResultSource = { id: string; url: string; publisher: string; publishedAt: string; observedAt: string };
 type MergedResultUpdate = OfficialUpdate & { sources?: ResultSource[] };
@@ -24,7 +23,8 @@ const trimmed = (value: number, places: number) => { const text = fixedHalfUp(va
 const grouped = (text: string) => { const [whole, fraction] = text.split("."); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : ""); };
 /** A result's figure as an earnings flash shows it, in its headline and in its table (earnings-flash-1208 §2): "$1.735375B" → 17.35億ドル /
  * $1.735B, "$-228.789M" → −2.29億ドル / -$228.8M, "$-0.65" → −$0.65 / -$0.65, "$1.719B-$1.724B" → 17.19〜17.24億ドル / $1.719B–$1.724B.
- * Amounts in another currency (台湾ドル・ウォン・ユーロ) keep these units; a percentage or any other text stays as printed. */
+ * Amounts in another currency (台湾ドル・ウォン・ユーロ) keep their unit words, in 兆 from 1兆 (owner, Dec 9); a percentage or any other
+ * text stays as printed. */
 export function headlineValue(raw: string, lang: "ja" | "en"): string {
   const value = raw.trim();
   // A range ("$1.719B-$1.724B", "€14.2B-€15.2B"): each end in the same form; in Japanese one unit word after both ends when they share it.
@@ -42,10 +42,13 @@ export function headlineValue(raw: string, lang: "ja" | "en"): string {
   if (amount) {
     const { currency } = amount, abs = Math.abs(amount.millions), sign = amount.millions < 0 ? (lang === "ja" ? "−" : "-") : "";
     if (lang === "ja") {
-      const [size, unit] = currency === "KRW" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
+      // 1兆 and more in another currency than the dollar: 兆 (owner, Dec 9: 「売上1.49兆台湾ドル」), with the same two decimals.
+      const [size, unit] = currency !== "USD" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
       return `${sign}${grouped(trimmed(abs / size, size === 0.01 ? 0 : 2))}${unit}${JA_UNIT[currency]}`;
     }
-    const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"]) : abs >= 1000 ? [1000, "B"] : [1, "M"];
+    // English: T from a trillion in another currency, as 兆 in Japanese ("NT$1.494T").
+    const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"])
+      : currency !== "USD" && abs >= 1_000_000 ? [1_000_000, "T"] : abs >= 1000 ? [1000, "B"] : [1, "M"];
     return `${sign}${EN_PREFIX[currency]}${grouped(trimmed(abs / size, unit === "M" ? 1 : 3))}${unit}`;
   }
   const share = parsePerShare(value);
@@ -67,7 +70,7 @@ const headlineFigure = (fact: ResultFact, lang: "ja" | "en") => {
  * only after the 「・」. ja / en: the same headline on one line. null: not an earnings flash with figures (the stored headline stays). */
 export function earningsHeadline(result: ResultBrief): { ja: string; en: string; lines: Record<"ja" | "en", { period: string; figures: string[] }> } | null {
   if (result.kind !== "earnings" || !result.facts.length || result.researchId.startsWith("ir-monthly-")) return null;
-  const first = orderedFacts(result.facts).slice(0, 2);
+  const first = flashOrdered(result.facts).slice(0, 2);
   const lines = {
     ja: { period: `${result.period}決算`, figures: first.map(fact => headlineFigure(fact, "ja")) },
     en: { period: `${result.period} earnings`, figures: first.map(fact => headlineFigure(fact, "en")) },
@@ -75,45 +78,60 @@ export function earningsHeadline(result: ResultBrief): { ja: string; en: string;
   return { ja: `${lines.ja.period}：${lines.ja.figures.join("・")}`, en: `${lines.en.period}: ${lines.en.figures.join(" · ")}`, lines };
 }
 
-/** One line of an opened earnings flash (earnings-flash-1208 §3): the figure's own name, its value in the flash's units, and the comparisons
- * the release gives (予想／前年同期／前回) as one small line. `sources`: the sources' names, only where they disagree (as mergeResultNews names them). */
-export type EarningsFlashRow = { key: string; label: string; value: string; negative: boolean; note: string | null; sources: string | null };
-function comparisonNote(fact: ResultFact, lang: "ja" | "en"): string | null {
-  const ja = lang === "ja", c = fact.comparisons;
-  if (!c) return null;
-  const parts: string[] = [];
-  // 予想: an indicator's forecast, or the market's expectation of an earnings figure (its source is never named).
-  const forecast = c.forecast ?? c.consensus;
-  if (forecast) parts.push(`${ja ? "予想" : "Forecast"} ${headlineValue(forecast, lang)}`);
-  if (c.yearAgo) parts.push(`${ja ? "前年同期" : "Year ago"} ${headlineValue(c.yearAgo, lang)}`);
-  // 前回: the previous figure, or an outlook's previous figure for the same period.
-  const previous = c.previous ?? c.priorGuidance;
-  if (previous) parts.push(`${ja ? "前回" : "Previous"} ${headlineValue(previous, lang)}${c.previous && c.previousRevisedFrom
-    ? ja ? `［${headlineValue(c.previousRevisedFrom, lang)}から改定］` : ` [revised from ${headlineValue(c.previousRevisedFrom, lang)}]` : ""}`);
-  return parts.length ? parts.join(ja ? "／" : " · ") : null;
+/** The order of an opened earnings flash's lines and of its two headline figures (owner, Dec 9: the 見本's order). Figures not named here
+ * keep their own order after 粗利益率; the outlook comes last. */
+const FLASH_ORDER = ["revenue", "eps", "adjusted-eps", "net-income", "operating-income", "adjusted-net-income", "gross-margin"];
+const flashRank = (key: string) => key.startsWith("guidance-") || key === "capex-guidance" ? 100 : FLASH_ORDER.includes(key) ? FLASH_ORDER.indexOf(key) : 50;
+function flashOrdered<T extends { key: string }>(facts: T[]): T[] {
+  return facts.map((fact, index) => ({ fact, index })).sort((a, b) => flashRank(a.fact.key) - flashRank(b.fact.key) || a.index - b.index).map(item => item.fact);
 }
-/** The opened earnings flash's table, from the result posts behind one row: every figure once, in the site's order (FACT_ORDER), the
- * issuer's figures first. Where the posts disagree, the figures name their sources exactly where mergeResultNews names them in the text. */
+/** One name for the next quarter's revenue outlook (owner, Dec 9): 「次期売上見通し」 / "Next-qtr revenue guide". */
+const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { "guidance-revenue": "次期売上見通し" }, en: { "guidance-revenue": "Next-qtr revenue guide" } };
+
+/** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name and its value in the flash's units, nothing
+ * under it (the comparisons stay on the earnings calendar). */
+export type EarningsFlashRow = { key: string; label: string; value: string; negative: boolean; fact: ResultFact };
+
+/** Figures where higher is better (owner, Dec 9: revenue, EPS, profits, margins; a smaller loss is higher too), and the next quarter's
+ * revenue outlook, compared with the previous release's outlook. Costs, cash and the like get no dot. */
+const TREND_KEYS = new Set(["revenue", "eps", "adjusted-eps", "net-income", "operating-income", "adjusted-operating-income", "adjusted-net-income",
+  "adjusted-ebitda", "gross-margin", "adjusted-gross-margin", "operating-margin", "guidance-revenue"]);
+/** A figure as one number of a kind: an amount (millions, with its currency), a per-share amount, or a percentage; a range or a band by its
+ * middle. null: text that is not one number. */
+function figureNumber(raw: string): { kind: string; n: number } | null {
+  const value = raw.trim();
+  const range = /^((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)-((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)$/.exec(value);
+  if (range) {
+    const [low, high] = [figureNumber(range[1]), figureNumber(range[2])];
+    return low && high && low.kind === high.kind ? { kind: low.kind, n: (low.n + high.n) / 2 } : null;
+  }
+  const band = /^(\S+) ± \S+$/.exec(value);
+  if (band) return figureNumber(band[1]);
+  const amount = parseAmount(value);
+  if (amount) return { kind: `amount:${amount.currency}`, n: amount.millions };
+  const share = parsePerShare(value);
+  if (share) return { kind: `share:${share.currency}`, n: share.value };
+  return /^-?\d+(?:\.\d+)?%$/.test(value) ? { kind: "percent", n: Number(value.slice(0, -1)) } : null;
+}
+/** Against the previous quarter (owner, Dec 9): "up" when the figure is higher than in the company's previous quarterly release, "down" when
+ * lower; null when that release, the same figure in it, or a comparable number is missing, or when the two are equal. Only stored releases
+ * are compared (lib/research/earnings-guidance.ts priorRelease): nothing is estimated. */
+export function quarterTrend(fact: ResultFact, prior: Pick<ResultBrief, "facts"> | null): "up" | "down" | null {
+  if (!prior || !TREND_KEYS.has(fact.key)) return null;
+  const before = prior.facts.find(other => other.key === fact.key);
+  const now = figureNumber(fact.value), then = before ? figureNumber(before.value) : null;
+  if (!now || !then || now.kind !== then.kind || now.n === then.n) return null;
+  return now.n > then.n ? "up" : "down";
+}
+/** The opened earnings flash's table, from the result posts behind one row: one line per figure, the issuer's figure first when posts differ
+ * (a source's name would need a second line, so none is shown: owner, Dec 9). */
 export function earningsFlashTable(briefs: ResultBrief[], lang: "ja" | "en"): EarningsFlashRow[] {
   const sorted = briefs.filter(brief => brief.kind === "earnings")
     .toSorted((a, b) => Number(!a.researchId.startsWith("ir-")) - Number(!b.researchId.startsWith("ir-")));
-  const facts = new Map<string, { fact: ResultFact; publishers: Set<string> }>();
-  const valuesByMetric = new Map<string, Set<string>>();
-  for (const brief of sorted) for (const fact of brief.facts) {
-    const metricKey = JSON.stringify([fact.key, fact.ja, fact.en]);
-    const values = valuesByMetric.get(metricKey) ?? new Set<string>();
-    values.add(fact.value); valuesByMetric.set(metricKey, values);
-    const key = JSON.stringify([metricKey, fact.value, fact.comparisons ?? null]);
-    const entry = facts.get(key) ?? { fact, publishers: new Set<string>() };
-    entry.publishers.add(brief.publisher); facts.set(key, entry);
-  }
-  const conflict = [...valuesByMetric.values()].some(values => values.size > 1);
-  const entries = [...facts.values()];
-  return orderedFacts(entries.map(entry => ({ ...entry, key: entry.fact.key }))).map(({ fact, publishers }) => {
-    const sameMetric = entries.filter(other => other.fact.key === fact.key && other.fact.ja === fact.ja && other.fact.en === fact.en);
+  const facts = sorted.flatMap(brief => brief.facts).filter((fact, index, all) => all.findIndex(other => other.key === fact.key) === index);
+  return flashOrdered(facts).map(fact => {
     const value = headlineValue(fact.value, lang);
-    return { key: fact.key, label: fact[lang], value, negative: /^[−-]/.test(value), note: comparisonNote(fact, lang),
-      sources: !conflict && sameMetric.length < 2 ? null : [...publishers].join(" / ") };
+    return { key: fact.key, label: FLASH_LABEL[lang][fact.key] ?? fact[lang], value, negative: /^[−-]/.test(value), fact };
   });
 }
 

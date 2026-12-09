@@ -7,7 +7,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { earningsFlashTable, earningsHeadline, headlineValue } from "../lib/research/result-news.ts";
+import { earningsFlashTable, earningsHeadline, headlineValue, quarterTrend } from "../lib/research/result-news.ts";
 import { flashRows } from "../lib/research/flash-rows.ts";
 import { buildPublicNews } from "../lib/research/public-news-response.ts";
 
@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 function load(path) {
   const out = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} };
-  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) }) : require(id), mod, mod.exports);
+  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) }) : require(id.startsWith("@/") ? `../${id.slice(2)}.ts` : id), mod, mod.exports);
   return mod.exports;
 }
 const EarningsFlash = load("../app/research/news/earnings-flash.tsx").default;
@@ -59,8 +59,11 @@ test("§2: the seven conversions of the instruction pack, in Japanese and Englis
   }
   assert.equal(headlineValue("$-0.65", "ja").codePointAt(0), 0x2212, "the minus is U+2212, before the $");
   assert.equal(headlineValue("$50.1M", "ja"), "5,010万ドル", "under 1億ドル: 万ドル");
-  // other currencies keep their units (台湾ドル・ウォン・ユーロ)
-  assert.equal(headlineValue("NT$1494.243B", "ja"), "14,942.43億台湾ドル");
+  // other currencies keep their units (台湾ドル・ウォン・ユーロ), in 兆 / T from a trillion (owner, Dec 9)
+  assert.equal(headlineValue("NT$1494.243B", "ja"), "1.49兆台湾ドル");
+  assert.equal(headlineValue("NT$1494.243B", "en"), "NT$1.494T");
+  assert.equal(headlineValue("NT$876.445B", "ja"), "8,764.45億台湾ドル");
+  assert.equal(headlineValue("$201.944B", "ja"), "2,019.44億ドル", "dollars stay in 億");
   assert.equal(headlineValue("NT$29.43", "ja"), "29.43台湾ドル");
   assert.equal(headlineValue("₩39.775593T", "ja"), "39.78兆ウォン");
   assert.equal(headlineValue("€12.95", "ja"), "12.95ユーロ");
@@ -81,20 +84,31 @@ test("§1: two headline lines, the quarter and the first two figures, with no ti
   }
 });
 
-test("§3: the table: every figure once, in the same units, negatives marked, comparisons in one line", () => {
+test("§3 (owner, Dec 9): one line per figure in the 見本's order, one guidance name, no comparisons and no source names", () => {
   const ja = earningsFlashTable([snow], "ja");
   assert.deepEqual(ja.map(row => [row.label, row.value, row.negative]), [
     ["売上高", "17.35億ドル", false], ["EPS（希薄化後）", "−$0.65", true], ["調整後EPS", "$0.57", false], ["純損益", "−2.29億ドル", true],
-    ["粗利益率", "65.9%", false], ["次期の売上見通し", "17.19〜17.24億ドル", false]]);
-  assert.equal(ja[0].note, "予想 17.2億ドル／前年同期 14.42億ドル");
-  assert.equal(ja[1].note, null);
-  assert.equal(earningsFlashTable([snow], "en")[0].note, "Forecast $1.72B · Year ago $1.442B");
-  // sources that disagree are named, as mergeResultNews names them
+    ["粗利益率", "65.9%", false], ["次期売上見通し", "17.19〜17.24億ドル", false]]);
+  assert.deepEqual(Object.keys(ja[0]).sort(), ["fact", "key", "label", "negative", "value"], "nothing under the value");
+  assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr revenue guide");
+  assert.equal(earningsFlashTable([tsm], "ja").at(-1).label, "次期売上見通し", "TSM's 「次四半期見通し 売上高」 too");
+  // the order of the 見本, whatever order the release gave
+  const shuffled = { ...snow, facts: [
+    { key: "guidance-revenue", ja: "次期の売上見通し", en: "Next-quarter revenue outlook", value: "$1.719B-$1.724B" },
+    { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "65.9%" },
+    { key: "adjusted-net-income", ja: "調整後純利益", en: "Adjusted net income", value: "$221.0M" },
+    { key: "operating-income", ja: "営業損益", en: "Operating income / (loss)", value: "$-225.1M" },
+    { key: "net-income", ja: "純損益", en: "Net income / (loss)", value: "$-228.789M" },
+    { key: "adjusted-eps", ja: "調整後EPS", en: "Adjusted EPS", value: "$0.57" },
+    { key: "eps", ja: "EPS（希薄化後）", en: "Diluted EPS", value: "$-0.65" },
+    { key: "revenue", ja: "売上高", en: "Revenue", value: "$1.735375B" }] };
+  assert.deepEqual(earningsFlashTable([shuffled], "ja").map(row => row.label),
+    ["売上高", "EPS（希薄化後）", "調整後EPS", "純損益", "営業損益", "調整後純利益", "粗利益率", "次期売上見通し"]);
+  assert.deepEqual(earningsHeadline(shuffled).lines.ja.figures, ["売上17.35億ドル", "EPS −$0.65"]);
+  // posts that differ: one line per figure, the issuer's first, no source name
   const post = { ...crm, id: "9003", researchId: "x-result-9003", publisher: "Wall St Engine", url: "https://x.com/wallstengine/status/9003",
     facts: [{ key: "revenue", ja: "売上高", en: "Revenue", value: "$11.6B" }] };
-  const both = earningsFlashTable([post, crm], "ja");
-  assert.deepEqual(both.filter(row => row.key === "revenue").map(row => [row.value, row.sources]), [["116.3億ドル", "Salesforce IR (SEC 8-K)"], ["116億ドル", "Wall St Engine"]]);
-  assert.equal(earningsFlashTable([crm], "ja").every(row => row.sources === null), true);
+  assert.deepEqual(earningsFlashTable([post, crm], "ja").map(row => [row.label, row.value]), [["売上高", "116.3億ドル"], ["EPS（希薄化後）", "$2.47"]]);
 });
 
 test("ハイテク速報 rows: SNOW / CRM / TSM carry the new headline and table, no raw value anywhere; a numberless row keeps its text", () => {
@@ -105,7 +119,8 @@ test("ハイテク速報 rows: SNOW / CRM / TSM carry the new headline and table
     for (const ticker of ["SNOW", "CRM", "TSM"]) {
       const { flash } = by(ticker);
       assert.ok(flash, ticker);
-      assert.doesNotMatch(JSON.stringify(flash), RAW, ticker);
+      // what is shown (each line keeps the release's own figure only to compare it with the previous quarter)
+      assert.doesNotMatch(JSON.stringify({ ...flash, table: flash.table.map(row => [row.label, row.value]) }), RAW, ticker);
       assert.doesNotMatch(flash.period + flash.figures.join(""), new RegExp(ticker));
       const html = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang, open: true }));
       assert.doesNotMatch(html, RAW, ticker);
@@ -118,7 +133,7 @@ test("ハイテク速報 rows: SNOW / CRM / TSM carry the new headline and table
   }
   // TSM keeps the currency it reported in
   const tsmJa = flashRows(feed, {}, "ja").find(row => row.tickers[0] === "TSM").flash;
-  assert.deepEqual(tsmJa.figures, ["売上14,942.43億台湾ドル", "EPS 29.43台湾ドル"]);
+  assert.deepEqual(tsmJa.figures, ["売上1.49兆台湾ドル", "EPS 29.43台湾ドル"]);
 });
 
 test("the collapsed and FREE rows: the headline alone; the opened row: the table; the page uses it for earnings rows", () => {
@@ -130,10 +145,35 @@ test("the collapsed and FREE rows: the headline alone; the opened row: the table
   const pro = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true }));
   assert.match(pro, /<details/);
   assert.match(pro, /17\.19〜17\.24億ドル/);
-  assert.match(pro, /予想 17\.2億ドル／/);
+  assert.doesNotMatch(pro, /予想|前年同期|前回/);
   const page = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
-  assert.match(page, /row\.flash \? <EarningsFlash flash=\{row\.flash\} lang=\{lang\} open=\{full\} \/>/);
+  assert.match(page, /row\.flash \? <EarningsFlash flash=\{row\.flash\} lang=\{lang\} open=\{full\} prior=\{priors\[row\.id\] \?\? null\} \/>/);
+  assert.match(page, /const priors = usePriorQuarters\(shown, full\);/);
   const css = readFileSync(new URL("../app/research/news/earnings-flash.module.css", import.meta.url), "utf8");
   assert.match(css, /padding:7px 0/);
-  assert.match(css, /@media \(max-width:400px\)\{\.value\{font-size:12\.5px\}\}/);
+  assert.match(css, /@media \(max-width:400px\)\{\.label,\.value\{font-size:12\.5px\}\}/);
+  assert.doesNotMatch(css, /letter-spacing|font-size:(?:[0-9]|1[01]|12(?:\.[0-4])?)px/, "never below 12.5px, never squeezed");
+  assert.match(css, /\.trend\{position:absolute;/, "the dot takes no width of its own");
+});
+
+test("dots against the previous quarter (owner, Dec 9): from the stored previous release only; a smaller loss is up; none without it", () => {
+  const prior = { facts: [
+    { key: "revenue", ja: "売上高", en: "Revenue", value: "$1.6B" }, { key: "eps", ja: "EPS", en: "EPS", value: "$-0.88" },
+    { key: "net-income", ja: "純損益", en: "Net income", value: "$-200.0M" }, { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "65.9%" },
+    { key: "guidance-revenue", ja: "次期", en: "Next", value: "$1.6B-$1.65B" }, { key: "adjusted-eps", ja: "調整後EPS", en: "Adj. EPS", value: "NT$0.50" }] };
+  const trend = key => quarterTrend(snow.facts.find(fact => fact.key === key), prior);
+  assert.equal(trend("revenue"), "up");
+  assert.equal(trend("eps"), "up", "−$0.65 after −$0.88: a smaller loss");
+  assert.equal(trend("net-income"), "down", "−2.29億 after −2.00億: a larger loss");
+  assert.equal(trend("gross-margin"), null, "the same: no dot");
+  assert.equal(trend("guidance-revenue"), "up", "against the previous release's outlook, by the middle");
+  assert.equal(trend("adjusted-eps"), null, "another currency: not compared");
+  assert.equal(quarterTrend(snow.facts[0], null), null, "no stored previous release: no dot");
+  assert.equal(quarterTrend({ key: "operating-expenses", ja: "", en: "", value: "$2B" }, { facts: [{ key: "operating-expenses", ja: "", en: "", value: "$1B" }] }), null, "costs get no dot");
+  const flash = flashRows({ resultBriefs: [snow] }, {}, "ja").find(row => row.kind === "earnings").flash;
+  const html = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true, prior }));
+  assert.equal((html.match(/aria-label="前の四半期より増加"/g) ?? []).length, 3);
+  assert.equal((html.match(/aria-label="前の四半期より減少"/g) ?? []).length, 1);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true })), /前の四半期/);
+  assert.deepEqual(flash.basis, { ticker: "SNOW", period: "Q3 FY2027", publishedAt: "2026-12-02T21:08:00Z" });
 });

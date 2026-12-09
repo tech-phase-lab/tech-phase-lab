@@ -25,7 +25,9 @@ export type FlashRow = {
   facts?: string[];
   /** Earnings rows with figures (earnings-flash-1208): the two headline lines (the quarter; the first two figures, each kept whole) and
    * the opened table. `prose`: a company release's own text beyond those figures, shown after the table as before. */
-  flash?: { period: string; figures: string[]; table: EarningsFlashRow[]; prose?: string };
+  flash?: { period: string; figures: string[]; table: EarningsFlashRow[]; prose?: string;
+    /** The release the table shows, to find the same company's previous quarterly release (the dots against the previous quarter). */
+    basis: Pick<ResultBrief, "ticker" | "period" | "publishedAt"> };
 };
 
 /** An earnings row's headline and table (earnings-flash-1208), from the result posts behind it; none for a row without figures (the
@@ -38,7 +40,8 @@ function flashLayout(urls: string[], briefs: ResultBrief[], body: string, lang: 
   if (!headline) return {};
   const repeats = behind.flatMap(brief => brief.facts.map(fact => `${fact[lang]}${lang === "ja" ? "：" : ": "}`));
   const prose = body.split(/\n+/).map(line => line.trim()).filter(line => line && !repeats.some(start => line.startsWith(start))).join("\n\n");
-  return { flash: { ...headline.lines[lang], table: earningsFlashTable(behind, lang), ...(prose ? { prose } : {}) } };
+  const { ticker, period, publishedAt } = behind[0];
+  return { flash: { ...headline.lines[lang], table: earningsFlashTable(behind, lang), ...(prose ? { prose } : {}), basis: { ticker, period, publishedAt } } };
 }
 
 /** Sort key: a date-only row sits at the start of its day. */
