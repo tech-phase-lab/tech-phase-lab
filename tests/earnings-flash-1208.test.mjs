@@ -213,7 +213,6 @@ test("Dec 9 fixes: standard names whatever the filing calls them, one period for
   const history = JSON.parse(readFileSync(new URL("../lib/research/earnings-results-history.json", import.meta.url), "utf8")).resultBriefs;
   const of = ticker => history.find(brief => brief.ticker === ticker);
   // SK hynix: 「当期利益（暫定・兆ウォン）」 is 純損益; the unit comes from the value
-  assert.deepEqual(earningsHeadline(of("SKHY")).lines.ja.figures, ["売上₩104.62兆", "純損益₩39.78兆"]);
   assert.deepEqual(earningsFlashTable([of("SKHY")], "ja").map(row => row.label), ["売上高", "純損益", "営業損益"]);
   assert.deepEqual(earningsFlashTable([of("SKHY")], "en").map(row => row.label), ["Revenue", "Net income", "Operating income"]);
   // a full-year outlook is not called the next quarter's
@@ -234,22 +233,14 @@ test("Dec 9 fixes: standard names whatever the filing calls them, one period for
   // English headline: Rev, one decimal in B, T for trillions
   assert.deepEqual(earningsHeadline(of("AMZN")).lines.en.figures, ["Rev $201.9B", "EPS $1.89"]);
   assert.deepEqual(earningsHeadline(of("TSM")).lines.en.figures, ["Rev NT$1.49T", "EPS NT$29.43"]);
-  assert.deepEqual(earningsHeadline(of("NBIS")).lines.en.figures, ["Rev $980.8M", "Net income -$37.5M"]);
 });
 
-test("choice A (pending, off): a second figure that is the net income reads 黒字 / 赤字 only when switched on", async () => {
-  const { flashHeadlineOptions } = await import("../lib/research/result-news.ts");
+test("owner, Dec 9: a company without an EPS shows its revenue alone in the headline", () => {
   const history = JSON.parse(readFileSync(new URL("../lib/research/earnings-results-history.json", import.meta.url), "utf8")).resultBriefs;
   const of = ticker => history.find(brief => brief.ticker === ticker);
-  assert.equal(flashHeadlineOptions.profitWords, false, "off until the owner decides");
-  assert.deepEqual(earningsHeadline(of("NBIS")).lines.ja.figures, ["売上9.81億ドル", "純損益−3,750万ドル"]);
-  flashHeadlineOptions.profitWords = true;
-  try {
-    assert.deepEqual(earningsHeadline(of("NBIS")).lines.ja.figures, ["売上9.81億ドル", "赤字3,750万ドル"]);
-    assert.deepEqual(earningsHeadline(of("IONQ")).lines.ja.figures, ["売上1.74億ドル", "黒字5.64億ドル"]);
-    assert.deepEqual(earningsHeadline(of("NBIS")).lines.en.figures, ["Rev $980.8M", "Loss $37.5M"]);
-    assert.deepEqual(earningsHeadline(of("IONQ")).lines.en.figures, ["Rev $173.8M", "Profit $564M"]);
-    assert.deepEqual(earningsHeadline(of("NVDA")).lines.ja.figures.length, 2);
-    assert.match(earningsHeadline(of("NVDA")).lines.ja.figures[1], /^EPS /, "EPS second: unchanged");
-  } finally { flashHeadlineOptions.profitWords = false; }
+  assert.deepEqual(earningsHeadline(of("NBIS")).lines, { ja: { period: "Q3 2026決算", figures: ["売上9.81億ドル"] }, en: { period: "Q3 2026 earnings", figures: ["Rev $981M"] } });
+  assert.deepEqual(earningsHeadline(of("IONQ")).lines.ja.figures, ["売上1.74億ドル"]);
+  assert.deepEqual(earningsHeadline(of("SKHY")).lines.ja.figures, ["売上₩104.62兆"]);
+  assert.deepEqual(earningsHeadline(of("NVDA")).lines.ja.figures, ["売上1,158億ドル", "EPS $2.70"]);
+  assert.doesNotMatch(readFileSync(new URL("../lib/research/result-news.ts", import.meta.url), "utf8"), /profitWords|flashHeadlineOptions/);
 });

@@ -114,7 +114,7 @@ test("P18 (as replaced by earnings-flash-1208): the headline is the quarter and 
   assert.match(update.bodyEn, /Revenue: \$1\.735375B/);
   assert.match(update.bodyJa, /EPS（希薄化後）：\$-0\.65/);
   const small = earningsHeadline(brief([{ key: "revenue", ja: "売上高", en: "Revenue", value: "$50.1M" }, { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "58.4%" }]));
-  assert.deepEqual({ ja: small.ja, en: small.en }, { ja: "Q3 FY2027決算：売上5,010万ドル・粗利益率58.4%", en: "Q3 FY2027 earnings: Rev $50.1M · Gross margin 58.4%" });
+  assert.deepEqual({ ja: small.ja, en: small.en }, { ja: "Q3 FY2027決算：売上5,010万ドル", en: "Q3 FY2027 earnings: Rev $50M" }, "no EPS: revenue alone (owner, Dec 9)");
   assert.equal(earningsHeadline(brief([])), null);                                   // an "announced" line keeps its own headline
   assert.equal(earningsHeadline(brief(snow, { researchId: "ir-monthly-1" })), null); // TSMC's monthly revenue card is not a quarter
 });

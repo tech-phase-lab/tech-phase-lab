@@ -65,39 +65,34 @@ export function headlineValue(raw: string, lang: "ja" | "en"): string {
   }
   return value;
 }
-/** The English headline's figure, short enough for one line (owner, Dec 9): $201.9B (one decimal in B), $980.8M, NT$1.49T / ₩104.62T
- * (two in T); a per-share amount as in the table. */
+/** The English headline's figure, short enough for one line (owner, Dec 9): $201.9B (one decimal in B), $981M (none in M), NT$1.49T /
+ * ₩104.62T (two in T); a per-share amount as in the table. */
 function headlineValueEn(raw: string): string {
   const amount = parseAmount(raw.trim());
   if (!amount) return headlineValue(raw, "en");
   const { currency } = amount, abs = Math.abs(amount.millions), sign = amount.millions < 0 ? "-" : "";
-  const [size, unit, places] = abs >= 1_000_000 ? [1_000_000, "T", 2] : abs >= 1000 ? [1000, "B", 1] : [1, "M", 1];
+  const [size, unit, places] = abs >= 1_000_000 ? [1_000_000, "T", 2] : abs >= 1000 ? [1000, "B", 1] : [1, "M", 0];
   return `${sign}${EN_PREFIX[currency]}${grouped(trimmed(abs / size, places))}${unit}`;
 }
-/** The owner's choice A (Dec 9, pending): a second headline figure that is the net income reads 「黒字5.64億ドル」 / 「赤字3,750万ドル」
- * ("Profit $564M" / "Loss $37.5M") instead of 「純損益…」. Off until the owner decides; flip `profitWords` to show it. */
-export const flashHeadlineOptions = { profitWords: false };
 const HEADLINE_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" },
   en: { revenue: "Rev", eps: "EPS", "adjusted-eps": "Adj. EPS" } };
-const headlineFigure = (fact: ResultFact, lang: "ja" | "en", second: boolean) => {
+const headlineFigure = (fact: ResultFact, lang: "ja" | "en") => {
   const value = lang === "ja" ? headlineValue(fact.value, "ja") : headlineValueEn(fact.value);
-  if (second && fact.key === "net-income" && flashHeadlineOptions.profitWords && parseAmount(fact.value.trim())?.millions) {
-    const loss = /^[−-]/.test(value), bare = value.replace(/^[−-]/, "");
-    return lang === "ja" ? `${loss ? "赤字" : "黒字"}${bare}` : `${loss ? "Loss" : "Profit"} ${bare}`;
-  }
   const label = HEADLINE_LABEL[lang][fact.key] ?? flashLabel(fact, lang);
   return `${label}${lang === "en" || /[A-Za-z)]$/.test(label) ? " " : ""}${value}`;
 };
 /** An earnings flash's headline (earnings-flash-1208 §1, replacing member-audit-1208 P18): two lines under the 「SNOW 決算」 line, never
  * the ticker again: the quarter in one form (「Q3 FY2027決算」 / "Q3 FY2027 earnings", lib/research/flash-period.ts), then its first two
- * figures joined by 「・」 / " · " (「売上17.35億ドル・EPS −$0.65」 / "Rev $1.7B · EPS -$0.65"). `lines.*.figures` keeps each figure whole,
+ * figures joined by 「・」 / " · " (「売上17.35億ドル・EPS −$0.65」 / "Rev $1.7B · EPS -$0.65"); a company without an EPS shows its revenue
+ * alone (owner, Dec 9: 「売上9.81億ドル」 / "Rev $981M"). `lines.*.figures` keeps each figure whole,
  * so a narrow screen breaks only after the 「・」. ja / en: the same headline on one line. null: not an earnings flash with figures. */
 export function earningsHeadline(result: ResultBrief): { ja: string; en: string; lines: Record<"ja" | "en", { period: string; figures: string[] }> } | null {
   if (result.kind !== "earnings" || !result.facts.length || result.researchId.startsWith("ir-monthly-")) return null;
-  const first = flashOrdered(result.facts).slice(0, 2), period = flashPeriod(result.ticker, result.period);
+  const ordered = flashOrdered(result.facts), period = flashPeriod(result.ticker, result.period);
+  const first = ordered.slice(0, ordered.some(fact => fact.key === "eps" || fact.key === "adjusted-eps") ? 2 : 1);
   const lines = {
-    ja: { period: `${period}決算`, figures: first.map((fact, index) => headlineFigure(fact, "ja", index === 1)) },
-    en: { period: `${period} earnings`, figures: first.map((fact, index) => headlineFigure(fact, "en", index === 1)) },
+    ja: { period: `${period}決算`, figures: first.map(fact => headlineFigure(fact, "ja")) },
+    en: { period: `${period} earnings`, figures: first.map(fact => headlineFigure(fact, "en")) },
   };
   return { ja: `${lines.ja.period}：${lines.ja.figures.join("・")}`, en: `${lines.en.period}: ${lines.en.figures.join(" · ")}`, lines };
 }
