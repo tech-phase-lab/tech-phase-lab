@@ -121,7 +121,8 @@ test("the watchlist never draws this device's stored price as the row's price; t
       if (id === "@/lib/research/favorite-lists") return { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 };
       if (id === "@/lib/research/watchlist-session") return { quoteForSession: q => q ?? null };
       if (id === "@/lib/research/watchlist-freshness") return { quoteFreshness: () => "recent", freshnessLabel: () => "" };
-      if (id === "@/lib/research/watchlist-chart") return { favoriteIntradayChart: () => null };
+      if (id === "@/lib/research/watchlist-chart") return { favoriteIntradayChart: () => null, watchlistSessionChart: () => null };
+      if (id === "@/lib/research/watchlist-close-view") return require("../lib/research/watchlist-close-view.ts");
       if (id === "./use-watchlist-selection") return { useWatchlistSelection: () => ["default", () => {}] };
       if (id === "../use-research-language") return { useResearchLanguage: () => ["ja", () => {}] };
       if (id === "./use-quote-clock") return { useQuoteClock: () => Date.now() };

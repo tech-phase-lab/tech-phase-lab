@@ -61,6 +61,7 @@ function quoteCard(minute) {
     "./star-button": { default: () => null },
     "@/lib/research/display-time": displayTime,
     "@/lib/research/us-market-session": session,
+    "@/lib/research/watchlist-close-view": require("../lib/research/watchlist-close-view.ts"),
     "./use-minute": { useMinute: () => minute },
   });
 }
