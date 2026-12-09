@@ -4,6 +4,7 @@ import { tidyJapanese } from "./ja-text.ts";
 import { calendarEvents, dateOnlyEarnings } from "./calendar.ts";
 import { CONTRIBUTOR_OPINION_EN } from "./contributor-opinion.ts";
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from "./marketing-showcase.ts";
+import { FEATURE_STORY_EN, FEATURE_STORY_JA } from "./feature-story.ts";
 import { offSubject } from "./company-subjects.ts";
 import { nonUsName } from "./non-us-names.ts";
 import companySubjects from "./company-subjects.json" with { type: "json" };
@@ -168,9 +169,9 @@ export const CONCRETE_EVENT = new RegExp([
 const LOW_VALUE_JA = /株式市場(?:本日|今日)|(?:本日|今日)の株式市場|[(（]\s*ライブ(?:中継|更新|ブログ)?\s*[)）]|ライブ(?:中継|更新|ブログ)\s*$|注目すべき.{0,30}(?:銘柄|株)|買うべき.{0,20}(?:銘柄|株)|(?:銘柄|株)\d+選|(?:意味|意義)(?:とは|するもの)|(?:意味|意義)すること\s*$|の読み方|知っておくべき(?:こと|点)|投資家が知るべき|(?:にとっての意味|に与える影響とは|が意味すること|は何を意味|にとって何を意味)\s*$|オプション[・･]?チェーン|(?:本日|今日)のチャート|ポッドキャスト|ウェビナー|何が変わった|タスクバー|(?:^|[\s。、])@[A-Za-z_][A-Za-z0-9_]{2,}|もう一つの(?:関係|つながり|繋がり|接点|顔|側面)|(?:意外|隠れた|知られざる|秘密)(?:な|の)?(?:関係|つながり|繋がり|接点)|(?:デニーズ|Denny.s|マクドナルド|ウェンディーズ|バーガーキング|タコベル|ケンタッキー|KFC|スターバックス|チポトレ|ドミノ[・･]?ピザ|ピザハット|ダイナー|レストランチェーン|ファストフード)(?:が|は).{0,40}(?:CEO|創業者).{0,30}(?:歓迎|祝福|祝|称え|たたえ|感謝|招待)|革ジャン|レザージャケット|自撮り/; // @handles: teasers whose answer is in an article we do not carry (owner, Oct 26); もう一つの関係 teasers, brand stunts naming a CEO and celebrity trivia (owner, Nov 26)
 /** GuruFocus templates ("GF Score", "GF Value"), as they were translated (owner, Nov 21). */
 const GF_TEMPLATE_JA = /GF\s?(?:評価|スコア|バリュー|レーティング)/;
-const lowValueEn = (text: string) => LOW_VALUE.test(text) || ((LOW_VALUE_SOFT.test(text) || MARKETING_SHOWCASE_EN.test(text)) && !CONCRETE_EVENT.test(text));
+const lowValueEn = (text: string) => LOW_VALUE.test(text) || ((LOW_VALUE_SOFT.test(text) || MARKETING_SHOWCASE_EN.test(text) || FEATURE_STORY_EN.test(text)) && !CONCRETE_EVENT.test(text));
 /** ``english`` is the English headline of a translated ``text``: a Japanese explainer phrase is not dropped when the English one reports an event. */
-export const lowValue = (text: string, english = text) => lowValueEn(text) || GF_TEMPLATE_JA.test(text) || ((LOW_VALUE_JA.test(text) || MARKETING_SHOWCASE_JA.test(text)) && !CONCRETE_EVENT.test(english));
+export const lowValue = (text: string, english = text) => lowValueEn(text) || GF_TEMPLATE_JA.test(text) || ((LOW_VALUE_JA.test(text) || MARKETING_SHOWCASE_JA.test(text) || FEATURE_STORY_JA.test(text)) && !CONCRETE_EVENT.test(english));
 
 const NOT_NEWS = [
   /\$[^$\n]{1,80}\([A-Z.]{1,8}\.US\)\$/,                       // community posts: $NVIDIA (NVDA.US)$
@@ -218,7 +219,8 @@ const NOT_NEWS = [
   INSIDER_FILING, INSIDER_FILING_JA, // insiders' share filings: on クジラの足あと, not ハイテク速報 (audit Dec 8, A3)
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
- * prediction mills and consumer how-to blogs, and a link from any feed to GuruFocus, a social-media post or an options-chain page, are not
+ * prediction mills and consumer how-to blogs (owner, Dec 9: also commentary sites such as Fair Observer and Deepwater, and the consumer-hardware
+ * leak sites Notebookcheck, Wccftech and VideoCardz), and a link from any feed to GuruFocus, a social-media post or an options-chain page, are not
  * company news. The same lists are GNEWS_DROP_PUBLISHERS and NOISE_URL_PATTERN in scripts/research/company_wire.py, which drops such rows
  * before translation; keep them in step (a test compares them). Publishers are compared like publisher_key there (no case, spaces,
  * punctuation or leading "The"). */
@@ -230,6 +232,7 @@ export const NOISE_PUBLISHERS = [
   "24/7 Wall St.", "Kalkine", "Kalkine Media", "kalkine.ca", "kalkine.com", "Blockchain News", "TradingNEWS",
   "Windows Central", "Windows Latest", "Neowin", "How-To Geek", "MakeUseOf", "XDA Developers", "XDA", "Android Authority",
   "Android Police", "Search Engine Roundtable", "Lifehacker", "gHacks", "Laptop Mag", "Tom's Guide", "Pureinfotech",
+  "Fair Observer", "Deepwater Asset Management", "Notebookcheck", "Wccftech", "VideoCardz",
 ];
 export const NOISE_URL = new RegExp([
   String.raw`^https?://(?:[\w-]+\.)*(?:gurufocus\.com|linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|threads\.net`,
