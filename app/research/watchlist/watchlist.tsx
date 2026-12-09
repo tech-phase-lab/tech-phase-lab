@@ -33,7 +33,7 @@ import { useMinute } from "../price/use-minute";
 import { useIdentitySignedIn } from "../identity-provider";
 import { shownExtended } from "@/lib/research/market-quote";
 import { useDesktopTable, CapCell } from "./desktop-table";
-import { ROW_HOLD_MS, rowsWaitForQuotes } from "@/lib/research/watchlist-first-paint";
+import { heldLogoSrc, heldLogoTickers, ROW_HOLD_MS, rowsWaitForQuotes } from "@/lib/research/watchlist-first-paint";
 import type { Language } from "@/lib/research/data";
 
 type Company = { ticker: string; name: string; sector?: { ja: string; en: string }; exchange?: string };
@@ -169,7 +169,17 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
   const [holdOver, setHoldOver] = useState(false);
   useEffect(() => { if (!listsRead) return; const timer = setTimeout(() => setHoldOver(true), ROW_HOLD_MS); return () => clearTimeout(timer); }, [listsRead]);
   const [rowsShown, setRowsShown] = useState(false);
-  const holdRows = !rowsShown && rowsWaitForQuotes({ listsRead, count: favorites.length, quotesLoaded, holdOver });
+  // Speed-1209: the first rows' logo tiles are loaded before the rows appear (they had filled in about 0.1 s after the prices).
+  const logoKey = listsRead && !rowsShown ? heldLogoTickers(favorites).join(",") : "";
+  const [logosDone, setLogosDone] = useState("");
+  useEffect(() => {
+    if (!logoKey) return;
+    let alive = true, left = logoKey.split(",").length;
+    const settle = () => { if (--left === 0 && alive) setLogosDone(logoKey); };
+    for (const ticker of logoKey.split(",")) { const image = new Image(); image.onload = image.onerror = settle; image.src = heldLogoSrc(ticker); }
+    return () => { alive = false; };
+  }, [logoKey]);
+  const holdRows = !rowsShown && rowsWaitForQuotes({ listsRead, count: favorites.length, quotesLoaded, holdOver, logosReady: logoKey === "" || logosDone === logoKey });
   if (listsRead && !holdRows && !rowsShown) setRowsShown(true);
   const listsLoading = !listsRead || holdRows;
   // The toolbar is the same in the loading state and with the rows (startup-followup, Dec 9: it was an empty bar that filled in afterwards).

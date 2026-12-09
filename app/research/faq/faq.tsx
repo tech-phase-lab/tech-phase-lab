@@ -73,12 +73,6 @@ const questions = [
     "Is this investment advice?",
     "いいえ。企業調査と学習のための一般情報で、特定の銘柄の売買を勧めたり、利益を保証したりするものではありません。",
     "No. We provide general information for company research and learning, not recommendations to buy or sell specific stocks or guarantees of returns."
-  ],
-  [
-    "銀行口座から払えますか？",
-    "Can I pay from my bank account?",
-    "はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。",
-    "Yes, through PayPal. Choose “Bank” on the PayPal screen. If it’s your first time, you’ll add your account there."
   ]
 ] as const;
 
@@ -89,13 +83,18 @@ export default function Faq({ phoneRequest = false }: { phoneRequest?: boolean }
   // The server already knows from the request (page.tsx), so a phone gets the guide in the first HTML instead of having it pushed in above
   // the other answers after the page has opened (owner, Nov 18: pages that open in steps).
   const phone = useSyncExternalStore(() => () => {}, () => /iPhone|iPad|Android/.test(navigator.userAgent), () => phoneRequest);
-  // A link to #add-to-home (the account menu) arrives before the phone-only guide is drawn, so scroll to it once it is.
-  useEffect(() => { if (phone && window.location.hash === "#add-to-home") document.getElementById("add-to-home")?.scrollIntoView(); }, [phone]);
+  // Every question starts closed (owner, Dec 9). A link to #add-to-home (the account menu) opens the phone-only guide and scrolls to it once it is drawn.
+  useEffect(() => {
+    if (!phone || window.location.hash !== "#add-to-home") return;
+    const guide = document.getElementById("add-to-home");
+    if (guide instanceof HTMLDetailsElement) guide.open = true;
+    guide?.scrollIntoView();
+  }, [phone]);
   return <ResearchToolShell lang={lang} setLang={setLang} eyebrow="FAQ" title={ja ? "よくある質問・使い方" : "FAQ & help"} description={ja ? "利用方法、PRO会員、質問についてのご案内です。" : "Quick answers about getting started, PRO, and Ask Rizel."}>
     <nav className={styles.localNav} aria-label={ja ? "案内メニュー" : "Help menu"}><Link href="/research/learn">{ja ? "米国株のはじめ方" : "US stock basics"}</Link><span aria-current="page">{ja ? "よくある質問" : "FAQ"}</span></nav>
     <div className={styles.steps}>
       {/* First item (owner, Nov 5): how to add the app to the iPhone Home Screen. */}
-      {phone && <details className={styles.card} id="add-to-home" open><summary><span className={styles.number}>01</span><strong>{ja ? "ホーム画面に追加するには？" : "How do I add Tech Phase to my Home Screen?"}</strong></summary>
+      {phone && <details className={styles.card} id="add-to-home"><summary><span className={styles.number}>01</span><strong>{ja ? "ホーム画面に追加するには？" : "How do I add Tech Phase to my Home Screen?"}</strong></summary>
         <p>{ja ? <><b>iPhoneのSafari</b>で開いて、次の順に操作します。ChromeなどSafari以外で開いている場合は、アドレスをコピーして、Safariに貼り付けて開いてください。</> : <>Open the site in <b>Safari on iPhone</b> and follow these steps. If you&apos;re using Chrome or another browser, copy the address and paste it into Safari first.</>}</p>
         <ol className={styles.addSteps}>
           <li>{ja ? <>画面の下の<b>共有</b>ボタンをタップ</> : <>Tap the <b>Share</b> button at the bottom</>}</li>

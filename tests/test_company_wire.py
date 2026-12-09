@@ -636,6 +636,26 @@ class LowValueTests(unittest.TestCase):
                             'Nvidia unveils Rubin Ultra at GTC conference', 'iQIYI Announces Receipt of Minimum Bid Price Notice from Nasdaq',
                             'Amazon to launch Amazon Autos in UK in early 2027 in first expansion beyond US')
 
+    # Owner, Dec 9: 速報 listed a Deepwater take, Notebookcheck's "everything we know" round-up and Fair Observer's "AI Drama ... Saga".
+    FEATURE_STORIES = ("Jensen Huang's 'superpower' is also Nvidia's 'super weakness': Deepwater",
+                       'AMD Zen 6 desktop: everything we know so far about Ryzen 10000', 'AI Drama — Anthropic IPO and Jensen Huang’s NVIDIA Saga',
+                       'CoreWeave: The Worst Of The Neoclouds (NASDAQ:CRWV)', "Elon Musk's Tesla-SpaceX mega-merger was never going to add up",
+                       'Nvidia GeForce RTX 5080 Super specs leak', 'The untold story of how Nvidia bet everything on CUDA')
+    FEATURE_NEAR_MISSES = ('AMD launches Ryzen 10000 desktop processors', 'AMD Ryzen 10000 delayed to 2027, sources say',
+                           'Nvidia RTX 50 shortage pushes graphics card prices up', 'Micron raises fiscal Q1 guidance on HBM demand',
+                           'Goldman Sachs Slashes SanDisk Price Target to $180 From $250, Keeps Buy Rating', 'Spotify cuts 5% of its jobs',
+                           'Nvidia’s Stumble Created an AI Leadership Void—Anthropic Just Raised $107 Billion to Fill It',
+                           "Oracle's CEO on Its Big AI Bet: ‘The Industry's in a Bit of an Arms Race'")
+
+    def test_feature_stories_and_leak_roundups_are_dropped_before_translation(self):
+        self.assertEqual([t for t in self.FEATURE_STORIES if not company_wire.hidden_title(t)], [])
+        self.assertEqual([t for t in self.FEATURE_NEAR_MISSES if company_wire.hidden_title(t)], [])
+        row = lambda publisher: {'title': 'Nvidia agrees to buy Groq for $20 billion', 'publisher': publisher, 'source': 'gnews',
+                                 'url': 'https://news.google.com/rss/articles/x'}
+        for publisher in ('Fair Observer', 'Notebookcheck', 'Wccftech', 'VideoCardz', 'Deepwater Asset Management'):
+            self.assertTrue(company_wire.locally_rejected(row(publisher)), publisher)
+        self.assertFalse(company_wire.locally_rejected(row('Reuters')))
+
     def test_marketing_showcases_are_dropped_and_launches_kept(self):
         self.assertEqual([t for t in self.SHOWCASES if not company_wire.hidden_title(t)], [])
         self.assertEqual([t for t in self.SHOWCASE_NEAR_MISSES if company_wire.hidden_title(t)], [])

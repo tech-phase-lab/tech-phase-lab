@@ -46,7 +46,9 @@ test("注目トピック keeps only its stories, without impact texts or the res
 
 test("pages: a kept view appears only after the check confirmed PRO; the hint's removal clears them", () => {
   const flash = read("app/research/news/flash-page.tsx");
-  assert.match(flash, /if \(initial \|\| keptShown\.current \|\| !memberSettled \|\| !full\) return;/);
+  // Speed-1209: ハイテク速報 no longer draws the device's last view first (it was replaced by the newer list once read); old copies are removed.
+  assert.doesNotMatch(flash, /readLastView|writeLastView/);
+  assert.match(flash, /useEffect\(\(\) => \{ forgetLastView\("alerts"\); \}, \[\]\);/);
   assert.match(flash, /const full = memberPlan === "pro" \|\| ownerAccount \|\| ownerRole;/);
   assert.match(flash, /const rows = full \? allRows : freeFlashRows\(allRows/);
   // The server's FREE view with a browser that is PRO after all: both feeds are read at once.

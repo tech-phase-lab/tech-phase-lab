@@ -1,5 +1,6 @@
 import { parsePlanMutation, parsePlanSnapshot, type PlanInput, type PlanSnapshot } from "./plan-data.ts";
 import { forget, remember } from "./view-memory.ts";
+import { takePrefetched } from "./home-prefetch.ts";
 export class PlanClientError extends Error {
  readonly kind: "signed-out"|"denied"|"conflict"|"invalid"|"rate-limited"|"unavailable";
  readonly snapshot?: PlanSnapshot;
@@ -11,8 +12,11 @@ export async function requestPlan(mutation?: { plan: PlanInput; baseRevision: nu
   const body = mutation ? JSON.stringify(parsePlanMutation("PUT",mutation)) : undefined;
   if (body && new TextEncoder().encode(body).length > 16384) throw new PlanClientError("invalid");
   const timeout = AbortSignal.timeout(25000);
-  const response = await fetcher("/api/resolute/plan", { method: mutation ? "PUT" : "GET", credentials: "same-origin",
-   cache: "no-store", redirect: "error", signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
+  const signals = signal ? AbortSignal.any([signal,timeout]) : timeout;
+  // A GET may be served by the home's early answer (home-prefetch.ts).
+  const early = !mutation && fetcher === fetch ? await takePrefetched("/api/resolute/plan", signals) : null;
+  const response = early ?? await fetcher("/api/resolute/plan", { method: mutation ? "PUT" : "GET", credentials: "same-origin",
+   cache: "no-store", redirect: "error", signal: signals,
    ...(body ? { headers: { "Content-Type": "application/json" }, body } : {}) });
   if (response.status === 401 || response.status === 403) forget("plan");
   if (response.status === 401) throw new PlanClientError("signed-out");

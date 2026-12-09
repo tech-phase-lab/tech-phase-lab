@@ -6,6 +6,7 @@ import { useResearchLanguage } from "./use-research-language";
 import { useAlertsUnread } from "./use-alerts-unread";
 import { effectiveHash, rememberHash } from "@/lib/research/view-hash";
 import { registerResoluteSlot } from "@/lib/research/resolute-slot";
+import { warmWatchlist } from "@/lib/research/watchlist-warm";
 import styles from "./bottom-nav.module.css";
 
 function subscribe(notify: () => void) {
@@ -96,7 +97,8 @@ export default function BottomNav() {
     <nav ref={bar} data-bottom-nav className={styles.bar} aria-label={ja ? "メインメニュー" : "Main navigation"}>
       <span className={styles.glow} aria-hidden="true" style={glow ? { transform: `translateX(${glow.x}px)`, width: glow.w } : staticGlow ?? { opacity: 0 }} />
       {tabs.map(tab => <Link key={tab.key} data-tab="" href={tab.href} className={tab.key === "search" ? styles.mid : undefined}
-        aria-current={tab.active ? "page" : undefined} onClick={event => navigate(event, tab.href)}>
+        aria-current={tab.active ? "page" : undefined} onClick={event => navigate(event, tab.href)}
+        onPointerDown={tab.key === "watchlist" ? warmWatchlist : undefined}>
         {tab.key === "search" ? <span className={styles.orb} data-orb="">{icons.search}</span> : icons[tab.key]}
         <span className={styles.label}>{tab.label}</span>
         {tab.key === "alerts" && unread && <span className={styles.live} role="status" aria-label={ja ? "新着あり" : "New alerts"} />}

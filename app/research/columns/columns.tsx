@@ -20,6 +20,9 @@ import { nextSteadyOwner, useNewNoteId } from "../desk/use-minute";
 import NoteComposer from "../notes/composer";
 import composerStyles from "../notes/composer.module.css";
 import { useMemberDisplay, useMemberSettled, useOwnerMode } from "../member-display-provider";
+import { ownerDevice, preloadDeskEditor } from "../desk/editor-preload";
+// The owner's device starts the post box's editor as soon as this page's code arrives (speed, Dec 9), not when the box first renders.
+if (ownerDevice()) preloadDeskEditor();
 type Result = { items: EditorialPost[]; access: string; status: string; validUntil?: number; reactions?: Record<string, ReactionCounts> };
 export default function ColumnsPage({ initialKind = "all", initial, postId }: { postId?: string; initialKind?: PostKind | "all"; initial?: Result } = {}) {
   const refreshIdentity = useIdentityRefresh();
@@ -140,7 +143,7 @@ export function ColumnArticle({ item, ja, ownerMode, access, fresh, reactions: p
   // posting) is marked with data-fresh only: no NEW tag (owner, 11/26).
   const noteMeta = <p className={styles.meta}><span className={styles.stamp}>{date}<small className={styles.zone}> {zoneLabel(lang)}</small></span></p>;
   return <article className={`${styles.article} ${editing ? styles.editing : ""} ${item.kind === "notes" ? styles.note : item.kind === "qa" ? styles.qaArticle : ""}`} id={item.id} data-fresh={(item.kind === "notes" && fresh) || undefined}>
-    {item.kind === "notes" ? <div className={styles.noteHeader}><div className={styles.noteAvatar}><Image src="/rizel-avatar.webp" alt={ja ? "リゼル" : "RIZEL"} width={46} height={46} unoptimized /></div></div> : item.kind === "weekly" ? <p className={styles.meta}>{postNames[item.kind][lang]} · {date}</p> : null}
+    {item.kind === "notes" ? <div className={styles.noteHeader}><div className={styles.noteAvatar}><Image src="/rizel-avatar.webp" alt={ja ? "リゼル" : "RIZEL"} width={46} height={46} unoptimized preload /></div></div> : item.kind === "weekly" ? <p className={styles.meta}>{postNames[item.kind][lang]} · {date}</p> : null}
     <div className={item.kind === "notes" ? styles.noteBubble : undefined}>
       {/* Nov 17 (owner): the right end of the date line is the pencil and trash for the owner, the face button for a PRO member. */}
       {item.kind === "notes" && (ownerMode ? <PostActions item={item} editing={editing} setEditing={setEditing} onUpdated={onUpdated}>{noteMeta}</PostActions> : access === "pro" ? <ReactionFace reactions={reactions} ja={ja}>{noteMeta}</ReactionFace> : noteMeta)}

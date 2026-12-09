@@ -88,3 +88,18 @@ export function mergeHistory(range: { from: string; to: string }, ...lists: Resu
   }));
   return oneResultPerQuarter(...inRange).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, MAX_HISTORY_ROWS);
 }
+
+/** The 速報 page's earnings rows (owner, Dec 9: 「決算」 showed only the last seven days): the live feed's results and the stored history
+ * (/api/research/news?history=earnings), one row per result. A result in both lists is the live one; a stored copy of the same company and
+ * quarter read another way (the SEC backfill) is folded into it by oneResultPerQuarter. Without a history the live list is returned as it is. */
+export function withResultHistory(live: ResultBrief[], history: ResultBrief[] | undefined): ResultBrief[] {
+  if (!history?.length) return live;
+  const seen = new Set(live.map(brief => `${brief.researchId}|${brief.url}`));
+  const older = history.filter(brief => {
+    const key = `${brief.researchId}|${brief.url}`;
+    if (brief.kind !== "earnings" || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return older.length ? oneResultPerQuarter(live, older) : live;
+}

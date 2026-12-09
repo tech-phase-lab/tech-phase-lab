@@ -22,7 +22,7 @@ test("監視22銘柄: no price row or legend line; the 新着 N tag is back (own
   assert.match(directory, /aria-label=\{label\}/);
   const css = read("app/research/companies/company-directory.module.css");
   assert.doesNotMatch(css, /\.freshChip|\.quote/);
-  assert.match(directory, /useFreshCompanies\(lang,!onOpen\)/);
+  assert.match(directory, /useFreshCompaniesState\(lang,!onOpen\)/);
   assert.match(css, /\.freshTag\{/);
   // The full company name wraps, never cut with 「…」 (owner, Nov 25, #832).
   assert.doesNotMatch(css.match(/\.tiles span\{[^}]*\}/)[0], /ellipsis|nowrap/);

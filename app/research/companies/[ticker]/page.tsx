@@ -15,6 +15,7 @@ import { newerReport } from "@/lib/research/dive-staleness";
 import { loadEffectiveDive, loadLiveRelease } from "@/lib/research/company-earnings-live.server";
 import { isOwnerAccount } from "@/lib/membership/entitlements";
 import rawSnapshot from "@/lib/research/intake-snapshot.json";
+import { firstCardWithin } from "@/lib/research/card-first-paint";
 import { buildCoverageCompanies, coverageCompanyIssues, providers, snapshotIssues, type IntakeSnapshot } from "@/lib/research/intake";
 
 export const dynamicParams = false;
@@ -34,10 +35,14 @@ export async function generateMetadata({ params }: { params: Promise<{ ticker: s
   };
 }
 
+const requestTime = () => Date.now();
 export default async function CompanyPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
   // PRO only (owner, Nov 25): FREE and signed-out readers go to the stock's FREE page before anything is read or rendered.
   const verified = await requireProPage(companyFreeHref(ticker));
+  // Speed-1209: the price card's quote and figures from the shared copies (never the provider), started at once past the gate and
+  // awaited only when the page is drawn, so the card is complete in the first paint.
+  const card = providers.some(provider => provider.ticker === ticker) ? firstCardWithin(ticker) : Promise.resolve(null);
   // Past the gate the reader is PRO or an owner account; the owner sees every card also while trying the app as FREE.
   const member = { ...verified, status: "signed-in", plan: "pro", accessExpiresAt: Number.MAX_SAFE_INTEGER };
   const coverage = coverageCompanies.find((item) => item.ticker === ticker);
@@ -47,7 +52,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   if (snapshotProblems.length || coverageProblems.length) throw new Error(`Invalid coverage data: ${[...snapshotProblems, ...coverageProblems].join(", ")}`);
   const companyOptions = coverageCompanies.map(({ ticker, name }) => ({ ticker, name }));
   if (ticker === "MU") {
-    return <MuWatch companies={companyOptions} cards={muWatchForMember(member)} titles={muWatchTitles} facts={muWatchFacts} source={muWatchSource}/>;
+    const initialCard = await card, initialNow = requestTime();
+    return <MuWatch companies={companyOptions} cards={muWatchForMember(member)} titles={muWatchTitles} facts={muWatchFacts} source={muWatchSource} initialCard={initialCard} initialNow={initialNow}/>;
   }
   // The reviewed deep dive (lib/research/dives/<TICKER>.json) replaces the legacy cards once it exists and passes the check; a file
   // that fails is dropped for this ticker only (logged by the loader) and the legacy view stays as the fallback.
@@ -62,5 +68,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // Never call an older quarter 直近 when the calendar or the SEC results data already know a newer release.
   const stale = newerReport(ticker, live?.releasedOn ?? shown.releasedOn);
   if (stale) console.warn(`[company-dive] ${ticker}: the page shows ${shown.period} (released ${shown.releasedOn}, ${dive ? "dive file" : "legacy view"}) but a newer release on ${stale.on}${stale.period ? ` (${stale.period})` : ""} is known from the ${stale.source}`);
-  return <CompanyWatch key={ticker} companies={companyOptions} watch={watch} dive={dive} live={live} titles={watchTitles} stale={stale} ownerNotice={isOwnerAccount(verified.userId)}/>;
+  const initialCard = await card, initialNow = requestTime();
+  return <CompanyWatch key={ticker} companies={companyOptions} watch={watch} dive={dive} live={live} titles={watchTitles} stale={stale} ownerNotice={isOwnerAccount(verified.userId)} initialCard={initialCard} initialNow={initialNow}/>;
 }

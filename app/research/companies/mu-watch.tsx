@@ -6,13 +6,14 @@ import CompanySwitcher, {type CompanyOption} from './company-switcher';
 import type { Copy } from '@/lib/research/data';
 import type { MuWatchCard, muWatchFacts } from '@/lib/research/mu-watch';
 import QuoteCard from '../price/quote-card';
+import type { FirstCard } from '@/lib/research/card-first-paint';
 import CompanyActivity from './company-activity';
 import styles from './mu-watch.module.css';
 import {useWatchEarnings} from './use-watch-earnings';
 import EarningsDive from './earnings-dive';
 import { useOwnerAccount } from '../member-display-provider';
 type Props={companies:CompanyOption[];cards:MuWatchCard[]|null;titles:Copy[];facts:typeof muWatchFacts;source:string};
-export default function MuWatch({companies,cards,titles,facts,source}:Props){
+export default function MuWatch({companies,cards,titles,facts,source,initialCard=null,initialNow=null}:Props&{initialCard?:FirstCard|null;initialNow?:number|null}){
  const [lang,setLang]=useResearchLanguage();const ja=lang==='ja';
  const {live,failed,status,observedAt,unlocked,history}=useWatchEarnings();
  const owner=useOwnerAccount();const colon=ja?'：':': ';
@@ -21,7 +22,7 @@ export default function MuWatch({companies,cards,titles,facts,source}:Props){
  return <ResearchToolShell lang={lang} setLang={setLang} title={ja?"Micron（MU）":"Micron (MU)"} description="" showHeading={false}>
   <CompanySwitcher ticker="MU" companies={companies} lang={lang} compact/>
   <header className={styles.heading}><h1>{ja?"Micron（MU）":"Micron (MU)"}</h1></header>
-  <QuoteCard ticker="MU" variant="gauge" from="watch" name="Micron"/>
+  <QuoteCard ticker="MU" variant="gauge" from="watch" name="Micron" initial={initialCard} initialNow={initialNow}/>
   <CompanyActivity ticker="MU" lang={lang}/>
   <div className={styles.sectionTitle}><h2>{ja?'直近決算':'Latest earnings'}</h2><span>{live?.period??'FQ4 2026'}</span></div>
   {live ? <p className={styles.dates}>{ja?'決算発表':'Released'} {live.releasedOn} <span>{live.period}</span></p> : <p className={styles.dates}>{ja?'決算発表':'Released'} {facts.releasedOn}{ja?'（米国）／10月1日（日本）':' (US)'} <span>FQ4 2026 · {ja?'決算期末':'Period ended'} {facts.periodEnd}</span></p>}

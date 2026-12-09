@@ -111,6 +111,11 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
   // check confirmed PRO (`keepPlan`), then refreshed; forgotten once the check says otherwise.
   const keepAs = useRef(keepPlan);
   const keptShown = useRef(false);
+  // 今日 / 昨日 on 注目トピック (speed, Dec 9): a kept view is judged at the moment it is shown, not at the hour it was saved, so its
+  // dividers already read as they will after the refresh (a view saved before midnight had shown 「12月9日」, then turned into 「今日」).
+  // With no check yet at all (cards from the company headlines a previous page fetched), the moment this panel opened.
+  const [keptShownAt, setKeptShownAt] = useState<number | null>(null);
+  const [openedAt] = useState(() => Date.now());
   useEffect(() => {
     keepAs.current = keepPlan;
     if (!generalOnly) return;
@@ -121,7 +126,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     if (!kept) return;
     // Read once the check answered (reading it during render would not match the server's page).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setData(old => old ?? kept.data); setReceivedAt(old => old ?? new Date(kept.at).toISOString());
+    setData(old => old ?? kept.data); setReceivedAt(old => old ?? new Date(kept.at).toISOString()); setKeptShownAt(Date.now());
   }, [keepPlan, generalOnly, initialNews]);
   useEffect(() => {
     const cached = refresh === 0 ? initialSnapshot(initialNews) : null;
@@ -200,7 +205,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     ? { positive: "プラス", negative: "マイナス", mixed: "両面", neutral: "中立", uncertain: "不明" }
     : { positive: "Positive", negative: "Negative", mixed: "Mixed", neutral: "Neutral", uncertain: "Uncertain" };
   const confidenceLabels = lang === "ja" ? { high: "高", medium: "中", low: "低" } : { high: "High", medium: "Medium", low: "Low" };
-  if (generalOnly) return <TopicsList lang={lang} data={data} wire={wire} wireReady={!!wireAt} updating={updating} error={error} receivedAt={receivedAt ?? wireAt} page={page} onPage={setPage} />;
+  if (generalOnly) return <TopicsList lang={lang} data={data} wire={wire} wireReady={!!wireAt} updating={updating} error={error} receivedAt={receivedAt ?? wireAt} dayNow={Math.max(keptShownAt ?? 0, Date.parse(receivedAt ?? wireAt ?? "") || 0) || openedAt} page={page} onPage={setPage} />;
   return <section ref={panel} className={styles.panel} aria-label={lang === "ja" ? "ニュース一覧" : "News list"}>
     {!officialOnly && !!originalPreview.length && data?.originalPreviewWindow && <p className={styles.note}>{lang === "ja"
       ? "原文テスト掲載: 直近7日・最大30件。"

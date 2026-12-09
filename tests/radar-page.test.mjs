@@ -87,10 +87,13 @@ test("the free-cash-flow ratio is only in the tapped detail; the axis, bars and 
 
 test("the page opens with the first genre's dots already in it, and the screen needs no loading message", () => {
   const page = read("../app/research/radar/page.tsx"), screen = read("../app/research/radar/screen.tsx");
-  assert.match(page, /buildRadar\(first, entries, "free"\)/);          // public dots only; the plan is settled by the API afterwards
+  // Speed (Dec 9): the page checks the visitor's plan beside the figures, as the API does, so the first HTML holds the final chart.
+  assert.match(page, /const checking = getMembership\(\)\.catch\(\(\) => null\);/);
+  assert.match(page, /const tier = member && comparisonAccess\(member\) === 200 \? "pro" : "free";/);
+  assert.match(page, /buildRadar\(first, entries, tier\)/);
+  assert.match(screen, /useState\(\(\) => !!initial && initialConfirmed\)/);
   assert.match(page, /setTimeout\(\(\) => resolve\(null\), 2500\)/);   // never held up for long
   assert.match(page, /after\(\(\) => afterRadar\(first\)\)/);
-  assert.ok(!/getMembership/.test(page));
   assert.ok(!screen.includes("読み込み中"));
   assert.match(screen, /for \(const item of radarGenres\) await request\(item\.id\)/); // other tabs fetched quietly, one at a time
   assert.match(screen, /!confirmed \? <section className=\{styles\.rankWait\} aria-hidden="true" \/>/); // no lock flashed at a PRO visitor

@@ -87,7 +87,8 @@ export const factsUrl = (ticker: string) => `/api/research/market/facts?ticker=$
 export const useQuotes = (tickers: string[], history = false, fast = false, keep = false, initial: { quotes: Record<string, unknown>; at: number } | null = null) => usePolled<Record<string, CardQuote>>(
   tickers.length ? quotesUrl(tickers, history, fast) : null, pickQuotes, fast ? 15_000 : 60_000, keep, history ? keepHistory : undefined,
   undefined, initial && { body: { ok: true, quotes: initial.quotes }, at: initial.at });
-export const useFacts = (ticker: string) => usePolled<MarketFacts>(factsUrl(ticker), pickFacts, 6 * 3600_000, false, undefined, factsRetry);
+/** `initial`: figures the server read from the shared copies (a 監視22銘柄 company page), shown at once; the first read still runs. */
+export const useFacts = (ticker: string, initial: { body: Record<string, unknown>; at: number } | null = null) => usePolled<MarketFacts>(factsUrl(ticker), pickFacts, 6 * 3600_000, false, undefined, factsRetry, initial);
 
 const key = "tech-phase:quote-numbers-hidden:v1", event = "tech-phase:quote-numbers-hidden";
 const subscribe = (notify: () => void) => { window.addEventListener("storage", notify); window.addEventListener(event, notify); return () => { window.removeEventListener("storage", notify); window.removeEventListener(event, notify); }; };

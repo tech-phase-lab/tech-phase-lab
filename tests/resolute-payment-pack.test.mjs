@@ -228,11 +228,11 @@ test('checkout: no 「購入内容 初回購入/更新」 choice and no renewal 
   assert.match(read('../app/api/resolute/live-payments/[...action]/route.ts'), /RESOLUTE_GUEST_CHECKOUT_ENABLED !== "true"/);
 });
 
-test('FAQ: bank account answer on the JA RESOLUTE LP and the PRO FAQ', () => {
+test('FAQ: bank account answer on the JA RESOLUTE LP; the Tech Phase FAQ no longer has it (owner, Dec 9)', () => {
   const answer = 'はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。';
   assert.ok(read('../app/resolute/lp/landing.tsx').includes(`<details><summary>銀行口座から払えますか？</summary><p>${answer}</p></details>`));
   const faq = read('../app/research/faq/faq.tsx');
-  assert.ok(faq.includes('"銀行口座から払えますか？"') && faq.includes(`"${answer}"`));
+  assert.ok(!faq.includes('銀行口座から払えますか') && !faq.includes('Can I pay from my bank account?'));
 });
 
 test('owner accounts keep full access', () => {

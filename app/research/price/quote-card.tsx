@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import StockLogo from "../watchlist/stock-logo";
 import { useFacts, useNumbersHidden, useQuotes, shortName, type CardQuote } from "./use-market";
@@ -95,31 +95,42 @@ const eps = (value: number | null | undefined) => value == null ? "—" : value 
 /** The price card. `gauge` (today's range + 52-week range, eye button) is for the watched-22 pages; `dial` (position in the 52-week range, no eye
  * button) is for the stock search. Pressing the card opens the full detail page. Sizes follow the design's E sheet. */
 /** `asOf` (the stock search): 「23:07 時点」 on the credit's row, at its right end (owner, Dec 8). */
-type CardProps = { ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean; asOf?: ReactNode };
+/** `initial` / `initialNow` (a 監視22銘柄 company page, speed-1209): the server's quote and figures from the shared copies and its time, so the
+ * card is complete in the first paint; the card's own reads follow as before. */
+type CardProps = { ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean; asOf?: ReactNode;
+  initial?: { quotes: Record<string, unknown>; at: number; facts: { facts: unknown; complete: boolean } | null } | null; initialNow?: number | null };
 export default function QuoteCard(props: CardProps) {
   return props.variant === "gauge" ? <LiveQuoteCard {...props} /> : <PolledQuoteCard {...props} />;
 }
 /** The watched-22 pages (owner, Nov 27: their numbers move in real time): the stock page's live quote — every 15 seconds while U.S. stocks
  * trade, paused while the tab is hidden — and the price and day change flash mint up / red down (text colour only). */
-function LiveQuoteCard({ ticker, variant, from, name, star = false, asOf }: CardProps) {
-  const { quote, failed, loaded } = useLiveQuote(ticker);
-  const facts = useFacts(ticker).data;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={quote ?? undefined} facts={facts} loaded={loaded} failed={failed} live asOf={asOf} />;
+function LiveQuoteCard({ ticker, variant, from, name, star = false, asOf, initial = null, initialNow = null }: CardProps) {
+  const { quote, failed, loaded } = useLiveQuote(ticker, initial);
+  const facts = useFacts(ticker, initial?.facts ? { body: { ok: true, ...initial.facts }, at: initial.at } : null).data;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={quote ?? undefined} facts={facts} loaded={loaded} failed={failed} live asOf={asOf} initialNow={initialNow} />;
 }
+/** The stock search's card waits (in its final shape) for the figures as well as the price, at most this long (speed-1209: the figures
+ * filled in after the price, 「—」 then EPS, market cap…). */
+export const CARD_FACTS_WAIT_MS = 1_500;
 function PolledQuoteCard({ ticker, variant, from, name, star = false, asOf }: CardProps) {
   const { data, failed, loaded } = useQuotes([ticker]);
-  const facts = useFacts(ticker).data;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={facts} loaded={loaded} failed={failed} asOf={asOf} />;
+  const factsState = useFacts(ticker);
+  const [waitOver, setWaitOver] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setWaitOver(ticker), CARD_FACTS_WAIT_MS); return () => clearTimeout(timer); }, [ticker]);
+  const holding = variant === "dial" && !factsState.loaded && waitOver !== ticker;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={holding ? undefined : data?.[ticker]} facts={factsState.data} loaded={loaded && !holding} failed={failed} asOf={asOf} />;
 }
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`
  * (a sample never leaves for the detail page); the live card above passes what it fetched. */
-export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at, asOf }: {
+export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at, asOf, initialNow = null }: {
   ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean;
   quote: CardQuote | undefined; facts: MarketFacts | null | undefined; loaded?: boolean; failed?: boolean; link?: boolean; live?: boolean;
   /** A sample's made-up moment: the card's state line is read at it, never at the real clock. */
   at?: number;
   asOf?: ReactNode;
+  /** The server's time of this request (a company page), so the state line is final in the first paint. */
+  initialNow?: number | null;
 }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
@@ -177,7 +188,7 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
     {credit}</>;
   const header = <div className={styles.head}>
     <Tile ticker={ticker} size={variant === "dial" ? "dial" : "gauge"} />
-    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} /></span></div>{eye}
+    <div className={styles.who}><h3 className={styles.name}>{title}</h3><span className={styles.state}><Status quote={quote} ja={ja} at={at} initialNow={initialNow} /></span></div>{eye}
   </div>;
   const priceText = plain(quote.price);
   const moves = <><span className={`${styles.chip} ${styles[tone]}`}>{quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span>

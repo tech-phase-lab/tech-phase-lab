@@ -96,7 +96,7 @@ test("the 22-stock sample passes its made-up moment to the price card and the ne
   assert.doesNotMatch(activity, /displayDayKey\(Date\.now\(\)/);
   const card = read("../app/research/price/quote-card.tsx");
   assert.match(card, /const now = at \?\? minute;/);
-  assert.match(card, /<Status quote=\{quote\} ja=\{ja\} at=\{at\} \/>/);
+  assert.match(card, /<Status quote=\{quote\} ja=\{ja\} at=\{at\} initialNow=\{initialNow\} \/>/);
 });
 
 /** Keys that hold identifiers or links, not dates the sample shows. */
