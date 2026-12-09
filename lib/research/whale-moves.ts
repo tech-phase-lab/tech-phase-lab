@@ -213,3 +213,6 @@ export const ABOUT: Record<WhaleTab, { ja: string; en: string }> = {
     en: "Form 4 filings made when officers, directors or major shareholders buy or sell shares on the open market. \"Planned\" means trades made under a pre-set 10b5-1 plan. Foreign companies are not covered." },
   buybacks: { ja: "会社が自分の株を買い戻した金額と、新しく発表した買い戻しの枠です。", en: "The amount a company spent buying back its own shares, and newly announced buyback authorizations." },
 };
+
+/** The page's data read (app/research/whales/screen.tsx); the page's first HTML may start it for a signed-in reader (lib/research/early-read.ts). */
+export const WHALES_URL = "/api/research/whales";

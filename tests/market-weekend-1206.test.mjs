@@ -117,6 +117,7 @@ test("the watchlist never draws this device's stored price as the row's price; t
       if (id === "react/jsx-runtime") return require(id);
       if (id === "./use-favorite-lists") return { useFavoriteLists: () => ({ lists: [{ id: "default", name: "", tickers: ["MU"] }], names: { MU: "Micron" }, editable: true, ready: true, status: "synced", update: () => true }) };
       if (id === "../price/use-market") return { useQuotes: () => ({ data: live, failed: false, loaded: live !== null }) };
+      if (id === "@/lib/research/watchlist-first-paint") return require("../lib/research/watchlist-first-paint.ts");
       if (id === "./use-watchlist-snapshot") return { useWatchlistSnapshot: () => ({ quotes: { MU: stored }, owner: null, lists: null }), saveWatchlistQuotes: () => {} };
       if (id === "@/lib/research/favorite-lists") return { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 };
       if (id === "@/lib/research/watchlist-session") return { quoteForSession: q => q ?? null };
@@ -142,12 +143,15 @@ test("the watchlist never draws this device's stored price as the row's price; t
       return { default: id };
     }, mod, mod.exports);
     const nodes = n => n && typeof n === "object" ? [n, ...[].concat(n.props?.children ?? []).flat(Infinity).filter(c => c != null).flatMap(nodes)] : [];
-    return nodes(mod.exports.default({ companies: [{ ticker: "MU", name: "Micron" }] })).find(n => n.type === "flash");
+    const all = nodes(mod.exports.default({ companies: [{ ticker: "MU", name: "Micron" }] }));
+    const flash = all.find(n => n.type === "flash");
+    return { props: flash?.props, texts: all.flatMap(n => [].concat(n.props?.children ?? [])).filter(c => typeof c === "string" || typeof c === "number").map(String) };
   };
-  // Before the server answers: the empty price, not the stored 690.46 (Nov 30's close).
+  // Before the server answers: never the stored 690.46 (Nov 30's close). The rows wait as outlines for the first answer (startup-followup,
+  // Dec 9; after ROW_HOLD_MS they show the empty price 「—」, lib/research/watchlist-first-paint.ts).
   const waiting = render(null);
-  assert.equal(waiting.props.value, null);
-  assert.equal(waiting.props.children, "—");
+  assert.equal(waiting.props, undefined);
+  assert.ok(!waiting.texts.some(text => text.includes("690.46")));
   // The answer: its price at once.
   const answered = render({ MU: { ...stored, price: 727.08, percentChange: -4.47, asOf: "2026-12-04T21:00:00.000Z" } });
   assert.equal(answered.props.value, 727.08);
