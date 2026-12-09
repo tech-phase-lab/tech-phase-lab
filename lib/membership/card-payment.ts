@@ -15,6 +15,14 @@ export function cardCheckoutAllowed(env: Env, userId: string | null | undefined)
 export function bankCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
   return Boolean(userId) && bankVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
 }
+/** RESOLUTE card purchase without an account (owner pack resolute-paysheet-1209 §3): the same audience gate as members' card, but a
+ * guest has no user id, so only while card is open to everyone (ROBOT_PAYMENT_AUDIENCE=everyone). In testers-only mode the card row is
+ * hidden from guests. RESOLUTE's own switches must be on too (live PayPal ledger and guest checkout). The payment service still refuses
+ * the order until db/resolute/037 is applied. */
+export function guestCardCheckoutAllowed(env: Env): boolean {
+  const config = robotPaymentConfig(env);
+  return config.enabled && config.audience === "everyone" && env.RESOLUTE_PAYPAL_LIVE_ENABLED === "true" && env.RESOLUTE_GUEST_CHECKOUT_ENABLED === "true";
+}
 /** The caller's address as Vercel reports it. Vercel overwrites these headers, so a client cannot choose them. */
 export function kickbackSource(headers: Headers): string | null {
   const value = headers.get("x-vercel-forwarded-for") ?? headers.get("x-real-ip") ?? "";

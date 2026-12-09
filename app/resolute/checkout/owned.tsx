@@ -15,15 +15,33 @@ export function readPurchaseState(): Promise<PurchaseState> {
  * after it, so the buy section opens once with its final button (Dec 9: 「PayPalで支払う」 turned into 「購入する」 a moment later).
  * Any failure is "no card" (PayPal only), as before. */
 export function readCardAvailable(): Promise<boolean> {
- const page = window as unknown as { __resoluteCardAvailable?: Promise<boolean>; __resoluteBankFlag?: boolean };
+ const page = window as unknown as { __resoluteCardAvailable?: Promise<boolean>; __resoluteBankFlag?: boolean; __resoluteGuestCard?: boolean };
  return page.__resoluteCardAvailable ??= fetch("/api/research/billing/live/card-available", { cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(15_000) })
   .then(async response => {
    const body = response.ok ? await response.json().catch(() => null) : null;
    // The same answer says whether bank transfer is offered to this member (owner pack resolute-bank-1209).
    page.__resoluteBankFlag = body?.card === true && body?.bank === true;
+   // Signed out: whether card without an account is open (owner pack resolute-paysheet-1209 §3; audience everyone only).
+   page.__resoluteGuestCard = body?.card !== true && body?.guestCard === true;
    return body?.card === true;
   })
   .catch(() => false);
+}
+/** Card without an account (signed out, owner pack resolute-paysheet-1209 §3), from the same one read. Any failure is "no card". */
+export function readGuestCardAvailable(): Promise<boolean> {
+ const page = window as unknown as { __resoluteGuestCard?: boolean };
+ return readCardAvailable().then(() => page.__resoluteGuestCard === true, () => false);
+}
+/** `enabled` false: no read (null). */
+export function useGuestCardAvailable(enabled: boolean): boolean | null {
+ const [card, setCard] = useState<boolean | null>(null);
+ useEffect(() => {
+  if (!enabled) return;
+  let active = true;
+  void readGuestCardAvailable().then(next => { if (active) setCard(next); });
+  return () => { active = false; };
+ }, [enabled]);
+ return enabled ? card : null;
 }
 /** RESOLUTE bank transfer for this member: `available` (flag on and the payment service ready) and the order still waiting for money,
  * if any (`orderId`, the LP, checkout and entry then lead to お振込のご案内). One read per page, after the card answer; any failure is

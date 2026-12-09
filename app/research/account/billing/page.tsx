@@ -4,8 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { OWNER_ACCOUNT_ID, isOwnerAccount } from "@/lib/membership/entitlements";
 import {liveEnabled} from "@/services/tech-phase-billing/live-http.mjs";
 import BillingScreen, { type BillingPreview } from "./screen";
+import GuestCardReturn from "./guest-card-return";
 
-type Search = { preview?: string; period?: string; currency?: string };
+type Search = { preview?: string; period?: string; currency?: string; cod?: string | string[] };
 /** ?preview=active|stopped|none (and the earlier ?preview=purchase, now the no-contract view), &period=year, &currency=USD. */
 function previewOf(search: Search | undefined): BillingPreview | null {
   const kind = search?.preview === "purchase" ? "none" : search?.preview;
@@ -26,6 +27,10 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   }
   if (!live && process.env.VERCEL_ENV !== "preview") notFound();
   const { userId } = await auth();
+  // A RESOLUTE card purchase without an account (owner pack resolute-paysheet-1209 §3) comes back here too (ROBOT PAYMENT's single
+  // return URL): it goes on to RESOLUTE's purchase-complete page instead of the sign-in page. Only the order code is read.
+  const search = await searchParams;
+  if (!userId && live && typeof search?.cod === "string" && /^R[0-9a-f]{32}$/.test(search.cod)) return <GuestCardReturn />;
   if (!userId) redirect("/research/account");
   if (!live && !sandboxMemberAllowed(process.env, OWNER_ACCOUNT_ID, userId)) notFound();
   return <BillingScreen mode={live ? "live" : "sandbox"} />;
