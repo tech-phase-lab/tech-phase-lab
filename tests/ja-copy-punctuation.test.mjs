@@ -26,10 +26,6 @@ const ALLOWED = [
   { file: "lib/research/ja-text.ts", text: ".replace(/）、/g", reason: "「）、」を取り除く処理そのもの" },
   { file: "lib/research/market-news-display.ts", text: "（(\\$[A-Z]{1,6})）、除外予定 [^（）$]+（(\\$[A-Z]{1,6})）。", reason: "監視側の見出しを読む正規表現。画面には組み直した見出しを出す" },
   { file: "lib/portfolio/parse.ts", text: "(説明文や記号は付けません)。", reason: "AIへの指示文で、画面には出ない" },
-  { file: "lib/portfolio/parse.ts", text: "保有数量(株)。", reason: "AIへの指示文で、画面には出ない" },
-  { file: "lib/portfolio/parse.ts", text: "平均取得価額(ドル)。", reason: "AIへの指示文で、画面には出ない" },
-  { file: "lib/portfolio/parse.ts", text: "現在値(ドル)。", reason: "AIへの指示文で、画面には出ない" },
-  { file: "lib/portfolio/parse.ts", text: "評価損益(ドル)。", reason: "AIへの指示文で、画面には出ない" },
 ];
 
 function files(dir) {

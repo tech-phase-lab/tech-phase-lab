@@ -7,7 +7,7 @@ const j = value => JSON.stringify(value);
 
 export const CASES = [
   { id: "C01", screen: "楽天証券・ライト", title: "通常のUSD表示(NVDA / BRK.B / ADR TSM / ETF VOO、特定とNISA)",
-    response: j({ broker: "楽天証券", reportedGainUsd: 3412.5, holdings: [
+    response: j({ broker: "楽天証券", brokerSeen: "楽天証券", reportedGainUsd: 3412.5, holdings: [
       { ticker: "NVDA", name: "エヌビディア", account: "特定", shares: 25, avgCostUsd: 118.4, avgCostJpy: null, currentPriceUsd: 182.1 },
       { ticker: "BRK.B", name: "バークシャー・ハサウェイ B", account: "特定", shares: 4, avgCostUsd: 410.25, avgCostJpy: null, currentPriceUsd: 487.75 },
       { ticker: "TSM", name: "台湾セミコンダクター ADR", account: "NISA", shares: 10, avgCostUsd: 171.3, avgCostJpy: null, currentPriceUsd: 222.3 },
@@ -23,20 +23,20 @@ export const CASES = [
     response: j({ holdings: [{ ticker: "BRK-B", shares: 4, avgCostUsd: 410.25 }, { ticker: "BF-B", shares: 2, avgCostUsd: 40 }] }),
     expect: { holdings: [["BRK.B", 4, 410.25], ["BF.B", 2, 40]], quiet: true } },
   { id: "C05", screen: "SBI証券・ダーク", title: "ETF(QQQ / SOXL)とADR(ASML)、一般口座、損益マイナス",
-    response: "```json\n" + j({ broker: "SBI証券", reportedGainUsd: -215.4, holdings: [
+    response: "```json\n" + j({ broker: "SBI証券", brokerSeen: "SBI証券", reportedGainUsd: -215.4, holdings: [
       { ticker: "QQQ", name: "インベスコ QQQ", account: "特定", shares: 2, avgCostUsd: 505.1, currentPriceUsd: 520 },
       { ticker: "SOXL", name: "Direxion 半導体ブル3倍", account: "一般", shares: 120, avgCostUsd: 38.92, currentPriceUsd: 36.8 },
       { ticker: "ASML", name: "ASML ホールディング ADR", account: "特定", shares: 1, avgCostUsd: 720, currentPriceUsd: 729.2 } ] }) + "\n```",
     expect: { broker: "SBI証券", holdings: [["QQQ", 2, 505.1], ["SOXL", 120, 38.92], ["ASML", 1, 720]], quiet: true, mismatch: null } },
   { id: "C06", screen: "moomoo・ダーク・右切れ", title: "端株(0.3521株)、数字が文字列",
-    response: j({ broker: "moomoo証券", holdings: [{ ticker: "AAPL", name: "Apple", shares: "0.3521", avgCostUsd: "201.33" }, { ticker: "MSFT", name: "Microsoft", shares: "1.25", avgCostUsd: "402.00" }] }),
+    response: j({ broker: "moomoo証券", brokerSeen: "moomoo", holdings: [{ ticker: "AAPL", name: "Apple", shares: "0.3521", avgCostUsd: "201.33" }, { ticker: "MSFT", name: "Microsoft", shares: "1.25", avgCostUsd: "402.00" }] }),
     expect: { broker: "moomoo", holdings: [["AAPL", 0.3521, 201.33], ["MSFT", 1.25, 402]], quiet: true } },
   { id: "C07", screen: "moomoo・ダーク・右切れ", title: "数字に $ や「株」が付いたまま返る",
     response: j({ holdings: [{ ticker: "AAPL", shares: "0.3521株", avgCostUsd: "$201.33" }, { ticker: "MSFT", shares: "1.25 株", avgCostUsd: "US$402.00" }, { ticker: "VOO", shares: "3口", avgCostUsd: "480.00 USD" }] }),
     expect: { holdings: [["AAPL", 0.3521, 201.33], ["MSFT", 1.25, 402], ["VOO", 3, 480]], quiet: true } },
-  { id: "C08", screen: "マネックス証券・円表示", title: "円の取得単価だけ(ドルが無い)→ 要確認として残す",
-    response: j({ broker: "マネックス", holdings: [{ ticker: "AVGO", name: "ブロードコム", shares: 5, avgCostUsd: null, avgCostJpy: 26850 }, { ticker: "PLTR", name: "パランティア", shares: 30, avgCostUsd: null, avgCostJpy: 9120 }] }),
-    expect: { broker: "マネックス証券", holdings: [], incomplete: [["AVGO", 5, null], ["PLTR", 30, null]], warn: [/AVGO の平均取得価額\(ドル\)を読み取れませんでした/] } },
+  { id: "C08", screen: "マネックス証券・円表示", title: "円の取得単価だけ(ドルも為替も無い)→ 要確認として残し、円の値を知らせる",
+    response: j({ broker: "マネックス", brokerSeen: "マネックス証券", holdings: [{ ticker: "AVGO", name: "ブロードコム", shares: 5, avgCostUsd: null, avgCostJpy: 26850 }, { ticker: "PLTR", name: "パランティア", shares: 30, avgCostUsd: null, avgCostJpy: 9120 }] }),
+    expect: { broker: "マネックス証券", holdings: [], incomplete: [["AVGO", 5, null], ["PLTR", 30, null]], warn: [/^AVGO・PLTR は、取得単価が円で表示されていて、画面に為替レートが見えないため、ドルに直していません/] } },
   { id: "C09", screen: "マネックス証券・円表示", title: "円の値をドル欄に入れてしまった(26,850ドル)→ 警告",
     response: j({ holdings: [{ ticker: "AVGO", shares: 5, avgCostUsd: 26850, currentPriceUsd: 270 }] }),
     expect: { holdings: [["AVGO", 5, 26850]], warn: [/AVGO.*円/] } },
@@ -44,7 +44,7 @@ export const CASES = [
     response: j({ holdings: [{ ticker: "NVDA", shares: 25, avgCostUsd: 118.4, avgCostJpy: 17760 }] }),
     expect: { holdings: [["NVDA", 25, 118.4, 150]], quiet: true } },
   { id: "C11", screen: "松井証券・会社名だけ", title: "ティッカーが無く日本語の会社名だけ(エヌビディア)",
-    response: j({ broker: "松井証券", holdings: [{ ticker: null, name: "エヌビディア", shares: 10, avgCostUsd: 120 }, { ticker: null, name: "マイクロン・テクノロジー", shares: 15, avgCostUsd: 95.5 }] }),
+    response: j({ broker: "松井証券", brokerSeen: "松井証券", holdings: [{ ticker: null, name: "エヌビディア", shares: 10, avgCostUsd: 120 }, { ticker: null, name: "マイクロン・テクノロジー", shares: 15, avgCostUsd: 95.5 }] }),
     expect: { broker: "松井証券", holdings: [["NVDA", 10, 120], ["MU", 15, 95.5]], warn: [/エヌビディア.*NVDA/, /マイクロン・テクノロジー.*MU/] } },
   { id: "C12", screen: "松井証券・会社名だけ", title: "会社名をティッカー欄に入れて返す",
     response: j({ holdings: [{ ticker: "エヌビディア", shares: 10, avgCostUsd: 120 }] }),
