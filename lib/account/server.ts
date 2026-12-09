@@ -1,6 +1,6 @@
 import 'server-only';
-import {auth,clerkClient} from '@clerk/nextjs/server';
-import {getMembership} from '@/lib/membership/server';
+import {auth} from '@clerk/nextjs/server';
+import {getClerkUser,getMembership} from '@/lib/membership/server';
 import {isOwnerAccount} from '@/lib/membership/entitlements';
 import {liveTransportConfig} from '@/services/tech-phase-billing/live-transport.mjs';
 import {bounded} from '@/services/tech-phase-billing/transport.mjs';
@@ -21,7 +21,7 @@ export async function readContract(userId:string){
  }catch{return unknownContract();}
 }
 export async function readProfile(userId:string){
- const user=await(await clerkClient()).users.getUser(userId);
+ const user=await getClerkUser(userId);
  const member=await getMembership();
  if(member.status!=='signed-in'||member.userId!==userId)throw Error('account-unavailable');
  const owner=isOwnerAccount(user.id);

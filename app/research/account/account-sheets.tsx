@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { billingRequest, paypalButtonCheckout, postCardForm, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
-import { loadPaypalSdk } from "@/lib/membership/paypal-sdk";
+import { loadPaypalSdk, paypalSdkUrl } from "@/lib/membership/paypal-sdk";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
 import { dayLabel } from "./billing/billing-data";
@@ -35,10 +35,31 @@ export async function startCheckout(mode: Mode, refresh: (force?: boolean) => Pr
 }
 /** The public client id of the PayPal app that creates PRO subscriptions (billing service), for PayPal's own button. */
 export async function readPaypalClient(mode: Mode, signal: AbortSignal): Promise<string> {
-  return (await billingRequest("paypal-client", undefined, signal, mode)).clientId as string;
+  const clientId = (await billingRequest("paypal-client", undefined, signal, mode)).clientId as string;
+  try { if (typeof clientId === "string") localStorage.setItem(PAYPAL_CLIENT_KEY, JSON.stringify({ mode, clientId })); } catch { /* optional */ }
+  return clientId;
 }
 /** Load PayPal's script before 「申し込む」, so the button is there when お支払い方法 opens. */
 export function preloadPaypal(clientId: string) { loadPaypalSdk(clientId).catch(() => {}); }
+/** The public PayPal app id last read on this device (never a secret). Used only to start downloading PayPal's script while the
+ * fresh read is still on its way (Dec 9: the download waited for that read). It never draws the button: the button and the
+ * checkout use the fresh id only, and a download for an old id is simply never run. */
+const PAYPAL_CLIENT_KEY = "tech-phase:paypal-client:v1";
+export function rememberedPaypalClient(mode: Mode): string | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PAYPAL_CLIENT_KEY) ?? "null");
+    return value?.mode === mode && typeof value.clientId === "string" ? value.clientId : null;
+  } catch { return null; }
+}
+/** Ask the browser to fetch PayPal's script now (a preload hint: nothing runs until loadPaypalSdk adds the same address). */
+export function hintPaypalSdk(clientId: string, doc: Document = document) {
+  let href: string;
+  try { href = paypalSdkUrl(clientId); } catch { return; }
+  if (doc.querySelector(`link[rel="preload"][href="${CSS.escape(href)}"]`)) return;
+  const link = doc.createElement("link");
+  link.rel = "preload"; link.as = "script"; link.href = href;
+  doc.head.appendChild(link);
+}
 /** The same checkout for PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card). Called when the
  * member presses the PayPal button; the button then opens PayPal's window for the subscription the server created. */
 export async function startPaypalButtonCheckout(mode: Mode, refresh: (force?: boolean) => Promise<unknown>, currency: "JPY" | "USD", period: "month" | "year", consentAt: string): Promise<PaypalButtonCheckout> {
