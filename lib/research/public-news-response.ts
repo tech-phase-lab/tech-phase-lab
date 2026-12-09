@@ -1,7 +1,6 @@
 import { availableNewsPayload, publicNewsPayload, boundedOfficialHistory, OFFICIAL_NEWS_HISTORY_LIMIT, type OfficialUpdate } from "./general-news.ts";
 import { officialResultEvents } from "./official-result-events.ts";
 import { mergeResultNews, resultNewsUpdate } from "./result-news.ts";
-import { muFlash, muLatest } from './mu-latest.ts';
 
 /** Build the same sanitized public feed for HTML and subsequent API refreshes. */
 export function buildPublicNews(value: unknown, { allowOriginalPreview = false }: { allowOriginalPreview?: boolean } = {}) {
@@ -34,8 +33,9 @@ export function buildPublicNews(value: unknown, { allowOriginalPreview = false }
       }
     });
     const resultUpdates = (payload.resultBriefs ?? []).map(resultNewsUpdate);
-    const fallback = issuerEvents.some(e => e.ticker === "MU" && e.kind === "earnings") ? [] : [{...muFlash, bodyJa: muLatest.facts.map(f => f.text.ja).join("\n\n"), bodyEn: muLatest.facts.map(f => f.text.en).join("\n\n")}];
-    const merged: OfficialUpdate[] = [...resultUpdates, ...fallback, ...(payload.officialUpdates ?? []).filter(item => item.url !== muFlash.url && !resultUpdates.some(r => r.url === item.url))];
+    // The manually recovered October MU flash is no longer added (owner, Dec 9): the monitor's stored MU result of Sep 30
+    // reaches the 速報 page with the stored earnings history (/api/research/news?history=earnings), so it was listed twice and kept a stale row.
+    const merged: OfficialUpdate[] = [...resultUpdates, ...(payload.officialUpdates ?? []).filter(item => !resultUpdates.some(r => r.url === item.url))];
     const history = mergeResultNews(merged, payload.resultBriefs ?? [])
       // Apply the same source-clock precedence as the list/pulse before the
       // limit; a newly acquired older date-only article must not crowd them out.
