@@ -2647,33 +2647,30 @@ class AutomaticMonitor:
                 monitor.resolve_operational_incident(db, "body:worker")
         if not modules:
             return issues
-        # Dec 2: a separate hold, so the lock is released between the monitor's own checks and these (each reads up to 500 recent
-        # headlines or a day of calls); waiting threads go in between.
-        with self.db_lock, monitor.connect(self.db_path) as db:
-            publication_issue = headline_translation.sync_incident(db)
-            if publication_issue:
-                issues.append(publication_issue)
-            research_issue = official_research.sync_incident(db)
-            if research_issue:
-                issues.append(research_issue)
-            deep_issue = deep_analysis.sync_incident(db)
-            if deep_issue:
-                issues.append(deep_issue)
+        # Dec 2: separate from the monitor's own checks (each reads up to 500 recent headlines or a day of calls). Dec 10: one hold
+        # per module: the single hold of all of them lasted 10-22 s on Dec 9 (db-lock-slow sync_health_incidents, 56 holds over 10 s
+        # in two hours) and the discovery worker, /health and the cron report waited behind it. Waiting threads go in between.
+        checks = [
+            headline_translation.sync_incident,
+            official_research.sync_incident,
+            deep_analysis.sync_incident,
             # Owner, Nov 29: a results release still without figures three minutes after detection pushes an alert at once.
-            figures_issue = generic_results.sync_incident(db)
-            if figures_issue:
-                issues.append(figures_issue)
+            generic_results.sync_incident,
             # Owner, Dec 1: a translation lane that fails more than 5% of its calls for an hour alerts the owner (translation_health).
-            translation_issue = translation_health.sync_incident(db)
-            if translation_issue:
-                issues.append(translation_issue)
-            cost_issue = llm_cost.sync_incident(db)  # a warning only: counting the cost never stops or delays a publication
-            if cost_issue:
-                issues.append(cost_issue)
-            # Owner, Nov 15: the Japanese home news must never empty silently. Checked once a minute (the alerts count in minutes).
-            if self.company_wire_watch_at is None or time.monotonic() - self.company_wire_watch_at >= 60:
-                self.company_wire_watch_at = time.monotonic()
-                issues.extend(company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts))
+            translation_health.sync_incident,
+            llm_cost.sync_incident,  # a warning only: counting the cost never stops or delays a publication
+        ]
+        # Owner, Nov 15: the Japanese home news must never empty silently. Checked once a minute (the alerts count in minutes).
+        if self.company_wire_watch_at is None or time.monotonic() - self.company_wire_watch_at >= 60:
+            self.company_wire_watch_at = time.monotonic()
+            checks.append(lambda db: company_wire.sync_incident(db, env=os.environ, started_ts=self.started_ts))
+        for sync in checks:
+            with self.db_lock, monitor.connect(self.db_path) as db:
+                found = sync(db)
+            if isinstance(found, list):
+                issues.extend(found)
+            elif found:
+                issues.append(found)
         return issues
 
     def check_incident_watch_once(self, modules=True):
@@ -2883,31 +2880,47 @@ class AutomaticMonitor:
         state["incidents"]["unpushed24Hours"] = incident_delivery.digest_counts(monitor.unpushed_openings(
             db, (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="milliseconds")))
 
-    def public_state_detail(self, db):
-        """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health."""
+    def public_state_detail(self, db=None):
+        """The intake lanes' diagnostics (several read up to 500 recent headlines). None of them decides the monitor's health.
+
+        Dec 10: without `db`, each diagnostic reads under a hold of the shared lock of its own. The single hold of all of them lasted
+        10-33 s about once a minute on Dec 9 (db-lock-slow public_state, 76 holds over 10 s in two hours); the discovery worker waited
+        behind it until /health reported discovery-poll-stale, the site's freshness answered "delayed" and /health took 20.8 s for the
+        daily production watch. Waiting threads now go in between the parts (FairLock). The reads are the same as before, on the same
+        kind of connection (the read-only connection of #1243 was reverted in #1245)."""
+        if db is not None:
+            return self.public_state_detail_parts(lambda read: read(db))
+
+        def locked(read):
+            with self.db_lock, monitor.connect(self.db_path) as part:
+                return read(part)
+        return self.public_state_detail_parts(locked)
+
+    def public_state_detail_parts(self, locked):
+        now = lambda: datetime.now(timezone.utc)  # noqa: E731
         detail = {
-            "secEvidence": monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS),
-            "muEarningsMeasurement": mu_earnings_measurement.diagnostics(db),
+            "secEvidence": locked(lambda db: monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS)),
+            "muEarningsMeasurement": locked(mu_earnings_measurement.diagnostics),
             "officialChannelProbe": self.channel_probe.diagnostics(),
         }
-        intake = signals.operational_summary(db)
-        intake["xIntake"] = signals.x_operational_summary(db)
-        intake["xMarketNews"] = x_market_news.diagnostics(db)
-        detail["releaseWatch"] = release_watch.diagnostics(db, datetime.now(timezone.utc))
-        intake["analystNews"] = analyst_news.diagnostics(db)
-        intake["issuerFlash"] = issuer_result_flash.diagnostics(db)
-        intake["earningsAnnounce"] = earnings_announce.diagnostics(db)
-        detail["earningsPatrol"] = {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)}
+        intake = locked(signals.operational_summary)
+        intake["xIntake"] = locked(signals.x_operational_summary)
+        intake["xMarketNews"] = locked(x_market_news.diagnostics)
+        detail["releaseWatch"] = locked(lambda db: release_watch.diagnostics(db, now()))
+        intake["analystNews"] = locked(analyst_news.diagnostics)
+        intake["issuerFlash"] = locked(issuer_result_flash.diagnostics)
+        intake["earningsAnnounce"] = locked(earnings_announce.diagnostics)
+        detail["earningsPatrol"] = locked(lambda db: {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)})
         intake["dart"] = dart_api.diagnostics()
-        intake["businessNews"] = general_source_news.diagnostics(db, datetime.now(timezone.utc))
-        intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ)
-        intake["resultPublication"] = market_results.diagnostics(db)
-        intake["officialResearch"] = official_research.diagnostics(db)
-        intake["issuerSyndication"] = issuer_syndication.diagnostics(db)
-        intake["issuerBusinessNews"] = issuer_business_news.diagnostics(db, datetime.now(timezone.utc))
+        intake["businessNews"] = locked(lambda db: general_source_news.diagnostics(db, now()))
+        intake["headlineTranslation"] = locked(lambda db: headline_translation.diagnostics(db, env=os.environ))
+        intake["resultPublication"] = locked(market_results.diagnostics)
+        intake["officialResearch"] = locked(official_research.diagnostics)
+        intake["issuerSyndication"] = locked(issuer_syndication.diagnostics)
+        intake["issuerBusinessNews"] = locked(lambda db: issuer_business_news.diagnostics(db, now()))
         detail["signalIntake"] = intake
         try:
-            detail["companyWireTranslation"] = company_wire.translation_health(db, env=os.environ)
+            detail["companyWireTranslation"] = locked(lambda db: company_wire.translation_health(db, env=os.environ))
         except Exception:
             detail["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
         return detail
@@ -2926,9 +2939,8 @@ class AutomaticMonitor:
             self.public_state_core(state, db)
         cached = getattr(self, "state_detail_cache", None)
         if not (detail_max_age > 0 and cached and time.monotonic() - cached[0] <= detail_max_age):
-            # A hold of its own, after the one above: threads waiting for the lock go in between.
-            with self.db_lock, monitor.connect(self.db_path) as db:
-                cached = (time.monotonic(), self.public_state_detail(db))
+            # Holds of their own, after the one above (one per diagnostic): threads waiting for the lock go in between.
+            cached = (time.monotonic(), self.public_state_detail())
             self.state_detail_cache = cached
         state.update(json.loads(json.dumps(cached[1])))
         if self.x_stream_requested:

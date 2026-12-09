@@ -92,6 +92,20 @@ class Parsers(unittest.TestCase):
             parsed=flash.PROFILES[ticker]['parse'](fixture(name))
             self.assertEqual(parsed['period'],period,ticker)
             self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],facts,ticker)
+    def test_broadcom_fourth_quarter_fy26_renamed_rows(self):
+        # Dec 9, 2026: Broadcom's FY26 Q4 release prints "Revenue", "Gross profit" and "Provision for (benefit from) income taxes"
+        # (FY26 Q3: "Net revenue", "Gross margin", "Provision for income taxes"); the parser refused it and the self-check failed
+        text=fixture('broadcom-results-q4fy26.txt')
+        parsed=flash.PROFILES['AVGO']['parse'](text)
+        self.assertEqual(parsed['period'],'Q4 FY2026')
+        self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],[('revenue','$35.442B','$18.015B'),('eps','$3.22','$1.74'),
+            ('net-income','$15.719B','$8.518B'),('operating-income','$19.436B','$7.508B'),('guidance-revenue','$38.7B',None)])
+        self.assertIn(('gross-margin','67.7%','68.0%'),parsed.get('tables',[]))
+        keys=lambda parsed:[f[0] for f in parsed['facts']]
+        # the same checks still hold: a headline growth that disagrees refuses; a row that does not add up is dropped
+        with self.assertRaises(ValueError): flash.PROFILES['AVGO']['parse'](text.replace('up 97 percent','up 77 percent',1))
+        self.assertNotIn('net-income',keys(flash.PROFILES['AVGO']['parse'](text.replace('Net income $ 15,719','Net income $ 15,819'))))
+        self.assertNotIn('operating-income',keys(flash.PROFILES['AVGO']['parse'](text.replace('Gross profit 23,985','Gross profit 23,885'))))
     def test_statement_companies_refuse_or_drop_what_does_not_add_up(self):
         mrvl,avgo,crdo=fixture('marvell-results-q2fy27.txt'),fixture('broadcom-results-q3fy26.txt'),fixture('credo-results-q1fy27.txt')
         parse=lambda t,x: flash.PROFILES[t]['parse'](x)
@@ -471,7 +485,8 @@ class BodyCompanies(unittest.TestCase):
                ('CRDO','credo-results-q1fy27.txt','https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm','Q1 FY2027','$479.003M','Credo IR (SEC 8-K)'),
                ('TSM','tsmc-results-q326.txt','https://www.sec.gov/Archives/edgar/data/1046179/000104617926000100/a3q26e_withguidancexfinal.htm','Q3 2026','NT$1494.243B','TSMC IR (SEC 6-K)'),
                ('ASML','asml-results-q326.txt','https://www.sec.gov/Archives/edgar/data/937966/000093796626000040/pressreleasefinancialresul.htm','Q3 2026','€11.662B','ASML IR (SEC 6-K)'),
-               ('AVGO','broadcom-results-q3fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm','Q3 FY2026','$29.591B','Broadcom IR (SEC 8-K)')]
+               ('AVGO','broadcom-results-q3fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm','Q3 FY2026','$29.591B','Broadcom IR (SEC 8-K)'),
+               ('AVGO','broadcom-results-q4fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm','Q4 FY2026','$35.442B','Broadcom IR (SEC 8-K)')]
         for ticker,name,url,period,revenue,publisher in cases:
             with self.subTest(ticker):
                 tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
