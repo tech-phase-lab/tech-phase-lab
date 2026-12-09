@@ -3,6 +3,8 @@ import {liveEnabled} from "@/services/tech-phase-billing/live-http.mjs";
 import { readProfile } from "@/lib/account/server";
 import { cardCheckoutAllowed } from "@/lib/membership/card-payment";
 import { PRICE_FONT_URL } from "../price-font";
+import { PAYPAL_SDK_HOSTS } from "@/lib/membership/paypal-sdk";
+import { accountEarlyBoot } from "@/lib/research/account-early-boot";
 import AccountScreen from "./screen";
 /** The account page and the PRO page (/research/pro) share this server render. */
 export async function renderAccount(view: "account" | "pro") {
@@ -19,5 +21,13 @@ export async function renderAccount(view: "account" | "pro") {
   const screen = <AccountScreen initialProfile={initialProfile} view={view} billingAvailable={billingAvailable} cardAvailable={cardAvailable} status={member.status} plan={member.plan} initialMember={{accessExpiresAt:"accessExpiresAt" in member ? member.accessExpiresAt : 0,status:member.status,plan:member.plan,isAdmin:"isAdmin" in member && member.isAdmin,ownerMode:"ownerMode" in member && member.ownerMode,canTest:"canTest" in member && member.canTest,testing:"testing" in member && member.testing}} />;
   // The plan cards' price font is preloaded on these two pages only (owner pack pro-page-flash-1204). A <link> element (React puts it in the
   // HTML right before the card) rather than preload(): the page streams after the shell, and a preload() hint arrived only with the RSC data.
-  return <><link rel="preload" href={PRICE_FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />{screen}</>;
+  // A signed-in member may open お支払い方法 here: the connections to PayPal's script and button hosts are opened with the first HTML,
+  // not when the script is asked for (Dec 9). Hosts as in lib/membership/paypal-sdk.ts (the script loads without CORS).
+  const paypalHosts = billingAvailable && member.status === "signed-in" ? PAYPAL_SDK_HOSTS : [];
+  // Signed in: the contract and RESOLUTE reads start with the HTML, not after the scripts (申し込む waits for the contract, Dec 9).
+  // PayPal's script for the id this device last saw, in the same mode the screen uses (account-view.tsx: live, else the preview's sandbox).
+  const paypalMode = billingAvailable ? "live" : "canTest" in member && member.canTest ? "sandbox" : null;
+  const early = member.status === "signed-in" ? <script dangerouslySetInnerHTML={{ __html: accountEarlyBoot(paypalMode) }} /> : null;
+  return <><link rel="preload" href={PRICE_FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />
+    {paypalHosts.map(host => <link key={host} rel="preconnect" href={host} />)}{early}{screen}</>;
 }

@@ -14,10 +14,15 @@ export const getMembership = cache(async function getMembership() {
   return getMembershipForUser(userId, sessionClaims);
 });
 
+/** The sign-in service's user record, read once per server render: the account and PRO pages read it for the membership and
+ * again for the top card's profile, one after the other, before the first byte was sent (Dec 9). Outside a render (route
+ * handlers) React's cache does not keep anything, so every request still reads fresh. */
+export const getClerkUser = cache(async (userId: string) => (await clerkClient()).users.getUser(userId));
+
 /** Internal server-to-server use only; callers must authenticate before selecting an ID. */
 export async function getMembershipForUser(userId: string, sessionClaims?: unknown, options: { monitorCheck?: boolean } = {}) {
   // Private metadata cannot be edited by the member. Never trust browser plan claims.
-  const user = await (await clerkClient()).users.getUser(userId);
+  const user = await getClerkUser(userId);
   const adminCandidate = resolveAdmin(userId, user.privateMetadata);
   // `monitorCheck`: the push monitor asks without a browser session, so there are no sign-in claims that could show a second factor. A device
   // can only be registered from a session that did show it, so the owner's later checks for that device do not ask for it again.

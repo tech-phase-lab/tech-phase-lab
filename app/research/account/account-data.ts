@@ -93,7 +93,21 @@ export function freeMayCheckout(contract: Contract) {
   if (contract.verification === "verified") return contract.status === "none";
   return contract.verification === "pending" && contract.reason === "approval-pending" && contract.accessPlan !== "pro";
 }
-const EARLY = ["/api/research/account/contract", "/api/resolute/entitlements"];
+/** The same two addresses and window key as lib/research/account-early-boot.ts (the inline script the server sends with the HTML). */
+const ACCOUNT_EARLY_READS = ["/api/research/account/contract", "/api/resolute/entitlements"];
+const ACCOUNT_EARLY_KEY = "__techPhaseAccountEarly";
+/** The inline script's answer for this address, taken once and only while fresh (10 s); null when there is none. */
+function takeEarlyRead(url: string): Promise<unknown> | null {
+  const boot = (window as unknown as Record<string, { at: number; tasks: Record<string, Promise<Response> | undefined> } | undefined>)[ACCOUNT_EARLY_KEY];
+  const task = boot?.tasks?.[url];
+  if (!boot || !task) return null;
+  delete boot.tasks[url];
+  if (Date.now() - boot.at >= 10_000) return null;
+  return task.then(response => {
+    if (!response.ok) throw Object.assign(Error("request"), { status: response.status });
+    return response.json();
+  });
+}
 const early = new Map<string, { task: Promise<unknown>; at: number }>();
 let earlyAt = 0;
 async function fetchJson(url: string, signal?: AbortSignal) {
@@ -101,12 +115,13 @@ async function fetchJson(url: string, signal?: AbortSignal) {
   if (!response.ok) throw Object.assign(Error("request"), { status: response.status });
   return response.json();
 }
-/** Start the two slow reads during hydration; the screen picks them up once, so nothing is asked twice. */
+/** Start the two slow reads during hydration (or take the ones the page's inline script already started when the HTML arrived,
+ * lib/research/account-early-boot.ts); the screen picks them up once, so nothing is asked twice. */
 export function prefetchAccountData() {
   // Render runs many times: start once per visit (a visit is anything more than 8 s after the last start).
   if (typeof window === "undefined" || Date.now() - earlyAt < 8_000) return;
   earlyAt = Date.now();
-  for (const url of EARLY) { const task = fetchJson(url); task.catch(() => {}); early.set(url, { task, at: earlyAt }); }
+  for (const url of ACCOUNT_EARLY_READS) { const task = takeEarlyRead(url) ?? fetchJson(url); task.catch(() => {}); early.set(url, { task, at: earlyAt }); }
 }
 export function getJson(url: string, signal?: AbortSignal) {
   const started = early.get(url);

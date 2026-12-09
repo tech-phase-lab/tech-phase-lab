@@ -11,6 +11,26 @@ export function readPurchaseState(): Promise<PurchaseState> {
   .then(async response => purchaseStateFromAnswer(response.status, await response.json().catch(() => null)))
   .catch(() => ({ state: "unknown" as const }));
 }
+/** One read per page of whether this member may pay by card (ROBOT PAYMENT). It starts with the purchase check above instead of
+ * after it, so the buy section opens once with its final button (Dec 9: 「PayPalで支払う」 turned into 「購入する」 a moment later).
+ * Any failure is "no card" (PayPal only), as before. */
+export function readCardAvailable(): Promise<boolean> {
+ const page = window as unknown as { __resoluteCardAvailable?: Promise<boolean> };
+ return page.__resoluteCardAvailable ??= fetch("/api/research/billing/live/card-available", { cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(15_000) })
+  .then(async response => response.ok && (await response.json().catch(() => null))?.card === true)
+  .catch(() => false);
+}
+/** `enabled` false: no read (null). */
+export function useCardAvailable(enabled: boolean): boolean | null {
+ const [card, setCard] = useState<boolean | null>(null);
+ useEffect(() => {
+  if (!enabled) return;
+  let active = true;
+  void readCardAvailable().then(next => { if (active) setCard(next); });
+  return () => { active = false; };
+ }, [enabled]);
+ return enabled ? card : null;
+}
 /** `enabled` false: no read ("unknown" at once). */
 export function usePurchaseState(enabled: boolean): PurchaseState | null {
  const [state, setState] = useState<PurchaseState | null>(null);

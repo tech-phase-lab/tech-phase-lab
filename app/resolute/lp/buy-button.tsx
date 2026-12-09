@@ -3,11 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder } from "@/lib/resolute/live-checkout";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { OWNED_COPY } from "@/lib/resolute/purchase-state";
-import { usePurchaseState } from "../checkout/owned";
+import { readCardAvailable, usePurchaseState } from "../checkout/owned";
 import { postCardForm } from "@/lib/membership/billing-client";
 import PayChoice, { type PayMethod } from "../pay-choice";
 import { setCardYen } from "./price-switch";
 
+/** The sign-in service's readable cookie: a non-zero time when this device has a signed-in session. Only a hint for starting a read
+ * early; the server still decides (a signed-out answer is "no card"). */
+const maybeSignedIn = () => { try { return /(?:^|;\s*)__client_uat=[1-9]\d*(?:;|$)/.test(document.cookie); } catch { return false; } };
 const lineStyle = { margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.5, textAlign: "left" } as const;
 
 /**
@@ -34,14 +37,16 @@ export default function BuyButton({ language, shownValue, className, children, n
  const [refused, setRefused] = useState(false);
  // Card (ROBOT PAYMENT, owner pack 2026-12-03): only for a signed-in member who does not own RESOLUTE and whom the server
  // allows (testers / owner accounts now, everyone at launch). Everyone else keeps the one-press PayPal button exactly as before.
- const [card, setCard] = useState(false);
+ const [cardAnswer, setCardAnswer] = useState(false);
  const [method, setMethod] = useState<PayMethod>("card");
  const signedInBuyer = purchase?.state === "available";
+ const card = Boolean(signedInBuyer && cardAnswer);
+ // A device that is signed in (the sign-in service's own cookie says so) asks about card at the same time as the purchase check, so
+ // カード / PayPal open together with the answer instead of one round trip later (Dec 9). Signed out: never asked, as before.
  useEffect(() => {
-  if (!signedInBuyer) return;
+  if (!signedInBuyer && !maybeSignedIn()) return;
   let active = true;
-  fetch("/api/research/billing/live/card-available", { cache: "no-store", credentials: "same-origin", redirect: "error" })
-   .then(r => r.ok ? r.json() : null).then(v => { if (active) setCard(v?.card === true); }).catch(() => {});
+  void readCardAvailable().then(next => { if (active) setCardAnswer(next); });
   return () => { active = false; };
  }, [signedInBuyer]);
  // English: Card selected → the page's price shows the yen amount charged (owner, Dec 5). Japanese is always yen already.
