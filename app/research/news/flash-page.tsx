@@ -26,7 +26,6 @@ import FeedPagination, { turnPageInPlace } from "./feed-pagination";
 import { displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
 import NewsStory from "./news-story";
 import EarningsFlash from "./earnings-flash";
-import { usePriorQuarters } from "./use-prior-quarters";
 
 const PAGE = 20;
 /** Short company names keep each stock on one line in the coverage list. */
@@ -206,8 +205,6 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE, current * PAGE);
-  // The previous quarterly release of each shown earnings row, for the dots in its table (owner, Dec 9); PRO only, as the tables are.
-  const priors = usePriorQuarters(shown, full);
   // Owner, Dec 8: 「30分以内のニュースは光る」 — a row published within the last 30 minutes is marked even when the page was opened after it.
   const withinHalfHour = (row: FlashRow) => { const age = checkedAt - Date.parse(row.at); return Number.isFinite(age) && age >= 0 && age < FRESH_DOT_MS && !lateDetection(row.at, row.observedAt); };
   const marked = (row: FlashRow) => unread.has(row.id) || (checkedAt > 0 && row.timeKind === "published" && (withinHalfHour(row) || (seenAtLoad !== null && isFreshItem(row.at, "published", row.observedAt, seenAtLoad, checkedAt))));
@@ -220,7 +217,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
       {/* A long headline shows two lines and the ＋ opens the whole text, never a cut-off "…" (owner, Oct 18). The left column carries the
           time, so no 「発表 …」 line under each item (owner, Nov 25). */}
       {/* An earnings result with figures: the quarter and two figures, and the table when opened (earnings-flash-1208). */}
-      {row.flash ? <EarningsFlash flash={row.flash} lang={lang} open={full} prior={priors[row.id] ?? null} />
+      {row.flash ? <EarningsFlash flash={row.flash} lang={lang} open={full} />
         : <NewsStory lang={lang} label="" title={row.title} body={full ? row.body : undefined} publication="" capDetail />}
     </div>
   </article>;

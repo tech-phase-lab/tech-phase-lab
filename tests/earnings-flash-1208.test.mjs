@@ -7,7 +7,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { earningsFlashTable, earningsHeadline, headlineValue, quarterTrend } from "../lib/research/result-news.ts";
+import { earningsFlashTable, earningsHeadline, headlineValue, yearChange } from "../lib/research/result-news.ts";
 import { flashRows } from "../lib/research/flash-rows.ts";
 import { buildPublicNews } from "../lib/research/public-news-response.ts";
 
@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 function load(path) {
   const out = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} };
-  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) }) : require(id.startsWith("@/") ? `../${id.slice(2)}.ts` : id), mod, mod.exports);
+  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : require(id.startsWith("@/") ? `../${id.slice(2)}.ts` : id), mod, mod.exports);
   return mod.exports;
 }
 const EarningsFlash = load("../app/research/news/earnings-flash.tsx").default;
@@ -86,10 +86,10 @@ test("§1: two headline lines, the quarter and the first two figures, with no ti
 
 test("§3 (owner, Dec 9): one line per figure in the 見本's order, one guidance name, no comparisons and no source names", () => {
   const ja = earningsFlashTable([snow], "ja");
-  assert.deepEqual(ja.map(row => [row.label, row.value, row.negative]), [
-    ["売上高", "17.35億ドル", false], ["EPS（希薄化後）", "−$0.65", true], ["調整後EPS", "$0.57", false], ["純損益", "−2.29億ドル", true],
-    ["粗利益率", "65.9%", false], ["次期売上見通し", "17.19〜17.24億ドル", false]]);
-  assert.deepEqual(Object.keys(ja[0]).sort(), ["fact", "key", "label", "negative", "value"], "nothing under the value");
+  assert.deepEqual(ja.map(row => [row.label, row.value]), [
+    ["売上高", "17.35億ドル"], ["EPS（希薄化後）", "−$0.65"], ["調整後EPS", "$0.57"], ["純損益", "−2.29億ドル"],
+    ["粗利益率", "65.9%"], ["次期売上見通し", "17.19〜17.24億ドル"]]);
+  assert.deepEqual(Object.keys(ja[0]).sort(), ["change", "key", "label", "value"], "nothing under the value");
   assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr revenue guide");
   assert.equal(earningsFlashTable([tsm], "ja").at(-1).label, "次期売上見通し", "TSM's 「次四半期見通し 売上高」 too");
   // the order of the 見本, whatever order the release gave
@@ -145,35 +145,57 @@ test("the collapsed and FREE rows: the headline alone; the opened row: the table
   const pro = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true }));
   assert.match(pro, /<details/);
   assert.match(pro, /17\.19〜17\.24億ドル/);
-  assert.doesNotMatch(pro, /予想|前年同期|前回/);
+  assert.doesNotMatch(pro, /予想|前回/);
   const page = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
-  assert.match(page, /row\.flash \? <EarningsFlash flash=\{row\.flash\} lang=\{lang\} open=\{full\} prior=\{priors\[row\.id\] \?\? null\} \/>/);
-  assert.match(page, /const priors = usePriorQuarters\(shown, full\);/);
+  assert.match(page, /row\.flash \? <EarningsFlash flash=\{row\.flash\} lang=\{lang\} open=\{full\} \/>/);
   const css = readFileSync(new URL("../app/research/news/earnings-flash.module.css", import.meta.url), "utf8");
   assert.match(css, /padding:7px 0/);
   assert.match(css, /@media \(max-width:400px\)\{\.label,\.value\{font-size:12\.5px\}\}/);
-  assert.doesNotMatch(css, /letter-spacing|font-size:(?:[0-9]|1[01]|12(?:\.[0-4])?)px/, "never below 12.5px, never squeezed");
-  assert.match(css, /\.trend\{position:absolute;/, "the dot takes no width of its own");
+  assert.doesNotMatch(css, /letter-spacing/, "never squeezed");
+  assert.match(css, /\.label\{min-width:0;font-size:13px;/);
+  assert.match(css, /\.up\{color:#5fe0aa\}/);
+  assert.match(css, /\.down\{color:#ff7a7a\}/);
+  assert.match(css, /\.change\{flex:none;white-space:nowrap;font-size:11px;font-weight:700;/);
+  assert.doesNotMatch(css, /\.trend|#ff7b7b/, "no dots, no red value");
 });
 
-test("dots against the previous quarter (owner, Dec 9): from the stored previous release only; a smaller loss is up; none without it", () => {
-  const prior = { facts: [
-    { key: "revenue", ja: "売上高", en: "Revenue", value: "$1.6B" }, { key: "eps", ja: "EPS", en: "EPS", value: "$-0.88" },
-    { key: "net-income", ja: "純損益", en: "Net income", value: "$-200.0M" }, { key: "gross-margin", ja: "粗利益率", en: "Gross margin", value: "65.9%" },
-    { key: "guidance-revenue", ja: "次期", en: "Next", value: "$1.6B-$1.65B" }, { key: "adjusted-eps", ja: "調整後EPS", en: "Adj. EPS", value: "NT$0.50" }] };
-  const trend = key => quarterTrend(snow.facts.find(fact => fact.key === key), prior);
-  assert.equal(trend("revenue"), "up");
-  assert.equal(trend("eps"), "up", "−$0.65 after −$0.88: a smaller loss");
-  assert.equal(trend("net-income"), "down", "−2.29億 after −2.00億: a larger loss");
-  assert.equal(trend("gross-margin"), null, "the same: no dot");
-  assert.equal(trend("guidance-revenue"), "up", "against the previous release's outlook, by the middle");
-  assert.equal(trend("adjusted-eps"), null, "another currency: not compared");
-  assert.equal(quarterTrend(snow.facts[0], null), null, "no stored previous release: no dot");
-  assert.equal(quarterTrend({ key: "operating-expenses", ja: "", en: "", value: "$2B" }, { facts: [{ key: "operating-expenses", ja: "", en: "", value: "$1B" }] }), null, "costs get no dot");
-  const flash = flashRows({ resultBriefs: [snow] }, {}, "ja").find(row => row.kind === "earnings").flash;
-  const html = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true, prior }));
-  assert.equal((html.match(/aria-label="前の四半期より増加"/g) ?? []).length, 3);
-  assert.equal((html.match(/aria-label="前の四半期より減少"/g) ?? []).length, 1);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true })), /前の四半期/);
-  assert.deepEqual(flash.basis, { ticker: "SNOW", period: "Q3 FY2027", publishedAt: "2026-12-02T21:08:00Z" });
+const fact = (key, value, yearAgo) => ({ key, ja: key, en: key, value, ...(yearAgo ? { comparisons: { yearAgo } } : {}) });
+const change = (key, value, yearAgo, lang = "ja") => yearChange(fact(key, value, yearAgo), lang);
+test("earnings-yoy-1209 §3: the change against a year earlier, every case of the table", () => {
+  assert.deepEqual(change("revenue", "$1.735375B", "$1.350B"), { text: "+28.5%", tone: "up" }, "both above zero: the rate");
+  assert.deepEqual(change("adjusted-eps", "$0.57", "$0.34"), { text: "+67.6%", tone: "up" });
+  assert.deepEqual(change("revenue", "$9.68B", "$10.0B"), { text: "−3.2%", tone: "down" });
+  assert.deepEqual(change("revenue", "$9.68B", "$10.0B", "en"), { text: "-3.2%", tone: "down" });
+  assert.deepEqual(change("gross-margin", "65.9%", "66.5%"), { text: "−0.6pt", tone: "down" }, "a rate: points");
+  assert.deepEqual(change("operating-margin", "31.2%", "30.0%", "en"), { text: "+1.2pt", tone: "up" });
+  assert.deepEqual(change("eps", "$-0.65", "$-0.98"), { text: "改善", tone: "up" }, "a smaller loss");
+  assert.deepEqual(change("net-income", "$-228.789M", "$-200.0M"), { text: "悪化", tone: "down" }, "a larger loss");
+  assert.deepEqual(change("eps", "$-0.65", "$-0.98", "en"), { text: "Better", tone: "up" });
+  assert.deepEqual(change("net-income", "$-228.789M", "$-200.0M", "en"), { text: "Worse", tone: "down" });
+  assert.deepEqual(change("net-income", "$12.0M", "$-30.0M"), { text: "黒字化", tone: "up" });
+  assert.deepEqual(change("net-income", "$-12.0M", "$30.0M"), { text: "赤字化", tone: "down" });
+  assert.deepEqual(change("net-income", "$12.0M", "$-30.0M", "en"), { text: "Turned profit", tone: "up" });
+  assert.deepEqual(change("net-income", "$-12.0M", "$30.0M", "en"), { text: "Turned loss", tone: "down" });
+  assert.deepEqual(change("revenue", "$2.0B", "$2.0B"), { text: "0.0%", tone: "flat" }, "the same value");
+  assert.equal(change("revenue", "$2.0B", null), null, "no year-ago value");
+  assert.equal(change("guidance-revenue", "$1.719B-$1.724B", "$1.4B"), null, "the outlook row");
+  assert.equal(change("operating-expenses", "$2.0B", "$1.0B"), null, "a cost");
+  assert.equal(change("revenue", "NT$2.0B", "$1.0B"), null, "another currency: not compared");
+});
+
+test("earnings-yoy-1209 §1/§2/§4: no dots, white values, the change right of the name, the grey footnote only when a change is shown", () => {
+  const withYear = { ...snow, facts: [fact("revenue", "$1.735375B", "$1.350B"), fact("eps", "$-0.65", "$-0.98"), fact("guidance-revenue", "$1.719B-$1.724B")] };
+  const flash = flashRows({ resultBriefs: [withYear] }, {}, "ja").find(row => row.kind === "earnings").flash;
+  assert.deepEqual(flash.table.map(row => row.change), [{ text: "+28.5%", tone: "up" }, { text: "改善", tone: "up" }, null]);
+  const html = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true }));
+  assert.match(html, /<span class="name"><span class="label">revenue<\/span><span class="change up">\+28\.5%<\/span><\/span><span class="value">17\.35億ドル<\/span>/);
+  assert.match(html, /<span class="change up">改善<\/span><\/span><span class="value">−\$0\.65<\/span>/, "a negative value is white");
+  assert.match(html, /<p class="footnote">色つきの数字は前年同期と比べた変化<\/p>/);
+  assert.doesNotMatch(html, /trend|前の四半期/);
+  const en = renderToStaticMarkup(createElement(EarningsFlash, { flash: flashRows({ resultBriefs: [withYear] }, {}, "en").find(row => row.kind === "earnings").flash, lang: "en", open: true }));
+  assert.match(en, /Colored figures: change vs\. a year ago/);
+  // no year-ago value anywhere: no change and no footnote
+  const none = flashRows({ resultBriefs: [crm] }, {}, "ja").find(row => row.kind === "earnings").flash;
+  const plain = renderToStaticMarkup(createElement(EarningsFlash, { flash: none, lang: "ja", open: true }));
+  assert.doesNotMatch(plain, /class="change|footnote|前年同期/);
 });

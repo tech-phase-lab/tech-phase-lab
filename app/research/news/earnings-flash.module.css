@@ -9,16 +9,18 @@
 .table{margin-top:10px;border-top:1px solid #2a3547;cursor:pointer}
 /* A value that cannot sit beside its name even at 12.5px goes whole to the line below, right-aligned: never over the edge. */
 .row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
-.value{position:relative;margin-left:auto}
+.value{margin-left:auto}
+/* The name and, right of it, its change against a year earlier (earnings-yoy-1209 見本), on one line. */
+.name{flex:0 0 auto;max-width:100%;display:flex;align-items:baseline;gap:8px}
 /* A name keeps one line; only a name wider than the whole table breaks (never past the edge). */
-.label{flex:0 0 auto;max-width:100%;font-size:13px;line-height:1.5;color:#9aa6b8}
+.label{min-width:0;font-size:13px;line-height:1.5;color:#9aa6b8}
+.change{flex:none;white-space:nowrap;font-size:11px;font-weight:700;line-height:1.5}
+.up{color:#5fe0aa}
+.down{color:#ff7a7a}
+.flat{color:#8c98ab}
+/* Every value is white, a negative one too: colour is the change's alone (earnings-yoy-1209 §2). */
 .value{white-space:nowrap;text-align:right;font:600 13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#eef2f8}
-.down{color:#ff7b7b}
-/* Against the previous quarter (owner, Dec 9): a small dot left of the value, the timeline's mint when higher, the down colour when lower. */
-/* In the gap beside the value, taking no width of its own: a dot never pushes a line onto two. */
-.trend{position:absolute;left:-9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%}
-.up{background:var(--live,#5dffb4)}
-.fall{background:#ff7b7b}
+.footnote{margin:8px 0 0;font-size:11px;line-height:1.5;color:#7d8899}
 .prose{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
 
 /* A phone (375px): names and numbers at 12.5px, never smaller, so each line fits beside its name (owner, Dec 9). */

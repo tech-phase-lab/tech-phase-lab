@@ -88,40 +88,42 @@ function flashOrdered<T extends { key: string }>(facts: T[]): T[] {
 /** One name for the next quarter's revenue outlook (owner, Dec 9): 「次期売上見通し」 / "Next-qtr revenue guide". */
 const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { "guidance-revenue": "次期売上見通し" }, en: { "guidance-revenue": "Next-qtr revenue guide" } };
 
-/** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name and its value in the flash's units, nothing
- * under it (the comparisons stay on the earnings calendar). */
-export type EarningsFlashRow = { key: string; label: string; value: string; negative: boolean; fact: ResultFact };
+/** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name, its change against the same quarter a
+ * year earlier right of the name (earnings-yoy-1209), and its value in the flash's units. Nothing under it. */
+export type EarningsFlashRow = { key: string; label: string; value: string; change: YearChange | null };
+/** The change against a year earlier (earnings-yoy-1209 §3): the text and its colour ("up" mint, "down" red, "flat" grey). */
+export type YearChange = { text: string; tone: "up" | "down" | "flat" };
 
-/** Figures where higher is better (owner, Dec 9: revenue, EPS, profits, margins; a smaller loss is higher too), and the next quarter's
- * revenue outlook, compared with the previous release's outlook. Costs, cash and the like get no dot. */
-const TREND_KEYS = new Set(["revenue", "eps", "adjusted-eps", "net-income", "operating-income", "adjusted-operating-income", "adjusted-net-income",
-  "adjusted-ebitda", "gross-margin", "adjusted-gross-margin", "operating-margin", "guidance-revenue"]);
-/** A figure as one number of a kind: an amount (millions, with its currency), a per-share amount, or a percentage; a range or a band by its
- * middle. null: text that is not one number. */
+/** A figure as one number of a kind: an amount (millions, with its currency), a per-share amount, or a percentage. null: anything else
+ * (a range, a band, text). */
 function figureNumber(raw: string): { kind: string; n: number } | null {
   const value = raw.trim();
-  const range = /^((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)-((?:NT\$|\$|€|₩)\d+(?:\.\d+)?[KMBT]?)$/.exec(value);
-  if (range) {
-    const [low, high] = [figureNumber(range[1]), figureNumber(range[2])];
-    return low && high && low.kind === high.kind ? { kind: low.kind, n: (low.n + high.n) / 2 } : null;
-  }
-  const band = /^(\S+) ± \S+$/.exec(value);
-  if (band) return figureNumber(band[1]);
   const amount = parseAmount(value);
   if (amount) return { kind: `amount:${amount.currency}`, n: amount.millions };
   const share = parsePerShare(value);
   if (share) return { kind: `share:${share.currency}`, n: share.value };
   return /^-?\d+(?:\.\d+)?%$/.test(value) ? { kind: "percent", n: Number(value.slice(0, -1)) } : null;
 }
-/** Against the previous quarter (owner, Dec 9): "up" when the figure is higher than in the company's previous quarterly release, "down" when
- * lower; null when that release, the same figure in it, or a comparable number is missing, or when the two are equal. Only stored releases
- * are compared (lib/research/earnings-guidance.ts priorRelease): nothing is estimated. */
-export function quarterTrend(fact: ResultFact, prior: Pick<ResultBrief, "facts"> | null): "up" | "down" | null {
-  if (!prior || !TREND_KEYS.has(fact.key)) return null;
-  const before = prior.facts.find(other => other.key === fact.key);
-  const now = figureNumber(fact.value), then = before ? figureNumber(before.value) : null;
-  if (!now || !then || now.kind !== then.kind || now.n === then.n) return null;
-  return now.n > then.n ? "up" : "down";
+/** Costs (more is worse): no change is shown for them (earnings-yoy-1209 §3). */
+const COST_KEYS = new Set(["operating-expenses", "adjusted-operating-expenses", "capex"]);
+const YEAR_WORDS = { ja: { better: "改善", worse: "悪化", profit: "黒字化", loss: "赤字化" }, en: { better: "Better", worse: "Worse", profit: "Turned profit", loss: "Turned loss" } };
+/** The change of a figure against the same quarter a year earlier (`comparisons.yearAgo`), as the opened earnings flash shows it beside the
+ * figure's name (earnings-yoy-1209 §3): both amounts above zero → the rate (+28.5% / −3.2%); a percentage → the difference in points
+ * (+1.2pt / −0.6pt); a loss on either side → 改善 / 悪化, or 黒字化 / 赤字化 when it changed side; the same value → 0.0% in grey.
+ * null: no year-ago value (or none comparable), a cost, or the outlook. */
+export function yearChange(fact: ResultFact, lang: "ja" | "en"): YearChange | null {
+  if (fact.key.startsWith("guidance-") || COST_KEYS.has(fact.key) || !fact.comparisons?.yearAgo) return null;
+  const now = figureNumber(fact.value), then = figureNumber(fact.comparisons.yearAgo);
+  if (!now || !then || now.kind !== then.kind) return null;
+  const minus = lang === "ja" ? "−" : "-", words = YEAR_WORDS[lang];
+  if (now.n === then.n) return { text: "0.0%", tone: "flat" };
+  const tone = now.n > then.n ? "up" as const : "down" as const;
+  const signed = (value: number, unit: string) => { const text = fixedHalfUp(Math.abs(value), 1); return `${value < 0 ? minus : "+"}${text}${unit}`; };
+  if (now.kind === "percent") return { text: signed(now.n - then.n, "pt"), tone };
+  if (then.n < 0 && now.n > 0) return { text: words.profit, tone: "up" };
+  if (then.n > 0 && now.n < 0) return { text: words.loss, tone: "down" };
+  if (now.n > 0 && then.n > 0) return { text: signed((now.n / then.n - 1) * 100, "%"), tone };
+  return { text: tone === "up" ? words.better : words.worse, tone };
 }
 /** The opened earnings flash's table, from the result posts behind one row: one line per figure, the issuer's figure first when posts differ
  * (a source's name would need a second line, so none is shown: owner, Dec 9). */
@@ -129,10 +131,8 @@ export function earningsFlashTable(briefs: ResultBrief[], lang: "ja" | "en"): Ea
   const sorted = briefs.filter(brief => brief.kind === "earnings")
     .toSorted((a, b) => Number(!a.researchId.startsWith("ir-")) - Number(!b.researchId.startsWith("ir-")));
   const facts = sorted.flatMap(brief => brief.facts).filter((fact, index, all) => all.findIndex(other => other.key === fact.key) === index);
-  return flashOrdered(facts).map(fact => {
-    const value = headlineValue(fact.value, lang);
-    return { key: fact.key, label: FLASH_LABEL[lang][fact.key] ?? fact[lang], value, negative: /^[−-]/.test(value), fact };
-  });
+  return flashOrdered(facts).map(fact => ({ key: fact.key, label: FLASH_LABEL[lang][fact.key] ?? fact[lang], value: headlineValue(fact.value, lang),
+    change: yearChange(fact, lang) }));
 }
 
 export function resultNewsUpdate(result: ResultBrief): OfficialUpdate {
