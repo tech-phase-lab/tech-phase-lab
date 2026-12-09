@@ -2,6 +2,7 @@ import { parseNotificationMutation, parseNotificationSnapshot, type Notification
 import { notificationJson } from "./notification-json.ts";
 import { etDay } from "../research/stock-splits.ts";
 import { forget, remember } from "./view-memory.ts";
+import { takePrefetched } from "./home-prefetch.ts";
 export class NotificationClientError extends Error {
  readonly status:number;
  constructor(status:number){super("Notification request failed");this.status=status;}
@@ -13,8 +14,11 @@ export async function requestNotificationSettings(mutation?:{settings:Notificati
   // A reference price typed on this screen is on today's basis (stock splits, notification-splits.ts); one loaded keeps its day.
   if(mutation){const day=etDay();mutation={...mutation,settings:{...mutation.settings,watchItems:mutation.settings.watchItems.map(i=>i.priceDay?i:{...i,priceDay:day})}};}
   const timeout=AbortSignal.timeout(25000);
-  const response=await fetcher("/api/resolute/notification-settings",{method:mutation?"PUT":"GET",cache:"no-store",credentials:"same-origin",redirect:"error",
-   signal:signal?AbortSignal.any([signal,timeout]):timeout,...(mutation?{headers:{"Content-Type":"application/json"},body:JSON.stringify(parseNotificationMutation(mutation))}:{})});
+  const signals=signal?AbortSignal.any([signal,timeout]):timeout;
+  // A GET may be served by the home's early answer (home-prefetch.ts).
+  const early=!mutation&&fetcher===fetch?await takePrefetched("/api/resolute/notification-settings",signals):null;
+  const response=early??await fetcher("/api/resolute/notification-settings",{method:mutation?"PUT":"GET",cache:"no-store",credentials:"same-origin",redirect:"error",
+   signal:signals,...(mutation?{headers:{"Content-Type":"application/json"},body:JSON.stringify(parseNotificationMutation(mutation))}:{})});
   if(response.status===401||response.status===403)forget("notifications");
   if(response.status!==200)throw new NotificationClientError(response.status);
   const saved=parseNotificationSnapshot(await notificationJson(response));

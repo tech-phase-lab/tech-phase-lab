@@ -84,6 +84,7 @@ test('今日やること reads the AI plan route first and falls back to the fix
  for(const bad of [{...ai,headline:{ja:'これは十三文字以上ある見出しです',en:'x'}},{...ai,body:{ja:'一行だけ',en:'x'}},{...ai,body:{ja:'一。\n二…',en:'a\nb'}},{...ai,checks:[...ai.checks,...ai.checks,...ai.checks,...ai.checks]},{...ai,direction:'sideways'}])
   assert.equal(parseTodayPlanResponse({plan:bad}),null);
  const card=read('app/resolute/home/today-card.tsx');
- assert.match(card,/fetch\('\/api\/resolute\/today-plan',\{cache:'no-store',credentials:'same-origin'/);
+ // Served by the home's early answer when there is one (home-prefetch.ts, owner Dec 9), otherwise the same request as before.
+ assert.match(card,/prefetchedFetch\('\/api\/resolute\/today-plan',\{cache:'no-store',credentials:'same-origin'/);
  assert.match(card,/view=\{todayViewWithAi\(todayTaskInput\(feed,snapshot,member\),member\.ai\)\}/);
 });

@@ -78,7 +78,9 @@ test('home: the 今日やること card replaces 「あなたのルール」; me
 test('home first paint: drawn once, in its final order, when the feed and the member\'s lines are known (owner, Nov 25)',()=>{
  const home=readFileSync(new URL('../app/resolute/home/screen.tsx',import.meta.url),'utf8');
  const card=readFileSync(new URL('../app/resolute/home/today-card.tsx',import.meta.url),'utf8');
- assert.match(home,/const firstPaint=status!=='loading'&&\(locked\|\|!available\|\|member!==undefined\);/);
+ // あなたへの影響 joins that first paint (owner, Dec 9: no line added after it).
+ assert.match(home,/const impactReady=locked\|\|displaySample\|\|!available\|\|feed\.articles\.length===0\|\|impactMember!==undefined;/);
+ assert.match(home,/const firstPaint=status!=='loading'&&\(locked\|\|!available\|\|\(member!==undefined&&impactReady\)\);/);
  assert.match(home,/if\(!firstPaint\)return <section className=\{ds\.loadingBrand\}/);
  assert.match(card,/Promise\.allSettled\(\[requestPlan\(undefined,c\.signal\),requestSettings\(undefined,c\.signal\),reviewing\?Promise\.resolve\(null\):requestTodayPlan\(c\.signal\)\]\)/,"the AI plan is asked together with the plan and settings: no second wait");
  assert.match(card,/recall<\{at:number;member:TodayMember\|null\}>\('today'\)/);assert.match(card,/TODAY_PRICE_WAIT_MS=2500/);
