@@ -59,15 +59,19 @@ test("§2: the seven conversions of the instruction pack, in Japanese and Englis
   }
   assert.equal(headlineValue("$-0.65", "ja").codePointAt(0), 0x2212, "the minus is U+2212, before the $");
   assert.equal(headlineValue("$50.1M", "ja"), "5,010万ドル", "under 1億ドル: 万ドル");
-  // other currencies keep their units (台湾ドル・ウォン・ユーロ), in 兆 / T from a trillion (owner, Dec 9)
-  assert.equal(headlineValue("NT$1494.243B", "ja"), "1.49兆台湾ドル");
+  // other currencies: their symbol, in 兆 / T from a trillion; 1,000億 and more without decimals (owner, Dec 9)
+  assert.equal(headlineValue("NT$1494.243B", "ja"), "NT$1.49兆");
   assert.equal(headlineValue("NT$1494.243B", "en"), "NT$1.494T");
-  assert.equal(headlineValue("NT$876.445B", "ja"), "8,764.45億台湾ドル");
-  assert.equal(headlineValue("$201.944B", "ja"), "2,019.44億ドル", "dollars stay in 億");
-  assert.equal(headlineValue("NT$29.43", "ja"), "29.43台湾ドル");
-  assert.equal(headlineValue("₩39.775593T", "ja"), "39.78兆ウォン");
-  assert.equal(headlineValue("€12.95", "ja"), "12.95ユーロ");
-  assert.equal(headlineValue("€14.2B-€15.2B", "ja"), "142〜152億ユーロ");
+  assert.equal(headlineValue("NT$876.445B", "ja"), "NT$8,764億");
+  assert.equal(headlineValue("$201.944B", "ja"), "2,019億ドル", "dollars stay in 億, no decimals from 1,000億");
+  assert.equal(headlineValue("NT$29.43", "ja"), "NT$29.43");
+  assert.equal(headlineValue("₩39.775593T", "ja"), "₩39.78兆");
+  assert.equal(headlineValue("€12.95", "ja"), "€12.95");
+  assert.equal(headlineValue("€14.2B-€15.2B", "ja"), "€142〜152億");
+  assert.equal(headlineValue("$115.8B", "ja"), "1,158億ドル");
+  assert.equal(headlineValue("€11.662B", "ja"), "€116.62億");
+  assert.equal(headlineValue("₩83.334T", "ja"), "₩83.33兆");
+  assert.equal(headlineValue("NT$876.445B", "en"), "NT$876.445B", "English unchanged");
 });
 
 test("§1: two headline lines, the quarter and the first two figures, with no ticker", () => {
@@ -90,7 +94,12 @@ test("§3 (owner, Dec 9): one line per figure in the 見本's order, one guidanc
     ["売上高", "17.35億ドル"], ["EPS（希薄化後）", "−$0.65"], ["調整後EPS", "$0.57"], ["純損益", "−2.29億ドル"],
     ["粗利益率", "65.9%"], ["次期売上見通し", "17.19〜17.24億ドル"]]);
   assert.deepEqual(Object.keys(ja[0]).sort(), ["change", "key", "label", "value"], "nothing under the value");
-  assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr revenue guide");
+  assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr guide");
+  assert.equal(earningsFlashTable([{ ...snow, facts: [{ key: "operating-income", ja: "営業損益", en: "Operating income / (loss)", value: "$-225.1M" }] }], "en")[0].label, "Operating income");
+  // 調整後EPS（希薄化後） / Adjusted diluted EPS read 調整後EPS / Adj. EPS (owner, Dec 9)
+  const adjusted = { ...snow, facts: [{ key: "adjusted-eps", ja: "調整後EPS（希薄化後）", en: "Adjusted diluted EPS", value: "$2.68" }] };
+  assert.equal(earningsFlashTable([adjusted], "ja")[0].label, "調整後EPS");
+  assert.equal(earningsFlashTable([adjusted], "en")[0].label, "Adj. EPS");
   assert.equal(earningsFlashTable([tsm], "ja").at(-1).label, "次期売上見通し", "TSM's 「次四半期見通し 売上高」 too");
   // the order of the 見本, whatever order the release gave
   const shuffled = { ...snow, facts: [
@@ -133,7 +142,7 @@ test("ハイテク速報 rows: SNOW / CRM / TSM carry the new headline and table
   }
   // TSM keeps the currency it reported in
   const tsmJa = flashRows(feed, {}, "ja").find(row => row.tickers[0] === "TSM").flash;
-  assert.deepEqual(tsmJa.figures, ["売上1.49兆台湾ドル", "EPS 29.43台湾ドル"]);
+  assert.deepEqual(tsmJa.figures, ["売上NT$1.49兆", "EPS NT$29.43"]);
 });
 
 test("the collapsed and FREE rows: the headline alone; the opened row: the table; the page uses it for earnings rows", () => {

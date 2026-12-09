@@ -17,14 +17,13 @@ export function resultFactText(fact: ResultFact, lang: "ja" | "en"): string {
   return `${fact[lang]}${ja ? "：" : ": "}${fact.value}${detail.length ? ja ? `（${detail.join("／")}）` : ` (${detail.join("; ")})` : ""}`;
 }
 
-const JA_UNIT: Record<DiveCurrency, string> = { USD: "ドル", EUR: "ユーロ", TWD: "台湾ドル", KRW: "ウォン" };
 const EN_PREFIX: Record<DiveCurrency, string> = { USD: "$", EUR: "€", TWD: "NT$", KRW: "₩" };
 const trimmed = (value: number, places: number) => { const text = fixedHalfUp(value, places); return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text; };
 const grouped = (text: string) => { const [whole, fraction] = text.split("."); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : ""); };
 /** A result's figure as an earnings flash shows it, in its headline and in its table (earnings-flash-1208 §2): "$1.735375B" → 17.35億ドル /
  * $1.735B, "$-228.789M" → −2.29億ドル / -$228.8M, "$-0.65" → −$0.65 / -$0.65, "$1.719B-$1.724B" → 17.19〜17.24億ドル / $1.719B–$1.724B.
- * Amounts in another currency (台湾ドル・ウォン・ユーロ) keep their unit words, in 兆 from 1兆 (owner, Dec 9); a percentage or any other
- * text stays as printed. */
+ * In Japanese, 1,000億 and more has no decimals (「8,764億」), and another currency than the dollar is written with its symbol, in 兆 from
+ * 1兆 (owner, Dec 9: 「NT$1.49兆」「NT$8,764億」「€116.62億」「€12.95」「₩83.33兆」). A percentage or any other text stays as printed. */
 export function headlineValue(raw: string, lang: "ja" | "en"): string {
   const value = raw.trim();
   // A range ("$1.719B-$1.724B", "€14.2B-€15.2B"): each end in the same form; in Japanese one unit word after both ends when they share it.
@@ -32,8 +31,10 @@ export function headlineValue(raw: string, lang: "ja" | "en"): string {
   if (range) {
     const low = headlineValue(range[1], lang), high = headlineValue(range[2], lang);
     if (lang === "en") return `${low}–${high}`;
-    const unit = /[万億兆]?(?:台湾ドル|ドル|ウォン|ユーロ)$/.exec(high)?.[0];
-    return unit && low.endsWith(unit) && /\d$/.test(low.slice(0, -unit.length)) ? `${low.slice(0, -unit.length)}〜${high}` : `${low}〜${high}`;
+    // 「17.19〜17.24億ドル」, 「€142〜152億」: the unit once at the end, the symbol once at the start
+    const unit = /[万億兆]?(?:ドル)?$/.exec(high)?.[0], symbol = /^(?:NT\$|€|₩)/.exec(high)?.[0] ?? "";
+    return unit && low.endsWith(unit) && /\d$/.test(low.slice(0, -unit.length)) && (!symbol || low.startsWith(symbol))
+      ? `${low.slice(0, -unit.length)}〜${high.slice(symbol.length)}` : `${low}〜${high}`;
   }
   // A band ("$130.0B ± 3%"): each side in the same form.
   const band = /^(\S+) ± (\S+)$/.exec(value);
@@ -44,7 +45,10 @@ export function headlineValue(raw: string, lang: "ja" | "en"): string {
     if (lang === "ja") {
       // 1兆 and more in another currency than the dollar: 兆 (owner, Dec 9: 「売上1.49兆台湾ドル」), with the same two decimals.
       const [size, unit] = currency !== "USD" && abs >= 1_000_000 ? [1_000_000, "兆"] : abs >= 100 ? [100, "億"] : [0.01, "万"];
-      return `${sign}${grouped(trimmed(abs / size, size === 0.01 ? 0 : 2))}${unit}${JA_UNIT[currency]}`;
+      // 1,000億 and more: no decimals (「8,764億」; owner, Dec 9); 万 never has any
+      const places = size === 0.01 || (size === 100 && abs >= 100_000) ? 0 : 2;
+      const figure = grouped(trimmed(abs / size, places));
+      return currency === "USD" ? `${sign}${figure}${unit}ドル` : `${sign}${EN_PREFIX[currency]}${figure}${unit}`;
     }
     // English: T from a trillion in another currency, as 兆 in Japanese ("NT$1.494T").
     const [size, unit] = currency === "KRW" ? (abs >= 1_000_000 ? [1_000_000, "T"] : [1_000, "B"])
@@ -54,12 +58,12 @@ export function headlineValue(raw: string, lang: "ja" | "en"): string {
   const share = parsePerShare(value);
   if (share) {
     const sign = share.value < 0 ? (lang === "ja" ? "−" : "-") : "", text = grouped(fixedHalfUp(Math.abs(share.value), share.currency === "KRW" ? 0 : 2));
-    // Per share in dollars reads $0.57 / −$0.65 in Japanese too (U+2212 before the $); other currencies keep their unit word.
-    return lang === "ja" && share.currency !== "USD" ? `${sign}${text}${JA_UNIT[share.currency]}` : `${sign}${EN_PREFIX[share.currency]}${text}`;
+    // Per share reads $0.57 / −$0.65 / NT$29.43 / €12.95 in Japanese too (U+2212 before the symbol).
+    return `${sign}${EN_PREFIX[share.currency]}${text}`;
   }
   return value;
 }
-const HEADLINE_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" }, en: { revenue: "Revenue", eps: "EPS" } };
+const HEADLINE_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { revenue: "売上", eps: "EPS", "adjusted-eps": "調整後EPS" }, en: { revenue: "Revenue", eps: "EPS", "adjusted-eps": "Adj. EPS" } };
 const headlineFigure = (fact: ResultFact, lang: "ja" | "en") => {
   const label = HEADLINE_LABEL[lang][fact.key] ?? fact[lang];
   return `${label}${lang === "en" || /[A-Za-z)]$/.test(label) ? " " : ""}${headlineValue(fact.value, lang)}`;
@@ -85,8 +89,10 @@ const flashRank = (key: string) => key.startsWith("guidance-") || key === "capex
 function flashOrdered<T extends { key: string }>(facts: T[]): T[] {
   return facts.map((fact, index) => ({ fact, index })).sort((a, b) => flashRank(a.fact.key) - flashRank(b.fact.key) || a.index - b.index).map(item => item.fact);
 }
-/** One name for the next quarter's revenue outlook (owner, Dec 9): 「次期売上見通し」 / "Next-qtr revenue guide". */
-const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { "guidance-revenue": "次期売上見通し" }, en: { "guidance-revenue": "Next-qtr revenue guide" } };
+/** One name for the next quarter's revenue outlook (owner, Dec 9): 「次期売上見通し」 / "Next-qtr guide"; 「調整後EPS」 / "Adj. EPS". */
+const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = { ja: { "guidance-revenue": "次期売上見通し", "adjusted-eps": "調整後EPS" },
+  // English, shorter so each fits on one line at 375px (owner, Dec 9)
+  en: { "guidance-revenue": "Next-qtr guide", "adjusted-eps": "Adj. EPS", "operating-income": "Operating income" } };
 
 /** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name, its change against the same quarter a
  * year earlier right of the name (earnings-yoy-1209), and its value in the flash's units. Nothing under it. */
