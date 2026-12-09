@@ -147,6 +147,32 @@
           }
         },
         {
+          "type": "up",
+          "text": "複数年契約で、次世代XeonのDiamond RapidsなどをAzure向けに確保",
+          "text_en": "Multi-year agreement confirms Xeon supply for Azure, including next-generation Diamond Rapids",
+          "source": {
+            "label": "Intel ニュースルーム(2026年11月)",
+            "label_en": "Intel newsroom (Nov 2026)",
+            "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+            "level": "official",
+            "date": "2026-11-18",
+            "quote": "the agreement confirms multi-year Intel® Xeon® supply capacity – including instances of next generation server CPUs, codenamed Diamond Rapids"
+          }
+        },
+        {
+          "type": "up",
+          "text": "Azureの自社半導体に、Intel FoundryのEMIBパッケージ技術を採用",
+          "text_en": "Uses Intel Foundry’s EMIB advanced packaging for Azure first-party silicon",
+          "source": {
+            "label": "Intel ニュースルーム(2026年11月)",
+            "label_en": "Intel newsroom (Nov 2026)",
+            "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+            "level": "official",
+            "date": "2026-11-18",
+            "quote": "Microsoft is the first company to announce use of Intel Foundry’s EMIB™ (Embedded Multi-die Interconnect Bridge) advanced packaging technology for Azure first-party silicon."
+          }
+        },
+        {
           "type": "rival",
           "text": "Intelが年次報告で、自社設計の半導体を開発する大手クラウド企業の1社としてMicrosoftを挙げ、競合として扱っている",
           "text_en": "Intel’s annual report names Microsoft among hyperscalers developing their own custom silicon, which it lists as competition",

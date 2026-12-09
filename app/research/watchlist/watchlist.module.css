@@ -101,6 +101,29 @@
 /* A nine-character list name still fits beside the title on a 360px screen. */
 @media (max-width:374px) { .page .heading h1 { font-size:22px; } .page .listButton { padding:0 8px; } }
 
+/* Phones (under 1024px; owner, watchlist-header-1209): a square 「⇅」 beside the search opens the sort menu; the toolbar is the clock on the
+ * left and, on the right, 「終了まで 6:19」 while the regular session trades or the switch 「終値｜アフター」 / 「終値｜プレ」 outside it, one height in
+ * every state. The 「終値」 tag (a stock without a pre-market / after-hours price) is grey where 「アフター」/「プレ」 are mint. */
+.searchLine { display:flex;align-items:center;gap:8px; }
+.searchLine > .searchRow { flex:1;min-width:0; }
+.sortSquare { flex:none;display:flex; }
+.page .squareButton { display:grid;place-items:center;width:44px;height:44px;padding:0;box-sizing:border-box;border:1px solid #2a3646;border-radius:10px;background:#121a24;color:#c6d0dc;cursor:pointer; }
+.page .sortMenu { left:auto;right:0; }
+.pcTools { display:contents; }
+.closeIn, .closeSwitch { display:none; }
+.sessionTag[data-tag=close] { border-color:#3a4656;color:#9fb0c2; }
+@media (max-width:1023px) {
+  .pcTools { display:none; }
+  .toolbar { height:26px; }
+  .page .toolbar .marketState { margin-left:0; }
+  .closeIn { display:block;margin-left:auto;font-size:11.5px;color:#8e9aaa;white-space:nowrap; }
+  .closeIn b { font-weight:700;color:#f1f4f8; }
+  .closeSwitch { display:flex;flex:none;margin-left:auto;height:26px;box-sizing:border-box;border:1px solid #2a3646;border-radius:7px;overflow:hidden; }
+  .page .closeSwitch button { height:100%;padding:0 10px;border:0;border-radius:0;background:transparent;color:#8e9aaa;font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer; }
+  .page .closeSwitch button[aria-pressed=true] { background:#1f4a3c;color:#ffffff; }
+}
+@media (min-width:1024px) { .sortSquare { display:none; } }
+
 /* Closed (owner, Nov 29): the clock stops and the point turns grey. */
 .marketState[data-closed=true] i { background:#8c98ab; }
 /* Signed out (owner, Nov 29): two lines in a pale mint frame under the heading. The second line is shorter on a phone. */

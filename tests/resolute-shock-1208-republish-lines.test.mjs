@@ -63,11 +63,12 @@ test('the first AI call is told what the code checks: mustName, banned endings, 
  const asked=[];
  const article=parseRiskArticle({id:'a'.repeat(64),url:'https://news.example/nv',publishedAt:'2026-12-07T16:00:00.000Z',market:{index:'nas100',session:'2026-12-07',reading:null},stars:null,quoteId:null,
   ja:{title:NVDA.title,source:'CNBC',content:`${NVDA.summary}\n${Q}`,date:'2026年12月8日'},en:{title:NVDA.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});
- const good='エヌビディアの出荷点検は台湾の工程を見直す話です。半導体の比重が高い人も慌てて手放さずにいられます。';
+ // Owner, Dec 9: the line opens from the reader's side, never with the headline's subject.
+ const good='一度の点検で稼ぐ力が崩れる話ではありません。エヌビディアの比重が高い人も慌てて手放さずにいられます。';
  const line=await draftRizel({article,stars:3,avoid:[PROD[0]],recent:['決めた配分はそのままにします。'],call:async({input,instructions})=>{asked.push({x:JSON.parse(input),instructions});return {ja:good,en:'x'};}});
  assert.equal(asked.length,1,'the first line passes');assert.equal(line.ja,good);
  const x=asked[0].x;
- assert.ok(x.mustName.includes('エヌビディア'));assert.ok(x.bannedEndings.includes('ださい'));assert.deepEqual(x.bannedOpenings,[lineOpening(PROD[0])]);assert.ok(x.bannedStances.includes('配分'));
+ assert.ok(x.mustName.includes('エヌビディア'));assert.ok(x.bannedEndings.includes('ださい'));assert.ok(x.bannedOpenings.includes(lineOpening(PROD[0])));assert.ok(x.doNotOpenWith.includes('エヌビディア'));assert.ok(x.bannedStances.includes('配分'));
  assert.match(REDO_RIZEL_INSTRUCTIONS,/CHECKLIST/);
  // Every holder action the checklist offers is one the code accepts.
  const forms=REDO_RIZEL_INSTRUCTIONS.match(/in one of these forms[^:]*: ([^;]+);/)[1].split(' / ');
@@ -109,7 +110,7 @@ const candOf=(n,f)=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,pu
  ja:{title:f.title,source:'CNBC',content:`${f.summary}\n${Q}`,date:'2026年12月8日'},en:{title:f.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'},market:{index:'nas100',session:'2026-12-05',reading},suggested:{stars:3,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}});
 const DAY='2026-12-08',RUN=new Date('2026-12-07T23:20:00Z'),at=min=>new Date(RUN.getTime()+min*60000);
 const quiet={readFeed:async()=>({ok:true,enabled:false,items:[],officialUpdates:[],reportUpdates:[]}),readSources:async()=>({stories:[],wraps:[]}),readRecent:async()=>[],readPrevious:async()=>[],log:()=>{}};
-const NEW=['テスラとスペースXの協議打ち切りは一社の事情です。テスラの比重が大きい人は偏りを一度確かめてください。','エヌビディアの出荷点検は工程を見直す話です。半導体を多く持つ人も慌てて手放さずにいられます。'];
+const NEW=['一社の事情で相場全体の話ではないのがテスラとスペースXの協議打ち切りです。テスラの比重が大きい人は偏りを一度確かめてください。','工程を見直す話で稼ぐ力とは別です。エヌビディアの出荷点検で半導体を多く持つ人も慌てて手放さずにいられます。'];
 const builder=(planned=[0,1])=>{const calls=[];return {calls,build:async()=>{calls.push(1);return {candidates:[candOf(1,TESLA),candOf(2,NVDA)],planned:planned.map(i=>({id:sid(i+1),stars:3,rizel:{ja:NEW[i],by:'ai'}})),wraps:[],diagnostics:{}};}};};
 const published=async pool=>(await pool.query('SELECT state,articles,updated_at FROM resolute.risk_days WHERE day=$1::date',[DAY])).rows[0];
 async function seeded(){

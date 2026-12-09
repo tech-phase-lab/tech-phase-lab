@@ -68,6 +68,21 @@
           }
         },
         {
+          "type": "up",
+          "text": "OCIでVera Rubin NVL72とVera CPUを提供し、Vera Rubinを数GW規模に拡大する計画",
+          "text_en": "Offers Vera Rubin NVL72 and Vera CPUs on OCI, with plans to scale Vera Rubin to multi-gigawatt scale",
+          "source": {
+            "label": "NVIDIA の発表(2026年10月)",
+            "label_en": "NVIDIA announcement (October 2026)",
+            "url": "https://nvidianews.nvidia.com/news/nvidia-and-oracle-expand-nvidia-vera-rubin-to-multi-gigawatt-scale-and-bring-nvidia-vera-cpu-to-oracle-cloud-infrastructure",
+            "level": "official",
+            "date": "2026-10-27",
+            "quote": "NVIDIA and Oracle today announced plans to expand Oracle Cloud Infrastructure (OCI) Superclusters with NVIDIA Vera Rubin NVL72 systems to multi-gigawatt scale",
+            "note": "数GW規模への拡大は発表時点の計画です。",
+            "note_en": "Multi-gigawatt scale is a plan as of the announcement."
+          }
+        },
+        {
           "type": "tie",
           "text": "NVIDIA AI EnterpriseをOCIと統合すると発表",
           "text_en": "Oracle and NVIDIA announced an integration of NVIDIA AI Enterprise with OCI",

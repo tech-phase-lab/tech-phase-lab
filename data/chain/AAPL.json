@@ -117,15 +117,15 @@
       "relations": [
         {
           "type": "up",
-          "text": "アリゾナ工場がApple向けに数千万個のチップを生産。Appleが最初で最大の顧客",
-          "text_en": "TSMC’s Arizona fab is producing tens of millions of chips for Apple, its first and largest customer",
+          "text": "アリゾナ工場が2026年にApple向けに1億個超のチップを生産",
+          "text_en": "TSMC’s Arizona fab is producing more than 100 million chips for Apple in 2026",
           "source": {
             "label": "Apple ニュースルーム",
             "label_en": "Apple Newsroom",
-            "url": "https://www.apple.com/newsroom/2025/08/apple-increases-us-commitment-to-600-billion-usd-announces-ambitious-program/",
+            "url": "https://www.apple.com/newsroom/2026/10/apple-announces-american-manufacturing-program-partners-for-latest-iphone-lineup/",
             "level": "official",
-            "date": "2025-08-06",
-            "quote": "TSMC in Arizona, which is producing tens of millions of chips for Apple using one of the most advanced process technologies in America. Apple is this factory’s first and largest customer"
+            "date": "2026-10-20",
+            "quote": "producing more than 100 million chips for Apple in 2026"
           }
         }
       ]
@@ -244,15 +244,15 @@
       "relations": [
         {
           "type": "up",
-          "text": "iPhoneとApple Watchのカバーガラスをすべて、ケンタッキー州ハロッズバーグのCorning工場で製造する25億ドルのコミットメント",
-          "text_en": "$2.5B commitment to produce all iPhone and Apple Watch cover glass at Corning’s Harrodsburg, Kentucky facility",
+          "text": "ケンタッキー州の工場でCeramic Shieldなどを生産。2026年末までに世界で販売するiPhoneとApple Watchのカバーガラスをすべてここで製造",
+          "text_en": "Produces specialty glass including Ceramic Shield in Kentucky; by the end of 2026 all iPhone and Apple Watch cover glass sold worldwide will be made there",
           "source": {
             "label": "Apple ニュースルーム",
             "label_en": "Apple Newsroom",
-            "url": "https://www.apple.com/newsroom/2025/08/apple-corning-to-manufacture-all-iphone-apple-watch-cover-glass-in-kentucky/",
+            "url": "https://www.apple.com/newsroom/2026/10/apple-announces-american-manufacturing-program-partners-for-latest-iphone-lineup/",
             "level": "official",
-            "date": "2025-08-06",
-            "quote": "Apple is committing $2.5 billion to produce all of the cover glass for iPhone and Apple Watch in Corning’s Harrodsburg, Kentucky, manufacturing facility"
+            "date": "2026-10-20",
+            "quote": "By the end of 2026, all of the cover glass for iPhone — including iPhone Duo — and Apple Watch sold worldwide will be produced at this facility."
           }
         }
       ]
@@ -294,15 +294,15 @@
       "relations": [
         {
           "type": "up",
-          "text": "Face ID用のVCSELレーザーの供給で、新たな複数年契約",
-          "text_en": "New multiyear agreement with Coherent, supplier of VCSEL lasers used for Face ID",
+          "text": "複数年契約のもと、Face IDなどに使う新しいVCSELレーザー技術をテキサス州の工場から供給",
+          "text_en": "Under its multiyear agreement, supplies new VCSEL laser technology used for Face ID from its Texas facility",
           "source": {
             "label": "Apple ニュースルーム",
             "label_en": "Apple Newsroom",
-            "url": "https://www.apple.com/newsroom/2025/08/apple-increases-us-commitment-to-600-billion-usd-announces-ambitious-program/",
+            "url": "https://www.apple.com/newsroom/2026/10/apple-announces-american-manufacturing-program-partners-for-latest-iphone-lineup/",
             "level": "official",
-            "date": "2025-08-06",
-            "quote": "Apple has also entered into a new multiyear agreement with Coherent, a long-standing partner that produces the VCSEL lasers that enable multiple features — including Face ID"
+            "date": "2026-10-20",
+            "quote": "Coherent continues building on its multiyear agreement with Apple, supplying new vertical-cavity surface-emitting laser technology from its Sherman, Texas, facility."
           }
         }
       ]
@@ -353,6 +353,31 @@
             "level": "official",
             "date": "2026-02",
             "quote": "We provide certain services to Apple Inc. (the \"Customer\") pursuant to a service agreement and certain related ancillary agreements"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Q",
+      "ticker": "Q",
+      "name": "Qnity Electronics",
+      "sub": "電子材料",
+      "sub_en": "Electronic materials",
+      "sub_short": "材料",
+      "sub_short_en": "Materials",
+      "row": 1,
+      "relations": [
+        {
+          "type": "up",
+          "text": "iPhone 18 Proのカメラの新しい可変絞り向け技術を生産する提携を拡大",
+          "text_en": "Expanded partnership for Qnity to produce technology for the new variable aperture in the iPhone 18 Pro camera",
+          "source": {
+            "label": "Apple ニュースルーム",
+            "label_en": "Apple Newsroom",
+            "url": "https://www.apple.com/newsroom/2026/10/apple-announces-american-manufacturing-program-partners-for-latest-iphone-lineup/",
+            "level": "official",
+            "date": "2026-10-20",
+            "quote": "Apple is also expanding its partnership with Qnity Electronics, headquartered in Delaware, to produce technology for the new variable aperture in the iPhone 18 Pro camera system"
           }
         }
       ]

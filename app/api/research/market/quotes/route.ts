@@ -1,4 +1,4 @@
-import { isMarketChartSymbol, loadIntraday, loadMarketQuotesWithRefresh, marketDataConfigured } from "@/lib/research/market-data";
+import { isMarketChartSymbol, loadIntradayAlong, loadMarketQuotesWithRefresh, marketDataConfigured } from "@/lib/research/market-data";
 import { TICKER_RE, quoteAnswer } from "@/lib/research/market-quote";
 import { marketAccess } from "@/lib/research/market-access";
 export const dynamic = "force-dynamic";
@@ -23,10 +23,13 @@ export async function GET(request: Request) {
   const readable = tickers.filter(access.allowed), partial = readable.length < tickers.length;
   try {
     const fast = params.get("fast") === "1";
-    const { quotes, fast: granted, stale } = readable.length ? await loadMarketQuotesWithRefresh(readable, { fast }) : { quotes: {}, fast: false, stale: 0 };
+    const loading = readable.length ? loadMarketQuotesWithRefresh(readable, { fast }) : Promise.resolve({ quotes: {}, fast: false, stale: 0, pending: false });
+    // The sparklines are read together with the quotes, not after them (speed audit, Dec 8).
+    const charts = params.get("history") === "1" ? loadIntradayAlong(readable.slice(0, 30), loading.then(answer => answer.quotes)) : Promise.resolve({});
+    const [{ quotes, fast: granted, stale, pending }, history] = await Promise.all([loading, charts]);
     // Every quote an earlier copy: no refresh happened, so none is reported.
     const allStale = stale > 0 && stale >= Object.keys(quotes).length;
-    const history = params.get("history") === "1" ? await loadIntraday(Object.values(quotes).slice(0, 30)) : {};
-    return Response.json({ ok: true, quotes: quoteAnswer(quotes, history) }, { headers: { ...(partial ? { "Cache-Control": "no-store" } : stale ? staleHeaders : fast ? fastHeaders : headers), ...(allStale ? {} : { "X-Quote-Refresh": granted ? "15s" : "60s" }), "X-Quote-Stale": String(stale) } });
+    // `pending`: the 15-second refresh outlived FAST_REFRESH_WAIT_MS and finishes after this answer, which the shared cache keeps one second only.
+    return Response.json({ ok: true, quotes: quoteAnswer(quotes, history) }, { headers: { ...(partial ? { "Cache-Control": "no-store" } : stale || pending ? staleHeaders : fast ? fastHeaders : headers), ...(allStale ? {} : { "X-Quote-Refresh": granted ? "15s" : "60s" }), "X-Quote-Stale": String(stale) } });
   } catch { return Response.json({ ok: false, error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }

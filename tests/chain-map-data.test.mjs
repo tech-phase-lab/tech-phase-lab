@@ -17,7 +17,7 @@ test('the NVDA chain map data keeps its companies, rows and two-step links', () 
   assert.equal(data.far.length, 3);
   assert.deepEqual(data.rows.map(row => row.ja), ['供給元(上流)', '光通信・半導体', 'サーバー・ネットワーク', 'クラウド・AI基盤']);
   assert.deepEqual(data.rivals, ['INTC', 'ANET', 'AVGO', 'AMD']);
-  assert.deepEqual(chain.chainCounts(data), { companies: 22, relations: 31 });
+  assert.deepEqual(chain.chainCounts(data), { companies: 22, relations: 33 });
   const ids = new Set(data.companies.map(company => company.id));
   assert.equal(ids.size, 22);
   for (const link of data.far) assert.ok(ids.has(link.from) && ids.has(link.to));
@@ -107,7 +107,7 @@ test('a company id refers to the same real company in every chain map', () => {
 
 test('every relation has Japanese and English text and a linked, labelled source; press items are marked', () => {
   const sources = [...data.companies.flatMap(company => company.relations), ...data.far];
-  assert.equal(sources.length, 31);
+  assert.equal(sources.length, 33);
   for (const item of sources) {
     assert.ok(item.text && hasJapanese(item.text), item.text);
     assert.ok(item.text_en && !hasJapanese(item.text_en), item.text_en);
@@ -150,7 +150,7 @@ test('the map shows suppliers first, no range buttons, a card per company and ev
     assert.ok(blocks.length < data.companies.reduce((sum, company) => sum + company.relations.length, 0) + data.far.length);
     assert.ok(html.includes(lang === 'ja' ? `${blocks.length}件` : `Sources <span`));
     assert.ok(html.indexOf(lang === 'ja' ? '供給元(上流)' : 'Suppliers (upstream)') < html.indexOf('NVDA</b>'));
-    assert.ok(html.includes(lang === 'ja' ? '22社 · 31の関係' : '22 companies · 31 relationships'));
+    assert.ok(html.includes(lang === 'ja' ? '22社 · 33の関係' : '22 companies · 33 relationships'));
     assert.ok(html.includes(lang === 'ja' ? 'さらに先の関係' : 'Related connections'));
     assert.ok(!html.includes('出典・引用・発表日') && !html.includes('Sources, quotes &amp; dates') && !html.includes('3段先以降'));
     // 「SiliconANGLE の報道 報道」: a press label that already says 報道 / report gets no second mark.
@@ -164,15 +164,15 @@ test('the map shows suppliers first, no range buttons, a card per company and ev
 });
 
 const BATCH = {
-  NFLX: [15, 19], LRCX: [22, 24], TSLA: [20, 22], IBM: [29, 42], META: [33, 37],
-  BE: [13, 16], SKHY: [14, 16], GEV: [19, 20], MSFT: [24, 29], KLAC: [9, 11],
-  SNDK: [9, 17], AMD: [24, 33], ANET: [17, 23], ARM: [31, 32], LITE: [11, 16],
-  INTC: [16, 20], QCOM: [17, 21], GOOGL: [21, 24], AAPL: [25, 26], AMZN: [21, 25],
-  VRT: [17, 19], PLTR: [24, 25], CEG: [9, 9], AAOI: [13, 13], NBIS: [14, 15],
+  NFLX: [15, 19], LRCX: [22, 24], TSLA: [20, 22], IBM: [29, 42], META: [33, 41],
+  BE: [13, 16], SKHY: [14, 16], GEV: [19, 20], MSFT: [24, 31], KLAC: [9, 11],
+  SNDK: [9, 17], AMD: [25, 36], ANET: [17, 23], ARM: [31, 32], LITE: [11, 16],
+  INTC: [16, 22], QCOM: [17, 21], GOOGL: [21, 24], AAPL: [26, 27], AMZN: [21, 25],
+  VRT: [17, 19], PLTR: [24, 25], CEG: [9, 9], AAOI: [13, 13], NBIS: [15, 16],
   APH: [11, 13], NOW: [26, 30], STX: [14, 16], ALAB: [32, 35], IONQ: [18, 22],
-  SOFI: [15, 17], CRWV: [36, 42], IREN: [15, 23], COHR: [10, 12], AMAT: [12, 14],
-  PANW: [39, 46], SNOW: [16, 27], DELL: [14, 19], MRVL: [39, 52], CRM: [26, 34], AVGO: [23, 26], CRDO: [15, 19], CRWD: [19, 25], ORCL: [27, 41],
-  VST: [9, 9], ADBE: [24, 24], MU: [10, 12], ASML: [11, 14], TSM: [26, 30],
+  SOFI: [15, 17], CRWV: [47, 53], IREN: [15, 23], COHR: [10, 12], AMAT: [12, 14],
+  PANW: [39, 46], SNOW: [16, 27], DELL: [14, 19], MRVL: [39, 52], CRM: [26, 34], AVGO: [24, 27], CRDO: [15, 19], CRWD: [19, 25], ORCL: [27, 42],
+  VST: [9, 9], ADBE: [24, 24], MU: [10, 12], ASML: [11, 14], TSM: [25, 29],
 };
 
 test('the earnings-ordered companies use the same format with an official source on every relation', () => {

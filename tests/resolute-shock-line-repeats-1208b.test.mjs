@@ -14,9 +14,9 @@ const article=(id,title,content)=>parseRiskArticle({id,url:`https://news.example
  ja:{title,source:'CNBC',content:`${content}\n${Q}`,date:'2026年12月8日'},en:{title:'x',source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});
 const MU=article('a'.repeat(64),'マイクロン、メモリー価格の下落を警告','マイクロンはメモリー価格の下落が続くと警告しました。');
 // A line of today that ends 「〜ください」 and uses 比重 / 確かめ.
-const today=['エヌビディアの出荷点検は半導体株の重しになる話です。半導体株の比重を一度確かめてください。'];
-const REPEAT='マイクロンの警告はメモリー株ほど効く話です。メモリー株の比重を一度確かめてください。';
-const FRESH='マイクロンの警告は値下がりが長引くかどうかを見る材料になります。数年持つ前提なら急いで動かずにいます。';
+const today=['半導体株の重しになる話がエヌビディアの出荷点検です。半導体株の比重を一度確かめてください。'];
+const REPEAT='値動きの大きい株ほど効く話がマイクロンの警告です。メモリー株の比重を一度確かめてください。';
+const FRESH='数年持つ前提なら値下がりが長引くかどうかを見る材料になります。マイクロンの警告でも急いで動かずにいます。';
 
 test('lineBans: the day\'s endings and the shared stance words are listed for the rewrite',()=>{
  const bans=lineBans(REPEAT,{title:MU.ja.title,summary:'マイクロンはメモリー価格の下落が続くと警告しました。',others:today,recent:['決めた配分はそのままにします。']});
@@ -74,7 +74,7 @@ test('the safe line varies: several templates, each a different stance and endin
  assert.match(p.line.ja,/マイクロン|メモリー/,'uses the story\'s terms');
  // The order turns with the story, so another story's first choice can differ.
  const firsts=new Set(['マイクロン、メモリー価格の下落を警告','テスラとスペースXが合併協議を打ち切り','エヌビディアが台湾出荷を再点検','アップル、新型端末の出荷を延期','オラクル、データセンター投資を拡大'].map(title=>{
-  const l=fallbackRizel({title,summary:title,measured:[]});return FALLBACK_LINES.findIndex(f=>{const t=l.ja.split(/[のをがは]/)[0];return f(t)[0]===l.ja;});}));
+  const l=fallbackRizel({title,summary:title,measured:[]});return FALLBACK_LINES.findIndex(f=>storyTerms(title).some(t=>f(t)[0]===l.ja));}));
  assert.ok(firsts.size>=2,[...firsts].join(','));
  // When every template repeats, the last resort still gives a line (tier 'repeat').
  const all=fallbackPick({...facts,others:made,recent:[]});assert.ok(all);
@@ -86,7 +86,7 @@ const row=(title,publishedAt,tickers)=>({title,bodyEn:`${title}. The company dis
  url:`https://news.example/${encodeURIComponent(title).slice(0,60)}`,publishedAt,publisher:'CNBC',tickers,lane:'company',sentiment:'neutral'});
 const MON=new Date('2026-12-07T21:00:00Z');
 const MOVES={'2026-12-07':{nas100:{previousDate:'2026-12-04',changePercent:-2.1,typicalPercent:0.9,up:12,down:88,total:100},sox:{previousDate:'2026-12-04',changePercent:-3.4,typicalPercent:2,up:6,down:34,total:40},fear:{level:26,previousLevel:20},
- stocks:{MU:{previousDate:'2026-12-04',changePercent:-7.5,typicalPercent:3},NVDA:{previousDate:'2026-12-04',changePercent:-4.8,typicalPercent:2.5}}}};
+ stocks:{MU:{previousDate:'2026-12-04',changePercent:-7.5,typicalPercent:3},NVDA:{previousDate:'2026-12-04',changePercent:-5.8,typicalPercent:2.5}}}}; // Dec 9: both ★3 (5% to under 10%), the drafting order of the case
 const JA={Nvidia:['エヌビディアが台湾出荷を再点検','エヌビディアは台湾からの出荷を点検し直すと発表しました。'],Micron:['マイクロンがメモリー価格の下落を警告','マイクロンはメモリー価格の下落が続くと警告しました。']};
 const summarize=async c=>{const [title,content]=JA[c.title.split(' ')[0]];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:'CNBC',content:`${content}\n${Q}`,date:'2026年12月8日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});};

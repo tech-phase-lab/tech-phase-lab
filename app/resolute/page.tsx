@@ -3,11 +3,13 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { hasSessionCookie } from "@/lib/research/member-first-paint";
 import { membershipConfigured } from "@/lib/membership/server";
 import { canReviewResolute } from "@/lib/resolute/review-policy";
 import { loadThermometerSnapshot } from "@/lib/resolute/thermometer-server";
 import HomeScreen from "./home/screen";
-import ResoluteIdentity from "./identity";
+import ResoluteIdentity from "./server-identity";
 import EntryGate from "./entry-gate";
 import Landing from "./lp/landing";
 import LandingEn from "./lp/landing-en";
@@ -26,7 +28,9 @@ export default async function ResolutePage({ searchParams }: { searchParams: Pro
  // Purchasers go to the home, everyone else sees the landing page (decided on the device; see EntryGate).
  // `?lang=en` shows the English page; everything else the Japanese one.
  const english = params.lang === "en";
- return <EntryGate landing={english ? <LandingEn embedded /> : <Landing embedded />}>
+ // No user and no session cookie at all: the landing page is drawn in the first HTML (entry-gate.tsx `visitor`).
+ const visitor = !userId && !hasSessionCookie((await cookies()).getAll());
+ return <EntryGate visitor={visitor} landing={english ? <LandingEn embedded /> : <Landing embedded />}>
   <ClerkProvider appearance={clerkAppearance} signInUrl="/research/account" signUpUrl="/research/account/sign-up"><ResoluteIdentity extra="home" thermometerSnapshot={snapshot} /></ClerkProvider>
  </EntryGate>;
 }

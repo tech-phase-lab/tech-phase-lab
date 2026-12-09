@@ -572,31 +572,6 @@
       ]
     },
     {
-      "id": "7203",
-      "ticker": "Toyota",
-      "name": "Toyota Motor",
-      "sub": "自動車",
-      "sub_en": "Automaker",
-      "sub_short": "自動車",
-      "sub_short_en": "Cars",
-      "row": 2,
-      "relations": [
-        {
-          "type": "tie",
-          "text": "2024年2月、TSMC・Sony・DENSO・Toyotaが第2工場に向けJASMへの追加投資を発表。Toyotaは少数株主になった",
-          "text_en": "In February 2024 TSMC, Sony, DENSO and Toyota announced further investment into JASM for a second fab; Toyota took a minority stake",
-          "source": {
-            "label": "TSMC Form 20-F(2025年度)",
-            "label_en": "TSMC Form 20-F (FY2025)",
-            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
-            "level": "official",
-            "date": "2024-02",
-            "quote": "announced further investment into JASM to build and operate a second semiconductor manufacturing facility. Construction on the second site commenced in October 2025. By way of such investment, Toyota 26 also took a minority stake in JASM."
-          }
-        }
-      ]
-    },
-    {
       "id": "3443",
       "ticker": "GUC",
       "name": "Global Unichip(GUC)",

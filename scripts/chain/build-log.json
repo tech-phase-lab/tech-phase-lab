@@ -40,7 +40,7 @@
    "in_universe": true
   },
   "AAPL": {
-   "companies": 25,
+   "companies": 26,
    "status": "ready",
    "in_universe": true
   },
@@ -1363,7 +1363,7 @@
    "in_universe": true
   },
   "AMD": {
-   "companies": 24,
+   "companies": 25,
    "status": "ready",
    "in_universe": true
   },
@@ -2128,7 +2128,7 @@
    "in_universe": true
   },
   "AVGO": {
-   "companies": 23,
+   "companies": 24,
    "status": "ready",
    "in_universe": true
   },
@@ -5361,7 +5361,7 @@
    "in_universe": true
   },
   "CRWV": {
-   "companies": 36,
+   "companies": 47,
    "status": "ready",
    "in_universe": true
   },
@@ -14499,7 +14499,7 @@
    "kept_as_is_2026_11_29": "Re-research Nov 29: searched its latest 10-K and EDGAR full-text search for other filers naming it; no further core-business relationship (customer, supplier, competitor, partner, deal) was found beyond those shown. Fewer than four core relationships; kept as published (owner, Nov 29)."
   },
   "NBIS": {
-   "companies": 14,
+   "companies": 15,
    "status": "ready",
    "in_universe": true
   },
@@ -14714,7 +14714,7 @@
    ]
   },
   "NET": {
-   "companies": 10,
+   "companies": 11,
    "status": "ready",
    "in_universe": true
   },
@@ -17516,7 +17516,7 @@
    "review_2026_11_29": "Second pass Nov 29 (official press releases and 8-K exhibits, last 24 months): added Deliverect: delivery management platform supplier (Deliverect press release, March 2026)."
   },
   "Q": {
-   "companies": 7,
+   "companies": 8,
    "status": "ready",
    "in_universe": true
   },
@@ -21193,7 +21193,7 @@
    "in_universe": true
   },
   "TSM": {
-   "companies": 26,
+   "companies": 25,
    "status": "ready",
    "in_universe": true
   },

@@ -83,10 +83,12 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
   }
   return {...out,oldestPublishedAt:out.oldest===null?null:new Date(out.oldest).toISOString()};
  };
- // Trending headlines (fail-soft): rows in the provider's article shape are kept as market-lane items; any failure or another shape is
- // counted and ignored, so the read never fails because of it.
+ // Trending headlines (fail-soft). Dec 9 (12/9 06:07 JST run: returned 50, kept 0, skipped 50, all INVALID_ITEM): a trending row is
+ // {id, headline, text, news_id, sentiment, date, tickers}, with no article link and no publisher, so it is never published (owner: every
+ // published story names its article and publisher). Each row is kept as a ranking hint that marks the matching company / market lane
+ // article `trending: true` (trendingMatch). Any failure is counted and ignored, so the read never fails because of it.
  const readTrending=async()=>{
-  const out={items:[],returned:0,skipped:0,failed:null,why:{},keys:[]};
+  const out={hints:[],returned:0,skipped:0,failed:null,why:{},keys:[]};
   try{
    const url=new URL(TRENDING_URL);url.search=new URLSearchParams({page:'1',token}).toString();
    const response=await fetcher(url,{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -94,15 +96,12 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
    if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??'')){out.failed='report-not-json';return out;}
    const payload=await boundedJSON(response,2000000);
    if(!payload||!Array.isArray(payload.data)){out.failed='report-shape';return out;}
-   // Dec 9 (audit): on 12/8 all 50 trending rows were skipped. The field NAMES of the first row (never values) and the skip codes are
-   // logged so the shape can be checked; a row with the link or the source under another common name is read.
+   // The field NAMES of the first row (never values) are logged when rows are skipped, so a shape change can be checked.
    if(payload.data[0]&&typeof payload.data[0]==='object')out.keys=Object.keys(payload.data[0]).filter(k=>/^[a-z_]{1,30}$/i.test(k)).slice(0,20);
    for(const raw of payload.data.slice(0,REPORT_PAGE_ITEMS)){
     out.returned++;
-    const row=raw&&typeof raw==='object'?{...raw,title:raw.title??raw.headline,text:raw.text??raw.title??raw.headline,tickers:Array.isArray(raw.tickers)?raw.tickers:[],
-     news_url:raw.news_url??raw.url??raw.link,source_name:raw.source_name??raw.source}:raw;
-    try{const item=reportItem(row,'market',roster);if(item)out.items.push(item);}
-    catch(e){out.skipped++;const code=/^INVALID_[A-Z]{2,10}$/.test(e?.message??'')?e.message:e instanceof TypeError?'INVALID_URL':'INVALID_ITEM';out.why[code]=(out.why[code]??0)+1;}
+    const hint=trendingHint(raw);
+    if(typeof hint==='string'){out.skipped++;out.why[hint]=(out.why[hint]??0)+1;}else out.hints.push(hint);
    }
   }catch{out.failed=out.failed??'report-network';}
   return out;
@@ -113,16 +112,68 @@ export function createReportReader({enabled=false,token,tickers,marketWide=false
    // Market-wide lane (macro, policy, sector-wide stress). Any failure fails the whole read: no false quiet day.
    const market=marketWide?await readLane('market',since):null;
    const trend=trending?await readTrending():null;
-   const seen=new Set(),items=[];
-   for(const item of [...company.items,...(market?.items??[]),...(trend?.items??[])])if(!seen.has(item.url)){seen.add(item.url);items.push(item);}
+   const seen=new Set();let items=[];
+   for(const item of [...company.items,...(market?.items??[])])if(!seen.has(item.url)){seen.add(item.url);items.push(item);}
+   let matched=0;
+   if(trend?.hints.length){const marked=trendingMatch(items,trend.hints);items=marked.items;matched=marked.matched;}
    const lanes=[company,market].filter(Boolean);
    const oldest=lanes.map(l=>l.oldestPublishedAt).filter(Boolean).sort().pop()??null; // the shallowest lane limits coverage
    return {items,skipped:lanes.reduce((n,l)=>n+l.skipped,0),returned:lanes.reduce((n,l)=>n+l.returned,0),pages:lanes.reduce((n,l)=>n+l.pages,0),possiblyTruncated:lanes.some(l=>l.possiblyTruncated),oldestPublishedAt:oldest,marketLane:!!market,roster:roster.length,
-    ...(trend?{trending:{returned:trend.returned,kept:trend.items.length,skipped:trend.skipped,...(trend.skipped?{why:trend.why,keys:trend.keys}:{}),...(trend.failed?{failed:trend.failed}:{})}}:{})};
+    ...(trend?{trending:{returned:trend.returned,hints:trend.hints.length,matched,skipped:trend.skipped,...(trend.skipped?{why:trend.why,keys:trend.keys}:{}),...(trend.failed?{failed:trend.failed}:{})}}:{})};
   }catch(error){const e=sourceError('REPORT_SOURCE_UNAVAILABLE',error?.retryable===true);if(typeof error?.check==='string')e.check=error.check;throw e;}
  };
 }
 
+/** The provider's article id (a positive integer, or its digits), as a string; null otherwise. Internal: only for matching hints. */
+function providerNewsId(v){
+ if(Number.isSafeInteger(v)&&v>0)return String(v);
+ return typeof v==='string'&&/^[1-9]\d{0,15}$/.test(v.trim())?v.trim():null;
+}
+/** One trending row as a ranking hint {newsId, headline, tickers, date, sentiment}, or a fixed skip code (safe to log). */
+export function trendingHint(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return 'INVALID_ITEM';
+ const headline=typeof raw.headline==='string'?raw.headline:typeof raw.title==='string'?raw.title:null;
+ if(!headline||!headline.trim()||headline.length>2000)return 'INVALID_HEADLINE';
+ if(raw.tickers!==undefined&&raw.tickers!==null&&(!Array.isArray(raw.tickers)||raw.tickers.some(t=>typeof t!=='string')))return 'INVALID_TICKERS';
+ const at=typeof raw.date==='string'?Date.parse(raw.date):NaN;
+ if(!Number.isFinite(at))return 'INVALID_DATE';
+ const sentiment=typeof raw.sentiment==='string'?raw.sentiment.trim().toLowerCase():'';
+ const newsId=providerNewsId(raw.news_id);
+ return {...(newsId?{newsId}:{}),headline:headline.trim(),tickers:(raw.tickers??[]).filter(t=>/^[A-Z][A-Z0-9.]{0,9}$/.test(t)).slice(0,30),date:new Date(at).toISOString(),
+  ...(['positive','negative','neutral'].includes(sentiment)?{sentiment}:{})};
+}
+const HINT_STOP=new Set(['the','and','for','with','after','amid','over','into','from','that','this','its','are','was','were','has','have','had','will','not','but','says','said','new','stock','stocks','shares','inc','corp']);
+const hintWords=title=>new Set(title.normalize('NFKC').toLowerCase().replace(/['’]s\b/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!HINT_STOP.has(w)));
+/** Headline similarity (0..1): shared words over the shorter headline's words; 0 when either has fewer than three words. */
+export function headlineSimilarity(a,b){
+ const x=hintWords(a),y=hintWords(b);if(x.size<3||y.size<3)return 0;
+ let n=0;for(const w of x)if(y.has(w))n++;return n/Math.min(x.size,y.size);
+}
+/** Trending hints within this distance (hours) of an article's publication count as the same day. */
+export const TRENDING_SAME_DAY_HOURS=24;
+/** Similarity needed with a shared ticker, and without one (an article or a hint with no tickers, e.g. the market lane). */
+export const TRENDING_SIMILARITY={withTicker:0.5,withoutTicker:0.7};
+/** Marks the lane articles a trending hint points at `trending: true` (a ranking hint, like `sentiment`: never shown, never by itself a
+ * reason to publish). The provider's article id when both carry one; otherwise a shared ticker (when both name tickers), the same day
+ * and a similar headline. Returns new items (the input is not changed) and how many hints matched an article. */
+export function trendingMatch(items,hints){
+ const out=items.map(i=>i);let matched=0;
+ for(const h of hints){
+  let hit=false;const at=Date.parse(h.date);
+  for(let k=0;k<out.length;k++){
+   const item=out[k];let same=false;
+   if(h.newsId&&item.newsId)same=h.newsId===item.newsId;
+   else{
+    const near=Number.isFinite(at)&&Math.abs(Date.parse(item.publishedAt)-at)<=TRENDING_SAME_DAY_HOURS*3600000;
+    const both=h.tickers.length>0&&(item.tickers?.length??0)>0,shared=both&&h.tickers.some(t=>item.tickers.includes(t));
+    same=near&&(both?shared&&headlineSimilarity(h.headline,item.title)>=TRENDING_SIMILARITY.withTicker:headlineSimilarity(h.headline,item.title)>=TRENDING_SIMILARITY.withoutTicker);
+   }
+   if(same){hit=true;if(item.trending!==true)out[k]={...item,trending:true};}
+  }
+  if(hit)matched++;
+ }
+ return {items:out,matched};
+}
 /** One provider row as a report item, null when it names no rostered ticker (company lane), or throws when malformed. */
 function reportItem(row,lane,roster){
  if(!row||typeof row!=='object')throw Error('INVALID_ITEM');
@@ -143,7 +194,7 @@ function reportItem(row,lane,roster){
  // The provider's own sentiment and the lane are ranking hints only (rizel-daily-review): never shown, never a reason to publish.
  const sentiment=typeof row.sentiment==='string'?row.sentiment.trim().toLowerCase():'';
  return {title:row.title.trim(),bodyEn:row.text.trim(),url:article.href,publishedAt:new Date(row.date).toISOString(),publisher:row.source_name.trim(),tickers:rowTickers.filter(t=>/^[A-Z][A-Z0-9.]{0,9}$/.test(t)).slice(0,30),
-  lane,...(['positive','negative','neutral'].includes(sentiment)?{sentiment}:{}),...(typeof row.type==='string'&&row.type.trim().toLowerCase()==='video'?{video:true}:{})};
+  lane,...(['positive','negative','neutral'].includes(sentiment)?{sentiment}:{}),...(providerNewsId(row.news_id??row.id)?{newsId:providerNewsId(row.news_id??row.id)}:{}),...(typeof row.type==='string'&&row.type.trim().toLowerCase()==='video'?{video:true}:{})};
 }
 
 export function withReportReader(readOfficial,readReports){

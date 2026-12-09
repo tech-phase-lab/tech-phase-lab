@@ -32,6 +32,7 @@ function harness(lang='ja', editable=true, ready=true, status='synced') {
   if(id==='./desktop-table')return {useDesktopTable:()=>false,CapCell:()=>null};
   if(id==='@/lib/research/market-quote')return {shownExtended:()=>null};
   if(id==='@/lib/research/us-market-session')return {marketPhase:()=>'regular',lastCloseDay:()=>null,closeOfDayLabel:()=>''};
+  if(id==='@/lib/research/watchlist-close-view')return require('../lib/research/watchlist-close-view.ts');
   if(id==='./use-watchlist-snapshot')return {useWatchlistSnapshot:()=>({quotes:{},owner:null,lists:null}),saveWatchlistQuotes:()=>{}};
   if(id==='./use-watchlist-sectors')return {useWatchlistSectors:()=>({})};
   if(id==='@/lib/research/watchlist-sector')return {watchlistSector:()=>null};

@@ -1,0 +1,48 @@
+import { favoriteListsKey } from "./favorite-lists.ts";
+import { favoriteStocksKey } from "./favorites.ts";
+import { watchlistSnapshotKey } from "./watchlist-snapshot.ts";
+
+/** Speed audit (Dec 8, owner: 「ウォッチリストの株価が出るまで数秒」): the watchlist asked for its quotes only after the page's script had
+ * loaded and hydrated (~1.9 s on a phone over 4G before the request even left). This script runs with the first HTML and starts the same
+ * request the watchlist's first poll makes (app/research/price/use-market.ts useQuotes), for the list the page will show first:
+ *  - signed out (every __client_uat cookie "0"): this device's lists (use-favorite-lists.ts),
+ *  - signed in: the lists this device last showed for the same sign-in (lib/research/watchlist-snapshot.ts), as the page does,
+ *  - and the list selected in this tab (use-watchlist-selection.ts).
+ * The page adopts the answer only when its first request has exactly the same address (takeQuoteStartup); otherwise it is ignored and
+ * the page asks as before. Nothing is shown from it that the page's own first request would not show. */
+export const QUOTE_STARTUP_MS = 15_000;
+export const quoteStartupScript = `(function(){try{
+if(location.pathname.replace(/\\/$/,'')!=='/research/watchlist'||document.visibilityState!=='visible'||window.__techPhaseQuoteStartup&&Date.now()-window.__techPhaseQuoteStartup.startedAt<${QUOTE_STARTUP_MS})return;
+var re=/^[A-Z][A-Z0-9.-]{0,14}$/,idRe=/^[a-zA-Z0-9-]{1,80}$/;
+function clean(v){var o=[];if(Array.isArray(v))for(var i=0;i<v.length;i++){var t=v[i];if(typeof t==='string'&&re.test(t)&&o.indexOf(t)<0)o.push(t);}return o.slice(0,100);}
+function parse(s){try{return s?JSON.parse(s):null;}catch(e){return null;}}
+var uat=document.cookie.split(';').map(function(p){return p.trim();}).filter(function(p){return /^__client_uat(_[A-Za-z0-9-]+)?=/.test(p);}).map(function(p){return p.slice(p.indexOf('=')+1);}).sort();
+if(!uat.length)return;
+var out=uat.every(function(v){return v===''||v==='0';}),lists=null;
+if(out){var legacy=localStorage.getItem(${JSON.stringify(favoriteStocksKey)}),raw=localStorage.getItem(${JSON.stringify(favoriteListsKey)});
+lists=[{id:'default',tickers:legacy&&legacy.length<=10000?clean(parse(legacy)):[]}];
+var value=raw&&raw.length<=200000?parse(raw):null;if(value&&Array.isArray(value.lists))lists=lists.concat(value.lists);}
+else{var snap=parse(localStorage.getItem(${JSON.stringify(watchlistSnapshotKey)}));
+if(!snap||snap.owner!=='uat:'+uat.join(',')||!snap.lists||!Array.isArray(snap.lists.lists)||!snap.lists.lists.length)return;
+lists=[{id:'default',tickers:clean(snap.lists.lists[0]&&snap.lists.lists[0].tickers)}].concat(snap.lists.lists);}
+var chosen=null;try{chosen=sessionStorage.getItem('tech-phase:watchlist-selection:v1');}catch(e){}
+if(!chosen||!idRe.test(chosen))chosen='default';
+var tickers=lists[0].tickers;
+if(chosen!=='default'){tickers=[];for(var j=1;j<lists.length&&j<21;j++){var l=lists[j];if(l&&l.id===chosen&&typeof l.name==='string'){tickers=clean(l.tickers);break;}}}
+if(!tickers.length)return;
+var url='/api/research/market/quotes?tickers='+encodeURIComponent(tickers.join(','))+'&history=1&fast=1';
+window.__techPhaseQuoteStartup={url:url,startedAt:Date.now(),request:fetch(url,{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(body){return {ok:r.ok,body:body};});})};
+window.__techPhaseQuoteStartup.request.catch(function(){});
+}catch(e){}})();`;
+
+type QuoteStartup = { url: string; startedAt: number; request: Promise<{ ok: boolean; body: Record<string, unknown> }> };
+declare global { interface Window { __techPhaseQuoteStartup?: QuoteStartup } }
+
+/** The request the page's first HTML started for `url`, once; null when there is none, it is for another address or it is old. */
+export function takeQuoteStartup(url: string): QuoteStartup["request"] | null {
+  if (typeof window === "undefined") return null;
+  const pending = window.__techPhaseQuoteStartup;
+  if (!pending || pending.url !== url) return null;
+  delete window.__techPhaseQuoteStartup;
+  return Date.now() - pending.startedAt > QUOTE_STARTUP_MS ? null : pending.request;
+}

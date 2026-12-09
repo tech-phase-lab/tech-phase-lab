@@ -21,6 +21,7 @@ import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
 import pc_ from "./pc.module.css";
 import { useDesktop } from "./use-desktop";
 import { useResoluteTitle } from "./resolute-title";
+import { useKnownSignedOut } from "./identity-state";
 type Access = "loading"|"allowed"|"denied"|"signed-out"|"unavailable"|"mfa";
 const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Follow-up note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
 const TOOLS: [string,string,string,ReactNode][] = [
@@ -39,7 +40,9 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  const [entitlement,setEntitlement]=useState<ReturnType<typeof validateSnapshot>|null>(()=>recall("entitlement")??null);
  const pathname=usePathname();
  const review=useReview(), reviewing=review !== null;
- const [normalLocale,setNormalLocale]=useState<DiagnosisLocale>(()=>recall<DiagnosisLocale>("locale")??"ja"), [access,setAccess]=useState<Access>(()=>recall("entitlement")?"allowed":"loading"), [attempt,setAttempt]=useState(0);
+ const signedOut=useKnownSignedOut();
+ // A browser with no session at all (identity.tsx `visitor`) opens on the sign-in card at once: that is what the check answers for it.
+ const [normalLocale,setNormalLocale]=useState<DiagnosisLocale>(()=>recall<DiagnosisLocale>("locale")??"ja"), [access,setAccess]=useState<Access>(()=>recall("entitlement")?"allowed":signedOut && !reviewing?"signed-out":"loading"), [attempt,setAttempt]=useState(0);
  const chooseLocale=(next:DiagnosisLocale)=>{remember("locale",next);setNormalLocale(next);};
  const locale=review?.locale ?? normalLocale, setLocale=review?.setLocale ?? chooseLocale;
  // A link that names the language (?lang=en / ?lang=ja) opens the page in it and keeps it, like tapping EN/JA (production QA, Nov 24).
@@ -75,7 +78,8 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
    try {
     const r=await fetch("/api/resolute/entitlements",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
     if(controller.signal.aborted) return;
-    if(r.status===401) {if(!retryLater()) {forget();setAccess("signed-out");}return;}
+    // No session at all (identity-state.ts): a 401 is final, no retries (speed audit, Dec 8).
+    if(r.status===401) {if(signedOut || !retryLater()) {forget();setAccess("signed-out");}return;}
     if(r.status===403) {
      // The owner's access needs two-step verification in THIS sign-in; turning it on in settings is not enough.
      let code=""; try { const body=await r.json(); code=typeof body?.error==="string"?body.error:""; } catch { /* not JSON */ }
@@ -102,7 +106,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
   void check(); const timer=setInterval(()=>void check(),60000);
   const focus=()=>void check(); window.addEventListener("focus",focus);
   return()=>{controller.abort();clearInterval(timer);clearTimeout(retry);window.removeEventListener("focus",focus);};
- },[identityReady,attempt,reviewing]);
+ },[identityReady,attempt,reviewing,signedOut]);
  const en=locale==="en";
  const message=access==="signed-out" ?
   (en?"Sign in to use RESOLUTE.":"RESOLUTEを使うにはログインしてください。") : access==="mfa" ?
@@ -112,7 +116,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  const current=review?.path ?? pathname;
  const shown=reviewing ? identityReady : access==="allowed";
  // While access is being checked the page shows only the RESOLUTE loader: the disclaimer belongs under real content (owner, Nov 18).
- const checking=!shown && (!identityReady || access==="loading");
+ const checking=!shown && (access==="loading" || (!identityReady && access!=="signed-out"));
  const body=shown ? children(locale,()=>{forget("entitlement");setAccess("denied");},entitlement) : checking ? <section className={styles.loadingBrand} role="status" aria-live="polite">
    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4" /><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4" /></svg>
    <b>RESOLUTE</b><span>{en?"Checking…":"確認中…"}</span></section> : <section className={styles.card}>

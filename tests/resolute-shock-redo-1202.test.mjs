@@ -33,12 +33,12 @@ test('★ (owner, Dec 2): ★4/★5 only from the large-cap close; ★3 from the
  assert.equal(closeCeiling(day(-2,-9)),3);assert.equal(closeCeiling(day(-4,-1)),4);assert.equal(closeCeiling(day(5.2,1)),5);
  // No numbers: no ★.
  assert.equal(redoStars({index:'nas100',session:null,reading:null},{causal:true,adjust:1}),null);
- // Single company: the stock's own row, ★3 at most (Credo +12%).
- assert.equal(redoStars(companyMarket(12),{causal:true,adjust:1},['CRDO']),3);assert.equal(redoStars(companyMarket(2.5),{causal:true,adjust:0},['CRDO']),2);
+ // Single company (owner, Dec 9): the stock's own close, ★4 at most and only from 10% (Credo +12%).
+ assert.equal(redoStars(companyMarket(12),{causal:true,adjust:1},['CRDO']),4);assert.equal(redoStars(companyMarket(2.5),{causal:true,adjust:0},['CRDO']),2);
  // A mega-cap whose news moved the index uses the large-cap row.
  const nv=(nas)=>({index:'company',session:'2026-12-01',company:{ticker:'NVDA',basket:'sox'},reading:{...reading(nas,-9),company:{changePercent:-11,multiple:4}}});
  assert.equal(redoStars(nv(-5.2),{causal:true,adjust:0,movedIndex:true},['NVDA']),5);
- assert.equal(redoStars(nv(-5.2),{causal:true,adjust:0,movedIndex:false},['NVDA']),3);
+ assert.equal(redoStars(nv(-5.2),{causal:true,adjust:0,movedIndex:false},['NVDA']),4,'its own −11% close (Dec 9: ★4 from 10%)');
  assert.equal(MAX_FROM_SECTOR,3);assert.equal(MAX_FROM_INTRADAY,3);
 });
 
@@ -156,7 +156,8 @@ test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip r
  // Never a strict pick (no ★ from the judgement); since Dec 8 the rescue may fill the third place with it (★3 at most).
  assert.ok(!built.planned.some(p=>title(p.id).includes('原油')&&!p.rescue),'never the tanker story as a cause');
  assert.ok(built.planned.length>=1&&built.planned.length<=3);
- assert.ok(built.planned.every(p=>p.rizel?.ja&&p.stars<=3),'lines, and ★3 at most on a +4.4% SOX day');
+ // Owner, Dec 9: Credo's own +12.1% close is ★4 (single company ≥10%); everything else ★3 at most on a +4.4% SOX day.
+ assert.ok(built.planned.every(p=>p.rizel?.ja&&p.stars<=(title(p.id).includes('クレド')?4:3)),'lines, and ★3 at most on a +4.4% SOX day (Credo +12.1%: ★4)');
  const oil=built.candidates.find(c=>c.ja.title.includes('原油'));if(!built.planned.some(p=>p.id===oil?.id))assert.equal(oil?.suggested.stars??null,null);
  const text=redoMailText({mode:'final',day:'2026-12-02',candidates:built.candidates,planned:built.planned,wraps:built.wraps});
  assert.ok(text.includes('最終版'));assert.ok(!/リゼルの一言: なし/.test(text));assert.ok(text.includes('数字:'));assert.ok(text.includes('確かめたまとめ記事:'));
@@ -291,7 +292,7 @@ test('after-close results (Marvell, Dec 1 16:47 ET) are planned the next morning
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'マーベル株が下落',source:'MarketWatch',content:`マーベルは決算を発表しました。ルメンタムの買収計画が重荷になりました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'MarketWatch',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
  const draftLine=async()=>({ja:'マーベルは決算後に6.2%下げて引けました。この下げで決めた配分を変えないのが私の答えです。',en:'x',by:'ai'});
  const built=await buildRedoPlan({feed,now,moves,judge:judgeAll,summarize,draft:draftLine});
- assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3,'stock −6.2% is ★3 on the stock row (single company: ★3 at most)');
+ assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3,'stock −6.2% is ★3 (owner, Dec 9: single company 5% to under 10%)');
  assert.equal(built.candidates[0].market.reading.company.changePercent,-6.2);
  const again=await buildRedoPlan({feed,now,moves,judge:judgeAll,summarize,draft:draftLine,exclude:new Set([built.planned[0].id])});
  assert.equal(again.planned.length,0,'never published twice');
@@ -497,10 +498,11 @@ test('Dec 3: a line gives a long-term holder\'s stance, never restates the day\'
  const codes=redoLineIssues({ja:bad},f3);
  for(const c of ['numbers','next-closing','no-stance'])assert.ok(codes.includes(c),c);
  for(const x of ['長期金利が5%を超えました。次は雇用統計です。','金利の動きが焦点です。','半導体株に注目です。','雇用統計に注目。','次のCPIで分かります。'])assert.ok(NEXT_CLOSING.test(x),x);
- // Good lines: grounded in the news, one number at most, a stance, varied endings.
+ // Good lines: grounded in the news, one number at most, a stance, varied endings, and (owner, Dec 9) never opening with the
+ // headline's subject or words.
  const good=['長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。決めた積立をそのまま続ければ十分です。',
-  '半導体株の下げは金利が理由で、会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
-  '金利の上昇で半導体株が売られた日でした。急いで動かず、下げが続いたときに使う余力を確かめておけば足りる。'];
+  '下げの理由は金利で、半導体株を作る会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
+  '売られた理由が金利なら急いで動く話ではないと私は見ます。半導体株の下げが続いたときに使う余力を確かめておけば足りる。'];
  const others=[];
  for(const g of good){assert.deepEqual(redoLineIssues({ja:g},{...f3,others}),[],g);others.push(g);}
  // Endings still vary across the day's lines.

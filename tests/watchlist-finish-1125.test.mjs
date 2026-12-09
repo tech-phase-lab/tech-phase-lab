@@ -37,7 +37,7 @@ test("a row keeps its chart when one answer comes without it; the sparkline allo
     assert.equal(kept.NVDA.price, 3); assert.deepEqual(kept.NVDA.history, path);
   }
   const data = read("lib/research/market-data.ts");
-  assert.match(data, /readAll\(q\.ticker, "1d", \{ slotMs: 5 \* 60_000, fetch: \(\) => allowance-- > 0 \}\)/);
+  assert.match(data, /readAll\(ticker, "1d", \{ slotMs: 5 \* 60_000, fetch: \(\) => allowance-- > 0 \}\)/);
   assert.match(data, /if \(typeof fetch === "function" && !fetch\(\)\) throw new Error\("no-read-allowance"\);/);
 });
 
