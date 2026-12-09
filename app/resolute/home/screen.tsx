@@ -46,7 +46,9 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  const member=useTodayMember(!locked,!displaySample);
  // あなたへの影響 (owner, Nov 26 spec §4): the member's holdings (this device), watchlist and diagnosis sector, read on the device.
  const impactMember=useImpactMember(!locked&&!displaySample);
- const firstPaint=status!=='loading'&&(locked||!available||member!==undefined);
+ // あなたへの影響 is part of that first paint too (owner, Dec 9: its hint lines used to join the Shock Gauge list a moment later).
+ const impactReady=locked||displaySample||!available||feed.articles.length===0||impactMember!==undefined;
+ const firstPaint=status!=='loading'&&(locked||!available||(member!==undefined&&impactReady));
  // What this tab already knows is shown at once instead of a dash (owner, Nov 17); both are refreshed right after.
  const knownSettings=useRemembered<NotificationSnapshot>('notifications'),knownPlan=useRemembered<PlanSnapshot>('plan');
  const [settings,setSettings]=useState<NotificationSnapshot|null>(knownSettings??null),[saving,setSaving]=useState(false);

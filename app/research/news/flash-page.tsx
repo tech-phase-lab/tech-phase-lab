@@ -149,7 +149,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
       push: true,
       load: async signal => {
         await renewFirst();
-        const response = await fetch("/api/research/news", { cache: "no-store", signal });
+        const response = await fetch("/api/research/news?history=earnings", { cache: "no-store", signal });
         if (!response.ok) throw new Error("unavailable");
         return { payload: availableNewsPayload(await response.json()), access: servedAccess(response.headers) };
       },

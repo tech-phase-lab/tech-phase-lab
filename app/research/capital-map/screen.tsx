@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { capitalPortfolioName, capitalProfiles, capitalRoleLine } from "@/lib/research/capital-map-profiles";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -128,6 +128,14 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
   const needed = [selected?.id, detailPortfolio?.id, ...(view === "overlap" ? [left?.id, right?.id] : []), ...(view === "lookup" ? portfolios.map(item => item.id) : [])]
     .filter((id): id is string => !!id && !isLoaded(id)).join(",");
   useEffect(() => { if (needed) request(needed.split(",")); }, [needed, request]);
+  // Speed (Dec 9): the chosen manager's face is preloaded with the page (the <Image> below); the other faces (about 120 KB in all) are
+  // fetched quietly once the page is idle, so choosing another manager shows the face with the name instead of a moment after it.
+  useEffect(() => {
+    const warm = () => { for (const item of Object.values(capitalProfiles)) if (item.portrait) { const face = new window.Image(); face.decoding = "async"; face.src = getImageProps({ src: item.portrait.url, alt: "", width: 64, height: 64, unoptimized: true }).props.src; } };
+    const idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(warm, { timeout: 2_000 }) : null;
+    const timer = idle === null ? setTimeout(warm, 1_200) : undefined;
+    return () => { if (idle !== null) window.cancelIdleCallback(idle); clearTimeout(timer); };
+  }, []);
   const knownTickers = new Set(allHolders.map(row => row.ticker));
   const holders = allHolders.filter(row => (!inputTickers.length || inputTickers.some(term => knownTickers.has(term) ? row.ticker === term : row.name.toUpperCase().includes(term))) && (!watchOnly || watched.has(row.ticker))).toSorted((a, b) => b.weight - a.weight);
   const searching = (inputTickers.length > 0 || watchOnly);
@@ -183,7 +191,7 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
         {selected && isPortfolio && !isLoaded(selected.id) && <section className={styles.portfolio} aria-label={portfolioLabel(selected)} aria-busy="true" style={{ minHeight: "70vh" }} />}
         {selected && isPortfolio && isLoaded(selected.id) && <section className={styles.portfolio} aria-label={portfolioLabel(selected)}>
           <div className={styles.identity}>
-            {profile ? <><div className={styles.person}>{profile.portrait && portraitError !== selected.id ? <span className={styles.portrait}><Image unoptimized src={profile.portrait.url} alt={t(...profile.person)} width={64} height={64} className={selected.id.startsWith("bridgewater") ? styles.rayPortrait : undefined} onError={() => setPortraitError(selected.id)} /></span> : <span className={styles.managerMark} data-tone={managerMark?.tone ?? "violet"} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="27" /><path d="M7 32a25 25 0 0 1 25-25M57 32a25 25 0 0 1-25 25" /><path d="M16 49h32M20 53h24" /></svg><span>{managerMark?.initials ?? selected.name.split(" ").slice(0, 2).map(word => word[0]).join("")}</span></span>}<div><strong>{t(...profile.person)}</strong><small>{capitalRoleLine(profile, lang)}</small></div></div><p>{t(...profile.description)}</p></> : <p>{selected.kind === "etf" ? selected.subtitle : t("企業が公開している株式の保有ポートフォリオ。", "Equity investments disclosed by the company.")}</p>}
+            {profile ? <><div className={styles.person}>{profile.portrait && portraitError !== selected.id ? <span className={styles.portrait}><Image unoptimized preload src={profile.portrait.url} alt={t(...profile.person)} width={64} height={64} className={selected.id.startsWith("bridgewater") ? styles.rayPortrait : undefined} onError={() => setPortraitError(selected.id)} /></span> : <span className={styles.managerMark} data-tone={managerMark?.tone ?? "violet"} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="27" /><path d="M7 32a25 25 0 0 1 25-25M57 32a25 25 0 0 1-25 25" /><path d="M16 49h32M20 53h24" /></svg><span>{managerMark?.initials ?? selected.name.split(" ").slice(0, 2).map(word => word[0]).join("")}</span></span>}<div><strong>{t(...profile.person)}</strong><small>{capitalRoleLine(profile, lang)}</small></div></div><p>{t(...profile.description)}</p></> : <p>{selected.kind === "etf" ? selected.subtitle : t("企業が公開している株式の保有ポートフォリオ。", "Equity investments disclosed by the company.")}</p>}
           </div>
           <div className={styles.metrics}>
             <div><small>{t("基準日", "AS OF")}</small><strong>{day(selected.current.asOf)}<span>{t("時点", "")}</span></strong></div>

@@ -1,6 +1,7 @@
 import providers from "./providers.json" with { type: "json" };
 import reportedNewsTickers from "./reported-news-tickers.json" with { type: "json" };
 import { parseResultBriefs, type ResultBrief } from "./market-results.ts";
+import { checkedBriefs } from "./earnings-results-history.ts";
 import { parseAnalystUpdates, type AnalystUpdate } from "./analyst-news.ts";
 import { marketNewsDetail, type MarketNewsDetail } from "./market-news-detail.ts";
 import { ORIGINAL_PREVIEW_LIMIT, originalPreviewUrlKey, secFilingUrlKey, parseOriginalPreviewItems, parseOriginalPreviewWindow, type OriginalPreviewWindow, type OriginalPreviewItem } from "./original-preview-news.ts";
@@ -39,7 +40,7 @@ export function parseEventResults(value: unknown): EventResult[] {
       sources: v.sources.map(source => { const s = source as Record<string, unknown>; return { publisher: eventText(s?.publisher, 100), title: eventText(s?.title, 300), url: eventUrl(s?.url) }; }) };
   });
 }
-export type GeneralNewsFeed = { ok: true; enabled: boolean; items: GeneralNewsItem[]; officialUpdates?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory; originalPreviewItems?: OriginalPreviewItem[]; originalPreviewWindow?: OriginalPreviewWindow };
+export type GeneralNewsFeed = { ok: true; enabled: boolean; items: GeneralNewsItem[]; officialUpdates?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; /** 速報 only (/api/research/news?history=earnings): the stored earnings results of about three months, beyond the live seven days. */ resultHistory?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory; originalPreviewItems?: OriginalPreviewItem[]; originalPreviewWindow?: OriginalPreviewWindow };
 const officialUpdateHosts = new Set(["nebius.com", "developer.nvidia.com", "x.com", "blogs.arista.com",
   "investor.marvell.com", "racks.vertiv.com", "pr.tsmc.com", "www.palantir.com", "www.bea.gov", "www.bls.gov"]);
 
@@ -139,7 +140,10 @@ export function availableNewsPayload(value: unknown): GeneralNewsFeed {
       } catch { /* Only the rejected article is omitted. */ }
     }
   }
-  return publicNewsPayload({ ...base, ...accepted, originalPreviewWindow: raw.originalPreviewWindow });
+  const feed = publicNewsPayload({ ...base, ...accepted, originalPreviewWindow: raw.originalPreviewWindow });
+  // The stored earnings history the 速報 page asks for (lib/research/flash-earnings-history.server.ts), each row checked on its own.
+  if (raw.resultHistory !== undefined) feed.resultHistory = checkedBriefs(raw.resultHistory).filter(brief => brief.kind === "earnings");
+  return feed;
 }
 
 export function publicNewsPayload(value: unknown): GeneralNewsFeed {

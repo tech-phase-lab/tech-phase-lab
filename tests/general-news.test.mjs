@@ -298,9 +298,10 @@ test('news API ranks source dates before recent acquisition clocks when limiting
     assert.equal(response.status,200);
     const updates=(await response.json()).officialUpdates;
     assert.equal(updates.length,100);
-    assert.deepEqual(updates.slice(0,99).map(x=>x.id),officialUpdates.slice(1).map(x=>x.id));
-    assert.equal(updates.some(x=>x.id==='300'),false);
-    assert.equal(updates[99].researchId,'mu-q4-2026');
+    // The source date (Sep 28) ranks the first update last, before its recent acquisition clock.
+    assert.deepEqual(updates.map(x=>x.id),[...officialUpdates.slice(1).map(x=>x.id),'300']);
+    // The static October MU flash is no longer added (owner, Dec 9): the stored MU result reaches 速報 with the earnings history.
+    assert.equal(updates.some(x=>x.researchId==='mu-q4-2026'),false);
   } finally {
     globalThis.fetch=previous.fetch;
     for (const [key,value] of [['RESEARCH_MONITOR_URL',previous.url],['RESEARCH_MONITOR_TOKEN',previous.token]]) {

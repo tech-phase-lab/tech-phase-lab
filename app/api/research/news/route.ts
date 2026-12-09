@@ -5,6 +5,7 @@ import { freeTechSelection, projectFreeNews } from "@/lib/research/tech-news-acc
 import { PRIVATE_HEADERS, viewerHasFullNews } from "@/lib/research/tech-news-server";
 import { readMonitorFeed } from "@/lib/research/monitor-read";
 import { memoByInput } from "@/lib/research/shared-read";
+import { flashEarningsHistory, historyBeyond } from "@/lib/research/flash-earnings-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,9 +16,12 @@ const feedOf = memoByInput((raw: object) => buildPublicNews(raw));
 const previewFeedOf = memoByInput((raw: object) => buildPublicNews(raw, { allowOriginalPreview: true }));
 const wireOf = memoByInput((raw: object) => parseCompanyWire(raw).items);
 
-export async function GET() {
+export async function GET(request?: Request) {
   const startedAt = performance.now();
   const headers = PRIVATE_HEADERS;
+  // ?history=earnings (the 速報 page only): the stored earnings results of about three months beside the live feed's seven days (owner,
+  // Dec 9). The home and the other pages read the feed without it, so their payload and windows are unchanged.
+  const history = request && new URL(request.url).searchParams.get("history") === "earnings" ? flashEarningsHistory().catch(() => null) : null;
   try {
     // The membership check and, for FREE, the company headlines that decide the newest five run alongside the news read instead of
     // after it: the alerts page waits for this answer behind its loader (owner, Nov 18). A PRO viewer never triggers the wire read.
@@ -35,6 +39,8 @@ export async function GET() {
       const wire = (await freeWire) ?? {};
       feed = projectFreeNews(feed, freeTechSelection(feed, wire));
     }
+    const stored = await history;
+    if (stored) feed = { ...feed, resultHistory: historyBeyond(feed.resultBriefs, stored) };
     return Response.json(feed, { headers: { ...headers, ...alertsAccessHeader(full),
       "Server-Timing": `upstream;dur=${upstreamMs.toFixed(1)},total;dur=${(performance.now() - startedAt).toFixed(1)}`,
     } });

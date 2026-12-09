@@ -87,8 +87,11 @@ test("the routes decide on the server, answer privately, and sit behind the iden
     const source = read(file);
     assert.match(source, /viewerHasFullNews\(\)/, file);
     assert.match(source, /PRIVATE_HEADERS/, file);
-    assert.doesNotMatch(source, /GET\(request|new URL\(request|headers\.get\(/, file); // no browser-supplied plan
+    // No browser-supplied plan. The news route reads one display option from its address (?history=earnings, the 速報 page's stored
+    // earnings results, owner Dec 9), which is the same for every viewer and never decides the access.
+    assert.doesNotMatch(source.replace(/new URL\(request\.url\)\.searchParams\.get\("history"\) === "earnings"/, ""), /new URL\(request|headers\.get\(|searchParams|cookies\(/, file);
   }
+  assert.doesNotMatch(read("../app/api/research/company-wire/route.ts"), /GET\(request/);
   assert.match(read("../lib/research/tech-news-server.ts"), /private, no-store/);
   assert.match(read("../lib/research/tech-news-server.ts"), /Vary: "Cookie"/);
   assert.match(read("../proxy.ts"), /"\/api\/research\/news", "\/api\/research\/company-wire"/);

@@ -314,7 +314,9 @@ GNEWS_DROP_PUBLISHERS = ('The Motley Fool', 'Simply Wall St', 'Trefis', 'Trading
                          '24/7 Wall St.', 'Kalkine', 'Kalkine Media', 'kalkine.ca', 'kalkine.com', 'Blockchain News', 'TradingNEWS',
                          # consumer how-to and tips blogs
                          'Windows Central', 'Windows Latest', 'Neowin', 'How-To Geek', 'MakeUseOf', 'XDA Developers', 'XDA', 'Android Authority',
-                         'Android Police', 'Search Engine Roundtable', 'Lifehacker', 'gHacks', 'Laptop Mag', "Tom's Guide", 'Pureinfotech')
+                         'Android Police', 'Search Engine Roundtable', 'Lifehacker', 'gHacks', 'Laptop Mag', "Tom's Guide", 'Pureinfotech',
+                         # owner, Dec 9: commentary sites and consumer-hardware leak sites
+                         'Fair Observer', 'Deepwater Asset Management', 'Notebookcheck', 'Wccftech', 'VideoCardz')
 GNEWS_DROP_KEYS = frozenset(publisher_key(n) for n in GNEWS_DROP_PUBLISHERS)
 # A link to GuruFocus, to a social-media post, or to an options-chain / option-quote page is never news, whatever the feed (owner, Nov 24:
 # 「アステラ・ラボ (ALAB) のオプションチェーン」). The same rule is NOISE_URL in lib/research/wire-stories.ts.
@@ -767,16 +769,41 @@ MARKETING_SHOWCASE_EN = (
     # Owner, Dec 8: world-record stunts, donations of toys or kits, STEM/STEAM outreach and volunteering.
     r"|\bguinness\b|\bworld records?\b|\b(?:donat(?:es?|ed|ing)|gift(?:s|ed|ing)?|distribut(?:es?|ed|ing))\b.{0,60}\b(?:toys?|kits?|backpacks|school supplies|meals)\b|\bSTEA?M (?:toys?|kits?|education|programs?|camps?|outreach)\b|\bvolunteer(?:s|ed|ing)?\b"
 )
+# Owner, Dec 9 (速報 showed 「ジェンセン・フアン氏の『スーパーパワー』はエヌビディアにとって『スーパーウィークネス』でもある：ディープウォーター」,
+# 「AMD Zen 6デスクトップ：Ryzen 10000に関するこれまでの全情報」 and 「AIドラマーアンソロピックの新規株式公開とジェンセン・フアンのエヌビディア物語」):
+# commentators' takes and opinion labels, "everything we know" and rumour round-ups, consumer PC chip and graphics-card leaks and specs, narrative
+# features ("saga", "the story of", "AI drama"), first-person reviews and Seeking Alpha contributor titles are not news events. Dropped, like
+# LOW_VALUE_SOFT_EN, only when no concrete event is reported. The same pattern is FEATURE_STORY_EN in lib/research/feature-story.ts; keep the two
+# in step (a test compares them).
+FEATURE_STORY_EN = (
+    r"\bDeepwater(?: Asset Management|.s (?:Gene )?Munster)\b|[:|–—-]\s*Deepwater\s*$|\bGene Munster\b|\bJim Cramer\b|\bCramer(?:.s)? (?:says|thinks|likes|picks|on)\b|\bMad Money\b"
+    r"|^\s*(?:column|editorial|op-ed|perspective|viewpoint|guest (?:column|post|essay)|my view)\s*[:|–—-]|[:|–—-]\s*(?:opinion|column|commentary|editorial|op-ed|analysis)\s*$|\bop-ed\b|\bguest (?:column|essay)\b"
+    r"|\b(?:everything|all) (?:we|you) (?:know|need to know)\b|\bwhat we know so far about\b"
+    r"|\brumou?r(?:s|ed)? (?:round-?up|mill|recap|wrap)\b|\b(?:leaks?|specs?) (?:round-?up|recap)\b|\bround-?up of (?:the )?(?:latest )?(?:leaks|rumou?rs)\b"
+    r"|\brelease date,? (?:price|specs|pricing)\b|\bprice,? (?:specs|release date),? (?:and|&)\b"
+    r"|^(?!.*\b(?:delay(?:s|ed)?|cancel(?:s|led|ed)?|shortages?|tariffs?|bans?|recalls?|exports?|lawsuits?|sues|antitrust|price (?:hikes?|increases?|cuts?))\b)"
+    r".*(?:\b(?:Ryzen|Radeon|GeForce|RTX ?\d{4}|RX ?\d{4}|Core Ultra|Arc [AB]\d{3}|Zen ?\d+|Nova Lake|Arrow Lake|Panther Lake|Lunar Lake|Strix (?:Halo|Point)|Medusa (?:Point|Ridge|Halo)|Navi ?\d+|Threadripper)\b"
+    r".{0,120}\b(?:leaks?|leaked|rumou?rs?|rumou?red|spotted|tipped|benchmarks?|benchmarked|Geekbench|PassMark|Cinebench|3DMark|specs?|specifications|surfaces?|everything we know)\b"
+    r"|\b(?:leaks?|leaked|rumou?red|spotted|benchmarks?|benchmarked|Geekbench|PassMark|Cinebench|3DMark)\b.{0,120}"
+    r"\b(?:Ryzen|Radeon|GeForce|RTX ?\d{4}|RX ?\d{4}|Core Ultra|Arc [AB]\d{3}|Zen ?\d+|Nova Lake|Arrow Lake|Panther Lake|Lunar Lake|Strix (?:Halo|Point)|Medusa (?:Point|Ridge|Halo)|Navi ?\d+|Threadripper)\b)"
+    r"|\bsaga\b|\b(?:the )?(?:inside |untold |real |full |improbable |remarkable |unlikely |secret )?story (?:of|behind)\b|\binside the (?:rise|fall|making|mind|world|battle|race|culture|saga|quest)\b|\brise and fall\b"
+    r"|\b(?:AI|boardroom|corporate|courtroom|succession|IPO|merger|leadership|tech|Silicon Valley) drama\b|\bdrama\s*[:|–—]"
+    r"|\b(?:super ?powers?|super ?weakness(?:es)?|kryptonite|achilles.? heel)\b|\b(?:revolution|boom|era|reckoning) is (?:just )?(?:beginning|getting started|here|coming|over)\b|\bwas never going to\b"
+    r"|\bI (?:tried|tested|spent|wore|lived with)\b|\blistened to my\b|\bhands-on (?:with|review)\b|\bfirst (?:look|impressions)\s*[:|–—-]|^\s*review\s*[:|]|[:|–—-]\s*review\s*$"
+    r"|^[^:]{2,80}:\s[^:]{3,120}\((?:NASDAQ|NYSE|NYSEARCA|NYSEAMERICAN|AMEX|OTC[A-Z]*)\s*:\s*[A-Z.]{1,8}\)\s*$"
+)
 LOW_VALUE = re.compile(LOW_VALUE_EN, re.I)
 LOW_VALUE_SOFT = re.compile(LOW_VALUE_SOFT_EN, re.I)
 CONCRETE_EVENT = re.compile(CONCRETE_EVENT_EN)
 MARKETING_SHOWCASE = re.compile(MARKETING_SHOWCASE_EN, re.I)
+FEATURE_STORY = re.compile(FEATURE_STORY_EN, re.I)
 
 
 def low_value(title):
-    """True for a headline that is not news about the company (LOW_VALUE, or LOW_VALUE_SOFT or MARKETING_SHOWCASE without a concrete
-    event)."""
-    return bool(LOW_VALUE.search(title) or ((LOW_VALUE_SOFT.search(title) or MARKETING_SHOWCASE.search(title)) and not CONCRETE_EVENT.search(title)))
+    """True for a headline that is not news about the company (LOW_VALUE, or LOW_VALUE_SOFT, MARKETING_SHOWCASE or FEATURE_STORY without a
+    concrete event)."""
+    return bool(LOW_VALUE.search(title) or ((LOW_VALUE_SOFT.search(title) or MARKETING_SHOWCASE.search(title) or FEATURE_STORY.search(title))
+                                            and not CONCRETE_EVENT.search(title)))
 
 
 def hidden_title(title):

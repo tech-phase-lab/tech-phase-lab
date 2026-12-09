@@ -41,6 +41,7 @@ const placeholder: Preferences = { targets: true, earnings: true, news: true, ne
 export type PageViewProps = {
   lang: Language; state: string; label: string; busy: boolean; starting: boolean; usable: boolean; hasSubscription: boolean;
   message: string; testSent: boolean; received: boolean;
+  /** Not final yet (notification-settings.tsx): the settings keep their place but are not drawn, so they appear once, as they will stay. */ pending?: boolean;
   prefs: Preferences | null; prefsState: PrefsState; prefsMessage: string; owner?: boolean; diagnostic?: ReactNode; onPrefs: (patch: Partial<Preferences>) => void;
   /** What the server lets this member receive (owner, Nov 17): PRO, RESOLUTE, or both. Without it, PRO only (as before).
    * priceAlerts: the monitor delivers ウォッチリストの価格通知 (Nov 21). */
@@ -136,7 +137,7 @@ export default function NotificationPageView(p: PageViewProps) {
         {p.received && <p className={styles.note} role="status">{t("この端末で受信を確認しました。", "Receipt confirmed on this device.")}</p>}
       </div>;
   // FREE with RESOLUTE (no PRO): the device card uses mint, never gold (owner rule: no gold on FREE screens). PRO is unchanged.
-  return <div className={`${styles.page} ${pro ? "" : styles.free}`}>
+  return <div className={`${styles.page} ${pro ? "" : styles.free}`} style={p.pending ? { visibility: "hidden" } : undefined} aria-busy={p.pending || undefined}>
     <div className={styles.status}>
       <div className={styles.statusRow}>
         <span className={`${styles.bell} ${on ? styles.bellOn : ""}`}>{icons.bell}</span>

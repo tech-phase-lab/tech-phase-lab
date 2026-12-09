@@ -9,6 +9,7 @@ import { NEWS_MAX_AGE_MS, firstSeenOnDay, officialTime } from "./news-time.ts";
 import { wireStories } from "./wire-stories.ts";
 import { earningsFlashTable, earningsHeadline, type EarningsFlashRow } from "./result-news.ts";
 import type { ResultBrief } from "./market-results";
+import { withResultHistory } from "./earnings-results-history.ts";
 
 /** The 速報 page: one newest-first timeline of what each watched company's
  * live monitor shows (the 22 stocks) and every announced earnings result. SEC filings are not listed here yet (owner, Oct 14). */
@@ -49,7 +50,8 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
   const rows: FlashRow[] = [];
   const watched = (tickers: string[]) => tickers.filter(ticker => WATCH_TICKERS.has(ticker));
   const official = Array.isArray(feed?.officialUpdates) ? feed.officialUpdates : [];
-  const briefs = Array.isArray(feed?.resultBriefs) ? feed.resultBriefs : [];
+  // The live feed keeps results for about seven days; the 速報 page's request adds the stored ones of about three months (resultHistory).
+  const briefs = withResultHistory(Array.isArray(feed?.resultBriefs) ? feed.resultBriefs : [], Array.isArray(feed?.resultHistory) ? feed.resultHistory : undefined);
   // PRO audit, Nov 29: Google posted one article at two addresses (…/developers-tools/file-slicing-controls/ and
   // …/gemini-models/file-slicing-controls/), and 速報 listed it twice. One issuer story on one site under the same final path name, the
   // same day, is one row; the copy with a stated time (or the first) is kept.
