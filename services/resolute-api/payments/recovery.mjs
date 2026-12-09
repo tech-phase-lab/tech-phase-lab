@@ -28,7 +28,8 @@ export function recoveryTokens(key, now=Date.now) {
 export function recoveryMail(order,token,origin) {
   const u=new URL(origin);
   if(u.protocol!=='https:'||u.origin!==origin||u.username||u.password)throw Error('Public origin required');
-  const en=order.quote.language==='en';
+  // A card order is priced in yen for everyone; its page language is kept in quote.pageLanguage (as the member receipt reads it).
+  const en=(order.quote.pageLanguage ?? order.quote.language)==='en';
   // Fragment is not sent in HTTP requests, access logs, or referrer headers.
   const link=`${origin}/resolute/receive?lang=${en?'en':'ja'}#${token}`;
   return en ? {subject:'Your RESOLUTE purchase — activate your access',text:

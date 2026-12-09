@@ -23,6 +23,8 @@ test('guest screen: create goes straight to PayPal; back from PayPal it complete
   const order=()=>({orderId:id,sandbox:false,state:paid?'paid':'created',claimRequired:!claimed,expiresAt:'2026-10-27T07:00:00Z',...(approved && !paid ? {approved:true} : {}),
    approvalUrl:paid || approved?null:'https://www.paypal.com/checkoutnow?token=ORDER12345678',quote:{kind:'initial',language:'en',currency:'USD',value:'59.00',priceClass:'launch'}});
   globalThis.fetch=async(url,options)=>{
+   // Card without an account (owner pack resolute-paysheet-1209 §3) is asked once; here it is closed, so the PayPal flow is as before.
+   if(String(url).endsWith('/card-available'))return Response.json({card:false,guestCard:false});
    calls.push(String(url));
    if(String(url).endsWith('/session'))return Response.json({ready:true,sandbox:false});
    if(String(url).endsWith('/capture')){captures.push(JSON.parse(options.body));paid=true;return Response.json({state:'paid',sandbox:false});}

@@ -11,8 +11,10 @@
 // - Results arrive as HTTP GET "kickbacks": the first payment to 決済結果通知URL, later automatic charges, retries, failures
 //   and stops to 自動課金結果通知URL. A kickback counts as delivered when the first line of our answer is HTML.
 // - Kickbacks carry no signature. We accept one only on the secret URL path, from ROBOT PAYMENT's published source IPs,
-//   for an order code we issued, with the amount we priced. id/ps (ROBOT PAYMENT's issued ID and password), e-mail and
-//   phone are dropped on parse and never stored.
+//   for an order code we issued, with the amount we priced. id/ps (ROBOT PAYMENT's issued ID and password) and phone are
+//   dropped on parse and never stored. The e-mail (em) is kept only for a paid RESOLUTE one-time card payment (R line, no
+//   automatic billing): a buyer without an account types it on ROBOT PAYMENT's form and it is the only address we get
+//   (owner pack resolute-paysheet-1209 §3). It is checked strictly, never logged, and dropped for PRO and every other notice.
 
 export const FORM_URL = 'https://credit.j-payment.co.jp/link/creditcard';
 /** バンクチェック (bank transfer), HTML link method: RESOLUTE only, yen only (owner pack resolute-bank-1209). */
@@ -143,8 +145,21 @@ export function parseBankAccount(value) {
 const ymd = v => typeof v === 'string' && /^\d{8}$/.test(v) && Number.isFinite(Date.parse(`${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}T00:00:00Z`));
 const digits = (v, max = 20) => typeof v === 'string' && new RegExp(`^\\d{1,${max}}$`).test(v);
 /**
+ * The buyer's e-mail from a kickback (em), or null. Strict: one value, 6-254 characters, plain ASCII local part and a dotted
+ * domain with a letter TLD, no spaces, quotes, control characters or comment syntax. A bad value is never an error (the payment
+ * itself still counts); it is simply not kept.
+ */
+export function kickbackEmail(params) {
+  const all = params instanceof URLSearchParams ? params.getAll('em') : [];
+  const v = all.length === 1 ? all[0] : null;
+  if (typeof v !== 'string' || v.length < 6 || v.length > 254) return null;
+  return /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(v)
+    && v.split('@')[0].length <= 64 ? v : null;
+}
+/**
  * Strict kickback parser. kind: "payment" (決済結果通知URL: first payment / one-time) or "auto" (自動課金結果通知URL).
- * Returns only the fields we use; id, ps, em, pn and free-form data are dropped. Throws INVALID_KICKBACK.
+ * Returns only the fields we use; id, ps, pn and free-form data are dropped, and em is kept only as `email` on a paid RESOLUTE
+ * one-time card payment (see kickbackEmail). Throws INVALID_KICKBACK.
  */
 export function parseKickback(kind, params) {
   if (!['payment', 'auto'].includes(kind) || !(params instanceof URLSearchParams)) throw Error('INVALID_KICKBACK');
@@ -184,7 +199,9 @@ export function parseKickback(kind, params) {
     if (rst === '1' && am + tx + sf !== ta) throw Error('INVALID_KICKBACK');
     const actp = one('actp') ?? null, acam = one('acam') ?? null;
     if ((actp !== null && !/^[2-8]$/.test(actp)) || (acam !== null && !digits(acam, 9))) throw Error('INVALID_KICKBACK');
-    return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec, total: ta, actp, acam: acam === null ? null : Number(acam) });
+    // em: RESOLUTE one-time card payments only (R line, paid, no automatic billing fields). Everything else drops it.
+    const email = order.line === 'R' && rst === '1' && acid === null && actp === null && acam === null ? kickbackEmail(params) : null;
+    return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec, total: ta, actp, acam: acam === null ? null : Number(acam), ...(email ? { email } : {}) });
   }
   if (!['1', '2', '3', '4', '5'].includes(rst) || !acid) throw Error('INVALID_KICKBACK');
   return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec });

@@ -135,7 +135,7 @@ export function cardForm(value: unknown): CardForm {
   return { action: v.action, fields: Object.fromEntries(entries) };
 }
 /** Remember what we are waiting for, then leave for ROBOT PAYMENT's form (a top-level POST from our page). */
-export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"; id: string }) {
+export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"; id: string; lang?: "ja" | "en" }) {
   submitRobotPaymentForm(cardForm(value), pending);
 }
 /** ROBOT PAYMENT's bank transfer form (バンクチェック, HTML link method; RESOLUTE only, owner pack resolute-bank-1209). */
@@ -154,7 +154,7 @@ export function bankForm(value: unknown): CardForm {
 export function postBankForm(value: unknown, id: string) {
   submitRobotPaymentForm(bankForm(value), { kind: "resolute-bank", id });
 }
-function submitRobotPaymentForm(form: CardForm, pending: { kind: "pro" | "resolute" | "resolute-bank"; id: string }) {
+function submitRobotPaymentForm(form: CardForm, pending: { kind: "pro" | "resolute" | "resolute-bank"; id: string; lang?: "ja" | "en" }) {
   try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, at: Date.now() })); } catch { /* the return page also works from the account */ }
   // The account and checkout pages send no Referer (Referrer-Policy: no-referrer). ROBOT PAYMENT's link form checks the Referer
   // against 決済データ送信元URL (https://techphase.app/) and without one answers ER007, so for this one navigation the page sends
@@ -174,11 +174,12 @@ export function setReferrerOrigin(doc: Document) {
   if (!meta) { meta = doc.createElement("meta"); meta.name = "referrer"; doc.head.appendChild(meta); }
   meta.content = "origin";
 }
-/** The card checkout started on this device in the last two hours, if any. */
-export function pendingCardCheckout(): { kind: "pro" | "resolute" | "resolute-bank"; id: string } | null {
+/** The card checkout started on this device in the last two hours, if any. `lang`: the RESOLUTE page language (guest return). */
+export function pendingCardCheckout(): { kind: "pro" | "resolute" | "resolute-bank"; id: string; lang?: "ja" | "en" } | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
-    if (v && ["pro", "resolute", "resolute-bank"].includes(v.kind) && /^[0-9a-f-]{36}$/i.test(v.id) && Date.now() - v.at < 2 * 3600_000) return { kind: v.kind, id: v.id };
+    if (v && ["pro", "resolute", "resolute-bank"].includes(v.kind) && /^[0-9a-f-]{36}$/i.test(v.id) && Date.now() - v.at < 2 * 3600_000)
+      return { kind: v.kind, id: v.id, ...(v.lang === "en" || v.lang === "ja" ? { lang: v.lang as "ja" | "en" } : {}) };
   } catch { /* none */ }
   return null;
 }
@@ -205,5 +206,5 @@ export const proThanksUrl = (language: "ja" | "en", back: { card?: string; paypa
  * 決済番号 (gid) goes with it so the server can ask ROBOT PAYMENT for the result right away. */
 /** お振込のご案内 (RESOLUTE bank transfer): where a returning bank order goes, and the address it can be opened at again. */
 export const resoluteBankUrl = (id: string) => `/resolute/bank?${new URLSearchParams({ order: id })}`;
-export const resoluteCardReturnUrl = (language: "ja" | "en", id: string, gid?: string) =>
-  `/resolute/thanks?${new URLSearchParams({ lang: language, order: id, ...(gid ? { gid } : {}) })}`;
+export const resoluteCardReturnUrl = (language: "ja" | "en", id: string, gid?: string, guest = false) =>
+  `/resolute/thanks?${new URLSearchParams({ lang: language, order: id, ...(gid ? { gid } : {}), ...(guest ? { guest: "1" } : {}) })}`;

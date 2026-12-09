@@ -242,6 +242,44 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         return { outcome: 'paying', order: iso(current) };
       });
     },
+    // ---- Card purchase without an account (owner pack resolute-paysheet-1209 §3; db/resolute/037_guest_card_buyers.sql).
+    /** Whether 037 is applied. Without it a guest card order is refused (card stays members only, as before). */
+    async guestCardReady() {
+      if (environment !== 'live') return false;
+      try { const { rows } = await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.guest_card_buyers`]); return rows[0]?.ok === true; }
+      catch { return false; }
+    },
+    /** Keep the address ROBOT PAYMENT's form was filled with, once per guest card order (the first notice wins). Never logged. */
+    async guestCardBuyer(order, email, emailKey) {
+      if (environment !== 'live' || !isGuest(order?.guest_id) || order.quote?.provider !== 'robotpayment') reject('PAYMENT_MISMATCH');
+      const { rows } = await pool.query(`INSERT INTO ${S}.guest_card_buyers(order_id,email,email_key) VALUES ($1,$2,$3) ON CONFLICT (order_id) DO NOTHING RETURNING order_id`,
+        [order.id, email, emailKey]);
+      return rows.length > 0;
+    },
+    /**
+     * Another RESOLUTE purchase with the same address (bank-pl-1209 A-5 idea): a paid guest card order with the same address, or a
+     * paid order whose receipt went to it (guest receipt: PayPal guests; member receipt: members, when 034 is applied). Compared by
+     * sha256 only (exact and lower-cased address): receipts never store the address itself.
+     */
+    async sameBuyerPaid(orderId, emailKey, hashes) {
+      const member = (await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.member_receipts`])).rows[0]?.ok === true;
+      const { rows } = await pool.query(`SELECT 1 FROM ${S}.guest_card_buyers b JOIN ${S}.orders o ON o.id=b.order_id
+          WHERE b.email_key=$2 AND b.order_id<>$1 AND o.state IN ('paid','held')
+        UNION ALL SELECT 1 FROM ${S}.guest_receipts r JOIN ${S}.orders o ON o.id=r.order_id
+          WHERE r.recipient_hash=ANY($3::text[]) AND r.order_id<>$1 AND o.state IN ('paid','held')
+        ${member ? `UNION ALL SELECT 1 FROM ${S}.member_receipts m JOIN ${S}.orders o ON o.id=m.order_id
+          WHERE m.recipient_hash=ANY($3::text[]) AND m.order_id<>$1 AND o.state IN ('paid','held')` : ''} LIMIT 1`, [orderId, emailKey, hashes]);
+      return rows.length > 0;
+    },
+    /** Members with a bank order still waiting for money (for the same-address check against their Clerk address). At most `limit`. */
+    async bankWaitingUsers(now, limit = 10) {
+      if (!(await bankReady())) return [];
+      const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+      const { rows } = await pool.query(`SELECT DISTINCT o.user_id FROM ${S}.orders o JOIN ${S}.bank_orders b ON b.order_id=o.id
+        WHERE o.state='created' AND o.quote->>'provider'='robotpayment-bank' AND o.user_id ~ '^user_'
+          AND ((b.state='opened' AND o.expires_at>$1) OR (b.state IN ('pending','underpaid') AND b.pay_by>=$2::date)) LIMIT $3`, [new Date(now), today, limit]);
+      return rows.map(r => r.user_id);
+    },
     async claim(guest, user, id, now) {
       if (environment !== 'live' || !isGuest(guest) || !/^user_[A-Za-z0-9]{1,128}$/.test(user)) reject('AUTH_REQUIRED',401);
       // Account lock serializes this claim with normal purchases and other claims.

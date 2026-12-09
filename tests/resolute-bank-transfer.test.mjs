@@ -312,32 +312,41 @@ test('お振込のご案内: checked data, the sample\'s words, amount and deadl
   assert.doesNotMatch(page, /p\.bank|params\.bank|searchParams\.bank/);
 });
 
-test('purchase boxes: Japanese with bank = three boxes, name only, same width, 6px; English and no-bank keep the two boxes', async () => {
-  const css = read('../app/resolute/pay-choice.module.css');
-  assert.match(css, /\.row\{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:0;min-width:100%/);
-  assert.match(css, /\.three\{grid-template-columns:1fr 1fr 1fr\}/);
-  assert.doesNotMatch(css.split('.three{')[1], /font-size|letter-spacing/, 'no shrinking to make it fit');
+test('お支払い方法 rows (owner pack resolute-paysheet-1209): member JA with bank = カード / PayPal / 銀行振込; English and guests never bank; PRO unchanged', async () => {
+  const rows = await import('../app/resolute/pay-rows.ts');
+  assert.equal(rows.GUEST_BANK_TRANSFER, false, 'bank notices carry no address: the guest bank row waits for the owner\'s e-mail step');
+  const r = o => rows.resoluteSheetRows({en: false, member: true, memberCard: true, guestCard: false, bank: true, ...o});
+  assert.deepEqual(r({}), {card: true, bank: true});
+  assert.deepEqual(r({en: true}), {card: true, bank: false});
+  assert.deepEqual(r({memberCard: false}), {card: false, bank: false}, 'bank goes with card for members');
+  assert.deepEqual(r({member: false, guestCard: true}), {card: true, bank: false});
+  assert.deepEqual(r({member: false, guestCard: false}), {card: false, bank: false});
+  assert.equal(rows.sheetWanted({card: false, bank: false}), false);
+  assert.deepEqual(rows.RESOLUTE_PAYPAL_SUB, {ja: 'PayPalのアカウントで支払う', en: 'Pay with your PayPal account'});
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
   const {createRequire} = await import('node:module');
-  const dir = await mkdtemp(join(process.cwd(), '.pay-choice-')), require = createRequire(import.meta.url);
+  const dir = await mkdtemp(join(process.cwd(), '.pay-sheet-')), require = createRequire(import.meta.url);
   try {
-    const outfile = join(dir, 'pc.cjs');
-    await build({entryPoints: ['app/resolute/pay-choice.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}});
-    const PayChoice = require(outfile).default, React = require('react'), {renderToStaticMarkup} = require('react-dom/server');
-    const html = props => renderToStaticMarkup(React.createElement(PayChoice, {value: 'card', onChange() {}, ...props}, React.createElement('span', null, 'consent')));
-    const ja3 = html({en: false, bank: true});
-    assert.deepEqual([...ja3.matchAll(/data-pay="(\w+)"/g)].map(m => m[1]), ['card', 'paypal', 'bank']);
-    assert.match(ja3, /data-count="3"/); assert.match(ja3, />銀行振込</);
-    assert.doesNotMatch(ja3, /VISA|銀行口座からも払えます/);
-    const ja2 = html({en: false, bank: false}), en = html({en: true, bank: true});
-    assert.deepEqual([...ja2.matchAll(/data-pay="(\w+)"/g)].map(m => m[1]), ['card', 'paypal']); assert.match(ja2, /VISA・Master・JCB・AMEX/); assert.match(ja2, /銀行口座からも払えます/);
-    assert.deepEqual([...en.matchAll(/data-pay="(\w+)"/g)].map(m => m[1]), ['card', 'paypal']); assert.match(en, /Or pay from a bank account/);
+    const outfile = join(dir, 'ps.cjs');
+    await build({entryPoints: ['app/research/pay-sheet.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}});
+    const Sheet = require(outfile).default, React = require('react'), {renderToStaticMarkup} = require('react-dom/server');
+    const html = props => renderToStaticMarkup(React.createElement(Sheet, {onChoose() {}, onClose() {}, ...props}));
+    const pays = h => [...h.matchAll(/data-pay="(\w+)"/g)].map(m => m[1]);
+    const text = h => h.replace(/<[^>]+>/g, '');
+    const ja3 = html({ja: true, bank: true, paypalSub: rows.RESOLUTE_PAYPAL_SUB.ja});
+    assert.deepEqual(pays(ja3), ['card', 'paypal', 'bank']);
+    assert.equal(text(ja3), 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›銀行振込ネットバンキング・ATMから振り込む›');
+    assert.deepEqual(pays(html({ja: false, bank: true, paypalSub: rows.RESOLUTE_PAYPAL_SUB.en})), ['card', 'paypal'], 'English never shows bank');
+    // PRO passes neither bank nor paypalSub: exactly as before.
+    assert.equal(text(html({ja: true})), 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPal銀行口座からも払えます›');
+    assert.equal(text(html({ja: false})), 'Payment methodCardVISA・Mastercard・JCB・AMEX・Diners›PayPalYou can also pay from a bank account›');
+    assert.deepEqual(pays(html({ja: true, card: false})), ['paypal']);
   } finally { await rm(dir, {recursive: true, force: true}); }
 });
 
-test('LP: bank allowed → three boxes and 「購入する」 posts the bank form; a waiting order → 「お振込のご案内を見る」 only; English unchanged', async () => {
+test('LP: bank allowed → the sheet has 銀行振込 and that row posts the bank form; a waiting order → 「お振込のご案内を見る」 only; English never bank', async () => {
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
@@ -373,25 +382,33 @@ test('LP: bank allowed → three boxes and 「購入する」 posts the bank for
       for (let i = 0; i < 4; i++) await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
       return {dom, root, calls, went, posted};
     };
+    const click = async (r, el) => { await React.act(async () => { el.dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); }); await React.act(async () => { await new Promise(res => setTimeout(res, 0)); }); };
     const r = await run({});
-    assert.deepEqual([...document.querySelectorAll('[data-pay]')].map(b => [b.getAttribute('data-pay'), b.hasAttribute('data-selected')]), [['card', true], ['paypal', false], ['bank', false]]);
-    await React.act(async () => { document.querySelector('[data-pay="bank"] input').click(); });
+    // The purchase screen (見本の左): the tick, 「購入する」 and 「ログインなしでも購入できます」, no boxes.
+    assert.deepEqual([...document.querySelector('#root').children].map(e => e.getAttribute('data-consent') !== null ? 'consent' : e.getAttribute('data-buy') ?? e.getAttribute('data-note')), ['consent', 'sheet', '']);
+    assert.equal(document.querySelector('[data-buy]').textContent, '購入する');
+    assert.equal(document.querySelector('[data-pay]'), null);
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
-    await React.act(async () => { document.querySelector('[data-buy="bank"]').dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
-    await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
+    await click(r, document.querySelector('[data-buy]'));
+    assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal', 'bank']);
+    await click(r, document.querySelector('[data-pay-sheet] [data-pay="bank"]'));
     assert.deepEqual(r.posted, [{action: 'https://credit.j-payment.co.jp/link/bankcheck', fields: {aid: '135796', cod: COD, jb: 'CAPTURE', am: '7980', tx: '0', sf: '0', exp: '20261216'}}]);
     assert.equal(JSON.parse(sessionStorage.getItem('tech-phase:card-checkout:v1')).kind, 'resolute-bank');
     assert.equal(r.calls.includes('/api/resolute/live-payments/card-orders') || r.calls.includes('/api/resolute/live-payments/orders'), false);
     await React.act(async () => r.root.unmount()); r.dom.window.close();
-    // A bank order waiting for money: the same gold button, 「お振込のご案内を見る」, to お振込のご案内; no tick, no boxes, no new purchase.
+    // A bank order waiting for money: the same gold button, 「お振込のご案内を見る」, to お振込のご案内; no tick, no sheet, no new purchase.
     const w = await run({waiting: ID});
     const links = [...document.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href'), a.className]);
     assert.deepEqual(links, [['お振込のご案内を見る', `/resolute/bank?order=${ID}`, 'cta']]);
     assert.equal(document.querySelector('[data-pay]'), null); assert.equal(document.querySelector('[data-consent]'), null);
     await React.act(async () => w.root.unmount()); w.dom.window.close();
-    // English: the two boxes as before, never bank, never the guide.
+    // English: カード / PayPal only (the card row says the yen amount), never bank, never the guide.
     const e = await run({language: 'en', waiting: ID});
-    assert.deepEqual([...document.querySelectorAll('[data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
+    assert.equal(document.querySelector('[data-buy]').textContent, 'Buy now');
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    await click(e, document.querySelector('[data-buy]'));
+    assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment methodCardVISA・Mastercard・JCB・AMEX・Diners¥(7,980|9,800)Charged in Japanese yen\. About \$(59|69); your card company sets the exact rate\.›PayPalPay with your PayPal account›/);
     assert.equal([...document.querySelectorAll('a')].some(a => a.textContent === 'お振込のご案内を見る'), false);
     await React.act(async () => e.root.unmount()); e.dom.window.close();
   } finally {
@@ -414,7 +431,7 @@ test('entry, checkout, PC menu and return pages lead a waiting bank order to お
   const screen = read('../app/resolute/checkout/live-screen.tsx'), route = read('../app/api/resolute/live-payments/[...action]/route.ts');
   assert.match(screen, /if\(code==="BANK_PENDING"\)\{navigate\("\/resolute\/bank"\);return;\}/);
   assert.match(route, /if \(path === "bank-orders" && !bankCheckoutAllowed\(process\.env, userId\)\)/);
-  assert.match(route, /\(route === "orders" \|\| path === "card-orders" \|\| path === "bank-orders"\) && userId\) \{\n\s+if \(isOwnerAccount\(userId\) \|\| isHqAuditAccount\(userId\)\) return Response\.json\(\{ error: "ALREADY_PURCHASED" \}/);
+  assert.match(route, /\(route === "orders" \|\| route === "card-orders" \|\| path === "bank-orders"\) && userId\) \{\n\s+if \(isOwnerAccount\(userId\) \|\| isHqAuditAccount\(userId\)\) return Response\.json\(\{ error: "ALREADY_PURCHASED" \}/);
   const css = read('../app/resolute/lp/lp.module.css');
   assert.match(css, /\.pcBuy \{[^}]*white-space:nowrap/);
 });

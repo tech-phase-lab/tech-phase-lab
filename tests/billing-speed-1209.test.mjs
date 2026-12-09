@@ -129,8 +129,12 @@ test("RESOLUTE checkout and LP: the card answer is read with the purchase check,
   assert.match(screen, /if\(guest \|\| !signedIn \|\| initialCard!==undefined\)return;/);
   assert.doesNotMatch(screen, /fetch\("\/api\/research\/billing\/live\/card-available"/);
   const lp = read("../app/resolute/lp/buy-button.tsx");
-  assert.match(lp, /const card = Boolean\(signedInBuyer && cardAnswer\);/, "card is still only for a signed-in buyer who does not own RESOLUTE");
-  assert.match(lp, /if \(!signedInBuyer && !maybeSignedIn\(\)\) return;/, "a signed-out device never asks");
+  // Member card: only for a signed-in buyer who does not own RESOLUTE; a signed-out device asks only the guest-card question
+  // (owner pack resolute-paysheet-1209 §3), from the same one read per page.
+  assert.match(lp, /resoluteSheetRows\(\{ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: signedOut && guestCardAnswer,/);
+  assert.match(lp, /if \(!signedInBuyer && !maybeSignedIn\(\)\) return;/, "member card and bank reads only for a signed-in device");
+  assert.match(lp, /if \(!signedOut\) return;\n\s+let active = true;\n\s+void readGuestCardAvailable\(\)/);
+  assert.match(owned, /return readCardAvailable\(\)\.then\(\(\) => page\.__resoluteGuestCard === true, \(\) => false\);/);
 });
 
 test("account and PRO pages: the contract and RESOLUTE reads start with the HTML and are taken once, while fresh", async () => {

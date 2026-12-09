@@ -207,6 +207,7 @@ test('the display check of every state is owner only (both owner accounts), befo
     if (name === '@/services/tech-phase-billing/access.mjs') return {sandboxMemberAllowed: () => false};
     if (name === '@/services/tech-phase-billing/live-http.mjs') return {liveEnabled: () => false};
     if (name === './screen') return {default: function Screen(p) { props = p; return null; }};
+    if (name === './guest-card-return') return {default: function GuestCardReturn() { return null; }};
     return require(name);
   }, m, m.exports);
   for (const [query, expected] of [[{preview: 'purchase'}, {kind: 'none', period: 'month', currency: 'JPY'}], [{preview: 'active', period: 'year', currency: 'USD'}, {kind: 'active', period: 'year', currency: 'USD'}], [{preview: 'stopped'}, {kind: 'stopped', period: 'month', currency: 'JPY'}]]) {

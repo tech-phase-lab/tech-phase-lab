@@ -41,7 +41,16 @@ export function receiptProvider({apiKey,from},request=fetch) {
 }
 
 // No startup registration and no automatic resending of ambiguous attempts.
-// Address and signed link exist only in memory; neither is stored in the ledger.
+// Address and signed link exist only in memory; neither is stored in the ledger. Exception (owner pack resolute-paysheet-1209 §3):
+// a guest card order (ROBOT PAYMENT) has no PayPal payer to ask, so its address is the one typed on ROBOT PAYMENT's form, kept by
+// the payment service in guest_card_buyers (037). The receipt and its link are the same as for PayPal guests.
+const cardOrder=row=>row.quote?.provider==='robotpayment';
+async function cardRecipient(pool,row) {
+  if(row.quote.currency!=='JPY'||!/^RP\d{1,20}$/.test(row.capture_id??'')||!Number.isFinite(Date.parse(row.paid_at)))throw Error('Payment mismatch');
+  const found=(await pool.query(`SELECT email FROM ${S}.guest_card_buyers WHERE order_id=$1`,[row.order_id])).rows;
+  if(found.length!==1||!email(found[0].email))throw Error('Card buyer address unavailable');
+  return found[0].email;
+}
 export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,enabled=false,now=Date.now}) {
   return async()=>{
     const report={enabled,accepted:0,delivered:0,uncertain:0,blocked:0,errors:0};
@@ -64,10 +73,14 @@ export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,ena
           if(state==='delivered')report.delivered++;if(state==='blocked')report.blocked++;continue;
         }
         if(row.state!=='ready'){report.uncertain++;continue;}
-        const remote=await paypal.get(row.paypal_id),verified=verifyOrder(row,remote,merchantId,true);
-        if(verified.captureId!==row.capture_id||Date.parse(verified.paidAt)!==Date.parse(row.paid_at))throw Error('Payment mismatch');
-        const first=remote.payer?.email_address,second=remote.payment_source?.paypal?.email_address,to=first??second;
-        if(!email(to)||(first&&second&&first!==second))throw Error('Verified payer address unavailable');
+        let to;
+        if(cardOrder(row))to=await cardRecipient(pool,row);
+        else{
+          const remote=await paypal.get(row.paypal_id),verified=verifyOrder(row,remote,merchantId,true);
+          if(verified.captureId!==row.capture_id||Date.parse(verified.paidAt)!==Date.parse(row.paid_at))throw Error('Payment mismatch');
+          const first=remote.payer?.email_address,second=remote.payment_source?.paypal?.email_address;to=first??second;
+          if(!email(to)||(first&&second&&first!==second))throw Error('Verified payer address unavailable');
+        }
         const recipientHash=hash(to),fromHash=hash(provider.from);
         const suppressed=await pool.query(`SELECT 1 FROM ${S}.guest_receipts WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`,[recipientHash]);
         if(suppressed.rows.length){await pool.query(`UPDATE ${S}.guest_receipts SET state='blocked' WHERE order_id=$1 AND state='ready'`,[row.order_id]);report.blocked++;continue;}

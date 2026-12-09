@@ -27,8 +27,11 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
     const guestPath=environment === 'live' && path.startsWith(base+'/guest/');
     const route=guestPath ? base+path.slice((base+'/guest').length) : path;
     if(guestPath && !guestEnabled()) return json({error:'PAYMENT_DISABLED'},503);
+    // Guests: PayPal orders and capture, card orders (resolute-paysheet-1209 §3; the engine refuses them until 037 is applied), and
+    // reading their own order. Never bank transfer (no address arrives with its notices; the e-mail step is not built yet).
     if(guestPath && !(route === base+'/orders' && request.method === 'POST') &&
        !(route === base+'/capture' && request.method === 'POST') &&
+       !(route === base+'/card-orders' && request.method === 'POST') &&
        !(new RegExp('^'+base+'/orders/[0-9a-f-]{36}$','i').test(route) && request.method === 'GET'))
       return json({error:'NOT_FOUND'},404);
     if(webhook && request.method !== 'POST') return json({error:'METHOD_NOT_ALLOWED'},405);
@@ -66,7 +69,7 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
         if(webhook) return json(await engine.webhook(request.headers,await readJson(request)));
         if(route === base+'/orders' && request.method === 'POST') return json(await engine.create(user,await readJson(request,2048)));
         if(route === base+'/capture' && request.method === 'POST') return json(await engine.capture(user,await readJson(request,2048)));
-        if(!guestPath && path === base+'/card-orders' && request.method === 'POST') return json(await engine.cardCreate(user,await readJson(request,2048)));
+        if(route === base+'/card-orders' && request.method === 'POST') return json(await engine.cardCreate(user,await readJson(request,2048)));
         if(!guestPath && path === base+'/card-confirm' && request.method === 'POST') return json(await engine.cardConfirm(user,await readJson(request,2048)));
         // Bank transfer (members only): create the order and its form, read one order for 案内, and the order still waiting for money.
         if(environment === 'live' && !guestPath && path === base+'/bank-orders' && request.method === 'POST') return json(await engine.bankCreate(user,await readJson(request,2048)));
