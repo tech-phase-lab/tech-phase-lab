@@ -889,8 +889,10 @@ STATEMENT = {
     'AVGO': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
              'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
              'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion',
-             'rows': {'revenue': 'Net revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross margin', 'opex': 'Total operating expenses',
-                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': 'Provision for income taxes',
+             # FY26 Q4 (Dec 9, 2026) renamed three rows: "Revenue" (was "Net revenue"), "Gross profit" (was "Gross margin") and
+             # "Provision for (benefit from) income taxes" (a tax benefit in the year-earlier column); the self-check failed on it
+             'rows': {'revenue': '(?:Net r|R)evenue', 'cost': 'Total cost of revenue', 'gross': 'Gross (?:margin|profit)', 'opex': 'Total operating expenses',
+                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': r'Provision for (?:\(benefit from\) )?income taxes',
                       'net': 'Net income', 'eps': r'Net income per share: Basic \$ [\d.]+ (?:\$ [\d.]+ ){4}Diluted',
                       'shares': r'per share calculations: Basic ' + AMT + ' (?:' + AMT + ' ){4}Diluted'}},
     # Broadcom's statement while a column still carries discontinued operations (FY25 Q4, Dec 11, 2025: continuing-operations labels,
@@ -899,7 +901,7 @@ STATEMENT = {
     'AVGO-CONT': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
                   'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
                   'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion', 'net-chain': 'continuing', 'disc-optional': True,
-                  'rows': {'revenue': 'Net revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross margin', 'opex': 'Total operating expenses',
+                  'rows': {'revenue': '(?:Net r|R)evenue', 'cost': 'Total cost of revenue', 'gross': 'Gross (?:margin|profit)', 'opex': 'Total operating expenses',
                            'operating': 'Operating income', 'pretax': 'Income from continuing operations before income taxes',
                            'tax': r'Provision for (?:\(benefit from\) )?income taxes', 'cont': 'Income from continuing operations',
                            'disc': r'Income \(loss\) from discontinued operations, net of income taxes', 'net': 'Net income',

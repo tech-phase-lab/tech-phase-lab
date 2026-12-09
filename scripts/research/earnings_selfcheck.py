@@ -22,6 +22,9 @@ import earnings_gapcheck as gapcheck
 import issuer_result_flash as flash
 
 
+LAST = None  # the last summary check() printed: daily_checks names the failing companies in its one report (tickers only)
+
+
 def run(check=None, watch=None, gap=None):
     check = check or backtest.check_company  # looked up at call time
     watch = watch or backtest.WATCH
@@ -45,6 +48,8 @@ def check():
         backtest.UA = agent
     summary = run()
     print(json.dumps(summary, separators=(',', ':')))
+    global LAST
+    LAST = summary
     if summary['ok']:
         return []
     return [name for name, bad in (('regressions', summary['regressions']), ('gaps', summary['gaps']),
