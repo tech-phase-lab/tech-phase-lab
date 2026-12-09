@@ -39,6 +39,11 @@ export function readingParts(reading: Reading, ja: boolean): [string, string] {
     : reading.kind === "pre-split" ? (ja ? `${reading.factor < 1 ? "併合" : "分割"}前の数字として${times(reading.factor, true)}` : `pre-split numbers, ${times(reading.factor, false)}`)
     // The old screen applied the split the wrong way round: it divided by the ratio (an 8-for-1 gave 1/8) — the fix is ratio².
     : (ja ? `誤って${times(1 / Math.sqrt(reading.factor), true).replace(/にする$/, "")}になった数字を直す` : `undo the wrong ${times(1 / Math.sqrt(reading.factor), false)}`);
+  // A yen-cost lot (its screen showed the cost in yen only) is shown in yen, as entered.
+  if (reading.avgCostUsd === undefined) {
+    const yen = Math.round(reading.avgCostJpy ?? 0).toLocaleString("ja-JP");
+    return ja ? [`${count(reading.shares)}株・平均取得 ${yen}円`, `（${what}）`] : [`${count(reading.shares)} shares · avg. cost ¥${yen}`, ` (${what})`];
+  }
   return ja ? [`${count(reading.shares)}株・平均取得 ${money(reading.avgCostUsd)}ドル`, `（${what}）`] : [`${count(reading.shares)} shares · avg. cost $${money(reading.avgCostUsd)}`, ` (${what})`];
 }
 /** The lot's title: 「SNDK（楽天証券）」 */

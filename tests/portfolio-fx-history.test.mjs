@@ -80,7 +80,7 @@ test("every way in asks for the purchase day when there is no yen rate (manual e
   assert.match(screen, /const picked = row\.bought \?\? existing\.find\(lot => \(lot\.source \?\? OTHER\) === review\.source && lot\.ticker === row\.ticker\.trim\(\)\.toUpperCase\(\)\)\?\.boughtOn;/);
   // Never today by itself (owner, Dec 9): an empty day stays empty until the member enters one.
   assert.match(screen, /return picked && ISO_DAY\.test\(picked\) && picked <= day \? picked : "";/);
-  // The rate is the one on the row (row.rate), or the yen cost the screen showed over the dollar cost typed in (Dec 9 real screenshots).
+  // The rate is the one on the row (row.rate). A row whose screen showed the cost in yen only is saved in yen and needs no day (12/9 B).
   assert.match(screen, /if \(given !== null && given > 50 && given < 400\) return given;/);
   assert.match(screen, /\.\.\.\(fx \? \{ avgCostFx: fx \} : bought \? \{ boughtOn: bought \} : \{\}\)/);
   assert.match(screen, /: !fxOf\(row\) && <label className=\{`\$\{s\.fieldBox\} \$\{s\.fieldWide\}`\}><span>\{t\("取得日", "Purchase date"\)\}/);
