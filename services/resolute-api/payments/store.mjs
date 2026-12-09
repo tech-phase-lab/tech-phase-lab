@@ -161,8 +161,20 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
     bankReady,
     async bankOpen(order, requestedPayBy) {
       return tx(order.user_id, async db => {
-        await db.query(`UPDATE ${S}.orders SET state='created' WHERE id=$1 AND state='creating' AND paypal_id IS NULL AND quote->>'provider'='robotpayment-bank'`, [order.id]);
+        const opened = await db.query(`UPDATE ${S}.orders SET state='created' WHERE id=$1 AND state='creating' AND paypal_id IS NULL AND quote->>'provider'='robotpayment-bank' RETURNING id`, [order.id]);
         await db.query(`INSERT INTO ${S}.bank_orders(order_id,requested_pay_by) VALUES ($1,$2) ON CONFLICT (order_id) DO NOTHING`, [order.id, requestedPayBy]);
+        // A new bank order replaces the member's earlier ones whose 受付 never came (ROBOT PAYMENT's form abandoned): no account was
+        // ever shown, so they are closed without the 「お振り込みは不要になりました」 mail (notice 'closed'). The order leaves 'created',
+        // so a late 受付 or 入金 for it is recorded and flagged, never moves it to capturing and never grants.
+        if (opened.rows.length) {
+          const old = await db.query(`UPDATE ${S}.orders o SET state='declined' FROM ${S}.bank_orders b
+            WHERE b.order_id=o.id AND o.user_id=$1 AND o.id<>$2 AND o.state='created' AND o.quote->>'provider'='robotpayment-bank' AND b.state='opened'
+            RETURNING o.id`, [order.user_id, order.id]);
+          for (const { id } of old.rows) {
+            await db.query(`UPDATE ${S}.bank_orders SET state='cancelled',cancelled_at=CURRENT_TIMESTAMP,notice_state='closed' WHERE order_id=$1 AND state='opened'`, [id]);
+            await audit(db, id, 'BANK_ORDER_SUPERSEDED');
+          }
+        }
         const { rows } = await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id]);
         if (rows[0]?.quote?.provider !== 'robotpayment-bank' || rows[0].paypal_id !== null) reject('PAYMENT_MISMATCH');
         return iso(rows[0]);
@@ -173,15 +185,16 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         FROM ${S}.bank_orders WHERE order_id=$1`, [id]);
       return iso(rows[0]);
     },
-    /** The member's bank order still waiting for money: opened in the last hour (受付 not in yet), or accepted with the deadline not
-     * passed (JST calendar day). Newest first. null when none, or when 036 is not applied. */
+    /** The member's bank order still waiting for money: its 受付 is in (account and deadline stored) and the deadline has not passed
+     * (JST calendar day). An order whose 受付 has not come (ROBOT PAYMENT's form may have been abandoned) never counts: it blocks
+     * nothing and sends nobody to 案内. Newest first. null when none, or when 036 is not applied. */
     async bankWaiting(user, now) {
       if (!(await bankReady())) return null;
       const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
       const { rows } = await pool.query(`SELECT o.id,o.request_key,b.state FROM ${S}.orders o JOIN ${S}.bank_orders b ON b.order_id=o.id
         WHERE o.user_id=$1 AND o.state='created' AND o.quote->>'provider'='robotpayment-bank'
-          AND ((b.state='opened' AND o.expires_at>$2) OR (b.state IN ('pending','underpaid') AND b.pay_by>=$3::date))
-        ORDER BY o.created_at DESC LIMIT 1`, [user, new Date(now), today]);
+          AND b.state IN ('pending','underpaid') AND b.account_number IS NOT NULL AND b.pay_by>=$2::date
+        ORDER BY o.created_at DESC LIMIT 1`, [user, today]);
       return rows[0] ? { id: rows[0].id, requestKey: rows[0].request_key, state: rows[0].state } : null;
     },
     /** 受付 (ap=BANK, rst=1): keep ROBOT PAYMENT's account and deadline. Never grants. A second 受付 with another gid is flagged. */
@@ -190,6 +203,7 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         const { rows } = await db.query(`SELECT * FROM ${S}.bank_orders WHERE order_id=$1 FOR UPDATE`, [order.id]);
         const row = rows[0];
         if (!row) reject('ORDER_NOT_FOUND', 404);
+        const closed = (await db.query(`SELECT state FROM ${S}.orders WHERE id=$1`, [order.id])).rows[0]?.state === 'declined';
         if (row.gid && row.gid !== k.gid) { await audit(db, order.id, 'BANK_SECOND_ACCEPT', true, `${order.id}:BANK_SECOND_ACCEPT:${k.gid}`); return 'review-required'; }
         if (row.gid === k.gid && row.account_number) return 'duplicate';
         const payBy = `${k.exp.slice(0, 4)}-${k.exp.slice(4, 6)}-${k.exp.slice(6)}`, b = k.bank;
@@ -203,6 +217,8 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         // The order stays open until the end of the deadline day (JST), so it is not counted as abandoned before then.
         await db.query(`UPDATE ${S}.orders SET expires_at=GREATEST(expires_at,($2::date + 1)::timestamp AT TIME ZONE 'Asia/Tokyo') WHERE id=$1 AND state='created'`, [order.id, payBy]);
         await audit(db, order.id, 'BANK_TRANSFER_ACCEPTED');
+        // Replaced by a newer bank order before its 受付 came: recorded, flagged for the owner, the order stays closed (never grants).
+        if (closed) { await audit(db, order.id, 'BANK_ACCEPTED_AFTER_SUPERSEDE', true, `${order.id}:BANK_ACCEPTED_AFTER_SUPERSEDE:${k.gid}`); return 'review-required'; }
         return 'processed';
       });
     },
@@ -271,13 +287,13 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
           WHERE m.recipient_hash=ANY($3::text[]) AND m.order_id<>$1 AND o.state IN ('paid','held')` : ''} LIMIT 1`, [orderId, emailKey, hashes]);
       return rows.length > 0;
     },
-    /** Members with a bank order still waiting for money (for the same-address check against their Clerk address). At most `limit`. */
+    /** Members with a bank order still waiting for money, 受付 in (for the same-address check against their Clerk address). At most `limit`. */
     async bankWaitingUsers(now, limit = 10) {
       if (!(await bankReady())) return [];
       const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
       const { rows } = await pool.query(`SELECT DISTINCT o.user_id FROM ${S}.orders o JOIN ${S}.bank_orders b ON b.order_id=o.id
         WHERE o.state='created' AND o.quote->>'provider'='robotpayment-bank' AND o.user_id ~ '^user_'
-          AND ((b.state='opened' AND o.expires_at>$1) OR (b.state IN ('pending','underpaid') AND b.pay_by>=$2::date)) LIMIT $3`, [new Date(now), today, limit]);
+          AND b.state IN ('pending','underpaid') AND b.account_number IS NOT NULL AND b.pay_by>=$1::date LIMIT $2`, [today, limit]);
       return rows.map(r => r.user_id);
     },
     async claim(guest, user, id, now) {
