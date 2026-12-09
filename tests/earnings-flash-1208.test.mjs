@@ -95,7 +95,7 @@ test("§3 (owner, Dec 9): one line per figure in the 見本's order, one guidanc
     ["粗利益率", "65.9%"], ["次期売上見通し", "17.19〜17.24億ドル"]]);
   assert.deepEqual(Object.keys(ja[0]).sort(), ["change", "key", "label", "value"], "nothing under the value");
   assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr guide");
-  assert.equal(earningsFlashTable([{ ...snow, facts: [{ key: "operating-income", ja: "営業損益", en: "Operating income / (loss)", value: "$-225.1M" }] }], "en")[0].label, "Operating income");
+  assert.equal(earningsFlashTable([{ ...snow, facts: [{ key: "operating-income", ja: "営業損益", en: "Operating income / (loss)", value: "$-225.1M" }] }], "en")[0].label, "Op. income");
   // 調整後EPS（希薄化後） / Adjusted diluted EPS read 調整後EPS / Adj. EPS (owner, Dec 9)
   const adjusted = { ...snow, facts: [{ key: "adjusted-eps", ja: "調整後EPS（希薄化後）", en: "Adjusted diluted EPS", value: "$2.68" }] };
   assert.equal(earningsFlashTable([adjusted], "ja")[0].label, "調整後EPS");
@@ -214,7 +214,7 @@ test("Dec 9 fixes: standard names whatever the filing calls them, one period for
   const of = ticker => history.find(brief => brief.ticker === ticker);
   // SK hynix: 「当期利益（暫定・兆ウォン）」 is 純損益; the unit comes from the value
   assert.deepEqual(earningsFlashTable([of("SKHY")], "ja").map(row => row.label), ["売上高", "純損益", "営業損益"]);
-  assert.deepEqual(earningsFlashTable([of("SKHY")], "en").map(row => row.label), ["Revenue", "Net income", "Operating income"]);
+  assert.deepEqual(earningsFlashTable([of("SKHY")], "en").map(row => row.label), ["Revenue", "Net income", "Op. income"]);
   // a full-year outlook is not called the next quarter's
   assert.equal(earningsFlashTable([of("CRWV")], "ja").at(-1).label, "通期売上見通し");
   assert.equal(earningsFlashTable([of("CRWV")], "en").at(-1).label, "FY revenue guide");

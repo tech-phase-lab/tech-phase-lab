@@ -109,7 +109,7 @@ function flashOrdered<T extends { key: string }>(facts: T[]): T[] {
  * 「調整後EPS」 / "Adj. EPS"; in English short enough for one line at 375px. Other figures keep their own names. */
 const FLASH_LABEL: Record<"ja" | "en", Record<string, string>> = {
   ja: { revenue: "売上高", "operating-income": "営業損益", "net-income": "純損益", "adjusted-eps": "調整後EPS", "guidance-revenue": "次期売上見通し" },
-  en: { revenue: "Revenue", "operating-income": "Operating income", "net-income": "Net income", "adjusted-net-income": "Adj. net income",
+  en: { revenue: "Revenue", "operating-income": "Op. income", "net-income": "Net income", "adjusted-net-income": "Adj. net income",
     "adjusted-eps": "Adj. EPS", "guidance-revenue": "Next-qtr guide" } };
 function flashLabel(fact: ResultFact, lang: "ja" | "en"): string {
   if (fact.key === "guidance-revenue" && guidanceHorizon(fact) === "year") return lang === "ja" ? "通期売上見通し" : "FY revenue guide";
