@@ -2,7 +2,7 @@
 .scrim{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
 .sheet{box-sizing:border-box;width:100%;max-width:520px;padding:10px 16px calc(22px + env(safe-area-inset-bottom));border:1px solid #6e5a2e;border-bottom:0;border-radius:22px 22px 0 0;background:#12100b;color:#f3e2b8;touch-action:none;transition:transform .18s ease-out}
 .handle{width:40px;height:4px;margin:2px auto 14px;border-radius:2px;background:#6e5a2e}
-.title{margin:0 0 12px;font-size:16px;font-weight:700;color:#f3e2b8}
+.title{margin:0 0 12px;font-family:var(--font-geist-sans),Arial,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;font-size:16px;font-weight:700;letter-spacing:normal;color:#f3e2b8}
 .row{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;margin:0 0 10px;padding:14px 16px;border:1px solid #6e5a2e;border-radius:14px;background:transparent;color:#f3e2b8;font:inherit;text-align:left;cursor:pointer}
 .row:last-child{margin-bottom:0}
 .row:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
