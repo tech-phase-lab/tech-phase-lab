@@ -77,7 +77,7 @@ test("every RESOLUTE page except the home has a prefetched way back to the home,
 
 test("moving between RESOLUTE pages draws the page once with what the tab already knows", async () => {
   const shell = await read("../app/resolute/tool-shell.tsx");
-  assert.match(shell, /useState<Access>\(\(\)=>recall\("entitlement"\)\?"allowed":"loading"\)/);
+  assert.match(shell, /useState<Access>\(\(\)=>recall\("entitlement"\)\?"allowed":signedOut && !reviewing\?"signed-out":"loading"\)/);
   assert.match(shell, /recall<DiagnosisLocale>\("locale"\)/);
   assert.match(shell, /const shown=reviewing \? identityReady : access==="allowed";/);
   assert.match(shell, /const body=shown \? children\(/);

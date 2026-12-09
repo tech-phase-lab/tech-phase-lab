@@ -12,6 +12,7 @@ function fixture(signedIn,loaded=true) {
   if(id==='react')return {...require('react'),useCallback:fn=>fn,useRef:initial=>({current:initial}),useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useEffect:()=>{}};
   if(id==='@clerk/nextjs')return {ClerkProvider:()=>null,useAuth:()=>({isLoaded:loaded,isSignedIn:signedIn,sessionId:signedIn?'session_fixture':null,getToken:async()=>{calls++;return 'fixture';}})};
   if(id==='@clerk/localizations')return {jaJP:{},enUS:{}};
+  if(id==='next/navigation')return {usePathname:()=>'/research/market'};
   if(id==='../resolute/use-diagnosis-session')return {useDiagnosisSessionIdentity:()=>{}};
   if(id==='./use-research-language')return {useResearchLanguage:()=>['ja']};
   if(id==='@/lib/research/member-recovery')return {waitForIdentity:task=>task};

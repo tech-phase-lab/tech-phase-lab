@@ -21,7 +21,7 @@ test("the shared research loader has no footer, so no disclaimer under 「読み
 test("RESOLUTE's 「確認中…」 screen and the tool shell have no disclaimer", () => {
   const shell = read("../app/resolute/tool-shell.tsx");
   assert.match(shell, /const shown=reviewing \? identityReady : access==="allowed";/);
-  assert.match(shell, /const checking=!shown && \(!identityReady \|\| access==="loading"\);/);
+  assert.match(shell, /const checking=!shown && \(access==="loading" \|\| \(!identityReady && access!=="signed-out"\)\);/);
   assert.match(shell, /const body=shown \? children\(/);
   assert.match(shell, /: checking \? <section className=\{styles\.loadingBrand\}/);
   // Owner, Nov 21: the disclaimer is on the home screen only (and the RESOLUTE landing page), never in the tool shell.
@@ -76,6 +76,8 @@ async function harness(t, results, stored = null) {
   new Function("require", "module", "exports", compiled)(id => {
     if (id === "react") return react;
     if (id === "./identity-provider") return { useIdentityRefresh: () => async () => {} };
+    if (id === "next/navigation") return { usePathname: () => "/research/market" };
+    if (id === "@/lib/research/member-first-paint") return require("../lib/research/member-first-paint.ts");
     if (id === "@/lib/research/member-recovery") return { recoverMember: async () => { const result = results[Math.min(calls++, results.length - 1)]; if (result instanceof Error) throw result; return result; } };
     return require(id);
   }, mod, mod.exports);

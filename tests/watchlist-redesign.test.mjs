@@ -8,7 +8,8 @@ const require = createRequire(import.meta.url);
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 // Pack pc-login-1129 (Nov 29): the PC table, the signed-out note and the stopped clock read these; the tests here render a signed-in phone screen.
 const PC_DEFAULTS = { "../price/use-minute": { useMinute: () => null }, "../identity-provider": { useIdentitySignedIn: () => true }, "./desktop-table": { useDesktopTable: () => false, CapCell: "cap" },
-  "@/lib/research/market-quote": { shownExtended: () => null }, "@/lib/research/us-market-session": { marketPhase: () => "regular", lastCloseDay: () => null, closeOfDayLabel: () => "" } };
+  "@/lib/research/market-quote": { shownExtended: () => null }, "@/lib/research/us-market-session": { marketPhase: () => "regular", lastCloseDay: () => null, closeOfDayLabel: () => "" },
+  "@/lib/research/watchlist-close-view": require("../lib/research/watchlist-close-view.ts") };
 function load(path, given) {
   const mocks = { ...PC_DEFAULTS, ...given };
   const compiled = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -93,7 +94,7 @@ test("a list name saved longer than nine characters shows its first nine, with n
     "@/lib/research/favorite-lists": { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 },
     "@/lib/research/watchlist-freshness": { quoteFreshness: () => "recent", freshnessLabel: () => "" },
     "@/lib/research/watchlist-session": { quoteForSession: () => null },
-    "@/lib/research/watchlist-chart": { favoriteIntradayChart: () => null },
+    "@/lib/research/watchlist-chart": { favoriteIntradayChart: () => null, watchlistSessionChart: () => null },
     "./use-quote-clock": { useQuoteClock: () => Date.now() },
     "./use-watchlist-snapshot": { useWatchlistSnapshot: () => ({ quotes: {}, owner: null, lists: null }), saveWatchlistQuotes: () => {} },
     "./use-watchlist-sectors": { useWatchlistSectors: () => ({}) },

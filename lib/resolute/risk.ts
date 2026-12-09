@@ -133,19 +133,22 @@ export const STAR_INFO_LABEL={ja:'★のつけ方',en:'How stars are set'} as co
 const pct=(n:number)=>`${n}%`;
 const rowJa=(b:readonly number[])=>`★1 ${pct(b[0])}未満、★2 ${b[0]}〜${pct(b[1])}、★3 ${b[1]}〜${pct(b[2])}、★4 ${b[2]}〜${pct(b[3])}、★5 ${pct(b[3])}以上`;
 const rowEn=(b:readonly number[])=>`★1 under ${pct(b[0])}, ★2 ${b[0]}–${pct(b[1])}, ★3 ${b[1]}–${pct(b[2])}, ★4 ${b[2]}–${pct(b[3])}, ★5 ${pct(b[3])} or more`;
+/** Single-company news (owner, Dec 9): the stock's own close, RISK_POLICY.stars.company. */
+const companyRowJa=({bands:b,minStars:m}:{bands:readonly number[];minStars:number})=>`★${m} ${pct(b[0])}未満、★${m+1} ${b[0]}〜${pct(b[1])}、★${m+2} ${pct(b[1])}以上`;
+const companyRowEn=({bands:b,minStars:m}:{bands:readonly number[];minStars:number})=>`★${m} under ${pct(b[0])}, ★${m+1} ${b[0]}–${pct(b[1])}, ★${m+2} ${pct(b[1])} or more`;
 /** A few kinds of news and their ★ ranges, as in SHOCK_RUBRIC (shock-rubric.ts; a test keeps them equal). Not imported from there
  * because shock-rubric.ts reaches this file through risk-edition.ts and risk-market.ts. */
 export const STAR_RANGE_EXAMPLES=[{key:'war',min:4,max:5,ja:'戦争・軍事衝突',en:'war or military conflict'},{key:'trade',min:3,max:5,ja:'新しい関税・輸出規制',en:'new tariffs or export controls'},
  {key:'fed',min:3,max:5,ja:'中央銀行の金融政策',en:'a central-bank decision'},{key:'results',min:1,max:3,ja:'1社の決算',en:'one company’s earnings'},{key:'routine',min:1,max:2,ja:'アナリストの見方・製品のニュース',en:'analyst notes or product news'}] as const;
 /** The star criteria as published in the app, generated from the owner's table so the text always matches the rule. */
 export function starCriteria(locale:'ja'|'en'){
- const {bands,fearBump}=RISK_POLICY.stars,{nas100,sox}=RISK_POLICY.indices;
+ const {bands,fearBump,company}=RISK_POLICY.stars,{nas100,sox}=RISK_POLICY.indices;
  const ranges=STAR_RANGE_EXAMPLES.map(x=>locale==='ja'?`${x.ja} ★${x.min}〜${x.max}`:`${x.en} ★${x.min}–${x.max}`).join(locale==='ja'?'、':', ');
  if(locale==='ja')return [`★のつけ方`,
   `・ニュースの種類ごとの★の範囲（例）：${ranges}。`,
   `・その範囲の中で、測った動きの★に合わせます。${nas100.ja}と${sox.ja}のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。`,
   `・${nas100.ja}：${rowJa(bands.nas100)}`,`・${sox.ja}：${rowJa(bands.sox)}`,
-  `・1社だけのニュースは、その会社の株価と、その業種の指標のうち★が多いほうで決めます。株価：${rowJa(bands.stock)}`,
+  `・1社だけのニュースは、その会社の株価の終値の動きで決めます。株価：${companyRowJa(company)}。★5は市場全体が大きく動いた日だけです。`,
   `・恐怖指数が前の日より${fearBump}%以上上がった日は、★を1つ足します。★5が上限です。`,
   `・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。`,
   `・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。`].join('\n');
@@ -153,7 +156,7 @@ export function starCriteria(locale:'ja'|'en'){
   `- Each kind of news has a range of stars, for example: ${ranges}.`,
   `- Within that range, the stars follow the measured move. For each of ${nas100.en} and ${sox.en}, we take the larger of the change at the close and the largest intraday move, and use whichever index gives more stars.`,
   `- ${nas100.en}: ${rowEn(bands.nas100)}`,`- ${sox.en}: ${rowEn(bands.sox)}`,
-  `- News about a single company uses whichever gives more stars: the company’s own stock or its industry index. Stock: ${rowEn(bands.stock)}`,
+  `- News about a single company uses the close of the company’s own stock. Stock: ${companyRowEn(company)}. ★5 is only for a day the whole market moved sharply.`,
   `- On a day the fear index rose ${fearBump}% or more from the day before, one star is added, up to ★5.`,
   `- A move that happened before the news is never counted. The table shows one U.S. trading day after the news.`,
   `- Each morning AI reads market wrap-ups and the news and suggests up to three stories and their stars, market-wide news first. RIZEL confirms them; on a day without an answer, the AI’s suggestions are published.`].join('\n');

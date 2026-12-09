@@ -15,6 +15,7 @@ import PaymentNotice from "./payment-notice";
 import ResearchIdentityProvider from "./identity-provider";
 import { membershipConfigured } from "@/lib/membership/server";
 import { memberHintBoot } from "@/lib/research/member-hint-boot";
+import { firstMemberView } from "@/lib/research/member-first-paint";
 import { cookies, headers } from "next/headers";
 import { RESEARCH_LANGUAGE_COOKIE, serverResearchLanguage } from "@/lib/research/research-language-cookie";
 import { ResearchLanguageProvider } from "./research-language-provider";
@@ -30,5 +31,7 @@ export default async function ResearchLayout({ children }: { children: ReactNode
   // The first screen in the reader's language (cookie, else the browser's languages), so English readers never see Japanese first.
   const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
   const lang = serverResearchLanguage(cookieStore.get(RESEARCH_LANGUAGE_COOKIE)?.value, headerList.get("accept-language"));
-  return <ResearchLanguageProvider initial={lang}><script dangerouslySetInnerHTML={{ __html: memberHintBoot }} /><LaunchBrand /><AccountReturnTracker /><ResoluteEntryMark /><ResearchIdentityProvider enabled={membershipConfigured()}><MemberDisplayProvider><PaymentNotice />{children}<PullToRefresh /><BackToTop /><BottomNav /><HomeInstallPrompt /><EnglishTitle /><PushOpenListener /><FirstStarPrompt /></MemberDisplayProvider></ResearchIdentityProvider></ResearchLanguageProvider>;
+  // From cookies alone (no identity lookup): a visitor with no session, or this device's remembered PRO/owner display.
+  const first = firstMemberView(cookieStore.getAll());
+  return <ResearchLanguageProvider initial={lang}><script dangerouslySetInnerHTML={{ __html: memberHintBoot }} /><LaunchBrand /><AccountReturnTracker /><ResoluteEntryMark /><ResearchIdentityProvider enabled={membershipConfigured()} visitor={first?.kind === "visitor"}><MemberDisplayProvider first={first}><PaymentNotice />{children}<PullToRefresh /><BackToTop /><BottomNav /><HomeInstallPrompt /><EnglishTitle /><PushOpenListener /><FirstStarPrompt /></MemberDisplayProvider></ResearchIdentityProvider></ResearchLanguageProvider>;
 }

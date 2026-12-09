@@ -6,8 +6,9 @@ export type MenuOption = { value: string; label: string };
 
 /** The watchlist's drop-down (owner, Nov 13: the list picker, the sort order and the view): a button that opens a short menu under it; the
  * chosen row is tinted mint with a check. Closes on a choice, Escape, or a tap outside. `menuClass` places the menu (left / right edge). */
-export default function WatchMenu({ options, value, onChange, children, label, buttonClass, menuClass = "", disabled = false }: {
-  options: MenuOption[]; value: string; onChange: (value: string) => void; children: ReactNode; label: string; buttonClass: string; menuClass?: string; disabled?: boolean;
+/** `caret={false}` (the phone's square 「⇅」 sort button, owner watchlist-header-1209): the button shows its icon only. */
+export default function WatchMenu({ options, value, onChange, children, label, buttonClass, menuClass = "", disabled = false, caret = true }: {
+  options: MenuOption[]; value: string; onChange: (value: string) => void; children: ReactNode; label: string; buttonClass: string; menuClass?: string; disabled?: boolean; caret?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null), menu = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
@@ -29,7 +30,7 @@ export default function WatchMenu({ options, value, onChange, children, label, b
   }, [open]);
   return <span ref={box} className={styles.box}>
     <button ref={trigger} type="button" className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} disabled={disabled} onClick={() => setOpen(!open)}>
-      {children}<svg className={styles.caret} width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#aab6c4" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3" /></svg>
+      {children}{caret && <svg className={styles.caret} width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#aab6c4" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3" /></svg>}
     </button>
     {open && <div ref={menu} className={`${styles.menu} ${menuClass}`} role="menu" aria-label={label}>
       {options.map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === value} className={styles.item}

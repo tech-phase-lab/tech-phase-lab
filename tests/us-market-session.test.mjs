@@ -140,11 +140,11 @@ test("the status clock ticks every second, and stale prices are said separately 
   assert.equal(freshnessNote(false, start - 5 * 60_000, start), "prices as of 08:18:50 (updates paused)");
   // The board's status line uses the per-second clock, not the time of the last read, and is not a live region that would read the clock aloud.
   const board = readFileSync(new URL("../app/research/price/market-board.tsx", import.meta.url), "utf8");
-  assert.match(board, /function StatusClock[\s\S]*?const now = useSecond\(\);[\s\S]*?, ja, now\)\}<\/span>/);
+  assert.match(board, /function StatusClock[\s\S]*?const now = useSecond\(initialNow\);[\s\S]*?, ja, now\)\}<\/span>/);
   assert.doesNotMatch(board, /bannerLine\(phase, ja, board\.at\)/);
   assert.doesNotMatch(board, /className=\{styles\.state\} role="status"/);
   const hook = readFileSync(new URL("../app/research/price/use-minute.ts", import.meta.url), "utf8");
-  assert.match(hook, /export function useSecond\(\)[\s\S]*?1000 - \(at % 1000\)/);
+  assert.match(hook, /export function useSecond\(initial: number \| null = null\)[\s\S]*?1000 - \(at % 1000\)/);
 });
 
 test("closed band on weekday nights: from 20:00 New York time to the next 04:00, with the previous trading day's close (fixes-1204)", () => {

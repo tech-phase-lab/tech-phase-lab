@@ -38,6 +38,14 @@ export const RISK_POLICY = {
       sox: [1.6, 3.2, 5.6, 8],
       stock: [2, 4, 7, 10],
     },
+    /** Single-company news in the Shock Gauge (owner, Dec 9: 「1社が10%、15%動いたら★4でいい」; ★2 was never given before): the
+     * stock's own CLOSE move, absolute %. Under bands[0] (5%) is ★minStars (★2), from bands[0] ★3, from bands[1] ★maxStars (★4).
+     * ★5 is never given to single-company news (the NASDAQ-100 close only). The stock row above stays for the force-pick (≥4%). */
+    company: {
+      bands: [5, 10],
+      minStars: 2,
+      maxStars: 4,
+    },
     /** The fear index rose at least this many % from the day before: ★ +1 (★5 at most). */
     fearBump: 20,
   },

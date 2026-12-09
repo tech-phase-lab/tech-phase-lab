@@ -100,7 +100,10 @@ for(const [name,judge] of Object.entries(READS)){
   const titles=titlesOf(built);
   for(const k of REQUIRED)assert.ok(titles.some(t=>isKey(t,k)),`${name}: ${k} missing from ${titles.join(' | ')} ${JSON.stringify(built.diagnostics.skipped)}`);
   assert.equal(built.planned.length,3);
-  assert.ok(built.planned.every(p=>p.stars===3&&!p.rescue&&p.rizel?.ja));
+  // Owner, Dec 9: Tesla's own −11% close is ★4 (single company ≥10%); NVDA −5.8% and Micron −5.2% are ★3 (5% to under 10%).
+  const starsOf=k=>built.planned.find(p=>isKey(built.candidates.find(c=>c.id===p.id).source.title,k))?.stars;
+  assert.deepEqual(REQUIRED.map(starsOf),[4,3,3]);
+  assert.ok(built.planned.every(p=>!p.rescue&&p.rizel?.ja));
   assert.equal(built.diagnostics.bigDayFallback,'explained','the SOX −4.2% day is explained by the three shocks: no market-wide story takes a place');
  });
 }

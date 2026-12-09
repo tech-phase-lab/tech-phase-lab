@@ -82,7 +82,10 @@ function AlertSheet({ ticker, currency, ja, onClose }: { ticker: string; currenc
 /** `title` + `plain` make the same page serve an index (no company tabs, no star; the back link says where it came from). */
 /** `embedded` (the stock search page on a PC, owner Nov 29): only the price board (left: price and chart; right: alert and figures), no page frame. */
 /** `initial`: the quote and the default period's chart from the server's shared copies (lib/research/quote-first-paint.ts), shown at once. */
-export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: bare = false, initial = null, embedded = false }: { ticker: string; from: DetailOrigin; title?: string; plain?: boolean; initial?: FirstQuote | null; embedded?: boolean }) {
+/** `mapInCompany` / `initialNow` (the stock page, page.tsx): whether the profile will carry the relationship map inside the company introduction, and
+ * the server's time, so the first paint already has its final tabs and market state (the 「連関マップ」 tab had appeared and then gone once the profile
+ * answered, and the market state line changed after hydration; owner, Dec 8). The profile's own answer still decides afterwards. */
+export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: bare = false, initial = null, embedded = false, mapInCompany: expectedMapInCompany = false, initialNow = null }: { ticker: string; from: DetailOrigin; title?: string; plain?: boolean; initial?: FirstQuote | null; embedded?: boolean; mapInCompany?: boolean; initialNow?: number | null }) {
   const [lang, setLang] = useResearchLanguage();
   const router = useRouter();
   const ja = lang === "ja", t = (a: string, b: string) => ja ? a : b;
@@ -141,7 +144,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   // Until a new period's series comes, the one on the screen is drawn with its own period's rules.
   const shownRange = (store.shownKey ? store.shownKey.slice(store.shownKey.lastIndexOf(":") + 1) : range) as DetailPeriod;
   const drawn = useMemo(() => store.shown === null ? null : drawnSeries(shownRange, store.shown), [store.shown, shownRange]);
-  const now = useMinute();
+  const now = useMinute(initialNow);
   const phase = marketPhase(new Date(now ?? 0));
   const title = fixedTitle ?? shortName(profile?.name ?? quote?.name ?? ticker, ticker);
   const toggleStar = () => {
@@ -152,7 +155,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
   const interval = shownRange === "ytd" ? "daily" : periodInterval(shownRange);
   const intraday = shownRange !== "ytd" && isIntradayPeriod(shownRange);
   // Owner, Nov 27: when the map is part of the company introduction, no separate 「連関マップ」 heading or pointer sentence.
-  const mapInCompany = !!(profile?.network && profile.introduction);
+  const mapInCompany = profile === null ? expectedMapInCompany : !!(profile.network && profile.introduction);
   // An ETF (owner, Nov 30): no company profile, relationship map, EPS or 次回決算 — they can never have content for a fund (lib/research/etf.ts).
   const etf = isEtf(ticker, profile?.name, quote?.name, fixedTitle);
   const periodBases = bases?.ticker === ticker ? bases : null;

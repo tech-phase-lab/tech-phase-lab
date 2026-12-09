@@ -19,6 +19,8 @@ async function harness(t, results) {
  new Function('require','module','exports',compiled)(id=>{
   if(id==='react')return react;
   if(id==='./identity-provider')return {useIdentityRefresh:()=>async()=>{}};
+  if(id==='next/navigation')return {usePathname:()=>'/research/market'};
+  if(id==='@/lib/research/member-first-paint')return require('../lib/research/member-first-paint.ts');
   if(id==='@/lib/research/member-recovery')return {recoverMember:async()=>{const result=results[Math.min(calls++,results.length-1)];if(result instanceof Error)throw result;return result;}};
   return require(id);
  },mod,mod.exports);
