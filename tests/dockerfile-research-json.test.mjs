@@ -13,5 +13,5 @@ test("service images that copy lib/research also copy the scripts/research JSON 
   assert.ok(needed.has("scripts/research/fiscal_year_ends.json"));
   const images = readdirSync(new URL("services/", root)).map(d => `services/${d}/Dockerfile`).filter(p => { try { return read(p).includes("COPY lib/research/"); } catch { return false; } });
   assert.ok(images.includes("services/resolute-api/Dockerfile"));
-  for (const p of images) for (const file of needed) assert.ok(read(p).includes(file), `${p} must COPY ${file}`);
+  for (const p of images) for (const file of needed) assert.ok(read(p).includes(file) || /^COPY scripts\/research scripts\/research$/m.test(read(p)), `${p} must COPY ${file}`);
 });
