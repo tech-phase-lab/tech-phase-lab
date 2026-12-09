@@ -5,6 +5,7 @@ import { parseSavedIds } from '@/lib/research/saved-collection';
 import { emptySavedDocument, hasBrowserResearch, importBrowserResearch, notebookKey, stampIds, validateSavedDocument, type SavedDocument, type StampId } from '@/lib/research/saved-document';
 import { createSavedSync, type SavedCloud, type SavedStatus } from '@/lib/research/saved-sync';
 import { useIdentitySignedIn } from './identity-provider';
+import { signInHint } from '@/lib/research/watchlist-snapshot';
 const savedKey = 'tech-phase:research-saved:v1';
 const inkPrefix = 'tech-phase:annotations:v1:';
 // This browser's stamps (signed out); signed in they live in the account document like the marks.
@@ -30,6 +31,26 @@ function subscribe(callback: () => void) {
   events.forEach(e => window.addEventListener(e, callback));
   return () => events.forEach(e => window.removeEventListener(e, callback));
 }
+// リサーチノート (speed, Dec 9): a signed-in member's saved research was asked for only once the identity SDK had loaded, so the page waited
+// for the two one after the other (the sample note of an empty notebook appeared about 0.7 s after the page). A browser whose own sign-in
+// cookie says it is signed in starts that read as soon as this code arrives; the first read of the sync takes it over. Only a successful
+// answer is used (a stale sign-in answers 401 and is simply asked again), and only within a few seconds; nothing is shown before it.
+const EARLY_READ_MS = 15_000;
+let early: { at: number; reply: Promise<Response> } | null = null;
+function startEarlyRead() {
+  if (typeof window === 'undefined' || early) return;
+  let hint: string | null = null;
+  try { hint = signInHint(document.cookie); } catch { return; }
+  if (!hint || hint === 'out') return;
+  const reply = fetch('/api/research/saved', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+  reply.catch(() => { /* asked again by the sync */ });
+  early = { at: Date.now(), reply };
+}
+function takeEarlyRead() {
+  const kept = early; early = null;
+  return kept && Date.now() - kept.at < EARLY_READ_MS ? kept.reply : null;
+}
+startEarlyRead();
 export function useSavedResearch() {
   const raw = useSyncExternalStore(subscribe, localSnapshot, () => '[null,[],null]');
   const local = useMemo((): SavedDocument => {
@@ -52,10 +73,14 @@ export function useSavedResearch() {
     const key = (account: string) => `tech-phase:saved-pending:v1:${account}`;
     function start() {
       sync.current?.dispose(); setCloud(null); setStatus('loading');
-      const controller = createSavedSync(init => fetch('/api/research/saved', {
+      const request = (init?: { body: string }) => fetch('/api/research/saved', {
         method: init ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(12000),
         ...(init ? { headers: { 'Content-Type': 'application/json' }, body: init.body } : {}),
-      }), (next, state) => { setCloud(next); setStatus(state); }, {
+      });
+      const controller = createSavedSync(init => {
+        const started = init ? null : takeEarlyRead();
+        return started ? started.then(reply => reply.ok ? reply : request(), () => request()) : request(init);
+      }, (next, state) => { setCloud(next); setStatus(state); }, {
         load(account) { const value = localStorage.getItem(key(account)); expected.set(account, value); return value; },
         save(account, value) {
           if (localStorage.getItem(key(account)) !== (expected.get(account) ?? null)) throw new Error('another-tab');

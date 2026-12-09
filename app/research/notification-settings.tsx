@@ -17,6 +17,14 @@ const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (even
 
 const DEVICE_KEY = "tech-phase:notification-device-state";
 const readDeviceState = () => { try { return localStorage.getItem(DEVICE_KEY) ?? ""; } catch { return ""; } };
+/** The スマホ通知 page's last settled view on this device (speed, Dec 9): the settings the server last returned and what it let the member
+ * receive, drawn at once beside the remembered on/off so the switches, counts and rows do not change after the page appears. Display
+ * only: nothing here is sent back, the server's own answer replaces it, and the switches stay locked until that answer arrives. */
+const VIEW_KEY = "tech-phase:notification-device-view:v1";
+const readDeviceView = () => { try { return localStorage.getItem(VIEW_KEY) ?? ""; } catch { return ""; } };
+/** The longest the page holds its settings back for the check before it shows what it has (each part then tells its own state). */
+const SETTLE_WAIT_MS = 3_000;
+const noStore = () => () => {};
 type State = "checking" | "off" | "on" | "unknown" | "blocked" | "unsupported" | "unavailable" | "sign-in" | "pro-required";
 /** scope "resolute" (owner, Nov 17): the same part on RESOLUTE's ③ and ④ screens, worded 「この端末で受け取る」 for the RESOLUTE notices. */
 /** `onState` hears this device's settled state; `enableRef` gets a function that turns this device on, for a button elsewhere on the
@@ -330,6 +338,23 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   useEffect(() => {
     if (state === "on" || state === "off") { try { localStorage.setItem(DEVICE_KEY, state); } catch { /* storage may be blocked */ } }
   }, [state]);
+  // The page (speed, Dec 9: the screen visibly switched while opening): the server's HTML cannot know this device, so the settings are
+  // drawn only in the browser, and only once they are final: at once from this device's last view (remembered on/off, settings and
+  // rows), otherwise when the check has answered, or after SETTLE_WAIT_MS at the latest.
+  const keptRaw = useSyncExternalStore(noStore, readDeviceView, () => "");
+  const kept = (() => { try { const value = keptRaw ? JSON.parse(keptRaw) as { prefs?: Preferences; access?: typeof access } : null; return value && typeof value === "object" ? value : null; } catch { return null; } })();
+  const inBrowser = useSyncExternalStore(noStore, () => true, () => false);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { if (!page) return; const timer = setTimeout(() => setWaited(true), SETTLE_WAIT_MS); return () => clearTimeout(timer); }, [page]);
+  useEffect(() => {
+    if (!page || state !== "on" || prefsState !== "ready" || !prefs) return;
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify({ prefs, access })); } catch { /* storage may be blocked */ }
+  }, [page, state, prefsState, prefs, access]);
+  const checking = state === "checking" || (state === "on" && (prefsState === "idle" || prefsState === "loading") && !prefs);
+  const keptPrefs = !prefs && checking && shownState === "on" && kept?.prefs ? kept.prefs : null;
+  const shownAccess = state === "checking" && kept?.access ? kept.access : access;
+  const settledView = !checking || remembered === "off" || !!keptPrefs;
+  const pending = !inBrowser || (!settledView && !waited);
   // iPhone's home-screen app sometimes drops the device's push registration on its own. If this device was on, the permission is still
   // granted and the check now says off, register it again quietly (once per visit) instead of leaving it off until a person notices.
   const wasOn = useRef<boolean | null>(null);
@@ -355,8 +380,8 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     enableRef.current = () => { if (state === "checking") setStarting(true); else if (state === "off" || state === "unknown") void run("enable"); };
     return () => { enableRef.current = null; };
   });
-  if (page) return <NotificationPageView owner={ownerMode} access={access} lang={lang} state={shownState} label={label} busy={busy} starting={starting} usable={usable || state === "checking"} hasSubscription={hasSubscription} message={message} testSent={testSent} received={received}
-    prefs={prefs} prefsState={prefsState} prefsMessage={prefsMessage} onPrefs={savePreferences}
+  if (page) return <NotificationPageView owner={ownerMode} access={shownAccess} lang={lang} state={shownState} label={label} busy={busy} starting={starting} usable={usable || state === "checking"} hasSubscription={hasSubscription} message={message} testSent={testSent} received={received}
+    pending={pending} prefs={prefs ?? keptPrefs} prefsState={prefsState} prefsMessage={prefsMessage} onPrefs={savePreferences}
     diagnostic={ownerAccount ? <PushDiagnosticPanel lang={lang} onReinstall={key ? reinstall : undefined} /> : null}
     onToggle={toggle} onDisable={() => void run("disable")} onTest={() => void run("test")} onRetry={() => setRefresh(value => value + 1)} onStatus={() => void run("status")} onReceived={() => { setReceived(true); setMessage(""); }} />;
   return <>

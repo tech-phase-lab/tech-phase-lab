@@ -12,6 +12,8 @@ import WeekMoves from "./week-moves";
 import EmptyNotebook from "./empty-notebook";
 import { notebookSources, notebookWeek } from "./notebook-data";
 import { useMemberSettled } from "../member-display-provider";
+import { useSignInHint, useWatchlistSnapshot } from "../watchlist/use-watchlist-snapshot";
+import type { FavoriteList } from "@/lib/research/favorite-lists";
 import styles from "./screen.module.css";
 
 const ALL = "all";
@@ -20,6 +22,8 @@ const WEEKS_BACK_LIMIT = 4;
 const OPEN_WAIT_MS = 6_000;
 /** A list a person made while trying the sync out is not something to show a reader. */
 const looksLikeTest = (name: string) => /同期確認|テスト|\btest\b/i.test(name);
+/** The stocks of every shown list together, as the page reads them when no single list is chosen. */
+const allTickers = (lists: FavoriteList[]) => [...new Set(lists.filter(list => list.tickers.length > 0 && !looksLikeTest(list.name)).flatMap(list => list.tickers))].sort();
 
 export default function NotebookScreen() {
   const [lang, setLang] = useResearchLanguage();
@@ -31,7 +35,7 @@ export default function NotebookScreen() {
   // A member can keep up to seven lists; the notebook reads one list at a time, or all of them together.
   const filled = watchlistSlots(lists).map((list, index) => ({ id: list.id, tickers: list.tickers, name: list.name, label: list.name || t(`マイリスト${index + 1}`, `My list ${index + 1}`) }))
     .filter(list => list.tickers.length > 0 && !looksLikeTest(list.name));
-  const everything = [...new Set(filled.flatMap(list => list.tickers))].sort();
+  const everything = allTickers(filled);
   const selected = filled.find(list => list.id === choice);
   const tickers = (selected ? [...selected.tickers].sort() : everything).slice(0, WEEK_TICKER_LIMIT);
   const wheel = [...(filled.length > 1 ? [{ id: ALL, label: t("すべて", "All"), count: everything.length }] : []), ...filled.map(list => ({ id: list.id, label: list.label, count: list.tickers.length }))];
@@ -43,6 +47,12 @@ export default function NotebookScreen() {
   const [loaded, setLoaded] = useState(false);
   const [waited, setWaited] = useState(false);
   useEffect(() => { void notebookSources(); const timer = setTimeout(() => setWaited(true), OPEN_WAIT_MS); return () => clearTimeout(timer); }, []);
+  // Speed (Dec 9): this week's prices waited for the saved lists, one request after the other. The lists this device last showed for the
+  // same sign-in (the watchlist's copy, read only) start that request now; the page still opens only with the saved lists' own answer,
+  // and reuses the request only when the stocks are the same (notebookWeek keys by the stocks), so nothing is shown from the copy.
+  const hint = useSignInHint(), kept = useWatchlistSnapshot();
+  const guess = hint && hint !== "out" && kept.owner === hint && kept.lists ? allTickers(kept.lists.lists).slice(0, WEEK_TICKER_LIMIT).join(",") : "";
+  useEffect(() => { if (guess && !ready) void notebookWeek(guess); }, [guess, ready]);
   useEffect(() => {
     if (!ready || loaded) return;
     let active = true;
