@@ -231,3 +231,9 @@ test('the receipt job runs the member emails only behind their own flag, after t
   assert.match(source, /env\.RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED==='true'/);
   assert.ok(source.indexOf('receiptWorker({pool') < source.indexOf('memberReceiptWorker({pool'));
 });
+
+test("HQ test accounts (hq-member-NN@techphase.app) never get a receipt, so a bounce can't fail the job (Dec 9)", async () => {
+  const { HQ_TEST_ADDRESS } = await import("../services/resolute-api/payments/member-receipt-mail.mjs");
+  for (const a of ["hq-member-02@techphase.app", "HQ-Member-3@TechPhase.app"]) assert.ok(HQ_TEST_ADDRESS.test(a), a);
+  for (const a of ["support@techphase.app", "hq-member-02@techphase.app.evil.com", "x.hq-member-02@techphase.app", "someone@gmail.com"]) assert.ok(!HQ_TEST_ADDRESS.test(a), a);
+});

@@ -9,6 +9,7 @@ import { primaryEmail } from './renewal.mjs';
 // receipt (receiptProvider), whose Idempotency-Key is the order id.
 const hash = s => createHash('sha256').update(s).digest('hex');
 const S = 'resolute_payments_live';
+export const HQ_TEST_ADDRESS = /^hq-member-\d{1,3}@techphase\.app$/i;
 const bad = new Set(['bounced', 'complained', 'failed', 'suppressed']);
 /** Older paid orders are not emailed any more (e.g. the sender was switched on long after the purchase). */
 export const MEMBER_RECEIPT_WINDOW = 7 * 86400000;
@@ -84,6 +85,9 @@ export function memberReceiptWorker({ pool, provider, getUser, origin, enabled =
         if (row.state !== 'ready') { report.uncertain++; continue; }
         const to = primaryEmail(await getUser(row.user_id));
         if (!to) throw Error('Verified primary address unavailable');
+        // HQ test accounts (hq-member-NN@techphase.app) have no mailbox: a receipt to them bounces and the job then fails every run
+        // until someone reviews it (Dec 9: a test purchase caused crash mails every 10 minutes). Close those receipts without sending.
+        if (HQ_TEST_ADDRESS.test(to)) { await pool.query(`UPDATE ${S}.member_receipts SET state='closed' WHERE order_id=$1 AND state='ready'`, [row.order_id]); report.closed++; continue; }
         const recipientHash = hash(to), fromHash = hash(provider.from);
         const suppressed = await pool.query(`SELECT 1 FROM ${S}.member_receipts WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed')
           UNION ALL SELECT 1 FROM ${S}.guest_receipts WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`, [recipientHash]);
