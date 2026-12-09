@@ -92,7 +92,8 @@ test("the home screen keeps its own start-up (owner, Dec 8)", () => {
   assert.deepEqual(firstPaint("/research", { kind: "visitor" }), { plan: null, settled: false, owner: false });
   assert.deepEqual(firstPaint("/research", { kind: "remembered", display: { plan: "pro", owner: false, ownerMode: false, ownerAccount: false, accessExpiresAt: later } }), { plan: null, settled: false, owner: false });
   const identity = read("app/research/identity-provider.tsx");
-  assert.match(identity, /visitor && pathname !== "\/research" && !pathname\.startsWith\("\/research\/watchlist"\)/);
+  // The watchlist is drawn signed out from the first HTML too (startup-followup, Dec 9); only the home screen waits for the SDK.
+  assert.match(identity, /const \[knownVisitor\] = useState\(\(\) => visitor && pathname !== "\/research"\);/);
   assert.match(identity, /isLoaded \? isSignedIn === true : visitor \? false : null/);
 });
 

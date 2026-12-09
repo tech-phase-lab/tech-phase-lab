@@ -25,6 +25,8 @@ import { useLiveQuote } from "./use-live-quote";
 import PriceChart from "./price-chart";
 import { useMinute } from "./use-minute";
 import { useChartStore } from "./use-chart-store";
+import { takeEarlyRead } from "@/lib/research/early-read";
+import { quoteChartUrl } from "@/lib/research/quote-chart-url";
 import FlashValue from "./flash-value";
 import styles from "./detail.module.css";
 import chartStyles from "./chart.module.css";
@@ -111,8 +113,9 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
     if (fresh(key) || reads.current.has(key)) return;
     const controller = new AbortController();
     reads.current.set(key, controller);
-    fetch(`/api/research/market/chart?ticker=${encodeURIComponent(ticker)}&${range === "ytd" ? "range=ytd" : `period=${range}`}`, { signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
+    // The first period's read may already be on its way from the page's first HTML (page.tsx, when the server had no shared copy of the chart).
+    const url = quoteChartUrl(ticker, range), early = takeEarlyRead(url);
+    (early ? early.then(answer => answer.ok ? answer.body : null) : fetch(url, { signal: controller.signal }).then(response => response.ok ? response.json() : null))
       .then(body => { if (!controller.signal.aborted) put(key, body?.ok ? { bars: body.bars, before: body.before ?? [] } : { bars: [], before: [], failed: true }); })
       .catch(() => { if (!controller.signal.aborted) put(key, { bars: [], before: [], failed: true }); })
       .finally(() => { reads.current.delete(key); });
@@ -171,14 +174,14 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
           height, about 3:2 — left: name, state and ★, price, extended hours, periods and chart; right: price alert, the two ranges, the figures, the credit. */}
       <section id="price" className={styles.board}>
       <div className={styles.boardLeft}>
-      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" />}<div className={styles.who}><h1 className={longWord(title) ? styles.longName : undefined}>{title}</h1>{quote && <span className={`${styles.stateRow} ${styles.whoState}`}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span></span>}</div>
+      <div className={styles.head}>{!bare && <Tile ticker={ticker} size="detail" eager />}<div className={styles.who}><h1 className={longWord(title) ? styles.longName : undefined}>{title}</h1>{quote && <span className={`${styles.stateRow} ${styles.whoState}`}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} initialNow={initialNow} /></span></span>}</div>
         {!bare && <button type="button" className={styles.star} aria-pressed={registered} disabled={!favorites.editable} onClick={toggleStar}>
           <svg viewBox="0 0 24 24" fill={registered ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" /></svg>{registered ? t("登録済み", "Saved") : t("登録", "Save")}</button>}</div>
         {quote ? <div className={styles.priceBlock}>
           <div className={styles.priceLine}><FlashValue scope={ticker} value={quote.price} className={styles.price} quick>{plain(quote.price)}</FlashValue><span className={styles.usd}>{quote.currency}</span></div>
           <FlashValue scope={ticker} value={quote.change} className={`${styles.changeLine} ${styles[tone]}`} quick><span className={`${styles.chip} ${styles[tone]}`}>{quote.percentChange === null ? "—" : signedPercent(quote.percentChange)}</span><span className={styles.amount}>{quote.change === null ? "" : signedMoney(quote.change, quote.currency)}</span></FlashValue>
           {!bare && <div className={styles.pcOnly}><Extended quote={quote} ja={ja} /></div>}
-          <div className={styles.stateRow}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} /></span>
+          <div className={styles.stateRow}><span><Status quote={quote} ja={ja} update updatedAt={receivedAt} initialNow={initialNow} /></span>
             <span className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>
         </div> : <div className={styles.priceHold}><p className={styles.error} role="status">{!loaded ? t("株価を読み込み中…", "Loading the price…") : failed ? t("株価を取得できませんでした。しばらくしてからもう一度お試しください。", "Could not load the price. Please try again shortly.") : ""}</p></div>}
         <div className={styles.chartBlock}>

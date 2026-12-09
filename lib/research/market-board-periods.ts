@@ -177,3 +177,11 @@ export function axisFormatter(span: number): (value: number) => string {
     return value.toFixed(Math.max(a >= 100 ? 0 : a >= 10 ? 2 : 4, need));
   };
 }
+
+/** The マーケット snapshot's first charts keyed as the chart store keys them (`<id>:15m`), or null without a usable one. The store starts with them,
+ * so the server's first HTML already draws the chart instead of 「チャートを読み込み中…」 until the script runs (startup-followup, Dec 9). */
+export function firstCharts(snapshot: { charts: Record<string, { bars: Bar[]; before: Bar[] }> } | null): Record<string, { bars: Bar[]; before: Bar[] }> | null {
+  if (!snapshot) return null;
+  const entries = Object.entries(snapshot.charts).filter(([, series]) => Array.isArray(series?.bars) && series.bars.length >= 2).map(([id, series]) => [`${id}:${DEFAULT_PERIOD}`, { bars: series.bars, before: series.before ?? [] }] as const);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
