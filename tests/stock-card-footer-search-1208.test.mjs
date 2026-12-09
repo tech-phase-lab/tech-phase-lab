@@ -54,7 +54,9 @@ test("choosing a result draws its card at once and reads the price alongside the
 });
 
 test("a pressed result starts its profile and its light price read before the click, never the heavier figures", () => {
-  assert.match(rows, /onPointerDown=\{\(\) => onPrefetch\?\.\(entry\)\} onClick=\{\(\) => onSelect\(entry\)\}/);
+  // Speed-1209: the pointer-down also marks the card pressed; the click draws the stock on the next frame (tests/speed-startup-1209.test.mjs).
+  assert.match(rows, /onPointerDown=\{event => \{ press\(event\.currentTarget\.closest\("li"\)\); onPrefetch\?\.\(entry\); \}\}/);
+  assert.match(rows, /afterPaint\(\(\) => onSelect\(entry\)\)/);
   assert.doesNotMatch(rows, /onPointerEnter|onMouseEnter/, "hovering over the list reads nothing");
   assert.match(directory, /onPrefetch=\{prefetchStock\}/);
   const prefetch = directory.slice(directory.indexOf("function prefetchStock"), directory.indexOf("function exchangeLabel"));

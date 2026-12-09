@@ -9,6 +9,7 @@ import type { NewerReport } from '@/lib/research/dive-staleness';
 import type { LiveRelease } from '@/lib/research/company-earnings-live';
 import type { Copy } from '@/lib/research/data';
 import QuoteCard from '../price/quote-card';
+import type { FirstCard } from '@/lib/research/card-first-paint';
 import CompanyActivity from './company-activity';
 import EarningsDive from './earnings-dive';
 import styles from './mu-watch.module.css';
@@ -16,13 +17,13 @@ import ProTag from '../pro-experience/pro-tag';
 
 type Facts={ticker:string;name:string;quoteTicker:string};
 /** A company page: the reviewed deep dive from lib/research/dives/<TICKER>.json when it exists, else the legacy cards (the fallback). */
-export default function CompanyWatch({companies,watch,dive,live=null,titles,stale=null,ownerNotice=false}:{companies:CompanyOption[];watch:WatchView|null;dive?:CompanyDiveView|null;live?:LiveRelease|null;titles:Copy[];stale?:NewerReport|null;ownerNotice?:boolean}) {
+export default function CompanyWatch({companies,watch,dive,live=null,titles,stale=null,ownerNotice=false,initialCard=null,initialNow=null}:{initialCard?:FirstCard|null;initialNow?:number|null;companies:CompanyOption[];watch:WatchView|null;dive?:CompanyDiveView|null;live?:LiveRelease|null;titles:Copy[];stale?:NewerReport|null;ownerNotice?:boolean}) {
  const [lang,setLang]=useResearchLanguage();
  const facts:Facts=(dive??watch)!;const name=lang==='ja'?`${facts.name}（${facts.ticker}）`:`${facts.name} (${facts.ticker})`;
  return <ResearchToolShell lang={lang} setLang={setLang} title={name} description="" showHeading={false}>
   <CompanySwitcher ticker={facts.ticker} companies={companies} lang={lang} compact/>
   <header className={styles.heading}><h1>{name}</h1></header>
-  <QuoteCard ticker={facts.quoteTicker||facts.ticker} variant="gauge" from="watch" name={facts.name}/>
+  <QuoteCard ticker={facts.quoteTicker||facts.ticker} variant="gauge" from="watch" name={facts.name} initial={initialCard} initialNow={initialNow}/>
   <CompanyActivity key={facts.ticker} ticker={facts.ticker} lang={lang}/>
   {dive?<DiveEarnings view={dive} live={live} lang={lang} stale={stale} ownerNotice={ownerNotice}/>:watch&&<WatchEarnings watch={watch} titles={titles} lang={lang} stale={stale} ownerNotice={ownerNotice}/>}
  </ResearchToolShell>;

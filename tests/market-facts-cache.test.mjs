@@ -48,7 +48,7 @@ test("facts route: an incomplete answer is never cached by the CDN; the page ask
   assert.match(route, /ok: true, complete, facts/);
   const hook = read("app/research/price/use-market.ts");
   assert.match(hook, /const factsRetry = \{ ms: 60_000, when: \(body: Record<string, unknown>\) => body\.complete === false \}/);
-  assert.match(hook, /pickFacts, 6 \* 3600_000, false, undefined, factsRetry\)/);
+  assert.match(hook, /pickFacts, 6 \* 3600_000, false, undefined, factsRetry, initial\)/);
   assert.match(hook, /if \(retry && \(picked === null \|\| retry\.when\(body\)\)\) wait = retry\.ms;/);
 });
 

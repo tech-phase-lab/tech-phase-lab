@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useStockFavorites } from "../use-stock-favorites";
-import { useQuotes, shortName } from "../price/use-market";
+import { factsUrl, prewarm, useQuotes, shortName } from "../price/use-market";
 import StockLogo from "../watchlist/stock-logo";
 import AreaChart from "../watchlist/area-chart";
 import { useWatchlistSectors } from "../watchlist/use-watchlist-sectors";
@@ -19,6 +19,26 @@ const keyOf = (entry: Entry) => `${entry.ticker}:${entry.cik}:${entry.exchange}`
 const number = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}%`;
 const toneOf = (value: number | null | undefined) => value == null || value === 0 ? "flat" : value > 0 ? "up" : "down";
+/** Speed-1209 (owner: no feedback between tapping a result and the stock opening): the touched card is marked pressed at once, from the
+ * finger itself (no render), and keeps the mark while the stock is drawn. A scroll that cancels the touch, or a release that is not a tap,
+ * takes it away. The stock is drawn on the frame after the mark is painted, so the mark is always seen. */
+const PRESSED_MS = 1_200;
+function press(row: Element | null) {
+  if (!(row instanceof HTMLElement)) return;
+  row.dataset.pressed = "";
+  const timer = window.setTimeout(() => { delete row.dataset.pressed; }, PRESSED_MS);
+  const release = () => { window.clearTimeout(timer); delete row.dataset.pressed; };
+  row.addEventListener("pointercancel", release, { once: true });
+}
+/** The phone card's figures start with the tap itself (never on a touch, which may only scroll: their reads cost the provider more), so the
+ * card can show price and figures together. The PC board reads its own. */
+function warmFigures(ticker: string) {
+  try { if (!window.matchMedia("(min-width:1024px)").matches) prewarm(factsUrl(ticker)); } catch { /* the card reads them itself */ }
+}
+function afterPaint(run: () => void) {
+  if (typeof requestAnimationFrame !== "function") { run(); return; }
+  requestAnimationFrame(() => { setTimeout(run, 0); });
+}
 
 /** The search results (owner, Nov 25; design sheet 01_銘柄検索_検索結果): one card per stock, every card the same height however many there are.
  * Logo; the ticker large with the company name and the watchlist's tag under it (the tag moves to its own line when it does not fit, never cut
@@ -63,7 +83,8 @@ export default function SearchRows({ results, lang, onSelect, onPrefetch, sector
     const name = searchResultName(entry.ticker, shortName((quote ? data?.[entry.ticker]?.name : undefined) ?? entry.name, entry.ticker), lang);
     const registered = favorites.lists.some(item => item.tickers.includes(entry.ticker));
     return <li className={styles.row} key={keyOf(entry)} data-ticker={entry.ticker}>
-      <button type="button" className={styles.main} onPointerDown={() => onPrefetch?.(entry)} onClick={() => onSelect(entry)} aria-label={`${entry.name} ${entry.ticker}`}>
+      <button type="button" className={styles.main} onPointerDown={event => { press(event.currentTarget.closest("li")); onPrefetch?.(entry); }}
+        onClick={event => { const row = event.currentTarget.closest("li"); if (row instanceof HTMLElement && !("pressed" in row.dataset)) press(row); warmFigures(entry.ticker); afterPaint(() => onSelect(entry)); }} aria-label={`${entry.name} ${entry.ticker}`}>
         <StockLogo ticker={entry.ticker} className={styles.tile} />
         <span className={styles.names}>
           <b>{entry.ticker}</b>

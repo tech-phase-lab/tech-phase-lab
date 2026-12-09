@@ -18,7 +18,8 @@ function harness(lang='ja', editable=true, ready=true, status='synced') {
   if(id==='./use-favorite-lists')return {useFavoriteLists:()=>({...state,editable,ready,status,update:change=>{writes++;state=change(state);return true;}})};
   // The first price answer has come (empty here): the rows are shown (they wait for it at first, lib/research/watchlist-first-paint.ts).
   if(id==='../price/use-market')return {useQuotes:()=>({data:null,failed:false,loaded:true})};
-  if(id==='@/lib/research/watchlist-first-paint')return require('../lib/research/watchlist-first-paint.ts');
+  // No logo files in this harness (no Image, no effects): the rows wait for the prices only.
+  if(id==='@/lib/research/watchlist-first-paint')return {...require('../lib/research/watchlist-first-paint.ts'),heldLogoTickers:()=>[]};
   if(id==='../price/quote-card')return {detailHref:(t,f)=>`/research/quote/${t}?from=${f}`};
   if(id==='next/navigation')return {useRouter:()=>({push:()=>{}})};
   if(id==='../loading')return {default:'research-loading'};
