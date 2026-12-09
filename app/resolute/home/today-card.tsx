@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {readRaw,parseStored} from '@/lib/portfolio/store';
 import {ReviewLink as Link,useNotificationClient,usePlanClient,useReview} from '../review-context';
 import {recall,remember} from '@/lib/resolute/view-memory';
+import {prefetchedFetch} from '@/lib/resolute/home-prefetch';
 import {HOME_STALE_AFTER_MS} from './use-fresh-home';
 import {parseTodayPlanResponse,type TodayInput,type TodayPlan} from '@/lib/resolute/today-plan';
 import {todayViewWithAi,todayTopStory,showsTonight,localDay,readChecks,writeChecks,TODAY_CHECKS_KEY,type TodayRules,type TodayTaskInput,type TodayView,type TodayTask} from '@/lib/resolute/today-tasks';
@@ -28,7 +29,7 @@ const NO_LINES:TodayMember={lines:{buyDropPct:null,stopLossPct:null,surgeCapPct:
 /** 今日やること from the AI (backend #874). Asked together with the plan and the settings, so it adds no wait of its own.
  * Off (503), nothing stored ({plan:null}), an error or an invalid answer: null, and the fixed plan is shown. */
 async function requestTodayPlan(signal:AbortSignal):Promise<TodayPlan|null>{
- try{const r=await fetch('/api/resolute/today-plan',{cache:'no-store',credentials:'same-origin',redirect:'error',signal});
+ try{const r=await prefetchedFetch('/api/resolute/today-plan',{cache:'no-store',credentials:'same-origin',redirect:'error',signal});
   if(r.status!==200)return null;const text=await r.text();if(text.length>16384)return null;return parseTodayPlanResponse(JSON.parse(text));}
  catch{return null;}
 }

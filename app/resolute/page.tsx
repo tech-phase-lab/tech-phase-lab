@@ -14,6 +14,7 @@ import ResoluteIdentity from "./server-identity";
 import EntryGate from "./entry-gate";
 import Landing from "./lp/landing";
 import LandingEn from "./lp/landing-en";
+import { homePrefetchScript } from "@/lib/resolute/home-prefetch";
 export const metadata: Metadata = { title: "RESOLUTE | あなたの投資ルール", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 export default async function ResolutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -38,7 +39,8 @@ export default async function ResolutePage({ searchParams }: { searchParams: Pro
  const english = params.lang === "en";
  // No user and no session cookie at all: the landing page is drawn in the first HTML (entry-gate.tsx `visitor`).
  const visitor = !userId && !hasSessionCookie((await cookies()).getAll());
- return <EntryGate visitor={visitor} landing={english ? <LandingEn embedded /> : <Landing embedded />}>
+ // A signed-in purchaser's device asks for the home's answers as soon as this HTML arrives (lib/resolute/home-prefetch.ts).
+ return <>{visitor ? null : <script dangerouslySetInnerHTML={{ __html: homePrefetchScript() }} />}<EntryGate visitor={visitor} landing={english ? <LandingEn embedded /> : <Landing embedded />}>
   <ClerkProvider appearance={clerkAppearance} signInUrl="/research/account" signUpUrl="/research/account/sign-up"><ResoluteIdentity extra="home" thermometerSnapshot={snapshot} /></ClerkProvider>
- </EntryGate>;
+ </EntryGate></>;
 }

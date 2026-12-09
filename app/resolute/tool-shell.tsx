@@ -22,6 +22,7 @@ import pc_ from "./pc.module.css";
 import { useDesktop } from "./use-desktop";
 import { useResoluteTitle } from "./resolute-title";
 import { useKnownSignedOut } from "./identity-state";
+import { prefetchedFetch } from "@/lib/resolute/home-prefetch";
 type Access = "loading"|"allowed"|"denied"|"signed-out"|"unavailable"|"mfa";
 const STEPS: [string,string,string][] = [["/resolute/diagnosis","投資ルール診断","Rules quiz"],["/resolute/simulation","シミュレーション","Simulator"],["/resolute/alerts","終値アラート","Closing-price alerts"],["/resolute/morning","翌朝のひとこと","Follow-up note"],["/resolute/thermometer","相場の温度計","Market gauge"],["/resolute/tax","税金の目安","Tax estimate"]];
 const TOOLS: [string,string,string,ReactNode][] = [
@@ -76,7 +77,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
   async function check() {
    if(inFlight) return; inFlight=true;
    try {
-    const r=await fetch("/api/resolute/entitlements",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
+    const r=await prefetchedFetch("/api/resolute/entitlements",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
     if(controller.signal.aborted) return;
     // No session at all (identity-state.ts): a 401 is final, no retries (speed audit, Dec 8).
     if(r.status===401) {if(signedOut || !retryLater()) {forget();setAccess("signed-out");}return;}

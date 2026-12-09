@@ -1,6 +1,7 @@
 import { parsePreferences, readPreferences } from "./preferences-data.ts";
 import type { PreferencesSnapshot, ResolutePreferences } from "./preferences-data.ts";
 import { remember } from "./view-memory.ts";
+import { takePrefetched } from "./home-prefetch.ts";
 
 export class PreferencesError extends Error {
   readonly kind: "signed-out" | "invalid" | "unavailable";
@@ -22,9 +23,12 @@ export async function requestPreferences(preferences?: ResolutePreferences, sign
   if (preferences && !parsePreferences(preferences)) throw new PreferencesError("invalid");
   try {
     const timeout = AbortSignal.timeout(12000);
-    const res = await fetcher("/api/resolute/preferences", {
+    const signals = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    // A GET may be served by the home's early answer (home-prefetch.ts).
+    const early = !preferences && fetcher === fetch ? await takePrefetched("/api/resolute/preferences", signals) : null;
+    const res = early ?? await fetcher("/api/resolute/preferences", {
       method: preferences ? "PUT" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: signals,
       ...(preferences ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(preferences) } : {}),
     });
     if (res.status === 401) throw new PreferencesError("signed-out");
