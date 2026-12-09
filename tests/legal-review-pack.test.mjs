@@ -136,9 +136,11 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.equal(commerceEn.split(`| Payment method | ${PE}. Credit card payments are processed by ROBOT PAYMENT Inc. |`).length - 1, 2);
   assert.ok(termsJa.includes("5. 利用者は、更新日の前日までに、アカウント画面から自動更新を止められます。"));
   assert.ok(commerceJa.includes("| 通知機能の更新 | 1年ごとに自動で更新します。"));
-  // No bank transfer anywhere, and nothing says RESOLUTE is never renewed or charged automatically any more.
+  // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
+  // The RESOLUTE checkout screen may offer ROBOT PAYMENT bank transfer (owner pack resolute-bank-1209); the legal texts are unchanged.
   const mail = read("../services/resolute-api/payments/recovery.mjs");
-  const everywhere = { termsJa, termsEn, privacyJa, privacyEn, commerceJa, commerceEn, lp, lpEn, live, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
+  assert.ok(!/銀行振込|振込手数料|振込先/.test(live), "live: no bank-transfer wording in the checkout screen itself (the choice box says it)");
+  const everywhere = { termsJa, termsEn, privacyJa, privacyEn, commerceJa, commerceEn, lp, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
   for (const [name, text] of Object.entries(everywhere)) assert.ok(!/銀行振込|振込手数料|振込先|bank transfer/i.test(text), `${name}: bank transfer`);
   const resoluteOnly = { lp, lpEn, live, mail, lines: JSON.stringify(legalModule("../../legal/agree-button").RESOLUTE_CHECKOUT_LINES),
     terms21: termsJa.slice(termsJa.indexOf("## 第21条")), terms21En: termsEn.slice(termsEn.indexOf("## Article 21")), commerceResolute: commerceJa.slice(commerceJa.indexOf("## RESOLUTE")), commerceResoluteEn: commerceEn.slice(commerceEn.indexOf("## RESOLUTE")) };

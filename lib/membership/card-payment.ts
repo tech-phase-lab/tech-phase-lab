@@ -2,13 +2,18 @@
 // Everything here is inert unless ROBOT_PAYMENT_ENABLED=true and ROBOT_PAYMENT_STORE_ID are set (default OFF).
 import { isOwnerAccount } from "./entitlements.ts";
 import {
-  cardVisible, kickbackSourceAllowed, parseKickback, robotPaymentConfig,
+  bankVisible, cardVisible, kickbackSourceAllowed, parseKickback, robotPaymentConfig,
 } from "../../services/tech-phase-billing/robot-payment.mjs";
 
 type Env = Record<string, string | undefined>;
 /** Card checkout is shown to: everyone (ROBOT_PAYMENT_AUDIENCE=everyone), or the testers list, and always the owner accounts. */
 export function cardCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
   return Boolean(userId) && cardVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
+}
+/** RESOLUTE bank transfer (バンクチェック) is shown to the same members as card, only while ROBOT_PAYMENT_BANK_ENABLED is "true" too.
+ * The owner accounts always (AGENTS.md: the owner can use every feature). Whether the database is ready is the payment service's answer. */
+export function bankCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
+  return Boolean(userId) && bankVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
 }
 /** The caller's address as Vercel reports it. Vercel overwrites these headers, so a client cannot choose them. */
 export function kickbackSource(headers: Headers): string | null {
@@ -46,6 +51,7 @@ export async function handleCardKickback(request: Request, kind: string, token: 
     const { status, result } = await (parsed.order.line === "P" ? forward.pro : forward.resolute)(kind, query);
     const ok = status === 200;
     log({ event: ok ? "ROBOT_PAYMENT_KICKBACK_OK" : "ROBOT_PAYMENT_KICKBACK_FAILED", kind, line: parsed.order.line, rst: parsed.rst, status,
+      ...((parsed as { method?: string }).method === "bank" ? { bank: (parsed as { stage?: string }).stage } : {}),
       result: typeof (result as { result?: unknown })?.result === "string" ? (result as { result: string }).result : (result as { error?: unknown })?.error ?? null });
     if (!ok) return plain(status >= 400 && status < 500 ? 409 : 503);
     return new Response("<html><body>OK</body></html>\n", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });

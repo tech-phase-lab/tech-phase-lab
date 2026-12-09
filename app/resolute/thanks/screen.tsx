@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkoutUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
+import { resoluteBankUrl } from "@/lib/membership/billing-client";
 import theme from "../diagnosis.module.css";
 import { THANKS } from "./copy";
 import { thanksDelay, thanksStep, type Phase } from "./logic";
@@ -32,6 +33,8 @@ export default function ThanksScreen({ orderId, language, guest, cancelled, gid 
       next = liveOrder(gid && !guest
         ? await liveCheckoutRequest("card-confirm", { orderId, gid })
         : await liveCheckoutRequest(`orders/${orderId}`, undefined, guest));
+      // A bank transfer order that came back here (no hand-off record on this device): its page is お振込のご案内.
+      if (next.provider === "bank") { done.current = true; window.location.replace(resoluteBankUrl(next.orderId)); return; }
       let step = thanksStep(next, cancelled);
       if (step === "capture" && !captured.current) {
         captured.current = true;

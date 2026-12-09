@@ -15,6 +15,10 @@
 //   phone are dropped on parse and never stored.
 
 export const FORM_URL = 'https://credit.j-payment.co.jp/link/creditcard';
+/** バンクチェック (bank transfer), HTML link method: RESOLUTE only, yen only (owner pack resolute-bank-1209). */
+export const BANK_FORM_URL = 'https://credit.j-payment.co.jp/link/bankcheck';
+/** Days the buyer has to pay a bank order (支払期限 exp = the order's JST date + this). Sent with every bank order. */
+export const BANK_PAYMENT_DAYS = 7;
 export const CARD_CHANGE_URL = 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/update';
 export const STOP_URL = 'https://credit.j-payment.co.jp/link/creditcard/auto-charge/stop';
 /** ROBOT PAYMENT's published kickback source addresses (help article 201514807, 本番環境). */
@@ -56,11 +60,17 @@ export function robotPaymentConfig(env = {}) {
     testers: Object.freeze((env.ROBOT_PAYMENT_TESTER_IDS ?? '').split(',').map(s => s.trim()).filter(id => /^user_[A-Za-z0-9]{1,120}$/.test(id))),
     // Only ROBOT PAYMENT's two published addresses (confirmed by ROBOT PAYMENT support for test mode too, 2026-12-03). No override.
     kickbackIps: KICKBACK_SOURCE_IPS,
+    // バンクチェック (RESOLUTE only): off unless ROBOT_PAYMENT_BANK_ENABLED is exactly "true" as well. Same audience as card.
+    bank: enabled && Boolean(storeId) && flag(env.ROBOT_PAYMENT_BANK_ENABLED),
   });
 }
 export function cardVisible(config, userId, extraAllowed = false) {
   if (!config?.enabled || typeof userId !== 'string') return false;
   return config.audience === 'everyone' || extraAllowed || config.testers.includes(userId);
+}
+/** Bank transfer is offered to exactly the members who see card checkout, and only while the bank flag is on too. */
+export function bankVisible(config, userId, extraAllowed = false) {
+  return Boolean(config?.bank) && cardVisible(config, userId, extraAllowed);
 }
 
 // Order code (店舗オーダー番号 cod): one letter for the product line and our row id without hyphens (33 ASCII
@@ -106,6 +116,31 @@ export function oneTimeFormFields(config, { id, minor, email, language }) {
   return { action: FORM_URL, fields: { ...fields, am: String(minor), tx: '0', sf: '0' } };
 }
 
+/** 支払期限 (yyyymmdd) for a bank order created at `now`: the JST calendar day BANK_PAYMENT_DAYS later. */
+export function bankPayBy(now = Date.now()) {
+  const d = jstDate(new Date(now + BANK_PAYMENT_DAYS * 86400000).toISOString());
+  return `${d.y}${String(d.m + 1).padStart(2, '0')}${String(d.d).padStart(2, '0')}`;
+}
+/** Form fields for one RESOLUTE bank transfer (バンクチェック, 商品登録なし). Amount from the server quote; exp = bankPayBy(now). */
+export function bankFormFields(config, { id, minor, now = Date.now() }) {
+  if (!config?.enabled || !config.bank) throw Error('BANK_DISABLED');
+  if (!Number.isInteger(minor) || minor < 1 || minor > 9_999_999) throw Error('INVALID_AMOUNT');
+  return { action: BANK_FORM_URL, fields: { aid: config.storeId, cod: orderCode('R', id), jb: 'CAPTURE', am: String(minor), tx: '0', sf: '0', exp: bankPayBy(now) } };
+}
+/**
+ * 振込先口座情報 (bank): "[銀行コード].[銀行名].[支店コード].[支店名].[口座種別].[口座番号].[口座名義]", already URL-decoded by
+ * URLSearchParams. The holder is everything after the sixth dot (a name may contain a dot). null when the value is not that shape.
+ */
+export function parseBankAccount(value) {
+  if (typeof value !== 'string' || value.length > 400 || /[\u0000-\u001f\u007f<>]/.test(value)) return null;
+  const parts = value.split('.');
+  if (parts.length < 7) return null;
+  const [bankCode, bankName, branchCode, branchName, type, number] = parts.map(p => p.trim()), holder = parts.slice(6).join('.').trim();
+  if (!/^\d{4}$/.test(bankCode) || !/^\d{3}$/.test(branchCode) || !/^\d{1,8}$/.test(number)) return null;
+  if (![bankName, branchName, type, holder].every(t => t.length >= 1 && t.length <= 80)) return null;
+  return { bankCode, bankName, branchCode, branchName, type, number, holder };
+}
+const ymd = v => typeof v === 'string' && /^\d{8}$/.test(v) && Number.isFinite(Date.parse(`${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}T00:00:00Z`));
 const digits = (v, max = 20) => typeof v === 'string' && new RegExp(`^\\d{1,${max}}$`).test(v);
 /**
  * Strict kickback parser. kind: "payment" (決済結果通知URL: first payment / one-time) or "auto" (自動課金結果通知URL).
@@ -117,6 +152,30 @@ export function parseKickback(kind, params) {
   const gid = one('gid'), rst = one('rst'), cod = one('cod'), acid = one('acid') || null, ec = one('ec') ?? '';
   const order = parseOrderCode(cod);
   if (!digits(gid) || !order || (acid !== null && !digits(acid)) || !/^[A-Za-z0-9]{0,20}$/.test(ec)) throw Error('INVALID_KICKBACK');
+  // バンクチェック kickbacks arrive at the same 決済結果通知URL: ap=BANK when the transfer is accepted (受付: account and deadline,
+  // no money yet) and ap=BAN_SAL when money arrived (入金). Neither may ever read as a card payment.
+  const ap = one('ap') ?? null;
+  if (kind === 'payment' && (ap === 'BANK' || ap === 'BAN_SAL')) {
+    if (!['1', '2'].includes(rst) || acid !== null) throw Error('INVALID_KICKBACK');
+    const amount = ['am', 'tx', 'sf', 'ta'].map(one);
+    if (rst === '1' && !amount.every(v => digits(v, 9))) throw Error('INVALID_KICKBACK');
+    const [am, tx, sf, ta] = amount.map(v => digits(v ?? '', 9) ? Number(v) : null);
+    if (rst === '1' && am + tx + sf !== ta) throw Error('INVALID_KICKBACK');
+    const exp = one('exp') ?? null, rawBank = one('bank') ?? null;
+    if (exp !== null && !ymd(exp)) throw Error('INVALID_KICKBACK');
+    const bank = rawBank === null ? null : parseBankAccount(rawBank);
+    if (rawBank !== null && !bank) throw Error('INVALID_KICKBACK');
+    if (ap === 'BANK') {
+      if (rst === '1' && (!bank || !exp)) throw Error('INVALID_KICKBACK');
+      return Object.freeze({ kind, method: 'bank', stage: 'accepted', gid, rst: Number(rst), order, acid: null, ec, total: ta, bank, exp });
+    }
+    const mf = one('mf') ?? null, nk = one('nk') ?? null, nkd = one('nkd') ?? null;
+    if (rst === '1' && (!['1', '2', '3'].includes(mf) || !digits(nk, 9) || !ymd(nkd))) throw Error('INVALID_KICKBACK');
+    return Object.freeze({ kind, method: 'bank', stage: 'deposit', gid, rst: Number(rst), order, acid: null, ec, total: ta, bank, exp,
+      mf: mf === null ? null : Number(mf), deposited: digits(nk ?? '', 9) ? Number(nk) : null, depositedOn: ymd(nkd) ? nkd : null });
+  }
+  // Anything else that looks like a bank notice (another BAN… type, or bank / deposit fields) is refused, never read as a card payment.
+  if ((typeof ap === 'string' && /^BAN/i.test(ap)) || ['bank', 'mf', 'nk', 'nkd'].some(key => params.has(key))) throw Error('INVALID_KICKBACK');
   if (kind === 'payment') {
     if (!['1', '2'].includes(rst)) throw Error('INVALID_KICKBACK');
     const amount = ['am', 'tx', 'sf', 'ta'].map(one);
@@ -137,11 +196,19 @@ export function parseKickback(kind, params) {
  * rst=2: final failure, automatic billing stopped; rst=4: automatic billing stopped (member's stop form).
  */
 export function kickbackOutcome(k) {
+  // Bank transfer (RESOLUTE only). 受付 is never "paid": it only gives the account and the deadline. 入金 with mf=1 (match) or
+  // mf=3 (more than asked) pays; mf=2 (less than asked) does not, until a later notice reports the full total.
+  if (k.method === 'bank') {
+    if (k.stage === 'accepted') return k.rst === 1 ? 'bank-accepted' : 'bank-refused';
+    if (k.rst !== 1) return 'bank-deposit-failed';
+    return { 1: 'bank-paid', 2: 'bank-underpaid', 3: 'bank-overpaid' }[k.mf];
+  }
   if (k.kind === 'payment') return k.rst === 1 ? 'paid' : 'declined';
   return { 1: 'renewed', 2: 'stopped-after-failure', 3: 'retrying', 4: 'stopped', 5: 'retrying' }[k.rst];
 }
 /** Idempotency key for one kickback: the same gid can come once as a payment and later as a stop notice (rst=4). */
-export const noticeKey = k => `rp:${k.kind}:${k.gid}:${k.rst}`;
+export const noticeKey = k => k.method === 'bank'
+  ? `rp:bank-${k.stage}:${k.gid}:${k.rst}${k.stage === 'deposit' ? `:${k.mf}:${k.deposited}` : ''}` : `rp:${k.kind}:${k.gid}:${k.rst}`;
 
 /** Exact-match check of the request's source address against the configured kickback IPs. */
 export function kickbackSourceAllowed(config, ip) {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
-import { billingRequest, billingReturn, billingSummary, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, proThanksUrl, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
+import { billingRequest, billingReturn, billingSummary, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, proThanksUrl, resoluteBankUrl, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
 import { getJson, readContract, rpFormUrl, type Contract } from "../account-data";
 import CardStopGuide from "../cancel/card-stop";
@@ -62,6 +62,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     const language = ja ? "ja" : "en";
     if (pending) {
       clearPendingCardCheckout();
+      // A RESOLUTE bank transfer (バンクチェック) goes on to お振込のご案内, which waits there for ROBOT PAYMENT's 受付 notice.
+      if (pending.kind === "resolute-bank") { window.location.replace(resoluteBankUrl(pending.id)); return; }
       window.location.replace(pending.kind === "resolute" ? resoluteCardReturnUrl(language, pending.id, returned?.gid) : proThanksUrl(language, { card: pending.id, gid: returned?.gid }));
       return;
     }

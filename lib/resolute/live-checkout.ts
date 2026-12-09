@@ -5,8 +5,9 @@ export type LiveOrder = {
  autoRenewal?: true;
  /** Back from PayPal: PayPal says the buyer approved, so the checkout screen completes the payment by itself. */
  approved?: true;
- /** A card (ROBOT PAYMENT) order: completed only by ROBOT PAYMENT's notice, never by this screen. */
- provider?: "card";
+ /** A card (ROBOT PAYMENT) order: completed only by ROBOT PAYMENT's notice, never by this screen. "bank": a bank transfer
+  * (バンクチェック) order, completed only by ROBOT PAYMENT's 入金 notice; its page is お振込のご案内. */
+ provider?: "card" | "bank";
  /** A member's card purchase, once paid: the address ROBOT PAYMENT's confirmation went to. */
  email?: string;
  quote: { kind: "initial" | "renewal"; language: CheckoutLanguage; currency: "JPY" | "USD"; value: string; priceClass: string };
@@ -26,7 +27,7 @@ export function liveOrder(value: unknown): LiveOrder {
  const o = value as LiveOrder;
  if (!o || o.sandbox !== false || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(o.orderId) ||
   !["creating","created","capturing","paid","held","suspended","revoked","declined"].includes(o.state) || !Number.isFinite(Date.parse(o.expiresAt)) ||
-  (o.claimRequired !== undefined && typeof o.claimRequired !== "boolean") || (o.autoRenewal !== undefined && o.autoRenewal !== true) || (o.approved !== undefined && o.approved !== true) || (o.provider !== undefined && o.provider !== "card") || (o.email !== undefined && (typeof o.email !== "string" || o.email.length > 254)) ||
+  (o.claimRequired !== undefined && typeof o.claimRequired !== "boolean") || (o.autoRenewal !== undefined && o.autoRenewal !== true) || (o.approved !== undefined && o.approved !== true) || (o.provider !== undefined && o.provider !== "card" && o.provider !== "bank") || (o.email !== undefined && (typeof o.email !== "string" || o.email.length > 254)) ||
   !o.quote || !["initial","renewal"].includes(o.quote.kind) || !["ja","en"].includes(o.quote.language) ||
   o.quote.currency !== (o.quote.language === "ja" ? "JPY" : "USD") ||
   typeof o.quote.value !== "string" || !/^\d+(?:\.\d{2})?$/.test(o.quote.value) || Number(o.quote.value) <= 0 ||
@@ -34,7 +35,7 @@ export function liveOrder(value: unknown): LiveOrder {
  return o;
 }
 export async function liveCheckoutRequest(path: string, body?: object, guest = false) {
- if (!["orders","card-orders","card-confirm","capture","access","claim","session","auto-renewal"].includes(path) && !/^orders\/[0-9a-f-]{36}$/i.test(path)) throw Error("INVALID_PAYMENT_INPUT");
+ if (!["orders","card-orders","bank-orders","bank-pending","card-confirm","capture","access","claim","session","auto-renewal"].includes(path) && !/^(?:bank-)?orders\/[0-9a-f-]{36}$/i.test(path)) throw Error("INVALID_PAYMENT_INPUT");
  const response = await fetch(`/api/resolute/live-payments/${guest ? "guest/" : ""}${path}`, {
   method: body ? "POST" : "GET", cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(25000),
   ...(body ? {headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {}),

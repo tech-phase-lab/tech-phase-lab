@@ -12,3 +12,7 @@
 .text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .title{font-size:13.5px;font-weight:700;color:#eef1f5;white-space:nowrap}
 .sub{margin-top:2px;font-size:8px;color:#8c95a8;white-space:nowrap;font-feature-settings:"palt";letter-spacing:-.01em}
+/* Three boxes (owner pack resolute-bank-1209, Japanese only): カード / PayPal / 銀行振込 in the same total width (the consent row), 6px
+   apart, each only the round mark and the name, centred, on one line. The type size stays as above (no shrinking to make it fit). */
+.three{grid-template-columns:1fr 1fr 1fr}
+.three .box{justify-content:center;padding:9px 4px}
