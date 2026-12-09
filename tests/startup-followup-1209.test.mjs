@@ -79,7 +79,7 @@ test("watchlist: signed-out note from the first HTML, the toolbar in the loading
   assert.match(list, /const minute = useMinute\(initialNow\);/);
   assert.match(list, /const listsRead = !\(!ready && \(status === "loading" \|\| status === "guest"\)\);/);
   assert.equal(list.match(/\{toolbar\}/g)?.length, 2);
-  assert.equal(ROW_HOLD_MS, 1_200);
+  assert.equal(ROW_HOLD_MS, 4_000); // speed-1209: long enough for a phone's first price answer (tests/speed-startup-1209.test.mjs)
   assert.equal(rowsWaitForQuotes({ listsRead: false, count: 8, quotesLoaded: false, holdOver: false }), false);
   assert.equal(rowsWaitForQuotes({ listsRead: true, count: 8, quotesLoaded: false, holdOver: false }), true);
   assert.equal(rowsWaitForQuotes({ listsRead: true, count: 8, quotesLoaded: true, holdOver: false }), false);

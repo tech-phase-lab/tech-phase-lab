@@ -87,7 +87,7 @@ test("a list name saved longer than nine characters shows its first nine, with n
     "react/jsx-runtime": require("react/jsx-runtime"),
     "./use-favorite-lists": { useFavoriteLists: () => ({ ...lists, editable: true, ready: true, status: "guest", update: () => true }) },
     "../price/use-market": { useQuotes: () => ({ data: null, failed: false, loaded: false }) },
-    "@/lib/research/watchlist-first-paint": require("../lib/research/watchlist-first-paint.ts"),
+    "@/lib/research/watchlist-first-paint": { ...require("../lib/research/watchlist-first-paint.ts"), heldLogoTickers: () => [] },
     "../price/quote-card": { detailHref: t => `/research/quote/${t}` },
     "next/navigation": { useRouter: () => ({ push: () => {} }) },
     "./use-watchlist-selection": { useWatchlistSelection: () => ["default", () => {}] },

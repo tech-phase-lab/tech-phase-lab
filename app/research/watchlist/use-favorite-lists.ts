@@ -5,6 +5,7 @@ import { deviceFavoritesMissing, favoriteListsKey, mergeDeviceFavorites, parseFa
 import { useIdentityRefresh, useIdentitySignedIn } from "../identity-provider";
 import { createFavoriteSync, favoriteDisplayDocument, type CloudFavorites, type FavoriteSyncStatus } from "@/lib/research/favorite-sync";
 import { saveWatchlistLists, useSignInHint, useWatchlistSnapshot } from "./use-watchlist-snapshot";
+import { takeWarmFavorites } from "@/lib/research/watchlist-warm";
 const eventName = "tech-phase:favorite-lists";
 const MERGED_KEY = "tech-phase:favorite-lists-merged:v1";
 function snapshot() {
@@ -66,6 +67,11 @@ export function useFavoriteLists({ early = false }: { early?: boolean } = {}) {
       ...(init ? { headers: { "Content-Type": "application/json" }, body: init.body } : {}),
     });
     const controller = createFavoriteSync(async init => {
+      // The lists read when a watchlist link was touched (lib/research/watchlist-warm.ts), once; a refused read is asked again below.
+      const warm = early && !init ? takeWarmFavorites() : null;
+      if (warm) {
+        try { const reply = await warm; if (reply.status !== 401) return { ok: reply.ok, status: reply.status, json: async () => reply.body }; } catch { /* asked again below */ }
+      }
       try { await identity.current(); } catch { /* identity not ready: the server decides */ }
       const first = await request(init);
       if (first.status !== 401) return first;
@@ -93,7 +99,7 @@ export function useFavoriteLists({ early = false }: { early?: boolean } = {}) {
       window.removeEventListener("beforeunload", protect); window.removeEventListener("focus", visible);
       window.removeEventListener("online", online); document.removeEventListener("visibilitychange", visible);
     };
-  }, [signedIn]);
+  }, [signedIn, early]);
   function update(change: (state: FavoriteLists) => FavoriteLists) {
     return status === "guest" ? local.update(change) : sync.current?.update(change) ?? false;
   }

@@ -117,7 +117,7 @@ test("the watchlist never draws this device's stored price as the row's price; t
       if (id === "react/jsx-runtime") return require(id);
       if (id === "./use-favorite-lists") return { useFavoriteLists: () => ({ lists: [{ id: "default", name: "", tickers: ["MU"] }], names: { MU: "Micron" }, editable: true, ready: true, status: "synced", update: () => true }) };
       if (id === "../price/use-market") return { useQuotes: () => ({ data: live, failed: false, loaded: live !== null }) };
-      if (id === "@/lib/research/watchlist-first-paint") return require("../lib/research/watchlist-first-paint.ts");
+      if (id === "@/lib/research/watchlist-first-paint") return { ...require("../lib/research/watchlist-first-paint.ts"), heldLogoTickers: () => [] };
       if (id === "./use-watchlist-snapshot") return { useWatchlistSnapshot: () => ({ quotes: { MU: stored }, owner: null, lists: null }), saveWatchlistQuotes: () => {} };
       if (id === "@/lib/research/favorite-lists") return { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 };
       if (id === "@/lib/research/watchlist-session") return { quoteForSession: q => q ?? null };

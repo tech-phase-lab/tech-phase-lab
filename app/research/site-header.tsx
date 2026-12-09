@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { warmWatchlist } from "@/lib/research/watchlist-warm";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Language } from "@/lib/research/data";
@@ -323,11 +324,11 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
   const realtime = ja ? "リアルタイム監視" : "Real-time monitoring";
   const alerts = ja ? "スマホ通知" : "Mobile alerts";
   const item = (href: string, icon: MenuIcon, label: string, extra?: ReactNode, note?: string) =>
-    <Link key={href} className={styles.item} href={href} onClick={event => navigate(event, href)}><span className={styles.glassIcon}><Icon name={icon} className={styles.itemIcon} /></span><span>{label}{note && <small className={styles.itemNote}>{note}</small>}</span>{extra}<Icon name="next" className={styles.chev} /></Link>;
+    <Link key={href} className={styles.item} href={href} onClick={event => navigate(event, href)} onPointerDown={href === "/research/watchlist" ? warmWatchlist : undefined}><span className={styles.glassIcon}><Icon name={icon} className={styles.itemIcon} /></span><span>{label}{note && <small className={styles.itemNote}>{note}</small>}</span>{extra}<Icon name="next" className={styles.chev} /></Link>;
   const tile = (href: string, icon: MenuIcon, label: string) =>
     <Link key={href} className={styles.proTile} href={href} onClick={event => navigate(event, href)}><Icon name={icon} className={styles.itemIcon} /><span>{label}</span></Link>;
   const my = (href: string, icon: MenuIcon, label: string) =>
-    <Link key={href} className={styles.myItem} href={href} onClick={event => navigate(event, href)}><span className={styles.myIcon}><Icon name={icon} /></span><span className={styles.myName}>{label}</span></Link>;
+    <Link key={href} className={styles.myItem} href={href} onClick={event => navigate(event, href)} onPointerDown={href === "/research/watchlist" ? warmWatchlist : undefined}><span className={styles.myIcon}><Icon name={icon} /></span><span className={styles.myName}>{label}</span></Link>;
   const heading = (text: string, crown = false) => <h4>{crown && <Icon name="crown" className={styles.headCrown} />}<span className={styles.headText}>{text}</span></h4>;
   // Shown once the owner turns it on; the owner's accounts see it before that (AGENTS.md, operator access).
   const valueCheck = valueCheckEnabled() || ownerAccount;

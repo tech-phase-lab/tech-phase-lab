@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AlertItem } from "@/lib/research/alert-items";
 import { needsFullReread, servedAccess } from "@/lib/research/alerts-access";
 import { useFullAlertsView } from "./use-full-alerts";
+import { forgetFeeds, rememberFeeds } from "@/lib/research/feed-memory";
 
 const SEEN_KEY = "tech-phase:alerts-seen:v1";
 const REASON_KEY = "tech-phase:alerts-unread-reason:v1";
@@ -30,7 +31,7 @@ let shared: { at: number; items: Promise<AlertItem[]> } | null = null;
 /** PRO audit, Nov 29: a read made before the sign-in was renewed gets the FREE answer (five stories). Such an answer is used once but
  * never shared or kept, so the next check, made again as soon as the membership check confirms full access, reads the full list. */
 let lastFree = false;
-function forgetShared() { shared = null; }
+function forgetShared() { shared = null; forgetFeeds(); }
 if (typeof window !== "undefined") window.addEventListener("tech-phase:membership-changed", forgetShared);
 function listedAlerts(signal: AbortSignal): Promise<AlertItem[]> {
   if (shared && Date.now() - shared.at < FRESH_MS) return shared.items;
@@ -46,7 +47,12 @@ function listedAlerts(signal: AbortSignal): Promise<AlertItem[]> {
     return reply.ok ? reply.json() : null;
   }).catch(() => null);
   const items = Promise.all([news, wire, import("@/lib/research/alert-items"), import("@/lib/research/company-wire")])
-    .then(([feed, rawWire, { alertItems }, { parseCompanyWire }]) => { lastFree = free; return alertItems(feed, rawWire ? parseCompanyWire(rawWire).items : {}); });
+    .then(([feed, rawWire, { alertItems }, { parseCompanyWire }]) => {
+      lastFree = free;
+      // Kept for 監視22銘柄's 「新着 N」 tags (lib/research/feed-memory.ts): full answers only.
+      if (!free) rememberFeeds(feed, rawWire);
+      return alertItems(feed, rawWire ? parseCompanyWire(rawWire).items : {});
+    });
   const entry = { at: Date.now(), items };
   shared = entry;
   items.then(() => { if (free && shared === entry) shared = null; }, () => { if (shared === entry) shared = null; });
