@@ -1,0 +1,27 @@
+/* ハイテク速報: an earnings row (earnings-flash-1208 見本). The ＋/× and the story's spacing are general-news.module.css's own. */
+.headline{display:grid}
+.line{display:block}
+/* A figure (number and unit) moves to the next line whole; only one wider than the whole line breaks inside, never past the edge. */
+.figure{display:inline-block;max-width:100%}
+.flash[open] summary{padding-bottom:0}
+
+/* Opened: a rule under the headline, then one line per figure from the headline's left edge to the ×'s right edge. */
+.table{margin-top:10px;border-top:1px solid #2a3547;cursor:pointer}
+/* A value that cannot sit beside its name even at 12.5px goes whole to the line below, right-aligned: never over the edge. */
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.value{margin-left:auto}
+/* The name and, right of it, its change against a year earlier (earnings-yoy-1209 見本), on one line. */
+.name{flex:0 0 auto;max-width:100%;display:flex;align-items:baseline;gap:8px}
+/* A name keeps one line; only a name wider than the whole table breaks (never past the edge). */
+.label{min-width:0;font-size:13px;line-height:1.5;color:#9aa6b8}
+.change{flex:none;white-space:nowrap;font-size:11px;font-weight:700;line-height:1.5}
+.up{color:#5fe0aa}
+.down{color:#ff7a7a}
+.flat{color:#8c98ab}
+/* Every value is white, a negative one too: colour is the change's alone (earnings-yoy-1209 §2). */
+.value{white-space:nowrap;text-align:right;font:600 13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#eef2f8}
+.footnote{margin:8px 0 0;font-size:11px;line-height:1.5;color:#7d8899}
+.prose{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
+
+/* A phone (375px): names and numbers at 12.5px, never smaller, so each line fits beside its name (owner, Dec 9). */
+@media (max-width:400px){.label,.value{font-size:12.5px}}

@@ -205,7 +205,7 @@ const shared = {
 const treasureScreen = load("../app/research/treasure-hunt/screen.tsx", { ...shared, "@/lib/research/value-check": valueLib });
 // The as-of line's phrase breaks (audit-fixes-1208 §C1, member-audit-1208 P20).
 const phrases = load("../app/research/phrases.tsx", { "@/lib/research/phrase-breaks": await import("../lib/research/phrase-breaks.ts") });
-const whaleScreen = load("../app/research/whales/screen.tsx", { ...shared, "@/lib/research/whale-moves": whaleLib, "../phrases": phrases });
+const whaleScreen = load("../app/research/whales/screen.tsx", { ...shared, "@/lib/research/whale-moves": whaleLib, "../phrases": phrases, "@/lib/research/early-read": { takeEarlyRead: () => null } });
 const Frame = load("../app/research/pro-experience/samples/frame.tsx", { "@/lib/research/pro-experience-samples": samplesLib }).default;
 const cardHead = load("../app/research/pro-experience/samples/card-head.tsx", { "@/lib/research/pro-experience-samples": samplesLib });
 const sampleStubs = { "../../stock-row-link": rowLink, "../../treasure-hunt/screen": treasureScreen, "../../whales/screen": whaleScreen, "./card-head": cardHead,

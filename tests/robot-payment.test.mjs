@@ -1,7 +1,7 @@
 // ROBOT PAYMENT card payments (link method, JPY only; owner pack 2026-12-03).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
@@ -436,7 +436,7 @@ test('posting the card form sends only our origin as Referer (ROBOT PAYMENT answ
   } finally { globalThis.document = saved.document; globalThis.sessionStorage = saved.sessionStorage; }
 });
 
-test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under the one tick; everyone else keeps one-press PayPal', async () => {
+test('RESOLUTE LP: card allowed (member, or signed out while card is open to everyone) → one tick, 「購入する」, お支払い方法 sheet; everyone else keeps one-press PayPal', async () => {
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
@@ -449,7 +449,7 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
     const outfile = join(dir, 'buy.cjs');
     await build({entryPoints: ['app/resolute/lp/buy-button.tsx'], outfile, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], loader: {'.css': 'empty'}, alias: {'@': '.'}});
     const BuyButton = require(outfile).default;
-    const run = async ({card, signedIn = true}) => {
+    const run = async ({card, signedIn = true, guestCard = false}) => {
       const dom = new JSDOM('<div id="root"></div>', {url: 'https://techphase.app/resolute/lp'}), calls = [], went = [], posted = [];
       for (const [k, v] of [['window', dom.window], ['document', dom.window.document], ['sessionStorage', dom.window.sessionStorage]]) Object.defineProperty(globalThis, k, {configurable: true, writable: true, value: v});
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -457,8 +457,9 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
       globalThis.fetch = async (url, options) => {
         url = String(url); calls.push(url);
         if (url === '/api/resolute/entitlements') return signedIn ? Response.json({canUseTools: false, canReceiveNotifications: false}) : Response.json({error: 'AUTH_REQUIRED'}, {status: 401});
-        if (url === '/api/research/billing/live/card-available') return Response.json({card});
-        if (url === '/api/resolute/live-payments/card-orders') {
+        if (url === '/api/research/billing/live/card-available') return Response.json({card: signedIn && card, guestCard: !signedIn && guestCard});
+        if (url === '/api/resolute/live-payments/guest/session') return Response.json({ready: true, sandbox: false});
+        if (url === '/api/resolute/live-payments/card-orders' || url === '/api/resolute/live-payments/guest/card-orders') {
           const body = JSON.parse(options.body);
           assert.deepEqual(Object.keys(body).sort(), ['consentAt', 'kind', 'language', 'requestKey']);
           return Response.json({orderId: '12345678-1234-4234-8234-123456789abc', sandbox: false, state: 'created', quote: {kind: 'initial', currency: 'JPY', minor: 7980},
@@ -469,45 +470,58 @@ test('RESOLUTE LP: a member allowed card checkout gets カード or PayPal under
       };
       const root = createRoot(document.getElementById('root'));
       await React.act(async () => root.render(React.createElement(BuyButton, {language: 'ja', shownValue: '7980', className: 'cta', navigate: url => went.push(url)}, 'RESOLUTEを手に入れる')));
-      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
-      await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+      for (let i = 0; i < 4; i++) await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
       const buttons = [...document.querySelectorAll('[data-buy]')].map(b => [b.getAttribute('data-buy'), b.textContent]);
       return {dom, root, calls, went, posted, buttons};
     };
-    // Not allowed (and signed out): one button, its own label, the PayPal flow as before.
+    const click = async (r, el) => { await React.act(async () => { el.dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); }); await React.act(async () => { await new Promise(res => setTimeout(res, 0)); }); };
+    // Not allowed (member without card; signed out while card is testers only): one button, its own label, the PayPal flow as before.
     for (const options of [{card: false}, {card: true, signedIn: false}]) {
       const r = await run(options);
       assert.deepEqual(r.buttons, [['paypal', 'RESOLUTEを手に入れる']]);
-      if (!options.signedIn && options.signedIn !== undefined) assert.equal(r.calls.includes('/api/research/billing/live/card-available'), false);
+      assert.equal(document.querySelector('[data-pay-sheet]'), null);
       await React.act(async () => r.root.unmount()); r.dom.window.close();
     }
-    // Allowed: カード and PayPal, one tick; the card button posts ROBOT PAYMENT's form (no PayPal order is created).
-    // Allowed (owner pack checkout-1203): カード (chosen first) / PayPal boxes over the tick, one 「購入する」 to the chosen method.
+    // Allowed member (owner pack resolute-paysheet-1209): no boxes on the page; the tick, 「購入する」, then the sheet.
     const r = await run({card: true});
-    assert.deepEqual(r.buttons, [['card', '購入する']]);
-    assert.deepEqual([...document.querySelectorAll('[data-pay-choice] [data-pay]')].map(b => [b.getAttribute('data-pay'), b.hasAttribute('data-selected')]), [['card', true], ['paypal', false]]);
-    assert.ok(document.querySelector('[data-pay-choice] [data-consent]'), 'the consent row sits inside the same column as the boxes');
-    assert.match(document.querySelector('[data-pay="card"]').textContent, /VISA・Master・JCB・AMEX/);
-    // No tick: nothing starts and the red line shows (as before).
-    await React.act(async () => { document.querySelector('[data-buy]').dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
-    assert.ok(document.querySelector('[data-consent-error]')); assert.equal(r.calls.some(c => c.includes('orders')), false);
+    assert.deepEqual(r.buttons, [['sheet', '購入する']]);
+    assert.equal(document.querySelector('[data-pay]'), null, 'no payment boxes on the purchase screen');
+    // No tick: nothing starts, no sheet, the red line shows (as before).
+    await click(r, document.querySelector('[data-buy]'));
+    assert.ok(document.querySelector('[data-consent-error]')); assert.equal(document.querySelector('[data-pay-sheet]'), null);
+    assert.equal(r.calls.some(c => c.includes('orders')), false);
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
-    await React.act(async () => { document.querySelector('[data-buy="card"]').dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
-    await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
+    await click(r, document.querySelector('[data-buy]'));
+    const sheet = document.querySelector('[data-pay-sheet]');
+    assert.deepEqual([...sheet.querySelectorAll('[data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal'], 'no bank row without the bank answer');
+    assert.match(sheet.textContent, /お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›/);
+    assert.equal(r.calls.some(c => c.includes('orders')), false, 'opening the sheet creates nothing');
+    await click(r, sheet.querySelector('[data-pay="card"]'));
+    assert.equal(document.querySelector('[data-pay-sheet]'), null);
     assert.equal(r.calls.includes('/api/resolute/live-payments/orders'), false);
     assert.ok(r.calls.includes('/api/resolute/live-payments/card-orders'));
     assert.deepEqual(r.posted, [{action: 'https://credit.j-payment.co.jp/link/creditcard', cod: 'R12345678123442348234123456789abc', am: '7980'}]);
     assert.equal(document.querySelector('meta[name="referrer"]').content, 'origin');
     await React.act(async () => r.root.unmount()); r.dom.window.close();
-    // PayPal chosen: the same button creates the PayPal order and goes to PayPal, as before.
+    // PayPal row: the PayPal order and straight to PayPal, as before.
     const p = await run({card: true});
-    await React.act(async () => { document.querySelector('[data-pay="paypal"] input').click(); });
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
-    await React.act(async () => { document.querySelector('[data-buy="paypal"]').dispatchEvent(new p.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); });
-    await React.act(async () => { await new Promise(res => setTimeout(res, 0)); });
+    await click(p, document.querySelector('[data-buy]'));
+    await click(p, document.querySelector('[data-pay-sheet] [data-pay="paypal"]'));
     assert.ok(p.calls.includes('/api/resolute/live-payments/orders')); assert.equal(p.calls.includes('/api/resolute/live-payments/card-orders'), false);
     assert.deepEqual(p.went, ['https://www.paypal.com/checkoutnow?token=ORDER12345678']);
     await React.act(async () => p.root.unmount()); p.dom.window.close();
+    // Signed out while card is open to everyone: the same sheet; card → guest session, then a guest card order, then ROBOT PAYMENT.
+    const g = await run({card: false, signedIn: false, guestCard: true});
+    assert.deepEqual(g.buttons, [['sheet', '購入する']]);
+    await React.act(async () => { document.querySelector('[data-consent] input').click(); });
+    await click(g, document.querySelector('[data-buy]'));
+    assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
+    await click(g, document.querySelector('[data-pay-sheet] [data-pay="card"]'));
+    assert.deepEqual(g.calls.filter(c => c.startsWith('/api/resolute/live-payments/')), ['/api/resolute/live-payments/guest/session', '/api/resolute/live-payments/guest/card-orders']);
+    assert.equal(g.posted.length, 1);
+    assert.deepEqual(JSON.parse(sessionStorage.getItem('tech-phase:card-checkout:v1')), {...JSON.parse(sessionStorage.getItem('tech-phase:card-checkout:v1')), kind: 'resolute', id: '12345678-1234-4234-8234-123456789abc', lang: 'ja'});
+    await React.act(async () => g.root.unmount()); g.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
     await rm(dir, {recursive: true, force: true});
@@ -604,13 +618,13 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
   }
 });
 
-test('RESOLUTE choice boxes: the pair is exactly as wide as the consent row, 6px apart, colours from the pack, brands on one line', () => {
-  const css = read('../app/resolute/pay-choice.module.css');
-  assert.match(css, /\.stack\{display:grid;grid-template-columns:max-content;justify-content:center/);
-  assert.match(css, /\.row\{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:0;min-width:100%/);
-  assert.match(css, /\.box\{[^}]*border:1px solid #232838[^}]*background:#0f1117/);
-  assert.match(css, /\.box\[data-selected\]\{border-color:#c9a55a;background:#1a160d\}/);
-  assert.match(css, /\.sub\{[^}]*font-size:8px[^}]*white-space:nowrap/);
+test('RESOLUTE payment choice (owner pack resolute-paysheet-1209): the three boxes are gone; RESOLUTE uses PRO\'s お支払い方法 sheet, jet black and gold', () => {
+  assert.equal(existsSync(new URL('../app/resolute/pay-choice.tsx', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../app/resolute/pay-choice.module.css', import.meta.url)), false);
+  for (const file of ['../app/resolute/lp/buy-button.tsx', '../app/resolute/checkout/live-screen.tsx']) {
+    assert.match(read(file), /import PaySheet, \{ type SheetMethod \} from "\.\.\/\.\.\/research\/pay-sheet";/, file);
+    assert.doesNotMatch(read(file), /pay-choice|PayChoice/, file);
+  }
   const sheet = read('../app/research/pay-sheet.module.css');
   for (const colour of ['#12100b', '#6e5a2e', '#f3e2b8']) assert.ok(sheet.includes(colour), colour);
 });

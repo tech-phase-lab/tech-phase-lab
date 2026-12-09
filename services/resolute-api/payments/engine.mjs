@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isGuest } from './guest.mjs';
 import { paypalEnvironment } from './paypal-environments.mjs';
 import { approvalUrl } from './paypal.mjs';
-import { oneTimeFormFields, parseKickback, parseOrderCode, searchPayment } from './robot-payment.mjs';
+import { bankFormFields, bankPayBy, oneTimeFormFields, parseKickback, parseOrderCode, searchPayment } from './robot-payment.mjs';
 import { primaryEmail } from './renewal.mjs';
 import { consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
 // The price was fixed when the order was created (see quote); fall back to now for rows without a creation time.
@@ -27,6 +27,35 @@ function logRenewalFallback(e) {
 // that already exists stays possible whatever the flag says.
 export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null, memberReceipts = () => false }) {
   const isCard = order => order?.quote?.provider === 'robotpayment';
+  // Bank transfer (ROBOT PAYMENT バンクチェック, owner pack resolute-bank-1209): RESOLUTE, members, Japanese, yen only.
+  const isBank = order => order?.quote?.provider === 'robotpayment-bank';
+  const bankOn = () => Boolean(card?.enabled && card.bank && card.mode !== 'token' && !sandbox && store.bankReady);
+  // Card without an account (owner pack resolute-paysheet-1209 §3): guest checkout on, card on, and 037 applied (the address typed on
+  // ROBOT PAYMENT's form is kept there). Who may see it (ROBOT_PAYMENT_AUDIENCE=everyone) is decided by the web layer, as for members.
+  const guestCardOn = async () => Boolean(card?.enabled && card.mode !== 'token' && !sandbox && allowGuest() &&
+    typeof store.guestCardReady === 'function' && await store.guestCardReady());
+  const sha = v => createHash('sha256').update(v).digest('hex');
+  const safeFlag = async (order, code) => { try { await store.flag(order, code); } catch { /* the payment itself is recorded */ } };
+  // The address from ROBOT PAYMENT's notice, kept for the guest receipt and the claim link. A missing or unstorable address is
+  // flagged for the owner; it never stops the payment from being recorded (the money was taken).
+  async function keepGuestBuyer(order, email) {
+    if (!email) { await safeFlag(order, 'GUEST_CARD_EMAIL_MISSING'); return; }
+    try { await store.guestCardBuyer(order, email, sha(email.toLowerCase())); }
+    catch { await safeFlag(order, 'GUEST_CARD_EMAIL_UNSTORED'); }
+  }
+  // Same address bought before, or waits on a bank transfer (bank-pl-1209 A-5 idea): the payment stands, the owner is told.
+  async function sameBuyerCheck(order, email) {
+    try {
+      const lower = email.toLowerCase();
+      let same = await store.sameBuyerPaid(order.id, sha(lower), [...new Set([sha(email), sha(lower)])]);
+      if (!same && typeof store.bankWaitingUsers === 'function') {
+        const users = await store.bankWaitingUsers(now(), 10);
+        const found = await Promise.allSettled(users.map(async id => primaryEmail(await getUser(id))?.toLowerCase() === lower));
+        same = found.some(r => r.status === 'fulfilled' && r.value === true);
+      }
+      if (same) await safeFlag(order, 'GUEST_CARD_SAME_EMAIL');
+    } catch { await safeFlag(order, 'GUEST_CARD_SAME_EMAIL_UNCHECKED'); }
+  }
   const selected=paypalEnvironment(environment), sandbox=environment === 'sandbox';
   const requireSales=()=>{ if (!canCharge()) reject('PAYMENT_DISABLED',503); };
   async function buyer(userId) {
@@ -68,6 +97,39 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     if(current.state !== 'capturing') { await store.flag(order,'CARD_PAYMENT_AFTER_CLOSE'); return 'review-required'; }
     const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
     return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
+  }
+  // One bank notice. 受付 (ap=BANK) only records the account and deadline: it never grants. 入金 (ap=BAN_SAL) grants on mf=1 (match)
+  // or mf=3 (more than asked, flagged); mf=2 (less) records and flags only. A bank notice for any other order (e.g. a card order's
+  // code sent to the bank form) is flagged and never grants. The amount ROBOT PAYMENT reports must be the amount we priced.
+  async function settleBank(order,k) {
+    if(!order || !isBank(order)) { await store.flag(order ?? null,'BANK_NOTICE_FOR_OTHER_ORDER'); reject('PAYMENT_MISMATCH'); }
+    if(k.stage === 'accepted' && k.rst === 2) return store.bankRefused(order);
+    if(k.rst !== 1) { await store.flag(order,'BANK_DEPOSIT_FAILED'); return 'review-required'; }
+    if(order.quote.currency !== 'JPY' || k.total !== order.quote.minor) { await store.flag(order,'BANK_AMOUNT_MISMATCH'); reject('PAYMENT_MISMATCH'); }
+    if(k.stage === 'accepted') return store.bankAccepted(order,k,now());
+    const captureId=`RB${k.gid}`;
+    if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'BANK_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } return 'duplicate'; }
+    const { outcome, order:current }=await store.bankDeposit(order,k,now());
+    if(outcome === 'underpaid') return 'processed';
+    if(current.state === 'paid') return current.capture_id === captureId ? 'duplicate' : 'review-required';
+    if(current.state !== 'capturing') { await store.flag(order,'BANK_PAYMENT_AFTER_CLOSE'); return 'review-required'; }
+    const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
+    return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
+  }
+  // What the お振込のご案内 page shows. Expired is read from the deadline (JST day), never written by a job.
+  function bankView(order,row) {
+    const today=new Date(now()+9*3600000).toISOString().slice(0,10).replaceAll('-','');
+    let status;
+    if(order.state === 'paid') status='paid';
+    else if(['held','suspended','revoked'].includes(order.state)) status='review';
+    else if(!row) status='expired';
+    else if(row.state === 'cancelled' || row.state === 'refused') status=row.state;
+    else if(order.state === 'capturing' || row.state === 'paid') status='confirming';
+    else if(row.state === 'opened') status=Date.parse(order.expires_at) > now() ? 'preparing' : 'expired';
+    else status=row.pay_by_ymd >= today ? (row.state === 'underpaid' ? 'underpaid' : 'waiting') : 'expired';
+    const account=row?.account_number && ['waiting','underpaid'].includes(status) ? { bankCode:row.bank_code,bankName:row.bank_name,branchCode:row.branch_code,
+      branchName:row.branch_name,type:row.account_type,number:row.account_number,holder:row.account_holder } : null;
+    return { status,amount:order.quote.minor,payBy:account ? row.pay_by_ymd : null,account };
   }
   // The purchase-complete page's order box. memberReceipts() is the server flag RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED (the
   // same switch as the member confirmation email, member-receipt-mail.mjs). While it is off, as before: only a member's card
@@ -128,7 +190,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       const captureConsentAt=fresh ? consentTime(body.consentAt,now()) : null;
       let order=await owned(userId,body.orderId);
       if(order.state === 'paid') return { state:'already-paid',sandbox };
-      if(isCard(order)) reject('ORDER_NOT_CAPTURABLE'); // a card order is completed only by ROBOT PAYMENT's kickback
+      if(isCard(order) || isBank(order)) reject('ORDER_NOT_CAPTURABLE'); // card and bank orders are completed only by ROBOT PAYMENT's kickback
       if(typeof order.quote?.termsConsentAt !== 'string') reject('CONSENT_REQUIRED',400);
       const consentAt=captureConsentAt ?? consentTime(order.quote.termsConsentAt,now());
       const remote=await paypal.get(order.paypal_id);
@@ -167,7 +229,8 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         if(remote.status === 'COMPLETED') await settle(order,remote);
       }
       const current=await owned(userId,id);
-      if(isCard(current)) return { orderId:current.id,state:current.state,claimRequired:false,quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'card',...(await receipt(current)) };
+      if(isBank(current)) return { orderId:current.id,state:current.state,claimRequired:false,quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'bank',...(await receipt(current)) };
+      if(isCard(current)) return { orderId:current.id,state:current.state,claimRequired:isGuest(current.user_id),quote:current.quote,expiresAt:current.expires_at,sandbox,provider:'card',...(await receipt(current)) };
       // Back from PayPal: approved tells the checkout screen to capture by itself (no second button).
       const remote=!sandbox && current.state === 'created' ? await paypal.get(current.paypal_id) : null;
       const approved=remote?.status === 'APPROVED';
@@ -175,21 +238,29 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         ...(!sandbox ? {approvalUrl:current.state === 'created' && !approved ? approvalUrl(remote,current.paypal_id,environment) : null,
           ...(approved ? {approved:true} : {})} : {}) };
     },
-    /** RESOLUTE by card (ROBOT PAYMENT link method, yen only; owner pack 2026-12-03). Members only. Returns the form to post. */
+    /** RESOLUTE by card (ROBOT PAYMENT link method, yen only; owner pack 2026-12-03). Returns the form to post. Members, and since
+     * resolute-paysheet-1209 §3 also buyers without an account (first purchase only, while guestCardOn()): their address is typed on
+     * ROBOT PAYMENT's form and comes back in the notice. A member's form is filled with the verified Clerk address (as PRO does). */
     async cardCreate(userId,body) {
       requireSales();
       if(!card?.enabled || sandbox) reject('PAYMENT_DISABLED',503);
       if(card.mode === 'token') reject('PAYMENT_DISABLED',503); // token method: interface only, not built yet
       input(body,['kind','language','requestKey','consentAt']); if(!uuid(body.requestKey) || !['ja','en'].includes(body.language)) reject('INVALID_PAYMENT_INPUT',400);
-      if(isGuest(userId)) reject('AUTH_REQUIRED',401);
-      const consentAt=consentTime(body.consentAt,now()), m=await member(userId), time=now();
+      const guest=isGuest(userId);
+      if(guest && !(await guestCardOn())) reject('PAYMENT_DISABLED',503);
+      if(guest && body.kind !== 'initial') reject('AUTH_REQUIRED',401);
+      const consentAt=consentTime(body.consentAt,now());
+      let m, email=null;
+      if(guest) m=await buyer(userId);
+      else { const user=await getUser(userId); m=identity(user,now()); if(m.userId !== userId) reject('AUTH_REQUIRED',401); email=primaryEmail(user); }
+      const time=now();
       // Yen for every buyer (英語版の料金も円で請求): the Japanese price list; the form itself follows the page language.
       let order=await store.create(userId,body.requestKey,rights=>({...quote(body.kind,'ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment',pageLanguage:body.language}),time);
       if(!isCard(order) || order.quote.kind !== body.kind) reject('IDEMPOTENCY_CONFLICT');
       if(order.state === 'creating') { requireSales(); order=await store.cardOpen(order); }
       if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null };
       return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,
-        form:oneTimeFormFields(card,{id:order.id,minor:order.quote.minor,language:body.language}) };
+        form:oneTimeFormFields(card,{id:order.id,minor:order.quote.minor,language:body.language,...(email ? {email} : {})}) };
     },
     /** One ROBOT PAYMENT kickback for a RESOLUTE order (forwarded by the web gateway after its source check). */
     async cardKickback(kind,query) {
@@ -197,8 +268,14 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       let k; try { k=parseKickback(kind,new URLSearchParams(query)); } catch { reject('INVALID_KICKBACK',400); }
       if(k.kind !== 'payment' || k.order.line !== 'R') reject('INVALID_KICKBACK',400);
       const order=await store.get(k.order.id);
+      if(k.method === 'bank') return { result:await settleBank(order,k) };
       if(!order || !isCard(order)) reject('ORDER_NOT_FOUND',404);
-      return { result:await settleCard(order,k.gid,k.rst,k.total) };
+      // A guest card order (resolute-paysheet-1209 §3): keep the address from the notice before the payment is applied.
+      const guestPaid=isGuest(order.guest_id) && isGuest(order.user_id) && k.rst === 1;
+      if(guestPaid) await keepGuestBuyer(order,k.email ?? null);
+      const result=await settleCard(order,k.gid,k.rst,k.total);
+      if(guestPaid && result === 'processed' && k.email) await sameBuyerCheck(order,k.email);
+      return { result };
     },
     /**
      * The buyer is back from ROBOT PAYMENT's form (RESOLUTE purchase-complete page, owner pack resolute-thanks-1203): ask ROBOT
@@ -209,6 +286,8 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       input(body,['orderId','gid']);
       if(!uuid(body.orderId) || typeof body.gid !== 'string' || !/^\d{1,20}$/.test(body.gid)) reject('INVALID_PAYMENT_INPUT',400);
       const order=await owned(userId,body.orderId);
+      // A bank order is never settled from the return: ROBOT PAYMENT's search would report the 受付 (no money yet) as rst=1.
+      if(isBank(order)) return this.status(userId,body.orderId);
       if(!isCard(order)) reject('ORDER_NOT_FOUND',404);
       if(card?.enabled && card.apiKey && !sandbox && ['created','declined','capturing'].includes(order.state)) {
         let found=null;
@@ -217,6 +296,40 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         if(found && code?.line === 'R' && code.id === order.id && (found.rst === 1 || found.rst === 2)) await settleCard(order,found.gid,found.rst,found.total);
       }
       return this.status(userId,body.orderId);
+    },
+    /** RESOLUTE by bank transfer (バンクチェック, HTML link method; owner pack resolute-bank-1209). Members only, Japanese page, yen.
+     * Returns the form to post. A member whose bank order still waits for money gets BANK_PENDING (the page sends them to 案内). */
+    async bankCreate(userId,body) {
+      requireSales();
+      if(!bankOn() || !(await store.bankReady())) reject('PAYMENT_DISABLED',503);
+      input(body,['kind','language','requestKey','consentAt']);
+      if(!uuid(body.requestKey) || body.language !== 'ja' || body.kind !== 'initial') reject('INVALID_PAYMENT_INPUT',400);
+      if(isGuest(userId)) reject('AUTH_REQUIRED',401);
+      const consentAt=consentTime(body.consentAt,now()), m=await member(userId), time=now();
+      const waiting=await store.bankWaiting(userId,time);
+      if(waiting && waiting.requestKey !== body.requestKey) reject('BANK_PENDING');
+      let order=await store.create(userId,body.requestKey,rights=>({...quote('initial','ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment-bank',pageLanguage:'ja'}),time);
+      if(!isBank(order) || order.quote.kind !== 'initial') reject('IDEMPOTENCY_CONFLICT');
+      if(order.state === 'creating') { requireSales(); order=await store.bankOpen(order,bankPayBy(time).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')); }
+      if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null };
+      return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,
+        form:bankFormFields(card,{id:order.id,minor:order.quote.minor,now:Date.parse(order.created_at)}) };
+    },
+    /** The お振込のご案内 page's data for the member's own bank order: amount, deadline and ROBOT PAYMENT's account once 受付 arrived. */
+    async bankOrder(userId,id) {
+      const order=await owned(userId,id);
+      if(!isBank(order)) reject('ORDER_NOT_FOUND',404);
+      const row=(await store.bankReady()) ? await store.bankRow(order.id) : null;
+      return { orderId:order.id,state:order.state,provider:'bank',quote:order.quote,expiresAt:order.expires_at,sandbox,bank:bankView(order,row) };
+    },
+    /** The member's bank order that still waits for money (LP, checkout and the RESOLUTE entry send them to 案内), or null. */
+    async bankPending(userId) {
+      if(isGuest(userId)) return { available:false,orderId:null,sandbox };
+      await member(userId);
+      const ready=!sandbox && typeof store.bankReady === 'function' && await store.bankReady();
+      const waiting=ready ? await store.bankWaiting(userId,now()) : null;
+      // available: the bank option may be shown (flag on and 036 applied). A waiting order is reported even when the flag is off.
+      return { available:Boolean(ready && bankOn()),orderId:waiting?.id ?? null,sandbox };
     },
     async claim(userId,guest,body) {
       input(body,['orderId']);

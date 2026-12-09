@@ -33,6 +33,11 @@ export const SEARCH_ONLY_NAMES: Readonly<Record<string, readonly string[]>> = {
   AAPL: ["アップル"], AMZN: ["アマゾン", "アマゾン・ドット・コム"], RKLB: ["ロケット・ラボ", "ロケットラボ"], COHR: ["コヒレント"], SPCX: ["スペースX", "スペースエックス"],
 };
 
+/** Every [ticker, Japanese name] pair of the spellings above and the search-only ones (the portfolio import checks a read ticker against the
+ * company name on the same row, Dec 9). */
+export const japaneseNamePairs = (): [string, string][] =>
+  [japaneseNames, SEARCH_ONLY_NAMES].flatMap(table => Object.entries(table).flatMap(([ticker, names]) => names.map(name => [ticker, name] as [string, string])));
+
 /** Common Japanese names of a tracked company (for matching a headline to its company). */
 export const japaneseNamesOf = (ticker: string): readonly string[] => japaneseNames[ticker] ?? [];
 /** Every Japanese name a search matches for a company: the spellings above, the search-only ones and the Wikidata name of its SEC issuer ID. */

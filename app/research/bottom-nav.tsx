@@ -35,6 +35,13 @@ const icons = {
   markets: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 4v2M12 18v2M4 12h2M18 12h2" /></svg>,
 };
 
+/** The glow's place before the bar has been measured, in the bar's own grid terms (two 1fr columns, the 84px search column, two 1fr columns,
+ * between the side paddings --nav-pad-l / --nav-pad-r): the same place the measurement gives, so the glow does not move when it comes. A
+ * translateX percentage is the glow's own width, which is one 1fr column. */
+export function glowSlot(index: number) {
+  return { width: "calc((100% - var(--nav-pad-l) - var(--nav-pad-r) - 84px) / 4)", transform: `translateX(calc(var(--nav-pad-l) + ${(index >= 3 ? index - 1 : index) * 100}%${index >= 3 ? " + 84px" : ""}))` };
+}
+
 /** Floating five-item bar (owner's final design): glow slides to the current
  * item, search is a raised orb, 速報 shows a blinking dot for unread news.
  * In a plain browser tab it docks to the bottom edge instead (see .browser). */
@@ -56,6 +63,11 @@ export default function BottomNav() {
     { key: "markets", href: "/research/market", label: ja ? "マーケット" : "Markets", active: pathname === "/research/market" },
   ] as const;
   const current = tabs.findIndex(tab => tab.active);
+  // Every page but the home screen (which keeps its own start-up, owner Dec 8): the dock's browser / home-screen-app form comes from the
+  // pre-paint mark (lib/research/nav-mode-boot.ts) and the glow is placed by the stylesheet, so neither changes once the script runs
+  // (startup-followup, Dec 9: the dock re-drew itself about 0.7 s after the first paint on every page).
+  const auto = pathname !== "/research";
+  const staticGlow = auto && glow === null && current >= 0 && tabs[current].key !== "search" ? glowSlot(current) : null;
   useLayoutEffect(() => {
     const place = () => {
       const item = current >= 0 ? bar.current?.querySelectorAll<HTMLElement>("[data-tab]")[current] : null;
@@ -77,12 +89,12 @@ export default function BottomNav() {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  return <>{browser && <div className={styles.spacer} aria-hidden="true" />}<div className={browser ? `${styles.dock} ${styles.browser}` : styles.dock}>
+  return <>{(browser || auto) && <div className={styles.spacer} aria-hidden="true" />}<div className={[styles.dock, auto ? styles.auto : "", browser ? styles.browser : ""].filter(Boolean).join(" ")}>
     {/* RESOLUTE's home bar is drawn into this slot (a portal), so it rides on the same fixed element as the menu and stays
         attached right above it however Safari's toolbars move the viewport (owner, Nov 17). */}
     <div ref={registerResoluteSlot} data-resolute-slot="" className={styles.slot} />
     <nav ref={bar} data-bottom-nav className={styles.bar} aria-label={ja ? "メインメニュー" : "Main navigation"}>
-      <span className={styles.glow} aria-hidden="true" style={glow ? { transform: `translateX(${glow.x}px)`, width: glow.w } : { opacity: 0 }} />
+      <span className={styles.glow} aria-hidden="true" style={glow ? { transform: `translateX(${glow.x}px)`, width: glow.w } : staticGlow ?? { opacity: 0 }} />
       {tabs.map(tab => <Link key={tab.key} data-tab="" href={tab.href} className={tab.key === "search" ? styles.mid : undefined}
         aria-current={tab.active ? "page" : undefined} onClick={event => navigate(event, tab.href)}>
         {tab.key === "search" ? <span className={styles.orb} data-orb="">{icons.search}</span> : icons[tab.key]}

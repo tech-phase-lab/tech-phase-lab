@@ -8,6 +8,7 @@ import { useResearchLanguage } from "../use-research-language";
 import WatchlistFrame from "./watchlist-frame";
 import ResearchToolShell from "../research-tool-shell";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useQuotes } from "../price/use-market";
 import { shortCompanyName } from "@/lib/research/company-short-name";
 import { detailHref } from "../price/quote-card";
@@ -32,6 +33,7 @@ import { useMinute } from "../price/use-minute";
 import { useIdentitySignedIn } from "../identity-provider";
 import { shownExtended } from "@/lib/research/market-quote";
 import { useDesktopTable, CapCell } from "./desktop-table";
+import { ROW_HOLD_MS, rowsWaitForQuotes } from "@/lib/research/watchlist-first-paint";
 import type { Language } from "@/lib/research/data";
 
 type Company = { ticker: string; name: string; sector?: { ja: string; en: string }; exchange?: string };
@@ -56,10 +58,10 @@ function CurrentTime({ lang }: { lang: Language }) {
   return <time dateTime={now?.toISOString()}>{now ? displayClock(now, lang, true) : "—"}</time>;
 }
 
-export default function Watchlist({ companies, quotes = {} }: { companies: Company[]; quotes?: Record<string, FavoriteQuote> }) {
+export default function Watchlist({ companies, quotes = {}, initialNow = null }: { companies: Company[]; quotes?: Record<string, FavoriteQuote>; initialNow?: number | null }) {
   const [lang, setLang] = useResearchLanguage();
   const quoteNow = useQuoteClock();
-  const minute = useMinute();
+  const minute = useMinute(initialNow);
   const signedIn = useIdentitySignedIn();
   const desktop = useDesktopTable();
   const closedNow = minute !== null && marketPhase(new Date(minute)) === "closed" ? minute : null;
@@ -93,7 +95,7 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   }
   // Every 15 seconds; the server reads the provider again only while the plan's minute leaves room (lib/research/quote-refresh-gate.ts).
   // `keep` (owner, Nov 25): adding a stock changes the request, and the rows already shown keep their prices and charts while it is answered.
-  const { data: fetchedQuotes } = useQuotes(favorites.slice(0, 100), true, true, true);
+  const { data: fetchedQuotes, loaded: quotesLoaded } = useQuotes(favorites.slice(0, 100), true, true, true);
   const liveQuotes: Record<string, FavoriteQuote> = fetchedQuotes ?? {};
   // Each answer is kept on this device (use-watchlist-snapshot.ts). Owner, Dec 6 (「前回の株価が一瞬表示される」): that copy is never drawn as the
   // row's price. Until the server's answer for a row arrives, the row shows its empty price 「—」 (as for any row without a quote yet); the
@@ -160,7 +162,32 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
   const percent = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}%`;
   // The page opens in its own frame (owner, Nov 18: pages that open in several visible steps). While the saved lists are being read, the
   // heading, search and rows keep their final places: rows are drawn as 68px outlines instead of a separate full-screen loading screen.
-  const listsLoading = !ready && status === "loading";
+  // A visitor known from the first HTML is a guest before this device's lists are read (use-favorite-lists.ts): the same loading rows.
+  const listsRead = !(!ready && (status === "loading" || status === "guest"));
+  // Startup-followup, Dec 9: the rows wait (as outlines) for the first price answer, up to ROW_HOLD_MS, so names, prices and day charts come
+  // in as one change instead of names with 「—」 first. Only the page's first showing: a stock added later keeps the rows as they are.
+  const [holdOver, setHoldOver] = useState(false);
+  useEffect(() => { if (!listsRead) return; const timer = setTimeout(() => setHoldOver(true), ROW_HOLD_MS); return () => clearTimeout(timer); }, [listsRead]);
+  const [rowsShown, setRowsShown] = useState(false);
+  const holdRows = !rowsShown && rowsWaitForQuotes({ listsRead, count: favorites.length, quotesLoaded, holdOver });
+  if (listsRead && !holdRows && !rowsShown) setRowsShown(true);
+  const listsLoading = !listsRead || holdRows;
+  // The toolbar is the same in the loading state and with the rows (startup-followup, Dec 9: it was an empty bar that filled in afterwards).
+  const toolbar = <div className={styles.toolbar}>
+          {/* PCs only (owner, watchlist-header-1209): phones sort from the 「⇅」 beside the search, and the switch replaces the view menu. */}
+          <span className={styles.pcTools}>
+          <WatchMenu buttonClass={styles.textButton} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>{/* Review, Dec 1 (340px): the closed button reads "Added"; the menu keeps "Date added". */}{sort === "saved" ? t("追加した順", "Added") : sortOptions.find(option => option.value === sort)?.label}</WatchMenu>
+          <WatchMenu buttonClass={styles.textButton} menuClass={styles.viewMenu} label={t("取引時間帯の表示", "Market session view")} value={sessionView} options={viewOptions} onChange={value => { setSessionView(value as WatchlistSession); setRevealed(""); }}>{lang === "ja" ? `表示 ${viewOptions.find(option => option.value === sessionView)?.label}` : viewOptions.find(option => option.value === sessionView)?.label}</WatchMenu>
+          </span>
+          {/* Owner, Nov 29: while nothing trades (weekends, holidays, after the evening session) the clock stops and the line names the close shown. */}
+          {closedNow !== null ? <span className={styles.marketState} data-closed="true"><i aria-hidden="true" />{closeOfDayLabel(lastCloseDay(new Date(closedNow)), lang === "ja")}</span>
+            : <span className={styles.marketState}><i aria-hidden="true" />{sharedSession ? stateLabels[sharedSession] : t("現在", "Now")}{t(" ・ ", " · ")}<CurrentTime lang={lang} /> {zoneLabel(lang)}</span>}
+          {right?.kind === "countdown" ? toCloseMs !== null && <span className={styles.closeIn}>{t("終了まで", "Closes in")} <b>{closeCountdown(toCloseMs)}</b></span>
+            : right?.kind === "toggle" && <span className={styles.closeSwitch} role="group" aria-label={t("終値と時間外の切り替え", "Close or extended-hours prices")}>
+              <button type="button" aria-pressed={closeView === "close"} onClick={() => chooseCloseView("close")}>{t("終値", "Close")}</button>
+              <button type="button" aria-pressed={closeView === "extended"} onClick={() => chooseCloseView("extended")}>{right.session === "pre" ? t("プレ", "Pre") : t("アフター", "After")}</button>
+            </span>}
+        </div>;
   return <WatchlistFrame lang={lang}><ResearchToolShell lang={lang} setLang={setLang} title={t("ウォッチリスト", "Watchlist")} description="" showHeading={false}>
     <div className={styles.page}>
       <header className={styles.heading}>
@@ -175,9 +202,8 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
         </div>
       </header>
       {/* Signed out (owner, Nov 29): where the list is kept, and that 「ログイン」 at the top right keeps it. No button here (the header has it). */}
-      {signedIn === false && <p className={styles.deviceNote}><span>{t("今はこの端末にだけ保存されています。", "Saved on this device only.")}</span>
-        <span className={styles.notePc}>{t("右上の「ログイン」から登録すると、消えずにほかの端末でも見られます。", "Sign in (top right) to keep it and see it on your other devices.")}</span>
-        <span className={styles.notePhone}>{t("メニュー下の「アカウント」からログインすると、ほかの端末でも見られます。", "Sign in from Account at the bottom of the menu to see it on your other devices.")}</span></p>}
+      {/* Signed out (owner, Dec 9): one yellow line — warning mark, 「この端末にだけ保存中です」 and 「ログインする ›」 to the account page. */}
+      {signedIn === false && <p className={styles.deviceNote}><svg className={styles.noteMark} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><path d="M8 6v3.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><circle cx="8" cy="11.7" r="0.95" fill="currentColor"/></svg><span className={styles.noteText}>{t("この端末にだけ保存中です", "Saved on this device only")}</span><Link href="/research/account" className={styles.noteSignIn}>{t("ログインする ›", "Sign in ›")}</Link></p>}
       {listAction && <form className={styles.listForm} onSubmit={event => {
         event.preventDefault();
         const name = listName.trim(); if (!name || Array.from(name).length > LIST_NAME_LIMIT) return;
@@ -211,25 +237,11 @@ export default function Watchlist({ companies, quotes = {} }: { companies: Compa
       {canImport && <div className={styles.syncNotice}><button onClick={importLocal}>{t("この端末のウォッチリストを取り込む", "Import this device’s watchlist")}</button></div>}
       {error && <p role="alert" className={styles.error}>{t("保存できませんでした。ブラウザーの保存設定をご確認ください。", "Could not save. Check your browser storage settings.")}</p>}
       {listsLoading ? <div role="status" aria-busy="true" aria-label={t("読み込み中…", "Loading…")}>
-        <div className={styles.toolbar} aria-hidden="true" />
+        {toolbar}
         <ul className={styles.quoteRows} aria-hidden="true">{[0, 1, 2, 3, 4].map(index => <li key={index} className={styles.quoteRow}><span className={`${styles.rowMain} ${styles.rowOutline}`}><i /><b /><u /></span></li>)}</ul>
       </div>
       : !ready ? <div className={styles.loading} role="status">{t("保存済みのリストを確認できません", "Your saved watchlist is unavailable")}</div> : favorites.length > 0 ? <>
-        <div className={styles.toolbar}>
-          {/* PCs only (owner, watchlist-header-1209): phones sort from the 「⇅」 beside the search, and the switch replaces the view menu. */}
-          <span className={styles.pcTools}>
-          <WatchMenu buttonClass={styles.textButton} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>{/* Review, Dec 1 (340px): the closed button reads "Added"; the menu keeps "Date added". */}{sort === "saved" ? t("追加した順", "Added") : sortOptions.find(option => option.value === sort)?.label}</WatchMenu>
-          <WatchMenu buttonClass={styles.textButton} menuClass={styles.viewMenu} label={t("取引時間帯の表示", "Market session view")} value={sessionView} options={viewOptions} onChange={value => { setSessionView(value as WatchlistSession); setRevealed(""); }}>{lang === "ja" ? `表示 ${viewOptions.find(option => option.value === sessionView)?.label}` : viewOptions.find(option => option.value === sessionView)?.label}</WatchMenu>
-          </span>
-          {/* Owner, Nov 29: while nothing trades (weekends, holidays, after the evening session) the clock stops and the line names the close shown. */}
-          {closedNow !== null ? <span className={styles.marketState} data-closed="true"><i aria-hidden="true" />{closeOfDayLabel(lastCloseDay(new Date(closedNow)), lang === "ja")}</span>
-            : <span className={styles.marketState}><i aria-hidden="true" />{sharedSession ? stateLabels[sharedSession] : t("現在", "Now")}{t(" ・ ", " · ")}<CurrentTime lang={lang} /> {zoneLabel(lang)}</span>}
-          {right?.kind === "countdown" ? toCloseMs !== null && <span className={styles.closeIn}>{t("終了まで", "Closes in")} <b>{closeCountdown(toCloseMs)}</b></span>
-            : right?.kind === "toggle" && <span className={styles.closeSwitch} role="group" aria-label={t("終値と時間外の切り替え", "Close or extended-hours prices")}>
-              <button type="button" aria-pressed={closeView === "close"} onClick={() => chooseCloseView("close")}>{t("終値", "Close")}</button>
-              <button type="button" aria-pressed={closeView === "extended"} onClick={() => chooseCloseView("extended")}>{right.session === "pre" ? t("プレ", "Pre") : t("アフター", "After")}</button>
-            </span>}
-        </div>
+        {toolbar}
         {/* PC (1024px+, owner Nov 29): the list is a table across the width. */}
         <div className={styles.tableHead} aria-hidden="true"><span>{t("銘柄", "Stock")}</span><span>{t("1日の動き", "1-day move")}</span><span>{t("株価", "Price")}</span><span>{t("前日比", "Change")}</span><span>{t("時間外", "Extended hours")}</span><span>{t("時価総額", "Market cap")}</span></div>
         <ul className={styles.quoteRows} data-watchlist-rows>{ordered.map(ticker => {

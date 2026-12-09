@@ -185,6 +185,7 @@ test('billing page gates preview and enrolled Sandbox identity before rendering 
   if(name==='@/services/tech-phase-billing/access.mjs')return {sandboxMemberAllowed};
   if(name==='@/services/tech-phase-billing/live-http.mjs')return {liveEnabled};
   if(name==='./screen')return {default:function Screen(){}};
+  if(name==='./guest-card-return')return {default:function GuestCardReturn(){}};
   return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
  },m,m.exports);
  try {

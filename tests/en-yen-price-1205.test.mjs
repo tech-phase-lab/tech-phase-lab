@@ -61,7 +61,12 @@ test("RESOLUTE English LP: with Card selected the price shows ¥7,980 and the li
   assert.match(lp, /yen\.launch && <del>¥9,800<\/del>\}<b>¥\{Number\(yen\.value\)\.toLocaleString\("en-US"\)\}<\/b>/);
   assert.match(lp, /usd = price\.launch \? "\$59" : "\$69"/);
   const buy = read("../app/resolute/lp/buy-button.tsx");
-  assert.match(buy, /const cardYen = en && card && method === "card" && !refused && purchase\?\.state !== "owned";/);
+  // Owner pack resolute-paysheet-1209: no card / PayPal boxes on the page any more, so nothing is "selected" there. The yen amount and
+  // the rate line move into the sheet's Card row (as on PRO's sheet); the page price stays in USD.
+  assert.match(buy, /cardYen=\{en \? cardYenRow\(\) : undefined\}/);
+  assert.doesNotMatch(buy, /setCardYen/);
+  const rows = read("../app/resolute/pay-rows.ts");
+  assert.match(rows, /return \{ amount: `¥\$\{Number\(yen\.value\)\.toLocaleString\("en-US"\)\}`, usd: `\$\$\{Number\(usd\.value\)\}` \};/);
   // Japanese LP untouched.
   assert.doesNotMatch(read("../app/resolute/lp/landing.tsx"), /PriceSwitch|yenNote/);
 });

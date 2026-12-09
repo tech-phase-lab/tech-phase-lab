@@ -10,7 +10,7 @@
   }
   .bar {
     position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 84px minmax(0,1fr) minmax(0,1fr); align-items:end;
-    padding:8px 6px 10px; border-radius:22px;
+    padding:8px 6px 10px; border-radius:22px; --nav-pad-l:6px; --nav-pad-r:6px;
     background:linear-gradient(180deg,rgba(24,36,48,.92),rgba(13,20,28,.96));
     -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
     box-shadow:0 0 0 1px #223241,0 18px 40px -12px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06);
@@ -56,20 +56,24 @@
 @media (max-width:760px) {
   /* Room under the page so the last rows are never covered by the dock. */
   .spacer { display:block; height:calc(84px + env(safe-area-inset-bottom)); }
-  .browser { left:0; right:0; bottom:0; }
-  .browser .bar {
+  .browser, :global(html[data-nav-app="0"]) .auto { left:0; right:0; bottom:0; }
+  .browser .bar, :global(html[data-nav-app="0"]) .auto .bar {
     border-radius:20px 20px 0 0;
+    --nav-pad-l:max(6px, env(safe-area-inset-left)); --nav-pad-r:max(6px, env(safe-area-inset-right));
     padding:8px max(6px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     background:linear-gradient(180deg,rgba(14,22,31,.94),rgba(7,11,16,.97));
     -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);
     box-shadow:0 -10px 28px -14px rgba(0,0,0,.8);
     border-top:1px solid #2a3c4c;
   }
-  .browser .glow::after { border-radius:18px 18px 0 0; }
+  .browser .glow::after, :global(html[data-nav-app="0"]) .auto .glow::after { border-radius:18px 18px 0 0; }
   /* Same orb, raised less. */
-  .browser .bar .mid, .browser .bar .mid[aria-current="page"] { margin-top:-22px; }
+  .browser .bar .mid, .browser .bar .mid[aria-current="page"], :global(html[data-nav-app="0"]) .auto .bar .mid, :global(html[data-nav-app="0"]) .auto .bar .mid[aria-current="page"] { margin-top:-22px; }
 }
 @media (display-mode: standalone) { .spacer { display:none; } }
+/* Every page but the home screen (.auto): the pre-paint mark (lib/research/nav-mode-boot.ts) says browser ("0") or home-screen app ("1") before
+   the first paint, so the dock is drawn in its final form at once; the component's own check then adds .browser to the same effect. */
+:global(html[data-nav-app="1"]) .spacer { display:none; }
 @media (max-width:760px) and (prefers-reduced-motion:reduce) {
   .glow, .bar a, .orb { transition:none !important; }
   .live::after { animation:none !important; }
@@ -88,4 +92,5 @@
 @media (max-width:760px) {
   .dock { --resolute-left:0px; --resolute-right:0px; }
   .browser { --resolute-left:max(12px, env(safe-area-inset-left)); --resolute-right:max(12px, env(safe-area-inset-right)); }
+  :global(html[data-nav-app="0"]) .auto { --resolute-left:max(12px, env(safe-area-inset-left)); --resolute-right:max(12px, env(safe-area-inset-right)); }
 }

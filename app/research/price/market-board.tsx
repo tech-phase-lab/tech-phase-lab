@@ -8,8 +8,8 @@ import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
 import { extendedIsCurrent, shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
 import { PRE_COUNTDOWN_MS, bannerLine, closedBandClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, preMarketOpensAt, preMarketOpensLead, type ClosedDay } from "@/lib/research/us-market-session";
-import { DEFAULT_PERIOD, OTHER_PERIODS, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
-import { nextFlash, startFlash } from "@/lib/research/value-flash";
+import { DEFAULT_PERIOD, OTHER_PERIODS, firstCharts, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
+import { flashScope, nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
 import styles from "./board.module.css";
 import chartStyles from "./chart.module.css";
@@ -247,12 +247,16 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
   const indexQuotes = withSnapshot(INDEX_ETFS.map(item => item.id), board.items, snapshot), itemQuotes = withSnapshot(current.items.map(item => item.id), rows.items, snapshot);
   const entry = ALL.find(item => item.id === selected)!;
   const quote = indexQuotes?.[selected] ?? watched.items?.[selected] ?? itemQuotes?.[selected];
+  // Which read the big price comes from (the glow starts over when it changes; lib/research/value-flash.ts flashScope).
+  const priceSource = board.items?.[selected] ? "index" : !indexQuotes?.[selected] && watched.items?.[selected] ? "watched" : !indexQuotes?.[selected] && rows.items?.[selected] ? "rows" : "copy";
   const key = `${selected}:${period}`;
   const [reload, setReload] = useState(0);
   const intraday = isIntradayPeriod(period);
   // Every series read is kept while the page is open (owner, Nov 15): a period picked again shows at once (and goes on refreshing), and while a new period
   // is on its way the chart of the same symbol stays on the screen with a small spinner at its top right.
-  const store = useChartStore(key);
+  // Each tab's first chart from the server's snapshot is in the store from the first render (startup-followup, Dec 9): the first HTML already
+  // draws the chart instead of 「チャートを読み込み中…」 until the page's script has run the effect below.
+  const store = useChartStore(key, firstCharts(initialSnapshot));
   const { put, fresh } = store;
   useEffect(() => {
     // The レバETF tab draws no chart: nothing is read for it.
@@ -333,7 +337,7 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
           <span className={styles.colName}>{item.short}</span><span className={styles.colSub}>{ja ? item.sub.ja : item.sub.en}</span>
           <span className={styles.colPrice}>{q ? q.price.toFixed(1) : "—"}</span>
           <span className={`${styles.chip} ${styles[tn]}`}>{q?.percentChange == null ? "—" : signedPercent(q.percentChange)}</span>
-          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={item.id} ext={itemExt} label={sessionLabel} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none aria-hidden="true"><small>{sessionLabel}</small>+0.00%</span>)}
+          {/* Owner, Nov 28: a 時間外 line that has not moved (±0.00%), or one stamped inside the regular session, is left out (shownExtended). */}{extSlot && (itemExt ? <ExtLine id={flashScope(item.id, board.items?.[item.id] ? "index" : "copy")} ext={itemExt} label={sessionLabel} /> : <span className={`${styles.colExt} ${styles.extNone}`} data-ext-none aria-hidden="true"><small>{sessionLabel}</small>+0.00%</span>)}
         </button>;
       })}</div>
     </section>
@@ -351,7 +355,7 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
         ? <div className={styles.panelTitle}><h2 className={styles.panelName}>{index.short}</h2><span className={styles.panelSub}>{ja ? index.sub.ja : index.sub.en}</span></div>
         : <h2 className={styles.panelName}>{ja ? entry.ja : entry.en}</h2>}
         <div className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></div></div>
-      <div className={styles.big}><BigPrice scope={selected} value={shownPrice} text={shownPrice === null ? "—" : formatPrice(shownPrice, entry.kind)} />
+      <div className={styles.big}><BigPrice scope={flashScope(selected, priceSource)} value={shownPrice} text={shownPrice === null ? "—" : formatPrice(shownPrice, entry.kind)} />
         {quote?.percentChange != null && <span className={`${styles.chip} ${styles[tone]}`} style={{ fontSize: 13 }}>{signedPercent(quote.percentChange)}</span>}</div>
       {mode === "candles" && bar && <div className={styles.ohlc} aria-live="polite">
         <span><small>{t("始値", "Open")}</small><b>{num(bar.open)}</b></span><span><small>{t("高値", "High")}</small><b>{num(bar.high)}</b></span><span><small>{t("安値", "Low")}</small><b>{num(bar.low)}</b></span><span data-close="true"><small>{t("終値", "Close")}</small><b>{num(bar.close)}</b></span></div>}

@@ -6,7 +6,11 @@ import { usePathname } from "next/navigation";
 import NotesLoading from "./notes/loading";
 import Questions from "./qa/questions";
 import WeeklyIssues from "./weekly/issues";
-import GeneralNewsScreen from "./general-news/screen";
+import dynamic from "next/dynamic";
+
+// 注目トピック's screen (its news panel, ~80 KB of script) is fetched only when this fallback is drawn for that page. Imported statically
+// (Dec 8) it was loaded and run by every research page before it could respond, which made マーケット settle later (startup-followup, Dec 9).
+const GeneralNewsScreen = dynamic(() => import("./general-news/screen"));
 
 /** Lightweight route fallback; disappears as soon as the destination is ready. */
 export default function ResearchLoading() {

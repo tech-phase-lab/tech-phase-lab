@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
-import PayChoice, { type PayMethod } from "../pay-choice";
-import { CARD_FAILED, CARD_WAIT, cardPollDelay, postCardForm } from "@/lib/membership/billing-client";
+import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
+import { RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
 import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
-import { OwnedNotice } from "./owned";
+import { OwnedNotice, readCardAvailable, useBankState, useGuestCardAvailable } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -22,7 +23,9 @@ const errors: Record<string,[string,string]> = {
  PAYMENT_NOT_APPROVED:["PayPalでの承認が確認できません。","PayPal hasn’t confirmed your approval yet."],
  ORDER_NOT_FOUND:["このアカウントの注文を確認できません。","We couldn’t find this order for your account."],
 };
-export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,navigate=url=>window.location.assign(url)}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void}) {
+export default function LiveCheckoutScreen({orderId,language:initialLanguage,cancelled,salesEnabled,guest=false,signedIn=false,signIn,signingUp=false,accountLabel,renewal=false,initialCard,navigate=url=>window.location.assign(url)}: CheckoutProps & {salesEnabled:boolean;guest?:boolean;signedIn?:boolean;signIn?:(id:string|null)=>ReactNode;signingUp?:boolean;accountLabel?:string;renewal?:boolean;navigate?:(url:string)=>void;
+ /** The card answer already read with the purchase check (live-identity): the buy section opens with its final button. */
+ initialCard?:boolean}) {
  // No purchase-type choice here (owner, Nov 2026). Renewal by hand (Nov 19) is opened from the account screen's
  // 「通知サービスを更新」 button (?kind=renewal, signed-in members only) and reuses this screen's words.
  // One tick, one press (owner, Nov 24): the tick right above the button that created the order is the consent. Back from
@@ -40,23 +43,45 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  const lock=useRef(false),attempt=useRef<{kind:"initial"|"renewal";language:"ja"|"en";requestKey:string;consentAt:string}|null>(null);
  const en=language === "en", id=order?.orderId ?? orderId;
  // Card (ROBOT PAYMENT, yen only): offered to signed-in members when the server allows it for this account.
- const [cardAvailable,setCardAvailable]=useState(false);
- const [method,setMethod]=useState<PayMethod>("card");
+ const [cardAvailable,setCardAvailable]=useState(initialCard===true);
+ // 「購入する」 → お支払い方法 (owner pack resolute-paysheet-1209): the sheet is open while this holds the tick time.
+ const [sheet,setSheet]=useState<string|null>(null);
+ // Card without an account (resolute-paysheet-1209 §3): signed out, first purchase, while card is open to everyone.
+ const guestCard=useGuestCardAvailable(Boolean(guest && !signedIn && kind==="initial" && !orderId))===true;
  useEffect(()=>{
-  if(guest || !signedIn)return;
-  const controller=new AbortController();
-  fetch("/api/research/billing/live/card-available",{cache:"no-store",credentials:"same-origin",signal:controller.signal})
-   .then(r=>r.ok?r.json():null).then(v=>{if(!controller.signal.aborted)setCardAvailable(v?.card===true);}).catch(()=>{});
-  return ()=>controller.abort();
- },[guest,signedIn]);
- async function payByCard() {
+  if(guest || !signedIn || initialCard!==undefined)return;
+  let active=true;
+  void readCardAvailable().then(card=>{if(active)setCardAvailable(card);});
+  return ()=>{active=false;};
+ },[guest,signedIn,initialCard]);
+ // Bank transfer (owner pack resolute-bank-1209): Japanese page, members allowed card, while the service offers it.
+ const bankState=useBankState(Boolean(cardAvailable && signedIn && !guest && !en && kind==="initial"));
+ const bankAvailable=bankState?.available===true;
+ const member=Boolean(signedIn && !guest);
+ const rows=resoluteSheetRows({en,member,memberCard:cardAvailable,guestCard,bank:bankAvailable});
+ async function payByBank(consentAt:string) {
   if(lock.current)return;
-  const consentAt=consent.require(); if(!consentAt)return;
   lock.current=true; setBusy(true); setError("");
   try {
-   const data=await liveCheckoutRequest("card-orders",{kind,language,requestKey:crypto.randomUUID(),consentAt});
+   const data=await liveCheckoutRequest("bank-orders",{kind:"initial",language:"ja",requestKey:crypto.randomUUID(),consentAt});
    if(!data.form || typeof data.orderId !== "string")throw Error("PAYMENT_UNAVAILABLE");
-   postCardForm(data.form,{kind:"resolute",id:data.orderId});
+   postBankForm(data.form,data.orderId);
+  } catch(e) {
+   const code=e instanceof Error ? e.message : "PAYMENT_UNAVAILABLE";
+   // A bank order already waits for money: its お振込のご案内 instead of a second order.
+   if(code==="BANK_PENDING"){navigate("/resolute/bank");return;}
+   lock.current=false; setBusy(false); setError(code);
+  }
+ }
+ async function payByCard(consentAt:string) {
+  if(lock.current)return;
+  lock.current=true; setBusy(true); setError("");
+  try {
+   // Without an account: the guest session first, then a guest card order (the e-mail is typed on ROBOT PAYMENT's form).
+   if(!member)await liveCheckoutRequest("session",{},true);
+   const data=await liveCheckoutRequest("card-orders",{kind,language,requestKey:crypto.randomUUID(),consentAt},!member);
+   if(!data.form || typeof data.orderId !== "string")throw Error("PAYMENT_UNAVAILABLE");
+   postCardForm(data.form,{kind:"resolute",id:data.orderId,lang:language});
   } catch(e) { lock.current=false; setBusy(false); setError(e instanceof Error ? e.message : "PAYMENT_UNAVAILABLE"); }
  }
  useEffect(()=>{
@@ -96,10 +121,10 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   setLanguage(next);
   window.history.replaceState(null,"",checkoutUrl(next,id,cancelled,guest,kind==="renewal" && !id));
  }
- async function act(action:"create"|"complete"|"status"|"claim") {
+ async function act(action:"create"|"complete"|"status"|"claim",ticked?:string) {
   if(lock.current)return;
   if(["create","complete"].includes(action) && !salesEnabled){setError("PAYMENT_DISABLED");return;}
-  const consentAt=action==="create" ? consent.require() : null;
+  const consentAt=action==="create" ? ticked ?? consent.require() : null;
   if(action==="create" && !consentAt)return;
   generation.current++;lock.current=true;setBusy(true);setError("");
   try {
@@ -211,10 +236,20 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {!id && <>
    {kind==="initial" && <LaunchPrice en={en} />}
    {salesEnabled && <PaymentRows en={en} />}
-   {/* Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one button to the chosen method. */}
-   {salesEnabled && (cardAvailable ? <PayChoice en={en} value={method} onChange={setMethod}>{consentRow}</PayChoice> : consentRow)}
-   <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={cardAvailable ? method : "paypal"} onClick={()=>void (cardAvailable && method==="card" ? payByCard() : act("create"))}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):cardAvailable?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
+   {/* Card or bank offered (owner pack resolute-paysheet-1209): the consent row and one button; the button opens PRO's お支払い方法
+       sheet (card / PayPal / bank rows, words in pay-sheet.tsx), and a row goes straight on to that payment. Otherwise the PayPal button as before. */}
+   {salesEnabled && consentRow}
+   <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={sheetWanted(rows) ? "sheet" : "paypal"} onClick={()=>{
+    if(!sheetWanted(rows)){void act("create");return;}
+    if(lock.current)return;
+    const at=consent.require(); if(at)setSheet(at);
+   }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):sheetWanted(rows)?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    <ConsentError en={en} consent={consent} />
+   {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
+    onClose={()=>setSheet(null)} onChoose={next=>{
+     const at=sheet; setSheet(null); if(!at)return;
+     void (next==="card" && rows.card ? payByCard(at) : next==="bank" && rows.bank ? payByBank(at) : act("create",at));
+    }}/></div>}
   </>}
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}
   {order && !completingNow && <>

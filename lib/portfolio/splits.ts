@@ -25,7 +25,8 @@ const BROKER_LAG_DAYS = 4;
 
 export type Applied = { ticker: string; date: string; ratio: number };
 /** `splits`: how many of the latest open splits the reading undoes (0 for as stored). */
-export type Reading = { kind: "as-stored" | "pre-split" | "wrong-way"; factor: number; splits: number; shares: number; avgCostUsd: number };
+export type Reading = { kind: "as-stored" | "pre-split" | "wrong-way"; factor: number; splits: number; shares: number;
+  /** The lot's own currency: a dollar cost, or a yen cost on a lot whose screen showed only that (never both). */ avgCostUsd?: number; avgCostJpy?: number };
 /** `split`: the latest open split (the reader's choice is confirmed against it and every earlier one: the chosen numbers are today's). */
 export type Ambiguous = { key: string; ticker: string; source?: string; split: Split; splits: Split[]; readings: Reading[] };
 export type SplitOptions = {
@@ -38,11 +39,14 @@ export type SplitOptions = {
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const lotKey = (lot: Pick<Holding, "ticker" | "source">) => `${lot.ticker}|${lot.source ?? ""}`;
+/** The lot's cost per share ÷ factor, in the currency it was entered in (a yen-cost lot stays in yen). */
+const costs = (lot: Pick<Holding, "avgCostUsd" | "avgCostJpy">, factor: number) => lot.avgCostUsd !== undefined ? { avgCostUsd: round(lot.avgCostUsd / factor, 6) }
+  : lot.avgCostJpy !== undefined ? { avgCostJpy: round(lot.avgCostJpy / factor, 6) } : {};
 
 /** The readings offered, always in this order and never ordered or preselected by price: as stored first, then the lot as it was before
  * the latest one, two, … open splits (× their ratios), then (old-screen lots only) the same splits applied the wrong way round (× ratio²). */
 function readings(lot: Holding, open: readonly Split[], legacy: boolean): Reading[] {
-  const make = (kind: Reading["kind"], factor: number, splits: number): Reading => ({ kind, factor, splits, shares: round(lot.shares * factor, 6), avgCostUsd: round(lot.avgCostUsd / factor, 6) });
+  const make = (kind: Reading["kind"], factor: number, splits: number): Reading => ({ kind, factor, splits, shares: round(lot.shares * factor, 6), ...costs(lot, factor) });
   const latest = [...open].reverse();
   const products = latest.map((_, j) => latest.slice(0, j + 1).reduce((f, x) => f * x.ratio, 1));
   return [make("as-stored", 1, 0), ...products.map((f, j) => make("pre-split", f, j + 1)), ...(legacy ? products.map((f, j) => make("wrong-way", f * f, j + 1)) : [])];
@@ -82,7 +86,7 @@ export function adjustForSplits(holdings: readonly Holding[], splits: Readonly<R
     for (const split of used) if (!applied.some(a => a.ticker === lot.ticker && a.date === split.date)) applied.push({ ticker: lot.ticker, date: split.date, ratio: split.ratio });
     const checkedAt = lot.checkedAt && lot.checkedAt > basis ? lot.checkedAt : basis;
     const confirmed = used.length && !(lot.confirmedSplit && lot.confirmedSplit >= used[used.length - 1].date) ? { confirmedSplit: used[used.length - 1].date } : {};
-    return { ...lot, ...(factor === 1 ? {} : { shares: round(lot.shares * factor, 6), avgCostUsd: round(lot.avgCostUsd / factor, 6) }), checkedAt, basis: 2 as const, ...confirmed };
+    return { ...lot, ...(factor === 1 ? {} : { shares: round(lot.shares * factor, 6), ...costs(lot, factor) }), checkedAt, basis: 2 as const, ...confirmed };
   });
   return { holdings: next, applied, ambiguous };
 }
@@ -90,7 +94,7 @@ export function adjustForSplits(holdings: readonly Holding[], splits: Readonly<R
  * so a later split of the ticker, even one while the choice was pending, is still applied. */
 export function chooseReading(lots: readonly Holding[], choice: Ambiguous, reading: Reading): Holding[] {
   return lots.map(lot => lotKey(lot) !== choice.key ? lot
-    : { ...lot, shares: reading.shares, avgCostUsd: reading.avgCostUsd, checkedAt: choice.split.date, basis: 2 as const, confirmedSplit: choice.split.date });
+    : { ...lot, shares: reading.shares, ...costs(reading, 1), checkedAt: choice.split.date, basis: 2 as const, confirmedSplit: choice.split.date });
 }
 /** The splits known without asking the provider (the manual list), for the held tickers that have any. */
 export function knownSplits(tickers: readonly string[]): Record<string, Split[]> {

@@ -33,13 +33,13 @@ export function rateOn(history: FxHistory, day: string): number | null {
  * Display only: the derived rate is never written back, so the stored lot keeps what was entered. */
 export function withPurchaseFx(lots: readonly Holding[], history: FxHistory | null): Holding[] {
   return lots.map(lot => {
-    if (lot.avgCostFx !== undefined || !lot.boughtOn || !history) return lot;
+    if (lot.avgCostFx !== undefined || lot.avgCostUsd === undefined || !lot.boughtOn || !history) return lot;
     const rate = rateOn(history, lot.boughtOn);
     return rate === null ? lot : { ...lot, avgCostFx: rate };
   });
 }
 
 /** Lots that have neither a yen rate nor a purchase day: the screen asks for the day (default today), so the yen gain is never missing. */
-export const needsPurchaseDay = (lots: readonly Holding[]) => lots.filter(lot => lot.avgCostFx === undefined && !lot.boughtOn);
+export const needsPurchaseDay = (lots: readonly Holding[]) => lots.filter(lot => lot.avgCostFx === undefined && lot.avgCostUsd !== undefined && !lot.boughtOn);
 /** Whether the shared series has to be read at all: only when some lot's rate comes from its purchase day. */
-export const usesFxHistory = (lots: readonly Holding[]) => lots.some(lot => lot.avgCostFx === undefined && !!lot.boughtOn);
+export const usesFxHistory = (lots: readonly Holding[]) => lots.some(lot => lot.avgCostFx === undefined && lot.avgCostUsd !== undefined && !!lot.boughtOn);

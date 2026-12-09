@@ -147,7 +147,7 @@ test('rendered account does not show MFA off or silently hide unavailable purcha
 
 test("returning to the account page refreshes silently: no skeleton, an open sheet keeps its input", () => {
   const view = readFileSync(new URL("../app/research/account/account-view.tsx", import.meta.url), "utf8");
-  const resume = view.slice(view.indexOf("const resume = () =>"), view.indexOf('window.addEventListener("focus", resume)'));
+  const resume = view.slice(view.indexOf("const resume = (event?: Event) =>"), view.indexOf('window.addEventListener("focus", resume)'));
   assert.ok(resume.includes("setTick"));
   assert.doesNotMatch(resume, /setProfile|setContract|setResolute/);
   assert.match(view, /setProfile\(prev => prev\.state === "ok" \? prev : \{ state: "error" \}\)/);

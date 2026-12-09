@@ -12,6 +12,8 @@ import {
 } from "@/lib/research/whale-moves";
 import Phrases from "../phrases";
 import styles from "./whales.module.css";
+import { takeEarlyRead } from "@/lib/research/early-read";
+import { WHALES_URL } from "@/lib/research/whale-moves";
 
 /** クジラの足あと / Whale Tracks (owner, Nov 22: the English name was Whale Moves). Internal names (whales, WHALE_MOVES_ENABLED) stay. */
 export const WHALE_TRACKS = { ja: "クジラの足あと", en: "Whale Tracks" } as const;
@@ -55,9 +57,12 @@ function useWhaleMoves(plan: "free" | "pro" | null) {
   useEffect(() => {
     if (!allowed) return;
     const controller = new AbortController();
-    fetch("/api/research/whales", { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        const body = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+    // The first read may already be on its way from the page's first HTML (page.tsx, a reader with a session; lib/research/early-read.ts).
+    const early = takeEarlyRead(WHALES_URL);
+    (early ?? fetch(WHALES_URL, { cache: "no-store", signal: controller.signal }).then(async response => ({ ok: response.ok, body: await response.json().catch(() => null) as Record<string, unknown> | null })))
+      .then(response => {
+        if (controller.signal.aborted) return;
+        const body = response.body as { ok?: boolean; error?: string } | null;
         if (response.ok && body?.ok) { const snapshot = parseWhaleSnapshot(body); setData(snapshot); setState("ready"); setRefused(false); store(snapshot); return; }
         const error = body?.error;
         if (error === "sign-in" || error === "pro-required") {
@@ -218,7 +223,10 @@ export default function WhaleMovesScreen() {
 
   return <ResearchToolShell lang={lang} setLang={setLang} title={t(WHALE_TRACKS.ja, WHALE_TRACKS.en)} showHeading={false} description="">
     <WhaleTracksSheet ja={ja}>
-      {plan === null && <p role="status" className={styles.note}>{t("会員情報を確認中…", "Checking membership…")}</p>}
+      {/* While the membership check runs (a signed-in reader this device does not remember yet), the page stands in its PRO loading form —
+          the tabs and 「データを読み込み中…」 — instead of a 「会員情報を確認中…」 line that the tabs then replace (startup-followup, Dec 9).
+          The data itself still comes only from the API, which checks membership; a FREE answer shows the PRO notice as before. */}
+      {plan === null && <><WhaleTabBar tab={tab} onChange={setTab} ja={ja} /><p role="status" className={styles.note}>{t("データを読み込み中…", "Loading data…")}</p></>}
       {plan === "free" && <div className={styles.lock}>
         <p>{t("クジラの足あとはPRO会員限定です", "Whale Tracks is available to PRO members")}</p>
         <Link href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "Learn about Tech Phase PRO")}</Link>

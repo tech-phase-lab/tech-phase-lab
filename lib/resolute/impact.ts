@@ -35,8 +35,9 @@ export function storyImpact(h:ImpactHints|null|undefined,member:ImpactMember):Im
  return {level,position:level*25+within,logos};
 }
 /** The member's held stocks with their weight in the portfolio (by cost), from the PRO asset tool's holdings on this device. */
-export function heldWeights(holdings:readonly {ticker:string;shares:number;avgCostUsd:number}[]):{ticker:string;weight:number}[]{
- const by=new Map<string,number>();for(const h of holdings)by.set(h.ticker,(by.get(h.ticker)??0)+h.shares*h.avgCostUsd);
+/** A lot with a yen cost only (no dollar cost, PRO portfolio 12/9) is held but adds no dollar cost: yen and dollars are not added together. */
+export function heldWeights(holdings:readonly {ticker:string;shares:number;avgCostUsd?:number}[]):{ticker:string;weight:number}[]{
+ const by=new Map<string,number>();for(const h of holdings)by.set(h.ticker,(by.get(h.ticker)??0)+h.shares*(h.avgCostUsd??0));
  const total=[...by.values()].reduce((a,b)=>a+b,0);
  return [...by].map(([ticker,v])=>({ticker,weight:total>0?v/total:0}));
 }

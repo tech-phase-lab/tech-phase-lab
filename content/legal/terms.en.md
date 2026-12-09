@@ -113,8 +113,9 @@ The Japanese version of these Terms is the original, and if the English version 
 1. The Product costs JPY 9,800 (tax included) from March 1, 2027. Until the end of February 2027, it is sold at the launch price of JPY 7,980 (tax included).
 2. A purchase is completed when payment is completed.
 3. You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.
-4. You can start using the Product within 2 days after payment is completed.
-5. The English version is sold in U.S. dollars, at the prices shown on the English pages.
+4. In the Japanese version, you can also pay by bank transfer. The purchase is completed when the payment is confirmed. If the payment is not received by the deadline, the order is cancelled. Bank transfer fees are paid by the user.
+5. You can start using the Product within 2 days after payment is completed.
+6. The English version is sold in U.S. dollars, at the prices shown on the English pages.
 
 ## Article 20 (Gauge and Notifications)
 

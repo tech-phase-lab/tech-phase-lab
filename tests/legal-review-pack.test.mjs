@@ -122,7 +122,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
   const CARD_JA = "カードはVisa、Mastercard、JCB、American Express、Diners Clubが使え、日本円で決済します。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。";
   const CARD_EN = "We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.";
-  assert.ok(termsJa.includes(`3. 支払方法は、クレジットカードかPayPalです。${CARD_JA}`) && termsJa.includes(`1. PROプランの料金は、クレジットカードかPayPalで支払います。${CARD_JA}月額は毎月`));
+  assert.ok(termsJa.includes(`3. 支払方法は、クレジットカード、PayPal、銀行振込です。${CARD_JA}`) && termsJa.includes(`1. PROプランの料金は、クレジットカードかPayPalで支払います。${CARD_JA}月額は毎月`));
   assert.ok(termsJa.includes("4. クレジットカードで支払う時は、株式会社ROBOT PAYMENTがカードの情報を管理します。PayPalで支払う時は、PayPalが管理します。運営者はカード番号を受け取りません。"));
   assert.ok(termsEn.includes(`3. You can pay by credit card or PayPal. ${CARD_EN}`) && termsEn.includes(`1. PRO plan fees are paid by credit card or PayPal. ${CARD_EN} Monthly plans`));
   assert.ok(termsEn.includes("4. When you pay by credit card, ROBOT PAYMENT Inc. manages your card details. When you pay with PayPal, PayPal manages them. The Operator never receives your card number."));
@@ -132,13 +132,23 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // 案B (owner, Dec 3): no 「お支払い後、この画面に戻ります。」 note on the RESOLUTE purchase screen.
   assert.ok(!/この画面に戻ります|come back here/.test(live));
   // ROBOT PAYMENT (owner pack 2026-12-03 §6): the card-processor sentence follows the payment method in both tables.
-  assert.equal(commerceJa.split(`| 支払方法 | ${PM}でお支払いいただけます。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |`).length - 1, 2);
+  assert.equal(commerceJa.split(`| 支払方法 | ${PM}でお支払いいただけます。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |`).length - 1, 1);
+  // Owner, Dec 9: RESOLUTE adds bank transfer; its 支払方法 is just the three names (plus ROBOT PAYMENT's required sentence).
+  assert.equal(commerceJa.split("| 支払方法 | クレジットカード、PayPal、銀行振込。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |").length - 1, 1);
+  assert.ok(commerceJa.slice(commerceJa.indexOf("## RESOLUTE")).includes("| 支払時期 | 申込時に支払います。銀行振込は、注文から7日以内にお振り込みください。"));
+  assert.ok(termsJa.includes("4. 銀行振込のときは、入金を確認した時に購入が成立します。期限までに入金がないときは、注文は取り消されます。振込手数料は利用者の負担です。\n\n5. 決済完了後2日以内に利用を開始できます。"));
   assert.equal(commerceEn.split(`| Payment method | ${PE}. Credit card payments are processed by ROBOT PAYMENT Inc. |`).length - 1, 2);
   assert.ok(termsJa.includes("5. 利用者は、更新日の前日までに、アカウント画面から自動更新を止められます。"));
   assert.ok(commerceJa.includes("| 通知機能の更新 | 1年ごとに自動で更新します。"));
-  // No bank transfer anywhere, and nothing says RESOLUTE is never renewed or charged automatically any more.
+  // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
+  // The RESOLUTE checkout screen may offer ROBOT PAYMENT bank transfer (owner pack resolute-bank-1209); the legal texts are unchanged.
   const mail = read("../services/resolute-api/payments/recovery.mjs");
-  const everywhere = { termsJa, termsEn, privacyJa, privacyEn, commerceJa, commerceEn, lp, lpEn, live, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
+  assert.ok(!/銀行振込|振込手数料|振込先/.test(live), "live: no bank-transfer wording in the checkout screen itself (the choice box says it)");
+  // Owner, Dec 9: bank transfer is named in the Japanese terms (第19条) and the RESOLUTE 特商法 table only; PRO and English stay without it.
+  assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"))));
+  assert.ok(!/銀行振込/.test(commerceJa.slice(0, commerceJa.indexOf("## RESOLUTE"))));
+  assert.ok(!/bank transfer/i.test(termsEn.slice(0, termsEn.indexOf("## Article 19")) + termsEn.slice(termsEn.indexOf("## Article 20"))));
+  const everywhere = { privacyJa, privacyEn, commerceEn, lp, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
   for (const [name, text] of Object.entries(everywhere)) assert.ok(!/銀行振込|振込手数料|振込先|bank transfer/i.test(text), `${name}: bank transfer`);
   const resoluteOnly = { lp, lpEn, live, mail, lines: JSON.stringify(legalModule("../../legal/agree-button").RESOLUTE_CHECKOUT_LINES),
     terms21: termsJa.slice(termsJa.indexOf("## 第21条")), terms21En: termsEn.slice(termsEn.indexOf("## Article 21")), commerceResolute: commerceJa.slice(commerceJa.indexOf("## RESOLUTE")), commerceResoluteEn: commerceEn.slice(commerceEn.indexOf("## RESOLUTE")) };

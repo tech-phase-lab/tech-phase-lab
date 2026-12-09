@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, preloadPaypal, readPaypalClient, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -14,6 +14,9 @@ import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { FreeCard, ProFeatures } from "../plan-cards";
 import { contractComplete, formatAmount, freeMayCheckout, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
 import styles from "./account.module.css";
+/** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
+ * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
+const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 
 export type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
 type ViewAs = "owner" | "free" | "pro";
@@ -104,6 +107,9 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   useEffect(() => {
     if (!mode) return;
     const controller = new AbortController();
+    // PayPal's script starts downloading now with the id this device last saw; the button waits for the fresh id below.
+    const known = rememberedPaypalClient(mode);
+    if (known) hintPaypalSdk(known);
     readPaypalClient(mode, controller.signal)
       .then(value => { if (!controller.signal.aborted) setPaypalClient(value); })
       .catch(() => { if (!controller.signal.aborted) setPaypalClient("none"); });
@@ -166,8 +172,9 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
 
   useEffect(() => {
     let lastRefresh = 0;
-    const resume = () => {
-      if (document.visibilityState !== "visible" || Date.now() - lastRefresh < 1000) return;
+    const resume = (event?: Event) => {
+      // The first load's own pageshow is not a return: the reads above have just started (they ran twice before, Dec 9).
+      if (firstLoadPageshow(event) || document.visibilityState !== "visible" || Date.now() - lastRefresh < 1000) return;
       lastRefresh = Date.now();
       // Silent: what is on screen stays (and an open sheet keeps its input) until the new answers arrive.
       setTick(v => v + 1);
