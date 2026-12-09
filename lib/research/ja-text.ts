@@ -13,6 +13,8 @@ export const PERSON_SPELLINGS: Record<string, string> = {
   "ジャイシュリー・ウラル": "ジェイシュリー・ウラル", "ジェイシュリー・ウラール": "ジェイシュリー・ウラル",
   // Owner, Dec 10: Kevin Warsh is always ウォーシュ. Full-name variants first, then the bare surname.
   "ケビン・ワーシュ": "ケビン・ウォーシュ", "ケヴィン・ワーシュ": "ケビン・ウォーシュ", "ケヴィン・ウォーシュ": "ケビン・ウォーシュ", "ワーシュ": "ウォーシュ",
+  // Owner, Dec 10: GE Vernova is GEベルノバ (its Japanese site), never ゲルノバ / ヴァーノバ.
+  "ゲルノバ": "ベルノバ", "ヴァーノバ": "ベルノバ", "ヴェルノバ": "ベルノバ",
 };
 /** Person spellings applied to every Japanese string in a value (注目トピック and the other news payloads; owner, Dec 10: ワーシュ). */
 export function respellPeople<T>(value: T): T {

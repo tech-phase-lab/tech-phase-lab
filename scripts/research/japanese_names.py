@@ -40,7 +40,7 @@ def people_line():
 
 
 # A surname written alone (「ワーシュ議長」) keeps the surname only (owner, Dec 10).
-SURNAMES = {'ワーシュ': 'ウォーシュ'}
+SURNAMES = {'ワーシュ': 'ウォーシュ', 'ゲルノバ': 'ベルノバ', 'ヴァーノバ': 'ベルノバ', 'ヴェルノバ': 'ベルノバ'}
 
 
 def person_spelling(ja):
