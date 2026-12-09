@@ -28,6 +28,8 @@ PEOPLE = {
     'Elon Musk': ('イーロン・マスク', ()),
     'Rene Haas': ('ルネ・ハース', ('レネ・ハース',)),
     'Jayshree Ullal': ('ジェイシュリー・ウラル', ('ジャイシュリー・ウラル', 'ジェイシュリー・ウラール')),
+    # Owner, Dec 10: Fed Chair Kevin Warsh is always ウォーシュ (注目トピック showed 「ワーシュ」).
+    'Kevin Warsh': ('ケビン・ウォーシュ', ('ケビン・ワーシュ', 'ケヴィン・ワーシュ', 'ケヴィン・ウォーシュ')),
 }
 
 
@@ -37,11 +39,17 @@ def people_line():
             ' e.g. Huang = フアン): ' + pairs + '.')
 
 
+# A surname written alone (「ワーシュ議長」) keeps the surname only (owner, Dec 10).
+SURNAMES = {'ワーシュ': 'ウォーシュ'}
+
+
 def person_spelling(ja):
     """``ja`` with every known variant spelling of a listed person's full name replaced by the one spelling."""
     for spelling, variants in PEOPLE.values():
         for variant in variants:
             ja = ja.replace(variant, spelling)
+    for variant, spelling in SURNAMES.items():
+        ja = ja.replace(variant, spelling)
     return ja
 
 
@@ -51,6 +59,9 @@ def person_variant(ja):
         for variant in variants:
             if variant in (ja or ''):
                 return variant
+    for variant in SURNAMES:
+        if variant in (ja or ''):
+            return variant
     return None
 
 

@@ -11,7 +11,20 @@ export const PERSON_SPELLINGS: Record<string, string> = {
   "サンダー・ピチャイ": "スンダー・ピチャイ", "スンダル・ピチャイ": "スンダー・ピチャイ",
   "サム・オルトマン": "サム・アルトマン", "レネ・ハース": "ルネ・ハース",
   "ジャイシュリー・ウラル": "ジェイシュリー・ウラル", "ジェイシュリー・ウラール": "ジェイシュリー・ウラル",
+  // Owner, Dec 10: Kevin Warsh is always ウォーシュ. Full-name variants first, then the bare surname.
+  "ケビン・ワーシュ": "ケビン・ウォーシュ", "ケヴィン・ワーシュ": "ケビン・ウォーシュ", "ケヴィン・ウォーシュ": "ケビン・ウォーシュ", "ワーシュ": "ウォーシュ",
 };
+/** Person spellings applied to every Japanese string in a value (注目トピック and the other news payloads; owner, Dec 10: ワーシュ). */
+export function respellPeople<T>(value: T): T {
+  if (typeof value === "string") {
+    let out: string = value;
+    if (/[ァ-ヶ]/.test(out)) for (const [variant, spelling] of Object.entries(PERSON_SPELLINGS)) out = out.replaceAll(variant, spelling);
+    return out as T;
+  }
+  if (Array.isArray(value)) return value.map(respellPeople) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, respellPeople(v)])) as T;
+  return value;
+}
 export function tidyJapanese(text: string): string {
   if (!/[぀-ヿ㐀-鿿]/.test(text)) return text;
   let plain = text.replaceAll(JOINER, "").replace(/）、/g, "）");
