@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 let source=readFileSync(new URL('../lib/account/server.ts',import.meta.url),'utf8');
 source=source.replace("import 'server-only';",'')
- .replace("import {auth,clerkClient} from '@clerk/nextjs/server';",'const auth=async()=>globalThis.__accountTest.auth; const clerkClient=async()=>globalThis.__accountTest.client;')
- .replace("import {getMembership} from '@/lib/membership/server';",'const getMembership=async()=>globalThis.__accountTest.member;')
+ .replace("import {auth} from '@clerk/nextjs/server';",'const auth=async()=>globalThis.__accountTest.auth; const clerkClient=async()=>globalThis.__accountTest.client;')
+ .replace("import {getClerkUser,getMembership} from '@/lib/membership/server';",'const getMembership=async()=>globalThis.__accountTest.member; const getClerkUser=async id=>(await clerkClient()).users.getUser(id);')
  .replace("import {isOwnerAccount} from '@/lib/membership/entitlements';",'const isOwnerAccount=id=>id==="owner";')
  .replace("import {liveTransportConfig} from '@/services/tech-phase-billing/live-transport.mjs';",'const liveTransportConfig=()=>{throw Error("not-configured");};')
  .replace("import {bounded} from '@/services/tech-phase-billing/transport.mjs';",`import {bounded} from '${new URL('../services/tech-phase-billing/transport.mjs',import.meta.url)}';`)

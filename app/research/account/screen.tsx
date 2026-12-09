@@ -13,6 +13,9 @@ import styles from "./styles.module.css";
 import accountStyles from "./account.module.css";
 import ProOfferCard from "../pro-offer-card";
 import { FreeCard, ProFeatures } from "../plan-cards";
+/** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
+ * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
+const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 const subscribeReturn = () => () => {};
 // After a member deletes their account the screen only waits for the sign-out and the move to the home page (owner, Dec 6:
 // a membership/sign-in message flashed there). The deletion sets this flag and sends the event; the screen then shows nothing.
@@ -66,8 +69,9 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
     if (!isLoaded || !isSignedIn) return;
     let lastResume = 0;
     const refresh = () => setRetry(value => value + 1);
-    const resume = () => {
-      if (document.visibilityState !== "visible" || Date.now() - lastResume < 1000) return;
+    const resume = (event?: Event) => {
+      // The first load's own pageshow is not a return: the membership read above has just started.
+      if (firstLoadPageshow(event) || document.visibilityState !== "visible" || Date.now() - lastResume < 1000) return;
       lastResume = Date.now(); refresh();
     };
     // Re-read the server at expiry instead of retaining an old PRO account card.
