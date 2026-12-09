@@ -77,7 +77,7 @@ test("§2: the seven conversions of the instruction pack, in Japanese and Englis
 test("§1: two headline lines, the quarter and the first two figures, with no ticker", () => {
   assert.deepEqual(earningsHeadline(snow).lines, {
     ja: { period: "Q3 FY2027決算", figures: ["売上17.35億ドル", "EPS −$0.65"] },
-    en: { period: "Q3 FY2027 earnings", figures: ["Revenue $1.735B", "EPS -$0.65"] } });
+    en: { period: "Q3 FY2027 earnings", figures: ["Rev $1.7B", "EPS -$0.65"] } });
   assert.deepEqual(earningsHeadline(crm).lines.ja, { period: "Q3 FY2027決算", figures: ["売上116.3億ドル", "EPS $2.47"] });
   for (const brief of [snow, crm, tsm]) {
     const { ja, en, lines } = earningsHeadline(brief);
@@ -197,7 +197,7 @@ test("earnings-yoy-1209 §1/§2/§4: no dots, white values, the change right of 
   const flash = flashRows({ resultBriefs: [withYear] }, {}, "ja").find(row => row.kind === "earnings").flash;
   assert.deepEqual(flash.table.map(row => row.change), [{ text: "+28.5%", tone: "up" }, { text: "改善", tone: "up" }, null]);
   const html = renderToStaticMarkup(createElement(EarningsFlash, { flash, lang: "ja", open: true }));
-  assert.match(html, /<span class="name"><span class="label">revenue<\/span><span class="change up">\+28\.5%<\/span><\/span><span class="value">17\.35億ドル<\/span>/);
+  assert.match(html, /<span class="name"><span class="label">売上高<\/span><span class="change up">\+28\.5%<\/span><\/span><span class="value">17\.35億ドル<\/span>/);
   assert.match(html, /<span class="change up">改善<\/span><\/span><span class="value">−\$0\.65<\/span>/, "a negative value is white");
   assert.match(html, /<p class="footnote">色つきの数字は前年同期と比べた変化<\/p>/);
   assert.doesNotMatch(html, /trend|前の四半期/);
@@ -207,4 +207,49 @@ test("earnings-yoy-1209 §1/§2/§4: no dots, white values, the change right of 
   const none = flashRows({ resultBriefs: [crm] }, {}, "ja").find(row => row.kind === "earnings").flash;
   const plain = renderToStaticMarkup(createElement(EarningsFlash, { flash: none, lang: "ja", open: true }));
   assert.doesNotMatch(plain, /class="change|footnote|前年同期/);
+});
+
+test("Dec 9 fixes: standard names whatever the filing calls them, one period form, short English headline", async () => {
+  const history = JSON.parse(readFileSync(new URL("../lib/research/earnings-results-history.json", import.meta.url), "utf8")).resultBriefs;
+  const of = ticker => history.find(brief => brief.ticker === ticker);
+  // SK hynix: 「当期利益（暫定・兆ウォン）」 is 純損益; the unit comes from the value
+  assert.deepEqual(earningsHeadline(of("SKHY")).lines.ja.figures, ["売上₩104.62兆", "純損益₩39.78兆"]);
+  assert.deepEqual(earningsFlashTable([of("SKHY")], "ja").map(row => row.label), ["売上高", "純損益", "営業損益"]);
+  assert.deepEqual(earningsFlashTable([of("SKHY")], "en").map(row => row.label), ["Revenue", "Net income", "Operating income"]);
+  // a full-year outlook is not called the next quarter's
+  assert.equal(earningsFlashTable([of("CRWV")], "ja").at(-1).label, "通期売上見通し");
+  assert.equal(earningsFlashTable([of("CRWV")], "en").at(-1).label, "FY revenue guide");
+  assert.equal(earningsFlashTable([of("NBIS")], "en").find(row => row.key === "adjusted-net-income").label, "Adj. net income");
+  // periods
+  assert.equal(earningsHeadline(of("LRCX")).lines.ja.period, "Q1 FY2027決算", "Lam Research's 「Sep 2026 quarter」");
+  assert.equal(earningsHeadline(of("ARM")).lines.ja.period, "Q2 FY2027決算", "Arm's 「Q2 FYE27」");
+  assert.equal(earningsHeadline(of("TSM")).lines.ja.period, "Q3 2026決算");
+  for (const brief of history) {
+    const headline = earningsHeadline(brief);
+    if (!headline) continue;
+    assert.match(headline.lines.ja.period, /^Q[1-4] (?:FY)?20\d\d決算$/, `${brief.ticker}: ${headline.lines.ja.period}`);
+    assert.doesNotMatch(headline.lines.ja.period, /quarter|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|FYE/i);
+    assert.doesNotMatch(headline.lines.en.figures.join(" "), /\d\.\d{2,}B|Revenue|\/ \(loss\)/, `${brief.ticker}: ${headline.lines.en.figures}`);
+  }
+  // English headline: Rev, one decimal in B, T for trillions
+  assert.deepEqual(earningsHeadline(of("AMZN")).lines.en.figures, ["Rev $201.9B", "EPS $1.89"]);
+  assert.deepEqual(earningsHeadline(of("TSM")).lines.en.figures, ["Rev NT$1.49T", "EPS NT$29.43"]);
+  assert.deepEqual(earningsHeadline(of("NBIS")).lines.en.figures, ["Rev $980.8M", "Net income -$37.5M"]);
+});
+
+test("choice A (pending, off): a second figure that is the net income reads 黒字 / 赤字 only when switched on", async () => {
+  const { flashHeadlineOptions } = await import("../lib/research/result-news.ts");
+  const history = JSON.parse(readFileSync(new URL("../lib/research/earnings-results-history.json", import.meta.url), "utf8")).resultBriefs;
+  const of = ticker => history.find(brief => brief.ticker === ticker);
+  assert.equal(flashHeadlineOptions.profitWords, false, "off until the owner decides");
+  assert.deepEqual(earningsHeadline(of("NBIS")).lines.ja.figures, ["売上9.81億ドル", "純損益−3,750万ドル"]);
+  flashHeadlineOptions.profitWords = true;
+  try {
+    assert.deepEqual(earningsHeadline(of("NBIS")).lines.ja.figures, ["売上9.81億ドル", "赤字3,750万ドル"]);
+    assert.deepEqual(earningsHeadline(of("IONQ")).lines.ja.figures, ["売上1.74億ドル", "黒字5.64億ドル"]);
+    assert.deepEqual(earningsHeadline(of("NBIS")).lines.en.figures, ["Rev $980.8M", "Loss $37.5M"]);
+    assert.deepEqual(earningsHeadline(of("IONQ")).lines.en.figures, ["Rev $173.8M", "Profit $564M"]);
+    assert.deepEqual(earningsHeadline(of("NVDA")).lines.ja.figures.length, 2);
+    assert.match(earningsHeadline(of("NVDA")).lines.ja.figures[1], /^EPS /, "EPS second: unchanged");
+  } finally { flashHeadlineOptions.profitWords = false; }
 });
