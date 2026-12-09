@@ -4,6 +4,8 @@ import { clerkAppearance } from "@/lib/clerk-appearance";
 import { auth } from "@clerk/nextjs/server";
 import { sandboxTester } from "@/lib/resolute/sandbox-access";
 import { membershipConfigured } from "@/lib/membership/server";
+import { redirect } from "next/navigation";
+import { waitingBankOrder } from "@/lib/resolute/bank-server";
 import CheckoutIdentity from "./identity";
 import LiveCheckoutIdentity from "./live-identity";
 import LiveCheckoutScreen from "./live-screen";
@@ -20,6 +22,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
  if (live) {
   if (!membershipConfigured()) return <LiveCheckoutScreen orderId={null} language={language} cancelled={false} salesEnabled={false}/>;
   const guestOrder = Boolean(order && params.guest === "1");
+  // A bank transfer still waiting for money (owner pack resolute-bank-1209 §3-3): a new first purchase opens お振込のご案内 instead.
+  if(!order && params.kind !== "renewal" && process.env.ROBOT_PAYMENT_BANK_ENABLED === "true") {
+   let waiting: string | null = null;
+   try { const session = await auth(); waiting = session.userId ? await waitingBankOrder(await session.getToken()) : null; } catch { waiting = null; }
+   if(waiting) redirect(`/resolute/bank?order=${waiting}`);
+  }
   return <ClerkProvider appearance={clerkAppearance} signInUrl="/resolute/checkout" signUpUrl="/research/account/sign-up">
    <LiveCheckoutIdentity signingUp={params.signup === "1"} guestOrder={guestOrder} guestEnabled={process.env.RESOLUTE_GUEST_CHECKOUT_ENABLED === "true"} orderId={order} language={language} cancelled={params.cancel === "1"} salesEnabled={process.env.RESOLUTE_LIVE_SALES_ENABLED === "true"} renewal={params.kind === "renewal" && !order}/>
   </ClerkProvider>;

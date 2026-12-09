@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 import { isHqAuditAccount, isOwnerAccount } from "@/lib/membership/entitlements";
 import { fetchResoluteEntitlements } from "@/lib/resolute/transport";
-import { cardCheckoutAllowed } from "@/lib/membership/card-payment";
+import { bankCheckoutAllowed, cardCheckoutAllowed } from "@/lib/membership/card-payment";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,15 +28,18 @@ async function handle(request: Request, context: { params: Promise<{ action: str
     // Card (ROBOT PAYMENT) orders: members allowed to see card checkout only (flag + audience/testers + owner accounts).
     if (path === "card-orders" && !cardCheckoutAllowed(process.env, userId))
       return Response.json({ error: "PAYMENT_DISABLED" }, { status: 503, headers });
-    if (request.method === "POST" && (route === "orders" || path === "card-orders") && userId) {
+    // Bank transfer (RESOLUTE, owner pack resolute-bank-1209): the same members as card, and only while ROBOT_PAYMENT_BANK_ENABLED is on.
+    if (path === "bank-orders" && !bankCheckoutAllowed(process.env, userId))
+      return Response.json({ error: "PAYMENT_DISABLED" }, { status: 503, headers });
+    if (request.method === "POST" && (route === "orders" || path === "card-orders" || path === "bank-orders") && userId) {
       if (isOwnerAccount(userId) || isHqAuditAccount(userId)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
       if (guest && await ownsResolute(getToken)) return Response.json({ error: "ALREADY_PURCHASED" }, { status: 409, headers });
     }
     // HQ audit account (owner, Nov 30): RESOLUTE member screens only; no purchase, claim or renewal change.
     if (isHqAuditAccount(userId) && request.method !== "GET")
       return Response.json({ error: "PAYMENT_ACCESS_DENIED" }, { status: 403, headers });
-    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "card-orders", "card-confirm", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
-        !(request.method === "GET" && ((!guest && (path === "audit" || path === "access" || path === "auto-renewal")) || /^orders\/[0-9a-f-]{36}$/i.test(route))))
+    if (!(request.method === "POST" && (guest ? ["session", "orders", "capture"] : ["orders", "card-orders", "bank-orders", "card-confirm", "capture", "claim", "recovery/claim", "auto-renewal"]).includes(route)) &&
+        !(request.method === "GET" && ((!guest && (path === "audit" || path === "access" || path === "auto-renewal" || path === "bank-pending" || /^bank-orders\/[0-9a-f-]{36}$/i.test(path))) || /^orders\/[0-9a-f-]{36}$/i.test(route))))
       return Response.json({ error: "NOT_FOUND" }, { status: 404, headers });
     // Stopping automatic renewal must work even while sales are closed.
     if (request.method === "POST" && path !== "card-confirm" && !["claim", "recovery/claim", "auto-renewal"].includes(path) && process.env.RESOLUTE_LIVE_SALES_ENABLED !== "true")

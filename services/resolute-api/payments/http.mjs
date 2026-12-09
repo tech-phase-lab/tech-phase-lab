@@ -68,6 +68,11 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
         if(route === base+'/capture' && request.method === 'POST') return json(await engine.capture(user,await readJson(request,2048)));
         if(!guestPath && path === base+'/card-orders' && request.method === 'POST') return json(await engine.cardCreate(user,await readJson(request,2048)));
         if(!guestPath && path === base+'/card-confirm' && request.method === 'POST') return json(await engine.cardConfirm(user,await readJson(request,2048)));
+        // Bank transfer (members only): create the order and its form, read one order for 案内, and the order still waiting for money.
+        if(environment === 'live' && !guestPath && path === base+'/bank-orders' && request.method === 'POST') return json(await engine.bankCreate(user,await readJson(request,2048)));
+        if(environment === 'live' && !guestPath && path === base+'/bank-pending' && request.method === 'GET') return json(await engine.bankPending(user));
+        const bankMatch=environment === 'live' && !guestPath ? path.slice(base.length).match(/^\/bank-orders\/([0-9a-f-]{36})$/i) : null;
+        if(bankMatch && request.method === 'GET') return json(await engine.bankOrder(user,bankMatch[1]));
         if(path === base+'/recovery/claim' && request.method === 'POST') {
           if(!guestEnabled()) return json({error:'PAYMENT_DISABLED'},503);
           return json(await engine.claimRecovery(user,request.headers.get('x-resolute-recovery-token'),await readJson(request,2048)));

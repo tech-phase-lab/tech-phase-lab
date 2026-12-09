@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PayChoice, { type PayMethod } from "../pay-choice";
-import { CARD_FAILED, CARD_WAIT, cardPollDelay, postCardForm } from "@/lib/membership/billing-client";
+import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
 import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
 import PurchaseBar from "./purchase-bar";
-import { OwnedNotice, readCardAvailable } from "./owned";
+import { OwnedNotice, readCardAvailable, useBankState } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -50,6 +50,24 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   void readCardAvailable().then(card=>{if(active)setCardAvailable(card);});
   return ()=>{active=false;};
  },[guest,signedIn,initialCard]);
+ // Bank transfer (owner pack resolute-bank-1209): Japanese page, members allowed card, while the service offers it.
+ const bankState=useBankState(Boolean(cardAvailable && signedIn && !guest && !en && kind==="initial"));
+ const bankAvailable=bankState?.available===true;
+ async function payByBank() {
+  if(lock.current)return;
+  const consentAt=consent.require(); if(!consentAt)return;
+  lock.current=true; setBusy(true); setError("");
+  try {
+   const data=await liveCheckoutRequest("bank-orders",{kind:"initial",language:"ja",requestKey:crypto.randomUUID(),consentAt});
+   if(!data.form || typeof data.orderId !== "string")throw Error("PAYMENT_UNAVAILABLE");
+   postBankForm(data.form,data.orderId);
+  } catch(e) {
+   const code=e instanceof Error ? e.message : "PAYMENT_UNAVAILABLE";
+   // A bank order already waits for money: its お振込のご案内 instead of a second order.
+   if(code==="BANK_PENDING"){navigate("/resolute/bank");return;}
+   lock.current=false; setBusy(false); setError(code);
+  }
+ }
  async function payByCard() {
   if(lock.current)return;
   const consentAt=consent.require(); if(!consentAt)return;
@@ -213,8 +231,8 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    {kind==="initial" && <LaunchPrice en={en} />}
    {salesEnabled && <PaymentRows en={en} />}
    {/* Card allowed (owner pack checkout-1203): カード / PayPal boxes over the consent row, then one button to the chosen method. */}
-   {salesEnabled && (cardAvailable ? <PayChoice en={en} value={method} onChange={setMethod}>{consentRow}</PayChoice> : consentRow)}
-   <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={cardAvailable ? method : "paypal"} onClick={()=>void (cardAvailable && method==="card" ? payByCard() : act("create"))}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):cardAvailable?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
+   {salesEnabled && (cardAvailable ? <PayChoice en={en} value={method} onChange={setMethod} bank={bankAvailable}>{consentRow}</PayChoice> : consentRow)}
+   <button className={styles.pay} disabled={busy || !salesEnabled} data-buy={cardAvailable ? method : "paypal"} onClick={()=>void (cardAvailable && method==="card" ? payByCard() : cardAvailable && method==="bank" && bankAvailable ? payByBank() : act("create"))}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):cardAvailable?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    <ConsentError en={en} consent={consent} />
   </>}
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}

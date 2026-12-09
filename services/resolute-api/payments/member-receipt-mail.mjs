@@ -33,6 +33,13 @@ export function memberReceiptMail(order, origin) {
   const q = order.quote, en = (q.pageLanguage ?? q.language) === 'en', renewal = q.kind === 'renewal';
   const card = q.provider === 'robotpayment';
   const link = `${origin}/resolute${en ? '?lang=en' : ''}`;
+  // Bank transfer (Japanese only; owner pack resolute-bank-1209 §4): the money arrived, RESOLUTE is open, and the link to open it.
+  if (q.provider === 'robotpayment-bank') {
+    return { subject: '入金を確認しました。RESOLUTEが使えるようになりました', text:
+      `入金を確認しました。RESOLUTEが使えるようになりました\n\n` +
+      `商品：RESOLUTE\n金額：${price(q, false)}\nお支払い：銀行振込\n入金確認日：${day(order.paid_at, false)}\n注文番号：${order.id}\n\n` +
+      `RESOLUTEはこちらから\n${origin}/resolute` };
+  }
   if (en) {
     return { subject: renewal ? 'Your RESOLUTE alerts have been renewed' : 'Thank you for purchasing RESOLUTE', text:
       `${renewal ? 'Thank you for renewing your RESOLUTE alerts. We\'ve extended them for another year.' : 'Thank you for purchasing RESOLUTE. You can start using it today.'}\n\n` +

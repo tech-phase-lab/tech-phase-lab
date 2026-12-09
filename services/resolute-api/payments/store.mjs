@@ -36,6 +36,11 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
   async function get(id) {
     const { rows } = await pool.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [id]); return iso(rows[0]);
   }
+  async function bankReady() {
+    if (environment !== 'live') return false;
+    try { const { rows } = await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.bank_orders`]); return rows[0]?.ok === true; }
+    catch { return false; }
+  }
   return { tx, audit, rights, get,
     async access(user) {
       if (environment !== 'sandbox') throw Error('Use the live entitlement reader');
@@ -147,6 +152,94 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         const { rows } = await db.query(`UPDATE ${S}.orders SET state='declined' WHERE id=$1 AND state='created' AND quote->>'provider'='robotpayment' RETURNING id`, [order.id]);
         if (rows.length) await audit(db, order.id, 'CARD_DECLINED');
         return rows.length > 0;
+      });
+    },
+    // ---- Bank transfer (ROBOT PAYMENT バンクチェック; db/resolute/036_bank_orders.sql). orders.quote.provider='robotpayment-bank'.
+    // The order stays 'created' until money arrives; the 受付 notice only fills bank_orders (account, 支払期限). Nothing here grants:
+    // a matching 入金 moves the order to 'capturing' and the engine then calls paid(), exactly like a card payment.
+    /** Whether 036 is applied. Without it the bank option stays hidden and every bank call is refused. */
+    bankReady,
+    async bankOpen(order, requestedPayBy) {
+      return tx(order.user_id, async db => {
+        await db.query(`UPDATE ${S}.orders SET state='created' WHERE id=$1 AND state='creating' AND paypal_id IS NULL AND quote->>'provider'='robotpayment-bank'`, [order.id]);
+        await db.query(`INSERT INTO ${S}.bank_orders(order_id,requested_pay_by) VALUES ($1,$2) ON CONFLICT (order_id) DO NOTHING`, [order.id, requestedPayBy]);
+        const { rows } = await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id]);
+        if (rows[0]?.quote?.provider !== 'robotpayment-bank' || rows[0].paypal_id !== null) reject('PAYMENT_MISMATCH');
+        return iso(rows[0]);
+      });
+    },
+    async bankRow(id) {
+      const { rows } = await pool.query(`SELECT *,to_char(pay_by,'YYYYMMDD') AS pay_by_ymd,to_char(deposited_on,'YYYYMMDD') AS deposited_on_ymd
+        FROM ${S}.bank_orders WHERE order_id=$1`, [id]);
+      return iso(rows[0]);
+    },
+    /** The member's bank order still waiting for money: opened in the last hour (受付 not in yet), or accepted with the deadline not
+     * passed (JST calendar day). Newest first. null when none, or when 036 is not applied. */
+    async bankWaiting(user, now) {
+      if (!(await bankReady())) return null;
+      const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+      const { rows } = await pool.query(`SELECT o.id,o.request_key,b.state FROM ${S}.orders o JOIN ${S}.bank_orders b ON b.order_id=o.id
+        WHERE o.user_id=$1 AND o.state='created' AND o.quote->>'provider'='robotpayment-bank'
+          AND ((b.state='opened' AND o.expires_at>$2) OR (b.state IN ('pending','underpaid') AND b.pay_by>=$3::date))
+        ORDER BY o.created_at DESC LIMIT 1`, [user, new Date(now), today]);
+      return rows[0] ? { id: rows[0].id, requestKey: rows[0].request_key, state: rows[0].state } : null;
+    },
+    /** 受付 (ap=BANK, rst=1): keep ROBOT PAYMENT's account and deadline. Never grants. A second 受付 with another gid is flagged. */
+    async bankAccepted(order, k, now) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`SELECT * FROM ${S}.bank_orders WHERE order_id=$1 FOR UPDATE`, [order.id]);
+        const row = rows[0];
+        if (!row) reject('ORDER_NOT_FOUND', 404);
+        if (row.gid && row.gid !== k.gid) { await audit(db, order.id, 'BANK_SECOND_ACCEPT', true, `${order.id}:BANK_SECOND_ACCEPT:${k.gid}`); return 'review-required'; }
+        if (row.gid === k.gid && row.account_number) return 'duplicate';
+        const payBy = `${k.exp.slice(0, 4)}-${k.exp.slice(4, 6)}-${k.exp.slice(6)}`, b = k.bank;
+        // Cancelled before the account arrived (bought another way in the meantime): ROBOT PAYMENT has now mailed the account, so the
+        // 「お振り込みは不要になりました」 mail is queued if the deadline is still ahead.
+        const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+        await db.query(`UPDATE ${S}.bank_orders SET state=CASE WHEN state='opened' THEN 'pending' ELSE state END,gid=$2,bank_code=$3,bank_name=$4,branch_code=$5,
+          branch_name=$6,account_type=$7,account_number=$8,account_holder=$9,pay_by=$10,accepted_at=$11,
+          notice_state=CASE WHEN state='cancelled' AND notice_state='none' AND $10::date>=$12::date THEN 'ready' ELSE notice_state END WHERE order_id=$1`,
+          [order.id, k.gid, b.bankCode, b.bankName, b.branchCode, b.branchName, b.type, b.number, b.holder, payBy, new Date(now), today]);
+        // The order stays open until the end of the deadline day (JST), so it is not counted as abandoned before then.
+        await db.query(`UPDATE ${S}.orders SET expires_at=GREATEST(expires_at,($2::date + 1)::timestamp AT TIME ZONE 'Asia/Tokyo') WHERE id=$1 AND state='created'`, [order.id, payBy]);
+        await audit(db, order.id, 'BANK_TRANSFER_ACCEPTED');
+        return 'processed';
+      });
+    },
+    async bankRefused(order) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`UPDATE ${S}.bank_orders SET state='refused' WHERE order_id=$1 AND state='opened' RETURNING order_id`, [order.id]);
+        if (rows.length) await audit(db, order.id, 'BANK_TRANSFER_REFUSED');
+        return 'processed';
+      });
+    },
+    /**
+     * 入金 (ap=BAN_SAL, rst=1). Records what ROBOT PAYMENT reports. mf=2 (less than asked): no access, flagged for the owner.
+     * mf=1 / mf=3: the order moves to 'capturing' (the engine then calls paid()); more than asked and paid after the deadline are
+     * flagged for the owner. No refund is started here. Returns { outcome, order }.
+     */
+    async bankDeposit(order, k, now) {
+      return tx(order.user_id, async db => {
+        const { rows } = await db.query(`SELECT *,to_char(pay_by,'YYYYMMDD') AS pay_by_ymd FROM ${S}.bank_orders WHERE order_id=$1 FOR UPDATE`, [order.id]);
+        const row = rows[0];
+        if (!row) reject('ORDER_NOT_FOUND', 404);
+        if (row.gid && row.gid !== k.gid) { await audit(db, order.id, 'BANK_DEPOSIT_OTHER_PAYMENT', true, `${order.id}:BANK_DEPOSIT_OTHER_PAYMENT:${k.gid}`); reject('PAYMENT_MISMATCH'); }
+        const payBy = row.pay_by_ymd ?? k.exp ?? null, late = Boolean(payBy && k.depositedOn > payBy);
+        const paying = k.mf === 1 || k.mf === 3, overpaid = k.mf === 3 ? Math.max(0, k.deposited - k.total) : null;
+        const depositedOn = `${k.depositedOn.slice(0, 4)}-${k.depositedOn.slice(4, 6)}-${k.depositedOn.slice(6)}`;
+        await db.query(`UPDATE ${S}.bank_orders SET gid=COALESCE(gid,$2),matching=$3,deposited=$4,deposited_on=$5,overpaid=$6,late=$7,
+          state=CASE WHEN state IN ('opened','pending','underpaid','refused') THEN $8 ELSE state END,paid_at=CASE WHEN $9 THEN COALESCE(paid_at,$10) ELSE paid_at END
+          WHERE order_id=$1`, [order.id, k.gid, k.mf, k.deposited, depositedOn, overpaid, late, paying ? 'paid' : 'underpaid', paying, new Date(now)]);
+        const key = code => `${order.id}:${code}:${k.mf}:${k.deposited}`;
+        if (!paying) { await audit(db, order.id, 'BANK_UNDERPAID', true, key('BANK_UNDERPAID')); return { outcome: 'underpaid', order: iso((await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id])).rows[0]) }; }
+        if (k.mf === 3) await audit(db, order.id, 'BANK_OVERPAID', true, key('BANK_OVERPAID'));
+        if (late) await audit(db, order.id, 'BANK_PAID_LATE', true, key('BANK_PAID_LATE'));
+        if (row.state === 'cancelled') await audit(db, order.id, 'BANK_PAID_AFTER_CANCEL', true, key('BANK_PAID_AFTER_CANCEL'));
+        const moved = await db.query(`UPDATE ${S}.orders SET state='capturing',capture_checked_at=$2
+          WHERE id=$1 AND state='created' AND quote->>'provider'='robotpayment-bank' RETURNING *`, [order.id, new Date(now)]);
+        if (moved.rows.length) await audit(db, order.id, 'BANK_DEPOSIT_NOTIFIED');
+        const current = moved.rows[0] ?? (await db.query(`SELECT * FROM ${S}.orders WHERE id=$1`, [order.id])).rows[0];
+        return { outcome: 'paying', order: iso(current) };
       });
     },
     async claim(guest, user, id, now) {
