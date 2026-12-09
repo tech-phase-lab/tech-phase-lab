@@ -155,10 +155,9 @@ test('bank transfer end to end: order → 受付 (account, no access) → 入金
   assert.equal(order.state, 'created'); assert.equal(order.quote.provider, 'robotpayment-bank'); assert.equal(order.quote.minor, 7980);
   assert.equal(order.form.action, 'https://credit.j-payment.co.jp/link/bankcheck'); assert.equal(order.form.fields.am, '7980'); assert.equal(order.form.fields.exp, '20261227');
   const cod = order.form.fields.cod;
-  // The same request again (a lost answer) returns the same order; another one while it waits is refused.
+  // The same request again (a lost answer) returns the same order. Before its 受付 it sends nobody to 案内 (the form may be abandoned).
   assert.equal((await engine.bankCreate('user_B1', first)).orderId, order.orderId);
-  await assert.rejects(engine.bankCreate('user_B1', body()), /BANK_PENDING/);
-  assert.equal((await engine.bankPending('user_B1')).orderId, order.orderId);
+  assert.equal((await engine.bankPending('user_B1')).orderId, null);
   // 準備中 until ROBOT PAYMENT's 受付 notice; nobody else can read it; PayPal capture never touches it.
   assert.deepEqual((await engine.bankOrder('user_B1', order.orderId)).bank, {status: 'preparing', amount: 7980, payBy: null, account: null});
   await assert.rejects(engine.bankOrder('user_Other', order.orderId), /ORDER_NOT_FOUND/);
@@ -170,6 +169,9 @@ test('bank transfer end to end: order → 受付 (account, no access) → 入金
   assert.deepEqual(await engine.cardKickback('payment', kick(accepted(cod))), {result: 'processed'});
   assert.deepEqual(await engine.cardKickback('payment', kick(accepted(cod))), {result: 'duplicate'});
   assert.equal(await grants(query, 'user_B1'), 0, 'an accepted transfer never unlocks RESOLUTE');
+  // Once accepted it waits for money: 案内, and another bank order is refused.
+  assert.equal((await engine.bankPending('user_B1')).orderId, order.orderId);
+  await assert.rejects(engine.bankCreate('user_B1', body()), /BANK_PENDING/);
   assert.equal((await store.get(order.orderId)).state, 'created');
   const waiting = (await engine.bankOrder('user_B1', order.orderId)).bank;
   assert.deepEqual(waiting, {status: 'waiting', amount: 7980, payBy: '20261227', account: {bankCode: '0005', bankName: 'りそな銀行', branchCode: '001', branchName: '平成第一支店', type: '普通', number: '1234567', holder: '株式会社RobotPayment収納代行用'}});
@@ -201,7 +203,7 @@ test('bank transfer end to end: order → 受付 (account, no access) → 入金
   const call = (path, method = 'GET', payload) => http(new Request('https://api.test/internal/v1/live-payments/' + path, {method, ...(payload ? {headers: {'content-type': 'application/json'}, body: JSON.stringify(payload)} : {})}));
   const made = await call('bank-orders', 'POST', body());
   assert.equal(made.status, 200); const madeBody = await made.json();
-  assert.equal((await (await call('bank-pending')).json()).orderId, madeBody.orderId);
+  assert.equal((await (await call('bank-pending')).json()).orderId, null, 'no 受付 yet: nothing waits');
   assert.equal((await (await call('bank-orders/' + madeBody.orderId)).json()).bank.status, 'preparing');
   assert.equal((await call('guest/bank-orders', 'POST', body())).status, 404);
 });
@@ -281,6 +283,71 @@ test('bought another way while a bank order waits: the bank order is cancelled w
   assert.equal((await store.get(bank.orderId)).state, 'held');
   assert.ok((await audits(query, bank.orderId)).includes('BANK_PAID_AFTER_CANCEL'));
   assert.equal(bankNoticeMail({id: bank.orderId}, 'https://techphase.app').text.split('\n')[0], 'お振り込みは不要になりました');
+});
+
+test('abandoned bank form (no 受付): nothing redirects or blocks; card proceeds and closes it without the 不要 mail; owner accounts too', async t => {
+  const {query, pool, store} = await ledger(t);
+  let clock = Date.parse('2026-12-20T03:00:00Z');
+  const engine = paymentEngine({store, paypal: {}, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => clock, card: rp.robotPaymentConfig(BANK)});
+  for (const [user, gid] of [['user_U1', '5101'], [OWNER_ACCOUNT_ID, '5102'], [PRODUCTION_OWNER_ACCOUNT_ID, '5103']]) {
+    const bank = await engine.bankCreate(user, body());
+    assert.equal(bank.state, 'created');
+    assert.deepEqual(await engine.bankPending(user), {available: true, orderId: null, sandbox: false}, 'no 案内 redirect, no 「お振込のご案内を見る」');
+    assert.deepEqual(await store.bankWaitingUsers(clock), [], 'not counted by the same-address check');
+    // The member's own return to 案内 still shows 準備中 (the normal flow).
+    assert.equal((await engine.bankOrder(user, bank.orderId)).bank.status, 'preparing');
+    clock += 5 * 60000;
+    const card = await engine.cardCreate(user, body());
+    assert.ok(card.form, 'card is not blocked');
+    assert.deepEqual(await engine.cardKickback('payment', kick({gid, rst: '1', cod: card.form.fields.cod, am: '7980', tx: '0', sf: '0', ta: '7980'})), {result: 'processed'});
+    assert.equal(await grants(query, user), 1);
+    assert.deepEqual([(await bankRow(query, bank.orderId)).state, (await bankRow(query, bank.orderId)).notice_state], ['cancelled', 'none']);
+  }
+  const sent = [], provider = {from: 'RESOLUTE <noreply@techphase.app>', send: async (id, to, mail) => { sent.push({id, to, mail}); return randomUUID(); }, inspect: async () => 'delivered'};
+  const worker = bankNoticeWorker({pool, provider, getUser: async id => account(id), origin: 'https://techphase.app', enabled: true, now: () => clock});
+  assert.equal((await worker()).accepted, 0);
+  assert.equal(sent.length, 0, '「お振り込みは不要になりました」 is never sent when no account was shown');
+});
+
+test('a new bank order supersedes an un-accepted one; a late 受付 (or 入金) for the old one is recorded, flagged, never grants', async t => {
+  const {query, store} = await ledger(t);
+  let clock = Date.parse('2026-12-20T03:00:00Z');
+  const engine = paymentEngine({store, paypal: {}, environment: 'live', merchantId: 'M', getUser: async id => account(id), now: () => clock, card: rp.robotPaymentConfig(BANK)});
+  const oldBody = body(), old = await engine.bankCreate('user_S1', oldBody);
+  clock += 10 * 60000;
+  const next = await engine.bankCreate('user_S1', body());
+  assert.notEqual(next.orderId, old.orderId); assert.ok(next.form, 'the new order gets its own form');
+  assert.equal((await store.get(old.orderId)).state, 'declined');
+  assert.deepEqual([(await bankRow(query, old.orderId)).state, (await bankRow(query, old.orderId)).notice_state], ['cancelled', 'closed']);
+  assert.deepEqual(await audits(query, old.orderId), ['ORDER_CREATED', 'BANK_ORDER_SUPERSEDED']);
+  assert.equal((await engine.bankCreate('user_S1', oldBody)).form, null, 'retrying the old request never reopens it');
+  assert.equal((await engine.bankOrder('user_S1', old.orderId)).bank.status, 'cancelled', 'its 案内 leaves for RESOLUTE');
+  assert.equal((await engine.bankOrder('user_S1', next.orderId)).bank.status, 'preparing');
+  assert.equal((await engine.bankPending('user_S1')).orderId, null);
+  // Late 受付 for the superseded order: recorded, flagged for the owner, no access, no 案内, no mail.
+  assert.deepEqual(await engine.cardKickback('payment', kick(accepted(old.form.fields.cod, {gid: '6001'}))), {result: 'review-required'});
+  assert.deepEqual(await engine.cardKickback('payment', kick(accepted(old.form.fields.cod, {gid: '6001'}))), {result: 'duplicate'});
+  const lateRow = await bankRow(query, old.orderId);
+  assert.deepEqual([lateRow.state, lateRow.gid, lateRow.notice_state, lateRow.pay_by], ['cancelled', '6001', 'closed', '20261227']);
+  assert.equal((await store.get(old.orderId)).state, 'declined');
+  assert.ok((await audits(query, old.orderId)).includes('BANK_ACCEPTED_AFTER_SUPERSEDE'));
+  assert.equal((await query(`SELECT count(*)::int AS n FROM resolute_payments_live.alert_outbox x JOIN resolute_payments_live.audit a ON a.id=x.audit_id
+    WHERE a.order_id=$1 AND a.code='BANK_ACCEPTED_AFTER_SUPERSEDE'`, [old.orderId])).rows[0].n, 1);
+  assert.equal((await engine.bankPending('user_S1')).orderId, null);
+  assert.equal(await grants(query, 'user_S1'), 0);
+  // Money sent to the old account anyway: recorded and flagged, the order never moves to capturing, never a right.
+  assert.deepEqual(await engine.cardKickback('payment', kick(deposit(old.form.fields.cod, {gid: '6001'}))), {result: 'review-required'});
+  assert.equal((await store.get(old.orderId)).state, 'declined');
+  assert.equal(await grants(query, 'user_S1'), 0);
+  assert.ok((await audits(query, old.orderId)).includes('BANK_PAID_AFTER_CANCEL'));
+  // The new order's normal flow is unchanged: 受付 → 案内 and BANK_PENDING → 入金 → RESOLUTE.
+  assert.deepEqual(await engine.cardKickback('payment', kick(accepted(next.form.fields.cod, {gid: '6002'}))), {result: 'processed'});
+  assert.equal((await engine.bankPending('user_S1')).orderId, next.orderId);
+  await assert.rejects(engine.bankCreate('user_S1', body()), /BANK_PENDING/);
+  assert.equal((await engine.bankOrder('user_S1', next.orderId)).bank.status, 'waiting');
+  assert.deepEqual(await engine.cardKickback('payment', kick(deposit(next.form.fields.cod, {gid: '6002'}))), {result: 'processed'});
+  assert.equal(await grants(query, 'user_S1'), 1);
+  assert.equal((await engine.bankPending('user_S1')).orderId, null);
 });
 
 test('mail: 入金確認 copy for a bank order; other receipts unchanged', () => {

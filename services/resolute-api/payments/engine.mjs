@@ -298,7 +298,8 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       return this.status(userId,body.orderId);
     },
     /** RESOLUTE by bank transfer (バンクチェック, HTML link method; owner pack resolute-bank-1209). Members only, Japanese page, yen.
-     * Returns the form to post. A member whose bank order still waits for money gets BANK_PENDING (the page sends them to 案内). */
+     * Returns the form to post. A member whose bank order still waits for money (受付 in) gets BANK_PENDING (the page sends them to 案内);
+     * an earlier order whose 受付 never came is superseded by this one (store.bankOpen). */
     async bankCreate(userId,body) {
       requireSales();
       if(!bankOn() || !(await store.bankReady())) reject('PAYMENT_DISABLED',503);
@@ -322,7 +323,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       const row=(await store.bankReady()) ? await store.bankRow(order.id) : null;
       return { orderId:order.id,state:order.state,provider:'bank',quote:order.quote,expiresAt:order.expires_at,sandbox,bank:bankView(order,row) };
     },
-    /** The member's bank order that still waits for money (LP, checkout and the RESOLUTE entry send them to 案内), or null. */
+    /** The member's bank order that still waits for money, 受付 in (LP, checkout and the RESOLUTE entry send them to 案内), or null. */
     async bankPending(userId) {
       if(isGuest(userId)) return { available:false,orderId:null,sandbox };
       await member(userId);

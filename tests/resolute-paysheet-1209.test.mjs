@@ -155,7 +155,7 @@ test('guest card end to end: order (no address on the form) → notice with em �
 test('guest card: a missing address and a second purchase with the same address are recorded and flagged for the owner, never refused', async t => {
   const {query, store} = await ledger(t);
   const clock = Date.parse('2026-12-20T03:00:00Z');
-  const users = {user_Bank1: account('user_Bank1', 'Waiting@Example.com')};
+  const users = {user_Bank1: account('user_Bank1', 'Waiting@Example.com'), user_Bank2: account('user_Bank2', 'Abandoned@Example.com')};
   const engine = paymentEngine({store, paypal: {}, environment: 'live', merchantId: 'M', getUser: async id => users[id] ?? account(id), now: () => clock,
     allowGuest: () => true, card: rp.robotPaymentConfig({...ON, ROBOT_PAYMENT_BANK_ENABLED: 'true'})});
   // No address in the notice: paid, flagged.
@@ -175,9 +175,16 @@ test('guest card: a missing address and a second purchase with the same address 
   await query(`UPDATE resolute_payments_live.guest_receipts SET recipient_hash=$2 WHERE order_id=$1`, [a.orderId, sha('paypal.buyer@example.com')]);
   await engine.cardKickback('payment', kick(paidCard(d.form.fields.cod, {gid: '4', em: 'paypal.buyer@example.com'})));
   assert.ok((await audits(query, d.orderId)).includes('GUEST_CARD_SAME_EMAIL'));
-  // Same address as a member whose bank transfer still waits for money (their Clerk address).
+  // Same address as a member whose bank transfer still waits for money (their Clerk address). Only once its 受付 is in: an order
+  // whose ROBOT PAYMENT form may have been abandoned is not waiting.
+  assert.equal((await engine.bankCreate('user_Bank2', body())).state, 'created');
+  const early = await engine.cardCreate(guest(), body());
+  await engine.cardKickback('payment', kick(paidCard(early.form.fields.cod, {gid: '7', em: 'abandoned@example.com'})));
+  assert.equal((await audits(query, early.orderId)).includes('GUEST_CARD_SAME_EMAIL'), false);
   const bank = await engine.bankCreate('user_Bank1', body());
   assert.equal(bank.state, 'created');
+  assert.deepEqual(await engine.cardKickback('payment', kick({gid: '9001', rst: '1', ap: 'BANK', ec: '', god: '1', cod: bank.form.fields.cod, am: '7980', tx: '0', sf: '0', ta: '7980',
+    bank: '0005.りそな銀行.001.平成第一支店.普通.1234567.株式会社RobotPayment収納代行用', exp: '20261227'})), {result: 'processed'});
   const e = await engine.cardCreate(guest(), body());
   await engine.cardKickback('payment', kick(paidCard(e.form.fields.cod, {gid: '5', em: 'waiting@example.com'})));
   assert.ok((await audits(query, e.orderId)).includes('GUEST_CARD_SAME_EMAIL'));
