@@ -79,8 +79,10 @@ test("every way in asks for the purchase day when there is no yen rate, defaulti
   // Screenshot import: each row without a yen cost has a date field: the day already saved for that broker and ticker, else today.
   assert.match(screen, /const picked = row\.bought \?\? existing\.find\(lot => \(lot\.source \?\? OTHER\) === review\.source && lot\.ticker === row\.ticker\.trim\(\)\.toUpperCase\(\)\)\?\.boughtOn;/);
   assert.match(screen, /return picked && ISO_DAY\.test\(picked\) && picked <= day \? picked : day;/);
-  assert.match(screen, /\.\.\.\(row\.fx \? \{ avgCostFx: row\.fx \} : \{ boughtOn: boughtOf\(row\) \}\)/);
-  assert.match(screen, /\{!row\.fx && <label className=\{`\$\{s\.fieldBox\} \$\{s\.fieldWide\}`\}><span>\{t\("取得日", "Purchase date"\)\}/);
+  // The rate is the screen's (row.fx), or the yen cost the screen showed over the dollar cost typed in (Dec 9 real screenshots).
+  assert.match(screen, /return row\.fx \?\? \(fx && fx > 50 && fx < 400 \? fx : undefined\)/);
+  assert.match(screen, /\.\.\.\(fx \? \{ avgCostFx: fx \} : \{ boughtOn: boughtOf\(row\) \}\)/);
+  assert.match(screen, /\{!fxOf\(row\) && <label className=\{`\$\{s\.fieldBox\} \$\{s\.fieldWide\}`\}><span>\{t\("取得日", "Purchase date"\)\}/);
   // Lots saved before: asked once on the list.
   assert.match(screen, /undated\.length > 0 && <PurchaseDays /);
   // The FX help line no longer says the yen gain needs the rate.

@@ -237,7 +237,7 @@ test("broker names are folded onto one name each; anything unknown is その他"
   assert.equal(typedBroker("  ウィブル証券 "), "ウィブル証券");
   assert.equal(typedBroker("Rakuten"), "楽天証券");
   assert.equal(typedBroker("   "), OTHER);
-  assert.equal(normalizeParsed({ broker: "SBI Securities", holdings: [] }).broker, "SBI証券");
+  assert.equal(normalizeParsed({ broker: "SBI Securities", brokerSeen: "SBI Securities", holdings: [] }).broker, "SBI証券");
   assert.equal(normalizeParsed({ holdings: [] }).broker, OTHER);
 });
 
