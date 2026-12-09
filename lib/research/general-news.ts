@@ -1,3 +1,4 @@
+import { respellPeople } from "./ja-text.ts";
 import providers from "./providers.json" with { type: "json" };
 import reportedNewsTickers from "./reported-news-tickers.json" with { type: "json" };
 import { parseResultBriefs, type ResultBrief } from "./market-results.ts";
@@ -143,7 +144,7 @@ export function availableNewsPayload(value: unknown): GeneralNewsFeed {
   const feed = publicNewsPayload({ ...base, ...accepted, originalPreviewWindow: raw.originalPreviewWindow });
   // The stored earnings history the 速報 page asks for (lib/research/flash-earnings-history.server.ts), each row checked on its own.
   if (raw.resultHistory !== undefined) feed.resultHistory = checkedBriefs(raw.resultHistory).filter(brief => brief.kind === "earnings");
-  return feed;
+  return respellPeople(feed);
 }
 
 export function publicNewsPayload(value: unknown): GeneralNewsFeed {

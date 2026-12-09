@@ -488,3 +488,10 @@ test('TrendSpider buyback stories retain their bounded publication marker throug
     {url:recap.url.replace('TrendSpider','UnknownReporter')},
   ]) assert.deepEqual(availableNewsPayload(wrap({...recap,...changes})).officialUpdates,[]);
 });
+
+test("Kevin Warsh is always ウォーシュ in the news payloads (owner, Dec 10)", async () => {
+  const { respellPeople } = await import("../lib/research/ja-text.ts");
+  assert.equal(respellPeople("ワーシュFRB議長が会見"), "ウォーシュFRB議長が会見");
+  assert.equal(respellPeople("ケヴィン・ワーシュ氏"), "ケビン・ウォーシュ氏");
+  assert.deepEqual(respellPeople({ titleJa: "ワーシュ議長", titleEn: "Warsh", n: 1 }), { titleJa: "ウォーシュ議長", titleEn: "Warsh", n: 1 });
+});
