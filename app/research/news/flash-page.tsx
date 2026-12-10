@@ -68,6 +68,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   const [wireLoaded, setWireLoaded] = useState(initial?.wire != null);
   const [unread, setUnread] = useState<ReadonlySet<string>>(new Set());
   const [view, setView] = useState<"all" | "earnings">("all");
+  const [earningsViewed, setEarningsViewed] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const [seenAtLoad] = useState(() => readVisitStart());
   // Until PRO (or the owner) is confirmed, the page shows the FREE version: 30 minutes behind, the latest five, headlines only.
@@ -222,9 +223,10 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   // The page shell shows the shared branded loader until the first feed (or its failure) is known (owner, Oct 20).
   useEffect(() => { if ((feed || failed) && wireSettled) onReady?.(); }, [feed, failed, wireSettled, onReady]);
 
-  const allRows = flashRows(feed, wire, lang).filter(row => (row.kind !== "news" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker)))
-    // Owner, Dec 10: 「決算は決算」 — earnings cards only under 「決算」; 「すべて」 is news and the monthly sales card (TSM 月次売上).
-    && (view === "earnings" ? row.kind === "earnings" : row.kind !== "earnings"));
+  const listed = flashRows(feed, wire, lang).filter(row => row.kind !== "news" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker)));
+  // Owner, Dec 10: 「決算は決算」 — earnings cards only under 「決算」; 「すべて」 is news and the monthly sales card (TSM 月次売上).
+  const picked = (key: "all" | "earnings") => listed.filter(row => key === "earnings" ? row.kind === "earnings" : row.kind !== "earnings");
+  const allRows = picked(view);
   const rows = full ? allRows : freeFlashRows(allRows, checkedAt || Date.now());
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages);
@@ -232,6 +234,17 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   // Owner, Dec 8: 「30分以内のニュースは光る」 — a row published within the last 30 minutes is marked even when the page was opened after it.
   const withinHalfHour = (row: FlashRow) => { const age = checkedAt - Date.parse(row.at); return Number.isFinite(age) && age >= 0 && age < FRESH_DOT_MS && !lateDetection(row.at, row.observedAt); };
   const marked = (row: FlashRow) => unread.has(row.id) || (checkedAt > 0 && row.timeKind === "published" && (withinHalfHour(row) || (seenAtLoad !== null && isFreshItem(row.at, "published", row.observedAt, seenAtLoad, checkedAt))));
+  // Owner, Dec 10: a new earnings result (NEW, as its row is marked) also puts a dot on the 「決算」 tab, so the viewer sees where it is;
+  // the dot goes once the 決算 tab has been viewed with that row in it.
+  const earningsRows = full ? picked("earnings") : freeFlashRows(picked("earnings"), checkedAt || Date.now());
+  const newEarnings = earningsRows.filter(marked).map(row => row.id);
+  const earningsDot = view !== "earnings" && newEarnings.some(id => !earningsViewed.has(id));
+  const viewedKey = view === "earnings" ? newEarnings.join(" ") : "";
+  useEffect(() => {
+    if (!viewedKey) return;
+    const ids = viewedKey.split(" ");
+    setEarningsViewed(previous => ids.every(id => previous.has(id)) ? previous : new Set([...previous, ...ids]));
+  }, [viewedKey]);
   const today = displayDayKey(checkedAt || Date.now(), lang);
   // A monthly sales report is not 決算 (owner, Dec 10): its own tag, shown under 「すべて」 only.
   const kindLabel = { news: ja ? "ニュース" : "News", earnings: ja ? "決算" : "Earnings", monthly: ja ? "月次売上" : "Monthly sales" };
@@ -251,7 +264,8 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   return <section className={full ? styles.flash : `${styles.flash} ${styles.free}`} aria-label={ja ? "速報" : "Alerts"}>
     <div className={styles.controls}>
       <div className={tabStyles.tabs} role="group" aria-label={ja ? "表示する速報" : "Alert filter"}>
-        {(["all", "earnings"] as const).map(key => <button key={key} type="button" aria-pressed={key === view} onClick={() => { if (list.current) list.current.style.minHeight = ""; setView(key); setPage(1); }}>{key === "all" ? (ja ? "すべて" : "All") : (ja ? "決算" : "Earnings")}</button>)}
+        {(["all", "earnings"] as const).map(key => <button key={key} type="button" aria-pressed={key === view} onClick={() => { if (list.current) list.current.style.minHeight = ""; setView(key); setPage(1); }}>{key === "all" ? (ja ? "すべて" : "All") : (ja ? "決算" : "Earnings")}
+          {key === "earnings" && earningsDot && <><i className={tabStyles.tabDot} aria-hidden="true" /><span className={tabStyles.srOnly}>{ja ? "（新しい決算あり）" : " (new results)"}</span></>}</button>)}
       </div>
       <details className={styles.sources} ref={sources}>
         <summary>{ja ? "対象銘柄" : "Stocks covered"}<span aria-hidden="true">▾</span></summary>
