@@ -80,8 +80,9 @@ test("drawn: the board's QQQ 5-minute chart (JA and EN) has the session times un
   const ja = renderToStaticMarkup(createElement(PriceChart, { ...props, ja: true, jst: true }));
   const en = renderToStaticMarkup(createElement(PriceChart, { ...props, ja: false, jst: false }));
   const labels = html => [...html.matchAll(/class="sessionLabel"[^>]*>([^<]+)</g)].map(m => m[1]);
-  assert.deepEqual(labels(ja), ["18:00", "23:30", "06:00", "18:00"]);
-  assert.deepEqual(labels(en), ["04:00", "09:30", "16:00", "04:00"]);
+  // The chart opens on its newest 66 bars (owner, Dec 10 follow-up: zoomed in), which start in the afternoon session: after-hours and the new pre-market.
+  assert.deepEqual(labels(ja), ["06:00", "18:00"]);
+  assert.deepEqual(labels(en), ["16:00", "04:00"]);
   assert.doesNotMatch(ja, /class="dateLabel"/, "no evenly spaced 「12/10 06:50」 that hid the overnight gap");
   assert.match(ja, /data-testid="live-label"[^>]*>プレ</);
   assert.match(en, /data-testid="live-label"[^>]*>Pre</);

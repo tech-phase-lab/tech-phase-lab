@@ -216,3 +216,14 @@ export function firstCharts(snapshot: { charts: Record<string, { bars: Bar[]; be
   const entries = Object.entries(snapshot.charts).filter(([, series]) => Array.isArray(series?.bars) && series.bars.length >= 2).map(([id, series]) => [`${id}:${DEFAULT_PERIOD}`, { bars: series.bars, before: series.before ?? [] }] as const);
   return entries.length ? Object.fromEntries(entries) : null;
 }
+
+/** How many of the newest bars an intraday chart (5 minutes to 3 hours, every market) opens on (owner, Dec 10: 「そもそも最初細かすぎる、もう少しズームしていい」).
+ * 66 five-minute bars are about five and a half hours; each candle is then about 3 px wide on a 375 px phone. Older bars stay one pinch or 「全体」 away. */
+export const INITIAL_INTRADAY_BARS = 66;
+export function initialWindow(total: number, interval: "intraday" | "daily" | "weekly"): { start: number; len: number } {
+  const len = interval === "intraday" ? Math.min(total, INITIAL_INTRADAY_BARS) : total;
+  return { start: total - len, len };
+}
+/** The least height of a candle's body in the chart's 390-wide frame (owner, Dec 10: 「こんな点じゃだめ、ローソク足だよ？」): a one-trade pre-market /
+ * after-hours bar (open = high = low = close) is drawn as a small candle as wide as the others, not as a dash. */
+export const MIN_BODY = 3;
