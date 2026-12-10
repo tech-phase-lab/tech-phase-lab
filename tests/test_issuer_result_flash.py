@@ -426,13 +426,16 @@ class Parsers(unittest.TestCase):
                                            ('adjusted-ebitda','$838M'),('guidance-revenue',None)])
     def test_unknown_layouts_publish_nothing(self):
         text=fixture('nebius-results-q226.txt')
-        for broken in (text.replace('Revenues','Net sales'),                        # revenue row renamed
+        # Dec 10: a revenue row renamed to another common wording ("Net sales", "Sales") is still read; an unknown one is not
+        self.assertEqual(flash.parse_nebius(text.replace('Revenues','Net sales'))['facts'],flash.parse_nebius(text)['facts'])
+        self.assertEqual(flash.parse_coreweave(fixture('coreweave-results-q326.txt').replace('Revenue $ 3,661','Sales $ 3,661'))['facts'][0][:2],('revenue','$3.661B'))
+        for broken in (text.replace('Revenues','Bookings'),                         # revenue row renamed to an unknown wording
                        text.replace('2025 2026 Change','2024 2025 Change',1),       # columns are not the reported quarter
                        text.replace('Q2 2026 financial highlights','Q2 2026 results'),
                        text.replace('In USD $ millions','In thousands')):
             with self.assertRaises(ValueError): flash.parse_nebius(broken)
         cr=fixture('coreweave-results-q326.txt')
-        for broken in (cr.replace('Revenue $ 3,661','Sales $ 3,661'),cr.replace('Three Months Ended September 30, 2026 2025','Three Months Ended September 30, 2025 2026'),
+        for broken in (cr.replace('Revenue $ 3,661','Bookings $ 3,661'),cr.replace('Three Months Ended September 30, 2026 2025','Three Months Ended September 30, 2025 2026'),
                        cr.replace('(In millions','(In thousands')):
             with self.assertRaises(ValueError): flash.parse_coreweave(broken)
     def test_a_repeated_row_is_left_out_not_guessed(self):
@@ -507,8 +510,9 @@ class BodyCompanies(unittest.TestCase):
         # rounded figures). The stored SEC exhibit is now read from its statements, with the year-ago column where the statement has one.
         import gzip
         manifest=json.loads((FX/'latest-releases'/'manifest.json').read_text())
-        cases={'IBM':['revenue','eps','adjusted-eps','net-income'],'IREN':['revenue','net-income','operating-income'],
-               'VST':['revenue','net-income','operating-income'],'TSLA':['revenue','eps','adjusted-eps','net-income','operating-income']}
+        # Dec 10: IBM's and Tesla's GAAP gross margin from their statements, IBM's full-year revenue growth outlook
+        cases={'IBM':['revenue','gross-margin','eps','adjusted-eps','net-income','guidance-fy-revenue-growth'],'IREN':['revenue','net-income','operating-income'],
+               'VST':['revenue','net-income','operating-income'],'TSLA':['revenue','gross-margin','eps','adjusted-eps','net-income','operating-income']}
         for ticker,keys in cases.items():
             with self.subTest(ticker):
                 tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
@@ -525,7 +529,7 @@ class BodyCompanies(unittest.TestCase):
                 self.assertEqual([f['key'] for f in item['facts']],keys)
                 self.assertEqual(item['method'],'deterministic-issuer-table')
                 self.assertEqual(len(market_results.display_floor([item])),1)
-                self.assertEqual(all('comparisons' in f for f in item['facts']),ticker!='IREN')
+                self.assertEqual(all('comparisons' in f for f in item['facts'] if not f['key'].startswith('guidance-')),ticker!='IREN')
 
 class Publication(unittest.TestCase):
     def setUp(self):

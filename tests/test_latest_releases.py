@@ -74,7 +74,9 @@ class LatestReleases(unittest.TestCase):
                 parsed, code = backfill.read_figures(ticker, MANIFEST[ticker]['url'], text(ticker))
                 self.assertIsNone(code)
                 self.assertEqual(parsed.get('method', 'deterministic-issuer-table'), 'deterministic-issuer-table')
-                self.assertEqual([f[0] for f in parsed['facts']], [k for k in FULL if k not in lacks])
+                # (Dec 10: the GAAP gross margin is read too where the statement prints gross profit: IBM and Tesla)
+                self.assertEqual([f[0] for f in parsed['facts'] if f[0] != 'gross-margin'], [k for k in FULL if k not in lacks])
+                self.assertEqual('gross-margin' in [f[0] for f in parsed['facts']], ticker in ('IBM', 'TSLA'))
                 self.assertEqual(MANIFEST[ticker]['facts'], [k for k in FULL if k not in lacks])
                 for key in lacks:  # the release has no such line (checked against the SEC document, Nov 19)
                     self.assertNotIn(key, [f[0] for f in parsed['facts']])
@@ -101,9 +103,9 @@ class LatestReleases(unittest.TestCase):
     def test_earlier_quarters_of_ibm_iren_vistra_tesla(self):
         # the three releases before the latest one, read in full; each figure checked against the SEC document (Nov 19)
         expected = {
-            'IBM-q425': ('Q4 2025', [('revenue', '$19.686B', '$17.553B'), ('eps', '$5.86', '$3.11'), ('adjusted-eps', '$4.52', '$3.92'),
+            'IBM-q425': ('Q4 2025', [('revenue', '$19.686B', '$17.553B'), ('gross-margin', '60.6%', '59.5%'), ('eps', '$5.86', '$3.11'), ('adjusted-eps', '$4.52', '$3.92'),
                                      ('net-income', '$5.6B', '$2.915B')]),
-            'IBM-q126': ('Q1 2026', [('revenue', '$15.917B', '$14.541B'), ('eps', '$1.28', '$1.12'), ('adjusted-eps', '$1.91', '$1.60'),
+            'IBM-q126': ('Q1 2026', [('revenue', '$15.917B', '$14.541B'), ('gross-margin', '56.2%', '55.2%'), ('eps', '$1.28', '$1.12'), ('adjusted-eps', '$1.91', '$1.60'),
                                      ('net-income', '$1.216B', '$1.055B')]),
             'IBM-q226': ('Q2 2026', [('revenue', '$17.162B', '$16.977B'), ('eps', '$2.27', '$2.31'), ('adjusted-eps', '$2.93', '$2.80'),
                                      ('net-income', '$2.165B', '$2.194B')]),
@@ -116,9 +118,9 @@ class LatestReleases(unittest.TestCase):
             'VST-q226': ('Q2 2026', [('revenue', '$4.017B', '$4.25B'), ('net-income', '$305M', '$327M'), ('operating-income', '$553M', '$515M')]),
             'TSLA-q425': ('Q4 2025', [('revenue', '$24.901B', '$25.707B'), ('eps', '$0.24', '$0.60'), ('adjusted-eps', '$0.50', '$0.60'),
                                       ('net-income', '$840M', '$2.128B'), ('operating-income', '$1.409B', '$1.583B')]),
-            'TSLA-q126': ('Q1 2026', [('revenue', '$22.387B', '$19.335B'), ('eps', '$0.13', '$0.12'), ('adjusted-eps', '$0.41', '$0.27'),
+            'TSLA-q126': ('Q1 2026', [('revenue', '$22.387B', '$19.335B'), ('gross-margin', '21.1%', '16.3%'), ('eps', '$0.13', '$0.12'), ('adjusted-eps', '$0.41', '$0.27'),
                                       ('net-income', '$477M', '$409M'), ('operating-income', '$941M', '$399M')]),
-            'TSLA-q226': ('Q2 2026', [('revenue', '$28.236B', '$22.496B'), ('eps', '$0.32', '$0.33'), ('adjusted-eps', '$0.33', '$0.40'),
+            'TSLA-q226': ('Q2 2026', [('revenue', '$28.236B', '$22.496B'), ('gross-margin', '16.8%', '17.2%'), ('eps', '$0.32', '$0.33'), ('adjusted-eps', '$0.33', '$0.40'),
                                       ('net-income', '$1.114B', '$1.172B'), ('operating-income', '$398M', '$923M')]),
         }
         for name, (period, facts) in expected.items():
