@@ -601,6 +601,33 @@ def reported_millions(value):
     return Decimal(m[1]) * (1000 if m[2] == 'B' else 1) if m else None
 
 
+def _range_millions(value):
+    """'$4.313B-$4.513B' -> (4313, 4513) in millions; None for anything else (a single figure, a band, another currency)."""
+    parts = (value or '').split('-')
+    if len(parts) != 2:
+        return None
+    lo, hi = (reported_millions(p) for p in parts)
+    return (lo, hi) if lo is not None and hi is not None and 0 < lo < hi else None
+
+
+def with_stated_ranges(stated, common):
+    """`stated` with a single next-quarter or full-year revenue figure replaced by the range the same release states for it (Dec 10,
+    VRT): Vertiv's "Expects fourth quarter 2026 net sales of $4,413 million ... at the midpoint of guidance" is the middle of its table's
+    "Net sales $4,313M - $4,513M". The card and the deep dive's range check need the range: a midpoint read as the outlook made the
+    patrol report a mismatch. Replaced only when the common reader found exactly that range for the same key and its middle is the
+    single figure (to its rounding); otherwise `stated` is kept as it is."""
+    ranges = {f[0]: f for f in common if f[0] in ('guidance-revenue', 'guidance-fy-revenue') and _range_millions(f[1])}
+    out = []
+    for fact in stated:
+        single = reported_millions(fact[1]) if fact[0] in ranges else None
+        lo_hi = _range_millions(ranges[fact[0]][1]) if single is not None else None
+        if lo_hi and abs((lo_hi[0] + lo_hi[1]) / 2 - single) <= single * Decimal('0.0005'):
+            out.append(ranges[fact[0]])
+        else:
+            out.append(fact)
+    return out
+
+
 def stated_outlook(flat, period, revenue=None):
     """[guidance-revenue (next quarter), guidance-fy-revenue (the fiscal year)] in the common wordings above, each only when the release
     states one value for it; plus Netflix-style forecast tables and a full-year revenue growth range. `revenue` (this quarter's reported
@@ -704,7 +731,9 @@ def supplement(text, parsed):
         facts_now = list(parsed['facts'])
         # Dec 10: the outlook in the common wordings, after every reader above (it only fills a horizon they left empty)
         reported = next((f[1] for f in parsed['facts'] if f[0] == 'revenue'), None)
-        common = [f for f in stated_outlook(flat, parsed.get('period'), reported_millions(reported))
+        common_all = stated_outlook(flat, parsed.get('period'), reported_millions(reported))
+        stated = with_stated_ranges(stated, common_all)  # a midpoint never stands for a range the release states (VRT, Dec 10)
+        common = [f for f in common_all
                   if not any(g[0].startswith('guidance-') and same_value(g[1], f[1]) for g in [*parsed['facts'], *stated])]
         for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + sentence_facts(head) + table_guidance(flat) + stated + common:
             if fact[0] in have:
