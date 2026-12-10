@@ -303,7 +303,7 @@ class StatementCompanies(unittest.TestCase):
         return flash.parse_with_sentences(ticker, text or self.text(ticker), None)['facts']
 
     def test_ibm(self):
-        self.assertEqual(self.facts('IBM'), [('revenue', '$17.103B', '$16.331B'), ('eps', '$2.31', '$1.84'), ('adjusted-eps', '$2.95', '$2.65'),
+        self.assertEqual(self.facts('IBM'), [('revenue', '$17.103B', '$16.331B'), ('gross-margin', '56.8%', '57.3%'), ('eps', '$2.31', '$1.84'), ('adjusted-eps', '$2.95', '$2.65'),
                                              ('net-income', '$2.19B', '$1.744B')])
         self.assertIs(flash.PROFILES['IBM']['parse'], flash.parse_ibm)
         with self.assertRaisesRegex(ValueError, 'statement-mismatch'):
@@ -312,7 +312,7 @@ class StatementCompanies(unittest.TestCase):
             flash.parse_ibm(self.text('IBM').replace('Assuming dilution Continuing operations $ 2.31', 'Assuming dilution Continuing operations $ 2.41'))
         # a reconciliation whose adjustments do not add up to the operating EPS: no adjusted EPS, the rest stays
         changed = flash.parse_ibm(self.text('IBM').replace('$ 2.31 $ 0.57 $ 0.07 $ — $ 2.95', '$ 2.31 $ 0.57 $ 0.07 $ — $ 2.97'))
-        self.assertEqual([f[0] for f in changed['facts']], ['revenue', 'eps', 'net-income'])
+        self.assertEqual([f[0] for f in changed['facts']], ['revenue', 'gross-margin', 'eps', 'net-income'])
 
     def test_iren(self):
         self.assertEqual(self.facts('IREN'), [('revenue', '$228M', None), ('net-income', '$-263M', None), ('operating-income', '$-186M', None)])
@@ -332,7 +332,7 @@ class StatementCompanies(unittest.TestCase):
         self.assertEqual([f[0] for f in changed['facts']], ['revenue', 'operating-income'])
 
     def test_tesla(self):
-        self.assertEqual(self.facts('TSLA'), [('revenue', '$28.046B', '$28.095B'), ('eps', '$0.22', '$0.39'), ('adjusted-eps', '$0.48', '$0.50'),
+        self.assertEqual(self.facts('TSLA'), [('revenue', '$28.046B', '$28.095B'), ('gross-margin', '19.6%', '18.0%'), ('eps', '$0.22', '$0.39'), ('adjusted-eps', '$0.48', '$0.50'),
                                               ('net-income', '$787M', '$1.373B'), ('operating-income', '$718M', '$1.624B')])
         with self.assertRaisesRegex(ValueError, 'statement-mismatch'):
             flash.parse_tesla(self.text('TSLA').replace('INCOME FROM OPERATIONS 1,624', 'INCOME FROM OPERATIONS 1,634'))
@@ -340,7 +340,7 @@ class StatementCompanies(unittest.TestCase):
         self.assertNotIn('adjusted-eps', keys(self.text('TSLA').replace('diluted (non-GAAP) 0.50 0.50 0.41 0.33 0.48 Shares',
                                                                           'diluted (non-GAAP) 0.50 0.50 0.41 0.33 0.58 Shares')))
         changed = keys(self.text('TSLA').replace('Diluted $ 0.39', 'Diluted $ 0.49'))
-        self.assertEqual(changed, ['revenue', 'net-income', 'operating-income'])
+        self.assertEqual(changed, ['revenue', 'gross-margin', 'net-income', 'operating-income'])
 
     def test_coherent(self):
         # Q1 FY2027 (8-K of Nov 4, 2026): Table 2's statement, Table 1's summary and Tables 7 and 8's EPS calculations, checked against the
