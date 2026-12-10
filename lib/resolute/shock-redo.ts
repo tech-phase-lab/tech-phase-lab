@@ -485,10 +485,14 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (isTeaserTitle(t)) codes.push('teaser');
   // Owner, Dec 10 (production backtest): our own indexes are never the news (「TP大型株100とTP半導体40上昇」), and the headline is
   // natural Japanese (the 12/6 Tesla recall headline used the Chinese word for recall and "2.2 hyaku-man dai").
+  // A headline that only restates a move (「エヌビディア一時−4.8%」): it must name the cause or the event (coordinator, Dec 10).
+  if (MOVE_ONLY_TITLE.test(t.replace(/^(?:SOX|S&P500|ナスダック100|米ハイテク株)\s*[+\-−]\d+(?:\.\d+)?%\s*/u, ''))) codes.push('move-only');
   if (OWN_INDEX.test(t)) codes.push('own-index');
   if (UNNATURAL_JA.test(t)) codes.push('unnatural');
   return codes;
 }
+/** A headline that is a company and a move only. */
+export const MOVE_ONLY_TITLE = /^[^、。]{0,20}?[、 ]?(?:株価?|株)?(?:が|は)?(?:一時|終値|時間外で?)?[+\-−]?\d+(?:\.\d+)?\s*[%％](?:安|高|下落|上昇|の下げ|の上げ)?$/u;
 /** RESOLUTE's own indexes (TP大型株100, TP半導体40, TP…). */
 export const OWN_INDEX = /TP\s*(?:大型株|半導体|[\p{Script=Han}\p{Script=Katakana}ー]{2,})\s*\d+/u;
 /** Chinese words and number forms that are not Japanese in a headline: the Chinese words for recall, share price, revenue, earnings report, chip, and "2.2 hyaku-man". */

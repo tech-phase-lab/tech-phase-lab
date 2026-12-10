@@ -6,6 +6,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {monthSpend} from './ai-budget.mjs';
 import {applyMarketReaction,candidateMarket} from '../../lib/resolute/risk-market.ts';
 import {storyScope,headlineSubject,isBarePriceMove,sameEvent,isIndexSubject} from '../../lib/resolute/risk-scope.ts';
+import {isResultsStory} from '../../lib/resolute/shock-macro.ts';
 import {editionAt,publishRunOf,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
 import {rubricFor,rubricStars,measuredCap,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
 import {isJapanesePick} from '../../lib/resolute/ja-text.ts';
@@ -89,7 +90,8 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
   // About an earlier session by weekday or date (「米国株は水曜日に下落しました」 in Saturday's edition): not this edition's news.
   if(earlierSessionMention(storyLead(c.title,c.body),edition)){d.earlierSession++;continue;}
   const market=measureStory(c,moves,edition);
-  if(percentMismatch(c.title,measuredPercents(c.title,market))){d.percentMismatch++;continue;}
+  // A company's results (Dec 10): the % its headline states may be the after-hours or pre-market reaction, not the session's close.
+  if(!isResultsStory(c.title)&&percentMismatch(c.title,measuredPercents(c.title,market))){d.percentMismatch++;continue;}
   // One story per event; a headline-only story (Bloomberg's headline and description) gives way to the same event with a full text
   // (Stock News API), in the same place (owner, Dec 7: the richer text is summarised).
   const same=kept.findIndex(k=>sameEvent(k,c));

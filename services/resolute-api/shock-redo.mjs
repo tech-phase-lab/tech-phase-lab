@@ -581,6 +581,10 @@ export const REDO_WEEKEND_SCHEDULE=2;
 const WEEK_AHEAD=/\bweek ahead\b|\bwhat to watch\b|\bweek in review\b/i;
 /** The 06:30 version's gpt-5.4-mini line drafts per run (fallbacks and fills together). */
 export const REDO_FINAL_MINI_LINE_CALLS=4;
+/** A top company's own move on the session from which its story is this session's news (the ★3 stock bound). */
+const COMPANY_SHOCK_MOVE_PCT=4;
+/** Headline redrafts (gpt-5.4-mini) in one run (coordinator, Dec 10: 11 in one day); past it, the rule's fallback. */
+export const REDO_RUN_TITLE_REDRAFTS=3;
 /** Line redrafts in one run, all stories together (owner, Dec 10 diagnosis §3); a line gets at most one. */
 export const REDO_RUN_REDRAFTS=6;
 export const REDO_DATAFIRST_CONFIRM=6,REDO_DATAFIRST_CONFIRM_CALLS=2,REDO_DATAFIRST_POOL=7;
@@ -613,8 +617,24 @@ export function reportsOnSession(ticker,session,events=calendarEvents){
 }
 /** Not a results article even when it names results (owner, Dec 10 diagnosis §1). */
 const NOT_RESULTS=/\b(?:price (?:target|prediction|forecast)|stock (?:forecast|prediction)|options?|put|call spread|outage|deliveries|registrations|sales in [A-Z][a-z]+|could|should you)\b|株価予想|オプション|障害|販売台数/i;
+/** A forecast or prediction piece, never a cause or a fill (coordinator, Dec 10 12/3 test: 「trading expert sets date when Google
+ * will crash」, 「TSMC will cross $200B before ASML reaches $60B」). */
+export const FORECAST_PIECE=/\bwill\b|\bsets? (?:a )?date\b|\bpredict\w*|\bprediction\b|\bprice targets?\b|\bstock forecast\b|\bbefore\b|\bexpert\b|\bhere'?s (?:why|how|what)\b|\bshould you\b|\bbuy (?:now|before)\b|\bstocks? to (?:buy|watch)\b|\bcrash (?:date|warning)\b|\bby 20\d\d\b|\bscrutiny\b|\bopinion\b|\banalysis\b/i;
+/** A concrete news event (an action by a company, a government or a regulator, results, guidance, a policy decision, an economic
+ * release), not a headline that only states a move, an opinion or a forecast (coordinator, Dec 10). */
+export function eventNews(c){
+ const t=String(c?.title??'');
+ if(!t||FORECAST_PIECE.test(t)||SPECULATIVE_HEADLINE.test(t)||MOVE_RESTATE.test(t)||notNewsKind(t,c?.publisher??null))return false;
+ return concreteCompanyEvent(t)||isMajorFiling(t)||COMPANY_ACTION.test(t)||!!macroKind(t)&&!isTeaserTitle(t)||POLICY_EVENT.test(t);
+}
+/** A company's own disclosure (orders, bookings, shipments, a contract won, a product unveiled). */
+const COMPANY_ACTION=/\b(?:orders|bookings|backlog|shipments?|ships|signs?|signed|wins?|won|unveils?|unveiled|launch(?:es|ed)?|opens?|opened|cuts? jobs|hires?)\b/i;
+const SPECULATIVE_HEADLINE=/\b(?:could|may|might|set to|poised to|expected to|likely to|nears|looms|approaches)\b|\?/i;
+/** A headline that restates the market's move (「S&P 500: Tesla and Nvidia losses extend selloff」), not an event. */
+const MOVE_RESTATE=/\b(?:losses|gains|declines)\b[^.]{0,30}\b(?:extend|drag|lift|weigh|deepen)\w*|\bextend\w* (?:its |their )?(?:selloff|sell-off|rally|losses|gains|slide|slump)\b/i;
+const POLICY_EVENT=/\b(?:Fed|FOMC|Treasury|yields?|rate (?:hike|cut|decision)|raises? rates|cuts? rates|DOJ|SEC|FTC|Commerce Department|White House|Congress|Senate|subpoena\w*|indict\w*|tariffs?|export (?:curbs|controls|ban)|sanctions?)\b/i;
 /** A headline that reports results (not a story that mentions them). */
-const REPORTED_RESULTS=/\b(?:reports?|reported|posts?|posted|announces?|delivers?|beats?|misses|tops|topped|missed|raises?|raised|lifts?|lifted|boosts?|cuts?|lowers?|lowered|trims?|hikes?)\b[^.]{0,60}\b(?:results|earnings|quarter|revenue|profit|EPS|guidance|forecast)\b|\b(?:earnings|results|revenue|guidance|EPS)\b[^.]{0,30}\b(?:beat|beats|top|tops|miss|misses|missed|above|below|ahead of estimates)\b|\b(?:Q[1-4]|(?:first|second|third|fourth)[- ]quarter|fiscal)\b[^.]{0,30}\b(?:results|earnings)\b|決算(?:を)?発表|決算で|決算受け/i;
+const REPORTED_RESULTS=/\b(?:reports?|reported|posts?|posted|announces?|delivers?|beats?|misses|tops|topped|missed|raises?|raised|lifts?|lifted|boosts?|cuts?|lowers?|lowered|trims?|hikes?)\b[^.]{0,60}\b(?:results|earnings|quarter|revenue|profit|EPS|guidance|forecast|outlook)\b|\b(?:earnings|results|revenue|guidance|EPS)\b[^.]{0,30}\b(?:beat|beats|top|tops|miss|misses|missed|above|below|ahead of estimates)\b|\b(?:Q[1-4]|(?:first|second|third|fourth)[- ]quarter|fiscal)\b[^.]{0,30}\b(?:results|earnings)\b|決算(?:を)?発表|決算で|決算受け/i;
 const STRICT_RESULTS=/\b(?:earnings|results|beats?|misses|tops|guidance|(?:first|second|third|fourth|Q[1-4]|quarterly|fiscal)[- ](?:quarter )?(?:results|revenue|profit|sales|earnings))\b|決算/i;
 export const CRYPTO_REASON={ja:'ビットコインが大きく動き、暗号資産関連株にも響いた日のニュースです',en:'Bitcoin made a large move that hit crypto-related stocks.'};
 /** The table ★ of the session's market move from which a day must have a market-wide pick (★3: the large-cap close 2% or a clear
@@ -709,7 +729,7 @@ export function sameCompany(a,b){
  const x=storyCompanies(a);
  return [...storyCompanies(b)].some(k=>x.has(k));
 }
-export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
+export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
  // The run's own time limit (Dec 9: the services run under `timeout 600s`; a run killed there stores nothing): past `deadline` (ms,
  // real clock) no new model call is started, only cached summaries are used and lines come from the safe templates, so the run always
  // finishes and stores its plan. `late` counts what was skipped.
@@ -719,6 +739,10 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const windowFrom=redoWindowFrom(edition),wide=edition?{...edition,from:windowFrom}:edition;
  const day=riskDate(now),intake=editionIntake(mergeFeeds(feed,extra),now,{moves,edition:wide}),diagnostics=intake.diagnostics;
  const stories=intake.stories.filter(c=>!exclude.has(c.id));
+ // A single-day check (RESOLUTE_SHOCK_TRACE): where each matching story went, step by step (headline and fixed codes only).
+ const traceRe=(()=>{try{return traceTitles?new RegExp(traceTitles,'i'):null;}catch{return null;}})();
+ const traceStory=(c,stage,extra={})=>{if(traceRe&&traceRe.test(String(c?.title??'')))log(JSON.stringify({event:'RIZEL_SHOCK_STORY_TRACE',day,stage,title:String(c.title).slice(0,140),...extra}));};
+ if(traceRe){const raw=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...(feed?.officialUpdates??[]),...(extra?.stories??[])];for(const c of raw)if(traceRe.test(String(c?.title??''))){const inIntake=intake.stories.some(s=>s.title===c.title);traceStory(c,'feed',{publishedAt:c.publishedAt??null,inIntake,excluded:inIntake&&intake.stories.some(s=>s.title===c.title&&exclude.has(s.id))});}}
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
@@ -731,7 +755,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const macro=edition?macroEvents({feed,stories,from:edition.from,to:now.getTime()}).filter(m=>!previous.some(p=>m.article&&sameEvent(p,m.article))):[];
  const macroCovered=new Set(macro.flatMap(m=>[...m.covered.map(c=>c.id),...(m.article?[m.article.id]:[])]));
  for(const id of macroCovered)notNew.add(id);
- const pool=judgeOrder(stories.filter(c=>{const why=macroCovered.has(c.id)?'macro':isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':previous.some(p=>sameEvent(p,c))?'published':null;if(why)skipped[why]++;if(why==='published')notNew.add(c.id);return !why;}));
+ const pool=judgeOrder(stories.filter(c=>{const why0=null;void why0;const why=macroCovered.has(c.id)?'macro':isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)&&!eventNews(c)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':previous.some(p=>sameEvent(p,c))?'published':null;if(why)skipped[why]++;if(why==='published')notNew.add(c.id);traceStory(c,'pool',{kept:!why,why:why??null});return !why;}));
  // The window as the judgement reads it, and the earliest event date that is this edition's (owner, Dec 6).
  const windowInfo=edition?{from:new Date(windowFrom).toISOString(),to:new Date(edition.to).toISOString(),session:edition.session??null}:null,minEventDate=edition?etDate(windowFrom):'';
  // ★4 / ★5 on the NASDAQ-100's own close when the moves carry it (withNdxClose), else TP大型株100's.
@@ -762,6 +786,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const by=ask.length?asked.by:'ai',causeCached=known.size;
  // A cause judgement that fell back to the rule, failed calls, or stories the model left out are logged at once (Dec 9).
  if(ask.length&&(asked.by!=='ai'||asked.failures?.length||asked.missing||late.judge))log(JSON.stringify({event:'RIZEL_SHOCK_CAUSE',day,level:asked.by==='ai'?'info':'warning',by:asked.by,asked:ask.length,cached:known.size,failures:asked.failures??[],missing:asked.missing??0,...(late.judge?{late:true}:{})}));
+ for(const [i,c] of pool.entries())traceStory(c,'judge',{position:i+1,judged:i<REDO_JUDGE_STORIES,verdict:(known.get(i)??fresh.get(i))?{causal:(known.get(i)??fresh.get(i)).causal===true,rehash:(known.get(i)??fresh.get(i)).rehash===true,eventDate:String((known.get(i)??fresh.get(i)).eventDate??'')}:null});
  const judged={by,verdicts:head.map((_,i)=>{const v=known.has(i)?known.get(i):fresh.get(i)??null;return v?{...v,key:`s${i+1}`}:null;}).filter(Boolean)};
  // A rehash of an earlier event, or an event the article dates before the window, is never this edition's news (owner, Dec 6).
  // Except a measured company shock (Dec 8): its own stock moved on THIS session, so the market reaction is this edition's news
@@ -777,7 +802,13 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const sessionMove=c=>!!c&&c.market?.index!=='company'&&!!c.market?.reading&&!!edition?.session&&!!driver.dir&&duringSession(newsInstant(c.publishedAt))===edition.session&&headlineDirection(c.title)===driver.dir&&STOCK_WORDS.test(String(c.title).normalize('NFKC'));
  // A crash-sized bitcoin move (cryptoShock) is measured too: the crypto story reporting it in its direction is this edition's news.
  const cryptoMove=c=>!!c&&cryptoDay.shock&&isCryptoStory(c.title,c.tickers??[])&&cryptoShockHeadline(c.title)&&(!headlineDirection(c.title)||headlineDirection(c.title)===(crypto.btc.changePercent<0?'down':'up'));
- const shockAt=v=>{const c=pool[Number(v.key.slice(1))-1];return companyShock(c??{title:''})>0||sessionMove(c)||cryptoMove(c);};
+ // Owner pack / 12/3 test: Marvell's results (after the close of 12/1) and the stock's −6% on 12/2 were dropped as an "older event";
+ // a company's results reported for this session, and a top company's own move of COMPANY_SHOCK_MOVE or more on it, are this
+ // edition's news whatever the model dates the event.
+ const sessionReaction=c=>{if(!c)return false;const t=c.market?.company?.ticker??(c.tickers??[])[0]??null;if(!t||!edition?.session)return false;
+  if(reportsOnSession(t,edition.session)&&REPORTED_RESULTS.test(String(c.title))&&!RESULTS_HOPE.test(String(c.title))&&!NOT_RESULTS.test(String(c.title)))return true;
+  const mv=c.market?.index==='company'?c.market?.reading?.company?.changePercent:null;return TOP_TICKERS.has(t)&&Number.isFinite(mv)&&Math.abs(mv)>=COMPANY_SHOCK_MOVE_PCT;};
+ const shockAt=v=>{const c=pool[Number(v.key.slice(1))-1];return companyShock(c??{title:''})>0||sessionMove(c)||cryptoMove(c)||sessionReaction(c);};
  // The model calling (nearly) every story a rehash is not a reading of the news (12/8 08:18Z in production: rehash 11 of 11, nothing
  // causal; Dec 9). Then 'rehash' alone does not drop a story published inside this edition's window whose headline does not refer to an
  // earlier period and that is not the same event as a published story (those are dropped above, by rule); the event date still counts.
@@ -789,6 +820,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const verdicts=judged.verdicts.filter(v=>{if(v.rehash===true){if(shockAt(v))return keep();if(rehashAnomaly&&fresh_(v)){skipped.rehashIgnored=(skipped.rehashIgnored??0)+1;return true;}skipped.rehash++;return drop(v);}if(v.eventDate&&minEventDate&&v.eventDate<minEventDate){if(shockAt(v))return keep();skipped.oldEvent++;return drop(v);}return true;});
  // A measured company shock is causal by its own stock's move, whatever the model said and whether it was read at all (Dec 8: Tesla,
  // NVDA and Micron were starred on one run and dropped on the next).
+ for(const c of pool)if(notNew.has(c.id))traceStory(c,'dropped',{why:'rehash-or-older-event'});
  let forcedShocks=0;
  for(const [i,c] of pool.entries()){
   if(notNew.has(c.id)||!(companyShock(c)>0))continue;
@@ -912,10 +944,11 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  // The headline follows the short-headline rule (owner, Dec 5): a cached or new headline that breaks it is redrafted once, then the
  // deterministic fallback; the fixed headline is cached.
  // A single-company story's headline names the company (owner, Dec 8 §A5); a story about two companies names both (Dec 8 follow-up).
+ const titleRedrafts={left:REDO_RUN_TITLE_REDRAFTS};
  const fixTitle=async(c,ja)=>{
   const company=titleCompanies(c);
   if(!redoTitleIssues(ja.title,company).length)return ja;
-  const got=await retitle({title:ja.title,titleEn:c.title,summary:stripQ(ja.content),company,budgetPool,now,fetcher}).catch(()=>({title:redoTitleFallback(ja.title,company),by:'fallback'}));
+  const got=titleRedrafts.left>0?(titleRedrafts.left--,await retitle({title:ja.title,titleEn:c.title,summary:stripQ(ja.content),company,budgetPool,now,fetcher}).catch(()=>({title:redoTitleFallback(ja.title,company),by:'fallback'}))):{title:redoTitleFallback(ja.title,company),by:'fallback'};
   if(got.by==='redraft'||got.by==='fallback')titleFixes[got.by]++;
   return got.title&&got.title!==ja.title?{...ja,title:got.title}:ja;
  };
@@ -1265,11 +1298,11 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const dataFirstPlan=async()=>{
   const session=edition?.session??null,m=session?moves?.[session]??{}:{};
   const report={numbers:stepOneNumbers(m),movers:[],weekend:weekendEdition,confirmCalls:0,items:[]};
-  const items=[];
+  const items=[];let wrapCompanies=new Set();
   const storyOfC=c=>({title:c.title,tickers:c.tickers??[]});
   // Scheduled events are one per id and company (two companies' earnings calls are two events).
   const taken=(c,schedule=false)=>items.some(u=>u.id===c.id||sameCompany(u.story,storyOfC(c))||!schedule&&!u.schedule&&sameEvent(u.story,storyOfC(c)));
-  const fresh=pool.filter(c=>!notNew.has(c.id)&&!isWrapTitle(c.title));
+  const fresh=pool.filter(c=>!notNew.has(c.id)&&!(isWrapTitle(c.title)&&!eventNews(c)));
   const verdictOf=new Map();for(const v of verdicts){const c=pool[Number(v.key.slice(1))-1];if(c)verdictOf.set(c.id,v);}
   const rankedOf=new Map(ranked.map(x=>[x.c.id,x]));
   // The AI's one job (owner): "is this article the cause of this move". Each mover's own candidates are asked together, with the
@@ -1313,6 +1346,11 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
    return true;
   };
   const textReason=(ja,en)=>({ja:ja.slice(0,190),en:en.slice(0,190)});
+  // A fill is concrete news or a must-capture market topic (rates, yields…), never a forecast or an opinion piece.
+  const fillable=c=>!FORECAST_PIECE.test(String(c.title))&&!SPECULATIVE_HEADLINE.test(String(c.title))&&!notNewsKind(String(c.title),c.publisher??null)&&(eventNews(c)||priorityRank(c.title)!==null&&!headlineDirection(c.title));
+  // The cause trace (RIZEL_SHOCK_CAUSE_TRACE): each index mover's options and the pick, and every story whose headline matches
+  // RESOLUTE_SHOCK_TRACE (a plain regular expression, for a single-day check) with where it went.
+  const trace=(mv,opts,pick)=>log(JSON.stringify({event:'RIZEL_SHOCK_CAUSE_TRACE',day,mover:moverText(mv),pick:pick?String(pick.title).slice(0,120):null,options:opts.slice(0,8).map(c=>({title:String(c.title).slice(0,120),causal:causalOf(c),event:eventNews(c),named:[...storyCompanies(c)].some(t=>wrapCompanies.has(t))}))}));
   const primaryTicker=c=>c.market?.company?.ticker??(c.tickers??[])[0]??namedCompanies(String(c.title))[0]??null;
   const starsOf=c=>{const x=rankedOf.get(c.id);if(x&&x.stars!==null)return x.stars;return redoStars(c.market,{causal:true,adjust:0,movedIndex:false},c.tickers??[],basis)??rescueStars(c,basis);};
   if(!weekendEdition){
@@ -1327,7 +1365,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
    }
    const movers=stepOne({moves,session,events});report.movers=movers.map(moverText);
    const texts=wraps.map(w=>`${w.title} ${w.text??''}`);
-   const reasons=wrapReasons(wraps,{named:t=>namedCompanies(t),topics:t=>priorityTopics(t).map(p=>p.key)});
+   const reasons=wrapReasons(wraps,{named:t=>namedCompanies(t),topics:t=>priorityTopics(t).map(p=>p.key)});wrapCompanies=reasons.companies;
    for(const mv of movers){
     if(items.length>=REDO_POLICY.maxStories)break;
     if(mv.kind==='event'){
@@ -1337,7 +1375,8 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
     }
     if(mv.kind==='stock'){
      if(movers.some(o=>o.kind==='event'&&o.ticker===mv.ticker))continue;
-     const own=fresh.filter(c=>storyCompanies(c).has(mv.ticker)&&!isCryptoStory(c.title,c.tickers??[])).sort((a,b)=>Number(causalOf(b))-Number(causalOf(a))||Number(headlineDirection(b.title)===(mv.change<0?'down':'up'))-Number(headlineDirection(a.title)===(mv.change<0?'down':'up'))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+     const firm=c=>Number(isMajorFiling(c.title)||reportedResults(c))*2+Number(priorityRank(c.title)!==null);
+     const own=fresh.filter(c=>storyCompanies(c).has(mv.ticker)&&!isCryptoStory(c.title,c.tickers??[])&&!FORECAST_PIECE.test(String(c.title))).sort((a,b)=>Number(causalOf(b))-Number(causalOf(a))||firm(b)-firm(a)||Number(headlineDirection(b.title)===(mv.change<0?'down':'up'))-Number(headlineDirection(a.title)===(mv.change<0?'down':'up'))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
      await confirm(own.slice(0,3));
      const pick=own.find(c=>causalOf(c)&&!taken(c));
      if(pick)await add(pick,{stars:starsOf(pick),reason:textReason(`手順1：${moverText(mv)}。この銘柄のその時間のニュースで、AIが値動きの原因と確かめました`,`Step 1: ${moverText(mv)}. The stock's own news of that time; the AI confirmed it as the cause.`),mover:mv});
@@ -1351,22 +1390,28 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
     // (12/3 single-day test: 「エヌビディア、GTC後に3.1%安」, a scrutiny piece, beat the DOJ subpoena); opinion pieces never.
     const hard=c=>priorityRank(c.title)!==null||concreteCompanyEvent(c.title);
     const scope=c=>mv.key==='sox'?(storyScope(String(c.title))==='semis'||[...storyCompanies(c)].some(t=>SEMI_TICKERS.has(t))):true;
-    const opts=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&notNewsKind(String(c.title),c.publisher??null)!=='opinion'&&(named(c)||states(c)||causalOf(c)&&scope(c)))
-     .sort((a,b)=>Number(named(b))-Number(named(a))||Number(causalOf(b))-Number(causalOf(a))||Number(hard(b))-Number(hard(a))||(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Number(scope(b))-Number(scope(a))||Number(states(b))-Number(states(a))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+    const opts=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&eventNews(c)&&(named(c)||states(c)||causalOf(c)&&scope(c)||scope(c)&&hard(c)))
+     .sort((a,b)=>Number(named(b))-Number(named(a))||Number(scope(b))-Number(scope(a))||Number(causalOf(b))-Number(causalOf(a))||Number(hard(b))-Number(hard(a))||(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Number(states(b))-Number(states(a))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
     await confirm(opts.slice(0,6));
     // Every ±2% day has its cause item (owner): confirmed first, then the move's own report, then the wraps' named story in the
     // index's scope, then the best story of the index's scope in the move's direction.
-    const loose=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&scope(c)&&(!headlineDirection(c.title)||headlineDirection(c.title)===dir)).sort((a,b)=>(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
-    const pick=opts.find(c=>causalOf(c))??opts.find(c=>states(c))??opts.find(c=>named(c)&&scope(c))??opts[0]??loose[0];
-    if(!pick)continue;
+    const loose=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&eventNews(c)&&scope(c)&&(!headlineDirection(c.title)||headlineDirection(c.title)===dir)).sort((a,b)=>(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+    const pick=opts.find(c=>causalOf(c))??opts.find(c=>named(c)&&scope(c))??opts[0]??loose[0];
+    trace(mv,opts,pick);
+    if(!pick){log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,stage:'step2',mover:moverText(mv),codes:['no-event-news']}));continue;}
     const market=wide(pick).market,stars=redoStars(market,{causal:true,adjust:0,movedIndex:false},[],basis)??starsOf(pick);
     const why=named(pick)?(texts.length?'市況のまとめ記事が原因に挙げた':'')+'ニュース':states(pick)?'この日の値動きを伝えるニュース':'この指数の銘柄の、この日のいちばん大きなニュース';
     await add(pick,{stars,reason:textReason(`手順1：${moverText(mv)}。${why}で、${causalOf(pick)?'AIが原因と確かめました':'値動きそのものを伝えています'}`,`Step 1: ${moverText(mv)}. ${named(pick)?'A reason the market wraps name':'The story of the move'}${causalOf(pick)?'; the AI confirmed it as the cause.':'.'}`),mover:mv,prefix:indexPrefix(mv),market});
    }
-   // Step 3: the fill: the watched companies' news by the size of their move, then the ranked stories.
+   // Step 3: the fill (coordinator, Dec 10): by ★ from the whole pool (economic and policy news included), concrete news only; then the
+   // watched companies' concrete news by the size of their move.
+   for(const x of [...ranked].sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order)){
+    if(items.length>=REDO_POLICY.maxStories)break;if(x.stars===null||x.crypto||!fillable(x.c))continue;
+    await add(x.c,{stars:x.stars,reason:textReason(`手順1の動いたものは3件に足りず、この版の時間内の具体的なニュースから★の高い順に選びました（★${x.stars}）`,`Step 1 gave fewer than three movers; the highest-★ concrete news of the window (★${x.stars}).`)});
+   }
    for(const w of watchMoves(moves,session)){
     if(items.length>=REDO_DATAFIRST_POOL)break;
-    const c=fresh.filter(c=>primaryTicker(c)===w.ticker&&!isCryptoStory(c.title,c.tickers??[])&&!taken(c)).sort((a,b)=>Number(causalOf(b))-Number(causalOf(a))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
+    const c=fresh.filter(c=>primaryTicker(c)===w.ticker&&!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&eventNews(c)).sort((a,b)=>Number(causalOf(b))-Number(causalOf(a))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0];
     if(c)await add(c,{stars:starsOf(c),reason:textReason(`手順1の動いたものは3件に足りず、監視22銘柄で値動きの大きい${w.ticker}（${w.change>0?'+':'−'}${Math.abs(w.change).toFixed(1)}%）のニュースを選びました`,`Step 1 gave fewer than three movers: a watched company with a large move, ${w.ticker}.`)});
    }
   }else{
@@ -1393,9 +1438,9 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   }
   // The last fill: the ranked stories, then the rest of the window's news (must-capture topics first), never empty.
   const fillReason=textReason('手順1の動いたものは3件に足りず、この版の時間内のニュースから★の高い順に選びました','Step 1 gave fewer than three movers; the highest-★ news of the window fills the place.');
-  for(const x of ranked){if(items.length>=REDO_DATAFIRST_POOL)break;if(x.stars===null||x.crypto)continue;await add(x.c,{stars:weekendEdition?Math.min(DATA_FIRST.weekendMaxStars,x.stars):x.stars,reason:weekendEdition?WEEKEND_REASON:fillReason});}
+  for(const x of [...ranked].sort((a,b)=>(b.stars??0)-(a.stars??0)||a.order-b.order)){if(items.length>=REDO_DATAFIRST_POOL)break;if(x.stars===null||x.crypto||!fillable(x.c))continue;await add(x.c,{stars:weekendEdition?Math.min(DATA_FIRST.weekendMaxStars,x.stars):x.stars,reason:weekendEdition?WEEKEND_REASON:fillReason});}
   for(const c of [...fresh].sort((a,b)=>(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt))){
-   if(items.length>=REDO_DATAFIRST_POOL)break;if(isCryptoStory(c.title,c.tickers??[]))continue;
+   if(items.length>=REDO_DATAFIRST_POOL)break;if(isCryptoStory(c.title,c.tickers??[])||!fillable(c))continue;
    await add(c,{stars:weekendEdition?Math.min(DATA_FIRST.weekendMaxStars,rescueStars(c,basis)):rescueStars(c,basis),reason:weekendEdition?rescueReason:fillReason});
   }
   // The major economic results are always in the three (owner): a result past the third place takes the place of the last item that
@@ -1478,7 +1523,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   entries.splice(i,1);i--;
  }
  // Always three (owner, data first): the reserve items fill a place the check emptied, each with a gpt-5.4-mini line that keeps the rules.
- const fillPool=dataFirst?.items.length?[...dataFirst.items,...candidates.filter(c=>!c.withheld&&Number.isInteger(c.suggested.stars)&&!dataFirst.items.some(it=>it.id===c.id)&&!isTeaserTitle(c.ja.title)&&!badTitle(c.ja.title)&&!(c.source.tickers??[]).some(t=>CRYPTO_STOCKS.includes(t))).map(c=>{let parts=[];try{parts=readingParts(c.market,'ja');}catch{parts=[];}return {id:c.id,stars:c.suggested.stars,story:{title:c.source.title,tickers:c.source.tickers??[]},...(parts.length?{}:{unmeasured:true}),...(c.group==='company'?{company:true}:{})};})]
+ const fillPool=dataFirst?.items.length?[...dataFirst.items,...candidates.filter(c=>!c.withheld&&Number.isInteger(c.suggested.stars)&&!dataFirst.items.some(it=>it.id===c.id)&&!isTeaserTitle(c.ja.title)&&!badTitle(c.ja.title)&&!redoTitleIssues(c.ja.title).includes('move-only')&&!FORECAST_PIECE.test(c.source.title)&&!(c.source.tickers??[]).some(t=>CRYPTO_STOCKS.includes(t))).map(c=>{let parts=[];try{parts=readingParts(c.market,'ja');}catch{parts=[];}return {id:c.id,stars:c.suggested.stars,story:{title:c.source.title,tickers:c.source.tickers??[]},...(parts.length?{}:{unmeasured:true}),...(c.group==='company'?{company:true}:{})};})]
   .map((it,i)=>({it,i})).sort((a,b)=>b.it.stars-a.it.stars||a.i-b.i).map(x=>x.it):[];
  for(const it of fillPool){
   if(entries.length>=REDO_POLICY.maxStories||overdue())break;if(entries.some(e=>e.id===it.id||sameCompany(e.story??{title:''},it.story)||sameEvent(e.story??{title:''},it.story)))continue;
@@ -1962,7 +2007,7 @@ export function feedWraps(feed,since,until){
 }
 /** Runs the final (06:00) plan for each past day, writing nothing: picks, ★, the session's index moves, the RIZEL drafts, and why a
  * ★5 is a ★5. `days` are JST publish days. Cost: the per-day AI cost above (about 0.05–0.08 USD a day). */
-export async function runRedoBacktest({days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
+export async function runRedoBacktest({traceTitles=null,days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
  const out=[],shown=new Set(),lines=[],stories=[],spent=[];resetAiStop();
  for(const day of days){
   // The monthly budget refused a call: no more AI calls in this run (owner, Dec 10 diagnosis §3).
@@ -1979,7 +2024,7 @@ export async function runRedoBacktest({days,readFeed,readMoves,budgetPool,fetche
    // The 06:30 final version as production builds it (owner, Dec 10: the backtest ran the 01:00 path, whose gpt-5.4-mini lines dropped
    // Broadcom and Nvidia from 12/10): the strong pick and lines, and the run's real AI spend logged per day.
    takeAiUsage();const dayStart=Date.now();
-   const built=await build({feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
+   const built=await build({traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
    const seconds=Math.round((Date.now()-dayStart)/1000);
    const usage=takeAiUsage(),usd=Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000;spent.push(usd);
    log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode:'backtest',usd,seconds,models:usage}));
@@ -1995,6 +2040,31 @@ export async function runRedoBacktest({days,readFeed,readMoves,budgetPool,fetche
  }
  if(spent.length){const total=Math.round(spent.reduce((a,b)=>a+b,0)*10000)/10000;log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',mode:'backtest-total',days:spent.length,usd:total,dayUsd:Math.round(total/spent.length*10000)/10000}));}
  return out;
+}
+/** The inputs of past days, with no AI call at all (coordinator, Dec 10: prove offline before any paid test): for each day, the
+ * edition's stories as the intake keeps them (headline, publisher, time, url, tickers, group, the measured numbers), the market wraps
+ * (headline and the first 600 characters), and the session's moves, logged as RIZEL_SHOCK_FIXTURE lines (at most FIXTURE_CHUNK stories
+ * a line) for a local fixture. Reads the feed, the stored headlines and the moves only; writes nothing. */
+export const FIXTURE_CHUNK=12;
+export async function dumpBacktestInputs({days,readFeed,readMoves,budgetPool=null,readStored=null,log=console.log}){
+ for(const day of days){
+  const now=new Date(`${day}T${REDO_POLICY.finalMailJst}:00+09:00`),edition=editionAt(now),since=redoWindowFrom(edition);
+  try{
+   const feed=await readFeed({since,until:now.getTime()});
+   const moves=edition.session?await readMoves([edition.session]).catch(()=>null):null;
+   const stored=readStored?await readStored(budgetPool,{since,until:now.getTime()}).catch(()=>[]):[];
+   const extra=stored.length?await readExtraSources({since,until:now.getTime(),now,sources:[],stored,reader:{feed:async()=>[],article:async()=>null}}).catch(()=>({stories:[],wraps:[]})):{stories:[],wraps:[]};
+   const wide=edition?{...edition,from:since}:edition;
+   const intake=editionIntake(mergeFeeds(feed,{stories:extra.stories,wraps:[]}),now,{moves,edition:wide});
+   const wraps=[...feedWraps(feed,edition.from,now.getTime()),...extra.wraps].map(w=>({title:String(w.title).slice(0,300),publisher:w.publisher??null,publishedAt:w.publishedAt??null,text:String(w.text??'').slice(0,600)}));
+   const stories=intake.stories.map(c=>({id:c.id,title:String(c.title).slice(0,300),publisher:c.publisher??null,publishedAt:c.publishedAt,url:c.url,tickers:c.tickers??[],group:c.group??null,body:String(c.body??'').slice(0,700),
+    market:{index:c.market?.index??null,session:c.market?.session??null,company:c.market?.company?.ticker??null,close:c.market?.reading?.company?.changePercent??c.market?.reading?.nas100?.changePercent??null}}));
+   const m=edition.session?moves?.[edition.session]??null:null;
+   log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'head',session:edition.session,editionFrom:new Date(edition.from).toISOString(),windowFrom:new Date(since).toISOString(),stories:stories.length,wraps,
+    moves:m?{ndx:m.ndx?.changePercent??null,spx:m.spx?.changePercent??null,nas100:m.nas100?.changePercent??null,sox:m.sox?.changePercent??null,stocks:Object.fromEntries(Object.entries(m.stocks??{}).map(([t,x])=>[t,x?.changePercent??null]))}:null}));
+   for(let i=0;i<stories.length;i+=FIXTURE_CHUNK)log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'stories',from:i,stories:stories.slice(i,i+FIXTURE_CHUNK)}));
+  }catch(e){log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'error',error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));}
+ }
 }
 const pct=x=>x===null||x===undefined?'—':`${x>0?'+':''}${x.toFixed(1)}%`;
 /** The backtest as a Japanese table for the owner. */

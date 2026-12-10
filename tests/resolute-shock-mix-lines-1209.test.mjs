@@ -63,9 +63,10 @@ test('a big chip-sector day whose company stories fill the edition: the floor\'s
  const logs=[];
  const b=await plan([TESLA,NVDA,MICRON,SLIDE],causal(/^(Tesla|Nvidia|Micron)/),{log:l=>logs.push(JSON.parse(l))});
  const t=plannedTitles(b);
- assert.ok(t.includes(SLIDE.title),t.join(' | '));assert.equal(b.diagnostics.bigDayFallback,'planned');
- assert.ok(t.includes(TESLA.title)&&t.includes(NVDA.title));assert.ok(!t.includes(MICRON.title));
- assert.equal(logs.find(l=>l.event==='RIZEL_SHOCK_MIX').companyEvicted,1);
+ // Dec 10 (12/3 offline replay): a headline with a concrete event (「export controls widen」) is news, not a market wrap, so it is
+ // planned by the regular pass now rather than by the big-day floor.
+ assert.ok(t.includes(SLIDE.title),t.join(' | '));
+ assert.ok(t.includes(TESLA.title)&&t.includes(NVDA.title),t.join(' | '));assert.ok(!t.includes(MICRON.title),t.join(' | '));void logs;
 });
 
 test('Tesla twice (the merger news and another Tesla story): one Tesla story; logged as droppedSameCompany',async()=>{
