@@ -13,7 +13,7 @@ const rows = read("../app/research/stocks/search-rows.tsx");
 
 test("stock search card: 「提供：Twelve Data」 and 「23:07 時点」 share one row, one baseline, with no extra gap below (owner, Dec 8)", () => {
   // The time goes into the card's credit row instead of a paragraph of its own under it.
-  assert.match(workspace, /<QuoteCard ticker=\{ticker\} variant="dial" from="search" name=\{name\} star asOf=\{asOf\} \/>/);
+  assert.match(workspace, /<QuoteCard ticker=\{ticker\} variant="dial" from="search" name=\{name\} star asOf=\{asOf\} seed=\{seed\} \/>/);
   assert.doesNotMatch(workspace, /className=\{styles\.asOf\}/);
   assert.doesNotMatch(workspaceStyles, /\.asOf\s*\{/);
   assert.match(card, /const credit = asOf \? <div className=\{styles\.creditRow\}><p className=\{styles\.credit\}>\{ja \? "提供：Twelve Data" : "Data: Twelve Data"\}<\/p><p className=\{styles\.creditTime\}>\{asOf\}<\/p><\/div>/);
@@ -42,7 +42,7 @@ test("the dial card waits for its first price in its final shape, so the answer 
 test("choosing a result draws its card at once and reads the price alongside the profile, not after it", () => {
   // One card for the chosen result and, once read, its profile: the same key, so it is never drawn twice.
   assert.match(directory, /const stock = profile \?\? chosen;/);
-  assert.match(directory, /<MarketWorkspace key=\{`stock:\$\{stock\.ticker\}`\} ticker=\{stock\.ticker\} exchange=\{stock\.exchange\} name=\{stock\.name\} lang=\{lang\} introduction=\{profile\?\.introduction\} network=\{profile\?\.network\} asOf=\{asOfNote\} \/>/);
+  assert.match(directory, /<MarketWorkspace key=\{`stock:\$\{stock\.ticker\}`\} ticker=\{stock\.ticker\} exchange=\{stock\.exchange\} name=\{stock\.name\} lang=\{lang\} introduction=\{profile\?\.introduction\} network=\{profile\?\.network\} asOf=\{asOfNote\} seed=\{chosenQuote\?\.ticker === stock\.ticker \? chosenQuote : null\} \/>/);
   assert.match(directory, /setChosen\(entry\);/);
   // The loading box only when there is nothing to draw yet.
   assert.match(directory, /\{profileLoading && !stock && !directQuote && <div className=\{polish\.profileLoading\}/);
@@ -56,7 +56,7 @@ test("choosing a result draws its card at once and reads the price alongside the
 test("a pressed result starts its profile and its light price read before the click, never the heavier figures", () => {
   // Speed-1209: the pointer-down also marks the card pressed; the click draws the stock on the next frame (tests/speed-startup-1209.test.mjs).
   assert.match(rows, /onPointerDown=\{event => \{ press\(event\.currentTarget\.closest\("li"\)\); onPrefetch\?\.\(entry\); \}\}/);
-  assert.match(rows, /afterPaint\(\(\) => onSelect\(entry\)\)/);
+  assert.match(rows, /afterPaint\(\(\) => onSelect\(entry, data\?\.\[entry\.ticker\]\)\)/);
   assert.doesNotMatch(rows, /onPointerEnter|onMouseEnter/, "hovering over the list reads nothing");
   assert.match(directory, /onPrefetch=\{prefetchStock\}/);
   const prefetch = directory.slice(directory.indexOf("function prefetchStock"), directory.indexOf("function exchangeLabel"));

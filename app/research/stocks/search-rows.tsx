@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useStockFavorites } from "../use-stock-favorites";
-import { factsUrl, prewarm, useQuotes, shortName } from "../price/use-market";
+import { factsUrl, prewarm, useQuotes, shortName, type CardQuote } from "../price/use-market";
 import StockLogo from "../watchlist/stock-logo";
 import AreaChart from "../watchlist/area-chart";
 import { useWatchlistSectors } from "../watchlist/use-watchlist-sectors";
@@ -46,7 +46,8 @@ function afterPaint(run: () => void) {
  * market-board-1207), and while pre-market / after-hours trading is under way 「アフター +0.46%」 (none without extended data), all right-aligned in tabular figures; the star.
  * Prices, sparklines and SEC tags are read only for cards that have been on screen, in one batched quotes request (the Twelve Data lease path). */
 /** `onPrefetch`: a finger or the mouse button is down on a result, so its page can start reading before the click (owner, Dec 8: slow to open). */
-export default function SearchRows({ results, lang, onSelect, onPrefetch, sectors = {} }: { results: Entry[]; lang: "ja" | "en"; onSelect: (entry: Entry) => unknown; onPrefetch?: (entry: Entry) => unknown; sectors?: Record<string, SectorLabel> }) {
+/** `onSelect` gets the row's own quote too (speed, Dec 10), so the chosen stock's card shows that price the moment it opens. */
+export default function SearchRows({ results, lang, onSelect, onPrefetch, sectors = {} }: { results: Entry[]; lang: "ja" | "en"; onSelect: (entry: Entry, quote?: CardQuote) => unknown; onPrefetch?: (entry: Entry) => unknown; sectors?: Record<string, SectorLabel> }) {
   const ja = lang === "ja";
   const favorites = useStockFavorites();
   const now = useQuoteClock();
@@ -84,7 +85,7 @@ export default function SearchRows({ results, lang, onSelect, onPrefetch, sector
     const registered = favorites.lists.some(item => item.tickers.includes(entry.ticker));
     return <li className={styles.row} key={keyOf(entry)} data-ticker={entry.ticker}>
       <button type="button" className={styles.main} onPointerDown={event => { press(event.currentTarget.closest("li")); onPrefetch?.(entry); }}
-        onClick={event => { const row = event.currentTarget.closest("li"); if (row instanceof HTMLElement && !("pressed" in row.dataset)) press(row); warmFigures(entry.ticker); afterPaint(() => onSelect(entry)); }} aria-label={`${entry.name} ${entry.ticker}`}>
+        onClick={event => { const row = event.currentTarget.closest("li"); if (row instanceof HTMLElement && !("pressed" in row.dataset)) press(row); warmFigures(entry.ticker); afterPaint(() => onSelect(entry, data?.[entry.ticker])); }} aria-label={`${entry.name} ${entry.ticker}`}>
         <StockLogo ticker={entry.ticker} className={styles.tile} />
         <span className={styles.names}>
           <b>{entry.ticker}</b>

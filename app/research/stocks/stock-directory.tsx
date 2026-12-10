@@ -32,7 +32,7 @@ import { displayClock } from "@/lib/research/display-time";
 import { asOfLabel } from "@/lib/research/search-result-card";
 import type { SectorLabel } from "@/lib/research/watchlist-sector";
 import type { FocusView } from "@/lib/research/search-focus-server";
-import { prewarm, quotesUrl } from "../price/use-market";
+import { prewarm, quotesUrl, type CardQuote } from "../price/use-market";
 
 type SearchResponse = { ok: boolean; results?: StockDirectoryEntry[]; error?: string; source?: string; asOf?: string };
 type IntroducedStockProfile = StockProfile & { introduction?: CompanyIntroduction | null; network?: CompanyNetwork | null };
@@ -104,6 +104,9 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   // The chosen result itself (owner, Dec 8: too many screen changes, too slow): its card is drawn at once from the result while the profile
   // is read, so the price is read alongside the profile instead of after it and no separate loading box comes and goes.
   const [chosen, setChosen] = useState<StockDirectoryEntry | null>(null);
+  // The chosen result's price as its row showed it (speed, Dec 10, owner: 「銘柄検索で選んだ後の株価ボードが遅い」): the card draws it at once
+  // and its own read replaces it, instead of the card standing empty until that read (and the figures) came.
+  const [chosenQuote, setChosenQuote] = useState<{ ticker: string; quote: CardQuote; at: number } | null>(null);
   const [profile, setProfile] = useState<IntroducedStockProfile | null>(null);
   const [brief, setBrief] = useState<AnnualFilingBrief | null>(null);
   const [briefStatus, setBriefStatus] = useState<BriefStatus>("idle");
@@ -222,7 +225,11 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [query]);
 
-  async function selectStock(entry: StockDirectoryEntry, navigate = true) {
+  async function selectStock(entry: StockDirectoryEntry, navigate: boolean | CardQuote = true) {
+    // From a result row the second argument is that row's quote (search-rows.tsx); from the route or a theme it is the navigate flag.
+    const rowQuote = typeof navigate === "object" ? navigate : undefined;
+    if (typeof navigate === "object") navigate = true;
+    setChosenQuote(rowQuote && rowQuote.price ? { ticker: entry.ticker, quote: rowQuote, at: Date.now() } : null);
     const key = `${entry.ticker}:${entry.cik}:${entry.exchange}`;
     if (navigate && key !== selectedResultKey) {
       const state = { stockSearch: { query, y: window.scrollY } };
@@ -346,7 +353,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
       {(selectedResultKey || profileLoading || profile || directQuote) && <div ref={marketTarget} className={polish.marketTarget} aria-busy={profileLoading}>
         {profileLoading && !stock && !directQuote && <div className={polish.profileLoading} role="status"><span className={styles.loader} /><strong>{t("銘柄情報を読み込み中…", "Loading company…")}</strong></div>}
         {directQuote && !profile && <MarketWorkspace key={`${directQuote.ticker}:${lang}`} {...directQuote} lang={lang} asOf={asOfNote} />}
-        {stock && !directQuote && <MarketWorkspace key={`stock:${stock.ticker}`} ticker={stock.ticker} exchange={stock.exchange} name={stock.name} lang={lang} introduction={profile?.introduction} network={profile?.network} asOf={asOfNote} />}
+        {stock && !directQuote && <MarketWorkspace key={`stock:${stock.ticker}`} ticker={stock.ticker} exchange={stock.exchange} name={stock.name} lang={lang} introduction={profile?.introduction} network={profile?.network} asOf={asOfNote} seed={chosenQuote?.ticker === stock.ticker ? chosenQuote : null} />}
       </div>}
 
       {profile && !profile.introduction && briefStatus === "approved" && brief && <section className={filingStyles.brief} aria-labelledby="annual-brief-title">
