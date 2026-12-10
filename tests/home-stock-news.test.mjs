@@ -53,13 +53,14 @@ test("the band never shows Tech Alerts items, not even when no Stock News API st
   assert.deepEqual(homePulseItems(feed, "ja", now, {}, 5).map(item => item.id), []);
 });
 
-test("the home list asks for the Stock News API stories; the Top Topics page keeps its own list", () => {
+test("the home list asks for the Stock News API stories; the Top Topics page and the official tab keep their own lists", () => {
   const panel = read("../app/research/news/general-news-panel.tsx");
   const feed = read("../app/research/news/news-feed.tsx");
-  assert.match(feed, /<GeneralNewsPanel initialNews=\{initialNews\} lang=\{lang\} stockNews \/>/);
-  // owner, Dec 10: the home list is titled 注目トピック (Top Topics), and no 「公式発表」 tab tells the reader where items come from
+  assert.match(feed, /<GeneralNewsPanel [^>]*officialOnly=\{view === "official"\} stockNews \/>/);
+  // owner, Dec 10: the home list is titled 注目トピック (Top Topics); the 「すべて / 公式発表」 tab stays (correcting #1322)
   assert.match(feed, /\{ja \? "注目トピック" : "Top Topics"\}/);
-  assert.doesNotMatch(feed.replace(/\{\/\*[\s\S]*?\*\/\}/g, ""), /ニュース・企業の動き|公式発表|officialOnly/);
+  assert.match(feed, /\(ja \? "公式発表" : "Official releases"\)/);
+  assert.doesNotMatch(feed, /ニュース・企業の動き/);
   assert.match(panel, /const stockOnly = stockNews && !officialOnly && !generalOnly;/);
   assert.match(panel, /const stockStories = stockOnly \? homeStockStories\(wire, lang\) : \[\];/);
   assert.match(panel, /\.\.\.\(stockOnly \? \[\] : official\)\.map\(/);

@@ -7,6 +7,7 @@ import {liveConfig,createPaypal} from './paypal.mjs';
 import {liveDatabaseConfig} from './database-config.mjs';
 import {liveMember} from './live-http.mjs';
 import {billingStore} from './store.mjs';
+import {proBuyerList} from './buyer-list.mjs';
 import {checkoutService} from './checkout.mjs';
 import {reconciliationService} from './settlement.mjs';
 import {webhookService} from './webhook.mjs';
@@ -22,7 +23,7 @@ export function liveRuntime(env){
    const store=billingStore(pool,'live',{cardGrace:robotPaymentConfig(env).enabled}),paypal=createPaypal(config);
    const reconciliation=reconciliationService({store,paypal,plans:config.plans});
    const card=cardWiring({env,pool,store,mode:'live',termsVersion:'pro-live-v1'});
-   cached={card,accountDeletionCheck:userId=>accountDeletionCheck({store,paypal,plans:config.plans},userId),accountContract:userId=>accountContract({store,paypal,plans:config.plans,card},userId),store,reconciliation,abuse:billingAbuse(pool),recoveryQueue:liveRecoveryQueue(pool),checkout:checkoutService({store,paypal,termsVersion:'pro-live-v1'}),webhook:webhookService({store,paypal,reconciliation,allowedUser:liveMember})};return cached;
+   cached={card,buyers:()=>proBuyerList(pool),accountDeletionCheck:userId=>accountDeletionCheck({store,paypal,plans:config.plans},userId),accountContract:userId=>accountContract({store,paypal,plans:config.plans,card},userId),store,reconciliation,abuse:billingAbuse(pool),recoveryQueue:liveRecoveryQueue(pool),checkout:checkoutService({store,paypal,termsVersion:'pro-live-v1'}),webhook:webhookService({store,paypal,reconciliation,allowedUser:liveMember})};return cached;
   },
   /** PRO signup confirmation email, one run (server.mjs runs it every few minutes). Off unless TECH_PHASE_SIGNUP_MAIL_ENABLED is
    * exactly "true"; then it needs TECH_PHASE_CLERK_SECRET_KEY (production Clerk), TECH_PHASE_RESEND_API_KEY, TECH_PHASE_MAIL_FROM,

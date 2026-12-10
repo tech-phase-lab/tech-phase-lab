@@ -73,12 +73,20 @@ test("目標株価: ● 新着を自動表示 is in the first HTML; 「再接続
   assert.doesNotMatch(panel, /t\("接続中…"/);
 });
 
-// Owner, Dec 10: 「公式発表ってなに？どこから取ってるか書いたらまずいだろ消せよ」 and 「…注目トピックじゃないの？」.
-test("home: the lower news list is titled 注目トピック and shows no 公式発表 tab or wording", () => {
+// Owner, Dec 10: 「…注目トピックじゃないの？」. Then (correcting #1322): keep the 「すべて / 公式発表」 tab and its wording; in the 公式発表 view
+// only, no line over the headline naming where an item came from (「企業ニュース · GOOGL」).
+test("home: the lower news list is titled 注目トピック; the 公式発表 tab stays and its rows carry no source line", () => {
   const feed = read("app/research/news/news-feed.tsx").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-  assert.match(feed, /<h2 className=\{styles\.title\}>\{ja \? "注目トピック" : "Top Topics"\}<\/h2>/);
-  assert.doesNotMatch(feed, /公式発表|Official|ニュース・企業の動き/);
+  assert.match(feed, /<h2>\{ja \? "注目トピック" : "Top Topics"\}<\/h2>/);
+  assert.match(feed, /\{key === "all" \? \(ja \? "すべて" : "All"\) : \(ja \? "公式発表" : "Official releases"\)\}/);
+  assert.doesNotMatch(feed, /ニュース・企業の動き/);
   // The same English name as the menu item (site-header.tsx).
   assert.match(read("app/research/site-header.tsx"), /ja \? "注目トピック" : "Top Topics"/);
-  assert.doesNotMatch(read("app/research/research-dashboard.tsx"), /公式発表が入ると/);
+  assert.match(read("app/research/research-dashboard.tsx"), /公式発表が入ると、ここに並びます。/);
+  const panel = read("app/research/news/general-news-panel.tsx");
+  assert.match(panel, /const label = officialOnly \? \(display\.pendingTranslation \? "翻訳準備中（原文）" : ""\) : display\.label;/);
+  assert.match(panel, /<NewsStory label=\{label\} title=\{display\.title\}/);
+  // Every other list keeps its labels: the wire and market rows still pass their own.
+  assert.match(panel, /<NewsStory label=\{story\.tickers\.map\(ticker => tickerLabel\(ticker, lang === "ja"\)\)\.join\(" · "\)\}/);
+  assert.match(panel, /<NewsStory label=\{display\.label\} title=\{display\.title\} body=\{marketNewsBody\(item, lang\)\}/);
 });

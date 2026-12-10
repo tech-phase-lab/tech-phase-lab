@@ -46,11 +46,28 @@ export function liveBackend({env,services}){
    if(received.length!==expected.length||!timingSafeEqual(received,expected))return reply({error:'service-auth'},401);
    // A ROBOT PAYMENT kickback, forwarded by the web gateway after its source-address check (service token above).
    if(url.pathname==='/robot-payment/kickback'&&!url.search)return cardKickback(request,services);
+   // The owner's PRO buyer list (Google spreadsheet, Dec 10): read only, service token only; the web side adds e-mail and name.
+   if(url.pathname==='/admin/buyers'&&!url.search)return buyerList(request,services);
    const action=url.pathname.split('/')[2];
    if(url.search||url.pathname!==`/live/${action}`||!actions.has(action))return reply({error:'not-found'},404);
    return handler(new Request(`${origin}/live/${action}`,{method:request.method,headers:request.headers,body:request.body,duplex:'half'}),action);
   }catch{return reply({error:'billing-unavailable'},503);}
  };
+}
+async function buyerList(request,services){
+ if(request.method!=='GET')return reply({error:'method'},405);
+ try{const list=(await services()).buyers;if(!list)return reply({error:'billing-unavailable'},503);return reply(await list());}
+ catch{return reply({error:'billing-unavailable'},503);}
+}
+/** Web side: the PRO buyer list from the billing service (service token). Throws unless a complete list came back. */
+export async function fetchProBuyerList(env,fetcher=fetch){
+ const config=liveTransportConfig(env);
+ const upstream=await fetcher(`${config.url}/admin/buyers`,{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),
+  headers:{Authorization:`Bearer ${config.token}`}});
+ if(upstream.status!==200)throw Error('BUYER_LIST_UNAVAILABLE');
+ const body=await upstream.json();
+ if(body?.version!==1||body.complete!==true||!Array.isArray(body.rows)||body.rows.length!==body.total)throw Error('BUYER_LIST_INCOMPLETE');
+ return body;
 }
 async function cardKickback(request,services){
  if(request.method!=='POST')return reply({error:'method'},405);
