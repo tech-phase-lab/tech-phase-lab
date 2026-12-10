@@ -63,7 +63,7 @@ test("a monthly sales report is its own kind 「月次売上」, never 決算; t
 
 test("the 「決算」 filter shows earnings only; 「すべて」 shows the monthly report and no earnings card (flash-page.tsx; owner, Dec 10)", () => {
   const source = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
-  assert.match(source, /view === "earnings" \? row\.kind === "earnings" : row\.kind !== "earnings"/, "決算: earnings only; すべて: no earnings (owner, Dec 10)");
+  assert.match(source, /key === "earnings" \? row\.kind === "earnings" : row\.kind !== "earnings"/, "決算: earnings only; すべて: no earnings (owner, Dec 10)");
   assert.match(source, /row\.kind !== "news" \|\| row\.tickers\.some/, "every non-news row (monthly too) is listed under すべて");
   assert.match(source, /monthly: ja \? "月次売上" : "Monthly sales"/);
   const rows = flashRows(feed([november, avgo]), {}, "ja");
@@ -131,4 +131,18 @@ test("through the public feed (resultNewsUpdate copies the card into officialUpd
   const rows = flashRows(buildPublicNews({ ok: true, enabled: true, items: [], resultBriefs: [november, avgo], officialUpdates: [] }), {}, "ja");
   assert.deepEqual(rows.filter(row => row.tickers.includes("TSM")).map(row => [row.kind, row.id]), [["monthly", "earnings:flash-4242"]]);
   assert.ok(rows.some(row => row.kind === "earnings" && row.tickers[0] === "AVGO"));
+});
+
+test("a new earnings result puts a dot on the 「決算」 tab until that tab is viewed (owner, Dec 10), with the NEW dot's read state", () => {
+  const source = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
+  // the rows the 決算 tab would list (FREE: its own five, 30 minutes behind), marked new exactly as their NEW dot is
+  assert.match(source, /const earningsRows = full \? picked\("earnings"\) : freeFlashRows\(picked\("earnings"\), checkedAt \|\| Date\.now\(\)\);/);
+  assert.match(source, /const newEarnings = earningsRows\.filter\(marked\)\.map\(row => row\.id\);/);
+  assert.match(source, /const earningsDot = view !== "earnings" && newEarnings\.some\(id => !earningsViewed\.has\(id\)\);/);
+  // viewing 決算 records those rows as seen, so the dot does not come back for them
+  assert.match(source, /const viewedKey = view === "earnings" \? newEarnings\.join\(" "\) : "";/);
+  assert.match(source, /setEarningsViewed\(previous => /);
+  assert.match(source, /key === "earnings" && earningsDot && <><i className=\{tabStyles\.tabDot\} aria-hidden="true" \/>/);
+  const css = readFileSync(new URL("../app/research/news/news-feed.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.tabDot\{[^}]*background:#5dffb4/);
 });
