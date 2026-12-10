@@ -42,7 +42,42 @@ def fetcher(payloads, ms=300, status=200, overrides=None):
     return fetch
 
 
+_NO_WAIT = mock.patch.object(watch, "time", mock.Mock(sleep=lambda seconds: None))  # a retried monitor answer never waits in tests
+
+
+def setUpModule():
+    _NO_WAIT.start()
+
+
+def tearDownModule():
+    _NO_WAIT.stop()
+
+
 class ProductionWatchTests(unittest.TestCase):
+    def test_a_slow_or_delayed_monitor_answer_is_asked_once_more(self):
+        # Dec 9 22:37 UTC: /health took 20.8 s and freshness said "delayed" while the monitor's database lock was busy; a minute
+        # later both were fine. One bad answer of these two is asked again before it fails the run.
+        payloads, calls, waits = healthy(), {}, []
+        delayed = {"ok": True, "status": "delayed", "lastCycleAt": (NOW - timedelta(seconds=1)).isoformat()}
+
+        def fetch(url, timeout):
+            path = "/" + url.split("://", 1)[1].split("/", 1)[1].split("?", 1)[0]
+            calls[path] = calls.get(path, 0) + 1
+            if calls[path] == 1 and path == "/health":
+                return 200, payloads[path], 20817, None
+            if calls[path] == 1 and path == "/api/research/freshness":
+                return 200, delayed, 240, None
+            return 200, payloads[path], 300, None
+        summary = watch.run(fetch=fetch, now=NOW, sleep=waits.append)
+        self.assertEqual(summary["failed"], [], summary)
+        self.assertEqual(waits, [watch.RETRY_SECONDS] * 2)
+        self.assertEqual(summary["checks"]["monitorHealth"]["retried"]["ms"], 20817)
+        self.assertEqual(calls["/api/research/news"], 1, "the other checks are asked once")
+        # still bad on the second answer: it fails
+        summary = watch.run(fetch=lambda url, timeout: (200, delayed, 240, None) if "freshness" in url else fetcher(payloads)(url, timeout),
+                            now=NOW, sleep=lambda s: None)
+        self.assertEqual(summary["failed"], ["freshness"])
+
     def test_all_healthy(self):
         summary = watch.run(fetch=fetcher(healthy()), now=NOW)
         self.assertTrue(summary["ok"], summary)

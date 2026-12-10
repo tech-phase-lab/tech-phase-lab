@@ -489,6 +489,183 @@ def company_outlooks(flat, period):
     return out
 
 
+# ---- the outlook in the common wordings (Dec 10) ------------------------------------------------------------------------------
+# After Broadcom's FY26 Q4 card lost its guidance, the outlook is also read in the wordings most releases share, as a fallback that only
+# ADDS: it runs after every reader above and gives nothing for a horizon those already gave. A figure is taken only when
+# - its line names revenue or sales itself (no segment, subscription, backlog, ARR or per-share line: the word right before it must be
+#   "Total", a verb such as "expects", a period or a table heading), and the gap before the amount holds no other figure;
+# - the last period phrase before it names the quarter after the release's own ("For the fiscal second quarter 2027, we expect:",
+#   "fourth quarter FY27 revenue guidance", "Q1 FY27 Estimates", "For the quarter ending December 27, 2026") or the fiscal year in
+#   progress (after a fourth quarter: the next one), and an outlook word (expect, guidance, outlook, target, forecast, estimate) stands
+#   between that phrase and the figure;
+# - the release states one value for that horizon (the same range in a bullet and a table counts once).
+REV_WORD = r'(?:[Tt]otal (?:net )?|[Nn]et )?(?:[Rr]evenues?|[Ss]ales)'
+BULLETS = ('•', '●', '◦', '▪', '–')
+REV_BEFORE = re.compile(r'(?:^|[•●◦▪;)(]|(?i:guidance|outlook|targets?|expects?|follows|estimates?)\d?:|\b(?:[Tt]otal|[Nn]et|expects?|expected|its|our|of|the|FY\'?\d\d|20\d\d|year|quarter|Q[1-4]|Estimates\d?'
+                        r'|[Gg]uidance|[Oo]utlook|[Tt]argets?|GAAP|Non-GAAP|raising|raises|providing|initiates?))\s*$')
+UNIT_WORD = r'(?:\s?([BbMm])illion|([BM]))\b'
+MONEY = r'\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d+)?)'
+OUTLOOK_VALUE = re.compile(
+    REV_WORD + r'(?P<gap>[^$.;•●◦▪%]{0,80}?)'
+    r'(?:' + MONEY + r'(?:' + UNIT_WORD + r')?\s?(?:to|and|-|–)\s?' + MONEY + UNIT_WORD
+    + r'|' + MONEY + UNIT_WORD + r',? (?:\+/-|plus or minus|±) ?' + MONEY + UNIT_WORD
+    + r'|' + MONEY + UNIT_WORD + r',? (?:\+/-|plus or minus|±) ?(\d+(?:\.\d+)?)%'
+    + r'|(?:approximately|about|of) ' + MONEY + UNIT_WORD + r'(?! ?(?:to|and|-|–|\+/-|plus or minus|±)\s?\$))')
+GAP_REFUSED = re.compile(r'(?i)backlog|run[- ]rate|\bARR\b|obligation|booking|order|per share|\bEPS\b|margin|growth|increase|decrease|'
+                         r'compared|prior|previous|from|up |down |was|were|record|reported|grew|rose|fell')
+CLAUSE_REFUSED = re.compile(r'(?i)generat|acqui|headquarter|\bbusiness\b|division|segment|annual')
+OUTLOOK_WORD = re.compile(r'(?i)expect|guidance|outlook|target|forecast|estimate')
+HORIZON = re.compile(
+    r"(?i)\b(?:(?P<q1>first|second|third|fourth)[- ]quarter(?: of)?(?: fiscal(?: year)?)? ?(?:FY ?|')?(?P<y1>(?:20)?\d\d)\b"
+    r"|fiscal (?P<q2>first|second|third|fourth) quarter (?:of )?(?:fiscal )?(?:FY ?)?(?P<y2>(?:20)?\d\d)\b"
+    r"|Q(?P<q3>[1-4]) ?(?:FY|F|fiscal(?: year)?)? ?'?(?P<y3>(?:20)?\d\d)\b"
+    r"|quarter ending (?P<m4>January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, (?P<y4>20\d\d)"
+    r"|(?:full[- ]year|fiscal year|fiscal|year) (?:of )?(?:fiscal )?(?:FY ?)?'?(?P<y5>(?:20)?\d\d)\b"
+    r"|\bFY ?'?(?P<y6>(?:20)?\d\d)\b(?! ?Q[1-4])"
+    r"|(?P<y7>20\d\d) (?:financial )?(?:guidance|outlook))")
+
+
+def _amount(number, unit_word, unit_letter):
+    unit = (unit_word or unit_letter or '').lower()
+    if unit not in ('b', 'm'):
+        return None
+    return millions(number, 'billion' if unit == 'b' else 'million')
+
+
+def _year(text):
+    return int(text) if len(text) == 4 else 2000 + int(text)
+
+
+def _horizon(m):
+    """('quarter', (q, year)) / ('month', (month, year)) / ('year', year) of a HORIZON match."""
+    g = m.groupdict()
+    for q, y in (('q1', 'y1'), ('q2', 'y2')):
+        if g[q]:
+            return 'quarter', (QUARTER_NAMES.index(g[q].lower()) + 1, _year(g[y]))
+    if g['q3']:
+        return 'quarter', (int(g['q3']), _year(g['y3']))
+    if g['m4']:
+        return 'month', (MONTHS.index(g['m4'].lower()) + 1, int(g['y4']))
+    return 'year', _year(g['y5'] or g['y6'] or g['y7'])
+
+
+def _release_horizons(period):
+    """(the next quarter as ('quarter', (q, y)) or ('month', (m, y)), the fiscal year an outlook may cover) for a release period."""
+    nxt = following_quarter(period)
+    if nxt:
+        m = re.fullmatch(r'Q([1-4]) (?:FYE?)?(20\d\d|\d\d)', period)
+        quarter, year = int(m[1]), _year(m[2])
+        return ('quarter', nxt), (year + 1 if quarter == 4 else year)
+    m = re.fullmatch(r'([A-Z][a-z]{2}) (20\d\d) quarter', period or '')  # Lam: 'Sep 2026 quarter'
+    if m:
+        month = [x[:3] for x in MONTHS].index(m[1].lower()) + 1
+        nxt_month, nxt_year = (month + 3, int(m[2])) if month <= 9 else (month - 9, int(m[2]) + 1)
+        return ('month', (nxt_month, nxt_year)), None
+    return None, None
+
+
+def _outlook_value(m):
+    g = m.groups()  # gap, then the alternatives' groups in order
+    lo, lo_w, lo_l, hi, hi_w, hi_l = g[1:7]
+    if lo is not None:  # a range: the low end may borrow the high end's unit ("$10.3 to $10.5 billion")
+        a = _amount(lo, lo_w, lo_l) if (lo_w or lo_l) else _amount(lo, hi_w, hi_l)
+        b = _amount(hi, hi_w, hi_l)
+        return flash.money_millions(a) + '-' + flash.money_millions(b) if a is not None and b is not None and 0 < a < b else None
+    mid, mid_w, mid_l, band, band_w, band_l = g[7:13]
+    if mid is not None:
+        a, b = _amount(mid, mid_w, mid_l), _amount(band, band_w, band_l)
+        return f'{flash.money_millions(a)} ± {flash.money_millions(b)}' if a and b and 0 < b < a else None
+    mid, mid_w, mid_l, pct = g[13:17]
+    if mid is not None:
+        a = _amount(mid, mid_w, mid_l)
+        return f'{flash.money_millions(a)} ± {pct}%' if a and Decimal(pct) < 50 else None
+    one, one_w, one_l = g[17:20]
+    a = _amount(one, one_w, one_l)
+    return flash.money_millions(a) if a and a > 0 else None
+
+
+WORD_NUMBERS = {w: i for i, w in enumerate(('zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
+                                            'twelve', 'thirteen', 'fourteen', 'fifteen'))}
+FY_GROWTH = re.compile(r'(?i)expects? full[- ]year (constant currency )?revenue growth (?:in the range of |of )?(\d+|[a-z]+)(?:-to-| to |-)(\d+|[a-z]+)(?: percent|%)')
+
+
+def same_value(a, b):
+    """'$130.0B ± 3%' and '$130B ± 3%' are the same outlook (each number compared as a number)."""
+    canon = lambda v: re.sub(r'\d+(?:\.\d+)?', lambda m: format(Decimal(m[0]).normalize(), 'f'), str(v or '').replace(' ', ''))
+    return canon(a) == canon(b)
+
+
+def reported_millions(value):
+    """'$12.874176B' -> 12874.176 (millions); None for anything else."""
+    m = re.fullmatch(r'\$(\d+(?:\.\d+)?)([BM])', value or '')
+    return Decimal(m[1]) * (1000 if m[2] == 'B' else 1) if m else None
+
+
+def stated_outlook(flat, period, revenue=None):
+    """[guidance-revenue (next quarter), guidance-fy-revenue (the fiscal year)] in the common wordings above, each only when the release
+    states one value for it; plus Netflix-style forecast tables and a full-year revenue growth range. `revenue` (this quarter's reported
+    revenue in millions, when known) checks a forecast table's own reported column."""
+    nxt, fiscal = _release_horizons(period)
+    if not nxt:
+        return []
+    found = {'quarter': set(), 'year': set()}
+    for m in OUTLOOK_VALUE.finditer(flat):
+        if not REV_BEFORE.search(flat[max(0, m.start() - 40):m.start()]) or GAP_REFUSED.search(m['gap']):
+            continue
+        # the clause the figure stands in (since the last bullet, sentence end or semicolon): never an acquired business's or a
+        # segment's sales, and a single figure (not a range or a band) only with an outlook word in that clause itself
+        back = flat[max(0, m.start() - 300):m.start()]
+        clause = back[max(*(back.rfind(mark) for mark in BULLETS), back.rfind('. '), back.rfind('; ')) + 1:] + m['gap']
+        if CLAUSE_REFUSED.search(clause) or (m.groups()[17] is not None and not OUTLOOK_WORD.search(clause)):
+            continue
+        before = flat[max(0, m.start() - 600):m.start() + len(m.group(0).split('$')[0])]
+        horizons = list(HORIZON.finditer(before))
+        if not horizons:
+            continue
+        last = horizons[-1]
+        if not OUTLOOK_WORD.search(before[last.start():]):
+            continue
+        kind, when = _horizon(last)
+        value = _outlook_value(m)
+        if value is None:
+            continue
+        if (kind, when) == nxt:
+            found['quarter'].add(value)
+        elif kind == 'year' and fiscal is not None and when == fiscal:
+            found['year'].add(value)
+    # a forecast table: "(in millions except per share data) Q3'25 Q4'25 Q1'26 Q2'26 Q3'26 Q4'26 Forecast Revenue $ 11,510 ... $ 13,442"
+    for m in re.finditer(r"((?:Q[1-4]'\d\d ){2,7})Forecast Revenue((?: \$ [\d,]+(?:\.\d+)?){2,8})", flat):
+        heads = re.findall(r"Q([1-4])'(\d\d)", m[1])
+        cells = [Decimal(x.replace(',', '')) for x in re.findall(r'\$ ([\d,]+(?:\.\d+)?)', m[2])]
+        units = re.search(r'\(in (millions|billions)[^)]{0,40}\)\s*$', flat[max(0, m.start() - 80):m.start()])
+        if len(heads) != len(cells) or not units:
+            continue
+        scale = Decimal(1000) if units[1] == 'billions' else Decimal(1)
+        reported = re.fullmatch(r'Q([1-4]) (20\d\d)', period or '')
+        if not reported or (int(heads[-2][0]), 2000 + int(heads[-2][1])) != (int(reported[1]), int(reported[2])) \
+                or nxt != ('quarter', (int(heads[-1][0]), 2000 + int(heads[-1][1]))):
+            continue
+        if revenue is not None and abs(cells[-2] * scale - revenue) > scale:
+            continue
+        found['quarter'].add(flash.money_millions(cells[-1] * scale))
+    out = []
+    if len(found['quarter']) == 1:
+        out.append(('guidance-revenue', found['quarter'].pop(), None, None, ('次四半期見通し 売上高', 'Next-quarter guidance Revenue')))
+    if len(found['year']) == 1:
+        out.append(('guidance-fy-revenue', found['year'].pop(), None, None, ('通期見通し 売上高', 'Full-year guidance Revenue')))
+    growth = set()
+    for m in FY_GROWTH.finditer(flat):
+        lo, hi = (int(x) if x.isdigit() else WORD_NUMBERS.get(x.lower()) for x in (m[2], m[3]))
+        if lo is not None and hi is not None and 0 <= lo < hi < 100:
+            growth.add((f'{lo}%-{hi}%', bool(m[1])))
+    if len(growth) == 1 and fiscal is not None:
+        value, constant = growth.pop()
+        out.append(('guidance-fy-revenue-growth', value, None, None,
+                    ('通期見通し 売上高の伸び（為替一定）', 'Full-year guidance Revenue growth (constant currency)') if constant
+                    else ('通期見通し 売上高の伸び', 'Full-year guidance Revenue growth')))
+    return out
+
+
 MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december')
 ACQUISITION = re.compile(r'(?:On ([A-Z][a-z]+) (\d{1,2}), (20\d\d), )?(?:the Company|[A-Z][A-Za-z]+(?: Technology)?(?:, Inc\.)?|we) '
                          r'(?:entered into|signed) (?:a definitive |an |a )?(?:merger )?agreement to acquire [A-Z][A-Za-z0-9.&\- ]{1,60}? \((?:“|")([A-Z][A-Za-z0-9&\-]{1,30})(?:”|")\)')
@@ -525,7 +702,11 @@ def supplement(text, parsed):
         stated = company_outlooks(flat, parsed.get('period')) if 'guidance-revenue' in have else (
             next_quarter_guidance(flat, parsed.get('period')) or company_outlooks(flat, parsed.get('period')) or sentence_guidance(flat))
         facts_now = list(parsed['facts'])
-        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + sentence_facts(head) + table_guidance(flat) + stated:
+        # Dec 10: the outlook in the common wordings, after every reader above (it only fills a horizon they left empty)
+        reported = next((f[1] for f in parsed['facts'] if f[0] == 'revenue'), None)
+        common = [f for f in stated_outlook(flat, parsed.get('period'), reported_millions(reported))
+                  if not any(g[0].startswith('guidance-') and same_value(g[1], f[1]) for g in [*parsed['facts'], *stated])]
+        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + sentence_facts(head) + table_guidance(flat) + stated + common:
             if fact[0] in have:
                 # the same figure without its year-earlier value: a table that prints both fills it in (TSMC's gross margin)
                 i = next(i for i, f in enumerate(facts_now) if f[0] == fact[0])
