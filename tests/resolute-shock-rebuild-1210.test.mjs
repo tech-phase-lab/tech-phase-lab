@@ -20,8 +20,8 @@ import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 const Q=SUMMARY_QUESTION.ja;
 
 // ---- §1 The model. ----
-test('§1: every Shock Gauge call uses gpt-5.4 with reasoning (medium), no temperature, room for the reasoning tokens',async()=>{
- assert.equal(REDO_MODEL,'gpt-5.4');assert.ok(MODEL_PRICES['gpt-5.4']);assert.equal(REASONING_MODELS['gpt-5.4'],'medium');
+test('§1 (cost spec): gpt-5.4 is called with reasoning low, no temperature, room for the reasoning tokens; mini without reasoning',async()=>{
+ assert.equal(REDO_MODEL,'gpt-5.4');assert.ok(MODEL_PRICES['gpt-5.4']);assert.equal(REASONING_MODELS['gpt-5.4'],'low');
  assert.ok(serializeBudgetedRequest({model:'gpt-5.4',max_output_tokens:12000,input:'x'}),'a reasoning call may use up to 16k output tokens');
  assert.throws(()=>serializeBudgetedRequest({model:'gpt-5.4-mini',max_output_tokens:12000,input:'x'}),/AI_REQUEST_OUTSIDE_BUDGET/);
  const env=process.env.RESOLUTE_OPENAI_API_KEY,lim=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD;process.env.RESOLUTE_OPENAI_API_KEY='test-key-not-real';process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD='30';
@@ -30,7 +30,7 @@ test('§1: every Shock Gauge call uses gpt-5.4 with reasoning (medium), no tempe
  const fetcher=async(url,init)=>{sent=JSON.parse(init.body);return new Response(JSON.stringify({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{content:[{type:'output_text',text:'{"ok":true}'}]}]}),{status:200});};
  try{
   const out=await callJsonModel({input:'x',instructions:'y',name:'t',schema:{type:'object'},pool,now:new Date('2026-12-10T00:00:00Z'),fetcher,model:'gpt-5.4',temperature:0,maxTokens:500});
-  assert.deepEqual(out,{ok:true});assert.deepEqual(sent.reasoning,{effort:'medium'});assert.equal(sent.temperature,undefined);assert.ok(sent.max_output_tokens>=8000);
+  assert.deepEqual(out,{ok:true});assert.deepEqual(sent.reasoning,{effort:'low'});assert.equal(sent.temperature,undefined);assert.ok(sent.max_output_tokens>=3000);
   await callJsonModel({input:'x',instructions:'y',name:'t',schema:{type:'object'},pool,now:new Date('2026-12-10T00:00:00Z'),fetcher,model:'gpt-5.4-mini',maxTokens:500});
   assert.deepEqual(sent.reasoning,{effort:'none'});
  }finally{if(env===undefined)delete process.env.RESOLUTE_OPENAI_API_KEY;else process.env.RESOLUTE_OPENAI_API_KEY=env;if(lim===undefined)delete process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD;else process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD=lim;}
@@ -105,7 +105,7 @@ test('§7: the eight types rotate — a day\'s lines never share one; high ★ t
  assert.ok(['surprise','next','who'].includes(linePatternFor('2026-12-10',0,{stars:5}).key)||true);
  for(let d=0;d<10;d++)assert.notEqual(linePatternFor(`2026-12-${String(10+d).padStart(2,'0')}`,0,{stars:2,bigDay:false}).key,'feeling');
  assert.ok(['scale','cut'].includes(linePatternFor('2026-12-10',0,{stars:2}).key)||linePatternFor('2026-12-10',0,{stars:2}).key);
- assert.equal(REDO_LINE_ATTEMPTS,3);
+ assert.equal(REDO_LINE_ATTEMPTS,2,'the 01:00 interim (mini)');
  for(const s of ['60 to 100 characters','「私」','配分を確かめる','比重を点検','ownerExamples','本当の驚き','逆から見る'])assert.ok(REDO_RIZEL_INSTRUCTIONS.includes(s),s);
 });
 

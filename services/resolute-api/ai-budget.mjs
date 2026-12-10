@@ -20,7 +20,7 @@ export const MODEL_PRICES=Object.freeze({
  'gpt-5.4':Object.freeze({input:2.5,cachedInput:0.25,output:15}),
 });
 /** Models that think before they answer (reasoning effort sent with every call; no temperature). */
-export const REASONING_MODELS=Object.freeze({'gpt-5.4':'medium'});
+export const REASONING_MODELS=Object.freeze({'gpt-5.4':'low'});
 /** Output tokens a reasoning call may use (its reasoning tokens count as output): at most this many. */
 export const MAX_REASONING_OUTPUT_TOKENS=16000;
 export const DEFAULT_MODEL='gpt-5.4-mini';
