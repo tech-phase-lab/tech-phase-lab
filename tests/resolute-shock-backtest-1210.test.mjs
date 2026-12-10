@@ -52,6 +52,9 @@ test('RIZEL lines of the production backtest that broke the rules are now caught
  assert.ok(codes('これはエヌビディアだけの話ではありません。元幹部のAliceをFBIが外国代理人法で捜査しており、メガスピードにも警戒が広がります。',FACTS_NVDA).includes('private-person'));
  // A price level as a verdict.
  assert.ok(codes('急速なAIの警告で、ビットコインは−10.3%まで崩れました。暗号の弱点が表に出た形で、1BTC＝52,853ドルが重いです。',FACTS_BTC).includes('price-level'));
+ // Natural counting and no English words the story's copy does not carry (backtest of 0c59aa4).
+ assert.ok(codes('約2.2百万台で区切りでも、テスラで次に効くのは個別事故の積み上がりです。当局の判断の後に同種案件が増えるかを見ます。',{...FACTS_TSLA,summary:'米当局は220万台のリコール請願を退けました。'}).includes('unnatural'));
+ assert.ok(codes('Wall Streetの見方より、テスラとスペースXの統合が消えた事実の方が重いと私は見ます。SPCXの+5.4%もその表れです。',FACTS_TSLA).includes('english-word'));
  // A good line passes these checks.
  const ok=codes('テスラとスペースXの統合が消えても、SPCXの+5.4%は交渉の終わりを安心材料と読んだ動きです。私は両社の資金の流れを別々に見ます。',FACTS_TSLA);
  for(const c of ['source-name','number','contrast-foreign','private-person','price-level'])assert.ok(!ok.includes(c),`${c}: ${ok.join()}`);
@@ -140,7 +143,7 @@ test('a SOX +5.1% day (data first): the cause the market wrap names leads with t
  const NOW2=new Date('2026-12-01T21:30:00Z'),S2='2026-12-01',P2='2026-11-30';
  const mv={[S2]:{ndx:{changePercent:1.8},nas100:{previousDate:P2,changePercent:1.9,typicalPercent:0.9,up:80,down:20,total:100},sox:{previousDate:P2,changePercent:5.1,typicalPercent:2,up:38,down:2,total:40},fear:{level:18,previousLevel:20},
   stocks:{NVDA:{previousDate:P2,changePercent:6.2,typicalPercent:2.4},MSFT:{previousDate:P2,changePercent:1.2,typicalPercent:1.5},AMZN:{previousDate:P2,changePercent:0.8,typicalPercent:1.5}}}};
- const items=[row('Nvidia shares jump as AI chip orders surge','2026-12-01T16:00:00.000Z',{tickers:['NVDA']}),row('Microsoft signs cloud deal with OpenAI','2026-12-01T15:00:00.000Z',{tickers:['MSFT']}),row('Amazon opens new AI data center','2026-12-01T14:00:00.000Z',{tickers:['AMZN']})];
+ const items=[row('Nvidia shares jump as AI chip orders surge','2026-12-01T16:00:00.000Z',{tickers:['NVDA']}),row('Microsoft signs cloud deal with OpenAI','2026-12-01T15:00:00.000Z',{tickers:['MSFT']}),row('Amazon opens new AI data center','2026-12-01T14:00:00.000Z',{tickers:['AMZN']}),row('Amazon sales jump on Black Friday demand','2026-12-01T13:00:00.000Z',{tickers:['AMZN']})];
  const wrap={title:'Stock market today: chip stocks rally as Nvidia leads gains',url:'https://news.example/wrap',publishedAt:'2026-12-01T21:05:00.000Z',publisher:'CNBC',text:'Semiconductor shares surged after Nvidia said AI chip orders were surging.'};
  const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:/Nvidia/.test(s.title),adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
  const s=plainStrong();
@@ -149,15 +152,22 @@ test('a SOX +5.1% day (data first): the cause the market wrap names leads with t
  assert.equal(got.length,3,got.map(c=>c.ja.title).join(' | '));
  assert.ok(got.slice(0,2).some(c=>c.ja.title.startsWith('SOX +5.1%　')&&/Nvidia/.test(c.source.title)),got.map(c=>c.ja.title).join(' | '));
  assert.ok(!got.some(c=>/TP(?:大型株|半導体)/.test(c.ja.title)));
+ // No report in the window, no earnings mover (backtest of 0c59aa4: 「AMZN 決算 +1.5%」 for an India Kindle story); a move under the
+ // threshold is no mover at all; each mover once.
+ const mv1=b.diagnostics.dataFirst.movers;assert.ok(!mv1.some(m=>/決算/.test(m)),mv1.join());assert.ok(!mv1.some(m=>/^(?:AMZN|MSFT)/.test(m)),mv1.join());assert.equal(new Set(mv1).size,mv1.length);
+ assert.ok(b.diagnostics.dataFirst.confirmCalls>=1,'the cause confirmation runs');
 });
 test('a Sunday edition (data first): the weekend\'s big news and next week\'s schedule, ★3 at most, always three items',async()=>{
- const NOW3=new Date('2026-12-05T21:30:00Z'),S3='2026-12-04';
+ // Monday JST 12/7 06:30: the second edition on Friday's session (12/6 JST, the first, is still Friday's edition).
+ const NOW3=new Date('2026-12-06T21:30:00Z'),S3='2026-12-04';
  const mv={[S3]:{nas100:{previousDate:'2026-12-03',changePercent:-1.9,typicalPercent:0.9,up:20,down:80,total:100},sox:{previousDate:'2026-12-03',changePercent:-6.5,typicalPercent:2,up:2,down:38,total:40}}};
- const items=[row('Anthropic CEO Amodei backs conditional global AI pause','2026-12-05T15:00:00.000Z',{text:'Anthropic CEO Amodei backs conditional global AI pause. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)}),row('Apple unveils new AI chip for iPhone','2026-12-05T12:00:00.000Z',{tickers:['AAPL'],text:'Apple unveils new AI chip for iPhone. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)})];
+ const items=[row('Anthropic CEO Amodei backs conditional global AI pause','2026-12-06T15:00:00.000Z',{text:'Anthropic CEO Amodei backs conditional global AI pause. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)}),row('Apple unveils new AI chip for iPhone','2026-12-06T12:00:00.000Z',{tickers:['AAPL'],text:'Apple unveils new AI chip for iPhone. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)})];
  const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'週末のニュースです',en:'x'}}))});
  const s=plainStrong();
  const b=await buildRedoPlan({feed:plainFeed(items),now:NOW3,moves:mv,judge,summarize:summarizeAny,draft:stubDraft,strong:true,strongCall:s.call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
  assert.equal(b.diagnostics.dataFirst.weekend,true);
+ const sat=await buildRedoPlan({feed:plainFeed(items),now:new Date('2026-12-05T21:30:00Z'),moves:mv,judge,summarize:summarizeAny,draft:stubDraft,strong:true,strongCall:plainStrong().call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ assert.equal(sat.diagnostics.dataFirst.weekend,false,'the first edition after the session\'s own is still that session\'s edition');
  assert.equal(b.planned.length,3,JSON.stringify(b.diagnostics.dataFirst));
  assert.ok(b.planned.every(p=>p.stars<=3&&p.unmeasured===true),JSON.stringify(b.planned.map(p=>[p.stars,p.unmeasured])));
  const got=b.planned.map(p=>b.candidates.find(c=>c.id===p.id));

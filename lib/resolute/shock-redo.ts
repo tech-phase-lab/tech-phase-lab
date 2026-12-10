@@ -378,6 +378,10 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (privatePerson(t, facts)) codes.push('private-person');
   // A price level as a verdict (owner, Dec 10: 「1BTC＝52,853ドルが重いです」).
   if (PRICE_LEVEL.test(t)) codes.push('price-level');
+  // Natural Japanese counting in the line too (backtest of 0c59aa4: 「約2.2百万台」), and no English words the story's Japanese copy does
+  // not carry (「Wall Streetの見方」): tickers and short capitals (AI, SOX, CPI) are fine.
+  if (UNNATURAL_JA.test(t)) codes.push('unnatural');
+  if (englishWords(t, facts).length) codes.push('english-word');
   // Never like another line of the day or of the recent 15 (owner, Dec 10).
   if (nearRepeat(ja, [...(facts.others ?? []), ...(facts.recent ?? [])])) codes.push('near-repeat');
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
@@ -408,6 +412,11 @@ export function privatePerson(t: string, facts: { title: string; titleEn?: strin
   // A Latin given name (capitalised, lower-case after) after 「の」「元」 that the Japanese headline does not carry.
   const title = (facts.title ?? '').normalize('NFKC');
   return (t.match(/\b[A-Z][a-z]{2,}\b/g) ?? []).some(w => !title.includes(w) && PERSON_NAME_HINT.test(t.slice(Math.max(0, t.indexOf(w) - 6), t.indexOf(w))));
+}
+/** Latin words of a line (with a lower-case letter) that the story's Japanese title and summary do not carry. */
+export function englishWords(t: string, facts: { title: string; summary: string }): string[] {
+  const own = `${facts.title} ${facts.summary}`.normalize('NFKC').toLowerCase();
+  return (t.match(/[A-Za-z][A-Za-z.&'-]*/g) ?? []).filter(w => /[a-z]/.test(w) && !own.includes(w.toLowerCase()));
 }
 export const PRICE_LEVEL = /1\s*BTC\s*[=＝]|[\d,]+(?:\.\d+)?\s*ドル(?:が|は)(?:重|軽|壁|節目|支え|天井|底)/u;
 

@@ -50,28 +50,29 @@ function miniModel(){
 const final=(o={})=>buildRedoPlan({feed:feedOf([PREVIEW,FED_POST,AVGO,NVDA]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,log:()=>{},translate:async({titles})=>titles.map(()=>null),...o});
 const plannedOf=b=>b.planned.map(p=>({p,c:b.candidates.find(c=>c.id===p.id)}));
 
-test('12/10 acceptance at 06:30 (strong): FOMC first ★4 with the decision in its headline and its line; Broadcom and Nvidia follow; two gpt-5.4 calls, one mini translation',async()=>{
+test('12/10 acceptance at 06:30 (strong): FOMC first ★4 with the decision in its headline and its line; Broadcom and Nvidia follow; one gpt-5.4 call (data first), one mini translation',async()=>{
  const s=strongModel(),m=miniModel();
  const b=await final({strongCall:s.call,miniCall:m.call});
  const got=plannedOf(b);
  assert.equal(got[0].p.macro,'fomc');assert.equal(got[0].p.stars,4);assert.equal(got[0].c.ja.title,'FOMCで0.25%利上げ。2027年も2回の利上げ見通し','the official result\'s headline stays');
  assert.match(got[0].p.rizel.ja,/2027年も2回/,'the line names the decision\'s content');
  assert.deepEqual(got.slice(1).map(x=>x.c.ja.title),['ブロードコム、決算受け時間外で2.4%高','エヌビディア、10-Qを期限内に提出']);
- assert.equal(s.calls.length,2);assert.deepEqual(s.calls.map(c=>c.name),['resolute_shock_pick','resolute_shock_lines']);
+ // Dec 10 (data first): the picks are fixed by the rules, so one gpt-5.4 call writes the headlines and the lines together.
+ assert.equal(s.calls.length,1);assert.deepEqual(s.calls.map(c=>c.name),['resolute_shock_lines']);
  for(const c of s.calls){assert.equal(c.model,STRONG_MODEL);assert.equal(c.reasoning,'medium');}
  assert.equal(m.calls.length,1);assert.equal(m.calls[0].name,'resolute_shock_lines_en');assert.equal(m.calls[0].model,undefined,'gpt-5.4-mini (the default model)');
  assert.deepEqual(got.map(x=>x.p.rizel.en),['English line 1.','English line 2.','English line 3.']);
  // Never an article body to the strong model: headlines, short summaries and numbers only; at most STRONG_SHORTLIST candidates.
- const pick=JSON.parse(s.calls[0].input);assert.ok(pick.candidates.length<=STRONG_SHORTLIST);
- for(const c of pick.candidates){assert.deepEqual(Object.keys(c).sort(),['group','headline','headlineEn','key','measured','stars','summary']);assert.ok([...c.summary].length<=120);}
+ const lines=JSON.parse(s.calls[0].input);assert.ok(lines.stories.length<=3);
+ for(const c of lines.stories){assert.ok([...c.summary].length<=120);}
  assert.ok(!s.calls.some(c=>c.input.includes('The report gave the details')),'no article text');
- assert.ok(Buffer.byteLength(s.calls[0].input)<6000&&Buffer.byteLength(s.calls[1].input)<6000);
- assert.equal(b.diagnostics.strong.strongCalls,2);assert.equal(b.diagnostics.strong.picked,'strong');
+ assert.ok(Buffer.byteLength(s.calls[0].input)<6000);assert.equal(typeof STRONG_SHORTLIST,'number');
+ assert.equal(b.diagnostics.strong.strongCalls,1);assert.equal(b.diagnostics.strong.picked,'strong');
 });
 test('a line that keeps failing gets at most three strong redrafts a run; a story the edition must keep (a big company\'s filing) then gets a gpt-5.4-mini line',async()=>{
  const s=strongModel({bad:['エヌビディア']}),m=miniModel();
  const b=await final({strongCall:s.call,miniCall:m.call});
- assert.equal(s.calls.length,2+STRONG_REDRAFTS);assert.equal(STRONG_REDRAFTS,3);
+ assert.equal(s.calls.length,1+STRONG_REDRAFTS,'data first: one call for headlines and lines, then the redrafts');assert.equal(STRONG_REDRAFTS,3);
  // Owner, Dec 10 (production backtest): Nvidia's 10-Q is a must; its line comes from one gpt-5.4-mini draft instead of dropping it.
  const nv=plannedOf(b).find(x=>/エヌビディア/.test(x.c.ja.title));
  assert.ok(nv&&nv.p.rizel.ja&&!/比重/.test(nv.p.rizel.ja));assert.ok(m.calls.some(c=>c.name==='resolute_rizel_redo'));assert.equal(plannedOf(b)[0].p.macro,'fomc');
@@ -87,9 +88,9 @@ test('the 01:00 interim never calls gpt-5.4',async()=>{
  await buildRedoPlan({feed:feedOf([PREVIEW,FED_POST,AVGO,NVDA]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strongCall:s.call,log:()=>{}});
  assert.equal(s.calls.length,0);
 });
-test('the cost estimate at the repo\'s list prices (¥155/$): the month under ¥1,000 (owner, Dec 10: reasoning medium allowed)',()=>{
+test('the cost estimate at the repo\'s list prices (¥155/$): the month near ¥1,000–1,200 (owner, Dec 10: reasoning medium, gpt-5.4 cause judgement)',()=>{
  assert.deepEqual(MODEL_PRICES['gpt-5.4'],{input:2.5,cachedInput:0.25,output:15});assert.deepEqual(MODEL_PRICES['gpt-5.4-mini'],{input:0.75,cachedInput:0.075,output:4.5});
- assert.ok(REDO_COST_ESTIMATE.monthUsd[1]*155<=1000,'the month stays under ¥1,000');assert.equal(STRONG_REASONING,'medium');
+ assert.ok(REDO_COST_ESTIMATE.monthUsd[1]*155<=1250,'the month stays near ¥1,000–1,200 (owner, Dec 10: gpt-5.4 for the cause judgement)');assert.equal(STRONG_REASONING,'medium');
  assert.equal(typeof strongFinal,'function');
 });
 test('the real spend is counted per model and per step (logged once per run as RIZEL_SHOCK_AI_USAGE)',async()=>{
