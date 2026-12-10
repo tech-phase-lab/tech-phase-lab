@@ -5,7 +5,8 @@ import {monthlyAiLimit,serializeBudgetedRequest,reserveAiSpend} from '../service
 import {createRizelRanker} from '../services/resolute-api/rizel-ranker.mjs';
 
 test('budget configuration and request bounds fail closed',()=>{
- for(const value of [undefined,'','NaN','-1','0','60.01','100','5e0'])assert.throws(()=>monthlyAiLimit(value));
+ for(const value of [undefined,'','NaN','-1','0','60.01','100','5e0','1.234'])assert.throws(()=>monthlyAiLimit(value));
+ assert.equal(monthlyAiLimit('15'),15);assert.equal(monthlyAiLimit('10.00'),10);assert.equal(monthlyAiLimit('60'),60);
  assert.equal(monthlyAiLimit('5.00'),5);
  const request={model:'gpt-5.4-mini',max_output_tokens:1800,input:'news'};
  assert.ok(serializeBudgetedRequest(request));assert.ok(serializeBudgetedRequest({...request,max_output_tokens:4000}),'Nov 28: up to 4000 output tokens (worst case $0.066 < the $0.10 reservation)');

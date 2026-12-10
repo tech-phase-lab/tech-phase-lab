@@ -203,3 +203,36 @@ test('a single backtest day can be chosen (RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=202
  const {backtestDays}=await import('../services/resolute-api/shock-redo.mjs');
  assert.deepEqual(backtestDays('2026-12-04'),['2026-12-04']);
 });
+
+// ---- Owner's diagnosis pack (shock-diagnosis-1210). ----
+test('§1 results only when the earnings calendar has the report on the session (or after the previous close)',async()=>{
+ const {reportsOnSession}=await import('../services/resolute-api/shock-redo.mjs');
+ assert.equal(reportsOnSession('AVGO','2026-12-09'),true,'Broadcom reported on 12/9 after the close');
+ assert.equal(reportsOnSession('MU','2026-12-07'),false,'Micron reports on 12/17');
+ assert.equal(reportsOnSession('AMZN','2026-12-01'),false);
+});
+test('§2 a gpt-5.4 response larger than 50,000 bytes is read (it failed as INVALID_INPUT), the output still bounded by its tokens',async()=>{
+ const {RESPONSE_MAX_BYTES}=await import('../services/resolute-api/risk-job.mjs');
+ const {STRONG_LINES_MAX_TOKENS,STRONG_REASONING}=await import('../services/resolute-api/shock-redo.mjs');
+ assert.ok(RESPONSE_MAX_BYTES>=200000);assert.equal(STRONG_REASONING,'low');assert.ok(STRONG_LINES_MAX_TOKENS<=3000);
+});
+test('§3 once the budget refuses a call, the run makes no more AI calls; at most 6 line redrafts in a run',async()=>{
+ const {callJsonModel,resetAiStop,aiStopState}=await import('../services/resolute-api/risk-job.mjs');
+ const {REDO_RUN_REDRAFTS}=await import('../services/resolute-api/shock-redo.mjs');
+ assert.equal(REDO_RUN_REDRAFTS,6);
+ const env={k:process.env.RESOLUTE_OPENAI_API_KEY,l:process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD};process.env.RESOLUTE_OPENAI_API_KEY='test-key-not-real';process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD='5';
+ let fetched=0;const fetcher=async()=>{fetched++;return new Response('{}',{status:200});};
+ const full={query:async()=>({rows:[]})};
+ try{
+  resetAiStop();
+  await assert.rejects(callJsonModel({input:'x',instructions:'y',name:'n',schema:{type:'object'},pool:full,now:new Date('2026-12-10T00:00:00Z'),fetcher}),/BUDGET_LIMIT/);
+  assert.equal(aiStopState(),true);
+  await assert.rejects(callJsonModel({input:'x',instructions:'y',name:'n',schema:{type:'object'},pool:{query:async()=>{throw Error('not reached');}},now:new Date('2026-12-10T00:00:00Z'),fetcher}),/BUDGET_LIMIT/);
+  assert.equal(fetched,0,'no request after the refusal');
+ }finally{resetAiStop();for(const [k,v] of [['RESOLUTE_OPENAI_API_KEY',env.k],['RESOLUTE_AI_MONTHLY_LIMIT_USD',env.l]])if(v===undefined)delete process.env[k];else process.env[k]=v;}
+ // A run where every mini line breaks the rules: the redrafts (second calls) stay within the run's 6.
+ let redo=0,firsts=0;const seen=new Set();
+ const badMini=async args=>{if(args.name==='resolute_rizel_redo'){const input=JSON.parse(args.input);if(input.previous)redo++;else firsts++;return {ja:'持ち株の比重を一度点検しておくのが良い一日だと私は考えています。今日は静かに過ごします。',en:'x'};}if(args.name==='resolute_shock_lines_en'){const input=JSON.parse(args.input);return {en:input.lines.map(()=>'x')};}throw Error('UNEXPECTED');};
+ await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:async()=>{throw Error('MODEL_UNAVAILABLE');},miniCall:badMini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ assert.ok(redo<=REDO_RUN_REDRAFTS,`${redo} redrafts`);void seen;void firsts;
+});

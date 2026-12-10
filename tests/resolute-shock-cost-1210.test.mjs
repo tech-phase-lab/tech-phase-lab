@@ -59,7 +59,7 @@ test('12/10 acceptance at 06:30 (strong): FOMC first ★4 with the decision in i
  assert.deepEqual(got.slice(1).map(x=>x.c.ja.title),['ブロードコム、決算受け時間外で2.4%高','エヌビディア、10-Qを期限内に提出']);
  // Dec 10 (data first): the picks are fixed by the rules, so one gpt-5.4 call writes the headlines and the lines together.
  assert.equal(s.calls.length,1);assert.deepEqual(s.calls.map(c=>c.name),['resolute_shock_lines']);
- for(const c of s.calls){assert.equal(c.model,STRONG_MODEL);assert.equal(c.reasoning,'medium');}
+ for(const c of s.calls){assert.equal(c.model,STRONG_MODEL);assert.equal(c.reasoning,'low');}
  assert.equal(m.calls.length,1);assert.equal(m.calls[0].name,'resolute_shock_lines_en');assert.equal(m.calls[0].model,undefined,'gpt-5.4-mini (the default model)');
  assert.deepEqual(got.map(x=>x.p.rizel.en),['English line 1.','English line 2.','English line 3.']);
  // Never an article body to the strong model: headlines, short summaries and numbers only; at most STRONG_SHORTLIST candidates.
@@ -69,10 +69,10 @@ test('12/10 acceptance at 06:30 (strong): FOMC first ★4 with the decision in i
  assert.ok(Buffer.byteLength(s.calls[0].input)<6000);assert.equal(typeof STRONG_SHORTLIST,'number');
  assert.equal(b.diagnostics.strong.strongCalls,1);assert.equal(b.diagnostics.strong.picked,'strong');
 });
-test('a line that keeps failing gets at most three strong redrafts a run; a story the edition must keep (a big company\'s filing) then gets a gpt-5.4-mini line',async()=>{
+test('a line that keeps failing gets at most one strong redraft a run; a story the edition must keep (a big company\'s filing) then gets a gpt-5.4-mini line',async()=>{
  const s=strongModel({bad:['エヌビディア']}),m=miniModel();
  const b=await final({strongCall:s.call,miniCall:m.call});
- assert.equal(s.calls.length,1+STRONG_REDRAFTS,'data first: one call for headlines and lines, then the redrafts');assert.equal(STRONG_REDRAFTS,3);
+ assert.equal(s.calls.length,1+STRONG_REDRAFTS,'data first: one call for headlines and lines, then the redrafts');assert.equal(STRONG_REDRAFTS,1);
  // Owner, Dec 10 (production backtest): Nvidia's 10-Q is a must; its line comes from one gpt-5.4-mini draft instead of dropping it.
  const nv=plannedOf(b).find(x=>/エヌビディア/.test(x.c.ja.title));
  assert.ok(nv&&nv.p.rizel.ja&&!/比重/.test(nv.p.rizel.ja));assert.ok(m.calls.some(c=>c.name==='resolute_rizel_redo'));assert.equal(plannedOf(b)[0].p.macro,'fomc');
@@ -88,9 +88,9 @@ test('the 01:00 interim never calls gpt-5.4',async()=>{
  await buildRedoPlan({feed:feedOf([PREVIEW,FED_POST,AVGO,NVDA]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strongCall:s.call,log:()=>{}});
  assert.equal(s.calls.length,0);
 });
-test('the cost estimate at the repo\'s list prices (¥155/$): the month near ¥1,000–1,200 (owner, Dec 10: reasoning medium, gpt-5.4 cause judgement)',()=>{
+test('the cost estimate at the repo\'s list prices (¥155/$): the month under ¥1,000 (owner, Dec 10 diagnosis §4)',()=>{
  assert.deepEqual(MODEL_PRICES['gpt-5.4'],{input:2.5,cachedInput:0.25,output:15});assert.deepEqual(MODEL_PRICES['gpt-5.4-mini'],{input:0.75,cachedInput:0.075,output:4.5});
- assert.ok(REDO_COST_ESTIMATE.monthUsd[1]*155<=1250,'the month stays near ¥1,000–1,200 (owner, Dec 10: gpt-5.4 for the cause judgement)');assert.equal(STRONG_REASONING,'medium');
+ assert.ok(REDO_COST_ESTIMATE.monthUsd[1]*155<=1000,'the month stays under ¥1,000 (owner, Dec 10 diagnosis §4: gpt-5.4 only for the 06:30 lines)');assert.equal(STRONG_REASONING,'low');
  assert.equal(typeof strongFinal,'function');
 });
 test('the real spend is counted per model and per step (logged once per run as RIZEL_SHOCK_AI_USAGE)',async()=>{

@@ -77,17 +77,20 @@ const moves={[SESSION]:{nas100:{previousDate:PREV,changePercent:-0.6,typicalPerc
 const row=(title,publishedAt,{tickers=[],text=null}={})=>({title,bodyEn:text??`${title}. The company reported its quarterly results and gave its outlook; the report described how the shares moved in extended trading.`,url:`https://news.example/${encodeURIComponent(title).slice(0,60)}`,publishedAt,publisher:'CNBC',tickers,lane:tickers.length?'company':'market',sentiment:'negative'});
 const feedOf=items=>({ok:true,enabled:false,items:[],officialUpdates:[],eventResults:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
 const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,
- ja:{title:/Micron/.test(c.title)?'マイクロン、売上見通しが予想を下回り時間外で−9%':'エヌビディア、新型チップの出荷を開始',source:'CNBC',content:`${/Micron/.test(c.title)?'マイクロンの売上見通しが市場予想を下回り、株価は時間外取引で9%下げました。':'エヌビディアは新型チップの出荷を始めました。'}\n${Q}`,date:'2026年12月10日'},
+ ja:{title:/Broadcom/.test(c.title)?'ブロードコム、売上見通しが予想を下回り時間外で−9%':'エヌビディア、新型チップの出荷を開始',source:'CNBC',content:`${/Broadcom/.test(c.title)?'ブロードコムの売上見通しが市場予想を下回り、株価は時間外取引で9%下げました。':'エヌビディアは新型チップの出荷を始めました。'}\n${Q}`,date:'2026年12月10日'},
  en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 9, 2026'}});
 const nobody=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事は理由に挙げていません',en:'x'}}))});
-test('§2-2: Micron reports after the close, −9% after hours: in the edition with ★4 and a headline that states the result, even when the judgement calls nothing causal',async()=>{
- const MU=row('Micron revenue forecast misses estimates, shares fall 9% after hours','2026-12-09T21:10:00.000Z',{tickers:['MU']});
+// Dec 10 (diagnosis §1): results only when the earnings calendar has the report on the session; Broadcom reported on 12/9 (Micron's is 12/17).
+test('§2-2: Broadcom reports after the close, −9% after hours: in the edition with ★4 and a headline that states the result, even when the judgement calls nothing causal',async()=>{
+ const MU=row('Broadcom revenue forecast misses estimates, shares fall 9% after hours','2026-12-09T21:10:00.000Z',{tickers:['AVGO']});
  const logs=[];
  const b=await buildRedoPlan({feed:feedOf([MU]),now:NOW,moves,judge:nobody,summarize,draft:stubDraft,log:l=>logs.push(JSON.parse(l))});
  assert.equal(b.planned.length,1,JSON.stringify(b.diagnostics.funnel));
  const c=b.candidates.find(k=>k.id===b.planned[0].id);
  assert.equal(b.planned[0].stars,4);assert.equal(b.planned[0].unmeasured,true,'the move is the after-hours one the article states');
- assert.match(c.ja.title,/マイクロン.*−9%/);assert.equal(b.diagnostics.forcedEarnings,1);
+ assert.match(c.ja.title,/ブロードコム.*−9%/);assert.equal(b.diagnostics.forcedEarnings,1);
+ const notOnCalendar=await buildRedoPlan({feed:feedOf([row('Micron revenue forecast misses estimates, shares fall 9% after hours','2026-12-09T21:10:00.000Z',{tickers:['MU']})]),now:NOW,moves,judge:nobody,summarize,draft:stubDraft,log:()=>{}});
+ assert.equal(notOnCalendar.diagnostics.forcedEarnings??0,0,'no report on the calendar for this session: not results');
 });
 
 // ---- §5 The schedule. ----
