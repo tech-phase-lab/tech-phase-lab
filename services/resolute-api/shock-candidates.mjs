@@ -267,10 +267,11 @@ export function checkTitleJa(text,source){
 }
 /** One call for all the day's untranslated headlines (a headline already in Japanese is kept). Null for a headline that could not be
  * translated (the page and the mail then say so). Never throws. */
-export async function translateTitles({titles,budgetPool,now,fetcher=fetch,call=callJsonModel}){
+/** `model` and `glossary` (the numbers version's related headline, owner Dec 10: gpt-5.4-mini with the site's name spellings) are optional. */
+export async function translateTitles({titles,budgetPool,now,fetcher=fetch,call=callJsonModel,model=TRANSLATE_MODEL,glossary=''}){
  const todo=titles.map((t,i)=>({t,i})).filter(x=>!HAS_JA.test(x.t)),out=titles.map(t=>HAS_JA.test(t)?t.slice(0,80):null);
  if(!todo.length)return out;
- try{const r=await call({input:JSON.stringify({titles:todo.map(x=>x.t)}),instructions:TITLE_INSTRUCTIONS,name:'resolute_titles_ja',schema:TITLE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800,model:TRANSLATE_MODEL});
+ try{const r=await call({input:JSON.stringify({titles:todo.map(x=>x.t)}),instructions:TITLE_INSTRUCTIONS+glossary,name:'resolute_titles_ja',schema:TITLE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800,model});
   const list=Array.isArray(r?.titles)&&r.titles.length===todo.length?r.titles:[];
   todo.forEach((x,k)=>{out[x.i]=list.length?checkTitleJa(list[k],x.t):null;});}catch{/* untranslated */}
  return out;

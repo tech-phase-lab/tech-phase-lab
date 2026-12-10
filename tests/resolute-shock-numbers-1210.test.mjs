@@ -38,7 +38,7 @@ test('§2 the related headline: the event most articles cover, never one against
  const stories=[s('Nebius signs $3B AI cloud deal with Meta'),s('Nebius stock soars on $3B Meta AI cloud deal'),s('Nebius shares jump after Meta signs AI cloud deal'),s('Nebius stock falls as investors take profits')];
  const r=relatedHeadline(stories,{ticker:'NBIS',kind:'stock',change:12.3,session:'2026-12-03'});
  assert.match(r.headline.title,/Meta/);assert.equal(r.headline.titleJa,'ネビウス、メタとAIクラウド契約');assert.ok(r.articles>=2);
- // No Japanese title stored: the line is left out (no new AI call).
+ // No Japanese title stored: said so, with the English headline for the card's one translation (owner, Dec 10).
  assert.equal(relatedHeadline([s('Nebius signs $3B AI cloud deal with Meta',['NBIS'],null)],{ticker:'NBIS',kind:'stock',change:12.3,session:'2026-12-03'}).why,'no-japanese-title');
  const against=relatedHeadline([s('Nebius stock falls as investors take profits')],{ticker:'NBIS',kind:'stock',change:12.3,session:'2026-12-03'});
  assert.equal(against.headline,null);assert.equal(against.why,'direction-opposite');
@@ -60,4 +60,53 @@ test('offline (real dumps of 12/2, 12/4, 12/9; line model stubbed): three cards 
  }
  const t=numbersTableJa(rows.map(r=>({day:r.day,session:r.session,cards:r.cards})));
  assert.match(t,/その日の★/);
+});
+
+// The failed paid run of 6d9b22c (Dec 10): killed at 897 MB, empty headlines, no high/low for SNDK/ALAB, lines dropped for `shape`.
+test('owner, Dec 10: no stored Japanese headline → ONE gpt-5.4-mini translation per card with the site\'s spellings; nothing else',async()=>{
+ const {buildNumbersPlan,cardGlossary,CARD_TRANSLATE_MODEL}=await import('../services/resolute-api/shock-numbers.mjs');
+ const at='2026-12-03T16:00:00.000Z',s=(title,tickers)=>({title,publishedAt:at,url:`https://news.example/${encodeURIComponent(title)}`,publisher:'X',tickers});
+ const stories=[s('Nebius signs $3B AI cloud deal with Meta',['NBIS']),s('Nebius stock soars on $3B Meta AI cloud deal',['NBIS']),s('SanDisk shares jump as memory prices climb',['SNDK']),s('Unrelated story about Ford',['F'])];
+ const moves={'2026-12-03':{ndx:{changePercent:0.2},spx:{changePercent:0.1},sox:{changePercent:0.3},stocks:{NBIS:{changePercent:12.3},SNDK:{changePercent:9.1},MU:{changePercent:1}}}};
+ const calls=[];
+ const translate=async a=>{calls.push(a);return a.titles.map(t=>/Nebius/.test(t)?'ネビウス、メタと30億ドルのAIクラウド契約':null);};
+ const b=await buildNumbersPlan({feed:{eventResults:[]},stories,now:new Date('2026-12-04T06:30:00+09:00'),moves,edition:{session:'2026-12-03',from:Date.parse('2026-12-02T21:00:00Z')},prevSession:'2026-12-02',lines:true,draft:async()=>null,translate,call:async()=>{throw Error('NO_AI');}});
+ const cards=b.diagnostics.numbers.cards;
+ assert.ok(calls.length<=3&&calls.every(c=>c.titles.length===1&&c.model==='gpt-5.4-mini'),JSON.stringify(calls.map(c=>[c.titles,c.model])));
+ assert.equal(CARD_TRANSLATE_MODEL,'gpt-5.4-mini');
+ const nb=cards.find(c=>/NBIS/.test(c.title));assert.equal(nb.headline,'ネビウス、メタと30億ドルのAIクラウド契約');assert.equal(nb.translated,true);
+ const sn=cards.find(c=>/SNDK/.test(c.title));assert.equal(sn.headline,null);assert.equal(sn.omitted,'translation-failed','a failed translation leaves the line out');
+ assert.match(cardGlossary('GEV'),/ウォーシュ/);assert.match(cardGlossary(),/GEベルノバ/);
+});
+test('owner, Dec 10: a high or low the bars do not carry is left out (the close only); the bars reach back two months',async()=>{
+ const {withCardBars,CARD_BAR_ROWS}=await import('../services/resolute-api/shock-numbers.mjs');
+ assert.equal(numbersLine({change:5.0,intraday:5.9}),'終値 +5.0%','no estimate from the stored intraday move');
+ assert.equal(numbersLine({change:15.4,high:null,low:null}),'終値 +15.4%');
+ assert.ok(CARD_BAR_ROWS>=30,'8 rows did not reach 11/28 from 12/10');
+ // A two-month answer: 11/28 is read for SNDK and ALAB (both in the batch).
+ const days=['2026-12-09','2026-12-08','2026-12-05','2026-12-04','2026-12-03','2026-12-02','2026-12-01','2026-11-28','2026-11-26','2026-11-25'];
+ const rows=days.map((d,i)=>({datetime:d,open:'100',high:String(110-i),low:String(95-i),close:String(i===7?115.4:100)}));
+ let asked=null;
+ const fetcher=async u=>{asked=new URL(u);const syms=asked.searchParams.get('symbol').split(',');return {ok:true,json:async()=>Object.fromEntries(syms.map(x=>[x,{values:rows}]))};};
+ const read=withCardBars(async()=>({}),{apiKey:'k',fetcher,log:()=>{}});
+ const m=await read(['2026-11-28']);
+ assert.equal(asked.searchParams.get('outputsize'),String(CARD_BAR_ROWS));
+ assert.ok(m['2026-11-28'].bars.SNDK&&m['2026-11-28'].bars.ALAB,'SNDK and ALAB have bars on 11/28');
+ assert.equal(m['2026-11-28'].bars.SNDK.change,15.4);
+});
+test('Dec 10 memory: the related headline over 4,000 headlines builds no date formatter per headline (fast, small)',()=>{
+ const titles=['Nvidia rallies','Chip stocks surge on AI demand','Ford recalls trucks','SanDisk shares jump'];
+ const stories=Array.from({length:4000},(_,i)=>({title:`${titles[i%4]} ${i}`,publishedAt:new Date(Date.parse('2026-11-25T00:00:00Z')+i*300000).toISOString(),url:`https://news.example/${i}`,tickers:i%4===3?['SNDK']:[]}));
+ const t=Date.now(),before=process.memoryUsage().rss;
+ for(const k of ['sox','SNDK','NBIS'])relatedHeadline(stories,{ticker:k==='sox'?null:k,kind:k,change:5,session:'2026-11-28'});
+ assert.ok(Date.now()-t<3000,`${Date.now()-t} ms`);
+ assert.ok(process.memoryUsage().rss-before<150*1048576,'well under the 1 GB container');
+});
+test('Dec 10: the site feed\'s Japanese headline (translationJa) is read as stored; the card line is told the card\'s length rule',async()=>{
+ const {storedJa}=await import('../services/resolute-api/shock-redo.mjs');
+ const {RIZEL_NUMBERS_NOTE}=await import('../services/resolute-api/shock-numbers.mjs');
+ assert.equal(storedJa({title:'Nebius deal',translationJa:'ネビウスがメタと契約'}),'ネビウスがメタと契約');
+ assert.equal(storedJa({title:'x',shortTitleJa:'短い見出し'}),'短い見出し');
+ assert.equal(storedJa({title:'x',translationJa:'English only'}),null);
+ assert.match(RIZEL_NUMBERS_NOTE,/60 to 100/);
 });

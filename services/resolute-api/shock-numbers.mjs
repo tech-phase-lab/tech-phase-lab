@@ -13,6 +13,8 @@ import {redoLineIssues} from '../../lib/resolute/shock-redo.ts';
 import {riskDate} from '../../lib/resolute/risk.ts';
 import {withClosingQuestion,publicationDates} from './risk-job.mjs';
 import {hash} from './risk-store.mjs';
+import {translateTitles} from './shock-candidates.mjs';
+import {PERSON_SPELLINGS,respellPeople} from '../../lib/research/ja-text.ts';
 
 export const numbersMode=(env=process.env)=>env?.RESOLUTE_SHOCK_MODE==='numbers';
 /** §1 The day's ★ from the session's closes (absolute %): the NASDAQ-100 (QQQ), the S&P 500 (SPY), SOX (TP半導体40), the watched 22. */
@@ -34,8 +36,10 @@ export function cardStars(card){
 const INDEX_CARD=Object.freeze({sox:{name:'半導体株（SOX）',ticker:null},ndx:{name:'ナスダック100',ticker:null},spx:{name:'米国株（S&P500）',ticker:null}});
 const SCHEDULED=/^(fomc|cpi|jobs|pce)/;
 const pct=v=>Number.isFinite(v)?`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}%`:null;
-const etDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
-const etHour=ms=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(ms)));
+// One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines and was killed).
+const ET_DATE=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),ET_HOUR=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'});
+const etDate=ms=>ET_DATE.format(new Date(ms));
+const etHour=ms=>Number(ET_HOUR.format(new Date(ms)));
 /** The watched company's results on this session per the earnings calendar (on the session's date, or after the previous close). */
 export function reportedOn(ticker,session,prevSession,events=calendarEvents){
  return !!reportOf(ticker,session,prevSession,events);
@@ -61,7 +65,7 @@ export function numbersLine(n){
  const parts=[`終値 ${pct(n.change)}`];
  if(Number.isFinite(n.high))parts.push(`一番上げた時 ${pct(n.high)}`);
  if(Number.isFinite(n.low))parts.push(`一番下げた時 ${pct(n.low)}`);
- if(!Number.isFinite(n.high)&&!Number.isFinite(n.low)&&Number.isFinite(n.intraday))parts.push(`${n.intraday<0?'一番下げた時':'一番上げた時'} ${pct(n.intraday)}`);
+ // Owner, Dec 10: a high or low the bars do not carry is left out (the close only); never a placeholder or an estimate.
  return parts.join('　');
 }
 /** §2 The related headline: the symbol's headlines of the session, grouped by event; the event most articles cover; never one whose
@@ -70,10 +74,11 @@ export function relatedHeadline(stories,{ticker=null,kind,change,session,afterCl
  const dir=change>0?'up':change<0?'down':null;
  const mine=stories.filter(c=>{
   // The session's day in New York, pre-market to after-hours (04:00–20:00 ET): the headlines investors traded on that day.
-  const at=newsInstant(c.publishedAt),ms=at.getTime(),h=etHour(ms),during=duringSession(at)===session||etDate(ms)===session&&h>=4&&h<20,late=!!afterClose&&ms>=afterClose&&ms<Date.parse(`${session}T21:00:00Z`);
-  if(!during&&!late)return false;
-  if(ticker)return [...namedCompanies(String(c.title)),...(c.tickers??[])].includes(ticker);
-  return !(c.tickers??[]).length&&storyScope(String(c.title))!=='company'&&(kind!=='sox'||/chip|semiconductor|半導体|SOX|Nvidia|AI stocks/i.test(String(c.title)));
+  // The symbol first (cheap), then the time: only the card's own headlines are dated (Dec 10: the memory of the 4-day run).
+  if(ticker?!(c.tickers??[]).includes(ticker)&&!namedCompanies(String(c.title)).includes(ticker):(c.tickers??[]).length||storyScope(String(c.title))==='company'||kind==='sox'&&!/chip|semiconductor|半導体|SOX|Nvidia|AI stocks/i.test(String(c.title)))return false;
+  const ms=Date.parse(c.publishedAt);if(!Number.isFinite(ms)||ms<Date.parse(`${session}T00:00:00Z`)-86400000||ms>Date.parse(`${session}T12:00:00Z`)+2*86400000)return false;
+  const at=newsInstant(c.publishedAt),h=etHour(ms),during=duringSession(at)===session||etDate(ms)===session&&h>=4&&h<20,late=!!afterClose&&ms>=afterClose&&ms<Date.parse(`${session}T21:00:00Z`);
+  return during||late;
  });
  if(!mine.length)return {headline:null,why:'no-headline-in-session'};
  const groups=[];
@@ -85,7 +90,8 @@ export function relatedHeadline(stories,{ticker=null,kind,change,session,afterCl
   // The Japanese headline the site already stores (no new AI call); none in the event → the line is left out.
   const ja=ok.map(c=>({c,ja:jaTitle(c)})).find(x=>typeof x.ja==='string'&&x.ja.trim());
   if(ja)return {headline:{...ja.c,titleJa:ja.ja.trim()},articles:g.length};
-  return {headline:null,why:'no-japanese-title',articles:g.length};
+  // No stored Japanese headline (owner, Dec 10): the English one is translated (buildNumbersPlan, one call for this card).
+  return {headline:null,why:'no-japanese-title',articles:g.length,english:ok[0]};
  }
  return {headline:null,why:'direction-opposite'};
 }
@@ -118,12 +124,12 @@ export function chooseCards({moves,session,prevSession,feed,stories,edition,now,
 }
 const NO_CAUSE=/原因|で上昇|で下落|で急騰|で急落|を受けて|のせいで|が理由|によって(?:上|下)/;
 /** The card as a stored candidate (the same shape as every other story, so the page and the publish are unchanged). */
-export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??null}){
+export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??null,rel:given=null}){
  const jn=card.ticker?companyNameJa(card.ticker)??card.ticker:null;
  const name=card.kind==='index'?INDEX_CARD[card.key].name:card.kind==='event'?null:jn===card.ticker?card.ticker:`${jn}（${card.ticker}）`;
  const change=pct(card.change);
  const title=card.kind==='event'?card.title:card.kind==='results'?`${name} 決算${change?` ${change}`:''}`:`${name} ${change}`;
- const rel=card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'&&card.report?Date.parse(card.report.at):null,jaTitle});
+ const rel=given??(card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'&&card.report?Date.parse(card.report.at):null,jaTitle}));
  const lines=[];
  const nl=numbersLine(card.numbers);if(nl)lines.push(`${nl}でした。`);
  if(card.kind==='event'){if(card.result)lines.push(`発表は「${card.result}」でした。`);if(card.expected)lines.push(`予想は${card.expected}でした。`);}
@@ -144,18 +150,24 @@ export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??n
   suggested:{stars:card.stars??cardStars(card),reason:{ja:card.kind==='event'?'予定表にある発表です':card.kind==='results'?'決算カレンダーでこの日に決算発表がありました':'この日の値動きの大きさで選びました',en:card.kind==='event'?'A scheduled release.':card.kind==='results'?'Results on the earnings calendar.':'Chosen by the size of the move.'},by:'rule'}});
  return {cand,rel,stars:card.stars??cardStars(card),title,numbers:nl,headline:rel.headline?String(rel.headline.titleJa):null,headlineEn:rel.headline?String(rel.headline.title):null,eps:card.eps??null,omitted:rel.headline?null:rel.why};
 }
-export const RIZEL_NUMBERS_NOTE=' This comment is about a card of numbers: use ONLY the card\'s title, numbers and related headline. Never say the news caused the move (no 原因, 〜で上昇, 〜を受けて), never add a date, an amount, a name or a reason that is not in the card.';
+export const RIZEL_NUMBERS_NOTE=' THIS INPUT IS A CARD OF NUMBERS (owner, Dec 10): the title, the session\'s close (and the day\'s high and low when given) and at most one related headline; there is no article. Use ONLY those facts. Never say the news caused the move (no 原因, 〜で上昇, 〜を受けて), never add a date, an amount, a name or a reason that is not in the card. The input is short but the comment is not: still 1 or 2 sentences, 60 to 100 Japanese characters in all (count them before answering), with the same voice and the same rules: what the size of the move means for a long-term holder.';
 /** The RIZEL line of a card: gpt-5.4-mini given the card only; one redraft, else no line. Never a cause claim. */
 export async function cardLine({cand,draft,others=[],recent=[],budgetPool,now,fetcher,call,log}){
  const article={id:cand.id,ja:cand.ja,en:cand.en,market:{index:'nas100',session:null,reading:null}};
- const l=await draft({article,stars:cand.suggested.stars,wraps:[],budgetPool,now,fetcher,call,avoid:others,recent,log,extraMeasured:[],extra:{left:0},redrafts:{left:1,used:0},ownerExamples:[]}).catch(()=>null);
+ const l=await draft({article,stars:cand.suggested.stars,wraps:[],budgetPool,now,fetcher,call,avoid:others,recent,log,extraMeasured:[],extra:{left:0},redrafts:{left:1,used:0},ownerExamples:[],note:RIZEL_NUMBERS_NOTE}).catch(()=>null);
  if(!l?.ja||NO_CAUSE.test(l.ja))return null;
  const facts={title:cand.ja.title,summary:cand.ja.content,titleEn:cand.en.title,measured:[],others,recent};
  const hard=['empty','not-japanese','advice','number','number-target','source-name','private-person','price-level','english-word','unnatural','contrast-foreign','hedge','first-person','brackets','opening-repeat','near-repeat'];
  return redoLineIssues(l,facts).some(c=>hard.includes(c))?null:l;
 }
+/** The related headline's translation (owner, Dec 10): gpt-5.4-mini, the site's spellings of people and the card's company. */
+export const CARD_TRANSLATE_MODEL='gpt-5.4-mini';
+export function cardGlossary(ticker=null){
+ const people=[...new Set(Object.values(PERSON_SPELLINGS))].join('、'),co=ticker?companyNameJa(ticker):null;
+ return ` Spellings (always): ${people}; GE Vernova = GEベルノバ${co&&co!==ticker?`; ${ticker} = ${co}`:''}.`;
+}
 /** The numbers version's plan (the same output as buildRedoPlan: candidates, planned, diagnostics). */
-export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,prevSession,lines=true,draft,recent=[],budgetPool,fetcher=fetch,call,log=()=>{},leadIndex=false,jaTitle=c=>c?.titleJa??null,eps=null}){
+export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,prevSession,lines=true,draft,recent=[],budgetPool,fetcher=fetch,call,log=()=>{},leadIndex=false,jaTitle=c=>c?.titleJa??null,eps=null,translate=translateTitles,translateCall=call}){
  const day=riskDate(now),session=edition?.session??null,m=session?moves?.[session]??{}:{};
  const watch=[...WATCH_TICKERS].map(t=>numbersOf(m,t)?.change).filter(Number.isFinite);
  const stars=dayStars({ndx:m.bars?.QQQ?.change??m.ndx?.changePercent,spx:m.bars?.SPY?.change??m.spx?.changePercent,sox:m.sox?.changePercent,watch});
@@ -163,17 +175,27 @@ export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,
  for(const c of cards)if(c.kind==='results'&&eps&&c.report){const v=await eps(c.ticker,c.report.at).catch(()=>null);if(v)c.eps=v;}
  const candidates=[],planned=[],report=[],written=[];
  for(const card of cards){
-  const c=cardCandidate(card,{day,session,stories,jaTitle});
+  let rel=card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'&&card.report?Date.parse(card.report.at):null,jaTitle});
+  // Owner, Dec 10: no stored Japanese headline → the English one is translated by gpt-5.4-mini with the site's headline path
+  // (translateTitles: its instructions and checks) and name spellings; one call for this card, never for any other headline.
+  if(!rel.headline&&rel.english&&translate&&lines){
+   const ja=(await translate({titles:[String(rel.english.title)],budgetPool,now,fetcher,call:translateCall,model:CARD_TRANSLATE_MODEL,glossary:cardGlossary(card.ticker)}).catch(()=>[null]))?.[0]??null;
+   rel=ja?{headline:{...rel.english,titleJa:respellPeople(ja),translated:true},articles:rel.articles}:{...rel,why:'translation-failed'};
+   log(JSON.stringify({event:'RIZEL_SHOCK_CARD_TRANSLATE',day,key:card.key,ok:!!ja}));
+  }
+  const c=cardCandidate(card,{day,session,stories,jaTitle,rel});
   let rizel=null;
   if(lines&&draft){const l=await cardLine({cand:c.cand,day,draft,others:written,recent,budgetPool,now,fetcher,call,log});if(l?.ja){rizel={ja:l.ja,en:l.en||l.ja,by:'ai'};written.push(l.ja);}}
   candidates.push(c.cand);planned.push({id:c.cand.id,stars:c.stars,rizel,card:true});
-  report.push({title:c.title,stars:c.stars,numbers:c.numbers,headline:c.headline,headlineEn:c.headlineEn,eps:c.eps,omitted:c.omitted,line:rizel?.ja??null});
+  report.push({title:c.title,stars:c.stars,numbers:c.numbers,headline:c.headline,headlineEn:c.headlineEn,translated:!!c.rel.headline?.translated,eps:c.eps,omitted:c.omitted,line:rizel?.ja??null});
   log(JSON.stringify({event:'RIZEL_SHOCK_CARD',day,key:card.key,kind:card.kind,stars:c.stars,headline:!!c.headline,omitted:c.omitted,line:!!rizel}));
  }
  return {day,candidates,planned,wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{numbers:{dayStars:stars,session,cards:report},funnel:{planned:planned.length},judged:0,causal:0,cause:'rule'}};
 }
 /** The daily bars (close, high, low vs the previous close) of QQQ, SPY and the watched 22 for the cards' numbers: one Twelve Data
  * time_series batch per run (24 symbols); a symbol that fails keeps the stored close only. Nothing is stored. */
+/** Rows per symbol (Dec 10: 8 rows did not reach 11/28 from 12/10, so SNDK and ALAB had no high or low): about two months. */
+export const CARD_BAR_ROWS=45;
 export const CARD_BAR_SYMBOLS=Object.freeze(['QQQ','SPY',...[...WATCH_TICKERS].sort()]);
 export function withCardBars(readMoves,{apiKey,fetcher=fetch,log=console.log}={}){
  if(!readMoves)return readMoves;
@@ -183,7 +205,7 @@ export function withCardBars(readMoves,{apiKey,fetcher=fetch,log=console.log}={}
   cache=(async()=>{
    if(!apiKey)return {};
    try{
-    const u=new URL('https://api.twelvedata.com/time_series');u.search=new URLSearchParams({symbol:CARD_BAR_SYMBOLS.join(','),interval:'1day',outputsize:'8',timezone:'America/New_York',apikey:apiKey}).toString();
+    const u=new URL('https://api.twelvedata.com/time_series');u.search=new URLSearchParams({symbol:CARD_BAR_SYMBOLS.join(','),interval:'1day',outputsize:String(CARD_BAR_ROWS),timezone:'America/New_York',apikey:apiKey}).toString();
     const r=await fetcher(u,{signal:AbortSignal.timeout(20000)});if(!r.ok)return {};
     const data=await r.json(),out={};
     for(const s of CARD_BAR_SYMBOLS){const v=(data?.[s]??(CARD_BAR_SYMBOLS.length===1?data:null))?.values;if(Array.isArray(v))out[s]=v.map(x=>({date:String(x.datetime).slice(0,10),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>x.close>0);}

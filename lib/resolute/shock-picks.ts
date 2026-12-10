@@ -110,8 +110,11 @@ export function autoPicks(candidates: readonly ShockCandidate[]): OwnerPick[] {
   return ranked.filter(c => chosen.has(c.id)).map(c => ({ id: c.id, stars: c.suggested.stars }));
 }
 const at = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00+09:00`);
-const etDate = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
-const etHour = (t: number) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t)));
+// One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines).
+const ET_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const ET_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' });
+const etDate = (t: number) => ET_DATE.format(new Date(t));
+const etHour = (t: number) => Number(ET_HOUR.format(new Date(t)));
 /** The watched companies that report after the U.S. close on the New York day that ends just before the JST day `day`'s morning
  * (the research calendar, lib/research/calendar.ts: afterClose, or a time at or after 16:00 New York). */
 export function earningsAfterClose(day: string, events: readonly { kind: string; startsAt: string; afterClose?: boolean; ticker?: string }[] = calendarEvents): string[] {
