@@ -22,18 +22,19 @@ export function fixtureOf(lines,day){
  return {feed:{ok:true,enabled:false,items:[],officialUpdates:[],eventResults:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}},wraps:head.wraps.map(w=>({...w,url:'https://news.example/wrap'})),moves,now:new Date(`${day}T06:30:00+09:00`)};
 }
 const Q=SUMMARY_QUESTION.ja;
+export {summarize as stubSummarize,strongCall as stubStrong};
 /** A summary stub: a Japanese headline naming the story's companies and a marker (the model writes the real one). */
 const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,
  ja:{title:`${[...new Set([...[...namedCompanies(c.title),...(c.tickers??[])].map(t=>companyNameJa(t)),...otherCompanies(c.title).map(o=>o.name)].filter(Boolean))].slice(0,2).join('と')||'米国株'}、記事${String(c.id).replace(/[^0-9a-f]/g,'').slice(0,4)}の件`,source:c.publisher??'報道機関',content:`記事の要約です。\n${Q}`,date:'2026年12月1日'},en:{title:c.title,source:c.publisher??'Source',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
 /** A lines stub: a fixed valid line per story (the wording is the model's; this replay checks the selection). */
 const strongCall=async args=>{const input=JSON.parse(args.input);if(args.name==='resolute_shock_lines')return {lines:input.stories.map((s,i)=>({key:s.key,title:s.title,ja:['見出しより大事な点は少し別の所にあります。この件で私が重く見るのは、市場がまだ値段に入れきれていない中身の方です。','似た局面は過去にもありましたが、今回は前提も規模もまるで違います。この件をあの時と同じ下げと見るのは早すぎます。','同じ業種でも受ける傷の深さは会社ごとに別物です。この件が一番効くのは利益の薄い会社で、稼ぐ大手とは立場が逆です。'][i%3]}))};throw Error('UNEXPECTED');};
 const miniCall=async args=>{if(args.name==='resolute_shock_lines_en'){const input=JSON.parse(args.input);return {en:input.lines.map(()=>'x')};}throw Error('NO_AI_OFFLINE');};
-export async function replayDay(lines,day,{verdict=null}={}){
+export async function replayDay(lines,day,{verdict=null,strong=null,summary=null}={}){
  const f=fixtureOf(lines,day);
  // `verdict`: 'all' / 'none' replace the rule's reading with every story causal / none (the selection must not hang on it).
  const judge=async({stories})=>verdict?{by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:verdict==='all',adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'確認',en:'x'}})),covered:stories.map((_,i)=>`s${i+1}`)}:{by:'rule',verdicts:ruleCauses(stories,f.wraps),covered:[]};
- const b=await buildRedoPlan({feed:f.feed,extra:{stories:[],wraps:f.wraps},now:f.now,moves:f.moves,judge,summarize,translate:async({titles})=>titles.map(()=>null),retitle:async({title})=>({title,by:'fallback'}),strong:true,strongCall,miniCall,log:process.env.REPLAY_LOG?l=>console.log(l):()=>{},traceTitles:process.env.REPLAY_TRACE??null});
- return {movers:b.diagnostics.dataFirst?.movers??[],items:(b.diagnostics.dataFirst?.items??[]).map(i=>`${i.mover??"fill"}: ${i.title}`),picks:b.planned.map(p=>{const c=b.candidates.find(k=>k.id===p.id);return {source:c?.source.title??'',stars:p.stars,reason:c?.suggested.reason.ja??''};})};
+ const b=await buildRedoPlan({feed:f.feed,extra:{stories:[],wraps:f.wraps},now:f.now,moves:f.moves,judge,summarize:summary??summarize,translate:async({titles})=>titles.map(()=>null),retitle:async({title})=>({title,by:'fallback'}),strong:true,strongCall:strong??strongCall,miniCall,log:process.env.REPLAY_LOG?l=>console.log(l):()=>{},traceTitles:process.env.REPLAY_TRACE??null});
+ return {movers:b.diagnostics.dataFirst?.movers??[],items:(b.diagnostics.dataFirst?.items??[]).map(i=>`${i.mover??"fill"}: ${i.title}`),picks:b.planned.map(p=>{const c=b.candidates.find(k=>k.id===p.id);return {source:c?.source.title??'',title:c?.ja.title??'',stars:p.stars,reason:c?.suggested.reason.ja??'',line:p.rizel?.ja??''};})};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [file,day]=process.argv.slice(2);

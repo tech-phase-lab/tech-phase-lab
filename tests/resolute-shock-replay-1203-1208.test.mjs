@@ -84,3 +84,23 @@ for(const verdict of [null,'all','none'])test(`REAL 12/8 (cause reading: ${verdi
  assert.ok(src.some(t=>/Micron/.test(t)),JSON.stringify(r));
  assert.ok(!src.some(t=>FORECAST_PIECE.test(t)||/what [^.]*saying/i.test(t)),JSON.stringify(r));
 });
+
+// The 12/3 paid test of 485dcf1: the model's Japanese headline for Marvell named only the price-target cut, and every line written for
+// it broke 'number-target', so Marvell was left out for 「スノーフレーク、Microsoft提携を拡大」. Reproduced here with stubs.
+test('REAL 12/3 with the production Japanese-title path: Marvell stays a results item, with a results headline and a kept line',async()=>{
+ const {stubSummarize}=await import('../scripts/resolute/shock-fixture-replay.mjs');
+ const {parseRiskArticle,SUMMARY_QUESTION}=await import('../lib/resolute/risk.ts');
+ const summary=async c=>/^Marvell Falls 6%/.test(c.title)?parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,
+  ja:{title:'マーベル、目標株価引下げで6%安',source:'Benzinga',content:`マーベルは見通しを引き上げましたが、目標株価の引き下げで株価は6%下がりました。\n${SUMMARY_QUESTION.ja}`,date:'2026年12月2日'},en:{title:c.title,source:'Benzinga',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 2, 2026'}}):stubSummarize(c);
+ const lines=['見出しより大事な点は少し別の所にあります。この件で私が重く見るのは、市場がまだ値段に入れきれていない中身の方です。','似た局面は過去にもありましたが、今回は前提も規模もまるで違います。この件をあの時と同じ下げと見るのは早すぎます。','同じ業種でも受ける傷の深さは会社ごとに別物です。この件が一番効くのは利益の薄い会社で、稼ぐ大手とは立場が逆です。'];
+ // gpt-5.4: Marvell's headline is the target cut and its line holds a level ('number-target') on every call.
+ const strong=async args=>{const input=JSON.parse(args.input);if(args.name!=='resolute_shock_lines')throw Error('UNEXPECTED');
+  return {lines:input.stories.map((s,i)=>/マーベル/.test(s.title)?{key:s.key,title:'マーベル、目標株価引下げで6%安',ja:'マーベルは6%安のまま見通しの上方修正を織り込めていません。私は株価が6%安を割るかを見ています。'}:{key:s.key,title:s.title,ja:lines[i%3]})};};
+ const r=await replayDay(realDump,'2026-12-03',{strong,summary});
+ const m=r.picks.find(p=>/^Marvell Falls 6%/.test(p.source));
+ assert.ok(m,JSON.stringify(r));
+ assert.match(m.title,/決算|見通し|業績|売上|利益/,'the headline states the results');
+ assert.ok(!/スノーフレーク|Snowflake/.test(r.picks.map(p=>p.title+p.source).join(' ')),JSON.stringify(r));
+ assert.ok(r.picks.slice(0,2).some(p=>/DOJ/.test(p.source)),JSON.stringify(r));
+ assert.equal(r.picks.length,3);
+});

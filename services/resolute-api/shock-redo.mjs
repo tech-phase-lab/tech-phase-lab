@@ -24,7 +24,7 @@ import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
 import {duringSession,newsInstant} from '../../lib/resolute/risk-market.ts';
-import {namedCompanies,otherCompanies} from '../../lib/resolute/risk-companies.ts';
+import {namedCompanies,otherCompanies,companyNameJa} from '../../lib/resolute/risk-companies.ts';
 
 /** Shock Gauge redesign worker (owner pack shock-gauge-redo-1202). Off unless RESOLUTE_SHOCK_REDO is 'true' (the switch waits for the
  * owner's approval of the 10-day backtest). Runs:
@@ -448,12 +448,12 @@ export async function strongFinal({redrafts=null,fixed=false,day,entries,candida
  const used=[],patternOf=new Map();const bigDay=plan.some(e=>e.stars>=4);
  plan.forEach((e,i)=>{const pt=linePatternFor(day,i,{stars:e.stars,used,bigDay});used.push(pt.key);patternOf.set(e.id,pt);});
  const factsOf=e=>{const c=byId.get(e.id);return {...redoLineFacts(articleOf(c),[],extraOf(c))};};
- const storyIn=e=>{const c=byId.get(e.id),f=factsOf(e),pt=patternOf.get(e.id);return {key:keyOf.get(e.id)??e.id,title:c.ja.title,summary:shortSummary(c),measured:f.measured,stars:e.stars,pattern:{name:pt.key,shape:pt.shape},mustName:lineTerms(f).slice(0,6)};};
+ const storyIn=e=>{const c=byId.get(e.id),f=factsOf(e),pt=patternOf.get(e.id);return {key:keyOf.get(e.id)??e.id,title:c.ja.title,summary:shortSummary(c),measured:f.measured,stars:e.stars,pattern:{name:pt.key,shape:pt.shape},mustName:lineTerms(f).slice(0,6),...(e.results?{angle:'results: the headline states the results (outlook, revenue, profit) and the reaction, e.g. 「マーベル、見通し上げも6%安」'}:{})};};
  const lines=new Map(),doNotReuse=[...recent].slice(0,REDO_RECENT_LINES);
  const check=()=>{const bad=[];const ok=[];for(const e of plan){const l=lines.get(e.id);if(!l){bad.push({e,codes:['empty']});continue;}const codes=redoLineIssues({ja:l},{...factsOf(e),others:ok,recent}).filter(c=>c!=='stance-repeat');if(codes.length)bad.push({e,codes});else ok.push(l);}return bad;};
  const titleFrom=(id,raw)=>{const c=byId.get(id),e=plan.find(x=>x.id===id);if(!c||!e||e.macro)return;
   const src=`${c.ja.title} ${shortSummary(c)} ${stripQ(c.ja.content)} ${c.source.title} ${numbers(id).join(' ')}`.normalize('NFKC'),t=typeof raw==='string'?naturalJaTitle(normalizeJaNames(raw.trim())):'';
-  if(t&&t!==c.ja.title&&isJapaneseHeadline(t)&&!redoTitleIssues(t,titleCompanies({title:c.source.title,tickers:c.source.tickers,group:c.group})).length&&checkTitleJa(t,src)){
+  if(t&&t!==c.ja.title&&isJapaneseHeadline(t)&&!redoTitleIssues(t,titleCompanies({title:c.source.title,tickers:c.source.tickers,group:c.group})).length&&checkTitleJa(t,src)&&(!e.results||RESULTS_JA.test(t))){
    const ja=withClosingQuestion({...c.ja,title:t},'ja');try{const nc=parseCandidate({...c,ja});byId.set(id,nc);candidates[candidates.findIndex(k=>k.id===id)]=nc;stats.titles++;}catch{/* keep */}}};
  const tried=new Map(),keepTry=(id,ja)=>{if(!ja)return;if(!tried.has(id))tried.set(id,[]);tried.get(id).push(ja);};
  const read=out=>{for(const l of Array.isArray(out?.lines)?out.lines:[]){const id=idOf.get(l?.key)??(plan.some(e=>e.id===l?.key)?l.key:null);if(id&&typeof l.ja==='string'){const ja=naturalJaTitle(normalizeJaNames(normalizeNote(l.ja)));lines.set(id,ja);keepTry(id,ja);}if(id&&fixed&&typeof l.title==='string')titleFrom(id,l.title);}};
@@ -479,8 +479,26 @@ export async function strongFinal({redrafts=null,fixed=false,day,entries,candida
   const best=(tried.get(b.e.id)??[]).map(l=>({l,codes:redoLineIssues({ja:l},{...factsOf(b.e),others:plan.filter(e=>e.id!==b.e.id).map(e=>lines.get(e.id)).filter(Boolean),recent})})).filter(x=>!x.codes.some(c=>HARD_LINE_CODES.includes(c))).sort((x,y)=>x.codes.length-y.codes.length)[0];
   if(best){lines.set(b.e.id,best.l);bad.splice(bad.indexOf(b),1);stats.softKept=(stats.softKept??0)+1;log(JSON.stringify({event:'RIZEL_SHOCK_LINE_KEPT',day,articleId:b.e.id,codes:best.codes}));}
  }
+ // Still no line that keeps the hard rules (12/3 paid test: Marvell's lines broke 'number-target'): the safe line from the story's own
+ // facts, so the story stays (owner: never dropped for its line).
+ for(const b of [...bad]){
+  const t=safeLine(factsOf(b.e),plan.filter(e=>e.id!==b.e.id).map(e=>lines.get(e.id)).filter(Boolean));
+  if(t){lines.set(b.e.id,t.ja);bad.splice(bad.indexOf(b),1);stats.safe=(stats.safe??0)+1;log(JSON.stringify({event:'RIZEL_SHOCK_LINE_KEPT',day,articleId:b.e.id,by:'safe',codes:b.codes}));}
+ }
  for(const b of bad){stats.dropped++;log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',day,articleId:b.e.id,codes:b.codes,strong:true}));log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:b.e.id,stage:'strong-line',codes:answered?b.codes:['strong-unreachable',...b.codes]}));}
  plan=plan.filter(e=>!bad.some(b=>b.e.id===e.id));
+ // A results story stays a results story whatever its Japanese headline says (12/3 paid test: 「マーベル、目標株価引下げで6%安」): a
+ // headline without the results angle gets the rule's 「<company>、決算発表後に<move>」.
+ for(const e of plan){
+  if(!e.results)continue;const c=byId.get(e.id);if(!c||RESULTS_JA.test(c.ja.title))continue;
+  const main=c.market?.company?.ticker??c.source.tickers?.[0]??null,name=(main&&companyNameJa(main))||titleCompanies({title:c.source.title,tickers:c.source.tickers,group:c.group})[0]?.name;if(!name)continue;
+  const pct=/([+\-−]?\d+(?:\.\d+)?)\s*%\s*(安|高)/u.exec(c.ja.title)??null,mv=/(\d+(?:\.\d+)?)%/.exec(c.source.title);
+  const down=/\b(?:falls?|fell|drops?|declines?|slides?|sinks?|tumbles?)\b/i.test(c.source.title);
+  const tail=pct?`${pct[1].replace(/^[+\-−]/,'')}%${pct[2]}`:mv?`${mv[1]}%${down?'安':'高'}`:(down?'下落':'上昇');
+  const t=`${name}、決算発表後に${tail}`;
+  if(redoTitleIssues(t).length)continue;
+  try{const nc=parseCandidate({...c,ja:withClosingQuestion({...c.ja,title:t},'ja')});byId.set(e.id,nc);candidates[candidates.findIndex(k=>k.id===e.id)]=nc;stats.resultsTitle=(stats.resultsTitle??0)+1;}catch{/* keep */}
+ }
  // (3) The English lines: gpt-5.4-mini translates the Japanese ones (the Japanese when the call fails).
  const ja=plan.map(e=>lines.get(e.id));let en=[];
  if(ja.length){stats.miniCalls++;const out=await ask(miniCall,{input:JSON.stringify({lines:ja}),instructions:TRANSLATE_LINES_INSTRUCTIONS,name:'resolute_shock_lines_en',schema:TRANSLATE_LINES_SCHEMA,maxTokens:600});en=Array.isArray(out?.en)&&out.en.length===ja.length?out.en:[];}
@@ -573,7 +591,7 @@ export const FILING_REASON={ja:'大手企業の重要な開示です',en:'A majo
 export const WEEKEND_REASON={ja:'前の取引日のあとに出た、次の取引日に関わるニュースです',en:'News published after the last session, for the next one.'};
 /** How many withheld English-only candidates get their headline translated (gpt-5.4-mini) instead of being withheld (owner, Dec 10),
  * and how many more forced or ★4+ stories a run summarises after the ranked pass so they reach the final pick. */
-export const REDO_TITLE_TRANSLATIONS=4,REDO_MUST_REACH=4;
+export const REDO_TITLE_TRANSLATIONS=2,REDO_MUST_REACH=4;
 /** Data first: stories the AI confirms per extra call, at most this many extra calls a run, and the items kept in reserve beyond the
  * edition's three (a line that fails is replaced by the next). */
 /** A Sunday-type edition carries at most this many scheduled-event items; a 'week ahead' preview list is not news. */
@@ -587,7 +605,7 @@ const COMPANY_SHOCK_MOVE_PCT=4;
 export const REDO_RUN_TITLE_REDRAFTS=3;
 /** Line redrafts in one run, all stories together (owner, Dec 10 diagnosis §3); a line gets at most one. */
 export const REDO_RUN_REDRAFTS=6;
-export const REDO_DATAFIRST_CONFIRM=6,REDO_DATAFIRST_CONFIRM_CALLS=2,REDO_DATAFIRST_POOL=7;
+export const REDO_DATAFIRST_CONFIRM=6,REDO_DATAFIRST_CONFIRM_CALLS=2,REDO_DATAFIRST_POOL=5;
 /** The chip companies (an index item for SOX looks for them first). */
 const SEMI_TICKERS=new Set(['NVDA','AMD','AVGO','TSM','ASML','MU','INTC','ARM','MRVL','QCOM','TXN','AMAT','LRCX','KLAC','ADI','NXPI','MCHP','ON','SKHY','SNDK','CRDO','ALAB','SMCI','WDC','STX']);
 /** The macro kind of a calendar event (its id: fomc-…, cpi-release-…, jobs-release-…). */
@@ -639,6 +657,8 @@ const ACTOR_EVENT=/\b(?:DOJ|SEC|FTC|subpoena\w*|probe|investigation|indict\w*|la
 /** A headline that restates the market's move (「S&P 500: Tesla and Nvidia losses extend selloff」), not an event. */
 const MOVE_RESTATE=/\b(?:losses|gains|declines)\b[^.]{0,30}\b(?:extend|drag|lift|weigh|deepen)\w*|\bextend\w* (?:its |their )?(?:selloff|sell-off|rally|losses|gains|slide|slump)\b/i;
 const POLICY_EVENT=/\b(?:Fed|FOMC|Treasury|yields?|rate (?:hike|cut|decision)|raises? rates|cuts? rates|DOJ|SEC|FTC|Commerce Department|White House|Congress|Senate|subpoena\w*|indict\w*|tariffs?|export (?:curbs|controls|ban)|sanctions?)\b/i;
+/** A Japanese headline that states a company's results. */
+const RESULTS_JA=/決算|見通し|業績|売上|利益|ガイダンス|増収|減収|増益|減益/u;
 /** A headline that reports results (not a story that mentions them). */
 const REPORTED_RESULTS=/\b(?:reports?|reported|posts?|posted|announces?|delivers?|beats?|misses|tops|topped|missed|raises?|raised|lifts?|lifted|boosts?|cuts?|lowers?|lowered|trims?|hikes?)\b[^.]{0,60}\b(?:results|earnings|quarter|revenue|profit|EPS|guidance|forecast|outlook)\b|\b(?:earnings|results|revenue|guidance|EPS)\b[^.]{0,30}\b(?:beat|beats|top|tops|miss|misses|missed|above|below|ahead of estimates)\b|\b(?:Q[1-4]|(?:first|second|third|fourth)[- ]quarter|fiscal)\b[^.]{0,30}\b(?:results|earnings)\b|決算(?:を)?発表|決算で|決算受け/i;
 const STRICT_RESULTS=/\b(?:earnings|results|beats?|misses|tops|guidance|(?:first|second|third|fourth|Q[1-4]|quarterly|fiscal)[- ](?:quarter )?(?:results|revenue|profit|sales|earnings))\b|決算/i;
@@ -1293,7 +1313,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
  // (a weekend or a holiday) is filled from its own window's news up to the edition's size.
  const rescue=!rulesPass||entries.length&&!(repeatSession&&entries.length<REDO_POLICY.maxStories)?null:await rescuePlan();
  // The 06:30 final version (owner, Dec 10 cost spec): gpt-5.4 picks from the shortlist and writes the headlines, then the lines.
- const dfEntry=it=>({id:it.id,stars:it.stars,rizel:{ja:'',en:'',by:'pending'},story:it.story,...(it.macro?{macro:it.macro}:{}),...(it.unmeasured?{unmeasured:true}:{}),...(it.company?{company:true}:{}),...(it.prefix?{prefix:it.prefix}:{}),...(basis.ndxClose!==null&&!it.unmeasured&&!it.company?{ndxClose:basis.ndxClose}:{})});
+ const dfEntry=it=>({id:it.id,stars:it.stars,rizel:{ja:'',en:'',by:'pending'},story:it.story,...(it.results?{results:true}:{}),...(it.macro?{macro:it.macro}:{}),...(it.unmeasured?{unmeasured:true}:{}),...(it.company?{company:true}:{}),...(it.prefix?{prefix:it.prefix}:{}),...(basis.ndxClose!==null&&!it.unmeasured&&!it.company?{ndxClose:basis.ndxClose}:{})});
  // ---- Data first (owner, Dec 10, shock-datafirst-1210): the 06:30 final version picks by numbers, then causes. ----
  // Step 1 (no AI): what moved (stepOne). Step 2: each mover's cause in this edition's own news: a stock's own news of the window; an
  // index's reasons as the market wraps name them (their companies and topics), or the story that reports the move; an event's
@@ -1337,7 +1357,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
    const next=parseCandidate({...cand,market:story.market??cand.market,suggested:{stars,reason,by:'rule'}});
    candidates[candidates.indexOf(cand)]=next;return next;
   };
-  const add=async(c,{stars,reason,mover=null,prefix=null,market=null,macro=null,schedule=null})=>{
+  const add=async(c,{stars,reason,mover=null,prefix=null,market=null,macro=null,schedule=null,results=false})=>{
    if(items.length>=REDO_DATAFIRST_POOL||taken(c,!!schedule))return false;
    let cand=schedule??await ensure(c,stars,reason,{market});
    // Every item keeps the headline rules (12/3 single-day test: a fill item's headline repeated its company and ran far past the
@@ -1349,7 +1369,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
    const unmeasured=!parts.length;
    const news=newsIssues({id:cand.id,url:cand.url,stars,ja:cand.ja,market:cand.market,unmeasured});
    if(news.length){if(mover)log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:c.id,stage:'step2',mover:moverText(mover),codes:news}));return false;}
-   items.push({id:cand.id,main:mainOf(c),stars,story:storyOfC(c),reason,mover,prefix,...(schedule?{schedule:true}:{}),...(macro?{macro}:{}),...(unmeasured?{unmeasured:true}:{}),...(cand.group==='company'?{company:true}:{})});
+   items.push({id:cand.id,main:mainOf(c),stars,story:storyOfC(c),reason,mover,prefix,...(results?{results:true}:{}),...(schedule?{schedule:true}:{}),...(macro?{macro}:{}),...(unmeasured?{unmeasured:true}:{}),...(cand.group==='company'?{company:true}:{})});
    report.items.push({title:c.title.slice(0,120),mover:mover?moverText(mover):null,reason:reason.ja});
    return true;
   };
@@ -1378,7 +1398,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
     if(items.length>=REDO_POLICY.maxStories)break;
     if(mv.kind==='event'){
      if(mv.macro){const c=candidates.find(k=>k.id===mv.macro.id);if(c&&!items.some(u=>u.id===c.id)){items.push({id:c.id,stars:mv.macro.stars,story:mv.macro.story,reason:c.suggested.reason,mover:mv,macro:mv.macro.macro,...(mv.macro.unmeasured?{unmeasured:true}:{})});report.items.push({title:mv.macro.story.title.slice(0,120),mover:moverText(mv),reason:c.suggested.reason.ja});}continue;}
-     const x=mv.story;await add(x.c,{stars:x.stars??2,reason:textReason(`手順1：${mv.label}。この会社の決算の記事です`,`Step 1: ${mv.label}. The company's results.`),mover:mv});
+     const x=mv.story;await add(x.c,{results:true,stars:x.stars??2,reason:textReason(`手順1：${mv.label}。この会社の決算の記事です`,`Step 1: ${mv.label}. The company's results.`),mover:mv});
      continue;
     }
     if(mv.kind==='stock'){
