@@ -44,7 +44,7 @@ test('★ (owner, Dec 2): ★4/★5 only from the large-cap close; ★3 from the
 
 const facts={title:'イランの発表で原油が4.7%上昇',summary:'北海ブレント原油は4.7%上がり1バレル95ドル前後になりました。タンカー3隻が機雷に触れたと発表されました。',measured:['TP半導体40　終値 +4.4%']};
 test('RIZEL draft: bland, hedging, brackets, invented numbers and other first persons are refused; the pack\'s good example passes',()=>{
- assert.deepEqual(redoLineIssues({ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。'},facts),[]);
+ assert.deepEqual(redoLineIssues({ja:'タンカー被害で原油が上げてもSOXは4.4%高で引けました。原油高が半導体の稼ぐ力を変えたわけではないと私は見ています。'},facts),[]);
  for(const bad of ['こういう時こそルールを守りましょう。','慌てずにいつも通りでいきましょう。','普段と同じです。','冷静に様子を見ましょう。','長期目線でいきます。','一喜一憂しないことです。'])
   assert.ok(redoLineIssues({ja:bad},facts).includes('bland'),bad);
  assert.ok(redoLineIssues({ja:'原油高が株に効くとは限りません。'},facts).includes('hedge'));
@@ -56,22 +56,23 @@ test('RIZEL draft: bland, hedging, brackets, invented numbers and other first pe
  assert.ok(redoLineIssues({ja:'今日は静かな一日でした。'},facts).includes('generic'));
  assert.deepEqual(redoLineIssues({ja:''},facts),['empty']);
  assert.ok(redoLineIssues({ja:'Oil rose after the tanker attack in the Strait of Hormuz.'},facts).includes('not-japanese'));
- assert.ok(redoLineIssues({ja:'原油'.repeat(70)},facts).includes('shape'),'at most 120 characters');
+ assert.ok(redoLineIssues({ja:'原油'.repeat(70)},facts).includes('shape'),'at most 100 characters (Dec 10)');
+ assert.ok(redoLineIssues({ja:'原油高でも半導体は強い一日でした。'},facts).includes('shape'),'at least 60 characters (Dec 10)');
  assert.ok(BLAND_PHRASES.test('焦らずいきましょう'));
- for(const s of ['「私」','ルールを守りましょう','一喜一憂しない','とは限りません','crash-preparedness kit','次は雇用統計です','長く持つ人が今日やることはありません'])assert.ok(REDO_RIZEL_INSTRUCTIONS.includes(s),s);
+ for(const s of ['「私」','「ルール」 at most once','とは限りません','crash-preparedness kit','60 to 100 characters','配分を確かめる'])assert.ok(REDO_RIZEL_INSTRUCTIONS.includes(s),s);
 });
 
 test('RIZEL draft: redrafted once with the codes, then the story is dropped (never 「なし」)',async()=>{
  const article=parseRiskArticle({id:sid(1),url:'https://news.example/1',publishedAt:'2026-12-01T19:26:00.000Z',market:market(),stars:3,quoteId:null,pick:{source:'auto'},
   ja:{title:facts.title,source:'StockAnalysis',content:`${facts.summary}\n${Q}`,date:'2026年12月2日'},en:{title:'Oil jumps 4.7%',source:'StockAnalysis',content:`Oil rose.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
  const seen=[];let n=0;
- const good=await draftRizel({article,stars:3,call:async x=>{seen.push(x);n++;return n===1?{ja:'冷静にいきましょう。',en:'Stay calm.'}:{ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。',en:'Oil near $95, SOX still +4.4%.'};}});
- assert.equal(seen.length,2);assert.match(seen[1].instructions,/REDRAFT/);assert.deepEqual(JSON.parse(seen[1].input).codes,['bland','generic','no-stance']);assert.ok(good.ja.startsWith('タンカー'));
+ const good=await draftRizel({article,stars:3,call:async x=>{seen.push(x);n++;return n===1?{ja:'冷静にいきましょう。',en:'Stay calm.'}:{ja:'タンカー被害で原油が上げてもSOXは4.4%高で引けました。原油高が半導体の稼ぐ力を変えたわけではないと私は見ています。',en:'Oil near $95, SOX still +4.4%.'};}});
+ assert.equal(seen.length,2);assert.match(seen[1].instructions,/REDRAFT/);assert.deepEqual(JSON.parse(seen[1].input).codes,['shape','bland','generic']);assert.ok(good.ja.startsWith('タンカー'));
  const logs=[];assert.equal(await draftRizel({article,stars:3,call:async()=>({ja:'冷静にいきましょう。',en:'Stay calm.'}),log:l=>logs.push(l)}),null);
  assert.ok(logs[0].includes('RIZEL_REDO_LINE_DROPPED'));
 });
 
-const item=(n,over={})=>({id:sid(n),url:`https://news.example/${n}`,stars:3,market:market(),ja:{title:facts.title,content:`${facts.summary}\n${Q}`},rizel:{ja:'タンカーの被害で原油が上げてもSOXは4.4%高で引けました。原油高だけで配分を動かす理由はありません。決めた積立をそのまま続けます。'},...over});
+const item=(n,over={})=>({id:sid(n),url:`https://news.example/${n}`,stars:3,market:market(),ja:{title:facts.title,content:`${facts.summary}\n${Q}`},rizel:{ja:'タンカー被害で原油が上げてもSOXは4.4%高で引けました。原油高が半導体の稼ぐ力を変えたわけではないと私は見ています。'},...over});
 test('pre-publish gate: English, no numbers, no URL, a bland or empty line — swapped for the next story, or fewer',()=>{
  assert.deepEqual(gateIssues(item(1),{question:Q,facts}),[]);
  assert.deepEqual(gateIssues(item(2,{ja:{title:'x',content:'Brent crude rose 4.7% to about 95ドル a barrel on Tuesday.'}}),{question:Q,facts}),['english']);
@@ -87,11 +88,11 @@ test('pre-publish gate: English, no numbers, no URL, a bland or empty line — s
  assert.equal(REDO_POLICY.maxStories,3);
 });
 
-test('schedule: 01:00 first mail, 06:00 final mail, 08:20 publish (JST)',()=>{
+test('schedule (Dec 10, shock-rebuild-1210 §5): 01:00 progress mail, 06:30 final build and mail, 08:00 publish (JST)',()=>{
  assert.equal(redoRunAt(new Date('2026-12-01T16:00:00Z')),'first');assert.equal(redoRunAt(new Date('2026-12-01T16:20:00Z')),'first');
- assert.equal(redoRunAt(new Date('2026-12-01T21:00:00Z')),'final');assert.equal(redoRunAt(new Date('2026-12-01T23:20:00Z')),'publish');
+ assert.equal(redoRunAt(new Date('2026-12-01T21:30:00Z')),'final');assert.equal(redoRunAt(new Date('2026-12-01T21:00:00Z')),null);assert.equal(redoRunAt(new Date('2026-12-01T23:00:00Z')),'publish');
  assert.equal(redoRunAt(new Date('2026-12-01T18:00:00Z')),null);
- assert.deepEqual([REDO_POLICY.firstMailJst,REDO_POLICY.finalMailJst,REDO_POLICY.publishJst],['01:00','06:00','08:20']);
+ assert.deepEqual([REDO_POLICY.firstMailJst,REDO_POLICY.finalMailJst,REDO_POLICY.publishJst],['01:00','06:30','08:00']);
 });
 
 test('final plan: the owner\'s picks and edits stay (owner ★ kept), others re-starred on the close, a bigger new story swapped in and marked',()=>{
@@ -147,8 +148,8 @@ const japaneseSummarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt
  ja:{title:c.title.startsWith('Oil')?'イランの発表で原油が4.7%上昇':c.title.startsWith('Chip')?'AI需要で半導体株が上昇':c.title.startsWith('Marvell')?'マーベルが見通しを引き上げ':'クレドの売上高が急増',source:'StockAnalysis',content:`${c.title.startsWith('Chip')?'AI需要を受けて半導体株が買われました。':c.title.startsWith('Marvell')?'マーベルはAIデータセンター需要で見通しを引き上げました。':'記事は発表の内容を伝えています。'}\n${Q}`,date:'2026年12月2日'},
  en:{title:c.title,source:'StockAnalysis',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
 const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:!s.title.startsWith('Oil'),adjust:0,movedIndex:false,reason:{ja:s.title.startsWith('Oil')?'原油は上げたが株の動きの理由ではありません':'まとめ記事が上げの理由に挙げています',en:'x'}}))});
-const VIEWS=['追いかけて買う理由はまだありません。','決めた配分はそのままで十分だ。','上がった日に飛びつかないのが私のやり方。'];let nDraft=0;
-const draft=async({article})=>({ja:`${article.ja.title.slice(0,8)}の件でSOXは4.4%高で引けました。${VIEWS[nDraft++%3]}`,en:'x',by:'ai'});
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+const draft=stubDraft;
 
 test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip rally and the watched results are, with numbers and lines',async()=>{
  const built=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,summarize:japaneseSummarize,draft});
@@ -157,25 +158,26 @@ test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip r
  assert.ok(!built.planned.some(p=>title(p.id).includes('原油')&&!p.rescue),'never the tanker story as a cause');
  assert.ok(built.planned.length>=1&&built.planned.length<=3);
  // Owner, Dec 9: Credo's own +12.1% close is ★4 (single company ≥10%); everything else ★3 at most on a +4.4% SOX day.
- assert.ok(built.planned.every(p=>p.rizel?.ja&&p.stars<=(title(p.id).includes('クレド')?4:3)),'lines, and ★3 at most on a +4.4% SOX day (Credo +12.1%: ★4)');
+ // Dec 10 (§3 results table): Marvell +9.5% and Credo +12.1% after their results are ★4; the chip rally ★3 at most.
+ assert.ok(built.planned.every(p=>p.rizel?.ja&&p.stars<=(/クレド|マーベル/.test(title(p.id))?4:3)),'lines; ★4 for the results that moved 8% or more, ★3 at most otherwise');
  const oil=built.candidates.find(c=>c.ja.title.includes('原油'));if(!built.planned.some(p=>p.id===oil?.id))assert.equal(oil?.suggested.stars??null,null);
  const text=redoMailText({mode:'final',day:'2026-12-02',candidates:built.candidates,planned:built.planned,wraps:built.wraps});
  assert.ok(text.includes('最終版'));assert.ok(!/リゼルの一言: なし/.test(text));assert.ok(text.includes('数字:'));assert.ok(text.includes('確かめたまとめ記事:'));
  // An English summary never reaches the plan: withheld as needing a summary.
  const english=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,draft,summarize:async c=>{const a=await japaneseSummarize(c);return {...a,ja:{...a.ja,content:`Chip stocks rallied as AI demand lifted semiconductors on Tuesday.\n${Q}`}};}});
  assert.equal(english.planned.length,0);assert.ok(english.candidates.every(c=>c.withheld==='not-japanese'));
- // A bland line is never used (owner, Dec 8: the story stays, with the safe line).
+ // A bland line is never used (owner, Dec 10: no template line exists; the story is left out).
  const bland=await buildRedoPlan({feed:dec2Feed(),extra:{stories:[],wraps},now:NOW,moves:MOVES,judge,summarize:japaneseSummarize,draft:async()=>({ja:'いつも通りでいきましょう。',en:'x',by:'ai'})});
- assert.ok(bland.planned.length>=1);assert.ok(bland.planned.every(p=>p.rizel.fallback===true));
+ assert.equal(bland.planned.length,0);
  assert.equal(mergeFeeds(feedOf([]),{stories:[{title:'t',body:'b',url:'https://x.example/',publishedAt:'2026-12-01T20:00:00Z',publisher:'CNBC'}]}).reportUpdates.length,1);
 });
 
 const cand=(n,stars,over={})=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,publishedAt:'2026-12-01T20:00:00.000Z',group:'market',rank:n,source:{title:`Story ${n}`,tickers:[],publisher:'CNBC'},
  ja:{title:`ニュース${n}`,source:'CNBC',content:`半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:`Story ${n}`,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'},market:market(),suggested:{stars,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'},...over});
 test('publish 08:20: the final plan as stored, gate again; the owner\'s edit after the publish replaces the day at once',async()=>{
- const line={ja:'SOXは4.4%高で引けました。決めた配分はそのままで十分だ。',by:'ai'};
+ const line={ja:'SOXが4.4%高で引けた日は半導体の稼ぐ力が改めて評価された日です。私が見るのは上げ幅より買われた理由の方だと言い切れます。',by:'ai'};
  const rowState={state:'ready',candidates:[cand(1,3),cand(2,3,{ja:{title:'ニュース2',source:'CNBC',content:`Chips rallied on Tuesday after strong AI demand reports.\n${Q}`,date:'2026年12月2日'}}),cand(3,2)],
-  planned:[{id:sid(1),stars:3,rizel:line},{id:sid(2),stars:3,rizel:{ja:'SOXは4.4%高です。AI需要で上げた日に追いかけないのが私のやり方。',by:'ai'}},{id:sid(3),stars:2,rizel:{ja:'SOXが4.4%上げた日です。上がった日に飛びつかないのが私のやり方。',by:'ai'}}],picks:null,added:[]};
+  planned:[{id:sid(1),stars:3,rizel:line},{id:sid(2),stars:3,rizel:{ja:'AI需要で半導体株がそろって買われました。強さの理由が一社に偏っていない点こそ今日いちばん大きな材料だと私は受け止めています。',by:'ai'}},{id:sid(3),stars:2,rizel:{ja:'上げた日の勢いに乗りたくなる気持ちは分かります。半導体株の強さが一晩で終わる話かどうかは次の決算が決めると私は考えます。',by:'ai'}}],picks:null,added:[]};
  const r=redoPublishedArticles({row:rowState,day:'2026-12-02'});
  assert.deepEqual(r.articles.map(a=>a.ja.title),['ニュース1','ニュース3']);assert.deepEqual(r.skipped.map(s=>s.codes),[['english']]);
  assert.ok(r.articles.every(a=>a.rizel?.ja));
@@ -194,9 +196,9 @@ test('publish 08:20: the final plan as stored, gate again; the owner\'s edit aft
 test('mails: first (01:00) and final (06:00) in the same shape; swapped stories are marked',()=>{
  const c=[cand(1,3),cand(2,4)];
  const first=redoMailText({mode:'first',day:'2026-12-02',candidates:c,planned:[{id:sid(1),stars:3,rizel:{ja:'ニュース1の件です。'}}]});
- assert.ok(first.includes('1回目'));assert.ok(first.includes('06:00に終値で★を付け直した最終版'));assert.ok(first.includes('このニュースを直す:'));assert.ok(first.includes('出典: CNBC https://news.example/1'));
+ assert.ok(first.includes('1回目'));assert.ok(first.includes('お知らせ（返事は不要です）'));assert.ok(first.includes('06:30に終値と夜の発表のあとで作り直し'));assert.ok(first.includes('このニュースを直す:'));assert.ok(first.includes('出典: CNBC https://news.example/1'));
  const fin=redoMailText({mode:'final',day:'2026-12-02',candidates:c,planned:[{id:sid(2),stars:4,rizel:{ja:'ニュース2の件です。'},swappedIn:{replaced:sid(1)}}]});
- assert.ok(fin.includes('【入れ替え】'));assert.ok(fin.includes('「ニュース1」と入れ替え'));assert.ok(fin.includes('返事は待ちません'));
+ assert.ok(fin.includes('【入れ替え】'));assert.ok(fin.includes('「ニュース1」と入れ替え'));assert.ok(fin.includes('今日08:00に公開する版です'));
 });
 
 test('first and final runs: the final run keeps the owner\'s edits from the first mail and marks a bigger new story',async()=>{
@@ -248,8 +250,9 @@ test('sources: RSS and hub links parsed, robots.txt respected, every source fail
 test('backtest: the Japanese table lists picks, ★, both indexes and the line, and explains every ★5',()=>{
  const t=backtestTableJa([{day:'2026-11-21',session:'2026-11-20',nas100:-5.6,sox:-10.7,picks:[{title:'AI株が急落',stars:5,reason:'まとめ記事が急落の理由に挙げています',rizel:'私はここを見ます。',numbers:['TP大型株100　終値 −5.6%']}]},
   {day:'2026-11-19',session:'2026-11-18',nas100:0.4,sox:0.1,picks:[]}]);
- assert.ok(t.includes('| 2026-11-21 | 2026-11-20 | -5.6% | -10.7% | AI株が急落 | ★5 |'));assert.ok(t.includes('★5は1回でした。'));assert.ok(t.includes('表で★5になる値動き'));
- assert.ok(t.includes('相場を動かしたと確かめられたニュースなし'));
+ // Dec 10 (data first): a step-1 column and the item number.
+ assert.ok(t.includes('| 2026-11-21 | 2026-11-20 | -5.6% | -10.7% | — | 1. AI株が急落 | ★5 |'));assert.ok(t.includes('★5は1回でした。'));assert.ok(t.includes('表で★5になる値動き'));
+ assert.ok(t.includes('（記事なし）'));
  assert.equal(feedWraps(feedOf([row('Stock market today: Nasdaq falls','2026-12-01T21:00:00.000Z')]),0,Date.parse('2026-12-02T00:00:00Z')).length,1);
 });
 
@@ -259,12 +262,12 @@ test('owner edits: accepted from the 01:00 mail, and after the publish they repl
  assert.equal(redoAnswerOpen('2026-12-02',new Date('2026-12-01T16:00:00Z')),true,'01:00 JST');
  assert.equal(redoAnswerOpen('2026-12-02',new Date('2026-12-01T15:59:00Z')),false);
  assert.equal(redoAnswerOpen('2026-12-02',new Date('2026-12-02T03:00:00Z')),true,'after the publish, same day');
- assert.deepEqual(REDO_CRON,{candidates:'0 16,21 * * *',publish:'20 23 * * *'});
+ assert.deepEqual(REDO_CRON,{candidates:'0 16 * * *',final:'30 21 * * *',publish:'0 23 * * *'});
  const line={ja:'ニュース1の件でSOXは4.4%高で引けました。',by:'ai'};
  const state={state:'ready',candidates:[cand(1,3)],planned:[{id:sid(1),stars:3,rizel:line}],picks:null,added:[],revision:0,published_at:'2026-12-01T23:20:00.000Z'};
  const days=[];
  const pool={query:async(sql,args)=>{
-  if(sql.startsWith('SELECT candidates,revision,published_at'))return {rows:[state]};
+  if(sql.startsWith('SELECT candidates,planned,picks,revision,published_at'))return {rows:[state]};
   if(sql.startsWith('UPDATE resolute.shock_candidates SET picks')){if(!args[5]&&state.published_at)return {rows:[]};state.picks=JSON.parse(args[1]);state.revision++;return {rows:[{revision:state.revision}]};}
   if(sql.startsWith('SELECT state,candidates,planned,picks,added'))return {rows:[state]};
   if(sql.startsWith('UPDATE resolute.risk_days')){days.push(JSON.parse(args[1]));return {rows:[{day:args[0]}]};}
@@ -290,7 +293,7 @@ test('after-close results (Marvell, Dec 1 16:47 ET) are planned the next morning
  const feed=feedOf([row('Marvell stock falls as pending Lumentum deal clouds over upbeat earnings','2026-12-01T21:47:00.000Z',{tickers:['MRVL']})]);
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'決算後の下げです',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'マーベル株が下落',source:'MarketWatch',content:`マーベルは決算を発表しました。ルメンタムの買収計画が重荷になりました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'MarketWatch',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const draftLine=async()=>({ja:'マーベルは決算後に6.2%下げて引けました。この下げで決めた配分を変えないのが私の答えです。',en:'x',by:'ai'});
+ const draftLine=stubDraft;
  const built=await buildRedoPlan({feed,now,moves,judge:judgeAll,summarize,draft:draftLine});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3,'stock −6.2% is ★3 (owner, Dec 9: single company 5% to under 10%)');
  assert.equal(built.candidates[0].market.reading.company.changePercent,-6.2);
@@ -303,7 +306,7 @@ test('the 01:00 first mail measures the session still trading; the 06:00 final m
  const at1=new Date('2026-12-01T16:00:00Z');assert.equal(sessionInProgress(at1),'2026-12-01');
  assert.equal(firstEdition('first',at1).session,'2026-12-01');assert.equal(firstEdition('final',new Date('2026-12-01T21:00:00Z')).session,'2026-12-01');
  assert.equal(sessionInProgress(new Date('2026-12-01T21:30:00Z')),null,'after the close');
- assert.ok(redoMailText({mode:'first',day:'2026-12-02',candidates:[],planned:[]}).includes('6:00の最終版で★を付けます'));
+ assert.ok(redoMailText({mode:'first',day:'2026-12-02',candidates:[],planned:[]}).includes('6:30の最終版で★を付けます'));
 });
 
 test('backtest run: one plan per day from the 06:00 view, nothing written, a story never repeated, each day logged',async()=>{
@@ -311,7 +314,7 @@ test('backtest run: one plan per day from the 06:00 view, nothing written, a sto
  const calls=[],logs=[];
  const build=async({now,exclude})=>{calls.push({now:now.toISOString(),exclude:[...exclude]});return {candidates:[cand(1,3)],planned:exclude.has(sid(1))?[]:[{id:sid(1),stars:3,rizel:{ja:'ニュース1の件です。'}}],diagnostics:{judged:1,causal:1,cause:'ai'}};};
  const rows=await runRedoBacktest({days:['2026-12-01','2026-12-02'],readFeed:async()=>feedOf([]),readMoves:async()=>MOVES,build,log:l=>logs.push(l)});
- assert.deepEqual(calls.map(c=>c.now),['2026-11-30T21:00:00.000Z','2026-12-01T21:00:00.000Z']);
+ assert.deepEqual(calls.map(c=>c.now),['2026-11-30T21:30:00.000Z','2026-12-01T21:30:00.000Z'],'the 06:30 JST view (Dec 10)');
  assert.equal(rows[0].picks.length,1);assert.equal(rows[1].picks.length,0,'not published twice');assert.deepEqual(calls[1].exclude,[sid(1)]);
  assert.equal(rows[1].nas100,1.1);assert.equal(logs.filter(l=>l.includes('RIZEL_SHOCK_REDO_BACKTEST_DAY')).length,2);
 });
@@ -338,8 +341,7 @@ test('backtest 2: one pick per event or topic (three Fed speakers, three Nvidia 
  const f=feedOf([...fed.map((t,i)=>row(t,`2026-12-01T1${5+i}:00:00.000Z`,{lane:'market'})),row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Fed')?'FRB高官の発言':'マーベルの見通し',source:'CNBC',content:`記事は発言の内容を伝えています。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const views=['の件でSOXは4.4%高で引けました。発言ひとつで決めた配分を変える理由はありません。','の発言のあともSOXは4.4%高だった。決めた積立はそのまま続ける。','でSOXは4.4%上げて終えた。上がった日に追いかけないのが私のやり方。','のあとSOXは4.4%高。手元の余力を確かめておけば足りる。'];let k=0;
- const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,draft:async({article})=>({ja:`${article.ja.title}${views[k++%4]}`,en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,draft:stubDraft});
  const picked=built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
  assert.equal(picked.filter(t=>t.startsWith('Fed')).length,1,'one Fed item');assert.ok(picked.some(t=>t.startsWith('Marvell')),'the other slot is a different story');
  assert.equal(built.diagnostics.skipped.sameTopic,2);
@@ -362,7 +364,7 @@ test('backtest 5: ★4 / ★5 on the NASDAQ-100\'s own close when known (Nov 20:
  const urls=[];const fetcher=async u=>{urls.push(String(u));return Response.json({values:[{datetime:'2026-11-20',close:'94.4'},{datetime:'2026-11-19',close:'100'}]});};
  const read=withNdxClose(async()=>({'2026-11-20':{nas100:{changePercent:-4.6}}}),{apiKey:'k',fetcher,log:()=>{}});
  const got=await read(['2026-11-20']);assert.equal(got['2026-11-20'].ndx.changePercent,-5.6);assert.equal(got['2026-11-20'].nas100.changePercent,-4.6);
- await read(['2026-11-20']);assert.equal(urls.length,1,'one read per run');assert.match(urls[0],/symbol=QQQ/);assert.match(urls[0],/interval=1day/);
+ await read(['2026-11-20']);assert.equal(urls.length,2,'one read per series per run (QQQ, and SPY for step 1 of data first, Dec 10)');assert.match(urls[0],/symbol=QQQ/);assert.match(urls[1],/symbol=SPY/);assert.match(urls[0],/interval=1day/);
  const none=withNdxClose(async()=>({x:{}}),{apiKey:'k',fetcher:async()=>{throw Error('down');}});assert.deepEqual(await none(['x']),{x:{}},'fails soft');
  const text=redoMailText({mode:'final',day:'2026-11-21',candidates:[cand(1,5,{market:m})],planned:[{id:sid(1),stars:5,rizel:{ja:'x'},ndxClose:-5.6}]});
  assert.ok(text.includes('ナスダック100　終値 −5.6%（★の基準、QQQで計測）'));
@@ -376,13 +378,8 @@ test('backtest 6: a story is scored only on the session it reports (Nov 26: afte
  assert.equal(scoredOnOwnSession({title:'Marvell unveils a new optical chip',publishedAt:'2026-11-23T21:47:00.000Z'},'2026-11-24',from),false,'carry: not results');
  assert.equal(scoredOnOwnSession({title:'x',publishedAt:'2026-11-24T18:00:00.000Z'},null,from),false);
 });
-test('backtest 7: a line gives a view (not only the numbers, not the headline again) and its endings differ from the day\'s other lines',()=>{
- assert.ok(redoLineIssues({ja:'原油は4.7%上げました。SOXは4.4%高です。'},facts).includes('no-view'));
- assert.ok(redoLineIssues({ja:'北海ブレント原油は4.7%上がり1バレル95ドル前後になりました。'},facts).includes('echo'));
- assert.ok(redoLineIssues({ja:'タンカーの件でSOXは4.4%高です。物価への波及は次のCPIで分かります。'},{...facts,others:['マーベルは下げました。結論は決算説明会で分かります。']}).includes('ending-repeat'));
- assert.deepEqual(redoLineIssues({ja:'タンカーの件でもSOXは4.4%高です。原油高だけで配分を変えない方針で十分だ。'},{...facts,others:['マーベルは下げました。決めた積立はそのまま続けます。']}),[]);
- assert.match(REDO_RIZEL_INSTRUCTIONS,/NEVER restate/);
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §7: the line rules of Dec 3 — stance required, no 「次は〜」, one number — are replaced;
+// see tests/resolute-shock-rebuild-1210.test.mjs): backtest 7: a line gives a view
 
 test('backtest days: a date list or a count of the last closed sessions; empty, invalid or a feed that is empty fails loudly',async()=>{
  const {backtestDays,checkBacktestFeed}=await import('../services/resolute-api/shock-redo.mjs');
@@ -438,7 +435,7 @@ test('rerun: a Japanese summary with an English headline gets the headline trans
  const judgeAll=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
  const summarize=async(c,_p,_n,_f,o)=>{assert.equal(o.japaneseTitle,false,'the headline is fixed afterwards');return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title,source:'CNBC',content:`マーベルは見通しを引き上げました。黄仁勲CEOも需要に触れました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});};
  const translated=[];const translate=async({titles})=>{translated.push(...titles);return ['マーベルが見通しを引き上げ'];};
- const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate,draft:async()=>({ja:'マーベルはSOXの4.4%高の中で買われました。上がった日に追いかけず決めた配分を守ります。',en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,translate,draft:stubDraft});
  assert.deepEqual(translated,['Marvell raises outlook as AI data center demand surges']);
  const c=built.candidates[0];assert.equal(c.ja.title,'マーベルが見通しを引き上げ');assert.ok(!c.withheld);assert.match(c.ja.content,/ジェンセン・フアンCEO/);
  assert.equal(built.planned.length,1);assert.equal(built.diagnostics.titlesTranslated,1);
@@ -451,7 +448,7 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  const f=feedOf([row('Nasdaq plunges as AI stocks sell off','2026-11-20T19:30:00.000Z',{lane:'market'}),row('Fed\'s Goolsbee says AI froth is a worry','2026-11-20T15:00:00.000Z',{lane:'market'})]);
  const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'原因とは言えません',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'AI株の売りでナスダックが急落':'FRB高官がAIの過熱に懸念',source:'CNBC',content:`AI関連株が売られ、指数が大きく下げました。\n${Q}`,date:'2026年11月21日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'November 20, 2026'}});
- const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:async()=>({ja:'AIへの資金の偏りが一気に逆回転した日です。下げた日に慌てて手放さず決めた積立を続けます。',en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed:f,now,moves,judge:noCause,summarize,draft:stubDraft});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,5,'NASDAQ-100 close −5.6% → ★5');assert.equal(built.planned[0].ndxClose,-5.6);
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'AI株の売りでナスダックが急落');
  // Dec 9: the market-wide floor makes the story that states the move causal before the fallback is needed.
@@ -462,7 +459,8 @@ test('rerun: the biggest days always have a pick (Nov 20, −5.6%): the market-w
  // here the Nasdaq plunge and the Fed speaker), never a trivial one (owner, Dec 8 §A4). The line never decides: no line → the safe line.
  const quiet={'2026-11-20':{...moves['2026-11-20'],nas100:{...moves['2026-11-20'].nas100,changePercent:-0.4},ndx:{changePercent:-0.5},sox:{...moves['2026-11-20'].sox,changePercent:-0.6}}};
  const q=await buildRedoPlan({feed:f,now,moves:quiet,judge:noCause,summarize,draft:async()=>null});
- assert.ok(q.planned.every(p=>p.rescue===true&&p.stars<=3&&p.rizel.fallback===true));assert.equal(q.diagnostics.bigDayFallback,undefined);
+ // Dec 10: no template line exists: a story without a line is never planned.
+ assert.equal(q.planned.length,0);assert.equal(q.diagnostics.bigDayFallback,undefined);
 });
 
 // ---- Run 4 (Dec 2, 141d0dc1). ----
@@ -473,11 +471,11 @@ test('run 4: Dec 1 (NDX +1.8%, SOX +5.1%) gets a pick: the day\'s ★ and the fa
  const f=feedOf([row('Nasdaq Rises as Markets Continue to Stabilize','2026-12-01T19:20:00.000Z',{lane:'market'}),row('Marvell raises outlook as AI data center demand surges','2026-12-01T15:30:00.000Z',{tickers:['MRVL']})]);
  const judgeOne=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:s.title.startsWith('Marvell'),adjust:0,movedIndex:false,reason:{ja:'黄仁勲氏の発言も材料になりました',en:'x'}}))});
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:c.title.startsWith('Nasdaq')?'ナスダックが上昇、相場は落ち着きを取り戻す':'マーベルが見通しを引き上げ',source:'WSJ',content:`ハイテク株と半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'WSJ',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
- const draftSome=async({article})=>article.ja.title.startsWith('マーベル')?null:{ja:'ナスダックの戻りは半導体株の買いが中心でした。上がった日に追いかけず決めた配分を守ります。',en:'x',by:'ai'};
+ const draftSome=async x=>x.article.ja.title.startsWith('マーベル')?null:stubDraft(x);
  const built=await buildRedoPlan({feed:f,now:NOW,moves,judge:judgeOne,summarize,draft:draftSome});
  assert.equal(built.diagnostics.dayStars,3,'SOX +5.1% is ★3');assert.equal(built.diagnostics.bigDayFallback,'planned');
- // Dec 8: the causal Marvell story stays (its failed line replaced by the safe line), after the market-wide pick.
- assert.equal(built.planned.length,2);assert.equal(built.planned[0].stars,3);assert.equal(built.planned[1].rizel.fallback,true);
+ // Dec 10: the causal Marvell story whose line fails is left out (no template line); the market-wide pick stays.
+ assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
  assert.equal(built.candidates.find(c=>c.id===built.planned[0].id).ja.title,'ナスダックが上昇、相場は落ち着きを取り戻す');
  // The reasons use one Japanese form of the name too.
  assert.ok(built.candidates.some(c=>c.suggested.reason.ja==='ジェンセン・フアン氏の発言も材料になりました'));
@@ -487,26 +485,9 @@ test('run 4: a measured move is never phrased as a level to hold',()=>{
  assert.ok(redoLineIssues({ja:'エヌビディアの件です。NASDAQ100の6.9%高のまま続くかが焦点。'},f2).includes('number-target'));
  assert.ok(redoLineIssues({ja:'タンカーの件で原油は上げました。SOXは4.4%を保てるかを見ます。'},facts).includes('number-target'));
  assert.ok(!redoLineIssues({ja:'タンカーの件でもSOXは4.4%高で引けました。原油高だけで配分を変えない方針で十分だ。'},facts).includes('number-target'));
- assert.match(REDO_RIZEL_INSTRUCTIONS,/never a level to hold or a target/);
 });
 
 // ---- Dec 3: the owner rejected both lines of the day (「繰り返しの表現はやめろ」「『次は〜です』でどっちも終わってる」「本来の目的が書かれてない」). ----
-import {NEXT_CLOSING,STANCE} from '../lib/resolute/shock-redo.ts';
-test('Dec 3: a line gives a long-term holder\'s stance, never restates the day\'s numbers, never closes with 「次は〜」「〜が焦点」「〜に注目」',()=>{
- const f3={title:'米長期金利が5%超え、半導体株が下落',summary:'10年債利回りが5%を超え、金利に敏感な銘柄が売られました。半導体株も下げました。',measured:['TP半導体40　終値 −2.6%　一番下げた時 −4.8%']};
- const bad='10年債利回りが5%超で、金利敏感な株に重荷が残りました。半導体40は一時-4.8%まで崩れ、終値も-2.6%です。次は雇用統計です。';
- const codes=redoLineIssues({ja:bad},f3);
- for(const c of ['numbers','next-closing','no-stance'])assert.ok(codes.includes(c),c);
- for(const x of ['長期金利が5%を超えました。次は雇用統計です。','金利の動きが焦点です。','半導体株に注目です。','雇用統計に注目。','次のCPIで分かります。'])assert.ok(NEXT_CLOSING.test(x),x);
- // Good lines: grounded in the news, one number at most, a stance, varied endings, and (owner, Dec 9) never opening with the
- // headline's subject or words.
- const good=['長期金利の5%超えは借りて投資する会社ほど効きます。長く持つ人が今日やることはありません。決めた積立をそのまま続ければ十分です。',
-  '下げの理由は金利で、半導体株を作る会社の稼ぐ力が崩れた話とは違います。下げた日に慌てて手放さず、決めた配分を守ります。',
-  '売られた理由が金利なら急いで動く話ではないと私は見ます。半導体株の下げが続いたときに使う余力を確かめておけば足りる。'];
- const others=[];
- for(const g of good){assert.deepEqual(redoLineIssues({ja:g},{...f3,others}),[],g);others.push(g);}
- // Endings still vary across the day's lines.
- assert.ok(redoLineIssues({ja:'金利で半導体株が売られました。決めた積立をそのまま続ければ十分です。'},{...f3,others:[good[0]]}).includes('ending-repeat'));
- assert.ok(STANCE.test('決めた配分を守ります'));assert.ok(!STANCE.test('雇用統計が出ます'));
- assert.match(REDO_RIZEL_INSTRUCTIONS,/crash-preparedness kit/);assert.match(REDO_RIZEL_INSTRUCTIONS,/at most ONE number/);
-});
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
+// Retired Dec 10 (owner, shock-rebuild-1210 §7: the line rules of Dec 3 — stance required, no 「次は〜」, one number — are replaced;
+// see tests/resolute-shock-rebuild-1210.test.mjs): Dec 3: a line gives a long-term holder

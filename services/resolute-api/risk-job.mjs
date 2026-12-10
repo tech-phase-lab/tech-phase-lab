@@ -1,5 +1,5 @@
 import {hasConcreteBodyDownside} from './risk-body-signals.mjs';
-import {reserveAiSpend,serializeBudgetedRequest,requestCostBound,UNBILLED_STATUSES,DEFAULT_MODEL} from './ai-budget.mjs';
+import {reserveAiSpend,serializeBudgetedRequest,requestCostBound,UNBILLED_STATUSES,DEFAULT_MODEL,REASONING_MODELS,usageCost} from './ai-budget.mjs';
 import {pathToFileURL} from 'node:url';
 import {riskPool,hash,boundedJSON} from './risk-store.mjs';
 import {directionMismatch,parseRiskArticle,parseRiskCause,riskDate,isLegacyRiskArticle,SUMMARY_QUESTION,isDailyRunHour} from '../../lib/resolute/risk.ts';
@@ -225,15 +225,39 @@ export function validateGeneration(output,candidate,why={},{japaneseTitle=false}
  * a temperature is sent once more without it (400 is unbilled), and the process stops sending it. */
 let temperatureRefused=false;
 export const temperatureState=()=>({refused:temperatureRefused});
-export async function callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens=1800,model=DEFAULT_MODEL,temperature=null}){
+/** A reasoning model (REASONING_MODELS, Dec 10) gets its effort, no temperature, and room for its reasoning tokens (at least
+ * REASONING_MIN_OUTPUT output tokens). */
+export const REASONING_MIN_OUTPUT=Object.freeze({low:3000,medium:8000,high:12000});
+/** What this process spent on the models (owner, Dec 10: compare a week of real spend with the estimate): per model the calls, the
+ * input / cached / output tokens (reasoning included in output) and the cost at the list prices. takeAiUsage() reads and resets it;
+ * the Shock Gauge runs log it once per run (RIZEL_SHOCK_AI_USAGE). Numbers only. */
+/** The largest model response object read (owner, Dec 10 diagnosis §2: gpt-5.4's resolute_shock_lines responses passed the old
+ * 50,000-byte bound and failed as INVALID_INPUT, billed but lost). The output itself stays bounded by max_output_tokens. */
+export const RESPONSE_MAX_BYTES=400000;
+let aiUsage={};
+export function takeAiUsage(){const out=aiUsage;aiUsage={};return out;}
+/** Owner, Dec 10 (shock-diagnosis-1210 §3): once the monthly budget refuses a call (BUDGET_LIMIT), the run makes no more AI calls:
+ * every later call fails at once with BUDGET_LIMIT, without a request. A run resets it at its start (resetAiStop) and logs it. */
+let aiStopped=false;
+export function resetAiStop(){const was=aiStopped;aiStopped=false;return was;}
+export const aiStopState=()=>aiStopped;
+function addUsage(model,name,usage){
+ const u=aiUsage[model]??={calls:0,input:0,cached:0,output:0,usd:0,steps:{}};
+ const cached=Number(usage?.input_tokens_details?.cached_tokens)||0;
+ u.calls++;u.input+=Number(usage?.input_tokens)||0;u.cached+=cached;u.output+=Number(usage?.output_tokens)||0;u.usd=Math.round((u.usd+(usageCost(usage,model)??0))*10000)/10000;
+ u.steps[name]=(u.steps[name]??0)+1;
+}
+export async function callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens=1800,model=DEFAULT_MODEL,temperature=null,reasoning=null}){
+ if(aiStopped)throw Error('BUDGET_LIMIT');
+ const effort=REASONING_MODELS[model]?(reasoning??REASONING_MODELS[model]):'none';if(effort!=='none'){temperature=null;maxTokens=Math.max(maxTokens,REASONING_MIN_OUTPUT[effort]??3000);}
  const withTemperature=Number.isFinite(temperature)&&!temperatureRefused;
- const requestBody={model,store:false,reasoning:{effort:'none'},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
+ const requestBody={model,store:false,reasoning:{effort},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
  input,text:{format:{type:'json_schema',name,strict:true,schema}}};
- const body=serializeBudgetedRequest(requestBody),settle=await reserveAiSpend(pool,now,{model,reserve:requestCostBound(body,model,maxTokens)});
- const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(40000),body});
+ const body=serializeBudgetedRequest(requestBody),settle=await reserveAiSpend(pool,now,{model,reserve:requestCostBound(body,model,maxTokens)}).catch(e=>{if(e?.message==='BUDGET_LIMIT')aiStopped=true;throw e;});
+ const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(effort==='medium'||effort==='high'?180000:effort!=='none'?120000:40000),body});
  if(!response.ok&&withTemperature&&response.status===400){await settle.release?.();temperatureRefused=true;return callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens,model});}
  if(!response.ok){if(UNBILLED_STATUSES.includes(response.status))await settle.release?.();const e=Error('MODEL_UNAVAILABLE');e.status=response.status;throw e;}
- const data=await boundedJSON(response,50000);if(data.status!=='completed')throw Error('MODEL_INCOMPLETE');await settle(data.usage);
+ const data=await boundedJSON(response,RESPONSE_MAX_BYTES);addUsage(model,name,data.usage);if(data.status!=='completed')throw Error('MODEL_INCOMPLETE');await settle(data.usage);
  return JSON.parse((data.output??[]).flatMap(x=>x.content??[]).filter(x=>x.type==='output_text').map(x=>x.text).join(''));
 }
 /** Fixed-code log line for a model output that failed the checks (article id hash and a reason code only). */

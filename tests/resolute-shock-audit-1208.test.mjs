@@ -7,6 +7,7 @@ import {RESCUE_MAX_STARS,titleCompany,redoTitleIssues,redoTitleFallback} from '.
 import {priorityRank} from '../lib/resolute/shock-priority.ts';
 import {todayView} from '../lib/resolute/today-tasks.ts';
 import {buildRedoPlan,draftTitle,REDO_TITLE_RULE,REDO_TITLE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 
 // Owner corrections (audit-fixes-1208): §A4 the rescue never pads (a day with no important news publishes nothing), §A5 a company
 // story's Japanese headline names the company, §A6 a day without today's edition says so and has no 「★○のニュースを読む」.
@@ -29,10 +30,7 @@ const JA={Comcast:['コムキャストが同業の買収で合意','コムキャ
 const summarize=async c=>{const [title,content]=JA[c.title.split(' ')[0]]??['米国株のニュース','米国株のニュースです。'];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:'StockAnalysis',content:`${content}\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'StockAnalysis',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});};
 // One line per story that passes every RIZEL rule (a word of the story, a view, no figure).
-const LINES={コムキャストが同業の買収で合意:'コムキャストの買収は通信株の再編を映す動きだ。私は持ち株の比重を確かめるだけにします。',ウォルマートが年末商戦の予想を上げる:'ウォルマートの強気は個人消費の底堅さを映す話だ。決めた配分はそのままで十分だ。',
- ネットフリックスがスポーツ中継権を獲得:'ネットフリックスの中継権獲得は会員の伸びを支える話です。上がった日に飛びつかないのが私のやり方。',シスコが政府の通信網を受注:'シスコの受注は通信設備の需要の厚みを示す材料です。決めた積立をそのまま続けます。',
- ビットコインが小幅高:'ビットコインの小動きは株の配分を変える材料ではありません。決めた積立をそのまま続けます。',ペプシコが前期を振り返る:'ペプシコの説明は食品株を持つ人に効く話です。決めた積立をそのまま続けます。'};
-const drafter=()=>async({article})=>({ja:LINES[article.ja.title]??'米国株の話です。',en:'x',by:'ai'});
+const drafter=()=>stubDraft;
 // The cause judgement: the stories named in `causal` are causes; a recap is flagged as a rehash.
 const judgeOf=causal=>async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:causal.some(w=>s.title.startsWith(w)),adjust:0,movedIndex:false,rehash:/recap/i.test(s.title),eventDate:'',
  reason:{ja:causal.some(w=>s.title.startsWith(w))?'まとめ記事が上げの理由に挙げています':'相場の動きの理由には挙がっていません',en:'x'}}))});

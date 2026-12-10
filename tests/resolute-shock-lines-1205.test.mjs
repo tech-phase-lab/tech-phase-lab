@@ -1,53 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {redoLineIssues,stanceRepeats,STANCE_KEYS,STANCE,REDO_RECENT_DAYS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX} from '../lib/resolute/shock-redo.ts';
+import {redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX} from '../lib/resolute/shock-redo.ts';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
-import {draftRizel,draftTitle,recentRedoLines,runRedoMail,buildRedoPlan,REDO_RIZEL_INSTRUCTIONS,REDO_TITLE_RULE,REDO_TITLE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
-import {hash} from '../services/resolute-api/risk-store.mjs';
+import {draftTitle,recentRedoLines,runRedoMail,buildRedoPlan,REDO_TITLE_RULE,REDO_TITLE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
 
 // The owner's Dec 5 mail: the same advice in both stories, today and yesterday (「毎回変えないと話にならん」).
 const YESTERDAY=['AI株の下げは期待の剥がれが中心です。決めた配分と積立はそのまま続けます。','利下げ観測の後退で金利に敏感な株が売られました。配分を崩さず、決めた積立だけ続けます。'];
-const facts={title:'OpenAIの売上減速報道でAI投資懸念',summary:'OpenAIの売上の伸びが鈍ったと報じられ、NvidiaやAMDの株が下げました。',measured:[]};
-const REPEAT='期待で買われた株に効くのがOpenAIの減速です。決めた配分と積立を崩さないでください。';
 const FRESH='期待で買われた株ほど効く話がOpenAIの減速です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
 
-test('Dec 5: a line that reuses the recent days\' advice (配分・積立・崩さ) is refused; advice from this news passes',()=>{
- for(const k of ['配分','積立','崩さ','淡々','ルール'])assert.ok(STANCE_KEYS.includes(k),k);
- assert.equal(REDO_RECENT_DAYS,3,'at least the last three days');
- assert.ok(redoLineIssues({ja:REPEAT},{...facts,recent:YESTERDAY}).includes('stance-repeat'));
- assert.ok(redoLineIssues({ja:REPEAT},{...facts,others:[YESTERDAY[0]]}).includes('stance-repeat'),'within one edition too');
- assert.ok(!redoLineIssues({ja:REPEAT},facts).includes('stance-repeat'),'nothing earlier: no repeat');
- assert.ok(STANCE.test(FRESH),'checking one\'s own portfolio is a stance');
- assert.deepEqual(redoLineIssues({ja:FRESH},{...facts,recent:YESTERDAY}),[]);
- // The three lines of the mail repeat each other.
- const hits=stanceRepeats('配分を崩さず、決めた積立だけ続けます。',[YESTERDAY[0]]);assert.ok(hits.includes('配分')&&hits.includes('積立'),hits.join(','));
- assert.ok(stanceRepeats('決めた配分と積立を崩さないでください。',['配分を崩さず、決めた積立だけ続けます。']).includes('崩さ'));
- // A shared phrase outside the core words (4 characters with a kanji) counts too; the story's own words do not.
- assert.ok(stanceRepeats('上がった日に追いかけないのが私の答えです。',['チップ株は急伸しました。上がった日に追いかけない方針です。']).length>0);
- assert.deepEqual(stanceRepeats('半導体株の比重が大きい人は持ち株の偏りを確かめてください。',['半導体株が下げても慌てて手放さないでください。'],'半導体株が下げました'),[]);
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// Dec 5: a line that reuses the recent days
 
 const Q=SUMMARY_QUESTION.ja;
-const market={index:'nas100',session:'2026-12-04',reading:{from:'2026-12-03',nas100:{changePercent:-1.2,multiple:1.3,same:20,total:100},sox:{changePercent:-3.4,multiple:1.7,same:5,total:40},fearChange:3}};
-const article=parseRiskArticle({id:hash('lines-1205'),url:'https://news.example/openai',publishedAt:'2026-12-04T18:00:00.000Z',market,stars:3,quoteId:null,pick:{source:'auto'},
- ja:{title:facts.title,source:'CNBC',content:`${facts.summary}\n${Q}`,date:'2026年12月5日'},en:{title:'Nvidia, AMD, Intel shares fall as OpenAI revenue slowdown report stokes AI spending worries',source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
 
-test('Dec 5: a repeated stance is redrafted with the earlier lines as "do not reuse", on the same path as copy-example and no-stance',async()=>{
- const seen=[];
- const line=await draftRizel({article,stars:3,recent:YESTERDAY,call:async x=>{seen.push(x);return seen.length===1?{ja:REPEAT,en:'x'}:{ja:FRESH,en:'Check how much of your holdings is in chips.'};}});
- assert.equal(line.ja,FRESH);assert.equal(seen.length,2);
- const first=JSON.parse(seen[0].input),second=JSON.parse(seen[1].input);
- assert.deepEqual(first.doNotReuse,YESTERDAY,'the earlier lines are given from the first draft');
- assert.ok(second.codes.includes('stance-repeat'));assert.deepEqual(second.doNotReuse,YESTERDAY);
- assert.match(seen[1].instructions,/REDRAFT/);assert.match(seen[1].instructions,/"stance-repeat"/);
- assert.match(REDO_RIZEL_INSTRUCTIONS,/doNotReuse/);assert.match(REDO_RIZEL_INSTRUCTIONS,/never reuse their phrasings or their advice/);
- assert.match(REDO_RIZEL_INSTRUCTIONS,/what to check in one\\?'s own portfolio/);assert.match(REDO_RIZEL_INSTRUCTIONS,/when it does not/);
- assert.ok(!REDO_RIZEL_INSTRUCTIONS.includes('決めた積立の金額をそのまま続ければ十分です'),'the examples no longer teach the allocation/DCA line');
- // Still the same advice after the redraft: Dec 8 (owner) the repeat rules only ask for the rewrite; the rewritten line is kept and
- // logged, and the story is never dropped for it.
- const logs=[];assert.equal((await draftRizel({article,stars:3,recent:YESTERDAY,call:async()=>({ja:REPEAT,en:'x'}),log:l=>logs.push(l)})).ja,REPEAT);
- assert.ok(logs[0].includes('RIZEL_REDO_LINE_SOFT')&&logs[0].includes('stance-repeat'));
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// Dec 5: a repeated stance is redrafted
 
 test('Dec 5: recent lines are read from the mailed plans and the published days of the last 3 days',async()=>{
  const calls=[];

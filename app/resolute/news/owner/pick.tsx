@@ -2,13 +2,14 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {SUMMARY_QUESTION} from '@/lib/resolute/risk';
 import {storyTime} from '@/lib/resolute/story-time';
-import {editedPicks,pickLine,typedLine,RIZEL_LINES,RIZEL_MAX_CHARS,type AddedStory,type OwnerPick,type ShockCandidate} from '@/lib/resolute/shock-picks';
+import {editedPicks,pickLine,typedLine,RIZEL_LINES,RIZEL_MAX_CHARS,EDIT_TITLE_MAX,EDIT_SUMMARY_MAX,type AddedStory,type CopyEdit,type OwnerPick,type ShockCandidate} from '@/lib/resolute/shock-picks';
 import {dropDraft,failureText,fitsBody,IMAGE_BUDGET,keepDraft,ownerPost,readDraft,SHRINK_STEPS,type GetToken} from '@/lib/resolute/owner-save';
 import s from '../../diagnosis.module.css';
 import p from './pick.module.css';
 /** The day's owner pick as the owner API returns it (risk-store.mjs ownerShockDay). */
-export type ShockDay={day:string;state:string;candidates:ShockCandidate[];planned:{id:string;stars:number;rizel?:{ja:string;en:string}}[];added:AddedStory[];picks:OwnerPick[]|null;pickedAt:string|null;revision:number;publishedSource:string|null;publishedAt:string|null;open:boolean;answerUntil:string;publishAt:string;maxStories:number;maxAdded:number};
-type Choice={stars:number;rizel:string};
+export type ShockDay={day:string;state:string;candidates:ShockCandidate[];planned:{id:string;stars:number;rizel?:{ja:string;en:string};ja?:CopyEdit}[];added:AddedStory[];picks:OwnerPick[]|null;pickedAt:string|null;revision:number;publishedSource:string|null;publishedAt:string|null;open:boolean;answerUntil:string;publishAt:string;maxStories:number;maxAdded:number};
+/** title / summary: the owner's own headline and summary for a generated story (owner, Dec 10); undefined = as generated. */
+type Choice={stars:number;rizel:string;title?:string;summary?:string};
 /** What the owner typed, kept in localStorage until a save succeeds (owner, Dec 1). */
 export type KeptPick={order:string[];choice:Record<string,Choice>;added:AddedStory[]};
 /** A stored note as the page's field text (its line breaks kept). */
@@ -47,7 +48,7 @@ export function pageOrder(day:Pick<ShockDay,'candidates'|'planned'|'picks'>):{fi
 /** The server's state as the page's choices: the owner's answer, else the service's planned stories with their ★ and RIZEL line. */
 export function baseChoices(day:ShockDay):KeptPick{
  const picks=day.picks??day.planned.map(x=>({id:x.id,stars:x.stars,rizel:x.rizel}));
- return {order:picks.map(x=>x.id),choice:Object.fromEntries(picks.map(x=>[x.id,{stars:x.stars,rizel:noteOf(x.rizel)}])),added:day.added};
+ return {order:picks.map(x=>x.id),choice:Object.fromEntries(picks.map(x=>{const ja=(x as {ja?:CopyEdit}).ja;return [x.id,{stars:x.stars,rizel:noteOf(x.rizel),...(ja?.title?{title:ja.title}:{}),...(ja?.summary?{summary:ja.summary}:{})}];})),added:day.added};
 }
 /** A kept draft, cleaned against today's stories (a story no longer listed is dropped from the order). */
 export function restorable(day:ShockDay,kept:KeptPick):KeptPick{
@@ -71,7 +72,7 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
  const max=day.maxStories,closed=!day.open;
  const starsOf=(id:string,suggested:number|null)=>choice[id]?.stars??suggested??0;
  function toggle(id:string,suggested:number|null){setOrder(o=>o.includes(id)?o.filter(x=>x!==id):o.length>=max?o:[...o,id]);setChoice(c=>c[id]?c:{...c,[id]:{stars:suggested??0,rizel:''}});}
- const set=(id:string,patch:Partial<Choice>)=>setChoice(c=>({...c,[id]:{stars:c[id]?.stars??0,rizel:c[id]?.rizel??'',...patch}}));
+ const set=(id:string,patch:Partial<Choice>)=>setChoice(c=>({...c,[id]:{...c[id],stars:c[id]?.stars??0,rizel:c[id]?.rizel??'',...patch}}));
  function add(item:AddedStory){setAdded(a=>[...a,item]);setOrder(o=>o.length<max?[...o,item.id]:o);setChoice(c=>({...c,[item.id]:{stars:item.stars,rizel:''}}));}
  /** A story from screenshots or a URL (owner, Dec 1): the AI fills the headline and summary; nothing to type. */
  async function draft(files:File[],link:string){
@@ -87,6 +88,13 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
   }catch{setDraftNote('画像を読み込めませんでした');}finally{setDrafting(false);}
  }
  const editAdded=(id:string,patch:(a:AddedStory)=>AddedStory)=>setAdded(list=>list.map(a=>a.id===id?patch(a):a));
+ /** The owner's headline / summary for a generated story, only what differs from the generated copy (owner, Dec 10). */
+ const copyEditOf=(id:string,c:Choice|undefined):CopyEdit|null=>{
+  const story=day?.candidates.find(x=>x.id===id);if(!story||!c)return null;
+  const title=c.title?.trim(),summary=c.summary?.trim();
+  const out:CopyEdit={...(title&&title!==story.ja.title?{title}:{}),...(summary&&summary!==strip(story.ja.content)?{summary}:{})};
+  return out.title||out.summary?out:null;
+ };
  async function submit(){
   if(!day||busy||closed||!order.length)return;
   const complete=added.filter(a=>a.ja.title.trim()&&a.ja.summary.trim()).map(a=>({...a,en:{title:a.en.title.trim()||a.ja.title,summary:a.en.summary.trim()||a.ja.summary},stars:starsOf(a.id,a.stars)}));
@@ -97,31 +105,34 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
   setBusy(true);setMessage('保存中…');
   // A line left as stored keeps its English (the planned AI note or the earlier answer); a new line gets its English at publishing.
   const storedLine=(id:string)=>pickLine((day.picks??[]).find(x=>x.id===id)?.rizel??day.planned.find(x=>x.id===id)?.rizel);
-  const picks=ids.map(id=>{const c=choice[id],line=typedLine(c?.rizel??'',storedLine(id));return {id,stars:c?.stars??3,...(line?{rizel:line}:{})};});
+  const picks=ids.map(id=>{const c=choice[id],line=typedLine(c?.rizel??'',storedLine(id)),ja=copyEditOf(id,c);return {id,stars:c?.stars??3,...(line?{rizel:line}:{}),...(ja?{ja}:{})};});
   const r=await ownerPost('/api/resolute/risk/owner',{action:'picks',day:day.day,baseRevision:day.revision,picks,added:complete},{getToken});
   if(r.ok){dropDraft(day.day);setMessage(`保存しました（${day.publishAt}に公開）`);setBusy(false);await onSaved().catch(()=>{});setMessage(`保存しました（${day.publishAt}に公開）`);return;}
   setMessage(failureText(r,day.answerUntil));setBusy(false);
  }
- const card=(id:string,o:{title:string;summary:string;suggested:number|null;time?:string|null;extra?:ReactNode})=>{
+ const card=(id:string,o:{title:string;summary:string;suggested:number|null;time?:string|null;extra?:ReactNode;generated?:boolean})=>{
   const at=order.indexOf(id),on=at>=0,can=!(closed||!on&&order.length>=max),stars=starsOf(id,o.suggested);
   return <li key={id} className={p.card} data-on={on} data-story={id}>
    <div className={p.head}>
     <button type="button" role="checkbox" aria-checked={on} aria-label={`${o.title}を${on?'外す':'選ぶ'}`} className={p.check} disabled={!can} onClick={()=>toggle(id,o.suggested)}>{on?at+1:''}</button>
     <div className={p.headText} onClick={()=>{if(can)toggle(id,o.suggested);}}>
-     <h3 className={p.title}>{o.title}</h3>
-     {o.summary?<p className={p.summary}>{o.time?<span className={p.time} data-story-time>{o.time} </span>:null}{o.summary}</p>:null}
+     <h3 className={p.title}>{choice[id]?.title?.trim()||o.title}</h3>
+     {o.summary?<p className={p.summary}>{o.time?<span className={p.time} data-story-time>{o.time} </span>:null}{choice[id]?.summary?.trim()||o.summary}</p>:null}
     </div>
     {o.suggested?<span className={p.hint} aria-label={`おすすめ★${o.suggested}`}>★{o.suggested}</span>:null}
    </div>
    {on?<div className={p.choice}><Stars value={stars} suggested={o.suggested} onChange={v=>set(id,{stars:v})} label={`${o.title}の★`}/>
-    <NoteField value={choice[id]?.rizel??''} onChange={rizel=>set(id,{rizel})} disabled={closed} label={`${o.title}のRIZELの一言`}/></div>:null}
+    <NoteField value={choice[id]?.rizel??''} onChange={rizel=>set(id,{rizel})} disabled={closed} label={`${o.title}のRIZELの一言`}/>
+    {o.generated?<details className={p.addedTools} data-owner-fix=""><summary>直す</summary><div className={s.field}>
+     <label>見出し<input value={choice[id]?.title??o.title} maxLength={EDIT_TITLE_MAX} onChange={e=>set(id,{title:e.target.value})} disabled={closed}/></label>
+     <label>要約<textarea value={choice[id]?.summary??o.summary} maxLength={EDIT_SUMMARY_MAX} rows={3} onChange={e=>set(id,{summary:e.target.value})} disabled={closed}/></label></div></details>:null}</div>:null}
    {o.extra}
   </li>;};
  const {first,rest}=pageOrder(day),listed=[...first,...rest],ruled=listed.some(c=>c.suggested.by==='rule');
  const status=closed?(day.publishedAt?`公開済み（${day.publishedSource==='owner'?'オーナーの選択':'自動'}）`:`受付終了（${day.answerUntil}）`):`${day.answerUntil}まで受付・${day.publishAt}公開`;
  return <section className={p.section} data-owner-pick="">
   <p className={p.status}>{day.day.slice(5).replace('-','/')} {status}{ruled?' ・AI判定なし（★は自分で）':''}</p>
-  {day.state==='ready'?<ol className={p.list}>{listed.map(c=>card(c.id,{title:c.ja.title,summary:strip(c.ja.content),suggested:c.suggested.stars,time:storyTime(c.publishedAt,'ja')}))}</ol>
+  {day.state==='ready'?<ol className={p.list}>{listed.map(c=>card(c.id,{title:c.ja.title,summary:strip(c.ja.content),suggested:c.suggested.stars,time:storyTime(c.publishedAt,'ja'),generated:true}))}</ol>
    :<p className={p.note}>{day.state==='processing'?'候補を作成中':'今日の候補はまだありません'}</p>}
   {added.length?<ol className={p.list}>{added.map(a=>card(a.id,{title:a.ja.title||'（見出しなし）',summary:a.ja.summary,suggested:null,extra:<div className={p.addedTools}>
    <details><summary>直す</summary><div className={s.field}>
@@ -144,22 +155,30 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
 export function OwnerEditOne({day,id,onSaved,getToken=null}:{day:ShockDay|null;id:string;onSaved:()=>Promise<void>;getToken?:GetToken|null}){
  const base=day?(day.picks??day.planned):[],current=base.find(x=>x.id===id),part=`one-${id}`;
  const [stars,setStars]=useState(current?.stars??3),[line,setLine]=useState(()=>noteOf(current?.rizel)),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const storyOf=day?.candidates.find(c=>c.id===id)??null,savedCopy=(current as {ja?:CopyEdit}|undefined)?.ja;
+ const [title,setTitle]=useState(()=>savedCopy?.title??storyOf?.ja.title??''),[summary,setSummary]=useState(()=>savedCopy?.summary??(storyOf?strip(storyOf.ja.content):''));
  // eslint-disable-next-line react-hooks/set-state-in-effect -- the story's saved values (or the kept draft) arrive with the day
  useEffect(()=>{if(!current||!day)return;const kept=readDraft<{stars:number;line:string}>(day.day,day.revision,{part,anyRevision:true});setStars(kept?.value.stars??current.stars);setLine(kept?.value.line??noteOf(current.rizel));},[current,day,part]);
  useEffect(()=>{if(day?.open&&current&&(stars!==current.stars||line!==noteOf(current.rizel)))keepDraft(day.day,day.revision,{stars,line},{part});},[stars,line,current,day,part]);
- const story=day?.candidates.find(c=>c.id===id)??null,added=day?.added.find(a=>a.id===id)??null,title=story?.ja.title??added?.ja.title??'';
- if(!day||!current||!title)return null;
+ const story=storyOf,added=day?.added.find(a=>a.id===id)??null,heading=story?.ja.title??added?.ja.title??'';
+ if(!day||!current||!heading)return null;
  async function save(){
-  if(!day||busy)return;const picks=editedPicks(day,id,stars,line);if(!picks)return;setBusy(true);setMessage('保存中…');
+  if(!day||busy)return;
+  // The owner's own headline and summary (owner, Dec 10): only what differs from the generated copy.
+  const copy:CopyEdit|null=story?{...(title.trim()&&title.trim()!==story.ja.title?{title:title.trim()}:{}),...(summary.trim()&&summary.trim()!==strip(story.ja.content)?{summary:summary.trim()}:{})}:null;
+  const picks=editedPicks(day,id,stars,line,story?(copy&&(copy.title||copy.summary)?copy:null):undefined);if(!picks)return;setBusy(true);setMessage('保存中…');
   const r=await ownerPost('/api/resolute/risk/owner',{action:'picks',day:day.day,baseRevision:day.revision,picks,added:day.added},{getToken});
   if(r.ok){dropDraft(day.day,{part});setBusy(false);await onSaved().catch(()=>{});setMessage(`保存しました（${day.publishAt}に公開）`);return;}
   setMessage(failureText(r,day.answerUntil));setBusy(false);
  }
  return <section className={s.card} data-owner-edit-one="">
-  <h2>{title}</h2>
-  {story?<p>{strip(story.ja.content)}</p>:null}
-  <Stars value={stars} onChange={setStars} label={`${title}の★`}/>
-  <NoteField value={line} onChange={setLine} disabled={!day.open} label={`${title}のRIZELの一言`}/>
+  <h2>{story?title||story.ja.title:heading}</h2>
+  {story?<p>{summary||strip(story.ja.content)}</p>:null}
+  {story?<details data-owner-fix=""><summary>直す</summary><div className={s.field}>
+   <label>見出し<input value={title} maxLength={EDIT_TITLE_MAX} onChange={e=>setTitle(e.target.value)} disabled={!day.open}/></label>
+   <label>要約<textarea value={summary} maxLength={EDIT_SUMMARY_MAX} rows={3} onChange={e=>setSummary(e.target.value)} disabled={!day.open}/></label></div></details>:null}
+  <Stars value={stars} onChange={setStars} label={`${heading}の★`}/>
+  <NoteField value={line} onChange={setLine} disabled={!day.open} label={`${heading}のRIZELの一言`}/>
   <button className={s.primary} type="button" disabled={busy||!day.open} onClick={()=>void save()}>保存</button>
   {message?<p role="status">{message}</p>:null}
   <a href="/resolute/news/owner">すべての候補</a>

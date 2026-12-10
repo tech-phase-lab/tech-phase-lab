@@ -8,7 +8,9 @@ import { RISK_POLICY } from './risk-policy.ts';
  * close) and still qualifies. A story is never measured on an earlier session than the latest closed one. Pure, browser-safe. */
 export const EDITION_HOURS = 24;
 export type Edition = { from: number; to: number; session: string | null };
-const etDate = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+// One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines).
+const ET_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const etDate = (at: Date) => ET_DATE.format(at);
 const STEP = 15 * 60000;
 /** ET date of the latest U.S. regular session that closed at or before `at`; null outside the holiday calendar. */
 export function latestClosedSession(at: Date): string | null {

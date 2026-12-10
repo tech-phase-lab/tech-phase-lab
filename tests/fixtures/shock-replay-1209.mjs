@@ -4,6 +4,7 @@
 // runs logged (dayStars 3) with representative headlines of the kinds the owner named (Fed / macro, NVDA and Taiwan, an AI lab,
 // a rehash of an earlier report): the real candidate lists are not readable from here (read-only, no database query).
 import {SUMMARY_QUESTION,parseRiskArticle} from '../../lib/resolute/risk.ts';
+import {stubDraft} from './rizel-line-stub.mjs';
 
 const Q=SUMMARY_QUESTION.ja;
 const body=t=>`${t}. The report gave the details of what happened, named the companies involved, and described how investors reacted during the session.`;
@@ -64,8 +65,8 @@ export const DAYS=[
 export const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,
  ja:{title:`${c.title.split(/\s+/)[0]}のニュース`,source:c.publisher??'CNBC',content:`記事は${c.title.split(/\s+/)[0]}について伝えました。市場の反応も報じています。\n${Q}`,date:'2026年12月'},
  en:{title:c.title,source:c.publisher??'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 2026'}});
-let n=0;
-export const draft=async({article})=>({ja:`${article.ja.title.slice(0,6)}の件は値動きより中身を見る話です${n++}。自分の配分を一度確かめてください。`,en:'x',by:'ai'});
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+export const draft=stubDraft;
 const verdict=(i,{causal=false,rehash=false})=>({key:`s${i+1}`,causal,adjust:0,movedIndex:false,rehash,eventDate:'',reason:{ja:causal?'まとめ記事が理由に挙げています':'相場の動きの理由には挙がっていません',en:'x'}});
 const starts=(t,list)=>list.some(k=>k.split('|').some(x=>t.startsWith(x)));
 /** The fake model reads: the AI as it should answer; an AI that calls nothing causal; one that calls everything a rehash; one that

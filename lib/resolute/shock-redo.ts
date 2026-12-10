@@ -1,13 +1,14 @@
 import { RISK_POLICY } from './risk-policy.ts';
 import { readingParts, formatReading, type RiskMarket } from './risk.ts';
 import { isJapaneseText, isJapaneseHeadline } from './ja-text.ts';
-import { storyTerms, normalizeNote, RIZEL_LINES, RIZEL_MAX_CHARS, RIZEL_CLICHES, rizelEcho, RIZEL_ECHO_MAX } from './shock-picks.ts';
+import { storyTerms, normalizeNote, RIZEL_CLICHES, rizelEcho, RIZEL_ECHO_MAX } from './shock-picks.ts';
 import { sameEvent, storyScope, headlineDirection } from './risk-scope.ts';
 import { priorityTopics, BIG_TECH_TICKERS } from './shock-priority.ts';
 import { duringSession, newsInstant } from './risk-market.ts';
 import { summaryIssues, rizelCopyIssues } from './risk-copy-check.ts';
 import { namedCompanies, namedCompaniesAt, companyNameJa, otherCompanies, otherCompanyAliases } from './risk-companies.ts';
 import { rubricStars, measuredCap } from './shock-rubric.ts';
+import { isTeaserTitle } from './shock-macro.ts';
 /** Shock Gauge redesign (owner, Dec 2: 「完璧なやつ作るぞ」; pack shock-gauge-redo-1202). Pure and browser-safe.
  *
  * What it publishes: the news that actually moved the U.S. market that day, 1–3 stories, confirmed by the day's market wrap
@@ -23,7 +24,10 @@ export const COMPANY_STARS = RISK_POLICY.stars.company;
 export const REDO_POLICY = Object.freeze({
   maxStories: 3, minStories: 1,
   /** The owner's two mails (owner is up until 02:00–03:00 JST): the first draft, then the final version on the close. */
-  firstMailJst: '01:00', finalMailJst: '06:00', publishJst: '08:20',
+  /** Dec 10 (owner, shock-rebuild-1210 §5): the final version is built at 06:30 JST, after the U.S. close (06:00) and the night's big
+   * events (FOMC 04:00), its mail (an announcement, no answer needed) goes out when it is built (about 06:45), and it is published at
+   * 08:00. The 01:00 mail is a progress notice. */
+  firstMailJst: '01:00', finalMailJst: '06:30', publishJst: '08:00',
   /** Single-company news (not a mega-cap that moved the index) is capped here (owner, Dec 9: ★4, and ★4 only when the stock's own
    * close moved 10% or more; ★3 otherwise, whatever the AI's adjust). */
   companyMaxStars: COMPANY_STARS.maxStars,
@@ -140,7 +144,9 @@ export const STANCE = /ルールを見返|ルールを確かめ|ルールを見�
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
   /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
-  recent?: readonly string[] };
+  recent?: readonly string[];
+  /** Example lines the model was shown (never published as they are: 'copy-example'). */
+  examples?: readonly string[] };
 /** The good examples' own phrases (owner, Dec 3: 「意識しすぎて同じ内容にならないように」): a drafted line must not copy them word for word. */
 export const EXAMPLE_COPY = /自分のルールを見返して|冷静に対処しましょう/;
 /** A restrictive or absolute limit on what the reader does (owner, Dec 6: 「保有比率と現金の余力だけ確認してください」 reads as too
@@ -218,7 +224,9 @@ function titleNames(facts: { title: string; titleEn?: string }): string[] {
   const both = `${facts.title ?? ''} ${facts.titleEn ?? ''}`;
   const rostered = namedCompanies(both).flatMap(t => [companyNameJa(t) ?? '', t]);
   const other = otherCompanies(both).flatMap(o => otherCompanyAliases(o.key));
-  return [...new Set([...rostered, ...other].map(n => n.normalize('NFKC')).filter(n => [...n].length >= 2))];
+  // A name written with its ticker, 「クレド・テクノロジー（CRDO）」 (the numbers cards' titles, Dec 10), is a name too.
+  const withTicker = [...both.normalize('NFKC').matchAll(/([^\s(),\u3001]+)\(([A-Z]{1,5})\)/g)].flatMap(m => [m[1], m[2]]);
+  return [...new Set([...rostered, ...other, ...withTicker].map(n => n.normalize('NFKC')).filter(n => [...n].length >= 2))];
 }
 /** A line that opens by restating the headline (owner, Dec 9: 「AIが書いたのが見え見え。全部同じ書き出しでタイトルを繰り返している」):
  * its first clause begins with the headline's subject, a company the headline names or one of the headline's own words, contains the
@@ -272,60 +280,148 @@ export function lineBans(ja: string, facts: RedoLineFacts): { endings: string[];
   const stances = [...new Set([...stanceRepeats(ja, prior, `${facts.title} ${facts.summary}`), ...keys])];
   return { endings: endings.slice(0, 20), stances: stances.slice(0, 20) };
 }
+/** News outlets (owner, Dec 10: 「Reutersの値動きに乗る場面ではありません」: an outlet has no price move). A line never names one. */
+export const OUTLET_NAMES = /\b(?:Reuters|Bloomberg|Barron'?s|CNBC|CNN|Seeking Alpha|MarketWatch|Wall Street Journal|WSJ|Financial Times|FT|Yahoo(?: Finance)?|Benzinga|Motley Fool|Investopedia|AP|Associated Press|Nikkei|Fox Business|Forbes|Fortune|Axios|Business Insider|Insider Monkey|Investor'?s Business Daily|Zacks|TipRanks|Invezz|Proactive(?: Investors)?|TechXplore|FXEmpire|FX Empire|Stock ?Analysis|Investing\.com|Kiplinger|TheStreet|NY ?Post|New York Post|New York Times|NYT|Washington Post|Guardian|BBC|Politico|The Information|Electrek|TechCrunch|Verge|Engadget|Teslarati|CoinDesk|Decrypt|The Block|Cointelegraph|Business Wire|PR Newswire|GlobeNewswire|Globe Newswire)\b|ロイター|ブルームバーグ|バロンズ|ウォール・ストリート・ジャーナル|日経|シーキング・アルファ|マーケットウォッチ|ヤフー/i;
+/** A line that cites who reported the news (owner, Dec 10 backtest: 「Invezzが伝えた好調な決算」): never, whatever the outlet. */
+export const REPORTED_BY = /(?:が|の)(?:伝え|報じ)|報道によると|報道では|によると/;
+/** The headline copied into the line (owner, Dec 10: 「米連邦準備制度の利上げ方針と政策見通し更新を見て」 under the headline
+ * 「米連邦準備制度が利上げ方針を発表へ、政策見通し更新」): a run of 8 or more characters of the headline, or two runs of 5 or more,
+ * company names aside. */
+export function titleCopy(ja: string, facts: { title: string; titleEn?: string }): boolean {
+  const names = titleNames(facts);
+  let line = (ja ?? '').normalize('NFKC'), title = (facts.title ?? '').normalize('NFKC');
+  for (const n of names) { line = line.split(n).join('\u0001'); title = title.split(n).join('\u0002'); }
+  const a = [...line], runs: number[] = [];
+  for (let i = 0; i < a.length;) {
+    let best = 0;
+    for (let len = Math.min(30, a.length - i); len >= 5; len--) if (title.includes(a.slice(i, i + len).join(''))) { best = len; break; }
+    // A run counts by its Japanese letters only: the story's own figures (「2027年も2回」) may be quoted, its wording may not.
+    if (best) { runs.push(a.slice(i, i + best).filter(ch => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u.test(ch)).length); i += best; } else i++;
+  }
+  return runs.some(r => r >= 8) || runs.filter(r => r >= 5).length >= 2;
+}
+/** How alike two lines are (0–1): the Dice coefficient of their character pairs, punctuation aside. */
+export function lineSimilarity(a: string, b: string): number {
+  const pairs = (x: string) => { const c = [...(x ?? '').normalize('NFKC').replace(/[\s。、！？!?,.]/g, '')], m = new Map<string, number>(); for (let i = 0; i + 1 < c.length; i++) { const k = c[i] + c[i + 1]; m.set(k, (m.get(k) ?? 0) + 1); } return m; };
+  const x = pairs(a), y = pairs(b);
+  let n = 0, tx = 0, ty = 0;
+  for (const v of x.values()) tx += v;
+  for (const v of y.values()) ty += v;
+  for (const [k, v] of x) n += Math.min(v, y.get(k) ?? 0);
+  return tx + ty ? 2 * n / (tx + ty) : 0;
+}
+/** Two lines of one edition never read alike (owner, Dec 10: the 12/10 edition carried one safe line twice). */
+export const NEAR_REPEAT = 0.6;
+export const nearRepeat = (ja: string, others: readonly string[] = []) => others.some(o => typeof o === 'string' && o.trim() && (o.trim() === ja.trim() || lineSimilarity(ja, o) >= NEAR_REPEAT));
 /** Fixed codes for a drafted line that breaks the rules (owner-written lines are never checked). */
+/** The RIZEL line rules of Dec 10 (owner, shock-rebuild-1210 §7: 「比重を点検しておきます」 fits any story and is weak; like the
+ * owner's own posts the line goes into the day's substance and says it plainly):
+ *  - 1 to 2 sentences, RIZEL_MIN_CHARS to RIZEL_LINE_MAX_CHARS characters in all ('shape'); the first person is 「私」;
+ *  - one number or one fact that belongs to this story at least ('generic'); only numbers from the input ('number');
+ *  - said plainly: no hedge ('hedge'); few 「、」 ('commas'); never the same ending twice in a row ('same-ending'); no inversion
+ *    ('inversion': a sentence that ends on a particle);
+ *  - 「ルール」 once at most ('rule-word'); none of the stock phrases 「配分を確かめる」「比重を点検」「守りを固める」 ('bland');
+ *  - no call to buy or sell, no price target ('advice', 'number-target'); a view, the weight of the facts and what to watch next are
+ *    allowed (the 'no-stance' and 'next-closing' rules of Dec 3–8 are retired: type 3 is 「次に見る所」);
+ *  - never the headline restated ('title-echo', 'title-copy', 'echo'), never a news outlet named ('source-name'), never a copy of
+ *    an example ('copy-example');
+ *  - unlike the day's other lines and the recent 15 ('near-repeat', 'opening-repeat', 'ending-repeat', 'stance-repeat'). */
+export const RIZEL_MIN_CHARS = 60, RIZEL_LINE_MAX_CHARS = 100;
+/** The owner's stock phrases that fit any story (Dec 10). */
+export const STOCK_LINE_PHRASES = /配分を(?:一度)?(?:確かめ|確認|点検|見直)|比重を(?:一度)?(?:確かめ|確認|点検|見直)|偏りを(?:一度)?(?:確かめ|確認|点検)|守りを固め|持ち株の比重|余力を確かめ/;
+/** A sentence that ends on a particle (「〜が大事です、今日は。」 style inversion: 「…見ています、私は。」). */
+const INVERSION = /(?:は|が|を|に|で|と|から|より|も|へ)[。！？!?]?$/u;
 export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts: RedoLineFacts): string[] {
   const raw = typeof line?.ja === 'string' ? line.ja : '';
   const ja = normalizeNote(raw);
   if (!ja) return ['empty'];
   const codes: string[] = [];
-  const lines = raw.split(/\r?\n/).filter(t => t.trim()).length;
-  if (lines > RIZEL_LINES || [...ja.replace(/\n/g, '')].length > RIZEL_MAX_CHARS || /[<>\u0000]/.test(ja)) codes.push('shape');
+  const t = ja.normalize('NFKC');
+  const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
+  const chars = [...ja.replace(/\n/g, '')].length;
+  if (sentences.length > 2 || chars > RIZEL_LINE_MAX_CHARS || chars < RIZEL_MIN_CHARS || /[<>\u0000]/.test(ja)) codes.push('shape');
   if (!isJapaneseText(ja)) codes.push('not-japanese');
-  if (BLAND_PHRASES.test(ja) || RIZEL_CLICHES.test(ja)) codes.push('bland');
+  if (BLAND_PHRASES.test(ja) || RIZEL_CLICHES.test(ja) || STOCK_LINE_PHRASES.test(t)) codes.push('bland');
   if (HEDGE.test(ja)) codes.push('hedge');
   if (OTHER_FIRST_PERSON.test(ja)) codes.push('first-person');
   if (ADVICE.test(ja) || rizelCopyIssues(ja).length || summaryIssues(ja).length) codes.push('advice');
   if (/[（(「『]/.test(ja)) codes.push('brackets');
-  if ((ja.match(/、/g) ?? []).length > 3) codes.push('commas');
-  // The same sentence ending twice in a row (the last three characters before 。: 「〜ています。」「〜かります。」 differ, 「〜ました。」 twice does not).
-  const ends = ja.split(/(?<=[。！？!?])|\n/u).map(s => s.trim().replace(/[。！？!?]+$/u, '')).filter(Boolean).map(s => s.slice(-3));
+  if ((ja.match(/、/g) ?? []).length > 2) codes.push('commas');
+  const ends = sentences.map(s => s.replace(/[。！？!?]+$/u, '')).map(s => s.slice(-3));
   if (ends.some((e, i) => i > 0 && e === ends[i - 1])) codes.push('same-ending');
+  if (sentences.some(s => INVERSION.test(s.replace(/[。！？!?]+$/u, '')))) codes.push('inversion');
+  if ((t.match(/ルール/g) ?? []).length > 1) codes.push('rule-word');
   // Only fetched facts: every number in the line is in the title, the summary, the measured lines or the wraps.
-  const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? []), ...(facts.wraps ?? [])].join(' ').normalize('NFKC');
-  if ((ja.normalize('NFKC').match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
-  // Concrete: a word that belongs to this story (a company, a product, a place, the event), or a measured number of it.
+  // Owner, Dec 10 (production backtest: 「0.25%の話ではなく…」 under a Tesla story took the Fed's 0.25% from a market wrap): the
+  // story's own facts only (title, summary, measured lines), never the wraps.
+  const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? [])].join(' ').normalize('NFKC');
+  if ((t.match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
+  // A number or a fact of this story (a company, a product, a place, the event, a figure of the title or summary).
   const terms = lineTerms(facts);
-  const t = ja.normalize('NFKC');
-  const measuredNumber = (facts.measured ?? []).join(' ').normalize('NFKC').match(/\d+(?:\.\d+)?/g)?.some(n => n.length > 1 && t.includes(n)) ?? false;
-  if (!terms.some(w => t.includes(w)) && !measuredNumber) codes.push('generic');
-  // A view, not only the numbers again (backtest, Dec 2): at least one sentence without a figure, and not a restatement of the
-  // headline or the summary.
-  const sentences = ja.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
-  if (sentences.length && sentences.every(x => /[0-9０-９]/.test(x))) codes.push('no-view');
-  // At most one figure, and only to support the view (Dec 3: the line listed 5%, −4.8% and −2.6%).
-  if ((t.match(/\d+(?:[.,]\d+)*/g) ?? []).length > 1) codes.push('numbers');
-  if (NEXT_CLOSING.test(t)) codes.push('next-closing');
-  if (!STANCE.test(t)) codes.push('no-stance');
-  if (EXAMPLE_COPY.test(t)) codes.push('copy-example');
+  const ownNumber = (t.match(/\d+(?:\.\d+)?/g) ?? []).some(n => source.includes(n));
+  if (!terms.some(w => t.includes(w)) && !ownNumber) codes.push('generic');
+  // The owner's type examples (shock-redo.mjs RIZEL_TYPE_EXAMPLES; kept out of this browser module, whose strings set RESOLUTE's font
+  // subset) are passed in `examples`.
+  if (EXAMPLE_COPY.test(t) || (facts.examples ?? []).some(x => lineSimilarity(ja, x) >= NEAR_REPEAT)) codes.push('copy-example');
   if (RESTRICTIVE.test(t)) codes.push('restrictive');
-  // A measured move phrased as a level to hold or a target (run 4: 「NASDAQ100の6.9%高のまま続くか」).
   if (/\d+(?:\.\d+)?\s*[%％](?:高|安|上昇|下落|の上げ|の下げ)?(?:のまま|を保|を維持|が続く|を超え|を割|まで戻|を守|を取り戻)/.test(t)) codes.push('number-target');
   if (rizelEcho(ja, { title: facts.title, summary: facts.summary }) >= RIZEL_ECHO_MAX) codes.push('echo');
-  // Endings vary across the day's comments (`others`: the lines already written today).
   const used = new Set((facts.others ?? []).flatMap(lineEndings));
   if (lineEndings(ja).some(e => used.has(e))) codes.push('ending-repeat');
-  // Openings vary too (owner, Dec 8 follow-up: two lines of the 12/8 edition both began 「〜の件は持ち株への響き方を見る材料です」).
   const opening = lineOpening(ja), key = openingKey(ja), shape = openingShape(ja);
   if (opening && (facts.others ?? []).some(o => typeof o === 'string' && lineOpening(o) === opening)) codes.push('opening-repeat');
-  // Owner, Dec 9 (「全部同じ書き出し」): the lines of one edition and of the recent days never share their first four characters or
-  // their opening shape (「〇〇は、」「〇〇をめぐる」「〇〇の件」).
   if ([...(facts.others ?? []), ...(facts.recent ?? [])].some(o => typeof o === 'string' && o.trim() && (key && openingKey(o) === key || shape && openingShape(o) === shape))) codes.push('opening-repeat');
-  // The headline restated as the opening (owner, Dec 9): a hard rule.
   if (titleEcho(ja, facts)) codes.push('title-echo');
-  // The same advice as another line of the day or of the recent editions (owner, Dec 5).
+  if (titleCopy(ja, facts)) codes.push('title-copy');
+  if (OUTLET_NAMES.test(t) || REPORTED_BY.test(t)) codes.push('source-name');
+  // 「Xではなく」 whose X is not in this story's title or summary (owner, Dec 10: 「4.0%高ではなく…5歳の娘」).
+  if (contrastIssue(t, facts)) codes.push('contrast-foreign');
+  // A private person (owner, Dec 10: 「元幹部のAlice」「5歳の娘」): never named or described in a line.
+  if (privatePerson(t, facts)) codes.push('private-person');
+  // A price level as a verdict (owner, Dec 10: 「1BTC＝52,853ドルが重いです」).
+  if (PRICE_LEVEL.test(t)) codes.push('price-level');
+  // Natural Japanese counting in the line too (backtest of 0c59aa4: 「約2.2百万台」), and no English words the story's Japanese copy does
+  // not carry (「Wall Streetの見方」): tickers and short capitals (AI, SOX, CPI) are fine.
+  if (UNNATURAL_JA.test(t)) codes.push('unnatural');
+  if (englishWords(t, facts).length) codes.push('english-word');
+  // Never like another line of the day or of the recent 15 (owner, Dec 10).
+  if (nearRepeat(ja, [...(facts.others ?? []), ...(facts.recent ?? [])])) codes.push('near-repeat');
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
 }
+
+/** The X of 「Xではなく」 (back to the sentence start or the last 、), when that X is not in the story: a number of X absent from the
+ * title and summary (a measured move alone is not the story's subject), or no word of X in them. */
+export function contrastIssue(t: string, facts: { title: string; summary: string; titleEn?: string }): boolean {
+  const own = `${facts.title} ${facts.summary} ${facts.titleEn ?? ''}`.normalize('NFKC');
+  for (const m of t.matchAll(/([^。、！？!?]{1,30}?)(?:の話|という話|のこと)?ではなく/gu)) {
+    const x = m[1].replace(/^(?:本当の|今日の|この日の|問題は|焦点は|争点は|驚きは)/u, '');
+    const nums = x.match(/\d+(?:[.,]\d+)*/g) ?? [];
+    if (nums.length) { if (nums.some(n => !own.includes(n))) return true; continue; }
+    const words = x.match(/[\p{Script=Han}\p{Script=Katakana}ー]{2,}|[A-Za-z]{2,}/gu) ?? [];
+    if (words.length && !words.some(w => own.includes(w) || [...w].length >= 3 && own.includes(w.slice(0, 2)))) return true;
+  }
+  return false;
+}
+/** Family words and a person's role followed by a personal name (owner, Dec 10). A public figure the headline names is allowed. */
+const FAMILY = /\d+\s*歳の|娘|息子|妻|家族|子ども|子供|母親|父親|遺族/u;
+const ROLE_NAME = /(?:幹部|社員|従業員|職員|女性|男性|技術者)の?([A-Z][a-z]+|[\p{Script=Katakana}ー]{2,}・[\p{Script=Katakana}ー]{2,})/u;
+const PERSON_NAME_HINT = /の$|氏$|さん$|元$/u;
+export function privatePerson(t: string, facts: { title: string; titleEn?: string }): boolean {
+  if (FAMILY.test(t)) return true;
+  const m = ROLE_NAME.exec(t);
+  if (m && !`${facts.title} ${facts.titleEn ?? ''}`.normalize('NFKC').includes(m[1])) return true;
+  // A Latin given name (capitalised, lower-case after) after 「の」「元」 that the Japanese headline does not carry.
+  const title = (facts.title ?? '').normalize('NFKC');
+  return (t.match(/\b[A-Z][a-z]{2,}\b/g) ?? []).some(w => !title.includes(w) && PERSON_NAME_HINT.test(t.slice(Math.max(0, t.indexOf(w) - 6), t.indexOf(w))));
+}
+/** Latin words of a line (with a lower-case letter) that the story's Japanese title and summary do not carry. */
+export function englishWords(t: string, facts: { title: string; summary: string }): string[] {
+  const own = `${facts.title} ${facts.summary}`.normalize('NFKC').toLowerCase();
+  return (t.match(/[A-Za-z][A-Za-z.&'-]*/g) ?? []).filter(w => /[a-z]/.test(w) && !own.includes(w.toLowerCase()));
+}
+export const PRICE_LEVEL = /1\s*BTC\s*[=＝]|[\d,]+(?:\.\d+)?\s*ドル(?:が|は)(?:重|軽|壁|節目|支え|天井|底)/u;
+
 
 // ---- The headline (owner, Dec 5: 「Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念」 should be only the cause). ----
 /** A headline is one short plain-Japanese line that says the cause or the point. */
@@ -387,7 +483,32 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (TITLE_COLON.test(t)) codes.push('speaker');
   if (TITLE_WHY.test(t)) codes.push('why');
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
+  // A teaser or a preview instead of the facts (owner, Dec 10: 「FRB、Nvidia、Micron？株式市場は一波乱の様相」).
+  if (isTeaserTitle(t)) codes.push('teaser');
+  // Owner, Dec 10 (production backtest): our own indexes are never the news (「TP大型株100とTP半導体40上昇」), and the headline is
+  // natural Japanese (the 12/6 Tesla recall headline used the Chinese word for recall and "2.2 hyaku-man dai").
+  // A headline that only restates a move (「エヌビディア一時−4.8%」): it must name the cause or the event (coordinator, Dec 10).
+  if (MOVE_ONLY_TITLE.test(t.replace(/^(?:SOX|S&P500|ナスダック100|米ハイテク株)\s*[+\-−]\d+(?:\.\d+)?%\s*/u, ''))) codes.push('move-only');
+  if (OWN_INDEX.test(t)) codes.push('own-index');
+  if (UNNATURAL_JA.test(t)) codes.push('unnatural');
   return codes;
+}
+/** A headline that is a company and a move only. */
+export const MOVE_ONLY_TITLE = /^[^、。]{0,20}?[、 ]?(?:株価?|株)?(?:が|は)?(?:一時|終値|時間外で?)?[+\-−]?\d+(?:\.\d+)?\s*[%％](?:安|高|下落|上昇|の下げ|の上げ)?$/u;
+/** RESOLUTE's own indexes (TP大型株100, TP半導体40, TP…). */
+export const OWN_INDEX = /TP\s*(?:大型株|半導体|[\p{Script=Han}\p{Script=Katakana}ー]{2,})\s*\d+/u;
+/** Chinese words and number forms that are not Japanese in a headline: the Chinese words for recall, share price, revenue, earnings report, chip, and "2.2 hyaku-man". */
+// Built from code points: these characters are not in RESOLUTE's font subset and are never shown (tests/resolute-font-coverage).
+const cp = (...c: number[]) => String.fromCharCode(...c);
+const HYAKU = cp(0x767e), SEN = cp(0x5343), RECALL_ZH = cp(0x53ec, 0x56de);
+export const UNNATURAL_JA = new RegExp(`${RECALL_ZH}|${cp(0x80a1, 0x4ef7)}|${cp(0x8425, 0x6536)}|${cp(0x8d22, 0x62a5)}|${cp(0x82af, 0x7247)}|\\d+\\.\\d+\\s*(?:${HYAKU}|${SEN})万|\\d+\\s*${HYAKU}万(?!円|ドル)`, 'u');
+/** The fixes that can be made by rule: the Chinese recall word becomes リコール, "2.2 hyaku-man dai" becomes 「220万台」. */
+export function naturalJaTitle(title: string): string {
+  if (typeof title !== 'string') return title;
+  return title.replace(new RegExp(RECALL_ZH, 'gu'), 'リコール').replace(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${HYAKU}万|${SEN}万)`, 'gu'), (all, n: string, unit: string) => {
+    const v = Number(n) * (unit === `${HYAKU}万` ? 100 : 1000);
+    return Number.isFinite(v) && Math.abs(v - Math.round(v)) < 1e-9 ? `${Math.round(v)}万` : all;
+  });
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
  * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */
@@ -459,7 +580,7 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
 export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat'];
 /** The repeat codes that compare a line with the edition's own other lines: never published twice in one edition (owner, Dec 8
  * follow-up: 「同じ版で書き出しも語尾も同じ一言を出さない」). */
-export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat'];
+export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat', 'near-repeat'];
 export const onlySoftCodes = (codes: readonly string[]) => codes.length > 0 && codes.every(c => SOFT_LINE_CODES.includes(c));
 /** A rescued story was not confirmed as the cause of a measured move: ★3 at most (★4 / ★5 only from the large-cap close). */
 export const RESCUE_MAX_STARS = 3;
@@ -518,7 +639,7 @@ export function redoRunAt(now: Date, windowMinutes = 30): RedoRun | null {
 }
 /** `kept`: a story of a plan that was already published (a retry or a replacement of the same day): it stays, with the fresh ★ when
  * there is one, else its published ★ (Dec 8: the same day's own published stories are never dropped by a second read). */
-export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null }; kept?: boolean };
+export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean; copy?: boolean }; edit?: { title?: string; summary?: string }; swappedIn?: { replaced: string | null }; kept?: boolean };
 /** The final plan at 06:00 (pack §6.2): the owner's picks and edits from the first mail are kept (the owner's ★ when the owner set it,
  * else the ★ of the close); the service's own stories are re-starred on the close, dropped when they no longer qualify (null ★), and a
  * bigger story that came out between 01:00 and 06:00 replaces the smallest of the service's own stories (marked swappedIn). */
@@ -529,7 +650,7 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
   const kept: PlanEntry[] = [];
   for (const e of first) {
     const f = byId.get(e.id), ownerStars = e.owner?.stars === true;
-    if (e.owner?.picked || ownerStars || e.owner?.rizel) { kept.push({ ...e, stars: ownerStars ? e.stars : (f?.stars ?? e.stars) }); continue; }
+    if (e.owner?.picked || ownerStars || e.owner?.rizel || e.owner?.copy) { kept.push({ ...e, stars: ownerStars ? e.stars : (f?.stars ?? e.stars) }); continue; }
     if (f && f.stars !== null) kept.push({ ...e, stars: f.stars, rizel: e.rizel ?? f.rizel });
     else if (e.kept) kept.push({ ...e });
   }
@@ -579,8 +700,8 @@ export function redoAnswerOpen(day: string, now: Date): boolean {
   return t >= from && t < to;
 }
 /** The schedules to set on the Railway services at the switch (UTC; owner approval needed, not applied by this change):
- * the candidate service runs at 01:00 and 06:00 JST, the publish service at 08:20 JST as now. */
-export const REDO_CRON = Object.freeze({ candidates: '0 16,21 * * *', publish: '20 23 * * *' });
+ * the candidate service runs at 01:00 and (Dec 10) 06:30 JST, the publish service at 08:00 JST. */
+export const REDO_CRON = Object.freeze({ candidates: '0 16 * * *', final: '30 21 * * *', publish: '0 23 * * *' });
 
 // ---- What may be picked (backtest, Dec 2). ----
 /** Sources that are not articles (YouTube videos were picked on Nov 19, Dec 1 and Dec 2). */

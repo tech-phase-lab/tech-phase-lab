@@ -15,7 +15,9 @@ export function cleanTickers(value: unknown): string[] {
  * one company → no index (no stars). Tickers no longer decide it: a story about one chip company is still one company's news. */
 export function storyIndex(title: string): RiskIndex | 'company' { return scopeIndex(storyScope(title)); }
 const STEP = 15 * 60000;
-const etDate = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+// One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines).
+const ET_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const etDate = (at: Date) => ET_DATE.format(at);
 /** ET date of the first regular-session close strictly after `at` (a story at exactly 16:00 belongs to the next close).
  * Closes fall on quarter hours (16:00, or 13:00 on early-close days). Null outside the holiday calendar: never guessed. */
 export function firstCloseAfter(at: Date): string | null {

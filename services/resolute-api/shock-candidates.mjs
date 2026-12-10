@@ -6,6 +6,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {monthSpend} from './ai-budget.mjs';
 import {applyMarketReaction,candidateMarket} from '../../lib/resolute/risk-market.ts';
 import {storyScope,headlineSubject,isBarePriceMove,sameEvent,isIndexSubject} from '../../lib/resolute/risk-scope.ts';
+import {isResultsStory} from '../../lib/resolute/shock-macro.ts';
 import {editionAt,publishRunOf,inEdition,editionSession,isRecapHeadline,percentMismatch,earlierSessionMention,storyLead} from '../../lib/resolute/risk-edition.ts';
 import {rubricFor,rubricStars,measuredCap,RUBRIC_TEXT} from '../../lib/resolute/shock-rubric.ts';
 import {isJapanesePick} from '../../lib/resolute/ja-text.ts';
@@ -89,7 +90,8 @@ export function editionIntake(feed,now,{moves=null,edition=editionAt(now)}={}){
   // About an earlier session by weekday or date (「米国株は水曜日に下落しました」 in Saturday's edition): not this edition's news.
   if(earlierSessionMention(storyLead(c.title,c.body),edition)){d.earlierSession++;continue;}
   const market=measureStory(c,moves,edition);
-  if(percentMismatch(c.title,measuredPercents(c.title,market))){d.percentMismatch++;continue;}
+  // A company's results (Dec 10): the % its headline states may be the after-hours or pre-market reaction, not the session's close.
+  if(!isResultsStory(c.title)&&percentMismatch(c.title,measuredPercents(c.title,market))){d.percentMismatch++;continue;}
   // One story per event; a headline-only story (Bloomberg's headline and description) gives way to the same event with a full text
   // (Stock News API), in the same place (owner, Dec 7: the richer text is summarised).
   const same=kept.findIndex(k=>sameEvent(k,c));
@@ -265,10 +267,11 @@ export function checkTitleJa(text,source){
 }
 /** One call for all the day's untranslated headlines (a headline already in Japanese is kept). Null for a headline that could not be
  * translated (the page and the mail then say so). Never throws. */
-export async function translateTitles({titles,budgetPool,now,fetcher=fetch,call=callJsonModel}){
+/** `model` and `glossary` (the numbers version's related headline, owner Dec 10: gpt-5.4-mini with the site's name spellings) are optional. */
+export async function translateTitles({titles,budgetPool,now,fetcher=fetch,call=callJsonModel,model=TRANSLATE_MODEL,glossary=''}){
  const todo=titles.map((t,i)=>({t,i})).filter(x=>!HAS_JA.test(x.t)),out=titles.map(t=>HAS_JA.test(t)?t.slice(0,80):null);
  if(!todo.length)return out;
- try{const r=await call({input:JSON.stringify({titles:todo.map(x=>x.t)}),instructions:TITLE_INSTRUCTIONS,name:'resolute_titles_ja',schema:TITLE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800,model:TRANSLATE_MODEL});
+ try{const r=await call({input:JSON.stringify({titles:todo.map(x=>x.t)}),instructions:TITLE_INSTRUCTIONS+glossary,name:'resolute_titles_ja',schema:TITLE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:1800,model});
   const list=Array.isArray(r?.titles)&&r.titles.length===todo.length?r.titles:[];
   todo.forEach((x,k)=>{out[x.i]=list.length?checkTitleJa(list[k],x.t):null;});}catch{/* untranslated */}
  return out;
@@ -293,8 +296,8 @@ export function japaneseSummary(ja){
  const q=SUMMARY_QUESTION.ja,t=ja.content.trim();return isJapanesePick({title:ja.title,content:(t.endsWith(q)?t.slice(0,-q.length):t).trim()});
 }
 /** The candidates' summary: generate() with the cheaper model first, no cause (the candidates never carry it) and a bounded text. */
-export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null,japaneseTitle=true,extraInstructions=''}={}){
- return generate(c,budgetPool,now,fetcher,{why,log,model:SUMMARY_MODEL,backstop:SUMMARY_BACKSTOP,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle,extraInstructions});
+export function summarizeCandidate(c,budgetPool,now,fetcher,{why,log,run=null,japaneseTitle=true,extraInstructions='',model=SUMMARY_MODEL,backstop=SUMMARY_BACKSTOP}={}){
+ return generate(c,budgetPool,now,fetcher,{why,log,model,backstop,run,cause:false,bodyChars:SUMMARY_BODY_CHARS,japaneseTitle,extraInstructions});
 }
 const cachedSummary=v=>v&&typeof v==='object'&&(v.ja&&v.en&&typeof v.ja==='object'&&typeof v.en==='object'||RUN_REASONS.includes(v.withheld))?v:undefined;
 /** The day's candidates: up to `limits` per group in the ranking's order, each summarised (a withheld summary is replaced by the next

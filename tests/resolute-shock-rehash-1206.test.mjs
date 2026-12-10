@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {editionAt} from '../lib/resolute/risk-edition.ts';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {buildRedoPlan,redoWindowFrom,CARRY_HOURS,publishedStories,runRedoMail,validateCauses,causeInput,CAUSE_SCHEMA,CAUSE_INSTRUCTIONS,REDO_PREVIOUS_DAYS} from '../services/resolute-api/shock-redo.mjs';
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 
 // The owner's Dec 6 complaint: the Saturday 12/6 edition carried the OpenAI revenue-slowdown story of the Friday (12/4) session,
 // which the 12/5 edition had already published as 「OpenAIの売上減速報道でAI投資懸念」.
@@ -13,7 +14,8 @@ const moves={'2026-12-04':{nas100:{previousDate:'2026-12-03',changePercent:-2.4,
 const row=(title,publishedAt)=>({title,bodyEn:`${title}. The report said chip stocks fell during the session as investors worried about AI spending.`,url:`https://news.example/${encodeURIComponent(title).slice(0,50)}`,publishedAt,publisher:'CNBC',tickers:[],lane:'market',sentiment:'neutral'});
 const feedOf=items=>({ok:true,enabled:false,items:[],officialUpdates:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
 const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'OpenAIの売上減速報道でAI投資懸念',source:'CNBC',content:`OpenAIの売上の伸びが鈍ったと報じられ、半導体株が売られました。\n${Q}`,date:'2026年12月5日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
-const draft=async()=>({ja:'OpenAIの減速はAI投資の期待で買われた株ほど効く話です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。',en:'x',by:'ai'});
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+const draft=stubDraft;
 const verdict=(over={})=>async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が下げの理由に挙げています',en:'x'},...over}))});
 
 test('Dec 6: the Saturday edition covers no session of its own — the window starts at the 12/5 cutoff, the Friday story never comes back',async()=>{

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {hash} from '../services/resolute-api/risk-store.mjs';
-import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
+import {SUMMARY_QUESTION} from '../lib/resolute/risk.ts';
 import {parseCandidate} from '../lib/resolute/shock-picks.ts';
-import {redoLineIssues,lineOpening,lineEndings,lineTerms,titleCompanies,redoTitleIssues,redoTitleFallback,STANCE} from '../lib/resolute/shock-redo.ts';
-import {draftRizel,draftTitle,fallbackPick,redoPublishedArticles,retryRedoDay,replaceReadyBefore,REDO_RIZEL_INSTRUCTIONS,REDO_TITLE_RULE} from '../services/resolute-api/shock-redo.mjs';
+import {redoLineIssues,lineOpening,lineTerms,titleCompanies,redoTitleIssues,redoTitleFallback} from '../lib/resolute/shock-redo.ts';
+import {draftTitle,retryRedoDay,replaceReadyBefore,REDO_TITLE_RULE} from '../services/resolute-api/shock-redo.mjs';
+import {STUB_LINES} from './fixtures/rizel-line-stub.mjs';
 
 // Owner (Dec 8, the re-published 12/8 edition): both RIZEL lines were the same safe template
 // (「メガマージャーの件は持ち株への響き方を見る材料です。…」「エヌビディアの件は持ち株への響き方を見る材料です。…」), and the headline
@@ -25,32 +26,13 @@ test('the two 12/8 lines are caught: same opening and same ending within one edi
  assert.ok(codes.includes('opening-repeat')&&codes.includes('ending-repeat'),codes.join(','));
 });
 
-test('today\'s two stories get two different safe lines: different openings and endings, the companies and the measured move',()=>{
- const a=fallbackPick({...TESLA,others:[],recent:[]});
- const b=fallbackPick({...NVDA,others:[a.line.ja],recent:[]});
- assert.ok(a&&b);assert.notEqual(a.line.ja,b.line.ja);
- assert.notEqual(lineOpening(a.line.ja),lineOpening(b.line.ja));
- assert.ok(!lineEndings(a.line.ja).some(e=>lineEndings(b.line.ja).includes(e)),`${a.line.ja} / ${b.line.ja}`);
- assert.match(a.line.ja,/テスラとスペースX/);assert.match(a.line.ja,/−6\.2%/);
- assert.match(b.line.ja,/エヌビディア/);assert.match(b.line.ja,/−3\.4%/);
- for(const [l,f] of [[a.line,TESLA],[b.line,NVDA]])assert.deepEqual(redoLineIssues(l,{...f,others:[],recent:[]}),[],l.ja);
- // Neither is the 12/8 template.
- for(const l of [a.line.ja,b.line.ja])assert.doesNotMatch(l,/持ち株への響き方を見る材料です/);
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// today\'s two stories get two different safe lines
 
-test('08:20: two stored lines from one template are never published together; the second takes a line of its own',()=>{
- const cand=(id,f,ticker)=>({id,url:`https://news.example/${id.slice(0,6)}`,publishedAt:'2026-12-07T17:00:00.000Z',group:'company',rank:1,source:{title:f.titleEn,tickers:[ticker],publisher:'CNBC'},
-  ja:{title:f.title,source:'CNBC',content:`${f.summary}\n${Q}`,date:'2026年12月8日'},en:{title:f.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'},
-  market:{index:'nas100',session:'2026-12-07',reading:{from:'2026-12-04',nas100:{changePercent:-2.1,multiple:2.3,same:88,total:100},sox:{changePercent:-3.4,multiple:1.7,same:34,total:40},fearChange:6}},
-  suggested:{stars:3,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}});
- const a=cand('e'.repeat(64),TESLA,'TSLA'),b=cand('f'.repeat(64),NVDA,'NVDA');
- const same=f=>`${f}の件は持ち株への響き方を見る材料です。${f}に関わる持ち株の比重を一度確かめてください。`;
- const pub=redoPublishedArticles({row:{candidates:[a,b],planned:[{id:a.id,stars:3,rizel:{ja:same('テスラ'),by:'ai'}},{id:b.id,stars:3,rizel:{ja:same('エヌビディア'),by:'ai'}}]},day:'2026-12-08'});
- assert.equal(pub.articles.length,2,JSON.stringify(pub.skipped));
- const [x,y]=pub.articles.map(r=>r.rizel.ja);
- assert.notEqual(lineOpening(x),lineOpening(y));assert.ok(!lineEndings(x).some(e=>lineEndings(y).includes(e)),`${x} / ${y}`);
- assert.match(y,/エヌビディア/);
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// 08:20: two stored lines from one template are never published together
 
 test('the first AI line: a line naming テスラ under the old headline is no longer refused as generic',()=>{
  const line='テスラとスペースXの協議打ち切りは一社の事情で相場全体の話ではありません。テスラの比重が大きい人は偏りを一度確かめてください。';
@@ -59,21 +41,9 @@ test('the first AI line: a line naming テスラ under the old headline is no lo
  assert.ok(!redoLineIssues({ja:line},facts).includes('generic'));
 });
 
-test('the first AI call is told what the code checks: mustName, banned endings, openings and stance words, the holder actions',async()=>{
- const asked=[];
- const article=parseRiskArticle({id:'a'.repeat(64),url:'https://news.example/nv',publishedAt:'2026-12-07T16:00:00.000Z',market:{index:'nas100',session:'2026-12-07',reading:null},stars:null,quoteId:null,
-  ja:{title:NVDA.title,source:'CNBC',content:`${NVDA.summary}\n${Q}`,date:'2026年12月8日'},en:{title:NVDA.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});
- // Owner, Dec 9: the line opens from the reader's side, never with the headline's subject.
- const good='一度の点検で稼ぐ力が崩れる話ではありません。エヌビディアの比重が高い人も慌てて手放さずにいられます。';
- const line=await draftRizel({article,stars:3,avoid:[PROD[0]],recent:['決めた配分はそのままにします。'],call:async({input,instructions})=>{asked.push({x:JSON.parse(input),instructions});return {ja:good,en:'x'};}});
- assert.equal(asked.length,1,'the first line passes');assert.equal(line.ja,good);
- const x=asked[0].x;
- assert.ok(x.mustName.includes('エヌビディア'));assert.ok(x.bannedEndings.includes('ださい'));assert.ok(x.bannedOpenings.includes(lineOpening(PROD[0])));assert.ok(x.doNotOpenWith.includes('エヌビディア'));assert.ok(x.bannedStances.includes('配分'));
- assert.match(REDO_RIZEL_INSTRUCTIONS,/CHECKLIST/);
- // Every holder action the checklist offers is one the code accepts.
- const forms=REDO_RIZEL_INSTRUCTIONS.match(/in one of these forms[^:]*: ([^;]+);/)[1].split(' / ');
- assert.ok(forms.length>=15);for(const f of forms)assert.ok(STANCE.test(f),f);
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// the first AI call is told what the code checks
 
 // ---- The headline of a story about two companies (owner: 「テスラとスペースX、合併交渉が決裂」, never 「メガマージャー」). ----
 test('two companies: the headline names both, and no vague coined word',async()=>{
@@ -110,7 +80,8 @@ const candOf=(n,f)=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,pu
  ja:{title:f.title,source:'CNBC',content:`${f.summary}\n${Q}`,date:'2026年12月8日'},en:{title:f.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'},market:{index:'nas100',session:'2026-12-05',reading},suggested:{stars:3,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'}});
 const DAY='2026-12-08',RUN=new Date('2026-12-07T23:20:00Z'),at=min=>new Date(RUN.getTime()+min*60000);
 const quiet={readFeed:async()=>({ok:true,enabled:false,items:[],officialUpdates:[],reportUpdates:[]}),readSources:async()=>({stories:[],wraps:[]}),readRecent:async()=>[],readPrevious:async()=>[],log:()=>{}};
-const NEW=['一社の事情で相場全体の話ではないのがテスラとスペースXの協議打ち切りです。テスラの比重が大きい人は偏りを一度確かめてください。','工程を見直す話で稼ぐ力とは別です。エヌビディアの出荷点検で半導体を多く持つ人も慌てて手放さずにいられます。'];
+// Dec 10: lines that keep the new rules (shock-rebuild-1210 §7).
+const NEW=[STUB_LINES.next('テスラとスペースX'),STUB_LINES.who('エヌビディア')];
 const builder=(planned=[0,1])=>{const calls=[];return {calls,build:async()=>{calls.push(1);return {candidates:[candOf(1,TESLA),candOf(2,NVDA)],planned:planned.map(i=>({id:sid(i+1),stars:3,rizel:{ja:NEW[i],by:'ai'}})),wraps:[],diagnostics:{}};}};};
 const published=async pool=>(await pool.query('SELECT state,articles,updated_at FROM resolute.risk_days WHERE day=$1::date',[DAY])).rows[0];
 async function seeded(){
@@ -154,12 +125,6 @@ test('replace: a rebuild that fails or finds no story keeps the published editio
 
 // Owner (Dec 8 follow-up): a safe line never reads as a recommendation to hold, buy or sell; like the owner's model lines it says
 // what the day means, then what the holder checks (allocation, cash, their own limits) or that there is nothing to do today.
-test('the safe lines give no hold / buy / sell call, pass every AI-line check, and follow the owner\'s shape',async()=>{
- const {FALLBACK_LINES,FALLBACK_MOVE_LINES}=await import('../services/resolute-api/shock-redo.mjs');
- const made=[...FALLBACK_MOVE_LINES.map(f=>f('エヌビディア','−3.4%')[0]),...FALLBACK_LINES.map(f=>f('エヌビディア')[0])];
- for(const ja of made){
-  assert.doesNotMatch(ja,/保有を続け|持ち続け|そのまま持|売らず|売らない|手放さ|買い増|買う|売る|買いましょう|売りましょう|積立を(?:続け|そのまま)/,ja);
-  assert.match(ja,/確かめ|点検|読み返|見直|やることは特に/,ja);
-  assert.deepEqual(redoLineIssues({ja},{...NVDA,others:[],recent:[]}),[],ja);
- }
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// the safe lines give no hold / buy / sell call

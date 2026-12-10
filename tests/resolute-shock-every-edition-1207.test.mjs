@@ -4,9 +4,9 @@ import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {editionAt} from '../lib/resolute/risk-edition.ts';
 import {priorityTopics,bigTechEvent} from '../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../lib/resolute/shock-news-kind.ts';
-import {gateIssues,rescueStars,RESCUE_MAX_STARS,SOFT_LINE_CODES,onlySoftCodes} from '../lib/resolute/shock-redo.ts';
+import {gateIssues,rescueStars,RESCUE_MAX_STARS} from '../lib/resolute/shock-redo.ts';
 import {editionIntake} from '../services/resolute-api/shock-candidates.mjs';
-import {buildRedoPlan,draftRizel,judgeOrder,runRedoMail,redoPublishedArticles,REDO_JUDGE_STORIES,REDO_MIN_POOL,RESCUE_REASON} from '../services/resolute-api/shock-redo.mjs';
+import {buildRedoPlan,draftRizel,judgeOrder,runRedoMail,redoPublishedArticles,REDO_JUDGE_STORIES,REDO_MIN_POOL,RESCUE_REASON,WEEKEND_REASON} from '../services/resolute-api/shock-redo.mjs';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 import {createReportReader,SHOCK_WATCH_TICKERS,REPORT_ROSTER_MAX,TRENDING_URL} from '../services/resolute-api/rizel-report-source.mjs';
 
@@ -25,10 +25,10 @@ const noCause=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${
 const allCausal=async({stories})=>({by:'ai',verdicts:stories.slice(0,12).map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が下げの理由に挙げています',en:'x'}}))});
 // A line that passes every hard rule for the stories above (it names the story's own company in the line, after an opening from
 // the reader's side: owner, Dec 9, never the headline's subject first).
-const lineFor=t=>/Anthropic|アンソロピック/.test(t)?'期待で買われた株ほど効く話がアンソロピックの減速です。AI関連の比重が大きい人は持ち株の偏りを一度確かめてください。'
- :/Tesla|テスラ/.test(t)?'一社に寄せた持ち方ほど効く話がテスラの協議打ち切りです。テスラの比重が大きい人は持ち株の偏りを一度確かめてください。'
- :'半導体を多く持つ人ほど効く話がエヌビディアの出荷点検です。半導体の比重が大きい人は持ち株の偏りを一度確かめてください。';
-const draft=async({article})=>({ja:lineFor(article.ja.title),en:'x',by:'ai'});
+// Dec 10 (shock-rebuild-1210 §7): one line per story that keeps the new rules (the type examples of the stub, the story's own name).
+const lineFor=t=>/Anthropic|アンソロピック/.test(t)?STUB_LINES.surprise('アンソロピック'):/Tesla|テスラ/.test(t)?STUB_LINES.next('テスラとスペースX'):STUB_LINES.who('エヌビディア');
+// Dec 10: the line rules of shock-rebuild-1210 §7 (the old stub lines are stock phrases now refused).
+const draft=stubDraft;
 
 // ---- 1. The 12/7 edition (Monday JST): a weekend window, no U.S. session of its own, nothing confirmed as a cause. ----
 const SUN=new Date('2026-12-06T21:00:00Z');
@@ -44,7 +44,8 @@ test('12/7 edition (diagnostics: judged 11, causal 0, lines 0, dayStars 0, carry
  const first=built.candidates.find(c=>c.id===built.planned[0].id);
  assert.match(first.source.title,/Anthropic/,'the big-tech / AI-lab story comes first');
  assert.ok(built.planned.every(p=>p.rescue===true&&p.unmeasured===true&&p.stars>=1&&p.stars<=RESCUE_MAX_STARS));
- assert.deepEqual(first.suggested.reason,RESCUE_REASON);
+ // Dec 10 (owner, production backtest): an edition whose session an earlier edition covered (Monday JST) says so, not 「確かめられたニュースがなく」.
+ assert.deepEqual(first.suggested.reason,WEEKEND_REASON);
  // Opinion (a question headline) and a crypto story without an extreme bitcoin move are never picked.
  const titles=built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
  assert.ok(!titles.some(t=>/\?$|Bitcoin/.test(t)),titles.join(' | '));
@@ -70,24 +71,14 @@ const monMoves={'2026-12-07':{nas100:{previousDate:'2026-12-04',changePercent:-2
 const monday=feedOf([row('Tesla, SpaceX call off merger talks after failing to agree on terms','2026-12-07T15:30:00.000Z'),row('Nvidia re-inspects shipments in Taiwan','2026-12-07T16:00:00.000Z',{lane:'company',tickers:['NVDA']}),
  row('Chipmakers slide after Nvidia re-inspects Taiwan shipments','2026-12-07T18:00:00.000Z')]);
 const recent=['テスラを多く持つ人は持ち株の偏りを一度確かめてください。','半導体の比重が大きい人は持ち株の偏りを一度確かめてください。','AI関連の比重が大きい人は持ち株の偏りを一度確かめてください。'];
-test('12/8 edition: a line that breaks only the repeat rules (stance-repeat) is rewritten, then kept — never a reason to drop the story (owner, Dec 8)',async()=>{
- const realDraft=x=>draftRizel({...x,call:async({input})=>({ja:lineFor(JSON.parse(input).title),en:'x'})});
- const logs=[];
- const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:realDraft,recent,log:x=>logs.push(JSON.parse(x))});
- assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_SOFT'&&l.codes.includes('stance-repeat')),'the rewritten line is kept');
- assert.ok(!logs.some(l=>l.event==='RIZEL_REDO_LINE_DROPPED'),'never dropped for a repeat');
- assert.ok(built.planned.length>=1,'the edition is never empty');
- assert.ok(built.planned.every(p=>p.rizel?.ja));
- // The measured stories keep their numbers (not unmeasured) and their ★ from the judgement.
- assert.ok(built.planned.some(p=>!p.unmeasured));
- assert.deepEqual([...SOFT_LINE_CODES],['stance-repeat','ending-repeat','opening-repeat'],'opening-repeat (Dec 8 follow-up) only rewrites too');
- assert.ok(onlySoftCodes(['stance-repeat']));assert.ok(!onlySoftCodes(['stance-repeat','bland']));assert.ok(!onlySoftCodes([]));
-});
-test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used: the story is published with the safe line',async()=>{
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the stance-repeat soft path of Dec 8 is replaced by the new line rules.
+test('12/8 edition: a line that breaks a hard rule (advice, bland, a number not in the input) is never used; Dec 10: no template exists, the story is left out',async()=>{
  const bad=async()=>({ja:'テスラは買い時です。',en:'x'});
- const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:x=>draftRizel({...x,call:bad}),recent});
- assert.ok(built.planned.length>=1,'the stories stay');
- assert.ok(built.planned.every(p=>p.rizel?.fallback===true&&!/買い時/.test(p.rizel.ja)),JSON.stringify(built.planned.map(p=>p.rizel)));
+ const none=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:x=>draftRizel({...x,call:bad}),recent});
+ assert.equal(none.planned.length,0,'never a bad line and never a template');
+ const built=await buildRedoPlan({feed:monday,now:MON,moves:monMoves,judge:allCausal,summarize,draft:stubDraft,recent});
+ assert.ok(built.planned.length>=1,'the stories stay with lines that keep the rules');
+ assert.ok(built.planned.every(p=>p.rizel?.ja&&!/買い時/.test(p.rizel.ja)));
  // The safe lines pass the 08:20 gate: every planned story is published.
  const pub=redoPublishedArticles({row:{candidates:built.candidates,planned:built.planned},day:'2026-12-08'});
  assert.equal(pub.articles.length,built.planned.length,JSON.stringify(pub.skipped));
@@ -178,6 +169,7 @@ test('the must-watch tickers (Tesla, Nvidia, Anthropic…) ride in the same comp
 import {BLOOMBERG_SOURCES,readExtraSources,sourceReader,headlineText} from '../services/resolute-api/shock-sources.mjs';
 import {pollFeeds,readStoredFeedItems} from '../services/resolute-api/shock-feed-store.mjs';
 import {isWrapTitle} from '../lib/resolute/shock-redo.ts';
+import {stubDraft,STUB_LINES} from './fixtures/rizel-line-stub.mjs';
 const bbItem=(title,description,at,slug)=>`<item><title><![CDATA[${title}]]></title><description><![CDATA[${description}]]></description><link>https://www.bloomberg.com/news/articles/2026-12-07/${slug}</link><pubDate>${new Date(at).toUTCString()}</pubDate></item>`;
 const BB_TECH=`<?xml version="1.0"?><rss><channel>${[
  bbItem('SpaceX and Tesla Call Off Talks for Would-Be Blockbuster Merger','Tesla Inc. and SpaceX ended talks on combining the two Elon Musk-led companies after failing to agree on terms, according to a filing.','2026-12-07T15:10:00Z','spacex-tesla'),

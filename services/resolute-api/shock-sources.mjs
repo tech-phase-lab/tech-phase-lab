@@ -142,5 +142,7 @@ export async function readExtraSources({since,until,now=new Date(until),reader=s
   if(body.length<MIN_BODY_CHARS){dropped++;continue;}
   stories.push({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher,body,source:x.source});
  }
- return {stories,wraps,stats:{...reader.stats,items:items.length,wraps:wraps.length,stories:stories.length,teasersDropped:dropped}};
+ // Every headline of the window as read (the market version's candidate pool, owner Dec 10: Bloomberg, CNBC, MarketWatch, WSJ).
+ const pool=items.map(x=>({title:x.title,url:x.url,publishedAt:x.publishedAt,publisher:x.publisher??null,summary:String(x.summary??'').slice(0,240)}));
+ return {stories,wraps,items:pool,stats:{...reader.stats,items:items.length,wraps:wraps.length,stories:stories.length,teasersDropped:dropped}};
 }

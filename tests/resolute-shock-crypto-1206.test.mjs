@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {redoLineIssues,RESTRICTIVE} from '../lib/resolute/shock-redo.ts';
 import {isCryptoStory,cryptoShockHeadline,cryptoShock,cryptoStars,cryptoLines,CRYPTO_POLICY,CRYPTO_STOCKS} from '../lib/resolute/shock-crypto.ts';
 import {priorityTopics} from '../lib/resolute/shock-priority.ts';
 import {storyScope} from '../lib/resolute/risk-scope.ts';
@@ -8,31 +7,17 @@ import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {editionIntake} from '../services/resolute-api/shock-candidates.mjs';
 import {marketRelevant} from '../services/resolute-api/shock-sources.mjs';
 import {CANDIDATE_PUBLISHABLE_RULE} from '../services/resolute-api/risk-job.mjs';
-import {REDO_RIZEL_INSTRUCTIONS,draftRizel,buildRedoPlan,redoMailText,cryptoMoveOn,withCryptoMoves,CRYPTO_SYMBOLS,causeInput,CAUSE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
-import {hash} from '../services/resolute-api/risk-store.mjs';
+import {buildRedoPlan,redoMailText,cryptoMoveOn,withCryptoMoves,CRYPTO_SYMBOLS,causeInput,CAUSE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
+import {stubDraft} from './fixtures/rizel-line-stub.mjs';
 
 const Q=SUMMARY_QUESTION.ja;
 // ---- 1. 「だけ」 (owner, Dec 6 01:00 mail). ----
-const facts={title:'半導体株が金利上昇で下落',summary:'長期金利が上がり、半導体株が売られました。',measured:[]};
-test('Dec 6: a line that limits what the reader does (だけ / のみ / しか) is redrafted; the owner\'s own wording passes',()=>{
- const mailed='半導体を多く持つ人は、保有比率と現金の余力だけ確認してください。';
- const owner='半導体を多く持つ人は、保有比率と現金の余力を確認してください。';
- assert.ok(redoLineIssues({ja:mailed},facts).includes('restrictive'));
- assert.ok(!redoLineIssues({ja:owner},facts).includes('restrictive'));
- for(const bad of ['決めた積立だけ続けます。','やれることはこれしかありません。','余力の確認だけで十分です。','保有比率のみ確かめてください。'])assert.ok(RESTRICTIVE.test(bad),bad);
- for(const ok of ['原油高だけで配分を動かす理由はありません。','上がった日に追いかけないのが私の答えです。','保有比率を確認してください。'])assert.ok(!RESTRICTIVE.test(ok),ok);
- assert.match(REDO_RIZEL_INSTRUCTIONS,/SUGGEST, never limit or command absolutely/);
- assert.ok(REDO_RIZEL_INSTRUCTIONS.includes('保有比率と現金の余力を確認してください'));
-});
-test('Dec 6: the restrictive line goes through the same redraft path',async()=>{
- const market={index:'nas100',session:'2026-12-04',reading:{from:'2026-12-03',nas100:{changePercent:-1.2,multiple:1.3,same:20,total:100},sox:{changePercent:-3.4,multiple:1.7,same:5,total:40},fearChange:3}};
- const article=parseRiskArticle({id:hash('crypto-1206-a'),url:'https://news.example/a',publishedAt:'2026-12-04T18:00:00.000Z',market,stars:3,quoteId:null,pick:{source:'auto'},
-  ja:{title:facts.title,source:'CNBC',content:`${facts.summary}\n${Q}`,date:'2026年12月5日'},en:{title:'Chip stocks fall as yields rise',source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
- const seen=[];
- const line=await draftRizel({article,stars:3,call:async x=>{seen.push(x);return seen.length===1?{ja:'下げの理由が金利にあるなら稼ぐ力の話とは別です。半導体株を多く持つ人は保有比率と現金の余力だけ確認してください。',en:'x'}:{ja:'下げの理由が金利にあるなら稼ぐ力の話とは別です。半導体株を多く持つ人は保有比率と現金の余力を確認してください。',en:'x'};}});
- assert.equal(seen.length,2);assert.ok(JSON.parse(seen[1].input).codes.includes('restrictive'));assert.match(seen[1].instructions,/"restrictive"/);
- assert.ok(line.ja.endsWith('余力を確認してください。'));
-});
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// Dec 6: a line that limits what the reader does
+// Retired Dec 10 (owner, shock-rebuild-1210 §6/§7): the template lines are removed and the line rules replaced; see
+// tests/resolute-shock-macro-1210.test.mjs and tests/resolute-shock-rebuild-1210.test.mjs for the rules that replace this test:
+// Dec 6: the restrictive line goes through the same redraft path
 
 // ---- 2. The missed crypto crash (Dec 6). ----
 test('Dec 6: a bitcoin crash is market-wide news, a must-capture topic, and passes the feed screens',()=>{
@@ -87,7 +72,7 @@ test('Dec 6: on a bitcoin crash day the crypto story is planned with ★3 even w
  // The judgement says the story did not move the large-cap index: the bitcoin move still puts it in.
  const judge=async({stories,crypto:c})=>{assert.equal(c.btc.changePercent,-13.9);return {by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,reason:{ja:'指数の動きの理由ではありません',en:'x'}}))};};
  const summarize=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'ビットコインが8%下落し関連株も安い',source:'CNBC',content:`ビットコインが8%下がり、コインベースなどの関連株も売られました。\n${Q}`,date:'2026年12月5日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});
- const built=await buildRedoPlan({feed,now,moves,judge,summarize,draft:async()=>({ja:'ビットコインの急落は暗号資産関連株に直接響きます。関連株を多く持つ人は保有比率を確かめてください。',en:'x',by:'ai'})});
+ const built=await buildRedoPlan({feed,now,moves,judge,summarize,draft:stubDraft});
  assert.equal(built.planned.length,1);assert.equal(built.planned[0].stars,3);
  assert.deepEqual(built.planned[0].crypto,['ビットコイン　−13.9%（1BTC＝45,500ドル）','暗号資産関連株　COIN −6.2%、MSTR −9.2%']);
  assert.equal(built.diagnostics.crypto.shock,'day');
@@ -98,8 +83,8 @@ test('Dec 6: on a bitcoin crash day the crypto story is planned with ★3 even w
  // An 8% day (the old 7% rule) is not extreme: the crypto story is listed but never picked, even when judged causal.
  const calm={'2026-12-04':{...moves['2026-12-04'],crypto:{btc:{changePercent:-8.2,close:41860,previousClose:45600,threeDayPercent:-11}}}};
  const causal=async({stories})=>({by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:true,adjust:0,movedIndex:false,reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
- const quiet=await buildRedoPlan({feed,now,moves:calm,judge:causal,summarize,draft:async()=>({ja:'ビットコインの急落は暗号資産関連株に直接響きます。関連株を多く持つ人は保有比率を確かめてください。',en:'x',by:'ai'})});
+ const quiet=await buildRedoPlan({feed,now,moves:calm,judge:causal,summarize,draft:stubDraft});
  assert.equal(quiet.planned.length,0);assert.equal(quiet.candidates[0].suggested.stars,null);
- const unread=await buildRedoPlan({feed,now,moves:{'2026-12-04':{...moves['2026-12-04'],crypto:undefined}},judge:causal,summarize,draft:async()=>({ja:'x',en:'x',by:'ai'})});
+ const unread=await buildRedoPlan({feed,now,moves:{'2026-12-04':{...moves['2026-12-04'],crypto:undefined}},judge:causal,summarize,draft:stubDraft});
  assert.equal(unread.planned.length,0,'without the bitcoin move, no crypto pick');
 });

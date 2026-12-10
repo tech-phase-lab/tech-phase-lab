@@ -21,7 +21,31 @@ export type ShockCandidate = {
  * characters; English when known (an untouched planned note). */
 export const RIZEL_LINES = 3, RIZEL_MAX_CHARS = 120;
 export type PickLine = { ja: string; en?: string };
-export type OwnerPick = { id: string; stars: number; rizel?: PickLine };
+/** The owner's (or the operator's) own Japanese headline and summary for a generated story (owner, Dec 10: every story, not only the
+ * added ones, can be fixed in place: 見出し, 要約). Published as written, like the owner's own line; the English stays as generated. */
+export type CopyEdit = { title?: string; summary?: string };
+export type OwnerPick = { id: string; stars: number; rizel?: PickLine; ja?: CopyEdit };
+export const EDIT_TITLE_MAX = 100, EDIT_SUMMARY_MAX = 400;
+/** A copy edit as stored, or null (nothing to change); throws when a field is not plain text within its bound. */
+export function parseCopyEdit(v: unknown): CopyEdit | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'object') throw Error('INVALID_PICKS');
+  const x = v as Record<string, unknown>, out: CopyEdit = {};
+  for (const [k, max] of [['title', EDIT_TITLE_MAX], ['summary', EDIT_SUMMARY_MAX]] as const) {
+    if (x[k] === undefined || x[k] === null) continue;
+    if (typeof x[k] !== 'string') throw Error('INVALID_PICKS');
+    const t = (x[k] as string).trim().replace(/\r\n?/g, '\n');
+    if (!t) continue;
+    if ([...t].length > max || /[<>\u0000]/.test(t) || k === 'title' && /\n/.test(t)) throw Error('INVALID_PICKS');
+    out[k] = t;
+  }
+  return out.title || out.summary ? out : null;
+}
+/** A generated story's Japanese copy with the owner's edit applied (the closing question kept on the summary). */
+export function editedCopy(copy: RiskCopy, edit: CopyEdit | null | undefined, question: string): RiskCopy {
+  if (!edit) return copy;
+  return { ...copy, ...(edit.title ? { title: edit.title } : {}), ...(edit.summary ? { content: `${edit.summary}\n${question}` } : {}) };
+}
 /** A note as stored and shown: each line trimmed, empty lines dropped, at most RIZEL_LINES lines kept with their line breaks. */
 export const normalizeNote = (text: string) => text.split(/\r?\n/).map(t => t.trim()).filter(Boolean).slice(0, RIZEL_LINES).join('\n');
 /** A stored note (a pick, or a planned / published note) as a PickLine; null when it has no Japanese. */
@@ -71,7 +95,8 @@ export function parsePicks(v: unknown, candidates: readonly { id: string; withhe
     const line = x.rizel ? pickLine(x.rizel) : null;
     const rawLines = typeof x.rizel?.ja === 'string' ? x.rizel.ja.split(/\r?\n/).filter(t => t.trim()).length : 0;
     if (line && (rawLines > RIZEL_LINES || [...line.ja.replace(/\n/g, '')].length > RIZEL_MAX_CHARS || [...(line.en ?? '')].length > 400 || /[<>\u0000]/.test(line.ja + (line.en ?? '')))) throw Error('INVALID_PICKS');
-    return line ? { id: x.id, stars: x.stars, rizel: line } : { id: x.id, stars: x.stars };
+    const ja = parseCopyEdit((x as { ja?: unknown }).ja);
+    return { id: x.id, stars: x.stars, ...(line ? { rizel: line } : {}), ...(ja ? { ja } : {}) };
   });
 }
 /** The service's own picks when the owner did not answer (never a story whose ★ is not judged): autoStories in rank order, at least autoMinMarket market-wide when
@@ -85,8 +110,11 @@ export function autoPicks(candidates: readonly ShockCandidate[]): OwnerPick[] {
   return ranked.filter(c => chosen.has(c.id)).map(c => ({ id: c.id, stars: c.suggested.stars }));
 }
 const at = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00+09:00`);
-const etDate = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
-const etHour = (t: number) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t)));
+// One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines).
+const ET_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const ET_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' });
+const etDate = (t: number) => ET_DATE.format(new Date(t));
+const etHour = (t: number) => Number(ET_HOUR.format(new Date(t)));
 /** The watched companies that report after the U.S. close on the New York day that ends just before the JST day `day`'s morning
  * (the research calendar, lib/research/calendar.ts: afterClose, or a time at or after 16:00 New York). */
 export function earningsAfterClose(day: string, events: readonly { kind: string; startsAt: string; afterClose?: boolean; ticker?: string }[] = calendarEvents): string[] {
@@ -252,13 +280,14 @@ export function typedLine(text: string, previous?: PickLine | null): PickLine | 
 /** One story edited from the morning mail (owner, Nov 27): the full pick set the page saves, with only that story's ★ and RIZEL note
  * changed. The set is the owner's answer when there is one, else the service's planned 3 (their notes kept as they are). Null when the
  * story is not in the set. An empty note drops the owner's note (the AI writes one at publish time). */
-export function editedPicks(day: { picks: OwnerPick[] | null; planned: { id: string; stars: number; rizel?: unknown }[] }, id: string, stars: number, text: string): OwnerPick[] | null {
-  const base: OwnerPick[] = (day.picks ?? day.planned).map(p => { const line = p.rizel ? pickLine(p.rizel) : null; return { id: p.id, stars: p.stars, ...(line ? { rizel: line } : {}) }; });
+export function editedPicks(day: { picks: OwnerPick[] | null; planned: { id: string; stars: number; rizel?: unknown }[] }, id: string, stars: number, text: string, copy?: CopyEdit | null): OwnerPick[] | null {
+  const base: OwnerPick[] = (day.picks ?? day.planned).map(p => { const line = p.rizel ? pickLine(p.rizel) : null; const ja = (p as OwnerPick).ja ? parseCopyEdit((p as OwnerPick).ja) : null; return { id: p.id, stars: p.stars, ...(line ? { rizel: line } : {}), ...(ja ? { ja } : {}) }; });
   if (!isStars(stars) || !base.some(p => p.id === id)) return null;
   return base.map(p => {
     if (p.id !== id) return p;
     const keep = typedLine(text, p.rizel);
-    return keep ? { id, stars, rizel: keep } : { id, stars };
+    const ja = copy === undefined ? p.ja : copy;
+    return { id, stars, ...(keep ? { rizel: keep } : {}), ...(ja ? { ja } : {}) };
   });
 }
 /** True when `id` (the mail's 「このニュースを直す」) is a story of the day's plan (the owner's answer, else the planned 3) that the page can

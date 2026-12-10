@@ -9,9 +9,11 @@ test("the owner's Dec 3 line is the model: its stance is recognised and 冷静�
   assert.ok(STANCE.test("自分のルールを見返して、冷静に対処しましょう。"));
   assert.equal(BLAND_PHRASES.test("冷静に対処しましょう"), false);
   assert.ok(BLAND_PHRASES.test("冷静にいきましょう。"));
+  // Dec 10 (shock-rebuild-1210 §7): the prompt now shows the owner's eight line types; the owner's own approved lines are given as
+  // "ownerExamples" (their voice, never their words).
   const prompt = readFileSync(new URL("../services/resolute-api/shock-redo.mjs", import.meta.url), "utf8");
-  assert.match(prompt, /金利上昇でハイテク株が重し。次に雇用統計も控えていて市場は警戒感あり。自分のルールを見返して、冷静に対処しましょう。/);
-  assert.match(prompt, /never copy their phrases/);
+  assert.match(prompt, /ownerExamples/);
+  assert.match(prompt, /never copy an example sentence/);
 });
 
 test("a drafted line that copies an example's phrase is sent back (owner: 同じ内容にならないように)", () => {

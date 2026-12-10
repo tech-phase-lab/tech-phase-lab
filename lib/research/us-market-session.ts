@@ -23,12 +23,16 @@ const HOLIDAYS = new Set([
   "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
 ]);
 /** Regular session ends at 13:00 on these days. */
+// One formatter each, built once (Dec 10: a formatter built per call, in loops of 15-minute steps, held hundreds of MB in a backtest).
+const NY_FULL = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const NY_WEEK = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const NY_HOUR = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" });
 const EARLY_CLOSE = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
 /** The regular session's close on a New York date ("2026-11-27"), in minutes after midnight New York time: 13:00 on an early-close day, else 16:00. */
 export const regularCloseMinutes = (date: string) => EARLY_CLOSE.has(date) ? 13 * 60 : 16 * 60;
 
 export function usMarketSession(at: Date): MarketSession | null {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const parts = Object.fromEntries(NY_FULL
     .formatToParts(at).map(part => [part.type, part.value]));
   const year = Number(parts.year);
   if (year < 2026 || year > 2027) return null;
@@ -50,7 +54,7 @@ export function marketPhase(at: Date): MarketPhase {
   const known = usMarketSession(at);
   if (known === "pre" || known === "regular" || known === "post") return known;
   if (known !== null) return "closed";
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const parts = Object.fromEntries(NY_WEEK
     .formatToParts(at).map(part => [part.type, part.value]));
   if (parts.weekday === "Sat" || parts.weekday === "Sun") return "closed";
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);
@@ -87,7 +91,7 @@ export type ClosedDay = { month: number; day: number; weekday: number };
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function newYorkDay(at: Date): { date: string; weekday: number; minutes: number } {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const parts = Object.fromEntries(NY_FULL
     .formatToParts(at).map(part => [part.type, part.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: WEEKDAYS.indexOf(parts.weekday), minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
@@ -152,7 +156,7 @@ export function preMarketOpensAt(opensAt: number, ja: boolean): string {
  * The clocks change at 02:00, so 04:00 is never skipped or doubled. */
 function preMarketOpenAt(noon: number): number {
   const standard = noon - 3 * 3_600_000; // 09:00 UTC that day
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).format(new Date(standard)));
+  const hour = Number(NY_HOUR.format(new Date(standard)));
   return standard - (hour - 4) * 3_600_000;
 }
 /** When the next pre-market opens (04:00 New York time on the next trading day), from `at`, using the same holiday calendar and daylight-saving rules
