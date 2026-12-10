@@ -42,7 +42,7 @@ test('the intraday extreme counts: a −4.6% intraday fall that closed −0.6% i
  // An up day: 一番上げた時, and no fear row.
  const up={index:'nas100',session:S,reading:{from:PREV,nas100:{changePercent:1.2,multiple:1.6,same:70,total:100,intraday:{changePercent:3.4,multiple:3.8,same:60}},sox:null,fearChange:9}};
  assert.deepEqual(readingParts(up,'ja'),[{text:`TP大型株100${W}終値 +1.2%${W}一番上げた時 +3.4%`}]);
- assert.equal(marketStars(up),3);
+ assert.equal(marketStars(up),4); // Dec 11: ★4 from 3%
  // Single-company: the stock's row, then its industry index's row; the higher of the two gives the stars (NVDA 9.4% → ★4, TP半導体40 7.9% → ★4).
  const company={index:'company',session:S,company:{ticker:'NVDA',basket:'sox'},reading:{from:PREV,nas100:null,sox:{changePercent:-1.8,multiple:0.8,same:30,total:40,intraday:{changePercent:-7.9,multiple:3,same:36}},fearChange:12,company:measureStock({previousDate:PREV,changePercent:-3.1,typicalPercent:1.9,intradayPercent:-9.4})}};
  assert.deepEqual(formatReading(company,'ja'),[`NVDA${W}終値 −3.1%${W}一番下げた時 −9.4%`,`TP半導体40${W}終値 −1.8%${W}一番下げた時 −7.9%`]);
