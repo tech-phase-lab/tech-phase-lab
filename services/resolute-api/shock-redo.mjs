@@ -5,10 +5,14 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON,naturalJaTitle,newDevelopment,NO_REPEAT_CODES} from '../../lib/resolute/shock-redo.ts';
-import {macroKind,isPreviewHeadline,mentionsMacro,macroResultsFromFeed,macroTitle,macroContent,macroMinStars} from '../../lib/resolute/shock-macro.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON,naturalJaTitle,newDevelopment,NO_REPEAT_CODES,phraseRepeats,sameTopic as sameTopicOf} from '../../lib/resolute/shock-redo.ts';
+import {macroKind,isPreviewHeadline,mentionsMacro,macroResultsFromFeed,macroTitle,macroContent,macroMinStars,isResultsStory} from '../../lib/resolute/shock-macro.ts';
+import {BIG_TECH_TICKERS} from '../../lib/resolute/shock-priority.ts';
+import {SHOCK_WATCH_TICKERS} from './rizel-report-source.mjs';
 import {calendarEvents,fomcStatementEvents} from '../../lib/research/calendar.ts';
 import {hash} from './risk-store.mjs';
+import {lineMode,pickBankLine} from './rizel-bank-line.mjs';
+import {readApprovedBank,rizelPool} from './rizel-review-store.mjs';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
@@ -34,6 +38,10 @@ import {namedCompanies,otherCompanies} from '../../lib/resolute/risk-companies.t
  * each), up to 8 summaries (gpt-5.4-nano first, about 0.001 USD each, mini backstop), up to 6 RIZEL drafts and redrafts (0.002 USD each),
  * and a headline redraft only for a headline that breaks the short-headline rule (about 0.001 USD each, Dec 5). */
 export const redoEnabled=(env=process.env)=>env?.RESOLUTE_SHOCK_REDO==='true';
+/** Owner, Dec 10 (after the 12/11 interim): the Shock Gauge has no RIZEL line. The edition is the right news and its ★ only: no line
+ * and no line redraft is asked of a model at 01:00 or 06:00, and nothing is dropped or held for lack of a line. The line code is kept
+ * (buildRedoPlan withLines, the tests) but production runs without it. */
+export const REDO_LINES=false;
 /** How many stories the cause judgement reads, how many get a summary, and how many RIZEL drafts a run may write. */
 export const REDO_JUDGE_STORIES=24,REDO_SUMMARIES=8,REDO_LINE_CALLS=6;
 /** A held summary of a selected story (Dec 9, production backtest 12/2–12/8: the DOJ subpoena to NVIDIA and Marvell's raised
@@ -78,6 +86,8 @@ export function heldSummaryFallback(c,titleJa){
  * about 0.002 USD a call, so at most 0.012 USD a run and 0.024 USD a day (the 01:00 and 06:00 runs); on a usual day one or two lines
  * need it, about 0.004-0.008 USD a day (about 0.1-0.25 USD a month), on top of the 0.05-0.08 USD a day above. */
 export const REDO_LINE_EXTRA_TRIES=2,REDO_LINE_EXTRA_CALLS=6;
+/** Line redrafts a run, every story and every kind of rewrite together (coordinator, Dec 10). */
+export const REDO_RUN_REDRAFTS=6;
 /** The angles of the repeat rewrites: the story's own fact, the holder's own rule, the time horizon. */
 export const REDO_LINE_ANGLES={
  fact:'ANGLE: ground the stance in one concrete fact of THIS story taken from the summary (what happened, to which company or group), and let the action follow from that fact.',
@@ -266,7 +276,9 @@ export function redoLineFacts(article,wraps=[],extraMeasured=[]){
  * repeats, up to REDO_LINE_EXTRA_TRIES more rewrites (as many as `extra.left` allows: the run's budget) are asked, each from another
  * angle (REDO_LINE_ANGLES), with the recent lines and the banned endings and stance words given as lists. A rewrite that breaks a hard
  * rule is not taken. `stats` (optional) counts the extra calls and the lines they fixed. */
-export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null}){
+export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null,redrafts=null}){
+ // The run's redrafts (coordinator, Dec 10: at most REDO_RUN_REDRAFTS a run, every story together; the 12/11 interim made 38 calls).
+ const mayRedraft=()=>{if(!redrafts)return true;if(redrafts.left<=0)return false;redrafts.left--;redrafts.used=(redrafts.used??0)+1;return true;};
  // The lines already written today and those of the recent editions: the model is told not to reuse them (owner, Dec 5).
  const doNotReuse=[...new Set([...avoid,...recent])].slice(0,REDO_RECENT_LINES);
  const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid,recent};
@@ -287,11 +299,11 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  try{
   let line=asLine(await call({input:JSON.stringify(input),instructions:REDO_RIZEL_INSTRUCTIONS,name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));
   let codes=issues(line);
-  if(codes.length){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "title-echo" = the first clause names the headline\'s subject or words (start from the reader\'s situation or the implication; name the story later; see doNotOpenWith), "ending-repeat" = an ending another comment of the day uses (see bannedEndings), "opening-repeat" = begins like another comment of the day or of the recent days (the same first four characters or the same opening shape; see bannedOpenings), "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does (suggest instead: 〜を確認してください), "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
+  if(codes.length&&mayRedraft()){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes}),instructions:REDO_RIZEL_INSTRUCTIONS+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "title-echo" = the first clause names the headline\'s subject or words (start from the reader\'s situation or the implication; name the story later; see doNotOpenWith), "ending-repeat" = an ending another comment of the day uses (see bannedEndings), "opening-repeat" = begins like another comment of the day or of the recent days (the same first four characters or the same opening shape; see bannedOpenings), "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does (suggest instead: 〜を確認してください), "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
   // Still repeating: more rewrites from other angles, with what to avoid spelled out (owner, Dec 8 follow-up).
   if(codes.some(retry)){
    const start=smallHash(article.id)%ANGLE_ORDER.length;
-   for(let i=0;i<REDO_LINE_EXTRA_TRIES&&codes.some(retry)&&extra.left>0;i++){
+   for(let i=0;i<REDO_LINE_EXTRA_TRIES&&codes.some(retry)&&extra.left>0&&mayRedraft();i++){
     const angle=ANGLE_ORDER[(start+i)%ANGLE_ORDER.length],bans=lineBans(line.ja,facts);
     extra.left--;if(stats)stats.extraCalls++;
     let next;
@@ -370,6 +382,16 @@ export function fallbackPick(facts){
 export const fallbackRizel=facts=>fallbackPick(facts)?.line??null;
 /** At most this many earlier lines are read and given to the model (3 days, up to 3 stories a day, plus the day's own). */
 export const REDO_RECENT_LINES=15;
+/** The bank lines of the last days are avoided where possible (owner pack rizel-bank-1211: 10 days). */
+export const BANK_RECENT_DAYS=10;
+/** The Japanese lines published or planned on the last `days` days before `day` (resolute.risk_days articles, resolute.shock_candidates
+ * planned and picks), for an equality check only (never logged). [] when the read fails. */
+export async function recentLineTexts(pool,day,days=BANK_RECENT_DAYS){
+ const out=[];
+ try{const rows=(await pool.query("SELECT articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-$2::int)",[day,days])).rows;for(const r of rows??[])for(const a of Array.isArray(r?.articles)?r.articles:[])if(typeof a?.rizel?.ja==='string')out.push(a.rizel.ja);}catch{/* none */}
+ try{const rows=(await pool.query('SELECT planned,picks FROM resolute.shock_candidates WHERE day<$1::date AND day>=($1::date-$2::int)',[day,days])).rows;for(const r of rows??[])for(const p of [...(Array.isArray(r?.planned)?r.planned:[]),...(Array.isArray(r?.picks)?r.picks:[])])if(typeof p?.rizel?.ja==='string')out.push(p.rizel.ja);}catch{/* none */}
+ return out;
+}
 /** The RIZEL lines of the last REDO_RECENT_DAYS days before `day`: the lines mailed to the owner (resolute.shock_candidates planned and
  * the owner's picks) and the published ones (resolute.risk_days articles), newest first, without repeats. [] when the read fails. */
 export async function recentRedoLines(pool,day,days=REDO_RECENT_DAYS){
@@ -463,17 +485,55 @@ export function scheduledReleases(from,to,events=[...calendarEvents,...fomcState
  return events.filter(e=>e.kind==='economic'&&SCHEDULED_RELEASE.test(e.id)&&Date.parse(e.startsAt)>=from&&Date.parse(e.startsAt)<=to)
   .map(e=>({...e,kind:SCHEDULED_RELEASE.exec(e.id)[1]})).filter(e=>{if(seen.has(e.kind))return false;seen.add(e.kind);return true;});
 }
+/** The edition's session window (owner, Dec 10: the 12/11 edition is the 12/10 session's; the FOMC decided on 12/9 belongs to the
+ * 12/10 edition): from the previous session's close (16:00 New York) to this session's close, never after the run. A weekend or holiday
+ * edition (no session): the edition's own window. */
+export function sessionWindow(edition,now){
+ const close=d=>{const t=Date.parse(`${d}T21:00:00Z`),h=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(t)));return t-(h-16)*3600000;};
+ if(!edition?.session)return {from:edition?.from??0,to:now.getTime()};
+ return {from:close(previousSession(edition.session)),to:Math.min(close(edition.session),now.getTime())};
+}
+/** Owner, Dec 10: the results of a big or watched company (the Shock Gauge's must-watch tickers and the big-tech list) whose report on
+ * the calendar falls in the edition's session window (AVGO reported on 12/9 after the close: the 12/11 edition) are always one story. */
+export const MUST_RESULTS_TICKERS=Object.freeze([...new Set([...SHOCK_WATCH_TICKERS,...BIG_TECH_TICKERS])]);
+export function scheduledResults(from,to,events=calendarEvents){
+ const seen=new Set();
+ return events.filter(e=>e.kind==='earnings'&&MUST_RESULTS_TICKERS.includes(e.ticker)&&Date.parse(e.startsAt)>=from&&Date.parse(e.startsAt)<=to).filter(e=>{if(seen.has(e.ticker))return false;seen.add(e.ticker);return true;});
+}
+/** A results story's ★ when the ranking gave it none (single-company news: ★3 at most elsewhere). */
+export const RESULTS_MIN_STARS=3;
+export const RESULTS_REASON={ja:'決算カレンダーにある大型・注目企業の決算です',en:'Results of a big or watched company on the earnings calendar.'};
 export const MACRO_REASON={ja:'予定表にある主要な発表の結果です',en:'The result of a scheduled major release.'};
+/** The last resort line of a scheduled release's story (never dropped for its line). */
+export const MACRO_LINE={ja:'予定されていた発表の結果が出た日です。結果の数字を見てから考え、決めた配分は変えません。',en:'The scheduled release is out. Read the result first; the allocation you set stays as it is.',by:'ai',fallback:true};
+/** Owner, Dec 10: a line repeats nothing when its opening (opening-repeat), a characteristic phrase (phraseRepeats) and the line itself
+ * are new against the edition's other lines (`others`) and the previous 3 days' (`recent`). */
+export function lineRepeatFree(l,full){
+ if(!l?.ja)return false;
+ const prior=[...(full.others??[]),...(full.recent??[])];
+ if(prior.includes(l.ja))return false;
+ if(redoLineIssues(l,full).includes('opening-repeat'))return false;
+ return !phraseRepeats(l.ja,prior,`${full.title??''} ${full.summary??''}`).length;
+}
+/** Safe lines with their own openings and stances (Dec 10: the older templates were used so often that, against 3 days of lines, none
+ * was new). */
+export const NO_REPEAT_LINES=[
+ t=>[`材料が重なる日は判断を一つずつ分けたいところです。${t}だけを理由に売り急がない方針です。`,'On a day of many inputs, take them one at a time. No rush to sell on this alone.'],
+ t=>[`値幅が大きい日に効くのは前もって決めた手順です。${t}でも決めた手順どおりに進めます。`,'On a wide-swing day, the plan you set in advance is what helps. Follow it here too.'],
+ t=>[`積み立てを続けている人にとって${t}は通り道の一つです。積立はそのまま続けます。`,'For those building a position over time, this is part of the road. Keep the plan going.'],
+ t=>[`相場の温度が上がる日ほど落ち着きが役に立ちます。${t}を見ても追いかけない姿勢でいます。`,'The hotter the market, the more calm helps. No chasing on this.'],
+ t=>[`想定していた揺れかどうかを最初に確かめたい日です。${t}は想定の範囲として受け止めます。`,'First check whether this swing was within what you expected. This one is.'],
+];
 /** A safe line that repeats nothing (no opening, characteristic phrase or line of the edition or of the previous 3 days), or null. */
 export function noRepeatSafeLine(full){
  const lines=[];
  const move=fallbackMove(full.measured);
- const words=[...new Set([...lineTerms({title:'',summary:'',titleEn:full.titleEn??''}),...storyTerms(full.title??'',full.summary??'').filter(w=>!/\d/.test(w)&&[...w].length>=2&&[...w].length<=12)])];
- const makers=[...(move?FALLBACK_MOVE_LINES.map(f=>t=>f(t,move)):[]),...FALLBACK_LINES];
- const prior=[...(full.others??[]),...(full.recent??[])];
+ // Japanese words only (the 12/11 reproduction named 「Stocks」 in a Japanese line): the company names, then the story's words.
+ const words=[...new Set([...lineTerms({title:'',summary:'',titleEn:full.titleEn??''}),...storyTerms(full.title??'',full.summary??'').filter(w=>!/\d/.test(w)&&[...w].length>=2&&[...w].length<=12)])].filter(w=>/[\u3040-\u30ff\u4e00-\u9fff]/.test(w));
+ const makers=[...NO_REPEAT_LINES,...(move?FALLBACK_MOVE_LINES.map(f=>t=>f(t,move)):[]),...FALLBACK_LINES];
  for(const t of words)for(const make of makers){const [ja,en]=make(t);const l={ja,en,by:'ai',fallback:true};lines.push(l);
-  const codes=redoLineIssues(l,full),hard=redoLineIssues(l,{...full,others:[],recent:[]});
-  if(!hard.length&&!prior.includes(ja)&&!codes.some(c=>NO_REPEAT_CODES.includes(c)))return l;}
+  const hard=redoLineIssues(l,{...full,others:[],recent:[]});
+  if(!hard.length&&lineRepeatFree(l,full))return l;}
  return null;
 }
 const stripQ=t=>{const q=SUMMARY_QUESTION.ja,x=String(t??'').trim();return (x.endsWith(q)?x.slice(0,-q.length):x).trim();};
@@ -587,7 +647,7 @@ export function sameCompany(a,b){
  const x=storyCompanies(a);
  return [...storyCompanies(b)].some(k=>x.has(k));
 }
-export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now}){
+export async function buildRedoPlan({lineBank=null,withLines=true,titleCall=null,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now}){
  // The run's own time limit (Dec 9: the services run under `timeout 600s`; a run killed there stores nothing): past `deadline` (ms,
  // real clock) no new model call is started, only cached summaries are used and lines come from the safe templates, so the run always
  // finishes and stores its plan. `late` counts what was skipped.
@@ -800,7 +860,8 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
  const lineStats={drafted:0,clean:0,extraCalls:0,extraFixed:0,fallback:0,fallbackRepeat:0,duplicate:0},extraBudget={left:REDO_LINE_EXTRA_CALLS};let titleEchoes=0;
  // Owner, Dec 10 (no repeated lines; a line may be imperfect but never repeats): the opening and the characteristic phrases
  // (NO_REPEAT_CODES: opening-repeat, stance-repeat) and the exact line, against the edition's other lines and the previous 3 days'.
- const noRepeat=(l,full)=>!!l?.ja&&![...written,...recent].includes(l.ja)&&!redoLineIssues(l,full).some(c=>NO_REPEAT_CODES.includes(c));
+ const noRepeat=(l,full)=>lineRepeatFree(l,full);
+ const runRedrafts={left:REDO_RUN_REDRAFTS,used:0};
  /** A repeat is blocked: a safe line that repeats nothing, else the drafted line when it repeats nothing and breaks no safety rule,
   * else no line (the story is not planned without one). Logged as RIZEL_REDO_LINE_REPEAT_BLOCKED. */
  const SAFETY_CODES=['empty','not-japanese','advice','number','number-target','source-name','brackets','first-person','copy-example','title-copy'];
@@ -808,15 +869,20 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
   const safe=noRepeatSafeLine(full);
   if(safe){lineStats.repeatBlocked=(lineStats.repeatBlocked??0)+1;log(JSON.stringify({event:'RIZEL_REDO_LINE_REPEAT_BLOCKED',articleId:id,codes,replaced:'safe'}));return safe;}
   if(drafted?.ja&&noRepeat(drafted,full)&&!redoLineIssues(drafted,{...full,others:[],recent:[]}).some(c=>SAFETY_CODES.includes(c))){lineStats.repeatBlocked=(lineStats.repeatBlocked??0)+1;log(JSON.stringify({event:'RIZEL_REDO_LINE_REPEAT_BLOCKED',articleId:id,codes,replaced:'drafted'}));return drafted;}
-  lineStats.repeatBlocked=(lineStats.repeatBlocked??0)+1;log(JSON.stringify({event:'RIZEL_REDO_LINE_REPEAT_BLOCKED',level:'warning',articleId:id,codes,replaced:'none'}));return null;
+  // Never an empty edition (coordinator, Dec 10: the 12/11 interim planned nothing): the safe line that repeats least, logged.
+  const least=fallbackPick(full);
+  lineStats.repeatBlocked=(lineStats.repeatBlocked??0)+1;log(JSON.stringify({event:'RIZEL_REDO_LINE_REPEAT_BLOCKED',level:'warning',articleId:id,codes,replaced:least?'least-repeat':'none'}));return least?.line??null;
  };
  const lineFor=async({id,article,stars,extraMeasured,reuse=null,calls=true})=>{
+  // No AI line (owner, Dec 10): no model call, no safe line, no repeat check. RESOLUTE_SHOCK_LINE_MODE=bank: a line of the approved
+  // bank (rizel-bank-line.mjs pickBankLine), or none.
+  if(!withLines)return lineBank?await lineBank({id,stars}).catch(()=>null):null;
   const base=redoLineFacts(article,wraps,extraMeasured),hard={...base,others:[],recent:[]},full={...base,others:[...written],recent};
   let rizel=reuse;
   if(!rizel&&calls&&overdue()){late.lines++;calls=false;}
   // The line's pattern (owner, Dec 9): its place in the edition and the day turn the patterns (linePatternFor); logged per line.
   const pattern=linePatternFor(day,written.length);
-  if(!rizel&&calls){lines++;lineStats.drafted++;rizel=await draft({article,stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured,onSoft:l=>softLines.set(id,l),extra:extraBudget,stats:lineStats,pattern}).catch(()=>null);}
+  if(!rizel&&calls){lines++;lineStats.drafted++;rizel=await draft({article,stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured,onSoft:l=>softLines.set(id,l),extra:extraBudget,stats:lineStats,pattern,redrafts:runRedrafts}).catch(()=>null);}
   if(rizel?.ja&&!redoLineIssues(rizel,hard).length){
    const codes=[...redoLineIssues(rizel,full),...([...written,...recent].includes(rizel.ja)?['repeat']:[])];
    if(!codes.length){lineStats.clean++;log(JSON.stringify({event:'RIZEL_REDO_LINE_PATTERN',articleId:id,pattern:rizel.pattern??pattern.key,by:'ai'}));return rizel;}
@@ -855,13 +921,17 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
   const news=newsIssues({id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market});
   if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news}));return false;}
   drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars:x.stars,extraMeasured:measuredOf(x,cand),calls:lines<REDO_LINE_CALLS});
-  if(!rizel)return false;
+  if(!rizel&&withLines)return false;
   const kind=storyKind(x);
-  written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[],company:x.c.market?.company?.ticker??null},...(kind==='company'?{company:true}:{}),...(companyShock(x.c)>0?{shock:true}:{}),...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
+  if(rizel)written.push(rizel.ja);entries.push({id:cand.id,stars:x.stars,rizel,story:{title:x.c.title,tickers:x.c.tickers??[],company:x.c.market?.company?.ticker??null},...(kind==='company'?{company:true}:{}),...(companyShock(x.c)>0?{shock:true}:{}),...(x.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
   if(kind==='market')mix.marketPicked++;else if(kind==='company')mix.companyPicked++;
   return true;
  };
  const candidateOf=async(x,{force=false}={})=>{
+  // One candidate per event (coordinator, Dec 10: six Broadcom items in the 12/11 interim's list): a story of the same event or topic
+  // as a listed candidate is not summarised again (logged).
+  const dup=candidates.find(k=>!k.withheld&&sameTopicOf({title:k.source.title,tickers:k.source.tickers},x.c));
+  if(dup&&!force){log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'candidates',state:'merged',articleId:x.c.id,title:String(x.c.title).slice(0,120),kept:dup.id}));return null;}
   const draftCopy=await summaryOf(x.c,{important:x.stars!==null||force});
   const group=x.c.group==='company'?'company':'market',rank=candidates.filter(k=>k.group===group).length+1;
   const reason={ja:normalizeJaNames(x.v.reason.ja),en:x.v.reason.en};
@@ -928,9 +998,9 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
    const news=newsIssues({id:cand.id,url:cand.url,stars:dayStars,ja:cand.ja,market:cand.market});
    if(news.length){fallback='gate';log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news,fallback:true}));continue;}
    drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars:dayStars,extraMeasured:ndxLine(cand)});
-   if(!rizel){fallback='line';continue;}
+   if(!rizel&&withLines){fallback='line';continue;}
    const at=candidates.findIndex(k=>k.id===cand.id);if(at>=0)candidates.splice(at,1);
-   candidates.unshift(cand);written.push(rizel.ja);mix.marketPicked++;entries.unshift({id:cand.id,stars:dayStars,rizel,floor:true,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
+   candidates.unshift(cand);if(rizel)written.push(rizel.ja);mix.marketPicked++;entries.unshift({id:cand.id,stars:dayStars,rizel,floor:true,story:{title:pick.title,tickers:pick.tickers??[]},...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
    if(entries.length>REDO_POLICY.maxStories){const out=evictable(),[gone]=entries.splice(out>=0?out:entries.length-1,1);if(gone?.company){mix.companyPicked--;mix.companyEvicted=(mix.companyEvicted??0)+1;}}fallback='planned';break;
   }
  }
@@ -947,18 +1017,20 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
  const important=o=>o.t===0||priorityRank(o.c.title)!==null;
  // A scheduled release's story planned first (rule 1 above): the news checks, the line, a preview of the same release replaced, the
  // smallest story given up when the edition is full. Returns the planned id, or null.
- const planMacro=async(cand,stars,story)=>{
+ const planMacro=async(cand,stars,story,{event='RIZEL_SHOCK_MACRO',same=null}={})=>{
   const news=newsIssues({id:cand.id,url:cand.url,stars,ja:cand.ja,market:cand.market});
   if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news,macro:true}));return null;}
   const article=publishedArticle(cand,{stars,source:'auto',moves,edition});
   const kind=macroKind(story.title)??macroKind(cand.ja.title);
-  for(let i=entries.length-1;i>=0;i--)if(kind&&(mentionsMacro(entries[i].story.title,kind)&&isPreviewHeadline(entries[i].story.title)||sameEvent(entries[i].story,story))){const [gone]=entries.splice(i,1);const k=written.indexOf(gone?.rizel?.ja);if(k>=0)written.splice(k,1);log(JSON.stringify({event:'RIZEL_SHOCK_MACRO',day,kind,state:'replaced',articleId:gone.id}));}
-  drafted.add(cand.id);const rizel=await lineFor({id:cand.id,article,stars,extraMeasured:ndxLine(cand)});
-  if(!rizel)return null;
+  for(let i=entries.length-1;i>=0;i--)if(same?same(entries[i]):kind&&(mentionsMacro(entries[i].story.title,kind)&&isPreviewHeadline(entries[i].story.title)||sameEvent(entries[i].story,story))){const [gone]=entries.splice(i,1);const k=written.indexOf(gone?.rizel?.ja);if(k>=0)written.splice(k,1);log(JSON.stringify({event,day,kind,state:'replaced',articleId:gone.id}));}
+  drafted.add(cand.id);
+  // Never dropped for its line (coordinator, Dec 10): the drafted line, else a safe line, else the fixed release line.
+  const facts={...redoLineFacts(article,wraps,ndxLine(cand)),others:[...written],recent};
+  const rizel=withLines?await lineFor({id:cand.id,article,stars,extraMeasured:ndxLine(cand)})??noRepeatSafeLine(facts)??fallbackPick(facts)?.line??MACRO_LINE:await lineFor({id:cand.id,article,stars,extraMeasured:ndxLine(cand)});
   const at=candidates.findIndex(k=>k.id===cand.id);if(at>=0)candidates.splice(at,1);
-  candidates.unshift(cand);written.push(rizel.ja);
+  candidates.unshift(cand);if(rizel)written.push(rizel.ja);
   entries.unshift({id:cand.id,stars,rizel,floor:true,macro:true,story,...(basis.ndxClose!==null?{ndxClose:basis.ndxClose}:{})});
-  if(entries.length>REDO_POLICY.maxStories){const out=evictable(),[gone]=entries.splice(out>=0&&out>0?out:entries.length-1,1);if(gone)log(JSON.stringify({event:'RIZEL_SHOCK_MACRO',day,kind,state:'evicted',articleId:gone.id}));}
+  if(entries.length>REDO_POLICY.maxStories){const out=evictable(),[gone]=entries.splice(out>=0&&out>0?out:entries.length-1,1);if(gone)log(JSON.stringify({event,day,kind,state:'evicted',articleId:gone.id}));}
   return cand.id;
  };
  const rescuePlan=async()=>{
@@ -1010,9 +1082,9 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
    if(has)out.soft++;
    const calls=!has&&out.lines<REDO_RESCUE_LINES;if(calls){out.lines++;drafted.add(cand.id);}
    const rizel=await lineFor({id:cand.id,article,stars:o.stars,extraMeasured,reuse:has,calls});
-   if(!rizel){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:['no-line'],rescue:true}));return 'skip';}
+   if(!rizel&&withLines){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:['no-line'],rescue:true}));return 'skip';}
    if(restar)candidates[restar.at]=restar.cand;
-   written.push(rizel.ja);out.planned++;if(unmeasured)out.unmeasured++;
+   if(rizel)written.push(rizel.ja);out.planned++;if(unmeasured)out.unmeasured++;
    const kind=storyKind(o);if(kind==='market')mix.marketPicked++;else if(kind==='company')mix.companyPicked++;
    entries.push({id:cand.id,stars:o.stars,rizel,story:{title:o.c.title,tickers:o.c.tickers??[],company:o.c.market?.company?.ticker??null},rescue:true,...(kind==='company'?{company:true}:{}),...(unmeasured?{unmeasured:true}:{}),...(o.crypto?{crypto:cryptoLines(crypto)}:{}),...(basis.ndxClose!==null&&cand.market.index!=='company'?{ndxClose:basis.ndxClose}:{})});
    return 'planned';
@@ -1030,8 +1102,11 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
  const macro=[];
  if(edition){
   const results=macroResultsFromFeed(feed);
-  for(const ev of scheduledReleases(windowFrom,now.getTime())){
+  // The edition's own window (the 12/11 interim listed the 12/9 FOMC, published in the 12/10 edition) and not published before.
+  const win=sessionWindow(edition,now);
+  for(const ev of scheduledReleases(win.from,win.to)){
    const kind=ev.kind,at=Date.parse(ev.startsAt);
+   if(previous.some(p=>macroKind(p.title)===kind&&!isPreviewHeadline(p.title))){macro.push({kind,state:'published'});log(JSON.stringify({event:'RIZEL_SHOCK_MACRO',day,kind,state:'published-before'}));continue;}
    const has=entries.find(e=>macroKind(e.story.title)===kind&&!isPreviewHeadline(e.story.title));
    if(has){macro.push({kind,state:'in'});log(JSON.stringify({event:'RIZEL_SHOCK_MACRO',day,kind,state:'in',articleId:has.id}));continue;}
    const result=results.find(r=>r.kind===kind&&Math.abs(Date.parse(r.releasedAt)-at)<36*3600000)??null;
@@ -1058,12 +1133,30 @@ export async function buildRedoPlan({titleCall=null,feed,extra={stories:[],wraps
    macro.push({kind,state:plannedMacro?'planned':'missing'});
    log(JSON.stringify({event:'RIZEL_SHOCK_MACRO',day,kind,...(plannedMacro?{state:'planned',articleId:plannedMacro,source:arts.some(a=>a.id===plannedMacro)?'story':'result',withResult:!!result}:{level:'warning',state:'missing',articles:arts.length,result:!!result})}));
   }
+  // Owner, Dec 10: the calendar's results of the big and watched companies in the session window, as ONE merged story (the other
+  // stories of the company leave the edition). Never dropped for its line. Logged as RIZEL_SHOCK_RESULTS.
+  for(const ev of scheduledResults(win.from,win.to)){
+   const t=ev.ticker,at=Date.parse(ev.startsAt),about=c=>[...(c.tickers??[]),...namedCompanies(String(c.title))].includes(t);
+   if(previous.some(p=>about(p)&&isResultsStory(p.title))){log(JSON.stringify({event:'RIZEL_SHOCK_RESULTS',day,ticker:t,state:'published-before'}));continue;}
+   const has=entries.find(e=>about(e.story)&&isResultsStory(e.story.title));
+   if(has){log(JSON.stringify({event:'RIZEL_SHOCK_RESULTS',day,ticker:t,state:'in',articleId:has.id}));continue;}
+   const arts=stories.filter(c=>about(c)&&isResultsStory(c.title)&&!isPreviewHeadline(c.title)&&Date.parse(c.publishedAt)>=at-3600000&&!badSourceUrl(c.url)&&!isForeignMarketStory(c.title))
+    .sort((a,b)=>Number(ranked.some(x=>x.c.id===b.id&&x.stars!==null))-Number(ranked.some(x=>x.c.id===a.id&&x.stars!==null))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,2);
+   let planned=null;
+   for(const art of arts){
+    const copy=await summaryOf(art,{important:true});if(!copy)continue;
+    const stars=ranked.find(x=>x.c.id===art.id)?.stars??RESULTS_MIN_STARS;
+    const cand=parseCandidate({id:art.id,url:art.url,publishedAt:art.publishedAt,group:'company',rank:1,source:{title:art.title.slice(0,200),tickers:art.tickers??[],publisher:art.publisher??null},ja:copy.ja,en:copy.en,market:art.market,suggested:{stars,reason:RESULTS_REASON,by:'rule'}});
+    planned=await planMacro(cand,stars,{title:art.title,tickers:art.tickers??[t],company:t},{event:'RIZEL_SHOCK_RESULTS',same:e=>about(e.story)});if(planned)break;
+   }
+   log(JSON.stringify({event:'RIZEL_SHOCK_RESULTS',day,ticker:t,...(planned?{state:'planned',articleId:planned}:{level:'warning',state:'missing',articles:arts.length})}));
+  }
  }
  // The final checks (owner, Dec 10), logged for the evening check: no two stories of one event, no repeated opening or phrase.
  for(let i=entries.length-1;i>0;i--){const j=entries.slice(0,i).findIndex(e=>sameEvent(e.story,entries[i].story));if(j>=0){log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'edition',state:'dropped',articleId:entries[i].id,kept:entries[j].id,final:true}));entries.splice(i,1);}}
  {const ls=entries.map(e=>e.rizel?.ja).filter(l=>typeof l==='string');let opening=0,phrase=0,exact=0;
   for(const [i,e] of entries.entries()){if(typeof e.rizel?.ja!=='string')continue;const others=ls.filter((_,k)=>k!==i);const codes=redoLineIssues(e.rizel,{title:'',summary:'',others,recent});
-   if(codes.includes('opening-repeat'))opening++;if(codes.includes('stance-repeat'))phrase++;if(recent.includes(e.rizel.ja)||others.includes(e.rizel.ja))exact++;}
+   if(codes.includes('opening-repeat'))opening++;if(phraseRepeats(e.rizel.ja,[...others,...recent]).length)phrase++;if(recent.includes(e.rizel.ja)||others.includes(e.rizel.ja))exact++;}
   log(JSON.stringify({event:'RIZEL_SHOCK_LINE_CHECK',day,lines:ls.length,recent:recent.length,openingRepeats:opening,phraseRepeats:phrase,exactRepeats:exact,...(opening||phrase||exact?{level:'warning'}:{})}));}
  // The candidates at each stage (Dec 7: an empty edition must be visible in the log before the publish, not after it).
  // The planned stories' headlines by gpt-5.4 (owner, Dec 10), gpt-5.4-mini beside them for the comparison. Not after the deadline.
@@ -1247,7 +1340,7 @@ export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Dat
 /** The plan's build budget (seconds from the start of buildRedoRun, real clock): the services run under `timeout 600s`; the plan must
  * be stored, the mail sent (or the day published) in the time left. */
 export const REDO_BUILD_SECONDS=400;
-async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored,clock=Date.now}){
+async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored,clock=Date.now,readBank=()=>readApprovedBank(rizelPool())}){
  const deadline=clock()+REDO_BUILD_SECONDS*1000;
  const edition=firstEdition(mode,now);
  const since=redoWindowFrom(edition);
@@ -1260,8 +1353,14 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  const exclude=await publishedBefore(pool,day);
  const recent=await readRecent(pool,day).catch(()=>[]);
  const previous=await readPrevious(pool,day).catch(()=>[]);
+ // RESOLUTE_SHOCK_LINE_MODE (owner, Dec 10): 'none' (the default) publishes no line; 'bank' a line of the approved bank, no AI.
+ let lineBank=null;
+ if(lineMode()==='bank'){
+  let bank=null;try{bank=await readBank();}catch(e){log(JSON.stringify({event:'RIZEL_BANK_LINE',state:'unavailable',level:'warning',error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));}
+  if(bank){const usedToday=new Set(),recentTexts=new Set(await recentLineTexts(pool,day,BANK_RECENT_DAYS).catch(()=>[]));lineBank=({id,stars})=>pickBankLine({stars,day,articleId:id,usedToday,bank,recentTexts,recentDays:BANK_RECENT_DAYS,log});}
+ }
  takeAiUsage();const aiStart=Date.now();
- const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,titleCall:callJsonModel});
+ const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,titleCall:callJsonModel,withLines:REDO_LINES,lineBank});
  // The run's real AI spend per model (owner, Dec 10: the gpt-5.4 headlines' cost stays visible).
  {const usage=takeAiUsage();log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode,usd:Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000,seconds:Math.round((Date.now()-aiStart)/1000),models:usage}));}
  let planned=built.planned;
@@ -1281,6 +1380,9 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
   // The flags of a plan entry (rescue, unmeasured) follow its story (finalPlan builds new entries for fresh stories).
   const flags=id=>{const p=built.planned.find(x=>x.id===id)??first.find(x=>x.id===id);return {...(p?.rescue?{rescue:true}:{}),...(p?.unmeasured?{unmeasured:true}:{})};};
   planned=finalPlan(first.length?first:[],fresh).filter(p=>p.rizel?.ja).map(p=>({...p,...flags(p.id)}));
+  // No RIZEL line (owner, Dec 10): the first plan merged with this run's plan as built (its release, results, dedupe and selection
+  // rules), never filtered on a line.
+  if(!REDO_LINES)planned=finalPlan(first.length?first:[],built.planned.map(p=>({id:p.id,stars:p.stars,...(p.rizel?{rizel:p.rizel}:{})}))).map(p=>({...p,...flags(p.id)}));
  }
  return {built,planned,extra,stored,cache};
 }
@@ -1300,7 +1402,9 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
    return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:asRizel(p.rizel)});
   return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:p.rizel??null,owner:!!p.owner,unmeasured:p.unmeasured===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
  // Owner, Dec 8: a story is never dropped for its line. A stored AI line that fails the gate here is replaced by the safe line.
+ // Owner, Dec 10: no RIZEL line: a story without one is published without one (never given a safe line).
  for(const x of items){
+  if(!REDO_LINES&&!x.rizel?.ja)continue;
   if(x.owner||x.rizel?.by==='owner'||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).every(c=>c==='bland-line')||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).length)continue;
   let measured=[];try{measured=formatReading(x.article.market,'ja');}catch{measured=[];}
   // The safe line avoids the endings and the advice of the day's other lines (owner, Dec 8 follow-up).
@@ -1321,7 +1425,8 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
   const pick=fallbackPick({title:x.ja.title,summary:stripQ(x.ja.content),titleEn:x.article.en?.title??'',measured,others});
   if(pick&&pick.tier!=='repeat'){x.rizel=pick.line;x.article=parseRiskArticle({...x.article,rizel:asRizel(pick.line)});}
  }
- const {chosen,skipped}=choosePublished(items,x=>gateIssues(x,{question:SUMMARY_QUESTION.ja}));
+ // A line of the approved bank is the owner's (by 'owner'): published as approved, never checked as an AI line.
+ const {chosen,skipped}=choosePublished(items,x=>gateIssues(x,{question:SUMMARY_QUESTION.ja}).filter(c=>c!=='bland-line'||REDO_LINES&&x.rizel?.ja&&x.rizel.by!=='owner'));
  return {articles:chosen.map(x=>x.article),skipped,day};
 }
 /** The instant (JST, the publish day) after which a stored plan is the 06:00 final run's (its cron fires at 06:00 JST). */
@@ -1471,7 +1576,7 @@ export function redoMailText({mode,day,candidates,planned,wraps=[]}){
  planned.forEach((p,i)=>{
   const c=candidates.find(x=>x.id===p.id);if(!c)return;const when=storyTime(c.publishedAt,'ja');
   const mark=p.swappedIn?`【入れ替え】1回目のあとに出た大きなニュースです${p.swappedIn.replaced?`（「${candidates.find(x=>x.id===p.swappedIn.replaced)?.ja.title??'1回目の候補'}」と入れ替え）`:''}`:p.owner?'【オーナーの修正を反映】':p.rescue?`【予備の選択】相場を動かしたと確かめられたニュースがないため、この日のニュースから選びました${p.unmeasured?'（値動きの数字なし）':''}`:'';
-  lines.push(`${i+1}. ${c.ja.title}`,...(typeof p.titleMini==='string'&&p.titleMini!==c.ja.title?[`（見出しの比較 gpt-5.4-mini案：${p.titleMini}）`]:[]),...(mark?[mark]:[]),...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,`リゼルの一言: ${(p.rizel?.ja??'').replace(/\n/g,'\n  ')}`);
+  lines.push(`${i+1}. ${c.ja.title}`,...(typeof p.titleMini==='string'&&p.titleMini!==c.ja.title?[`（見出しの比較 gpt-5.4-mini案：${p.titleMini}）`]:[]),...(mark?[mark]:[]),...(when?[`発表: ${when}`]:[]),`要約: ${summaryText(c.ja)}`,`★${p.stars}（${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}） ${c.suggested.reason.ja}`,...(p.rizel?.ja?[`リゼルの一言: ${p.rizel.ja.replace(/\n/g,'\n  ')}`]:[]));
   const n=readingParts(c.market,'ja');if(n.length){lines.push('数字:');if(typeof p.ndxClose==='number')lines.push(`  ナスダック100　終値 ${p.ndxClose>0?'+':p.ndxClose<0?'−':''}${Math.abs(p.ndxClose).toFixed(1)}%（★の基準、QQQで計測）`);for(const l of n)lines.push(`  ${l.text}`);for(const l of Array.isArray(p.crypto)?p.crypto:[])lines.push(`  ${l}`);}else lines.push(`数字: ${numbersNote(c,'ja')}`);
   lines.push(`出典: ${c.source.publisher?c.source.publisher+' ':''}${c.url}`,`このニュースを直す: ${OWNER_PAGE_URL}?edit=${c.id}`,'');
  });
@@ -1532,7 +1637,7 @@ export async function runRedoBacktest({days,readFeed,readMoves,budgetPool,fetche
    const feed=await readFeed({since:redoWindowFrom(edition),until:now.getTime()});
    const moves=edition.session?await readMoves([edition.session]).catch(()=>null):null;
    const wraps=feedWraps(feed,edition.from,now.getTime());
-   const built=await build({titleCall:callJsonModel,feed,extra:{stories:[],wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES)});
+   const built=await build({withLines:REDO_LINES,titleCall:callJsonModel,feed,extra:{stories:[],wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES)});
    for(const p of built.planned){shown.add(p.id);if(p.rizel?.ja)lines.push(p.rizel.ja);const c=built.candidates.find(x=>x.id===p.id);if(c)stories.push({title:c.source.title,tickers:c.source.tickers??[]});}
    const entry=moves?.[edition.session]??{};
    const rowOut={day,session:edition.session,ndx:entry.ndx?.changePercent??null,nas100:entry.nas100?.changePercent??null,sox:entry.sox?.changePercent??null,wraps:wraps.length,diagnostics:{judged:built.diagnostics.judged,causal:built.diagnostics.causal,cause:built.diagnostics.cause,stories:built.candidates.length},

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {redoLineIssues,lineBans,lineEndings,STANCE_KEYS} from '../lib/resolute/shock-redo.ts';
 import {storyTerms} from '../lib/resolute/shock-picks.ts';
-import {buildRedoPlan,draftRizel,fallbackPick,fallbackRizel,redoPublishedArticles,FALLBACK_LINES,REDO_LINE_ANGLES,REDO_LINE_EXTRA_TRIES,REDO_LINE_EXTRA_CALLS} from '../services/resolute-api/shock-redo.mjs';
+import {lineRepeatFree,buildRedoPlan,draftRizel,fallbackPick,fallbackRizel,redoPublishedArticles,FALLBACK_LINES,REDO_LINE_ANGLES,REDO_LINE_EXTRA_TRIES,REDO_LINE_EXTRA_CALLS} from '../services/resolute-api/shock-redo.mjs';
 
 // Owner (Dec 8, follow-up to #1246): a RIZEL line that repeats the day's or the recent lines (ending or advice) may be published only
 // as a last resort. A redraft that still repeats gets up to two more rewrites from other angles, with the lines and the banned endings
@@ -118,8 +118,9 @@ test('plan: a line that repeats the recent days is blocked: a safe line that rep
  const recent=FALLBACK_LINES.flatMap(f=>storyTerms(JA.Micron[0],JA.Micron[1]).map(t=>f(t)[0]));
  const built=await buildRedoPlan({feed:feedOf([day.reportUpdates[1]]),now:MON,moves:MOVES,judge:allCausal,summarize,
   draft:x=>draftRizel({...x,call:async()=>({ja:'マイクロンの警告は値下がりが長引くかどうかの話です。持ち株の比重を一度確かめてください。',en:'x'})}),recent,log:l=>logs.push(JSON.parse(l))});
- assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_REPEAT_BLOCKED'),JSON.stringify(logs.map(l=>l.event)));
- for(const p of built.planned){const codes=redoLineIssues(p.rizel,{title:'',summary:'',others:[],recent});assert.ok(!codes.includes('opening-repeat')&&!codes.includes('stance-repeat')&&!recent.includes(p.rizel.ja),p.rizel.ja);}
+ // Dec 10: the opening, a characteristic phrase (phraseRepeats) and the line itself; never an empty edition.
+ assert.equal(built.planned.length,1);
+ for(const p of built.planned)assert.ok(lineRepeatFree(p.rizel,{title:'',summary:'',others:[],recent}),p.rizel.ja);
  const check=logs.find(l=>l.event==='RIZEL_SHOCK_LINE_CHECK');assert.equal(check.openingRepeats+check.phraseRepeats+check.exactRepeats,0,JSON.stringify(check));
 });
 

@@ -21,7 +21,7 @@ test('2. an event published in the previous 3 editions comes back only with a ma
  assert.equal(newDevelopment('Micron reports record quarterly revenue','Micron shares jump'),'results');
 });
 test('3. a safe line never repeats an opening or a characteristic phrase of the edition or the previous 3 days',()=>{
- assert.deepEqual([...NO_REPEAT_CODES],['opening-repeat','stance-repeat']);
+ assert.deepEqual([...NO_REPEAT_CODES],['opening-repeat','phrase-repeat']);
  const full={title:'マイクロン、記録的な売上高',summary:'マイクロンが記録的な売上高を発表しました。',titleEn:'Micron reports record revenue',measured:['マイクロン　終値 −3.4%'],others:[],recent:[]};
  const a=noRepeatSafeLine(full);assert.ok(a);
  const b=noRepeatSafeLine({...full,recent:[a.ja]});assert.ok(b);assert.notEqual(a.ja,b.ja);

@@ -70,13 +70,13 @@ test('a big chip-sector day whose company stories fill the edition: the floor\'s
  assert.equal(logs.find(l=>l.event==='RIZEL_SHOCK_MIX').companyEvicted,1);
 });
 
-test('Tesla twice (the merger news and another Tesla story): one Tesla story; logged as droppedSameCompany',async()=>{
+test('Tesla twice (the merger news and another Tesla story): one Tesla story; logged (Dec 10: merged already in the candidate list)',async()=>{
  const logs=[];
  const b=await plan([TESLA,TESLA2,NVDA,CHIPS],causal(/./),{log:l=>logs.push(JSON.parse(l))});
  const t=plannedTitles(b);
  assert.equal(t.filter(x=>/Tesla/.test(x)).length,1,t.join(' | '));
  assert.ok(t.includes(NVDA.title)&&t.includes(CHIPS.title),t.join(' | '));
- assert.ok(logs.find(l=>l.event==='RIZEL_SHOCK_MIX').droppedSameCompany>=1);
+ assert.ok(logs.find(l=>l.event==='RIZEL_SHOCK_MIX').droppedSameCompany>=1||logs.some(l=>l.event==='RIZEL_SHOCK_DEDUPE'&&l.scope==='candidates'));
  // The rule itself: the same rostered company, or the same unlisted company (SpaceX) named by both.
  assert.ok(sameCompany({title:'Tesla, SpaceX call off merger talks'},{title:'Tesla shares slide 11%',tickers:['TSLA']}));
  assert.ok(sameCompany({title:'SpaceX valuation questioned'},{title:'Tesla, SpaceX call off merger talks'}));

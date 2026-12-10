@@ -342,7 +342,8 @@ test('backtest 2: one pick per event or topic (three Fed speakers, three Nvidia 
  const built=await buildRedoPlan({feed:f,now:NOW,moves:MOVES,judge:judgeAll,summarize,draft:async({article})=>({ja:`${article.ja.title}${views[k++%4]}`,en:'x',by:'ai'})});
  const picked=built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
  assert.equal(picked.filter(t=>t.startsWith('Fed')).length,1,'one Fed item');assert.ok(picked.some(t=>t.startsWith('Marvell')),'the other slot is a different story');
- assert.equal(built.diagnostics.skipped.sameTopic,2);
+ // Dec 10: the same topic is merged in the candidate list already (one Fed candidate), so the plan skips none.
+ assert.equal(built.candidates.filter(c=>c.source.title.startsWith('Fed')&&!c.withheld).length,1);
 });
 test('backtest 3 and 4: YouTube sources and futures-only items are never picked',async()=>{
  for(const u of ['https://www.youtube.com/watch?v=x','https://youtu.be/x','https://m.youtube.com/watch?v=y',null,'not a url'])assert.equal(badSourceUrl(u),true,String(u));

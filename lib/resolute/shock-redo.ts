@@ -489,7 +489,26 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
 export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat'];
 /** Owner, Dec 10 (no repeated lines): a line that repeats an opening or a characteristic phrase of the edition's other lines or of the
  * previous 3 days' lines is never published. */
-export const NO_REPEAT_CODES: readonly string[] = ['opening-repeat', 'stance-repeat'];
+export const NO_REPEAT_CODES: readonly string[] = ['opening-repeat', 'phrase-repeat'];
+/** A characteristic phrase shared with an earlier line (owner, Dec 10; the 12/11 interim emptied the edition when 'stance-repeat', which
+ * also counts single stance words such as 配分 across 3 days, was used for it): a run of PHRASE_MIN or more characters (Japanese letters,
+ * digits not counted) that both lines contain, outside the story's own title and summary and the stance filler (「長く持つ人」). */
+export const PHRASE_MIN = 8;
+export function phraseRepeats(ja: string, prior: readonly string[], news = ''): string[] {
+  const clean = (x: string) => x.normalize('NFKC').replace(STANCE_FILLER, '\u0001').replace(/[0-9０-９.,%+\-−\s、。！？!?「」（）()]/g, '\u0001');
+  const mine = clean(typeof ja === 'string' ? ja : ''), own = (news ?? '').normalize('NFKC'), hits = new Set<string>();
+  const chars = [...mine];
+  for (const p of prior) {
+    if (typeof p !== 'string' || !p.trim()) continue;
+    const theirs = clean(p);
+    for (let i = 0; i + PHRASE_MIN <= chars.length; i++) {
+      const g = chars.slice(i, i + PHRASE_MIN).join('');
+      if (g.includes('\u0001') || own.includes(g)) continue;
+      if (theirs.includes(g)) { hits.add(g); i += PHRASE_MIN - 1; }
+    }
+  }
+  return [...hits];
+}
 /** Owner, Dec 10 (no duplicate news): an event already published in the previous 3 editions comes back only with a material new
  * development, a hard step its earlier headline did not have (results, guidance, a decision, a filing, a deal signed or ended, a
  * ruling, charges, a resignation, an official action). Words only; deterministic. */
