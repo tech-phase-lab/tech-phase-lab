@@ -222,7 +222,9 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   // The page shell shows the shared branded loader until the first feed (or its failure) is known (owner, Oct 20).
   useEffect(() => { if ((feed || failed) && wireSettled) onReady?.(); }, [feed, failed, wireSettled, onReady]);
 
-  const allRows = flashRows(feed, wire, lang).filter(row => (row.kind !== "news" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker))) && (view === "all" || row.kind === "earnings"));
+  const allRows = flashRows(feed, wire, lang).filter(row => (row.kind !== "news" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker)))
+    // Owner, Dec 10: 「決算は決算」 — earnings cards only under 「決算」; 「すべて」 is news and the monthly sales card (TSM 月次売上).
+    && (view === "earnings" ? row.kind === "earnings" : row.kind !== "earnings"));
   const rows = full ? allRows : freeFlashRows(allRows, checkedAt || Date.now());
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages);

@@ -61,15 +61,15 @@ test("a monthly sales report is its own kind 「月次売上」, never 決算; t
   assert.equal(broadcom.flash.table[0].valueTone, undefined);
 });
 
-test("the 「決算」 filter leaves the monthly report out; 「すべて」 keeps it (flash-page.tsx)", () => {
+test("the 「決算」 filter shows earnings only; 「すべて」 shows the monthly report and no earnings card (flash-page.tsx; owner, Dec 10)", () => {
   const source = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
-  assert.match(source, /view === "all" \|\| row\.kind === "earnings"/, "the 決算 tab keeps earnings rows only");
+  assert.match(source, /view === "earnings" \? row\.kind === "earnings" : row\.kind !== "earnings"/, "決算: earnings only; すべて: no earnings (owner, Dec 10)");
   assert.match(source, /row\.kind !== "news" \|\| row\.tickers\.some/, "every non-news row (monthly too) is listed under すべて");
   assert.match(source, /monthly: ja \? "月次売上" : "Monthly sales"/);
   const rows = flashRows(feed([november, avgo]), {}, "ja");
-  const filtered = view => rows.filter(row => view === "all" || row.kind === "earnings").map(row => row.tickers[0]);
+  const filtered = view => rows.filter(row => view === "earnings" ? row.kind === "earnings" : row.kind !== "earnings").map(row => row.tickers[0]);
   assert.deepEqual(filtered("earnings"), ["AVGO"]);
-  assert.deepEqual(filtered("all").toSorted(), ["AVGO", "TSM"]);
+  assert.deepEqual(filtered("all"), ["TSM"], "「決算は決算」: AVGO is not under すべて, the monthly card is");
 });
 
 test("English: the same card, Monthly sales", () => {
