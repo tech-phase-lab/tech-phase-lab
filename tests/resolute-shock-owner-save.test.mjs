@@ -34,7 +34,7 @@ test('the fix: the owner page runs inside ClerkProvider and hands Clerk\'s getTo
  assert.match(page,/if\(!isOwnerAccount\(userId\)\)return/,'owner accounts only');
  assert.match(identity,/const \{getToken\}=useAuth\(\);return <OwnerScreen edit=\{edit\} getToken=\{getToken\}\/>/);
  for(const f of [screen,pick]){assert.ok(!f.includes("redirect:'error'"),'a redirect is never thrown away as an unknown error');assert.ok(!/fetch\('\/api\/resolute\/risk\/owner(?:\/draft)?',\{method:'POST'/.test(f),'every POST goes through ownerPost');}
- assert.equal((pick.match(/ownerPost\(/g)??[]).length,3,'picks, draft and the one-story edit');assert.match(screen,/ownerPost\('\/api\/resolute\/risk\/owner',\{action:'toggle'/);
+ assert.equal((pick.match(/ownerPost\(/g)??[]).length,5,'picks, draft, the one-story edit, and the RIZEL line settings (owner, Dec 11: the page and the one-story tick)');assert.match(screen,/ownerPost\('\/api\/resolute\/risk\/owner',\{action:'toggle'/);
 });
 const response=(status,body={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 test('ownerPost: a fresh token before the POST; a 401 refreshes once more and retries once; the real reason otherwise',async()=>{
@@ -71,8 +71,8 @@ test('typed text is kept in localStorage until a save succeeds, also across a re
  assert.equal(keepDraft('2026-12-01',1,value,{store:broken}),false);assert.equal(readDraft('2026-12-01',1,{store:broken}),null);dropDraft('2026-12-01',{store:broken});
  // The page keeps every change and drops the draft only after an ok save.
  const pick=read('app/resolute/news/owner/pick.tsx');
- assert.match(pick,/else keepDraft<KeptPick>\(day\.day,day\.revision,value\);\},\[order,choice,added,ready,key,day\]\);/,'every change is kept');
- assert.match(pick,/if\(r\.ok\)\{dropDraft\(day\.day\);setMessage\(`保存しました/);
+ assert.match(pick,/else keepDraft<KeptPick>\(day\.day,day\.revision,value\);\},\[order,choice,added,overall,ready,key,day\]\);/,'every change is kept');
+ assert.match(pick,/if\(!lineNote\|\|lineNote\.startsWith\('英訳'\)\)dropDraft\(day\.day\);setMessage\(done\)/,'dropped after an ok save (a failed line save keeps it)');
  assert.match(pick,/readDraft<KeptPick>\(day\.day,day\.revision,\{anyRevision:true\}\)/);
  assert.ok(!/setMessage\(failureText[^;]*;\s*dropDraft/.test(pick),'a failed save keeps the draft');
 });

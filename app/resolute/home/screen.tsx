@@ -12,7 +12,7 @@ import MarketChartCard from './market-chart-card';
 import TodayCard,{useTodayMember} from './today-card';
 import MarketClosedNote from './market-closed-note';
 import ds from '../diagnosis.module.css';
-import {ShockCards,ShockList} from './shock-section';
+import {ShockCards,ShockList,OwnerLineSay} from './shock-section';
 import {useImpactMember} from '../features/use-impact-member';
 import {AlertsPanel,RuleTiles} from './rules-alerts';
 import { useThermometerSnapshot } from '../use-thermometer-snapshot';
@@ -74,6 +74,7 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
   {locked?<div className={s.lock}><p>🔒 {en?'The Shock Gauge is included while your alerts access is active.':'衝撃度チェッカーは、アラートの利用期間中に見られます。'}</p><p className={s.sub}>{en?'Renew for another year of the daily Shock Gauge.':'更新すると、また毎朝の衝撃度チェッカーを確認できます。'}</p><Link className={s.primary} href={renewalHref(locale)}>{en?'Renew for one year':'1年分を更新する'}{displayOffer?`　${en?'$'+displayOffer.en:displayOffer.ja.toLocaleString('ja-JP')+'円'}`:''}</Link></div>:<>
    {available&&prev?<p className={s.notice} role="note" data-previous-edition={feed.date??''}><b>{prev.label}</b>　{prev.line}</p>:null}
    {available&&feed.articles.length>0?(pc?<ShockCards feed={feed} locale={locale} sample={displaySample} member={impactMember}/>:<ShockList feed={feed} locale={locale} sample={displaySample} member={impactMember}/>):<p role="status">{riskStatus(en,status,feed?.state)}</p>}
+   {available&&feed.articles.length>0?<OwnerLineSay feed={feed} locale={locale} sample={displaySample}/>:null}
    {displaySample?<p className={s.notice}>{feed?.date} · {en?'Display sample':'表示見本'}</p>:null}
   </>}
  </div>;
