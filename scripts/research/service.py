@@ -2798,10 +2798,11 @@ class AutomaticMonitor:
             return None
         error_code = None
         silent = False
+        pushed_opening = False
         try:
             if self.notification_config.get("mode") == "web-push":
-                decision, until = incident_delivery.hold_decision(
-                    claim, self.state["startedAt"], datetime.fromisoformat(attempted_at.replace("Z", "+00:00")))
+                attempted = datetime.fromisoformat(attempted_at.replace("Z", "+00:00"))
+                decision, until = incident_delivery.hold_decision(claim, self.state["startedAt"], attempted)
                 if decision == "hold":
                     # Not yet: put back unchanged until the hold ends (a restart or a one-minute flap resolves inside it).
                     with self.db_lock, monitor.connect(self.db_path) as db:
@@ -2811,11 +2812,15 @@ class AutomaticMonitor:
                 with self.db_lock, monitor.connect(self.db_path) as db:
                     devices = release_watch.owner_devices(db)
                     unpaired = claim["transition"] == "resolved" and not monitor.opening_was_pushed(db, claim["key"], claim["revision"])
-                if decision == "drop" or unpaired:
-                    silent = True  # the owner never saw the alert: no alert and no 「復旧」 either
+                    # Dec 10 (owner): one push per incident per day; a reopening the same JST day stays in the log and the store.
+                    repeated = claim["transition"] == "opened" and incident_delivery.pushed_today(db, claim["key"], attempted)
+                if decision == "drop" or unpaired or repeated:
+                    silent = True  # the owner never saw the alert (or already did today): no alert and no 「復旧」 either
                 else:
                     silent = not incident_delivery.send_owner_push(claim, devices, self.noted(web_push.send))
-                print(incident_delivery.log_line(claim, "silent" if silent else "pushed"), flush=True)
+                    pushed_opening = not silent and claim["transition"] == "opened"
+                print(incident_delivery.log_line(claim, "repeated" if repeated and decision != "drop" and not unpaired
+                                                 else "silent" if silent else "pushed"), flush=True)
             else:
                 transport(self.notification_config, claim)
         except incident_delivery.DeliveryUnavailable:
@@ -2831,6 +2836,8 @@ class AutomaticMonitor:
             )
             if outcome == "delivered" and silent:
                 monitor.mark_incident_notification_silent(db, claim)
+            if outcome == "delivered" and pushed_opening:
+                incident_delivery.note_pushed(db, claim["key"], datetime.fromisoformat(attempted_at.replace("Z", "+00:00")))
         with self.state_lock:
             notification = self.state["notification"]
             notification["attempts"] += 1

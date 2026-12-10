@@ -8,6 +8,10 @@ push or webhook), once per opening and once when it is resolved. The job then ex
 Client (the cron container):  RESEARCH_CRON_REPORT_URL (the monitor's base URL, https) and RESEARCH_CRON_REPORT_TOKEN.
 Server (the monitor):          RESEARCH_CRON_REPORT_TOKEN (the same value, at least 32 characters). Unset: the route answers 404.
 
+Dec 10 (owner): only the checks on incident_delivery.OWNER_PUSH (a member-facing failure such as earnings gaps, the home band or a wrong
+PRO comparison figure) reach the owner's phone; the others (self-check regressions, slow or "delayed" snapshots, monitor health) are
+recorded in the incident store and the log only.
+
 Only a fixed job name, ok and fixed check names travel; never titles, URLs, figures or environment values. When the report
 cannot be delivered (not configured, monitor unreachable) the caller keeps the old behaviour and exits 1, so a problem is never
 silent.
