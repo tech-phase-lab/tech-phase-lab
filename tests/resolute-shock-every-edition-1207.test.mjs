@@ -6,7 +6,7 @@ import {priorityTopics,bigTechEvent} from '../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../lib/resolute/shock-news-kind.ts';
 import {gateIssues,rescueStars,RESCUE_MAX_STARS} from '../lib/resolute/shock-redo.ts';
 import {editionIntake} from '../services/resolute-api/shock-candidates.mjs';
-import {buildRedoPlan,draftRizel,judgeOrder,runRedoMail,redoPublishedArticles,REDO_JUDGE_STORIES,REDO_MIN_POOL,RESCUE_REASON} from '../services/resolute-api/shock-redo.mjs';
+import {buildRedoPlan,draftRizel,judgeOrder,runRedoMail,redoPublishedArticles,REDO_JUDGE_STORIES,REDO_MIN_POOL,RESCUE_REASON,WEEKEND_REASON} from '../services/resolute-api/shock-redo.mjs';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 import {createReportReader,SHOCK_WATCH_TICKERS,REPORT_ROSTER_MAX,TRENDING_URL} from '../services/resolute-api/rizel-report-source.mjs';
 
@@ -44,7 +44,8 @@ test('12/7 edition (diagnostics: judged 11, causal 0, lines 0, dayStars 0, carry
  const first=built.candidates.find(c=>c.id===built.planned[0].id);
  assert.match(first.source.title,/Anthropic/,'the big-tech / AI-lab story comes first');
  assert.ok(built.planned.every(p=>p.rescue===true&&p.unmeasured===true&&p.stars>=1&&p.stars<=RESCUE_MAX_STARS));
- assert.deepEqual(first.suggested.reason,RESCUE_REASON);
+ // Dec 10 (owner, production backtest): an edition whose session an earlier edition covered (Monday JST) says so, not 「確かめられたニュースがなく」.
+ assert.deepEqual(first.suggested.reason,WEEKEND_REASON);
  // Opinion (a question headline) and a crypto story without an extreme bitcoin move are never picked.
  const titles=built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title);
  assert.ok(!titles.some(t=>/\?$|Bitcoin/.test(t)),titles.join(' | '));

@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
+import {macroStars,isMajorFiling} from '../lib/resolute/shock-macro.ts';
+import {redoLineIssues,redoTitleIssues,naturalJaTitle} from '../lib/resolute/shock-redo.ts';
+import {buildRedoPlan,runRedoBacktest} from '../services/resolute-api/shock-redo.mjs';
+import {STUB_LINES,stubDraft} from './fixtures/rizel-line-stub.mjs';
+
+// Owner, Dec 10: the production backtest of 38886dc (12/1–12/10, Railway RIZEL_SHOCK_REDO_BACKTEST) did not pass. These tests hold
+// each fix: ★5 needs the broad index; big companies' results and filings reach the final pick; the cause of a big day leads; weekend
+// editions say what they are; natural Japanese headlines, never our own indexes; tighter RIZEL line checks; English-only headlines
+// translated; the backtest runs the 06:30 path and logs its spend.
+
+test('★5 for a rate change needs the broad index ±2% (NDX / TP大型株100), never the chip index alone (12/10: SOX +3.2% → ★4)',()=>{
+ assert.equal(macroStars('fomc','raise',{ndx:0.6,sox:3.2}),4);
+ assert.equal(macroStars('fomc','raise',{ndx:1.1,sox:3.5}),4);
+ assert.equal(macroStars('fomc','raise',{ndx:-2.1,sox:-1}),5);
+ assert.equal(macroStars('fomc','raise',{ndx:null,sox:5}),4);
+});
+
+test('a big company\'s major filing is recognised (10-Q, late report, material weakness, $1 salary); a preview is not',()=>{
+ for(const t of ['Nvidia files 10-Q on time; Jensen Huang base salary set at $1','Nvidia misses quarterly report deadline','Nvidia discloses material weakness in internal controls','Nvidia delays 10-Q filing'])assert.ok(isMajorFiling(t),t);
+ for(const t of ['Nvidia shares rise on AI demand','What to expect from Nvidia earnings next week'])assert.ok(!isMajorFiling(t),t);
+});
+
+test('headlines: our own indexes are never the news; Chinese wording and 「2.2百万台」 are not Japanese, and are fixed by rule',()=>{
+ assert.ok(redoTitleIssues('TP大型株100とTP半導体40上昇').includes('own-index'));
+ const bad='テスラ2.2百万台召回請願を却下';
+ assert.ok(redoTitleIssues(bad).includes('unnatural'));
+ assert.equal(naturalJaTitle(bad),'テスラ220万台リコール請願を却下');
+ assert.ok(!redoTitleIssues(naturalJaTitle(bad)).includes('unnatural'));
+ assert.ok(!redoTitleIssues('アマゾン、インドのKindleストアを閉鎖').length);
+});
+
+const FACTS_TSLA={title:'スペースXとテスラ、統合交渉終了',summary:'テスラとスペースXは統合に向けた交渉を終えました。',titleEn:'Tesla, SpaceX end merger talks',measured:['SPCX　終値 +5.4%']};
+const FACTS_MSFT={title:'データセンターの騒音でMSFT提訴',summary:'ニュージャージー州の住民が、データセンターの騒音を理由にマイクロソフトを提訴しました。住民の一人は5歳の娘が眠れないと訴えています。',titleEn:'New Jersey residents sue Microsoft over data center noise',measured:['MSFT　終値 +4.0%']};
+const FACTS_AMZN={title:'アマゾン、AWSのAIツールと好調な決算で上昇',summary:'アマゾン株はブラックフライデーの売上とAWSのAIツールで上がりました。',titleEn:'Amazon stock gains',measured:['AMZN　終値 +1.8%']};
+const FACTS_NVDA={title:'エヌビディア元幹部、外国代理人法を捜査',summary:'FBIはエヌビディアの元幹部Aliceを外国代理人法違反の疑いで捜査しています。',titleEn:'FBI probes former Nvidia executive under foreign agent law',measured:[]};
+const FACTS_BTC={title:'ビッグテックの暗号警告でビットコイン下落',summary:'暗号化をめぐるビッグテックの警告で、ビットコインが急落しました。',titleEn:'Bitcoin falls',measured:['ビットコイン　−10.3%','1BTC＝52,853ドル']};
+const codes=(ja,facts)=>redoLineIssues({ja},facts);
+
+test('RIZEL lines of the production backtest that broke the rules are now caught by code',()=>{
+ // Outlet names and who reported it.
+ assert.ok(codes('一言で斬るなら、月曜の+1.8%は売上の強さとAWSのAIツールが支えました。Invezzが伝えた好調な決算が次の焦点です。',FACTS_AMZN).includes('source-name'));
+ // A number from another story (the Fed's 0.25% from a wrap) and an 「Xではなく」 whose X is not in the story.
+ const t=codes('0.25%の話ではなく、統合交渉終了がSPCXを+5.4%まで押し上げました。テスラとスペースXの一体感に見直しが入った形です。',{...FACTS_TSLA,wraps:['Fed raises rates by 0.25%']});
+ assert.ok(t.includes('number'),t.join());assert.ok(t.includes('contrast-foreign'),t.join());
+ // A measured move set against a private person's family.
+ const m=codes('争点は4.0%高ではなく、DataOne近くの騒音で5歳の娘が眠れない点です。MSFTの強さより、訴訟で何が認められるかを見ます。',FACTS_MSFT);
+ assert.ok(m.includes('contrast-foreign'),m.join());assert.ok(m.includes('private-person'),m.join());
+ // A private person's name.
+ assert.ok(codes('これはエヌビディアだけの話ではありません。元幹部のAliceをFBIが外国代理人法で捜査しており、メガスピードにも警戒が広がります。',FACTS_NVDA).includes('private-person'));
+ // A price level as a verdict.
+ assert.ok(codes('急速なAIの警告で、ビットコインは−10.3%まで崩れました。暗号の弱点が表に出た形で、1BTC＝52,853ドルが重いです。',FACTS_BTC).includes('price-level'));
+ // A good line passes these checks.
+ const ok=codes('テスラとスペースXの統合が消えても、SPCXの+5.4%は交渉の終わりを安心材料と読んだ動きです。私は両社の資金の流れを別々に見ます。',FACTS_TSLA);
+ for(const c of ['source-name','number','contrast-foreign','private-person','price-level'])assert.ok(!ok.includes(c),`${c}: ${ok.join()}`);
+});
+
+// ---- The 06:30 final pick (12/10 replay with a model that prefers other stories). ----
+const Q=SUMMARY_QUESTION.ja;
+const NOW=new Date('2026-12-09T21:30:00Z'),SESSION='2026-12-09',PREV='2026-12-08';
+const moves={[SESSION]:{ndx:{changePercent:0.6},nas100:{previousDate:PREV,changePercent:1.1,typicalPercent:0.9,up:70,down:30,total:100},sox:{previousDate:PREV,changePercent:3.2,typicalPercent:2,up:35,down:5,total:40},fear:{level:20,previousLevel:22},
+ stocks:{NVDA:{previousDate:PREV,changePercent:1.1,typicalPercent:2.4},MRVL:{previousDate:PREV,changePercent:1.5,typicalPercent:3}}}};
+const BODY='The report gave the details of what happened, named the companies and officials involved, and described how investors reacted during Wednesday\'s session. ';
+const row=(title,publishedAt,{tickers=[],publisher='CNBC',text=null}={})=>({title,bodyEn:text??`${title}. ${BODY.repeat(8)}`,url:`https://news.example/${encodeURIComponent(title).slice(0,70)}`,publishedAt,publisher,tickers,lane:tickers.length?'company':'market',sentiment:'positive'});
+const FOMC={id:'fomc-2026-12-09',titleJa:'FOMC 政策金利（12月会合）',titleEn:'FOMC rate decision (December 2026)',sourceName:'FRB',releasedAt:'2026-12-09T19:00:00Z',
+ resultJa:'政策金利を0.25ポイント引き上げ（3.75〜4.00%）',resultEn:'Policy rate raised: target range 3.75% to 4.00%',detailJa:'FRBの声明文から取得。',detailEn:'x',
+ sourceUrl:'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',sources:[{publisher:'Federal Reserve',title:'Federal Reserve issues FOMC statement',url:'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm'}],verifiedOn:'2026-12-09'};
+const feedOf=items=>({ok:true,enabled:false,items:[],officialUpdates:[],eventResults:[FOMC],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
+const FED_POST=row('Fed raises rates by a quarter point, signals two more hikes in 2027','2026-12-09T19:12:00.000Z',{publisher:'Reuters',text:'The Federal Reserve raised its benchmark rate by a quarter point on Wednesday and signaled two more rate hikes in 2027. '+BODY.repeat(8)});
+const AVGO=row('Broadcom reports fiscal fourth-quarter results','2026-12-09T21:12:00.000Z',{tickers:['AVGO']});
+const NVDA=row('Nvidia files 10-Q on time; Jensen Huang base salary set at $1','2026-12-09T20:40:00.000Z',{publisher:'Reuters',tickers:['NVDA']});
+const MRVL=row('Marvell and Intel rise on earnings hopes','2026-12-09T17:40:00.000Z',{tickers:['MRVL']});
+const WARSH=row('Warsh says inflation is too high','2026-12-09T20:10:00.000Z');
+const JA=[[/^Fed raises/,'FRB、利上げを決定','FRBは政策金利を引き上げました。'],[/^Broadcom/,'ブロードコム、第4四半期決算を発表','ブロードコムは第4四半期決算を発表しました。'],
+ [/^Nvidia files/,'エヌビディア、10-Qを期限内に提出','エヌビディアは四半期報告書を期限内に提出し、ジェンセン・フアンCEOの基本給を1ドルとしました。'],
+ [/^Marvell/,'マーベルとインテル、業績期待で上昇','マーベルとインテルの株が業績への期待で上がりました。'],[/^Warsh/,'ウォーシュ氏、インフレは高すぎる','ウォーシュ氏はインフレが高すぎると述べました。']];
+const summarize=async c=>{const [,title,content]=JA.find(([re])=>re.test(c.title))??[null,'米国株、上昇','米国株が上がりました。'];
+ return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:c.publisher??'CNBC',content:`${content}\n${Q}`,date:'2026年12月10日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 9, 2026'}});};
+const causal=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:!/^(?:Broadcom|Nvidia files)/.test(s.title),adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
+const FOMC_LINE='サプライズは上げたこと自体ではありませんでした。私が重く見るのは2027年も2回という見通しで高い金利の時期が長引く点です。';
+/** A fake gpt-5.4 that prefers the Fed speaker and Marvell to Broadcom and Nvidia. */
+function preferOthers(){
+ const calls=[];
+ const call=async args=>{calls.push(args);const input=JSON.parse(args.input);
+  if(args.name==='resolute_shock_pick'){const key=re=>input.candidates.find(c=>re.test(c.headlineEn))?.key;
+   return {picks:[{key:key(/^FOMC|^Fed raises|Policy rate/),kind:'policy-change',title:'FRBが利上げ'},{key:key(/^Warsh/),kind:'other',title:'ウォーシュ氏、インフレは高すぎる'},{key:key(/^Marvell/),kind:'company-event',title:'マーベルとインテル、業績期待で上昇'}].filter(p=>p.key)};}
+  if(args.name==='resolute_shock_lines')return {lines:input.stories.map(s=>({key:s.key,ja:/FOMC/.test(s.title)?FOMC_LINE:/ブロードコム/.test(s.title)?STUB_LINES.scale('ブロードコム'):/エヌビディア/.test(s.title)?STUB_LINES.who('エヌビディア'):STUB_LINES.past('マーベル')}))};
+  throw Error('UNEXPECTED');};
+ return {calls,call};
+}
+const mini=async args=>{const input=JSON.parse(args.input);if(args.name==='resolute_shock_lines_en')return {en:input.lines.map((_,i)=>`English line ${i+1}.`)};throw Error('UNEXPECTED');};
+
+test('12/10 at 06:30: Broadcom\'s results and Nvidia\'s 10-Q reach the final pick even when the model prefers other stories; FOMC ★4 leads',async()=>{
+ const s=preferOthers();
+ const b=await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:s.call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ const got=b.planned.map(p=>({p,c:b.candidates.find(c=>c.id===p.id)}));
+ assert.equal(got[0].p.macro,'fomc');assert.equal(got[0].p.stars,4,'SOX +3.2% alone never makes the FOMC ★5');
+ const titles=got.map(x=>x.c.source.title);
+ assert.ok(titles.some(t=>/^Broadcom/.test(t)),titles.join(' | '));assert.ok(titles.some(t=>/^Nvidia files/.test(t)),titles.join(' | '));
+ assert.ok(got.every(x=>x.p.rizel?.ja),"every story has its line");
+ assert.equal(got.find(x=>/^Broadcom/.test(x.c.source.title)).p.unmeasured,true,"results after the close are published without numbers");
+});
+
+test('an English-only story is translated (gpt-5.4-mini headline) instead of being withheld as not-japanese',async()=>{
+ const EN=row('Nvidia, OpenAI and the anatomy of a market panic','2026-12-09T18:00:00.000Z',{tickers:['NVDA']});
+ const sum=async c=>/anatomy/.test(c.title)?null:summarize(c);
+ const b=await buildRedoPlan({feed:feedOf([FED_POST,EN]),now:NOW,moves,judge:causal,summarize:sum,draft:stubDraft,log:()=>{},translate:async({titles})=>titles.map(t=>/anatomy/.test(t)?'エヌビディアとOpenAI、相場急落の構図':null)});
+ const c=b.candidates.find(k=>/anatomy/.test(k.source.title));
+ assert.ok(c,'listed');assert.equal(c.withheld??null,null);assert.equal(c.ja.title,'エヌビディアとOpenAI、相場急落の構図');
+});
+
+test('the backtest runs the 06:30 final path (strong) and logs RIZEL_SHOCK_AI_USAGE per day and in total',async()=>{
+ const logs=[],seen=[];
+ const build=async o=>{seen.push(o.strong);return {planned:[],candidates:[],diagnostics:{judged:0,causal:0,cause:'ai'}};};
+ await runRedoBacktest({days:['2026-12-09','2026-12-10'],readFeed:async()=>({items:[]}),readMoves:async()=>({}),budgetPool:null,build,log:l=>logs.push(JSON.parse(l))});
+ assert.deepEqual(seen,[true,true]);
+ const usage=logs.filter(l=>l.event==='RIZEL_SHOCK_AI_USAGE');
+ assert.deepEqual(usage.map(u=>u.mode),['backtest','backtest','backtest-total']);
+ assert.equal(usage[2].days,2);
+});

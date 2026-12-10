@@ -279,7 +279,9 @@ export function lineBans(ja: string, facts: RedoLineFacts): { endings: string[];
   return { endings: endings.slice(0, 20), stances: stances.slice(0, 20) };
 }
 /** News outlets (owner, Dec 10: 「Reutersの値動きに乗る場面ではありません」: an outlet has no price move). A line never names one. */
-export const OUTLET_NAMES = /\b(?:Reuters|Bloomberg|Barron'?s|CNBC|Seeking Alpha|MarketWatch|Wall Street Journal|WSJ|Financial Times|FT|Yahoo(?: Finance)?|Benzinga|Motley Fool|Investopedia|AP|Associated Press|Nikkei|Fox Business|Forbes|Business Insider|Investor'?s Business Daily|Zacks|TipRanks)\b|ロイター|ブルームバーグ|バロンズ|ウォール・ストリート・ジャーナル|日経|シーキング・アルファ|マーケットウォッチ|ヤフー/;
+export const OUTLET_NAMES = /\b(?:Reuters|Bloomberg|Barron'?s|CNBC|CNN|Seeking Alpha|MarketWatch|Wall Street Journal|WSJ|Financial Times|FT|Yahoo(?: Finance)?|Benzinga|Motley Fool|Investopedia|AP|Associated Press|Nikkei|Fox Business|Forbes|Fortune|Axios|Business Insider|Insider Monkey|Investor'?s Business Daily|Zacks|TipRanks|Invezz|Proactive(?: Investors)?|TechXplore|FXEmpire|FX Empire|Stock ?Analysis|Investing\.com|Kiplinger|TheStreet|NY ?Post|New York Post|New York Times|NYT|Washington Post|Guardian|BBC|Politico|The Information|Electrek|TechCrunch|Verge|Engadget|Teslarati|CoinDesk|Decrypt|The Block|Cointelegraph|Business Wire|PR Newswire|GlobeNewswire|Globe Newswire)\b|ロイター|ブルームバーグ|バロンズ|ウォール・ストリート・ジャーナル|日経|シーキング・アルファ|マーケットウォッチ|ヤフー/i;
+/** A line that cites who reported the news (owner, Dec 10 backtest: 「Invezzが伝えた好調な決算」): never, whatever the outlet. */
+export const REPORTED_BY = /(?:が|の)(?:伝え|報じ)|報道によると|報道では|によると/;
 /** The headline copied into the line (owner, Dec 10: 「米連邦準備制度の利上げ方針と政策見通し更新を見て」 under the headline
  * 「米連邦準備制度が利上げ方針を発表へ、政策見通し更新」): a run of 8 or more characters of the headline, or two runs of 5 or more,
  * company names aside. */
@@ -348,7 +350,9 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (sentences.some(s => INVERSION.test(s.replace(/[。！？!?]+$/u, '')))) codes.push('inversion');
   if ((t.match(/ルール/g) ?? []).length > 1) codes.push('rule-word');
   // Only fetched facts: every number in the line is in the title, the summary, the measured lines or the wraps.
-  const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? []), ...(facts.wraps ?? [])].join(' ').normalize('NFKC');
+  // Owner, Dec 10 (production backtest: 「0.25%の話ではなく…」 under a Tesla story took the Fed's 0.25% from a market wrap): the
+  // story's own facts only (title, summary, measured lines), never the wraps.
+  const source = [facts.title, facts.summary, facts.titleEn ?? '', ...(facts.measured ?? [])].join(' ').normalize('NFKC');
   if ((t.match(/\d+(?:[.,]\d+)*/g) ?? []).some(n => !source.includes(n))) codes.push('number');
   // A number or a fact of this story (a company, a product, a place, the event, a figure of the title or summary).
   const terms = lineTerms(facts);
@@ -367,12 +371,45 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if ([...(facts.others ?? []), ...(facts.recent ?? [])].some(o => typeof o === 'string' && o.trim() && (key && openingKey(o) === key || shape && openingShape(o) === shape))) codes.push('opening-repeat');
   if (titleEcho(ja, facts)) codes.push('title-echo');
   if (titleCopy(ja, facts)) codes.push('title-copy');
-  if (OUTLET_NAMES.test(t)) codes.push('source-name');
+  if (OUTLET_NAMES.test(t) || REPORTED_BY.test(t)) codes.push('source-name');
+  // 「Xではなく」 whose X is not in this story's title or summary (owner, Dec 10: 「4.0%高ではなく…5歳の娘」).
+  if (contrastIssue(t, facts)) codes.push('contrast-foreign');
+  // A private person (owner, Dec 10: 「元幹部のAlice」「5歳の娘」): never named or described in a line.
+  if (privatePerson(t, facts)) codes.push('private-person');
+  // A price level as a verdict (owner, Dec 10: 「1BTC＝52,853ドルが重いです」).
+  if (PRICE_LEVEL.test(t)) codes.push('price-level');
   // Never like another line of the day or of the recent 15 (owner, Dec 10).
   if (nearRepeat(ja, [...(facts.others ?? []), ...(facts.recent ?? [])])) codes.push('near-repeat');
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
   return [...new Set(codes)];
 }
+
+/** The X of 「Xではなく」 (back to the sentence start or the last 、), when that X is not in the story: a number of X absent from the
+ * title and summary (a measured move alone is not the story's subject), or no word of X in them. */
+export function contrastIssue(t: string, facts: { title: string; summary: string; titleEn?: string }): boolean {
+  const own = `${facts.title} ${facts.summary} ${facts.titleEn ?? ''}`.normalize('NFKC');
+  for (const m of t.matchAll(/([^。、！？!?]{1,30}?)(?:の話|という話|のこと)?ではなく/gu)) {
+    const x = m[1].replace(/^(?:本当の|今日の|この日の|問題は|焦点は|争点は|驚きは)/u, '');
+    const nums = x.match(/\d+(?:[.,]\d+)*/g) ?? [];
+    if (nums.length) { if (nums.some(n => !own.includes(n))) return true; continue; }
+    const words = x.match(/[\p{Script=Han}\p{Script=Katakana}ー]{2,}|[A-Za-z]{2,}/gu) ?? [];
+    if (words.length && !words.some(w => own.includes(w) || [...w].length >= 3 && own.includes(w.slice(0, 2)))) return true;
+  }
+  return false;
+}
+/** Family words and a person's role followed by a personal name (owner, Dec 10). A public figure the headline names is allowed. */
+const FAMILY = /\d+\s*歳の|娘|息子|妻|家族|子ども|子供|母親|父親|遺族/u;
+const ROLE_NAME = /(?:幹部|社員|従業員|職員|女性|男性|技術者)の?([A-Z][a-z]+|[\p{Script=Katakana}ー]{2,}・[\p{Script=Katakana}ー]{2,})/u;
+const PERSON_NAME_HINT = /の$|氏$|さん$|元$/u;
+export function privatePerson(t: string, facts: { title: string; titleEn?: string }): boolean {
+  if (FAMILY.test(t)) return true;
+  const m = ROLE_NAME.exec(t);
+  if (m && !`${facts.title} ${facts.titleEn ?? ''}`.normalize('NFKC').includes(m[1])) return true;
+  // A Latin given name (capitalised, lower-case after) after 「の」「元」 that the Japanese headline does not carry.
+  const title = (facts.title ?? '').normalize('NFKC');
+  return (t.match(/\b[A-Z][a-z]{2,}\b/g) ?? []).some(w => !title.includes(w) && PERSON_NAME_HINT.test(t.slice(Math.max(0, t.indexOf(w) - 6), t.indexOf(w))));
+}
+export const PRICE_LEVEL = /1\s*BTC\s*[=＝]|[\d,]+(?:\.\d+)?\s*ドル(?:が|は)(?:重|軽|壁|節目|支え|天井|底)/u;
 
 
 // ---- The headline (owner, Dec 5: 「Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念」 should be only the cause). ----
@@ -437,7 +474,26 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
   // A teaser or a preview instead of the facts (owner, Dec 10: 「FRB、Nvidia、Micron？株式市場は一波乱の様相」).
   if (isTeaserTitle(t)) codes.push('teaser');
+  // Owner, Dec 10 (production backtest): our own indexes are never the news (「TP大型株100とTP半導体40上昇」), and the headline is
+  // natural Japanese (the 12/6 Tesla recall headline used the Chinese word for recall and "2.2 hyaku-man dai").
+  if (OWN_INDEX.test(t)) codes.push('own-index');
+  if (UNNATURAL_JA.test(t)) codes.push('unnatural');
   return codes;
+}
+/** RESOLUTE's own indexes (TP大型株100, TP半導体40, TP…). */
+export const OWN_INDEX = /TP\s*(?:大型株|半導体|[\p{Script=Han}\p{Script=Katakana}ー]{2,})\s*\d+/u;
+/** Chinese words and number forms that are not Japanese in a headline: the Chinese words for recall, share price, revenue, earnings report, chip, and "2.2 hyaku-man". */
+// Built from code points: these characters are not in RESOLUTE's font subset and are never shown (tests/resolute-font-coverage).
+const cp = (...c: number[]) => String.fromCharCode(...c);
+const HYAKU = cp(0x767e), SEN = cp(0x5343), RECALL_ZH = cp(0x53ec, 0x56de);
+export const UNNATURAL_JA = new RegExp(`${RECALL_ZH}|${cp(0x80a1, 0x4ef7)}|${cp(0x8425, 0x6536)}|${cp(0x8d22, 0x62a5)}|${cp(0x82af, 0x7247)}|\\d+\\.\\d+\\s*(?:${HYAKU}|${SEN})万|\\d+\\s*${HYAKU}万(?!円|ドル)`, 'u');
+/** The fixes that can be made by rule: the Chinese recall word becomes リコール, "2.2 hyaku-man dai" becomes 「220万台」. */
+export function naturalJaTitle(title: string): string {
+  if (typeof title !== 'string') return title;
+  return title.replace(new RegExp(RECALL_ZH, 'gu'), 'リコール').replace(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${HYAKU}万|${SEN}万)`, 'gu'), (all, n: string, unit: string) => {
+    const v = Number(n) * (unit === `${HYAKU}万` ? 100 : 1000);
+    return Number.isFinite(v) && Math.abs(v - Math.round(v)) < 1e-9 ? `${Math.round(v)}万` : all;
+  });
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
  * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */

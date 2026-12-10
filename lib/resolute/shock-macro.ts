@@ -226,7 +226,10 @@ const absMax = (...v: (number | null | undefined)[]) => Math.max(0, ...v.filter(
  * the kind only). */
 export function macroStars(kind: MacroKind, action: PolicyAction | null, { ndx = null, sox = null, guidance = null, result = null, previous = null, reportText = '' }: { ndx?: number | null; sox?: number | null; guidance?: string | null; result?: Pick<MacroResult, 'resultJa'> | null; previous?: Pick<MacroResult, 'resultJa'> | null; reportText?: string } = {}): number {
   const move = absMax(ndx, sox);
-  if ((kind === 'fomc' || kind === 'boj') && (action === 'raise' || action === 'lower')) return move >= STAR_TABLE.bigDayMove ? STAR_TABLE.policyChangeBigDay : STAR_TABLE.policyChange;
+  // Proposal change (owner, Dec 10 production backtest: the 12/10 FOMC is ★4 although SOX rose 3.2%): ★5 only when the broad index
+  // (the NASDAQ-100's close, else TP大型株100's) moved ±2% or more; the chip index alone never makes a rate decision ★5.
+  const broad = typeof ndx === 'number' && Number.isFinite(ndx) ? Math.abs(ndx) : 0;
+  if ((kind === 'fomc' || kind === 'boj') && (action === 'raise' || action === 'lower')) return broad >= STAR_TABLE.bigDayMove ? STAR_TABLE.policyChangeBigDay : STAR_TABLE.policyChange;
   if (kind === 'fomc' || kind === 'boj') return guidance ? STAR_TABLE.holdWithDots : STAR_TABLE.hold;
   // Owner, Dec 10: an indicator's ★ comes from its result (against the previous release and the consensus an after-event report
   // states); the market's move may only add one on top of a result that already earned ★3, never be the reason alone.
@@ -314,6 +317,10 @@ export function earningsStars(move: number | null, { sox = null }: { sox?: numbe
 /** A results story: the headline reports a company's results or guidance (not a preview). */
 const RESULTS_WORDS = /\b(?:earnings|results|revenue|sales|guidance|forecasts?|outlook|quarter(?:ly)?|Q[1-4]|beats?|miss(?:es|ed)?|profit|EPS)\b|決算|売上高|業績|ガイダンス/i;
 export const isResultsStory = (title: string) => RESULTS_WORDS.test(NFKC(title)) && !isPreviewHeadline(title) && !/\b(?:ahead of|preview|what to expect|before)\b|発表前/i.test(NFKC(title));
+/** A big company's major filing or disclosure (owner, Dec 10: the moomoo reference had Nvidia's 10-Q filed with Huang's $1 salary):
+ * a 10-Q / 10-K / 8-K / 20-F, a late or delayed quarterly or annual report, a material weakness or a restatement, the CEO's pay. */
+export const MAJOR_FILING = /\b(?:10-?Q|10-?K|8-?K|20-?F)\b|\b(?:quarterly|annual) (?:report|filing)\b|\bmaterial weakness(?:es)?\b|\brestat(?:e|es|ed|ement)\b|\b(?:late|delayed?|misse[sd]) (?:its )?(?:filing|10-?Q|report)|\bfiling (?:delay|deadline)\b|\$1 (?:annual )?salary\b|\bsalary of \$1\b|四半期報告書|年次報告書|内部統制|重大な不備/i;
+export const isMajorFiling = (title: string) => MAJOR_FILING.test(NFKC(title)) && !isPreviewHeadline(title);
 /** The after-hours / pre-market move an article states for the stock ("shares fell 9% after hours", "down 7.5% in extended trading"),
  * signed; null when it states none. */
 export function statedAfterHoursMove(text: string): number | null {
