@@ -113,17 +113,20 @@ test("株価ボード: every company's Japanese name is one that stock search ma
   for (const ticker of ["AAPL", "AMZN", "RKLB", "COHR", "SPCX"]) assert.equal(japaneseNamesOf(ticker).length, 0, `${ticker}: search-only, never used to match headlines`);
 });
 test("メガテック: 2 × 4 with メガテック平均, the plain average of the seven changes and of their day lines (% from each previous close)", () => {
-  const tiles = Object.fromEntries(BOARD_TICKERS.mega.map((t, i) => [t, { price: 100, percentChange: i - 3, previousClose: 100, points: [100, 100 + i, 100 + 2 * i], high: null, low: null }]));
-  tiles.TSLA = { ...tiles.TSLA, points: [100, 101, 102, 103, 104] };
+  // Each line ends at its own price (alignedTile), so its last point in % is the stock's change.
+  const tiles = Object.fromEntries(BOARD_TICKERS.mega.map((t, i) => [t, { price: 100 + 2 * (i - 3), percentChange: 2 * (i - 3), previousClose: 100, points: [100, 100 + (i - 3), 100 + 2 * (i - 3)], xs: [0, 0.25, 0.5], high: null, low: null }]));
   const avg = megaAverage(tiles);
-  assert.equal(avg.percentChange, 0, "(−3 −2 −1 0 1 2 3) / 7");
+  assert.equal(avg.percentChange, 0, "(−6 −4 −2 0 2 4 6) / 7");
   assert.equal(avg.members, 7);
-  assert.equal(avg.points.length, 5, "stretched to the longest line");
-  assert.ok(near(avg.points[0], 0) && near(avg.points.at(-1), (0 + 2 + 4 + 6 + 8 + 10 + 4) / 7), "first and last points averaged in %");
+  assert.ok(near(avg.points[0], 0) && near(avg.points.at(-1), avg.percentChange), "the line ends at the average shown");
+  assert.ok(near(avg.xs.at(-1), 0.5), "at the same moment as its stocks' lines");
   assert.equal(avg.previousClose, 0);
   assert.equal(avg.price, null);
   const missing = megaAverage({ AAPL: tiles.AAPL });
   assert.equal(missing.members, 1, "a stock without data is left out");
+  const lineless = megaAverage({ ...tiles, TSLA: { ...tiles.TSLA, points: [], xs: [] } });
+  assert.equal(lineless.members, 7);
+  assert.equal(lineless.points.length, 0, "no line when a counted stock has none (the number and the line from the same stocks)");
   const screen = read("app/research/share-board/screen.tsx"), css = read("app/research/share-board/share-board.module.css");
   assert.match(screen, /mega && <Tile id=\{MEGA_AVERAGE\}/);
   assert.match(screen, /ja \? "7銘柄の平均" : "Average of 7 stocks"/);
@@ -386,13 +389,14 @@ test("the minute job wires the card in, and the comparison yields its credits", 
 test("tile bars: the regular session of the latest trading day; 24 hours for currencies, Bitcoin and gold", () => {
   const bars = [];
   for (const day of ["2026-11-27", "2026-11-30"]) for (let m = 4 * 60; m < 20 * 60; m += 5) bars.push({ at: `${day} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`, open: 1, high: 1.01, low: 0.99, close: 1, volume: 1 });
-  const stock = tileBars("NVDA", bars);
+  const now = Date.parse("2026-11-30T21:30:00Z"); // 16:30 New York, after Monday's close
+  const stock = tileBars("NVDA", bars, now);
   assert.equal(stock[0].at, "2026-11-30 09:30:00");
   assert.equal(stock.at(-1).at, "2026-11-30 15:55:00");
-  const fx = tileBars("USD/JPY", bars);
-  assert.ok(fx.length > 0 && fx.every(bar => bar.at > "2026-11-29 19:55:00"), "only the last 24 hours");
-  const series = tileSeries("NVDA", bars);
-  assert.ok(series.points.length <= 96 && series.high === 1.01 && series.low === 0.99);
+  const fx = tileBars("USD/JPY", bars, now);
+  assert.ok(fx.length > 0 && fx.every(bar => bar.at > "2026-11-29 16:25:00" && bar.at <= "2026-11-30 16:25:00"), "only the last 24 hours");
+  const series = tileSeries("NVDA", bars, now);
+  assert.ok(series.points.length <= 98 && series.high === 1.01 && series.low === 0.99);
 });
 
 // ---- share-board-6-1202 ----

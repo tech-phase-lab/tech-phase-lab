@@ -6,7 +6,7 @@ import { STALE_LIMIT_MS, type ReadSpec } from "./twelve-budget.ts";
 import { BOARD_SNAPSHOT_QUOTES } from "./market-snapshot.ts";
 import { leveragedRows, type LeveragedRow } from "./leveraged-etfs.ts";
 import { toFavoriteQuote, type Bar, type MarketQuote } from "./market-quote.ts";
-import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, aroundTheClock, extraQuoteSymbols, shareBoardDue, tileBars, tileSeries, type BoardTile, type HeatCell } from "./share-board.ts";
+import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, SHARE_PER_RUN, alignedTile, aroundTheClock, extraQuoteSymbols, shareBoardDue, storedTileBars, tileBehind, type BoardTile, type HeatCell, type TileQuote } from "./share-board.ts";
 
 /** シェアボード's data (owner pack share-board-1201). Twelve Data's plan is shared by the whole site (610 credits a minute, no upgrade), so a
  * visitor never asks the provider: everything comes from shared copies the site's minute job keeps (app/api/research/compare/warm).
@@ -40,7 +40,9 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
     for (const [id, entry] of Object.entries(charts)) taken[`chart:${id}`] = entry.at;
     for (const [id, entry] of Object.entries(quotes)) taken[`quote:${id}`] = entry.at;
     for (const [id, entry] of Object.entries(boardQuotes)) taken[`quote:${id}`] = entry.at;
-    const due = shareBoardDue(taken, [...extra, ...BOARD_READ_QUOTES], now);
+    // A copy that does not cover its tile's window (taken before the open, or in its first minutes) is read again after a minute.
+    const behind = new Set(Object.entries(charts).filter(([id, entry]) => tileBehind(id, entry.bars, now)).map(([id]) => id));
+    const due = shareBoardDue(taken, [...extra, ...BOARD_READ_QUOTES], now, SHARE_PER_RUN, behind);
     let spent = 0, read = 0, failed = 0;
     const chartJobs = due.filter(job => job.kind === "chart"), dueQuotes = due.filter(job => job.kind === "quote").map(job => job.id);
     const quoteIds = dueQuotes.filter(id => !BOARD_READ_QUOTES.includes(id)), boardIds = dueQuotes.filter(id => BOARD_READ_QUOTES.includes(id));
@@ -49,7 +51,8 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
         let asked = false;
         try {
           const got = await loadSnapshotIntraday(job.id, () => { asked = true; spent++; });
-          const bars = tileBars(job.id, got.value);
+          // The last two sessions are kept: the view picks the window the price belongs to (lib/research/share-board.ts alignedTile).
+          const bars = storedTileBars(job.id, got.value);
           if (got.fresh && bars.length) { charts[job.id] = { at: now, bars }; read++; return; }
           // A refused minute keeps the last copy; with none yet, the last good shared copy stands in with its own time.
           if (!charts[job.id] && bars.length) charts[job.id] = { at: got.at, bars };
@@ -93,9 +96,9 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
 }
 
 export type ShareBoardView = { at: number | null; tiles: Record<string, BoardTile>; heat: Record<string, HeatCell>; leveraged: LeveragedRow[] };
-type Quoted = { price: number; percentChange: number | null; previousClose: number | null };
-const fromBoard = (q: BoardQuote): Quoted => ({ price: q.price, percentChange: q.percentChange, previousClose: q.change === null ? null : q.price - q.change });
-const fromMarket = (q: MarketQuote): Quoted => ({ price: q.price, percentChange: q.percentChange, previousClose: q.previousClose });
+type Quoted = TileQuote;
+const fromBoard = (q: BoardQuote): Quoted => ({ price: q.price, percentChange: q.percentChange, previousClose: q.change === null ? null : q.price - q.change, asOf: q.asOf });
+const fromMarket = (q: MarketQuote): Quoted => ({ price: q.price, percentChange: q.percentChange, previousClose: q.previousClose, asOf: q.asOf });
 
 /** The page's data, assembled from the shared snapshots only. One instance builds it at most every VIEW_MS, however many visitors ask. */
 const VIEW_MS = 15_000;
@@ -123,8 +126,8 @@ async function buildView(now: number): Promise<ShareBoardView | null> {
   };
   const tiles: Record<string, BoardTile> = {};
   for (const id of BOARD_SYMBOLS) {
-    const q = quote(id), series = tileSeries(id, snapshot?.charts[id]?.bars ?? []);
-    tiles[id] = { price: q?.price ?? null, percentChange: q?.percentChange ?? null, previousClose: q?.previousClose ?? null, ...series };
+    // Owner, Dec 10: the line, its high / low and the price come from the same window, and the line ends at the price shown.
+    tiles[id] = alignedTile(id, quote(id), snapshot?.charts[id]?.bars ?? [], now);
   }
   const themeDay = new Map((tech?.stocks ?? []).map(stock => [stock.ticker, stock.returns["1d"]]));
   const heat: Record<string, HeatCell> = {};
