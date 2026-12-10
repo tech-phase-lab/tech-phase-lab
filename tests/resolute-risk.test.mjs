@@ -17,8 +17,8 @@ const article=validateGeneration(generated,candidate);
 const R=(nas,sox,fearChange=0)=>({from:'2026-11-24',nas100:nas,sox,fearChange});
 const M=(changePercent,intraday)=>({changePercent,multiple:1,same:50,total:100,...(intraday!==undefined?{intraday:{changePercent:intraday,multiple:1,same:50}}:{})});
 test('Shock Gauge stars come from the owner\'s table only (Nov 26): the larger of the close and the intraday extreme, the higher index',()=>{
- assert.deepEqual(RISK_POLICY.stars.bands,{nas100:[1,2,3.5,5],sox:[1.6,3.2,5.6,8],stock:[2,4,7,10]});assert.equal(RISK_POLICY.stars.fearBump,20);
- for(const [move,want] of [[0.99,1],[1,2],[1.99,2],[2,3],[3.49,3],[3.5,4],[4.99,4],[5,5],[12,5]])assert.equal(bandStars(move,RISK_POLICY.stars.bands.nas100),want,String(move));
+ assert.deepEqual(RISK_POLICY.stars.bands,{nas100:[1,2,3,5],sox:[1.6,3.2,5.6,8],stock:[2,4,7,10]});assert.equal(RISK_POLICY.stars.fearBump,20);
+ for(const [move,want] of [[0.99,1],[1,2],[1.99,2],[2,3],[2.99,3],[3,4],[3.25,4],[3.49,4],[4.99,4],[5,5],[12,5]])assert.equal(bandStars(move,RISK_POLICY.stars.bands.nas100),want,String(move));
  for(const [move,want] of [[1.59,1],[1.6,2],[3.2,3],[5.6,4],[7.9,4],[8,5]])assert.equal(bandStars(move,RISK_POLICY.stars.bands.sox),want,String(move));
  for(const [move,want] of [[1.9,1],[2,2],[4,3],[7,4],[10,5]])assert.equal(bandStars(move,RISK_POLICY.stars.bands.stock),want,String(move));
  // Owner check, Nov 25: TP大型株100 −0.6% close, −4.6% intraday → ★4; TP半導体40 −1.8% / −7.9% → ★4; the day ★4 (fear +12%: no bump).
@@ -46,7 +46,7 @@ test('the published criteria text is plain, generated from the levels, in both l
  assert.equal(starCriteria('ja'),['★のつけ方',
   '・ニュースの種類ごとの★の範囲（例）：戦争・軍事衝突 ★4〜5、新しい関税・輸出規制 ★3〜5、中央銀行の金融政策 ★3〜5、1社の決算 ★1〜3、アナリストの見方・製品のニュース ★1〜2。',
   '・その範囲の中で、測った動きの★に合わせます。TP大型株100とTP半導体40のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。',
-  '・TP大型株100：★1 1%未満、★2 1〜2%、★3 2〜3.5%、★4 3.5〜5%、★5 5%以上',
+  '・TP大型株100：★1 1%未満、★2 1〜2%、★3 2〜3%、★4 3〜5%、★5 5%以上',
   '・TP半導体40：★1 1.6%未満、★2 1.6〜3.2%、★3 3.2〜5.6%、★4 5.6〜8%、★5 8%以上',
   '・1社だけのニュースは、その会社の株価の終値の動きで決めます。株価：★2 5%未満、★3 5〜10%、★4 10%以上。★5は市場全体が大きく動いた日だけです。',
   '・恐怖指数が前の日より20%以上上がった日は、★を1つ足します。★5が上限です。',

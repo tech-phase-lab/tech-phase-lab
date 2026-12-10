@@ -33,8 +33,9 @@ export const RISK_POLICY = {
     /** The owner's table (Nov 26, final). Each index's move is the larger of |close move| and |largest intraday move against the
      * previous close|, in %. Lower bounds of ★2, ★3, ★4, ★5; below the first is ★1. The day's stars are the higher index;
      * single-stock news uses the stock's own move with the stock row. */
+    /* Dec 11 (owner): ★4 from a 3% NASDAQ-100 move (Dec 10 closed −3.25% and was ★3; 「かなりやばいほう…星4だろ」). */
     bands: {
-      nas100: [1, 2, 3.5, 5],
+      nas100: [1, 2, 3, 5],
       sox: [1.6, 3.2, 5.6, 8],
       stock: [2, 4, 7, 10],
     },

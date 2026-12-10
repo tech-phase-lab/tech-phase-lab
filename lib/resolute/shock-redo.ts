@@ -45,7 +45,7 @@ export type CauseVerdict = {
   movedIndex?: boolean;
 };
 /** The owner's decision (Dec 2):
- *   ★5 and ★4 come only from the large-cap index's CLOSE: ★5 at |close| ≥ 5%, ★4 at ≥ 3.5% (RISK_POLICY.stars.bands.nas100).
+ *   ★5 and ★4 come only from the large-cap index's CLOSE: ★5 at |close| ≥ 5%, ★4 at ≥ 3% (owner, Dec 11: NASDAQ-100 −3.25% on Dec 10 is ★4) (RISK_POLICY.stars.bands.nas100).
  *   ★3: the large-cap index's close ≥ 2%, or a clear sector move on the close (TP半導体40 ≥ 3.2%: the ★3 bound of the same band).
  *       That row never gives more than ★3.
  *   Intraday extremes (the largest move against the previous close during the session) may lift a story to ★3 at most, never to
@@ -99,7 +99,7 @@ export function tableStars(market: RiskMarket, basis?: StarBasis): number | null
   const rows = [r.nas100 ? indexRowStars(market, basis) : null, capped(r.sox, STAR_BANDS.sox)].filter((x): x is number => x !== null);
   return rows.length ? Math.max(...rows) : null;
 }
-/** The highest ★ the large-cap close allows: 5 at ≥5%, 4 at ≥3.5%, else 3. */
+/** The highest ★ the large-cap close allows: 5 at ≥5%, 4 at ≥3%, else 3. */
 export function closeCeiling(market: RiskMarket, basis?: StarBasis): number {
   const c = closeOf(market, basis);
   if (typeof c !== 'number' || !Number.isFinite(c)) return 3;
