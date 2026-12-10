@@ -8,7 +8,7 @@ import { startPolling } from "./polling";
 import LeveragedList from "./leveraged-list";
 import { extendedIsCurrent, shownExtended, signedPercent, type Bar } from "@/lib/research/market-quote";
 import { PRE_COUNTDOWN_MS, bannerLine, closedBandClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, preMarketOpensAt, preMarketOpensLead, type ClosedDay } from "@/lib/research/us-market-session";
-import { DEFAULT_PERIOD, OTHER_PERIODS, firstCharts, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
+import { DEFAULT_PERIOD, OTHER_PERIODS, firstCharts, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, sessionTickPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { flashScope, nextFlash, startFlash } from "@/lib/research/value-flash";
 import type { BoardQuote } from "@/lib/research/market-data";
 import styles from "./board.module.css";
@@ -289,7 +289,7 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
   const shownPeriod = (store.shownKey ? store.shownKey.slice(store.shownKey.lastIndexOf(":") + 1) : period) as BoardPeriod, shownIntraday = isIntradayPeriod(shownPeriod);
   // What is drawn (owner, Nov 14): the 15-minute chart shows the latest trading day only; intraday bad prints (a high / low 3% or more off the bar's body) are cut back.
   // Kept per series, so a zoomed chart is not reset on every render.
-  const drawn = useMemo(() => drawnSeries(shownPeriod, store.shown ?? { bars: [], before: [] }), [store.shown, shownPeriod]);
+  const drawn = useMemo(() => drawnSeries(shownPeriod, store.shown ?? { bars: [], before: [] }, entry.kind === "etf"), [store.shown, shownPeriod, entry.kind]);
   const last = !store.busy && chart.bars.length ? chart.bars[chart.bars.length - 1] : null;
   const now = useMinute(initialNow);
   // Before the page has a clock the session is not known: no lit point and no 時間外 slot yet. With the server's time (`initialNow`, the
@@ -363,7 +363,7 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
       {/* While the chart is on its way, its frame (and the OHLC row above) already hold their places, so the page does not grow when it arrives. */}
       <div className={styles.chartBox}>{loading ? <div>{mode === "candles" && <div className={chartStyles.legend} aria-hidden="true">&nbsp;</div>}<div className={`${chartStyles.frame} ${chartStyles.board}`} role="status"><span className={chartStyles.empty}>{t("チャートを読み込み中…", "Loading the chart…")}</span></div></div>
         : chart.bars.length < 2 ? <p className={styles.note} role="status">{t("この銘柄のチャートを取得できませんでした。", "The chart for this symbol could not be loaded.")} <button type="button" className={styles.retry} onClick={() => { store.drop(key); setReload(n => n + 1); }}>{t("もう一度読み込む", "Try again")}</button></p>
-        : <PriceChart defaultVolume={day ? day.volume : undefined} bars={drawn.bars} jst={shownIntraday && ja} tag={tag} live={shownIntraday && phase ? { phase } : undefined} sessionTicks={shownPeriod === "15m"} busy={store.busy} before={drawn.before} mode={mode} interval={periodInterval(shownPeriod)} variant="board" ja={ja} maPeriods={[25, 75]} accent="#7fe3c0" lineColor="#7fe3c0" onActive={setActive} />}</div>
+        : <PriceChart defaultVolume={day ? day.volume : undefined} bars={drawn.bars} jst={shownIntraday && ja} tag={tag} live={shownIntraday && phase && entry.kind === "etf" ? { phase } : undefined} sessionTicks={entry.kind === "etf" && sessionTickPeriod(shownPeriod)} busy={store.busy} before={drawn.before} mode={mode} interval={periodInterval(shownPeriod)} variant="board" ja={ja} maPeriods={[25, 75]} accent="#7fe3c0" lineColor="#7fe3c0" onActive={setActive} />}</div>
       <div className={styles.ranges} role="group" aria-label={t("チャートの期間", "Chart range")}>{PRIMARY_PERIODS.map(p => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{name(p)}</button>)}
         <MoreMenu period={period} onPick={setPeriod} ja={ja} /></div>
     </section></>}
