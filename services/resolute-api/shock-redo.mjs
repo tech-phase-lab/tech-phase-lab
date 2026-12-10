@@ -616,20 +616,26 @@ export function reportsOnSession(ticker,session,events=calendarEvents){
   return d===session||!!prev&&d===prev&&h>=16||!!prev&&d>prev&&d<session;});
 }
 /** Not a results article even when it names results (owner, Dec 10 diagnosis §1). */
+/** The results themselves named in the headline (a raised outlook, beat, miss): results even when a price target is also mentioned. */
+const RESULTS_NAMED=/\b(?:raised|raises|lifts?|cuts?|lowered) (?:its |full-year |annual )?(?:outlook|guidance|forecast)\b|\b(?:beats?|misses|tops) (?:estimates|expectations)\b|\bdespite raised outlook\b/i;
 const NOT_RESULTS=/\b(?:price (?:target|prediction|forecast)|stock (?:forecast|prediction)|options?|put|call spread|outage|deliveries|registrations|sales in [A-Z][a-z]+|could|should you)\b|株価予想|オプション|障害|販売台数/i;
 /** A forecast or prediction piece, never a cause or a fill (coordinator, Dec 10 12/3 test: 「trading expert sets date when Google
  * will crash」, 「TSMC will cross $200B before ASML reaches $60B」). */
-export const FORECAST_PIECE=/\bwill\b|\bsets? (?:a )?date\b|\bpredict\w*|\bprediction\b|\bprice targets?\b|\bstock forecast\b|\bbefore\b|\bexpert\b|\bhere'?s (?:why|how|what)\b|\bshould you\b|\bbuy (?:now|before)\b|\bstocks? to (?:buy|watch)\b|\bcrash (?:date|warning)\b|\bby 20\d\d\b|\bscrutiny\b|\bopinion\b|\banalysis\b/i;
+export const FORECAST_PIECE=/\bwill\b|\bsets? (?:a )?date\b|\bpredict\w*|\bprediction\b|\bprice targets?\b|\bstock forecast\b|\bbefore\b|\bexpert\b|\bhere'?s (?:why|how|what)\b|\bshould you\b|\bbuy (?:now|before)\b|\bstocks? to (?:buy|watch)\b|\bcrash (?:date|warning)\b|\bby 20\d\d\b|\bscrutiny\b|\bopinion\b|\banalysis\b|\bwhat [^.]{0,30}(?:are|is) saying\b|\breacts? to\b|\bsays there'?s\b|\bi don'?t think\b|\bnever made sense\b|\bat (?:a )?crossroads\b|\bmay not be dead\b|\b(?:adds|sees|expects?) [^.]{0,30}\b(?:hike|cut)s?\b|\bwhy [^.]{0,40}\b(?:matters|is|are)\b|\bthe case (?:for|against)\b|\bto watch\b|\bsets? [^.]{0,25}stock price\b|\bstock price (?:for|in|by) (?:Q[1-4]|20\d\d)\b|\bopportunity to lead\b|\bsecurities fraud lawsuit\b/i;
 /** A concrete news event (an action by a company, a government or a regulator, results, guidance, a policy decision, an economic
  * release), not a headline that only states a move, an opinion or a forecast (coordinator, Dec 10). */
 export function eventNews(c){
  const t=String(c?.title??'');
  if(!t||FORECAST_PIECE.test(t)||SPECULATIVE_HEADLINE.test(t)||MOVE_RESTATE.test(t)||notNewsKind(t,c?.publisher??null))return false;
+ if(MARKET_MOVE.test(t)&&!ACTOR_EVENT.test(t))return false;
  return concreteCompanyEvent(t)||isMajorFiling(t)||COMPANY_ACTION.test(t)||!!macroKind(t)&&!isTeaserTitle(t)||POLICY_EVENT.test(t);
 }
 /** A company's own disclosure (orders, bookings, shipments, a contract won, a product unveiled). */
 const COMPANY_ACTION=/\b(?:orders|bookings|backlog|shipments?|ships|signs?|signed|wins?|won|unveils?|unveiled|launch(?:es|ed)?|opens?|opened|cuts? jobs|hires?)\b/i;
-const SPECULATIVE_HEADLINE=/\b(?:could|may|might|set to|poised to|expected to|likely to|nears|looms|approaches)\b|\?/i;
+const SPECULATIVE_HEADLINE=/\b(?:could|may|might|set to|poised to|expected to|likely to|nears|looms|approaches|ahead of|to (?:raise|cut|hike|lower|hold) (?:interest )?rates)\b|\?/i;
+/** A market headline (an index or 'stocks' with a move) is the move, not its cause, unless it names an actor's event. */
+const MARKET_MOVE=/\b(?:Nasdaq|S&P(?: 500)?|Dow|stocks|Wall Street|market)\b[^.;:]{0,40}\b(?:falls?|fell|rises?|rose|drops?|dropped|slides?|slid|slips?|rall\w*|gains?|climbs?|sinks?|tumbles?|extends?)\b/i;
+const ACTOR_EVENT=/\b(?:DOJ|SEC|FTC|subpoena\w*|probe|investigation|indict\w*|lawsuit|tariffs?|export (?:curbs|controls|ban)|sanctions?|ban(?:s|ned)?|results|earnings|guidance|outlook|raised rates|cuts? rates|rate (?:hike|cut)|jobs report|payrolls|CPI|PCE|GDP|deal|merger|acquisition|recall|filing|10-?Q|10-?K)\b/i;
 /** A headline that restates the market's move (「S&P 500: Tesla and Nvidia losses extend selloff」), not an event. */
 const MOVE_RESTATE=/\b(?:losses|gains|declines)\b[^.]{0,30}\b(?:extend|drag|lift|weigh|deepen)\w*|\bextend\w* (?:its |their )?(?:selloff|sell-off|rally|losses|gains|slide|slump)\b/i;
 const POLICY_EVENT=/\b(?:Fed|FOMC|Treasury|yields?|rate (?:hike|cut|decision)|raises? rates|cuts? rates|DOJ|SEC|FTC|Commerce Department|White House|Congress|Senate|subpoena\w*|indict\w*|tariffs?|export (?:curbs|controls|ban)|sanctions?)\b/i;
@@ -806,7 +812,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
  // a company's results reported for this session, and a top company's own move of COMPANY_SHOCK_MOVE or more on it, are this
  // edition's news whatever the model dates the event.
  const sessionReaction=c=>{if(!c)return false;const t=c.market?.company?.ticker??(c.tickers??[])[0]??null;if(!t||!edition?.session)return false;
-  if(reportsOnSession(t,edition.session)&&REPORTED_RESULTS.test(String(c.title))&&!RESULTS_HOPE.test(String(c.title))&&!NOT_RESULTS.test(String(c.title)))return true;
+  if(reportsOnSession(t,edition.session)&&REPORTED_RESULTS.test(String(c.title))&&!RESULTS_HOPE.test(String(c.title))&&(!NOT_RESULTS.test(String(c.title))||RESULTS_NAMED.test(String(c.title))))return true;
   const mv=c.market?.index==='company'?c.market?.reading?.company?.changePercent:null;return TOP_TICKERS.has(t)&&Number.isFinite(mv)&&Math.abs(mv)>=COMPANY_SHOCK_MOVE_PCT;};
  const shockAt=v=>{const c=pool[Number(v.key.slice(1))-1];return companyShock(c??{title:''})>0||sessionMove(c)||cryptoMove(c)||sessionReaction(c);};
  // The model calling (nearly) every story a rehash is not a reading of the news (12/8 08:18Z in production: rehash 11 of 11, nothing
@@ -840,7 +846,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
  // price forecast, an options trade, an outage or regional sales.
  const reportedResults=c=>{const t=c?.market?.company?.ticker??(c?.tickers??[])[0]??null;if(!t||!edition?.session)return false;
   if(!reportsOnSession(t,edition.session))return false;
-  const title=String(c.title);return REPORTED_RESULTS.test(title)&&!RESULTS_HOPE.test(title)&&!NOT_RESULTS.test(title);};
+  const title=String(c.title);return REPORTED_RESULTS.test(title)&&!RESULTS_HOPE.test(title)&&(!NOT_RESULTS.test(title)||RESULTS_NAMED.test(title));};
  const earningsMove=c=>{if(!c||storyScope(String(c.title))!=='company'&&c.market?.index!=='company')return null;if(!isResultsStory(c.title)||RESULTS_HOPE.test(String(c.title))||!reportedResults(c))return null;
   const stated=statedAfterHoursMove(`${c.title}. ${String(c.body??'').slice(0,1500)}`);if(stated!==null)return stated;
   const close=c.market?.index==='company'?c.market?.reading?.company?.changePercent:null;return Number.isFinite(close)?close:null;};
@@ -1301,7 +1307,9 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
   const items=[];let wrapCompanies=new Set();
   const storyOfC=c=>({title:c.title,tickers:c.tickers??[]});
   // Scheduled events are one per id and company (two companies' earnings calls are two events).
-  const taken=(c,schedule=false)=>items.some(u=>u.id===c.id||sameCompany(u.story,storyOfC(c))||!schedule&&!u.schedule&&sameEvent(u.story,storyOfC(c)));
+  // One item per main company and per event (12/3 replay: the DOJ story's four tickers blocked Marvell's own results by NVDA).
+  const mainOf=c=>c?.market?.company?.ticker??(c?.tickers??[])[0]??namedCompanies(String(c?.title??''))[0]??null;
+  const taken=(c,schedule=false)=>items.some(u=>u.id===c.id||!!u.main&&u.main===mainOf(c)||!schedule&&!u.schedule&&sameEvent(u.story,storyOfC(c)));
   const fresh=pool.filter(c=>!notNew.has(c.id)&&!(isWrapTitle(c.title)&&!eventNews(c)));
   const verdictOf=new Map();for(const v of verdicts){const c=pool[Number(v.key.slice(1))-1];if(c)verdictOf.set(c.id,v);}
   const rankedOf=new Map(ranked.map(x=>[x.c.id,x]));
@@ -1341,7 +1349,7 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
    const unmeasured=!parts.length;
    const news=newsIssues({id:cand.id,url:cand.url,stars,ja:cand.ja,market:cand.market,unmeasured});
    if(news.length){if(mover)log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:c.id,stage:'step2',mover:moverText(mover),codes:news}));return false;}
-   items.push({id:cand.id,stars,story:storyOfC(c),reason,mover,prefix,...(schedule?{schedule:true}:{}),...(macro?{macro}:{}),...(unmeasured?{unmeasured:true}:{}),...(cand.group==='company'?{company:true}:{})});
+   items.push({id:cand.id,main:mainOf(c),stars,story:storyOfC(c),reason,mover,prefix,...(schedule?{schedule:true}:{}),...(macro?{macro}:{}),...(unmeasured?{unmeasured:true}:{}),...(cand.group==='company'?{company:true}:{})});
    report.items.push({title:c.title.slice(0,120),mover:mover?moverText(mover):null,reason:reason.ja});
    return true;
   };
@@ -1376,9 +1384,10 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
     if(mv.kind==='stock'){
      if(movers.some(o=>o.kind==='event'&&o.ticker===mv.ticker))continue;
      const firm=c=>Number(isMajorFiling(c.title)||reportedResults(c))*2+Number(priorityRank(c.title)!==null);
-     const own=fresh.filter(c=>storyCompanies(c).has(mv.ticker)&&!isCryptoStory(c.title,c.tickers??[])&&!FORECAST_PIECE.test(String(c.title))).sort((a,b)=>Number(causalOf(b))-Number(causalOf(a))||firm(b)-firm(a)||Number(headlineDirection(b.title)===(mv.change<0?'down':'up'))-Number(headlineDirection(a.title)===(mv.change<0?'down':'up'))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+     const own=fresh.filter(c=>storyCompanies(c).has(mv.ticker)&&!isCryptoStory(c.title,c.tickers??[])&&!FORECAST_PIECE.test(String(c.title))&&!notNewsKind(String(c.title),c.publisher??null)).sort((a,b)=>Number(mainOf(b)===mv.ticker)-Number(mainOf(a)===mv.ticker)||Number(eventNews(b))-Number(eventNews(a))||Number(causalOf(b))-Number(causalOf(a))||firm(b)-firm(a)||Number(headlineDirection(b.title)===(mv.change<0?'down':'up'))-Number(headlineDirection(a.title)===(mv.change<0?'down':'up'))||Number(concreteCompanyEvent(b.title))-Number(concreteCompanyEvent(a.title))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
      await confirm(own.slice(0,3));
-     const pick=own.find(c=>causalOf(c)&&!taken(c));
+     // The model's confirmation first; without it the stock's own news (its main company), so the pick never hangs on the model.
+     const pick=own.find(c=>causalOf(c)&&!taken(c)&&mainOf(c)===mv.ticker)??own.find(c=>!taken(c)&&mainOf(c)===mv.ticker)??own.find(c=>causalOf(c)&&!taken(c));
      if(pick)await add(pick,{stars:starsOf(pick),reason:textReason(`手順1：${moverText(mv)}。この銘柄のその時間のニュースで、AIが値動きの原因と確かめました`,`Step 1: ${moverText(mv)}. The stock's own news of that time; the AI confirmed it as the cause.`),mover:mv});
      continue;
     }
@@ -1388,15 +1397,19 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
     const states=c=>headlineDirection(c.title)===dir&&STOCK_WORDS.test(String(c.title).normalize('NFKC'))&&c.market?.index!=='company';
     // Hard news (a probe, a subpoena, results, a ban, a deal: a must-capture topic or a concrete company event) before commentary
     // (12/3 single-day test: 「エヌビディア、GTC後に3.1%安」, a scrutiny piece, beat the DOJ subpoena); opinion pieces never.
-    const hard=c=>priorityRank(c.title)!==null||concreteCompanyEvent(c.title);
+    const hard=c=>priorityRank(c.title)!==null||concreteCompanyEvent(c.title)||ACTOR_EVENT.test(String(c.title));
+    // The headline states the market's reaction in the move's direction (「…Subpoena Hits AI Chip Stocks」).
+    const reacts=c=>headlineDirection(c.title)===dir||/\bhits?\b|\bweighs?\b|\blifts?\b|\bboosts?\b/i.test(String(c.title))&&/\bstocks?\b|\bshares\b|\bsector\b/i.test(String(c.title));
     const scope=c=>mv.key==='sox'?(storyScope(String(c.title))==='semis'||[...storyCompanies(c)].some(t=>SEMI_TICKERS.has(t))):true;
     const opts=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&eventNews(c)&&(named(c)||states(c)||causalOf(c)&&scope(c)||scope(c)&&hard(c)))
-     .sort((a,b)=>Number(named(b))-Number(named(a))||Number(scope(b))-Number(scope(a))||Number(causalOf(b))-Number(causalOf(a))||Number(hard(b))-Number(hard(a))||(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Number(states(b))-Number(states(a))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+     .sort((a,b)=>Number(named(b))-Number(named(a))||Number(scope(b))-Number(scope(a))||Number(hard(b))-Number(hard(a))||Number(reacts(b))-Number(reacts(a))||Number(causalOf(b))-Number(causalOf(a))||(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Number(states(b))-Number(states(a))||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
     await confirm(opts.slice(0,6));
     // Every ±2% day has its cause item (owner): confirmed first, then the move's own report, then the wraps' named story in the
     // index's scope, then the best story of the index's scope in the move's direction.
     const loose=fresh.filter(c=>!isCryptoStory(c.title,c.tickers??[])&&!taken(c)&&!afterClose(c)&&eventNews(c)&&scope(c)&&(!headlineDirection(c.title)||headlineDirection(c.title)===dir)).sort((a,b)=>(priorityRank(a.title)??99)-(priorityRank(b.title)??99)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
-    const pick=opts.find(c=>causalOf(c))??opts.find(c=>named(c)&&scope(c))??opts[0]??loose[0];
+    // The order decides (named by the wraps, in the index's sector, hard news, then the model's confirmation), so a model's
+    // answer only breaks ties (coordinator, Dec 10: the selection must not hang on the model's reading).
+    const pick=opts[0]??loose[0];
     trace(mv,opts,pick);
     if(!pick){log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,stage:'step2',mover:moverText(mv),codes:['no-event-news']}));continue;}
     const market=wide(pick).market,stars=redoStars(market,{causal:true,adjust:0,movedIndex:false},[],basis)??starsOf(pick);

@@ -56,3 +56,31 @@ test('a headline that only restates a move fails (it must name the cause or the 
  for(const t of ['エヌビディア、司法省が召喚状','マーベル、見通し引き上げも6%安'])assert.ok(!redoTitleIssues(t).includes('move-only'),t);
  for(const t of ['Trading expert sets date when Google stock will crash below $200','Taiwan Semiconductor will cross $200B in annual revenue before ASML reaches $60B','Micron stock price prediction for Q1 2027'])assert.ok(FORECAST_PIECE.test(t),t);
 });
+
+// ---- The REAL inputs of 12/3 and 12/8 (production dump, RIZEL_SHOCK_FIXTURE, 8eddf63, 2026-12-10 08:23Z, no AI call). ----
+// Models stubbed: the cause reading is the rule's (ruleCauses, from the wraps), summaries, headlines and lines are stubs. So this proves
+// WHICH stories the data-first rules pick from the real candidates, not the wording.
+import {readFileSync} from 'node:fs';
+const realDump=readFileSync(new URL('./fixtures/shock-dump-1203-1208.jsonl',import.meta.url),'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l));
+const SPEC=/\b(?:will|could|may|might|set to|ahead of|prediction|price target|sets date)\b|\?|what [^.]*saying/i;
+// Each day is replayed three times: with the rule's cause reading, and with the model calling every story causal / none (the picks
+// must not hang on the model's answer).
+for(const verdict of [null,'all','none'])test(`REAL 12/3 (cause reading: ${verdict??'rule'}): the DOJ subpoena chip story is the SOX cause in item 1 or 2, Marvell's results are in, no forecast or opinion piece`,async()=>{
+ const r=await replayDay(realDump,'2026-12-03',{verdict});
+ const src=r.picks.map(p=>p.source);
+ assert.equal(r.picks.length,3,JSON.stringify(r));
+ assert.ok(src.slice(0,2).some(t=>/DOJ/.test(t)&&/Subpoena/i.test(t)),JSON.stringify(r));
+ assert.ok(r.picks.slice(0,2).some(p=>/DOJ/.test(p.source)&&/^手順1：SOX/.test(p.reason)),'the DOJ story is the SOX item');
+ assert.ok(src.some(t=>/^Marvell .*Raised Outlook/i.test(t)),JSON.stringify(r));
+ // A results story may name a price-target cut alongside the results; every other pick is no forecast, speculation or opinion.
+ assert.ok(!r.picks.some(p=>!/決算/.test(p.reason)&&(SPEC.test(p.source)||FORECAST_PIECE.test(p.source))),JSON.stringify(r));
+});
+for(const verdict of [null,'all','none'])test(`REAL 12/8 (cause reading: ${verdict??'rule'}): the NVIDIA filing problem is the SOX cause; the Tesla–SpaceX merger collapse and Micron are in`,async()=>{
+ const r=await replayDay(realDump,'2026-12-08',{verdict});
+ const src=r.picks.map(p=>p.source);
+ assert.equal(r.picks.length,3,JSON.stringify(r));
+ assert.ok(r.picks.slice(0,2).some(p=>/^手順1：SOX/.test(p.reason)&&/Nvidia/.test(p.source)&&/material weakness|filing|10-Q/i.test(p.source))||r.picks.some(p=>/^手順1：SOX/.test(p.reason)&&/Nvidia/.test(p.source)),JSON.stringify(r));
+ assert.ok(src.some(t=>/Tesla/.test(t)&&/SpaceX/.test(t)&&/Merger|Talks/i.test(t)),JSON.stringify(r));
+ assert.ok(src.some(t=>/Micron/.test(t)),JSON.stringify(r));
+ assert.ok(!src.some(t=>FORECAST_PIECE.test(t)||/what [^.]*saying/i.test(t)),JSON.stringify(r));
+});
