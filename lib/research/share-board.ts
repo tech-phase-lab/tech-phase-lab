@@ -103,13 +103,14 @@ const barStart = (bar: Bar) => Date.parse(easternToIso(bar.at));
 /** The window a tile draws at `now`: a U.S. stock or ETF the regular session the price belongs to (today's while it trades, else the last one
  * that closed: before the open, the previous trading day's); a currency pair, crypto, a metal or copper the 24 hours to now (or to their
  * weekend close). `day`: the stock session's New York date. */
-export function tileWindow(id: string, now: number): { start: number; end: number; day: string | null } {
+/** `bars`: the regular-session bars the line has (owner, Dec 11: from two bars on, 9:30 to now; 9:30–9:45 only while there is one). */
+export function tileWindow(id: string, now: number, bars = 0): { start: number; end: number; day: string | null } {
   if (aroundTheClock(id)) { const end = closedSince(id, now) ?? now; return { start: end - 86_400_000, end, day: null }; }
   const open = marketPhase(new Date(now)) === "regular", day = open ? nyDate(now) : nyDate(lastRegularClose(now));
   const start = at(day, 9 * 60 + 30), close = at(day, regularCloseMinutes(day));
-  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card (9:30–9:45 in its
-  // first 15 minutes, so the line is never a dot); after the close the whole session, 9:30 to the close.
-  return { start, end: open ? Math.min(close, Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
+  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card, as soon as there
+  // are two bars (9:30–9:45 while there is one, so it is never a dot); after the close the whole session, 9:30 to the close.
+  return { start, end: open ? Math.min(close, bars >= 2 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
 }
 /** The shortest stock window while the session runs (9:30–9:45). */
 export const TILE_FIRST_SPAN_MS = 15 * 60_000;
@@ -154,7 +155,7 @@ export function alignedTile(id: string, quote: TileQuote | null, bars: readonly 
   // every 5-minute close of the window (the same shared copy), none dropped or averaged, then the price shown. At least two bars, so the
   // first minutes never draw a 2-point straight line.
   if (drawn.length < 2) return none;
-  const window = tileWindow(id, now), span = window.end - window.start;
+  const window = tileWindow(id, now, drawn.length), span = window.end - window.start;
   const x = (t: number) => Math.max(0, Math.min(1, (t - window.start) / span));
   const kept = drawn.length > TILE_POINTS ? drawn.slice(-TILE_POINTS) : drawn;
   const xs = kept.map(bar => x(barStart(bar))), points = kept.map(bar => bar.close);
