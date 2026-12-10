@@ -61,8 +61,9 @@ OUTLOOK = {
     'AMAT': (['$10.25B ± $500M', '$4.02 ± $0.20'], ['$11.1B ± $500M', '$4.35 ± $0.20']),
     'GOOGL': ([], []), 'MSFT': ([], []), 'GEV': ([], []), 'IONQ': ([], []),
     'ORCL': ([], ['$1.85-$1.93']),  # Dec 2: Oracle's non-GAAP EPS outlook in USD (its revenue outlook is a growth rate, guidance-revenue-growth)
-    'VRT': (['$3.65B-$3.85B'], ['$4.413B', '$2.25']),  # Dec 2: Vertiv's midpoints ("Expects fourth quarter 2026 net sales of $4,413 million");
-    # Dec 10: its Q2 release's "Third Quarter 2026 Guidance Net sales $3,650M - $3,850M" (the common outlook wordings)
+    'VRT': (['$3.65B-$3.85B'], ['$4.313B-$4.513B', '$2.25']),  # Dec 2: Vertiv's midpoints ("Expects fourth quarter 2026 net sales of $4,413 million");
+    # Dec 10: its Q2 release's "Third Quarter 2026 Guidance Net sales $3,650M - $3,850M" (the common outlook wordings); the Q3 release's
+    # revenue midpoint gives way to the range its table states ("Net sales $4,313M - $4,513M"), the EPS midpoints stay
 }
 
 
