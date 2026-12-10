@@ -89,6 +89,10 @@ test("the opened card: one line per figure, coloured changes and its own footnot
   assert.match(html, /<span class="value down">−4\.3%<\/span>/);
   assert.match(html, /<span class="value up">\+63\.5%<\/span>/);
   assert.match(html, /<span class="change up">\+45\.3%<\/span>/);
+  // the white value colour must not win over the tone on a value (same specificity, declared later)
+  const css = readFileSync(new URL("../app/research/news/earnings-flash.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.value\.up\{color:#5fe0aa\}/);
+  assert.match(css, /\.value\.down\{color:#ff7a7a\}/);
   assert.match(html, /色つきの数字は増減（年初来の横は前年1〜11月と比べた変化）/);
   assert.doesNotMatch(html, /NT\$561\.907B|NT\$5047\.524B|class="prose"/);
   // the AVGO card renders as before
