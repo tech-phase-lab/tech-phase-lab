@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { axisFormatter, liveBand, sessionTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { axisFormatter, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -85,7 +85,7 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   // The axis numbers carry as many decimals as the span needs (owner, Dec 6: 「161」 on every line of ドル円).
   const axis = axisFormatter(hi - lo);
   const grid = [0, 1, 2, 3].map(i => { const v = hi - (hi - lo) * (i + 0.5) / 4; return { y: Y(v), label: axis(v) }; });
-  const ticks = bySession ? sessionTicks(bars, before[before.length - 1], ja ? "ja" : "en").filter((tick, k, all) => !k || step * (tick.index - all[k - 1].index) >= 34) : null;
+  const ticks = bySession ? spacedTicks(sessionTicks(bars, before[before.length - 1], ja ? "ja" : "en"), step) : null;
   const local = (at: string) => jst && interval === "intraday" ? jstText(at) : at;
   // Four places, not five, when the labels carry a date ("12/6 15:35"): the same test as `label` below, on the times as shown (owner, Dec 6: ユーロ円 5分
   // ran 「12/6 15:3512/6 18:45…」 together, because the New York dates were one day while the Japan-time labels spanned two).

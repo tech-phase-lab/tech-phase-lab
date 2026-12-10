@@ -160,6 +160,12 @@ export function sessionTicks(bars: Bar[], previous?: Bar, lang: DisplayLang = "j
   return out;
 }
 
+/** The session times that fit under the chart (at least `gap` apart in the 390-wide frame). When two are too close the later one stays (owner, Dec 10:
+ * on QQQ 5分 a short after-hours run pushed out the 12/10 18:00 time where the プレ band starts, so the band again read as that morning's after-hours). */
+export function spacedTicks<T extends { index: number }>(ticks: T[], step: number, gap = 34): T[] {
+  return ticks.filter((tick, k) => k === ticks.length - 1 || step * (ticks[k + 1].index - tick.index) >= gap);
+}
+
 /** The band of the extended hours under way: only while it is pre-market or after-hours now (`phase`), over the trailing bars of that part on the right
  * (`from` = their first index; `from` = bars.length when none has come yet, so the chart keeps an empty stretch for it). Otherwise no band and no word. */
 export function liveBand(bars: Bar[], phase: string, ja: boolean): { from: number; label: string } | null {

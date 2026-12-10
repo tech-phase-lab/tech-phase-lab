@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { clampStrayPrints, clampWick, drawnSeries, liveBand, sessionTickPeriod, sessionTicks } from "../lib/research/market-board-periods.ts";
+import { clampStrayPrints, clampWick, drawnSeries, liveBand, sessionTickPeriod, sessionTicks, spacedTicks } from "../lib/research/market-board-periods.ts";
 import { easternToIso } from "../lib/research/market-quote.ts";
 
 const require = createRequire(import.meta.url);
@@ -58,6 +58,9 @@ test("the 5-minute chart marks where each part begins (JST 18:00 / 23:30 / 06:00
   assert.deepEqual(pre, { from: at(bars, "2026-12-10 04:00:00"), label: "プレ" });
   assert.equal(new Date(easternToIso(bars[pre.from].at)).toISOString(), "2026-12-10T09:00:00.000Z", "12/10 18:00 JST");
   assert.equal(pre.from, ja[3].index, "the band starts at the 18:00 tick");
+  // A short after-hours run: when 06:00 and 18:00 are too close to both fit, the new day's 18:00 (the band's start) is the one kept.
+  assert.deepEqual(spacedTicks(ja, 2).map(t => t.label), ["18:00", "23:30", "18:00"]);
+  assert.deepEqual(spacedTicks(ja, 3).map(t => t.label), ["18:00", "23:30", "06:00", "18:00"]);
   // The evening before (12/9, after-hours, bars up to 19:50 ET): アフター from 16:00 ET (06:00 JST).
   const evening = bars.slice(0, at(bars, "2026-12-10 04:00:00"));
   assert.deepEqual(liveBand(evening, "post", true), { from: at(bars, "2026-12-09 16:00:00"), label: "アフター" });
