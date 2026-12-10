@@ -11,7 +11,7 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {numbersMode,withCardBars} from './shock-numbers.mjs';
+import {numbersMode,marketMode,withCardBars} from './shock-numbers.mjs';
 // The numbers version (owner, shock-numbers-1210): the cards' daily bars (QQQ, SPY, the watched 22) join the moves.
 const cardBars=read=>numbersMode()?withCardBars(read,{apiKey:process.env.TWELVE_DATA_API_KEY}):read;
 import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,dumpBacktestInputs,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
@@ -74,7 +74,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     days=[];
    }
    if(days.length){
-   const rows=await runRedoBacktest({numbers:numbersMode(),traceTitles:process.env.RESOLUTE_SHOCK_TRACE??null,days,readStored:readStoredFeedItems,readFeed:async()=>all,readMoves:cardBars(withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})),budgetPool});
+   const rows=await runRedoBacktest({market:marketMode(),numbers:numbersMode(),traceTitles:process.env.RESOLUTE_SHOCK_TRACE??null,days,readStored:readStoredFeedItems,readFeed:async()=>all,readMoves:cardBars(withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
    // Every day failed: an error, never a table of failures only.
    if(rows.every(r=>r.error)){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:'BACKTEST_ALL_DAYS_FAILED'}));process.exitCode=1;}

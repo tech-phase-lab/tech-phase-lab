@@ -33,13 +33,34 @@ const miniCall=async args=>{if(args.name==='resolute_shock_lines_en'){const inpu
 /** The numbers version's line stub: three different fixed lines (the wording is gpt-5.4-mini's in production). */
 const CARD_LINES=['数字の大きさを実感に直すと見え方がかなり変わってきます。一晩で変わる中身は見出しの印象よりずっと小さな話です。','似た局面は過去にもありましたが、今回は前提も規模もまるで違います。あの時と同じ下げの再来と見るのは早すぎます。','同じ業種でも受ける傷の深さは会社ごとに別物です。一番効くのは利益の薄い会社で、稼ぐ大手とは立場が逆と言えるほどです。'];
 let cardLineAt=0;const cardDraft=async()=>({ja:CARD_LINES[cardLineAt++%3],en:'x',by:'ai'});
-export async function replayDay(lines,day,{verdict=null,strong=null,summary=null,exclude=new Set(),previous=[],recent=[],numbers=false}={}){
+/** The market version's offline stand-in for the wraps' events (gpt-5.4-mini in production): each wrap sentence naming one of these
+ * topics is an event of that topic; the quote is copied from the wrap, the Japanese title is a fixed label. It checks the code around
+ * the model (quote check, the other-day and direction checks, the ranking by wraps, the fill), not the model's reading. */
+const STUB_TOPICS=[[/stake in Nvidia|Nvidia stake/i,'米政府のエヌビディア株取得の検討が報道','market',['NVDA']],[/Huang[^.]{0,60}(?:Congress|Capitol|Senate|testi)/i,'エヌビディアCEOの議会証言','chip',['NVDA']],
+ [/encryption/i,'大手テック各社がAIによる暗号の危険を警告','tech',[]],[/hawkish Federal Reserve|hawkish Fed/i,'FRBのタカ派姿勢への警戒','market',[]],[/jobs report/i,'雇用統計','market',[]],
+ [/Tesla[^.]{0,40}SpaceX[^.]{0,40}merger|merger plans/i,'テスラとスペースXの合併計画が破談','tech',['TSLA']],[/Ukraine/i,'トランプ氏がウクライナ支援停止を示唆','market',[]],
+ [/Morgan Stanley[^.]{0,60}top semiconductor pick/i,'モルガン・スタンレーが半導体の首位銘柄をブロードコムに','chip',['AVGO']],[/AI (?:rally|trade|stocks?)[^.]{0,30}(?:recover|rebound|extend|comeback|continue)/i,'AI関連株の買い戻しが続く','tech',[]]];
+export const stubWrapEvents=input=>{
+ const out=[];
+ for(const [re,ja,scope,tickers] of STUB_TOPICS){
+  const hits=input.wraps.filter(w=>re.test(`${w.title} ${w.text}`));if(!hits.length)continue;
+  const w=hits[0],sent=[...w.title.split(/;\s*/),...String(w.text).split(/(?<=[.!?])\s+/)].find(x=>re.test(x))??w.title;
+  const fut=/\b(?:ahead of|await|awaits|awaiting|prepares|heads to|will)\b/i.test(sent);
+  const eff=/\b(?:fell|falls|weigh\w*|slide|slump\w*|lower|pressure|fears?|wariness)\b/i.test(sent)?'down':/\b(?:rise|rises|rose|gain\w*|higher|rall\w*|recover\w*|rebound\w*|extend\w*|lift\w*)\b/i.test(sent)?'up':'unclear';
+  out.push({wraps:hits.map(h=>h.i),quote:sent,scope,tickers,effect:eff,causal:/\b(?:on|as|after)\b/i.test(sent),happened:!fut,titleJa:ja,titleEn:sent.slice(0,120)});
+ }
+ return {events:out};
+};
+const MARKET_LINES=['この数字が示すのは、一晩の値幅より出来事の重さの方が長く残るということです。長く持つ人ほど材料の中身を先に確かめておきたいと私は考えます。','指数の振れより、この出来事がどの会社の稼ぎに効くかを分けて見る方が大切です。値幅に慌てて持ち方を変える場面ではないと私は見ています。','見出しの強さと比べると実際の値動きはまだ落ち着いた範囲に収まっています。長期の持ち手にとっては中身が数字に表れるまで待てる話です。'];
+export async function replayDay(lines,day,{verdict=null,strong=null,summary=null,exclude=new Set(),previous=[],recent=[],numbers=false,market=false}={}){
  const f=fixtureOf(lines,day);
  // `verdict`: 'all' / 'none' replace the rule's reading with every story causal / none (the selection must not hang on it).
  const judge=async({stories})=>verdict?{by:'ai',verdicts:stories.map((_,i)=>({key:`s${i+1}`,causal:verdict==='all',adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'確認',en:'x'}})),covered:stories.map((_,i)=>`s${i+1}`)}:{by:'rule',verdicts:ruleCauses(stories,f.wraps),covered:[]};
  cardLineAt=0;
- const b=await buildRedoPlan({numbers,...(numbers?{draft:cardDraft}:{}),exclude,previous,recent,feed:f.feed,extra:{stories:[],wraps:f.wraps},now:f.now,moves:f.moves,judge,summarize:summary??summarize,translate:async({titles})=>titles.map(t=>numbers?`見出しの訳（${String(t).slice(0,40)}）`:null),retitle:async({title})=>({title,by:'fallback'}),strong:true,strongCall:strong??strongCall,miniCall,log:process.env.REPLAY_LOG?l=>console.log(l):()=>{},traceTitles:process.env.REPLAY_TRACE??null});
- if(numbers)return {day,...b.diagnostics.numbers};
+ let marketAt=0;const marketDraft=async()=>({ja:MARKET_LINES[marketAt++%3],en:'x',by:'ai'});
+ const mini=market?async a=>a.name==='resolute_wrap_events'?stubWrapEvents(JSON.parse(a.input)):miniCall(a):miniCall;
+ const b=await buildRedoPlan({market,numbers:numbers||market,...(market?{draft:marketDraft}:numbers?{draft:cardDraft}:{}),exclude,previous,recent,feed:f.feed,extra:{stories:[],wraps:f.wraps},now:f.now,moves:f.moves,judge,summarize:summary??summarize,translate:async({titles})=>titles.map(t=>numbers||market?`見出しの訳（${String(t).slice(0,40)}）`:null),retitle:async({title})=>({title,by:'fallback'}),strong:true,strongCall:strong??strongCall,miniCall:mini,log:process.env.REPLAY_LOG?l=>console.log(l):()=>{},traceTitles:process.env.REPLAY_TRACE??null});
+ if(numbers||market)return {day,...b.diagnostics.numbers};
  return {movers:b.diagnostics.dataFirst?.movers??[],items:(b.diagnostics.dataFirst?.items??[]).map(i=>`${i.mover??"fill"}: ${i.title}`),picks:b.planned.map(p=>{const c=b.candidates.find(k=>k.id===p.id);return {id:p.id,tickers:c?.source.tickers??[],source:c?.source.title??'',title:c?.ja.title??'',stars:p.stars,reason:c?.suggested.reason.ja??'',line:p.rizel?.ja??''};})};
 }
 /** Several days in order, as the backtest runs them: a story shown on an earlier day is not shown again, and the earlier picks are the
@@ -58,6 +79,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [file,day]=process.argv.slice(2);
  // A comma list of days replays them in order (replayDays).
  const lines=readFileSync(file,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l));
- const numbers=process.argv.includes('--numbers');
- (day.includes(",")?replayDays(lines,day.split(","),{numbers}):replayDay(lines,day,{numbers})).then(r=>console.log(JSON.stringify(r,null,1))).catch(e=>{console.error(String(e?.message??e));process.exitCode=1;});
+ const numbers=process.argv.includes('--numbers'),market=process.argv.includes('--market');
+ (day.includes(",")?replayDays(lines,day.split(","),{numbers,market}):replayDay(lines,day,{numbers,market})).then(r=>console.log(JSON.stringify(r,null,1))).catch(e=>{console.error(String(e?.message??e));process.exitCode=1;});
 }

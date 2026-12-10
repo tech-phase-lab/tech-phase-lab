@@ -110,3 +110,40 @@ test('Dec 10: the site feed\'s Japanese headline (translationJa) is read as stor
  assert.equal(storedJa({title:'x',translationJa:'English only'}),null);
  assert.match(RIZEL_NUMBERS_NOTE,/60 to 100/);
 });
+
+// The 4-day run of 4d58509 (Dec 10): junk related headlines, 「BE」 without a name, 2 lines of 12 (echo, title-echo, shape).
+test('coordinator, Dec 10: listicles, roundups, forecasts and opinion are never a related headline; a bearish headline never on an up card',async()=>{
+ const {headlineJunk,headlineLean,cardCompanyName}=await import('../services/resolute-api/shock-numbers.mjs');
+ const junk=[['5 Stocks to Buy Before Year-End as Market Jitters Rise','市場に警戒感、年末に買う5銘柄',['ALAB']],
+  ['SanDisk, Bloom Energy, Marvell: stocks reflecting today\'s market','SanDisk、Bloom、Marvell…など今日の相場を映す銘柄',['SNDK','BE','MRVL']],
+  ['Anthropic, Nvidia, Bloom Energy and what they say about the market','アンソロピック、NVIDIA、ブルーム…が示す市場動向',['NVDA','BE']],
+  ['If Palantir hits a $1 trillion market cap, how much could you make?','パランティアが時価総額1兆ドルならいくら稼げるか',['PLTR']]];
+ for(const [t,j,tickers] of junk)assert.ok(headlineJunk({title:t,publisher:'X',tickers},j),t);
+ for(const [t,j] of [['Nebius signs $3 billion AI cloud deal with Meta','ネビウス、メタと30億ドルのAIクラウド契約'],['Micron raises revenue forecast on strong AI memory demand','マイクロン、AIメモリー需要で売上見通しを引き上げ']])assert.equal(headlineJunk({title:t,publisher:'Reuters',tickers:[]},j),null,t);
+ assert.notEqual(headlineLean('Memory chip boom over? NAND prices fall','メモリーチップ好況は終了か、NAND価格が下落'),'up');
+ const at='2026-12-03T16:00:00.000Z',s=(title,titleJa)=>({title,titleJa,publishedAt:at,url:`https://news.example/${encodeURIComponent(title)}`,publisher:'Reuters',tickers:['SNDK']});
+ const r=relatedHeadline([s('NAND prices slide as memory chip boom cools','NAND価格が下落、メモリー好況は終了か'),s('SanDisk NAND prices drop','サンディスク、NAND価格が下落'),s('SanDisk wins $2 billion enterprise SSD order','サンディスク、20億ドルのSSD受注')],{ticker:'SNDK',kind:'stock',change:12.3,session:'2026-12-03'});
+ assert.equal(r.headline?.titleJa,'サンディスク、20億ドルのSSD受注','the bearish event (more articles) is skipped on +12.3%');
+ const only=relatedHeadline([s('5 Stocks to Buy Before Year-End','年末に買う5銘柄')],{ticker:'SNDK',kind:'stock',change:12.3,session:'2026-12-03'});
+ assert.equal(only.headline,null);assert.equal(only.why,'no-news-headline');
+ assert.equal(cardCompanyName('BE'),'ブルーム・エナジー');assert.equal(cardCompanyName('SNDK'),'サンディスク');assert.equal(cardCompanyName('NVDA'),'エヌビディア');assert.equal(cardCompanyName('AMD'),'AMD');
+});
+test('coordinator, Dec 10: a card line may name the card\'s company and numbers (echo, title-echo relaxed); a short line is redrafted with the counts',async()=>{
+ const {cardCandidate,cardLine,CARD_RELAXED}=await import('../services/resolute-api/shock-numbers.mjs');
+ const {draftRizel}=await import('../services/resolute-api/shock-redo.mjs');
+ const {redoLineIssues}=await import('../lib/resolute/shock-redo.ts');
+ assert.deepEqual([...CARD_RELAXED],['echo','title-echo']);
+ const rel={headline:{title:'Nebius signs $3 billion AI cloud deal with Meta',titleJa:'ネビウス、メタと30億ドルのAIクラウド契約',url:'https://news.example/n',publishedAt:'2026-12-03T16:00:00Z',publisher:'Reuters'},articles:2};
+ const c=cardCandidate({key:'NBIS',kind:'stock',ticker:'NBIS',change:12.3,numbers:{change:12.3,high:13.1,low:2.0}},{day:'2026-12-04',session:'2026-12-03',stories:[],rel});
+ const short='ネビウスの+12.3%は大きな数字ですが、長期では中身が大事です。';
+ const good='ネビウスの+12.3%は一晩の数字としては大きいです。長く持つ人にとって大事なのは、メタとの契約が利益に変わるまでの年数の方だと私は見ています。';
+ const facts={title:c.cand.ja.title,summary:c.cand.ja.content,titleEn:c.cand.en.title,measured:[],others:[],recent:[]};
+ assert.ok(redoLineIssues({ja:good,en:'x'},facts).includes('title-echo'),'a story line would be refused for naming the card');
+ const run=async seq=>{const seen=[];const call=async a=>{seen.push(a.instructions);return {ja:seq.shift()??'',en:'A comment.'};};
+  const l=await cardLine({cand:c.cand,draft:draftRizel,others:[],recent:[],budgetPool:null,now:new Date('2026-12-04T06:30:00+09:00'),fetcher:null,call,log:()=>{}});return {l,seen};};
+ const a=await run([short,good]);
+ assert.equal(a.l?.ja,good);assert.equal(a.seen.length,2);
+ assert.match(a.seen[1],/has 33 Japanese characters/);assert.match(a.seen[1],/MUST have 60 to 100 characters/);assert.match(a.seen[1],/27 or more characters longer/);
+ assert.match(a.seen[0],/CARD OF NUMBERS/);
+ const b=await run([short,short]);assert.equal(b.l,null,'the length rule itself is not relaxed');assert.equal(b.seen.length,2,'one redraft only');
+});

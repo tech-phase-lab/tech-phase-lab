@@ -224,7 +224,9 @@ function titleNames(facts: { title: string; titleEn?: string }): string[] {
   const both = `${facts.title ?? ''} ${facts.titleEn ?? ''}`;
   const rostered = namedCompanies(both).flatMap(t => [companyNameJa(t) ?? '', t]);
   const other = otherCompanies(both).flatMap(o => otherCompanyAliases(o.key));
-  return [...new Set([...rostered, ...other].map(n => n.normalize('NFKC')).filter(n => [...n].length >= 2))];
+  // A name written with its ticker, 「クレド・テクノロジー（CRDO）」 (the numbers cards' titles, Dec 10), is a name too.
+  const withTicker = [...both.normalize('NFKC').matchAll(/([^\s(),\u3001]+)\(([A-Z]{1,5})\)/g)].flatMap(m => [m[1], m[2]]);
+  return [...new Set([...rostered, ...other, ...withTicker].map(n => n.normalize('NFKC')).filter(n => [...n].length >= 2))];
 }
 /** A line that opens by restating the headline (owner, Dec 9: 「AIが書いたのが見え見え。全部同じ書き出しでタイトルを繰り返している」):
  * its first clause begins with the headline's subject, a company the headline names or one of the headline's own words, contains the

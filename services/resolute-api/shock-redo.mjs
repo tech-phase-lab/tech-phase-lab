@@ -5,13 +5,14 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,MEGACAPS,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON,nearRepeat,naturalJaTitle} from '../../lib/resolute/shock-redo.ts';
+import {RIZEL_MIN_CHARS,RIZEL_LINE_MAX_CHARS,redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,MEGACAPS,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON,nearRepeat,naturalJaTitle} from '../../lib/resolute/shock-redo.ts';
 import {macroEvents,macroTitle,macroContent,isTeaserTitle,MACRO_TITLE_MAX,macroStars,earningsStars,isResultsStory,statedAfterHoursMove,earningsPriority,isMajorFiling,macroKind} from '../../lib/resolute/shock-macro.ts';
 import {BIG_TECH_TICKERS,WATCHED_EARNINGS_TICKERS} from '../../lib/resolute/shock-priority.ts';
 import {concreteCompanyEvent} from '../../lib/resolute/shock-news-kind.ts';
 import {hash} from './risk-store.mjs';
 import {calendarEvents} from '../../lib/research/calendar.ts';
-import {buildNumbersPlan,numbersMode,twelveEps,leadIndexCard} from './shock-numbers.mjs';
+import {buildNumbersPlan,numbersMode,marketMode,twelveEps,leadIndexCard} from './shock-numbers.mjs';
+import {buildMarketPlan} from './shock-market.mjs';
 import {stepOne,stepOneNumbers,moverText,indexPrefix,watchMoves,wrapReasons,upcomingSchedule,scheduleStars,DATA_FIRST,TOP_TICKERS} from './shock-datafirst.mjs';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
@@ -296,7 +297,7 @@ export function redoLineFacts(article,wraps=[],extraMeasured=[]){
  * repeats, up to REDO_LINE_EXTRA_TRIES more rewrites (as many as `extra.left` allows: the run's budget) are asked, each from another
  * angle (REDO_LINE_ANGLES), with the recent lines and the banned endings and stance words given as lists. A rewrite that breaks a hard
  * rule is not taken. `stats` (optional) counts the extra calls and the lines they fixed. */
-export async function draftRizel({redrafts=null,article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null,ownerExamples=[],note=''}){
+export async function draftRizel({redrafts=null,article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null,ownerExamples=[],note='',relax=[]}){
  // The lines already written today and those of the recent editions: the model is told not to reuse them (owner, Dec 5).
  const doNotReuse=[...new Set([...avoid,...recent])].slice(0,REDO_RECENT_LINES);
  const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid,recent};
@@ -310,7 +311,12 @@ export async function draftRizel({redrafts=null,article,stars,wraps=[],budgetPoo
  const input={...redoLineFacts(article,wraps,extraMeasured),stars,mustName:lineTerms(facts).slice(0,8),...(pattern?{pattern:{name:pattern.key,shape:pattern.shape}}:{}),...(ownerExamples.length?{ownerExamples:ownerExamples.slice(0,5)}:{}),doNotOpenWith,...(avoid.length?{avoid}:{}),...(doNotReuse.length?{doNotReuse}:{}),
   ...(bans0.endings.length?{bannedEndings:bans0.endings}:{}),...(openings.length?{bannedOpenings:openings}:{}),...(bans0.stances.length?{bannedStances:bans0.stances}:{})};
  const asLine=o=>({ja:typeof o?.ja==='string'?normalizeJaNames(normalizeNote(o.ja)):'',en:typeof o?.en==='string'?normalizeNote(o.en):''});
- const issues=l=>[...redoLineIssues(l,facts),...(doNotReuse.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape'])];
+ // `relax` (the numbers cards only, coordinator Dec 10: 'echo' and 'title-echo'): the card's input is its title, numbers and headline, so
+ // naming the card's company and numbers is allowed there. No other rule is relaxed.
+ const issues=l=>[...redoLineIssues(l,facts),...(doNotReuse.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape'])].filter(c=>!relax.includes(c));
+ const jaChars=t=>[...String(t??'').replace(/\n/g,'')].length;
+ // A 'shape' redraft states the length needed and the current one (coordinator, Dec 10: the card lines were 50 to 58 characters).
+ const shapeNote=(t,codes)=>codes.includes('shape')?` LENGTH: the previous comment has ${jaChars(t)} Japanese characters in ${String(t??'').split(/(?<=[。！？!?])|\n/u).filter(x=>x.trim()).length} sentence(s); it MUST have ${RIZEL_MIN_CHARS} to ${RIZEL_LINE_MAX_CHARS} characters in 1 or 2 sentences: write about ${Math.round((RIZEL_MIN_CHARS+RIZEL_LINE_MAX_CHARS)/2)} characters${jaChars(t)<RIZEL_MIN_CHARS?` (${RIZEL_MIN_CHARS-jaChars(t)} or more characters longer)`:jaChars(t)>RIZEL_LINE_MAX_CHARS?` (${jaChars(t)-RIZEL_LINE_MAX_CHARS} or more characters shorter)`:''}.`:'';
  const repeatCode=c=>SOFT_LINE_CODES.includes(c)||c==='repeat';
  // Owner, Dec 9: a headline echo is hard (never published) but is rewritten like a repeat before the line is given up.
  const retry=c=>repeatCode(c)||c==='title-echo'||c==='near-repeat'||c==='title-copy';
@@ -319,7 +325,7 @@ export async function draftRizel({redrafts=null,article,stars,wraps=[],budgetPoo
   let codes=issues(line);
   // The run's redrafts (owner, Dec 10 diagnosis §3: at most REDO_RUN_REDRAFTS in a run, every story together).
   const mayRedraft=()=>{if(!redrafts)return true;if(redrafts.left<=0)return false;redrafts.left--;redrafts.used++;return true;};
-  if(codes.length&&mayRedraft()){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes,previousChars:[...line.ja.replace(/\n/g,'')].length}),instructions:REDO_RIZEL_INSTRUCTIONS+note+' REDRAFT: the previous comment broke the rules (codes: "shape" = not 1 or 2 sentences of 60 to 100 Japanese characters in all: count them, "previousChars" is the previous length, "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "title-echo" = the first clause names the headline\'s subject or words (start from the reader\'s situation or the implication; name the story later; see doNotOpenWith), "ending-repeat" = an ending another comment of the day uses (see bannedEndings), "opening-repeat" = begins like another comment of the day or of the recent days (the same first four characters or the same opening shape; see bannedOpenings), "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does, "shape" = not 1–2 sentences of 60–100 characters, "inversion" = a sentence ends on a particle, "rule-word" = 「ルール」 more than once, "title-copy" = copies the headline, "source-name" = names a news outlet, "near-repeat" = reads like another comment of today or the recent days, "bland" = a stock phrase that fits any story, "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
+  if(codes.length&&mayRedraft()){line=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes,previousChars:jaChars(line.ja)}),instructions:REDO_RIZEL_INSTRUCTIONS+note+shapeNote(line.ja,codes)+' REDRAFT: the previous comment broke the rules (codes: "no-stance" = says nothing about how a long-term holder should act, "next-closing" = a 次は〜/〜が焦点/〜に注目 closing, "numbers" = more than one number, "number-target" = a measured move phrased as a level to hold, "bland" = fits any story, "generic" = names nothing of this story, "no-view" = only figures, "echo" = restates the headline or summary, "title-echo" = the first clause names the headline\'s subject or words (start from the reader\'s situation or the implication; name the story later; see doNotOpenWith), "ending-repeat" = an ending another comment of the day uses (see bannedEndings), "opening-repeat" = begins like another comment of the day or of the recent days (the same first four characters or the same opening shape; see bannedOpenings), "copy-example" = copies a good example\'s phrase, "restrictive" = a だけ/のみ/しか limit on what the reader does, "shape" = not 1–2 sentences of 60–100 characters, "inversion" = a sentence ends on a particle, "rule-word" = 「ルール」 more than once, "title-copy" = copies the headline, "source-name" = names a news outlet, "near-repeat" = reads like another comment of today or the recent days, "bland" = a stock phrase that fits any story, "stance-repeat" = the same advice or stance wording as a comment in doNotReuse (write a different action that comes from this news), "number" = a number not in the input, "hedge", "brackets", "commas", "same-ending", "first-person", "advice"). Write a new one that follows every rule.',name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));codes=issues(line);}
   // Still repeating: more rewrites from other angles, with what to avoid spelled out (owner, Dec 8 follow-up).
   if(codes.some(retry)){
    const start=smallHash(article.id)%ANGLE_ORDER.length;
@@ -760,7 +766,7 @@ export function sameCompany(a,b){
  const x=storyCompanies(a);
  return [...storyCompanies(b)].some(k=>x.has(k));
 }
-export async function buildRedoPlan({numbers=false,numbersLines=true,traceTitles=null,causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
+export async function buildRedoPlan({market=false,numbers=false,numbersLines=true,traceTitles=null,causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
  // The run's own time limit (Dec 9: the services run under `timeout 600s`; a run killed there stores nothing): past `deadline` (ms,
  // real clock) no new model call is started, only cached summaries are used and lines come from the safe templates, so the run always
  // finishes and stores its plan. `late` counts what was skipped.
@@ -783,6 +789,8 @@ export async function buildRedoPlan({numbers=false,numbersLines=true,traceTitles
  // The Japanese headline the site already stores for a story (the feed's own, or a summary of an earlier run): never a new AI call.
  const rawJa=new Map([...(feed?.items??[]),...(feed?.reportUpdates??[]),...(extra?.stories??[])].filter(c=>c?.url).map(c=>[c.url,storedJa(c)]));
  const jaTitle=c=>storedJa(c)??rawJa.get(c?.url)??(()=>{try{const k=cache.get('summary',c);return k?.ja?.title??null;}catch{return null;}})();
+ // The market version (owner, Dec 10 shock-final-1210): the wraps' events first; the same plumbing as the numbers version.
+ if(numbers&&market)return buildMarketPlan({jaTitle,feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,translate,recent,budgetPool,fetcher,miniCall,strongCall,log});
  if(numbers)return buildNumbersPlan({leadIndex:leadIndexCard(),jaTitle,eps:twelveEps({apiKey:process.env.TWELVE_DATA_API_KEY,fetcher}),feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,translate,translateCall:miniCall,recent,budgetPool,fetcher,call:miniCall,log});
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
@@ -1794,7 +1802,7 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  const ownerExamples=await ownerRizelLines(pool,day).catch(()=>[]);
  const previous=await readPrevious(pool,day).catch(()=>[]);
  takeAiUsage();resetAiStop();
- const numbers=numbersMode();
+ const numbers=numbersMode(),market=marketMode();
  // The numbers version: weekends and holidays show the last session's cards as they were (owner: 作り直さない).
  if(numbers&&edition?.session&&latestClosedSession(new Date(edition.from))===edition.session){
   const last=await pool.query("SELECT candidates,planned FROM resolute.shock_candidates WHERE day<$1 AND planned IS NOT NULL ORDER BY day DESC LIMIT 1",[day]).then(r=>r.rows[0]??null).catch(()=>null);
@@ -1804,7 +1812,7 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
    return {built,planned:last.planned,extra,stored,cache};
   }
  }
- const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,ownerExamples,strong:mode==='final'&&!numbers,numbers,numbersLines:mode==='final'});
+ const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,ownerExamples,strong:mode==='final'&&!numbers,market,numbers,numbersLines:mode==='final'});
  // The monthly budget refused a call: the rest of the run made no AI call (owner, Dec 10 diagnosis §3).
  if(aiStopState())log(JSON.stringify({event:'RIZEL_SHOCK_AI_STOPPED',day,mode,level:'warning',reason:'BUDGET_LIMIT'}));
  // The run's real AI spend, per model (owner, Dec 10: a week of it is compared with REDO_COST_ESTIMATE).
@@ -2066,7 +2074,7 @@ export function feedWraps(feed,since,until){
 }
 /** Runs the final (06:00) plan for each past day, writing nothing: picks, ★, the session's index moves, the RIZEL drafts, and why a
  * ★5 is a ★5. `days` are JST publish days. Cost: the per-day AI cost above (about 0.05–0.08 USD a day). */
-export async function runRedoBacktest({numbers=false,traceTitles=null,days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
+export async function runRedoBacktest({market=false,numbers=false,traceTitles=null,days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
  const out=[],shown=new Set(),lines=[],stories=[],spent=[];resetAiStop();
  for(const day of days){
   // The monthly budget refused a call: no more AI calls in this run (owner, Dec 10 diagnosis §3).
@@ -2083,7 +2091,7 @@ export async function runRedoBacktest({numbers=false,traceTitles=null,days,readF
    // The 06:30 final version as production builds it (owner, Dec 10: the backtest ran the 01:00 path, whose gpt-5.4-mini lines dropped
    // Broadcom and Nvidia from 12/10): the strong pick and lines, and the run's real AI spend logged per day.
    takeAiUsage();const dayStart=Date.now();
-   const built=await build({numbers,traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
+   const built=await build({market,numbers,traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
    const seconds=Math.round((Date.now()-dayStart)/1000);
    const usage=takeAiUsage(),usd=Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000;spent.push(usd);
    log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode:'backtest',usd,seconds,models:usage}));
@@ -2136,6 +2144,20 @@ const pct=x=>x===null||x===undefined?'—':`${x>0?'+':''}${x.toFixed(1)}%`;
 /** The numbers version's report (owner, shock-numbers-1210 §6): the day's ★, the three cards' titles, numbers, related headline and
  * line, the cards whose related headline was left out and why, and the cost. */
 export function numbersTableJa(rows){
+ // The market version (owner, Dec 10 shock-final-1210 §7): each card's title, ★, numbers, evidence URL, the wrap's sentence, the fill
+ // reason (releases, results, a stock) and the line.
+ if(rows.some(r=>r.cards?.market)){
+  const fill={'scheduled-release':'補欠：予定の発表','results':'補欠：決算カレンダーで発表日が一致','mover':'補欠：監視22銘柄で値動きが大きい','big8-after-hours':'大型8社の時間外±5%'};
+  const out=['| 日付（公開日） | 対象の取引日 | その日の★ | カード | ★ | 数字 | 根拠 | まとめ記事の文／見出し | 一言 |','|---|---|---|---|---|---|---|---|---|'];
+  const cell=v=>String(v??'—').replace(/\|/g,'／').replace(/\n/g,' ');
+  for(const r of rows){
+   const cards=r.cards?.cards??[];
+   if(!cards.length)out.push(`| ${r.day} | ${r.session??'—'} | ${r.cards?.dayStars?`★${r.cards.dayStars}`:'—'} | ${r.error?`（実行できませんでした：${r.error}）`:r.cards?.reused?'（直近の取引日のカードをそのまま）':'（カードなし）'} | — | — | — | — | — |`);
+   cards.forEach((c,i)=>out.push(`| ${i?'':r.day} | ${i?'':r.session??'—'} | ${i?'':`★${r.cards.dayStars}`} | ${i+1}. ${cell(c.title)}${c.fill?`（${fill[c.fill]??c.fill}）`:`（まとめ記事${c.count}本）`} | ★${c.stars} | ${cell(c.numbers)} | ${cell(c.evidence)} | ${cell(c.quote??c.headline??(c.omitted?`（見出しなし：${c.omitted}）`:null))} | ${c.line?cell(c.line):'（一言なし）'} |`));
+  }
+  const spent=rows.map(r=>r.usd).filter(Number.isFinite);if(spent.length){const t=spent.reduce((a,b)=>a+b,0);out.push('',`AIの費用（実額）：${spent.length}日で $${t.toFixed(3)}、1日平均 $${(t/spent.length).toFixed(3)}（約${Math.round(t/spent.length*155)}円）`);}
+  return out.join('\n');
+ }
  const why={'no-headline-in-session':'その取引時間内に、この銘柄（指数）の見出しがありませんでした','direction-opposite':'見出しの向きが値動きと逆でした','release-card':'発表のカード（発表の数字を出します）'};
  const lines=['| 日付（公開日） | 対象の取引日 | その日の★ | カード | ★ | 数字 | 関連ニュース | リゼルの一言 |','|---|---|---|---|---|---|---|---|'];
  for(const r of rows){

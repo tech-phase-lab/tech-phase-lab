@@ -4,7 +4,12 @@
 // buildRedoPlan) is kept but not used when RESOLUTE_SHOCK_MODE is 'numbers'.
 import {calendarEvents,fomcStatementEvents} from '../../lib/research/calendar.ts';
 import {WATCH_TICKERS} from './shock-datafirst.mjs';
-import {companyNameJa,namedCompanies} from '../../lib/resolute/risk-companies.ts';
+import {companyNameJa,namedCompanies,otherCompanies} from '../../lib/resolute/risk-companies.ts';
+import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
+import {isNotNews} from '../../lib/research/wire-stories.ts';
+import {topicNoise} from '../../lib/research/topic-noise.ts';
+import {isTeaserTitle} from '../../lib/resolute/shock-macro.ts';
+import themeNames from '../../lib/research/theme-stock-names.json' with {type:'json'};
 import {headlineDirection,sameEvent,storyScope} from '../../lib/resolute/risk-scope.ts';
 import {duringSession,newsInstant} from '../../lib/resolute/risk-market.ts';
 import {macroEvents,macroTitle} from '../../lib/resolute/shock-macro.ts';
@@ -16,7 +21,10 @@ import {hash} from './risk-store.mjs';
 import {translateTitles} from './shock-candidates.mjs';
 import {PERSON_SPELLINGS,respellPeople} from '../../lib/research/ja-text.ts';
 
-export const numbersMode=(env=process.env)=>env?.RESOLUTE_SHOCK_MODE==='numbers';
+// The market version (owner, Dec 10 shock-final-1210, RESOLUTE_SHOCK_MODE=market) runs on the numbers version's plumbing (stored cards,
+// the weekend reuse, the card publish gate); shock-market.mjs builds its cards.
+export const numbersMode=(env=process.env)=>env?.RESOLUTE_SHOCK_MODE==='numbers'||env?.RESOLUTE_SHOCK_MODE==='market';
+export const marketMode=(env=process.env)=>env?.RESOLUTE_SHOCK_MODE==='market';
 /** §1 The day's ★ from the session's closes (absolute %): the NASDAQ-100 (QQQ), the S&P 500 (SPY), SOX (TP半導体40), the watched 22. */
 export function dayStars({ndx=null,spx=null,sox=null,watch=[]}={}){
  const a=v=>Number.isFinite(v)?Math.abs(v):0,broad=Math.max(a(ndx),a(spx)),chip=a(sox);
@@ -35,7 +43,7 @@ export function cardStars(card){
 }
 const INDEX_CARD=Object.freeze({sox:{name:'半導体株（SOX）',ticker:null},ndx:{name:'ナスダック100',ticker:null},spx:{name:'米国株（S&P500）',ticker:null}});
 const SCHEDULED=/^(fomc|cpi|jobs|pce)/;
-const pct=v=>Number.isFinite(v)?`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}%`:null;
+export const pct=v=>Number.isFinite(v)?`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}%`:null;
 // One formatter per module (Dec 10: a formatter built per call held hundreds of MB over a backtest's headlines and was killed).
 const ET_DATE=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),ET_HOUR=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'});
 const etDate=ms=>ET_DATE.format(new Date(ms));
@@ -52,7 +60,7 @@ export function reportOf(ticker,session,prevSession,events=calendarEvents){
   return d===session&&h<16||!!prevSession&&(d===prevSession&&h>=16||d>prevSession&&d<session);})??null;
 }
 /** The numbers of one symbol on the session: close, the day's high and low (vs the previous close) when the bars carry them. */
-function numbersOf(m,key){
+export function numbersOf(m,key){
  if(key==='sox'){const x=m.sox;return x?{change:x.changePercent,intraday:x.intraday?.changePercent??null}:null;}
  if(key==='ndx'){const b=m.bars?.QQQ;const v=b?.change??m.ndx?.changePercent;return Number.isFinite(v)?{change:v,high:b?.high??null,low:b?.low??null}:null;}
  if(key==='spx'){const b=m.bars?.SPY;const v=b?.change??m.spx?.changePercent;return Number.isFinite(v)?{change:v,high:b?.high??null,low:b?.low??null}:null;}
@@ -68,6 +76,46 @@ export function numbersLine(n){
  // Owner, Dec 10: a high or low the bars do not carry is left out (the close only); never a placeholder or an estimate.
  return parts.join('　');
 }
+/** A card's company name (coordinator, Dec 10: 「BE +18.1%」): the Shock Gauge's katakana name, else the site's Theme Ranking name
+ * (theme-stock-names.json, in katakana: ブルーム・エナジー, サンディスク), else the Shock Gauge's own spelling, else the ticker. */
+export function cardCompanyName(ticker){
+ const own=companyNameJa(ticker);
+ if(own&&/\p{Script=Katakana}/u.test(own))return own;
+ const theme=themeNames?.[ticker]?.ja;
+ return typeof theme==='string'&&/\p{Script=Katakana}/u.test(theme)?theme.trim():own??ticker;
+}
+/** Not a related headline (coordinator, Dec 10: listicles, roundups, forecasts and opinion were shown): the site's news filters
+ * (shock-news-kind notNewsKind, wire-stories isNotNews, topic-noise topicNoise, the teaser titles), the forecast and opinion
+ * patterns, a roundup naming 3+ companies, a "stocks to buy" list, a hypothetical. The reason, or null. English and Japanese. */
+const FORECAST_OPINION=/\bwill\b|\bwould\b|\bif\b|\bcould\b|\bmight\b|\bpredict\w*|\bprice targets?\b|\bstock forecast\b|\bexpert\b|\bhere'?s (?:why|how|what)\b|\bshould you\b|\bbuy (?:now|before)\b|\bto watch\b|\bopinion\b|\banalysis\b|\bwhy [^.]{0,40}\b(?:matters|is|are)\b|\bthe case (?:for|against)\b|\bhow much\b|\bwhat (?:to|you need to) know\b|\?/i;
+const LISTICLE=/\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z-]+\s+){0,2}(?:stocks?|companies|names|shares|picks|plays)\b|\bstocks? to (?:buy|sell|own|watch)\b|\btop (?:\d+|picks?)\b|\b(?:best|biggest) (?:stocks?|movers?|gainers|losers)\b|\bmarket (?:trends|movers|wrap|recap|update)\b|\bstocks? (?:that|which) (?:show|reflect|explain)\b/i;
+const JA_JUNK=/\d+銘柄|買う|買い時|注目株|銘柄(?:を|が)?(?:映す|示す)|相場を映す|市場動向|いくら|なら(?:いくら|どう)|か[？?]?$|[？?]|年末に|狙い目|〜?など(?:の)?銘柄|など今日/;
+export function headlineJunk(c,titleJa=null){
+ const t=String(c?.title??''),p=String(c?.publisher??''),tk=Array.isArray(c?.tickers)?c.tickers:[];
+ if(!t)return 'empty';
+ const kind=notNewsKind(t,p);if(kind)return kind;
+ try{if(isNotNews(t))return 'not-news';}catch{}
+ try{const n=topicNoise(t,p,tk);if(n)return n;}catch{}
+ if(isTeaserTitle(t))return 'teaser';
+ if(LISTICLE.test(t))return 'listicle';
+ if(FORECAST_OPINION.test(t))return 'forecast-opinion';
+ const names=new Set([...namedCompanies(t),...otherCompanies(t).map(o=>o.key),...tk]);
+ if(names.size>=3)return 'roundup';
+ if(typeof titleJa==='string'&&titleJa){if(JA_JUNK.test(titleJa))return 'forecast-opinion';if((titleJa.match(/、/g)??[]).length>=2&&/など|…/.test(titleJa))return 'roundup';}
+ return null;
+}
+/** The direction a headline states (coordinator, Dec 10: 「メモリーチップ好況は終了か、NAND価格が下落」 was shown for SNDK +12.3%): the
+ * site's move reading plus bearish and bullish words, English and Japanese. Both kinds of word → 'mixed' (never shown against a move). */
+const BEAR=/\b(?:falls?|fell|drops?|dropped|declin\w*|slump\w*|slid|slides?|slips?|sinks?|sank|tumbl\w*|plung\w*|crash\w*|plummet\w*|sell-?off|selloff|down(?:grade\w*|beat|turn)?|lower\w*|cuts?|slow\w*|weak\w*|concerns?|worr\w*|fears?|warn\w*|miss(?:es|ed)?|loss(?:es)?|(?:boom|rally|run|party|cycle) (?:is )?over\b|end of\b|bust|glut|risks?|pressure\w*|threat\w*|probe|lawsuit|bear\w*|cool\w*)\b|終了|下落|懸念|減速|急落|下げ|下回|弱気|売られ|売り|減益|減収|引き下げ|警戒|失速|悪化|不安|鈍化|赤字|打撃|後退|縮小|供給過剰|調査|提訴/i;
+const BULL=/\b(?:rises?|rose|rall\w*|surg\w*|soar\w*|jump\w*|gains?|gained|climb\w*|spik\w*|beats?|beat|tops?|raises?|raised|upgrad\w*|record|boom\w*|strong\w*|higher|up\b|wins?|won|deal|orders?|demand|expan\w*|grow\w*|bull\w*|rebound\w*)\b|上昇|急騰|好調|拡大|上方修正|引き上げ|最高|強気|増益|増収|好況|上回|反発|買われ|伸び|受注|契約|需要/i;
+export function headlineLean(title,titleJa=null){
+ const d=headlineDirection(String(title??''));
+ const text=`${title??''} ${titleJa??''}`,bear=BEAR.test(text),bull=BULL.test(text);
+ if(bear&&bull)return 'mixed';
+ return bear?'down':bull?'up':d;
+}
+/** A headline shown on a card moving `dir` ('up' / 'down'): never a mixed or opposite one. */
+export const leansWith=(dir,title,titleJa=null)=>{if(!dir)return true;const l=headlineLean(title,titleJa);return l===null||l===dir;};
 /** §2 The related headline: the symbol's headlines of the session, grouped by event; the event most articles cover; never one whose
  * direction is the opposite of the move. Null (with the reason) when none fits. */
 export function relatedHeadline(stories,{ticker=null,kind,change,session,afterClose=null,jaTitle=c=>c?.titleJa??null}){
@@ -81,11 +129,15 @@ export function relatedHeadline(stories,{ticker=null,kind,change,session,afterCl
   return during||late;
  });
  if(!mine.length)return {headline:null,why:'no-headline-in-session'};
+ // The site's news filters first (before any coverage is counted): listicles, roundups, forecasts and opinion never count.
+ const news=mine.filter(c=>!headlineJunk(c,jaTitle(c)));
+ if(!news.length)return {headline:null,why:'no-news-headline',junk:mine.length};
+ mine.length=0;mine.push(...news);
  const groups=[];
  for(const c of mine){const g=groups.find(g=>g.some(x=>sameEvent(x,c)));if(g)g.push(c);else groups.push([c]);}
  groups.sort((a,b)=>b.length-a.length||Date.parse(a[0].publishedAt)-Date.parse(b[0].publishedAt));
  for(const g of groups){
-  const ok=g.filter(c=>{const d=headlineDirection(String(c.title));return !d||!dir||d===dir;}).sort((a,b)=>Date.parse(a.publishedAt)-Date.parse(b.publishedAt));
+  const ok=g.filter(c=>leansWith(dir,c.title,jaTitle(c))).sort((a,b)=>Date.parse(a.publishedAt)-Date.parse(b.publishedAt));
   if(!ok.length)continue;
   // The Japanese headline the site already stores (no new AI call); none in the event → the line is left out.
   const ja=ok.map(c=>({c,ja:jaTitle(c)})).find(x=>typeof x.ja==='string'&&x.ja.trim());
@@ -122,15 +174,16 @@ export function chooseCards({moves,session,prevSession,feed,stories,edition,now,
  for(const x of movers)push(x);
  return cards;
 }
-const NO_CAUSE=/原因|で上昇|で下落|で急騰|で急落|を受けて|のせいで|が理由|によって(?:上|下)/;
+export const NO_CAUSE=/原因|で上昇|で下落|で急騰|で急落|を受けて|のせいで|が理由|によって(?:上|下)/;
 /** The card as a stored candidate (the same shape as every other story, so the page and the publish are unchanged). */
-export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??null,rel:given=null}){
- const jn=card.ticker?companyNameJa(card.ticker)??card.ticker:null;
+export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??null,rel:given=null,lead=null}){
+ const jn=card.ticker?cardCompanyName(card.ticker):null;
  const name=card.kind==='index'?INDEX_CARD[card.key].name:card.kind==='event'?null:jn===card.ticker?card.ticker:`${jn}（${card.ticker}）`;
  const change=pct(card.change);
  const title=card.kind==='event'?card.title:card.kind==='results'?`${name} 決算${change?` ${change}`:''}`:`${name} ${change}`;
  const rel=given??(card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'&&card.report?Date.parse(card.report.at):null,jaTitle}));
- const lines=[];
+ // `lead` (the market version, Dec 10 §3): the day's TP大型株100 / TP半導体40 line before the stock's own.
+ const lines=lead?[`${lead}でした。`]:[];
  const nl=numbersLine(card.numbers);if(nl)lines.push(`${nl}でした。`);
  if(card.kind==='event'){if(card.result)lines.push(`発表は「${card.result}」でした。`);if(card.expected)lines.push(`予想は${card.expected}でした。`);}
  if(card.kind==='results'){
@@ -150,20 +203,24 @@ export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??n
   suggested:{stars:card.stars??cardStars(card),reason:{ja:card.kind==='event'?'予定表にある発表です':card.kind==='results'?'決算カレンダーでこの日に決算発表がありました':'この日の値動きの大きさで選びました',en:card.kind==='event'?'A scheduled release.':card.kind==='results'?'Results on the earnings calendar.':'Chosen by the size of the move.'},by:'rule'}});
  return {cand,rel,stars:card.stars??cardStars(card),title,numbers:nl,headline:rel.headline?String(rel.headline.titleJa):null,headlineEn:rel.headline?String(rel.headline.title):null,eps:card.eps??null,omitted:rel.headline?null:rel.why};
 }
-export const RIZEL_NUMBERS_NOTE=' THIS INPUT IS A CARD OF NUMBERS (owner, Dec 10): the title, the session\'s close (and the day\'s high and low when given) and at most one related headline; there is no article. Use ONLY those facts. Never say the news caused the move (no 原因, 〜で上昇, 〜を受けて), never add a date, an amount, a name or a reason that is not in the card. The input is short but the comment is not: still 1 or 2 sentences, 60 to 100 Japanese characters in all (count them before answering), with the same voice and the same rules: what the size of the move means for a long-term holder.';
+/** The rules a card's line is spared (coordinator, Dec 10): its input is only the card, so naming the card's company and numbers is allowed. */
+export const CARD_RELAXED=Object.freeze(['echo','title-echo']);
+export const RIZEL_NUMBERS_NOTE=' THIS INPUT IS A CARD OF NUMBERS (owner, Dec 10): the title, the session\'s close (and the day\'s high and low when given) and at most one related headline; there is no article. Use ONLY those facts. Never say the news caused the move (no 原因, 〜で上昇, 〜を受けて), never add a date, an amount, a name or a reason that is not in the card. Naming the card\'s own company and its numbers is allowed here; never copy the related headline. The input is short but the comment is not: still 1 or 2 sentences, 60 to 100 Japanese characters in all (count them before answering; aim for about 80), with the same voice and the same rules: what the size of the move means for a long-term holder.';
 /** The RIZEL line of a card: gpt-5.4-mini given the card only; one redraft, else no line. Never a cause claim. */
 export async function cardLine({cand,draft,others=[],recent=[],budgetPool,now,fetcher,call,log}){
  const article={id:cand.id,ja:cand.ja,en:cand.en,market:{index:'nas100',session:null,reading:null}};
- const l=await draft({article,stars:cand.suggested.stars,wraps:[],budgetPool,now,fetcher,call,avoid:others,recent,log,extraMeasured:[],extra:{left:0},redrafts:{left:1,used:0},ownerExamples:[],note:RIZEL_NUMBERS_NOTE}).catch(()=>null);
+ const l=await draft({article,stars:cand.suggested.stars,wraps:[],budgetPool,now,fetcher,call,avoid:others,recent,log,extraMeasured:[],extra:{left:0},redrafts:{left:1,used:0},ownerExamples:[],note:RIZEL_NUMBERS_NOTE,relax:CARD_RELAXED}).catch(()=>null);
  if(!l?.ja||NO_CAUSE.test(l.ja))return null;
  const facts={title:cand.ja.title,summary:cand.ja.content,titleEn:cand.en.title,measured:[],others,recent};
  const hard=['empty','not-japanese','advice','number','number-target','source-name','private-person','price-level','english-word','unnatural','contrast-foreign','hedge','first-person','brackets','opening-repeat','near-repeat'];
- return redoLineIssues(l,facts).some(c=>hard.includes(c))?null:l;
+ const bad=redoLineIssues(l,facts).filter(c=>hard.includes(c));
+ if(bad.length)log(JSON.stringify({event:'RIZEL_SHOCK_CARD_LINE_REFUSED',articleId:cand.id,codes:bad}));
+ return bad.length?null:l;
 }
 /** The related headline's translation (owner, Dec 10): gpt-5.4-mini, the site's spellings of people and the card's company. */
 export const CARD_TRANSLATE_MODEL='gpt-5.4-mini';
 export function cardGlossary(ticker=null){
- const people=[...new Set(Object.values(PERSON_SPELLINGS))].join('、'),co=ticker?companyNameJa(ticker):null;
+ const people=[...new Set(Object.values(PERSON_SPELLINGS))].join('、'),co=ticker?cardCompanyName(ticker):null;
  return ` Spellings (always): ${people}; GE Vernova = GEベルノバ${co&&co!==ticker?`; ${ticker} = ${co}`:''}.`;
 }
 /** The numbers version's plan (the same output as buildRedoPlan: candidates, planned, diagnostics). */
@@ -180,7 +237,9 @@ export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,
   // (translateTitles: its instructions and checks) and name spellings; one call for this card, never for any other headline.
   if(!rel.headline&&rel.english&&translate&&lines){
    const ja=(await translate({titles:[String(rel.english.title)],budgetPool,now,fetcher,call:translateCall,model:CARD_TRANSLATE_MODEL,glossary:cardGlossary(card.ticker)}).catch(()=>[null]))?.[0]??null;
-   rel=ja?{headline:{...rel.english,titleJa:respellPeople(ja),translated:true},articles:rel.articles}:{...rel,why:'translation-failed'};
+   const tj=ja?respellPeople(ja):null,dir=card.change>0?'up':card.change<0?'down':null;
+   // The translation is checked like a stored one (coordinator, Dec 10): never junk, never against the move.
+   rel=!tj?{...rel,why:'translation-failed'}:headlineJunk(rel.english,tj)?{headline:null,why:'no-news-headline'}:!leansWith(dir,rel.english.title,tj)?{headline:null,why:'direction-opposite'}:{headline:{...rel.english,titleJa:tj,translated:true},articles:rel.articles};
    log(JSON.stringify({event:'RIZEL_SHOCK_CARD_TRANSLATE',day,key:card.key,ok:!!ja}));
   }
   const c=cardCandidate(card,{day,session,stories,jaTitle,rel});
