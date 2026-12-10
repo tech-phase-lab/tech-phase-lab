@@ -368,7 +368,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
  * no button), or the stock chip / an earlier search leaves nothing ("filtered", a button that clears them). */
 function Empty({ lang, onReset, saved = false, pick }: { lang: Language; onReset: () => void; saved?: boolean; pick?: "none" | "filtered" }) {
   const ja = lang === "ja";
-  if (pick === "none") return <div className={styles.empty}><Bookmark /><h3>{ja ? "選べる記事はまだありません" : "No articles to pick yet"}</h3><p>{ja ? "公式発表が入ると、ここに並びます。" : "Official announcements appear here as they come in."}</p></div>;
+  if (pick === "none") return <div className={styles.empty}><Bookmark /><h3>{ja ? "選べる記事はまだありません" : "No articles to pick yet"}</h3><p>{ja ? "新しい記事が入ると、ここに並びます。" : "New articles appear here as they come in."}</p></div>;
   if (pick === "filtered") return <div className={styles.empty}><Bookmark /><h3>{ja ? "この絞り込みに合う記事はありません" : "No articles match this filter"}</h3><p>{ja ? "「すべて」に戻すと、ほかの記事も選べます。" : "Go back to All to see the other articles."}</p><button onClick={onReset}>{ja ? "絞り込みを解除" : "Clear filter"}</button></div>;
   return <div className={styles.empty}><Bookmark /><h3>{lang === "ja" ? "該当するリサーチがありません" : "No matching research"}</h3><p>{saved ? lang === "ja" ? "記事の保存ボタンを押すと、ここに表示されます。" : "Save a research note to find it here." : lang === "ja" ? "キーワードや絞り込み条件を変更してください。" : "Try another keyword or filter."}</p><button onClick={onReset}>{lang === "ja" ? "検索・絞り込みを解除" : "Clear search and filters"}</button></div>;
 }

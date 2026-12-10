@@ -48,7 +48,7 @@ test("リサーチノート: a browser whose sign-in cookie says signed in start
 
 test("スマホ通知: the settings are drawn once, final: from this device's last view at once, otherwise when the check answers", () => {
   const settings = read("../app/research/notification-settings.tsx"), view = read("../app/research/notification-page-view.tsx");
-  assert.match(settings, /const pending = !inBrowser \|\| \(!settledView && !waited\);/);
+  assert.match(settings, /const pending = \(!inBrowser && !serverDevice\) \|\| \(!settledView && !waited\);/);
   assert.match(settings, /localStorage\.setItem\(VIEW_KEY, JSON\.stringify\(\{ prefs, access \}\)\)/);
   assert.match(settings, /pending=\{pending\} prefs=\{prefs \?\? keptPrefs\}/);
   assert.match(view, /style=\{p\.pending \? \{ visibility: "hidden" \} : undefined\}/, "hidden, not removed: the layout keeps its place");

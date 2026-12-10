@@ -4,6 +4,8 @@ import { getMembership } from "@/lib/membership/server";
 import { getResoluteEntitlementsForSession } from "@/lib/resolute/server";
 import { proPageAllowed } from "@/lib/membership/pro-access";
 import { notificationPageAccess, resoluteNotificationUntil } from "@/lib/research/push-resolute-access";
+import { cookies } from "next/headers";
+import { NOTIFICATION_VIEW_COOKIE, parseDeviceView } from "@/lib/research/notification-device-view";
 import NotificationsView from "./notifications-view";
 export const dynamic = "force-dynamic";
 
@@ -19,5 +21,7 @@ export default async function NotificationsPage() {
   }) : undefined;
   const access = notificationPageAccess(member, until);
   if (access === "account") redirect("/research/account");
-  return <NotificationsView access={access ?? undefined} />;
+  // This device's last settled view (the page's own cookie, display only): the first HTML draws the settings as they will stay (speed, Dec 10).
+  const device = parseDeviceView((await cookies()).get(NOTIFICATION_VIEW_COOKIE)?.value);
+  return <NotificationsView access={access ?? undefined} device={device} />;
 }
