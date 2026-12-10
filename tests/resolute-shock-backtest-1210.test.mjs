@@ -135,7 +135,7 @@ const plainStrong=()=>{const calls=[];return {calls,call:async args=>{calls.push
  if(args.name==='resolute_shock_lines'){const kinds=['surprise','next','who'];return {lines:input.stories.map((s,i)=>({key:s.key,ja:STUB_LINES[kinds[i%3]](s.mustName?.[0]??'この件')}))};}
  throw Error('UNEXPECTED');}};};
 const JA2={'Nvidia shares jump as AI chip orders surge':'エヌビディア、AI半導体の受注急増で株価上昇','Microsoft signs cloud deal with OpenAI':'マイクロソフト、OpenAIとクラウド契約','Amazon opens new AI data center':'アマゾン、新しいAIデータセンターを開設',
- 'Anthropic CEO Amodei backs conditional global AI pause':'アンソロピックCEO、条件付きでAI開発の停止を支持','Apple unveils new AI chip for iPhone':'アップル、iPhone向け新AIチップを発表'};
+ 'Anthropic CEO Amodei backs conditional global AI pause':'アンソロピックCEO、AI停止を支持','Apple unveils new AI chip for iPhone':'アップル、iPhone向け新AIチップを発表'};
 const summarizeAny=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:JA2[c.title]??'米国株の話題',source:c.publisher??'CNBC',content:`${JA2[c.title]??'米国株の話題'}と報じられました。\n${Q}`,date:'2026年12月2日'},
  en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
 const plainFeed=items=>({ok:true,enabled:false,items:[],officialUpdates:[],eventResults:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
@@ -235,4 +235,15 @@ test('§3 once the budget refuses a call, the run makes no more AI calls; at mos
  const badMini=async args=>{if(args.name==='resolute_rizel_redo'){const input=JSON.parse(args.input);if(input.previous)redo++;else firsts++;return {ja:'持ち株の比重を一度点検しておくのが良い一日だと私は考えています。今日は静かに過ごします。',en:'x'};}if(args.name==='resolute_shock_lines_en'){const input=JSON.parse(args.input);return {en:input.lines.map(()=>'x')};}throw Error('UNEXPECTED');};
  await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:async()=>{throw Error('MODEL_UNAVAILABLE');},miniCall:badMini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
  assert.ok(redo<=REDO_RUN_REDRAFTS,`${redo} redrafts`);void seen;void firsts;
+});
+
+// ---- 12/3 single-day test of eabc537: two items, seven fill items dropped for their lines. ----
+test('always three: with gpt-5.4 down and every mini line broken, the stories keep a safe line built from their own facts',async()=>{
+ const {safeLine,HARD_LINE_CODES}=await import('../services/resolute-api/shock-redo.mjs');
+ const facts={title:'アプライド・マテリアルズが5%安',summary:'半導体株の下落でアプライド・マテリアルズが下げました。',titleEn:'Applied Materials drops 5% as chip stocks retreat',measured:['AMAT　終値 −4.2%　一番下げた時 −5.6%']};
+ const l=safeLine(facts,[]);assert.ok(l);assert.ok(!redoLineIssues(l,facts).some(c=>HARD_LINE_CODES.includes(c)),redoLineIssues(l,facts).join());
+ const badMini=async args=>{if(args.name==='resolute_rizel_redo')return {ja:'持ち株の比重を一度点検しておくのが良い一日だと私は考えています。今日は静かに過ごします。',en:'x'};if(args.name==='resolute_shock_lines_en'){const input=JSON.parse(args.input);return {en:input.lines.map(()=>'x')};}throw Error('UNEXPECTED');};
+ const b=await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:async()=>{throw Error('MODEL_UNAVAILABLE');},miniCall:badMini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ assert.equal(b.planned.length,3,'never fewer than three for want of a line');
+ assert.ok(b.planned.every(p=>p.rizel?.ja&&!/比重/.test(p.rizel.ja)));
 });
