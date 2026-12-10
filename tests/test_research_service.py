@@ -1133,7 +1133,7 @@ class ResearchServiceTests(unittest.TestCase):
             monitor.record_body_fetch_poll(db, old.isoformat(timespec="milliseconds"), 2)
         app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
         grace = app.startup_stale_grace_seconds()
-        self.assertEqual(grace, app.monitor_stale_seconds + service.STARTUP_STALE_MARGIN_SECONDS)
+        self.assertEqual(grace, app.discovery_poll_stale_seconds() + service.STARTUP_STALE_MARGIN_SECONDS)
         self.assertGreater(grace, app.monitor_stale_seconds)   # longer than one normal cycle
         recent = service.utc_now()
         app.state.update({"ready": True, "lastCycleAt": recent})
@@ -1265,6 +1265,25 @@ class ResearchServiceTests(unittest.TestCase):
             self.assertNotIn("research@example.com", json.dumps(state))
         with patch.dict(os.environ, {"RESEARCH_USER_AGENT": "TechPhaseResearch research@example.com"}):
             self.assertNotIn("user-agent-normalized", app.public_state()["health"]["issues"])
+
+    def test_dec_10_a_discovery_poll_gap_under_the_lock_contention_threshold_is_not_stale(self):
+        """A 100 s gap (shared database lock held by other workers) no longer opens discovery-poll-stale; a 5 minute gap still does."""
+        app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
+        self.assertGreaterEqual(app.discovery_poll_stale_seconds(), 240)
+        recent = service.utc_now()
+        app.state.update({"ready": True, "lastCycleAt": recent, "startedAt": self.past_start(app)})
+        app.state["backup"].update({"healthy": True, "lastSuccessAt": recent})
+        app.state["incidentWatch"]["healthy"] = True
+        for gap, expected in ((100, []), (300, ["discovery-poll-stale"])):
+            completed = datetime.now(timezone.utc) - timedelta(seconds=gap)
+            with monitor.connect(self.db_path) as db:
+                db.execute("DELETE FROM discovery_poll_batches")
+                monitor.record_discovery_poll_batch(
+                    db, (completed - timedelta(seconds=1)).isoformat(timespec="milliseconds"),
+                    completed.isoformat(timespec="milliseconds"), 1000, 1, 0, 0, (500,))
+                monitor.record_body_fetch_poll(db, service.utc_now(), 0)
+            with self.subTest(gap=gap):
+                self.assertEqual(app.public_state()["health"]["issues"], expected)
 
     def test_stale_discovery_poll_records_and_resolves_an_incident(self):
         completed = datetime.now(timezone.utc) - timedelta(minutes=10)
