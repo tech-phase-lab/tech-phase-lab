@@ -3474,7 +3474,9 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(len(taken), 1)
         slow = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"event": "web-push-slow"')]
         self.assertEqual(len(slow), 1)
-        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "readMs"})
+        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "lockHoldMs", "readMs"})
+        # Dec 10: the one hold only starts the snapshot the poll reads from (snapshot_read)
+        self.assertLess(slow[0]["lockHoldMs"], 1000)
         state = app.state["webPush"]
         self.assertGreaterEqual(state["maxPollMsSinceStart"], service.WEB_PUSH_SLOW_POLL_MS)
         self.assertEqual(state["slowPollsSinceStart"], 1)

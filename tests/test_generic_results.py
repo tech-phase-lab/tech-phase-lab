@@ -448,6 +448,26 @@ class Live(unittest.TestCase):
             resolved = monitor.claim_incident_notification(db, '2026-01-01T00:00:00Z', (DETECTED + timedelta(minutes=6)).isoformat())
         self.assertEqual(incident_delivery.push_message(resolved)['title'], '【復旧】MRVLの決算の数値がサイトに出ました')
 
+    def test_dec_10_the_alert_read_on_a_snapshot_off_the_lock_is_the_same(self):
+        """The incident watch reads on a snapshot after releasing the shared lock and opens the incident under it (snapshot_read)."""
+        import threading
+        import snapshot_read
+        self.html = b'<html><body>no tables</body></html>'
+        g.run_once(self.path, DETECTED + timedelta(seconds=61), self.fetch)
+        at = DETECTED + timedelta(minutes=3, seconds=1)
+        with monitor.connect(self.path) as db:
+            expected = g.incident_reading(db, at)
+        lines = []
+        reading = snapshot_read.read(self.path, threading.Lock(), lambda db: g.incident_reading(db, at), prepare=(monitor.connect,),
+                                     connect=monitor.connect, log=lines.append)
+        self.assertEqual(lines, [])
+        self.assertEqual(reading, expected)
+        self.assertEqual(list(reading['late']), ['MRVL'])
+        with monitor.connect(self.path) as db:
+            self.assertEqual(g.sync_incident(db, at, reading=reading), 'earnings-figures-missing')
+            incident = db.execute("SELECT * FROM operational_incidents WHERE incident_key='earnings-figures:MRVL'").fetchone()
+        self.assertEqual(incident['last_error_code'], 'earnings-figures-missing:MRVL:no-tables')
+
     def test_a_release_that_never_gets_figures_closes_without_a_push(self):
         self.html = b'<html><body>no tables</body></html>'
         g.run_once(self.path, DETECTED + timedelta(seconds=61), self.fetch)
