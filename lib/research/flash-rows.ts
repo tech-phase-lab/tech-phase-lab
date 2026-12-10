@@ -10,13 +10,15 @@ import { wireStories } from "./wire-stories.ts";
 import { earningsFlashTable, earningsHeadline, type EarningsFlashRow } from "./result-news.ts";
 import type { ResultBrief } from "./market-results";
 import { withResultHistory } from "./earnings-results-history.ts";
+import { isMonthlySales, monthlySalesFlash } from "./monthly-sales.ts";
 
 /** The 速報 page: one newest-first timeline of what each watched company's
  * live monitor shows (the 22 stocks) and every announced earnings result. SEC filings are not listed here yet (owner, Oct 14). */
 export const WATCH_TICKERS: ReadonlySet<string> = new Set(providers.map(p => p.ticker));
 export const FLASH_TICKERS: readonly string[] = [...WATCH_TICKERS, ...earningsOnlyProviders.map(p => p.ticker)].sort();
 
-export type FlashKind = "news" | "earnings";
+/** "monthly": a monthly sales report (TSMC; owner, Dec 10): its own tag 「月次売上」, never under the 「決算」 filter. */
+export type FlashKind = "news" | "earnings" | "monthly";
 export type FlashRow = {
   id: string; kind: FlashKind; tickers: string[]; title: string; body?: string; url?: string; source?: string;
   /** Publication instant; for a source that states only the day, the instant the monitor first saw it on that day
@@ -26,7 +28,9 @@ export type FlashRow = {
   facts?: string[];
   /** Earnings rows with figures (earnings-flash-1208): the two headline lines (the quarter; the first two figures, each kept whole) and
    * the opened table. `prose`: a company release's own text beyond those figures, shown after the table as before. */
-  flash?: { period: string; figures: string[]; table: EarningsFlashRow[]; prose?: string };
+  flash?: { period: string; figures: string[]; table: EarningsFlashRow[]; prose?: string;
+    /** The grey line under the table when it differs from the earnings rows' (a monthly sales report: monthly-sales.ts). */
+    footnote?: string };
 };
 
 /** An earnings row's headline and table (earnings-flash-1208), from the result posts behind it; none for a row without figures (the
@@ -69,7 +73,8 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
       const time = officialTime(item);
       // Earnings releases belong to the earnings rows below; a story with no
       // source time is never listed (owner, Oct 10).
-      if (!tickers.length || isEarningsRelated(item) || isNotNews(item) || socialChatter(item) || time.kind === "observed" || !shownInLanguage(item, lang)) continue;
+      // A monthly sales report's copy in the official feed (resultNewsUpdate) is the 「月次売上」 row below, never a second ニュース row.
+      if (!tickers.length || isEarningsRelated(item) || item.researchId?.startsWith("ir-monthly-") || isNotNews(item) || socialChatter(item) || time.kind === "observed" || !shownInLanguage(item, lang)) continue;
       const display = officialNewsDisplay(item, lang, briefs);
       // A date-only source shows (and sorts by) when the monitor first saw it that day (owner, Nov 26).
       const found = time.kind === "date" ? firstSeenOnDay(time.at, item.observedAt) : null;
@@ -100,6 +105,17 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
     rows.push({ id: `wire:${story.id}`, kind: "news", tickers: story.tickers, title: story.title, url: story.url, source: story.publisher, at: story.at, timeKind: "published" });
   }
   for (const row of earningsResults(official, briefs)) {
+    // A monthly sales report (TSMC; owner, Dec 10): not 決算. Its own row kind and the earnings rows' layout, never 「TSMC 月次売上…｜TSMC …」.
+    const monthlyBrief = briefs.find(brief => isMonthlySales(brief) && row.id === `flash-${brief.id}`);
+    const monthly = monthlyBrief ? monthlySalesFlash(monthlyBrief, lang) : null;
+    if (monthly) {
+      const { footnote, ...headline } = monthly;
+      rows.push({ id: `earnings:${row.id}`, kind: "monthly", tickers: [row.ticker],
+        title: `${monthly.period}${ja ? "：" : ": "}${monthly.figures.join(ja ? "・" : " · ")}`,
+        body: monthly.table.map(line => `${line.label} ${line.value}`).join("\n"), at: row.releasedAt, timeKind: "published", source: row.sourceName,
+        flash: { ...headline, footnote } });
+      continue;
+    }
     const result = ja ? row.result.ja : row.result.en;
     // Every announced result is listed, as on the calendar (owner, Oct 22: Tesla, Meta and Lam Research were missing).
     if (ja && !row.result.ja) continue;

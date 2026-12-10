@@ -222,7 +222,7 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   // The page shell shows the shared branded loader until the first feed (or its failure) is known (owner, Oct 20).
   useEffect(() => { if ((feed || failed) && wireSettled) onReady?.(); }, [feed, failed, wireSettled, onReady]);
 
-  const allRows = flashRows(feed, wire, lang).filter(row => (row.kind === "earnings" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker))) && (view === "all" || row.kind === "earnings"));
+  const allRows = flashRows(feed, wire, lang).filter(row => (row.kind !== "news" || row.tickers.some(ticker => WATCH_TICKERS.has(ticker))) && (view === "all" || row.kind === "earnings"));
   const rows = full ? allRows : freeFlashRows(allRows, checkedAt || Date.now());
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages);
@@ -231,11 +231,13 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
   const withinHalfHour = (row: FlashRow) => { const age = checkedAt - Date.parse(row.at); return Number.isFinite(age) && age >= 0 && age < FRESH_DOT_MS && !lateDetection(row.at, row.observedAt); };
   const marked = (row: FlashRow) => unread.has(row.id) || (checkedAt > 0 && row.timeKind === "published" && (withinHalfHour(row) || (seenAtLoad !== null && isFreshItem(row.at, "published", row.observedAt, seenAtLoad, checkedAt))));
   const today = displayDayKey(checkedAt || Date.now(), lang);
-  const kindLabel = { news: ja ? "ニュース" : "News", earnings: ja ? "決算" : "Earnings" };
+  // A monthly sales report is not 決算 (owner, Dec 10): its own tag, shown under 「すべて」 only.
+  const kindLabel = { news: ja ? "ニュース" : "News", earnings: ja ? "決算" : "Earnings", monthly: ja ? "月次売上" : "Monthly sales" };
+  const kindClass = { news: timeline.news, earnings: styles.earnings, monthly: styles.monthly };
   const item = (row: FlashRow) => <article key={row.id} className={`${timeline.item} ${marked(row) ? timeline.unread : ""}`}>
     <span className={timeline.when}>{timeCell(row, lang)}</span><span className={timeline.node} aria-hidden="true" />
     <div className={timeline.entry}>
-      <div className={timeline.meta}><span className={styles.ticker}>{row.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")}</span><span className={`${timeline.tag} ${row.kind === "earnings" ? styles.earnings : timeline.news}`}>{kindLabel[row.kind]}</span></div>
+      <div className={timeline.meta}><span className={styles.ticker}>{row.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")}</span><span className={`${timeline.tag} ${kindClass[row.kind]}`}>{kindLabel[row.kind]}</span></div>
       {/* A long headline shows two lines and the ＋ opens the whole text, never a cut-off "…" (owner, Oct 18). The left column carries the
           time, so no 「発表 …」 line under each item (owner, Nov 25). */}
       {/* An earnings result with figures: the quarter and two figures, and the table when opened (earnings-flash-1208). */}
