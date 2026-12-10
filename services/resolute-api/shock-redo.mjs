@@ -4,6 +4,7 @@ import {readStoredFeedItems} from './shock-feed-store.mjs';
 import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedArticle,OWNER_PAGE_URL,translateTitles,checkTitleJa} from './shock-candidates.mjs';
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
+import {withOwnerLineLink} from './owner-line.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
@@ -1305,7 +1306,7 @@ export function redoMailText({mode,day,candidates,planned,wraps=[]}){
  return lines.join('\n');
 }
 export async function sendRedoMail({mode,day,candidates,planned,wraps,env=process.env,clerk=null,fetcher=fetch}){
- return sendOwnerMail({env,clerk,fetcher,subject:mode==='first'?`衝撃度チェッカー ${day}（1回目）`:`衝撃度チェッカー ${day}（最終版）`,text:redoMailText({mode,day,candidates,planned,wraps}),key:`resolute-shock-redo-${mode}-${day}`,tag:day});
+ return sendOwnerMail({env,clerk,fetcher,subject:mode==='first'?`衝撃度チェッカー ${day}（1回目）`:`衝撃度チェッカー ${day}（最終版）`,text:withOwnerLineLink(redoMailText({mode,day,candidates,planned,wraps}),day,{env}),key:`resolute-shock-redo-${mode}-${day}`,tag:day});
 }
 
 // ---- 6. The 10-day backtest before the switch (pack §7). ----

@@ -5,7 +5,8 @@ import {rizelReviewRequest} from './rizel-review-store.mjs';
 import { paymentRuntime } from './payments/runtime.mjs';
 import { livePaymentRuntime } from './payments/live-runtime.mjs';
 import { liveConfigSelfCheck } from './payments/live-config-check.mjs';
-import {riskRequest} from './risk-store.mjs';
+import {riskRequest,riskPool} from './risk-store.mjs';
+import {createOwnerLine} from './owner-line.mjs';
 import {createThermometerRead} from './thermometer-read.mjs';
 import {createTodayPlanRead} from './today-plan-read.mjs';
 import { operateNotificationSettings } from '../../lib/resolute/notification-database.ts';
@@ -41,6 +42,9 @@ const feedback=createMailFeedbackRuntime(process.env);
 // (checked above) on db/resolute/039's view only. Its own small pool, opened on the first request.
 let buyerPool;
 const buyers=createBuyerList(process.env,{pool:()=>{if(!buyerPool){buyerPool=new Pool({...db,max:1,application_name:'resolute-buyer-list'});buyerPool.on('error',()=>{});}return buyerPool;}});
-const server=createApiServer(async request=>await buyers?.(request) ?? await feedback(request) ?? await livePayments(request) ?? await payments(request) ?? await handler(request));
+// The owner's RIZEL line from the mail / bookmark link (owner, Dec 11): off (404) until RESOLUTE_OWNER_LINE_SECRET or
+// RESOLUTE_OWNER_LINE_LINK_TOKEN is set; db/resolute/040 first.
+const ownerLine=createOwnerLine(process.env,{config,pool:riskPool});
+const server=createApiServer(async request=>await ownerLine(request) ?? await buyers?.(request) ?? await feedback(request) ?? await livePayments(request) ?? await payments(request) ?? await handler(request));
 server.listen(Number(process.env.PORT || 3000),'::',()=>console.log('RESOLUTE_API_READY'));
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));

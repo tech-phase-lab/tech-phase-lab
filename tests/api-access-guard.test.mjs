@@ -34,6 +34,7 @@ const PUBLIC = {
   'research/radar/freshness': 'tickers and codes of radar companies behind their SEC filing (no figures, no dates); cached an hour',
   'research/stocks': 'public stock directory',
   'resolute/receive': 'guest checkout receipt (switch-gated, origin-checked)',
+  'resolute/owner-line': 'owner RIZEL line from the signed mail link or the bookmark token (checked by resolute-api; origin-checked)',
   'csp-report': 'browsers post CSP report-only violations; write-only, logs directive and blocked host only, rate limited',
   'webhooks/clerk': 'Clerk user.deleted webhook: Svix signature (CLERK_WEBHOOK_SIGNING_SECRET) checked before anything, owner accounts refused, off unless MEMBER_ERASURE_ENABLED=true',
 };

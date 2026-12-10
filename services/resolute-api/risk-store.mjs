@@ -108,5 +108,12 @@ async function dayFeed(pool,day,row,owner,now){
  // own line is shown as the owner wrote it (owner, Nov 27).
  const own=articles.filter(a=>a.rizel&&a.stars!==null).map(a=>({a,q:{id:`ai-${a.id.slice(0,16)}`,ja:{title:a.rizel.ja,reasons:[]},en:{title:a.rizel.en,reasons:[]},minStars:1,maxStars:5,approved:true}})).filter(x=>x.a.rizel.by==='owner'||!quoteIssues(x.q).length);
  const lined=articles.map(a=>{const x=own.find(o=>o.a===a);return x?{...a,quoteId:x.q.id}:a;});
- return parseRiskFeed({state:'ready',date:day,articles:lined,quotes:[...quotes,...own.map(x=>x.q)]},{shownOnly:!owner});
+ const ownerLine=await readOwnerLine(pool,day);
+ return parseRiskFeed({state:'ready',date:day,articles:lined,quotes:[...quotes,...own.map(x=>x.q)],...(ownerLine?{ownerLine}:{})},{shownOnly:!owner});
+}
+/** The owner's own RIZEL line for the edition (owner-line.mjs, db/resolute/040), or null: none written, deleted, or the table not
+ * there yet. Read here, at every feed read, so it shows as soon as it is saved and no publish of the day can drop it. */
+export async function readOwnerLine(pool,day){
+ try{const r=(await pool.query('SELECT ja,en FROM resolute.shock_owner_line WHERE day=$1::date AND ja IS NOT NULL',[day]))?.rows?.[0];
+  return typeof r?.ja==='string'&&r.ja.trim()?{ja:r.ja,en:typeof r.en==='string'?r.en:''}:null;}catch{return null;}
 }
