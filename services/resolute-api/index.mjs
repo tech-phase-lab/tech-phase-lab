@@ -17,6 +17,8 @@ import { createHandler } from './handler.mjs';
 import { getResoluteEntitlementsForUser } from '../../lib/resolute/database.ts';
 import { operateResolutePlan } from '../../lib/resolute/plan-database.ts';
 import { resoluteDatabaseConfig } from '../../lib/resolute/database-config.ts';
+import { Pool } from 'pg';
+import { createBuyerList } from './buyer-list.mjs';
 
 const config=authConfig(process.env);
 const db=resoluteDatabaseConfig(process.env.ENTITLEMENT_DB_URL);
@@ -35,6 +37,10 @@ const tonightDeps={readPlan:async(id,owner)=>(await operateResolutePlan(id,'GET'
 const tonight=(userId,input,ownerAccess)=>operateTonight(userId,input,ownerAccess,tonightDeps);
 const handler=createHandler(config,getResoluteEntitlementsForUser,undefined,operateResolutePlan,operateNotificationSettings,riskRequest,rizelReviewRequest,aiCheckRequest,mailStopRequest,operateLatestAlert,thermometer,todayPlan,tonight);
 const feedback=createMailFeedbackRuntime(process.env);
-const server=createApiServer(async request=>await feedback(request) ?? await livePayments(request) ?? await payments(request) ?? await handler(request));
+// The owner's RESOLUTE buyer list (Google spreadsheet, Dec 10): off unless RESOLUTE_BUYER_LIST_TOKEN is set; read-only reader role
+// (checked above) on db/resolute/038's view only. Its own small pool, opened on the first request.
+let buyerPool;
+const buyers=createBuyerList(process.env,{pool:()=>{if(!buyerPool){buyerPool=new Pool({...db,max:1,application_name:'resolute-buyer-list'});buyerPool.on('error',()=>{});}return buyerPool;}});
+const server=createApiServer(async request=>await buyers?.(request) ?? await feedback(request) ?? await livePayments(request) ?? await payments(request) ?? await handler(request));
 server.listen(Number(process.env.PORT || 3000),'::',()=>console.log('RESOLUTE_API_READY'));
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
