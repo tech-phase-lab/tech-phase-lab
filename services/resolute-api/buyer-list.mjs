@@ -3,7 +3,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 // - Its own token (RESOLUTE_BUYER_LIST_TOKEN, at least 43 characters): not the member service token, not the monitor token.
 //   Off (404, as if absent) while the token is unset or too short.
 // - Read only: the existing reader role (resolute_api_reader, ENTITLEMENT_DB_URL; index.mjs refuses any other user) and one view,
-//   db/resolute/038_buyer_list_reader.sql, inside a READ ONLY transaction. Never a writer.
+//   db/resolute/039_buyer_list_reader.sql, inside a READ ONLY transaction. Never a writer.
 // - No card data and no provider ids: the view has none, and only the fields below leave this file.
 // The web side (techphase.app, app/api/research/member/buyers/resolute) adds members' e-mail and name from Clerk; members are sent
 // here by Clerk user id only. A guest card buyer's address (typed on ROBOT PAYMENT's form) is the only address this returns.

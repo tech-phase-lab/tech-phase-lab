@@ -138,8 +138,8 @@ test('RESOLUTE status words (bank transfer included)',()=>{
  assert.equal(resoluteStatus({order_state:'held'},NOW),'保留（要確認）');
 });
 
-test('RESOLUTE migration 038: one view, SELECT for the existing reader only, no card data or provider ids',()=>{
- const sql=readFileSync(new URL('../db/resolute/038_buyer_list_reader.sql',import.meta.url),'utf8');
+test('RESOLUTE migration 039: one view, SELECT for the existing reader only, no card data or provider ids',()=>{
+ const sql=readFileSync(new URL('../db/resolute/039_buyer_list_reader.sql',import.meta.url),'utf8');
  const code=sql.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n');
  assert.match(code,/^BEGIN;/m);assert.match(code,/^COMMIT;/m);
  assert.match(code,/GRANT SELECT ON resolute_payments_live\.buyer_list TO resolute_api_reader;/);
