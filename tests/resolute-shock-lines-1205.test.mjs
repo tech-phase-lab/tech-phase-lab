@@ -66,9 +66,12 @@ test('Dec 5: recent lines are read from the mailed plans and the published days 
 });
 
 test('Dec 5: headlines are one short line with the cause — ticker lists, 「人名：」, 「〜の理由」, a full-width space and length are redrafted',()=>{
- assert.equal(REDO_TITLE_MAX,25);
+ // Owner, Dec 10 (stronger titles): up to 32 characters, and ONE full-width space between the event and its how much or why.
+ assert.equal(REDO_TITLE_MAX,32);
+ for(const good of ['FRB、0.25%利上げ　2027年も2回の利上げを見込む','エヌビディア、10-Qを提出　ファンCEOの基本給1ドルに','米国、半導体の輸出規制を強化'])assert.deepEqual(redoTitleIssues(good),[],good);
+ assert.ok(redoTitleIssues('半導体株が下落　AI投資の懸念で　売りが続く').includes('space'),'two full-width spaces');
  const bad1='Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念',bad2='ブライアン・サリバン：原油は来年に1バレル60ドルまで下落し得る理由';
- assert.deepEqual(redoTitleIssues(bad1),['long','space','ticker-list']);
+ assert.deepEqual(redoTitleIssues(bad1),['long','ticker-list']);
  assert.deepEqual(redoTitleIssues(bad2),['long','speaker','why']);
  for(const good of ['OpenAIの売上減速報道でAI投資懸念','供給増で原油安の見方が強まる','S&P 500が最高値を更新','ジェンセン・フアンCEOが中国向け出荷を説明'])assert.deepEqual(redoTitleIssues(good),[],good);
  assert.ok(redoTitleIssues('エヌビディア、AMD、インテルが下落').includes('ticker-list'));

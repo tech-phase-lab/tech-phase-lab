@@ -23,10 +23,10 @@ const rankCall=calls=>async({input})=>{calls.push(JSON.parse(input).stories.map(
 const withEnv=async(vars,fn)=>{const saved=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]]));Object.assign(process.env,vars);
  try{return await fn();}finally{for(const [k,v] of Object.entries(saved))if(v===undefined)delete process.env[k];else process.env[k]=v;}};
 
-test('budget: nano and mini are the allowed models; cached input at the cached price; a request reserves only what it could cost',()=>{
- assert.deepEqual(Object.keys(MODEL_PRICES).sort(),['gpt-5.4-mini','gpt-5.4-nano']);
+test('budget: nano, mini and (owner, Dec 10: the headlines) gpt-5.4 are the allowed models; cached input at the cached price; a request reserves only what it could cost',()=>{
+ assert.deepEqual(Object.keys(MODEL_PRICES).sort(),['gpt-5.4','gpt-5.4-mini','gpt-5.4-nano']);
  for(const model of ['gpt-5.4-mini','gpt-5.4-nano'])assert.ok(serializeBudgetedRequest({model,max_output_tokens:100,input:'x'}));
- assert.throws(()=>serializeBudgetedRequest({model:'gpt-5.4',max_output_tokens:100,input:'x'}),/AI_REQUEST_OUTSIDE_BUDGET/);
+ assert.throws(()=>serializeBudgetedRequest({model:'gpt-5.5',max_output_tokens:100,input:'x'}),/AI_REQUEST_OUTSIDE_BUDGET/);
  // 1000 input tokens (800 cached) and 100 output tokens.
  assert.equal(usageCost({input_tokens:1000,output_tokens:100},'gpt-5.4-mini'),0.0012);
  assert.equal(usageCost({input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:800}},'gpt-5.4-mini'),0.0007);

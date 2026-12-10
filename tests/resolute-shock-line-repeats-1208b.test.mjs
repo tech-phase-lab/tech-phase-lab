@@ -111,15 +111,16 @@ test('plan: Micron\'s line still repeats after all rewrites → a safe line that
  assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_FALLBACK'&&l.reason==='repeat'));
 });
 
-test('plan: when no safe line can avoid the repeat, the drafted line is kept as the last resort and logged as a duplicate',async()=>{
+// Owner, Dec 10 (no repeated lines): the drafted line that repeats is never kept; a safe line that repeats nothing, else no line.
+test('plan: a line that repeats the recent days is blocked: a safe line that repeats nothing, never the repeat',async()=>{
  const logs=[];
  // Every template line already used on the recent days: no safe line is free of a repeat.
  const recent=FALLBACK_LINES.flatMap(f=>storyTerms(JA.Micron[0],JA.Micron[1]).map(t=>f(t)[0]));
  const built=await buildRedoPlan({feed:feedOf([day.reportUpdates[1]]),now:MON,moves:MOVES,judge:allCausal,summarize,
   draft:x=>draftRizel({...x,call:async()=>({ja:'マイクロンの警告は値下がりが長引くかどうかの話です。持ち株の比重を一度確かめてください。',en:'x'})}),recent,log:l=>logs.push(JSON.parse(l))});
- assert.equal(built.planned.length,1,'never dropped for its line');
- const stats=logs.find(l=>l.event==='RIZEL_REDO_LINE_STATS');
- assert.equal(stats.duplicate+stats.fallbackRepeat,1,JSON.stringify(stats));assert.equal(stats.state,'repeat');assert.equal(stats.level,'warning');
+ assert.ok(logs.some(l=>l.event==='RIZEL_REDO_LINE_REPEAT_BLOCKED'),JSON.stringify(logs.map(l=>l.event)));
+ for(const p of built.planned){const codes=redoLineIssues(p.rizel,{title:'',summary:'',others:[],recent});assert.ok(!codes.includes('opening-repeat')&&!codes.includes('stance-repeat')&&!recent.includes(p.rizel.ja),p.rizel.ja);}
+ const check=logs.find(l=>l.event==='RIZEL_SHOCK_LINE_CHECK');assert.equal(check.openingRepeats+check.phraseRepeats+check.exactRepeats,0,JSON.stringify(check));
 });
 
 test('08:20: a safe line swapped in at publish avoids the other published lines',()=>{

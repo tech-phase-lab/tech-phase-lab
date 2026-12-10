@@ -329,7 +329,8 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
 
 // ---- The headline (owner, Dec 5: 「Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念」 should be only the cause). ----
 /** A headline is one short plain-Japanese line that says the cause or the point. */
-export const REDO_TITLE_MAX = 25;
+/** Owner, Dec 10 (stronger titles: 「エヌビディア、10-Qを提出　ファンCEOの基本給1ドルに」): the event and how much or why, up to 32. */
+export const REDO_TITLE_MAX = 32;
 const JA_CHAR = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
 /** A colon that is not part of a time (「ブライアン・サリバン：」「〜：」). */
 const TITLE_COLON = /(?<!\d)[:：]|[:：](?!\d)/;
@@ -340,6 +341,9 @@ const NAME = '(?:[A-Za-z][A-Za-z0-9.&\'-]*|[\\p{Script=Katakana}ー]{2,}(?:[・�
 const NAME_LIST = new RegExp(`${NAME}\\s*[、,]\\s*${NAME}\\s*(?:[、,]|と|や)\\s*${NAME}`, 'u');
 /** A space between Japanese words: a full-width space, or an ASCII space next to a Japanese character (two clauses joined). */
 const TITLE_SPACE = /\u3000|[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー] +\S|\S +[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
+/** Owner, Dec 10: ONE full-width space between the event and its how much or why is the owner's own style (「FRB、0.25%利上げ　2027年も2回の
+ * 利上げを見込む」, 「エヌビディア、10-Qを提出　ファンCEOの基本給1ドルに」); two or more, or an ASCII space between Japanese words, are not. */
+const ownStyleSpace = (raw: string) => (raw.match(/\u3000/g) ?? []).length === 1 && !/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー] +\S|\S +[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u.test(raw.replace('\u3000', '')) && !/^\u3000|\u3000$/.test(raw);
 /** Fixed codes for a headline that breaks the rule: 'long' (over REDO_TITLE_MAX), 'space' (two clauses joined by a space), 'speaker'
  * (「人名：」 or another 「〜：」 prefix), 'why' (the 「〜の理由」 style), 'ticker-list' (three or more tickers or companies). */
 /** The one company a story is about (owner, Dec 8 §A5: its Japanese headline must name it): a single-company story (its group or
@@ -383,11 +387,37 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (companies.some(c => !namesCompany(t, c))) codes.push('no-company');
   if (COINED_TITLE_WORDS.test(t)) codes.push('coined');
   if ([...t].length > REDO_TITLE_MAX) codes.push('long');
-  if (TITLE_SPACE.test(raw)) codes.push('space');
+  if (TITLE_SPACE.test(raw) && !ownStyleSpace(raw)) codes.push('space');
   if (TITLE_COLON.test(t)) codes.push('speaker');
   if (TITLE_WHY.test(t)) codes.push('why');
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
+  // Owner, Dec 10 (stronger titles): never our own index names (TP半導体40 / TP大型株100), natural Japanese (no Chinese wording such as
+  // the Chinese word for recall, natural counting: 220万台), the event and not only a move, and no outlet named.
+  if (MOVE_ONLY_TITLE.test(t.replace(/^(?:SOX|S&P500|ナスダック100|米ハイテク株)\s*[+\-−]\d+(?:\.\d+)?%\s*/u, ''))) codes.push('move-only');
+  if (OWN_INDEX.test(t)) codes.push('own-index');
+  if (UNNATURAL_JA.test(t)) codes.push('unnatural');
+  if (TITLE_OUTLETS.test(t) || REPORTED_BY.test(t)) codes.push('source-name');
   return codes;
+}
+/** A headline that is a company and a move only (「エヌビディア一時−4.8%」). */
+export const MOVE_ONLY_TITLE = /^[^、。]{0,20}?[、 ]?(?:株価?|株)?(?:が|は)?(?:一時|終値|時間外で?)?[+\-−]?\d+(?:\.\d+)?\s*[%％](?:安|高|下落|上昇|の下げ|の上げ)?$/u;
+/** RESOLUTE's own indexes (TP大型株100, TP半導体40, TP…). */
+export const OWN_INDEX = /TP\s*(?:大型株|半導体|[\p{Script=Han}\p{Script=Katakana}ー]{2,})\s*\d+/u;
+/** News outlets named in a headline, and 「〜が伝えた」「〜によると」. */
+export const TITLE_OUTLETS = /\b(?:Reuters|Bloomberg|Barron'?s|CNBC|CNN|Seeking Alpha|MarketWatch|Wall Street Journal|WSJ|Financial Times|Yahoo(?: Finance)?|Benzinga|Motley Fool|Investopedia|Associated Press|Nikkei|Fox Business|Forbes|Fortune|Axios|Business Insider|Zacks|Invezz|TipRanks)\b|ロイター|ブルームバーグ|ウォール・ストリート・ジャーナル|日経|フィナンシャル・タイムズ|バロンズ/i;
+export const REPORTED_BY = /(?:が|の)(?:伝え|報じ)|報道によると|報道では|によると/;
+/** Chinese words and number forms that are not Japanese in a headline: the Chinese words for recall, share price, revenue, earnings
+ * report, chip, and "2.2 hyaku-man". Built from code points: these characters are not in RESOLUTE's font subset and are never shown. */
+const cp = (...c: number[]) => String.fromCharCode(...c);
+const HYAKU = cp(0x767e), SEN = cp(0x5343), RECALL_ZH = cp(0x53ec, 0x56de);
+export const UNNATURAL_JA = new RegExp(`${RECALL_ZH}|${cp(0x80a1, 0x4ef7)}|${cp(0x8425, 0x6536)}|${cp(0x8d22, 0x62a5)}|${cp(0x82af, 0x7247)}|\\d+\\.\\d+\\s*(?:${HYAKU}|${SEN})万|\\d+\\s*${HYAKU}万(?!円|ドル)`, 'u');
+/** The fixes made by rule before any check: the Chinese word for recall becomes リコール, "2.2 hyaku-man dai" becomes 「220万台」. */
+export function naturalJaTitle(title: string): string {
+  if (typeof title !== 'string') return title;
+  return title.replace(new RegExp(RECALL_ZH, 'gu'), 'リコール').replace(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${HYAKU}万|${SEN}万)`, 'gu'), (all, n: string, unit: string) => {
+    const v = Number(n) * (unit === `${HYAKU}万` ? 100 : 1000);
+    return Number.isFinite(v) && Math.abs(v - Math.round(v)) < 1e-9 ? `${Math.round(v)}万` : all;
+  });
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
  * without a closing 「の理由」. Returns the original when nothing Japanese would be left. */
@@ -457,6 +487,26 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
 /** The line codes that only say the line repeats another line (of the day or of the recent days). When the strict pass planned
  * nothing, the rescue pass accepts a line that breaks only these; every other RIZEL rule still applies. */
 export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat'];
+/** Owner, Dec 10 (no repeated lines): a line that repeats an opening or a characteristic phrase of the edition's other lines or of the
+ * previous 3 days' lines is never published. */
+export const NO_REPEAT_CODES: readonly string[] = ['opening-repeat', 'stance-repeat'];
+/** Owner, Dec 10 (no duplicate news): an event already published in the previous 3 editions comes back only with a material new
+ * development, a hard step its earlier headline did not have (results, guidance, a decision, a filing, a deal signed or ended, a
+ * ruling, charges, a resignation, an official action). Words only; deterministic. */
+const DEVELOPMENT_STEPS: [string, RegExp][] = [
+  ['results', /\b(?:results|earnings|revenue|reports? (?:first|second|third|fourth)[- ]quarter|beats?|miss(?:es|ed)?)\b/i],
+  ['guidance', /\b(?:guidance|forecast|outlook)\b/i],
+  ['filing', /\b(?:10-?Q|10-?K|8-?K|files?|filed|filing)\b/i],
+  ['deal', /\b(?:signs?|signed|agrees?|agreed|completes?|completed|closes?|closed|acquires?|acquired|approves?|approved|blocks?|blocked)\b/i],
+  ['ended', /\b(?:ends?|ended|scraps?|scrapped|calls? off|called off|collapses?|collapsed|terminat\w*|cancels?|cancell?ed|withdraws?|withdrew)\b/i],
+  ['legal', /\b(?:sues?|sued|lawsuit|charges?|charged|indict\w*|rul(?:es|ed|ing)|verdict|settles?|settled|fines?|fined|subpoena\w*)\b/i],
+  ['people', /\b(?:resigns?|resigned|steps? down|stepped down|fired|ousted|appoint\w*|names? .{0,20}(?:CEO|chief))\b/i],
+  ['policy', /\b(?:raises?|raised|cuts?|hikes?|hiked|holds?|imposes?|imposed|lifts?|lifted|bans?|banned|restricts?|restricted|tariffs?)\b/i],
+];
+export function newDevelopment(title: string, earlier: string): string | null {
+  const t = typeof title === 'string' ? title.normalize('NFKC') : '', e = typeof earlier === 'string' ? earlier.normalize('NFKC') : '';
+  return DEVELOPMENT_STEPS.find(([, re]) => re.test(t) && !re.test(e))?.[0] ?? null;
+}
 /** The repeat codes that compare a line with the edition's own other lines: never published twice in one edition (owner, Dec 8
  * follow-up: 「同じ版で書き出しも語尾も同じ一言を出さない」). */
 export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat'];

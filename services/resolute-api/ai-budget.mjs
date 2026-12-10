@@ -16,7 +16,13 @@ export function monthlyAiLimit(raw=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD){
 export const MODEL_PRICES=Object.freeze({
  'gpt-5.4-mini':Object.freeze({input:0.75,cachedInput:0.075,output:4.5}),
  'gpt-5.4-nano':Object.freeze({input:0.2,cachedInput:0.02,output:1.25}),
+ // Dec 10 (owner): the Shock Gauge's headlines, with reasoning (ported from shock-rebuild-1210).
+ 'gpt-5.4':Object.freeze({input:2.5,cachedInput:0.25,output:15}),
 });
+/** Models that think before they answer (reasoning effort sent with every call; no temperature). */
+export const REASONING_MODELS=Object.freeze({'gpt-5.4':'low'});
+/** Output tokens a reasoning call may use (its reasoning tokens count as output): at most this many. */
+export const MAX_REASONING_OUTPUT_TOKENS=16000;
 export const DEFAULT_MODEL='gpt-5.4-mini';
 /** What one call cost (USD, rounded up to 1/100 cent), from the provider's usage; null when the usage is not readable. */
 export function usageCost(usage,model=DEFAULT_MODEL){
@@ -38,7 +44,7 @@ export function requestCostBound(serialized,model,maxOutputTokens){
  * about 2,400 tokens; it asked for 2,500 and every attempt was refused). The monthly cap (monthlyAiLimit) is unchanged. */
 export const MAX_REQUEST_BYTES=64000,MAX_OUTPUT_TOKENS=4000;
 export function serializeBudgetedRequest(body){
- if(!Object.hasOwn(MODEL_PRICES,body.model??'')||body.tools?.length||body.service_tier||!Number.isInteger(body.max_output_tokens)||body.max_output_tokens<1||body.max_output_tokens>MAX_OUTPUT_TOKENS)throw Error('AI_REQUEST_OUTSIDE_BUDGET');
+ if(!Object.hasOwn(MODEL_PRICES,body.model??'')||body.tools?.length||body.service_tier||!Number.isInteger(body.max_output_tokens)||body.max_output_tokens<1||body.max_output_tokens>(Object.hasOwn(REASONING_MODELS,body.model)?MAX_REASONING_OUTPUT_TOKENS:MAX_OUTPUT_TOKENS))throw Error('AI_REQUEST_OUTSIDE_BUDGET');
  const serialized=JSON.stringify(body);if(Buffer.byteLength(serialized,'utf8')>MAX_REQUEST_BYTES)throw Error('AI_REQUEST_OUTSIDE_BUDGET');return serialized;
 }
 /** 「今日やること」 (one call per member per day) has its own monthly bucket and limit, so the daily member job can never use up
