@@ -24,7 +24,8 @@ test("マーケット: the snapshot's first charts are in the chart store from t
   assert.deepEqual(Object.keys(charts), [`USD/JPY:${DEFAULT_PERIOD}`]);
   assert.equal(charts[`USD/JPY:${DEFAULT_PERIOD}`].bars.length, 3);
   const board = read("app/research/price/market-board.tsx");
-  assert.match(board, /const store = useChartStore\(key, firstCharts\(initialSnapshot\)\);/);
+  // Speed, Dec 10: plus the reader's own symbol and period when the server read it (its cookie; app/research/market/page.tsx).
+  assert.match(board, /const store = useChartStore\(key, withInitialChart\(firstCharts\(initialSnapshot\), initialChart \? `\$\{opening\.selected\}:\$\{opening\.period\}` : null, initialChart\)\);/);
 });
 
 test("マーケット: the first live answer replacing the server's copy, or another read taking over, does not glow; later changes still do", () => {
@@ -134,7 +135,7 @@ test("クジラの足あと: the PRO loading form while membership is checked; t
   assert.match(screen, /\{plan === null && <><WhaleTabBar tab=\{tab\} onChange=\{setTab\} ja=\{ja\} \/><p role="status" className=\{styles\.note\}>\{t\("データを読み込み中…", "Loading data…"\)\}<\/p><\/>\}/);
   assert.doesNotMatch(screen, /t\("会員情報を確認中…"/);
   // FREE readers still get the PRO notice and no data; the owner's accounts are PRO here (owner, Nov 13).
-  assert.match(screen, /const plan = owner \? "pro" : memberPlan \?\? \(settled \? "free" : null\);/);
+  assert.match(screen, /const plan = owner \|\| initial \? "pro" : memberPlan \?\? \(settled \? "free" : null\);/);
   assert.match(screen, /\{plan === "free" && <div className=\{styles\.lock\}>/);
   assert.match(screen, /const early = takeEarlyRead\(WHALES_URL\);/);
   const page = read("app/research/whales/page.tsx");

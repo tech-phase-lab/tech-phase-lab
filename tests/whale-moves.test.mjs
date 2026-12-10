@@ -146,19 +146,32 @@ test("tab order: insider trades, buybacks, short interest, institutions; insider
 });
 
 test("fast open (owner, Nov 26): one shared server copy behind the membership check, and this browser's last copy on screen at once", () => {
-  const route = read("../app/api/research/whales/route.ts");
+  const route = read("../app/api/research/whales/route.ts"), copy = read("../lib/research/whale-snapshot-server.ts");
   // Every request is still checked; the copy is sent only after the check passes.
   const body = route.slice(route.indexOf("export async function GET"));
   assert.ok(body.indexOf("whaleMovesAccess(") < body.indexOf("Response.json(loaded.snapshot"));
   assert.match(body, /if \(access !== 200\) return fail\(/);
-  assert.match(route, /FRESH_MS = 5 \* 60_000/);
-  assert.match(route, /loading \?\?= loadFromMonitor\(\)/, "one monitor request at a time");
+  assert.match(copy, /^import "server-only";/);
+  assert.match(copy, /FRESH_MS = 5 \* 60_000/);
+  assert.match(copy, /loading \?\?= loadFromMonitor\(\)/, "one monitor request at a time");
   assert.match(route, /"Cache-Control": "private, no-store"/);
   const screen = read("../app/research/whales/screen.tsx");
   assert.match(screen, /useSyncExternalStore\(noSubscribe, readRaw, \(\) => null\)/, "hydration sees no copy; the next render does");
   assert.match(screen, /if \(plan === "free"\) store\(null\)/, "a FREE answer drops the copy");
   assert.match(screen, /const shown = plan === "free" \? null :/);
-  assert.match(screen, /useWhaleMoves\(plan\)/);
+  assert.match(screen, /useWhaleMoves\(plan, initial\)/);
+});
+
+test("クジラの足あと opens in its final state (owner, Dec 10: 「役員の売買が開いたら切り替わった」)", () => {
+  const page = read("../app/research/whales/page.tsx");
+  // The list is drawn on the server only for a member the API's own check lets in (PRO, or the owner's accounts).
+  assert.match(page, /if \(member && whaleMovesAccess\(member, whaleMovesEnabled\(\)\) === 200\) \{/);
+  assert.match(page, /const INITIAL_WAIT_MS = 1500;/);
+  assert.match(page, /if \(initial\) return <WhaleMovesScreen initial=\{initial\} \/>;/);
+  const screen = read("../app/research/whales/screen.tsx");
+  assert.match(screen, /useState<State>\(initial \? "ready" : "loading"\)/);
+  assert.match(screen, /if \(!allowed \|\| initial\) return;/, "a list drawn by the server is not read again on open");
+  assert.match(screen, /const plan = owner \|\| initial \? "pro" : memberPlan \?\? \(settled \? "free" : null\);/);
 });
 
 // Owner, Dec 6: the four tabs (役員売買・自社株買い・空売り・機関) on one row again on phones. #1068 (Dec 1) had made them two rows of two.

@@ -10,6 +10,7 @@ import { extendedIsCurrent, shownExtended, signedPercent, type Bar } from "@/lib
 import { PRE_COUNTDOWN_MS, bannerLine, closedBandClose, closedDayCloseLabel, freshnessNote, marketBanner, marketPhase, nextPreMarketOpen, preMarketCountdown, preMarketCountdownLead, preMarketOpensAt, preMarketOpensLead, type ClosedDay } from "@/lib/research/us-market-session";
 import { DEFAULT_PERIOD, OTHER_PERIODS, firstCharts, PERIOD_LABEL, PRIMARY_PERIODS, drawnSeries, isBoardPeriod, sessionTickPeriod, isIntradayPeriod, periodInterval, type BoardPeriod } from "@/lib/research/market-board-periods";
 import { flashScope, nextFlash, startFlash } from "@/lib/research/value-flash";
+import { marketChoiceCookie, parseMarketChoice, type MarketChoice } from "@/lib/research/market-board-choice";
 import type { BoardQuote } from "@/lib/research/market-data";
 import styles from "./board.module.css";
 import chartStyles from "./chart.module.css";
@@ -75,6 +76,11 @@ function useFittedLabels(dep: string) {
 }
 const STORE = "tp-market-board", SNAPSHOT_STORE = "tp-market-snapshot:v1";
 const FAST_MS = 15_000, SLOW_MS = 60_000;
+/** The snapshot's first charts plus the reader's own chart the server read (`key`: "QQQ:5m"), as the chart store's first contents. */
+function withInitialChart(charts: Record<string, { bars: Bar[]; before: Bar[] }> | null, key: string | null, chart: { bars: Bar[]; before: Bar[] } | null) {
+  if (!key || !chart || chart.bars.length < 2) return charts;
+  return { ...charts ?? {}, [key]: { bars: chart.bars, before: chart.before ?? [] } };
+}
 
 /** Prices the way the sheet writes them: yen pairs 154.32, other pairs 1.0842, dollars $98,420 / $3,215 / $182.4 / $2.41, ETFs 749.90. */
 export function formatPrice(value: number, kind: Kind): string {
@@ -213,29 +219,47 @@ function MoreMenu({ period, onPick, ja }: { period: BoardPeriod; onPick: (period
   </div>;
 }
 
-export default function MarketBoard({ initialSnapshot = null, initialNow = null }: { initialSnapshot?: MarketSnapshotView | null; initialNow?: number | null }) {
+/** The board's choices from a saved copy (the page's cookie or this browser's localStorage), with the defaults for anything missing or unknown. */
+export function boardChoice(saved: MarketChoice | null): { category: string; selected: string; period: BoardPeriod; mode: "candles" | "line" } {
+  const choice = { category: "fx", selected: "USD/JPY", period: DEFAULT_PERIOD, mode: "candles" as "candles" | "line" };
+  if (!saved) return choice;
+  const cat = CATEGORIES.find(item => item.id === saved.category);
+  if (saved.category === LEVERAGED.id) choice.category = LEVERAGED.id;
+  else if (cat && (saved.selected === undefined || cat.items.some(item => item.id === saved.selected) || INDEX_ETFS.some(item => item.id === saved.selected))) { choice.category = cat.id; if (saved.selected) choice.selected = saved.selected; }
+  if (isBoardPeriod(saved.period)) choice.period = saved.period;
+  if (saved.mode === "candles" || saved.mode === "line") choice.mode = saved.mode;
+  return choice;
+}
+
+/** `initialChoice`: the choices the server read from the page's cookie (app/research/market/page.tsx), so the first HTML already shows the
+ * reader's own tab, symbol and period; `initialChart`: that symbol and period's chart when the server held a copy of it. */
+export default function MarketBoard({ initialSnapshot = null, initialNow = null, initialChoice = null, initialChart = null }: { initialSnapshot?: MarketSnapshotView | null; initialNow?: number | null; initialChoice?: MarketChoice | null; initialChart?: { bars: Bar[]; before: Bar[] } | null }) {
   const [lang] = useResearchLanguage();
   const ja = lang === "ja";
-  const [category, setCategory] = useState("fx");
-  const [selected, setSelected] = useState("USD/JPY");
-  const [period, setPeriod] = useState<BoardPeriod>(DEFAULT_PERIOD);
-  const [mode, setMode] = useState<"candles" | "line">("candles");
+  const [opening] = useState(() => boardChoice(initialChoice));
+  const [category, setCategory] = useState(opening.category);
+  const [selected, setSelected] = useState(opening.selected);
+  const [period, setPeriod] = useState<BoardPeriod>(opening.period);
+  const [mode, setMode] = useState<"candles" | "line">(opening.mode);
   const [active, setActive] = useState<Bar | null>(null);
-  // The last choices stay put (this browser only). The first time: 15 minutes.
+  // The last choices stay put (this browser only). The first time: 15 minutes. With the page's cookie the server already drew them
+  // (initialChoice); a browser that has only the older localStorage copy switches to it once after mount and writes the cookie for next time.
   useEffect(() => {
+    if (initialChoice) return;
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as { category?: string; selected?: string; period?: string; mode?: "candles" | "line" } | null;
+      const saved = parseMarketChoice(localStorage.getItem(STORE));
       if (!saved) return;
-      const cat = CATEGORIES.find(item => item.id === saved.category);
+      const next = boardChoice(saved);
       // Reads this browser's saved choices once after mount (reading them during render would not match the server's page).
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved.category === LEVERAGED.id) setCategory(LEVERAGED.id);
-      else if (cat && (saved.selected === undefined || cat.items.some(item => item.id === saved.selected) || INDEX_ETFS.some(item => item.id === saved.selected))) { setCategory(cat.id); if (saved.selected) setSelected(saved.selected); }
-      if (isBoardPeriod(saved.period)) setPeriod(saved.period);
-      if (saved.mode === "candles" || saved.mode === "line") setMode(saved.mode);
+      setCategory(next.category); setSelected(next.selected); setPeriod(next.period); setMode(next.mode);
     } catch { /* storage unavailable: the defaults stay */ }
-  }, []);
-  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify({ category, selected, period, mode })); } catch { /* ignore */ } }, [category, selected, period, mode]);
+  }, [initialChoice]);
+  useEffect(() => {
+    const choice = { category, selected, period, mode };
+    try { localStorage.setItem(STORE, JSON.stringify(choice)); } catch { /* ignore */ }
+    try { document.cookie = marketChoiceCookie(choice); } catch { /* cookies blocked: the next visit switches after mount as before */ }
+  }, [category, selected, period, mode]);
   const lev = category === LEVERAGED.id;
   const current = CATEGORIES.find(item => item.id === category) ?? { id: LEVERAGED.id, ja: LEVERAGED.ja, en: LEVERAGED.en, items: [] as Entry[] };
   const index = INDEX_ETFS.find(item => item.id === selected);
@@ -256,7 +280,7 @@ export default function MarketBoard({ initialSnapshot = null, initialNow = null 
   // is on its way the chart of the same symbol stays on the screen with a small spinner at its top right.
   // Each tab's first chart from the server's snapshot is in the store from the first render (startup-followup, Dec 9): the first HTML already
   // draws the chart instead of 「チャートを読み込み中…」 until the page's script has run the effect below.
-  const store = useChartStore(key, firstCharts(initialSnapshot));
+  const store = useChartStore(key, withInitialChart(firstCharts(initialSnapshot), initialChart ? `${opening.selected}:${opening.period}` : null, initialChart));
   const { put, fresh } = store;
   useEffect(() => {
     // The レバETF tab draws no chart: nothing is read for it.

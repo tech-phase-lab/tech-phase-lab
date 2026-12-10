@@ -4,8 +4,9 @@ import NotificationSettings from "../notification-settings";
 import { useResearchLanguage } from "../use-research-language";
 import ProTag from "../pro-experience/pro-tag";
 import styles from "../notification-page.module.css";
+import type { DeviceView } from "@/lib/research/notification-device-view";
 /** access: what the server already decided for this member (page.tsx). A FREE member with RESOLUTE gets no PRO tag and no 詳しい設定 link. */
-export default function NotificationsView({ access }: { access?: { pro: boolean; resolute: boolean } }) {
+export default function NotificationsView({ access, device = null }: { access?: { pro: boolean; resolute: boolean }; device?: DeviceView | null }) {
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   const pro = access?.pro !== false;
@@ -19,6 +20,6 @@ export default function NotificationsView({ access }: { access?: { pro: boolean;
         {pro && <button type="button" className={styles.jump} onClick={() => document.getElementById("details")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{ja ? "詳しい設定 ↓" : "More settings ↓"}</button>}
       </div>
     </div>
-    <NotificationSettings lang={lang} page initialAccess={access} />
+    <NotificationSettings lang={lang} page initialAccess={access} initialDevice={device} />
   </ResearchToolShell>;
 }

@@ -27,6 +27,7 @@ function harness(fetch, subscription=null, props={}, serviceWorker=null, notific
   if(id==='@/lib/research/preferences-load')return preferencesLoad;
   if(id==='@/lib/research/push-sw-facts')return pushSwFacts;
   if(id==='@/lib/research/push-subscribe')return pushSubscribe;
+  if(id==='@/lib/research/notification-device-view')return {deviceViewCookie:()=>'tp-push-view=; Path=/research/notifications'};
   if(id==='./notification-page-view')return {default:p=>{view=p;return null;}};
   if(id==='./member-display-provider')return {useOwnerMode:()=>false,useOwnerAccount:()=>props.ownerAccount===true};
   if(id==='./push-diagnostic-panel')return {default:()=>null};
@@ -326,4 +327,17 @@ test('a failed choices read after a successful registration still ends "on"',asy
  },null,{page:true},{getRegistration:async()=>reg,register:async()=>reg,ready:Promise.resolve(reg)});
  try {panel.render();panel.mount();await settle();panel.view().onToggle();await settle();
   assert.deepEqual([panel.view().state,panel.view().busy,panel.view().prefsState],['on',false,'error']);} finally {panel.stop();}
+});
+// Owner, Dec 10 (「スマホ通知立ち上げ余計に遅くなったな」): the server's HTML (useSyncExternalStore's server snapshot here) draws this device's
+// last view from the page's cookie instead of keeping the settings hidden until the browser has run; without the cookie it still waits.
+test('the page draws the cookie\'s settled view in the server HTML; without it the settings wait as before',async()=>{
+ const prefs={targets:true,earnings:true,news:true,newsTickers:['NVDA'],economic:true,economicKinds:['jobs'],weeklyIssue:true,rizelAnswer:true,quiet:{on:false,start:23,end:7},rizelNote:false};
+ const never=()=>new Promise(()=>{});
+ const on=harness(never,null,{page:true,initialDevice:{state:'on',prefs,access:{pro:true,resolute:false}}});
+ const shown=on.view();assert.equal(shown.pending,false);assert.equal(shown.state,'on');assert.deepEqual(shown.prefs,prefs);
+ const off=harness(never,null,{page:true,initialDevice:{state:'off'}});
+ assert.equal(off.view().pending,false);assert.equal(off.view().state,'off');
+ const none=harness(never,null,{page:true});assert.equal(none.view().pending,true);
+ // Outside the スマホ通知 page (RESOLUTE's screens) a cookie is never read.
+ const card=harness(never,null,{initialDevice:{state:'on',prefs}});card.render();
 });

@@ -143,7 +143,7 @@ test("マーケット: the first paint knows the session from the server's time,
   const Probe = ({ at }) => `${mod.exports.useMinute(at)}|${mod.exports.useSecond(at)}|${mod.exports.useMinute()}`;
   assert.equal(renderToStaticMarkup(createElement(Probe, { at: 1765000000000 })), "1765000000000|1765000000000|null");
   assert.match(read("app/research/market/page.tsx"), /initialNow=\{requestTime\(\)\}/);
-  assert.match(read("app/research/market/screen.tsx"), /<MarketBoard initialSnapshot=\{initialSnapshot\} initialNow=\{initialNow\} \/>/);
+  assert.match(read("app/research/market/screen.tsx"), /<MarketBoard initialSnapshot=\{initialSnapshot\} initialNow=\{initialNow\} initialChoice=\{initialChoice\} initialChart=\{initialChart\} \/>/);
   const board = read("app/research/price/market-board.tsx");
   assert.match(board, /const now = useMinute\(initialNow\);/);
   assert.match(board, /<StatusClock ja=\{ja\} fetchedAt=\{board\.at\} initialNow=\{initialNow\} \/>/);
