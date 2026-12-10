@@ -103,11 +103,12 @@ test("watchlist: the rows wait for the first prices and the first rows' logos (o
 test("stock search: the touched result is marked pressed at once; the card waits in its final shape for the figures too", () => {
   const rows = read("app/research/stocks/search-rows.tsx");
   assert.match(rows, /onPointerDown=\{event => \{ press\(event\.currentTarget\.closest\("li"\)\); onPrefetch\?\.\(entry\); \}\}/);
-  assert.match(rows, /afterPaint\(\(\) => onSelect\(entry\)\)/);
+  assert.match(rows, /afterPaint\(\(\) => onSelect\(entry, data\?\.\[entry\.ticker\]\)\)/);
   assert.match(rows, /row\.addEventListener\("pointercancel", release, \{ once: true \}\);/);
   assert.match(read("app/research/stocks/search-redesign.module.css"), /\.row\[data-pressed\]\{border-color:rgba\(127,227,192,\.62\);/);
   const card = read("app/research/price/quote-card.tsx");
-  assert.match(card, /const holding = variant === "dial" && !factsState\.loaded && waitOver !== ticker;/);
+  // Speed, Dec 10: the price no longer waits for the figures; their places hold placeholders until they come (tests/search-board-1210.test.mjs).
+  assert.match(card, /const factsPending = variant === "dial" && !factsState\.loaded && waitOver !== ticker;/);
   // The figures start with the tap (the click), never with a touch that may only scroll.
   assert.match(rows, /warmFigures\(entry\.ticker\); afterPaint/);
   assert.doesNotMatch(rows.slice(rows.indexOf("onPointerDown="), rows.indexOf("onClick=")), /warmFigures|factsUrl/);
