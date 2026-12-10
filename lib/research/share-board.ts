@@ -88,12 +88,12 @@ export const BOARD_ETFS: ReadonlySet<string> = new Set(["SPY", "QQQ", "DIA", "SO
 export const BOARD_COMPANY_NAMES_JA: Readonly<Record<string, string>> = Object.fromEntries(BOARD_SYMBOLS.filter(id => !aroundTheClock(id) && !BOARD_ETFS.has(id)).map(id => [id, NAMES[id]?.ja ?? ""]));
 
 /** One tile as the page draws it (owner, Dec 10: the image is shared on SNS, so every number on it must agree).
- * `points`: the line, from the session's opening price through the 5-minute closes to the displayed price (the last point IS `price`);
- * `xs`: where each point sits in the tile's window (0 = the session's open or 24 hours ago, 1 = the close or now), so ten minutes of a
- * session fill a tenth of the chart rather than all of it; high / low: the same bars' high and low, the price included. A tile whose copy
+ * `points`: the line, every 5-minute close of the window (the watchlist row's line) and then the displayed price (the last point IS `price`);
+ * `xs`: where each point sits in the tile's window (0 = 9:30 or 24 hours ago, 1 = now while it trades, the close after it: tileWindow); high / low: the same bars' high and low, the price included. A tile whose copy
  * does not cover the price's session has no line and no high / low (the chart area says it is being updated): never a mismatched chart. */
 export type BoardTile = { price: number | null; percentChange: number | null; previousClose: number | null; points: number[]; xs?: number[]; high: number | null; low: number | null };
-export const TILE_POINTS = 96;
+/** At most this many bars a line (owner, Dec 11: every bar there is; a 24-hour tile has 288). */
+export const TILE_POINTS = 300;
 /** The price a tile shows, with the time the provider gave it (`asOf`: its session's day for a stock). */
 export type TileQuote = { price: number; percentChange: number | null; previousClose: number | null; asOf?: string | null };
 const BAR_MS = 5 * 60_000;
@@ -103,11 +103,17 @@ const barStart = (bar: Bar) => Date.parse(easternToIso(bar.at));
 /** The window a tile draws at `now`: a U.S. stock or ETF the regular session the price belongs to (today's while it trades, else the last one
  * that closed: before the open, the previous trading day's); a currency pair, crypto, a metal or copper the 24 hours to now (or to their
  * weekend close). `day`: the stock session's New York date. */
-export function tileWindow(id: string, now: number): { start: number; end: number; day: string | null } {
+/** `bars`: the regular-session bars the line has (owner, Dec 11: from two bars on, 9:30 to now; 9:30–9:45 only while there is one). */
+export function tileWindow(id: string, now: number, bars = 0): { start: number; end: number; day: string | null } {
   if (aroundTheClock(id)) { const end = closedSince(id, now) ?? now; return { start: end - 86_400_000, end, day: null }; }
-  const day = marketPhase(new Date(now)) === "regular" ? nyDate(now) : nyDate(lastRegularClose(now));
-  return { start: at(day, 9 * 60 + 30), end: at(day, regularCloseMinutes(day)), day };
+  const open = marketPhase(new Date(now)) === "regular", day = open ? nyDate(now) : nyDate(lastRegularClose(now));
+  const start = at(day, 9 * 60 + 30), close = at(day, regularCloseMinutes(day));
+  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card, as soon as there
+  // are two bars (9:30–9:45 while there is one, so it is never a dot); after the close the whole session, 9:30 to the close.
+  return { start, end: open ? Math.min(close, bars >= 2 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
 }
+/** The shortest stock window while the session runs (9:30–9:45). */
+export const TILE_FIRST_SPAN_MS = 15 * 60_000;
 /** The bars of the tile's window, or none when the copy does not cover it (a copy taken before today's open still holds yesterday's session,
  * one taken in the session's first minutes may hold none: owner, Dec 10 23:34 JST). With a quote, its own session must be the window's too
  * (a stock's price from before the window's session is not drawn on today's line). */
@@ -145,16 +151,18 @@ export function alignedTile(id: string, quote: TileQuote | null, bars: readonly 
   const none: BoardTile = { ...base, points: [], xs: [], high: null, low: null };
   if (!quote || !(quote.price > 0) || !Number.isFinite(quote.price)) return none;
   const drawn = clampWicks(tileBars(id, bars, now, quote));
-  if (!drawn.length) return none;
-  const window = tileWindow(id, now), span = window.end - window.start;
+  // Owner, Dec 11 (shareboard-chart-1211 訂正版): the line is the watchlist row's (lib/research/watchlist-chart.ts watchlistSessionChart):
+  // every 5-minute close of the window (the same shared copy), none dropped or averaged, then the price shown. At least two bars, so the
+  // first minutes never draw a 2-point straight line.
+  if (drawn.length < 2) return none;
+  const window = tileWindow(id, now, drawn.length), span = window.end - window.start;
   const x = (t: number) => Math.max(0, Math.min(1, (t - window.start) / span));
-  const step = Math.max(1, Math.ceil(drawn.length / TILE_POINTS));
-  const kept = drawn.filter((_, i) => i % step === 0 || i === drawn.length - 1);
-  const xs = [x(barStart(drawn[0])), ...kept.map(bar => x(Math.min(barStart(bar) + BAR_MS, now)))];
-  const points = [drawn[0].open, ...kept.map(bar => bar.close)];
-  // The line ends at the displayed price: at now while the window runs, at its end once it has closed.
+  const kept = drawn.length > TILE_POINTS ? drawn.slice(-TILE_POINTS) : drawn;
+  const xs = kept.map(bar => x(barStart(bar))), points = kept.map(bar => bar.close);
+  // The line ends at the displayed price, at now while the window runs and at its end once it has closed (the card's right edge).
   const priceX = Math.max(xs[xs.length - 1], x(Math.min(now, window.end)));
-  if (priceX > xs[xs.length - 1]) { points.push(quote.price); xs.push(priceX); } else points[points.length - 1] = quote.price;
+  if (quote.price !== points[points.length - 1] && priceX > xs[xs.length - 1]) { points.push(quote.price); xs.push(priceX); }
+  else { points[points.length - 1] = quote.price; xs[xs.length - 1] = priceX; }
   const highs = drawn.map(bar => bar.high), lows = drawn.map(bar => bar.low);
   return { ...base, points, xs, high: Math.max(...highs, ...points), low: Math.min(...lows, ...points) };
 }

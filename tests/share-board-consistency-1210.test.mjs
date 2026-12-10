@@ -23,7 +23,7 @@ function assertConsistent(id, tile, now = NOW) {
   assert.ok(tile.high >= tile.price && tile.low <= tile.price, `${id}: high ${tile.high} / low ${tile.low} contain the price ${tile.price}`);
   assert.ok(tile.high >= Math.max(...tile.points) && tile.low <= Math.min(...tile.points), `${id}: high / low contain the line`);
   assert.ok(tile.xs.every((x, i) => x >= 0 && x <= 1 && (!i || x >= tile.xs[i - 1])), `${id}: points in time order inside the window`);
-  const w = tileWindow(id, now);
+  const w = tileWindow(id, now, tile.points.length);
   assert.ok(near(tile.xs.at(-1), Math.min(1, (Math.min(now, w.end) - w.start) / (w.end - w.start))), `${id}: the price sits at now (or the window's end)`);
 }
 
@@ -33,7 +33,10 @@ test("production 9:43 ET: every tile on every board ends at its price, with the 
     assertConsistent(id, tile);
     if (!aroundTheClock(id)) {
       assert.ok(tileBars(id, barsOf(id), NOW).every(bar => bar.at.startsWith(TODAY)), `${id}: today's session only`);
-      assert.ok(tile.xs.at(-1) < 0.05, `${id}: 13 minutes into the session sit at the left, not across the tile (${tile.xs.at(-1)})`);
+      // 9:43 ET, two bars and more: 9:30 to now, the line ends at the right edge (owner, Dec 11).
+      assert.equal(tile.xs.at(-1), 1, `${id}: at the right edge`);
+      const n = tileBars(id, barsOf(id), NOW).length;
+      assert.ok(tile.points.length === n || tile.points.length === n + 1, `${id}: every bar is drawn (each close, then the price)`);
       assert.equal(tile.xs[0], 0, `${id}: starts at 9:30`);
     }
   }
@@ -52,18 +55,19 @@ test("a copy taken before the open (yesterday's session) is not drawn under toda
   const closed = alignedTile("AVGO", { price: last.close + 0.07, percentChange: 1, previousClose: 300 }, yesterday, evening);
   assertConsistent("AVGO", closed, evening);
   assert.equal(closed.xs.at(-1), 1, "the close sits at the right edge");
-  assert.equal(closed.points.length, yesterday.length + 1, "the open, every close, the last one replaced by the closing price");
+  assert.ok(closed.points.length === yesterday.length || closed.points.length === yesterday.length + 1, "every close, then the closing price");
 });
 
-test("the first minutes: one or two bars are a short line at the left ending at the price, never a straight line across the tile", () => {
+test("the first minutes: never a 2-point straight line (two bars at least); from two bars 9:30 to now", () => {
   const today = barsOf("NVDA").filter(bar => bar.at.startsWith(TODAY));
-  for (const n of [1, 2]) {
-    const now = Date.parse(`${TODAY}T14:${30 + 5 * n}:20Z`);
-    const tile = alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, n), now);
-    assertConsistent("NVDA", tile, now);
-    assert.equal(tile.points[0], today[0].open, "from the session's opening price");
-    assert.ok(tile.xs.at(-1) < 0.03);
-  }
+  assert.equal(alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 1), Date.parse(`${TODAY}T14:35:20Z`)).points.length, 0, "one bar: no line yet");
+  const now = Date.parse(`${TODAY}T14:40:20Z`);
+  const tile = alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 2), now);
+  assertConsistent("NVDA", tile, now);
+  assert.equal(tile.points[0], today[0].close, "the 9:30 bar's close, as the watchlist row draws it");
+  assert.ok(tile.points.length >= 3);
+  assert.equal(tile.xs.at(-1), 1, "two bars at 9:40: 9:30 to now, the right edge");
+  assert.equal(tileWindow("NVDA", now, 1).end - tileWindow("NVDA", now, 1).start, 15 * 60_000, "one bar: 9:30–9:45");
   // A copy with no bar of today yet: nothing drawn, read again after a minute.
   const none = alignedTile("NVDA", fixture.symbols.NVDA.quote, barsOf("NVDA").filter(bar => !bar.at.startsWith(TODAY)), Date.parse(`${TODAY}T14:30:40Z`));
   assert.equal(none.points.length, 0);
@@ -114,5 +118,38 @@ test("the tile: no grid and no high / low without a line; points placed by time"
   assert.match(screen, /if \(points\.length < 2\) return <div className=\{styles\.tileChart\} data-chart="none">/);
   assert.match(screen, /ja \? "チャート更新中" : "Chart updating"/);
   assert.match(screen, /const x = \(i: number\) => xs\[i\] \* 100;/);
+  assert.match(screen, /const line = points\.map\(\(v, i\) => `\$\{i \? "L" : "M"\}/, "straight segments through every point, never smoothed");
   assert.doesNotMatch(screen, /points\.length > 1 \? i \/ \(points\.length - 1\) \* 100 : 50/, "no longer stretched over the whole width");
+});
+
+test("owner, Dec 11: in the session the chart spans 9:30 to now (the full width); after the close 9:30 to 16:00; 24 hours to now", () => {
+  const day = barsOf("NVDA").filter(bar => bar.at.startsWith(TODAY));
+  // Mid-session: the bars to 9:40 drawn at 9:43:09 fill the whole width, from 9:30 (x 0) to the price at now (x 1).
+  const mid = alignedTile("NVDA", fixture.symbols.NVDA.quote, day, Date.parse(`${TODAY}T14:50:00Z`));
+  assert.equal(mid.xs[0], 0);
+  assert.equal(mid.xs.at(-1), 1);
+  assert.ok(mid.xs.every((x, i) => !i || x > mid.xs[i - 1]), "every bar has its own place");
+  const w = tileWindow("NVDA", Date.parse(`${TODAY}T14:50:00Z`), 4);
+  assert.equal(w.end - w.start, 20 * 60_000, "9:30 to 9:50");
+  const after = tileWindow("NVDA", Date.parse(`${TODAY}T22:00:00Z`));
+  assert.equal(after.end - after.start, 390 * 60_000, "after the close: 9:30 to 16:00");
+  const fx = alignedTile("USD/JPY", fixture.symbols["USD/JPY"].quote, barsOf("USD/JPY"), NOW);
+  assert.ok(fx.xs[0] < 0.01 && fx.xs.at(-1) === 1, "24-hour tiles: the last 24 hours to now, the full width");
+  const n = tileBars("USD/JPY", barsOf("USD/JPY"), NOW).length;
+  assert.ok(fx.points.length === n || fx.points.length === n + 1, "every bar");
+});
+
+test("owner, Dec 11 (訂正版): every stock tile's line is the watchlist row's line for the same stock (same closes, same price at the end)", async () => {
+  const { watchlistSessionChart } = await import("../lib/research/watchlist-chart.ts");
+  const { toFavoriteQuote } = await import("../lib/research/market-quote.ts");
+  for (const id of BOARD_SYMBOLS.filter(s => !aroundTheClock(s))) {
+    const q = fixture.symbols[id].quote, bars = barsOf(id);
+    const market = { ticker: id, name: id, exchange: "", currency: "USD", price: q.price, change: q.price - q.previousClose, percentChange: q.percentChange, previousClose: q.previousClose,
+      open: null, high: null, low: null, volume: null, week52Low: null, week52High: null, asOf: new Date(NOW).toISOString(), marketOpen: true, extended: null, session: TODAY };
+    const row = watchlistSessionChart({ ...toFavoriteQuote(market, bars, NOW), session: "regular" }, true);
+    const tile = alignedTile(id, q, bars, NOW);
+    assert.ok(row, `${id}: the watchlist draws a line`);
+    assert.deepEqual(tile.points, row.values, `${id}: the same points as the watchlist row`);
+    assert.ok(near(row.reference, q.previousClose), `${id}: the same dotted line`);
+  }
 });
