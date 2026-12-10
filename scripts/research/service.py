@@ -203,6 +203,8 @@ WIRE_REFRESH_MAX_AGE = 60
 # the site waits, so it is built in the background every LIVE_REFRESH_INTERVAL seconds while someone asks and served from there.
 LIVE_REFRESH_INTERVAL = 15
 LIVE_MAX_AGE = 45
+# Dec 10: how old the incident watch's health reading may be for a freshness answer to use it instead of an older build's.
+FRESHNESS_ISSUES_MAX_AGE_SECONDS = 120
 LIVE_IDLE_SECONDS = 600
 # Nov 23: a full /live read after a quiet spell waited for a multi-second build and the site fell back to its bundled
 # September snapshot. The full payload is kept warm in the background (at most this old) and a full read is answered
@@ -2558,6 +2560,8 @@ class AutomaticMonitor:
                 db, poll_overdue_after_seconds=max(360, self.body_interval * 2 + 60)
             )
             issues = self.derive_health(state)
+            # Dec 10: the freshness view answers from these (read every incident_check_seconds), never from a build of its own.
+            self.health_issues_seen = (time.monotonic(), list(issues))
             if "monitor-stale" in issues:
                 monitor.record_operational_incident(
                     db, "monitor:cycle", "monitor", "cycle", "critical", "monitor-stale"
@@ -2898,31 +2902,42 @@ class AutomaticMonitor:
 
     def public_state_detail_parts(self, locked):
         now = lambda: datetime.now(timezone.utc)  # noqa: E731
-        detail = {
-            "secEvidence": locked(lambda db: monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS)),
-            "muEarningsMeasurement": locked(mu_earnings_measurement.diagnostics),
-            "officialChannelProbe": self.channel_probe.diagnostics(),
-        }
-        intake = locked(signals.operational_summary)
-        intake["xIntake"] = locked(signals.x_operational_summary)
-        intake["xMarketNews"] = locked(x_market_news.diagnostics)
-        detail["releaseWatch"] = locked(lambda db: release_watch.diagnostics(db, now()))
-        intake["analystNews"] = locked(analyst_news.diagnostics)
-        intake["issuerFlash"] = locked(issuer_result_flash.diagnostics)
-        intake["earningsAnnounce"] = locked(earnings_announce.diagnostics)
-        detail["earningsPatrol"] = locked(lambda db: {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)})
+        # Dec 10: three holds, not one per diagnostic. With one hold each (#1311) a rebuild queued 17 times behind the other workers
+        # (6-10 waiters, 3-8 s holds after the 23:32 UTC deploy) and took about two minutes; three holds of a few seconds each let
+        # waiting threads in between without making the rebuild wait that often.
+        detail = {"officialChannelProbe": self.channel_probe.diagnostics()}
+
+        def first(db):
+            detail["secEvidence"] = monitor.sec_evidence_summary(db, PRIORITY_SEC_TICKERS)
+            detail["muEarningsMeasurement"] = mu_earnings_measurement.diagnostics(db)
+            intake = signals.operational_summary(db)
+            intake["xIntake"] = signals.x_operational_summary(db)
+            intake["xMarketNews"] = x_market_news.diagnostics(db)
+            return intake
+
+        def second(db):
+            detail["releaseWatch"] = release_watch.diagnostics(db, now())
+            intake["analystNews"] = analyst_news.diagnostics(db)
+            intake["issuerFlash"] = issuer_result_flash.diagnostics(db)
+            intake["earningsAnnounce"] = earnings_announce.diagnostics(db)
+            detail["earningsPatrol"] = {**earnings_patrol.diagnostics(db), "reconcile": earnings_reconcile.diagnostics(db)}
+
+        def third(db):
+            intake["businessNews"] = general_source_news.diagnostics(db, now())
+            intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ)
+            intake["resultPublication"] = market_results.diagnostics(db)
+            intake["officialResearch"] = official_research.diagnostics(db)
+            intake["issuerSyndication"] = issuer_syndication.diagnostics(db)
+            intake["issuerBusinessNews"] = issuer_business_news.diagnostics(db, now())
+            try:
+                detail["companyWireTranslation"] = company_wire.translation_health(db, env=os.environ)
+            except Exception:
+                detail["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
+        intake = locked(first)
+        locked(second)
         intake["dart"] = dart_api.diagnostics()
-        intake["businessNews"] = locked(lambda db: general_source_news.diagnostics(db, now()))
-        intake["headlineTranslation"] = locked(lambda db: headline_translation.diagnostics(db, env=os.environ))
-        intake["resultPublication"] = locked(market_results.diagnostics)
-        intake["officialResearch"] = locked(official_research.diagnostics)
-        intake["issuerSyndication"] = locked(issuer_syndication.diagnostics)
-        intake["issuerBusinessNews"] = locked(lambda db: issuer_business_news.diagnostics(db, now()))
+        locked(third)
         detail["signalIntake"] = intake
-        try:
-            detail["companyWireTranslation"] = locked(lambda db: company_wire.translation_health(db, env=os.environ))
-        except Exception:
-            detail["companyWireTranslation"] = {"error": "company-wire-translation-unavailable"}
         return detail
 
     def public_state(self, detail_max_age=0):
@@ -3031,6 +3046,13 @@ class AutomaticMonitor:
         latest = self.newest_live_state if freshness else (lambda: self.live_cache)
         max_age = self.live_max_age() if freshness else max(self.live_max_age(), LIVE_STALE_SERVE_SECONDS)
         cached = latest()
+        # Dec 10: members saw 「更新が遅れています」 for minutes after the 23:32 UTC deploy while the monitor's cycle kept running. A
+        # freshness read that found no recent build built one itself, behind the shared database lock (about 2 minutes then), so
+        # the site's 13-second read timed out and it kept aging its last answer (lastCycleAt 23:35) until it read "delayed". The
+        # freshness view now never builds when any build exists: the cycle time is the live one and the health issues are the
+        # incident watch's own (read every few seconds), so the answer is current without touching the database.
+        if freshness and cached and not arrived - cached[0] <= max_age:
+            return self.freshness_from(*cached)
         if not (cached and arrived - cached[0] <= max_age):
             with self.live_lock:
                 cached = latest()
@@ -3053,12 +3075,43 @@ class AutomaticMonitor:
         if state.get("ready") and (age is None or age > self.monitor_stale_seconds) and "monitor-stale" not in issues:
             issues.append("monitor-stale")
             health["status"] = "degraded"
+        elif "monitor-stale" in issues and age is not None and age <= self.monitor_stale_seconds:
+            # Dec 10: a build that waited for the database lock measured the cycle age while it waited and kept "monitor-stale"
+            # after the cycle had moved on (23:49 UTC: lastCycleAt 4 s old, answer "delayed"). It is decided for this moment.
+            issues.remove("monitor-stale")
+            if not issues and state.get("ready"):
+                health["status"] = "ready"
         if health:
             health["issues"] = issues
             state["health"] = health
         if freshness:
-            return {"ok": payload["ok"], "mode": payload["mode"], "monitor": state}
+            return self.freshness_from(*cached)
         return {**payload, "monitor": state}
+
+    def freshness_from(self, built_at, payload, max_issue_age=FRESHNESS_ISSUES_MAX_AGE_SECONDS):
+        """The freshness answer from a build made at built_at (monotonic): the live cycle time and, when the incident watch read the
+        monitor's health after the build (at most max_issue_age seconds ago), its issues. monitor-stale is decided for this moment
+        from the live cycle age: a build's own monitor-stale may have been measured while it waited for the database lock."""
+        state = dict(payload["monitor"])
+        with self.state_lock:
+            current = self.state.get("lastCycleAt")
+        if current:
+            state["lastCycleAt"] = current
+        age = timestamp_age_seconds(state.get("lastCycleAt"))
+        state["lastCycleAgeSeconds"] = age
+        health = dict(state.get("health") or {})
+        issues = list(health.get("issues") or [])
+        seen = getattr(self, "health_issues_seen", None)
+        if seen and seen[0] >= built_at and time.monotonic() - seen[0] <= max_issue_age:
+            issues = list(seen[1])
+        issues = [issue for issue in issues if issue != "monitor-stale"]
+        if state.get("ready") and (age is None or age > self.monitor_stale_seconds):
+            issues.append("monitor-stale")
+        health["issues"] = issues
+        if state.get("ready"):
+            health["status"] = "degraded" if issues else "ready"
+        state["health"] = health
+        return {"ok": payload["ok"], "mode": payload["mode"], "monitor": state}
 
     def refresh_live(self):
         """One background step while someone asked within LIVE_IDLE_SECONDS: every live_refresh_interval() seconds, the full
