@@ -3,9 +3,12 @@ import {riskDate} from '../../lib/resolute/risk.ts';
 // Use an independently committing pool, never the article transaction client:
 // rolling back an article must not roll back an already incurred API cost.
 export const AI_REQUEST_RESERVATION_USD=0.10;
+/** Owner, Dec 10: the December shock-gauge backtests used up the 5 USD month, so the cap was raised (15 USD for December, 10 from
+ * January). The value itself is the environment's RESOLUTE_AI_MONTHLY_LIMIT_USD; this is only the highest value it may take. */
+export const MONTHLY_AI_LIMIT_MAX=60;
 export function monthlyAiLimit(raw=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD){
- if(typeof raw!=='string'||!/^\d(?:\.\d{1,2})?$/.test(raw))throw Error('AI_BUDGET_NOT_CONFIGURED');
- const limit=Number(raw);if(limit<=0||limit>5)throw Error('AI_BUDGET_NOT_CONFIGURED');return limit;
+ if(typeof raw!=='string'||!/^\d{1,2}(?:\.\d{1,2})?$/.test(raw))throw Error('AI_BUDGET_NOT_CONFIGURED');
+ const limit=Number(raw);if(limit<=0||limit>MONTHLY_AI_LIMIT_MAX)throw Error('AI_BUDGET_NOT_CONFIGURED');return limit;
 }
 /** The models the budget allows and their list prices (USD per million tokens; cached input is the provider's prompt-cache price,
  * reported as usage.input_tokens_details.cached_tokens). GPT-5.4 nano (Nov 28) writes the Shock Gauge summaries first and the
