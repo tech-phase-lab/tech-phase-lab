@@ -98,6 +98,27 @@ export function clampWick(bar: Bar, limit = WICK_LIMIT): Bar {
 }
 export const clampWicks = (bars: Bar[], limit = WICK_LIMIT): Bar[] => bars.map(bar => clampWick(bar, limit));
 
+/** Pre-market / after-hours stray prints (owner, Dec 10: QQQ 5分 「また壊れている」). The provider's 5-minute bar of Dec 9 16:40 New York time
+ * (06:40 JST) came as open 646.14, high 657.11, low 642.525, close 657.11 on 745 shares, between bars closing at 653.01 and opening at 657.07:
+ * a 14-dollar candle drawn across the whole after-hours stretch. It is only about 2% off, so the 3% rule above (WICK_LIMIT, against the bar's own
+ * body) let it through. In the thin extended hours a price is checked against its neighbours instead: an open more than 1% beyond both the
+ * previous bar's close and its own close (outside the path between them) is cut back to the close; a high / low more than 1% beyond the previous close, the open, the close and the
+ * next open is cut back to the body. The close is never changed and no bar is left out. Only bars of the same New York day count as neighbours (the overnight gap is real). The regular session keeps the 3% rule alone; a real move survives, because its
+ * open sits next to the previous close and the next bar opens where it closed. Used only for symbols with U.S. trading sessions (not FX, crypto, metals). */
+export const STRAY_PRINT_LIMIT = 0.01;
+export function clampStrayPrints(bars: Bar[], limit = STRAY_PRINT_LIMIT): Bar[] {
+  return bars.map((bar, k) => {
+    if (bar.at.length < 16 || segmentOf(bar.at) === "regular") return bar;
+    const sameDay = (other: Bar | undefined) => other && other.at.slice(0, 10) === bar.at.slice(0, 10) ? other : undefined;
+    const prev = sameDay(bars[k - 1])?.close, next = sameDay(bars[k + 1])?.open;
+    const open = prev !== undefined && (bar.open < Math.min(prev, bar.close) * (1 - limit) || bar.open > Math.max(prev, bar.close) * (1 + limit)) ? bar.close : bar.open;
+    const refs = [open, bar.close, ...(prev === undefined ? [] : [prev]), ...(next === undefined ? [] : [next])];
+    const top = Math.max(open, bar.close), bottom = Math.min(open, bar.close);
+    const high = bar.high > Math.max(...refs) * (1 + limit) ? top : bar.high, low = bar.low < Math.min(...refs) * (1 - limit) ? bottom : bar.low;
+    return open === bar.open && high === bar.high && low === bar.low ? bar : { ...bar, open, high, low };
+  });
+}
+
 /** The board's 15-minute chart: the latest trading day only (pre-market from 4:00, the session from 9:30, after-hours 16:00–20:00, New York time), which on a
  * weekend or a holiday is the last day that traded. While the new day has only pre-market bars, the previous day is kept in front of them (no near-empty chart).
  * The dropped bars move to `before`, so the moving averages run on. */
@@ -113,11 +134,15 @@ export function latestTradingDay(bars: Bar[], before: Bar[] = []): { bars: Bar[]
 
 /** What a chart draws of a period's series, shared by the market board and the stock pages (owner, Nov 14 / Nov 15): the 15-minute chart is the latest
  * trading day only, and on every intraday chart (5 minutes to 3 hours) the bad prints are cut back to the bar's body. Daily, weekly and year-to-date
- * series are drawn as they come (the same object, so a zoomed chart keeps its view). */
-export function drawnSeries<T extends { bars: Bar[]; before: Bar[] }>(period: BoardPeriod | "ytd", series: T): { bars: Bar[]; before: Bar[] } {
+ * series are drawn as they come (the same object, so a zoomed chart keeps its view). `sessions`: the symbol trades in U.S. sessions (stocks, ETFs), so
+ * stray pre-market / after-hours prints are cut back too (clampStrayPrints); false for FX, crypto and metals, which trade around the clock. */
+export function drawnSeries<T extends { bars: Bar[]; before: Bar[] }>(period: BoardPeriod | "ytd", series: T, sessions = true): { bars: Bar[]; before: Bar[] } {
   const set = period === "15m" ? latestTradingDay(series.bars, series.before) : series;
-  return period !== "ytd" && isIntradayPeriod(period) ? { bars: clampWicks(set.bars), before: set.before } : set;
+  return period !== "ytd" && isIntradayPeriod(period) ? { bars: clampWicks(sessions ? clampStrayPrints(set.bars) : set.bars), before: set.before } : set;
 }
+/** The period charts that mark where pre-market, the session and after-hours begin instead of evenly spaced times (owner, Nov 14 for 15 minutes; Dec 10
+ * for 5 minutes, whose evenly spaced 「12/10 06:50」 was the last time under the chart while the bars on the right were 12/10 18:00 JST pre-market). */
+export const sessionTickPeriod = (period: string) => period === "5m" || period === "15m";
 
 const SEGMENT_START = { pre: 240, regular: 570, post: 960 } as const;
 /** Where each part of a day begins (pre-market, session, after-hours) and its nominal start in the site's zone: in Japan time 18:00 / 23:30 / 06:00 in winter,

@@ -14,7 +14,7 @@ import type { CompanyIntroduction } from "@/lib/research/company-introductions";
 import type { CompanyNetwork } from "@/lib/research/company-network";
 import { isEtf } from "@/lib/research/etf";
 import { compact, nextEarningsText, plain, rangePosition, signedMoney, signedPercent } from "@/lib/research/market-quote";
-import { drawnSeries, isIntradayPeriod, periodInterval } from "@/lib/research/market-board-periods";
+import { drawnSeries, isIntradayPeriod, periodInterval, sessionTickPeriod } from "@/lib/research/market-board-periods";
 import { marketPhase } from "@/lib/research/us-market-session";
 import { isChangePeriod, type ChangePeriod, type PeriodBase } from "@/lib/research/period-change";
 import PeriodButtons, { DETAIL_DEFAULT_PERIOD, type DetailPeriod } from "./period-buttons";
@@ -185,7 +185,7 @@ export default function QuoteDetail({ ticker, from, title: fixedTitle, plain: ba
             <span className={styles.mode} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>
         </div> : <div className={styles.priceHold}><p className={styles.error} role="status">{!loaded ? t("株価を読み込み中…", "Loading the price…") : failed ? t("株価を取得できませんでした。しばらくしてからもう一度お試しください。", "Could not load the price. Please try again shortly.") : ""}</p></div>}
         <div className={styles.chartBlock}>
-          {drawn === null ? <div>{mode === "candles" && <div className={chartStyles.legend} aria-hidden="true">&nbsp;</div>}<div className={`${chartStyles.frame} ${chartStyles.detail}`} role="status"><span className={chartStyles.empty}>{t("チャートを読み込み中…", "Loading the chart…")}</span></div></div> : <PriceChart bars={drawn.bars} before={drawn.before} mode={mode} interval={interval} jst={intraday} tag={tag} live={intraday && now !== null ? { phase } : undefined} sessionTicks={shownRange === "15m"} busy={store.busy} ja={ja} />}
+          {drawn === null ? <div>{mode === "candles" && <div className={chartStyles.legend} aria-hidden="true">&nbsp;</div>}<div className={`${chartStyles.frame} ${chartStyles.detail}`} role="status"><span className={chartStyles.empty}>{t("チャートを読み込み中…", "Loading the chart…")}</span></div></div> : <PriceChart bars={drawn.bars} before={drawn.before} mode={mode} interval={interval} jst={intraday} tag={tag} live={intraday && now !== null ? { phase } : undefined} sessionTicks={sessionTickPeriod(shownRange)} busy={store.busy} ja={ja} />}
           <div className={styles.periodRow}><PeriodButtons period={range} onChange={setRange} ja={ja} />
             <span className={`${styles.mode} ${styles.modePc}`} role="group" aria-label={t("チャートの種類", "Chart type")}><button type="button" aria-pressed={mode === "candles"} onClick={() => setMode("candles")}>{t("ローソク足", "Candles")}</button><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>{t("ライン", "Line")}</button></span></div>
           {isChangePeriod(range) && periodBases && <PeriodChangeLine period={range} base={periodBases.bases[range]} price={quote?.price ?? null} today={periodBases.today} ja={ja} />}

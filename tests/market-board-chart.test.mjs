@@ -78,10 +78,10 @@ test("the board chart: no per-band words or dotted band lines, a mint band, the 
   const board = readFileSync(new URL("../app/research/price/market-board.tsx", import.meta.url), "utf8");
   const chart = readFileSync(new URL("../app/research/price/price-chart.tsx", import.meta.url), "utf8");
   assert.ok(!/bands=\{/.test(board), "the board no longer draws a band per extended run");
-  assert.match(board, /live=\{shownIntraday && phase \? \{ phase \} : undefined\}/);
-  assert.match(board, /sessionTicks=\{shownPeriod === "15m"\}/);
+  assert.match(board, /live=\{shownIntraday && phase && entry\.kind === "etf" \? \{ phase \} : undefined\}/);
+  assert.match(board, /sessionTicks=\{entry\.kind === "etf" && sessionTickPeriod\(shownPeriod\)\}/);
   assert.match(board, /tag = shownPrice === null \? undefined : \{ price: shownPrice, text: num\(shownPrice\), tone \}/);
-  assert.match(board, /drawnSeries\(shownPeriod, store\.shown \?\? \{ bars: \[\], before: \[\] \}\)/);
+  assert.match(board, /drawnSeries\(shownPeriod, store\.shown \?\? \{ bars: \[\], before: \[\] \}, entry\.kind === "etf"\)/);
   assert.match(chart, /fill="#8fe3c0" fillOpacity="0\.06"/);
   assert.match(chart, /grid\.filter\(g => !tag \|\| Math\.abs\(g\.y - Y\(tag\.price\)\) >= 13\)/);
 });
@@ -116,7 +116,7 @@ test("the stock page chart follows the board's rules (owner, Nov 15: a multi-day
   // The stock page: the shared series rules, the live band only while it is pre / after-hours now, session ticks on 15 minutes, the tag is the big price.
   assert.match(detail, /drawnSeries\(shownRange, store\.shown\)/);
   assert.match(detail, /live=\{intraday && now !== null \? \{ phase \} : undefined\}/);
-  assert.match(detail, /sessionTicks=\{shownRange === "15m"\}/);
+  assert.match(detail, /sessionTicks=\{sessionTickPeriod\(shownRange\)\}/);
   assert.match(detail, /tag = quote \? \{ price: quote\.price, text: plain\(quote\.price\), tone \}/);
   assert.match(detail, /<FlashValue scope=\{ticker\} value=\{quote\.price\} className=\{styles\.price\} quick>\{plain\(quote\.price\)\}/);
 });
