@@ -38,7 +38,14 @@ const etDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',ye
 const etHour=ms=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(ms)));
 /** The watched company's results on this session per the earnings calendar (on the session's date, or after the previous close). */
 export function reportedOn(ticker,session,prevSession,events=calendarEvents){
- return events.some(e=>{if(e.kind!=='earnings'||e.ticker!==ticker)return false;const at=Date.parse(e.startsAt);if(!Number.isFinite(at))return false;const d=etDate(at);return d===session||!!prevSession&&d===prevSession&&etHour(at)>=16;});
+ return !!reportOf(ticker,session,prevSession,events);
+}
+/** The calendar's report that this session's move reacts to (coordinator, Dec 10): a report before the close of the session (pre-market
+ * or during it), or after the previous session's close (also on a day between the two, a weekend). A report after the session's own
+ * close belongs to the NEXT session's card. Null when none. */
+export function reportOf(ticker,session,prevSession,events=calendarEvents){
+ return events.find(e=>{if(e.kind!=='earnings'||e.ticker!==ticker)return false;const at=Date.parse(e.startsAt);if(!Number.isFinite(at))return false;const d=etDate(at),h=etHour(at);
+  return d===session&&h<16||!!prevSession&&(d===prevSession&&h>=16||d>prevSession&&d<session);})??null;
 }
 /** The numbers of one symbol on the session: close, the day's high and low (vs the previous close) when the bars carry them. */
 function numbersOf(m,key){
@@ -59,11 +66,11 @@ export function numbersLine(n){
 }
 /** §2 The related headline: the symbol's headlines of the session, grouped by event; the event most articles cover; never one whose
  * direction is the opposite of the move. Null (with the reason) when none fits. */
-export function relatedHeadline(stories,{ticker=null,kind,change,session,afterClose=false}){
+export function relatedHeadline(stories,{ticker=null,kind,change,session,afterClose=null,jaTitle=c=>c?.titleJa??null}){
  const dir=change>0?'up':change<0?'down':null;
  const mine=stories.filter(c=>{
   // The session's day in New York, pre-market to after-hours (04:00–20:00 ET): the headlines investors traded on that day.
-  const at=newsInstant(c.publishedAt),ms=at.getTime(),h=etHour(ms),during=duringSession(at)===session||etDate(ms)===session&&h>=4&&h<20,late=afterClose&&etDate(ms)===session&&h>=16;
+  const at=newsInstant(c.publishedAt),ms=at.getTime(),h=etHour(ms),during=duringSession(at)===session||etDate(ms)===session&&h>=4&&h<20,late=!!afterClose&&ms>=afterClose&&ms<Date.parse(`${session}T21:00:00Z`);
   if(!during&&!late)return false;
   if(ticker)return [...namedCompanies(String(c.title)),...(c.tickers??[])].includes(ticker);
   return !(c.tickers??[]).length&&storyScope(String(c.title))!=='company'&&(kind!=='sox'||/chip|semiconductor|半導体|SOX|Nvidia|AI stocks/i.test(String(c.title)));
@@ -74,12 +81,16 @@ export function relatedHeadline(stories,{ticker=null,kind,change,session,afterCl
  groups.sort((a,b)=>b.length-a.length||Date.parse(a[0].publishedAt)-Date.parse(b[0].publishedAt));
  for(const g of groups){
   const ok=g.filter(c=>{const d=headlineDirection(String(c.title));return !d||!dir||d===dir;}).sort((a,b)=>Date.parse(a.publishedAt)-Date.parse(b.publishedAt));
-  if(ok.length)return {headline:ok[0],articles:g.length};
+  if(!ok.length)continue;
+  // The Japanese headline the site already stores (no new AI call); none in the event → the line is left out.
+  const ja=ok.map(c=>({c,ja:jaTitle(c)})).find(x=>typeof x.ja==='string'&&x.ja.trim());
+  if(ja)return {headline:{...ja.c,titleJa:ja.ja.trim()},articles:g.length};
+  return {headline:null,why:'no-japanese-title',articles:g.length};
  }
  return {headline:null,why:'direction-opposite'};
 }
 /** §2 The three cards, in order: the scheduled releases of the session, the watched companies' results, then the largest moves. */
-export function chooseCards({moves,session,prevSession,feed,stories,edition,now}){
+export function chooseCards({moves,session,prevSession,feed,stories,edition,now,leadIndex=false}){
  const m=moves?.[session]??{},cards=[],seen=new Set();
  const push=c=>{if(cards.length>=3||seen.has(c.key))return;seen.add(c.key);cards.push(c);};
  // 1. Scheduled releases (FOMC, CPI, jobs, PCE): the calendar's date, and the site's own result when it has one.
@@ -91,8 +102,13 @@ export function chooseCards({moves,session,prevSession,feed,stories,edition,now}
   push({key:`event:${kind}`,kind:'event',event:kind,title:res?macroTitle(res,null):`${e.title.ja}`,result:res?res.resultJa:null,expected:null,url:res?.url??e.sourceUrl,stars:dayStars({ndx:m.ndx?.changePercent,spx:m.spx?.changePercent,sox:m.sox?.changePercent})});
  }
  // 2. The watched companies' results on this session (the earnings calendar).
+ // The leading index (owner, Dec 10: on by default; RESOLUTE_SHOCK_INDEX_CARD=off): on a ★3+ day the index that moved most comes right after the releases.
+ if(leadIndex&&dayStars({ndx:m.bars?.QQQ?.change??m.ndx?.changePercent,spx:m.bars?.SPY?.change??m.spx?.changePercent,sox:m.sox?.changePercent})>=3){
+  const lead=['sox','ndx','spx'].map(k=>({key:k,kind:'index',numbers:numbersOf(m,k)})).filter(x=>x.numbers&&Number.isFinite(x.numbers.change)).sort((a,b)=>Math.abs(b.numbers.change)-Math.abs(a.numbers.change))[0];
+  if(lead)push({...lead,change:lead.numbers.change});
+ }
  for(const t of [...WATCH_TICKERS].filter(t=>reportedOn(t,session,prevSession)).sort()){
-  const n=numbersOf(m,t);push({key:t,kind:'results',ticker:t,change:n?.change??null,numbers:n});
+  const n=numbersOf(m,t),rep=reportOf(t,session,prevSession);push({key:t,kind:'results',ticker:t,change:n?.change??null,numbers:n,report:rep?{at:rep.startsAt,afterClose:etHour(Date.parse(rep.startsAt))>=16}:null});
  }
  // 3. The largest moves: SOX, the NASDAQ-100, the S&P 500 and the watched 22.
  const movers=[...['sox','ndx','spx'].map(k=>({key:k,kind:'index',numbers:numbersOf(m,k)})),...[...WATCH_TICKERS].map(t=>({key:t,kind:'stock',ticker:t,numbers:numbersOf(m,t)}))]
@@ -102,17 +118,21 @@ export function chooseCards({moves,session,prevSession,feed,stories,edition,now}
 }
 const NO_CAUSE=/原因|で上昇|で下落|で急騰|で急落|を受けて|のせいで|が理由|によって(?:上|下)/;
 /** The card as a stored candidate (the same shape as every other story, so the page and the publish are unchanged). */
-export function cardCandidate(card,{day,session,stories}){
+export function cardCandidate(card,{day,session,stories,jaTitle=c=>c?.titleJa??null}){
  const jn=card.ticker?companyNameJa(card.ticker)??card.ticker:null;
  const name=card.kind==='index'?INDEX_CARD[card.key].name:card.kind==='event'?null:jn===card.ticker?card.ticker:`${jn}（${card.ticker}）`;
  const change=pct(card.change);
  const title=card.kind==='event'?card.title:card.kind==='results'?`${name} 決算${change?` ${change}`:''}`:`${name} ${change}`;
- const rel=card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'});
+ const rel=card.kind==='event'?{headline:null,why:'release-card'}:relatedHeadline(stories,{ticker:card.ticker??null,kind:card.key,change:card.change??0,session,afterClose:card.kind==='results'&&card.report?Date.parse(card.report.at):null,jaTitle});
  const lines=[];
  const nl=numbersLine(card.numbers);if(nl)lines.push(`${nl}でした。`);
  if(card.kind==='event'){if(card.result)lines.push(`発表は「${card.result}」でした。`);if(card.expected)lines.push(`予想は${card.expected}でした。`);}
- if(card.kind==='results')lines.push('決算カレンダーでこの取引日に発表がありました。');
- if(rel.headline)lines.push(`関連ニュース：${String(rel.headline.title).slice(0,160)}（${rel.headline.publisher??'報道'}）`);
+ if(card.kind==='results'){
+  lines.push(card.report?.afterClose?'決算カレンダーでは前の取引日の引け後に発表がありました。':'決算カレンダーではこの取引日の取引前に発表がありました。');
+  if(Number.isFinite(card.afterHours))lines.push(`発表後の時間外は${pct(card.afterHours)}でした。`);
+  if(card.eps)lines.push(`EPS 実績 ${card.eps.actual}（予想 ${card.eps.estimate}）でした。`);
+ }
+ if(rel.headline)lines.push(`関連ニュース：${String(rel.headline.titleJa).slice(0,120)}（${rel.headline.publisher??'報道'}）`);
  const content=lines.join('\n');
  const url=rel.headline?.url??card.url??'https://techphase.app/resolute/news';
  const d=publicationDates(new Date(Date.parse(`${day}T06:30:00+09:00`)).toISOString()),[y,mo,dd]=d.tokyo.split('-').map(Number);
@@ -122,7 +142,7 @@ export function cardCandidate(card,{day,session,stories}){
  const cand=parseCandidate({id,url,publishedAt:rel.headline?.publishedAt??new Date(Date.parse(`${session}T21:00:00Z`)).toISOString(),group:card.ticker?'company':'market',rank:1,
   source:{title:String(rel.headline?.title??title).slice(0,200),tickers:card.ticker?[card.ticker]:[],publisher:rel.headline?.publisher??null},ja,en,market:{index:'nas100',session:null,reading:null},
   suggested:{stars:card.stars??cardStars(card),reason:{ja:card.kind==='event'?'予定表にある発表です':card.kind==='results'?'決算カレンダーでこの日に決算発表がありました':'この日の値動きの大きさで選びました',en:card.kind==='event'?'A scheduled release.':card.kind==='results'?'Results on the earnings calendar.':'Chosen by the size of the move.'},by:'rule'}});
- return {cand,rel,stars:card.stars??cardStars(card),title,numbers:nl,headline:rel.headline?String(rel.headline.title):null,omitted:rel.headline?null:rel.why};
+ return {cand,rel,stars:card.stars??cardStars(card),title,numbers:nl,headline:rel.headline?String(rel.headline.titleJa):null,headlineEn:rel.headline?String(rel.headline.title):null,eps:card.eps??null,omitted:rel.headline?null:rel.why};
 }
 export const RIZEL_NUMBERS_NOTE=' This comment is about a card of numbers: use ONLY the card\'s title, numbers and related headline. Never say the news caused the move (no 原因, 〜で上昇, 〜を受けて), never add a date, an amount, a name or a reason that is not in the card.';
 /** The RIZEL line of a card: gpt-5.4-mini given the card only; one redraft, else no line. Never a cause claim. */
@@ -135,18 +155,19 @@ export async function cardLine({cand,draft,others=[],recent=[],budgetPool,now,fe
  return redoLineIssues(l,facts).some(c=>hard.includes(c))?null:l;
 }
 /** The numbers version's plan (the same output as buildRedoPlan: candidates, planned, diagnostics). */
-export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,prevSession,lines=true,draft,recent=[],budgetPool,fetcher=fetch,call,log=()=>{}}){
+export async function buildNumbersPlan({feed,stories,wraps=[],now,moves,edition,prevSession,lines=true,draft,recent=[],budgetPool,fetcher=fetch,call,log=()=>{},leadIndex=false,jaTitle=c=>c?.titleJa??null,eps=null}){
  const day=riskDate(now),session=edition?.session??null,m=session?moves?.[session]??{}:{};
  const watch=[...WATCH_TICKERS].map(t=>numbersOf(m,t)?.change).filter(Number.isFinite);
  const stars=dayStars({ndx:m.bars?.QQQ?.change??m.ndx?.changePercent,spx:m.bars?.SPY?.change??m.spx?.changePercent,sox:m.sox?.changePercent,watch});
- const cards=session?chooseCards({moves,session,prevSession,feed,stories,edition,now}):[];
+ const cards=session?chooseCards({moves,session,prevSession,feed,stories,edition,now,leadIndex}):[];
+ for(const c of cards)if(c.kind==='results'&&eps&&c.report){const v=await eps(c.ticker,c.report.at).catch(()=>null);if(v)c.eps=v;}
  const candidates=[],planned=[],report=[],written=[];
  for(const card of cards){
-  const c=cardCandidate(card,{day,session,stories});
+  const c=cardCandidate(card,{day,session,stories,jaTitle});
   let rizel=null;
   if(lines&&draft){const l=await cardLine({cand:c.cand,day,draft,others:written,recent,budgetPool,now,fetcher,call,log});if(l?.ja){rizel={ja:l.ja,en:l.en||l.ja,by:'ai'};written.push(l.ja);}}
   candidates.push(c.cand);planned.push({id:c.cand.id,stars:c.stars,rizel,card:true});
-  report.push({title:c.title,stars:c.stars,numbers:c.numbers,headline:c.headline,omitted:c.omitted,line:rizel?.ja??null});
+  report.push({title:c.title,stars:c.stars,numbers:c.numbers,headline:c.headline,headlineEn:c.headlineEn,eps:c.eps,omitted:c.omitted,line:rizel?.ja??null});
   log(JSON.stringify({event:'RIZEL_SHOCK_CARD',day,key:card.key,kind:card.kind,stars:c.stars,headline:!!c.headline,omitted:c.omitted,line:!!rizel}));
  }
  return {day,candidates,planned,wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{numbers:{dayStars:stars,session,cards:report},funnel:{planned:planned.length},judged:0,causal:0,cause:'rule'}};
@@ -183,3 +204,19 @@ export function withCardBars(readMoves,{apiKey,fetcher=fetch,log=console.log}={}
  };
  read.stats=readMoves.stats;read.end=readMoves.end;return read;
 }
+
+/** A results card's EPS, actual and consensus, from Twelve Data /earnings (the site's only consensus source on the contracted plan:
+ * EPS only, revenue consensus is not on it; 20 credits a call). The row of the calendar's report date; null when there is none. */
+export function twelveEps({apiKey,fetcher=fetch}={}){
+ if(!apiKey)return null;
+ return async(ticker,reportAt)=>{
+  const u=new URL('https://api.twelvedata.com/earnings');u.search=new URLSearchParams({symbol:ticker,outputsize:'4',apikey:apiKey}).toString();
+  const r=await fetcher(u,{signal:AbortSignal.timeout(12000)});if(!r.ok)return null;
+  const data=await r.json(),day=etDate(Date.parse(reportAt));
+  const row=(Array.isArray(data?.earnings)?data.earnings:[]).find(x=>String(x?.date).slice(0,10)===day);
+  const f=v=>Number.isFinite(Number(v))&&v!==null&&v!==''?Number(v).toFixed(2):null;
+  return row&&f(row.eps_actual)&&f(row.eps_estimate)?{actual:f(row.eps_actual),estimate:f(row.eps_estimate)}:null;
+ };
+}
+/** On by default (owner, Dec 10): RESOLUTE_SHOCK_INDEX_CARD=off turns the leading index card off. */
+export const leadIndexCard=(env=process.env)=>env?.RESOLUTE_SHOCK_INDEX_CARD!=='off';

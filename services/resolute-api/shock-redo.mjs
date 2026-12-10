@@ -11,7 +11,7 @@ import {BIG_TECH_TICKERS,WATCHED_EARNINGS_TICKERS} from '../../lib/resolute/shoc
 import {concreteCompanyEvent} from '../../lib/resolute/shock-news-kind.ts';
 import {hash} from './risk-store.mjs';
 import {calendarEvents} from '../../lib/research/calendar.ts';
-import {buildNumbersPlan,numbersMode} from './shock-numbers.mjs';
+import {buildNumbersPlan,numbersMode,twelveEps,leadIndexCard} from './shock-numbers.mjs';
 import {stepOne,stepOneNumbers,moverText,indexPrefix,watchMoves,wrapReasons,upcomingSchedule,scheduleStars,DATA_FIRST,TOP_TICKERS} from './shock-datafirst.mjs';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
@@ -49,6 +49,8 @@ export const REDO_COST_ESTIMATE=Object.freeze({dayUsd:[0.09,0.14],monthUsd:[2.7,
 /** The cause judgement and the data-first confirmation read the headline and the article's lead (owner, Dec 10). They run on
  * gpt-5.4-mini (owner, Dec 10 diagnosis §4: the strong model only twice a day, for the 06:30 lines). */
 export const REDO_CAUSE_LEAD_CHARS=700;
+/** A Japanese headline a story already carries (the feed's titleJa / shortJa, a stored Japanese copy). */
+export const storedJa=c=>{const t=c?.titleJa??c?.title_ja??c?.ja?.title??c?.shortJa??null;return typeof t==='string'&&t.trim()&&/[\u3040-\u30ff\u4e00-\u9fff]/.test(t)?t.trim():null;};
 export const REDO_JUDGE_STORIES=24,REDO_SUMMARIES=8,REDO_LINE_CALLS=9;
 /** Drafts of one story's line at the 01:00 interim (gpt-5.4-mini; owner, Dec 10 go-live: every line and every headline gets at most
  * one redraft: a second draft here only when the first made none, both from the line's budget of one). The 06:30 final version
@@ -775,8 +777,11 @@ export async function buildRedoPlan({numbers=false,numbersLines=true,traceTitles
  // three cards; the only AI is RIZEL's line (gpt-5.4-mini). Everything below (the data-first version) is kept but not used then.
  // The related headlines are read from every headline of the window (the intake keeps a capped number per group).
  const allHeadlines=()=>{const raw=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...(extra?.stories??[])].filter(c=>c&&typeof c.title==='string'&&c.url&&Number.isFinite(Date.parse(c.publishedAt)));
-  const seen=new Set();return raw.filter(c=>{const k=c.url;if(seen.has(k))return false;seen.add(k);return true;}).map(c=>({title:c.title,publishedAt:c.publishedAt,url:c.url,publisher:c.publisher??null,tickers:c.tickers??[]}));};
- if(numbers)return buildNumbersPlan({feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,recent,budgetPool,fetcher,call:miniCall,log});
+  const seen=new Set();return raw.filter(c=>{const k=c.url;if(seen.has(k))return false;seen.add(k);return true;}).map(c=>({title:c.title,publishedAt:c.publishedAt,url:c.url,publisher:c.publisher??null,tickers:c.tickers??[],titleJa:storedJa(c)}));};
+ // The Japanese headline the site already stores for a story (the feed's own, or a summary of an earlier run): never a new AI call.
+ const rawJa=new Map([...(feed?.items??[]),...(feed?.reportUpdates??[]),...(extra?.stories??[])].filter(c=>c?.url).map(c=>[c.url,storedJa(c)]));
+ const jaTitle=c=>storedJa(c)??rawJa.get(c?.url)??(()=>{try{const k=cache.get('summary',c);return k?.ja?.title??null;}catch{return null;}})();
+ if(numbers)return buildNumbersPlan({leadIndex:leadIndexCard(),jaTitle,eps:twelveEps({apiKey:process.env.TWELVE_DATA_API_KEY,fetcher}),feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,recent,budgetPool,fetcher,call:miniCall,log});
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
  const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0,macro:0};
@@ -2120,7 +2125,7 @@ export async function dumpBacktestInputs({days,readFeed,readMoves,budgetPool=nul
     moves:m?{ndx:m.ndx?.changePercent??null,spx:m.spx?.changePercent??null,nas100:m.nas100?.changePercent??null,sox:m.sox?.changePercent??null,stocks:Object.fromEntries(Object.entries(m.stocks??{}).map(([t,x])=>[t,x?.changePercent??null]))}:null}));
    for(let i=0;i<stories.length;i+=FIXTURE_CHUNK)log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'stories',from:i,stories:stories.slice(i,i+FIXTURE_CHUNK)}));
    // Every headline of the window (not only the intake's), compact: the numbers version's related headlines read them (Dec 10).
-   const heads=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...extra.stories].filter(c=>c&&typeof c.title==='string'&&Number.isFinite(Date.parse(c.publishedAt))&&Date.parse(c.publishedAt)>=since-24*3600000).map(c=>({title:String(c.title).slice(0,200),publishedAt:c.publishedAt,url:c.url??null,publisher:c.publisher??null,tickers:(c.tickers??[]).slice(0,8)}));
+   const heads=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...extra.stories].filter(c=>c&&typeof c.title==='string'&&Number.isFinite(Date.parse(c.publishedAt))&&Date.parse(c.publishedAt)>=since-24*3600000).map(c=>({title:String(c.title).slice(0,200),titleJa:storedJa(c),publishedAt:c.publishedAt,url:c.url??null,publisher:c.publisher??null,tickers:(c.tickers??[]).slice(0,8)}));
    for(let i=0;i<heads.length;i+=40)log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'headlines',from:i,headlines:heads.slice(i,i+40)}));
   }catch(e){log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'error',error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));}
  }
