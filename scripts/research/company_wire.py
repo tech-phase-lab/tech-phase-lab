@@ -2208,14 +2208,16 @@ def open_incident(db, key):
     return db.execute("SELECT 1 FROM operational_incidents WHERE incident_key=? AND status='open'", (key,)).fetchone() is not None
 
 
-def sync_incident(db, now_ts=None, env=None, started_ts=None):
+def sync_incident(db, now_ts=None, env=None, started_ts=None, *, health=None):
     """Open, keep or resolve the four critical incidents. Every clock starts no earlier than ``started_ts`` (the service start), so a
-    restart never alerts for what happened before it; an open incident is never opened again (no repeated phone alert)."""
+    restart never alerts for what happened before it; an open incident is never opened again (no repeated phone alert).
+    Dec 10: `health` is what translation_health(db, now_ts, env) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     import time
     now_ts = time.time() if now_ts is None else now_ts
     env = os.environ if env is None else env
     floor = float(started_ts) if started_ts is not None else float('-inf')
-    health = translation_health(db, now_ts, env)
+    health = translation_health(db, now_ts, env) if health is None else health
     state = watch_state(db)
     at = iso(now_ts)
     active = {}

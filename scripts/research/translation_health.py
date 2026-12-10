@@ -59,13 +59,22 @@ def status(db, now=None):
                       for name, lane in sorted(rates(db, now).items())}}
 
 
-def sync_incident(db, now=None):
-    """Open (or keep) the incident while a lane has been over the limit for an hour; resolve it when none is. Returns the issue code."""
+def incident_rates(db, now):
+    """What sync_incident decides from (read only); None without the calls table."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='signal_headline_translation_calls'").fetchone():
+        return None
+    return rates(db, now)
+
+
+def sync_incident(db, now=None, *, current=None):
+    """Open (or keep) the incident while a lane has been over the limit for an hour; resolve it when none is. Returns the issue code.
+    Dec 10: `current` is what incident_rates(db, now) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     now = time.time() if now is None else now
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='signal_headline_translation_calls'").fetchone():
         return None
     schema(db)
-    current = rates(db, now)
+    current = rates(db, now) if current is None else current
     with db:
         for name, lane in current.items():
             if over(lane, name):

@@ -331,10 +331,12 @@ def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
 
 
 
-def sync_incident(db, env=None, now=None):
-    """Detect a stalled publication queue even when no visitor opens the site."""
+def sync_incident(db, env=None, now=None, *, state=None):
+    """Detect a stalled publication queue even when no visitor opens the site.
+    Dec 10: `state` is what diagnostics(db, env, now) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     now = time.time() if now is None else now
-    state = diagnostics(db, env=env, now=now)
+    state = diagnostics(db, env=env, now=now) if state is None else state
     code, severity = None, 'critical'
     untranslated = state.get('oldestUntranslatedAt')
     if (state['pending'] or state['exhausted']) and state['status'] != 'disabled':
