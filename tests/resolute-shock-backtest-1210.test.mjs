@@ -86,21 +86,26 @@ function preferOthers(){
  const call=async args=>{calls.push(args);const input=JSON.parse(args.input);
   if(args.name==='resolute_shock_pick'){const key=re=>input.candidates.find(c=>re.test(c.headlineEn))?.key;
    return {picks:[{key:key(/^FOMC|^Fed raises|Policy rate/),kind:'policy-change',title:'FRBが利上げ'},{key:key(/^Warsh/),kind:'other',title:'ウォーシュ氏、インフレは高すぎる'},{key:key(/^Marvell/),kind:'company-event',title:'マーベルとインテル、業績期待で上昇'}].filter(p=>p.key)};}
-  if(args.name==='resolute_shock_lines')return {lines:input.stories.map(s=>({key:s.key,ja:/FOMC/.test(s.title)?FOMC_LINE:/ブロードコム/.test(s.title)?STUB_LINES.scale('ブロードコム'):/エヌビディア/.test(s.title)?STUB_LINES.who('エヌビディア'):STUB_LINES.past('マーベル')}))};
+  if(args.name==='resolute_shock_lines')return {lines:input.stories.map(s=>({key:s.key,ja:/FOMC/.test(s.title)?FOMC_LINE:/ブロードコム/.test(s.title)?STUB_LINES.scale('ブロードコム'):/エヌビディア/.test(s.title)?STUB_LINES.who('エヌビディア'):/ウォーシュ/.test(s.title)?STUB_LINES.next('ウォーシュ'):STUB_LINES.past('マーベル')}))};
   throw Error('UNEXPECTED');};
  return {calls,call};
 }
-const mini=async args=>{const input=JSON.parse(args.input);if(args.name==='resolute_shock_lines_en')return {en:input.lines.map((_,i)=>`English line ${i+1}.`)};throw Error('UNEXPECTED');};
+const mini=async args=>{const input=JSON.parse(args.input);if(args.name==='resolute_shock_lines_en')return {en:input.lines.map((_,i)=>`English line ${i+1}.`)};
+ if(args.name==='resolute_rizel_redo'){const l=await stubDraft({article:{ja:{title:input.title,content:input.summary},en:{title:input.titleEn}},pattern:input.pattern?{key:input.pattern.name}:null});return {ja:l.ja,en:'x'};}
+ throw Error('UNEXPECTED');};
 
-test('12/10 at 06:30: Broadcom\'s results and Nvidia\'s 10-Q reach the final pick even when the model prefers other stories; FOMC ★4 leads',async()=>{
+test('12/10 at 06:30 (data first): FOMC ★4 leads, the cause of SOX +3.2% is item 1 or 2 with the move in its headline, Broadcom\'s results are in, three items',async()=>{
  const s=preferOthers();
  const b=await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:s.call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
  const got=b.planned.map(p=>({p,c:b.candidates.find(c=>c.id===p.id)}));
+ assert.equal(got.length,3,'always three items');
  assert.equal(got[0].p.macro,'fomc');assert.equal(got[0].p.stars,4,'SOX +3.2% alone never makes the FOMC ★5');
  const titles=got.map(x=>x.c.source.title);
- assert.ok(titles.some(t=>/^Broadcom/.test(t)),titles.join(' | '));assert.ok(titles.some(t=>/^Nvidia files/.test(t)),titles.join(' | '));
- assert.ok(got.every(x=>x.p.rizel?.ja),"every story has its line");
- assert.equal(got.find(x=>/^Broadcom/.test(x.c.source.title)).p.unmeasured,true,"results after the close are published without numbers");
+ assert.ok(titles.some(t=>/^Broadcom/.test(t)),titles.join(' | '));
+ assert.ok(got.slice(0,2).some(x=>x.c.ja.title.startsWith('SOX +3.2%\u3000')),got.map(x=>x.c.ja.title).join(' | '));
+ assert.equal(got.find(x=>/^Broadcom/.test(x.c.source.title)).p.unmeasured,true,'results after the close are published without numbers');
+ assert.ok(got.every(x=>x.p.rizel?.ja),'every story has its line');
+ const df=b.diagnostics.dataFirst;assert.ok(df.numbers.some(l=>/^SOX/.test(l)));assert.ok(df.movers.some(m=>/^SOX \+3\.2%/.test(m)));
 });
 
 test('an English-only story is translated (gpt-5.4-mini headline) instead of being withheld as not-japanese',async()=>{
@@ -119,4 +124,43 @@ test('the backtest runs the 06:30 final path (strong) and logs RIZEL_SHOCK_AI_US
  const usage=logs.filter(l=>l.event==='RIZEL_SHOCK_AI_USAGE');
  assert.deepEqual(usage.map(u=>u.mode),['backtest','backtest','backtest-total']);
  assert.equal(usage[2].days,2);
+});
+
+// ---- Data first: a SOX ±2% day (12/2-like) and a Sunday edition. ----
+const plainStrong=()=>{const calls=[];return {calls,call:async args=>{calls.push(args);const input=JSON.parse(args.input);
+ if(args.name==='resolute_shock_pick')return {picks:input.candidates.slice(0,3).map(c=>({key:c.key,kind:'other',title:''}))};
+ if(args.name==='resolute_shock_lines'){const kinds=['surprise','next','who'];return {lines:input.stories.map((s,i)=>({key:s.key,ja:STUB_LINES[kinds[i%3]](s.mustName?.[0]??'この件')}))};}
+ throw Error('UNEXPECTED');}};};
+const JA2={'Nvidia shares jump as AI chip orders surge':'エヌビディア、AI半導体の受注急増で株価上昇','Microsoft signs cloud deal with OpenAI':'マイクロソフト、OpenAIとクラウド契約','Amazon opens new AI data center':'アマゾン、新しいAIデータセンターを開設',
+ 'Anthropic CEO Amodei backs conditional global AI pause':'アンソロピックCEO、条件付きでAI開発の停止を支持','Apple unveils new AI chip for iPhone':'アップル、iPhone向け新AIチップを発表'};
+const summarizeAny=async c=>parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:JA2[c.title]??'米国株の話題',source:c.publisher??'CNBC',content:`${JA2[c.title]??'米国株の話題'}と報じられました。\n${Q}`,date:'2026年12月2日'},
+ en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});
+const plainFeed=items=>({ok:true,enabled:false,items:[],officialUpdates:[],eventResults:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
+test('a SOX +5.1% day (data first): the cause the market wrap names leads with the move in its headline; three items',async()=>{
+ const NOW2=new Date('2026-12-01T21:30:00Z'),S2='2026-12-01',P2='2026-11-30';
+ const mv={[S2]:{ndx:{changePercent:1.8},nas100:{previousDate:P2,changePercent:1.9,typicalPercent:0.9,up:80,down:20,total:100},sox:{previousDate:P2,changePercent:5.1,typicalPercent:2,up:38,down:2,total:40},fear:{level:18,previousLevel:20},
+  stocks:{NVDA:{previousDate:P2,changePercent:6.2,typicalPercent:2.4},MSFT:{previousDate:P2,changePercent:1.2,typicalPercent:1.5},AMZN:{previousDate:P2,changePercent:0.8,typicalPercent:1.5}}}};
+ const items=[row('Nvidia shares jump as AI chip orders surge','2026-12-01T16:00:00.000Z',{tickers:['NVDA']}),row('Microsoft signs cloud deal with OpenAI','2026-12-01T15:00:00.000Z',{tickers:['MSFT']}),row('Amazon opens new AI data center','2026-12-01T14:00:00.000Z',{tickers:['AMZN']})];
+ const wrap={title:'Stock market today: chip stocks rally as Nvidia leads gains',url:'https://news.example/wrap',publishedAt:'2026-12-01T21:05:00.000Z',publisher:'CNBC',text:'Semiconductor shares surged after Nvidia said AI chip orders were surging.'};
+ const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:/Nvidia/.test(s.title),adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'まとめ記事が理由に挙げています',en:'x'}}))});
+ const s=plainStrong();
+ const b=await buildRedoPlan({feed:plainFeed(items),extra:{stories:[],wraps:[wrap]},now:NOW2,moves:mv,judge,summarize:summarizeAny,draft:stubDraft,strong:true,strongCall:s.call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ const got=b.planned.map(p=>b.candidates.find(c=>c.id===p.id));
+ assert.equal(got.length,3,got.map(c=>c.ja.title).join(' | '));
+ assert.ok(got.slice(0,2).some(c=>c.ja.title.startsWith('SOX +5.1%　')&&/Nvidia/.test(c.source.title)),got.map(c=>c.ja.title).join(' | '));
+ assert.ok(!got.some(c=>/TP(?:大型株|半導体)/.test(c.ja.title)));
+});
+test('a Sunday edition (data first): the weekend\'s big news and next week\'s schedule, ★3 at most, always three items',async()=>{
+ const NOW3=new Date('2026-12-05T21:30:00Z'),S3='2026-12-04';
+ const mv={[S3]:{nas100:{previousDate:'2026-12-03',changePercent:-1.9,typicalPercent:0.9,up:20,down:80,total:100},sox:{previousDate:'2026-12-03',changePercent:-6.5,typicalPercent:2,up:2,down:38,total:40}}};
+ const items=[row('Anthropic CEO Amodei backs conditional global AI pause','2026-12-05T15:00:00.000Z',{text:'Anthropic CEO Amodei backs conditional global AI pause. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)}),row('Apple unveils new AI chip for iPhone','2026-12-05T12:00:00.000Z',{tickers:['AAPL'],text:'Apple unveils new AI chip for iPhone. '+'The report gave the details of what happened and named the companies and officials involved. '.repeat(8)})];
+ const judge=async({stories})=>({by:'ai',verdicts:stories.map((s,i)=>({key:`s${i+1}`,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reason:{ja:'週末のニュースです',en:'x'}}))});
+ const s=plainStrong();
+ const b=await buildRedoPlan({feed:plainFeed(items),now:NOW3,moves:mv,judge,summarize:summarizeAny,draft:stubDraft,strong:true,strongCall:s.call,miniCall:mini,log:()=>{},translate:async({titles})=>titles.map(()=>null)});
+ assert.equal(b.diagnostics.dataFirst.weekend,true);
+ assert.equal(b.planned.length,3,JSON.stringify(b.diagnostics.dataFirst));
+ assert.ok(b.planned.every(p=>p.stars<=3&&p.unmeasured===true),JSON.stringify(b.planned.map(p=>[p.stars,p.unmeasured])));
+ const got=b.planned.map(p=>b.candidates.find(c=>c.id===p.id));
+ assert.ok(got.some(c=>/来週の相場に効く予定/.test(c.suggested.reason.ja)),got.map(c=>c.suggested.reason.ja).join(' | '));
+ assert.ok(got.some(c=>/Anthropic/.test(c.source.title)),'the weekend\'s big news');
 });

@@ -250,8 +250,9 @@ test('sources: RSS and hub links parsed, robots.txt respected, every source fail
 test('backtest: the Japanese table lists picks, ★, both indexes and the line, and explains every ★5',()=>{
  const t=backtestTableJa([{day:'2026-11-21',session:'2026-11-20',nas100:-5.6,sox:-10.7,picks:[{title:'AI株が急落',stars:5,reason:'まとめ記事が急落の理由に挙げています',rizel:'私はここを見ます。',numbers:['TP大型株100　終値 −5.6%']}]},
   {day:'2026-11-19',session:'2026-11-18',nas100:0.4,sox:0.1,picks:[]}]);
- assert.ok(t.includes('| 2026-11-21 | 2026-11-20 | -5.6% | -10.7% | AI株が急落 | ★5 |'));assert.ok(t.includes('★5は1回でした。'));assert.ok(t.includes('表で★5になる値動き'));
- assert.ok(t.includes('相場を動かしたと確かめられたニュースなし'));
+ // Dec 10 (data first): a step-1 column and the item number.
+ assert.ok(t.includes('| 2026-11-21 | 2026-11-20 | -5.6% | -10.7% | — | 1. AI株が急落 | ★5 |'));assert.ok(t.includes('★5は1回でした。'));assert.ok(t.includes('表で★5になる値動き'));
+ assert.ok(t.includes('（記事なし）'));
  assert.equal(feedWraps(feedOf([row('Stock market today: Nasdaq falls','2026-12-01T21:00:00.000Z')]),0,Date.parse('2026-12-02T00:00:00Z')).length,1);
 });
 
@@ -363,7 +364,7 @@ test('backtest 5: ★4 / ★5 on the NASDAQ-100\'s own close when known (Nov 20:
  const urls=[];const fetcher=async u=>{urls.push(String(u));return Response.json({values:[{datetime:'2026-11-20',close:'94.4'},{datetime:'2026-11-19',close:'100'}]});};
  const read=withNdxClose(async()=>({'2026-11-20':{nas100:{changePercent:-4.6}}}),{apiKey:'k',fetcher,log:()=>{}});
  const got=await read(['2026-11-20']);assert.equal(got['2026-11-20'].ndx.changePercent,-5.6);assert.equal(got['2026-11-20'].nas100.changePercent,-4.6);
- await read(['2026-11-20']);assert.equal(urls.length,1,'one read per run');assert.match(urls[0],/symbol=QQQ/);assert.match(urls[0],/interval=1day/);
+ await read(['2026-11-20']);assert.equal(urls.length,2,'one read per series per run (QQQ, and SPY for step 1 of data first, Dec 10)');assert.match(urls[0],/symbol=QQQ/);assert.match(urls[1],/symbol=SPY/);assert.match(urls[0],/interval=1day/);
  const none=withNdxClose(async()=>({x:{}}),{apiKey:'k',fetcher:async()=>{throw Error('down');}});assert.deepEqual(await none(['x']),{x:{}},'fails soft');
  const text=redoMailText({mode:'final',day:'2026-11-21',candidates:[cand(1,5,{market:m})],planned:[{id:sid(1),stars:5,rizel:{ja:'x'},ndxClose:-5.6}]});
  assert.ok(text.includes('ナスダック100　終値 −5.6%（★の基準、QQQで計測）'));
