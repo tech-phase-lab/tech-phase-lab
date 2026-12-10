@@ -1180,14 +1180,11 @@ def missing_reason(db, ticker, url, at):
     return result_fallback.gap_reason(db, ticker, url, at)
 
 
-def sync_incident(db, reference=None):
-    """Owner alert (Nov 29): a tracked company's results release that has no figures ALERT_AFTER its detection — neither the company's
-    parser nor this reader produced them — opens one critical incident per company (the phone push of the incident watch). It resolves
-    when figures arrive; one that never gets figures closes quietly after ALERT_LOOKBACK. Codes and tickers only."""
+def incident_reading(db, reference):
+    """What sync_incident decides from (read only): {'late': {ticker: (url, at, reason)}, 'done': {ticker}}; None without the table."""
     import monitor
     if not table_exists(db, 'earnings_announcements'):
         return None
-    reference = reference or datetime.now(timezone.utc)
     late, done = {}, set()
     for row in db.execute('SELECT ticker,url,observed_at FROM earnings_announcements WHERE julianday(observed_at)>=julianday(?)',
                           ((reference - ALERT_LOOKBACK).isoformat(),)).fetchall():
@@ -1198,8 +1195,25 @@ def sync_incident(db, reference=None):
             done.add(row['ticker'])
         elif reference - at >= ALERT_AFTER:
             late.setdefault(row['ticker'], (row['url'], at))
-    for ticker, (url, at) in late.items():
-        reason = re.sub(r'[^A-Za-z0-9._-]', '-', str(missing_reason(db, ticker, url, at) or 'unknown'))[:60]
+    return {'done': done, 'late': {
+        ticker: (url, at, re.sub(r'[^A-Za-z0-9._-]', '-', str(missing_reason(db, ticker, url, at) or 'unknown'))[:60])
+        for ticker, (url, at) in late.items()}}
+
+
+def sync_incident(db, reference=None, *, reading=None):
+    """Owner alert (Nov 29): a tracked company's results release that has no figures ALERT_AFTER its detection — neither the company's
+    parser nor this reader produced them — opens one critical incident per company (the phone push of the incident watch). It resolves
+    when figures arrive; one that never gets figures closes quietly after ALERT_LOOKBACK. Codes and tickers only.
+    Dec 10: `reading` is what incident_reading(db, reference) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
+    import monitor
+    if not table_exists(db, 'earnings_announcements'):
+        return None
+    reference = reference or datetime.now(timezone.utc)
+    if reading is None:  # not read yet (or the table appeared after the read): read here
+        reading = incident_reading(db, reference)
+    late, done = reading['late'], reading['done']
+    for ticker, (url, at, reason) in late.items():
         if monitor.record_operational_incident(db, INCIDENT_PREFIX + ticker, 'earnings-figures', ticker, 'critical',
                                                'earnings-figures-missing:%s:%s' % (ticker, reason), seen_at=stamp(reference)) == 'opened':
             log('earnings-figures-missing', ticker=ticker, reason=reason, minutes=int((reference - at).total_seconds() // 60))

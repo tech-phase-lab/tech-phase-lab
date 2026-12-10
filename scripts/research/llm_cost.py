@@ -133,10 +133,12 @@ def today(db, now=None, env=None):
             'sourceCharsRemoved': removed_chars, 'sourceCharsSent': sent_chars}
 
 
-def sync_incident(db, now=None, env=None):
-    """A warning (never a stop) once the day's estimate passes the line; resolved when the day turns over. Returns the issue name or None."""
+def sync_incident(db, now=None, env=None, *, state=None):
+    """A warning (never a stop) once the day's estimate passes the line; resolved when the day turns over. Returns the issue name or None.
+    Dec 10: `state` is what today(db, now, env) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     now = time.time() if now is None else now
-    state = today(db, now, env)
+    state = today(db, now, env) if state is None else state
     at = datetime.fromtimestamp(now, timezone.utc).isoformat()
     if state['overWarning']:
         monitor.record_operational_incident(db, INCIDENT_KEY, 'llm-cost', 'daily', 'warning',

@@ -130,6 +130,32 @@ class PublicationAccountingTests(unittest.TestCase):
             self.assert_accounting(db, 22, 1, 20)
             self.assertEqual(research.sync_incident(db, ENV, NOW), 'official-research-overdue')
 
+    def test_dec_10_the_incident_read_on_a_snapshot_off_the_lock_decides_the_same(self):
+        """The monitor's incident watch makes the published-updates read's writes under the shared lock, reads the delivery state on
+        a snapshot after releasing it, then opens or resolves the incident under the lock (snapshot_read)."""
+        import threading
+        import snapshot_read
+        import signals
+        with research.connect(self.path) as db:
+            for event_id in range(1, 23):
+                self.add_primary(db, event_id)
+            self.add_primary(db, 23, 'missing')
+            expected = research.incident_delivery(db, NOW)  # the old way: one read that also writes
+
+        def prepare(path):
+            db = research.monitor.connect(path)
+            research.schema(db)
+            signals.prepare_official_updates(db, NOW)
+            return db
+        lines, lock = [], threading.Lock()
+        delivery = snapshot_read.read(str(self.path), lock, lambda db: research.incident_delivery(db, NOW, read_only=True),
+                                      prepare=(research.monitor.connect, prepare), connect=research.monitor.connect,
+                                      log=lines.append)
+        self.assertEqual(lines, [], "the read did not need to write")
+        self.assertEqual(json.dumps(delivery, sort_keys=True, default=str), json.dumps(expected, sort_keys=True, default=str))
+        with research.connect(self.path) as db:
+            self.assertEqual(research.sync_incident(db, ENV, NOW, delivery=delivery), 'official-research-overdue')
+
     def test_current_non_primary_story_counts_without_expanding_primary_feed(self):
         with research.connect(self.path) as db:
             for event_id in range(1, 23):

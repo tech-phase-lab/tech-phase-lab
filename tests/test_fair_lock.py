@@ -142,8 +142,9 @@ class IncidentWatchSplitTests(unittest.TestCase):
                 self.assertEqual(len(holds), 1)
                 app.sync_health_incidents()
             self.assertEqual(sorted(set(calls)), sorted(self.MODULES))
-            # the monitor's own checks, then (Dec 10) one hold per module: six modules and the home-news check (first call)
-            self.assertEqual(len(holds), 1 + 1 + len(self.MODULES) + 1)
+            # the monitor's own checks, then (Dec 10) per module (six and the home-news check on the first call) one short hold that
+            # starts its read's snapshot and one that writes its incident (snapshot_read)
+            self.assertEqual(len(holds), 1 + 1 + 2 * (len(self.MODULES) + 1))
 
     def test_watch_loop_runs_module_checks_every_thirty_seconds(self):
         with tempfile.TemporaryDirectory() as folder:

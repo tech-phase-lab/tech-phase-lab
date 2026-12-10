@@ -2418,6 +2418,18 @@ if __name__ == "__main__":
     main()
 
 
+def prepare_official_updates(db, reference=None):
+    """The writes public_official_updates(db, reference=reference) makes before it reads (the schema and the release bridge's
+    synchronization), on their own. Dec 10: the monitor's incident watch makes them under the shared lock, then reads with
+    read_only=True on a snapshot taken right after, off the lock: the same rows as one call without read_only."""
+    import official_release_bridge
+    schema(db)
+    current = reference or datetime.now(timezone.utc)
+    current = current.replace(tzinfo=current.tzinfo or timezone.utc).astimezone(timezone.utc)
+    official_release_bridge.sync(db, current)
+    db.commit()
+
+
 def public_official_updates(db, sources=SOURCES, reference=None, limit=20, *, read_only=False, include_bodies=True,
                             source_snapshots=None):
     """Links/headlines only; never publish private excerpts or unreviewed AI claims."""

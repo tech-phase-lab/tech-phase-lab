@@ -1272,13 +1272,15 @@ def never_attempted(db, now, env=None):
     return found
 
 
-def sync_incident(db, now=None, env=None):
+def sync_incident(db, now=None, env=None, *, items=None):
     """One critical incident per late company (key deep-analysis:<TICKER>); it resolves when the analysis is done. The error code carries the
-    ticker and the check that rejected it, so the phone alert says which company and why."""
+    ticker and the check that rejected it, so the phone alert says which company and why.
+    Dec 10: `items` is what overdue(db, now, env) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     now = time.time() if now is None else now
     at = datetime.fromtimestamp(now, timezone.utc).isoformat()
     late = {}
-    for item in overdue(db, now, env):
+    for item in (overdue(db, now, env) if items is None else items):
         late.setdefault(item['subject'], item)
     for subject, item in late.items():
         if re.fullmatch(r'[A-Za-z0-9.-]{1,12}', subject or ''):
