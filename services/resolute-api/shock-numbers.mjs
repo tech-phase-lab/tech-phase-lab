@@ -93,6 +93,8 @@ const JA_JUNK=/\d+銘柄|買う|買い時|注目株|銘柄(?:を|が)?(?:映す|
 export function headlineJunk(c,titleJa=null){
  const t=String(c?.title??''),p=String(c?.publisher??''),tk=Array.isArray(c?.tickers)?c.tickers:[];
  if(!t)return 'empty';
+ // Never a video as a headline (coordinator, Dec 10).
+ if(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//i.test(String(c?.url??'')))return 'video';
  const kind=notNewsKind(t,p);if(kind)return kind;
  try{if(isNotNews(t))return 'not-news';}catch{}
  try{const n=topicNoise(t,p,tk);if(n)return n;}catch{}

@@ -790,7 +790,7 @@ export async function buildRedoPlan({market=false,numbers=false,numbersLines=tru
  const rawJa=new Map([...(feed?.items??[]),...(feed?.reportUpdates??[]),...(extra?.stories??[])].filter(c=>c?.url).map(c=>[c.url,storedJa(c)]));
  const jaTitle=c=>storedJa(c)??rawJa.get(c?.url)??(()=>{try{const k=cache.get('summary',c);return k?.ja?.title??null;}catch{return null;}})();
  // The market version (owner, Dec 10 shock-final-1210): the wraps' events first; the same plumbing as the numbers version.
- if(numbers&&market)return buildMarketPlan({jaTitle,feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,translate,recent,budgetPool,fetcher,miniCall,strongCall,log});
+ if(numbers&&market)return buildMarketPlan({poolItems:extra?.items??[],jaTitle,feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,translate,recent,budgetPool,fetcher,miniCall,strongCall,log});
  if(numbers)return buildNumbersPlan({leadIndex:leadIndexCard(),jaTitle,eps:twelveEps({apiKey:process.env.TWELVE_DATA_API_KEY,fetcher}),feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,translate,translateCall:miniCall,recent,budgetPool,fetcher,call:miniCall,log});
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
@@ -2091,7 +2091,7 @@ export async function runRedoBacktest({market=false,numbers=false,traceTitles=nu
    // The 06:30 final version as production builds it (owner, Dec 10: the backtest ran the 01:00 path, whose gpt-5.4-mini lines dropped
    // Broadcom and Nvidia from 12/10): the strong pick and lines, and the run's real AI spend logged per day.
    takeAiUsage();const dayStart=Date.now();
-   const built=await build({market,numbers,traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
+   const built=await build({market,numbers,traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps,items:extra.items??[]},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
    const seconds=Math.round((Date.now()-dayStart)/1000);
    const usage=takeAiUsage(),usd=Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000;spent.push(usd);
    log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode:'backtest',usd,seconds,models:usage}));

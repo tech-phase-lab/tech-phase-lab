@@ -83,3 +83,27 @@ test('offline (real wraps of 12/2, 12/4, 12/9; the wraps\' events and the line s
   for(const c of r.cards)assert.ok(c.stars>=1&&c.stars<=r.dayStars,`${day} ${c.title}`);
  }
 });
+
+// The paid run of 4f6d60a (Dec 10): the 12/1 driver was dropped as 'other-day', 12/8 cited a video against NVDA's close.
+test('coordinator, Dec 10: a proposal reported that day is that day\'s news; only an event scheduled for later is dropped; never against the stock; never a video',async()=>{
+ const {isVideo}=await import('../services/resolute-api/shock-market.mjs');
+ const wraps=[{title:'Stocks Rise on Trump Nvidia Stake Report; Huang Heads to Capitol Hill',publisher:'Bloomberg',publishedAt:at('12'),url:'https://www.youtube.com/watch?v=abc',text:'US equity futures rise after a report that President Trump floated the possibility of the government taking a stake in Nvidia.'},
+  {title:'Wall St ends higher as Trump weighs Nvidia stake',publisher:'Reuters',publishedAt:at('21'),url:'https://w/3',text:'Nvidia shares jumped after reports President Trump floated a government stake.'}];
+ const moves={'2026-12-01':{nas100:{changePercent:1.9},sox:{changePercent:5.1},stocks:{NVDA:{changePercent:2.8}}}};
+ const ev=(o)=>({wraps:[0,1],quote:'Nvidia shares jumped after reports President Trump floated a government stake.',scope:'chip',tickers:['NVDA'],effect:'up',causal:true,happened:false,titleJa:'トランプ氏、エヌビディア政府出資案を示唆',titleEn:'Trump floats a government stake in Nvidia',...o});
+ const r=await wrapEvents({wraps,moves,session:'2026-12-01',now,call:async()=>({events:[ev({}),ev({quote:'Huang Heads to Capitol Hill',wraps:[0],effect:'unclear',titleJa:'エヌビディアのフアンCEO、議会証言へ',titleEn:'Huang to testify before Congress'})]})});
+ assert.deepEqual(r.events.map(e=>e.title),['トランプ氏、エヌビディア政府出資案を示唆'],JSON.stringify(r.dropped));
+ assert.equal(r.events[0].url,'https://w/3','the evidence is the news wrap, never the video');
+ assert.deepEqual(r.dropped.map(d=>d.why),['other-day']);
+ // 12/8: 「エヌビディア反発で上昇」 while NVDA closed −0.8%.
+ const down=await wrapEvents({wraps,moves:{'2026-12-01':{nas100:{changePercent:0.8},sox:{changePercent:-0.6},stocks:{NVDA:{changePercent:-0.8}}}},session:'2026-12-01',now,call:async()=>({events:[ev({scope:'market',happened:true,titleJa:'エヌビディアの反発で株高',titleEn:'Nvidia rebounds'})]})});
+ assert.deepEqual(down.dropped.map(d=>d.why),['direction-opposite']);
+ // Only a video names it: a news headline of the day on the same event is the evidence, else the event is left out.
+ const only=[wraps[0]];
+ const story={title:'Trump floats government stake in Nvidia, sources say',url:'https://n/2',publisher:'Reuters',publishedAt:at('15'),tickers:['NVDA']};
+ const a=await wrapEvents({wraps:only,moves,session:'2026-12-01',now,stories:[story],call:async()=>({events:[ev({wraps:[0],quote:'US equity futures rise after a report that President Trump floated the possibility of the government taking a stake in Nvidia.'})]})});
+ assert.equal(a.events[0]?.url,'https://n/2');
+ const b=await wrapEvents({wraps:only,moves,session:'2026-12-01',now,stories:[],call:async()=>({events:[ev({wraps:[0],quote:'US equity futures rise after a report that President Trump floated the possibility of the government taking a stake in Nvidia.'})]})});
+ assert.deepEqual(b.dropped.map(d=>d.why),['video-only']);
+ assert.equal(isVideo({url:'https://www.youtube.com/watch?v=x'}),true);assert.equal(isVideo({url:'https://www.reuters.com/markets/x'}),false);
+});
