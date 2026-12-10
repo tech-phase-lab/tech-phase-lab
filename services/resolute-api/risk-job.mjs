@@ -245,7 +245,7 @@ export async function callJsonModel({input,instructions,name,schema,pool,now,fet
  const requestBody={model,store:false,reasoning:{effort},...(withTemperature?{temperature}:{}),max_output_tokens:maxTokens,instructions,prompt_cache_key:name,
  input,text:{format:{type:'json_schema',name,strict:true,schema}}};
  const body=serializeBudgetedRequest(requestBody),settle=await reserveAiSpend(pool,now,{model,reserve:requestCostBound(body,model,maxTokens)});
- const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(effort!=='none'?120000:40000),body});
+ const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESOLUTE_OPENAI_API_KEY}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(effort==='medium'||effort==='high'?180000:effort!=='none'?120000:40000),body});
  if(!response.ok&&withTemperature&&response.status===400){await settle.release?.();temperatureRefused=true;return callJsonModel({input,instructions,name,schema,pool,now,fetcher,maxTokens,model});}
  if(!response.ok){if(UNBILLED_STATUSES.includes(response.status))await settle.release?.();const e=Error('MODEL_UNAVAILABLE');e.status=response.status;throw e;}
  const data=await boundedJSON(response,50000);addUsage(model,name,data.usage);if(data.status!=='completed')throw Error('MODEL_INCOMPLETE');await settle(data.usage);

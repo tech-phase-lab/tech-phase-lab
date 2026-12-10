@@ -3,8 +3,8 @@ import {riskDate} from '../../lib/resolute/risk.ts';
 // Use an independently committing pool, never the article transaction client:
 // rolling back an article must not roll back an already incurred API cost.
 export const AI_REQUEST_RESERVATION_USD=0.10;
-/** Dec 10 (owner: the Shock Gauge runs on the strongest model with reasoning, about 0.6–1.0 USD a day): the cap may be set up to
- * MONTHLY_AI_LIMIT_MAX (it was 5); the value itself is the environment's RESOLUTE_AI_MONTHLY_LIMIT_USD. */
+/** Owner, Dec 10: the December shock-gauge backtests used up the 5 USD month, so the cap was raised (15 USD for December, 10 from
+ * January). The value itself is the environment's RESOLUTE_AI_MONTHLY_LIMIT_USD; this is only the highest value it may take. */
 export const MONTHLY_AI_LIMIT_MAX=60;
 export function monthlyAiLimit(raw=process.env.RESOLUTE_AI_MONTHLY_LIMIT_USD){
  if(typeof raw!=='string'||!/^\d{1,2}(?:\.\d{1,2})?$/.test(raw))throw Error('AI_BUDGET_NOT_CONFIGURED');

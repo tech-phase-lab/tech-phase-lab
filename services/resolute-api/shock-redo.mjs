@@ -158,7 +158,7 @@ export function ruleCauses(stories,wraps){
 /** The cause judgement reads the stories in batches of this many (each story gets a verdict, so each verdict can be cached), with
  * temperature 0 (Dec 8: at the model's default temperature the same 12/8 news gave rehash 4 / causal 2 at 04:05Z and rehash 11 /
  * causal 0 at 08:18Z). About 0.016 USD a batch; a day's later runs read the cached verdicts and pay nothing. */
-export const REDO_CAUSE_BATCH=12,REDO_CAUSE_TEMPERATURE=0;
+export const REDO_CAUSE_BATCH=12,REDO_CAUSE_TEMPERATURE=0,CAUSE_STRONG_BATCH=6;
 /** The reason kept with a verdict whose own reason broke a rule (an invented number, English only, banned wording): the verdict
  * itself (causal, adjust, rehash) is the model's, only its wording is replaced (Dec 9: one bad reason threw away the whole batch of 12
  * verdicts, and the day fell back to the wrap-mention rule). */
@@ -191,13 +191,16 @@ export async function judgeCauses({day,stories,wraps,crypto=null,window=null,pub
  const ask=async part=>{const input=causeInput({day,stories:part,wraps,crypto,window,published});
   const out=await call({input:JSON.stringify(input),instructions:CAUSE_INSTRUCTIONS,name:'resolute_shock_cause',schema:CAUSE_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:2400,...(model?{model,reasoning}:{temperature:REDO_CAUSE_TEMPERATURE})});
   const got=validateCauses(out,input)??salvageCauses(out,input);if(!got)failures.push('invalid-output');return got;};
- for(let at=0;at<list.length;at+=REDO_CAUSE_BATCH){
-  const part=list.slice(at,at+REDO_CAUSE_BATCH);
+ // Owner-approved gpt-5.4 (reasoning medium): a batch of 12 ran past the call's time limit (production backtest 12/1: both attempts
+ // failed and the day took the rule). With the strong model the batches are CAUSE_STRONG_BATCH stories, asked at the same time.
+ const size=model?CAUSE_STRONG_BATCH:REDO_CAUSE_BATCH,starts=[];for(let at=0;at<list.length;at+=size)starts.push(at);
+ const runPart=async at=>{
+  const part=list.slice(at,at+size);
   const shift=v=>({...v,key:`s${Number(v.key.slice(1))+at}`});
   let got=null,unreachable=0;
   for(let i=0;i<2&&!got&&!down;i++){
    try{got=await ask(part);}
-   catch(e){failures.push(causeFailureCode(e));unreachable++;}
+   catch(e){const code=causeFailureCode(e);failures.push(code==='error'?`error:${String(e?.name??'Error').slice(0,20)}`:code);unreachable++;if(code==='timeout'||code==='BUDGET_LIMIT')break;}
   }
   if(unreachable>=2)down=true;
   if(got){
@@ -211,7 +214,9 @@ export async function judgeCauses({day,stories,wraps,crypto=null,window=null,pub
    ai++;verdicts.push(...got.map(shift));for(const k of have)covered.push(`s${Number(k.slice(1))+at}`);
   }
   else{rule++;verdicts.push(...ruleCauses(part,wraps).map(shift));}
- }
+ };
+ if(model)await Promise.all(starts.map(runPart));else for(const at of starts)await runPart(at);
+ verdicts.sort((a,b)=>Number(a.key.slice(1))-Number(b.key.slice(1)));
  covered.sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)));
  return {verdicts,by:rule?(ai?'mixed':'rule'):'ai',covered,failures,missing};
 }
@@ -448,7 +453,7 @@ export async function strongFinal({fixed=false,day,entries,candidates,shortlist,
  if(!answered&&fallbackLine){stats.fallback=0;for(const e of plan){const l=await fallbackLine(e,[...lines.values()]).catch(()=>null);if(l?.ja){lines.set(e.id,l.ja);stats.fallback++;}}bad=check();}
  // A story the edition must keep (owner, Dec 10) whose strong line still fails gets one gpt-5.4-mini draft (with its own redraft).
  else if(fallbackLine&&bad.some(b=>must.includes(b.e.id))){stats.mustFallback=0;for(const b of bad.filter(b=>must.includes(b.e.id))){const l=await fallbackLine(b.e,plan.filter(e=>e.id!==b.e.id).map(e=>lines.get(e.id)).filter(Boolean)).catch(()=>null);if(l?.ja){lines.set(b.e.id,l.ja);stats.mustFallback++;}}bad=check();}
- for(const b of bad){stats.dropped++;log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',day,articleId:b.e.id,codes:b.codes,strong:true}));}
+ for(const b of bad){stats.dropped++;log(JSON.stringify({event:'RIZEL_REDO_LINE_DROPPED',day,articleId:b.e.id,codes:b.codes,strong:true}));log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:b.e.id,stage:'strong-line',codes:answered?b.codes:['strong-unreachable',...b.codes]}));}
  plan=plan.filter(e=>!bad.some(b=>b.e.id===e.id));
  // (3) The English lines: gpt-5.4-mini translates the Japanese ones (the Japanese when the call fails).
  const ja=plan.map(e=>lines.get(e.id));let en=[];
@@ -548,6 +553,8 @@ export const REDO_TITLE_TRANSLATIONS=8,REDO_MUST_REACH=4;
 /** A Sunday-type edition carries at most this many scheduled-event items; a 'week ahead' preview list is not news. */
 export const REDO_WEEKEND_SCHEDULE=2;
 const WEEK_AHEAD=/\bweek ahead\b|\bwhat to watch\b|\bweek in review\b/i;
+/** The 06:30 version's gpt-5.4-mini line drafts per run (fallbacks and fills together). */
+export const REDO_FINAL_MINI_LINE_CALLS=8;
 export const REDO_DATAFIRST_CONFIRM=6,REDO_DATAFIRST_CONFIRM_CALLS=2,REDO_DATAFIRST_POOL=7;
 /** The chip companies (an index item for SOX looks for them first). */
 const SEMI_TICKERS=new Set(['NVDA','AMD','AVGO','TSM','ASML','MU','INTC','ARM','MRVL','QCOM','TXN','AMAT','LRCX','KLAC','ADI','NXPI','MCHP','ON','SKHY','SNDK','CRDO','ALAB','SMCI','WDC','STX']);
@@ -926,7 +933,11 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  const badTitle=t=>{const codes=redoTitleIssues(t).filter(c=>c==='own-index'||c==='unnatural');return codes.length?codes:null;};
  const lineStats={drafted:0,clean:0,extraCalls:0,extraFixed:0,redrafts:0,dropped:0,softKept:0,duplicate:0},extraBudget={left:REDO_LINE_EXTRA_CALLS};let titleEchoes=0;
  const usedTypes=[];
- const miniLineFor=async({article,stars,extraMeasured},others)=>{const pattern=linePatternFor(day,others.length,{stars});return draftRizel({article,stars,wraps,budgetPool,now,fetcher,call:miniCall,avoid:others,recent,log,extraMeasured,pattern,ownerExamples}).catch(()=>null);};
+ // The 06:30 version's gpt-5.4-mini line drafts (a fallback or a fill) are capped per run (production backtest 12/1: 34 calls in one
+ // day): REDO_FINAL_MINI_LINE_CALLS calls in all, each line a draft and one redraft (no extra rewrites).
+ const miniLines={left:REDO_FINAL_MINI_LINE_CALLS,used:0};
+ const cappedMini=async args=>{if(args?.name==='resolute_rizel_redo'){if(miniLines.left<=0)throw Error('LINE_CAP');miniLines.left--;miniLines.used++;}return miniCall(args);};
+ const miniLineFor=async({article,stars,extraMeasured},others)=>{if(miniLines.left<=0)return null;const pattern=linePatternFor(day,others.length,{stars});return draftRizel({article,stars,wraps,budgetPool,now,fetcher,call:cappedMini,avoid:others,recent,log,extraMeasured,pattern,ownerExamples,extra:{left:0}}).catch(()=>null);};
  const lineFor=async({id,article,stars,extraMeasured,reuse=null,calls=true})=>{
   // The 06:30 final version (owner, Dec 10 cost spec): the lines are written together by strongFinal after the choice.
   if(strong&&!reuse)return {ja:'',en:'',by:'pending'};
@@ -1236,10 +1247,12 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   const add=async(c,{stars,reason,mover=null,prefix=null,market=null,macro=null,schedule=null})=>{
    if(items.length>=REDO_DATAFIRST_POOL||taken(c,!!schedule))return false;
    const cand=schedule??await ensure(c,stars,reason,{market});
-   if(!cand||isTeaserTitle(cand.ja.title)&&!schedule||badTitle(cand.ja.title))return false;
+   const why=!cand?['no-summary']:isTeaserTitle(cand.ja.title)&&!schedule?['teaser-title']:badTitle(cand.ja.title);
+   if(why){if(mover)log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:c.id,stage:'step2',mover:moverText(mover),codes:why}));return false;}
    let parts=[];try{parts=readingParts(cand.market,'ja');}catch{parts=[];}
    const unmeasured=!parts.length;
-   if(newsIssues({id:cand.id,url:cand.url,stars,ja:cand.ja,market:cand.market,unmeasured}).length)return false;
+   const news=newsIssues({id:cand.id,url:cand.url,stars,ja:cand.ja,market:cand.market,unmeasured});
+   if(news.length){if(mover)log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:c.id,stage:'step2',mover:moverText(mover),codes:news}));return false;}
    items.push({id:cand.id,stars,story:storyOfC(c),reason,mover,prefix,...(schedule?{schedule:true}:{}),...(macro?{macro}:{}),...(unmeasured?{unmeasured:true}:{}),...(cand.group==='company'?{company:true}:{})});
    report.items.push({title:c.title.slice(0,120),mover:mover?moverText(mover):null,reason:reason.ja});
    return true;
@@ -1364,7 +1377,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   if(dataFirst?.items.length)mustIds.splice(0,mustIds.length,...entries.map(e=>e.id));
   const shortlist=[...new Set([...mustIds,...entries.map(e=>e.id),...candidates.filter(c=>!entries.some(e=>e.id===c.id)&&okForShort(c)).sort((a,b)=>(b.suggested.stars??0)-(a.suggested.stars??0)).map(c=>c.id)])];
   const fallbackLine=async(e,others)=>{const c=candidates.find(k=>k.id===e.id);return c?miniLineFor({article:articleOf(c),stars:e.stars,extraMeasured:extraOf(c)},others):null;};
-  const r=await strongFinal({fixed:!!dataFirst?.items.length,day,entries,candidates,shortlist,must:mustIds,recent,ownerExamples,articleOf,extraOf,budgetPool,now,fetcher,strongCall,miniCall,fallbackLine,log});
+  const r=await strongFinal({fixed:!!dataFirst?.items.length,day,entries,candidates,shortlist,must:mustIds,recent,ownerExamples,articleOf,extraOf,budgetPool,now,fetcher,strongCall,miniCall:cappedMini,fallbackLine,log});
   entries.splice(0,entries.length,...r.entries.map(e=>{const c=candidates.find(k=>k.id===e.id);return c&&!e.unmeasured&&unmeasuredOf(c)?{...e,unmeasured:true}:e;}));strongStats=r.stats;
   // Always three (owner): a story whose line failed is replaced by the next data-first item, with a gpt-5.4-mini line.
   if(dataFirst?.items.length)for(const it of dataFirst.items.slice(REDO_POLICY.maxStories)){
@@ -1399,7 +1412,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   const codes=[...(isTeaserTitle(cand.ja.title)?['teaser-title']:[]),...redoLineIssues(e.rizel,{...facts,others:before,recent}).filter(c=>c!=='stance-repeat')];
   if(!codes.length)continue;
   for(const c of codes)editionCheck.codes[c]=(editionCheck.codes[c]??0)+1;
-  editionCheck.dropped++;log(JSON.stringify({event:'RIZEL_SHOCK_EDITION_CHECK',level:'warning',day,articleId:e.id,codes}));
+  editionCheck.dropped++;log(JSON.stringify({event:'RIZEL_SHOCK_EDITION_CHECK',level:'warning',day,articleId:e.id,codes}));log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:e.id,stage:'edition-check',codes}));
   entries.splice(i,1);i--;
  }
  // Always three (owner, data first): the reserve items fill a place the check emptied, each with a gpt-5.4-mini line that keeps the rules.
@@ -1408,7 +1421,8 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
   const cand=candidates.find(k=>k.id===it.id);if(!cand)continue;
   const art=publishedArticle(cand,{stars:it.stars,source:'auto',moves,edition}),others=entries.map(e=>e.rizel?.ja).filter(Boolean);
   const l=await miniLineFor({article:art,stars:it.stars,extraMeasured:it.unmeasured||it.company?[]:ndxLine(cand)},others);
-  if(!l?.ja||redoLineIssues(l,{...redoLineFacts(art,wraps,it.unmeasured||it.company?[]:ndxLine(cand)),others,recent}).filter(c=>c!=='stance-repeat').length)continue;
+  const lc=l?.ja?redoLineIssues(l,{...redoLineFacts(art,wraps,it.unmeasured||it.company?[]:ndxLine(cand)),others,recent}).filter(c=>c!=='stance-repeat'):[miniLines.left<=0?'line-cap':'no-line'];
+  if(lc.length){log(JSON.stringify({event:'RIZEL_SHOCK_ITEM_DROPPED',day,articleId:it.id,stage:'fill',codes:lc}));continue;}
   entries.push({...dfEntry(it),rizel:{ja:l.ja,en:l.en||l.ja,by:'ai',...(l.pattern?{pattern:l.pattern}:{})}});editionCheck.filled++;
  }
  // The candidates at each stage (Dec 7: an empty edition must be visible in the log before the publish, not after it).
@@ -1419,7 +1433,7 @@ export async function buildRedoPlan({causeAi=true,feed,extra={stories:[],wraps:[
  log(JSON.stringify({event:'RIZEL_SHOCK_MIX',day,...mix,planned:entries.length,market:entries.filter(e=>!e.company&&!e.crypto).length,company:entries.filter(e=>e.company).length,linePatterns:entries.map(e=>e.rizel?.pattern??null)}));
  log(JSON.stringify({event:'RIZEL_REDO_LINE_STATS',day,...(titleEchoes?{titleEcho:titleEchoes}:{}),...(repeats?{level:'warning',state:'repeat'}:{state:'ok'}),...lineStats,extraLeft:extraBudget.left}));
  log(JSON.stringify({event:'RIZEL_SHOCK_FUNNEL',day,...(thin?{level:'warning',state:!entries.length?'empty':'thin'}:{state:'ok'}),minPool:REDO_MIN_POOL,...funnel}));
- return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.macro?{macro:e.macro}:{}),...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,macro:{...macroStats,covered:[...macroCovered]},...(notConcrete?{notConcrete}:{}),skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,...(hold.retried||hold.fallback||hold.kept?{summaryHold:hold}:{}),lineStats,mix,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),editionCheck,...(strongStats?{strong:strongStats}:{}),...(dataFirst?{dataFirst:dataFirst.report}:{}),cause:by,causeCached,forcedShocks,...(forcedEarnings?{forcedEarnings}:{}),...(marketFloor?{marketFloor}:{}),...(aiLabs?{aiLabs}:{}),...(asked.failures?.length?{causeFailures:asked.failures}:{}),...(asked.missing?{causeMissing:asked.missing}:{}),...(late.judge||late.summaries||late.lines?{late}:{}),...(cache.stats?.failed?{cacheFailed:true}:{}),judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
+ return {day,candidates,planned:entries.map(e=>({id:e.id,stars:e.stars,rizel:e.rizel,...(e.macro?{macro:e.macro}:{}),...(e.ndxClose!==undefined?{ndxClose:e.ndxClose}:{}),...(e.crypto?{crypto:e.crypto}:{}),...(e.rescue?{rescue:true}:{}),...(e.unmeasured?{unmeasured:true}:{})})),wraps:wraps.map(w=>({title:w.title,url:w.url,publisher:w.publisher})),diagnostics:{...diagnostics,macro:{...macroStats,covered:[...macroCovered]},...(notConcrete?{notConcrete}:{}),skipped,ndxBasis:basis.ndxClose!==null,dayStars,...(fallback?{bigDayFallback:fallback}:{}),...(rescue?{rescue}:{}),funnel,titlesTranslated,titleFixes,...(hold.retried||hold.fallback||hold.kept?{summaryHold:hold}:{}),lineStats,mix,recentLines:recent.length,...(crypto?.btc?{crypto:{btc:crypto.btc.changePercent,shock:cryptoDay.reason}}:{}),editionCheck,...(strongStats?{strong:strongStats}:{}),...(dataFirst?{dataFirst:{...dataFirst.report,miniLineCalls:miniLines.used}}:{}),cause:by,causeCached,forcedShocks,...(forcedEarnings?{forcedEarnings}:{}),...(marketFloor?{marketFloor}:{}),...(aiLabs?{aiLabs}:{}),...(asked.failures?.length?{causeFailures:asked.failures}:{}),...(asked.missing?{causeMissing:asked.missing}:{}),...(late.judge||late.summaries||late.lines?{late}:{}),...(cache.stats?.failed?{cacheFailed:true}:{}),judged:judged.verdicts.length,carry:edition?windowFrom<edition.from:false,causal:verdicts.filter(v=>v.causal).length,summaries,lines,wraps:wraps.length}};
 }
 
 // ---- NASDAQ-100's own close (the ★4 / ★5 basis, backtest Dec 2). ----

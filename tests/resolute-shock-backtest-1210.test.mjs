@@ -174,3 +174,32 @@ test('a Sunday edition (data first): the weekend\'s big news and next week\'s sc
  assert.ok(got.some(c=>/来週の相場に効く予定/.test(c.suggested.reason.ja)),got.map(c=>c.suggested.reason.ja).join(' | '));
  assert.ok(got.some(c=>/Anthropic/.test(c.source.title)),'the weekend\'s big news');
 });
+
+// ---- Production backtest of cee6929 (12/1): the gpt-5.4 cause call ran out of time, 34 mini line drafts in one day. ----
+test('the gpt-5.4 cause judgement asks batches of 6 at the same time, and does not retry after a timeout',async()=>{
+ const {judgeCauses,CAUSE_STRONG_BATCH}=await import('../services/resolute-api/shock-redo.mjs');
+ assert.equal(CAUSE_STRONG_BATCH,6);
+ const stories=Array.from({length:12},(_,i)=>({id:`x${i}`,title:`Nvidia shares jump ${i}`,publisher:'CNBC',body:'Body. '.repeat(50),publishedAt:'2026-11-30T15:00:00Z',market:{index:'nas100',session:'2026-11-30',reading:null}}));
+ let open=0,peak=0;const calls=[];
+ const call=async args=>{calls.push(args);open++;peak=Math.max(peak,open);await new Promise(r=>setTimeout(r,20));open--;const input=JSON.parse(args.input);return {stories:input.stories.map(s=>({key:s.key,causal:false,adjust:0,movedIndex:false,rehash:false,eventDate:'',reasonJa:'理由はありません',reasonEn:'none'}))};};
+ const r=await judgeCauses({day:'2026-12-01',stories,wraps:[],budgetPool:null,now:new Date('2026-12-01T00:00:00Z'),call,model:'gpt-5.4',reasoning:'medium'});
+ assert.equal(calls.length,2);assert.equal(peak,2,'both batches at once');assert.equal(r.verdicts.length,12);assert.deepEqual(r.verdicts.map(v=>v.key),stories.map((_,i)=>`s${i+1}`));
+ assert.ok(calls.every(c=>c.model==='gpt-5.4'&&c.reasoning==='medium'&&c.temperature===undefined));
+ const slow=[];const timeout=async args=>{slow.push(args);const e=Error('x');e.name='TimeoutError';throw e;};
+ const t=await judgeCauses({day:'2026-12-01',stories:stories.slice(0,6),wraps:[],budgetPool:null,now:new Date('2026-12-01T00:00:00Z'),call:timeout,model:'gpt-5.4',reasoning:'medium'});
+ assert.equal(slow.length,1,'no second attempt after a timeout');assert.deepEqual(t.failures,['timeout']);
+});
+test('the 06:30 version\'s gpt-5.4-mini line drafts are capped per run, and every dropped item is logged with its reason',async()=>{
+ const {REDO_FINAL_MINI_LINE_CALLS}=await import('../services/resolute-api/shock-redo.mjs');
+ const logs=[];let redo=0;
+ const badMini=async args=>{if(args.name==='resolute_rizel_redo'){redo++;return {ja:'持ち株の比重を一度点検しておくのが良い一日だと私は考えています。今日は静かに過ごします。',en:'x'};}if(args.name==='resolute_shock_lines_en'){const input=JSON.parse(args.input);return {en:input.lines.map(()=>'x')};}throw Error('UNEXPECTED');};
+ const down=async()=>{throw Error('MODEL_UNAVAILABLE');};
+ await buildRedoPlan({feed:feedOf([FED_POST,AVGO,NVDA,MRVL,WARSH]),now:NOW,moves,judge:causal,summarize,draft:stubDraft,strong:true,strongCall:down,miniCall:badMini,log:l=>logs.push(JSON.parse(l)),translate:async({titles})=>titles.map(()=>null)});
+ assert.ok(redo<=REDO_FINAL_MINI_LINE_CALLS,`${redo} mini line calls`);
+ const dropped=logs.filter(l=>l.event==='RIZEL_SHOCK_ITEM_DROPPED');
+ assert.ok(dropped.length>=1&&dropped.every(l=>l.stage&&Array.isArray(l.codes)&&l.codes.length),JSON.stringify(dropped));
+});
+test('a single backtest day can be chosen (RESOLUTE_SHOCK_REDO_BACKTEST_DAYS=2026-12-04)',async()=>{
+ const {backtestDays}=await import('../services/resolute-api/shock-redo.mjs');
+ assert.deepEqual(backtestDays('2026-12-04'),['2026-12-04']);
+});
