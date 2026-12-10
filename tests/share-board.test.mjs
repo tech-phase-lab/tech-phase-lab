@@ -396,7 +396,7 @@ test("tile bars: the regular session of the latest trading day; 24 hours for cur
   const fx = tileBars("USD/JPY", bars, now);
   assert.ok(fx.length > 0 && fx.every(bar => bar.at > "2026-11-29 16:25:00" && bar.at <= "2026-11-30 16:25:00"), "only the last 24 hours");
   const series = tileSeries("NVDA", bars, now);
-  assert.ok(series.points.length <= 98 && series.high === 1.01 && series.low === 0.99);
+  assert.ok(series.points.length === 78 && series.high === 1.01 && series.low === 0.99);
 });
 
 // ---- share-board-6-1202 ----

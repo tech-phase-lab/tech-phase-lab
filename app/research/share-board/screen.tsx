@@ -248,8 +248,8 @@ function Tile({ id, ja, tile, average = false, square = false }: { id: string; j
   </article>;
 }
 /** The day's line (owner pack §3): four faint grid lines, the previous close as a red dotted line, the fill under the line fading downwards
- * in the line's colour, the day's high and low small on the right. Owner, Dec 10: the line sits at its time in the window (`xs`: ten minutes
- * after the open fill the first part of the chart, not all of it), ends at the price shown, and the high / low are the same bars' with that
+ * in the line's colour, the day's high and low small on the right. Owner, Dec 10–11: the line sits at its time in the window (`xs`: 9:30 to now
+ * across the full width while the session runs, 9:30–16:00 after it; lib/research/share-board.ts tileWindow), ends at the price shown, and the high / low are the same bars' with that
  * price included. A tile with no line for the price's session shows no grid and no high / low, only 「チャート更新中」: never a mismatched chart. */
 /** `percent`: the line is in % (メガテック平均), and so are its high and low. */
 function TileChart({ tile, percent = false, ja }: { tile: BoardTile | undefined; percent?: boolean; ja: boolean }) {
@@ -265,6 +265,7 @@ function TileChart({ tile, percent = false, ja }: { tile: BoardTile | undefined;
   const top = hi + span * 0.08, bottom = lo - span * 0.08;
   const y = (v: number) => (top - v) / (top - bottom) * 60;
   const x = (i: number) => xs[i] * 100;
+  // Owner, Dec 11 (訂正版, the 12/2 05:44 card): straight segments through every 5-minute close (the watchlist row's points), never smoothed.
   const line = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join("");
   return <div className={styles.tileChart} data-chart="line">
     <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
