@@ -168,13 +168,16 @@ export type MacroEvent<T extends MacroStory> = {
   kind: MacroKind; result: MacroResult | null; action: PolicyAction | null; article: T | null; guidance: string | null;
   /** The pre-event and same-event stories this event replaces (never picked on their own). */
   covered: T[]; minStars: number;
+  /** The previous release of the same indicator the site holds, and the after-event reports' text (owner, Dec 10: the ★ of an
+   * indicator comes from its result). */
+  previous?: MacroResult | null; reportText?: string;
 };
 /** The major events released in [from, to]: each with its result (when the site holds it), the best after-event article (the newest
  * with the most text that reports the event and is not a preview), the guidance it states, and the stories it covers (the previews
  * of the event published before the result, and the other after-event reports of it). A central-bank decision the site holds no
  * result for is taken from an after-event headline that states the action (BOJ). */
 export function macroEvents<T extends MacroStory>({ feed, stories, from, to }: { feed: FeedLike | null | undefined; stories: readonly T[]; from: number; to: number }): MacroEvent<T>[] {
-  const results = macroResultsFromFeed(feed).filter(r => { const t = Date.parse(r.releasedAt); return t >= from && t <= to; });
+  const all = macroResultsFromFeed(feed), results = all.filter(r => { const t = Date.parse(r.releasedAt); return t >= from && t <= to; });
   const out: MacroEvent<T>[] = [];
   for (const kind of MACRO_KINDS) {
     const result = results.find(r => r.kind === kind) ?? null;
@@ -192,7 +195,10 @@ export function macroEvents<T extends MacroStory>({ feed, stories, from, to }: {
       || ((b.body ?? '').length >= 400 ? 1 : 0) - ((a.body ?? '').length >= 400 ? 1 : 0) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))[0] ?? null;
     const guidance = action && action !== 'maintain' || kind === 'fomc' || kind === 'boj' ? reports.map(c => policyGuidance(`${c.title} ${c.body ?? ''}`, action)).find(Boolean) ?? null : null;
     const covered = stories.filter(c => c !== article && (reports.includes(c) || mentionsMacro(c.title, kind) && (at !== null ? Date.parse(c.publishedAt) < at : isPreviewHeadline(c.title))));
-    out.push({ kind, result, action, article, guidance, covered, minStars: macroMinStars(kind, action) });
+    // The release before this one (when the site still holds it) and the after-event reports' text (the consensus they state).
+    const previous = result ? all.find(r => r.kind === kind && r.id !== result.id && Date.parse(r.releasedAt) < Date.parse(result.releasedAt)) ?? null : null;
+    const reportText = reports.map(c => `${c.title}. ${c.body ?? ''}`).join(' ').slice(0, 6000);
+    out.push({ kind, result, action, article, guidance, covered, minStars: macroMinStars(kind, action), previous, reportText });
   }
   return out;
 }
@@ -205,9 +211,9 @@ export const isTeaserTitle = (title: string) => TEASER_TITLE.test(NFKC(title).tr
 // ---- The ★ table (owner, Dec 10, shock-rebuild-1210 §3: by the kind of news and the measured move, never by the operator). ----
 /** The proposal shown to the owner (decided by the owner before the switch):
  *  - a policy-rate change (hike or cut): ★4; ★5 when the NASDAQ-100 or the chip index moved ±2% or more that session;
- *  - a hold: ★3 when the projections (dots) changed plainly (the after-event article states the new path), else ★2;
- *  - CPI, the jobs report, PCE, GDP: ★3 when the market moved ±1% or more that session (the measured sign of a surprise: the site has
- *    no consensus numbers), else ★2;
+ *  - a hold: ★2 (owner, Dec 10: approved); ★3 when the projections (dots) changed plainly (the after-event article states the new path);
+ *  - CPI, the jobs report, PCE, GDP: from the result itself (owner, Dec 10; indicatorStars): against the previous release and against
+ *    the consensus an after-event report states; the market's ±1% move adds one only on top of a result that earned ★3 (★4 at most);
  *  - a big company's results: the stock's move after the results (the after-hours move stated by the article for a report after the
  *    close, else the session's close) ±8% ★4, ±4% ★3, else ★2; +1 when the chip index moved ±2% or more, ★4 at most;
  *  - other single-company news: the owner-approved bands of Dec 9 (★2 under 5%, ★3 from 5%, ★4 from 10%), ★3 at most without a
@@ -218,11 +224,83 @@ export const STAR_TABLE = Object.freeze({ policyChange: 4, policyChangeBigDay: 5
 const absMax = (...v: (number | null | undefined)[]) => Math.max(0, ...v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)).map(Math.abs));
 /** The ★ of a major event from the table. `ndx` / `sox`: the session's closes in % (null when not measured: a weekend edition uses
  * the kind only). */
-export function macroStars(kind: MacroKind, action: PolicyAction | null, { ndx = null, sox = null, guidance = null }: { ndx?: number | null; sox?: number | null; guidance?: string | null } = {}): number {
+export function macroStars(kind: MacroKind, action: PolicyAction | null, { ndx = null, sox = null, guidance = null, result = null, previous = null, reportText = '' }: { ndx?: number | null; sox?: number | null; guidance?: string | null; result?: Pick<MacroResult, 'resultJa'> | null; previous?: Pick<MacroResult, 'resultJa'> | null; reportText?: string } = {}): number {
   const move = absMax(ndx, sox);
   if ((kind === 'fomc' || kind === 'boj') && (action === 'raise' || action === 'lower')) return move >= STAR_TABLE.bigDayMove ? STAR_TABLE.policyChangeBigDay : STAR_TABLE.policyChange;
   if (kind === 'fomc' || kind === 'boj') return guidance ? STAR_TABLE.holdWithDots : STAR_TABLE.hold;
-  return move >= STAR_TABLE.indicatorMove ? STAR_TABLE.indicatorMoved : STAR_TABLE.indicator;
+  // Owner, Dec 10: an indicator's ★ comes from its result (against the previous release and the consensus an after-event report
+  // states); the market's move may only add one on top of a result that already earned ★3, never be the reason alone.
+  const base = indicatorStars(kind, result, previous, reportText);
+  return base >= 3 && move >= STAR_TABLE.indicatorMove ? Math.min(INDICATOR_MAX_STARS, base + 1) : base;
+}
+export const INDICATOR_MAX_STARS = 4;
+type Change = { mom: number | null; yoy: number | null };
+const num = (t: string) => Number(t.replace(/[,+]/g, '').replace('−', '-'));
+/** The figures of a CPI / PCE result (「米国11月CPI：総合 前月比+0.3%・前年比+2.9%／コア 前月比+0.2%・前年比+3.0%」). */
+export function parsePriceResult(resultJa: string): { headline: Change; core: Change } | null {
+  const t = NFKC(resultJa), part = (label: RegExp): Change => {
+    const seg = t.split('/').find(x => label.test(x)) ?? '';
+    const mom = /前月比\s*([+\-−]?\d+(?:\.\d+)?)%/.exec(seg), yoy = /前年比\s*([+\-−]?\d+(?:\.\d+)?)%/.exec(seg);
+    return { mom: mom ? num(mom[1]) : null, yoy: yoy ? num(yoy[1]) : null };
+  };
+  const headline = part(/総合|CPI|PCE/), core = part(/コア/);
+  return headline.mom === null && headline.yoy === null ? null : { headline, core };
+}
+/** The figures of a jobs result (「非農業部門雇用者数 +29,000人／失業率 4.2%」): payrolls in thousands, the unemployment rate. */
+export function parseJobsResult(resultJa: string): { payrolls: number | null; unemployment: number | null } | null {
+  const t = NFKC(resultJa), p = /雇用者数\s*([+\-−]?[\d,]+)人/.exec(t), u = /失業率\s*(\d+(?:\.\d+)?)%/.exec(t);
+  if (!p && !u) return null;
+  return { payrolls: p ? num(p[1]) / 1000 : null, unemployment: u ? Number(u[1]) : null };
+}
+/** GDP (「実質GDP 前期比年率+2.8%」). */
+export function parseGdpResult(resultJa: string): number | null {
+  const m = /年率\s*([+\-−]?\d+(?:\.\d+)?)%/.exec(NFKC(resultJa));
+  return m ? num(m[1]) : null;
+}
+/** A consensus an after-event report states, as numbers: percentages ("expected 0.3%", 「予想は2.8%」) and job counts in thousands
+ * ("forecast 150,000", "expected 50k"). */
+export function statedConsensus(text: string): { pct: number[]; jobs: number[] } {
+  const t = NFKC(text), pct: number[] = [], jobs: number[] = [];
+  const P = /(?:expect\w*|forecast\w*|consensus|estimate\w*|economists?[^.%]{0,40}?(?:saw|called for|predicted|projected|looked for)|予想|市場予想)[^.%\d]{0,40}?([+\-−]?\d+(?:\.\d+)?)\s*%/gi;
+  for (const m of t.matchAll(P)) pct.push(num(m[1]));
+  const J = /(?:expect\w*|forecast\w*|consensus|estimate\w*|economists?[^.]{0,40}?(?:saw|called for|predicted|projected|looked for)|予想|市場予想)[^.\d]{0,40}?([+\-−]?\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?\s*(?:k|thousand|万))\b/gi;
+  for (const m of t.matchAll(J)) { const raw = m[1].toLowerCase(); const v = /万/.test(raw) ? num(raw) * 10 : /k|thousand/.test(raw) ? num(raw.replace(/\s*(k|thousand)/, '')) : num(raw) / 1000; if (Number.isFinite(v) && Math.abs(v) >= 1) jobs.push(v); }
+  return { pct, jobs };
+}
+/** The result's own ★ (owner, Dec 10):
+ *  CPI / PCE: ★2; ★3 when the headline or core year-on-year rate moved 0.2pt or more against the previous release, or the
+ *    month-on-month rate is ±0.4% or more; against a consensus the report states: a gap of 0.2pt or more ★3, 0.4pt or more ★4.
+ *  Jobs: payrolls against a stated consensus (±75k ★3, ±150k ★4), else against the previous release (same bands); the unemployment
+ *    rate moved 0.2pt or more against the previous release ★3.
+ *  GDP: ★2; ★3 when the annualized rate moved 1.0pt or more against the previous release; against a stated consensus 0.5pt ★3,
+ *    1.0pt ★4. No result figures: ★2 (the rule-only fallback). */
+export function indicatorStars(kind: MacroKind, result: Pick<MacroResult, 'resultJa'> | null | undefined, previous: Pick<MacroResult, 'resultJa'> | null | undefined = null, reportText = ''): number {
+  let s = 2;
+  const up = (v: number) => { s = Math.max(s, v); };
+  const cons = statedConsensus(reportText);
+  if (!result) return s;
+  if (kind === 'cpi' || kind === 'pce') {
+    const r = parsePriceResult(result.resultJa), p = previous ? parsePriceResult(previous.resultJa) : null;
+    if (!r) return s;
+    const vals = [r.headline.mom, r.headline.yoy, r.core.mom, r.core.yoy].filter((x): x is number => x !== null);
+    if ([r.headline.mom, r.core.mom].some(x => x !== null && Math.abs(x) >= 0.4)) up(3);
+    if (p) for (const k of ['headline', 'core'] as const) { const a = r[k].yoy, b = p[k].yoy; if (a !== null && b !== null && Math.abs(a - b) >= 0.2 - 1e-9) up(3); }
+    // The consensus a report states is compared with the closest figure of the result (the one it is about).
+    for (const c of cons.pct) { const gap = Math.min(...vals.map(v => Math.abs(v - c))); if (gap >= 0.4 - 1e-9) up(4); else if (gap >= 0.2 - 1e-9) up(3); }
+  } else if (kind === 'jobs') {
+    const r = parseJobsResult(result.resultJa), p = previous ? parseJobsResult(previous.resultJa) : null;
+    if (!r) return s;
+    const band = (gap: number) => { if (gap >= 150) up(4); else if (gap >= 75) up(3); };
+    if (r.payrolls !== null && cons.jobs.length) band(Math.min(...cons.jobs.map(c => Math.abs(r.payrolls! - c))));
+    else if (r.payrolls !== null && p?.payrolls != null) band(Math.abs(r.payrolls - p.payrolls));
+    if (r.unemployment !== null && p?.unemployment != null && Math.abs(r.unemployment - p.unemployment) >= 0.2 - 1e-9) up(3);
+  } else if (kind === 'gdp') {
+    const r = parseGdpResult(result.resultJa), p = previous ? parseGdpResult(previous.resultJa) : null;
+    if (r === null) return s;
+    if (p !== null && Math.abs(r - p) >= 1 - 1e-9) up(3);
+    for (const c of cons.pct) { const gap = Math.abs(r - c); if (gap >= 1 - 1e-9) up(4); else if (gap >= 0.5 - 1e-9) up(3); }
+  }
+  return s;
 }
 /** The ★ of a company's results: the move after the results (signed %, null when not known) and the chip index's close. */
 export function earningsStars(move: number | null, { sox = null }: { sox?: number | null } = {}): number | null {

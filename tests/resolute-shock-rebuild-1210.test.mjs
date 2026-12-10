@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {redoLineIssues,REDO_POLICY,REDO_CRON,redoRunAt} from '../lib/resolute/shock-redo.ts';
-import {STAR_TABLE,macroStars,earningsStars,statedAfterHoursMove,earningsPriority,isResultsStory} from '../lib/resolute/shock-macro.ts';
+import {STAR_TABLE,macroStars,earningsStars,statedAfterHoursMove,earningsPriority,isResultsStory,indicatorStars} from '../lib/resolute/shock-macro.ts';
 import {parsePicks,parseCopyEdit,editedCopy,editedPicks} from '../lib/resolute/shock-picks.ts';
 import {buildRedoPlan,linePatternFor,REDO_LINE_PATTERNS,REDO_MODEL,REDO_RIZEL_INSTRUCTIONS,RIZEL_TYPE_EXAMPLES,redoPublishedArticles,REDO_LINE_ATTEMPTS,redoLineFacts} from '../services/resolute-api/shock-redo.mjs';
 import {callJsonModel} from '../services/resolute-api/risk-job.mjs';
@@ -37,11 +37,29 @@ test('§1 (cost spec): gpt-5.4 is called with reasoning low, no temperature, roo
 });
 
 // ---- §3 The ★ table. ----
-test('§3: the ★ table — a rate change ★4 (★5 on a ±2% day), a hold ★2–3, an indicator ★2–3, results ±4% ★3 / ±8% ★4 (+1 on a ±2% chip day, ★4 at most)',()=>{
+test('§3: the ★ table — a rate change ★4 (★5 on a ±2% day), a hold ★2–3, an indicator from its result, results ±4% ★3 / ±8% ★4 (+1 on a ±2% chip day, ★4 at most)',()=>{
  assert.equal(macroStars('fomc','raise',{ndx:-1.4,sox:-1.5}),4,'12/10: the FOMC hike is ★4');
  assert.equal(macroStars('fomc','lower',{ndx:-2.3}),5);assert.equal(macroStars('boj','raise'),4,'a weekend edition: the kind only');
  assert.equal(macroStars('fomc','maintain',{guidance:'2027年も2回の利上げ見通し'}),3);assert.equal(macroStars('fomc','maintain'),2);
- assert.equal(macroStars('cpi',null,{ndx:1.2}),3);assert.equal(macroStars('jobs',null,{ndx:0.4,sox:-0.6}),2);
+ // Owner, Dec 10: an indicator's ★ comes from its result, never from the index move alone.
+ assert.equal(macroStars('cpi',null,{ndx:1.2}),2,'the move alone never raises it');assert.equal(macroStars('jobs',null,{ndx:0.4,sox:-0.6}),2);
+ const r=t=>({resultJa:t});
+ const OCT=r('米国10月CPI：総合 前月比+0.2%・前年比+2.8%／コア 前月比+0.2%・前年比+3.0%');
+ assert.equal(indicatorStars('cpi',r('米国11月CPI：総合 前月比+0.3%・前年比+2.9%／コア 前月比+0.2%・前年比+3.0%'),OCT),2,'no change of 0.2pt');
+ assert.equal(indicatorStars('cpi',r('米国11月CPI：総合 前月比+0.3%・前年比+3.0%／コア 前月比+0.2%・前年比+3.0%'),OCT),3,'year-on-year +0.2pt');
+ assert.equal(indicatorStars('cpi',r('米国11月CPI：総合 前月比+0.4%・前年比+2.8%')),3,'month-on-month 0.4%');
+ assert.equal(indicatorStars('cpi',r('米国11月CPI：総合 前月比+0.3%・前年比+2.9%'),null,'Economists had expected a 2.7% rise.'),3,'0.2pt above the consensus');
+ assert.equal(indicatorStars('cpi',r('米国11月CPI：総合 前月比+0.3%・前年比+3.1%'),null,'市場予想は2.7%でした。'),4,'0.4pt above the consensus');
+ assert.equal(macroStars('cpi',null,{ndx:1.2,result:r('米国11月CPI：総合 前月比+0.3%・前年比+3.1%'),reportText:'市場予想は2.7%でした。'}),4,'★4 at most');
+ assert.equal(macroStars('cpi',null,{ndx:1.2,result:r('米国11月CPI：総合 前月比+0.4%・前年比+2.8%')}),4,'★3 from the result, +1 for the move');
+ const J=t=>r(`米国11月雇用統計：${t}`);
+ assert.equal(indicatorStars('jobs',J('非農業部門雇用者数 -6,000人／失業率 4.0%'),null,'versus expectations for a gain of 150,000'),4,'payrolls 156k under the consensus');
+ assert.equal(indicatorStars('jobs',J('非農業部門雇用者数 +100,000人／失業率 4.0%'),null,'economists had expected 20,000 jobs'),3,'80k over the consensus');
+ assert.equal(indicatorStars('jobs',J('非農業部門雇用者数 +100,000人／失業率 4.0%'),J('非農業部門雇用者数 +60,000人／失業率 4.0%')),2,'40k against the previous month');
+ assert.equal(indicatorStars('jobs',J('非農業部門雇用者数 +100,000人／失業率 4.2%'),J('非農業部門雇用者数 +80,000人／失業率 4.0%')),3,'unemployment +0.2pt');
+ assert.equal(indicatorStars('gdp',r('実質GDP 前期比年率+1.5%'),r('実質GDP 前期比年率+2.8%')),3);assert.equal(indicatorStars('gdp',r('実質GDP 前期比年率+1.5%'),null,'economists expected 2.6%'),4);
+ assert.equal(indicatorStars('pce',r('米国10月PCE：総合 前月比+0.3%・前年比+3.8%／コア 前月比+0.3%・前年比+3.3%'),r('米国9月PCE：総合 前月比+0.3%・前年比+3.6%／コア 前月比+0.2%・前年比+3.3%')),3);
+ assert.equal(indicatorStars('cpi',null),2,'no result figures: the rule-only fallback');
  assert.equal(earningsStars(-9),4);assert.equal(earningsStars(5),3);assert.equal(earningsStars(3.9),2);assert.equal(earningsStars(5,{sox:2.4}),4);assert.equal(earningsStars(12,{sox:-3}),4);
  assert.equal(earningsStars(null),null);assert.deepEqual(STAR_TABLE.earnings.bands,[4,8]);
 });

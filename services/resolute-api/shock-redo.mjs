@@ -911,7 +911,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   const market=marketWide(art);
   // ★ from the table (owner, Dec 10 §3): a rate change ★4 (★5 when the NASDAQ-100 or the chip index moved ±2%), a hold ★2–3, an
   // indicator ★2–3 by the session's move; a weekend edition by the kind only.
-  const stars=macroStars(m.kind,m.action,{ndx:market.reading?basis.ndxClose??market.reading.nas100?.changePercent??null:null,sox:market.reading?.sox?.changePercent??null,guidance:m.guidance});
+  const stars=macroStars(m.kind,m.action,{ndx:market.reading?basis.ndxClose??market.reading.nas100?.changePercent??null:null,sox:market.reading?.sox?.changePercent??null,guidance:m.guidance,result:res,previous:m.previous??null,reportText:m.reportText??''});
   let copy=art?await summaryOf({...art,market},{important:true}):null,fromRes=false;
   // The site's own result is the fact (owner, Dec 10): the headline and the summary state it; the article adds the guidance it reports.
   if(copy&&res){const ja=withClosingQuestion({...copy.ja,title:macroTitle(res,m.guidance),content:macroContent(res,m.guidance)},'ja');
