@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { axisFormatter, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { MIN_BODY, axisFormatter, initialWindow, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -23,12 +23,15 @@ export default function PriceChart(props: ChartProps) {
   const [saved, setSaved] = useState<{ of: Bar[]; start: number; len: number } | null>(null);
   const win = saved && saved.of === bars ? saved : null; // a new series (other symbol or range) starts unzoomed
   const setWin = (next: { start: number; len: number } | null) => setSaved(next && { of: bars, ...next });
-  const total = bars.length, len = Math.min(win?.len ?? total, total), start = Math.max(0, Math.min(win?.start ?? 0, total - len));
+  // Owner, Dec 10 (「細かすぎる、もう少しズームしていい」): an intraday chart opens on its latest bars (initialWindow), the newest bar and the price tag at
+  // the right edge; pinching out or 「全体」 shows every bar.
+  const total = bars.length, first = initialWindow(total, props.interval);
+  const len = Math.min(win?.len ?? first.len, total), start = Math.max(0, Math.min(win?.start ?? first.start, total - len));
   const zoomed = len < total;
   const zoom = (ratio: number, center: number, shift = 0) => {
     // Pinch: `ratio` > 1 spreads the fingers (fewer bars). `center` is the 0–1 place under the fingers; it stays under them. `shift` pans by that fraction of the view.
     const next = Math.max(Math.min(12, total), Math.min(total, Math.round(len / ratio)));
-    if (next >= total) { setWin(null); return; }
+    if (next >= total) { setWin({ start: 0, len: total }); return; }
     const anchor = start + center * len, from = Math.round(anchor - center * next - shift * len);
     setWin({ start: Math.max(0, Math.min(from, total - next)), len: next });
   };
@@ -36,7 +39,7 @@ export default function PriceChart(props: ChartProps) {
   // that part yet) only while the view reaches the last bar.
   const band = props.live ? liveBand(bars, props.live.phase, props.ja) : null;
   const view = band && band.from < start + len ? { from: Math.max(0, band.from - start), label: band.label, reserve: band.from === total && start + len === total } : null;
-  return <ChartBody {...props} band={view} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin(null)} />;
+  return <ChartBody {...props} band={view} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
 }
 type ChartProps = {
   bars: Bar[]; before?: Bar[]; mode: "candles" | "line"; interval: "intraday" | "daily" | "weekly"; variant?: "detail" | "market" | "board"; ja: boolean;
@@ -79,7 +82,7 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   const n = bars.length, pw = W - PR, extPrice = tag ? [tag.price] : [];
   const lo0 = Math.min(...bars.map(b => mode === "candles" ? b.low : b.close), ...extPrice), hi0 = Math.max(...bars.map(b => mode === "candles" ? b.high : b.close), ...extPrice);
   const reserve = band?.reserve ? Math.ceil(n * 0.16) : 0, slots = n + reserve;
-  const pad = (hi0 - lo0 || hi0 * 0.02) * (variant === "detail" ? 0.08 : 0.1), lo = lo0 - pad, hi = hi0 + pad, step = pw / slots, bw = Math.max(1.2, Math.min(14, step * 0.62));
+  const pad = (hi0 - lo0 || hi0 * 0.02) * (variant === "detail" ? 0.08 : 0.1), lo = lo0 - pad, hi = hi0 + pad, step = pw / slots, bw = Math.max(1.2, Math.min(14, step * 0.7));
   const X = (k: number) => step * (k + 0.5), Y = (v: number) => PT + (hi - v) / (hi - lo) * (priceBottom - PT);
   const rising = bars[n - 1].close >= bars[0].close;
   // The axis numbers carry as many decimals as the span needs (owner, Dec 6: 「161」 on every line of ドル円).
@@ -142,7 +145,7 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
         {tag && <line x1={X(n - 1)} y1={Y(tag.price)} x2={pw} y2={Y(tag.price)} stroke={tagColor} strokeWidth="1" strokeDasharray="2 3" strokeOpacity=".8" />}
         {mode === "candles" ? <>
           {styleOf.map((m, i) => <path key={m.period} d={maPath(ma[i])} fill="none" stroke={board && m.period === 25 ? "#8fb0ff" : m.color} strokeWidth="1.4" strokeLinejoin="round" />)}
-          {bars.map((b, k) => { const up = b.close >= b.open, c = up ? UP : DOWN, yt = Y(Math.max(b.open, b.close)), yb = Math.max(Y(Math.min(b.open, b.close)), yt + 1.5);
+          {bars.map((b, k) => { const up = b.close >= b.open, c = up ? UP : DOWN, yt = Y(Math.max(b.open, b.close)), yb = Math.max(Y(Math.min(b.open, b.close)), yt + MIN_BODY);
             return <g key={b.at}><path d={`M${X(k).toFixed(1)} ${Y(b.high).toFixed(1)} V${Y(b.low).toFixed(1)}`} stroke={c} strokeWidth="1.2" fill="none" /><rect x={X(k) - bw / 2} y={yt} width={bw} height={yb - yt} fill={c} /></g>; })}
         </> : <><path d={`${line} L${X(n - 1).toFixed(1)} ${priceBottom} L${X(0).toFixed(1)} ${priceBottom} Z`} fill={`url(#${gradientId})`} /><path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></>}
         {active && cross !== null && <><line x1={X(cross)} y1="8" x2={X(cross)} y2={withVolume ? VB : priceBottom} stroke={accent} strokeWidth="1.2" strokeOpacity=".9" /><line x1="0" y1={Y(active.close)} x2={pw} y2={Y(active.close)} stroke={accent} strokeWidth="1.2" strokeOpacity=".9" /><circle cx={X(cross)} cy={Y(active.close)} r="3.5" fill={accent} /></>}
