@@ -11,6 +11,7 @@ import {BIG_TECH_TICKERS,WATCHED_EARNINGS_TICKERS} from '../../lib/resolute/shoc
 import {concreteCompanyEvent} from '../../lib/resolute/shock-news-kind.ts';
 import {hash} from './risk-store.mjs';
 import {calendarEvents} from '../../lib/research/calendar.ts';
+import {buildNumbersPlan,numbersMode} from './shock-numbers.mjs';
 import {stepOne,stepOneNumbers,moverText,indexPrefix,watchMoves,wrapReasons,upcomingSchedule,scheduleStars,DATA_FIRST,TOP_TICKERS} from './shock-datafirst.mjs';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
@@ -755,7 +756,7 @@ export function sameCompany(a,b){
  const x=storyCompanies(a);
  return [...storyCompanies(b)].some(k=>x.has(k));
 }
-export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
+export async function buildRedoPlan({numbers=false,numbersLines=true,traceTitles=null,causeAi=true,feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now,ownerExamples=[],strong=false,strongCall=callJsonModel,miniCall=callJsonModel}){
  // The run's own time limit (Dec 9: the services run under `timeout 600s`; a run killed there stores nothing): past `deadline` (ms,
  // real clock) no new model call is started, only cached summaries are used and lines come from the safe templates, so the run always
  // finishes and stores its plan. `late` counts what was skipped.
@@ -770,6 +771,12 @@ export async function buildRedoPlan({traceTitles=null,causeAi=true,feed,extra={s
  const traceStory=(c,stage,extra={})=>{if(traceRe&&traceRe.test(String(c?.title??'')))log(JSON.stringify({event:'RIZEL_SHOCK_STORY_TRACE',day,stage,title:String(c.title).slice(0,140),...extra}));};
  if(traceRe){const raw=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...(feed?.officialUpdates??[]),...(extra?.stories??[])];for(const c of raw)if(traceRe.test(String(c?.title??''))){const inIntake=intake.stories.some(s=>s.title===c.title);traceStory(c,'feed',{publishedAt:c.publishedAt??null,inIntake,excluded:inIntake&&intake.stories.some(s=>s.title===c.title&&exclude.has(s.id))});}}
  const wraps=extra.wraps??[];
+ // The numbers version (owner, Dec 10 shock-numbers-1210, the 12/13 launch): the measured moves and the calendars decide the ★ and the
+ // three cards; the only AI is RIZEL's line (gpt-5.4-mini). Everything below (the data-first version) is kept but not used then.
+ // The related headlines are read from every headline of the window (the intake keeps a capped number per group).
+ const allHeadlines=()=>{const raw=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...(extra?.stories??[])].filter(c=>c&&typeof c.title==='string'&&c.url&&Number.isFinite(Date.parse(c.publishedAt)));
+  const seen=new Set();return raw.filter(c=>{const k=c.url;if(seen.has(k))return false;seen.add(k);return true;}).map(c=>({title:c.title,publishedAt:c.publishedAt,url:c.url,publisher:c.publisher??null,tickers:c.tickers??[]}));};
+ if(numbers)return buildNumbersPlan({feed,stories:[...intake.stories,...allHeadlines().filter(h=>!intake.stories.some(s=>s.url===h.url))],wraps,now,moves,edition,prevSession:edition?.session?previousSession(edition.session):null,lines:numbersLines,draft:draft===draftRizel?draftRizel:draft,recent,budgetPool,fetcher,call:miniCall,log});
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
  const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0,macro:0};
@@ -1780,13 +1787,24 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  const ownerExamples=await ownerRizelLines(pool,day).catch(()=>[]);
  const previous=await readPrevious(pool,day).catch(()=>[]);
  takeAiUsage();resetAiStop();
- const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,ownerExamples,strong:mode==='final'});
+ const numbers=numbersMode();
+ // The numbers version: weekends and holidays show the last session's cards as they were (owner: 作り直さない).
+ if(numbers&&edition?.session&&latestClosedSession(new Date(edition.from))===edition.session){
+  const last=await pool.query("SELECT candidates,planned FROM resolute.shock_candidates WHERE day<$1 AND planned IS NOT NULL ORDER BY day DESC LIMIT 1",[day]).then(r=>r.rows[0]??null).catch(()=>null);
+  if(last&&Array.isArray(last.planned)&&last.planned.some(p=>p?.card)){
+   log(JSON.stringify({event:'RIZEL_SHOCK_CARDS_REUSED',day,session:edition.session}));
+   const built={day,candidates:last.candidates,planned:last.planned,wraps:[],diagnostics:{numbers:{reused:true,session:edition.session}}};
+   return {built,planned:last.planned,extra,stored,cache};
+  }
+ }
+ const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock,ownerExamples,strong:mode==='final'&&!numbers,numbers,numbersLines:mode==='final'});
  // The monthly budget refused a call: the rest of the run made no AI call (owner, Dec 10 diagnosis §3).
  if(aiStopState())log(JSON.stringify({event:'RIZEL_SHOCK_AI_STOPPED',day,mode,level:'warning',reason:'BUDGET_LIMIT'}));
  // The run's real AI spend, per model (owner, Dec 10: a week of it is compared with REDO_COST_ESTIMATE).
  const usage=takeAiUsage();log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode,usd:Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000,models:usage}));
  let planned=built.planned;
- if(mode==='final'){
+ if(numbers){/* the cards are the plan (no AI selection, no merge with an earlier plan) */}
+ else if(mode==='final'){
   // A day already published (a retry or a replacement of today's edition, Dec 8): its published stories are kept with their ★ and
   // line even when this run's verdict differs (the 08:18Z replacement dropped the 04:05Z edition's Tesla/SpaceX and NVDA stories
   // because the model called them rehashes on its second read).
@@ -1806,7 +1824,7 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
   // plan never has two stories about one company or topic, or two alike lines (editionGuard).
   planned=editionGuard(planned,built.candidates,{must:built.planned.filter(p=>p.macro),drop:new Set(built.diagnostics?.macro?.covered??[]),pool:fresh.map(f=>({...f,...flags(f.id)}))});
  }
- else planned=editionGuard(planned,built.candidates,{must:[],drop:new Set(),pool:[]});
+ else if(!numbers)planned=editionGuard(planned,built.candidates,{must:[],drop:new Set(),pool:[]});
  return {built,planned,extra,stored,cache};
 }
 /** The 08:20 publish (pack §6.3): the final plan as stored (no waiting for the owner), each story checked by the gate again; a story
@@ -1824,7 +1842,7 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});
    return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:asRizel(p.rizel)});
-  return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:p.rizel??null,owner:!!p.owner,unmeasured:p.unmeasured===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
+  return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:p.rizel??null,owner:!!p.owner,unmeasured:p.unmeasured===true,card:p.card===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
  // Owner, Dec 10 (shock-rebuild-1210 §6): no template line is ever published. A stored AI line that fails the gate takes the story
  // out (choosePublished below: fewer stories rather than a template), and a later AI line that repeats or reads like an earlier line
  // of the edition (its opening, its ending, its wording) is never published: that story is left out. The owner's own lines stay.
@@ -1837,7 +1855,8 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
   if(codes.length||before.includes(x.rizel.ja))lineRepeat.add(x.id);
  }
  const kept=items.filter(x=>!lineRepeat.has(x.id));
- const {chosen,skipped}=choosePublished(kept,x=>gateIssues(x,{question:SUMMARY_QUESTION.ja}));
+ // A numbers card (shock-numbers-1210) is published without RIZEL's line when the line could not be written; its numbers are in its text.
+ const {chosen,skipped}=choosePublished(kept,x=>gateIssues(x,{question:SUMMARY_QUESTION.ja}).filter(c=>!(x.card&&(c==='no-numbers'||c==='bland-line'&&!x.rizel?.ja))));
  return {articles:chosen.map(x=>x.article),skipped:[...skipped,...[...lineRepeat].map(id=>({id,codes:['line-repeat']}))],day};
 }
 /** The instant (JST, the publish day) after which a stored plan is the 06:00 final run's (its cron fires at 06:00 JST). */
@@ -2040,7 +2059,7 @@ export function feedWraps(feed,since,until){
 }
 /** Runs the final (06:00) plan for each past day, writing nothing: picks, ★, the session's index moves, the RIZEL drafts, and why a
  * ★5 is a ★5. `days` are JST publish days. Cost: the per-day AI cost above (about 0.05–0.08 USD a day). */
-export async function runRedoBacktest({traceTitles=null,days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
+export async function runRedoBacktest({numbers=false,traceTitles=null,days,readFeed,readMoves,budgetPool,fetcher=fetch,build=buildRedoPlan,log=console.log,readStored=null}){
  const out=[],shown=new Set(),lines=[],stories=[],spent=[];resetAiStop();
  for(const day of days){
   // The monthly budget refused a call: no more AI calls in this run (owner, Dec 10 diagnosis §3).
@@ -2057,15 +2076,15 @@ export async function runRedoBacktest({traceTitles=null,days,readFeed,readMoves,
    // The 06:30 final version as production builds it (owner, Dec 10: the backtest ran the 01:00 path, whose gpt-5.4-mini lines dropped
    // Broadcom and Nvidia from 12/10): the strong pick and lines, and the run's real AI spend logged per day.
    takeAiUsage();const dayStart=Date.now();
-   const built=await build({traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
+   const built=await build({numbers,traceTitles:traceTitles??null,feed,extra:{stories:extra.stories,wraps},now,moves,budgetPool,fetcher,log,edition,cache:aiCache(),exclude:new Set(shown),recent:lines.slice(-REDO_RECENT_LINES).reverse(),previous:stories.slice(-REDO_PREVIOUS_STORIES),strong:true,deadline:Date.now()+REDO_BUILD_SECONDS*1000});
    const seconds=Math.round((Date.now()-dayStart)/1000);
    const usage=takeAiUsage(),usd=Math.round(Object.values(usage).reduce((a,u)=>a+u.usd,0)*10000)/10000;spent.push(usd);
    log(JSON.stringify({event:'RIZEL_SHOCK_AI_USAGE',day,mode:'backtest',usd,seconds,models:usage}));
    for(const p of built.planned){shown.add(p.id);if(p.rizel?.ja)lines.push(p.rizel.ja);const c=built.candidates.find(x=>x.id===p.id);if(c)stories.push({title:c.source.title,tickers:c.source.tickers??[]});}
    const entry=moves?.[edition.session]??{};
-   const df=built.diagnostics.dataFirst??null;
+   const df=built.diagnostics.dataFirst??null,nb=built.diagnostics.numbers??null;
    const rowOut={day,session:edition.session,ndx:entry.ndx?.changePercent??null,nas100:entry.nas100?.changePercent??null,sox:entry.sox?.changePercent??null,spx:entry.spx?.changePercent??null,wraps:wraps.length,usd,
-    stepOne:df?{numbers:df.numbers,movers:df.movers,weekend:df.weekend,confirmCalls:df.confirmCalls}:null,diagnostics:{judged:built.diagnostics.judged,causal:built.diagnostics.causal,cause:built.diagnostics.cause,stories:built.candidates.length},
+    stepOne:df?{numbers:df.numbers,movers:df.movers,weekend:df.weekend,confirmCalls:df.confirmCalls}:null,...(nb?{cards:nb}:{}),diagnostics:{judged:built.diagnostics.judged,causal:built.diagnostics.causal,cause:built.diagnostics.cause,stories:built.candidates.length},
     picks:built.planned.map(p=>{const c=built.candidates.find(x=>x.id===p.id);return {title:c?.ja.title??'',stars:p.stars,reason:c?.suggested.reason.ja??'',rizel:p.rizel?.ja??'',numbers:c?readingParts(c.market,'ja').map(l=>l.text):[],url:c?.url??''};}),
     others:built.candidates.filter(c=>!built.planned.some(p=>p.id===c.id)).slice(0,6).map(c=>({title:c.ja.title,stars:c.suggested.stars,withheld:c.withheld??null}))};
    out.push(rowOut);log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST_DAY',...rowOut}));
@@ -2093,15 +2112,36 @@ export async function dumpBacktestInputs({days,readFeed,readMoves,budgetPool=nul
    const stories=intake.stories.map(c=>({id:c.id,title:String(c.title).slice(0,300),publisher:c.publisher??null,publishedAt:c.publishedAt,url:c.url,tickers:c.tickers??[],group:c.group??null,body:String(c.body??'').slice(0,700),
     market:{index:c.market?.index??null,session:c.market?.session??null,company:c.market?.company?.ticker??null,close:c.market?.reading?.company?.changePercent??c.market?.reading?.nas100?.changePercent??null}}));
    const m=edition.session?moves?.[edition.session]??null:null;
-   log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'head',session:edition.session,editionFrom:new Date(edition.from).toISOString(),windowFrom:new Date(since).toISOString(),stories:stories.length,wraps,
+   // The site's economic results (FOMC, CPI, jobs…) and the official releases of the window: the major events of step 1 (Dec 10).
+   const inWin=x=>{const t=Date.parse(x?.releasedAt??x?.publishedAt??'');return Number.isFinite(t)&&t>=since-36*3600000&&t<=now.getTime();};
+   const eventResults=(feed?.eventResults??[]).filter(inWin).slice(0,12);
+   const officialUpdates=(feed?.officialUpdates??[]).filter(inWin).slice(0,20).map(o=>({title:String(o.title??'').slice(0,300),url:o.url??null,publishedAt:o.publishedAt??null,publisher:o.publisher??null,bodyEn:String(o.bodyEn??o.summaryEn??'').slice(0,700)}));
+   log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'head',session:edition.session,editionFrom:new Date(edition.from).toISOString(),windowFrom:new Date(since).toISOString(),stories:stories.length,wraps,eventResults,officialUpdates,
     moves:m?{ndx:m.ndx?.changePercent??null,spx:m.spx?.changePercent??null,nas100:m.nas100?.changePercent??null,sox:m.sox?.changePercent??null,stocks:Object.fromEntries(Object.entries(m.stocks??{}).map(([t,x])=>[t,x?.changePercent??null]))}:null}));
    for(let i=0;i<stories.length;i+=FIXTURE_CHUNK)log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'stories',from:i,stories:stories.slice(i,i+FIXTURE_CHUNK)}));
+   // Every headline of the window (not only the intake's), compact: the numbers version's related headlines read them (Dec 10).
+   const heads=[...(feed?.items??[]),...(feed?.reportUpdates??[]),...extra.stories].filter(c=>c&&typeof c.title==='string'&&Number.isFinite(Date.parse(c.publishedAt))&&Date.parse(c.publishedAt)>=since-24*3600000).map(c=>({title:String(c.title).slice(0,200),publishedAt:c.publishedAt,url:c.url??null,publisher:c.publisher??null,tickers:(c.tickers??[]).slice(0,8)}));
+   for(let i=0;i<heads.length;i+=40)log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'headlines',from:i,headlines:heads.slice(i,i+40)}));
   }catch(e){log(JSON.stringify({event:'RIZEL_SHOCK_FIXTURE',day,part:'error',error:typeof e?.message==='string'&&/^[A-Z_]{3,40}$/.test(e.message)?e.message:'UNLISTED'}));}
  }
 }
 const pct=x=>x===null||x===undefined?'—':`${x>0?'+':''}${x.toFixed(1)}%`;
+/** The numbers version's report (owner, shock-numbers-1210 §6): the day's ★, the three cards' titles, numbers, related headline and
+ * line, the cards whose related headline was left out and why, and the cost. */
+export function numbersTableJa(rows){
+ const why={'no-headline-in-session':'その取引時間内に、この銘柄（指数）の見出しがありませんでした','direction-opposite':'見出しの向きが値動きと逆でした','release-card':'発表のカード（発表の数字を出します）'};
+ const lines=['| 日付（公開日） | 対象の取引日 | その日の★ | カード | ★ | 数字 | 関連ニュース | リゼルの一言 |','|---|---|---|---|---|---|---|---|'];
+ for(const r of rows){
+  const cards=r.cards?.cards??[];
+  if(!cards.length)lines.push(`| ${r.day} | ${r.session??'—'} | ${r.cards?.dayStars?`★${r.cards.dayStars}`:'—'} | ${r.error?`（実行できませんでした：${r.error}）`:'（カードなし）'} | — | — | — | — |`);
+  cards.forEach((c,i)=>lines.push(`| ${i?'':r.day} | ${i?'':r.session??'—'} | ${i?'':`★${r.cards.dayStars}`} | ${i+1}. ${c.title} | ★${c.stars} | ${c.numbers??'—'} | ${c.headline?c.headline.replace(/\|/g,'／'):`（出さない：${why[c.omitted]??c.omitted}）`} | ${c.line?c.line.replace(/\n/g,' '):'（一言なし）'} |`));
+ }
+ const spent=rows.map(r=>r.usd).filter(Number.isFinite);if(spent.length){const t=spent.reduce((a,b)=>a+b,0);lines.push('',`AIの費用（実額）：${spent.length}日で $${t.toFixed(3)}、1日平均 $${(t/spent.length).toFixed(3)}（約${Math.round(t/spent.length*155)}円）`);}
+ return lines.join('\n');
+}
 /** The backtest as a Japanese table for the owner. */
 export function backtestTableJa(rows){
+ if(rows.some(r=>r.cards))return numbersTableJa(rows);
  const lines=['| 日付（公開日） | 対象の取引日 | ナスダック100 | SOX | 手順1（数字と動いたもの） | 選んだニュース | ★ | リゼルの一言 | 原因に選んだ理由 |','|---|---|---|---|---|---|---|---|---|'];
  const step=r=>r.stepOne?[...(r.stepOne.weekend?['週末の版（値動きなし）']:[]),...(r.stepOne.numbers??[]),...((r.stepOne.movers??[]).length?[`動いたもの：${r.stepOne.movers.join('／')}`]:['動いたもの：なし'])].join('<br>').replace(/\|/g,'／'):'—';
  const fives=[];

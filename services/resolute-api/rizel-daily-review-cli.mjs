@@ -11,6 +11,9 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
+import {numbersMode,withCardBars} from './shock-numbers.mjs';
+// The numbers version (owner, shock-numbers-1210): the cards' daily bars (QQQ, SPY, the watched 22) join the moves.
+const cardBars=read=>numbersMode()?withCardBars(read,{apiKey:process.env.TWELVE_DATA_API_KEY}):read;
 import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,dumpBacktestInputs,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {readStoredFeedItems} from './shock-feed-store.mjs';
@@ -71,7 +74,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
     days=[];
    }
    if(days.length){
-   const rows=await runRedoBacktest({traceTitles:process.env.RESOLUTE_SHOCK_TRACE??null,days,readStored:readStoredFeedItems,readFeed:async()=>all,readMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}),budgetPool});
+   const rows=await runRedoBacktest({numbers:numbersMode(),traceTitles:process.env.RESOLUTE_SHOCK_TRACE??null,days,readStored:readStoredFeedItems,readFeed:async()=>all,readMoves:cardBars(withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})),budgetPool});
    console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',days:days.length,table:backtestTableJa(rows)}));
    // Every day failed: an error, never a table of failures only.
    if(rows.every(r=>r.error)){console.error(JSON.stringify({event:'RIZEL_SHOCK_REDO_BACKTEST',state:'failed',reason:'BACKTEST_ALL_DAYS_FAILED'}));process.exitCode=1;}
@@ -79,7 +82,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
   }else if(mode==='candidates'&&redoEnabled()){
    const now=new Date(),run=redoRunAt(now);
    if(run!=='first'&&run!=='final')console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
-   else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
+   else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:cardBars(withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
   }else if(mode==='candidates'){
    const now=new Date();
    if(!ownerPick)console.log(JSON.stringify({event:'RIZEL_SHOCK_CANDIDATES',state:'owner-pick-off'}));
@@ -94,7 +97,7 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    // at once when the day was published empty or failed (publishRedoOrRetry).
    const {event,result,published}=await publishRedoOrRetry({hour:isPublishRunHour(now),now,pool:budgetPool,readFeed,
     readMoves:withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),
-    buildMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY})});
+    buildMoves:cardBars(withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}))});
    if(published)say('RIZEL_SHOCK_PUBLISH',published);
    say(event,result);
    if(['ready','no-candidates','retried-ready','replaced-ready','retried-no-candidates'].includes(result.state)){try{const mail=await sendOwnerShockMail({pool:budgetPool,day:result.day,clerk:mailClerk()});console.log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,...mail}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_OWNER_MAIL',day:result.day,state:'failed'}));}}
