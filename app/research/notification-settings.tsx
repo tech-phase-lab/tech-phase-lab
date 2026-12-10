@@ -360,7 +360,9 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   }, [page, state, prefsState, prefs, access]);
   const checking = state === "checking" || (state === "on" && (prefsState === "idle" || prefsState === "loading") && !prefs);
   const keptPrefs = !prefs && checking && shownState === "on" && kept?.prefs ? kept.prefs : null;
-  const shownAccess = state === "checking" && kept?.access ? kept.access : access;
+  // While checking: this device's last view (on, from localStorage), else the page's cookie (on or off), so an off device's RESOLUTE row is
+  // in the first paint instead of being inserted once the check answers (production check, Dec 10).
+  const shownAccess = state === "checking" ? kept?.access ?? serverDevice?.access ?? access : access;
   const settledView = !checking || remembered === "off" || !!keptPrefs;
   // Without the page's cookie the server cannot know this device, so its HTML keeps the settings back until the browser has its own copy;
   // with the cookie (a settled view: off, or on with its settings) the first HTML is already the final view (speed, Dec 10).
