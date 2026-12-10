@@ -341,3 +341,14 @@ test('the page draws the cookie\'s settled view in the server HTML; without it t
  // Outside the スマホ通知 page (RESOLUTE's screens) a cookie is never read.
  const card=harness(never,null,{initialDevice:{state:'on',prefs}});card.render();
 });
+// Production check, Dec 10: an "off" device's cookie carries what the member may receive, so its RESOLUTE row is in the first paint
+// instead of being inserted about a second later when the check answers.
+test('while checking, an off device shows the access from the page\'s cookie',async()=>{
+ const never=()=>new Promise(()=>{});
+ const off=harness(never,null,{page:true,initialDevice:{state:'off',access:{pro:true,resolute:true,priceAlerts:true}}});
+ assert.deepEqual(off.view().access,{pro:true,resolute:true,priceAlerts:true});
+ assert.equal(off.view().pending,false);
+ // Without a cookie the server's answer for the page (or the default) stands, as before.
+ const none=harness(never,null,{page:true,initialAccess:{pro:true,resolute:false}});
+ assert.deepEqual(none.view().access,{pro:true,resolute:false});
+});
