@@ -111,6 +111,8 @@ export function bigEightAfterHours({stories,session,now,jaTitle=c=>c?.titleJa??n
  }
  return hits.sort((a,b)=>Math.abs(b.move)-Math.abs(a.move))[0]??null;
 }
+/** 「ネビウス（NBIS）」, or the ticker alone when it is the name (「AMD」). */
+const label=t=>{const n=cardCompanyName(t);return n===t?t:`${n}（${t}）`;};
 const sumLines=(m)=>{
  const tp100=m.nas100?.changePercent,tp40=m.sox?.changePercent,spx=m.bars?.SPY?.change??m.spx?.changePercent,ndx=m.bars?.QQQ?.change??m.ndx?.changePercent;
  return [[ 'TP大型株100',tp100],['TP半導体40',tp40],['S&P500',spx],['ナスダック100',ndx]].filter(([,v])=>Number.isFinite(v)).map(([k,v])=>`${k} 終値 ${pct(v)}`).join('　');
@@ -119,7 +121,7 @@ const sumLines=(m)=>{
  * with the day's high and low only when the bars carry them. */
 export function marketNumbers(m,tickers=[]){
  const lines=[sumLines(m)];
- for(const t of tickers.slice(0,2)){const n=numbersOf(m,t);const l=numbersLine(n?{change:n.change,high:n.high,low:n.low}:null);if(l)lines.push(`${cardCompanyName(t)}（${t}） ${l}`);}
+ for(const t of tickers.slice(0,2)){const n=numbersOf(m,t);const l=numbersLine(n?{change:n.change,high:n.high,low:n.low}:null);if(l)lines.push(`${label(t)} ${l}`);}
  return lines.filter(Boolean);
 }
 export const RIZEL_MARKET_NOTE=' THIS INPUT IS A MARKET CARD (owner, Dec 10 final pack): its title (the event), the day\'s numbers and ONE sentence of a U.S. market wrap (English); there is no article. Use ONLY those facts: never add a date, an amount, a name or a reason that is not in them. Never say the event caused the move unless the wrap\'s sentence says so. Naming the card\'s own companies and its numbers is allowed here; never copy the title or the sentence. Still 1 or 2 sentences, 60 to 100 Japanese characters in all (count them before answering; aim for about 80), with the same voice and the same rules: what this means for a long-term holder.';
@@ -184,7 +186,7 @@ export async function buildMarketPlan({feed,stories,wraps=[],now,moves,edition,p
    if(!rel.headline&&rel.english&&lines){const t=await translated(rel.english,card.ticker);const dir=card.change>0?'up':card.change<0?'down':null;rel=t&&!headlineJunk(rel.english,t)&&leansWith(dir,rel.english.title,t)?{headline:{...rel.english,titleJa:t,translated:true}}:{headline:null,why:t?'no-news-headline':'translation-failed'};}
    const lead=sumLines(m)||null;
    const c=cardCandidate({...card.card,stars:card.stars},{day,session,stories,jaTitle,rel,lead});
-   const own=c.numbers?`${cardCompanyName(card.ticker)}（${card.ticker}） ${c.numbers}`:null;
+   const own=c.numbers?`${label(card.ticker)} ${c.numbers}`:null;
    cand=c.cand;numbers=[lead,own].filter(Boolean).join(' / ');headline=c.headline;omitted=c.omitted;quote=rel.headline?.title??null;
    lineArticle={id:cand.id,ja:{title:cand.ja.title,content:[lead?`${lead}。`:'',own?`${own}。`:'',rel.headline?`関連ニュース：「${rel.headline.titleJa}」`:''].filter(Boolean).join('\n')},en:{title:cand.en.title,content:rel.headline?String(rel.headline.title):''},market:{index:'nas100',session:null,reading:null}};
   }else({cand,lineArticle,numbers}=marketCandidate(card,{day,session,m}));
