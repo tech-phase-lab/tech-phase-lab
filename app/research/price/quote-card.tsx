@@ -98,6 +98,7 @@ const eps = (value: number | null | undefined) => value == null ? "—" : value 
 /** `initial` / `initialNow` (a 監視22銘柄 company page, speed-1209): the server's quote and figures from the shared copies and its time, so the
  * card is complete in the first paint; the card's own reads follow as before. */
 type CardProps = { ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean; asOf?: ReactNode;
+  /** The stock search: the chosen result row's quote, shown at once while the card's own read runs (speed, Dec 10). */ seed?: { quote: CardQuote; at: number } | null;
   initial?: { quotes: Record<string, unknown>; at: number; facts: { facts: unknown; complete: boolean } | null } | null; initialNow?: number | null };
 export default function QuoteCard(props: CardProps) {
   return props.variant === "gauge" ? <LiveQuoteCard {...props} /> : <PolledQuoteCard {...props} />;
@@ -109,22 +110,25 @@ function LiveQuoteCard({ ticker, variant, from, name, star = false, asOf, initia
   const facts = useFacts(ticker, initial?.facts ? { body: { ok: true, ...initial.facts }, at: initial.at } : null).data;
   return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={quote ?? undefined} facts={facts} loaded={loaded} failed={failed} live asOf={asOf} initialNow={initialNow} />;
 }
-/** The stock search's card waits (in its final shape) for the figures as well as the price, at most this long (speed-1209: the figures
- * filled in after the price, 「—」 then EPS, market cap…). */
-export const CARD_FACTS_WAIT_MS = 1_500;
-function PolledQuoteCard({ ticker, variant, from, name, star = false, asOf }: CardProps) {
-  const { data, failed, loaded } = useQuotes([ticker]);
+/** The stock search's card (speed, Dec 10, owner: 「銘柄検索で選んだ後の株価ボードが遅い」). Speed-1209 had the whole card wait for the
+ * figures as well as the price (up to 1.5 s): the figures of a company nobody had opened lately are a slow provider read (1.3 s on
+ * production for ADSK), so the price waited for them. Now the price shows the moment it is known (the chosen row's own quote at once,
+ * `seed`, then the card's read), and the four figures keep their places as placeholders until theirs arrives — never 「—」 then a value. */
+export const CARD_FACTS_WAIT_MS = 10_000;
+function PolledQuoteCard({ ticker, variant, from, name, star = false, asOf, seed = null }: CardProps) {
+  const { data, failed, loaded } = useQuotes([ticker], false, false, false, seed ? { quotes: { [ticker]: seed.quote }, at: seed.at } : null);
   const factsState = useFacts(ticker);
   const [waitOver, setWaitOver] = useState("");
   useEffect(() => { const timer = setTimeout(() => setWaitOver(ticker), CARD_FACTS_WAIT_MS); return () => clearTimeout(timer); }, [ticker]);
-  const holding = variant === "dial" && !factsState.loaded && waitOver !== ticker;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={holding ? undefined : data?.[ticker]} facts={factsState.data} loaded={loaded && !holding} failed={failed} asOf={asOf} />;
+  const factsPending = variant === "dial" && !factsState.loaded && waitOver !== ticker;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={factsState.data} factsPending={factsPending} loaded={loaded} failed={failed} asOf={asOf} />;
 }
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`
  * (a sample never leaves for the detail page); the live card above passes what it fetched. */
-export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, loaded = true, failed = false, link = true, live = false, at, asOf, initialNow = null }: {
+export function QuoteCardView({ ticker, variant, from, name, star = false, quote, facts, factsPending = false, loaded = true, failed = false, link = true, live = false, at, asOf, initialNow = null }: {
   ticker: string; variant: "gauge" | "dial"; from: DetailOrigin; name?: string; star?: boolean;
+  /** The figures are still on their way (the stock search's dial card): their places hold placeholders, not 「—」. */ factsPending?: boolean;
   quote: CardQuote | undefined; facts: MarketFacts | null | undefined; loaded?: boolean; failed?: boolean; link?: boolean; live?: boolean;
   /** A sample's made-up moment: the card's state line is read at it, never at the real clock. */
   at?: number;
@@ -221,12 +225,17 @@ export function QuoteCardView({ ticker, variant, from, name, star = false, quote
         <Dial position={rangePosition(quote.price, quote.week52Low ?? null, quote.week52High ?? null)} low={quote.week52Low ?? null} high={quote.week52High ?? null} label={ja ? "52週の位置" : "52-week position"} />
       </div>
       <Extended quote={quote} ja={ja} />
-      <dl className={styles.facts}>
+      {factsPending ? <dl className={styles.facts} aria-busy="true">
+        {!etf && <div><dt>EPS</dt><dd><span className={styles.skeleton} aria-hidden="true">0.00</span></dd></div>}
+        <div><dt>{ja ? "時価総額" : "Mkt cap"}</dt><dd><span className={styles.skeleton} aria-hidden="true">000.0B</span></dd></div>
+        <div><dt>{ja ? "配当利回り" : "Div. yield"}</dt><dd><span className={styles.skeleton} aria-hidden="true">0.00%</span></dd></div>
+        {!etf && <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd><span className={styles.skeleton} aria-hidden="true">00/00</span></dd></div>}
+      </dl> : <dl className={styles.facts}>
         {!etf && <div><dt>EPS</dt><dd>{eps(facts?.eps)}</dd></div>}
         <div><dt>{ja ? "時価総額" : "Mkt cap"}</dt><dd>{facts?.marketCap ? compact(facts.marketCap) : "—"}</dd></div>
         <div><dt>{ja ? "配当利回り" : "Div. yield"}</dt><dd>{facts?.dividendYield == null ? "—" : `${facts.dividendYield.toFixed(2)}%`}</dd></div>
         {!etf && <div><dt>{ja ? "次回決算" : "Next earnings"}</dt><dd>{nextEarningsText(facts, ja ? "ja" : "en")}</dd></div>}
-      </dl>
+      </dl>}
     </>}
   </section>{credit}</>;
 }

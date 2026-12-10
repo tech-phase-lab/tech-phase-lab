@@ -72,7 +72,7 @@ class PreviousQuarterOfEveryWatchedCompany(unittest.TestCase):
                                                'guidance-operating-expenses', 'guidance-adjusted-operating-expenses', 'guidance-adjusted-eps')],
                          ['$12.2B-$12.6B', '84.4%-85.4%', '84.5%-85.5%', '$677M-$745M', '$540M-$560M', '$55.00-$57.00'])
         vrt = card('VRT')
-        self.assertEqual([vrt[k][1] for k in ('guidance-revenue', 'guidance-eps', 'guidance-adjusted-eps')], ['$4.413B', '$2.08', '$2.25'])
+        self.assertEqual([vrt[k][1] for k in ('guidance-revenue', 'guidance-eps', 'guidance-adjusted-eps')], ['$4.313B-$4.513B', '$2.08', '$2.25'])  # Dec 10: the revenue range, not its midpoint
         arm = card('ARM')
         self.assertEqual([arm[k][1] for k in ('guidance-revenue', 'guidance-adjusted-operating-expenses', 'guidance-adjusted-eps')],
                          ['$1.54B ± $50M', '$825M', '$0.56 ± $0.04'])

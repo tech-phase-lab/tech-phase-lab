@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 import earnings_announce
 import earnings_backtest as backtest
+import incident_delivery
 import issuer_result_flash as flash
 import monitor
 
@@ -341,7 +342,10 @@ def record(db, results, now, trigger):
         codes = results[ticker]
         if codes:
             severity = 'critical' if CRITICAL & set(codes) else 'warning'
-            monitor.record_operational_incident(db, key, CATEGORY, ticker, severity, '.'.join(sorted(codes))[:120], seen_at=at)
+            code = '.'.join(sorted(codes))[:120]
+            # Dec 10: a company whose open incident gains a wrong number shown to members is a new alert for the owner's phone.
+            incident_delivery.reopen_for_owner_push(db, key, CATEGORY, ticker, code, at)
+            monitor.record_operational_incident(db, key, CATEGORY, ticker, severity, code, seen_at=at)
         else:
             monitor.resolve_operational_incident(db, key, resolved_at=at)
     with db:

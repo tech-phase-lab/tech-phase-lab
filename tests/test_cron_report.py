@@ -121,24 +121,37 @@ class EndpointTests(unittest.TestCase):
 
 
 class DailyChecksTests(unittest.TestCase):
-    def run_main(self, checks, report):
+    """Dec 10 (owner: 「不合格の通知きすぎ」): one run, one report naming every failed check; exit 1 only when it could not be delivered."""
+    def run_main(self, checks, report, waits=None):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = daily_checks.main(checks, report=report)
+            code = daily_checks.main(checks, report=report, sleep=(waits if waits is not None else []).append)
         return code, [json.loads(line) for line in out.getvalue().splitlines()]
 
-    def test_a_reported_failure_exits_0(self):
+    def test_both_checks_failing_send_one_report_and_exit_0(self):
         reports = []
-        code, lines = self.run_main((("production-watch", lambda: ["live", "news"]), ("earnings-selfcheck", lambda: [])),
-                                    lambda job, ok, codes: reports.append((job, ok, codes)) or "delivered")
-        self.assertEqual(code, 0)
-        self.assertEqual(reports, [("production-watch", False, ["live", "news"]), ("earnings-selfcheck", True, [])])
-        self.assertEqual(lines[0], {"check": "production-watch", "report": "delivered"})
+        summary = {"ok": False, "regressions": ["AVGO"], "gaps": []}
+        with mock.patch.object(daily_checks.earnings_selfcheck, "LAST", summary):
+            code, lines = self.run_main((("earnings-selfcheck", lambda: ["regressions"]),
+                                         ("production-watch", lambda: ["freshness", "monitorHealth"])),
+                                        lambda job, ok, codes: reports.append((job, ok, codes)) or "delivered")
+        self.assertEqual(code, 0, "a delivered report: no Railway crash mail on top of the push")
+        self.assertEqual(reports, [("daily-checks", False, ["earnings-regressions", "t-AVGO", "watch-freshness", "watch-monitorHealth"])])
+        self.assertEqual(lines[-1]["report"], "delivered")
 
-    def test_a_failure_that_cannot_be_reported_still_exits_1(self):
+    def test_a_pass_reports_ok_once(self):
+        reports = []
+        code, _ = self.run_main((("earnings-selfcheck", lambda: []), ("production-watch", lambda: [])),
+                                lambda job, ok, codes: reports.append((job, ok, codes)) or "delivered")
+        self.assertEqual((code, reports), (0, [("daily-checks", True, [])]))
+
+    def test_a_failed_delivery_is_sent_once_more_then_exits_1(self):
+        answers, waits = ["failed", "delivered"], []
+        code, lines = self.run_main((("production-watch", lambda: ["live"]),), lambda *a: answers.pop(0), waits)
+        self.assertEqual((code, waits, lines[-1]["retried"]), (0, [daily_checks.REPORT_RETRY_SECONDS], True))
         for status in ("not-configured", "failed"):
             code, _ = self.run_main((("production-watch", lambda: ["live"]),), lambda *a: status)
-            self.assertEqual(code, 1)
+            self.assertEqual(code, 1, "a problem that reached nobody is never silent")
 
     def test_a_pass_exits_0_even_when_the_report_is_not_delivered(self):
         code, _ = self.run_main((("production-watch", lambda: []),), lambda *a: "not-configured")
@@ -148,16 +161,70 @@ class DailyChecksTests(unittest.TestCase):
         code, lines = self.run_main((("production-watch", lambda: None),), lambda *a: self.fail("must not report"))
         self.assertEqual((code, lines), (0, []))
 
-    def test_a_check_that_raises_exits_1_without_its_message_and_the_other_still_runs(self):
-        ran = []
+    def test_a_check_that_raises_is_part_of_the_one_report(self):
+        ran, reports = [], []
 
         def boom():
             raise RuntimeError("https://private.example/secret")
         code, lines = self.run_main((("earnings-selfcheck", boom), ("production-watch", lambda: ran.append(1) or [])),
-                                    lambda *a: "delivered")
-        self.assertEqual(code, 1)
-        self.assertEqual(ran, [1])
+                                    lambda job, ok, codes: reports.append((job, ok, codes)) or "delivered")
+        self.assertEqual((code, ran), (0, [1]))
+        self.assertEqual(reports, [("daily-checks", False, ["earnings-error"])])
         self.assertEqual(lines[0], {"check": "earnings-selfcheck", "ok": False, "error": "RuntimeError"})
+        self.assertNotIn("private", json.dumps(lines))
+
+
+class DailyReportIncidentTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = Path(self.dir.name) / "monitor.sqlite3"
+
+    def pushes(self, db):
+        return [tuple(r) for r in db.execute("SELECT incident_key,transition,status FROM incident_notification_outbox ORDER BY id")]
+
+    def test_unchanged_failure_is_alerted_once_a_new_failed_check_again_and_old_incidents_close_quietly(self):
+        def report(codes, ok=False):
+            return {"job": "daily-checks", "ok": ok, "codes": codes}
+        with monitor.connect(self.path) as db:
+            # the previous release's two incidents, still open: closed without a 復旧 push of their own
+            cron_report.record(db, {"job": "earnings-selfcheck", "ok": False, "codes": ["regressions"]}, monitor)
+            cron_report.record(db, {"job": "production-watch", "ok": False, "codes": ["freshness"]}, monitor)
+            before = len(self.pushes(db))
+            self.assertEqual(cron_report.record(db, report(["earnings-regressions", "t-AVGO"]), monitor), "opened")
+            self.assertEqual(cron_report.record(db, report(["earnings-regressions", "t-AVGO"]), monitor), "ongoing")
+            self.assertEqual(cron_report.record(db, report(["t-AVGO", "earnings-regressions"]), monitor), "ongoing")
+            # a check that was not failing before: a new alert
+            self.assertEqual(cron_report.record(db, report(["t-AVGO", "earnings-regressions", "watch-news"]), monitor), "opened")
+            # one check fixed, the other still failing: no new alert
+            self.assertEqual(cron_report.record(db, report(["watch-news"]), monitor), "ongoing")
+            self.assertEqual(cron_report.record(db, report([], ok=True), monitor), "resolved")
+            rows = self.pushes(db)[before:]
+        legacy = [r for r in rows if r[0] != "cron:daily-checks"]
+        self.assertEqual(sorted(legacy), [("cron:earnings-selfcheck", "resolved", "delivered"),
+                                          ("cron:production-watch", "resolved", "delivered")])
+        daily = [r for r in rows if r[0] == "cron:daily-checks"]
+        self.assertEqual(daily, [("cron:daily-checks", "opened", "held"), ("cron:daily-checks", "resolved", "delivered"),
+                                 ("cron:daily-checks", "opened", "held"), ("cron:daily-checks", "resolved", "held")],
+                         "alerts: the first failure, the added check, and the final 復旧 (the swap between them is silent)")
+
+    def test_one_push_names_each_failure_and_what_members_see(self):
+        codes = ["earnings-regressions", "t-AVGO", "watch-freshness", "watch-monitorHealth"]
+        claim = {"key": "cron:daily-checks", "category": "cron-check", "subject": "daily-checks", "transition": "opened",
+                 "severity": "critical", "errorCode": cron_report.error_code("daily-checks", codes)}
+        message = incident_delivery.push_message(claim)
+        self.assertEqual(message["title"], "【要対応】毎日の点検で3件が不合格です")
+        self.assertIn("AVGOの最新の決算資料を読み取れません", message["body"])
+        self.assertIn("会員の画面に「更新が遅れています」", message["body"])
+        self.assertIn("監視サーバーの応答が遅い", message["body"])
+        self.assertNotIn("watch-", message["body"])
+        self.assertTrue(incident_delivery.push_message({**claim, "transition": "resolved"})["title"].startswith("【復旧】"))
+
+    def test_error_code_keeps_whole_codes_and_tickers_last(self):
+        codes = ["watch-%s" % name for name in ("homeBand", "news", "live", "freshness", "earningsResults", "compareSearch")] + ["t-AVGO"]
+        code = cron_report.error_code("daily-checks", codes)
+        self.assertLessEqual(len(code), 120)
+        self.assertTrue(all(part in codes for part in cron_report.failed_codes(code)))
 
 
 class WeekendNewsTests(unittest.TestCase):

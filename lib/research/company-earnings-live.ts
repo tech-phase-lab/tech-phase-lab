@@ -199,7 +199,11 @@ export function sectionReport(dive: DiveFacts, decision: LiveDecision, briefs: u
   const guidanceFact = fact("guidance-revenue");
   const nextQuarter = guidanceFact && /next[- ]quarter/i.test(guidanceFact.en) ? guidanceRange(guidanceFact.value) : null;
   // Only in the file's currency: TSMC guides in US dollars and the file converts at the company's own rate (its basis says so).
+  // A reading labelled as the midpoint (Vertiv's "net sales of $4,413 million ... at the midpoint of guidance", Dec 10) is the middle
+  // of the file's range, not its low and high.
+  const midpoint = !!guidanceFact && /\bmidpoint\b/i.test(guidanceFact.en) && !!nextQuarter && nextQuarter.low === nextQuarter.high;
   const flashGuidance = !nextQuarter || !dive.numbers.guidance || nextQuarter.currency !== dive.currency ? null
+    : midpoint ? close((dive.numbers.guidance.low + dive.numbers.guidance.high) / 2, nextQuarter.low)
     : close(dive.numbers.guidance.low, nextQuarter.low) && close(dive.numbers.guidance.high, nextQuarter.high);
   return {
     ticker: dive.ticker,

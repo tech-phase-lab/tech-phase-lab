@@ -129,6 +129,19 @@ test('the patrol report: the committed NVDA dive agrees with its section and wit
  assert.equal(sectionReport(dive,{release:null,hold:null},[]).checks.flashRevenue,null);
 });
 
+test('VRT (Dec 10): a next-quarter outlook read as the midpoint is compared with the middle of the file\'s range, never with its ends',()=>{
+ const vrt=loadCompanyDive('VRT');
+ assert.deepEqual([vrt.numbers.guidance.low,vrt.numbers.guidance.high],[4313,4513]);  // the release's "Net sales $4,313M - $4,513M"
+ const flash=(guidance)=>({researchId:'ir-flash-1',kind:'earnings',ticker:'VRT',period:'Q3 2026',url:'https://www.sec.gov/x.htm',publishedAt:'2026-10-28T10:02:00.000+00:00',
+  facts:[{key:'revenue',ja:'売上高',en:'Revenue',value:'$4.3128B'},guidance]});
+ const check=(guidance)=>sectionReport(vrt,{release:null,hold:null},[flash(guidance)]).checks.flashGuidance;
+ assert.equal(check({key:'guidance-revenue',ja:'次四半期見通し 売上高（中央値）',en:'Next-quarter guidance Revenue (midpoint)',value:'$4.413B'}),true);
+ assert.equal(check({key:'guidance-revenue',ja:'次四半期見通し 売上高',en:'Next-quarter guidance Revenue',value:'$4.313B-$4.513B'}),true);
+ // a midpoint that is not the middle, or a single figure not labelled as the midpoint, is still a mismatch
+ assert.equal(check({key:'guidance-revenue',ja:'次四半期見通し 売上高（中央値）',en:'Next-quarter guidance Revenue (midpoint)',value:'$4.513B'}),false);
+ assert.equal(check({key:'guidance-revenue',ja:'次四半期見通し 売上高',en:'Next-quarter guidance Revenue',value:'$4.413B'}),false);
+});
+
 test('a reported EPS in the file is compared with the release\'s diluted EPS, an adjusted one with the adjusted EPS',()=>{
  const asml=loadCompanyDive('ASML');
  const flash={researchId:'ir-flash-1',kind:'earnings',ticker:'ASML',period:'Q3 2026',url:'https://www.sec.gov/x.htm',publishedAt:'2026-10-14T10:01:18.000+00:00',

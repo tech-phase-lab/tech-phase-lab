@@ -92,6 +92,20 @@ class Parsers(unittest.TestCase):
             parsed=flash.PROFILES[ticker]['parse'](fixture(name))
             self.assertEqual(parsed['period'],period,ticker)
             self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],facts,ticker)
+    def test_broadcom_fourth_quarter_fy26_renamed_rows(self):
+        # Dec 9, 2026: Broadcom's FY26 Q4 release prints "Revenue", "Gross profit" and "Provision for (benefit from) income taxes"
+        # (FY26 Q3: "Net revenue", "Gross margin", "Provision for income taxes"); the parser refused it and the self-check failed
+        text=fixture('broadcom-results-q4fy26.txt')
+        parsed=flash.PROFILES['AVGO']['parse'](text)
+        self.assertEqual(parsed['period'],'Q4 FY2026')
+        self.assertEqual([(f[0],f[1],f[2]) for f in parsed['facts']],[('revenue','$35.442B','$18.015B'),('eps','$3.22','$1.74'),
+            ('net-income','$15.719B','$8.518B'),('operating-income','$19.436B','$7.508B'),('guidance-revenue','$38.7B',None)])
+        self.assertIn(('gross-margin','67.7%','68.0%'),parsed.get('tables',[]))
+        keys=lambda parsed:[f[0] for f in parsed['facts']]
+        # the same checks still hold: a headline growth that disagrees refuses; a row that does not add up is dropped
+        with self.assertRaises(ValueError): flash.PROFILES['AVGO']['parse'](text.replace('up 97 percent','up 77 percent',1))
+        self.assertNotIn('net-income',keys(flash.PROFILES['AVGO']['parse'](text.replace('Net income $ 15,719','Net income $ 15,819'))))
+        self.assertNotIn('operating-income',keys(flash.PROFILES['AVGO']['parse'](text.replace('Gross profit 23,985','Gross profit 23,885'))))
     def test_statement_companies_refuse_or_drop_what_does_not_add_up(self):
         mrvl,avgo,crdo=fixture('marvell-results-q2fy27.txt'),fixture('broadcom-results-q3fy26.txt'),fixture('credo-results-q1fy27.txt')
         parse=lambda t,x: flash.PROFILES[t]['parse'](x)
@@ -412,13 +426,16 @@ class Parsers(unittest.TestCase):
                                            ('adjusted-ebitda','$838M'),('guidance-revenue',None)])
     def test_unknown_layouts_publish_nothing(self):
         text=fixture('nebius-results-q226.txt')
-        for broken in (text.replace('Revenues','Net sales'),                        # revenue row renamed
+        # Dec 10: a revenue row renamed to another common wording ("Net sales", "Sales") is still read; an unknown one is not
+        self.assertEqual(flash.parse_nebius(text.replace('Revenues','Net sales'))['facts'],flash.parse_nebius(text)['facts'])
+        self.assertEqual(flash.parse_coreweave(fixture('coreweave-results-q326.txt').replace('Revenue $ 3,661','Sales $ 3,661'))['facts'][0][:2],('revenue','$3.661B'))
+        for broken in (text.replace('Revenues','Bookings'),                         # revenue row renamed to an unknown wording
                        text.replace('2025 2026 Change','2024 2025 Change',1),       # columns are not the reported quarter
                        text.replace('Q2 2026 financial highlights','Q2 2026 results'),
                        text.replace('In USD $ millions','In thousands')):
             with self.assertRaises(ValueError): flash.parse_nebius(broken)
         cr=fixture('coreweave-results-q326.txt')
-        for broken in (cr.replace('Revenue $ 3,661','Sales $ 3,661'),cr.replace('Three Months Ended September 30, 2026 2025','Three Months Ended September 30, 2025 2026'),
+        for broken in (cr.replace('Revenue $ 3,661','Bookings $ 3,661'),cr.replace('Three Months Ended September 30, 2026 2025','Three Months Ended September 30, 2025 2026'),
                        cr.replace('(In millions','(In thousands')):
             with self.assertRaises(ValueError): flash.parse_coreweave(broken)
     def test_a_repeated_row_is_left_out_not_guessed(self):
@@ -471,7 +488,8 @@ class BodyCompanies(unittest.TestCase):
                ('CRDO','credo-results-q1fy27.txt','https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm','Q1 FY2027','$479.003M','Credo IR (SEC 8-K)'),
                ('TSM','tsmc-results-q326.txt','https://www.sec.gov/Archives/edgar/data/1046179/000104617926000100/a3q26e_withguidancexfinal.htm','Q3 2026','NT$1494.243B','TSMC IR (SEC 6-K)'),
                ('ASML','asml-results-q326.txt','https://www.sec.gov/Archives/edgar/data/937966/000093796626000040/pressreleasefinancialresul.htm','Q3 2026','€11.662B','ASML IR (SEC 6-K)'),
-               ('AVGO','broadcom-results-q3fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm','Q3 FY2026','$29.591B','Broadcom IR (SEC 8-K)')]
+               ('AVGO','broadcom-results-q3fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm','Q3 FY2026','$29.591B','Broadcom IR (SEC 8-K)'),
+               ('AVGO','broadcom-results-q4fy26.txt','https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm','Q4 FY2026','$35.442B','Broadcom IR (SEC 8-K)')]
         for ticker,name,url,period,revenue,publisher in cases:
             with self.subTest(ticker):
                 tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
@@ -492,8 +510,9 @@ class BodyCompanies(unittest.TestCase):
         # rounded figures). The stored SEC exhibit is now read from its statements, with the year-ago column where the statement has one.
         import gzip
         manifest=json.loads((FX/'latest-releases'/'manifest.json').read_text())
-        cases={'IBM':['revenue','eps','adjusted-eps','net-income'],'IREN':['revenue','net-income','operating-income'],
-               'VST':['revenue','net-income','operating-income'],'TSLA':['revenue','eps','adjusted-eps','net-income','operating-income']}
+        # Dec 10: IBM's and Tesla's GAAP gross margin from their statements, IBM's full-year revenue growth outlook
+        cases={'IBM':['revenue','gross-margin','eps','adjusted-eps','net-income','guidance-fy-revenue-growth'],'IREN':['revenue','net-income','operating-income'],
+               'VST':['revenue','net-income','operating-income'],'TSLA':['revenue','gross-margin','eps','adjusted-eps','net-income','operating-income']}
         for ticker,keys in cases.items():
             with self.subTest(ticker):
                 tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
@@ -510,7 +529,7 @@ class BodyCompanies(unittest.TestCase):
                 self.assertEqual([f['key'] for f in item['facts']],keys)
                 self.assertEqual(item['method'],'deterministic-issuer-table')
                 self.assertEqual(len(market_results.display_floor([item])),1)
-                self.assertEqual(all('comparisons' in f for f in item['facts']),ticker!='IREN')
+                self.assertEqual(all('comparisons' in f for f in item['facts'] if not f['key'].startswith('guidance-')),ticker!='IREN')
 
 class Publication(unittest.TestCase):
     def setUp(self):

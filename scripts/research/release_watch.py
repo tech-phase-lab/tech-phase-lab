@@ -21,6 +21,8 @@ import os
 from pathlib import Path
 import re
 
+import incident_delivery
+
 SCHEDULE_PATH = Path(__file__).with_name('release_schedule.json')
 # Clerk user id of the approved owner account (also in lib/membership); an
 # identifier, not a credential. Only this account's devices get alerts.
@@ -278,7 +280,8 @@ def check(db, payload, now, transport=None, events=None):
         # (here and in the service log, with its delay). A result missing from the site (「⚠ 未掲載」) and indicator results still push.
         # Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): an indicator's 「✅ 掲載」 is information, not something to act on, and the
         # owner already gets the member's own notice of the figure: recorded only, like earnings. 「⚠ 未掲載」 still pushes.
-        quiet = kind == 'published'
+        # Dec 10 (owner): only what is on incident_delivery.OWNER_PUSH reaches the phone (category release-watch: 'missing').
+        quiet = not incident_delivery.urgent({'category': 'release-watch', 'severity': 'critical', 'errorCode': kind})
         if transport is not None and not quiet:
             message = notification(event, kind, delay, result)
             for subscription in owner_devices(db):

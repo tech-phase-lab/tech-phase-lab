@@ -416,13 +416,11 @@ def news_message(claim, code):
 
 
 # Dec 1: pairs the owner could not act on. A restart (every merge to codex/research-preview redeploys the monitor) or a one-minute flap
-# opened and resolved an incident within seconds, and both pushes went out. An opening is held this long: it is pushed only if the
-# incident is still open at the end, and a resolution is pushed only when its opening was (service.process_incident_notification).
+# opened and resolved an incident within seconds, and both pushes went out. An opening is held: it is pushed only if the incident is still
+# open (the same revision) at the end, and a resolution is pushed only when its opening was (service.process_incident_notification).
 STARTUP_HOLD_SECONDS = 180          # openings from shortly before a start (the old process going down) to five minutes after it
 STARTUP_WINDOW_BEFORE_SECONDS = 120
 STARTUP_WINDOW_AFTER_SECONDS = 300
-FLAP_HOLD_SECONDS = 120             # monitor health and publication queues: conditions that often clear within a minute
-FLAP_HOLD_CATEGORIES = frozenset({"monitor", "publication", "official-discovery"})
 
 
 def _time(value):
@@ -432,43 +430,111 @@ def _time(value):
     return parsed.astimezone(timezone.utc)
 
 
-# Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): the owner's phone gets only problems members can see and that need action now.
-# Everything else is consumed without a push and only counted (/health incidents.unpushed24Hours, one log line a day). A resolution is pushed only
-# when its opening was (service.process_incident_notification).
-DIGEST_CODES = frozenset({
-    "backup-failed", "backup-overdue",          # the monitor's own copy of its data: members see nothing
-    "worker-thread-failing",                    # a thread that keeps restarting but runs; a stopped one (worker-thread-dead) is pushed
-})
-PUSH_CATEGORIES = frozenset({
-    "monitor", "official-discovery", "publication", "deep-analysis", "earnings-figures", "company-wire", "stock-news",
-    "cron-check", "earnings-patrol", "translation", "web-push", "leveraged-etf", "site-feed",
-})
+# Dec 10 (owner): the owner's phone gets ONLY what is truly dangerous, likely to bring member complaints, or must not stop: the site or its
+# data feeds stopped for members (the members' 「更新が遅れています」 actually shown for minutes), prices / news / 速報 not updating, member
+# notifications stopped, a PRO feature broken, and wrong numbers actually shown to members. Everything else (warnings, flapping stale
+# checks, deep-dive and patrol mismatches that are not shown wrongly, self-check regressions before an earnings date, slow health,
+# backups, cost) is NOT pushed: it stays in the logs and in the incident store, which Claude reviews every hour. Detection is unchanged;
+# this list only decides what reaches the phone.
+#
+# OWNER_PUSH is that one list: (category, code pattern, severities, short Japanese label, minimum open seconds). The pattern must match one
+# "part" of the incident's code in full (push_parts: an earnings-patrol code is a '.'-joined list; a cron report names each failed check).
+# The minimum open time is for conditions that flap: the opening is held that long and is pushed only if the same incident is still open.
+# One push per incident per JST day (service.process_incident_notification, owner_push_days); its 【復旧】 is pushed only when that
+# opening was.
+MEMBER_DELAY_SECONDS = 10 * 60      # the members' 「更新が遅れています」 must have stood this long
+QUEUE_STOP_SECONDS = 10 * 60        # a stopped queue (discovery, translation configuration / budget) must have stood this long
+CRITICAL = ("critical",)
+ANY_SEVERITY = ("critical", "warning")
+OWNER_PUSH = (
+    # The site's data stopped for members (lib/research/freshness.ts DELAY_ISSUES: the notice 「更新が遅れています」)
+    ("monitor", r"monitor-stale", CRITICAL, "監視の巡回停止（会員に「更新が遅れています」）", MEMBER_DELAY_SECONDS),
+    ("official-discovery", r"discovery-poll-stale", ANY_SEVERITY, "公式発表の巡回の遅れ（会員に「更新が遅れています」）", MEMBER_DELAY_SECONDS),
+    ("article-body", r"body-fetch-stale", ANY_SEVERITY, "記事本文の取得の遅れ（会員に「更新が遅れています」）", MEMBER_DELAY_SECONDS),
+    ("official-discovery", r"discovery-all-sources-failing", CRITICAL, "公式発表の巡回が全社で失敗（速報が止まる）", QUEUE_STOP_SECONDS),
+    ("monitor", r"incident-watch-failed", CRITICAL, "障害の見張りが停止（ほかの異常が通知されない）", QUEUE_STOP_SECONDS),
+    # Prices, FX and the site's link to the monitor (feed_watchdog: already two bad reads about five minutes apart)
+    ("site-feed", r"feed-(?:stale|unavailable):quotes", CRITICAL, "株価が更新されない", 0),
+    ("site-feed", r"feed-(?:stale|unavailable):fx", CRITICAL, "ドル円・指数が更新されない", 0),
+    ("site-feed", r"feed-(?:unreachable|unavailable):site-monitor", CRITICAL, "サイトが最新情報を取得できない", 0),
+    ("site-feed", r"feed-unavailable:pt-stream", CRITICAL, "目標株価の速報が止まる", 0),
+    # Members' notifications (Web Push: already five minutes without a send)
+    ("web-push", r"web-push-stalled", CRITICAL, "会員へのスマホ通知が止まる", 0),
+    # News and 速報 not updating
+    ("stock-news", r"stock-news-intake-stale(?::.*)?", CRITICAL, "ホームのニュースが更新されない", 0),
+    ("company-wire", r"company-wire-translation-(?:budget|failing|stalled)(?::.*)?", CRITICAL, "ホームのニュースが日本語で出ない", 0),
+    ("publication", r"headline-translation-(?:configuration|budget)", CRITICAL, "公式発表の速報が日本語の画面に出ない", QUEUE_STOP_SECONDS),
+    ("translation", r"translation-failure-rate:(?:headline|x):(?:[5-9]\d|1\d\d)", CRITICAL, "速報の翻訳の過半が失敗", 0),
+    ("earnings-figures", r"(?:earnings-)?figures-missing:.*", CRITICAL, "決算速報に数値が出ない", 0),
+    ("earnings-patrol", r"section-stale", CRITICAL, "決算の欄が新しい発表に変わらない", 0),
+    ("cron-check", r"daily:earnings-gaps", CRITICAL, "決算を出した会社の速報がサイトにない", 0),
+    ("cron-check", r"daily:watch-(?:homeBand|news)", CRITICAL, "ホームの速報帯・ハイテク速報が読めない", 0),
+    ("cron-check", r"daily:watch-earningsResults", CRITICAL, "決算カレンダーの結果が読めない", 0),
+    ("release-watch", r"missing", CRITICAL, "予定の発表結果がサイトに出ない", 0),
+    # Wrong numbers actually shown to members
+    ("earnings-patrol", r"(?:revenue|eps|guidance)-mismatch", CRITICAL, "公開中の決算の数値が誤り", 0),
+    ("leveraged-etf", r"leveraged-change:over-100:.*", CRITICAL, "レバETFの誤った騰落率を表示中", 0),
+    ("cron-check", r"pro-compare:(?:figures|sec-unavailable)-\d+", CRITICAL, "PRO銘柄比較の数値が誤り・欠落", 0),
+    # A PRO feature broken for members
+    ("cron-check", r"pro-compare:(?:pairs|http-\d{3})", CRITICAL, "PRO銘柄比較が作れない", 0),
+    ("cron-check", r"daily:watch-compareSearch", CRITICAL, "PRO銘柄比較の検索が使えない", 0),
+)
+_OWNER_PUSH = tuple((category, re.compile(pattern), severities, label, seconds)
+                    for category, pattern, severities, label, seconds in OWNER_PUSH)
+# The daily cron's two older job names (cron_report.LEGACY_DAILY_JOBS) name their checks without the daily-checks prefix.
+_LEGACY_DAILY_PREFIX = {"earnings-selfcheck": "earnings", "production-watch": "watch"}
 # Alerts that are a look-now notice with nothing to restore: their resolution (the next date) is never pushed.
 SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf"})
-TRANSLATION_PUSH_LANES = frozenset({"headline", "x", "research"})
+
+
+def push_parts(category, subject, code):
+    """The parts of an incident code that OWNER_PUSH patterns are matched against."""
+    code = str(code or "")
+    if category == "cron-check":
+        failed = cron_report.failed_codes(code)
+        if subject == cron_report.DAILY_JOB:
+            return ["daily:" + part for part in failed]
+        if subject in _LEGACY_DAILY_PREFIX:
+            return ["daily:%s-%s" % (_LEGACY_DAILY_PREFIX[subject], part) for part in failed]
+        return ["%s:%s" % (subject, part) for part in failed]
+    if category == "earnings-patrol":
+        return [part for part in code.split(".") if part]
+    return [code] if code else []
+
+
+def owner_push_matches(claim):
+    """[(part, label, minimum open seconds)] of the OWNER_PUSH entries this incident's code matches; [] when it is not pushed."""
+    category = str(claim.get("category") or "")
+    severity = claim.get("severity") or "critical"
+    found = []
+    for part in push_parts(category, str(claim.get("subject") or ""), claim.get("errorCode") or claim.get("lastErrorCode")):
+        for rule_category, pattern, severities, label, seconds in _OWNER_PUSH:
+            if rule_category == category and severity in severities and pattern.fullmatch(part):
+                found.append((part, label, seconds))
+                break
+    return found
+
+
+def owner_push_label(claim):
+    """The short Japanese label of the first OWNER_PUSH entry this incident matches, or None (not for the owner's phone)."""
+    found = owner_push_matches(claim)
+    return found[0][1] if found else None
 
 
 def urgent(claim):
-    """Whether this opening goes to the owner's phone now (True) or only into the morning report (False)."""
-    code = str(claim.get("errorCode") or claim.get("lastErrorCode") or "")
-    if claim.get("category") not in PUSH_CATEGORIES or code in DIGEST_CODES:
-        return False
-    if claim.get("category") == "translation":
-        return (code.split(":") + ["", ""])[1] in TRANSLATION_PUSH_LANES
-    return True
-
-
-# Official commentary opens its incident 5 minutes late (news_delivery_status.OVERDUE_MS); it is pushed only when it is 15 minutes late.
-LATE_ITEM_HOLD_SECONDS = {"publication:official-research": 600}
+    """Whether this opening may go to the owner's phone (it matches OWNER_PUSH)."""
+    return bool(owner_push_matches(claim))
 
 
 def hold_seconds(claim, started_at):
-    """How long an opening waits to prove it is not a restart or a flap (0: pushed at once). Every other kind of incident already waits
-    minutes before it opens (earnings figures 3 minutes, translations 15 to 90 minutes, deep analysis 2 hours, daily checks)."""
-    if claim.get("transition") != "opened" or claim.get("severity") != "critical":
+    """How long an opening waits to prove it is not a restart or a flap (0: pushed at once): the OWNER_PUSH minimum open time, and the
+    start-up hold for openings around a restart. Openings that are not pushed and resolutions are never held."""
+    if claim.get("transition") != "opened":
         return 0
-    hold = FLAP_HOLD_SECONDS if claim.get("category") in FLAP_HOLD_CATEGORIES else 0
-    hold = max(hold, LATE_ITEM_HOLD_SECONDS.get(claim.get("key"), 0))
+    found = owner_push_matches(claim)
+    if not found:
+        return 0
+    hold = min(seconds for _, _, seconds in found)
     try:
         since_start = (_time(claim["occurredAt"]) - _time(started_at)).total_seconds()
     except (KeyError, TypeError, ValueError):
@@ -491,28 +557,76 @@ def hold_decision(claim, started_at, now):
     return "send", None
 
 
+JST = timezone(timedelta(hours=9))
+
+
+def push_day(now):
+    return now.astimezone(JST).date().isoformat()
+
+
+def owner_push_schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS owner_push_days(incident_key TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY(incident_key, day))")
+
+
+def pushed_today(db, key, now):
+    """Whether an opening of this incident already reached the owner's phone on this JST day (one push per incident per day)."""
+    owner_push_schema(db)
+    return db.execute("SELECT 1 FROM owner_push_days WHERE incident_key=? AND day=?", (key, push_day(now))).fetchone() is not None
+
+
+def note_pushed(db, key, now):
+    owner_push_schema(db)
+    with db:
+        db.execute("INSERT OR IGNORE INTO owner_push_days VALUES(?,?)", (key, push_day(now)))
+
+
+def reopen_for_owner_push(db, key, category, subject, code, at):
+    """An open incident whose code was not for the owner's phone, now recorded with a code that is (an earnings-patrol company whose
+    page now shows a wrong figure): its open revision is closed without a 復旧 push, so the next record opens a new revision that can be
+    pushed. True when it was closed."""
+    row = db.execute("SELECT status,last_error_code FROM operational_incidents WHERE incident_key=?", (key,)).fetchone()
+    if row is None or row["status"] != "open":
+        return False
+    before = {"category": category, "subject": subject, "severity": "critical", "errorCode": row["last_error_code"]}
+    if owner_push_matches(before) or not owner_push_matches({**before, "errorCode": code}):
+        return False
+    return cron_report.close_silently(db, key, at)
+
+
 def log_line(claim, outcome):
-    """One line per incident transition the delivery handled: key, transition and code only (fixed, validated words)."""
+    """One line per incident transition the delivery handled: key, transition and code only (fixed, validated words), and the
+    OWNER_PUSH label when the incident is one for the owner's phone."""
     return json.dumps({"event": "incident-push", "key": claim.get("key"), "transition": claim.get("transition"),
                        "severity": claim.get("severity"), "errorCode": claim.get("errorCode") or claim.get("lastErrorCode"),
-                       "outcome": outcome}, ensure_ascii=False, separators=(",", ":"))
+                       "ownerPush": owner_push_label(claim), "outcome": outcome}, ensure_ascii=False, separators=(",", ":"))
+
+
+def owner_view(claim):
+    """A daily-checks opening names on the phone only the checks that are for the owner (the others stay in the log)."""
+    if (claim.get("category") != "cron-check" or claim.get("transition") != "opened"
+            or claim.get("subject") != cron_report.DAILY_JOB):
+        return claim
+    pushed = {part[len("daily:"):] for part, _, _ in owner_push_matches(claim)}
+    kept = [code for code in cron_report.failed_codes(claim.get("errorCode"))
+            if code in pushed or (code.startswith("t-") and "earnings-gaps" in pushed)]
+    return {**claim, "errorCode": cron_report.error_code(cron_report.DAILY_JOB, kept)} if kept else claim
 
 
 def send_owner_push(claim, devices, sender, now=None):
-    """Send one incident transition to the owner's devices. Only CRITICAL transitions that happened in the last 30 minutes are sent;
-    anything else (warnings, old rows) is consumed without a push, so enabling this can never replay the history. Returns the number
-    of devices reached; raises DeliveryFailed when a critical transition reached none."""
-    if claim.get("severity") != "critical":
+    """Send one incident transition to the owner's devices. Only an opening that matches OWNER_PUSH, or a resolution (the service sends
+    one only when its opening was pushed), that happened in the last 30 minutes is sent; anything else is consumed without a push, so
+    enabling this can never replay the history. Returns the number of devices reached; raises DeliveryFailed when it reached none."""
+    if claim.get("transition") not in ("opened", "resolved"):
         return 0
     if claim.get("transition") == "resolved" and claim.get("category") in SILENT_RESOLUTION_CATEGORIES:
         return 0
     if claim.get("transition") == "opened" and not urgent(claim):
-        return 0  # only counted (digest_counts); its resolution stays silent as well
+        return 0  # kept in the logs and the incident store (digest_counts); its resolution stays silent as well
     occurred = datetime.fromisoformat(str(claim["occurredAt"]).replace("Z", "+00:00"))
     current = now or datetime.now(timezone.utc)
     if occurred.tzinfo is None or (current - occurred).total_seconds() > PUSH_MAX_AGE_SECONDS:
         return 0
-    message = push_message(claim)
+    message = push_message(owner_view(claim))
     reached = 0
     for subscription in devices:
         try:

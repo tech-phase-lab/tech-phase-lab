@@ -138,6 +138,117 @@ def tidy_numbers(text):
     return re.sub(r'(?<=\d[.,])\s+(?=\d)', '', text)
 
 
+# ---- shared row-label synonyms (Dec 10) ----------------------------------------------------------------------
+# Broadcom's FY26 Q4 release (Dec 9, 2026) renamed three income-statement rows ("Net revenue" -> "Revenue", "Gross margin" -> "Gross
+# profit", "Provision for income taxes" -> "Provision for (benefit from) income taxes") and its card lost the gross margin, operating
+# income and guidance until a person edited the code. Every parser now falls back on one shared table of the wordings companies use for
+# the same line, so a renamed row is still read. The fallback only ADDS: a company's own configured label is always tried first and the
+# synonyms are tried only when that label matches no row at all (an ambiguous label stays unread, as before), so a release that reads
+# today reads exactly as before. A synonym must start a row (right after the previous row's last figure, a heading's colon or the
+# column header) and must match exactly one row, and every identity the parser checks (gross profit = revenue - cost, operating income
+# = gross profit - operating expenses, net income = pre-tax income - tax, EPS = net income / diluted shares, revenue against the
+# headline) still decides whether a figure is published. Synonyms are matched without regard to case.
+# key -> alternatives, most specific first. '{cells}' (EPS / share rows printed "Basic $ 1.19 ... Diluted") is the basic row's cells.
+_INCOME = r'(?:Net )?(?:income|earnings)(?: \(loss\))?|Net \(loss\) (?:income|earnings)|Net loss|\(Loss\) income|Loss'
+ROW_SYNONYMS = {
+    'revenue': (r'Total net revenues?', r'Total revenues?,? net', r'Total revenues?', r'Net revenues?', r'Revenues?,? net', r'Total net sales',
+                r'Net sales', r'Total operating revenues?', r'Operating revenues?', r'Total sales', r'Revenues?', r'Sales'),
+    'cost': (r'Total cost of (?:net )?revenues?', r'Costs? of (?:net )?revenues?', r'Total cost of (?:net )?sales', r'Cost of (?:net )?sales',
+             r'Total cost of goods sold', r'Cost of goods sold', r'Cost of products sold'),
+    'total-costs': (r'Total costs and expenses', r'Total operating costs and expenses', r'Total costs and operating expenses',
+                    r'Total costs, expenses(?:,|&| and) other expenses?'),
+    'gross': (r'Total gross profit', r'Gross profit(?: \(loss\))?', r'Gross margin'),
+    'opex': (r'Total operating expenses(?:, net)?', r'Operating expenses(?:, net)?'),
+    'operating': (r'Operating income(?: \(loss\))?', r'Operating \(loss\) income', r'Operating loss', r'Income(?: \(loss\))? from operations',
+                  r'\(Loss\) income from operations', r'Loss from operations', r'Operating profit(?: \(loss\))?', r'Operating earnings(?: \(loss\))?'),
+    'pretax': (r'(?:' + _INCOME + r') (?:from continuing operations )?before (?:provision for |\(benefit from\) provision for |provision for \(benefit from\) )?'
+               r'(?:income )?taxes',),
+    'tax': (r'Provision for \(benefit from\) income taxes', r'\(Benefit from\) provision for income taxes', r'Provision \(benefits?\) for income taxes',
+            r'Provision for income taxes', r'Benefit from income taxes', r'Provision for \(benefit from\) taxes', r'Provision for taxes',
+            r'Income tax (?:expense|provision)(?: \(benefit\))?', r'Income tax \(benefit\) (?:expense|provision)', r'Income tax \(expense\) benefit',
+            r'Income tax benefit \(expense\)', r'Income tax (?:expense|benefit|provision)', r'Income taxes'),
+    'net': (r'Net income(?: \(loss\))?', r'Net \(loss\) income', r'Net earnings(?: \(loss\))?', r'Net \(loss\) earnings', r'Net loss',
+            r'Profit(?: \(loss\))? for the period'),
+    'gross-margin': (r'GAAP gross margin(?: \(%\))?', r'Gross margin(?: \(%\)| percentage)?', r'Gross profit margin(?: \(%\))?'),
+    'nci': (r'(?:Less: )?Net (?:income|earnings|loss|income \(loss\)|\(income\) loss|\(loss\) income) attributable to non-?controlling interests?',),
+    'attrib': (r'Net (?:income|earnings|loss|income \(loss\)|\(loss\) income) attributable to (?:common (?:stockholders|shareholders)'
+               r'|(?!non-?controlling)[A-Z][A-Za-z.,&\' ]{1,40}?)',),
+    'eps': (r'Diluted (?:net )?(?:income|earnings)(?: \(loss\))? per (?:common )?share',
+            r'(?:Net )?(?:income|earnings)(?: \(loss\))? per (?:common )?share,? ?(?:-|—|–)? ?diluted',
+            r'(?:Net )?(?:income|earnings)(?: \(loss\))? per (?:common )?share(?: attributable to [A-Za-z.,&\' ]{1,60}?)?:? Basic{cells} Diluted'),
+    'shares': (r'(?:Shares|Weighted[- ]average (?:number of )?shares)(?: of common stock)?(?: outstanding)? used (?:in computing|to compute|in calculating) '
+               r'diluted [A-Za-z ()]{0,60}?per (?:common )?share',
+               r'(?:Weighted[- ]average|Shares used in|Number of shares used in)[A-Za-z ,()\-]{0,100}? ?(?:-|—|–|,) ?diluted',
+               r'(?:Weighted[- ]average|Shares used in|Number of shares used in)[A-Za-z ,()\-]{0,100}?:? Basic{cells} Diluted'),
+}
+# a synonym starts a row: right after a figure ("1,234", "(56)", "12 %", "\u2014"), a colon, a closing bracket of the header, "pts" / "bps",
+# or a column header ("... Change", "GAAP Metrics")
+SYN_START = r'(?:^ ?|(?<=[\d)%\u2014\u2013:*] )|(?<=pts )|(?<=bps )|(?<= bp )|(?<=Change )|(?<=Metrics ))'
+SYN_FOOTNOTE = r'(?: ?\(\d\)| ?\*)?'
+
+
+def synonym_patterns(key, cells=None):
+    """The shared synonyms of a row key as patterns to put where a configured label goes (row-start bound, case-insensitive)."""
+    out = []
+    for alt in ROW_SYNONYMS.get(key, ()):
+        if '{cells}' in alt:
+            if cells is None:
+                continue
+            alt = alt.replace('{cells}', cells)
+        out.append(SYN_START + '(?i:' + alt + ')' + SYN_FOOTNOTE)
+    return out
+
+
+def with_synonyms(key, label, search, cells=None, first_at=None):
+    """`search(pattern)` -> list of matches. The configured label first; only when it matches no row at all, the shared synonyms of
+    `key`: the first one that matches something, or, with `first_at(pattern)` (where its first match starts), the one matching nearest
+    the start of the block (a statement's own row comes before the reconciliation that repeats a similar label). The exactly-one check
+    stays the caller's."""
+    found = search(label)
+    if found or not key:
+        return found
+    best = None
+    for pattern in synonym_patterns(key, cells):
+        found = search(pattern)
+        if not found:
+            continue
+        if first_at is None:
+            return found
+        at = first_at(pattern)
+        if best is None or at < best[0]:
+            best = (at, found)
+    return best[1] if best else []
+
+
+def synonym_rows(rows, key, matches):
+    """statement_rows rows: the ones `matches(label)` picks (the parser's configured label); when it picks none, the rows whose label is
+    a shared synonym of `key` (the synonym whose first row comes first)."""
+    mine = [row for row in rows if matches(row[0])]
+    if mine or not key:
+        return mine
+    best = None
+    for alt in ROW_SYNONYMS.get(key, ()):
+        if '{cells}' in alt:
+            continue
+        found = [i for i, row in enumerate(rows) if synonym_label(alt, row[0])]
+        if found and (best is None or found[0] < best[0]):  # the synonym nearest the start of the statement
+            best = found
+    return [rows[i] for i in best] if best else []
+
+
+def synonym_label(alt, label):
+    """Whether a statement_rows label (a row's words, a heading before it possibly included) is the synonym `alt`: the whole label, or
+    the label after a heading that ends with a colon or is printed in capitals ("REVENUES Total revenues")."""
+    rests = [label, re.sub(r'^(?:bps|bp|pts) ', '', label)]
+    colon = re.match(r'.*: (.+)$', label)
+    if colon:
+        rests.append(colon[1])
+    caps = re.match(r'(?:[A-Z][A-Z,&/()\'-]* )+(.*[a-z].*)$', label)
+    if caps:
+        rests.append(caps[1])
+    return any(re.fullmatch('(?i:' + alt + ')' + SYN_FOOTNOTE, rest) for rest in rests)
+
+
 def period_from_url(url):
     """'nebius-reports-third-quarter-2026-financial-results' -> (3, 2026); None when the slug says no quarter."""
     match = re.search(r'(first|second|third|fourth)-quarter-(20\d\d)', url or '')
@@ -170,8 +281,10 @@ def parse_nebius(text, url=None):
         window = t  # the extraction placed the units line away from the table: the year header below must still match
     else:
         raise ValueError('units-unrecognized')
-    first = re.search(r'(?<!Change )\b(' + str(year - 1) + r') (' + str(year) + r') Change\b(?: 20\d\d 20\d\d Change\b)?.{0,40}?(?<![A-Za-z])' + loose('Revenue') + r's? ('
-                      + NUM + ') (' + NUM + ') (' + CHANGE + ')', window)
+    first = with_synonyms('revenue', loose('Revenue') + r's?', lambda lab: list(re.finditer(
+        r'(?<!Change )\b(' + str(year - 1) + r') (' + str(year) + r') Change\b(?: 20\d\d 20\d\d Change\b)?.{0,40}?(?<![A-Za-z])' + lab + ' ('
+        + NUM + ') (' + NUM + ') (' + CHANGE + ')', window))[:1])
+    first = first[0] if first else None
     if not first:
         raise ValueError('revenue-row-unrecognized')
     metrics = {'revenue': (signed(first[4]), signed(first[3]))}
@@ -220,19 +333,19 @@ def parse_coreweave(text, url=None):
     gaap = window[header.end():gaap_end if gaap_end > 0 else header.end() + 1500]
     pair = '(' + NUM + r')\s*\$?\s*(' + NUM + ')'
 
-    def row(label, block):
-        found = re.findall(r'(?<![A-Za-z])' + label + r' \$ ' + pair + r'(?= |$)', block)
+    def row(label, block, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + r' \$ ' + pair + r'(?= |$)', block))
         return found[0] if len(found) == 1 else None
     metrics = {}
-    revenue = row('Revenue', gaap)
+    revenue = row('Revenue', gaap, 'revenue')
     if not revenue:
         raise ValueError('revenue-row-unrecognized')
     metrics['revenue'] = (signed(revenue[0]), signed(revenue[1]))
     for key, label in (('operating-income', 'Operating income'), ('net-income', 'Net (?:loss|income)')):
-        found = row(label, gaap)
+        found = row(label, gaap, {'operating-income': 'operating', 'net-income': 'net'}[key])
         if found:
             metrics[key] = (signed(found[0]), signed(found[1]))
-    eps = row('Diluted net (?:loss|income) per share', gaap)
+    eps = row('Diluted net (?:loss|income) per share', gaap, 'eps')
     if eps:
         metrics['eps'] = (signed(eps[0]), signed(eps[1]))
     adjusted = window[gaap_end:gaap_end + 1500] if gaap_end > 0 else ''
@@ -277,8 +390,8 @@ def parse_nvidia(text, url=None):
     amount = r'\$([\d,]+(?:\.\d+)?)'
     change = r'(\(?-?\d+\)?) % (\(?-?\d+\)?) %'  # a fall prints as "(5) %"
 
-    def row(label, block, money=True):
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + amount + ' ' + amount + ' ' + amount + ' ' + change, block)
+    def row(label, block, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + amount + ' ' + amount + ' ' + amount + ' ' + change, block))
         if len(found) != 1:
             return None
         a, b, c, qq, yy = found[0]
@@ -289,18 +402,19 @@ def parse_nvidia(text, url=None):
             if ref <= 0 or abs((values[0] / ref - 1) * 100 - Decimal(stated)) > Decimal('1.5'):
                 return None
         return values
-    revenue = row('Revenue', gaap)
+    revenue = row('Revenue', gaap, 'revenue')
     if not revenue:
         raise ValueError('revenue-row-unrecognized')
     facts = [('revenue', money_millions(revenue[0] * scale), money_millions(revenue[2] * scale))]
     pts = r'(?:\(?[\d.]+\)?|—)'
-    margin = re.findall(r'Gross margin ([\d.]+) % ([\d.]+) % ([\d.]+) % ' + pts + r' (?:pts)? ?(\(?[\d.]+\)?) pts', gaap)
+    margin = with_synonyms('gross-margin', 'Gross margin', lambda lab: re.findall(lab + r' ([\d.]+) % ([\d.]+) % ([\d.]+) % ' + pts
+                                                                                + r' (?:pts)? ?(\(?[\d.]+\)?) pts', gaap))
     yoy_pts = margin and Decimal(margin[0][3].strip('()')) * (-1 if margin[0][3].startswith('(') else 1)
     if len(margin) == 1 and abs((Decimal(margin[0][0]) - Decimal(margin[0][2])) - yoy_pts) <= Decimal('0.15'):
         facts.append(('gross-margin', margin[0][0] + '%', margin[0][2] + '%'))
     for key, label, block in (('eps', 'Diluted earnings per share', gaap), ('adjusted-eps', 'Diluted earnings per share', non),
                               ('net-income', 'Net income', gaap), ('operating-income', 'Operating income', gaap)):
-        values = row(label, block)
+        values = row(label, block, {'eps': 'eps', 'adjusted-eps': 'eps', 'net-income': 'net', 'operating-income': 'operating'}[key])
         if values:
             money = per_share if key.endswith('eps') else (lambda v: money_millions(v * scale))
             facts.append((key, money(values[0]), money(values[2])))
@@ -326,9 +440,11 @@ def headline_period(text):
     return QUARTERS[match[1].lower()], int(match[2])
 
 
-def statement_row(block, label, columns):
-    """One row of an income statement: label, then `columns` numbers (a '$' may precede each). Exactly one such row, or None."""
-    found = re.findall(r'(?<![A-Za-z])' + label + r'(?: \$)? ' + ' '.join(['(?:\\$ )?(' + AMT + ')'] * columns) + r'(?= |$)', block)
+def statement_row(block, label, columns, key=None, cells=None):
+    """One row of an income statement: label, then `columns` numbers (a '$' may precede each). Exactly one such row, or None.
+    With `key`, a label that matches no row falls back on the shared synonyms of that row (ROW_SYNONYMS)."""
+    row = lambda lab: r'(?<![A-Za-z])' + lab + r'(?: \$)? ' + ' '.join(['(?:\\$ )?(' + AMT + ')'] * columns) + r'(?= |$)'
+    found = with_synonyms(key, label, lambda lab: re.findall(row(lab), block), cells, lambda lab: re.search(row(lab), block).start())
     if len(found) != 1:
         return None
     return [signed(x) for x in (found[0] if columns > 1 else (found[0],))]  # one group: findall gives the string itself
@@ -388,14 +504,20 @@ def parse_statement(text, cfg):
             and not re.search(r'(?i)\b(?:six|nine|twelve) months ended|\byears? ended|year[- ]to[- ]date|fiscal year', head):
         n -= 2
     rows = {}
+    # the shared synonyms of each row (ROW_SYNONYMS), tried only when the configured label matches no row. 'cost' is the cost of revenue,
+    # or all costs where operating income is revenue less one total ('op-direct'); Arm prints its costs as negatives ('op-signed') and
+    # the continuing-operations rows are each company's own: those keep their configured labels only.
+    synonym_key = {'cost': None if cfg.get('op-signed') else 'total-costs' if cfg.get('op-direct') else 'cost',
+                   'cont': None, 'disc': None, 'equity': None}
+    basic = ''.join([r' (?:\$ )?' + AMT] * n)
     for key, label in cfg['rows'].items():
         if isinstance(label, list):  # a subtotal the release does not print: the sum of its listed rows, every one of which must be read
             parts = [statement_row(block, one, n) for one in label]
             rows[key] = [sum(part[i] for part in parts) for i in range(n)] if all(parts) else None
         elif isinstance(label, tuple):  # (label, columns): a row the release prints with fewer columns than the rest
-            rows[key] = statement_row(block, label[0], label[1])
+            rows[key] = statement_row(block, label[0], label[1], synonym_key.get(key, key), ''.join([r' (?:\$ )?' + AMT] * label[1]))
         else:
-            rows[key] = statement_row(block, label, n)
+            rows[key] = statement_row(block, label, n, synonym_key.get(key, key), basic)
     if cfg.get('shares-divisor') and rows.get('shares'):  # share counts printed in single shares while the statement is in millions
         rows['shares'] = [x / cfg['shares-divisor'] for x in rows['shares']]
     if cfg.get('swap'):  # the release prints the year-earlier column first: put this quarter first, the year-ago column second
@@ -889,8 +1011,10 @@ STATEMENT = {
     'AVGO': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
              'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
              'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion',
-             'rows': {'revenue': 'Net revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross margin', 'opex': 'Total operating expenses',
-                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': 'Provision for income taxes',
+             # FY26 Q4 (Dec 9, 2026) renamed three rows: "Revenue" (was "Net revenue"), "Gross profit" (was "Gross margin") and
+             # "Provision for (benefit from) income taxes" (a tax benefit in the year-earlier column); the self-check failed on it
+             'rows': {'revenue': '(?:Net r|R)evenue', 'cost': 'Total cost of revenue', 'gross': 'Gross (?:margin|profit)', 'opex': 'Total operating expenses',
+                      'operating': 'Operating income', 'pretax': 'Income before income taxes', 'tax': r'Provision for (?:\(benefit from\) )?income taxes',
                       'net': 'Net income', 'eps': r'Net income per share: Basic \$ [\d.]+ (?:\$ [\d.]+ ){4}Diluted',
                       'shares': r'per share calculations: Basic ' + AMT + ' (?:' + AMT + ' ){4}Diluted'}},
     # Broadcom's statement while a column still carries discontinued operations (FY25 Q4, Dec 11, 2025: continuing-operations labels,
@@ -899,7 +1023,7 @@ STATEMENT = {
     'AVGO-CONT': {'identity': 'broadcom', 'heading': 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'units': 'in millions', 'scale': Decimal(1),
                   'tol': Decimal(1), 'columns': 5, 'year-ago': 2, 'growth': r'up (\d+) percent from the prior year period', 'period': lambda q, y: f'Q{q} FY{y}',
                   'guidance': r'revenue guidance of approximately \$(\d+(?:\.\d+)?) billion', 'net-chain': 'continuing', 'disc-optional': True,
-                  'rows': {'revenue': 'Net revenue', 'cost': 'Total cost of revenue', 'gross': 'Gross margin', 'opex': 'Total operating expenses',
+                  'rows': {'revenue': '(?:Net r|R)evenue', 'cost': 'Total cost of revenue', 'gross': 'Gross (?:margin|profit)', 'opex': 'Total operating expenses',
                            'operating': 'Operating income', 'pretax': 'Income from continuing operations before income taxes',
                            'tax': r'Provision for (?:\(benefit from\) )?income taxes', 'cont': 'Income from continuing operations',
                            'disc': r'Income \(loss\) from discontinued operations, net of income taxes', 'net': 'Net income',
@@ -965,22 +1089,22 @@ def parse_oracle(text, url=None):
     amount = r'\(?([\d,]+(?:\.\d+)?)\s?\)?'
     pct = r'\(?\d+%\)?'
 
-    def pair(label, with_percent=True):
+    def pair(label, key=None):
         """(this year, last year) of a row printed '<label> [$] n [n%] [$] n [n%] ...'; exactly one such row."""
-        cell = r'(?:\$ )?' + amount + ((' ' + pct) if with_percent else '')
-        found = re.findall(r'(?<![A-Za-z])' + label + r' (?:\(\d\) )?' + cell + ' ' + cell + r'(?= |$)', block)
+        cell = r'(?:\$ )?' + amount + ' ' + pct
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + r' (?:\(\d\) )?' + cell + ' ' + cell + r'(?= |$)', block))
         if len(found) != 1:
             return None
         return Decimal(found[0][0].replace(',', '')), Decimal(found[0][1].replace(',', ''))
-    revenue = pair('Total revenues')
+    revenue = pair('Total revenues', 'revenue')
     if not revenue or revenue[1] <= 0:
         raise ValueError('revenue-row-unrecognized')
     # 'Total Revenues up 30% in USD'; the Q4 release (Jun 10, 2026): 'Record Q4 Total Revenues $19.2 billion, up 21% USD' (not the FY line)
     growth = [a or b for a, b in re.findall(r'(?:Total Revenues up (\d+)% in USD|Q[1-4] Total Revenues \$[\d.]+ billion, up (\d+)% USD)', t[:2500])]
     if len(growth) != 1 or abs((revenue[0] / revenue[1] - 1) * 100 - Decimal(growth[0])) > Decimal('0.55'):
         raise ValueError('change-mismatch')
-    expenses, operating = pair('Total operating expenses'), pair('OPERATING INCOME')
-    pretax, tax, net = pair('INCOME BEFORE INCOME TAXES'), pair('Provision for income taxes'), pair('NET INCOME')
+    expenses, operating = pair('Total operating expenses', 'opex'), pair('OPERATING INCOME', 'operating')
+    pretax, tax, net = pair('INCOME BEFORE INCOME TAXES', 'pretax'), pair('Provision for income taxes', 'tax'), pair('NET INCOME', 'net')
     metrics = {'revenue': revenue}
     if expenses and operating and all(abs(revenue[i] - expenses[i] - operating[i]) <= Decimal(1) for i in (0, 1)):
         metrics['operating-income'] = operating
@@ -1027,8 +1151,8 @@ def parse_gev(text, url=None):
     amount = r'\$([\d,]+(?:\.\d+)?)'
     pct = r'(-?\d+)%'
 
-    def row(label, third):
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + amount + ' ' + amount + ' ' + third + r'(?= )', block)
+    def row(label, third, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + amount + ' ' + amount + ' ' + third + r'(?= )', block))
         if len(found) != 1:
             return None
         return [Decimal(x.replace(',', '')) for x in found[0]]
@@ -1036,28 +1160,28 @@ def parse_gev(text, url=None):
     def change_ok(values, stated):  # whole-percent change printed next to the two values
         return values[1] > 0 and abs((values[0] / values[1] - 1) * 100 - Decimal(stated)) <= Decimal('0.55')
 
-    def with_pct(label):
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + amount + ' ' + amount + ' ' + pct + r'(?= )', block)
+    def with_pct(label, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + amount + ' ' + amount + ' ' + pct + r'(?= )', block))
         if len(found) != 1:
             return None
         values = [Decimal(found[0][0].replace(',', '')), Decimal(found[0][1].replace(',', ''))]
         return values if change_ok(values, found[0][2]) else None
 
-    def with_diff(label):
-        values = row(label, amount)
+    def with_diff(label, key=None):
+        values = row(label, amount, key)
         return values[:2] if values and abs(values[0] - values[1] - values[2]) <= Decimal(1) else None
-    revenue = with_pct('Total revenues')
+    revenue = with_pct('Total revenues', 'revenue')
     if not revenue:
         raise ValueError('revenue-row-unrecognized')
     headline = re.findall(r'Revenue of \$(\d+(?:\.\d+)?)B, \+(\d+)%', t[:3000])
     if len(headline) != 1 or abs(Decimal(headline[0][0]) * 1000 - revenue[0]) > Decimal(55) or not change_ok(revenue, headline[0][1]):
         raise ValueError('change-mismatch')
     facts = [('revenue', money_millions(revenue[0]), money_millions(revenue[1]))]
-    eps = with_pct('Diluted EPS')
+    eps = with_pct('Diluted EPS', 'eps')
     if eps:
         facts.append(('eps', per_share(eps[0]), per_share(eps[1])))
     for key, label in (('net-income', r'Net income \(loss\)'), ('adjusted-ebitda', 'Adjusted EBITDA')):
-        values = with_diff(label)
+        values = with_diff(label, 'net' if key == 'net-income' else None)
         if values:
             facts.append((key, money_millions(values[0]), money_millions(values[1])))
     order = {k: i for i, k in enumerate(ORDER)}
@@ -1094,7 +1218,8 @@ def parse_skhynix(text, url=None):
     # each metric is its own run of the block, from its label to the next metric's label
     starts = []
     for key, label in SKHYNIX_ROWS + (('controlling', 'Attributable To: Controlling Interests'),):
-        found = list(re.finditer(label + r' Quarterly Results', block))
+        found = with_synonyms({'operating-income': 'operating', 'net-income': 'net', 'controlling': None}.get(key, key), label,
+                              lambda lab: list(re.finditer(lab + r' Quarterly Results', block)))
         if len(found) != 1:
             starts.append((key, None))
         else:
@@ -1157,8 +1282,8 @@ def parse_dell(text, url=None):
         raise ValueError('units-unrecognized')
     pct = r'(\(?-?\d[\d,]*\)?%|—%)'
 
-    def row(label):
-        found = re.findall(r'(?<![A-Za-z])' + label + r' (?:\$ )?(' + AMT + r') (?:\$ )?(' + AMT + r') ' + pct, block)
+    def row(label, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + r' (?:\$ )?(' + AMT + r') (?:\$ )?(' + AMT + r') ' + pct, block))
         if len(found) != 1:
             return None
         current, prior, change = signed(found[0][0]), signed(found[0][1]), found[0][2]
@@ -1169,12 +1294,12 @@ def parse_dell(text, url=None):
         except ValueError:
             return None
         return current, prior
-    revenue = row('Total net revenue')
+    revenue = row('Total net revenue', 'revenue')
     if not revenue:
         raise ValueError('revenue-row-unrecognized')
     metrics = {'revenue': revenue}
     for key, label in (('operating-income', 'Operating income'), ('net-income', 'Net income')):
-        found = row(label)
+        found = row(label, {'operating-income': 'operating', 'net-income': 'net'}[key])
         if found:
             metrics[key] = found
     eps = re.findall(r'Earnings per share: Basic \$ [\d.]+ \$ [\d.]+ \d+% \$ [\d.]+ \$ [\d.]+ \d+% Diluted \$ ([\d.]+) \$ ([\d.]+) (\d+)%', block)
@@ -1258,8 +1383,9 @@ def parse_micron(text, url=None):
     # A first fiscal quarter prints three columns (this quarter, previous quarter, a year earlier) and no year to date (Q1 FY26,
     # Dec 17, 2025); every later quarter adds the six-month, nine-month or fiscal-year columns.
     columns = 5 if re.search(r'(?i)\b(?:six|nine|twelve) months ended|\byears? ended|\bfiscal year', block[:400]) else 3
-    row = lambda label, n=columns: statement_row(block, label, n)
-    revenue, cost, gross, op, net = row('Revenue'), row('Cost of goods sold'), row('Gross margin'), row('Operating income'), row('Net income')
+    row = lambda label, n=columns, key=None: statement_row(block, label, n, key)
+    revenue, cost, gross, op, net = (row('Revenue', key='revenue'), row('Cost of goods sold', key='cost'), row('Gross margin', key='gross'),
+                                     row('Operating income', key='operating'), row('Net income', key='net'))
     if not revenue or revenue[0] <= 0 or revenue[2] <= 0:
         raise ValueError('revenue-row-unrecognized')
     bullet = re.findall(r'Revenue of \$(\d+(?:\.\d+)?) billion versus \$(\d+(?:\.\d+)?) billion for the prior quarter and \$(\d+(?:\.\d+)?) billion for the same period last year', t[:3000])
@@ -1347,8 +1473,8 @@ def parse_tsmc(text, url=None):
         raise ValueError('columns-unrecognized')
     num = r'([\d,]+(?:\.\d+)?)[a-z]?'
 
-    def row(label):
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + ' '.join([num] * 5) + r'(?= |$)', block)
+    def row(label, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + ' '.join([num] * 5) + r'(?= |$)', block))
         if len(found) != 1:
             return None
         cur, ago, yoy, prev, qoq = [Decimal(x.replace(',', '')) for x in found[0]]
@@ -1357,7 +1483,7 @@ def parse_tsmc(text, url=None):
             if ref <= 0 or abs((cur / ref - 1) * 100 - stated) > Decimal('0.15'):
                 return None
         return cur, ago
-    revenue = row('Net sales')
+    revenue = row('Net sales', 'revenue')
     if not revenue:
         raise ValueError('revenue-row-unrecognized')
     facts = {'revenue': (prefixed('NT$', revenue[0] / 1000, 'B'), prefixed('NT$', revenue[1] / 1000, 'B'))}
@@ -1366,7 +1492,7 @@ def parse_tsmc(text, url=None):
     if len(gross) == 1 and len(margin) == 1 and row('Gross profit') and abs(Decimal(gross[0].replace(',', '')) / revenue[0] * 100 - Decimal(margin[0])) <= Decimal('0.06'):
         facts['gross-margin'] = (margin[0] + '%', None)
     for key, label in (('operating-income', 'Income from operations'), ('net-income', 'Net income')):
-        found = row(label)
+        found = row(label, {'operating-income': 'operating', 'net-income': 'net'}[key])
         if found:
             facts[key] = (prefixed('NT$', found[0] / 1000, 'B'), prefixed('NT$', found[1] / 1000, 'B'))
     eps = row(r'EPS \(NT\$\)')
@@ -1424,7 +1550,8 @@ def parse_qualcomm(text, url=None):
               'eps': r'Diluted earnings(?: \(loss\))? per share \(EPS\)'}
     rows = {}
     for key, label in labels.items():
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + cells + r'(?= |$)', block)
+        found = with_synonyms({'net-income': 'net'}.get(key, key), label,
+                              lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + cells + r'(?= |$)', block))
         if len(found) != 1:
             continue  # missing or repeated: ambiguous
         cur, ago, change, ncur, nago, nchange = found[0]
@@ -1459,10 +1586,10 @@ def qualcomm_operating_income(t, rows):
     stop = block.find('CONSOLIDATED STATEMENTS OF CASH FLOWS')
     block = block[:stop] if stop > 0 else block
     n = 4 if re.search(r'Three Months Ended (?:Six|Nine|Twelve) Months Ended', block[:300]) else 2
-    revenue = statement_row(block, 'Total revenues', n)
-    costs = statement_row(block, 'Total costs and expenses', n)
-    operating = statement_row(block, r'Operating income(?: \(loss\))?', n)
-    net = statement_row(block, r'Net income(?: \(loss\))?', n)
+    revenue = statement_row(block, 'Total revenues', n, 'revenue')
+    costs = statement_row(block, 'Total costs and expenses', n, 'total-costs')
+    operating = statement_row(block, r'Operating income(?: \(loss\))?', n, 'operating')
+    net = statement_row(block, r'Net income(?: \(loss\))?', n, 'net')
     if None in (revenue, costs, operating) or revenue[:2] != rows['revenue'][:2]:
         return None
     if 'net-income' in rows and (net is None or net[:2] != rows['net-income'][:2]):
@@ -1487,7 +1614,7 @@ def constellation_quarter(block, n):
     net income - non-controlling interests = net income attributable to common shareholders. None when any identity fails."""
     rows = {}
     for key, label in CEG_ROWS.items():
-        row = statement_row(block, label, n)
+        row = statement_row(block, label, n, None if key in CEG_OPTIONAL else key)
         if row is None and key in CEG_OPTIONAL and n > 1:
             # a small line printed for one column only ("Equity in income (losses) of unconsolidated affiliates (1)", Q4 2025):
             # taken as this quarter's only because the identities below must then hold with it
@@ -1603,16 +1730,16 @@ def labelled(label, pattern):
     return re.search(r'(?:^|(?<= ))(?:' + pattern + r')$', label) is not None
 
 
-def row_values(rows, pattern, n):
+def row_values(rows, pattern, n, key=None):
     """The `n` values of the one row whose label ends with `pattern` (footnote marks such as "(1)" before the values dropped).
-    None when no row or more than one row matches, or the row has another number of values."""
+    None when no row or more than one row matches, or the row has another number of values. With `key`, a pattern that matches no
+    row falls back on the shared synonyms of that row (ROW_SYNONYMS)."""
     found = []
-    for label, cells in rows:
-        if labelled(label, pattern):
-            extra = len(cells) - n
-            if extra > 0 and all(FOOTNOTE.fullmatch(c) for c in cells[:extra]):
-                cells = cells[extra:]
-            found.append(cells)
+    for _label, cells in synonym_rows(rows, key, lambda label: labelled(label, pattern)):
+        extra = len(cells) - n
+        if extra > 0 and all(FOOTNOTE.fullmatch(c) for c in cells[:extra]):
+            cells = cells[extra:]
+        found.append(cells)
     if len(found) != 1 or len(found[0]) != n:
         return None
     try:
@@ -1630,6 +1757,13 @@ def row_after(rows, pattern, label, n):
     return row_values([rows[at[0] + 1]], re.escape(label), n)
 
 
+def statement_margin(gross, revenue):
+    """Gross profit / revenue in percent with one decimal ("85.0%"), as release_tables derives it; None without a positive revenue."""
+    if revenue is None or gross is None or revenue <= 0:
+        return None
+    return format((gross / revenue * 100).quantize(Decimal('0.1')), 'f') + '%'
+
+
 def near(a, b, tol):
     return a is not None and b is not None and abs(a - b) <= tol
 
@@ -1644,6 +1778,7 @@ def ordered(facts):
     return sorted(facts, key=lambda f: order[f[0]])
 
 
+IBM_SYNONYMS = {'expense': None, 'cont': None, 'disc': None, 'eps': None, 'shares': None}  # IBM's own continuing-operations rows
 IBM_ROWS = {'revenue': 'TOTAL REVENUE', 'gross': 'GROSS PROFIT', 'expense': 'TOTAL EXPENSE AND OTHER INCOME',
             'pretax': r'INCOME(?:/\(LOSS\))? FROM CONTINUING OPERATIONS BEFORE INCOME TAXES',
             'tax': r'(?i:Provision for/\(benefit from\) income taxes)', 'cont': r'INCOME(?:/\(LOSS\))? FROM CONTINUING OPERATIONS',
@@ -1703,7 +1838,7 @@ def parse_ibm(text, url=None):
     end = t.find('CONDENSED CONSOLIDATED BALANCE SHEET', head.end())
     end = end if end > 0 else head.end() + 4000
     rows = statement_rows(t[head.end():end])
-    r = {key: row_values(rows, pattern, n) for key, pattern in IBM_ROWS.items()}
+    r = {key: row_values(rows, pattern, n, IBM_SYNONYMS.get(key, key)) for key, pattern in IBM_ROWS.items()}
     if any(v is None for v in r.values()):
         raise ValueError('revenue-row-unrecognized')
     for i in (0, 1):
@@ -1723,6 +1858,13 @@ def parse_ibm(text, url=None):
     if None not in adjusted and operating and Decimal(operating[0]) == adjusted[0]:
         facts.append(('adjusted-eps', per_share(adjusted[0]), per_share(adjusted[1])))
     facts.append(('net-income', money_millions(r['net'][0]), money_millions(r['net'][1])))
+    # Dec 10: the GAAP gross margin (gross profit / revenue, one decimal as the other statements give it), only when IBM's own summary
+    # states the same figure and its change ("Gross Profit Margin: GAAP: 56.8 percent, down 50 basis points")
+    margin = [statement_margin(r['gross'][i], r['revenue'][i]) for i in (0, 1)]
+    said = re.findall(r'Gross Profit Margin: GAAP: (\d+\.\d) percent, (up|down|flat)(?: (\d+) basis points)?', t[:6000])
+    if margin[0] and margin[1] and len(said) >= 1 and Decimal(said[0][0]) == Decimal(margin[0][:-1]) \
+            and abs((Decimal(margin[0][:-1]) - Decimal(margin[1][:-1])) * 100 - Decimal(said[0][2] or 0) * (-1 if said[0][1] == 'down' else 1)) <= 10:
+        facts.append(('gross-margin', margin[0], margin[1]))
     return {'period': f'Q{quarter} {year}', 'facts': ordered(facts)}
 
 
@@ -1756,7 +1898,7 @@ def parse_iren(text, url=None):
     # the statement's last row runs into its footnote ("1) For further detail") or the page number ("(684.0) (247.8) 10")
     block = re.sub(r' (?:\d\) .*|\d{1,2})$', '', block.strip())
     rows = statement_rows(block)
-    r = {key: row_values(rows, pattern, 2) for key, pattern in IREN_ROWS.items()}
+    r = {key: row_values(rows, pattern, 2, None if key in ('opex', 'other') else key) for key, pattern in IREN_ROWS.items()}
     if any(v is None for v in r.values()) or r['revenue'][0] <= 0:
         raise ValueError('revenue-row-unrecognized')
     tol = Decimal(1) if head[1] == 'Million' else Decimal('0.15')
@@ -1792,8 +1934,10 @@ def parse_vistra(text, url=None):
     end = re.search(r'STATEMENTS OF CASH FLOWS|Vistra – Press Release', t[head.end():])
     rows = statement_rows(t[head.end():head.end() + (end.start() if end else 2500)])
     labels = [label for label, _cells in rows]
-    first = [i for i, label in enumerate(labels) if label == 'Operating revenues']
-    last = [i for i, label in enumerate(labels) if re.fullmatch(r'Operating income(?: \(loss\))?', label)]
+    first = [i for i, label in enumerate(labels) if label == 'Operating revenues'] \
+        or [i for i, label in enumerate(labels) if any(synonym_label(alt, label) for alt in ROW_SYNONYMS['revenue'])]
+    last = [i for i, label in enumerate(labels) if re.fullmatch(r'Operating income(?: \(loss\))?', label)] \
+        or [i for i, label in enumerate(labels) if any(synonym_label(alt, label) for alt in ROW_SYNONYMS['operating'])]
     if len(first) != 1 or len(last) != 1 or not first[0] < last[0]:
         raise ValueError('revenue-row-unrecognized')
     lines = [row_values([rows[i]], re.escape(labels[i]), n) for i in range(first[0], last[0] + 1)]
@@ -1802,11 +1946,11 @@ def parse_vistra(text, url=None):
         raise ValueError('statement-mismatch')
     revenue, operating = lines[0], lines[-1]
     facts = [('revenue', money_millions(revenue[0]), money_millions(revenue[1]))]
-    pretax = row_values(rows, r'Net income(?: \(loss\))? before income taxes', n)
-    tax = row_values(rows, r'Income tax (?:\(expense\) benefit|expense)', n)
-    attrib = row_values(rows, r'Net income(?: \(loss\))? attributable to Vistra', n)
+    pretax = row_values(rows, r'Net income(?: \(loss\))? before income taxes', n, 'pretax')
+    tax = row_values(rows, r'Income tax (?:\(expense\) benefit|expense)', n, 'tax')
+    attrib = row_values(rows, r'Net income(?: \(loss\))? attributable to Vistra', n, 'attrib')
     total = row_values(rows, r'Net income(?: \(loss\))?', n)
-    nci = row_values(rows, r'Net \(income\) loss attributable to noncontrolling interest', n)
+    nci = row_values(rows, r'Net \(income\) loss attributable to noncontrolling interest', n, 'nci')
     said = re.findall(r'(?i)(?:GAAP (?:first|second|third) quarter ' + str(year) + r'|(?:first|second|third) quarter ' + str(year)
                       + r' GAAP) Net Income(?: \(Loss\))? of \$(\(?[\d,]+\)?) million', t[:1500])
     if None not in (pretax, tax, attrib) and len(set(said)) == 1 and signed(said[0]) == attrib[0] \
@@ -1849,7 +1993,7 @@ def parse_tesla(text, url=None):
     end = re.search(r'S T A T E M E N T|B A L A N C E', t[head.end():])
     stop = head.end() + (end.start() if end else 3000)
     rows = statement_rows(t[head.end():stop])
-    r = {key: row_values(rows, pattern, 5) for key, pattern in TESLA_ROWS.items()}
+    r = {key: row_values(rows, pattern, 5, None if key in ('interest-income', 'interest-expense', 'other') else key) for key, pattern in TESLA_ROWS.items()}
     if any(v is None for v in r.values()):
         raise ValueError('revenue-row-unrecognized')
     used = row_values(rows, 'NET INCOME USED IN COMPUTING NET INCOME PER SHARE OF COMMON STOCK', 5) or r['attrib']
@@ -1880,12 +2024,20 @@ def parse_tesla(text, url=None):
             facts.append(('adjusted-eps', per_share(found[0][4]), per_share(found[0][0])))
     facts.append(('net-income', money_millions(r['attrib'][4]), money_millions(r['attrib'][0])))
     facts.append(('operating-income', money_millions(r['operating'][4]), money_millions(r['operating'][0])))
+    # Dec 10: the GAAP gross margin (gross profit / revenue: the identities above hold for both columns), checked against the update's
+    # own "Total GAAP gross margin ... 160 bp" change when it prints one
+    margin = [statement_margin(r['gross'][i], r['revenue'][i]) for i in (4, 0)]
+    change = re.findall(r'Total GAAP gross margin(?: [\d.]+%){0,5} (-?\d+) bp', t)
+    if margin[0] and margin[1] and len(set(change)) <= 1 \
+            and (not change or abs((Decimal(margin[0][:-1]) - Decimal(margin[1][:-1])) * 100 - Decimal(change[0])) <= 10):
+        facts.append(('gross-margin', margin[0], margin[1]))
     return {'period': f'Q{quarter} {year}', 'facts': ordered(facts)}
 
 
-def lead_values(rows, pattern, n):
-    """The first `n` values of the one row whose label ends with `pattern` (a summary table prints change columns after them)."""
-    found = [cells for label, cells in rows if labelled(label, pattern)]
+def lead_values(rows, pattern, n, key=None):
+    """The first `n` values of the one row whose label ends with `pattern` (a summary table prints change columns after them).
+    With `key`, the shared synonyms of that row when the pattern matches no row."""
+    found = [cells for label, cells in synonym_rows(rows, key, lambda label: labelled(label, pattern))]
     if len(found) != 1 or len(found[0]) < n:
         return None
     try:
@@ -1894,9 +2046,10 @@ def lead_values(rows, pattern, n):
         return None
 
 
-def exact_values(rows, pattern, n):
-    """The `n` values of the one row whose whole label is `pattern` ("Income Taxes", not "Earnings Before Income Taxes")."""
-    found = [cells for label, cells in rows if re.fullmatch(pattern, label)]
+def exact_values(rows, pattern, n, key=None):
+    """The `n` values of the one row whose whole label is `pattern` ("Income Taxes", not "Earnings Before Income Taxes").
+    With `key`, the shared synonyms of that row when the pattern matches no row."""
+    found = [cells for label, cells in synonym_rows(rows, key, lambda label: re.fullmatch(pattern, label) is not None)]
     if len(found) != 1 or len(found[0]) != n:
         return None
     try:
@@ -1916,6 +2069,7 @@ def section(t, start, stop, size=4000):
 
 
 COHERENT_LOSS = r'(?: \(Loss\))?'
+COHERENT_SYNONYMS = {'cost': 'total-costs', 'interest': None, 'other': None}  # 'cost': every cost line down to pre-tax income
 
 
 def parse_coherent(text, url=None):
@@ -1938,7 +2092,7 @@ def parse_coherent(text, url=None):
         raise ValueError('columns-unrecognized')
     loss = COHERENT_LOSS
     statement = statement_rows(section(t, r'Condensed Consolidated Statements of Earnings' + loss + r'\* THREE MONTHS ENDED', r'\* Amounts may not'))
-    s = {key: exact_values(statement, pattern, 3) for key, pattern in {
+    s = {key: exact_values(statement, pattern, 3, COHERENT_SYNONYMS.get(key, key)) for key, pattern in {
         'revenue': 'Revenues', 'cost': r'Total Costs, Expenses, & Other Expense', 'pretax': 'Earnings' + loss + ' Before Income Taxes',
         'tax': 'Income Taxes', 'net': 'Net Earnings' + loss,
         'nci': r'Net (?:\(Loss\) Earnings|\(Earnings\) Loss|Earnings \(Loss\)|Loss \(Earnings\)|Loss|Earnings) Attributable to Noncontrolling Interests',
@@ -1955,7 +2109,7 @@ def parse_coherent(text, url=None):
             raise ValueError('statement-mismatch')
     # Table 1 rounds to whole millions; its revenue, net earnings and diluted EPS must be the statement's
     gaap = statement_rows(section(t, re.escape(summary[0]), r'Operating Income is defined|Table 1, continued', 2500))
-    g = {key: lead_values(gaap, pattern, 3) for key, pattern in {
+    g = {key: lead_values(gaap, pattern, 3, key) for key, pattern in {
         'revenue': 'Revenues', 'operating': r'Operating Income(?:\(\d\))?', 'attrib': 'Net Earnings' + loss + r' Attributable to Coherent Corp\.',
         'eps': 'Diluted Earnings' + loss + ' Per Share'}.items()}
     if g['revenue'] is None or g['attrib'] is None or g['eps'] is None \
@@ -1977,7 +2131,7 @@ def parse_coherent(text, url=None):
     shares = lead_values(rows, r'Diluted weighted average common shares(?: outstanding)?', 3)
     non = lead_values(rows, 'Diluted earnings per common share(?: on non-GAAP basis)?', 3)
     stated = lead_values(statement_rows(section(t, r'Table 1, continued Non-GAAP Financial Results \(unaudited\)(?:\(\d\))*', r' \(\d\) [A-Z]', 2500)),
-                         'Diluted Earnings Per Share', 3)
+                         'Diluted Earnings Per Share', 3, 'eps')
     if None not in (income, shares, non, stated) and all(non[i] == stated[i] and per_share_ok(income[i], shares[i], non[i]) for i in (0, 2)):
         facts.append(('adjusted-eps', per_share(non[0]), per_share(non[2])))
     facts.append(('net-income', money_millions(s['attrib'][0]), money_millions(s['attrib'][2])))
@@ -2006,14 +2160,14 @@ def parse_asml(text, url=None):
         raise ValueError('columns-unrecognized')
     num = r'([\d,]+(?:\.\d+)?)'
 
-    def row(label):
-        found = re.findall(r'(?<![A-Za-z])' + label + ' ' + num + ' ' + num + r'(?= |$)', block)
+    def row(label, key=None):
+        found = with_synonyms(key, label, lambda lab: re.findall(r'(?<![A-Za-z])' + lab + ' ' + num + ' ' + num + r'(?= |$)', block))
         return [Decimal(x.replace(',', '')) for x in found[0]] if len(found) == 1 else None
-    sales, profit, net, eps = row('Total net sales'), row('Gross profit'), row('Net income'), row(r'EPS \(basic; in euros\)')
+    sales, profit, net, eps = row('Total net sales', 'revenue'), row('Gross profit', 'gross'), row('Net income', 'net'), row(r'EPS \(basic; in euros\)')
     if not sales or sales[1] <= 0 or abs(Decimal(head[0][0]) * 1000 - sales[1]) > Decimal(50):
         raise ValueError('revenue-row-unrecognized')
     facts = [('revenue', prefixed('\u20ac', sales[1] / 1000, 'B'), None)]
-    margin = row(r'Gross margin \(%\)')
+    margin = row(r'Gross margin \(%\)', 'gross-margin')
     if profit and margin and abs(profit[1] / sales[1] * 100 - margin[1]) <= Decimal('0.06') and abs(profit[0] / sales[0] * 100 - margin[0]) <= Decimal('0.06'):
         facts.append(('gross-margin', format(margin[1].normalize(), 'f') + '%', None))
     if net and abs(Decimal(head[0][1]) * 1000 - net[1]) <= Decimal(50):

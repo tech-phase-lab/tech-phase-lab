@@ -228,44 +228,171 @@ class OwnerPushTests(unittest.TestCase):
 
     def test_an_opening_at_a_restart_or_in_a_flap_category_waits_and_a_gone_one_is_dropped(self):
         start = (self.NOW - timedelta(minutes=1)).isoformat()
-        at_start = {**self.claim(), "category": "official-source", "occurredAt": (self.NOW - timedelta(seconds=30)).isoformat(),
-                    "incidentStatus": "open", "incidentRevision": 1, "revision": 1}
-        decision, until = delivery.hold_decision(at_start, start, self.NOW)
+        feed = {**self.claim(), "key": "feed:quotes", "category": "site-feed", "subject": "quotes", "errorCode": "feed-stale:quotes",
+                "occurredAt": (self.NOW - timedelta(seconds=30)).isoformat(), "incidentStatus": "open", "incidentRevision": 1, "revision": 1}
+        decision, until = delivery.hold_decision(feed, start, self.NOW)
         self.assertEqual(decision, "hold")
         self.assertEqual(until, (self.NOW - timedelta(seconds=30) + timedelta(seconds=180)).isoformat(timespec="milliseconds"))
-        self.assertEqual(delivery.hold_decision(at_start, start, self.NOW + timedelta(minutes=3))[0], "send")
-        self.assertEqual(delivery.hold_decision({**at_start, "incidentStatus": "resolved"}, start, self.NOW)[0], "drop")
-        self.assertEqual(delivery.hold_decision({**at_start, "incidentRevision": 2}, start, self.NOW)[0], "drop")
+        self.assertEqual(delivery.hold_decision(feed, start, self.NOW + timedelta(minutes=3))[0], "send")
+        self.assertEqual(delivery.hold_decision({**feed, "incidentStatus": "resolved"}, start, self.NOW)[0], "drop")
+        self.assertEqual(delivery.hold_decision({**feed, "incidentRevision": 2}, start, self.NOW)[0], "drop")
         later = (self.NOW - timedelta(hours=3)).isoformat()
-        # Away from a restart: monitor health and publication queues wait two minutes, everything else goes at once.
-        self.assertEqual(delivery.hold_decision(at_start, later, self.NOW)[0], "send")
-        flap = {**at_start, "category": "publication"}
+        # Away from a restart: a feed already read bad twice goes at once; a flapping condition waits its OWNER_PUSH minimum.
+        self.assertEqual(delivery.hold_decision(feed, later, self.NOW)[0], "send")
+        flap = {**feed, "key": "discovery:all-sources", "category": "official-discovery", "errorCode": "discovery-all-sources-failing"}
         self.assertEqual(delivery.hold_decision(flap, later, self.NOW)[0], "hold")
-        self.assertEqual(delivery.hold_decision(flap, later, self.NOW + timedelta(seconds=91))[0], "send")
-        # Resolutions and warnings are never held (the service pairs a resolution with its pushed opening).
-        self.assertEqual(delivery.hold_decision({**at_start, "transition": "resolved"}, start, self.NOW)[0], "send")
-        self.assertEqual(delivery.hold_decision({**at_start, "severity": "warning"}, start, self.NOW)[0], "send")
+        self.assertEqual(delivery.hold_decision(flap, later, self.NOW + timedelta(seconds=9 * 60))[0], "hold")
+        self.assertEqual(delivery.hold_decision(flap, later, self.NOW + timedelta(seconds=10 * 60))[0], "send")
+        # Resolutions and openings that are not for the owner are never held (the service pairs a resolution with its pushed opening).
+        self.assertEqual(delivery.hold_decision({**feed, "transition": "resolved"}, start, self.NOW)[0], "send")
+        self.assertEqual(delivery.hold_decision({**feed, "category": "official-source", "errorCode": "http-503"}, start, self.NOW)[0], "send")
 
-    def test_dec_2_only_what_members_see_and_needs_action_reaches_the_phone(self):
-        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
-        push = [("monitor", "monitor-stale"), ("monitor", "worker-thread-dead"), ("monitor", "incident-watch-failed"),
-                ("official-discovery", "discovery-all-sources-failing"), ("publication", "headline-translation-overdue"),
-                ("publication", "official-research-overdue"), ("deep-analysis", "deep-analysis-overdue:NBIS:x"),
-                ("earnings-figures", "figures-missing:MU:no-parser"), ("company-wire", "company-wire-translation-failing:idle"),
-                ("stock-news", "stock-news-intake-stale"), ("cron-check", "cron-check-failed:pro-compare:figures-1"),
-                ("earnings-patrol", "eps-mismatch"), ("web-push", "web-push-stalled"),
-                ("translation", "translation-failure-rate:headline:30")]
-        report = [("backup", "backup-failed"), ("backup", "backup-overdue"), ("monitor", "worker-thread-failing"),
-                  ("translation", "translation-failure-rate:pulse:61"), ("translation", "translation-failure-rate:preview:40"),
-                  ("official-source", "http-503"), ("llm-cost", "daily-limit")]
-        for category, code in push:
-            self.assertTrue(delivery.urgent({"category": category, "errorCode": code}), code)
-        for category, code in report:
-            self.assertFalse(delivery.urgent({"category": category, "errorCode": code}), code)
-            sent = []
-            claim = {**self.claim(), "category": category, "errorCode": code}
-            self.assertEqual(delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW), 0)
-            self.assertEqual(sent, [])
+    # Dec 10 (owner): every code that reached the owner's phone before, and whether it still does.
+    STILL_PUSHED = [
+        ("monitor", "monitor-stale", "critical"), ("monitor", "incident-watch-failed", "critical"),
+        ("official-discovery", "discovery-all-sources-failing", "critical"),
+        ("publication", "headline-translation-configuration", "critical"), ("publication", "headline-translation-budget", "critical"),
+        ("earnings-figures", "earnings-figures-missing:MRVL:no-parser", "critical"),
+        ("company-wire", "company-wire-translation-budget:400", "critical"), ("company-wire", "company-wire-translation-failing:idle", "critical"),
+        ("company-wire", "company-wire-translation-stalled:no-worker", "critical"), ("stock-news", "stock-news-intake-stale", "critical"),
+        ("web-push", "web-push-stalled", "critical"),
+        ("translation", "translation-failure-rate:headline:50", "critical"), ("translation", "translation-failure-rate:x:100", "critical"),
+        ("earnings-patrol", "revenue-mismatch", "critical"), ("earnings-patrol", "eps-mismatch", "critical"),
+        ("earnings-patrol", "guidance-mismatch", "critical"), ("earnings-patrol", "section-stale", "critical"),
+        ("earnings-patrol", "dive-mismatch.eps-mismatch", "critical"),
+        ("leveraged-etf", "leveraged-change:over-100:-250.0:-150.5:APLD", "critical"),
+        ("cron-check", "cron-check-failed:pro-compare:figures-1", "critical"), ("cron-check", "cron-check-failed:pro-compare:sec-unavailable-3", "critical"),
+        ("cron-check", "cron-check-failed:pro-compare:pairs", "critical"), ("cron-check", "cron-check-failed:pro-compare:http-500", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:earnings-gaps.t-AVGO", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-homeBand", "critical"), ("cron-check", "cron-check-failed:daily-checks:watch-news", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-earningsResults", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-compareSearch", "critical"),
+        ("cron-check", "cron-check-failed:production-watch:news", "critical"), ("cron-check", "cron-check-failed:earnings-selfcheck:gaps", "critical"),
+    ] + [("site-feed", code, "critical") for code in ("feed-stale:quotes", "feed-unavailable:quotes", "feed-stale:fx", "feed-unavailable:fx",
+                                                      "feed-unreachable:site-monitor", "feed-unavailable:site-monitor", "feed-unavailable:pt-stream")]
+    # Newly pushed: the members' 「更新が遅れています」 (lib/research/freshness.ts) standing for ten minutes, opened as a warning.
+    NEWLY_PUSHED = [("official-discovery", "discovery-poll-stale", "warning"), ("article-body", "body-fetch-stale", "warning")]
+    NO_LONGER_PUSHED = [
+        ("monitor", "worker-thread-dead", "critical"), ("monitor", "worker-thread-not-started", "critical"),
+        ("publication", "headline-translation-overdue", "critical"), ("publication", "official-research-overdue", "critical"),
+        ("deep-analysis", "deep-analysis-overdue:NBIS:copy-too-long", "critical"),
+        ("translation", "translation-failure-rate:headline:30", "critical"), ("translation", "translation-failure-rate:x:49", "critical"),
+        ("translation", "translation-failure-rate:research:90", "critical"),
+        ("earnings-patrol", "dive-mismatch", "critical"), ("earnings-patrol", "dive-mismatch.dive-stale", "critical"),
+        ("leveraged-etf", "leveraged-change:adjusted:1437.2:3.2:AAOI", "critical"), ("leveraged-etf", "leveraged-change:unknown:300.0:none:IRE", "critical"),
+        ("cron-check", "cron-check-failed:pro-compare:prices-2", "critical"), ("cron-check", "cron-check-failed:pro-compare:factors-1", "critical"),
+        ("cron-check", "cron-check-failed:pro-compare:price-talk-1", "critical"), ("cron-check", "cron-check-failed:pro-compare:unexplained-1", "critical"),
+        ("cron-check", "cron-check-failed:pro-compare:stale-4", "critical"), ("cron-check", "cron-check-failed:pro-compare:timeout", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:earnings-regressions.t-AVGO", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:earnings-site-unreadable", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:earnings-failed", "critical"), ("cron-check", "cron-check-failed:daily-checks:earnings-error", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-live", "critical"), ("cron-check", "cron-check-failed:daily-checks:watch-freshness", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-monitorHealth", "critical"),
+        ("cron-check", "cron-check-failed:daily-checks:watch-proCompare", "critical"), ("cron-check", "cron-check-failed:daily-checks:watch-error", "critical"),
+        ("cron-check", "cron-check-failed:production-watch:monitorHealth", "critical"),
+        ("cron-check", "cron-check-failed:earnings-selfcheck:regressions", "critical"),
+    ]
+    NEVER_PUSHED = [
+        ("backup", "backup-failed", "critical"), ("backup", "backup-overdue", "critical"), ("backup", "offsite-backup-failed", "critical"),
+        ("monitor", "worker-thread-failing", "critical"), ("translation", "translation-failure-rate:pulse:61", "critical"),
+        ("official-source", "http-503", "warning"), ("llm-cost", "daily-limit", "warning"), ("web-push", "web-push-stale", "warning"),
+        ("official-discovery", "priority-source-degraded", "warning"), ("article-body", "body-fetch-failed", "warning"),
+        ("publication", "headline-translation-exhausted", "warning"), ("publication", "official-research-review-overdue", "warning"),
+        ("earnings-patrol", "site-route-unavailable", "warning"), ("earnings-patrol", "source-unreadable", "warning"),
+        ("earnings-dive", "checks-failed", "warning"), ("earnings-reconcile", "mismatch", "warning"),
+        # a listed code with a severity the list does not name
+        ("monitor", "monitor-stale", "warning"), ("official-discovery", "discovery-all-sources-failing", "warning"),
+    ]
+
+    def subject(self, category, code):
+        if category == "cron-check":
+            return code.split(":")[1]
+        return {"translation": (code.split(":") + ["", ""])[1]}.get(category, "NVDA")
+
+    def test_dec_10_only_the_owner_push_list_reaches_the_phone(self):
+        """Owner, Dec 10: only what is truly dangerous, likely to bring member complaints, or must not stop."""
+        sender = lambda sub, msg: sent.append(msg) or 201
+        for category, code, severity in self.STILL_PUSHED + self.NEWLY_PUSHED:
+            with self.subTest(code=code):
+                claim = {**self.claim(severity=severity), "category": category, "subject": self.subject(category, code), "errorCode": code}
+                self.assertTrue(delivery.urgent(claim))
+                self.assertTrue(delivery.owner_push_label(claim))
+                sent = []
+                self.assertEqual(delivery.send_owner_push(claim, ['{}'], sender, now=self.NOW), 1)
+                self.assertTrue(sent[0]["title"].startswith((delivery.TAG_PROBLEM, delivery.TAG_ACTION)), sent[0]["title"])
+        for category, code, severity in self.NO_LONGER_PUSHED + self.NEVER_PUSHED:
+            with self.subTest(code=code):
+                claim = {**self.claim(severity=severity), "category": category, "subject": self.subject(category, code), "errorCode": code}
+                self.assertFalse(delivery.urgent(claim))
+                self.assertIsNone(delivery.owner_push_label(claim))
+                sent = []
+                self.assertEqual(delivery.send_owner_push(claim, ['{}'], sender, now=self.NOW), 0)
+                self.assertEqual(sent, [])
+                self.assertEqual(delivery.hold_decision({**claim, "incidentStatus": "open", "incidentRevision": 1, "revision": 1},
+                                                        self.NOW.isoformat(), self.NOW)[0], "send")
+
+    def test_dec_10_the_list_is_one_table_with_a_short_japanese_label_and_a_hold_for_flapping_conditions(self):
+        self.assertTrue(delivery.OWNER_PUSH)
+        for category, pattern, severities, label, seconds in delivery.OWNER_PUSH:
+            with self.subTest(pattern=pattern):
+                self.assertRegex(label, r"[ぁ-んァ-ン一-龥]")
+                self.assertLessEqual(len(label), 30)
+                self.assertTrue(set(severities) <= {"critical", "warning"})
+                self.assertLess(seconds, delivery.PUSH_MAX_AGE_SECONDS)  # a held opening is still young enough to be sent
+        holds = {pattern: seconds for _, pattern, _, _, seconds in delivery.OWNER_PUSH}
+        for flappy in ("monitor-stale", "discovery-poll-stale", "body-fetch-stale"):
+            self.assertGreaterEqual(holds[flappy], 10 * 60)
+
+    def test_dec_10_the_members_delay_notice_pushes_only_after_ten_minutes(self):
+        later = (self.NOW - timedelta(hours=3)).isoformat()
+        stale = {**self.claim(severity="warning"), "key": "discovery:worker", "category": "official-discovery", "errorCode": "discovery-poll-stale",
+                 "occurredAt": self.NOW.isoformat(), "incidentStatus": "open", "incidentRevision": 1, "revision": 1}
+        self.assertEqual(delivery.hold_decision(stale, later, self.NOW + timedelta(minutes=5))[0], "hold")
+        self.assertEqual(delivery.hold_decision({**stale, "incidentStatus": "resolved"}, later, self.NOW + timedelta(minutes=5))[0], "drop")
+        self.assertEqual(delivery.hold_decision({**stale, "incidentRevision": 2}, later, self.NOW + timedelta(minutes=11))[0], "drop")
+        self.assertEqual(delivery.hold_decision(stale, later, self.NOW + timedelta(minutes=10))[0], "send")
+        sent = []
+        self.assertEqual(delivery.send_owner_push(stale, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW + timedelta(minutes=10)), 1)
+
+    def test_dec_10_a_daily_report_names_on_the_phone_only_the_checks_for_the_owner(self):
+        claim = {**self.claim(), "key": "cron:daily-checks", "category": "cron-check", "subject": "daily-checks",
+                 "errorCode": "cron-check-failed:daily-checks:earnings-gaps.earnings-regressions.watch-monitorHealth.t-AVGO"}
+        sent = []
+        delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW)
+        self.assertEqual(sent[0]["title"], "【要対応】毎日の点検で1件が不合格です")
+        self.assertIn("AVGOがSECに決算を出しましたが", sent[0]["body"])
+        self.assertNotIn("資料に記載なし", sent[0]["body"])
+        self.assertNotIn("監視サーバー", sent[0]["body"])
+
+    def test_dec_10_one_push_per_incident_per_day(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        morning = datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc)   # 09:00 JST
+        self.assertFalse(delivery.pushed_today(db, "feed:quotes", morning))
+        delivery.note_pushed(db, "feed:quotes", morning)
+        self.assertTrue(delivery.pushed_today(db, "feed:quotes", morning + timedelta(hours=14)))   # 23:00 JST, the same day
+        self.assertFalse(delivery.pushed_today(db, "feed:quotes", morning + timedelta(hours=15)))  # 00:00 JST, the next day
+        self.assertFalse(delivery.pushed_today(db, "feed:fx", morning))
+
+    def test_dec_10_an_open_incident_that_now_shows_a_wrong_number_is_reopened_for_the_phone(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+          CREATE TABLE operational_incidents(incident_key TEXT PRIMARY KEY, category TEXT, subject TEXT, severity TEXT, status TEXT,
+            revision INTEGER, opened_at TEXT, last_seen_at TEXT, resolved_at TEXT, occurrences INTEGER, last_error_code TEXT);
+          CREATE TABLE incident_events(incident_key TEXT, revision INTEGER, at TEXT, event TEXT, severity TEXT, error_code TEXT);
+          CREATE TABLE incident_notification_outbox(incident_key TEXT, revision INTEGER, transition TEXT, created_at TEXT, status TEXT,
+            delivered_at TEXT, UNIQUE(incident_key, revision, transition));
+          INSERT INTO operational_incidents VALUES('earnings-patrol:NVDA','earnings-patrol','NVDA','critical','open',1,'t','t',NULL,1,'dive-mismatch');
+        """)
+        at = self.NOW.isoformat()
+        self.assertFalse(delivery.reopen_for_owner_push(db, "earnings-patrol:NVDA", "earnings-patrol", "NVDA", "dive-mismatch.dive-stale", at))
+        self.assertTrue(delivery.reopen_for_owner_push(db, "earnings-patrol:NVDA", "earnings-patrol", "NVDA", "dive-mismatch.eps-mismatch", at))
+        self.assertEqual(db.execute("SELECT status FROM operational_incidents").fetchone()[0], "resolved")
+        self.assertEqual(db.execute("SELECT status FROM incident_notification_outbox WHERE transition='resolved'").fetchone()[0], "delivered")
+        self.assertFalse(delivery.reopen_for_owner_push(db, "earnings-patrol:NVDA", "earnings-patrol", "NVDA", "eps-mismatch", at))
 
     def test_dec_2_what_is_not_pushed_is_only_counted_by_kind(self):
         rows = [("backup", "database", "backup-overdue", None), ("backup", "database", "backup-overdue", None),
@@ -276,6 +403,8 @@ class OwnerPushTests(unittest.TestCase):
         self.assertFalse(hasattr(delivery, "digest_message"), "no morning push text exists any more")
 
     def test_the_log_line_carries_only_fixed_codes(self):
-        line = json.loads(delivery.log_line({**self.claim(), "errorCode": "monitor-stale"}, "held"))
-        self.assertEqual(set(line), {"event", "key", "transition", "severity", "errorCode", "outcome"})
+        line = json.loads(delivery.log_line({**self.claim(), "category": "monitor", "errorCode": "monitor-stale"}, "held"))
+        self.assertEqual(set(line), {"event", "key", "transition", "severity", "errorCode", "ownerPush", "outcome"})
         self.assertEqual((line["event"], line["errorCode"], line["outcome"]), ("incident-push", "monitor-stale", "held"))
+        self.assertIn("更新が遅れています", line["ownerPush"])
+        self.assertIsNone(json.loads(delivery.log_line({**self.claim(), "category": "monitor", "errorCode": "worker-thread-dead"}, "silent"))["ownerPush"])

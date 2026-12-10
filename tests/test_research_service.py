@@ -3380,9 +3380,11 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=25)), "held")
         with monitor.connect(self.db_path) as db:
             monitor.resolve_operational_incident(db, "monitor:cycle", (start + timedelta(seconds=40)).isoformat())
-        # The hold ends; the incident is gone: the opening and its resolution are consumed without a push.
+        # The incident is gone: its resolution is consumed without a push, and so is the opening when its hold (Dec 10: monitor-stale
+        # must stand ten minutes) ends.
         self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=4)), "delivered")
-        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=4, seconds=5)), "delivered")
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=4, seconds=5)), None)
+        self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=10, seconds=25)), "delivered")
         self.assertEqual(pushed, [])
 
     def test_an_outage_that_outlasts_the_restart_hold_is_pushed_with_its_cause_and_its_recovery(self):
@@ -3390,16 +3392,16 @@ class ResearchServiceTests(unittest.TestCase):
         app = self.web_push_app(pushed)
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         with monitor.connect(self.db_path) as db:
-            monitor.record_operational_incident(db, "monitor:worker-threads", "monitor", "worker-threads", "critical",
-                                                "worker-thread-dead", (start + timedelta(seconds=30)).isoformat())
+            monitor.record_operational_incident(db, "feed:quotes", "site-feed", "quotes", "critical",
+                                                "feed-stale:quotes", (start + timedelta(seconds=30)).isoformat())
         self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), "held")
         self.assertEqual(self.deliver(app, pushed, start + timedelta(seconds=35)), None)  # not due again before the hold ends
         self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=3, seconds=31)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["【異常】監視サーバーの処理が1つ停止"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】株価が20分止まっています"])
         with monitor.connect(self.db_path) as db:
-            monitor.resolve_operational_incident(db, "monitor:worker-threads", (start + timedelta(minutes=10)).isoformat())
+            monitor.resolve_operational_incident(db, "feed:quotes", (start + timedelta(minutes=10)).isoformat())
         self.assertEqual(self.deliver(app, pushed, start + timedelta(minutes=10, seconds=5)), "delivered")
-        self.assertEqual(pushed[-1]["title"], "【復旧】監視サーバーの処理は再開しました")
+        self.assertEqual(pushed[-1]["title"], "【復旧】株価の更新は正常に戻りました")
 
     def test_an_outage_away_from_a_restart_outside_the_flap_categories_is_pushed_at_once(self):
         pushed = []
@@ -3407,10 +3409,10 @@ class ResearchServiceTests(unittest.TestCase):
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         at = start + timedelta(hours=2)
         with monitor.connect(self.db_path) as db:
-            monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
-                                                "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
+            monitor.record_operational_incident(db, "earnings-figures:MRVL", "earnings-figures", "MRVL", "critical",
+                                                "earnings-figures-missing:MRVL:no-parser", at.isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["【異常】NBISの決算の深掘りが未完成"])
+        self.assertEqual([m["title"] for m in pushed], ["【異常】MRVLの決算の数値が出ていません"])
 
     def test_dec_2_what_members_do_not_see_goes_to_the_morning_report_not_the_phone(self):
         """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
@@ -3420,10 +3422,13 @@ class ResearchServiceTests(unittest.TestCase):
         at = start + timedelta(hours=2)
         with monitor.connect(self.db_path) as db:
             monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
+            # Dec 10 (owner): a late deep analysis is not shown wrongly to members: kept in the incident store, not pushed.
+            monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
+                                                "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
             monitor.record_operational_incident(db, "translation:failure-rate", "translation", "pulse", "critical",
                                                 "translation-failure-rate:pulse:61", at.isoformat())
             monitor.record_operational_incident(db, "source:SNDK", "official-source", "SNDK", "warning", "http-503", at.isoformat())
-        for _ in range(3):
+        for _ in range(4):
             self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
         with monitor.connect(self.db_path) as db:
             monitor.resolve_operational_incident(db, "backup:database", (at + timedelta(minutes=10)).isoformat())
@@ -3434,6 +3439,7 @@ class ResearchServiceTests(unittest.TestCase):
         morning = datetime(2030, 1, 2, 22, 41, tzinfo=timezone.utc)  # 07:41 JST
         with monitor.connect(self.db_path) as db:
             rows = monitor.unpushed_openings(db, (at - timedelta(hours=1)).isoformat())
+        rows = [row for row in rows if row[0] != "deep-analysis"]
         self.assertEqual(len(rows), 3)
         out = io.StringIO()
         with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
@@ -3474,39 +3480,94 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual(len(taken), 1)
         slow = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"event": "web-push-slow"')]
         self.assertEqual(len(slow), 1)
-        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "readMs"})
+        self.assertEqual(set(slow[0]), {"event", "pollMs", "lockWaitMs", "lockHoldMs", "readMs"})
+        # Dec 10: the one hold only starts the snapshot the poll reads from (snapshot_read)
+        self.assertLess(slow[0]["lockHoldMs"], 1000)
         state = app.state["webPush"]
         self.assertGreaterEqual(state["maxPollMsSinceStart"], service.WEB_PUSH_SLOW_POLL_MS)
         self.assertEqual(state["slowPollsSinceStart"], 1)
 
     def test_a_warning_that_becomes_critical_while_open_alerts_once_with_its_cause(self):
-        """Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and never pushed."""
+        """Dec 1: publication:official-research opened as a warning on 11/29, became critical while open and never pushed. Dec 10: the
+        same escalation of an incident on the owner's list (an earnings page now showing a wrong figure)."""
         pushed = []
         app = self.web_push_app(pushed)
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         at = start + timedelta(hours=2)
-        key = "publication:official-research"
+        key = "earnings-patrol:NVDA"
         record = lambda severity, code, when: monitor.record_operational_incident(
-            db, key, "publication", "official-research", severity, code, when.isoformat())
+            db, key, "earnings-patrol", "NVDA", severity, code, when.isoformat())
         with monitor.connect(self.db_path) as db:
-            record("warning", "official-research-review-overdue", at)
-            self.assertEqual(record("critical", "official-research-overdue", at + timedelta(minutes=5)), "opened")
+            record("warning", "source-unreadable", at)
+            self.assertEqual(record("critical", "eps-mismatch", at + timedelta(minutes=5)), "opened")
         outcomes = [self.deliver(app, pushed, at + timedelta(minutes=5, seconds=5)) for _ in range(3)]
-        # The warning's opening and its close are consumed silently; the critical opening waits until the commentary is 15 minutes late
-        # (it opens 5 minutes late, Dec 2: pushed only when members have waited 15 minutes).
-        self.assertEqual(outcomes, ["delivered", "delivered", "held"])
-        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=14, seconds=5)), None)
-        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=15, seconds=5)), "delivered")
-        self.assertEqual([m["title"] for m in pushed], ["【異常】公式発表の解説が15分以上遅延"])
+        # The warning's opening and its close are consumed silently; the critical opening is pushed.
+        self.assertEqual(outcomes, ["delivered", "delivered", "delivered"])
+        self.assertEqual([m["title"] for m in pushed], ["【要対応】NVDAの決算の表示に問題があります"])
         with monitor.connect(self.db_path) as db:
             # Back to a warning and critical again in the same outage: no second alert.
-            record("warning", "official-research-review-overdue", at + timedelta(minutes=20))
-            self.assertEqual(record("critical", "official-research-overdue", at + timedelta(minutes=25)), "ongoing")
+            record("warning", "source-unreadable", at + timedelta(minutes=20))
+            self.assertEqual(record("critical", "eps-mismatch", at + timedelta(minutes=25)), "ongoing")
             monitor.resolve_operational_incident(db, key, (at + timedelta(minutes=30)).isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=5)), "delivered")
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=30, seconds=10)), None)
         self.assertEqual([m["title"] for m in pushed],
-                         ["【異常】公式発表の解説が15分以上遅延", "【復旧】公式発表の解説の遅れは解消しました"])
+                         ["【要対応】NVDAの決算の表示に問題があります", "【復旧】NVDAの決算の表示は正常に戻りました"])
+
+    def test_dec_10_one_push_per_incident_per_day_and_its_recovery_only_with_it(self):
+        """Owner, Dec 10: one push per incident per day; a reopening the same day stays in the logs and the incident store."""
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        # 10:00 JST on a day well after the start (outside the restart hold)
+        at = datetime.combine((start + timedelta(days=2)).date(), datetime.min.time(), timezone.utc) + timedelta(hours=1)
+        cycle = lambda opened, resolved: (
+            monitor.record_operational_incident(db, "feed:fx", "site-feed", "fx", "critical", "feed-stale:fx", opened.isoformat()),
+            monitor.resolve_operational_incident(db, "feed:fx", resolved.isoformat()))
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "feed:fx", "site-feed", "fx", "critical", "feed-stale:fx", at.isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "delivered")
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "feed:fx", (at + timedelta(minutes=20)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=20, seconds=5)), "delivered")
+        self.assertEqual([m["title"] for m in pushed], ["【異常】ドル円が30分止まっています", "【復旧】ドル円の更新は正常に戻りました"])
+        later = at + timedelta(hours=3)  # 13:00 JST, the same day: neither the opening nor its recovery is pushed
+        with monitor.connect(self.db_path) as db:
+            cycle(later, later + timedelta(minutes=20))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.deliver(app, pushed, later + timedelta(seconds=5)), "delivered")
+            self.assertEqual(self.deliver(app, pushed, later + timedelta(minutes=20, seconds=5)), "delivered")
+        self.assertEqual(len(pushed), 2)
+        self.assertEqual(json.loads(out.getvalue().splitlines()[0])["outcome"], "repeated")
+        tomorrow = at + timedelta(days=1)  # 10:00 JST the next day: a new alert
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "feed:fx", "site-feed", "fx", "critical", "feed-stale:fx", tomorrow.isoformat())
+        self.assertEqual(self.deliver(app, pushed, tomorrow + timedelta(seconds=5)), "delivered")
+        self.assertEqual(len(pushed), 3)
+
+    def test_dec_10_the_members_delay_notice_reaches_the_phone_only_after_ten_minutes(self):
+        """「更新が遅れています」 (discovery-poll-stale, a warning) that flaps stays off the phone; one that stands ten minutes is pushed."""
+        pushed = []
+        app = self.web_push_app(pushed)
+        start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
+        at = start + timedelta(hours=2)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "discovery:worker", "official-discovery", "worker", "warning", "discovery-poll-stale",
+                                                at.isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(seconds=5)), "held")
+        with monitor.connect(self.db_path) as db:
+            monitor.resolve_operational_incident(db, "discovery:worker", (at + timedelta(minutes=3)).isoformat())
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=5)), "delivered")
+        self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=6)), "delivered")
+        self.assertEqual(pushed, [], "a three-minute flap: no alert and no 「復旧」")
+        again = at + timedelta(minutes=30)
+        with monitor.connect(self.db_path) as db:
+            monitor.record_operational_incident(db, "discovery:worker", "official-discovery", "worker", "warning", "discovery-poll-stale",
+                                                again.isoformat())
+        self.assertEqual(self.deliver(app, pushed, again + timedelta(seconds=5)), "held")
+        self.assertEqual(self.deliver(app, pushed, again + timedelta(minutes=10, seconds=5)), "delivered")
+        self.assertEqual(len(pushed), 1)
 
     def test_a_resolution_whose_opening_was_only_a_warning_stays_silent(self):
         pushed = []

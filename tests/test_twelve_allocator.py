@@ -51,10 +51,26 @@ class Allocator(unittest.TestCase):
         self.assertTrue(a.grant(5, 'user'))  # 470 + 1 + 5: the previous minute's grants are not carried over
         self.assertEqual(len(reads), 2)
 
-    def test_an_unreadable_meter_grants_nothing_to_the_website(self):
+    def test_an_unreadable_meter_falls_back_to_the_own_count_under_the_plan(self):
+        # Owner, Dec 10 (twelve-stop-1210): Twelve Data's usage API failed from 05:16Z and every price on the site stopped.
         a = ta.Allocator(read_meter=lambda: None, clock=Clock())
-        self.assertFalse(a.grant(1, 'user'))
-        self.assertIsNone(a.usage())
+        self.assertTrue(a.grant(1, 'user'))  # members first
+        self.assertEqual(a.usage(), 1)
+        for _ in range(8):
+            self.assertTrue(a.grant(50, 'user'))
+        self.assertFalse(a.grant(80, 'user'))  # 401 + 80 is over the members' ceiling of 480: the plan still applies
+        self.assertTrue(a.grant(79, 'user'))
+        self.assertFalse(a.grant(1, 'warm'))  # the jobs still yield to members
+        self.assertEqual(a.stats['unknownMeter'], 12)
+
+    def test_a_meter_failure_is_kept_without_the_key(self):
+        body = json.dumps({'code': 500, 'message': 'Quota API is not available', 'status': 'error'}).encode()
+        def fail(request, timeout):
+            raise ta.urllib.error.HTTPError(request.full_url, 500, 'Internal Server Error', {}, __import__('io').BytesIO(body))
+        with patch.object(ta.urllib.request, 'urlopen', fail):
+            self.assertIsNone(ta.read_provider_meter({'TWELVE_DATA_API_KEY': 'k' * 32}))
+        self.assertEqual(ta.METER_FAILURE, {'reason': 'http-500', 'message': 'Quota API is not available'})
+        self.assertNotIn('k' * 32, json.dumps(ta.METER_FAILURE))
 
     def test_many_threads_asking_at_once_never_pass_the_ceiling(self):
         a = ta.Allocator(read_meter=lambda: 0, clock=Clock())
@@ -270,11 +286,11 @@ class Endpoint(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     post({'cost': 1, 'tier': 'critical'}, 'Bearer ' + 'x' * 40)
                 self.assertEqual(error.exception.code, 401)
-                # The meter cannot be read: nothing is granted, and the answer says why (RESOLUTE's alerts keep their own pace).
+                # The meter cannot be read: the minute is judged on the allocator's own count (Dec 10).
                 ta._installed = ta.Allocator(read_meter=lambda: None, clock=Clock())
                 with post({'cost': 50, 'tier': 'critical'}, 'Bearer ' + resolute) as response:
-                    self.assertEqual(json.loads(response.read()), {'ok': True, 'granted': False, 'reason': 'meter-unknown'})
-            self.assertEqual(ta.Allocator(read_meter=lambda: None, clock=Clock()).decide(5, 'user'), 'meter-unknown')
+                    self.assertEqual(json.loads(response.read()), {'ok': True, 'granted': True})
+            self.assertEqual(ta.Allocator(read_meter=lambda: None, clock=Clock()).decide(5, 'user'), 'granted')
             self.assertEqual(ta.Allocator(read_meter=lambda: 600, clock=Clock()).decide(5, 'user'), 'refused')
             self.assertEqual(ta.Allocator(read_meter=lambda: 0, clock=Clock()).decide(5, 'user'), 'granted')
             # A short token, or one equal to another monitor token, opens nothing.

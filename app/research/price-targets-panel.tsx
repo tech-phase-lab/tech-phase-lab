@@ -176,7 +176,10 @@ export default function PriceTargetsPanel({ lang, sample = null, heading = true,
     <FeedPagination page={current} pages={pages} ja={lang === "ja"} onChange={n => { turnPageInPlace((heading ? null : panelRef.current?.closest("main")?.querySelector("h1")?.closest("header")) ?? panelRef.current, listRef.current); setPage(n); }} />
     <div className={styles.footer}>
       <div className={styles.syncMeta}>
-        <span className={styles.refresh}>{delivery === "live" && <i aria-hidden="true" key={flash} className={styles.liveDot} />}{delivery === "live" ? t("新着を自動表示", "Live updates") : delivery === "polling" ? t("再接続中…", "Reconnecting…") : t("接続中…", "Connecting…")}</span>
+        {/* ● 新着を自動表示 from the first HTML (owner, Dec 10: 「新着を自動表示 が出てくるの遅い」). It had waited for the page's script, a
+            ticket request and the stream's first snapshot (2–4 s after the list) behind 「接続中…」; the list follows new items from the start
+            (the stream, or the shared feed read beside it), so the footer says so at once. 「再接続中…」 only after the stream has failed. */}
+        <span className={styles.refresh}>{delivery !== "polling" && <i aria-hidden="true" key={flash} className={styles.liveDot} />}{delivery === "polling" ? t("再接続中…", "Reconnecting…") : t("新着を自動表示", "Live updates")}</span>
       </div>
     </div>
   </section>;

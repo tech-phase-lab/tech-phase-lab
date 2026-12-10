@@ -45,17 +45,19 @@ function store(snapshot: WhaleSnapshot | null) {
 /** plan: null while membership is still being checked. The request starts then too (the API checks membership itself), so the
  * answer does not wait for the check; once the check answers PRO it is asked again only if that early answer was a refusal (a sign-in
  * still being restored). A FREE answer drops this browser's copy. */
-function useWhaleMoves(plan: "free" | "pro" | null) {
-  const [state, setState] = useState<State>("loading");
-  const [data, setData] = useState<WhaleSnapshot | null>(null);
+function useWhaleMoves(plan: "free" | "pro" | null, initial: WhaleSnapshot | null = null) {
+  // `initial`: the list the server drew into the first HTML for a member it confirmed (page.tsx). It is final: nothing is read again on
+  // open, so the list never switches after the page appears (owner, Dec 10).
+  const [state, setState] = useState<State>(initial ? "ready" : "loading");
+  const [data, setData] = useState<WhaleSnapshot | null>(initial);
   const [attempt, setAttempt] = useState(0);
   const [refused, setRefused] = useState(false);
   const stored = useStoredSnapshot();
   const allowed = plan !== "free";
   const ask = plan === "pro" && refused ? 1 : 0;
-  useEffect(() => { if (plan === "free") store(null); }, [plan]);
+  useEffect(() => { if (plan === "free") store(null); else if (initial) store(initial); }, [plan, initial]);
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || initial) return;
     const controller = new AbortController();
     // The first read may already be on its way from the page's first HTML (page.tsx, a reader with a session; lib/research/early-read.ts).
     const early = takeEarlyRead(WHALES_URL);
@@ -73,7 +75,7 @@ function useWhaleMoves(plan: "free" | "pro" | null) {
       })
       .catch(() => { if (!controller.signal.aborted && !readRaw()) setState("error"); });
     return () => controller.abort();
-  }, [allowed, attempt, ask]);
+  }, [allowed, attempt, ask, initial]);
   const shown = plan === "free" ? null : data ?? (state === "loading" ? stored : null);
   return { state: shown && state === "loading" ? "ready" as const : state, data: shown, retry: () => { setState("loading"); setAttempt(n => n + 1); } };
 }
@@ -209,17 +211,18 @@ export function WhalePanel({ data, tab, sort, onSort, ja, withYear = false }: { 
 
 export const whaleCredit = (tab: WhaleTab, ja: boolean) => ja ? `提供：SEC・FINRA${tab === "short" ? "・Twelve Data" : ""}` : `Data: SEC, FINRA${tab === "short" ? ", Twelve Data" : ""}`;
 
-export default function WhaleMovesScreen() {
+export default function WhaleMovesScreen({ initial = null }: { initial?: WhaleSnapshot | null }) {
   const memberPlan = useMemberDisplay();
   const settled = useMemberSettled();
   const owner = useOwnerAccount();
-  const plan = owner ? "pro" : memberPlan ?? (settled ? "free" : null);
+  // The server confirmed PRO (or an owner account) when it drew the list (`initial`): that answer stands while the browser's check catches up.
+  const plan = owner || initial ? "pro" : memberPlan ?? (settled ? "free" : null);
   const [lang, setLang] = useResearchLanguage();
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
   const [tab, setTab] = useState<WhaleTab>(DEFAULT_WHALE_TAB);
   const [sorts, setSorts] = useState<Record<WhaleTab, string>>(FIRST_SORTS);
-  const { state, data, retry } = useWhaleMoves(plan);
+  const { state, data, retry } = useWhaleMoves(plan, initial);
 
   return <ResearchToolShell lang={lang} setLang={setLang} title={t(WHALE_TRACKS.ja, WHALE_TRACKS.en)} showHeading={false} description="">
     <WhaleTracksSheet ja={ja}>

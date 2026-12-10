@@ -10,6 +10,7 @@ import { useOwnerAccount, useOwnerMode } from "./member-display-provider";
 import PushDiagnosticPanel from "./push-diagnostic-panel";
 import { PUSH_SW_OPTIONS, PUSH_SW_URL, reinstallPushWorker, type ContainerLike, type ReinstallResult } from "@/lib/research/push-sw-facts";
 import NotificationPageView, { type Preferences } from "./notification-page-view";
+import { deviceViewCookie, type DeviceView } from "@/lib/research/notification-device-view";
 import { enablePushDevice, PushEnableError, pushEnableReportLine, readyWithin, type PushEnableReport } from "@/lib/research/push-subscribe";
 /** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
  * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
@@ -29,9 +30,10 @@ type State = "checking" | "off" | "on" | "unknown" | "blocked" | "unsupported" |
 /** scope "resolute" (owner, Nov 17): the same part on RESOLUTE's ③ and ④ screens, worded 「この端末で受け取る」 for the RESOLUTE notices. */
 /** `onState` hears this device's settled state; `enableRef` gets a function that turns this device on, for a button elsewhere on the
  * page (RESOLUTE ③'s 「スマホ通知がオフです［オンにする］」 banner, owner Nov 25). Call it inside the tap, so the permission prompt can show. */
-export default function NotificationSettings({ lang, initiallyOpen = false, page = false, scope = "research", onState, enableRef, initialAccess }: { lang: Language; initiallyOpen?: boolean; page?: boolean; scope?: "research" | "resolute";
+export default function NotificationSettings({ lang, initiallyOpen = false, page = false, scope = "research", onState, enableRef, initialAccess, initialDevice = null }: { lang: Language; initiallyOpen?: boolean; page?: boolean; scope?: "research" | "resolute";
   onState?: (state: State) => void; enableRef?: { current: (() => void) | null };
-  /** The page's server-side answer (notifications/page.tsx), so a FREE member with RESOLUTE never sees the PRO rows while this checks. */ initialAccess?: { pro: boolean; resolute: boolean } }) {
+  /** The page's server-side answer (notifications/page.tsx), so a FREE member with RESOLUTE never sees the PRO rows while this checks. */ initialAccess?: { pro: boolean; resolute: boolean };
+  /** This device's last settled view from the page's cookie (lib/research/notification-device-view.ts, speed Dec 10): the server's HTML draws it. */ initialDevice?: DeviceView | null }) {
   const resoluteScope = scope === "resolute";
   const ownerMode = useOwnerMode();
   const ownerAccount = useOwnerAccount();
@@ -56,7 +58,9 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   const [refresh, setRefresh] = useState(0);
   // Per-device choices live on the server. Nothing stored in this browser is ever sent back.
   // The last settled device state is remembered only to draw the card at once; the check below has the final say.
-  const remembered = useSyncExternalStore(() => () => {}, readDeviceState, () => "");
+  // The server's HTML (and the hydrating render) use the page's cookie; the browser then reads its own copy, which says the same.
+  const serverDevice = page ? initialDevice : null;
+  const remembered = useSyncExternalStore(() => () => {}, () => readDeviceState() || serverDevice?.state || "", () => serverDevice?.state ?? "");
   const [starting, setStarting] = useState(false);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [prefsState, setPrefsState] = useState<"idle" | "loading" | "ready" | "error" | "unsupported">("idle");
@@ -337,11 +341,14 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   const shownState: State = state === "checking" ? remembered === "on" ? "on" : "off" : state;
   useEffect(() => {
     if (state === "on" || state === "off") { try { localStorage.setItem(DEVICE_KEY, state); } catch { /* storage may be blocked */ } }
-  }, [state]);
+    // Off: the cookie says so (no settings to draw). On: written with the settings below, once they have come.
+    if (page && state === "off") { try { document.cookie = deviceViewCookie({ state: "off", access }); } catch { /* cookies blocked */ } }
+  }, [state, page, access]);
   // The page (speed, Dec 9: the screen visibly switched while opening): the server's HTML cannot know this device, so the settings are
   // drawn only in the browser, and only once they are final: at once from this device's last view (remembered on/off, settings and
   // rows), otherwise when the check has answered, or after SETTLE_WAIT_MS at the latest.
-  const keptRaw = useSyncExternalStore(noStore, readDeviceView, () => "");
+  const serverView = serverDevice?.state === "on" && serverDevice.prefs ? JSON.stringify({ prefs: serverDevice.prefs, access: serverDevice.access }) : "";
+  const keptRaw = useSyncExternalStore(noStore, () => readDeviceView() || serverView, () => serverView);
   const kept = (() => { try { const value = keptRaw ? JSON.parse(keptRaw) as { prefs?: Preferences; access?: typeof access } : null; return value && typeof value === "object" ? value : null; } catch { return null; } })();
   const inBrowser = useSyncExternalStore(noStore, () => true, () => false);
   const [waited, setWaited] = useState(false);
@@ -349,12 +356,15 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
   useEffect(() => {
     if (!page || state !== "on" || prefsState !== "ready" || !prefs) return;
     try { localStorage.setItem(VIEW_KEY, JSON.stringify({ prefs, access })); } catch { /* storage may be blocked */ }
+    try { document.cookie = deviceViewCookie({ state: "on", prefs, access }); } catch { /* cookies blocked: the next open waits for the script as before */ }
   }, [page, state, prefsState, prefs, access]);
   const checking = state === "checking" || (state === "on" && (prefsState === "idle" || prefsState === "loading") && !prefs);
   const keptPrefs = !prefs && checking && shownState === "on" && kept?.prefs ? kept.prefs : null;
   const shownAccess = state === "checking" && kept?.access ? kept.access : access;
   const settledView = !checking || remembered === "off" || !!keptPrefs;
-  const pending = !inBrowser || (!settledView && !waited);
+  // Without the page's cookie the server cannot know this device, so its HTML keeps the settings back until the browser has its own copy;
+  // with the cookie (a settled view: off, or on with its settings) the first HTML is already the final view (speed, Dec 10).
+  const pending = (!inBrowser && !serverDevice) || (!settledView && !waited);
   // iPhone's home-screen app sometimes drops the device's push registration on its own. If this device was on, the permission is still
   // granted and the check now says off, register it again quietly (once per visit) instead of leaving it off until a person notices.
   const wasOn = useRef<boolean | null>(null);

@@ -142,7 +142,9 @@ class IncidentWatchSplitTests(unittest.TestCase):
                 self.assertEqual(len(holds), 1)
                 app.sync_health_incidents()
             self.assertEqual(sorted(set(calls)), sorted(self.MODULES))
-            self.assertEqual(len(holds), 3)  # the monitor's own checks, then the module checks after a release
+            # the monitor's own checks, then (Dec 10) per module (six and the home-news check on the first call) one short hold that
+            # starts its read's snapshot and one that writes its incident (snapshot_read)
+            self.assertEqual(len(holds), 1 + 1 + 2 * (len(self.MODULES) + 1))
 
     def test_watch_loop_runs_module_checks_every_thirty_seconds(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -278,7 +280,7 @@ class StateDetailTests(unittest.TestCase):
             app = service.AutomaticMonitor(Path(folder) / "monitor.sqlite", Path(folder) / "snapshot.json")
             details, cores = [], []
             real_detail, real_core = app.public_state_detail, app.public_state_core
-            with patch.object(app, "public_state_detail", side_effect=lambda db: details.append(1) or real_detail(db)), \
+            with patch.object(app, "public_state_detail", side_effect=lambda db=None: details.append(1) or real_detail(db)), \
                     patch.object(app, "public_state_core", side_effect=lambda state, db: cores.append(1) or real_core(state, db)):
                 first = app.public_state(detail_max_age=60)
                 second = app.public_state(detail_max_age=60)

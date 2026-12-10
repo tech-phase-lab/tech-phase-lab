@@ -1355,12 +1355,21 @@ def diagnostics(db):
               ORDER BY j.event_id DESC LIMIT 20''')]}
 
 
-def sync_incident(db, env=None, reference=None):
+def incident_delivery(db, reference, *, read_only=False):
+    """What sync_incident decides from. read_only=True after signals.prepare_official_updates(db, reference) (the writes the
+    published-updates read makes first), so the rest only reads."""
+    rows=candidates(db,reference,read_only=read_only)
+    published={r['id'] for r,_,_ in validated_publications(db,rows)}
+    return delivery_diagnostics(db,reference,rows,published)
+
+
+def sync_incident(db, env=None, reference=None, *, delivery=None):
+    """Dec 10: `delivery` is what incident_delivery(db, reference) read
+    (the monitor reads it on a snapshot off the shared lock); None reads it here, as before."""
     schema(db)
     reference=reference or datetime.now(timezone.utc)
-    rows=candidates(db,reference)
-    published={r['id'] for r,_,_ in validated_publications(db,rows)}
-    delivery=delivery_diagnostics(db,reference,rows,published)
+    if delivery is None:
+        delivery=incident_delivery(db,reference)
     config=headline_translation.configuration(os.environ if env is None else env,now=reference.timestamp())
     # A terminal review needs human attention, not another paid attempt. Keep
     # its overdue delivery visible (as a warning) even when the automatic queue becomes empty.

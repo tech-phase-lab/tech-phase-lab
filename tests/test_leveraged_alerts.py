@@ -67,7 +67,8 @@ class LeveragedAlertsTests(unittest.TestCase):
         messages = {}
         for key, code in self.db.execute("SELECT incident_key, last_error_code FROM operational_incidents"):
             claim = {"key": key, "category": "leveraged-etf", "subject": key.split(":")[1], "transition": "opened", "errorCode": code, "severity": "critical"}
-            self.assertTrue(incident_delivery.urgent(claim))
+            # Dec 10 (owner): only a change still shown beyond 100% (a wrong figure on members' screens) reaches the phone.
+            self.assertEqual(incident_delivery.urgent(claim), claim["subject"] == "APLX")
             messages[claim["subject"]] = incident_delivery.push_message(claim)
         self.assertEqual(messages["AAOX"]["title"], "【要対応】レバETF AAOXの前日比が+1437.2%")
         self.assertIn("対象株AAOI", messages["AAOX"]["body"])
@@ -80,11 +81,15 @@ class LeveragedAlertsTests(unittest.TestCase):
     def test_resolution_is_never_pushed_and_opening_is(self):
         sent = []
         sender = lambda subscription, message: sent.append(message["title"]) or 201
-        base = {"key": "leveraged-etf:AAOX:20261203", "category": "leveraged-etf", "subject": "AAOX", "severity": "critical",
-                "occurredAt": NOW.isoformat(), "errorCode": "leveraged-change:adjusted:1437.2:3.2:AAOI"}
+        base = {"key": "leveraged-etf:APLX:20261203", "category": "leveraged-etf", "subject": "APLX", "severity": "critical",
+                "occurredAt": NOW.isoformat(), "errorCode": "leveraged-change:over-100:-250.0:-150.5:APLD"}
         self.assertEqual(incident_delivery.send_owner_push({**base, "transition": "resolved"}, ["{}"], sender, NOW), 0)
         self.assertEqual(incident_delivery.send_owner_push({**base, "transition": "opened"}, ["{}"], sender, NOW), 1)
-        self.assertEqual(sent, ["【要対応】レバETF AAOXの前日比が+1437.2%"])
+        self.assertEqual(sent, ["【要対応】レバETF APLXの前日比が-250.0%"])
+        # Dec 10: a corrected (adjusted) or blanked (unknown) change shows nothing wrong: kept in the incident store, not pushed.
+        adjusted = {**base, "subject": "AAOX", "errorCode": "leveraged-change:adjusted:1437.2:3.2:AAOI", "transition": "opened"}
+        self.assertEqual(incident_delivery.send_owner_push(adjusted, ["{}"], sender, NOW), 0)
+        self.assertEqual(len(sent), 1)
 
     def test_warm_answer_carries_the_alerts_to_the_monitor(self):
         class FakeResponse(io.BytesIO):
