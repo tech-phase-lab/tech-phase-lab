@@ -30,7 +30,7 @@ import issuer_result_flash as flash
 import monitor
 import release_extras
 
-VERSION = 'refill-v1'
+VERSION = 'refill-v2'
 LIVE = flash.WINDOW   # younger rows are re-read by the live flash itself
 MAX_FACTS = 16
 AMOUNT = re.compile(r'^(NT\$|\$|€|₩)?(-?)(\d+(?:\.(\d+))?)([BMKT]?)$')
