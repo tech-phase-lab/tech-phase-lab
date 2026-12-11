@@ -27,7 +27,7 @@ test('PLAN_MISMATCH names each failed check and the observed plan facts', () => 
   p.taxes = { percentage: '10', inclusive: false };
   const error = refusal(p);
   assert.equal(error.message, 'PLAN_MISMATCH');
-  assert.deepEqual({ ...error.detail }, { mismatch: 'taxes,setup_fee,auto_bill_outstanding', expectedIntervalUnit: 'YEAR', expectedCurrency: 'JPY',
+  assert.deepEqual({ ...error.detail }, { mismatch: 'taxes,setup_fee', expectedIntervalUnit: 'YEAR', expectedCurrency: 'JPY',
     expectedValue: '29800', planIdMatches: true, planStatus: 'ACTIVE', planQuantitySupported: false, planCycles: 1, planTenureType: 'REGULAR',
     planSequence: 1, planTotalCycles: 0, planIntervalUnit: 'YEAR', planIntervalCount: 1, planPriceCurrency: 'JPY', planPriceValue: '29800.0',
     planSetupFee: true, planSetupFeeCurrency: 'JPY', planSetupFeeValue: '100', planTaxes: true, planTaxPercentage: '10', planTaxInclusive: false,
@@ -45,7 +45,7 @@ test('each original condition is still refused and reported by its own name', ()
     ['tiers', p => { p.billing_cycles[0].pricing_scheme.tiers = [{ starting_quantity: '1' }]; }],
     ['taxes', p => { p.taxes = { percentage: '0', inclusive: false }; }],
     ['setup_fee', p => { p.payment_preferences.setup_fee = { currency_code: 'USD', value: '0' }; }],
-    ['auto_bill_outstanding', p => { delete p.payment_preferences.auto_bill_outstanding; }],
+    ['auto_bill_outstanding', p => { p.payment_preferences.auto_bill_outstanding = 'true'; }],
   ]) {
     const p = plan(); change(p);
     assert.equal(refusal(p).detail.mismatch, name, name);
@@ -56,7 +56,19 @@ test('each original condition is still refused and reported by its own name', ()
   // A plan of several cycles reports the count and the first cycle; a missing plan still refuses.
   const two = plan(); two.billing_cycles.unshift({ tenure_type: 'TRIAL', sequence: 1, total_cycles: 1, frequency: { interval_unit: 'MONTH', interval_count: 1 } });
   assert.equal(refusal(two).detail.planCycles, 2); assert.equal(refusal(two).detail.planTenureType, 'TRIAL');
-  assert.match(refusal(null).detail.mismatch, /^id,status,cycles,auto_bill_outstanding$/);
+  assert.match(refusal(null).detail.mismatch, /^id,status,cycles$/);
+});
+
+test('Dec 7 production: auto_bill_outstanding true or false is accepted, and a missing value takes PayPal\'s default', () => {
+  const yearly = plan('JPY', 'year'); yearly.payment_preferences.auto_bill_outstanding = true;
+  assert.equal(assertPlan(yearly, ids.JPY_YEAR, 'JPY', 'year').minor, 29800);
+  const monthly = plan('JPY', 'month'); monthly.payment_preferences.auto_bill_outstanding = false;
+  assert.equal(assertPlan(monthly, ids.JPY, 'JPY', 'month').minor, 2980);
+  const missing = plan(); delete missing.payment_preferences.auto_bill_outstanding;
+  assert.equal(assertPlan(missing, ids.JPY_YEAR, 'JPY', 'year').minor, 29800);
+  // Another failed check still reports the value.
+  yearly.status = 'INACTIVE';
+  assert.equal(refusal(yearly).detail.planAutoBillOutstanding, true);
 });
 
 test('free text in a plan never reaches the detail', () => {

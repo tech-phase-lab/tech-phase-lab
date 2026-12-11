@@ -148,7 +148,9 @@ export function assertPlan(plan, id, currency, period = 'month') {
     ['pricing_model', one && Boolean(cycle?.pricing_scheme?.pricing_model)], ['tiers', one && Boolean(cycle?.pricing_scheme?.tiers?.length)],
     ['taxes', Boolean(plan?.taxes && (!/^(0|0\.0+)$/.test(String(plan.taxes.percentage)) || plan.taxes.inclusive !== true))],
     ['setup_fee', Boolean(plan?.payment_preferences?.setup_fee && !moneyMatches(plan.payment_preferences.setup_fee, { ...q, value: '0' }))],
-    ['auto_bill_outstanding', plan?.payment_preferences?.auto_bill_outstanding !== false],
+    // auto_bill_outstanding may be true (PayPal's default: an unpaid cycle is billed with the next one) or false; the live
+    // yearly JPY plan has it true (Dec 7 PLAN_MISMATCH). Only a value that is not a boolean is refused; planFacts still reports it.
+    ['auto_bill_outstanding', plan?.payment_preferences?.auto_bill_outstanding !== undefined && typeof plan.payment_preferences.auto_bill_outstanding !== 'boolean'],
   ];
   const failed = checks.filter(([, bad]) => bad).map(([name]) => name);
   if (failed.length) throw new PlanMismatch({ mismatch: failed.join(','), ...planFacts(plan, id, q, unit) });
