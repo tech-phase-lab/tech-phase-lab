@@ -13,7 +13,7 @@ import {reconciliationService} from './settlement.mjs';
 import {webhookService} from './webhook.mjs';
 import {cardWiring} from './card-wiring.mjs';
 import {robotPaymentConfig} from './robot-payment.mjs';
-import {cardPaymentMailWorker,clerkUsers,signupMailProvider,signupMailWorker} from './signup-mail.mjs';
+import {cardPaymentMailWorker,clerkUsers,proBankNoticeWorker,proRenewalMailWorker,signupMailProvider,signupMailWorker} from './signup-mail.mjs';
 export function liveRuntime(env){
  let cached,pool;
  return {
@@ -23,7 +23,7 @@ export function liveRuntime(env){
    const store=billingStore(pool,'live',{cardGrace:robotPaymentConfig(env).enabled}),paypal=createPaypal(config);
    const reconciliation=reconciliationService({store,paypal,plans:config.plans});
    const card=cardWiring({env,pool,store,mode:'live',termsVersion:'pro-live-v1'});
-   cached={card,buyers:()=>proBuyerList(pool),accountDeletionCheck:userId=>accountDeletionCheck({store,paypal,plans:config.plans},userId),accountContract:userId=>accountContract({store,paypal,plans:config.plans,card},userId),store,reconciliation,abuse:billingAbuse(pool),recoveryQueue:liveRecoveryQueue(pool),checkout:checkoutService({store,paypal,termsVersion:'pro-live-v1'}),webhook:webhookService({store,paypal,reconciliation,allowedUser:liveMember})};return cached;
+   cached={card,buyers:()=>proBuyerList(pool),accountDeletionCheck:userId=>accountDeletionCheck({store,paypal,plans:config.plans,bankWaiting:card?.bank?async id=>(await card.bank.pending(id)).orderId:null},userId),accountContract:userId=>accountContract({store,paypal,plans:config.plans,card},userId),store,reconciliation,abuse:billingAbuse(pool),recoveryQueue:liveRecoveryQueue(pool),checkout:checkoutService({store,paypal,termsVersion:'pro-live-v1'}),webhook:webhookService({store,paypal,reconciliation,allowedUser:liveMember})};return cached;
   },
   /** PRO signup confirmation email, one run (server.mjs runs it every few minutes). Off unless TECH_PHASE_SIGNUP_MAIL_ENABLED is
    * exactly "true"; then it needs TECH_PHASE_CLERK_SECRET_KEY (production Clerk), TECH_PHASE_RESEND_API_KEY, TECH_PHASE_MAIL_FROM,
@@ -35,10 +35,15 @@ export function liveRuntime(env){
    const mail={pool,mode:'live',enabled:true,origin:origin.origin,getUser:clerkUsers({secretKey:env.TECH_PHASE_CLERK_SECRET_KEY}),
     provider:signupMailProvider({apiKey:env.TECH_PHASE_RESEND_API_KEY,from:env.TECH_PHASE_MAIL_FROM})};
    const report=await signupMailWorker(mail)();
+   // Renewal reminders for a bank-paid PRO year (~30 and ~7 days before it ends; owner Dec 11). Same flag; inert until 019 is applied.
+   // Runs whatever the card flag says: a bank-paid member may renew by PayPal too.
+   let renewal;try{renewal=await proRenewalMailWorker(mail)();}catch{renewal={error:'PRO_RENEWAL_MAIL_UNAVAILABLE'};}
    // Card payment emails (failed charge / PRO stopped), same flag; only while card payments are on. Needs db/tech-phase/016.
-   if(!robotPaymentConfig(env).enabled)return report;
+   if(!robotPaymentConfig(env).enabled)return {...report,renewal};
    let card;try{card=await cardPaymentMailWorker(mail)();}catch{card={error:'CARD_PAYMENT_MAIL_UNAVAILABLE'};}
-   return {...report,card};
+   // 「お振り込みは不要になりました」 for a PRO bank order cancelled by another purchase (018). Same flag; inert until 018 is applied.
+   let bank;try{bank=await proBankNoticeWorker(mail)();}catch{bank={error:'PRO_BANK_NOTICE_UNAVAILABLE'};}
+   return {...report,card,bank,renewal};
   }:null,
   async close(){await pool?.end();}
  };

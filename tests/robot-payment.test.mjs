@@ -305,7 +305,14 @@ test('web kickback gateway: source IP, optional token, shape, dispatch by order 
   assert.equal(kickbackSource(new Headers({'x-forwarded-for': RP_IP})), null);
   // Optional path token.
   const tokenEnv = {...ON, ROBOT_PAYMENT_KICKBACK_TOKEN: 'k'.repeat(40)};
-  assert.equal((await handleCardKickback(req(ok), 'payment', null, tokenEnv, forward)).status, 404);
+  const tokenLogs = [];
+  assert.equal((await handleCardKickback(req(ok), 'payment', null, tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  assert.equal((await handleCardKickback(req(ok, RP_IP, 'auto'), 'auto', 'x'.repeat(40), tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  // A registered URL without the token, from ROBOT PAYMENT's address, is logged (never the token itself); anyone else is silent.
+  assert.deepEqual(tokenLogs, [{event: 'ROBOT_PAYMENT_KICKBACK_REFUSED', reason: 'token', kind: 'payment', tokenPresent: false},
+    {event: 'ROBOT_PAYMENT_KICKBACK_REFUSED', reason: 'token', kind: 'auto', tokenPresent: true}]);
+  assert.equal((await handleCardKickback(req(ok, '203.0.113.9'), 'payment', null, tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  assert.equal(tokenLogs.length, 2);
   assert.equal((await handleCardKickback(req(ok), 'payment', 'k'.repeat(40), tokenEnv, forward)).status, 200);
   // The ledger refused it or was down: no HTML, so it shows as 通知エラー and can be re-sent.
   const failing = {pro: async () => ({status: 409, result: {error: 'payment-mismatch'}}), resolute: async () => { throw Error('down'); }};
@@ -591,7 +598,7 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await React.act(async () => { subscribe.click(); });
     const sheet = document.querySelector('[data-pay-sheet]');
-    assert.ok(sheet); assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPal.*銀行口座からも払えます/);
+    assert.ok(sheet); assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPal.*PayPalのアカウントで支払う/);
     await React.act(async () => { sheet.querySelector('[data-pay="paypal"]').click(); });
     assert.equal(document.querySelector('[data-pay-sheet]'), null);
     assert.deepEqual(calls.at(-1).slice(0, 3), ['paypal', 'USD', 'year']);
@@ -610,7 +617,7 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
     m = await mount({ja: false, onSubscribe: () => {}, onCardSubscribe: () => {}});
     assert.equal(document.querySelector('[data-subscribe]').textContent, 'Subscribe');
     await React.act(async () => { document.querySelector('[data-consent] input').click(); document.querySelector('[data-subscribe]').click(); });
-    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*You can also pay from a bank account/);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*Pay with your PayPal account/);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];

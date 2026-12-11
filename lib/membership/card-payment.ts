@@ -2,7 +2,7 @@
 // Everything here is inert unless ROBOT_PAYMENT_ENABLED=true and ROBOT_PAYMENT_STORE_ID are set (default OFF).
 import { isOwnerAccount } from "./entitlements.ts";
 import {
-  bankVisible, cardVisible, kickbackSourceAllowed, parseKickback, robotPaymentConfig,
+  bankVisible, cardVisible, kickbackSourceAllowed, parseKickback, proBankVisible, robotPaymentConfig,
 } from "../../services/tech-phase-billing/robot-payment.mjs";
 
 type Env = Record<string, string | undefined>;
@@ -14,6 +14,12 @@ export function cardCheckoutAllowed(env: Env, userId: string | null | undefined)
  * The owner accounts always (AGENTS.md: the owner can use every feature). Whether the database is ready is the payment service's answer. */
 export function bankCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
   return Boolean(userId) && bankVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
+}
+/** Tech Phase PRO yearly by bank transfer (owner, Dec 11): exactly the members who see RESOLUTE's bank row (the card audience,
+ * ROBOT_PAYMENT_BANK_ENABLED), so it goes public together with card; ROBOT_PAYMENT_PRO_BANK_ENABLED=false closes it alone. The owner
+ * accounts always (AGENTS.md). Yearly only, yen only, Japanese only (the sheet decides that). The billing service checks its table. */
+export function proBankCheckoutAllowed(env: Env, userId: string | null | undefined): boolean {
+  return Boolean(userId) && proBankVisible(robotPaymentConfig(env), userId, isOwnerAccount(userId));
 }
 /** RESOLUTE card purchase without an account (owner pack resolute-paysheet-1209 §3): the same audience gate as members' card, but a
  * guest has no user id, so only while card is open to everyone (ROBOT_PAYMENT_AUDIENCE=everyone). In testers-only mode the card row is
@@ -44,8 +50,14 @@ export async function handleCardKickback(request: Request, kind: string, token: 
   if (request.method !== "GET" || (kind !== "payment" && kind !== "auto")) return plain(404);
   // Optional extra secret in the URL (ROBOT_PAYMENT_KICKBACK_TOKEN). When set, the registered URLs must end with /<token>.
   const expected = env.ROBOT_PAYMENT_KICKBACK_TOKEN;
-  if (expected ? token !== expected : token !== null) return plain(404);
   const source = kickbackSource(request.headers);
+  if (expected ? token !== expected : token !== null) {
+    // From ROBOT PAYMENT's own address but on the wrong path: the URL registered in ROBOT PAYMENT's settings (決済結果通知URL or
+    // 自動課金結果通知URL) lacks or has a different token, and that payment would never reach the ledger. Logged (never the token) so
+    // it is seen before launch; anyone else still gets a silent 404.
+    if (source && kickbackSourceAllowed(config, source)) log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "token", kind, tokenPresent: token !== null });
+    return plain(404);
+  }
   if (!source || !kickbackSourceAllowed(config, source)) {
     // The address is ROBOT PAYMENT's or an attacker's; never a member's personal data. Logged so a changed source can be added.
     log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "source", source });

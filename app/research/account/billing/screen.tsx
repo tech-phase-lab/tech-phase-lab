@@ -4,7 +4,7 @@ import Link from "next/link";
 import ResearchToolShell from "../../research-tool-shell";
 import { useResearchLanguage } from "../../use-research-language";
 import { useIdentityRefresh } from "../../identity-provider";
-import { billingRequest, billingReturn, billingSummary, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, proThanksUrl, resoluteBankUrl, resoluteCardReturnUrl, verifyBillingReturn } from "@/lib/membership/billing-client";
+import { billingRequest, billingReturn, billingSummary, cardReturnFromUrl, clearPendingCardCheckout, pendingCardCheckout, proBankUrl, proThanksUrl, resoluteBankUrl, resoluteCardReturnUrl, returnTarget, verifyBillingReturn } from "@/lib/membership/billing-client";
 import { rememberOffer } from "../../pro-offer-card";
 import { getJson, readContract, rpFormUrl, type Contract } from "../account-data";
 import CardStopGuide from "../cancel/card-stop";
@@ -55,7 +55,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
     (Boolean(cardReturnFromUrl(window.location.search) ?? pendingCardCheckout()) || Boolean(billingReturn(window.location.search).id)), () => false);
   useEffect(() => {
     if (preview || mode !== "live") return;
-    const returned = cardReturnFromUrl(window.location.search), pending = returned ?? pendingCardCheckout(), paypal = billingReturn(window.location.search);
+    const returned = cardReturnFromUrl(window.location.search), pending = returnTarget(returned, pendingCardCheckout()), paypal = billingReturn(window.location.search);
     // ROBOT PAYMENT appends its result (payment and auto-charge numbers) to this URL. It is never trusted (only the kickback
     // counts); take it out of the address bar and history.
     if (new URLSearchParams(window.location.search).has("cod")) window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -64,6 +64,8 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
       clearPendingCardCheckout();
       // A RESOLUTE bank transfer (バンクチェック) goes on to お振込のご案内, which waits there for ROBOT PAYMENT's 受付 notice.
       if (pending.kind === "resolute-bank") { window.location.replace(resoluteBankUrl(pending.id)); return; }
+      // A Tech Phase PRO yearly bank transfer (owner, Dec 11): its own お振込のご案内.
+      if (pending.kind === "pro-bank") { window.location.replace(proBankUrl(pending.id)); return; }
       window.location.replace(pending.kind === "resolute" ? resoluteCardReturnUrl(language, pending.id, returned?.gid) : proThanksUrl(language, { card: pending.id, gid: returned?.gid }));
       return;
     }
@@ -126,7 +128,11 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
   const card = contract?.paymentMethod?.provider === "card" ? contract.card ?? null : null;
   const method = () => contract && <>
     <h2 className={styles.label}>{t("お支払い方法", "Payment method")}</h2>
-    {contract.paymentMethod?.provider === "card"
+    {contract.paymentMethod?.provider === "bank"
+      // PRO yearly paid by bank transfer (owner, Dec 11): one year, no automatic renewal; nothing to change.
+      ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">BANK</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span></div>
+        <p className={styles.empty} data-bank-term="">{t("有効期限", "Valid until")} {contract.accessExpiresAt ? dayLabel(contract.accessExpiresAt, ja) : "—"}・{t("自動更新なし", "No automatic renewal")}</p></>
+      : contract.paymentMethod?.provider === "card"
       // Card (ROBOT PAYMENT): 「変更」 opens ROBOT PAYMENT's card-change form, which asks for these two numbers. English readers get the
       // form's English version, lang=en (owner, Dec 5; checked on the real form: "Information Change Form", button "Next").
       ? <><div className={styles.method}><span className={styles.pp} aria-hidden="true">CARD</span><span className={styles.methodText}>{methodLabel(contract.paymentMethod, ja)}</span>

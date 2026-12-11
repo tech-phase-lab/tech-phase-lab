@@ -12,7 +12,7 @@ export type Contract = {
   /** When the PayPal subscription started; null when PayPal did not say. */
   startedAt: string | null;
   /** PayPal is the only way to pay. brand/last4 only when PayPal itself returns the card (never made up). */
-  paymentMethod: { provider: "paypal" | "card"; brand: string | null; last4: string | null } | null;
+  paymentMethod: { provider: "paypal" | "card" | "bank"; brand: string | null; last4: string | null } | null;
   /** A card (ROBOT PAYMENT) contract: the numbers ROBOT PAYMENT's own card-change and stop forms ask for, and their links. */
   card?: CardInfo | null;
   /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
@@ -20,6 +20,9 @@ export type Contract = {
   /** Yearly plan eligibility from the billing service (owner, Dec 7: yearly is for first-time PRO members only). false: this member
    * has a recorded Tech Phase PRO payment and a yearly checkout is refused (409 yearly-first-time-only); null: not known. Not shown yet. */
   yearlyEligible?: boolean | null;
+  /** Renewing a bank-paid PRO year (owner, Dec 11): true from 30 days before that access ends and after it lapsed, when the member may
+   * buy the next year (bank transfer, card or PayPal); the account page then shows 「PROを続ける（年額 ¥29,800）」. false / null: not shown. */
+  bankRenewal?: boolean | null;
   /** "approval-pending": a checkout the member opened (PayPal or card) but never approved or paid; nothing was charged and it is not
    * a contract (billing account-view.mjs, #1205/#1214). The member can start a new checkout (production, Dec 7). Anything else: null. */
   reason?: "approval-pending" | null;
@@ -59,11 +62,14 @@ export function readContract(value: unknown): Contract {
     accessExpiresAt: isDate(v.accessExpiresAt) ? (v.accessExpiresAt as string) : null, unavailableFields: Array.isArray(v.unavailableFields) ? v.unavailableFields.filter(x => typeof x === "string") : [],
     startedAt: isDate(v.startedAt) ? (v.startedAt as string) : null, paymentMethod: readPaymentMethod(v.paymentMethod), payments: readPayments(v.payments), card: readCard((v as { card?: unknown }).card),
     yearlyEligible: typeof v.yearlyEligible === "boolean" ? v.yearlyEligible : null,
+    bankRenewal: v.bankRenewal === true,
     reason: (v as { reason?: unknown }).reason === "approval-pending" ? "approval-pending" : null };
 }
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
   if (v?.provider === "card") return { provider: "card", brand: null, last4: null };
+  // PRO yearly paid by bank transfer (owner, Dec 11): one year, no automatic renewal.
+  if (v?.provider === "bank") return { provider: "bank", brand: null, last4: null };
   if (!v || v.provider !== "paypal") return null;
   const last4 = typeof v.last4 === "string" && /^\d{4}$/.test(v.last4) ? v.last4 : null;
   return { provider: "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };

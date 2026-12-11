@@ -34,8 +34,8 @@ export function liveHandler({env,identity,services}){
      console.log(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,outcome:outcomeOf(result),...planOf(result)}));return response(result);}
     catch(error){console.error(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,...failureOf(error)}));throw error;}
    }
-   if(!['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status'].includes(action))return response({error:'not-found'},404);
-   if(request.method!==(['readiness','account','deletion-check','status','entitlement','paypal-client'].includes(action)?'GET':'POST'))return response({error:'method'},405);
+   if(!['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending'].includes(action))return response({error:'not-found'},404);
+   if(request.method!==(['readiness','account','deletion-check','status','entitlement','paypal-client','bank-pending'].includes(action)?'GET':'POST'))return response({error:'method'},405);
    if(request.method==='POST'&&request.headers.get('origin')!==liveOrigin(env))return response({error:'origin'},403);
    const userId=await identity();if(!liveMember(userId))return response({error:'sign-in'},401);
    if(action==='readiness')return response(liveReadiness(env));
@@ -47,6 +47,7 @@ export function liveHandler({env,identity,services}){
    if(action==='status')return response(await(await services()).store.summary(userId));
    if(action==='entitlement')return response(await(await services()).store.entitlement(userId));
    if(action==='card-create'||action==='card-status')return response(await cardAction(action,userId,await readBody(request,2048),await services(),env));
+   if(action==='bank-create'||action==='bank-order'||action==='bank-pending')return response(await bankAction(action,userId,action==='bank-pending'?{}:await readBody(request,2048),await services(),env));
    if(action==='create'){checkoutUser=userId;checkoutServices=await services();await checkoutServices.abuse?.attempt(userId);}
    const body=await readBody(request,2048),keys=action==='create'?['currency','acceptedTerms','consentAt']:['id'];
    // "period" (month|year) is optional; the server picks the PayPal plan from currency and period. No plan id is accepted.
@@ -63,7 +64,7 @@ export function liveHandler({env,identity,services}){
    const code=error?.message;
    // Checkout failures had left no trace (owner, Dec 6). The code only: never the member, the body or a provider response.
    // PayPal failures also say where (auth | request | timeout | network | response) and PayPal's HTTP status, nothing more.
-   if(['create','card-create'].includes(action)){const d=error?.detail;console.error(JSON.stringify({event:'TECH_PHASE_CHECKOUT_FAILED',action,code:typeof code==='string'&&/^[A-Z0-9_]{2,60}$/.test(code)?code:'UNKNOWN',
+   if(['create','card-create','bank-create'].includes(action)){const d=error?.detail;console.error(JSON.stringify({event:'TECH_PHASE_CHECKOUT_FAILED',action,code:typeof code==='string'&&/^[A-Z0-9_]{2,60}$/.test(code)?code:'UNKNOWN',
     ...(d&&['auth','request','timeout','network','response'].includes(d.stage)?{stage:d.stage}:{}),...(Number.isInteger(d?.status)?{status:d.status}:{}),
     // Which PayPal call refused, PayPal's error name / first issue / debug id (short codes only) and whether PayPal's API answered.
     ...Object.fromEntries(['op','name','issue','debugId'].filter(k=>typeof d?.[k]==='string'&&/^[A-Za-z0-9_.:-]{1,80}$/.test(d[k])).map(k=>[k,d[k]])),
@@ -81,6 +82,7 @@ export function liveHandler({env,identity,services}){
    if(['INVALID_INPUT','INVALID_EVENT'].includes(code))return response({error:'input'},400);
    if(code==='SUBSCRIPTION_NOT_FOUND')return response({error:'not-found'},404);
    if(['CARD_DISABLED','TOKEN_METHOD_NOT_BUILT'].includes(code))return response({error:'card-disabled'},503);
+   if(code==='BANK_DISABLED')return response({error:'bank-disabled'},503);
    if(code==='CONSENT_REQUIRED')return response({error:'input'},400);
    if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED','YEARLY_FIRST_TIME_ONLY'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
    return response({error:'billing-unavailable'},503);
@@ -99,6 +101,22 @@ function failureOf(error){
   ...(typeof d?.op==='string'&&/^[a-z-]{1,40}$/.test(d.op)?{op:d.op}:{})};
 }
 function logged(action,result){console.log(JSON.stringify({event:'TECH_PHASE_BILLING_ACTION',action,outcome:outcomeOf(result),...planOf(result)}));return result;}
+/** Tech Phase PRO yearly by bank transfer (ROBOT PAYMENT バンクチェック, owner Dec 11). Who may see it is decided by the web layer
+ * (the same audience as card; owner accounts always). Creating needs the same sales switch as card; reading the member's own order
+ * (お振込のご案内) and the waiting order does not (an order may still wait after the flag is turned off). Yearly, yen, 29,800 only. */
+async function bankAction(action,userId,body,svc,env){
+ const bank=svc.card?.bank;
+ if(!bank||!robotPaymentConfig(env).enabled)throw Error('BANK_DISABLED');
+ if(action==='bank-pending')return bank.pending(userId);
+ if(action==='bank-order'){
+  if(Object.keys(body).length!==1||!uuid.test(body.id??''))throw Error('INVALID_INPUT');
+  return bank.order(userId,body.id);
+ }
+ if(!liveSalesEnabled(env))throw Error('BANK_DISABLED');
+ if(Object.keys(body).length!==2||body.acceptedTerms!=='pro-live-v1'||typeof body.consentAt!=='string')throw Error('INVALID_INPUT');
+ await svc.checkout?.releaseLapsed?.(userId);
+ return bank.create(userId,body.acceptedTerms,body.consentAt);
+}
 /** Card checkout (ROBOT PAYMENT). Who may see it is decided by the web layer (testers / everyone / owner accounts);
  * the service only requires the flag and the same sales switch as PayPal. Amounts come from the server, never the body. */
 async function cardAction(action,userId,body,svc,env){

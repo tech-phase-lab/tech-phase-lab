@@ -24,7 +24,7 @@ server.listen(Number(env.PORT||8080),'::');
 if(live&&runtime.signupMail){
   let running=false;
   const tick=async()=>{if(running)return;running=true;
-    try{const r=await runtime.signupMail();const c=r.card??{};if(r.accepted||r.errors||r.uncertain||r.blocked||r.closed||c.error||c.accepted||c.errors||c.uncertain||c.blocked||c.closed)console.log(JSON.stringify({event:'TECH_PHASE_SIGNUP_MAIL',...r}));}
+    try{const r=await runtime.signupMail();const c=r.card??{},b=r.bank??{},n=r.renewal??{};if(r.accepted||r.errors||r.uncertain||r.blocked||r.closed||c.error||c.accepted||c.errors||c.uncertain||c.blocked||c.closed||b.error||b.accepted||b.errors||b.uncertain||b.blocked||b.closed||n.error||n.queued||n.accepted||n.errors||n.uncertain||n.blocked||n.closed)console.log(JSON.stringify({event:'TECH_PHASE_SIGNUP_MAIL',...r}));}
     catch{console.log(JSON.stringify({event:'TECH_PHASE_SIGNUP_MAIL',error:'SIGNUP_MAIL_UNAVAILABLE'}));}
     finally{running=false;}};
   setTimeout(tick,30000).unref();setInterval(tick,3*60000).unref();

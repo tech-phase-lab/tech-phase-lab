@@ -35,7 +35,7 @@ test('both server prices require one infinite monthly fixed-price cycle with no 
  for(const change of [p=>p.status='INACTIVE',p=>p.billing_cycles.push(p.billing_cycles[0]),p=>p.billing_cycles[0].frequency.interval_count=2,
   p=>p.billing_cycles[0].pricing_scheme.fixed_price.value='1',p=>p.billing_cycles[0].pricing_scheme.fixed_price.currency_code='USD',
   p=>p.payment_preferences.setup_fee={currency_code:'JPY',value:'1'},p=>p.quantity_supported=true,
-  p=>p.payment_preferences.auto_bill_outstanding=true,p=>p.taxes={percentage:'10',inclusive:false}]) {
+  p=>p.payment_preferences.auto_bill_outstanding='yes',p=>p.taxes={percentage:'10',inclusive:false}]) {
   const p=plan();change(p);assert.throws(()=>assertPlan(p,plan().id,'JPY'),/PLAN_MISMATCH/);
  }
 });

@@ -2,6 +2,7 @@ import { neverAttached } from './stale-checkout.mjs';
 import { logCheckoutClosed } from './checkout-log.mjs';
 import { randomUUID } from 'node:crypto';
 import { orderCode, PRO_CARD_OFFERS } from './robot-payment.mjs';
+import { bankRenewal } from './pro-renewal.mjs';
 // Ledger writes for ROBOT PAYMENT card subscriptions (db/tech-phase/014_robot_payment.sql). Same tables as PayPal:
 // subscriptions (provider='robotpayment'), payments, periods; the existing events table records each kickback once
 // (event_id rp:<kind>:<gid>:<rst>, event_type ROBOT_PAYMENT.<OUTCOME>), so member erasure needs no change.
@@ -37,7 +38,9 @@ export function cardStore(pool, mode = 'sandbox') {
         if (open && (open.provider !== 'robotpayment' || open.state !== 'creating')) throw Error('EXISTING_SUBSCRIPTION');
         // Yearly is for first-time PRO members only (owner, Dec 7): any recorded Tech Phase PRO payment (PayPal or card) refuses it,
         // also when resuming an unpaid yearly card checkout opened before this rule.
-        if (offer.period === 'year' && await one(db, `SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 LIMIT 1`, [userId]))
+        // Renewing a bank-paid year inside its window (owner, Dec 11; pro-renewal.mjs) is the one exception.
+        if (offer.period === 'year' && await one(db, `SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 LIMIT 1`, [userId])
+          && !(await bankRenewal(db, mode, userId, at)).open)
           throw Error('YEARLY_FIRST_TIME_ONLY');
         if (open) {
           // An unpaid card checkout for another period is replaced.

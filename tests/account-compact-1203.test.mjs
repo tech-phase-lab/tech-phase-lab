@@ -71,7 +71,7 @@ test("2-step nudge: one line each, mint 「設定する」 and ×, no wrapping",
 
 test("old ?upgrade=1 links, the header PRO buttons and billing's 「PROの内容を見る」 open /research/pro", async () => {
   let to = null;
-  const page = load("../app/research/account/page.tsx", { "next/navigation": { redirect: url => { to = url; throw Error("redirect"); } }, "./render": { renderAccount: view => view } });
+  const page = load("../app/research/account/page.tsx", { "@/lib/site-indexing": { privatePageRobots: () => ({}) }, "next/navigation": { redirect: url => { to = url; throw Error("redirect"); } }, "./render": { renderAccount: view => view } });
   await assert.rejects(page.default({ searchParams: Promise.resolve({ upgrade: "1", currency: "JPY", period: "year", pay: "card" }) }), /redirect/);
   assert.equal(to, "/research/pro?currency=JPY&period=year&pay=card");
   assert.equal(await page.default({ searchParams: Promise.resolve({}) }), "account");

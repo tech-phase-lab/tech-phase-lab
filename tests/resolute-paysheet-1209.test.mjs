@@ -72,9 +72,9 @@ test('who sees card without an account: only while card is open to everyone (a g
     assert.equal(cardCheckoutAllowed(env, owner), true); assert.equal(bankCheckoutAllowed(env, owner), true);
   }
   assert.equal(cardCheckoutAllowed(env, 'user_Someone'), false);
-  // card-available answers guestCard only for a signed-out visitor; PRO reads only `card`.
+  // card-available answers guestCard only for a signed-out visitor; PRO reads `card` and (yearly) `proBank`.
   const live = read('../lib/membership/billing-live.ts');
-  assert.match(live, /reply\(\{card:allowed,bank:allowed&&bankCheckoutAllowed\(process\.env,userId\),guestCard:!userId&&guestCardCheckoutAllowed\(process\.env\)\}\)/);
+  assert.match(live, /reply\(\{card:allowed,bank:allowed&&bankCheckoutAllowed\(process\.env,userId\),proBank:allowed&&proBankCheckoutAllowed\(process\.env,userId\),guestCard:!userId&&guestCardCheckoutAllowed\(process\.env\)\}\)/);
 });
 
 test('web proxy: guests may create card orders (never bank); the audience gate and the owner/HQ refusal cover the guest path too', () => {
@@ -245,6 +245,7 @@ test('back from ROBOT PAYMENT without an account: the shared return page hands a
   new Function('require', 'module', 'exports', compiled)(name => {
     if (name === '@clerk/nextjs/server') return {auth: async () => ({userId: user})};
     if (name === 'next/navigation') return {notFound: () => { throw Error('404'); }, redirect: path => { throw Error('REDIRECT:' + path); }};
+    if (name === '@/lib/site-indexing') return {privatePageRobots: () => ({})};
     if (name === '@/lib/membership/entitlements') return {OWNER_ACCOUNT_ID: 'o', isOwnerAccount: () => false};
     if (name === '@/services/tech-phase-billing/access.mjs') return {sandboxMemberAllowed: () => false};
     if (name === '@/services/tech-phase-billing/live-http.mjs') return {liveEnabled: () => true};

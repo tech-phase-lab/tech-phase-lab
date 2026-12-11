@@ -39,7 +39,7 @@ test("terms has 22 articles, privacy 9 sections, and the commerce notice one tab
 test("the pages are public drafts: no sign-in, not indexed, at /terms and /privacy", () => {
   for (const [dir, title] of [["terms", "利用規約"], ["privacy", "プライバシーポリシー"]]) {
     const page = read(`../app/${dir}/page.tsx`);
-    assert.match(page, /robots: \{ index: false, follow: false \}/);
+    assert.match(page, /robots: publicPageRobots\(\)/); // noindex until SITE_INDEXING=public (lib/site-indexing.ts)
     assert.ok(!/clerk|auth\(|getMembership/i.test(page + read(`../app/${dir}/layout.tsx`)));
     assert.ok(page.includes(title));
   }

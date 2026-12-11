@@ -31,10 +31,16 @@ async function yearlyEligible(store, userId) {
  if (typeof store.yearlyEligible !== 'function') return null;
  try { const value = await store.yearlyEligible(userId); return typeof value === 'boolean' ? value : null; } catch { return null; }
 }
+/** Renewing a bank-paid year (owner, Dec 11; pro-renewal.mjs): true from 30 days before that access ends and after it lapsed (the
+ * account page shows 「PROを続ける（年額 ¥29,800）」), false otherwise, null when it could not be read. */
+async function bankRenewal(store, userId) {
+ if (typeof store.bankRenewal !== 'function') return null;
+ try { const value = await store.bankRenewal(userId); return typeof value?.open === 'boolean' ? value.open : null; } catch { return null; }
+}
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
 export async function accountContract(deps, userId) {
  const view = await contractView(deps, userId);
- return {...view, yearlyEligible: await yearlyEligible(deps.store, userId)};
+ return {...view, yearlyEligible: await yearlyEligible(deps.store, userId), bankRenewal: await bankRenewal(deps.store, userId)};
 }
 async function contractView({store,paypal,plans,card=null}, userId) {
  const summary=await store.summary(userId);
@@ -46,6 +52,15 @@ async function contractView({store,paypal,plans,card=null}, userId) {
  // 「契約の状態を確認できませんでした」 and blocked 申し込む). Only when the member was never charged and nothing is under review.
  if(local?.state==='expired'&&summary.plan!=='pro'&&!summary.reviewRequired&&Array.isArray(payments)&&payments.length===0)
   return {accessPlan:'free',verification:'verified',status:'none',autoRenew:false,amount:null,currency:null,nextBillingAt:null,accessExpiresAt:null,startedAt:null,paymentMethod:null,payments,unavailableFields:[]};
+ // PRO yearly paid by bank transfer (018, owner Dec 11): one year, no automatic renewal. Shown like a plan whose renewal is off, with
+ // its last day (有効期限) and 自動更新なし; nothing to cancel or change. After the year it is no contract ('none').
+ if(local?.provider==='robotpayment-bank'){
+  const pro=summary.plan==='pro'&&!summary.reviewRequired;
+  return {accessPlan:summary.plan,verification:summary.reviewRequired?'unavailable':'verified',status:summary.reviewRequired?null:pro?'renewal-stopped':'none',autoRenew:false,
+   amount:pro?String(local.minor):null,currency:'JPY',period:'year',nextBillingAt:null,accessExpiresAt:pro?date(summary.proExpiresAt):null,
+   startedAt:local.rp_anchor_at?new Date(local.rp_anchor_at).toISOString():null,paymentMethod:pro?{provider:'bank',brand:null,last4:null}:null,payments,
+   unavailableFields:summary.reviewRequired?['status']:[],reason:summary.reviewRequired?'review-required':null};
+ }
  // A ROBOT PAYMENT card contract (provider column from 014; absent on older databases, so PayPal rows take the old path).
  if(local?.provider==='robotpayment'){
   if(!card)return {...unknownContract(),payments};
