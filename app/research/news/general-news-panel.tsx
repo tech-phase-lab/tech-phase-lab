@@ -229,7 +229,10 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
           }
           const item = update.item;
           const publication = update.publication, display = officialNewsDisplay(item, lang, data?.resultBriefs);
-          return <article key={item.id}><TimelineRow lang={lang} at={publication.at} kind={publication.kind === "date" ? "date" : "time"} fresh={isFresh(publication.at, publication.kind, item.observedAt)}><NewsStory label={display.label} title={display.title} body={display.body} fullBody={display.fullBody} concise={!item.brief && !item.newsCategory && !item.generalSource && !item.researchId} lang={lang} publication="" /></TimelineRow></article>;
+          // The 公式発表 view (owner, Dec 10): no line over the headline naming where the item came from (「企業ニュース · GOOGL」 read as
+          // Google); only the untranslated-original mark stays. The 「すべて」 view and every other list keep their labels.
+          const label = officialOnly ? (display.pendingTranslation ? "翻訳準備中（原文）" : "") : display.label;
+          return <article key={item.id}><TimelineRow lang={lang} at={publication.at} kind={publication.kind === "date" ? "date" : "time"} fresh={isFresh(publication.at, publication.kind, item.observedAt)}><NewsStory label={label} title={display.title} body={display.body} fullBody={display.fullBody} concise={!item.brief && !item.newsCategory && !item.generalSource && !item.researchId} lang={lang} publication="" /></TimelineRow></article>;
         })();
         return rule ? [rule, row] : row; })}</div>
     </section>}

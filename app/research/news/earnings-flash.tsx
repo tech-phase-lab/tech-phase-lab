@@ -21,7 +21,8 @@ function whole(parts: string[], separator: string, ja: boolean) {
  * lines (each figure kept whole: a narrow screen breaks only after the 「・」). The ＋ opens a rule and a table of every figure, its name on
  * the left and its value on the right, one line each (owner, Dec 9: no comparison line under the value). `open`: false (FREE) shows the
  * headline alone, as for every other row. Every value is white; right of a figure's name, its change against a year earlier in colour
- * (earnings-yoy-1209), with one grey line under the table saying so when any is shown. */
+ * (earnings-yoy-1209), with one grey line under the table saying so when any is shown. A monthly sales report (monthly-sales.ts) uses the same
+ * layout: its 前月比 / 前年同月比 values are changes themselves and take the colour, and its own grey line says what they compare. */
 export default function EarningsFlash({ flash, lang, open }: { flash: NonNullable<FlashRow["flash"]>; lang: Language; open: boolean }) {
   const ja = lang === "ja";
   const headline = <span className={`${story.headline} ${styles.headline}`} lang={lang}>
@@ -35,9 +36,9 @@ export default function EarningsFlash({ flash, lang, open }: { flash: NonNullabl
       {flash.table.map(row => <div key={row.key} className={styles.row}>
         <span className={styles.name}><span className={styles.label}>{row.label}</span>
           {row.change && <span className={`${styles.change} ${styles[row.change.tone]}`}>{row.change.text}</span>}</span>
-        <span className={styles.value}>{row.value}</span>
+        <span className={row.valueTone ? `${styles.value} ${styles[row.valueTone]}` : styles.value}>{row.value}</span>
       </div>)}
-      {flash.table.some(row => row.change) && <p className={styles.footnote}>{ja ? "色つきの数字は前年同期と比べた変化" : "Colored figures: change vs. a year ago"}</p>}
+      {flash.table.some(row => row.change || row.valueTone) && <p className={styles.footnote}>{flash.footnote ?? (ja ? "色つきの数字は前年同期と比べた変化" : "Colored figures: change vs. a year ago")}</p>}
       {flash.prose && <p className={styles.prose}>{flash.prose}</p>}
     </div>
   </details>;

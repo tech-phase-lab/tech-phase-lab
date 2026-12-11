@@ -118,7 +118,9 @@ function flashLabel(fact: ResultFact, lang: "ja" | "en"): string {
 
 /** One line of an opened earnings flash (earnings-flash-1208 §3; owner, Dec 9): the figure's name, its change against the same quarter a
  * year earlier right of the name (earnings-yoy-1209), and its value in the flash's units. Nothing under it. */
-export type EarningsFlashRow = { key: string; label: string; value: string; change: YearChange | null };
+export type EarningsFlashRow = { key: string; label: string; value: string; change: YearChange | null;
+  /** A row whose value is itself a change (a monthly sales report's 前月比 / 前年同月比, monthly-sales.ts): the value in that colour. */
+  valueTone?: YearChange["tone"] };
 /** The change against a year earlier (earnings-yoy-1209 §3): the text and its colour ("up" mint, "down" red, "flat" grey). */
 export type YearChange = { text: string; tone: "up" | "down" | "flat" };
 

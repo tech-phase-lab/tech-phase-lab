@@ -124,6 +124,11 @@ DISCOVERY_OUTAGE_GRACE_SECONDS = 600  # a freshly started process has not polled
 # discovery-poll-stale until the new process's first discovery passes completed under the start-up load. The margin added to one
 # normal cycle before a durable poll clock counts as stale after a start (AutomaticMonitor.startup_stale_grace_seconds).
 STARTUP_STALE_MARGIN_SECONDS = 600
+# Dec 10: the discovery poll clock (discovery_poll_batches) is written under the shared database lock, which other workers hold for
+# 3-17 s at a time at busy hours (db-lock-slow). With the 60 s monitor threshold the clock briefly read overdue about 100-200 times a
+# day (discovery-poll-stale opened and resolved within a minute, the members' 「更新が遅れています」 flickering). The discovery poll counts
+# as overdue only after this many seconds; the main cycle (monitor-stale) keeps its own threshold.
+DISCOVERY_POLL_STALE_SECONDS = 240
 PRIORITY_SEC_TICKERS = ("TSM", "MRVL", "ANET", "VRT", "PLTR")
 WEB_PUSH_POLL_SECONDS = 5
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
@@ -2389,10 +2394,13 @@ class AutomaticMonitor:
             # shared lock; no worker should see an uncommitted source revision.
             self.wake_publication_workers()
 
+    def discovery_poll_stale_seconds(self):
+        return max(self.monitor_stale_seconds, DISCOVERY_POLL_STALE_SECONDS)
+
     def startup_stale_grace_seconds(self):
         """Seconds after a start during which the durable discovery and body-fetch clocks are not reported as stale: one normal
         cycle (the discovery overdue threshold, RESEARCH_MONITOR_STALE_SECONDS) plus STARTUP_STALE_MARGIN_SECONDS."""
-        return self.monitor_stale_seconds + STARTUP_STALE_MARGIN_SECONDS
+        return self.discovery_poll_stale_seconds() + STARTUP_STALE_MARGIN_SECONDS
 
     def interval_for(self, ticker):
         provider = monitor.PROVIDERS[ticker]
@@ -2582,7 +2590,7 @@ class AutomaticMonitor:
             state = json.loads(json.dumps(self.state))
         with self.db_lock, monitor.connect(self.db_path) as db:
             state["discoveryRuns"] = monitor.discovery_poll_summary(
-                db, poll_overdue_after_seconds=self.monitor_stale_seconds
+                db, poll_overdue_after_seconds=self.discovery_poll_stale_seconds()
             )
             state["discoveryOutage"] = monitor.discovery_outage_summary(db)
             state["bodyFetch"]["durable"] = monitor.body_fetch_batch_summary(
@@ -2944,7 +2952,7 @@ class AutomaticMonitor:
             db, poll_overdue_after_seconds=max(360, self.body_interval * 2 + 60)
         )
         state["discoveryRuns"] = monitor.discovery_poll_summary(
-            db, poll_overdue_after_seconds=self.monitor_stale_seconds
+            db, poll_overdue_after_seconds=self.discovery_poll_stale_seconds()
         )
         state["discoveryOutage"] = monitor.discovery_outage_summary(db)
         state["prioritySourceRuns"] = monitor.priority_source_run_summary(db)

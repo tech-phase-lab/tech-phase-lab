@@ -20,6 +20,10 @@
 .flat{color:#8c98ab}
 /* Every value is white, a negative one too: colour is the change's alone (earnings-yoy-1209 §2). */
 .value{white-space:nowrap;text-align:right;font:600 13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#eef2f8}
+/* A monthly sales report's 前月比 / 前年同月比 (monthly-sales.ts): the value is the change itself and takes its colour (owner, Dec 10). */
+.value.up{color:#5fe0aa}
+.value.down{color:#ff7a7a}
+.value.flat{color:#8c98ab}
 .footnote{margin:8px 0 0;font-size:11px;line-height:1.5;color:#7d8899}
 .prose{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
 

@@ -152,11 +152,12 @@ export function periodLabel(title: Copy, lang: Lang) {
   return /\((Q\d)/.exec(title.en)?.[1] ?? null;
 }
 
-/** The indicator's name on screen (owner, Nov 28): the target month in the name's parentheses (「PCE物価指数（10月）」), no week. */
+/** The indicator's name on screen (owner, Nov 28): the target month in the name's parentheses (「PCE物価指数（10月）」), no week.
+ * Owner, Dec 10: the same short names as the schedule — 「米国CPI（11月）」 (the schedule's 米国CPI without its parenthesis), 「FOMC（12月）」 (no 政策金利, which wrapped to two lines). */
 const NAMES: Record<string, Copy> = {
   retail: { ja: "小売売上高", en: "Retail sales" }, adp: { ja: "ADP雇用統計", en: "ADP payrolls" }, jobs: { ja: "雇用統計", en: "Jobs report" },
-  cpi: { ja: "消費者物価指数", en: "CPI" }, ppi: { ja: "生産者物価指数", en: "PPI" }, pce: { ja: "PCE物価指数", en: "PCE prices" },
-  gdp: { ja: "GDP", en: "GDP" }, fomc: { ja: "FOMC政策金利", en: "FOMC rate decision" }, ism: { ja: "ISM製造業景況指数", en: "ISM manufacturing" },
+  cpi: { ja: "米国CPI", en: "U.S. CPI" }, ppi: { ja: "生産者物価指数", en: "PPI" }, pce: { ja: "PCE物価指数", en: "PCE prices" },
+  gdp: { ja: "GDP", en: "GDP" }, fomc: { ja: "FOMC", en: "FOMC" }, ism: { ja: "ISM製造業景況指数", en: "ISM manufacturing" },
   ismsvc: { ja: "ISM非製造業景況指数", en: "ISM services" },
   claims: { ja: "新規失業保険申請", en: "Initial jobless claims" },
 };

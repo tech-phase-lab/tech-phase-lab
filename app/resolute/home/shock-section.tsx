@@ -28,6 +28,13 @@ export function RizelSay({quote,locale}:{quote:RizelQuote|undefined;locale:'ja'|
  return <div className={s.say}><img src="/rizel-avatar.webp" alt="" width={40} height={40}/><div><small>{locale==='en'?'A word from RIZEL':'リゼルの一言'}</small><p style={{whiteSpace:'pre-line'}}>{quote[locale].title}</p></div></div>;
 }
 
+/** The owner's own RIZEL line for the whole edition (owner, Dec 11), under the Shock Gauge's stories; nothing when none is written
+ * (or, on the English page, when it has no English). Display samples never show one. */
+export function OwnerLineSay({feed,locale,sample}:{feed:RiskFeed;locale:'ja'|'en';sample:boolean}){
+ const text=sample?'':feed.ownerLine?.[locale];
+ if(!text)return null;
+ return <div className={s.say} data-owner-line=""><img src="/rizel-avatar.webp" alt="" width={40} height={40}/><div><small>{locale==='en'?'A word from RIZEL':'リゼルの一言'}</small><p style={{whiteSpace:'pre-line'}}>{text}</p></div></div>;
+}
 /** Phone (owner, Nov 26 spec §3): each story as one card, top to bottom: headline, ★ badge and stars, あなたへの影響, the small table,
  * リゼルの一言 (only when there is one). The left edge is red for ★4–5, gold for ★1–3. */
 export function ShockList({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja'|'en';sample:boolean;member?:ImpactMember}){

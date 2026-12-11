@@ -243,32 +243,37 @@ function Tile({ id, ja, tile, average = false, square = false }: { id: string; j
       <span className={styles.tileName}><b className={tileLabel(id, ja).length > 5 ? styles.long : undefined}>{tileLabel(id, ja)}</b><small ref={name}>{tileName(id, ja)}</small></span>
       <span className={`${styles.tileChange} ${tone(change)}`}>{sharePercent(change)}{change !== null && <i>%</i>}</span>
     </div>
-    <TileChart tile={tile} percent={average} />
+    <TileChart tile={tile} percent={average} ja={ja} />
     {average ? <p className={styles.tileNote}>{ja ? "7銘柄の平均" : "Average of 7 stocks"}</p> : <p className={styles.tilePrice}>{sharePrice(tile?.price)}</p>}
   </article>;
 }
 /** The day's line (owner pack §3): four faint grid lines, the previous close as a red dotted line, the fill under the line fading downwards
- * in the line's colour, the day's high and low small on the right. */
+ * in the line's colour, the day's high and low small on the right. Owner, Dec 10–11: the line sits at its time in the window (`xs`: 9:30 to now
+ * across the full width while the session runs, 9:30–16:00 after it; lib/research/share-board.ts tileWindow), ends at the price shown, and the high / low are the same bars' with that
+ * price included. A tile with no line for the price's session shows no grid and no high / low, only 「チャート更新中」: never a mismatched chart. */
 /** `percent`: the line is in % (メガテック平均), and so are its high and low. */
-function TileChart({ tile, percent = false }: { tile: BoardTile | undefined; percent?: boolean }) {
+function TileChart({ tile, percent = false, ja }: { tile: BoardTile | undefined; percent?: boolean; ja: boolean }) {
   const label = (value: number) => percent ? `${sharePercent(value)}%` : sharePrice(value);
   const id = useId().replace(/:/g, "");
   const points = tile?.points ?? [];
+  if (points.length < 2) return <div className={styles.tileChart} data-chart="none">{tile && <span className={styles.tileChartNote}>{ja ? "チャート更新中" : "Chart updating"}</span>}</div>;
+  const xs = tile?.xs?.length === points.length ? tile.xs : points.map((_, i) => i / (points.length - 1));
   const prev = tile?.previousClose ?? null;
   const up = (tile?.percentChange ?? 0) >= 0;
-  const values = [...points, ...(prev !== null ? [prev] : [])];
-  const hi = values.length ? Math.max(...values) : 1, lo = values.length ? Math.min(...values) : 0, span = hi - lo || Math.abs(hi) * 0.01 || 1;
+  const values = [...points, ...(prev !== null ? [prev] : []), ...(tile?.high != null ? [tile.high] : []), ...(tile?.low != null ? [tile.low] : [])];
+  const hi = Math.max(...values), lo = Math.min(...values), span = hi - lo || Math.abs(hi) * 0.01 || 1;
   const top = hi + span * 0.08, bottom = lo - span * 0.08;
   const y = (v: number) => (top - v) / (top - bottom) * 60;
-  const x = (i: number) => points.length > 1 ? i / (points.length - 1) * 100 : 50;
+  const x = (i: number) => xs[i] * 100;
+  // Owner, Dec 11 (訂正版, the 12/2 05:44 card): straight segments through every 5-minute close (the watchlist row's points), never smoothed.
   const line = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join("");
-  return <div className={styles.tileChart}>
+  return <div className={styles.tileChart} data-chart="line">
     <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity=".42" /><stop offset="1" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity="0" /></linearGradient></defs>
       {[12, 24, 36, 48].map(g => <line key={g} x1="0" x2="100" y1={g} y2={g} className={styles.gridLine} />)}
-      {points.length > 1 && <path d={`${line}L100 60L0 60Z`} fill={`url(#f${id})`} />}
-      {prev !== null && points.length > 1 && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
-      {points.length > 1 && <path d={line} className={up ? styles.lineUp : styles.lineDown} />}
+      <path d={`${line}L${x(points.length - 1).toFixed(2)} 60L${x(0).toFixed(2)} 60Z`} fill={`url(#f${id})`} />
+      {prev !== null && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
+      <path d={line} className={up ? styles.lineUp : styles.lineDown} />
     </svg>
     <span className={styles.hilo}><span>{tile?.high != null ? label(tile.high) : ""}</span><span>{tile?.low != null ? label(tile.low) : ""}</span></span>
   </div>;

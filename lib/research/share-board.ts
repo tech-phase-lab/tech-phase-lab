@@ -87,43 +87,121 @@ export const BOARD_ETFS: ReadonlySet<string> = new Set(["SPY", "QQQ", "DIA", "SO
 /** The Japanese names of the board's companies (the test checks they are stock search's names). */
 export const BOARD_COMPANY_NAMES_JA: Readonly<Record<string, string>> = Object.fromEntries(BOARD_SYMBOLS.filter(id => !aroundTheClock(id) && !BOARD_ETFS.has(id)).map(id => [id, NAMES[id]?.ja ?? ""]));
 
-/** One tile as the page draws it. `points`: the day's 5-minute closes (at most TILE_POINTS); high / low of the drawn bars. */
-export type BoardTile = { price: number | null; percentChange: number | null; previousClose: number | null; points: number[]; high: number | null; low: number | null };
-export const TILE_POINTS = 96;
-/** The bars a tile draws: for a U.S. stock or ETF the regular session (9:30 to the close) of the latest day that has one — while the market is
- * closed or before the open, the last trading day's; for a currency pair, crypto, a metal or copper (traded around the clock) the last 24 hours. */
-export function tileBars(id: string, bars: readonly Bar[]): Bar[] {
+/** One tile as the page draws it (owner, Dec 10: the image is shared on SNS, so every number on it must agree).
+ * `points`: the line, every 5-minute close of the window (the watchlist row's line) and then the displayed price (the last point IS `price`);
+ * `xs`: where each point sits in the tile's window (0 = 9:30 or 24 hours ago, 1 = now while it trades, the close after it: tileWindow); high / low: the same bars' high and low, the price included. A tile whose copy
+ * does not cover the price's session has no line and no high / low (the chart area says it is being updated): never a mismatched chart. */
+export type BoardTile = { price: number | null; percentChange: number | null; previousClose: number | null; points: number[]; xs?: number[]; high: number | null; low: number | null };
+/** At most this many bars a line (owner, Dec 11: every bar there is; a 24-hour tile has 288). */
+export const TILE_POINTS = 300;
+/** The price a tile shows, with the time the provider gave it (`asOf`: its session's day for a stock). */
+export type TileQuote = { price: number; percentChange: number | null; previousClose: number | null; asOf?: string | null };
+const BAR_MS = 5 * 60_000;
+/** A 24-hour tile's copy is current when its last bar is at most this old at the window's end (the metals' daily one-hour break included). */
+export const TILE_LAG_MS = 75 * 60_000;
+const barStart = (bar: Bar) => Date.parse(easternToIso(bar.at));
+/** The window a tile draws at `now`: a U.S. stock or ETF the regular session the price belongs to (today's while it trades, else the last one
+ * that closed: before the open, the previous trading day's); a currency pair, crypto, a metal or copper the 24 hours to now (or to their
+ * weekend close). `day`: the stock session's New York date. */
+/** `bars`: the regular-session bars the line has (owner, Dec 11: from two bars on, 9:30 to now; 9:30–9:45 only while there is one). */
+export function tileWindow(id: string, now: number, bars = 0): { start: number; end: number; day: string | null } {
+  if (aroundTheClock(id)) { const end = closedSince(id, now) ?? now; return { start: end - 86_400_000, end, day: null }; }
+  const open = marketPhase(new Date(now)) === "regular", day = open ? nyDate(now) : nyDate(lastRegularClose(now));
+  const start = at(day, 9 * 60 + 30), close = at(day, regularCloseMinutes(day));
+  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card, as soon as there
+  // are two bars (9:30–9:45 while there is one, so it is never a dot); after the close the whole session, 9:30 to the close.
+  return { start, end: open ? Math.min(close, bars >= 2 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
+}
+/** The shortest stock window while the session runs (9:30–9:45). */
+export const TILE_FIRST_SPAN_MS = 15 * 60_000;
+/** The bars of the tile's window, or none when the copy does not cover it (a copy taken before today's open still holds yesterday's session,
+ * one taken in the session's first minutes may hold none: owner, Dec 10 23:34 JST). With a quote, its own session must be the window's too
+ * (a stock's price from before the window's session is not drawn on today's line). */
+export function tileBars(id: string, bars: readonly Bar[], now = Date.now(), quote?: TileQuote | null): Bar[] {
+  if (!bars.length) return [];
+  const window = tileWindow(id, now);
+  if (aroundTheClock(id)) {
+    const inside = bars.filter(bar => { const t = barStart(bar); return Number.isFinite(t) && t >= window.start && t < window.end; });
+    const last = inside.length ? barStart(inside[inside.length - 1]) + BAR_MS : -Infinity;
+    return last >= window.end - TILE_LAG_MS ? inside : [];
+  }
+  if (quote?.asOf) {
+    const quoted = Date.parse(quote.asOf);
+    if (Number.isFinite(quoted) && window.day && nyDate(quoted) < window.day) return [];
+  }
+  return bars.filter(bar => bar.at.length >= 16 && bar.at.slice(0, 10) === window.day && !isExtendedBar(bar));
+}
+/** What the minute job stores of a copy (kept small: 42 symbols in one shared entry): a stock's or ETF's regular-session bars of its last two
+ * days, a 24-hour symbol's last 26 hours. The view then picks the window the price belongs to. */
+export function storedTileBars(id: string, bars: readonly Bar[]): Bar[] {
   if (!bars.length) return [];
   if (aroundTheClock(id)) {
-    const last = Date.parse(easternToIso(bars[bars.length - 1].at));
-    return Number.isFinite(last) ? bars.filter(bar => Date.parse(easternToIso(bar.at)) > last - 86_400_000) : [];
+    const last = barStart(bars[bars.length - 1]);
+    return Number.isFinite(last) ? bars.filter(bar => barStart(bar) > last - 26 * 3600_000) : [];
   }
   const regular = bars.filter(bar => bar.at.length >= 16 && !isExtendedBar(bar));
-  const day = regular.at(-1)?.at.slice(0, 10);
-  return day ? regular.filter(bar => bar.at.slice(0, 10) === day) : [];
+  const days = [...new Set(regular.map(bar => bar.at.slice(0, 10)))].sort().slice(-2);
+  return regular.filter(bar => days.includes(bar.at.slice(0, 10)));
 }
-/** メガテック平均 (share-board-5-1201 §3): the plain average of the seven stocks' day changes, and a line of their day's moves averaged —
- * each stock's line as % from its own previous close, stretched to the same number of points, averaged point by point. Its "previous
- * close" is 0% (the dotted line), its high / low the line's own, and it has no price. A stock without a change or a line is left out. */
+/** Whether a stored copy lacks the tile's current window (the minute job then reads it again after a minute, not after five). */
+export const tileBehind = (id: string, bars: readonly Bar[], now: number) => closedSince(id, now) === null && tileBars(id, bars, now).length === 0;
+/** A tile as drawn: the price, its change, and a line and high / low built from the same window's bars ending at that price. */
+export function alignedTile(id: string, quote: TileQuote | null, bars: readonly Bar[], now = Date.now()): BoardTile {
+  const base = { price: quote?.price ?? null, percentChange: quote?.percentChange ?? null, previousClose: quote?.previousClose ?? null };
+  const none: BoardTile = { ...base, points: [], xs: [], high: null, low: null };
+  if (!quote || !(quote.price > 0) || !Number.isFinite(quote.price)) return none;
+  const drawn = clampWicks(tileBars(id, bars, now, quote));
+  // Owner, Dec 11 (shareboard-chart-1211 訂正版): the line is the watchlist row's (lib/research/watchlist-chart.ts watchlistSessionChart):
+  // every 5-minute close of the window (the same shared copy), none dropped or averaged, then the price shown. At least two bars, so the
+  // first minutes never draw a 2-point straight line.
+  if (drawn.length < 2) return none;
+  const window = tileWindow(id, now, drawn.length), span = window.end - window.start;
+  const x = (t: number) => Math.max(0, Math.min(1, (t - window.start) / span));
+  const kept = drawn.length > TILE_POINTS ? drawn.slice(-TILE_POINTS) : drawn;
+  const xs = kept.map(bar => x(barStart(bar))), points = kept.map(bar => bar.close);
+  // The line ends at the displayed price, at now while the window runs and at its end once it has closed (the card's right edge).
+  const priceX = Math.max(xs[xs.length - 1], x(Math.min(now, window.end)));
+  if (quote.price !== points[points.length - 1] && priceX > xs[xs.length - 1]) { points.push(quote.price); xs.push(priceX); }
+  else { points[points.length - 1] = quote.price; xs[xs.length - 1] = priceX; }
+  const highs = drawn.map(bar => bar.high), lows = drawn.map(bar => bar.low);
+  return { ...base, points, xs, high: Math.max(...highs, ...points), low: Math.min(...lows, ...points) };
+}
+/** Kept for the old callers: the latest window's line without a quote (the last close stands for the price). */
+export function tileSeries(id: string, bars: readonly Bar[], now = Date.now()): { points: number[]; xs: number[]; high: number | null; low: number | null } {
+  const drawn = tileBars(id, bars, now);
+  const last = drawn[drawn.length - 1];
+  const tile = alignedTile(id, last ? { price: last.close, percentChange: null, previousClose: null } : null, bars, now);
+  return { points: tile.points, xs: tile.xs ?? [], high: tile.high, low: tile.low };
+}
+/** メガテック平均 (share-board-5-1201 §3): the plain average of the seven stocks' day changes, and their lines averaged — each stock's line as
+ * % from its own previous close, ending at its own change, read at the same moments of the session. Its "previous close" is 0% (the dotted
+ * line), its high / low the line's own, and it has no price. A stock without a change is left out; the line is drawn only when every stock
+ * counted has a line (owner, Dec 10: the average's line and its number come from the same stocks), so its last point is the shown average. */
 export function megaAverage(tiles: Record<string, BoardTile | undefined>, tickers: readonly string[] = BOARD_TICKERS.mega): BoardTile & { members: number } {
-  const changes = tickers.map(t => tiles[t]?.percentChange).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const lines = tickers.flatMap(t => {
-    const tile = tiles[t], prev = tile?.previousClose;
-    return tile && tile.points.length > 1 && typeof prev === "number" && prev > 0 ? [tile.points.map(p => (p / prev - 1) * 100)] : [];
+  const members = tickers.filter(t => { const v = tiles[t]?.percentChange; return typeof v === "number" && Number.isFinite(v); });
+  const change = members.length ? members.reduce((sum, t) => sum + (tiles[t]!.percentChange as number), 0) / members.length : null;
+  const lines = members.flatMap(t => {
+    const tile = tiles[t]!, prev = tile.previousClose;
+    if (tile.points.length < 2 || typeof prev !== "number" || !(prev > 0)) return [];
+    const values = tile.points.map(p => (p / prev - 1) * 100);
+    values[values.length - 1] = tile.percentChange as number;
+    const xs = tile.xs?.length === tile.points.length ? tile.xs : tile.points.map((_, i) => i / (tile.points.length - 1));
+    return [{ values, xs }];
   });
-  const length = Math.max(0, ...lines.map(line => line.length));
-  const at = (line: number[], i: number) => { const x = i * (line.length - 1) / Math.max(1, length - 1), k = Math.floor(x), f = x - k; return k + 1 < line.length ? line[k] * (1 - f) + line[k + 1] * f : line[line.length - 1]; };
-  const points = lines.length ? Array.from({ length }, (_, i) => lines.reduce((sum, line) => sum + at(line, i), 0) / lines.length) : [];
-  return { price: null, percentChange: changes.length ? changes.reduce((a, b) => a + b, 0) / changes.length : null, previousClose: points.length ? 0 : null,
-    points, high: points.length ? Math.max(...points) : null, low: points.length ? Math.min(...points) : null, members: changes.length };
-}
-/** A tile's line, high and low from its bars (bad prints cut back to the bar's body, as the マーケット charts do). */
-export function tileSeries(id: string, bars: readonly Bar[]): { points: number[]; high: number | null; low: number | null } {
-  const drawn = clampWicks(tileBars(id, bars));
-  if (!drawn.length) return { points: [], high: null, low: null };
-  const step = Math.max(1, Math.ceil(drawn.length / TILE_POINTS));
-  const points = drawn.filter((_, i) => i % step === 0 || i === drawn.length - 1).map(bar => bar.close);
-  return { points, high: Math.max(...drawn.map(bar => bar.high)), low: Math.min(...drawn.map(bar => bar.low)) };
+  const empty = { price: null, percentChange: change, previousClose: null, points: [], xs: [], high: null, low: null, members: members.length };
+  if (!members.length || lines.length !== members.length) return empty;
+  // Read every line at the same moments: from the earliest start to their common end, as many points as the longest line.
+  const from = Math.min(...lines.map(l => l.xs[0])), to = Math.min(...lines.map(l => l.xs[l.xs.length - 1]));
+  const length = Math.max(2, ...lines.map(l => l.values.length));
+  const valueAt = (l: { values: number[]; xs: number[] }, x: number) => {
+    if (x <= l.xs[0]) return l.values[0];
+    for (let i = 1; i < l.xs.length; i++) if (x <= l.xs[i]) { const f = (x - l.xs[i - 1]) / (l.xs[i] - l.xs[i - 1] || 1); return l.values[i - 1] * (1 - f) + l.values[i] * f; }
+    return l.values[l.values.length - 1];
+  };
+  const xs = Array.from({ length }, (_, i) => from + (to - from) * i / (length - 1));
+  const points = xs.map(x => lines.reduce((sum, l) => sum + valueAt(l, x), 0) / lines.length);
+  points[points.length - 1] = change as number;
+  return { ...empty, previousClose: 0, points, xs, high: Math.max(...points), low: Math.min(...points) };
 }
 
 // ---- B ヒートマップ ----
@@ -409,6 +487,8 @@ export const LEVERAGED_TOP = 8;
  * every SHARE_QUOTE_AGE_MS during the regular session; never-read first, then the oldest; at most SHARE_PER_RUN credits a minute. While a
  * market is closed nothing is read again: the copy taken after its close (the last trading day's) is served as it is. */
 export const SHARE_CHART_AGE_MS = 5 * 60_000, SHARE_QUOTE_AGE_MS = 2 * 60_000, SHARE_PER_RUN = 16, SETTLE_MS = 3 * 60_000;
+/** A chart whose copy does not cover its window is read again after a minute (the shared 5-minute copy's own slot while stocks trade). */
+export const SHARE_RETRY_MS = 60_000;
 /** Quotes the other snapshots do not carry (マーケット's board snapshot has SPY, QQQ, SOXX, USD/JPY, BTC and gold; the レバETF snapshot has every
  * stock under a leveraged fund): read by this job through the shared one-minute quote copy. */
 export function extraQuoteSymbols(covered: ReadonlySet<string>): string[] {
@@ -448,7 +528,9 @@ export function closedSince(id: string, now: number): number | null {
 }
 export type ShareJob = { kind: "chart" | "quote"; id: string };
 /** What the minute job reads now. `ages`: when each copy was taken ("chart:NVDA", "quote:QCOM"), absent when there is none. */
-export function shareBoardDue(taken: Record<string, number | undefined>, quoteIds: readonly string[], now: number, limit = SHARE_PER_RUN): ShareJob[] {
+/** `behind`: charts whose copy does not cover their window yet (tileBehind: taken before the open or in its first minutes): read again after
+ * SHARE_RETRY_MS instead of SHARE_CHART_AGE_MS, still within SHARE_PER_RUN credits a minute. */
+export function shareBoardDue(taken: Record<string, number | undefined>, quoteIds: readonly string[], now: number, limit = SHARE_PER_RUN, behind: ReadonlySet<string> = new Set()): ShareJob[] {
   const jobs: ShareJob[] = [...BOARD_SYMBOLS.map(id => ({ kind: "chart" as const, id })), ...quoteIds.map(id => ({ kind: "quote" as const, id }))];
   const due = jobs.filter(job => {
     const copy = taken[`${job.kind}:${job.id}`];
@@ -456,7 +538,7 @@ export function shareBoardDue(taken: Record<string, number | undefined>, quoteId
     const closed = closedSince(job.id, now);
     // Closed: read once more only if the copy was taken before the close had settled (its last bars), then never until the market opens.
     if (closed !== null) return copy < closed + SETTLE_MS && now >= closed + SETTLE_MS;
-    return now - copy >= (job.kind === "chart" ? SHARE_CHART_AGE_MS : SHARE_QUOTE_AGE_MS);
+    return now - copy >= (job.kind === "chart" ? (behind.has(job.id) ? SHARE_RETRY_MS : SHARE_CHART_AGE_MS) : SHARE_QUOTE_AGE_MS);
   });
   return due.sort((a, b) => (taken[`${a.kind}:${a.id}`] ?? -Infinity) - (taken[`${b.kind}:${b.id}`] ?? -Infinity)).slice(0, limit);
 }
