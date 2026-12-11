@@ -172,7 +172,7 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
     <label className={p.overallLabel} htmlFor="owner-overall-en">英語（保存時に自動翻訳・直せます）</label>
     <OverallField id="owner-overall-en" value={overall.en} onChange={en=>setOverall(o=>({...o,en,enEdited:true}))} placeholder="保存すると英訳が入ります" max={300}/>
     {day.line?.line&&!day.line.line.en&&!overall.en.trim()?<p className={p.note}>英語がありません（英語ページには出ません）</p>:null}</>:null}
-   <button className={p.small} type="button" disabled={busy||!lineChanged(day,order,choice,overall)} onClick={()=>void submitLine()}>一言だけ保存</button>
+   <button className={p.small} type="button" disabled={busy||!lineChanged(day,order,choice,overall)} onClick={()=>void submitLine()}>全体の一言とチェックを保存（すぐ反映）</button>
   </div>
   {closed?null:<div className={p.add} data-owner-add="">
    <label className={p.shot} aria-disabled={drafting||added.length>=day.maxAdded}>スクショで追加<input type="file" accept="image/*" multiple hidden disabled={drafting||added.length>=day.maxAdded} onChange={e=>{const f=[...(e.target.files??[])];e.target.value='';if(f.length)void draft(f,url);}}/></label>
