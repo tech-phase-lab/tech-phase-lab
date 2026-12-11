@@ -85,6 +85,8 @@ test('the redesign: removed sections stay removed; one sticky 公開 button with
  assert.equal((pick.match(/data-owner-bar=""/g)??[]).length,1,'one save button');
  // Owner, Dec 11: the publish button sits under the last story (not floating over the list), before the overall line.
  assert.ok(!/\.bar\{[^}]*position:fixed/.test(css),'the publish button does not float');
+ // Owner, Dec 11: the line-only save says what it saves (the overall line and the checkboxes) and that it shows at once.
+ assert.ok(pick.includes('全体の一言とチェックを保存（すぐ反映）')&&!pick.includes('一言だけ保存'));
  assert.ok(pick.indexOf('data-owner-bar=""')<pick.indexOf('data-owner-overall=""'),'the publish button comes right after the stories');
  assert.match(screen,/<span>配信\{snapshot\.control\.enabled\?'オン':'停止中'\}<\/span>/,'publishing: the status and the switch only');
  // Compact cards: headline, one summary line, ★ and the line field only when ticked.
