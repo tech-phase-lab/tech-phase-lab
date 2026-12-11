@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { PRO_CARD_OFFERS, bankFormFields, bankPayBy, cardPeriod, noticeKey } from './robot-payment.mjs';
 import { consentTime } from './checkout.mjs';
 import { logCheckoutCreated } from './checkout-log.mjs';
+import { accessChainEnd, bankRenewal } from './pro-renewal.mjs';
 // Tech Phase PRO yearly by bank transfer (ROBOT PAYMENT バンクチェック, HTML link method; owner order Dec 11). Ledger:
 // db/tech-phase/018_pro_bank_orders.sql. The same rules as RESOLUTE's bank transfer (services/resolute-api/payments/engine.mjs
 // settleBank / bankView): the 受付 notice (ap=BANK) only records ROBOT PAYMENT's account and deadline and never grants; the 入金 notice
 // (ap=BAN_SAL) grants on mf=1 (match) or mf=3 (more than asked, flagged), mf=2 (less) records only. Granting = one transaction that
 // writes a subscription (provider 'robotpayment-bank', state 'cancelled': it never renews), its payment RB<gid> and one year of access
 // from the payment: the same entitlement source as every PRO purchase, and the payment row queues the PRO receipt mail (015) once.
-// Yearly only, yen only, members only, Japanese page. No automatic renewal.
+// Yearly only, yen only, members only, Japanese page. No automatic renewal: the member buys the next year themselves, from 30 days
+// before the access ends or after it lapsed (owner, Dec 11; pro-renewal.mjs), and a year paid before the end starts at that end.
 export const BANK_OFFER = PRO_CARD_OFFERS.year;
 const DAY = 86400000, JST = 9 * DAY / 24;
 const jstToday = now => new Date(now + JST).toISOString().slice(0, 10);
@@ -29,16 +31,7 @@ export function bankStore(pool, mode = 'sandbox') {
   }
   const one = async (db, sql, args) => (await db.query(sql, args)).rows[0] ?? null;
   /** The end of the member's current access chain (the same rule as store.entitlement), or null. */
-  async function accessUntil(db, userId, now) {
-    const rows = (await db.query(`SELECT period_start,period_end FROM ${S}.entitlement_periods WHERE user_id=$1 AND period_end > $2 ORDER BY period_start`,
-      [userId, new Date(now)])).rows;
-    let current = null;
-    for (const r of rows) {
-      const start = new Date(r.period_start).getTime(), end = new Date(r.period_end).getTime();
-      if (start <= now || (current !== null && start <= current)) current = Math.max(current ?? 0, end);
-    }
-    return current === null ? null : new Date(current).toISOString();
-  }
+  const accessUntil = (db, userId, now) => accessChainEnd(db, mode, userId, now);
   return {
     /** Whether 018 is applied. Without it the PRO bank option stays closed and every bank call is refused. */
     async ready() {
@@ -46,7 +39,8 @@ export function bankStore(pool, mode = 'sandbox') {
     },
     /**
      * Open a new bank order for this member, after the same refusals as the card checkout: an open contract (paid card, PayPal, an
-     * open PayPal checkout) → EXISTING_SUBSCRIPTION; any recorded PRO payment → YEARLY_FIRST_TIME_ONLY (yearly is first-time only);
+     * open PayPal checkout) → EXISTING_SUBSCRIPTION; any recorded PRO payment → YEARLY_FIRST_TIME_ONLY (yearly is first-time only),
+     * unless the member is renewing a bank-paid year inside its window (pro-renewal.mjs);
      * a bank order still waiting for money → { waiting } (the page sends the member to お振込のご案内). An unpaid card checkout is closed
      * (the member moved on to the bank), and earlier bank orders whose 受付 never came are replaced (no account was ever shown).
      */
@@ -60,7 +54,8 @@ export function bankStore(pool, mode = 'sandbox') {
             await db.query(`UPDATE ${S}.subscriptions SET state='expired',updated_at=now() WHERE id=$1 AND state='creating'`, [sub.id]);
           } else throw Error('EXISTING_SUBSCRIPTION');
         }
-        if (await one(db, `SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 LIMIT 1`, [userId]))
+        if (await one(db, `SELECT 1 FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id WHERE s.user_id=$1 LIMIT 1`, [userId])
+          && !(await bankRenewal(db, mode, userId, now)).open)
           throw Error('YEARLY_FIRST_TIME_ONLY');
         const waiting = await one(db, `SELECT id FROM ${S}.bank_orders WHERE user_id=$1 AND state IN ('pending','underpaid')
           AND account_number IS NOT NULL AND pay_by >= $2::date ORDER BY created_at DESC LIMIT 1`, [userId, jstToday(now)]);
@@ -72,6 +67,8 @@ export function bankStore(pool, mode = 'sandbox') {
           VALUES ($1,$2,$3,$4,$5,$6,$7,$7) RETURNING *`, [id, userId, BANK_OFFER.minor, termsVersion, new Date(consentAt), payBy, new Date(now)]));
       });
     },
+    /** Renewing a bank-paid year (pro-renewal.mjs): { open, accessUntil, subscriptionId }. */
+    async renewal(userId, now) { return bankRenewal(pool, mode, userId, now); },
     async get(userId, id) { return row(await one(pool, `SELECT * FROM ${S}.bank_orders WHERE user_id=$1 AND id=$2`, [userId, id])); },
     async byId(id) { return row(await one(pool, `SELECT * FROM ${S}.bank_orders WHERE id=$1`, [id])); },
     /** The member's bank order still waiting for money (受付 in, deadline not passed, JST), newest first; null when none. */
@@ -167,7 +164,9 @@ export function bankService({ bank, store, config, termsVersion, now = Date.now 
       if (!termsVersion || acceptedTerms !== termsVersion) throw Error('TERMS_REQUIRED');
       const at = now(), agreed = consentTime(consentAt, at);
       const current = await store.entitlement(userId, at);
-      if (current.plan === 'pro') throw Error('EXISTING_SUBSCRIPTION'); // already PRO (any paid source): nothing to buy twice
+      // Already PRO (any paid source): nothing to buy twice, except the next year of a bank-paid year inside its renewal window
+      // (owner, Dec 11); that year starts where the current access ends (deposit below).
+      if (current.plan === 'pro' && !(await bank.renewal(userId, at)).open) throw Error('EXISTING_SUBSCRIPTION');
       const b = await bank.open(userId, termsVersion, agreed, at);
       if (b.waiting) return { state: 'waiting', orderId: b.waiting };
       logCheckoutCreated({ provider: 'robotpayment-bank', period: 'year', currency: 'JPY', resumed: false });

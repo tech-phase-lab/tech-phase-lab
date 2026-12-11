@@ -8,7 +8,7 @@ import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
 import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startBankCheckout, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
-import ProOfferCard, { remembered } from "../pro-offer-card";
+import ProOfferCard, { remembered, rememberOffer } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { FreeCard, ProFeatures } from "../plan-cards";
@@ -295,6 +295,11 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     </div>
     {!owner && me?.iconEditable !== false && <button type="button" className={styles.pencil} aria-label={t("アイコンを変更", "Change icon")} disabled={!me} onClick={() => setSheet("avatar")}>{I.pencil}</button>}
   </div>;
+  // Renewing a bank-paid PRO year (owner, Dec 11): from 30 days before that access ends, and after it lapsed, the billing service says
+  // bankRenewal; the member goes to the PRO page's sign-up card with the yearly plan already chosen (bank transfer, card or PayPal).
+  const renewLink = !preview && c?.bankRenewal === true
+    ? <Link className={`${styles.btn} ${styles.gbt}`} style={{ marginTop: 14 }} href="/research/pro" prefetch={false} data-bank-renew="" onClick={() => rememberOffer(ja ? "JPY" : "USD", "year")}>{t("PROを続ける（年額 ¥29,800）", "Keep PRO (yearly)")}</Link>
+    : null;
   const stopTag = <span className={`${styles.pt} ${styles.ptUntil}`}>{c?.accessExpiresAt ? untilLabel(c.accessExpiresAt, ja) : "—"}</span>;
 
   // ---- plan card
@@ -329,6 +334,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
           : stopped && c?.paymentMethod?.provider === "bank" ? <>
             {/* PRO yearly paid by bank transfer (owner, Dec 11): one year, no automatic renewal. The tag above is the last day. */}
             <p className={styles.note} style={{ marginTop: 14 }} data-bank-pro="">{t("有効期限", "Valid until")} {c.accessExpiresAt ? dayLabel(c.accessExpiresAt, ja) : "—"}<br />{t("銀行振込・自動更新なし", "Bank transfer · no automatic renewal")}</p>
+            {renewLink}
             {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false}>{t("お支払いと履歴", "Billing & history")}</Link>}
           </>
           : stopped ? <>
@@ -452,7 +458,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
 
     {(!owner || preview) && <>
       <div className={styles.sl}>{t("PROプラン", "PRO plan")}</div>
-      {effective === "free" ? compactCard : planCard}
+      {effective === "free" ? <>{compactCard}{renewLink}</> : planCard}
       <div className={styles.sl}>RESOLUTE</div>
       {resoluteCard}
     </>}

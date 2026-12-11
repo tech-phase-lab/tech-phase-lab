@@ -31,10 +31,16 @@ async function yearlyEligible(store, userId) {
  if (typeof store.yearlyEligible !== 'function') return null;
  try { const value = await store.yearlyEligible(userId); return typeof value === 'boolean' ? value : null; } catch { return null; }
 }
+/** Renewing a bank-paid year (owner, Dec 11; pro-renewal.mjs): true from 30 days before that access ends and after it lapsed (the
+ * account page shows 「PROを続ける（年額 ¥29,800）」), false otherwise, null when it could not be read. */
+async function bankRenewal(store, userId) {
+ if (typeof store.bankRenewal !== 'function') return null;
+ try { const value = await store.bankRenewal(userId); return typeof value?.open === 'boolean' ? value.open : null; } catch { return null; }
+}
 /** Read-only projection. Never reconciles, creates, cancels or grants an entitlement. */
 export async function accountContract(deps, userId) {
  const view = await contractView(deps, userId);
- return {...view, yearlyEligible: await yearlyEligible(deps.store, userId)};
+ return {...view, yearlyEligible: await yearlyEligible(deps.store, userId), bankRenewal: await bankRenewal(deps.store, userId)};
 }
 async function contractView({store,paypal,plans,card=null}, userId) {
  const summary=await store.summary(userId);

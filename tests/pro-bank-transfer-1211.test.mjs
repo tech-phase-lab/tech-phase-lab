@@ -347,7 +347,7 @@ test('migration 018: additive, idempotent, erase_member covers bank orders; appl
   await assert.rejects(applyMain({TECH_PHASE_APPLY_PRO_BANK: 'live', TECH_PHASE_APPLY_DB_URL: 'postgres://u:p@postgres.railway.internal/resolute'}), /URL_DATABASE/);
   // node-postgres runs a parameterless multi-statement query as a simple query; PGlite's equivalent is exec.
   const checks = await applyProBankOrders({query: (sql, params) => params ? db.query(sql, params) : db.exec(sql)}, 'live');
-  assert.deepEqual(checks, {bankTable: true, cancelTrigger: true, bankProvider: true, writerGrant: true, erasureCoversBank: true});
+  assert.deepEqual(checks, {bankTable: true, cancelTrigger: true, bankProvider: true, writerGrant: true, renewalMailTable: true, erasureCoversBank: true});
   const docker = read('../services/tech-phase-robot-payment-apply/Dockerfile');
   assert.match(docker, /COPY db\/tech-phase\/018_pro_bank_orders\.sql/); assert.match(docker, /node scripts\/tech-phase\/apply-pro-bank-orders\.mjs/);
 });

@@ -1,5 +1,6 @@
 /** Explicit one-time operator job (needs the owner's approval for the live database). Never exposed through HTTP or any worker.
- * Applies db/tech-phase/018_pro_bank_orders.sql (Tech Phase PRO yearly by bank transfer, owner Dec 11) to exactly ONE billing database.
+ * Applies db/tech-phase/018_pro_bank_orders.sql (Tech Phase PRO yearly by bank transfer, owner Dec 11) and then
+ * 019_pro_renewal_mails.sql (the renewal reminders, owner Dec 11) to exactly ONE billing database.
  * Inert unless TECH_PHASE_APPLY_PRO_BANK is exactly `live` or `sandbox`. Same scope rules as apply-robot-payment.mjs /
  * apply-signup-mail.mjs: TECH_PHASE_APPLY_DB_URL must point to postgres.railway.internal and to the database tech_phase_billing_<mode>,
  * with a role that owns the billing tables. Existing rows are untouched; the migration is one transaction; re-running it is harmless.
@@ -14,7 +15,8 @@ const MODES = ['live', 'sandbox'];
 const at = (step, work) => work().catch(error => { throw error instanceof ApplyError ? error : new ApplyError(step, safeCode(error)); });
 const ok = async (client, sql, params) => (await at('verify', () => client.query(sql, params))).rows[0]?.ok === true;
 
-export async function applyProBankOrders(client, mode, sql = readFileSync(new URL('../../db/tech-phase/018_pro_bank_orders.sql', import.meta.url), 'utf8')) {
+const migration = file => readFileSync(new URL(`../../db/tech-phase/${file}`, import.meta.url), 'utf8');
+export async function applyProBankOrders(client, mode, sqls = [migration('018_pro_bank_orders.sql'), migration('019_pro_renewal_mails.sql')]) {
   if (!MODES.includes(mode)) throw new ApplyError('scope', 'INVALID_MODE');
   const schema = `tech_phase_billing_${mode}`;
   const owner = await at('precheck', () => client.query(`SELECT pg_has_role(current_user, c.relowner, 'USAGE') AS owner
@@ -23,7 +25,7 @@ export async function applyProBankOrders(client, mode, sql = readFileSync(new UR
   if (owner.rows[0].owner !== true) throw new ApplyError('precheck', 'NOT_TABLE_OWNER');
   if (!await ok(client, 'SELECT to_regclass($1) IS NOT NULL AS ok', [`${schema}.signup_mails`])) throw new ApplyError('precheck', 'MIGRATION_015_MISSING');
   await at('settings', async () => { await client.query("SET lock_timeout = '5s'"); await client.query("SET statement_timeout = '20s'"); });
-  await at('migrate', async () => {
+  for (const sql of [sqls].flat()) await at('migrate', async () => {
     try { await client.query(sql); }
     catch (error) { try { await client.query('ROLLBACK'); } catch { /* already reset */ } throw error; }
   });
@@ -34,6 +36,7 @@ export async function applyProBankOrders(client, mode, sql = readFileSync(new UR
       AND pg_get_constraintdef(oid) LIKE '%robotpayment-bank%') AS ok`, [`${schema}.subscriptions`]),
     writerGrant: await ok(client, `SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = $2) OR (has_table_privilege($2, $1, 'SELECT')
       AND has_table_privilege($2, $1, 'INSERT') AND has_table_privilege($2, $1, 'UPDATE')) AS ok`, [`${schema}.bank_orders`, `${schema}_writer`]),
+    renewalMailTable: await ok(client, 'SELECT to_regclass($1) IS NOT NULL AS ok', [`${schema}.pro_renewal_mails`]),
   };
   if (!Object.values(checks).every(Boolean)) throw new ApplyError('verify', 'NOT_APPLIED');
   // Live only: whether member erasure (009/017) now covers bank orders (needs erase_member's owner; reported, not fatal).
