@@ -10,8 +10,11 @@
 // Each tab is replaced only by a complete list; on any failure the tab keeps its last data and the failure is written in row 3.
 var TECH_PHASE_ORIGIN = 'https://techphase.app';
 // [header, width]. 金額 and 自動更新 are left out when empty on every row of that list.
-var BUYER_COLUMNS = [['購入日時（JST）',150],['プラン',230],['金額',110],['支払い方法',110],['氏名',170],['メールアドレス',260],['状態',250],
-  ['有効期限（JST）',150],['自動更新',100],['区分',130],['会員ID',160],['管理ID',160]];
+// Owner, Dec 11: narrower so the table fits without sideways scrolling (the IDs are grey and clipped anyway).
+var BUYER_COLUMNS = [['購入日時（JST）',130],['プラン',150],['金額',80],['支払い方法',85],['氏名',120],['メールアドレス',210],['状態',190],
+  ['有効期限（JST）',130],['自動更新',90],['区分',110],['会員ID',70],['管理ID',70]];
+// Sales open Dec 13 12:00 JST; every purchase before it was a test (owner, Dec 11).
+var LAUNCH_AT = new Date('2026-12-13T03:00:00Z');
 var SET_ASIDE_TAB = {pro:'Tech Phase PRO 取消・テスト', resolute:'RESOLUTE 取消・テスト'};
 
 function setupTechPhase() {
@@ -104,12 +107,14 @@ function planParts_(plan){
 }
 // Cancelled orders and test/operator purchases go to the 取消・テスト tab; every other row (whatever its status) stays in the main tab.
 function setAside_(r){
-  return /取消/.test(r.status||'') || r.kind==='運営' || /^hq-member-\d+@techphase\.app$/.test(r.email||'') || /^HQ Test Member/.test(r.name||'');
+  return /取消/.test(r.status||'') || r.kind==='運営' || /^hq-member-\d+@techphase\.app$/.test(r.email||'') || /^HQ Test Member/.test(r.name||'')
+    || /@techphase\.app$/i.test(r.email||'') || (r.purchasedAt && new Date(r.purchasedAt) < LAUNCH_AT);
 }
 function statusColor_(status){
   var s=String(status||'');
   if(/取消|退会/.test(s)) return ['#EEEEEE','#666666'];
   if(/要確認|入金待ち|入金不足|決済失敗|停止/.test(s)) return ['#FFF2CC','#000000'];
+  if(/解約済み/.test(s)) return ['#FCE5CD','#000000'];
   if(/有効/.test(s)) return ['#D9EAD3','#000000'];
   return [null,'#000000'];
 }
@@ -137,8 +142,9 @@ function buyerTab_(ss,name,columns,records,counts){
     sh.getRange(6,col('状態'),values.length,1).setBackgrounds(colors.map(function(c){return [c[0]];})).setFontColors(colors.map(function(c){return [c[1]];}));
   }
   sh.getRange('A1').setValue(name+'（本番 techphase.app）');
-  sh.getRange('A2:H2').setValues([counts.concat([new Date()])]);
-  sh.getRange('H2').setNumberFormat('yyyy/mm/dd hh:mm:ss');
+  sh.getRange(2,1,1,sh.getMaxColumns()).clear();
+  sh.getRange(2,1,1,counts.length+1).setValues([counts.concat([new Date()])]);
+  sh.getRange(2,counts.length+1).setNumberFormat('yyyy/mm/dd hh:mm:ss');
   sh.getRange('A3').setValue('約15分ごとに更新。このシートへの手入力は次回更新で置き換わります。メモは別のシートに書いてください。');
 }
 
@@ -159,6 +165,7 @@ function syncBuyers_(ss, token, name, list) {
     return (c[0]!=='金額' && c[0]!=='自動更新') || records.some(function(rec){return rec[c[0]]!=='';});
   });
   var counts=['有効',main.filter(function(r){return /有効/.test(r.status||'');}).length,
+    '解約済み（期限まで利用可）',main.filter(function(r){return /解約済み/.test(r.status||'');}).length,
     '要確認・入金待ち',main.filter(function(r){return /要確認|入金待ち|入金不足|決済失敗/.test(r.status||'');}).length,
     '取消・テスト（別タブ）',aside.length,'同期成功日時'];
   buyerTab_(ss,name,columns,main.map(buyerRecord_),counts);
