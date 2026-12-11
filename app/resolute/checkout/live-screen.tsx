@@ -9,6 +9,7 @@ import styles from "./styles.module.css";
 import LegalLink from "../../legal/legal-link";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { resolutePrice } from "@/lib/resolute/price";
+import { OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state";
 import PurchaseBar from "./purchase-bar";
 import { OwnedNotice, readCardAvailable, useBankState, useGuestCardAvailable } from "./owned";
 import theme from "../diagnosis.module.css";
@@ -16,6 +17,7 @@ const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
  PAYMENT_DISABLED:["現在、購入の受付を停止しています。","Checkout is currently closed."],
  ALREADY_PURCHASED:["RESOLUTEは購入済みです。","You’ve already purchased RESOLUTE."],
+ OWNER_FREE_VIEW:[OWNER_FREE_VIEW_COPY.ja,OWNER_FREE_VIEW_COPY.en],
  INITIAL_PURCHASE_REQUIRED:["更新するには、初回購入が必要です。","Purchase RESOLUTE before renewing your alerts."],
  PRICE_CHANGED:["価格または会員資格が変わりました。新しい注文で金額を確認してください。","Your price or membership has changed. Check the price with a new order."],
  ORDER_EXPIRED:["注文の有効期限が切れました。新しい注文を作成してください。","This order has expired. Please start a new order."],

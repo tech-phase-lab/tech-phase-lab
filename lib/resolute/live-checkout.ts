@@ -1,3 +1,4 @@
+import { ownerFreeViewRefusal } from "./purchase-state.ts";
 export type CheckoutLanguage = "ja" | "en";
 export type LiveOrder = {
  orderId: string; sandbox: false; state: string; expiresAt: string; approvalUrl?: string | null; claimRequired?: boolean;
@@ -34,6 +35,8 @@ export function liveOrder(value: unknown): LiveOrder {
   (o.approvalUrl != null && !liveApprovalUrl(o.approvalUrl))) throw Error("PAYMENT_UNAVAILABLE");
  return o;
 }
+/** Set by the purchase check (app/resolute/checkout/owned.tsx) when the owner views the site as FREE. */
+const ownerFreeViewNow = () => typeof window !== "undefined" && (window as unknown as { __resoluteOwnerFreeView?: boolean }).__resoluteOwnerFreeView === true;
 export async function liveCheckoutRequest(path: string, body?: object, guest = false) {
  if (!["orders","card-orders","bank-orders","bank-pending","card-confirm","capture","access","claim","session","auto-renewal"].includes(path) && !/^(?:bank-)?orders\/[0-9a-f-]{36}$/i.test(path)) throw Error("INVALID_PAYMENT_INPUT");
  const response = await fetch(`/api/resolute/live-payments/${guest ? "guest/" : ""}${path}`, {
@@ -41,7 +44,7 @@ export async function liveCheckoutRequest(path: string, body?: object, guest = f
   ...(body ? {headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {}),
  });
  const data = await response.json();
- if (!response.ok) throw Error(typeof data.error === "string" ? data.error : "PAYMENT_UNAVAILABLE");
+ if (!response.ok) throw Error(typeof data.error === "string" ? ownerFreeViewRefusal(data.error, ownerFreeViewNow()) : "PAYMENT_UNAVAILABLE");
  if (path !== "access" && data.sandbox !== false) throw Error("PAYMENT_UNAVAILABLE");
  return data;
 }
