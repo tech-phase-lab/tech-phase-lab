@@ -61,7 +61,7 @@ export async function verifyBillingReturn(
   return { summary: next, notice: next.reviewRequired || review ? "review" : next.plan === "pro" ? "verified" : "pending" };
 }
 export async function billingRequest(action: string, body?: Record<string, unknown>, signal?: AbortSignal, mode: "sandbox" | "live" = "sandbox") {
-  if (!["readiness", "status", "account", "paypal-client", "create", "reconcile", "cancel", "card-available", "card-create", "card-status"].includes(action)) throw Error("input");
+  if (!["readiness", "status", "account", "paypal-client", "create", "reconcile", "cancel", "card-available", "card-create", "card-status", "bank-create", "bank-order", "bank-pending"].includes(action)) throw Error("input");
   const response = await fetch(`/api/research/billing/${mode}/${action}`, {
     method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -101,6 +101,9 @@ export async function billingRequest(action: string, body?: Record<string, unkno
   if (action === "cancel" && result.status !== "cancelled" && !(result.status === "stop-form" && result.card && typeof result.card === "object")) throw Error("billing-unavailable");
   if (action === "paypal-client" && (typeof result.clientId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(result.clientId))) throw Error("billing-unavailable");
   if (action === "card-status" && !["paid", "pending", "declined"].includes(result.outcome)) throw Error("billing-unavailable");
+  // PRO bank transfer: a new order comes with ROBOT PAYMENT's bank form; an order still waiting for money only with its id.
+  if (action === "bank-create" && !(typeof result.orderId === "string" && uuid.test(result.orderId) &&
+      (result.state === "waiting" || (result.state === "created" && result.form && typeof result.form === "object")))) throw Error("billing-unavailable");
   if (action === "create") {
     if (typeof result.id !== "string" || !uuid.test(result.id)) throw Error("billing-unavailable");
     if (result.approvalUrl !== null && result.approvalUrl !== undefined) {
@@ -138,23 +141,25 @@ export function cardForm(value: unknown): CardForm {
 export function postCardForm(value: unknown, pending: { kind: "pro" | "resolute"; id: string; lang?: "ja" | "en" }) {
   submitRobotPaymentForm(cardForm(value), pending);
 }
-/** ROBOT PAYMENT's bank transfer form (バンクチェック, HTML link method; RESOLUTE only, owner pack resolute-bank-1209). */
+/** ROBOT PAYMENT's bank transfer form (バンクチェック, HTML link method; RESOLUTE (R codes, resolute-bank-1209) and Tech Phase PRO yearly
+ * (P codes, owner Dec 11)). */
 export const ROBOT_PAYMENT_BANK_FORM_URL = "https://credit.j-payment.co.jp/link/bankcheck";
 const BANK_ALLOWED = new Set(["aid", "jb", "cod", "am", "tx", "sf", "exp"]);
 /** Checked copy of the server's bank form: only ROBOT PAYMENT's bank form URL and the documented fields (exp = 支払期限 yyyymmdd). */
-export function bankForm(value: unknown): CardForm {
+export function bankForm(value: unknown, line: "R" | "P" = "R"): CardForm {
   const v = value as CardForm;
   if (!v || v.action !== ROBOT_PAYMENT_BANK_FORM_URL || !v.fields || typeof v.fields !== "object") throw Error("billing-unavailable");
   const entries = Object.entries(v.fields);
   if (!entries.length || entries.some(([k, x]) => !BANK_ALLOWED.has(k) || typeof x !== "string" || x.length > 254) || v.fields.jb !== "CAPTURE" ||
-      !/^\d{6}$/.test(v.fields.aid ?? "") || !/^R[0-9a-f]{32}$/.test(v.fields.cod ?? "") || !/^\d{1,7}$/.test(v.fields.am ?? "") || !/^\d{8}$/.test(v.fields.exp ?? "")) throw Error("billing-unavailable");
+      !/^\d{6}$/.test(v.fields.aid ?? "") || !new RegExp(`^${line}[0-9a-f]{32}$`).test(v.fields.cod ?? "") || !/^\d{1,7}$/.test(v.fields.am ?? "") || !/^\d{8}$/.test(v.fields.exp ?? "")) throw Error("billing-unavailable");
   return { action: v.action, fields: Object.fromEntries(entries) };
 }
 /** Leave for ROBOT PAYMENT's bank transfer form. Coming back (the shared return page) goes on to お振込のご案内. */
-export function postBankForm(value: unknown, id: string) {
-  submitRobotPaymentForm(bankForm(value), { kind: "resolute-bank", id });
+export function postBankForm(value: unknown, id: string, kind: "resolute-bank" | "pro-bank" = "resolute-bank") {
+  submitRobotPaymentForm(bankForm(value, kind === "pro-bank" ? "P" : "R"), { kind, id });
 }
-function submitRobotPaymentForm(form: CardForm, pending: { kind: "pro" | "resolute" | "resolute-bank"; id: string; lang?: "ja" | "en" }) {
+type PendingKind = "pro" | "resolute" | "resolute-bank" | "pro-bank";
+function submitRobotPaymentForm(form: CardForm, pending: { kind: PendingKind; id: string; lang?: "ja" | "en" }) {
   try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, at: Date.now() })); } catch { /* the return page also works from the account */ }
   // The account and checkout pages send no Referer (Referrer-Policy: no-referrer). ROBOT PAYMENT's link form checks the Referer
   // against 決済データ送信元URL (https://techphase.app/) and without one answers ER007, so for this one navigation the page sends
@@ -175,10 +180,10 @@ export function setReferrerOrigin(doc: Document) {
   meta.content = "origin";
 }
 /** The card checkout started on this device in the last two hours, if any. `lang`: the RESOLUTE page language (guest return). */
-export function pendingCardCheckout(): { kind: "pro" | "resolute" | "resolute-bank"; id: string; lang?: "ja" | "en" } | null {
+export function pendingCardCheckout(): { kind: PendingKind; id: string; lang?: "ja" | "en" } | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
-    if (v && ["pro", "resolute", "resolute-bank"].includes(v.kind) && /^[0-9a-f-]{36}$/i.test(v.id) && Date.now() - v.at < 2 * 3600_000)
+    if (v && ["pro", "resolute", "resolute-bank", "pro-bank"].includes(v.kind) && /^[0-9a-f-]{36}$/i.test(v.id) && Date.now() - v.at < 2 * 3600_000)
       return { kind: v.kind, id: v.id, ...(v.lang === "en" || v.lang === "ja" ? { lang: v.lang as "ja" | "en" } : {}) };
   } catch { /* none */ }
   return null;
@@ -206,5 +211,13 @@ export const proThanksUrl = (language: "ja" | "en", back: { card?: string; paypa
  * 決済番号 (gid) goes with it so the server can ask ROBOT PAYMENT for the result right away. */
 /** お振込のご案内 (RESOLUTE bank transfer): where a returning bank order goes, and the address it can be opened at again. */
 export const resoluteBankUrl = (id: string) => `/resolute/bank?${new URLSearchParams({ order: id })}`;
+/** お振込のご案内 for a Tech Phase PRO yearly bank order (owner, Dec 11): the same page shape, Tech Phase PRO words. */
+export const proBankUrl = (id: string) => `/research/pro/bank?${new URLSearchParams({ order: id })}`;
+/** Back from ROBOT PAYMENT: a bank order started on this device goes to お振込のご案内, even when ROBOT PAYMENT appended the order
+ * code (a bank code reads like a card code). Otherwise the returned code, then the stored checkout, as before. */
+export function returnTarget(returned: { kind: "pro" | "resolute"; id: string; gid?: string } | null, stored: { kind: PendingKind; id: string; lang?: "ja" | "en" } | null) {
+  if (stored && (stored.kind === "pro-bank" || stored.kind === "resolute-bank") && (!returned || returned.id === stored.id)) return stored;
+  return returned ?? stored;
+}
 export const resoluteCardReturnUrl = (language: "ja" | "en", id: string, gid?: string, guest = false) =>
   `/resolute/thanks?${new URLSearchParams({ lang: language, order: id, ...(gid ? { gid } : {}), ...(guest ? { guest: "1" } : {}) })}`;

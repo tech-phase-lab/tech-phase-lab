@@ -17,7 +17,7 @@
 //   (owner pack resolute-paysheet-1209 §3). It is checked strictly, never logged, and dropped for PRO and every other notice.
 
 export const FORM_URL = 'https://credit.j-payment.co.jp/link/creditcard';
-/** バンクチェック (bank transfer), HTML link method: RESOLUTE only, yen only (owner pack resolute-bank-1209). */
+/** バンクチェック (bank transfer), HTML link method: RESOLUTE and Tech Phase PRO yearly, yen only (resolute-bank-1209; PRO Dec 11). */
 export const BANK_FORM_URL = 'https://credit.j-payment.co.jp/link/bankcheck';
 /** Days the buyer has to pay a bank order (支払期限 exp = the order's JST date + this). Sent with every bank order. */
 export const BANK_PAYMENT_DAYS = 7;
@@ -62,8 +62,11 @@ export function robotPaymentConfig(env = {}) {
     testers: Object.freeze((env.ROBOT_PAYMENT_TESTER_IDS ?? '').split(',').map(s => s.trim()).filter(id => /^user_[A-Za-z0-9]{1,120}$/.test(id))),
     // Only ROBOT PAYMENT's two published addresses (confirmed by ROBOT PAYMENT support for test mode too, 2026-12-03). No override.
     kickbackIps: KICKBACK_SOURCE_IPS,
-    // バンクチェック (RESOLUTE only): off unless ROBOT_PAYMENT_BANK_ENABLED is exactly "true" as well. Same audience as card.
+    // バンクチェック: off unless ROBOT_PAYMENT_BANK_ENABLED is exactly "true" as well. Same audience as card.
     bank: enabled && Boolean(storeId) && flag(env.ROBOT_PAYMENT_BANK_ENABLED),
+    // Tech Phase PRO yearly by bank transfer (owner, Dec 11) follows the same bank flag; ROBOT_PAYMENT_PRO_BANK_ENABLED=false closes
+    // the PRO bank option alone (a kill switch; RESOLUTE's bank transfer is unaffected).
+    proBank: enabled && Boolean(storeId) && flag(env.ROBOT_PAYMENT_BANK_ENABLED) && env.ROBOT_PAYMENT_PRO_BANK_ENABLED !== 'false',
   });
 }
 export function cardVisible(config, userId, extraAllowed = false) {
@@ -73,6 +76,10 @@ export function cardVisible(config, userId, extraAllowed = false) {
 /** Bank transfer is offered to exactly the members who see card checkout, and only while the bank flag is on too. */
 export function bankVisible(config, userId, extraAllowed = false) {
   return Boolean(config?.bank) && cardVisible(config, userId, extraAllowed);
+}
+/** PRO yearly by bank transfer: the same members and flag as bankVisible, unless ROBOT_PAYMENT_PRO_BANK_ENABLED=false. */
+export function proBankVisible(config, userId, extraAllowed = false) {
+  return Boolean(config?.proBank) && bankVisible(config, userId, extraAllowed);
 }
 
 // Order code (店舗オーダー番号 cod): one letter for the product line and our row id without hyphens (33 ASCII
@@ -123,11 +130,13 @@ export function bankPayBy(now = Date.now()) {
   const d = jstDate(new Date(now + BANK_PAYMENT_DAYS * 86400000).toISOString());
   return `${d.y}${String(d.m + 1).padStart(2, '0')}${String(d.d).padStart(2, '0')}`;
 }
-/** Form fields for one RESOLUTE bank transfer (バンクチェック, 商品登録なし). Amount from the server quote; exp = bankPayBy(now). */
-export function bankFormFields(config, { id, minor, now = Date.now() }) {
-  if (!config?.enabled || !config.bank) throw Error('BANK_DISABLED');
+/** Form fields for one bank transfer (バンクチェック, 商品登録なし). Amount from the server quote; exp = bankPayBy(now).
+ * line: 'R' (RESOLUTE, default) or 'P' (Tech Phase PRO yearly, owner Dec 11; its own kickbacks are told apart by ap=BANK/BAN_SAL). */
+export function bankFormFields(config, { id, minor, now = Date.now(), line = 'R' }) {
+  if (!config?.enabled || !config.bank || (line === 'P' && !config.proBank)) throw Error('BANK_DISABLED');
+  if (line !== 'R' && line !== 'P') throw Error('INVALID_ORDER_CODE');
   if (!Number.isInteger(minor) || minor < 1 || minor > 9_999_999) throw Error('INVALID_AMOUNT');
-  return { action: BANK_FORM_URL, fields: { aid: config.storeId, cod: orderCode('R', id), jb: 'CAPTURE', am: String(minor), tx: '0', sf: '0', exp: bankPayBy(now) } };
+  return { action: BANK_FORM_URL, fields: { aid: config.storeId, cod: orderCode(line, id), jb: 'CAPTURE', am: String(minor), tx: '0', sf: '0', exp: bankPayBy(now) } };
 }
 /**
  * 振込先口座情報 (bank): "[銀行コード].[銀行名].[支店コード].[支店名].[口座種別].[口座番号].[口座名義]", already URL-decoded by
