@@ -173,5 +173,5 @@ test('member pages show the edition line once under the Shock Gauge; the owner p
  const news=await readFile(new URL('../app/resolute/news/screen.tsx',import.meta.url),'utf8'),home=await readFile(new URL('../app/resolute/home/shock-section.tsx',import.meta.url),'utf8'),pick=await readFile(new URL('../app/resolute/news/owner/pick.tsx',import.meta.url),'utf8');
  assert.match(news,/!sample&&feed\?\.ownerLine\?\.\[locale\]\?<div className=\{s\.say\} data-owner-line/);
  assert.match(home,/const text=sample\?'':feed\.ownerLine\?\.\[locale\];\n if\(!text\)return null;/);
- assert.match(pick,/リゼルの一言を入れる/);assert.match(pick,/全体のリゼルの一言（任意）/);
+ assert.match(pick,/リゼルの一言を入れる/);assert.match(pick,/全体の一言（任意）/);
 });

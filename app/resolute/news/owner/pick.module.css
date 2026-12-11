@@ -50,3 +50,5 @@
 .lineSwitch b{color:var(--gold2)}
 .lineSwitch[data-owner-line-switch=off] b{color:var(--sub)}
 .lineSwitch small{flex-basis:100%;font-size:13px;line-height:1.5;color:var(--sub)}
+
+.more{margin:12px 0}.more>summary{cursor:pointer;padding:10px 4px;color:var(--gold2);font-weight:600}
