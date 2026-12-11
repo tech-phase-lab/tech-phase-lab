@@ -86,7 +86,9 @@ test('the redesign: removed sections stay removed; one sticky 公開 button with
  // Owner, Dec 11: the publish button sits under the last story (not floating over the list), before the overall line.
  assert.ok(!/\.bar\{[^}]*position:fixed/.test(css),'the publish button does not float');
  // Owner, Dec 11: the line-only save says what it saves (the overall line and the checkboxes) and that it shows at once.
- assert.ok(pick.includes('全体の一言とチェックを保存（すぐ反映）')&&!pick.includes('一言だけ保存'));
+ // Owner, Dec 11 (later): only the label, the field and 公開; no helper text or placeholder. Other candidates fold into a pull-down.
+ assert.ok(pick.includes('>全体の一言（任意）<')&&pick.includes('>公開</button>')&&!pick.includes('空欄でかまいません')&&!pick.includes('書くと、各ニュース'));
+ assert.ok(pick.includes('その他のニュース（{rest.length}）')&&/<details[^>]*data-owner-more/.test(pick));
  assert.ok(pick.indexOf('data-owner-bar=""')<pick.indexOf('data-owner-overall=""'),'the publish button comes right after the stories');
  assert.match(screen,/<span>配信\{snapshot\.control\.enabled\?'オン':'停止中'\}<\/span>/,'publishing: the status and the switch only');
  // Compact cards: headline, one summary line, ★ and the line field only when ticked.
