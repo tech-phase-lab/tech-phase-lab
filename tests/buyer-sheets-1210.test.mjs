@@ -303,7 +303,7 @@ test('Sheet: プラン/金額 split; empty 自動更新 and 金額 columns are l
  assert.equal(main.at(5,1).font,'#ffffff');
  const st=colOf(main,'状態');assert.equal(st,7);
  // Rows newest first: 9 決済失敗, 8 解約済み, 7 有効, 6 入金待ち, 5 停止中（要確認）
- assert.deepEqual([6,7,8,9,10].map(r=>main.at(r,st).bg),['#FFF2CC',null,'#D9EAD3','#FFF2CC','#FFF2CC'],'解約済み has no colour');
+ assert.deepEqual([6,7,8,9,10].map(r=>main.at(r,st).bg),['#FFF2CC','#FCE5CD','#D9EAD3','#FFF2CC','#FFF2CC'],'解約済み is light orange');
  assert.equal(sheets['RESOLUTE 取消・テスト'].at(9,st).bg,'#EEEEEE');assert.equal(sheets['RESOLUTE 取消・テスト'].at(9,st).font,'#666666');
  for(const c of [1,2,4,6,8,9])assert.equal(main.at(6,c).bg,undefined,'only the status cell is coloured');
  assert.equal(main.at(6,colOf(main,'購入日時（JST）')).number,'yyyy/mm/dd hh:mm');assert.equal(main.at(6,colOf(main,'有効期限（JST）')).number,'yyyy/mm/dd hh:mm');
@@ -326,9 +326,9 @@ test('Sheet: row 2 counts; a narrower list clears old columns and formats from r
  const {sync,sheets,sandbox}=loadScript(listOf(RESOLUTE_ROWS));
  sync('resolute');
  const main=sheets['RESOLUTE 購入者'];
- assert.deepEqual(main.row(2).slice(0,7),['有効',1,'要確認・入金待ち',3,'取消・テスト（別タブ）',4,'同期成功日時']);
- assert.equal(Object.prototype.toString.call(main.at(2,8).value),'[object Date]');assert.equal(main.at(2,8).number,'yyyy/mm/dd hh:mm:ss');
- assert.deepEqual(sheets['RESOLUTE 取消・テスト'].row(2).slice(0,7),main.row(2).slice(0,7));
+ assert.deepEqual(main.row(2).slice(0,9),['有効',1,'解約済み（期限まで利用可）',1,'要確認・入金待ち',3,'取消・テスト（別タブ）',4,'同期成功日時']);
+ assert.equal(Object.prototype.toString.call(main.at(2,10).value),'[object Date]');assert.equal(main.at(2,10).number,'yyyy/mm/dd hh:mm:ss');
+ assert.deepEqual(sheets['RESOLUTE 取消・テスト'].row(2).slice(0,9),main.row(2).slice(0,9));
  assert.equal(main.at(1,1).value,'RESOLUTE 購入者（本番 techphase.app）');
  assert.equal(main.at(3,1).value,'約15分ごとに更新。このシートへの手入力は次回更新で置き換わります。メモは別のシートに書いてください。');
  // Next run: one row, no price -> one column fewer; nothing of the old table remains.

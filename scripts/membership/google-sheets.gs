@@ -110,6 +110,7 @@ function statusColor_(status){
   var s=String(status||'');
   if(/取消|退会/.test(s)) return ['#EEEEEE','#666666'];
   if(/要確認|入金待ち|入金不足|決済失敗|停止/.test(s)) return ['#FFF2CC','#000000'];
+  if(/解約済み/.test(s)) return ['#FCE5CD','#000000'];
   if(/有効/.test(s)) return ['#D9EAD3','#000000'];
   return [null,'#000000'];
 }
@@ -137,8 +138,9 @@ function buyerTab_(ss,name,columns,records,counts){
     sh.getRange(6,col('状態'),values.length,1).setBackgrounds(colors.map(function(c){return [c[0]];})).setFontColors(colors.map(function(c){return [c[1]];}));
   }
   sh.getRange('A1').setValue(name+'（本番 techphase.app）');
-  sh.getRange('A2:H2').setValues([counts.concat([new Date()])]);
-  sh.getRange('H2').setNumberFormat('yyyy/mm/dd hh:mm:ss');
+  sh.getRange(2,1,1,sh.getMaxColumns()).clear();
+  sh.getRange(2,1,1,counts.length+1).setValues([counts.concat([new Date()])]);
+  sh.getRange(2,counts.length+1).setNumberFormat('yyyy/mm/dd hh:mm:ss');
   sh.getRange('A3').setValue('約15分ごとに更新。このシートへの手入力は次回更新で置き換わります。メモは別のシートに書いてください。');
 }
 
@@ -159,6 +161,7 @@ function syncBuyers_(ss, token, name, list) {
     return (c[0]!=='金額' && c[0]!=='自動更新') || records.some(function(rec){return rec[c[0]]!=='';});
   });
   var counts=['有効',main.filter(function(r){return /有効/.test(r.status||'');}).length,
+    '解約済み（期限まで利用可）',main.filter(function(r){return /解約済み/.test(r.status||'');}).length,
     '要確認・入金待ち',main.filter(function(r){return /要確認|入金待ち|入金不足|決済失敗/.test(r.status||'');}).length,
     '取消・テスト（別タブ）',aside.length,'同期成功日時'];
   buyerTab_(ss,name,columns,main.map(buyerRecord_),counts);
