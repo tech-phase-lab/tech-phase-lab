@@ -46,7 +46,9 @@ test("custom 404 page in Japanese and English, leading home", () => {
 test("robots.txt keeps crawlers off the APIs and operator pages only, and lists no sitemap (most pages are noindex on purpose)", async () => {
   const source = read("app/robots.ts");
   assert.doesNotMatch(source, /^\s*sitemap:/m);
-  for (const path of ["/api/", "/research/review", "/research/editorial", "/research/questions", "/research/intake"]) assert.ok(source.includes(`"${path}"`), path);
+  // The list lives in lib/site-indexing.ts since the launch switch (Dec 11); tests/site-indexing-switch.test.mjs checks the served file.
+  const lists = read("lib/site-indexing.ts");
+  for (const path of ["/api/", "/research/review", "/research/editorial", "/research/questions", "/research/intake"]) assert.ok(lists.includes(`"${path}"`), path);
   // Public pages stay crawlable so their own noindex can be read.
   assert.match(source, /allow: "\/"/);
 });

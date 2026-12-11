@@ -1,3 +1,4 @@
+import { publicPageRobots } from "@/lib/site-indexing";
 import { loadLiveHomeNews } from "@/lib/research/live-result-events";
 import type { Metadata } from "next";
 import { publicEvent } from "@/lib/research/access";
@@ -14,7 +15,7 @@ import { deduplicateResearchEvents } from "@/lib/research/deduplicate-events";
 export const metadata: Metadata = {
   title: "Tech Phase Research",
   description: "米国ハイテク株の速報、決算、目標株価、資料をまとめて確認できる日本語の米国株リサーチアプリです。",
-  robots: { index: false, follow: false },
+  robots: publicPageRobots(),
 };
 
 async function LiveHomeData() {

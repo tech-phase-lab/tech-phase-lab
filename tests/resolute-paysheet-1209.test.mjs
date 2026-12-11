@@ -245,6 +245,7 @@ test('back from ROBOT PAYMENT without an account: the shared return page hands a
   new Function('require', 'module', 'exports', compiled)(name => {
     if (name === '@clerk/nextjs/server') return {auth: async () => ({userId: user})};
     if (name === 'next/navigation') return {notFound: () => { throw Error('404'); }, redirect: path => { throw Error('REDIRECT:' + path); }};
+    if (name === '@/lib/site-indexing') return {privatePageRobots: () => ({})};
     if (name === '@/lib/membership/entitlements') return {OWNER_ACCOUNT_ID: 'o', isOwnerAccount: () => false};
     if (name === '@/services/tech-phase-billing/access.mjs') return {sandboxMemberAllowed: () => false};
     if (name === '@/services/tech-phase-billing/live-http.mjs') return {liveEnabled: () => true};
