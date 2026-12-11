@@ -110,7 +110,7 @@ test('entitlements: the owner and HQ accounts are marked operatorAccount (also w
     .replace('import { auth } from "@clerk/nextjs/server";', 'const auth = () => globalThis.__ownedAuth();')
     .replace('import { membershipConfigured } from "@/lib/membership/server";', 'const membershipConfigured = () => true;')
     .replace('import { ResoluteRateLimited, ResoluteOwnerMfaRequired } from "@/lib/resolute/transport";', `import {ResoluteRateLimited,ResoluteOwnerMfaRequired} from ${JSON.stringify(new URL('../lib/resolute/transport.ts', import.meta.url).href)};`)
-    .replace('import { getResoluteEntitlementsForSession } from "@/lib/resolute/server";', 'const getResoluteEntitlementsForSession = () => globalThis.__ownedRead();')
+    .replace('import { getResoluteEntitlementsForSession, ownerFreeViewFor } from "@/lib/resolute/server";', 'const getResoluteEntitlementsForSession = () => globalThis.__ownedRead(); const ownerFreeViewFor = async id => globalThis.__ownedFreeView?.(id) ?? false;')
     .replace('import { isHqAuditAccount, isOwnerAccount } from "@/lib/membership/entitlements";', `import {isHqAuditAccount,isOwnerAccount} from ${JSON.stringify(new URL('../lib/membership/entitlements.ts', import.meta.url).href)};`);
   const { GET } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
   const { ResoluteOwnerMfaRequired } = await import('../lib/resolute/transport.ts');

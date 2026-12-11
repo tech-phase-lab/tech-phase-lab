@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder } from "@/lib/resolute/live-checkout";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
-import { OWNED_COPY } from "@/lib/resolute/purchase-state";
-import { bankGuideUrl, readBankState, readCardAvailable, readGuestCardAvailable, usePurchaseState, type BankState } from "../checkout/owned";
+import { OWNED_COPY, OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state";
+import { bankGuideUrl, readBankState, readCardAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
 import { postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
 import { RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
@@ -35,6 +35,8 @@ export default function BuyButton({ language, shownValue, className, children, n
  // Signed out, or before the answer: the button as before (the server refuses a second order in any case).
  const purchase = usePurchaseState(true);
  const [refused, setRefused] = useState(false);
+ // The owner viewing as FREE pressed a payment: the proxy refuses the owner's order; said under the button, never 「購入済み」 (Dec 11).
+ const [freeViewRefused, setFreeViewRefused] = useState(false);
  // Card (ROBOT PAYMENT, owner pack 2026-12-03): a signed-in member who does not own RESOLUTE and whom the server allows (testers /
  // owner accounts now, everyone at launch), and since resolute-paysheet-1209 §3 a buyer without an account while card is open to
  // everyone. Nobody with card or bank: the one-press PayPal button exactly as before.
@@ -44,6 +46,9 @@ export default function BuyButton({ language, shownValue, className, children, n
  // 「購入する」 → お支払い方法 (owner pack resolute-paysheet-1209): the sheet is open while this holds the tick time.
  const [sheet, setSheet] = useState<string | null>(null);
  const signedInBuyer = purchase?.state === "available", signedOut = purchase?.state === "signed-out";
+ // No usable purchase answer (the check failed or timed out): card without an account is still asked. The server answers guestCard
+ // only for a request without a session, so a signed-in member is never offered the guest card this way (Dec 11).
+ const guestLike = signedOut || purchase?.state === "unknown";
  // A device that is signed in (the sign-in service's own cookie says so) asks about card at the same time as the purchase check, so
  // the buy section opens together with the answer instead of one round trip later (Dec 9).
  useEffect(() => {
@@ -57,12 +62,12 @@ export default function BuyButton({ language, shownValue, className, children, n
  }, [signedInBuyer]);
  // Signed out: is card without an account open? (one read; bank is never offered without an account yet, see pay-rows.ts)
  useEffect(() => {
-  if (!signedOut) return;
+  if (!guestLike) return;
   let active = true;
   void readGuestCardAvailable().then(next => { if (active) setGuestCardAnswer(next); });
   return () => { active = false; };
- }, [signedOut]);
- const rows = resoluteSheetRows({ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: signedOut && guestCardAnswer, bank: bankState?.available === true });
+ }, [guestLike]);
+ const rows = resoluteSheetRows({ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: guestLike && guestCardAnswer, bank: bankState?.available === true });
  const waitingBank = signedInBuyer && !en ? bankState?.orderId ?? null : null;
  const lock = useRef(false), requestKey = useRef<string | null>(null);
  // Coming back from PayPal with the browser's back button restores this page from memory: make the button usable again.
@@ -97,6 +102,7 @@ export default function BuyButton({ language, shownValue, className, children, n
    const code = e instanceof Error ? e.message : "";
    requestKey.current = null;
    if (code === "ALREADY_PURCHASED") { lock.current = false; setBusy(false); setRefused(true); return; }
+   if (code === "OWNER_FREE_VIEW") { lock.current = false; setBusy(false); setFreeViewRefused(true); return; }
    navigate(checkoutUrl(language));
   }
  }
@@ -116,6 +122,7 @@ export default function BuyButton({ language, shownValue, className, children, n
   } catch (e) {
    const code = e instanceof Error ? e.message : "";
    if (code === "ALREADY_PURCHASED") { lock.current = false; setBusy(false); setRefused(true); return; }
+   if (code === "OWNER_FREE_VIEW") { lock.current = false; setBusy(false); setFreeViewRefused(true); return; }
    navigate(checkoutUrl(language));
   }
  }
@@ -130,13 +137,43 @@ export default function BuyButton({ language, shownValue, className, children, n
   } catch (e) {
    const code = e instanceof Error ? e.message : "";
    if (code === "ALREADY_PURCHASED") { lock.current = false; setBusy(false); setRefused(true); return; }
+   if (code === "OWNER_FREE_VIEW") { lock.current = false; setBusy(false); setFreeViewRefused(true); return; }
    // A bank order already waits for money: its お振込のご案内 instead of a second order.
    navigate(code === "BANK_PENDING" ? "/resolute/bank" : checkoutUrl(language));
   }
  }
+ // Pressed before the answers arrived (Dec 11): a guest or member could reach PayPal without ever seeing the お支払い方法 sheet.
+ // The press waits for the same reads (one per page, already on their way) and then opens the sheet whenever card or bank is
+ // offered; only when PayPal is the one way does it go straight on to PayPal, as before.
+ async function pressBeforeAnswers() {
+  if (lock.current) return;
+  const consentAt = consent.require();
+  if (!consentAt) return;
+  lock.current = true; setBusy(true);
+  let answer;
+  try {
+   const state = (await readPurchaseState()).state;
+   const member = state === "available", guestish = state === "signed-out" || state === "unknown";
+   const [memberCard, bank, guestCard] = await Promise.all([member ? readCardAvailable() : false, member ? readBankState() : null, guestish ? readGuestCardAvailable() : false]);
+   answer = { state, memberCard, bank, guestCard, rows: resoluteSheetRows({ en, member, memberCard, guestCard: guestish && guestCard, bank: bank?.available === true }) };
+  } catch { answer = null; }
+  lock.current = false; setBusy(false);
+  if (!answer) { void buy(consentAt); return; }
+  if (answer.state === "owned") return; // the 「購入済み」 view replaces the button
+  setCardAnswer(answer.memberCard); setGuestCardAnswer(answer.guestCard); if (answer.bank) setBankState(answer.bank);
+  if (answer.state === "available" && !en && answer.bank?.orderId) return;
+  if (sheetWanted(answer.rows)) setSheet(consentAt); else void buy(consentAt);
+ }
+ // Every answer this button waits for is in: signed in (purchase, card, bank), signed out or unknown (guest card).
+ const [guestAnswered, setGuestAnswered] = useState(false);
+ useEffect(() => { if (guestLike) void readGuestCardAvailable().then(() => setGuestAnswered(true)); }, [guestLike]);
+ const [memberAnswered, setMemberAnswered] = useState(false);
+ useEffect(() => { if (signedInBuyer) void readBankState().then(() => setMemberAnswered(true)); }, [signedInBuyer]);
+ const answered = purchase !== null && (signedInBuyer ? memberAnswered : guestLike ? guestAnswered : true);
  if (refused || purchase?.state === "owned") {
   const copy = OWNED_COPY[language];
-  return <div data-owned="">
+  // display: contents: the line and the button sit in the buy column itself, so the button has the purchase button's size (owner, Dec 11).
+  return <div data-owned="" style={{ display: "contents" }}>
    <p style={{ ...lineStyle, textAlign: "center", fontSize: 15, fontWeight: 700 }} role="status">{copy.title}</p>
    <a href={`/resolute?lang=${language}`} className={className}>{copy.home}</a>
   </div>;
@@ -155,6 +192,7 @@ export default function BuyButton({ language, shownValue, className, children, n
    <ConsentCheck en={en} consent={consent} />
    <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="sheet"
     onClick={event => { event.preventDefault(); if (lock.current) return; const at = consent.require(); if (at) setSheet(at); }}>{en ? "Buy now" : "購入する"}</a>
+   {freeViewRefused && <p style={lineStyle} role="status" data-owner-free-view="">{OWNER_FREE_VIEW_COPY[language]}</p>}
    <ConsentError en={en} consent={consent} />
    {note}
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} onChoose={choose} onClose={() => setSheet(null)} card={rows.card} bank={rows.bank}
@@ -164,7 +202,8 @@ export default function BuyButton({ language, shownValue, className, children, n
  return <>
   <ConsentCheck en={en} consent={consent} />
   <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="paypal"
-   onClick={event => { event.preventDefault(); void buy(); }}>{children}</a>
+   onClick={event => { event.preventDefault(); void (answered ? buy() : pressBeforeAnswers()); }}>{children}</a>
+  {freeViewRefused && <p style={lineStyle} role="status" data-owner-free-view="">{OWNER_FREE_VIEW_COPY[language]}</p>}
   <ConsentError en={en} consent={consent} />
   {note}
  </>;

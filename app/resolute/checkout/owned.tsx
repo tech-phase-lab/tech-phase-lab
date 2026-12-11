@@ -1,14 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
 import { checkoutUrl } from "@/lib/resolute/live-checkout";
-import { OWNED_COPY, purchaseStateFromAnswer, type PurchaseState } from "@/lib/resolute/purchase-state";
+import { OWNED_COPY, ownerFreeViewAnswer, purchaseStateFromAnswer, type PurchaseState } from "@/lib/resolute/purchase-state";
 import styles from "./styles.module.css";
 
 /** One read of /api/resolute/entitlements per page, shared by every buy button on it (kept on the page's window, so a new page asks again). */
 export function readPurchaseState(): Promise<PurchaseState> {
- const page = window as unknown as { __resolutePurchaseState?: Promise<PurchaseState> };
+ const page = window as unknown as { __resolutePurchaseState?: Promise<PurchaseState>; __resoluteOwnerFreeView?: boolean };
  return page.__resolutePurchaseState ??= fetch("/api/resolute/entitlements", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(15_000) })
-  .then(async response => purchaseStateFromAnswer(response.status, await response.json().catch(() => null)))
+  .then(async response => {
+   const body = await response.json().catch(() => null);
+   // The owner viewing the site as FREE (owner, Dec 11): the purchase screens look like a FREE member's; see ownerFreeViewRefusal.
+   page.__resoluteOwnerFreeView = ownerFreeViewAnswer(body);
+   return purchaseStateFromAnswer(response.status, body);
+  })
   .catch(() => ({ state: "unknown" as const }));
 }
 /** One read per page of whether this member may pay by card (ROBOT PAYMENT). It starts with the purchase check above instead of
