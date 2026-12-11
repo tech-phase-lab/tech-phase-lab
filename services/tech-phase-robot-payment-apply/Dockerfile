@@ -8,8 +8,11 @@ COPY db/tech-phase/014_robot_payment.sql ./db/tech-phase/014_robot_payment.sql
 # PRO signup email queue (015): same image, start command `node scripts/tech-phase/apply-signup-mail.mjs` with TECH_PHASE_APPLY_SIGNUP_MAIL.
 COPY scripts/tech-phase/apply-signup-mail.mjs ./scripts/tech-phase/apply-signup-mail.mjs
 COPY db/tech-phase/015_signup_mail.sql db/tech-phase/016_card_payment_mails.sql ./db/tech-phase/
+# PRO yearly by bank transfer (018, owner Dec 11): same image, start command `node scripts/tech-phase/apply-pro-bank-orders.mjs` with TECH_PHASE_APPLY_PRO_BANK.
+COPY scripts/tech-phase/apply-pro-bank-orders.mjs ./scripts/tech-phase/apply-pro-bank-orders.mjs
+COPY db/tech-phase/018_pro_bank_orders.sql ./db/tech-phase/
 USER node
 ENV NODE_ENV=production
 # Inert unless TECH_PHASE_APPLY_ROBOT_PAYMENT=live|sandbox is set on the (temporary) service; otherwise it prints DISABLED and exits 0.
-RUN node scripts/tech-phase/apply-robot-payment.mjs && node scripts/tech-phase/apply-signup-mail.mjs
+RUN node scripts/tech-phase/apply-robot-payment.mjs && node scripts/tech-phase/apply-signup-mail.mjs && node scripts/tech-phase/apply-pro-bank-orders.mjs
 CMD ["timeout", "--signal=TERM", "--kill-after=10s", "120s", "node", "scripts/tech-phase/apply-robot-payment.mjs"]

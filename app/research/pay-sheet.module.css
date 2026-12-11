@@ -16,6 +16,10 @@
 .paypal{margin:0}
 .row+.paypal{margin-top:4px}
 .paypalNote{margin:0 0 10px;font-size:13.5px;line-height:1.7;color:#f3e2b8}
-.paypalBox{min-height:48px}
+.paypalBox{min-height:55px;width:100%}
 .paypalWait{margin:8px 0 0;font-size:12px;line-height:1.6;color:#c8b68c;text-align:center}
 .paypalError{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#e5838c}
+/* PayPal's second step (owner, Dec 11): the rows' height is kept, a back control on top, then one line and PayPal's button. */
+.step{display:flex;flex-direction:column}
+.back{align-self:flex-start;margin:0 0 10px;padding:4px 2px;border:0;background:transparent;color:#c8b68c;font:inherit;font-size:13.5px;cursor:pointer}
+.back:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}

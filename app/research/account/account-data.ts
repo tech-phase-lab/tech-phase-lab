@@ -12,7 +12,7 @@ export type Contract = {
   /** When the PayPal subscription started; null when PayPal did not say. */
   startedAt: string | null;
   /** PayPal is the only way to pay. brand/last4 only when PayPal itself returns the card (never made up). */
-  paymentMethod: { provider: "paypal" | "card"; brand: string | null; last4: string | null } | null;
+  paymentMethod: { provider: "paypal" | "card" | "bank"; brand: string | null; last4: string | null } | null;
   /** A card (ROBOT PAYMENT) contract: the numbers ROBOT PAYMENT's own card-change and stop forms ask for, and their links. */
   card?: CardInfo | null;
   /** Recorded payments, newest first (at most 12). null: the history could not be read (not the same as no payments). */
@@ -64,6 +64,8 @@ export function readContract(value: unknown): Contract {
 function readPaymentMethod(value: unknown): Contract["paymentMethod"] {
   const v = value as { provider?: unknown; brand?: unknown; last4?: unknown } | null;
   if (v?.provider === "card") return { provider: "card", brand: null, last4: null };
+  // PRO yearly paid by bank transfer (owner, Dec 11): one year, no automatic renewal.
+  if (v?.provider === "bank") return { provider: "bank", brand: null, last4: null };
   if (!v || v.provider !== "paypal") return null;
   const last4 = typeof v.last4 === "string" && /^\d{4}$/.test(v.last4) ? v.last4 : null;
   return { provider: "paypal", brand: last4 && typeof v.brand === "string" && /^[A-Z][A-Z_]{1,24}$/.test(v.brand) ? v.brand : null, last4 };

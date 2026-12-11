@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { billingRequest, paypalButtonCheckout, postCardForm, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
+import { billingRequest, paypalButtonCheckout, postBankForm, postCardForm, proBankUrl, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
 import { loadPaypalSdk, paypalSdkUrl } from "@/lib/membership/paypal-sdk";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
 import styles from "./account.module.css";
@@ -74,6 +74,13 @@ export async function startCardCheckout(period: "month" | "year", consentAt: str
   const result = await billingRequest("card-create", { period, acceptedTerms: "pro-live-v1", consentAt, language, ...(email ? { email } : {}) }, AbortSignal.timeout(20_000), "live");
   if (typeof result.id !== "string") throw Error("billing-unavailable");
   postCardForm(result.form, { kind: "pro", id: result.id });
+}
+/** PRO yearly by bank transfer (owner, Dec 11): the server opens the bank order and builds ROBOT PAYMENT's bank form (29,800円, P code,
+ * 支払期限); the browser posts it there. A member whose bank order still waits for money goes straight to its お振込のご案内. */
+export async function startBankCheckout(consentAt: string) {
+  const result = await billingRequest("bank-create", { acceptedTerms: "pro-live-v1", consentAt }, AbortSignal.timeout(20_000), "live");
+  if (result.state === "waiting") { window.location.assign(proBankUrl(result.orderId)); return; }
+  postBankForm(result.form, result.orderId, "pro-bank");
 }
 // The old resume sheet is gone (owner, Dec 6): 「PROを続ける」 opens the PRO page's sign-up card instead.
 

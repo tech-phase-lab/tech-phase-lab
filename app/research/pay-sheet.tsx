@@ -5,18 +5,20 @@ import { yenNote } from "@/lib/membership/card-yen";
 import { loadPaypalSdk, proSubscriptionButtons } from "@/lib/membership/paypal-sdk";
 
 export type PayMethod = "card" | "paypal";
-/** RESOLUTE's sheet (owner pack resolute-paysheet-1209) adds 銀行振込 under PayPal; PRO never shows it. */
+/** 銀行振込 under PayPal (Japanese only): RESOLUTE's sheet (owner pack resolute-paysheet-1209) and PRO's yearly sheet (owner, Dec 11;
+ * monthly never shows it). */
 export type SheetMethod = PayMethod | "bank";
 /** English only (owner, Dec 5): the card is charged in yen, so its row says the yen price and that the card company sets the rate. */
 export type CardYen = { amount: string; usd: string };
 /** PayPal's own button (owner, Dec 8): PayPal log-in only, no guest card. start() creates the subscription on the billing service. */
 export type PaypalButton = { clientId: string; start: () => Promise<{ id: string; paypalId: string }> };
 const COPY = {
-  ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "銀行口座からも払えます", bank: "銀行振込", bankSub: "ネットバンキング・ATMから振り込む",
-    paypalNote: "PayPalにログインしてお支払いください。", paypalLoading: "PayPalのボタンを読み込んでいます…", paypalApproved: "お申し込みを確認しています…",
+  // The PayPal row reads the same on PRO and RESOLUTE (owner, Dec 11: the two sheets must look exactly alike; = RESOLUTE_PAYPAL_SUB).
+  ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "PayPalのアカウントで支払う", bank: "銀行振込", bankSub: "ネットバンキング・ATMから振り込む",
+    paypalNote: "下のボタンでPayPalを開きます。", back: "戻る", paypalLoading: "PayPalのボタンを読み込んでいます…", paypalApproved: "お申し込みを確認しています…",
     paypalError: "PayPalを開けませんでした。時間をおいて、もう一度お試しください。" },
-  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "You can also pay from a bank account",
-    paypalNote: "Please sign in to PayPal to pay.", paypalLoading: "Loading the PayPal button…", paypalApproved: "Confirming your subscription…",
+  en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "Pay with your PayPal account",
+    paypalNote: "Continue with PayPal below.", back: "Back", paypalLoading: "Loading the PayPal button…", paypalApproved: "Confirming your subscription…",
     paypalError: "Could not open PayPal. Please try again shortly." },
 } as const;
 
@@ -57,10 +59,17 @@ function PaypalPart({ ja, paypal }: { ja: boolean; paypal: PaypalButton }) {
  * card: the card row (ROBOT PAYMENT switch on). paypal: PayPal's own button in place of the PayPal row (owner, Dec 8); without it
  * (PayPal button not available, e.g. the PRO introduction card) the PayPal row as before.
  * Shared with RESOLUTE's 「購入する」 (owner pack resolute-paysheet-1209): the same sheet, with its own PayPal line (paypalSub) and,
- * Japanese only, the 銀行振込 row (bank). PRO passes neither, so PRO's sheet is exactly as before. */
-export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean }) {
+ * Japanese only, the 銀行振込 row (bank). PRO passes bank only for the yearly plan (owner, Dec 11: 29,800円 by bank transfer), with its
+ * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before. */
+export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string }) {
   const c = COPY[ja ? "ja" : "en"];
   const [drag, setDrag] = useState(0);
+  // PRO (owner, Dec 11): the first view is the same gold rows as RESOLUTE's sheet; PayPal's own button (Dec 8: the subscription is
+  // created when that button is pressed) appears only after the PayPal row is tapped, on a second step of the same height.
+  const [step, setStep] = useState<{ height: number } | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const clientId = paypal?.clientId;
+  useEffect(() => { if (clientId) loadPaypalSdk(clientId).catch(() => {}); }, [clientId]); // warm PayPal's script while the rows show
   const start = useRef<number | null>(null), ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -83,9 +92,16 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       onTouchEnd={() => { const pulled = drag; start.current = null; setDrag(0); if (pulled > 70) onClose(); }}>
       <div className={styles.handle} aria-hidden="true" />
       <h2 className={styles.title}>{c.title}</h2>
-      {card && row("card", c.card, c.cardSub)}
-      {paypal ? <PaypalPart ja={ja} paypal={paypal} /> : row("paypal", "PayPal", paypalSub ?? c.paypalSub)}
-      {bank && ja && row("bank", COPY.ja.bank, COPY.ja.bankSub)}
+      {paypal && step ? <div className={styles.step} style={{ minHeight: step.height }} data-pay-step="paypal">
+        <button type="button" className={styles.back} onClick={() => setStep(null)}>‹ {c.back}</button>
+        <PaypalPart ja={ja} paypal={paypal} />
+      </div> : <div ref={rows}>
+        {card && row("card", c.card, c.cardSub)}
+        {paypal ? <button type="button" className={styles.row} data-pay="paypal" onClick={() => setStep({ height: rows.current?.offsetHeight ?? 0 })}>
+          <span className={styles.text}><span className={styles.name}>PayPal</span><span className={styles.sub}>{paypalSub ?? c.paypalSub}</span></span>
+          <span className={styles.chev} aria-hidden="true">›</span></button> : row("paypal", "PayPal", paypalSub ?? c.paypalSub)}
+        {bank && ja && row("bank", COPY.ja.bank, bankSub ?? COPY.ja.bankSub)}
+      </div>}
     </div>
   </div>;
 }

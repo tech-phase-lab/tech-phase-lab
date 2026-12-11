@@ -111,7 +111,7 @@ export function cardService({ cards, store, config, api, termsVersion, now = Dat
     async kickback(kind, query) {
       ready();
       const k = parseKickback(kind, new URLSearchParams(query));
-      // PRO has no bank transfer: a バンクチェック notice (受付 or 入金) for a PRO code never changes a contract.
+      // A バンクチェック notice (受付 or 入金) never changes a card contract: PRO bank orders go to bank.mjs (card-wiring.mjs).
       if (k.order.line !== 'P' || k.method === 'bank') throw Error('INVALID_KICKBACK');
       const result = kind === 'payment' ? await payment(k) : await automatic(k);
       return result.duplicate ? 'duplicate' : 'processed';

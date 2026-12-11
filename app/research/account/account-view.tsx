@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startBankCheckout, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -59,7 +59,7 @@ function closeNudge() { try { localStorage.setItem(NUDGE_KEY, String(Date.now() 
 
 /** view "pro": the PRO page (/research/pro, owner pack account-compact-1203) shows only the PRO plan card (the full sign-up card for
  * FREE readers, the subscribed card for members); the account page shows a compact card that links there. */
-export default function AccountView({ ja, member, billingAvailable, cardAvailable = false, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; cardAvailable?: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
+export default function AccountView({ ja, member, billingAvailable, cardAvailable = false, bankAvailable = false, onRecheck, initialProfile = null, view = "account" }: { ja: boolean; initialProfile?: unknown; member: Member; billingAvailable: boolean; cardAvailable?: boolean; bankAvailable?: boolean; upgradeFirst: boolean; onRecheck: () => void; view?: "account" | "pro" }) {
   const t = (a: string, b: string) => ja ? a : b;
   const clerk = useClerk();
   const refresh = useIdentityRefresh();
@@ -257,19 +257,29 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     } catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
   }
 
+  // PRO yearly by bank transfer (owner, Dec 11): the server opens the order and ROBOT PAYMENT's bank form; an order that still waits
+  // for money goes to its お振込のご案内 instead. Refusals are the card's (a contract in progress, already PRO, yearly first-time only).
+  async function subscribeByBank(consentAt: string) {
+    if (mode !== "live" || checkout.busy) return;
+    setCheckout({ busy: true, error: "" });
+    try { await startBankCheckout(consentAt); }
+    catch (e) { setCheckout({ busy: false, error: e instanceof Error && e.message === "existing-subscription" ? "existing" : "failed" }); }
+  }
+
   // From the PRO page's お支払い方法 sheet (owner pack checkout-1203): the member already chose card or PayPal there, with the
   // tick carried in the link, so the chosen checkout starts once on arrival with the period and currency picked on that card.
   const arrival = useRef(false);
   useEffect(() => {
     if (arrival.current || mode !== "live" || preview || (effective !== "free" && !stopped) || contract.state !== "ok") return;
     const params = new URLSearchParams(window.location.search), pay = params.get("pay"), at = carriedConsent(params.get("consentAt"));
-    if ((pay !== "card" && pay !== "paypal") || !at || (pay === "card" && !cardAvailable)) return;
+    if ((pay !== "card" && pay !== "paypal" && pay !== "bank") || !at || (pay === "card" && !cardAvailable) || (pay === "bank" && !bankAvailable)) return;
     if (pay === "paypal" && paypalClient === null) return; // wait for the PayPal button's answer
     arrival.current = true;
     params.delete("pay"); window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
     const offer = remembered(), period = !owner && c?.yearlyEligible === false ? "month" : offer.period ?? "month";
     // PayPal's window opens only from a press, so PayPal opens お支払い方法 with its button (the card keeps the choice made there).
-    const run = setTimeout(() => { if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
+    // 銀行振込 is yearly only: chosen on the PRO introduction card's yearly sheet (a member who may not choose yearly never sees it).
+    const run = setTimeout(() => { if (pay === "bank") { if (period === "year") void subscribeByBank(at); } else if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
     return () => clearTimeout(run);
   });
 
@@ -299,6 +309,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
         onSubscribe={preview ? () => undefined : (currency, period, consentAt) => void subscribe(currency, period, consentAt)}
         // The owner viewing as FREE sees what a FREE member sees, the sheet included when card payment is on (nothing is charged in that view).
         onCardSubscribe={!cardAvailable ? undefined : preview ? () => undefined : (period, consentAt) => void subscribeByCard(period, consentAt)}
+        onBankSubscribe={!bankAvailable ? undefined : preview ? () => undefined : consentAt => void subscribeByBank(consentAt)}
         paypalClientId={paypalClientId} onPaypalStart={paypalStart} openSheetAt={openSheetAt}
         notice={<>
           {freeUnverified && <div className={styles.ctaNote} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")} <button type="button" className={styles.link} style={{ display: "inline", width: "auto", margin: 0, padding: "0 0 0 6px", color: "#e7c982" }} onClick={recheck}>{t("再確認", "Check again")}</button></div>}
@@ -314,6 +325,11 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
         {unknown ? <>
             <p className={styles.note} style={{ marginTop: 14 }} role="status">{t("契約の状態を確認できませんでした。", "Could not check your contract.")}</p>
             <button type="button" className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 12 }} onClick={recheck}>{t("再確認", "Check again")}</button>
+          </>
+          : stopped && c?.paymentMethod?.provider === "bank" ? <>
+            {/* PRO yearly paid by bank transfer (owner, Dec 11): one year, no automatic renewal. The tag above is the last day. */}
+            <p className={styles.note} style={{ marginTop: 14 }} data-bank-pro="">{t("有効期限", "Valid until")} {c.accessExpiresAt ? dayLabel(c.accessExpiresAt, ja) : "—"}<br />{t("銀行振込・自動更新なし", "Bank transfer · no automatic renewal")}</p>
+            {(mode || preview) && <Link className={`${styles.btn} ${styles.gbtO} ${styles.btnS}`} style={{ marginTop: 14 }} href="/research/account/billing" prefetch={false}>{t("お支払いと履歴", "Billing & history")}</Link>}
           </>
           : stopped ? <>
             <p className={styles.note} style={{ marginTop: 14 }}>{t("自動更新は止まっています", "Auto-renew is off")}</p>

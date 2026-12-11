@@ -406,9 +406,9 @@ test('お支払い方法 rows (owner pack resolute-paysheet-1209): member JA wit
     assert.deepEqual(pays(ja3), ['card', 'paypal', 'bank']);
     assert.equal(text(ja3), 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›銀行振込ネットバンキング・ATMから振り込む›');
     assert.deepEqual(pays(html({ja: false, bank: true, paypalSub: rows.RESOLUTE_PAYPAL_SUB.en})), ['card', 'paypal'], 'English never shows bank');
-    // PRO passes neither bank nor paypalSub: exactly as before.
-    assert.equal(text(html({ja: true})), 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPal銀行口座からも払えます›');
-    assert.equal(text(html({ja: false})), 'Payment methodCardVISA・Mastercard・JCB・AMEX・Diners›PayPalYou can also pay from a bank account›');
+    // PRO (owner, Dec 11): the same rows and words as RESOLUTE's sheet.
+    assert.equal(text(html({ja: true})), 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›');
+    assert.equal(text(html({ja: false})), 'Payment methodCardVISA・Mastercard・JCB・AMEX・Diners›PayPalPay with your PayPal account›');
     assert.deepEqual(pays(html({ja: true, card: false})), ['paypal']);
   } finally { await rm(dir, {recursive: true, force: true}); }
 });
