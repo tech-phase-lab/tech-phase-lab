@@ -262,7 +262,7 @@ function loadScript(body,{failTab}={}){
  if(failTab){const insert=ss.insertSheet;ss.insertSheet=n=>{if(n===failTab)throw Error('boom');return insert(n);};}
  return {sync:list=>sandbox.syncBuyers_(ss,'t',list==='pro'?'Tech Phase PRO 購入者':'RESOLUTE 購入者',list),sheets,ss,sandbox};
 }
-const sheetRow=(o)=>({id:'resolute:'+o.n,purchasedAt:`2026-12-${String(o.n).padStart(2,'0')}T00:00:00.000Z`,plan:'RESOLUTE 初回（発売記念価格） ¥7,980',method:'カード',
+const sheetRow=(o)=>({id:'resolute:'+o.n,purchasedAt:`2027-01-${String(o.n).padStart(2,'0')}T00:00:00.000Z`,plan:'RESOLUTE 初回（発売記念価格） ¥7,980',method:'カード',
  email:'m'+o.n+'@example.com',name:'会員'+o.n,status:'有効',kind:'会員',memberId:'user_'+o.n,accessUntil:null,autoRenewal:'',...o});
 const listOf=rows=>({version:1,complete:true,total:rows.length,generatedAt:'2026-12-11T00:00:00Z',rows});
 const RESOLUTE_ROWS=[
@@ -296,7 +296,7 @@ test('Sheet: プラン/金額 split; empty 自動更新 and 金額 columns are l
  const main=sheets['RESOLUTE 購入者'];
  assert.deepEqual(header(main),['購入日時（JST）','プラン','金額','支払い方法','氏名','メールアドレス','状態','有効期限（JST）','区分','会員ID','管理ID']);
  assert.equal(main.at(6,2).value,'RESOLUTE 初回（発売記念価格）');assert.equal(main.at(6,3).value,'¥7,980');
- const widths={'購入日時（JST）':150,'プラン':230,'金額':110,'支払い方法':110,'氏名':170,'メールアドレス':260,'状態':250,'有効期限（JST）':150,'区分':130,'会員ID':160,'管理ID':160};
+ const widths={'購入日時（JST）':130,'プラン':150,'金額':80,'支払い方法':85,'氏名':120,'メールアドレス':210,'状態':190,'有効期限（JST）':130,'区分':110,'会員ID':70,'管理ID':70};
  header(main).forEach((h,i)=>assert.equal(main.widths[i+1],widths[h],h));
  for(let c=1;c<=11;c++)assert.equal(main.at(5,c).bg,'#183C34');
  for(const h of ['会員ID','管理ID'])for(const r of [5,6,10]){assert.equal(main.at(r,colOf(main,h)).font,'#777777');assert.equal(main.at(r,colOf(main,h)).wrap,'CLIP');}
@@ -314,7 +314,7 @@ test('Sheet: プラン/金額 split; empty 自動更新 and 金額 columns are l
  const ph=header(p.sheets['Tech Phase PRO 購入者']);
  assert.deepEqual(ph,['購入日時（JST）','プラン','支払い方法','氏名','メールアドレス','状態','有効期限（JST）','自動更新','区分','会員ID','管理ID']);
  assert.equal(p.sheets['Tech Phase PRO 購入者'].at(6,2).value,'PRO 年額');
- assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[8],100);assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[10],160);
+ assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[8],90);assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[10],70);
  assert.equal(p.sheets['Tech Phase PRO 購入者'].at(6,6).bg,'#D9EAD3','status colour follows the moved 状態 column');
  assert.deepEqual(header(p.sheets['Tech Phase PRO 取消・テスト']),ph,'an empty 取消・テスト tab still gets its header');
  assert.deepEqual(ids(p.sheets['Tech Phase PRO 取消・テスト']),[]);
@@ -353,4 +353,15 @@ test('Sheet: an incomplete list or a duplicate id changes nothing; a 取消・�
  // Leading = + @ - stay text.
  const t=loadScript(listOf([sheetRow({n:7,name:'=HYPERLINK("x")'})]));t.sync('resolute');
  assert.equal(t.sheets['RESOLUTE 購入者'].at(6,colOf(t.sheets['RESOLUTE 購入者'],'氏名')).value,`'=HYPERLINK("x")`);
+});
+
+test('Sheet (owner, Dec 11): any @techphase.app address and every purchase before the Dec 13 launch go to the 取消・テスト tab',()=>{
+ const rows=[sheetRow({n:1,email:'hq-audit@techphase.app',name:'HQ Audit'}),
+  sheetRow({n:2,purchasedAt:'2026-12-06T03:08:00.000Z',email:'',name:'',kind:'会員（退会済み）',status:'解約済み（期限まで利用可）'}),
+  sheetRow({n:3,purchasedAt:'2026-12-13T03:00:00.000Z'}),
+  sheetRow({n:4})];
+ const {sync,sheets}=loadScript(listOf(rows));
+ sync('pro');
+ assert.deepEqual(ids(sheets['Tech Phase PRO 取消・テスト']).sort(),['resolute:1','resolute:2']);
+ assert.deepEqual(ids(sheets['Tech Phase PRO 購入者']).sort(),['resolute:3','resolute:4'],'from the launch minute on, a buyer stays');
 });

@@ -10,8 +10,11 @@
 // Each tab is replaced only by a complete list; on any failure the tab keeps its last data and the failure is written in row 3.
 var TECH_PHASE_ORIGIN = 'https://techphase.app';
 // [header, width]. 金額 and 自動更新 are left out when empty on every row of that list.
-var BUYER_COLUMNS = [['購入日時（JST）',150],['プラン',230],['金額',110],['支払い方法',110],['氏名',170],['メールアドレス',260],['状態',250],
-  ['有効期限（JST）',150],['自動更新',100],['区分',130],['会員ID',160],['管理ID',160]];
+// Owner, Dec 11: narrower so the table fits without sideways scrolling (the IDs are grey and clipped anyway).
+var BUYER_COLUMNS = [['購入日時（JST）',130],['プラン',150],['金額',80],['支払い方法',85],['氏名',120],['メールアドレス',210],['状態',190],
+  ['有効期限（JST）',130],['自動更新',90],['区分',110],['会員ID',70],['管理ID',70]];
+// Sales open Dec 13 12:00 JST; every purchase before it was a test (owner, Dec 11).
+var LAUNCH_AT = new Date('2026-12-13T03:00:00Z');
 var SET_ASIDE_TAB = {pro:'Tech Phase PRO 取消・テスト', resolute:'RESOLUTE 取消・テスト'};
 
 function setupTechPhase() {
@@ -104,7 +107,8 @@ function planParts_(plan){
 }
 // Cancelled orders and test/operator purchases go to the 取消・テスト tab; every other row (whatever its status) stays in the main tab.
 function setAside_(r){
-  return /取消/.test(r.status||'') || r.kind==='運営' || /^hq-member-\d+@techphase\.app$/.test(r.email||'') || /^HQ Test Member/.test(r.name||'');
+  return /取消/.test(r.status||'') || r.kind==='運営' || /^hq-member-\d+@techphase\.app$/.test(r.email||'') || /^HQ Test Member/.test(r.name||'')
+    || /@techphase\.app$/i.test(r.email||'') || (r.purchasedAt && new Date(r.purchasedAt) < LAUNCH_AT);
 }
 function statusColor_(status){
   var s=String(status||'');
