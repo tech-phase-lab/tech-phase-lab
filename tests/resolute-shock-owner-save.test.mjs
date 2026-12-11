@@ -83,7 +83,9 @@ test('the redesign: removed sections stay removed; one sticky 公開 button with
  assert.ok(!pick.includes('withheld.map'),'withheld stories are not listed');
  assert.match(pick,/公開する（\$\{order\.length\}件・\$\{day\.answerUntil\}まで）/);
  assert.equal((pick.match(/data-owner-bar=""/g)??[]).length,1,'one save button');
- assert.match(css,/\.bar\{position:fixed;left:0;right:0;bottom:0;/);assert.match(css,/\.page\{[^}]*padding-bottom:calc\(120px/,'the list never hides under the bar');
+ // Owner, Dec 11: the publish button sits under the last story (not floating over the list), before the overall line.
+ assert.ok(!/\.bar\{[^}]*position:fixed/.test(css),'the publish button does not float');
+ assert.ok(pick.indexOf('data-owner-bar=""')<pick.indexOf('data-owner-overall=""'),'the publish button comes right after the stories');
  assert.match(screen,/<span>配信\{snapshot\.control\.enabled\?'オン':'停止中'\}<\/span>/,'publishing: the status and the switch only');
  // Compact cards: headline, one summary line, ★ and the line field only when ticked.
  assert.match(css,/\.summary\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);

@@ -159,6 +159,11 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
     <label>見出し<input value={a.ja.title} maxLength={100} onChange={e=>editAdded(a.id,x=>({...x,ja:{...x.ja,title:e.target.value}}))} disabled={closed}/></label>
     <label>要約<textarea value={a.ja.summary} maxLength={400} rows={3} onChange={e=>editAdded(a.id,x=>({...x,ja:{...x.ja,summary:e.target.value}}))} disabled={closed}/></label></div></details>
    <button className={p.small} type="button" disabled={closed} onClick={()=>{setAdded(l=>l.filter(x=>x.id!==a.id));setOrder(o=>o.filter(x=>x!==a.id));}}>削除</button></div>}))}</ol>:null}
+  {/* Owner, Dec 11: the publish button sits right under the last story, not floating over the list. */}
+  <div className={p.bar} data-owner-bar="">
+   {message?<p role="status" className={p.barNote}>{message}</p>:null}
+   <button className={`${s.primary} ${p.publish}`} type="button" disabled={busy||closed||!order.length} onClick={()=>void submit()}>{closed?status:`公開する（${order.length}件・${day.answerUntil}まで）`}</button>
+  </div>
   <div className={p.overall} data-owner-overall="">
    <label className={p.overallLabel} htmlFor="owner-overall-ja">全体のリゼルの一言（任意）</label>
    {overall.ja.trim()?null:<p className={p.note}>書くと、各ニュースの一言の代わりにこれだけが出ます</p>}
@@ -174,10 +179,6 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
    <input className={p.url} type="url" inputMode="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="記事のURL" aria-label="記事のURL"/>
    <button className={p.small} type="button" disabled={drafting||!/^https:\/\/\S+\.\S+/.test(url.trim())||added.length>=day.maxAdded} onClick={()=>void draft([],url)}>追加</button>
    {draftNote?<p role="status" className={p.note}>{draftNote}</p>:null}</div>}
-  <div className={p.bar} data-owner-bar="">
-   {message?<p role="status" className={p.barNote}>{message}</p>:null}
-   <button className={`${s.primary} ${p.publish}`} type="button" disabled={busy||closed||!order.length} onClick={()=>void submit()}>{closed?status:`公開する（${order.length}件・${day.answerUntil}まで）`}</button>
-  </div>
  </section>;
 }
 /** One story from the morning mail's 「このニュースを直す」 (owner, Nov 27): only that story's ★ and RIZEL line, prefilled; 保存 saves the
