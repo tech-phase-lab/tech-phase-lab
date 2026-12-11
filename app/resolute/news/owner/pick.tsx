@@ -152,7 +152,10 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
  const status=closed?(day.publishedAt?`公開済み（${day.publishedSource==='owner'?'オーナーの選択':'自動'}）`:`受付終了（${day.answerUntil}）`):`${day.answerUntil}まで受付・${day.publishAt}公開`;
  return <section className={p.section} data-owner-pick="">
   <p className={p.status}>{day.day.slice(5).replace('-','/')} {status}{ruled?' ・AI判定なし（★は自分で）':''}</p>
-  {day.state==='ready'?<ol className={p.list}>{listed.map(c=>card(c.id,{title:c.ja.title,summary:strip(c.ja.content),suggested:c.suggested.stars,time:storyTime(c.publishedAt,'ja')}))}</ol>
+  {day.state==='ready'?<>{/* Owner, Dec 11: the other candidates fold into a pull-down; opened, they list as before. */}
+   <ol className={p.list}>{first.map(c=>card(c.id,{title:c.ja.title,summary:strip(c.ja.content),suggested:c.suggested.stars,time:storyTime(c.publishedAt,'ja')}))}</ol>
+   {rest.length?<details className={p.more} data-owner-more=""><summary>その他のニュース（{rest.length}）</summary>
+    <ol className={p.list}>{rest.map(c=>card(c.id,{title:c.ja.title,summary:strip(c.ja.content),suggested:c.suggested.stars,time:storyTime(c.publishedAt,'ja')}))}</ol></details>:null}</>
    :<p className={p.note}>{day.state==='processing'?'候補を作成中':'今日の候補はまだありません'}</p>}
   {added.length?<ol className={p.list}>{added.map(a=>card(a.id,{title:a.ja.title||'（見出しなし）',summary:a.ja.summary,suggested:null,extra:<div className={p.addedTools}>
    <details><summary>直す</summary><div className={s.field}>
@@ -165,14 +168,12 @@ export default function OwnerPickSection({day,onSaved,getToken=null}:{day:ShockD
    <button className={`${s.primary} ${p.publish}`} type="button" disabled={busy||closed||!order.length} onClick={()=>void submit()}>{closed?status:`公開する（${order.length}件・${day.answerUntil}まで）`}</button>
   </div>
   <div className={p.overall} data-owner-overall="">
-   <label className={p.overallLabel} htmlFor="owner-overall-ja">全体のリゼルの一言（任意）</label>
-   {overall.ja.trim()?null:<p className={p.note}>書くと、各ニュースの一言の代わりにこれだけが出ます</p>}
-   <OverallField id="owner-overall-ja" value={overall.ja} onChange={ja=>setOverall(o=>({...o,ja}))} placeholder="空欄でかまいません"/>
-   {overall.ja.trim()?<><p className={p.note}>各ニュースの一言は出ません。空にすると戻ります</p>
-    <label className={p.overallLabel} htmlFor="owner-overall-en">英語（保存時に自動翻訳・直せます）</label>
-    <OverallField id="owner-overall-en" value={overall.en} onChange={en=>setOverall(o=>({...o,en,enEdited:true}))} placeholder="保存すると英訳が入ります" max={300}/>
-    {day.line?.line&&!day.line.line.en&&!overall.en.trim()?<p className={p.note}>英語がありません（英語ページには出ません）</p>:null}</>:null}
-   <button className={p.small} type="button" disabled={busy||!lineChanged(day,order,choice,overall)} onClick={()=>void submitLine()}>全体の一言とチェックを保存（すぐ反映）</button>
+   {/* Owner, Dec 11: the owner alone sees this, so a label, the field and 公開 only. */}
+   <label className={p.overallLabel} htmlFor="owner-overall-ja">全体の一言（任意）</label>
+   <OverallField id="owner-overall-ja" value={overall.ja} onChange={ja=>setOverall(o=>({...o,ja}))} placeholder=""/>
+   {overall.ja.trim()?<><label className={p.overallLabel} htmlFor="owner-overall-en">英語</label>
+    <OverallField id="owner-overall-en" value={overall.en} onChange={en=>setOverall(o=>({...o,en,enEdited:true}))} placeholder="" max={300}/></>:null}
+   <button className={p.small} type="button" disabled={busy||!lineChanged(day,order,choice,overall)} onClick={()=>void submitLine()}>公開</button>
   </div>
   {closed?null:<div className={p.add} data-owner-add="">
    <label className={p.shot} aria-disabled={drafting||added.length>=day.maxAdded}>スクショで追加<input type="file" accept="image/*" multiple hidden disabled={drafting||added.length>=day.maxAdded} onChange={e=>{const f=[...(e.target.files??[])];e.target.value='';if(f.length)void draft(f,url);}}/></label>
