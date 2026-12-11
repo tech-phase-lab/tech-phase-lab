@@ -44,8 +44,14 @@ export async function handleCardKickback(request: Request, kind: string, token: 
   if (request.method !== "GET" || (kind !== "payment" && kind !== "auto")) return plain(404);
   // Optional extra secret in the URL (ROBOT_PAYMENT_KICKBACK_TOKEN). When set, the registered URLs must end with /<token>.
   const expected = env.ROBOT_PAYMENT_KICKBACK_TOKEN;
-  if (expected ? token !== expected : token !== null) return plain(404);
   const source = kickbackSource(request.headers);
+  if (expected ? token !== expected : token !== null) {
+    // From ROBOT PAYMENT's own address but on the wrong path: the URL registered in ROBOT PAYMENT's settings (決済結果通知URL or
+    // 自動課金結果通知URL) lacks or has a different token, and that payment would never reach the ledger. Logged (never the token) so
+    // it is seen before launch; anyone else still gets a silent 404.
+    if (source && kickbackSourceAllowed(config, source)) log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "token", kind, tokenPresent: token !== null });
+    return plain(404);
+  }
   if (!source || !kickbackSourceAllowed(config, source)) {
     // The address is ROBOT PAYMENT's or an attacker's; never a member's personal data. Logged so a changed source can be added.
     log({ event: "ROBOT_PAYMENT_KICKBACK_REFUSED", reason: "source", source });
