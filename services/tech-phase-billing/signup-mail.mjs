@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { periodOfMinor } from './paypal.mjs';
+import { bankRenewal } from './pro-renewal.mjs';
 
 // Tech Phase PRO signup confirmation (owner, Dec 5): one email from Tech Phase when a member's first PRO payment is recorded,
 // monthly or yearly, card (ROBOT PAYMENT) or PayPal. ROBOT PAYMENT and PayPal send their own payment notices; this is ours.
@@ -86,8 +87,8 @@ export function signupMailProvider({ apiKey, from }, request = fetch) {
   };
 }
 
-const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', BANK_NOTICE_TAG = 'techphase_pro_bank_notice';
-const TAGS = new Set([SIGNUP_TAG, CARD_TAG, BANK_NOTICE_TAG]);
+const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', BANK_NOTICE_TAG = 'techphase_pro_bank_notice', RENEWAL_TAG = 'techphase_pro_renewal';
+const TAGS = new Set([SIGNUP_TAG, CARD_TAG, BANK_NOTICE_TAG, RENEWAL_TAG]);
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');
 /**
  * HQ's test accounts get no email (owner, Dec 6: three signup emails to HQ test members bounced and stayed in needsReview).
@@ -299,6 +300,112 @@ export function proBankNoticeWorker({ pool, mode = 'live', provider, getUser, or
       }
     }
     const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.bank_orders WHERE notice_state IN ('uncertain','blocked')`);
+    return { ...report, needsReview: unresolved.rows[0].n };
+  };
+}
+
+// ---- Renewal reminders for PRO yearly paid by bank transfer (owner, Dec 11). A bank-paid year never renews by itself, so about 30 days
+// and about 7 days before it ends the member gets one email each, pointing to 「PROを続ける（年額 ¥29,800）」 on the account page.
+// Queue: <schema>.pro_renewal_mails (db/tech-phase/019), one row per bank-paid subscription and kind (unique), queued here by the same
+// runner that sends the other PRO emails (server.mjs, every few minutes) and sent with the same exactly-once rules. A reminder is only
+// for a member still due (pro-renewal.mjs: latest payment is that bank-paid year, its access ends within the window and has not
+// ended): once they renewed (any way), the access lapsed, or the 7-day point came first, a queued reminder is closed unsent. HQ test
+// accounts and erased members get none.
+export const RENEWAL_REMINDERS = Object.freeze([{ kind: '7d', within: 7 * 86400000 }, { kind: '30d', within: 30 * 86400000 }]);
+/** Which reminder is due for an access ending at `until` (ISO), or null: '7d' within 7 days, '30d' within 30 days, nothing after the end. */
+export function renewalReminderKind(until, now) {
+  const left = Date.parse(until) - now;
+  if (!Number.isFinite(left) || left <= 0) return null;
+  return RENEWAL_REMINDERS.find(r => left <= r.within)?.kind ?? null;
+}
+export function proRenewalMail(kind, accessUntil, origin) {
+  const u = new URL(origin);
+  if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) throw Error('Public origin required');
+  if (!['30d', '7d'].includes(kind)) throw Error('Unknown renewal mail');
+  const last = day(new Date(Date.parse(accessUntil) - 1).toISOString(), false);
+  return { subject: kind === '7d' ? 'Tech Phase PROの有効期限まであと7日です' : 'Tech Phase PROの有効期限が近づいています', text:
+    `銀行振込でお支払いいただいたTech Phase PRO 年額の有効期限は、${last}までです。自動更新はありません。\n\n` +
+    `続けてご利用いただく場合は、アカウント画面の「PROを続ける（年額 ¥29,800）」からお申し込みください。銀行振込のほか、カードやPayPalでもお支払いいただけます。カードとPayPalは毎年の自動更新になります。\n\n` +
+    `有効期限の前にお支払いいただいた場合も、残りの日数はそのままで、新しい1年は今の有効期限から始まります。\n\n` +
+    `アカウント画面はこちら\n${origin}/research/account` };
+}
+export function proRenewalMailWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now }) {
+  if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
+  const S = `tech_phase_billing_${mode}`;
+  /** Still due: the same bank-paid subscription is the member's latest payment, the window is open and the access ends at the same time. */
+  const due = async (userId, subscriptionId, time) => {
+    const r = await bankRenewal(pool, mode, userId, time);
+    return r.open && r.subscriptionId === subscriptionId && r.accessUntil !== null && Date.parse(r.accessUntil) > time ? r.accessUntil : null;
+  };
+  return async () => {
+    const report = { enabled, queued: 0, accepted: 0, delivered: 0, uncertain: 0, blocked: 0, closed: 0, errors: 0 };
+    if (!enabled) return report;
+    const ready = await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.pro_renewal_mails`]);
+    if (ready.rows[0]?.ok !== true) return { ...report, applied: false };
+    const time = now(), later = new Date(time + 10 * 60000);
+    // Queue: members whose latest payment is a bank-paid year with access ending within 30 days (the exact end is re-read per member).
+    const candidates = (await pool.query(`WITH latest AS (
+        SELECT DISTINCT ON (s.user_id) s.user_id,s.id,coalesce(to_jsonb(s)->>'provider','paypal') AS provider
+        FROM ${S}.payments p JOIN ${S}.subscriptions s ON s.id=p.subscription_id ORDER BY s.user_id,p.paid_at DESC,p.transaction_id DESC)
+      SELECT l.user_id,l.id FROM latest l WHERE l.provider='robotpayment-bank'
+        AND EXISTS (SELECT 1 FROM ${S}.entitlement_periods e WHERE e.user_id=l.user_id AND e.period_end>$1 AND e.period_end<=$1+interval '30 days')
+      ORDER BY l.id LIMIT 200`, [new Date(time)])).rows;
+    for (const c of candidates) {
+      try {
+        if (!member(c.user_id) || hqTest(c.user_id)) continue;
+        const until = await due(c.user_id, c.id, time), kind = until && renewalReminderKind(until, time);
+        if (!kind) continue;
+        const added = await pool.query(`INSERT INTO ${S}.pro_renewal_mails(subscription_id,kind,access_until,next_check_at) VALUES ($1,$2,$3,$4) ON CONFLICT (subscription_id,kind) DO NOTHING RETURNING mail_id`,
+          [c.id, kind, new Date(until), new Date(time)]);
+        report.queued += added.rows.length;
+        // The 7-day point came before the 30-day reminder went out: only the 7-day one is sent.
+        if (kind === '7d') report.closed += (await pool.query(`UPDATE ${S}.pro_renewal_mails SET state='closed' WHERE subscription_id=$1 AND kind='30d' AND state='ready' RETURNING mail_id`, [c.id])).rows.length;
+      } catch { report.errors++; }
+    }
+    await pool.query(`UPDATE ${S}.pro_renewal_mails SET state='uncertain' WHERE state='attempting' AND checked_at<$1 AND provider_id IS NULL`, [new Date(time - 10 * 60000)]);
+    const rows = (await pool.query(`SELECT m.*,s.user_id FROM ${S}.pro_renewal_mails m JOIN ${S}.subscriptions s ON s.id=m.subscription_id
+      WHERE m.state IN ('ready','accepted','attempting') AND m.next_check_at<=$1 ORDER BY m.created_at LIMIT 10`, [new Date(time)])).rows;
+    for (const raw of rows) {
+      const row = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
+      try {
+        if (row.state === 'ready') {
+          const until = member(row.user_id) && !hqTest(row.user_id) ? await due(row.user_id, row.subscription_id, time) : null;
+          if (!until || Date.parse(until) !== Date.parse(row.access_until) || renewalReminderKind(until, time) === null) {
+            await pool.query(`UPDATE ${S}.pro_renewal_mails SET state='closed' WHERE mail_id=$1 AND state='ready'`, [row.mail_id]);
+            report.closed++; continue;
+          }
+        }
+        if (row.provider_id) {
+          const event = await provider.inspect(row, RENEWAL_TAG, row.mail_id), state = bad.has(event) ? 'blocked' : event === 'delivered' ? 'delivered' : 'accepted';
+          await pool.query(`UPDATE ${S}.pro_renewal_mails SET state=$2,last_event=$3,checked_at=$4,next_check_at=$5 WHERE mail_id=$1 AND state IN ('accepted','attempting') AND provider_id=$6`,
+            [row.mail_id, state, event, new Date(time), later, row.provider_id]);
+          if (state === 'delivered') report.delivered++; if (state === 'blocked') report.blocked++; continue;
+        }
+        if (row.state !== 'ready') { report.uncertain++; continue; }
+        const to = clerkPrimaryEmail(await getUser(row.user_id));
+        if (!to) throw Error('Verified primary address unavailable');
+        const recipientHash = hash(to), fromHash = hash(provider.from);
+        const suppressed = await pool.query(`SELECT 1 FROM ${S}.signup_mails WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`, [recipientHash]);
+        if (suppressed.rows.length) { await pool.query(`UPDATE ${S}.pro_renewal_mails SET state='blocked' WHERE mail_id=$1 AND state='ready'`, [row.mail_id]); report.blocked++; continue; }
+        const mail = proRenewalMail(row.kind, row.access_until, origin);
+        const claim = await pool.query(`UPDATE ${S}.pro_renewal_mails m SET state='attempting',recipient_hash=$2,from_hash=$3,attempts=attempts+1,checked_at=$4,next_check_at=$5
+          WHERE mail_id=$1 AND state='ready' AND EXISTS(SELECT 1 FROM ${S}.subscriptions s WHERE s.id=m.subscription_id AND s.user_id=$6) RETURNING mail_id`,
+          [row.mail_id, recipientHash, fromHash, new Date(time), later, row.user_id]);
+        if (!claim.rows.length) continue;
+        try {
+          const id = await provider.send(row.mail_id, to, mail, RENEWAL_TAG);
+          const bound = await pool.query(`UPDATE ${S}.pro_renewal_mails SET provider_id=$2,state='accepted' WHERE mail_id=$1 AND state='attempting' AND provider_id IS NULL RETURNING mail_id`, [row.mail_id, id]);
+          if (!bound.rows.length) throw Error('Renewal mail not recorded');
+          report.accepted++;
+        } catch {
+          await pool.query(`UPDATE ${S}.pro_renewal_mails SET state='uncertain' WHERE mail_id=$1 AND state='attempting' AND provider_id IS NULL`, [row.mail_id]); report.uncertain++;
+        }
+      } catch {
+        await pool.query(`UPDATE ${S}.pro_renewal_mails SET next_check_at=$2,attempts=attempts+1,state=CASE WHEN attempts>=11 AND state='ready' THEN 'blocked' ELSE state END WHERE mail_id=$1`, [row.mail_id, later]);
+        report.errors++;
+      }
+    }
+    const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.pro_renewal_mails WHERE state IN ('uncertain','blocked')`);
     return { ...report, needsReview: unresolved.rows[0].n };
   };
 }

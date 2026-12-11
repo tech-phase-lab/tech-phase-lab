@@ -2,6 +2,7 @@ import { NEVER_ATTACHED_SQL, LAPSED_ROW_SQL } from './stale-checkout.mjs';
 import { randomUUID } from 'node:crypto';
 import { offer, periodOfMinor } from './paypal.mjs';
 import { logCheckoutClosed } from './checkout-log.mjs';
+import { bankRenewal } from './pro-renewal.mjs';
 // A pg Pool-compatible dependency. No process-global pool or fallback database.
 // cardGrace: true only while ROBOT PAYMENT card payments are on (the 014 columns exist then). See grace() below.
 export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {}) {
@@ -46,10 +47,16 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
     finally{client.release(discard?Error('BILLING_TRANSACTION_FAILED'):undefined);}
   }
   return {
-    /** Yearly plan eligibility (owner, Dec 7): true only for a member with no recorded Tech Phase PRO payment. */
-    async yearlyEligible(userId) {
+    /** Yearly plan eligibility (owner, Dec 7): true for a member with no recorded Tech Phase PRO payment, and (owner, Dec 11) for a
+     * member renewing a bank-paid year inside its renewal window (pro-renewal.mjs). */
+    async yearlyEligible(userId, now = Date.now()) {
       if (typeof userId !== 'string' || !userId) throw Error('INVALID_INPUT');
-      return !(await paidHistory(pool, userId));
+      return !(await paidHistory(pool, userId)) || (await bankRenewal(pool, mode, userId, now)).open;
+    },
+    /** Renewing a bank-paid year (owner, Dec 11): { open, accessUntil, subscriptionId }. Read only. */
+    async bankRenewal(userId, now = Date.now()) {
+      if (typeof userId !== 'string' || !userId) throw Error('INVALID_INPUT');
+      return bankRenewal(pool, mode, userId, now);
     },
     async deletionContracts(userId) {
       // No state filter: a historical row must not conceal a still-live provider contract.
@@ -114,7 +121,8 @@ export function billingStore(pool, mode = 'sandbox', { cardGrace = false } = {})
         // Yearly is for first-time PRO members only (owner, Dec 7): any recorded Tech Phase PRO payment (PayPal or card, monthly or
         // yearly, active or ended) on another contract refuses a yearly checkout. Resuming this same contract when it is itself paid
         // (a running yearly plan) is not a new purchase. Throwing here rolls back the row just reserved.
-        if (q.period === 'year' && await paidElsewhere(db, userId, row.id)) throw Error('YEARLY_FIRST_TIME_ONLY');
+        // Renewing a bank-paid year inside its window (owner, Dec 11; pro-renewal.mjs) is the one exception.
+        if (q.period === 'year' && await paidElsewhere(db, userId, row.id) && !(await bankRenewal(db, mode, userId, at)).open) throw Error('YEARLY_FIRST_TIME_ONLY');
         // Whether an open checkout row was resumed (TECH_PHASE_CHECKOUT_CREATED). Not enumerable: the row itself is unchanged.
         Object.defineProperty(row, 'resumed', { value: !inserted, enumerable: false });
         return row;
