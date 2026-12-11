@@ -259,7 +259,7 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   assert.ok(lpEn.includes(`<LegalLink doc="commerce" en>Legal Notice</LegalLink>`));
   assert.match(read("../app/research/plan-cards.tsx"), /export const TOKUSHOHO_HREF = "\/commerce";/);
   const page = read("../app/commerce/page.tsx");
-  assert.match(page, /import commerce from "@\/lib\/legal\/commerce-ja";/); assert.match(page, /robots: \{ index: false, follow: false \}/);
+  assert.match(page, /import commerce from "@\/lib\/legal\/commerce-ja";/); assert.match(page, /robots: publicPageRobots\(\)/); // noindex until SITE_INDEXING=public (lib/site-indexing.ts)
   assert.ok(!/clerk|auth\(|getMembership/i.test(page + read("../app/commerce/layout.tsx")));
   assert.match(read("../scripts/legal-sync.mjs"), /\["terms", "privacy", "commerce"\]/);
   // It sits beside /terms and /privacy (outside RESOLUTE's viewport-fit: cover, which lifted the bottom menu); the old URL redirects.

@@ -1,3 +1,4 @@
+import { publicPageRobots } from "@/lib/site-indexing";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QuoteDetail from "../../price/quote-detail";
@@ -11,7 +12,7 @@ import { STOCK_LOGOS } from "@/lib/research/stock-logos";
 import { earlyReadScript } from "@/lib/research/early-read";
 import { quoteChartUrl } from "@/lib/research/quote-chart-url";
 
-export const metadata: Metadata = { title: "銘柄の詳細 | Tech Phase Research", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "銘柄の詳細 | Tech Phase Research", robots: publicPageRobots() };
 const ORIGINS: DetailOrigin[] = ["watchlist", "watch", "search"];
 /** Whether the profile (/api/research/stocks?ticker=) will carry the relationship map inside the company introduction: the same two registries the
  * route reads, looked up by ticker here, so the first paint has the page's final tabs. */

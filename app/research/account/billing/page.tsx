@@ -1,3 +1,4 @@
+import { privatePageRobots } from "@/lib/site-indexing";
 import { sandboxMemberAllowed } from "@/services/tech-phase-billing/access.mjs";
 import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
@@ -15,6 +16,8 @@ function previewOf(search: Search | undefined): BillingPreview | null {
 }
 
 export const dynamic = "force-dynamic";
+// Search indexing switch (lib/site-indexing.ts): nothing is added while SITE_INDEXING is off; noindex once it is on.
+export const metadata = { ...privatePageRobots() };
 export default async function BillingPage({ searchParams }: { searchParams?: Promise<Search> } = {}) {
   const live=liveEnabled(process.env);
   const preview = previewOf(await searchParams);

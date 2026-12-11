@@ -1,3 +1,4 @@
+import { publicPageRobots } from "@/lib/site-indexing";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Landing from "./landing";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
  title: "RESOLUTE｜暴落の夜も、急騰の夜も、自分のルールを守る",
  description: "相場が荒れた日に立ち戻る場所を、あなたのスマホに置いておくキットです。",
- robots: { index: false, follow: false },
+ robots: publicPageRobots(),
 };
 // ?lang=en (links that carry the display language) opens the English page (production QA, Nov 24).
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
