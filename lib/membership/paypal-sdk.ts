@@ -51,6 +51,8 @@ export function loadPaypalSdk(clientId: string, doc: Document = document): Promi
   return promise;
 }
 
+/** PayPal's button height on PRO's sheet: the largest PayPal allows (25–55) so it matches the gold rows above it. */
+export const PRO_PAYPAL_BUTTON_HEIGHT = 55;
 /** The PayPal log-in button only (no card button). Pressing it asks the billing service to create the subscription (start) and
  * opens PayPal's approval for that id; the SDK opens PayPal's window at the press, so the wait for the server is inside it. */
 export function proSubscriptionButtons(paypal: PaypalNamespace, start: () => Promise<{ id: string; paypalId: string }>,
@@ -58,7 +60,8 @@ export function proSubscriptionButtons(paypal: PaypalNamespace, start: () => Pro
   let started: { id: string; paypalId: string } | null = null;
   return paypal.Buttons({
     fundingSource: paypal.FUNDING.PAYPAL,
-    style: { layout: "vertical", color: "gold", shape: "rect", label: "paypal", height: 48 },
+    // Black (owner, Dec 11), as tall as the sheet's gold rows (55 px: PayPal's maximum for this layout), full sheet width. Label and logo unchanged.
+    style: { layout: "vertical", color: "black", shape: "rect", label: "paypal", height: PRO_PAYPAL_BUTTON_HEIGHT },
     // The subscription is created by the billing service (reserve, plan check, custom_id, consent); never in the browser.
     createSubscription: async () => { started = await start(); return started.paypalId; },
     // Never trusted on its own: the billing page reconciles with PayPal before anything is granted.

@@ -8,7 +8,7 @@ import { periodOfMinor } from './paypal.mjs';
 const REASONS = new Set(['never-attached', 'paypal-not-found', 'paypal-cancelled', 'paypal-expired']);
 // Which path closed it: the member's PayPal checkout, the member's card checkout, or the live recovery job.
 const SOURCES = new Set(['checkout', 'card-checkout', 'recovery']);
-const PROVIDERS = new Set(['paypal', 'robotpayment']);
+const PROVIDERS = new Set(['paypal', 'robotpayment', 'robotpayment-bank']);
 const STATES = new Set(['creating', 'approval_pending']);
 const PERIODS = new Set(['month', 'year']);
 const CURRENCIES = new Set(['JPY', 'USD']);

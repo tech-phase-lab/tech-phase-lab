@@ -22,7 +22,7 @@ export function cardContractState(row, now = Date.now()) {
  * Examine historical contracts too: the account card intentionally selects one.
  * A future deletion worker must fence new checkouts and repeat this check.
  */
-export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, userId) {
+export async function accountDeletionCheck({store,paypal,plans,now=Date.now,bankWaiting=null}, userId) {
  try {
   const rows=await store.deletionContracts(userId);
   if(!Array.isArray(rows)||rows.length>20||rows.some(r=>r.user_id!==userId))return unknownDeletionCheck();
@@ -31,6 +31,8 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
   for(let start=0;start<rows.length;start+=5){
    const states=await Promise.all(rows.slice(start,start+5).map(async local=>{
     if(local.provider==='robotpayment')return cardContractState(local,now());
+    // PRO paid by bank transfer (018): one year, never renews, nothing to stop.
+    if(local.provider==='robotpayment-bank')return 'CANCELLED';
     // Never attached to PayPal (the create failed or its answer was lost before the member saw an approval link): nothing to stop.
     // A failed create that a later checkout already closed ('expired' by reserve, #1203) is the same: nothing to stop (Dec 6).
     if(!local.paypal_id)return local.state==='expired'||neverAttached(local,now())?'CANCELLED':'unknown';
@@ -48,6 +50,8 @@ export async function accountDeletionCheck({store,paypal,plans,now=Date.now}, us
    pending ||= states.includes('CHECKOUT_PENDING');
    unconfirmed ||= states.some(state=>!['ACTIVE','CARD_ACTIVE','CANCELLED','EXPIRED','CHECKOUT_PENDING'].includes(state));
   }
+  // A PRO bank order still waiting for money (受付 in, deadline ahead): it can still become PRO, so deletion waits (erase_member refuses it).
+  if(typeof bankWaiting==='function'){try{if(await bankWaiting(userId))pending=true;}catch{unconfirmed=true;}}
   const summary=await store.summary(userId);
   const latest=await store.deletionContracts(userId);
   if(fingerprint(rows)!==fingerprint(latest))return unknownDeletionCheck();

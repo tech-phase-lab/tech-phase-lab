@@ -41,7 +41,7 @@ function AccountUnavailable() {
   </ResearchToolShell>;
 }
 type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
-function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; view?: "account" | "pro" }) {
+function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, bankAvailable = false, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; bankAvailable?: boolean; view?: "account" | "pro" }) {
   const [lang, setLang] = useResearchLanguage(); const ja = lang === "ja";
   const { isLoaded, isSignedIn } = useAuth();
   const remembered = useAccountReturn();
@@ -99,7 +99,7 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
   // The redesigned account screen (canvas A1-A11) replaces the old signed-in card.
   // The server already knows this reader is signed in, so the screen (and its data requests, which need only the cookie) does not wait for the sign-in SDK to load.
   if (member.status === "signed-in" && (!isLoaded || isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title={view === "pro" ? "Tech Phase PRO" : ja ? "アカウント" : "Account"} description="">
-    <AccountView ja={ja} initialProfile={initialProfile} member={member} billingAvailable={billingAvailable} cardAvailable={cardAvailable} upgradeFirst={upgradeFirst} view={view} onRecheck={() => setRetry(value => value + 1)} />
+    <AccountView ja={ja} initialProfile={initialProfile} member={member} billingAvailable={billingAvailable} cardAvailable={cardAvailable} bankAvailable={bankAvailable} upgradeFirst={upgradeFirst} view={view} onRecheck={() => setRetry(value => value + 1)} />
   </ResearchToolShell>;
   // The PRO page for signed-out readers (owner pack pro-page-flash-1204): the PRO card on top (its button signs in first, then comes
   // back here), the FREE card under it, as on the old plan page. The card's crown and name are the heading; the h1 is for screen readers.
@@ -146,7 +146,7 @@ function AccountCallback() {
   </>;
 }
 
-export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; cardAvailable?:boolean; view?:"account"|"pro"}) {
+export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; cardAvailable?:boolean; bankAvailable?:boolean; view?:"account"|"pro"}) {
   const callback = useSyncExternalStore(subscribeCallbackRoute, isCallbackRoute, () => false);
   // Signed in per the server: ask for the contract and RESOLUTE now, not after the screen has mounted.
   if (props.status === "signed-in") prefetchAccountData();

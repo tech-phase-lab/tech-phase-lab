@@ -4,7 +4,7 @@ import styles from "./plan-cards.module.css";
 import { priceFont } from "./price-font";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
-import PaySheet, { type PayMethod } from "./pay-sheet";
+import PaySheet, { type SheetMethod } from "./pay-sheet";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 
 export type OfferCurrency = "JPY" | "USD";
@@ -21,6 +21,11 @@ export function offerPrice(currency: OfferCurrency, period: OfferPeriod, ja: boo
     : currency === "JPY" ? (ja ? "/ 月(税込)" : "/ month (tax incl.)") : (ja ? "/ 月" : "/ month");
   return { amount: money(AMOUNT[currency][period]), unit, twelveMonths: period === "year" ? money(TWELVE_MONTHS[currency]) : null };
 }
+
+/** Whether PRO's お支払い方法 shows 銀行振込 (owner, Dec 11: 29,800円 is often paid by bank transfer): yearly, yen, the Japanese page,
+ * and this member may use it (allowed: the card audience with the bank flag; owner accounts always). Monthly never. */
+export const proBankRow = ({ ja, period, currency, allowed }: { ja: boolean; period: OfferPeriod; currency: OfferCurrency; allowed: boolean }) =>
+  allowed && ja && period === "year" && currency === "JPY";
 
 const KEY = "tech-phase:pro-offer:v1";
 /** The last choice on this device, so the introduction card and the account card open on the same selection. */
@@ -42,10 +47,12 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * was still shown where card payment was not offered, e.g. the owner viewing as FREE).
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onPaypalStart, paypalClientId, openSheetAt, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearly = "shown", notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankSubscribe, onPaypalStart, paypalClientId, openSheetAt, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearly = "shown", notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
   /** Card payment (ROBOT PAYMENT, yen only). When given, 「申し込む」 opens お支払い方法; without it, 「申し込む」 goes straight to PayPal. */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
+  /** PRO yearly by bank transfer (owner, Dec 11). When given, the yearly yen sheet on the Japanese page shows 銀行振込 under PayPal. */
+  onBankSubscribe?: (consentAt: string) => void;
   /** PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card): the public client id and the server checkout
    * started when the button is pressed. With both, 「申し込む」 always opens お支払い方法 (PayPal only while card payment is off). */
   paypalClientId?: string; onPaypalStart?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => Promise<{ id: string; paypalId: string }>;
@@ -65,11 +72,13 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onPaypa
 }) {
   // Whether 「申し込む」 opens お支払い方法 or goes straight on. The button and consent row never depend on it (owner, Dec 7).
   const [linkCard, setLinkCard] = useState(false);
+  const [linkBank, setLinkBank] = useState(false);
   useEffect(() => {
     if (!cardCheck || !href || cardAvailable !== undefined) return;
     let active = true;
     fetch("/api/research/billing/live/card-available", { cache: "no-store", credentials: "same-origin", redirect: "error" })
-      .then(r => r.ok ? r.json() : null).then(v => { if (active) setLinkCard(v?.card === true); }).catch(() => { if (active) setLinkCard(false); });
+      .then(r => r.ok ? r.json() : null).then(v => { if (active) { setLinkCard(v?.card === true); setLinkBank(v?.card === true && v?.proBank === true); } })
+      .catch(() => { if (active) { setLinkCard(false); setLinkBank(false); } });
     return () => { active = false; };
   }, [cardCheck, href, cardAvailable]);
   // Signed out: 「申し込む」 signs in first; card is decided after that, on the purchase screen.
@@ -104,10 +113,13 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onPaypa
   const price = offerPrice(currency, period, ja);
   const tab = (active: boolean, label: string, onClick: () => void) => <button type="button" className={styles.tab} aria-pressed={active} onClick={onClick}>{label}</button>;
   // The sheet's choice (the period and currency picked above stay as they are). Card is charged in yen.
-  function choose(method: PayMethod) {
+  // 銀行振込 (yearly only): the purchase screen's own handler, or the linking card's link with pay=bank.
+  const bankOffered = proBankRow({ ja, period, currency, allowed: onSubscribe ? Boolean(onBankSubscribe) : Boolean(href) && linkBank });
+  function choose(method: SheetMethod) {
     const at = sheet; setSheet(null);
     if (!at) return;
-    if (onSubscribe) { if (method === "card" && onCardSubscribe) onCardSubscribe(period, at); else onSubscribe(currency, period, at); return; }
+    if (method === "bank" && !bankOffered) return;
+    if (onSubscribe) { if (method === "bank" && onBankSubscribe) onBankSubscribe(at); else if (method === "card" && onCardSubscribe) onCardSubscribe(period, at); else onSubscribe(currency, period, at); return; }
     if (!href) return;
     remember({ currency, period });
     try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
@@ -153,7 +165,7 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onPaypa
       ? <><ConsentCheck en={!ja} consent={consent} />
         <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else if (cardOffered || paypalButton) setSheet(at); else straight(at); } }}>
           {t("申し込む", "Subscribe")}</button><ConsentError en={!ja} consent={consent} />
-        {sheet && !disabled && <PaySheet ja={ja} onChoose={choose} onClose={() => setSheet(null)} card={cardOffered}
+        {sheet && !disabled && <PaySheet<SheetMethod> ja={ja} onChoose={choose} onClose={() => setSheet(null)} card={cardOffered} bank={bankOffered}
           paypal={paypalButton && paypalClientId && onPaypalStart ? { clientId: paypalClientId, start: async () => {
             // A refused checkout (e.g. one already in progress) closes the sheet so the card's own message shows.
             try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }

@@ -23,6 +23,13 @@ export function signupMail(row, origin) {
   const u = new URL(origin);
   if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) throw Error('Public origin required');
   const en = row.currency === 'USD', year = periodOfMinor(row.currency, row.minor) === 'year', card = /^RP\d+$/.test(row.transaction_id);
+  // PRO yearly by bank transfer (owner, Dec 11; transaction RB<gid>): sent once the money is confirmed. One year, no automatic renewal:
+  // the mail says the last day and 自動更新：なし, and points to the account page only for checking (nothing to cancel).
+  if (!en && /^RB\d+$/.test(row.transaction_id) && year && typeof row.period_end === 'string') return { subject: 'Tech Phase PROのお申し込みありがとうございます', text:
+    `Tech Phase PROにお申し込みいただき、ありがとうございます。お振り込みを確認しました。今日からPROのすべての機能を使えます。\n\n` +
+    `プラン：Tech Phase PRO 年額\n金額：${row.minor.toLocaleString('en-US')}円 税込\nお支払い：銀行振込\n入金確認日：${day(row.paid_at, false)}\n` +
+    `有効期限：${day(new Date(Date.parse(row.period_end) - 1).toISOString(), false)}まで\n自動更新：なし\n\n` +
+    `自動で更新されることはありません。契約の確認は、アカウント画面からできます。\n${origin}/research/account/billing` };
   const amount = row.currency === 'JPY' ? (en ? `¥${row.minor.toLocaleString('en-US')} tax incl.` : `${row.minor.toLocaleString('en-US')}円 税込`)
     : `$${Number.isInteger(row.minor / 100) ? row.minor / 100 : (row.minor / 100).toFixed(2)}`;
   const link = `${origin}/research/account/billing${en ? '?lang=en' : ''}`;
@@ -79,7 +86,8 @@ export function signupMailProvider({ apiKey, from }, request = fetch) {
   };
 }
 
-const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', TAGS = new Set([SIGNUP_TAG, CARD_TAG]);
+const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', BANK_NOTICE_TAG = 'techphase_pro_bank_notice';
+const TAGS = new Set([SIGNUP_TAG, CARD_TAG, BANK_NOTICE_TAG]);
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');
 /**
  * HQ's test accounts get no email (owner, Dec 6: three signup emails to HQ test members bounced and stayed in needsReview).
@@ -104,8 +112,9 @@ export function signupMailWorker({ pool, mode = 'live', provider, getUser, origi
     if (!enabled) return report;
     const time = now(), later = new Date(time + 10 * 60000);
     await pool.query(`UPDATE ${S}.signup_mails SET state='uncertain' WHERE state='attempting' AND checked_at<$1 AND provider_id IS NULL`, [new Date(time - 10 * 60000)]);
-    const rows = (await pool.query(`SELECT m.*,s.user_id,p.currency,p.minor,p.paid_at FROM ${S}.signup_mails m
+    const rows = (await pool.query(`SELECT m.*,s.user_id,p.currency,p.minor,p.paid_at,g.period_end FROM ${S}.signup_mails m
       JOIN ${S}.subscriptions s ON s.id=m.subscription_id JOIN ${S}.payments p ON p.transaction_id=m.transaction_id
+      LEFT JOIN ${S}.periods g ON g.transaction_id=m.transaction_id
       WHERE m.state IN ('ready','accepted','attempting') AND m.next_check_at<=$1 ORDER BY m.created_at LIMIT 10`, [new Date(time)])).rows;
     for (const raw of rows) {
       const row = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
@@ -223,6 +232,73 @@ export function cardPaymentMailWorker({ pool, mode = 'live', provider, getUser, 
       }
     }
     const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.card_payment_mails WHERE state IN ('uncertain','blocked')`);
+    return { ...report, needsReview: unresolved.rows[0].n };
+  };
+}
+
+// ---- 「お振り込みは不要になりました」 for Tech Phase PRO (owner, Dec 11; the same mail as RESOLUTE's, resolute-bank-1209 §3-3). A member
+// whose PRO bank order still waited for money got PRO another way (card or PayPal): the database cancelled the bank order in the same
+// transaction as that payment (db/tech-phase/018 trigger) and set notice_state='ready' when ROBOT PAYMENT had already mailed the
+// account. One mail, once, with the same exactly-once rules as the signup mail. ROBOT PAYMENT's own order cannot be cancelled from
+// here; a transfer made anyway is reported by ROBOT PAYMENT, granted after the current PRO ends and flagged for the owner.
+export function proBankNoticeMail(order, origin) {
+  const u = new URL(origin);
+  if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) throw Error('Public origin required');
+  return { subject: 'お振り込みは不要になりました', text:
+    'お振り込みは不要になりました\n\n' +
+    'Tech Phase PROのお支払いが別の方法で完了したため、銀行振込のご注文は取り消しました。こちらのご注文へのお振り込みは不要です。\n\n' +
+    `注文番号：${order.id}\n\nTech Phase PROはこちらから\n${origin}/research/account` };
+}
+export function proBankNoticeWorker({ pool, mode = 'live', provider, getUser, origin, enabled = false, now = Date.now }) {
+  if (!['sandbox', 'live'].includes(mode)) throw Error('BILLING_DISABLED');
+  const S = `tech_phase_billing_${mode}`;
+  return async () => {
+    const report = { enabled, accepted: 0, delivered: 0, uncertain: 0, blocked: 0, closed: 0, errors: 0 };
+    if (!enabled) return report;
+    const ready = await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.bank_orders`]);
+    if (ready.rows[0]?.ok !== true) return { ...report, applied: false };
+    const time = now(), later = new Date(time + 10 * 60000);
+    await pool.query(`UPDATE ${S}.bank_orders SET notice_state='uncertain' WHERE notice_state='attempting' AND notice_checked_at<$1 AND notice_provider_id IS NULL`, [new Date(time - 10 * 60000)]);
+    const rows = (await pool.query(`SELECT id,user_id,state,notice_state,notice_provider_id,notice_recipient_hash,notice_from_hash FROM ${S}.bank_orders
+      WHERE notice_state IN ('ready','accepted','attempting') AND notice_next_check_at<=$1 ORDER BY cancelled_at NULLS LAST,id LIMIT 10`, [new Date(time)])).rows;
+    for (const row of rows) {
+      try {
+        if (row.notice_state === 'ready' && (row.state !== 'cancelled' || !member(row.user_id) || hqTest(row.user_id))) {
+          await pool.query(`UPDATE ${S}.bank_orders SET notice_state='closed' WHERE id=$1 AND notice_state='ready'`, [row.id]); report.closed++; continue;
+        }
+        if (row.notice_provider_id) {
+          const event = await provider.inspect({ provider_id: row.notice_provider_id, from_hash: row.notice_from_hash, recipient_hash: row.notice_recipient_hash }, BANK_NOTICE_TAG, row.id);
+          const state = bad.has(event) ? 'blocked' : event === 'delivered' ? 'delivered' : 'accepted';
+          await pool.query(`UPDATE ${S}.bank_orders SET notice_state=$2,notice_last_event=$3,notice_checked_at=$4,notice_next_check_at=$5
+            WHERE id=$1 AND notice_state IN ('accepted','attempting') AND notice_provider_id=$6`, [row.id, state, event, new Date(time), later, row.notice_provider_id]);
+          if (state === 'delivered') report.delivered++; if (state === 'blocked') report.blocked++; continue;
+        }
+        if (row.notice_state !== 'ready') { report.uncertain++; continue; }
+        const to = clerkPrimaryEmail(await getUser(row.user_id));
+        if (!to) throw Error('Verified primary address unavailable');
+        const recipientHash = hash(to), fromHash = hash(provider.from);
+        const suppressed = await pool.query(`SELECT 1 FROM ${S}.signup_mails WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`, [recipientHash]);
+        if (suppressed.rows.length) { await pool.query(`UPDATE ${S}.bank_orders SET notice_state='blocked' WHERE id=$1 AND notice_state='ready'`, [row.id]); report.blocked++; continue; }
+        const mail = proBankNoticeMail(row, origin);
+        const claim = await pool.query(`UPDATE ${S}.bank_orders SET notice_state='attempting',notice_recipient_hash=$2,notice_from_hash=$3,notice_attempts=notice_attempts+1,
+          notice_checked_at=$4,notice_next_check_at=$5 WHERE id=$1 AND notice_state='ready' AND state='cancelled' AND user_id=$6 RETURNING id`,
+          [row.id, recipientHash, fromHash, new Date(time), later, row.user_id]);
+        if (!claim.rows.length) continue;
+        try {
+          const id = await provider.send(row.id, to, mail, BANK_NOTICE_TAG);
+          const bound = await pool.query(`UPDATE ${S}.bank_orders SET notice_provider_id=$2,notice_state='accepted' WHERE id=$1 AND notice_state='attempting' AND notice_provider_id IS NULL RETURNING id`, [row.id, id]);
+          if (!bound.rows.length) throw Error('Notice not recorded');
+          report.accepted++;
+        } catch {
+          await pool.query(`UPDATE ${S}.bank_orders SET notice_state='uncertain' WHERE id=$1 AND notice_state='attempting' AND notice_provider_id IS NULL`, [row.id]); report.uncertain++;
+        }
+      } catch {
+        await pool.query(`UPDATE ${S}.bank_orders SET notice_next_check_at=$2,notice_attempts=notice_attempts+1,
+          notice_state=CASE WHEN notice_attempts>=11 AND notice_state='ready' THEN 'blocked' ELSE notice_state END WHERE id=$1`, [row.id, later]);
+        report.errors++;
+      }
+    }
+    const unresolved = await pool.query(`SELECT count(*)::int AS n FROM ${S}.bank_orders WHERE notice_state IN ('uncertain','blocked')`);
     return { ...report, needsReview: unresolved.rows[0].n };
   };
 }

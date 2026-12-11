@@ -598,7 +598,7 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await React.act(async () => { subscribe.click(); });
     const sheet = document.querySelector('[data-pay-sheet]');
-    assert.ok(sheet); assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPal.*銀行口座からも払えます/);
+    assert.ok(sheet); assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPal.*PayPalのアカウントで支払う/);
     await React.act(async () => { sheet.querySelector('[data-pay="paypal"]').click(); });
     assert.equal(document.querySelector('[data-pay-sheet]'), null);
     assert.deepEqual(calls.at(-1).slice(0, 3), ['paypal', 'USD', 'year']);
@@ -617,7 +617,7 @@ test('PRO card (owner pack checkout-1203): always 「申し込む」 and the gol
     m = await mount({ja: false, onSubscribe: () => {}, onCardSubscribe: () => {}});
     assert.equal(document.querySelector('[data-subscribe]').textContent, 'Subscribe');
     await React.act(async () => { document.querySelector('[data-consent] input').click(); document.querySelector('[data-subscribe]').click(); });
-    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*You can also pay from a bank account/);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment method.*Card.*PayPal.*Pay with your PayPal account/);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];

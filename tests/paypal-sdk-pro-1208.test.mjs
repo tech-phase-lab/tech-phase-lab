@@ -200,41 +200,51 @@ test('お支払い方法 (one sheet): card off → PayPal button only with one s
     };
     const starts = [], paypalCalls = [];
     const base = {onSubscribe: (...a) => paypalCalls.push(a), paypalClientId: CLIENT, onPaypalStart: async (...a) => { starts.push(a); return {id: ID, paypalId: PAYPAL_ID}; }};
-    // Card off (today's default): 「申し込む」 now opens the sheet with the sentence and PayPal's button only.
-    for (const [ja, sentence] of [[true, 'PayPalにログインしてお支払いください。'], [false, 'Please sign in to PayPal to pay.']]) {
+    // Owner, Dec 11: the first view is RESOLUTE's gold rows (PayPal is a row like the others); tapping PayPal shows a second step with a
+    // back control, one short line and PayPal's own button (black). The subscription is still created only when that button is pressed.
+    const step = async sheet => { await React.act(async () => { sheet.querySelector('[data-pay="paypal"]').click(); await new Promise(r => setTimeout(r, 0)); }); return document.querySelector('[data-pay-sheet]'); };
+    for (const [ja, sentence, sub] of [[true, '下のボタンでPayPalを開きます。', 'PayPalのアカウントで支払う'], [false, 'Continue with PayPal below.', 'Pay with your PayPal account']]) {
       rendered = [];
       starts.length = 0;
       const m = await mount({ja, ...base});
-      const sheet = await open();
+      let sheet = await open();
       assert.ok(sheet, 'the sheet opens');
       assert.equal(sheet.querySelector('[data-pay="card"]'), null, 'no card row while card payment is off');
       assert.equal(sheet.querySelectorAll('[data-pay="paypal"]').length, 1);
-      assert.equal(sheet.querySelector('[data-pay="paypal"]').tagName, 'DIV', "the PayPal choice is PayPal's button, not the old row");
+      assert.equal(sheet.querySelector('[data-pay="paypal"]').tagName, 'BUTTON', 'first view: the gold PayPal row');
+      assert.match(sheet.querySelector('[data-pay="paypal"]').textContent, new RegExp(`PayPal${sub}›`));
+      assert.equal(sheet.querySelector('[data-paypal-button]'), null, "PayPal's button only on the second step");
+      assert.doesNotMatch(sheet.textContent, /自動更新|PayPalアカウントでのお支払いのみ|銀行口座からも払えます|ログインしてお支払いください|renews/);
+      sheet = await step(sheet);
+      assert.ok(sheet.querySelector('[data-pay-step="paypal"]'));
+      assert.match(sheet.querySelector('[data-pay-step] button').textContent, ja ? /戻る/ : /Back/);
       assert.equal(sheet.querySelector('[data-pay="paypal"] p').textContent, sentence);
-      assert.doesNotMatch(sheet.textContent, /自動更新|PayPalアカウントでのお支払いのみ|銀行口座からも払えます|renews/);
       assert.equal(sheet.querySelector('[data-paypal-button]').getAttribute('data-rendered'), 'paypal');
+      assert.deepEqual(rendered[0].o.style, {layout: 'vertical', color: 'black', shape: 'rect', label: 'paypal', height: 55});
       assert.equal(paypalCalls.length, 0, 'no redirect checkout');
       assert.equal(starts.length, 0, "nothing is created before PayPal's button is pressed");
       assert.equal(await rendered[0].o.createSubscription(), PAYPAL_ID);
       assert.deepEqual(starts.at(-1).slice(0, 2), [ja ? 'JPY' : 'USD', 'month']);
       assert.ok(Number.isFinite(Date.parse(starts.at(-1)[2])), 'the tick time goes with the checkout');
+      // Back: the rows again.
+      await React.act(async () => { sheet.querySelector('[data-pay-step] button').click(); });
+      assert.equal(document.querySelector('[data-pay="paypal"]').tagName, 'BUTTON');
       await React.act(async () => m.root.unmount()); m.dom.window.close();
     }
-    // Card on (ROBOT PAYMENT switch): the same sheet, the card row as today next to PayPal's button.
+    // Card on (ROBOT PAYMENT switch): card and PayPal rows, exactly as RESOLUTE's sheet; monthly never shows 銀行振込.
     rendered = [];
     const cardCalls = [];
-    let m = await mount({ja: true, ...base, onCardSubscribe: (...a) => cardCalls.push(a)});
+    let m = await mount({ja: true, ...base, onCardSubscribe: (...a) => cardCalls.push(a), onBankSubscribe: () => {}});
     let sheet = await open();
-    assert.match(sheet.textContent, /お支払い方法.*カード.*VISA・Mastercard・JCB・AMEX・Diners.*PayPalにログインしてお支払いください。/);
+    assert.equal(sheet.textContent, 'お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›');
     assert.equal(sheet.querySelector('[data-pay="card"]').tagName, 'BUTTON');
-    assert.equal(sheet.querySelector('[data-paypal-button]').getAttribute('data-rendered'), 'paypal');
     await React.act(async () => { sheet.querySelector('[data-pay="card"]').click(); });
     assert.deepEqual(cardCalls.at(-1).slice(0, 1), ['month']);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
     // A refused checkout closes the sheet (the card shows its own message).
     rendered = [];
     m = await mount({ja: true, ...base, onPaypalStart: async () => { throw Error('existing-subscription'); }});
-    sheet = await open();
+    sheet = await step(await open());
     await React.act(async () => { await assert.rejects(rendered[0].o.createSubscription(), /existing-subscription/); });
     assert.equal(document.querySelector('[data-pay-sheet]'), null);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
@@ -245,7 +255,7 @@ test('お支払い方法 (one sheet): card off → PayPal button only with one s
     await React.act(async () => m.root.unmount()); m.dom.window.close();
     m = await mount({ja: true, onSubscribe: () => {}, onCardSubscribe: () => {}});
     sheet = await open();
-    assert.match(sheet.textContent, /カード.*PayPal.*銀行口座からも払えます/);
+    assert.match(sheet.textContent, /カード.*PayPal.*PayPalのアカウントで支払う/);
     await React.act(async () => m.root.unmount()); m.dom.window.close();
   } finally {
     for (const [key, descriptor] of before) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
