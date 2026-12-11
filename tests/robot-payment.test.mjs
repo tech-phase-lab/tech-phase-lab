@@ -305,7 +305,14 @@ test('web kickback gateway: source IP, optional token, shape, dispatch by order 
   assert.equal(kickbackSource(new Headers({'x-forwarded-for': RP_IP})), null);
   // Optional path token.
   const tokenEnv = {...ON, ROBOT_PAYMENT_KICKBACK_TOKEN: 'k'.repeat(40)};
-  assert.equal((await handleCardKickback(req(ok), 'payment', null, tokenEnv, forward)).status, 404);
+  const tokenLogs = [];
+  assert.equal((await handleCardKickback(req(ok), 'payment', null, tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  assert.equal((await handleCardKickback(req(ok, RP_IP, 'auto'), 'auto', 'x'.repeat(40), tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  // A registered URL without the token, from ROBOT PAYMENT's address, is logged (never the token itself); anyone else is silent.
+  assert.deepEqual(tokenLogs, [{event: 'ROBOT_PAYMENT_KICKBACK_REFUSED', reason: 'token', kind: 'payment', tokenPresent: false},
+    {event: 'ROBOT_PAYMENT_KICKBACK_REFUSED', reason: 'token', kind: 'auto', tokenPresent: true}]);
+  assert.equal((await handleCardKickback(req(ok, '203.0.113.9'), 'payment', null, tokenEnv, forward, l => tokenLogs.push(l))).status, 404);
+  assert.equal(tokenLogs.length, 2);
   assert.equal((await handleCardKickback(req(ok), 'payment', 'k'.repeat(40), tokenEnv, forward)).status, 200);
   // The ledger refused it or was down: no HTML, so it shows as 通知エラー and can be re-sent.
   const failing = {pro: async () => ({status: 409, result: {error: 'payment-mismatch'}}), resolute: async () => { throw Error('down'); }};
