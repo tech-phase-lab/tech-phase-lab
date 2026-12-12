@@ -12,6 +12,7 @@ import {storyScope} from '../../lib/resolute/risk-scope.ts';
 import {priorityRank,AI_LABS} from '../../lib/resolute/shock-priority.ts';
 import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
+import {entityIssues,entityRetryInstruction,entityPromptLine,entityMismatchLog} from '../../lib/research/translation-entities.ts';
 import {isJapaneseCopy,isJapanesePick} from '../../lib/resolute/ja-text.ts';
 const relevant=/\b(AI|semiconductor|NVIDIA|NVDA|AMD|TSMC|Micron|MU|ASML|AVGO|NBIS|HBM|chip|export controls?)\b|半導体|人工知能|輸出規制|エヌビディア|マイクロン/i;
 // Match complete English words, including explicit inflections. Substrings such
@@ -252,17 +253,27 @@ export const NUMBER_RETRY=' RETRY: the previous summary contained a number that 
 async function summaryAttempt(candidate,input,{model,instructions,schema,pool,now,fetcher,why,log,quiet=false,japaneseTitle=false}){
  const check=o=>validateGeneration(o,candidate,why,{japaneseTitle});
  const callModel=(text,extra='')=>callJsonModel({input:text,instructions:instructions+extra,name:'resolute_news',schema,pool,now,fetcher,model});
+ // Owner, Dec 13 (audits P01/P23/F02/F03): the Japanese names no listed company, bank or person the source does not name, no
+ // romanised name in kanji (費飛) and no listed wrong term (財務省債, CPAブリーフ, 3四半期). One retry naming them; still wrong, the
+ // summary is withheld ('entity-mismatch') and logged as TRANSLATION_ENTITY_MISMATCH.
+ const entityChecked=async a=>{
+  const source=`${candidate.title??''} ${candidate.body??''}`,of=x=>entityIssues(`${x.ja?.title??''} ${x.ja?.content??''}`,source);
+  const issues=of(a);if(!issues.length)return a;
+  const again=validateGeneration(await callModel(input,entityRetryInstruction(issues)),candidate,{},{japaneseTitle});
+  if(again&&!summaryIssues(again.ja,again.en).length&&!of(again).length)return again;
+  why.reason='entity-mismatch';if(!quiet)log(entityMismatchLog(issues,'shock-summary',{articleId:candidate.id??null,state:'withheld'}));return null;
+ };
  delete why.reason;
  let article=check(await callModel(input));
  if(!article&&why.reason==='new-number'){delete why.reason;article=check(await callModel(input,NUMBER_RETRY));}
  else if(!article&&why.reason==='not-japanese'){delete why.reason;article=check(await callModel(input,JAPANESE_RETRY));}
  if(!article){if(!quiet)rejectedLog(candidate,why.reason,log);return null;}
  let codes=summaryIssues(article.ja,article.en);
- if(!codes.length)return article;
+ if(!codes.length)return entityChecked(article);
  const retry=JSON.stringify({article:JSON.parse(input),previousSummary:{ja:article.ja,en:article.en},bannedCodes:codes});
  article=validateGeneration(await callModel(retry,' REWRITE: the previous summary used banned wording (codes listed). Rewrite it with facts only and none of the banned expressions.'),candidate,{},{japaneseTitle});
  codes=article?summaryIssues(article.ja,article.en):['invalid-rewrite'];
- if(article&&!codes.length)return article;
+ if(article&&!codes.length)return entityChecked(article);
  why.reason='banned-wording';if(!quiet)bannedLog(candidate,codes,log);return null;
 }
 /** The summary of one article (2–3 sentences, Japanese and English, facts from the source only).
@@ -276,7 +287,7 @@ export async function generate(candidate,pool,now,fetcher,{log=console.log,why={
  const dates=publicationDates(candidate.publishedAt),body=bodyChars?candidate.body.slice(0,bodyChars):candidate.body;
  const input=JSON.stringify({title:candidate.title,body,source:candidate.source,...(candidate.publisher?{publisher:candidate.publisher}:{}),...(candidate.tickers?.length?{tickers:candidate.tickers}:{}),publishedAt:candidate.publishedAt,publishedDateTokyo:dates.tokyo,publishedDateNewYork:dates.newYork});
  // `extraInstructions`: a caller's own rule added at the end (the Shock Gauge redesign's short-headline rule, owner Dec 5).
- const base={instructions:(cause?SUMMARY_INSTRUCTIONS:SUMMARY_INSTRUCTIONS_NO_CAUSE)+(typeof extraInstructions==='string'?extraInstructions:''),schema:cause?OUTPUT_SCHEMA:OUTPUT_SCHEMA_NO_CAUSE,pool,now,fetcher,why,log,japaneseTitle};
+ const base={instructions:(cause?SUMMARY_INSTRUCTIONS:SUMMARY_INSTRUCTIONS_NO_CAUSE)+entityPromptLine()+(typeof extraInstructions==='string'?extraInstructions:''),schema:cause?OUTPUT_SCHEMA:OUTPUT_SCHEMA_NO_CAUSE,pool,now,fetcher,why,log,japaneseTitle};
  if(!backstop||backstop===model)return summaryAttempt(candidate,input,{...base,model});
  if(!run?.primaryDown){
   try{const article=await summaryAttempt(candidate,input,{...base,model,quiet:true});if(article)return article;if(run)run.primaryRejected=(run.primaryRejected??0)+1;}
