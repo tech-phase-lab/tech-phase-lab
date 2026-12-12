@@ -125,14 +125,14 @@ def prompt_line():
     g = glossary()
     names = []
     for e in g['entities']:
-        if not e.get('ja') or e['ja'][0] == e['en'][0]:
+        if not e.get('ja') or e['ja'][0] == e['en'][0] or not (e.get('bad') or e.get('audit')):
             continue
         bad = f" (never {' / '.join(e['bad'])})" if e.get('bad') else ''
         names.append(f"{e['en'][0]} = {e['ja'][0]}{bad}")
     terms = [t['prompt'] + (f" (never {' / '.join(t['bad'])})" if t.get('bad') else '') for t in g['glossary'] if t.get('prompt')]
     return (' NAMES AND TERMS (a wrong name is the worst error: never swap one company, bank or person for another, never write a'
             ' person in kanji from a romanised name, keep every company, bank, person and institution the source names): '
-            + '; '.join(names) + '. TERMS: ' + '; '.join(terms)
+            + '; '.join(names) + '; Bank of America = バンク・オブ・アメリカ. TERMS: ' + '; '.join(terms)
             + '. Examples of past mistakes: Barclays is never バンク・オブ・アメリカ; Fei-Fei Li is フェイフェイ・リー, never 費飛;'
             ' a CPA is 公認会計士, never CPAブリーフ; Treasuries are 米国債, never 財務省債; Q3 is 第3四半期, never 3四半期.')
 
