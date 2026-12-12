@@ -161,6 +161,9 @@ def due(db, now):
     moment = datetime.fromtimestamp(now, JST)
     if moment.weekday() != 5 or moment.hour < state["generateHour"] or state["lastGenerated"] == week_key(now):
         return False
+    # Owner, Dec 12 (P02): not before Friday's bitcoin daily bar (UTC day) is final, 09:05 Japan time, so its close is the finished one.
+    if now < weekly_market.settled_at(weekly_market.week_of(moment.date())[1]):
+        return False
     row = db.execute("SELECT attempt_week,attempts,next_attempt_at FROM weekly_settings WHERE id=1").fetchone()
     if row["attempt_week"] == week_key(now) and (row["attempts"] >= MAX_ATTEMPTS or row["next_attempt_at"] > now):
         return False
@@ -608,11 +611,13 @@ def upcoming(now, today=None):
         try:
             when = datetime.fromisoformat(event["at"].replace("Z", "+00:00")).astimezone(JST)
             if start <= when.date() < end:
-                rows.append({"id": event["id"], "date": when.date().isoformat(), "name": plain_title(event["titleJa"]), "at": when})
-        except (KeyError, ValueError, AttributeError):
+                # `at` (UTC) lets the English page show the U.S. Eastern date (owner, Dec 12: P03); `date` stays the Japan date.
+                rows.append({"id": event["id"], "date": when.date().isoformat(), "name": plain_title(event["titleJa"]), "when": when,
+                             "at": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        except (KeyError, ValueError, AttributeError, TypeError):
             continue
-    rows.sort(key=lambda row: (row["at"], row["id"]))
-    return [{k: v for k, v in row.items() if k != "at"} for row in rows[:10]]
+    rows.sort(key=lambda row: (row["when"], row["id"]))
+    return [{k: v for k, v in row.items() if k != "when"} for row in rows[:10]]
 
 
 # ---- turning checked figures into card values (never by the model) -----------
@@ -1064,7 +1069,7 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
                 comment = _check(comments[event["id"]], event["name"])
             except ValueError:
                 comment = ""
-        items.append({"date": event["date"], "name": event["name"], "comment": comment[:200]})
+        items.append({"date": event["date"], "name": event["name"], "comment": comment[:200], **({"at": event["at"]} if event.get("at") else {})})
     # Reading order: takeaways -> earnings -> indicators -> the wider market (a stable sort keeps the model's order inside each section);
     # a highlight sentence closes the body and sits under the section before it; next week's schedule is last.
     order = {name: at for at, name in enumerate(SECTIONS)}
@@ -1138,11 +1143,11 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
     return item
 
 
-def market_facts(issue_date, env=None):
+def market_facts(issue_date, env=None, now=None):
     """The week's computed market facts (weekly_market.compute). Raises RuntimeError('weekly-no-market-data') when the prices cannot be read:
     an issue that cannot see the week's market is not made (owner, Nov 21), and no model call is spent on it."""
     try:
-        return weekly_market.compute(issue_date, env=env)
+        return weekly_market.compute(issue_date, env=env, now=now)
     except weekly_market.MarketUnavailable as error:
         raise RuntimeError(f"weekly-no-market-data:{error}") from None
 
@@ -1169,7 +1174,9 @@ def prepare(db, now, news=(), env=None, market=None, request=""):
     issue_date = datetime.fromtimestamp(now, JST).date()
     first, last = issue_window(now)
     notes = []
-    market = market if market is not None else market_facts(issue_date, env)
+    market = market if market is not None else market_facts(issue_date, env, now=now)
+    for label in market.get("pending") or ():
+        notes.append(note(ATTENTION, f"{label}は金曜の日足(UTC)がまだ確定していないため載せていません。09:05以降に作り直すと載ります。", "asset-day-open"))
     # The week's headlines from the news intake, ranked by market impact, next to the ones the site serves.
     wire = wire_headlines(db, now)
     evidence = collect(db, now, list(news) + wire, notes)

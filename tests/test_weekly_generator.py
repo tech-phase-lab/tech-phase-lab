@@ -126,7 +126,7 @@ class Base(unittest.TestCase):
         # Prices come from a stand-in for Twelve Data with a calm market (no notable move) unless a test says otherwise.
         self.market = week_market(crash_pct=-1.0)
         for patch in (mock.patch.object(gen, "scheduled_results", return_value=None),
-                      mock.patch.object(gen, "market_facts", side_effect=lambda issue_date, env=None: week_market(
+                      mock.patch.object(gen, "market_facts", side_effect=lambda issue_date, env=None, now=None: week_market(
                           datetime(issue_date.year, issue_date.month, issue_date.day, 9, tzinfo=JST).timestamp(), crash_pct=-1.0))):
             patch.start()
             self.addCleanup(patch.stop)
@@ -157,7 +157,10 @@ class WhenTests(Base):
         weekly.save_settings(self.db, {"generateEnabled": True})
         self.assertFalse(gen.due(self.db, self.at(6, 9)), "Friday")
         self.assertFalse(gen.due(self.db, self.at(7, 7, 59)), "before 08:00")
-        self.assertTrue(gen.due(self.db, self.at(7, 8)))
+        # Owner, Dec 12 (P02): not before Friday's bitcoin daily bar (the UTC day) is final, Saturday 09:05 Japan time.
+        self.assertFalse(gen.due(self.db, self.at(7, 8)), "Friday's BTC bar is still open (23:00 UTC)")
+        self.assertFalse(gen.due(self.db, self.at(7, 9, 4)))
+        self.assertTrue(gen.due(self.db, self.at(7, 9, 5)))
         self.assertTrue(gen.due(self.db, self.at(7, 23)), "a restart later that day still makes it")
         self.assertFalse(gen.due(self.db, self.at(8, 9)), "Sunday is too late")
         weekly.save_settings(self.db, {"generateHour": 10})
