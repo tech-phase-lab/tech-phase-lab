@@ -36,3 +36,10 @@ export function cardYenRow(now = Date.now()) {
   const yen = resolutePrice("ja", now), usd = resolutePrice("en", now);
   return { amount: `¥${Number(yen.value).toLocaleString("en-US")}`, usd: `$${Number(usd.value)}` };
 }
+
+/** The RESOLUTE LP, where a guest who chose 「ログイン希望の方はこちら」 in the bank e-mail step comes back after signing in (owner,
+ * Dec 13): the tick time and pay=sheet; the LP's buy button then opens お支払い方法 at once (Japanese page; bank is Japanese only). */
+export const RESOLUTE_SHEET_RETURN_PATH = "/resolute/lp";
+export const resoluteSheetReturn = (at: string) => `${RESOLUTE_SHEET_RETURN_PATH}?${new URLSearchParams({ pay: "sheet", consentAt: at })}`;
+/** The second line of the bank e-mail step: 「ログイン希望の方はこちら。」, only 「こちら」 is the link. */
+export const GUEST_BANK_SIGN_IN = { lead: "ログイン希望の方は", link: "こちら", tail: "。" } as const;

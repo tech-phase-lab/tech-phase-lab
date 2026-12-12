@@ -28,6 +28,10 @@ export function offerPrice(currency: OfferCurrency, period: OfferPeriod, ja: boo
 export const proBankRow = ({ ja, period, currency, allowed }: { ja: boolean; period: OfferPeriod; currency: OfferCurrency; allowed: boolean }) =>
   allowed && ja && period === "year" && currency === "JPY";
 
+/** Where a buyer who chose to sign in from the guest e-mail step comes back to: this page, the tick time and pay=sheet (the purchase
+ * card then opens お支払い方法 directly; account-view.tsx). */
+export const proSheetReturn = (path: string, at: string) => `${path}?${new URLSearchParams({ pay: "sheet", consentAt: at })}`;
+
 const KEY = "tech-phase:pro-offer:v1";
 /** The last choice on this device, so the introduction card and the account card open on the same selection. */
 export function remembered(): { currency?: OfferCurrency; period?: OfferPeriod } {
@@ -157,9 +161,11 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
       : startGuestPaypalPage(currency, period, at);
     started.catch(() => setGuestFailed(true));
   }
-  function signIn(to: string, at: string) {
+  // sheet: the buyer chose 「ログインして申し込む」 in the guest e-mail step (owner, Dec 13). After signing in (or signing up) they come
+  // back to this page with the tick time and pay=sheet, and the purchase card opens お支払い方法 at once with the same plan.
+  function signIn(to: string, at: string, sheet = false) {
     remember({ currency, period });
-    try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); rememberAccountReturn(sessionStorage, window.location.pathname); } catch { /* the link still carries it */ }
+    try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); rememberAccountReturn(sessionStorage, sheet ? proSheetReturn(window.location.pathname, at) : window.location.pathname); } catch { /* the link still carries it */ }
     window.location.assign(withConsent(to, at));
   }
   return <article className={`${styles.proCard} ${priceFont.variable}`} data-choice={choiceRead ? "read" : undefined}>
@@ -198,7 +204,9 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
             try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }
           } } : undefined}
           email={guestBuy ? { note: t("お申し込みの確認と、ご利用開始のリンクをお送りします。", "We’ll send your receipt and the link that adds PRO to your account here."),
-            submit: address => giveGuestEmail(address, ja ? "ja" : "en") } : undefined}
+            submit: address => giveGuestEmail(address, ja ? "ja" : "en"),
+            signIn: signInHref ? { lead: t("ログイン希望の方は", "Prefer an account? Sign in "), link: t("こちら", "here"), tail: t("。", "."),
+              onClick: () => { const at = sheet; setSheet(null); if (at) signIn(signInHref, at, true); } } : undefined } : undefined}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}
     {notice}

@@ -6,7 +6,9 @@ import { OWNED_COPY, OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state"
 import { bankGuideUrl, readBankState, readCardAvailable, readGuestBankAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
 import { postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, GUEST_BANK_SIGN_IN, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { rememberAccountReturn } from "@/lib/research/account-return";
+import { carriedConsent } from "@/lib/legal/consent";
 
 /** The sign-in service's readable cookie: a non-zero time when this device has a signed-in session. Only a hint for starting a read
  * early; the server still decides (a signed-out answer is "no card"). */
@@ -177,6 +179,24 @@ export default function BuyButton({ language, shownValue, className, children, n
  const [memberAnswered, setMemberAnswered] = useState(false);
  useEffect(() => { if (signedInBuyer) void readBankState().then(() => setMemberAnswered(true)); }, [signedInBuyer]);
  const answered = purchase !== null && (signedInBuyer ? memberAnswered : guestLike ? guestAnswered : true);
+ // Back from signing in via 「ログイン希望の方はこちら」 (owner, Dec 13): the tick is restored and お支払い方法 opens at the method choice,
+ // once every answer is in. The first buy button on the page takes it (the address bar is cleaned at once, so no other one does).
+ useEffect(() => {
+  if (!answered || !signedInBuyer || en) return;
+  const params = new URLSearchParams(window.location.search), at = params.get("pay") === "sheet" ? carriedConsent(params.get("consentAt")) : null;
+  if (!at) return;
+  params.delete("pay"); params.delete("consentAt");
+  window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? `?${params}` : "") + window.location.hash);
+  consent.restore(at);
+  if (sheetWanted(rows) && !waitingBank) setSheet(at);
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- once the answers are in
+ }, [answered, signedInBuyer]);
+ function signInForSheet() {
+  const at = sheet; setSheet(null);
+  if (!at) return;
+  try { rememberAccountReturn(window.sessionStorage, resoluteSheetReturn(at)); } catch { /* the sign-in page still opens */ }
+  window.location.assign("/research/account");
+ }
  if (refused || purchase?.state === "owned") {
   const copy = OWNED_COPY[language];
   // display: contents: the line and the button sit in the buy column itself, so the button has the purchase button's size (owner, Dec 11).
@@ -204,7 +224,8 @@ export default function BuyButton({ language, shownValue, className, children, n
    {note}
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} onChoose={choose} onClose={() => setSheet(null)} card={rows.card} bank={rows.bank}
     paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
-    email={rows.bank && !signedInBuyer ? { methods: ["bank"], note: GUEST_BANK_EMAIL_NOTE, submit: async address => { guestBankEmail.current = address; } } : undefined} /></div>}
+    email={rows.bank && !signedInBuyer ? { methods: ["bank"], note: GUEST_BANK_EMAIL_NOTE, submit: async address => { guestBankEmail.current = address; },
+     signIn: { ...GUEST_BANK_SIGN_IN, onClick: signInForSheet } } : undefined} /></div>}
   </>;
  }
  return <>
