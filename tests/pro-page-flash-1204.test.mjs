@@ -34,7 +34,7 @@ const legalStubs = {
   "../legal/agree-button": { default: () => createElement("button", { "data-agree": "" }) },
   "../legal/consent-check": { ConsentCheck: () => createElement("label", { "data-consent": "gold" }), ConsentError: () => null, useConsent: () => ({ agreedAt: null, require: () => null, restore: () => {} }) },
 };
-const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, "@/lib/membership/pro-guest-client": {}, ...legalStubs });
+const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null, EMAIL_STEP_NOTE: { ja: "", en: "" } }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, "@/lib/membership/pro-guest-client": {}, "@/lib/membership/guest-signin": { keepGuestSignin: () => {}, takeGuestSignin: () => null, dropGuestSignin: () => {} }, ...legalStubs });
 const cards = load("../app/research/plan-cards.tsx", { "./pro-offer-card": offer, "./price-font": { priceFont: { variable: "price-font" } } });
 
 function proPage(member = {}, cardAvailable = false) {
