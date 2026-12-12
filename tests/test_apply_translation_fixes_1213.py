@@ -98,5 +98,48 @@ class Fixes(unittest.TestCase):
         self.assertIn('nothing to change', self.run_fixes('--apply'))
 
 
+    def env_run(self, value):
+        lines = []
+        env = {} if value is None else {'TRANSLATION_FIXES_1213': value}
+        result = fixes.run_from_env(self.path, env, log=lines.append)
+        return result, [json.loads(line) for line in lines]
+
+    def test_env_unset_or_other_runs_nothing(self):
+        for value in (None, '', 'yes', 'APPLY'):
+            result, lines = self.env_run(value)
+            self.assertIsNone(result)
+            self.assertEqual(lines, [])
+        import service
+        self.assertIsNone(service.start_translation_fixes(self.path, {}))
+
+    def test_env_dry_run_logs_rows_and_writes_nothing(self):
+        before = self.value("SELECT title_ja FROM company_wire_article_ja WHERE article=?", self.meta)
+        result, lines = self.env_run('dry-run')
+        self.assertTrue(result)
+        self.assertTrue(all(line['event'] == 'TRANSLATION_FIXES_1213' for line in lines))
+        rows = [line for line in lines if 'field' in line]
+        self.assertIn({'id': 'F02', 'field': 'title_ja', 'old': before}, [{k: r[k] for k in ('id', 'field', 'old')} for r in rows])
+        self.assertEqual(lines[-1]['would_change'], len(rows))
+        self.assertEqual(self.value("SELECT title_ja FROM company_wire_article_ja WHERE article=?", self.meta), before)
+
+    def test_env_apply_is_idempotent_and_errors_are_swallowed(self):
+        _, first = self.env_run('apply')
+        self.assertGreater(first[-1]['changed'], 0)
+        _, second = self.env_run('apply')
+        self.assertEqual(second[-1]['changed'], 0)
+        lines = []
+        self.assertIsNone(fixes.run_from_env(str(Path(self.dir.name) / 'missing' / 'x.sqlite'), {'TRANSLATION_FIXES_1213': 'apply'}, log=lines.append))
+        self.assertIn('error', json.loads(lines[-1]))
+
+    def test_service_starts_the_fixes_in_a_thread_without_waiting(self):
+        import service
+        thread = service.start_translation_fixes(self.path, {'TRANSLATION_FIXES_1213': 'dry-run'})
+        self.assertTrue(thread.daemon)
+        thread.join(30)
+        self.assertFalse(thread.is_alive())
+        source = Path(service.__file__).read_text(encoding='utf-8')
+        self.assertIn('    app.start()\n    start_translation_fixes(db_path)\n', source)
+
+
 if __name__ == '__main__':
     unittest.main()
