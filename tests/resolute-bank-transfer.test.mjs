@@ -356,7 +356,7 @@ test('mail: 入金確認 copy for a bank order; other receipts unchanged', () =>
   const mail = memberReceiptMail(order, 'https://techphase.app');
   assert.equal(mail.subject, '入金を確認しました。RESOLUTEが使えるようになりました');
   assert.equal(mail.text, '入金を確認しました。RESOLUTEが使えるようになりました\n\n商品：RESOLUTE\n金額：7,980円 税込\nお支払い：銀行振込\n入金確認日：2026年12月22日\n' +
-    '注文番号：0b7c0f2e-1d3a-4c5b-9e8f-112233445566\n\nRESOLUTEはこちらから\nhttps://techphase.app/resolute');
+    '注文番号：0b7c0f2e-1d3a-4c5b-9e8f-112233445566\n\nPayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内します。\n\nRESOLUTEはこちらから\nhttps://techphase.app/resolute');
   assert.equal(memberReceiptMail({...order, quote: {...order.quote, provider: 'robotpayment'}}, 'https://techphase.app').subject, 'RESOLUTEのご購入ありがとうございます');
 });
 
@@ -479,7 +479,7 @@ test('LP: bank allowed → the sheet has 銀行振込 and that row posts the ban
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await click(e, document.querySelector('[data-buy]'));
     assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
-    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment methodCardVISA・Mastercard・JCB・AMEX・Diners¥(7,980|9,800)Charged in Japanese yen\. About \$(59|69); your card company sets the exact rate\.›PayPalPay with your PayPal account›/);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment methodCardVISA・Mastercard・JCB・AMEX・DinersRenews automatically on the same card after one year\. The renewal payment is ¥5,980, or ¥3,980 for PRO members\. You can stop it on your account page until the day before\.¥(7,980|9,800)Charged in Japanese yen\. About \$(59|69); your card company sets the exact rate\.›PayPalPay with your PayPal accountDoesn’t renew automatically\. We’ll email you at least 30 days before it expires\.›/);
     assert.equal([...document.querySelectorAll('a')].some(a => a.textContent === 'お振込のご案内を見る'), false);
     await React.act(async () => e.root.unmount()); e.dom.window.close();
   } finally {

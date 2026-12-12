@@ -12,9 +12,8 @@
 //   and stops to 自動課金結果通知URL. A kickback counts as delivered when the first line of our answer is HTML.
 // - Kickbacks carry no signature. We accept one only on the secret URL path, from ROBOT PAYMENT's published source IPs,
 //   for an order code we issued, with the amount we priced. id/ps (ROBOT PAYMENT's issued ID and password) and phone are
-//   dropped on parse and never stored. The e-mail (em) is kept only for a paid RESOLUTE one-time card payment (R line, no
-//   automatic billing): a buyer without an account types it on ROBOT PAYMENT's form and it is the only address we get
-//   (owner pack resolute-paysheet-1209 §3). It is checked strictly, never logged, and dropped for PRO and every other notice.
+//   dropped on parse and never stored. The e-mail (em) is kept only for a paid RESOLUTE card payment (R line): a buyer without an
+//   account types it on ROBOT PAYMENT's form and it is the only address we get (owner pack resolute-paysheet-1209 §3). It is checked strictly, never logged, and dropped for PRO and every other notice.
 
 export const FORM_URL = 'https://credit.j-payment.co.jp/link/creditcard';
 /** バンクチェック (bank transfer), HTML link method: RESOLUTE and Tech Phase PRO yearly, yen only (resolute-bank-1209; PRO Dec 11). */
@@ -125,6 +124,22 @@ export function oneTimeFormFields(config, { id, minor, email, language }) {
   return { action: FORM_URL, fields: { ...fields, am: String(minor), tx: '0', sf: '0' } };
 }
 
+/** 自動課金周期 1年 (actp=8): RESOLUTE bought by card renews every year (owner order Dec 13). */
+export const RESOLUTE_RENEWAL_ACTP = '8';
+/**
+ * Form fields for a RESOLUTE first purchase by card with automatic yearly renewal (自動課金, 商品登録なし, owner order Dec 13): the
+ * first year now (am), then the renewal fee (acam) once a year from 課金開始日 ac4 = renewalAt's date in Japan time. ROBOT PAYMENT keeps
+ * acam as sent; changing it later is done in its admin screen (or its amount-change API, not built).
+ */
+export function resoluteAutoFormFields(config, { id, minor, renewalMinor, renewalAt, email, language, now = Date.now() }) {
+  const first = oneTimeFormFields(config, { id, minor, email, language });
+  if (!Number.isInteger(renewalMinor) || renewalMinor < 1 || renewalMinor > 9_999_999) throw Error('INVALID_AMOUNT');
+  if (!Number.isFinite(Date.parse(renewalAt))) throw Error('INVALID_PERIOD');
+  const d = jstDate(config.testNextDay ? new Date(now + 86400000).toISOString() : renewalAt);
+  return { action: FORM_URL, fields: { ...first.fields, actp: RESOLUTE_RENEWAL_ACTP, acam: String(renewalMinor), actx: '0', acsf: '0',
+    ac4: `${d.y}/${String(d.m + 1).padStart(2, '0')}/${String(d.d).padStart(2, '0')}` } };
+}
+
 /** 支払期限 (yyyymmdd) for a bank order created at `now`: the JST calendar day BANK_PAYMENT_DAYS later. */
 export function bankPayBy(now = Date.now()) {
   const d = jstDate(new Date(now + BANK_PAYMENT_DAYS * 86400000).toISOString());
@@ -168,7 +183,7 @@ export function kickbackEmail(params) {
 /**
  * Strict kickback parser. kind: "payment" (決済結果通知URL: first payment / one-time) or "auto" (自動課金結果通知URL).
  * Returns only the fields we use; id, ps, pn and free-form data are dropped, and em is kept only as `email` on a paid RESOLUTE
- * one-time card payment (see kickbackEmail). Throws INVALID_KICKBACK.
+ * card payment (see kickbackEmail). Throws INVALID_KICKBACK.
  */
 export function parseKickback(kind, params) {
   if (!['payment', 'auto'].includes(kind) || !(params instanceof URLSearchParams)) throw Error('INVALID_KICKBACK');
@@ -208,12 +223,15 @@ export function parseKickback(kind, params) {
     if (rst === '1' && am + tx + sf !== ta) throw Error('INVALID_KICKBACK');
     const actp = one('actp') ?? null, acam = one('acam') ?? null;
     if ((actp !== null && !/^[2-8]$/.test(actp)) || (acam !== null && !digits(acam, 9))) throw Error('INVALID_KICKBACK');
-    // em: RESOLUTE one-time card payments only (R line, paid, no automatic billing fields). Everything else drops it.
-    const email = order.line === 'R' && rst === '1' && acid === null && actp === null && acam === null ? kickbackEmail(params) : null;
+    // em: paid RESOLUTE card payments only (R line), with or without the yearly automatic billing (owner order Dec 13: a buyer
+    // without an account renews by card too, and this is their only address). PRO and every other notice drop it.
+    const email = order.line === 'R' && rst === '1' ? kickbackEmail(params) : null;
     return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec, total: ta, actp, acam: acam === null ? null : Number(acam), ...(email ? { email } : {}) });
   }
   if (!['1', '2', '3', '4', '5'].includes(rst) || !acid) throw Error('INVALID_KICKBACK');
-  return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec });
+  // The amount of an automatic charge (ta), when ROBOT PAYMENT sends it: RESOLUTE records the yearly renewal at the amount charged.
+  const ta = one('ta');
+  return Object.freeze({ kind, gid, rst: Number(rst), order, acid, ec, total: digits(ta ?? '', 9) ? Number(ta) : null });
 }
 /**
  * What a kickback means for us.

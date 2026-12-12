@@ -6,6 +6,7 @@ import { recoveryTokens } from './recovery.mjs';
 import { receiptProvider, receiptWorker } from './receipt-mail.mjs';
 import { memberReceiptWorker } from './member-receipt-mail.mjs';
 import { bankNoticeWorker } from './bank-notice-mail.mjs';
+import { robotPaymentConfig } from './robot-payment.mjs';
 
 // Explicit operator command only. Never run by app startup or a configured cron here.
 // Members' purchase confirmation (member-receipt-mail.mjs) runs in the same job, after the guest receipts, only while
@@ -27,7 +28,9 @@ try {
     if(origin.protocol!=='https:'||origin.origin!==env.RESOLUTE_MAIL_PUBLIC_ORIGIN)throw Error('Public origin required');
     const provider=receiptProvider({apiKey:env.RESOLUTE_RESEND_API_KEY,from:env.RESOLUTE_MAIL_FROM});
     pool=new Pool({...config,max:2});pool.on('error',()=>{});
-    const report=await receiptWorker({pool,paypal:createPaypal(paypalConfig),provider,tokens,origin:origin.origin,merchantId:paypalConfig.merchantId,enabled:true})();
+    const report=await receiptWorker({pool,paypal:createPaypal(paypalConfig),provider,tokens,origin:origin.origin,merchantId:paypalConfig.merchantId,enabled:true,
+      // The guest receipt of a card order names ROBOT PAYMENT's stop form (its store id) for the yearly renewal (owner order Dec 13).
+      storeId:robotPaymentConfig(env).storeId})();
     let member=null;
     if(env.RESOLUTE_MEMBER_RECEIPT_DELIVERY_ENABLED==='true') {
       try {
