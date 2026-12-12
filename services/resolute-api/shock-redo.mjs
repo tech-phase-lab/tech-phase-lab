@@ -1259,7 +1259,8 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
  const stored=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  const added=Array.isArray(row?.added)?row.added.flatMap(a=>{try{return [parseAdded(a)];}catch{return [];}}):[];
  let plan=Array.isArray(row?.planned)?row.planned:[];
- if(Array.isArray(row?.picks)&&row.picks.length){try{const own=ownerEntries(row);parsePicks(row.picks,[...stored,...added]);plan=[...own,...plan.filter(p=>!own.some(o=>o.id===p.id))];}catch{/* the plan */}}
+ // Dec 13 (owner): the owner's answer is final for the day — a story the owner left out is never published from the plan.
+ if(Array.isArray(row?.picks)&&row.picks.length){try{const own=ownerEntries(row);parsePicks(row.picks,[...stored,...added]);plan=own;}catch{/* the plan */}}
  const items=plan.map(p=>{const c=stored.find(x=>x.id===p.id);
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});
