@@ -19,7 +19,7 @@
       "en": "Partnerships, investment & financing"
     },
     {
-      "ja": "競合(CoreWeaveの書類に記載)",
+      "ja": "競合(公式資料で確認)",
       "en": "Competitors"
     }
   ],
@@ -893,7 +893,7 @@
       "relations": [
         {
           "type": "tie",
-          "text": "三菱UFJ銀行が、CoreWeaveの85億ドルのつなぎ型タームローン(DDTL 4.0)の管理代理人・幹事",
+          "text": "三菱UFJ銀行が、CoreWeaveの85億ドルの引出し期間付きタームローン(DDTL 4.0)の管理代理人・幹事",
           "text_en": "MUFG Bank is administrative agent and lead arranger of CoreWeave’s $8.5B DDTL 4.0 delayed draw term loan facility",
           "source": {
             "label": "CoreWeave 8-K",
@@ -975,7 +975,7 @@
       "relations": [
         {
           "type": "tie",
-          "text": "Goldman Sachs Bank USAが、2025年7月28日付のCoreWeaveのつなぎ型タームローンの共同主幹事",
+          "text": "Goldman Sachs Bank USAが、2025年7月28日付のCoreWeaveの引出し期間付きタームローン（DDTL）の共同主幹事",
           "text_en": "Goldman Sachs Bank USA is joint lead arranger on a CoreWeave delayed draw term loan facility dated July 28, 2025",
           "source": {
             "label": "CoreWeave 10-K(2025年度) exhibit index",
@@ -1111,7 +1111,7 @@
       "relations": [
         {
           "type": "rival",
-          "text": "Nebius Group(2025年度の20-F)にとって、CoreWeaveは競合の1社を成す。",
+          "text": "Nebius Group(2025年度の20-F)にとって、CoreWeaveは競合の1社。",
           "text_en": "CoreWeave is one of Nebius Group's key competitors (FY2025 20-F).",
           "source": {
             "label": "Nebius 20-F(2025年度)",
