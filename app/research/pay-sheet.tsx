@@ -94,8 +94,9 @@ function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone:
  * (PayPal button not available, e.g. the PRO introduction card) the PayPal row as before.
  * Shared with RESOLUTE's 「購入する」 (owner pack resolute-paysheet-1209): the same sheet, with its own PayPal line (paypalSub) and,
  * Japanese only, the 銀行振込 row (bank). PRO passes bank only for the yearly plan (owner, Dec 11: 29,800円 by bank transfer), with its
- * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before. */
-export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep }) {
+ * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before.
+ * renewal: one more line per row on how that method renews (RESOLUTE, owner order Dec 13: card renews yearly, PayPal and bank do not). */
+export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email, renewal }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep; renewal?: Partial<Record<SheetMethod, string>> }) {
   const c = COPY[ja ? "ja" : "en"];
   // The e-mail step (a buyer without an account): first, or once one of `email.methods` is tapped (that method then goes on).
   const [asking, setAsking] = useState<SheetMethod | "first" | null>(email && !email.methods ? "first" : null);
@@ -119,6 +120,7 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
   const yen = !ja && cardYen ? cardYen : null;
   const row = (method: SheetMethod, name: string, sub: string) => <button type="button" className={styles.row} data-pay={method} onClick={() => pick(method)}>
     <span className={styles.text}><span className={styles.name}>{name}</span><span className={styles.sub}>{sub}</span>
+      {renewal?.[method] && <span className={styles.renew} data-renew={method}>{renewal[method]}</span>}
       {method === "card" && yen && <><span className={styles.yen} data-card-yen="">{yen.amount}</span><span className={styles.yenNote}>{yenNote(yen.usd)}</span></>}</span>
     <span className={styles.chev} aria-hidden="true">›</span>
   </button>;
@@ -139,7 +141,8 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       </div> : <div ref={rows}>
         {card && row("card", c.card, c.cardSub)}
         {paypal ? <button type="button" className={styles.row} data-pay="paypal" onClick={() => setStep({ height: rows.current?.offsetHeight ?? 0 })}>
-          <span className={styles.text}><span className={styles.name}>PayPal</span><span className={styles.sub}>{paypalSub ?? c.paypalSub}</span></span>
+          <span className={styles.text}><span className={styles.name}>PayPal</span><span className={styles.sub}>{paypalSub ?? c.paypalSub}</span>
+            {renewal?.paypal && <span className={styles.renew} data-renew="paypal">{renewal.paypal}</span>}</span>
           <span className={styles.chev} aria-hidden="true">›</span></button> : row("paypal", "PayPal", paypalSub ?? c.paypalSub)}
         {bank && ja && row("bank", COPY.ja.bank, bankSub ?? COPY.ja.bankSub)}
       </div>}

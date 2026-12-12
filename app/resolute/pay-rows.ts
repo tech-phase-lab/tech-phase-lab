@@ -15,6 +15,18 @@ export const GUEST_BANK_EMAIL_NOTE = "お振込先のご案内と、入金確認
 /** The PayPal row's small line on RESOLUTE (PRO keeps its own). */
 export const RESOLUTE_PAYPAL_SUB = { ja: "PayPalのアカウントで支払う", en: "Pay with your PayPal account" } as const;
 
+/**
+ * How each method renews, one line under its row (owner order Dec 13): card renews yearly by ROBOT PAYMENT's automatic billing at the
+ * renewal fee (yen for everyone, PRO members the member price); PayPal and bank transfer never renew automatically, the buyer is
+ * emailed 30 days before the expiry. The same words as the FAQ, 第21条 and the 特商法 rows.
+ */
+export const RESOLUTE_RENEWAL_ROWS = {
+  ja: { card: "1年後に同じカードで自動的に更新されます。更新時のお支払いは5,980円、PRO会員は3,980円です。更新日の前日まで、アカウントページから止められます。",
+    paypal: "自動では更新されません。期限の30日前までにメールでご案内します。", bank: "自動では更新されません。期限の30日前までにメールでご案内します。" },
+  en: { card: "Renews automatically on the same card after one year. The renewal payment is ¥5,980, or ¥3,980 for PRO members. You can stop it on your account page until the day before.",
+    paypal: "Doesn’t renew automatically. We’ll email you at least 30 days before it expires." },
+} as const;
+
 export type SheetRows = { card: boolean; bank: boolean };
 /**
  * member: signed in and not owning RESOLUTE. memberCard: card allowed for this member (flag + audience/testers + owner accounts).

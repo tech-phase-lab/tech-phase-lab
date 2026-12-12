@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { primaryEmail } from './renewal.mjs';
+import { addYear } from './policy.mjs';
 
 // Purchase confirmation for signed-in members (owner, Dec 5: 「ログインするとなぜメールが届かないんだ？」). Guests already get
 // the receipt with the link to receive their purchase (receipt-mail.mjs); members get this one, for PayPal and for card.
@@ -25,6 +26,24 @@ function price(q, en) {
 }
 
 /**
+ * How the notification features renew, for a first purchase (owner order Dec 13). Card with the yearly automatic billing: the next
+ * renewal day, the fee and how to stop. PayPal and bank transfer: no automatic renewal, an e-mail 30 days before the expiry.
+ */
+export function renewalLine(order, en) {
+  const q = order.quote;
+  if (q.kind !== 'initial') return '';
+  if (q.provider === 'robotpayment' && Number.isInteger(q.cardRenewal?.minor)) {
+    const date = day(addYear(order.paid_at), en), fee = Number(q.cardRenewal.minor).toLocaleString('en-US');
+    return en ? `You paid by card, so your alerts renew automatically on the same card on ${date}. The renewal payment is ¥${fee}. We'll email you 30 days before. You can stop it on your account page until the day before:\nhttps://techphase.app/research/account?lang=en\n\n`
+      : `カードでお支払いいただいたので、${date}に同じカードで自動的に更新されます。更新時のお支払いは${fee}円です。更新日の30日前にメールでご案内します。更新日の前日まで、アカウントページから止められます。\nhttps://techphase.app/research/account\n\n`;
+  }
+  if (q.provider === 'robotpayment') return en ? "Your alerts don't renew automatically. We'll email you at least 30 days before they expire.\n\n"
+    : '自動では更新されません。期限の30日前までにメールでご案内します。\n\n';
+  return en ? "You paid with PayPal, so your alerts don't renew automatically. We'll email you at least 30 days before they expire.\n\n"
+    : 'PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内します。\n\n';
+}
+
+/**
  * The email. Plain and short; the language is the page the member bought on (a card order is priced in yen for everyone,
  * so its page language is kept in quote.pageLanguage).
  */
@@ -39,18 +58,18 @@ export function memberReceiptMail(order, origin) {
     return { subject: '入金を確認しました。RESOLUTEが使えるようになりました', text:
       `入金を確認しました。RESOLUTEが使えるようになりました\n\n` +
       `商品：RESOLUTE\n金額：${price(q, false)}\nお支払い：銀行振込\n入金確認日：${day(order.paid_at, false)}\n注文番号：${order.id}\n\n` +
-      `RESOLUTEはこちらから\n${origin}/resolute` };
+      renewalLine(order, false) + `RESOLUTEはこちらから\n${origin}/resolute` };
   }
   if (en) {
     return { subject: renewal ? 'Your RESOLUTE alerts have been renewed' : 'Thank you for purchasing RESOLUTE', text:
       `${renewal ? 'Thank you for renewing your RESOLUTE alerts. We\'ve extended them for another year.' : 'Thank you for purchasing RESOLUTE. You can start using it today.'}\n\n` +
       `Product: ${renewal ? 'RESOLUTE alerts renewal' : 'RESOLUTE'}\nAmount: ${price(q, true)}\nPayment method: ${card ? 'Card' : 'PayPal'}\nPayment date: ${day(order.paid_at, true)}\nOrder number: ${order.id}\n\n` +
-      `Open RESOLUTE:\n${link}` };
+      renewalLine(order, true) + `Open RESOLUTE:\n${link}` };
   }
   return { subject: renewal ? 'RESOLUTE 通知機能の更新ありがとうございます' : 'RESOLUTEのご購入ありがとうございます', text:
     `${renewal ? 'RESOLUTEの通知機能を更新いただき、ありがとうございます。通知機能を1年間延長しました。' : 'RESOLUTEをご購入いただき、ありがとうございます。今日からRESOLUTEを使えます。'}\n\n` +
     `商品：${renewal ? 'RESOLUTE 通知機能の更新' : 'RESOLUTE'}\n金額：${price(q, false)}\nお支払い：${card ? 'カード' : 'PayPal'}\n決済日：${day(order.paid_at, false)}\n注文番号：${order.id}\n\n` +
-    `RESOLUTEはこちらから\n${link}` };
+    renewalLine(order, false) + `RESOLUTEはこちらから\n${link}` };
 }
 
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');

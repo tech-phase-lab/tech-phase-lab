@@ -43,7 +43,7 @@ test('the member confirmation email: plain copy, no parentheses, page language, 
   const ja = memberReceiptMail(order, 'https://techphase.app');
   assert.deepEqual(ja, { subject: 'RESOLUTEのご購入ありがとうございます', text:
     'RESOLUTEをご購入いただき、ありがとうございます。今日からRESOLUTEを使えます。\n\n商品：RESOLUTE\n金額：7,980円 税込\nお支払い：カード\n決済日：2026年12月5日\n' +
-    '注文番号：0b7c0f2e-1d3a-4c5b-9e8f-112233445566\n\nRESOLUTEはこちらから\nhttps://techphase.app/resolute' });
+    '注文番号：0b7c0f2e-1d3a-4c5b-9e8f-112233445566\n\n自動では更新されません。期限の30日前までにメールでご案内します。\n\nRESOLUTEはこちらから\nhttps://techphase.app/resolute' });
   const en = memberReceiptMail({ ...order, quote: { ...order.quote, pageLanguage: 'en' } }, 'https://techphase.app');
   assert.equal(en.subject, 'Thank you for purchasing RESOLUTE');
   assert.match(en.text, /^Thank you for purchasing RESOLUTE\. You can start using it today\.\n\nProduct: RESOLUTE\nAmount: ¥7,980 tax incl\.\nPayment method: Card\nPayment date: December 5, 2026\n/);

@@ -202,20 +202,24 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
     },
 
     // ---- notices (30 days before, as the terms say; and after a final failure)
-    async noticesDue(now) {
+    // cardPlans: 041 is applied. A buyer whose card plan ROBOT PAYMENT can still charge gets the card notices (card-renewal-store.mjs),
+    // not the renew-by-hand one.
+    async noticesDue(now, { cardPlans = false } = {}) {
       const window = new Date(now + NOTICE_WINDOW), at = new Date(now);
       const auto = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'upcoming_auto' AS kind FROM ${S}.renewal_plans
         WHERE state='active' AND next_renewal_at > $1 AND next_renewal_at <= $2`, [at, window])).rows;
       const failed = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'failed' AS kind FROM ${S}.renewal_plans
         WHERE state='failed' AND updated_at > $1`, [new Date(now - 30 * 86400000)])).rows;
-      // Everyone else whose alerts end within a week (no saved PayPal, stopped, bank/guest payers…): the notice
-      // that renewal is open, as before — only those who choose to renew are renewed.
+      // Everyone else whose alerts end within 30 days (PayPal, bank transfer, stopped renewals…): the notice that renewal is
+      // open — only those who choose to renew are renewed.
       const manual = (await pool.query(`SELECT e.user_id, e.period_end, COALESCE((SELECT o.quote->>'language' FROM ${S}.orders o
           WHERE o.user_id=e.user_id AND o.state='paid' ORDER BY o.paid_at DESC LIMIT 1),'ja') AS language, 'upcoming_manual' AS kind
         FROM (SELECT g.user_id, max(g.expires_at) AS period_end FROM ${S}.grants g JOIN ${S}.orders o ON o.id=g.order_id AND o.user_id=g.user_id
           WHERE g.state='active' AND o.state='paid' GROUP BY g.user_id) e
         WHERE e.period_end > $1 AND e.period_end <= $2
-          AND NOT EXISTS (SELECT 1 FROM ${S}.renewal_plans p WHERE p.user_id=e.user_id AND p.state='active')`, [at, window])).rows;
+          AND NOT EXISTS (SELECT 1 FROM ${S}.renewal_plans p WHERE p.user_id=e.user_id AND p.state='active')${cardPlans && environment === 'live' ? `
+          AND NOT EXISTS (SELECT 1 FROM ${S}.card_renewal_plans c JOIN ${S}.orders co ON co.id=c.order_id
+            WHERE co.user_id=e.user_id AND c.state IN ('active','retrying','stop_requested'))` : ''}`, [at, window])).rows;
       return [...auto, ...failed, ...manual].map(iso).map(r => ({ ...r, key: noticeKey(r.user_id, r.period_end, r.kind) }));
     },
     /** Claim before sending. A notice already accepted (push/mail) is never sent again; a failed one is retried a few times. */
