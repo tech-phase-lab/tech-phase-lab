@@ -82,7 +82,7 @@ test("momentum is never listed as a strength or weakness, and the summary never 
   // Before: 「AMDは株価の下げがNVDAより小さく、約3か月で14.8%の下落です。」 Now only the business factors, each with its own figure.
   assert.ok(!mentionsSharePrice(ja) && !/株価|割安|下落/.test(ja), ja);
   assert.ok(!mentionsSharePrice(en) && !/fallen|price/i.test(en), en);
-  assert.match(ja, /NVDAは.+（.+%）.*で.*上回ります。/);
+  assert.match(ja, /NVDAは.+%の.+で.*上回ります。/); // fix-1213 §5-4: 「営業利益率 66.0%の収益性」, no brackets
   assert.match(en, /NVDA is .*ahead in .+ \(.+%\)/);
   // A rising price is still scored, but not listed (owner, Nov 27: a 3-month price move is not a business strength or weakness).
   const [mu] = compare(["MU", "NVDA"]);
@@ -191,6 +191,6 @@ test("momentum wording: a flat price is never a fall, and a smaller fall is not 
   const ja = overallComparison(both, "ja", now).description, en = overallComparison(both, "en", now).description;
   // Owner, Nov 29: the summary no longer speaks of the price at all, not even a smaller fall; the business lead is said with its figures.
   assert.doesNotMatch(ja, /株価|下落|下げ/); assert.doesNotMatch(en, /fallen|price/i);
-  assert.match(ja, /^AAAは収益性（営業利益率 40\.0%）と成長性（売上前年比 \+60\.0%）で大きく上回ります。/);
+  assert.match(ja, /^AAAは営業利益率 40\.0%の収益性と売上前年比 \+60\.0%の成長性で大きく上回ります。/);
   assert.match(en, /^AAA is well ahead in profitability \(operating margin 40\.0%\) and growth \(revenue growth \(YoY\) \+60\.0%\)\./);
 });

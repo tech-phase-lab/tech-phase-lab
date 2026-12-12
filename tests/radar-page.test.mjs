@@ -17,12 +17,13 @@ test("the page carries the owner's wording", () => {
   for (const tab of ["AIクラウド", "半導体", "メモリ", "通信", "光・フォトニクス", "ソフトウェア", "電力・設備", "サイバーセキュリティ"]) assert.ok(read("../lib/research/radar.ts").includes(tab), tab);
 });
 
-test("FREE sees a chart by rank and three blurred sample cards under 「🔒 PRO」; trails and taps are PRO-only (owner, Nov 25)", () => {
+test("FREE sees a chart by rank and three blurred sample cards under 「🔒 PRO」; trails are PRO-only; a FREE tap shows no figure (owner, Nov 25; fix-1213)", () => {
   const screen = read("../app/research/radar/screen.tsx"), chart = read("../app/research/radar/chart.tsx"), css = read("../app/research/radar/radar.module.css");
-  assert.match(screen, /<RankChart dots=\{radar\.dots\} lang=\{lang\} \/>/);
+  // fix-1213 §1: FREE can tap a dot (a green bar with its ticker and zone, never a figure)
+  assert.match(screen, /<RankChart dots=\{radar\.dots\} lang=\{lang\} selected=\{selected\} onSelect=\{setSelected\} \/>/);
   assert.match(screen, /<RadarChart dots=\{pro\.dots\} selected=\{selected\} onSelect=\{setSelected\} lang=\{lang\} \/>/);
   const rankChart = chart.slice(chart.indexOf("export function RankChart"));
-  assert.ok(!/onClick|onSelect|ocfMargin|cover/.test(rankChart), "the FREE chart has no figures and nothing to tap");
+  assert.ok(!/ocfMargin|cover/.test(rankChart), "the FREE chart has no figures");
   assert.match(screen, /<LockedRanking asOf=\{radar\.asOf\} lang=\{lang\} \/>/);
   assert.ok(!screen.includes("styles.locked}"), "no flat black box");
   assert.match(screen, /<div className=\{styles\.ghosts\} aria-hidden="true" inert>\{LOCKED_SAMPLE\.map/);
