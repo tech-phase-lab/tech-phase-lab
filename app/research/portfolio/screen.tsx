@@ -317,7 +317,7 @@ export function List({ ja, rows, totals, shares, hide, market, marketError, onRe
       <button type="button" className={s.retry} onClick={onRetry}>{Icon.retry}{t("もう一度取得する", "Try again")}</button></div></div>}
     <section className={s.total} aria-label={t("合計", "Total")}>
       <div className={s.totalTop}><span>{t("評価額の合計", "Total value")}</span>
-        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("合計を表示する", "Show totals") : t("合計を隠す", "Hide totals")}</button></div>
+        <button type="button" className={s.hideBtn} onClick={() => onToggleHide ? onToggleHide() : writeHide(!hide)} aria-pressed={hide}>{hide ? Icon.eyeOff : Icon.eye}{hide ? t("金額を表示する", "Show totals") : t("金額を伏せる", "Hide totals")}</button></div>
       {hide ? <b className={`${s.big} ${s.mask}`}>{MASK}</b>
         : unknown ? <b className={`${s.big} ${s.dim}`}>{na}</b>
         : loading ? <b className={`${s.big} ${s.dim}`}>{t("取得しています…", "Loading…")}</b>
