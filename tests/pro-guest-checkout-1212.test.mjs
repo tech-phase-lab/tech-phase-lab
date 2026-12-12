@@ -418,3 +418,38 @@ test('owner accounts: full access whatever the guest switches say; a guest id is
   assert.equal(proPageAllowed({status: 'signed-out', plan: 'pro', userId: g, accessExpiresAt: Date.now() + 1e9}), false);
   assert.equal(cardCheckoutAllowed(env, g), false, 'a guest id is never a tester or member');
 });
+
+test('owner packs Dec 12: e-mail step wording, the claim page in black and gold, link previews on /research, /start and the RESOLUTE LP', async () => {
+  assert.match(read('../app/research/pro-offer-card.tsx'), /note: t\("お申し込みの確認と、ご利用開始のリンクをお送りします。",/);
+  const {PRO_CLAIM} = await import('../app/research/pro/claim/copy.ts');
+  assert.equal(PRO_CLAIM.ja.title, 'Tech Phase PROを受け取る');
+  assert.equal(PRO_CLAIM.ja.intro, 'ログインすると、ご利用が始まります');
+  assert.equal(PRO_CLAIM.ja.signUp, 'アカウントを作る');
+  assert.equal(PRO_CLAIM.ja.noAccount, 'アカウントをお持ちでない方');
+  const screen = read('../app/research/pro/claim/screen.tsx');
+  assert.doesNotMatch(screen, /c\.address/, 'the purchase address is not shown as its own box');
+  assert.match(screen, /<SignIn routing="hash" appearance=\{claimAppearance\}[^>]*initialValues=\{email \? \{ emailAddress: email \} : undefined\}/);
+  assert.match(screen, /<SignUp routing="hash" appearance=\{claimAppearance\}[^>]*initialValues=\{email \? \{ emailAddress: email \} : undefined\}/);
+  const {claimAppearance: a} = await import('../app/research/pro/claim/appearance.ts');
+  assert.deepEqual([a.elements.header.display, a.elements.footer.display], ['none', 'none']);
+  assert.equal(a.elements.cardBox.background, '#0c0a07'); assert.equal(a.elements.cardBox.border, '1px solid #6e5a2e'); assert.equal(a.elements.cardBox.borderRadius, '16px');
+  assert.deepEqual([a.variables.colorForeground, a.variables.colorMutedForeground], ['#f3e2b8', '#c8b68c']);
+  assert.deepEqual([a.elements.formFieldInput.background, a.elements.formFieldInput.borderColor, a.elements.formFieldInput.borderRadius, a.elements.formFieldInput.color], ['#0c0a07', '#e6c47a', '10px', '#f3e2b8']);
+  assert.deepEqual([a.elements.formButtonPrimary.background, a.elements.formButtonPrimary.color, a.elements.formButtonPrimary.borderRadius], ['linear-gradient(90deg,#f1e1a8,#d9b665)', '#1a1409', '999px']);
+  assert.match(read('../app/research/pro/claim/styles.module.css'), /\.card\{[^}]*radial-gradient\([^)]*#e6c47a33/);
+  // Link previews: the finished images, absolute addresses, the pages' own title and description.
+  for (const f of ['og-tech-phase.png', 'og-resolute.png']) {
+    const png = readFileSync(new URL(`../public/og/${f}`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], f);
+  }
+  for (const [file, image, site, locale] of [['../app/research/page.tsx', 'og-tech-phase', 'Tech Phase', 'ja_JP'], ['../app/resolute/lp/page.tsx', 'og-resolute', 'RESOLUTE', 'ja_JP'], ['../app/resolute/lp/en/page.tsx', 'og-resolute', 'RESOLUTE', 'en_US']]) {
+    const src = read(file), title = src.match(/\btitle: ("[^"]+")/)[1], description = src.match(/\bdescription: ("[^"]+")/)[1];
+    assert.ok(src.includes(`openGraph: { title: ${title}, description: ${description}, type: "website", siteName: "${site}", locale: "${locale}", url: "https://techphase.app/`), file);
+    assert.ok(src.includes(`images: [{ url: "https://techphase.app/og/${image}.png", width: 1200, height: 630,`), file);
+    assert.ok(src.includes(`twitter: { card: "summary_large_image", title: ${title}, description: ${description}, images: ["https://techphase.app/og/${image}.png"] }`), file);
+    assert.match(src, /robots: publicPageRobots\(\)/, 'robots untouched');
+  }
+  const start = read('../public/start/index.html');
+  assert.match(start, /<meta property="og:image" content="https:\/\/techphase\.app\/og\/og-tech-phase\.png">/);
+  assert.match(start, /<meta name="twitter:card" content="summary_large_image">/);
+});

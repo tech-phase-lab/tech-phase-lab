@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SignIn, SignUp, useAuth, useUser } from "@clerk/nextjs";
 import { PRO_CLAIM, claimError, claimStateOf, type ClaimState } from "./copy";
+import { claimAppearance } from "./appearance";
 import styles from "./styles.module.css";
 
 const post = async (step: "link" | "claim" | "resend", body: object) => {
@@ -60,14 +61,14 @@ export default function ProClaimScreen({ language, signingUp, bankPaid }: { lang
         {state === "done" && <><p className={styles.line}>{c.doneLine}</p><a className={styles.primary} href="/research">{c.start}</a></>}
         {state === "claimed" && <a className={styles.ghost} href="/research/account">{c.account}</a>}
         {state === "ready" && <>
-          <p className={styles.line}>{c.intro}</p>
-          {email && <p className={styles.address}><span>{c.address}</span><b>{email}</b></p>}
+          {/* Owner pack receive-1212: one centred line; the purchase address is not shown as its own box, it is in the sign-in field. */}
+          <p className={`${styles.line} ${styles.intro}`}>{c.intro}</p>
           {isLoaded && (isSignedIn
             ? <><p className={styles.address}><span>{en ? "Signed in as" : "ログイン中のアカウント"}</span><b>{user?.primaryEmailAddress?.emailAddress ?? ""}</b></p>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => void claim()}>{busy ? c.busy : c.confirm}</button></>
             : signingUp
-              ? <div className={styles.clerk}><SignUp routing="hash" forceRedirectUrl={target} signInUrl={target} initialValues={email ? { emailAddress: email } : undefined} /></div>
-              : <><div className={styles.clerk}><SignIn routing="hash" forceRedirectUrl={target} signUpForceRedirectUrl={target} signUpUrl={signUpTarget} initialValues={email ? { emailAddress: email } : undefined} /></div>
+              ? <div className={styles.clerk}><SignUp routing="hash" appearance={claimAppearance} forceRedirectUrl={target} signInUrl={target} initialValues={email ? { emailAddress: email } : undefined} /></div>
+              : <><div className={styles.clerk}><SignIn routing="hash" appearance={claimAppearance} forceRedirectUrl={target} signUpForceRedirectUrl={target} signUpUrl={signUpTarget} initialValues={email ? { emailAddress: email } : undefined} /></div>
                 <div className={styles.section}><h2>{c.noAccount}</h2><a className={styles.ghost} href={signUpTarget}>{c.signUp}</a></div></>)}
         </>}
         {(state === "missing" || state === "invalid" || state === "expired") && <Resend language={language} />}

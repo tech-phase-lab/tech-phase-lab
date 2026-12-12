@@ -197,7 +197,7 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
             // A refused checkout (e.g. one already in progress) closes the sheet so the card's own message shows.
             try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }
           } } : undefined}
-          email={guestBuy ? { note: t("お申し込みの確認と、PROをアカウントに付けるためのリンクをお送りします。", "We’ll send your receipt and the link that adds PRO to your account here."),
+          email={guestBuy ? { note: t("お申し込みの確認と、ご利用開始のリンクをお送りします。", "We’ll send your receipt and the link that adds PRO to your account here."),
             submit: address => giveGuestEmail(address, ja ? "ja" : "en") } : undefined}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}

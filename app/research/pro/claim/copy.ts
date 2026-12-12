@@ -2,8 +2,8 @@
 export const PRO_CLAIM = {
   ja: {
     title: "Tech Phase PROを受け取る", loading: "リンクを確認しています…",
-    intro: "ログインまたはアカウントを作成すると、そのアカウントにPROが付きます。",
-    address: "お申し込みのメールアドレス", signIn: "ログインして受け取る", signUp: "アカウントを作って受け取る", noAccount: "アカウントをお持ちでない方",
+    intro: "ログインすると、ご利用が始まります",
+    address: "お申し込みのメールアドレス", signIn: "ログインして受け取る", signUp: "アカウントを作る", noAccount: "アカウントをお持ちでない方",
     confirm: "このアカウントで受け取る", busy: "受け取りを確認しています…",
     done: "このアカウントにPROを付けました", doneLine: "サイトのすべてのPRO機能を使えます。", start: "PROをはじめる",
     missing: "お申し込み後にお送りしたメールのリンクから開いてください。", bankPaid: "お振り込みを確認しました。受け取り用のリンクをメールでお送りしています。",
@@ -18,8 +18,8 @@ export const PRO_CLAIM = {
   },
   en: {
     title: "Activate Tech Phase PRO", loading: "Checking your link…",
-    intro: "Sign in or create an account and PRO is added to that account.",
-    address: "Email used for the purchase", signIn: "Sign in to activate", signUp: "Create an account to activate", noAccount: "Don’t have an account?",
+    intro: "Sign in to start using PRO",
+    address: "Email used for the purchase", signIn: "Sign in to activate", signUp: "Create an account", noAccount: "Don’t have an account?",
     confirm: "Activate on this account", busy: "Activating…",
     done: "PRO is now on this account", doneLine: "Every PRO feature is ready.", start: "Start PRO",
     missing: "Open this page from the link in the email we sent after your purchase.", bankPaid: "We received your bank transfer. Your activation link is on its way by email.",
