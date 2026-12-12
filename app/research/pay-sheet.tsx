@@ -17,7 +17,10 @@ export type PaypalButton = { clientId: string; start: () => Promise<{ id: string
  * the purchase to an account are sent. methods: the rows that ask for it (RESOLUTE: bank transfer only, after its row is tapped);
  * without it the step comes first, before every row (Tech Phase PRO). submit() keeps the address on the server; a refusal stays here.
  */
-export type EmailStep = { submit: (address: string) => Promise<void>; note: string; methods?: SheetMethod[] };
+export type EmailStep = { submit: (address: string) => Promise<void>; note: string; methods?: SheetMethod[];
+  /** A second line of the note for buyers who prefer an account (owner, Dec 13): 「ログイン希望の方はこちら。」 where only 「こちら」 is
+   * the link (gold, not underlined, like the consent row's links). */
+  signIn?: { lead: string; link: string; tail: string; onClick: () => void } };
 /** The address shape the billing service accepts (services/tech-phase-billing/guest.mjs guestEmail). */
 export const sheetEmail = (value: string) => { const v = value.trim();
   return v.length >= 6 && v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v) ? v : null; };
@@ -77,7 +80,8 @@ function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone:
     try { await step.submit(address); onDone(); } catch { setError("failed"); } finally { setBusy(false); }
   }
   return <form data-pay-step="email" onSubmit={event => { event.preventDefault(); void next(); }}>
-    <p className={styles.emailNote}>{step.note}</p>
+    <p className={styles.emailNote}>{step.note}{step.signIn && <><br />{step.signIn.lead}<button type="button" className={styles.emailLink}
+      data-pay-signin="" onClick={step.signIn.onClick}>{step.signIn.link}</button>{step.signIn.tail}</>}</p>
     <label className={styles.emailLabel}>{c.emailLabel}<input className={styles.emailField} type="email" inputMode="email" autoComplete="email" required maxLength={254}
       value={value} onChange={event => setValue(event.target.value)} aria-invalid={error === "bad" || undefined} /></label>
     <button type="submit" className={styles.emailNext} disabled={busy}>{c.emailNext}</button>

@@ -272,14 +272,15 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   useEffect(() => {
     if (arrival.current || mode !== "live" || preview || (effective !== "free" && !stopped) || contract.state !== "ok") return;
     const params = new URLSearchParams(window.location.search), pay = params.get("pay"), at = carriedConsent(params.get("consentAt"));
-    if ((pay !== "card" && pay !== "paypal" && pay !== "bank") || !at || (pay === "card" && !cardAvailable) || (pay === "bank" && !bankAvailable)) return;
-    if (pay === "paypal" && paypalClient === null) return; // wait for the PayPal button's answer
+    if ((pay !== "card" && pay !== "paypal" && pay !== "bank" && pay !== "sheet") || !at || (pay === "card" && !cardAvailable) || (pay === "bank" && !bankAvailable)) return;
+    if ((pay === "paypal" || pay === "sheet") && paypalClient === null) return; // wait for the PayPal button's answer
     arrival.current = true;
     params.delete("pay"); window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
     const offer = remembered(), period = !owner && c?.yearlyEligible === false ? "month" : offer.period ?? "month";
     // PayPal's window opens only from a press, so PayPal opens お支払い方法 with its button (the card keeps the choice made there).
     // 銀行振込 is yearly only: chosen on the PRO introduction card's yearly sheet (a member who may not choose yearly never sees it).
-    const run = setTimeout(() => { if (pay === "bank") { if (period === "year") void subscribeByBank(at); } else if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
+    // sheet (owner, Dec 13): signed in from the guest e-mail step: お支払い方法 opens at the method choice with the plan kept.
+    const run = setTimeout(() => { if (pay === "sheet") setOpenSheetAt(at); else if (pay === "bank") { if (period === "year") void subscribeByBank(at); } else if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
     return () => clearTimeout(run);
   });
 

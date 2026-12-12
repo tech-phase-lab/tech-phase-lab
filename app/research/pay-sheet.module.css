@@ -31,3 +31,5 @@
 .emailNext{display:grid;place-items:center;box-sizing:border-box;width:100%;min-height:52px;margin:12px 0 0;border:0;border-radius:999px;background:linear-gradient(135deg,#fbeab8 0%,#e3c274 42%,#b8913f 100%);color:#1d1608;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .emailNext:disabled{opacity:.6;cursor:default}
 .emailError{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#e5838c}
+.emailLink{display:inline;margin:0;padding:0;border:0;background:transparent;color:#e6c47a;font:inherit;text-decoration:none;cursor:pointer}
+.emailLink:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
