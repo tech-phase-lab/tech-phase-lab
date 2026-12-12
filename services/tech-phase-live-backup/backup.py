@@ -22,7 +22,9 @@ TABLES = ('adverse_transactions', 'events', 'payments', 'periods',
 # Tables a reviewed migration may add. Present or absent, the inventory still matches; any other table fails it.
 # member_erasures: db/tech-phase/009_member_erasure.sql (+ 013 grants this backup login SELECT on it).
 # signup_mails: 015_signup_mail.sql; card_payment_mails: 016_card_payment_mails.sql (applied to live on Dec 5; hashes and counts only).
-OPTIONAL_TABLES = ('card_payment_mails', 'member_erasures', 'signup_mails')
+# bank_orders: db/tech-phase/018 (PRO yearly bank transfer, Dec 11); pro_renewal_mails: db/tech-phase/019. Both owner-created, so the
+# backup login reads them through the default privileges (scripts/tech-phase/provision-backup-reader.mjs).
+OPTIONAL_TABLES = ('bank_orders', 'card_payment_mails', 'member_erasures', 'pro_renewal_mails', 'signup_mails')
 
 
 def expected_inventory(tables):
