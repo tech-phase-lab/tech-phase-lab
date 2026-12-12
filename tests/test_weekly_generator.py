@@ -15,7 +15,7 @@ import weekly_generator as gen
 import weekly_issues as weekly
 
 JST = ZoneInfo("Asia/Tokyo")
-SATURDAY = datetime(2026, 11, 7, 8, 30, tzinfo=JST).timestamp()
+SATURDAY = datetime(2026, 11, 7, 9, 30, tzinfo=JST).timestamp()  # after 09:05: Friday's BTC bar is final (P02)
 ENV = {"OPENAI_API_KEY": "sk-test-" + "x" * 30, "RESEARCH_DEEP_MODEL": "test-model-1"}
 
 
