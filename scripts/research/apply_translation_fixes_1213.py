@@ -94,6 +94,58 @@ def snippet(old, new):
     return f"…{old[max(0, start - 40):start + 80]}…  ->  …{new[max(0, start - 40):start + 80]}…"
 
 
+def run(db_path, apply, log=print):
+    """Plans (and with `apply`, makes) the changes on the database at `db_path`; one transaction. Returns (rows, counts)."""
+    db = sqlite3.connect(str(db_path), timeout=30, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    try:
+        if apply:
+            db.execute("BEGIN IMMEDIATE")
+        changes = plan(db)
+        counts, rows = {}, []
+        for fix, table, key, value, column, old, new, extra in changes:
+            rows.append({"id": fix, "table": table, "key": value, "field": column, "old": old, "new": new})
+            if apply:
+                cursor = db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=? AND {column}=?", (new, value, old))
+                if cursor.rowcount != 1:
+                    raise RuntimeError(f"{fix}: {table} {key}={value} changed while running")
+                if extra:
+                    db.execute("UPDATE weekly_issues SET en_source=? WHERE id=?", (extra, value))
+            counts[fix] = counts.get(fix, 0) + 1
+        if apply:
+            db.execute("COMMIT")
+        return rows, counts
+    except BaseException:
+        if apply and db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+    finally:
+        db.close()
+
+
+ENV = "TRANSLATION_FIXES_1213"
+
+
+def run_from_env(db_path, env=os.environ, log=lambda line: print(line, flush=True)):
+    """The monitor's start (service.py): TRANSLATION_FIXES_1213=dry-run or apply runs this once and logs one JSON line per row and a
+    summary (public article text only). Unset or any other value does nothing. Never raises: the monitor always starts."""
+    mode = (env.get(ENV) or "").strip()
+    if mode not in ("dry-run", "apply"):
+        return None
+    try:
+        rows, counts = run(db_path, mode == "apply")
+        for row in rows:
+            old, new = (row["old"], row["new"]) if len(row["old"]) <= 300 else snippet(row["old"], row["new"]).split("  ->  ")
+            log(json.dumps({"event": ENV, "mode": mode, "id": row["id"], "table": row["table"], "key": row["key"], "field": row["field"],
+                            "old": old, "new": new}, ensure_ascii=False))
+        log(json.dumps({"event": ENV, "mode": mode, "summary": True, "changed" if mode == "apply" else "would_change": len(rows),
+                        "by_id": counts}, ensure_ascii=False))
+        return rows
+    except Exception as error:  # noqa: BLE001 - logged and swallowed so the monitor still starts
+        log(json.dumps({"event": ENV, "mode": mode, "error": type(error).__name__, "message": str(error)[:300]}, ensure_ascii=False))
+        return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -101,32 +153,11 @@ def main(argv=None):
     mode.add_argument("--apply", action="store_true")
     parser.add_argument("--db", default=os.environ.get("RESEARCH_DB_PATH", str(Path(os.environ.get("RESEARCH_DATA_DIR", "/data")) / "automatic.sqlite")))
     args = parser.parse_args(argv)
-    db = sqlite3.connect(args.db, timeout=30, isolation_level=None)
-    db.row_factory = sqlite3.Row
-    try:
-        if args.apply:
-            db.execute("BEGIN IMMEDIATE")
-        changes = plan(db)
-        counts = {}
-        for fix, table, key, value, column, old, new, extra in changes:
-            print(f"{fix}\t{table}.{column}\t{key}={value}\t{snippet(old, new)}")
-            if args.apply:
-                cursor = db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=? AND {column}=?", (new, value, old))
-                if cursor.rowcount != 1:
-                    raise RuntimeError(f"{fix}: {table} {key}={value} changed while running")
-                if extra:
-                    db.execute("UPDATE weekly_issues SET en_source=? WHERE id=?", (extra, value))
-            counts[fix] = counts.get(fix, 0) + 1
-        if args.apply:
-            db.execute("COMMIT")
-        summary = ", ".join(f"{fix} {n}" for fix, n in sorted(counts.items())) or "nothing to change"
-        print(("APPLIED " if args.apply else "DRY RUN ") + f"{len(changes)} change(s): {summary}")
-    except BaseException:
-        if args.apply and db.in_transaction:
-            db.execute("ROLLBACK")
-        raise
-    finally:
-        db.close()
+    rows, counts = run(args.db, args.apply)
+    for row in rows:
+        print(f"{row['id']}\t{row['table']}.{row['field']}\t{row['key']}\t{snippet(row['old'], row['new'])}")
+    summary = ", ".join(f"{fix} {n}" for fix, n in sorted(counts.items())) or "nothing to change"
+    print(("APPLIED " if args.apply else "DRY RUN ") + f"{len(rows)} change(s): {summary}")
 
 
 if __name__ == "__main__":
