@@ -158,3 +158,53 @@ test("TV clips and press releases stay off 注目トピック, the home band and
   // The large-cap list of Dec 1 is gone; the home loads no ticker universe.
   assert.doesNotMatch(read("../lib/research/home-stock-news.ts") + read("../lib/research/topic-noise.ts"), /^import .* from "\.\/(?:value-check-universe|home-release-tickers)\.json"/m);
 });
+
+// Owner, Dec 12 (screenshots of the FREE home: the LIVE band and the news list under 市場): an uncovered company filed as market news
+// (WSJ on Vail Resorts, 「ベイルは冬の成否をかけ突進中」), a column (Barron's 「レビュー＆プレビュー：ベビーバウンス」) and a headline without
+// a subject (WSJ's round-up "Stocks Stabilize After Big Drop" = 「大幅下落後に株価が安定」) stay off the home. The rows of the 12/12
+// production feed (company-wire, read-only).
+test("Dec 12: uncovered companies, columns and subject-less headlines filed under 市場 stay off the home band and list", async () => {
+  const { homeMarketNoise, homeStockNoise, homeStockStories } = await import("../lib/research/home-stock-news.ts");
+  const { topicNoise } = await import("../lib/research/topic-noise.ts");
+  const mkt = (id, titleEn, titleJa, summaryEn, publisher, minutes) => ({ ...row(id, titleEn, titleJa, "stocknews", minutes, null), publisher, summaryEn });
+  const DROP = [
+    ["vail", "Vail Is Hurtling Toward a Make-or-Break Winter", "ベイルは冬の成否をかけ突進中", "Activist investors and flagging numbers of skiers are forcing the resort company to rethink revenue streams and day passes", "WSJ", "off-coverage"],
+    ["apollo", "Apollo, CVC eye bids for Melrose unit, FT reports", "アポロとCVC、メルローズの部門買収に関心とFT報道", "Apollo, CVC eye bids for Melrose unit, FT reports", "Reuters", "off-coverage"],
+    ["baby", "Review & Preview: Baby Bounce", "レビュー＆プレビュー：ベビーバウンス", "Tech stocks rebounded on Friday, but the major indexes are still off to their worst December start since 2018.", "Barrons", "column"],
+    ["stabilize", "Stocks Stabilize After Big Drop", "大幅下落後に株価が安定", "Plus, Treasury yields fall further and airline stocks take off", "WSJ", "column"],
+    ["week", "The Week Ahead: Fed, CPI and Oracle earnings", "来週の注目：FRB、CPI、オラクル決算", "What to watch next week.", "Barrons", "column"],
+  ];
+  const KEEP = [
+    ["ust", "The 10-year Treasury yield is falling fast in December as investors flip between relief and fear", "10年物米国債利回り、12月に急落 投資家は安堵と恐怖を揺れ動く", "The 10-year Treasury yield now sits below the September level.", "Market Watch"],
+    ["mixed", "U.S. Stocks Mixed as Major Indexes Slide for the Week", "週を通じて主要指数が下落し米国株はまちまちの動き", "U.S. stocks finished mixed Friday, failing to reverse deep losses for the week, as a plunge in oil prices offset fears.", "WSJ"],
+    ["nyfed", "NY Fed to restart reserve management purchases", "ニューヨーク連銀が準備資産購入を再開へ", "The Federal Reserve said on Friday that it will again start to buy Treasury bills.", "Reuters"],
+    ["g20", "Trump and Xi Meet at the G20 With Their Trade Truce—and AI Tensions—on the Line", "トランプと習近平、G20で貿易休戦とAI緊張をかけて会談", "The Nvidia scandal and a bipartisan push for tighter technology restrictions threaten to complicate relations.", "Barrons"],
+    ["vix", "On an otherwise quiet Friday for stocks, someone is buying 'Armageddon' calls on VIX", "株式は静かな金曜日、誰かがVIXの「アルマゲドン」コール買い", "A options trader placed a low probability bet that the VIX will make a record high in February.", "CNBC"],
+    ["cyber", "Cyberattack onslaught has companies shuffling staff and racing to hire", "サイバー攻撃増加で企業、人員配置見直しと採用加速", "Cybersecurity teams are working overtime to keep up with nonstop demand as AI threats proliferate.", "CNBC"],
+    ["oil", "Oil jumps on Hormuz tension", "ホルムズ緊張で原油が急騰", "Crude rose.", "Reuters"],
+  ];
+  for (const [, en, ja, summary, , why] of DROP) assert.equal(homeMarketNoise(en, ["MKT"], ja, summary), why, en);
+  for (const [, en, ja, summary] of KEEP) assert.equal(homeMarketNoise(en, ["MKT"], ja, summary), null, en);
+  // A headline without a subject, read in Japanese, and in English when there is no Japanese headline yet.
+  assert.equal(homeMarketNoise("Stocks Stabilize After Big Drop", ["MKT"], "大幅下落後に株価が安定", "Stocks steadied."), "no-subject");
+  assert.equal(homeMarketNoise("Stocks Stabilize After Big Drop", ["MKT"], null, "Stocks steadied."), "no-subject");
+  assert.equal(homeMarketNoise("Tech stocks stabilize after big drop", ["MKT"], "ハイテク株、大幅下落後に安定", "x"), null);
+  // Only market rows: a covered company's own news (filed under its ticker) is never judged by these rules.
+  assert.equal(homeMarketNoise("Vail Is Hurtling Toward a Make-or-Break Winter", ["MTN"], "ベイルは冬の成否をかけ突進中", "the resort company"), null);
+  assert.equal(homeMarketNoise("Micron agrees to buy a unit of a rival", ["MU", "MKT"], "マイクロン、同業の部門を買収", "x"), null);
+  // 注目トピック's own rule (topicNoise) is unchanged; the home adds these rules.
+  assert.equal(topicNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"]), null);
+  assert.equal(homeStockNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"], { titleJa: "レビュー＆プレビュー：ベビーバウンス" }), "column");
+  // The home list and the LIVE band: the dropped rows are gone, the kept market rows and the company rows stay.
+  const items = parseCompanyWire({ ok: true, items: {
+    MKT: [...DROP.map(([id, en, ja, summary, publisher], i) => mkt(id, en, ja, summary, publisher, 10 + i)), ...KEEP.map(([id, en, ja, summary, publisher], i) => mkt(id, en, ja, summary, publisher, 30 + i))],
+    NVDA: [row("nv", "Nvidia wins a large order from Meta", "エヌビディア、メタから大型受注", "stocknews", 5, "エヌビディア大型受注")],
+  } }).items;
+  const shown = homeStockStories(items, "ja").map(story => story.title);
+  for (const [, , ja] of DROP) assert.ok(!shown.includes(ja), ja);
+  for (const [, , ja] of KEEP) assert.ok(shown.includes(ja), ja);
+  assert.ok(shown.includes("エヌビディア、メタから大型受注"));
+  const band = homePulseItems(feed, "ja", now, items, 20).map(item => item.title);
+  for (const [, , ja] of DROP) assert.ok(!band.includes(ja), ja);
+  assert.ok(band.includes("エヌビディア、メタから大型受注") && band.includes("ニューヨーク連銀が準備資産購入を再開へ"));
+});
