@@ -1,9 +1,11 @@
 import {createHash} from 'node:crypto';
 const windowMs=600000;
+export const GUEST_POOL='tech-phase-pro-guests',GUEST_POOL_LIMIT=60;
 // Fixed ten-minute windows shared by all replicas, not a process-local Map.
 export function billingAbuse(pool,{now=Date.now}={}) {
  async function count(userId,kind,limit) {
-  if(!/^user_[A-Za-z0-9]{1,120}$/.test(userId))throw Error('INVALID_IDENTITY');
+  // Members, signed-out PRO buyers (guest.mjs) and the one shared window for all guests together (a new browser token is cheap).
+  if(!/^user_[A-Za-z0-9]{1,120}$/.test(userId)&&!/^guest_[a-f0-9]{64}$/.test(userId)&&userId!==GUEST_POOL)throw Error('INVALID_IDENTITY');
   const at=now(),start=Math.floor(at/windowMs)*windowMs;
   const actor=createHash('sha256').update(userId).digest('hex');
   const result=await pool.query(`WITH counted AS (
@@ -16,7 +18,9 @@ export function billingAbuse(pool,{now=Date.now}={}) {
   return {blocked:result.rows[0].count>limit,retryAfter:Math.max(1,Math.ceil((start+windowMs-at)/1000))};
  }
  return {
-  async attempt(user){const result=await count(user,'attempt',5);if(result.blocked){const e=Error('RATE_LIMITED');e.retryAfter=result.retryAfter;throw e;}},
+  async attempt(user){const result=await count(user,'attempt',5);if(result.blocked){const e=Error('RATE_LIMITED');e.retryAfter=result.retryAfter;throw e;}
+   // Signed-out buyers: also at most GUEST_POOL_LIMIT checkout starts per ten minutes for all guests together.
+   if(user.startsWith('guest_')){const pool=await count(GUEST_POOL,'attempt',GUEST_POOL_LIMIT);if(pool.blocked){const e=Error('RATE_LIMITED');e.retryAfter=pool.retryAfter;throw e;}}},
   async failure(user){await count(user,'failure',4);},
  };
 }

@@ -158,7 +158,7 @@ test('the page (見本1-2, owner pack Dec 2): お支払い方法, 履歴 and 「
       for (const word of words[kind]) assert.ok(html.includes(word), `${lang} ${kind}: ${word}`);
       for (const word of gone) assert.ok(!html.includes(word), `${lang} ${kind}: no ${word}`);
       assert.doesNotMatch(html, /<select|<fieldset|type="checkbox"|年額に切り替える|Switch to yearly/);
-      assert.ok(html.includes(lang === 'ja' ? '表示の確認中です' : 'Previewing the view'), 'the sample values are marked');
+      assert.ok(html.includes(lang === 'ja' ? '表示の確認中です' : 'Preview mode. Amounts and dates are examples.'), 'the sample values are marked');
       assert.equal(html.includes('href="/research/account/cancel"'), kind === 'active', '「PROを解約する」 only while the plan renews');
     }
   }
@@ -209,6 +209,8 @@ test('the display check of every state is owner only (both owner accounts), befo
     if (name === '@/services/tech-phase-billing/live-http.mjs') return {liveEnabled: () => false};
     if (name === './screen') return {default: function Screen(p) { props = p; return null; }};
     if (name === './guest-card-return') return {default: function GuestCardReturn() { return null; }};
+    if (name === 'next/headers') return {cookies: async () => ({has: () => false})};
+    if (name === '@/lib/membership/pro-guest') return {PRO_GUEST_COOKIE: '__Host-tech-phase-pro-guest'};
     return require(name);
   }, m, m.exports);
   for (const [query, expected] of [[{preview: 'purchase'}, {kind: 'none', period: 'month', currency: 'JPY'}], [{preview: 'active', period: 'year', currency: 'USD'}, {kind: 'active', period: 'year', currency: 'USD'}], [{preview: 'stopped'}, {kind: 'stopped', period: 'month', currency: 'JPY'}]]) {

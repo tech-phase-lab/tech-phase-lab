@@ -1,9 +1,10 @@
 import {timingSafeEqual} from 'node:crypto';
 import {bounded} from './transport.mjs';
-import {liveEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
+import {GUEST_ACTIONS,OPEN_ACTIONS,liveEnabled,liveGuest,liveGuestEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
 import {relayHandler,robotPaymentConfig} from './robot-payment.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
-const actions=new Set(['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending']);
+const actions=new Set(['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending',
+ 'guest-email','guest-claim-preview','guest-claim','guest-resend']);
 const GETS=['status','account','deletion-check','readiness','entitlement','paypal-client','bank-pending'];
 const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43,128}$/.test(value);
 export function liveTransportConfig(env){
@@ -21,10 +22,15 @@ export function liveGateway({env,identity,fetcher=fetch}){
   try{
    const config=liveTransportConfig(env);
    if(new URL(request.url).origin!==config.origin||(request.method==='POST'&&request.headers.get('origin')!==config.origin))return reply({error:'origin'},403);
-   const userId=await identity();if(!liveMember(userId))return reply({error:'sign-in'},401);
+   // identity(): the Clerk user id, or for a signed-out PRO buyer the guest id from its browser token (lib/membership/pro-guest.ts).
+   // A guest id is accepted only for the guest actions; the claim page's two reads need no identity at all.
+   const open=OPEN_ACTIONS.includes(action),userId=open?null:await identity();
+   const guest=liveGuest(userId)&&liveGuestEnabled(env)&&GUEST_ACTIONS.includes(action);
+   if(!open&&!liveMember(userId)&&!guest)return reply({error:'sign-in'},401);
    if(action==='create'&&!liveSalesEnabled(env))return reply({error:'billing-disabled'},503);
    const body=await bounded(request.body,2048);
-   const headers=new Headers({Authorization:`Bearer ${config.token}`,'X-Tech-Phase-User':userId,Origin:config.origin});
+   const headers=new Headers({Authorization:`Bearer ${config.token}`,Origin:config.origin});
+   if(userId)headers.set('X-Tech-Phase-User',userId);
    const type=request.headers.get('content-type');if(type)headers.set('content-type',type);
    const upstream=await fetcher(`${config.url}/live/${action}`,{method:request.method,headers,body,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(action==='entitlement'?5000:55000)});
    if(upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json'){await upstream.body?.cancel().catch(()=>{});return reply({error:'billing-unavailable'},503);}

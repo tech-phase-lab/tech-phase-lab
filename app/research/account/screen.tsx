@@ -40,8 +40,10 @@ function AccountUnavailable() {
     </section>
   </ResearchToolShell>;
 }
+/** PRO without logging in: the sheet rows for a signed-out buyer (lib/membership/pro-guest.ts proGuestRows), decided on the server. */
+type GuestCheckout = { card: boolean; bank: boolean };
 type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
-function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, bankAvailable = false, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; bankAvailable?: boolean; view?: "account" | "pro" }) {
+function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, bankAvailable = false, guestCheckout = null, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; bankAvailable?: boolean; guestCheckout?: GuestCheckout | null; view?: "account" | "pro" }) {
   const [lang, setLang] = useResearchLanguage(); const ja = lang === "ja";
   const { isLoaded, isSignedIn } = useAuth();
   const remembered = useAccountReturn();
@@ -105,7 +107,8 @@ function AccountContent({ status, plan, signingUp = false, initialMember, billin
   // back here), the FREE card under it, as on the old plan page. The card's crown and name are the heading; the h1 is for screen readers.
   if (view === "pro" && member.status === "signed-out" && !(isLoaded && isSignedIn)) return <ResearchToolShell showHeading={false} lang={lang} setLang={setLang} title="Tech Phase PRO" description="">
     <div className={accountStyles.page}><h1 className={accountStyles.srOnly}>Tech Phase PRO</h1>
-      <div className={accountStyles.plans}><ProOfferCard ja={ja} signInHref="/research/account"><ProFeatures ja={ja} /></ProOfferCard><FreeCard ja={ja} /></div>
+      {/* PRO without logging in (owner, Dec 12): with guestCheckout the same 「申し込む」 opens お支払い方法 (e-mail step first). */}
+      <div className={accountStyles.plans}><ProOfferCard ja={ja} signInHref="/research/account" guest={guestCheckout ?? undefined}><ProFeatures ja={ja} /></ProOfferCard><FreeCard ja={ja} /></div>
     </div>
   </ResearchToolShell>;
   // Between finishing the sign-in code and the redirect the screen only waits: show nothing (no empty framed card).
@@ -146,7 +149,7 @@ function AccountCallback() {
   </>;
 }
 
-export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; cardAvailable?:boolean; bankAvailable?:boolean; view?:"account"|"pro"}) {
+export default function AccountScreen(props: {initialProfile?:unknown; status:string; plan:string; signingUp?:boolean; initialMember?:Member; billingAvailable?:boolean; cardAvailable?:boolean; bankAvailable?:boolean; guestCheckout?:GuestCheckout|null; view?:"account"|"pro"}) {
   const callback = useSyncExternalStore(subscribeCallbackRoute, isCallbackRoute, () => false);
   // Signed in per the server: ask for the contract and RESOLUTE now, not after the screen has mounted.
   if (props.status === "signed-in") prefetchAccountData();

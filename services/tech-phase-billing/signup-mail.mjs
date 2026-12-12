@@ -88,7 +88,8 @@ export function signupMailProvider({ apiKey, from }, request = fetch) {
 }
 
 const SIGNUP_TAG = 'techphase_pro_signup', CARD_TAG = 'techphase_card_payment', BANK_NOTICE_TAG = 'techphase_pro_bank_notice', RENEWAL_TAG = 'techphase_pro_renewal';
-const TAGS = new Set([SIGNUP_TAG, CARD_TAG, BANK_NOTICE_TAG, RENEWAL_TAG]);
+// techphase_pro_guest: the guest buyer's mail with the claim link (guest.mjs guestMailWorker, owner Dec 12).
+const TAGS = new Set([SIGNUP_TAG, CARD_TAG, BANK_NOTICE_TAG, RENEWAL_TAG, 'techphase_pro_guest']);
 const member = id => typeof id === 'string' && /^user_[A-Za-z0-9]{1,128}$/.test(id) && !id.startsWith('user_erased');
 /**
  * HQ's test accounts get no email (owner, Dec 6: three signup emails to HQ test members bounced and stayed in needsReview).

@@ -12,14 +12,25 @@ export type SheetMethod = PayMethod | "bank";
 export type CardYen = { amount: string; usd: string };
 /** PayPal's own button (owner, Dec 8): PayPal log-in only, no guest card. start() creates the subscription on the billing service. */
 export type PaypalButton = { clientId: string; start: () => Promise<{ id: string; paypalId: string }> };
+/**
+ * A buyer without an account (owner, Dec 12) gives one e-mail address before paying: it is where the receipt and the link that attaches
+ * the purchase to an account are sent. methods: the rows that ask for it (RESOLUTE: bank transfer only, after its row is tapped);
+ * without it the step comes first, before every row (Tech Phase PRO). submit() keeps the address on the server; a refusal stays here.
+ */
+export type EmailStep = { submit: (address: string) => Promise<void>; note: string; methods?: SheetMethod[] };
+/** The address shape the billing service accepts (services/tech-phase-billing/guest.mjs guestEmail). */
+export const sheetEmail = (value: string) => { const v = value.trim();
+  return v.length >= 6 && v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v) ? v : null; };
 const COPY = {
   // The PayPal row reads the same on PRO and RESOLUTE (owner, Dec 11: the two sheets must look exactly alike; = RESOLUTE_PAYPAL_SUB).
   ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "PayPalのアカウントで支払う", bank: "銀行振込", bankSub: "ネットバンキング・ATMから振り込む",
     paypalNote: "下のボタンでPayPalを開きます。", back: "戻る", paypalLoading: "PayPalのボタンを読み込んでいます…", paypalApproved: "お申し込みを確認しています…",
-    paypalError: "PayPalを開けませんでした。時間をおいて、もう一度お試しください。" },
+    paypalError: "PayPalを開けませんでした。時間をおいて、もう一度お試しください。",
+    emailTitle: "メールアドレス", emailLabel: "メールアドレス", emailNext: "次へ", emailBad: "メールアドレスを確認してください。", emailFailed: "うまくいきませんでした。時間をおいて、もう一度お試しください。" },
   en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "Pay with your PayPal account",
     paypalNote: "Continue with PayPal below.", back: "Back", paypalLoading: "Loading the PayPal button…", paypalApproved: "Confirming your subscription…",
-    paypalError: "Could not open PayPal. Please try again shortly." },
+    paypalError: "Could not open PayPal. Please try again shortly.",
+    emailTitle: "Your email", emailLabel: "Email", emailNext: "Continue", emailBad: "Please check your email address.", emailFailed: "Something went wrong. Please try again shortly." },
 } as const;
 
 /** The PayPal part of the sheet: one sentence and PayPal's button. The box keeps the button's height so nothing moves. */
@@ -55,14 +66,37 @@ function PaypalPart({ ja, paypal }: { ja: boolean; paypal: PaypalButton }) {
   </div>;
 }
 
+/** The e-mail step: one field, the sheet's own colours, 次へ. */
+function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone: () => void }) {
+  const c = COPY[ja ? "ja" : "en"];
+  const [value, setValue] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<"bad" | "failed" | null>(null);
+  async function next() {
+    const address = sheetEmail(value);
+    if (!address) { setError("bad"); return; }
+    setBusy(true); setError(null);
+    try { await step.submit(address); onDone(); } catch { setError("failed"); } finally { setBusy(false); }
+  }
+  return <form data-pay-step="email" onSubmit={event => { event.preventDefault(); void next(); }}>
+    <p className={styles.emailNote}>{step.note}</p>
+    <label className={styles.emailLabel}>{c.emailLabel}<input className={styles.emailField} type="email" inputMode="email" autoComplete="email" required maxLength={254}
+      value={value} onChange={event => setValue(event.target.value)} aria-invalid={error === "bad" || undefined} /></label>
+    <button type="submit" className={styles.emailNext} disabled={busy}>{c.emailNext}</button>
+    {error && <p className={styles.emailError} role="alert">{error === "bad" ? c.emailBad : c.emailFailed}</p>}
+  </form>;
+}
+
 /** PRO 「申し込む」 → お支払い方法 (owner pack checkout-1203). A row goes straight on; a tap outside or a pull down closes it.
  * card: the card row (ROBOT PAYMENT switch on). paypal: PayPal's own button in place of the PayPal row (owner, Dec 8); without it
  * (PayPal button not available, e.g. the PRO introduction card) the PayPal row as before.
  * Shared with RESOLUTE's 「購入する」 (owner pack resolute-paysheet-1209): the same sheet, with its own PayPal line (paypalSub) and,
  * Japanese only, the 銀行振込 row (bank). PRO passes bank only for the yearly plan (owner, Dec 11: 29,800円 by bank transfer), with its
  * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before. */
-export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string }) {
+export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep }) {
   const c = COPY[ja ? "ja" : "en"];
+  // The e-mail step (a buyer without an account): first, or once one of `email.methods` is tapped (that method then goes on).
+  const [asking, setAsking] = useState<SheetMethod | "first" | null>(email && !email.methods ? "first" : null);
+  const [given, setGiven] = useState(false);
+  const pick = (method: SheetMethod) => { if (email?.methods?.includes(method) && !given) setAsking(method); else onChoose(method as M); };
   const [drag, setDrag] = useState(0);
   // PRO (owner, Dec 11): the first view is the same gold rows as RESOLUTE's sheet; PayPal's own button (Dec 8: the subscription is
   // created when that button is pressed) appears only after the PayPal row is tapped, on a second step of the same height.
@@ -79,7 +113,7 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
     return () => { document.removeEventListener("keydown", key); previous?.focus?.(); };
   }, [onClose]);
   const yen = !ja && cardYen ? cardYen : null;
-  const row = (method: SheetMethod, name: string, sub: string) => <button type="button" className={styles.row} data-pay={method} onClick={() => onChoose(method as M)}>
+  const row = (method: SheetMethod, name: string, sub: string) => <button type="button" className={styles.row} data-pay={method} onClick={() => pick(method)}>
     <span className={styles.text}><span className={styles.name}>{name}</span><span className={styles.sub}>{sub}</span>
       {method === "card" && yen && <><span className={styles.yen} data-card-yen="">{yen.amount}</span><span className={styles.yenNote}>{yenNote(yen.usd)}</span></>}</span>
     <span className={styles.chev} aria-hidden="true">›</span>
@@ -91,8 +125,11 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       onTouchMove={event => { if (start.current !== null) setDrag(Math.max(0, event.touches[0].clientY - start.current)); }}
       onTouchEnd={() => { const pulled = drag; start.current = null; setDrag(0); if (pulled > 70) onClose(); }}>
       <div className={styles.handle} aria-hidden="true" />
-      <h2 className={styles.title}>{c.title}</h2>
-      {paypal && step ? <div className={styles.step} style={{ minHeight: step.height }} data-pay-step="paypal">
+      <h2 className={styles.title}>{asking ? c.emailTitle : c.title}</h2>
+      {email && asking ? <div className={styles.step}>
+        {asking !== "first" && <button type="button" className={styles.back} onClick={() => setAsking(null)}>‹ {c.back}</button>}
+        <EmailPart ja={ja} step={email} onDone={() => { const method = asking; setGiven(true); setAsking(null); if (method !== "first") onChoose(method as M); }} />
+      </div> : paypal && step ? <div className={styles.step} style={{ minHeight: step.height }} data-pay-step="paypal">
         <button type="button" className={styles.back} onClick={() => setStep(null)}>‹ {c.back}</button>
         <PaypalPart ja={ja} paypal={paypal} />
       </div> : <div ref={rows}>

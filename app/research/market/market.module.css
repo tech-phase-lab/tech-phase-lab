@@ -22,7 +22,7 @@
 .macroHeading > span { color:#99aaa9; font-size:11px; border:1px solid #34464b; border-radius:5px; padding:4px 7px; }
 .macroGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .macroCard { padding:12px 14px; border:1px solid #30434b; border-radius:12px; background:#101d25; }
-.macroCard a { display:flex; justify-content:space-between; gap:6px; color:#e1ece9; text-decoration:none; font-size:14px; font-weight:600; }
+.macroCard a, .macroName { display:flex; justify-content:space-between; gap:6px; color:#e1ece9; text-decoration:none; font-size:14px; font-weight:600; }
 .macroCard a span { color:#88b9aa; }
 .macroUnit { margin:3px 0 6px; color:#9aaab5; font-size:11px; }
 .macroValue { margin:0; font-size:27px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
@@ -31,7 +31,7 @@
 @media (max-width:600px) {
   .macroGrid { gap:7px; }
   .macroCard { padding:9px 8px; border-radius:9px; }
-  .macroCard a { font-size:11px; }
+  .macroCard a, .macroName { font-size:11px; }
   .macroUnit { font-size:9px; margin-bottom:5px; }
   .macroValue { font-size:23px; }
   .macroChange { font-size:10px; }

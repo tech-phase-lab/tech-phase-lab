@@ -76,7 +76,7 @@ test("the account and PRO pages read the sign-in user once per server render", a
 
 test("PayPal: connections open with the first HTML, and the script download starts from this device's last id", () => {
   const render = read("../app/research/account/render.tsx");
-  assert.match(render, /billingAvailable && member\.status === "signed-in" \? PAYPAL_SDK_HOSTS : \[\]/);
+  assert.match(render, /billingAvailable && \(member\.status === "signed-in" \|\| guestCheckout\) \? PAYPAL_SDK_HOSTS : \[\]/);
   assert.match(render, /<link key=\{host\} rel="preconnect" href=\{host\} \/>/);
   const view = read("../app/research/account/account-view.tsx");
   assert.match(view, /const known = rememberedPaypalClient\(mode\);\s*if \(known\) hintPaypalSdk\(known\);\s*readPaypalClient\(mode, controller\.signal\)/);
@@ -131,9 +131,11 @@ test("RESOLUTE checkout and LP: the card answer is read with the purchase check,
   const lp = read("../app/resolute/lp/buy-button.tsx");
   // Member card: only for a signed-in buyer who does not own RESOLUTE; a signed-out device asks only the guest-card question
   // (owner pack resolute-paysheet-1209 §3), from the same one read per page.
-  assert.match(lp, /resoluteSheetRows\(\{ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: signedOut && guestCardAnswer,/);
+  assert.match(lp, /resoluteSheetRows\(\{ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: guestLike && guestCardAnswer,/);
+  // Dec 11: a visitor whose purchase check failed is asked the guest-card question too (the server answers it only without a session).
+  assert.match(lp, /const guestLike = signedOut \|\| purchase\?\.state === "unknown";/);
   assert.match(lp, /if \(!signedInBuyer && !maybeSignedIn\(\)\) return;/, "member card and bank reads only for a signed-in device");
-  assert.match(lp, /if \(!signedOut\) return;\n\s+let active = true;\n\s+void readGuestCardAvailable\(\)/);
+  assert.match(lp, /if \(!guestLike\) return;\n\s+let active = true;\n\s+void readGuestCardAvailable\(\)/);
   assert.match(owned, /return readCardAvailable\(\)\.then\(\(\) => page\.__resoluteGuestCard === true, \(\) => false\);/);
 });
 

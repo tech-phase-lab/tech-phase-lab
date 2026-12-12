@@ -43,8 +43,8 @@ export function prepareComparisonAnalysis(c: Financials, now=Date.now()): Prepar
   if(valid("growth") && !Number.isFinite(c.quarterRevenueGrowth) && !c.periodMonths && Number.isFinite(c.quarterRevenueQoq) && c.quarterRevenueQoq!==0) {
     const growth=c.quarterRevenueQoq!, pct=`${growth>0?"+":""}${growth.toFixed(1)}%`;
     add("revenue-qoq",growth>0?"strength":"weakness",copy(`売上前四半期比 ${pct}`,`Revenue ${pct} QoQ`),
-      copy(`売上高は前の四半期から${pct}。前年同期の売上がないため、前の四半期と比べています。季節による増減を含みます。`,
-        `Revenue changed ${pct} from the previous quarter. There is no revenue a year earlier, so it is compared with the quarter before; seasonal swings are included.`));
+      copy(`売上高は前の四半期から${pct}。前年同期の売上データがないため、前の四半期と比べています。季節による増減を含みます。`,
+        `Year-over-year growth is unavailable. Revenue ${growth>0?"rose":"fell"} ${Math.abs(growth).toFixed(1)}% from the previous quarter; seasonal swings are included.`));
   }
   if(valid("profitability") && c.quarterOperatingIncome && c.quarterOperatingMargin!==null && (c.quarterOperatingMargin>=15 || c.quarterOperatingMargin<0)) {
     const margin=c.quarterOperatingMargin, pct=`${margin.toFixed(1)}%`;

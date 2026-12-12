@@ -46,7 +46,7 @@ export const ALTERNATIVE_LABELS = {
     : { ja: `ROE ${signed(pct)}%`, en: `Return on equity ${signed(pct)}%` },
   niiMargin: (pct: number): Copy => ({ ja: `純投資利益率 ${pct.toFixed(1)}%`, en: `Net investment income margin ${pct.toFixed(1)}%` }),
   /** Stability from four fiscal years (a foreign filer reporting yearly or half-yearly). */
-  annualStability: (profitable: number, pretax = false): Copy => ({ ja: `${pretax ? "税引前黒字" : "営業黒字"} ${profitable}/4期（年次）`, en: `${pretax ? "Pre-tax profitable" : "Profitable"} ${profitable}/4 fiscal years` }),
+  annualStability: (profitable: number, pretax = false): Copy => ({ ja: `${pretax ? "税引前黒字" : "営業黒字"} ${profitable}/4期（年次）`, en: `${pretax ? "Pre-tax profit" : "Operating profit"} ${profitable}/4 fiscal years` }),
   /** Cash generation from the latest fiscal year when the quarter's cash flows are not available. */
   annualFcf: (pct: number): Copy => ({ ja: `簡易FCF率（年次） ${pct.toFixed(1)}%`, en: `Simple FCF margin (fiscal year) ${pct.toFixed(1)}%` }),
   /** Valuation: no multiple exists for a company whose shareholders' equity is negative and which has no revenue. */

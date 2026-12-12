@@ -9,7 +9,8 @@ import { accessChainEnd, bankRenewal } from './pro-renewal.mjs';
 // (ap=BAN_SAL) grants on mf=1 (match) or mf=3 (more than asked, flagged), mf=2 (less) records only. Granting = one transaction that
 // writes a subscription (provider 'robotpayment-bank', state 'cancelled': it never renews), its payment RB<gid> and one year of access
 // from the payment: the same entitlement source as every PRO purchase, and the payment row queues the PRO receipt mail (015) once.
-// Yearly only, yen only, members only, Japanese page. No automatic renewal: the member buys the next year themselves, from 30 days
+// Yearly only, yen only, members (and, since Dec 12, signed-out buyers held under a guest id until they claim it: guest.mjs),
+// Japanese page. No automatic renewal: the member buys the next year themselves, from 30 days
 // before the access ends or after it lapsed (owner, Dec 11; pro-renewal.mjs), and a year paid before the end starts at that end.
 export const BANK_OFFER = PRO_CARD_OFFERS.year;
 const DAY = 86400000, JST = 9 * DAY / 24;
@@ -45,7 +46,7 @@ export function bankStore(pool, mode = 'sandbox') {
      * (the member moved on to the bank), and earlier bank orders whose 受付 never came are replaced (no account was ever shown).
      */
     async open(userId, termsVersion, consentAt, now) {
-      if (typeof userId !== 'string' || !/^user_[A-Za-z0-9]{1,128}$/.test(userId) || !termsVersion || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
+      if (typeof userId !== 'string' || !(/^user_[A-Za-z0-9]{1,128}$/.test(userId) || /^guest_[a-f0-9]{64}$/.test(userId)) || !termsVersion || !Number.isFinite(Date.parse(consentAt))) throw Error('INVALID_CHECKOUT');
       return transaction(async db => {
         await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`tech-phase-pro-bank:${userId}`]);
         const open = (await db.query(`SELECT * FROM ${S}.subscriptions WHERE user_id=$1 AND state NOT IN ('cancelled','expired') FOR UPDATE`, [userId])).rows;

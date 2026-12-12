@@ -3,6 +3,16 @@ import {liveConfig,liveReturnUrl} from './paypal.mjs';
 import {liveDatabaseConfig} from './database-config.mjs';
 import {robotPaymentConfig} from './robot-payment.mjs';
 export const liveMember=id=>typeof id==='string'&&/^user_[A-Za-z0-9]{1,120}$/.test(id);
+/** A signed-out PRO buyer (guest.mjs, owner order Dec 12): guest_<sha256 of the browser token>, set by the web gateway only. */
+export const liveGuest=id=>typeof id==='string'&&/^guest_[a-f0-9]{64}$/.test(id);
+/** PRO without logging in: off unless TECH_PHASE_PRO_GUEST_CHECKOUT_ENABLED is exactly "true" (web and billing service alike). Turning it
+ * off stops new guest purchases only: claiming a paid guest purchase (and asking for a new link) keeps working while 020 is applied. */
+export const liveGuestEnabled=env=>env.TECH_PHASE_PRO_GUEST_CHECKOUT_ENABLED==='true';
+/** What a guest may do: give the address, start and follow its own checkout (card, PayPal, yearly bank transfer). Never the account,
+ * cancel, deletion or entitlement reads: those are for an account, after the claim. */
+export const GUEST_ACTIONS=Object.freeze(['guest-email','status','paypal-client','create','reconcile','card-create','card-status','bank-create','bank-order','bank-pending']);
+/** No identity at all: the claim page reads its link, and a lost link is re-sent to the address it was bought with. */
+export const OPEN_ACTIONS=Object.freeze(['guest-claim-preview','guest-resend']);
 export const liveEnabled=env=>env.VERCEL_ENV==='production'&&env.TECH_PHASE_PAYPAL_ENV==='live'&&env.TECH_PHASE_BILLING_LIVE_ENABLED==='true';
 export const liveSalesEnabled=env=>liveEnabled(env)&&env.TECH_PHASE_BILLING_LIVE_ENTITLEMENTS_ENABLED==='true'&&env.TECH_PHASE_BILLING_LIVE_SALES_ENABLED==='true';
 export const liveOrigin=env=>new URL(liveReturnUrl(env.TECH_PHASE_BILLING_LIVE_ORIGIN)).origin;
@@ -12,6 +22,9 @@ export function liveReadiness(env){
  return {environment:'live',enabled:liveEnabled(env),salesEnabled:liveSalesEnabled(env),configurationReady,connectionVerified:false};
 }
 const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
+const ACTIONS=['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending',
+ 'guest-email','guest-claim-preview','guest-claim','guest-resend'];
+const GETS=['readiness','account','deletion-check','status','entitlement','paypal-client','bank-pending'];
 // Plan facts a PLAN_MISMATCH refusal may log (paypal.mjs assertPlan). Plan facts only: no member, buyer or credential.
 const PLAN_FACTS=['expectedIntervalUnit','expectedCurrency','expectedValue','planIdMatches','planStatus','planQuantitySupported','planCycles',
  'planTenureType','planSequence','planTotalCycles','planIntervalUnit','planIntervalCount','planPriceCurrency','planPriceValue','planPricingModel',
@@ -34,10 +47,16 @@ export function liveHandler({env,identity,services}){
      console.log(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,outcome:outcomeOf(result),...planOf(result)}));return response(result);}
     catch(error){console.error(JSON.stringify({event:'TECH_PHASE_PAYPAL_WEBHOOK',type,...failureOf(error)}));throw error;}
    }
-   if(!['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending'].includes(action))return response({error:'not-found'},404);
-   if(request.method!==(['readiness','account','deletion-check','status','entitlement','paypal-client','bank-pending'].includes(action)?'GET':'POST'))return response({error:'method'},405);
+   if(!ACTIONS.includes(action))return response({error:'not-found'},404);
+   if(request.method!==(GETS.includes(action)?'GET':'POST'))return response({error:'method'},405);
    if(request.method==='POST'&&request.headers.get('origin')!==liveOrigin(env))return response({error:'origin'},403);
-   const userId=await identity();if(!liveMember(userId))return response({error:'sign-in'},401);
+   if(OPEN_ACTIONS.includes(action))return response(await guestOpen(action,await readBody(request,1024),await services()));
+   const userId=await identity(),guest=liveGuest(userId)&&liveGuestEnabled(env)&&GUEST_ACTIONS.includes(action);
+   if(!liveMember(userId)&&!guest)return response({error:'sign-in'},401);
+   if(action==='guest-email'){if(!guest)return response({error:'sign-in'},401);return response(await guestEmailAction(userId,await readBody(request,1024),await services()));}
+   if(action==='guest-claim')return response(await guestClaimAction(userId,await readBody(request,1024),await services()));
+   // A guest starts a checkout only after giving the address the claim link goes to (the pay sheet's e-mail step).
+   if(guest&&['create','card-create','bank-create'].includes(action)){const svc=await services();checkoutUser=userId;checkoutServices=svc;await guestReady(svc,userId);await svc.abuse?.attempt(userId);}
    if(action==='readiness')return response(liveReadiness(env));
    // The public REST app id for the PayPal JS SDK button (PRO, owner Dec 8): the same app that creates the subscriptions. Never the secret.
    if(action==='paypal-client')return response({clientId:liveConfig(env).clientId});
@@ -46,9 +65,9 @@ export function liveHandler({env,identity,services}){
    if(action==='account')return response(await(await services()).accountContract(userId));
    if(action==='status')return response(await(await services()).store.summary(userId));
    if(action==='entitlement')return response(await(await services()).store.entitlement(userId));
-   if(action==='card-create'||action==='card-status')return response(await cardAction(action,userId,await readBody(request,2048),await services(),env));
+   if(action==='card-create'||action==='card-status')return response(await cardAction(action,userId,await readBody(request,2048),await services(),env,guest));
    if(action==='bank-create'||action==='bank-order'||action==='bank-pending')return response(await bankAction(action,userId,action==='bank-pending'?{}:await readBody(request,2048),await services(),env));
-   if(action==='create'){checkoutUser=userId;checkoutServices=await services();await checkoutServices.abuse?.attempt(userId);}
+   if(action==='create'&&!guest){checkoutUser=userId;checkoutServices=await services();await checkoutServices.abuse?.attempt(userId);}
    const body=await readBody(request,2048),keys=action==='create'?['currency','acceptedTerms','consentAt']:['id'];
    // "period" (month|year) is optional; the server picks the PayPal plan from currency and period. No plan id is accepted.
    const extra=action==='create'&&Object.hasOwn(body,'period')?1:0;
@@ -83,6 +102,11 @@ export function liveHandler({env,identity,services}){
    if(code==='SUBSCRIPTION_NOT_FOUND')return response({error:'not-found'},404);
    if(['CARD_DISABLED','TOKEN_METHOD_NOT_BUILT'].includes(code))return response({error:'card-disabled'},503);
    if(code==='BANK_DISABLED')return response({error:'bank-disabled'},503);
+   if(code==='GUEST_DISABLED')return response({error:'guest-disabled'},503);
+   if(code==='CLAIM_EXPIRED')return response({error:'claim-expired'},410);
+   if(code==='INVALID_CLAIM_LINK')return response({error:'invalid-claim-link'},400);
+   if(code==='AUTH_REQUIRED')return response({error:'sign-in'},401);
+   if(['GUEST_EMAIL_REQUIRED','GUEST_CLAIMED','CLAIM_NOT_PAID','ALREADY_SUBSCRIBED'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
    if(code==='CONSENT_REQUIRED')return response({error:'input'},400);
    if(['TERMS_REQUIRED','EXISTING_SUBSCRIPTION','RECONCILIATION_REQUIRED','SUBSCRIPTION_NOT_CANCELLABLE','SETTLEMENT_REVIEW_REQUIRED','YEARLY_FIRST_TIME_ONLY'].includes(code))return response({error:code.toLowerCase().replaceAll('_','-')},409);
    return response({error:'billing-unavailable'},503);
@@ -119,7 +143,7 @@ async function bankAction(action,userId,body,svc,env){
 }
 /** Card checkout (ROBOT PAYMENT). Who may see it is decided by the web layer (testers / everyone / owner accounts);
  * the service only requires the flag and the same sales switch as PayPal. Amounts come from the server, never the body. */
-async function cardAction(action,userId,body,svc,env){
+async function cardAction(action,userId,body,svc,env,guest=false){
  if(!svc.card||!robotPaymentConfig(env).enabled)throw Error('CARD_DISABLED');
  if(action==='card-status'){
   if(Object.keys(body).some(k=>!['id','gid'].includes(k))||!uuid.test(body.id??'')||(body.gid!==undefined&&!/^\d{1,20}$/.test(body.gid??'')))throw Error('INVALID_INPUT');
@@ -132,5 +156,38 @@ async function cardAction(action,userId,body,svc,env){
   (body.email!==undefined&&(typeof body.email!=='string'||body.email.length>254)))throw Error('INVALID_INPUT');
  // An abandoned PayPal checkout that PayPal can no longer approve must not block the card (production, Dec 7; stale-checkout.mjs).
  await svc.checkout?.releaseLapsed?.(userId);
- return svc.card.service.start(userId,body.period,body.acceptedTerms,body.consentAt,{email:body.email??null,language:body.language??'ja'});
+ // A guest's card form is prefilled with the address from the e-mail step (ROBOT PAYMENT sends its receipt there).
+ const email=guest?(await svc.guests.buyer(userId))?.email??null:body.email??null;
+ return svc.card.service.start(userId,body.period,body.acceptedTerms,body.consentAt,{email,language:body.language??'ja'});
+}
+
+/** PRO without logging in (guest.mjs). The guest store must be ready (020) and the guest must have given its address first. */
+async function guestReady(svc,guestId){
+ if(!svc.guests||!(await svc.guests.ready()))throw Error('GUEST_DISABLED');
+ const buyer=await svc.guests.buyer(guestId);
+ if(!buyer)throw Error('GUEST_EMAIL_REQUIRED');
+ if(buyer.claimed_at)throw Error('GUEST_CLAIMED');
+}
+async function guestEmailAction(guestId,body,svc){
+ if(!svc.guests||!(await svc.guests.ready()))throw Error('GUEST_DISABLED');
+ if(Object.keys(body).some(k=>!['email','language'].includes(k))||typeof body.email!=='string'||(body.language!==undefined&&!['ja','en'].includes(body.language)))throw Error('INVALID_INPUT');
+ return svc.guests.remember(guestId,body.email,body.language??'ja');
+}
+async function guestClaimAction(userId,body,svc){
+ if(!svc.guests||!(await svc.guests.ready()))throw Error('GUEST_DISABLED');
+ if(Object.keys(body).length!==1||typeof body.token!=='string')throw Error('INVALID_INPUT');
+ const state=await svc.guests.claim(body.token,userId);
+ console.log(JSON.stringify({event:'TECH_PHASE_PRO_GUEST_CLAIM',outcome:state}));
+ return {state};
+}
+async function guestOpen(action,body,svc){
+ if(!svc.guests||!(await svc.guests.ready()))throw Error('GUEST_DISABLED');
+ if(action==='guest-claim-preview'){
+  if(Object.keys(body).length!==1||typeof body.token!=='string')throw Error('INVALID_INPUT');
+  return svc.guests.preview(body.token);
+ }
+ if(Object.keys(body).length!==1||typeof body.email!=='string')throw Error('INVALID_INPUT');
+ // The answer is the same whether or not the address bought anything.
+ await svc.guests.resend(body.email);
+ return {ok:true};
 }

@@ -1,14 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
 import { checkoutUrl } from "@/lib/resolute/live-checkout";
-import { OWNED_COPY, purchaseStateFromAnswer, type PurchaseState } from "@/lib/resolute/purchase-state";
+import { OWNED_COPY, ownerFreeViewAnswer, purchaseStateFromAnswer, type PurchaseState } from "@/lib/resolute/purchase-state";
 import styles from "./styles.module.css";
 
 /** One read of /api/resolute/entitlements per page, shared by every buy button on it (kept on the page's window, so a new page asks again). */
 export function readPurchaseState(): Promise<PurchaseState> {
- const page = window as unknown as { __resolutePurchaseState?: Promise<PurchaseState> };
+ const page = window as unknown as { __resolutePurchaseState?: Promise<PurchaseState>; __resoluteOwnerFreeView?: boolean };
  return page.__resolutePurchaseState ??= fetch("/api/resolute/entitlements", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(15_000) })
-  .then(async response => purchaseStateFromAnswer(response.status, await response.json().catch(() => null)))
+  .then(async response => {
+   const body = await response.json().catch(() => null);
+   // The owner viewing the site as FREE (owner, Dec 11): the purchase screens look like a FREE member's; see ownerFreeViewRefusal.
+   page.__resoluteOwnerFreeView = ownerFreeViewAnswer(body);
+   return purchaseStateFromAnswer(response.status, body);
+  })
   .catch(() => ({ state: "unknown" as const }));
 }
 /** One read per page of whether this member may pay by card (ROBOT PAYMENT). It starts with the purchase check above instead of
@@ -23,6 +28,8 @@ export function readCardAvailable(): Promise<boolean> {
    page.__resoluteBankFlag = body?.card === true && body?.bank === true;
    // Signed out: whether card without an account is open (owner pack resolute-paysheet-1209 §3; audience everyone only).
    page.__resoluteGuestCard = body?.card !== true && body?.guestCard === true;
+   // Signed out: whether bank transfer without an account is open (owner order Dec 12; the sheet then asks for an address).
+   (page as { __resoluteGuestBank?: boolean }).__resoluteGuestBank = body?.card !== true && body?.guestBank === true;
    return body?.card === true;
   })
   .catch(() => false);
@@ -31,6 +38,11 @@ export function readCardAvailable(): Promise<boolean> {
 export function readGuestCardAvailable(): Promise<boolean> {
  const page = window as unknown as { __resoluteGuestCard?: boolean };
  return readCardAvailable().then(() => page.__resoluteGuestCard === true, () => false);
+}
+/** Bank transfer without an account (signed out, owner order Dec 12), from the same one read. Any failure is "no bank". */
+export function readGuestBankAvailable(): Promise<boolean> {
+ const page = window as unknown as { __resoluteGuestBank?: boolean };
+ return readCardAvailable().then(() => page.__resoluteGuestBank === true, () => false);
 }
 /** `enabled` false: no read (null). */
 export function useGuestCardAvailable(enabled: boolean): boolean | null {
