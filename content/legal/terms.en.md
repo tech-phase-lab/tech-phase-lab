@@ -4,7 +4,7 @@ This is an English translation of the Japanese Terms of Service. If the English 
 
 ## Article 1 (Application)
 
-1. These Terms of Service (the "Terms") set out the conditions for using the services provided by RIZEL (リゼル in Japanese; the "Operator").
+1. These Terms of Service (the "Terms") set out the conditions for using the services provided by RIZEL (the "Operator").
 2. They cover Tech Phase Research (the "Service") and RESOLUTE (the "Product"). Users use them after agreeing to these Terms. When applying for the PRO plan or buying the Product, you will be able to read the full text of these Terms and will be asked to confirm that you agree to them.
 3. Articles 18 to 22 apply only to RESOLUTE. All other articles apply to both.
 
