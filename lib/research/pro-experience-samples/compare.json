@@ -371,7 +371,7 @@
       "kind": "strength",
       "short": {
        "ja": "営業黒字 4/4四半期",
-       "en": "Profitable 4/4 quarters"
+       "en": "Operating profit 4/4 quarters"
       },
       "detail": {
        "ja": "安定性：直近4四半期の営業黒字割合と営業利益率のばらつきから計算。株価の安定や将来の業績を保証する指標ではありません。",
@@ -749,7 +749,7 @@
       "kind": "strength",
       "short": {
        "ja": "営業黒字 4/4四半期",
-       "en": "Profitable 4/4 quarters"
+       "en": "Operating profit 4/4 quarters"
       },
       "detail": {
        "ja": "安定性：直近4四半期の営業黒字割合と営業利益率のばらつきから計算。株価の安定や将来の業績を保証する指標ではありません。",
@@ -1412,7 +1412,7 @@
       "kind": "strength",
       "short": {
        "ja": "営業黒字 4/4四半期",
-       "en": "Profitable 4/4 quarters"
+       "en": "Operating profit 4/4 quarters"
       },
       "detail": {
        "ja": "安定性：直近4四半期の営業黒字割合と営業利益率のばらつきから計算。株価の安定や将来の業績を保証する指標ではありません。",

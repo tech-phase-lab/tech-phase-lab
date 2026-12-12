@@ -136,7 +136,7 @@ test("short labels keep one line; a Japanese label breaks after 「・」/「、
   assert.match(css("app/resolute/pc.module.css"), /\.item span \{ flex: 1; min-width: 0; white-space: nowrap; \}/);
   assert.match(css("app/research/research-tools.module.css"), /\.main h1:global\(\.cl-headerTitle\) \{ font-size: 20px; \}/);
   assert.match(css("app/research/learn/styles.module.css"), /\.flow strong\{font-size:11px;white-space:nowrap\}\.flow li\+li:before/);
-  assert.match(read("app/research/learn/guide.tsx"), /"Open account"[^]*"Place order"/);
+  assert.match(read("app/research/learn/guide.tsx"), /"Open an account"[^]*"Place an order"/);
 });
 
 test("none of these fixes brings back balance/pretty wrapping or auto-phrase (owner pack pc-home-wrap-1204)", () => {

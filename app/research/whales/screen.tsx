@@ -202,7 +202,7 @@ export function WhalePanel({ data, tab, sort, onSort, ja, withYear = false }: { 
   }, [data, tab, sort, ja]);
   return <div role="tabpanel">
     <p className={styles.asOf}>{ja ? <Phrases text={asOfLine(tab, data, ja, withYear)} /> : asOfLine(tab, data, ja, withYear)}</p>
-    <div className={styles.sorts} role="group" aria-label={ja ? "並び替え" : "Sort"}>
+    <div className={styles.sorts} role="group" aria-label={tab === "insiders" ? (ja ? "絞り込み" : "Filter") : ja ? "並び替え" : "Sort"}>
       {SORTS[tab].map(option => <button key={option.id} type="button" aria-pressed={sort === option.id} onClick={() => onSort(option.id)}>{ja ? option.ja : option.en}</button>)}
     </div>
     {body}

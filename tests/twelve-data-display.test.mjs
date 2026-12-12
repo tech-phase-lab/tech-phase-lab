@@ -130,7 +130,7 @@ test("sample and production summaries use complete seven-factor scores and groun
     const result=overallComparison(companies.slice(0,count),lang,now);
     assert.match(result.title,/DEMO-A/);
     // Owner, Nov 15: the scores are shown above, so the sentence names the leader and why in plain words, with one caution, and repeats no score.
-    assert.match(result.description,lang==="ja" ? /^DEMO-Aは.+で(大きく)?上回ります。DEMO-[BC]は.+が強みですが、.+。$/ : /^DEMO-A is (well )?ahead in .+\. DEMO-[BC] is stronger in .+, but .+\.$/);
+    assert.match(result.description,lang==="ja" ? /^DEMO-Aは.+で(大きく)?上回ります。DEMO-[BC]は.+が強みですが、.+。$/ : /^DEMO-A is (well )?ahead in .+\. DEMO-[BC] scores higher on .+, but .+\.$/);
     assert.doesNotMatch(result.description,/\/10|全社にそろう|every company has|総合点を押し上げ/);
   }
   // Owner, Nov 29: business factors only, each with its figure (before: 「…DEMO-Bは株価の勢いが強みですが…」).

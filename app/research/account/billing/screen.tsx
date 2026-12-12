@@ -188,7 +188,7 @@ export default function BillingScreen({ mode = "sandbox", preview = null }: { mo
       <div className={`${a.kick} ${a.kickGold}`}>BILLING</div>
       <h1 className={a.h1}>{t("お支払いと履歴", "Billing & history")}</h1>
       {mode === "sandbox" && !preview && <p className={a.previewBar}>{t("PayPal Sandboxのテスト環境です。実際の請求や本番のPRO会員状態への変更はありません。", "PayPal Sandbox test environment. No real charge and no change to production PRO membership.")}</p>}
-      {preview && <p className={a.previewBar} role="status">{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や支払いには反映されません。", "Previewing the view. Amounts and dates are samples. Nothing here changes a real plan or payment.")}</p>}
+      {preview && <p className={a.previewBar} role="status">{t("表示の確認中です。金額や日付は表示例です。ここでの操作は、実際の契約や支払いには反映されません。", "Preview mode. Amounts and dates are examples. Nothing here changes a real plan or payment.")}</p>}
       {notice && !handingOff && <p className={styles.notice} role="status">{notices[notice]}</p>}
       {body}
     </div>

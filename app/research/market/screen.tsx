@@ -50,7 +50,8 @@ function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null
       const oil = item.id === "DCOILWTICO";
       const change = value !== undefined && quote?.previous !== undefined ? value - quote.previous : null;
       return <article className={styles.macroCard} key={item.id}>
-        <a href={quote?.source === "treasury" ? TREASURY_PAGE : `https://fred.stlouisfed.org/series/${item.id}`} target="_blank" rel="noopener noreferrer">{item.name}</a>
+        {/* External audit F23 (Dec 12): WTI from the market board (Twelve Data) is not FRED's DCOILWTICO series, so it gets no FRED link. */}
+        {quote?.source === "board" ? <span className={styles.macroName}>{item.name}</span> : <a href={quote?.source === "treasury" ? TREASURY_PAGE : `https://fred.stlouisfed.org/series/${item.id}`} target="_blank" rel="noopener noreferrer">{item.name}</a>}
         <p className={styles.macroUnit}>{item.unit}</p>
         <p className={styles.macroValue}>{value === undefined ? "—" : `${oil ? "$" : ""}${value.toFixed(2)}${oil ? "" : "%"}`}</p>
         <p className={styles.macroChange}>{change === null ? (quotes === null ? (ja ? "読込中…" : "Loading…") : (ja ? "取得できませんでした" : "Data unavailable")) : `${ja ? "前回比" : "Change"} ${change > 0 ? "+" : ""}${oil ? change.toFixed(2) + " USD" : (change * 100).toFixed(0) + " bp"}`}</p>
