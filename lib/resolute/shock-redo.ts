@@ -138,6 +138,23 @@ export const NEXT_CLOSING = /次は[^。！？!?\n]*|次の[^。！？!?\n]{0,15
  * every line says what a long-term holder does (or does not do) about this news: their stance and their own rules, never a trade. */
 export const STANCE = /ルールを見返|ルールを確かめ|ルールを見直|冷静に対処|何もしない|何もしません|動かない|動きません|手を出さない|手を出しません|追いかけ(?:ない|ません)|追わない|追いません|飛びつ(?:かない|きません)|慌てて(?:手放さ|売ら)(?:ない|ず|ません)|手放さ(?:ない|ず|ません)|やることは(?:ない|ありません|特に)|やることはありません|決めた(?:配分|金額|積立|ルール|手順|比率|上限)|積立(?:を|は)(?:続け|止め(?:ない|ません)|そのまま)|余力|現金の(?:比率|割合|手元)|配分を(?:変えない|変えません|確かめ|見直さない)|想定(?:内|の範囲)|備え(?:て|た|る|は)|守りを|急いで(?:動か|買わ|売ら)|そのまま(?:持|続け)|持ち続け|保有を続け|見送|(?:持ち株|保有株|保有銘柄|保有比率|手持ち|ポートフォリオ|自分の持ち分)[^。]{0,24}(?:確かめ|確認|点検|見直|比べ)|(?:比重|偏り)(?:を|が)[^。]{0,16}(?:確かめ|確認|点検|見直)|売り急が|買い急が|(?:売ら|手放さ)(?:ない|ず|ません)|(?:比率|割合|上限|金額|配分)(?:を|は)[^。]{0,12}(?:確かめ|確認|守り|守る|守ります|変えない|変えません)/;
 const ADVICE = /買い(?:時|場|です|ましょう|増し)|売り(?:時|場|です|ましょう)|買うべき|売るべき|仕込|利確|損切り/;
+/** Owner, Dec 12 (「Micronの上昇を追いかけないでください」): a line never commands the reader about a stock. A prohibition addressed to
+ * the reader (〜しないでください, 〜てはいけません, 〜は控えてください…), a trading verb in the imperative (追いかけてください, 売りましょう…),
+ * or a sentence that names a company and ends in a bare trading negative (「マイクロンの上昇は追いかけない。」) is refused ('command');
+ * a prohibition only about the reader's own plan (「決めた配分と積立を崩さないでください」) is not about a stock.
+ * RIZEL's own view (「追いかけないのが私の答えです」) and a check of the reader's own allocation (「比重を確かめてください」) are not commands. */
+const PROHIBIT = /ないでください|ないで下さい|ないでおきましょう|ないようにして(?:ください|下さい)|ないようにしましょう|てはいけません|ではいけません|てはダメ|べきではありません|べきでは?ない|のはやめ(?:ましょう|てください|ておきましょう)|はやめましょう|やめてください|控えてください|控えましょう|禁物/;
+const TRADE_IMPERATIVE = /(?:追いかけ|追い掛け|飛びつ|飛び付|買い増|買っ|買い|買わ|売っ|売り|売ら|手放|乗り換え|手を出)[^。！？!?\n]{0,8}(?:てください|て下さい|ましょう|なさい)/;
+const TRADE_VERB = /追いかけ|追い掛け|追わ|飛びつ|飛び付|買|売|手放|乗り換え|手を出|銘柄|株価|の上昇|の下落|急騰|急落/;
+const BARE_TRADE_NEGATIVE = /(?:追いかけ|追い掛け|追わ|飛びつか|飛び付か|手を出さ|買わ|売ら|手放さ|乗り換え)(?:ない|ず)(?:こと)?[。！!]?$/;
+export function commandsReader(ja: string): boolean {
+  const t = typeof ja === 'string' ? ja.normalize('NFKC') : '';
+  if (!t) return false;
+  if (TRADE_IMPERATIVE.test(t)) return true;
+  const sentences = t.split(/(?<=[。！？!?])|\n/u).map(x => x.trim()).filter(Boolean);
+  const aboutStock = (x: string) => namedCompanies(x).length > 0 || otherCompanies(x).length > 0 || TRADE_VERB.test(x);
+  return sentences.some(x => (PROHIBIT.test(x) || BARE_TRADE_NEGATIVE.test(x)) && aboutStock(x));
+}
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
   /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
   recent?: readonly string[] };
@@ -285,6 +302,7 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (HEDGE.test(ja)) codes.push('hedge');
   if (OTHER_FIRST_PERSON.test(ja)) codes.push('first-person');
   if (ADVICE.test(ja) || rizelCopyIssues(ja).length || summaryIssues(ja).length) codes.push('advice');
+  if (commandsReader(ja)) codes.push('command');
   if (/[（(「『]/.test(ja)) codes.push('brackets');
   if ((ja.match(/、/g) ?? []).length > 3) codes.push('commas');
   // The same sentence ending twice in a row (the last three characters before 。: 「〜ています。」「〜かります。」 differ, 「〜ました。」 twice does not).
