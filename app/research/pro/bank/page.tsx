@@ -8,6 +8,7 @@ import { proBankLeave } from "@/lib/membership/pro-bank";
 import { readProBankOrder, waitingProBankOrder } from "@/lib/membership/pro-bank-server";
 import { BankSignIn } from "../../../resolute/bank/parts";
 import ProBankGuide from "./guide";
+import { currentGuestId } from "@/lib/membership/pro-guest-server";
 import styles from "../../../resolute/bank/styles.module.css";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,18 @@ export default async function ProBankPage({ searchParams }: { searchParams: Prom
  const asked = typeof p.order === "string" && UUID.test(p.order) ? p.order : null;
  let userId: string | null = null;
  try { userId = (await auth()).userId; } catch { /* treated as signed out */ }
+ // Bought without logging in (owner, Dec 12): this browser's guest token reads its own order. Paid: PRO is waiting to be claimed
+ // (the link was mailed), so the claim page explains that instead of the account page.
+ let guestId: string | null = null;
+ if (!userId) try { guestId = await currentGuestId(); } catch { guestId = null; }
+ if (!userId && guestId) {
+  const orderId = asked ?? await waitingProBankOrder(guestId);
+  if (!orderId) redirect("/research/pro");
+  const view = await readProBankOrder(guestId, orderId);
+  const leave = view ? proBankLeave(view.status) : null;
+  if (leave) redirect(leave === "/research/account" ? "/research/pro/claim?paid=bank" : leave);
+  return <ProBankGuide view={view} />;
+ }
  if (!userId) {
   const target = asked ? `/research/pro/bank?order=${asked}` : "/research/pro/bank";
   return <main className={styles.page} lang="ja"><section className={styles.gate}>

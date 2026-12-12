@@ -82,3 +82,5 @@
 /* A row whose name carries a bracketed note: the description on its own line under the name, aligned with it. */
 .proCard .group li.twoLine { flex-wrap:wrap; row-gap:2px; }
 .proCard .group li.twoLine span { flex:1 0 100%; padding-left:15px; border-left:0; }
+/* PRO without logging in (owner, Dec 12): one line under 申し込む when the purchase could not be started. */
+.guestError{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#e5838c;text-align:center}

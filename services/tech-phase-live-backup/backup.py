@@ -24,7 +24,8 @@ TABLES = ('adverse_transactions', 'events', 'payments', 'periods',
 # signup_mails: 015_signup_mail.sql; card_payment_mails: 016_card_payment_mails.sql (applied to live on Dec 5; hashes and counts only).
 # bank_orders: db/tech-phase/018 (PRO yearly bank transfer, Dec 11); pro_renewal_mails: db/tech-phase/019. Both owner-created, so the
 # backup login reads them through the default privileges (scripts/tech-phase/provision-backup-reader.mjs).
-OPTIONAL_TABLES = ('bank_orders', 'card_payment_mails', 'member_erasures', 'pro_renewal_mails', 'signup_mails')
+# guest_buyers / guest_mails: db/tech-phase/020 (PRO without logging in, Dec 12), owner-created like 018/019.
+OPTIONAL_TABLES = ('bank_orders', 'card_payment_mails', 'guest_buyers', 'guest_mails', 'member_erasures', 'pro_renewal_mails', 'signup_mails')
 
 
 def expected_inventory(tables):

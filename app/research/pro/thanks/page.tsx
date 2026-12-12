@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { auth } from "@clerk/nextjs/server";
+import { currentGuestId } from "@/lib/membership/pro-guest-server";
 import ProThanksScreen from "./screen";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tech Phase PRO", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -8,6 +10,9 @@ export default async function ProThanksPage({ searchParams }: { searchParams: Pr
   const p = await searchParams;
   const one = (k: string) => typeof p[k] === "string" ? p[k] as string : null;
   const card = one("card"), paypal = one("paypal"), gid = one("gid");
-  return <ProThanksScreen language={one("lang") === "en" ? "en" : "ja"} card={card && UUID.test(card) ? card : null} paypal={paypal && UUID.test(paypal) ? paypal : null}
+  // Bought without logging in (owner, Dec 12): no account yet, this browser's guest token. The page then says the claim link was mailed.
+  let guest = false;
+  try { guest = !(await auth()).userId && Boolean(await currentGuestId()); } catch { guest = false; }
+  return <ProThanksScreen guest={guest} language={one("lang") === "en" ? "en" : "ja"} card={card && UUID.test(card) ? card : null} paypal={paypal && UUID.test(paypal) ? paypal : null}
     gid={gid && /^\d{1,20}$/.test(gid) ? gid : null} cancelled={one("cancel") === "1"} />;
 }

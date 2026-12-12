@@ -4,7 +4,8 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { membershipConfigured } from "@/lib/membership/server";
-import { readBankOrder, waitingBankOrder } from "@/lib/resolute/bank-server";
+import { cookies } from "next/headers";
+import { readBankOrder, readGuestBankOrder, waitingBankOrder } from "@/lib/resolute/bank-server";
 import BankGuide from "./guide";
 import { BankSignIn } from "./parts";
 import styles from "./styles.module.css";
@@ -26,6 +27,17 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
  const asked = typeof p.order === "string" && UUID.test(p.order) ? p.order : null;
  let userId: string | null = null, token: string | null = null;
  try { const session = await auth(); userId = session.userId; token = userId ? await session.getToken() : null; } catch { /* treated as signed out */ }
+ // Bought without an account (owner order Dec 12): this browser's guest token reads its own order (?order= from the bank form's return).
+ // Paid: the receipt with the 受け取り link has been mailed, so the receive page explains that.
+ if (!userId && asked) {
+  let guestToken: string | null = null;
+  try { guestToken = (await cookies()).get("__Host-resolute-guest")?.value ?? null; } catch { guestToken = null; }
+  const view = guestToken ? await readGuestBankOrder(guestToken, asked) : null;
+  if (view) {
+   if (!["preparing", "waiting", "underpaid"].includes(view.status)) redirect(view.status === "paid" || view.status === "confirming" ? "/resolute/receive?lang=ja" : "/resolute");
+   return <BankGuide view={view} />;
+  }
+ }
  if (!userId) {
   const target = asked ? `/resolute/bank?order=${asked}` : "/resolute/bank";
   return <main className={styles.page} lang="ja"><section className={styles.gate}>

@@ -6,6 +6,7 @@ import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
 import PaySheet, { type SheetMethod } from "./pay-sheet";
 import { rememberAccountReturn } from "@/lib/research/account-return";
+import { giveGuestEmail, guestPaypalClient, startGuestBank, startGuestCard, startGuestPaypal, startGuestPaypalPage } from "@/lib/membership/pro-guest-client";
 
 export type OfferCurrency = "JPY" | "USD";
 export type OfferPeriod = "month" | "year";
@@ -47,7 +48,7 @@ export const rememberOffer = (currency: OfferCurrency, period: OfferPeriod) => r
  * was still shown where card payment was not offered, e.g. the owner viewing as FREE).
  * First choice: monthly (owner decision, Nov 13: the lower price shows first); USD when the reader browses in English (the site's only overseas signal), otherwise JPY.
  */
-export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankSubscribe, onPaypalStart, paypalClientId, openSheetAt, href, cardCheck = false, cardAvailable, signInHref, busy = false, disabled = false, yearly = "shown", notice, children }: {
+export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankSubscribe, onPaypalStart, paypalClientId, openSheetAt, href, cardCheck = false, cardAvailable, signInHref, guest, busy = false, disabled = false, yearly = "shown", notice, children }: {
   ja: boolean; onSubscribe?: (currency: OfferCurrency, period: OfferPeriod, consentAt: string) => void; href?: string; busy?: boolean; disabled?: boolean; notice?: ReactNode; children: ReactNode;
   /** Card payment (ROBOT PAYMENT, yen only). When given, 「申し込む」 opens お支払い方法; without it, 「申し込む」 goes straight to PayPal. */
   onCardSubscribe?: (period: OfferPeriod, consentAt: string) => void;
@@ -65,6 +66,10 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
   /** Signed-out readers on the PRO page (owner pack pro-page-flash-1204): the same 「申し込む」 and gold row; pressing it (ticked) signs in
    * first, then comes back to this page, where the ticked consent and the chosen month/year and currency are kept. */
   signInHref?: string;
+  /** PRO without logging in (owner, Dec 12; on only with TECH_PHASE_PRO_GUEST_CHECKOUT_ENABLED): with signInHref, 「申し込む」 opens the same
+   * お支払い方法 instead of the sign-in page; the sheet first asks for one e-mail address (receipt and the link that attaches PRO to an
+   * account). card / bank: the rows open to everyone (pro-guest.ts proGuestRows). PayPal always. */
+  guest?: { card: boolean; bank: boolean };
   /** Yearly for this member (owner pack yearly-first-1207, 4). "hidden": may not choose yearly — no 年額 tab, 17%OFF or 初回限定!!,
    * monthly only. "pending": a signed-in member whose answer is not in yet — the same, unseen, until it is (owner, Dec 7: nothing
    * shows and then disappears). Both keep the place, so nothing moves when the answer arrives. */
@@ -81,8 +86,17 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
       .catch(() => { if (active) { setLinkCard(false); setLinkBank(false); } });
     return () => { active = false; };
   }, [cardCheck, href, cardAvailable]);
-  // Signed out: 「申し込む」 signs in first; card is decided after that, on the purchase screen.
-  const cardOffered = Boolean(signInHref) || (onSubscribe ? Boolean(onCardSubscribe) : Boolean(href) && (linkCard || (cardCheck && cardAvailable === true)));
+  // Signed out: 「申し込む」 signs in first; card is decided after that, on the purchase screen. A guest buyer: the rows open to everyone.
+  const guestBuy = Boolean(signInHref && guest);
+  const cardOffered = guestBuy ? Boolean(guest?.card) : Boolean(signInHref) || (onSubscribe ? Boolean(onCardSubscribe) : Boolean(href) && (linkCard || (cardCheck && cardAvailable === true)));
+  const [guestClient, setGuestClient] = useState<string | null>(null);
+  const [guestFailed, setGuestFailed] = useState(false);
+  useEffect(() => {
+    if (!guestBuy) return;
+    const controller = new AbortController();
+    guestPaypalClient(AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)])).then(id => { if (!controller.signal.aborted) setGuestClient(id); }).catch(() => {});
+    return () => controller.abort();
+  }, [guestBuy]);
   const canStart = Boolean(signInHref || onSubscribe || (href && !disabled));
   const [sheet, setSheet] = useState<string | null>(null);
   const paypalButton = Boolean(onSubscribe && onPaypalStart && paypalClientId);
@@ -114,11 +128,12 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
   const tab = (active: boolean, label: string, onClick: () => void) => <button type="button" className={styles.tab} aria-pressed={active} onClick={onClick}>{label}</button>;
   // The sheet's choice (the period and currency picked above stay as they are). Card is charged in yen.
   // 銀行振込 (yearly only): the purchase screen's own handler, or the linking card's link with pay=bank.
-  const bankOffered = proBankRow({ ja, period, currency, allowed: onSubscribe ? Boolean(onBankSubscribe) : Boolean(href) && linkBank });
+  const bankOffered = proBankRow({ ja, period, currency, allowed: guestBuy ? Boolean(guest?.bank) : onSubscribe ? Boolean(onBankSubscribe) : Boolean(href) && linkBank });
   function choose(method: SheetMethod) {
     const at = sheet; setSheet(null);
     if (!at) return;
     if (method === "bank" && !bankOffered) return;
+    if (guestBuy) { guestStart(method, at); return; }
     if (onSubscribe) { if (method === "bank" && onBankSubscribe) onBankSubscribe(at); else if (method === "card" && onCardSubscribe) onCardSubscribe(period, at); else onSubscribe(currency, period, at); return; }
     if (!href) return;
     remember({ currency, period });
@@ -132,6 +147,15 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
     if (!href) return;
     try { sessionStorage.setItem(CARRIED_CONSENT_KEY, at); } catch { /* the link still carries it */ }
     window.location.assign(withConsent(href, at));
+  }
+  // A guest buyer, after the e-mail step: the same three checkouts under this browser's guest token. A refusal shows one line.
+  function guestStart(method: SheetMethod, at: string) {
+    remember({ currency, period }); setGuestFailed(false);
+    const lang = ja ? "ja" : "en";
+    const started = method === "card" ? startGuestCard(period, at, lang) : method === "bank" ? startGuestBank(at)
+      // PayPal without its own button (the client id did not load): PayPal's page, back through the billing page as a guest.
+      : startGuestPaypalPage(currency, period, at);
+    started.catch(() => setGuestFailed(true));
   }
   function signIn(to: string, at: string) {
     remember({ currency, period });
@@ -163,13 +187,18 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
       // row and one 「申し込む」. With card payment it opens お支払い方法 (カード / PayPal); without it, PayPal straight away. No tick:
       // nothing starts, the red line instead. While the purchase screen is still checking (disabled), the same shape, greyed.
       ? <><ConsentCheck en={!ja} consent={consent} />
-        <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (signInHref) signIn(signInHref, at); else if (cardOffered || paypalButton) setSheet(at); else straight(at); } }}>
+        <button type="button" className={styles.paypal} disabled={busy || disabled} data-subscribe="" onClick={() => { const at = consent.require(); if (at) { if (guestBuy) { setGuestFailed(false); setSheet(at); } else if (signInHref) signIn(signInHref, at); else if (cardOffered || paypalButton) setSheet(at); else straight(at); } }}>
           {t("申し込む", "Subscribe")}</button><ConsentError en={!ja} consent={consent} />
+        {guestFailed && <p className={styles.guestError} role="alert">{t("お手続きを始められませんでした。時間をおいて、もう一度お試しください。", "We couldn’t start your purchase. Please try again shortly.")}</p>}
         {sheet && !disabled && <PaySheet<SheetMethod> ja={ja} onChoose={choose} onClose={() => setSheet(null)} card={cardOffered} bank={bankOffered}
-          paypal={paypalButton && paypalClientId && onPaypalStart ? { clientId: paypalClientId, start: async () => {
+          paypal={guestBuy ? (guestClient ? { clientId: guestClient, start: async () => {
+            try { return await startGuestPaypal(currency, period, sheet); } catch (error) { setSheet(null); setGuestFailed(true); throw error; }
+          } } : undefined) : paypalButton && paypalClientId && onPaypalStart ? { clientId: paypalClientId, start: async () => {
             // A refused checkout (e.g. one already in progress) closes the sheet so the card's own message shows.
             try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }
           } } : undefined}
+          email={guestBuy ? { note: t("お申し込みの確認と、ご利用開始のリンクをお送りします。", "We’ll send your receipt and the link that adds PRO to your account here."),
+            submit: address => giveGuestEmail(address, ja ? "ja" : "en") } : undefined}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}
     {notice}

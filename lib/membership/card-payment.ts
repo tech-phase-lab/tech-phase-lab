@@ -29,6 +29,11 @@ export function guestCardCheckoutAllowed(env: Env): boolean {
   const config = robotPaymentConfig(env);
   return config.enabled && config.audience === "everyone" && env.RESOLUTE_PAYPAL_LIVE_ENABLED === "true" && env.RESOLUTE_GUEST_CHECKOUT_ENABLED === "true";
 }
+/** RESOLUTE bank transfer without an account (owner order Dec 12): guest card's gate, the bank flag, and RESOLUTE_GUEST_BANK_ENABLED
+ * exactly "true" (its own switch, so it can open after the e-mail step is checked on production). The payment service still needs 036/037. */
+export function guestBankCheckoutAllowed(env: Env): boolean {
+  return guestCardCheckoutAllowed(env) && robotPaymentConfig(env).bank && env.RESOLUTE_GUEST_BANK_ENABLED === "true";
+}
 /** The caller's address as Vercel reports it. Vercel overwrites these headers, so a client cannot choose them. */
 export function kickbackSource(headers: Headers): string | null {
   const value = headers.get("x-vercel-forwarded-for") ?? headers.get("x-real-ip") ?? "";

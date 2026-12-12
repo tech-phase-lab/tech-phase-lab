@@ -6,16 +6,17 @@ import { bankStatusFromAnswer, type BankOrderView } from "./bank-order";
  * お振込のご案内, and the order that still waits for money (the RESOLUTE entry and the checkout send that member to 案内).
  * Same fixed-host rules as the live-payments route. Any failure is "nothing" (the pages then behave as before).
  */
-async function call(path: string, token: string | null): Promise<unknown> {
+async function call(path: string, token: string | null, guestToken: string | null = null): Promise<unknown> {
   const base = process.env.RESOLUTE_API_URL, secret = process.env.RESOLUTE_API_SERVICE_TOKEN;
-  if (process.env.RESOLUTE_PAYPAL_LIVE_ENABLED !== "true" || !base || !secret || secret.length < 43 || !token || token.length > 16384) return null;
+  if (process.env.RESOLUTE_PAYPAL_LIVE_ENABLED !== "true" || !base || !secret || secret.length < 43) return null;
+  if (guestToken ? !/^[a-f0-9]{64}$/.test(guestToken) : !token || token.length > 16384) return null;
   const url = new URL(base);
   if (url.protocol !== "https:" || !url.hostname.endsWith(".up.railway.app") || url.port || url.username || url.password ||
       url.pathname !== "/" || url.search || url.hash) return null;
   url.pathname = `/internal/v1/live-payments/${path}`;
   try {
     const response = await fetch(url, { method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
-      headers: { Authorization: `Bearer ${token}`, "X-Resolute-Service-Token": secret, Accept: "application/json" } });
+      headers: { ...(guestToken ? { "X-Resolute-Guest-Token": guestToken } : { Authorization: `Bearer ${token}` }), "X-Resolute-Service-Token": secret, Accept: "application/json" } });
     if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) { await response.body?.cancel(); return null; }
     const text = await response.text();
     return text.length > 16384 ? null : JSON.parse(text);
@@ -32,4 +33,10 @@ export async function waitingBankOrder(token: string | null): Promise<string | n
 export async function readBankOrder(token: string | null, orderId: string): Promise<BankOrderView | null> {
   if (!UUID.test(orderId)) return null;
   return bankStatusFromAnswer(await call(`bank-orders/${orderId}`, token));
+}
+/** A bank order bought without an account (owner order Dec 12), read with this browser's RESOLUTE guest token (the same capability as
+ * the guest checkout). Only while RESOLUTE guest checkout is on. null when it cannot be read. */
+export async function readGuestBankOrder(guestToken: string | null, orderId: string): Promise<BankOrderView | null> {
+  if (!UUID.test(orderId) || !guestToken || process.env.RESOLUTE_GUEST_CHECKOUT_ENABLED !== "true") return null;
+  return bankStatusFromAnswer(await call(`guest/bank-orders/${orderId}`, null, guestToken));
 }

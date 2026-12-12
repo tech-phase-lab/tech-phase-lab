@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   title: "Tech Phase Research",
   description: "米国ハイテク株の速報、決算、目標株価、資料をまとめて確認できる日本語の米国株リサーチアプリです。",
   robots: publicPageRobots(),
+  // Link previews (owner pack ogp-1212): the page's own title and description, the finished card image, absolute URLs.
+  openGraph: { title: "Tech Phase Research", description: "米国ハイテク株の速報、決算、目標株価、資料をまとめて確認できる日本語の米国株リサーチアプリです。", type: "website", siteName: "Tech Phase", locale: "ja_JP", url: "https://techphase.app/research",
+    images: [{ url: "https://techphase.app/og/og-tech-phase.png", width: 1200, height: 630, alt: "TECH PHASE RESEARCH 米国AI株に特化したサイト" }] },
+  twitter: { card: "summary_large_image", title: "Tech Phase Research", description: "米国ハイテク株の速報、決算、目標株価、資料をまとめて確認できる日本語の米国株リサーチアプリです。", images: ["https://techphase.app/og/og-tech-phase.png"] },
 };
 
 async function LiveHomeData() {
