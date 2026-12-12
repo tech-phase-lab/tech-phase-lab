@@ -29,6 +29,17 @@ export const ENGLISH_TITLES: Record<string, string> = {
   "/research/notes": "RIZEL’s Notes",
   "/terms": "Terms of Service",
   "/privacy": "Privacy Policy",
+  // Owner, Dec 12 (never Japanese on an English page): the pages that had no English tab title.
+  "/commerce": "Legal Notice",
+  "/research/learn": "US stock basics",
+  "/research/companies": "Companies",
+  "/research/questions": "Question inbox",
+  "/research/editorial": "Editorial",
+  "/research/write": "Write",
+  "/research/intake": "Intake",
+  "/research/review": "Review",
+  "/research/health": "Health",
+  "/research/inbox-key": "Inbox key",
 };
 /** The English title of a path ("/research/pro-experience/watch-22" falls back to its parent page), or "" when none is set. */
 export function englishTitle(pathname: string): string {

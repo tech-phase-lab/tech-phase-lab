@@ -32,7 +32,7 @@ type Loaded<T>={state:'loading'}|{state:'ready';value:T}|{state:'failed'};
 
 function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:ThermometerSnapshot}){
  const en=locale==='en',t=(ja:string,eng:string)=>en?eng:ja,desktop=useDesktop();
- const {plan}=useSavedPlan(),{feed,status:riskState}=useRisk(),requestSettings=useNotificationClient(),reviewing=useReview()!==null;
+ const {plan}=useSavedPlan(),{feed,status:riskState}=useRisk(locale),requestSettings=useNotificationClient(),reviewing=useReview()!==null;
  const [snapshot]=useState(()=>expireThermometerSnapshot(initial,Date.now()));
  const index=tonightIndex(plan),move=tonightMove(snapshot,index);
  const night=snapshot?.asOf||thermometerSession(new Date())||'';
