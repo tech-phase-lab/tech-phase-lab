@@ -10,7 +10,8 @@ import { resolutePrice } from "../../lib/resolute/price.ts";
  */
 export const GUEST_BANK_TRANSFER = true;
 /** The line over the e-mail field when a guest taps 銀行振込 (Japanese page only). */
-export const GUEST_BANK_EMAIL_NOTE = "お振込先のご案内と、入金確認後にRESOLUTEを受け取るためのリンクをお送りします。";
+// One line, the same as PRO's (owner pack fix-1213 §7-1; pay-sheet.tsx EMAIL_STEP_NOTE.ja).
+export const GUEST_BANK_EMAIL_NOTE = "お申し込みの確認と、ご案内をメールでお送りします。";
 
 /** The PayPal row's small line on RESOLUTE (PRO keeps its own). */
 export const RESOLUTE_PAYPAL_SUB = { ja: "PayPalのアカウントで支払う", en: "Pay with your PayPal account" } as const;
@@ -37,9 +38,8 @@ export function cardYenRow(now = Date.now()) {
   return { amount: `¥${Number(yen.value).toLocaleString("en-US")}`, usd: `$${Number(usd.value)}` };
 }
 
-/** The RESOLUTE LP, where a guest who chose 「ログイン希望の方はこちら」 in the bank e-mail step comes back after signing in (owner,
- * Dec 13): the tick time and pay=sheet; the LP's buy button then opens お支払い方法 at once (Japanese page; bank is Japanese only). */
-export const RESOLUTE_SHEET_RETURN_PATH = "/resolute/lp";
-export const resoluteSheetReturn = (at: string) => `${RESOLUTE_SHEET_RETURN_PATH}?${new URLSearchParams({ pay: "sheet", consentAt: at })}`;
-/** The second line of the bank e-mail step: 「ログイン希望の方はこちら。」, only 「こちら」 is the link. */
-export const GUEST_BANK_SIGN_IN = { lead: "ログイン希望の方は", link: "こちら", tail: "。" } as const;
+/** Where a guest who pressed 「ログイン ›」 on the bank e-mail step comes back after signing in (owner pack fix-1213 §7-8): the RESOLUTE
+ * page with the tick time and pay=bank. The buy button then goes straight on to the bank transfer (the form, then お振込のご案内), as a
+ * signed-in buyer pressing 銀行振込 would; without bank for this account it opens お支払い方法 instead. Japanese page only. */
+export const RESOLUTE_BANK_RETURN_PATH = "/resolute/lp";
+export const resoluteBankReturn = (at: string) => `${RESOLUTE_BANK_RETURN_PATH}?${new URLSearchParams({ pay: "bank", consentAt: at })}`;

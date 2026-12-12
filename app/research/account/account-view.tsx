@@ -279,7 +279,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     const offer = remembered(), period = !owner && c?.yearlyEligible === false ? "month" : offer.period ?? "month";
     // PayPal's window opens only from a press, so PayPal opens お支払い方法 with its button (the card keeps the choice made there).
     // 銀行振込 is yearly only: chosen on the PRO introduction card's yearly sheet (a member who may not choose yearly never sees it).
-    // sheet (owner, Dec 13): signed in from the guest e-mail step: お支払い方法 opens at the method choice with the plan kept.
+    // sheet (owner, Dec 13): signed in from the guest e-mail step: お支払い方法 opens at the method choice with the plan kept (the
+    // card drops the record kept for a cancelled sign-in when it opens the sheet).
     const run = setTimeout(() => { if (pay === "sheet") setOpenSheetAt(at); else if (pay === "bank") { if (period === "year") void subscribeByBank(at); } else if (pay === "card") void subscribeByCard(period, at); else if (paypalClientId) setOpenSheetAt(at); else void subscribe(offer.currency ?? (ja ? "JPY" : "USD"), period, at); }, 0);
     return () => clearTimeout(run);
   });

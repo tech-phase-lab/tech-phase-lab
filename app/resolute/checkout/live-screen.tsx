@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, GUEST_BANK_SIGN_IN, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { keepGuestSignin, takeGuestSignin } from "@/lib/membership/guest-signin";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
@@ -72,6 +73,17 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   return ()=>{active=false;};
  },[guestBuyer]);
  const rows=resoluteSheetRows({en,member,memberCard:cardAvailable,guestCard,bank:bankAvailable,guestBank:guestBuyer && guestBank});
+ // Back from a sign-in that failed or was given up (owner pack fix-1213 §7-8): the bank e-mail sheet again, with the tick and address.
+ const [guestDraft,setGuestDraft]=useState<string|null>(null);
+ useEffect(()=>{
+  if(!guestBuyer || !rows.bank || en)return;
+  let back=null;
+  try{back=takeGuestSignin(window.sessionStorage,"resolute-bank",window.location.pathname);}catch{back=null;}
+  if(!back)return;
+  const found=back,id=setTimeout(()=>{consent.restore(found.at);setGuestDraft(found.email);setSheet(found.at);},0);
+  return ()=>clearTimeout(id);
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- once bank is offered
+ },[guestBuyer,rows.bank]);
  async function payByBank(consentAt:string) {
   if(lock.current)return;
   lock.current=true; setBusy(true); setError("");
@@ -262,8 +274,9 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    <ConsentError en={en} consent={consent} />
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && guestBuyer ? {methods:["bank"],note:GUEST_BANK_EMAIL_NOTE,submit:async address=>{guestBankEmail.current=address;},
-     // 「ログイン希望の方はこちら」 (owner, Dec 13): sign in, then the LP's お支払い方法 opens with the tick kept (pay-rows.ts).
-     signIn:{...GUEST_BANK_SIGN_IN,onClick:()=>{const at=sheet;setSheet(null);if(!at)return;try{rememberAccountReturn(window.sessionStorage,resoluteSheetReturn(at));}catch{/* optional */}window.location.assign("/research/account");}}} : undefined}
+     // 「ログイン ›」 (owner pack fix-1213 §7): sign in, then the RESOLUTE page goes straight on to the bank transfer (pay-rows.ts).
+     signIn:(draft:string)=>{const at=sheet;setSheet(null);if(!at)return;try{keepGuestSignin(window.sessionStorage,{kind:"resolute-bank",at,email:draft,path:window.location.pathname});rememberAccountReturn(window.sessionStorage,resoluteBankReturn(at));}catch{/* optional */}window.location.assign("/research/account");},
+     ...(guestDraft!==null?{initial:guestDraft,startAt:"bank" as const}:{})} : undefined}
     onClose={()=>setSheet(null)} onChoose={next=>{
      const at=sheet; setSheet(null); if(!at)return;
      void (next==="card" && rows.card ? payByCard(at) : next==="bank" && rows.bank ? payByBank(at) : act("create",at));

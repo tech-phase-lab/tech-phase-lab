@@ -420,7 +420,8 @@ test('owner accounts: full access whatever the guest switches say; a guest id is
 });
 
 test('owner packs Dec 12: e-mail step wording, the claim page in black and gold, link previews on /research, /start and the RESOLUTE LP', async () => {
-  assert.match(read('../app/research/pro-offer-card.tsx'), /note: t\("お申し込みの確認と、ご利用開始のリンクをお送りします。",/);
+  // Dec 13 (owner pack fix-1213 §7): the note is now the shared one-liner 「お申し込みの確認と、ご案内をメールでお送りします。」.
+  assert.match(read('../app/research/pro-offer-card.tsx'), /note: EMAIL_STEP_NOTE\[ja \? "ja" : "en"\]/);
   const {PRO_CLAIM} = await import('../app/research/pro/claim/copy.ts');
   assert.equal(PRO_CLAIM.ja.title, 'Tech Phase PROを受け取る');
   assert.equal(PRO_CLAIM.ja.intro, 'ログインすると、ご利用が始まります');
