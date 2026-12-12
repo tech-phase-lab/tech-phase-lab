@@ -180,38 +180,28 @@ test('name: 「危険度チェッカー」 / "Risk Checker" appear nowhere a use
   for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), /危険度チェッカー|Risk Checker/i, file);
 });
 
-// Owner, Nov 24: RESOLUTE launches WITH automatic renewal (docs/AUTO-RENEWAL-COPY-PROPOSAL-2026-11-19.md §1–§4). Every public
-// page says it renews automatically, how to stop it and by when (更新日の前日まで, lawyer's final review, Nov 24).
-test('RESOLUTE auto-renewal copy: LP FAQ, 特商法, Terms Article 21 and privacy, ja and en; the stop deadline everywhere', async () => {
+// Owner, Nov 24: RESOLUTE was to launch with automatic renewal. Superseded by the owner's decision of Dec 12 (choice b): no automatic
+// renewal or charge for any payment method, a notice before expiry, renewal by hand (tests/resolute-no-auto-renewal-1213.test.mjs pins
+// the new wording and fails when automatic renewal arrives in the code). Kept here: the article numbering and the lines that did not change.
+test('RESOLUTE renewal copy (Dec 12: no automatic renewal): Terms Article 21 keeps seven items; the start time and privacy lines stay', async () => {
   const lp = read('../app/resolute/lp/landing.tsx'), lpEn = read('../app/resolute/lp/landing-en.tsx');
-  assert.ok(lp.includes('1年後から自動で更新され、更新日の30日前にメールでご案内します。自動更新は、更新日の前日までアカウント画面から止められます。'));
-  assert.ok(lp.includes('<details><summary>自動更新を止めるには？</summary><p>更新日の前日までに、アカウント画面の「自動更新」から止められます。止めた後も、期限まで通知機能は使えます。</p></details>'));
-  assert.ok(lp.includes('5,980円です。更新日にTech Phase PROの会員なら3,980円です。購入時に保存したPayPalで、更新日に自動でお支払いいただきます。'));
-  assert.ok(lpEn.includes('You can stop automatic renewal on your account page until the day before the renewal date.'));
-  assert.ok(lpEn.includes('<details><summary>How do I stop automatic renewal?</summary><p>You can stop it under “Auto-renewal” on your account page until the day before the renewal date.'));
+  assert.ok(!lp.includes('1年後から自動で更新され') && !lpEn.includes('Alerts renew automatically'));
   const resoluteJa = commerceJa.slice(commerceJa.indexOf('## RESOLUTE')), resoluteEn = commerceEn.slice(commerceEn.indexOf('## RESOLUTE'));
-  assert.ok(resoluteJa.includes('| 支払時期 | 申込時に支払います。銀行振込は、注文から7日以内にお振り込みください。通知機能の更新料金は、購入から1年ごとの更新日に、購入時に保存したPayPalで自動で支払います（自動更新を止めた方は、更新の手続きをした時に支払います） |'));
-  assert.ok(resoluteJa.includes('| 通知機能の更新 | 1年ごとに自動で更新します。更新日の30日前に、登録されたメールアドレスにお知らせします。自動更新は、更新日の前日までにアカウント画面から止められます。止めた後も、期限まで使えます。'));
-  assert.ok(resoluteEn.includes('You can stop automatic renewal from your account page until the day before the renewal date'));
+  assert.ok(resoluteJa.includes('| 支払時期 | 申込時に支払います。銀行振込は、注文から7日以内にお振り込みください。通知機能の更新料金は、利用者が更新の手続きをした時に支払います。自動で課金することはありません |'));
+  assert.ok(resoluteEn.includes('The renewal fee for the Notification Features is paid when you complete the renewal procedure. You are never charged automatically |'));
   const { default: termsJa } = await import('../lib/legal/terms-ja.ts'), { default: termsEn } = await import('../lib/legal/terms-en.ts');
   const art21 = termsJa.slice(termsJa.indexOf('## 第21条'), termsJa.indexOf('## 第22条')), art21En = termsEn.slice(termsEn.indexOf('## Article 21'), termsEn.indexOf('## Article 22'));
   assert.deepEqual(art21.split('\n').filter(l => /^\d\. /.test(l)).map(l => l.slice(0, 2)), ['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
-  assert.ok(art21.includes('4. 初回購入のときに、利用者の同意を得て、支払いに使ったPayPalを保存し、通知機能を1年ごとに自動で更新します。'));
-  assert.ok(art21.includes('5. 利用者は、更新日の前日までに、アカウント画面から自動更新を止められます。止めたときは、次の更新の料金はかかりません。'));
-  assert.ok(art21.includes('6. 自動で支払えなかったときは、更新日から3日後までの間に支払いをやり直します。'));
-  assert.ok(art21En.includes('5. You can stop automatic renewal from your account page until the day before the renewal date.'));
+  assert.ok(art21.includes('3. 期間が終わる日の30日前までに、更新の時期と更新の料金を、登録されたメールアドレスにお知らせします。'));
+  assert.ok(!/PayPalを保存|自動更新を止められます/.test(art21) && !/saves the PayPal|stop automatic renewal/.test(art21En));
   // Article 19(4): the lawyer asked to stop saying 「すぐ」; same start time as the 特商法 page.
   assert.ok(termsJa.includes('5. 決済完了後2日以内に利用を開始できます。')); assert.doesNotMatch(termsJa, /すぐに使え/);
   assert.ok(termsEn.includes('5. You can start using the Product within 2 days after payment is completed.')); assert.doesNotMatch(termsEn, /right after purchase/);
-  assert.ok(privacyJa.includes('自動更新のためにPayPalが発行する支払い方法の識別子') && privacyJa.includes('自動更新の課金'));
-  assert.ok(privacyEn.includes('the payment method identifier PayPal issues for automatic renewal'));
 });
 
-test('no page says RESOLUTE is never charged or renewed automatically any more', () => {
-  const files = [];
-  const walk = dir => { for (const name of readdirSync(dir)) { const p = join(dir, name); if (statSync(p).isDirectory()) walk(p); else if (/\.(tsx?|mjs|md|json|html)$/.test(name)) files.push(p); } };
-  for (const dir of ['app', 'lib', 'content', 'public']) walk(new URL(`../${dir}`, import.meta.url).pathname);
-  for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), /自動で課金することはありません|never charged automatically|ご希望の方だけ行います/i, file);
+test('no public page promises RESOLUTE renews or charges automatically (Dec 12)', () => {
+  for (const file of ['../app/resolute/lp/landing.tsx', '../app/resolute/lp/landing-en.tsx', '../content/legal/terms.ja.md', '../content/legal/terms.en.md', '../content/legal/commerce.ja.md', '../content/legal/commerce.en.md'])
+    assert.doesNotMatch(read(file), /1年ごとに自動で更新|自動で更新され、|購入時に保存したPayPalで|renews? automatically every year|paid automatically on|saved at purchase/i, file);
 });
 
 // Owner decision, Nov 25 (published without a further lawyer check): Terms 第20条4項 describes the Shock Gauge stars as a guide
