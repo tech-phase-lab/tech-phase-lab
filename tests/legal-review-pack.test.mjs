@@ -137,7 +137,10 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.equal(commerceJa.split("| 支払方法 | クレジットカード、PayPal、銀行振込。クレジットカード決済は株式会社ROBOT PAYMENTのサービスを利用しています。 |").length - 1, 1);
   assert.ok(commerceJa.slice(commerceJa.indexOf("## RESOLUTE")).includes("| 支払時期 | 申込時に支払います。銀行振込は、注文から7日以内にお振り込みください。"));
   assert.ok(termsJa.includes("4. 銀行振込のときは、入金を確認した時に購入が成立します。期限までに入金がないときは、注文は取り消されます。振込手数料は利用者の負担です。\n\n5. 決済完了後2日以内に利用を開始できます。"));
-  assert.equal(commerceEn.split(`| Payment method | ${PE}. Credit card payments are processed by ROBOT PAYMENT Inc. |`).length - 1, 2);
+  assert.equal(commerceEn.split(`| Payment method | ${PE}. Credit card payments are processed by ROBOT PAYMENT Inc. |`).length - 1, 1);
+  // Owner, Dec 12 (external audit F18): the English RESOLUTE row lists card and PayPal, and bank transfer on the Japanese site (terms Article 19-4), no brackets.
+  assert.equal(commerceEn.split("| Payment method | Credit card or PayPal. On the Japanese site, bank transfer is also available. Credit card payments are processed by ROBOT PAYMENT Inc. |").length - 1, 1);
+  assert.ok(commerceEn.slice(commerceEn.indexOf("## RESOLUTE")).includes("| Payment timing | You pay when you apply. For bank transfer on the Japanese site, please pay within 7 days of your order."));
   assert.ok(termsJa.includes("5. 利用者は、更新日の前日までに、アカウント画面から自動更新を止められます。"));
   assert.ok(commerceJa.includes("| 通知機能の更新 | 1年ごとに自動で更新します。"));
   // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
@@ -148,7 +151,9 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"))));
   assert.ok(!/銀行振込/.test(commerceJa.slice(0, commerceJa.indexOf("## RESOLUTE"))));
   assert.ok(!/bank transfer/i.test(termsEn.slice(0, termsEn.indexOf("## Article 19")) + termsEn.slice(termsEn.indexOf("## Article 20"))));
-  const everywhere = { privacyJa, privacyEn, commerceEn, lp, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
+  // Owner, Dec 12 (external audit F18): the English 特商法 table now names the Japanese site's bank transfer too, as the Japanese one does.
+  assert.ok(!/bank transfer/i.test(commerceEn.slice(0, commerceEn.indexOf("## RESOLUTE"))));
+  const everywhere = { privacyJa, privacyEn, lp, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
   for (const [name, text] of Object.entries(everywhere)) assert.ok(!/銀行振込|振込手数料|振込先|bank transfer/i.test(text), `${name}: bank transfer`);
   const resoluteOnly = { lp, lpEn, live, mail, lines: JSON.stringify(legalModule("../../legal/agree-button").RESOLUTE_CHECKOUT_LINES),
     terms21: termsJa.slice(termsJa.indexOf("## 第21条")), terms21En: termsEn.slice(termsEn.indexOf("## Article 21")), commerceResolute: commerceJa.slice(commerceJa.indexOf("## RESOLUTE")), commerceResoluteEn: commerceEn.slice(commerceEn.indexOf("## RESOLUTE")) };
