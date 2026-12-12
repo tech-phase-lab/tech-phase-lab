@@ -24,7 +24,7 @@ test("the purchase block has no auto-renewal or refund line (JA and EN)", () => 
   // Each block: the price, then the button (the consent tick and the guest line are part of the button).
   for (const page of [ja, en]) assert.equal((page.match(/<Buy price=\{price\}/g) ?? []).length, 3);
   // The renewal and refund wording stays where it was: the FAQ answers and the checkout screen.
-  assert.ok(ja.includes("1年後から自動で更新され、更新日の30日前にメールでご案内します。"));
+  assert.ok(ja.includes("自動で更新や課金をすることはありません。期限の30日前までにメールでご案内します")); // owner, Dec 12: no automatic renewal
   assert.ok(ja.includes("<summary>返金はできますか？</summary>"));
   assert.ok(read("../app/legal/agree-button.tsx").includes("export function resoluteBuyLines"));
 });
