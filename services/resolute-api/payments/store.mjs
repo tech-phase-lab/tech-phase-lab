@@ -265,9 +265,10 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
       try { const { rows } = await pool.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`${S}.guest_card_buyers`]); return rows[0]?.ok === true; }
       catch { return false; }
     },
-    /** Keep the address ROBOT PAYMENT's form was filled with, once per guest card order (the first notice wins). Never logged. */
+    /** Keep the address ROBOT PAYMENT's form was filled with, once per guest card order (the first notice wins). Never logged.
+     * A guest bank order (owner order Dec 12) keeps the address from the sheet's e-mail step here too, when the order is opened. */
     async guestCardBuyer(order, email, emailKey) {
-      if (environment !== 'live' || !isGuest(order?.guest_id) || order.quote?.provider !== 'robotpayment') reject('PAYMENT_MISMATCH');
+      if (environment !== 'live' || !isGuest(order?.guest_id) || !['robotpayment', 'robotpayment-bank'].includes(order.quote?.provider)) reject('PAYMENT_MISMATCH');
       const { rows } = await pool.query(`INSERT INTO ${S}.guest_card_buyers(order_id,email,email_key) VALUES ($1,$2,$3) ON CONFLICT (order_id) DO NOTHING RETURNING order_id`,
         [order.id, email, emailKey]);
       return rows.length > 0;

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder } from "@/lib/resolute/live-checkout";
 import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-check";
 import { OWNED_COPY, OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state";
-import { bankGuideUrl, readBankState, readCardAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
+import { bankGuideUrl, readBankState, readCardAvailable, readGuestBankAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
 import { postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
 
 /** The sign-in service's readable cookie: a non-zero time when this device has a signed-in session. Only a hint for starting a read
  * early; the server still decides (a signed-out answer is "no card"). */
@@ -42,6 +42,9 @@ export default function BuyButton({ language, shownValue, className, children, n
  // everyone. Nobody with card or bank: the one-press PayPal button exactly as before.
  const [cardAnswer, setCardAnswer] = useState(false);
  const [guestCardAnswer, setGuestCardAnswer] = useState(false);
+ // Bank transfer without an account (owner order Dec 12): the row asks for an address first; it is sent with the order.
+ const [guestBankAnswer, setGuestBankAnswer] = useState(false);
+ const guestBankEmail = useRef<string | null>(null);
  const [bankState, setBankState] = useState<BankState | null>(null);
  // 「購入する」 → お支払い方法 (owner pack resolute-paysheet-1209): the sheet is open while this holds the tick time.
  const [sheet, setSheet] = useState<string | null>(null);
@@ -65,9 +68,10 @@ export default function BuyButton({ language, shownValue, className, children, n
   if (!guestLike) return;
   let active = true;
   void readGuestCardAvailable().then(next => { if (active) setGuestCardAnswer(next); });
+  void readGuestBankAvailable().then(next => { if (active) setGuestBankAnswer(next); });
   return () => { active = false; };
  }, [guestLike]);
- const rows = resoluteSheetRows({ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: guestLike && guestCardAnswer, bank: bankState?.available === true });
+ const rows = resoluteSheetRows({ en, member: signedInBuyer, memberCard: cardAnswer, guestCard: guestLike && guestCardAnswer, bank: bankState?.available === true, guestBank: guestLike && guestBankAnswer });
  const waitingBank = signedInBuyer && !en ? bankState?.orderId ?? null : null;
  const lock = useRef(false), requestKey = useRef<string | null>(null);
  // Coming back from PayPal with the browser's back button restores this page from memory: make the button usable again.
@@ -131,7 +135,10 @@ export default function BuyButton({ language, shownValue, className, children, n
   if (lock.current) return;
   lock.current = true; setBusy(true);
   try {
-   const data = await liveCheckoutRequest("bank-orders", { kind: "initial", language: "ja", requestKey: crypto.randomUUID(), consentAt });
+   // Without an account: the guest session first, then the order with the address from the sheet's e-mail step.
+   const guest = !signedInBuyer && Boolean(guestBankEmail.current);
+   if (guest) await liveCheckoutRequest("session", {}, true);
+   const data = await liveCheckoutRequest("bank-orders", { kind: "initial", language: "ja", requestKey: crypto.randomUUID(), consentAt, ...(guest ? { email: guestBankEmail.current } : {}) }, guest);
    if (!data.form || typeof data.orderId !== "string") throw Error("PAYMENT_UNAVAILABLE");
    postBankForm(data.form, data.orderId);
   } catch (e) {
@@ -154,13 +161,13 @@ export default function BuyButton({ language, shownValue, className, children, n
   try {
    const state = (await readPurchaseState()).state;
    const member = state === "available", guestish = state === "signed-out" || state === "unknown";
-   const [memberCard, bank, guestCard] = await Promise.all([member ? readCardAvailable() : false, member ? readBankState() : null, guestish ? readGuestCardAvailable() : false]);
-   answer = { state, memberCard, bank, guestCard, rows: resoluteSheetRows({ en, member, memberCard, guestCard: guestish && guestCard, bank: bank?.available === true }) };
+   const [memberCard, bank, guestCard, guestBank] = await Promise.all([member ? readCardAvailable() : false, member ? readBankState() : null, guestish ? readGuestCardAvailable() : false, guestish ? readGuestBankAvailable() : false]);
+   answer = { state, memberCard, bank, guestCard, guestBank, rows: resoluteSheetRows({ en, member, memberCard, guestCard: guestish && guestCard, bank: bank?.available === true, guestBank: guestish && guestBank }) };
   } catch { answer = null; }
   lock.current = false; setBusy(false);
   if (!answer) { void buy(consentAt); return; }
   if (answer.state === "owned") return; // the 「購入済み」 view replaces the button
-  setCardAnswer(answer.memberCard); setGuestCardAnswer(answer.guestCard); if (answer.bank) setBankState(answer.bank);
+  setCardAnswer(answer.memberCard); setGuestCardAnswer(answer.guestCard); setGuestBankAnswer(answer.guestBank); if (answer.bank) setBankState(answer.bank);
   if (answer.state === "available" && !en && answer.bank?.orderId) return;
   if (sheetWanted(answer.rows)) setSheet(consentAt); else void buy(consentAt);
  }
@@ -196,7 +203,8 @@ export default function BuyButton({ language, shownValue, className, children, n
    <ConsentError en={en} consent={consent} />
    {note}
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} onChoose={choose} onClose={() => setSheet(null)} card={rows.card} bank={rows.bank}
-    paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined} /></div>}
+    paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
+    email={rows.bank && !signedInBuyer ? { methods: ["bank"], note: GUEST_BANK_EMAIL_NOTE, submit: async address => { guestBankEmail.current = address; } } : undefined} /></div>}
   </>;
  }
  return <>

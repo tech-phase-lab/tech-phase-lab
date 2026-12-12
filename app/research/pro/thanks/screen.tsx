@@ -19,7 +19,7 @@ const PRICE = { JPY: { month: 2980, year: 29800 }, USD: { month: 20, year: 200 }
  * while the first payment is not in yet (every 10 s, then every minute).
  * When PRO is confirmed the header is told at once (fresh session token, then the membership check).
  */
-export default function ProThanksScreen({ language, card, paypal, gid, cancelled }: { language: "ja" | "en"; card: string | null; paypal: string | null; gid: string | null; cancelled: boolean }) {
+export default function ProThanksScreen({ language, card, paypal, gid, cancelled, guest = false }: { language: "ja" | "en"; card: string | null; paypal: string | null; gid: string | null; cancelled: boolean; guest?: boolean }) {
   const [lang, setLang] = useResearchLanguage();
   useEffect(() => { if (lang !== language) setLang(language); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, from the return link
   const ja = lang === "ja", c = PRO_THANKS[ja ? "ja" : "en"];
@@ -33,12 +33,14 @@ export default function ProThanksScreen({ language, card, paypal, gid, cancelled
   const confirmed = useCallback(async (next: string | null) => {
     done.current = true;
     setPhase("paid");
+    // A guest has no account yet: nothing to refresh, no contract to read (the claim link was mailed).
+    if (guest) return;
     // The header switches from FREE to PRO now: a fresh session token, then the membership check everywhere on the page.
     try { await refreshIdentity(true); } catch { /* the check below still reads the server */ }
     window.dispatchEvent(new Event("tech-phase:membership-changed"));
     if (!next) try { next = (await getJson("/api/research/account/contract")).nextBillingAt ?? null; } catch { next = null; }
     setInfo(value => ({ ...value, next }));
-  }, [refreshIdentity]);
+  }, [refreshIdentity, guest]);
 
   const check = useCallback(async () => {
     if (done.current || (!card && !paypal)) return;
@@ -87,8 +89,9 @@ export default function ProThanksScreen({ language, card, paypal, gid, cancelled
   const mark = phase === "paid" ? <span className={`${styles.mark} ${styles.tick}`} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
     : phase === "checking" ? <span className={`${styles.mark} ${styles.spin}`} aria-hidden="true" />
     : <span className={`${styles.mark} ${styles.dots}`} aria-hidden="true">…</span>;
-  const title = phase === "paid" ? c.paid.title : phase === "slow" ? c.slow.title : failed ? c.failed.title : c.checking.title;
-  const lines: readonly string[] = phase === "paid" ? c.paid.lines : phase === "slow" ? c.slow.lines : failed ? [method === "card" ? c.failed.card : c.failed.paypal] : c.checking.lines;
+  const paidCopy = guest ? c.guestPaid : c.paid;
+  const title = phase === "paid" ? paidCopy.title : phase === "slow" ? c.slow.title : failed ? c.failed.title : c.checking.title;
+  const lines: readonly string[] = phase === "paid" ? paidCopy.lines : phase === "slow" ? c.slow.lines : failed ? [method === "card" ? c.failed.card : c.failed.paypal] : c.checking.lines;
   const plan = info.period ? c.box[info.period] : "—", paid = info.amount !== null ? paidLabel(info.amount, info.currency, ja) : "—";
   return <ResearchToolShell lang={lang} setLang={setLang} title="Tech Phase PRO" description="" showHeading={false}>
     <div className={styles.wrap}>
@@ -100,12 +103,12 @@ export default function ProThanksScreen({ language, card, paypal, gid, cancelled
         {!failed && <dl className={styles.box} data-order-box="">
           <div><dt>{c.box.plan}</dt><dd>{plan}</dd></div>
           <div><dt>{c.box.paid}</dt><dd>{paid}</dd></div>
-          {phase === "paid"
+          {phase === "paid" && !guest
             ? <div><dt>{c.box.next}</dt><dd>{info.next ? nextLabel(info.next, ja) : "—"}</dd></div>
             : <div><dt>{c.box.method}</dt><dd>{method === "card" ? c.box.card : c.box.paypal}</dd></div>}
         </dl>}
         <div className={styles.actions}>
-          {phase === "paid" && <a className={styles.primary} href="/research">{c.paid.button}</a>}
+          {phase === "paid" && <a className={styles.primary} href={guest ? `/research/pro/claim${ja ? "" : "?lang=en"}` : "/research"}>{paidCopy.button}</a>}
           {phase === "slow" && <button type="button" className={styles.ghost} onClick={() => void check()}>{c.slow.button}</button>}
           {failed && <a className={styles.ghost} href="/research/pro">{c.failed.button}</a>}
         </div>

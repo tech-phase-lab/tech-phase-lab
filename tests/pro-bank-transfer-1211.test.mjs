@@ -64,8 +64,9 @@ test('who sees 銀行振込 on PRO: the card audience with the bank flag (public
   }
   // The web gateway answers proBank next to card, and gates bank-create with the same rule.
   const live = read('../lib/membership/billing-live.ts');
-  assert.match(live, /proBank:allowed&&proBankCheckoutAllowed\(process\.env,userId\)/);
-  assert.match(live, /if\(action==="bank-create"\)\{[\s\S]*if\(!proBankCheckoutAllowed\(process\.env,userId\)\)return reply\(\{error:"bank-disabled"\},403\);/);
+  assert.match(live, /proBank:Boolean\(userId\)&&allowed&&proBankCheckoutAllowed\(process\.env,userId\)/);
+  // Members: the same rule; a signed-out PRO buyer (owner Dec 12, pro-guest.ts) only with the guest bank row.
+  assert.match(live, /if\(action==="bank-create"&&!\(userId\?proBankCheckoutAllowed\(process\.env,userId\):Boolean\(guestId\)&&guest\.bank\)\)return reply\(\{error:"bank-disabled"\},403\);/);
   assert.match(read('../app/research/account/render.tsx'), /const bankAvailable = cardAvailable && "userId" in member && proBankCheckoutAllowed\(process\.env, member\.userId\);/);
 });
 

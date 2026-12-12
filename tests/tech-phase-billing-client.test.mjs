@@ -187,6 +187,8 @@ test('billing page gates preview and enrolled Sandbox identity before rendering 
   if(name==='@/services/tech-phase-billing/live-http.mjs')return {liveEnabled};
   if(name==='./screen')return {default:function Screen(){}};
   if(name==='./guest-card-return')return {default:function GuestCardReturn(){}};
+  if(name==='next/headers')return {cookies:async()=>({has:()=>false})};
+  if(name==='@/lib/membership/pro-guest')return {PRO_GUEST_COOKIE:'__Host-tech-phase-pro-guest'};
   return legalModule(name)??require(name==='@/lib/research/display-time'?'../lib/research/display-time.ts':name);
  },m,m.exports);
  try {

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readJson } from './paypal.mjs';
 import { verifyOrder } from './policy.mjs';
 import { recoveryMail, RECOVERY_LIFETIME } from './recovery.mjs';
+import { HQ_TEST_ADDRESS } from './member-receipt-mail.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const email=s=>typeof s==='string' && s.length<=320 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s);
@@ -44,9 +45,11 @@ export function receiptProvider({apiKey,from},request=fetch) {
 // Address and signed link exist only in memory; neither is stored in the ledger. Exception (owner pack resolute-paysheet-1209 §3):
 // a guest card order (ROBOT PAYMENT) has no PayPal payer to ask, so its address is the one typed on ROBOT PAYMENT's form, kept by
 // the payment service in guest_card_buyers (037). The receipt and its link are the same as for PayPal guests.
-const cardOrder=row=>row.quote?.provider==='robotpayment';
+// A guest bank order (owner order Dec 12) is the same: its address came from the pay sheet's e-mail step (bank notices carry none).
+const cardOrder=row=>row.quote?.provider==='robotpayment'||row.quote?.provider==='robotpayment-bank';
 async function cardRecipient(pool,row) {
-  if(row.quote.currency!=='JPY'||!/^RP\d{1,20}$/.test(row.capture_id??'')||!Number.isFinite(Date.parse(row.paid_at)))throw Error('Payment mismatch');
+  const capture=row.quote.provider==='robotpayment-bank'?/^RB\d{1,20}$/:/^RP\d{1,20}$/;
+  if(row.quote.currency!=='JPY'||!capture.test(row.capture_id??'')||!Number.isFinite(Date.parse(row.paid_at)))throw Error('Payment mismatch');
   const found=(await pool.query(`SELECT email FROM ${S}.guest_card_buyers WHERE order_id=$1`,[row.order_id])).rows;
   if(found.length!==1||!email(found[0].email))throw Error('Card buyer address unavailable');
   return found[0].email;
@@ -81,6 +84,8 @@ export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,ena
           const first=remote.payer?.email_address,second=remote.payment_source?.paypal?.email_address;to=first??second;
           if(!email(to)||(first&&second&&first!==second))throw Error('Verified payer address unavailable');
         }
+        // HQ's test addresses get no mail (as the member receipts, member-receipt-mail.mjs): guest bank orders, owner order Dec 12.
+        if(row.quote?.provider==='robotpayment-bank'&&HQ_TEST_ADDRESS.test(to)){await pool.query(`UPDATE ${S}.guest_receipts SET state='closed' WHERE order_id=$1 AND state='ready'`,[row.order_id]);continue;}
         const recipientHash=hash(to),fromHash=hash(provider.from);
         const suppressed=await pool.query(`SELECT 1 FROM ${S}.guest_receipts WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`,[recipientHash]);
         if(suppressed.rows.length){await pool.query(`UPDATE ${S}.guest_receipts SET state='blocked' WHERE order_id=$1 AND state='ready'`,[row.order_id]);report.blocked++;continue;}
