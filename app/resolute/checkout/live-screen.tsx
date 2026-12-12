@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, RESOLUTE_RENEWAL_ROWS, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
 import { keepGuestSignin, takeGuestSignin } from "@/lib/membership/guest-signin";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
@@ -21,6 +21,7 @@ const errors: Record<string,[string,string]> = {
  ALREADY_PURCHASED:["RESOLUTEは購入済みです。","You’ve already purchased RESOLUTE."],
  OWNER_FREE_VIEW:[OWNER_FREE_VIEW_COPY.ja,OWNER_FREE_VIEW_COPY.en],
  INITIAL_PURCHASE_REQUIRED:["更新するには、初回購入が必要です。","Purchase RESOLUTE before renewing your alerts."],
+ CARD_AUTO_RENEWAL_ACTIVE:["カードの自動更新がオンです。更新日に同じカードで自動的に更新されるので、手続きは不要です。","Card auto-renewal is on. Your alerts renew on the same card on the renewal date, so you don’t need to renew by hand."],
  PRICE_CHANGED:["価格または会員資格が変わりました。新しい注文で金額を確認してください。","Your price or membership has changed. Check the price with a new order."],
  ORDER_EXPIRED:["注文の有効期限が切れました。新しい注文を作成してください。","This order has expired. Please start a new order."],
  CARD_PENDING:["お支払いはまだ確認できていません。しばらくしてから、もう一度開いてください。","Your payment is not confirmed yet. Open this page again in a little while."],
@@ -272,7 +273,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     const at=consent.require(); if(at)setSheet(at);
    }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):sheetWanted(rows)?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    <ConsentError en={en} consent={consent} />
-   {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
+   {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} renewal={kind==="initial" ? RESOLUTE_RENEWAL_ROWS[language] : undefined} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && guestBuyer ? {methods:["bank"],note:GUEST_BANK_EMAIL_NOTE,submit:async address=>{guestBankEmail.current=address;},
      // 「ログイン ›」 (owner pack fix-1213 §7): sign in, then the RESOLUTE page goes straight on to the bank transfer (pay-rows.ts).
      signIn:(draft:string)=>{const at=sheet;setSheet(null);if(!at)return;try{keepGuestSignin(window.sessionStorage,{kind:"resolute-bank",at,email:draft,path:window.location.pathname});rememberAccountReturn(window.sessionStorage,resoluteBankReturn(at));}catch{/* optional */}window.location.assign("/research/account");},

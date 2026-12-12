@@ -44,6 +44,21 @@ export function readCard(value: unknown): CardInfo | null {
  * from the URL (checked on the demo store, iPhone, Dec 6). English readers get the English form (lang=en). */
 export const rpFormUrl = (base: string, paymentNumber: string | null, ja: boolean) =>
   `${base}${paymentNumber ? `&tid=${encodeURIComponent(paymentNumber)}` : ""}${ja ? "" : "&lang=en"}`;
+/** RESOLUTE automatic renewal as the account page shows it (GET/POST /api/resolute/live-payments/auto-renewal). card: a card plan
+ * (ROBOT PAYMENT automatic billing, owner order Dec 13): the yearly fee, a failed charge ROBOT PAYMENT retries, a stop asked but not yet
+ * confirmed, and the two numbers and ROBOT PAYMENT's forms. Anything unexpected reads as null (the row is hidden). */
+export type ResoluteCardRenewal = { amount: number | null; retrying: boolean; stopRequested: boolean; paymentNumber: string | null; autoChargeNumber: string | null;
+  stopUrl: string | null; changeUrl: string | null };
+export type ResoluteRenewal = { available: boolean; enabled: boolean; card: ResoluteCardRenewal | null } | null;
+export function readResoluteRenewal(value: unknown): ResoluteRenewal {
+  const v = value as { sandbox?: unknown; available?: unknown; enabled?: unknown; method?: unknown; card?: Record<string, unknown> } | null;
+  if (!v || typeof v !== "object" || v.sandbox !== false || typeof v.available !== "boolean") return null;
+  const num = (x: unknown) => typeof x === "string" && /^\d{1,20}$/.test(x) ? x : null;
+  const url = (x: unknown) => typeof x === "string" && RP.test(x) ? x : null;
+  const c = v.method === "card" && v.card && typeof v.card === "object" ? v.card : null;
+  return { available: v.available, enabled: v.enabled === true, card: c ? { amount: Number.isInteger(c.amount) ? c.amount as number : null, retrying: c.retrying === true,
+    stopRequested: c.stopRequested === true, paymentNumber: num(c.paymentNumber), autoChargeNumber: num(c.autoChargeNumber), stopUrl: url(c.stopUrl), changeUrl: url(c.changeUrl) } : null };
+}
 export type Payment = { paidAt: string; amount: string; currency: "JPY" | "USD"; period: "month" | "year" | null; status: "paid" | "refunded" | "reversed" | "disputed" };
 
 const isDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));

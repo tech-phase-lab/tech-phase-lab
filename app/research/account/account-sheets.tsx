@@ -131,7 +131,7 @@ const DELETION_REASON: Record<string, [string, string]> = {
   "checkout-pending": ["PayPalでのPROのお申し込み手続きが途中のため、いまは削除できません。お申し込みを完了しない場合は、PayPalの画面を閉じて3日ほどたってからもう一度お試しください。", "A PRO checkout with PayPal is still in progress, so the account cannot be deleted now. If you are not completing it, close the PayPal page and try again in about 3 days."],
   "pro-cancel-unverified": ["PROの解約を確認できなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not confirm the PRO cancellation, so your account was not deleted. Please try again later."],
   "resolute-unverified": ["RESOLUTEの自動更新の状態を確認できませんでした。時間をおいてもう一度お試しください。", "We could not confirm your RESOLUTE automatic renewal. Please try again later."],
-  "resolute-stop-unverified": ["RESOLUTEの自動更新を止められなかったため、アカウントは削除していません。時間をおいてもう一度お試しください。", "We could not stop RESOLUTE automatic renewal, so your account was not deleted. Please try again later."],
+  "resolute-stop-unverified": ["RESOLUTEの自動更新を止められなかったため、アカウントは削除していません。カードの自動更新は、アカウント画面のRESOLUTEの欄からROBOT PAYMENTの停止フォームで止めてから、もう一度お試しください。", "We could not stop RESOLUTE automatic renewal, so your account was not deleted. For card renewal, stop it on ROBOT PAYMENT’s stop form from the RESOLUTE section of your account page, then try again."],
   "resolute-renewal-review": ["RESOLUTEの自動更新を確認中のため、いまは削除できません。お問い合わせください。", "Your RESOLUTE renewal is under review, so the account cannot be deleted now. Please contact us."],
   "erasure-failed": ["削除を完了できませんでした。アカウントは残っています。もう一度お試しください。", "Deletion did not complete (your account is still there). Please try again."],
   "identity-delete-failed": ["データは削除しましたが、アカウントの削除を完了できませんでした。もう一度お試しください。", "Your data was erased but the account itself was not deleted yet. Please try again."],
