@@ -2,6 +2,7 @@ import "server-only";
 import { buildComparison } from "./comparison";
 import { loadComparisonFinancials, resolveComparisonCompany } from "./comparison-server";
 import { applyValueCheck } from "./comparison-value";
+import { visibleRiskEvents } from "./comparison-events";
 import { loadValueSnapshot } from "./value-check-server";
 import { PRO_CHECK_PAIRS, rotationForDay, summarizeComparison, type ProCheckPair } from "./pro-check";
 
@@ -25,7 +26,8 @@ export async function runProCheck(now = Date.now(), gapMs = PRO_CHECK_PAIR_GAP_M
     try {
       const selected = await Promise.all(tickers.map(resolveComparisonCompany));
       if (selected.some(c => !c)) return { tickers: [...tickers], ok: false, error: "unknown-company" };
-      const companies = applyValueCheck(await Promise.all(selected.map(async company => ({ ...company!, ...await loadComparisonFinancials(company!.ticker) }))), values, now);
+      // A member's view: the SEC / DOJ events only once they are public (owner pack fix-1213 §5-3).
+      const companies = applyValueCheck(await Promise.all(selected.map(async company => { const figures = await loadComparisonFinancials(company!.ticker); return { ...company!, ...figures, riskEvents: visibleRiskEvents(figures.riskEvents, false) }; })), values, now);
       return summarizeComparison(buildComparison(companies, now), now);
     } catch { return { tickers: [...tickers], ok: false, error: "unavailable" }; }
   };

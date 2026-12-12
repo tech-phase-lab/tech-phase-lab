@@ -35,6 +35,9 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
   const guestCardOn = async () => Boolean(card?.enabled && card.mode !== 'token' && !sandbox && allowGuest() &&
     typeof store.guestCardReady === 'function' && await store.guestCardReady());
   const sha = v => createHash('sha256').update(v).digest('hex');
+  // The same address rules as 037's check (guest_card_buyers.email).
+  const guestAddress = v => { const a = typeof v === 'string' ? v.trim() : '';
+    return a.length >= 6 && a.length <= 254 && !/[\s<>"(),;:\\]/.test(a) && /^[^@]+@[^@]+\.[A-Za-z]{2,63}$/.test(a) ? a : null; };
   const safeFlag = async (order, code) => { try { await store.flag(order, code); } catch { /* the payment itself is recorded */ } };
   // The address from ROBOT PAYMENT's notice, kept for the guest receipt and the claim link. A missing or unstorable address is
   // flagged for the owner; it never stops the payment from being recorded (the money was taken).
@@ -303,15 +306,23 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     async bankCreate(userId,body) {
       requireSales();
       if(!bankOn() || !(await store.bankReady())) reject('PAYMENT_DISABLED',503);
-      input(body,['kind','language','requestKey','consentAt']);
+      // Without an account (owner order Dec 12): the address from the sheet's e-mail step comes with the order. It is kept with the
+      // order (037 guest_card_buyers, as for a guest card order) before the form is returned, so the receipt with the 受け取り link
+      // reaches the buyer once ROBOT PAYMENT reports the money. Guest checkout on and 037 applied, as for card.
+      const guest=isGuest(userId);
+      if(guest && !(await guestCardOn())) reject('PAYMENT_DISABLED',503);
+      input(body,guest ? ['kind','language','requestKey','consentAt','email'] : ['kind','language','requestKey','consentAt']);
       if(!uuid(body.requestKey) || body.language !== 'ja' || body.kind !== 'initial') reject('INVALID_PAYMENT_INPUT',400);
-      if(isGuest(userId)) reject('AUTH_REQUIRED',401);
-      const consentAt=consentTime(body.consentAt,now()), m=await member(userId), time=now();
+      const email=guest ? guestAddress(body.email) : null;
+      if(guest && !email) reject('INVALID_PAYMENT_INPUT',400);
+      const consentAt=consentTime(body.consentAt,now()), m=guest ? await buyer(userId) : await member(userId), time=now();
       const waiting=await store.bankWaiting(userId,time);
       if(waiting && waiting.requestKey !== body.requestKey) reject('BANK_PENDING');
       let order=await store.create(userId,body.requestKey,rights=>({...quote('initial','ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment-bank',pageLanguage:'ja'}),time);
       if(!isBank(order) || order.quote.kind !== 'initial') reject('IDEMPOTENCY_CONFLICT');
       if(order.state === 'creating') { requireSales(); order=await store.bankOpen(order,bankPayBy(time).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')); }
+      // The first address given for this order is kept (a repeated request with the same key changes nothing). Without it, no form.
+      if(guest) await store.guestCardBuyer(order,email,sha(email.toLowerCase()));
       if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null };
       return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,
         form:bankFormFields(card,{id:order.id,minor:order.quote.minor,now:Date.parse(order.created_at)}) };

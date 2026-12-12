@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetRows, sheetWanted } from "../pay-rows";
 import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import type { CheckoutProps } from "./screen";
 import styles from "./styles.module.css";
@@ -11,7 +11,7 @@ import { ConsentCheck, ConsentError, useConsent } from "../../legal/consent-chec
 import { resolutePrice } from "@/lib/resolute/price";
 import { OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state";
 import PurchaseBar from "./purchase-bar";
-import { OwnedNotice, readCardAvailable, useBankState, useGuestCardAvailable } from "./owned";
+import { OwnedNotice, readCardAvailable, readGuestBankAvailable, useBankState, useGuestCardAvailable } from "./owned";
 import theme from "../diagnosis.module.css";
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
@@ -60,12 +60,24 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
  const bankState=useBankState(Boolean(cardAvailable && signedIn && !guest && !en && kind==="initial"));
  const bankAvailable=bankState?.available===true;
  const member=Boolean(signedIn && !guest);
- const rows=resoluteSheetRows({en,member,memberCard:cardAvailable,guestCard,bank:bankAvailable});
+ // Bank transfer without an account (owner order Dec 12): signed out, first purchase; the sheet asks for an address after the row.
+ const guestBuyer=Boolean(guest && !signedIn && kind==="initial" && !orderId);
+ const [guestBank,setGuestBank]=useState(false);
+ const guestBankEmail=useRef<string|null>(null);
+ useEffect(()=>{
+  if(!guestBuyer)return;
+  let active=true;
+  void readGuestBankAvailable().then(next=>{if(active)setGuestBank(next);});
+  return ()=>{active=false;};
+ },[guestBuyer]);
+ const rows=resoluteSheetRows({en,member,memberCard:cardAvailable,guestCard,bank:bankAvailable,guestBank:guestBuyer && guestBank});
  async function payByBank(consentAt:string) {
   if(lock.current)return;
   lock.current=true; setBusy(true); setError("");
   try {
-   const data=await liveCheckoutRequest("bank-orders",{kind:"initial",language:"ja",requestKey:crypto.randomUUID(),consentAt});
+   const asGuest=guestBuyer && Boolean(guestBankEmail.current);
+   if(asGuest)await liveCheckoutRequest("session",{},true);
+   const data=await liveCheckoutRequest("bank-orders",{kind:"initial",language:"ja",requestKey:crypto.randomUUID(),consentAt,...(asGuest?{email:guestBankEmail.current}:{})},asGuest);
    if(!data.form || typeof data.orderId !== "string")throw Error("PAYMENT_UNAVAILABLE");
    postBankForm(data.form,data.orderId);
   } catch(e) {
@@ -248,6 +260,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
    }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):sheetWanted(rows)?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    <ConsentError en={en} consent={consent} />
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
+    email={rows.bank && guestBuyer ? {methods:["bank"],note:GUEST_BANK_EMAIL_NOTE,submit:async address=>{guestBankEmail.current=address;}} : undefined}
     onClose={()=>setSheet(null)} onChoose={next=>{
      const at=sheet; setSheet(null); if(!at)return;
      void (next==="card" && rows.card ? payByCard(at) : next==="bank" && rows.bank ? payByBank(at) : act("create",at));

@@ -5,6 +5,7 @@ import { applyValueCheck } from "@/lib/research/comparison-value";
 import { loadValueSnapshot, requestValueFigures } from "@/lib/research/value-check-server";
 import { after } from "next/server";
 import { buildReviewedTrial } from "@/lib/research/comparison-trial";
+import { enforcementEventsPublic, visibleRiskEvents } from "@/lib/research/comparison-events";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
@@ -31,9 +32,15 @@ export async function GET(request: Request) {
     // Valuation: Treasure Hunt's shared copy of its daily list (one copy for every member, value-check-server.ts), read beside the companies.
     // Without it every company's valuation is 未取得 and the overall verdict uses the remaining factors.
     const values = loadValueSnapshot().catch(() => null);
+    // SEC / DOJ events (owner pack fix-1213 §5-3): the operator accounts only, until COMPARISON_ENFORCEMENT_EVENTS makes them public.
+    const operator = member.status === "signed-in" && member.ownerAccount === true;
+    const enforcementShown = operator || enforcementEventsPublic();
     const companies = applyValueCheck(await Promise.all(selected.map(async (company, i) => {
       const t = performance.now();
-      try { return { ...company!, ...await loadComparisonFinancials(company!.ticker) }; } finally { each[i] = Math.round(performance.now() - t); }
+      try {
+        const figures = await loadComparisonFinancials(company!.ticker);
+        return { ...company!, ...figures, riskEvents: visibleRiskEvents(figures.riskEvents, enforcementShown) };
+      } finally { each[i] = Math.round(performance.now() - t); }
     })), await values);
     // A company without a figure yet goes first in the monitor's background work, after this answer is sent (no provider call).
     const missing = companies.filter(c => !c.valueCheck && !c.referenceEvaluation).map(c => c.ticker);
@@ -43,7 +50,7 @@ export async function GET(request: Request) {
     const total = Math.round(performance.now() - started), auth = Math.round(signedIn - started);
     // Speed (owner, Nov 18: about 20 seconds): where the time goes, per company, in the log (tickers and milliseconds only).
     console.info(`comparison timing total=${total}ms auth=${auth}ms ${tickers.map((t, i) => `${t}=${each[i]}ms`).join(" ")}`);
-    return Response.json({ ok: true, result: buildComparison(companies), validUntil: comparisonExpiresAt(member) },
+    return Response.json({ ok: true, result: { ...buildComparison(companies), enforcementEvents: enforcementShown }, validUntil: comparisonExpiresAt(member) },
       { headers: { ...headers, "Server-Timing": [`auth;dur=${auth}`, ...tickers.map((t, i) => `c${i + 1};desc="${t}";dur=${each[i]}`), `total;dur=${total}`].join(", ") } });
   } catch { return Response.json({ ok: false, error: "unavailable" }, { status: 503, headers }); }
 }

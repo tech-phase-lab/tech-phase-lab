@@ -6,6 +6,10 @@ import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import Phrases from "../phrases";
 import styles from "./styles.module.css";
+import { SNS_URLS } from "@/lib/research/sns-links";
+
+/** External audit F17 (Dec 12): the error-report answer links to RIZEL's X (the same account as the site's X button for each language). */
+const REPORT_ERROR_JA = "私のXアカウントから連絡してください。";
 
 const questions = [
   [
@@ -103,6 +107,6 @@ export default function Faq({ phoneRequest = false }: { phoneRequest?: boolean }
         </ol>
         <p>{ja ? "追加したアイコンから開いて、通知設定で通知をオンにできます。" : "Open the app from the new icon, then turn on notifications in the notification settings."}</p>
       </details>}
-      {questions.map(([questionJa, questionEn, answerJa, answerEn], index) => <details className={styles.card} key={questionJa}><summary><span className={styles.number}>{String(index + (phone ? 2 : 1)).padStart(2, "0")}</span><strong>{ja ? <Phrases text={questionJa} /> : questionEn}</strong></summary><p>{index === 4 ? (ja ? <>米国ハイテク株全般を取り扱っています。特に重点的に追っている銘柄は「<Link href="/research#monitored-companies">監視22銘柄リスト</Link>」で確認できます。</> : <>We cover US high-tech stocks broadly. For the companies we follow most closely, see our <Link href="/research#monitored-companies">22-stock watch list</Link>.</>) : ja ? answerJa : answerEn}</p></details>)}</div>
+      {questions.map(([questionJa, questionEn, answerJa, answerEn], index) => <details className={styles.card} key={questionJa}><summary><span className={styles.number}>{String(index + (phone ? 2 : 1)).padStart(2, "0")}</span><strong>{ja ? <Phrases text={questionJa} /> : questionEn}</strong></summary><p>{index === 4 ? (ja ? <>米国ハイテク株全般を取り扱っています。特に重点的に追っている銘柄は「<Link href="/research#monitored-companies">監視22銘柄リスト</Link>」で確認できます。</> : <>We cover US high-tech stocks broadly. For the companies we follow most closely, see our <Link href="/research#monitored-companies">22-stock watch list</Link>.</>) : answerJa === REPORT_ERROR_JA ? (ja ? <>私の<a href={SNS_URLS.ja.x} target="_blank" rel="noopener noreferrer">Xアカウント</a>から連絡してください。</> : <>Please contact me on <a href={SNS_URLS.en.x} target="_blank" rel="noopener noreferrer">X</a>.</>) : ja ? answerJa : answerEn}</p></details>)}</div>
   </ResearchToolShell>;
 }

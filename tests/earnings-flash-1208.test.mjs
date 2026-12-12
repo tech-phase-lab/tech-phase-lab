@@ -94,7 +94,7 @@ test("§3 (owner, Dec 9): one line per figure in the 見本's order, one guidanc
     ["売上高", "17.35億ドル"], ["EPS（希薄化後）", "−$0.65"], ["調整後EPS", "$0.57"], ["純損益", "−2.29億ドル"],
     ["粗利益率", "65.9%"], ["次期売上見通し", "17.19〜17.24億ドル"]]);
   assert.deepEqual(Object.keys(ja[0]).sort(), ["change", "key", "label", "value"], "nothing under the value");
-  assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr guide");
+  assert.equal(earningsFlashTable([snow], "en").at(-1).label, "Next-qtr rev. guide");
   assert.equal(earningsFlashTable([{ ...snow, facts: [{ key: "operating-income", ja: "営業損益", en: "Operating income / (loss)", value: "$-225.1M" }] }], "en")[0].label, "Op. income");
   // 調整後EPS（希薄化後） / Adjusted diluted EPS read 調整後EPS / Adj. EPS (owner, Dec 9)
   const adjusted = { ...snow, facts: [{ key: "adjusted-eps", ja: "調整後EPS（希薄化後）", en: "Adjusted diluted EPS", value: "$2.68" }] };

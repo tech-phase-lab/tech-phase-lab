@@ -31,7 +31,7 @@ export default function HomeScreen({identityReady=true,snapshot}:{identityReady?
  return <ToolShell home pc identityReady={identityReady}>{(locale,_deny,entitlement)=><Home key={epoch} locale={locale} entitlement={entitlement} thermometerSnapshot={current}/>}</ToolShell>;
 }
 export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapshot?:ThermometerSnapshot;locale:'ja'|'en';entitlement:Snapshot|null}) {
- const en=locale==='en',review=useReview(),live=useRisk(),pc=useDesktop();
+ const en=locale==='en',review=useReview(),live=useRisk(locale),pc=useDesktop();
  const {feed,status}=live;
  const available=status==='ready'&&feed?.state==='ready';
  // An earlier edition shown because today's is not out (owner, Nov 30): labelled with its own date.

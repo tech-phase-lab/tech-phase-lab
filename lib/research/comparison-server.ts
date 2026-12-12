@@ -85,7 +85,8 @@ export async function loadComparisonFinancials(ticker: string) {
  *  and 10-Q. Read once a week per company (the background job reads them in the company's own minute, prewarmComparison), so a user's
  *  comparison only reads the stored list. */
 // `ticker` is part of the cache key only. v1: Nov 29 (owner: real company-specific risk facts with their filing and date as weaknesses).
-const cachedEvents = unstable_cache((ticker: string, cik: string) => readCompanyRiskEvents(cik, secText), ["comparison-risk-events-v1"], { revalidate: 7 * 86400 });
+// v2: Dec 13 (owner pack fix-1213 §5-3): SEC / DOJ investigations and actions from the latest 10-K / 10-Q and recent 8-Ks.
+const cachedEvents = unstable_cache((ticker: string, cik: string) => readCompanyRiskEvents(cik, secText), ["comparison-risk-events-v2"], { revalidate: 7 * 86400 });
 /** At most EVENTS_WAIT_MS on a user's request: a company whose list is not stored yet is shown without it this time (the read goes on and
  *  stores it for the next viewer). A failed read claims nothing. */
 const EVENTS_WAIT_MS = 2500;

@@ -9,5 +9,9 @@ export const metadata: Metadata = {
  title: "RESOLUTE | When markets crash, when markets soar, stick to your rules",
  description: "Keep your investing rules on your phone for days when the market gets wild.",
  robots: publicPageRobots(),
+ // Link previews (owner pack ogp-1212): the page's own title and description, the finished card image, absolute URLs.
+ openGraph: { title: "RESOLUTE | When markets crash, when markets soar, stick to your rules", description: "Keep your investing rules on your phone for days when the market gets wild.", type: "website", siteName: "RESOLUTE", locale: "en_US", url: "https://techphase.app/resolute/lp/en",
+   images: [{ url: "https://techphase.app/og/og-resolute.png", width: 1200, height: 630, alt: "RESOLUTE" }] },
+ twitter: { card: "summary_large_image", title: "RESOLUTE | When markets crash, when markets soar, stick to your rules", description: "Keep your investing rules on your phone for days when the market gets wild.", images: ["https://techphase.app/og/og-resolute.png"] },
 };
 export default function Page() { return <LandingEn />; }

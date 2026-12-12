@@ -6,6 +6,7 @@
 // are left out (they are not buyers).
 import { periodOfMinor } from './paypal.mjs';
 
+const GUEST = /^guest_[a-f0-9]{64}$/;
 const METHOD = { paypal: 'PayPal', robotpayment: 'カード', 'robotpayment-bank': '銀行振込' };
 const jstDay = v => new Date(Date.parse(v) + 9 * 3600000).toISOString().slice(0, 10);
 const iso = value => value ? new Date(value).toISOString() : null;
@@ -72,21 +73,29 @@ export async function proBuyerList(pool, now = Date.now()) {
     const bankReady = (await client.query('SELECT to_regclass($1) IS NOT NULL AS ok', ['tech_phase_billing_live.bank_orders'])).rows[0]?.ok === true;
     const bank = bankReady ? (await client.query(`SELECT id,user_id,state,cancel_reason,requested_pay_by,pay_by,overpaid,late,paid_after_cancel,subscription_id,created_at
       FROM tech_phase_billing_live.bank_orders WHERE NOT (state='cancelled' AND cancel_reason='superseded') ORDER BY created_at,id`)).rows : [];
+    // PRO bought without logging in (020; absent before it is applied): the address the guest typed, for rows not claimed yet. A claimed
+    // purchase is the member's (its rows now carry the member's Clerk id) and reads as 会員 on the web side.
+    const guestReady = (await client.query('SELECT to_regclass($1) IS NOT NULL AS ok', ['tech_phase_billing_live.guest_buyers'])).rows[0]?.ok === true;
+    const guests = new Map(guestReady ? (await client.query(`SELECT guest_id,email FROM tech_phase_billing_live.guest_buyers WHERE claimed_at IS NULL`)).rows
+      .map(g => [g.guest_id, g.email]) : []);
     await client.query('COMMIT');
+    // Guest rows: no member id (the web side reads 区分 ゲスト and takes this address), and the status says the claim is still open.
+    const who = id => GUEST.test(id ?? '') ? { memberId: null, email: guests.get(id) ?? '' } : { memberId: id };
+    const unclaimed = (status, id) => GUEST.test(id ?? '') ? `${status}・アカウント未連携` : status;
     const paidBank = new Map(bank.filter(b => b.subscription_id).map(b => [b.subscription_id, b]));
     const list = rows.map(row => ({
       ...(row.provider === 'robotpayment-bank' ? { orderId: row.id, autoRenewal: '自動更新なし' } : {}),
-      memberId: row.user_id,
+      ...who(row.user_id),
       purchasedAt: iso(row.first_paid_at ?? row.created_at),
       lastPaidAt: iso(row.last_paid_at),
       plan: plan(row.currency, row.minor),
       method: METHOD[row.provider] ?? 'その他',
-      status: proStatus({ ...row, ...(paidBank.get(row.id) ?? {}), state: row.state, access_until: iso(row.access_until) }, now),
+      status: unclaimed(proStatus({ ...row, ...(paidBank.get(row.id) ?? {}), state: row.state, access_until: iso(row.access_until) }, now), row.user_id),
       accessUntil: iso(row.access_until),
       payments: row.payments ?? 0,
     }));
-    for (const b of bank.filter(b => !b.subscription_id)) list.push({ orderId: b.id, memberId: b.user_id, purchasedAt: iso(b.created_at), lastPaidAt: null,
-      plan: plan('JPY', 29800), method: '銀行振込', status: proBankStatus({ ...b, pay_by: day(b.pay_by), requested_pay_by: day(b.requested_pay_by) }, now),
+    for (const b of bank.filter(b => !b.subscription_id)) list.push({ orderId: b.id, ...who(b.user_id), purchasedAt: iso(b.created_at), lastPaidAt: null,
+      plan: plan('JPY', 29800), method: '銀行振込', status: unclaimed(proBankStatus({ ...b, pay_by: day(b.pay_by), requested_pay_by: day(b.requested_pay_by) }, now), b.user_id),
       accessUntil: null, payments: 0, autoRenewal: '自動更新なし' });
     return { version: 1, complete: true, total: list.length, generatedAt: new Date(now).toISOString(), rows: list };
   } catch (error) {

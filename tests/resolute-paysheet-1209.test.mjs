@@ -74,15 +74,17 @@ test('who sees card without an account: only while card is open to everyone (a g
   assert.equal(cardCheckoutAllowed(env, 'user_Someone'), false);
   // card-available answers guestCard only for a signed-out visitor; PRO reads `card` and (yearly) `proBank`.
   const live = read('../lib/membership/billing-live.ts');
-  assert.match(live, /reply\(\{card:allowed,bank:allowed&&bankCheckoutAllowed\(process\.env,userId\),proBank:allowed&&proBankCheckoutAllowed\(process\.env,userId\),guestCard:!userId&&guestCardCheckoutAllowed\(process\.env\)\}\)/);
+  assert.match(live, /reply\(\{card:Boolean\(userId\)&&allowed,bank:Boolean\(userId\)&&allowed&&bankCheckoutAllowed\(process\.env,userId\),proBank:Boolean\(userId\)&&allowed&&proBankCheckoutAllowed\(process\.env,userId\),guestCard:!userId&&guestCardCheckoutAllowed\(process\.env\),\n\s+\.\.\.\(!userId\?\{guestBank:guestBankCheckoutAllowed\(process\.env\),proGuest:guest\}:\{\}\)\}\)/);
 });
 
-test('web proxy: guests may create card orders (never bank); the audience gate and the owner/HQ refusal cover the guest path too', () => {
+test('web proxy: guests may create card orders (bank since Dec 12, behind its own gate); the audience gate and the owner/HQ refusal cover the guest path too', () => {
   const route = read('../app/api/resolute/live-payments/[...action]/route.ts');
   assert.match(route, /if \(guest && route === "card-orders" && !guestCardCheckoutAllowed\(process\.env\)\)\n\s+return Response\.json\(\{ error: "PAYMENT_DISABLED" \}, \{ status: 503, headers \}\);/);
-  assert.match(route, /\(guest \? \["session", "orders", "card-orders", "capture"\] :/);
-  assert.match(route, /\(route === "orders" \|\| route === "card-orders" \|\| path === "bank-orders"\) && userId\) \{/);
-  assert.doesNotMatch(route.match(/guest \? \[[^\]]+\]/)[0], /bank/);
+  assert.match(route, /\(guest \? \["session", "orders", "card-orders", "bank-orders", "capture"\] :/);
+  // Dec 12: guest bank orders, behind their own gate (guestBankCheckoutAllowed: guest card's gate, the bank flag, RESOLUTE_GUEST_BANK_ENABLED).
+  assert.match(route, /if \(guest && route === "bank-orders" && !guestBankCheckoutAllowed\(process\.env\)\)/);
+  assert.match(route, /\(route === "orders" \|\| route === "card-orders" \|\| route === "bank-orders"\) && userId\) \{/);
+  assert.match(route.match(/guest \? \[[^\]]+\]/)[0], /bank-orders/, 'Dec 12: guest bank orders (the sheet sends the address with them)');
 });
 
 async function ledger(t, files = ['036_bank_orders.sql', '037_guest_card_buyers.sql']) {
@@ -148,7 +150,8 @@ test('guest card end to end: order (no address on the form) → notice with em �
   const call = (path, payload) => http(new Request('https://api.test/internal/v1/live-payments/' + path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(payload)}));
   const made = await call('guest/card-orders', body());
   assert.equal(made.status, 200); assert.equal((await made.json()).form.action, 'https://credit.j-payment.co.jp/link/creditcard');
-  assert.equal((await call('guest/bank-orders', body())).status, 404);
+  // Dec 12: guest bank orders exist, but only with the bank switch on (this engine has card only) and with the address.
+  assert.equal((await call('guest/bank-orders', body())).status, 503);
   assert.equal((await call('guest/card-confirm', {orderId: order.orderId, gid: '1'})).status, 404);
 });
 
@@ -241,7 +244,7 @@ test('guest card receipt: the existing receipt with the 引き継ぎ link goes t
 test('back from ROBOT PAYMENT without an account: the shared return page hands a RESOLUTE order to its purchase-complete page as a guest', async () => {
   const page = read('../app/research/account/billing/page.tsx');
   const compiled = ts.transpileModule(page, {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX}}).outputText;
-  let user = null; const m = {exports: {}};
+  let user = null, guestCookie = false; const m = {exports: {}};
   new Function('require', 'module', 'exports', compiled)(name => {
     if (name === '@clerk/nextjs/server') return {auth: async () => ({userId: user})};
     if (name === 'next/navigation') return {notFound: () => { throw Error('404'); }, redirect: path => { throw Error('REDIRECT:' + path); }};
@@ -251,12 +254,20 @@ test('back from ROBOT PAYMENT without an account: the shared return page hands a
     if (name === '@/services/tech-phase-billing/live-http.mjs') return {liveEnabled: () => true};
     if (name === './screen') return {default: function Screen() { return null; }};
     if (name === './guest-card-return') return {default: function GuestCardReturn() { return null; }};
+    if (name === 'next/headers') return {cookies: async () => ({has: name => guestCookie && name === '__Host-tech-phase-pro-guest'})};
+    if (name === '@/lib/membership/pro-guest') return {PRO_GUEST_COOKIE: '__Host-tech-phase-pro-guest'};
     return require(name);
   }, m, m.exports);
   const call = search => m.exports.default({searchParams: Promise.resolve(search)});
   assert.equal((await call({cod: COD, gid: '1', em: 'x@example.com'})).type.name, 'GuestCardReturn');
   await assert.rejects(call({cod: 'P' + COD.slice(1)}), /REDIRECT:\/research\/account/, 'PRO needs the account as before');
   await assert.rejects(call({}), /REDIRECT:\/research\/account/);
+  // Dec 12, PRO bought without logging in: a browser with the PRO guest token comes back the same way (card P code, PayPal, bank form).
+  guestCookie = true;
+  assert.equal((await call({cod: 'P' + COD.slice(1)})).type.name, 'GuestCardReturn');
+  assert.equal((await call({billing: '12345678-1234-4234-8234-123456789abc'})).type.name, 'GuestCardReturn');
+  assert.equal((await call({})).type.name, 'GuestCardReturn');
+  guestCookie = false;
   user = 'user_M1'; assert.equal((await call({cod: COD})).type.name, 'Screen', 'a member goes on as before');
   // The hand-off: the page language kept on this device, guest=1, ROBOT PAYMENT's query (it may carry em) dropped from the address bar.
   const hand = read('../app/research/account/billing/guest-card-return.tsx');

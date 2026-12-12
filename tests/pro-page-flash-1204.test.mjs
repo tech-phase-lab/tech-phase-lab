@@ -34,7 +34,7 @@ const legalStubs = {
   "../legal/agree-button": { default: () => createElement("button", { "data-agree": "" }) },
   "../legal/consent-check": { ConsentCheck: () => createElement("label", { "data-consent": "gold" }), ConsentError: () => null, useConsent: () => ({ agreedAt: null, require: () => null, restore: () => {} }) },
 };
-const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, ...legalStubs });
+const offer = load("../app/research/pro-offer-card.tsx", { "next/link": link, "./price-font": { priceFont: { variable: "price-font" } }, "./pay-sheet": { default: () => null }, "@/lib/research/account-return": { rememberAccountReturn: () => {} }, "@/lib/membership/pro-guest-client": {}, ...legalStubs });
 const cards = load("../app/research/plan-cards.tsx", { "./pro-offer-card": offer, "./price-font": { priceFont: { variable: "price-font" } } });
 
 function proPage(member = {}, cardAvailable = false) {
@@ -68,7 +68,8 @@ test("/research/pro: the FREE card under the PRO card for FREE and signed-out re
   // Signed out: the same 「申し込む」 and gold consent row as card members, never the old PayPal-only form (it signs in first).
   assert.match(out, /data-consent="gold"[\s\S]*data-subscribe="">申し込む</);
   assert.doesNotMatch(out, /PayPalで申し込む|data-agree|underlined|data-card-pending/);
-  assert.match(read("../app/research/account/screen.tsx"), /<ProOfferCard ja=\{ja\} signInHref="\/research\/account">/);
+  // Dec 12: the same card and button; with PRO without logging in on, guest opens the sheet instead of signing in.
+  assert.match(read("../app/research/account/screen.tsx"), /<ProOfferCard ja=\{ja\} signInHref="\/research\/account" guest=\{guestCheckout \?\? undefined\}>/);
   assert.doesNotMatch(proPage({ plan: "pro" }), /data-free-card/);
 });
 

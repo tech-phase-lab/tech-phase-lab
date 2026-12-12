@@ -86,7 +86,7 @@ test('the profile has one 「出典」 with its 確認日 and every profile sour
 test('the stock search page: one note in the footer, none in the map, the 企業情報・公式資料 drawer kept', () => {
   assert.equal(sourceList.SOURCES_NOTE.ja, NOTE_JA);
   const directory = read('app/research/stocks/stock-directory.tsx');
-  assert.match(directory, /<footer className=\{styles\.footer\}><span>TECH PHASE RESEARCH<\/span><p>\{t\(SOURCES_NOTE\.ja, SOURCES_NOTE\.en\)\}<\/p><\/footer>/);
+  assert.match(directory, /<footer className=\{styles\.footer\}><span>TECH PHASE RESEARCH<\/span>\{profile && <p>\{t\(SOURCES_NOTE\.ja, SOURCES_NOTE\.en\)\}<\/p>\}<\/footer>/); // external audit F01: not under a bare result list
   assert.ok(!directory.includes('検索結果は企業識別用'));
   assert.match(directory, /企業情報・公式資料/);
   const workspace = read('app/research/stocks/market-workspace.tsx');

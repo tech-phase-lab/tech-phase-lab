@@ -399,7 +399,10 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
   const best=ranked[0],next=ranked[1],gap=best.total!-next.total!;
   // The sentence speaks only of the business factors (owner, Nov 29): never valuation or the share price, which stay in the scores, the
   // radar and the title's total. Each factor is said with the company's own figure, so the sentence carries the facts, not a bare ranking.
-  const business=(r:typeof best)=>r.scores.filter(s=>FUNDAMENTAL_IDS.includes(s.id) && s.value!==null);
+  // External audit A3-3 (Dec 12): a negative simple FCF or operating margin is never said as the factor a company "is ahead in" or its
+  // strongest point (AEHR was "ahead" at −9.4% and then warned about the same negative figure); its weakness line says it instead.
+  const negativeFigure=(c:Financials,id:ScoreId)=>(id==="cash" && finite(c.quarterFcfMargin) && c.quarterFcfMargin<0) || (id==="profitability" && finite(c.quarterOperatingMargin) && c.quarterOperatingMargin<0);
+  const business=(r:typeof best)=>r.scores.filter(s=>FUNDAMENTAL_IDS.includes(s.id) && s.value!==null && !negativeFigure(r.c,s.id));
   const score=(r:typeof best,id:ScoreId)=>r.scores.find(s=>s.id===id);
   // The business factors where `r` is ahead of every company in `others` on the same yardstick, largest lead first.
   const edges=(r:typeof best,others:typeof ranked)=>business(r).flatMap(s=>{
@@ -413,7 +416,8 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
     const m=ja || /^[A-Z]{2}/.test(raw) ? raw : raw.charAt(0).toLowerCase()+raw.slice(1);
     // A figure that already names its factor is said once (「自己資本比率 7.8%」, not 「自己資本比率（自己資本比率 7.8%）」).
     const name=factorName(s.id,s.kind,lang);
-    return ja?(m.startsWith(name) ? m : `${name}（${m}）`):`${name} (${m})`;
+    // Owner pack fix-1213 §5-4: in Japanese no brackets, 「流動比率 7.15倍・借入なしの財務の余力」 (the figure, then 「の」 and the factor).
+    return ja?(m.startsWith(name) ? m : `${m}の${name}`):`${name} (${m})`;
   }),ja);
   if(mixed && (gap<0.3 || alternative(best.c))) {
     const alt=companies.filter(alternative).map(c=>c.ticker), std=companies.filter(c=>!alternative(c)).map(c=>c.ticker);
@@ -443,7 +447,7 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
   // The runner-up: its own strength against the leader, and its weakness as the one caution; otherwise the leader's weakness.
   const counter=edges(next,[best]).slice(0,1), nextWeak=weakness(next), bestWeak=weakness(best);
   let second="";
-  if(counter.length && nextWeak) second=ja?`${next.c.ticker}は${phrase(next,counter)}が強みですが、${cautionClause(nextWeak,lang)}。`:`${next.c.ticker} is stronger in ${phrase(next,counter)}, but ${cautionClause(nextWeak,lang)}.`;
+  if(counter.length && nextWeak) second=ja?`${next.c.ticker}は${phrase(next,counter)}が強みですが、${cautionClause(nextWeak,lang)}。`:`${next.c.ticker} scores higher on ${phrase(next,counter)}, but ${cautionClause(nextWeak,lang)}.`;
   else if(bestWeak) second=ja?`ただし、${best.c.ticker}は${cautionClause(bestWeak,lang)}。`:`However, ${cautionClause(bestWeak,lang).replace(/^its /,`${best.c.ticker}'s `).replace(/^watch /,`watch ${best.c.ticker}'s `)}.`;
   else if(counter.length) second=ja?`${next.c.ticker}は${phrase(next,counter)}で上回ります。`:`${next.c.ticker} is ahead in ${phrase(next,counter)}.`;
   return {title:ja?`${best.c.ticker} が優位`:`${best.c.ticker} leads`,leader:best.c.ticker,description:ja?`${periods}${first}${second}`:`${periods}${first} ${second}`.trim(),note};

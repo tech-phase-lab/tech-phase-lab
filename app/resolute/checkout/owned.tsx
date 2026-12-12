@@ -28,6 +28,8 @@ export function readCardAvailable(): Promise<boolean> {
    page.__resoluteBankFlag = body?.card === true && body?.bank === true;
    // Signed out: whether card without an account is open (owner pack resolute-paysheet-1209 §3; audience everyone only).
    page.__resoluteGuestCard = body?.card !== true && body?.guestCard === true;
+   // Signed out: whether bank transfer without an account is open (owner order Dec 12; the sheet then asks for an address).
+   (page as { __resoluteGuestBank?: boolean }).__resoluteGuestBank = body?.card !== true && body?.guestBank === true;
    return body?.card === true;
   })
   .catch(() => false);
@@ -36,6 +38,11 @@ export function readCardAvailable(): Promise<boolean> {
 export function readGuestCardAvailable(): Promise<boolean> {
  const page = window as unknown as { __resoluteGuestCard?: boolean };
  return readCardAvailable().then(() => page.__resoluteGuestCard === true, () => false);
+}
+/** Bank transfer without an account (signed out, owner order Dec 12), from the same one read. Any failure is "no bank". */
+export function readGuestBankAvailable(): Promise<boolean> {
+ const page = window as unknown as { __resoluteGuestBank?: boolean };
+ return readCardAvailable().then(() => page.__resoluteGuestBank === true, () => false);
 }
 /** `enabled` false: no read (null). */
 export function useGuestCardAvailable(enabled: boolean): boolean | null {

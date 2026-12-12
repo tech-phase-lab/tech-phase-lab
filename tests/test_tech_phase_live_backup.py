@@ -238,7 +238,7 @@ class TechPhaseLiveBackupTests(unittest.TestCase):
             listed = sorted(required + extra)
             self.assertEqual(backup.expected_inventory(listed), tuple(listed))
         self.assertIsNone(backup.expected_inventory(sorted(required + ['signup_mails', 'unreviewed'])))
-        for migration in ('015_signup_mail.sql', '016_card_payment_mails.sql', '018_pro_bank_orders.sql', '019_pro_renewal_mails.sql'):
+        for migration in ('015_signup_mail.sql', '016_card_payment_mails.sql', '018_pro_bank_orders.sql', '019_pro_renewal_mails.sql', '020_pro_guest_buyers.sql'):
             text = (Path(__file__).resolve().parents[1] / 'db' / 'tech-phase' / migration).read_text()
             created = re.findall(r'CREATE TABLE IF NOT EXISTS %1\$I\.(\w+)', text)
             self.assertTrue(created)

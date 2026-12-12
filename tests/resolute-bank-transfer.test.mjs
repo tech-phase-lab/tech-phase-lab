@@ -150,7 +150,8 @@ test('bank transfer end to end: order → 受付 (account, no access) → 入金
     merchantId: 'M', getUser: async id => account(id), now: () => clock, card: rp.robotPaymentConfig(BANK)});
   assert.deepEqual(await engine.bankPending('user_B1'), {available: true, orderId: null, sandbox: false});
   await assert.rejects(engine.bankCreate('user_B1', body({language: 'en'})), /INVALID_PAYMENT_INPUT/);
-  await assert.rejects(engine.bankCreate('guest_' + 'a'.repeat(64), body()), /AUTH_REQUIRED/);
+  // A guest bank order needs guest checkout and 037 (Dec 12: the e-mail step; tests/pro-guest-checkout-1212.test.mjs).
+  await assert.rejects(engine.bankCreate('guest_' + 'a'.repeat(64), body()), /PAYMENT_DISABLED/);
   const first = body(), order = await engine.bankCreate('user_B1', first);
   assert.equal(order.state, 'created'); assert.equal(order.quote.provider, 'robotpayment-bank'); assert.equal(order.quote.minor, 7980);
   assert.equal(order.form.action, 'https://credit.j-payment.co.jp/link/bankcheck'); assert.equal(order.form.fields.am, '7980'); assert.equal(order.form.fields.exp, '20261227');
@@ -205,7 +206,7 @@ test('bank transfer end to end: order → 受付 (account, no access) → 入金
   assert.equal(made.status, 200); const madeBody = await made.json();
   assert.equal((await (await call('bank-pending')).json()).orderId, null, 'no 受付 yet: nothing waits');
   assert.equal((await (await call('bank-orders/' + madeBody.orderId)).json()).bank.status, 'preparing');
-  assert.equal((await call('guest/bank-orders', 'POST', body())).status, 404);
+  assert.equal((await call('guest/bank-orders', 'POST', body())).status, 503, 'guest bank orders: only with guest checkout and 037 on');
 });
 
 test('a bank notice for a card order (its code sent to the bank form) is flagged and never grants', async t => {
@@ -381,7 +382,10 @@ test('お振込のご案内: checked data, the sample\'s words, amount and deadl
 
 test('お支払い方法 rows (owner pack resolute-paysheet-1209): member JA with bank = カード / PayPal / 銀行振込; English and guests never bank; PRO unchanged', async () => {
   const rows = await import('../app/resolute/pay-rows.ts');
-  assert.equal(rows.GUEST_BANK_TRANSFER, false, 'bank notices carry no address: the guest bank row waits for the owner\'s e-mail step');
+  // Dec 12: the e-mail step is built (pay-sheet.tsx EmailStep); the guest row then follows the server's guestBank answer only.
+  assert.equal(rows.GUEST_BANK_TRANSFER, true);
+  assert.deepEqual(rows.resoluteSheetRows({en: false, member: false, memberCard: false, guestCard: true, bank: false, guestBank: true}), {card: true, bank: true});
+  assert.deepEqual(rows.resoluteSheetRows({en: true, member: false, memberCard: false, guestCard: true, bank: false, guestBank: true}), {card: true, bank: false}, 'English: never bank');
   const r = o => rows.resoluteSheetRows({en: false, member: true, memberCard: true, guestCard: false, bank: true, ...o});
   assert.deepEqual(r({}), {card: true, bank: true});
   assert.deepEqual(r({en: true}), {card: true, bank: false});
@@ -498,7 +502,7 @@ test('entry, checkout, PC menu and return pages lead a waiting bank order to お
   const screen = read('../app/resolute/checkout/live-screen.tsx'), route = read('../app/api/resolute/live-payments/[...action]/route.ts');
   assert.match(screen, /if\(code==="BANK_PENDING"\)\{navigate\("\/resolute\/bank"\);return;\}/);
   assert.match(route, /if \(path === "bank-orders" && !bankCheckoutAllowed\(process\.env, userId\)\)/);
-  assert.match(route, /\(route === "orders" \|\| route === "card-orders" \|\| path === "bank-orders"\) && userId\) \{\n\s+if \(isOwnerAccount\(userId\) \|\| isHqAuditAccount\(userId\)\) return Response\.json\(\{ error: "ALREADY_PURCHASED" \}/);
+  assert.match(route, /\(route === "orders" \|\| route === "card-orders" \|\| route === "bank-orders"\) && userId\) \{\n\s+if \(isOwnerAccount\(userId\) \|\| isHqAuditAccount\(userId\)\) return Response\.json\(\{ error: "ALREADY_PURCHASED" \}/);
   const css = read('../app/resolute/lp/lp.module.css');
   assert.match(css, /\.pcBuy \{[^}]*white-space:nowrap/);
 });

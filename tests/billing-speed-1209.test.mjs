@@ -76,7 +76,7 @@ test("the account and PRO pages read the sign-in user once per server render", a
 
 test("PayPal: connections open with the first HTML, and the script download starts from this device's last id", () => {
   const render = read("../app/research/account/render.tsx");
-  assert.match(render, /billingAvailable && member\.status === "signed-in" \? PAYPAL_SDK_HOSTS : \[\]/);
+  assert.match(render, /billingAvailable && \(member\.status === "signed-in" \|\| guestCheckout\) \? PAYPAL_SDK_HOSTS : \[\]/);
   assert.match(render, /<link key=\{host\} rel="preconnect" href=\{host\} \/>/);
   const view = read("../app/research/account/account-view.tsx");
   assert.match(view, /const known = rememberedPaypalClient\(mode\);\s*if \(known\) hintPaypalSdk\(known\);\s*readPaypalClient\(mode, controller\.signal\)/);

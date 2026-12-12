@@ -146,3 +146,20 @@ test("a new earnings result puts a dot on the 「決算」 tab until that tab is
   const css = readFileSync(new URL("../app/research/news/news-feed.module.css", import.meta.url), "utf8");
   assert.match(css, /\.tabDot\{[^}]*background:#5dffb4/);
 });
+
+test("「決算の結果」 (calendar) never lists a monthly sales report, nor the earnings history (owner pack fix-1213 §6); 速報 still does", async () => {
+  const { earningsResults } = await import("../lib/research/earnings-results.ts");
+  const { mergeHistory, withResultHistory } = await import("../lib/research/earnings-results-history.ts");
+  const briefs = parseResultBriefs([november, avgo]);
+  // the owner's screen (Dec 12): 「12/10 20:27 TSMC 月次売上（2026年11月）」 above 「AVGO 決算速報（Q4 FY2026）」
+  const rows = earningsResults([], briefs);
+  assert.deepEqual(rows.map(row => row.ticker), ["AVGO"]);
+  assert.ok(rows.every(row => !/月次売上|monthly/i.test(`${row.title.ja} ${row.title.en}`)));
+  // the stored earnings history the calendar reads leaves it out; the 速報 page's own read keeps it for its 「月次売上」 row
+  const range = { from: "2026-12-01", to: "2026-12-31" };
+  assert.deepEqual(mergeHistory(range, briefs).map(brief => brief.ticker), ["AVGO"]);
+  assert.deepEqual(mergeHistory(range, briefs, { monthlySales: true }).map(brief => brief.ticker).sort(), ["AVGO", "TSM"]);
+  // 速報: a stored monthly report beyond the live seven days is still its own 「月次売上」 row
+  const flash = flashRows({ officialUpdates: [], items: [], analystUpdates: [], resultBriefs: parseResultBriefs([avgo]), resultHistory: withResultHistory([], parseResultBriefs([november])) }, {}, "ja");
+  assert.deepEqual(flash.map(row => [row.tickers[0], row.kind]).sort(), [["AVGO", "earnings"], ["TSM", "monthly"]]);
+});

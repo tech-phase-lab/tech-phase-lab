@@ -13,7 +13,7 @@ function load(path, stubs = {}) {
   new Function('require', 'module', 'exports', out)(id => id.endsWith('.module.css') ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : legalModule(id) ?? require(id), mod, mod.exports);
   return mod.exports;
 }
-const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null }, '@/lib/research/account-return': { rememberAccountReturn: () => {} } });
+const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null }, '@/lib/research/account-return': { rememberAccountReturn: () => {} }, '@/lib/membership/pro-guest-client': {} });
 const html = (ja, extra = {}) => renderToStaticMarkup(createElement(card.default, { ja, href: '/research/account?upgrade=1', ...extra }, createElement('i', null, 'features')));
 
 test('prices: JPY and USD, monthly and yearly, JA and EN, with the 12-month strike-through only for yearly', () => {
@@ -68,7 +68,7 @@ test('owner pack checkout-1203 (owner, Dec 7): every PRO purchase card has one �
 });
 test('the FREE card shows 0円 / 月 with the same price classes as PRO; no note under the cards', () => {
   const src = readFileSync(new URL('../app/research/plan-cards.tsx', import.meta.url), 'utf8');
-  assert.match(src, /styles\.priceRow\}><span className=\{styles\.priceN\}>\{t\("0円", "¥0"\)\}<\/span><span className=\{styles\.priceU\}>\{t\("\/ 月", "\/ month"\)\}/);
+  assert.match(src, /styles\.priceRow\}><span className=\{styles\.priceN\}>\{t\("0円", "\$0"\)\}<\/span><span className=\{styles\.priceU\}>\{t\("\/ 月", "\/ month"\)\}/);
   // Nov 27 (owner): the note under the cards is gone; the footer has the legal links and the billing screen keeps its own disclosure.
   assert.doesNotMatch(src, /PROプランは自動更新です|PRO renews automatically|Legal Notice|styles\.note/);
   assert.doesNotMatch(readFileSync(new URL('../app/research/account/account-view.tsx', import.meta.url), 'utf8'), /料金と規約を確認してから/);

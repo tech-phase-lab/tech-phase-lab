@@ -37,7 +37,7 @@ test("Stock Comparison: price momentum is scored and drawn but never listed; a s
   const summary = overallComparison([nvda, amd], "ja", compareNow).description;
   assert.doesNotMatch(summary, /株価|割安/);
   // Owner, Nov 29: the runner-up's edge is a business factor with its figure, never valuation (before: 「AMDは割安さが強みですが…」).
-  assert.match(summary, /AMDは財務の余力（流動比率 2\.72倍）が強みですが、平均株式数が6\.3%増えています。/);
+  assert.match(summary, /AMDは流動比率 2\.72倍の財務の余力が強みですが、平均株式数が6\.3%増えています。/);
 });
 
 test("listedTraits: a saved momentum bullet or a low-FCF strength is dropped; a missing weakness is filled only by a genuinely weak factor", () => {

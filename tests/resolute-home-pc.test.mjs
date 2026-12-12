@@ -22,7 +22,7 @@ test('リゼルの一言 on the home: title only, only when one is assigned, beh
  const section=read('app/resolute/home/shock-section.tsx');
  assert.ok(section.includes("{locale==='en'?'A word from RIZEL':'リゼルの一言'}"));
  assert.match(section,/feed\.quotes\.find\(q=>q\.id===article\.quoteId&&q\.approved\)/);
- assert.match(section,/if\(!quote\)return null;/);
+ assert.match(section,/if\(!quote \|\| !quoteShown\(quote\[locale\],locale\)\)return null;/); // Dec 12: never a Japanese line on the English page
  assert.match(section,/<p style=\{\{whiteSpace:'pre-line'\}\}>\{quote\[locale\]\.title\}<\/p><\/div><\/div>/,'the phone shows the title only (an owner-pick note keeps its line breaks)');
  assert.ok(read('app/resolute/news/screen.tsx').includes("{en?'A word from RIZEL':'リゼルの一言'}"));
  assert.ok(!read('app/resolute/news/screen.tsx').includes("'RIZELの一言'"));
