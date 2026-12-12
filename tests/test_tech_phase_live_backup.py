@@ -234,11 +234,11 @@ class TechPhaseLiveBackupTests(unittest.TestCase):
     def test_inventory_accepts_the_reviewed_mail_queues_from_015_and_016(self):
         # Dec 5: 015/016 added these two tables to the live ledger; the backup stopped with "unexpected PRO schema inventory".
         required = list(backup.TABLES)
-        for extra in (['signup_mails'], ['signup_mails', 'card_payment_mails'], ['signup_mails', 'card_payment_mails', 'member_erasures']):
+        for extra in (['signup_mails'], ['signup_mails', 'card_payment_mails'], ['signup_mails', 'card_payment_mails', 'member_erasures'], ['bank_orders'], ['bank_orders', 'pro_renewal_mails', 'signup_mails']):
             listed = sorted(required + extra)
             self.assertEqual(backup.expected_inventory(listed), tuple(listed))
         self.assertIsNone(backup.expected_inventory(sorted(required + ['signup_mails', 'unreviewed'])))
-        for migration in ('015_signup_mail.sql', '016_card_payment_mails.sql'):
+        for migration in ('015_signup_mail.sql', '016_card_payment_mails.sql', '018_pro_bank_orders.sql', '019_pro_renewal_mails.sql'):
             text = (Path(__file__).resolve().parents[1] / 'db' / 'tech-phase' / migration).read_text()
             created = re.findall(r'CREATE TABLE IF NOT EXISTS %1\$I\.(\w+)', text)
             self.assertTrue(created)
