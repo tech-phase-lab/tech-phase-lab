@@ -314,8 +314,9 @@ test('screens: exactly one checkout line behind the server flag, the account tog
   assert.match(view, /\/api\/resolute\/live-payments\/auto-renewal/);
   assert.throws(() => liveOrder({ orderId: randomUUID(), sandbox: false, state: 'created', expiresAt: new Date().toISOString(), autoRenewal: false,
     quote: { kind: 'initial', language: 'ja', currency: 'JPY', value: '7980', priceClass: 'launch' } }));
-  // The worker prints only {"enabled":false} while the flag is off (and exits 0, so the scheduled run stays green).
-  assert.match(read('../services/resolute-api/payments/renewal-worker.mjs'), /RESOLUTE_AUTO_RENEWAL_ENABLED !== 'true'/);
+  // The worker prints only {"enabled":false} while both switches are off (and exits 0, so the scheduled run stays green); PayPal
+  // charging follows RESOLUTE_AUTO_RENEWAL_ENABLED only (owner, Dec 13).
+  assert.match(read('../services/resolute-api/payments/renewal-worker.mjs'), /const paypalCharging = env\.RESOLUTE_AUTO_RENEWAL_ENABLED === 'true'/);
 });
 
 test('stop deadline: stopping by the day before the renewal date means no charge; the charge happens on the renewal date (JST)', async t => {

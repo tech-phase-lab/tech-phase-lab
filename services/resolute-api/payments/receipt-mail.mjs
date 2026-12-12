@@ -54,7 +54,7 @@ async function cardRecipient(pool,row) {
   if(found.length!==1||!email(found[0].email))throw Error('Card buyer address unavailable');
   return found[0].email;
 }
-export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,enabled=false,now=Date.now}) {
+export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,enabled=false,now=Date.now,storeId=null}) {
   return async()=>{
     const report={enabled,accepted:0,delivered:0,uncertain:0,blocked:0,errors:0};
     if(!enabled)return report;
@@ -89,7 +89,13 @@ export function receiptWorker({pool,paypal,provider,tokens,merchantId,origin,ena
         const recipientHash=hash(to),fromHash=hash(provider.from);
         const suppressed=await pool.query(`SELECT 1 FROM ${S}.guest_receipts WHERE recipient_hash=$1 AND last_event IN ('bounced','complained','suppressed') LIMIT 1`,[recipientHash]);
         if(suppressed.rows.length){await pool.query(`UPDATE ${S}.guest_receipts SET state='blocked' WHERE order_id=$1 AND state='ready'`,[row.order_id]);report.blocked++;continue;}
-        const mail=recoveryMail(row,tokens.issue(row),origin);
+        // A card order that registered the yearly automatic billing (owner order Dec 13): the mail names ROBOT PAYMENT's stop form and
+        // the two numbers, once 041 is applied and the plan is recorded (the same notice records it, just before this run).
+        let plan=null;
+        if(row.quote?.provider==='robotpayment'&&row.quote?.cardRenewal){
+          try{plan=(await pool.query(`SELECT rp_gid,rp_acid FROM ${S}.card_renewal_plans WHERE order_id=$1`,[row.order_id])).rows[0]??null;}catch{plan=null;}
+        }
+        const mail=recoveryMail(row,tokens.issue(row),origin,{plan,storeId});
         // Durable compare-and-set BEFORE sending. Workers cannot both send this order.
         const claim=await pool.query(`UPDATE ${S}.guest_receipts r SET state='attempting',recipient_hash=$2,from_hash=$3,attempts=attempts+1,checked_at=$4,next_check_at=$5
           WHERE order_id=$1 AND state='ready' AND EXISTS(SELECT 1 FROM ${S}.orders o WHERE o.id=r.order_id AND o.state='paid' AND o.user_id=o.guest_id) RETURNING order_id`,
