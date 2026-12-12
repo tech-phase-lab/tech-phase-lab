@@ -78,7 +78,7 @@ export function FreeCard({ ja }: { ja: boolean }) {
   return <article className={`${styles.freeCard} ${priceFont.variable}`} data-free-card="">
       <div className={styles.head}><span>FREE</span></div>
       <div className={styles.tabsSpacer} aria-hidden="true" />
-      <p className={styles.priceRow}><span className={styles.priceN}>{t("0円", "¥0")}</span><span className={styles.priceU}>{t("/ 月", "/ month")}</span></p>
+      <p className={styles.priceRow}><span className={styles.priceN}>{t("0円", "$0")}</span><span className={styles.priceU}>{t("/ 月", "/ month")}</span></p>
       <h3>{t("米国株を調べる、深く知る。", "Get to know US stocks.")}</h3>
       {groups(plans(ja).free, ja)}
     </article>;

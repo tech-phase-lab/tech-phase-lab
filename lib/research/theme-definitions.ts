@@ -7,7 +7,7 @@ export const GROUPS: readonly { id: GroupId; ja: string; en: string }[] = [
   { id: "finance", ja: "金融", en: "Financials" },
   { id: "health", ja: "ヘルスケア・バイオ", en: "Healthcare & biotech" },
   { id: "consumer", ja: "消費・小売", en: "Consumer & retail" },
-  { id: "defensive", ja: "高配当", en: "Dividend" },
+  { id: "defensive", ja: "高配当", en: "High dividend" },
   { id: "industrials", ja: "産業・防衛", en: "Industrials & defense" },
 ];
 export type ThemeDefinition = { id: string; group: GroupId; ja: string; en: string; tickers: readonly string[] };

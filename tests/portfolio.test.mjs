@@ -132,7 +132,7 @@ test("holdings never leave the browser: the screen stores them locally and sends
   const screen = await src("../app/research/portfolio/screen.tsx");
   assert.match(screen, /tickers=\$\{encodeURIComponent\(tickers\)\}/);
   assert.doesNotMatch(screen, /JSON\.stringify\(\{ holdings|body: JSON\.stringify\(holdings/);
-  assert.match(screen, /金額を伏せる/);
+  assert.match(screen, /t\("合計を隠す", "Hide totals"\)/); // external audit P32: the button hides the totals only
   const header = await src("../app/research/site-header.tsx");
   assert.match(header, /my\("\/research\/portfolio", "wallet"/);
   assert.ok(header.indexOf('heading(ja ? "マイページ"') > header.indexOf('heading(ja ? "リサーチ"'), "the My page group stays below Research");
