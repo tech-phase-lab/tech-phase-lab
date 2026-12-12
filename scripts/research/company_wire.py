@@ -569,6 +569,47 @@ INSIDER_FILING_EN = (
 )
 
 
+# Owner, Dec 13 (ハイテク速報 listed 「今週の米株：ブロードコム、チューイー、AVAVが上昇」 from HDFC Sky's "US Stocks This Week: Broadcom, Chewy,
+# AVAV Rally", 「今週注目のテクノロジーニュース：エヌビディア、ブロードコム、アドビに注目」, 「ウェイモ、タンパのサービス地域を拡大」 and
+# 「ブルックリンのパイオニア・ワークス、パランティアのパーティー開催に深く謝罪」 from TechCrunch's "Brooklyn's Pioneer Works says it's ‘deeply sorry'
+# for hosting Palantir party"): weekly round-ups and previews (WEEKLY_ROUNDUP_EN), a label and a bare list of names that rise, fall or are "in
+# focus" with nothing after but "this week" or "today" (ROUNDUP_LIST_EN, case-sensitive; a list followed by a reason is kept), a robotaxi
+# growing its service area inside a city it already serves (ROBOTAXI_AREA_EN; a launch in a new city is kept) and a third party apologising for, or facing a backlash over, hosting the company
+# (THIRD_PARTY_REACTION_EN; the company's own apology is kept) are not news about the company. The same patterns are in
+# lib/research/side-stories.ts, which also has the Japanese ones for stored rows; keep them in step (a test compares them).
+WEEKLY_ROUNDUP_EN = (
+    r"^\s*(?:(?:US|U\.S\.|American|Wall Street|global|tech|chip|AI)\s+)?(?:stocks?|shares|equities|markets?)\s+(?:this|last|of the"
+    r"|for the)\s+week\s*[:|–—-]|\b(?:stocks|names|tickers)\s+(?:that|which)\s+(?:rose|rallied|gained|jumped|climbed|soared|surged|fell|dropped"
+    r"|slid|sank|tumbled|plunged|moved)\b.{0,30}\bweek\b|\b(?:week.s|weekly)\s+(?:top\s+|biggest\s+|best\s+|worst\s+)?(?:gainers|losers|winners"
+    r"|movers|performers)\b|\b(?:top|biggest|best|worst)\s+(?:\d+\s+)?(?:gainers|losers|performers)\s+(?:of\s+)?(?:this|last|the)\s+week\b"
+    r"|\b(?:tech(?:nology)?|AI|chip|semiconductor|market|stock|business|earnings)\s+news\s+(?:to\s+watch|to\s+know|of\s+the\s+week|this\s+week"
+    r"|for\s+the\s+week)\b|\b(?:key|top|big|major|biggest)\s+(?:tech(?:nology)?\s+|AI\s+|market\s+)?(?:news|stories|headlines)\s+(?:this|of\s+the"
+    r"|for\s+the)\s+week\b|\band\s+more\s+to\s+watch\b|\bto\s+watch\s+(?:this|next)\s+week\b|\bvoices\s+this\s+week\b|\b(?:this|next"
+    r"|the)\s+week\s+(?:ahead\s+)?in\s+(?:tech|AI|stocks|markets|chips|semis)\b|^\s*(?:the\s+)?week\s+ahead\b|\bweek\s+ahead\s*[:|–—-]"
+)
+ROUNDUP_LIST_EN = (
+    r"^[^:：]{3,70}[:：]\s*(?:[Ss]potlight on\s+|[Ff]ocus on\s+)?[A-Z][\w.&'’-]*(?:\s[A-Z][\w.&'’-]*)?,\s+[A-Z][\w.&'’-]*(?:\s[A-Z][\w.&'’-]*)?(?:,"
+    r"\s+|,?\s+(?:and|&)\s+)[A-Z][\w.&'’-]*(?:\s[A-Z][\w.&'’-]*)?(?:,\s+(?:(?:and|&)\s+)?[A-Z][\w.&'’-]*(?:\s[A-Z][\w.&'’-]*)?|,?\s+(?:and"
+    r"|&)\s+[A-Z][\w.&'’-]*(?:\s[A-Z][\w.&'’-]*)?)*(?:\s+(?:[Rr]all(?:y|ies)|[Rr]ises?|[Gg]ains?|[Jj]umps?|[Cc]limbs?|[Ss]urges?|[Ss]oars?"
+    r"|[Ff]alls?|[Dd]rops?|[Ss]lides?|[Ss]inks?|[Tt]umbles?|[Ll]eads?|[Ii]n [Ff]ocus|[Ii]n the [Ss]potlight|[Uu]nder the [Ss]potlight"
+    r"|[Ii]n [Vv]iew|[Tt]o [Ww]atch)\b(?:\s+(?:[Tt]his|[Ll]ast)\s+[Ww]eek|\s+[Tt]oday|\s+(?:[Oo]n\s+)?(?:Mon|Tues|Wednes|Thurs"
+    r"|Fri)day)?\s*[.!]?\s*$)"
+)
+ROBOTAXI_AREA_EN = (
+    r"\b(?:Waymo|Zoox|Cruise|robo-?taxis?|driverless|self-driving|autonomous (?:ride|vehicle|car)s?)\b.{0,80}\b(?:expand\w*|extend\w*|grow\w*"
+    r"|widen\w*|enlarg\w*|broaden\w*|doubl\w*)\b.{0,60}\b(?:service (?:area|zone|territory|map|footprint|boundar\w+)|coverage(?: area| zone| map)?"
+    r"|operating (?:area|zone)|geofence|square[- ]miles?)\b|\b(?:expand\w*|extend\w*|grow\w*|widen\w*|enlarg\w*|broaden\w*"
+    r"|doubl\w*)\b.{0,40}\b(?:robo-?taxis?|driverless|self-driving|Waymo|Zoox)\b.{0,30}\b(?:service (?:area|zone|territory|map|footprint)"
+    r"|coverage(?: area| zone| map)?|operating (?:area|zone)|geofence)\b|\b(?:Waymo|Zoox|Cruise)\b.{0,40}\b(?:expand\w*|extend\w*"
+    r"|grow\w*)\s+(?:its\s+)?[A-Z][\w.'’-]*(?:\s[A-Z][\w.'’-]*)?\s+(?:robotaxi\s+)?(?:service|coverage)\s*$"
+)
+THIRD_PARTY_REACTION_EN = (
+    r"\b(?:apologi[sz](?:e|es|ed|ing)|apology|sorry|regrets?)\b.{0,40}\b(?:for|over|after)\s+(?:hosting|holding|throwing|renting|accepting"
+    r"|sponsoring|inviting|booking)\b|\b(?:backlash|boycott\w*|outcry|protests?|open letter|fallout)\b.{0,60}\b(?:after|over|for)\s+(?:(?:it"
+    r"|they)\s+)?(?:hosting|hosted|holding|held|throwing|threw|renting|rented|accepting|accepted|booking|booked|sponsoring|sponsored)\b"
+)
+
+
 # Owner, Nov 15 (注目トピック showed 「GILT投資家にSBS法律事務所と…詐欺調査参加の機会」): a law firm advertising a shareholder
 # investigation or class action is not news, whatever the firm. Caught by the firm's name or by the solicitation wording; news
 # about a lawsuit itself ("SEC sues …", "Intel shareholders sue after 29% drop", "Apple faces class action over …") is kept.
@@ -668,6 +709,11 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     (FUND_HOLDINGS_EN, re.I),
     # Audit Dec 8 (A3): insiders' share filings (Form 4 notices, gifts of shares, shares withheld for taxes). INSIDER_FILING in wire-stories.ts.
     (INSIDER_FILING_EN, re.I),
+    # Owner, Dec 13: weekly round-ups and name lists, robotaxi service-area changes, third parties' reactions. lib/research/side-stories.ts.
+    (WEEKLY_ROUNDUP_EN, re.I),
+    (ROUNDUP_LIST_EN, 0),
+    (ROBOTAXI_AREA_EN, re.I),
+    (THIRD_PARTY_REACTION_EN, re.I),
 ))
 # Owner, Nov 20 (「いらないニュース全排除で」, 速報 showed a market live blog, a "3 Taiwanese small-cap stocks" list, a stock-split explainer,
 # "Intel 18A vs. TSMC N2: How to Read the Chip Claims" and "Anthropic IPO: Here's What Its Spending Commitments Mean to …"): market live
