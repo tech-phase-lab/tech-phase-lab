@@ -104,18 +104,21 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
   for (const story of wireStories(wire, lang, WATCH_TICKERS)) {
     rows.push({ id: `wire:${story.id}`, kind: "news", tickers: story.tickers, title: story.title, url: story.url, source: story.publisher, at: story.at, timeKind: "published" });
   }
+  // A monthly sales report (TSMC; owner, Dec 10): not 決算. Its own row kind and the earnings rows' layout, never 「TSMC 月次売上…｜TSMC …」.
+  // earningsResults leaves it out (owner pack fix-1213 §6), so it is read here from the briefs themselves.
+  const monthsListed = new Set<string>();
+  for (const brief of briefs.toSorted((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt))) {
+    if (brief.kind !== "earnings" || !isMonthlySales(brief) || monthsListed.has(`${brief.ticker}|${brief.period}`)) continue;
+    const monthly = monthlySalesFlash(brief, lang);
+    if (!monthly) continue;
+    monthsListed.add(`${brief.ticker}|${brief.period}`);
+    const { footnote, ...headline } = monthly;
+    rows.push({ id: `earnings:flash-${brief.id}`, kind: "monthly", tickers: [brief.ticker],
+      title: `${monthly.period}${ja ? "：" : ": "}${monthly.figures.join(ja ? "・" : " · ")}`,
+      body: monthly.table.map(line => `${line.label} ${line.value}`).join("\n"), at: brief.publishedAt, timeKind: "published", source: brief.publisher,
+      flash: { ...headline, footnote } });
+  }
   for (const row of earningsResults(official, briefs)) {
-    // A monthly sales report (TSMC; owner, Dec 10): not 決算. Its own row kind and the earnings rows' layout, never 「TSMC 月次売上…｜TSMC …」.
-    const monthlyBrief = briefs.find(brief => isMonthlySales(brief) && row.id === `flash-${brief.id}`);
-    const monthly = monthlyBrief ? monthlySalesFlash(monthlyBrief, lang) : null;
-    if (monthly) {
-      const { footnote, ...headline } = monthly;
-      rows.push({ id: `earnings:${row.id}`, kind: "monthly", tickers: [row.ticker],
-        title: `${monthly.period}${ja ? "：" : ": "}${monthly.figures.join(ja ? "・" : " · ")}`,
-        body: monthly.table.map(line => `${line.label} ${line.value}`).join("\n"), at: row.releasedAt, timeKind: "published", source: row.sourceName,
-        flash: { ...headline, footnote } });
-      continue;
-    }
     const result = ja ? row.result.ja : row.result.en;
     // Every announced result is listed, as on the calendar (owner, Oct 22: Tesla, Meta and Lam Research were missing).
     if (ja && !row.result.ja) continue;

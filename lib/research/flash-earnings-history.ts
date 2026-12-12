@@ -19,7 +19,8 @@ function refresh(now: number): Promise<ResultBrief[]> {
       if (!range) return kept?.briefs ?? [];
       // Loaded on first use: the server-only monitor reader stays out of the route's other answers (and of its tests).
       const { loadEarningsHistory } = await import("./earnings-history-server");
-      const { resultBriefs, complete } = await loadEarningsHistory(range, 5_000);
+      // The monthly sales reports too: 速報 lists them as its own 「月次売上」 rows (never under 「決算」).
+      const { resultBriefs, complete } = await loadEarningsHistory(range, 5_000, { monthlySales: true });
       // A monitor outage never replaces a complete earlier answer with the backfill alone.
       if (complete || !kept?.complete) kept = { at: Date.now(), complete, briefs: resultBriefs.filter(brief => brief.kind === "earnings") };
       else kept = { ...kept, at: Date.now() - FRESH_MS + RETRY_MS };

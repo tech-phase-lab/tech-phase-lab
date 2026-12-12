@@ -182,8 +182,9 @@ print(json.dumps(payload))`]).toString());
     [['売上高（10月）', '5,869億台湾ドル', '+59.7%', '前月比 +14.7%'], ['年初来（1〜10月）', '44,856億台湾ドル', '+43.3%', null]]);
   const quarter = { ...brief, id: '9', researchId: 'ir-flash-9', period: 'Q3 2026', publishedAt: '2026-11-11T05:00:00.000+00:00' };
   assert.equal(oneResultPerQuarter([brief, quarter]).length, 2, 'never merged with a quarterly result');
-  assert.match(earningsResults([], [brief])[0].title.ja, /月次売上（2026年10月）/);
-  assert.equal(earningsResults([], [brief, quarter]).length, 2, 'two rows in the calendar');
+  // owner pack fix-1213 §6: a monthly sales report is never a row of 「決算の結果」; the quarter stays
+  assert.equal(earningsResults([], [brief]).length, 0);
+  assert.deepEqual(earningsResults([], [brief, quarter]).map(row => row.id), ['flash-9'], 'only the quarter in the calendar');
 });
 
 test('a figure the release does not print reads 「資料に記載なし」 (Alphabet: no gross margin, no quarterly outlook), and stays out of the copy', () => {

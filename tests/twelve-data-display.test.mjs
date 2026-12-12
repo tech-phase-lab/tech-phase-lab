@@ -97,7 +97,7 @@ test("the actual cards render seven-axis status, bars, provider metrics and comp
   const input=`import React from ${JSON.stringify(reactURL)};
     import {comparisonScores,comparisonMetric,listedTraits,comparisonLeaders,comparisonAvailability,hasRecentBalance,hasRecentQuarter,radarPoint,compositeScore} from ${JSON.stringify(scoreURL)};
     import {VALUE_LABELS,valueAsOfLine,valueCheckItem} from ${JSON.stringify(new URL("../lib/research/comparison-value.ts",import.meta.url).href)};
-    const styles=new Proxy({}, {get:(_,key)=>String(key)});const companyColors=["#ddc38a","#9ed8c3","#a5badf"];const colorOf=(index,offset=0)=>companyColors[(index+offset)%companyColors.length];
+    const styles=new Proxy({}, {get:(_,key)=>String(key)});const companyColors=["#ddc38a","#9ed8c3","#a5badf"];const colorOf=(index,offset=0)=>companyColors[(index+offset)%companyColors.length];const shownScore=value=>value===null?null:1+0.8*value;
     ${functions}\nexport {CompanyScoreCard,ScoreOverview,ScoreHeadline,StatusOverlay};`;
   const compiled=await transform(input,{filename:"comparison-render-check.tsx",jsc:{parser:{syntax:"typescript",tsx:true},transform:{react:{runtime:"classic"}},target:"es2022"},module:{type:"es6"}});
   const {CompanyScoreCard,ScoreOverview,ScoreHeadline,StatusOverlay}=await import(`data:text/javascript;base64,${Buffer.from(compiled.code).toString("base64")}`);
@@ -134,10 +134,10 @@ test("sample and production summaries use complete seven-factor scores and groun
     assert.doesNotMatch(result.description,/\/10|全社にそろう|every company has|総合点を押し上げ/);
   }
   // Owner, Nov 29: business factors only, each with its figure (before: 「…DEMO-Bは株価の勢いが強みですが…」).
-  assert.equal(overallComparison(companies.slice(0,2),"ja",now).description,"DEMO-Aは財務の余力（流動比率 2.10倍）と資金を生む力（簡易FCF率 18.0%）で大きく上回ります。DEMO-Bは成長性（売上前年比 +65.0%）が強みですが、簡易FCFがマイナス（売上比 -6.0%）です。");
+  assert.equal(overallComparison(companies.slice(0,2),"ja",now).description,"DEMO-Aは流動比率 2.10倍の財務の余力と簡易FCF率 18.0%の資金を生む力で大きく上回ります。DEMO-Bは売上前年比 +65.0%の成長性が強みですが、簡易FCFがマイナス（売上比 -6.0%）です。");
   // When the runner-up has no strength of its own, the one caution is the leader's weakness (here its margin decline).
   const low={...companies[0],ticker:"LOW",quarterRevenueGrowth:companies[0].quarterRevenueGrowth-40,preparedAnalysis:{...companies[0].preparedAnalysis,items:[]}};
-  assert.match(overallComparison([companies[0],low],"ja",now).description,/^DEMO-Aは成長性（.+）で大きく上回ります。ただし、DEMO-Aは営業利益率が38\.0%から32\.0%に下がっています。$/);
+  assert.match(overallComparison([companies[0],low],"ja",now).description,/^DEMO-Aは.+の成長性で大きく上回ります。ただし、DEMO-Aは営業利益率が38\.0%から32\.0%に下がっています。$/);
   assert.match(overallComparison([companies[0],low],"en",now).description,/^DEMO-A is well ahead in growth \(.+\)\. However, DEMO-A's operating margin fell from 38\.0% to 32\.0%\.$/);
   const later=currentComparisonAnalysis(companies[1],now+8*86400000); // statistics older than a week (owner, Nov 26: kept a week)
   assert.ok(!later.items.some(i=>i.id==="debt-cash"));

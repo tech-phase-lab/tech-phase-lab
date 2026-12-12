@@ -242,13 +242,24 @@ export function earningsTable(facts: ResultFact[], consensus: EpsConsensus | nul
 /** The collapsed row keeps its EPS names (owner, Nov 28: the list rows stay as they are). */
 const HEADLINE_NAMES: Record<string, { ja: string; en: string }> = { eps: { ja: "EPS（GAAP）", en: "EPS (GAAP)" }, "adjusted-eps": { ja: "調整後EPS", en: "Adjusted EPS" } };
 
-/** One line for the collapsed row: revenue (with its change), the EPS (adjusted first), and the net result. */
-export function headline(facts: ResultFact[], lang: "ja" | "en"): string | null {
+/** The collapsed row's figures in order: revenue (with its change), the EPS (adjusted first), and the net result. */
+export function headlineParts(facts: ResultFact[], lang: "ja" | "en"): string[] {
   const { results } = earningsTable(facts);
   const pick = ["revenue", results.some(r => r.key === "adjusted-eps") ? "adjusted-eps" : "eps", "net-income"];
-  const parts = pick.map(key => results.find(r => r.key === key)).filter((r): r is TableRow => !!r)
+  return pick.map(key => results.find(r => r.key === key)).filter((r): r is TableRow => !!r)
     .map(r => `${(HEADLINE_NAMES[r.key] ?? r.label)[lang].replace(/（GAAP）| \(GAAP\)/, "")} ${r.actual[lang]}${r.yoy ? (lang === "ja" ? `（${r.yoy.ja}）` : ` (${r.yoy.en})`) : ""}`);
+}
+/** One line for the collapsed row: revenue (with its change), the EPS (adjusted first), and the net result. */
+export function headline(facts: ResultFact[], lang: "ja" | "en"): string | null {
+  const parts = headlineParts(facts, lang);
   return parts.length ? parts.join(lang === "ja" ? "・" : " · ") : null;
+}
+/** The calendar's collapsed result row (owner, Dec 12: AVGO's line took three lines on an iPhone): the first two of those figures only
+ * (revenue and the EPS; without an EPS, revenue and the net result), each kept whole, so the row is at most two lines at 390px and breaks
+ * only between figures. The opened card has every figure. */
+export const COMPACT_FIGURES = 2;
+export function compactHeadline(facts: ResultFact[], lang: "ja" | "en"): string[] {
+  return headlineParts(facts, lang).slice(0, COMPACT_FIGURES);
 }
 
 /** The X post button is shown only for a card that has revenue, an EPS and the company's guidance (owner, Nov 23). */

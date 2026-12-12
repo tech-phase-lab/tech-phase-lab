@@ -21,7 +21,7 @@ import calendarStyles from "./event-calendar.module.css";
 import DeepAnalysisPanel from "../deep-analysis-panel";
 import { useOwnerAccount } from "../member-display-provider";
 import EarningsResultTable from "./earnings-result-table";
-import { headline } from "@/lib/research/earnings-table";
+import { compactHeadline } from "@/lib/research/earnings-table";
 import { earningsCard } from "@/lib/research/earnings-card";
 import { japaneseMoney } from "@/lib/research/money-ja";
 
@@ -146,8 +146,10 @@ export default function EconomicResultsPanel({ initial = null, lang, zone, perio
     <h2>{ja ? "決算の結果" : "Earnings results"}</h2>
     <ResultList key={`${lang}:${zone}:${period}:${kind}`} lang={lang} rows={earnings.map(row => {
       // The collapsed line names the key figures in one notation (owner, Nov 23); a row without figures keeps the release's title.
-      const summary = headline(row.figures, lang);
-      const label = <>{time(row.releasedAt)}<span className={calendarStyles.eventName}>{ja ? noBreakUnits(japaneseMoney(row.title[lang])) : row.title[lang]}<small>{summary ? (ja ? noBreakUnits(summary) : summary) : ja ? noBreakUnits(japaneseMoney(row.result.ja ?? "")) : row.result.en}</small></span></>;
+      // Owner, Dec 12: at most two lines on an iPhone, broken only between figures (each figure kept whole, its separator ending the line).
+      const parts = compactHeadline(row.figures, lang);
+      const summary = parts.length ? parts.map((part, index) => <span key={part} className={calendarStyles.figure}>{ja ? noBreakUnits(part) : part}{index < parts.length - 1 ? (ja ? "・" : " · ") : ""}</span>) : null;
+      const label = <>{time(row.releasedAt)}<span className={calendarStyles.eventName}>{ja ? noBreakUnits(japaneseMoney(row.title[lang])) : row.title[lang]}<small>{summary ?? (ja ? noBreakUnits(japaneseMoney(row.result.ja ?? "")) : row.result.en)}</small></span></>;
       const links = row.sources.filter(source => !source.url.startsWith("https://x.com/")).map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.name}</a>);
       const text = ja ? (row.body.ja && japaneseMoney(row.body.ja)) : row.body.en;
       // A row opens only when there is something more to read; "the company's
