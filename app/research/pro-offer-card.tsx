@@ -4,7 +4,8 @@ import styles from "./plan-cards.module.css";
 import { priceFont } from "./price-font";
 import { ConsentCheck, ConsentError, useConsent } from "../legal/consent-check";
 import { CARRIED_CONSENT_KEY, carriedConsent, withConsent } from "@/lib/legal/consent";
-import PaySheet, { type SheetMethod } from "./pay-sheet";
+import PaySheet, { EMAIL_STEP_NOTE, type SheetMethod } from "./pay-sheet";
+import { dropGuestSignin, keepGuestSignin, takeGuestSignin } from "@/lib/membership/guest-signin";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { giveGuestEmail, guestPaypalClient, startGuestBank, startGuestCard, startGuestPaypal, startGuestPaypalPage } from "@/lib/membership/pro-guest-client";
 
@@ -105,10 +106,24 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
   const [sheet, setSheet] = useState<string | null>(null);
   const paypalButton = Boolean(onSubscribe && onPaypalStart && paypalClientId);
   useEffect(() => { if (!openSheetAt) return; const id = setTimeout(() => setSheet(openSheetAt), 0); return () => clearTimeout(id); }, [openSheetAt]);
+  // Signed in and on the way (pay=sheet, owner pack fix-1213 §7-8): the record kept for a cancelled sign-in is no longer needed.
+  useEffect(() => { if (openSheetAt && onSubscribe) try { dropGuestSignin(sessionStorage); } catch { /* optional */ } }, [openSheetAt, onSubscribe]);
   const t = (a: string, b: string) => ja ? a : b;
   const [pickedCurrency, setCurrency] = useState<OfferCurrency | null>(null);
   const [pickedPeriod, setPeriod] = useState<OfferPeriod | null>(null);
   const consent = useConsent();
+  // Back from a sign-in that failed or was given up (owner pack fix-1213 §7-8): the e-mail sheet again, with the tick and the address.
+  const [guestDraft, setGuestDraft] = useState("");
+  const restoreTick = consent.restore;
+  useEffect(() => {
+    if (!signInHref || !guest) return;
+    let back = null;
+    try { back = takeGuestSignin(sessionStorage, "pro", window.location.pathname); } catch { back = null; }
+    if (!back) return;
+    const found = back, id = setTimeout(() => { restoreTick(found.at); setGuestDraft(found.email); setSheet(found.at); }, 0);
+    return () => clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
   // The last choice is in this tab's storage, which the server cannot read: the switches and the price keep their place hidden until it is read, so nothing visibly switches.
   const [choiceRead, setChoiceRead] = useState(false);
   useEffect(() => { const saved = remembered(); const id = setTimeout(() => { if (saved.currency) setCurrency(saved.currency); if (saved.period) setPeriod(saved.period); setChoiceRead(true); }, 0); return () => clearTimeout(id); }, []);
@@ -203,10 +218,12 @@ export default function ProOfferCard({ ja, onSubscribe, onCardSubscribe, onBankS
             // A refused checkout (e.g. one already in progress) closes the sheet so the card's own message shows.
             try { return await onPaypalStart(currency, period, sheet); } catch (error) { setSheet(null); throw error; }
           } } : undefined}
-          email={guestBuy ? { note: t("お申し込みの確認と、ご利用開始のリンクをお送りします。", "We’ll send your receipt and the link that adds PRO to your account here."),
+          email={guestBuy ? { note: EMAIL_STEP_NOTE[ja ? "ja" : "en"], initial: guestDraft,
             submit: address => giveGuestEmail(address, ja ? "ja" : "en"),
-            signIn: signInHref ? { lead: t("ログイン希望の方は", "Prefer an account? Sign in "), link: t("こちら", "here"), tail: t("。", "."),
-              onClick: () => { const at = sheet; setSheet(null); if (at) signIn(signInHref, at, true); } } : undefined } : undefined}
+            // 「ログイン ›」 (owner pack fix-1213 §7): sign in, then back here with the plan and tick, straight to お支払い方法 (pay=sheet).
+            signIn: signInHref ? draft => { const at = sheet; setSheet(null); if (!at) return;
+              try { keepGuestSignin(sessionStorage, { kind: "pro", at, email: draft, path: window.location.pathname }); } catch { /* optional */ }
+              signIn(signInHref, at, true); } : undefined } : undefined}
           cardYen={{ amount: `¥${AMOUNT.JPY[period].toLocaleString("en-US")} / ${period}`, usd: `$${AMOUNT.USD[period]}` }} />}</>
       : <button type="button" className={styles.paypal} disabled data-subscribe="">{t("申し込む", "Subscribe")}</button>}
     {notice}
