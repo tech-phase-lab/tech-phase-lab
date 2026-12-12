@@ -6,7 +6,7 @@ import { OWNED_COPY, OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state"
 import { bankGuideUrl, readBankState, readCardAvailable, readGuestBankAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
 import { postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, GUEST_BANK_SIGN_IN, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, GUEST_BANK_SIGN_IN, RESOLUTE_PAYPAL_SUB, RESOLUTE_RENEWAL_ROWS, SHEET_SPOT, cardYenRow, resoluteSheetReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { carriedConsent } from "@/lib/legal/consent";
 
@@ -223,7 +223,7 @@ export default function BuyButton({ language, shownValue, className, children, n
    <ConsentError en={en} consent={consent} />
    {note}
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} onChoose={choose} onClose={() => setSheet(null)} card={rows.card} bank={rows.bank}
-    paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
+    paypalSub={RESOLUTE_PAYPAL_SUB[language]} renewal={RESOLUTE_RENEWAL_ROWS[language]} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && !signedInBuyer ? { methods: ["bank"], note: GUEST_BANK_EMAIL_NOTE, submit: async address => { guestBankEmail.current = address; },
      signIn: { ...GUEST_BANK_SIGN_IN, onClick: signInForSheet } } : undefined} /></div>}
   </>;

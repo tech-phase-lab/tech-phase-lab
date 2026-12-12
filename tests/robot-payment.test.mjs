@@ -501,7 +501,7 @@ test('RESOLUTE LP: card allowed (member, or signed out while card is open to eve
     await click(r, document.querySelector('[data-buy]'));
     const sheet = document.querySelector('[data-pay-sheet]');
     assert.deepEqual([...sheet.querySelectorAll('[data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal'], 'no bank row without the bank answer');
-    assert.match(sheet.textContent, /お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›/);
+    assert.match(sheet.textContent, /お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners1年後に同じカードで自動的に更新されます。更新時のお支払いは5,980円、PRO会員は3,980円です。更新日の前日まで、アカウントページから止められます。›PayPalPayPalのアカウントで支払う自動では更新されません。期限の30日前までにメールでご案内します。›/);
     assert.equal(r.calls.some(c => c.includes('orders')), false, 'opening the sheet creates nothing');
     await click(r, sheet.querySelector('[data-pay="card"]'));
     assert.equal(document.querySelector('[data-pay-sheet]'), null);

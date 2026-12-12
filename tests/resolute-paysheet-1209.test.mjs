@@ -34,14 +34,15 @@ const body = (extra = {}) => ({kind: 'initial', language: 'ja', requestKey: rand
 const paidCard = (cod, extra = {}) => ({gid: '8001', rst: '1', ap: 'TestMod', ec: '', god: '1', cod, am: '7980', tx: '0', sf: '0', ta: '7980', ...extra});
 const guest = () => guestIdentity(sha(randomUUID()));
 
-test('kickback e-mail (em): kept only for a paid RESOLUTE one-time card payment, strictly checked; PRO, declines, auto and bank drop it', () => {
+test('kickback e-mail (em): kept only for a paid RESOLUTE card payment, strictly checked; PRO, declines, auto and bank drop it', () => {
   assert.equal(read('../services/resolute-api/payments/robot-payment.mjs'), read('../services/tech-phase-billing/robot-payment.mjs'), 'the two copies stay byte-identical');
   assert.equal(rp.parseKickback('payment', q(paidCard(COD, {em: 'Buyer.Name+r@example.co.jp'}))).email, 'Buyer.Name+r@example.co.jp');
   assert.equal(rpResolute.parseKickback('payment', q(paidCard(COD, {em: 'a@example.com'}))).email, 'a@example.com');
   // Not kept: PRO, a refused card, automatic billing fields, notices for automatic billing, and bank notices.
   assert.equal('email' in rp.parseKickback('payment', q(paidCard('P' + COD.slice(1), {em: 'a@example.com'}))), false);
   assert.equal('email' in rp.parseKickback('payment', q({gid: '1', rst: '2', cod: COD, em: 'a@example.com'})), false);
-  assert.equal('email' in rp.parseKickback('payment', q(paidCard(COD, {em: 'a@example.com', actp: '4', acam: '7980'}))), false);
+  // Dec 13: a RESOLUTE card first purchase registers the yearly automatic billing; its paid notice keeps the address too (a guest's only one).
+  assert.equal(rp.parseKickback('payment', q(paidCard(COD, {em: 'a@example.com', acid: '5', actp: '8', acam: '5980'}))).email, 'a@example.com');
   assert.equal('email' in rp.parseKickback('auto', q({gid: '1', rst: '1', cod: COD, acid: '5', em: 'a@example.com'})), false);
   assert.equal('email' in rp.parseKickback('payment', q({gid: '1', rst: '1', ap: 'BANK', cod: COD, am: '7980', tx: '0', sf: '0', ta: '7980', exp: '20261227',
     bank: '0005.りそな銀行.001.平成第一支店.普通.1234567.株式会社RobotPayment', em: 'a@example.com'})), false);

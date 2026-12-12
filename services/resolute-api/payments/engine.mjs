@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { isGuest } from './guest.mjs';
 import { paypalEnvironment } from './paypal-environments.mjs';
 import { approvalUrl } from './paypal.mjs';
-import { bankFormFields, bankPayBy, oneTimeFormFields, parseKickback, parseOrderCode, searchPayment } from './robot-payment.mjs';
+import { CARD_CHANGE_URL, RESOLUTE_RENEWAL_ACTP, STOP_URL, bankFormFields, bankPayBy, kickbackOutcome, noticeKey, oneTimeFormFields, parseKickback, parseOrderCode, resoluteAutoFormFields, searchPayment } from './robot-payment.mjs';
 import { primaryEmail } from './renewal.mjs';
-import { consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
+import { addYear, consentTime, identity, input, quote, sameQuote, verifyOrder, reject, minorUnits, PaymentError } from './policy.mjs';
+import { CARD_PLAN_OPEN } from './card-renewal-store.mjs';
 // The price was fixed when the order was created (see quote); fall back to now for rows without a creation time.
 const pricedAt = (order, now) => { const at=Date.parse(order.created_at); return Number.isFinite(at) && at <= now ? at : now; };
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -22,10 +23,16 @@ const savingRefused = e => e instanceof PaymentError && e.code === 'PAYPAL_UNAVA
 function logRenewalFallback(e) {
   try { console.error(JSON.stringify({ event:'RESOLUTE_AUTO_RENEWAL_FALLBACK', paypal:e.detail })); } catch { /* logging never changes the answer */ }
 }
-// renewals/autoRenewal: RESOLUTE automatic renewal (renewal-store.mjs). autoRenewal() is the server flag
-// RESOLUTE_AUTO_RENEWAL_ENABLED; while it is off no order asks PayPal to save a payment method. Stopping a plan
-// that already exists stays possible whatever the flag says.
-export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null, memberReceipts = () => false }) {
+// renewals/autoRenewal: RESOLUTE automatic renewal by PayPal (renewal-store.mjs). autoRenewal() is the server flag
+// RESOLUTE_AUTO_RENEWAL_ENABLED; while it is off no order asks PayPal to save a payment method (owner, Dec 13: it stays off,
+// PayPal Vault is not approved). Stopping a plan that already exists stays possible whatever the flag says.
+// cardRenewals/cardAutoRenewal: RESOLUTE bought by card renews yearly through ROBOT PAYMENT's automatic billing (owner order Dec 13;
+// card-renewal-store.mjs). cardAutoRenewal() is the server flag RESOLUTE_CARD_AUTO_RENEWAL_ENABLED, separate from PayPal's. While it
+// is on, every RESOLUTE card first purchase registers the yearly automatic billing, as the terms say; if 041 is not applied the card
+// order is refused rather than sold without it. While it is off, card orders are one-time payments as before.
+// cardApi: robotPaymentApi() (the stop API through the registered-IP transport); without it the buyer stops on ROBOT PAYMENT's stop
+// form with the two numbers we show, and its stop notice ends the plan here.
+export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.now, environment = 'sandbox', canCharge = () => true, allowGuest = () => false, recovery = null, renewals = null, autoRenewal = () => false, card = null, memberReceipts = () => false, cardRenewals = null, cardAutoRenewal = () => false, cardApi = null }) {
   const isCard = order => order?.quote?.provider === 'robotpayment';
   // Bank transfer (ROBOT PAYMENT バンクチェック, owner pack resolute-bank-1209): RESOLUTE, members, Japanese, yen only.
   const isBank = order => order?.quote?.provider === 'robotpayment-bank';
@@ -89,17 +96,70 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     } catch { try { await store.flag(order,'AUTO_RENEWAL_ENROLL_FAILED'); } catch { /* the payment itself is settled */ } }
   }
   const renewalFlag = order => order.auto_renewal_offered === true ? { autoRenewal:true } : {};
+  // A paid card first purchase that registered ROBOT PAYMENT's yearly automatic billing: keep its numbers as the renewal plan. A
+  // problem here never fails or undoes the purchase (the money was taken); the owner is told and the buyer gets the notices by hand.
+  async function enrollCard(order,gid,auto) {
+    if(!cardRenewals || !order.quote?.cardRenewal) return;
+    if(!auto?.acid) { await safeFlag(order,'CARD_AUTO_RENEWAL_NOT_REGISTERED'); return; }
+    if((auto.actp != null && auto.actp !== RESOLUTE_RENEWAL_ACTP) || (auto.acam != null && auto.acam !== order.quote.cardRenewal.minor)) await safeFlag(order,'CARD_AUTO_RENEWAL_TERMS_DIFFER');
+    try { if(await cardRenewals.enroll(order.id,{ gid,acid:auto.acid,acam:auto.acam ?? null },now()) === 'not-eligible') await safeFlag(order,'CARD_AUTO_RENEWAL_NOT_SAVED'); }
+    catch { await safeFlag(order,'CARD_AUTO_RENEWAL_ENROLL_FAILED'); }
+  }
   // One card result (kickback or the buyer's return), applied once: rst 1 = paid, 2 = refused. Amount and order are checked.
-  async function settleCard(order,gid,rst,total) {
+  // auto: the automatic-billing fields of the result (自動課金番号 acid, cycle actp, fee acam), when the order registered it.
+  async function settleCard(order,gid,rst,total,auto=null) {
     if(rst === 2) { await store.cardDeclined(order); return 'processed'; }
     if(rst !== 1) reject('INVALID_KICKBACK',400);
     if(order.quote.currency !== 'JPY' || total !== order.quote.minor) { await store.flag(order,'CARD_AMOUNT_MISMATCH'); reject('PAYMENT_MISMATCH'); }
     const captureId=`RP${gid}`;
-    if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'CARD_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } return 'duplicate'; }
+    if(order.state === 'paid') { if(order.capture_id !== captureId) { await store.flag(order,'CARD_SECOND_PAYMENT'); reject('PAYMENT_MISMATCH'); } if(auto?.acid) await enrollCard(order,gid,auto); return 'duplicate'; }
     const current=await store.cardCapture(order,now());
     if(current.state !== 'capturing') { await store.flag(order,'CARD_PAYMENT_AFTER_CLOSE'); return 'review-required'; }
     const state=await store.paid(current,{ captureId,paidAt:new Date(now()).toISOString() });
+    if(state === 'paid' || state === 'already-paid') await enrollCard(current,gid,auto);
     return state === 'already-paid' ? 'duplicate' : state === 'paid' ? 'processed' : 'review-required';
+  }
+  // ROBOT PAYMENT's automatic-billing notice for a RESOLUTE card plan (自動課金結果通知): the yearly renewal was charged, failed (it
+  // retries 7 days later), failed for good, or the billing was stopped. We only record what ROBOT PAYMENT did; nothing here charges.
+  async function cardAutomatic(k) {
+    if(!cardRenewals || !(await cardRenewals.ready())) reject('INVALID_KICKBACK',400);
+    const plan=await cardRenewals.byOrder(k.order.id);
+    if(!plan || plan.rp_acid !== k.acid) reject('ORDER_NOT_FOUND',404);
+    const key=noticeKey(k), outcome=kickbackOutcome(k), time=now();
+    if(await cardRenewals.seen(key)) return 'duplicate';
+    if(outcome !== 'renewed') return cardRenewals.record(plan,key,outcome,{},time);
+    if(!Number.isInteger(k.total)) { await safeFlag({ id:plan.order_id,user_id:plan.user_id },'CARD_RENEWAL_AMOUNT_MISSING'); }
+    // The terms' renewal fee for this buyer now (PRO members: the member price), in yen as every card order.
+    let m;
+    try { m=identity(await getUser(plan.user_id),time); } catch { m={ userId:plan.user_id,pro:false,proUntil:null }; }
+    const expected=quote('renewal','ja',m,{ use:true },time);
+    const charged=Number.isInteger(k.total) ? k.total : plan.card_minor;
+    const started=await cardRenewals.renewalOrder(plan,k.gid,()=>({ ...expected,minor:charged,value:String(charged),termsConsentAt:plan.consent_at }),time);
+    // Not yet received into an account: no access to extend. Recorded for the owner (refund or connect by hand).
+    if(started.guest) return cardRenewals.record(plan,key,'renewed',{ amount:charged,review:'CARD_RENEWAL_GUEST_UNCLAIMED' },time);
+    if(charged !== expected.minor) await safeFlag(started.order,'CARD_RENEWAL_PRICE_DIFFERS');
+    const state=await store.paid(started.order,{ captureId:`RP${k.gid}`,paidAt:new Date(time).toISOString() });
+    if(state === 'paid' || state === 'already-paid') { await cardRenewals.record(plan,key,'renewed',{ renewalOrderId:started.order.id,amount:charged },time); return started.repeated ? 'duplicate' : 'processed'; }
+    await cardRenewals.record(plan,key,'renewed',{ renewalOrderId:started.order.id,amount:charged,review:'CARD_RENEWAL_HELD' },time);
+    return 'review-required';
+  }
+  /** Card automatic renewal is on and 041 applied (cardCreate refuses a first card purchase otherwise, see paymentEngine). */
+  const cardRenewalOn = async () => Boolean(cardAutoRenewal() && cardRenewals && await cardRenewals.ready());
+  /** A member whose card plan can still charge does not renew by hand (no double charge for the same year). */
+  async function noManualRenewalWhileCard(userId,kind) {
+    if(kind !== 'renewal' || !cardRenewals || isGuest(userId) || !(await cardRenewals.ready())) return;
+    const plan=await cardRenewals.ofUser(userId);
+    if(plan && CARD_PLAN_OPEN.includes(plan.state)) reject('CARD_AUTO_RENEWAL_ACTIVE',409);
+  }
+  // What the account page shows for a card plan. state uses the same words as the PayPal plan (the account deletion reads them):
+  // a plan ROBOT PAYMENT can still charge is 'active', even while a stop is asked and not yet confirmed.
+  function cardView(plan) {
+    const open=CARD_PLAN_OPEN.includes(plan.state);
+    const state=open ? 'active' : plan.state;
+    const stopUrl=card?.storeId ? `${STOP_URL}?aid=${card.storeId}` : null, changeUrl=card?.storeId ? `${CARD_CHANGE_URL}?aid=${card.storeId}` : null;
+    return { available:open,enabled:open,state,nextRenewalAt:plan.next_renewal_at,method:'card',
+      card:{ amount:plan.card_minor,retrying:plan.state === 'retrying',stopRequested:plan.state === 'stop_requested',paymentNumber:plan.rp_gid,autoChargeNumber:plan.rp_acid,
+        stopUrl:open ? stopUrl : null,changeUrl:open ? changeUrl : null,stopApi:Boolean(cardApi?.available) } };
   }
   // One bank notice. 受付 (ap=BANK) only records the account and deadline: it never grants. 入金 (ap=BAN_SAL) grants on mf=1 (match)
   // or mf=3 (more than asked, flagged); mf=2 (less) records and flags only. A bank notice for any other order (e.g. a card order's
@@ -157,6 +217,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       const consentAt=consentTime(body.consentAt,now());
       const m=await buyer(userId), time=now();
       if(isGuest(userId) && body.kind !== 'initial') reject('AUTH_REQUIRED',401);
+      await noManualRenewalWhileCard(userId,body.kind);
       // The consent time is kept inside the order's quote (jsonb), so no new column is needed; sameQuote ignores it.
       let order=await store.create(userId,body.requestKey,rights=>({...quote(body.kind,body.language,m,rights,time),termsConsentAt:consentAt}),time);
       if(order.quote.kind !== body.kind || order.quote.language !== body.language) reject('IDEMPOTENCY_CONFLICT');
@@ -257,26 +318,37 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       if(guest) m=await buyer(userId);
       else { const user=await getUser(userId); m=identity(user,now()); if(m.userId !== userId) reject('AUTH_REQUIRED',401); email=primaryEmail(user); }
       const time=now();
+      await noManualRenewalWhileCard(userId,body.kind);
+      // A first purchase by card renews yearly (owner order Dec 13): with the switch on, the order registers ROBOT PAYMENT's automatic
+      // billing at the terms' renewal fee for this buyer now (PRO members: the member price; buyers without an account: the standard
+      // renewal fee). With the switch on but 041 missing, the card order is refused (never sold without the renewal the terms state).
+      const auto=body.kind === 'initial' && cardAutoRenewal();
+      if(auto && !(await cardRenewalOn())) reject('PAYMENT_DISABLED',503);
       // Yen for every buyer (英語版の料金も円で請求): the Japanese price list; the form itself follows the page language.
-      let order=await store.create(userId,body.requestKey,rights=>({...quote(body.kind,'ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment',pageLanguage:body.language}),time);
+      let order=await store.create(userId,body.requestKey,rights=>({...quote(body.kind,'ja',m,rights,time),termsConsentAt:consentAt,provider:'robotpayment',pageLanguage:body.language,
+        ...(auto ? { cardRenewal:{ minor:quote('renewal','ja',m,{ use:true },time).minor } } : {})}),time);
       if(!isCard(order) || order.quote.kind !== body.kind) reject('IDEMPOTENCY_CONFLICT');
       if(order.state === 'creating') { requireSales(); order=await store.cardOpen(order); }
-      if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null };
-      return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,
-        form:oneTimeFormFields(card,{id:order.id,minor:order.quote.minor,language:body.language,...(email ? {email} : {})}) };
+      const renewing=order.quote.cardRenewal ? { cardRenewal:{ minor:order.quote.cardRenewal.minor,at:addYear(order.created_at) } } : {};
+      if(order.state !== 'created') return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,form:null,...renewing };
+      return { orderId:order.id,state:order.state,quote:order.quote,expiresAt:order.expires_at,sandbox,...renewing,
+        form:order.quote.cardRenewal
+          ? resoluteAutoFormFields(card,{id:order.id,minor:order.quote.minor,renewalMinor:order.quote.cardRenewal.minor,renewalAt:addYear(order.created_at),language:body.language,now:time,...(email ? {email} : {})})
+          : oneTimeFormFields(card,{id:order.id,minor:order.quote.minor,language:body.language,...(email ? {email} : {})}) };
     },
     /** One ROBOT PAYMENT kickback for a RESOLUTE order (forwarded by the web gateway after its source check). */
     async cardKickback(kind,query) {
       if(!card?.enabled || sandbox) reject('PAYMENT_DISABLED',503);
       let k; try { k=parseKickback(kind,new URLSearchParams(query)); } catch { reject('INVALID_KICKBACK',400); }
-      if(k.kind !== 'payment' || k.order.line !== 'R') reject('INVALID_KICKBACK',400);
+      if(k.order.line !== 'R') reject('INVALID_KICKBACK',400);
+      if(k.kind === 'auto') return { result:await cardAutomatic(k) };
       const order=await store.get(k.order.id);
       if(k.method === 'bank') return { result:await settleBank(order,k) };
       if(!order || !isCard(order)) reject('ORDER_NOT_FOUND',404);
       // A guest card order (resolute-paysheet-1209 §3): keep the address from the notice before the payment is applied.
       const guestPaid=isGuest(order.guest_id) && isGuest(order.user_id) && k.rst === 1;
       if(guestPaid) await keepGuestBuyer(order,k.email ?? null);
-      const result=await settleCard(order,k.gid,k.rst,k.total);
+      const result=await settleCard(order,k.gid,k.rst,k.total,{ acid:k.acid,actp:k.actp,acam:k.acam });
       if(guestPaid && result === 'processed' && k.email) await sameBuyerCheck(order,k.email);
       return { result };
     },
@@ -296,7 +368,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         let found=null;
         try { found=await searchPayment(card,body.gid); } catch { found=null; } // ROBOT PAYMENT unreachable: the kickback still settles it
         const code=found && parseOrderCode(found.cod ?? '');
-        if(found && code?.line === 'R' && code.id === order.id && (found.rst === 1 || found.rst === 2)) await settleCard(order,found.gid,found.rst,found.total);
+        if(found && code?.line === 'R' && code.id === order.id && (found.rst === 1 || found.rst === 2)) await settleCard(order,found.gid,found.rst,found.total,found.acid ? { acid:found.acid,actp:null,acam:null } : null);
       }
       return this.status(userId,body.orderId);
     },
@@ -362,6 +434,9 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
     async autoRenewal(userId) {
       if(isGuest(userId) || !renewals) reject('AUTO_RENEWAL_UNAVAILABLE',404);
       await member(userId);
+      // A card plan (ROBOT PAYMENT automatic billing) is the member's renewal when there is one; otherwise the PayPal plan, if any.
+      const plan=cardRenewals && await cardRenewals.ready() ? await cardRenewals.ofUser(userId) : null;
+      if(plan) return { ...cardView(plan),sandbox };
       return { ...(await renewals.view(userId)),sandbox };
     },
     async setAutoRenewal(userId,body) {
@@ -369,6 +444,21 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       if(typeof body.enabled !== 'boolean') reject('INVALID_PAYMENT_INPUT',400);
       if(isGuest(userId) || !renewals) reject('AUTO_RENEWAL_UNAVAILABLE',404);
       await member(userId);
+      const plan=cardRenewals && await cardRenewals.ready() ? await cardRenewals.ofUser(userId) : null;
+      if(plan) {
+        // Stopping a card plan stops ROBOT PAYMENT's automatic billing. With its stop API (registered-IP transport) it stops now;
+        // otherwise the member finishes on ROBOT PAYMENT's stop form with the two numbers the account page shows, and its stop
+        // notice ends the plan here. Until then the plan stays on, so nothing says it stopped before it really has.
+        if(!body.enabled) {
+          if(!CARD_PLAN_OPEN.includes(plan.state)) reject('AUTO_RENEWAL_UNAVAILABLE',409);
+          let stopped=false;
+          if(cardApi?.available) { try { await cardApi.stopAutoBilling(plan.rp_acid); stopped=true; } catch { stopped=false; } }
+          if(stopped) await cardRenewals.stoppedNow(plan,now());
+          else await cardRenewals.requestStop(plan,now());
+        } else if(plan.state === 'stop_requested') await cardRenewals.keep(plan,now());
+        else if(!CARD_PLAN_OPEN.includes(plan.state)) reject('AUTO_RENEWAL_UNAVAILABLE',409); // a stopped card billing is registered again only by a new card payment
+        return { ...cardView(await cardRenewals.ofUser(userId)),sandbox };
+      }
       await renewals.set(userId,body.enabled,now());
       return { ...(await renewals.view(userId)),sandbox };
     },

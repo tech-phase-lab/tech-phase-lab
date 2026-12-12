@@ -109,9 +109,9 @@ test("3: PRO — 「申し込む」 on every PRO card, with no renewal line abov
 
 test("4 (owner decision 案B): one payment method — PayPal (credit card or bank account); RESOLUTE renews automatically (owner, Nov 24) and says how to stop", () => {
   const PM = "PayPal（クレジットカード・銀行口座払い）", PE = "PayPal (credit card or bank account)";
-  // Owner, Dec 12 (supersedes Nov 24): no automatic renewal or charge for any payment method; a notice before expiry.
-  assert.ok(lp.includes("自動で更新や課金をすることはありません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。"));
-  assert.ok(lpEn.includes("These four features never renew or charge you automatically. We’ll email you at least 30 days before they expire, and only those who want to keep them renew."));
+  // Owner, Dec 13 (supersedes Nov 24 and Dec 12): card renews automatically; PayPal and bank transfer do not; a notice before expiry.
+  assert.ok(lp.includes("カードでお支払いの場合、1年後に同じカードで自動的に更新されます。PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。"));
+  assert.ok(lpEn.includes("If you pay with PayPal, they don’t renew automatically. We’ll email you at least 30 days before they expire, and only those who want to keep them renew."));
   // Owner, Dec 3 (lawyer review done; plain sentences, no parentheses): credit card via ROBOT PAYMENT as well as PayPal.
   assert.ok(lp.includes("<details><summary>支払い方法は？</summary><p>クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。</p></details>"));
   assert.ok(lpEn.includes("<details><summary>How can I pay?</summary><p>You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club. Card payments are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.</p></details>"));
@@ -141,34 +141,38 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // Owner, Dec 12 (external audit F18): the English RESOLUTE row lists card and PayPal, and bank transfer on the Japanese site (terms Article 19-4), no brackets.
   assert.equal(commerceEn.split("| Payment method | Credit card or PayPal. On the Japanese site, bank transfer is also available. Credit card payments are processed by ROBOT PAYMENT Inc. |").length - 1, 1);
   assert.ok(commerceEn.slice(commerceEn.indexOf("## RESOLUTE")).includes("| Payment timing | You pay when you apply. For bank transfer on the Japanese site, please pay within 7 days of your order."));
-  // Owner, Dec 12: no automatic renewal (tests/resolute-no-auto-renewal-1213.test.mjs pins the wording).
-  assert.ok(termsJa.includes("5. 利用者が更新の手続きをし、更新の料金を支払ったときに、通知機能を使える期間を1年間延ばします。"));
-  assert.ok(commerceJa.includes("| 通知機能の更新 | 自動では更新しません。"));
+  // Owner, Dec 13: card renews automatically, PayPal and bank do not (tests/resolute-no-auto-renewal-1213.test.mjs pins the wording).
+  assert.ok(termsJa.includes("利用者が更新の手続きをし、更新の料金を支払ったときに、通知機能を使える期間を1年間延ばします。"));
+  assert.ok(commerceJa.includes("| 通知機能の更新 | クレジットカードで購入した場合は、1年ごとに自動で更新します。"));
   // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
   // The RESOLUTE checkout screen may offer ROBOT PAYMENT bank transfer (owner pack resolute-bank-1209); the legal texts are unchanged.
   const mail = read("../services/resolute-api/payments/recovery.mjs");
   assert.ok(!/銀行振込|振込手数料|振込先/.test(live), "live: no bank-transfer wording in the checkout screen itself (the choice box says it)");
   // Owner, Dec 9: bank transfer is named in the Japanese terms (第19条) and the RESOLUTE 特商法 table only; PRO and English stay without it.
-  assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"))));
+  // Owner, Dec 13: 第21条 also names it (PayPal and bank transfer do not renew automatically).
+  assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"), termsJa.indexOf("## 第21条")) + termsJa.slice(termsJa.indexOf("## 第22条"))));
   assert.ok(!/銀行振込/.test(commerceJa.slice(0, commerceJa.indexOf("## RESOLUTE"))));
-  assert.ok(!/bank transfer/i.test(termsEn.slice(0, termsEn.indexOf("## Article 19")) + termsEn.slice(termsEn.indexOf("## Article 20"))));
+  assert.ok(!/bank transfer/i.test(termsEn.slice(0, termsEn.indexOf("## Article 19")) + termsEn.slice(termsEn.indexOf("## Article 20"), termsEn.indexOf("## Article 21")) + termsEn.slice(termsEn.indexOf("## Article 22"))));
   // Owner, Dec 12 (external audit F18): the English 特商法 table now names the Japanese site's bank transfer too, as the Japanese one does.
   assert.ok(!/bank transfer/i.test(commerceEn.slice(0, commerceEn.indexOf("## RESOLUTE"))));
-  const everywhere = { privacyJa, privacyEn, lp, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx"), mail };
+  const everywhere = { privacyJa, privacyEn, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx") };
   for (const [name, text] of Object.entries(everywhere)) assert.ok(!/銀行振込|振込手数料|振込先|bank transfer/i.test(text), `${name}: bank transfer`);
+  // Owner, Dec 13: the Japanese FAQ and the guest receipt name bank transfer only to say it does not renew automatically.
+  for (const [name, text] of Object.entries({ lp, mail })) assert.ok(!/振込手数料|振込先/.test(text) && text.replace(/PayPal・銀行振込でお支払いの場合/g, "").replace(/お振り込みを確認しました/g, "").search(/銀行振込/) === -1, `${name}: bank transfer`);
   const resoluteOnly = { lp, lpEn, live, mail, lines: JSON.stringify(legalModule("../../legal/agree-button").RESOLUTE_CHECKOUT_LINES),
     terms21: termsJa.slice(termsJa.indexOf("## 第21条")), terms21En: termsEn.slice(termsEn.indexOf("## Article 21")), commerceResolute: commerceJa.slice(commerceJa.indexOf("## RESOLUTE")), commerceResoluteEn: commerceEn.slice(commerceEn.indexOf("## RESOLUTE")) };
   // Dec 12: the pages now say RESOLUTE is never renewed or charged automatically (the Nov 24 check against that claim is retired).
   void resoluteOnly;
   const order = { id: "12345678-1234-4234-8234-123456789abc" };
   const ja = recoveryMail({ ...order, quote: { language: "ja" } }, "t", "https://techphase.app").text, en = recoveryMail({ ...order, quote: { language: "en" } }, "t", "https://techphase.app").text;
-  assert.ok(ja.includes("2年目からの更新（5,980円・PRO会員3,980円）は、更新時期にメールでお知らせし、ご希望の方だけ更新します。お支払いはPayPal（クレジットカード・銀行口座払い）です。"));
-  assert.ok(en.includes("For renewal from year two ($39, PRO $29), we'll let you know by email when it's time to renew; only those who choose to renew are renewed. Payment is by PayPal (credit card or bank account)."));
+  // Dec 13: plain sentences; PayPal does not renew automatically (a card order's receipt says it renews, see resolute-card-renewal-1213).
+  assert.ok(ja.includes("PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新してください。更新時のお支払いは5,980円、PRO会員は3,980円です。"));
+  assert.ok(en.includes("They don't renew automatically. We'll email you at least 30 days before they expire, and only those who choose to renew are renewed. Renewal is $39, or $29 for PRO members."));
 });
 
 test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供を続ける限り使えます」) and the refund exception, JA and EN", () => {
-  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新料金は5,980円、Tech Phase PRO会員は3,980円です。"));
-  assert.ok(lp.includes("更新料金は5,980円、Tech Phase PRO会員は3,980円です。自動で更新や課金をすることはありません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
+  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。"));
+  assert.ok(lp.includes("続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));
   assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));

@@ -12,7 +12,7 @@ import ProOfferCard, { remembered, rememberOffer } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
 import { RESOLUTE_RENEWAL_STOP_NOTE } from "../../legal/agree-button";
 import { FreeCard, ProFeatures } from "../plan-cards";
-import { contractComplete, formatAmount, freeMayCheckout, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, type Contract, type Profile } from "./account-data";
+import { contractComplete, formatAmount, freeMayCheckout, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, readResoluteRenewal, rpFormUrl, type Contract, type Profile, type ResoluteRenewal } from "./account-data";
 import styles from "./account.module.css";
 /** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
  * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
@@ -45,7 +45,7 @@ const chev = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke=
 
 
 // RESOLUTE automatic renewal (owner, Nov 19): shown only when the member has a saved-PayPal renewal plan; stop anytime.
-type AutoRenewal = { available: boolean; enabled: boolean } | null;
+type AutoRenewal = ResoluteRenewal;
 type Resolute = { state: "loading" } | { state: "unknown" } | { state: "none" } | { state: "bought"; alertsUntil: string | null };
 type ContractState = { state: "loading" } | { state: "unknown" } | { state: "ok"; value: Contract };
 type ProfileState = { state: "loading" } | { state: "error" } | { state: "ok"; value: Profile };
@@ -153,7 +153,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     const controller = new AbortController();
     // 503/404 (feature off, no plan, payments closed) simply hides the row.
     getJson("/api/resolute/live-payments/auto-renewal", controller.signal)
-      .then(value => { if (!controller.signal.aborted && value?.sandbox === false && typeof value.available === "boolean") setRenewal({ available: value.available, enabled: value.enabled === true }); })
+      .then(value => { if (!controller.signal.aborted) setRenewal(readResoluteRenewal(value)); })
       .catch(() => { if (!controller.signal.aborted) setRenewal(null); });
     return () => controller.abort();
   }, [owner, resolute.state, tick]);
@@ -164,7 +164,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
       const response = await fetch("/api/resolute/live-payments/auto-renewal", { method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !renewal.enabled }) });
       const value = await response.json();
-      if (response.ok && value?.sandbox === false && typeof value.available === "boolean") setRenewal({ available: value.available, enabled: value.enabled === true });
+      const next = response.ok ? readResoluteRenewal(value) : null;
+      if (next) setRenewal(next);
     } catch { /* the row keeps showing the last confirmed state */ }
     finally { setRenewalBusy(false); }
   }
@@ -372,10 +373,11 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {!preview && resolute.state === "unknown" && <p className={styles.note} role="status">{t("購入状況を確認できませんでした。", "Could not check your purchase.")} <button type="button" className={styles.link} onClick={recheck}>{t("再確認", "Check again")}</button></p>}
     {resolute.state === "bought" && !preview
       ? <>{resolute.alertsUntil && formatDay(resolute.alertsUntil, ja) && <div className={styles.kvs} style={{ marginTop: 6 }}><div className={styles.kv}><span>{t("通知サービスの有効期限", "Alerts valid until")}</span><b>{formatDay(resolute.alertsUntil, ja)}</b></div>
-            {renewal?.available && <div className={styles.kv}><span>{t("自動更新", "Auto-renewal")}</span><button type="button" className={styles.link} disabled={renewalBusy} aria-pressed={renewal.enabled} onClick={() => void toggleRenewal()}>{renewal.enabled ? t("オン（止める）", "On (stop)") : t("オフ（再開する）", "Off (resume)")}</button></div>}
-            {renewal?.available && renewal.enabled && <p className={styles.note} style={{ margin: "6px 0 0" }} data-renewal-stop="">{t(RESOLUTE_RENEWAL_STOP_NOTE.ja, RESOLUTE_RENEWAL_STOP_NOTE.en)}</p>}</div>}
+            {renewal?.available && !renewal.card && <div className={styles.kv}><span>{t("自動更新", "Auto-renewal")}</span><button type="button" className={styles.link} disabled={renewalBusy} aria-pressed={renewal.enabled} onClick={() => void toggleRenewal()}>{renewal.enabled ? t("オン（止める）", "On (stop)") : t("オフ（再開する）", "Off (resume)")}</button></div>}
+            {renewal?.available && !renewal.card && renewal.enabled && <p className={styles.note} style={{ margin: "6px 0 0" }} data-renewal-stop="">{t(RESOLUTE_RENEWAL_STOP_NOTE.ja, RESOLUTE_RENEWAL_STOP_NOTE.en)}</p>}
+            {renewal?.available && renewal.card && <ResoluteCardRenewalRows ja={ja} card={renewal.card} busy={renewalBusy} onStop={() => void toggleRenewal()} />}</div>}
           <div className={styles.stack}><Link className={`${styles.btn} ${styles.abt}`} href={ja ? "/resolute" : "/resolute?lang=en"}>{t("RESOLUTEを開く", "Open RESOLUTE")}</Link>
-            <Link className={`${styles.btn} ${styles.abt} ${styles.abtO}`} style={{ height: 46, fontSize: 14 }} href={ja ? "/resolute/checkout?lang=ja&kind=renewal" : "/resolute/checkout?lang=en&kind=renewal"}>{t("通知サービスを更新", "Renew alerts")}</Link></div></>
+            {!(renewal?.available && renewal.card) && <Link className={`${styles.btn} ${styles.abt} ${styles.abtO}`} style={{ height: 46, fontSize: 14 }} href={ja ? "/resolute/checkout?lang=ja&kind=renewal" : "/resolute/checkout?lang=en&kind=renewal"}>{t("通知サービスを更新", "Renew alerts")}</Link>}</div></>
       : <Link className={`${styles.btn} ${styles.abt} ${styles.abtO}`} style={{ marginTop: 16 }} href={ja ? "/resolute" : "/resolute?lang=en"}>{t("RESOLUTEを見る", "See RESOLUTE")}</Link>}
   </div>;
 
@@ -494,4 +496,32 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
       window.location.assign("/research?account=deleted");
     }} />}
   </div>;
+}
+
+/**
+ * RESOLUTE bought by card (owner order Dec 13): it renews every year by ROBOT PAYMENT's automatic billing. The row says so with the fee
+ * and the stop button. Pressing stop stops it at once where ROBOT PAYMENT's stop API is set up; otherwise ROBOT PAYMENT's stop form
+ * finishes it, so the form and its two numbers show until ROBOT PAYMENT confirms. A failed charge (ROBOT PAYMENT retries in 7 days)
+ * shows the card change form with the same numbers.
+ */
+function ResoluteCardRenewalRows({ ja, card, busy, onStop }: { ja: boolean; card: NonNullable<ResoluteRenewal>["card"] & object; busy: boolean; onStop: () => void }) {
+  const t = (jp: string, en: string) => ja ? jp : en;
+  const fee = card.amount ? (ja ? `${card.amount.toLocaleString("en-US")}円` : `¥${card.amount.toLocaleString("en-US")}`) : null;
+  const numbers = <div data-card-numbers="">
+    <p className={styles.note} style={{ margin: "6px 0 0" }}>{t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b></p>
+    <p className={styles.note} style={{ margin: "4px 0 0" }}>{t("自動課金番号", "Recurring payment number")}: <b>{card.autoChargeNumber}</b></p>
+  </div>;
+  return <>
+    <div className={styles.kv}><span>{t("自動更新", "Auto-renewal")}</span>{card.stopRequested
+      ? <b data-card-renewal="stopping">{t("停止の手続き中", "Stopping")}</b>
+      : <button type="button" className={styles.link} disabled={busy} aria-pressed={true} onClick={onStop} data-card-renewal="on">{t("オン（止める）", "On (stop)")}</button>}</div>
+    <p className={styles.note} style={{ margin: "6px 0 0" }} data-card-renewal-note="">{fee
+      ? t(`カードの自動更新です。更新日に、ご登録のカードで更新料${fee}をお支払いいただきます。更新日の前日までに止めると、更新料はかかりません。`, `Your card renews this automatically. On the renewal date, the renewal fee of ${fee} is charged to your card. Stop it by the day before the renewal date and you won’t be charged.`)
+      : t("カードの自動更新です。更新日の前日までに止めると、更新料はかかりません。", "Your card renews this automatically. Stop it by the day before the renewal date and you won’t be charged.")}</p>
+    {card.retrying && <p className={styles.note} style={{ margin: "6px 0 0" }} role="status" data-card-renewal-retry="">{t("更新料をお支払いいただけませんでした。7日後に、同じカードでもう一度お支払いを試みます。カードを変える場合は、カード変更フォームで次の2つの番号を入力してください。", "We couldn’t charge the renewal fee. ROBOT PAYMENT will try the same card again in 7 days. To use another card, enter these two numbers on the card change form.")}
+      {card.changeUrl && <> <a className={styles.link} href={rpFormUrl(card.changeUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("カード変更フォームを開く", "Open card change form")}</a></>}</p>}
+    {card.stopRequested && <p className={styles.note} style={{ margin: "6px 0 0" }} role="status" data-card-renewal-stop="">{t("ROBOT PAYMENTの停止フォームで次の2つの番号を入力し、退会を押すと止まります。止まるまで、自動更新はオンのままです。", "Enter these two numbers on ROBOT PAYMENT’s stop form and confirm to stop it. Until then, automatic renewal stays on.")}
+      {card.stopUrl && <> <a className={styles.link} href={rpFormUrl(card.stopUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("停止フォームを開く", "Open stop form")}</a></>}</p>}
+    {(card.stopRequested || card.retrying) && numbers}
+  </>;
 }
