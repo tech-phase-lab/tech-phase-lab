@@ -371,7 +371,8 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
           <a href={profile.secProfileUrl} target="_blank" rel="noreferrer">{t("公式資料をすべて見る（SEC）", "All official filings (SEC)")}</a>
         </div>
       </details>}
-      {!start && <footer className={styles.footer}><span>TECH PHASE RESEARCH</span><p>{t(SOURCES_NOTE.ja, SOURCES_NOTE.en)}</p></footer>}
+      {/* External audit F01 (Dec 12): the note is about the selected stock's relationship map, so a bare result list does not carry it. */}
+      {!start && <footer className={styles.footer}><span>TECH PHASE RESEARCH</span>{profile && <p>{t(SOURCES_NOTE.ja, SOURCES_NOTE.en)}</p>}</footer>}
     </main>
     </div>
   </div>;

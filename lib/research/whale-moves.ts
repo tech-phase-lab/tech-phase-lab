@@ -199,7 +199,7 @@ export function asOfLine(tab: WhaleTab, data: WhaleSnapshot, ja: boolean, withYe
     const year = withYear && d ? d.slice(0, 4) : "";
     return ja ? `${d ? `${year ? `${year}年` : ""}${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日` : "—"}時点・FINRA（月2回更新）` : `As of ${d ? `${monthDay(d, false)}${year ? `, ${year}` : ""}` : "—"} · FINRA (updated twice a month)`;
   }
-  if (tab === "insiders") return ja ? "Form 4・提出から2営業日以内" : "Form 4 · filed within 2 business days";
+  if (tab === "insiders") return ja ? "Form 4・取引から2営業日以内に提出" : "Form 4 · filed within 2 business days of the trade";
   return ja ? "10-Q・10-K・8-K（発表から自動で反映）" : "10-Q, 10-K, 8-K (added automatically when filed)";
 }
 
@@ -209,8 +209,8 @@ export const ABOUT: Record<WhaleTab, { ja: string; en: string }> = {
     en: "The share of a company's outstanding shares held by institutional investors, calculated from 13F filings (quarterly, about 2.5 months delayed). Some stocks exceed 100% because lent-out shares are counted twice." },
   short: { ja: "発行済み株数に対する空売り残高の割合です。買い戻しは、空売りをすべて買い戻すのにかかる日数の目安です（空売り残高÷平均出来高）。FINRAが月2回公表しています。",
     en: "Short interest as a percentage of shares outstanding. Days to cover estimates how many days it would take to buy back all short positions (short interest ÷ average volume). Published twice a month by FINRA." },
-  insiders: { ja: "役員や大株主が市場で自社株を売買したときにSECに出す届け出（Form 4）です。「計画」は計画売買（あらかじめ決めた計画どおりの売買）です。外国企業は対象外です。",
-    en: "Form 4 filings made when officers, directors or major shareholders buy or sell shares on the open market. \"Planned\" means trades made under a pre-set 10b5-1 plan. Foreign companies are not covered." },
+  insiders: { ja: "役員や大株主が市場で自社株を売買したときにSECに出す届け出（Form 4）です。「計画」は計画売買（あらかじめ決めた計画どおりの売買）です。",
+    en: "Form 4 filings made when officers, directors or major shareholders buy or sell shares on the open market. \"Planned\" means trades made under a pre-set 10b5-1 plan." },
   buybacks: { ja: "会社が自分の株を買い戻した金額と、新しく発表した買い戻しの枠です。", en: "The amount a company spent buying back its own shares, and newly announced buyback authorizations." },
 };
 

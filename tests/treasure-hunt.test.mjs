@@ -269,7 +269,7 @@ test("Whale Tracks sample: four tabs of five, every sort button reorders, the da
     const sorts = () => [...c.querySelectorAll('[role="tabpanel"] [role="group"] button')];
     const panel = () => text(c.querySelector('[role="tabpanel"]'));
     const expected = [
-      [ja ? "Form 4・提出から2営業日以内" : "Form 4 · filed within 2 business days",
+      [ja ? "Form 4・取引から2営業日以内に提出" : "Form 4 · filed within 2 business days of the trade",
         [["MU", "AMD", "ORCL", "INTC", "NVDA"], ["MU", "INTC"], ["AMD", "ORCL", "NVDA"]]],
       [ja ? "10-Q・10-K・8-K（発表から自動で反映）" : "10-Q, 10-K, 8-K (added automatically when filed)",
         [["AAPL", "META", "NVDA", "QCOM", "AVGO"], ["AAPL", "META", "NVDA", "QCOM", "AVGO"]]],

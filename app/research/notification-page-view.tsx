@@ -92,7 +92,7 @@ export default function NotificationPageView(p: PageViewProps) {
   // The sheet edits the hours in this site's zone (ET in English); hours stored in the other zone are converted for it.
   const openQuiet = () => { setDraft(quietDraft(quiet, lang)); setSheet("quiet"); };
   const quietSub = lang === "en" ? `Hours are in US Eastern Time (ET).${quiet.zone === "Asia/Tokyo" && quiet.on ? ` Now set in Japan time: ${quietText}.` : ""}`
-    : quiet.zone === "America/New_York" && quiet.on ? `日本時間で設定します。いまは${quietText}です。` : "";
+    : `日本時間で設定します。${quiet.zone === "America/New_York" && quiet.on ? `いまは${quietText}です。` : ""}`; // external audit P31: the zone is always named
   const sw = (title: string, checked: boolean, onChange: (v: boolean) => void) =>
     <button type="button" role="switch" aria-checked={checked} aria-label={title} disabled={!editable} className={`${styles.switch} ${checked ? styles.switchOn : ""}`} onClick={() => onChange(!checked)} />;
   const sheets = <>
