@@ -106,6 +106,23 @@ export const clampWicks = (bars: Bar[], limit = WICK_LIMIT): Bar[] => bars.map(b
  * next open is cut back to the body. The close is never changed and no bar is left out. Only bars of the same New York day count as neighbours (the overnight gap is real). The regular session keeps the 3% rule alone; a real move survives, because its
  * open sits next to the previous close and the next bar opens where it closed. Used only for symbols with U.S. trading sessions (not FX, crypto, metals). */
 export const STRAY_PRINT_LIMIT = 0.01;
+/** Late-reported prints (owner, Dec 12: SPY 5分 の長い下ヒゲ). After the Dec 11 close (official close 705.29) the provider's after-hours SPY bars near 707 came
+ * with lows of exactly 705.29 (16:50, 17:05, 17:10, 17:35, 17:45 ET) and 703.6517 (16:00, 16:20): trades at the closing price reported late, not the
+ * after-hours market. They are only 0.2–0.5% off, inside the 1% rule. A wick is therefore also measured against how far the bars around it move: beyond
+ * the neighbours by more than LATE_PRINT_BODIES times the median body (|open − close|) of up to LATE_PRINT_WINDOW bars either side in the same day and part,
+ * and at least LATE_PRINT_FLOOR, it is cut back to the body. Needs four such bars; the 1% rule stays the ceiling. */
+export const LATE_PRINT_BODIES = 10, LATE_PRINT_FLOOR = 0.0015, LATE_PRINT_WINDOW = 12;
+function localWickLimit(bars: Bar[], k: number, limit: number): number {
+  const day = bars[k].at.slice(0, 10), part = segmentOf(bars[k].at), bodies: number[] = [];
+  for (let j = Math.max(0, k - LATE_PRINT_WINDOW); j <= Math.min(bars.length - 1, k + LATE_PRINT_WINDOW); j++) {
+    const b = bars[j];
+    if (j !== k && b.at.length >= 16 && b.at.slice(0, 10) === day && segmentOf(b.at) === part && b.close > 0) bodies.push(Math.abs(b.open - b.close) / b.close);
+  }
+  if (bodies.length < 4) return limit;
+  bodies.sort((a, b) => a - b);
+  const mid = bodies.length >> 1, median = bodies.length % 2 ? bodies[mid] : (bodies[mid - 1] + bodies[mid]) / 2;
+  return Math.min(limit, Math.max(LATE_PRINT_FLOOR, LATE_PRINT_BODIES * median));
+}
 export function clampStrayPrints(bars: Bar[], limit = STRAY_PRINT_LIMIT): Bar[] {
   return bars.map((bar, k) => {
     if (bar.at.length < 16 || segmentOf(bar.at) === "regular") return bar;
@@ -114,7 +131,8 @@ export function clampStrayPrints(bars: Bar[], limit = STRAY_PRINT_LIMIT): Bar[] 
     const open = prev !== undefined && (bar.open < Math.min(prev, bar.close) * (1 - limit) || bar.open > Math.max(prev, bar.close) * (1 + limit)) ? bar.close : bar.open;
     const refs = [open, bar.close, ...(prev === undefined ? [] : [prev]), ...(next === undefined ? [] : [next])];
     const top = Math.max(open, bar.close), bottom = Math.min(open, bar.close);
-    const high = bar.high > Math.max(...refs) * (1 + limit) ? top : bar.high, low = bar.low < Math.min(...refs) * (1 - limit) ? bottom : bar.low;
+    const wick = localWickLimit(bars, k, limit);
+    const high = bar.high > Math.max(...refs) * (1 + wick) ? top : bar.high, low = bar.low < Math.min(...refs) * (1 - wick) ? bottom : bar.low;
     return open === bar.open && high === bar.high && low === bar.low ? bar : { ...bar, open, high, low };
   });
 }
