@@ -394,6 +394,15 @@ export function namesCompany(title: string, company: { ticker: string; name: str
 /** Vague coined words that stand in for the companies' names (owner, Dec 8: 「メガマージャー」 says nothing about who). */
 export const COINED_TITLE_WORDS = /メガ(?:マージャー|ディール|合併|再編)|ビッグディール|超大型(?:合併|買収|案件)|大型案件/;
 const COINED_PLAIN: [RegExp, string][] = [[/メガ(?:マージャー|合併)|超大型合併/g, '合併'], [/メガディール|ビッグディール|超大型案件|大型案件/g, '取引'], [/超大型買収/g, '買収'], [/メガ再編/g, '再編']];
+/** Owner, Dec 13 (「FRB、利上げと追加引き締め示唆です」): a headline ends in a noun or a plain form, never 「です／ます」. */
+export const POLITE_TITLE_END = /(?:です|でした|ます|ました|ません|でしょう)[。！]?$/u;
+/** The polite ending cut by rule where the rest stays a headline: 「〜示唆です」→「〜示唆」, 「〜上昇しました」→「〜上昇」. Unchanged otherwise. */
+export function plainTitleEnding(title: string): string {
+  if (typeof title !== 'string') return title;
+  const t = title.trim().replace(/[。！]$/u, '');
+  const out = t.replace(/(?<=[\p{Script=Han}\p{Script=Katakana}ー%％\d])(?:しました|しています|します|です|でした)$/u, '');
+  return out !== t && [...out].length >= 4 ? out : title;
+}
 export function redoTitleIssues(title: unknown, company: TitleCompany | readonly TitleCompany[] | null = null): string[] {
   if (typeof title !== 'string' || !title.trim()) return ['empty'];
   const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
@@ -404,6 +413,7 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (TITLE_SPACE.test(raw)) codes.push('space');
   if (TITLE_COLON.test(t)) codes.push('speaker');
   if (TITLE_WHY.test(t)) codes.push('why');
+  if (POLITE_TITLE_END.test(t)) codes.push('polite');
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
   return codes;
 }
