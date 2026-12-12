@@ -7,7 +7,7 @@ import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
-import {COMPANY_STARS,plainTitleEnding} from '../../lib/resolute/shock-redo.ts';
+import {COMPANY_STARS,plainTitleEnding,usedThemeLabels} from '../../lib/resolute/shock-redo.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
@@ -246,7 +246,7 @@ export const REDO_RIZEL_INSTRUCTIONS='Write RIZEL\'s comment (リゼルの一言
  +'meaning-then-action (the owner\'s own rewrite, Dec 3, one pattern among the others): 「金利上昇でハイテク株が重し。次に雇用統計も控えていて市場は警戒感あり。自分のルールを見返して、冷静に対処しましょう。」 '
  +'CHECKLIST (owner, Dec 8: every comment is checked by code, and one that fails is thrown away, so meet each point): '
  +'(1) name at least one word of "mustName" exactly as written there (the company or the event of this story); '
- +'(2) include one holder action in one of these forms, with your own words around it, choosing one that is not in "bannedStances": 持ち株の比重を確かめる / 持ち株の偏りを確かめる / 現金の割合を確かめる / 余力を確かめる / 決めた上限を守る / 決めた金額を守る / 守りを固める / 備えておく / 想定の範囲内 / やることは特にない / 何もしない / 動かない / 手を出さない / 追いかけない / 慌てて手放さない / 売り急がない / 買い急がない; prefer a check of the holder\'s own allocation, cash or rules (as the owner\'s line does), and never tell the reader to keep holding, buy or sell a stock; '
+ +'(2) include one holder action in one of these forms, with your own words around it, choosing one that is not in "bannedStances": 持ち株の比重を確かめる / 持ち株の偏りを確かめる / 現金の割合を確かめる / 余力を確かめる / 決めた上限を守る / 決めた金額を守る / 守りを固める / 備えておく / 想定の範囲内 / やることは特にない / 何もしない / 動かない / 手を出さない / 追いかけない / 慌てて手放さない / 売り急がない / 買い急がない; and its advice theme (allocation, cash, rules, continue, nothing, horizon or wait) must not be one in "bannedThemes", the themes the day\'s other comments and the recent comments on this kind of story already use (owner: one comment per theme); prefer a check of the holder\'s own allocation, cash or rules (as the owner\'s line does), and never tell the reader to keep holding, buy or sell a stock; '
  +'(3) no sentence may end with an ending in "bannedEndings" (the last three characters before 。), and the comment must not begin like one in "bannedOpenings" (the same first four characters, the same opening shape such as 〜は、 / 〜をめぐる / 〜の件, or the same words right after the company or event name); its first clause (up to the first 、 は or が) must contain no word of "doNotOpenWith"; '
  +'(4) at most one number, and only one written in "measured". '
  +'The good examples show the shape, not the words: never copy their phrases, and make each day\'s comment fit that day\'s news with its own wording and its own action. '
@@ -265,10 +265,12 @@ export function redoLineFacts(article,wraps=[],extraMeasured=[]){
  * repeats, up to REDO_LINE_EXTRA_TRIES more rewrites (as many as `extra.left` allows: the run's budget) are asked, each from another
  * angle (REDO_LINE_ANGLES), with the recent lines and the banned endings and stance words given as lists. A rewrite that breaks a hard
  * rule is not taken. `stats` (optional) counts the extra calls and the lines they fixed. */
-export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null}){
+export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=fetch,call=callJsonModel,avoid=[],recent=[],recentSameKind=[],log=()=>{},extraMeasured=[],onSoft=null,extra={left:REDO_LINE_EXTRA_TRIES},stats=null,pattern=null}){
  // The lines already written today and those of the recent editions: the model is told not to reuse them (owner, Dec 5).
  const doNotReuse=[...new Set([...avoid,...recent])].slice(0,REDO_RECENT_LINES);
- const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid,recent};
+ const facts={...redoLineFacts(article,wraps,extraMeasured),others:avoid,recent,recentSameKind};
+ // The advice themes already used today and, for this kind of story, in the previous editions (owner, Dec 13): given as a list.
+ const themes=usedThemeLabels([...avoid,...recentSameKind]);
  // What the code checks, given up front (owner, Dec 8 follow-up: the 12/8 lines were refused as generic, no-stance and ending-repeat
  // and both stories got the same safe line): the words that name the story, and the endings, openings and stance words already used.
  const bans0=lineBans('',facts);
@@ -277,7 +279,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  const openings=[...new Set([...avoid.map(lineOpening),...[...avoid,...recent].map(openingKey),...[...avoid,...recent].map(openingShape)].filter(Boolean))].slice(0,30);
  const doNotOpenWith=[...new Set([titleSubject(facts.title),...lineTerms({title:facts.title,summary:'',titleEn:facts.titleEn})].filter(Boolean))].slice(0,12);
  const input={...redoLineFacts(article,wraps,extraMeasured),stars,mustName:lineTerms(facts).slice(0,8),...(pattern?{pattern:{name:pattern.key,shape:pattern.shape}}:{}),doNotOpenWith,...(avoid.length?{avoid}:{}),...(doNotReuse.length?{doNotReuse}:{}),
-  ...(bans0.endings.length?{bannedEndings:bans0.endings}:{}),...(openings.length?{bannedOpenings:openings}:{}),...(bans0.stances.length?{bannedStances:bans0.stances}:{})};
+  ...(bans0.endings.length?{bannedEndings:bans0.endings}:{}),...(openings.length?{bannedOpenings:openings}:{}),...(bans0.stances.length?{bannedStances:bans0.stances}:{}),...(themes.length?{bannedThemes:themes}:{})};
  const asLine=o=>({ja:typeof o?.ja==='string'?normalizeJaNames(normalizeNote(o.ja)):'',en:typeof o?.en==='string'?normalizeNote(o.en):''});
  const issues=l=>[...redoLineIssues(l,facts),...(doNotReuse.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape'])];
  const repeatCode=c=>SOFT_LINE_CODES.includes(c)||c==='repeat';
@@ -295,7 +297,7 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
     extra.left--;if(stats)stats.extraCalls++;
     let next;
     try{next=asLine(await call({input:JSON.stringify({...input,previous:line.ja,codes,recentLines:doNotReuse,bannedEndings:bans.endings,bannedStances:bans.stances,angle}),
-     instructions:REDO_RIZEL_INSTRUCTIONS+' REWRITE FROM ANOTHER ANGLE: the previous comment still repeats the advice, the opening or the sentence endings of the comments in "recentLines", or ("title-echo") opens with the headline\'s subject or words: begin from the reader\'s situation instead. "bannedEndings" are the sentence endings (the last characters before 。) that the day\'s other comments already use: end every sentence differently. "bannedStances" are stance words and phrases those comments already use: use none of them, and give a different action. '+REDO_LINE_ANGLES[angle]+' Follow every other rule.',
+     instructions:REDO_RIZEL_INSTRUCTIONS+' REWRITE FROM ANOTHER ANGLE: the previous comment still repeats the advice, the opening or the sentence endings of the comments in "recentLines", or ("title-echo") opens with the headline\'s subject or words: begin from the reader\'s situation instead. "bannedEndings" are the sentence endings (the last characters before 。) that the day\'s other comments already use: end every sentence differently. "bannedStances" are stance words and phrases those comments already use: use none of them, and give a different action whose theme is not in "bannedThemes". '+REDO_LINE_ANGLES[angle]+' Follow every other rule.',
      name:'resolute_rizel_redo',schema:REDO_RIZEL_SCHEMA,pool:budgetPool,now,fetcher,maxTokens:500}));}catch{break;}
     const nextCodes=issues(next);
     // Taken only when it breaks no hard rule and repeats less (a repeat is still better than a broken line).
@@ -330,6 +332,11 @@ export const FALLBACK_LINES=[
  t=>[`自分で決めた上限と照らし合わせる材料として${t}のニュースを受け止めます。決めた上限と配分を一度読み返しておきましょう。`,'Hold this news up against the limits you set: reread your limits and allocation once.'],
  t=>[`目先の値動きが大きくても見るべきは自分の配分です。${t}で比重が偏っていないかを確かめる価値があります。`,'However large the move, what to look at is your own allocation: it is worth checking it is not lopsided.'],
  t=>[`相場全体より関わる業種で受け止めたい話です。${t}に関わる業種の比重が大きい人は偏りを点検しておきます。`,'Take this by the industry it touches, not the whole market: if that industry is a large share for you, review the tilt.'],
+ // Owner, Dec 13 (two lines of one edition both about 比重・偏り): templates of other advice themes (lineTheme), so the safe line
+ // rotates themes too. Still a check, never a hold / buy / sell call.
+ t=>[`中身が見えるまでは売り急がない場面です。${t}の続報で何が変わるのかを確かめてから考えても遅くありません。`,'This is a moment not to rush: check what the follow-up changes before deciding.'],
+ t=>[`年単位で持つ人にとって今回の報道は流れの一コマです。${t}が保有銘柄の数年後の稼ぐ力を変える話かを確かめておきます。`,'For someone holding over years this report is one frame of a longer story: check whether it changes the earning power years out.'],
+ t=>[`相場が荒れた日ほど自分で決めた手順が役に立ちます。${t}の件でも次に動く前に手順を一度読み返しておくと安心です。`,'On a rough day your own procedure helps most: reread it once before your next move.'],
 ];
 /** Templates with the story's measured move (m: 「−3.4%」), tried first when the story has one. */
 export const FALLBACK_MOVE_LINES=[
@@ -348,7 +355,7 @@ export function fallbackMove(measured){
  * measured move come first, then the others in an order that turns with the story's title. Null only when the story has no usable
  * word. */
 export function fallbackPick(facts){
- const full={...facts,others:facts?.others??[],recent:facts?.recent??[]},hard={...facts,others:[],recent:[]};
+ const full={...facts,others:facts?.others??[],recent:facts?.recent??[]},hard={...facts,others:[],recent:[],recentSameKind:[]};
  const recentEnds=new Set(full.recent.flatMap(lineEndings)),prior=[...full.others,...full.recent];
  const names=lineTerms({title:'',summary:'',titleEn:full.titleEn??''}).filter(w=>!storyTerms('',full.titleEn??'').includes(w));
  // A story about two companies is named by both (「テスラとスペースX」).
@@ -378,6 +385,14 @@ export async function recentRedoLines(pool,day,days=REDO_RECENT_DAYS){
  try{const rows=(await pool.query("SELECT articles FROM resolute.risk_days WHERE state='ready' AND day<$1::date AND day>=($1::date-$2::int) ORDER BY day DESC",[day,days])).rows;
   for(const r of rows??[])for(const a of Array.isArray(r?.articles)?r.articles:[])if(typeof a?.rizel?.ja==='string')lines.push(a.rizel.ja);}catch{/* none */}
  return [...new Set(lines.map(l=>l.trim()).filter(Boolean))].slice(0,REDO_RECENT_LINES);
+}
+
+/** The published RIZEL lines of the last REDO_RECENT_DAYS days with their story's kind ('company' for one company's story, else
+ * 'market'), newest first: a line's advice theme is not repeated for the same kind of story (owner, Dec 13). [] when the read fails. */
+export async function recentLineKinds(pool,day,days=REDO_RECENT_DAYS){
+ try{const rows=(await pool.query("SELECT articles FROM resolute.risk_days WHERE state='ready' AND day<$1::date AND day>=($1::date-$2::int) ORDER BY day DESC",[day,days])).rows;
+  const out=[];for(const r of rows??[])for(const a of Array.isArray(r?.articles)?r.articles:[])if(typeof a?.rizel?.ja==='string'&&a.rizel.ja.trim())out.push({ja:a.rizel.ja.trim(),kind:a?.market?.index==='company'?'company':'market'});
+  return out.slice(0,REDO_RECENT_LINES);}catch{return [];}
 }
 
 // ---- 2b. The headline (owner, Dec 5). ----
@@ -522,11 +537,11 @@ export function storyCompanies(c){
 export const RESULTS_STORY=/\b(?:earnings|results|quarter(?:ly)?|Q[1-4]|guidance|forecasts?|outlook|beats?|miss(?:es|ed)?|revenue|EPS|profit)\b|決算|業績|売上高|見通し/i;
 /** Owner, Dec 13 (「テスラの合併はいつまでニュースに入れるのか」): a continuing saga is one event, whatever its stage (talks, collapse,
  * fallout). The same companies and the same kind of story: a deal (merger, acquisition, talks, bid) or a legal matter (lawsuit, probe). */
-export const SAGA_KINDS=[/\b(?:merg\w*|acqui\w+|takeover|buyout|bids?|deals?|talks|tie-?up|combination|spin-?off)\b|合併|買収|協議|統合|提携/i,
+export const SAGA_KINDS=[/\b(?:merg\w*|acqui\w+|takeover|buyout|bids?|deals?|talks|negotiat\w*|discussions?|tie-?up|combination|spin-?off)\b|合併|買収|協議|統合|提携|交渉/i,
  /\b(?:lawsuits?|sues?|sued|probes?|investigat\w+|antitrust|subpoena\w*|indict\w*)\b|訴訟|調査|提訴|捜査/i];
 export function sameSaga(p,c){
  if(!sameCompany(p,c))return false;
- const a=String(p.title??'').normalize('NFKC'),b=`${String(c.title??'')} ${String(c.ja??'')}`.normalize('NFKC');
+ const a=`${String(p.title??'')} ${String(p.ja??'')}`.normalize('NFKC'),b=`${String(c.title??'')} ${String(c.ja??'')}`.normalize('NFKC');
  return SAGA_KINDS.some(re=>re.test(a)&&re.test(b));
 }
 /** ``strong``: the story moved the market strongly on its session (the ★4 bounds: the NASDAQ-100 close or the stock's own close);
@@ -575,14 +590,88 @@ export function sameCompany(a,b){
  const x=storyCompanies(a);
  return [...storyCompanies(b)].some(k=>x.has(k));
 }
-export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),recent=[],previous=[],deadline=null,clock=Date.now}){
+/** Owner, Dec 13 (「スペースXとテスラ、合併協議決裂」 came back through the rescue after the owner had removed it): the ONE selection gate
+ * every path uses (the strict pass, the big-day fallback, the rescue, market-first, the final pass and the 06:00 final plan). Returns
+ * why ``c`` may not be planned next to ``entries`` (each {id, story}), or null:
+ *   'owner-removed'  the owner took it out of this day's edition (ownerRemovedIds): never re-added by a later run;
+ *   'published'      an event of the previous 3 editions (publishedEvent: the same event, the same company's results, a saga);
+ *   'planned'        already in the edition;
+ *   'same-company'   a story about a company the edition already has (sameCompany, the Japanese headline included);
+ *   'same-event'     the same event or topic as a planned story (sameEvent / sameTopic);
+ *   'fuller'         a fuller story of the same event exists (``fuller``);
+ *   'low-relevance'  a sports or entertainment deal (``offTopic``). */
+export function selectionGate(c,{entries=[],previous=[],strong=()=>false,removed=null,fuller=null,offTopic=null}={}){
+ if(!c)return 'missing';
+ if(removed?.has?.(c.id))return 'owner-removed';
+ if(publishedEvent(previous,c,{strong}))return 'published';
+ for(const e of entries){
+  if(!e)continue;
+  if(e.id!==undefined&&e.id===c.id)return 'planned';
+  const s=e.story??e;
+  if(sameCompany(s,c))return 'same-company';
+  if(sameTopic(s,c)||sameEvent(s,c))return 'same-event';
+ }
+ if(fuller?.(c))return 'fuller';
+ if(offTopic?.(c))return 'low-relevance';
+ return null;
+}
+/** The stories the owner took out of the day's edition (owner, Dec 13: a removed story must never come back the same day). The owner's
+ * picks are the owner's whole selection (the owner page saves every chosen story); a story of the stored plan the owner saw (the plan was
+ * built before the owner saved: built_at ≤ picked_at) and did not keep was removed. Later runs overwrite the plan, so each run marks the
+ * removed stories in the stored candidates (``ownerRemoved: true``, kept in the jsonb, never shown) and reads the marks back. A story the
+ * owner picks again is no longer removed. */
+export function ownerRemovedIds(row){
+ const out=new Set();
+ for(const c of Array.isArray(row?.candidates)?row.candidates:[])if(c&&c.ownerRemoved===true&&typeof c.id==='string')out.add(c.id);
+ const picks=Array.isArray(row?.picks)?row.picks:null;
+ if(picks){
+  const t=v=>{const n=Date.parse(v instanceof Date?v.toISOString():String(v??''));return Number.isFinite(n)?n:null;};
+  const built=t(row?.built_at),picked=t(row?.picked_at);
+  if(built===null||picked===null||picked>=built)for(const p of Array.isArray(row?.planned)?row.planned:[])if(typeof p?.id==='string')out.add(p.id);
+  for(const p of picks)if(typeof p?.id==='string')out.delete(p.id);
+ }
+ return out;
+}
+/** The candidates as stored, with the owner's removals marked (and a removed story kept in the list so the mark survives the day). */
+export function markOwnerRemoved(candidates,removed,stored=[]){
+ if(!removed?.size)return candidates;
+ const out=candidates.map(c=>removed.has(c.id)?{...c,ownerRemoved:true}:c);
+ for(const s of stored)if(s&&removed.has(s.id)&&!out.some(c=>c.id===s.id))out.push({...s,ownerRemoved:true});
+ return out;
+}
+/** A plan entry's story as the gate reads it ({title, tickers, ja}): its stored candidate, else the owner's added story. */
+export function planStory(id,candidates=[],added=[]){
+ const c=candidates.find(x=>x?.id===id);
+ if(c)return {id,title:String(c.source?.title??c.en?.title??''),tickers:Array.isArray(c.source?.tickers)?c.source.tickers:[],ja:String(c.ja?.title??'')};
+ const a=added.find(x=>x?.id===id);
+ return a?{id,title:String(a.en?.title??''),tickers:[],ja:String(a.ja?.title??'')}:null;
+}
+/** The 06:00 final plan through the same gate (owner, Dec 13): the owner's picks stay as the owner left them (never checked, never
+ * dropped); every other entry, in order, must pass selectionGate against the entries kept before it, the previous editions and the
+ * owner's removals. Returns {planned, dropped:[{id, why}]}. */
+export function gatePlan(planned,{candidates=[],added=[],previous=[],removed=null,strong=()=>false}={}){
+ const kept=[],dropped=[];
+ const own=planned.filter(p=>p?.owner),rest=planned.filter(p=>!p?.owner);
+ for(const p of own)kept.push({p,story:planStory(p.id,candidates,added)??{id:p.id,title:'',tickers:[]}});
+ for(const p of rest){
+  const story=planStory(p.id,candidates,added);
+  const why=story?selectionGate(story,{entries:kept.map(k=>({id:k.p.id,story:k.story})),previous,strong,removed}):(removed?.has?.(p.id)?'owner-removed':null);
+  if(why){dropped.push({id:p.id,why});continue;}
+  kept.push({p,story:story??{id:p.id,title:'',tickers:[]}});
+ }
+ // The plan's own order (owner picks where the owner put them).
+ const ids=new Set(kept.map(k=>k.p.id));
+ return {planned:planned.filter(p=>ids.has(p.id)),dropped};
+}
+export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=null,budgetPool,fetcher=fetch,judge=judgeCauses,summarize=summarizeCandidate,translate=translateTitles,draft=draftRizel,retitle=draftTitle,cache=aiCache(),log=()=>{},edition=editionAt(now),exclude=new Set(),removed=new Set(),recent=[],recentKinds=[],previous=[],deadline=null,clock=Date.now}){
  // The run's own time limit (Dec 9: the services run under `timeout 600s`; a run killed there stores nothing): past `deadline` (ms,
  // real clock) no new model call is started, only cached summaries are used and lines come from the safe templates, so the run always
  // finishes and stores its plan. `late` counts what was skipped.
  const late={summaries:0,lines:0,judge:false},overdue=()=>deadline!==null&&clock()>deadline;
  const windowFrom=redoWindowFrom(edition),wide=edition?{...edition,from:windowFrom}:edition;
  const day=riskDate(now),intake=editionIntake(mergeFeeds(feed,extra),now,{moves,edition:wide}),diagnostics=intake.diagnostics;
- const stories=intake.stories.filter(c=>!exclude.has(c.id));
+ // The owner's removals of the day (ownerRemovedIds) are never a story of any path.
+ const stories=intake.stories.filter(c=>!exclude.has(c.id)&&!removed.has(c.id));
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
@@ -598,6 +687,10 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const fullerOf=c=>stories.find(s=>!notNew.has(s.id)&&fullerStory(c,s))??null;
  const lesser=c=>{const f=fullerOf(c);if(f){skipped.fuller=(skipped.fuller??0)+1;log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'fuller',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),kept:String(f.title).slice(0,120)}));}return !!f;};
  const offTopic=c=>lowRelevance(c)&&!(companyShock(c)>0)&&!strongMove(c);
+ // The one gate of every path (selectionGate); `why` counted in skipped.gate and logged as RIZEL_SHOCK_DEDUPE scope gate.
+ const gateOf=(c,path)=>{const why=selectionGate(c,{entries,previous,strong:strongMove,removed,fuller:fullerOf,offTopic});
+  if(why){skipped.gate=skipped.gate??{};skipped.gate[why]=(skipped.gate[why]??0)+1;if(why==='fuller')lesser(c);if(why!=='planned')log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'gate',path,why,state:'dropped',articleId:c.id,title:String(c.title??'').slice(0,120)}));}
+  return why;};
  // The window as the judgement reads it, and the earliest event date that is this edition's (owner, Dec 6).
  const windowInfo=edition?{from:new Date(windowFrom).toISOString(),to:new Date(edition.to).toISOString(),session:edition.session??null}:null,minEventDate=edition?etDate(windowFrom):'';
  // ★4 / ★5 on the NASDAQ-100's own close when the moves carry it (withNdxClose), else TP大型株100's.
@@ -788,12 +881,15 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // (logged as RIZEL_REDO_LINE_STATS and kept in the diagnostics).
  const lineStats={drafted:0,clean:0,extraCalls:0,extraFixed:0,fallback:0,fallbackRepeat:0,duplicate:0},extraBudget={left:REDO_LINE_EXTRA_CALLS};let titleEchoes=0;
  const lineFor=async({id,article,stars,extraMeasured,reuse=null,calls=true})=>{
-  const base=redoLineFacts(article,wraps,extraMeasured),hard={...base,others:[],recent:[]},full={...base,others:[...written],recent};
+  const base=redoLineFacts(article,wraps,extraMeasured),hard={...base,others:[],recent:[]};
+  // The advice themes of the previous editions' lines on the same kind of story (owner, Dec 13).
+  const sameKind=recentKinds.filter(r=>r.kind===(article?.market?.index==='company'?'company':'market')).map(r=>r.ja);
+  const full={...base,others:[...written],recent,recentSameKind:sameKind};
   let rizel=reuse;
   if(!rizel&&calls&&overdue()){late.lines++;calls=false;}
   // The line's pattern (owner, Dec 9): its place in the edition and the day turn the patterns (linePatternFor); logged per line.
   const pattern=linePatternFor(day,written.length);
-  if(!rizel&&calls){lines++;lineStats.drafted++;rizel=await draft({article,stars,wraps,budgetPool,now,fetcher,avoid:written,recent,log,extraMeasured,onSoft:l=>softLines.set(id,l),extra:extraBudget,stats:lineStats,pattern}).catch(()=>null);}
+  if(!rizel&&calls){lines++;lineStats.drafted++;rizel=await draft({article,stars,wraps,budgetPool,now,fetcher,avoid:written,recent,recentSameKind:sameKind,log,extraMeasured,onSoft:l=>softLines.set(id,l),extra:extraBudget,stats:lineStats,pattern}).catch(()=>null);}
   if(rizel?.ja&&!redoLineIssues(rizel,hard).length){
    const codes=[...redoLineIssues(rizel,full),...([...written,...recent].includes(rizel.ja)?['repeat']:[])];
    if(!codes.length){lineStats.clean++;log(JSON.stringify({event:'RIZEL_REDO_LINE_PATTERN',articleId:id,pattern:rizel.pattern??pattern.key,by:'ai'}));return rizel;}
@@ -819,11 +915,10 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const marketStillToCome=after=>ranked.slice(after+1).some(y=>y.stars!==null&&storyKind(y)==='market'&&!handled.has(y.c.id)&&!entries.some(e=>sameTopic(e.story,y.c)));
  const planOne=async(x,cand)=>{
   if(entries.length>=REDO_POLICY.maxStories)return false;
-  if(lesser(x.c)||offTopic(x.c)){if(offTopic(x.c))skipped.lowRelevance=(skipped.lowRelevance??0)+1;return false;}
-  const seen={...x.c,ja:cand.ja.title};
-  if(entries.some(e=>sameCompany(e.story,seen))){mix.droppedSameCompany++;return false;}
-  // One pick per event or topic (backtest, Dec 2: three Fed speakers, three Nvidia rebound items): the others stay listed.
-  if(entries.some(e=>sameTopic(e.story,x.c))){skipped.sameTopic=(skipped.sameTopic??0)+1;return false;}
+  // One gate for every path (selectionGate): owner removals, previous editions and sagas, one story per company and per event or topic
+  // (backtest, Dec 2: three Fed speakers, three Nvidia rebound items), the fuller story, no sports or entertainment deal.
+  const why=gateOf({...x.c,ja:cand.ja.title},'strict');
+  if(why){if(why==='same-company')mix.droppedSameCompany++;else if(why==='same-event')skipped.sameTopic=(skipped.sameTopic??0)+1;else if(why==='low-relevance')skipped.lowRelevance=(skipped.lowRelevance??0)+1;return false;}
   const article=publishedArticle(cand,{stars:x.stars,source:'auto',moves,edition});
   const news=newsIssues({id:cand.id,url:cand.url,stars:x.stars,ja:cand.ja,market:cand.market});
   if(news.length){log(JSON.stringify({event:'RIZEL_REDO_GATE',articleId:cand.id,codes:news}));return false;}
@@ -894,8 +989,9 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    .sort((a,b)=>rank(a)-rank(b)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)||String(a.id).localeCompare(String(b.id))).slice(0,BIG_DAY_FALLBACK_TRIES);
   fallback='none';
   for(const pick of options){
+   if(gateOf(pick,'big-day')){fallback='gate';continue;}
    const copy=await summaryOf(pick,{important:true});if(!copy){fallback='summary';continue;}
-   if(entries.some(e=>sameCompany(e.story,{...pick,ja:copy.ja.title}))){fallback='company';mix.droppedSameCompany++;continue;}
+   {const why=gateOf({...pick,ja:copy.ja.title},'big-day');if(why){fallback=why==='same-company'?'company':'gate';if(why==='same-company')mix.droppedSameCompany++;continue;}}
    const reason={ja:'この日の相場全体の大きな動きを伝えるニュースです',en:'It reports the day\'s large market-wide move.'};
    const cand=parseCandidate({id:pick.id,url:pick.url,publishedAt:pick.publishedAt,group:'market',rank:1,source:{title:pick.title.slice(0,200),tickers:pick.tickers??[],publisher:pick.publisher??null},ja:copy.ja,en:copy.en,market:pick.market,suggested:{stars:dayStars,reason,by:'rule'}});
    const article=publishedArticle(cand,{stars:dayStars,source:'auto',moves,edition});
@@ -935,9 +1031,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   const held=[];
   const rescueOne=async(o,at)=>{
    if(entries.length>=REDO_POLICY.maxStories||out.tried>=REDO_RESCUE_TRIES)return 'stop';
-   if(entries.some(e=>e.id===o.c.id))return 'skip';
-   if(entries.some(e=>sameCompany(e.story,o.c))){mix.droppedSameCompany++;return 'skip';}
-   if(entries.some(e=>sameTopic(e.story,o.c)))return 'skip';
+   {const why=gateOf(o.c,'rescue');if(why){if(why==='same-company')mix.droppedSameCompany++;return 'skip';}}
    // The mix (owner, Dec 9) holds in the rescue too: a company story past REDO_COMPANY_SLOTS waits while a market-wide one is to come.
    if(at!==null&&storyKind(o)==='company'&&companyCount()>=REDO_COMPANY_SLOTS&&options.slice(at+1).some(y=>storyKind(y)!=='company'&&!y.crypto)){held.push(o);mix.companyHeld++;return 'skip';}
    const has=softLines.get(o.c.id)??null;
@@ -956,7 +1050,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
     cand=parseCandidate({...cand,suggested:{stars:o.stars,reason:cand.suggested.stars===null?RESCUE_REASON:cand.suggested.reason,by:cand.suggested.by}});restar={at,cand};
    }
 
-   if(entries.some(e=>sameCompany(e.story,{...o.c,ja:cand.ja.title}))){mix.droppedSameCompany++;return 'skip';}
+   {const why=gateOf({...o.c,ja:cand.ja.title},'rescue');if(why){if(why==='same-company')mix.droppedSameCompany++;return 'skip';}}
    const article=publishedArticle(cand,{stars:o.stars,source:'auto',moves,edition});
    let parts=[];try{parts=readingParts(cand.market,'ja');}catch{parts=[];}
    const unmeasured=!parts.length;
@@ -1004,6 +1098,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    .slice(0,REDO_MARKET_FIRST_TRIES);
   marketFirst.state=options.length?'none':'no-story';marketFirst.options=options.length;
   for(const c of options){
+   if(gateOf(c,'market-first')){marketFirst.state='dedupe';continue;}
    const r=byId.get(c.id),story=asMarketWide(r?.x.c??c);
    let stars=r&&r.x.stars!==null?r.x.stars:null;if(stars===null){try{stars=rescueStars(story,basis);}catch{stars=null;}}
    if(stars===null){marketFirst.state='stars';continue;}
@@ -1013,6 +1108,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
    else if(cand.suggested.stars!==stars)cand=parseCandidate({...cand,suggested:{...cand.suggested,stars,reason:cand.suggested.stars===null?MARKET_FIRST_REASON:cand.suggested.reason}});
    // Its Japanese headline must name no company either (the summary may have made it a company story).
    if(!isMarketWideStory({...c,ja:cand.ja.title})){marketFirst.state='company';continue;}
+   if(gateOf({...c,ja:cand.ja.title},'market-first')){marketFirst.state='dedupe';continue;}
    // A weekend or holiday edition has no session numbers (owner, Dec 13: the Fed story failed 'no-numbers'): published unmeasured,
    // as the rescue does.
    let parts=[];try{parts=readingParts(cand.market,'ja');}catch{parts=[];}
@@ -1047,6 +1143,13 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   const w=written.indexOf(gone?.rizel?.ja);if(w>=0)written.splice(w,1);
   log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'edition',state:'dropped',articleId:gone.id,kept,final:true}));
   i=Math.min(i,entries.length);
+ }
+ // The final pass reads the previous editions and the owner's removals too (selectionGate with no entries): nothing a pass let through.
+ for(let i=entries.length-1;i>=0;i--){
+  const src=stories.find(k=>k.id===entries[i].id),why=selectionGate({...(src??{}),id:entries[i].id,...entries[i].story,market:src?.market},{previous,strong:strongMove,removed});
+  if(!why)continue;
+  const [gone]=entries.splice(i,1);const w=written.indexOf(gone?.rizel?.ja);if(w>=0)written.splice(w,1);
+  log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'final',why,state:'dropped',articleId:gone.id}));
  }
  // Market-wide stories first (owner, Dec 12), then the others in their order.
  {const wide=entries.filter(e=>isMarketWideStory(e.story)),rest=entries.filter(e=>!isMarketWideStory(e.story));entries.splice(0,entries.length,...wide,...rest);}
@@ -1185,7 +1288,7 @@ export async function publishedStories(pool,day,days=REDO_PREVIOUS_DAYS){
   let cands=[];try{cands=(await pool.query('SELECT candidates FROM resolute.shock_candidates WHERE day<$1::date AND day>=($1::date-$2::int)',[day,days])).rows??[];}catch{cands=[];}
   const source=new Map();for(const r of cands)for(const c of Array.isArray(r?.candidates)?r.candidates:[])if(typeof c?.id==='string'&&typeof c?.source?.title==='string')source.set(c.id,{title:c.source.title,tickers:Array.isArray(c.source.tickers)?c.source.tickers:[]});
   const out=[];
-  for(const r of pub)for(const a of Array.isArray(r?.articles)?r.articles:[]){const s=source.get(a?.id);const title=s?.title??(typeof a?.en?.title==='string'?a.en.title:null);if(title)out.push({title,tickers:s?.tickers??[]});}
+  for(const r of pub)for(const a of Array.isArray(r?.articles)?r.articles:[]){const s=source.get(a?.id);const title=s?.title??(typeof a?.en?.title==='string'?a.en.title:null);if(title)out.push({title,tickers:s?.tickers??[],...(typeof a?.ja?.title==='string'?{ja:a.ja.title}:{})});}
   return out.slice(0,REDO_PREVIOUS_STORIES);
  }catch{return [];}
 }
@@ -1200,7 +1303,7 @@ export function ownerEntries(row){
  * and mails the owner. The final run keeps the owner's picks and edits (finalPlan) and marks the stories swapped in. */
 export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,mail=sendRedoMail,readSources=null,build=buildRedoPlan,log=console.log,readRecent=recentRedoLines,readPrevious=publishedStories,readStored=readStoredFeedItems}){
  const day=riskDate(now);
- const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
+ const row=(await pool.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
  if(row?.published_at)return {state:'already-published',day};
  const {built,planned,extra,stored,cache}=await buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
  await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4)
@@ -1228,26 +1331,39 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  const cache=await loadAiCache(pool,day);
  const exclude=await publishedBefore(pool,day);
  const recent=await readRecent(pool,day).catch(()=>[]);
+ const recentKinds=await recentLineKinds(pool,day).catch(()=>[]);
  const previous=await readPrevious(pool,day).catch(()=>[]);
- const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,recent,previous,deadline,clock});
+ // The owner's removals of the day (owner, Dec 13): never planned again by this run, in any path.
+ const removed=ownerRemovedIds(row);
+ if(removed.size)log(JSON.stringify({event:'RIZEL_SHOCK_OWNER_REMOVED',day,mode,removed:[...removed]}));
+ const built=await build({feed,extra,now,moves,budgetPool,fetcher,log,edition,cache,exclude,removed,recent,recentKinds,previous,deadline,clock});
  let planned=built.planned;
  if(mode==='final'){
   // A day already published (a retry or a replacement of today's edition, Dec 8): its published stories are kept with their ★ and
   // line even when this run's verdict differs (the 08:18Z replacement dropped the 04:05Z edition's Tesla/SpaceX and NVDA stories
   // because the model called them rehashes on its second read).
   const sticky=!!row?.published_at;
-  const first=[...ownerEntries(row),...(Array.isArray(row?.planned)?row.planned.filter(p=>!ownerEntries(row).some(o=>o.id===p.id)).map(p=>sticky?{...p,kept:true}:p):[])];
+  // A story the owner removed (ownerRemovedIds) is not part of the first plan any more.
+  const first=[...ownerEntries(row),...(Array.isArray(row?.planned)?row.planned.filter(p=>!ownerEntries(row).some(o=>o.id===p.id)&&!removed.has(p.id)).map(p=>sticky?{...p,kept:true}:p):[])];
   // Only stories with a RIZEL line (Dec 7: stories with a ★ but no line could take the three places, and the plan was then emptied by
   // the line filter below). A story of the first plan keeps its first line when this run wrote none.
   const lineOf=id=>built.planned.find(p=>p.id===id)?.rizel??first.find(p=>p.id===id)?.rizel;
-  const fresh=built.candidates.filter(c=>!c.withheld).map(c=>({id:c.id,stars:c.suggested.stars,rizel:lineOf(c.id)})).filter(f=>f.rizel?.ja);
+  const fresh=built.candidates.filter(c=>!c.withheld&&!removed.has(c.id)).map(c=>({id:c.id,stars:c.suggested.stars,rizel:lineOf(c.id)})).filter(f=>f.rizel?.ja);
   // A story of the first plan that is no longer among the candidates (older than the window) keeps its stored candidate.
   const stored=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
   for(const s of stored)if(!built.candidates.some(c=>c.id===s.id)&&first.some(f=>f.id===s.id))built.candidates.push(s);
   // The flags of a plan entry (rescue, unmeasured) follow its story (finalPlan builds new entries for fresh stories).
   const flags=id=>{const p=built.planned.find(x=>x.id===id)??first.find(x=>x.id===id);return {...(p?.rescue?{rescue:true}:{}),...(p?.unmeasured?{unmeasured:true}:{})};};
   planned=finalPlan(first.length?first:[],fresh).filter(p=>p.rizel?.ja).map(p=>({...p,...flags(p.id)}));
+  // The final plan's swaps and carried stories go through the same gate as every pass (owner, Dec 13); the owner's picks stay.
+  const added=Array.isArray(row?.added)?row.added:[];
+  const gated=gatePlan(planned,{candidates:built.candidates,added,previous,removed});
+  for(const d of gated.dropped)log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'final-plan',why:d.why,state:'dropped',articleId:d.id}));
+  planned=gated.planned;
  }
+ // The removals stay marked in the stored candidates, so a later run of the day (publish rebuild, retry) still reads them.
+ const storedRows=Array.isArray(row?.candidates)?row.candidates:[];
+ built.candidates=markOwnerRemoved(built.candidates,removed,storedRows);
  return {built,planned,extra,stored,cache};
 }
 /** The 08:20 publish (pack §6.3): the final plan as stored (no waiting for the owner), each story checked by the gate again; a story
@@ -1258,7 +1374,9 @@ const asRizel=r=>r?.ja?{ja:r.ja,en:r.en||r.ja,by:r.by==='owner'?'owner':'ai'}:nu
 export function redoPublishedArticles({row,moves=null,edition=null,day}){
  const stored=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  const added=Array.isArray(row?.added)?row.added.flatMap(a=>{try{return [parseAdded(a)];}catch{return [];}}):[];
- let plan=Array.isArray(row?.planned)?row.planned:[];
+ // A story the owner removed from the day's edition is never published (owner, Dec 13; ownerRemovedIds).
+ const removed=ownerRemovedIds(row);
+ let plan=(Array.isArray(row?.planned)?row.planned:[]).filter(p=>!removed.has(p?.id));
  if(Array.isArray(row?.picks)&&row.picks.length){try{const own=ownerEntries(row);parsePicks(row.picks,[...stored,...added]);plan=[...own,...plan.filter(p=>!own.some(o=>o.id===p.id))];}catch{/* the plan */}}
  const items=plan.map(p=>{const c=stored.find(x=>x.id===p.id);
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
@@ -1308,7 +1426,7 @@ export function publishRebuildReason(row,day){
  * stored plan cannot be trusted (publishRebuildReason). Any failure of the rebuild publishes the stored plan as before, and is logged. */
 export async function publishRedo({pool,readMoves=null,now=new Date(),log=console.log,rebuild=null}){
  const day=riskDate(now),edition=editionAt(now);
- let claim=await pool.query('UPDATE resolute.shock_candidates SET published_at=$2 WHERE day=$1::date AND published_at IS NULL RETURNING state,candidates,planned,picks,added,built_at',[day,now.toISOString()]);
+ let claim=await pool.query('UPDATE resolute.shock_candidates SET published_at=$2 WHERE day=$1::date AND published_at IS NULL RETURNING state,candidates,planned,picks,added,picked_at,built_at',[day,now.toISOString()]);
  if(!claim.rows.length){
   // No row at all (both mail runs failed): the day is claimed with a new row, never left empty as 'already-published'.
   const ins=await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at) VALUES($1::date,'processing','[]','[]',$2,$2)
@@ -1323,7 +1441,7 @@ export async function publishRedo({pool,readMoves=null,now=new Date(),log=consol
    const {built,planned,cache}=await rebuild({row:{...row,published_at:null},now});
    await pool.query("UPDATE resolute.shock_candidates SET state='ready',candidates=$2::jsonb,planned=$3::jsonb,built_at=$4 WHERE day=$1::date",[day,JSON.stringify(built.candidates),JSON.stringify(planned),now.toISOString()]);
    await cache?.flush?.();
-   row={...row,state:'ready',candidates:built.candidates,planned};rebuilt={reason:why,planned:planned.length,diagnostics:built.diagnostics};
+   row={...row,state:'ready',candidates:built.candidates,planned,built_at:now.toISOString()};rebuilt={reason:why,planned:planned.length,diagnostics:built.diagnostics};
    log(JSON.stringify({event:'RIZEL_SHOCK_REDO_REBUILD',day,reason:why,planned:planned.length,...(planned.length?{}:{level:'warning'}),diagnostics:built.diagnostics}));
   }catch(error){
    log(JSON.stringify({event:'RIZEL_SHOCK_REDO_REBUILD',level:'warning',day,reason:why,state:'failed',code:typeof error?.message==='string'&&/^[A-Z_]{3,40}$/.test(error.message)?error.message:'UNLISTED',kept:Array.isArray(row.planned)?row.planned.length:0}));
@@ -1376,7 +1494,7 @@ export async function retryRedoDay({env=process.env,realNow=new Date(),pool,read
  }
  try{
   const now=new Date(runAt),edition=editionAt(now);
-  const row=(await pool.query('SELECT state,candidates,planned,picks,added,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
+  const row=(await pool.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
   const {built,planned,extra,cache}=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
   // The rebuilt plan is stored (the owner page and the owner mail read it); the day stays marked as published.
   await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4,$4)
@@ -1384,7 +1502,7 @@ export async function retryRedoDay({env=process.env,realNow=new Date(),pool,read
    [day,JSON.stringify(built.candidates),JSON.stringify(planned),stamp]);
   await cache?.flush?.();
   const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
-  const {articles,skipped}=redoPublishedArticles({row:{...(row??{}),candidates:built.candidates,planned},moves,edition,day});
+  const {articles,skipped}=redoPublishedArticles({row:{...(row??{}),candidates:built.candidates,planned,built_at:stamp},moves,edition,day});
   // A replacement that finds no story keeps the published edition (never an empty day in place of a published one).
   if(replacing&&!articles.length){log(JSON.stringify({event:'RIZEL_SHOCK_REDO_REPLACE',level:'warning',day,state:'kept',reason:'no-stories',skipped}));return {state:'replace-kept',day,count:0,planned:planned.length,skipped:skipped.length};}
   // saveRiskDay never overwrites a ready day; the replacement writes over the day this run claimed (its claim stamp) only.
