@@ -6,7 +6,8 @@ import { OWNED_COPY, OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state"
 import { bankGuideUrl, readBankState, readCardAvailable, readGuestBankAvailable, readGuestCardAvailable, readPurchaseState, usePurchaseState, type BankState } from "../checkout/owned";
 import { postBankForm, postCardForm } from "@/lib/membership/billing-client";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, GUEST_BANK_SIGN_IN, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteSheetReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { dropGuestSignin, keepGuestSignin, takeGuestSignin } from "@/lib/membership/guest-signin";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { carriedConsent } from "@/lib/legal/consent";
 
@@ -179,22 +180,39 @@ export default function BuyButton({ language, shownValue, className, children, n
  const [memberAnswered, setMemberAnswered] = useState(false);
  useEffect(() => { if (signedInBuyer) void readBankState().then(() => setMemberAnswered(true)); }, [signedInBuyer]);
  const answered = purchase !== null && (signedInBuyer ? memberAnswered : guestLike ? guestAnswered : true);
- // Back from signing in via 「ログイン希望の方はこちら」 (owner, Dec 13): the tick is restored and お支払い方法 opens at the method choice,
- // once every answer is in. The first buy button on the page takes it (the address bar is cleaned at once, so no other one does).
+ // Back from signing in via 「ログイン ›」 on the bank e-mail step (owner pack fix-1213 §7-8), once every answer is in: the tick is restored
+ // and the bank transfer goes straight on (no e-mail sheet: the account's address is used), as pressing 銀行振込 signed in would. A bank
+ // order that still waits keeps 「お振込のご案内を見る」; without bank for this account, お支払い方法 opens instead. The first buy button on
+ // the page takes it (the address bar is cleaned at once, so no other one does).
  useEffect(() => {
   if (!answered || !signedInBuyer || en) return;
-  const params = new URLSearchParams(window.location.search), at = params.get("pay") === "sheet" ? carriedConsent(params.get("consentAt")) : null;
+  const params = new URLSearchParams(window.location.search), at = params.get("pay") === "bank" ? carriedConsent(params.get("consentAt")) : null;
   if (!at) return;
   params.delete("pay"); params.delete("consentAt");
   window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? `?${params}` : "") + window.location.hash);
+  try { dropGuestSignin(window.sessionStorage); } catch { /* optional */ }
   consent.restore(at);
-  if (sheetWanted(rows) && !waitingBank) setSheet(at);
+  if (waitingBank) return;
+  if (rows.bank) void buyByBank(at); else if (sheetWanted(rows)) setSheet(at);
  // eslint-disable-next-line react-hooks/exhaustive-deps -- once the answers are in
  }, [answered, signedInBuyer]);
- function signInForSheet() {
-  const at = sheet; setSheet(null);
+ // Back from a sign-in that failed or was given up: the bank e-mail sheet again, with the tick and the address typed before.
+ const [guestDraft, setGuestDraft] = useState<{ email: string } | null>(null);
+ useEffect(() => {
+  if (!answered || !guestLike || signedInBuyer || en || !rows.bank) return;
+  let back = null;
+  try { back = takeGuestSignin(window.sessionStorage, "resolute-bank", window.location.pathname); } catch { back = null; }
+  if (!back) return;
+  consent.restore(back.at); setGuestDraft({ email: back.email }); setSheet(back.at);
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- once the answers are in
+ }, [answered, guestLike, rows.bank]);
+ function signInForBank(draft: string) {
+  const at = sheet; setSheet(null); setGuestDraft(null);
   if (!at) return;
-  try { rememberAccountReturn(window.sessionStorage, resoluteSheetReturn(at)); } catch { /* the sign-in page still opens */ }
+  try {
+   keepGuestSignin(window.sessionStorage, { kind: "resolute-bank", at, email: draft, path: window.location.pathname });
+   rememberAccountReturn(window.sessionStorage, resoluteBankReturn(at));
+  } catch { /* the sign-in page still opens */ }
   window.location.assign("/research/account");
  }
  if (refused || purchase?.state === "owned") {
@@ -225,7 +243,7 @@ export default function BuyButton({ language, shownValue, className, children, n
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} onChoose={choose} onClose={() => setSheet(null)} card={rows.card} bank={rows.bank}
     paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && !signedInBuyer ? { methods: ["bank"], note: GUEST_BANK_EMAIL_NOTE, submit: async address => { guestBankEmail.current = address; },
-     signIn: { ...GUEST_BANK_SIGN_IN, onClick: signInForSheet } } : undefined} /></div>}
+     signIn: signInForBank, ...(guestDraft ? { initial: guestDraft.email, startAt: "bank" as const } : {}) } : undefined} /></div>}
   </>;
  }
  return <>
