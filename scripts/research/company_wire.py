@@ -456,10 +456,12 @@ Also judge each headline (kind). "news" states a concrete fact about the company
 "not-news" is everything else, for example: investment advice or opinion ("should you buy", "which stock is better", "X vs Y", "a buying opportunity", "buy the dip"); comparisons and listicles; price predictions and forecasts; any headline that asks a question or starts with "Why" or "What" without giving the answer; teasers that hide their answer ("here is why"); what-if or past-returns pieces; human-interest, hiring, workplace, lifestyle, culture, entertainment or feature stories (for example a vocational graduate getting a job, an employee's life story, a TV programme); and promotional or community posts.
 Also "not-news" (owner, Nov 9: judge strictly; when in doubt, choose not-news): an analyst blog's or columnist's own view or rating call about the company ("This isn't over (Upgrade)", "Why we are bullish", "3 key points for long-term investors"); vague mood or sector commentary with no concrete figure or event ("faces market challenges amid the AI sell-off", "stocks slide as investors worry"); how-to, tips and usage advice ("IT admins should check out the new features"); a headline where the named company is only incidental to another company's story; and rehashed older news with nothing new.
 Also judge relevance (owner, Nov 10; widened Dec 6). The site is about US high-tech stocks, what moves the market, and the news of well-known US companies. Relevant (never "off-topic"): (a) US high-tech companies and their sectors (semiconductors, AI, cloud, software, internet, devices, EVs, space, data centers, networking); (b) market and macro news: stock indices, bond yields, interest rates and central banks (a Fed decision), inflation and jobs data, oil and energy prices, politics and policy, tariffs, wars, geopolitics and emergencies (for example the Strait of Hormuz, an attack, a disaster), and statements by figures such as Trump or Musk that move stocks; (c) gold, silver, copper and other commodities, and the dollar; (d) real company news (results, deals, guidance, executive changes, lawsuits, regulation, big stock moves) about well-known or large US companies in any sector, for example banks such as JPMorgan, retailers such as Walmart and Costco, pharma such as Lilly, consumer brands such as Disney, Nike, McDonald's and Starbucks, travel and leisure companies such as Carnival, industrials such as Boeing and Caterpillar, and Berkshire Hathaway; (e) crypto only for an extreme or market-wide move (a Bitcoin crash). Only these are "off-topic": pure lifestyle and feature pieces (travel tips, recipes, profiles of leisure businesses or their bosses, for example "The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow" = off-topic), celebrity, sports results, local news, and news of small or little-known companies outside high tech. A headline can be both news and off-topic: choose "off-topic" then.
+Owner, Dec 14: a report or analysis from a major outlet (WSJ, Bloomberg, Reuters, FT, CNBC, Barron's, MarketWatch) that states, as fact, the stance, decision or action of a market-moving actor (a Fed or central-bank official, a government's economic policy, a covered company) is "news" even when its headline is casual or conversational: "Markets Are Freaking Out—and That's Fine With Kevin Warsh" = news. A personal opinion column, an op-ed or a contributor's piece, a weekly preview or outlook ("Wall St Week Ahead", "Review & Preview") and a market recap without a subject ("Stocks Stabilize After Big Drop") stay not-news.
 Examples: "Why AMD, Micron, Sandisk and Nvidia stocks are falling in premarket today" = not-news. "Which AI memory stock is the better buy?" = not-news. "ASML has orders and pricing power, but what it lacks is time" (an editorial take with no concrete business fact) = not-news. "At 21 at SK hynix, at 27 a home in Seoul: a vocational school's comeback" = not-news. "Sandisk: This isn't over (Upgrade)" = not-news. "CoreWeave faces market challenges amid AI sector sell-off" = not-news. "Core Scientific: 3 key points for long-term investors" = not-news. "IT admins should check out new features recently added to Entra" = not-news. "Micron raises fiscal Q1 guidance on HBM demand" = news. "Nvidia shares fall 3% after tighter export curbs" = news. When a headline states a concrete business fact, use "news" even if it is minor.
 """ + japanese_names.policy_line() + translation_entities.prompt_line() + """
 Translate every clause of the headline, including a reversal or contrast ("days after saying it wouldn't", "despite", "but"): "Nvidia brings back Jensen Huang as CEO, days after saying it wouldn't" = 「エヌビディア、復帰させないと述べた数日後に一転、ジェンセン・フアン氏をCEOに復帰」, never only 「数日でCEO復帰」. Translate idioms by their meaning, not word by word: "a market reckoning" = 市場の厳しい調整, never 市場評価.
 Never add a fact or a word the headline does not state, for example 赤字 (losses) or 危機 (crisis). "Into the red" about shares or an index means the price fell (株価が下落), never 赤字, unless the headline is about results or losses: "Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red... KOSPI Retreats to the 5,100 Level Intraday" = 「エヌビディア急落を受けサムスン電子・SKハイニックス株も下落、KOSPIは取引時間中に5,100水準へ」. Translate slang by its meaning, never as a katakana loanword: "twitchy trading strategies" = 小さな変化に敏感に反応する取引戦略, never トゥイッチー.
+Owner, Dec 14: leave out an exchange-code bracket such as (NASDAQ:NVDA), (NYSE:IBM) or (KOSE:A000660) (「SKハイニックス株の…」, never 「SKハイニックス（KOSE:A000660）株の…」) and a trailing tag such as ": Full Interview", "(full interview)" or "- Transcript" (never 「：インタビュー全文」); the company name and the rest of the headline stay.
 Translate the headline to its end, every clause; never stop mid-sentence. When the headline says who said something ("..., lawmakers say"), write the speaker first and finish the sentence (「議員ら、〜と指摘」), never end with 「〜と議員ら」. A headline that ends on a particle or a comma is rejected.
 Write titles, roles, company and person names in correct standard Japanese: Vice President Vance = 副大統領ヴァンス (never 副社長, which is a company officer); a contract "award" = 受注 or 契約獲得 (受賞 is only for a prize); shares "withheld" for taxes = 納税のために差し引かれた株 (never 保留); short sellers = 空売り投資家; an "affair" = 不倫関係 (never 交際).
 Each titleJa and shortJa belongs only to the item with the same id: never use the wording or facts of another item in the batch.
@@ -905,6 +907,37 @@ def contributor_opinion(title):
     return bool(CONTRIBUTOR_OPINION.search(title or '')) and not BROKER.search(title or '')
 
 
+# Owner, Dec 14: the model judged "Markets Are Freaking Out—and That's Fine With Kevin Warsh" (WSJ) not-news (a commentary) twice, so it
+# never appeared. A major outlet's piece about what a market-moving actor (the Fed and other central banks and their officials, a
+# government's economic policy, a covered company) does or thinks is kept even when the model calls it not-news, opinion or explainer,
+# unless it is an opinion page, a contributor's call, or a column, preview or recap (those stay out, as the site's homeMarketNoise
+# "column" rule does).
+MAJOR_ANALYSIS = re.compile(r'reuters|bloomberg|cnbc|wall street journal|\bwsj\b|barron|financial times|^ft$|\bft\.com\b|marketwatch|associated press', re.I)
+MARKET_ACTOR = re.compile(
+    r"\b(?:fed|federal reserve|fomc|ecb|european central bank|boj|bank of japan|bank of england|central banks?|treasury secretary|white house"
+    r"|tariffs?|powell|warsh|waller|bessent|lagarde|ueda|kashkari|goolsbee|musalem|hammack)\b", re.I)
+COLUMN_ANALYSIS = re.compile(
+    r"^\s*opinion\b|\|\s*opinion\b|\bop-ed\b|\breview\s*(?:&|and)\s*preview\b|\bpreview\b|\brecap\b|\bweek(?:ly)? (?:ahead|in review|recap|wrap(?:-up)?)\b"
+    r"|\bthe week ahead\b|\bwhat to (?:watch|know)\b|\bthings to (?:know|watch)\b|\bnewsletter\b|\bpodcast\b"
+    # An argument or a question is an opinion piece's headline ("The Fed Should Stop …", "Why Powell Will Cut", "Is the Fed Wrong?").
+    r"|\b(?:should|must|ought to)\b|^\s*(?:why|how|is|are|will|can|should)\b|\?\s*$", re.I)
+KEPT_ANALYSIS_KINDS = ('not-news', 'opinion', 'explainer')
+
+
+def market_actor_analysis(row):
+    """True for a major outlet's piece about a market-moving actor (see MARKET_ACTOR) or a covered company, that is not an opinion page,
+    a contributor's call, a column, a preview or a recap. Such a headline is translated whatever kind the model gives among
+    KEPT_ANALYSIS_KINDS."""
+    title = visible(row['title'] or '')
+    url = (row['url'] if 'url' in row.keys() else '') or ''
+    if not MAJOR_ANALYSIS.search(row['publisher'] or '') or '/opinion/' in url.lower():
+        return False
+    if COLUMN_ANALYSIS.search(title) or contributor_opinion(title):
+        return False
+    tickers = row['tickers'] if 'tickers' in row.keys() else [row['ticker']]
+    return bool(MARKET_ACTOR.search(title)) or any(t in WATCHED and ticker_named(t, title) for t in tickers)
+
+
 def analyst_actions(title):
     """The broker actions a headline reports, as keys: (broker, 'pt', new target) and (broker, 'rating', new rating). Empty for a
     headline that names no known broker with a new target or rating. Two headlines that share a key report the same action."""
@@ -1110,7 +1143,7 @@ def validated_translation(title_ja, title):
         raise ValueError('invalid-translation')
     import japanese_names
     # One spelling per person (PRO audit, Nov 29: ジェンセン・ファン and ジェンセン・フアン both appeared).
-    title_ja = japanese_names.person_spelling(title_ja.strip())
+    title_ja = japanese_names.person_spelling(clean_headline(title_ja.strip()))
     factual_validation.validate_numbers(title_ja, title)
     factual_validation.validate_semantics(title_ja, title)
     factual_validation.validate_acquisition(title_ja, title, 'ja', require_status=True)
@@ -1216,6 +1249,8 @@ def retry_negation_once(db, now_ts):
 
 
 # Dec 13: the WSJ headline that retry_negation_once did not reach (its last rejection was not changed-negation; it logged 0), by article id.
+# Dec 14: once more (ARTICLE_RETRY_KEY), after it came back not-news (a commentary) and market_actor_analysis now keeps it.
+ARTICLE_RETRY_KEY = 'article_retry_1214'
 RETRY_ARTICLES_1213 = (article_id('Markets Are Freaking Out\u2014and That\u2019s Fine With Kevin Warsh'),)
 
 
@@ -1223,7 +1258,7 @@ def retry_articles_once(db, now_ts):
     """Once (Dec 13): the articles in RETRY_ARTICLES_1213 get their three attempts back, whatever their last rejection, while they are
     untranslated and inside the public window. Logs how many and the reason codes they had (codes only, never article text)."""
     schema_watch(db)
-    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='article_retry_1213'").fetchone() is not None:
+    if db.execute('SELECT 1 FROM company_wire_watch WHERE key=?', (ARTICLE_RETRY_KEY,)).fetchone() is not None:
         return 0
     since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
     marks = ','.join('?' for _ in RETRY_ARTICLES_1213)
@@ -1231,7 +1266,7 @@ def retry_articles_once(db, now_ts):
       JOIN company_wire w ON w.article=a.article LEFT JOIN company_wire_article_ja j ON j.article=a.article
       WHERE j.article IS NULL AND w.published_at>=? AND a.article IN ({marks})''', (since, *RETRY_ARTICLES_1213)).fetchall()
     db.executemany('DELETE FROM company_wire_article_attempts WHERE article=?', [(r[0],) for r in found])
-    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('article_retry_1213', ?)", (str(len(found)),))
+    db.execute('INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES(?, ?)', (ARTICLE_RETRY_KEY, str(len(found))))
     db.commit()
     reasons = ','.join(sorted(result_code(r[1]) for r in found)) or '-'
     print(f'company-wire-article-retry {len(found)} previous={reasons}', flush=True)
@@ -1287,7 +1322,7 @@ def short_check(short_ja, title_ja):
     short_ja = visible(short_ja)
     if not isinstance(short_ja, str) or not short_ja.strip():
         return '', 'missing'
-    short_ja = short_ja.strip().rstrip('。.')
+    short_ja = clean_headline(short_ja.strip()).rstrip('。.')
     if '\x00' in short_ja or re.search(r'[\r\n]', short_ja):
         return '', 'multiline'
     if not re.search(r'[぀-ヿ㐀-鿿]', short_ja):
@@ -1491,6 +1526,9 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
                 continue
             if row['send_text'] and isinstance(item.get('summaryJa'), str):
                 summary_chars += len(item['summaryJa'])
+            # Owner, Dec 14: a major outlet's piece about a market-moving actor is kept whatever the model calls it (market_actor_analysis).
+            if item.get('kind') in KEPT_ANALYSIS_KINDS and market_actor_analysis(row):
+                item = {**item, 'kind': 'news'}
             # Oct 18: the model also says when a headline carries no fact; it is never published or retried.
             if item.get('kind') in ('not-news', 'off-topic'):
                 skipped.add(row['article'])
@@ -1619,6 +1657,29 @@ def public_feed(db, now_ts=None):
 SHOWN_TEXT = ('title', 'publisher', 'summary_en', 'title_ja', 'short_ja', 'short_en', 'summary_ja')
 
 
+# Owner, Dec 14 (ハイテク速報): a headline does not carry an exchange-code bracket (「SKハイニックス（KOSE:A000660）株の…」, "(NASDAQ:NVDA)")
+# or a trailing "full interview / transcript" tag (「…と発言：インタビュー全文」, ": Full Interview"), in English or Japanese. New
+# translations are cleaned when accepted (validated_translation, short_check); stored rows when shown (shown_row). A headline that
+# would be left empty is kept as it is.
+EXCHANGE_CODE = re.compile(r'\s*[(（]\s*[A-Z][A-Za-z]{1,9}\s*[:：]\s*[A-Z0-9][A-Za-z0-9.\-]{0,11}\s*[)）]\s*')
+TRAILING_TAG = re.compile(
+    r'\s*(?:[:：\-–—|]\s*|[(（]\s*)(?:インタビュー全文|会見全文|発言全文|全文|書き起こし|トランスクリプト'
+    r'|full interview|interview transcript|full transcript|transcript|full video)\s*[)）]?\s*$', re.I)
+
+
+def clean_headline(text):
+    """``text`` without exchange-code brackets and a trailing full-interview / transcript tag; the text itself when that leaves nothing."""
+    if not isinstance(text, str) or not text:
+        return text
+    cleaned = EXCHANGE_CODE.sub(lambda m: ' ' if m.start() and m.end() < len(m.string) and m.string[m.start() - 1].isascii()
+                                and m.string[m.end()].isascii() else '', text)
+    cleaned = TRAILING_TAG.sub('', cleaned).strip()
+    return cleaned or text
+
+
+CLEANED_TEXT = ('title', 'title_ja', 'short_ja', 'short_en')
+
+
 def shown_row(row):
     """A stored row as the feed shows it (audit Dec 8): its text without invisible characters (A2) and, for an article with reviewed
     Japanese (REVIEWED_CORRECTIONS, A1), that Japanese whatever is stored."""
@@ -1626,6 +1687,9 @@ def shown_row(row):
     for key in SHOWN_TEXT:
         if key in shown:
             shown[key] = visible(shown[key])
+    for key in CLEANED_TEXT:
+        if key in shown:
+            shown[key] = clean_headline(shown[key])
     if shown.get('title_ja'):
         shown.update(reviewed_fields(shown.get('article')))
     return shown

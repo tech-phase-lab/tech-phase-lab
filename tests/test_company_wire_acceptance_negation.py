@@ -121,6 +121,69 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(company_wire.retry_articles_once(db, self.at.timestamp() + 25 * 3600), 0)
             self.assertEqual(db.execute('SELECT attempts FROM company_wire_article_attempts').fetchone()[0], 3)
 
+    def store_as(self, title, publisher, url='https://www.example.com/a'):
+        row = {'ticker': 'MKT', 'source': 'stocknews', 'title': title, 'publisher': publisher, 'url': url,
+               'published': datetime(2026, 12, 13, 10, 30, tzinfo=timezone.utc)}
+        with company_wire.connect(self.path) as db:
+            company_wire.store(db, [row], 'Market', seen_at=self.at)
+
+    def judged(self, kind):
+        def send(payload, key):
+            items = json.loads(payload['input'])
+            out = [{'id': i['id'], 'titleJa': '市場は大混乱、だがケビン・ウォーシュ氏は気にしない' if 'Warsh' in i['title'] else '株式市場のまとめ',
+                    'shortJa': '', 'kind': kind} for i in items]
+            text = json.dumps({'items': out}, ensure_ascii=False)
+            return {'status': 'completed', 'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': text}]}]}
+        return send
+
+    def test_major_outlet_piece_about_a_fed_official_is_kept_when_judged_not_news(self):
+        # Owner, Dec 14: the model called it not-news (a commentary) twice; it is news about the Fed chair.
+        for kind in ('not-news', 'opinion', 'explainer'):
+            with self.subTest(kind=kind):
+                self.tearDown()
+                self.setUp()
+                self.store_as("Markets Are Freaking Out\u2014and That's Fine With Kevin Warsh", 'WSJ')
+                self.assertEqual(company_wire.run_once(self.path, transport=self.judged(kind), env=ENV, now_ts=self.at.timestamp())[0], 'done')
+                with company_wire.connect(self.path) as db:
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_article_ja').fetchone()[0], 1)
+                    self.assertTrue(company_wire.public_feed(db, now_ts=self.at.timestamp())['items'].get('MKT'))
+
+    def test_columns_previews_recaps_and_uncovered_companies_stay_out(self):
+        # The 注目トピック rows the owner removed on Dec 12/13 (tests/news-one-list.test.mjs), an opinion page and a contributor's call.
+        rows = [('Apollo, CVC eye bids for Melrose unit, FT reports', 'Reuters', ''),
+                ('Vail Is Hurtling Toward a Make-or-Break Winter', 'WSJ', ''),
+                ('Review & Preview: Baby Bounce', "Barron's", ''),
+                ('Stocks Stabilize After Big Drop', 'WSJ', ''),
+                ('Wall St Week Ahead Investors seek balm in tech earnings after rocky week', 'Reuters', ''),
+                ('Leonardo Board Approves Potential Avio Stake Increase Amid Iceye Takeover Bid', 'WSJ', ''),
+                ('The Fed Should Stop Listening to Wall Street', 'WSJ', 'https://www.wsj.com/opinion/the-fed-should-stop'),
+                ('Powell Must Resist the Pressure to Cut', 'WSJ', ''),
+                ('Is the Fed Making a Mistake on Rates?', 'Bloomberg', ''),
+                ('Wall St Week Ahead: Fed decision in focus as Warsh era begins', 'Reuters', '')]
+        for title, publisher, url in rows:
+            self.store_as(title, publisher, url or 'https://news.example/' + company_wire.article_id(title))
+        self.assertEqual(company_wire.run_once(self.path, transport=self.judged('not-news'), env=ENV, now_ts=self.at.timestamp())[0], 'done')
+        with company_wire.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_article_ja').fetchone()[0], 0)
+            # Hidden before the call (prefilter) or judged not-news, never kept.
+            self.assertLessEqual({r[0] for r in db.execute('SELECT reason FROM company_wire_article_attempts')}, {'not-news', 'prefilter'})
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_article_attempts').fetchone()[0], len(rows))
+        # A minor publisher's take on the Fed is the model's call, as before.
+        self.assertFalse(company_wire.market_actor_analysis({'title': 'Why Powell will cut', 'publisher': 'Seeking Alpha', 'url': '', 'ticker': 'MKT'}))
+
+    def test_warsh_retry_runs_again_after_the_dec_13_retry(self):
+        self.store_as("Markets Are Freaking Out\u2014and That's Fine With Kevin Warsh", 'WSJ')
+        with company_wire.connect(self.path) as db:
+            company_wire.schema_watch(db)
+            db.execute("INSERT INTO company_wire_watch(key, value) VALUES('article_retry_1213', '1')")
+            company_wire.schema_translation(db)
+            article = db.execute('SELECT article FROM company_wire').fetchone()[0]
+            db.execute("INSERT INTO company_wire_article_attempts(article,attempts,next_at,reason) VALUES(?,3,0,'not-news')", (article,))
+            db.commit()
+        self.assertEqual(company_wire.run_once(self.path, transport=self.judged('not-news'), env=ENV, now_ts=self.at.timestamp() + 3600)[0], 'done')
+        with company_wire.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_article_ja').fetchone()[0], 1)
+
     def test_all_rejected_log_names_the_check(self):
         self.store('Nvidia shares rise after earnings beat')
         send = replying('エヌビディア株は上昇しない')
