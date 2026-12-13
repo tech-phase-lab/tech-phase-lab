@@ -35,10 +35,10 @@ test("#6 #7 #12 the LP says what the product does (JA and EN), plain sentences",
   for (const line of [
     "決めたラインに株価が届いた日はアラートが届く",
     "自分で決めたラインに到達すると、選んだ朝の時間にスマホ通知でお知らせします。画面を見張る必要はありません。",
-    "受け取りをオンにすると、アラートの翌朝に1通だけ届きます。昨日のお知らせと計画で決めたことを、ひと晩おいた頭で読み返せます。",
+    "アラートが届いた翌朝に1通だけ。ひと晩おいた頭で読み返せます。",
     "タイプ4種 ・ 大きさ ・ 背景色",
     "<em>1:03</em>",
-    "アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言・今日やることは購入から1年間で",
+    "アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で",
     "クレジットカード、PayPal、銀行振込で支払えます。",
   ]) { assert.ok(lp.includes(line), line); assert.ok(!brackets.test(line), line); }
   for (const gone of ["相場が大きく動いた日はアラートが届く", "リゼル本人の見方", "AIが下書き", "タイプ3種", "<em>1:40</em>"]) assert.ok(!lp.includes(gone), gone);
@@ -47,11 +47,11 @@ test("#6 #7 #12 the LP says what the product does (JA and EN), plain sentences",
   assert.ok(!en.includes("drafted by AI") && !en.includes("A one-line take from RIZEL on each story."));
   for (const line of [
     "When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification",
-    "Turn it on and you get one short note the day after an alert",
+    "A short note the day after an alert, sent at your chosen alert time, so you can read it with a clear head.",
     "4 styles. Customize the size and colors.",
-    "Alerts, Follow-up Note, Shock Gauge, RIZEL’s Take and What to do today run for one year from purchase;",
+    "Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase;",
   ]) { assert.ok(en.includes(line), line); assert.ok(!japanese.test(line), line); }
-  assert.ok(!en.includes("<em>1:40</em>") && !en.includes("four features"));
+  assert.ok(!en.includes("<em>1:40</em>"));
   // Owner, Dec 13: no U.S.-stocks / up-to-5 / U.S.-close line on the LP or the purchase screen, and the purchase screen's payment row
   // is as before (not asked for).
   const live = read("../app/resolute/checkout/live-screen.tsx");
@@ -60,11 +60,11 @@ test("#6 #7 #12 the LP says what the product does (JA and EN), plain sentences",
   assert.match(live, /<dd className=\{styles\.method\}>PayPal<small>\{en\?"Credit card or bank account":"クレジットカード・銀行口座払い"\}<\/small><\/dd>/);
 });
 
-test("#10 #11 今日やること ends with the notification features; the 特商法 and the terms say so", () => {
-  assert.ok(read("../content/legal/commerce.ja.md").includes("通知機能（アラート通知、翌朝のひとこと、衝撃度チェッカー、RIZELの一言、今日やること）"));
-  assert.ok(read("../content/legal/terms.ja.md").includes("1. 翌朝のひとこと、衝撃度チェッカー、RIZELの一言、今日やること及びアラート通知"));
-  assert.ok(read("../content/legal/terms.en.md").includes("1. The Follow-up Note, the Shock Gauge, RIZEL's Take, What to do today and alerts"));
-  assert.ok(read("../lib/legal/terms-ja.ts").includes("RIZELの一言、今日やること及びアラート通知"));
+test("owner, Dec 13: 今日やること is not added to the one-year features (LP FAQ, 特商法, terms), as before", () => {
+  for (const path of ["../app/resolute/lp/landing.tsx", "../app/resolute/lp/landing-en.tsx", "../content/legal/commerce.ja.md", "../content/legal/commerce.en.md",
+    "../content/legal/terms.ja.md", "../content/legal/terms.en.md", "../lib/legal/commerce-ja.ts", "../lib/legal/terms-ja.ts", "../lib/legal/terms-en.ts"])
+    assert.ok(!/RIZELの一言、今日やること|RIZELの一言・今日やること|What to do today/.test(read(path)), path);
+  assert.ok(read("../content/legal/terms.ja.md").includes("1. 翌朝のひとこと、衝撃度チェッカー、RIZELの一言及びアラート通知"));
   assert.ok(!read("../app/resolute/home/screen.tsx").includes("毎朝の衝撃度チェッカー"));
 });
 

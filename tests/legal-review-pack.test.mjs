@@ -172,11 +172,11 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
 });
 
 test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供を続ける限り使えます」) and the refund exception, JA and EN", () => {
-  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言・今日やることは購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。"));
+  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。"));
   assert.ok(lp.includes("続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));
-  assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge, RIZEL’s Take and What to do today run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
+  assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
   assert.ok(lpEn.includes("for as long as we provide RESOLUTE.</p>"));
   assert.ok(lpEn.includes("We do refund double charges, or if a fault on our side stops it from working.</p>"));
 });
@@ -234,7 +234,7 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   // The lawyer's wording, verbatim (spot checks across the texts; legal-pages.test.mjs checks every line renders as written).
   for (const phrase of ["リゼル(英語ではRIZEL、以下「運営者」)", "第18条から第22条は、RESOLUTEにだけ当てはまります。", "運営者は、金融商品取引法に基づく投資助言・代理業の登録を受けていないため",
     "ただし、当該額が3,000円に満たない場合（FREEプランの場合を含みます。）は、3,000円を上限とします。", "本規約は日本法に従います。紛争は、東京地方裁判所を第一審の合意管轄とします。",
-    "翌朝のひとこと、衝撃度チェッカー、RIZELの一言、今日やること及びアラート通知（終値アラートを含みます。）(以下「通知機能」)は、購入日から1年間使えます。"]) assert.ok(termsJa.includes(phrase), phrase);
+    "翌朝のひとこと、衝撃度チェッカー、RIZELの一言及びアラート通知（終値アラートを含みます。）(以下「通知機能」)は、購入日から1年間使えます。"]) assert.ok(termsJa.includes(phrase), phrase);
   assert.equal(termsJa, source("terms.ja.md")); assert.equal(privacyJa, source("privacy.ja.md")); assert.equal(commerceJa, source("commerce.ja.md"));
   assert.equal(termsEn, source("terms.en.md")); assert.equal(privacyEn, source("privacy.en.md")); assert.equal(commerceEn, source("commerce.en.md"));
   // Owner, Dec 7: backups keep a deleted item up to 35 days (billing and RESOLUTE keep 7 daily + 4 weekly dumps; the research
