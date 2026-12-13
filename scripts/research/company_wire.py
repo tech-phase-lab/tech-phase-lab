@@ -1215,6 +1215,29 @@ def retry_negation_once(db, now_ts):
     return len(articles)
 
 
+# Dec 13: the WSJ headline that retry_negation_once did not reach (its last rejection was not changed-negation; it logged 0), by article id.
+RETRY_ARTICLES_1213 = (article_id('Markets Are Freaking Out\u2014and That\u2019s Fine With Kevin Warsh'),)
+
+
+def retry_articles_once(db, now_ts):
+    """Once (Dec 13): the articles in RETRY_ARTICLES_1213 get their three attempts back, whatever their last rejection, while they are
+    untranslated and inside the public window. Logs how many and the reason codes they had (codes only, never article text)."""
+    schema_watch(db)
+    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='article_retry_1213'").fetchone() is not None:
+        return 0
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
+    marks = ','.join('?' for _ in RETRY_ARTICLES_1213)
+    found = db.execute(f'''SELECT DISTINCT a.article, a.reason FROM company_wire_article_attempts a
+      JOIN company_wire w ON w.article=a.article LEFT JOIN company_wire_article_ja j ON j.article=a.article
+      WHERE j.article IS NULL AND w.published_at>=? AND a.article IN ({marks})''', (since, *RETRY_ARTICLES_1213)).fetchall()
+    db.executemany('DELETE FROM company_wire_article_attempts WHERE article=?', [(r[0],) for r in found])
+    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('article_retry_1213', ?)", (str(len(found)),))
+    db.commit()
+    reasons = ','.join(sorted(result_code(r[1]) for r in found)) or '-'
+    print(f'company-wire-article-retry {len(found)} previous={reasons}', flush=True)
+    return len(found)
+
+
 def clean_invisible_once(db):
     """Once (audit Dec 8, A2): remove invisible characters (INVISIBLE) from every stored headline, publisher, summary and Japanese
     field, so the rows saved before the change are clean for every reader. The key and article id are left as they are. Returns the
@@ -1385,6 +1408,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
         schema_translation(db)
         clean_invisible_once(db)
         retry_negation_once(db, now_ts)
+        retry_articles_once(db, now_ts)
         apply_reviewed_corrections(db)
         prefilter(db, now_ts)
         requeue_stale_translations(db, now_ts)

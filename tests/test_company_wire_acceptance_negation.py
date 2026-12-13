@@ -93,6 +93,34 @@ class WorkerTests(unittest.TestCase):
             # Only once: a later give-up stays given up.
             self.assertEqual(company_wire.retry_negation_once(db, self.at.timestamp() + 7200), 0)
 
+    def test_warsh_headline_given_up_on_any_reason_is_retried_once(self):
+        # As the Stock News API stores it (straight apostrophe, spaced dash): the same article id as the feed title.
+        self.store("Markets Are Freaking Out - and That's Fine With Kevin Warsh")
+        self.store('Nvidia shares rise after earnings beat')
+        with company_wire.connect(self.path) as db:
+            company_wire.schema_translation(db)
+            for (article,) in db.execute('SELECT article FROM company_wire').fetchall():
+                db.execute("INSERT INTO company_wire_article_attempts(article,attempts,next_at,reason) VALUES(?,3,0,'changed-names')", (article,))
+            db.commit()
+            self.assertEqual(company_wire.retry_negation_once(db, self.at.timestamp() + 3600), 0)
+        send = replying('市場は大混乱、だがケビン・ウォーシュ氏は気にしない')
+        self.assertEqual(company_wire.run_once(self.path, transport=send, env=ENV, now_ts=self.at.timestamp() + 3600)[0], 'done')
+        with company_wire.connect(self.path) as db:
+            stored = db.execute('SELECT j.title_ja, w.title FROM company_wire_article_ja j JOIN company_wire w ON w.article=j.article').fetchall()
+            self.assertEqual([tuple(r) for r in stored], [('市場は大混乱、だがケビン・ウォーシュ氏は気にしない',
+                                                           "Markets Are Freaking Out - and That's Fine With Kevin Warsh")])
+            self.assertEqual(company_wire.retry_articles_once(db, self.at.timestamp() + 7200), 0)
+
+    def test_warsh_retry_only_inside_the_public_window(self):
+        self.store(WARSH)
+        with company_wire.connect(self.path) as db:
+            company_wire.schema_translation(db)
+            article = db.execute('SELECT article FROM company_wire').fetchone()[0]
+            db.execute("INSERT INTO company_wire_article_attempts(article,attempts,next_at,reason) VALUES(?,3,0,'changed-names')", (article,))
+            db.commit()
+            self.assertEqual(company_wire.retry_articles_once(db, self.at.timestamp() + 25 * 3600), 0)
+            self.assertEqual(db.execute('SELECT attempts FROM company_wire_article_attempts').fetchone()[0], 3)
+
     def test_all_rejected_log_names_the_check(self):
         self.store('Nvidia shares rise after earnings beat')
         send = replying('エヌビディア株は上昇しない')
