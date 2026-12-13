@@ -65,7 +65,7 @@ test("the monitor makes the English edition after each generated draft and on pu
 
 test("the owner's line names the automatic retry and the texts that failed the checks twice (owner, Dec 1)", () => {
   const page = read("app/research/weekly/issues.tsx");
-  assert.match(page, /english\.state === "retry"\) return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。/);
+  assert.match(page, /english\.state === "retry"\) return "英語版: 作成に失敗しました。自動でやり直します（10分後から、公開中の号はできるまで最長1時間おき）。/);
   assert.match(page, /english\.state === "checks"\) return `英語版: \$\{english\.kept\.length\}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。/);
   assert.doesNotMatch(page, /同じ日本語では自動でやり直しません/);
 });

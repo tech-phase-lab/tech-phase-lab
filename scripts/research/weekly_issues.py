@@ -386,7 +386,8 @@ MAX_FAILURES = 2  # the first request and one more, about ten minutes later (own
 # 2026-12-01b: a plural such as ETFs keeps its term (issue 1's headline).
 # 2026-12-13: CPI, PPI, PCE and FOMC may be written out (the 12/5 and 12/12 issues were left in Japanese); failed published issues retried once.
 # 2026-12-13b: a source title that fails the checks takes its original English instead of holding back the edition (issue 3, s3.title).
-CHECKS_VERSION = "2026-12-13b"
+# 2026-12-13c: checks repair instead of holding back (owner); every issue left without English is translated again.
+CHECKS_VERSION = "2026-12-13c"
 
 
 def english_kept(row):
@@ -409,7 +410,7 @@ def english_state(row):
         if row["en_state"] in ("checks", "done"):  # "done" here: an edition made before Dec 1 with Japanese texts left in it
             return "checks"
         if row["en_state"] == "failed":
-            return "retry" if row["en_failures"] < MAX_FAILURES else "failed"
+            return "retry" if row["en_failures"] < MAX_FAILURES or row["status"] == "published" else "failed"  # published: tried until it works
         return "pending"
     if row["en_state"] == "wanted" or row["status"] == "published":
         return "pending"
