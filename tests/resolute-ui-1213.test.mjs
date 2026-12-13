@@ -17,12 +17,13 @@ test('loader: the RESOLUTE wordmark is drawn as outlines in the text’s own box
 
 test('Shock Gauge detail (owner pack Dec 13 §4): no 「今日やること」 heading and no 「なし」; the high-news and sample links stay, without a heading',()=>{
  const screen=read('app/resolute/news/screen.tsx'),css=read('app/resolute/news/reference.module.css');
- const block=screen.slice(screen.indexOf('<div className={s.today}>'),screen.indexOf('ニュースでは動きません。')+30);
+ const block=screen.slice(screen.indexOf('{high||sample?<div className={s.today}>'),screen.indexOf('</Link>}</div></div>:null}')+30);
  assert.ok(block.length>100);
  assert.ok(!/今日やること|What to do today|Nothing for now|'なし'/.test(block),block);
  assert.ok(!/NewsTodayBlock|todayViewWithAi|useTodayMember/.test(screen));
- assert.match(block,/\{high\|\|sample\?<div className=\{s\.v\} style=\{\{fontSize:26\}\}>\{high\?<Link href="\/resolute\/notebook">\{en\?'Reread your rules':'ルールを読み返す'\}<\/Link>:<Link href="\/resolute\/notebook">\{en\?'Check your first price level':'最初のラインを確認する'\}<\/Link>\}<\/div>:null\}/);
- assert.match(block,/<p className=\{s\.m\}>\{en\?'Follow your rules when the price reaches a level you’ve set\. A headline alone doesn’t change them\.':'あなたのルールが動くのは、価格がラインに届いたときだけです。ニュースでは動きません。'\}<\/p>/);
+ assert.ok(block.includes("{high||sample?<div className={s.today}><div className={s.v} style={{fontSize:26}}>{high?<Link href=\"/resolute/notebook\">{en?'Reread your rules':'ルールを読み返す'}</Link>"),block);
+ // Owner, Dec 13: the fixed sentence is not shown at all; on a normal day the box is not shown.
+ assert.ok(!/ニュースでは動きません|A headline alone doesn/.test(screen));
  // The sentence starts at the top of the box: the same padding on every side, nothing above it on a normal day.
  assert.match(css,/\.today \{[^}]*padding:20px;[^}]*\}/);
  assert.ok(!/\.today \.k|todayTasks|todayHead/.test(css));
