@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
 import { quoteStartupScript, takeQuoteStartup } from "../lib/research/quote-startup.ts";
 import { takeWarmFavorites, FAVORITES_WARM_MS } from "../lib/research/watchlist-warm.ts";
 import { parseWatchlistSnapshot, serializeWatchlistSnapshot, watchlistSnapshotKey, withLists } from "../lib/research/watchlist-snapshot.ts";
@@ -79,7 +83,16 @@ test("the お気に入り tab prefetches its whole route; a page drawn after a m
   const nav = read("app/research/bottom-nav.tsx");
   assert.match(nav, /prefetch=\{tab\.key === "watchlist" \? true : undefined\}/);
   assert.match(nav, /onPointerDown=\{tab\.key === "watchlist" \? warmWatchlist : undefined\}/);
-  const page = read("app/research/watchlist/watchlist.tsx");
-  assert.match(page, /const clientRender = useSyncExternalStore\(noSubscribe, \(\) => true, \(\) => false\);/);
-  assert.match(page, /const \[firstNow\] = useState\(\(\) => clientRender \? Date\.now\(\) : initialNow\);\n  const minute = useMinute\(firstNow\);/);
+  assert.match(read("app/research/watchlist/watchlist.tsx"), /const minute = useMinute\(initialNow, \{ freshOnClient: true \}\);/);
+  const hook = read("app/research/price/use-minute.ts");
+  assert.match(hook, /const clientRender = useSyncExternalStore\(noSubscribe, \(\) => true, \(\) => false\);/);
+  assert.match(hook, /useState<number \| null>\(\(\) => freshOnClient && clientRender \? Date\.now\(\) : initial\);/);
+});
+
+test("the first HTML keeps the server's time with freshOnClient (hydration agrees)", () => {
+  const out = ts.transpileModule(read("app/research/price/use-minute.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", out)(createRequire(import.meta.url), mod, mod.exports);
+  const Probe = ({ at }) => `${mod.exports.useMinute(at, { freshOnClient: true })}|${mod.exports.useMinute(at)}`;
+  assert.equal(renderToStaticMarkup(createElement(Probe, { at: 1765000000000 })), "1765000000000|1765000000000");
 });
