@@ -1,0 +1,10 @@
+/* A 速報 headline of five lines or more (wire-long-1213). The hidden copy measures the full headline at the row's width. */
+.fold{position:relative}
+.measure{position:absolute;top:2px;left:0;right:0;visibility:hidden;pointer-events:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;min-width:0}
+/* The one-line headline wraps into even lines: never one to three characters alone on the last line. */
+.short{text-wrap:balance}
+/* No short headline: the first three lines, the last fading out at its end; no trailing dots and the text keeps its size. */
+.cut{display:block;max-height:5.25em;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 1.75em) no-repeat,linear-gradient(to right,#000 45%,transparent) bottom/100% 1.75em no-repeat;mask:linear-gradient(#000 0 0) top/100% calc(100% - 1.75em) no-repeat,linear-gradient(to right,#000 45%,transparent) bottom/100% 1.75em no-repeat}
+.opened{display:grid;gap:6px}
+.full{text-wrap:pretty}
