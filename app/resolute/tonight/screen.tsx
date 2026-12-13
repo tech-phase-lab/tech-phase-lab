@@ -16,6 +16,7 @@ import {parseTonightResponse,requestTonight} from '@/lib/resolute/tonight-transp
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
 import type {NotificationSettings} from '@/lib/resolute/notification-settings';
 import SectionHeading from '../section-heading';
+import Phrases from '../../research/phrases';
 import {parseLatestAlert} from '@/lib/resolute/latest-alert';
 import {recentAlert} from '@/lib/resolute/morning-note';
 import styles from '../diagnosis.module.css';
@@ -38,8 +39,8 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const [snapshot]=useState(()=>expireThermometerSnapshot(initial,Date.now()));
  const index=tonightIndex(plan),move=tonightMove(snapshot,index);
  const night=snapshot?.asOf||thermometerSession(new Date())||'';
- const [chosen,setChosen]=useState<number|null>(null),[videoLanguage,setVideoLanguage]=useState<'ja'|'en'|null>(null);
- const picked=tonightVideo(move?.direction??null),videoIndex=chosen??picked,language=videoLanguage??locale,video=TONIGHT_VIDEOS[videoIndex][language];
+ const [chosen,setChosen]=useState<number|null>(null);
+ const picked=tonightVideo(move?.direction??null),videoIndex=chosen??picked,language=locale,video=TONIGHT_VIDEOS[videoIndex][language];
  const [settings,setSettings]=useState<NotificationSettings|null>(null),[prices,setPrices]=useState<Record<string,number>>({});
  const [answer,setAnswer]=useState<Loaded<{record:TonightRecord|null;questions:TonightQuestions|null}>>({state:'loading'});
  const [wait,setWait]=useState(false);
@@ -95,20 +96,19 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const videoPanel=<section className={`${s.card} ${s.videoCard}`}>
   <TonightVideo key={video.url} url={video.url!} poster={video.poster} title={video.title} en={en}/>
   <div className={s.picks} role="group" aria-label={t('動画','Videos')}>{TONIGHT_VIDEOS.map((v,i)=><button key={v.id} type="button" className={s.pick} aria-pressed={videoIndex===i} onClick={()=>setChosen(i)}><span>{v[language].title}</span><small>{clock(v[language].seconds)}</small></button>)}</div>
-  <div className={s.pickFoot}>{videoIndex===picked&&move?<p className={s.picked}>{t('今夜はこの1本を選んでいます','Tonight’s pick')}</p>:<span/>}
-   <div className={s.lang} role="group" aria-label={t('動画の言語','Video language')}>{(['ja','en'] as const).map(l=><button key={l} type="button" className={`${styles.pill} ${s.chip}`} aria-pressed={language===l} onClick={()=>setVideoLanguage(l)}>{l==='ja'?'日本語':'English'}</button>)}</div></div>
+  {videoIndex===picked&&move?<div className={s.pickFoot}><p className={s.picked}>{t('今夜はこの1本を選んでいます','Tonight’s pick')}</p></div>:null}
  </section>;
 
  const questionPanel=<section className={s.card}>
   <div className={s.eyebrow}>TONIGHT’S QUESTIONS</div><h2>{t('今夜の3つの質問','Three questions for tonight')}</h2>
-  {questions?<ol className={s.qs}>{questions.questions.map((q,i)=><li key={i}><span>{q.ask[locale]}</span>{q.note?<small>{q.note[locale]}</small>:null}</li>)}</ol>:<ol className={s.qs} aria-busy="true">{[0,1,2].map(i=><li key={i} className={s.skeleton}/>)}</ol>}
+  {questions?<ol className={s.qs}>{questions.questions.map((q,i)=><li key={i}><span><Phrases text={q.ask[locale]}/></span>{q.note?<small><Phrases text={q.note[locale]}/></small>:null}</li>)}</ol>:<ol className={s.qs} aria-busy="true">{[0,1,2].map(i=><li key={i} className={s.skeleton}/>)}</ol>}
   <div className={s.qFoot}><button className={`${styles.primary} ${s.primary}`} onClick={()=>setWait(true)}>{t('今夜は決めない','Not deciding tonight')}</button>
    <p aria-live="polite" className={`${s.after} ${wait?s.on:''}`}>{t('決めなくて大丈夫です。','You don’t have to decide now.')}<br/>{t('ルールは、明日も同じです。','Your rules will still be here tomorrow.')}</p></div>
  </section>;
 
  const similarPanel=<section className={s.card}>
   <div className={s.eyebrow}>SIMILAR DAYS</div><h2>{t('今日と似た日','Days like today')}</h2>
-  {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
+  {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} drops={drops} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
  </section>;
 
  const view=record?recordView(record,locale):null;
@@ -134,8 +134,10 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
 const clock=(sec:number)=>`${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`;
 const sign=(v:number)=>`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}%`;
 
-function Similar({h,locale,index}:{h:SimilarHistory;locale:'ja'|'en';index:'nas100'|'sox'}){
+function Similar({h,drops,locale,index}:{h:SimilarHistory;drops:BigDrop[]|null;locale:'ja'|'en';index:'nas100'|'sox'}){
  const en=locale==='en',name=TONIGHT_INDEX_NAME[index][locale],down=h.direction==='down';
+ // Up nights list only similar days whose month after is known; with none, the past big falls (owner, Nov 25 and Dec 13).
+ const rows=down?h.recent:h.recent.filter(d=>d.monthAfterPercent!==null);
  const lead=en?<>Today {name} moved <em className={down?s.down:s.up}>{sign(h.changePercent)}</em> in one day. These are the days in the past 10 years it {down?'fell':'rose'} about this much.</>
   :<>今日、{name}は1日で<em className={down?s.down:s.up}>{sign(h.changePercent)}</em>。過去10年で、1日にこれくらい{down?'下がった':'上がった'}日です</>;
  const tiles:[string,string][]=down?[[en?'Similar days':'似た日',en?`${h.count}`:`${h.count}回`],[en?'Back to where they were':'元の高さに戻った',en?`${h.recovered}`:`${h.recovered}回`],
@@ -144,14 +146,14 @@ function Similar({h,locale,index}:{h:SimilarHistory;locale:'ja'|'en';index:'nas1
   [en?'The month after':'その後1か月の動き',h.monthMin!==null&&h.monthMax!==null?(h.monthMin===h.monthMax?sign(h.monthMin):`${sign(h.monthMin)}〜${sign(h.monthMax)}`):'—']];
  return <><p className={s.leadSmall}>{lead}</p>
   <div className={s.tiles}>{tiles.map(([k,v])=><div key={k} className={s.tile}><small>{k}</small><b>{v}</b></div>)}</div>
-  {h.recent.length?<ul className={s.days}>{h.recent.map(d=><li key={d.date}><span>{dayLabel(d.date,locale)}</span>{down?(d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>)
-   :(d.monthAfterPercent!==null?<b>{en?`A month later ${sign(d.monthAfterPercent)}`:`1か月後 ${sign(d.monthAfterPercent)}`}</b>:<b className={s.notYet}>{en?'Less than a month ago':'まだ1か月たっていない'}</b>)}</li>)}</ul>:null}
+  {rows.length?<ul className={s.days}>{rows.map(d=><li key={d.date}><span><Phrases text={dayLabel(d.date,locale)}/></span>{down?(d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>)
+   :<b>{en?`A month later ${sign(d.monthAfterPercent!)}`:`1か月後 ${sign(d.monthAfterPercent!)}`}</b>}</li>)}</ul>:drops?<BigDrops drops={drops} locale={locale} index={index}/>:null}
  </>;
 }
 function BigDrops({drops,locale,index}:{drops:BigDrop[];locale:'ja'|'en';index:'nas100'|'sox'}){
  const en=locale==='en',name=TONIGHT_INDEX_NAME[index][locale];
  return <><p className={s.leadSmall}>{en?`Major drops in the ${name} over the past 10 years, and how long it took to recover to pre-drop levels.`:`過去10年の${name}の大きな下落と、元の高さに戻るまでの期間です`}</p>
-  <ul className={`${s.days} ${s.bigDays}`}>{drops.map(d=><li key={d.peak}><span>{dayLabel(d.trough,locale)}</span>{d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>}</li>)}</ul></>;
+  <ul className={`${s.days} ${s.bigDays}`}>{drops.map(d=><li key={d.peak}><span><Phrases text={dayLabel(d.trough,locale)}/></span>{d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>}</li>)}</ul></>;
 }
 function NextLine({line,en}:{line:TonightLine;en:boolean}){
  return <div className={s.next}><small>{en?'When you act next':'次にあなたが動くとき'}</small>

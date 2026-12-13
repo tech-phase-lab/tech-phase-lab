@@ -53,9 +53,6 @@
 .pick[aria-pressed="true"] { border-color:var(--gold); background:linear-gradient(180deg,#3a2f17,#231c0e); color:var(--gold2); }
 .pickFoot { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
 .picked { margin:0; font-size:13px; color:var(--gold2); }
-.lang { display:flex; gap:6px; }
-.chip { border:1px solid var(--line); background:rgba(255,255,255,.02); color:var(--sub); font-family:inherit; font-size:12px; padding:4px 12px; border-radius:999px; cursor:pointer; }
-.chip[aria-pressed="true"] { border-color:var(--gold); color:var(--gold2); background:var(--soft); }
 
 /* (2) Tonight's three questions: each with the member's own number under it. */
 .qs { display:flex; flex-direction:column; gap:10px; margin:0; padding:0; list-style:none; counter-reset:q; }
@@ -104,7 +101,7 @@
 .root .bigPlay:active { transform:translate(-50%,calc(-50% + 1px)); }
 .root button { touch-action:manipulation; }
 .root p { overflow-wrap:anywhere; }
-@media(max-width:600px){ .pick{padding:6px 6px;font-size:12px;text-align:center} .tiles{grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.4fr);gap:6px} .tile b{font-size:17px;white-space:nowrap} .tile{padding:8px 10px} }
+@media(max-width:600px){ .pick{padding:6px 6px;font-size:12px;text-align:center} .tiles{grid-template-columns:minmax(0,1fr);gap:6px} .tile{padding:8px 12px} }
 
 /* PC: 2 × 2. Each row's two panels share one height (grid rows stretch). */
 .pc .grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:24px; align-items:stretch; }
