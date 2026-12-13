@@ -16,6 +16,8 @@ import {parseTonightResponse,requestTonight} from '@/lib/resolute/tonight-transp
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
 import type {NotificationSettings} from '@/lib/resolute/notification-settings';
 import SectionHeading from '../section-heading';
+import {parseLatestAlert} from '@/lib/resolute/latest-alert';
+import {recentAlert} from '@/lib/resolute/morning-note';
 import styles from '../diagnosis.module.css';
 import pc from '../pc.module.css';
 import s from './reference.module.css';
@@ -41,6 +43,17 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const [settings,setSettings]=useState<NotificationSettings|null>(null),[prices,setPrices]=useState<Record<string,number>>({});
  const [answer,setAnswer]=useState<Loaded<{record:TonightRecord|null;questions:TonightQuestions|null}>>({state:'loading'});
  const [wait,setWait]=useState(false);
+ // 「お知らせの内容はもう読みましたね」 only after an alert was really delivered in the last few days (audit resolute-promise-1213 #12).
+ const [alerted,setAlerted]=useState(false);
+ useEffect(()=>{
+  if(reviewing)return;
+  const c=new AbortController();
+  void fetch('/api/resolute/latest-alert',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:c.signal}).then(async r=>{
+   if(!r.ok)return;const alert=parseLatestAlert(await r.json()).alert;
+   if(alert&&!c.signal.aborted&&recentAlert(alert.date))setAlerted(true);
+  }).catch(()=>{});
+  return()=>c.abort();
+ },[reviewing]);
  // First open on this device (owner: only the very first time the page is opened, the list of past big falls).
  const [first]=useState(firstOpen);
  useEffect(()=>{
@@ -109,8 +122,9 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
   {next?<NextLine line={next} en={en}/>:null}
  </section>;
 
- const header=desktop?<header><p className={pc.eyebrow}><b>TONIGHT</b>{t('今夜のひと息','A moment to breathe')}</p><h1 className={pc.title}>{t('今夜のひと息','A moment to breathe')}</h1><p className={pc.lead}>{t('お知らせの内容はもう読みましたね。ひと息つきましょう。','You’ve read the alert. Now take a breath.')}</p></header>
-  :<SectionHeading title={t('今夜のひと息','A moment to breathe')} description={en?'You’ve read the alert. Now take a breath.':<><span className={s.phrase}>お知らせの内容はもう読みましたね。</span><wbr/><span className={s.phrase}>ひと息つきましょう。</span></>}/>;
+ const lead=alerted?t('お知らせの内容はもう読みましたね。ひと息つきましょう。','You’ve read the alert. Now take a breath.'):t('ひと息つきましょう。','Take a breath.');
+ const header=desktop?<header><p className={pc.eyebrow}><b>TONIGHT</b>{t('今夜のひと息','A moment to breathe')}</p><h1 className={pc.title}>{t('今夜のひと息','A moment to breathe')}</h1><p className={pc.lead}>{lead}</p></header>
+  :<SectionHeading title={t('今夜のひと息','A moment to breathe')} description={en?lead:alerted?<><span className={s.phrase}>お知らせの内容はもう読みましたね。</span><wbr/><span className={s.phrase}>ひと息つきましょう。</span></>:<span className={s.phrase}>ひと息つきましょう。</span>}/>;
  return <div className={`${s.root} ${desktop?s.pc:''}`}><div className={desktop?pc.content:s.wrap}>
   {header}
   <div className={s.grid}>{videoPanel}{questionPanel}{similarPanel}{recordPanel}</div>

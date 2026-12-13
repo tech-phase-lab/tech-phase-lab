@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-11-11",
+ "builtAt": "2026-12-13",
  "note": "Equal-weighted baskets. Edit by running scripts/resolute/build-thermometer-rosters.mjs, not by hand.",
  "nasdaq100": {
   "source": "Nasdaq (api.nasdaq.com list-type/nasdaq100)",
@@ -115,279 +115,279 @@
    "TSM",
    "AVGO",
    "SKHY",
-   "AMD",
    "MU",
+   "AMD",
    "ASML",
    "INTC",
+   "TXN",
    "AMAT",
    "LRCX",
-   "TXN",
    "KLAC",
+   "QCOM",
    "ARM",
    "ADI",
-   "QCOM",
    "MRVL",
    "ASX",
-   "MPWR",
    "NXPI",
+   "MPWR",
    "STM",
    "TER",
    "UMC",
    "ALAB",
    "MCHP",
-   "ON",
-   "CRDO",
-   "GFS",
    "CBRS",
+   "ON",
    "ENTG",
-   "MTSI",
-   "TSEM",
+   "GFS",
    "LSCC",
+   "SWKS",
+   "MTSI",
+   "CRDO",
+   "TSEM",
    "MKSI",
    "SITM",
-   "SWKS",
    "SMTC",
    "NVMI",
-   "ONTO",
    "AEIS",
-   "RMBS"
+   "RMBS",
+   "ONTO"
   ],
   "ranking": [
    {
     "symbol": "NVDA",
-    "marketCapBillion": 4067.97
+    "marketCapBillion": 3012.24
    },
    {
     "symbol": "TSM",
-    "marketCapBillion": 2056.97
+    "marketCapBillion": 1681.83
    },
    {
     "symbol": "AVGO",
-    "marketCapBillion": 1584.75
+    "marketCapBillion": 1538.25
    },
    {
     "symbol": "SKHY",
-    "marketCapBillion": 945.05
-   },
-   {
-    "symbol": "AMD",
-    "marketCapBillion": 844.99
+    "marketCapBillion": 907.95
    },
    {
     "symbol": "MU",
-    "marketCapBillion": 820.41
+    "marketCapBillion": 803.06
+   },
+   {
+    "symbol": "AMD",
+    "marketCapBillion": 674.15
    },
    {
     "symbol": "ASML",
-    "marketCapBillion": 581.15
+    "marketCapBillion": 480.67
    },
    {
     "symbol": "INTC",
-    "marketCapBillion": 308.96
-   },
-   {
-    "symbol": "AMAT",
-    "marketCapBillion": 295.64
-   },
-   {
-    "symbol": "LRCX",
-    "marketCapBillion": 277.8
+    "marketCapBillion": 283.13
    },
    {
     "symbol": "TXN",
-    "marketCapBillion": 274.61
+    "marketCapBillion": 246.41
+   },
+   {
+    "symbol": "AMAT",
+    "marketCapBillion": 235.4
+   },
+   {
+    "symbol": "LRCX",
+    "marketCapBillion": 222.06
    },
    {
     "symbol": "KLAC",
-    "marketCapBillion": 199.34
-   },
-   {
-    "symbol": "ARM",
-    "marketCapBillion": 193.12
-   },
-   {
-    "symbol": "ADI",
-    "marketCapBillion": 190.58
+    "marketCapBillion": 177.15
    },
    {
     "symbol": "QCOM",
-    "marketCapBillion": 185.68
+    "marketCapBillion": 162.57
+   },
+   {
+    "symbol": "ARM",
+    "marketCapBillion": 161.8
+   },
+   {
+    "symbol": "ADI",
+    "marketCapBillion": 158.26
    },
    {
     "symbol": "MRVL",
-    "marketCapBillion": 135.38
+    "marketCapBillion": 127.5
    },
    {
     "symbol": "ASX",
-    "marketCapBillion": 79.02
-   },
-   {
-    "symbol": "MPWR",
-    "marketCapBillion": 66.21
+    "marketCapBillion": 69.52
    },
    {
     "symbol": "NXPI",
-    "marketCapBillion": 65.93
+    "marketCapBillion": 63.32
+   },
+   {
+    "symbol": "MPWR",
+    "marketCapBillion": 62.83
    },
    {
     "symbol": "STM",
-    "marketCapBillion": 39.88
+    "marketCapBillion": 35.34
    },
    {
     "symbol": "TER",
-    "marketCapBillion": 38.31
+    "marketCapBillion": 32.95
    },
    {
     "symbol": "UMC",
-    "marketCapBillion": 37.85
-   },
-   {
-    "symbol": "ALAB",
-    "marketCapBillion": 37.78
-   },
-   {
-    "symbol": "MCHP",
     "marketCapBillion": 32.83
    },
    {
-    "symbol": "ON",
-    "marketCapBillion": 27.1
+    "symbol": "ALAB",
+    "marketCapBillion": 31.31
    },
    {
-    "symbol": "CRDO",
-    "marketCapBillion": 24.4
-   },
-   {
-    "symbol": "GFS",
-    "marketCapBillion": 22.64
+    "symbol": "MCHP",
+    "marketCapBillion": 31.11
    },
    {
     "symbol": "CBRS",
-    "marketCapBillion": 22.25
+    "marketCapBillion": 24.41
+   },
+   {
+    "symbol": "ON",
+    "marketCapBillion": 24
    },
    {
     "symbol": "ENTG",
-    "marketCapBillion": 21.17
+    "marketCapBillion": 20.55
    },
    {
-    "symbol": "MTSI",
-    "marketCapBillion": 17.3
-   },
-   {
-    "symbol": "TSEM",
-    "marketCapBillion": 16.68
+    "symbol": "GFS",
+    "marketCapBillion": 20.26
    },
    {
     "symbol": "LSCC",
-    "marketCapBillion": 15.82
-   },
-   {
-    "symbol": "MKSI",
-    "marketCapBillion": 14.43
-   },
-   {
-    "symbol": "SITM",
-    "marketCapBillion": 13.43
+    "marketCapBillion": 19.46
    },
    {
     "symbol": "SWKS",
-    "marketCapBillion": 12.3
+    "marketCapBillion": 17.71
+   },
+   {
+    "symbol": "MTSI",
+    "marketCapBillion": 16.69
+   },
+   {
+    "symbol": "CRDO",
+    "marketCapBillion": 16.4
+   },
+   {
+    "symbol": "TSEM",
+    "marketCapBillion": 13.73
+   },
+   {
+    "symbol": "MKSI",
+    "marketCapBillion": 12.96
+   },
+   {
+    "symbol": "SITM",
+    "marketCapBillion": 12.31
    },
    {
     "symbol": "SMTC",
-    "marketCapBillion": 10.59
+    "marketCapBillion": 9.32
    },
    {
     "symbol": "NVMI",
-    "marketCapBillion": 10.35
-   },
-   {
-    "symbol": "ONTO",
-    "marketCapBillion": 9.7
+    "marketCapBillion": 9.28
    },
    {
     "symbol": "AEIS",
-    "marketCapBillion": 8.97
+    "marketCapBillion": 8.35
    },
    {
     "symbol": "RMBS",
-    "marketCapBillion": 8.65
+    "marketCapBillion": 8.34
    },
    {
-    "symbol": "AMKR",
-    "marketCapBillion": 8.54
+    "symbol": "ONTO",
+    "marketCapBillion": 8.24
    },
    {
     "symbol": "SLAB",
-    "marketCapBillion": 7.39
+    "marketCapBillion": 7.52
+   },
+   {
+    "symbol": "AMKR",
+    "marketCapBillion": 7.43
    },
    {
     "symbol": "FORM",
-    "marketCapBillion": 6.71
-   },
-   {
-    "symbol": "CRUS",
-    "marketCapBillion": 5.99
+    "marketCapBillion": 5.7
    },
    {
     "symbol": "ALGM",
-    "marketCapBillion": 5.73
+    "marketCapBillion": 5.42
    },
    {
-    "symbol": "MXL",
-    "marketCapBillion": 4.9
-   },
-   {
-    "symbol": "CAMT",
-    "marketCapBillion": 4.76
+    "symbol": "CRUS",
+    "marketCapBillion": 5.14
    },
    {
     "symbol": "SYNA",
-    "marketCapBillion": 4.68
+    "marketCapBillion": 4.59
+   },
+   {
+    "symbol": "CAMT",
+    "marketCapBillion": 3.87
+   },
+   {
+    "symbol": "MXL",
+    "marketCapBillion": 3.86
    },
    {
     "symbol": "VSH",
-    "marketCapBillion": 4.11
+    "marketCapBillion": 3.55
    },
    {
     "symbol": "DIOD",
-    "marketCapBillion": 3.96
-   },
-   {
-    "symbol": "KLIC",
-    "marketCapBillion": 3.65
+    "marketCapBillion": 3.45
    },
    {
     "symbol": "ACLS",
-    "marketCapBillion": 3.3
+    "marketCapBillion": 2.98
    },
    {
-    "symbol": "AMBA",
-    "marketCapBillion": 2.66
+    "symbol": "KLIC",
+    "marketCapBillion": 2.92
    },
    {
     "symbol": "POWI",
-    "marketCapBillion": 2.46
-   },
-   {
-    "symbol": "UCTT",
-    "marketCapBillion": 2.24
+    "marketCapBillion": 2.16
    },
    {
     "symbol": "COHU",
-    "marketCapBillion": 2.06
+    "marketCapBillion": 1.84
+   },
+   {
+    "symbol": "UCTT",
+    "marketCapBillion": 1.58
+   },
+   {
+    "symbol": "AMBA",
+    "marketCapBillion": 1.37
    },
    {
     "symbol": "PLAB",
-    "marketCapBillion": 1.66
+    "marketCapBillion": 1.15
    },
    {
     "symbol": "WOLF",
-    "marketCapBillion": 1.4
+    "marketCapBillion": 0.99
    },
    {
     "symbol": "ICHR",
-    "marketCapBillion": 1.33
+    "marketCapBillion": 0.93
    }
   ],
   "withoutMarketCap": [

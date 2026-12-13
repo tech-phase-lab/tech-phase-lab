@@ -6,6 +6,7 @@ import theme from "../diagnosis.module.css";
 import { THANKS } from "./copy";
 import { thanksDelay, thanksStep, type Phase } from "./logic";
 import styles from "./styles.module.css";
+import Phrases from "../../research/phrases";
 
 function amount(order: LiveOrder | null, en: boolean) {
   if (!order) return "—";
@@ -78,6 +79,10 @@ export default function ThanksScreen({ orderId, language, guest, cancelled, gid 
           <div><dt>{c.box.paid}</dt><dd>{amount(order, en)}</dd></div>
           <div><dt>{c.box.method}</dt><dd>{order ? (order.provider === "card" ? c.box.card : c.box.paypal) : "—"}</dd></div>
         </dl>}
+        {phase === "paid" && order && !order.claimRequired && order.quote.kind === "initial" && <div className={styles.alertNote} data-alerts-unset="">
+          <b>{c.alerts.title}</b><span><Phrases text={c.alerts.line} /></span>
+          <a href={`/resolute/alerts?lang=${language}`} data-alerts-link="">{c.alerts.button}</a>
+        </div>}
         <div className={styles.actions}>
           {phase === "paid" && <a className={styles.primary} href={start}>{c.paid.button}</a>}
           {phase === "slow" && <button type="button" className={styles.ghost} onClick={() => void check()}>{c.slow.button}</button>}

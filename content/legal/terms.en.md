@@ -127,7 +127,7 @@ The Japanese version of these Terms is the original, and if the English version 
 
 ## Article 21 (Period of Use and Renewal of Notifications)
 
-1. The Follow-up Note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
+1. The Follow-up Note, the Shock Gauge, RIZEL's Take, What to do today and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
 2. From the second year, you can keep using the Notification Features by renewing. Renewal costs JPY 5,980 (tax included). If you are a Tech Phase PRO member when you pay the renewal fee, it costs JPY 3,980 (tax included).
 3. At least 30 days before the end of the period, the Operator will notify your registered email address of when to renew and the renewal fee.
 4. If you purchased by credit card, the Notification Features renew automatically every year. The renewal date is the day the period ends. On the renewal date, the Operator automatically charges the renewal fee in paragraph 2, in Japanese yen, to the credit card registered at purchase and extends the period in which you can use the Notification Features by one year.

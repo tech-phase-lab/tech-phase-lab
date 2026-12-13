@@ -265,14 +265,40 @@ test('renewal job: card e-mails (30 days before, retry, failed), HQ addresses sk
   assert.match(cardNoticeKey(member.orderId, '2027-12-20T03:00:00.000Z', 'upcoming_card'), /^[a-f0-9]{32}$/);
 });
 
+test('renewal notices go out with every charging switch off: a card buyer without automatic billing gets the renew-by-hand notice (audit 1213 #2)', async t => {
+  let clock = Date.parse('2026-12-20T03:00:00Z');
+  const l = await ledger(t);
+  const users = {user_Off2: account('user_Off2', {email: 'off@example.com'}), user_Off3: account('user_Off3', {email: 'off3@example.com'})};
+  const engine = paymentEngine({store: l.store, paypal: {}, environment: 'live', merchantId: 'M', getUser: async id => users[id] ?? account(id), now: () => clock,
+    allowGuest: () => true, card: rp.robotPaymentConfig(ON), renewals: l.renewals, cardRenewals: l.cards, cardAutoRenewal: () => false});
+  for (const [who, gid] of [['user_Off2', '8301'], ['user_Off3', '8302']]) {
+    const o = await engine.cardCreate(who, body());
+    await engine.cardKickback('payment', kick(paid(o.form.fields.cod, {gid, acid: ''})));
+  }
+  const sent = [];
+  const mail = {send: async (key, to, message) => { sent.push({key, to, ...message}); return 'id'; }};
+  const job = () => renewalJob({store: l.store, renewals: l.renewals, paypal: {charge: async () => assert.fail('no charge')}, merchantId: 'M',
+    getUser: async id => users[id] ?? account(id), mail, now: () => clock, enabled: true, charge: false, cardRenewals: l.cards, storeId: '135796'})();
+  clock = Date.parse('2027-11-19T03:00:00Z');
+  assert.equal((await job()).notices, 0, 'not before 30 days');
+  clock = Date.parse('2027-11-25T03:00:00Z');
+  const report = await job();
+  assert.equal(report.notices, 2); assert.equal(report.noticeErrors, 0); assert.equal(report.cardNotices, 0);
+  assert.equal(sent.find(m => m.to === 'off@example.com').text, '12月20日でRESOLUTEの通知機能のご利用期間が終わります。続けてご利用の方は、アカウント画面から更新のお手続きをお願いします。');
+  assert.equal((await job()).notices, 0, 'once');
+});
+
 test('renewal job without the card ledger: nothing breaks; worker switches: PayPal charging only with its own flag', async t => {
   const l = await ledger(t, {card: false});
   const report = await renewalJob({store: l.store, renewals: l.renewals, paypal: {}, merchantId: 'M', getUser: async id => account(id), mail: null,
     now: () => Date.parse('2027-01-01T00:00:00Z'), enabled: true, charge: false, cardRenewals: l.cards, storeId: '135796'})();
   assert.equal(report.errors, 0); assert.equal(report.cardNotices, 0);
   const worker = read('../services/resolute-api/payments/renewal-worker.mjs');
-  assert.match(worker, /if \(!paypalCharging && !cardRenewal\) \{\n\s+console\.log\(JSON\.stringify\(\{ enabled: false \}\)\);/);
-  assert.match(worker, /cardRenewals: cardRenewal \? cardRenewalStore\(pool, store\) : null, storeId: card\.storeId/);
+  // The renewal e-mails do not wait for a charging switch (audit resolute-promise-1213 #2): only live payments gate the run.
+  assert.match(worker, /if \(env\.RESOLUTE_PAYPAL_LIVE_ENABLED !== 'true'\) \{\n\s+console\.log\(JSON\.stringify\(\{ enabled: false \}\)\);/);
+  assert.doesNotMatch(worker, /!paypalCharging && !cardRenewal/);
+  assert.match(worker, /enabled: true, charge: paypalCharging,/);
+  assert.match(worker, /cardRenewals: card\.storeId \? cardRenewalStore\(pool, store\) : null, storeId: card\.storeId/);
   const renewal = read('../services/resolute-api/payments/renewal.mjs');
   assert.match(renewal, /for \(const c of charge \? await renewals\.openCharges\(\) : \[\]\) \{/);
   assert.match(renewal, /for \(const p of charge \? await renewals\.plansDue\(time\) : \[\]\) \{/);

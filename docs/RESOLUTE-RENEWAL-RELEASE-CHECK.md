@@ -9,7 +9,8 @@
 
 | 変数 | サービス | 値 | 意味 |
 |---|---|---|---|
-| `RESOLUTE_CARD_AUTO_RENEWAL_ENABLED` | resolute-api、resolute-auto-renewal | `true` | カードの初回購入に自動課金を付ける（resolute-api）。カードの更新メールと、PayPal・銀行振込の30日前の案内メール（resolute-auto-renewal） |
+| `RESOLUTE_CARD_AUTO_RENEWAL_ENABLED` | resolute-api | `true` | カードの初回購入に自動課金を付ける |
+| `RESOLUTE_PAYPAL_LIVE_ENABLED` と決済サービスと同じ接続の変数（DB、Resend、Clerk） | resolute-auto-renewal | resolute-api と同じ | 更新のお知らせメールは、課金の切り替えに関係なく毎時送る（12/13 監査 #2）。この変数がないと、ジョブは `{"enabled":false}` で何もしない |
 | `RESOLUTE_AUTO_RENEWAL_ENABLED` | resolute-api、resolute-auto-renewal | **`false` のまま** | PayPal の自動更新（Vault）。PayPal の承認がないのでオンにしない |
 | `ROBOT_PAYMENT_STORE_ID` | resolute-auto-renewal | resolute-api と同じ店舗ID | 更新メールに ROBOT PAYMENT の停止フォームを載せるため |
 
