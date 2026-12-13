@@ -137,7 +137,7 @@ class EnglishEditionTests(unittest.TestCase):
         draft = self.generated()
         bad = {**ENGLISH, "会社見通し 615億ドル ±15億ドル": "Company outlook $65.1B ±$1.5B",
                "MUは次四半期も増収増益を見込む決算です。": "The chipmaker expects higher sales and profit again next quarter."}
-        model = Sequence([bad, bad])
+        model = Sequence([bad, bad, bad, bad])
         self.assertEqual(en.translate(self.db, draft["id"], model, ENV, now=1000), "checks")
         self.assertEqual(len(model.calls), 2)
         owner = weekly.owner_view(self.db, "2026-10-01")["drafts"][0]
@@ -146,11 +146,14 @@ class EnglishEditionTests(unittest.TestCase):
         self.assertNotIn("en", owner, "no English issue with Japanese texts in it")
         weekly.publish(self.db, {"id": draft["id"]})
         self.assertNotIn("en", weekly.member_issues(self.db)["issue"], "readers get the Japanese (the page adds the 'isn't ready yet' line)")
-        # Never tried again for this Japanese: not by the loop, not by the publication, not by a direct call.
-        for minute in range(1, 40):
+        # Dec 13 (owner: every issue gets its English by itself): the publication gives the issue one fresh round of its own (the draft's
+        # tries do not count), then never again for this Japanese: not by the loop, not by a direct call.
+        self.assertEqual(en.run_pending(self.path, model, ENV, now=1060), "checks")
+        self.assertEqual(len(model.calls), 4)
+        for minute in range(2, 40):
             self.assertIn(en.run_pending(self.path, model, ENV, now=1000 + minute * 60), ("idle",))
         self.assertEqual(en.translate(self.db, draft["id"], model, ENV, now=9000), "given-up")
-        self.assertEqual(len(model.calls), 2)
+        self.assertEqual(len(model.calls), 4)
         # An edition stored before Dec 1 with Japanese left in it is not shown either.
         self.db.execute("UPDATE weekly_issues SET en=?,en_source=?,en_state='done',en_kept='' WHERE id=?",
                         (json.dumps({"headline": "x", "lead": issue()["lead"], "parts": [], "sources": [], "kept": ["lead"]}),
@@ -169,12 +172,41 @@ class EnglishEditionTests(unittest.TestCase):
         self.assertEqual(en.run_pending(self.path, broken, ENV, now=1600), "failed")
         self.assertEqual(len(broken.calls), 2)
         self.assertEqual(weekly.owner_view(self.db, "2026-10-01")["drafts"][0]["english"]["state"], "failed")
-        # Given up for this Japanese: the loop, a publication and a day later change nothing.
+        # Dec 13: the publication gives one fresh round (a request and its retry ten minutes later); after that, given up for this Japanese.
         weekly.publish(self.db, {"id": draft["id"]})
-        for now in (2200, 5000, 100_000, 200_000):
+        self.assertEqual(en.run_pending(self.path, broken, ENV, now=2200), "failed")
+        self.assertEqual(en.run_pending(self.path, broken, ENV, now=2300), "idle")
+        self.assertEqual(en.run_pending(self.path, broken, ENV, now=2800), "failed")
+        for now in (3500, 5000, 100_000, 200_000):
             self.assertEqual(en.run_pending(self.path, broken, ENV, now=now), "idle")
-        self.assertEqual(len(broken.calls), 2)
+        self.assertEqual(len(broken.calls), 4)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0], 0, "a failed transport is not billed")
+
+    def test_an_indicator_written_out_passes_the_checks(self):
+        # Dec 13 (production log weekly-en-kept s3.title:changed-names): the 12/5 and 12/12 issues stayed Japanese because "U.S. Consumer Price
+        # Index" for 米国CPI（消費者物価指数） failed changed-names.
+        for ja, english in (("米国CPI（消費者物価指数）", "U.S. Consumer Price Index"), ("米PPI(生産者物価指数)(2026-12-11)", "U.S. Producer Price Index (2026-12-11)"),
+                            ("米国PCE物価指数", "U.S. personal consumption expenditures price index"), ("FOMC 声明発表", "Fed statement")):
+            self.assertEqual(en.check(ja, english), english)
+        with self.assertRaises(ValueError):
+            en.check("米国CPI（消費者物価指数）", "U.S. retail sales")
+
+    def test_an_issue_left_without_english_by_earlier_checks_gets_one_more_round(self):
+        # The 12/12 issue: its English failed the checks (or its requests failed) under the earlier version; after the fix, one more round by
+        # itself (no manual step), then never again for that Japanese.
+        draft = self.generated()
+        weekly.publish(self.db, {"id": draft["id"]})
+        source = weekly.fingerprint(weekly.row_issue(self.row(draft["id"])))
+        for state, failures in (("checks", 0), ("failed", 2)):
+            self.db.execute("UPDATE weekly_issues SET en='',en_source='',en_attempt=?,en_state=?,en_failures=?,en_checks_version='2026-12-01b' WHERE id=?",
+                            (source, state, failures, draft["id"])); self.db.commit()
+            self.assertEqual(weekly.english_state(self.row(draft["id"])), "pending")
+            model = FakeTranslator(ENGLISH)
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=50_000), "done")
+            self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["headline"], ENGLISH[issue()["headline"]])
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=50_060), "idle")
+        self.db.execute("UPDATE weekly_issues SET en='',en_state='failed',en_failures=2,en_checks_version=? WHERE id=?", (weekly.CHECKS_VERSION, draft["id"])); self.db.commit()
+        self.assertEqual(en.run_pending(self.path, FakeTranslator(ENGLISH), ENV, now=60_000), "idle", "a round under the current checks is final")
 
     def test_a_retry_that_works_publishes_the_english(self):
         draft = self.generated()
@@ -216,27 +248,28 @@ class EnglishEditionTests(unittest.TestCase):
 
     def test_the_loop_stays_within_the_daily_limit_and_takes_one_issue_at_a_time(self):
         ids = []
-        for n in range(4):
-            item = weekly.save_draft(self.db, {**issue(headline=f"別の号{n}", date=f"2026-10-{1 + 7 * n:02d}")})["item"]
+        for n in range(7):
+            item = weekly.save_draft(self.db, {**issue(headline=f"別の号{n}", date=f"2026-{10 + (1 + 7 * n) // 31:02d}-{(1 + 7 * n) % 31 or 1:02d}")})["item"]
             weekly.publish(self.db, {"id": item["id"]})
             ids.append(item["id"])
         self.db.execute("UPDATE weekly_issues SET en_state=''"); self.db.commit()
-        model = FakeTranslator({**ENGLISH, **{f"別の号{n}": f"Another issue {n}" for n in range(4)}})
+        model = FakeTranslator({**ENGLISH, **{f"別の号{n}": f"Another issue {n}" for n in range(7)}})
         limited = {**ENV, "WEEKLY_TRANSLATION_DAILY_LIMIT": "2"}
         results = [en.run_pending(self.path, model, limited, now=10_000 + minute * 60) for minute in range(60)]
-        self.assertEqual(results[:2], ["done", "done"])
-        self.assertEqual(set(results[2:]), {"limit"})
-        self.assertEqual(len(model.calls), 2)
-        # Newest first: issues 4 and 3 today, the rest after the 24 hours.
+        # Published issues may go past the daily limit by PUBLISHED_EXTRA (Dec 13: Saturday's remade drafts had used it up): 2 + 3.
+        self.assertEqual(results[:5], ["done"] * 5)
+        self.assertEqual(set(results[5:]), {"limit"})
+        self.assertEqual(len(model.calls), 5)
+        # Newest first: issues 7..3 today, the rest after the 24 hours.
         numbers = [self.row(i)["number"] for i in ids if self.row(i)["en_state"] == "done"]
-        self.assertEqual(sorted(numbers), [3, 4])
+        self.assertEqual(sorted(numbers), [3, 4, 5, 6, 7])
         later = [en.run_pending(self.path, model, limited, now=10_000 + 86_400 + 120 + minute * 60) for minute in range(5)]
         self.assertEqual(later, ["done", "done", "idle", "idle", "idle"])
-        self.assertEqual(len(model.calls), 4)
+        self.assertEqual(len(model.calls), 7)
         # Off: nothing is sent, whatever is due.
         self.db.execute("UPDATE weekly_issues SET lead=? WHERE id=?", ("MUは来期も増収増益を見込みます。", ids[0])); self.db.commit()
         self.assertEqual(en.run_pending(self.path, model, {**ENV, "WEEKLY_TRANSLATION_ENABLED": "false"}, now=10**6), "off")
-        self.assertEqual(len(model.calls), 4)
+        self.assertEqual(len(model.calls), 7)
 
     def test_a_recheck_is_skipped_when_the_daily_limit_is_reached(self):
         draft = self.generated()
