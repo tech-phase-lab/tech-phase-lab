@@ -300,7 +300,7 @@ function englishLine(english: NonNullable<Issue["english"]>, edited: boolean) {
   if (english.state === "fresh") return "英語版: 作成済み。数字・銘柄の確認済みです。";
   if (english.state === "pending") return "英語版: 作成待ちです。監視サービスが1分ごとに順番に作ります。";
   // Owner, Dec 1: one automatic retry about ten minutes after a failure; an English issue with Japanese sentences in it is never shown.
-  if (english.state === "retry") return "英語版: 作成に失敗しました。自動でやり直します（10分後から、公開中の号はできるまで最長1時間おき）。それまで英語の読者には日本語を表示します。";
+  if (english.state === "retry") return "英語版: 作成に失敗しました。10分後から自動でやり直し、公開中の号はできるまで最長1時間おきに続けます。それまで英語の読者には日本語を表示します。";
   if (english.state === "failed") return "英語版: やり直しても作成できませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。";
   if (english.state === "checks") return `英語版: ${english.kept.length}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。`;
   return "英語版: まだありません。公開のときに作ります。";
