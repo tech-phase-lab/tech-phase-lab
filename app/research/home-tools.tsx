@@ -8,6 +8,7 @@ import { dateLabel } from "@/lib/research/presentation";
 import { useStockFavorites } from "./use-stock-favorites";
 import { deskCovered } from "@/lib/research/home-desk";
 import styles from "./home-tools.module.css";
+import ProOverlay from "./pro-overlay";
 
 export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: () => void; onWatch: () => void }) {
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
@@ -51,9 +52,7 @@ export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: (
         <Link href="/research/weekly"><strong>{t("週刊PRO", "PRO Weekly")}</strong><span className={styles.deskSmall}>{t("一週間の変化と展望", "Recap & outlook")}</span><span aria-hidden="true">→</span></Link>
       </div>
       </div>
-      {covered && <Link href="/research/pro" className={styles.deskOverlay}>
-        <span className={styles.overlayCaption}><span className={styles.overlayLabel}>TECH PHASE PRO</span><strong><span className={styles.overlayLock} aria-hidden="true">🔒</span>{t("PRO会員限定", "Exclusive to PRO")}</strong></span>
-      </Link>}
+      {covered && <ProOverlay lang={lang} />}
     </nav>
   </>;
 }

@@ -8,6 +8,14 @@
 .meta { margin-top: 8px; font-size: 12px; color: #8697a7; }
 .meta a { color: inherit; }
 .locked { color: #b9c7d4; line-height: 1.7; }
+/* FREE under the calendar's economic results (owner, Dec 13): an empty shape of a note under the RIZEL'S DESK cover (pro-overlay.tsx). */
+.lockedPanel { position: relative; overflow: hidden; min-height: 190px; }
+.lockedShape { display: grid; gap: 10px; margin-top: 6px; }
+.lockedShape i { display: block; height: 11px; border-radius: 6px; background: #22313f; }
+.lockedShape i:nth-child(1) { width: 82%; height: 15px; }
+.lockedShape i:nth-child(2) { width: 96%; }
+.lockedShape i:nth-child(3) { width: 90%; }
+.lockedShape i:nth-child(4) { width: 64%; }
 /* Research-note layout (Nov 18): the question, what changed, sections with headings, conditional readings, unknowns, next checks. */
 .kicker { margin: 0 0 4px; font-size: 11px; letter-spacing: .08em; color: #8697a7; }
 .question { display: block; font-size: 17px; line-height: 1.55; color: #f3f6f9; }
