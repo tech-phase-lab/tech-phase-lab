@@ -36,6 +36,41 @@ const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩";
 /** "2026.11.17": the day the PDF was saved, Japan time in Japanese and U.S. Eastern in English (owner, Nov 17). */
 const fixed = (date: Date, lang: string) => displayDayKey(date, lang === "ja" ? "ja" : "en").replaceAll("-", ".");
 
+const CLOSERS = "」』）)］]】〉》\"'’”";
+const ABBREVIATION = /(?:^|[\s(（])(?:[A-Z]|Inc|Corp|Co|Ltd|Mr|Mrs|Ms|Dr|St|vs|etc|e\.g|i\.e|U\.S|U\.K|No|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)$/;
+/** Offsets just after each sentence end (。．！？!? outside brackets, or a full stop before a space) and each line break, not counting the text's end. */
+export function sentenceEnds(text: string): number[] {
+  const ends: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    let end = -1;
+    if (char === "\n") end = i + 1;
+    else if ("。．！？!?".includes(char) || (char === "." && !ABBREVIATION.test(text.slice(0, i)))) {
+      end = i + 1;
+      while (end < text.length && (CLOSERS.includes(text[end]) || "。．！？!?.".includes(text[end]))) end++;
+      // 「…。」と述べた: a full stop inside Japanese brackets does not end the sentence; an English one needs a space after it.
+      if (char === "." ? end < text.length && !/\s/.test(text[end]) : /[」』）】〉》]/.test(text.slice(i + 1, end))) end = -1;
+      else i = end - 1;
+    }
+    if (end > 0 && end < text.length && text.slice(end).trim()) ends.push(end);
+  }
+  return ends;
+}
+/** Splits runs at a text offset, keeping marks and links; a note marker at the cut stays with the opening. The rest loses its leading spaces. */
+export function cutRuns(runs: PdfRun[], at: number): [PdfRun[], PdfRun[]] {
+  const head: PdfRun[] = [], rest: PdfRun[] = []; let position = 0;
+  for (const run of runs) {
+    const length = run.memo ? 0 : run.text.length;
+    if (position + length <= at) head.push(run);
+    else if (position >= at) rest.push(run);
+    else { head.push({ ...run, text: run.text.slice(0, at - position) }); rest.push({ ...run, text: run.text.slice(at - position) }); }
+    position += length;
+  }
+  while (rest.length && !rest[0].memo && !rest[0].text.trim()) rest.shift();
+  if (rest.length && !rest[0].memo) rest[0] = { ...rest[0], text: rest[0].text.replace(/^[\s\u3000]+/, "") };
+  return [head, rest];
+}
+
 /** Bold subsets for the headings (optional: without them the headings are set in the regular weight). */
 export type BoldFonts = { manifest: FontSubset[]; loadFont: (file: string) => Promise<Uint8Array> };
 
@@ -164,12 +199,52 @@ export async function createNotebookPdf(blocks: PdfBlock[], title: string, manif
     }
   }
   const measure = (runs: PdfRun[], size: number, width: number) => lines(runs, size, width).length;
+  // A page never breaks inside a sentence (owner, Dec 14): a paragraph that does not fit moves whole to the next page; one longer
+  // than a page is cut only where a sentence ends; a heading moves with the start of what follows it.
+  const ROOM = START - MARGIN - 14;
+  const tall = (runs: PdfRun[], size: number, leading: number, width: number, bold = false) => lines(runs, size, width, bold)
+    .reduce((sum, line) => sum + leading + line.reduce((extra, glyph) => extra + (glyph.memo ? memoBox(glyph.memo).height + 6 : 0), 0), 0);
+  const plain = (block: PdfBlock | undefined) => Boolean(block && !block.kind && !block.cells?.length && block.runs.some(run => run.text.trim() || run.memo));
+  const spec = (block: PdfBlock) => { const size = block.size ?? 12, indent = block.indent ?? 0; return { size, leading: size * 1.65, width: PAGE[0] - MARGIN * 2 - indent, x: MARGIN + indent }; };
+  /** The longest opening of a paragraph that ends a sentence and fits `room`, and the rest; null when not even one sentence fits. */
+  function sentenceCut(runs: PdfRun[], size: number, leading: number, width: number, room: number, bold = false): [PdfRun[], PdfRun[]] | null {
+    const ends = sentenceEnds(runs.map(run => run.memo ? "" : run.text).join(""));
+    for (let i = ends.length - 1; i >= 0; i--) {
+      const [head, rest] = cutRuns(runs, ends[i]);
+      if (tall(head, size, leading, width, bold) <= room) return [head, rest];
+    }
+    return null;
+  }
+  /** Sets a paragraph, breaking the page only between paragraphs or, for one longer than a page, at a sentence end. */
+  function flow(runs: PdfRun[], size: number, leading: number, x: number, width: number, color = TEXT, bold = false) {
+    let rest = runs;
+    for (let guard = 0; guard < 500; guard++) {
+      const need = tall(rest, size, leading, width, bold);
+      if (need <= y - floor()) break;
+      if (y < START && need <= ROOM) { newPage(); continue; }
+      const cut = sentenceCut(rest, size, leading, width, y - floor(), bold);
+      if (cut) { paragraph(cut[0], size, leading, x, width, color, bold); newPage(); rest = cut[1]; continue; }
+      if (y < START) { newPage(); continue; }
+      break; // A single sentence longer than a page: set line by line.
+    }
+    paragraph(rest, size, leading, x, width, color, bold);
+  }
+  /** Room a heading needs below it: the whole next paragraph when it fits a page, else its first sentence. */
+  function keepWith(next: PdfBlock | undefined) {
+    if (!plain(next)) return 0;
+    const { size, leading, width } = spec(next!);
+    const need = tall(next!.runs, size, leading, width);
+    if (need <= ROOM) return need;
+    const ends = sentenceEnds(next!.runs.map(run => run.memo ? "" : run.text).join(""));
+    return ends.length ? tall(cutRuns(next!.runs, ends[0])[0], size, leading, width) : leading * 2;
+  }
 
-  for (const block of blocks) {
+  for (const [index, block] of blocks.entries()) {
+    const next = blocks[index + 1];
     const size = block.size ?? 12; const leading = size * 1.65;
     const indent = block.indent ?? 0; const width = PAGE[0] - MARGIN * 2 - indent;
     if (block.kind === "head") { paragraph(block.runs.map(run => ({ ...run, href: undefined })), 10, 15, MARGIN, width, QUIET); y -= 10; continue; }
-    if (block.kind === "heading") { if (y < floor() + 60) newPage(); y -= 4; paragraph(block.runs, 10.5, 16, MARGIN, width, MINT_INK, true); y -= 1; continue; }
+    if (block.kind === "heading") { if (y < floor() + Math.max(60, 5 + tall(block.runs, 10.5, 16, width, true) + keepWith(next))) newPage(); y -= 4; paragraph(block.runs, 10.5, 16, MARGIN, width, MINT_INK, true); y -= 1; continue; }
     if (block.kind === "stamps") {
       if (!block.stamps?.length) continue;
       if (y < floor() + 26) newPage();
@@ -242,8 +317,11 @@ export async function createNotebookPdf(blocks: PdfBlock[], title: string, manif
       y -= 6; continue;
     }
     const wrapped = lines(block.runs, size, width);
+    const headed = size > 12 || block.kind === "section";
     if (size > 12 && y < floor() + leading * 3) newPage();
-    paragraph(block.runs, size, leading, MARGIN + indent, width, TEXT, block.kind === "section");
+    else if (headed && y < floor() + tall(block.runs, size, leading, width, block.kind === "section") + 4 + keepWith(next)) newPage();
+    if (headed) paragraph(block.runs, size, leading, MARGIN + indent, width, TEXT, block.kind === "section");
+    else flow(block.runs, size, leading, MARGIN + indent, width);
     if (wrapped.length) y -= block.kind === "section" ? 4 : size > 12 ? 10 : 8;
   }
   finishPage();
