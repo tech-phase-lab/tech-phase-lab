@@ -75,14 +75,21 @@ export function oneResultPerQuarter(...lists: ResultBrief[][]): ResultBrief[] {
   return kept.map(row => row.brief);
 }
 
-/** The results of [from, to] (UTC days) from every source (the monitor's first), one row per result, newest first. */
-export function mergeHistory(range: { from: string; to: string }, ...lists: ResultBrief[][]): ResultBrief[] {
+/** A monthly sales report (TSMC, ir-monthly-): not 決算 (owner pack fix-1213 §6). */
+export const isMonthlySalesId = (researchId: string | undefined) => !!researchId?.startsWith("ir-monthly-");
+
+/** The results of [from, to] (UTC days) from every source (the monitor's first), one row per result, newest first.
+ * Monthly sales reports are never rows of the earnings history (owner pack fix-1213 §6); only the 速報 page's read keeps them
+ * (`monthlySales: true`), for its own 「月次売上」 rows. */
+export function mergeHistory(range: { from: string; to: string }, ...args: (ResultBrief[] | { monthlySales: boolean })[]): ResultBrief[] {
+  const keepMonthly = args.some(arg => !Array.isArray(arg) && arg.monthlySales);
+  const lists = args.filter((arg): arg is ResultBrief[] => Array.isArray(arg));
   const start = Date.parse(`${range.from}T00:00:00Z`), stop = Date.parse(`${range.to}T00:00:00Z`) + DAY;
   const seen = new Set<string>();
   const inRange = lists.map(list => list.filter(brief => {
     const at = Date.parse(brief.publishedAt);
     const key = `${brief.researchId}|${brief.url}`;
-    if (brief.kind !== "earnings" || !(at >= start && at < stop) || seen.has(key)) return false;
+    if (brief.kind !== "earnings" || (!keepMonthly && isMonthlySalesId(brief.researchId)) || !(at >= start && at < stop) || seen.has(key)) return false;
     seen.add(key);
     return true;
   }));

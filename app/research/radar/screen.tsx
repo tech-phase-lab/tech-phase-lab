@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { arrow, proRankPlaces, radarGenres, zoneLabel, zoneOf, xPosition, yPosition, type RadarDotPro, type RadarGenreId, type RadarPayload, type Zone } from "@/lib/research/radar";
-import RadarChart, { PickedDot, RankChart, fmtCover, fmtPercent } from "./chart";
+import RadarChart, { PickedDot, PickedRankDot, RankChart, ZoneCounts, fmtCover, fmtPercent } from "./chart";
 import GenrePicker from "./genre-picker";
 import styles from "./radar.module.css";
 
@@ -77,11 +77,15 @@ export default function RadarScreen({ initial, initialConfirmed = false }: { ini
             <p className={styles.legendLine}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
             <p className={`${styles.legendLine} ${styles.legendMore}`}><span><i className={styles.hollow} style={{ borderColor: "#59d6a6" }} />{t("白抜き＝売上の比較なし", "Hollow = no revenue comparison")}</span><span><b aria-hidden="true">┈</b>{t("点線＝前の決算から", "Dotted = since the previous report")}</span></p>
           </section> : radar.tier === "free" && <section className={styles.card}>
-            {/* FREE (owner, Nov 25): dots by rank inside the genre, so they spread over the whole chart; no figures, nothing to tap. */}
+            {/* FREE (owner, Nov 25): dots by rank inside the genre, so they spread over the whole chart; no figures.
+                Owner pack fix-1213 §1: the zone counts and then the legend above the chart (the legend is not repeated under it), and a
+                tapped dot shows a green bar under the chart with its ticker, its zone and 「🔒 数字と順位はPRO」. */}
             <p className={styles.axisY}>{t("↑ 守る力　借金に対する手元の現金", "↑ Financial cushion — cash vs. debt")}</p>
-            <RankChart dots={radar.dots} lang={lang} />
+            <ZoneCounts dots={radar.dots} lang={lang} />
+            <p className={`${styles.legendLine} ${styles.legendTop}`}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
+            <RankChart dots={radar.dots} lang={lang} selected={selected} onSelect={setSelected} />
             <p className={styles.axisRow}><span>{t("低い", "Low")}</span><span>{t("稼ぐ力　売上のうち現金で残る割合 →", "Cash margin — cash flow / sales →")}</span><span>{t("高い", "High")}</span></p>
-            <p className={styles.legendLine}><span><i style={{ background: "#59d6a6" }} />{t("売上が増加", "Revenue up")}</span><span><i style={{ background: "#f08a8a" }} />{t("売上が減少", "Revenue down")}</span><span>{t("点の大きさ＝売上の規模", "Dot size = revenue")}</span></p>
+            <PickedRankDot dots={radar.dots} selected={selected} lang={lang} />
           </section>}
           {pro ? <StrengthRanking pro={pro} lang={lang} /> : !confirmed ? <section className={styles.rankWait} aria-hidden="true" /> : <LockedRanking asOf={radar.asOf} lang={lang} />}
         </div>}

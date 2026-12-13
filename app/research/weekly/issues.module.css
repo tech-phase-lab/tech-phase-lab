@@ -144,10 +144,12 @@
 .photos[data-count="1"]{grid-template-columns:minmax(0,1fr)}
 .photos figure{margin:0;min-width:0}
 .photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:#0e121a}
-.photos figcaption{display:grid;gap:2px;margin-top:8px}
-.photos figcaption b{font-size:16px;color:#f4e7c1}
-.photos figcaption span{font-size:13px;line-height:1.5;color:#cfd6df;overflow-wrap:anywhere}
-.photos figcaption small{font-size:10.5px;line-height:1.5;color:#7f8994;overflow-wrap:anywhere}.photos figcaption a{color:#a99876}
+/* Owner, Dec 13: the ticker on the left and the photo credit at the right end of the same row; the caption below on one line. A credit too long
+   for the row wraps onto its own line (still right-aligned), never over the ticker. A wrapped caption breaks between phrases (Phrases). */
+.photos figcaption{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin-top:8px;min-width:0}
+.photos figcaption b{order:0;font-size:16px;color:#f4e7c1}
+.photos figcaption span{order:2;flex:1 0 100%;font-size:13px;line-height:1.5;color:#cfd6df;overflow-wrap:anywhere}
+.photos figcaption small{order:1;margin-left:auto;min-width:0;text-align:right;font-size:10.5px;line-height:1.5;color:#7f8994;overflow-wrap:anywhere}.photos figcaption a{color:#a99876}
 /* The owner's view (owner, Nov 15): the issue as readers see it on top; below, the newest draft per date as a card, the older drafts folded into one
    closed line list, then the settings. Every row wraps instead of widening the page (360/390/430px phones). */
 .previewBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 14px;padding:10px 14px;border:1px dashed #5a4a24;border-radius:14px;background:#0d1016;min-width:0}

@@ -27,7 +27,8 @@ const text = html => html.replace(/<[^>]+>/g, "");
 
 test("two companies: the big scores are shown, the higher one's frame is gold, and a sentence counts the factors won from the scores", () => {
   const html = renderToStaticMarkup(React.createElement(visuals.ScoreHeadline, { companies: sample.companies.slice(0, 2), lang: "ja", now }));
-  assert.match(html, /<b>8\.3<\/b>/); assert.match(html, /<b>6\.0<\/b>/);
+  // fix-1213 §5-1: shown as 1 + 0.8 × the score (8.3 → 7.6, 6.0 → 5.8)
+  assert.match(html, /<b>7\.6<\/b>/); assert.match(html, /<b>5\.8<\/b>/);
   assert.equal((html.match(/data-leader="true"/g) ?? []).length, 1);
   assert.match(html.split('data-leader="true"')[0].split("<article").at(-1), /^ class="scoreBox"/, "the first card is the leader");
   // The factor count moved up into the verdict (owner, Nov 15); nothing is written under the cards.

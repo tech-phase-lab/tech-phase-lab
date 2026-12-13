@@ -13,7 +13,7 @@ function load(path, stubs = {}) {
   new Function('require', 'module', 'exports', out)(id => id.endsWith('.module.css') ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : legalModule(id) ?? require(id), mod, mod.exports);
   return mod.exports;
 }
-const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null }, '@/lib/research/account-return': { rememberAccountReturn: () => {} }, '@/lib/membership/pro-guest-client': {} });
+const card = load('../app/research/pro-offer-card.tsx', { 'next/link': { default: ({ children, ...p }) => createElement('a', p, children) }, './price-font': { priceFont: { variable: 'price-font' } }, './pay-sheet': { default: () => null, EMAIL_STEP_NOTE: { ja: '', en: '' } }, '@/lib/research/account-return': { rememberAccountReturn: () => {} }, '@/lib/membership/pro-guest-client': {}, '@/lib/membership/guest-signin': { keepGuestSignin: () => {}, takeGuestSignin: () => null, dropGuestSignin: () => {} } });
 const html = (ja, extra = {}) => renderToStaticMarkup(createElement(card.default, { ja, href: '/research/account?upgrade=1', ...extra }, createElement('i', null, 'features')));
 
 test('prices: JPY and USD, monthly and yearly, JA and EN, with the 12-month strike-through only for yearly', () => {

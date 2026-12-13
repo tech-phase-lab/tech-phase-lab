@@ -15,7 +15,7 @@ import weekly_generator as gen
 import weekly_issues as weekly
 
 JST = ZoneInfo("Asia/Tokyo")
-SATURDAY = datetime(2026, 11, 7, 8, 30, tzinfo=JST).timestamp()
+SATURDAY = datetime(2026, 11, 7, 9, 30, tzinfo=JST).timestamp()  # after 09:05: Friday's BTC bar is final (P02)
 ENV = {"OPENAI_API_KEY": "sk-test-" + "x" * 30, "RESEARCH_DEEP_MODEL": "test-model-1"}
 
 
@@ -126,7 +126,7 @@ class Base(unittest.TestCase):
         # Prices come from a stand-in for Twelve Data with a calm market (no notable move) unless a test says otherwise.
         self.market = week_market(crash_pct=-1.0)
         for patch in (mock.patch.object(gen, "scheduled_results", return_value=None),
-                      mock.patch.object(gen, "market_facts", side_effect=lambda issue_date, env=None: week_market(
+                      mock.patch.object(gen, "market_facts", side_effect=lambda issue_date, env=None, now=None: week_market(
                           datetime(issue_date.year, issue_date.month, issue_date.day, 9, tzinfo=JST).timestamp(), crash_pct=-1.0))):
             patch.start()
             self.addCleanup(patch.stop)
@@ -157,7 +157,10 @@ class WhenTests(Base):
         weekly.save_settings(self.db, {"generateEnabled": True})
         self.assertFalse(gen.due(self.db, self.at(6, 9)), "Friday")
         self.assertFalse(gen.due(self.db, self.at(7, 7, 59)), "before 08:00")
-        self.assertTrue(gen.due(self.db, self.at(7, 8)))
+        # Owner, Dec 12 (P02): not before Friday's bitcoin daily bar (the UTC day) is final, Saturday 09:05 Japan time.
+        self.assertFalse(gen.due(self.db, self.at(7, 8)), "Friday's BTC bar is still open (23:00 UTC)")
+        self.assertFalse(gen.due(self.db, self.at(7, 9, 4)))
+        self.assertTrue(gen.due(self.db, self.at(7, 9, 5)))
         self.assertTrue(gen.due(self.db, self.at(7, 23)), "a restart later that day still makes it")
         self.assertFalse(gen.due(self.db, self.at(8, 9)), "Sunday is too late")
         weekly.save_settings(self.db, {"generateHour": 10})
@@ -326,10 +329,14 @@ class GenerateTests(Base):
         schedule = [e for e in json.loads(model.calls[0]["input"])["evidence"] if e["type"] == "schedule"]
         ids = [e["id"] for e in schedule if "CPI" in e["label"] or "PPI" in e["label"]]
         out = model_output()
-        out["takeaways"] = [{"text": "来週は米国CPI（消費者物価指数）と米国PPI（生産者物価指数）の発表が控えており、利下げ観測を左右するという見方です。", "evidenceIds": ids}]
+        out["takeaways"] = [{"text": "来週は米国CPIと米国PPIの発表が控えており、利下げ観測を左右するという見方です。", "evidenceIds": ids}]
         saved = gen.generate(self.db, SATURDAY, transport=FakeModel(out), env=ENV)
-        self.assertIn("米国CPI（消費者物価指数）", saved["parts"][0]["body"])
-        for phrase in ("ハイテク・半導体株にとって何を意味するか", "具体的な数字", "米CPI(消費者物価指数)", "「物価の発表」のような曖昧な書き方はしません", "計算"):
+        self.assertIn("米国CPIと米国PPI", saved["parts"][0]["body"])
+        # Owner, Dec 13: names without an explanation in brackets, in the schedule as in the copy.
+        self.assertTrue(schedule and all("物価指数）" not in e["label"] for e in schedule))
+        self.assertEqual(gen.plain_title("米国PPI（生産者物価指数）（11月）"), "米国PPI")
+        self.assertEqual(gen.plain_title("米国PCE物価指数（10月）"), "米国PCE物価指数")
+        for phrase in ("ハイテク・半導体株にとって何を意味するか", "具体的な数字", "米国CPI、米国PPI", "「米国PPIは」と書き", "「物価の発表」のような曖昧な書き方はしません", "計算"):
             self.assertIn(phrase, gen.POLICY)
 
     def test_each_takeaway_keeps_the_kind_of_material_it_rests_on_for_its_icon(self):

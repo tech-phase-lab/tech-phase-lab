@@ -42,6 +42,18 @@ export function barHeights(values: number[]): number[] {
   return values.map(value => (top > 0 ? Math.max(value > 0 ? 3 : 0, Math.round((value / top) * 100)) : 0));
 }
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"], WEEK_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const EASTERN = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+/** The U.S. Eastern calendar date ("2026-12-09") of a UTC moment ("2026-12-09T21:00:00Z"); null when it cannot be read. */
+export function easternDate(at: string | undefined | null): string | null {
+  if (typeof at !== "string" || !at) return null;
+  const moment = new Date(at);
+  if (Number.isNaN(moment.getTime())) return null;
+  const parts = Object.fromEntries(EASTERN.formatToParts(moment).map(part => [part.type, part.value]));
+  return parts.year && parts.month && parts.day ? `${parts.year}-${parts.month}-${parts.day}` : null;
+}
+/** The date a schedule item shows: the stored Japan date in Japanese; in English, the U.S. Eastern date of its moment when it has one
+ * (owner, Dec 12: "DEC 10 Thu / Broadcom earnings (after U.S. market close)" was Dec 9 in New York). */
+export const scheduleDay = (item: { date: string; at?: string }, lang: "ja" | "en" = "ja") => (lang === "en" && easternDate(item.at)) || item.date;
 /** "2026-10-02" → { month: "OCT", day: "2", weekday: "金" } (the date is a calendar date, so no time zone shift). */
 export function scheduleDate(iso: string, lang: "ja" | "en" = "ja") {
   const [year, month, day] = iso.split("-").map(Number);

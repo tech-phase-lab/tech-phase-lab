@@ -53,16 +53,19 @@ test("the past-issues list uses the English headline for EN readers; the owner's
   assert.match(read("app/api/research/weekly-issues/route.ts"), /member\.plan !== "pro" && !member\.isAdmin/);
 });
 
-test("the monitor makes the English edition after each generated draft and on publication, in the background, once per Japanese", () => {
+test("the monitor makes the English edition after each generated draft and on publication, in the background, in bounded rounds", () => {
   const generator = read("scripts/research/weekly_generator.py"), service = read("scripts/research/service.py"), issues = read("scripts/research/weekly_issues.py");
   assert.match(generator, /weekly_translate\.translate\(db, item\["id"\], translate_transport, env\)/);
   assert.match(service, /weekly_translate\.run_pending\(self\.db_path\)/);
-  assert.match(issues, /if english_edition\(row\) is None and row\["en_attempt"\] != fingerprint\(row_issue\(row\)\):\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted' WHERE id=\?", \(issue_id,\)\)/);
+  // Dec 13 (owner: every issue gets its English by itself): a publication without English gives the issue one fresh round of its own; the
+  // round itself stays bounded (a request, one retry, one recheck: weekly_issues.MAX_FAILURES and the 'checks' state).
+  assert.match(issues, /if english_edition\(row\) is None:\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted',en_attempt='',en_failures=0,en_retry_at=0,en_kept='' WHERE id=\?", \(issue_id,\)\)/);
+  assert.match(issues, /^MAX_FAILURES = 2\b/m);
 });
 
 test("the owner's line names the automatic retry and the texts that failed the checks twice (owner, Dec 1)", () => {
   const page = read("app/research/weekly/issues.tsx");
-  assert.match(page, /english\.state === "retry"\) return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。/);
+  assert.match(page, /english\.state === "retry"\) return "英語版: 作成に失敗しました。10分後から自動でやり直し、公開中の号はできるまで最長1時間おきに続けます。/);
   assert.match(page, /english\.state === "checks"\) return `英語版: \$\{english\.kept\.length\}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。/);
   assert.doesNotMatch(page, /同じ日本語では自動でやり直しません/);
 });

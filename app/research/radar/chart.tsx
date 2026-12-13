@@ -1,6 +1,6 @@
 "use client";
 import { useMemo } from "react";
-import { placeLabels, proRankPlaces, zoneLabel, type RadarDotFree, type RadarDotPro, type RadarRankDot, type Zone } from "@/lib/research/radar";
+import { placeLabels, proRankPlaces, zoneAt, zoneLabel, type RadarDotFree, type RadarDotPro, type RadarRankDot, type Zone } from "@/lib/research/radar";
 import styles from "./radar.module.css";
 
 const RADIUS = { 1: 3.5, 2: 5.5, 3: 7.5 } as const;
@@ -96,15 +96,35 @@ export function PickedDot({ dots, selected, lang = "ja" }: { dots: RadarDotPro[]
     </div> : null;
 }
 
-// ---- FREE chart (owner, Nov 25): dots placed by rank inside the genre, no figures, nothing to tap ----
+// ---- FREE chart (owner, Nov 25): dots placed by rank inside the genre, no figures ----
 
-export function RankChart({ dots, lang = "ja" }: { dots: RadarRankDot[]; lang?: "ja" | "en" }) {
+/** The order of the FREE zone counts above the chart (owner pack fix-1213 §1). */
+const COUNT_ORDER: Zone[] = ["solid", "guard", "lever", "thin"];
+const COUNT_FILL: Record<Zone, string> = { solid: "rgba(89,214,166,.10)", guard: "rgba(127,182,224,.10)", lever: "rgba(216,179,106,.10)", thin: "rgba(240,138,138,.10)" };
+/** FREE (owner pack fix-1213 §1): how many of this genre's dots sit in each zone of the chart, the number large and the name small, each in
+ * its zone's ink on the chart. A FREE dot carries no figures, only its rank place, so its zone is the quarter of the chart it sits in. */
+export function ZoneCounts({ dots, lang = "ja" }: { dots: RadarRankDot[]; lang?: "ja" | "en" }) {
+  const counts = COUNT_ORDER.map(zone => ({ zone, n: dots.filter(dot => zoneAt(dot.x, dot.y) === zone).length }));
+  return <ul className={styles.zoneCounts} aria-label={lang === "ja" ? "ゾーンごとの社数" : "Companies in each zone"}>
+    {counts.map(({ zone, n }) => <li key={zone} style={{ color: ZONE_INK[zone], background: COUNT_FILL[zone] }}><b>{n}</b><span>{zoneLabel(zone, lang)}</span></li>)}
+  </ul>;
+}
+/** FREE: the tapped dot's bar under the chart, green (no gold on a FREE screen): its ticker and zone, and 「🔒 数字と順位はPRO」. No figures. */
+export function PickedRankDot({ dots, selected, lang = "ja" }: { dots: RadarRankDot[]; selected: string | null; lang?: "ja" | "en" }) {
+  const dot = dots.find(item => item.ticker === selected);
+  if (!dot) return null;
+  const zone = zoneAt(dot.x, dot.y);
+  return <p className={styles.pickedFree} role="status"><b>{dot.ticker}</b><i style={{ color: ZONE_INK[zone] }}>{zoneLabel(zone, lang)}</i><span>{lang === "ja" ? "🔒 数字と順位はPRO" : "🔒 Figures and ranks: PRO"}</span></p>;
+}
+const FREE_RING = "#c8f5e2";
+
+export function RankChart({ dots, lang = "ja", selected = null, onSelect }: { dots: RadarRankDot[]; lang?: "ja" | "en"; selected?: string | null; onSelect?: (ticker: string | null) => void }) {
   const ja = lang === "ja";
   const xm = (FL + FR) / 2, ym = (FT + FB) / 2;
   const zones = useMemo(() => cornerZones(ja), [ja]);
   const labels = useMemo(() => placeLabels(dots.map(dot => ({ id: dot.ticker, x: rx(dot.x), y: ry(dot.y), r: RADIUS[dot.size], w: dot.ticker.length * 6.3 + 2 })),
     { left: FL + 2, top: FT + 2, right: FR - 2, bottom: FB - 2 }, 11, zones.map(zone => zone.box)), [dots, zones]);
-  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category. The horizontal axis shows earning power and the vertical axis shows financial strength."}>
+  return <svg className={styles.svg} viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={ja ? "ジャンルの中の順位で並べた散布図。横が稼ぐ力、縦が守る力" : "Company ranks within this category. The horizontal axis shows earning power and the vertical axis shows financial strength."} onClick={() => onSelect?.(null)}>
     <defs><clipPath id="rank-frame"><rect x={FL} y={FT} width={FR - FL} height={FB - FT} rx="10" /></clipPath></defs>
     <g clipPath="url(#rank-frame)">
       <rect x={xm} y={FT} width={FR - xm} height={ym - FT} fill={ZONE_FILL.solid} />
@@ -118,9 +138,14 @@ export function RankChart({ dots, lang = "ja" }: { dots: RadarRankDot[]; lang?: 
     {dots.map(dot => { const box = labels[dot.ticker]; return box?.shifted && <line key={`l-${dot.ticker}`} x1={rx(dot.x)} y1={ry(dot.y)} x2={box.anchor.x} y2={box.anchor.y} className={styles.leader} />; })}
     {dots.map(dot => {
       const r = RADIUS[dot.size], cx = rx(dot.x), cy = ry(dot.y);
-      return dot.up === null
-        ? <circle key={dot.ticker} cx={cx} cy={cy} r={r - 0.75} fill={BACKGROUND} stroke={toneColor(dot.tone)} strokeWidth="1.8" />
-        : <circle key={dot.ticker} cx={cx} cy={cy} r={r} fill={toneColor(dot.tone)} stroke={BACKGROUND} strokeWidth="2" />;
+      // FREE can tap a dot too (owner pack fix-1213 §1): a near-white green ring, and the bar under the chart; never a figure.
+      return <g key={dot.ticker} data-ticker={dot.ticker} className={onSelect ? styles.tappable : undefined} onClick={event => { event.stopPropagation(); onSelect?.(selected === dot.ticker ? null : dot.ticker); }}>
+        {onSelect && <circle cx={cx} cy={cy} r={r + 9} fill="transparent" />}
+        {selected === dot.ticker && <circle cx={cx} cy={cy} r={r + 4} fill="none" stroke={FREE_RING} strokeWidth="2" />}
+        {dot.up === null
+          ? <circle cx={cx} cy={cy} r={r - 0.75} fill={BACKGROUND} stroke={toneColor(dot.tone)} strokeWidth="1.8" />
+          : <circle cx={cx} cy={cy} r={r} fill={toneColor(dot.tone)} stroke={BACKGROUND} strokeWidth="2" />}
+      </g>;
     })}
     {dots.map(dot => { const box = labels[dot.ticker]; return box && <text key={`t-${dot.ticker}`} x={box.x} y={box.y + box.h - 2} className={styles.name}>{dot.ticker}</text>; })}
   </svg>;

@@ -17,7 +17,15 @@ export type PaypalButton = { clientId: string; start: () => Promise<{ id: string
  * the purchase to an account are sent. methods: the rows that ask for it (RESOLUTE: bank transfer only, after its row is tapped);
  * without it the step comes first, before every row (Tech Phase PRO). submit() keeps the address on the server; a refusal stays here.
  */
-export type EmailStep = { submit: (address: string) => Promise<void>; note: string; methods?: SheetMethod[] };
+export type EmailStep = { submit: (address: string) => Promise<void>; note: string; methods?: SheetMethod[];
+  /** Owner pack fix-1213 §7: 「アカウントをお持ちの方 ログイン ›」 under 次へ. Called with what was typed so far (kept for a cancelled sign-in). */
+  signIn?: (draft: string) => void;
+  /** Back from a sign-in that failed or was given up: the address typed before. */
+  initial?: string;
+  /** Open the sheet on the e-mail step of this method at once (RESOLUTE bank, back from a cancelled sign-in). */
+  startAt?: SheetMethod };
+/** The e-mail step's one-line note, the same on PRO and RESOLUTE (owner pack fix-1213 §7-1). */
+export const EMAIL_STEP_NOTE = { ja: "お申し込みの確認と、ご案内をメールでお送りします。", en: "We'll email your confirmation and next steps." } as const;
 /** The address shape the billing service accepts (services/tech-phase-billing/guest.mjs guestEmail). */
 export const sheetEmail = (value: string) => { const v = value.trim();
   return v.length >= 6 && v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v) ? v : null; };
@@ -26,11 +34,11 @@ const COPY = {
   ja: { title: "お支払い方法", card: "カード", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "PayPalのアカウントで支払う", bank: "銀行振込", bankSub: "ネットバンキング・ATMから振り込む",
     paypalNote: "下のボタンでPayPalを開きます。", back: "戻る", paypalLoading: "PayPalのボタンを読み込んでいます…", paypalApproved: "お申し込みを確認しています…",
     paypalError: "PayPalを開けませんでした。時間をおいて、もう一度お試しください。",
-    emailTitle: "メールアドレス", emailLabel: "メールアドレス", emailNext: "次へ", emailBad: "メールアドレスを確認してください。", emailFailed: "うまくいきませんでした。時間をおいて、もう一度お試しください。" },
+    emailTitle: "メールアドレス", emailLabel: "メールアドレス", emailNext: "次へ", haveAccount: "アカウントをお持ちの方", logIn: "ログイン", emailBad: "メールアドレスを確認してください。", emailFailed: "うまくいきませんでした。時間をおいて、もう一度お試しください。" },
   en: { title: "Payment method", card: "Card", cardSub: "VISA・Mastercard・JCB・AMEX・Diners", paypalSub: "Pay with your PayPal account",
     paypalNote: "Continue with PayPal below.", back: "Back", paypalLoading: "Loading the PayPal button…", paypalApproved: "Confirming your subscription…",
     paypalError: "Could not open PayPal. Please try again shortly.",
-    emailTitle: "Your email", emailLabel: "Email", emailNext: "Continue", emailBad: "Please check your email address.", emailFailed: "Something went wrong. Please try again shortly." },
+    emailTitle: "Your email", emailLabel: "Email", emailNext: "Continue", haveAccount: "Have an account?", logIn: "Sign in", emailBad: "Please check your email address.", emailFailed: "Something went wrong. Please try again shortly." },
 } as const;
 
 /** The PayPal part of the sheet: one sentence and PayPal's button. The box keeps the button's height so nothing moves. */
@@ -69,7 +77,7 @@ function PaypalPart({ ja, paypal }: { ja: boolean; paypal: PaypalButton }) {
 /** The e-mail step: one field, the sheet's own colours, 次へ. */
 function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone: () => void }) {
   const c = COPY[ja ? "ja" : "en"];
-  const [value, setValue] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<"bad" | "failed" | null>(null);
+  const [value, setValue] = useState(step.initial ?? ""), [busy, setBusy] = useState(false), [error, setError] = useState<"bad" | "failed" | null>(null);
   async function next() {
     const address = sheetEmail(value);
     if (!address) { setError("bad"); return; }
@@ -77,11 +85,14 @@ function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone:
     try { await step.submit(address); onDone(); } catch { setError("failed"); } finally { setBusy(false); }
   }
   return <form data-pay-step="email" onSubmit={event => { event.preventDefault(); void next(); }}>
+    {/* Owner pack fix-1213 §7: one-line note, no label over the field (the heading says it), example@email.com as its placeholder. */}
     <p className={styles.emailNote}>{step.note}</p>
-    <label className={styles.emailLabel}>{c.emailLabel}<input className={styles.emailField} type="email" inputMode="email" autoComplete="email" required maxLength={254}
-      value={value} onChange={event => setValue(event.target.value)} aria-invalid={error === "bad" || undefined} /></label>
+    <input className={styles.emailField} type="email" inputMode="email" autoComplete="email" required maxLength={254} placeholder="example@email.com"
+      aria-label={c.emailLabel} value={value} onChange={event => setValue(event.target.value)} aria-invalid={error === "bad" || undefined} />
     <button type="submit" className={styles.emailNext} disabled={busy}>{c.emailNext}</button>
     {error && <p className={styles.emailError} role="alert">{error === "bad" ? c.emailBad : c.emailFailed}</p>}
+    {step.signIn && <p className={styles.emailLogin}>{c.haveAccount}<button type="button" className={styles.emailLoginLink} data-pay-signin=""
+      onClick={() => step.signIn?.(value)}>{c.logIn} ›</button></p>}
   </form>;
 }
 
@@ -90,11 +101,12 @@ function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone:
  * (PayPal button not available, e.g. the PRO introduction card) the PayPal row as before.
  * Shared with RESOLUTE's 「購入する」 (owner pack resolute-paysheet-1209): the same sheet, with its own PayPal line (paypalSub) and,
  * Japanese only, the 銀行振込 row (bank). PRO passes bank only for the yearly plan (owner, Dec 11: 29,800円 by bank transfer), with its
- * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before. */
-export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep }) {
+ * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before.
+ * renewal: one more line per row on how that method renews (RESOLUTE, owner order Dec 13: card renews yearly, PayPal and bank do not). */
+export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email, renewal }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep; renewal?: Partial<Record<SheetMethod, string>> }) {
   const c = COPY[ja ? "ja" : "en"];
   // The e-mail step (a buyer without an account): first, or once one of `email.methods` is tapped (that method then goes on).
-  const [asking, setAsking] = useState<SheetMethod | "first" | null>(email && !email.methods ? "first" : null);
+  const [asking, setAsking] = useState<SheetMethod | "first" | null>(email ? (!email.methods ? "first" : email.startAt && email.methods.includes(email.startAt) ? email.startAt : null) : null);
   const [given, setGiven] = useState(false);
   const pick = (method: SheetMethod) => { if (email?.methods?.includes(method) && !given) setAsking(method); else onChoose(method as M); };
   const [drag, setDrag] = useState(0);
@@ -115,6 +127,7 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
   const yen = !ja && cardYen ? cardYen : null;
   const row = (method: SheetMethod, name: string, sub: string) => <button type="button" className={styles.row} data-pay={method} onClick={() => pick(method)}>
     <span className={styles.text}><span className={styles.name}>{name}</span><span className={styles.sub}>{sub}</span>
+      {renewal?.[method] && <span className={styles.renew} data-renew={method}>{renewal[method]}</span>}
       {method === "card" && yen && <><span className={styles.yen} data-card-yen="">{yen.amount}</span><span className={styles.yenNote}>{yenNote(yen.usd)}</span></>}</span>
     <span className={styles.chev} aria-hidden="true">›</span>
   </button>;
@@ -126,8 +139,8 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       onTouchEnd={() => { const pulled = drag; start.current = null; setDrag(0); if (pulled > 70) onClose(); }}>
       <div className={styles.handle} aria-hidden="true" />
       <h2 className={styles.title}>{asking ? c.emailTitle : c.title}</h2>
+      {/* No 「‹ 戻る」 on the e-mail step (owner pack fix-1213 §7-6): closing the sheet goes back; PRO and RESOLUTE look the same. */}
       {email && asking ? <div className={styles.step}>
-        {asking !== "first" && <button type="button" className={styles.back} onClick={() => setAsking(null)}>‹ {c.back}</button>}
         <EmailPart ja={ja} step={email} onDone={() => { const method = asking; setGiven(true); setAsking(null); if (method !== "first") onChoose(method as M); }} />
       </div> : paypal && step ? <div className={styles.step} style={{ minHeight: step.height }} data-pay-step="paypal">
         <button type="button" className={styles.back} onClick={() => setStep(null)}>‹ {c.back}</button>
@@ -135,7 +148,8 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       </div> : <div ref={rows}>
         {card && row("card", c.card, c.cardSub)}
         {paypal ? <button type="button" className={styles.row} data-pay="paypal" onClick={() => setStep({ height: rows.current?.offsetHeight ?? 0 })}>
-          <span className={styles.text}><span className={styles.name}>PayPal</span><span className={styles.sub}>{paypalSub ?? c.paypalSub}</span></span>
+          <span className={styles.text}><span className={styles.name}>PayPal</span><span className={styles.sub}>{paypalSub ?? c.paypalSub}</span>
+            {renewal?.paypal && <span className={styles.renew} data-renew="paypal">{renewal.paypal}</span>}</span>
           <span className={styles.chev} aria-hidden="true">›</span></button> : row("paypal", "PayPal", paypalSub ?? c.paypalSub)}
         {bank && ja && row("bank", COPY.ja.bank, bankSub ?? COPY.ja.bankSub)}
       </div>}

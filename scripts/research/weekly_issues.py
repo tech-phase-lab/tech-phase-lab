@@ -129,6 +129,20 @@ def _bad(field):
     raise ValueError(f"invalid-weekly-{field}")
 
 
+def _schedule_at(value, day):
+    """The event's moment as UTC 'YYYY-MM-DDTHH:MM:SSZ' (owner, Dec 12: P03, the English page shows the U.S. Eastern date), or None. Kept only
+    when it falls on the item's Japan date, which stays the date of record (a moment that disagrees with it is dropped, never trusted)."""
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None or moment.astimezone(JST).date() != day:
+        return None
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _part(raw):
     """One part, strictly. `section` (where it sits in the reading order) is optional so that issues saved before it existed still load."""
     if not isinstance(raw, dict):
@@ -205,7 +219,11 @@ def _part_body(raw):
                 day = Date.fromisoformat(item.get("date"))
             except (TypeError, ValueError):
                 raise ValueError("invalid-weekly-date") from None
-            items.append({"date": day.isoformat(), "name": _text(item.get("name"), "name", 80), "comment": _text(item.get("comment"), "comment", 200, False)})
+            entry = {"date": day.isoformat(), "name": _text(item.get("name"), "name", 80), "comment": _text(item.get("comment"), "comment", 200, False)}
+            at = _schedule_at(item.get("at"), day)
+            if at:
+                entry["at"] = at
+            items.append(entry)
         part["items"] = items
     elif kind == "moves":
         # The week's moves as bars left (down) and right (up) of zero, built by the program from computed closes (owner, Nov 21: "文字ばかり").
@@ -243,7 +261,10 @@ def validate(value):
         url = source.get("url") if isinstance(source, dict) else None
         if not isinstance(url, str) or not re.fullmatch(r"https://[^\s]{1,990}", url):
             raise ValueError("invalid-weekly-source")
-        sources.append({"title": _text(source.get("title"), "source", 180), "url": url})
+        entry = {"title": _text(source.get("title"), "source", 180), "url": url}
+        if source.get("titleEn"):  # the source's own English title (Dec 13): the English edition falls back to it
+            entry["titleEn"] = _text(source.get("titleEn"), "source", 180)
+        sources.append(entry)
     notes = [_text(note, "note", 300) for note in _list(value.get("notes", []), "notes", 60)]
     day = value.get("date") or today()
     try:
@@ -363,7 +384,10 @@ def english_edition(row):
 MAX_FAILURES = 2  # the first request and one more, about ten minutes later (owner, Dec 1)
 # The version of the translation checks (weekly_translate.check); a 'checks' result from an earlier version is asked once more.
 # 2026-12-01b: a plural such as ETFs keeps its term (issue 1's headline).
-CHECKS_VERSION = "2026-12-01b"
+# 2026-12-13: CPI, PPI, PCE and FOMC may be written out (the 12/5 and 12/12 issues were left in Japanese); failed published issues retried once.
+# 2026-12-13b: a source title that fails the checks takes its original English instead of holding back the edition (issue 3, s3.title).
+# 2026-12-13c: checks repair instead of holding back (owner); every issue left without English is translated again.
+CHECKS_VERSION = "2026-12-13c"
 
 
 def english_kept(row):
@@ -381,12 +405,12 @@ def english_state(row):
     if english_edition(row) is not None:
         return "fresh"
     if row["en_attempt"] == current:
-        if row["en_state"] == "checks" and row["en_checks_version"] != CHECKS_VERSION:
-            return "pending"  # made by earlier checks: asked once more
+        if row["en_checks_version"] != CHECKS_VERSION and (row["en_state"] == "checks" or (row["en_state"] == "failed" and row["status"] == "published")):
+            return "pending"  # made by earlier checks (or failed before them): asked once more
         if row["en_state"] in ("checks", "done"):  # "done" here: an edition made before Dec 1 with Japanese texts left in it
             return "checks"
         if row["en_state"] == "failed":
-            return "retry" if row["en_failures"] < MAX_FAILURES else "failed"
+            return "retry" if row["en_failures"] < MAX_FAILURES or row["status"] == "published" else "failed"  # published: tried until it works
         return "pending"
     if row["en_state"] == "wanted" or row["status"] == "published":
         return "pending"
@@ -521,9 +545,10 @@ def _publish(db, issue_id, now, replace=False):
     db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,archived_at=NULL,updated_at=? WHERE id=?", (number, now, now, issue_id))
     # Published without a current English edition (none yet, or the owner edited the Japanese after it was made): ask for it again
     # (owner, Nov 30). The service makes it in the background; until then English readers see the Japanese.
-    # Not when this very Japanese was already tried: its retry (if any is left) is the service's, so a publication never adds a request.
-    if english_edition(row) is None and row["en_attempt"] != fingerprint(row_issue(row)):
-        db.execute("UPDATE weekly_issues SET en_state='wanted' WHERE id=?", (issue_id,))
+    # Dec 13 (owner: every issue gets its English by itself): the tries a draft used up (a failed request, texts that failed the checks)
+    # do not count against the published issue, which gets one fresh round (at most three requests) of its own.
+    if english_edition(row) is None:
+        db.execute("UPDATE weekly_issues SET en_state='wanted',en_attempt='',en_failures=0,en_retry_at=0,en_kept='' WHERE id=?", (issue_id,))
     for other in same_week(db, row["date"], "draft"):
         if other["id"] != issue_id:
             db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, other["id"]))

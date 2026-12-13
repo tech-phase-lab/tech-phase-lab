@@ -170,7 +170,9 @@ test('the Dec 2 day: the tanker story gets no ★ and is not planned; the chip r
  assert.equal(mergeFeeds(feedOf([]),{stories:[{title:'t',body:'b',url:'https://x.example/',publishedAt:'2026-12-01T20:00:00Z',publisher:'CNBC'}]}).reportUpdates.length,1);
 });
 
-const cand=(n,stars,over={})=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,publishedAt:'2026-12-01T20:00:00.000Z',group:'market',rank:n,source:{title:`Story ${n}`,tickers:[],publisher:'CNBC'},
+// Distinct stories (the final plan's gate, owner Dec 13, treats near-identical headlines as one event).
+const STORY_TITLE=n=>['Chip stocks rally on AI demand','Fed officials signal a pause in rate cuts','Oil prices jump after supply cut','Retail sales beat forecasts','Treasury yields climb to new high','Dollar weakens against yen'][(n-1)%6]+(n>6?` (${n})`:'');
+const cand=(n,stars,over={})=>parseCandidate({id:sid(n),url:`https://news.example/${n}`,publishedAt:'2026-12-01T20:00:00.000Z',group:'market',rank:n,source:{title:STORY_TITLE(n),tickers:[],publisher:'CNBC'},
  ja:{title:`ニュース${n}`,source:'CNBC',content:`半導体株が買われました。\n${Q}`,date:'2026年12月2日'},en:{title:`Story ${n}`,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'},market:market(),suggested:{stars,reason:{ja:'まとめ記事が理由に挙げています',en:'x'},by:'ai'},...over});
 test('publish 08:20: the final plan as stored, gate again; the owner\'s edit after the publish replaces the day at once',async()=>{
  const line={ja:'SOXは4.4%高で引けました。決めた配分はそのままで十分だ。',by:'ai'};
@@ -220,7 +222,12 @@ test('sources: RSS and hub links parsed, robots.txt respected, every source fail
  const robots='User-agent: *\nDisallow: /search\nAllow: /search/ok\n\nUser-agent: GPTBot\nDisallow: /';
  assert.equal(robotsAllows(robots,'/2026/12/01/x.html'),true);assert.equal(robotsAllows(robots,'/search?q=x'),false);assert.equal(robotsAllows(robots,'/search/ok'),true);
  assert.equal(robotsAllows('User-agent: *\nDisallow: /',`/rss`),false);
- assert.ok(CLIENT_NAME.startsWith('TechPhaseNewsBot'));assert.ok(REDO_SOURCES.some(s=>s.id==='cnbc-markets')&&REDO_SOURCES.some(s=>s.id==='ap-markets'));
+ assert.ok(CLIENT_NAME.startsWith('TechPhaseNewsBot'));assert.ok(REDO_SOURCES.some(s=>s.id==='cnbc-markets'));
+ // Owner, Dec 13 (weekend feeds): Yahoo (robots) and AP (403) removed; technology, Fed and AI-company feeds added, the official ones headline-only.
+ assert.ok(!REDO_SOURCES.some(s=>s.id==='ap-markets'||s.id==='yahoo-indexes'));
+ for(const id of ['cnbc-technology','wsj-tech','fed-press','fed-speeches','openai-news','google-ai'])assert.ok(REDO_SOURCES.some(s=>s.id===id),id);
+ for(const id of ['cnbc-technology','wsj-tech','fed-press','fed-speeches','openai-news','google-ai'])assert.equal(REDO_SOURCES.find(s=>s.id===id).headlineOnly,true,id);
+ assert.ok(REDO_SOURCES.every(s=>s.kind==='rss'&&s.url.startsWith('https://')));
  const article='<p>'+'Chip stocks rallied on Tuesday as Marvell and Credo reported strong results and AI demand lifted the sector. '.repeat(6)+'</p>';
  const fetcher=async url=>{const u=String(url);
   if(u.endsWith('/robots.txt'))return u.includes('dowjones')?new Response('User-agent: *\nDisallow: /',{status:200}):new Response('User-agent: *\nDisallow: /search',{status:200});
@@ -233,7 +240,7 @@ test('sources: RSS and hub links parsed, robots.txt respected, every source fail
  const got=await readExtraSources({since:Date.parse('2026-12-01T00:00:00Z'),until:Date.parse('2026-12-01T22:00:00Z'),reader});
  assert.equal(got.wraps.length,1);assert.ok(got.wraps[0].text.length>=MIN_BODY_CHARS,'the wrap\'s article text');
  assert.equal(got.stories.length,1);assert.equal(got.stories[0].title,'Marvell raises outlook');assert.ok(got.stories[0].body.length>=MIN_BODY_CHARS,'teaser backfilled from its article');
- assert.ok(got.stats.failed.some(f=>f.id==='yahoo-indexes')&&got.stats.failed.some(f=>f.id==='ap-markets'&&f.code==='http-403'));
+ assert.ok(got.stats.failed.some(f=>f.id==='cnbc-technology'&&f.code==='http-404'),'a feed that fails is skipped (fails soft)');
  assert.ok(got.stats.failed.some(f=>f.code==='robots'),'MarketWatch refused by its robots.txt here: not read');
  assert.ok(logs.some(l=>l.includes('RIZEL_SHOCK_SOURCE_FAILED')));
  // A teaser whose article cannot be read is dropped; since Dec 9 a must-capture one (a watched company's results) stays as a

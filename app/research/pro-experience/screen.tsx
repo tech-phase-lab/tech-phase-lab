@@ -58,7 +58,7 @@ function FeatureVideo({ feature, lang }: { feature: ProFeature; lang: "ja" | "en
   return <figure className={styles.videoFigure}>
     <div className={styles.media}>
       <video key={src} className={styles.video} src={src} poster={poster || undefined} controls playsInline muted preload="metadata" width={720} height={1566}
-        aria-label={ja ? `${feature.name.ja}の動画` : `${feature.name.en || feature.name.ja} video`} />
+        aria-label={ja ? `${feature.name.ja}の動画` : `${feature.name.en || "PRO feature"} video`} />
     </div>
     {feature.id === VIDEO_FEATURE && <PhoneAlertsSide ja={ja} />}
   </figure>;
@@ -117,7 +117,7 @@ export function ProExperienceDetail({ id }: { id: string }) {
       {before && !sample && <p className={feature.id === VIDEO_FEATURE ? `${styles.text} ${styles.mobileOnlyText}` : styles.text}>{before}</p>}
       {feature.imageUrl && <figure className={styles.figure}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={feature.imageUrl} alt={ja ? `${feature.name.ja}の画面` : `${feature.name.en || feature.name.ja} screen`} loading="lazy" />
+        <img src={feature.imageUrl} alt={ja ? `${feature.name.ja}の画面` : `${feature.name.en || "PRO feature"} screen`} loading="lazy" />
         {caption && <figcaption>{caption}</figcaption>}
       </figure>}
       {after && <p className={styles.text}>{after}</p>}

@@ -14,7 +14,7 @@ const chars = (s: string) => [...s].length;
 const cleanText = (s: unknown): s is string => typeof s === "string" && s.isWellFormed() && !/[<>\u0000-\u0009\u000b-\u001f]/.test(s);
 
 /** Fixed rejection codes (logged; never the text). */
-export const TODAY_REJECTIONS = Object.freeze(["shape", "headline-length", "body-lines", "too-many-checks", "unknown-check", "new-number", "ellipsis", "advice", "direction", "day-move", "distance"] as const);
+export const TODAY_REJECTIONS = Object.freeze(["shape", "headline-length", "body-lines", "too-many-checks", "unknown-check", "new-number", "ellipsis", "advice", "direction", "day-move", "distance", "card-line"] as const);
 export type TodayRejection = typeof TODAY_REJECTIONS[number];
 
 /** Buying or selling recommendations beyond the member's own rules. The member's planned buy-more (買い増し) is their rule, so

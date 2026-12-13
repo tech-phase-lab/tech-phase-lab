@@ -226,6 +226,21 @@ test('without a saved PayPal (guest card, PayPal declined to save) the member fa
   assert.equal((await s.renewals.view(s.user)).state, 'ended');
 });
 
+test('PayPal charging switched off after a plan was saved: no 自動更新 オン, no "renews automatically" mail, the renew-by-hand notice instead (audit 1213 #1/#2)', async t => {
+  const s = await buy(t);
+  assert.equal((await s.renewals.view(s.user)).enabled, true);
+  const off = paymentEngine({ store: s.store, paypal: s.paypal, environment: 'live', merchantId: MID, getUser: async id => account(id), now: () => RENEWS - 30 * DAY + 60000,
+    renewals: s.renewals, autoRenewal: () => false });
+  const view = await off.autoRenewal(s.user);
+  assert.equal(view.available, false); assert.equal(view.enabled, false); assert.equal(view.state, 'active', 'the deletion check still sees the plan');
+  await assert.rejects(off.setAutoRenewal(s.user, { enabled: false }), /AUTO_RENEWAL_UNAVAILABLE/);
+  s.at(RENEWS - 30 * DAY + 60000);
+  const report = await renewalJob({ store: s.store, renewals: s.renewals, paypal: s.paypal, merchantId: MID, getUser: async id => account(id), mail: { send: async (key, to, m) => { s.mails.push(m); return 'id'; } },
+    now: () => RENEWS - 30 * DAY + 60000, enabled: true, charge: false })();
+  assert.equal(report.notices, 1); assert.equal(s.paypal.charges, 0);
+  assert.equal(s.mails.at(-1).text, '12月16日でRESOLUTEの通知機能のご利用期間が終わります。続けてご利用の方は、アカウント画面から更新のお手続きをお願いします。');
+});
+
 test('owner accounts keep full access to the automatic-renewal controls', async t => {
   const s = await buy(t, { user: OWNER_ACCOUNT_ID });
   const http = paymentHttp({ engine: s.engine, store: s.store, environment: 'live', enabled: true, allowedUsers: null,
@@ -314,8 +329,8 @@ test('screens: exactly one checkout line behind the server flag, the account tog
   assert.match(view, /\/api\/resolute\/live-payments\/auto-renewal/);
   assert.throws(() => liveOrder({ orderId: randomUUID(), sandbox: false, state: 'created', expiresAt: new Date().toISOString(), autoRenewal: false,
     quote: { kind: 'initial', language: 'ja', currency: 'JPY', value: '7980', priceClass: 'launch' } }));
-  // The worker prints only {"enabled":false} while the flag is off (and exits 0, so the scheduled run stays green).
-  assert.match(read('../services/resolute-api/payments/renewal-worker.mjs'), /RESOLUTE_AUTO_RENEWAL_ENABLED !== 'true'/);
+  // PayPal charging follows RESOLUTE_AUTO_RENEWAL_ENABLED only (owner, Dec 13); the renewal e-mails run without it (audit 1213 #2).
+  assert.match(read('../services/resolute-api/payments/renewal-worker.mjs'), /const paypalCharging = env\.RESOLUTE_AUTO_RENEWAL_ENABLED === 'true'/);
 });
 
 test('stop deadline: stopping by the day before the renewal date means no charge; the charge happens on the renewal date (JST)', async t => {
@@ -331,12 +346,12 @@ test('stop deadline: stopping by the day before the renewal date means no charge
   k.at(dayStart + 60000); await k.job(); assert.equal(k.paypal.charges, 1, 'charged on 12/16 JST');
 });
 
-test('schedule: the cron image runs the worker once; without the flag it prints only {"enabled":false} and exits 0', async () => {
+test('schedule: the cron image runs the worker once; outside live payments it prints only {"enabled":false} and exits 0', async () => {
   const docker = read('../services/resolute-auto-renewal/Dockerfile');
   assert.match(docker, /\nRUN node services\/resolute-api\/payments\/renewal-worker\.mjs\n/);
   assert.match(docker, /\nCMD \["timeout", "--signal=TERM", "--kill-after=10s", "900s", "node", "services\/resolute-api\/payments\/renewal-worker\.mjs"\]\n?$/);
   const { spawnSync } = await import('node:child_process');
-  const env = { ...process.env }; delete env.RESOLUTE_AUTO_RENEWAL_ENABLED;
+  const env = { ...process.env }; delete env.RESOLUTE_AUTO_RENEWAL_ENABLED; delete env.RESOLUTE_PAYPAL_LIVE_ENABLED;
   const run = spawnSync(process.execPath, ['services/resolute-api/payments/renewal-worker.mjs'], { env, encoding: 'utf8', timeout: 30000 });
   assert.equal(run.status, 0); assert.equal(run.stdout.trim(), '{"enabled":false}');
 });

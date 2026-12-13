@@ -416,7 +416,8 @@ export function overallComparison(companies: (Financials & {ticker:string})[],la
     const m=ja || /^[A-Z]{2}/.test(raw) ? raw : raw.charAt(0).toLowerCase()+raw.slice(1);
     // A figure that already names its factor is said once (「自己資本比率 7.8%」, not 「自己資本比率（自己資本比率 7.8%）」).
     const name=factorName(s.id,s.kind,lang);
-    return ja?(m.startsWith(name) ? m : `${name}（${m}）`):`${name} (${m})`;
+    // Owner pack fix-1213 §5-4: in Japanese no brackets, 「流動比率 7.15倍・借入なしの財務の余力」 (the figure, then 「の」 and the factor).
+    return ja?(m.startsWith(name) ? m : `${m}の${name}`):`${name} (${m})`;
   }),ja);
   if(mixed && (gap<0.3 || alternative(best.c))) {
     const alt=companies.filter(alternative).map(c=>c.ticker), std=companies.filter(c=>!alternative(c)).map(c=>c.ticker);

@@ -240,16 +240,18 @@ export function todayView(input: TodayTaskInput): TodayView {
   return { kind, headline: TODAY_HEADLINES[kind], line: line && lineFits(line) ? line : null, tasks, source: "fixed" };
 }
 
-/** An AI plan (member.ai) is used only when it keeps this card's rules: the same day's headline, and one line that fits. Its words
- * replace the fixed line only; the tasks are always the rule-made ones. Anything else: the fixed card. */
+/** An AI plan (member.ai) is used only when it keeps this card's rules: written by the model (source "ai"), the same day's headline,
+ * and a line that fits. Its words replace the fixed line only; the tasks are always the rule-made ones. Anything else: the fixed card.
+ * The stored body is 2–4 lines (today-plan-validate.ts); the card shows one line, so the first line that fits the 360px card in both
+ * languages is used (owner, Dec 13: 「ずっと同じじゃね？」 — a whole multi-line body never fitted, so the AI words were never shown). */
 export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | undefined): TodayView {
   const fixed = todayView(input);
-  if (!ai) return fixed;
+  if (!ai || ai.source !== "ai") return fixed;
   const kind = (Object.keys(TODAY_HEADLINES) as TodayKind[]).find(k => TODAY_HEADLINES[k].ja === ai.headline.ja && TODAY_HEADLINES[k].en === ai.headline.en);
   if (kind !== fixed.kind) return fixed;
-  const line = { ja: ai.body.ja.trim(), en: ai.body.en.trim() };
-  if (!lineFits(line)) return fixed;
-  return { ...fixed, line, source: "ai" };
+  const ja = ai.body.ja.split("\n").map(l => l.trim()), en = ai.body.en.split("\n").map(l => l.trim());
+  const line = ja.length === en.length ? ja.map((l, i) => ({ ja: l, en: en[i] })).find(lineFits) : undefined;
+  return line ? { ...fixed, line, source: "ai" } : fixed;
 }
 
 /** 今夜のひと息 is for a rough night, after a fall or a surge (lib/resolute/tonight.ts: 変わらないもの on a down night, 深呼吸 on an up

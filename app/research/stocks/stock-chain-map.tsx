@@ -77,6 +77,16 @@ export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): Source
   ]);
 }
 
+/** A company name on one line (owner pack fix-1213 §4): a name wider than its box is set smaller, that name only, never cut or wrapped. */
+const MIN_NAME_PX = 7;
+function fitChipNames(board: HTMLElement) {
+  for (const label of board.querySelectorAll<HTMLElement>("button > b[data-long], button > b[data-name]")) {
+    label.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(label).fontSize);
+    while (label.scrollWidth > label.clientWidth + 0.5 && size > MIN_NAME_PX) { size -= 0.5; label.style.fontSize = `${size}px`; }
+  }
+}
+
 /** `sample`: the PRO feature tour leaves out the rival chips (the map shows them) and numbers the map heading 05; the stock page is unchanged. */
 export function StockChainMap({ data, lang, sample = false }: { data: ChainMapData; lang: "ja" | "en"; sample?: boolean }) {
   const ja = lang === "ja";
@@ -99,6 +109,7 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const draw = useCallback(() => {
     const board = map.current, rootChip = chips.current[root];
     if (!board || !rootChip) return;
+    fitChipNames(board);
     const area = board.getBoundingClientRect();
     const rect = (id: string) => chips.current[id]!.getBoundingClientRect();
     const point = (id: string, side: "t" | "b", dx = 0): [number, number] => {

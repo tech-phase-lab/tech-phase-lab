@@ -71,6 +71,18 @@
 .earningsDetails,.releaseDetails{padding:0 4px 16px}
 /* Earnings opened (owner, Nov 28): the summary line under the heading is not repeated above the table. */
 .earningsRow[open]>summary .eventName small{display:none}
+/* A collapsed result's figures (owner, Dec 12): each kept on one line, so a row breaks only between figures. */
+.figure{display:inline-block;white-space:nowrap}
+/* One frame for an opened result (owner pack fix-1213 §3, the ADBE 決算速報 sample): the row is one box, its top line (date, time, title, ×)
+ * has no colour of its own, even when tapped, focused or hovered, and a thin line under it; the card inside has no frame of its own.
+ * A closed row is unchanged. */
+.agenda .earningsRow[open]{margin:6px 0;border:1px solid #2b3a4c;border-radius:16px;background:#0e151f;overflow:hidden}
+.agenda .earningsRow[open]>summary,.agenda .earningsRow[open]>summary:hover,.agenda .earningsRow[open]>summary:active,.agenda .earningsRow[open]>summary:focus,.agenda .earningsRow[open]>summary:focus-visible{background:transparent;-webkit-tap-highlight-color:transparent}
+.agenda .earningsRow[open]>summary{padding-left:14px;padding-right:14px;border-bottom:1px solid #1e2b3a}
+.agenda .earningsRow>summary{-webkit-tap-highlight-color:transparent}
+.agenda .earningsRow[open] .earningsDetails{padding:0 0 4px}
+.agenda .earningsRow[open] .card{border:0;border-radius:0;background:transparent}
+.agenda>li:has(>.earningsRow[open]){border-bottom-color:transparent}
 .resultNote{display:block;margin-top:1px;color:var(--muted);font-size:11px;font-weight:400;white-space:normal}
 .revision{display:block;margin-top:1px;font-size:11px;font-weight:600}
 .revision[data-tone="up"]{color:var(--mint)}.revision[data-tone="down"]{color:#ff8a80}

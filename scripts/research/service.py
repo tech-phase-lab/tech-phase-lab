@@ -5582,6 +5582,60 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), message % args), flush=True)
 
 
+def start_translation_fixes(db_path, env=os.environ):
+    """One-off reviewed translation fixes (apply_translation_fixes_1213.py), run once at start only when TRANSLATION_FIXES_1213 is
+    "dry-run" or "apply" (set by hand on the service). In its own thread, so the monitor never waits; errors are logged, never raised."""
+    if (env.get("TRANSLATION_FIXES_1213") or "").strip() not in ("dry-run", "apply"):
+        return None
+
+    def work():
+        try:
+            import apply_translation_fixes_1213
+            apply_translation_fixes_1213.run_from_env(db_path, env)
+        except Exception as error:  # noqa: BLE001 - never stops the monitor
+            print(json.dumps({"event": "TRANSLATION_FIXES_1213", "error": type(error).__name__}), flush=True)
+
+    thread = threading.Thread(target=work, name="translation-fixes-1213", daemon=True)
+    thread.start()
+    return thread
+
+
+def start_weekly_fixes(db_path, env=os.environ):
+    """One-off reviewed 週刊 Tech Phase PRO fixes (apply_weekly_fixes_1213.py: P02, P17, P03), run once at start only when WEEKLY_FIXES_1213
+    is "dry-run" or "apply" (set by hand on the service). In its own thread, so the monitor never waits; errors are logged, never raised."""
+    if (env.get("WEEKLY_FIXES_1213") or "").strip() not in ("dry-run", "apply"):
+        return None
+
+    def work():
+        try:
+            import apply_weekly_fixes_1213
+            apply_weekly_fixes_1213.run_from_env(db_path, env)
+        except Exception as error:  # noqa: BLE001 - never stops the monitor
+            print(json.dumps({"event": "WEEKLY_FIXES_1213", "error": type(error).__name__}), flush=True)
+
+    thread = threading.Thread(target=work, name="weekly-fixes-1213", daemon=True)
+    thread.start()
+    return thread
+
+
+def start_weekly_style(db_path, env=os.environ):
+    """One-off 週刊 Tech Phase PRO wording fix (apply_weekly_style_1213.py: names without brackets), run once at start only when
+    WEEKLY_STYLE_1213 is "dry-run" or "apply" (set by hand on the service). In its own thread; errors are logged, never raised."""
+    if (env.get("WEEKLY_STYLE_1213") or "").strip() not in ("dry-run", "apply"):
+        return None
+
+    def work():
+        try:
+            import apply_weekly_style_1213
+            apply_weekly_style_1213.run_from_env(db_path, env)
+        except Exception as error:  # noqa: BLE001 - never stops the monitor
+            print(json.dumps({"event": "WEEKLY_STYLE_1213", "error": type(error).__name__}), flush=True)
+
+    thread = threading.Thread(target=work, name="weekly-style-1213", daemon=True)
+    thread.start()
+    return thread
+
+
 def main():
     root = Path(__file__).resolve().parents[2]
     data_dir = Path(os.environ.get("RESEARCH_DATA_DIR", root / ".research-private"))
@@ -5607,6 +5661,9 @@ def main():
         signal.signal(signal.SIGTERM, shutdown)
         signal.signal(signal.SIGINT, shutdown)
     app.start()
+    start_translation_fixes(db_path)
+    start_weekly_fixes(db_path)
+    start_weekly_style(db_path)
     print(json.dumps({"event": "listening", "host": host, "port": port}), flush=True)
     try:
         if streaming:

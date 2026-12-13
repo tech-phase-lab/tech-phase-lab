@@ -70,7 +70,7 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - Tech Phase はハイテク・半導体株の投資サイトです。どの話題も、「ハイテク・半導体株にとって何を意味するか」まで書きます。事実(何が起きたか)→数字→見立て(ハイテク株への影響。「〜という見方です」「〜のかもしれません」)→次に見るもの、の順に深く掘ります。ただし資料にない理由や原因を事実として書きません。
 - 決算は、売上・EPSなどの結果と、会社見通し・予想との差を、資料にある数字で書きます。強い部分と弱い部分の両方を挙げます。
 - 資料に「計算」と書かれた行(例: 予想比、前回比、見通し比)は、プログラムが検証済みの数字から計算した値です。そのまま使ってかまいません。自分で計算はしません。
-- 指標や予定は、名前を具体的に書きます(例: 米CPI(消費者物価指数)、米PPI(生産者物価指数)、米雇用統計)。「物価の発表」のような曖昧な書き方はしません。
+- 指標や予定は、名前を具体的に書きます(例: 米国CPI、米国PPI、米国雇用統計)。名前に括弧で説明を付けません(「米国PPIは」と書き、「米国PPI(生産者物価指数)は」とは書きません)。「物価の発表」のような曖昧な書き方はしません。
 - text と numbers の heading は、話題の名前ではなく、結論か問いかけにします(例: 「NBISの決算は、良い数字と悪い数字がはっきり分かれました」「TSMとASMLはどうか?」)。読者が見出しだけを追っても、その週の流れが分かるようにします。
 - 同じテーマの2社(例: TSMとASML、MUとSNDK)は、並べて比べると読みやすくなります。同じ text の中で、それぞれの強い点・弱い点を1〜2文ずつ書きます。
 - 部品(parts)は、その週に必要なものだけを選び、毎週同じ並びにしません。type は text / numbers / timeline / chart / highlight。
@@ -160,6 +160,9 @@ def due(db, now):
         return False
     moment = datetime.fromtimestamp(now, JST)
     if moment.weekday() != 5 or moment.hour < state["generateHour"] or state["lastGenerated"] == week_key(now):
+        return False
+    # Owner, Dec 12 (P02): not before Friday's bitcoin daily bar (UTC day) is final, 09:05 Japan time, so its close is the finished one.
+    if now < weekly_market.settled_at(weekly_market.week_of(moment.date())[1]):
         return False
     row = db.execute("SELECT attempt_week,attempts,next_attempt_at FROM weekly_settings WHERE id=1").fetchone()
     if row["attempt_week"] == week_key(now) and (row["attempts"] >= MAX_ATTEMPTS or row["next_attempt_at"] > now):
@@ -458,6 +461,7 @@ def collect(db, now, news=(), notes=None, events=None):
             summary = str(item.get("summary") or "").strip()
             quote = "\n".join(part for part in (label, english, summary) if part)  # the publisher too: a sentence names who reported it
             add("news", label[:160], url, quote, text="\n".join(part for part in (title, summary) if part), when=item.get("publishedAt"), how="source",
+                title=english or (title if not re.search(r"[぀-ヿ㐀-鿿]", title) else ""),
                 ticker=str(item.get("ticker") or "") if re.fullmatch(r"[A-Z]{1,6}", str(item.get("ticker") or "")) and item.get("ticker") != "MKT" else "")
             evidence[-1]["publisher"] = publisher
     evidence = keep_in_window(evidence, issue_window(now), notes if notes is not None else [], events)
@@ -471,12 +475,17 @@ def collect(db, now, news=(), notes=None, events=None):
 MONTH_IN_TITLE = re.compile(r"[（(][^）)]*\d{1,2}月[^）)]*[）)]")
 
 
+# An indicator's name without its explanation in brackets (owner, Dec 13: 「米国PPIは〜」, not 「米国PPI（生産者物価指数）は〜」).
+EXPLAINED_NAME = re.compile(r"(?<=[A-Z])\s*[（(](?:消費者物価指数|生産者物価指数)[）)]")
+
+
 def plain_title(name):
-    """「米国PCE物価指数（10月）」→「米国PCE物価指数」 (owner, Nov 21: the reference month in parentheses is not part of a title)."""
-    return re.sub(r"\s{2,}", " ", MONTH_IN_TITLE.sub("", str(name or ""))).strip()
+    """「米国PCE物価指数（10月）」→「米国PCE物価指数」 (owner, Nov 21: the reference month in parentheses is not part of a title);
+    「米国PPI（生産者物価指数）」→「米国PPI」 (owner, Dec 13)."""
+    return re.sub(r"\s{2,}", " ", EXPLAINED_NAME.sub("", MONTH_IN_TITLE.sub("", str(name or "")))).strip()
 
 
-INDICATOR_TITLES = (("cpi", "米CPI(消費者物価指数)"), ("ppi", "米PPI(生産者物価指数)"), ("pce", "米PCE物価指数"), ("nonfarm", "米雇用統計"),
+INDICATOR_TITLES = (("cpi", "米国CPI"), ("ppi", "米国PPI"), ("pce", "米PCE物価指数"), ("nonfarm", "米雇用統計"),
                     ("unemployment", "米雇用統計"), ("hourly-earnings", "米雇用統計"))
 
 
@@ -608,11 +617,13 @@ def upcoming(now, today=None):
         try:
             when = datetime.fromisoformat(event["at"].replace("Z", "+00:00")).astimezone(JST)
             if start <= when.date() < end:
-                rows.append({"id": event["id"], "date": when.date().isoformat(), "name": plain_title(event["titleJa"]), "at": when})
-        except (KeyError, ValueError, AttributeError):
+                # `at` (UTC) lets the English page show the U.S. Eastern date (owner, Dec 12: P03); `date` stays the Japan date.
+                rows.append({"id": event["id"], "date": when.date().isoformat(), "name": plain_title(event["titleJa"]), "when": when,
+                             "at": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        except (KeyError, ValueError, AttributeError, TypeError):
             continue
-    rows.sort(key=lambda row: (row["at"], row["id"]))
-    return [{k: v for k, v in row.items() if k != "at"} for row in rows[:10]]
+    rows.sort(key=lambda row: (row["when"], row["id"]))
+    return [{k: v for k, v in row.items() if k != "when"} for row in rows[:10]]
 
 
 # ---- turning checked figures into card values (never by the model) -----------
@@ -716,7 +727,7 @@ BASIS = (("-yoy", "前年比"), ("-mom", "前月比"))
 
 
 def card_label(item, fact):
-    """'NVDA 売上高'; for an indicator its name and what the figure is ('米CPI(消費者物価指数) 前年比'), never a bare '結果'."""
+    """'NVDA 売上高'; for an indicator its name and what the figure is ('米国CPI 前年比'), never a bare '結果'."""
     if item["kind"] != "indicator":
         return (item["ticker"] + " " if item["ticker"] else "") + fact.get("ja", fact["key"])
     name = item["label"]
@@ -1064,7 +1075,7 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
                 comment = _check(comments[event["id"]], event["name"])
             except ValueError:
                 comment = ""
-        items.append({"date": event["date"], "name": event["name"], "comment": comment[:200]})
+        items.append({"date": event["date"], "name": event["name"], "comment": comment[:200], **({"at": event["at"]} if event.get("at") else {})})
     # Reading order: takeaways -> earnings -> indicators -> the wider market (a stable sort keeps the model's order inside each section);
     # a highlight sentence closes the body and sits under the section before it; next week's schedule is last.
     order = {name: at for at, name in enumerate(SECTIONS)}
@@ -1138,11 +1149,11 @@ def generate(db, now, news=(), transport=None, env=None, market=None, manual=Fal
     return item
 
 
-def market_facts(issue_date, env=None):
+def market_facts(issue_date, env=None, now=None):
     """The week's computed market facts (weekly_market.compute). Raises RuntimeError('weekly-no-market-data') when the prices cannot be read:
     an issue that cannot see the week's market is not made (owner, Nov 21), and no model call is spent on it."""
     try:
-        return weekly_market.compute(issue_date, env=env)
+        return weekly_market.compute(issue_date, env=env, now=now)
     except weekly_market.MarketUnavailable as error:
         raise RuntimeError(f"weekly-no-market-data:{error}") from None
 
@@ -1169,7 +1180,9 @@ def prepare(db, now, news=(), env=None, market=None, request=""):
     issue_date = datetime.fromtimestamp(now, JST).date()
     first, last = issue_window(now)
     notes = []
-    market = market if market is not None else market_facts(issue_date, env)
+    market = market if market is not None else market_facts(issue_date, env, now=now)
+    for label in market.get("pending") or ():
+        notes.append(note(ATTENTION, f"{label}は金曜の日足(UTC)がまだ確定していないため載せていません。09:05以降に作り直すと載ります。", "asset-day-open"))
     # The week's headlines from the news intake, ranked by market impact, next to the ones the site serves.
     wire = wire_headlines(db, now)
     evidence = collect(db, now, list(news) + wire, notes)
@@ -1241,7 +1254,8 @@ def finish(week, output):
     for item in evidence:
         if item["id"] in used and item["url"] not in seen and item["url"].startswith("https://"):
             seen.add(item["url"])
-            sources.append({"title": (item["label"] + (f"({item['date']})" if item.get("date") else ""))[:180], "url": item["url"]})
+            sources.append({"title": (item["label"] + (f"({item['date']})" if item.get("date") else ""))[:180], "url": item["url"],
+                            **({"titleEn": item["title"][:180]} if item.get("title") else {})})
     sources = sources[:29]
     if week.get("market") and any(part["type"] in ("moves", "numbers") and part["section"] == "market" for part in parts):
         sources.append(weekly_market.source(week["market"]))  # the prices, listed once at the bottom with the articles

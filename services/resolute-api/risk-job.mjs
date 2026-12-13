@@ -12,7 +12,9 @@ import {storyScope} from '../../lib/resolute/risk-scope.ts';
 import {priorityRank,AI_LABS} from '../../lib/resolute/shock-priority.ts';
 import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
+import {entityIssues,entityRetryInstruction,entityPromptLine,entityMismatchLog} from '../../lib/research/translation-entities.ts';
 import {isJapaneseCopy,isJapanesePick} from '../../lib/resolute/ja-text.ts';
+import {summaryStyleIssues,repairSummaryStyle} from '../../lib/resolute/summary-style.ts';
 const relevant=/\b(AI|semiconductor|NVIDIA|NVDA|AMD|TSMC|Micron|MU|ASML|AVGO|NBIS|HBM|chip|export controls?)\b|半導体|人工知能|輸出規制|エヌビディア|マイクロン/i;
 // Match complete English words, including explicit inflections. Substrings such
 // as Urban, bandwidth and cutting-edge must not become downside evidence.
@@ -150,7 +152,8 @@ export const SUMMARY_CAUSE_INSTRUCTIONS=''
  +'a credit event, recession-type economic data); otherwise unclear. When the text does not state the cause, use unclear. '
  +'ja and en name that cause in a few words as the text states it (Japanese at most 20 characters, English at most 6 words, e.g. システム障害 / system outage, '
  +'輸出規制の強化 / tighter export controls), with no numbers and no evaluation; empty strings when unclear. ';
-export const SUMMARY_INSTRUCTIONS=SUMMARY_BASE_INSTRUCTIONS+SUMMARY_CAUSE_INSTRUCTIONS+'No markdown.';
+// The names and terms list (owner, Dec 13; lib/research/translation-entities.ts) closes both instructions.
+export const SUMMARY_INSTRUCTIONS=SUMMARY_BASE_INSTRUCTIONS+SUMMARY_CAUSE_INSTRUCTIONS+'No markdown.'+entityPromptLine();
 /** The owner pick's candidates are ranked by importance, not by a downside (owner, Nov 27), so the downside-only publishable rule above
  * withheld most of them (Dec 1: 16 of 20, every one 'not-publishable', from the provider's 1–3 sentence teasers). For the candidates the
  * later sentence wins: any concrete reported fact qualifies, in either direction; still facts only, never an invented one. */
@@ -162,7 +165,7 @@ export const CANDIDATE_PUBLISHABLE_RULE='For this list (the owner\'s daily pick,
  +'publishable is false only for opinion, ranking or promotional pieces, a futures move, a movers list, and text that does not say what happened. ';
 /** The Shock Gauge candidates' summary (owner pick): the same rules without the cause, which the candidates never carry (Nov 28: fewer
  * tokens), and the candidates' wider publishable rule. */
-export const SUMMARY_INSTRUCTIONS_NO_CAUSE=SUMMARY_BASE_INSTRUCTIONS+CANDIDATE_PUBLISHABLE_RULE+'No markdown.';
+export const SUMMARY_INSTRUCTIONS_NO_CAUSE=SUMMARY_BASE_INSTRUCTIONS+CANDIDATE_PUBLISHABLE_RULE+'No markdown.'+entityPromptLine();
 const stripQuestion=(text,question)=>{let t=text.trim();for(const q of [question,question.replace('？','?')])if(t.endsWith(q))t=t.slice(0,-q.length).trim();return t;};
 /** Every summary ends with the exact closing question (added here, so the model cannot alter it). */
 export function withClosingQuestion(copy,locale){const body=stripQuestion(copy.content,SUMMARY_QUESTION[locale]);return {...copy,content:body+'\n'+SUMMARY_QUESTION[locale]};}
@@ -252,17 +255,41 @@ export const NUMBER_RETRY=' RETRY: the previous summary contained a number that 
 async function summaryAttempt(candidate,input,{model,instructions,schema,pool,now,fetcher,why,log,quiet=false,japaneseTitle=false}){
  const check=o=>validateGeneration(o,candidate,why,{japaneseTitle});
  const callModel=(text,extra='')=>callJsonModel({input:text,instructions:instructions+extra,name:'resolute_news',schema,pool,now,fetcher,model});
+ // Owner, Dec 13 (lib/resolute/summary-style.ts): the Japanese summary names its source once, never ends two sentences with a reporting
+ // verb, quotes no day word and uses no katakana jargon. Fixed by rule where a rule can; otherwise one rewrite; still wrong, withheld
+ // ('banned-wording', the caller's fallback), logged as RESOLUTE_SUMMARY_STYLE.
+ const fixStyle=a=>a?{...a,ja:{...a.ja,content:repairSummaryStyle(a.ja.content)}}:a;
+ const styled=async a=>{
+  let x=fixStyle(a),style=summaryStyleIssues(x.ja.content);if(!style.length)return x;
+  const retry=JSON.stringify({article:JSON.parse(input),previousSummary:{ja:x.ja,en:x.en},styleCodes:style});
+  const again=fixStyle(validateGeneration(await callModel(retry,' REWRITE (Japanese style): the previous summary broke the style rule (codes: "double-source" = the same source named twice, "repeated-ending" = two sentences ending in a reporting verb, "quoted-day" = a day word in quotes, "jargon" = katakana jargon). Name the source once, state the facts directly, plain Japanese.'),candidate,{},{japaneseTitle}));
+  if(again&&!summaryIssues(again.ja,again.en).length&&!summaryStyleIssues(again.ja.content).length)return again;
+  why.reason='banned-wording';if(!quiet)log(JSON.stringify({event:'RESOLUTE_SUMMARY_STYLE',level:'warning',articleId:candidate.id??null,codes:style}));return null;
+ };
+ // Owner, Dec 13 (audits P01/P23/F02/F03): the Japanese names no listed company, bank or person the source does not name, no
+ // romanised name in kanji (費飛) and no listed wrong term (財務省債, CPAブリーフ, 3四半期). One retry naming them; still wrong, the
+ // summary is withheld ('entity-mismatch') and logged as TRANSLATION_ENTITY_MISMATCH.
+ const entityChecked=async a=>{
+  const source=`${candidate.title??''} ${candidate.body??''}`,of=x=>entityIssues(`${x.ja?.title??''} ${x.ja?.content??''}`,source);
+  const issues=of(a);if(!issues.length)return a;
+  const again=validateGeneration(await callModel(input,entityRetryInstruction(issues)),candidate,{},{japaneseTitle});
+  if(again&&!summaryIssues(again.ja,again.en).length&&!of(again).length)return again;
+  why.reason='entity-mismatch';if(!quiet)log(entityMismatchLog(issues,'shock-summary',{articleId:candidate.id??null,state:'withheld'}));return null;
+ };
+ // The style first (summary-style.ts), then the names (translation-entities.ts).
+ const styledAndNamed=async a=>{const x=await styled(a);return x?entityChecked(x):null;
+ };
  delete why.reason;
  let article=check(await callModel(input));
  if(!article&&why.reason==='new-number'){delete why.reason;article=check(await callModel(input,NUMBER_RETRY));}
  else if(!article&&why.reason==='not-japanese'){delete why.reason;article=check(await callModel(input,JAPANESE_RETRY));}
  if(!article){if(!quiet)rejectedLog(candidate,why.reason,log);return null;}
  let codes=summaryIssues(article.ja,article.en);
- if(!codes.length)return article;
+ if(!codes.length)return styledAndNamed(article);
  const retry=JSON.stringify({article:JSON.parse(input),previousSummary:{ja:article.ja,en:article.en},bannedCodes:codes});
  article=validateGeneration(await callModel(retry,' REWRITE: the previous summary used banned wording (codes listed). Rewrite it with facts only and none of the banned expressions.'),candidate,{},{japaneseTitle});
  codes=article?summaryIssues(article.ja,article.en):['invalid-rewrite'];
- if(article&&!codes.length)return article;
+ if(article&&!codes.length)return styledAndNamed(article);
  why.reason='banned-wording';if(!quiet)bannedLog(candidate,codes,log);return null;
 }
 /** The summary of one article (2–3 sentences, Japanese and English, facts from the source only).

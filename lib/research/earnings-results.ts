@@ -60,10 +60,11 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   const rows: EarningsResult[] = [];
   for (const brief of briefs) {
     if (brief.kind !== "earnings") continue;
+    // A monthly sales report (TSMC, ir-monthly-) is not 決算 (owner pack fix-1213 §6): never a row of 「決算の結果」. It is listed only on
+    // ハイテク速報, as its own 「月次売上」 row (lib/research/flash-rows.ts).
+    if (brief.researchId?.startsWith("ir-monthly-")) continue;
     rows.push({ id: `flash-${brief.id}`, ticker: brief.ticker, releasedAt: brief.publishedAt, kind: "flash",
-      title: brief.researchId?.startsWith("ir-monthly-")  // TSMC's monthly revenue card (Dec 2)
-        ? { ja: `${displayName(brief.ticker)} 月次売上（${Number(brief.period.slice(0, 4))}年${Number(brief.period.slice(5, 7))}月）`, en: `${displayName(brief.ticker)} monthly revenue (${brief.period})` }
-        : { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
+      title: { ja: `${displayName(brief.ticker)} 決算速報（${brief.period}）`, en: `${displayName(brief.ticker)} ${brief.period} earnings update` },
       result: { ja: withName(brief.titleJa, brief.ticker), en: withName(brief.titleEn, brief.ticker) }, sourceUrl: brief.url, sourceName: brief.publisher,
       facts: orderedFacts(brief.facts).map(fact => ({ ja: `${fact.ja} ${fact.value}`, en: `${fact.en} ${fact.value}` })),
       figures: orderedFacts(brief.facts),
@@ -84,9 +85,7 @@ export function earningsResults(updates: OfficialUpdate[] = [], briefs: ResultBr
   rows.sort((a, b) => Date.parse(a.releasedAt) - Date.parse(b.releasedAt));
   const events: EarningsResult[][] = [];
   for (const row of rows) {
-    // TSMC's monthly revenue card stays its own row (Dec 2): never merged with a results release of the same days
-    const monthly = (r: EarningsResult) => r.id.startsWith("flash-") && /月次売上/.test(r.title.ja);
-    const group = events.find(rowsOfEvent => rowsOfEvent[0].ticker === row.ticker && monthly(rowsOfEvent[0]) === monthly(row)
+    const group = events.find(rowsOfEvent => rowsOfEvent[0].ticker === row.ticker
       && Math.abs(Date.parse(row.releasedAt) - Date.parse(rowsOfEvent[0].releasedAt)) <= SAME_EVENT_MS);
     if (group) group.push(row); else events.push([row]);
   }

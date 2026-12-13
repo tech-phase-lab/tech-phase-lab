@@ -4,7 +4,7 @@ This is an English translation of the Japanese Terms of Service. If the English 
 
 ## Article 1 (Application)
 
-1. These Terms of Service (the "Terms") set out the conditions for using the services provided by RIZEL (リゼル in Japanese; the "Operator").
+1. These Terms of Service (the "Terms") set out the conditions for using the services provided by RIZEL (the "Operator").
 2. They cover Tech Phase Research (the "Service") and RESOLUTE (the "Product"). Users use them after agreeing to these Terms. When applying for the PRO plan or buying the Product, you will be able to read the full text of these Terms and will be asked to confirm that you agree to them.
 3. Articles 18 to 22 apply only to RESOLUTE. All other articles apply to both.
 
@@ -127,12 +127,12 @@ The Japanese version of these Terms is the original, and if the English version 
 
 ## Article 21 (Period of Use and Renewal of Notifications)
 
-1. The Follow-up Note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
+1. The Follow-up Note, the Shock Gauge, RIZEL's Take, What to do today and alerts (including closing-price alerts) (the "Notification Features") can be used for one year from the date of purchase.
 2. From the second year, you can keep using the Notification Features by renewing. Renewal costs JPY 5,980 (tax included). If you are a Tech Phase PRO member when you pay the renewal fee, it costs JPY 3,980 (tax included).
 3. At least 30 days before the end of the period, the Operator will notify your registered email address of when to renew and the renewal fee.
-4. At your first purchase, with your consent, the Operator saves the PayPal you paid with and renews the Notification Features automatically every year. The renewal fee is paid on the renewal date with the saved PayPal. If you are a Tech Phase PRO member on the renewal date, the PRO member fee applies.
-5. You can stop automatic renewal from your account page until the day before the renewal date. If you stop it, you are not charged the next renewal fee. After you stop it, you can keep using the Notification Features until the end of the period.
-6. If the automatic payment fails, the Operator retries it until 3 days after the renewal date. If it still fails, or if no PayPal is saved, there is no automatic renewal; when you complete the renewal procedure and pay the renewal fee, the period in which you can use the Notification Features is extended by one year. If you do not renew, the Notification Features end at the end of the period.
+4. If you purchased by credit card, the Notification Features renew automatically every year. The renewal date is the day the period ends. On the renewal date, the Operator automatically charges the renewal fee in paragraph 2, in Japanese yen, to the credit card registered at purchase and extends the period in which you can use the Notification Features by one year.
+5. You can stop automatic renewal by credit card until the day before the renewal date, on your account page or on the stop form of ROBOT PAYMENT Inc. If you stop it, the Notification Features end at the end of the period and no renewal fee is charged.
+6. If you purchased with PayPal or by bank transfer, the Notification Features do not renew automatically and the Operator never charges the renewal fee automatically. When you complete the renewal procedure and pay the renewal fee, the period in which you can use the Notification Features is extended by one year. If you do not renew by the end of the period, the Notification Features end at the end of the period.
 7. Even after the Notification Features end, you can keep using the rest of the Product. The parts of the Product other than the Notification Features are a one-time purchase and can be used without a set period, except in the case of Article 14.
 
 ## Article 22 (Refunds)

@@ -29,7 +29,7 @@ export default function TickerSearch({ lang, selection, onSelect }: { lang: "ja"
   return <section className={styles.tickerHelp}>
     <details className={styles.tickerSearch}>
     <summary>{t("ティッカー検索", "Find a ticker")}</summary>
-    <input id="comparison-ticker-search" type="search" aria-label={t("ティッカー検索", "Find a ticker")} value={query} autoComplete="off" spellCheck={false} placeholder={t("例：テスラ、Tesla、TSLA", "e.g. Tesla, TSLA, テスラ")} onChange={event => {
+    <input id="comparison-ticker-search" type="search" aria-label={t("ティッカー検索", "Find a ticker")} value={query} autoComplete="off" spellCheck={false} placeholder={t("例：テスラ、Tesla、TSLA", "e.g. Tesla, TSLA")} onChange={event => {
       const value = event.target.value; setQuery(value); setResults([]); setStatus(value.trim() ? "loading" : "idle");
     }} />
     <small>{t("日本語名、英語名どちらでも検索できます。", "Search by Japanese or English company name.")}</small>

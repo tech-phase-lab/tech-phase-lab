@@ -10,7 +10,7 @@ import { LEVERAGED_ETFS } from "./leveraged-etfs.ts";
  * - otherwise the fund's own name as the provider or the SEC gives it (「SPDR S&P 500 ETF Trust」, "… 2X Long … ETF").
  * tests/etf-pages.test.mjs keeps the first two lists in step with their sources. */
 export const MARKET_BOARD_ETFS = ["SPY", "QQQ", "DIA", "SHY", "IEF", "TLT", "SMH", "SOXX"] as const;
-export const CAPITAL_MAP_ETFS = ["SPY", "SMH", "SOXX", "XLK", "XLF", "ACWI"] as const;
+export const CAPITAL_MAP_ETFS = ["SPY", "QQQ", "SMH", "SOXX", "XLK", "XLF", "ACWI"] as const;
 const KNOWN = new Set<string>([...MARKET_BOARD_ETFS, ...CAPITAL_MAP_ETFS, ...LEVERAGED_ETFS.map(item => item.etf)]);
 /** "ETF" / "ETN" as a word in the fund's name. Never "Trust" alone: banks (Northern Trust) and REITs carry it too. */
 const ETF_NAME = /\bET[FN]s?\b/i;

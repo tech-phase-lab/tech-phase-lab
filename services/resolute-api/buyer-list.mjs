@@ -40,7 +40,10 @@ export function resoluteStatus(row,now=Date.now()){
  if(row.order_state==='declined')return '決済失敗';
  return '手続き中';
 }
-const RENEWAL={active:'自動更新オン',stopped:'自動更新停止',failed:'自動更新失敗',ended:'自動更新終了',review:'自動更新（要確認）'};
+const RENEWAL={active:'自動更新オン',stopped:'自動更新停止',failed:'自動更新失敗',ended:'自動更新終了',review:'自動更新（要確認）',
+ // Card plans (ROBOT PAYMENT automatic billing, owner order Dec 13; 041 puts them in the same column with a card_ prefix).
+ card_active:'カード自動更新オン',card_retrying:'カード自動更新：決済失敗・再課金待ち',card_stop_requested:'カード自動更新：停止手続き中',
+ card_stopped:'カード自動更新停止',card_failed:'カード自動更新失敗（更新できず）',card_review:'カード自動更新（要確認）'};
 export function buyerRow(row,now=Date.now()){
  return {
   orderId:row.order_id,

@@ -30,8 +30,9 @@ test("the filing index: a cybersecurity incident, a restatement, an auditor chan
   assert.match(by.cyber.url, /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/731766\/\d{18}\/doc2\.htm$/);
   assert.equal(by.restatement.filed, "2025-03-18");
   assert.equal(by["late-filing"].form, "NT 10-Q");
-  assert.deepEqual(riskEventText(by["late-filing"]), { ja: "10-Qの提出遅延を届出（NT 10-Q 2025年2月11日）", en: "Late 10-Q filing notice (NT 10-Q, Feb 11, 2025)" });
-  assert.deepEqual(riskEventText(by.cyber), { ja: "重大なサイバー事案を開示（8-K 2024年2月22日）", en: "Material cybersecurity incident (8-K, Feb 22, 2024)" });
+  // fix-1213 §5-2: no form or date on screen; the line links to the filing
+  assert.deepEqual(riskEventText(by["late-filing"]), { ja: "10-Qの提出遅延を届出", en: "Late 10-Q filing notice" });
+  assert.deepEqual(riskEventText(by.cyber), { ja: "重大なサイバー事案を開示", en: "Material cybersecurity incident" });
 });
 
 const item502 = body => `<html><body><p>Item 5.02 Departure of Directors or Certain Officers; Election of Directors.</p><p>${body}</p></body></html>`;
@@ -108,7 +109,7 @@ test("the card: filing events are the first weaknesses, each linked to the SEC f
     { kind: "officer", form: "8-K", filed: "2025-05-14", url: "https://www.sec.gov/Archives/edgar/data/731766/000073176625000134/unh-20250512.htm", role: "CEO" }] });
   const items = listedTraits(unh, [{ id: "revenue-growth", kind: "strength", short: { ja: "売上成長 +25.0%", en: "Revenue growth +25.0%" }, detail: { ja: "", en: "" } }], NOW);
   const weak = items.filter(i => i.kind === "weakness");
-  assert.deepEqual(weak.map(i => i.short.ja), ["重大なサイバー事案を開示（8-K 2024年2月22日）", "CEOが退任（1か月以内）（8-K 2025年5月14日）"]);
+  assert.deepEqual(weak.map(i => i.short.ja), ["重大なサイバー事案を開示", "CEOが退任"]);
   assert.ok(weak.every(i => /^https:\/\/www\.sec\.gov\//.test(i.source.url)));
   // A filing event is not a prepared point: the detail panel leaves it out.
   assert.ok(!detailTraits({ ...unh, preparedAnalysis: { items: [] } }, NOW).some(i => i.id.startsWith("risk-")));

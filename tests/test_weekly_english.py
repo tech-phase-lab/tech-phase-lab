@@ -133,48 +133,116 @@ class EnglishEditionTests(unittest.TestCase):
         self.assertEqual(english["parts"][5]["text"], ENGLISH["ルールを開いて、一度だけ深呼吸。"])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0], 2)
 
-    def test_texts_that_still_fail_never_reach_readers_mixed_with_japanese_and_the_owner_sees_where(self):
+    def test_texts_that_still_fail_are_repaired_and_shown_never_held_back(self):
+        # Owner, Dec 13: a check never stops the English edition. A text still off after the one targeted re-ask is repaired in place
+        # (the dropped ticker put back) or kept as the model wrote it, logged for HQ; readers never see Japanese.
         draft = self.generated()
         bad = {**ENGLISH, "会社見通し 615億ドル ±15億ドル": "Company outlook $65.1B ±$1.5B",
                "MUは次四半期も増収増益を見込む決算です。": "The chipmaker expects higher sales and profit again next quarter."}
         model = Sequence([bad, bad])
-        self.assertEqual(en.translate(self.db, draft["id"], model, ENV, now=1000), "checks")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(en.translate(self.db, draft["id"], model, ENV, now=1000), "done")
         self.assertEqual(len(model.calls), 2)
-        owner = weekly.owner_view(self.db, "2026-10-01")["drafts"][0]
-        self.assertEqual(owner["english"]["state"], "checks")
-        self.assertEqual(sorted(owner["english"]["kept"]), ["lead", "p0.cards0.range"])
-        self.assertNotIn("en", owner, "no English issue with Japanese texts in it")
+        again = json.loads(model.calls[1]["input"])["segments"]
+        self.assertEqual({s["id"]: s.get("fix", "") for s in again}["lead"], "keep these names exactly: MU", "the re-ask says what to fix")
         weekly.publish(self.db, {"id": draft["id"]})
-        self.assertNotIn("en", weekly.member_issues(self.db)["issue"], "readers get the Japanese (the page adds the 'isn't ready yet' line)")
-        # Never tried again for this Japanese: not by the loop, not by the publication, not by a direct call.
-        for minute in range(1, 40):
-            self.assertIn(en.run_pending(self.path, model, ENV, now=1000 + minute * 60), ("idle",))
-        self.assertEqual(en.translate(self.db, draft["id"], model, ENV, now=9000), "given-up")
-        self.assertEqual(len(model.calls), 2)
-        # An edition stored before Dec 1 with Japanese left in it is not shown either.
+        english = weekly.member_issues(self.db)["issue"]["en"]
+        self.assertEqual(english["lead"], "The chipmaker expects higher sales and profit again next quarter. (MU)")
+        self.assertEqual(english["parts"][0]["cards"][0]["range"], "Company outlook $65.1B ±$1.5B", "still off: kept and logged, never dropped")
+        self.assertIn("weekly-en-repaired", out.getvalue())
+        self.assertIn("p0.cards0.range:unsupported-number", out.getvalue())
+        self.assertNotIn("chipmaker", out.getvalue(), "the log names paths and codes, never the copy")
+        self.assertEqual(weekly._issue(self.row(draft["id"]), True)["english"]["state"], "fresh")
+        # An edition stored before Dec 1 with Japanese left in it is still never shown.
         self.db.execute("UPDATE weekly_issues SET en=?,en_source=?,en_state='done',en_kept='' WHERE id=?",
                         (json.dumps({"headline": "x", "lead": issue()["lead"], "parts": [], "sources": [], "kept": ["lead"]}),
                          weekly.fingerprint(weekly.row_issue(self.row(draft["id"]))), draft["id"]))
         self.db.commit()
         self.assertNotIn("en", weekly.member_issues(self.db)["issue"])
 
-    def test_a_failed_request_is_tried_once_more_about_ten_minutes_later_and_then_given_up(self):
+    def test_a_text_that_comes_back_in_japanese_twice_is_tried_again_later_never_shown(self):
+        draft = self.generated()
+        weekly.publish(self.db, {"id": draft["id"]})
+        japanese = {**ENGLISH, "ルールを開いて、一度だけ深呼吸。": "ルールを開いて、深呼吸。"}
+        model = Sequence([japanese, japanese, ENGLISH])
+        self.assertEqual(en.run_pending(self.path, model, ENV, now=1000), "failed")
+        self.assertNotIn("en", weekly.member_issues(self.db)["issue"])
+        self.assertEqual(en.run_pending(self.path, model, ENV, now=1000 + en.backoff(1)), "done")
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["parts"][5]["text"], ENGLISH["ルールを開いて、一度だけ深呼吸。"])
+
+    def test_a_failed_request_is_retried_with_backoff_until_it_works_for_a_published_issue(self):
         draft = self.generated()
         broken = FakeTranslator(fail=True)
         self.assertEqual(en.run_pending(self.path, broken, ENV, now=1000), "failed")
         self.assertEqual(weekly.owner_view(self.db, "2026-10-01")["drafts"][0]["english"]["state"], "retry")
         for now in (1060, 1300, 1590):  # not before ten minutes
             self.assertEqual(en.run_pending(self.path, broken, ENV, now=now), "idle")
-        self.assertEqual(len(broken.calls), 1)
         self.assertEqual(en.run_pending(self.path, broken, ENV, now=1600), "failed")
         self.assertEqual(len(broken.calls), 2)
-        self.assertEqual(weekly.owner_view(self.db, "2026-10-01")["drafts"][0]["english"]["state"], "failed")
-        # Given up for this Japanese: the loop, a publication and a day later change nothing.
+        # A draft has its two tries; publishing it starts the published issue's tries, which go on until it works (owner, Dec 13):
+        # 10, 20, 40 minutes, then every hour.
+        self.assertEqual(en.run_pending(self.path, broken, ENV, now=5000), "idle")
         weekly.publish(self.db, {"id": draft["id"]})
-        for now in (2200, 5000, 100_000, 200_000):
-            self.assertEqual(en.run_pending(self.path, broken, ENV, now=now), "idle")
-        self.assertEqual(len(broken.calls), 2)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0], 0, "a failed transport is not billed")
+        now = 6000
+        for failures in range(1, 7):
+            self.assertEqual(en.run_pending(self.path, broken, ENV, now=now), "failed")
+            self.assertEqual(en.run_pending(self.path, broken, ENV, now=now + en.backoff(failures) - 60), "idle")
+            now += en.backoff(failures)
+        self.assertEqual([en.backoff(n) for n in range(1, 6)], [600, 1200, 2400, 3600, 3600])
+        self.assertEqual(weekly._issue(self.row(draft["id"]), True)["english"]["state"], "retry")
+        self.assertEqual(en.run_pending(self.path, FakeTranslator(ENGLISH), ENV, now=now), "done")
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["headline"], ENGLISH[issue()["headline"]])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0], 1, "a failed transport is not billed")
+
+    def test_an_indicator_written_out_passes_the_checks(self):
+        # Dec 13 (production log weekly-en-kept s3.title:changed-names): the 12/5 and 12/12 issues stayed Japanese because "U.S. Consumer Price
+        # Index" for 米国CPI（消費者物価指数） failed changed-names.
+        for ja, english in (("米国CPI（消費者物価指数）", "U.S. Consumer Price Index"), ("米PPI(生産者物価指数)(2026-12-11)", "U.S. Producer Price Index (2026-12-11)"),
+                            ("米国PCE物価指数", "U.S. personal consumption expenditures price index"), ("FOMC 声明発表", "Fed statement")):
+            self.assertEqual(en.check(ja, english), english)
+        with self.assertRaises(ValueError):
+            en.check("米国CPI（消費者物価指数）", "U.S. retail sales")
+
+    def test_an_issue_left_without_english_by_earlier_checks_is_translated_again(self):
+        # The 12/12 issue: 'checks' (or failed) under an earlier version; after the change it is translated again by itself (no manual step).
+        draft = self.generated()
+        weekly.publish(self.db, {"id": draft["id"]})
+        source = weekly.fingerprint(weekly.row_issue(self.row(draft["id"])))
+        for state, failures in (("checks", 0), ("failed", 2)):
+            self.db.execute("UPDATE weekly_issues SET en='',en_source='',en_attempt=?,en_state=?,en_failures=?,en_checks_version='2026-12-13b' WHERE id=?",
+                            (source, state, failures, draft["id"])); self.db.commit()
+            self.assertEqual(weekly.english_state(self.row(draft["id"])), "pending")
+            model = FakeTranslator(ENGLISH)
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=50_000), "done")
+            self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["headline"], ENGLISH[issue()["headline"]])
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=50_060), "idle")
+
+    def test_a_source_title_that_fails_takes_its_original_english_and_the_edition_is_shown(self):
+        # Dec 13, production: issue 3 stayed Japanese for its s3.title alone (weekly-en-kept s3.title:changed-names), twice.
+        value = issue()
+        value["sources"] = [{"title": "Reuters: エヌビディア、新型AI半導体を発表(2026-12-10)", "url": "https://example.com/nvda",
+                             "titleEn": "Nvidia unveils a new AI chip"},
+                            {"title": "Bloomberg: 米金利が低下(2026-12-11)", "url": "https://example.com/rates"}]
+        item = weekly.save_draft(self.db, {**value, "auto": True, "publishNow": False})["item"]
+        self.db.execute("CREATE TABLE IF NOT EXISTS company_wire(url TEXT, title TEXT, first_seen_at TEXT)")
+        self.db.execute("INSERT INTO company_wire VALUES(?,?,?)", ("https://example.com/rates", "Treasury yields fall", "2026-12-11"))
+        self.db.commit()
+        dropped = {**ENGLISH, value["sources"][0]["title"]: "Nvidia unveils a new AI chip (2026-12-10)",  # "Reuters" dropped: changed-names
+                   value["sources"][1]["title"]: "Yields fall (2026-12-11)"}  # "Bloomberg" dropped
+        model = Sequence([dropped, dropped])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(en.translate(self.db, item["id"], model, ENV, now=1000), "done")
+        edition = json.loads(self.row(item["id"])["en"])
+        self.assertEqual([source["title"] for source in edition["sources"]],
+                         ["Nvidia unveils a new AI chip (2026-12-10)", "Treasury yields fall (2026-12-11)"])
+        self.assertIn("s0.title:source-english:changed-names[reuters]", out.getvalue())
+        self.assertEqual(weekly.english_state(self.row(item["id"])), "fresh")
+        self.assertEqual(en.source_fallback({"title": "x(2026-12-10)", "url": "https://www.tipranks.com/a"}, ""), "Source: tipranks.com (2026-12-10)")
+
+    def test_the_log_names_what_failed(self):
+        self.assertEqual(en._failure("NVDAとAMDが上昇", "Nvidia and AMD rose"), "changed-names[NVDA]")
 
     def test_a_retry_that_works_publishes_the_english(self):
         draft = self.generated()
@@ -216,35 +284,34 @@ class EnglishEditionTests(unittest.TestCase):
 
     def test_the_loop_stays_within_the_daily_limit_and_takes_one_issue_at_a_time(self):
         ids = []
-        for n in range(4):
+        for n in range(3):
             item = weekly.save_draft(self.db, {**issue(headline=f"別の号{n}", date=f"2026-10-{1 + 7 * n:02d}")})["item"]
             weekly.publish(self.db, {"id": item["id"]})
             ids.append(item["id"])
         self.db.execute("UPDATE weekly_issues SET en_state=''"); self.db.commit()
-        model = FakeTranslator({**ENGLISH, **{f"別の号{n}": f"Another issue {n}" for n in range(4)}})
-        limited = {**ENV, "WEEKLY_TRANSLATION_DAILY_LIMIT": "2"}
-        results = [en.run_pending(self.path, model, limited, now=10_000 + minute * 60) for minute in range(60)]
-        self.assertEqual(results[:2], ["done", "done"])
-        self.assertEqual(set(results[2:]), {"limit"})
-        self.assertEqual(len(model.calls), 2)
-        # Newest first: issues 4 and 3 today, the rest after the 24 hours.
-        numbers = [self.row(i)["number"] for i in ids if self.row(i)["en_state"] == "done"]
-        self.assertEqual(sorted(numbers), [3, 4])
-        later = [en.run_pending(self.path, model, limited, now=10_000 + 86_400 + 120 + minute * 60) for minute in range(5)]
-        self.assertEqual(later, ["done", "done", "idle", "idle", "idle"])
-        self.assertEqual(len(model.calls), 4)
-        # Off: nothing is sent, whatever is due.
+        model = FakeTranslator({**ENGLISH, **{f"別の号{n}": f"Another issue {n}" for n in range(3)},
+                                "MUは来期も増収増益を見込みます。": "MU expects higher sales and profit next year.", "MUは来期も増収増益を見込む。": "MU expects growth."})
+        results = [en.run_pending(self.path, model, ENV, now=10_000 + minute * 60) for minute in range(10)]
+        self.assertEqual(results[:3], ["done"] * 3, "one issue per minute, newest first")
+        self.assertEqual(set(results[3:]), {"idle"})
+        self.assertEqual([self.row(i)["number"] for i in ids], [1, 2, 3])
+        # The daily limit still bounds what is sent: a published issue may go past it by PUBLISHED_EXTRA (the backoff paces the tries).
         self.db.execute("UPDATE weekly_issues SET lead=? WHERE id=?", ("MUは来期も増収増益を見込みます。", ids[0])); self.db.commit()
+        limited = {**ENV, "WEEKLY_TRANSLATION_DAILY_LIMIT": "1"}
+        llm = self.db.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0]
+        self.assertGreaterEqual(1 + en.PUBLISHED_EXTRA, llm)
+        self.assertEqual(en.run_pending(self.path, model, limited, now=20_000), "done")
+        # Off: nothing is sent, whatever is due.
+        self.db.execute("UPDATE weekly_issues SET lead=? WHERE id=?", ("MUは来期も増収増益を見込む。", ids[1])); self.db.commit()
         self.assertEqual(en.run_pending(self.path, model, {**ENV, "WEEKLY_TRANSLATION_ENABLED": "false"}, now=10**6), "off")
         self.assertEqual(len(model.calls), 4)
 
-    def test_a_recheck_is_skipped_when_the_daily_limit_is_reached(self):
+    def test_a_recheck_is_skipped_when_the_daily_limit_is_reached_and_the_answer_is_repaired(self):
         draft = self.generated()
         bad = {**ENGLISH, "会社見通し 615億ドル ±15億ドル": "Company outlook $65.1B ±$1.5B"}
         model = Sequence([bad, ENGLISH])
-        self.assertEqual(en.translate(self.db, draft["id"], model, {**ENV, "WEEKLY_TRANSLATION_DAILY_LIMIT": "1"}, now=1000), "checks")
+        self.assertEqual(en.translate(self.db, draft["id"], model, {**ENV, "WEEKLY_TRANSLATION_DAILY_LIMIT": "1"}, now=1000), "done")
         self.assertEqual(len(model.calls), 1)
-        self.assertNotIn("en", weekly.owner_view(self.db, "2026-10-01")["drafts"][0])
 
     def test_the_cost_guards_the_daily_limit_and_the_off_switch(self):
         first, second = self.generated(), weekly.save_draft(self.db, {**issue(headline="別の号"), "auto": True, "publishNow": False})["item"]
@@ -304,10 +371,9 @@ class EnglishEditionTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=english):
                 en.check(ja, english)
 
-    def test_a_checks_result_from_earlier_checks_is_asked_once_more_and_only_once(self):
+    def test_a_checks_result_from_earlier_checks_is_translated_again_with_the_log(self):
         old = weekly.save_draft(self.db, issue())["item"]
         weekly.publish(self.db, {"id": old["id"]})
-        # As issue 1 is in production after Dec 1 04:02Z: tried for this Japanese, 'checks', by the first version of the checks.
         fp = weekly.fingerprint(weekly.row_issue(self.row(old["id"])))
         self.db.execute("UPDATE weekly_issues SET en_state='checks',en_attempt=?,en_failures=1,en_kept='[\"lead\"]',en_checks_version='2026-12-01' WHERE id=?",
                         (fp, old["id"]))
@@ -317,21 +383,14 @@ class EnglishEditionTests(unittest.TestCase):
         model = Sequence([{**ENGLISH, "MUは次四半期も増収増益を見込む決算です。": "The chipmaker expects more."}] * 2)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(en.run_pending(self.path, model, ENV, now=1000), "checks")
+            self.assertEqual(en.run_pending(self.path, model, ENV, now=1000), "done")
         self.assertIn("weekly-en-start number=1 why=recheck", out.getvalue())
-        # Which text failed and which check, as codes; never the text itself.
-        self.assertIn("weekly-en-kept lead:changed-names", out.getvalue())
+        self.assertIn("weekly-en-repaired lead:repaired", out.getvalue())
         self.assertNotIn("chipmaker", out.getvalue())
-        self.assertEqual(self.row(old["id"])["en_checks_version"], weekly.CHECKS_VERSION)
-        self.assertEqual(len(model.calls), 2, "the request and the one recheck of the failing text")
-        # The same version: never again, however long the loop runs.
-        for minute in range(1, 60):
+        self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["lead"], "The chipmaker expects more. (MU)")
+        for minute in range(1, 30):
             self.assertEqual(en.run_pending(self.path, model, ENV, now=1000 + minute * 60), "idle")
         self.assertEqual(len(model.calls), 2)
-        # With a faithful English the recheck publishes it.
-        self.db.execute("UPDATE weekly_issues SET en_checks_version='' WHERE id=?", (old["id"],)); self.db.commit()
-        self.assertEqual(en.run_pending(self.path, FakeTranslator(), ENV, now=100_000), "done")
-        self.assertEqual(weekly.member_issues(self.db)["issue"]["en"]["headline"], ENGLISH[issue()["headline"]])
 
     def test_english_text_checks(self):
         en.check("NVDAの売上は1,300億ドル", "NVDA revenue was $130B")

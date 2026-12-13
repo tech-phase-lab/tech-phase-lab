@@ -6,8 +6,9 @@ import { useResearchLanguage } from "../use-research-language";
 import { useMemberSettled, useOwnerMode } from "../member-display-provider";
 import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
-import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
+import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
+import Phrases from "../phrases";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
 
@@ -16,7 +17,7 @@ type Part = (
   | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[] }
   | { type: "numbers"; heading: string; cards: WeeklyCard[]; note: string; compare?: { label: string; unit: string; values: { name: string; value: number }[] }[] }
   | { type: "timeline"; heading: string; points: { when: string; event: string; comment: string; tone: "up" | "down" | "flat" }[] }
-  | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string }[] }
+  | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string; at?: string }[] }
   | { type: "chart"; heading: string; title: string; unit: string; bars: { label: string; value: number }[]; note: string }
   | { type: "moves"; heading: string; unit: string; bars: { label: string; value: number; group: "index" | "asset" | "stock" }[]; note: string }
   | { type: "highlight"; text: string }) & { section?: Section };
@@ -64,7 +65,7 @@ function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>
   const items = part.items && part.items.map(item => item.text).join("\n") === lines.join("\n") ? part.items : null;
   if (!items) return <p className={styles.text}>{format(part.body)}</p>;
   return <ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
-    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format(item.text)}</p></div>
+    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? <Phrases text={item.text} /> : format(item.text)}</p></div>
   </li>)}</ol>;
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
@@ -97,10 +98,13 @@ function Numbers({ part, ja }: { part: Extract<Part, { type: "numbers" }>; ja: b
   </>;
 }
 /** The number cards' short names (owner, Dec 7: one line each, the two cards of a row level). The issue keeps its own wording, which its text
- * also uses (「ナスダック100連動ETF（QQQ）は週間で…」); only the card heading is shortened. */
+ * also uses (「NASDAQ100に連動するQQQは週間で…」); only the card heading is shortened. */
+// Owner, Dec 13: names in plain words, without brackets (「NASDAQ100に連動するQQQ」 fits one line of a card at 360px; issues saved before
+// the generator changed still show the old bracketed label, which is shown in the new words here).
 const CARD_LABELS: Readonly<Record<string, string>> = {
-  "ナスダック100連動ETF（QQQ）": "QQQ (NASDAQ100連動)", "S&P500連動ETF（SPY）": "SPY (S&P500連動)",
-  "Semiconductor ETF (SMH)": "Chip ETF (SMH)", "Semiconductor ETF (SOXX)": "Chip ETF (SOXX)", "U.S. Unemployment Rate": "U.S. Jobless Rate",
+  "ナスダック100連動ETF（QQQ）": "NASDAQ100に連動するQQQ", "S&P500連動ETF（SPY）": "S&P500に連動するSPY", "半導体ETF（SMH）": "半導体ETFのSMH", "半導体ETF（SOXX）": "半導体ETFのSOXX",
+  "Semiconductor ETF (SMH)": "Chip ETF SMH", "Semiconductor ETF (SOXX)": "Chip ETF SOXX", "Semiconductor ETF SMH": "Chip ETF SMH", "Semiconductor ETF SOXX": "Chip ETF SOXX",
+  "U.S. Unemployment Rate": "U.S. Jobless Rate",
 };
 const cardLabel = (label: string) => CARD_LABELS[label] ?? label;
 /** The word a card name starts with when a Japanese name follows it after a half-width space (「米雇用統計 失業率」 -> 「米雇用統計」). */
@@ -133,7 +137,7 @@ function Timeline({ part, format }: { part: Extract<Part, { type: "timeline" }>;
   </li>)}</ol>;
 }
 function Schedule({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja: boolean }) {
-  const days = part.items.reduce<{ date: string; count: number }[]>((all, item) => { const last = all[all.length - 1]; if (last?.date === item.date) last.count += 1; else all.push({ date: item.date, count: 1 }); return all; }, []);
+  const days = part.items.reduce<{ date: string; count: number }[]>((all, item) => { const date = scheduleDay(item, ja ? "ja" : "en"), last = all[all.length - 1]; if (last?.date === date) last.count += 1; else all.push({ date, count: 1 }); return all; }, []);
   return <>
     <ol className={styles.strip} aria-label={ja ? "日付の流れ" : "Days at a glance"}>{days.map(day => { const label = scheduleDate(day.date, ja ? "ja" : "en"); return <li key={day.date}>
       <span className={styles.stripDay}>{label.weekday}</span><i aria-hidden="true">{day.count > 1 ? day.count : ""}</i><b>{label.month} {label.day}</b>
@@ -143,7 +147,7 @@ function Schedule({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja:
 }
 function ScheduleCards({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja: boolean }) {
   return <div className={styles.schedule}>{part.items.map((item, index) => {
-    const day = scheduleDate(item.date, ja ? "ja" : "en");
+    const day = scheduleDate(scheduleDay(item, ja ? "ja" : "en"), ja ? "ja" : "en");
     return <article key={index}><div className={styles.date}><small>{day.month}</small><b>{day.day}</b><span>{day.weekday}</span></div><div><h4>{item.name}</h4>{item.comment && <p>{item.comment}</p>}</div></article>;
   })}</div>;
 }
@@ -188,7 +192,7 @@ function Photos({ tickers, ja }: { tickers?: string[]; ja: boolean }) {
   return <div className={styles.photos} data-count={shown.length}>{shown.map(({ ticker, photo }) => <figure key={ticker}>
     {/* eslint-disable-next-line @next/next/no-img-element -- small static files with fixed credits; no image optimisation needed */}
     <img src={photo.url} alt={ja ? photo.caption.ja : photo.caption.en} loading="lazy" decoding="async" />
-    <figcaption><b>{ticker}</b><span>{ja ? photo.caption.ja : photo.caption.en}</span>
+    <figcaption><b>{ticker}</b><span>{ja ? <Phrases text={photo.caption.ja} /> : photo.caption.en}</span>
       <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.credit}</a> / {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}{photo.modified ? (ja ? "（一部を切り抜き）" : " (cropped)") : ""}</small></figcaption>
   </figure>)}</div>;
 }
@@ -300,7 +304,7 @@ function englishLine(english: NonNullable<Issue["english"]>, edited: boolean) {
   if (english.state === "fresh") return "英語版: 作成済み。数字・銘柄の確認済みです。";
   if (english.state === "pending") return "英語版: 作成待ちです。監視サービスが1分ごとに順番に作ります。";
   // Owner, Dec 1: one automatic retry about ten minutes after a failure; an English issue with Japanese sentences in it is never shown.
-  if (english.state === "retry") return "英語版: 作成に失敗しました。約10分後に1回だけ自動でやり直します。それまで英語の読者には日本語を表示します。";
+  if (english.state === "retry") return "英語版: 作成に失敗しました。10分後から自動でやり直し、公開中の号はできるまで最長1時間おきに続けます。それまで英語の読者には日本語を表示します。";
   if (english.state === "failed") return "英語版: やり直しても作成できませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。";
   if (english.state === "checks") return `英語版: ${english.kept.length}か所が数字・銘柄の確認に通らず、もう一度頼んでも直りませんでした。英語の読者には日本語を表示します。日本語を直して公開すると作り直します。`;
   return "英語版: まだありません。公開のときに作ります。";

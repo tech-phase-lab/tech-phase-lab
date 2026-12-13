@@ -1,4 +1,5 @@
 "use client";
+import LoadingWordmark from '../loading-wordmark';
 import {useEffect,useState} from 'react';
 import ToolShell from '../tool-shell';
 import {ReviewLink as Link,useReview,useNotificationClient} from '../review-context';
@@ -23,6 +24,7 @@ import type { NotificationSnapshot } from '@/lib/resolute/notification-settings'
 import type { PlanSnapshot } from '@/lib/resolute/plan-data';
 import { useRemembered } from '../features/use-remembered';
 import { renewalHref } from '@/lib/resolute/renewal-link';
+import AlertsUnsetBanner,{alertsUnset} from '../alerts-unset-banner';
 type Snapshot=ReturnType<typeof validateSnapshot>;
 /** The Shock Gauge section's anchor: the PC menu's 衝撃度チェッカー scrolls here (owner, Nov 25: no detail page on a PC). */
 export const SHOCK_GAUGE_ANCHOR='shock-gauge';
@@ -31,7 +33,7 @@ export default function HomeScreen({identityReady=true,snapshot}:{identityReady?
  return <ToolShell home pc identityReady={identityReady}>{(locale,_deny,entitlement)=><Home key={epoch} locale={locale} entitlement={entitlement} thermometerSnapshot={current}/>}</ToolShell>;
 }
 export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapshot?:ThermometerSnapshot;locale:'ja'|'en';entitlement:Snapshot|null}) {
- const en=locale==='en',review=useReview(),live=useRisk(),pc=useDesktop();
+ const en=locale==='en',review=useReview(),live=useRisk(locale),pc=useDesktop();
  const {feed,status}=live;
  const available=status==='ready'&&feed?.state==='ready';
  // An earlier edition shown because today's is not out (owner, Nov 30): labelled with its own date.
@@ -71,13 +73,15 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  const plan=knownPlan?.plan,lockNumbers=plan?{tolerancePct:plan.tolerancePct,perStockCapPct:plan.perStockCapPct}:null;
  const today=!locked&&available?<TodayCard locale={locale} feed={feed} snapshot={thermometerSnapshot} member={member} pc={pc}/>:null;
  const shock=<div id={SHOCK_GAUGE_ANCHOR} className={`${s.card} ${pc?s.shockPc:''} ${high&&!locked?s.high:''}`}><div className={s.row}><h2 style={{flex:1,minWidth:0}}><ShockGaugeTitle locale={locale} compact/></h2>{!pc&&!locked&&available&&feed.articles.length>0?<Link className={s.more} href="/resolute/news">{en?'Details →':'詳細 →'}</Link>:null}</div>
-  {locked?<div className={s.lock}><p>🔒 {en?'The Shock Gauge is included while your alerts access is active.':'衝撃度チェッカーは、アラートの利用期間中に見られます。'}</p><p className={s.sub}>{en?'Renew for another year of the daily Shock Gauge.':'更新すると、また毎朝の衝撃度チェッカーを確認できます。'}</p><Link className={s.primary} href={renewalHref(locale)}>{en?'Renew for one year':'1年分を更新する'}{displayOffer?`　${en?'$'+displayOffer.en:displayOffer.ja.toLocaleString('ja-JP')+'円'}`:''}</Link></div>:<>
+  {locked?<div className={s.lock}><p>🔒 {en?'The Shock Gauge is included while your alerts access is active.':'衝撃度チェッカーは、アラートの利用期間中に見られます。'}</p><p className={s.sub}>{en?'Renew to see the Shock Gauge again.':'更新すると、また衝撃度チェッカーを確認できます。'}</p><Link className={s.primary} href={renewalHref(locale)}>{en?'Renew for one year':'1年分を更新する'}{displayOffer?`　${en?'$'+displayOffer.en:displayOffer.ja.toLocaleString('ja-JP')+'円'}`:''}</Link></div>:<>
    {available&&prev?<p className={s.notice} role="note" data-previous-edition={feed.date??''}><b>{prev.label}</b>　{prev.line}</p>:null}
    {available&&feed.articles.length>0?(pc?<ShockCards feed={feed} locale={locale} sample={displaySample} member={impactMember}/>:<ShockList feed={feed} locale={locale} sample={displaySample} member={impactMember}/>):<p role="status">{riskStatus(en,status,feed?.state)}</p>}
    {available&&feed.articles.length>0?<OwnerLineSay feed={feed} locale={locale} sample={displaySample}/>:null}
    {displaySample?<p className={s.notice}>{feed?.date} · {en?'Display sample':'表示見本'}</p>:null}
   </>}
  </div>;
+ // アラートが未設定です (audit resolute-promise-1213 #4): shown once the member's saved settings are known and would send nothing.
+ const unset=!locked&&!displaySample&&alertsUnset(settings?.settings)?<AlertsUnsetBanner locale={locale}/>:null;
  const rules=<section className={s.sec}><div className={s.lab}>YOUR RULES</div><RuleTiles locale={locale} lockNumbers={lockNumbers}/></section>;
  const alerts=<section className={s.sec}><div className={s.lab}>ALERTS</div><AlertsPanel locale={locale} sampleLabel={displaySample}
   // The owner's and HQ's accounts have no end date (English review, Dec 1: 「Access period not available」 read as a failure).
@@ -88,12 +92,12 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
  // ALERTS and 診断をやり直す. The menu is the shared PC frame's (ToolShell `pc`).
  if(!firstPaint)return <section className={ds.loadingBrand} role="status" aria-live="polite">
   <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4" /><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4" /></svg>
-  <b>RESOLUTE</b><span>{en?"Checking…":"確認中…"}</span></section>;
+  <LoadingWordmark /><span>{en?"Checking…":"確認中…"}</span></section>;
  if(pc)return <div className={`${s.root} ${s.pcRoot}`}><div className={s.pcWrap}>
   <div className={s.pcToday}><b>TODAY</b><span>{date??'—'}</span></div>
   <MarketClosedNote locale={locale}/>
   <div className={`${s.pcTop} ${today?'':s.pcTopSolo}`}>{today}<MarketChartCard locale={locale} snapshot={thermometerSnapshot} sample={displaySample} pc/></div>
-  {shock}{rules}{alerts}{foot}
+  {shock}{unset}{rules}{alerts}{foot}
  </div></div>;
  return <div className={s.root}><div className={s.wrap}>
   <div className={`${s.hero} ${ds.starsBand}`}><h1><svg className={s.anc} viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4"/><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4"/></svg><span>RESOLUTE</span></h1>
@@ -102,6 +106,6 @@ export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapsh
   <MarketClosedNote locale={locale}/>
   <MarketChartCard locale={locale} snapshot={thermometerSnapshot} sample={displaySample}/>
   <section className={s.sec}><div className={s.lab}>TODAY</div>{today}{shock}</section>
-  {rules}{alerts}{foot}
+  {unset}{rules}{alerts}{foot}
  </div></div>;
 }
