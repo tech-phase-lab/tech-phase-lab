@@ -6,6 +6,9 @@ import { PRIVATE_HEADERS, viewerHasFullNews } from "@/lib/research/tech-news-ser
 import { readMonitorFeed } from "@/lib/research/monitor-read";
 import { memoByInput } from "@/lib/research/shared-read";
 import { stockNewsWire } from "@/lib/research/home-stock-news";
+import { markAlertsDuplicates } from "@/lib/research/topics";
+import type { CompanyWireItem } from "@/lib/research/company-wire";
+import type { GeneralNewsFeed } from "@/lib/research/general-news";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,25 +19,37 @@ const headers = PRIVATE_HEADERS;
 const feedOf = memoByInput((raw: object) => buildPublicNews(raw));
 // Owner, Dec 6: the rows only 注目トピック shows (topicOnly) are kept and sent; every page but 注目トピック drops them when it parses.
 const wireOf = memoByInput((raw: object) => parseCompanyWire(raw, { topics: true }));
+// One marked copy per pair of shared feeds (the news feed may be missing: null).
+const marks = new WeakMap<object, { feed: GeneralNewsFeed | null; items: Record<string, CompanyWireItem[]> }>();
+function markedOf(items: Record<string, CompanyWireItem[]>, feed: GeneralNewsFeed | null) {
+  const cached = marks.get(items);
+  if (cached && cached.feed === feed) return cached.items;
+  const marked = markAlertsDuplicates(items, feed);
+  marks.set(items, { feed, items: marked });
+  return marked;
+}
 
 export async function GET() {
   try {
-    // The membership check and, for FREE, the news read that decides the newest five run alongside the wire read (owner, Nov 18).
-    // Both feeds are shared by every request this instance serves (lib/research/monitor-read.ts).
+    // The membership check and the news read run alongside the wire read (owner, Nov 18). Both feeds are shared by every request this
+    // instance serves (lib/research/monitor-read.ts). The news feed decides FREE's newest five and, for everyone, which watched
+    // companies' Stock News API stories ハイテク速報 already shows (owner, Dec 13: markAlertsDuplicates).
     const fullAccess = viewerHasFullNews();
-    const freeFeed = fullAccess.then(full => full ? null : readMonitorFeed("news", 500_000, 5_000).then(raw => ({ feed: feedOf(raw as object) })).catch(() => null));
-    const wire = wireOf(await readMonitorFeed("company-wire", COMPANY_WIRE_MAX_BYTES, 10_000) as object);
-    if (await fullAccess) return Response.json(wire, { headers: { ...headers, ...alertsAccessHeader(true) } });
+    const newsRead = readMonitorFeed("news", 500_000, 5_000).then(raw => ({ feed: feedOf(raw as object) })).catch(() => null);
+    const parsed = wireOf(await readMonitorFeed("company-wire", COMPANY_WIRE_MAX_BYTES, 10_000) as object);
+    const read = await newsRead;
+    // Owner, Dec 13: the marks come from the full ハイテク速報 list, the same for FREE and PRO; without the news feed only the headlines count.
+    const items = markedOf(parsed.items, read?.feed ?? null);
+    if (await fullAccess) return Response.json({ ...parsed, items }, { headers: { ...headers, ...alertsAccessHeader(true) } });
     // FREE: only the headlines inside the same 30-minute-delayed newest five that /api/research/news allows.
     // The selection needs the news feed too; without it nothing is sent rather than everything.
-    const read = await freeFeed;
     if (!read) throw new Error("News unavailable");
     const { feed } = read;
     // Owner, Dec 1: 注目トピック is real time for everyone, so every Stock News API row is sent whole beside the limited items; only the
     // pages built on the Stock News API read it (parseTopicWire), ハイテク速報 keeps reading `items`.
     // ハイテク速報's selection is made without the topicOnly rows, exactly as before Dec 6.
-    const home = withoutTopicOnly(wire.items);
-    return Response.json({ ok: true, items: projectFreeWire(home, freeTechSelection(feed, home)), stockNews: stockNewsWire(wire.items) }, { headers: { ...headers, ...alertsAccessHeader(false) } });
+    const home = withoutTopicOnly(items);
+    return Response.json({ ok: true, items: projectFreeWire(home, freeTechSelection(feed, home)), stockNews: stockNewsWire(items) }, { headers: { ...headers, ...alertsAccessHeader(false) } });
   } catch {
     return Response.json({ ok: false, items: {} }, { status: 503, headers });
   }

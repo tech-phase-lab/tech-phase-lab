@@ -12,7 +12,7 @@ import { observePageActivity } from "@/lib/research/page-activity";
 import { publishWire, serverWireSnapshot, subscribeWire, wireSnapshot } from "@/lib/research/wire-store";
 import { parseTopicWire, withoutTopicOnly } from "@/lib/research/company-wire";
 import { tickerLabel, wireStories } from "@/lib/research/wire-stories";
-import { homeStockStories } from "@/lib/research/home-stock-news";
+import { topicCards } from "@/lib/research/topics";
 import Link from "next/link";
 import { dayKey, dayLabel, pageWindow, withDayDividers } from "@/lib/research/news-day";
 import { displayDateTime } from "@/lib/research/display-time";
@@ -177,7 +177,8 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
   // The home list shows the Stock News API stories only (owner, Nov 15): never the Tech Alerts (ハイテク速報) items, which are another
   // outlet, not even while no Stock News story is available yet.
   const stockOnly = stockNews && !officialOnly && !generalOnly;
-  const stockStories = stockOnly ? homeStockStories(wire, lang) : [];
+  // Owner, Dec 13: the home list is 注目トピック's list (topicCards), the same items in the same order; it shows the first HOME_STORIES.
+  const stockStories = stockOnly ? topicCards(data, wire, lang) : [];
   const official = listedOfficialNews(data, lang);
   const news = officialOnly || stockOnly ? [] : [...data?.items ?? []].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   const market = officialOnly || generalOnly || stockOnly ? [] : data?.marketUpdates ?? [];
@@ -191,7 +192,8 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     ...(stockOnly ? [] : official).map(item => { const time = officialTime(item), shown = clockTime(time.at, time.kind, item.observedAt);
       return { kind: "official" as const, item, publication: { ...shown, dated: time.kind }, at: shown.kind === "date" ? `${shown.at}T00:00:00Z` : shown.at }; }),
     ...market.map(item => ({ kind: "market" as const, item, at: item.publishedAt })),
-    ...(officialOnly || generalOnly ? [] : (stockOnly ? stockStories : wireStories(withoutTopicOnly(wire), lang)).map(story => ({ kind: "wire" as const, story, at: story.at }))),
+    ...(stockOnly ? stockStories.map(card => ({ kind: "topic" as const, card, at: card.at })) : []),
+    ...(officialOnly || generalOnly || stockOnly ? [] : wireStories(withoutTopicOnly(wire), lang).map(story => ({ kind: "wire" as const, story, at: story.at }))),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   // The home list shows five stories per page, five pages at most; the whole list is on the Top Topics page (owner, Nov 5).
   const { pages, current, start, end } = pageWindow(updates.length + news.length, page, generalOnly ? Infinity : HOME_STORIES);
@@ -215,9 +217,13 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
     {!!visibleUpdates.length && <section aria-label={lang === "ja" ? "ニュース速報" : "News updates"}>
       <div className={styles.items}>{withDayDividers(visibleUpdates.map(update => ({ update, dayKey: update.kind === "official" ? dayKey(update.publication.at, update.publication.kind === "date" ? "date" : "time", lang) : dayKey(update.at, "time", lang) }))).map(({ entry: { update }, divider }) => {
         // One divider per day ("今日", "昨日", "11月3日"); each row then shows only its time (owner, Nov 5).
-        const rule = divider ? <div className={styles.dayRow} key={`day-${divider}-${update.kind === "wire" ? update.story.id : update.item.id}`}><span>{dayLabel(divider, receivedMs, lang === "ja")}</span></div> : null;
+        const rule = divider ? <div className={styles.dayRow} key={`day-${divider}-${update.kind === "wire" ? update.story.id : update.kind === "topic" ? update.card.id : update.item.id}`}><span>{dayLabel(divider, receivedMs, lang === "ja")}</span></div> : null;
         const row = (() => {
           if (update.kind === "original-preview") return <OriginalPreviewCard key={update.item.id} item={update.item} lang={lang} />;
+          if (update.kind === "topic") {
+            const card = update.card;
+            return <article key={card.id}><TimelineRow lang={lang} at={card.at} kind="time" fresh={isFresh(card.at, "published")}><NewsStory label={card.tickers} title={card.title} lang={lang} publication="" /></TimelineRow></article>;
+          }
           if (update.kind === "wire") {
             const story = update.story;
             return <article key={`wire-${story.id}`}><TimelineRow lang={lang} at={story.at} kind="time" fresh={isFresh(story.at, "published")}><NewsStory label={story.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")} title={story.title} lang={lang} publication="" /></TimelineRow></article>;

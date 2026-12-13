@@ -50,8 +50,8 @@ test("screens show the delivery hour through the helper and still save the same 
   // carries the chosen time.
   assert.match(screen, /\{t\("届く時間","Delivery time"\)\}<small>\{deliveryZone\(locale\)\}<\/small><\/h3>\{timeButtons\}/);
   assert.match(screen, /<time>\{deliveryClock\(draft\.deliveryHourJst,locale\)\}<\/time>/);
-  assert.ok(screen.includes("We check the U.S. closing prices and send alerts at this time (ET)."));
-  assert.ok(screen.includes("前の夜の終値をもとに、この時間にお知らせします(日本時間)"));
+  // Owner order Dec 13: the self-added timing sentences are gone.
+  assert.ok(!screen.includes("前の夜の終値をもとに、この時間にお知らせします") && !screen.includes("確定したあとに送ります"));
   assert.ok(!/\bJST\b/.test(screen));
   const notebook = readFileSync(new URL("../app/resolute/notebook/screen.tsx", import.meta.url), "utf8");
   assert.ok(notebook.includes("{deliveryLabel(settings.deliveryHourJst,locale)}"));

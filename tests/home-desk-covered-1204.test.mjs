@@ -19,7 +19,8 @@ test("home RIZEL'S DESK: FREE and signed-out get the covered card once settled; 
 });
 
 test("covered card: one link to /research/pro, the inner links inert, no 「PROの限定機能を見る」", () => {
-  assert.match(tools, /covered && <Link href="\/research\/pro" className=\{styles\.deskOverlay\}>/);
+  assert.match(tools, /covered && <ProOverlay lang=\{lang\} \/>/);
+  assert.match(readFileSync(new URL("../app/research/pro-overlay.tsx", import.meta.url), "utf8"), /<Link href="\/research\/pro" className=\{styles\.deskOverlay\}>/);
   assert.match(tools, /<div inert=\{covered \|\| undefined\}>\n\s*<Link href="\/research\/notes"/);
   assert.doesNotMatch(tools, /PROの限定機能を見る|Explore PRO-exclusive/);
   assert.match(tools, /deskCovered\(plan, settled\)/);

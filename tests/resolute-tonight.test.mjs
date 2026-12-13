@@ -226,11 +226,11 @@ test("the page: four panels, no loss amount or asset %, the removed sections are
   const screen = read("../app/resolute/tonight/screen.tsx");
   for (const gone of ["あなたの足元", "TODAY’S NEWS", "買う前の3つの質問", "YOUR BASE", "lossAmount", "coverPlay"]) assert.ok(!screen.includes(gone), gone);
   assert.match(screen, /<ToolShell identityReady=\{identityReady\} pc>/);
-  assert.match(screen, /今夜はこの1本を選んでいます/);
+  assert.doesNotMatch(screen, /今夜はこの1本を選んでいます/); // owner order Dec 13
   assert.match(screen, /今夜は決めない/);
   assert.doesNotMatch(screen, /これからの値動きを約束するものではありません/); // hedging line removed (owner, Dec 2)
   assert.match(screen, /次にあなたが動くとき/);
-  assert.match(screen, /それまでは何もしなくていいと、あなた自身が決めています。/);
+  assert.doesNotMatch(screen, /それまでは何もしなくていいと/); // owner order Dec 13
   assert.match(screen, /requestFullscreen/);
   assert.match(screen, /className=\{s\.bigPlay\}/);
   const css = read("../app/resolute/tonight/reference.module.css");

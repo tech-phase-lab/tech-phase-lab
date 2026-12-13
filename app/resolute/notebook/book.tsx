@@ -53,7 +53,6 @@ export default function Rulebook({plan,locale}:{plan:NonNullable<PlanSnapshot["p
    <span role="status" aria-live="polite">{current===0?(en?"COVER":"表紙"):`${String(current).padStart(2,"0")} / ${String(chapters.length).padStart(2,"0")}`}</span>
    <button type="button" disabled={current===chapters.length||turn!==null} onClick={()=>move(current+1)} aria-label={current===0?(en?"Open my book":"本を開く"):(en?"Next page":"次のページ")}>{current===0?(en?"Open →":"開く →"):"→"}</button>
   </nav>
-  <p className={styles.readerHint}>{en?"Swipe or use the arrows to turn the page":"スワイプか矢印でページをめくれます"}</p>
   {current>0?<button type="button" className={styles.returnCover} disabled={!!turn} onClick={()=>move(0)}>{en?"Back to the cover":"表紙に戻る"}</button>:null}
  </div>;
 }

@@ -1,14 +1,16 @@
 import type { Language } from "./data";
 import type { CompanyWireItem } from "./company-wire.ts";
 import type { GeneralNewsFeed, GeneralNewsItem } from "./general-news.ts";
-import { stockNewsWire } from "./home-stock-news.ts";
+import { homeMarketNoise, stockNewsWire, STOCK_NEWS_SOURCE } from "./home-stock-news.ts";
 import { topicNoise } from "./topic-noise.ts";
+import { flashRows } from "./flash-rows.ts";
 import { providers as watchedProviders } from "./intake.ts";
 import { cleanTitle, lawFirmSolicitation, otcName, otcTicker, primaryTickers, similarStory, STORY_WINDOW_MS, storyCandidates, storyKey, storyWords, tickerLabel } from "./wire-stories.ts";
 
 /** プラス / マイナス / 中立 (owner, Nov 15): mixed, neutral and uncertain all read as 中立. */
 export type TopicImpact = "positive" | "negative" | "neutral";
-export type TopicCard = { id: string; tickers: string; impact: TopicImpact; at: string; title: string; summary?: string; publisher: string; url: string };
+export type TopicCard = { id: string; tickers: string; impact: TopicImpact; at: string; title: string; summary?: string; publisher: string; url: string;
+  /** The one-line headline for the home's LIVE band, in the page's language, when one was made (not shown on the cards). */ short?: string };
 
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 
@@ -86,9 +88,17 @@ export function sameTopic(a: string, b: string) {
  * another company; the market stream's stories (MKT) stay. */
 export const TOPIC_EXCLUDED: ReadonlySet<string> = new Set([...watchedProviders.map(provider => provider.ticker), "GOOG"]);
 export const watchedTopic = (tickers: readonly string[]) => tickers.some(ticker => TOPIC_EXCLUDED.has(ticker));
+/** Owner, Dec 13: 注目トピック, the home's LIVE band and the home's news list are one list (topicCards), and it carries the watched
+ * companies' Stock News API stories too, except a story that is already in ハイテク速報 (alertsStory). Set to false to leave every
+ * watched company's story out of all three (the Dec 6 rule). */
+export const TOPICS_WITH_WATCHED = true;
+/** The kinds of homeMarketNoise the one list leaves out (owner, Dec 13): columns and uncovered companies, not subject-less headlines. */
+const LIST_MARKET_NOISE: ReadonlySet<string> = new Set(["column", "off-coverage"]);
 
-type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string;
-  /** Audit Dec 8: the article has an English summary, the same on both pages (see better). */ summarized: boolean };
+type Entry = { card: TopicCard; tickers: string[]; titleEn: string; /** For homeMarketNoise. */ titleJa?: string | null; summaryEn?: string | null; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string;
+  /** Audit Dec 8: the article has an English summary, the same on both pages (see better). */ summarized: boolean;
+  /** Owner, Dec 13: the story is already in ハイテク速報 (CompanyWireItem.inAlerts, or a reviewed article about a watched company). */ inAlerts?: boolean;
+  /** A row of the home's earlier window (not topicOnly): the home band and list showed it before Dec 13, so it stays (owner, Dec 13). */ onHome?: boolean };
 
 /** The report that stands for a card of several. Audit Dec 8 (Tesla-SpaceX): it must be the same article on the Japanese and the English
  * page. It was chosen by whether the card had a summary in the page's language, and a Japanese summary is missing whenever it failed its
@@ -102,9 +112,10 @@ function better(a: Entry, b: Entry) {
 /** Owner, Nov 26 (seven companies' quarterly results shown as one card): stories filed under different companies are two stories,
  * however alike their headlines read ("BuildDirect Reports Third Quarter 2026 Results" / "LICT Corporation Reports Third Quarter 2026
  * Results"). The market stream (MKT) names no company, so it is not counted. */
-const companies = (entry: Entry) => entry.tickers.filter(ticker => ticker !== "MKT");
+const companies = (entry: Pick<Entry, "tickers">) => entry.tickers.filter(ticker => ticker !== "MKT");
 
-function sameStory(a: Entry, b: Entry) {
+type Story = Pick<Entry, "tickers" | "titleEn" | "key" | "words" | "event">;
+function sameStory(a: Story, b: Story) {
   const x = companies(a), y = companies(b);
   if (x.length && y.length && !x.some(ticker => y.includes(ticker))) return false;
   if (a.event && a.event === b.event) return true;
@@ -119,21 +130,26 @@ const summaryOf = (summary: string | null | undefined, ja: boolean) => summary ?
 const tickersOf = (tickers: readonly string[], ja: boolean) =>
   [...new Set(primaryTickers(tickers).filter(ticker => !otcTicker(ticker) || otcName(ticker, ja)).map(ticker => tickerLabel(ticker, ja)))].join(" · ");
 
-/** The 注目トピック page's cards, newest first (a card of several reports at its newest report's time), without the watched companies'
- * stories (watchedTopic): the reviewed Stock News API articles (with their checked summaries) and the
+/** The one news list (owner, Dec 13): 注目トピック's cards, and in the same order the home's news list and its LIVE band. Newest first (a
+ * card of several reports at its newest report's time), without the watched companies' stories that ハイテク速報 already shows: the reviewed Stock News API articles (with their checked summaries) and the
  * Stock News API stories of the company headline feed (with the article's own summary when one was given and, on the Japanese page,
  * checked). The same article (same link) appears once, the reviewed one winning; the same story from several publishers (within 24
  * hours: the same headline, half the words shared, or for the same company the rule of sameTopic) appears once, as the most reputable
  * publisher's card (publisherRank), listing every company it names. The Japanese page shows Japanese headlines only; nothing is shown
  * without a publisher and an article link. */
 export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, CompanyWireItem[]>, lang: Language): TopicCard[] {
+  return topicClusters(data, wire, lang).map(cluster => cluster.card);
+}
+/** topicCards with every article link each card stands for (its own and those of the reports joined into it). */
+export function topicClusters(data: GeneralNewsFeed | null, wire: Record<string, CompanyWireItem[]>, lang: Language): { card: TopicCard; urls: string[] }[] {
   const ja = lang === "ja";
   const entries: Entry[] = [];
   const seen = new Set<string>();
-  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, summarized: boolean, event?: string) => {
+  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, summarized: boolean, extra: Pick<Entry, "event" | "inAlerts" | "onHome" | "titleJa" | "summaryEn">) => {
     const time = Date.parse(card.at);
     if (!Number.isFinite(time)) return;
-    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, summarized, ...(event ? { event } : {}) });
+    entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, summarized,
+      ...(extra.event ? { event: extra.event } : {}), ...(extra.inAlerts ? { inAlerts: true } : {}), ...(extra.onHome ? { onHome: true } : {}), titleJa: extra.titleJa, summaryEn: extra.summaryEn });
   };
   for (const item of data?.enabled ? data.items : []) {
     const title = ja ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title;
@@ -142,20 +158,29 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
       // A law firm's shareholder solicitation is never a topic, from either feed (owner, Nov 15).
       || lawFirmSolicitation(item.title) || lawFirmSolicitation(title)) continue;
     seen.add(item.url);
+    const short = ja ? item.pulseTitleJa ?? item.shortTitleJa : item.pulseTitleEn ?? item.shortTitleEn;
+    // A reviewed article about a watched company is a ハイテク速報 row too (flashRows lists every one of them).
     add({ id: `news-${item.id}`, tickers: "", impact: impactOf(item.impactLabel), at: item.publishedAt, title,
-      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [...item.tickers], item.title, true, !!item.summaryEn);
+      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url, ...(short ? { short } : {}) }, [...item.tickers], item.title, true, !!item.summaryEn,
+      { inAlerts: watchedTopic(item.tickers), titleJa: item.shortTitleJa ?? item.summaryJa, summaryEn: item.summaryEn });
   }
   for (const { ticker, item, title } of storyCandidates(stockNewsWire(wire), lang)) {
     if ((ja && !JAPANESE.test(title)) || !item.url || !item.publisher.trim()) continue;
     const already = entries.find(entry => entry.card.url === item.url);
-    if (already) { if (!already.tickers.includes(ticker)) already.tickers.push(ticker); continue; }
+    if (already) { if (!already.tickers.includes(ticker)) already.tickers.push(ticker); if (item.inAlerts) already.inAlerts = true; if (!item.topicOnly) already.onHome = true; continue; }
     const summary = summaryOf(ja ? item.summaryJa : item.summaryEn, ja);
+    const short = ja ? item.shortJa : item.shortEn;
     add({ id: `wire-${item.id}`, tickers: "", impact: impactOf(undefined, item.sentiment), at: item.publishedAt, title,
-      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url }, [ticker], cleanTitle(item.titleEn), false, !!item.summaryEn, item.eventKey);
+      ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url, ...(short ? { short } : {}) }, [ticker], cleanTitle(item.titleEn), false, !!item.summaryEn,
+      { event: item.eventKey, inAlerts: item.inAlerts, onHome: !item.topicOnly, titleJa: item.titleJa, summaryEn: item.summaryEn });
   }
-  // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under.
-  // Owner, Dec 6: nor is a watched company's story (watchedTopic), which belongs to ハイテク速報.
-  const kept = entries.filter(entry => !watchedTopic(entry.tickers) && !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers));
+  // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under;
+  // nor (owner, Dec 12, for all three places since Dec 13) a market row that is a column or about an uncovered company (homeMarketNoise).
+  // Its third rule, a headline without a subject, is not applied: those are real market news (owner, Dec 13), now on the home too.
+  // Owner, Dec 13: a watched company's story is kept unless ハイテク速報 already shows it (inAlerts; TOPICS_WITH_WATCHED); one the home
+  // showed before Dec 13 (onHome) always stays, so nothing the three places showed is lost.
+  const kept = entries.filter(entry => !(watchedTopic(entry.tickers) && !(TOPICS_WITH_WATCHED && (!entry.inAlerts || entry.onHome)))
+    && !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers) && !LIST_MARKET_NOISE.has(homeMarketNoise(entry.titleEn, entry.tickers, entry.titleJa, entry.summaryEn) ?? ""));
   kept.sort((a, b) => a.time - b.time);
   const clusters: { first: number; members: Entry[] }[] = [];
   for (const entry of kept) {
@@ -172,6 +197,45 @@ export function topicCards(data: GeneralNewsFeed | null, wire: Record<string, Co
     // Owner, Dec 6 (follow-ups): a card that joins several reports of one story carries the newest report's time, so a story with a
     // newer report rises to the top. Before, it kept the earliest report's time and a follow-up never moved it.
     const newest = Math.max(...members.map(member => member.time));
-    return { ...best.card, tickers: tickersOf(tickers, ja), at: members.length > 1 ? new Date(newest).toISOString() : best.card.at };
-  }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return { card: { ...best.card, tickers: tickersOf(tickers, ja), at: members.length > 1 ? new Date(newest).toISOString() : best.card.at },
+      urls: members.map(member => member.card.url) };
+  }).sort((a, b) => Date.parse(b.card.at) - Date.parse(a.card.at));
+}
+
+/** Owner, Dec 13: marks (inAlerts) every Stock News API row of a watched company whose story ハイテク速報 already shows from another source:
+ * the full ハイテク速報 list (every viewer gets the same marks, so 注目トピック and the home are the same for FREE and PRO), that is the
+ * watched companies' Yahoo Finance and Google News headlines and the news feed's rows (official updates, reviewed articles, analyst
+ * actions). Same story: the rules of sameStory (the monitor's same-event key, the same headline, shared words), within 24 hours, or
+ * the same link. Every row of a marked article is marked, whatever company it is filed under. Only the mark is added: no ハイテク速報
+ * content travels with it. */
+export function markAlertsDuplicates(wire: Record<string, CompanyWireItem[]>, feed: Partial<GeneralNewsFeed> | null): Record<string, CompanyWireItem[]> {
+  const alerts: (Story & { time: number; url?: string })[] = [];
+  const other: Record<string, CompanyWireItem[]> = {};
+  for (const [ticker, list] of Object.entries(wire)) {
+    if (!TOPIC_EXCLUDED.has(ticker)) continue;
+    const kept = list.filter(item => item.source !== STOCK_NEWS_SOURCE && !item.topicOnly);
+    if (kept.length) other[ticker] = kept;
+  }
+  const story = (tickers: readonly string[], titleEn: string, time: number, url?: string, event?: string) => ({ tickers: tickers.map(ticker => ticker === "GOOG" ? "GOOGL" : ticker),
+    titleEn, key: storyKey(titleEn), words: storyWords(titleEn), time, ...(url ? { url } : {}), ...(event ? { event } : {}) });
+  for (const { ticker, item } of storyCandidates(other, "en")) alerts.push(story([ticker], cleanTitle(item.titleEn), Date.parse(item.publishedAt), item.url, item.eventKey));
+  for (const row of flashRows(feed, {}, "en")) {
+    if (row.kind !== "news") continue;
+    const time = Date.parse(row.timeKind === "date" ? `${row.at}T12:00:00Z` : row.at);
+    if (Number.isFinite(time)) alerts.push(story(row.tickers, row.title, time, row.url));
+  }
+  for (const item of feed?.items ?? []) if (watchedTopic(item.tickers)) alerts.push(story(item.tickers, item.title, Date.parse(item.publishedAt), item.url));
+  for (const item of feed?.officialUpdates ?? []) if (watchedTopic(item.tickers)) alerts.push(story(item.tickers, item.title, Date.parse(item.publishedAt ?? item.observedAt), item.url));
+  const filedUnder = new Map<string, string[]>();
+  for (const [ticker, list] of Object.entries(wire)) for (const item of list) filedUnder.set(item.url, [...(filedUnder.get(item.url) ?? []), ticker]);
+  const marked = new Set<string>();
+  for (const list of Object.values(wire)) for (const item of list) {
+    const tickers = filedUnder.get(item.url) ?? [];
+    if (item.source !== STOCK_NEWS_SOURCE || marked.has(item.url) || !watchedTopic(tickers)) continue;
+    const time = Date.parse(item.publishedAt);
+    const own = story(tickers, cleanTitle(item.titleEn), time, item.url, item.eventKey);
+    if (alerts.some(alert => alert.url === item.url || (Math.abs(alert.time - time) <= STORY_WINDOW_MS && sameStory(own, alert)))) marked.add(item.url);
+  }
+  if (!marked.size) return wire;
+  return Object.fromEntries(Object.entries(wire).map(([ticker, list]) => [ticker, list.map(item => marked.has(item.url) && item.source === STOCK_NEWS_SOURCE ? { ...item, inAlerts: true as const } : item)]));
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { calendarEvents, dateOnlyEarnings } from "./calendar";
 import { shapePeriod, periodSeries, isIntradayPeriod, type BoardPeriod } from "./market-board-periods.ts";
-import { FAST_REFRESH_WAIT_MS, MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, withinWait, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
+import { FAST_REFRESH_WAIT_MS, MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, fastRefreshUseful, withinWait, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
 import { LEVERAGED_ETFS, averageDailyVolume, leveragedAdvDue, leveragedAnomalies, leveragedDue, type LeveragedAnomaly, type LeveragedSnapshot } from "./leveraged-etfs.ts";
 import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
@@ -43,7 +43,8 @@ export async function loadMarketQuotesWithRefresh(tickers: string[], { fast = fa
   let granted = fast, all = got, pending = false;
   // fast: one provider read per symbol and 15-second slot for everyone (twelve-budget.ts fastRefresh), under the "fast" tier (450; twelve-budget.ts FAST_PER_MINUTE).
   // Waited for at most FAST_REFRESH_WAIT_MS (speed audit, Dec 8); a slower refresh finishes after the response (twelve-budget.ts withinWait).
-  if (fast) {
+  if (fast && !fastRefreshUseful(tickers, Date.now())) granted = false;
+  else if (fast) {
     const refresh = fastRefresh<MarketQuote>(sharedReader, spec, got, group => fetchQuotes(group, "fast")).catch(() => ({ got, granted: false }));
     const done = await withinWait(refresh, FAST_REFRESH_WAIT_MS, keepRunning);
     if (done) ({ got: all, granted } = done); else { granted = false; pending = true; }

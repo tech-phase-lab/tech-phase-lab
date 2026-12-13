@@ -64,7 +64,7 @@ test('R05: Q04 and Q23 labels no longer overlap; option ids and values stay. Q01
 });
 
 test('AD07 and R08: the morning preview note and the account of 「ほかの利益」',()=>{
- assert.match(read('app/resolute/notifications-screen.tsx'),/isMorning\?"このプレビューから通知は送信されません。"/);
+ assert.doesNotMatch(read('app/resolute/notifications-screen.tsx'),/送信されません/,'owner order Dec 13: the preview note is gone');
  const tax=read('app/resolute/tax/screen.tsx');
  assert.equal(tax.split('t("今年のほかの利益\\n（特定・一般口座）", "Other gains this year\\n(taxable accounts)")').length-1,2,'phone and PC');
 });

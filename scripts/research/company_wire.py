@@ -1102,6 +1102,8 @@ def previous_attempts(db, articles):
 
 def validated_translation(title_ja, title):
     import factual_validation
+    factual_validation.LAST_NEGATION_REJECTION[0] = {}
+    factual_validation.LAST_DIRECTION_REJECTION[0] = {}
     title_ja = visible(title_ja)
     if (not isinstance(title_ja, str) or not title_ja.strip() or len(title_ja.strip()) > 300
             or '\x00' in title_ja or not re.search(r'[぀-ヿ㐀-鿿]', title_ja)):
@@ -1118,6 +1120,15 @@ def validated_translation(title_ja, title):
     factual_validation.validate_idioms(title_ja, title)
     factual_validation.validate_complete(title_ja)
     return title_ja
+
+
+def rejected_check(code):
+    """Dec 13: which check rejected a headline, for the log (check and rule names only, never article text): 'changed-negation'
+    with its rule (copy-negated / source-negated), 'changed-direction' with its family, any other code as it is."""
+    import factual_validation
+    detail = {'changed-negation': factual_validation.LAST_NEGATION_REJECTION[0].get('rule'),
+              'changed-direction': factual_validation.LAST_DIRECTION_REJECTION[0].get('family')}.get(code)
+    return f'{code}/{detail}' if detail else code
 
 
 def stale_translation(title_ja, title):
@@ -1183,6 +1194,48 @@ def apply_reviewed_corrections(db):
     if changed:
         db.commit()
     return changed
+
+
+def retry_negation_once(db, now_ts):
+    """Once (Dec 13): headlines given up on because the copy-negated rule refused "fine with" written in the negative (気にしない,
+    問題ではない; see factual_validation.ACCEPTANCE_JA) get their three attempts back, so they are translated under the corrected
+    check. Only articles still inside the public window, untranslated, whose last rejection was changed-negation. Logs and returns
+    how many (a count only)."""
+    schema_watch(db)
+    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='negation_retry_1213'").fetchone() is not None:
+        return 0
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
+    articles = [r[0] for r in db.execute('''SELECT DISTINCT a.article FROM company_wire_article_attempts a
+      JOIN company_wire w ON w.article=a.article LEFT JOIN company_wire_article_ja j ON j.article=a.article
+      WHERE j.article IS NULL AND a.attempts>=? AND a.reason='changed-negation' AND w.published_at>=?''', (TRANSLATION_ATTEMPTS, since))]
+    db.executemany('DELETE FROM company_wire_article_attempts WHERE article=?', [(a,) for a in articles])
+    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('negation_retry_1213', ?)", (str(len(articles)),))
+    db.commit()
+    print(f'company-wire-negation-retry {len(articles)}', flush=True)
+    return len(articles)
+
+
+# Dec 13: the WSJ headline that retry_negation_once did not reach (its last rejection was not changed-negation; it logged 0), by article id.
+RETRY_ARTICLES_1213 = (article_id('Markets Are Freaking Out\u2014and That\u2019s Fine With Kevin Warsh'),)
+
+
+def retry_articles_once(db, now_ts):
+    """Once (Dec 13): the articles in RETRY_ARTICLES_1213 get their three attempts back, whatever their last rejection, while they are
+    untranslated and inside the public window. Logs how many and the reason codes they had (codes only, never article text)."""
+    schema_watch(db)
+    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='article_retry_1213'").fetchone() is not None:
+        return 0
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
+    marks = ','.join('?' for _ in RETRY_ARTICLES_1213)
+    found = db.execute(f'''SELECT DISTINCT a.article, a.reason FROM company_wire_article_attempts a
+      JOIN company_wire w ON w.article=a.article LEFT JOIN company_wire_article_ja j ON j.article=a.article
+      WHERE j.article IS NULL AND w.published_at>=? AND a.article IN ({marks})''', (since, *RETRY_ARTICLES_1213)).fetchall()
+    db.executemany('DELETE FROM company_wire_article_attempts WHERE article=?', [(r[0],) for r in found])
+    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('article_retry_1213', ?)", (str(len(found)),))
+    db.commit()
+    reasons = ','.join(sorted(result_code(r[1]) for r in found)) or '-'
+    print(f'company-wire-article-retry {len(found)} previous={reasons}', flush=True)
+    return len(found)
 
 
 def clean_invisible_once(db):
@@ -1354,6 +1407,8 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     with connect(path) as db:
         schema_translation(db)
         clean_invisible_once(db)
+        retry_negation_once(db, now_ts)
+        retry_articles_once(db, now_ts)
         apply_reviewed_corrections(db)
         prefilter(db, now_ts)
         requeue_stale_translations(db, now_ts)
@@ -1420,6 +1475,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     tokens = (0, 0)
     summary_chars = 0
     reasons = {}
+    checks = {}
     skipped = set()
     skip_reason = {}
     outage = ''
@@ -1450,6 +1506,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
                 summaries[row['article']] = validated_summary(item.get('summaryJa'), row['send_text'], visible(row['title']))
             except ValueError as error:
                 reasons[row['article']] = str(error)[:40] or 'invalid'
+                checks[row['article']] = rejected_check(reasons[row['article']])
     except Exception as error:
         translated = {}
         skipped = set()
@@ -1488,6 +1545,8 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
         bump(db, 'inputTokens', tokens[0], now_ts)
         bump(db, 'outputTokens', tokens[1], now_ts)
         bump(db, 'summaryOutputChars', summary_chars, now_ts)
+    if report is not None:
+        report['rejected'] = {check: list(checks.values()).count(check) for check in sorted(set(checks.values()))}
     return 'done' if translated or skipped else (outage or 'retry')
 
 
@@ -2077,6 +2136,20 @@ def record_result(db, result, now_ts):
         put_watch(db, values, drop)
 
 
+# The checks that rejected headlines in the last run_once (LAST_REJECTED[0]) and, per result, in the last run_round (ROUND_REJECTED).
+LAST_REJECTED = [{}]
+ROUND_REJECTED = []
+
+
+def failure_line(result, rejected=None):
+    """The worker's log line for a failing result; an all-rejected batch names the checks that rejected it (Dec 13: the line said
+    only 'all-rejected', so a headline withheld after three attempts could not be traced). Names and counts only."""
+    line = f'company-wire-translation-failed {result_code(result)}'
+    if rejected:
+        line += ' checks=' + ','.join(f'{check}:{count}' for check, count in sorted(rejected.items()))
+    return line
+
+
 def run_once(path, transport=None, env=None, now_ts=None):
     """One worker step: translate one batch, record the result (an unexpected error becomes 'worker-<Error>') and return
     (result, number of articles in the batch; 0 when no call was made)."""
@@ -2092,6 +2165,7 @@ def run_once(path, transport=None, env=None, now_ts=None):
             record_result(db, result, now_ts)
     except Exception:
         pass  # the translation itself must not stop because its bookkeeping failed
+    LAST_REJECTED[:] = [report.get('rejected', {})]
     return result, report.get('batch', 0)
 
 
@@ -2101,9 +2175,11 @@ def run_round(path, transport=None, env=None, now_ts=None, clock=None):
     import time
     clock = clock or time.time
     results = []
+    ROUND_REJECTED[:] = []
     for _ in range(ROUND_MAX_CALLS):
         result, batch = run_once(path, transport=transport, env=env, now_ts=clock() if now_ts is None else now_ts)
         results.append(result)
+        ROUND_REJECTED.append(LAST_REJECTED[0])
         if batch < TRANSLATION_BATCH or result not in ('done', 'retry'):
             break
     # Dec 5: then the same-event check over what is translated now (at most one small call; it never holds up the translation).

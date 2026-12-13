@@ -7,6 +7,7 @@ import { analystNewsDisplay } from "./analyst-news.ts";
 import { isNotNews, officialNewsDisplay, shownInLanguage, socialChatter } from "./news-presentation.ts";
 import { NEWS_MAX_AGE_MS, firstSeenOnDay, officialTime } from "./news-time.ts";
 import { wireStories } from "./wire-stories.ts";
+import { fitSummary } from "./topics.ts";
 import { earningsFlashTable, earningsHeadline, type EarningsFlashRow } from "./result-news.ts";
 import type { ResultBrief } from "./market-results";
 import { withResultHistory } from "./earnings-results-history.ts";
@@ -21,6 +22,9 @@ export const FLASH_TICKERS: readonly string[] = [...WATCH_TICKERS, ...earningsOn
 export type FlashKind = "news" | "earnings" | "monthly";
 export type FlashRow = {
   id: string; kind: FlashKind; tickers: string[]; title: string; body?: string; url?: string; source?: string;
+  /** Company headlines (wire-long-1213): the monitor's one-line headline in the shown language, shown in place of a headline longer than
+   * three lines, and the article's own summary, opened under the full headline by 「＋」. Absent when none was made. */
+  short?: string; summary?: string;
   /** Publication instant; for a source that states only the day, the instant the monitor first saw it on that day
    * ("found"), or just the date when it was found later than that. */
   at: string; timeKind: "published" | "found" | "date"; observedAt?: string;
@@ -101,8 +105,13 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
     if (tickers.length && title) rows.push({ id: `news:${item.id}`, kind: "news", tickers, title, body: ja ? item.impactJa : item.impactEn, at: item.publishedAt, timeKind: "published", observedAt: item.observedAt });
   }
   // One story is one row, naming every watched company it concerns (owner, Oct 17).
+  const wireItems = new Map(Object.values(wire ?? {}).flat().map(item => [item.id, item]));
   for (const story of wireStories(wire, lang, WATCH_TICKERS)) {
-    rows.push({ id: `wire:${story.id}`, kind: "news", tickers: story.tickers, title: story.title, url: story.url, source: story.publisher, at: story.at, timeKind: "published" });
+    const raw = wireItems.get(story.id)?.[ja ? "summaryJa" : "summaryEn"];
+    const summary = typeof raw === "string" ? fitSummary(raw, ja) : undefined;
+    const short = story.short?.trim();
+    rows.push({ id: `wire:${story.id}`, kind: "news", tickers: story.tickers, title: story.title, url: story.url, source: story.publisher, at: story.at, timeKind: "published",
+      ...(short && short !== story.title ? { short } : {}), ...(summary && summary !== story.title ? { summary } : {}) });
   }
   // A monthly sales report (TSMC; owner, Dec 10): not 決算. Its own row kind and the earnings rows' layout, never 「TSMC 月次売上…｜TSMC …」.
   // earningsResults leaves it out (owner pack fix-1213 §6), so it is read here from the briefs themselves.

@@ -6,6 +6,7 @@ import { formatDisplay, zoneLabel } from "@/lib/research/display-time";
 import MarketReactionView from "./market-reaction-view";
 import styles from "./deep-analysis-panel.module.css";
 import { useIdentitySignedIn } from "./identity-provider";
+import ProOverlay from "./pro-overlay";
 
 type State = { status: "loading" } | { status: "locked" } | { status: "unavailable" } | { status: "ready"; items: DeepAnalysis[] };
 
@@ -32,7 +33,14 @@ export default function DeepAnalysisPanel({ lang, ticker, kind }: { lang: Langua
     return () => controller.abort();
   }, [signedIn, kind, ticker]);
   const title = kind === "earnings" ? (ja ? "決算の深掘り分析" : "Earnings deep dive") : (ja ? "経済指標の深掘り分析" : "Indicator deep dive");
-  // Not PRO: nothing at all (FREE members already have the PRO trial; owner decision, Nov 2026).
+  // Not PRO, under the calendar's economic results (owner, Dec 13): the RIZEL'S DESK cover over the panel's own heading and an empty shape.
+  // The analyses themselves never reach this browser: the route answers 401/403 without them (app/api/research/deep-analysis/route.ts).
+  if (state.status === "locked" && kind === "indicator") return <section className={`${styles.panel} ${styles.lockedPanel}`} aria-label={title} data-pro-lock="">
+    <span className={styles.badge}>PRO</span><h3>{title}</h3>
+    <div className={styles.lockedShape} aria-hidden="true"><i /><i /><i /><i /></div>
+    <ProOverlay lang={lang} />
+  </section>;
+  // Elsewhere (a company page's earnings dive), not PRO: nothing at all (FREE members already have the PRO trial; owner decision, Nov 2026).
   if (state.status !== "ready") return null;
   const items = state.items.filter(item => item.kind === kind && (!ticker || item.subject === ticker)).slice(0, 3);
   if (!items.length) return null;

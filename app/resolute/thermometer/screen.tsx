@@ -100,13 +100,11 @@ export function MarketGauge({ locale, snapshot }: { locale: DiagnosisLocale; sna
       <div className={gaugeStyles.fearTicks} aria-hidden="true">{FEAR_BOUNDARIES.map((value, i) => <span key={value} style={{ left: `${(i + 1) * 25}%` }}>{value}%</span>)}</div>
     </div>
     <p className={gaugeStyles.fearDescription}>{fear.description}</p>
-    <p className={`${styles.disclaimer} ${gaugeStyles.fearNote}`}>{t("温度の判定には含めません。", "Not included in the temperature score.")}</p>
   </section>;
   // 4つの位置 (owner, Nov 25; PC and mobile 11): rows 上向き/下向き, columns 冷えている/熱い; the current cell glows with 「いま」.
   // PC shows each meaning in its cell; on the phone a cell shows its meaning below when tapped.
   const positionsCard = (current: number | null) => <section className={`${styles.card} ${desktop ? pc.panel : ""} ${gaugeStyles.positions}`} aria-labelledby="market-positions-heading">
     <h2 id="market-positions-heading">{t("4つの位置", "Four market conditions")}</h2>
-    <p className={styles.muted}>{t("トレンドと相場の温度の組み合わせです。いまの位置が光ります。", "How the trend and the market temperature combine. The current position glows.")}</p>
     <div className={gaugeStyles.positionGrid} role="group" aria-label={t("トレンドと相場の温度", "Trend and market temperature")}>
       <span aria-hidden="true"/><span className={gaugeStyles.axisTop}>{t("冷えている", "Cool")}</span><span className={gaugeStyles.axisTop}>{t("熱い", "Hot")}</span>
       {[0, 2].map(row => [<span key={`r${row}`} className={gaugeStyles.axisSide}>{row === 0 ? t("上向き", "Rising") : t("下向き", "Falling")}</span>,

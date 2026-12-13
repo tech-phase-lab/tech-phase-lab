@@ -8,6 +8,7 @@ import { dateLabel } from "@/lib/research/presentation";
 import { useStockFavorites } from "./use-stock-favorites";
 import { deskCovered } from "@/lib/research/home-desk";
 import styles from "./home-tools.module.css";
+import ProOverlay from "./pro-overlay";
 
 export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: () => void; onWatch: () => void }) {
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
@@ -51,9 +52,7 @@ export default function HomeTools({ lang, onWatch }: { lang: Language; onPro?: (
         <Link href="/research/weekly"><strong>{t("週刊PRO", "PRO Weekly")}</strong><span className={styles.deskSmall}>{t("一週間の変化と展望", "Recap & outlook")}</span><span aria-hidden="true">→</span></Link>
       </div>
       </div>
-      {covered && <Link href="/research/pro" className={styles.deskOverlay}>
-        <span className={styles.overlayCaption}><span className={styles.overlayLabel}>TECH PHASE PRO</span><strong><span className={styles.overlayLock} aria-hidden="true">🔒</span>{t("PRO会員限定", "Exclusive to PRO")}</strong></span>
-      </Link>}
+      {covered && <ProOverlay lang={lang} />}
     </nav>
   </>;
 }
@@ -77,7 +76,7 @@ export function FavoriteResearch({ lang, events, onOpenResearch }: { lang: Langu
   const uncovered = favorites.filter((ticker) => !events.some((event) => event.ticker === ticker));
   return <section className={styles.favoriteResearch} aria-labelledby="favorite-research-title">
     <div className={styles.favoriteHead}><div><p className={styles.favoriteEyebrow}>YOUR WATCHLIST</p><h2 id="favorite-research-title">{t("ウォッチリストの更新", "Watchlist updates")}</h2></div><Link href="/research/watchlist">{t("ウォッチリスト", "Watchlist")} →</Link></div>
-    {!favorites.length ? <div className={styles.favoriteEmpty}><p>{t("銘柄をウォッチリストに追加すると、公開済みリサーチをここで確認できます。", "Add stocks to your watchlist to see published research here.")}</p><Link href="/research/watchlist">{t("ウォッチリストを設定する", "Set up your watchlist")} →</Link></div> : <>
+    {!favorites.length ? <div className={styles.favoriteEmpty}><Link href="/research/watchlist">{t("ウォッチリストを設定する", "Set up your watchlist")} →</Link></div> : <>
       {matches.length ? <ul className={styles.favoriteList}>{matches.slice(0, 3).map((event) => <li key={event.id}><button onClick={() => onOpenResearch(event)}><span className={styles.favoriteTicker}>{event.ticker}</span><span className={styles.favoriteTitle}>{event.title[lang]}</span><time dateTime={event.publishedOn}>{dateLabel(event.publishedOn, lang)}</time><span aria-hidden="true">→</span></button></li>)}</ul> : <p className={styles.favoriteEmptyCopy}>{t("ウォッチリストの銘柄に関する公開リサーチはまだありません。", "No published research is available for your watchlist yet.")}</p>}
       {uncovered.length > 0 && <p className={styles.favoriteCoverage}>{t("公開リサーチ未掲載", "No published research yet")}: {uncovered.join(", ")}</p>}
       <p className={styles.favoriteFoot}>{t("公開済みの過去リサーチです。", "Previously published research.")}</p>

@@ -35,7 +35,7 @@ test("tonight: no video language buttons; the video follows the page language", 
   const screen = read("../app/resolute/tonight/screen.tsx");
   assert.doesNotMatch(screen, /setVideoLanguage|'日本語':'English'|動画の言語/);
   assert.match(screen, /language=locale,video=TONIGHT_VIDEOS\[videoIndex\]\[language\]/);
-  assert.match(screen, /今夜はこの1本を選んでいます/);
+  assert.doesNotMatch(screen, /今夜はこの1本を選んでいます/, "owner order Dec 13: the self-added label is gone");
 });
 
 test("tonight questions: notes and questions break between phrases (no one-character last line)", () => {
@@ -52,7 +52,7 @@ test("similar days: the three boxes stack on a phone without shrinking; no 「�
   const screen = read("../app/resolute/tonight/screen.tsx");
   assert.doesNotMatch(screen, /まだ1か月たっていない|Less than a month ago/);
   assert.match(screen, /h\.recent\.filter\(d=>d\.monthAfterPercent!==null\)/);
-  assert.match(screen, /:drops\?<BigDrops drops=\{drops\} locale=\{locale\} index=\{index\}\/>:null\}/);
+  assert.match(screen, /:drops\?<BigDrops drops=\{drops\} locale=\{locale\}\/>:null\}/);
 });
 
 test("similar days (up night): the list holds only days with a month after them", () => {

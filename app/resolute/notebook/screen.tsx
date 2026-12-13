@@ -61,11 +61,11 @@ function Notebook({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
  let preview:ReturnType<typeof notebookResult>|null=null;
  if(edits)try{preview=notebookResult(adjustNotebook(plan,edits),locale);}catch{/* Invalid edits remain editable. */}
  const editorPanel=<>
-  {edits?<section className={`${styles.card} ${styles.bookEditor}`} ref={editor} tabIndex={-1} aria-label={en?"Adjust my rules":"マイルールの最終調整"}><h2>{en?"Fine-tune my rules":"マイルールを整える"}</h2><p className={styles.muted}>{en?"Purchase levels, amounts and notification settings stay as saved. Review the updated figures below before saving.":"買い増しラインと金額 通知設定はそのまま残します。保存前に変更後の数字を確認してください。"}</p>
+  {edits?<section className={`${styles.card} ${styles.bookEditor}`} ref={editor} tabIndex={-1} aria-label={en?"Adjust my rules":"マイルールの最終調整"}><h2>{en?"Fine-tune my rules":"マイルールを整える"}</h2>
    {([['reserveMonths',en?'Cash cushion (months)':'手をつけずに置く月数'],['perStockCapPct',en?'Limit per stock (%)':'1銘柄の上限（%）']] as const).map(([key,label])=><label className={styles.field} key={key}>{label}<NumberInput decimal value={edits[key]} onValueChange={value=>setEdits({...edits,[key]:value})}/></label>)}
-   <label className={styles.field}>{en?"My stop-loss level (%) · optional":"自分で決める損切りライン（%）任意"}<NumberInput decimal value={edits.stopLossPct??""} onValueChange={value=>setEdits({...edits,stopLossPct:value})}/><span className={styles.muted}>{en?"0.1–99.9% of the total investment amount you entered in the quiz. Leave blank if undecided. No automatic selling.":"0.1〜99.9% 診断に入力した投資額全体に対する下落率です。未定なら空欄にできます。自動売却は行いません。"}</span></label>
+   <label className={styles.field}>{en?"My stop-loss level (%) · optional":"自分で決める損切りライン（%）任意"}<NumberInput decimal value={edits.stopLossPct??""} onValueChange={value=>setEdits({...edits,stopLossPct:value})}/><span className={styles.muted}>{en?"0.1–99.9%":"0.1〜99.9%"}</span></label>
    {([['noBuyConditions',en?'My conditions for holding off':'買わないとき 自分で決めた条件'],['haltConditions',en?'My conditions for pausing':'手を止めるとき 自分で決めた条件']] as const).map(([key,label])=><label className={styles.field} key={key}>{label}<textarea value={edits[key]} onChange={e=>setEdits({...edits,[key]:e.target.value})}/></label>)}
-   <p className={styles.muted}>{en?"One condition per line. Don’t include anyone’s personal details. The conditions you chose in the quiz will stay.":"1行に1件 個人が特定できる情報は書かないでください。診断で選んだ条件はそのまま残ります。"}</p>
+   <p className={styles.muted}>{en?"One condition per line.":"1行に1件"}</p>
    {preview?<dl className={styles.ruleCards}>{preview.rows.slice(0,3).map(row=><div className={styles.ruleCard} key={row.item}><dt>{row.item}</dt><dd>{row.rule}</dd></div>)}</dl>:null}
    <button className={styles.primary} disabled={busy||locked||!preview} onClick={()=>void save()}>{busy?(en?"Saving…":"保存しています…"):(en?"Save my rules":"マイルールを保存する")}</button><button className={styles.ghost} disabled={busy} onClick={()=>setEdits(null)}>{en?"Cancel":"変更をやめる"}</button>
   </section>:null}
@@ -78,7 +78,7 @@ function Notebook({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
  if(desktop)return <div className={pc.content}>
   <header className={pc.head}><div><p className={pc.eyebrow}><b>MY RULES</b>{en?"My rulebook":"マイルール"}</p><h1 className={pc.title}>{en?"A book to return to":"迷った日に開く一冊"}</h1><p className={pc.lead}>{en?"My rules, my resolve":"相場に揺れない私のルール"}</p></div></header>
   <SpreadBook plan={plan} locale={locale} actions={<><button className={styles.primary} disabled={!!edits||busy} onClick={download}>{en?"Save this book":"この一冊を保存する"}</button><button className={styles.secondary} disabled={busy||!!edits} onClick={()=>{setEdits(notebookEdits(plan));setMessage("");}}>{en?"Review my rules":"ルールを見直す"}</button></>}
-   notes={<p className={bp.notes}><span>{en?"Read it anytime, even offline.":"通信なしで読み返せます。"}</span><span>{en?"Keep it somewhere only you can access.":"自分だけが開ける場所に保管してください。"}</span><span>{phrases(result.disclaimer,en)}</span></p>}/>
+   notes={<p className={bp.notes}><span>{phrases(result.disclaimer,en)}</span></p>}/>
   <div className={bp.below}>{editorPanel}</div>
  </div>;
  return <div className={styles.section}>
@@ -86,7 +86,7 @@ function Notebook({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
   <Rulebook plan={plan} locale={locale}/>
   <div className={styles.bookUtility}><button className={styles.secondary} disabled={busy||!!edits} onClick={()=>{setEdits(notebookEdits(plan));setMessage("");}}>{en?"Review my rules":"ルールを見直す"}</button></div>
   {editorPanel}
-  <section className={styles.bookActions}><button className={styles.primary} disabled={!!edits||busy} onClick={download}>{en?"Save this book":"この一冊を保存する"}</button><p>{en?"Read it anytime, even offline.":"通信なしで読み返せます。"}<br/>{en?"Keep it somewhere only you can access.":"自分だけが開ける場所に保管してください。"}</p></section>
+  <section className={styles.bookActions}><button className={styles.primary} disabled={!!edits||busy} onClick={download}>{en?"Save this book":"この一冊を保存する"}</button></section>
   <p className={styles.disclaimer}>{keepTail(result.disclaimer,en)}</p>
  </div>;
 }

@@ -52,7 +52,9 @@ test("the alert APIs start the membership check (and FREE's second monitor read)
   const wire = read("../app/api/research/company-wire/route.ts");
   const wireAt = wire.indexOf("const fullAccess = viewerHasFullNews();");
   assert.ok(wireAt > 0 && wireAt < wire.indexOf('await readMonitorFeed("company-wire"'), "wire: membership starts before the monitor read");
-  assert.match(wire, /fullAccess\.then\(full => full \? null : readMonitorFeed\("news", 500_000, 5_000\)\.then\(raw => \(\{ feed: feedOf\(raw as object\) \}\)\)\.catch\(\(\) => null\)\)/);
+  // Owner, Dec 13: the news feed is read for every viewer (it marks the watched stories ハイテク速報 already shows), alongside the wire read.
+  assert.match(wire, /const newsRead = readMonitorFeed\("news", 500_000, 5_000\)\.then\(raw => \(\{ feed: feedOf\(raw as object\) \}\)\)\.catch\(\(\) => null\);/);
+  assert.ok(wire.indexOf("const newsRead =") < wire.indexOf('await readMonitorFeed("company-wire"'), "wire: the news read starts before the wire read is awaited");
   // FREE without the news feed still sends nothing rather than everything.
   assert.match(wire, /if \(!read\) throw new Error\("News unavailable"\);/);
 });

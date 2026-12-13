@@ -36,7 +36,7 @@ const news = { ok: true, enabled: false, items: [] };
 const selection = freeTechSelection(news, full, now);
 const freeWireAnswer = JSON.parse(JSON.stringify({ ok: true, items: projectFreeWire(full, selection), stockNews: stockNewsWire(full) }));
 
-test("注目トピック has no delay and no five-item limit for FREE; the watched companies are left to ハイテク速報 (owner, Dec 6)", () => {
+test("注目トピック has no delay and no five-item limit for FREE, and shows what PRO sees (owner, Dec 1 and Dec 13)", () => {
   // The limited answer alone would hold none of these fresh stories (that is ハイテク速報's rule).
   assert.equal(stockNewsWire(parseCompanyWire(freeWireAnswer).items).NVDA, undefined, "ハイテク速報's items hold back the fresh NVDA story");
   const wire = parseTopicWire(freeWireAnswer);
@@ -45,10 +45,11 @@ test("注目トピック has no delay and no five-item limit for FREE; the watch
   const pro = topicCards(news, full, "ja");
   assert.deepEqual(free.map(card => card.id), pro.map(card => card.id), "FREE sees exactly what PRO sees");
   assert.ok(free.length > 5, "more than five");
-  assert.deepEqual(free.map(card => card.id), ["wire-a1", "wire-k1", "wire-o1", "wire-i1", "wire-q1", "wire-c1"], "no watched company's story");
-  assert.equal(Date.parse(free[0].at), now - 5 * 60_000, "a five-minute-old story at once");
-  // The home band reads the same unlimited Stock News API rows.
-  assert.deepEqual(homePulseItems(feed, "ja", now, wire, 400).map(item => item.id).slice(0, 3), ["wire-n1", "wire-m1", "wire-a1"]);
+  // Owner, Dec 13: the watched companies' stories are in too (none is in ハイテク速報 from another source here).
+  assert.deepEqual(free.map(card => card.id), ["wire-n1", "wire-m1", "wire-a1", "wire-d1", "wire-t1", "wire-u1", "wire-k1", "wire-o1", "wire-i1", "wire-q1", "wire-c1"]);
+  assert.equal(Date.parse(free[0].at), now - 60_000, "a one-minute-old story at once");
+  // The home band reads the same list, in the same order.
+  assert.deepEqual(homePulseItems(feed, "ja", now, wire, 400).map(item => item.id), free.map(card => card.id));
 });
 
 test("no ハイテク速報 source reaches 注目トピック through the unlimited field", () => {
@@ -68,7 +69,7 @@ test("ハイテク速報's FREE rule is unchanged: 30 minutes behind, newest fiv
   assert.ok(shown.every(row => Date.parse(row.at) <= now - 30 * 60_000), "nothing newer than 30 minutes");
   assert.ok(shown.length <= 5);
   // The routes and the first paint keep the projection for ハイテク速報.
-  assert.match(read("../app/api/research/company-wire/route.ts"), /const home = withoutTopicOnly\(wire\.items\);\n    return Response\.json\(\{ ok: true, items: projectFreeWire\(home, freeTechSelection\(feed, home\)\), stockNews: stockNewsWire\(wire\.items\)/);
+  assert.match(read("../app/api/research/company-wire/route.ts"), /const home = withoutTopicOnly\(items\);\n    return Response\.json\(\{ ok: true, items: projectFreeWire\(home, freeTechSelection\(feed, home\)\), stockNews: stockNewsWire\(items\)/);
   assert.match(read("../app/api/research/news/route.ts"), /feed = projectFreeNews\(feed, freeTechSelection\(feed, wire\)\);/);
   for (const path of ["../app/research/news/flash-page.tsx", "../app/research/companies/company-activity.tsx", "../app/research/use-alerts-unread.ts", "../lib/research/flash-rows.ts"]) {
     assert.doesNotMatch(read(path), /parseTopicWire|stockNews/, `${path} reads only the limited answer`);

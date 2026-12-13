@@ -708,6 +708,17 @@ NEGATION_EN_BROAD = NEGATION_EN + (r"|\b(?:no|none|nor|without|delay(?:s|ed)?|po
 NEGATION_JA = r'しない|しなかった|ではない|でない|せず|否定|見送|ません|なかった|できない'
 NEGATION_JA_BROAD = NEGATION_JA + r'|ない|ず|なし|無し|なく|未|不|非|拒否|撤回|中止|断念|停止|失敗|延期'
 WHETHER_OR_NOT = r'\b(?:whether\s+or\s+not|or\s+not)\b'
+# Dec 13: "Markets Are Freaking Out—and That's Fine With Kevin Warsh" was withheld after three attempts: Japanese says "fine with"
+# in the negative (気にしない, 問題ではない, 問題視せず), and the copy-negated rule read that as an added negation. Only these
+# acceptance phrases are set aside, and only when the English says someone is fine with, unfazed by or shrugging off something;
+# any other negation the copy adds is still rejected.
+ACCEPTANCE_EN = re.compile(
+    r"\b(?:fine|ok|okay|comfortable|happy)\s+(?:with|by)\b|\b(?:is|are|['’]s|['’]re|seems?|looks?)\s+(?:fine|ok|okay)\b"
+    r"|\bun(?:fazed|bothered|worried|troubled|perturbed|daunted)\b|\bshrug(?:s|ged|ging)?\s+off\b|\b(?:stays?|keeps?|remains?)\s+calm\b",
+    re.I)
+ACCEPTANCE_JA = re.compile(
+    r'気に(?:しない|せず|していない|しなかった|留めない|留めず)|(?:問題|心配|懸念|悲観)(?:視)?(?:ではない|でない|はない|ない|しない|せず|していない)'
+    r'|動じ(?:ない|ず|ていない)|慌て(?:ない|ず|ていない)|意に介さ(?:ない|ず)|構わない|悪くない')
 
 
 def _has(pattern, text):
@@ -838,7 +849,8 @@ def validate_negation(text, evidence, negated_scope=None):
     if negated(scope) and not negated(text, broad=True) and _covers_negated_source(text, scope):
         LAST_NEGATION_REJECTION[0] = {'rule': 'source-negated', 'sourceCues': _cues(NEGATION_EN + '|' + NEGATION_JA, evidence)}
         raise ValueError('changed-negation')
-    if negated(text) and not negated(evidence, broad=True):
+    copy = ACCEPTANCE_JA.sub(' ', text) if ACCEPTANCE_EN.search(evidence) else text
+    if negated(copy) and not negated(evidence, broad=True):
         LAST_NEGATION_REJECTION[0] = {'rule': 'copy-negated', 'copyCues': _cues(NEGATION_EN + '|' + NEGATION_JA, text)}
         raise ValueError('changed-negation')
 

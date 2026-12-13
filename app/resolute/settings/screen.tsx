@@ -16,7 +16,7 @@ import SectionHeading from "../section-heading";
 import { recall, remember } from "@/lib/resolute/view-memory";
 
 const copy = {
-  ja: { title: "言語とタイムゾーン", intro: "RESOLUTEで使う言語と、日時を表示する地域を設定します。",
+  ja: { title: "言語とタイムゾーン",
     language: "言語", choose: "選択してください", zone: "タイムゾーン",
     device: "端末のタイムゾーンを使う", deviceError: "端末の地域を取得できませんでした。一覧から選んでください。",
     save: "設定を保存", saving: "保存しています…", loading: "設定を読み込んでいます…",
@@ -26,7 +26,7 @@ const copy = {
     saveError: "保存を確認できませんでした。保存済みの設定を再読込して確認してください。",
     reload: "保存済みの設定を再読込", login: "設定を保存するにはログインしてください。",
     account: "ログイン画面へ", afterLogin: "ログイン後にこの画面へ戻り、設定を再読込してください。" },
-  en: { title: "Language & time zone", intro: "Choose the language for RESOLUTE and the time zone used to display dates and times.",
+  en: { title: "Language & time zone",
     language: "Language", choose: "Please select", zone: "Time zone",
     device: "Use this device’s time zone", deviceError: "We couldn’t detect your time zone. Please choose one from the list.",
     save: "Save settings", saving: "Saving…", loading: "Loading settings…",
@@ -144,7 +144,7 @@ export default function SettingsScreen({ identityReady = true }: { identityReady
   // Phone design (owner, Nov 25 §19): the shared top bar, the heading, language as round buttons, the time zone and save;
   // adding to the home screen as three numbered steps.
   const content = <>
-    <SectionHeading label="SETTINGS" title={c.title} description={c.intro} id="settings-heading" />
+    <SectionHeading label="SETTINGS" title={c.title} id="settings-heading" />
     <section className={d.card} aria-labelledby="settings-heading" aria-busy={busy}>
       {phase === "loading" || !identityReady ? <p role="status" className={styles.hint}>{c.loading}</p> : null}
       {phase === "signed-out" ? <div className={styles.notice}><p>{c.login}</p>

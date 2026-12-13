@@ -77,7 +77,7 @@ test("watchlist: signed-out note from the first HTML, the toolbar in the loading
   assert.match(page, /export default function WatchlistPage\(\)/);
   assert.match(page, /initialNow=\{requestTime\(\)\}/);
   const list = read("app/research/watchlist/watchlist.tsx");
-  assert.match(list, /const minute = useMinute\(initialNow\);/);
+  assert.match(list, /const minute = useMinute\(initialNow, \{ freshOnClient: true \}\);/);
   assert.match(list, /const listsRead = !\(!ready && \(status === "loading" \|\| status === "guest"\)\);/);
   assert.equal(list.match(/\{toolbar\}/g)?.length, 2);
   assert.equal(ROW_HOLD_MS, 4_000); // speed-1209: long enough for a phone's first price answer (tests/speed-startup-1209.test.mjs)

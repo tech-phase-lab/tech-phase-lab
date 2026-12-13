@@ -62,12 +62,14 @@ test("the home list asks for the Stock News API stories; the Top Topics page and
   assert.match(feed, /\(ja \? "公式発表" : "Official releases"\)/);
   assert.doesNotMatch(feed, /ニュース・企業の動き/);
   assert.match(panel, /const stockOnly = stockNews && !officialOnly && !generalOnly;/);
-  assert.match(panel, /const stockStories = stockOnly \? homeStockStories\(wire, lang\) : \[\];/);
+  // Owner, Dec 13: the home list is 注目トピック's list (topicCards), in its order.
+  assert.match(panel, /const stockStories = stockOnly \? topicCards\(data, wire, lang\) : \[\];/);
+  assert.match(panel, /\.\.\.\(stockOnly \? stockStories\.map\(card => \(\{ kind: "topic" as const, card, at: card\.at \}\)\) : \[\]\),/);
   assert.match(panel, /\.\.\.\(stockOnly \? \[\] : official\)\.map\(/);
   assert.match(panel, /const news = officialOnly \|\| stockOnly \? \[\] :/);
   assert.match(panel, /const market = officialOnly \|\| generalOnly \|\| stockOnly \? \[\] :/);
   assert.match(panel, /const originalPreview = officialOnly \|\| generalOnly \|\| stockOnly \? \[\] :/);
-  assert.match(panel, /\(stockOnly \? stockStories : wireStories\(withoutTopicOnly\(wire\), lang\)\)/);
+  assert.match(panel, /officialOnly \|\| generalOnly \|\| stockOnly \? \[\] : wireStories\(withoutTopicOnly\(wire\), lang\)/);
   assert.doesNotMatch(read("../app/research/general-news/screen.tsx"), /stockNews/);
 });
 
@@ -100,7 +102,7 @@ test("the top band is pinned to the Stock News API rows: every topic, newest fir
   for (const path of ["../lib/research/news-pulse-items.ts", "../lib/research/home-stock-news.ts", "../app/research/research-pulse.tsx"]) {
     assert.doesNotMatch(read(path), /FREE_FLASH_DELAY_MS|FREE_FLASH_LIMIT|freeTechSelection|projectFree/, `${path} applies no FREE delay or limit`);
   }
-  assert.match(read("../lib/research/news-pulse-items.ts"), /return newsPulseItems\(undefined, lang, now, homeStockWire\(wire\), limit\)/);
+  assert.match(read("../lib/research/news-pulse-items.ts"), /return topicCards\(feed \?\? null, wire, lang\)\.map\(/);
   assert.match(read("../app/research/research-pulse.tsx"), /homePulseItems\(feed, lang, now, wire, PULSE_POOL/);
 });
 
@@ -153,8 +155,8 @@ test("TV clips and press releases stay off 注目トピック, the home band and
     ["エヌビディアが新Blackwell発表", "シスコが売上見通し引き上げ", "OpenAIとAnthropicがAI抑制に代償", "米国債利回りが連銀利上げ期待で上昇"]);
   assert.deepEqual(homeStockStories(items, "ja").map(story => `wire-${story.id}`), expected, "the home list leaves out the same items");
   assert.equal(homeStockWire(items), homeStockWire(items), "the same feed gives the same object");
-  // Owner, Dec 6: 注目トピック also leaves out the watched companies' stories (NVDA's release), which belong to ハイテク速報.
-  assert.deepEqual(topicCards(feed, items, "ja").map(card => card.id), expected.filter(id => id !== "wire-nvda"), "注目トピック leaves out the same items");
+  // Owner, Dec 13: 注目トピック is the same list (NVDA's release is not in ハイテク速報 from another source, so it stays).
+  assert.deepEqual(topicCards(feed, items, "ja").map(card => card.id), expected, "注目トピック: the same items in the same order");
   // The large-cap list of Dec 1 is gone; the home loads no ticker universe.
   assert.doesNotMatch(read("../lib/research/home-stock-news.ts") + read("../lib/research/topic-noise.ts"), /^import .* from "\.\/(?:value-check-universe|home-release-tickers)\.json"/m);
 });
@@ -163,8 +165,9 @@ test("TV clips and press releases stay off 注目トピック, the home band and
 // (WSJ on Vail Resorts, 「ベイルは冬の成否をかけ突進中」), a column (Barron's 「レビュー＆プレビュー：ベビーバウンス」) and a headline without
 // a subject (WSJ's round-up "Stocks Stabilize After Big Drop" = 「大幅下落後に株価が安定」) stay off the home. The rows of the 12/12
 // production feed (company-wire, read-only).
-test("Dec 12: uncovered companies, columns and subject-less headlines filed under 市場 stay off the home band and list", async () => {
+test("Dec 12: uncovered companies, columns and subject-less headlines filed under 市場 stay off the home band and list (and 注目トピック, Dec 13)", async () => {
   const { homeMarketNoise, homeStockNoise, homeStockStories } = await import("../lib/research/home-stock-news.ts");
+  const { topicCards } = await import("../lib/research/topics.ts");
   const { topicNoise } = await import("../lib/research/topic-noise.ts");
   const mkt = (id, titleEn, titleJa, summaryEn, publisher, minutes) => ({ ...row(id, titleEn, titleJa, "stocknews", minutes, null), publisher, summaryEn });
   const DROP = [
@@ -192,7 +195,7 @@ test("Dec 12: uncovered companies, columns and subject-less headlines filed unde
   // Only market rows: a covered company's own news (filed under its ticker) is never judged by these rules.
   assert.equal(homeMarketNoise("Vail Is Hurtling Toward a Make-or-Break Winter", ["MTN"], "ベイルは冬の成否をかけ突進中", "the resort company"), null);
   assert.equal(homeMarketNoise("Micron agrees to buy a unit of a rival", ["MU", "MKT"], "マイクロン、同業の部門を買収", "x"), null);
-  // 注目トピック's own rule (topicNoise) is unchanged; the home adds these rules.
+  // topicNoise itself is unchanged; homeStockNoise adds these rules, and topicCards (all three places) applies homeStockNoise.
   assert.equal(topicNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"]), null);
   assert.equal(homeStockNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"], { titleJa: "レビュー＆プレビュー：ベビーバウンス" }), "column");
   // The home list and the LIVE band: the dropped rows are gone, the kept market rows and the company rows stay.
@@ -204,7 +207,9 @@ test("Dec 12: uncovered companies, columns and subject-less headlines filed unde
   for (const [, , ja] of DROP) assert.ok(!shown.includes(ja), ja);
   for (const [, , ja] of KEEP) assert.ok(shown.includes(ja), ja);
   assert.ok(shown.includes("エヌビディア、メタから大型受注"));
+  // Owner, Dec 13: the LIVE band, the home list and 注目トピック are one list, and these rows stay off all three.
   const band = homePulseItems(feed, "ja", now, items, 20).map(item => item.title);
-  for (const [, , ja] of DROP) assert.ok(!band.includes(ja), ja);
+  assert.deepEqual(band, topicCards(feed, items, "ja").map(card => card.title).slice(0, 20));
+  for (const [, , ja, , , why] of DROP) assert.equal(band.includes(ja), why === "no-subject", ja);
   assert.ok(band.includes("エヌビディア、メタから大型受注") && band.includes("ニューヨーク連銀が準備資産購入を再開へ"));
 });

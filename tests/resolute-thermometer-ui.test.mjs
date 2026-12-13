@@ -64,7 +64,8 @@ test('actual gauge switches indices immediately, clears missing readings and iso
     assert.ok(html.includes(`left:clamp(10px, ${left}%, calc(100% - 10px))`));
     for(const tick of ['15%','20%','30%'])assert.ok(html.includes(`>${tick}</span>`));
     assert.ok(html.includes(locale==='ja'?'相場がどれだけ荒れているかを表す数字です。VIX指数と同じ目盛りで見られて、数字が大きいほど荒れています。':'Shows how rough the market is. It reads on the same scale as the VIX — the higher the number, the rougher the market.'));
-    assert.ok(html.includes(locale==='ja'?'温度の判定には含めません。':'Not included in the temperature score.'));
+    // Owner order Dec 13: the line under the fear-index card is gone (the method note keeps its own wording).
+    assert.ok(!html.includes(locale==='ja'?'>温度の判定には含めません。<':'>Not included in the temperature score.<'));
     const text=html.replace(/<[^>]+>/g,'');for(const label of bands)assert.ok(text.includes(label),label);
    }
    state.values=[];

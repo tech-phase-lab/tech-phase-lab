@@ -11,8 +11,8 @@ export function freeFlashRows(rows: readonly FlashRow[], now = Date.now()): Flas
     .filter(row => flashInstant(row) <= cutoff)
     .sort((a, b) => flashInstant(b) - flashInstant(a) || a.id.localeCompare(b.id))
     .slice(0, FREE_FLASH_LIMIT)
-    // Headline only: no summary, no linked text.
-    .map(({ body: _body, url: _url, ...row }) => row);
+    // Headline only: no summary, no linked text. The one-line headline stays: it is a headline (wire-long-1213).
+    .map(({ body: _body, url: _url, summary: _summary, ...row }) => row);
 }
 
 /** The same window for any newest-first list that carries a timestamp (the company page's monitor uses it too):

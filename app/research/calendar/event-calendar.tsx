@@ -9,12 +9,10 @@ import { useResearchLanguage } from "../use-research-language";
 import ResearchToolShell from "../research-tool-shell";
 import styles from "../research-tools.module.css";
 import calendarStyles from "./event-calendar.module.css";
-import { calendarInsight } from "./calendar-insights";
 import EconomicResultsPanel, { reportedRows, uniqueBriefs } from "./economic-results-panel";
 import { zoneFor } from "@/lib/research/display-time";
 import type { FirstCalendar } from "@/lib/research/calendar-first-paint";
 import { checkedBriefs } from "@/lib/research/earnings-results-history";
-import { keepTail } from "../../keep-tail";
 
 const earningsFocus: Record<string, { ja: string; en: string }> = {
   MU: { ja: "注目点：DRAM・NANDの売上と価格動向／粗利益率／HBMと設備投資／次四半期の会社見通し", en: "Watch: DRAM/NAND revenue and pricing; gross margin; HBM and capex; next-quarter guidance." },
@@ -24,12 +22,6 @@ const earningsFocus: Record<string, { ja: string; en: string }> = {
   NFLX: { ja: "注目点：売上成長／営業利益率／広告事業の進捗／フリーキャッシュフローと見通し", en: "Watch: revenue growth; operating margin; advertising progress; free cash flow and guidance." },
   ADBE: { ja: "注目点：継続収益の成長／部門別売上／利益率／AI製品の収益化と会社見通し", en: "Watch: recurring-revenue growth; segment revenue; margins; AI monetization and guidance." },
 };
-
-function IndicatorGuide({ id, lang }: { id: string; lang: "ja" | "en" }) {
-  const guide = calendarInsight(id, lang);
-  if (!guide) return null;
-  return <dl className={calendarStyles.insights}><dt>{lang === "ja" ? "どんな指標？" : "What it is"}</dt><dd>{guide.what}</dd><dt>{lang === "ja" ? "見るポイント" : "What to watch"}</dt><dd>{guide.watch}</dd><dt>{lang === "ja" ? "読み方" : "How to read it"}</dt><dd>{guide.reading}</dd></dl>;
-}
 
 /** `initial`: the posted results and the minute the server drew the page (lib/research/calendar-first-paint.ts). */
 /** `drawnAt`: the minute the server drew the page, given even when the results could not be read in time (the rows' places are then kept). */
@@ -94,7 +86,6 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
           <span className={calendarStyles.expand} aria-hidden="true">＋</span>
         </summary>
         <div className={calendarStyles.eventDetails}>
-          <IndicatorGuide id={event.id} lang={lang} />
           {event.note && <p>{event.note[lang]}</p>}
           {event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}
           <details className={calendarStyles.sourceDetails}><summary>{t("日時・出典", "Time & source")}</summary><small>{stamp(event.startsAt, zone)} · {zoneLabel(zone)} · {calendarDateKey(event.startsAt, zone).slice(0, 4)}<br />{stamp(event.startsAt, otherZone)} · {zoneLabel(otherZone)}</small>
@@ -108,7 +99,7 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
       <ol className={calendarStyles.agenda}>{visibleDateOnly.map((event) => <li key={event.id}><details>
         <summary><time dateTime={event.date}>{dayLabel(event.date)}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={calendarStyles.eventDetails}>
-          <IndicatorGuide id={event.id} lang={lang} />{event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}<p>{event.note?.[lang] ?? t("公式掲載日です。時刻未公表のためET/JSTへの日付換算はしていません。", "Official calendar date; not converted to ET/JST because no time has been confirmed.")}</p><details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{dayLabel(event.date, true)}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
+          {event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}{event.note?.[lang] ? <p>{event.note[lang]}</p> : null}<details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{dayLabel(event.date, true)}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
       </details></li>)}</ol></>}
 
     </section>
@@ -119,7 +110,5 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
         <div className={calendarStyles.coverageList} tabIndex={0} role="region" aria-label={t("決算の追跡対象一覧", "Companies covered")}><ul>{coverage.map((company) => <li key={company.ticker}><a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.name}</a></li>)}</ul></div>
       </details>
     </section>
-    {/* wrap-fix-1208: where the note still wraps, its last words go down together (never "members." alone). */}
-    <p className={calendarStyles.publicationNote}>{keepTail(t("公式発表の確認結果と数値速報を掲載。決算速報のスマホ通知はPRO会員向けです。", "Results checked against official releases, plus early figures. Earnings push notifications are available to PRO members."), lang !== "ja")}</p>
   </ResearchToolShell>;
 }

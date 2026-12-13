@@ -36,11 +36,15 @@ export const startupQuotesUrl = (tickers: string[]) => `/api/research/market/quo
 
 type Reply = { ok: boolean; status: number; body: Record<string, unknown> };
 let favorites: { at: number; reply: Promise<Reply> } | null = null;
-/** The account's lists read when the link was touched, once and only while fresh; null otherwise. */
+/** The account's lists read when the link was touched, or with the page's first HTML (lib/research/quote-startup.ts, watchlist-speed-1213),
+ * once and only while fresh; null otherwise. */
 export function takeWarmFavorites(): Promise<Reply> | null {
   const held = favorites;
   favorites = null;
-  return held && Date.now() - held.at < FAVORITES_WARM_MS ? held.reply : null;
+  if (held && Date.now() - held.at < FAVORITES_WARM_MS) return held.reply;
+  const first = typeof window === "undefined" ? undefined : window.__techPhaseFavoritesStartup;
+  if (first) delete window.__techPhaseFavoritesStartup;
+  return first && Date.now() - first.startedAt < FAVORITES_WARM_MS ? first.reply : null;
 }
 
 function startQuotes(tickers: string[]) {

@@ -192,7 +192,6 @@ export default function CompanyActivity({ ticker, lang, sample, openOnComputer =
         {live ? <StockNewsBell ticker={ticker} ja={ja} full={full} /> : <span />}
         <span>{checkedAt ? `${ja ? "更新" : "Updated"} ${clock(checkedAt, lang)} ${zoneLabel(lang)}` : ""}</span>
       </div>
-      {data && <p className={styles.fine}>{ja ? "配信済み情報を自動確認。未取得の情報・全期間の履歴は含みません。" : "Auto-checking published updates; excludes uncollected information and older history."}</p>}
     </div>
   </section></>;
 }

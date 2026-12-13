@@ -54,7 +54,7 @@ test("the market page is the design's board: SPY / QQQ / DIA cards, five categor
   const periods = await read("lib/research/market-board-periods.ts");
   for (const label of ["5分", "15分", "1日", "1ヶ月", "6ヶ月", "1年", "1時間", "3時間", "1週間", "5年"]) assert.ok(periods.includes(`ja: "${label}"`), label);
   assert.match(board, /PRIMARY_PERIODS/); assert.match(board, /その他/); assert.match(board, /そのほかの足と期間/); assert.match(board, /DEFAULT_PERIOD/);
-  assert.match(board, /maPeriods=\{\[25, 75\]\}/); assert.match(board, /S&P500に連動/); assert.match(board, /ETFの価格です/);
+  assert.match(board, /maPeriods=\{\[25, 75\]\}/); assert.match(board, /S&P500に連動/); assert.doesNotMatch(board, /ETFの価格です/);
   const data = await read("lib/research/market-data.ts");
   for (const id of ["SMH", "SOXX", "GBP/USD", "BTC/USD", "XAU/USD", "XCU/USD"]) assert.match(data, new RegExp(`(?:"${id}"|\\b${id}):\\s*\\{`), id);
   assert.match(data, /prepost: "true"/); assert.doesNotMatch(data, /interval: "1min"/);

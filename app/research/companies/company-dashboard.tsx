@@ -96,7 +96,6 @@ export default function CompanyDashboard({ profile, companies }: { profile: Comp
 
       <section id="history" className={styles.section}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>04 / RELEASE HISTORY</p><h2>{t("発表を、時系列でつなぐ", "Connect the disclosures over time")}</h2></div><span aria-live="polite">{filtered.length} {t("件の記録", "research records")}</span></div>
-        <p className={styles.sectionNote}>{t("日付は資料の発表日です。企業の公式発表と第三者の調査・評価を区別して表示します。選んだ資料の記録で、すべてのニュースを網羅していません。", "Dates refer to publication. Company announcements are labeled separately from third-party research and ratings. This is a selected research history, not a complete news feed.")}</p>
         {availableTopics.length > 1 && <div className={styles.topicFilters} role="group" aria-label={t("履歴を絞り込み", "Filter history")}><button aria-pressed={topic === "all"} onClick={() => setTopic("all")}>{t("すべて", "All")}</button>{availableTopics.map((kind) => <button key={kind} aria-pressed={topic === kind} onClick={() => setTopic(kind)}>{kinds[kind]}</button>)}</div>}
         <ol className={styles.timeline}>{filtered.map((event) => <li key={event.id}>
           <div className={styles.timelineDate}><time dateTime={event.publishedOn}>{dateLabel(event.publishedOn, lang)}</time><span>{kinds[event.kind]}</span></div>
