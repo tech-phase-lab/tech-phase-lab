@@ -479,7 +479,7 @@ test('LP: bank allowed → the sheet has 銀行振込 and that row posts the ban
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await click(e, document.querySelector('[data-buy]'));
     assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
-    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment methodCardVISA・Mastercard・JCB・AMEX・DinersRenews automatically on the same card after one year\. The renewal payment is ¥5,980, or ¥3,980 for PRO members\. You can stop it on your account page until the day before\.¥(7,980|9,800)Charged in Japanese yen\. About \$(59|69); your card company sets the exact rate\.›PayPalPay with your PayPal accountDoesn’t renew automatically\. We’ll email you at least 30 days before it expires\.›/);
+    assert.match(document.querySelector('[data-pay-sheet]').textContent, /Payment methodCardVISA・Mastercard・JCB・AMEX・Diners¥(7,980|9,800)Charged in Japanese yen\. About \$(59|69); your card company sets the exact rate\.›PayPalPay with your PayPal account›/);
     assert.equal([...document.querySelectorAll('a')].some(a => a.textContent === 'お振込のご案内を見る'), false);
     await React.act(async () => e.root.unmount()); e.dom.window.close();
   } finally {

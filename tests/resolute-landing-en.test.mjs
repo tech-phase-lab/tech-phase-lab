@@ -24,7 +24,7 @@ test("the English landing copy is the approved wording (owner, Dec 5: the Englis
     "Turn your rules into a lock screen wallpaper and take them everywhere.", "Your quiz answers become a book of your own", "Every rule from your quiz, gathered in one book. Open it when you’re second-guessing yourself.",
     "5:00 PM", "Tap to open Today's alert", "Close",
     "Warm", "TP Large Cap 100", "Cold", "Closing-price Alerts",
-    "Add up to 5 U.S. stocks. When a stock’s U.S. closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day.",
+    "When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day.",
     "Follow-up Note", "Turn it on and you get one short note the day after an alert, at your chosen alert time. It recaps the alert and what you planned, so you can read it with a clear head.", "Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective.",
     "See all →", "US Commerce Dept. plans wider limits on AI chip exports to China", "A major cloud provider scales back its data center spending plan", "A Moment to Breathe", "From RIZEL", "1:05",
     "When the Market Tumbles", "A short video from RIZEL and the \"won't do\" list you made, on one screen. A reminder that you don't have to decide tonight.",

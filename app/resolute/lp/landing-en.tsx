@@ -128,7 +128,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      <div className={s.thermo} aria-hidden="true"><p className={s.thermoLab}>Market Gauge</p><p className={s.thermoWord}>Warm</p><p className={s.thermoIdx}>TP Large Cap 100</p><div className={s.track}><i style={{ left: "66%" }} /></div><p className={s.thermoEnds}><span>Cold</span><span>Hot</span></p></div>
      </div>
      <div className={s.featureGrid}>
-     <Feature title="Closing-price Alerts" text="Add up to 5 U.S. stocks. When a stock’s U.S. closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day." />
+     <Feature title="Closing-price Alerts" text="When a stock’s closing price reaches a downside or upside level you’ve set, you get a phone notification at your chosen delivery time (U.S. Eastern Time). No need to watch the market all day." />
      <Feature title="Follow-up Note" text="Turn it on and you get one short note the day after an alert, at your chosen alert time. It recaps the alert and what you planned, so you can read it with a clear head." />
      <Feature title="Market Gauge" text="Shows how cool or hot the market is on a five-point scale. Helps you put market moves in perspective." />
      </div>

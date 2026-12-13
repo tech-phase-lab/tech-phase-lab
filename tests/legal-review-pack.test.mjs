@@ -119,8 +119,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
   // Owner, Dec 2: 「PayPal」 on the first line, the card / bank words smaller under it (no break mid-phrase at 390px).
   assert.ok(live.includes(`<dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd>`));
-  // A card or bank order names its own method (audit resolute-promise-1213 #11); a PayPal order keeps the PayPal words.
-  assert.ok(live.includes(`order.provider==="bank"?(en?"Bank transfer":"銀行振込"):en?"${PE}":"${PM}"}</dd>`));
+  assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
   const CARD_JA = "カードはVisa、Mastercard、JCB、American Express、Diners Clubが使え、日本円で決済します。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。";
   const CARD_EN = "We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.";
   assert.ok(termsJa.includes(`3. 支払方法は、クレジットカード、PayPal、銀行振込です。${CARD_JA}`) && termsJa.includes(`1. PROプランの料金は、クレジットカードかPayPalで支払います。${CARD_JA}月額は毎月`));
@@ -148,8 +147,7 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
   // The RESOLUTE checkout screen may offer ROBOT PAYMENT bank transfer (owner pack resolute-bank-1209); the legal texts are unchanged.
   const mail = read("../services/resolute-api/payments/recovery.mjs");
-  // The payment row names 銀行振込 when it is offered (audit resolute-promise-1213 #11); the transfer details stay in the choice box.
-  assert.ok(!/振込手数料|振込先/.test(live), "live: no bank-transfer details in the checkout screen itself (the choice box says them)");
+  assert.ok(!/銀行振込|振込手数料|振込先/.test(live), "live: no bank-transfer wording in the checkout screen itself (the choice box says it)");
   // Owner, Dec 9: bank transfer is named in the Japanese terms (第19条) and the RESOLUTE 特商法 table only; PRO and English stay without it.
   // Owner, Dec 13: 第21条 also names it (PayPal and bank transfer do not renew automatically).
   assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"), termsJa.indexOf("## 第21条")) + termsJa.slice(termsJa.indexOf("## 第22条"))));
