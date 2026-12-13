@@ -27,7 +27,9 @@ const kana = (name: string, text: string) => new RegExp(`[${KANA}]`).test(name[0
 // Named in either script (a check of both spellings, not a language fallback).
 const latinNamed = (e: GlossaryEntity, text: string) => e.en.some(n => latin(n, text));
 const kanaNamed = (e: GlossaryEntity, text: string) => e.ja.some(n => kana(n, text));
-const named = (e: GlossaryEntity, text: string) => latinNamed(e, text) || kanaNamed(e, text);
+// A person's surname alone counts as naming them (「フアン氏」 for Jensen Huang): the part after the last ・.
+const surnameNamed = (e: GlossaryEntity, text: string) => e.ja.some(n => n.includes('・') && [...(n.split('・').pop() ?? '')].length >= 2 && kana(n.split('・').pop() as string, text));
+const named = (e: GlossaryEntity, text: string) => latinNamed(e, text) || kanaNamed(e, text) || surnameNamed(e, text);
 const jaNamed = (e: GlossaryEntity, text: string) => e.ja.some(n => /[^\x00-\x7f]/.test(n) && kana(n, text));
 
 /** What is wrong with the Japanese ``ja`` for the English ``en`` (either may be the source): a listed name the other text does not

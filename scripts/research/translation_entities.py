@@ -64,8 +64,14 @@ def _kana(name, text):
     return name in text
 
 
+def _surnames(entity):
+    """A person's surname alone counts as naming them (「フアン氏」 for Jensen Huang): the part after the last ・."""
+    return [n.rsplit('・', 1)[1] for n in entity.get('ja', []) if '・' in n and len(n.rsplit('・', 1)[1]) >= 2]
+
+
 def _named(entity, text):
-    return any(_latin(n, text) for n in entity.get('en', [])) or any(_kana(n, text) for n in entity.get('ja', []))
+    return (any(_latin(n, text) for n in entity.get('en', [])) or any(_kana(n, text) for n in entity.get('ja', []))
+            or any(_kana(n, text) for n in _surnames(entity)))
 
 
 def _ja_named(entity, text):
