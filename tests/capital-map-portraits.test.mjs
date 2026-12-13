@@ -17,3 +17,17 @@ test("capital map portraits are small local files, with their credit and licence
     else assert.ok(credit && license && /^https:\/\/commons\.wikimedia\.org\//.test(source), key);
   }
 });
+
+test("every company and fund manager portfolio has a leader profile, and a portrait unless no free photo was found", async () => {
+  const files = ["capital-map-disclosures.json", "capital-map-corporate.json", "capital-map-additional-corporate.json", "capital-map-additional-managers.json"];
+  const portfolios = (await Promise.all(files.map(async file => (await import(`../lib/research/${file}`, { with: { type: "json" } })).default))).flat();
+  // Checked 2026-12-13: Wikimedia Commons has no freely licensed photo of these leaders.
+  const withoutFreePhoto = new Set(["viking", "merck", "regeneron"]);
+  const leaders = portfolios.filter(item => item.kind === "corporate" || item.kind === "manager").map(item => item.id.split("-")[0]);
+  assert.ok(leaders.length >= 25);
+  for (const key of leaders) {
+    const profile = capitalProfiles[key];
+    assert.ok(profile, `${key}: profile`);
+    assert.equal(Boolean(profile.portrait), !withoutFreePhoto.has(key), `${key}: portrait`);
+  }
+});

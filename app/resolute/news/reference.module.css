@@ -82,3 +82,13 @@
 .renew{display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--gold-ink);font-weight:700;font-size:15px;padding:13px 24px;border-radius:999px}
 /* When the story was published (owner, Dec 1): small, under the source. */
 .when{display:block;margin-top:2px;font-size:12px;line-height:1.6;color:var(--sub);letter-spacing:0;font-variant-numeric:tabular-nums}
+/* 今日やること, the home card's day (today-block.tsx): the headline on one line from 360px up, the task rows as on the home card. */
+.today .todayHead { font-size:clamp(20px,6.1vw,26px); line-height:1.4; }
+.todayTasks { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; text-align:left; }
+.todayTasks > li { border-top:1px solid var(--okl); }
+.todayTasks > li > :is(a,div) { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:10px 0; font-size:14px; color:var(--ink); text-decoration:none; }
+.todayTasks > li > :is(a,div) span { min-width:0; }
+.todayTasks > li > :is(a,div) b { flex:none; font-size:13px; font-weight:700; color:var(--ok); white-space:nowrap; }
+.todayTasks > li > a i { flex:none; font-style:normal; color:var(--ok); }
+.todayList { list-style:none; margin:0 0 10px; padding:0; font-size:13px; }
+.todayList li { display:grid; grid-template-columns:4.5em 3.5em 1fr; gap:8px; }
