@@ -11,7 +11,7 @@ import {createCachedSplitLoader,createDailyCloseStore} from '../../lib/resolute/
 import {createSplitLoader} from '../../lib/research/stock-splits.ts';
 import {fetchDailyBatch,SYMBOL} from '../../lib/resolute/twelve-daily.ts';
 import {leaseFromEnv,unpacedLease} from '../../lib/resolute/twelve-lease.ts';
-import {latestRiskDate,parseRiskArticle,isLegacyRiskArticle} from '../../lib/resolute/risk.ts';
+import {latestRiskDate,dailyRunStart,parseRiskArticle,isLegacyRiskArticle} from '../../lib/resolute/risk.ts';
 import {safeThermometerSnapshot,thermometerSession} from '../../lib/resolute/thermometer-runtime.ts';
 import {fixedTodayPlan,TODAY_WORDING_RULES} from '../../lib/resolute/today-plan.ts';
 import {firstDropPct} from '../../lib/resolute/first-line.ts';
@@ -191,7 +191,16 @@ export async function readShockGauge(pool,now){
  return today?{state:'ready',articles:today}:{state:'unavailable',articles:[]};
 }
 
-/** The whole run. Idempotent per (member, market date): a stored plan is never replaced; a crash resumes where it stopped. */
+/** When the edition the plan reads (readShockGauge) began: its day's run hour in JST (08:00), as an ISO time; null without one.
+ * A stored plan created before it was built from an older edition (owner, Dec 14: Sat/Sun/Mon share one U.S. close, and Monday's
+ * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. */
+export function shockEditionStart(shock,now){
+ const day=shock?.state==='previous'?shock.edition:shock?.state==='ready'?latestRiskDate(now):null;
+ return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)?new Date(dailyRunStart(day)).toISOString():null;
+}
+
+/** The whole run. Idempotent per (member, market date) and Shock Gauge edition: a stored plan is kept unless it was created
+ * before the current edition began (then it is built again, the same way, and replaces it); a crash resumes where it stopped. */
 export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=createDailyBars(),splitLoader=null,source=entitlementSource(),
  onlyUserIds=null,maxMembers=5000,concurrency=3,log=line=>console.log(JSON.stringify(line)),tonight=null}){
  const session=thermometerSession(now);
@@ -206,8 +215,9 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
  const rows=(await pool.query(`SELECT clerk_user_id,plan,updated_at FROM resolute.plans WHERE plan IS NOT NULL
   AND ($2::text[] IS NULL OR clerk_user_id=ANY($2::text[])) ORDER BY clerk_user_id LIMIT $1`,[maxMembers+1,onlyUserIds?.length?onlyUserIds:null])).rows;
  const report={state:'done',session,shock:shock.state,members:Math.min(rows.length,maxMembers),incomplete:rows.length>maxMembers,
-  ai:0,fixed:0,existing:0,notEntitled:0,invalidPlan:0,errors:0,regenerated:0,estimate:0,estimateMissing:{},rejections:{},inputTokens:0,outputTokens:0,tonight:{}};
+  ai:0,fixed:0,existing:0,rebuilt:0,notEntitled:0,invalidPlan:0,errors:0,regenerated:0,estimate:0,estimateMissing:{},rejections:{},inputTokens:0,outputTokens:0,tonight:{}};
  const queue=rows.slice(0,maxMembers);
+ const editionStart=shockEditionStart(shock,now);
  // Every watched symbol's closes for the run at once (shared copy, then batched provider reads), not one request per member and symbol.
  if(typeof bars.prime==='function'&&queue.length){
   const ids=queue.map(r=>r.clerk_user_id);
@@ -220,7 +230,9 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   const id=row.clerk_user_id;
   // The HQ audit account is a member here too (owner, Nov 30): its own plan only, like any member.
   if(!isOwnerAccount(id)&&!isHqAuditAccount(id)&&!(await readEntitlementSnapshot(pool,id,source)).view.canUseTools){report.notEntitled++;return;}
-  if((await pool.query('SELECT 1 FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date=$2',[id,session])).rows.length){report.existing++;return;}
+  // A plan for this session is kept, unless it was built before the current Shock Gauge edition began (owner, Dec 14).
+  const prior=(await pool.query('SELECT coalesce(created_at < $3::timestamptz,false) AS older FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date=$2',[id,session,editionStart])).rows[0];
+  if(prior&&!prior.older){report.existing++;return;}
   let plan;try{plan=parsePlan(row.plan);}catch{report.invalidPlan++;return;}
   const settingsRow=(await pool.query('SELECT settings,updated_at FROM resolute.notification_settings WHERE clerk_user_id=$1',[id])).rows[0];
   let settings=null;
@@ -247,9 +259,15 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   for(const r of result.reasons)report.rejections[r]=(report.rejections[r]??0)+1;
   if(result.reasons.length&&result.plan.source==='ai')report.regenerated++;
   if(result.plan.source==='fixed'&&result.reasons.length)log({event:'RESOLUTE_TODAY_PLAN_FALLBACK',session,member:userHash(id),reasons:result.reasons});
-  const r=await pool.query(`INSERT INTO resolute.today_plans(clerk_user_id,market_date,source,plan) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING RETURNING market_date`,
-   [id,session,stored.source,JSON.stringify(parseTodayPlan(stored))]);
+  // created_at is the run's clock, the same one the edition start comes from.
+  const value=[id,session,stored.source,JSON.stringify(parseTodayPlan(stored)),now.toISOString()];
+  // Replacing: one statement removes the older row (still older: a concurrent run may have replaced it) and stores the new one.
+  // The writer role has no UPDATE on today_plans.
+  const r=prior?await pool.query(`WITH gone AS (DELETE FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date=$2 AND created_at < $6::timestamptz RETURNING 1)
+   INSERT INTO resolute.today_plans(clerk_user_id,market_date,source,plan,created_at) SELECT $1,$2,$3,$4::jsonb,$5::timestamptz WHERE EXISTS (SELECT 1 FROM gone) ON CONFLICT DO NOTHING RETURNING market_date`,[...value,editionStart])
+   :await pool.query(`INSERT INTO resolute.today_plans(clerk_user_id,market_date,source,plan,created_at) VALUES($1,$2,$3,$4::jsonb,$5::timestamptz) ON CONFLICT DO NOTHING RETURNING market_date`,value);
   if(!r.rows.length){report.existing++;return;}
+  if(prior)report.rebuilt++;
   report[stored.source==='ai'?'ai':'fixed']++;
  };
  const workers=Array.from({length:Math.max(1,Math.min(concurrency,8))},async()=>{for(let row;(row=queue.shift());){try{await one(row);}catch{report.errors++;}}});
