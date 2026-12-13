@@ -271,7 +271,6 @@ export function Reading({ ja, stage, onCancel, sample = false }: { ja: boolean; 
       </ul>
       <button type="button" className={s.outline} onClick={onCancel}>{ja ? "やめる" : "Cancel"}</button>
     </section>
-    {!sample && <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? "読み取りには、外部のAIサービスを使います。画像は保存されません。" : "Reading uses an external AI service. Images are not stored."}</p></div></section>}
   </>;
 }
 
@@ -420,10 +419,7 @@ function ReviewScreen({ ja, review, setReview, existing, day }: { ja: boolean; r
     if (!((costOf(row) ?? 0) > 0)) return [ja ? `${row.ticker} の平均取得価額を読み取れませんでした。数字が見えるようにもう一度取り込むか、手入力してください。` : `Could not read the average cost for ${row.ticker}. Upload again with the numbers visible, or enter it manually.`];
     return [];
   });
-  // Rows with neither a rate nor a day: said once. Saving is still allowed; the yen gain of those rows waits for the day (asked again on the list).
-  const noDay = !review.noNumbers && review.rows.some(row => row.ticker && row.yen === undefined && !fxOf(row) && !boughtOf(row));
-  const warnings = [...review.warnings.filter(text => !/を読み取れませんでした。数字を入力してください。$/.test(text)), ...missing,
-    ...(noDay ? [ja ? "取得日は画面に出ていないため、空欄にしています。円の損益は取得日の為替で計算するので、取得日を入力してください。空欄でも登録できます。" : "The purchase date is not on the screen, so it is left empty. Enter it to see the gain in yen (it uses that day's USD/JPY). You can save without it."] : [])];
+  const warnings = [...review.warnings.filter(text => !/を読み取れませんでした。数字を入力してください。$/.test(text)), ...missing];
   const t = pick2(ja);
   return <>
     <header className={s.head}><h1>{t("内容の確認", "Check holdings")}</h1></header>

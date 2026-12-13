@@ -124,7 +124,6 @@ export function StrengthRanking({ pro, lang }: { pro: ProRadar; lang: "ja" | "en
   const zones = proRankPlaces(pro.dots).places;
   return <section className={styles.ranking}>
     <header><h2>{t("体力ランキング", "Financial strength ranking")}</h2><small>{t("決算ごとに自動更新", "Updated with each report")}</small></header>
-    <p className={styles.order}>{t("並び順:稼ぐ力と守る力の点数の平均。グラフの右上ほど上位です", "Ranked by the average of the cash-generation and resilience scores. The closer to the upper right, the higher the rank.")}</p>
     {ranked.map(dot => <RankCard key={dot.ticker} dot={dot} zone={zones[dot.ticker]?.zone} lang={lang} />)}
     {unranked.map(dot => <p key={dot.ticker} className={styles.unranked}><b>{dot.ticker}</b>{t(`売上がまだないため順位なし ・ 守る力 ${fmtCover(dot.cover, lang)}`, `Not ranked: no revenue yet · Resilience ${fmtCover(dot.cover, lang)}`)}</p>)}
     {pro.missing.length > 0

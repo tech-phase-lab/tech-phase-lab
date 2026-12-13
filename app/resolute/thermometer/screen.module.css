@@ -20,14 +20,12 @@
 .fearTicks{position:relative;height:18px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .fearTicks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .fearDescription{font-size:14px;line-height:1.8;color:var(--ink)}
-.fearNote{text-align:left;padding-top:14px;border-top:1px solid var(--line)}
 @media(min-width:1024px){.fearCard{width:100%;max-width:520px;align-self:flex-start}.fearBands li{font-size:13px;min-height:36px}}
 /* 4つの位置: the current cell glows gold with 「いま」 (owner, Nov 25; phone and PC). */
 .nowBadge{display:inline-block;padding:1px 9px;border-radius:999px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1306;font-size:11px;font-weight:700;line-height:1.6;letter-spacing:.04em;white-space:nowrap}
 /* PC (owner, Nov 25, 01_翌朝のひとこと_温度計_PC 2): two columns whose panels share top and bottom edges. */
 .pcRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
 .pcRow .fearCard{max-width:none;align-self:stretch;padding:30px 32px;border-color:#d8b36a55;border-radius:22px}
-.pcRow .fearNote{margin-top:auto}
 .pcGauge{gap:10px}
 .pcGauge .gauge{max-width:280px}
 .pcGauge .pcGaugeTitle{margin:-2px 0 0;font-size:24px;font-weight:500;color:var(--ink)}

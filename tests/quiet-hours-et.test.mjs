@@ -84,8 +84,8 @@ test("the notifications page shows the stored hours with their zone in each lang
 test("the English footnote no longer says the release time in Japan, and the server keeps the zone per device", () => {
   const source = read("../app/research/notification-page-view.tsx");
   assert.doesNotMatch(source, /release time in Japan/);
-  assert.match(source, /release times are in ET on the calendar/);
-  assert.match(source, /日本時間の発表の時刻に届きます。おやすみモード中は音を鳴らさずに届きます。/, "Nov 20: quiet hours mean silent, never not sent");
+  // Owner order Dec 13: the self-added footnote under the indicator list is gone.
+  assert.doesNotMatch(source, /release times are in ET on the calendar|日本時間の発表の時刻に届きます。/);
   assert.doesNotMatch(source, /おやすみモード中は届きません|通知を止めます|Nothing is sent during quiet hours|Notifications pause during these hours/);
   assert.match(source, /quietToSave\(draft\)/);
   const python = read("../scripts/research/web_push.py");

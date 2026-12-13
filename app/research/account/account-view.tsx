@@ -500,14 +500,13 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
 }
 
 /**
- * RESOLUTE bought by card (owner order Dec 13): it renews every year by ROBOT PAYMENT's automatic billing. The row says so with the fee
- * and the stop button. Pressing stop stops it at once where ROBOT PAYMENT's stop API is set up; otherwise ROBOT PAYMENT's stop form
+ * RESOLUTE bought by card (owner order Dec 13): it renews every year by ROBOT PAYMENT's automatic billing. The row has
+ * the stop button. Pressing stop stops it at once where ROBOT PAYMENT's stop API is set up; otherwise ROBOT PAYMENT's stop form
  * finishes it, so the form and its two numbers show until ROBOT PAYMENT confirms. A failed charge (ROBOT PAYMENT retries in 7 days)
  * shows the card change form with the same numbers.
  */
 function ResoluteCardRenewalRows({ ja, card, busy, onStop }: { ja: boolean; card: NonNullable<ResoluteRenewal>["card"] & object; busy: boolean; onStop: () => void }) {
   const t = (jp: string, en: string) => ja ? jp : en;
-  const fee = card.amount ? (ja ? `${card.amount.toLocaleString("en-US")}円` : `¥${card.amount.toLocaleString("en-US")}`) : null;
   const numbers = <div data-card-numbers="">
     <p className={styles.note} style={{ margin: "6px 0 0" }}>{t("決済番号", "Payment number")}: <b>{card.paymentNumber}</b></p>
     <p className={styles.note} style={{ margin: "4px 0 0" }}>{t("自動課金番号", "Recurring payment number")}: <b>{card.autoChargeNumber}</b></p>
@@ -516,9 +515,6 @@ function ResoluteCardRenewalRows({ ja, card, busy, onStop }: { ja: boolean; card
     <div className={styles.kv}><span>{t("自動更新", "Auto-renewal")}</span>{card.stopRequested
       ? <b data-card-renewal="stopping">{t("停止の手続き中", "Stopping")}</b>
       : <button type="button" className={styles.link} disabled={busy} aria-pressed={true} onClick={onStop} data-card-renewal="on">{t("オン（止める）", "On (stop)")}</button>}</div>
-    <p className={styles.note} style={{ margin: "6px 0 0" }} data-card-renewal-note="">{fee
-      ? t(`カードの自動更新です。更新日に、ご登録のカードで更新料${fee}をお支払いいただきます。更新日の前日までに止めると、更新料はかかりません。`, `Your card renews this automatically. On the renewal date, the renewal fee of ${fee} is charged to your card. Stop it by the day before the renewal date and you won’t be charged.`)
-      : t("カードの自動更新です。更新日の前日までに止めると、更新料はかかりません。", "Your card renews this automatically. Stop it by the day before the renewal date and you won’t be charged.")}</p>
     {card.retrying && <p className={styles.note} style={{ margin: "6px 0 0" }} role="status" data-card-renewal-retry="">{t("更新料をお支払いいただけませんでした。7日後に、同じカードでもう一度お支払いを試みます。カードを変える場合は、カード変更フォームで次の2つの番号を入力してください。", "We couldn’t charge the renewal fee. ROBOT PAYMENT will try the same card again in 7 days. To use another card, enter these two numbers on the card change form.")}
       {card.changeUrl && <> <a className={styles.link} href={rpFormUrl(card.changeUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("カード変更フォームを開く", "Open card change form")}</a></>}</p>}
     {card.stopRequested && <p className={styles.note} style={{ margin: "6px 0 0" }} role="status" data-card-renewal-stop="">{t("ROBOT PAYMENTの停止フォームで次の2つの番号を入力し、退会を押すと止まります。止まるまで、自動更新はオンのままです。", "Enter these two numbers on ROBOT PAYMENT’s stop form and confirm to stop it. Until then, automatic renewal stays on.")}

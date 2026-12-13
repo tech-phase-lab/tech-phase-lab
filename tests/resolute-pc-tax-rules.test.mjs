@@ -58,7 +58,8 @@ test("PC rulebook: a spread after the cover, click / keys / buttons turn it, con
   assert.doesNotMatch(css, /ellipsis|line-clamp/);
   const screen = read("../app/resolute/notebook/screen.tsx");
   assert.match(screen, /<ToolShell identityReady=\{identityReady\} pc>/);
-  for (const words of ["この一冊を保存する", "ルールを見直す", "表紙に戻る", "通信なしで読み返せます。"]) assert.ok((screen + spread).includes(words), words);
+  for (const words of ["この一冊を保存する", "ルールを見直す", "表紙に戻る"]) assert.ok((screen + spread).includes(words), words);
+  assert.ok(!(screen + spread).includes("通信なしで読み返せます。"), "owner order Dec 13");
 });
 
 test("PC tax estimate: inputs and result side by side, six assumptions in a 3 × 2 grid of equal height", () => {

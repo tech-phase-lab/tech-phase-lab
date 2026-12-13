@@ -41,7 +41,7 @@ export default function CoverageCompanyDashboard({ company, companies, generated
     <SiteHeader lang={lang} setLang={setLang} nav={<nav className={base.primaryNav} aria-label={t("メインメニュー", "Main navigation")}><Link href="/research/capital-map">{t("資本マップ", "CAPITAL MAP")}</Link><Link href="/research/stocks">{t("米国株を探す", "Find stocks")}</Link><Link href="/research#metrics">{t("決算・指標", "Financials")}</Link></nav>} />
     <main id="coverage-main" className={styles.main}>
       <CompanySwitcher ticker={company.ticker} companies={companies} lang={lang} />
-      <aside className={styles.snapshot}><strong>{t("保存した取得記録", "SAVED INTAKE SNAPSHOT")}</strong><span>{t("出力日時", "Generated")}: {time(generatedAt, lang)}</span><p>{t("このページは保存時点の記録で、自動更新されません。現在の監視状況は取得状況画面で確認できます。", "This page is a saved snapshot and does not update automatically. Check the intake page for current monitoring status.")} <Link href="/research/intake">{t("取得状況を見る →", "View intake status →")}</Link></p></aside>
+      <aside className={styles.snapshot}><strong>{t("保存した取得記録", "SAVED INTAKE SNAPSHOT")}</strong><span>{t("出力日時", "Generated")}: {time(generatedAt, lang)}</span><p><Link href="/research/intake">{t("取得状況を見る →", "View intake status →")}</Link></p></aside>
       <header className={styles.companyHeading}><div><p className={styles.eyebrow}>{lang === "ja" ? company.sector : sectorNamesEn[company.sectorKey]}</p><h1>{company.ticker} <span>{company.name}</span></h1><p>{t("公式発表から、前回との変化を照合するための銘柄ページ。", "A company page for comparing changes across official releases.")}</p></div><span className={`${styles.status} ${discoveryAvailable ? styles.good : styles.warning}`}>{discoveryLabel}</span></header>
 
       <nav className={styles.sectionNav} aria-label={t("ページ内の項目", "On this page")}>
@@ -58,7 +58,7 @@ export default function CoverageCompanyDashboard({ company, companies, generated
         </div> : <div className={styles.pipeline}>
           <article className={discoveryAvailable ? styles.complete : ""}><span>01</span><h3>{t("公式発表を検知", "Detect release")}</h3><strong>{discoveryLabel}</strong><p>{company.discovery.status === "fallback" ? t(`企業サイトの直接取得が不安定なため、SEC提出書類から${company.discovery.candidates}件を検出しました。`, `The company site was unavailable to automation; ${company.discovery.candidates} SEC filing links were found.`) : company.discovery.status === "ok" ? t(`${company.discovery.candidates}件のリンクを検出しました。`, `${company.discovery.candidates} links were found.`) : error || t("取得記録がありません。", "No retrieval record.")}</p><small>{t("最終確認", "Last check")}: {time(company.discovery.checkedAt, lang)}</small></article>
           <article className={company.counts.fetched > 0 ? styles.complete : ""}><span>02</span><h3>{t("原文を取得", "Fetch source")}</h3><strong>{company.counts.fetched > 0 ? t(`${company.counts.fetched}件取得`, `${company.counts.fetched} fetched`) : t("取得待ち", "Awaiting fetch")}</strong><p>{t("取得できても、発表日・数値・対象期間の照合が必要です。", "Publication date, values, and reporting period still require review.")}</p></article>
-          <article><span>03</span><h3>{t("前回と比較", "Compare changes")}</h3><strong>{t("編集確認待ち", "Awaiting editorial review")}</strong><p>{t("同じ定義の数値をそろえ、事実・影響・未確認事項を分けて公開します。", "Comparable metrics must be aligned before facts, impact, and unknowns are published separately.")}</p></article>
+          <article><span>03</span><h3>{t("前回と比較", "Compare changes")}</h3><strong>{t("編集確認待ち", "Awaiting editorial review")}</strong></article>
         </div>}
       </section>
 
@@ -77,9 +77,9 @@ export default function CoverageCompanyDashboard({ company, companies, generated
       </section>
 
       <section className={styles.section} aria-labelledby="next-title"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>03 / NEXT REVIEW</p><h2 id="next-title">{t("この銘柄で次に確認すること", "Next checks for this company")}</h2></div></div><div className={styles.nextChecks}>
-        <article><span>1</span><h3>{t("発表日と資料の種類", "Date and source type")}</h3><p>{t("決算・提携・製品発表を分け、公開日時を公式原文で確定します。", "Classify earnings, partnerships, and product releases; verify publication time in the original source.")}</p></article>
+        <article><span>1</span><h3>{t("発表日と資料の種類", "Date and source type")}</h3></article>
         <article><span>2</span><h3>{t("比較できる数値", "Comparable metrics")}</h3><p>{t("前回と同じ対象・期間・会計基準の数値だけを並べます。", "Only values with matching scope, period, and accounting basis are compared.")}</p></article>
-        <article><span>3</span><h3>{t("影響と未確認事項", "Impact and unknowns")}</h3><p>{t("発表された事実と、業績・関連銘柄への解釈を分けて記録します。", "Published facts are kept separate from interpretations about financial and related-stock impact.")}</p></article>
+        <article><span>3</span><h3>{t("影響と未確認事項", "Impact and unknowns")}</h3></article>
       </div></section>
       <footer className={styles.footer}>TECH PHASE RESEARCH<p>{t("このページは取得状況の確認版です。", "This page shows data collection progress.")}</p></footer>
     </main>

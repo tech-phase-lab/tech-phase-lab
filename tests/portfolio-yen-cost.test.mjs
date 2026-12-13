@@ -118,7 +118,6 @@ test("12/9 B screen: a yen-cost card shows its yen average cost and yen gain in 
   assert.match(screen, /row\.avgCostJpy !== undefined \? \(ja \? `\$\{yen\(row\.avgCostJpy\)\}円` : `¥\$\{yen\(row\.avgCostJpy\)\}`\)/);
   assert.doesNotMatch(screen, /未確認/);
   // The check screen: the yen cost is edited in yen, and no purchase day is asked for that row.
-  assert.match(screen, /const noDay = !review\.noNumbers && review\.rows\.some\(row => row\.ticker && row\.yen === undefined && !fxOf\(row\) && !boughtOf\(row\)\);/);
   assert.match(screen, /\{row\.yen !== undefined \? null : row\.rate !== undefined/);
 });
 

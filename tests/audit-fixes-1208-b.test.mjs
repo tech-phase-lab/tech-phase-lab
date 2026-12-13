@@ -31,7 +31,7 @@ test("B2: each FOMC meeting is a timed row at 14:00 ET (12/10 04:00 JST for Dec 
   assert.ok(!dateOnlyShownEvents.some(event => event.id.startsWith("fomc-")));
   const calendar = read("app/research/calendar/event-calendar.tsx");
   assert.doesNotMatch(calendar, /event\.date\.slice\(5\)\.replace/, "no 「01/27」");
-  assert.match(calendar, /Results checked against official releases, plus early figures\./);
+  assert.doesNotMatch(calendar, /Results checked against official releases, plus early figures\./, "owner order Dec 13: the self-added note is gone");
 });
 
 test("B3: dates read 12/7 or 2026年12月7日 in Japanese and Dec 7 in English, never 2026-12-07", () => {

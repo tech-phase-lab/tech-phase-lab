@@ -57,7 +57,6 @@ export default function ThemeDetailScreen({ id }: { id: string }) {
         ? <DivergingChart ja={ja} mono rows={priced.map(member => ({ id: member.ticker, value: member.value, href: themeStockHref(member.ticker, rankingGroup), name: member.ticker, sub: names[member.ticker]?.[ja ? "ja" : "en"] }))} />
         : <p className={styles.empty}>{t("この期間の株価データがありません。", "No price data for this period.")}</p>)}
       {state === "ready" && data && <div className={styles.fine}>
-        <p>{t("強い順に、上から並びます。銘柄を押すと、その銘柄のページが開きます。", "Strongest first. Select a stock for details.")}</p>
         <p>{updateNote(data, ja)}</p>
         <p>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
       </div>}

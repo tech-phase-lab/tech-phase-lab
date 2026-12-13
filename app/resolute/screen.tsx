@@ -142,9 +142,7 @@ function DiagnosisForm({locale,deny,draftSession}:{locale:DiagnosisLocale;deny:(
   }catch(e){setFormError(e instanceof Error && e.message==="INVALID_TEXT"?"text":"answer");}
  }
  const draftNotice=dirty && draftSession ? <div>
-  <p className={draftStorageError?styles.error:styles.muted} role="status">{draftStorageError
-   ? en?"We couldn’t keep your answers in this tab. Reloading may lose them.":"このタブへの一時保存ができません。再読み込みすると回答が失われる場合があります。"
-   : en?"Unfinished answers are kept in this tab for up to 12 hours so you can resume after reloading. They are not saved to the server.":"途中の回答はこのタブ内で最大12時間だけ一時保存し、再読み込み後も再開できます。サーバーには保存していません。"}</p>
+  {draftStorageError?<p className={styles.error} role="status">{en?"We couldn’t keep your answers in this tab. Reloading may lose them.":"このタブへの一時保存ができません。再読み込みすると回答が失われる場合があります。"}</p>:null}
   <button type="button" className={styles.secondary} disabled={loading||busy} onClick={discard}>{en?"Discard unfinished answers":"途中の回答を破棄する"}</button>
  </div> : null;
  // 「保存済みのルールがあります…」 belongs to the start screen only, not the result being read (owner, Nov 25).

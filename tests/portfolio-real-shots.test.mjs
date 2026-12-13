@@ -241,7 +241,7 @@ test("the check screen: 取得日 empty unless known, one note asking for it, an
   assert.match(screen, /return picked && ISO_DAY\.test\(picked\) && picked <= day \? picked : "";/);
   assert.match(screen, /value=\{boughtOf\(row\)\}/);
   assert.doesNotMatch(screen, /value=\{row\.bought \?\? boughtOf\(row\)\}/);
-  assert.match(screen, /取得日は画面に出ていないため、空欄にしています。円の損益は取得日の為替で計算するので、取得日を入力してください。空欄でも登録できます。/);
+  assert.doesNotMatch(screen, /取得日は画面に出ていないため/, "owner order Dec 13: the self-added note is gone");
   assert.match(screen, /\{t\("取得時の為替\(USD\/JPY\)", "FX rate at purchase \(USD\/JPY\)"\)\}<\/span><input inputMode="decimal"[^>]*value=\{row\.rate\}/);
   assert.match(screen, /\.\.\.\(h\.boughtOn \? \{ bought: h\.boughtOn \} : \{\}\)/);
 });

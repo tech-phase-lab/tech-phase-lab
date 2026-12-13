@@ -48,7 +48,7 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
       </dl></> : null}
       {loss?.supported ? <><p className={x.resultLabel}>{loss.taxChange < 0 ? t("税金は次の金額だけ少なくなる計算です", "Estimated tax saving") : t("税金は変わらない計算です", "Estimated tax stays the same")}</p><p className={`${styles.bigGold} ${x.big}`}>{money(-loss.taxChange)}</p><dl className={x.rows}>
         <div><dt>{t("確定する前の税金", "Tax before selling at a loss")}</dt><dd>{money(loss.taxBefore.total)}</dd></div><div className={x.goldRow}><dt>{t("確定したあとの税金", "Tax after selling at a loss")}</dt><dd>{money(loss.taxAfter.total)}</dd></div><div><dt>{t("繰り越せる損失", "Loss you can carry forward")}</dt><dd>{money(loss.carryforward.newLossToCarry)}</dd></div>
-      </dl><p className={styles.muted}>{t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
+      </dl></> : null}
       {notes.length ? <ul className={styles.taxNotes}>{notes.map(code => <li key={code}>{NOTE_TEXT[code]?.[locale]}</li>)}</ul> : null}
     </section>}
     {/* この計算の前提 as a list; each item opens with a tap (owner, Nov 25, mobile 12). */}
@@ -59,7 +59,6 @@ function TaxEstimate({ locale }: { locale: DiagnosisLocale }) {
       <div><h2>{t("計算に含まないもの", "Not included")}</h2><ul className={styles.taxNotes}>{[
         ["配当や給与などのほかの所得", "Dividends, salary and other income"], ["外国税額控除などの特例", "Special rules such as foreign tax credits"], ["手数料以外の費用", "Costs other than fees"], ["前年までの繰越損失", "Losses carried forward from prior years"]
       ].map(([ja, eng]) => <li key={eng}>{t(ja, eng)}</li>)}</ul></div>
-      <p className={styles.muted}>{t("税額は各税目の1円未満を切り捨てる概算です。確定申告の端数処理とは異なります。", "Each tax component is rounded down to the nearest yen. Tax-return rounding rules differ.")}</p>
       <p className={styles.muted}>{t("現在は2026年分のみ対応しています。", "Only tax year 2026 is currently supported.")}</p>
     </div></details></section>
     <p className={styles.disclaimer}>{en ? DISCLAIMER_EN : DISCLAIMER_JA}</p>
@@ -103,7 +102,7 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
           <div><dt>{t("確定する前の税金", "Tax before selling at a loss")}</dt><dd>{money(loss.taxBefore.total)}</dd></div>
           <div className={x.goldRow}><dt>{t("確定したあとの税金", "Tax after selling at a loss")}</dt><dd>{money(loss.taxAfter.total)}</dd></div>
           <div><dt>{t("繰り越せる損失", "Loss you can carry forward")}</dt><dd>{money(loss.carryforward.newLossToCarry)}</dd></div>
-        </dl><p className={x.small}>{t("入力した条件で、相殺できた場合の計算です。損を確定するかどうかは、ご自身で決めてください。", "This assumes the loss can offset the gains you entered. Whether to sell at a loss is up to you.")}</p></> : null}
+        </dl></> : null}
         {notes.length ? <ul className={`${styles.taxNotes} ${x.small}`}>{notes.map(code => <li key={code}>{NOTE_TEXT[code]?.[locale]}</li>)}</ul> : null}
         <p className={`${x.small} ${x.rate}`}>{t("税率は所得税15%・住民税5%・復興特別所得税の合計20.315%で計算しています。", "Calculated at 20.315%: income tax 15%, resident tax 5% and the reconstruction surtax.")}</p>
       </section>
@@ -116,7 +115,6 @@ function TaxPc({ locale, tab, setTab, account, setAccount, valid, sale, loss, no
           <p><b>{t("税率 20.315%", "Tax rate: 20.315%")}</b> {t("所得税15%・住民税5%・復興特別所得税は所得税額の2.1%", "Income tax: 15%. Resident tax: 5%. Reconstruction surtax: 2.1% of income tax.")}</p>
           <details className={x.notIncluded}><summary>{t("計算に含まないもの", "Not included")}</summary>
             <ul>{NOT_INCLUDED.map(([ja, eng]) => <li key={eng}>{t(ja, eng)}</li>)}</ul>
-            <p>{t("税額は各税目の1円未満を切り捨てる概算です。確定申告の端数処理とは異なります。", "Each tax component is rounded down to the nearest yen. Tax-return rounding rules differ.")}</p>
             <p>{t("現在は2026年分のみ対応しています。", "Only tax year 2026 is currently supported.")}</p>
           </details>
         </dd></div>
