@@ -183,3 +183,24 @@ test('12/13 publish (corrects 290f27a): the owner\'s pick, then story 2 swapped 
  assert.deepEqual([...ownerRemovedIds({...row06,picked_at:'2026-12-12T22:00:00Z',picks:[{id:A.id,stars:3},{id:B.id,stars:3}]})],[X.id]);
  assert.deepEqual([...ownerRemovedIds({...row06,picked_at:'2026-12-12T22:00:00Z',picks:[{id:A.id,stars:3}]})].sort(),[B.id,X.id].sort());
 });
+
+// ---- Owner, Dec 13: the published 内容 of 「アンソロピックとコアウィーブ、ナスダック100入替」. ----
+import {summaryStyleIssues,repairSummaryStyle} from '../lib/resolute/summary-style.ts';
+const NDX_BAD='Bloombergは、Anthropic PBCと4社がナスダック100の年次リコンスティテューションで同指数に加わると報じました。Bloombergによると、指数の監督機関が「金曜日」に明らかにしました。';
+test('summary style: the 12/13 Nasdaq-100 summary is caught (source twice, two reporting endings, 「金曜日」, katakana jargon) and fixed by rule',()=>{
+ assert.deepEqual(summaryStyleIssues(NDX_BAD),['double-source','repeated-ending','quoted-day','jargon']);
+ const fixed=repairSummaryStyle(NDX_BAD);
+ assert.equal(fixed,'Bloombergによると、指数の監督機関は金曜日、Anthropic PBCと4社がナスダック100の年次銘柄入れ替えで同指数に加わると明らかにしました。');
+ assert.deepEqual(summaryStyleIssues(fixed),[]);
+ assert.deepEqual(summaryStyleIssues('エヌビディアが新製品を発表しました。株価は3%上昇しました。'),[]);
+});
+test('the published 内容 has no closing question and the fixed style (stories 1 and 2 of the 12/13 republish)',()=>{
+ const Q2=SUMMARY_QUESTION.ja;
+ const ndx=cand('f','Anthropic, CoreWeave swap places in Nasdaq-100 reshuffle','アンソロピックとコアウィーブ、ナスダック100入替',3,['CRWV']);
+ const withText={...ndx,ja:{...ndx.ja,content:`${NDX_BAD}\n${Q2}`}};
+ const row={candidates:[withText,B],planned:[{id:withText.id,stars:3,rizel:L.a,owner:{picked:false,stars:false,rizel:false},unmeasured:true},{id:B.id,stars:3,rizel:L.b,swappedIn:{replaced:null},unmeasured:true}],picks:[{id:withText.id,stars:3}],added:[],built_at:'2026-12-12T21:04:21Z',picked_at:'2026-12-12T17:10:00Z'};
+ const pub=redoPublishedArticles({row,day:'2026-12-13'});
+ assert.equal(pub.articles.length,2,JSON.stringify(pub.skipped));
+ for(const a of pub.articles){assert.ok(!a.ja.content.includes(Q2),a.ja.content);assert.deepEqual(summaryStyleIssues(a.ja.content),[],a.ja.content);assert.ok(!a.en.content.includes(SUMMARY_QUESTION.en));}
+ assert.ok(pub.articles[0].ja.content.startsWith('Bloombergによると、指数の監督機関は金曜日、'));
+});
