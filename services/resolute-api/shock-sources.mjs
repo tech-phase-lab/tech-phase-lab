@@ -24,14 +24,31 @@ export const BLOOMBERG_SOURCES=Object.freeze(['markets','technology','economics'
  ({id:`bloomberg-${topic}`,kind:'rss',url:`https://feeds.bloomberg.com/${topic}/news.rss`,publisher:'Bloomberg',headlineOnly:true})));
 /** The text of a headline-only story: the headline and the description (never the article page). */
 export const headlineText=(title,summary)=>{const t=String(title??'').trim(),s=String(summary??'').trim();return s&&s!==t?`${t}. ${s}`:t;};
+/** Official news feeds (owner, Dec 13): headline-only, their pages are never fetched. */
+export const OFFICIAL_SOURCES=Object.freeze([
+ {id:'fed-press',kind:'rss',url:'https://www.federalreserve.gov/feeds/press_all.xml',publisher:'Federal Reserve',headlineOnly:true},
+ {id:'fed-speeches',kind:'rss',url:'https://www.federalreserve.gov/feeds/speeches.xml',publisher:'Federal Reserve',headlineOnly:true},
+ {id:'openai-news',kind:'rss',url:'https://openai.com/news/rss.xml',publisher:'OpenAI',headlineOnly:true},
+ {id:'google-ai',kind:'rss',url:'https://blog.google/technology/ai/rss/',publisher:'Google',headlineOnly:true},
+]);
 export const REDO_SOURCES=Object.freeze([
  {id:'cnbc-markets',kind:'rss',url:'https://www.cnbc.com/id/20910258/device/rss/rss.html',publisher:'CNBC'},
  {id:'cnbc-top',kind:'rss',url:'https://www.cnbc.com/id/100003114/device/rss/rss.html',publisher:'CNBC'},
  {id:'marketwatch-top',kind:'rss',url:'https://feeds.content.dowjones.io/public/rss/mw_topstories',publisher:'MarketWatch'},
  {id:'marketwatch-bulletins',kind:'rss',url:'https://feeds.content.dowjones.io/public/rss/mw_bulletins',publisher:'MarketWatch'},
  {id:'wsj-markets',kind:'rss',url:'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain',publisher:'WSJ'},
- {id:'yahoo-indexes',kind:'rss',url:'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,%5ESOX&region=US&lang=en-US',publisher:'Yahoo Finance'},
- {id:'ap-markets',kind:'links',url:'https://apnews.com/hub/financial-markets',publisher:'AP',match:/How major US stock indexes fared|Stock market today/i},
+ // Owner, Dec 13 (the weekend editions read about 370 headlines against 1,400–1,600 on weekdays): technology feeds that keep
+ // publishing on weekends, the Fed's own press releases and speeches, and the AI companies' official news. Checked on Dec 13 with this
+ // client (robots.txt allows each path; items parsed): CNBC Technology 30, WSJ Tech 40, Fed press 20, Fed speeches 15, OpenAI news
+ // (the whole archive; the edition window keeps the day's), Google AI 20. All six are headline-only (their pages are
+ // never fetched: the headline and the feed's description). Yahoo's feed host disallows every path in robots.txt and AP answered 403
+ // to every run since Dec 2: both removed. Not added: MarketWatch MarketPulse (its feed stopped in July 2025) and Anthropic (no
+ // public feed; its news reaches us through Bloomberg and CNBC Technology).
+ // Headline-only too (Dec 13 check: as page-backfilled teasers 5 of 5 CNBC Technology stories of the window were dropped at the
+ // article-page cap; their feed descriptions are full sentences).
+ {id:'cnbc-technology',kind:'rss',url:'https://www.cnbc.com/id/19854910/device/rss/rss.html',publisher:'CNBC',headlineOnly:true},
+ {id:'wsj-tech',kind:'rss',url:'https://feeds.content.dowjones.io/public/rss/RSSWSJD',publisher:'WSJ',headlineOnly:true},
+ ...OFFICIAL_SOURCES,
  ...BLOOMBERG_SOURCES,
 ]);
 export const MAX_ARTICLE_FETCHES=12,FETCH_TIMEOUT_MS=15000,MAX_BYTES=1_500_000;
