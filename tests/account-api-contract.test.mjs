@@ -37,6 +37,36 @@ test('delivery aggregates never confuse worker success with a delivered notifica
  const result=deliveryView({webPush:{status:'ready',lastSuccessAt:'2026-01-01T00:00:00Z',accepted24Hours:3,failures:4,endpoint:'secret-endpoint',keys:'secret-key'}});
  assert.equal(result.push.lastSentAt,null);assert.equal(result.push.failureCount,null);assert.equal(result.push.successCount,3);assert.doesNotMatch(JSON.stringify(result),/secret/);assert.equal(deliveryView({}).push.successCount,null);assert.equal(deliveryView({webPush:{status:'waiting',accepted24Hours:0}}).push.successCount,null);
 });
+const healthy=()=>({
+ health:{status:'ready',issues:[]},discoveryRuns:{lastCompletedAt:'2026-12-14T00:09:00Z'},
+ bodyFetch:{healthy:true,lastError:'never-shown https://example.invalid',durable:{lastCompletedAt:'2026-12-14T00:10:00Z',errors24Hours:2,checks24Hours:40,notModified24Hours:20,
+  fetchedDetectedNeverFetched24Hours:10,fetchedBaselineNeverFetched24Hours:3,fetchedExtractionPending24Hours:4,fetchedRecheck24Hours:1}},
+ webPush:{status:'ready',pollOverdue:false,consecutiveFailures:0,attempted24Hours:9,accepted24Hours:6,uncertain24Hours:2,expired24Hours:1,
+  lastAttemptAt:'2026-12-14T00:05:00Z',lastAcceptedAt:'2026-12-14T00:05:00Z',endpoint:'secret-endpoint'},
+});
+test('delivery page fills news and push rows from the monitor health aggregates (Dec 14)',()=>{
+ const result=deliveryView(healthy());
+ assert.deepEqual(result.news,{lastFetchedAt:'2026-12-14T00:10:00.000Z',fetchedCount:18,failedCount:2,verification:'verified',window:'last-24-hours',lastPollCompletedAt:'2026-12-14T00:09:00.000Z'});
+ assert.equal(result.push.lastSentAt,'2026-12-14T00:05:00.000Z');assert.equal(result.push.failureCount,3);assert.equal(result.push.successCount,6);assert.equal(result.push.verification,'verified');
+ assert.deepEqual(result.unavailableFields,[]);assert.doesNotMatch(JSON.stringify(result),/secret|example\.invalid|never-shown/);
+ // Nothing sent in 24 hours while polling on time is normal; a zero is shown as 0, not as unknown.
+ const quiet=healthy();Object.assign(quiet.webPush,{attempted24Hours:0,accepted24Hours:0,uncertain24Hours:0,expired24Hours:0,lastAttemptAt:null});
+ assert.equal(deliveryView(quiet).push.verification,'verified');assert.equal(deliveryView(quiet).push.failureCount,0);
+});
+test('delivery status turns to failing on a news or push health issue, and unknown stays unknown',()=>{
+ for(const issue of ['body-fetch-stale','body-fetch-failed','discovery-poll-stale','discovery-all-sources-failing','monitor-stale']){
+  const state=healthy();state.health.issues=[issue];assert.equal(deliveryView(state).news.verification,'failing',issue);}
+ const broken=healthy();broken.bodyFetch.healthy=false;assert.equal(deliveryView(broken).news.verification,'failing');
+ const stale=healthy();stale.health.issues=['web-push-stale'];assert.equal(deliveryView(stale).push.verification,'failing');assert.equal(deliveryView(stale).news.verification,'verified');
+ const lastFailed=healthy();lastFailed.webPush.lastAttemptAt='2026-12-14T00:06:00Z';assert.equal(deliveryView(lastFailed).push.verification,'failing');
+ const pollFailing=healthy();pollFailing.webPush.consecutiveFailures=1;assert.equal(deliveryView(pollFailing).push.verification,'failing');
+ assert.equal(deliveryView({webPush:{status:'error'}}).push.verification,'failing');
+ const none=deliveryView({});
+ assert.equal(none.news.verification,'unavailable');assert.equal(none.push.verification,'unavailable');
+ assert.deepEqual(none.unavailableFields,['news.lastFetchedAt','news.fetchedCount','news.failedCount','push.lastSentAt','push.failureCount']);
+ const noIssues=healthy();delete noIssues.health;assert.equal(deliveryView(noIssues).news.verification,'unavailable');assert.equal(deliveryView(noIssues).news.fetchedCount,18);
+ const waiting=healthy();waiting.webPush.status='waiting';assert.equal(deliveryView(waiting).push.verification,'unavailable');assert.equal(deliveryView(waiting).push.lastSentAt,null);
+});
 test('account contract handler authenticates and is read only',async()=>{
  let calls=0;const env={VERCEL_ENV:'production',TECH_PHASE_PAYPAL_ENV:'live',TECH_PHASE_BILLING_LIVE_ENABLED:'true'};
  const handler=liveHandler({env,identity:async()=>null,services:async()=>{calls++;return {};}});
