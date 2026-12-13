@@ -72,7 +72,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <ol className={s.steps}>
      <li><span>01</span><b>決める</b><p>30問の診断であなたのルールができあがる</p></li>
      <li><span>02</span><b>持ち歩く</b><p>壁紙と一冊にして毎日目に入る場所へ</p></li>
-     <li><span>03</span><b>知らせる</b><p>相場が大きく動いた日はアラートが届く</p></li>
+     <li><span>03</span><b>知らせる</b><p>決めたラインに株価が届いた日はアラートが届く</p></li>
      <li><span>04</span><b>立ち戻る</b><p><Phrases text="暴落の夜も急騰の夜もルールへ戻る" /></p></li>
     </ol>
    </section>
@@ -100,7 +100,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <p className={s.groupNo}>02 <b>持ち歩く</b></p>
      <div className={s.wallRow}>
       <div className={s.lock} aria-hidden="true"><div className={s.lockScreen}><p className={s.clock}>9:41</p><p className={s.lockBrand}>RESOLUTE</p><div className={s.lockWidget}><dl><dt>許容できる下落</dt><dd>−30%</dd><dt>1銘柄の上限</dt><dd>資産の10%</dd></dl><p className={s.lockRule}>−10%までは何もしない</p></div></div></div>
-      <div className={s.wallNote}><p>ロック画面を開くたびに自分のルールが目に入ります。</p><small>タイプ3種 ・ 大きさ ・ 背景色<br />自分の写真も使えます</small></div>
+      <div className={s.wallNote}><p>ロック画面を開くたびに自分のルールが目に入ります。</p><small>タイプ4種 ・ 大きさ ・ 背景色<br />自分の写真も使えます</small></div>
      </div>
      <div className={s.featureGrid}>
       <Feature title="ルールのお守り" text="あなたのルールをロック画面の壁紙にして持ち歩けます。" />
@@ -119,8 +119,8 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
       <div className={s.thermo} aria-hidden="true"><p className={s.thermoWord}>やや熱い</p><p className={s.thermoIdx}>TP大型株100</p><div className={s.track}><i style={{ left: "66%" }} /></div><p className={s.thermoEnds}><span>冷えている</span><span>熱い</span></p></div>
      </div>
      <div className={s.featureGrid}>
-      <Feature title="終値アラート" text="自分で決めたラインに到達すると、選んだ朝の時間にスマホ通知でお知らせします。画面を見張る必要はありません。" />
-      <Feature title="翌朝のひとこと" text="アラートが届いた翌朝に1通だけ。ひと晩おいた頭で読み返せます。" />
+      <Feature title="終値アラート" text="米国株を最大5銘柄まで登録できます。米国市場の終値が自分で決めたラインに届くと、選んだ朝の時間にスマホ通知でお知らせします。画面を見張る必要はありません。" />
+      <Feature title="翌朝のひとこと" text="受け取りをオンにすると、アラートの翌朝に1通だけ届きます。昨日のお知らせと計画で決めたことを、ひと晩おいた頭で読み返せます。" />
       <Feature title="相場の温度計" text="いまの相場が冷えているか熱いかを5段階で表示します。急騰で浮かれそうな日にも役立ちます。" />
      </div>
     </div>
@@ -133,12 +133,12 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
        <li>米商務省がAI半導体の対中輸出規制を拡大する方針を発表{stars(4)}</li>
        <li>大手クラウド企業がデータセンター投資の計画を下方修正{stars(3)}</li>
       </ul>
-      <div className={s.video}><span className={s.play} /><div><b>今夜のひと息</b><small>リゼルから</small></div><em>1:40</em></div>
+      <div className={s.video}><span className={s.play} /><div><b>今夜のひと息</b><small>リゼルから</small></div><em>1:03</em></div>
      </div>
      <div className={s.featureGrid}>
       <Feature title="暴落の夜に開く" text="リゼルの短い動画と、あなたが決めた「やらないこと」を1画面に。今夜は決めなくていいと思い出せます。" />
       <Feature title="衝撃度チェッカー" text="その日の気になるニュースを選び、指標の実際の動きと記事の内容から★5段階の目安を出します。大きなニュースがない日は公開しません。" />
-      <Feature title="リゼルの一言" text="ニュースごとに、リゼル本人の見方をひと言添えて届けます。" />
+      <Feature title="リゼルの一言" text="ニュースごとに、リゼルの考え方をもとにAIが下書きした一言を添えます。公開の前にリゼルが目を通し、書き直すこともあります。" />
      </div>
     </div>
    </section>
@@ -173,12 +173,12 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <div className={s.faq}>
      <details><summary>投資を始めたばかりでも使えますか？</summary><p>使えます。診断はボタンを押していくだけの30問です。難しい言葉を知らなくても、最後まで進めるように作りました。</p></details>
      <details><summary>売買タイミングや特定の銘柄は教えてくれますか？</summary><p>いいえ。RESOLUTEは売買をすすめるものではありません。あなたが自分で決めたルールを形にして、相場が動いた日にそこへ戻るための道具です。</p></details>
-     <details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。カードでお支払いの場合、1年後に同じカードで自動的に更新されます。PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>
+     <details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言・今日やることは購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。カードでお支払いの場合、1年後に同じカードで自動的に更新されます。PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>
      <details><summary>2年目の更新はいくらですか？</summary><p>更新時のお支払いは5,980円です。更新の時にTech Phase PROの会員なら3,980円です。カードでお支払いの場合、1年後に同じカードで自動的に更新されます。更新日の30日前にメールでご案内します。更新日の前日まで、アカウントページから止められます。PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、更新の手続きをした時にお支払いください。</p></details>
      <details><summary>更新しないとどうなりますか？</summary><p>期限の日に通知機能が終わり、料金はかかりません。PayPal・銀行振込でお支払いの場合、手続きは不要です。カードでお支払いの場合は、更新日の前日までに自動更新を止めてください。ほかの機能はそのまま使えます。</p></details>
      <details><summary>Tech Phase PROに入っていなくても使えますか？</summary><p>使えます。FREE会員の方でも、RESOLUTEを購入すればすべての機能を使えます。</p></details>
-     <details><summary>支払い方法は？</summary><p>クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。</p></details>
-     <details><summary>銀行口座から払えますか？</summary><p>はい、PayPalを通じて払えます。PayPalの画面で「銀行」を選んでください。初めての方は、そこで口座を登録します。</p></details>
+     <details><summary>支払い方法は？</summary><p>クレジットカード、PayPal、銀行振込で支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。</p></details>
+     <details><summary>銀行口座から払えますか？</summary><p>はい。購入画面で銀行振込を選んでください。注文から7日以内にお振り込みください。PayPalの画面で「銀行」を選んで、口座から払うこともできます。</p></details>
      <details><summary>ログインしなくても買えますか？</summary><p>買えます。購入のあとにメールで案内が届くので、そこから受け取りの手続きをしてください。</p></details>
      <details><summary>返金はできますか？</summary><p>デジタル商品のため、購入後の返金はお受けしていません。内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p></details>
     </div>

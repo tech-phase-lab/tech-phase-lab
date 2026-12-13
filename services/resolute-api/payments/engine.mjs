@@ -161,6 +161,9 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       card:{ amount:plan.card_minor,retrying:plan.state === 'retrying',stopRequested:plan.state === 'stop_requested',paymentNumber:plan.rp_gid,autoChargeNumber:plan.rp_acid,
         stopUrl:open ? stopUrl : null,changeUrl:open ? changeUrl : null,stopApi:Boolean(cardApi?.available) } };
   }
+  // A saved-PayPal plan is charged only while RESOLUTE_AUTO_RENEWAL_ENABLED is on. While it is off the account page must never say
+  // 自動更新 オン (audit resolute-promise-1213 #1): no toggle; state stays as recorded for the account deletion check.
+  const paypalView = view => autoRenewal() ? view : { ...view,available:false,enabled:false };
   // One bank notice. 受付 (ap=BANK) only records the account and deadline: it never grants. 入金 (ap=BAN_SAL) grants on mf=1 (match)
   // or mf=3 (more than asked, flagged); mf=2 (less) records and flags only. A bank notice for any other order (e.g. a card order's
   // code sent to the bank form) is flagged and never grants. The amount ROBOT PAYMENT reports must be the amount we priced.
@@ -437,7 +440,7 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       // A card plan (ROBOT PAYMENT automatic billing) is the member's renewal when there is one; otherwise the PayPal plan, if any.
       const plan=cardRenewals && await cardRenewals.ready() ? await cardRenewals.ofUser(userId) : null;
       if(plan) return { ...cardView(plan),sandbox };
-      return { ...(await renewals.view(userId)),sandbox };
+      return { ...paypalView(await renewals.view(userId)),sandbox };
     },
     async setAutoRenewal(userId,body) {
       input(body,['enabled']);
@@ -459,8 +462,9 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
         else if(!CARD_PLAN_OPEN.includes(plan.state)) reject('AUTO_RENEWAL_UNAVAILABLE',409); // a stopped card billing is registered again only by a new card payment
         return { ...cardView(await cardRenewals.ofUser(userId)),sandbox };
       }
+      if(!autoRenewal()) reject('AUTO_RENEWAL_UNAVAILABLE',409);
       await renewals.set(userId,body.enabled,now());
-      return { ...(await renewals.view(userId)),sandbox };
+      return { ...paypalView(await renewals.view(userId)),sandbox };
     },
     async webhook(headers,event) {
       if(!await paypal.verify(headers,event)) { await store.flag(null,'INVALID_WEBHOOK_SIGNATURE'); reject('INVALID_SIGNATURE',400); }

@@ -1,0 +1,64 @@
+name: Thermometer rosters
+
+# Audit resolute-promise-1213 #9: RESOLUTE's thermometer says TP大型株100 follows the NASDAQ-100 Nasdaq publishes and TP半導体40 is
+# reviewed in March, June, September and December (lib/resolute/thermometer-copy.ts, terms 第20条). After each quarterly rebalance
+# (the third Friday of those months) this job rebuilds lib/resolute/thermometer-rosters.json with scripts/resolute/build-thermometer-rosters.mjs
+# (Nasdaq's public lists, no key) and, only when a list changed, opens a pull request into codex/research-preview. GITHUB_TOKEN only.
+# It never merges or deploys; a person checks the change and runs the preview checks before it ships.
+
+on:
+  schedule:
+    - cron: "17 3 25 3,6,9,12 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: thermometer-rosters
+  cancel-in-progress: false
+
+jobs:
+  rosters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/research-preview
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - name: Rebuild the rosters
+        id: rosters
+        run: |
+          cp lib/resolute/thermometer-rosters.json "$RUNNER_TEMP/before.json"
+          node scripts/resolute/build-thermometer-rosters.mjs | tee "$RUNNER_TEMP/rosters.log"
+          if node -e 'const [a,b]=process.argv.slice(1).map(f=>JSON.parse(require("fs").readFileSync(f,"utf8")));const same=k=>a[k].tickers.join()===b[k].tickers.join();process.exit(same("nasdaq100")&&same("semiconductors")?0:1)' "$RUNNER_TEMP/before.json" lib/resolute/thermometer-rosters.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "summary=$(head -c 200 "$RUNNER_TEMP/rosters.log")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open a pull request
+        if: steps.rosters.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.rosters.outputs.summary }}
+        run: |
+          branch="rosters/thermometer-$(date -u +%Y-%m-%d)"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::notice::$branch already exists; not opening another pull request."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add lib/resolute/thermometer-rosters.json
+          git commit -m "RESOLUTE 温度計: 構成銘柄を見直し ($SUMMARY)"
+          git push origin "$branch"
+          gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="RESOLUTE 温度計: 構成銘柄の見直し $(date -u +%Y-%m-%d)" \
+            -f head="$branch" -f base="codex/research-preview" \
+            -f body="Made by .github/workflows/thermometer-rosters.yml (scripts/resolute/build-thermometer-rosters.mjs). $SUMMARY. Check the added and removed tickers, remove NASDAQ100_CHANGES entries in lib/resolute/thermometer-provider.ts that are now in the file, and run the preview checks before merging." \
+            || echo "::warning::Pushed $branch but could not open the pull request; open it from ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/codex/research-preview...$branch"

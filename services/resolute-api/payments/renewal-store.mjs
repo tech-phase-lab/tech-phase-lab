@@ -204,9 +204,11 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
     // ---- notices (30 days before, as the terms say; and after a final failure)
     // cardPlans: 041 is applied. A buyer whose card plan ROBOT PAYMENT can still charge gets the card notices (card-renewal-store.mjs),
     // not the renew-by-hand one.
-    async noticesDue(now, { cardPlans = false } = {}) {
+    // paypalPlans false (PayPal charging switched off): a saved-PayPal plan is never charged, so its member gets the renew-by-hand
+    // notice like everyone else, never the "renews automatically" one (audit resolute-promise-1213 #1/#2).
+    async noticesDue(now, { cardPlans = false, paypalPlans = true } = {}) {
       const window = new Date(now + NOTICE_WINDOW), at = new Date(now);
-      const auto = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'upcoming_auto' AS kind FROM ${S}.renewal_plans
+      const auto = !paypalPlans ? [] : (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'upcoming_auto' AS kind FROM ${S}.renewal_plans
         WHERE state='active' AND next_renewal_at > $1 AND next_renewal_at <= $2`, [at, window])).rows;
       const failed = (await pool.query(`SELECT user_id, next_renewal_at AS period_end, language, 'failed' AS kind FROM ${S}.renewal_plans
         WHERE state='failed' AND updated_at > $1`, [new Date(now - 30 * 86400000)])).rows;
@@ -217,7 +219,7 @@ export function renewalStore(pool, store, { environment = 'live' } = {}) {
         FROM (SELECT g.user_id, max(g.expires_at) AS period_end FROM ${S}.grants g JOIN ${S}.orders o ON o.id=g.order_id AND o.user_id=g.user_id
           WHERE g.state='active' AND o.state='paid' GROUP BY g.user_id) e
         WHERE e.period_end > $1 AND e.period_end <= $2
-          AND NOT EXISTS (SELECT 1 FROM ${S}.renewal_plans p WHERE p.user_id=e.user_id AND p.state='active')${cardPlans && environment === 'live' ? `
+          ${paypalPlans ? `AND NOT EXISTS (SELECT 1 FROM ${S}.renewal_plans p WHERE p.user_id=e.user_id AND p.state='active')` : ''}${cardPlans && environment === 'live' ? `
           AND NOT EXISTS (SELECT 1 FROM ${S}.card_renewal_plans c JOIN ${S}.orders co ON co.id=c.order_id
             WHERE co.user_id=e.user_id AND c.state IN ('active','retrying','stop_requested'))` : ''}`, [at, window])).rows;
       return [...auto, ...failed, ...manual].map(iso).map(r => ({ ...r, key: noticeKey(r.user_id, r.period_end, r.kind) }));

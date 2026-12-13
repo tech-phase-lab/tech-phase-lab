@@ -181,7 +181,7 @@ export function renewalJob({ store, renewals, paypal, merchantId, getUser, mail 
     // 3. Notices: one email (30 days before; after a final decline). A failed send is retried on later runs with the
     //    same Resend idempotency key, so it reaches the member at most once.
     const cards = Boolean(cardRenewals && await cardRenewals.ready());
-    for (const n of await renewals.noticesDue(time, { cardPlans: cards })) {
+    for (const n of await renewals.noticesDue(time, { cardPlans: cards, paypalPlans: charge })) {
       try {
         if (!await renewals.claimNotice(n, time)) continue;
         let state = 'failed';

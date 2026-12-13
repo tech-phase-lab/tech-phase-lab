@@ -6,6 +6,26 @@ import type { TwelveLease } from './twelve-lease.ts';
 
 export type ThermometerRosters = { nasdaq100: string[]; semiconductors: string[] };
 export const THERMOMETER_ROSTERS: ThermometerRosters = { nasdaq100: rosters.nasdaq100.tickers, semiconductors: rosters.semiconductors.tickers };
+/**
+ * NASDAQ-100 changes Nasdaq has announced but that are not in force yet when the roster file was built (audit resolute-promise-1213 #9).
+ * Each applies from its effective day (U.S. Eastern date, the first session with the new list). Once the file is rebuilt after that day
+ * (scripts/resolute/build-thermometer-rosters.mjs), the entry changes nothing and can be removed.
+ */
+export const NASDAQ100_CHANGES: readonly { effective: string; add: readonly string[]; remove: readonly string[] }[] = [
+  // Annual reconstitution, effective before the open on Monday, December 21, 2026.
+  { effective: '2026-12-21', add: ['ANT', 'GM', 'HLT', 'KMB', 'MDLN'], remove: ['ALNY', 'CRWV', 'DXCM', 'MCHP', 'ODFL'] },
+];
+const easternDay = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+/** The rosters in force on `now`: the file's lists with the announced NASDAQ-100 changes whose day has come. */
+export function thermometerRosters(now: Date = new Date(), base: ThermometerRosters = THERMOMETER_ROSTERS): ThermometerRosters {
+  const day = easternDay(now);
+  let nasdaq100 = [...base.nasdaq100];
+  for (const change of NASDAQ100_CHANGES) {
+    if (change.effective > day) continue;
+    nasdaq100 = [...nasdaq100.filter(t => !change.remove.includes(t)), ...change.add.filter(t => !nasdaq100.includes(t))];
+  }
+  return { nasdaq100: nasdaq100.sort(), semiconductors: [...base.semiconductors] };
+}
 /** `lease`: each request of CHUNK symbols is leased from the monitor's allocator and paced first (refresh-thermometer.mts passes one;
  * without it, as in tests, requests are sent as before). A request not granted before the lease's deadline is not sent: its tickers are
  * missing, as after a provider error. A 429 pauses the lease to the next minute; nothing is retried. */
@@ -80,7 +100,7 @@ export async function collectThermometer(config: ThermometerProviderConfig, conf
   const notConfigured: ProviderFailure = { status: 'unavailable', reason: 'not-configured' };
   if (!config.enabled || !config.apiKey) return { asOf: confirmedSession, nas100: notConfigured, sox: notConfigured, vix: notConfigured, missing: [] as string[] };
   if (!validSessionDate(confirmedSession)) throw new Error('invalid-confirmed-session');
-  const lists = config.rosters ?? THERMOMETER_ROSTERS;
+  const lists = config.rosters ?? thermometerRosters();
   const missing: string[] = [], intern = internDates();
   const bars = Number.isInteger(config.historyBars) && config.historyBars! > 0 ? Math.min(HISTORY_BARS, config.historyBars!) : HISTORY_BARS;
   async function loadBasket(tickers: readonly string[]): Promise<{ levels: DailyClose[]; series: BasketSeries } | ProviderFailure> {

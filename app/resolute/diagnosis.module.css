@@ -125,6 +125,8 @@
 .priceLine b{font-family:var(--font-resolute-serif),serif;font-size:24px;letter-spacing:.02em;color:var(--line-color);overflow-wrap:anywhere}
 .linesTitle{font-size:22px!important}
 .morningQuestion{font-family:var(--font-resolute-serif),serif;font-size:22px;font-weight:700;line-height:1.6;color:var(--gold2)}
+.morningNote{width:100%;margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:#0f1828;text-align:left;font-size:15px;line-height:1.8;color:var(--text,#f1ece1);text-wrap:pretty}
+.morningNote small{display:block;margin-bottom:4px;font-size:12px;letter-spacing:.08em;color:var(--gold)}
 .morningAnswer{display:flex;flex-direction:column;gap:14px;text-align:left;width:100%}
 .morningAnswer>.primary,.morningAnswer>.ghost{align-self:center}
 .disclosure.card{display:block;padding:0;overflow:hidden}

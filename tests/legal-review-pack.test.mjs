@@ -113,13 +113,14 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(lp.includes("カードでお支払いの場合、1年後に同じカードで自動的に更新されます。PayPal・銀行振込でお支払いの場合、自動では更新されません。期限の30日前までにメールでご案内しますので、続けて使う方だけ更新の手続きをしてください。"));
   assert.ok(lpEn.includes("If you pay with PayPal, they don’t renew automatically. We’ll email you at least 30 days before they expire, and only those who want to keep them renew."));
   // Owner, Dec 3 (lawyer review done; plain sentences, no parentheses): credit card via ROBOT PAYMENT as well as PayPal.
-  assert.ok(lp.includes("<details><summary>支払い方法は？</summary><p>クレジットカードかPayPalで支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。</p></details>"));
+  assert.ok(lp.includes("<details><summary>支払い方法は？</summary><p>クレジットカード、PayPal、銀行振込で支払えます。カードはVisa、Mastercard、JCB、American Express、Diners Clubが使えます。お支払いは日本円です。EUで発行されたカードは、PayPalからお支払いください。</p></details>"));
   assert.ok(lpEn.includes("<details><summary>How can I pay?</summary><p>You can pay by credit card or PayPal. We accept Visa, Mastercard, JCB, American Express and Diners Club. Card payments are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.</p></details>"));
   const live = read("../app/resolute/checkout/live-screen.tsx");
   // Owner, Nov 25 (PC purchase screens): the payment method moved from the intro sentence into the PAYMENT panel's 「お支払い」 row.
   // Owner, Dec 2: 「PayPal」 on the first line, the card / bank words smaller under it (no break mid-phrase at 390px).
   assert.ok(live.includes(`<dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd>`));
-  assert.ok(live.includes(`<dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"${PE}":"${PM}"}</dd>`));
+  // A card or bank order names its own method (audit resolute-promise-1213 #11); a PayPal order keeps the PayPal words.
+  assert.ok(live.includes(`order.provider==="bank"?(en?"Bank transfer":"銀行振込"):en?"${PE}":"${PM}"}</dd>`));
   const CARD_JA = "カードはVisa、Mastercard、JCB、American Express、Diners Clubが使え、日本円で決済します。EUで発行されたカードは、PayPalからお支払いください。PayPalでは銀行口座からも支払えます。";
   const CARD_EN = "We accept Visa, Mastercard, JCB, American Express and Diners Club for card payments, which are charged in Japanese yen. If your card was issued in the EU, please pay through PayPal. With PayPal, you can also pay from a bank account.";
   assert.ok(termsJa.includes(`3. 支払方法は、クレジットカード、PayPal、銀行振込です。${CARD_JA}`) && termsJa.includes(`1. PROプランの料金は、クレジットカードかPayPalで支払います。${CARD_JA}月額は毎月`));
@@ -147,7 +148,8 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   // No bank transfer in the legal texts, LP copy and mails, and nothing says RESOLUTE is never renewed or charged automatically any more.
   // The RESOLUTE checkout screen may offer ROBOT PAYMENT bank transfer (owner pack resolute-bank-1209); the legal texts are unchanged.
   const mail = read("../services/resolute-api/payments/recovery.mjs");
-  assert.ok(!/銀行振込|振込手数料|振込先/.test(live), "live: no bank-transfer wording in the checkout screen itself (the choice box says it)");
+  // The payment row names 銀行振込 when it is offered (audit resolute-promise-1213 #11); the transfer details stay in the choice box.
+  assert.ok(!/振込手数料|振込先/.test(live), "live: no bank-transfer details in the checkout screen itself (the choice box says them)");
   // Owner, Dec 9: bank transfer is named in the Japanese terms (第19条) and the RESOLUTE 特商法 table only; PRO and English stay without it.
   // Owner, Dec 13: 第21条 also names it (PayPal and bank transfer do not renew automatically).
   assert.ok(!/銀行振込|振込手数料/.test(termsJa.slice(0, termsJa.indexOf("## 第19条")) + termsJa.slice(termsJa.indexOf("## 第20条"), termsJa.indexOf("## 第21条")) + termsJa.slice(termsJa.indexOf("## 第22条"))));
@@ -157,8 +159,9 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
   assert.ok(!/bank transfer/i.test(commerceEn.slice(0, commerceEn.indexOf("## RESOLUTE"))));
   const everywhere = { privacyJa, privacyEn, lpEn, sandbox: read("../app/resolute/checkout/screen.tsx"), agree: read("../app/legal/agree-button.tsx") };
   for (const [name, text] of Object.entries(everywhere)) assert.ok(!/銀行振込|振込手数料|振込先|bank transfer/i.test(text), `${name}: bank transfer`);
-  // Owner, Dec 13: the Japanese FAQ and the guest receipt name bank transfer only to say it does not renew automatically.
-  for (const [name, text] of Object.entries({ lp, mail })) assert.ok(!/振込手数料|振込先/.test(text) && text.replace(/PayPal・銀行振込でお支払いの場合/g, "").replace(/お振り込みを確認しました/g, "").search(/銀行振込/) === -1, `${name}: bank transfer`);
+  // Owner, Dec 13: the Japanese FAQ and the guest receipt name bank transfer only to say it does not renew automatically, and (audit
+  // resolute-promise-1213 #11) the FAQ's two payment answers name it as the 特商法 row does.
+  for (const [name, text] of Object.entries({ lp, mail })) assert.ok(!/振込手数料|振込先/.test(text) && text.replace(/PayPal・銀行振込でお支払いの場合/g, "").replace(/お振り込みを確認しました/g, "").replace("クレジットカード、PayPal、銀行振込で支払えます。", "").replace("購入画面で銀行振込を選んでください。", "").search(/銀行振込/) === -1, `${name}: bank transfer`);
   const resoluteOnly = { lp, lpEn, live, mail, lines: JSON.stringify(legalModule("../../legal/agree-button").RESOLUTE_CHECKOUT_LINES),
     terms21: termsJa.slice(termsJa.indexOf("## 第21条")), terms21En: termsEn.slice(termsEn.indexOf("## Article 21")), commerceResolute: commerceJa.slice(commerceJa.indexOf("## RESOLUTE")), commerceResoluteEn: commerceEn.slice(commerceEn.indexOf("## RESOLUTE")) };
   // Dec 12: the pages now say RESOLUTE is never renewed or charged automatically (the Nov 24 check against that claim is retired).
@@ -171,11 +174,11 @@ test("4 (owner decision 案B): one payment method — PayPal (credit card or ban
 });
 
 test("5: LP FAQ — one-time purchase (feature names, renewal prices, 「提供を続ける限り使えます」) and the refund exception, JA and EN", () => {
-  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言は購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。"));
+  assert.ok(lp.includes("<details><summary>買い切りですか？</summary><p>アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言・今日やることは購入から1年間で、2年目以降は更新する形です。更新時のお支払いは5,980円、Tech Phase PRO会員は3,980円です。"));
   assert.ok(lp.includes("続けて使う方だけ更新の手続きをしてください。それ以外の機能は、一度の購入で、提供を続ける限り使えます。</p></details>"));
   assert.ok(!lp.includes("ずっと使えます"));
   assert.ok(lp.includes("内容をご確認のうえお申し込みください。二重課金や、当方の不具合で使えない場合は返金します。</p>"));
-  assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge and RIZEL’s Take run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
+  assert.ok(lpEn.includes("<p>Alerts, Follow-up Note, Shock Gauge, RIZEL’s Take and What to do today run for one year from purchase; from the second year they need renewal, at $39 a year or $29 for Tech Phase PRO members."));
   assert.ok(lpEn.includes("for as long as we provide RESOLUTE.</p>"));
   assert.ok(lpEn.includes("We do refund double charges, or if a fault on our side stops it from working.</p>"));
 });
@@ -233,7 +236,7 @@ test("9: the three lawyer-reviewed texts, their English, Web Push providers, and
   // The lawyer's wording, verbatim (spot checks across the texts; legal-pages.test.mjs checks every line renders as written).
   for (const phrase of ["リゼル(英語ではRIZEL、以下「運営者」)", "第18条から第22条は、RESOLUTEにだけ当てはまります。", "運営者は、金融商品取引法に基づく投資助言・代理業の登録を受けていないため",
     "ただし、当該額が3,000円に満たない場合（FREEプランの場合を含みます。）は、3,000円を上限とします。", "本規約は日本法に従います。紛争は、東京地方裁判所を第一審の合意管轄とします。",
-    "翌朝のひとこと、衝撃度チェッカー、RIZELの一言及びアラート通知（終値アラートを含みます。）(以下「通知機能」)は、購入日から1年間使えます。"]) assert.ok(termsJa.includes(phrase), phrase);
+    "翌朝のひとこと、衝撃度チェッカー、RIZELの一言、今日やること及びアラート通知（終値アラートを含みます。）(以下「通知機能」)は、購入日から1年間使えます。"]) assert.ok(termsJa.includes(phrase), phrase);
   assert.equal(termsJa, source("terms.ja.md")); assert.equal(privacyJa, source("privacy.ja.md")); assert.equal(commerceJa, source("commerce.ja.md"));
   assert.equal(termsEn, source("terms.en.md")); assert.equal(privacyEn, source("privacy.en.md")); assert.equal(commerceEn, source("commerce.en.md"));
   // Owner, Dec 7: backups keep a deleted item up to 35 days (billing and RESOLUTE keep 7 daily + 4 weekly dumps; the research
