@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { MarketFacts } from "@/lib/research/market-quote";
 import type { FavoriteQuote } from "@/lib/research/favorite-lists";
 import { keepHistory } from "@/lib/research/quote-history";
-import { takeQuoteStartup } from "@/lib/research/quote-startup";
+import { boundedHandoff, takeQuoteStartup } from "@/lib/research/quote-startup";
 
 export type CardQuote = FavoriteQuote & {
   name?: string; exchange?: string; open?: number | null; high?: number | null; low?: number | null; previousClose?: number | null; volume?: number | null;
@@ -47,6 +47,7 @@ export function usePolled<T>(url: string | null, pick: (body: Record<string, unk
     let stopped = false, first = true, timer: ReturnType<typeof setTimeout> | undefined, controller: AbortController | undefined;
     const run = async () => {
       controller = new AbortController();
+      const signal = controller.signal;
       let wait = every;
       try {
         // The watchlist's first answer may already be on its way from the page's first HTML (lib/research/quote-startup.ts);
@@ -54,7 +55,8 @@ export function usePolled<T>(url: string | null, pick: (body: Record<string, unk
         const early = takeQuoteStartup(url);
         const warmed = !early && first ? takeWarm(url) : null;
         first = false;
-        const { ok, body } = await (early ?? warmed ?? read(url, controller.signal));
+        // A handed-over answer that does not come within HANDOFF_WAIT_MS (or fails) is asked again at once (watchlist-toolbar-1214).
+        const { ok, body } = await (early ? boundedHandoff(early).catch(() => read(url, signal)) : warmed ?? read(url, signal));
         if (stopped) return;
         const picked = ok && body.ok === true ? pick(body) : null;
         if (retry && (picked === null || retry.when(body))) wait = retry.ms;

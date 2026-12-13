@@ -58,6 +58,16 @@ type QuoteStartup = { url: string; startedAt: number; request: Promise<{ ok: boo
 type FavoritesStartup = { startedAt: number; reply: Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> };
 declare global { interface Window { __techPhaseQuoteStartup?: QuoteStartup; __techPhaseFavoritesStartup?: FavoritesStartup } }
 
+/** Watchlist-toolbar-1214 (owner's screenshot: the rows stayed outlines with an empty list name): a request handed over from the first HTML
+ * or from the touch on a watchlist link that never answers (a phone can leave a request hanging when the app is put away while it loads)
+ * held the page on it for good: the list never loaded, or the prices never came and the 15-second polls never started. The page now waits
+ * for a handed-over answer at most HANDOFF_WAIT_MS and then asks itself, as it does without one. */
+export const HANDOFF_WAIT_MS = 6_000;
+export function boundedHandoff<T>(answer: Promise<T>, ms: number = HANDOFF_WAIT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("handoff-timeout")), ms); });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
 /** The request the page's first HTML started for `url`, once; null when there is none, it is for another address or it is old. */
 export function takeQuoteStartup(url: string): QuoteStartup["request"] | null {
   if (typeof window === "undefined") return null;
