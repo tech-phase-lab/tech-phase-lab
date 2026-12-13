@@ -24,12 +24,13 @@ KEY_ENV = "TWELVE_DATA_API_KEY"
 SOURCE = "Twelve Data の日足終値"
 HISTORY_START = "2008-01-01"
 
+# Labels in plain words, without a name in brackets (owner, Dec 13: 「NASDAQ100に連動するQQQは2.2%下落」, 「半導体ETFのSMH」).
 # The index cards of the site read these ETFs (lib/research/market-data.ts, market-reaction.ts): Nasdaq 100, S&P 500 and semiconductors.
 INDICES = (
-    {"symbol": "QQQ", "name": "ナスダック100", "label": "ナスダック100連動ETF（QQQ）", "aliases": ("ナスダック", "NASDAQ", "Nasdaq", "QQQ"), "notable": Decimal("3")},
-    {"symbol": "SPY", "name": "S&P500", "label": "S&P500連動ETF（SPY）", "aliases": ("S&P", "SPY"), "notable": Decimal("3")},
-    {"symbol": "SMH", "name": "半導体株", "label": "半導体ETF（SMH）", "aliases": ("半導体", "SMH", "SOX"), "notable": Decimal("5")},
-    {"symbol": "SOXX", "name": "半導体株", "label": "半導体ETF（SOXX）", "aliases": ("半導体", "SOXX", "SOX"), "notable": Decimal("5")},
+    {"symbol": "QQQ", "name": "ナスダック100", "label": "NASDAQ100に連動するQQQ", "aliases": ("ナスダック", "NASDAQ", "Nasdaq", "QQQ"), "notable": Decimal("3")},
+    {"symbol": "SPY", "name": "S&P500", "label": "S&P500に連動するSPY", "aliases": ("S&P", "SPY"), "notable": Decimal("3")},
+    {"symbol": "SMH", "name": "半導体株", "label": "半導体ETFのSMH", "aliases": ("半導体", "SMH", "SOX"), "notable": Decimal("5")},
+    {"symbol": "SOXX", "name": "半導体株", "label": "半導体ETFのSOXX", "aliases": ("半導体", "SOXX", "SOX"), "notable": Decimal("5")},
 )
 # Other markets on the site's market board (owner, Nov 21: gold, silver and bitcoin were sold too, and the draft never said so). They
 # trade outside stock-market hours; the week is still read from Friday's close to Friday's close.

@@ -70,7 +70,7 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - Tech Phase はハイテク・半導体株の投資サイトです。どの話題も、「ハイテク・半導体株にとって何を意味するか」まで書きます。事実(何が起きたか)→数字→見立て(ハイテク株への影響。「〜という見方です」「〜のかもしれません」)→次に見るもの、の順に深く掘ります。ただし資料にない理由や原因を事実として書きません。
 - 決算は、売上・EPSなどの結果と、会社見通し・予想との差を、資料にある数字で書きます。強い部分と弱い部分の両方を挙げます。
 - 資料に「計算」と書かれた行(例: 予想比、前回比、見通し比)は、プログラムが検証済みの数字から計算した値です。そのまま使ってかまいません。自分で計算はしません。
-- 指標や予定は、名前を具体的に書きます(例: 米CPI(消費者物価指数)、米PPI(生産者物価指数)、米雇用統計)。「物価の発表」のような曖昧な書き方はしません。
+- 指標や予定は、名前を具体的に書きます(例: 米国CPI、米国PPI、米国雇用統計)。名前に括弧で説明を付けません(「米国PPIは」と書き、「米国PPI(生産者物価指数)は」とは書きません)。「物価の発表」のような曖昧な書き方はしません。
 - text と numbers の heading は、話題の名前ではなく、結論か問いかけにします(例: 「NBISの決算は、良い数字と悪い数字がはっきり分かれました」「TSMとASMLはどうか?」)。読者が見出しだけを追っても、その週の流れが分かるようにします。
 - 同じテーマの2社(例: TSMとASML、MUとSNDK)は、並べて比べると読みやすくなります。同じ text の中で、それぞれの強い点・弱い点を1〜2文ずつ書きます。
 - 部品(parts)は、その週に必要なものだけを選び、毎週同じ並びにしません。type は text / numbers / timeline / chart / highlight。
@@ -475,12 +475,17 @@ def collect(db, now, news=(), notes=None, events=None):
 MONTH_IN_TITLE = re.compile(r"[（(][^）)]*\d{1,2}月[^）)]*[）)]")
 
 
+# An indicator's name without its explanation in brackets (owner, Dec 13: 「米国PPIは〜」, not 「米国PPI（生産者物価指数）は〜」).
+EXPLAINED_NAME = re.compile(r"(?<=[A-Z])\s*[（(](?:消費者物価指数|生産者物価指数)[）)]")
+
+
 def plain_title(name):
-    """「米国PCE物価指数（10月）」→「米国PCE物価指数」 (owner, Nov 21: the reference month in parentheses is not part of a title)."""
-    return re.sub(r"\s{2,}", " ", MONTH_IN_TITLE.sub("", str(name or ""))).strip()
+    """「米国PCE物価指数（10月）」→「米国PCE物価指数」 (owner, Nov 21: the reference month in parentheses is not part of a title);
+    「米国PPI（生産者物価指数）」→「米国PPI」 (owner, Dec 13)."""
+    return re.sub(r"\s{2,}", " ", EXPLAINED_NAME.sub("", MONTH_IN_TITLE.sub("", str(name or "")))).strip()
 
 
-INDICATOR_TITLES = (("cpi", "米CPI(消費者物価指数)"), ("ppi", "米PPI(生産者物価指数)"), ("pce", "米PCE物価指数"), ("nonfarm", "米雇用統計"),
+INDICATOR_TITLES = (("cpi", "米国CPI"), ("ppi", "米国PPI"), ("pce", "米PCE物価指数"), ("nonfarm", "米雇用統計"),
                     ("unemployment", "米雇用統計"), ("hourly-earnings", "米雇用統計"))
 
 
@@ -722,7 +727,7 @@ BASIS = (("-yoy", "前年比"), ("-mom", "前月比"))
 
 
 def card_label(item, fact):
-    """'NVDA 売上高'; for an indicator its name and what the figure is ('米CPI(消費者物価指数) 前年比'), never a bare '結果'."""
+    """'NVDA 売上高'; for an indicator its name and what the figure is ('米国CPI 前年比'), never a bare '結果'."""
     if item["kind"] != "indicator":
         return (item["ticker"] + " " if item["ticker"] else "") + fact.get("ja", fact["key"])
     name = item["label"]
