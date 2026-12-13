@@ -10,7 +10,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { oneTimeFormFields, resoluteAutoFormFields } from "../services/resolute-api/payments/robot-payment.mjs";
-import { RESOLUTE_RENEWAL_ROWS } from "../app/resolute/pay-rows.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const brackets = /[（(]/;
@@ -49,13 +48,8 @@ test("第21条 / Article 21 and the 特商法 rows say the same (JA and EN), wit
   assert.ok(read("../lib/legal/commerce-ja.ts").includes("クレジットカードで購入した場合は、1年ごとに自動で更新します。"));
 });
 
-test("the checkout sheet: card = automatic renewal with the fee, PayPal and bank = none, a notice 30 days before", () => {
-  assert.deepEqual(RESOLUTE_RENEWAL_ROWS.ja, { card: "1年後に同じカードで自動的に更新されます。更新時のお支払いは5,980円、PRO会員は3,980円です。更新日の前日まで、アカウントページから止められます。",
-    paypal: "自動では更新されません。期限の30日前までにメールでご案内します。", bank: "自動では更新されません。期限の30日前までにメールでご案内します。" });
-  assert.equal(RESOLUTE_RENEWAL_ROWS.en.card, "Renews automatically on the same card after one year. The renewal payment is ¥5,980, or ¥3,980 for PRO members. You can stop it on your account page until the day before.");
-  // Plain sentences, no parenthetical lists (owner, Dec 13).
-  for (const line of [...Object.values(RESOLUTE_RENEWAL_ROWS.ja), ...Object.values(RESOLUTE_RENEWAL_ROWS.en)]) assert.ok(!brackets.test(line), line);
-  for (const path of ["../app/resolute/lp/buy-button.tsx", "../app/resolute/checkout/live-screen.tsx"]) assert.match(read(path), /renewal=\{(kind==="initial" \? )?RESOLUTE_RENEWAL_ROWS\[language\]/);
+test("the payment sheet shows only the method rows, no renewal sentences (owner, Dec 13: not asked for)", () => {
+  for (const path of ["../app/resolute/lp/buy-button.tsx", "../app/resolute/checkout/live-screen.tsx"]) assert.doesNotMatch(read(path), /renewal=\{/);
 });
 
 test("the code: card first purchase registers yearly automatic billing; PayPal auto-renewal stays behind its own flag", () => {
