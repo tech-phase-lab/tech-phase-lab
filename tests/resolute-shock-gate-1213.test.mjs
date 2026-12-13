@@ -111,9 +111,11 @@ test('the 06:00 final run never re-adds a story the owner removed at 01:00, keep
  assert.ok(!pub.articles.some(x=>x.id===X.id),'never published');
  // A story the owner picks again is no longer removed.
  assert.ok(!ownerRemovedIds({...later,picks:[...later.picks,{id:X.id,stars:2}]}).has(X.id));
- // Without an owner answer nothing is removed; a plan built after the answer is not read as removals.
+ // Without an owner answer nothing is removed; in a plan built after the answer a story swapped in later is not a removal, a story
+ // carried from the answered plan (neither picked nor swapped in) is.
  assert.equal(ownerRemovedIds({planned:[{id:X.id}],picks:null}).size,0);
- assert.equal(ownerRemovedIds({planned:[{id:N.id}],picks:[{id:A.id}],built_at:'2026-12-12T21:04:00Z',picked_at:'2026-12-12T17:10:00Z'}).size,0);
+ assert.equal(ownerRemovedIds({planned:[{id:N.id,swappedIn:{replaced:null}}],picks:[{id:A.id}],built_at:'2026-12-12T21:04:00Z',picked_at:'2026-12-12T17:10:00Z'}).size,0);
+ assert.deepEqual([...ownerRemovedIds({planned:[{id:N.id}],picks:[{id:A.id}],built_at:'2026-12-12T21:04:00Z',picked_at:'2026-12-12T17:10:00Z'})],[N.id]);
  assert.deepEqual(markOwnerRemoved([A],new Set([X.id]),[X]).map(c=>[c.id[0],!!c.ownerRemoved]),[['a',false],['c',true]]);
 });
 
@@ -167,4 +169,17 @@ test('(A) the 08:20 publish replaces an AI line of a repeated theme with a safe 
 
 test('sanity: the fixture\'s two Tesla stories are one company and one saga',()=>{
  assert.ok(sameCompany(RESTART,{title:COLLAPSE_TITLE,tickers:['TSLA']}));assert.ok(!sameEvent(RESTART,{title:'Fed raises rates',tickers:[]}));
+});
+
+test('12/13 publish (corrects 290f27a): the owner\'s pick, then story 2 swapped in at 06:00; never the Tesla–SpaceX story the owner left out at 01:00',()=>{
+ // As production stored it: the 01:00 plan [A, Tesla–SpaceX] was answered with picks [A] at 02:10; the 06:00 run (a63fccf, no removal
+ // marks) planned A (owner), the Fed story B swapped in, and carried the Tesla–SpaceX story X again.
+ const row06={state:'ready',candidates:[A,B,X],planned:[{id:A.id,stars:3,rizel:L.a,owner:{picked:false,stars:false,rizel:false}},{id:B.id,stars:3,rizel:L.b,swappedIn:{replaced:null},unmeasured:true},{id:X.id,stars:2,rizel:L.c,rescue:true,unmeasured:true}],
+  picks:[{id:A.id,stars:3}],added:[],built_at:'2026-12-12T21:04:21Z',picked_at:'2026-12-12T17:10:00Z'};
+ assert.deepEqual([...ownerRemovedIds(row06)],[X.id]);
+ const pub=redoPublishedArticles({row:{...row06,planned:row06.planned.map(p=>p.id===A.id?{...p,unmeasured:true}:p)},day:'2026-12-13'});
+ assert.deepEqual(pub.articles.map(a=>a.id),[A.id,B.id],JSON.stringify(pub.skipped));
+ // The owner's answer after the 06:00 plan is read as the whole selection: what it leaves out of that plan is removed.
+ assert.deepEqual([...ownerRemovedIds({...row06,picked_at:'2026-12-12T22:00:00Z',picks:[{id:A.id,stars:3},{id:B.id,stars:3}]})],[X.id]);
+ assert.deepEqual([...ownerRemovedIds({...row06,picked_at:'2026-12-12T22:00:00Z',picks:[{id:A.id,stars:3}]})].sort(),[B.id,X.id].sort());
 });
