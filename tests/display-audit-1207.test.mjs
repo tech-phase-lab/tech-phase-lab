@@ -40,8 +40,8 @@ test("relationship map boxes drop a former/current-name note (owner, Dec 7) and 
   assert.equal(chainNodeLabel({ ticker: "PSTG", name: "Pure Storage(現Everpure)", name_en: "Pure Storage (now Everpure)", listed: false }, "en"), "Pure Storage");
   assert.equal(chainNodeLabel({ ticker: "IBM", name: "IBM", listed: true }, "ja"), "IBM");
   const map = read("app/research/stocks/stock-chain-map.tsx"), css = read("app/research/stocks/stock-chain-map.module.css");
-  assert.match(map, /label = chainNodeLabel\(company, lang\)/);
-  assert.match(css, /b\[data-name\] \{ margin-top: 5px; font-size: 10\.5px; line-height: 1\.4;/);
+  assert.match(map, /label = symbol \?\? chainNodeLabel\(company, lang\)/);
+  assert.match(css, /b\[data-name\] \{ margin-top: 7px; font-size: 10\.5px; line-height: 1\.4;/);
 });
 
 test("capital map: \"Share change\" without (QoQ) (owner, Dec 7); the top-5 label fits one line", () => {
