@@ -34,7 +34,9 @@ export function StarInfo({locale}:{locale:'ja'|'en'}){
  const [open,setOpen]=useState(false);
  return <span style={{display:'inline-block',marginLeft:6,verticalAlign:'middle'}}>
   <button type="button" aria-label={STAR_INFO_LABEL[locale]} aria-expanded={open} onClick={()=>setOpen(v=>!v)}
-   style={{width:18,height:18,borderRadius:'50%',border:'1px solid currentColor',background:'transparent',color:'inherit',opacity:.6,font:'600 11px/16px inherit',padding:0,cursor:'pointer'}}>i</button>
+   style={{width:18,height:18,boxSizing:'border-box',borderRadius:'50%',border:'1px solid currentColor',background:'transparent',color:'inherit',opacity:.6,padding:0,cursor:'pointer',display:'inline-grid',placeItems:'center'}}>
+   {/* The i is drawn (dot and stem centered in the circle), so no font can push it off center (owner, Dec 13). */}
+   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{display:'block'}}><circle cx="8" cy="4.4" r="1.1" fill="currentColor"/><rect x="7.25" y="6.5" width="1.5" height="6.2" rx=".4" fill="currentColor"/></svg></button>
   {open?<span role="note" style={{position:'absolute',left:0,right:0,top:'calc(100% + 6px)',zIndex:5,boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'var(--card, #10151d)',border:'1px solid var(--line, #2a3340)',color:'var(--text, #e8edf3)',fontSize:12,lineHeight:1.6,fontWeight:400,letterSpacing:0,whiteSpace:'pre-line',textAlign:'left',boxShadow:'0 8px 24px rgba(0,0,0,.35)'}}>{starSummary(locale)+'\n\n'+starCriteria(locale)}</span>:null}
  </span>;
 }

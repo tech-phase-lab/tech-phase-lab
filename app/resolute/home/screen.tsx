@@ -28,7 +28,9 @@ type Snapshot=ReturnType<typeof validateSnapshot>;
 /** The Shock Gauge section's anchor: the PC menu's 衝撃度チェッカー scrolls here (owner, Nov 25: no detail page on a PC). */
 export const SHOCK_GAUGE_ANCHOR='shock-gauge';
 export default function HomeScreen({identityReady=true,snapshot}:{identityReady?:boolean;snapshot?:ThermometerSnapshot}) {
- const current = useThermometerSnapshot(snapshot),epoch = useFreshHome();
+ // router.refresh() on coming back can render without a snapshot (e.g. the sign-in cookie still refreshing): keep the last one.
+ const [kept,setKept]=useState(snapshot);if(snapshot&&snapshot!==kept)setKept(snapshot);
+ const current = useThermometerSnapshot(snapshot??kept),epoch = useFreshHome();
  return <ToolShell home pc identityReady={identityReady}>{(locale,_deny,entitlement)=><Home key={epoch} locale={locale} entitlement={entitlement} thermometerSnapshot={current}/>}</ToolShell>;
 }
 export function Home({locale,entitlement,thermometerSnapshot}:{thermometerSnapshot?:ThermometerSnapshot;locale:'ja'|'en';entitlement:Snapshot|null}) {

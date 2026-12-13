@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { forget, lastViewSession, recall, remember, viewSession } from "../lib/resolute/view-memory.ts";
+import { forget, lastGood, lastViewSession, recall, remember, setAside, viewSession } from "../lib/resolute/view-memory.ts";
 import { requestPlan } from "../lib/resolute/plan-client.ts";
 import { createReviewSamplePlan } from "../lib/resolute/review-sample.ts";
 import { requestPreferences } from "../lib/resolute/preferences-client.ts";
@@ -19,6 +19,26 @@ test("RESOLUTE view memory never holds anything on the server", () => {
   assert.equal(recall("plan"), undefined);
   viewSession("sess_a");
   assert.equal(lastViewSession(), undefined);
+});
+
+test("RESOLUTE view memory: a value set aside for a redraw is not drawn first but stays the fallback for the same sign-in", async () => {
+  await inBrowser(() => {
+    viewSession("sess_a");
+    remember("risk", { date: "2026-12-12" });
+    setAside("risk");
+    assert.equal(recall("risk"), undefined);
+    assert.deepEqual(lastGood("risk"), { date: "2026-12-12" });
+    remember("risk", { date: "2026-12-13" });
+    assert.deepEqual(lastGood("risk"), { date: "2026-12-13" });
+    setAside("risk");
+    viewSession("sess_b");
+    assert.equal(lastGood("risk"), undefined);
+    remember("risk", { date: "2026-12-13" });
+    setAside("risk");
+    forget("risk");
+    assert.equal(lastGood("risk"), undefined);
+  });
+  assert.equal(lastGood("risk"), undefined);
 });
 
 test("RESOLUTE view memory is forgotten when a different sign-in or a sign-out is seen", async () => {

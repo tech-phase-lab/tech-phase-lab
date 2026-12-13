@@ -95,9 +95,19 @@ test('coming back to a home kept open (overnight, back/forward cache): loader, t
  const risk=readFileSync(new URL('../app/resolute/features/use-risk.tsx',import.meta.url),'utf8');
  const card=readFileSync(new URL('../app/resolute/home/today-card.tsx',import.meta.url),'utf8');
  assert.match(fresh,/HOME_STALE_AFTER_MS=10\*60_000/);
- assert.match(fresh,/const redraw=\(\)=>\{forget\('risk'\);forget\('today'\);router\.refresh\(\);setEpoch\(e=>e\+1\);\};/);
+ assert.match(fresh,/const redraw=\(\)=>\{setAside\('risk'\);forget\('today'\);router\.refresh\(\);setEpoch\(e=>e\+1\);\};/);
  assert.match(fresh,/if\(away\|\|today!==day\)/);assert.match(fresh,/if\(e\.persisted\)/);
  assert.match(home,/<Home key=\{epoch\} /);
  assert.match(risk,/f\.date===null\|\|f\.date===latestRiskDate\(\)/,'a feed kept from an earlier Shock Gauge day is not shown');
  assert.match(card,/Date\.now\(\)-kept\.at<HOME_STALE_AFTER_MS\?kept\.member:undefined/);
+});
+
+test('coming back to the home: a refresh that fails keeps the gauge and the Shock Gauge already shown (never 準備中)',()=>{
+ const home=readFileSync(new URL('../app/resolute/home/screen.tsx',import.meta.url),'utf8');
+ const risk=readFileSync(new URL('../app/resolute/features/use-risk.tsx',import.meta.url),'utf8');
+ // router.refresh() may render without a snapshot (sign-in cookie still refreshing): the last snapshot stays.
+ assert.match(home,/const \[kept,setKept\]=useState\(snapshot\);if\(snapshot&&snapshot!==kept\)setKept\(snapshot\);/);
+ assert.match(home,/useThermometerSnapshot\(snapshot\?\?kept\)/);
+ // The feed set aside for the redraw is still the fallback when the reload fails.
+ assert.match(risk,/const kept=reviewing\?null:lastGood<RiskFeed>\('risk'\);/);
 });
