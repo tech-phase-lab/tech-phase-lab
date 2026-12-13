@@ -261,7 +261,10 @@ def validate(value):
         url = source.get("url") if isinstance(source, dict) else None
         if not isinstance(url, str) or not re.fullmatch(r"https://[^\s]{1,990}", url):
             raise ValueError("invalid-weekly-source")
-        sources.append({"title": _text(source.get("title"), "source", 180), "url": url})
+        entry = {"title": _text(source.get("title"), "source", 180), "url": url}
+        if source.get("titleEn"):  # the source's own English title (Dec 13): the English edition falls back to it
+            entry["titleEn"] = _text(source.get("titleEn"), "source", 180)
+        sources.append(entry)
     notes = [_text(note, "note", 300) for note in _list(value.get("notes", []), "notes", 60)]
     day = value.get("date") or today()
     try:
@@ -382,7 +385,8 @@ MAX_FAILURES = 2  # the first request and one more, about ten minutes later (own
 # The version of the translation checks (weekly_translate.check); a 'checks' result from an earlier version is asked once more.
 # 2026-12-01b: a plural such as ETFs keeps its term (issue 1's headline).
 # 2026-12-13: CPI, PPI, PCE and FOMC may be written out (the 12/5 and 12/12 issues were left in Japanese); failed published issues retried once.
-CHECKS_VERSION = "2026-12-13"
+# 2026-12-13b: a source title that fails the checks takes its original English instead of holding back the edition (issue 3, s3.title).
+CHECKS_VERSION = "2026-12-13b"
 
 
 def english_kept(row):

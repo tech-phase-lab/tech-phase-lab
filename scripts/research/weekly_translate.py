@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -212,28 +213,103 @@ def _put(edition, path, text):
     target[field] = text
 
 
+def _changed_name(ja, english):
+    """The name a changed-names failure is about: the term missing from the English, else the name factual_validation rejected."""
+    ja = calendar(spelled_out(ja), True)
+    en = english if isinstance(english, str) else ""
+    missing = sorted(term for term in set(TICKER.findall(ja)) - set(TICKER.findall(en)) - set(PLURAL_TICKER.findall(en))
+                     if not (term in SPELLED_TERMS and re.search(SPELLED_TERMS[term], en, re.I)))
+    name = ",".join(missing) or str(factual_validation.LAST_NAME_REJECTION[0] or "")
+    return re.sub(r"[^\w.,;:=&/ +-]", "", name)[:40] or "?"
+
+
 def _failure(ja, english):
     """The check a text failed, as a code: empty, untranslated, changed-names, or unsupported-number with its kind (value, date, quarter)."""
     factual_validation.LAST_NUMBER_REJECTION[0] = {}
+    factual_validation.LAST_NAME_REJECTION[0] = ""
     try:
         check(ja, english)
     except (ValueError, TypeError) as error:
         detail = factual_validation.LAST_NUMBER_REJECTION[0]
+        if str(error) == "changed-names":
+            # Which name (a ticker, a Latin name or a listed entity: names only, never the copy), so the cause can be read from the log.
+            return f"changed-names[{_changed_name(ja, english)}]"
         return f"{error}/{detail['kind']}" if str(error) == "unsupported-number" and isinstance(detail, dict) else str(error) or type(error).__name__
     return "ok"
 
 
-def build(issue, answers):
-    """(English edition, kept paths): the Japanese issue with each checked English text put in place; a text that failed keeps its Japanese."""
+SOURCE_TITLE = re.compile(r"s(\d+)\.title")
+SOURCE_DATE = re.compile(r"[(（](\d{4}-\d{2}-\d{2})[)）]\s*$")
+
+
+def source_fallback(source, english):
+    """The English title of a source whose translated title failed the checks (Dec 13: issue 3 stayed Japanese for its s3.title alone).
+    A source was written in English to begin with: its own English title (stored with the source, or found by its URL in this service's
+    tables), with the Japanese title's date kept; else the site's name. Never empty."""
+    title = re.sub(r"\s+", " ", str(english or "")).strip()
+    if not title or JAPANESE.search(title):
+        host = re.sub(r"^www\.", "", urllib.parse.urlsplit(source.get("url") or "").hostname or "")
+        title = f"Source: {host}" if host else "Source"
+    date = SOURCE_DATE.search(source.get("title") or "")
+    if date and date[1] not in title:
+        title += f" ({date[1]})"
+    return title[:180]
+
+
+def build(issue, answers, fallbacks=None):
+    """(English edition, kept paths, fallen-back paths): the Japanese issue with each checked English text put in place; a text that failed
+    keeps its Japanese, except a source title, which takes its original English (`fallbacks`: {source index: English title or ''})."""
     english = {"headline": issue["headline"], "lead": issue["lead"], "sources": json.loads(json.dumps(issue["sources"])),
                "parts": [_english_numbers(part) if part["type"] in ("numbers", "chart") else json.loads(json.dumps(part)) for part in issue["parts"]]}
-    kept = []
+    kept, fell = [], []
     for path, ja in segments(issue):
         try:
             _put(english, path, check(ja, answers.get(path)))
         except (ValueError, KeyError, IndexError, TypeError):
-            kept.append(path)
-    return english, kept
+            match = SOURCE_TITLE.fullmatch(path)
+            if match and fallbacks is not None:
+                index = int(match[1])
+                _put(english, path, source_fallback(issue["sources"][index], fallbacks.get(index) or issue["sources"][index].get("titleEn")))
+                fell.append(path)
+            else:
+                kept.append(path)
+    if fallbacks is None:
+        return english, kept
+    return english, kept, fell
+
+
+def english_source_titles(db, sources):
+    """{index: English title} for the issue's sources, by URL, from this service's own tables (the titles the generator read). Best effort."""
+    found = {}
+
+    def first(sql, url):
+        try:
+            row = db.execute(sql, (url,)).fetchone()
+        except Exception:
+            return ""
+        return (row[0] or "") if row else ""
+
+    for index, source in enumerate(sources):
+        url = source.get("url") or ""
+        if source.get("titleEn") or not url:
+            continue
+        title = first("SELECT title FROM company_wire WHERE url=? ORDER BY first_seen_at DESC LIMIT 1", url)
+        title = title or first("SELECT source_title FROM deep_analyses WHERE source_url=? AND source_title<>'' LIMIT 1", url)
+        if not title:
+            payload = first("SELECT payload FROM market_result_publications WHERE url=? LIMIT 1", url)
+            try:
+                title = (json.loads(payload).get("titleEn") or "") if payload else ""
+            except (ValueError, AttributeError):
+                title = ""
+        if not title:
+            payload = first("SELECT p.payload FROM official_research_publications p JOIN signal_events e ON e.id=p.event_id WHERE e.url=? LIMIT 1", url)
+            try:
+                title = (json.loads(payload)["title"]["en"] or "") if payload else ""
+            except (ValueError, KeyError, TypeError):
+                title = ""
+        if title:
+            found[index] = title
+    return found
 
 
 # ---- the request ---------------------------------------------------------------------
@@ -356,18 +432,23 @@ def translate(db, issue_id, transport=None, env=None, now=None):
         except RuntimeError as error:
             print(f"weekly-translate-failed reason={error}", flush=True)
             return "failed"
-    english, kept = build(issue, answers)
-    if kept and _calls_today(db, now) < limit:
+    fallbacks = english_source_titles(db, issue["sources"])
+    english, kept, fell = build(issue, answers, fallbacks)
+    if (kept or fell) and _calls_today(db, now) < limit:
         # The texts that failed the checks, asked once more on their own (owner, Dec 1); the ones that passed are kept.
         try:
-            again = _ask(issue, set(kept), model, key, transport, db, issue_id, now)
-            answers = {**answers, **{path: text for path, text in again.items() if path in kept}}
-            english, kept = build(issue, answers)
+            wanted = set(kept) | set(fell)
+            again = _ask(issue, wanted, model, key, transport, db, issue_id, now)
+            answers = {**answers, **{path: text for path, text in again.items() if path in wanted}}
+            english, kept, fell = build(issue, answers, fallbacks)
         except RuntimeError as error:
             print(f"weekly-translate-recheck-failed reason={error}", flush=True)
     if kept:
         # Which texts and which check, as codes only (no text, no figures): Dec 1, issue 1's 'checks' could not be explained from the log.
         print("weekly-en-kept " + " ".join(f"{path}:{_failure(dict(segments(issue)).get(path, ''), answers.get(path))}" for path in kept), flush=True)
+    if fell:
+        # A source title that failed twice takes its original English title; the edition is still shown (Dec 13).
+        print("weekly-en-source-fallback " + " ".join(f"{path}:{_failure(dict(segments(issue)).get(path, ''), answers.get(path))}" for path in fell), flush=True)
     with db:
         db.execute("BEGIN IMMEDIATE")
         current = weekly_issues._row(db, issue_id)

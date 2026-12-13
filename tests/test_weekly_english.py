@@ -208,6 +208,32 @@ class EnglishEditionTests(unittest.TestCase):
         self.db.execute("UPDATE weekly_issues SET en='',en_state='failed',en_failures=2,en_checks_version=? WHERE id=?", (weekly.CHECKS_VERSION, draft["id"])); self.db.commit()
         self.assertEqual(en.run_pending(self.path, FakeTranslator(ENGLISH), ENV, now=60_000), "idle", "a round under the current checks is final")
 
+    def test_a_source_title_that_fails_takes_its_original_english_and_the_edition_is_shown(self):
+        # Dec 13, production: issue 3 stayed Japanese for its s3.title alone (weekly-en-kept s3.title:changed-names), twice.
+        value = issue()
+        value["sources"] = [{"title": "Reuters: エヌビディア、新型AI半導体を発表(2026-12-10)", "url": "https://example.com/nvda",
+                             "titleEn": "Nvidia unveils a new AI chip"},
+                            {"title": "Bloomberg: 米金利が低下(2026-12-11)", "url": "https://example.com/rates"}]
+        item = weekly.save_draft(self.db, {**value, "auto": True, "publishNow": False})["item"]
+        self.db.execute("CREATE TABLE IF NOT EXISTS company_wire(url TEXT, title TEXT, first_seen_at TEXT)")
+        self.db.execute("INSERT INTO company_wire VALUES(?,?,?)", ("https://example.com/rates", "Treasury yields fall", "2026-12-11"))
+        self.db.commit()
+        dropped = {**ENGLISH, value["sources"][0]["title"]: "Nvidia unveils a new AI chip (2026-12-10)",  # "Reuters" dropped: changed-names
+                   value["sources"][1]["title"]: "Yields fall (2026-12-11)"}  # "Bloomberg" dropped
+        model = Sequence([dropped, dropped])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(en.translate(self.db, item["id"], model, ENV, now=1000), "done")
+        edition = json.loads(self.row(item["id"])["en"])
+        self.assertEqual([source["title"] for source in edition["sources"]],
+                         ["Nvidia unveils a new AI chip (2026-12-10)", "Treasury yields fall (2026-12-11)"])
+        self.assertIn("weekly-en-source-fallback s0.title:changed-names[reuters]", out.getvalue())
+        self.assertEqual(weekly.english_state(self.row(item["id"])), "fresh")
+        self.assertEqual(en.source_fallback({"title": "x(2026-12-10)", "url": "https://www.tipranks.com/a"}, ""), "Source: tipranks.com (2026-12-10)")
+
+    def test_the_log_names_what_failed(self):
+        self.assertEqual(en._failure("NVDAとAMDが上昇", "Nvidia and AMD rose"), "changed-names[NVDA]")
+
     def test_a_retry_that_works_publishes_the_english(self):
         draft = self.generated()
         weekly.publish(self.db, {"id": draft["id"]})
