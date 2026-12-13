@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFavoriteLists } from "./use-favorite-lists";
 import { useWatchlistSelection } from "./use-watchlist-selection";
 import { watchlistSlots, sortFavorites, addFavoriteToList, favoriteListLimit, type FavoriteQuote } from "@/lib/research/favorite-lists";
@@ -43,6 +43,7 @@ const fromEntry = (entry: SearchEntry): Company => ({ ticker: entry.ticker, name
 const LIST_NAME_LIMIT = 9;
 /** The first nine characters (code points), with no ellipsis. */
 export const shownListName = (name: string) => Array.from(name).slice(0, LIST_NAME_LIMIT).join("");
+const noSubscribe = () => () => {};
 /** This device's localStorage, or null where reading it throws (blocked site data). */
 const deviceStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -61,7 +62,11 @@ function CurrentTime({ lang }: { lang: Language }) {
 export default function Watchlist({ companies, quotes = {}, initialNow = null }: { companies: Company[]; quotes?: Record<string, FavoriteQuote>; initialNow?: number | null }) {
   const [lang, setLang] = useResearchLanguage();
   const quoteNow = useQuoteClock();
-  const minute = useMinute(initialNow);
+  // Hydrating the first HTML: the server's time (the first paint agrees with it). Drawn in the browser after a menu touch (the route may have
+  // been prefetched minutes earlier, watchlist-speed-1213): this device's time instead of the prefetch's.
+  const clientRender = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const [firstNow] = useState(() => clientRender ? Date.now() : initialNow);
+  const minute = useMinute(firstNow);
   const signedIn = useIdentitySignedIn();
   const desktop = useDesktopTable();
   const closedNow = minute !== null && marketPhase(new Date(minute)) === "closed" ? minute : null;
