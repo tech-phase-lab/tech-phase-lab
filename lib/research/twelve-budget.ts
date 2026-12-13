@@ -404,6 +404,11 @@ export function barSlotMs(symbol: string, interval: string, now: number): number
  * request read its own up to 12 symbols again). The instance that reads also stores the quote as the one-minute copy, so the minute's
  * readers do not read it again. At most FAST_MAX_PER_REQUEST symbols a request. `granted`: every symbol asked got this slot's copy. */
 export const FAST_SLOT_MS = 15_000;
+/** Speed (watchlist-speed-1213, owner: 「お気に入りを開くのが遅い」): outside U.S. stock hours (20:00–04:00 ET and weekends) a stock's quote cannot
+ * change, yet the first answer still waited up to FAST_REFRESH_WAIT_MS (~1.2 s on production, Dec 13) for a 15-second refresh that only
+ * re-read the same close. The refresh now runs only while stocks trade, or for a symbol that trades around the clock (the same rule as
+ * quoteSlotMs: forex, crypto and metals). Outside those hours the answer is the shared copy at once, as for any request without `fast`. */
+export const fastRefreshUseful = (tickers: readonly string[], now: number) => stocksTrading(now) || tickers.some(symbol => symbol.includes("/"));
 export const FAST_MAX_PER_REQUEST = 12;
 export const fastQuoteSpec: ReadSpec = { name: "md-quote-fast-v1", slotMs: FAST_SLOT_MS, staleMs: 60_000 };
 export async function fastRefresh<T>(reader: ReturnType<typeof createReader>, mainSpec: ReadSpec, got: Record<string, Result<T | null>>,

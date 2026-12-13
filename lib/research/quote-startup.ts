@@ -10,7 +10,12 @@ import { STOCK_LOGOS } from "./stock-logos.ts";
  *  - signed in: the lists this device last showed for the same sign-in (lib/research/watchlist-snapshot.ts), as the page does,
  *  - and the list selected in this tab (use-watchlist-selection.ts).
  * The page adopts the answer only when its first request has exactly the same address (takeQuoteStartup); otherwise it is ignored and
- * the page asks as before. Nothing is shown from it that the page's own first request would not show. */
+ * the page asks as before. Nothing is shown from it that the page's own first request would not show.
+ * Watchlist-speed-1213: a signed-in browser also asks for the account's lists here (GET /api/research/favorites), beside the quotes, instead
+ * of after the page's script and the identity SDK have loaded (~2–4 s on a phone). The page adopts that answer once, exactly as the lists
+ * read when a watchlist link is touched (lib/research/watchlist-warm.ts takeWarmFavorites); a refused (401) answer is asked again there.
+ * Only while the browser's session token is unexpired (its `exp`; the identity SDK renews it after loading), so a cold start asks nothing in vain.
+ * With no copy of this sign-in's lists on the device, the quotes start as soon as the account's lists arrive. */
 export const QUOTE_STARTUP_MS = 15_000;
 /** Startup-followup, Dec 9: the logo tiles of the first rows (those on a phone's first screen and a little more) are asked for with the
  * quotes, so they are there when the rows appear instead of filling in one by one afterwards. Only tickers with a tile (STOCK_LOGOS). */
@@ -22,13 +27,8 @@ function clean(v){var o=[];if(Array.isArray(v))for(var i=0;i<v.length;i++){var t
 function parse(s){try{return s?JSON.parse(s):null;}catch(e){return null;}}
 var uat=document.cookie.split(';').map(function(p){return p.trim();}).filter(function(p){return /^__client_uat(_[A-Za-z0-9-]+)?=/.test(p);}).map(function(p){return p.slice(p.indexOf('=')+1);}).sort();
 if(!uat.length)return;
-var out=uat.every(function(v){return v===''||v==='0';}),lists=null;
-if(out){var legacy=localStorage.getItem(${JSON.stringify(favoriteStocksKey)}),raw=localStorage.getItem(${JSON.stringify(favoriteListsKey)});
-lists=[{id:'default',tickers:legacy&&legacy.length<=10000?clean(parse(legacy)):[]}];
-var value=raw&&raw.length<=200000?parse(raw):null;if(value&&Array.isArray(value.lists))lists=lists.concat(value.lists);}
-else{var snap=parse(localStorage.getItem(${JSON.stringify(watchlistSnapshotKey)}));
-if(!snap||snap.owner!=='uat:'+uat.join(',')||!snap.lists||!Array.isArray(snap.lists.lists)||!snap.lists.lists.length)return;
-lists=[{id:'default',tickers:clean(snap.lists.lists[0]&&snap.lists.lists[0].tickers)}].concat(snap.lists.lists);}
+var out=uat.every(function(v){return v===''||v==='0';});
+function start(lists){
 var chosen=null;try{chosen=sessionStorage.getItem('tech-phase:watchlist-selection:v1');}catch(e){}
 if(!chosen||!idRe.test(chosen))chosen='default';
 var tickers=lists[0].tickers;
@@ -38,11 +38,25 @@ var url='/api/research/market/quotes?tickers='+encodeURIComponent(tickers.join('
 window.__techPhaseQuoteStartup={url:url,startedAt:Date.now(),request:fetch(url,{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(body){return {ok:r.ok,body:body};});})};
 window.__techPhaseQuoteStartup.request.catch(function(){});
 try{var known=' '+${JSON.stringify([...STOCK_LOGOS].join(" "))}+' ';for(var k=0;k<tickers.length&&k<${STARTUP_LOGOS};k++){if(known.indexOf(' '+tickers[k]+' ')<0)continue;
-var link=document.createElement('link');link.rel='preload';link.as='image';link.href='/logos/'+encodeURIComponent(tickers[k])+'.png';document.head.appendChild(link);}}catch(e){}
+var link=document.createElement('link');link.rel='preload';link.as='image';link.href='/logos/'+encodeURIComponent(tickers[k])+'.png';document.head.appendChild(link);}}catch(e){}}
+function account(saved){return saved&&Array.isArray(saved.lists)&&saved.lists.length?[{id:'default',tickers:clean(saved.lists[0]&&saved.lists[0].tickers)}].concat(saved.lists):null;}
+if(out){var legacy=localStorage.getItem(${JSON.stringify(favoriteStocksKey)}),raw=localStorage.getItem(${JSON.stringify(favoriteListsKey)});
+var lists=[{id:'default',tickers:legacy&&legacy.length<=10000?clean(parse(legacy)):[]}];
+var value=raw&&raw.length<=200000?parse(raw):null;if(value&&Array.isArray(value.lists))lists=lists.concat(value.lists);start(lists);return;}
+var snap=parse(localStorage.getItem(${JSON.stringify(watchlistSnapshotKey)}));
+var known=snap&&snap.owner==='uat:'+uat.join(',')?account(snap.lists):null;
+if(known)start(known);
+var exp=document.cookie.split(';').map(function(p){return p.trim();}).filter(function(p){return /^__session(_[A-Za-z0-9-]+)?=/.test(p);}).map(function(p){try{return JSON.parse(atob(p.slice(p.indexOf('=')+1).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch(e){return 0;}});
+if(!exp.length||!exp.every(function(t){return t>Date.now()+5000;}))return;
+var reply=fetch('/api/research/favorites',{method:'GET',cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(body){return {ok:r.ok,status:r.status,body:body};});});
+reply.catch(function(){});
+window.__techPhaseFavoritesStartup={startedAt:Date.now(),reply:reply};
+if(!known)reply.then(function(a){var lists=a.ok&&a.body&&a.body.ok===true?account(a.body.document):null;if(lists&&!window.__techPhaseQuoteStartup)start(lists);},function(){});
 }catch(e){}})();`;
 
 type QuoteStartup = { url: string; startedAt: number; request: Promise<{ ok: boolean; body: Record<string, unknown> }> };
-declare global { interface Window { __techPhaseQuoteStartup?: QuoteStartup } }
+type FavoritesStartup = { startedAt: number; reply: Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> };
+declare global { interface Window { __techPhaseQuoteStartup?: QuoteStartup; __techPhaseFavoritesStartup?: FavoritesStartup } }
 
 /** The request the page's first HTML started for `url`, once; null when there is none, it is for another address or it is old. */
 export function takeQuoteStartup(url: string): QuoteStartup["request"] | null {

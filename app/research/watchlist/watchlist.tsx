@@ -61,7 +61,8 @@ function CurrentTime({ lang }: { lang: Language }) {
 export default function Watchlist({ companies, quotes = {}, initialNow = null }: { companies: Company[]; quotes?: Record<string, FavoriteQuote>; initialNow?: number | null }) {
   const [lang, setLang] = useResearchLanguage();
   const quoteNow = useQuoteClock();
-  const minute = useMinute(initialNow);
+  // Drawn in the browser after a menu touch, the route may have been prefetched minutes earlier (watchlist-speed-1213): this device's time then.
+  const minute = useMinute(initialNow, { freshOnClient: true });
   const signedIn = useIdentitySignedIn();
   const desktop = useDesktopTable();
   const closedNow = minute !== null && marketPhase(new Date(minute)) === "closed" ? minute : null;

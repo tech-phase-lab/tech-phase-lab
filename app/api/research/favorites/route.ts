@@ -1,11 +1,20 @@
 import { createHmac } from "node:crypto";
-import { getMembership } from "@/lib/membership/server";
+import { auth } from "@clerk/nextjs/server";
+import { membershipConfigured } from "@/lib/membership/server";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie", "X-Content-Type-Options": "nosniff" };
 const reply = (status: number, data: unknown) => Response.json(data, { status, headers });
+/** Speed (watchlist-speed-1213, owner: 「お気に入りを開くのが遅い」): the lists need only who is signed in. getMembership also read the sign-in
+ * service's user record and the billing ledger, two remote reads one after the other before the monitor was even asked, and the watchlist
+ * waited for them on every open. The session check itself is the same (auth()); the plan never decided anything here. */
+async function signedInMember() {
+  if (!membershipConfigured()) return { status: "unavailable" } as const;
+  const { userId } = await auth();
+  return userId ? { status: "signed-in", userId } as const : { status: "signed-out" } as const;
+}
 async function proxy(request?: Request) {
   try {
-    const member = await getMembership();
+    const member = await signedInMember();
     if (member.status !== "signed-in") return reply(member.status === "signed-out" ? 401 : 503, { ok: false });
     const token = process.env.RESEARCH_MONITOR_TOKEN, base = process.env.RESEARCH_MONITOR_URL;
     if (!token || !base) return reply(503, { ok: false });
