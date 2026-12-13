@@ -67,7 +67,7 @@ test('display: every stored article shape still shows a title, a source and a no
 test('the cards use the cleaned 出どころ and 内容 (home and /resolute/news)',()=>{
  const home=readFileSync(new URL('../app/resolute/home/shock-section.tsx',import.meta.url),'utf8'),news=readFileSync(new URL('../app/resolute/news/screen.tsx',import.meta.url),'utf8');
  assert.ok(home.includes('{shownSource(article[locale].source)}')&&home.includes('summaryBody(article[locale].content,locale,article[locale].source)'));
- assert.ok(news.includes('{shownSource(copy.source)}')&&news.includes("[en?'What happened':'内容',shownContent(copy.content,copy.source)]"));
+ assert.ok(news.includes('{shownSource(copy.source)}')&&news.includes('summaryBody(copy.content,locale,copy.source)]'));
 });
 
 test('generator: the prompt asks for the publisher only and no opening with it; the repair fixes a cached summary; the kind is not sent',()=>{
