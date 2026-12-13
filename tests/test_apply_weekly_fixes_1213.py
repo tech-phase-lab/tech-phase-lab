@@ -39,11 +39,23 @@ def issue_1():
 def issue_2():
     return {"date": "2026-12-05", "headline": "BTCが急落", "lead": "今週はBTCが下げました。",
             "parts": [{"type": "numbers", "heading": "今週の指数と金・銀・BTC", "section": "market", "note": "",
-                       "cards": [card("ナスダック100連動ETF（QQQ）", 590.0, 600.5, "11/27→12/4の終値"), card("BTC", 45500.0, 59923.1, "2022年6月以来の下落率")]},
+                       "cards": [card("ナスダック100連動ETF（QQQ）", 590.0, 600.5, "11/27→12/4の終値"), card("BTC", 46018.56, 59923.1, "2022年6月以来の下落率")]},
+                      {"type": "moves", "heading": "今週の値動き", "section": "market", "unit": "%", "note": "",
+                       "bars": [{"label": "ナスダック100", "value": -1.7, "group": "index"}, {"label": "BTC", "value": -23.2, "group": "asset"}]},
                       {"type": "schedule", "heading": "次の週の予定", "section": "schedule",
                        "items": [{"date": "2026-12-10", "name": "Broadcom 決算（米国市場終了後）", "comment": ""},
                                  {"date": "2026-12-10", "name": "米国CPI（消費者物価指数）", "comment": ""},
                                  {"date": "2026-12-11", "name": "オーナーが書き換えた予定", "comment": ""}]}],
+            "sources": [{"title": "Twelve Data の日足終値", "url": "https://twelvedata.com/"}]}
+
+
+def issue_3():
+    return {"date": "2026-12-12", "headline": "BTCが反発", "lead": "今週はBTCが戻しました。",
+            "parts": [{"type": "numbers", "heading": "今週の指数と金・銀・BTC", "section": "market", "note": "",
+                       "cards": [card("BTC", 46778.48, 45500.0, "12/4→12/11の終値")]},
+                      {"type": "moves", "heading": "今週の値動き", "section": "market", "unit": "%", "note": "",
+                       "bars": [{"label": "BTC", "value": 2.8, "group": "asset"}]},
+                      {"type": "text", "heading": "市場", "section": "market", "body": "BTCは週間で2.8%上昇し、46,778.48ドルで終えました。"}],
             "sources": [{"title": "Twelve Data の日足終値", "url": "https://twelvedata.com/"}]}
 
 
@@ -61,9 +73,14 @@ EN_1 = {"headline": "QQQ rose 7.0% this week", "lead": "The Nasdaq 100 rose this
         "p2.body": "Silver rose 1.3% for the week. BTC rose 1.3% for the week, closing at $59,737.25 on Nov 27. Gold rose 11.3%.",
         "s0.title": "Twelve Data daily closes"}
 EN_2 = {"headline": "BTC plunges", "lead": "BTC fell this week.", "p0.heading": "Indexes, gold, silver and BTC", "p0.cards0.label": "Nasdaq 100 ETF (QQQ)",
-        "p0.cards0.range": "Closes Nov 27 → Dec 4", "p0.cards1.range": "Decline since June 2022", "p1.heading": "Next week",
-        "p1.items0.name": "Broadcom earnings (after U.S. market close)", "p1.items1.name": "U.S. CPI", "p1.items2.name": "An owner's own item",
+        "p0.cards0.range": "Closes Nov 27 → Dec 4", "p0.cards1.range": "Decline since June 2022", "p1.heading": "This week's moves",
+        "p1.bars0.label": "Nasdaq 100", "p2.heading": "Next week",
+        "p2.items0.name": "Broadcom earnings (after U.S. market close)", "p2.items1.name": "U.S. CPI", "p2.items2.name": "An owner's own item",
         "s0.title": "Twelve Data daily closes"}
+EN_3 = {"headline": "BTC rebounds", "lead": "BTC recovered this week.", "p0.heading": "Indexes, gold, silver and BTC", "p0.cards0.range": "Closes Dec 4 → Dec 11",
+        "p1.heading": "This week's moves", "p2.heading": "Market", "p2.body": "Bitcoin rose 2.8% for the week to about $46.78K (46.8K).",
+        "s0.title": "Twelve Data daily closes"}
+NOTES_2 = ["【検証】BTC/USD 週間-23.2% = 2026-12-04終値 46,018.56 ÷ 2026-11-27終値 59,923.10 − 1。出典: Twelve Data の日足終値"]
 NOTES_1 = ["【検証】BTC/USD 週間+1.3% = 2026-11-27終値 59,737.25 ÷ 2026-11-20終値 58,951.51 − 1。出典: Twelve Data の日足終値"]
 
 
@@ -72,7 +89,7 @@ class Fixes(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.path = str(Path(self.dir.name) / 'automatic.sqlite')
         db = weekly_issues.connect(self.path)
-        for row_id, number, issue, texts, notes in (("w1", 1, issue_1(), EN_1, NOTES_1), ("w2", 2, issue_2(), EN_2, [])):
+        for row_id, number, issue, texts, notes in (("w1", 1, issue_1(), EN_1, NOTES_1), ("w2", 2, issue_2(), EN_2, NOTES_2), ("w3", 3, issue_3(), EN_3, [])):
             db.execute("""INSERT INTO weekly_issues(id,number,status,date,headline,lead,parts,sources,notes,created_at,updated_at,en,en_source,en_state)
               VALUES(?,?,'published',?,?,?,?,?,?,'now','now',?,?,'done')""",
                        (row_id, number, issue["date"], issue["headline"], issue["lead"], json.dumps(issue["parts"], ensure_ascii=False),
@@ -124,7 +141,8 @@ class Fixes(unittest.TestCase):
         self.assertEqual([bar["value"] for bar in en["parts"][1]["bars"]], [7.0, 1.3, 1.6])
         self.assertEqual(en["parts"][2]["body"], "Silver rose 1.3% for the week. BTC rose 1.6% for the week, closing at $59,923.10 on Nov 27. Gold rose 11.3%.")
         # The page's badge: 59,923.10 against 58,951.51.
-        self.assertEqual(weekly_market.pct(fixes.BTC_RIGHT, fixes.BTC_PREVIOUS), weekly_market.Decimal("1.6"))
+        spec = fixes.CLOSES[(1, "2026-11-28")]
+        self.assertEqual(weekly_market.pct(spec["close"], spec["base"]), weekly_market.Decimal("1.6"))
         self.assertIsNotNone(weekly_issues.english_edition(row), "the English stays attached to the corrected Japanese")
 
     def test_p17_rewords_only_the_btc_record(self):
@@ -136,17 +154,40 @@ class Fixes(unittest.TestCase):
         self.assertEqual(en["parts"][0]["cards"][1]["range"], "Largest weekly drop since June 2022")
         self.assertIsNotNone(weekly_issues.english_edition(row))
 
+    def test_p02_also_corrects_issues_2_and_3_against_the_corrected_base(self):
+        self.run_fixes('--apply')
+        two, three = self.row("w2"), self.row("w3")
+        parts, en = json.loads(two["parts"]), json.loads(two["en"])
+        self.assertEqual((parts[0]["cards"][1]["value"], parts[0]["cards"][1]["previous"]), (45500.0, 59923.1))
+        self.assertEqual(parts[1]["bars"][1]["value"], -24.1)
+        self.assertEqual(json.loads(two["notes"]), ["【検証】BTC/USD 週間-24.1% = 2026-12-04終値 45,500.00 ÷ 2026-11-27終値 59,923.10 − 1。出典: Twelve Data の日足終値"])
+        self.assertAlmostEqual(en["parts"][0]["cards"][1]["value"], 45.5)
+        self.assertEqual(en["parts"][1]["bars"][1]["value"], -24.1)
+        parts, en = json.loads(three["parts"]), json.loads(three["en"])
+        self.assertEqual(parts[0]["cards"][0]["value"], 46962.88)
+        self.assertEqual(parts[1]["bars"][0]["value"], 3.2)
+        self.assertEqual(parts[2]["body"], "BTCは週間で3.2%上昇し、46,962.88ドルで終えました。")
+        self.assertEqual(en["parts"][2]["body"], "Bitcoin rose 3.2% for the week to about $46.96K (47.0K).")
+        for row in (two, three):
+            self.assertIsNotNone(weekly_issues.english_edition(row))
+
+    def test_a_finished_or_out_of_range_close_is_left_alone(self):
+        spec = fixes.CLOSES[(3, "2026-12-12")]
+        for value in (46962.88, 40000.0):
+            doc = {"headline": "h", "lead": "l", "sources": [], "notes": [], "parts": [{"type": "numbers", "heading": "x", "cards": [card("BTC", value, 45500.0, "")]}]}
+            self.assertFalse(fixes.p02(doc, None, spec)[2])
+
     def test_p03_adds_the_moment_of_matching_schedule_items_only(self):
         self.run_fixes('--apply')
         row = self.row("w2")
-        items, en_items = json.loads(row["parts"])[1]["items"], json.loads(row["en"])["parts"][1]["items"]
+        items, en_items = json.loads(row["parts"])[2]["items"], json.loads(row["en"])["parts"][2]["items"]
         self.assertEqual(items[0]["at"], "2026-12-09T21:00:00Z", "Broadcom: Dec 9 after the U.S. close")
         self.assertEqual(items[1]["at"], "2026-12-10T13:30:00Z")
         self.assertNotIn("at", items[2], "a name the schedule does not have is left as it is")
         self.assertEqual([item.get("at") for item in en_items], [item.get("at") for item in items])
         self.assertEqual(items[0]["date"], "2026-12-10", "the Japan date stays the date of record")
         # The stored issue still passes the strict copy (the moment is kept).
-        self.assertEqual(weekly_issues.validate(weekly_issues.row_issue(row))["parts"][1]["items"][0]["at"], "2026-12-09T21:00:00Z")
+        self.assertEqual(weekly_issues.validate(weekly_issues.row_issue(row))["parts"][2]["items"][0]["at"], "2026-12-09T21:00:00Z")
 
     def test_a_second_run_changes_nothing(self):
         self.run_fixes('--apply')

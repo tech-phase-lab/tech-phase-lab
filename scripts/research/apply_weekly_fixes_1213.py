@@ -9,7 +9,9 @@ P02  Issue 1 (2026-11-28): BTC's 11/27 close was printed as 59,737.25, the price
      still-open daily bar. The finished Twelve Data BTC/USD close of 2026-11-27 (UTC) is 59,923.10, the base issue 2 compared with. The BTC
      card's value, the BTC bar of the week's moves (recomputed from the card's stored previous close, 11/20, the way weekly_market.pct does)
      and any text that states the old close or BTC's old weekly change are corrected, in Japanese and in the English edition. The memo line
-     for the owner (notes) is corrected too.
+     for the owner (notes) is corrected too. Issues 2 (12/4, finished close 45,500.00) and 3 (12/11, 46,962.88) were made the same way and
+     get the same correction (CLOSES), each against the corrected close of the issue before; a stored close is changed only when it differs
+     from the finished one and lies inside that Friday's low/high (the price of the open bar). K forms ($59.74K, 59.7K) are matched too.
 P17  Issue 2 (2026-12-05): the BTC card's 「2022年6月以来の下落率」 reads as "the rate of decline since June 2022"; it means the largest weekly
      decline since then (checked against Twelve Data: -24.1% in the week to 12/4, the largest since the week of 2022-06-13, -29.7%).
      JA 「2022年6月以来最大の週間下落」, EN "Largest weekly drop since June 2022".
@@ -36,10 +38,15 @@ import weekly_issues  # noqa: E402
 import weekly_market  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
-ISSUE_1 = (1, "2026-11-28")
 ISSUE_2 = (2, "2026-12-05")
-BTC_WRONG, BTC_RIGHT = Decimal("59737.25"), Decimal("59923.10")
-BTC_PREVIOUS = Decimal("58951.51")  # Twelve Data BTC/USD close of 2026-11-20, used only when the card has no stored previous close
+# P02 (owner, Dec 12-13): each issue's BTC close as the finished Twelve Data BTC/USD daily bar (UTC day) of its Friday, the base it is compared
+# with (the previous Friday's finished close, which is the close the issue before printed once corrected), and that Friday's low/high. A stored
+# close is treated as read from the still-open bar only when it differs from the finished close and lies inside the day's range.
+CLOSES = {
+    (1, "2026-11-28"): {"close": Decimal("59923.10"), "base": Decimal("58951.51"), "low": Decimal("58792.37"), "high": Decimal("62248.91")},
+    (2, "2026-12-05"): {"close": Decimal("45500.00"), "base": Decimal("59923.10"), "low": Decimal("42000"), "high": Decimal("53637.54")},
+    (3, "2026-12-12"): {"close": Decimal("46962.88"), "base": Decimal("45500.00"), "low": Decimal("45649.23"), "high": Decimal("47441.16")},
+}
 BTC_WORDS = re.compile(r"BTC|ビットコイン|Bitcoin|bitcoin")
 P17_JA = ("2022年6月以来の下落率", "2022年6月以来最大の週間下落")
 P17_EN = ("Decline since June 2022", "Largest weekly drop since June 2022")
@@ -59,16 +66,34 @@ def _sentences(text):
     return re.split(r"(?<=[。\n])|(?<=[.!?] )", text)
 
 
-def _pct_in_btc_sentences(text, old_pct, new_pct):
-    """`old_pct`% -> `new_pct`% only inside a sentence that names BTC (never 11.3% or another market's sentence)."""
-    pattern = re.compile(r"(?<![\d.])" + re.escape(f"{old_pct:f}") + r"(?=\s*[%％])")
-    return "".join(pattern.sub(f"{new_pct:f}", piece) if BTC_WORDS.search(piece) else piece for piece in _sentences(text))
+def _number_rules(old, new):
+    """(pattern, replacement) pairs that restate the amount `old` as `new` in every way a text writes it: 59,737.25 / 59737.25 / 59,737 /
+    $59.74K / 59.7K (the K forms keep their own precision)."""
+    rules = [(re.compile(r"(?<![\d.,])" + re.escape(_money(old)) + r"(?![\d])"), _money(new)),
+             (re.compile(r"(?<![\d.,])" + re.escape(f"{old.quantize(Decimal('0.01')):f}") + r"(?![\d])"), f"{new.quantize(Decimal('0.01')):f}"),
+             (re.compile(r"(?<![\d.,])" + re.escape(f"{old.quantize(Decimal('1')):,f}") + r"(?![\d]|[.,]\d)"), f"{new.quantize(Decimal('1')):,f}")]
+    for places in ("0.01", "0.1"):
+        rules.append((re.compile(r"(?<![\d.,])" + re.escape(f"{(old / 1000).quantize(Decimal(places)):f}") + r"(?=\s*K)"), f"{(new / 1000).quantize(Decimal(places)):f}"))
+    return rules
 
 
-def _close_text(text):
-    for wrong, right in ((_money(BTC_WRONG), _money(BTC_RIGHT)), (f"{BTC_WRONG:f}", f"{BTC_RIGHT:f}")):
-        text = text.replace(wrong, right)
-    return text
+def _pct_rule(old_pct, new_pct):
+    """BTC's weekly change, written signed (-23.2%) or as a size with a word (23.2%下落): the size is restated; only when the direction is
+    the same (a change of direction would need new words, and is left for a person)."""
+    if (old_pct > 0) != (new_pct > 0) or old_pct == 0 or new_pct == 0:
+        return []
+    return [(re.compile(r"(?<![\d.])" + re.escape(f"{abs(old_pct):f}") + r"(?=\s*[%％])"), f"{abs(new_pct):f}")]
+
+
+def _in_btc_sentences(text, rules):
+    """The rules applied only inside a sentence that names BTC (never 11.3%, or another market's sentence)."""
+    out = []
+    for piece in _sentences(text):
+        if BTC_WORDS.search(piece):
+            for pattern, replacement in rules:
+                piece = pattern.sub(replacement, piece)
+        out.append(piece)
+    return "".join(out)
 
 
 def _walk_texts(value, change, path=""):
@@ -87,42 +112,52 @@ def _btc_card(part):
     return part.get("type") == "numbers" and any("BTC" in (card.get("label") or "") for card in part.get("cards") or ())
 
 
-def p02(doc, english):
-    """(doc, english, changed) for issue 1. `doc` holds the Japanese headline/lead/parts/sources/notes; `english` the edition or None."""
-    previous, old_pct = None, None
-    for part in doc["parts"]:
-        for card in part.get("cards") or ():
-            if "BTC" in (card.get("label") or "") and card.get("value") is not None and Decimal(str(card["value"])) == BTC_WRONG:
-                previous = Decimal(str(card["previous"])) if card.get("previous") is not None else BTC_PREVIOUS
-    if previous is None:
-        return doc, english, False
-    old_pct, new_pct = weekly_market.pct(BTC_WRONG, previous), weekly_market.pct(BTC_RIGHT, previous)
+def _same(value, amount):
+    return value is not None and abs(Decimal(str(value)) - amount) < Decimal("0.000001")
 
-    def cards(parts, scale):
+
+def p02(doc, english, spec):
+    """(doc, english, changed) for one issue with a CLOSES entry. `doc` holds the Japanese headline/lead/parts/sources/notes; `english` the
+    edition or None. Changes the BTC card's close (when it was read from the open bar) and its base (when it is not the finished close the
+    issue before printed), the BTC bar of the week's moves, and every BTC sentence that states them."""
+    card = next((card for part in doc["parts"] if part.get("type") == "numbers" for card in part.get("cards") or ()
+                 if "BTC" in (card.get("label") or "") and card.get("value") is not None), None)
+    if card is None:
+        return doc, english, False
+    value = Decimal(str(card["value"]))
+    previous = Decimal(str(card["previous"])) if card.get("previous") is not None else spec["base"]
+    wrong_close = value if value != spec["close"] and spec["low"] <= value <= spec["high"] else None
+    wrong_base = previous if previous != spec["base"] else None
+    if wrong_close is None and wrong_base is None:
+        return doc, english, False
+    old_pct = weekly_market.pct(value, previous)
+    new_pct = weekly_market.pct(spec["close"] if wrong_close is not None else value, spec["base"])
+    rules = (_number_rules(wrong_close, spec["close"]) if wrong_close is not None else []) + \
+            (_number_rules(wrong_base, spec["base"]) if wrong_base is not None else []) + _pct_rule(old_pct, new_pct)
+
+    def numbers(parts, english_side):
         for part in parts:
-            for card in part.get("cards") or ():
-                if "BTC" in (card.get("label") or "") and card.get("value") is not None and abs(card["value"] - scale(BTC_WRONG)) < 1e-9:
-                    card["value"] = scale(BTC_RIGHT)
+            for item in part.get("cards") or ():
+                if "BTC" not in (item.get("label") or ""):
+                    continue
+                for field, wrong, right in (("value", wrong_close, spec["close"]), ("previous", wrong_base, spec["base"])):
+                    if wrong is None:
+                        continue
+                    if _same(item.get(field), wrong):
+                        item[field] = float(right)
+                    elif english_side and _same(item.get(field), wrong / 1000):  # restated in K USD by weekly_translate
+                        item[field] = _english_scale(right)
             for bar in part.get("bars") or ():
                 if part.get("type") == "moves" and bar.get("label") == "BTC" and Decimal(str(bar.get("value"))) == old_pct:
                     bar["value"] = float(new_pct)
 
-    def texts(path, text):
-        return _pct_in_btc_sentences(_close_text(text), old_pct, new_pct)
-
     doc = json.loads(json.dumps(doc))
-    cards(doc["parts"], float)
-    doc = _walk_texts(doc, texts)
+    numbers(doc["parts"], False)
+    doc = _walk_texts(doc, lambda path, text: _in_btc_sentences(text, rules))
     if english is not None:
         english = json.loads(json.dumps(english))
-        # A card the English edition restated in K USD, or one that kept dollars.
-        for part in english.get("parts") or ():
-            for card in part.get("cards") or ():
-                if "BTC" in (card.get("label") or "") and card.get("value") is not None:
-                    if abs(card["value"] - _english_scale(BTC_WRONG)) < 1e-9:
-                        card["value"] = _english_scale(BTC_RIGHT)
-        cards(english.get("parts") or [], float)
-        english = _walk_texts(english, texts)
+        numbers(english.get("parts") or [], True)
+        english = _walk_texts(english, lambda path, text: _in_btc_sentences(text, rules))
     return doc, english, True
 
 
@@ -224,8 +259,8 @@ def plan(db, events=None):
     for row in db.execute("SELECT * FROM weekly_issues ORDER BY number IS NULL, number, created_at"):
         doc, english = _doc(row), _english(row)
         steps = []
-        if (row["number"], row["date"]) == ISSUE_1:
-            new_doc, new_en, _ = p02(doc, english)
+        if (row["number"], row["date"]) in CLOSES:
+            new_doc, new_en, _ = p02(doc, english, CLOSES[(row["number"], row["date"])])
             steps.append(("P02", new_doc, new_en))
             doc, english = new_doc, new_en
         if (row["number"], row["date"]) == ISSUE_2:
