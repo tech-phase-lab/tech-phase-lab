@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {latestRiskDate} from '@/lib/resolute/risk';
-import {forget} from '@/lib/resolute/view-memory';
+import {forget,setAside} from '@/lib/resolute/view-memory';
 
 /** Hidden this long (or into a new Shock Gauge day), the home is drawn again from the loader instead of showing what it had. */
 export const HOME_STALE_AFTER_MS=10*60_000;
@@ -16,7 +16,7 @@ export function useFreshHome(){
  const router=useRouter(),[epoch,setEpoch]=useState(0);
  useEffect(()=>{
   let hiddenAt:number|null=document.visibilityState==='hidden'?Date.now():null,day=latestRiskDate();
-  const redraw=()=>{forget('risk');forget('today');router.refresh();setEpoch(e=>e+1);};
+  const redraw=()=>{setAside('risk');forget('today');router.refresh();setEpoch(e=>e+1);};
   const back=()=>{const now=Date.now(),today=latestRiskDate(new Date(now)),away=hiddenAt!==null&&now-hiddenAt>=HOME_STALE_AFTER_MS;
    hiddenAt=null;if(away||today!==day){day=today;redraw();}};
   const visibility=()=>{if(document.visibilityState==='hidden'){if(hiddenAt===null)hiddenAt=Date.now();}else back();};
