@@ -159,10 +159,18 @@ test('AI plans (member.ai) are used only when they keep the card’s rules; othe
  for(const bad of [
   ai({ja:'買い増しの日です',en:'Buy day'},{ja:'一行。',en:'One.'}),                                     // not one of the six headlines
   ai(TODAY_HEADLINES.still,{ja:'一行。',en:'One.'}),                                                    // another day's headline
-  ai(TODAY_HEADLINES.buy,{ja:'一行目。\n二行目。',en:'One.\nTwo.'}),                                    // two lines
+  {...ai(TODAY_HEADLINES.buy,{ja:'一行目。',en:'One.'}),source:'fixed'},                                // the stored fallback, not AI words
+  ai(TODAY_HEADLINES.buy,{ja:'一行目。\n二行目。',en:'One.'}),                                          // lines that do not pair up
   ai(TODAY_HEADLINES.buy,{ja:'NVDAがライン（−15%）に届きました。',en:'NVDA reached it.'}),               // brackets
   ai(TODAY_HEADLINES.buy,{ja:'NVDAが買い増しライン −15%に届き、決めていた金額で買い増す日になりました。',en:'x'}), // too wide
  ]){const v=todayViewWithAi(input,bad);assert.equal(v.source,'fixed');assert.equal(v.line.ja,fixed.line.ja);}
+ // The stored body is 2–4 lines (today-plan-validate.ts): the first line that fits the card in both languages is shown (owner, Dec 13:
+ // a whole multi-line body never fitted, so the AI words were never shown and the card read the same every day).
+ const stored=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,{ja:'NVDAは今日−4.1%で、基準から−16.4%の位置です。とても長い一行目になっています。\nNVDAが買い増しラインに届きました。\n決めた金額を確かめます。',
+  en:'NVDA fell 4.1% today and now sits 16.4% below your base, a long first line.\nNVDA reached your buy-more line.\nCheck the amount you set.'}));
+ assert.equal(stored.source,'ai');assert.deepEqual(stored.line,{ja:'NVDAが買い増しラインに届きました。',en:'NVDA reached your buy-more line.'});
+ const first=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,{ja:'NVDAが買い増しラインに届きました。\n決めた金額を確かめます。',en:'NVDA reached your buy-more line.\nCheck the amount you set.'}));
+ assert.equal(first.line.ja,'NVDAが買い増しラインに届きました。');
  assert.match(read('app/resolute/home/today-card.tsx'),/<TodayPlanView view=\{todayViewWithAi\(todayTaskInput\(feed,snapshot,member\),member\.ai\)\}/);
 });
 

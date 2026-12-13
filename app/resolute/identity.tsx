@@ -25,7 +25,7 @@ function Screens({ simulation=false, notification, extra, thermometerSnapshot }:
  if(extra==="home")return <HomeScreen snapshot={thermometerSnapshot} key={sessionId ?? "signed-out"} identityReady={isLoaded}/>;
  if(extra==="wall")return <WallScreen key={sessionId ?? "signed-out"} identityReady={isLoaded}/>;
  if(extra==="tonight")return <TonightScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} snapshot={thermometerSnapshot}/>;
- if(extra==="news")return <NewsScreen key={sessionId ?? "signed-out"} identityReady={isLoaded}/>;
+ if(extra==="news")return <NewsScreen key={sessionId ?? "signed-out"} identityReady={isLoaded} snapshot={thermometerSnapshot}/>;
  // Session replacement discards all private answers and in-flight writes.
  if(extra==="notebook")return <NotebookScreen key={sessionId ?? "signed-out"} identityReady={isLoaded}/>;
  if(extra==="tax")return <TaxScreen key={sessionId ?? "signed-out"} identityReady={isLoaded}/>;
