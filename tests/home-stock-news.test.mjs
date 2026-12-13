@@ -165,7 +165,7 @@ test("TV clips and press releases stay off 注目トピック, the home band and
 // (WSJ on Vail Resorts, 「ベイルは冬の成否をかけ突進中」), a column (Barron's 「レビュー＆プレビュー：ベビーバウンス」) and a headline without
 // a subject (WSJ's round-up "Stocks Stabilize After Big Drop" = 「大幅下落後に株価が安定」) stay off the home. The rows of the 12/12
 // production feed (company-wire, read-only).
-test("Dec 12: homeMarketNoise judges uncovered companies, columns and subject-less 市場 headlines; since Dec 13 the band shows 注目トピック's list", async () => {
+test("Dec 12: uncovered companies, columns and subject-less headlines filed under 市場 stay off the home band and list (and 注目トピック, Dec 13)", async () => {
   const { homeMarketNoise, homeStockNoise, homeStockStories } = await import("../lib/research/home-stock-news.ts");
   const { topicCards } = await import("../lib/research/topics.ts");
   const { topicNoise } = await import("../lib/research/topic-noise.ts");
@@ -195,7 +195,7 @@ test("Dec 12: homeMarketNoise judges uncovered companies, columns and subject-le
   // Only market rows: a covered company's own news (filed under its ticker) is never judged by these rules.
   assert.equal(homeMarketNoise("Vail Is Hurtling Toward a Make-or-Break Winter", ["MTN"], "ベイルは冬の成否をかけ突進中", "the resort company"), null);
   assert.equal(homeMarketNoise("Micron agrees to buy a unit of a rival", ["MU", "MKT"], "マイクロン、同業の部門を買収", "x"), null);
-  // 注目トピック's own rule (topicNoise) is unchanged; the home adds these rules.
+  // topicNoise itself is unchanged; homeStockNoise adds these rules, and topicCards (all three places) applies homeStockNoise.
   assert.equal(topicNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"]), null);
   assert.equal(homeStockNoise("Review & Preview: Baby Bounce", "Barrons", ["MKT"], { titleJa: "レビュー＆プレビュー：ベビーバウンス" }), "column");
   // The home list and the LIVE band: the dropped rows are gone, the kept market rows and the company rows stay.
@@ -207,10 +207,9 @@ test("Dec 12: homeMarketNoise judges uncovered companies, columns and subject-le
   for (const [, , ja] of DROP) assert.ok(!shown.includes(ja), ja);
   for (const [, , ja] of KEEP) assert.ok(shown.includes(ja), ja);
   assert.ok(shown.includes("エヌビディア、メタから大型受注"));
-  // Owner, Dec 13: the LIVE band and the home list now show 注目トピック's one list, and no item 注目トピック showed may disappear, so the
-  // market rows homeMarketNoise judged are on the band again (注目トピック never applied that rule).
+  // Owner, Dec 13: the LIVE band, the home list and 注目トピック are one list, and these rows stay off all three.
   const band = homePulseItems(feed, "ja", now, items, 20).map(item => item.title);
   assert.deepEqual(band, topicCards(feed, items, "ja").map(card => card.title).slice(0, 20));
-  for (const ja of ["ベイルは冬の成否をかけ突進中", "レビュー＆プレビュー：ベビーバウンス", "大幅下落後に株価が安定"]) assert.ok(band.includes(ja), ja);
+  for (const [, , ja, , , why] of DROP) assert.equal(band.includes(ja), why === "no-subject", ja);
   assert.ok(band.includes("エヌビディア、メタから大型受注") && band.includes("ニューヨーク連銀が準備資産購入を再開へ"));
 });

@@ -1,7 +1,7 @@
 import type { Language } from "./data";
 import type { CompanyWireItem } from "./company-wire.ts";
 import type { GeneralNewsFeed, GeneralNewsItem } from "./general-news.ts";
-import { stockNewsWire, STOCK_NEWS_SOURCE } from "./home-stock-news.ts";
+import { homeMarketNoise, stockNewsWire, STOCK_NEWS_SOURCE } from "./home-stock-news.ts";
 import { topicNoise } from "./topic-noise.ts";
 import { flashRows } from "./flash-rows.ts";
 import { providers as watchedProviders } from "./intake.ts";
@@ -92,8 +92,10 @@ export const watchedTopic = (tickers: readonly string[]) => tickers.some(ticker 
  * companies' Stock News API stories too, except a story that is already in ハイテク速報 (alertsStory). Set to false to leave every
  * watched company's story out of all three (the Dec 6 rule). */
 export const TOPICS_WITH_WATCHED = true;
+/** The kinds of homeMarketNoise the one list leaves out (owner, Dec 13): columns and uncovered companies, not subject-less headlines. */
+const LIST_MARKET_NOISE: ReadonlySet<string> = new Set(["column", "off-coverage"]);
 
-type Entry = { card: TopicCard; tickers: string[]; titleEn: string; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string;
+type Entry = { card: TopicCard; tickers: string[]; titleEn: string; /** For homeMarketNoise. */ titleJa?: string | null; summaryEn?: string | null; key: string; words: Set<string>; time: number; rank: number; reviewed: boolean; /** Dec 5: the monitor's same-event key (CompanyWireItem.eventKey). */ event?: string;
   /** Audit Dec 8: the article has an English summary, the same on both pages (see better). */ summarized: boolean;
   /** Owner, Dec 13: the story is already in ハイテク速報 (CompanyWireItem.inAlerts, or a reviewed article about a watched company). */ inAlerts?: boolean;
   /** A row of the home's earlier window (not topicOnly): the home band and list showed it before Dec 13, so it stays (owner, Dec 13). */ onHome?: boolean };
@@ -143,11 +145,11 @@ export function topicClusters(data: GeneralNewsFeed | null, wire: Record<string,
   const ja = lang === "ja";
   const entries: Entry[] = [];
   const seen = new Set<string>();
-  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, summarized: boolean, extra: Pick<Entry, "event" | "inAlerts" | "onHome">) => {
+  const add = (card: TopicCard, tickers: string[], titleEn: string, reviewed: boolean, summarized: boolean, extra: Pick<Entry, "event" | "inAlerts" | "onHome" | "titleJa" | "summaryEn">) => {
     const time = Date.parse(card.at);
     if (!Number.isFinite(time)) return;
     entries.push({ card, tickers, titleEn, key: storyKey(card.title), words: storyWords(titleEn), time, rank: publisherRank(card.publisher), reviewed, summarized,
-      ...(extra.event ? { event: extra.event } : {}), ...(extra.inAlerts ? { inAlerts: true } : {}), ...(extra.onHome ? { onHome: true } : {}) });
+      ...(extra.event ? { event: extra.event } : {}), ...(extra.inAlerts ? { inAlerts: true } : {}), ...(extra.onHome ? { onHome: true } : {}), titleJa: extra.titleJa, summaryEn: extra.summaryEn });
   };
   for (const item of data?.enabled ? data.items : []) {
     const title = ja ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title;
@@ -160,7 +162,7 @@ export function topicClusters(data: GeneralNewsFeed | null, wire: Record<string,
     // A reviewed article about a watched company is a ハイテク速報 row too (flashRows lists every one of them).
     add({ id: `news-${item.id}`, tickers: "", impact: impactOf(item.impactLabel), at: item.publishedAt, title,
       ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url, ...(short ? { short } : {}) }, [...item.tickers], item.title, true, !!item.summaryEn,
-      { inAlerts: watchedTopic(item.tickers) });
+      { inAlerts: watchedTopic(item.tickers), titleJa: item.shortTitleJa ?? item.summaryJa, summaryEn: item.summaryEn });
   }
   for (const { ticker, item, title } of storyCandidates(stockNewsWire(wire), lang)) {
     if ((ja && !JAPANESE.test(title)) || !item.url || !item.publisher.trim()) continue;
@@ -170,13 +172,15 @@ export function topicClusters(data: GeneralNewsFeed | null, wire: Record<string,
     const short = ja ? item.shortJa : item.shortEn;
     add({ id: `wire-${item.id}`, tickers: "", impact: impactOf(undefined, item.sentiment), at: item.publishedAt, title,
       ...(summary && summary !== title ? { summary } : {}), publisher: item.publisher.trim(), url: item.url, ...(short ? { short } : {}) }, [ticker], cleanTitle(item.titleEn), false, !!item.summaryEn,
-      { event: item.eventKey, inAlerts: item.inAlerts, onHome: !item.topicOnly });
+      { event: item.eventKey, inAlerts: item.inAlerts, onHome: !item.topicOnly, titleJa: item.titleJa, summaryEn: item.summaryEn });
   }
-  // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under.
+  // Owner, Nov 26: routine notices, talk and promotions are not topics (topicNoise), judged with every company an article is filed under;
+  // nor (owner, Dec 12, for all three places since Dec 13) a market row that is a column or about an uncovered company (homeMarketNoise).
+  // Its third rule, a headline without a subject, is not applied: those are real market news (owner, Dec 13), now on the home too.
   // Owner, Dec 13: a watched company's story is kept unless ハイテク速報 already shows it (inAlerts; TOPICS_WITH_WATCHED); one the home
   // showed before Dec 13 (onHome) always stays, so nothing the three places showed is lost.
   const kept = entries.filter(entry => !(watchedTopic(entry.tickers) && !(TOPICS_WITH_WATCHED && (!entry.inAlerts || entry.onHome)))
-    && !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers));
+    && !topicNoise(entry.titleEn, entry.card.publisher, entry.tickers) && !LIST_MARKET_NOISE.has(homeMarketNoise(entry.titleEn, entry.tickers, entry.titleJa, entry.summaryEn) ?? ""));
   kept.sort((a, b) => a.time - b.time);
   const clusters: { first: number; members: Entry[] }[] = [];
   for (const entry of kept) {
