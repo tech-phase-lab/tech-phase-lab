@@ -1,4 +1,4 @@
-import { displayClock, displayParts, zoneLabel } from "./display-time.ts";
+import { displayClock, displayParts, JAPAN_ZONE, zoneLabel } from "./display-time.ts";
 /** U.S. stock market session from the clock and the NYSE holiday calendar.
  * The calendar below covers 2026 and 2027 only; outside it the session is
  * unknown (null) rather than guessed. Verify and extend it each December. */
@@ -184,7 +184,7 @@ const NOTICE_WITHOUT_NAME = new Set(Object.entries(US_MARKET_HOLIDAYS).filter(([
  * turns to a trading day the notice goes): a Saturday, a Sunday, or an NYSE holiday of the 2026–2027 calendar (outside the calendar only
  * weekends are known). */
 function tokyoDay(at: Date): { date: string; weekday: number } {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" })
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: JAPAN_ZONE, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" })
     .formatToParts(at).map(part => [part.type, part.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: WEEKDAYS.indexOf(parts.weekday) };
 }
