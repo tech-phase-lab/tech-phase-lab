@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const { cardBadge, formatNumber, barHeights, scheduleDate, groupNotes, arrangeDrafts, moveWidths, signedPercent } = await import("../lib/research/weekly-format.ts");
+const { cardBadge, formatNumber, barHeights, scheduleDate, scheduleDay, easternDate, groupNotes, arrangeDrafts, moveWidths, signedPercent } = await import("../lib/research/weekly-format.ts");
 const { isOwnerAccount, OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } = await import("../lib/membership/entitlements.ts");
 const card = over => ({ label: "a", value: null, outlook: null, previous: null, unit: "", outlookUnit: "", range: "", delta: null, ...over });
 
@@ -21,6 +21,17 @@ test("numbers, bars and dates format without surprises", () => {
   assert.deepEqual(barHeights([542.29, 615]), [88, 100]);
   assert.deepEqual(barHeights([0, 0]), [0, 0]);
   assert.deepEqual(scheduleDate("2026-10-02"), { month: "OCT", day: "2", weekday: "金" });
+});
+test("English schedule dates are the U.S. Eastern date of the event; Japanese keeps the Japan date (owner, Dec 12: P03)", () => {
+  const broadcom = { date: "2026-12-10", name: "Broadcom earnings (after U.S. market close)", comment: "", at: "2026-12-09T21:00:00Z" };
+  assert.equal(scheduleDay(broadcom, "ja"), "2026-12-10");
+  assert.equal(scheduleDay(broadcom, "en"), "2026-12-09");
+  assert.deepEqual(scheduleDate(scheduleDay(broadcom, "en"), "en"), { month: "DEC", day: "9", weekday: "Wed" });
+  assert.equal(scheduleDay({ date: "2026-12-10", at: "2026-12-10T13:30:00Z" }, "en"), "2026-12-10", "CPI at 08:30 New York");
+  assert.equal(easternDate("2026-07-01T03:30:00Z"), "2026-06-30", "summer time: UTC−4");
+  assert.equal(scheduleDay({ date: "2026-12-10" }, "en"), "2026-12-10", "an item without its moment keeps its date");
+  assert.equal(scheduleDay({ date: "2026-12-10", at: "nonsense" }, "en"), "2026-12-10");
+  assert.match(read("app/research/weekly/issues.tsx"), /scheduleDate\(scheduleDay\(item, ja \? "ja" : "en"\), ja \? "ja" : "en"\)/);
 });
 test("the weekly route is PRO-only for reading, owner-only for drafts and actions, and never marks a person's edit as automatic", () => {
   const route = read("app/api/research/weekly-issues/route.ts");
