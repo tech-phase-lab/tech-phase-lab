@@ -61,7 +61,7 @@ const parsePrevious=(v:unknown,date:string|null):RiskPrevious|undefined=>{if(v==
 export const RIZEL_DISCLAIMER={ja:'本サービスと本商品は、情報の提供とご自身で決めたルールの管理を目的としたもので、特定の銘柄の売買や売買の時期をすすめるものではありません。投資の判断は、ご自身でおこなってください。',en:'This service and this product are for providing information and helping you manage the rules you set for yourself. They do not recommend buying or selling any particular stock, or when to buy or sell. Investment decisions are yours to make.'};
 /** Every summary ends with this question (lawyer review, Nov 2026). */
 export const SUMMARY_QUESTION={ja:'このニュースで、あなたのルールの条件に当てはまるものはありますか？',en:'Does anything in this news meet a condition in your rules?'};
-/** 内容 as shown (owner, Dec 13): the summary without the closing question, which the page shows on its own line. */
+/** 内容 as shown (owner, Dec 13): the summary without the closing question, which is never shown anywhere. */
 export function summaryBody(content:string,locale:'ja'|'en'):string{const q=SUMMARY_QUESTION[locale],t=typeof content==='string'?content.trim():'';return (t.endsWith(q)?t.slice(0,-q.length):t).trim();}
 export const RISK_INDICES=Object.keys(RISK_POLICY.indices) as RiskIndex[];
 /** Rounded to 0.1 so the stars always agree with the number shown next to them. */

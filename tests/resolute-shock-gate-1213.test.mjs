@@ -205,11 +205,12 @@ test('the published 内容 has no closing question and the fixed style (stories 
  assert.ok(pub.articles[0].ja.content.startsWith('Bloombergによると、指数の監督機関は金曜日、'));
 });
 
-test('the page: 内容 never shows the closing question; the question stands on its own line before your rules (owner, Dec 13)',async()=>{
+test('the page never shows the closing question, in 内容 or anywhere else (owner, Dec 13)',async()=>{
  const {summaryBody}=await import('../lib/resolute/risk.ts');
  assert.equal(summaryBody(`本文です。\n${SUMMARY_QUESTION.ja}`,'ja'),'本文です。');
  assert.equal(summaryBody(`Body.\n${SUMMARY_QUESTION.en}`,'en'),'Body.');
  const {readFileSync}=await import('node:fs');
  const src=readFileSync(new URL('../app/resolute/home/shock-section.tsx',import.meta.url),'utf8');
- assert.match(src,/summaryBody\(article\[locale\]\.content,locale\)/);assert.match(src,/data-summary-question/);
+ assert.match(src,/summaryBody\(article\[locale\]\.content,locale\)/);assert.doesNotMatch(src,/SUMMARY_QUESTION|data-summary-question/);
+ for(const f of ['app/resolute/home/shock-section.tsx','app/resolute/news/screen.tsx'])assert.ok(!readFileSync(new URL(`../${f}`,import.meta.url),'utf8').includes(SUMMARY_QUESTION.ja),f);
 });
