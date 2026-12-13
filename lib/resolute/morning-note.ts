@@ -116,11 +116,3 @@ export function withProviderCredit(mail: { subject: string; text: string }, loca
   const text = at < 0 ? `${mail.text}\n\n${credit}` : `${mail.text.slice(0, at)}\n\n${credit}${mail.text.slice(at)}`;
   return { subject: mail.subject, text };
 }
-
-/** 翌朝のひとこと・今夜のひと息: the alert's U.S. session date is at most three days before today in Japan (the note goes out on the
- * Japan day after the alert). Used to show the note on /resolute/morning and the alert line on /resolute/tonight only after a real alert. */
-export function recentAlert(date: string, now = Date.now()): boolean {
-  const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000;
-  return Number.isFinite(days) && days >= 0 && days <= 3;
-}

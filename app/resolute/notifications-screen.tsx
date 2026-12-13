@@ -17,8 +17,7 @@ import { NotificationClientError } from "@/lib/resolute/notification-client";
 import { requestTonight } from "@/lib/resolute/tonight-transport";
 import { judge } from "@/lib/resolute/alert-judge";
 import { resoluteAlertPushBody,resoluteMorningPushBody } from "@/lib/resolute/push-notice";
-import { latestAlertFromDigest, parseLatestAlert } from "@/lib/resolute/latest-alert";
-import { recentAlert, templateNote } from "@/lib/resolute/morning-note";
+import { latestAlertFromDigest } from "@/lib/resolute/latest-alert";
 import DeviceNotifications from "@/app/research/notification-settings";
 import { deliveryClock,deliveryLabel,deliveryZone } from "@/lib/resolute/delivery-time";
 import pc from "./pc.module.css";
@@ -56,19 +55,6 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   if(value==="done"||value==="skipped"||value==="unsure")queueMicrotask(()=>{if(active)setPick(value);});
   return()=>{active=false;};
  },[mode]);
- // The note itself (audit resolute-promise-1213 #8): the phone notice opens this page, and a member who gets the notice gets no mail,
- // so the note is shown here. It is the same fixed-format sentence the mail carries, made from the newest delivered alert (no AI).
- const [note,setNote]=useState<string|null>(null);
- useEffect(()=>{
-  if(mode!=="morning"||reviewPath!==undefined)return;
-  const c=new AbortController();
-  void fetch("/api/resolute/latest-alert",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal}).then(async r=>{
-   if(!r.ok)return;
-   const alert=parseLatestAlert(await r.json()).alert;
-   if(alert&&!c.signal.aborted&&recentAlert(alert.date))setNote(templateNote(alert.items,locale));
-  }).catch(()=>{});
-  return()=>c.abort();
- },[mode,reviewPath,locale]);
  // 今夜のひと息「これまでのあなた」 (Nov 25): the morning answer (from the mail link or a tap) is kept on the newest rough night.
  // Never from the owner preview. A failure changes nothing on this screen.
  useEffect(()=>{if(mode!=="morning"||!pick||reviewPath!==undefined)return;void requestTonight({action:"answer",answer:pick}).catch(()=>{});},[mode,pick,reviewPath]);
@@ -164,7 +150,6 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
   </dialog></>;
  const morningPicker=<>
   <span className={styles.eyebrow}>{noteKicker}</span>
-  {note?<p className={styles.morningNote} data-morning-note=""><small>{t("翌朝のひとこと","Follow-up note")}</small><Phrases text={note}/></p>:null}
   <p className={styles.morningQuestion}>{en?"Quick check-in on yesterday's alert.":<><span className={styles.phrase}>昨日のお知らせから</span><span className={styles.phrase}>一晩が経ちました</span></>}</p>
   <p className={styles.muted}>{en?"Pick whichever feels closest right now.":<><span className={styles.phrase}>今の気持ちに近いものを</span><span className={styles.phrase}>1つだけ選んでください</span></>}</p>
   {pick?<div className={styles.morningAnswer}><div className={`${styles.verdict} ${styles.verdictOk}`}><strong>{picks[(["done","skipped","unsure"] as const).indexOf(pick)]}</strong></div><p>{tips[locale][pick]}</p><button type="button" className={styles.primary} onClick={()=>setPlanOpen(true)}>{t("計画を開く","Open your plan")}</button><button className={styles.ghost} onClick={()=>setPick(null)}>{t("選び直す","Choose again")}</button></div>:<div className={styles.options}>{(["done","skipped","unsure"] as const).map((k,i)=><button key={k} className={styles.option} onClick={()=>setPick(k)}>{picks[i]}</button>)}</div>}
@@ -192,7 +177,7 @@ function Notifications({locale,deny,mode}:{locale:DiagnosisLocale;deny:()=>void;
        <div className={pc.destination}><b>{t("メール","Email")}</b><span>{mailText}</span></div></div>}
     </div>
     <div className={pc.morningBlock}><p className={pc.small}>{t("届く通知の例","Example notification")}</p>
-     <div className={pc.push} role="img" aria-label={`RESOLUTE: ${resoluteMorningPushBody(locale)}`}><span className={pc.pushHead}><b>RESOLUTE</b><time>{deliveryClock(draft.deliveryHourJst,locale)}</time></span><strong>{resoluteMorningPushBody(locale)}</strong><small>{t("押すと、この画面でひとことを読めます","Tap to read the note on this page")}</small></div>
+     <div className={pc.push} role="img" aria-label={`RESOLUTE: ${resoluteMorningPushBody(locale)}`}><span className={pc.pushHead}><b>RESOLUTE</b><time>{deliveryClock(draft.deliveryHourJst,locale)}</time></span><strong>{resoluteMorningPushBody(locale)}</strong><small>{t("押すと、この画面で3つから選べます","Tap to open this page and pick one of three answers")}</small></div>
     </div>
    </section>
   </fieldset>;
