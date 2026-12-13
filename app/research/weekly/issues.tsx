@@ -6,7 +6,7 @@ import { useResearchLanguage } from "../use-research-language";
 import { useMemberSettled, useOwnerMode } from "../member-display-provider";
 import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
-import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
+import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
@@ -16,7 +16,7 @@ type Part = (
   | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[] }
   | { type: "numbers"; heading: string; cards: WeeklyCard[]; note: string; compare?: { label: string; unit: string; values: { name: string; value: number }[] }[] }
   | { type: "timeline"; heading: string; points: { when: string; event: string; comment: string; tone: "up" | "down" | "flat" }[] }
-  | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string }[] }
+  | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string; at?: string }[] }
   | { type: "chart"; heading: string; title: string; unit: string; bars: { label: string; value: number }[]; note: string }
   | { type: "moves"; heading: string; unit: string; bars: { label: string; value: number; group: "index" | "asset" | "stock" }[]; note: string }
   | { type: "highlight"; text: string }) & { section?: Section };
@@ -133,7 +133,7 @@ function Timeline({ part, format }: { part: Extract<Part, { type: "timeline" }>;
   </li>)}</ol>;
 }
 function Schedule({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja: boolean }) {
-  const days = part.items.reduce<{ date: string; count: number }[]>((all, item) => { const last = all[all.length - 1]; if (last?.date === item.date) last.count += 1; else all.push({ date: item.date, count: 1 }); return all; }, []);
+  const days = part.items.reduce<{ date: string; count: number }[]>((all, item) => { const date = scheduleDay(item, ja ? "ja" : "en"), last = all[all.length - 1]; if (last?.date === date) last.count += 1; else all.push({ date, count: 1 }); return all; }, []);
   return <>
     <ol className={styles.strip} aria-label={ja ? "日付の流れ" : "Days at a glance"}>{days.map(day => { const label = scheduleDate(day.date, ja ? "ja" : "en"); return <li key={day.date}>
       <span className={styles.stripDay}>{label.weekday}</span><i aria-hidden="true">{day.count > 1 ? day.count : ""}</i><b>{label.month} {label.day}</b>
@@ -143,7 +143,7 @@ function Schedule({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja:
 }
 function ScheduleCards({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja: boolean }) {
   return <div className={styles.schedule}>{part.items.map((item, index) => {
-    const day = scheduleDate(item.date, ja ? "ja" : "en");
+    const day = scheduleDate(scheduleDay(item, ja ? "ja" : "en"), ja ? "ja" : "en");
     return <article key={index}><div className={styles.date}><small>{day.month}</small><b>{day.day}</b><span>{day.weekday}</span></div><div><h4>{item.name}</h4>{item.comment && <p>{item.comment}</p>}</div></article>;
   })}</div>;
 }

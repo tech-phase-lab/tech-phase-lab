@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.error
 import urllib.request
 from time import sleep
-from datetime import date as Date, timedelta
+from datetime import date as Date, datetime, time as Time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 BASE_ENV = "TWELVE_DATA_BASE_URL"
@@ -36,8 +36,13 @@ INDICES = (
 ASSETS = (
     {"symbol": "XAU/USD", "name": "金", "label": "金（XAU/USD）", "aliases": ("金",), "notable": Decimal("3")},
     {"symbol": "XAG/USD", "name": "銀", "label": "銀（XAG/USD）", "aliases": ("銀",), "notable": Decimal("5")},
-    {"symbol": "BTC/USD", "name": "ビットコイン", "label": "BTC", "aliases": ("ビットコイン", "BTC"), "notable": Decimal("8")},
+    # allDay: trades around the clock; the provider's daily bar is the UTC day (Binance), so Friday's close exists only after Friday 24:00 UTC.
+    {"symbol": "BTC/USD", "name": "ビットコイン", "label": "BTC", "aliases": ("ビットコイン", "BTC"), "notable": Decimal("8"), "allDay": True},
 )
+# Owner, Dec 12 (P02): issue 1 printed BTC's 11/27 "close" as 59,737.25, the price at 23:00 UTC when the Saturday 08:00 JST run read the still-open
+# daily bar; issue 2 read the finished bar (59,923.10) as its base. A daily close is used only once its day is over (plus this margin), so the
+# close an issue prints and the base the next issue compares with are the same finished bar.
+SETTLE_SECONDS = 300
 # The covered stocks: the research roster (deep_analysis.ROSTER) less SK hynix, which has no US listing on the provider.
 COVERED = ("MU", "SNDK", "NBIS", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "ANET", "CRDO", "CRWV", "VRT", "GEV", "DELL", "PLTR",
            "MSFT", "AMZN", "GOOGL", "ORCL")
@@ -138,6 +143,11 @@ def week_of(issue_date):
     return friday - timedelta(days=4), friday
 
 
+def settled_at(friday):
+    """When the Friday bar of a market that trades around the clock is final: Saturday 00:00 UTC plus SETTLE_SECONDS (09:05 Japan time)."""
+    return datetime.combine(friday + timedelta(days=1), Time(0), timezone.utc).timestamp() + SETTLE_SECONDS
+
+
 def move(rows, monday, friday):
     """The week's move of one series, the closes it was computed from, and its historical context. None when the week has no close."""
     weeks = [week for week in weekly(rows) if week[1] <= friday]
@@ -200,15 +210,19 @@ def _measure(series, group, history, monday, friday):
     return out
 
 
-def compute(issue_date, transport=None, env=None):
-    """The week's market facts for an issue dated `issue_date` (a date). Raises MarketUnavailable when no index can be read."""
+def compute(issue_date, transport=None, env=None, now=None):
+    """The week's market facts for an issue dated `issue_date` (a date). Raises MarketUnavailable when no index can be read. With `now` (a
+    timestamp) before Friday's around-the-clock bar is final (settled_at), that market is left out and listed in `pending`: an open bar is
+    never printed as a close."""
     monday, friday = week_of(issue_date)
+    open_day = now is not None and now < settled_at(friday)
+    pending = [spec["label"] for spec in ASSETS if open_day and spec.get("allDay")]
     end = (friday + timedelta(days=1)).isoformat()  # the provider's end_date is exclusive
     history = fetch_closes([spec["symbol"] for spec in INDICES + ASSETS], HISTORY_START, end, transport, env)
     indices = _measure(INDICES, "index", history, monday, friday)
     if not indices:
         raise MarketUnavailable("no-index")
-    assets = _measure(ASSETS, "asset", history, monday, friday)
+    assets = _measure([spec for spec in ASSETS if spec["label"] not in pending], "asset", history, monday, friday)
     recent = fetch_closes(list(COVERED), (monday - timedelta(days=14)).isoformat(), end, transport, env)
     stocks = []
     for ticker in COVERED:
@@ -221,7 +235,7 @@ def compute(issue_date, transport=None, env=None):
     gainers = [item for item in reversed(stocks) if item["pct"] > 0][:MOVERS]
     return {"source": SOURCE, "week": {"monday": monday.isoformat(), "friday": friday.isoformat()}, "indices": indices, "assets": assets,
             "losers": losers, "gainers": gainers, "covered": len(stocks), "fallen": sum(1 for item in stocks if item["pct"] < 0),
-            "missing": sorted(set(COVERED) - {item["symbol"] for item in stocks})}
+            "missing": sorted(set(COVERED) - {item["symbol"] for item in stocks}), "pending": pending}
 
 
 def notable(market, groups=("index",)):
