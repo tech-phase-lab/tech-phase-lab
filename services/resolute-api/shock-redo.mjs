@@ -8,7 +8,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {COMPANY_STARS,plainTitleEnding,usedThemeLabels} from '../../lib/resolute/shock-redo.ts';
-import {summaryStyleIssues,repairSummaryStyle,SUMMARY_STYLE_RULE} from '../../lib/resolute/summary-style.ts';
+import {summaryStyleIssues,repairSummaryStyle,cleanSourceLabel,SUMMARY_STYLE_RULE} from '../../lib/resolute/summary-style.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
@@ -66,7 +66,7 @@ export function heldSummaryFallback(c,titleJa){
  let ja=[],en=[];try{ja=formatReading(c.market,'ja').slice(0,2).map(plainCopy);en=formatReading(c.market,'en').slice(0,2).map(plainCopy);}catch{ja=[];en=[];}
  const d=publicationDates(c.publishedAt),[y,m,dd]=d.tokyo.split('-').map(Number);
  const copy={
-  ja:withClosingQuestion({title,source:src,content:`${src}が「${title}」と報じました。`+(ja.length?`この日の値動きは${ja.join('、')}でした。`:''),date:`${y}年${m}月${dd}日`},'ja'),
+  ja:withClosingQuestion({title,source:src,content:`「${title}」と報じられています。`+(ja.length?`この日の値動きは${ja.join('、')}でした。`:''),date:`${y}年${m}月${dd}日`},'ja'),
   en:withClosingQuestion({title:plainCopy(c.title).slice(0,200),source:srcEn,content:`${srcEn} reported: ${plainCopy(c.title).slice(0,200)}.`+(en.length?` Measured move that session: ${en.join(', ')}.`:''),date:d.newYork},'en'),
  };
  return japaneseSummary(copy.ja)&&!summaryIssues(copy.ja,copy.en).length?copy:null;
@@ -871,7 +871,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   let known=cache.get('summary',c);
   // Owner, Dec 13: a cached summary whose style a rule cannot fix (summary-style.ts) is written again (while the run has time); one a
   // rule can fix is fixed.
-  if(known&&known.ja&&typeof known.ja.content==='string'){const fixed=repairSummaryStyle(known.ja.content);if(summaryStyleIssues(fixed).length&&!overdue())known=null;else if(fixed!==known.ja.content)known={...known,ja:{...known.ja,content:fixed}};}
+  if(known&&known.ja&&typeof known.ja.content==='string'){const src=typeof known.ja.source==='string'?cleanSourceLabel(known.ja.source):known.ja.source,fixed=repairSummaryStyle(known.ja.content,typeof src==='string'?src:undefined);if(summaryStyleIssues(fixed).length&&!overdue())known=null;else if(fixed!==known.ja.content||src!==known.ja.source)known={...known,ja:{...known.ja,source:src,content:fixed}};}
   if(known&&known.ja&&japaneseSummary(known.ja)){const ja=await fixTitle(c,known.ja);if(ja!==known.ja&&japaneseSummary(ja)){cache.put('summary',c,{ja,en:known.en});await cache.flush?.();return {ja,en:known.en};}return {ja:known.ja,en:known.en};}
   // A fallback of an earlier run of the day: rebuilt with this run's numbers, no model call.
   if(important&&typeof known?.fallbackTitle==='string'&&!summaryHoldBlock(c,known.withheld)){const copy=await fallbackOf(c,known.withheld,known.fallbackTitle);if(copy)return copy;}
@@ -1391,7 +1391,9 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
  if(Array.isArray(row?.picks)&&row.picks.length){try{const own=ownerEntries(row);parsePicks(row.picks,[...stored,...added]);plan=[...own,...plan.filter(p=>!own.some(o=>o.id===p.id))];}catch{/* the plan */}}
  // Owner, Dec 13: 内容 is the summary only — the closing question is not part of it — and its style is fixed by rule (summary-style.ts).
  const clean=c=>{const q=SUMMARY_QUESTION.ja,qe=SUMMARY_QUESTION.en,j=String(c.ja.content??'').trim(),e=String(c.en.content??'').trim();
-  return {...c,ja:{...c.ja,content:repairSummaryStyle((j.endsWith(q)?j.slice(0,-q.length):j).trim())},en:{...c.en,content:(e.endsWith(qe)?e.slice(0,-qe.length):e).trim()}};};
+  // Owner, Dec 13: 出どころ without 「（report）」 and 内容 not opening with that publisher, also for summaries stored before the fix.
+  const js=typeof c.ja.source==='string'?cleanSourceLabel(c.ja.source):c.ja.source,es=typeof c.en.source==='string'?cleanSourceLabel(c.en.source):c.en.source;
+  return {...c,ja:{...c.ja,source:js,content:repairSummaryStyle((j.endsWith(q)?j.slice(0,-q.length):j).trim(),typeof js==='string'?js:undefined)},en:{...c.en,source:es,content:(e.endsWith(qe)?e.slice(0,-qe.length):e).trim()}};};
  const items=plan.map(p=>{const s0=stored.find(x=>x.id===p.id),c=s0?clean(s0):s0;
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});

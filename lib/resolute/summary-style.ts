@@ -37,14 +37,48 @@ export function summaryStyleIssues(text: string): string[] {
   return codes;
 }
 
-/** The fixes a rule can make (no fact changes): jargon, quoted day words, a repeated 「〜によると、」 of a source already named. */
-export function repairSummaryStyle(text: string): string {
+// Owner, Dec 13 (「MarketWatch（report）」): the card shows the publisher as 出どころ, so the label carries no machine suffix such as
+// （report） and 内容 does not open by naming the same publisher again. Each cleanup keeps the original text whenever its result would
+// be empty, so an article is never dropped, emptied or hidden by it.
+const MACHINE_SUFFIX = /\s*[（(]\s*(?:report|analysis|opinion|official|sns|commentary|editorial)\s*[）)]/gi;
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** 出どころ without a machine suffix: 「MarketWatch（report）」 → 「MarketWatch」. */
+export function cleanSourceLabel(source: string): string {
+  if (typeof source !== 'string') return source;
+  const t = source.replace(MACHINE_SUFFIX, '').trim();
+  return t || source;
+}
+/** 内容 without a machine suffix and without a leading 「<source>（…）は、」「<source>は、」「<source>によると、」 that names the same
+ * publisher as 出どころ. 「Xは、…と報じました。」 becomes 「…と報じられています。」 (the sentence keeps its reporting frame); a leading
+ * 「Xによると、」 is dropped. Another publisher, or a result that would be empty, leaves the text as it is. */
+export function stripSourceLead(content: string, source: string): string {
+  if (typeof content !== 'string') return content;
+  const t = content.replace(MACHINE_SUFFIX, '');
+  if (!t.trim()) return content;
+  const name = typeof source === 'string' ? cleanSourceLabel(source).trim() : '';
+  if (!name) return t;
+  const m = t.match(new RegExp(`^(\\s*(?:また、)?${escapeRe(name)}(?:\\s*[（(][^（）()]{1,20}[）)])?\\s*)(は、?|によると、?|によれば、?)`, 'i'));
+  if (!m) return t;
+  let rest = t.slice(m[0].length);
+  if (m[2].startsWith('は')) {
+    const end = rest.indexOf('。');
+    if (end > 0) {
+      const first = rest.slice(0, end).replace(/と(報じ|伝え)ました$/u, 'と$1られています').replace(/と報道しました$/u, 'と報道されています');
+      rest = first + rest.slice(end);
+    }
+  }
+  return rest.trim() ? rest : t;
+}
+
+/** The fixes a rule can make (no fact changes): jargon, quoted day words, a repeated 「〜によると、」 of a source already named, and
+ * (given 出どころ) a leading mention of that same publisher (stripSourceLead). */
+export function repairSummaryStyle(text: string, source?: string): string {
   if (typeof text !== 'string') return text;
-  let t = text;
+  let t = typeof source === 'string' ? stripSourceLead(text, source) : text;
   for (const [re, to] of SUMMARY_JARGON) t = t.replace(re, to);
   t = t.replace(QUOTED_DAY, '$1');
   const sentences = SENTENCES(t);
-  const named = new Set<string>();
+  const named = new Set<string>(typeof source === 'string' && cleanSourceLabel(source).trim() ? [cleanSourceLabel(source).trim()] : []);
   const out = sentences.map(s => {
     const m = s.match(SOURCE), src = m?.[1]?.trim();
     if (src && named.has(src) && /^(?:また、)?\S+?(?:によると|によれば)[、]?/.test(s)) return s.replace(/^(?:また、)?\S+?(?:によると|によれば)[、]?/, '');
@@ -57,11 +91,14 @@ export function repairSummaryStyle(text: string): string {
     const prev = out[i - 1].match(/^([^、。]{1,40}?)は、?(.+)と(?:報じ|伝え)ました。$/u), cur = out[i].match(/^([^、。]{1,30}?)が([^、。]{1,15}?)に(明らかにし|発表し|述べ)ました。$/u);
     if (prev && cur) { out.splice(i - 1, 2, `${prev[1]}によると、${cur[1]}は${cur[2]}、${prev[2]}と${cur[3]}ました。`); }
   }
-  return out.join('');
+  const r = out.join('');
+  return r.trim() ? r : text;
 }
 
 /** The rule for the summary prompt (both models). */
 export const SUMMARY_STYLE_RULE = ' Japanese style (owner): name the source once only (never 「Xは…と報じました。Xによると…」); do not end two sentences with'
-  + ' a reporting verb (報じました / 伝えました / 明らかにしました / 発表しました) — say who reported it once and state the facts directly; never put a'
+  + ' a reporting verb (報じました / 伝えました / 明らかにしました / 発表しました) — state the facts directly; the card shows the publisher separately,'
+  + ' so the source field is the publisher\'s name only (never a suffix such as (report)) and the content never opens with the publisher\'s name'
+  + ' (never 「MarketWatchは、…と報じました」 or 「MarketWatchによると、」); never put a'
   + ' weekday or a date word in quotes (金曜日, not 「金曜日」); write plain Japanese instead of katakana jargon (index reconstitution ='
   + ' 銘柄入れ替え, never リコンスティテューション; constituents = 構成銘柄).';

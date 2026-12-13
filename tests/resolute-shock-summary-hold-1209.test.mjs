@@ -39,7 +39,7 @@ test('12/3: the DOJ subpoena to NVIDIA is published with a minimal faithful summ
  const c=picked[0];
  assert.ok(!c.withheld);
  assert.ok(c.ja.title.includes('召喚状'),c.ja.title);
- assert.ok(c.ja.content.startsWith('CNBCが「'),c.ja.content);
+ assert.ok(c.ja.content.startsWith('「')&&!c.ja.content.includes('CNBC'),c.ja.content);assert.equal(c.ja.source,'CNBC');
  assert.ok(/NVDA −4\.6%/.test(c.ja.content),c.ja.content);
  // Exactly one stricter retry, with the source-grounded instruction.
  assert.equal(s.calls.length,2);assert.ok(s.calls[1].extra.includes(SUMMARY_GROUNDED_RETRY));
@@ -116,7 +116,7 @@ test('summaryHoldBlock and heldSummaryFallback',()=>{
  // A report of a lawsuit or a probe is news, not an ad.
  assert.equal(summaryHoldBlock({title:'Nvidia faces class action over disclosures',publisher:'Reuters',body:'Shareholders sued Nvidia on Monday.'},'not-publishable'),null);
  const fb=heldSummaryFallback({title:'Nvidia receives DOJ subpoena',publisher:'Reuters',publishedAt:'2026-12-03T15:20:00.000Z',market:{index:'company',session:null,reading:null}},'エヌビディア、司法省から召喚状');
- assert.ok(fb);assert.ok(fb.ja.content.startsWith('Reutersが「エヌビディア、司法省から召喚状」と報じました。'));
+ assert.ok(fb);assert.ok(fb.ja.content.startsWith('「エヌビディア、司法省から召喚状」と報じられています。'),'内容 does not repeat the source (owner, Dec 13)');assert.equal(fb.ja.source,'Reuters');
  assert.ok(!/%/.test(fb.ja.content),'no move when none was measured');
  assert.equal(fb.ja.date,'2026年12月4日');
  assert.equal(heldSummaryFallback({title:'x',publisher:'Reuters',publishedAt:'2026-12-03T15:20:00.000Z',market:{index:'company',session:null,reading:null}},'Nvidia gets subpoena'),null,'never an English headline');
