@@ -90,3 +90,38 @@ test("the walker prints the chosen stamps, the numbers on one line and sticky no
   assert.match(walker, /new URL\(original\)\.hostname/);
   assert.match(walker, /if \(layout === "original"\) return;/);
 });
+
+// Owner, Dec 14: page 1 ended 「…量子コンピューティング事業」 and page 2 began 「への貢献が増大する可能性がある。」. A page now breaks between
+// paragraphs, a paragraph longer than a page only at a sentence end, and a heading never stays alone at the foot of a page.
+test("sentence ends: 。 and full stops before a space, not decimals or abbreviations", async () => {
+  const { sentenceEnds, cutRuns } = await import("../lib/research/notebook-pdf.ts");
+  const ja = "売上は3.5倍。会社は「確認した。」と述べた。最後の文。";
+  assert.deepEqual(sentenceEnds(ja).map(end => ja.slice(0, end)), ["売上は3.5倍。", "売上は3.5倍。会社は「確認した。」と述べた。"]);
+  const en = "Revenue rose 30.8% in the U.S. market. Nvidia Inc. said \"so.\" The end.";
+  assert.deepEqual(sentenceEnds(en).map(end => en.slice(0, end)), ["Revenue rose 30.8% in the U.S. market.", "Revenue rose 30.8% in the U.S. market. Nvidia Inc. said \"so.\""]);
+  const marks = [{ id: "h", kind: "highlight", color: "#e9cc61" }];
+  assert.deepEqual(cutRuns([{ text: "One. Tw", marks }, { text: "o." }], 4), [[{ text: "One.", marks }], [{ text: "Tw", marks }, { text: "o." }]]);
+});
+
+for (const lang of ["ja", "en"]) test(`no page breaks inside a sentence or leaves a heading alone (${lang})`, async () => {
+  const s = lang === "ja"
+    ? ["今回の計算機は量子と古典の計算をつなぐ部分を担うもので、量子の開発が進むほど同社の機器が使われる構図になる。", "ただし売上の規模や価格は本文に示されておらず、量子コンピューティング事業への貢献が増大する可能性がある。", "次の決算で量子向けの売上が別に示されるかを確かめたい。"]
+    : ["The new system connects quantum and classical computing, so the company's hardware is used more as quantum development advances.", "The release gives no revenue or price, and the contribution to the quantum computing business may grow.", "The next thing to check is whether results show quantum revenue separately."];
+  const paragraph = n => Array.from({ length: n }, (_, i) => s[i % 3]).join(lang === "ja" ? "" : " ");
+  const blocks = [{ kind: "head", runs: [{ text: "NVIDIA (NVDA)" }] }, { kind: "title", runs: [{ text: "Groq 3 LPX" }] }];
+  for (const [i, n] of [3, 5, 2, 4, 6, 1, 30, 3, 4].entries()) {
+    if (i % 3 === 0) blocks.push({ kind: "heading", runs: [{ text: `HEADING${i}` }] });
+    blocks.push({ runs: [{ text: paragraph(n) }] });
+  }
+  const bytes = await createNotebookPdf(blocks, "Breaks", manifest, load, lang, new Date("2026-12-14T03:00:00Z"), undefined, "nvidianews.nvidia.com");
+  const pages = (await pageTexts(bytes)).map(page => page.split("TECHPHASERESEARCH")[0]);
+  assert.ok(pages.length >= 3, `${pages.length} pages`);
+  for (const page of pages) {
+    assert.match(page, /[。.!?]$/, `page ends inside a sentence: …${page.slice(-30)}`);
+    assert.doesNotMatch(page, /HEADING\d+$/);
+  }
+  // Nothing is cut: the pages together hold every block's text in order.
+  assert.equal(pages.join(""), blocks.map(block => block.runs.map(run => run.text).join("")).join("").replaceAll(" ", ""));
+  // The paragraph longer than a page is cut at a sentence end, so the next page begins with a whole sentence.
+  for (const page of pages.slice(1)) assert.ok(s.some(sentence => page.startsWith(sentence.replaceAll(" ", ""))) || /^HEADING\d+/.test(page), page.slice(0, 30));
+});
