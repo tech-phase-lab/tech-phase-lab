@@ -1974,9 +1974,10 @@ class AutomaticMonitor:
                 results = company_wire.run_round(self.db_path)
                 # Dec 6 (owner: the LIVE band headline is one line): then the one-line band headlines still missing.
                 company_wire.run_band_shorts(self.db_path)
-                for result in results:
+                for index, result in enumerate(results):
                     if company_wire.failing(result):
-                        print(f"company-wire-translation-failed {company_wire.result_code(result)}", flush=True)
+                        rejected = company_wire.ROUND_REJECTED[index] if index < len(company_wire.ROUND_REJECTED) else None
+                        print(company_wire.failure_line(result, rejected), flush=True)
                 if "disabled" not in results:
                     pause = company_wire.next_wake(self.db_path) - time.time() + 0.5
                     # A failing step is not repeated at once (the failed headlines wait for their retry time anyway).
