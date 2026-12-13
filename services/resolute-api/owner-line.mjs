@@ -1,5 +1,6 @@
 import {normalizeNote,RIZEL_LINES,RIZEL_MAX_CHARS} from '../../lib/resolute/shock-picks.ts';
 import {respellPeople} from '../../lib/research/ja-text.ts';
+import {entityIssues,entityRetryInstruction,entityPromptLine,entityMismatchLog} from '../../lib/research/translation-entities.ts';
 /** The owner's RIZEL line settings for one Shock Gauge edition (owner, Dec 11), set on the owner page (/resolute/news/owner):
  * - 「リゼルの一言を入れる」 per story: an unticked story's own line is not shown to members; its text stays in the picks, so ticking it
  *   again brings it back (hidden_ids);
@@ -33,10 +34,15 @@ export async function translateOwnerLine(ja,{pool,now=new Date(),fetcher=fetch,c
  try{
   const {RIZEL_TRANSLATE,RIZEL_TRANSLATE_SCHEMA}=rules??await import('./shock-candidates.mjs');
   const model=call??(await import('./risk-job.mjs')).callJsonModel,lines=ja.split('\n');
-  const out=await model({input:JSON.stringify({lines}),instructions:`${RIZEL_TRANSLATE} Write these names exactly as listed: ${OWNER_LINE_NAMES}.`,name:'resolute_owner_line',schema:RIZEL_TRANSLATE_SCHEMA,pool,now,fetcher,maxTokens:300,model:OWNER_LINE_MODEL});
-  const en=Array.isArray(out?.lines)?out.lines.map(t=>typeof t==='string'?t.trim():''):[];
-  const text=en.join('\n');
-  return en.length===lines.length&&en.every(Boolean)&&text.length<=OWNER_LINE_EN_MAX&&!/[<>\u0000]/.test(text)?text:'';
+  const ask=extra=>model({input:JSON.stringify({lines}),instructions:`${RIZEL_TRANSLATE} Write these names exactly as listed: ${OWNER_LINE_NAMES}.${entityPromptLine()}${extra}`,name:'resolute_owner_line',schema:RIZEL_TRANSLATE_SCHEMA,pool,now,fetcher,maxTokens:300,model:OWNER_LINE_MODEL});
+  const read=out=>{const en=Array.isArray(out?.lines)?out.lines.map(t=>typeof t==='string'?t.trim():''):[];const text=en.join('\n');
+   return en.length===lines.length&&en.every(Boolean)&&text.length<=OWNER_LINE_EN_MAX&&!/[<>\u0000]/.test(text)?text:'';};
+  let text=read(await ask(''));
+  // Owner, Dec 13: a listed name or term changed is translated once more with the names spelled out; still wrong, '' (the Japanese is
+  // saved and the page flags the missing English), logged.
+  let issues=text?entityIssues(ja,text,{kept:true}):[];
+  if(issues.length){text=read(await ask(entityRetryInstruction(issues)));const again=text?entityIssues(ja,text,{kept:true}):[];if(again.length||!text){console.log(entityMismatchLog(issues,'owner-line-en',{state:'japanese-kept'}));return '';}}
+  return text;
  }catch{return '';}
 }
 /** 「リゼルの一言 オン／オフ」 (owner, Dec 11): true (on, the default) unless the owner turned it off. Kept for every edition. */
