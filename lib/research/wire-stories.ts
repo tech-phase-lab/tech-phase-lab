@@ -5,6 +5,7 @@ import { calendarEvents, dateOnlyEarnings } from "./calendar.ts";
 import { CONTRIBUTOR_OPINION_EN } from "./contributor-opinion.ts";
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from "./marketing-showcase.ts";
 import { FEATURE_STORY_EN, FEATURE_STORY_JA } from "./feature-story.ts";
+import { SIDE_STORY } from "./side-stories.ts";
 import { offSubject } from "./company-subjects.ts";
 import { nonUsName } from "./non-us-names.ts";
 import companySubjects from "./company-subjects.json" with { type: "json" };
@@ -217,6 +218,7 @@ const NOT_NEWS = [
   RETAIL_DEAL, // shopping deals on a company's products (PRO audit, Nov 29)
   FUND_HOLDINGS, // fund position-change and moving-average templates (PRO audit, Nov 29)
   INSIDER_FILING, INSIDER_FILING_JA, // insiders' share filings: on クジラの足あと, not ハイテク速報 (audit Dec 8, A3)
+  ...SIDE_STORY, // weekly round-ups and name lists, robotaxi service-area changes, third parties' reactions (owner, Dec 13)
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs (owner, Dec 9: also commentary sites such as Fair Observer and Deepwater, and the consumer-hardware
