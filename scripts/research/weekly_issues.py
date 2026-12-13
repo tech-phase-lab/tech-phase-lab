@@ -381,7 +381,8 @@ def english_edition(row):
 MAX_FAILURES = 2  # the first request and one more, about ten minutes later (owner, Dec 1)
 # The version of the translation checks (weekly_translate.check); a 'checks' result from an earlier version is asked once more.
 # 2026-12-01b: a plural such as ETFs keeps its term (issue 1's headline).
-CHECKS_VERSION = "2026-12-01b"
+# 2026-12-13: CPI, PPI, PCE and FOMC may be written out (the 12/5 and 12/12 issues were left in Japanese); failed published issues retried once.
+CHECKS_VERSION = "2026-12-13"
 
 
 def english_kept(row):
@@ -399,8 +400,8 @@ def english_state(row):
     if english_edition(row) is not None:
         return "fresh"
     if row["en_attempt"] == current:
-        if row["en_state"] == "checks" and row["en_checks_version"] != CHECKS_VERSION:
-            return "pending"  # made by earlier checks: asked once more
+        if row["en_checks_version"] != CHECKS_VERSION and (row["en_state"] == "checks" or (row["en_state"] == "failed" and row["status"] == "published")):
+            return "pending"  # made by earlier checks (or failed before them): asked once more
         if row["en_state"] in ("checks", "done"):  # "done" here: an edition made before Dec 1 with Japanese texts left in it
             return "checks"
         if row["en_state"] == "failed":
@@ -539,9 +540,10 @@ def _publish(db, issue_id, now, replace=False):
     db.execute("UPDATE weekly_issues SET status='published',number=?,published_at=?,archived_at=NULL,updated_at=? WHERE id=?", (number, now, now, issue_id))
     # Published without a current English edition (none yet, or the owner edited the Japanese after it was made): ask for it again
     # (owner, Nov 30). The service makes it in the background; until then English readers see the Japanese.
-    # Not when this very Japanese was already tried: its retry (if any is left) is the service's, so a publication never adds a request.
-    if english_edition(row) is None and row["en_attempt"] != fingerprint(row_issue(row)):
-        db.execute("UPDATE weekly_issues SET en_state='wanted' WHERE id=?", (issue_id,))
+    # Dec 13 (owner: every issue gets its English by itself): the tries a draft used up (a failed request, texts that failed the checks)
+    # do not count against the published issue, which gets one fresh round (at most three requests) of its own.
+    if english_edition(row) is None:
+        db.execute("UPDATE weekly_issues SET en_state='wanted',en_attempt='',en_failures=0,en_retry_at=0,en_kept='' WHERE id=?", (issue_id,))
     for other in same_week(db, row["date"], "draft"):
         if other["id"] != issue_id:
             db.execute("UPDATE weekly_issues SET archived_at=? WHERE id=?", (now, other["id"]))
