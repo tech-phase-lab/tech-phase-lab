@@ -30,8 +30,8 @@ test('Shock Gauge 今日やること: the home card’s day, not a fixed 「な�
  assert.ok(v.tasks.some(t=>t.text.ja==='NVDAは−5%まで待つ'&&/^あと[\d.]+%$/.test(t.value.ja)),JSON.stringify(v.tasks));
 });
 
-test('Shock Gauge price card: no provider name and no time in the card; the data credit once at the foot of the page',()=>{
+test('Shock Gauge price card: no provider name and no time in the card, and no Twelve Data line at the foot of the page (owner, Dec 13)',()=>{
  const meter=read('app/resolute/news/first-line-meter.tsx'),screen=read('app/resolute/news/screen.tsx');
  assert.ok(!/Twelve Data|時点の価格|Price as of/.test(meter));
- assert.match(screen,/\{firstLine&&!sample&&!locked\?<p className=\{s\.rfoot\}>\{en\?'Price data provided by Twelve Data':'価格データ提供: Twelve Data'\}<\/p>:null\}/);
+ assert.ok(!/Twelve Data/.test(screen));
 });

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkoutUrl, liveApprovalUrl, liveCheckoutRequest, liveOrder, type LiveOrder } from "@/lib/resolute/live-checkout";
 import PaySheet, { type SheetMethod } from "../../research/pay-sheet";
-import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, RESOLUTE_RENEWAL_ROWS, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
+import { GUEST_BANK_EMAIL_NOTE, RESOLUTE_PAYPAL_SUB, SHEET_SPOT, cardYenRow, resoluteBankReturn, resoluteSheetRows, sheetWanted } from "../pay-rows";
 import { keepGuestSignin, takeGuestSignin } from "@/lib/membership/guest-signin";
 import { rememberAccountReturn } from "@/lib/research/account-return";
 import { CARD_FAILED, CARD_WAIT, cardPollDelay, postBankForm, postCardForm } from "@/lib/membership/billing-client";
@@ -263,8 +263,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {order?.state==="declined" && <p role="alert" className={styles.reason}>{CARD_FAILED[en?"en":"ja"]}</p>}
   {!id && <>
    {kind==="initial" && <LaunchPrice en={en} />}
-   {salesEnabled && <PaymentRows en={en} card={rows.card} bank={rows.bank} />}
-   {kind==="initial" && <p className={styles.small} data-alert-scope="">{ALERT_SCOPE[en?"en":"ja"]}</p>}
+   {salesEnabled && <PaymentRows en={en} />}
    {/* Card or bank offered (owner pack resolute-paysheet-1209): the consent row and one button; the button opens PRO's お支払い方法
        sheet (card / PayPal / bank rows, words in pay-sheet.tsx), and a row goes straight on to that payment. Otherwise the PayPal button as before. */}
    {salesEnabled && consentRow}
@@ -274,7 +273,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     const at=consent.require(); if(at)setSheet(at);
    }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):sheetWanted(rows)?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
    <ConsentError en={en} consent={consent} />
-   {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} renewal={kind==="initial" ? RESOLUTE_RENEWAL_ROWS[language] : undefined} cardYen={en ? cardYenRow() : undefined}
+   {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && guestBuyer ? {methods:["bank"],note:GUEST_BANK_EMAIL_NOTE,submit:async address=>{guestBankEmail.current=address;},
      // 「ログイン ›」 (owner pack fix-1213 §7): sign in, then the RESOLUTE page goes straight on to the bank transfer (pay-rows.ts).
      signIn:(draft:string)=>{const at=sheet;setSheet(null);if(!at)return;try{keepGuestSignin(window.sessionStorage,{kind:"resolute-bank",at,email:draft,path:window.location.pathname});rememberAccountReturn(window.sessionStorage,resoluteBankReturn(at));}catch{/* optional */}window.location.assign("/research/account");},
@@ -287,7 +286,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
   {completingNow && <p role="status">{en?"Completing your payment…":"お支払いを確定しています…"}</p>}
   {order && !completingNow && <>
    <dl className={styles.orderRows}><dt>{en?"Order":"購入内容"}</dt><dd>{order.quote.kind==="initial"?(en?"First purchase":"初回購入"):(en?"Annual renewal":"1年間の更新")}</dd>
-    <dt>{en?"Payment method":"お支払い方法"}</dt><dd>{order.provider==="card"?(en?"Credit card":"クレジットカード"):order.provider==="bank"?(en?"Bank transfer":"銀行振込"):en?"PayPal (credit card or bank account)":"PayPal（クレジットカード・銀行口座払い）"}</dd>
+    <dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"PayPal (credit card or bank account)":"PayPal（クレジットカード・銀行口座払い）"}</dd>
     <dt>{en?"Amount":"金額"}</dt><dd className={styles.amount}>{new Intl.NumberFormat(en?"en-US":"ja-JP",{style:"currency",currency:order.quote.currency}).format(Number(order.quote.value))} <small>{order.quote.currency}</small></dd>
     <dt>{en?"Order ID":"注文番号"}</dt><dd className={styles.orderId}>{order.orderId}</dd></dl>
    <p className={styles.small}>{en?"Changing the display language won’t change this order’s amount or currency.":"表示言語を切り替えても、この注文の金額と通貨は変わりません。"}</p>
@@ -314,8 +313,6 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
 // The ORDER panel (owner, Nov 25): what the purchase includes, in four lines.
 const FEATURES_JA=["投資ルール診断とマイルール","終値アラート・翌朝のひとこと","相場の温度計・衝撃度チェッカー","リゼルの一言・今夜のひと息"];
 const FEATURES_EN=["Rules quiz and My rulebook","Closing-price alerts · Follow-up note","Market gauge · Shock Gauge","A word from RIZEL · A moment to breathe"];
-/** What the alerts cover, under the payment row (audit resolute-promise-1213 #5): U.S. stocks, up to five, on the U.S. close. */
-export const ALERT_SCOPE={ja:"アラートは米国株が対象です。最大5銘柄まで、米国市場の終値で判定します。",en:"Alerts cover U.S. stocks, up to 5, based on the U.S. closing price."} as const;
 // After paying (owner, Nov 25): the next three things to do.
 const NEXT_JA:[string,string][]=[["ルール診断","30問に答える・約5分"],["終値アラート","見る銘柄とラインを決める"],["ルールのお守り","ロック画面の壁紙にする"]];
 const NEXT_EN:[string,string][]=[["Rules quiz","30 questions · about 5 min"],["Closing-price alerts","Choose stocks and set your lines"],["Rules wallpaper","Set it as your lock screen"]];
@@ -330,11 +327,7 @@ function LaunchPrice({en}:{en:boolean}) {
 /** Under the price: the payment method only (owner, Dec 2: no 「自動更新」/「止め方」 rows and no refund line here; they are in
  * the terms the buyer agrees to with the tick). 「PayPal」 on the first line and the card / bank line smaller under it, so the row
  * never breaks mid-phrase at 390px. */
-function PaymentRows({en,card=false,bank=false}:{en:boolean;card?:boolean;bank?:boolean}) {
- // The methods this buyer is offered (the server's answer), the same words as the FAQ and the 特商法 row (audit resolute-promise-1213 #11).
- if(card||bank) return <dl className={styles.rows} data-buy-lines="">
-  <div><dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>{card?(en?"Credit card or PayPal":"クレジットカード・PayPal"):"PayPal"}{bank&&!en?<small>銀行振込も使えます</small>:null}</dd></div>
- </dl>;
+function PaymentRows({en}:{en:boolean}) {
  return <dl className={styles.rows} data-buy-lines="">
   <div><dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd></div>
  </dl>;

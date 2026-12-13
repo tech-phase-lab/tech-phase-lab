@@ -41,10 +41,11 @@ const colors = ["#9875ff", "#ffb52e", "#46b4ff", "#ef69b6", "#28c7bc", "#ff8548"
 const sliceColor = (index: number) => colors[index] ?? `hsl(${(index * 137.508) % 360} 65% 65%)`;
 /** A holding listed outside the U.S. shows its own listing's tile (by exchange-qualified symbol, Dec 6) or its letters, never a U.S. ticker's. */
 const foreignLogo = (securityId: string) => { const symbol = intlLogoSymbol(securityId); return symbol && INTL_LOGOS.has(symbol) ? intlLogoSrc(symbol) : null; };
-/** ETF names in the selectors (owner, Dec 12): the plain name, no 「（半導体）」-style suffix; the issuer line under the selector says what
+/** ETF names in the selectors (owner, Dec 12): the plain name, no 「（半導体）」-style suffix; English shows the ticker as before (owner, Dec 13).
+ * The issuer line under the selector says what
  * the fund is. The order is the order of the ETF selector and of ETF比較. */
 const fundNames: Record<string, [ja: string, en: string]> = {
-  SPY: ["S&P500", "S&P 500"], QQQ: ["NASDAQ100", "Nasdaq-100"], ACWI: ["全世界株式", "Global stocks"],
+  SPY: ["S&P500", "SPY"], QQQ: ["NASDAQ100", "QQQ"], ACWI: ["全世界株式", "ACWI"],
   SMH: ["SMH", "SMH"], SOXX: ["SOXX", "SOXX"], XLK: ["XLK", "XLK"], XLF: ["XLF", "XLF"],
 };
 const fundOrder = Object.keys(fundNames);
