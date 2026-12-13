@@ -334,6 +334,8 @@
 .loadingBrand svg{width:58px;height:58px;fill:none;stroke:var(--gold);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:brandBreath 1.8s ease-in-out infinite}
 .loadingBrand b{font-family:var(--font-resolute-serif,serif);font-weight:500;letter-spacing:.42em;font-size:20px;padding-left:.42em}
 .loadingBrand span{font-size:13px;color:var(--sub);letter-spacing:.1em}
+/* The wordmark as outlines (loading-wordmark.tsx): the same box the text had (184.02 × 36px), never redrawn when the web font arrives. */
+.loadingBrand b.loadingWord{display:block;padding:0;letter-spacing:0;line-height:0}.loadingBrand .loadingWord svg{display:block;width:184.02px;height:36px;fill:currentColor;stroke:none;animation:none}
 @keyframes brandBreath{0%,100%{opacity:.55}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.loadingBrand svg{animation:none}}
 .homeWrap>.homeGuide{order:1;max-width:600px;width:100%;margin:6px auto 0;padding:16px 18px;border:1px solid #d8b36a44;border-radius:16px;background:linear-gradient(160deg,#17130b,#0e1118 70%);color:var(--ink)}

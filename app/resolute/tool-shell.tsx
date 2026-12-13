@@ -1,4 +1,5 @@
 "use client";
+import LoadingWordmark from "./loading-wordmark";
 import {writeBarState} from '@/lib/research/resolute-bar-state';
 import { ReviewLink as Link, useReview } from "./review-context";
 import { usePathname } from "next/navigation";
@@ -120,7 +121,7 @@ export default function ToolShell({ identityReady=true, home=false, pc=false, ch
  const checking=!shown && (access==="loading" || (!identityReady && access!=="signed-out"));
  const body=shown ? children(locale,()=>{forget("entitlement");setAccess("denied");},entitlement) : checking ? <section className={styles.loadingBrand} role="status" aria-live="polite">
    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4" /><path d="M24 13v28M17 19h14M9 31c0 7 7 11 15 11s15-4 15-11M5 33l4-4 4 4M35 33l4-4 4 4" /></svg>
-   <b>RESOLUTE</b><span>{en?"Checking…":"確認中…"}</span></section> : <section className={styles.card}>
+   <LoadingWordmark /><span>{en?"Checking…":"確認中…"}</span></section> : <section className={styles.card}>
    <h1>{en?"Your investing rules":"自分の投資ルール"}</h1><p role="status">{message}</p>
    {access==="signed-out" ? <Link href="/research/account" prefetch={false} onClick={()=>{ try { rememberAccountReturn(window.sessionStorage,window.location.pathname+window.location.search); } catch { /* Storage is optional. */ } }}>{en?"Sign in":"ログイン"}</Link> : null}
    {access==="mfa" ? <Link href="/research/account/security" prefetch={false}>{en?"Open security settings":"セキュリティ設定を開く"}</Link> : null}
