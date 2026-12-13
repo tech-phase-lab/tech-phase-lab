@@ -44,16 +44,17 @@ test("#5 #6 #7 #8 #12 the LP says what the product does (JA and EN), plain sente
     "決めたラインに株価が届いた日はアラートが届く",
     "米国株を最大5銘柄まで登録できます。米国市場の終値が自分で決めたラインに届くと、選んだ朝の時間にスマホ通知でお知らせします。画面を見張る必要はありません。",
     "受け取りをオンにすると、アラートの翌朝に1通だけ届きます。昨日のお知らせと計画で決めたことを、ひと晩おいた頭で読み返せます。",
-    "ニュースごとに、リゼルの考え方をもとにAIが下書きした一言を添えます。公開の前にリゼルが目を通し、書き直すこともあります。",
     "タイプ4種 ・ 大きさ ・ 背景色",
     "<em>1:03</em>",
     "アラート通知・翌朝のひとこと・衝撃度チェッカー・RIZELの一言・今日やることは購入から1年間で",
     "クレジットカード、PayPal、銀行振込で支払えます。",
   ]) { assert.ok(lp.includes(line), line); assert.ok(!brackets.test(line), line); }
-  for (const gone of ["相場が大きく動いた日はアラートが届く", "リゼル本人の見方", "タイプ3種", "<em>1:40</em>"]) assert.ok(!lp.includes(gone), gone);
+  for (const gone of ["相場が大きく動いた日はアラートが届く", "リゼル本人の見方", "AIが下書き", "タイプ3種", "<em>1:40</em>"]) assert.ok(!lp.includes(gone), gone);
+  // #7 (owner, Dec 13): リゼルの一言 has its name only, no description line, in both languages.
+  assert.ok(lp.includes('<Feature title="リゼルの一言" />') && en.includes(`<Feature title="RIZEL's Take" />`));
+  assert.ok(!en.includes("drafted by AI") && !en.includes("A one-line take from RIZEL on each story."));
   for (const line of [
     "Add up to 5 U.S. stocks. When a stock’s U.S. closing price reaches a downside or upside level you’ve set",
-    "A one-line take on each story, drafted by AI from RIZEL’s way of thinking. RIZEL reads it before it goes out and sometimes rewrites it.",
     "Turn it on and you get one short note the day after an alert",
     "4 styles. Customize the size and colors.",
     "Alerts, Follow-up Note, Shock Gauge, RIZEL’s Take and What to do today run for one year from purchase;",

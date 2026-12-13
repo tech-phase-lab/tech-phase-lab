@@ -138,7 +138,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <div className={s.featureGrid}>
       <Feature title="暴落の夜に開く" text="リゼルの短い動画と、あなたが決めた「やらないこと」を1画面に。今夜は決めなくていいと思い出せます。" />
       <Feature title="衝撃度チェッカー" text="その日の気になるニュースを選び、指標の実際の動きと記事の内容から★5段階の目安を出します。大きなニュースがない日は公開しません。" />
-      <Feature title="リゼルの一言" text="ニュースごとに、リゼルの考え方をもとにAIが下書きした一言を添えます。公開の前にリゼルが目を通し、書き直すこともあります。" />
+      <Feature title="リゼルの一言" />
      </div>
     </div>
    </section>

@@ -147,7 +147,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
      <div className={s.featureGrid}>
      <Feature title="When the Market Tumbles" text={'A short video from RIZEL and the "won\'t do" list you made, on one screen. A reminder that you don\'t have to decide tonight.'} />
      <Feature title="Shock Gauge" text="Picks the day’s notable news and rates it 1–5 stars based on actual index moves and the article’s content. No major news, no update." />
-     <Feature title="RIZEL's Take" text="A one-line take on each story, drafted by AI from RIZEL’s way of thinking. RIZEL reads it before it goes out and sometimes rewrites it." />
+     <Feature title="RIZEL's Take" />
      </div>
     </div>
    </section>
