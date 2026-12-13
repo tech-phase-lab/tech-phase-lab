@@ -27,7 +27,7 @@ import tabStyles from "./news-feed.module.css";
 import styles from "./flash-page.module.css";
 import FeedPagination, { turnPageInPlace } from "./feed-pagination";
 import { displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
-import NewsStory from "./news-story";
+import NewsStory, { storyOpening } from "./news-story";
 import LongHeadline from "./long-headline";
 import EarningsFlash from "./earnings-flash";
 
@@ -258,8 +258,11 @@ export default function FlashPage({ lang, onReady, initial = null }: { lang: Lan
           time, so no 「発表 …」 line under each item (owner, Nov 25). */}
       {/* An earnings result with figures: the quarter and two figures, and the table when opened (earnings-flash-1208). */}
       {row.flash ? <EarningsFlash flash={row.flash} lang={lang} open={full} />
-        // A headline of five lines or more is folded behind 「＋」 (owner, Dec 13); a row with more to read keeps its story ＋.
-        : full && row.body ? <NewsStory lang={lang} label="" title={row.title} body={row.body} publication="" capDetail />
+        // A headline of five lines or more is folded behind 「＋」 (owner, Dec 13), a row with story text too: its one ＋ then opens the
+        // full headline and the story text. Four lines or fewer, a row with story text keeps its NewsStory and its ＋.
+        : full && row.body ? <LongHeadline lang={lang} id={row.id} title={row.title} short={row.short} summary={row.summary}
+            detail={storyOpening({ label: "", title: row.title, body: row.body, publication: "", capDetail: true })}
+            fallback={<NewsStory lang={lang} label="" title={row.title} body={row.body} publication="" capDetail />} />
         : <LongHeadline lang={lang} id={row.id} title={row.title} short={row.short} summary={full ? row.summary : undefined} />}
     </div>
   </article>;
