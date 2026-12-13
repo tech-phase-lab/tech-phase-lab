@@ -25,7 +25,7 @@ test("the limit applies to the 速報 page only: the home news and the news API 
   const page = readFileSync(new URL("../app/research/news/flash-page.tsx", import.meta.url), "utf8");
   assert.match(page, /const rows = full \? allRows : freeFlashRows\(allRows/);
   // The story text (body) and the article summary (wire-long-1213) are for full viewers only.
-  assert.match(page, /full && row\.body \? <NewsStory [^>]*body=\{row\.body\}/);
+  assert.match(page, /full && row\.body \? <LongHeadline [\s\S]*?fallback=\{<NewsStory [^>]*body=\{row\.body\}/);
   assert.match(page, /summary=\{full \? row\.summary : undefined\}/);
   for (const file of ["../app/api/research/news/route.ts", "../app/research/research-pulse.tsx", "../app/research/news/general-news-panel.tsx", "../lib/research/news-pulse-items.ts"]) {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /free-flash|freeFlashRows/, file);

@@ -8,3 +8,5 @@
 .cut{display:block;max-height:5.25em;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 1.75em) no-repeat,linear-gradient(to right,#000 45%,transparent) bottom/100% 1.75em no-repeat;mask:linear-gradient(#000 0 0) top/100% calc(100% - 1.75em) no-repeat,linear-gradient(to right,#000 45%,transparent) bottom/100% 1.75em no-repeat}
 .opened{display:grid;gap:6px}
 .full{text-wrap:pretty}
+/* The story text a folded row opens (what the story ＋ opens, news-story.tsx), in the headline's size. */
+.detail{white-space:pre-wrap}

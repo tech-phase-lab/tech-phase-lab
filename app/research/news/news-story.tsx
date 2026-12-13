@@ -78,6 +78,20 @@ function addsInformation(title: string, text: string): boolean {
   return units.length > 0 && units.filter(known).length / units.length < 0.85;
 }
 
+/** What a story's ＋ opens, or null when it has nothing more to read (then it is a plain headline). `replaces`: the opened text
+ * restates the headline and takes its place. Shared with the folded long headline of 速報 (long-headline.tsx, wire-long-1213). */
+export function storyOpening({ label, title, body, fullBody, publication, concise = false, capDetail = false }: {
+  label: string; title: string; body?: string; fullBody?: string; publication: string; concise?: boolean; capDetail?: boolean;
+}): { opened: string; replaces: boolean } | null {
+  const detail = additionalNewsDetail([label, title, publication], body);
+  if (!detail) return null;
+  // Opened, every story reads as one text: a body that already restates the
+  // headline replaces it rather than repeating it (owner, Oct 8).
+  const replaces = concise || (!!body && bodyRestatesTitle(title, body));
+  const opened = withoutFiller(concise ? openedNewsText(fullBody?.trim() ? fullBody : `${title}\n\n${detail}`) : replaces ? openedNewsText(body!, capDetail ? undefined : Infinity) : capDetail ? openedNewsText(detail) : detail);
+  return addsInformation(title, opened) ? { opened, replaces } : null;
+}
+
 /** A disclosure promises additional information, never a repeated headline.
  * Opened, the detail continues right after the headline and the date moves to
  * the end. A ``concise`` company story instead replaces its headline with the
@@ -92,13 +106,9 @@ export default function NewsStory({ label, title, body, fullBody, publication, l
   // A ＋ remains only where there is more to read (a summary).
   const note = publication ? <span className={styles.note}>{publication}</span> : null;
   const headlineOnly = () => <div className={styles.shortStory}>{tag}<span className={styles.headline} lang={lang}>{title}</span>{note}</div>;
-  const detail = additionalNewsDetail([label, title, publication], body);
-  if (!detail) return headlineOnly();
-  // Opened, every story reads as one text: a body that already restates the
-  // headline replaces it rather than repeating it (owner, Oct 8).
-  const replaces = concise || (!!body && bodyRestatesTitle(title, body));
-  const opened = withoutFiller(concise ? openedNewsText(fullBody?.trim() ? fullBody : `${title}\n\n${detail}`) : replaces ? openedNewsText(body!, capDetail ? undefined : Infinity) : capDetail ? openedNewsText(detail) : detail);
-  if (!addsInformation(title, opened)) return headlineOnly();
+  const story = storyOpening({ label, title, body, fullBody, publication, concise, capDetail });
+  if (!story) return headlineOnly();
+  const { opened, replaces } = story;
   return <details className={replaces ? `${styles.story} ${styles.replaces}${bare}` : styles.story}>
     <summary>{tag}<span className={replaces ? `${styles.headline} ${styles.closedOnly}` : styles.headline} lang={lang}>{title}</span>{publication && <span className={`${styles.note} ${styles.closedOnly}`}>{publication}</span>}<span className={styles.expand} aria-hidden="true">＋</span><span className={styles.srOnly}>{lang === "ja" ? "詳細を開閉" : "Toggle details"}</span></summary>
     <div className={styles.body} lang={lang} onClick={closeOnTap}>{opened}{note}</div>

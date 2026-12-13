@@ -47,3 +47,20 @@ test('a headline folds at five lines or more, with the 注目トピック 「＋
   const page = read('../app/research/news/flash-page.tsx');
   assert.match(page, /<LongHeadline lang=\{lang\} id=\{row\.id\} title=\{row\.title\} short=\{row\.short\} summary=\{full \? row\.summary : undefined\} \/>/);
 });
+
+test('a PRO row with story text folds too: one ＋ opens the full headline and the story text; four lines or fewer keep NewsStory', () => {
+  const page = read('../app/research/news/flash-page.tsx');
+  const branch = page.slice(page.indexOf(': full && row.body ?'), page.indexOf('</div>\n  </article>'));
+  assert.match(branch, /^: full && row\.body \? <LongHeadline lang=\{lang\} id=\{row\.id\} title=\{row\.title\} short=\{row\.short\} summary=\{row\.summary\}/);
+  assert.match(branch, /detail=\{storyOpening\(\{ label: "", title: row\.title, body: row\.body, publication: "", capDetail: true \}\)\}/, 'the same text the story ＋ opens');
+  assert.match(branch, /fallback=\{<NewsStory lang=\{lang\} label="" title=\{row\.title\} body=\{row\.body\} publication="" capDetail \/>\}/, 'four lines or fewer: unchanged');
+  const component = read('../app/research/news/long-headline.tsx');
+  // Folded, NewsStory (and its ＋) is not drawn: the fold's own button is the row's only ＋.
+  assert.match(component, /if \(!long\) return fallback !== undefined \? <div className=\{fold\.fold\}>\{measurer\}\{fallback\}<\/div>/);
+  assert.equal((component.match(/<button /g) ?? []).length, 1);
+  assert.match(component, /const copy = long \|\| fallback !== undefined;/, 'a row with a fallback is measured on the hidden full-width copy');
+  assert.match(component, /\{detail && top !== null && <span className=\{`\$\{styles\.headline\} \$\{fold\.detail\}`\} lang=\{lang\}>\{detail\.opened\}<\/span>\}/);
+  const story = read('../app/research/news/news-story.tsx');
+  assert.match(story, /export function storyOpening\(/);
+  assert.match(story, /const story = storyOpening\(\{ label, title, body, fullBody, publication, concise, capDetail \}\);\n  if \(!story\) return headlineOnly\(\);/, 'NewsStory opens exactly what storyOpening returns');
+});
