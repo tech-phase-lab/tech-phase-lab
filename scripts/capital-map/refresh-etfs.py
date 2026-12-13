@@ -10,7 +10,8 @@ sources.json and the ACWI source URL; VanEck answers with redirects that set coo
 A file that is missing from DIR (a download that failed) keeps that fund's current data as it is; nothing is written until every file
 present has been read and checked. Needs openpyxl.
 
-QQQ (owner, Dec 12): Invesco's daily holdings CSV (Nasdaq-100). The annual reconstitution takes effect before the open on Dec 21, 2026;
+QQQ (owner, Dec 12): Invesco's "Complete Holdings" CSV (Nasdaq-100), saved as QQQ.csv. invesco.com refuses scripted downloads (406),
+so the file is downloaded in a browser from the QQQ holdings page. The annual reconstitution takes effect before the open on Dec 21, 2026;
 rerun this script with a file downloaded on or after Dec 22 and the new constituents come in as Invesco publishes them.
 """
 import argparse
@@ -36,38 +37,30 @@ def num(value):
 
 
 def parse_qqq(text):
-    """Invesco's holdings CSV: one header row (Fund Ticker, Security Identifier, Holding Ticker, Shares/Par Value, MarketValue, Weight,
-    Name, Class of Shares, Sector, Date), one row per line. Cash and other non-equity lines (no holding ticker, or a cash / money-market
-    line) stay out; weights are kept as published. Returns (as-of date, holdings, source row count)."""
+    """Invesco's QQQ "Complete Holdings" CSV (owner's download, Dec 12): header Ticker, Company, Share/ Par, % TNA, Class of shares,
+    Sector, CUSIP, Market value; then one row per line and a trailing "# as of YYYY-MM-DD". Only equity lines (Common Stock and the
+    American Depository Receipt classes) are holdings; cash, currencies, collateral, futures and pending dividends stay out, as for the
+    other ETFs. Weights (% TNA) are kept as published. Returns (as-of date, holdings, source row count)."""
     lines = text.lstrip('\ufeff').splitlines()
-    start = next(i for i, line in enumerate(lines) if 'Holding Ticker' in line)
-    entries = [{k.strip(): (v or '').strip() for k, v in r.items() if k} for r in csv.DictReader(io.StringIO('\n'.join(lines[start:])))]
-    entries = [r for r in entries if r.get('Fund Ticker') or r.get('Holding Ticker')]
-    assert entries and {r['Fund Ticker'] for r in entries} == {'QQQ'}, 'QQQ.csv: not the QQQ holdings file'
-    dates = {r['Date'] for r in entries if r.get('Date')}
-    assert len(dates) == 1, 'QQQ.csv: expected one holdings date'
-    raw_date = dates.pop()
-    date = next(dt.datetime.strptime(raw_date, f).date().isoformat() for f in ('%m/%d/%Y', '%Y-%m-%d', '%b %d, %Y', '%d-%b-%Y')
-                if _parses(raw_date, f))
+    marker = [m for m in (re.fullmatch(r'#\s*as of (\d{4}-\d{2}-\d{2})\s*', line) for line in lines) if m]
+    assert len(marker) == 1, 'QQQ.csv: expected one "# as of" line'
+    date = dt.date.fromisoformat(marker[0][1]).isoformat()
+    body = [line for line in lines if line.strip() and not line.startswith('#')]
+    assert body[0].split(',')[:4] == ['Ticker', 'Company', 'Share/ Par', '% TNA'], 'QQQ.csv: not the Invesco holdings layout'
+    entries = list(csv.DictReader(io.StringIO('\n'.join(body))))
     holdings = []
     for r in entries:
-        symbol = r['Holding Ticker'].replace(' ', '.').replace('/', '.')
-        if not symbol or re.search(r'\b(?:CASH|MONEY MARKET|TREASURY)\b', (r.get('Name', '') + ' ' + r.get('Sector', '')).upper()):
+        share_class = r['Class of shares'].strip()
+        if share_class != 'Common Stock' and not share_class.startswith('American Depository Receipt'):
             continue
+        symbol = r['Ticker'].strip().replace(' ', '.').replace('/', '.')
         assert re.fullmatch(r'[A-Z][A-Z0-9.-]{0,14}', symbol), symbol
-        security = r['Security Identifier'] if re.fullmatch(r'[0-9A-Z]{9}', r.get('Security Identifier', '')) else 'ticker:' + symbol
-        holdings.append(dict(securityId=security, ticker=symbol, name=r['Name'], instrument='stock', shares=num(r['Shares/Par Value']),
-                             value=num(r['MarketValue']), reportedWeight=num(r['Weight'])))
+        cusip = r['CUSIP'].strip()
+        holdings.append(dict(securityId=cusip if re.fullmatch(r'[0-9A-Z]{9}', cusip) else 'ticker:' + symbol, ticker=symbol,
+                             name=r['Company'].strip(), instrument='stock', shares=num(r['Share/ Par']), value=num(r['Market value']),
+                             reportedWeight=num(r['% TNA'])))
     assert 95 <= len(holdings) <= 110, f'QQQ.csv: {len(holdings)} equity lines; review before import'
     return date, holdings, len(entries)
-
-
-def _parses(value, fmt):
-    try:
-        dt.datetime.strptime(value, fmt)
-        return True
-    except ValueError:
-        return False
 
 
 def acwi_holdings(text, known):

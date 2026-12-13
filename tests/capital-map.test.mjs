@@ -98,8 +98,11 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
   assert.equal(data.filter(p => p.kind === 'manager').length, 8);
   const etfs = data.filter(p => p.kind === 'etf');
-  // Issuer files of Dec 10 (refresh-etfs.py, Dec 12).
-  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['SMH', 25], ['SOXX', 30], ['XLK', 76], ['XLF', 77]]);
+  // Issuer files of Dec 10 (refresh-etfs.py, Dec 12). QQQ: Invesco's file before the Dec 21 Nasdaq-100 reconstitution.
+  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['QQQ', 101], ['SMH', 25], ['SOXX', 30], ['XLK', 76], ['XLF', 77]]);
+  const qqq = etfs.find(p => p.name === 'QQQ').current;
+  assert.ok(qqq.holdings.every(h => /^[0-9A-Z]{9}$/.test(h.securityId) && h.ticker));
+  assert.ok(!qqq.holdings.some(h => ['USD', 'EUR', 'USDPDV', '--', 'NQZ6'].includes(h.ticker)));
   assert.ok(etfs.every(p => p.current.asOf >= '2026-12-10'));
   for (const p of etfs) {
     const rows = capitalRows(p.current);
@@ -246,7 +249,7 @@ test('the public Capital Map returns actual reports without membership or a paid
   new Function('require', 'module', 'exports', compiled.outputFiles[0].text)(require, compiledModule, compiledModule.exports);
   const result = await compiledModule.exports.default();
   assert.equal(result.props.mode, 'reports');
-  assert.equal(result.props.portfolios.length, 33);
+  assert.equal(result.props.portfolios.length, 34);
   assert.equal(result.props.portfolios.filter(p => p.kind === 'corporate').length, 14);
   assert.equal(result.props.portfolios.filter(p => p.kind === 'manager').length, 13);
   assert.ok(result.props.portfolios.every(p => p.current.source.url.startsWith('https://')));
@@ -260,7 +263,7 @@ test('the public Capital Map returns actual reports without membership or a paid
   const all = await routeModule.exports.GET(new Request('https://techphase.app/api/research/capital-map?ids=all'));
   assert.match(all.headers.get('cache-control'), /^public, max-age=3600, s-maxage=86400/);
   const { holdings } = await all.json();
-  assert.equal(Object.keys(holdings).length, 33);
+  assert.equal(Object.keys(holdings).length, 34);
   assert.ok(Object.values(holdings).every(h => h.current.holdings.length > 0));
   const one = await (await routeModule.exports.GET(new Request(`https://techphase.app/api/research/capital-map?ids=${result.props.portfolios[5].id}`))).json();
   assert.deepEqual(Object.keys(one.holdings), [result.props.portfolios[5].id]);

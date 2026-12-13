@@ -16744,6 +16744,939 @@
     }
   },
   {
+    "id": "qqq-etf",
+    "kind": "etf",
+    "name": "QQQ",
+    "subtitle": "Invesco QQQ · Nasdaq-100",
+    "current": {
+      "id": "qqq-2026-12-10",
+      "asOf": "2026-12-10",
+      "publishedOn": "2026-12-10",
+      "complete": true,
+      "holdings": [
+        {
+          "securityId": "037833100",
+          "ticker": "AAPL",
+          "name": "Apple Inc",
+          "instrument": "stock",
+          "shares": 114433167.0,
+          "value": 39070916208.81,
+          "reportedWeight": 8.84
+        },
+        {
+          "securityId": "594918104",
+          "ticker": "MSFT",
+          "name": "Microsoft Corp",
+          "instrument": "stock",
+          "shares": 58223776.0,
+          "value": 25711619481.6,
+          "reportedWeight": 5.82
+        },
+        {
+          "securityId": "67066G104",
+          "ticker": "NVDA",
+          "name": "NVIDIA Corp",
+          "instrument": "stock",
+          "shares": 188968399.0,
+          "value": 23728761862.43,
+          "reportedWeight": 5.38
+        },
+        {
+          "securityId": "023135106",
+          "ticker": "AMZN",
+          "name": "Amazon.com Inc",
+          "instrument": "stock",
+          "shares": 84575616.0,
+          "value": 21134600682.24,
+          "reportedWeight": 4.78
+        },
+        {
+          "securityId": "595112103",
+          "ticker": "MU",
+          "name": "Micron Technology Inc",
+          "instrument": "stock",
+          "shares": 24447518.0,
+          "value": 17352114850.86,
+          "reportedWeight": 3.93
+        },
+        {
+          "securityId": "30303M102",
+          "ticker": "META",
+          "name": "Meta Platforms Inc",
+          "instrument": "stock",
+          "shares": 23315792.0,
+          "value": 15139876377.28,
+          "reportedWeight": 3.43
+        },
+        {
+          "securityId": "007903107",
+          "ticker": "AMD",
+          "name": "Advanced Micro Devices Inc",
+          "instrument": "stock",
+          "shares": 35337509.0,
+          "value": 14398268042.05,
+          "reportedWeight": 3.26
+        },
+        {
+          "securityId": "88160R101",
+          "ticker": "TSLA",
+          "name": "Tesla Inc",
+          "instrument": "stock",
+          "shares": 41190983.0,
+          "value": 14329107256.21,
+          "reportedWeight": 3.24
+        },
+        {
+          "securityId": "931142103",
+          "ticker": "WMT",
+          "name": "Walmart Inc",
+          "instrument": "stock",
+          "shares": 105273162.0,
+          "value": 13119141448.44,
+          "reportedWeight": 2.97
+        },
+        {
+          "securityId": "84615Q103",
+          "ticker": "SPCX",
+          "name": "Space Exploration Technologies Corp",
+          "instrument": "stock",
+          "shares": 92861054.0,
+          "value": 12928115937.88,
+          "reportedWeight": 2.93
+        },
+        {
+          "securityId": "02079K305",
+          "ticker": "GOOGL",
+          "name": "Alphabet Inc",
+          "instrument": "stock",
+          "shares": 46011070.0,
+          "value": 12514090818.6,
+          "reportedWeight": 2.83
+        },
+        {
+          "securityId": "11135F101",
+          "ticker": "AVGO",
+          "name": "Broadcom Inc",
+          "instrument": "stock",
+          "shares": 37304291.0,
+          "value": 12036602534.06,
+          "reportedWeight": 2.72
+        },
+        {
+          "securityId": "02079K107",
+          "ticker": "GOOG",
+          "name": "Alphabet Inc",
+          "instrument": "stock",
+          "shares": 43337360.0,
+          "value": 11629147182.4,
+          "reportedWeight": 2.63
+        },
+        {
+          "securityId": "22160K105",
+          "ticker": "COST",
+          "name": "Costco Wholesale Corp",
+          "instrument": "stock",
+          "shares": 9599840.0,
+          "value": 10236501388.8,
+          "reportedWeight": 2.32
+        },
+        {
+          "securityId": "17275R102",
+          "ticker": "CSCO",
+          "name": "Cisco Systems Inc",
+          "instrument": "stock",
+          "shares": 85318656.0,
+          "value": 9903789588.48,
+          "reportedWeight": 2.24
+        },
+        {
+          "securityId": "69608A108",
+          "ticker": "PLTR",
+          "name": "Palantir Technologies Inc",
+          "instrument": "stock",
+          "shares": 49802677.0,
+          "value": 9007810188.99,
+          "reportedWeight": 2.04
+        },
+        {
+          "securityId": "697435105",
+          "ticker": "PANW",
+          "name": "Palo Alto Networks Inc",
+          "instrument": "stock",
+          "shares": 17642021.0,
+          "value": 7746964261.52,
+          "reportedWeight": 1.75
+        },
+        {
+          "securityId": "458140100",
+          "ticker": "INTC",
+          "name": "Intel Corp",
+          "instrument": "stock",
+          "shares": 113742655.0,
+          "value": 6060208658.4,
+          "reportedWeight": 1.37
+        },
+        {
+          "securityId": "031162100",
+          "ticker": "AMGN",
+          "name": "Amgen Inc",
+          "instrument": "stock",
+          "shares": 11702866.0,
+          "value": 5519890806.22,
+          "reportedWeight": 1.26
+        },
+        {
+          "securityId": "64110L106",
+          "ticker": "NFLX",
+          "name": "Netflix Inc",
+          "instrument": "stock",
+          "shares": 90135138.0,
+          "value": 5407206928.62,
+          "reportedWeight": 1.22
+        },
+        {
+          "securityId": "882508104",
+          "ticker": "TXN",
+          "name": "Texas Instruments Inc",
+          "instrument": "stock",
+          "shares": 19768694.0,
+          "value": 5333395954.26,
+          "reportedWeight": 1.21
+        },
+        {
+          "securityId": "22788C105",
+          "ticker": "CRWD",
+          "name": "Crowdstrike Holdings Inc",
+          "instrument": "stock",
+          "shares": 22164719.0,
+          "value": 5199178135.83,
+          "reportedWeight": 1.18
+        },
+        {
+          "securityId": "038222105",
+          "ticker": "AMAT",
+          "name": "Applied Materials Inc",
+          "instrument": "stock",
+          "shares": 17178687.0,
+          "value": 5100352170.3,
+          "reportedWeight": 1.15
+        },
+        {
+          "securityId": "G54950103",
+          "ticker": "LIN",
+          "name": "Linde PLC",
+          "instrument": "stock",
+          "shares": 9978621.0,
+          "value": 5068939895.58,
+          "reportedWeight": 1.15
+        },
+        {
+          "securityId": "512807306",
+          "ticker": "LRCX",
+          "name": "Lam Research Corp",
+          "instrument": "stock",
+          "shares": 27086846.0,
+          "value": 4817937298.02,
+          "reportedWeight": 1.09
+        },
+        {
+          "securityId": "375558103",
+          "ticker": "GILD",
+          "name": "Gilead Sciences Inc",
+          "instrument": "stock",
+          "shares": 26840827.0,
+          "value": 4546567685.53,
+          "reportedWeight": 1.03
+        },
+        {
+          "securityId": "713448108",
+          "ticker": "PEP",
+          "name": "PepsiCo Inc",
+          "instrument": "stock",
+          "shares": 29545234.0,
+          "value": 3964084045.78,
+          "reportedWeight": 0.91
+        },
+        {
+          "securityId": "482480100",
+          "ticker": "KLAC",
+          "name": "KLA Corp",
+          "instrument": "stock",
+          "shares": 28282320.0,
+          "value": 3853466100.0,
+          "reportedWeight": 0.87
+        },
+        {
+          "securityId": "82509L107",
+          "ticker": "SHOP",
+          "name": "Shopify Inc",
+          "instrument": "stock",
+          "shares": 26161464.0,
+          "value": 3824806036.8,
+          "reportedWeight": 0.87
+        },
+        {
+          "securityId": "872590104",
+          "ticker": "TMUS",
+          "name": "T-Mobile US Inc",
+          "instrument": "stock",
+          "shares": 23219690.0,
+          "value": 3748354556.7,
+          "reportedWeight": 0.85
+        },
+        {
+          "securityId": "747525103",
+          "ticker": "QCOM",
+          "name": "QUALCOMM Inc",
+          "instrument": "stock",
+          "shares": 22733997.0,
+          "value": 3454658184.12,
+          "reportedWeight": 0.79
+        },
+        {
+          "securityId": "032654105",
+          "ticker": "ADI",
+          "name": "Analog Devices Inc",
+          "instrument": "stock",
+          "shares": 10489217.0,
+          "value": 3439309362.13,
+          "reportedWeight": 0.78
+        },
+        {
+          "securityId": "46120E602",
+          "ticker": "ISRG",
+          "name": "Intuitive Surgical Inc",
+          "instrument": "stock",
+          "shares": 7647234.0,
+          "value": 3025551659.76,
+          "reportedWeight": 0.68
+        },
+        {
+          "securityId": "03831W108",
+          "ticker": "APP",
+          "name": "AppLovin Corp",
+          "instrument": "stock",
+          "shares": 6590164.0,
+          "value": 2888930192.68,
+          "reportedWeight": 0.65
+        },
+        {
+          "securityId": "92532F100",
+          "ticker": "VRTX",
+          "name": "Vertex Pharmaceuticals Inc",
+          "instrument": "stock",
+          "shares": 5486573.0,
+          "value": 2878146464.34,
+          "reportedWeight": 0.65
+        },
+        {
+          "securityId": "573874104",
+          "ticker": "MRVL",
+          "name": "Marvell Technology Inc",
+          "instrument": "stock",
+          "shares": 18981912.0,
+          "value": 2755604165.04,
+          "reportedWeight": 0.62
+        },
+        {
+          "securityId": "34959E109",
+          "ticker": "FTNT",
+          "name": "Fortinet Inc",
+          "instrument": "stock",
+          "shares": 15882445.0,
+          "value": 2722092248.55,
+          "reportedWeight": 0.62
+        },
+        {
+          "securityId": "053015103",
+          "ticker": "ADP",
+          "name": "Automatic Data Processing Inc",
+          "instrument": "stock",
+          "shares": 8599361.0,
+          "value": 2720665833.18,
+          "reportedWeight": 0.62
+        },
+        {
+          "securityId": "855244109",
+          "ticker": "SBUX",
+          "name": "Starbucks Corp",
+          "instrument": "stock",
+          "shares": 24677136.0,
+          "value": 2571110799.84,
+          "reportedWeight": 0.58
+        },
+        {
+          "securityId": "N07059210",
+          "ticker": "ASML",
+          "name": "ASML Holding NV",
+          "instrument": "stock",
+          "shares": 2035122.0,
+          "value": 2537817485.22,
+          "reportedWeight": 0.57
+        },
+        {
+          "securityId": "G7997R103",
+          "ticker": "STX",
+          "name": "Seagate Technology Holdings PLC",
+          "instrument": "stock",
+          "shares": 4906103.0,
+          "value": 2475472390.71,
+          "reportedWeight": 0.56
+        },
+        {
+          "securityId": "09857L108",
+          "ticker": "BKNG",
+          "name": "Booking Holdings Inc",
+          "instrument": "stock",
+          "shares": 16264817.0,
+          "value": 2465420960.86,
+          "reportedWeight": 0.56
+        },
+        {
+          "securityId": "571903202",
+          "ticker": "MAR",
+          "name": "Marriott International Inc/MD",
+          "instrument": "stock",
+          "shares": 5644721.0,
+          "value": 2378064510.09,
+          "reportedWeight": 0.54
+        },
+        {
+          "securityId": "958102105",
+          "ticker": "WDC",
+          "name": "Western Digital Corp",
+          "instrument": "stock",
+          "shares": 7804495.0,
+          "value": 2315905846.3,
+          "reportedWeight": 0.52
+        },
+        {
+          "securityId": "75886F107",
+          "ticker": "REGN",
+          "name": "Regeneron Pharmaceuticals Inc",
+          "instrument": "stock",
+          "shares": 2189286.0,
+          "value": 2267224581.6,
+          "reportedWeight": 0.51
+        },
+        {
+          "securityId": "80004C200",
+          "ticker": "SNDK",
+          "name": "Sandisk Corp",
+          "instrument": "stock",
+          "shares": 25355788.0,
+          "value": 2166144968.84,
+          "reportedWeight": 0.49
+        },
+        {
+          "securityId": "60770K107",
+          "ticker": "MRNA",
+          "name": "Moderna Inc",
+          "instrument": "stock",
+          "shares": 8642075.0,
+          "value": 2062863302.5,
+          "reportedWeight": 0.47
+        },
+        {
+          "securityId": "20030N101",
+          "ticker": "CMCSA",
+          "name": "Comcast Corp",
+          "instrument": "stock",
+          "shares": 76611510.0,
+          "value": 2013350482.8,
+          "reportedWeight": 0.46
+        },
+        {
+          "securityId": "126408103",
+          "ticker": "CSX",
+          "name": "CSX Corp",
+          "instrument": "stock",
+          "shares": 40099767.0,
+          "value": 1933209767.07,
+          "reportedWeight": 0.44
+        },
+        {
+          "securityId": "172908105",
+          "ticker": "CTAS",
+          "name": "Cintas Corp",
+          "instrument": "stock",
+          "shares": 8662336.0,
+          "value": 1908312620.8,
+          "reportedWeight": 0.43
+        },
+        {
+          "securityId": "871607107",
+          "ticker": "SNPS",
+          "name": "Synopsys Inc",
+          "instrument": "stock",
+          "shares": 4148291.0,
+          "value": 1835079489.67,
+          "reportedWeight": 0.42
+        },
+        {
+          "securityId": "61174X109",
+          "ticker": "MNST",
+          "name": "Monster Beverage Corp",
+          "instrument": "stock",
+          "shares": 42341106.0,
+          "value": 1813046158.92,
+          "reportedWeight": 0.41
+        },
+        {
+          "securityId": "609207105",
+          "ticker": "MDLZ",
+          "name": "Mondelez International Inc",
+          "instrument": "stock",
+          "shares": 27627661.0,
+          "value": 1805191369.74,
+          "reportedWeight": 0.41
+        },
+        {
+          "securityId": "21037T109",
+          "ticker": "CEG",
+          "name": "Constellation Energy Corp",
+          "instrument": "stock",
+          "shares": 7669571.0,
+          "value": 1788237174.36,
+          "reportedWeight": 0.4
+        },
+        {
+          "securityId": "127387108",
+          "ticker": "CDNS",
+          "name": "Cadence Design Systems Inc",
+          "instrument": "stock",
+          "shares": 5961328.0,
+          "value": 1772481654.24,
+          "reportedWeight": 0.4
+        },
+        {
+          "securityId": "00724F101",
+          "ticker": "ADBE",
+          "name": "Adobe Inc",
+          "instrument": "stock",
+          "shares": 8604544.0,
+          "value": 1755456044.16,
+          "reportedWeight": 0.4
+        },
+        {
+          "securityId": "009066101",
+          "ticker": "ABNB",
+          "name": "Airbnb Inc",
+          "instrument": "stock",
+          "shares": 9081415.0,
+          "value": 1671616059.05,
+          "reportedWeight": 0.38
+        },
+        {
+          "securityId": "461202103",
+          "ticker": "INTU",
+          "name": "Intuit Inc",
+          "instrument": "stock",
+          "shares": 5921156.0,
+          "value": 1653838082.36,
+          "reportedWeight": 0.37
+        },
+        {
+          "securityId": "67103H107",
+          "ticker": "ORLY",
+          "name": "O'Reilly Automotive Inc",
+          "instrument": "stock",
+          "shares": 17511246.0,
+          "value": 1592647823.7,
+          "reportedWeight": 0.36
+        },
+        {
+          "securityId": "438516205",
+          "ticker": "HON",
+          "name": "Honeywell International Inc",
+          "instrument": "stock",
+          "shares": 6860695.0,
+          "value": 1558475476.2,
+          "reportedWeight": 0.35
+        },
+        {
+          "securityId": "58733R102",
+          "ticker": "MELI",
+          "name": "MercadoLibre Inc",
+          "instrument": "stock",
+          "shares": 1097401.0,
+          "value": 1558309420.0,
+          "reportedWeight": 0.35
+        },
+        {
+          "securityId": "25809K105",
+          "ticker": "DASH",
+          "name": "DoorDash Inc",
+          "instrument": "stock",
+          "shares": 8855273.0,
+          "value": 1473340321.74,
+          "reportedWeight": 0.33
+        },
+        {
+          "securityId": "025537101",
+          "ticker": "AEP",
+          "name": "American Electric Power Co Inc",
+          "instrument": "stock",
+          "shares": 11784333.0,
+          "value": 1462082195.31,
+          "reportedWeight": 0.33
+        },
+        {
+          "securityId": "042068205",
+          "ticker": "ARM",
+          "name": "ARM Holdings PLC",
+          "instrument": "stock",
+          "shares": 9440414.0,
+          "value": 1436075777.68,
+          "reportedWeight": 0.33
+        },
+        {
+          "securityId": "N6596X109",
+          "ticker": "NXPI",
+          "name": "NXP Semiconductors NV",
+          "instrument": "stock",
+          "shares": 5458502.0,
+          "value": 1371503212.52,
+          "reportedWeight": 0.31
+        },
+        {
+          "securityId": "609839105",
+          "ticker": "MPWR",
+          "name": "Monolithic Power Systems Inc",
+          "instrument": "stock",
+          "shares": 1063787.0,
+          "value": 1371710785.02,
+          "reportedWeight": 0.31
+        },
+        {
+          "securityId": "778296103",
+          "ticker": "ROST",
+          "name": "Ross Stores Inc",
+          "instrument": "stock",
+          "shares": 6943840.0,
+          "value": 1319051846.4,
+          "reportedWeight": 0.3
+        },
+        {
+          "securityId": "311900104",
+          "ticker": "FAST",
+          "name": "Fastenal Co",
+          "instrument": "stock",
+          "shares": 24839420.0,
+          "value": 1283949619.8,
+          "reportedWeight": 0.29
+        },
+        {
+          "securityId": "722304102",
+          "ticker": "PDD",
+          "name": "PDD Holdings Inc",
+          "instrument": "stock",
+          "shares": 14458395.0,
+          "value": 1264531226.7,
+          "reportedWeight": 0.29
+        },
+        {
+          "securityId": "23804L103",
+          "ticker": "DDOG",
+          "name": "Datadog Inc",
+          "instrument": "stock",
+          "shares": 7249563.0,
+          "value": 1264396282.83,
+          "reportedWeight": 0.29
+        },
+        {
+          "securityId": "693718108",
+          "ticker": "PCAR",
+          "name": "PACCAR Inc",
+          "instrument": "stock",
+          "shares": 11393994.0,
+          "value": 1216308859.5,
+          "reportedWeight": 0.28
+        },
+        {
+          "securityId": "45168D104",
+          "ticker": "IDXX",
+          "name": "IDEXX Laboratories Inc",
+          "instrument": "stock",
+          "shares": 1705350.0,
+          "value": 1206688606.5,
+          "reportedWeight": 0.27
+        },
+        {
+          "securityId": "G25839104",
+          "ticker": "CCEP",
+          "name": "Coca-Cola Europacific Partners PLC",
+          "instrument": "stock",
+          "shares": 9417133.0,
+          "value": 1123369795.57,
+          "reportedWeight": 0.25
+        },
+        {
+          "securityId": "43849R105",
+          "ticker": "HONA",
+          "name": "Honeywell Aerospace Inc",
+          "instrument": "stock",
+          "shares": 6858233.0,
+          "value": 1122144083.46,
+          "reportedWeight": 0.25
+        },
+        {
+          "securityId": "25278X109",
+          "ticker": "FANG",
+          "name": "Diamondback Energy Inc",
+          "instrument": "stock",
+          "shares": 6061588.0,
+          "value": 1094116634.0,
+          "reportedWeight": 0.25
+        },
+        {
+          "securityId": "55024U109",
+          "ticker": "LITE",
+          "name": "Lumentum Holdings Inc",
+          "instrument": "stock",
+          "shares": 1941705.0,
+          "value": 1072986183.0,
+          "reportedWeight": 0.24
+        },
+        {
+          "securityId": "98389B100",
+          "ticker": "XEL",
+          "name": "Xcel Energy Inc",
+          "instrument": "stock",
+          "shares": 13521241.0,
+          "value": 1053304673.9,
+          "reportedWeight": 0.24
+        },
+        {
+          "securityId": "052769106",
+          "ticker": "ADSK",
+          "name": "Autodesk Inc",
+          "instrument": "stock",
+          "shares": 4524146.0,
+          "value": 1044851518.7,
+          "reportedWeight": 0.24
+        },
+        {
+          "securityId": "70450Y103",
+          "ticker": "PYPL",
+          "name": "PayPal Holdings Inc",
+          "instrument": "stock",
+          "shares": 18517819.0,
+          "value": 1010332204.64,
+          "reportedWeight": 0.23
+        },
+        {
+          "securityId": "776696106",
+          "ticker": "ROP",
+          "name": "Roper Technologies Inc",
+          "instrument": "stock",
+          "shares": 2140882.0,
+          "value": 1011695197.92,
+          "reportedWeight": 0.23
+        },
+        {
+          "securityId": "05722G100",
+          "ticker": "BKR",
+          "name": "Baker Hughes Co",
+          "instrument": "stock",
+          "shares": 21487978.0,
+          "value": 1003918332.16,
+          "reportedWeight": 0.23
+        },
+        {
+          "securityId": "30161N101",
+          "ticker": "EXC",
+          "name": "Exelon Corp",
+          "instrument": "stock",
+          "shares": 22344796.0,
+          "value": 993002734.24,
+          "reportedWeight": 0.23
+        },
+        {
+          "securityId": "49271V100",
+          "ticker": "KDP",
+          "name": "Keurig Dr Pepper Inc",
+          "instrument": "stock",
+          "shares": 29457219.0,
+          "value": 974739376.71,
+          "reportedWeight": 0.22
+        },
+        {
+          "securityId": "N3168P101",
+          "ticker": "FER",
+          "name": "Ferrovial NV",
+          "instrument": "stock",
+          "shares": 15792382.0,
+          "value": 932224309.46,
+          "reportedWeight": 0.21
+        },
+        {
+          "securityId": "874054109",
+          "ticker": "TTWO",
+          "name": "Take-Two Interactive Software Inc",
+          "instrument": "stock",
+          "shares": 4047492.0,
+          "value": 913923693.6,
+          "reportedWeight": 0.21
+        },
+        {
+          "securityId": "884903881",
+          "ticker": "TRI",
+          "name": "Thomson Reuters Corp",
+          "instrument": "stock",
+          "shares": 8156513.85,
+          "value": 867771508.83,
+          "reportedWeight": 0.2
+        },
+        {
+          "securityId": "704326107",
+          "ticker": "PAYX",
+          "name": "Paychex Inc",
+          "instrument": "stock",
+          "shares": 7699350.0,
+          "value": 867562758.0,
+          "reportedWeight": 0.2
+        },
+        {
+          "securityId": "36266G107",
+          "ticker": "GEHC",
+          "name": "GE HealthCare Technologies Inc",
+          "instrument": "stock",
+          "shares": 9777494.0,
+          "value": 761080132.96,
+          "reportedWeight": 0.17
+        },
+        {
+          "securityId": "679580100",
+          "ticker": "ODFL",
+          "name": "Old Dominion Freight Line Inc",
+          "instrument": "stock",
+          "shares": 4488588.0,
+          "value": 757494110.88,
+          "reportedWeight": 0.17
+        },
+        {
+          "securityId": "773121108",
+          "ticker": "RKLB",
+          "name": "Rocket Lab Corp",
+          "instrument": "stock",
+          "shares": 12957232.0,
+          "value": 734286337.44,
+          "reportedWeight": 0.17
+        },
+        {
+          "securityId": "880770102",
+          "ticker": "TER",
+          "name": "Teradyne Inc",
+          "instrument": "stock",
+          "shares": 3384263.0,
+          "value": 715568568.72,
+          "reportedWeight": 0.16
+        },
+        {
+          "securityId": "98138H101",
+          "ticker": "WDAY",
+          "name": "Workday Inc",
+          "instrument": "stock",
+          "shares": 4242735.0,
+          "value": 705778967.25,
+          "reportedWeight": 0.16
+        },
+        {
+          "securityId": "05464C101",
+          "ticker": "AXON",
+          "name": "Axon Enterprise Inc",
+          "instrument": "stock",
+          "shares": 1758858.0,
+          "value": 677705575.98,
+          "reportedWeight": 0.15
+        },
+        {
+          "securityId": "04626A103",
+          "ticker": "ALAB",
+          "name": "Astera Labs Inc",
+          "instrument": "stock",
+          "shares": 3755366.0,
+          "value": 674088197.0,
+          "reportedWeight": 0.15
+        },
+        {
+          "securityId": "595017104",
+          "ticker": "MCHP",
+          "name": "Microchip Technology Inc",
+          "instrument": "stock",
+          "shares": 11754268.0,
+          "value": 672344129.6,
+          "reportedWeight": 0.15
+        },
+        {
+          "securityId": "217204106",
+          "ticker": "CPRT",
+          "name": "Copart Inc",
+          "instrument": "stock",
+          "shares": 20040675.0,
+          "value": 640299566.25,
+          "reportedWeight": 0.14
+        },
+        {
+          "securityId": "252131107",
+          "ticker": "DXCM",
+          "name": "Dexcom Inc",
+          "instrument": "stock",
+          "shares": 8168556.0,
+          "value": 621463740.48,
+          "reportedWeight": 0.14
+        },
+        {
+          "securityId": "594972408",
+          "ticker": "MSTR",
+          "name": "Strategy Inc",
+          "instrument": "stock",
+          "shares": 7892869.0,
+          "value": 507748262.77,
+          "reportedWeight": 0.11
+        },
+        {
+          "securityId": "02043Q107",
+          "ticker": "ALNY",
+          "name": "Alnylam Pharmaceuticals Inc",
+          "instrument": "stock",
+          "shares": 2897648.0,
+          "value": 502799880.96,
+          "reportedWeight": 0.11
+        },
+        {
+          "securityId": "N97284108",
+          "ticker": "NBIS",
+          "name": "Nebius Group NV",
+          "instrument": "stock",
+          "shares": 5163861.0,
+          "value": 465935178.03,
+          "reportedWeight": 0.11
+        },
+        {
+          "securityId": "21873S108",
+          "ticker": "CRWV",
+          "name": "CoreWeave Inc",
+          "instrument": "stock",
+          "shares": 9937656.0,
+          "value": 436561228.08,
+          "reportedWeight": 0.1
+        }
+      ],
+      "source": {
+        "type": "issuer",
+        "url": "https://www.invesco.com/qqq-etf/en/about.html",
+        "coverUrl": "https://www.invesco.com/qqq-etf/en/about.html",
+        "accession": "",
+        "checkedOn": "2026-12-12",
+        "entryCount": 107,
+        "totalValue": 440844786576.11,
+        "sha256": "8c7a318e3a35af455e8be5367d636930815948873809a75d8ca2edf2c3498e9c"
+      }
+    }
+  },
+  {
     "id": "smh-etf",
     "kind": "etf",
     "name": "SMH",

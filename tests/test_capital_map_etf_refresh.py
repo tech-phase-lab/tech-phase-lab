@@ -11,28 +11,38 @@ spec = importlib.util.spec_from_file_location('refreshetfs', Path(__file__).reso
 refresh = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(refresh)
 
-HEADER = 'Fund Ticker,Security Identifier,Holding Ticker,Shares/Par Value,MarketValue,Weight,Name,Class of Shares,Sector,Date'
+HEADER = 'Ticker,Company,Share/ Par,% TNA,Class of shares,Sector,CUSIP,Market value'
+TAIL = [
+    '"USD","CASH & EQUIVALENTS","577,079,505.56","0.13%","Currency","--","CASHUSD00","$577,079,505.56"',
+    '"--","CASH COLLATERAL","129,257,766.03","0.03%","Currency Collateral","--","USDMTM","$129,257,766.03"',
+    '"NQZ6","NASDAQ 100 E-MINI DEC 26","1,415.00","0.17%","Index Future","Unit/Investment Trust/Other","NQZ6","$736,224,500"',
+    '"--","CONTRA FUTURE FUTURE DEC 18 26","-1,415.00","-0.17%","Synthetic Cash","Cash","NQZ6","-$736,224,500"',
+    '"USDPDV","USD Pending Dividends","0.00","--","Currency","--","--","$234,094,717.72"',
+]
 
 
 def qqq_file(count):
-    rows = [f'QQQ,{n:09d},T{chr(65 + n // 26)}{chr(65 + n % 26)},"1,000",500.5,{99.5 / count},Company {n},Common Stock,Information Technology,12/22/2026'
+    rows = [f'"T{chr(65 + n // 26)}{chr(65 + n % 26)}","Company {n}","1,000.00","{99.5 / count:.4f}%","Common Stock","Technology","{n:09d}","$500.50"'
             for n in range(count)]
-    rows.append('QQQ,,USD,"12,345",12345,0.4,U.S. Dollar,Cash,Cash,12/22/2026')
-    return '\n'.join([HEADER, *rows, '']) + '\n'
+    rows[1] = rows[1].replace('Common Stock', 'American Depository Receipt - NY')
+    return '\ufeff' + '\n'.join([HEADER, *rows, *TAIL, '', '# as of 2026-12-22'])
 
 
 class QqqTests(unittest.TestCase):
-    def test_equity_lines_keep_the_published_weights_and_cash_stays_out(self):
-        date, holdings, entries = refresh.parse_qqq('﻿' + qqq_file(101))
+    def test_equity_lines_keep_the_published_weights_and_cash_and_futures_stay_out(self):
+        date, holdings, entries = refresh.parse_qqq(qqq_file(101))
         self.assertEqual(date, '2026-12-22')
-        self.assertEqual((len(holdings), entries), (101, 102))
+        self.assertEqual((len(holdings), entries), (101, 106))
         self.assertEqual(holdings[0], dict(securityId='000000000', ticker='TAA', name='Company 0', instrument='stock', shares=1000.0,
-                                           value=500.5, reportedWeight=99.5 / 101))
-        self.assertNotIn('USD', [h['ticker'] for h in holdings])
+                                           value=500.5, reportedWeight=round(99.5 / 101, 4)))
+        self.assertEqual(holdings[1]['ticker'], 'TAB')
+        self.assertFalse({'USD', '--', 'NQZ6', 'USDPDV'} & {h['ticker'] for h in holdings})
 
-    def test_another_fund_or_a_short_list_is_refused(self):
+    def test_another_layout_or_a_short_list_is_refused(self):
         with self.assertRaises(AssertionError):
-            refresh.parse_qqq(qqq_file(101).replace('QQQ,', 'QQQM,'))
+            refresh.parse_qqq(qqq_file(101).replace('% TNA', 'Weight'))
+        with self.assertRaises(AssertionError):
+            refresh.parse_qqq(qqq_file(101).replace('# as of 2026-12-22', ''))
         with self.assertRaises(AssertionError):
             refresh.parse_qqq(qqq_file(40))
 
