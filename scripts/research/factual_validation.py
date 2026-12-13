@@ -997,6 +997,16 @@ def validate_names(ja, en):
         if re.search(r'(?<![ァ-ヿ])' + re.escape(spelling) + r'(?![ァ-ヿ])', ja) and not _glossary_named(name, english):
             LAST_NAME_REJECTION[0] = spelling[:40]
             raise ValueError('changed-names')
+    # Owner, Dec 13 (audits P01, P23, F02, F03): a listed bank, person or institution the other text does not name (Bank of America for
+    # Barclays), a romanised name in kanji (費飛) or a listed wrong term (財務省債, CPAブリーフ, 3四半期) — translation_entities.py.
+    import translation_entities
+    translation_entities.validate(ja, en, kept=False)
+
+
+def validate_entities_kept(ja, en, lane='headline'):
+    """A headline or a full translation keeps every listed entity of its source, in either language (translation_entities.py)."""
+    import translation_entities
+    translation_entities.validate(ja, en, kept=True, lane=lane)
 
 
 def _glossary_named(name, english):

@@ -15,6 +15,7 @@ import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote,storyTerm
 import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {editionAt,latestClosedSession,publishRunOf} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
+import {entityIssues} from '../../lib/research/translation-entities.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
 import {storyTime} from '../../lib/resolute/story-time.ts';
 import {duringSession,newsInstant} from '../../lib/resolute/risk-market.ts';
@@ -278,7 +279,8 @@ export async function draftRizel({article,stars,wraps=[],budgetPool,now,fetcher=
  const input={...redoLineFacts(article,wraps,extraMeasured),stars,mustName:lineTerms(facts).slice(0,8),...(pattern?{pattern:{name:pattern.key,shape:pattern.shape}}:{}),doNotOpenWith,...(avoid.length?{avoid}:{}),...(doNotReuse.length?{doNotReuse}:{}),
   ...(bans0.endings.length?{bannedEndings:bans0.endings}:{}),...(openings.length?{bannedOpenings:openings}:{}),...(bans0.stances.length?{bannedStances:bans0.stances}:{})};
  const asLine=o=>({ja:typeof o?.ja==='string'?normalizeJaNames(normalizeNote(o.ja)):'',en:typeof o?.en==='string'?normalizeNote(o.en):''});
- const issues=l=>[...redoLineIssues(l,facts),...(doNotReuse.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape'])];
+ // Owner, Dec 13: the English line keeps the Japanese line's names and terms ('en-entity': a listed name dropped, changed or misrendered).
+ const issues=l=>[...redoLineIssues(l,facts),...(doNotReuse.includes(l.ja)?['repeat']:[]),...(l.en&&l.en.length<=300?[]:['shape']),...(l.ja&&l.en&&entityIssues(l.ja,l.en,{kept:true}).length?['en-entity']:[])];
  const repeatCode=c=>SOFT_LINE_CODES.includes(c)||c==='repeat';
  // Owner, Dec 9: a headline echo is hard (never published) but is rewritten like a repeat before the line is given up.
  const retry=c=>repeatCode(c)||c==='title-echo';

@@ -1,0 +1,36 @@
+{
+  "_about": "Names and terms every translation keeps (owner, Dec 13: 「誤翻訳はマジで気をつけて…クレームは絶対にさけなきゃいけない」). Read by the Python translators (scripts/research/translation_entities.py) and the RESOLUTE translators (lib/research/translation-entities.ts): the prompts list them as do / don't examples, and the checks reject a translation that drops a listed name, writes a different listed name, or uses a listed wrong rendering. The audited mistakes (P01 Barclays, P23 Fei-Fei Li, F02 CPA, F03 Treasuries, 第3四半期) are kept here for good: tests/translation-entity-guard.test.mjs and tests/test_translation_entities.py fail if one is removed.",
+  "entities": [
+    {"key": "barclays", "en": ["Barclays"], "ja": ["バークレイズ"], "audit": "P01: Barclays was translated as バンク・オブ・アメリカ"},
+    {"key": "bank-of-america", "en": ["Bank of America", "BofA"], "ja": ["バンク・オブ・アメリカ", "バンカメ"]},
+    {"key": "jpmorgan", "en": ["JPMorgan", "JP Morgan", "J.P. Morgan"], "ja": ["JPモルガン"]},
+    {"key": "goldman-sachs", "en": ["Goldman Sachs"], "ja": ["ゴールドマン・サックス"]},
+    {"key": "morgan-stanley", "en": ["Morgan Stanley"], "ja": ["モルガン・スタンレー"]},
+    {"key": "citigroup", "en": ["Citigroup", "Citi"], "ja": ["シティグループ", "シティ"]},
+    {"key": "wells-fargo", "en": ["Wells Fargo"], "ja": ["ウェルズ・ファーゴ"]},
+    {"key": "deutsche-bank", "en": ["Deutsche Bank"], "ja": ["ドイツ銀行"]},
+    {"key": "bernstein", "en": ["Bernstein"], "ja": ["バーンスタイン"]},
+    {"key": "jefferies", "en": ["Jefferies"], "ja": ["ジェフリーズ"]},
+    {"key": "blackrock", "en": ["BlackRock"], "ja": ["ブラックロック"]},
+    {"key": "berkshire", "en": ["Berkshire Hathaway", "Berkshire"], "ja": ["バークシャー・ハサウェイ", "バークシャー"]},
+    {"key": "softbank", "en": ["SoftBank"], "ja": ["ソフトバンク"]},
+    {"key": "fei-fei-li", "en": ["Fei-Fei Li"], "ja": ["フェイフェイ・リー"], "bad": ["費飛"], "audit": "P23: Fei-Fei Li was translated as 費飛"},
+    {"key": "jensen-huang", "en": ["Jensen Huang"], "ja": ["ジェンセン・フアン"], "bad": ["ジェンセン・ファン"]},
+    {"key": "kevin-warsh", "en": ["Kevin Warsh", "Warsh"], "ja": ["ケビン・ウォーシュ", "ウォーシュ"], "bad": ["ワーシュ"]},
+    {"key": "jerome-powell", "en": ["Jerome Powell", "Powell"], "ja": ["ジェローム・パウエル", "パウエル"]},
+    {"key": "christopher-waller", "en": ["Christopher Waller", "Waller"], "ja": ["クリストファー・ウォラー", "ウォラー"]},
+    {"key": "scott-bessent", "en": ["Scott Bessent", "Bessent"], "ja": ["スコット・ベッセント", "ベッセント"]},
+    {"key": "sam-altman", "en": ["Sam Altman"], "ja": ["サム・アルトマン"]},
+    {"key": "elon-musk", "en": ["Elon Musk"], "ja": ["イーロン・マスク"]},
+    {"key": "lisa-su", "en": ["Lisa Su"], "ja": ["リサ・スー"]},
+    {"key": "satya-nadella", "en": ["Satya Nadella"], "ja": ["サティア・ナデラ"]},
+    {"key": "openai", "en": ["OpenAI"], "ja": ["オープンAI"]},
+    {"key": "anthropic", "en": ["Anthropic"], "ja": ["アンソロピック"]},
+    {"key": "spacex", "en": ["SpaceX"], "ja": ["スペースX"]}
+  ],
+  "glossary": [
+    {"key": "treasuries", "en": "\\bTreasur(?:y|ies)\\b(?!\\s+(?:Department|Secretary|Dept))", "ja": ["米国債", "米財務省", "国債"], "bad": ["財務省債"], "prompt": "Treasuries / Treasury yields = 米国債 / 米国債利回り", "audit": "F03: Treasuries was translated as 財務省債"},
+    {"key": "cpa", "en": "\\bCPAs?\\b", "ja": ["公認会計士", "会計士"], "bad": ["CPAブリーフ"], "prompt": "CPA = 公認会計士 (a certified public accountant, never left as CPA + a katakana word)", "audit": "F02: CPA brief was translated as CPAブリーフ"},
+    {"key": "quarter", "en": "\\b(?:Q[1-4]|(?:first|second|third|fourth)[- ]quarter)\\b", "ja": ["第1四半期", "第2四半期", "第3四半期", "第4四半期"], "badPattern": "(?<![第〜~・0-9０-９])[1-4１-４]四半期(?!連続|ぶり|分|間)", "prompt": "Q3 / third quarter = 第3四半期 (never 3四半期)", "audit": "第3四半期 was written as 3四半期"}
+  ]
+}
