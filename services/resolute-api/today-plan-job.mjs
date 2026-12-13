@@ -175,7 +175,9 @@ export function memberFacts({session,snapshot,articles,shockState,shockEdition=n
 }
 
 /** The day's Shock Gauge for the plan. When today's edition is missing, failed or empty, the most recent published edition is
- * used (owner, Nov 30: the same edition members see, under its own date): state 'previous' with `edition` its date. */
+ * used (owner, Nov 30: the same edition members see, under its own date): state 'previous' with `edition` its date.
+ * An edition with at least one published story counts, rated or not (owner, Dec 14: Monday's 08:20 edition, its stories still
+ * waiting for the market's reaction, must give a new card that morning). */
 export async function readShockGauge(pool,now){
  const day=latestRiskDate(now);
  const hiddenIds=async()=>new Set((await pool.query('SELECT article_id FROM resolute.risk_hidden')).rows.map(r=>r.article_id));
@@ -183,10 +185,10 @@ export async function readShockGauge(pool,now){
   const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id))articles.push(a);}catch{}}return articles.slice(0,3);};
  const row=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
  let hidden=null;
- if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenIds();const a=usable(row,hidden);if(a?.some(x=>x.stars!==null))return {state:"ready",articles:a};}
+ if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenIds();const a=usable(row,hidden);if(a?.length)return {state:"ready",articles:a};}
  const earlier=(await pool.query("SELECT day::text AS day,state,articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-60) AND state='ready' ORDER BY day DESC LIMIT 14",[day])).rows;
  hidden??=await hiddenIds();
- for(const r of earlier){const a=usable(r,hidden);if(a?.length&&a.some(x=>x.stars!==null))return {state:'previous',edition:r.day,articles:a};}
+ for(const r of earlier){const a=usable(r,hidden);if(a?.length)return {state:'previous',edition:r.day,articles:a};}
  const today=usable(row,hidden);
  return today?{state:'ready',articles:today}:{state:'unavailable',articles:[]};
 }
@@ -195,6 +197,7 @@ export async function readShockGauge(pool,now){
  * A stored plan created before it was built from an older edition (owner, Dec 14: Sat/Sun/Mon share one U.S. close, and Monday's
  * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. */
 export function shockEditionStart(shock,now){
+ if(!shock?.articles?.length)return null;
  const day=shock?.state==='previous'?shock.edition:shock?.state==='ready'?latestRiskDate(now):null;
  return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)?new Date(dailyRunStart(day)).toISOString():null;
 }

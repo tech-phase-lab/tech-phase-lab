@@ -14,8 +14,8 @@ const MONDAY=new Date('2026-12-13T23:40:00Z'); // 08:40 JST Mon 12/14, after the
 const reading=index=>({status:'ready',version:'daily-close-v1',index,asOf:SESSION,referenceFrom:'2016-12-11',observations:2500,score:50,band:2,drawdownPercent:-1,deviationPercent:5,drawdownPercentile:50,deviationPercentile:50});
 const snapshot={asOf:SESSION,nas100:reading('nas100'),sox:reading('sox'),vix:{status:'unavailable',reason:'provider-error'},
  moves:{nas100:{date:SESSION,previousDate:'2026-12-10',changePercent:-0.4},sox:{date:SESSION,previousDate:'2026-12-10',changePercent:-0.9}},shock:{}};
-const article=(day,id)=>({id:id.repeat(64),url:'https://example.com/'+day,publishedAt:day+'T00:00:00Z',stars:2,quoteId:null,
- market:{index:'sox',session:SESSION,reading:{from:'2026-12-10',nas100:{changePercent:-0.4,multiple:0.5,same:60,total:100},sox:{changePercent:-0.9,multiple:0.6,same:30,total:40},fearChange:1}},
+const article=(day,id,stars=2)=>({id:id.repeat(64),url:'https://example.com/'+day,publishedAt:day+'T00:00:00Z',stars,quoteId:null,
+ market:stars===null?{index:'nas100',session:null,reading:null}:{index:'sox',session:SESSION,reading:{from:'2026-12-10',nas100:{changePercent:-0.4,multiple:0.5,same:60,total:100},sox:{changePercent:-0.9,multiple:0.6,same:30,total:40},fearChange:1}},
  ja:{title:'半導体株が小動き',source:'Example',content:'半導体株は小動きでした。',date:day},en:{title:'Chip stocks steady',source:'Example',content:'Chip stocks were steady.',date:day}});
 const members=[OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID];
 async function database(t){
@@ -37,10 +37,23 @@ const run=(db,now,calls)=>runTodayPlanJob({pool:db,now,model:async input=>{calls
  body:{ja:['今日は自分のルールを確かめる日です。','決めたとおりに確かめます。'],en:['Today is a day to check your own rules.','Check them as you decided.']},checks:[]},usage:null};},
  bars:async()=>[],source:'live',log:()=>{}});
 
-test('edition start: the edition day at 08:00 JST; none without an edition',()=>{
- assert.equal(shockEditionStart({state:'ready'},MONDAY),'2026-12-13T23:00:00.000Z');
- assert.equal(shockEditionStart({state:'previous',edition:'2026-12-11'},MONDAY),'2026-12-10T23:00:00.000Z');
- assert.equal(shockEditionStart({state:'unavailable'},MONDAY),null);
+test('edition start: the edition day at 08:00 JST; none without an edition or without stories',()=>{
+ const one=[{}];
+ assert.equal(shockEditionStart({state:'ready',articles:one},MONDAY),'2026-12-13T23:00:00.000Z');
+ assert.equal(shockEditionStart({state:'previous',edition:'2026-12-11',articles:one},MONDAY),'2026-12-10T23:00:00.000Z');
+ assert.equal(shockEditionStart({state:'unavailable',articles:[]},MONDAY),null);
+ assert.equal(shockEditionStart({state:'ready',articles:[]},MONDAY),null);
+});
+
+test('Monday edition whose stories are not rated yet (stars null): it is the edition, and the plan is rebuilt from it',async t=>{
+ const db=await database(t);
+ await db.query("INSERT INTO resolute.risk_days(day,state,articles) VALUES('2026-12-14','ready',$1::jsonb)",[JSON.stringify([article('2026-12-14','e',null),article('2026-12-14','d',null)])]);
+ for(const id of members)await store(db,id,'2026-12-11T23:40:00Z');
+ const calls=[],report=await run(db,MONDAY,calls);
+ assert.equal(report.shock,'ready');assert.equal(report.rebuilt,2);assert.equal(report.errors,0);
+ assert.equal(calls.length,2);assert.deepEqual(calls[0].shockGauge.items.map(i=>i.stars),[null,null]);assert.equal(calls[0].highestStars,null);
+ assert.equal(calls[0].shockGauge.items[0].headline.ja,'半導体株が小動き');
+ for(const id of members){const row=await rowOf(db,id);assert.equal(row.plan.direction,'flat');assert.notEqual(row.plan.headline.ja,'前の見出し');}
 });
 
 test('Monday 08:20 edition: a plan built Saturday from the older edition is rebuilt the same way and replaces it',async t=>{
