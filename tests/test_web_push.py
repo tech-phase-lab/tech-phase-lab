@@ -373,6 +373,19 @@ class PushTests(unittest.TestCase):
         self.assertEqual(status['detectionToOutcomeSamples24Hours'], 0)
         self.assertIsNone(status['lastAttemptAt'])
 
+    def test_public_status_reports_the_last_accepted_send_only(self):
+        with self.db:
+            self.db.executemany('''INSERT INTO push_deliveries(device_id,event_key,status,attempted_at)
+                VALUES('device',?,?,?)''', [('old-ok', 'accepted', self.now - 3 * 86400), ('ok', 'accepted', self.now - 60),
+                                            ('later-bad', 'uncertain', self.now - 30), ('future', 'accepted', self.now + 5)])
+        status = push.public_status(self.db, self.now)
+        at = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec='milliseconds')  # noqa: E731
+        self.assertEqual(status['lastAcceptedAt'], at(self.now - 60))
+        self.assertEqual(status['lastAttemptAt'], at(self.now - 30))
+        with self.db:
+            self.db.execute("DELETE FROM push_deliveries WHERE status='accepted'")
+        self.assertIsNone(push.public_status(self.db, self.now)['lastAcceptedAt'])
+
     def test_invalid_provider_duration_is_not_reported_or_added_to_total(self):
         self.register()
         monotonic = iter([10.0, 70.001])

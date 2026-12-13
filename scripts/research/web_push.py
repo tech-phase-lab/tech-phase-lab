@@ -1358,6 +1358,9 @@ def public_status(db, now=None):
          DELIVERY_RETENTION_SECONDS, PROVIDER_DURATION_LIMIT_MS,
          now - 86400, now)).fetchone()
     last_attempt = row['last_attempt']
+    # Dec 14: the last send the push service accepted (kept 7 days), for the owner's delivery page. A time only.
+    last_accepted = db.execute("SELECT max(attempted_at) FROM push_deliveries WHERE status='accepted' AND attempted_at<=?",
+                               (now,)).fetchone()[0]
     return {
         'activeDevices': devices,
         'deviceBreakdown': device_breakdown(db, now),
@@ -1381,6 +1384,8 @@ def public_status(db, now=None):
         'detectionToOutcomeMaxMs24Hours': round(row['total_max']) if row['total_max'] is not None else None,
         'lastAttemptAt': datetime.fromtimestamp(last_attempt, timezone.utc).isoformat(
             timespec='milliseconds') if last_attempt is not None else None,
+        'lastAcceptedAt': datetime.fromtimestamp(last_accepted, timezone.utc).isoformat(
+            timespec='milliseconds') if last_accepted is not None else None,
     }
 
 
