@@ -110,7 +110,6 @@ test("hedging lines removed across the site (owner, Dec 2); lawyer-reviewed and 
     ["../app/research/stocks/company-network.tsx", "とは限りません"],
     ["../app/research/compare/score-method.tsx", "売買推奨ではありません"],
     ["../app/research/compare/screen.tsx", "参考スコアは総合評価や買い推奨ではありません。"],
-    ["../app/research/calendar/calendar-insights.ts", "約束するものではありません"],
     ["../app/research/calendar/event-calendar.tsx", "発表がないという意味ではありません。"],
     ["../app/resolute/thermometer/screen.tsx", "これからの値動きを当てるものではありません。"],
     ["../app/resolute/tonight/screen.tsx", "特定の売買をすすめるものではありません。"],

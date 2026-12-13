@@ -90,5 +90,6 @@ test("7: the phone-alerts heading has room for one line; on a narrower screen 'y
 test("8: the calendar note has no 75ch cap and keeps its last words together", () => {
   const note = read("app/research/calendar/event-calendar.module.css").match(/\.publicationNote\{[^}]*\}/)[0];
   assert.doesNotMatch(note, /max-width|text-wrap/);
-  assert.match(read("app/research/calendar/event-calendar.tsx"), /<p className=\{calendarStyles\.publicationNote\}>\{keepTail\(t\("公式発表の確認結果/);
+  // Owner order Dec 13: the self-added note under the calendar is gone.
+  assert.doesNotMatch(read("app/research/calendar/event-calendar.tsx"), /publicationNote|公式発表の確認結果/);
 });

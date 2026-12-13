@@ -289,12 +289,10 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     <dt>{en?"Payment method":"お支払い方法"}</dt><dd>{en?"PayPal (credit card or bank account)":"PayPal（クレジットカード・銀行口座払い）"}</dd>
     <dt>{en?"Amount":"金額"}</dt><dd className={styles.amount}>{new Intl.NumberFormat(en?"en-US":"ja-JP",{style:"currency",currency:order.quote.currency}).format(Number(order.quote.value))} <small>{order.quote.currency}</small></dd>
     <dt>{en?"Order ID":"注文番号"}</dt><dd className={styles.orderId}>{order.orderId}</dd></dl>
-   <p className={styles.small}>{en?"Changing the display language won’t change this order’s amount or currency.":"表示言語を切り替えても、この注文の金額と通貨は変わりません。"}</p>
    <p role="status" className={styles.small}>{held?(en?"This order is on hold or access has been suspended. Review is required.":"この注文は保留中、または利用停止中です。記録の確認が必要です。"):
     uncertain || order.state==="capturing"?(en?"Please refresh the payment status before trying again.":"再操作する前に、支払い状況を再確認してください。"):
     (en?"Payment hasn’t been confirmed yet.":"支払い完了はまだ確認されていません。")}</p>
    {!held && !uncertain && order.state==="created" && order.approved!==true && salesEnabled && approval && <div className={styles.actions}>
-    <p className={styles.small}>{en?"Pay in PayPal; coming back here completes your purchase.":"PayPalでお支払いいただくと、この画面に戻って購入が完了します。"}</p>
     <ConsentCheck en={en} consent={consent} />
     <a className={styles.button} href={approval} rel="noreferrer" onClick={event=>{event.preventDefault();toPaypal(approval);}}>{en?"Continue to PayPal":"PayPalへ進む"}</a>
     <ConsentError en={en} consent={consent} />

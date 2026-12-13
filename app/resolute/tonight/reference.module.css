@@ -51,8 +51,6 @@
 .pick { justify-content:center; }
 .pc .pick { justify-content:space-between; }
 .pick[aria-pressed="true"] { border-color:var(--gold); background:linear-gradient(180deg,#3a2f17,#231c0e); color:var(--gold2); }
-.pickFoot { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
-.picked { margin:0; font-size:13px; color:var(--gold2); }
 
 /* (2) Tonight's three questions: each with the member's own number under it. */
 .qs { display:flex; flex-direction:column; gap:10px; margin:0; padding:0; list-style:none; counter-reset:q; }
@@ -95,7 +93,6 @@
 .next p { margin:4px 0 0; font-size:14px; line-height:1.8; }
 .next p span { display:block; }
 .next p b { font-size:18px; color:var(--gold2); }
-.disc { font-size:12px; color:var(--sub); margin:0; text-align:center; line-height:1.8; }
 
 .root :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 .root button:active { transform:translateY(1px); filter:brightness(.92); }
@@ -112,4 +109,3 @@
 .pc .tiles { grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(max-content,1.4fr); }
 .pc .card { padding:22px 24px; }
 .pc .videoCard { padding:18px; }
-.pc .disc { margin-top:4px; }

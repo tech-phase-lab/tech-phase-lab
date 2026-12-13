@@ -58,7 +58,7 @@ function DiveEarnings({view,live,stale,ownerNotice,lang}:{view:CompanyDiveView;l
   {paid&&view.labels.guidanceNote&&(ja&&view.labels.guidanceNoteJa
    ?<><p className={styles.dates}>次期の見通しの算出方法：{view.labels.guidanceNoteJa}</p><details className={styles.sources}><summary>算出方法の英語原文</summary><p lang="en">{view.labels.guidanceNote}</p></details></>
    :<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）：':'Guidance basis: '}{view.labels.guidanceNote}</p>)}
-  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company earnings materials (${view.reviewedOn}).`}{ja?'。数字はすべて会社の公式決算資料から引用し、出典の文言と照合しています。':' Every figure is taken from the company\'s official earnings materials and checked against the quoted source text.'}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
+  <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company earnings materials (${view.reviewedOn}).`}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
  </>;
 }
 /** The latest results and the earnings deep dive (also shown by the PRO feature tour's fixed sample). */

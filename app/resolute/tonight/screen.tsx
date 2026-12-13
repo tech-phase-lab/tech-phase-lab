@@ -83,7 +83,6 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const videoPanel=<section className={`${s.card} ${s.videoCard}`}>
   <TonightVideo key={video.url} url={video.url!} poster={video.poster} title={video.title} en={en}/>
   <div className={s.picks} role="group" aria-label={t('動画','Videos')}>{TONIGHT_VIDEOS.map((v,i)=><button key={v.id} type="button" className={s.pick} aria-pressed={videoIndex===i} onClick={()=>setChosen(i)}><span>{v[language].title}</span><small>{clock(v[language].seconds)}</small></button>)}</div>
-  {videoIndex===picked&&move?<div className={s.pickFoot}><p className={s.picked}>{t('今夜はこの1本を選んでいます','Tonight’s pick')}</p></div>:null}
  </section>;
 
  const questionPanel=<section className={s.card}>
@@ -96,7 +95,7 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
  const similarShown=similarCardShown(history,!!(first&&drops));
  const similarPanel=similarShown?<section className={s.card}>
   <div className={s.eyebrow}>SIMILAR DAYS</div><h2>{t('今日と似た日','Days like today')}</h2>
-  {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} drops={drops} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
+  {first&&drops?<BigDrops drops={drops} locale={locale}/>:history?<Similar h={history} drops={drops} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
  </section>:null;
 
  const view=record?recordView(record,locale):null;
@@ -110,12 +109,11 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
   {next?<NextLine line={next} en={en}/>:null}
  </section>;
 
- const header=desktop?<header><p className={pc.eyebrow}><b>TONIGHT</b>{t('今夜のひと息','A moment to breathe')}</p><h1 className={pc.title}>{t('今夜のひと息','A moment to breathe')}</h1><p className={pc.lead}>{t('お知らせの内容はもう読みましたね。ひと息つきましょう。','You’ve read the alert. Now take a breath.')}</p></header>
-  :<SectionHeading title={t('今夜のひと息','A moment to breathe')} description={en?'You’ve read the alert. Now take a breath.':<><span className={s.phrase}>お知らせの内容はもう読みましたね。</span><wbr/><span className={s.phrase}>ひと息つきましょう。</span></>}/>;
+ const header=desktop?<header><p className={pc.eyebrow}><b>TONIGHT</b>{t('今夜のひと息','A moment to breathe')}</p><h1 className={pc.title}>{t('今夜のひと息','A moment to breathe')}</h1></header>
+  :<SectionHeading title={t('今夜のひと息','A moment to breathe')}/>;
  return <div className={`${s.root} ${desktop?s.pc:''}`}><div className={desktop?pc.content:s.wrap}>
   {header}
   <div className={`${s.grid} ${similarShown?'':s.three}`}>{videoPanel}{questionPanel}{similarPanel}{recordPanel}</div>
-  <p className={s.disc}>{t('あなたが事前に決めた内容を再掲しています。','These are the rules you set in advance.')}</p>
  </div></div>;
 }
 const clock=(sec:number)=>`${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`;
@@ -135,17 +133,16 @@ function Similar({h,drops,locale,index}:{h:SimilarHistory;drops:BigDrop[]|null;l
   <div className={s.tiles}>{tiles.map(([k,v])=><div key={k} className={s.tile}><small>{k}</small><b>{v}</b></div>)}</div>
   {rows.length&&!down?<p className={s.recentHead}>{en?'Recent similar days':'最近の似た日'}</p>:null}
   {rows.length?<ul className={s.days}>{rows.map(d=><li key={d.date}><span><Phrases text={dayLabel(d.date,locale)}/></span>{down?(d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>)
-   :<b>{en?`A month later ${sign(d.monthAfterPercent!)}`:`1か月後 ${sign(d.monthAfterPercent!)}`}</b>}</li>)}</ul>:drops?<BigDrops drops={drops} locale={locale} index={index}/>:null}
+   :<b>{en?`A month later ${sign(d.monthAfterPercent!)}`:`1か月後 ${sign(d.monthAfterPercent!)}`}</b>}</li>)}</ul>:drops?<BigDrops drops={drops} locale={locale}/>:null}
  </>;
 }
-function BigDrops({drops,locale,index}:{drops:BigDrop[];locale:'ja'|'en';index:'nas100'|'sox'}){
- const en=locale==='en',name=TONIGHT_INDEX_NAME[index][locale];
- return <><p className={s.leadSmall}>{en?`Major drops in the ${name} over the past 10 years, and how long it took to recover to pre-drop levels.`:`過去10年の${name}の大きな下落と、元の高さに戻るまでの期間です`}</p>
-  <ul className={`${s.days} ${s.bigDays}`}>{drops.map(d=><li key={d.peak}><span><Phrases text={dayLabel(d.trough,locale)}/></span>{d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>}</li>)}</ul></>;
+function BigDrops({drops,locale}:{drops:BigDrop[];locale:'ja'|'en'}){
+ const en=locale==='en';
+ return <><ul className={`${s.days} ${s.bigDays}`}>{drops.map(d=><li key={d.peak}><span><Phrases text={dayLabel(d.trough,locale)}/></span>{d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>}</li>)}</ul></>;
 }
 function NextLine({line,en}:{line:TonightLine;en:boolean}){
  return <div className={s.next}><small>{en?'When you act next':'次にあなたが動くとき'}</small>
-  <p>{en?<>When {line.symbol} reaches <b>{money(line.price)}</b>. Until then, you decided yourself that you don’t need to do anything.</>:<><span>{line.symbol}が <b>{money(line.price)}</b> に届いたとき。</span><span>それまでは何もしなくていいと、あなた自身が決めています。</span></>}</p></div>;
+  <p>{en?<>When {line.symbol} reaches <b>{money(line.price)}</b>.</>:<><span>{line.symbol}が <b>{money(line.price)}</b> に届いたとき。</span></>}</p></div>;
 }
 
 /** Owner, Nov 25: click the video to play; a play button in the middle (gone while playing); a bar below with play/pause, seek,

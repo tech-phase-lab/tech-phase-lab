@@ -30,10 +30,11 @@ test("§C1 the places in the pack use it", () => {
   const lp = read("app/resolute/lp/landing.tsx");
   assert.ok(lp.includes('<Phrases text="暴落の夜も急騰の夜もルールへ戻る" />') && lp.includes('<Phrases text="米商務省がAI半導体の対中規制を拡大へ" />'));
   assert.equal((read("app/resolute/thermometer/screen.tsx").match(/className=\{styles\.gaugeEmpty\}><Phrases/g) ?? []).length, 2);
-  assert.match(read("app/resolute/simulation/screen.tsx"), /description=\{en\?intro:<Phrases text=\{intro\}\/>\}/);
+  assert.doesNotMatch(read("app/resolute/simulation/screen.tsx"), /相場が上下に急変動したら/, "owner order Dec 13: the self-added intro is gone");
   const notes = read("app/resolute/notifications-screen.tsx");
-  for (const text of ["この通知は、昨日のお知らせについて1回だけ届きます。", "オンにするとお知らせと同じ時間に届きます"]) assert.ok(notes.includes(`tp("${text}"`), text);
-  assert.ok(notes.includes("tp(noSend,") && notes.includes("tp(`通知の配信は準備中です。${noSend}`,"), "the delivery note (wording from member-audit-1208 AD07)");
+  // Owner order Dec 13: these self-added notes are gone.
+  for (const text of ["この通知は、昨日のお知らせについて1回だけ届きます。", "オンにするとお知らせと同じ時間に届きます", "送信されません"]) assert.ok(!notes.includes(text), text);
+  assert.ok(notes.includes('tp("通知の配信は準備中です。",'), "the preparing line keeps its phrase breaks");
   assert.ok(read("app/resolute/news/screen.tsx").includes("<Phrases text='気になるニュースを、事実とあなたのルールで整理します。'/>"));
   const shock = read("app/resolute/home/shock-section.tsx");
   assert.match(shock, /<h3 className=\{s\.cardHead\}><Phrases text=\{headline\(a,locale,sample\)\}\/><\/h3>/);

@@ -21,7 +21,6 @@ export default function AddToHomeCard({ en }: { en: boolean }) {
   return <section className={styles.homeGuide} aria-label={en ? "Put RESOLUTE on your home screen" : "ホーム画面にRESOLUTEを置く"}>
     <div className={styles.homeGuideHead}><b>{en ? "Put RESOLUTE on your home screen" : "ホーム画面にRESOLUTEを置く"}</b>
       <button type="button" aria-label={en ? "Close (hidden for 30 days)" : "閉じる(30日間表示しません)"} onClick={close}>×</button></div>
-    <p>{en ? "Open it in one tap, like an app." : "アプリのように、1タップで開けます。"}</p>
     <AddToHomeSteps en={en} />
   </section>;
 }

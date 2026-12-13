@@ -141,7 +141,7 @@ test("the notifications page shows the RESOLUTE row to buyers only, and only tha
   assert.match(settings, /resoluteScope \? t\("この端末で受け取る", "Get them on this device"\)/);
   const screen = read("../app/resolute/notifications-screen.tsx");
   assert.match(screen, /<DeviceNotifications lang=\{locale\} scope="resolute" initiallyOpen\/>/);
-  assert.equal((screen.match(/スマホ通知をオンにしていない場合はメールで届きます/g) ?? []).length, 1, "the note, once");
+  assert.equal((screen.match(/スマホ通知をオンにしていない場合はメールで届きます/g) ?? []).length, 0, "owner order Dec 13: the self-added note is gone");
 });
 
 const alert = { date: "2026-11-17", items: [line("NVDA", [10]), { ...line("AMD", [15], 15.2), close: 121.8 }] };
@@ -228,10 +228,12 @@ test("copy: phone notification wording across RESOLUTE screens, LP, diagnosis an
   const gone = ["メールでお知らせ", "届くメールの例", "メールの内容はもう読みましたね。", "このメールは、昨日のお知らせ", "メール配信は準備中", "メールが届くので",
     "通知メールの送信", "通知機能のメールは", "An email when the closing price", "See an example email", "Example email", "an email prompts you",
     "Email alerts based on", "you get an email at your chosen", "One short email the morning", "alerts email you", "Sending notification emails", "Emails for the Notification"];
+  // Owner order Dec 13: 今夜のひと息 has no lead line under its heading.
+  gone.push("お知らせの内容はもう読みましたね。", "You’ve read the alert. Now take a breath.");
   for (const phrase of gone) for (const [name, text] of Object.entries(files)) assert.ok(!text.includes(phrase), `${name}: ${phrase}`);
   const present = [[files.alerts, "ラインに届いた日に、スマホ通知でお知らせ"], [files.alerts, "Get an alert when a stock closes at or beyond your level"],
     // The example is shown open on the phone too since Nov 25 (resolute-mobile-all-1125 08), so 「届く通知の例を見る」 is gone.
-    [files.alerts, "届く通知の例"], [files.tonight, "お知らせの内容はもう読みましたね。"], [files.tonight, "You’ve read the alert. Now take a breath."],
+    [files.alerts, "届く通知の例"],
     [files.lp, "選んだ朝の時間にスマホ通知でお知らせします。"], [files.diagnosis, "スマホ通知が届くので"],
     // The legal pages are the lawyer-reviewed full texts since Nov 17; their notification wording is checked here.
     [files.privacy, "ブラウザやスマートフォンに通知を送るための端末の識別情報"], [files.terms, "ブラウザ通知やスマートフォンへの通知などは"]];

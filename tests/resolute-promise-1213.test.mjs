@@ -75,7 +75,7 @@ test("owner, Dec 13: /resolute/morning and 今夜のひと息 are as before; no 
   assert.ok(!/recentAlert/.test(read("../lib/resolute/morning-note.ts")));
   const tonight = read("../app/resolute/tonight/screen.tsx");
   assert.ok(!/alerted|latest-alert/.test(tonight));
-  assert.ok(tonight.includes("<span className={s.phrase}>お知らせの内容はもう読みましたね。</span><wbr/><span className={s.phrase}>ひと息つきましょう。</span>"));
+  assert.ok(!tonight.includes("ひと息つきましょう。"), "owner order Dec 13: the self-added lead is gone");
   assert.ok(!/Twelve Data/.test(read("../app/resolute/news/screen.tsx")));
 });
 

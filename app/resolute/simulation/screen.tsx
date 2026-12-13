@@ -13,7 +13,6 @@ import { useRemembered } from "../features/use-remembered";
 import { simulateDrop,simulateSurge } from "@/lib/resolute/simulate";
 import type { DiagnosisLocale } from "@/lib/resolute/diagnosis-copy";
 import pc from "../pc.module.css";
-import Phrases from "../../research/phrases";
 import { useDesktop } from "../use-desktop";
 import { capBars, dropGauge, formatMoney, ruleFacts, toleranceVerdict } from "@/lib/resolute/plan-rules";
 export default function SimulationScreen({identityReady=true}:{identityReady?:boolean}) {
@@ -58,7 +57,6 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
  const verdictBox=loss&&plan?<div className={`${styles.verdict} ${loss.withinTolerance?styles.verdictOk:styles.verdictWarning}`}><strong>{Number(holding)===0?t("保有額を入力して確かめましょう。","Enter your holdings to try it out."):limit===null?t("許容できる下落額は未設定です。","You haven’t set a loss limit yet."):verdict==="exact"?(en?"Exactly at your loss limit":<><span className={styles.phrase}>ちょうど許容できる</span><span className={styles.phrase}>下落額です</span></>):verdict==="within"?(en?"Within your loss limit":<><span className={styles.phrase}>許容できる下落額の</span><span className={styles.phrase}>範囲内です</span></>):(en?"Above your loss limit":<><span className={styles.phrase}>許容できる下落額を</span><span className={styles.phrase}>超えています</span></>)}</strong>
   {limit!==null&&Number(holding)>0?<span>{sentences(verdict==="exact"?t("これより下がったら、新しく買うのをやめてルールを読み直します","If it falls any further, stop buying and reread your rules."):verdict==="within"?t(`許容額まで、あと${cash(limit-loss.lossAmount)}の余裕があります。`,`You have ${cash(limit-loss.lossAmount)} left before your limit.`):t(`許容額を${cash(loss.lossAmount-limit)}超えます。ルールを読み直す目安です。`,`This is ${cash(loss.lossAmount-limit)} over your limit. Time to reread your rules.`))}</span>:null}
  </div>:null;
- const intro=t("相場が上下に急変動したら資産はどれぐらい動くのか？現在の保有額を入れて実際に検証してみましょう。","How would a sudden market drop or rally affect your portfolio? Enter the current value of your holdings and try it out.");
  // The single-stock cap is judged by amount (invested × cap%, as in the diagnosis result) on the phone and on PC alike (owner, Nov 25).
  const facts=plan?ruleFacts(plan):null;
  const bars=up&&facts&&plan?capBars(up.items.map((item,i)=>({name:stockName(i),valueAfter:item.valueAfter})),facts.capAmount===null?null:facts.capAmount/scale,plan.perStockCapPct):null;
@@ -78,14 +76,12 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
    [t("1銘柄の上限","Single-stock cap"),facts.capAmount===null?`${plan.perStockCapPct}%`:cash(facts.capAmount/scale),t(`投資額の${plan.perStockCapPct}%`,`${plan.perStockCapPct}% of your investments`)],
    [t("買い増し","Buying more"),plan.buyLines.length?plan.buyLines.map(l=>`−${l.dropPct}%`).join(en?" · ":"・"):t("なし","None"),plan.buyLines.length?(sameAmount?t(`各${cash(plan.buyLines[0].amount/scale)}`,`${cash(plan.buyLines[0].amount/scale)} each`):plan.buyLines.map(l=>cash(l.amount/scale)).join(en?" · ":"・")):""],
   ];
-  const [introFirst,...introRest]=en?intro.split(/(?<=\?) /):intro.split(/(?<=？)/);
   const tabs=<div className={`${styles.tabs} ${pc.tabs}`} role="group" aria-label={t("試算の種類","Scenario")}><button aria-pressed={tab==="drop"} onClick={()=>setTab("drop")}>{t("下落時","If it falls")}</button><button aria-pressed={tab==="surge"} onClick={()=>setTab("surge")}>{t("上昇時","If it rises")}</button></div>;
   return <div className={pc.content}>
    {desktop?<header className={pc.head}>
-    <div><p className={pc.eyebrow}><b>SIMULATION</b>{t("資産額シミュレーション","Portfolio simulator")}</p><h1 className={pc.title}>{t("資産額シミュレーション","Portfolio simulator")}</h1>
-     <p className={pc.lead}><span>{introFirst}</span><span>{introRest.join(" ")}</span></p></div>
+    <div><p className={pc.eyebrow}><b>SIMULATION</b>{t("資産額シミュレーション","Portfolio simulator")}</p><h1 className={pc.title}>{t("資産額シミュレーション","Portfolio simulator")}</h1></div>
     {tabs}
-   </header>:<><SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={en?intro:<Phrases text={intro}/>}/>{tabs}</>}
+   </header>:<><SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")}/>{tabs}</>}
    <div className={`${pc.pair} ${tab==="drop"?pc.pairDrop:pc.pairSurge}`}>
     <section className={`${styles.card} ${pc.panel}`}>
      <div className={styles.scenario}><p className={styles.muted}>{t("もしも、持っている株が",tab==="drop"?"What if your stocks fell":"What if your stocks rose")}</p><p className={`${styles.percentNumber} ${pc.percent}`}>{tab==="drop"?"−"+drop:"+"+rise}%</p><p className={styles.muted}>{t(tab==="drop"?"下がったら？":"上がったら？","from their current value?")}</p></div>
@@ -117,13 +113,13 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
      </div>
      {desktop?null:plannedSum}
     </section>:<p className={styles.error}>{t("金額とルールの数値を確認してください。","Check your amounts and the numbers in your rules.")}</p>):(up&&bars?<section className={`${styles.card} ${pc.panel} ${pc.result} ${pc.surge}`} aria-live="polite">
-     <span className={styles.eyebrow}>RESULT</span><p className={styles.muted}>{t("1銘柄の上限は","Your single-stock cap is")}</p><p className={pc.big}>{cash(bars.cap)}</p><p className={styles.muted}>{t("縦の線が、1銘柄の上限です。","The vertical line is your single-stock cap.")}</p>
+     <span className={styles.eyebrow}>RESULT</span><p className={styles.muted}>{t("1銘柄の上限は","Your single-stock cap is")}</p><p className={pc.big}>{cash(bars.cap)}</p>
      <div className={pc.bars} style={{"--cap":`${bars.capAt*100}%`} as CSSProperties}>
       <p className={pc.capLabel}><span>{t(`上限 ${cash(bars.cap)}`,`Cap ${cash(bars.cap)}`)}</span></p>
       {bars.bars.map((b,i)=><div className={pc.bar} key={i} data-over={b.over>1e-9}><strong>{b.name}</strong><span className={pc.barTrack}><span style={{width:`${b.width*100}%`}}/></span><b>{cash(b.valueAfter)}</b></div>)}
      </div>
      <div className={`${styles.verdict} ${pc.capVerdict} ${overBars.length?pc.capOver:styles.verdictOk}`}><strong>{up.totalAfter===0?t("保有額を入力して確かめましょう。","Enter your holdings to try it out."):overBars.length?t("1銘柄の上限を超える銘柄があります","Some holdings exceed your single-stock cap"):t("すべて上限の範囲内です","All within your single-stock cap")}</strong>
-      {overBars.length&&up.totalAfter>0?<span>{overBars.map((b,i)=><span key={i}>{t(`${b.name}が上限を${cash(b.over)}超えます。`,`${b.name} is ${cash(b.over)} over the cap.`)}</span>)}<span>{t("ルールでは、上限を超えた銘柄は買い増しません","Your rules don’t add to a holding above the cap.")}</span></span>:null}</div>
+      {overBars.length&&up.totalAfter>0?<span>{overBars.map((b,i)=><span key={i}>{t(`${b.name}が上限を${cash(b.over)}超えます。`,`${b.name} is ${cash(b.over)} over the cap.`)}</span>)}</span>:null}</div>
     </section>:<p className={styles.error}>{t("金額とルールの数値を確認してください。","Check your amounts and the numbers in your rules.")}</p>)}
    </div>
    <section className={pc.rules} aria-label={t("あなたのルール","Your rules")}>
@@ -134,7 +130,7 @@ function Simulation({locale,deny}:{locale:DiagnosisLocale;deny:()=>void}) {
   </div>;
  }
  return <div className={styles.section}>
-  <SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")} description={en?intro:<Phrases text={intro}/>}/>
+  <SectionHeading label="SIMULATION" title={t("資産額シミュレーション","Portfolio simulator")}/>
   {state!=="ready"?<section className={styles.card}><p role="status">{state==="loading"?t("保存済みの計画を読み込んでいます…","Loading your saved plan…"):state==="empty"?t("先にルールを保存してください。","Save your rules first."):t("計画を読み込めませんでした。","Couldn’t load your plan.")}</p>
    {state==="error"?<button className={styles.secondary} onClick={()=>{setState("loading");setAttempt(n=>n+1);}}>{t("再読込","Try again")}</button>:null}
    <Link href="/resolute/diagnosis" prefetch={false} className={styles.secondary}>{t("① ルール診断へ戻る","① Back to your rules")}</Link>

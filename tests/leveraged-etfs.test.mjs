@@ -57,7 +57,8 @@ test("the tab comes after 半導体ETF, draws no chart, credits Twelve Data at t
   assert.match(board, /CATEGORIES\.map\(item => <button[^\n]*\n\s*<button type="button" aria-pressed=\{lev\}[^\n]*<TabIcon id=\{LEVERAGED\.id\} \/><span data-tab-label>\{ja \? LEVERAGED\.ja : LEVERAGED\.en\}/);
   assert.match(board, /\{lev \? <LeveragedList ja=\{ja\} \/> : <>/);
   assert.match(board, /if \(lev\) return;/, "no chart read while the list is shown");
-  assert.match(board, /lev \? t\("提供：Twelve Data", "Data: Twelve Data"\)/);
+  assert.match(board, /t\("提供：Twelve Data", "Data: Twelve Data"\)/);
+  assert.doesNotMatch(board, /ETFの価格です。上の3つを押すと/, "owner order Dec 13: only the credit stays");
   const list = read("app/research/price/leveraged-list.tsx");
   assert.match(list, /`\$\{row\.leverage\}倍`/); assert.match(list, /`\$\{row\.leverage\}x`/);
   assert.match(list, /t\("プレ", "Pre"\)/);
