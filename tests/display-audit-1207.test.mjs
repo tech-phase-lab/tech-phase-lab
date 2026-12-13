@@ -78,7 +78,8 @@ test("whale tracks: an insider's line is the senior role and 「計画」, one l
 
 test("Weekly PRO number cards: short one-line names (owner, Dec 7)", () => {
   const issues = read("app/research/weekly/issues.tsx");
-  assert.match(issues, /"ナスダック100連動ETF（QQQ）": "QQQ \(NASDAQ100連動\)", "S&P500連動ETF（SPY）": "SPY \(S&P500連動\)"/);
+  // Owner, Dec 13: plain words without brackets (an issue saved before shows its old label in the new words).
+  assert.match(issues, /"ナスダック100連動ETF（QQQ）": "NASDAQ100に連動するQQQ", "S&P500連動ETF（SPY）": "S&P500に連動するSPY"/);
   assert.doesNotMatch(issues, /非農業部門雇用者数"/); // owner, Dec 7 round 3: the label stays, breaking after 「米雇用統計」
   assert.match(read("app/research/weekly/issues.module.css"), /\.card h4\{[^}]*word-break:keep-all;line-break:strict\}/);
   assert.match(issues, /<h4><CardLabel label=\{card\.label\} \/><\/h4>/);

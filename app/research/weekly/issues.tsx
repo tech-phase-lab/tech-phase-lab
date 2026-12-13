@@ -8,6 +8,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
 import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
+import Phrases from "../phrases";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
 
@@ -64,7 +65,7 @@ function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>
   const items = part.items && part.items.map(item => item.text).join("\n") === lines.join("\n") ? part.items : null;
   if (!items) return <p className={styles.text}>{format(part.body)}</p>;
   return <ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
-    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format(item.text)}</p></div>
+    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? <Phrases text={item.text} /> : format(item.text)}</p></div>
   </li>)}</ol>;
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
@@ -97,10 +98,13 @@ function Numbers({ part, ja }: { part: Extract<Part, { type: "numbers" }>; ja: b
   </>;
 }
 /** The number cards' short names (owner, Dec 7: one line each, the two cards of a row level). The issue keeps its own wording, which its text
- * also uses (「ナスダック100連動ETF（QQQ）は週間で…」); only the card heading is shortened. */
+ * also uses (「NASDAQ100に連動するQQQは週間で…」); only the card heading is shortened. */
+// Owner, Dec 13: names in plain words, without brackets (「NASDAQ100に連動するQQQ」 fits one line of a card at 360px; issues saved before
+// the generator changed still show the old bracketed label, which is shown in the new words here).
 const CARD_LABELS: Readonly<Record<string, string>> = {
-  "ナスダック100連動ETF（QQQ）": "QQQ (NASDAQ100連動)", "S&P500連動ETF（SPY）": "SPY (S&P500連動)",
-  "Semiconductor ETF (SMH)": "Chip ETF (SMH)", "Semiconductor ETF (SOXX)": "Chip ETF (SOXX)", "U.S. Unemployment Rate": "U.S. Jobless Rate",
+  "ナスダック100連動ETF（QQQ）": "NASDAQ100に連動するQQQ", "S&P500連動ETF（SPY）": "S&P500に連動するSPY", "半導体ETF（SMH）": "半導体ETFのSMH", "半導体ETF（SOXX）": "半導体ETFのSOXX",
+  "Semiconductor ETF (SMH)": "Chip ETF SMH", "Semiconductor ETF (SOXX)": "Chip ETF SOXX", "Semiconductor ETF SMH": "Chip ETF SMH", "Semiconductor ETF SOXX": "Chip ETF SOXX",
+  "U.S. Unemployment Rate": "U.S. Jobless Rate",
 };
 const cardLabel = (label: string) => CARD_LABELS[label] ?? label;
 /** The word a card name starts with when a Japanese name follows it after a half-width space (「米雇用統計 失業率」 -> 「米雇用統計」). */
@@ -188,7 +192,7 @@ function Photos({ tickers, ja }: { tickers?: string[]; ja: boolean }) {
   return <div className={styles.photos} data-count={shown.length}>{shown.map(({ ticker, photo }) => <figure key={ticker}>
     {/* eslint-disable-next-line @next/next/no-img-element -- small static files with fixed credits; no image optimisation needed */}
     <img src={photo.url} alt={ja ? photo.caption.ja : photo.caption.en} loading="lazy" decoding="async" />
-    <figcaption><b>{ticker}</b><span>{ja ? photo.caption.ja : photo.caption.en}</span>
+    <figcaption><b>{ticker}</b><span>{ja ? <Phrases text={photo.caption.ja} /> : photo.caption.en}</span>
       <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.credit}</a> / {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}{photo.modified ? (ja ? "（一部を切り抜き）" : " (cropped)") : ""}</small></figcaption>
   </figure>)}</div>;
 }

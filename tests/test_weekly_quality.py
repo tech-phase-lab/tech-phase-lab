@@ -192,7 +192,7 @@ class MarketComputationTests(unittest.TestCase):
         self.assertEqual(qqq["record"], "2020年3月以来")
         self.assertTrue(qqq["notable"])
         lines = "\n".join(wm.lines(market))
-        self.assertIn("ナスダック100連動ETF（QQQ）は週間で10.5%下落。騰落率-10.5%", lines)
+        self.assertIn("NASDAQ100に連動するQQQは週間で10.5%下落。騰落率-10.5%", lines)
         self.assertIn("2020年3月以来の大きさ", lines)
         self.assertIn("2020-03-16の週で-11.3%", lines)
         self.assertNotRegex(lines, r"[)）][。、]", "no punctuation right after a closing parenthesis")

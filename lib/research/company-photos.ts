@@ -21,7 +21,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Thingreenline4546",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "マイクロンの工場（台湾・台中）", en: "Micron fab in Taichung, Taiwan" },
+    caption: { ja: "マイクロンの台湾・台中工場", en: "Micron fab in Taichung, Taiwan" },
   },
   SKHY: {
     url: "/company-photos/skhy.webp",
@@ -29,7 +29,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "4300streetcar",
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0",
-    caption: { ja: "SKハイニックスのDDR5メモリモジュール（Computex 2025で展示）", en: "SK hynix DDR5 Tall MRDIMM shown at Computex 2025" },
+    caption: { ja: "SKハイニックスのDDR5メモリモジュール", en: "SK hynix DDR5 memory module" },
   },
   SNDK: {
     url: "/company-photos/sndk.webp",
@@ -37,7 +37,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "ITEagle Europe - Sebastiaan Broekhoven",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "サンディスクのポータブルSSD「Extreme Portable SSD」", en: "SanDisk Extreme Portable SSD" },
+    caption: { ja: "サンディスクのポータブルSSD", en: "SanDisk Extreme Portable SSD" },
   },
   NVDA: {
     url: "/company-photos/nvda.webp",
@@ -45,7 +45,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Coolcaesar",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "エヌビディア本社（米カリフォルニア州サンタクララ）", en: "Nvidia headquarters in Santa Clara, California" },
+    caption: { ja: "エヌビディアのサンタクララ本社", en: "Nvidia headquarters in Santa Clara" },
   },
   AMD: {
     url: "/company-photos/amd.webp",
@@ -53,7 +53,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Matthewrutledge",
     license: "Public domain",
     licenseUrl: "",
-    caption: { ja: "AMDのオースティン拠点（米テキサス州）", en: "AMD Lone Star campus in Austin, Texas" },
+    caption: { ja: "AMDの米テキサス州オースティン拠点", en: "AMD Lone Star campus in Austin, Texas" },
   },
   AVGO: {
     url: "/company-photos/avgo.webp",
@@ -61,7 +61,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Cmglee",
     license: "CC BY-SA 3.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
-    caption: { ja: "ブロードコムの社屋（英ケンブリッジ・サイエンスパーク）", en: "Broadcom building at Cambridge Science Park, UK" },
+    caption: { ja: "ブロードコムの英ケンブリッジ拠点", en: "Broadcom site in Cambridge, UK" },
   },
   ARM: {
     url: "/company-photos/arm.webp",
@@ -69,7 +69,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Cmglee",
     license: "CC BY-SA 3.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
-    caption: { ja: "アーム本社（英ケンブリッジ）", en: "Arm headquarters in Cambridge, UK" },
+    caption: { ja: "英ケンブリッジのアーム本社", en: "Arm headquarters in Cambridge, UK" },
   },
   TSM: {
     url: "/company-photos/tsm.webp",
@@ -77,7 +77,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "曾 成訓",
     license: "CC BY 2.0",
     licenseUrl: "https://creativecommons.org/licenses/by/2.0",
-    caption: { ja: "TSMC本社とFab 12A（台湾・新竹）", en: "TSMC headquarters and Fab 12A in Hsinchu, Taiwan" },
+    caption: { ja: "台湾・新竹のTSMC本社とFab 12A", en: "TSMC HQ and Fab 12A in Hsinchu, Taiwan" },
   },
   ASML: {
     url: "/company-photos/asml.webp",
@@ -85,7 +85,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "A ansems",
     license: "Public domain",
     licenseUrl: "",
-    caption: { ja: "ASML本社（オランダ・フェルトホーフェン）", en: "ASML headquarters in Veldhoven, Netherlands" },
+    caption: { ja: "オランダ・フェルトホーフェンのASML本社", en: "ASML headquarters in Veldhoven" },
   },
   MRVL: {
     url: "/company-photos/mrvl.webp",
@@ -93,7 +93,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "King of Hearts",
     license: "CC BY-SA 3.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
-    caption: { ja: "マーベルの本社（米カリフォルニア州サンタクララ、2011年撮影）", en: "Marvell headquarters in Santa Clara, California (2011)" },
+    caption: { ja: "マーベルのサンタクララ本社、2011年", en: "Marvell HQ in Santa Clara, 2011" },
   },
   ANET: {
     url: "/company-photos/anet.webp",
@@ -101,7 +101,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Premeditated",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "ラックに収まったアリスタ・ネットワークス製スイッチ（ノルウェー、2025年）", en: "Arista network switches in a rack at The Gathering 2025, Norway" },
+    caption: { ja: "ラック内のアリスタ製スイッチ", en: "Arista switches in a rack" },
   },
   GEV: {
     url: "/company-photos/gev.webp",
@@ -109,7 +109,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Ktf",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "GE製の大型風力タービン「Haliade-X」の試作機（事業は現GEベルノバ）", en: "Prototype GE Haliade-X wind turbine (business now part of GE Vernova)" },
+    caption: { ja: "GE製風力タービンHaliade-Xの試作機", en: "Prototype GE Haliade-X wind turbine" },
   },
   DELL: {
     url: "/company-photos/dell.webp",
@@ -117,7 +117,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Eustress",
     license: "CC BY-SA 3.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
-    caption: { ja: "デル本社（米テキサス州ラウンドロック）", en: "Dell headquarters in Round Rock, Texas" },
+    caption: { ja: "米テキサス州ラウンドロックのデル本社", en: "Dell headquarters in Round Rock, Texas" },
   },
   MSFT: {
     url: "/company-photos/msft.webp",
@@ -125,7 +125,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Jiaqian AirplaneFan",
     license: "CC BY 3.0",
     licenseUrl: "https://creativecommons.org/licenses/by/3.0",
-    caption: { ja: "マイクロソフト本社キャンパスのビル92（米ワシントン州レドモンド）", en: "Building 92 on Microsoft's Redmond campus, Washington" },
+    caption: { ja: "マイクロソフトのレドモンド本社ビル92", en: "Building 92 on Microsoft's Redmond campus" },
   },
   BE: {
     url: "/company-photos/be.webp",
@@ -133,7 +133,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "BrokenSegue",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "ブルーム・エナジーの社屋サイン（米カリフォルニア州サニーベール）", en: "Bloom Energy building sign in Sunnyvale, California" },
+    caption: { ja: "ブルーム・エナジーのサニーベール社屋", en: "Bloom Energy building in Sunnyvale" },
   },
   GOOGL: {
     url: "/company-photos/googl.webp",
@@ -141,7 +141,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Asoundd",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "グーグル本社「グーグルプレックス」（米カリフォルニア州マウンテンビュー）", en: "Googleplex, Google headquarters in Mountain View, California" },
+    caption: { ja: "マウンテンビューのグーグル本社", en: "Googleplex in Mountain View" },
   },
   ORCL: {
     url: "/company-photos/orcl.webp",
@@ -149,7 +149,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Håkan Dahlström",
     license: "CC BY 2.0",
     licenseUrl: "https://creativecommons.org/licenses/by/2.0",
-    caption: { ja: "オラクルの旧本社（米カリフォルニア州レッドウッドショアーズ）", en: "Oracle's former headquarters at Redwood Shores, California" },
+    caption: { ja: "レッドウッドショアーズのオラクル旧本社", en: "Oracle's former HQ at Redwood Shores" },
   },
   AAPL: {
     url: "/company-photos/aapl.webp",
@@ -157,7 +157,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Daniel L. Lu (user:dllu)",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "アップル本社「アップル・パーク」の空撮（米カリフォルニア州クパチーノ）", en: "Aerial view of Apple Park in Cupertino, California" },
+    caption: { ja: "クパチーノのアップル・パーク空撮", en: "Aerial view of Apple Park, Cupertino" },
   },
   AMZN: {
     url: "/company-photos/amzn.webp",
@@ -165,7 +165,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Joe Mabel",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "アマゾン本社の「スフィアズ」（米ワシントン州シアトル）", en: "The Amazon Spheres at Amazon's headquarters in Seattle" },
+    caption: { ja: "シアトルのアマゾン本社スフィアズ", en: "The Amazon Spheres in Seattle" },
   },
   META: {
     url: "/company-photos/meta.webp",
@@ -173,7 +173,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "LPS.1",
     license: "CC0",
     licenseUrl: "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    caption: { ja: "メタ本社の入口（米カリフォルニア州メンローパーク）", en: "Entrance to Meta headquarters in Menlo Park, California" },
+    caption: { ja: "メンローパークのメタ本社入口", en: "Meta headquarters entrance, Menlo Park" },
   },
   TSLA: {
     url: "/company-photos/tsla.webp",
@@ -181,7 +181,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Smnt",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "テスラのギガファクトリー・ネバダ（2019年12月）", en: "Tesla Gigafactory Nevada, December 2019" },
+    caption: { ja: "2019年のテスラ・ギガファクトリー・ネバダ", en: "Tesla Gigafactory Nevada, 2019" },
   },
   IBM: {
     url: "/company-photos/ibm.webp",
@@ -189,7 +189,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Treesmittenex",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "IBM本社（米ニューヨーク州アーモンク）", en: "IBM headquarters in Armonk, New York" },
+    caption: { ja: "米ニューヨーク州アーモンクのIBM本社", en: "IBM headquarters in Armonk, New York" },
   },
   LITE: {
     url: "/company-photos/lite.webp",
@@ -197,7 +197,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Derek Harper",
     license: "CC BY-SA 2.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0",
-    caption: { ja: "ルメンタムの英国拠点（ウェストフィールド・ビジネスパーク）", en: "Lumentum site at Westfield Business Park, UK" },
+    caption: { ja: "ルメンタムの英国拠点", en: "Lumentum site in the UK" },
   },
   COHR: {
     url: "/company-photos/cohr.webp",
@@ -205,7 +205,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Han-Kwang (User:Hankwang)",
     license: "CC BY 2.5",
     licenseUrl: "https://creativecommons.org/licenses/by/2.5",
-    caption: { ja: "コヒレント製のリング色素レーザー「899」", en: "Coherent model 899 ring dye laser" },
+    caption: { ja: "コヒレント製リング色素レーザー899", en: "Coherent model 899 ring dye laser" },
   },
   APH: {
     url: "/company-photos/aph.webp",
@@ -213,7 +213,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "4300streetcar",
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0",
-    caption: { ja: "アンフェノールのDDR5・PCIe・CAMM用コネクタ（Computex 2025で展示）", en: "Amphenol DDR5, PCIe and CAMM connectors at Computex 2025" },
+    caption: { ja: "アンフェノールのDDR5・PCIe用コネクタ", en: "Amphenol DDR5 and PCIe connectors" },
   },
   ALAB: {
     url: "/company-photos/alab.webp",
@@ -221,7 +221,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "SemiconductorApprentice",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "アステラ・ラボ本社（米カリフォルニア州サンノゼ）", en: "Astera Labs headquarters in San Jose, California" },
+    caption: { ja: "サンノゼのアステラ・ラボ本社", en: "Astera Labs headquarters in San Jose" },
   },
   VST: {
     url: "/company-photos/vst.webp",
@@ -229,7 +229,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Michael Barera",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "ビストラが運営するコマンチピーク原子力発電所（米テキサス州）", en: "Comanche Peak nuclear plant in Texas, operated by Vistra" },
+    caption: { ja: "ビストラのコマンチピーク原子力発電所", en: "Vistra's Comanche Peak nuclear plant" },
   },
   IONQ: {
     url: "/company-photos/ionq.webp",
@@ -237,7 +237,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Blacktupelo",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "IonQ本社（米メリーランド州カレッジパーク）", en: "IonQ headquarters in College Park, Maryland" },
+    caption: { ja: "米メリーランド州のIonQ本社", en: "IonQ headquarters in Maryland" },
   },
   STX: {
     url: "/company-photos/stx.webp",
@@ -245,7 +245,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "PantheraLeo1359531",
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0",
-    caption: { ja: "シーゲイトのデータセンター向けHDD「Exos」28TB", en: "Seagate Exos 28 TB hard drive" },
+    caption: { ja: "シーゲイトのデータセンター向けHDD Exos", en: "Seagate Exos data center hard drive" },
   },
   CEG: {
     url: "/company-photos/ceg.webp",
@@ -253,7 +253,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Red0ctober22",
     license: "CC0",
     licenseUrl: "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    caption: { ja: "コンステレーション・エナジーが運営するリムリック原子力発電所（米ペンシルベニア州）", en: "Limerick Generating Station in Pennsylvania, operated by Constellation" },
+    caption: { ja: "コンステレーションのリムリック原発", en: "Constellation's Limerick nuclear plant" },
   },
   LRCX: {
     url: "/company-photos/lrcx.webp",
@@ -261,7 +261,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Olaf2",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "ラムリサーチの社屋（米カリフォルニア州フリーモント）", en: "Lam Research building in Fremont, California" },
+    caption: { ja: "ラムリサーチのフリーモント社屋", en: "Lam Research building in Fremont" },
   },
   NOW: {
     url: "/company-photos/now.webp",
@@ -269,7 +269,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Donny Gonzo",
     license: "CC0",
     licenseUrl: "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    caption: { ja: "サービスナウ本社（米カリフォルニア州サンタクララ）", en: "ServiceNow global headquarters in Santa Clara, California" },
+    caption: { ja: "サンタクララのサービスナウ本社", en: "ServiceNow headquarters in Santa Clara" },
   },
   KLAC: {
     url: "/company-photos/klac.webp",
@@ -277,7 +277,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "DontCallMeLateForDinner",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "KLAのアナーバー拠点（米ミシガン州）", en: "KLA office in Ann Arbor Township, Michigan" },
+    caption: { ja: "KLAの米ミシガン州アナーバー拠点", en: "KLA office in Ann Arbor, Michigan" },
   },
   INTC: {
     url: "/company-photos/intc.webp",
@@ -285,7 +285,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Coolcaesar",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "インテル本社（米カリフォルニア州サンタクララ）", en: "Intel headquarters in Santa Clara, California" },
+    caption: { ja: "サンタクララのインテル本社", en: "Intel headquarters in Santa Clara" },
   },
   NFLX: {
     url: "/company-photos/nflx.webp",
@@ -293,7 +293,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Coolcaesar at English Wikipedia",
     license: "CC BY-SA 3.0",
     licenseUrl: "http://creativecommons.org/licenses/by-sa/3.0/",
-    caption: { ja: "ネットフリックス本社（米カリフォルニア州ロスガトス）", en: "Netflix headquarters in Los Gatos, California" },
+    caption: { ja: "ロスガトスのネットフリックス本社", en: "Netflix headquarters in Los Gatos" },
   },
   ADBE: {
     url: "/company-photos/adbe.webp",
@@ -301,7 +301,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Coolcaesar",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "アドビ本社（米カリフォルニア州サンノゼ）", en: "Adobe world headquarters in San Jose, California" },
+    caption: { ja: "サンノゼのアドビ本社", en: "Adobe headquarters in San Jose" },
   },
   QCOM: {
     url: "/company-photos/qcom.webp",
@@ -309,7 +309,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Coolcaesar",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "クアルコム本社（米カリフォルニア州サンディエゴ）", en: "Qualcomm headquarters in San Diego, California" },
+    caption: { ja: "サンディエゴのクアルコム本社", en: "Qualcomm headquarters in San Diego" },
   },
   AMAT: {
     url: "/company-photos/amat.webp",
@@ -317,7 +317,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Olaf2",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "アプライド・マテリアルズのメイダン・テクノロジーセンター（米カリフォルニア州サンタクララ）", en: "Applied Materials Maydan Technology Center in Santa Clara, California" },
+    caption: { ja: "アプライド・マテリアルズの技術センター", en: "Applied Materials technology center" },
   },
   CRM: {
     url: "/company-photos/crm.webp",
@@ -325,7 +325,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Sharon Hahn Darlin",
     license: "CC BY 2.0",
     licenseUrl: "https://creativecommons.org/licenses/by/2.0",
-    caption: { ja: "セールスフォース・タワー（米サンフランシスコ）", en: "Salesforce Tower in San Francisco" },
+    caption: { ja: "サンフランシスコのセールスフォース・タワー", en: "Salesforce Tower in San Francisco" },
   },
   CRWD: {
     url: "/company-photos/crwd.webp",
@@ -333,7 +333,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "ajay_suresh",
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0",
-    caption: { ja: "クラウドストライク本社（米テキサス州オースティン）", en: "CrowdStrike headquarters in Austin, Texas" },
+    caption: { ja: "オースティンのクラウドストライク本社", en: "CrowdStrike headquarters in Austin, Texas" },
   },
   PANW: {
     url: "/company-photos/panw.webp",
@@ -341,7 +341,7 @@ export const companyPhotos: Record<string, CompanyPhoto> = {
     credit: "Namaste jinx",
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-    caption: { ja: "パロアルトネットワークス本社（米カリフォルニア州サンタクララ）", en: "Palo Alto Networks headquarters in Santa Clara, California" },
+    caption: { ja: "サンタクララのパロアルトネットワークス本社", en: "Palo Alto Networks HQ in Santa Clara" },
   },
   SNOW: {
     url: "/company-photos/snow.webp",

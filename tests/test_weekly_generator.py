@@ -329,10 +329,14 @@ class GenerateTests(Base):
         schedule = [e for e in json.loads(model.calls[0]["input"])["evidence"] if e["type"] == "schedule"]
         ids = [e["id"] for e in schedule if "CPI" in e["label"] or "PPI" in e["label"]]
         out = model_output()
-        out["takeaways"] = [{"text": "来週は米国CPI（消費者物価指数）と米国PPI（生産者物価指数）の発表が控えており、利下げ観測を左右するという見方です。", "evidenceIds": ids}]
+        out["takeaways"] = [{"text": "来週は米国CPIと米国PPIの発表が控えており、利下げ観測を左右するという見方です。", "evidenceIds": ids}]
         saved = gen.generate(self.db, SATURDAY, transport=FakeModel(out), env=ENV)
-        self.assertIn("米国CPI（消費者物価指数）", saved["parts"][0]["body"])
-        for phrase in ("ハイテク・半導体株にとって何を意味するか", "具体的な数字", "米CPI(消費者物価指数)", "「物価の発表」のような曖昧な書き方はしません", "計算"):
+        self.assertIn("米国CPIと米国PPI", saved["parts"][0]["body"])
+        # Owner, Dec 13: names without an explanation in brackets, in the schedule as in the copy.
+        self.assertTrue(schedule and all("物価指数）" not in e["label"] for e in schedule))
+        self.assertEqual(gen.plain_title("米国PPI（生産者物価指数）（11月）"), "米国PPI")
+        self.assertEqual(gen.plain_title("米国PCE物価指数（10月）"), "米国PCE物価指数")
+        for phrase in ("ハイテク・半導体株にとって何を意味するか", "具体的な数字", "米国CPI、米国PPI", "「米国PPIは」と書き", "「物価の発表」のような曖昧な書き方はしません", "計算"):
             self.assertIn(phrase, gen.POLICY)
 
     def test_each_takeaway_keeps_the_kind_of_material_it_rests_on_for_its_icon(self):
