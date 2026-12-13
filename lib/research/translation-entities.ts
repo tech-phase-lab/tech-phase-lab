@@ -66,7 +66,8 @@ export function entityRetryInstruction(issues: readonly EntityIssue[]): string {
 export function entityPromptLine(): string {
   const g = translationGlossary();
   // Only the names with a known wrong rendering or an audit (the checks cover every listed name; AI cost, owner Nov 28).
-  const names = g.entities.filter(e => e.ja[0] && e.ja[0] !== e.en[0] && (e.bad?.length || e.audit)).map(e => `${e.en[0]} = ${e.ja[0]}${e.bad?.length ? ` (never ${e.bad.join(' / ')})` : ''}`);
+  const taught = (e: GlossaryEntity) => Boolean(e.bad?.length) || Boolean(e.audit);
+  const names = g.entities.filter(e => e.ja[0] && e.ja[0] !== e.en[0] && taught(e)).map(e => `${e.en[0]} = ${e.ja[0]}${e.bad?.length ? ` (never ${e.bad.join(' / ')})` : ''}`);
   const terms = g.glossary.filter(t => t.prompt).map(t => `${t.prompt}${t.bad?.length ? ` (never ${t.bad.join(' / ')})` : ''}`);
   return ` NAMES AND TERMS (a wrong name is the worst error: never swap one company, bank or person for another, never write a person in kanji from a romanised name, keep every company, bank, person and institution the source names): ${names.join('; ')}; Bank of America = バンク・オブ・アメリカ. TERMS: ${terms.join('; ')}. Examples of past mistakes: Barclays is never バンク・オブ・アメリカ; Fei-Fei Li is フェイフェイ・リー, never 費飛; a CPA is 公認会計士, never CPAブリーフ; Treasuries are 米国債, never 財務省債; Q3 is 第3四半期, never 3四半期.`;
 }
