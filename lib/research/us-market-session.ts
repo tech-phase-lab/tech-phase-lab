@@ -180,11 +180,17 @@ export const MARKET_CLOSED_NOTICE = {
 } as const;
 /** Holidays whose notice gives no name (owner, Nov 27: Memorial Day): the plain line, as on a weekend. */
 const NOTICE_WITHOUT_NAME = new Set(Object.entries(US_MARKET_HOLIDAYS).filter(([, h]) => h.en === "Memorial Day").map(([d]) => d));
-/** The notice for `at`, or null on a trading day. "Today" is the U.S. Eastern calendar date: a Saturday, a Sunday, or an NYSE holiday of
- * the 2026–2027 calendar (outside the calendar only weekends are known). */
+/** The notice for `at`, or null on a trading day. "Today" is the Japan calendar date shown on the screen (owner, Dec 14: once the date
+ * turns to a trading day the notice goes): a Saturday, a Sunday, or an NYSE holiday of the 2026–2027 calendar (outside the calendar only
+ * weekends are known). */
+function tokyoDay(at: Date): { date: string; weekday: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" })
+    .formatToParts(at).map(part => [part.type, part.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: WEEKDAYS.indexOf(parts.weekday) };
+}
 export function marketClosedNotice(at: Date, lang: "ja" | "en"): string | null {
   if (!Number.isFinite(at.getTime())) return null;
-  const { date, weekday } = newYorkDay(at);
+  const { date, weekday } = tokyoDay(at);
   if (weekday === 0 || weekday === 6 || NOTICE_WITHOUT_NAME.has(date)) return MARKET_CLOSED_NOTICE.weekend[lang];
   const holiday = US_MARKET_HOLIDAYS[date];
   return holiday ? MARKET_CLOSED_NOTICE.holiday[lang].replace("{name}", holiday[lang]) : null;
