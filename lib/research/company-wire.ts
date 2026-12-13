@@ -14,6 +14,10 @@ export type CompanyWireItem = {
   /** Owner, Dec 6: a row that only 注目トピック shows (older than the home's 24 hours, or past its company's ten). The home band and list,
    * and every page that reads the feed with parseCompanyWire's default, leave it out, so they show what they showed before. */
   topicOnly?: true;
+  /** Owner, Dec 13: a watched company's Stock News API row whose story ハイテク速報 already shows from another source (a Yahoo Finance or
+   * Google News headline, an official update, a reviewed article). Marked by /api/research/company-wire against the full ハイテク速報 list,
+   * the same for every viewer; 注目トピック and the home's band and list leave such a row out (topicCards). */
+  inAlerts?: true;
 };
 export type WireSentiment = "positive" | "negative" | "neutral";
 const SENTIMENTS: readonly string[] = ["positive", "negative", "neutral"];
@@ -72,7 +76,8 @@ export function parseCompanyWire(value: unknown, { topics = false }: { topics?: 
         ...(text(v.summaryEn, SUMMARY_EN_MAX) ? { summaryEn: (v.summaryEn as string).trim() } : {}),
         ...(v.titleJa !== null && text(v.summaryJa, SUMMARY_JA_MAX) && JAPANESE.test(v.summaryJa as string) ? { summaryJa: (v.summaryJa as string).trim() } : {}),
         ...(typeof v.eventKey === "string" && EVENT_KEY.test(v.eventKey) ? { eventKey: v.eventKey } : {}),
-        ...(v.topicOnly === true ? { topicOnly: true as const } : {}) });
+        ...(v.topicOnly === true ? { topicOnly: true as const } : {}),
+        ...(v.inAlerts === true ? { inAlerts: true as const } : {}) });
     }
     if (kept.length) items[ticker] = kept;
   }
