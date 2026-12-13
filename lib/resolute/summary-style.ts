@@ -47,7 +47,7 @@ export function repairSummaryStyle(text: string): string {
   const named = new Set<string>();
   const out = sentences.map(s => {
     const m = s.match(SOURCE), src = m?.[1]?.trim();
-    if (src && named.has(src) && /^(?:また、)?\S+?(?:によると|によれば)、?/.test(s)) return s.replace(/^(?:また、)?\S+?(?:によると|によれば)、?/, '');
+    if (src && named.has(src) && /^(?:また、)?\S+?(?:によると|によれば)[、]?/.test(s)) return s.replace(/^(?:また、)?\S+?(?:によると|によれば)[、]?/, '');
     if (src) named.add(src);
     return s;
   });
