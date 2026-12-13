@@ -14,7 +14,7 @@ import {namedCompanies} from '../../lib/resolute/risk-companies.ts';
 import {japaneseMoney} from '../../lib/research/money-ja.ts';
 import {entityIssues,entityRetryInstruction,entityPromptLine,entityMismatchLog} from '../../lib/research/translation-entities.ts';
 import {isJapaneseCopy,isJapanesePick} from '../../lib/resolute/ja-text.ts';
-import {summaryStyleIssues,repairSummaryStyle} from '../../lib/resolute/summary-style.ts';
+import {summaryStyleIssues,repairSummaryStyle,cleanSourceLabel} from '../../lib/resolute/summary-style.ts';
 const relevant=/\b(AI|semiconductor|NVIDIA|NVDA|AMD|TSMC|Micron|MU|ASML|AVGO|NBIS|HBM|chip|export controls?)\b|半導体|人工知能|輸出規制|エヌビディア|マイクロン/i;
 // Match complete English words, including explicit inflections. Substrings such
 // as Urban, bandwidth and cutting-edge must not become downside evidence.
@@ -258,7 +258,9 @@ async function summaryAttempt(candidate,input,{model,instructions,schema,pool,no
  // Owner, Dec 13 (lib/resolute/summary-style.ts): the Japanese summary names its source once, never ends two sentences with a reporting
  // verb, quotes no day word and uses no katakana jargon. Fixed by rule where a rule can; otherwise one rewrite; still wrong, withheld
  // ('banned-wording', the caller's fallback), logged as RESOLUTE_SUMMARY_STYLE.
- const fixStyle=a=>a?{...a,ja:{...a.ja,content:repairSummaryStyle(a.ja.content)}}:a;
+ // Owner, Dec 13: the source without a machine suffix (「MarketWatch（report）」 → 「MarketWatch」) and 内容 not opening with that
+ // publisher (summary-style.ts cleanSourceLabel / stripSourceLead).
+ const fixStyle=a=>{if(!a)return a;const js=cleanSourceLabel(a.ja.source),es=cleanSourceLabel(a.en.source);return {...a,ja:{...a.ja,source:js,content:repairSummaryStyle(a.ja.content,js)},en:{...a.en,source:es}};};
  const styled=async a=>{
   let x=fixStyle(a),style=summaryStyleIssues(x.ja.content);if(!style.length)return x;
   const retry=JSON.stringify({article:JSON.parse(input),previousSummary:{ja:x.ja,en:x.en},styleCodes:style});
@@ -301,7 +303,9 @@ async function summaryAttempt(candidate,input,{model,instructions,schema,pool,no
 export async function generate(candidate,pool,now,fetcher,{log=console.log,why={},model=DEFAULT_MODEL,backstop=null,run=null,cause=true,bodyChars=null,japaneseTitle=false,extraInstructions=''}={}){
  if(!process.env.RESOLUTE_OPENAI_API_KEY)throw Error('MODEL_NOT_CONFIGURED');
  const dates=publicationDates(candidate.publishedAt),body=bodyChars?candidate.body.slice(0,bodyChars):candidate.body;
- const input=JSON.stringify({title:candidate.title,body,source:candidate.source,...(candidate.publisher?{publisher:candidate.publisher}:{}),...(candidate.tickers?.length?{tickers:candidate.tickers}:{}),publishedAt:candidate.publishedAt,publishedDateTokyo:dates.tokyo,publishedDateNewYork:dates.newYork});
+ // Owner, Dec 13: the candidate's kind ('official'/'sns'/'report') is not sent: the model copied it into the source as
+ // 「MarketWatch（report）」. The source is the publisher's name only.
+ const input=JSON.stringify({title:candidate.title,body,...(candidate.publisher?{publisher:candidate.publisher}:{}),...(candidate.tickers?.length?{tickers:candidate.tickers}:{}),publishedAt:candidate.publishedAt,publishedDateTokyo:dates.tokyo,publishedDateNewYork:dates.newYork});
  // `extraInstructions`: a caller's own rule added at the end (the Shock Gauge redesign's short-headline rule, owner Dec 5).
  const base={instructions:(cause?SUMMARY_INSTRUCTIONS:SUMMARY_INSTRUCTIONS_NO_CAUSE)+(typeof extraInstructions==='string'?extraInstructions:''),schema:cause?OUTPUT_SCHEMA:OUTPUT_SCHEMA_NO_CAUSE,pool,now,fetcher,why,log,japaneseTitle};
  if(!backstop||backstop===model)return summaryAttempt(candidate,input,{...base,model});

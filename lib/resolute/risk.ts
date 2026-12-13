@@ -1,5 +1,6 @@
 import {RISK_POLICY} from './risk-policy.ts';
 import {parseImpactHints,type ImpactHints} from './impact.ts';
+import {cleanSourceLabel,stripSourceLead} from './summary-style.ts';
 /** Shock Gauge (衝撃度チェッカー) data. Stars come only from the related TP index's actual move (risk-policy.ts);
  * the model writes factual copy and never assigns stars or actions. File/identifier names keep the historic "risk" prefix. */
 export type RiskIndex=keyof typeof RISK_POLICY.indices;
@@ -62,7 +63,15 @@ export const RIZEL_DISCLAIMER={ja:'本サービスと本商品は、情報の提
 /** Every summary ends with this question (lawyer review, Nov 2026). */
 export const SUMMARY_QUESTION={ja:'このニュースで、あなたのルールの条件に当てはまるものはありますか？',en:'Does anything in this news meet a condition in your rules?'};
 /** 内容 as shown (owner, Dec 13): the summary without the closing question, which is never shown anywhere. */
-export function summaryBody(content:string,locale:'ja'|'en'):string{const q=SUMMARY_QUESTION[locale],t=typeof content==='string'?content.trim():'';return (t.endsWith(q)?t.slice(0,-q.length):t).trim();}
+/** Given 出どころ, a leading mention of the same publisher and a machine suffix such as （report） are not shown either (owner, Dec 13;
+ * shownContent). */
+export function summaryBody(content:string,locale:'ja'|'en',source?:string):string{const q=SUMMARY_QUESTION[locale],t=typeof content==='string'?content.trim():'';const b=(t.endsWith(q)?t.slice(0,-q.length):t).trim();return source===undefined?b:shownContent(b,source);}
+/** 出どころ as shown (owner, Dec 13): no machine suffix such as 「（report）」 (「MarketWatch（report）」 → 「MarketWatch」), also on
+ * summaries published or cached before the fix. */
+export const shownSource=(source:string)=>cleanSourceLabel(source);
+/** 内容 as shown (owner, Dec 13): it does not open by naming the publisher 出どころ already shows (summary-style.ts stripSourceLead), and
+ * never shows 「（report）」. Whenever the cleanup would leave nothing, the stored text is shown as it is: an article never disappears. */
+export function shownContent(content:string,source:string):string{if(typeof content!=='string')return content;const t=stripSourceLead(content,source);return typeof t==='string'&&t.trim()?t.trim():content;}
 export const RISK_INDICES=Object.keys(RISK_POLICY.indices) as RiskIndex[];
 /** Rounded to 0.1 so the stars always agree with the number shown next to them. */
 export function roundMove(changePercent:number){if(!Number.isFinite(changePercent)||Math.abs(changePercent)>=100)throw Error('INVALID_MOVE');const r=Math.sign(changePercent)*Math.round(Math.abs(changePercent)*10)/10;return Object.is(r,-0)?0:r;}
@@ -125,48 +134,6 @@ export const byStars=<T extends {stars:number|null}>(list:readonly T[])=>[...lis
 /** Shown to members (owner, Nov 26): only measured stories with stars. Waiting stories, single-stock news without a measured stock
  * and moves against the headline are not shown; fewer than three is fine, none is the quiet day. */
 export const isShownStory=(a:{stars:number|null;market:RiskMarket;pick?:RiskPick})=>a.stars!==null&&(a.market.reading!==null||!!a.pick);
-/** The short, plain explanation behind the small 「i」 next to the stars (owner, Nov 25), above the exact levels (starCriteria).
- * English review (Dec 1): since the owner pick (Nov 27) every published story keeps the ★ chosen in the morning pick (the owner's,
- * or the suggested ★ when there is no answer: shock-rubric.ts, the type's range and the measured move), and its table is the move
- * on one session after the news (services/resolute-api/shock-candidates.mjs). The text said the ★ came from the index moves alone
- * and did not say what period the table covers, so a headline's "−34%" next to a "−5.6%" row looked like an error. */
-export function starSummary(locale:'ja'|'en'){return locale==='ja'
- ?'★は、毎朝ニュースを選ぶときに決めます。ニュースの種類ごとに★の範囲があり、その中で、ニュースのあとに測った指標や株価の動きが大きいほど★を高くします。RIZELが確定し、回答がない日はAIの提案のまま載せます。表の数字は、ニュースのあとの米国の取引日1日分の動きです。見出しの数字とは、期間が違うことがあります。'
- :'Stars are set each morning when the stories are picked. Each kind of news has a range of stars, and within it the stars go higher the more the indexes or the stock moved after the news. RIZEL confirms them; on a day without an answer, the AI’s suggestion is used. The table shows one U.S. trading day after the news, so a figure in a headline may cover a different period.';}
-/** The accessible name of the small 「i」 that opens the criteria. */
-export const STAR_INFO_LABEL={ja:'★のつけ方',en:'How stars are set'} as const;
-/** The star criteria as published in the app, in plain words, generated from the levels so the text always matches the rule. */
-const pct=(n:number)=>`${n}%`;
-const rowJa=(b:readonly number[])=>`★1 ${pct(b[0])}未満、★2 ${b[0]}〜${pct(b[1])}、★3 ${b[1]}〜${pct(b[2])}、★4 ${b[2]}〜${pct(b[3])}、★5 ${pct(b[3])}以上`;
-const rowEn=(b:readonly number[])=>`★1 under ${pct(b[0])}, ★2 ${b[0]}–${pct(b[1])}, ★3 ${b[1]}–${pct(b[2])}, ★4 ${b[2]}–${pct(b[3])}, ★5 ${pct(b[3])} or more`;
-/** Single-company news (owner, Dec 9): the stock's own close, RISK_POLICY.stars.company. */
-const companyRowJa=({bands:b,minStars:m}:{bands:readonly number[];minStars:number})=>`★${m} ${pct(b[0])}未満、★${m+1} ${b[0]}〜${pct(b[1])}、★${m+2} ${pct(b[1])}以上`;
-const companyRowEn=({bands:b,minStars:m}:{bands:readonly number[];minStars:number})=>`★${m} under ${pct(b[0])}, ★${m+1} ${b[0]}–${pct(b[1])}, ★${m+2} ${pct(b[1])} or more`;
-/** A few kinds of news and their ★ ranges, as in SHOCK_RUBRIC (shock-rubric.ts; a test keeps them equal). Not imported from there
- * because shock-rubric.ts reaches this file through risk-edition.ts and risk-market.ts. */
-export const STAR_RANGE_EXAMPLES=[{key:'war',min:4,max:5,ja:'戦争・軍事衝突',en:'war or military conflict'},{key:'trade',min:3,max:5,ja:'新しい関税・輸出規制',en:'new tariffs or export controls'},
- {key:'fed',min:3,max:5,ja:'中央銀行の金融政策',en:'a central-bank decision'},{key:'results',min:1,max:3,ja:'1社の決算',en:'one company’s earnings'},{key:'routine',min:1,max:2,ja:'アナリストの見方・製品のニュース',en:'analyst notes or product news'}] as const;
-/** The star criteria as published in the app, generated from the owner's table so the text always matches the rule. */
-export function starCriteria(locale:'ja'|'en'){
- const {bands,fearBump,company}=RISK_POLICY.stars,{nas100,sox}=RISK_POLICY.indices;
- const ranges=STAR_RANGE_EXAMPLES.map(x=>locale==='ja'?`${x.ja} ★${x.min}〜${x.max}`:`${x.en} ★${x.min}–${x.max}`).join(locale==='ja'?'、':', ');
- if(locale==='ja')return [`★のつけ方`,
-  `・ニュースの種類ごとの★の範囲（例）：${ranges}。`,
-  `・その範囲の中で、測った動きの★に合わせます。${nas100.ja}と${sox.ja}のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。`,
-  `・${nas100.ja}：${rowJa(bands.nas100)}`,`・${sox.ja}：${rowJa(bands.sox)}`,
-  `・1社だけのニュースは、その会社の株価の終値の動きで決めます。株価：${companyRowJa(company)}。★5は市場全体が大きく動いた日だけです。`,
-  `・恐怖指数が前の日より${fearBump}%以上上がった日は、★を1つ足します。★5が上限です。`,
-  `・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。`,
-  `・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。`].join('\n');
- return [`How stars are set`,
-  `- Each kind of news has a range of stars, for example: ${ranges}.`,
-  `- Within that range, the stars follow the measured move. For each of ${nas100.en} and ${sox.en}, we take the larger of the change at the close and the largest intraday move, and use whichever index gives more stars.`,
-  `- ${nas100.en}: ${rowEn(bands.nas100)}`,`- ${sox.en}: ${rowEn(bands.sox)}`,
-  `- News about a single company uses the close of the company’s own stock. Stock: ${companyRowEn(company)}. ★5 is only for a day the whole market moved sharply.`,
-  `- On a day the fear index rose ${fearBump}% or more from the day before, one star is added, up to ★5.`,
-  `- A move that happened before the news is never counted. The table shows one U.S. trading day after the news.`,
-  `- Each morning AI reads market wrap-ups and the news and suggests up to three stories and their stars, market-wide news first. RIZEL confirms them; on a day without an answer, the AI’s suggestions are published.`].join('\n');
-}
 /** What is shown in place of stars: single-company news, or still waiting for the first close. Null when there are stars. */
 export function noStarsLabel(article:{stars:number|null;market:RiskMarket},locale:'ja'|'en'){if(article.stars!==null)return null;const m=article.market;
  // A measurable company story waits for its session like any other; once measured without passing the test it is company news.

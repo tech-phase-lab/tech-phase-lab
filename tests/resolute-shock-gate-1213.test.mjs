@@ -211,6 +211,6 @@ test('the page never shows the closing question, in 内容 or anywhere else (own
  assert.equal(summaryBody(`Body.\n${SUMMARY_QUESTION.en}`,'en'),'Body.');
  const {readFileSync}=await import('node:fs');
  const src=readFileSync(new URL('../app/resolute/home/shock-section.tsx',import.meta.url),'utf8');
- assert.match(src,/summaryBody\(article\[locale\]\.content,locale\)/);assert.doesNotMatch(src,/SUMMARY_QUESTION|data-summary-question/);
+ assert.match(src,/summaryBody\(article\[locale\]\.content,locale,article\[locale\]\.source\)/);assert.doesNotMatch(src,/SUMMARY_QUESTION|data-summary-question/);
  for(const f of ['app/resolute/home/shock-section.tsx','app/resolute/news/screen.tsx'])assert.ok(!readFileSync(new URL(`../${f}`,import.meta.url),'utf8').includes(SUMMARY_QUESTION.ja),f);
 });

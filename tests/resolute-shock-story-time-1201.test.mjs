@@ -37,7 +37,7 @@ test('Dec 1: the owner\'s candidate mail shows when each story was published, so
 
 test('Dec 1: the member news page, the PC home panel and the owner page show the time small with the source',async()=>{
  const news=await readFile(new URL('../app/resolute/news/screen.tsx',import.meta.url),'utf8');
- assert.match(news,/articleTime\(article,locale\)/);assert.match(news,/\{copy\.source\}\{published\?<small className=\{s\.when\} data-story-time><time dateTime=\{article\.publishedAt\}>/);
+ assert.match(news,/articleTime\(article,locale\)/);assert.match(news,/\{shownSource\(copy\.source\)\}\{published\?<small className=\{s\.when\} data-story-time><time dateTime=\{article\.publishedAt\}>/);
  const home=await readFile(new URL('../app/resolute/home/shock-section.tsx',import.meta.url),'utf8');
  assert.match(home,/articleTime\(article,locale\)/);assert.match(home,/data-story-time/);
  const owner=await readFile(new URL('../app/resolute/news/owner/pick.tsx',import.meta.url),'utf8');

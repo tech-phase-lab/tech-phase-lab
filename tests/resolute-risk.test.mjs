@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {bandStars,indexStars,stockStars,marketStars,measureDay,fearChangeOf,readingStars,riskAction,parseRiskFeed,latestRiskDate,formatReading,shockTable,SUMMARY_QUESTION,starCriteria,starSummary,STAR_RANGE_EXAMPLES,STAR_INFO_LABEL,noStarsLabel} from '../lib/resolute/risk.ts';
+import {bandStars,indexStars,stockStars,marketStars,measureDay,fearChangeOf,readingStars,riskAction,parseRiskFeed,latestRiskDate,formatReading,shockTable,SUMMARY_QUESTION,noStarsLabel} from '../lib/resolute/risk.ts';
 import {candidatesFromFeed,validateGeneration,collect,publish,isInDailyWindow} from '../services/resolute-api/risk-job.mjs';
 import {saveRiskDay} from '../services/resolute-api/rizel-daily-review.mjs';
 import {RISK_POLICY} from '../lib/resolute/risk-policy.ts';
@@ -41,29 +41,16 @@ test('Shock Gauge stars come from the owner\'s table only (Nov 26): the larger o
  assert.equal(fearChangeOf({level:60.1,previousLevel:60}),0);assert.equal(fearChangeOf({level:33,previousLevel:29}),14);assert.equal(fearChangeOf(null),null);
  assert.equal(riskAction(4),'review');assert.equal(riskAction(3),'none');assert.equal(riskAction(null),'none');assert.throws(()=>riskAction(0));
 });
-test('the published criteria text is plain, generated from the levels, in both languages, and shown on the Shock Gauge page',()=>{
- // Owner, Nov 26 spec §1: the 「i」 text describes the table plainly, in the owner's words.
- assert.equal(starCriteria('ja'),['★のつけ方',
-  '・ニュースの種類ごとの★の範囲（例）：戦争・軍事衝突 ★4〜5、新しい関税・輸出規制 ★3〜5、中央銀行の金融政策 ★3〜5、1社の決算 ★1〜3、アナリストの見方・製品のニュース ★1〜2。',
-  '・その範囲の中で、測った動きの★に合わせます。TP大型株100とTP半導体40のそれぞれで、終値の動きと取引中のいちばん大きな動きのうち大きいほうで決め、2つの指標のうち★が多いほうをとります。',
-  '・TP大型株100：★1 1%未満、★2 1〜2%、★3 2〜3.5%、★4 3.5〜5%、★5 5%以上',
-  '・TP半導体40：★1 1.6%未満、★2 1.6〜3.2%、★3 3.2〜5.6%、★4 5.6〜8%、★5 8%以上',
-  '・1社だけのニュースは、その会社の株価の終値の動きで決めます。株価：★2 5%未満、★3 5〜10%、★4 10%以上。★5は市場全体が大きく動いた日だけです。',
-  '・恐怖指数が前の日より20%以上上がった日は、★を1つ足します。★5が上限です。',
-  '・ニュースが出る前に起きた動きは数えません。表の数字は、ニュースのあとの米国の取引日1日分です。',
-  '・どのニュースを載せるかと★は、毎朝AIが市場のまとめ記事とニュースを読んで3つまで提案し、RIZELが確定します。市場全体のニュースを優先します。回答がない日はAIの提案のまま載せます。'].join('\n'));
- // English review (Dec 1): the published ★ is the morning pick's (owner or suggested), within the news type's range; the table is one session.
- assert.match(starCriteria('en'),/^How stars are set\n- Each kind of news has a range of stars, for example: war or military conflict ★4–5,/);
- assert.match(starCriteria('en'),/the change at the close and the largest intraday move/);
- assert.match(starCriteria('en'),/single company uses the close of the company’s own stock\. Stock: ★2 under 5%, ★3 5–10%, ★4 10% or more\. ★5 is only for a day the whole market moved sharply\./);
- assert.ok(starSummary('ja').includes('表の数字は、ニュースのあとの米国の取引日1日分の動きです。見出しの数字とは、期間が違うことがあります。'));
- assert.ok(starSummary('en').includes('The table shows one U.S. trading day after the news, so a figure in a headline may cover a different period.'));
- for(const x of STAR_RANGE_EXAMPLES){const r=SHOCK_RUBRIC.find(y=>y.key===x.key);assert.ok(r,x.key);assert.deepEqual([x.min,x.max],[r.min,r.max],x.key);}
- const screen=readFileSync(new URL('../app/resolute/news/screen.tsx',import.meta.url),'utf8'),gauge=readFileSync(new URL('../app/resolute/features/shock-gauge.tsx',import.meta.url),'utf8');
- assert.ok(screen.includes("<span className={s.k}>{en?'Shock':'衝撃度'}<StarInfo locale={locale}/></span>"));
- assert.ok(!/starCriteria|starSummary/.test(screen),'nothing else on the page');
- assert.match(gauge,/aria-expanded=\{open\}[^]*\{open\?<span role="note"[^]*\{starSummary\(locale\)\+'\\n\\n'\+starCriteria\(locale\)\}/);
- assert.equal(STAR_INFO_LABEL.ja,'★のつけ方');
+test('the star criteria are not published: no 「i」 next to 衝撃度 and no explanation panel, in either language (owner, Dec 13)',async ()=>{
+ const risk=await import('../lib/resolute/risk.ts'),gaugeModule=await import('../app/resolute/features/shock-gauge.tsx').catch(()=>null);
+ for(const k of ['starCriteria','starSummary','STAR_RANGE_EXAMPLES','STAR_INFO_LABEL'])assert.equal(risk[k],undefined,k);
+ if(gaugeModule)assert.equal(gaugeModule.StarInfo,undefined);
+ const read=f=>readFileSync(new URL(f,import.meta.url),'utf8');
+ const screen=read('../app/resolute/news/screen.tsx');
+ assert.ok(screen.includes("<span className={s.k}>{en?'Shock':'衝撃度'}</span>"),'the label alone; the ★ badge stays');
+ assert.ok(screen.includes('<ShockBadge stars={article.stars} locale={locale}/>'));
+ const files=['../app/resolute/news/screen.tsx','../app/resolute/features/shock-gauge.tsx','../app/resolute/home/shock-section.tsx','../lib/resolute/risk.ts'];
+ for(const f of files){const t=read(f);for(const w of ['StarInfo','★のつけ方','ニュースの種類ごとに★の範囲','毎朝ニュースを選ぶときに決め','How stars are set','Stars are set each morning','aria-expanded={open}'])assert.ok(!t.includes(w),`${f}: ${w}`);}
  // Owner, Nov 26 spec §3: the card's small table, 終値 and 一番下げた時 (一番上げた時 on an up day), − and + (never ▼▲).
  const m={index:'nas100',session:'2026-11-25',reading:{from:'2026-11-24',nas100:{changePercent:-0.6,multiple:1,same:80,total:100,intraday:{changePercent:-4.6,multiple:5,same:80}},sox:{changePercent:-1.8,multiple:1,same:30,total:40,intraday:{changePercent:-7.9,multiple:3,same:36}},fearChange:12}};
  assert.deepEqual(shockTable(m,'ja'),{close:'終値',extreme:'一番下げた時',rows:[
