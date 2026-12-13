@@ -42,8 +42,8 @@ test("the loss limit and the per-stock cap are shares of the invested amount eve
   const plan = { tolerancePct: 30, perStockCapPct: 10, reserveMonths: 6, buyLines: [] };
   const facts = tonightFacts({ direction: "down", index: "nas100", movePct: -3, plan, settings: null });
   const note = id => facts.notes.find(n => n.id === id);
-  assert.deepEqual(note("tolerance"), { id: "tolerance", ja: "許容できる下落は、投資額の−30%と決めています", en: "Your loss limit is −30% of your investments" });
-  assert.deepEqual(note("cap"), { id: "cap", ja: "1銘柄は投資額の10%までと決めています", en: "You keep each stock to 10% of your investments" });
+  assert.deepEqual(note("tolerance"), { id: "tolerance", ja: "許容できる下落は、投資額の−30%", en: "Your loss limit is −30% of your investments" });
+  assert.deepEqual(note("cap"), { id: "cap", ja: "1銘柄は投資額の10%まで", en: "You keep each stock to 10% of your investments" });
   assert.ok(!/資産の|of assets|of your assets/.test(read("../app/resolute/home/rules-alerts.tsx") + read("../app/resolute/wall/screen.tsx")));
   assert.match(read("../lib/resolute/diagnosis-copy.ts"), /q11: \{ text: "What percentage drop in your investments would feel painful\?"/);
 });
@@ -66,8 +66,8 @@ test("Follow-up Note in the English LP FAQ, terms and commerce notice (owner, De
   for (const path of ["../app/resolute/lp/landing-en.tsx", "../content/legal/terms.en.md", "../content/legal/commerce.en.md", "../lib/legal/terms-en.ts", "../lib/legal/commerce-en.ts", "../app/research/notification-page-view.tsx"]) {
     assert.ok(!/next-morning note|Morning Note|the morning note/.test(read(path)), path);
   }
-  assert.ok(read("../content/legal/terms.en.md").includes("1. The Follow-up Note, the Shock Gauge, RIZEL's Take, What to do today and alerts (including closing-price alerts) (the \"Notification Features\") can be used for one year from the date of purchase."));
-  assert.ok(read("../content/legal/commerce.en.md").includes("The Notification Features (alerts, the Follow-up Note, the Shock Gauge, RIZEL's Take and What to do today) can be used for one year"));
+  assert.ok(read("../content/legal/terms.en.md").includes("1. The Follow-up Note, the Shock Gauge, RIZEL's Take and alerts (including closing-price alerts) (the \"Notification Features\") can be used for one year from the date of purchase."));
+  assert.ok(read("../content/legal/commerce.en.md").includes("The Notification Features (alerts, the Follow-up Note, the Shock Gauge and RIZEL's Take) can be used for one year"));
 });
 
 test("receive and checkout: activate wording (TP-071–074), copy only", () => {

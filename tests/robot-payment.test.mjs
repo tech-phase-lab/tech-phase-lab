@@ -501,7 +501,7 @@ test('RESOLUTE LP: card allowed (member, or signed out while card is open to eve
     await click(r, document.querySelector('[data-buy]'));
     const sheet = document.querySelector('[data-pay-sheet]');
     assert.deepEqual([...sheet.querySelectorAll('[data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal'], 'no bank row without the bank answer');
-    assert.match(sheet.textContent, /お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners1年後に同じカードで自動的に更新されます。更新時のお支払いは5,980円、PRO会員は3,980円です。更新日の前日まで、アカウントページから止められます。›PayPalPayPalのアカウントで支払う自動では更新されません。期限の30日前までにメールでご案内します。›/);
+    assert.match(sheet.textContent, /お支払い方法カードVISA・Mastercard・JCB・AMEX・Diners›PayPalPayPalのアカウントで支払う›/);
     assert.equal(r.calls.some(c => c.includes('orders')), false, 'opening the sheet creates nothing');
     await click(r, sheet.querySelector('[data-pay="card"]'));
     assert.equal(document.querySelector('[data-pay-sheet]'), null);
@@ -703,11 +703,10 @@ test('RESOLUTE purchase complete (owner pack resolute-thanks-1203): ① checking
     paid = true; await r.settle(2100);
     assert.equal(r.view().phase, 'paid');
     assert.match(r.view().text, /ご購入ありがとうございます今日からRESOLUTEを使えます確認メールを m@example\.com に送りました/);
-    assert.equal(document.querySelector('[data-thanks] a:not([data-alerts-link])').textContent, 'RESOLUTEをはじめる');
-    assert.equal(document.querySelector('[data-thanks] a:not([data-alerts-link])').getAttribute('href'), '/resolute?lang=ja');
-    // Alerts start off (audit resolute-promise-1213 #4): the note and its link to the alert settings.
-    assert.equal(document.querySelector('[data-alerts-unset] b').textContent, 'アラートが未設定です');
-    assert.equal(document.querySelector('[data-alerts-link]').getAttribute('href'), '/resolute/alerts?lang=ja');
+    assert.equal(document.querySelector('[data-thanks] a').textContent, 'RESOLUTEをはじめる');
+    assert.equal(document.querySelector('[data-thanks] a').getAttribute('href'), '/resolute?lang=ja');
+    // No 「アラートが未設定です」 note on the thank-you page (owner, Dec 13: not asked for).
+    assert.equal(document.querySelector('[data-alerts-unset]'), null);
     await React.act(async () => r.root.unmount()); r.dom.window.close();
     // PayPal approved: captured at once (no wait for the webhook), then ②; a guest's button goes to the receive step.
     r = await run({guest: true}, (url, n) => url.endsWith('/capture') ? {state: 'paid'} : n === 1 ? {state: 'created', approved: true, claimRequired: true} : {state: 'paid', claimRequired: true});
