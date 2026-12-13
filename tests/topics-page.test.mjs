@@ -72,7 +72,7 @@ test("a reviewed article shows its checked summary and impactLabel, and the same
   const ja = topicCards(feed, wire(), "ja");
   assert.deepEqual(ja.map(card => card.id), ["news-d1", "wire-s2", "wire-s4", "wire-s3"]);
   assert.deepEqual({ ...ja[0] }, { id: "news-d1", tickers: "INTC", impact: "neutral", at: draft.publishedAt, title: draft.shortTitleJa,
-    summary: draft.summaryJa, publisher: "Bloomberg", url: "https://news.example/s1" });
+    summary: draft.summaryJa, publisher: "Bloomberg", url: "https://news.example/s1", short: draft.shortTitleJa });
   assert.equal(topicCards(feed, wire(), "en")[1].summary, draft.summaryEn);
   // Publication switched off: only the company headline stories.
   assert.deepEqual(topicCards({ ...feed, enabled: false }, wire(), "ja")[0].id, "wire-s1");

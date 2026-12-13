@@ -100,9 +100,9 @@ test("the topics page drops them, shows one ticker per company, no 市場 on a p
   const cards = topicCards(null, reported, "ja");
   assert.deepEqual(cards.map(card => [card.tickers, card.title]), [
     ["キオクシア", "キオクシアとエヌビディアが協業"], ["AAPL", "アップル、ソブリンAI向け新Macシステムを発表"], ["市場", "韓国銀行、利上げ再開"], ["IQMX", "IQM、韓国QAI社から量子コンピュータを受注"]]);
-  // The same release filed under a watched company is left to ハイテク速報.
+  // Owner, Dec 13: the same release filed under a watched company stays (it is not in ハイテク速報 from another source).
   const watched = { ...reported, NVDA: reported.AAPL, AAPL: [] };
-  assert.ok(!topicCards(null, watched, "ja").some(card => card.title.startsWith("アップル")));
+  assert.ok(topicCards(null, watched, "ja").some(card => card.title.startsWith("アップル")));
   assert.equal(sameTopic("Nvidia shares rise after earnings beat", "Nvidia shares fall after earnings miss"), false);
   assert.equal(sameTopic("Klarna Expands Price Comparison Tool Across Europe", "Klarna Announces Major Canada Expansion With Launch of Flexible Virtual Card"), false);
   assert.equal(sameTopic("Kioxia and NVIDIA Collaborate to Expand Effective High-Bandwidth Memory Capacity with SSDs",

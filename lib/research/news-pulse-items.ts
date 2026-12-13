@@ -8,7 +8,7 @@ import { NEWS_MAX_AGE_MS, clockTime, officialTime } from "./news-time.ts";
 import type { CompanyWireItem } from "./company-wire.ts";
 import { tickerLabel, wireStories } from "./wire-stories.ts";
 import { officialPulseHeadlines, marketPulseHeadlines, generalPulseHeadlines } from "./news-pulse-headline.ts";
-import { homeStockWire } from "./home-stock-news.ts";
+import { topicCards } from "./topics.ts";
 
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 
@@ -64,15 +64,18 @@ export function newsPulseItems(feed: GeneralNewsFeed | undefined, lang: Language
     .sort((a, b) => shownAt(b) - shownAt(a)).slice(0, limit);
 }
 
-/** The home band (owner, Nov 15): the Stock News API stories only. While none of them can be shown yet (right after the intake is
- * switched on, or before their Japanese headlines are written), the band keeps its previous items rather than going empty.
- * `shows` says whether a list would put anything on the band (the band also needs a short enough headline). */
+/** The home band (owner, Nov 15): the Stock News API stories only, never the Tech Alerts (ハイテク速報) items. Owner, Dec 13: the band,
+ * the home's news list and 注目トピック are one list: topicCards, in its order (newest first), the band taking from the top. `feed` gives
+ * the reviewed Stock News API articles, as on 注目トピック. `shows` is kept for the callers. */
 export function homePulseItems(feed: GeneralNewsFeed | undefined, lang: Language, now?: number, wire: Record<string, CompanyWireItem[]> = {}, limit = 5,
   shows: (items: ReturnType<typeof newsPulseItems>) => boolean = items => items.length > 0) {
-  // Owner, Nov 15: the home band carries the Stock News API stories only, never the Tech Alerts (ハイテク速報) items, not even as a fallback.
-  void feed; void shows;
-  // Owner, Dec 1 (option 2): without 注目トピック's exclusions and other companies' press releases (homeStockNoise).
-  return newsPulseItems(undefined, lang, now, homeStockWire(wire), limit);
+  void shows;
+  const ja = lang === "ja";
+  return topicCards(feed ?? null, wire, lang).map(card => {
+    const headlines = [...new Set([card.short, card.title].filter((value): value is string => !!value))];
+    return { id: card.id, ticker: card.tickers, title: card.title, body: card.title, shortTitle: card.short ?? card.title, headlines, url: card.url, at: card.at,
+      kind: "published" as const, observedAt: undefined as string | undefined, summary: headlines[0] };
+  }).filter(item => (!ja || JAPANESE.test(item.title)) && (now === undefined || freshPulseItems([item], now).length > 0)).slice(0, limit);
 }
 
 /** The instant the strip shows for an item (a date-only release seen the same
