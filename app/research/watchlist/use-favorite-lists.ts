@@ -6,6 +6,7 @@ import { useIdentityRefresh, useIdentitySignedIn } from "../identity-provider";
 import { createFavoriteSync, favoriteDisplayDocument, type CloudFavorites, type FavoriteSyncStatus } from "@/lib/research/favorite-sync";
 import { saveWatchlistLists, useSignInHint, useWatchlistSnapshot } from "./use-watchlist-snapshot";
 import { takeWarmFavorites } from "@/lib/research/watchlist-warm";
+import { boundedHandoff } from "@/lib/research/quote-startup";
 const eventName = "tech-phase:favorite-lists";
 const MERGED_KEY = "tech-phase:favorite-lists-merged:v1";
 function snapshot() {
@@ -70,7 +71,8 @@ export function useFavoriteLists({ early = false }: { early?: boolean } = {}) {
       // The lists read when a watchlist link was touched (lib/research/watchlist-warm.ts), once; a refused read is asked again below.
       const warm = early && !init ? takeWarmFavorites() : null;
       if (warm) {
-        try { const reply = await warm; if (reply.status !== 401) return { ok: reply.ok, status: reply.status, json: async () => reply.body }; } catch { /* asked again below */ }
+        // At most HANDOFF_WAIT_MS: a handed-over read that never answers is asked again below (watchlist-toolbar-1214).
+        try { const reply = await boundedHandoff(warm); if (reply.status !== 401) return { ok: reply.ok, status: reply.status, json: async () => reply.body }; } catch { /* asked again below */ }
       }
       try { await identity.current(); } catch { /* identity not ready: the server decides */ }
       const first = await request(init);
