@@ -6,6 +6,7 @@ import { officialHeadlineJa } from './official-news-ja.ts';
 import { additionalNewsDetail } from './news-detail.ts';
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from './marketing-showcase.ts';
 import { CONCRETE_EVENT } from './wire-stories.ts';
+import { sideStory } from './side-stories.ts';
 
 const JAPANESE_CHARACTER = /[\u3040-\u30ff\u3400-\u9fff]/;
 
@@ -69,7 +70,8 @@ function marketingShowcase(item: OfficialUpdate) {
   try { shown = officialNewsDisplay(item, 'ja').title ?? ''; } catch { /* judged on the stored titles only */ }
   return [item.translationJa ?? '', shown].some(text => MARKETING_SHOWCASE_JA.test(text));
 }
-export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || NOT_NEWS.test(item.translationJa ?? '') || marketingShowcase(item);
+// Weekly round-ups, robotaxi service-area changes and third parties' reactions (owner, Dec 13; lib/research/side-stories.ts).
+export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || NOT_NEWS.test(item.translationJa ?? '') || sideStory(item.title) || sideStory(item.translationJa ?? '') || marketingShowcase(item);
 
 export function informativeOfficial(item: OfficialUpdate) {
   if (socialChatter(item) || isNotNews(item)) return false;

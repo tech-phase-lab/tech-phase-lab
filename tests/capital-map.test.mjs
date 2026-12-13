@@ -98,9 +98,12 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
   assert.equal(data.filter(p => p.kind === 'manager').length, 8);
   const etfs = data.filter(p => p.kind === 'etf');
-  // Issuer files of Nov 25-27 (refresh-etfs.py, audit Nov 30).
-  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['SMH', 25], ['SOXX', 30], ['XLK', 76], ['XLF', 76]]);
-  assert.ok(etfs.every(p => p.current.asOf >= '2026-11-25'));
+  // Issuer files of Dec 10 (refresh-etfs.py, Dec 12). QQQ: Invesco's file before the Dec 21 Nasdaq-100 reconstitution.
+  assert.deepEqual(etfs.map(p => [p.name, p.current.holdings.length]), [['SPY', 504], ['QQQ', 101], ['SMH', 25], ['SOXX', 30], ['XLK', 76], ['XLF', 77]]);
+  const qqq = etfs.find(p => p.name === 'QQQ').current;
+  assert.ok(qqq.holdings.every(h => /^[0-9A-Z]{9}$/.test(h.securityId) && h.ticker));
+  assert.ok(!qqq.holdings.some(h => ['USD', 'EUR', 'USDPDV', '--', 'NQZ6'].includes(h.ticker)));
+  assert.ok(etfs.every(p => p.current.asOf >= '2026-12-10'));
   for (const p of etfs) {
     const rows = capitalRows(p.current);
     assert.equal(new Set(rows.map(r => r.securityId)).size, rows.length);
@@ -112,7 +115,7 @@ test('expanded coverage preserves complete equity lists and issuer weights', () 
   const spy = etfs.find(p => p.name === 'SPY').current;
   const smh = etfs.find(p => p.name === 'SMH').current;
   const nvda = etfOverlap(spy, smh).rows.find(r => r.ticker === 'NVDA');
-  assert.equal(nvda.shared, 5.824482);
+  assert.equal(nvda.shared, 4.989518);
   // Puts and calls stay distinct rows (Appaloosa's Q2 report, now the comparison quarter, has two).
   const history = JSON.parse(readFileSync(new URL('../lib/research/capital-map-history.json', import.meta.url), 'utf8'));
   const optionRows = data.filter(p => p.kind !== 'etf').flatMap(p => [...p.current.holdings, ...history[p.id].holdings]).filter(r => r.instrument !== 'stock');
@@ -123,11 +126,11 @@ test('ACWI preserves full global holdings and never matches foreign listings to 
   const acwi = JSON.parse(readFileSync(new URL('../lib/research/capital-map-acwi.json', import.meta.url), 'utf8'));
   const data = JSON.parse(readFileSync(new URL('../lib/research/capital-map-disclosures.json', import.meta.url), 'utf8'));
   const spy = data.find(p => p.name === 'SPY');
-  assert.equal(acwi.current.asOf, '2026-11-27');
-  assert.equal(acwi.current.holdings.length, 2196);
-  assert.equal(new Set(acwi.current.holdings.map(h => h.securityId)).size, 2196);
-  assert.ok(Math.abs(capitalRows(acwi.current).reduce((sum, r) => sum + r.weight, 0) - 98.99) < 1e-8);
-  assert.equal(etfOverlap(spy.current, acwi.current).rows.find(r => r.ticker === 'NVDA').shared, 3.56);
+  assert.equal(acwi.current.asOf, '2026-12-10');
+  assert.equal(acwi.current.holdings.length, 2126);
+  assert.equal(new Set(acwi.current.holdings.map(h => h.securityId)).size, 2126);
+  assert.ok(Math.abs(capitalRows(acwi.current).reduce((sum, r) => sum + r.weight, 0) - 99.06) < 1e-8);
+  assert.equal(etfOverlap(spy.current, acwi.current).rows.find(r => r.ticker === 'NVDA').shared, 3.04);
   assert.ok(etfOverlap(spy.current, acwi.current).rows.some(r => r.ticker === 'BRK.B'));
   const localTsm = acwi.current.holdings.find(h => h.ticker === '2330');
   assert.match(localTsm.securityId, /^acwi:Taiwan Stock Exchange:/);
@@ -246,7 +249,7 @@ test('the public Capital Map returns actual reports without membership or a paid
   new Function('require', 'module', 'exports', compiled.outputFiles[0].text)(require, compiledModule, compiledModule.exports);
   const result = await compiledModule.exports.default();
   assert.equal(result.props.mode, 'reports');
-  assert.equal(result.props.portfolios.length, 33);
+  assert.equal(result.props.portfolios.length, 34);
   assert.equal(result.props.portfolios.filter(p => p.kind === 'corporate').length, 14);
   assert.equal(result.props.portfolios.filter(p => p.kind === 'manager').length, 13);
   assert.ok(result.props.portfolios.every(p => p.current.source.url.startsWith('https://')));
@@ -260,7 +263,7 @@ test('the public Capital Map returns actual reports without membership or a paid
   const all = await routeModule.exports.GET(new Request('https://techphase.app/api/research/capital-map?ids=all'));
   assert.match(all.headers.get('cache-control'), /^public, max-age=3600, s-maxage=86400/);
   const { holdings } = await all.json();
-  assert.equal(Object.keys(holdings).length, 33);
+  assert.equal(Object.keys(holdings).length, 34);
   assert.ok(Object.values(holdings).every(h => h.current.holdings.length > 0));
   const one = await (await routeModule.exports.GET(new Request(`https://techphase.app/api/research/capital-map?ids=${result.props.portfolios[5].id}`))).json();
   assert.deepEqual(Object.keys(one.holdings), [result.props.portfolios[5].id]);

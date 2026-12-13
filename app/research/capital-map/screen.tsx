@@ -41,10 +41,14 @@ const colors = ["#9875ff", "#ffb52e", "#46b4ff", "#ef69b6", "#28c7bc", "#ff8548"
 const sliceColor = (index: number) => colors[index] ?? `hsl(${(index * 137.508) % 360} 65% 65%)`;
 /** A holding listed outside the U.S. shows its own listing's tile (by exchange-qualified symbol, Dec 6) or its letters, never a U.S. ticker's. */
 const foreignLogo = (securityId: string) => { const symbol = intlLogoSymbol(securityId); return symbol && INTL_LOGOS.has(symbol) ? intlLogoSrc(symbol) : null; };
-const fundNames: Record<string, string> = {
-  SPY: "S&P500", ACWI: "全世界株式", SMH: "SMH（半導体）", SOXX: "SOXX（半導体）",
-  XLK: "XLK（テクノロジー）", XLF: "XLF（金融）",
+/** ETF names in the selectors (owner, Dec 12): the plain name, no 「（半導体）」-style suffix; the issuer line under the selector says what
+ * the fund is. The order is the order of the ETF selector and of ETF比較. */
+const fundNames: Record<string, [ja: string, en: string]> = {
+  SPY: ["S&P500", "S&P 500"], QQQ: ["NASDAQ100", "Nasdaq-100"], ACWI: ["全世界株式", "Global stocks"],
+  SMH: ["SMH", "SMH"], SOXX: ["SOXX", "SOXX"], XLK: ["XLK", "XLK"], XLF: ["XLF", "XLF"],
 };
+const fundOrder = Object.keys(fundNames);
+const fundRank = (item: CapitalPortfolio) => { const rank = fundOrder.indexOf(item.name); return rank < 0 ? fundOrder.length : rank; };
 const stockAliases: Record<string, string> = { "エヌビディア": "NVDA", "アップル": "AAPL", "マイクロソフト": "MSFT", "アマゾン": "AMZN", "グーグル": "GOOGL", "アルファベット": "GOOGL", "マイクロン": "MU", "ネビウス": "NBIS", "テスラ": "TSLA", "ブロードコム": "AVGO" };
 const percent = (value: number) => value > 0 && value < .01 ? "<0.01%" : `${value.toFixed(2)}%`;
 const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -87,13 +91,13 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
   const [positionGroup, setPositionGroup] = useState<"current" | "exited">("current");
   const [rowLimit, setRowLimit] = useState(50);
   const [changedOnly, setChangedOnly] = useState(false);
-  const etfs = portfolios.filter(item => item.kind === "etf");
+  const etfs = portfolios.filter(item => item.kind === "etf").sort((a, b) => fundRank(a) - fundRank(b));
   const [leftId, setLeftId] = useState(etfs[0]?.id ?? "");
   const [rightId, setRightId] = useState(etfs.find(item => item.name === "ACWI")?.id ?? etfs[1]?.id ?? "");
-  const fundLabel = (item: CapitalPortfolio) => lang === "ja" ? fundNames[item.name] ?? item.name : item.name;
+  const fundLabel = (item: CapitalPortfolio) => fundNames[item.name]?.[lang === "ja" ? 0 : 1] ?? item.name;
   const portfolioLabel = (item: CapitalPortfolio) => item.kind === "etf" ? fundLabel(item) : capitalPortfolioName(item.id, item.name, lang);
   const isPortfolio = view !== "lookup" && view !== "overlap";
-  const visiblePortfolios = portfolios.filter(item => item.kind === view);
+  const visiblePortfolios = view === "etf" ? etfs : portfolios.filter(item => item.kind === view);
   const selected = visiblePortfolios.find(item => item.id === selectedId) ?? visiblePortfolios[0];
   const profile = selected ? capitalProfiles[selected.id.split("-")[0]] : undefined;
   const managerMark = selected ? managerMarks[selected.id.split("-")[0]] : undefined;
