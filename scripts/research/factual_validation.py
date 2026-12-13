@@ -848,7 +848,7 @@ NAME_TOKEN = re.compile(r'[A-Za-z][A-Za-z0-9&.\'’-]*[A-Za-z0-9]|[A-Za-z]')
 NAME_ALLOWANCE = frozenset({
     'q1', 'q2', 'q3', 'q4', 'h1', 'h2', 'fy', 'eps', 'yoy', 'qoq', 'ceo', 'cfo', 'coo', 'cto', 'ai', 'ipo',
     'etf', 'usd', 'us', 'u.s', 'uk', 'eu', 'vs', 'pt', 'sec', 'ir', 'gpu', 'cpu', 'hbm', 'dram', 'nand',
-    'k', 'm', 'b', 'bn', 'mn', 'tn', 'x', 'q', 'pce', 'cpi', 'gdp', 'fomc', 'fed', 'frb', 'boj', 'ecb',
+    'k', 'm', 'b', 'bn', 'mn', 'tn', 'x', 'q', 'pce', 'cpi', 'ppi', 'gdp', 'fomc', 'fed', 'frb', 'boj', 'ecb',
     # Units are spelled out in English but abbreviated in Japanese (2MW = 2 megawatts).
     'w', 'kw', 'mw', 'gw', 'kwh', 'mwh', 'gwh', 'twh', 'kb', 'mb', 'gb', 'tb', 'pb', 'nm', 'mhz', 'ghz',
     'gbps', 'tbps', 'kg', 'km', 'mm', 'cm',
