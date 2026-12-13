@@ -1,6 +1,6 @@
 "use client";
 import {useState,type CSSProperties} from 'react';
-import {noStarsLabel,type RiskArticle,type RiskFeed,type RizelQuote} from '@/lib/resolute/risk';
+import {noStarsLabel,summaryBody,SUMMARY_QUESTION,type RiskArticle,type RiskFeed,type RizelQuote} from '@/lib/resolute/risk';
 import {quoteShown} from '@/lib/resolute/untranslated';
 import {storyImpact,type ImpactMember} from '@/lib/resolute/impact';
 import {ShockBadge,ImpactGauge,ShockTableView,starColor} from '../features/shock-card';
@@ -72,9 +72,11 @@ export function ShockCards({feed,locale,sample,member}:{feed:RiskFeed;locale:'ja
    </article>;})}</div>
   {article?<div id="shock-detail" className={s.shockPanel} lang={locale}>
    <div className={s.panelImpact}><ImpactGauge impact={member?storyImpact(article.impact,member):undefined} locale={locale}/></div>
-   <dl>{[[en?'Source':'出どころ',<>{article[locale].source}{published?<small className={s.when} data-story-time><time dateTime={article.publishedAt}>{en?`Published ${published}`:`発表 ${published}`}</time></small>:null}</>],[en?'Date':'日付',article[locale].date],[en?'What happened':'内容',article[locale].content]].map(([k,v],i)=><div key={String(k)} className={i===2?s.wideCell:undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+   <dl>{[[en?'Source':'出どころ',<>{article[locale].source}{published?<small className={s.when} data-story-time><time dateTime={article.publishedAt}>{en?`Published ${published}`:`発表 ${published}`}</time></small>:null}</>],[en?'Date':'日付',article[locale].date],[en?'What happened':'内容',summaryBody(article[locale].content,locale)]].map(([k,v],i)=><div key={String(k)} className={i===2?s.wideCell:undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    {firstLine?<div className={s.panelMeter}><FirstLineMeter view={firstLine} locale={locale}/></div>:null}
    {quote?.[locale].reasons.length && quoteShown(quote[locale],locale)?<div className={s.panelSay}><small>{en?'A word from RIZEL':'リゼルの一言'}</small><p style={{whiteSpace:'pre-line'}}>{quote[locale].title}</p><ul>{quote[locale].reasons.slice(0,3).map((t,i)=><li key={i}>{t}</li>)}</ul></div>:null}
+   {/* Owner, Dec 13: the closing question (lawyer review, Nov 2026) is never inside 内容; it stands on its own line before your rules. */}
+   <p className={s.panelAsk} data-summary-question>{SUMMARY_QUESTION[locale]}</p>
    {rules.length?<div className={s.panelRules}><small>{en?'Your rules':'あなたのルール'}</small><dl>{rules.map(r=><div key={r.key}><dt>{r.label}</dt><dd>{r.text}</dd></div>)}</dl></div>:null}
    {link?<a className={s.panelLink} href={link} target="_blank" rel="noopener noreferrer">{en?'Read the article →':'記事を読む →'}</a>:null}
   </div>:null}

@@ -628,7 +628,12 @@ export function ownerRemovedIds(row){
  if(picks){
   const t=v=>{const n=Date.parse(v instanceof Date?v.toISOString():String(v??''));return Number.isFinite(n)?n:null;};
   const built=t(row?.built_at),picked=t(row?.picked_at);
-  if(built===null||picked===null||picked>=built)for(const p of Array.isArray(row?.planned)?row.planned:[])if(typeof p?.id==='string')out.add(p.id);
+  const planned=Array.isArray(row?.planned)?row.planned:[];
+  if(built===null||picked===null||picked>=built){for(const p of planned)if(typeof p?.id==='string')out.add(p.id);}
+  // A plan built after the owner's answer (the 06:00 final, or a rebuild): its stories carried from the plan the owner answered are the
+  // ones neither picked (an owner entry) nor swapped in later (swappedIn) — the owner saw them and left them out (12/13: the Tesla–SpaceX
+  // story carried into the 06:00 plan by a63fccf, which did not mark removals).
+  else for(const p of planned)if(typeof p?.id==='string'&&!p.owner&&!p.swappedIn)out.add(p.id);
   for(const p of picks)if(typeof p?.id==='string')out.delete(p.id);
  }
  return out;
