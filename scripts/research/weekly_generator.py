@@ -461,6 +461,7 @@ def collect(db, now, news=(), notes=None, events=None):
             summary = str(item.get("summary") or "").strip()
             quote = "\n".join(part for part in (label, english, summary) if part)  # the publisher too: a sentence names who reported it
             add("news", label[:160], url, quote, text="\n".join(part for part in (title, summary) if part), when=item.get("publishedAt"), how="source",
+                title=english or (title if not re.search(r"[぀-ヿ㐀-鿿]", title) else ""),
                 ticker=str(item.get("ticker") or "") if re.fullmatch(r"[A-Z]{1,6}", str(item.get("ticker") or "")) and item.get("ticker") != "MKT" else "")
             evidence[-1]["publisher"] = publisher
     evidence = keep_in_window(evidence, issue_window(now), notes if notes is not None else [], events)
@@ -1248,7 +1249,8 @@ def finish(week, output):
     for item in evidence:
         if item["id"] in used and item["url"] not in seen and item["url"].startswith("https://"):
             seen.add(item["url"])
-            sources.append({"title": (item["label"] + (f"({item['date']})" if item.get("date") else ""))[:180], "url": item["url"]})
+            sources.append({"title": (item["label"] + (f"({item['date']})" if item.get("date") else ""))[:180], "url": item["url"],
+                            **({"titleEn": item["title"][:180]} if item.get("title") else {})})
     sources = sources[:29]
     if week.get("market") and any(part["type"] in ("moves", "numbers") and part["section"] == "market" for part in parts):
         sources.append(weekly_market.source(week["market"]))  # the prices, listed once at the bottom with the articles
