@@ -33,13 +33,9 @@ test('Shock Gauge detail (owner pack Dec 13 §4): no 「今日やること」 he
  const v=todayViewWithAi(input,null);assert.deepEqual(v,todayView(input));assert.equal(v.headline.ja,TODAY_HEADLINES.still.ja);
 });
 
-test('Shock Gauge ⓘ (owner, Dec 13): the i is drawn centered in the 18px circle, not a font glyph',()=>{
- const src=read('app/resolute/features/shock-gauge.tsx');
- assert.match(src,/width:18,height:18,boxSizing:'border-box',borderRadius:'50%',border:'1px solid currentColor'[^}]*display:'inline-grid',placeItems:'center'/);
- assert.match(src,/<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style=\{\{display:'block'\}\}><circle cx="8" cy="4\.4" r="1\.1" fill="currentColor"\/><rect x="7\.25" y="6\.5" width="1\.5" height="6\.2" rx="\.4" fill="currentColor"\/><\/svg><\/button>/);
- // Dot top 3.3 and stem bottom 12.7: the glyph's middle is the circle's middle (8).
- assert.equal((4.4-1.1+6.5+6.2)/2,8);
- assert.ok(!src.includes(">i</button>"));
+test('Shock Gauge ⓘ removed (owner, Dec 13 follow-up): no info button and no criteria panel next to 衝撃度',()=>{
+ const src=read('app/resolute/features/shock-gauge.tsx'),screen=read('app/resolute/news/screen.tsx');
+ for(const t of [src,screen]){assert.ok(!t.includes('StarInfo'));assert.ok(!t.includes('aria-expanded={open}'));assert.ok(!t.includes('<circle cx="8" cy="4.4"'));}
 });
 
 test('Shock Gauge price card: no provider name and no time in the card, and no Twelve Data line at the foot of the page (owner, Dec 13)',()=>{
