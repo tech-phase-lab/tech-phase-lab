@@ -3,7 +3,6 @@ import {useEffect,useState} from 'react';
 import {useNotificationClient,usePlanClient} from '../review-context';
 import {firstLineView,firstDropPct,type FirstLinePrice,type FirstLineView} from '@/lib/resolute/first-line';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
-import {formatDisplay} from '@/lib/research/display-time';
 import s from './reference.module.css';
 
 /** Five minutes: the shared quote copy is one minute old at most while stocks trade, so this only keeps an open page current. */
@@ -45,11 +44,9 @@ export function useFirstLine(enabled:boolean):FirstLineView|null{
 
 export function FirstLineMeter({view,locale}:{view:FirstLineView;locale:'ja'|'en'}){
  const en=locale==='en',pct=`${Math.round(view.progress*1000)/10}%`;
- const when=formatDisplay(view.asOf,en?'en':'ja',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  return <div className={s.meter} data-testid="first-line">
   <div className={s.t}><span>{en?`${view.symbol}: until your first price level`:`${view.symbol} 最初のラインまで`}</span><b>{view.reached?(en?'Reached':'届いています'):(en?`${view.awayPct}% away`:`あと${view.awayPct}%`)}</b></div>
   <div className={s.track} aria-hidden="true"><i style={{width:pct}}/><u style={{left:`min(${pct}, calc(100% - 2px))`}}/></div>
   <div className={s.scale}><span>{en?`Now ${usd(view.price,en)}`:`現在 ${usd(view.price,en)}`}</span><span>{en?`First level −${view.dropPct}% ${usd(view.linePrice,en)}`:`最初のライン −${view.dropPct}% ${usd(view.linePrice,en)}`}</span></div>
-  <small className={s.rnote}>{en?`Price as of ${when} · Data: Twelve Data`:`${when}時点の価格・提供: Twelve Data`}</small>
  </div>;
 }

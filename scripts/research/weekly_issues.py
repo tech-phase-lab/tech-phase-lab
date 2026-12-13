@@ -129,6 +129,20 @@ def _bad(field):
     raise ValueError(f"invalid-weekly-{field}")
 
 
+def _schedule_at(value, day):
+    """The event's moment as UTC 'YYYY-MM-DDTHH:MM:SSZ' (owner, Dec 12: P03, the English page shows the U.S. Eastern date), or None. Kept only
+    when it falls on the item's Japan date, which stays the date of record (a moment that disagrees with it is dropped, never trusted)."""
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None or moment.astimezone(JST).date() != day:
+        return None
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _part(raw):
     """One part, strictly. `section` (where it sits in the reading order) is optional so that issues saved before it existed still load."""
     if not isinstance(raw, dict):
@@ -205,7 +219,11 @@ def _part_body(raw):
                 day = Date.fromisoformat(item.get("date"))
             except (TypeError, ValueError):
                 raise ValueError("invalid-weekly-date") from None
-            items.append({"date": day.isoformat(), "name": _text(item.get("name"), "name", 80), "comment": _text(item.get("comment"), "comment", 200, False)})
+            entry = {"date": day.isoformat(), "name": _text(item.get("name"), "name", 80), "comment": _text(item.get("comment"), "comment", 200, False)}
+            at = _schedule_at(item.get("at"), day)
+            if at:
+                entry["at"] = at
+            items.append(entry)
         part["items"] = items
     elif kind == "moves":
         # The week's moves as bars left (down) and right (up) of zero, built by the program from computed closes (owner, Nov 21: "文字ばかり").

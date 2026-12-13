@@ -230,7 +230,9 @@ export type TodayFacts = {
   /** The shared fixed plan's input (today-plan.ts fixedTodayPlan): the fallback when the model's output cannot be used. */
   todayInput: TodayInput;
 };
-export function modelInput(facts: TodayFacts, plan: PlanInput, recentHeadlines: readonly string[]) {
+/** todayHeadline: the day's fixed headline (fixedTodayPlan, the same one the home card picks), copied by the model as it is.
+ * recentLines: this member's card lines of the last days, so the line the card shows reads differently from day to day. */
+export function modelInput(facts: TodayFacts, plan: PlanInput, recentLines: readonly string[], todayHeadline: Copy) {
   const rules = (locale: "ja" | "en") => notebookResult(plan, locale).rows.map(r => ({ item: r.item, rule: r.rule, meaning: r.meaning }));
   return {
     marketDate: facts.date, direction: facts.direction, highestStars: facts.stars,
@@ -243,7 +245,7 @@ export function modelInput(facts: TodayFacts, plan: PlanInput, recentHeadlines: 
     plan: { answers: plan.answers, ruleType: plan.ruleType, tolerancePct: plan.tolerancePct, stopLossPct: plan.stopLossPct ?? null,
       buyLines: plan.buyLines.map(l => l.dropPct), perStockCapPct: plan.perStockCapPct, noBuyConditions: plan.noBuyConditions, haltConditions: plan.haltConditions,
       rulebook: { ja: rules("ja"), en: rules("en") } },
-    recentHeadlines,
+    todayHeadline: copyOf(todayHeadline), recentLines,
   };
 }
 export const copyOf = (c: Copy): Copy => ({ ja: c.ja, en: c.en });

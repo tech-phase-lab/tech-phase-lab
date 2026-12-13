@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {entityPromptLine} from '../lib/research/translation-entities.ts';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
@@ -75,8 +76,9 @@ test('model call: the model and prompt cache key are sent; a refused request (40
 test('summaries: nano writes first; mini writes again only when nano fails the checks, at most twice a run; nano refused → mini for the run',async()=>{
  assert.equal(SUMMARY_MODEL,'gpt-5.4-nano');assert.equal(SUMMARY_BACKSTOP,'gpt-5.4-mini');assert.equal(SUMMARY_BACKSTOPS,2);assert.equal(TRANSLATE_MODEL,'gpt-5.4-nano');
  assert.ok(SUMMARY_INSTRUCTIONS.includes('cause: classify')&&!SUMMARY_INSTRUCTIONS_NO_CAUSE.includes('cause: classify'));
- assert.ok(SUMMARY_INSTRUCTIONS.startsWith(SUMMARY_INSTRUCTIONS_NO_CAUSE.slice(0,-(CANDIDATE_PUBLISHABLE_RULE+'No markdown.').length)),'the same rules, without the cause');
- assert.ok(SUMMARY_INSTRUCTIONS_NO_CAUSE.endsWith(CANDIDATE_PUBLISHABLE_RULE+'No markdown.')&&!SUMMARY_INSTRUCTIONS.includes(CANDIDATE_PUBLISHABLE_RULE),'the candidates\' wider publishable rule (Dec 1) only for the candidates');
+ // Both close with the names and terms list (owner, Dec 13).
+ assert.ok(SUMMARY_INSTRUCTIONS.startsWith(SUMMARY_INSTRUCTIONS_NO_CAUSE.slice(0,-(CANDIDATE_PUBLISHABLE_RULE+'No markdown.'+entityPromptLine()).length)),'the same rules, without the cause');
+ assert.ok(SUMMARY_INSTRUCTIONS_NO_CAUSE.endsWith(CANDIDATE_PUBLISHABLE_RULE+'No markdown.'+entityPromptLine())&&!SUMMARY_INSTRUCTIONS.includes(CANDIDATE_PUBLISHABLE_RULE),'the candidates\' wider publishable rule (Dec 1) only for the candidates');
  assert.deepEqual(OUTPUT_SCHEMA_NO_CAUSE.required,['publishable','ja','en']);
  const c={id:'b'.repeat(64),url:'https://news.example/b',title:'Chip stocks tumble on export curbs',body:'Chip stocks tumbled after new export curbs were announced. '+'More detail. '.repeat(600),publishedAt:'2026-11-27T15:00:00.000Z',source:'report',tickers:[]};
  const good={publishable:true,ja:{title:'輸出規制で半導体株が急落',source:'Example Wire',content:'新たな輸出規制の発表を受けて、半導体株が急落しました。',date:'2026年11月27日'},en:{title:'Chip stocks tumble on export curbs',source:'Example Wire',content:'Chip stocks tumbled after new export curbs were announced.',date:'November 27, 2026'}};
@@ -185,8 +187,10 @@ test('owner mail: one plain Japanese line once the month\'s AI spend reaches 80%
  assert.deepEqual(sent[0].budget,{used:1.65,limit:2});assert.match(candidatesMailText(sent[0]),/上限の82%/);
 });
 
-test('cost: a usual month is under $1.20 and even a busy-every-day month stays under the $2 limit',()=>{
+test('cost: a usual month is under $1.30 and even a busy-every-day month stays under the $2 limit',()=>{
  const typical=estimateShockAiCost(SCENARIOS.typical),worst=estimateShockAiCost(SCENARIOS.worst);
- assert.ok(typical.month<=1.2,`typical ${typical.month}`);assert.ok(worst.month<2,`worst ${worst.month}`);
+ // $1.20 before the names and terms list joined every translation prompt (owner, Dec 13: mistranslations first; about +$0.02 a
+ // month); the monthly limit is the owner's RESOLUTE_AI_MONTHLY_LIMIT_USD (15 USD in December, 10 from January).
+ assert.ok(typical.month<=1.3,`typical ${typical.month}`);assert.ok(worst.month<2,`worst ${worst.month}`);
  assert.ok(worst.parts.summaries<0.03,'nano summaries');
 });

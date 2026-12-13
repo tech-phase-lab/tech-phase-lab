@@ -64,11 +64,12 @@ test('the first AI call is told what the code checks: mustName, banned endings, 
  const article=parseRiskArticle({id:'a'.repeat(64),url:'https://news.example/nv',publishedAt:'2026-12-07T16:00:00.000Z',market:{index:'nas100',session:'2026-12-07',reading:null},stars:null,quoteId:null,
   ja:{title:NVDA.title,source:'CNBC',content:`${NVDA.summary}\n${Q}`,date:'2026年12月8日'},en:{title:NVDA.titleEn,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 7, 2026'}});
  // Owner, Dec 9: the line opens from the reader's side, never with the headline's subject.
- const good='一度の点検で稼ぐ力が崩れる話ではありません。エヌビディアの比重が高い人も慌てて手放さずにいられます。';
+ // Owner, Dec 13: not the advice theme of the day's other line (PROD[0] checks 比重: allocation).
+ const good='一度の点検で稼ぐ力が崩れる話ではありません。エヌビディアを多く持つ人も慌てて手放さずにいられます。';
  const line=await draftRizel({article,stars:3,avoid:[PROD[0]],recent:['決めた配分はそのままにします。'],call:async({input,instructions})=>{asked.push({x:JSON.parse(input),instructions});return {ja:good,en:'x'};}});
  assert.equal(asked.length,1,'the first line passes');assert.equal(line.ja,good);
  const x=asked[0].x;
- assert.ok(x.mustName.includes('エヌビディア'));assert.ok(x.bannedEndings.includes('ださい'));assert.ok(x.bannedOpenings.includes(lineOpening(PROD[0])));assert.ok(x.doNotOpenWith.includes('エヌビディア'));assert.ok(x.bannedStances.includes('配分'));
+ assert.ok(x.mustName.includes('エヌビディア'));assert.ok(x.bannedEndings.includes('ださい'));assert.ok(x.bannedOpenings.includes(lineOpening(PROD[0])));assert.ok(x.doNotOpenWith.includes('エヌビディア'));assert.ok(x.bannedStances.includes('配分'));assert.ok(x.bannedThemes.some(t=>t.startsWith('allocation')),'the themes already used are given');
  assert.match(REDO_RIZEL_INSTRUCTIONS,/CHECKLIST/);
  // Every holder action the checklist offers is one the code accepts.
  const forms=REDO_RIZEL_INSTRUCTIONS.match(/in one of these forms[^:]*: ([^;]+);/)[1].split(' / ');

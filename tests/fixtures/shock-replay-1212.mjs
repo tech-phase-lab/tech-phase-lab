@@ -31,6 +31,12 @@ export const JA={
  'Memory chip stocks surge on AI demand':'マイクロン主導でメモリー株が急騰',
  'Broadcom shares fall after earnings as margin outlook disappoints':'ブロードコム、決算後に利益率見通しで下落',
  'Broadcom stock slides as gross margin worries linger after results':'ブロードコム、決算後も粗利益率への懸念で下落',
+ 'Tesla and SpaceX restart merger talks, people familiar say':'テスラとスペースX、合併協議を再開',
+ 'SpaceX and Tesla merger talks collapse as Musk walks away':'スペースXとテスラ、合併協議決裂',
+ 'Anthropic to join Nasdaq-100 on December 21':'アンソロピック、ナスダック100に12月21日追加',
+ 'Anthropic, CoreWeave swap places in Nasdaq-100 reshuffle':'アンソロピックとコアウィーブ、ナスダック100入替',
+ 'Netflix pays $3.5 billion for World Cup streaming rights':'ネットフリックス、W杯放映権で35億ドル',
+ "Fed's Waller says more tightening may be needed in 2027":'FRB、利上げと追加引き締め示唆です',
 };
 export const summarize=async c=>{const title=JA[c.title]??`${c.title.split(/\s+/)[0]}のニュース`;
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:c.publisher??'CNBC',content:`${title}と報じられました。市場の反応も伝えています。\n${Q}`,date:'2026年12月'},
@@ -54,9 +60,10 @@ export const EDITIONS=[
  {day:'2026-12-09',now:'2026-12-08T23:20:00Z',session:'2026-12-08',moves:{...idx('2026-12-07',-0.6,-1.4,-0.6),stocks:{NVDA:stock('2026-12-07',-3.4,2.4)}},
   stories:[row('Stocks slip as investors brace for Fed decision','2026-12-08T20:30:00.000Z'),row('Treasury yields hold near highs before Fed meeting','2026-12-08T18:00:00.000Z'),
    row('Nvidia shares fall after report of China antitrust probe','2026-12-08T16:00:00.000Z',{tickers:['NVDA'],lane:'company'})]},
- {day:'2026-12-10',now:'2026-12-09T23:20:00Z',session:'2026-12-09',moves:{...idx('2026-12-08',-1.2,-2.1,-1.3),stocks:{MU:stock('2026-12-08',4.6,2.8)}},
+ {day:'2026-12-10',now:'2026-12-09T23:20:00Z',session:'2026-12-09',moves:{...idx('2026-12-08',-1.2,-2.1,-1.3),stocks:{MU:stock('2026-12-08',4.6,2.8),TSLA:stock('2026-12-08',5.6,3.1)}},
   stories:[row('Fed raises rates by a quarter point, signals two more hikes in 2027','2026-12-09T19:05:00.000Z'),row('Nasdaq falls as Fed signals more hikes ahead','2026-12-09T20:40:00.000Z'),
-   row('Micron shares climb after Japan plant subsidy approval','2026-12-09T17:00:00.000Z',{tickers:['MU'],lane:'company'})]},
+   row('Micron shares climb after Japan plant subsidy approval','2026-12-09T17:00:00.000Z',{tickers:['MU'],lane:'company'}),
+   row('Tesla and SpaceX restart merger talks, people familiar say','2026-12-09T17:30:00.000Z',{tickers:['TSLA'],lane:'company'})]},
  {day:'2026-12-11',now:'2026-12-10T23:20:00Z',session:'2026-12-10',moves:{...idx('2026-12-09',-1.6,-3.1,-1.7),stocks:{AVGO:stock('2026-12-09',4.8,2.5),NVDA:stock('2026-12-09',-3.5,2.5)}},
   stories:[row('Stocks fall as US consumer prices jump more than expected, CPI report shows','2026-12-10T16:30:00.000Z'),
    row('Broadcom beats estimates as AI revenue rises','2026-12-09T21:20:00.000Z',{tickers:['AVGO'],lane:'company'}),
@@ -68,4 +75,13 @@ export const EDITIONS=[
    row('Broadcom stock slides as gross margin worries linger after results','2026-12-11T18:30:00.000Z',{tickers:['AVGO'],lane:'company'}),
    row('U.S. Stocks Mixed as Major Indexes Slide for the Week','2026-12-11T21:31:00.000Z',{publisher:'WSJ'}),
    row('NY Fed to restart reserve management purchases','2026-12-11T20:49:00.000Z',{publisher:'Reuters'})]},
+ // Saturday's edition (owner, Dec 13): no session numbers; the Tesla–SpaceX saga again (published on 12/10), Anthropic's Nasdaq-100
+ // entry told alone and as the swap with CoreWeave (Bloomberg, 12/12 10:43 JST), Netflix's World Cup rights, and a Fed story whose
+ // Japanese headline ends in 「です」.
+ {day:'2026-12-13',now:'2026-12-12T16:00:00Z',session:'2026-12-11',moves:null,
+  stories:[row('Anthropic to join Nasdaq-100 on December 21','2026-12-12T02:30:00.000Z'),
+   row('Anthropic, CoreWeave swap places in Nasdaq-100 reshuffle','2026-12-12T01:43:00.000Z',{tickers:['CRWV'],publisher:'Bloomberg'}),
+   row('Netflix pays $3.5 billion for World Cup streaming rights','2026-12-12T05:00:00.000Z',{tickers:['NFLX'],lane:'company'}),
+   row('SpaceX and Tesla merger talks collapse as Musk walks away','2026-12-12T06:00:00.000Z',{tickers:['TSLA'],lane:'company'}),
+   row("Fed's Waller says more tightening may be needed in 2027",'2026-12-12T04:00:00.000Z')]},
 ];

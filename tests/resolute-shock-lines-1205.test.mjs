@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {redoLineIssues,stanceRepeats,STANCE_KEYS,STANCE,REDO_RECENT_DAYS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX} from '../lib/resolute/shock-redo.ts';
 import {SUMMARY_QUESTION,parseRiskArticle} from '../lib/resolute/risk.ts';
 import {draftRizel,draftTitle,recentRedoLines,runRedoMail,buildRedoPlan,REDO_RIZEL_INSTRUCTIONS,REDO_TITLE_RULE,REDO_TITLE_INSTRUCTIONS} from '../services/resolute-api/shock-redo.mjs';
+import {SUMMARY_STYLE_RULE} from '../lib/resolute/summary-style.ts';
 import {hash} from '../services/resolute-api/risk-store.mjs';
 
 // The owner's Dec 5 mail: the same advice in both stories, today and yesterday (「毎回変えないと話にならん」).
@@ -106,6 +107,6 @@ test('Dec 5: the headline redraft path, then the fallback; the summary prompt ge
  let extra=null;
  const summarize=async(c,_p,_n,_f,o)=>{extra=o.extraInstructions;return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title:'Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念',source:'CNBC',content:`OpenAIの売上の伸びが鈍ったと報じられ、半導体株が売られました。\n${Q}`,date:'2026年12月5日'},en:{title:c.title,source:'CNBC',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 4, 2026'}});};
  const built=await buildRedoPlan({feed,now,moves,judge,summarize,retitle:async({title:t})=>({title:redoTitleFallback(t),by:'fallback'}),draft:async()=>({ja:FRESH,en:'x',by:'ai'})});
- assert.equal(extra,REDO_TITLE_RULE);
+ assert.equal(extra,REDO_TITLE_RULE+SUMMARY_STYLE_RULE,'the headline rule and the summary style rule (owner, Dec 13)');
  assert.equal(built.candidates[0].ja.title,'OpenAIの売上減速報道でAI投資懸念');assert.equal(built.diagnostics.titleFixes.fallback,1);
 });
