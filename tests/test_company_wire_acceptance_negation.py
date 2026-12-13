@@ -79,6 +79,20 @@ class WorkerTests(unittest.TestCase):
             stored = db.execute('SELECT title_ja FROM company_wire_article_ja').fetchall()
         self.assertEqual([r[0] for r in stored], ['市場は大混乱、だがケビン・ウォーシュ氏は気にしない'])
 
+    def test_headline_given_up_on_negation_gets_its_attempts_back_once(self):
+        self.store(WARSH)
+        refused = replying('市場は大混乱、だがケビン・ウォーシュ氏は気にしない')
+        with company_wire.connect(self.path) as db:
+            article = db.execute('SELECT article FROM company_wire').fetchone()[0]
+            company_wire.schema_translation(db)
+            db.execute("INSERT INTO company_wire_article_attempts(article,attempts,next_at,reason) VALUES(?,3,0,'changed-negation')", (article,))
+            db.commit()
+        self.assertEqual(company_wire.run_once(self.path, transport=refused, env=ENV, now_ts=self.at.timestamp() + 3600)[0], 'done')
+        with company_wire.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_wire_article_ja').fetchone()[0], 1)
+            # Only once: a later give-up stays given up.
+            self.assertEqual(company_wire.retry_negation_once(db, self.at.timestamp() + 7200), 0)
+
     def test_all_rejected_log_names_the_check(self):
         self.store('Nvidia shares rise after earnings beat')
         send = replying('エヌビディア株は上昇しない')

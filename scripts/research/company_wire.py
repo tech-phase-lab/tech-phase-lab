@@ -1196,6 +1196,25 @@ def apply_reviewed_corrections(db):
     return changed
 
 
+def retry_negation_once(db, now_ts):
+    """Once (Dec 13): headlines given up on because the copy-negated rule refused "fine with" written in the negative (気にしない,
+    問題ではない; see factual_validation.ACCEPTANCE_JA) get their three attempts back, so they are translated under the corrected
+    check. Only articles still inside the public window, untranslated, whose last rejection was changed-negation. Logs and returns
+    how many (a count only)."""
+    schema_watch(db)
+    if db.execute("SELECT 1 FROM company_wire_watch WHERE key='negation_retry_1213'").fetchone() is not None:
+        return 0
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=PUBLIC_HOURS)).isoformat()
+    articles = [r[0] for r in db.execute('''SELECT DISTINCT a.article FROM company_wire_article_attempts a
+      JOIN company_wire w ON w.article=a.article LEFT JOIN company_wire_article_ja j ON j.article=a.article
+      WHERE j.article IS NULL AND a.attempts>=? AND a.reason='changed-negation' AND w.published_at>=?''', (TRANSLATION_ATTEMPTS, since))]
+    db.executemany('DELETE FROM company_wire_article_attempts WHERE article=?', [(a,) for a in articles])
+    db.execute("INSERT OR IGNORE INTO company_wire_watch(key, value) VALUES('negation_retry_1213', ?)", (str(len(articles)),))
+    db.commit()
+    print(f'company-wire-negation-retry {len(articles)}', flush=True)
+    return len(articles)
+
+
 def clean_invisible_once(db):
     """Once (audit Dec 8, A2): remove invisible characters (INVISIBLE) from every stored headline, publisher, summary and Japanese
     field, so the rows saved before the change are clean for every reader. The key and article id are left as they are. Returns the
@@ -1365,6 +1384,7 @@ def translate_once(path, transport=None, env=None, now_ts=None, report=None):
     with connect(path) as db:
         schema_translation(db)
         clean_invisible_once(db)
+        retry_negation_once(db, now_ts)
         apply_reviewed_corrections(db)
         prefilter(db, now_ts)
         requeue_stale_translations(db, now_ts)
