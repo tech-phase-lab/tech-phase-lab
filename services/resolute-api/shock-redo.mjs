@@ -8,6 +8,7 @@ import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
 import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {COMPANY_STARS,plainTitleEnding,usedThemeLabels} from '../../lib/resolute/shock-redo.ts';
+import {summaryStyleIssues,repairSummaryStyle,SUMMARY_STYLE_RULE} from '../../lib/resolute/summary-style.ts';
 import {notNewsKind} from '../../lib/resolute/shock-news-kind.ts';
 import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
@@ -857,7 +858,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   if(block){hold.kept++;log(JSON.stringify({event:'RIZEL_SHOCK_SUMMARY_FALLBACK',day,articleId:c.id,reason,state:'kept',why:block}));return {copy:null};}
   if(hold.retried<REDO_SUMMARY_RETRIES&&!overdue()){
    hold.retried++;const why={};let a=null;
-   try{a=await summarize(c,budgetPool,now,fetcher,{why,log,run:{backstops:1},japaneseTitle:false,extraInstructions:REDO_TITLE_RULE+SUMMARY_GROUNDED_RETRY});}catch{a=null;}
+   try{a=await summarize(c,budgetPool,now,fetcher,{why,log,run:{backstops:1},japaneseTitle:false,extraInstructions:REDO_TITLE_RULE+SUMMARY_STYLE_RULE+SUMMARY_GROUNDED_RETRY});}catch{a=null;}
    const copy=await copyOf(c,a);
    log(JSON.stringify({event:'RIZEL_SHOCK_SUMMARY_RETRY',day,articleId:c.id,reason,state:copy?'ok':'held',...(copy?{}:{again:why.reason??'not-japanese'})}));
    if(copy){hold.retryOk++;return {copy};}
@@ -867,12 +868,15 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
   return {copy,store:copy?{withheld:reason,fallbackTitle:copy.ja.title}:null};
  };
  const summaryOf=async(c,{important=false}={})=>{
-  const known=cache.get('summary',c);
+  let known=cache.get('summary',c);
+  // Owner, Dec 13: a cached summary whose style a rule cannot fix (summary-style.ts) is written again (while the run has time); one a
+  // rule can fix is fixed.
+  if(known&&known.ja&&typeof known.ja.content==='string'){const fixed=repairSummaryStyle(known.ja.content);if(summaryStyleIssues(fixed).length&&!overdue())known=null;else if(fixed!==known.ja.content)known={...known,ja:{...known.ja,content:fixed}};}
   if(known&&known.ja&&japaneseSummary(known.ja)){const ja=await fixTitle(c,known.ja);if(ja!==known.ja&&japaneseSummary(ja)){cache.put('summary',c,{ja,en:known.en});await cache.flush?.();return {ja,en:known.en};}return {ja:known.ja,en:known.en};}
   // A fallback of an earlier run of the day: rebuilt with this run's numbers, no model call.
   if(important&&typeof known?.fallbackTitle==='string'&&!summaryHoldBlock(c,known.withheld)){const copy=await fallbackOf(c,known.withheld,known.fallbackTitle);if(copy)return copy;}
   if(overdue()){late.summaries++;return null;}
-  summaries++;const why={};let a=null;try{a=await summarize(c,budgetPool,now,fetcher,{why,log,run:{backstops:2},japaneseTitle:false,extraInstructions:REDO_TITLE_RULE});}catch{a=null;}
+  summaries++;const why={};let a=null;try{a=await summarize(c,budgetPool,now,fetcher,{why,log,run:{backstops:2},japaneseTitle:false,extraInstructions:REDO_TITLE_RULE+SUMMARY_STYLE_RULE});}catch{a=null;}
   let copy=await copyOf(c,a),store=copy;
   if(!copy&&important){const r=await rescueHeld(c,why.reason??'not-japanese');copy=r.copy;store=r.store??copy;}
   cache.put('summary',c,store??{withheld:why.reason??'not-japanese'});await cache.flush?.();return copy;
@@ -1385,7 +1389,10 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
  const removed=ownerRemovedIds(row);
  let plan=(Array.isArray(row?.planned)?row.planned:[]).filter(p=>!removed.has(p?.id));
  if(Array.isArray(row?.picks)&&row.picks.length){try{const own=ownerEntries(row);parsePicks(row.picks,[...stored,...added]);plan=[...own,...plan.filter(p=>!own.some(o=>o.id===p.id))];}catch{/* the plan */}}
- const items=plan.map(p=>{const c=stored.find(x=>x.id===p.id);
+ // Owner, Dec 13: 内容 is the summary only — the closing question is not part of it — and its style is fixed by rule (summary-style.ts).
+ const clean=c=>{const q=SUMMARY_QUESTION.ja,qe=SUMMARY_QUESTION.en,j=String(c.ja.content??'').trim(),e=String(c.en.content??'').trim();
+  return {...c,ja:{...c.ja,content:repairSummaryStyle((j.endsWith(q)?j.slice(0,-q.length):j).trim())},en:{...c.en,content:(e.endsWith(qe)?e.slice(0,-qe.length):e).trim()}};};
+ const items=plan.map(p=>{const s0=stored.find(x=>x.id===p.id),c=s0?clean(s0):s0;
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});
    return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:asRizel(p.rizel)});
@@ -1502,7 +1509,11 @@ export async function retryRedoDay({env=process.env,realNow=new Date(),pool,read
  try{
   const now=new Date(runAt),edition=editionAt(now);
   const row=(await pool.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0]??null;
-  const {built,planned,extra,cache}=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+  const run=await buildRedoRun({mode:'final',pool,row,day,readFeed,readMoves:buildMoves,now,budgetPool,fetcher,readSources,build,log,readRecent,readPrevious,readStored});
+  const {built,extra,cache}=run;let planned=run.planned;
+  // A replacement of a published day the owner answered (owner, Dec 13: republish 12/13 with stories 1 and 2) never brings in a new
+  // story: only the stories of the stored final plan and the owner's picks, the owner's removals left out (summaries and lines rebuilt).
+  if(replacing&&Array.isArray(row?.planned)&&Array.isArray(row?.picks)&&row.picks.length){const keep=new Set([...row.planned.map(p=>p?.id),...(Array.isArray(row?.picks)?row.picks.map(p=>p?.id):[])]);planned=planned.filter(p=>keep.has(p.id));}
   // The rebuilt plan is stored (the owner page and the owner mail read it); the day stays marked as published.
   await pool.query(`INSERT INTO resolute.shock_candidates(day,state,candidates,planned,built_at,published_at) VALUES($1::date,'ready',$2::jsonb,$3::jsonb,$4,$4)
    ON CONFLICT(day) DO UPDATE SET state='ready',candidates=EXCLUDED.candidates,planned=EXCLUDED.planned,built_at=EXCLUDED.built_at,published_at=COALESCE(resolute.shock_candidates.published_at,EXCLUDED.published_at)`,
