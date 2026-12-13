@@ -43,7 +43,11 @@ TICKER = re.compile(r"(?<![A-Za-z])[A-Z]{2,5}(?![A-Za-z])")
 PLURAL_TICKER = re.compile(r"(?<![A-Za-z])([A-Z]{2,5})s(?![A-Za-z])")
 # Common abbreviations that English may write out in full; tickers and company names have no such spelling and must stay.
 SPELLED_TERMS = {"CEO": r"\bchief executive", "CFO": r"\bchief financial officer", "ETF": r"\bexchange[- ]traded funds?\b",
-                 "GDP": r"\bgross domestic product\b", "AI": r"\bartificial intelligence\b"}
+                 "GDP": r"\bgross domestic product\b", "AI": r"\bartificial intelligence\b",
+                 # Dec 13 (owner: the 12/5 and 12/12 issues had no English): the schedule's 「米国CPI（消費者物価指数）」 is rightly "U.S. Consumer
+                 # Price Index", which failed changed-names, was asked once more, failed again and left the whole issue in Japanese.
+                 "CPI": r"\bconsumer price index\b", "PPI": r"\bproducer price index\b", "PCE": r"\bpersonal consumption expenditures?\b",
+                 "FOMC": r"\b(?:federal open market committee|fed|federal reserve)\b"}
 POLICY = """You translate one issue of a Japanese weekly newsletter on U.S. tech and semiconductor stocks ("週刊 Tech Phase PRO", in English
 "PRO Weekly", written by Rizel) into clear, natural English for individual investors.
 
@@ -275,6 +279,7 @@ def _calls_today(db, now):
     return db.execute("SELECT COUNT(*) FROM llm_usage WHERE lane=? AND at>=?", (LANE, now - 86400)).fetchone()[0]
 
 
+TIMEOUT = 480  # seconds for one request: a whole issue at 240 s could time out with a reasoning model (Dec 13)
 RETRY_AFTER = 600  # seconds before a failed request is tried once more (owner, Dec 1)
 # The checks' version. A 'checks' result made by an earlier version is asked once more (Dec 1: issue 1 failed on 11/20 vs Nov 20, 3四半期 vs
 # Q3 and "may" read as May). Change it only when the checks change; every 'checks' issue then gets one more request, within the limits.
@@ -282,8 +287,18 @@ CHECKS_VERSION = weekly_issues.CHECKS_VERSION
 
 
 def _rechecked(row):
-    """A 'checks' result from an earlier version of the checks (asked once more)."""
-    return row["en_state"] == "checks" and row["en_checks_version"] != CHECKS_VERSION
+    """Asked once more: a 'checks' result from an earlier version of the checks, or (Dec 13) a published issue whose requests all failed under
+    an earlier version (a corrected checker or transport gives every issue left without English one more round, never more)."""
+    if row["en_checks_version"] == CHECKS_VERSION:
+        return False
+    return row["en_state"] == "checks" or (row["en_state"] == "failed" and row["status"] == "published" and not row["archived_at"])
+
+
+PUBLISHED_EXTRA = 3  # a published issue's round may go past the daily limit by this much (Saturday's remade drafts used it up, Dec 13)
+
+
+def _limit(row, limit):
+    return limit + PUBLISHED_EXTRA if row["status"] == "published" else limit
 
 
 def _ask(issue, wanted, model, key, transport, db, issue_id, now):
@@ -326,14 +341,15 @@ def translate(db, issue_id, transport=None, env=None, now=None):
     failures = row["en_failures"] if same else 0
     if same and (row["en_state"] == "checks" or failures >= weekly_issues.MAX_FAILURES):
         return "given-up"
+    limit = _limit(row, limit)
     if _calls_today(db, now) >= limit:
         return "limit"
     with db:
-        db.execute("UPDATE weekly_issues SET en_attempt=?,en_state='failed',en_failures=?,en_retry_at=?,en_kept='' WHERE id=?",
-                   (source, failures + 1, now + RETRY_AFTER, issue_id))
+        db.execute("UPDATE weekly_issues SET en_attempt=?,en_state='failed',en_failures=?,en_retry_at=?,en_kept='',en_checks_version=? WHERE id=?",
+                   (source, failures + 1, now + RETRY_AFTER, CHECKS_VERSION, issue_id))
     answers = {}
     paths = [path for path, _ in segments(issue)]
-    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=240, attempts=1))
+    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=TIMEOUT, attempts=1))
     if paths:
         try:
             answers = _ask(issue, set(paths), model, key, transport, db, issue_id, now)
@@ -404,7 +420,7 @@ def run_pending(db_path, transport=None, env=None, now=None):
         config = configuration(env)
         if config is None:
             return "off"
-        if _calls_today(db, now) >= config[2]:  # quietly: the limit is checked again in translate, and no line every minute
+        if _calls_today(db, now) >= _limit(row, config[2]):  # quietly: the limit is checked again in translate, and no line every minute
             return "limit"
         label = f"number={row['number']}" if row["number"] is not None else "draft"
         print(f"weekly-en-start {label} why={why}", flush=True)

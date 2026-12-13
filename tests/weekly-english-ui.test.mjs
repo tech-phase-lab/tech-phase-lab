@@ -53,11 +53,14 @@ test("the past-issues list uses the English headline for EN readers; the owner's
   assert.match(read("app/api/research/weekly-issues/route.ts"), /member\.plan !== "pro" && !member\.isAdmin/);
 });
 
-test("the monitor makes the English edition after each generated draft and on publication, in the background, once per Japanese", () => {
+test("the monitor makes the English edition after each generated draft and on publication, in the background, in bounded rounds", () => {
   const generator = read("scripts/research/weekly_generator.py"), service = read("scripts/research/service.py"), issues = read("scripts/research/weekly_issues.py");
   assert.match(generator, /weekly_translate\.translate\(db, item\["id"\], translate_transport, env\)/);
   assert.match(service, /weekly_translate\.run_pending\(self\.db_path\)/);
-  assert.match(issues, /if english_edition\(row\) is None and row\["en_attempt"\] != fingerprint\(row_issue\(row\)\):\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted' WHERE id=\?", \(issue_id,\)\)/);
+  // Dec 13 (owner: every issue gets its English by itself): a publication without English gives the issue one fresh round of its own; the
+  // round itself stays bounded (a request, one retry, one recheck: weekly_issues.MAX_FAILURES and the 'checks' state).
+  assert.match(issues, /if english_edition\(row\) is None:\n\s+db\.execute\("UPDATE weekly_issues SET en_state='wanted',en_attempt='',en_failures=0,en_retry_at=0,en_kept='' WHERE id=\?", \(issue_id,\)\)/);
+  assert.match(issues, /^MAX_FAILURES = 2\b/m);
 });
 
 test("the owner's line names the automatic retry and the texts that failed the checks twice (owner, Dec 1)", () => {
