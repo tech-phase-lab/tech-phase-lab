@@ -198,10 +198,14 @@ def schedule_events(path=SCHEDULE_PATH):
     for event in events:
         try:
             moment = datetime.fromisoformat(event["at"].replace("Z", "+00:00"))
-            key = (moment.astimezone(JST).date().isoformat(), weekly_generator.plain_title(event["titleJa"]))
+            day = moment.astimezone(JST).date().isoformat()
+            # The name as the generator writes it now (「米国PPI」, Dec 13) and as stored issues have it (「米国PPI（生産者物価指数）」).
+            names = {weekly_generator.plain_title(event["titleJa"]),
+                     re.sub(r"\s{2,}", " ", weekly_generator.MONTH_IN_TITLE.sub("", event["titleJa"])).strip()}
         except (KeyError, ValueError, AttributeError, TypeError):
             continue
-        found.setdefault(key, set()).add(moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        for name in names:
+            found.setdefault((day, name), set()).add(moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     return {key: next(iter(moments)) for key, moments in found.items() if len(moments) == 1}
 
 
