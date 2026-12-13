@@ -157,7 +157,40 @@ export function commandsReader(ja: string): boolean {
 }
 export type RedoLineFacts = { title: string; summary: string; titleEn?: string; measured?: readonly string[]; wraps?: readonly string[]; others?: readonly string[];
   /** The lines of the recent editions (the last REDO_RECENT_DAYS days): their advice is not repeated (stanceRepeats). */
-  recent?: readonly string[] };
+  recent?: readonly string[];
+  /** The published lines of the previous editions on the same kind of story (company / market): their advice theme is not repeated
+   * (lineThemes, owner Dec 13). */
+  recentSameKind?: readonly string[] };
+// ---- The advice theme (owner, Dec 13: lines 2 and 3 of the 12/13 final both said 「比重が偏っていないか確かめる」). ----
+/** What a line advises, by theme: one line per theme in an edition, and not the theme of the same kind of story in the previous 3
+ * editions. The order is the priority of the primary theme (a concrete check outranks the framing around it). */
+export const LINE_THEMES: readonly (readonly [string, RegExp, string])[] = [
+  ['allocation', /配分|比重|偏り|偏って|偏ら|比率|割合|持ち分|ポートフォリオ|持ち株の(?:中身|構成)|業種の重み/, '配分・比重・偏りの確認'],
+  ['cash', /現金|余力|守り/, '現金・余力・守り'],
+  ['rules', /ルール|上限|手順|決めた(?:金額|水準)/, '自分のルール・上限・手順'],
+  ['continue', /積立|持ち続け|保有を続け|そのまま(?:持|続け)/, '積立・保有を続ける'],
+  ['nothing', /何もしな|動かな|やることは|やること(?:が|も)?(?:ない|ありません|特に)/, '今日やることはない'],
+  ['horizon', /一日で答え|一日分|長い目|年単位|数年|時間軸|一コマ|流れの中/, '時間軸・長い目で見る'],
+  ['wait', /追いかけ|追わ|飛びつ|急いで|急が|慌て|見送|続報|出そろう|待つ|待ち/, '急がず待つ・追いかけない'],
+];
+/** Every theme a line touches, read from its stance sentences (STANCE; the whole line when none). */
+export function lineThemes(ja: string): string[] {
+  const t = typeof ja === 'string' ? ja.normalize('NFKC') : '';
+  const stance = JA_SENT(t).filter(x => STANCE.test(x)).join('') || t;
+  return LINE_THEMES.filter(([, re]) => re.test(stance)).map(([k]) => k);
+}
+/** The line's advice theme: the first of LINE_THEMES it touches, or null. */
+export const lineTheme = (ja: string): string | null => lineThemes(ja)[0] ?? null;
+/** The theme this line shares with ``prior`` lines (the same primary theme), as a list ([] or [theme]). */
+export function themeRepeats(ja: string, prior: readonly string[]): string[] {
+  const mine = lineTheme(ja);
+  return mine && prior.some(p => typeof p === 'string' && lineTheme(p) === mine) ? [mine] : [];
+}
+/** The themes the given lines already use, described in Japanese for the model (bannedThemes). */
+export function usedThemeLabels(lines: readonly string[]): string[] {
+  const used = new Set(lines.map(l => lineTheme(l)).filter(Boolean));
+  return LINE_THEMES.filter(([k]) => used.has(k)).map(([k, , label]) => `${k}: ${label}`);
+}
 /** The good examples' own phrases (owner, Dec 3: 「意識しすぎて同じ内容にならないように」): a drafted line must not copy them word for word. */
 export const EXAMPLE_COPY = /自分のルールを見返して|冷静に対処しましょう/;
 /** A restrictive or absolute limit on what the reader does (owner, Dec 6: 「保有比率と現金の余力だけ確認してください」 reads as too
@@ -342,6 +375,9 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
   if (titleEcho(ja, facts)) codes.push('title-echo');
   // The same advice as another line of the day or of the recent editions (owner, Dec 5).
   if (stanceRepeats(ja, [...(facts.others ?? []), ...(facts.recent ?? [])], `${facts.title} ${facts.summary}`).length) codes.push('stance-repeat');
+  // The same advice theme as another line of the edition, or as a line on the same kind of story in the previous editions (owner, Dec 13).
+  if (themeRepeats(ja, facts.others ?? []).length) codes.push('theme-repeat');
+  if (themeRepeats(ja, facts.recentSameKind ?? []).length) codes.push('theme-recent');
   return [...new Set(codes)];
 }
 
@@ -394,6 +430,15 @@ export function namesCompany(title: string, company: { ticker: string; name: str
 /** Vague coined words that stand in for the companies' names (owner, Dec 8: 「メガマージャー」 says nothing about who). */
 export const COINED_TITLE_WORDS = /メガ(?:マージャー|ディール|合併|再編)|ビッグディール|超大型(?:合併|買収|案件)|大型案件/;
 const COINED_PLAIN: [RegExp, string][] = [[/メガ(?:マージャー|合併)|超大型合併/g, '合併'], [/メガディール|ビッグディール|超大型案件|大型案件/g, '取引'], [/超大型買収/g, '買収'], [/メガ再編/g, '再編']];
+/** Owner, Dec 13 (「FRB、利上げと追加引き締め示唆です」): a headline ends in a noun or a plain form, never 「です／ます」. */
+export const POLITE_TITLE_END = /(?:です|でした|ます|ました|ません|でしょう)[。！]?$/u;
+/** The polite ending cut by rule where the rest stays a headline: 「〜示唆です」→「〜示唆」, 「〜上昇しました」→「〜上昇」. Unchanged otherwise. */
+export function plainTitleEnding(title: string): string {
+  if (typeof title !== 'string') return title;
+  const t = title.trim().replace(/[。！]$/u, '');
+  const out = t.replace(/(?<=[\p{Script=Han}\p{Script=Katakana}ー%％\d])(?:しました|しています|します|です|でした)$/u, '');
+  return out !== t && [...out].length >= 4 ? out : title;
+}
 export function redoTitleIssues(title: unknown, company: TitleCompany | readonly TitleCompany[] | null = null): string[] {
   if (typeof title !== 'string' || !title.trim()) return ['empty'];
   const raw = title.trim(), t = raw.normalize('NFKC'), codes: string[] = [];
@@ -404,6 +449,7 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (TITLE_SPACE.test(raw)) codes.push('space');
   if (TITLE_COLON.test(t)) codes.push('speaker');
   if (TITLE_WHY.test(t)) codes.push('why');
+  if (POLITE_TITLE_END.test(t)) codes.push('polite');
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
   return codes;
 }
@@ -474,10 +520,10 @@ export function choosePublished<T extends RedoItem>(ranked: readonly T[], gate: 
 // ---- Every edition publishes (owner, Dec 7: the 12/7 edition published nothing). ----
 /** The line codes that only say the line repeats another line (of the day or of the recent days). When the strict pass planned
  * nothing, the rescue pass accepts a line that breaks only these; every other RIZEL rule still applies. */
-export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat'];
+export const SOFT_LINE_CODES: readonly string[] = ['stance-repeat', 'ending-repeat', 'opening-repeat', 'theme-repeat', 'theme-recent'];
 /** The repeat codes that compare a line with the edition's own other lines: never published twice in one edition (owner, Dec 8
  * follow-up: 「同じ版で書き出しも語尾も同じ一言を出さない」). */
-export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat'];
+export const EDITION_REPEAT_CODES: readonly string[] = ['ending-repeat', 'opening-repeat', 'theme-repeat'];
 export const onlySoftCodes = (codes: readonly string[]) => codes.length > 0 && codes.every(c => SOFT_LINE_CODES.includes(c));
 /** A rescued story was not confirmed as the cause of a measured move: ★3 at most (★4 / ★5 only from the large-cap close). */
 export const RESCUE_MAX_STARS = 3;
@@ -547,7 +593,9 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
   const kept: PlanEntry[] = [];
   for (const e of first) {
     const f = byId.get(e.id), ownerStars = e.owner?.stars === true;
-    if (e.owner?.picked || ownerStars || e.owner?.rizel) { kept.push({ ...e, stars: ownerStars ? e.stars : (f?.stars ?? e.stars) }); continue; }
+    // Owner, Dec 13: every story the owner kept (picked, re-starred, re-written, or left as it was) stays in the final plan; the ★ the
+    // owner set is kept, an untouched ★ follows the close when this run still rates the story.
+    if (e.owner) { kept.push({ ...e, stars: ownerStars || !f || f.stars === null ? e.stars : f.stars }); continue; }
     if (f && f.stars !== null) kept.push({ ...e, stars: f.stars, rizel: e.rizel ?? f.rizel });
     else if (e.kept) kept.push({ ...e });
   }
