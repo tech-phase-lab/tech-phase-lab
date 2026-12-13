@@ -461,6 +461,7 @@ Examples: "Why AMD, Micron, Sandisk and Nvidia stocks are falling in premarket t
 """ + japanese_names.policy_line() + translation_entities.prompt_line() + """
 Translate every clause of the headline, including a reversal or contrast ("days after saying it wouldn't", "despite", "but"): "Nvidia brings back Jensen Huang as CEO, days after saying it wouldn't" = 「エヌビディア、復帰させないと述べた数日後に一転、ジェンセン・フアン氏をCEOに復帰」, never only 「数日でCEO復帰」. Translate idioms by their meaning, not word by word: "a market reckoning" = 市場の厳しい調整, never 市場評価.
 Never add a fact or a word the headline does not state, for example 赤字 (losses) or 危機 (crisis). "Into the red" about shares or an index means the price fell (株価が下落), never 赤字, unless the headline is about results or losses: "Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red... KOSPI Retreats to the 5,100 Level Intraday" = 「エヌビディア急落を受けサムスン電子・SKハイニックス株も下落、KOSPIは取引時間中に5,100水準へ」. Translate slang by its meaning, never as a katakana loanword: "twitchy trading strategies" = 小さな変化に敏感に反応する取引戦略, never トゥイッチー.
+Owner, Dec 14: leave out an exchange-code bracket such as (NASDAQ:NVDA), (NYSE:IBM) or (KOSE:A000660) (「SKハイニックス株の…」, never 「SKハイニックス（KOSE:A000660）株の…」) and a trailing tag such as ": Full Interview", "(full interview)" or "- Transcript" (never 「：インタビュー全文」); the company name and the rest of the headline stay.
 Translate the headline to its end, every clause; never stop mid-sentence. When the headline says who said something ("..., lawmakers say"), write the speaker first and finish the sentence (「議員ら、〜と指摘」), never end with 「〜と議員ら」. A headline that ends on a particle or a comma is rejected.
 Write titles, roles, company and person names in correct standard Japanese: Vice President Vance = 副大統領ヴァンス (never 副社長, which is a company officer); a contract "award" = 受注 or 契約獲得 (受賞 is only for a prize); shares "withheld" for taxes = 納税のために差し引かれた株 (never 保留); short sellers = 空売り投資家; an "affair" = 不倫関係 (never 交際).
 Each titleJa and shortJa belongs only to the item with the same id: never use the wording or facts of another item in the batch.
@@ -1142,7 +1143,7 @@ def validated_translation(title_ja, title):
         raise ValueError('invalid-translation')
     import japanese_names
     # One spelling per person (PRO audit, Nov 29: ジェンセン・ファン and ジェンセン・フアン both appeared).
-    title_ja = japanese_names.person_spelling(title_ja.strip())
+    title_ja = japanese_names.person_spelling(clean_headline(title_ja.strip()))
     factual_validation.validate_numbers(title_ja, title)
     factual_validation.validate_semantics(title_ja, title)
     factual_validation.validate_acquisition(title_ja, title, 'ja', require_status=True)
@@ -1321,7 +1322,7 @@ def short_check(short_ja, title_ja):
     short_ja = visible(short_ja)
     if not isinstance(short_ja, str) or not short_ja.strip():
         return '', 'missing'
-    short_ja = short_ja.strip().rstrip('。.')
+    short_ja = clean_headline(short_ja.strip()).rstrip('。.')
     if '\x00' in short_ja or re.search(r'[\r\n]', short_ja):
         return '', 'multiline'
     if not re.search(r'[぀-ヿ㐀-鿿]', short_ja):
@@ -1656,6 +1657,29 @@ def public_feed(db, now_ts=None):
 SHOWN_TEXT = ('title', 'publisher', 'summary_en', 'title_ja', 'short_ja', 'short_en', 'summary_ja')
 
 
+# Owner, Dec 14 (ハイテク速報): a headline does not carry an exchange-code bracket (「SKハイニックス（KOSE:A000660）株の…」, "(NASDAQ:NVDA)")
+# or a trailing "full interview / transcript" tag (「…と発言：インタビュー全文」, ": Full Interview"), in English or Japanese. New
+# translations are cleaned when accepted (validated_translation, short_check); stored rows when shown (shown_row). A headline that
+# would be left empty is kept as it is.
+EXCHANGE_CODE = re.compile(r'\s*[(（]\s*[A-Z][A-Za-z]{1,9}\s*[:：]\s*[A-Z0-9][A-Za-z0-9.\-]{0,11}\s*[)）]\s*')
+TRAILING_TAG = re.compile(
+    r'\s*(?:[:：\-–—|]\s*|[(（]\s*)(?:インタビュー全文|会見全文|発言全文|全文|書き起こし|トランスクリプト'
+    r'|full interview|interview transcript|full transcript|transcript|full video)\s*[)）]?\s*$', re.I)
+
+
+def clean_headline(text):
+    """``text`` without exchange-code brackets and a trailing full-interview / transcript tag; the text itself when that leaves nothing."""
+    if not isinstance(text, str) or not text:
+        return text
+    cleaned = EXCHANGE_CODE.sub(lambda m: ' ' if m.start() and m.end() < len(m.string) and m.string[m.start() - 1].isascii()
+                                and m.string[m.end()].isascii() else '', text)
+    cleaned = TRAILING_TAG.sub('', cleaned).strip()
+    return cleaned or text
+
+
+CLEANED_TEXT = ('title', 'title_ja', 'short_ja', 'short_en')
+
+
 def shown_row(row):
     """A stored row as the feed shows it (audit Dec 8): its text without invisible characters (A2) and, for an article with reviewed
     Japanese (REVIEWED_CORRECTIONS, A1), that Japanese whatever is stored."""
@@ -1663,6 +1687,9 @@ def shown_row(row):
     for key in SHOWN_TEXT:
         if key in shown:
             shown[key] = visible(shown[key])
+    for key in CLEANED_TEXT:
+        if key in shown:
+            shown[key] = clean_headline(shown[key])
     if shown.get('title_ja'):
         shown.update(reviewed_fields(shown.get('article')))
     return shown
