@@ -192,6 +192,10 @@ test("Dec 12: uncovered companies, columns and subject-less headlines filed unde
   assert.equal(homeMarketNoise("Stocks Stabilize After Big Drop", ["MKT"], "大幅下落後に株価が安定", "Stocks steadied."), "no-subject");
   assert.equal(homeMarketNoise("Stocks Stabilize After Big Drop", ["MKT"], null, "Stocks steadied."), "no-subject");
   assert.equal(homeMarketNoise("Tech stocks stabilize after big drop", ["MKT"], "ハイテク株、大幅下落後に安定", "x"), null);
+  // Owner, Dec 14: a Fed official is the subject (WSJ on Kevin Warsh), in Japanese and in English.
+  const warsh = "Markets Are Freaking Out\u2014and That\u2019s Fine With Kevin Warsh";
+  assert.equal(homeMarketNoise(warsh, ["MKT"], "市場は大混乱、だがケビン・ウォーシュ氏は気にしない", "There are good reasons for the Fed to stay calm when tech stocks plunge."), null);
+  assert.equal(homeMarketNoise(warsh, ["MKT"], null, "There are good reasons for the Fed to stay calm when tech stocks plunge."), null);
   // Only market rows: a covered company's own news (filed under its ticker) is never judged by these rules.
   assert.equal(homeMarketNoise("Vail Is Hurtling Toward a Make-or-Break Winter", ["MTN"], "ベイルは冬の成否をかけ突進中", "the resort company"), null);
   assert.equal(homeMarketNoise("Micron agrees to buy a unit of a rival", ["MU", "MKT"], "マイクロン、同業の部門を買収", "x"), null);
