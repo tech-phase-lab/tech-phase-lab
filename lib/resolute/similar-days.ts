@@ -21,7 +21,7 @@ export type SimilarHistory = {
   recovered: number; minDays: number | null; maxDays: number | null;
   /** Up nights: similar days with a full month after them, how many were higher a month later, the range of those moves. */
   monthCount: number; higherAfterMonth: number; monthMin: number | null; monthMax: number | null;
-  /** Newest first, at most three. */
+  /** Newest first, at most three; on up nights only days with a month after them. */
   recent: SimilarDay[];
 };
 const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits;
@@ -63,7 +63,8 @@ export function similarDays(levels: readonly DailyClose[], session: string): Sim
     count: days.length,
     recovered: recoveredDays.length, minDays: recoveredDays.length ? Math.min(...recoveredDays) : null, maxDays: recoveredDays.length ? Math.max(...recoveredDays) : null,
     monthCount: month.length, higherAfterMonth: month.filter(v => v > 0).length, monthMin: month.length ? Math.min(...month) : null, monthMax: month.length ? Math.max(...month) : null,
-    recent: days.slice(-3).reverse(),
+    // Up nights: only days whose month after is known (never a day less than a month ago).
+    recent: (direction === 'up' ? days.filter(d => d.monthAfterPercent !== null) : days).slice(-3).reverse(),
   };
 }
 

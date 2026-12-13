@@ -42,8 +42,8 @@ test("the loss limit and the per-stock cap are shares of the invested amount eve
   const plan = { tolerancePct: 30, perStockCapPct: 10, reserveMonths: 6, buyLines: [] };
   const facts = tonightFacts({ direction: "down", index: "nas100", movePct: -3, plan, settings: null });
   const note = id => facts.notes.find(n => n.id === id);
-  assert.deepEqual(note("tolerance"), { id: "tolerance", ja: "許容できる下落は、投資額の−30%と決めています", en: "Your loss limit is −30% of your investments" });
-  assert.deepEqual(note("cap"), { id: "cap", ja: "1銘柄は投資額の10%までと決めています", en: "You keep each stock to 10% of your investments" });
+  assert.deepEqual(note("tolerance"), { id: "tolerance", ja: "許容できる下落は、投資額の−30%", en: "Your loss limit is −30% of your investments" });
+  assert.deepEqual(note("cap"), { id: "cap", ja: "1銘柄は投資額の10%まで", en: "You keep each stock to 10% of your investments" });
   assert.ok(!/資産の|of assets|of your assets/.test(read("../app/resolute/home/rules-alerts.tsx") + read("../app/resolute/wall/screen.tsx")));
   assert.match(read("../lib/resolute/diagnosis-copy.ts"), /q11: \{ text: "What percentage drop in your investments would feel painful\?"/);
 });

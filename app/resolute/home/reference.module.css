@@ -160,7 +160,8 @@
 .picBook { width:62px; height:88px; border:1px solid #b8975a; outline:1px solid #b8975a55; outline-offset:-5px; background:linear-gradient(160deg,#1d2b4a,#0e1730); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; box-shadow:4px 6px 14px rgba(0,0,0,.55); position:relative; }
 .picBook::after { content:""; position:absolute; right:8px; top:-2px; width:5px; height:16px; background:var(--gold); }
 .picBook b { margin:0!important; font-family:var(--serif); font-size:7px!important; letter-spacing:.2em; color:var(--gold2); }
-.picBook i { font-style:normal; width:18px; height:18px; border:1px solid var(--gold); transform:rotate(45deg); display:grid; place-items:center; font-size:8px; color:var(--gold2); }
+.picBook i { font-style:normal; width:18px; height:18px; position:relative; display:grid; place-items:center; font-size:8px; line-height:1; color:var(--gold2); }
+.picBook i::before { content:""; position:absolute; inset:0; border:1px solid var(--gold); transform:rotate(45deg); }
 .picPhone { width:64px; height:96px; border-radius:12px; border:1px solid #3a4760; background:linear-gradient(180deg,#1a2640,#0e1626); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; text-align:center; line-height:1.25; }
 .picPhone b { margin:0!important; font-size:14px!important; color:var(--ink)!important; font-family:var(--serif); }
 .picPhone small { font-size:5px; letter-spacing:.2em; color:var(--gold); }
