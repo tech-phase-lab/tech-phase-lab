@@ -79,6 +79,7 @@
 .days li b { flex:none; font-family:var(--serif); font-size:20px; font-weight:500; color:var(--green); }
 .bigDays li b { font-size:24px; }
 .days li b.notYet { font-family:inherit; font-size:13px; color:var(--sub); }
+.recentHead { margin:0 0 -6px; font-size:12px; color:var(--sub); }
 
 /* (4) Your record so far. */
 .count { margin:0; display:flex; align-items:baseline; gap:8px; }
@@ -105,6 +106,8 @@
 
 /* PC: 2 × 2. Each row's two panels share one height (grid rows stretch). */
 .pc .grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:24px; align-items:stretch; }
+/* Three cards (no 「今日と似た日」 on a small move): the last one spans the row. */
+.pc .three > :last-child { grid-column:1 / -1; }
 /* 「戻るまで」 (owner pack audit-fixes-1208 §C1): the range 「1日〜約1年6か月」 on one line on a PC; the third tile is as wide as its value. */
 .pc .tiles { grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(max-content,1.4fr); }
 .pc .card { padding:22px 24px; }

@@ -29,6 +29,18 @@ export function tonightMove(snapshot: ThermometerSnapshot | undefined, index: To
  * Unknown: 深呼吸. 過去の下落 stays one tap away. */
 export function tonightVideo(direction: TonightDirection | null): number { return direction === 'down' ? 1 : 0; }
 
+// ---------- 今日と似た日 ----------
+/** Owner, Dec 13: the card is not shown on a night that moved less than 2.0% either way (exactly 2.0 is shown). The first open's past
+ * big falls and the not-ready line (no history yet) are shown as before. */
+export const SIMILAR_MIN_MOVE = 2;
+export function similarCardShown(history: { changePercent: number } | null | undefined, firstOpenDrops: boolean): boolean {
+  return firstOpenDrops || !history || Math.abs(history.changePercent) >= SIMILAR_MIN_MOVE;
+}
+/** Up nights (owner, Dec 13): the three tiles count only similar days with a month after them, so they add up. */
+export function similarUpCounts(h: { monthCount: number; higherAfterMonth: number }) {
+  return { similar: h.monthCount, higher: h.higherAfterMonth, lower: h.monthCount - h.higherAfterMonth };
+}
+
 // ---------- これまでのあなた ----------
 export type TonightAnswer = 'done' | 'skipped' | 'unsure';
 export const TONIGHT_ANSWERS: readonly TonightAnswer[] = ['done', 'skipped', 'unsure'];
@@ -102,9 +114,9 @@ export const FIXED_QUESTIONS: Copy[] = [
 export function tonightFacts(input: { direction: TonightDirection; index: TonightIndex; movePct: number; plan: Pick<PlanInput, 'tolerancePct' | 'perStockCapPct' | 'reserveMonths' | 'buyLines'> | null;
   settings: Pick<NotificationSettings, 'watchItems' | 'surgeCapPct' | 'deliveryHourJst' | 'morningEnabled'> | null }): TonightFacts {
   const { plan, settings } = input, notes: TonightNote[] = [];
-  if (plan?.tolerancePct) notes.push({ id: 'tolerance', ja: `許容できる下落は、投資額の−${plan.tolerancePct}%と決めています`, en: `Your loss limit is −${plan.tolerancePct}% of your investments` });
-  if (plan?.perStockCapPct) notes.push({ id: 'cap', ja: `1銘柄は投資額の${plan.perStockCapPct}%までと決めています`, en: `You keep each stock to ${plan.perStockCapPct}% of your investments` });
-  if (plan?.reserveMonths) notes.push({ id: 'reserve', ja: `生活費の現金は${plan.reserveMonths}か月分残すと決めています`, en: `You keep ${plan.reserveMonths} months of living costs in cash` });
+  if (plan?.tolerancePct) notes.push({ id: 'tolerance', ja: `許容できる下落は、投資額の−${plan.tolerancePct}%`, en: `Your loss limit is −${plan.tolerancePct}% of your investments` });
+  if (plan?.perStockCapPct) notes.push({ id: 'cap', ja: `1銘柄は投資額の${plan.perStockCapPct}%まで`, en: `You keep each stock to ${plan.perStockCapPct}% of your investments` });
+  if (plan?.reserveMonths) notes.push({ id: 'reserve', ja: `生活費の現金は${plan.reserveMonths}か月分残す`, en: `You keep ${plan.reserveMonths} months of living costs in cash` });
   if (settings?.morningEnabled) notes.push({ id: 'morning', ja: `翌朝のひとことは朝${settings.deliveryHourJst}:00に届きます`, en: `Your follow-up note arrives at ${deliveryLabel(settings.deliveryHourJst, 'en').replace(/ /g, '\u00a0')}` });
   const lines = alertLines(settings, plan);
   const seen = new Set<string>();

@@ -10,7 +10,7 @@ import {browserLandscapeEnvironment,enterLandscape,exitLandscape,LANDSCAPE_VIEW_
 import {thermometerSession} from '@/lib/resolute/thermometer-runtime';
 import {expireThermometerSnapshot,type ThermometerSnapshot} from '@/lib/resolute/thermometer-view';
 import {dayLabel,periodLabel,periodRange,type BigDrop,type SimilarHistory} from '@/lib/resolute/similar-days';
-import {ANSWER_LABEL,alertLines,roughNights,fixedTonightQuestions,money,nearestLine,recordView,TONIGHT_INDEX_NAME,tonightFacts,tonightIndex,tonightMove,tonightVideo,
+import {ANSWER_LABEL,alertLines,similarCardShown,similarUpCounts,roughNights,fixedTonightQuestions,money,nearestLine,recordView,TONIGHT_INDEX_NAME,tonightFacts,tonightIndex,tonightMove,tonightVideo,
  type TonightLine,type TonightQuestions,type TonightRecord} from '@/lib/resolute/tonight';
 import {parseTonightResponse,requestTonight} from '@/lib/resolute/tonight-transport';
 import {usableFavoriteQuote,type FavoriteQuote} from '@/lib/research/favorite-lists';
@@ -93,10 +93,11 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
    <p aria-live="polite" className={`${s.after} ${wait?s.on:''}`}>{t('決めなくて大丈夫です。','You don’t have to decide now.')}<br/>{t('ルールは、明日も同じです。','Your rules will still be here tomorrow.')}</p></div>
  </section>;
 
- const similarPanel=<section className={s.card}>
+ const similarShown=similarCardShown(history,!!(first&&drops));
+ const similarPanel=similarShown?<section className={s.card}>
   <div className={s.eyebrow}>SIMILAR DAYS</div><h2>{t('今日と似た日','Days like today')}</h2>
   {first&&drops?<BigDrops drops={drops} locale={locale} index={index}/>:history?<Similar h={history} drops={drops} locale={locale} index={index}/>:<p className={s.muted}>{snapshot?t('まだ今日の数字がそろっていません。','Today’s numbers are not ready yet.'):t('準備中です。','Coming soon.')}</p>}
- </section>;
+ </section>:null;
 
  const view=record?recordView(record,locale):null;
  const recordPanel=<section className={s.card}>
@@ -113,7 +114,7 @@ function Tonight({locale,snapshot:initial}:{locale:'ja'|'en';snapshot?:Thermomet
   :<SectionHeading title={t('今夜のひと息','A moment to breathe')} description={en?'You’ve read the alert. Now take a breath.':<><span className={s.phrase}>お知らせの内容はもう読みましたね。</span><wbr/><span className={s.phrase}>ひと息つきましょう。</span></>}/>;
  return <div className={`${s.root} ${desktop?s.pc:''}`}><div className={desktop?pc.content:s.wrap}>
   {header}
-  <div className={s.grid}>{videoPanel}{questionPanel}{similarPanel}{recordPanel}</div>
+  <div className={`${s.grid} ${similarShown?'':s.three}`}>{videoPanel}{questionPanel}{similarPanel}{recordPanel}</div>
   <p className={s.disc}>{t('あなたが事前に決めた内容を再掲しています。','These are the rules you set in advance.')}</p>
  </div></div>;
 }
@@ -123,15 +124,16 @@ const sign=(v:number)=>`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}%`;
 function Similar({h,drops,locale,index}:{h:SimilarHistory;drops:BigDrop[]|null;locale:'ja'|'en';index:'nas100'|'sox'}){
  const en=locale==='en',name=TONIGHT_INDEX_NAME[index][locale],down=h.direction==='down';
  // Up nights list only similar days whose month after is known; with none, the past big falls (owner, Nov 25 and Dec 13).
- const rows=down?h.recent:h.recent.filter(d=>d.monthAfterPercent!==null);
+ const rows=down?h.recent:h.recent.filter(d=>d.monthAfterPercent!==null),up=similarUpCounts(h);
  const lead=en?<>Today {name} moved <em className={down?s.down:s.up}>{sign(h.changePercent)}</em> in one day. These are the days in the past 10 years it {down?'fell':'rose'} about this much.</>
   :<>今日、{name}は1日で<em className={down?s.down:s.up}>{sign(h.changePercent)}</em>。過去10年で、1日にこれくらい{down?'下がった':'上がった'}日です</>;
  const tiles:[string,string][]=down?[[en?'Similar days':'似た日',en?`${h.count}`:`${h.count}回`],[en?'Back to where they were':'元の高さに戻った',en?`${h.recovered}`:`${h.recovered}回`],
   [en?'Time to recover':'戻るまで',h.minDays!==null&&h.maxDays!==null?periodRange(h.minDays,h.maxDays,locale):'—']]
-  :[[en?'Similar days':'似た日',en?`${h.count}`:`${h.count}回`],[en?'Higher a month later':'1か月後に上だった',en?`${h.higherAfterMonth} of ${h.monthCount}`:`${h.monthCount}回中${h.higherAfterMonth}回`],
-  [en?'The month after':'その後1か月の動き',h.monthMin!==null&&h.monthMax!==null?(h.monthMin===h.monthMax?sign(h.monthMin):`${sign(h.monthMin)}〜${sign(h.monthMax)}`):'—']];
+  :[[en?'Similar days':'似た日',en?`${up.similar}`:`${up.similar}回`],[en?'Higher a month later':'1か月後に上だった',en?`${up.higher} of ${up.similar}`:`${up.similar}回中${up.higher}回`],
+  [en?'Lower a month later':'1か月後に下がった',en?`${up.lower}`:`${up.lower}回`]];
  return <><p className={s.leadSmall}>{lead}</p>
   <div className={s.tiles}>{tiles.map(([k,v])=><div key={k} className={s.tile}><small>{k}</small><b>{v}</b></div>)}</div>
+  {rows.length&&!down?<p className={s.recentHead}>{en?'Recent similar days':'最近の似た日'}</p>:null}
   {rows.length?<ul className={s.days}>{rows.map(d=><li key={d.date}><span><Phrases text={dayLabel(d.date,locale)}/></span>{down?(d.days!==null?<b>{periodLabel(d.days,locale)}</b>:<b className={s.notYet}>{en?'Not back yet':'まだ戻っていない'}</b>)
    :<b>{en?`A month later ${sign(d.monthAfterPercent!)}`:`1か月後 ${sign(d.monthAfterPercent!)}`}</b>}</li>)}</ul>:drops?<BigDrops drops={drops} locale={locale} index={index}/>:null}
  </>;

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { similarDays } from "../lib/resolute/similar-days.ts";
-import { phraseChunks } from "../lib/research/phrase-breaks.ts";
+import { similarCardShown, similarUpCounts, tonightFacts } from "../lib/resolute/tonight.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 function series(start, n, fn) {
@@ -42,9 +42,6 @@ test("tonight questions: notes and questions break between phrases (no one-chara
   const screen = read("../app/resolute/tonight/screen.tsx");
   assert.match(screen, /<Phrases text=\{q\.note\[locale\]\}\/>/);
   assert.match(screen, /<Phrases text=\{q\.ask\[locale\]\}\/>/);
-  const chunks = phraseChunks("許容できる下落は、投資額の−30%と決めています");
-  assert.equal(chunks.join(""), "許容できる下落は、投資額の−30%と決めています");
-  assert.ok([...chunks.at(-1)].length >= 4);
 });
 
 test("similar days: the three boxes stack on a phone without shrinking; no 「まだ1か月たっていない」 row", () => {
@@ -71,4 +68,35 @@ test("similar days (up night): the list holds only days with a month after them"
   assert.ok(h.recent.length >= 1);
   assert.ok(h.recent.every(d => d.monthAfterPercent !== null));
   assert.equal(h.recent[0].date, levels[1500].date);
+});
+
+test("question notes (owner pack Dec 13 §3): the Japanese notes end without 「と決めています」; English unchanged", () => {
+  const facts = tonightFacts({ direction: "down", index: "nas100", movePct: -3, plan: { tolerancePct: 30, perStockCapPct: 10, reserveMonths: 6, buyLines: [] }, settings: null });
+  const note = id => facts.notes.find(n => n.id === id);
+  assert.deepEqual(note("tolerance"), { id: "tolerance", ja: "許容できる下落は、投資額の−30%", en: "Your loss limit is −30% of your investments" });
+  assert.deepEqual(note("cap"), { id: "cap", ja: "1銘柄は投資額の10%まで", en: "You keep each stock to 10% of your investments" });
+  assert.deepEqual(note("reserve"), { id: "reserve", ja: "生活費の現金は6か月分残す", en: "You keep 6 months of living costs in cash" });
+});
+
+test("similar days card (owner pack Dec 13 §2): hidden under a 2.0% move either way, shown at exactly 2.0, first open and not-ready unchanged", () => {
+  assert.equal(similarCardShown({ changePercent: 1.99 }, false), false);
+  assert.equal(similarCardShown({ changePercent: -1.5 }, false), false);
+  assert.equal(similarCardShown({ changePercent: 2 }, false), true);
+  assert.equal(similarCardShown({ changePercent: -2 }, false), true);
+  assert.equal(similarCardShown({ changePercent: 0.4 }, true), true, "first open: the past big falls");
+  assert.equal(similarCardShown(null, false), true, "no history yet: the not-ready line");
+  const screen = read("../app/resolute/tonight/screen.tsx"), css = read("../app/resolute/tonight/reference.module.css");
+  assert.match(screen, /const similarPanel=similarShown\?<section/);
+  assert.match(screen, /\$\{s\.grid\} \$\{similarShown\?'':s\.three\}/);
+  assert.match(css, /\.pc \.three > :last-child \{ grid-column:1 \/ -1; \}/);
+});
+
+test("similar days, up night (owner pack Dec 13 §1): the first tile is monthCount, the third the days lower a month later; 「最近の似た日」 above the list", () => {
+  assert.deepEqual(similarUpCounts({ count: 812, monthCount: 798, higherAfterMonth: 563 }), { similar: 798, higher: 563, lower: 235 });
+  const screen = read("../app/resolute/tonight/screen.tsx"), css = read("../app/resolute/tonight/reference.module.css");
+  assert.match(screen, /\[en\?'Similar days':'似た日',en\?`\$\{up\.similar\}`:`\$\{up\.similar\}回`\]/);
+  assert.match(screen, /\[en\?'Lower a month later':'1か月後に下がった',en\?`\$\{up\.lower\}`:`\$\{up\.lower\}回`\]/);
+  assert.doesNotMatch(screen, /その後1か月の動き|The month after/);
+  assert.match(screen, /rows\.length&&!down\?<p className=\{s\.recentHead\}>\{en\?'Recent similar days':'最近の似た日'\}<\/p>:null/);
+  assert.match(css, /\.recentHead \{ margin:0 0 -6px; font-size:12px; color:var\(--sub\); \}/);
 });
