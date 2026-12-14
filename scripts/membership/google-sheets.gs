@@ -10,9 +10,11 @@
 // Each tab is replaced only by a complete list; on any failure the tab keeps its last data and the failure is written in row 3.
 var TECH_PHASE_ORIGIN = 'https://techphase.app';
 // [header, width]. 金額 and 自動更新 are left out when empty on every row of that list.
-// Owner, Dec 11: narrower so the table fits without sideways scrolling (the IDs are grey and clipped anyway).
-var BUYER_COLUMNS = [['購入日時（JST）',130],['プラン',150],['金額',80],['支払い方法',85],['氏名',120],['メールアドレス',210],['状態',190],
-  ['有効期限（JST）',130],['自動更新',90],['区分',110],['会員ID',70],['管理ID',70]];
+// Owner, Dec 14: easier to read. プラン and 状態 wrap on two lines (every row is one height, text centred vertically), the rest stays on one line.
+var BUYER_COLUMNS = [['購入日時（JST）',125],['プラン',140],['金額',75],['支払い方法',90],['氏名',150],['メールアドレス',260],['状態',300],
+  ['有効期限（JST）',125],['自動更新',90],['区分',125],['会員ID',100],['管理ID',100]];
+var WRAPPED_COLUMNS = ['プラン','状態'];
+var ROW_HEIGHT = 36;
 // Sales open Dec 13 12:00 JST; every purchase before it was a test (owner, Dec 11).
 var LAUNCH_AT = new Date('2026-12-13T03:00:00Z');
 var SET_ASIDE_TAB = {pro:'Tech Phase PRO 取消・テスト', resolute:'RESOLUTE 取消・テスト'};
@@ -71,7 +73,7 @@ function sheet_(ss,name,columns,rows){
 }
 function markFailure_(ss,name,message){
   var sh=ss.getSheetByName(name); if(!sh) return;
-  sh.getRange('A3').setValue('最後の更新に失敗しました（'+Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy/MM/dd HH:mm')+'）: '+message);
+  sh.getRange('A3').setValue('最後の更新に失敗しました（'+Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy/MM/dd HH:mm')+'）: '+message).setFontColor('#B3261E');
 }
 function writeTable_(sh,header,rows,oldLast){
   sh.getRange(5,1,rows.length+1,header.length).setValues([header].concat(rows));
@@ -125,7 +127,8 @@ function buyerRecord_(r){
     '会員ID':text_(r.memberId),'管理ID':text_(r.id)};
 }
 // One tab. Row 5 down (header included) is cleared, values and formats, then written again, so no old colour or width stays.
-function buyerTab_(ss,name,columns,records,counts){
+// summary: the one line in row 2 (counts and the sync time).
+function buyerTab_(ss,name,columns,records,summary){
   var header=columns.map(function(c){return c[0];});
   var values=records.map(function(rec){return header.map(function(h){return rec[h];});});
   var sh=sheet_(ss,name,header.length,values.length);
@@ -135,7 +138,10 @@ function buyerTab_(ss,name,columns,records,counts){
   sh.setFrozenRows(5);
   var col=function(h){return header.indexOf(h)+1;};
   columns.forEach(function(c,i){sh.setColumnWidth(i+1,c[1]);});
-  ['会員ID','管理ID'].forEach(function(h){sh.getRange(5,col(h),values.length+1,1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#777777');});
+  ['会員ID','管理ID'].forEach(function(h){
+    sh.getRange(5,col(h),values.length+1,1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    if(values.length)sh.getRange(6,col(h),values.length,1).setFontColor('#777777'); // the header stays white
+  });
   if(values.length){
     ['購入日時（JST）','有効期限（JST）'].forEach(function(h){sh.getRange(6,col(h),values.length,1).setNumberFormat('yyyy/mm/dd hh:mm');});
     var colors=records.map(function(rec){return statusColor_(rec['状態']);});
@@ -143,9 +149,33 @@ function buyerTab_(ss,name,columns,records,counts){
   }
   sh.getRange('A1').setValue(name+'（本番 techphase.app）');
   sh.getRange(2,1,1,sh.getMaxColumns()).clear();
-  sh.getRange(2,1,1,counts.length+1).setValues([counts.concat([new Date()])]);
-  sh.getRange(2,counts.length+1).setNumberFormat('yyyy/mm/dd hh:mm:ss');
+  sh.getRange('A2').setValue(summary);
   sh.getRange('A3').setValue('約15分ごとに更新。このシートへの手入力は次回更新で置き換わります。メモは別のシートに書いてください。');
+  look_(sh,header,values.length);
+}
+// Looks only (owner, Dec 14): the same size and one height for every row, text centred vertically, dates and text on the left, 金額 on the right, 支払い方法 centred,
+// a thin line under each row and between the columns, no grid. A failure here never stops the data from being written.
+function look_(sh,header,n){
+  try {
+    var cols=header.length, col=function(h){return header.indexOf(h)+1;};
+    sh.setHiddenGridlines(true);
+    sh.getRange('A1').setFontSize(14).setFontWeight('bold').setFontColor('#183C34');
+    sh.getRange('A2').setFontSize(11).setFontWeight('bold').setFontColor('#000000');
+    sh.getRange('A3').setFontSize(9).setFontColor('#777777');
+    sh.setRowHeight(1,34);sh.setRowHeight(2,26);sh.setRowHeight(3,22);
+    sh.getRange(1,1,3,1).setVerticalAlignment('middle');
+    var table=sh.getRange(5,1,n+1,cols);
+    table.setFontSize(10).setVerticalAlignment('middle').setHorizontalAlignment('left');
+    sh.setRowHeight(5,34);
+    if(n){
+      sh.setRowHeights(6,n,ROW_HEIGHT);
+      var body=sh.getRange(6,1,n,cols);
+      body.setBorder(null,null,true,null,true,true,'#E3E3E3',SpreadsheetApp.BorderStyle.SOLID); // a line under each row and between the columns
+      WRAPPED_COLUMNS.forEach(function(h){if(col(h))sh.getRange(6,col(h),n,1).setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);});
+      if(col('金額'))sh.getRange(5,col('金額'),n+1,1).setHorizontalAlignment('right');
+      if(col('支払い方法'))sh.getRange(5,col('支払い方法'),n+1,1).setHorizontalAlignment('center');
+    }
+  } catch(e) {}
 }
 
 // One buyer list -> its main tab and its 取消・テスト tab, newest purchase first.
@@ -164,12 +194,14 @@ function syncBuyers_(ss, token, name, list) {
   var columns=BUYER_COLUMNS.filter(function(c){
     return (c[0]!=='金額' && c[0]!=='自動更新') || records.some(function(rec){return rec[c[0]]!=='';});
   });
-  var counts=['有効',main.filter(function(r){return /有効/.test(r.status||'');}).length,
-    '解約済み（期限まで利用可）',main.filter(function(r){return /解約済み/.test(r.status||'');}).length,
-    '要確認・入金待ち',main.filter(function(r){return /要確認|入金待ち|入金不足|決済失敗/.test(r.status||'');}).length,
-    '取消・テスト（別タブ）',aside.length,'同期成功日時'];
-  buyerTab_(ss,name,columns,main.map(buyerRecord_),counts);
+  var when=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy/MM/dd HH:mm');
+  var summary='有効 '+main.filter(function(r){return /有効/.test(r.status||'');}).length
+    +'　　解約済み（期限まで利用可） '+main.filter(function(r){return /解約済み/.test(r.status||'');}).length
+    +'　　要確認・入金待ち '+main.filter(function(r){return /要確認|入金待ち|入金不足|決済失敗/.test(r.status||'');}).length
+    +'　　取消・テスト（別タブ） '+aside.length
+    +'　　最終更新 '+when;
+  buyerTab_(ss,name,columns,main.map(buyerRecord_),summary);
   // A failure here leaves the main tab updated and is written only in the 取消・テスト tab's A3.
-  try {buyerTab_(ss,SET_ASIDE_TAB[list],columns,aside.map(buyerRecord_),counts);}
+  try {buyerTab_(ss,SET_ASIDE_TAB[list],columns,aside.map(buyerRecord_),summary);}
   catch(e){markFailure_(ss,SET_ASIDE_TAB[list],e.message);}
 }
