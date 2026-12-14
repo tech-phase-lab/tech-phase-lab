@@ -191,8 +191,8 @@ class GenerationTests(unittest.TestCase):
 
 
 class LaneVisibilityTests(GenerationTests):
-    """Dec 14: production logged 59 attempts in seven days, every one rejected (number-not-in-text 30, number-not-in-quote 8,
-    unquoted 8, 'invalid' 8, ...), and the lane's quiet answers were never logged. The figures that failed and the lane's state are now."""
+    """Dec 14: production logged 59 attempts in seven days, every one rejected (number-not-in-text 28, number-not-in-quote 7,
+    unquoted 7, 'invalid' 8, ...), and the lane's quiet answers were never logged. The figures that failed and the lane's state are now."""
 
     def test_a_number_rejection_logs_the_digits_that_failed_and_nothing_else(self):
         bad = changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約7億ドルで、業績への影響は'))
