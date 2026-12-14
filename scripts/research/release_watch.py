@@ -281,7 +281,7 @@ def check(db, payload, now, transport=None, events=None):
         # Dec 2 (owner: 「いらない通知ばっかりきてうっとうしい」): an indicator's 「✅ 掲載」 is information, not something to act on, and the
         # owner already gets the member's own notice of the figure: recorded only, like earnings. 「⚠ 未掲載」 still pushes.
         # Dec 10 (owner): only what is on incident_delivery.OWNER_PUSH reaches the phone (category release-watch: 'missing').
-        quiet = not incident_delivery.urgent({'category': 'release-watch', 'severity': 'critical', 'errorCode': kind})
+        quiet = not incident_delivery.owner_push_matches({'category': 'release-watch', 'severity': 'critical', 'errorCode': kind})  # not an incident: list only
         if transport is not None and not quiet:
             message = notification(event, kind, delay, result)
             for subscription in owner_devices(db):
