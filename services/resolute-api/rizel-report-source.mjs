@@ -21,8 +21,8 @@ export const REPORT_CHECKS=Object.freeze(['report-network','report-http-4xx','re
 
 /** The Shock Gauge's must-watch tickers (owner, Dec 7: Tesla / SpaceX, Nvidia's Taiwan shipments and Anthropic were missed): added to
  * the configured roster in the same company-lane request (one request names up to 50 tickers), so they cost no extra call. The
- * configured roster comes first; the union is cut at 50. */
-export const SHOCK_WATCH_TICKERS=Object.freeze(['TSLA','NVDA','AAPL','MSFT','AMZN','GOOGL','META','AVGO','TSM','AMD','ANT','NFLX','PLTR','ORCL','MU','INTC','ARM','ASML','COIN','MSTR']);
+ * configured roster comes first; the union is cut at 50. Owner, Dec 15: Netflix is not a high-tech name (removed). */
+export const SHOCK_WATCH_TICKERS=Object.freeze(['TSLA','NVDA','AAPL','MSFT','AMZN','GOOGL','META','AVGO','TSM','AMD','ANT','PLTR','ORCL','MU','INTC','ARM','ASML','COIN','MSTR']);
 export const REPORT_ROSTER_MAX=50;
 /** The provider's trending headlines (one request a run, read only with `trending`): fail-soft, never fails the read. */
 export const TRENDING_URL='https://stocknewsapi.com/api/v1/trending-headlines';

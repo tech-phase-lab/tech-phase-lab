@@ -557,11 +557,16 @@ export function sameSaga(p,c){
 }
 /** ``strong``: the story moved the market strongly on its session (the ★4 bounds: the NASDAQ-100 close or the stock's own close);
  * only then may a saga of the previous editions come back. */
+/** Owner, Dec 15 (「オラクルの決算に関して述べるべきじゃない？」): a preview of results to come (「Micron Stock Rallies With Earnings Due;
+ * Oracle, Nike Also On Deck」) is not the results. An earlier preview never stands for the results themselves under the same-company
+ * results rule (it still does for another preview, and sameEvent still applies). */
+export const PREVIEW_STORY=/\b(?:ahead of|earnings (?:are )?due|(?:due|set|scheduled|expected) to report|on deck|on tap|previews?|what to (?:watch|expect)|things to watch|week ahead|heads? into|before (?:its |the )?(?:earnings|results|report))\b|決算を前に|決算を控え|発表を控え|決算発表前/i;
+const previewOnly=(p,c)=>PREVIEW_STORY.test(String(p.title).normalize('NFKC'))&&!PREVIEW_STORY.test(String(c.title).normalize('NFKC'));
 export function publishedEvent(previous,c,{strong=()=>false}={}){
  for(const p of previous??[]){
   if(!p||typeof p.title!=='string')continue;
   if(sameEvent(p,c))return p;
-  if(sameCompany(p,c)&&RESULTS_STORY.test(String(p.title).normalize('NFKC'))&&RESULTS_STORY.test(String(c.title).normalize('NFKC')))return p;
+  if(sameCompany(p,c)&&RESULTS_STORY.test(String(p.title).normalize('NFKC'))&&RESULTS_STORY.test(String(c.title).normalize('NFKC'))&&!previewOnly(p,c))return p;
   if(sameSaga(p,c)&&!strong(c))return p;
  }
  return null;
@@ -587,6 +592,19 @@ export function lowRelevance(c){
  const t=String(c?.title??'').normalize('NFKC');
  return LOW_RELEVANCE.test(t)&&!TECH_WORDS.test(t);
 }
+/** Owner, Dec 15 (「ネットフリックスの記事結構出てくるけど別にハイテクでもないしな」): the Shock Gauge is about Tech Phase's universe
+ * (semiconductors, AI, cloud, software, the big-tech platforms). A story about consumer media, entertainment, retail or travel companies
+ * only (these keys: rostered tickers and the unrostered names of risk-companies.ts) is outside it, whatever its own stock did. A story
+ * that also names a tech company, or whose headline is about AI, chips, cloud or software, stays. */
+export const NON_TECH_COMPANIES=Object.freeze(new Set(['NFLX','CMCSA','COST','WMT','PEP','ABNB','BKNG','DISNEY','WBD','PARAMOUNT']));
+const NON_TECH_NAMES=/\b(?:Netflix|Disney|Warner Bros\.?(?: Discovery)?|Paramount(?: Skydance)?|Comcast|NBCUniversal|Fox Corp\w*|Roku|Spotify|Live Nation|Nike|Starbucks|McDonald['’]?s|Coca-Cola|PepsiCo|Walmart|Costco|Airbnb|Booking Holdings)\b|ネットフリックス|ディズニー|ワーナー|パラマウント|コムキャスト|ナイキ|スターバックス|マクドナルド|コカ・コーラ|ウォルマート|コストコ/i;
+export function offUniverse(c){
+ const t=String(c?.title??'').normalize('NFKC'),ja=String((typeof c?.ja==='string'?c.ja:c?.ja?.title)??'').normalize('NFKC');
+ if(TECH_WORDS.test(t)||/AI|半導体|クラウド|データセンター|ソフトウェア/.test(ja))return false;
+ const companies=[...storyCompanies({...c,ja})];
+ if(companies.some(k=>!NON_TECH_COMPANIES.has(k)))return false;
+ return companies.length>0||NON_TECH_NAMES.test(t)||NON_TECH_NAMES.test(ja);
+}
 /** A market-wide story (owner, Dec 12: market-wide news first): about the market, a sector, macro data or policy, naming no company
  * in its source or its Japanese headline, and not crypto. */
 export function isMarketWideStory(s){
@@ -611,12 +629,14 @@ export function sameCompany(a,b){
  *   'same-event'     the same event or topic as a planned story (sameEvent / sameTopic);
  *   'fuller'         a fuller story of the same event exists (``fuller``);
  *   'low-relevance'  a sports or entertainment deal (``offTopic``);
+ *   'off-universe'   a story about consumer media, entertainment or retail companies only (offUniverse; owner, Dec 15), on every path;
  *   'roundup'        a week-ahead / schedule / preview / roundup piece, or a headline that only lists companies or topics, in English or
  *                    in its Japanese headline (roundupHeadline; owner, Dec 14). */
 export function selectionGate(c,{entries=[],previous=[],strong=()=>false,removed=null,fuller=null,offTopic=null}={}){
  if(!c)return 'missing';
  if(removed?.has?.(c.id))return 'owner-removed';
  if(roundupHeadline(c.title,typeof c.ja==='string'?c.ja:c.ja?.title))return 'roundup';
+ if(offUniverse(c))return 'off-universe';
  if(publishedEvent(previous,c,{strong}))return 'published';
  for(const e of entries){
   if(!e)continue;
@@ -691,17 +711,19 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  const day=riskDate(now),intake=editionIntake(mergeFeeds(feed,extra),now,{moves,edition:wide}),diagnostics=intake.diagnostics;
  // The owner's removals of the day (ownerRemovedIds) are never a story of any path.
  const stories=intake.stories.filter(c=>!exclude.has(c.id)&&!removed.has(c.id));
+ // Owner, Dec 15: stories outside Tech Phase's universe (offUniverse) never take a place in the judgement or a pick (counted below).
+ const offUniverseCount=stories.filter(c=>offUniverse(c)).length;
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
- const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0};
+ const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0,...(offUniverseCount?{offUniverse:offUniverseCount}:{})};
  // Stories that are not this edition's news (a rehash, an older event, a published event): never picked, the big-day fallback too.
  const notNew=new Set();
  // The ★4 bounds (owner, Dec 13): a saga of the previous editions comes back only when it moved the market this strongly.
  const sessionNdx=edition?.session?moves?.[edition.session]?.ndx?.changePercent??null:null;
  const strongMove=c=>{const x=c?.market?.index==='company'?c.market.reading?.company:null,own=x?Math.abs(Number(x.changePercent)):0;
   return (Number.isFinite(own)&&own>=COMPANY_STARS.bands[1])||(typeof sessionNdx==='number'&&Math.abs(sessionNdx)>=STAR_BANDS.nas100[2]);};
- const pool=judgeOrder(stories.filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':publishedEvent(previous,c,{strong:strongMove})?'published':null;if(why)skipped[why]++;if(why==='published'){notNew.add(c.id);log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'previous',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),earlier:String(publishedEvent(previous,c,{strong:strongMove})?.title??'').slice(0,120)}));}return !why;}));
+ const pool=judgeOrder(stories.filter(c=>!offUniverse(c)).filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':publishedEvent(previous,c,{strong:strongMove})?'published':null;if(why)skipped[why]++;if(why==='published'){notNew.add(c.id);log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'previous',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),earlier:String(publishedEvent(previous,c,{strong:strongMove})?.title??'').slice(0,120)}));}return !why;}));
  // Owner, Dec 13: of two stories of one event, the fuller one (fullerStory); and no sports or entertainment deal (lowRelevance).
  const fullerOf=c=>stories.find(s=>!notNew.has(s.id)&&fullerStory(c,s))??null;
  const lesser=c=>{const f=fullerOf(c);if(f){skipped.fuller=(skipped.fuller??0)+1;log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'fuller',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),kept:String(f.title).slice(0,120)}));}return !!f;};
@@ -738,7 +760,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // Except a measured company shock (Dec 8): its own stock moved on THIS session, so the market reaction is this edition's news
  // (a story already published in an earlier edition is never in the pool: sameEvent with `previous` above).
  // The day's market move (Dec 2 run 4: every market-wide story of the session, wraps included, gives the day's ★).
- const daySide=stories.filter(c=>c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
+ const daySide=stories.filter(c=>!offUniverse(c)&&c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
  const dayStars=Math.max(0,...daySide.map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
  const driver=dayDriver(daySide[0]?.market?.reading??null,basis);
  const drop=v=>{const c=pool[Number(v.key.slice(1))-1];if(c)notNew.add(c.id);return false;};

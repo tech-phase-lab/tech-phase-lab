@@ -15,22 +15,25 @@ const row=(title,publishedAt,{tickers=[],lane='company'}={})=>({title,bodyEn:`${
 const feedOf=items=>({ok:true,enabled:false,items:[],officialUpdates:[],reportUpdates:items,reportCoverage:{configured:true,marketLane:true}});
 const NOW=new Date('2026-12-01T21:00:00Z');
 const MOVES={'2026-12-01':{nas100:{previousDate:'2026-11-30',changePercent:1.1,typicalPercent:0.9,up:70,down:30,total:100},sox:{previousDate:'2026-11-30',changePercent:1.4,typicalPercent:2,up:30,down:10,total:40},fear:{level:17,previousLevel:18},
- stocks:{CMCSA:{previousDate:'2026-11-30',changePercent:2.8,typicalPercent:1.2},WMT:{previousDate:'2026-11-30',changePercent:3.5,typicalPercent:1.2},NFLX:{previousDate:'2026-11-30',changePercent:4.1,typicalPercent:1.8},CSCO:{previousDate:'2026-11-30',changePercent:5.2,typicalPercent:1.5},PEP:{previousDate:'2026-11-30',changePercent:0.4,typicalPercent:1.2}}}};
+ stocks:{CMCSA:{previousDate:'2026-11-30',changePercent:2.8,typicalPercent:1.2},INTC:{previousDate:'2026-11-30',changePercent:2.8,typicalPercent:1.2},WMT:{previousDate:'2026-11-30',changePercent:3.5,typicalPercent:1.2},NFLX:{previousDate:'2026-11-30',changePercent:4.1,typicalPercent:1.8},AMD:{previousDate:'2026-11-30',changePercent:4.1,typicalPercent:1.8},CSCO:{previousDate:'2026-11-30',changePercent:5.2,typicalPercent:1.5},PEP:{previousDate:'2026-11-30',changePercent:0.4,typicalPercent:1.2}}}};
 const STORIES={
- chip:row('Comcast agrees to buy cable rival','2026-12-01T20:30:00.000Z',{tickers:['CMCSA']}),
+ // Owner, Dec 15: Comcast, Walmart and PepsiCo are outside Tech Phase's universe (offUniverse); the causal company story is Intel's.
+ chip:row('Intel agrees to buy chip rival','2026-12-01T20:30:00.000Z',{tickers:['INTC']}),
  wmt:row('Walmart raises holiday sales forecast','2026-12-01T16:05:00.000Z',{tickers:['WMT']}),
- ba:row('Netflix signs live sports rights deal','2026-12-01T17:10:00.000Z',{tickers:['NFLX']}),
+ // Owner, Dec 15: Netflix is not high-tech news any more (offUniverse); the must-capture big-tech story of this fixture is AMD's.
+ ba:row('AMD signs AI chip supply deal','2026-12-01T17:10:00.000Z',{tickers:['AMD']}),
  pfe:row('Cisco wins federal network contract','2026-12-01T18:00:00.000Z',{tickers:['CSCO']}),
  btc:row('Bitcoin edges up as crypto stocks drift','2026-12-01T19:00:00.000Z',{lane:'market'}),
  old:row('PepsiCo recap: what the company said about last quarter','2026-12-01T15:30:00.000Z',{tickers:['PEP']}),
 };
-const JA={Comcast:['コムキャストが同業の買収で合意','コムキャストはケーブル大手の同業を買収することで合意しました。'],Walmart:['ウォルマートが年末商戦の予想を上げる','ウォルマートは年末商戦の売上予想を引き上げました。'],Netflix:['ネットフリックスがスポーツ中継権を獲得','ネットフリックスは人気スポーツの生中継の権利を得ました。'],
+const JA={Intel:['インテル、半導体の同業を買収へ','インテルは半導体の同業を買収することで合意しました。'],Comcast:['コムキャストが同業の買収で合意','コムキャストはケーブル大手の同業を買収することで合意しました。'],Walmart:['ウォルマートが年末商戦の予想を上げる','ウォルマートは年末商戦の売上予想を引き上げました。'],Netflix:['ネットフリックスがスポーツ中継権を獲得','ネットフリックスは人気スポーツの生中継の権利を得ました。'],AMD:['AMD、AI半導体の供給契約を獲得','AMDはAI向け半導体の供給契約を結びました。'],
  Cisco:['シスコが政府の通信網を受注','シスコは米政府機関の通信網の契約を得ました。'],Bitcoin:['ビットコインが小幅高','ビットコインが小幅に上がりました。'],PepsiCo:['ペプシコが前期を振り返る','ペプシコが前の四半期について説明しました。']};
 const summarize=async c=>{const [title,content]=JA[c.title.split(' ')[0]]??['米国株のニュース','米国株のニュースです。'];
  return parseRiskArticle({id:c.id,url:c.url,publishedAt:c.publishedAt,market:c.market,stars:null,quoteId:null,ja:{title,source:'StockAnalysis',content:`${content}\n${Q}`,date:'2026年12月2日'},en:{title:c.title,source:'StockAnalysis',content:`Reported.\n${SUMMARY_QUESTION.en}`,date:'December 1, 2026'}});};
 // One line per story that passes every RIZEL rule (a word of the story, a view, no figure).
-const LINES={コムキャストが同業の買収で合意:'コムキャストの買収は通信株の再編を映す動きだ。私は持ち株の比重を確かめるだけにします。',ウォルマートが年末商戦の予想を上げる:'ウォルマートの強気は個人消費の底堅さを映す話だ。決めた配分はそのままで十分だ。',
- ネットフリックスがスポーツ中継権を獲得:'ネットフリックスの中継権獲得は会員の伸びを支える話です。上がった日に飛びつかないのが私のやり方。',シスコが政府の通信網を受注:'シスコの受注は通信設備の需要の厚みを示す材料です。決めた積立をそのまま続けます。',
+const LINES={'インテル、半導体の同業を買収へ':'インテルの買収は半導体業界の再編を映す動きだ。私は持ち株の比重を確かめるだけにします。',コムキャストが同業の買収で合意:'コムキャストの買収は通信株の再編を映す動きだ。私は持ち株の比重を確かめるだけにします。',ウォルマートが年末商戦の予想を上げる:'ウォルマートの強気は個人消費の底堅さを映す話だ。決めた配分はそのままで十分だ。',
+ ネットフリックスがスポーツ中継権を獲得:'ネットフリックスの中継権獲得は会員の伸びを支える話です。上がった日に飛びつかないのが私のやり方。',
+ 'AMD、AI半導体の供給契約を獲得':'AMDの契約はAI向け需要の厚みを映す話です。上がった日に飛びつかないのが私のやり方。',シスコが政府の通信網を受注:'シスコの受注は通信設備の需要の厚みを示す材料です。決めた積立をそのまま続けます。',
  ビットコインが小幅高:'ビットコインの小動きは株の配分を変える材料ではありません。決めた積立をそのまま続けます。',ペプシコが前期を振り返る:'ペプシコの説明は食品株を持つ人に効く話です。決めた積立をそのまま続けます。'};
 const drafter=()=>async({article})=>({ja:LINES[article.ja.title]??'米国株の話です。',en:'x',by:'ai'});
 // The cause judgement: the stories named in `causal` are causes; a recap is flagged as a rehash.
@@ -45,8 +48,8 @@ const plan=async(keys,causal)=>{
 // ---- §A4 (owner, Dec 8): 「大事なニュースがある日は必ず拾う。本当にない日は無理に出さない」. The rescue never pads a selection. ----
 test('§A4: a strict selection under three is never padded with ordinary same-day stories',async()=>{
  assert.equal(priorityRank(STORIES.wmt.title),null);assert.equal(priorityRank(STORIES.pfe.title),null);
- const {built,titles}=await plan(['chip','wmt','pfe'],['Comcast']);
- assert.deepEqual(titles,['Comcast']);
+ const {built,titles}=await plan(['chip','wmt','pfe'],['Intel']);
+ assert.deepEqual(titles,['Intel']);
  assert.ok(built.planned.every(p=>!p.rescue));assert.equal(built.diagnostics.rescue,undefined,'the rescue pass did not run');
 });
 test('§A4: a day with only ordinary news publishes nothing (no rescue of unimportant stories)',async()=>{
@@ -55,11 +58,11 @@ test('§A4: a day with only ordinary news publishes nothing (no rescue of unimpo
  assert.equal(built.diagnostics.rescue.planned,0);
 });
 test('§A4: an important story the strict pass lost is still picked (a must-capture topic)',async()=>{
- assert.notEqual(priorityRank(STORIES.ba.title),null,'Netflix is must-capture big-tech news');
+ assert.notEqual(priorityRank(STORIES.ba.title),null,'AMD\'s deal is must-capture big-tech news');
  const {built,titles}=await plan(['wmt','ba','pfe'],[]);
- // Dec 8 (determinism): Netflix's own stock moved +4.1% (★3 by the table) on must-capture news, so it is a measured company shock:
+ // Dec 8 (determinism): AMD's own stock moved +4.1% (★3 by the table) on must-capture news, so it is a measured company shock:
  // picked by the strict pass with its own move as the evidence, no longer left to the rescue.
- assert.deepEqual(titles,['Netflix']);assert.equal(built.planned[0].rescue,undefined);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
+ assert.deepEqual(titles,['AMD']);assert.equal(built.planned[0].rescue,undefined);assert.ok(built.planned[0].stars<=RESCUE_MAX_STARS);
  assert.equal(built.diagnostics.forcedShocks,1);
 });
 

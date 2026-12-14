@@ -20,7 +20,9 @@ export function watchedEarnings(title: string): string | null {
 /** The companies whose own hard news moves U.S. tech stocks (owner, Dec 7: 「テスラとスペースX、合併協議打ち切り」「NVDA 台湾出荷再点検」
  * 「アンソロピックのAI減速」 were not picked; 「こういうの拾えないならRESOLUTE無理だよ」): the mega-caps by ticker, and the AI labs and
  * Musk companies by name (not listed: no stock price here, but their news moves the listed ones). */
-export const BIG_TECH_TICKERS: ReadonlySet<string> = new Set(['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO', 'TSM', 'AMD', 'NFLX', 'PLTR', 'ORCL', 'MU', 'INTC', 'ASML', 'ARM']);
+// Owner, Dec 15 (「ネットフリックスの記事結構出てくるけど別にハイテクでもないしな」): Netflix is not a high-tech company here; its news is
+// not must-capture big-tech news and its own move is not a big-tech shock.
+export const BIG_TECH_TICKERS: ReadonlySet<string> = new Set(['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO', 'TSM', 'AMD', 'PLTR', 'ORCL', 'MU', 'INTC', 'ASML', 'ARM']);
 export const AI_LABS = /\b(?:OpenAI|Anthropic|xAI|SpaceX|DeepMind|Mistral AI|Oracle|Sam Altman|Altman|Dario Amodei|Amodei|Elon Musk|Musk|ChatGPT|Claude|Gemini)\b|オープンAI|アンソロピック|スペースX|イーロン・マスク|マスク氏/i;
 /** A hard corporate event: a deal or its collapse, a probe, a filing problem, a shipment or production problem, a halt, a delay or a
  * slowdown, a ban. Not a price move or an opinion (those have their own rules). */
