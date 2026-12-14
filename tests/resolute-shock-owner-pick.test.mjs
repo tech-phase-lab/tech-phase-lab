@@ -323,29 +323,30 @@ test('owner mail: on a day the owner picked, the table sentence about ★ is lef
  const auto=ownerShockMailText({day:'2026-11-27',articles:[parseRiskArticle({...base,id:sid(1),stars:3,pick:{source:'auto'}})],quotes:[],fallback:false});
  assert.ok(auto.includes('AIは★を変えません'));
 });
-test('home notice: weekends and NYSE holidays by the U.S. Eastern date, one constant pair for the wording',()=>{
- assert.equal(marketClosedNotice(new Date('2026-11-26T15:00:00Z'),'ja'),'本日は感謝祭のため、米国市場はお休みです。');
- assert.equal(marketClosedNotice(new Date('2026-11-26T15:00:00Z'),'en'),'U.S. markets are closed today for Thanksgiving.');
- assert.equal(marketClosedNotice(new Date('2026-11-28T15:00:00Z'),'ja'),MARKET_CLOSED_NOTICE.weekend.ja);
- assert.equal(marketClosedNotice(new Date('2026-11-29T15:00:00Z'),'en'),'U.S. markets are closed today.');
- assert.equal(marketClosedNotice(new Date('2026-11-27T15:00:00Z'),'ja'),null,'the early-close Friday is a trading day');
- // Eastern date: Saturday 00:30 JST is still Friday in New York.
- assert.equal(marketClosedNotice(new Date('2026-11-27T15:30:00Z'),'ja'),null);
+test('home notice: weekends and NYSE holidays by the Japan date on the screen (owner, Dec 14), one constant pair for the wording',()=>{
+ assert.equal(marketClosedNotice(new Date('2026-11-26T03:00:00Z'),'ja'),'本日は感謝祭のため、米国市場はお休みです。');
+ assert.equal(marketClosedNotice(new Date('2026-11-26T03:00:00Z'),'en'),'U.S. markets are closed today for Thanksgiving.');
+ assert.equal(marketClosedNotice(new Date('2026-11-28T03:00:00Z'),'ja'),MARKET_CLOSED_NOTICE.weekend.ja);
+ assert.equal(marketClosedNotice(new Date('2026-11-29T03:00:00Z'),'en'),'U.S. markets are closed today.');
+ assert.equal(marketClosedNotice(new Date('2026-11-27T03:00:00Z'),'ja'),null,'the early-close Friday is a trading day');
+ // Japan date: Saturday 00:30 JST already shows the weekend notice; Monday 00:30 JST (still Sunday in New York) shows none.
+ assert.equal(marketClosedNotice(new Date('2026-11-27T15:30:00Z'),'ja'),MARKET_CLOSED_NOTICE.weekend.ja);
+ assert.equal(marketClosedNotice(new Date('2026-12-13T15:30:00Z'),'ja'),null);
  // Observed days carry the holiday's own name.
- assert.equal(marketClosedNotice(new Date('2027-07-05T15:00:00Z'),'ja'),'本日は独立記念日のため、米国市場はお休みです。');
- assert.equal(marketClosedNotice(new Date('2027-12-24T15:00:00Z'),'ja'),'本日はクリスマスのため、米国市場はお休みです。');
+ assert.equal(marketClosedNotice(new Date('2027-07-05T03:00:00Z'),'ja'),'本日は独立記念日のため、米国市場はお休みです。');
+ assert.equal(marketClosedNotice(new Date('2027-12-24T03:00:00Z'),'ja'),'本日はクリスマスのため、米国市場はお休みです。');
  // Every NYSE holiday of the calendar has a name, and every named day is a holiday of the calendar.
  assert.equal(Object.keys(US_MARKET_HOLIDAYS).length,20);for(const d of Object.keys(US_MARKET_HOLIDAYS))assert.equal(usMarketSession(new Date(d+'T15:00:00Z')),'holiday',d);
  // Memorial Day (owner, Nov 27): no name, the plain line.
- assert.equal(marketClosedNotice(new Date('2026-05-25T15:00:00Z'),'ja'),'本日の米国市場はお休みです。');assert.equal(marketClosedNotice(new Date('2027-05-31T15:00:00Z'),'en'),'U.S. markets are closed today.');
+ assert.equal(marketClosedNotice(new Date('2026-05-25T03:00:00Z'),'ja'),'本日の米国市場はお休みです。');assert.equal(marketClosedNotice(new Date('2027-05-31T03:00:00Z'),'en'),'U.S. markets are closed today.');
  for(const [d,name] of [['2026-01-01','元日'],['2026-01-19','キング牧師記念日'],['2026-02-16','大統領の日'],['2026-04-03','聖金曜日'],['2026-06-19','ジューンティーンス'],['2026-09-07','労働者の日'],['2026-12-25','クリスマス']])
-  assert.ok(marketClosedNotice(new Date(d+'T15:00:00Z'),'ja').includes(name),d);
+  assert.ok(marketClosedNotice(new Date(d+'T03:00:00Z'),'ja').includes(name),d);
 });
 test('home notice: one line on phones (nowrap, a font that fits the longest holiday name at 360px; measured with Playwright)',async()=>{
  const css=await readFile(new URL('../app/resolute/home/market-closed-note.module.css',import.meta.url),'utf8');
  assert.match(css,/\.note\{[^}]*white-space:nowrap/);assert.match(css,/\.note\{[^}]*font-size:min\(12\.5px,2\.85vw\)/);
  // At 360px the box is 320px wide: 2.85vw = 10.26px per character; the longest line (27 characters) + icon, gap, padding and border fit.
- const longest=Math.max(...Object.keys(US_MARKET_HOLIDAYS).map(d=>[...marketClosedNotice(new Date(d+'T15:00:00Z'),'ja')].length));
+ const longest=Math.max(...Object.keys(US_MARKET_HOLIDAYS).map(d=>[...marketClosedNotice(new Date(d+'T03:00:00Z'),'ja')].length));
  assert.equal(longest,27,'ジューンティーンス (Memorial Day shows no name)');assert.ok(longest*0.0285*360+2+16+14+5<=320);
 });
 

@@ -247,7 +247,7 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
       </div>}
       {canImport && <div className={styles.syncNotice}><button onClick={importLocal}>{t("この端末のウォッチリストを取り込む", "Import this device’s watchlist")}</button></div>}
       {error && <p role="alert" className={styles.error}>{t("保存できませんでした。ブラウザーの保存設定をご確認ください。", "Could not save. Check your browser storage settings.")}</p>}
-      {listsLoading ? <div role="status" aria-busy="true" aria-label={t("読み込み中…", "Loading…")}>
+      {listsLoading ? <div className={styles.loadingRows} role="status" aria-busy="true" aria-label={t("読み込み中…", "Loading…")}>
         {toolbar}
         <ul className={styles.quoteRows} aria-hidden="true">{[0, 1, 2, 3, 4].map(index => <li key={index} className={styles.quoteRow}><span className={`${styles.rowMain} ${styles.rowOutline}`}><i /><b /><u /></span></li>)}</ul>
       </div>

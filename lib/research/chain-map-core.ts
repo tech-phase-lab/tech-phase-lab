@@ -83,6 +83,8 @@ export const chainLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name
  * into the label under it). The relationship card under the map keeps the full name. */
 export const chainBoxName = (name: string) => name.replace(/\s*[(（]\s*(?:now|formerly|現|旧)[^)）]*[)）]/gi, "").trim() || name;
 export const chainNodeLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name_en" | "listed">, lang: "ja" | "en") => chainBoxName(chainLabel(company, lang));
+/** SK hynix's map box shows its symbol 「SKHY」 like every other box (owner, Dec 14); its card and sources keep the name. */
+export const chainBoxSymbol = (company: Pick<ChainCompany, "ticker">) => nonUsName(company.ticker, true) ? company.ticker : null;
 /** A symbol as the data writes it ("BRK.B", "7203", "MAP.MC"): a ticker of a foreign market (digits, or a market suffix) is a real symbol too. */
 const FOREIGN_SYMBOL = /^(?:\d{4,6}(?:\.[A-Z]{1,3})?|[A-Z0-9]{1,6}\.[A-Z]{1,3})$/;
 /** The map with each company's `listed` set from the U.S. symbol list (server side): a symbol neither listed in the U.S. nor a foreign market code

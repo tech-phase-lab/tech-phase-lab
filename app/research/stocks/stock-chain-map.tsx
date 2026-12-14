@@ -85,6 +85,13 @@ function fitChipNames(board: HTMLElement) {
     let size = parseFloat(getComputedStyle(label).fontSize);
     while (label.scrollWidth > label.clientWidth + 0.5 && size > MIN_NAME_PX) { size -= 0.5; label.style.fontSize = `${size}px`; }
   }
+  // A ticker that runs into the tone dots starts under them, as a long name does (owner, Dec 14: OpenAI overlapped the dots).
+  for (const label of board.querySelectorAll<HTMLElement>("button > b:not([data-long]):not([data-name])")) {
+    delete label.dataset.under;
+    const dots = label.parentElement?.querySelector("span[aria-hidden]"), text = document.createRange();
+    text.selectNodeContents(label);
+    if (dots && dots.childElementCount && text.getBoundingClientRect().right > dots.getBoundingClientRect().left - 2) label.dataset.under = "";
+  }
 }
 
 /** `sample`: the PRO feature tour leaves out the rival chips (the map shows them) and numbers the map heading 05; the stock page is unchanged. */
@@ -161,11 +168,12 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   }
 
   const chipOf = (company: ChainCompany) => {
-    const kinds = chainTags(data, company), label = chainNodeLabel(company, lang);
+    // The SK hynix box shows its symbol like the other boxes (owner, Dec 14); its card keeps the name.
+    const kinds = chainTags(data, company), name = chainNodeLabel(company, lang), label = company.ticker === "SKHY" ? "SKHY" : name;
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
-      <b data-long={label.length > 6 || undefined} data-name={company.listed === false || undefined}>{label}</b><small title={ja ? company.sub : company.sub_en}>{ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en}</small>
+      <b data-long={label.length > 6 || undefined} data-name={(company.ticker !== "SKHY" && company.listed === false) || undefined}>{label}</b><small title={ja ? company.sub : company.sub_en}>{ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en}</small>
     </button>;
   };
   // A crowded row shows its main companies and a "＋" chip for the rest, so the map stays readable (owner, Oct 19).

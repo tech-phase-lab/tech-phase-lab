@@ -936,7 +936,7 @@ class AutomaticMonitor:
                 "detectionToOutcomeMaxMs24Hours": None,
                 "polls": 0, "failures": 0, "consecutiveFailures": 0,
                 "recoveries": 0, "lastPollAt": None, "lastSuccessAt": None,
-                "lastFailureAt": None, "lastAttemptAt": None,
+                "lastFailureAt": None, "lastAttemptAt": None, "lastAcceptedAt": None,
                 "lastPollAgeSeconds": None,
                 "pollOverdueAfterSeconds": WEB_PUSH_STALE_SECONDS,
                 "pollOverdue": False,

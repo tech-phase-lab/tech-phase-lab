@@ -13,8 +13,11 @@ export default function NewsFeed({ lang, initialNews }: { lang: Language; initia
       <p className={styles.eyebrow}>NEWS</p>
       {/* 注目トピック / Top Topics, the same name as the menu item (owner, Dec 10: the earlier heading was never asked for). The
           「すべて / 公式発表」 tab stays (owner, Dec 10, correcting #1322). */}
+      {/* The toggle sits on the heading's line, right-aligned (owner, Dec 14: techphase-topics-1214). */}
+      <div className={styles.titleRow}>
       <h2>{ja ? "注目トピック" : "Top Topics"}</h2>
       <div className={styles.tabs} role="group" aria-label={ja ? "表示するニュース" : "News filter"}>{(["all", "official"] as const).map(key => <button key={key} aria-pressed={key === view} onClick={() => setView(key)}>{key === "all" ? (ja ? "すべて" : "All") : (ja ? "公式発表" : "Official releases")}</button>)}</div>
+      </div>
       <div className={styles.newsSection}><GeneralNewsPanel initialNews={initialNews} lang={lang} officialOnly={view === "official"} stockNews /></div>
     </section>
     <PriceTargetsPanel lang={lang} />

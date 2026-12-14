@@ -33,7 +33,10 @@ export type HomeStockNoise = TopicNoise | HomeMarketNoise;
 
 /** A market-wide subject in an English headline: the market, an index, rates and bonds, macro data, policy, commodities, currencies,
  * crypto, the chip and AI sector. */
-const MARKET_WIDE = /\b(?:stocks?|equit(?:y|ies)|markets?|wall street|dow|s&p|nasdaq|russell|index(?:es)?|indices|vix|volatility|treasur(?:y|ies)|yields?|bonds?|fed|federal reserve|central banks?|ecb|boj|rates?|inflation|cpi|pce|jobs|payrolls?|unemployment|econom(?:y|ic|ists?)|gdp|recession|tariffs?|trade|oil|crude|opec|gold|silver|copper|dollar|yen|euro|currenc(?:y|ies)|bitcoin|crypto|trump|white house|congress|senate|government|shutdown|china|chinese|xi|beijing|exports?|sanctions?|chips?|semiconductors?|ai|tech|investors?|ipos?|sectors?|cyber\w*)\b/i;
+/* Owner, Dec 14: the Fed and central-bank officials and the Treasury Secretary are market-wide subjects too (「市場は大混乱、だがケビン・ウォーシュ氏は
+ * 気にしない」 = WSJ "Markets Are Freaking Out—and That's Fine With Kevin Warsh" was read as a headline without a subject); the same names as
+ * company_wire.MARKET_ACTOR. */
+const MARKET_WIDE = /\b(?:stocks?|equit(?:y|ies)|markets?|wall street|dow|s&p|nasdaq|russell|index(?:es)?|indices|vix|volatility|treasur(?:y|ies)|yields?|bonds?|fed|federal reserve|central banks?|ecb|boj|rates?|inflation|cpi|pce|jobs|payrolls?|unemployment|econom(?:y|ic|ists?)|gdp|recession|tariffs?|trade|oil|crude|opec|gold|silver|copper|dollar|yen|euro|currenc(?:y|ies)|bitcoin|crypto|trump|white house|congress|senate|government|shutdown|china|chinese|xi|beijing|exports?|sanctions?|chips?|semiconductors?|ai|tech|investors?|ipos?|sectors?|cyber\w*|powell|warsh|waller|bessent|lagarde|ueda|kashkari|goolsbee|musalem|hammack)\b/i;
 /** A company's own story (a deal, a company described as one, its shares or its executives). */
 const COMPANY_STORY = /\b(?:the|a|an) (?:[a-z-]+ ){0,2}(?:company|firm|maker|retailer|operator|chain|lender|insurer|carrier|airline|automaker|startup|conglomerate|resort|brand|owner|group)\b|\b(?:inc|corp|ltd|plc)\b\.?|\bits (?:shares|stock|ceo|chief executive|founder)\b|\bshares of\b|\b(?:bids?|takeover|buyout|acquir\w+|merger|stake|spin-?off|divest\w*)\b|\bunit\b/i;
 /** Columns, previews and recaps (owner, Dec 12: 「レビュー＆プレビュー：ベビーバウンス」, Barron's daily column), and the newsletter and
@@ -42,7 +45,7 @@ const COLUMN_EN = /\breview\s*(?:&|and)\s*preview\b|\bpreview\b|\brecap\b|\bweek
 const COLUMN_JA = /レビュー|プレビュー|週間まとめ|今週の(?:まとめ|振り返り)|来週の(?:展望|注目)|振り返り|コラム|ニュースレター/;
 const ROUND_UP = /^\s*(?:plus|also)[,:]/i;
 /** A Japanese market headline that says which market it is about: a country or region, an index, a sector, an asset, or a named actor. */
-const JA_SUBJECT = /米|日本|日経|欧州|欧|アジア|中国|香港|韓国|台湾|英|独|NY|ニューヨーク|ダウ|S&P|ナスダック|NASDAQ|ラッセル|主要指数|指数|ハイテク|半導体|テック|AI|銀行|航空|エネルギー|小型|大型|VIX|国債|利回り|金利|原油|金価格|ドル|円|ユーロ|ビットコイン|暗号|FRB|連銀|FOMC|ECB|日銀|トランプ|政府|議会/;
+const JA_SUBJECT = /米|日本|日経|欧州|欧|アジア|中国|香港|韓国|台湾|英|独|NY|ニューヨーク|ダウ|S&P|ナスダック|NASDAQ|ラッセル|主要指数|指数|ハイテク|半導体|テック|AI|銀行|航空|エネルギー|小型|大型|VIX|国債|利回り|金利|原油|金価格|ドル|円|ユーロ|ビットコイン|暗号|FRB|連銀|FOMC|ECB|日銀|トランプ|政府|議会|パウエル|ウォーシュ|ウォラー|ベッセント|ラガルド|植田|カシュカリ|グールズビー|ムサレム|ハマック/;
 const GENERIC_STOCKS_JA = /株価|株式|株|相場|市場/;
 const GENERIC_STOCKS_EN = /^(?:the\s+)?(?:stocks?|shares|markets?|equities)\b/i;
 
