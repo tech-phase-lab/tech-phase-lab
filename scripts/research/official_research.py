@@ -1337,10 +1337,12 @@ def delivery_diagnostics(db,reference,rows,published):
     return news_delivery_status.summarize(db,reference,rows,published,reviews,holds)
 
 
-def diagnostics(db):
-    schema(db)
+def diagnostics(db, *, read_only=False):
+    """read_only=True after signals.prepare_official_updates(db, ...) for a read on a snapshot (see incident_delivery)."""
+    if not read_only:
+        schema(db)
     reference=datetime.now(timezone.utc)
-    rows=candidates(db,reference)
+    rows=candidates(db,reference,read_only=read_only)
     publications=validated_publications(db,rows)
     items=primary_publication_items(publications)
     published=len(publications)

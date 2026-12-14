@@ -19,6 +19,7 @@ import json
 import time
 
 import headline_translation
+import translation_health
 import signals
 import x_market_news
 
@@ -213,9 +214,7 @@ def model_budget(path, env=None, now=None):
         preview = db.execute('SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE ?',
                              (now - 86400, preview_summaries.LEDGER_PREFIX + '%')).fetchone()[0]
         lanes = {}
-        for row in db.execute("""SELECT CASE WHEN source_id LIKE 'preview:%' THEN 'preview'
-              WHEN source_id LIKE 'pulse:%' THEN 'pulse' WHEN source_id LIKE 'research:%' THEN 'research'
-              WHEN source_id LIKE 'x-%' THEN 'x' ELSE 'headline' END AS lane, state, COUNT(*) AS n
+        for row in db.execute('SELECT ' + translation_health.LANE_SQL + """ AS lane, state, COUNT(*) AS n
               FROM signal_headline_translation_calls WHERE at>=? GROUP BY lane, state""", (now - 86400,)):
             lanes.setdefault(row['lane'], {})[row['state'] or 'unknown'] = row['n']
         macro = 0

@@ -19,11 +19,17 @@ RATE_LIMIT = 0.20
 MIN_CALLS = 20               # a lane with fewer calls in 24 hours is not judged (1 failure of 4 is not a trend)
 SUSTAINED_SECONDS = 3600
 INCIDENT_KEY = 'translation:failure-rate'
-LANES = ('headline', 'x', 'research', 'pulse', 'preview')
+LANES = ('headline', 'x', 'research', 'pulse', 'preview', 'note-article', 'relevance')
 # The home-band short titles (pulse) are shown nowhere since Nov 15 and are off by default (#1091); previews are test publications.
 ALERT_LANES = frozenset({'headline', 'x', 'research'})
+# Dec 14: the Research Note article drafts (note-article:, research_note_article) and the note relevance judgements (relevance:,
+# research_note_selection) share the calls ledger but are not translations; they were counted as 'headline'. After the 17:04 and 18:10
+# UTC deploys re-drafted the rejected articles (CHECKS 3 and 4, 60 calls, nearly all rejected by the article checks), the headline lane
+# read 75-79% failed and translation:failure-rate pushed 「速報の翻訳の過半が失敗」 while every listed headline was translated. They are
+# lanes of their own, not judged here: the article lane reports its own state hourly (research-note-article-status).
 LANE_SQL = """CASE WHEN source_id LIKE 'preview:%' THEN 'preview' WHEN source_id LIKE 'pulse:%' THEN 'pulse'
-  WHEN source_id LIKE 'research:%' THEN 'research' WHEN source_id LIKE 'x-%' THEN 'x' ELSE 'headline' END"""
+  WHEN source_id LIKE 'research:%' THEN 'research' WHEN source_id LIKE 'x-%' THEN 'x'
+  WHEN source_id LIKE 'note-article:%' THEN 'note-article' WHEN source_id LIKE 'relevance:%' THEN 'relevance' ELSE 'headline' END"""
 
 
 def schema(db):
