@@ -32,7 +32,7 @@ import { displayClock } from "@/lib/research/display-time";
 import { asOfLabel } from "@/lib/research/search-result-card";
 import type { SectorLabel } from "@/lib/research/watchlist-sector";
 import type { FocusView } from "@/lib/research/search-focus-server";
-import { prewarm, quotesUrl, type CardQuote } from "../price/use-market";
+import { prewarm, quotesUrl, shortName, type CardQuote } from "../price/use-market";
 
 type SearchResponse = { ok: boolean; results?: StockDirectoryEntry[]; error?: string; source?: string; asOf?: string };
 type IntroducedStockProfile = StockProfile & { introduction?: CompanyIntroduction | null; network?: CompanyNetwork | null };
@@ -50,6 +50,26 @@ function readProfile(ticker: string) {
   profileReads.set(ticker, { at: Date.now(), answer });
   return answer;
 }
+/** Search answers already read this visit (speed, owner Dec 14: 「検索結果が出るのが遅い」): typing a query again, or deleting back to it, shows its
+ * results at once instead of waiting for the pause and the server again. Kept five minutes. `scope=search`: no warrants, units, rights or
+ * second listings of a company, the larger companies first (owner, Dec 14: 「CR」 listed rights, warrants and units like spam). */
+const searchAnswers = new Map<string, { at: number; answer: Promise<SearchResponse> }>();
+const SEARCH_KEPT_MS = 5 * 60_000;
+function readSearch(q: string) {
+  const held = searchAnswers.get(q);
+  if (held && Date.now() - held.at < SEARCH_KEPT_MS) return held.answer;
+  const answer = fetch(`/api/research/stocks?scope=search&q=${encodeURIComponent(q)}&limit=24`).then(async response => {
+    const data = await response.json() as SearchResponse;
+    if (!response.ok || !data.ok) throw new Error(data.error || "search-failed");
+    return data;
+  });
+  answer.catch(() => { if (searchAnswers.get(q)?.answer === answer) searchAnswers.delete(q); });
+  searchAnswers.set(q, { at: Date.now(), answer });
+  if (searchAnswers.size > 100) searchAnswers.delete(searchAnswers.keys().next().value!);
+  return answer;
+}
+const searchKept = (q: string) => Date.now() - (searchAnswers.get(q)?.at ?? 0) < SEARCH_KEPT_MS;
+
 /** A result pressed (pointer down, before the click): its profile (cached by the CDN) and, on a phone, its card's price
  * (a light read the result rows already made) start before the click. The PC board (1024px+) reads its own live quote. The figures are not
  * started: a touch that only scrolls the list would spend the provider's heavier reads (app/api/research/market/facts/route.ts). */
@@ -115,6 +135,15 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const [error, setError] = useState<string | null>(null);
   const [asOf, setAsOf] = useState<string | null>(null);
   const themeSelection = useRef<string | null>(null);
+  // The slim field over a chosen stock (owner, Dec 14: tapping it went back to the results, so the name could not be changed there): its own
+  // text while it is edited, and the matching stocks under it; choosing one opens it in place. `adopted`: the list it was chosen from becomes
+  // the results of that search, so 「‹ 検索結果」 and Back show them without the screen going back to the list first.
+  const [slimDraft, setSlimDraft] = useState<{ for: string; value: string } | null>(null);
+  const [slimOpen, setSlimOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ q: string; results: StockDirectoryEntry[]; failed?: boolean } | null>(null);
+  const adopted = useRef<{ q: string; results: StockDirectoryEntry[] } | null>(null);
+  const slimInput = useRef<HTMLInputElement>(null);
+  const slimBlur = useRef<number | undefined>(undefined);
   const searchRequest = useRef(0);
   const profileRequest = useRef(0);
   const businessRequest = useRef(0);
@@ -177,6 +206,9 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   useEffect(() => {
     const q = query.trim();
     const requestId = ++searchRequest.current;
+    // A stock chosen in place from the slim field: its list is this search's results, and the chosen stock stays open.
+    const taken = adopted.current;
+    if (taken && taken.q === q) { adopted.current = null; setResults(taken.results); setError(null); setLoading(false); return; }
     profileRequest.current += 1;
     businessRequest.current += 1;
     setProfile(null);
@@ -195,10 +227,8 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/research/stocks?q=${encodeURIComponent(q)}&limit=24`, { signal: controller.signal });
-        const data = await response.json() as SearchResponse;
-        if (requestId !== searchRequest.current) return;
-        if (!response.ok || !data.ok) throw new Error(data.error || "search-failed");
+        const data = await readSearch(q);
+        if (controller.signal.aborted || requestId !== searchRequest.current) return;
         const nextResults = data.results ?? [];
         setResults(nextResults);
         if (themeSelection.current === q) {
@@ -221,21 +251,22 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
       } finally {
         if (requestId === searchRequest.current) setLoading(false);
       }
-    }, 220);
+    }, searchKept(q) ? 0 : 220);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [query]);
 
-  async function selectStock(entry: StockDirectoryEntry, navigate: boolean | CardQuote = true) {
+  /** `searchQuery`: the search the stock was found by (the slim field's own, when it is chosen there). */
+  async function selectStock(entry: StockDirectoryEntry, navigate: boolean | CardQuote = true, searchQuery = query) {
     // From a result row the second argument is that row's quote (search-rows.tsx); from the route or a theme it is the navigate flag.
     const rowQuote = typeof navigate === "object" ? navigate : undefined;
     if (typeof navigate === "object") navigate = true;
     setChosenQuote(rowQuote && rowQuote.price ? { ticker: entry.ticker, quote: rowQuote, at: Date.now() } : null);
     const key = `${entry.ticker}:${entry.cik}:${entry.exchange}`;
     if (navigate && key !== selectedResultKey) {
-      const state = { stockSearch: { query, y: window.scrollY } };
-      window.history.replaceState(state, "", stockSearchUrl(query));
+      const state = { stockSearch: { query: searchQuery, y: searchQuery === query && !selectedResultKey ? window.scrollY : 0 } };
+      window.history.replaceState(state, "", stockSearchUrl(searchQuery));
       // Next.js decorates replaceState's argument; do not reuse it for pushState.
-      window.history.pushState({ stockSearch: state.stockSearch }, "", stockSearchUrl(query, key));
+      window.history.pushState({ stockSearch: state.stockSearch }, "", stockSearchUrl(searchQuery, key));
     }
     setSelectedResultKey(key);
     setProfile(current => current?.ticker === entry.ticker ? current : null);
@@ -302,6 +333,39 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   // The first screen (owner, Nov 26): nothing typed and no stock chosen. It fits one phone screen, so the page's footer is left out there.
   const start = !query.trim() && !detail && !profile && !errorMessage;
   const openTicker = (ticker: string) => { themeSelection.current = ticker; changeQuery(ticker); };
+  const slimValue = slimDraft && slimDraft.for === selectedTicker ? slimDraft.value : selectedTicker;
+  const slimQuery = detail && slimOpen && slimValue.trim() && slimValue.trim().toUpperCase() !== selectedTicker ? slimValue.trim() : "";
+  const slimList = slimQuery && suggestions?.q === slimQuery ? suggestions : null;
+  function chooseInPlace(entry: StockDirectoryEntry, list: StockDirectoryEntry[], q: string) {
+    window.clearTimeout(slimBlur.current);
+    adopted.current = { q, results: list };
+    setSlimOpen(false);
+    setSlimDraft(null);
+    slimInput.current?.blur();
+    themeSelection.current = null;
+    setQuery(q);
+    void selectStock(entry, true, q);
+  }
+  // The slim field's matches, read the same way as the search's own results (the same answers, kept the same five minutes).
+  useEffect(() => {
+    if (!slimQuery) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      readSearch(slimQuery).then(data => { if (current) setSuggestions({ q: slimQuery, results: data.results ?? [] }); },
+        () => { if (current) setSuggestions({ q: slimQuery, results: [], failed: true }); });
+    }, searchKept(slimQuery) ? 0 : 180);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [slimQuery]);
+  function submitSlim() {
+    if (!slimQuery) return;
+    const exact = slimList?.results.find(entry => entry.ticker === slimQuery.toUpperCase());
+    if (exact && slimList) { chooseInPlace(exact, slimList.results, slimQuery); return; }
+    // No stock of exactly that ticker: the results of the search, as the search field does.
+    setSlimOpen(false);
+    setSlimDraft(null);
+    themeSelection.current = null;
+    changeQuery(slimQuery);
+  }
 
   return <div className={start ? `${base.app} ${searchStyles.fit}` : base.app} lang={lang}>
     <a className={base.skip} href="#stock-search-main">{t("本文へ移動", "Skip to content")}</a>
@@ -313,10 +377,25 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
       {themeBack && <Link href={themeBack} className={themeReturn.back}>← {t("テーマランキング", "Theme Ranking")}</Link>}
       {detail && <div className={searchStyles.detailBar}>
         <button type="button" className={searchStyles.backButton} onClick={showSearchResults}><span aria-hidden="true">‹</span>{t("検索結果", "Results")}</button>
+        <div className={searchStyles.slimWrap}>
         <div className={searchStyles.slimField}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-          <input autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="search" value={selectedTicker} onChange={(event) => { themeSelection.current = null; changeQuery(event.target.value); }} aria-label={t("米国株を検索", "Search U.S. stocks")} />
-          <button type="button" aria-label={t("入力を消す", "Clear")} onClick={() => { themeSelection.current = null; changeQuery(""); }}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
+          <input ref={slimInput} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="search" enterKeyHint="search" value={slimValue}
+            onFocus={() => { window.clearTimeout(slimBlur.current); setSlimOpen(true); }}
+            onBlur={() => { slimBlur.current = window.setTimeout(() => { setSlimOpen(false); setSlimDraft(null); }, 200); }}
+            onChange={(event) => { setSlimOpen(true); setSlimDraft({ for: selectedTicker, value: event.target.value }); }}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); submitSlim(); } else if (event.key === "Escape") { setSlimDraft(null); slimInput.current?.blur(); } }}
+            aria-label={t("米国株を検索", "Search U.S. stocks")} aria-expanded={Boolean(slimQuery)} aria-controls="slim-matches" aria-autocomplete="list" role="combobox" />
+          <button type="button" aria-label={t("入力を消す", "Clear")} onPointerDown={(event) => event.preventDefault()} onClick={() => { setSlimDraft({ for: selectedTicker, value: "" }); setSlimOpen(true); slimInput.current?.focus(); }}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
+        </div>
+        {slimQuery && <ul id="slim-matches" className={searchStyles.slimMatches} role="listbox" aria-label={t("検索結果", "Search results")} aria-busy={!slimList} onPointerDown={(event) => event.preventDefault()}>
+          {!slimList ? <li className={searchStyles.slimNote} role="status">{t("検索中…", "Searching…")}</li>
+            : slimList.failed ? <li className={searchStyles.slimNote} role="status">{t("銘柄情報を取得できませんでした。少し待って再検索してください。", "Company data is unavailable. Please try again shortly.")}</li>
+            : slimList.results.length === 0 ? <li className={searchStyles.slimNote} role="status">{t("該当銘柄が見つかりません", "No matching ticker")}</li>
+            : slimList.results.slice(0, 6).map(entry => <li key={`${entry.ticker}:${entry.cik}:${entry.exchange}`} role="option" aria-selected={false}>
+              <button type="button" onClick={() => chooseInPlace(entry, slimList.results, slimQuery)}><b>{entry.ticker}</b><span>{shortName(entry.name, entry.ticker)}</span></button>
+            </li>)}
+        </ul>}
         </div>
       </div>}
       <div hidden={detail}>
@@ -325,7 +404,7 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
         <h1 className={searchStyles.title}>{t("銘柄検索", "Stock search")}</h1>
         <div className={searchStyles.bar}>
           <span className={searchStyles.glass} aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></span>
-          <input className={searchStyles.input} autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="search" value={query} onChange={(event) => { themeSelection.current = null; changeQuery(event.target.value); }} aria-label={t("米国株を検索", "Search U.S. stocks")} />
+          <input className={searchStyles.input} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="search" value={query} onChange={(event) => { themeSelection.current = null; changeQuery(event.target.value); }} aria-label={t("米国株を検索", "Search U.S. stocks")} />
           {/* The placeholder (owner, Nov 26), drawn over the empty field so a slowly blinking caret can follow it; the field's own caret takes over on focus. */}
           {!query && <span className={searchStyles.hint} aria-hidden="true">{t("会社名・ティッカー", "Company or ticker")}<i /></span>}
           {query && <button type="button" className={searchStyles.clear} aria-label={t("入力を消す", "Clear")} onClick={() => { themeSelection.current = null; changeQuery(""); }}><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>}

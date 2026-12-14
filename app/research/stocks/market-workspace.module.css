@@ -99,6 +99,10 @@
 .chartSlot {
   padding:0 6px 6px
 }
+/* The phone's price board, standing alone above the framed company introduction (owner, Dec 14); the same distance from the search bar as before. */
+.boardAlone {
+  margin-top:28px
+}
 .connectionStrip {
   display:grid;
   grid-template-columns:repeat(3,1fr);
@@ -135,6 +139,7 @@
 }
 @media(max-width:760px) {
   .workspace { margin-top:20px;border-radius:9px }
+  .boardAlone { margin-top:20px }
   .header { padding:20px }
   .header h2 { font-size:29px }
   .marketNotice { padding:14px 20px }

@@ -6,8 +6,8 @@ import StockLogo from "../watchlist/stock-logo";
 import AreaChart from "../watchlist/area-chart";
 import { useWatchlistSectors } from "../watchlist/use-watchlist-sectors";
 import { useQuoteClock } from "../watchlist/use-quote-clock";
-import { favoriteIntradayChart } from "@/lib/research/watchlist-chart";
-import { quoteForSession } from "@/lib/research/watchlist-session";
+import { watchlistSessionChart } from "@/lib/research/watchlist-chart";
+import { marketPhase } from "@/lib/research/us-market-session";
 import { searchCardQuote, searchExtendedLine, searchQuoteTickers, searchResultName, searchResultTag, tagNeedsProfile } from "@/lib/research/search-result-card";
 import type { SectorLabel } from "@/lib/research/watchlist-sector";
 import { showWatchToast } from "../price/star-button";
@@ -23,6 +23,8 @@ const toneOf = (value: number | null | undefined) => value == null || value === 
  * finger itself (no render), and keeps the mark while the stock is drawn. A scroll that cancels the touch, or a release that is not a tap,
  * takes it away. The stock is drawn on the frame after the mark is painted, so the mark is always seen. */
 const PRESSED_MS = 1_200;
+/** The results on a phone's first screen (390 x 844: about six cards) and a little more. */
+const FIRST_SCREEN = 8;
 function press(row: Element | null) {
   if (!(row instanceof HTMLElement)) return;
   row.dataset.pressed = "";
@@ -68,18 +70,22 @@ export default function SearchRows({ results, lang, onSelect, onPrefetch, sector
     for (const card of cards) observer.observe(card);
     return () => observer.disconnect();
   }, [resultKey]);
-  const tickers = searchQuoteTickers(results, seen);
+  // The first screenful asks for its prices with the results themselves (speed, owner Dec 14), not after the observer has reported them.
+  const tickers = searchQuoteTickers(results, new Set([...seen, ...results.slice(0, FIRST_SCREEN).map(entry => entry.ticker)]));
   // Every 60 seconds (the server keeps a quote about a minute); `keep`: cards already drawn keep their numbers while newly shown ones are added.
   const { data } = useQuotes(tickers, true, false, true);
-  const fetchedSectors = useWatchlistSectors(tickers.filter(ticker => tagNeedsProfile(ticker, sectors[ticker])));
+  const fetchedSectors = useWatchlistSectors(tickers.filter(ticker => tagNeedsProfile(ticker, sectors[ticker])), 4);
+  const regularNow = now !== null && marketPhase(new Date(now)) === "regular";
   return <ul className={styles.list} ref={list}>{results.map(entry => {
     const quote = searchCardQuote(data?.[entry.ticker], entry.ticker);
     const tone = toneOf(quote?.percentChange);
     const extended = searchExtendedLine(quote, now);
-    // The chart is the watchlist row's own: the day's 5-minute closes, with the latest price as its last point.
-    const shown = quote ? quoteForSession(quote, entry.ticker, "auto") : null;
-    const chart = shown ? favoriteIntradayChart(shown) : null;
-    const values = chart && shown && Date.parse(shown.asOf) > Date.parse(chart.end) && shown.price !== chart.values[chart.values.length - 1] ? [...chart.values, shown.price] : chart?.values;
+    // The chart is the watchlist row's own (lib/research/watchlist-chart.ts watchlistSessionChart, owner Dec 14: 「合ってるのか？」): the regular
+    // session's 5-minute closes of the day the shown price and change belong to, the previous close as the dotted line, ending on the latest
+    // price while it trades and on the close outside it. It was drawn from the pre-market / after-hours quote instead: a line of a few
+    // extended-hours points against the regular close, beside the regular day's change.
+    const chart = quote ? watchlistSessionChart(quote, regularNow) : null;
+    const values = chart?.values;
     const tag = searchResultTag(entry.ticker, sectors[entry.ticker], fetchedSectors[entry.ticker])?.[lang];
     const name = searchResultName(entry.ticker, shortName((quote ? data?.[entry.ticker]?.name : undefined) ?? entry.name, entry.ticker), lang);
     const registered = favorites.lists.some(item => item.tickers.includes(entry.ticker));

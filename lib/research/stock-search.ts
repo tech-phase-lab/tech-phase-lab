@@ -72,19 +72,32 @@ function wordStart(field: string, term: string) {
   return false;
 }
 
-export function searchStocks<T extends { ticker: string; name: string; tracked?: boolean; cik?: number }>(entries: T[], query: string, limit = 24): T[] {
+/** `listed` (銘柄検索 and the watchlist's add-stock search, owner Dec 14): a ticker that starts with the query and a name that starts with it
+ * rank together, and within them (and every later group) the research roster first, then the SEC list's own order, which runs from the
+ * largest company down, instead of the alphabet. The default order is unchanged for the other searches. */
+/** Each entry's search spellings, worked out once per entry object (speed, Dec 14: the server keeps the parsed SEC list, so a search no longer
+ * normalizes 10,000 names again). */
+const normalizedEntries = new WeakMap<object, { ticker: string; name: string; aliases: string[] }>();
+function normalizedEntry(entry: { ticker: string; name: string; cik?: number }) {
+  let held = normalizedEntries.get(entry);
+  if (!held) {
+    held = { ticker: normalizedSearch(entry.ticker), name: normalizedSearch(entry.name), aliases: searchNamesOf(entry.ticker, entry.cik).map(normalizedSearch) };
+    normalizedEntries.set(entry, held);
+  }
+  return held;
+}
+
+export function searchStocks<T extends { ticker: string; name: string; tracked?: boolean; cik?: number }>(entries: T[], query: string, limit = 24, listed = false): T[] {
   const q = normalizedSearch(query).slice(0, 80);
   if (!q) return [];
   const terms = q.split(/\s+/);
   // audit-fixes-1208 B12 (owner): a katakana query lists only the companies whose Japanese name matches. The sound match against English
   // names (アービュータス → Arbutus, Nov 15) is no longer used: 「テスラ」 also listed HLSQ Tessera Defense.
-  return entries.flatMap(entry => {
-    const ticker = normalizedSearch(entry.ticker);
-    const name = normalizedSearch(entry.name);
-    const aliases = searchNamesOf(entry.ticker, entry.cik).map(normalizedSearch);
+  return entries.flatMap((entry, index) => {
+    const { ticker, name, aliases } = normalizedEntry(entry);
     if (!terms.every(term => ticker.includes(term) || wordStart(name, term) || aliases.some(alias => alias.includes(term)))) return [];
     const score = ticker === q ? 0 : aliases.includes(q) ? 5 : ticker.startsWith(q) ? 10 : name.startsWith(q) || aliases.some(alias => alias.startsWith(q)) ? 20 : wordStart(name, q) || aliases.some(alias => alias.includes(q)) ? 30 : ticker.includes(q) ? 40 : 50;
-    return [{ entry, score }];
-  }).toSorted((a, b) => a.score - b.score || Number(Boolean(b.entry.tracked)) - Number(Boolean(a.entry.tracked)) || a.entry.ticker.localeCompare(b.entry.ticker))
+    return [{ entry, score: listed && score === 20 ? 10 : score, order: index }];
+  }).toSorted((a, b) => a.score - b.score || Number(Boolean(b.entry.tracked)) - Number(Boolean(a.entry.tracked)) || (listed ? a.order - b.order : a.entry.ticker.localeCompare(b.entry.ticker)))
     .slice(0, Math.min(Math.max(1, limit), 40)).map(({ entry }) => entry);
 }

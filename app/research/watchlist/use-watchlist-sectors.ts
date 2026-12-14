@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { sectorFromProfile, type SicSector } from "@/lib/research/watchlist-sector";
 
-// Resolve only the active list's missing classifications. One request at a time;
+// Resolve only the active list's missing classifications. One request at a time unless `parallel` says more;
 // the existing SEC profile endpoint provides server caching and issuer validation.
-export function useWatchlistSectors(tickers: string[]) {
+/** `parallel` (銘柄検索's result cards, speed Dec 14: their tags came one after another): that many reads at once; the watchlist keeps one. */
+export function useWatchlistSectors(tickers: string[], parallel = 1) {
   const key = [...new Set(tickers)].sort().join(",");
   const [sectors, setSectors] = useState<Record<string, SicSector>>({});
   const checked = useRef(new Map<string, number>());
@@ -15,8 +16,9 @@ export function useWatchlistSectors(tickers: string[]) {
     async function refresh() {
       if (running || controller.signal.aborted || !key) return;
       running = true;
-      try {
-        for (const ticker of key.split(",")) {
+      const queue = key.split(",");
+      const readNext = async () => {
+        for (let ticker = queue.shift(); ticker !== undefined; ticker = queue.shift()) {
           if (controller.signal.aborted) return;
           if ((checked.current.get(ticker) ?? 0) > Date.now()) continue;
           try {
@@ -35,6 +37,9 @@ export function useWatchlistSectors(tickers: string[]) {
             checked.current.set(ticker, Date.now() + 30_000);
           }
         }
+      };
+      try {
+        await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, queue.length)) }, readNext));
       } finally {
         running = false;
       }
@@ -51,6 +56,6 @@ export function useWatchlistSectors(tickers: string[]) {
       window.removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [key]);
+  }, [key, parallel]);
   return sectors;
 }

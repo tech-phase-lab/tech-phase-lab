@@ -93,7 +93,8 @@ test("stock page on a PC: no tabs, the two-card price board, the introduction be
   assert.match(detail, /<dt>\{t\("配当利回り", "Div\. yield"\)\}<\/dt>/);
   assert.match(detail, /if \(embedded\) return page;/);
   const workspace = read("app/research/stocks/market-workspace.tsx");
-  assert.match(workspace, /\{desktop \? <div className=\{styles\.boardSlot\}><QuoteDetail ticker=\{ticker\} from="search" title=\{shortName\(name, ticker\)\} embedded \/><\/div> : <div className=\{styles\.chartSlot\}>/);
+  // Phones (owner, Dec 14): the board stands alone above the framed introduction (tests/stock-search-1214.test.mjs).
+  assert.match(workspace, /if \(desktop\) return <section className=\{styles\.workspace\} aria-label=\{`\$\{name\} \$\{ticker\}`\}>\n    <div className=\{styles\.boardSlot\}><QuoteDetail ticker=\{ticker\} from="search" title=\{shortName\(name, ticker\)\} embedded \/><\/div>/);
 });
 
 test("the company cards follow the panel's own width; 05 beside its heading; the map across the width; relationship cards three across", () => {
