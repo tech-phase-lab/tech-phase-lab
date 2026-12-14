@@ -515,15 +515,33 @@ def owner_push_matches(claim):
     return found
 
 
-def owner_push_label(claim):
-    """The short Japanese label of the first OWNER_PUSH entry this incident matches, or None (not for the owner's phone)."""
+# Dec 14 (owner: 「重大な警告は必ず届けてください」): every critical opening reaches the owner's phone at once, listed or not; warnings stay
+# silent unless OWNER_PUSH names them. OWNER_PUSH still sets the hold of the flapping conditions it lists, the daily-checks text and the
+# earnings-patrol reopening; one push per incident per JST day and the start-up hold still apply.
+CRITICAL_LABEL = "重大な異常"
+# A leveraged-ETF change is opened as critical but is a look-now notice about one fund: only the list's wrong figure (over-100) is pushed.
+LIST_ONLY_CATEGORIES = frozenset({"leveraged-etf"})
+
+
+def push_matches(claim):
+    """owner_push_matches, or one unheld entry for a critical incident the list does not name; [] when it is not for the phone."""
     found = owner_push_matches(claim)
+    if (not found and (claim.get("severity") or "critical") == "critical"
+            and str(claim.get("category") or "") not in LIST_ONLY_CATEGORIES):
+        found = [(str(claim.get("errorCode") or claim.get("lastErrorCode") or ""), CRITICAL_LABEL, 0)]
+    return found
+
+
+def owner_push_label(claim):
+    """The short Japanese label of the first OWNER_PUSH entry this incident matches (CRITICAL_LABEL for an unlisted critical), or None
+    (not for the owner's phone)."""
+    found = push_matches(claim)
     return found[0][1] if found else None
 
 
 def urgent(claim):
-    """Whether this opening may go to the owner's phone (it matches OWNER_PUSH)."""
-    return bool(owner_push_matches(claim))
+    """Whether this opening may go to the owner's phone (it is critical, or a warning that OWNER_PUSH names)."""
+    return bool(push_matches(claim))
 
 
 def hold_seconds(claim, started_at):
@@ -531,7 +549,7 @@ def hold_seconds(claim, started_at):
     start-up hold for openings around a restart. Openings that are not pushed and resolutions are never held."""
     if claim.get("transition") != "opened":
         return 0
-    found = owner_push_matches(claim)
+    found = push_matches(claim)
     if not found:
         return 0
     hold = min(seconds for _, _, seconds in found)
