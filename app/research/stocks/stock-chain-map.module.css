@@ -49,6 +49,11 @@
    the label under it (display audit, Dec 7). */
 .chips > .chip:not(.root) b[data-name] { margin-top: 5px; font-size: 10.5px; line-height: 1.4; white-space: nowrap; overflow-wrap: normal; }
 .chips > .chip:not(.root) b[data-name] + small { margin-top: 1px; }
+/* A name with no short form that fits takes two lines in the height of one line and the gap above it, so the box keeps its size (fitChipNames);
+   the first line ends before the tone dots. */
+.chips > .chip:not(.root) b[data-two] { margin-top: 0; line-height: 1.1; white-space: normal; overflow-wrap: normal; line-break: strict; }
+.chips > .chip:not(.root) b[data-two="keep"] { word-break: keep-all; }
+.chips > .chip:not(.root) b[data-two]::before { content: ""; float: right; width: var(--dots, 0px); height: var(--dots-h, 0px); }
 .chips > .chip:has(> b[data-name]) { padding-inline: 7px; }
 .chip[data-tone] { border-color: var(--tone); }
 .chip[data-tone="up"] { background: #0f1d2a; } .chip[data-tone="down"] { background: #241d12; } .chip[data-tone="tie"] { background: #0f2220; }
@@ -94,7 +99,8 @@
 /* The tapped company's card sits under the map and stays in view while the map is on screen. */
 .mapWrap { position: relative; }
 .picked { position: sticky; bottom: 12px; z-index: 3; margin: 0 8px 8px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #0b1420; box-shadow: 0 -6px 18px #040a12cc; }
-.picked .it { padding-right: 34px; }
+/* Only the heading line sits beside the × button; the text under it uses the card's full width (owner, Dec 14: TSMC's line took three lines where two fit). */
+.picked .itHead { padding-right: 24px; }
 .close { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #1a2636; color: #e9eef5; font-size: 16px; line-height: 1; }
 /* On a phone the floating bottom bar (and the back-to-top button above it) cover the lowest ~150px: pin the card above them. */
 @media (max-width: 760px) { .picked { bottom: calc(160px + env(safe-area-inset-bottom)); } }
