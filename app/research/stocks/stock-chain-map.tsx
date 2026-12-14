@@ -90,12 +90,15 @@ function fitChipNames(board: HTMLElement) {
   // just small enough to end before the dots (OpenAI overlapped them).
   for (const label of board.querySelectorAll<HTMLElement>("button > b:not([data-long]):not([data-name])")) {
     label.style.fontSize = "";
+    label.style.lineHeight = "";
     const dots = label.parentElement?.querySelector("span[aria-hidden]");
     if (!dots || !dots.childElementCount) continue;
     const text = document.createRange();
     text.selectNodeContents(label);
-    let size = parseFloat(getComputedStyle(label).fontSize);
-    while (text.getBoundingClientRect().right > dots.getBoundingClientRect().left - 2 && size > MIN_NAME_PX) { size -= 0.5; label.style.fontSize = `${size}px`; }
+    const style = getComputedStyle(label), line = style.lineHeight;
+    let size = parseFloat(style.fontSize);
+    // The line keeps its height, so the label under it stays level with the other boxes'.
+    while (text.getBoundingClientRect().right > dots.getBoundingClientRect().left - 2 && size > MIN_NAME_PX) { size -= 0.5; label.style.fontSize = `${size}px`; label.style.lineHeight = line; }
   }
 }
 
