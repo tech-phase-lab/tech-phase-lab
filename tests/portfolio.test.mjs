@@ -225,8 +225,9 @@ test("the portfolio APIs run behind the sign-in middleware (without it the sessi
 
 test("the privacy card says an external AI reads the screenshot, with no details link, sheet or not-advice line (owner, Nov 26)", async () => {
   const screen = await src("../app/research/portfolio/screen.tsx");
-  assert.ok(screen.includes("持ち株は、この端末の中にだけ保存されます。<br />スクショは外部のAIで読み取るだけに使い、保存しません。"));
-  assert.ok(screen.includes("Screenshots are read by an external AI service only and are not stored."));
+  // Owner, Dec 14: the second sentence keeps its last words together (keepTail); its words are unchanged.
+  assert.ok(screen.includes('持ち株は、この端末の中にだけ保存されます。<br />{keepTail("スクショは外部のAIで読み取るだけに使い、保存しません。", false)}'));
+  assert.ok(screen.includes('keepTail("Screenshots are read by an external AI service only and are not stored.", true)'));
   for (const gone of ["くわしく", "Details ›", "画像の扱い", "How images are handled", "投資助言ではありません", "Not investment advice", "s.disclaimer", "onInfo", "setSheet"]) assert.ok(!screen.includes(gone), gone);
 });
 

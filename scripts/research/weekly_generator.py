@@ -478,11 +478,15 @@ MONTH_IN_TITLE = re.compile(r"[（(][^）)]*\d{1,2}月[^）)]*[）)]")
 # An indicator's name without its explanation in brackets (owner, Dec 13: 「米国PPIは〜」, not 「米国PPI（生産者物価指数）は〜」).
 EXPLAINED_NAME = re.compile(r"(?<=[A-Z])\s*[（(](?:消費者物価指数|生産者物価指数)[）)]")
 
+# A fiscal quarter, short (owner, Dec 14): 「（2027年度Q1）」→「（2027 Q1）」.
+FISCAL_IN_TITLE = re.compile(r"([（(])(\d{4})年度(Q\d)")
+
 
 def plain_title(name):
     """「米国PCE物価指数（10月）」→「米国PCE物価指数」 (owner, Nov 21: the reference month in parentheses is not part of a title);
-    「米国PPI（生産者物価指数）」→「米国PPI」 (owner, Dec 13)."""
-    return re.sub(r"\s{2,}", " ", EXPLAINED_NAME.sub("", MONTH_IN_TITLE.sub("", str(name or "")))).strip()
+    「米国PPI（生産者物価指数）」→「米国PPI」 (owner, Dec 13); 「MU 決算説明会（2027年度Q1）」→「MU 決算説明会（2027 Q1）」 (owner, Dec 14: one line)."""
+    name = FISCAL_IN_TITLE.sub(r"\1\2 \3", MONTH_IN_TITLE.sub("", str(name or "")))
+    return re.sub(r"\s{2,}", " ", EXPLAINED_NAME.sub("", name)).strip()
 
 
 INDICATOR_TITLES = (("cpi", "米国CPI"), ("ppi", "米国PPI"), ("pce", "米PCE物価指数"), ("nonfarm", "米雇用統計"),

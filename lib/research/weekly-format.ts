@@ -114,3 +114,7 @@ export function arrangeDrafts<T extends DraftStamp>(drafts: readonly T[], latest
   }
   return { current, older };
 }
+
+/** A fiscal quarter in a schedule name, short (owner, Dec 14: 「MU 決算説明会（2027年度Q1）」 took two lines): 「（2027 Q1）」. Issues saved
+ * before the generator changed still carry 「年度」 and are shown the same way. */
+export const fiscalLabel = (name: string) => name.replace(/([（(])(\d{4})年度(Q\d)/gu, "$1$2 $3");

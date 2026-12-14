@@ -42,5 +42,7 @@ test("both landing pages carry the faint link, and every Tech Phase page marks t
   const rule = css.match(/\.tpBack \{([^}]*)\}/)[1];
   assert.match(rule, /position:absolute/);
   assert.match(rule, /safe-area-inset-top/);
-  assert.match(rule, /opacity:\.45/);
+  // Owner, Dec 14: too faint at opacity .45; now the page's muted grey at full strength.
+  assert.doesNotMatch(rule, /opacity/);
+  assert.match(rule, /color:var\(--sub\)/);
 });

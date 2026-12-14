@@ -59,9 +59,9 @@ test("the photo credit sits at the right end of the ticker row, and only a credi
   assert.match(css, /\.photos figcaption b\{order:0;font-size:16px;/);
   assert.match(css, /\.photos figcaption small\{order:1;margin-left:auto;min-width:0;text-align:right;font-size:10\.5px;/);
   assert.match(css, /\.photos figcaption span\{order:2;flex:1 0 100%;font-size:13px;/);
-  // No lone 「す。」: the takeaways and a wrapped caption break between phrases and keep their last phrase whole (Phrases; never the
-  // balance/pretty/auto-phrase wrapping the owner removed, pack pc-home-wrap-1204).
+  // No lone 「す。」: the takeaways and a wrapped caption flow and keep only their last four characters together (owner, Dec 14: the phrase-
+  // only wrapping broke lines early; never the balance/pretty/auto-phrase wrapping the owner removed, pack pc-home-wrap-1204).
   const view = readFileSync(new URL("../app/research/weekly/issues.tsx", import.meta.url), "utf8");
-  assert.match(view, /<p>\{format === plain \? <Phrases text=\{item\.text\} \/> : format\(item\.text\)\}<\/p>/);
-  assert.match(view, /<span>\{ja \? <Phrases text=\{photo\.caption\.ja\} \/> : photo\.caption\.en\}<\/span>/);
+  assert.match(view, /<p>\{format === plain \? flowing\(item\.text\) : format\(item\.text\)\}<\/p>/);
+  assert.match(view, /<span>\{ja \? flowing\(photo\.caption\.ja\) : photo\.caption\.en\}<\/span>/);
 });

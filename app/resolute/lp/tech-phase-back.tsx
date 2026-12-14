@@ -11,8 +11,8 @@ function visible() {
  return cameFromTechPhase(mark, document.referrer, location.origin);
 }
 
-/** "‹ Tech Phase" at the top left, for a visitor who came from Tech Phase only. Faint and laid over the corner,
- * so the landing page itself does not move or change (owner, Nov 18: barely noticeable). Tech Phase keeps the
+/** "‹ Tech Phase" at the top left, for a visitor who came from Tech Phase only. Small, in the page's muted grey and laid over the corner,
+ * so the landing page itself does not move or change (owner, Nov 18: barely noticeable; Dec 14: too faint to read, now full muted grey). Tech Phase keeps the
  * reader's language on its own (saved on the device). */
 export default function TechPhaseBack({ en }: { en: boolean }) {
  const show = useSyncExternalStore(subscribe, visible, () => false);

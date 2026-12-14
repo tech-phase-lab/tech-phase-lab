@@ -455,9 +455,9 @@ test('LP: bank allowed → the sheet has 銀行振込 and that row posts the ban
     };
     const click = async (r, el) => { await React.act(async () => { el.dispatchEvent(new r.dom.window.MouseEvent('click', {bubbles: true, cancelable: true})); }); await React.act(async () => { await new Promise(res => setTimeout(res, 0)); }); };
     const r = await run({});
-    // The purchase screen (見本の左): the tick, 「購入する」 and 「ログインなしでも購入できます」, no boxes.
+    // The purchase screen (見本の左): the tick, 「RESOLUTEを手に入れる」 (owner, Dec 14) and 「ログインなしでも購入できます」, no boxes.
     assert.deepEqual([...document.querySelector('#root').children].map(e => e.getAttribute('data-consent') !== null ? 'consent' : e.getAttribute('data-buy') ?? e.getAttribute('data-note')), ['consent', 'sheet', '']);
-    assert.equal(document.querySelector('[data-buy]').textContent, '購入する');
+    assert.equal(document.querySelector('[data-buy]').textContent, 'RESOLUTEを手に入れる');
     assert.equal(document.querySelector('[data-pay]'), null);
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await click(r, document.querySelector('[data-buy]'));
@@ -475,7 +475,7 @@ test('LP: bank allowed → the sheet has 銀行振込 and that row posts the ban
     await React.act(async () => w.root.unmount()); w.dom.window.close();
     // English: カード / PayPal only (the card row says the yen amount), never bank, never the guide.
     const e = await run({language: 'en', waiting: ID});
-    assert.equal(document.querySelector('[data-buy]').textContent, 'Buy now');
+    assert.equal(document.querySelector('[data-buy]').textContent, 'RESOLUTEを手に入れる', 'the label the page passes (this test passes the Japanese one)');
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await click(e, document.querySelector('[data-buy]'));
     assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);
