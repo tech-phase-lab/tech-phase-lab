@@ -15,19 +15,12 @@ const css = read("app/research/stocks/stock-chain-map.module.css"), tsx = read("
 const rule = selector => { const at = css.indexOf(`${selector} {`); assert.ok(at >= 0, selector); return css.slice(at, css.indexOf("}", at)); };
 const px = (block, prop) => Number(new RegExp(`(?:^|[;{ ])${prop}: (\\d+(?:\\.\\d+)?)px`).exec(block)?.[1]);
 
-test("boxes keep their size; only a ticker that reaches the dots starts under them (owner, Dec 14)", () => {
+test("boxes keep their size and every ticker keeps the row's line; one that reaches the dots is set smaller (owner, Dec 14)", () => {
   const fit = tsx.slice(tsx.indexOf("function fitChipNames"), tsx.indexOf("/** `sample`:"));
-  assert.doesNotMatch(fit, /gridColumn|dataset\.wrap/);
-  assert.match(fit, /label\.dataset\.under = ""/);
-  assert.doesNotMatch(rule(".chips > .chip:not(.root) b[data-under]"), /font-size|letter-spacing|font:/);
-  assert.doesNotMatch(css, /text-overflow|line-clamp|b\[data-wrap\]/);
-});
-
-test("a name under the dots clears them", () => {
-  const dots = rule(".dots"), dot = rule(".dots i"), chip = rule(".chip");
-  const dotsBottom = px(dots, "top") + px(dot, "height");
-  const padTop = Number(/padding: (\d+)px/.exec(chip)[1]);
-  assert.ok(padTop + px(rule(".chips > .chip:not(.root) b[data-under]"), "margin-top") > dotsBottom);
+  assert.doesNotMatch(fit, /gridColumn|dataset\.wrap|dataset\.under/);
+  assert.match(fit, /dots\.getBoundingClientRect\(\)\.left - 2 && size > MIN_NAME_PX/);
+  assert.doesNotMatch(css, /b\[data-under\]|text-overflow|line-clamp|b\[data-wrap\]/);
+  assert.match(tsx, /BOX_SYMBOL: Record<string, string> = \{ SKHY: "SKHY", Anthropic: "ANT" \}/);
 });
 
 const require = createRequire(import.meta.url);

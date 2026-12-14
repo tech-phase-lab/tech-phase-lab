@@ -43,7 +43,6 @@
 /* A long name in place of a ticker (an unlisted company) is set a little smaller and stays on one line (owner pack fix-1213 §4: 「Anthropic」
    took three lines and made its whole row tall); a name that still does not fit is set smaller still, that name only (fitChipNames). */
 .chips > .chip:not(.root) b[data-long] { margin-top: 5px; font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow-wrap: normal; }
-.chips > .chip:not(.root) b[data-under] { margin-top: 7px; }
 /* A company without a U.S. ticker is shown by its name (owner, Nov 29): set in the text face, not the ticker face. */
 .chip b[data-name], .itHead b[data-name] { font-family: inherit; letter-spacing: 0; }
 /* A name of two lines starts under the tone dots and leaves room for its tallest glyphs: 「Samsung Electronics」 ran into the dots and into
