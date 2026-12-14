@@ -229,4 +229,7 @@ test("FRED fills the five periods before the stored result; stored results win; 
   const server = readFileSync(new URL("../lib/research/economic-history-server.ts", import.meta.url), "utf8");
   assert.match(server, /import "server-only";/);
   assert.match(server, /fredgraph\.csv\?id=\$\{spec\.id\}&cosd=\$\{start\}`, \{\s*next: \{ revalidate: 21600 \}/, "keyless, six-hour cache, like macro.ts");
+  const route = readFileSync(new URL("../app/api/research/economic-history/route.ts", import.meta.url), "utf8");
+  assert.match(route, /complete \? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=300"/,
+    "a partial or empty answer (FRED slow) is not kept for six hours");
 });
