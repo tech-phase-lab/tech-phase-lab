@@ -31,14 +31,19 @@ export function MarketWorkspace({ ticker, name, lang, introduction, network, asO
   const desktop = useDesktopTable();
   // An ETF (owner, Nov 30): no company profile or relationship map under the price, which a fund never has (lib/research/etf.ts).
   const etf = isEtf(ticker, name);
-  return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
-
-    {desktop ? <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name, ticker)} embedded /></div> : <div className={styles.chartSlot}>
-      <QuoteCard ticker={ticker} variant="dial" from="search" name={name} star asOf={asOf} seed={seed} />
-    </div>}
-
-    {/* The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25). */}
+  // The stock search footer below carries the one note, so neither the profile nor the map repeats it (owner, Nov 25).
+  const below = <>
     {!etf && introduction && <CompanyIntroductionPanel introduction={introduction} network={network} lang={lang} note={false} />}
     {!etf && !introduction && network && <MergedSources lang={lang} gatedRoot={network.chained ? network.root : undefined}><CompanyNetworkMap key={network.root} graph={network} lang={lang} /></MergedSources>}
+  </>;
+  if (desktop) return <section className={styles.workspace} aria-label={`${name} ${ticker}`}>
+    <div className={styles.boardSlot}><QuoteDetail ticker={ticker} from="search" title={shortName(name, ticker)} embedded /></div>
+    {below}
   </section>;
+  // Phones (owner, Dec 14: 「株価ボード自体は独立でいいんじゃないか？」): the price board stands on the page as its own card, outside the frame of
+  // the company introduction below it, whose border ran along the board's own (and its gold corners) at the top.
+  return <>
+    <div className={styles.boardAlone}><QuoteCard ticker={ticker} variant="dial" from="search" name={name} star asOf={asOf} seed={seed} /></div>
+    {!etf && (introduction || network) && <section className={styles.workspace} aria-label={`${name} ${ticker}`}>{below}</section>}
+  </>;
 }

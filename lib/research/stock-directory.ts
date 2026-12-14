@@ -1,4 +1,5 @@
 import { searchStocks } from "./stock-search.ts";
+import { COMPARISON_EXCLUSIONS, comparisonExclusion, COMPARISON_EXCHANGES, tickersByCik } from "./comparison-exclusions.ts";
 import providers from "./providers.json" with { type: "json" };
 
 export type StockDirectoryEntry = {
@@ -142,6 +143,35 @@ export function parseSecDirectory(payload: unknown): StockDirectoryEntry[] {
 
 export function searchDirectory(entries: StockDirectoryEntry[], query: string, limit = 24) {
   return searchStocks(entries, query, limit);
+}
+
+/** What 銘柄検索 and the watchlist's add-stock search leave out (owner, Dec 14: 「CR」 listed CRACR rights, CRACW warrants, CRACU units and
+ * the same company again and again): a warrant, a unit or a right (the comparison's own rules, lib/research/comparison-exclusions.ts), and
+ * every listing of a company after its first one in the SEC list (GOOG beside GOOGL, BRK-A beside BRK-B, a preferred or note beside the
+ * common share). The SEC list puts a company's main share first. A ticker of the research roster is always kept. */
+const SEARCH_LEFT_OUT = new Set(["warrant", "unit", "right"]);
+function searchableEntries(entries: StockDirectoryEntry[]) {
+  const siblings = tickersByCik(entries);
+  const listedCompanies = new Set<number>();
+  return entries.filter(entry => {
+    // Only the ticker rules and the provider's instrument list are asked here: an over-the-counter ticker is judged as a listed one would be.
+    const kind = comparisonExclusion(COMPARISON_EXCHANGES.includes(entry.exchange) ? entry : { ...entry, exchange: "NYSE" }, siblings, COMPARISON_EXCLUSIONS);
+    if (kind !== null && SEARCH_LEFT_OUT.has(kind) && !entry.tracked) return false;
+    if (listedCompanies.has(entry.cik) && !entry.tracked) return false;
+    listedCompanies.add(entry.cik);
+    return true;
+  });
+}
+const searchable = new WeakMap<StockDirectoryEntry[], StockDirectoryEntry[]>();
+/** 銘柄検索 and the watchlist's add-stock search: the directory without the entries above, an exact ticker always first (even one of them,
+ * typed in full), then the research roster and the larger companies (lib/research/stock-search.ts `listed`). */
+export function searchListedDirectory(entries: StockDirectoryEntry[], query: string, limit = 24) {
+  let kept = searchable.get(entries);
+  if (!kept) { kept = searchableEntries(entries); searchable.set(entries, kept); }
+  const results = searchStocks(kept, query, limit, true);
+  const typed = normalizeTicker(query.replace(/\./g, "-"));
+  const exact = typed && results[0]?.ticker !== typed ? entries.find(entry => entry.ticker === typed) : undefined;
+  return exact ? [exact, ...results.filter(entry => entry.ticker !== typed)].slice(0, Math.min(Math.max(1, limit), 40)) : results;
 }
 
 export function parseSecProfile(entry: StockDirectoryEntry, payload: unknown): StockProfile {
