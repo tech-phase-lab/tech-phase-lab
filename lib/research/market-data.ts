@@ -1,7 +1,7 @@
 import "server-only";
 import { calendarEvents, dateOnlyEarnings } from "./calendar";
 import { shapePeriod, periodSeries, isIntradayPeriod, type BoardPeriod } from "./market-board-periods.ts";
-import { FAST_REFRESH_WAIT_MS, MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, fastRefreshUseful, withinWait, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
+import { FAST_REFRESH_WAIT_MS, MAX_QUOTES_PER_REQUEST, MAX_SPARKLINES_PER_REQUEST, STALE_LIMIT_MS, barSlotMs, fastRefresh, fastRefreshUseful, stocksClosedSince, withinWait, quoteSlotMs, stocksTrading, type ReadSpec, type Result, type Tier } from "./twelve-budget.ts";
 import { LEVERAGED_ETFS, averageDailyVolume, leveragedAdvDue, leveragedAnomalies, leveragedDue, type LeveragedAnomaly, type LeveragedSnapshot } from "./leveraged-etfs.ts";
 import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
@@ -22,7 +22,10 @@ export const marketDataConfigured = () => !!process.env.TWELVE_DATA_API_KEY;
 
 const call = (path: string, params: Record<string, string>, tier: Tier = "user") => twelveCall(path, params, { tier });
 // swr (speed, Nov 26): the first request of a new slot gets the previous slot's copy at once; the slot's one read runs in the background.
-const quoteSpec = (now: number): ReadSpec => ({ name: "md-quote-v1", slotMs: quoteSlotMs("AAPL", now), staleMs: STALE_LIMIT_MS, swr: true });
+// Watchlist-history-1214: a stock's copy taken after the last trading stretch ended is final while stocks do not trade (twelve-budget.ts
+// stocksClosedSince). Not for symbols that trade around the clock (a "/") or COMEX copper.
+const settledSince = (now: number) => { const since = stocksClosedSince(now); return (key: string) => since !== null && !key.includes("/") && !key.startsWith("HG1") ? since : null; };
+const quoteSpec = (now: number): ReadSpec => ({ name: "md-quote-v1", slotMs: quoteSlotMs("AAPL", now), staleMs: STALE_LIMIT_MS, swr: true, settled: settledSince(now) });
 
 async function fetchQuotes(group: string[], tier: Tier = "user"): Promise<Map<string, MarketQuote | null>> {
   // A share class is asked the provider's way (BRK-B → BRK.B) and kept under the site's ticker (HQ, Nov 29: BRK-B's stock page had no price).
@@ -150,12 +153,13 @@ export function intradayParams(symbol: string, interval: string): { prepost?: "t
 }
 /** One bar series from the shared copy of its slot (one provider credit for everyone), else the last good copy. `fetch` false: copies only;
  * a function: asked only when the provider would really be read (no fresh copy), and false keeps the last good copy. */
-async function bars(ticker: string, interval: string, size: number, options: { slotMs?: number; fetch?: boolean | (() => boolean); tier?: Tier } = {}): Promise<Bar[]> {
+async function bars(ticker: string, interval: string, size: number, options: { slotMs?: number; fetch?: boolean | (() => boolean); tier?: Tier; settled?: boolean } = {}): Promise<Bar[]> {
   return (await barsEntry(ticker, interval, size, options)).value;
 }
 /** The same read, with the copy's time and whether it is this slot's (fresh) or a last good copy. */
-async function barsEntry(ticker: string, interval: string, size: number, { slotMs, fetch = true, tier = "user" }: { slotMs?: number; fetch?: boolean | (() => boolean); tier?: Tier } = {}): Promise<Result<Bar[]>> {
-  const spec: ReadSpec = { name: "md-bars-v1", slotMs: slotMs ?? barSlotMs(ticker, interval, Date.now()), staleMs: STALE_LIMIT_MS };
+async function barsEntry(ticker: string, interval: string, size: number, { slotMs, fetch = true, tier = "user", settled = false }: { slotMs?: number; fetch?: boolean | (() => boolean); tier?: Tier; settled?: boolean } = {}): Promise<Result<Bar[]>> {
+  // `settled` (the watchlist's sparklines, watchlist-history-1214): outside stock hours a copy taken after trading ended is final.
+  const spec: ReadSpec = { name: "md-bars-v1", slotMs: slotMs ?? barSlotMs(ticker, interval, Date.now()), staleMs: STALE_LIMIT_MS, ...(settled ? { settled: settledSince(Date.now()) } : {}) };
   // Currency pairs, metals and crypto are asked in New York time and drawn without the closed weekend hours (market-weekend.ts, owner Dec 6).
   // Their copies have a key of their own, so a copy stamped in the provider's own zone is never read again.
   const zone = seriesTimezone(ticker, interval);
@@ -198,7 +202,7 @@ async function twoHourBars(asked: Record<string, string>, pages: number, tier: T
   return [...all.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 /** Every bar fetched for a range (the drawn ones and the ones before them). Pre-market and after-hours bars are included for 1D / 1W. */
-const readAll = (ticker: string, range: ChartRange, options?: { slotMs?: number; fetch?: boolean | (() => boolean) }) => { const spec = chartSpec(range); return bars(ticker, spec.interval, spec.size, options); };
+const readAll = (ticker: string, range: ChartRange, options?: { slotMs?: number; fetch?: boolean | (() => boolean); settled?: boolean }) => { const spec = chartSpec(range); return bars(ticker, spec.interval, spec.size, options); };
 /** The bars of one board period (see market-board-periods.ts) and the bars before them. Intraday candles are shared a minute (the live price
  * comes from the quote), daily and longer at least ten minutes. */
 export async function loadPeriodSet(ticker: string, period: BoardPeriod): Promise<{ bars: Bar[]; before: Bar[] }> {
@@ -288,7 +292,7 @@ export async function loadIntradayAlong(tickers: string[], quotes: Promise<Recor
   await Promise.all(tickers.map(async ticker => {
     // Owner, Nov 25 (NVDA, TSM, AMD without a chart): the allowance is spent only by a real provider read, not by a sparkline already shared
     // by everyone, so a longer list is not left without charts after its first eight rows.
-    const bars = readAll(ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0 }).then(all => all, () => null);
+    const bars = readAll(ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0, settled: true }).then(all => all, () => null);
     const [all, q] = await Promise.all([bars, answered.then(found => found[ticker])]);
     if (!q) return;
     try {
