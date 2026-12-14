@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { MIN_BODY, axisFormatter, initialWindow, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { MIN_BODY, axisFormatter, bandSlots, initialWindow, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -39,7 +39,16 @@ export default function PriceChart(props: ChartProps) {
   // that part yet) only while the view reaches the last bar.
   const band = props.live ? liveBand(bars, props.live.phase, props.ja) : null;
   const view = band && band.from < start + len ? { from: Math.max(0, band.from - start), label: band.label, reserve: band.from === total && start + len === total } : null;
-  return <ChartBody {...props} band={view} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
+  // The stock pages (owner, Dec 14): the band's bars stand at their own times and the band runs to now (bandSlots); `place` is each drawn bar's slot.
+  const timed = band && view && props.live?.at != null && props.live.barMinutes ? bandSlots(bars, band.from, props.live.phase, props.live.at, props.live.barMinutes) : null;
+  let clock: { place: number[]; slots: number } | null = null;
+  if (timed && view) {
+    const shift = band!.from >= start ? 0 : timed.rel[start - band!.from];
+    const place = Array.from({ length: len }, (_, k) => k < view.from ? k : view.from + timed.rel[k + start - band!.from] - shift);
+    const last = place.length ? place[place.length - 1] : -1, toNow = start + len === total ? view.from + timed.now - shift : -1;
+    clock = { place, slots: Math.max(last, toNow) + 1 };
+  }
+  return <ChartBody {...props} band={view} clock={clock} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
 }
 type ChartProps = {
   bars: Bar[]; before?: Bar[]; mode: "candles" | "line"; interval: "intraday" | "daily" | "weekly"; variant?: "detail" | "market" | "board"; ja: boolean;
@@ -52,15 +61,17 @@ type ChartProps = {
   tag?: { price: number; text?: string; tone: "up" | "down" | "flat" };
   /** The current market phase (market board and stock pages, intraday charts). Only while it is "pre" or "post" the extended-hours part on the right gets a
    * mint band and one word; there is no band per pre-market / after-hours run and no dotted line at their edges (owner, Nov 14 / Nov 15). */
-  live?: { phase: string };
+  live?: { phase: string; at?: number; barMinutes?: number | null };
   /** Axis times only where pre-market, the session and after-hours begin (the board's 15-minute chart). */
   sessionTicks?: boolean;
   /** A new period's series is on its way (owner, Nov 15): the chart on the screen stays as it is, with only a small spinner at its top right. */
   busy?: boolean;
   /** The volume shown while no bar is marked, when it is not the last bar's (the market board shows the session's volume). */
   defaultVolume?: number | null;
+  /** Shown at the right end of the moving-average row (the stock pages' ローソク足 / ライン switch on a phone, owner Dec 14); the row stays in line mode. */
+  legendEnd?: React.ReactNode;
   /** Called with the bar under the crosshair (or null), so a header can show its open / high / low / close / volume. */ onActive?: (bar: Bar | null) => void };
-function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, maPeriods, accent = GOLD, lineColor, jst, tag, band, sessionTicks: bySession, busy, defaultVolume, onActive, zoomed, onZoom, onReset }: ChartProps & { band: { from: number; label: string; reserve: boolean } | null; zoomed: boolean; onZoom: (ratio: number, center: number, shift?: number) => void; onReset: () => void }) {
+function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, maPeriods, accent = GOLD, lineColor, jst, tag, band, sessionTicks: bySession, legendEnd, busy, defaultVolume, onActive, clock, zoomed, onZoom, onReset }: ChartProps & { band: { from: number; label: string; reserve: boolean } | null; clock?: { place: number[]; slots: number } | null; zoomed: boolean; onZoom: (ratio: number, center: number, shift?: number) => void; onReset: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const touches = useRef(new Map<number, number>()), pinch = useRef<{ gap: number; mid: number } | null>(null);
   const board = variant === "board";
@@ -81,14 +92,16 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   if (bars.length < 2) return <div className={`${styles.frame} ${variant === "detail" ? styles.detail : board ? styles.board : styles.market}`} role="status"><span className={styles.empty}>{ja ? "チャートのデータがありません" : "No chart data"}</span></div>;
   const n = bars.length, pw = W - PR, extPrice = tag ? [tag.price] : [];
   const lo0 = Math.min(...bars.map(b => mode === "candles" ? b.low : b.close), ...extPrice), hi0 = Math.max(...bars.map(b => mode === "candles" ? b.high : b.close), ...extPrice);
-  const reserve = band?.reserve ? Math.ceil(n * 0.16) : 0, slots = n + reserve;
+  const reserve = band?.reserve ? Math.ceil(n * 0.16) : 0, slots = clock ? Math.max(n, clock.slots) : n + reserve;
+  const slot = (k: number) => clock ? clock.place[k] ?? k : k;
   const pad = (hi0 - lo0 || hi0 * 0.02) * (variant === "detail" ? 0.08 : 0.1), lo = lo0 - pad, hi = hi0 + pad, step = pw / slots, bw = Math.max(1.2, Math.min(14, step * 0.7));
-  const X = (k: number) => step * (k + 0.5), Y = (v: number) => PT + (hi - v) / (hi - lo) * (priceBottom - PT);
+  const X = (k: number) => step * (slot(k) + 0.5), Y = (v: number) => PT + (hi - v) / (hi - lo) * (priceBottom - PT);
   const rising = bars[n - 1].close >= bars[0].close;
   // The axis numbers carry as many decimals as the span needs (owner, Dec 6: 「161」 on every line of ドル円).
   const axis = axisFormatter(hi - lo);
   const grid = [0, 1, 2, 3].map(i => { const v = hi - (hi - lo) * (i + 0.5) / 4; return { y: Y(v), label: axis(v) }; });
-  const ticks = bySession ? spacedTicks(sessionTicks(bars, before[before.length - 1], ja ? "ja" : "en"), step) : null;
+  // With the band to the clock, the band's own tick stands where the band begins (its part's start), the others at their bars.
+  const ticks = bySession ? spacedTicks(sessionTicks(bars, before[before.length - 1], ja ? "ja" : "en").map(tick => clock && band && tick.index === band.from ? tick : { ...tick, index: slot(tick.index) }), step) : null;
   const local = (at: string) => jst && interval === "intraday" ? jstText(at) : at;
   // Four places, not five, when the labels carry a date ("12/6 15:35"): the same test as `label` below, on the times as shown (owner, Dec 6: ユーロ円 5分
   // ran 「12/6 15:3512/6 18:45…」 together, because the New York dates were one day while the Japan-time labels spanned two).
@@ -100,7 +113,12 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   const styleOf = MA_STYLE.filter(m => !maPeriods || maPeriods.includes(m.period));
   const ma = mode === "candles" ? movingAverages(before, bars, styleOf.map(m => m.period)) : [];
   const maPath = (series: (number | null)[]) => series.map((v, k) => v === null ? "" : `${k && series[k - 1] !== null ? "L" : "M"}${X(k).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ");
-  const indexAt = (event: React.PointerEvent) => { const rect = box.current!.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor((event.clientX - rect.left) / rect.width * W / step))); };
+  const indexAt = (event: React.PointerEvent) => {
+    const rect = box.current!.getBoundingClientRect(), s = Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * W / step));
+    if (!clock) return Math.min(n - 1, s);
+    let best = 0; for (let k = 1; k < n; k++) if (Math.abs(slot(k) - s) <= Math.abs(slot(best) - s)) best = k;
+    return best;
+  };
   const at = (event: React.PointerEvent) => { if (touches.current.size < 2) setCross(indexAt(event)); };
   const down = (event: React.PointerEvent) => {
     if (event.pointerType === "mouse") { at(event); return; }
@@ -130,8 +148,9 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   const maAt = (i: number) => (board && cross !== null ? ma[i]?.[cross] : lastMa[i]) ?? null;
   const boardVolume = board && mode === "candles" && withVolume;
   return <div>
-    {mode === "candles" && <div className={styles.legend}>{boardVolume && <span style={{ color: "#c4ccd9" }}><span className={styles.legendName}>{ja ? "出来高" : "Vol"}</span> {volumeValue ? compact(volumeValue) : "—"}</span>}
-      {styleOf.map((m, i) => <span key={m.period} style={{ color: board ? (m.period === 25 ? "#8fb0ff" : "#c3a6ff") : m.color }}><span className={styles.legendName}>{board ? `MA ${m.period}` : ja ? m.ja : m.en}</span> {maAt(i) === null ? "—" : plain(maAt(i)!)}</span>)}</div>}
+    {(mode === "candles" || legendEnd) && <div className={styles.legend} data-end-only={mode === "candles" ? undefined : ""}>{mode === "candles" && <>{boardVolume && <span style={{ color: "#c4ccd9" }}><span className={styles.legendName}>{ja ? "出来高" : "Vol"}</span> {volumeValue ? compact(volumeValue) : "—"}</span>}
+      {styleOf.map((m, i) => <span key={m.period} style={{ color: board ? (m.period === 25 ? "#8fb0ff" : "#c3a6ff") : m.color }}><span className={styles.legendName}>{board ? `MA ${m.period}` : ja ? m.ja : m.en}</span> {maAt(i) === null ? "—" : plain(maAt(i)!)}</span>)}</>}
+      {legendEnd && <span className={styles.legendEnd}>{legendEnd}</span>}</div>}
     <div ref={box} className={`${styles.frame} ${variant === "detail" ? styles.detail : board ? styles.board : styles.market}`} onPointerMove={move} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onPointerLeave={event => { if (event.pointerType === "mouse") setCross(null); }} style={{ touchAction: "pan-y" }}>
       <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity=".28" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>

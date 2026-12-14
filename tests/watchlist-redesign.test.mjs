@@ -92,7 +92,7 @@ test("a list name saved longer than nine characters shows its first nine, with n
     "next/navigation": { useRouter: () => ({ push: () => {} }) },
     "./use-watchlist-selection": { useWatchlistSelection: () => ["default", () => {}] },
     "../use-research-language": { useResearchLanguage: () => ["ja", () => {}] },
-    "@/lib/research/favorite-lists": { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 },
+    "@/lib/research/favorite-lists": { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100, isDefaultListName: () => false, listDisplayName: (name, index, ja) => name || (ja ? `マイリスト${index + 1}` : `My list ${index + 1}`) },
     "@/lib/research/watchlist-freshness": { quoteFreshness: () => "recent", freshnessLabel: () => "" },
     "@/lib/research/watchlist-session": { quoteForSession: () => null },
     "@/lib/research/watchlist-chart": { favoriteIntradayChart: () => null, watchlistSessionChart: () => null },

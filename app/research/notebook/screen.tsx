@@ -4,7 +4,7 @@ import ResearchToolShell from "../research-tool-shell";
 import { useFavoriteLists } from "../watchlist/use-favorite-lists";
 import { useResearchLanguage } from "../use-research-language";
 import ListWheel from "../watchlist/list-wheel";
-import { addFavoriteToList, watchlistSlots } from "@/lib/research/favorite-lists";
+import { addFavoriteToList, listDisplayName, watchlistSlots } from "@/lib/research/favorite-lists";
 import { WEEK_TICKER_LIMIT } from "@/lib/research/watchlist-week";
 import { weekRangeLabel } from "@/lib/research/stock-notebook";
 import StockNotebook from "./stock-notebook";
@@ -33,7 +33,7 @@ export default function NotebookScreen() {
   const [weeksBack, setWeeksBack] = useState(0);
   const [now] = useState(() => Date.now());
   // A member can keep up to seven lists; the notebook reads one list at a time, or all of them together.
-  const filled = watchlistSlots(lists).map((list, index) => ({ id: list.id, tickers: list.tickers, name: list.name, label: list.name || t(`マイリスト${index + 1}`, `My list ${index + 1}`) }))
+  const filled = watchlistSlots(lists).map((list, index) => ({ id: list.id, tickers: list.tickers, name: list.name, label: listDisplayName(list.name, index, lang === "ja") }))
     .filter(list => list.tickers.length > 0 && !looksLikeTest(list.name));
   const everything = allTickers(filled);
   const selected = filled.find(list => list.id === choice);
@@ -63,7 +63,7 @@ export default function NotebookScreen() {
 
   // The empty notebook's quick-add (computers): to the first list, as on the empty watchlist.
   const firstList = watchlistSlots(lists)[0];
-  const firstLabel = firstList.name || t("マイリスト1", "My list 1");
+  const firstLabel = listDisplayName(firstList.name, 0, lang === "ja");
   const addToFirst = (ticker: string) => { update(current => addFavoriteToList(current, watchlistSlots(current.lists)[0].id, ticker)); };
 
   // Computers (owner pack pc-3pages-1129, sections 3 and 4): the left menu from 1024px, the week row, then two columns. Phones unchanged.

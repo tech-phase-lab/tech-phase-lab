@@ -115,7 +115,8 @@ test("the stock page chart follows the board's rules (owner, Nov 15: a multi-day
   assert.ok(!/\.extLabel/.test(css) && !/extLabel/.test(chart), "no per-band word");
   // The stock page: the shared series rules, the live band only while it is pre / after-hours now, session ticks on 15 minutes, the tag is the big price.
   assert.match(detail, /drawnSeries\(shownRange, store\.shown\)/);
-  assert.match(detail, /live=\{intraday && now !== null \? \{ phase \} : undefined\}/);
+  // Owner, Dec 14: the stock page's band also knows the time and the bar length, so it runs from the part's start to now (quote-detail-1214.test.mjs).
+  assert.match(detail, /live=\{intraday && now !== null \? \{ phase, at: now, barMinutes: bandBarMinutes\(shownRange\) \} : undefined\}/);
   assert.match(detail, /sessionTicks=\{sessionTickPeriod\(shownRange\)\}/);
   assert.match(detail, /tag = quote \? \{ price: quote\.price, text: plain\(quote\.price\), tone \}/);
   assert.match(detail, /<FlashValue scope=\{ticker\} value=\{quote\.price\} className=\{styles\.price\} quick>\{plain\(quote\.price\)\}/);

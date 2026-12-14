@@ -119,7 +119,7 @@ test("the watchlist never draws this device's stored price as the row's price; t
       if (id === "../price/use-market") return { useQuotes: () => ({ data: live, failed: false, loaded: live !== null }) };
       if (id === "@/lib/research/watchlist-first-paint") return { ...require("../lib/research/watchlist-first-paint.ts"), heldLogoTickers: () => [] };
       if (id === "./use-watchlist-snapshot") return { useWatchlistSnapshot: () => ({ quotes: { MU: stored }, owner: null, lists: null }), saveWatchlistQuotes: () => {} };
-      if (id === "@/lib/research/favorite-lists") return { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100 };
+      if (id === "@/lib/research/favorite-lists") return { watchlistSlots: l => l, sortFavorites: f => f, addFavoriteToList: c => c, favoriteListLimit: 100, isDefaultListName: () => false, listDisplayName: (name, index, ja) => name || (ja ? `マイリスト${index + 1}` : `My list ${index + 1}`) };
       if (id === "@/lib/research/watchlist-session") return { quoteForSession: q => q ?? null };
       if (id === "@/lib/research/watchlist-freshness") return { quoteFreshness: () => "recent", freshnessLabel: () => "" };
       if (id === "@/lib/research/watchlist-chart") return { favoriteIntradayChart: () => null, watchlistSessionChart: () => null };
