@@ -45,15 +45,29 @@ test('edition start: the edition day at 08:00 JST; none without an edition or wi
  assert.equal(shockEditionStart({state:'ready',articles:[]},MONDAY),null);
 });
 
-test('Monday edition whose stories are not rated yet (stars null): it is the edition, and the plan is rebuilt from it',async t=>{
+test('Monday edition whose stories are not rated yet (stars null): members do not see them, so neither does the plan (previous edition kept)',async t=>{
  const db=await database(t);
- await db.query("INSERT INTO resolute.risk_days(day,state,articles) VALUES('2026-12-14','ready',$1::jsonb)",[JSON.stringify([article('2026-12-14','e',null),article('2026-12-14','d',null)])]);
+ await db.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES('2026-12-14','ready',$1::jsonb,'2026-12-13T23:22:00Z')",[JSON.stringify([article('2026-12-14','e',null),article('2026-12-14','d',null)])]);
  for(const id of members)await store(db,id,'2026-12-11T23:40:00Z');
  const calls=[],report=await run(db,MONDAY,calls);
- assert.equal(report.shock,'ready');assert.equal(report.rebuilt,2);assert.equal(report.errors,0);
- assert.equal(calls.length,2);assert.deepEqual(calls[0].shockGauge.items.map(i=>i.stars),[null,null]);assert.equal(calls[0].highestStars,null);
- assert.equal(calls[0].shockGauge.items[0].headline.ja,'半導体株が小動き');
- for(const id of members){const row=await rowOf(db,id);assert.equal(row.plan.direction,'flat');assert.notEqual(row.plan.headline.ja,'前の見出し');}
+ // The home card's feed (risk-store.mjs dayFeed) keeps rated stories only and shows Friday's edition: the plan reads the same.
+ assert.equal(report.shock,'previous');assert.equal(report.rebuilt,0);assert.equal(report.existing,2);assert.equal(calls.length,0);
+});
+
+test('today\'s edition changed after the plan (an owner edit, a hidden story): the plan is built again from the edition members see',async t=>{
+ const db=await database(t);
+ await db.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES('2026-12-14','ready',$1::jsonb,'2026-12-13T23:22:00Z')",[JSON.stringify([article('2026-12-14','e'),article('2026-12-14','d',3)])]);
+ for(const id of members)await store(db,id,'2026-12-14T00:03:00Z'); // built from the 08:20 edition, both stories
+ const first=[],kept=await run(db,new Date('2026-12-14T00:30:00Z'),first);
+ assert.equal(kept.existing,2);assert.equal(first.length,0);
+ // A story hidden at 01:00Z: the next run builds the plan again without it.
+ await db.query("INSERT INTO resolute.risk_hidden(article_id,hidden_at) VALUES($1,'2026-12-14T01:00:00Z')",['d'.repeat(64)]);
+ const calls=[],report=await run(db,new Date('2026-12-14T01:30:00Z'),calls);
+ assert.equal(report.rebuilt,2);assert.equal(calls.length,2);assert.equal(calls[0].shockGauge.items.length,1);
+ // An owner edit of the edition (updated_at) counts the same way; a run after it keeps the new plan.
+ await db.query("UPDATE resolute.risk_days SET updated_at='2026-12-14T02:00:00Z' WHERE day='2026-12-14'");
+ const edit=[],r2=await run(db,new Date('2026-12-14T02:10:00Z'),edit);assert.equal(r2.rebuilt,2);
+ const after=[],r3=await run(db,new Date('2026-12-14T02:20:00Z'),after);assert.equal(r3.existing,2);assert.equal(after.length,0);
 });
 
 test('Monday 08:20 edition: a plan built Saturday from the older edition is rebuilt the same way and replaces it',async t=>{
@@ -79,7 +93,7 @@ test('same edition: a plan built after the current edition began is kept (no mod
  assert.equal(report.shock,'previous');assert.equal(report.existing,2);assert.equal(report.rebuilt,0);assert.equal(calls.length,0);
  for(const id of members)assert.equal((await rowOf(db,id)).plan.headline.ja,'前の見出し');
  // Monday's edition is out and the plan was already built from it (after 08:00 JST Monday): kept.
- await db.query("INSERT INTO resolute.risk_days(day,state,articles) VALUES('2026-12-14','ready',$1::jsonb)",[JSON.stringify([article('2026-12-14','e')])]);
+ await db.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES('2026-12-14','ready',$1::jsonb,'2026-12-13T23:22:00Z')",[JSON.stringify([article('2026-12-14','e')])]);
  await db.query("UPDATE resolute.today_plans SET created_at='2026-12-13T23:40:00Z'");
  const later=[],kept=await run(db,new Date('2026-12-14T01:00:00Z'),later);
  assert.equal(kept.shock,'ready');assert.equal(kept.existing,2);assert.equal(kept.rebuilt,0);assert.equal(later.length,0);

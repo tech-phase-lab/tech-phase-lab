@@ -11,7 +11,7 @@ import {createCachedSplitLoader,createDailyCloseStore} from '../../lib/resolute/
 import {createSplitLoader} from '../../lib/research/stock-splits.ts';
 import {fetchDailyBatch,SYMBOL} from '../../lib/resolute/twelve-daily.ts';
 import {leaseFromEnv,unpacedLease} from '../../lib/resolute/twelve-lease.ts';
-import {latestRiskDate,dailyRunStart,parseRiskArticle,isLegacyRiskArticle} from '../../lib/resolute/risk.ts';
+import {latestRiskDate,dailyRunStart,parseRiskArticle,isLegacyRiskArticle,isShownStory} from '../../lib/resolute/risk.ts';
 import {safeThermometerSnapshot,thermometerSession} from '../../lib/resolute/thermometer-runtime.ts';
 import {fixedTodayPlan,TODAY_WORDING_RULES} from '../../lib/resolute/today-plan.ts';
 import {firstDropPct} from '../../lib/resolute/first-line.ts';
@@ -150,11 +150,21 @@ export async function generateTodayPlan(facts,plan,recentLines,model){
    continue;}
   // The home card shows one body line: a body with no line that fits the 360px card (both languages) is asked again once.
   if(result.ok&&!cardLine(result.plan.body))result={ok:false,reason:'card-line'};
-  if(result.ok)return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en}},reasons,usage};
+  // Every line the facts say was reached is among the stored checks (reached first, three at most): the home card builds the
+  // plan's day from them (lib/resolute/today-tasks.ts todayViewWithAi), and the model may leave one out (owner, Dec 14).
+  if(result.ok)return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en},checks:withReached(result.plan.checks,facts.checks)},reasons,usage};
   reasons.push(TODAY_REJECTIONS.includes(result.reason)?result.reason:'shape');
   request={...input,previousAttemptRejected:result.reason};
  }
  return {plan:fixed(),reasons,usage};
+}
+
+/** The model's checks with every reached fact added (the facts' own words), reached ones first, three at most. */
+export function withReached(checks,facts){
+ const have=new Set(checks.map(c=>c.label.en));
+ const added=facts.filter(f=>f.state==='reached'&&!have.has(f.label.en)).map(f=>({label:{...f.label},rule:{...f.rule},today:{...f.today},state:f.state}));
+ const all=[...checks,...added];
+ return [...all.filter(c=>c.state==='reached'),...all.filter(c=>c.state!=='reached')].slice(0,3);
 }
 
 /** The line of a stored body the home card can show (lib/resolute/today-tasks.ts todayViewWithAi): the first pair that fits. */
@@ -180,14 +190,19 @@ export function memberFacts({session,snapshot,articles,shockState,shockEdition=n
  * waiting for the market's reaction, must give a new card that morning). */
 export async function readShockGauge(pool,now){
  const day=latestRiskDate(now);
- const hiddenIds=async()=>new Set((await pool.query('SELECT article_id FROM resolute.risk_hidden')).rows.map(r=>r.article_id));
+ const hiddenRows=async()=>new Map((await pool.query('SELECT article_id,hidden_at FROM resolute.risk_hidden')).rows.map(r=>[r.article_id,r.hidden_at]));
+ // The stories members see (risk-store.mjs dayFeed: not hidden, rated: isShownStory), so the plan and the home card read the same
+ // edition and the same stars (owner, Dec 14).
  const usable=(row,hidden)=>{if(!row||row.state!=='ready'||!Array.isArray(row.articles)||row.articles.some(isLegacyRiskArticle))return null;
-  const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id))articles.push(a);}catch{}}return articles.slice(0,3);};
- const row=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
+  const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id)&&isShownStory(a))articles.push(a);}catch{}}return articles.slice(0,3);};
+ const row=(await pool.query('SELECT state,articles,updated_at FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
  let hidden=null;
- if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenIds();const a=usable(row,hidden);if(a?.length)return {state:"ready",articles:a};}
+ if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenRows();const a=usable(row,hidden);
+  // When today's edition last changed (an owner edit, a story hidden, stars filled in): a plan from before it is built again.
+  if(a?.length){const times=[row.updated_at,...row.articles.map(x=>hidden.get(x?.id))].map(t=>t?new Date(t).getTime():NaN).filter(Number.isFinite);
+   return {state:"ready",articles:a,...(times.length?{changedAt:new Date(Math.max(...times)).toISOString()}:{})};}}
  const earlier=(await pool.query("SELECT day::text AS day,state,articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-60) AND state='ready' ORDER BY day DESC LIMIT 14",[day])).rows;
- hidden??=await hiddenIds();
+ hidden??=await hiddenRows();
  for(const r of earlier){const a=usable(r,hidden);if(a?.length)return {state:'previous',edition:r.day,articles:a};}
  const today=usable(row,hidden);
  return today?{state:'ready',articles:today}:{state:'unavailable',articles:[]};
@@ -195,11 +210,15 @@ export async function readShockGauge(pool,now){
 
 /** When the edition the plan reads (readShockGauge) began: its day's run hour in JST (08:00), as an ISO time; null without one.
  * A stored plan created before it was built from an older edition (owner, Dec 14: Sat/Sun/Mon share one U.S. close, and Monday's
- * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. */
+ * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. Today's
+ * edition changed later (changedAt: an owner edit, a hidden story): that time, so the plan follows the edition members see. */
 export function shockEditionStart(shock,now){
  if(!shock?.articles?.length)return null;
  const day=shock?.state==='previous'?shock.edition:shock?.state==='ready'?latestRiskDate(now):null;
- return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)?new Date(dailyRunStart(day)).toISOString():null;
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+ // A change is counted up to the run's own time (the stored plan's created_at is that time).
+ const start=dailyRunStart(day),changed=shock.state==='ready'&&shock.changedAt?Math.min(Date.parse(shock.changedAt),now.getTime()):NaN;
+ return new Date(Number.isFinite(changed)&&changed>start?changed:start).toISOString();
 }
 
 /** The whole run. Idempotent per (member, market date) and Shock Gauge edition: a stored plan is kept unless it was created
