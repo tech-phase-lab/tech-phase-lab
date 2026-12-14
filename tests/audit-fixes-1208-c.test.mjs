@@ -28,7 +28,7 @@ test("§C1 phrase chunks: no break inside a word, no last line of 1-3 characters
 test("§C1 the places in the pack use it", () => {
   assert.match(read("app/research/faq/faq.tsx"), /<strong>\{ja \? <Phrases text=\{questionJa\} \/> : questionEn\}<\/strong>/);
   const lp = read("app/resolute/lp/landing.tsx");
-  assert.ok(lp.includes('<Phrases text="暴落の夜も急騰の夜もルールへ戻る" />') && lp.includes('<Phrases text="米商務省がAI半導体の対中規制を拡大へ" />'));
+  assert.ok(lp.includes('<Phrases text="米商務省がAI半導体の対中規制を拡大へ" />'));
   assert.equal((read("app/resolute/thermometer/screen.tsx").match(/className=\{styles\.gaugeEmpty\}><Phrases/g) ?? []).length, 2);
   assert.doesNotMatch(read("app/resolute/simulation/screen.tsx"), /相場が上下に急変動したら/, "owner order Dec 13: the self-added intro is gone");
   const notes = read("app/resolute/notifications-screen.tsx");

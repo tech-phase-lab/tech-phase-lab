@@ -33,7 +33,7 @@ test("owner, Dec 13: no 「アラートが未設定です」 note on home or the
 test("#6 #7 #12 the LP says what the product does (JA and EN), plain sentences", () => {
   const lp = read("../app/resolute/lp/landing.tsx"), en = read("../app/resolute/lp/landing-en.tsx");
   for (const line of [
-    "決めたラインに株価が届いた日はアラートが届く",
+    "決めたラインに株価が<br />届いた日はアラートが届く",
     "自分で決めたラインに到達すると、選んだ朝の時間にスマホ通知でお知らせします。画面を見張る必要はありません。",
     "アラートが届いた翌朝に1通だけ。ひと晩おいた頭で読み返せます。",
     "タイプ4種 ・ 大きさ ・ 背景色",

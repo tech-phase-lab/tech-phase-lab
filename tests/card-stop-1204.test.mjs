@@ -26,7 +26,8 @@ test("the stop form guidance uses the existing wording, the two numbers and the 
   const ja = renderToStaticMarkup(createElement(Guide, { ja: true, card, until: "1月3日", heading: "h2" }));
   assert.match(ja, /<h2 class="doneTitle">最後に、カード決済の自動課金を止めてください<\/h2>/);
   assert.match(ja, /止めた後も、1月3日までPROを使えます。/);
-  assert.match(ja, /決済番号: <b>130940208<\/b><\/span><button type="button" class="copy" data-copy="130940208">コピー<\/button><\/p><p class="copyRow"><span>自動課金番号: <b>1003650157<\/b><\/span><button type="button" class="copy" data-copy="1003650157">コピー<\/button>/);
+  // Owner, Dec 14: no copy button beside the 決済番号 (the form fills it from tid); the 自動課金番号 keeps its own.
+  assert.match(ja, /<div class="doneText numbers" data-card-numbers=""><p class="copyRow"><span>決済番号: <b>130940208<\/b><\/span><\/p><p class="copyRow"><span>自動課金番号: <b>1003650157<\/b><\/span><button type="button" class="copy" data-copy="1003650157">コピー<\/button>/);
   assert.match(ja, /href="https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/stop\?aid=135796&amp;tid=130940208" target="_blank" rel="noopener noreferrer">退会フォームを開く</);
   const en = renderToStaticMarkup(createElement(Guide, { ja: false, card, until: "Jan 3" }));
   assert.match(en, /<h1 class="doneTitle">One last step: cancel automatic card payments<\/h1>/);

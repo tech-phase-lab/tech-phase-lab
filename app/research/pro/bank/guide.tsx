@@ -1,6 +1,6 @@
 import { payByLabel, yenLabel, type BankOrderView } from "@/lib/resolute/bank-order";
 import { PRO_BANK_COPY as C } from "@/lib/membership/pro-bank";
-import { CopyNumber, Refresh } from "../../../resolute/bank/parts";
+import { CopyNumber, Preparing, Refresh, SendToAddress } from "../../../resolute/bank/parts";
 import { ChangeEmail } from "./change-email";
 import styles from "../../../resolute/bank/styles.module.css";
 
@@ -25,8 +25,8 @@ export default function ProBankGuide({ view, guest = false }: { view: BankOrderV
     <div><dt>{C.branch}</dt><dd>{`${account.branchName}（${account.branchCode}）`}</dd></div>
     <div><dt>{C.account}</dt><dd><span>{`${account.type} ${account.number}`}</span><CopyNumber value={account.number} /></dd></div>
     <div><dt>{C.holder}</dt><dd>{account.holder}</dd></div>
-    {sendTo && <div data-send-to=""><dt>{C.sendTo}</dt><dd><span className={styles.sendTo}>{sendTo}</span><ChangeEmail current={sendTo} /></dd></div>}
-   </dl> : <><p className={styles.preparing} role="status" aria-live="polite">{C.preparing}</p><Refresh /></>}
+    {sendTo && <div data-send-to=""><dt>{C.sendTo}</dt><dd><SendToAddress address={sendTo} /><ChangeEmail current={sendTo} /></dd></div>}
+   </dl> : <><Preparing /><Refresh /></>}
    <a className={styles.back} href="/research">{C.back}</a>
    <p className={styles.note}>{C.note}</p>
   </section>

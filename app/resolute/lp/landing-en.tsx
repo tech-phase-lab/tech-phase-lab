@@ -92,13 +92,8 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
     <p className={s.eyebrow}>FEATURES</p>
     <h2 className={s.h2}><span className={s.big}>10</span> features{" "}<br />in one kit.</h2>
 
-    <div className={s.group}>
+    <div className={`${s.group} ${s.groupWide}`}>
      <p className={s.groupNo}>01 <b>Decide</b></p>
-     <div className={s.sample} aria-hidden="true">
-      <p className={s.q}>Q 7 / 30</p>
-      <p className={s.qText}>A stock you own is down 20% in a month. What do you do?</p>
-      <ul className={s.choices}><li>Do nothing</li><li className={s.picked}>Buy more, but only if it fits my plan</li><li>Sell some and wait</li></ul>
-     </div>
      <div className={s.featureGrid}>
       <Feature title="Rules Quiz" text="Tap your way through 30 questions to build a set of investing rules based on your answers." />
       <Feature title="Portfolio Simulator" text="See how your portfolio could move in a drop or a rally, before it happens." />

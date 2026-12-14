@@ -70,10 +70,10 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <p className={`${s.body} ${s.lines}`}>{WHAT.replace("置いておく。", "置いておく。\n")}</p>
     <p className={s.pull}>暴落が来ても<br />もう慌てない。</p>
     <ol className={s.steps}>
-     <li><span>01</span><b>決める</b><p>30問の診断であなたのルールができあがる</p></li>
-     <li><span>02</span><b>持ち歩く</b><p>壁紙と一冊にして毎日目に入る場所へ</p></li>
-     <li><span>03</span><b>知らせる</b><p>決めたラインに株価が届いた日はアラートが届く</p></li>
-     <li><span>04</span><b>立ち戻る</b><p><Phrases text="暴落の夜も急騰の夜もルールへ戻る" /></p></li>
+     <li><span>01</span><b>決める</b><p>30問の診断であなたの<br />ルールができあがる</p></li>
+     <li><span>02</span><b>持ち歩く</b><p>壁紙と一冊のノートにして<br />毎日を冷静に振り返る</p></li>
+     <li><span>03</span><b>知らせる</b><p>決めたラインに株価が<br />届いた日はアラートが届く</p></li>
+     <li><span>04</span><b>立ち戻る</b><p className={s.stepGold}>暴落の夜も急騰の夜も<br />自分のルールへ戻る</p></li>
     </ol>
    </section>
 
@@ -82,13 +82,8 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
     <p className={s.eyebrow}>FEATURES</p>
     <h2 className={s.h2}><span className={s.big}>11</span> の機能を<br />ひとつのキットに。</h2>
 
-    <div className={s.group}>
+    <div className={`${s.group} ${s.groupWide}`}>
      <p className={s.groupNo}>01 <b>決める</b></p>
-     <div className={s.sample} aria-hidden="true">
-      <p className={s.q}>Q 7 / 30</p>
-      <p className={s.qText}>持っている株が1か月で20%下がりました。あなたはどうしますか？</p>
-      <ul className={s.choices}><li>何もしない</li><li className={s.picked}>決めていた分だけ買い増す</li><li>一部を売って様子を見る</li></ul>
-     </div>
      <div className={s.featureGrid}>
       <Feature title="ルール診断" text="ボタンを押すだけの30問。終わるとあなた専用の投資ルールができあがります。" />
       <Feature title="資産シミュレーション" text="下落した場合も上昇した場合も、資産がどう動くかを先に試せます。" />
