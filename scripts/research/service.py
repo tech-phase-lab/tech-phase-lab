@@ -1063,6 +1063,7 @@ class AutomaticMonitor:
             try:
                 fresh = note_translation.run_once(self.db_path)
                 question_translation.run_once(self.db_path)
+                question_translation.run_once(self.db_path, target='ja')
                 if fresh == 'idle':
                     # One-time redo of English made under an older policy; own share of the daily limit.
                     note_translation.run_backfill_once(self.db_path)

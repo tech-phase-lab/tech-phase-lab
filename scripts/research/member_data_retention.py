@@ -146,6 +146,8 @@ def erase_member(db, payload, now=None, env=None):
                 args = [hashlib.sha256(("erased-question:" + qid).encode()).hexdigest()]
                 if "body_en" in columns:
                     sets.append("body_en=''")
+                if "body_ja" in columns:
+                    sets.append("body_ja=''")
                 if "held_reason" in columns:
                     sets.append("held_reason=''")
                 if "deleted_at" in columns:
@@ -217,7 +219,7 @@ def purge_expired(db, now=None, env=None):
                                                 (now - TEST_ATTEMPT_SECONDS,)).rowcount
         if "member_questions" in tables and "deleted_at" in _columns(db, "member_questions"):
             cutoff = _stamp(now - DELETED_QUESTION_TEXT_DAYS * 86400)
-            extra = ", body_en=''" if "body_en" in _columns(db, "member_questions") else ""
+            extra = "".join(f", {c}=''" for c in ("body_en", "body_ja") if c in _columns(db, "member_questions"))
             counts["deletedQuestionText"] = db.execute(
                 f"UPDATE member_questions SET body=''{extra} WHERE deleted_at IS NOT NULL AND deleted_at<? AND body<>''",
                 (cutoff,)).rowcount

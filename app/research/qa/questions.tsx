@@ -10,7 +10,7 @@ import { useOwnerAccount, useOwnerMode } from "../member-display-provider";
 import styles from "./styles.module.css";
 import { displayParts, zoneLabel } from "@/lib/research/display-time";
 
-type Question = { id: string; body: string; bodyEn?: string; status: "pending" | "answered" | "closed"; answerPostId: string | null; createdAt: string; isMine?: boolean; answer?: EditorialPost; held?: boolean; heldReason?: string };
+type Question = { id: string; body: string; bodyEn?: string; bodyJa?: string; status: "pending" | "answered" | "closed"; answerPostId: string | null; createdAt: string; isMine?: boolean; answer?: EditorialPost; held?: boolean; heldReason?: string };
 const nextId = () => `q-${crypto.randomUUID().replaceAll("-", "")}`;
 type QuestionState = "loading" | "ready" | "signed-out" | "pro-required" | "error";
 const MIN = 10, MAX = 1200;
@@ -169,7 +169,7 @@ function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: 
   };
   return <article className={styles.q} id={item.id}>
     <header><time dateTime={item.createdAt}>{when(item.createdAt, ja)}</time><span className={`${styles.tag} ${tag.className}`}>{tag.icon}{tag.label}</span></header>
-    <p className={styles.qText}>{ja ? item.body : item.bodyEn || "Translation in progress…"}</p>
+    <p className={styles.qText}>{ja ? item.bodyJa || item.body : item.bodyEn || "Translation in progress…"}</p>
     {item.status === "answered" && item.answer && !editing && <div className={styles.a}>
       <header><Image src="/rizel-avatar.webp" alt="" width={34} height={34} unoptimized /><b>{ja ? "リゼルの回答" : "RIZEL’s answer"}</b><time dateTime={item.answer.publishedAt!}>{when(item.answer.publishedAt!, ja, true)}</time></header>
       <p>{ja ? item.answer.bodyJa : item.answer.bodyEn || "Translation pending."}</p>
