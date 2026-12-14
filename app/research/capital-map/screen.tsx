@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image, { getImageProps } from "next/image";
 import { capitalPortfolioName, capitalProfiles, capitalRoleLine } from "@/lib/research/capital-map-profiles";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HoldingDetail from "./holding-detail";
 import { capitalRows, etfOverlap, listedOutsideUs, type CapitalPortfolio } from "@/lib/research/capital-map";
@@ -11,6 +11,7 @@ import type { CapitalHoldings } from "@/lib/research/capital-map-data";
 import { compactUsd } from "@/lib/research/compact-usd";
 import { dayLabel } from "@/lib/research/display-time";
 import PageHeading from "../page-heading";
+import Phrases from "../phrases";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
 import { useStockFavorites } from "../use-stock-favorites";
@@ -52,6 +53,12 @@ const fundOrder = Object.keys(fundNames);
 const fundRank = (item: CapitalPortfolio) => { const rank = fundOrder.indexOf(item.name); return rank < 0 ? fundOrder.length : rank; };
 const stockAliases: Record<string, string> = { "エヌビディア": "NVDA", "アップル": "AAPL", "マイクロソフト": "MSFT", "アマゾン": "AMZN", "グーグル": "GOOGL", "アルファベット": "GOOGL", "マイクロン": "MU", "ネビウス": "NBIS", "テスラ": "TSLA", "ブロードコム": "AVGO" };
 const percent = (value: number) => value > 0 && value < .01 ? "<0.01%" : `${value.toFixed(2)}%`;
+/** The lookup's results, one group per stock (holders-1214 §1): the groups by ticker A→Z (no ticker last), each keeping the rows' order. */
+function holderGroups<Row extends { securityId: string; ticker: string }>(rows: Row[]): Row[][] {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) { const group = groups.get(row.securityId); if (group) group.push(row); else groups.set(row.securityId, [row]); }
+  return [...groups.values()].toSorted((a, b) => !a[0].ticker ? (b[0].ticker ? 1 : 0) : !b[0].ticker ? -1 : a[0].ticker.localeCompare(b[0].ticker, "en"));
+}
 const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 type View = CapitalPortfolio["kind"] | "lookup" | "overlap";
 
@@ -187,9 +194,17 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
           <div className={styles.lookupOptions}><label><input type="checkbox" checked={watchOnly} disabled={!editable} onChange={event => { setWatchOnly(event.target.checked); setRowLimit(50); }} />{t("ウォッチリストの銘柄に絞る", "Only stocks in my watchlists")}</label></div>
           {watchOnly && !watched.size && <p className={styles.empty}>{t("ウォッチリストに登録銘柄がありません。", "Your watchlists are empty.")}</p>}
           {searching && lookupLoading && <div className={styles.holderResults} aria-busy="true" style={{ minHeight: 240 }} />}
-          {searching && !lookupLoading && <><h3 className={styles.resultCount}>{t("検索結果", "Results")} <span>{holders.length}{t("件", " holders")}</span></h3>
-            {holders.length > 0 && <div className={styles.holderHead}><span>{t("保有者", "Holder")}</span><span>{t("保有内の割合", "Portfolio weight")}</span><span>{t("保有評価額", "Holding value")}</span></div>}
-            <div className={styles.holderResults}>{holders.slice(0, rowLimit).map(row => <div className={styles.holderRow} key={`${row.portfolio.id}-${row.securityId}-${row.instrument}`}><div><small className={styles.holderKind}>{row.portfolio.kind === "etf" ? "ETFs" : row.portfolio.kind === "corporate" ? t("企業", "Company") : t("運用会社", "Manager")}</small><button className={styles.holderLink} onClick={() => { setView(row.portfolio.kind); choosePortfolio(row.portfolio.id); }}>{portfolioLabel(row.portfolio)} →</button><small>{row.ticker} · {t(`${day(row.portfolio.current.asOf)}時点`, `As of ${day(row.portfolio.current.asOf)}`)}</small></div><strong>{percent(row.weight)}</strong><span>{row.value > 0 ? money(row.value) : "—"}</span></div>)}</div>
+          {searching && !lookupLoading && <>{!inputTickers.length && watchOnly && <p className={styles.holderNote}>{t("ウォッチリストの銘柄ごとに表示しています", "Shown for each stock in my watchlists")}</p>}
+            {holderGroups(holders.slice(0, rowLimit)).map(group => {
+              const first = group[0], count = holders.filter(row => row.securityId === first.securityId).length;
+              const sharedAsOf = group.every(row => row.portfolio.current.asOf === first.portfolio.current.asOf) ? first.portfolio.current.asOf : null;
+              return <Fragment key={first.securityId}>
+                <h3 className={styles.holderGroupHead}><b>{first.ticker || first.name}</b><span>{first.ticker ? `${first.name} · ` : ""}{t(`保有先 ${count}件`, `${count} holders`)}</span></h3>
+                {sharedAsOf && <p className={styles.holderAsOf}>{t(`${day(sharedAsOf)}時点`, `As of ${day(sharedAsOf)}`)}</p>}
+                <div className={styles.holderHead}><span>{t("保有者", "Holder")}</span><span>{lang === "ja" ? <>運用資産に<br />占める割合</> : "Share of portfolio"}</span><span>{t("保有評価額", "Holding value")}</span></div>
+                <div className={styles.holderResults}>{group.map(row => <div className={styles.holderRow} key={`${row.portfolio.id}-${row.securityId}-${row.instrument}`}><div><small className={styles.holderKind}>{row.portfolio.kind === "etf" ? "ETFs" : row.portfolio.kind === "corporate" ? t("企業", "Company") : t("運用会社", "Manager")}</small><button className={styles.holderLink} onClick={() => { setView(row.portfolio.kind); choosePortfolio(row.portfolio.id); }}><Phrases text={`${portfolioLabel(row.portfolio)}\u00a0→`} /></button>{!sharedAsOf && <small>{t(`${day(row.portfolio.current.asOf)}時点`, `As of ${day(row.portfolio.current.asOf)}`)}</small>}</div><strong>{percent(row.weight)}</strong><span>{row.value > 0 ? money(row.value) : "—"}</span></div>)}</div>
+              </Fragment>;
+            })}
             {!holders.length && <p className={styles.empty}>{t("該当する保有者が見つかりません。企業名やティッカーを変えて検索してください。", "No holders found. Try another company name or ticker.")}</p>}{holders.length > rowLimit && <button className={styles.more} onClick={() => setRowLimit(value => value + 50)}>{t("さらに表示", "Show more")}</button>}</>}
         </section>}
         {selected && isPortfolio && !isLoaded(selected.id) && <section className={styles.portfolio} aria-label={portfolioLabel(selected)} aria-busy="true" style={{ minHeight: "70vh" }} />}
@@ -228,7 +243,8 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
             {selected.previous && <button aria-pressed={positionGroup === "exited"} onClick={() => { setPositionGroup("exited"); setRowLimit(50); }}>{t("保有解消", "Exited")} <span>{exitedCount}</span></button>}
           </div><button className={styles.searchToggle} aria-label={t("保有一覧を検索", "Search holdings")} aria-expanded={searchOpen} aria-controls="holdings-search" onClick={() => { setSearchOpen(!searchOpen); setHoldingQuery(""); setRowLimit(50); }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button></div>
           {searchOpen && <div className={styles.listFilters} id="holdings-search"><input autoFocus type="search" aria-label={t("保有銘柄を絞り込む", "Filter holdings")} placeholder={t("銘柄名・ティッカー", "Company or ticker")} value={holdingQuery} onChange={event => { setHoldingQuery(event.target.value); setRowLimit(50); }} /></div>}
-          {selected.previous && <div className={styles.changeHead}><h3>{t("前期からの変化", "Changes since the previous quarter")}<small><time dateTime={selected.previous.asOf}>{day(selected.previous.asOf)}</time><span aria-hidden="true">→</span><time dateTime={selected.current.asOf}>{day(selected.current.asOf)}</time></small></h3><label><input type="checkbox" checked={changedOnly} onChange={event => { setChangedOnly(event.target.checked); setRowLimit(50); }} />{selected.current.holdings.some(row => row.instrument === "bond") ? t("保有数量が変わった銘柄のみ", "Show changed positions only") : t("株数が変わった銘柄のみ", "Show changed positions only")}</label></div>}
+          {/* Owner, Dec 14: the checkbox sits at the right end of the dates line, so the card is one line shorter. */}
+          {selected.previous && <div className={styles.changeHead}><h3>{t("前期からの変化", "Changes since the previous quarter")}</h3><div className={styles.changeLine}><small><time dateTime={selected.previous.asOf}>{day(selected.previous.asOf)}</time><span aria-hidden="true">→</span><time dateTime={selected.current.asOf}>{day(selected.current.asOf)}</time></small><label><input type="checkbox" checked={changedOnly} onChange={event => { setChangedOnly(event.target.checked); setRowLimit(50); }} />{t("変化のみ表示", "Changes only")}</label></div></div>}
           <div className={styles.positionHead}><span>{t("企業名 / ティッカー", "Company / ticker")}</span><span>{t("構成比", "Weight")}</span><span>{t("保有評価額", "Value")}</span><span>{selected.kind === "etf" ? t("前回比", "Share change") : t("前期比", "Share change")}</span></div>
           <div className={styles.holdings} data-holdings>{visibleRows.slice(0, rowLimit).map(row => {
             const colorIndex = top.findIndex(item => item.securityId === row.securityId && item.instrument === row.instrument);

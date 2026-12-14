@@ -55,8 +55,9 @@ CURATED = Path(__file__).with_name('research_note_curated_sources.json')
 RESULT_WINDOW_DAYS = 45
 # The company's own releases the Research Note may offer (owner, Dec 8): also those older than the news feed's seven days.
 NOTE_WINDOW_DAYS = 30
-# Version of the checks. A draft rejected under an older version is written again once (Dec 8: word-for-word quotes).
-CHECKS = 2
+# Version of the checks. A draft rejected under an older version is written again once (Dec 8: word-for-word quotes; Dec 14: numbers
+# as Japanese copy writes them, stated_numbers).
+CHECKS = 3
 # Articles served by /research-notes, and the byte limit the /news response keeps with its copy of them (the site refuses 500 kB).
 PUBLIC_LIMIT = 60
 NEWS_BYTES = 480_000
@@ -133,14 +134,62 @@ def quoted(quote, body_key):
 class Rejected(ValueError):
     """A failed check: the reason code (str), and the exact quote, figure or ticker that failed, sent back with the retry."""
 
-    def __init__(self, reason, detail=''):
+    def __init__(self, reason, detail='', figures=()):
         super().__init__(reason)
         self.detail = detail
+        # number-not-in-text: the digit groups that failed (numbers only, never copy), logged so the cause is visible (Dec 14).
+        self.figures = tuple(figures)[:8]
 
 
 def numbers_in(text):
-    """Digit groups as written ('1,200' and '1200' alike; '2.5' kept whole)."""
-    return {n.replace(',', '').rstrip('.') for n in re.findall(r'\d[\d,]*(?:\.\d+)?', text)}
+    """Digit groups as written ('1,200' and '1200' alike; '2.5' kept whole; full-width digits read as digits)."""
+    return {n.replace(',', '').rstrip('.') for n in re.findall(r'[0-9][0-9,]*(?:\.[0-9]+)?', unicodedata.normalize('NFKC', text))}
+
+
+# Dec 14 (owner: 「記事が1つしかない」): /research-notes served one article for six days. The number checks compared the Japanese copy's
+# digits with the English text's digits only, so a correct Japanese rendering of a stated fact was refused: a date (「12月8日」 for
+# "December 8": 12 is not written), a counted word (「3年間」 for "three years", 「第3四半期」 for "third quarter") or an amount in Japanese
+# units (「15億ドル」 for "$1.5 billion"). These renderings of what the text states now count as stated; nothing else is added.
+_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december')
+_MONTH_WORD = re.compile(r'\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)(?:[a-z]*)\b\.?', re.I)
+_COUNT_WORDS = {w: i for i, w in enumerate(('zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'))}
+_ORDINAL_WORDS = {w: i + 1 for i, w in enumerate(('first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'))}
+_SCALED = re.compile(r'([0-9][0-9,]*(?:\.[0-9]+)?)\s*(thousand|million|billion|trillion|k|m|mm|bn|b|t)\b', re.I)
+_SCALE = {'thousand': 1e3, 'k': 1e3, 'million': 1e6, 'm': 1e6, 'mm': 1e6, 'billion': 1e9, 'bn': 1e9, 'b': 1e9, 'trillion': 1e12, 't': 1e12}
+
+
+def _figure(value):
+    text = f'{round(value, 4):.4f}'.rstrip('0').rstrip('.')
+    return text or '0'
+
+
+def stated_numbers(text):
+    """numbers_in(text), and the same facts as Japanese copy writes them: month numbers for month names, digits for counted and
+    ordinal words up to twelve, and amounts in 万 / 億 / 兆 (a trillion and some billions also as its two parts)."""
+    found = numbers_in(text)
+    flat = unicodedata.normalize('NFKC', text)
+    for match in _MONTH_WORD.finditer(flat):
+        word = match.group(0).lower().rstrip('.')
+        month = next((i + 1 for i, name in enumerate(_MONTHS) if name.startswith(word[:3]) and (len(word) <= 4 or name == word)), None)
+        # "may" alone is a verb too often to be a date; it counts only with a day or year beside it.
+        if month and (word != 'may' or re.match(r'\s*[0-9]', flat[match.end():])):
+            found.add(str(month))
+    for word in re.findall(r'[a-z]+', flat.lower()):
+        if word in _COUNT_WORDS:
+            found.add(str(_COUNT_WORDS[word]))
+        elif word in _ORDINAL_WORDS:
+            found.add(str(_ORDINAL_WORDS[word]))
+    for digits, unit in _SCALED.findall(flat):
+        try:
+            amount = float(digits.replace(',', '')) * _SCALE[unit.lower()]
+        except ValueError:
+            continue
+        for size in (1e4, 1e8, 1e12):
+            if amount >= size:
+                found.add(_figure(amount / size))
+        if amount >= 1e12 and amount % 1e12:
+            found.update({_figure(amount // 1e12), _figure((amount % 1e12) / 1e8)})
+    return found
 
 
 def ja_sentences(text):
@@ -194,7 +243,7 @@ def validate(value, body, ticker):
     if not isinstance(value, dict) or value.get('publish') is not True:
         raise ValueError('thin')
     key = word_key(body)
-    body_numbers = numbers_in(body)
+    body_numbers = stated_numbers(body)
 
     def copy(item, limit):
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip() for k in ('ja', 'en')):
@@ -228,7 +277,7 @@ def validate(value, body, ticker):
             continue
         label, figure = copy(item.get('label'), 24), copy(item.get('value'), 40)
         digits = numbers_in(figure['en']) | numbers_in(figure['ja'])
-        if not digits or not digits <= numbers_in(item['quote']):
+        if not digits or not digits <= stated_numbers(item['quote']):
             dropped = dropped or Rejected('number-not-in-quote', f"{_shown(figure['ja'])} / {_shown(figure['en'])} is not written in its quote "
                                                                  f"{_shown(item['quote'])}.")
             continue
@@ -258,7 +307,7 @@ def validate(value, body, ticker):
             raise Rejected('unnamed-ticker', 'Ticker: ' + ', '.join(unnamed))
         extra = numbers_in(text) - body_numbers
         if extra:
-            raise Rejected('number-not-in-text', 'Not in the text: ' + ', '.join(sorted(extra)))
+            raise Rejected('number-not-in-text', 'Not in the text: ' + ', '.join(sorted(extra)), figures=sorted(extra))
     ja = ja_sentences(announced['ja']) + [s for p in points for s in ja_sentences(p['ja'])]
     en = en_sentences(announced['en']) + [s for p in points for s in en_sentences(p['en'])]
     if repeated(ja) or repeated(en) or repeated([p['ja'] for p in points] + [announced['ja']]):
@@ -421,6 +470,10 @@ FEEDBACK = {
     'number-not-in-quote': 'No figure was written in its quote. Copy each figure exactly as the quote writes it.',
     'number-not-in-text': 'A number in the copy is not in the text.',
     'unnamed-ticker': 'A ticker was given for a company the text does not name, or without listing it in related.',
+    # Dec 14: these were logged as 'invalid', which hid why 8 of 59 drafts failed.
+    'missing-copy': 'A section was missing its Japanese or English text.',
+    'copy-bounds': 'A text was too long, or contained a web address.',
+    'point-too-short': 'Each point needs at least 40 Japanese characters.',
     'announced-sentences': 'announced must have 4 to 6 sentences.', 'numbers-count': 'Give 1 to 4 figures.', 'points-count': 'Give 2 or 3 points.',
 }
 # Results rejected under older checks are written again once (CHECKS); a thin answer or an unread text is final for that text.
@@ -449,12 +502,13 @@ def record(db, source, state, article=None, reason=None, model=''):
 
 
 def write_one(source, model, key, transport, ask_budget, finish_call):
-    """Up to two calls: a rejected first draft is retried once with its reason. Returns (state, article, reason)."""
-    feedback, reason = None, 'failed'
+    """Up to two calls: a rejected first draft is retried once with its reason. Returns (state, article, reason, figures): figures are the
+    digit groups the last number-not-in-text rejection named."""
+    feedback, reason, figures = None, 'failed', ()
     for _ in range(2):
         lease = ask_budget()
         if lease is None:
-            return 'budget', None, None
+            return 'budget', None, None, ()
         response = None
         detail = ''
         try:
@@ -464,17 +518,18 @@ def write_one(source, model, key, transport, ask_budget, finish_call):
             value = json.loads(brief_generator.output_text(response))
             article = validate(value, source['body'], source['ticker'])
             finish_call(lease, response, True)
-            return 'ok', article, None
+            return 'ok', article, None, ()
         except ValueError as exc:
             reason = str(exc) if str(exc) in FEEDBACK or str(exc) == 'incomplete' else 'invalid'
             detail = getattr(exc, 'detail', '')
+            figures = getattr(exc, 'figures', ())
         except Exception:
             reason = 'failed'
         finish_call(lease, response, False)
         if reason == 'thin':
-            return 'thin', None, reason
+            return 'thin', None, reason, ()
         feedback = ' '.join(part for part in (FEEDBACK.get(reason) or 'The previous answer could not be used.', detail) if part)
-    return 'rejected', None, reason
+    return 'rejected', None, reason, figures
 
 
 def run_once(path, transport=brief_generator.request_response, env=None, now=None, dry_run=False):
@@ -530,14 +585,44 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
                 except Exception:
                     pass  # Accounting never holds back the article.
 
-    state, article, reason = write_one(source, model, key, transport, ask_budget, finish_call)
+    state, article, reason, figures = write_one(source, model, key, transport, ask_budget, finish_call)
     if state == 'budget':
         return 'budget'
     with official_research.connect(path) as db, db:
         schema(db)
         record(db, source, state, article, reason, model)
-    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'state': state, 'reason': reason}), flush=True)
+    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'state': state, 'reason': reason,
+                      **({'figures': list(figures)} if reason == 'number-not-in-text' and figures else {})}), flush=True)
     return state
+
+
+def status(path, env=None, now=None):
+    """The lane at a glance, for the hourly log line (Dec 14: the lane's idle / budget / disabled answers were never logged, so one
+    article in six days could not be told apart from a lane that was off). Counts and codes only."""
+    import official_research
+    env = os.environ if env is None else env
+    now = time.time() if now is None else now
+    config = configuration(env, now=now)
+    result = {'event': 'research-note-article-status', 'enabled': config is not None}
+    with official_research.connect(path) as db:
+        schema(db)
+        sources = note_sources(db, datetime.fromtimestamp(now, timezone.utc))
+        waiting = pending(db, sources, write=False)
+        latest = {}
+        for row in db.execute('SELECT note_id,state FROM research_note_articles ORDER BY checked_at DESC, rowid DESC LIMIT 2000'):
+            latest.setdefault(row['note_id'], row['state'])
+        states = {}
+        for state in latest.values():
+            states[state] = states.get(state, 0) + 1
+        own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'note-article:%'",
+                         (now - 86400,)).fetchone()[0] if _table(db, 'signal_headline_translation_calls') else 0
+        used = len(headline_translation.budget_calls(db, now - 86400)) if _table(db, 'signal_headline_translation_calls') else 0
+    limit = config[2] if config else 0
+    result.update({'candidates': len(sources), 'pending': len(waiting), 'withoutBody': sum(1 for s in waiting if not s['body']),
+                   'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own,
+                   'cap': daily_cap(limit) if config else 0, 'sharedUsed24h': used, 'sharedLimit': limit,
+                   'budgetReached': bool(config) and (used >= limit or own >= daily_cap(limit))})
+    return result
 
 
 def _event(meta):

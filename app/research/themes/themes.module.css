@@ -1,7 +1,12 @@
 /* Theme Ranking (PRO), redesigned Nov 10: genre wheel, seven periods, one up/down comparison chart. */
 .note { margin:18px 0; padding:14px 16px; border:1px solid #2d3948; border-radius:12px; background:#0f1822; color:#aab6c4; font-size:13.5px; line-height:1.7; }
-.fine { margin:14px 2px 0; font-size:12px; color:#8d98a6; line-height:1.8; }
+/* The update line, and on its right only 提供：Twelve Data (owner, Dec 14). Each half of the update line keeps together, so a narrow screen
+ * breaks it only after 「・」. */
+.fine { display:flex; align-items:baseline; gap:12px; margin:14px 2px 0; font-size:12px; color:#8d98a6; line-height:1.8; }
 .fine p { margin:0 0 4px; }
+.updateLine { flex:1 1 auto; min-width:0; }
+.updateLine span { white-space:nowrap; }
+.fine .provider { flex:none; margin-left:auto; white-space:nowrap; }
 .problemText { margin:0 0 10px; }
 .retry { min-height:38px; padding:0 18px; border:1px solid #b8923f88; border-radius:999px; background:#1b1810; color:#f4dfa6; font:600 13px "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; cursor:pointer; }
 .retry:focus-visible { outline:2px solid #ecd08e; outline-offset:2px; }

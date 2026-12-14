@@ -42,7 +42,8 @@ test("銘柄手帳: this week's prices start from the lists this device last sho
 test("リサーチノート: a browser whose sign-in cookie says signed in starts the saved-research read early; signed out it never asks", () => {
   const hook = read("../app/research/use-saved-research.ts");
   assert.match(hook, /if \(!hint \|\| hint === 'out'\) return;/);
-  assert.match(hook, /return started \? started\.then\(reply => reply\.ok \? reply : request\(\), \(\) => request\(\)\) : request\(init\);/);
+  // Dec 14: only a stale sign-in's 401 is asked again at once; a monitor that did not answer is retried by the error timer.
+  assert.match(hook, /return started \? started\.then\(reply => reply\.status === 401 \? request\(\) : reply\) : request\(init\);/);
   assert.match(hook, /const started = init \? null : takeEarlyRead\(\);/, "only a read is taken over, never a write");
 });
 
