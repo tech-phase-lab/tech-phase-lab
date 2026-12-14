@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { forget, lastGood, lastViewSession, recall, remember, setAside, viewSession } from "../lib/resolute/view-memory.ts";
 import { requestPlan } from "../lib/resolute/plan-client.ts";
+import { thermometerNeedsReload } from "../lib/resolute/thermometer-view.ts";
 import { createReviewSamplePlan } from "../lib/resolute/review-sample.ts";
 import { requestPreferences } from "../lib/resolute/preferences-client.ts";
 
@@ -129,4 +130,27 @@ test("the owner keeps full RESOLUTE access when the page is drawn from memory", 
   // Owner access arrives through the same entitlement answer (accessBasis owner, canUseTools true) and is remembered like any other.
   assert.match(shell, /remember\("entitlement",value\)/);
   assert.doesNotMatch(shell, /accessBasis[^\n]*forget/);
+});
+
+test("RESOLUTE home thermometer: back from another page, the snapshot this tab saw is kept for the same sign-in only", async () => {
+  const snap = { asOf: "2026-12-12", validUntil: Date.parse("2026-12-15T21:00:00Z") };
+  await inBrowser(() => {
+    viewSession("sess_a");
+    remember("thermometer", snap);
+    // The home is built anew (navigation): what it starts from when the server sent nothing.
+    assert.deepEqual(lastGood("thermometer"), snap);
+    viewSession("sess_b");
+    assert.equal(lastGood("thermometer"), undefined);
+  });
+});
+
+test("RESOLUTE home thermometer: asks the server again only without a usable snapshot", () => {
+  const now = Date.parse("2026-12-14T03:00:00Z");
+  const fresh = { asOf: "2026-12-12", validUntil: now + 60_000 }, expired = { asOf: "2026-12-11", validUntil: now - 1 };
+  assert.equal(thermometerNeedsReload(fresh, undefined, now), false, "the server's snapshot is used as it is");
+  assert.equal(thermometerNeedsReload(undefined, undefined, now), true, "the stuck case: nothing from the server, nothing kept");
+  assert.equal(thermometerNeedsReload(undefined, fresh, now), false, "a kept snapshot that has not expired is shown");
+  assert.equal(thermometerNeedsReload(undefined, expired, now), true, "an expired kept snapshot is replaced");
+  assert.equal(thermometerNeedsReload(undefined, { asOf: "2026-12-12" }, now), false, "no expiry: same as the gauge (never expires)");
+  assert.equal(thermometerNeedsReload(undefined, { asOf: "2026-12-12", validUntil: Number.NaN }, now), true);
 });

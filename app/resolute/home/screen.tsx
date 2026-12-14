@@ -19,6 +19,8 @@ import {AlertsPanel,RuleTiles} from './rules-alerts';
 import { useThermometerSnapshot } from '../use-thermometer-snapshot';
 import { useDesktop } from '../use-desktop';
 import { useFreshHome } from './use-fresh-home';
+import { useThermometerReload } from './use-thermometer-reload';
+import { lastGood, remember } from '@/lib/resolute/view-memory';
 import type { ThermometerSnapshot } from '@/lib/resolute/thermometer-view';
 import type { NotificationSnapshot } from '@/lib/resolute/notification-settings';
 import type { PlanSnapshot } from '@/lib/resolute/plan-data';
@@ -29,7 +31,11 @@ type Snapshot=ReturnType<typeof validateSnapshot>;
 export const SHOCK_GAUGE_ANCHOR='shock-gauge';
 export default function HomeScreen({identityReady=true,snapshot}:{identityReady?:boolean;snapshot?:ThermometerSnapshot}) {
  // router.refresh() on coming back can render without a snapshot (e.g. the sign-in cookie still refreshing): keep the last one.
- const [kept,setKept]=useState(snapshot);if(snapshot&&snapshot!==kept)setKept(snapshot);
+ // Back from another RESOLUTE page the home is built anew: the last snapshot this tab saw (same sign-in) is the one kept.
+ const [kept,setKept]=useState(()=>snapshot??lastGood<ThermometerSnapshot>('thermometer'));if(snapshot&&snapshot!==kept)setKept(snapshot);
+ useEffect(()=>{if(snapshot)remember('thermometer',snapshot);},[snapshot]);
+ // Still none (or only an expired one): ask the server again instead of staying at 「準備中」.
+ useThermometerReload(snapshot,kept,identityReady);
  const current = useThermometerSnapshot(snapshot??kept),epoch = useFreshHome();
  return <ToolShell home pc identityReady={identityReady}>{(locale,_deny,entitlement)=><Home key={epoch} locale={locale} entitlement={entitlement} thermometerSnapshot={current}/>}</ToolShell>;
 }
