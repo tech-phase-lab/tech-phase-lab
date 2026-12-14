@@ -22,7 +22,7 @@ import {reserveAiSpend,serializeBudgetedRequest,todayPlanMonthlyLimit,TODAY_PLAN
 import {boundedJSON} from './risk-store.mjs';
 import {createTonightJobHook,createTonightQuestionModel} from './tonight-questions.mjs';
 import {watchJob} from '../../lib/resolute/job-log.ts';
-import {lineFits} from '../../lib/resolute/today-tasks.ts';
+import {lineFits,TODAY_HEADLINES} from '../../lib/resolute/today-tasks.ts';
 
 /** RESOLUTE「今日やること」 daily job (owner, Nov 25; resolute-pc-1125 §4–§5).
  * Once each U.S.-market morning (JST), after the thermometer snapshot (resolute-thermometer-refresh, 08:00 JST) and the Shock Gauge
@@ -218,7 +218,7 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
  const rows=(await pool.query(`SELECT clerk_user_id,plan,updated_at FROM resolute.plans WHERE plan IS NOT NULL
   AND ($2::text[] IS NULL OR clerk_user_id=ANY($2::text[])) ORDER BY clerk_user_id LIMIT $1`,[maxMembers+1,onlyUserIds?.length?onlyUserIds:null])).rows;
  const report={state:'done',session,shock:shock.state,members:Math.min(rows.length,maxMembers),incomplete:rows.length>maxMembers,
-  ai:0,fixed:0,existing:0,rebuilt:0,notEntitled:0,invalidPlan:0,errors:0,regenerated:0,estimate:0,estimateMissing:{},rejections:{},inputTokens:0,outputTokens:0,tonight:{}};
+  ai:0,fixed:0,existing:0,rebuilt:0,notEntitled:0,invalidPlan:0,errors:0,regenerated:0,estimate:0,estimateMissing:{},rejections:{},inputTokens:0,outputTokens:0,tonight:{},kinds:{}};
  const queue=rows.slice(0,maxMembers);
  const editionStart=shockEditionStart(shock,now);
  // Every watched symbol's closes for the run at once (shared copy, then batched provider reads), not one request per member and symbol.
@@ -271,6 +271,9 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
    :await pool.query(`INSERT INTO resolute.today_plans(clerk_user_id,market_date,source,plan,created_at) VALUES($1,$2,$3,$4::jsonb,$5::timestamptz) ON CONFLICT DO NOTHING RETURNING market_date`,value);
   if(!r.rows.length){report.existing++;return;}
   if(prior)report.rebuilt++;
+  // The day's headline as its code only (owner, Dec 14: the card shows the AI plan's day), never the words.
+  const kind=Object.keys(TODAY_HEADLINES).find(k=>TODAY_HEADLINES[k].ja===stored.headline.ja)??'other';
+  report.kinds[kind]=(report.kinds[kind]??0)+1;
   report[stored.source==='ai'?'ai':'fixed']++;
  };
  const workers=Array.from({length:Math.max(1,Math.min(concurrency,8))},async()=>{for(let row;(row=queue.shift());){try{await one(row);}catch{report.errors++;}}});
