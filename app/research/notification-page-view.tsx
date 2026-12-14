@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { earningsOnlyProviders, providers } from "@/lib/research/intake";
 import type { Language } from "@/lib/research/data";
 import { SHOW_EVENT, installContext, isStandalone } from "@/lib/research/home-install";
@@ -49,16 +50,18 @@ export type PageViewProps = {
   onToggle: () => void; onDisable: () => void; onTest: () => void; onRetry: () => void; onStatus: () => void; onReceived: () => void;
 };
 
-function Sheet({ title, sub, action, onClose, children }: { title: string; sub: string; action: string; onClose: () => void; children: ReactNode }) {
+/** Drawn on the page's body (owner, Dec 14: 決算の対象 did not open on the phone), so nothing on the page around it — a stacking or
+ * positioning context — can hold it under the header, the bottom bar or off the screen. */
+function Sheet({ lang, title, sub, action, onClose, children }: { lang: Language; title: string; sub: string; action: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key); }, [onClose]);
-  return <div className={styles.scrim} onClick={onClose}>
+  return createPortal(<div className={styles.scrim} onClick={onClose} lang={lang}>
     <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
       <div className={styles.handle} />
       <div className={styles.sheetHead}><h2 className={styles.sheetTitle}>{title}</h2><button type="button" className={styles.close} onClick={onClose}>{action}</button></div>
       <p className={styles.sheetSub}>{sub}</p>
       <div className={styles.scroll}>{children}</div>
     </div>
-  </div>;
+  </div>, document.body);
 }
 
 /** One column of hours: tap one, and it is the choice. The chosen hour scrolls to the middle. */
@@ -96,23 +99,23 @@ export default function NotificationPageView(p: PageViewProps) {
   const sw = (title: string, checked: boolean, onChange: (v: boolean) => void) =>
     <button type="button" role="switch" aria-checked={checked} aria-label={title} disabled={!editable} className={`${styles.switch} ${checked ? styles.switchOn : ""}`} onClick={() => onChange(!checked)} />;
   const sheets = <>
-    {sheet === "earnings" && <Sheet title={t("決算を通知する50社", "50 companies with earnings alerts")} sub={t("決算の結果が出たときに、お知らせします。", "Get notified when earnings are released.")} action={t("閉じる", "Close")} onClose={() => setSheet("")}>
+    {sheet === "earnings" && <Sheet lang={lang} title={t("決算を通知する50社", "50 companies with earnings alerts")} sub={t("決算の結果が出たときに、お知らせします。", "Get notified when earnings are released.")} action={t("閉じる", "Close")} onClose={() => setSheet("")}>
       <p className={styles.group}>{t(`監視 ${monitored.length}銘柄`, `MONITORED ${monitored.length}`)}</p>
       <ul className={styles.chips}>{monitored.map(x => <li key={x} className={styles.chip}>{x}</li>)}</ul>
       <p className={styles.group}>{t(`追跡 ${tracked.length}社`, `TRACKED ${tracked.length}`)}</p>
       <ul className={styles.chips}>{tracked.map(x => <li key={x} className={styles.chip}>{x}</li>)}</ul>
     </Sheet>}
-    {sheet === "news" && <Sheet title={t("ニュースを受け取る銘柄", "Stocks for news alerts")} sub={t("選んだ銘柄のニュースが、スマホに届きます。", "Get news alerts on your phone for the stocks you choose.")} action={t("完了", "Done")} onClose={() => setSheet("")}>
+    {sheet === "news" && <Sheet lang={lang} title={t("ニュースを受け取る銘柄", "Stocks for news alerts")} sub={t("選んだ銘柄のニュースが、スマホに届きます。", "Get news alerts on your phone for the stocks you choose.")} action={t("完了", "Done")} onClose={() => setSheet("")}>
       <div className={styles.pickBar}><span>{t(`${news.length} / ${monitored.length}銘柄を選択中`, `${news.length} / ${monitored.length} selected`)}</span>
         {news.length === monitored.length ? <button type="button" disabled={!editable} className={styles.none} onClick={() => saveNews([])}>{t("すべて外す", "Clear all")}</button> : <button type="button" disabled={!editable} className={styles.all} onClick={() => saveNews(monitored)}>{t("すべて選ぶ", "Select all")}</button>}</div>
       <ul className={styles.chips}>{monitored.map(x => { const chosen = news.includes(x); return <li key={x}><button type="button" aria-pressed={chosen} disabled={!editable} className={`${styles.chip} ${chosen ? styles.chipOn : ""}`} style={{ width: "100%" }} onClick={() => saveNews(chosen ? news.filter(v => v !== x) : monitored.filter(v => v === x || news.includes(v)))}>{x}</button></li>; })}</ul>
     </Sheet>}
-    {sheet === "economic" && <Sheet title={t("経済指標を選ぶ", "Choose indicators")} sub={t("発表のあとに、結果を届けます。", "Get the results after each release.")} action="×" onClose={() => setSheet("")}>
+    {sheet === "economic" && <Sheet lang={lang} title={t("経済指標を選ぶ", "Choose indicators")} sub={t("発表のあとに、結果を届けます。", "Get the results after each release.")} action="×" onClose={() => setSheet("")}>
       <ul className={styles.kinds}>{indicators.map(k => { const chosen = kinds.includes(k.key); return <li key={k.key} className={styles.kind}>
         <div><p className={styles.rowTitle}>{t(k.ja, k.en)}{!k.ready && <span className={styles.soon}>{t("準備中", "Soon")}</span>}</p><p className={styles.rowDesc}>{t(k.whenJa, k.whenEn)}</p></div>
         {sw(t(k.ja, k.en), chosen, v => p.onPrefs({ economicKinds: v ? indicators.map(x => x.key).filter(x => x === k.key || kinds.includes(x)) : kinds.filter(x => x !== k.key) }))}</li>; })}</ul>
     </Sheet>}
-    {sheet === "quiet" && <Sheet title={t("おやすみモード", "Quiet hours")} sub={quietSub} action="×" onClose={() => setSheet("")}>
+    {sheet === "quiet" && <Sheet lang={lang} title={t("おやすみモード", "Quiet hours")} sub={quietSub} action="×" onClose={() => setSheet("")}>
       <div className={styles.quietUse}><div><p className={styles.rowTitle}>{t("おやすみモードを使う", "Use Do Not Disturb")}</p><p className={styles.rowDesc}>{t("この時間の通知は、音を鳴らさずに届きます。", "Notifications arrive silently during these hours.")}</p></div>
         {sw(t("おやすみモードを使う", "Use Do Not Disturb"), draft.on, v => setDraft({ ...draft, on: v }))}</div>
       <div className={`${styles.pickers} ${draft.on ? "" : styles.rowsOff}`}>

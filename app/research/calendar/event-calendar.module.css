@@ -14,11 +14,11 @@
 .plainRow{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:10px 4px}.rowLinks{display:flex;flex-direction:column;gap:4px;font-size:12px}.rowLinks a{color:var(--muted)}.facts{list-style:none;margin:0 0 8px;padding:0}.facts li{margin:0 0 3px}@media(max-width:600px){.plainRow{grid-template-columns:83px minmax(0,1fr) auto;gap:8px;min-height:62px}}
 
 .coverage{border:1px solid #334c54;border-radius:10px;padding:14px 16px;background:#111d26}
-.coverage>summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);font-size:14px;line-height:1.5;min-height:32px;list-style:none}
-.coverage>summary::-webkit-details-marker{display:none}
-.coverage>summary::before{content:"";flex:0 0 auto;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid var(--muted)}
-.coverage[open]>summary::before{transform:rotate(90deg)}
-.coverageList{margin-top:10px;max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#6c9c94 #152a32;scrollbar-gutter:stable;padding:4px 12px;background:#050b11;border:1px solid #45636c;border-radius:8px;box-shadow:inset 0 2px 12px #0006}
+.coverageToggle{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:var(--text);font-size:14px;line-height:1.5;min-height:32px}
+.coverageToggle::before{content:"";flex:0 0 auto;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid var(--muted)}
+.coverageOpen>.coverageToggle::before{transform:rotate(-90deg)}
+.coverageToggle:focus-visible{outline:2px solid var(--mint);outline-offset:4px;border-radius:4px}
+.coverageList{margin-bottom:10px;max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#6c9c94 #152a32;scrollbar-gutter:stable;padding:4px 12px;background:#050b11;border:1px solid #45636c;border-radius:8px;box-shadow:inset 0 2px 12px #0006}
 .coverageList::-webkit-scrollbar{width:10px}
 .coverageList::-webkit-scrollbar-track{background:#152a32;border-radius:8px}
 .coverageList::-webkit-scrollbar-thumb{background:#6c9c94;border:2px solid #152a32;border-radius:8px}

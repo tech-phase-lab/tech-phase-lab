@@ -20,7 +20,9 @@
 .tiles>div{display:grid;align-content:start;gap:4px;min-width:0;padding:0 10px;border-right:1px solid #243049}
 .tiles>div:first-child{padding-left:0}.tiles>div:last-child{border:0}
 .tiles span{font-size:12.5px;color:#8c98ab}
-.tiles strong{font:700 clamp(15px,4.6vw,23px)/1.15 var(--font-geist-mono),ui-monospace,monospace;color:#fff;white-space:nowrap}
+/* Figures: a proportional face with tabular digits, so a thousands comma keeps its normal narrow width (owner, Dec 14: the
+   monospace comma read as a full-width 「，」). */
+.tiles strong{font:700 clamp(15px,4.6vw,23px)/1.15 var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
 /* Phones: a number breaks only between its pieces (TileValue), never inside a number, and the tiles' numbers share one size, at most a little
    smaller (never under 14px) so the widest piece (--fit-chars, monospace columns) fits its column (display audit, Dec 7). */
 .tiles strong b{font:inherit;color:inherit;white-space:nowrap}
@@ -32,7 +34,7 @@
 .t_up{color:#4fe0a8!important}.t_down{color:#f0a98a!important}
 .barRow{margin:0 0 12px}
 .barHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#8c98ab}
-.barHead b{font:700 15px var(--font-geist-mono),ui-monospace,monospace;color:#c3cbe0;white-space:nowrap}
+.barHead b{font:700 15px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#c3cbe0;white-space:nowrap}
 .barHead b.redText{color:#f0a98a}
 .track{height:24px;margin-top:6px;border-radius:8px;background:#0a101b;overflow:hidden}
 .track i{display:block;height:100%;border-radius:8px}
@@ -57,8 +59,8 @@
 .rangeTrack::before{content:"";position:absolute;left:0;right:0;top:46px;height:20px;border-radius:10px;background:#0a101b}
 .now{position:absolute;top:36px;width:3px;height:40px;margin-left:-1px;border-radius:2px;background:#e8ecf5}
 .span{position:absolute;top:46px;height:20px;border-radius:10px;background:linear-gradient(90deg,#c79f4c,#e3c47e)}
-.nowLabel{position:absolute;top:8px;transform:translateX(-30%);font:13px var(--font-geist-mono),ui-monospace,monospace;color:#d6dbea;white-space:nowrap}
-.edge{position:absolute;top:72px;transform:translateX(-50%);font:12px var(--font-geist-mono),ui-monospace,monospace;color:#8c98ab}
+.nowLabel{position:absolute;top:8px;transform:translateX(-30%);font:13px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#d6dbea;white-space:nowrap}
+.edge{position:absolute;top:72px;transform:translateX(-50%);font:12px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#8c98ab}
 .more{margin-top:14px;border-top:1px solid #243049}
 .more>summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-size:15px;color:#aab6d3}
 .more>summary::-webkit-details-marker{display:none}

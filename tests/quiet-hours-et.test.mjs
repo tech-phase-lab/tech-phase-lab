@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
 import jsxRuntime from "react/jsx-runtime";
+import * as ReactDom from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as quiet from "../lib/research/quiet-hours.ts";
@@ -27,6 +28,7 @@ function view(props) {
   new Function("require", "module", "exports", source)(id => {
     if (id === "react") return React;
     if (id === "react/jsx-runtime") return jsxRuntime;
+    if (id === "react-dom") return ReactDom; // the sheets are drawn on the page's body (owner, Dec 14)
     if (id === "next/link") return { default: ({ children, ...rest }) => React.createElement("a", rest, children) };
     if (id === "@/lib/research/intake") return { providers: [{ ticker: "NVDA" }], earningsOnlyProviders: [{ ticker: "ORCL" }] };
     if (id === "@/lib/research/home-install") return { SHOW_EVENT: "x", installContext: () => "none", isStandalone: () => false };

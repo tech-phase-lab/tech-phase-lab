@@ -71,7 +71,7 @@
   "tiles": [
     {"label": {"ja": "売上高", "en": "Revenue"}, "value": {"ja": "1,158億ドル", "en": "$115.8B"}, "note": {"ja": "前年同期比 +103%", "en": "+103% YoY"}},
     {"label": {"ja": "データセンター売上", "en": "Data Center revenue"}, "value": {"ja": "1,076億ドル", "en": "$107.6B"}, "note": {"ja": "前年同期比 +110%", "en": "+110% YoY"}},
-    {"label": {"ja": "非GAAP粗利益率", "en": "Non-GAAP gross margin"}, "value": {"ja": "74.9%", "en": "74.9%"}, "note": {"ja": "次期の見通しは71〜72%", "en": "Next-quarter outlook 71–72%"}}
+    {"label": {"ja": "非GAAP粗利益率", "en": "Non-GAAP gross margin"}, "value": {"ja": "74.9%", "en": "74.9%"}, "note": {"ja": "次期見通し 71〜72%", "en": "Next-quarter outlook 71–72%"}}
   ],
   "summary": {
     "conclusion": [

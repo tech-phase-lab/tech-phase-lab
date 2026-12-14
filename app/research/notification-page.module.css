@@ -52,7 +52,9 @@ main h1.title { margin:0; font-size:26px; font-weight:700; line-height:1.25; col
 .switchOn::after { transform:translateX(18px); background:#2a1f05; }
 .switch:disabled { cursor:not-allowed; }
 .foot { margin:18px 0 0; font-size:11px; color:#5d6c80; }
-.scrim { position:fixed; inset:0; z-index:80; display:flex; align-items:flex-end; justify-content:center; background:rgba(3,5,8,.72); }
+.scrim { --gold:#d9b56a; --gold-light:#f0d796; --gold-dark:#c9a24f; position:fixed; inset:0; z-index:130; display:flex; align-items:flex-end; justify-content:center; background:rgba(3,5,8,.72); color:#e8edf3; font-family:"Noto Sans JP",system-ui,sans-serif; font-size:16px; line-height:1.65; }
+.scrim button { font:inherit; cursor:pointer; }
+.scroll { min-height:0; }
 .sheet { width:100%; max-width:560px; max-height:82vh; display:flex; flex-direction:column; padding:10px 20px 24px; border:1px solid #6b5a2e; border-bottom:0; border-radius:26px 26px 0 0; background:linear-gradient(180deg,#15120b,#0b1018); }
 .handle { width:42px; height:4px; margin:0 auto 14px; border-radius:2px; background:#3a3220; }
 .sheetHead { display:flex; align-items:center; justify-content:space-between; gap:12px; }
