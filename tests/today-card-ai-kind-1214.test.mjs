@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {todayView,todayViewWithAi,TODAY_HEADLINES} from '../lib/resolute/today-tasks.ts';
-import {runTodayPlanJob} from '../services/resolute-api/today-plan-job.mjs';
+import {runTodayPlanJob,withReached} from '../services/resolute-api/today-plan-job.mjs';
 import {createReviewSamplePlan} from '../lib/resolute/review-sample.ts';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
 
@@ -62,4 +62,13 @@ test('job: the day\'s headline is logged as its code (owner accounts included), 
  assert.equal(report.state,'done');assert.equal(report.notEntitled,0);assert.equal(report.fixed,2);
  assert.deepEqual(report.kinds,{usual:2});
  assert.doesNotMatch(JSON.stringify({report,lines}),/いつも通りでいい|Business as usual|user_/);
+});
+
+test('the stored checks always carry the reached lines (the model may leave one out), so the card can build a buy-more day',()=>{
+ const fact={id:'buy:NVDA',...buyCheck},ok={id:'tolerance',label:{ja:'許容できる下落 −30%',en:'Loss limit −30%'},rule:{ja:'いまの投資額の増減',en:'Change in your investments'},today:{ja:'+1.3%',en:'+1.3%'},state:'ok'};
+ const strip=c=>({label:c.label,rule:c.rule,today:c.today,state:c.state});
+ const checks=withReached([strip(ok)],[fact,ok]);
+ assert.deepEqual(checks,[buyCheck,strip(ok)]);
+ assert.deepEqual(withReached([buyCheck],[fact]),[buyCheck],'not twice');
+ const v=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,checks));assert.equal(v.kind,'buy');assert.equal(v.source,'ai');
 });
