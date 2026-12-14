@@ -193,9 +193,11 @@ test("カードの変更 sheet: two numbers with copy buttons (「コピーし�
       await React.act(async () => root.unmount());
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
-  // The stop guidance has the same copy buttons, and its form opens in English for English readers.
+  // The stop guidance has a copy button for the 自動課金番号 only (owner, Dec 14: the 決済番号 is filled in from tid), and its form opens
+  // in English for English readers.
   const stop = read("../app/research/account/cancel/card-stop.tsx");
-  assert.equal((stop.match(/<CopyButton ja=\{ja\}/g) ?? []).length, 2);
+  assert.equal((stop.match(/<CopyButton ja=\{ja\}/g) ?? []).length, 1);
+  assert.match(stop, /<CopyButton ja=\{ja\} value=\{card\.autoChargeNumber\}/);
   assert.match(stop, /href=\{rpFormUrl\(card\.stopUrl, card\.paymentNumber, ja\)\}/);
 });
 
