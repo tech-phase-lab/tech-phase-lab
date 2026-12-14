@@ -31,23 +31,18 @@ const plan=async({stories,moves,judge,summarize,translate=async()=>[null]})=>{
  return {built,logs,picked};
 };
 
-test('12/3: the DOJ subpoena to NVIDIA is published with a minimal faithful summary when the model holds it twice',async()=>{
+test('12/3 → owner, Dec 14: when the model holds the summary twice, the story is not published with its headline quoted as a summary',async()=>{
  const doj=row('Nvidia receives DOJ subpoena as antitrust probe escalates','2026-12-03T15:20:00.000Z',{tickers:['NVDA'],lane:'company'});
  const s=holding({reason:'not-publishable'});
  const {built,logs,picked}=await plan({stories:[doj],moves:movesOf({NVDA:stock(-4.6)}),judge:verdicts(/DOJ/),summarize:s.fn,translate:async()=>['エヌビディア、司法省から召喚状']});
- assert.equal(picked.length,1,JSON.stringify(built.diagnostics.funnel));
- const c=picked[0];
- assert.ok(!c.withheld);
- assert.ok(c.ja.title.includes('召喚状'),c.ja.title);
- assert.ok(c.ja.content.startsWith('「')&&!c.ja.content.includes('CNBC'),c.ja.content);assert.equal(c.ja.source,'CNBC');
- assert.ok(/NVDA −4\.6%/.test(c.ja.content),c.ja.content);
+ assert.equal(picked.length,0,'never a headline-only summary');
+ assert.ok(built.candidates.every(c=>c.withheld),'withheld, so never a candidate in the owner\'s mail');
  // Exactly one stricter retry, with the source-grounded instruction.
  assert.equal(s.calls.length,2);assert.ok(s.calls[1].extra.includes(SUMMARY_GROUNDED_RETRY));
  assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_RETRY'&&l.state==='held'&&l.reason==='not-publishable'));
- assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='published'));
- const funnel=logs.find(l=>l.event==='RIZEL_SHOCK_FUNNEL');
- assert.equal(funnel.summaryFallback,1);assert.equal(funnel.summaryRetry,1);
- assert.deepEqual(built.diagnostics.summaryHold,{retried:1,retryOk:0,fallback:1,kept:0});
+ assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='kept'&&l.why==='no-summary'));
+ assert.ok(!logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='published'));
+ assert.deepEqual(built.diagnostics.summaryHold,{retried:1,retryOk:0,fallback:0,kept:1});
 });
 
 test('Marvell raised guidance yet fell −6%: a \'new-number\' hold is fixed by the source-grounded retry',async()=>{
@@ -67,7 +62,7 @@ test('Marvell: when the retry is held too and no Japanese headline can be made, 
  const {logs,picked,built}=await plan({stories:[mrvl],moves:movesOf({MRVL:stock(-6.1)}),judge:verdicts(/^$/),summarize:s.fn,translate:async()=>[null]});
  assert.equal(picked.length,0);
  assert.equal(built.candidates.length,1,'the story reached the summary step');assert.ok(built.candidates.every(c=>c.withheld));
- assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='kept'&&l.why==='title'));
+ assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='kept'&&l.why==='no-summary'));
 });
 
 test('a law firm\'s class-action solicitation is never rescued, even on a measured move with a neutral headline',async()=>{
