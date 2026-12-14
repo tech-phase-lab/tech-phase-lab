@@ -48,7 +48,7 @@ function renderAccount({ ja = true, value, resolute = { state: "none" } }) {
     } },
     "next/link": link, "next/navigation": { useRouter: () => ({ replace: () => {} }) }, "@clerk/nextjs": { useClerk: () => ({}) },
     "../identity-provider": { useIdentityRefresh: () => () => {} }, "../member-display-provider": { forgetMemberHint: () => {} },
-    "./crown": { default: () => null }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
+    "./crown": { default: () => null }, "./copy-button": { default: () => null }, "../phrases": { default: ({ text }) => text }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
     "../pro-offer-card": { default: ({ children }) => createElement("div", null, children) }, "../plan-cards": { ProFeatures: () => null },
   });
   const html = renderToStaticMarkup(createElement(view.default, { ja, member: { status: "signed-in", plan: "pro", isAdmin: false, ownerMode: false, testing: false, canTest: false }, billingAvailable: true, upgradeFirst: false, onRecheck: () => {} }));

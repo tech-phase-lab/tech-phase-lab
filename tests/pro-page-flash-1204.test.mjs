@@ -42,7 +42,7 @@ function proPage(member = {}, cardAvailable = false) {
     react: { ...react, useEffect: () => {}, useCallback: fn => fn },
     "next/link": link, "next/navigation": { useRouter: () => ({ replace: () => {} }) }, "@clerk/nextjs": { useClerk: () => ({}) },
     "../identity-provider": { useIdentityRefresh: () => () => {} }, "../member-display-provider": { forgetMemberHint: () => {} },
-    "./crown": { default: () => null }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
+    "./crown": { default: () => null }, "./copy-button": { default: () => null }, "../phrases": { default: ({ text }) => text }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
     "../pro-offer-card": offer, "../plan-cards": cards,
   });
   return renderToStaticMarkup(createElement(view.default, { ja: true, view: "pro", cardAvailable, member: { status: "signed-in", plan: "free", isAdmin: false, ownerMode: false, testing: false, canTest: false, ...member }, billingAvailable: true, upgradeFirst: false, onRecheck: () => {} }));
