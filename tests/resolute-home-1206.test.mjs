@@ -158,7 +158,7 @@ test('AI plans (member.ai) are used only when they keep the card’s rules; othe
  assert.equal(good.source,'ai');assert.equal(good.line.ja,'NVDAが決めた買い増しラインに届きました。');assert.deepEqual(good.tasks,fixed.tasks,'rows are always the rule-made ones');
  for(const bad of [
   ai({ja:'買い増しの日です',en:'Buy day'},{ja:'一行。',en:'One.'}),                                     // not one of the six headlines
-  ai(TODAY_HEADLINES.still,{ja:'一行。',en:'One.'}),                                                    // another day's headline
+  ai(TODAY_HEADLINES.still,{ja:'一行。',en:'One.'}),                                                    // another day's headline the card cannot show (no rated story)
   {...ai(TODAY_HEADLINES.buy,{ja:'一行目。',en:'One.'}),source:'fixed'},                                // the stored fallback, not AI words
   ai(TODAY_HEADLINES.buy,{ja:'一行目。\n二行目。',en:'One.'}),                                          // lines that do not pair up
   ai(TODAY_HEADLINES.buy,{ja:'NVDAがライン（−15%）に届きました。',en:'NVDA reached it.'}),               // brackets

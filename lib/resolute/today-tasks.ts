@@ -234,24 +234,51 @@ function tasksFor(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]):
 
 /** The card for a member with rules. 「いつも通りでいい」 has no list (the same rows every quiet day would mean nothing). */
 export function todayView(input: TodayTaskInput): TodayView {
-  const kind = todayKind(input), hits = kind === "buy" ? buyHits(input) : [];
+  return viewOf(todayKind(input), input);
+}
+function viewOf(kind: TodayKind, input: TodayTaskInput): TodayView {
+  const hits = kind === "buy" ? buyHits(input) : [];
   const line = describe(kind, input, hits);
   const tasks = tasksFor(kind, input, hits).filter((t): t is TodayTask => t !== null).map(fitted).filter((t): t is TodayTask => t !== null).slice(0, 3);
   return { kind, headline: TODAY_HEADLINES[kind], line: line && lineFits(line) ? line : null, tasks, source: "fixed" };
 }
 
-/** An AI plan (member.ai) is used only when it keeps this card's rules: written by the model (source "ai"), the same day's headline,
- * and a line that fits. Its words replace the fixed line only; the tasks are always the rule-made ones. Anything else: the fixed card.
- * The stored body is 2–4 lines (today-plan-validate.ts); the card shows one line, so the first line that fits the 360px card in both
- * languages is used (owner, Dec 13: 「ずっと同じじゃね？」 — a whole multi-line body never fitted, so the AI words were never shown). */
+/** The stocks an AI plan's checks say reached a line (today-plan-facts.ts checkFacts labels: 「Buy-more line −10% · NVDA」,
+ * 「Rise level +20% · NVDA」), each with its position from the reference as the check's own figure (「−10.0%」). */
+const CHECK_LABEL = /^(?:Buy-more line −|Rise level \+)\d+(?:\.\d)?% · ([A-Z][A-Z0-9.]{0,9})$/;
+function reachedStocks(ai: TodayPlan): TodayInput["stocks"] {
+  return ai.checks.flatMap(c => {
+    if (c.state !== "reached") return [];
+    const symbol = CHECK_LABEL.exec(c.label.en)?.[1], m = /^([+−]?)(\d+(?:\.\d+)?)%$/.exec(c.today.en);
+    return symbol && m ? [{ symbol, fromReferencePct: (m[1] === "−" ? -1 : 1) * Number(m[2]) }] : [];
+  });
+}
+
+/** An AI plan (member.ai) decides the day (owner, Dec 14: the card and the daily job read the same edition, but the card's live
+ * prices could pick another of the six days, and the AI words were then never shown). When it is written by the model (source
+ * "ai"), carries one of the six headlines and has a line that fits, the card is that day's card: its headline, its rows (built
+ * from the card's own data, with the stocks the plan's checks say reached a line) and the plan's line. A day the card's data
+ * cannot show (no exit line, no stock past a buy-more line, no rated story, no hot gauge or up target) and anything else: the
+ * card decided from its own data, as before. The stored body is 2–4 lines (today-plan-validate.ts); the card shows one line, so
+ * the first line that fits the 360px card in both languages is used (owner, Dec 13). */
 export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | undefined): TodayView {
   const fixed = todayView(input);
   if (!ai || ai.source !== "ai") return fixed;
   const kind = (Object.keys(TODAY_HEADLINES) as TodayKind[]).find(k => TODAY_HEADLINES[k].ja === ai.headline.ja && TODAY_HEADLINES[k].en === ai.headline.en);
-  if (kind !== fixed.kind) return fixed;
+  if (!kind) return fixed;
   const ja = ai.body.ja.split("\n").map(l => l.trim()), en = ai.body.en.split("\n").map(l => l.trim());
   const line = ja.length === en.length ? ja.map((l, i) => ({ ja: l, en: en[i] })).find(lineFits) : undefined;
-  return line ? { ...fixed, line, source: "ai" } : fixed;
+  if (!line) return fixed;
+  if (kind === fixed.kind) return { ...fixed, line, source: "ai" };
+  const reached = reachedStocks(ai), symbols = new Set(reached.map(s => s.symbol));
+  const day: TodayTaskInput = { ...input, stocks: [...input.stocks.filter(s => !symbols.has(s.symbol)), ...reached] };
+  const { stars } = todayDirection(day.news), cap = day.lines.surgeCapPct;
+  const shown = kind === "exit" ? day.lines.stopLossPct !== null
+    : kind === "buy" ? buyHits(day).length > 0
+      : kind === "overbuy" ? day.thermometer?.band === 4 || cap !== null && day.stocks.some(s => s.fromReferencePct >= cap)
+        : kind === "chase" || kind === "still" ? stars !== null
+          : true;
+  return shown ? { ...viewOf(kind, day), line, source: "ai" } : fixed;
 }
 
 /** 今夜のひと息 is for a rough night, after a fall or a surge (lib/resolute/tonight.ts: 変わらないもの on a down night, 深呼吸 on an up
