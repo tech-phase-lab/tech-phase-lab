@@ -1,5 +1,7 @@
 """Research Note articles written from the whole announcement (owner, Dec 6): the checks, the model call and what the feed serves."""
 import copy
+from contextlib import redirect_stdout
+import io
 from datetime import timedelta
 import json
 from pathlib import Path
@@ -188,6 +190,49 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(counts, {'ok': 1, 'no-body': 1, 'idle': 1})
 
 
+class LaneVisibilityTests(GenerationTests):
+    """Dec 14: production logged 59 attempts in seven days, every one rejected (number-not-in-text 30, number-not-in-quote 8,
+    unquoted 8, 'invalid' 8, ...), and the lane's quiet answers were never logged. The figures that failed and the lane's state are now."""
+
+    def test_a_number_rejection_logs_the_digits_that_failed_and_nothing_else(self):
+        bad = changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約7億ドルで、業績への影響は'))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, NOW.timestamp()), 'rejected')
+        line = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual(line, {'event': 'research-note-article', 'note': 'ir-result-6984', 'state': 'rejected',
+                                'reason': 'number-not-in-text', 'figures': ['7']})
+
+    def test_known_check_codes_are_logged_by_name_not_as_invalid(self):
+        short = changed(points__0__ja='短い。')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            article.run_once(self.path, self.transport(short, short), ENV, NOW.timestamp())
+        self.assertEqual(json.loads(out.getvalue().strip().splitlines()[-1])['reason'], 'point-too-short')
+
+    def test_the_hourly_status_counts_candidates_results_and_budget(self):
+        self.sources.append({'id': 'nbis-q2-2026', 'ticker': 'NBIS', 'url': 'https://assets.nebius.com/x.pdf', 'title': 'Q2', 'body': None})
+        first = article.status(self.path, ENV, NOW.timestamp())
+        self.assertEqual({k: first[k] for k in ('event', 'enabled', 'candidates', 'pending', 'withoutBody', 'states', 'served', 'calls24h')},
+                         {'event': 'research-note-article-status', 'enabled': True, 'candidates': 2, 'pending': 2, 'withoutBody': 1,
+                          'states': {}, 'served': 0, 'calls24h': 0})
+        self.assertFalse(first['budgetReached'])
+        with redirect_stdout(io.StringIO()):
+            article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp())
+        after = article.status(self.path, ENV, NOW.timestamp() + 1)
+        self.assertEqual((after['pending'], after['states'], after['served'], after['calls24h']), (1, {'ok': 1}, 1, 1))
+        self.assertFalse(article.status(self.path, HEADLINE_ENV, NOW.timestamp())['enabled'])
+
+    def test_drafts_rejected_under_checks_2_are_written_again_once(self):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks) VALUES(?,?,?,?,?,?,?,?)",
+                       ('ir-result-6984', article.source_sha(self.sources[0]), 'rejected', None, 'number-not-in-text', '2026-12-12T12:48:06+00:00', 'm', 2))
+            db.commit()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp()), 'ok')
+
+
 class SourceTests(unittest.TestCase):
     def test_body_is_the_monitors_current_revision_of_the_url(self):
         db = sqlite3.connect(':memory:')
@@ -340,3 +385,32 @@ class OlderReleaseTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LaneThreadTests(unittest.TestCase):
+    """Dec 14: SQLITE_BUSY at start-up (migrations, backups) was reported as the lane failing; it is waited out and tried again."""
+
+    def run_lane(self, error):
+        import service
+        app = service.AutomaticMonitor.__new__(service.AutomaticMonitor)
+        app.db_path = Path(tempfile.mkdtemp()) / 'never-opened.sqlite'
+        app.stop_event = mock.Mock()
+        app.stop_event.is_set.side_effect = [False, True]
+        out = io.StringIO()
+        with mock.patch.object(service.research_note_article, 'status', return_value={'event': 'research-note-article-status'}), \
+                mock.patch.object(service.research_note_article, 'run_once', side_effect=error), redirect_stdout(out):
+            app.run_note_articles()
+        return out.getvalue(), app.stop_event.wait.call_args.args[0]
+
+    def test_a_busy_database_is_retried_soon_and_the_status_line_is_logged(self):
+        output, wait = self.run_lane(sqlite3.OperationalError('database is locked'))
+        self.assertIn('"event": "research-note-article-status"', output)
+        self.assertIn('"event": "research-note-article-busy"', output)
+        self.assertNotIn('research-note-article-unavailable', output)
+        self.assertEqual(wait, 15)
+
+    def test_another_failure_is_logged_by_type_only(self):
+        output, wait = self.run_lane(RuntimeError('private text'))
+        self.assertIn('"lane":"research-note-article-unavailable"', output)
+        self.assertNotIn('private text', output)
+        self.assertEqual(wait, 60)

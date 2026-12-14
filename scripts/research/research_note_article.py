@@ -134,9 +134,11 @@ def quoted(quote, body_key):
 class Rejected(ValueError):
     """A failed check: the reason code (str), and the exact quote, figure or ticker that failed, sent back with the retry."""
 
-    def __init__(self, reason, detail=''):
+    def __init__(self, reason, detail='', figures=()):
         super().__init__(reason)
         self.detail = detail
+        # number-not-in-text: the digit groups that failed (numbers only, never copy), logged so the cause is visible (Dec 14).
+        self.figures = tuple(figures)[:8]
 
 
 def numbers_in(text):
@@ -305,7 +307,7 @@ def validate(value, body, ticker):
             raise Rejected('unnamed-ticker', 'Ticker: ' + ', '.join(unnamed))
         extra = numbers_in(text) - body_numbers
         if extra:
-            raise Rejected('number-not-in-text', 'Not in the text: ' + ', '.join(sorted(extra)))
+            raise Rejected('number-not-in-text', 'Not in the text: ' + ', '.join(sorted(extra)), figures=sorted(extra))
     ja = ja_sentences(announced['ja']) + [s for p in points for s in ja_sentences(p['ja'])]
     en = en_sentences(announced['en']) + [s for p in points for s in en_sentences(p['en'])]
     if repeated(ja) or repeated(en) or repeated([p['ja'] for p in points] + [announced['ja']]):
@@ -468,6 +470,10 @@ FEEDBACK = {
     'number-not-in-quote': 'No figure was written in its quote. Copy each figure exactly as the quote writes it.',
     'number-not-in-text': 'A number in the copy is not in the text.',
     'unnamed-ticker': 'A ticker was given for a company the text does not name, or without listing it in related.',
+    # Dec 14: these were logged as 'invalid', which hid why 8 of 59 drafts failed.
+    'missing-copy': 'A section was missing its Japanese or English text.',
+    'copy-bounds': 'A text was too long, or contained a web address.',
+    'point-too-short': 'Each point needs at least 40 Japanese characters.',
     'announced-sentences': 'announced must have 4 to 6 sentences.', 'numbers-count': 'Give 1 to 4 figures.', 'points-count': 'Give 2 or 3 points.',
 }
 # Results rejected under older checks are written again once (CHECKS); a thin answer or an unread text is final for that text.
@@ -496,12 +502,13 @@ def record(db, source, state, article=None, reason=None, model=''):
 
 
 def write_one(source, model, key, transport, ask_budget, finish_call):
-    """Up to two calls: a rejected first draft is retried once with its reason. Returns (state, article, reason)."""
-    feedback, reason = None, 'failed'
+    """Up to two calls: a rejected first draft is retried once with its reason. Returns (state, article, reason, figures): figures are the
+    digit groups the last number-not-in-text rejection named."""
+    feedback, reason, figures = None, 'failed', ()
     for _ in range(2):
         lease = ask_budget()
         if lease is None:
-            return 'budget', None, None
+            return 'budget', None, None, ()
         response = None
         detail = ''
         try:
@@ -511,17 +518,18 @@ def write_one(source, model, key, transport, ask_budget, finish_call):
             value = json.loads(brief_generator.output_text(response))
             article = validate(value, source['body'], source['ticker'])
             finish_call(lease, response, True)
-            return 'ok', article, None
+            return 'ok', article, None, ()
         except ValueError as exc:
             reason = str(exc) if str(exc) in FEEDBACK or str(exc) == 'incomplete' else 'invalid'
             detail = getattr(exc, 'detail', '')
+            figures = getattr(exc, 'figures', ())
         except Exception:
             reason = 'failed'
         finish_call(lease, response, False)
         if reason == 'thin':
-            return 'thin', None, reason
+            return 'thin', None, reason, ()
         feedback = ' '.join(part for part in (FEEDBACK.get(reason) or 'The previous answer could not be used.', detail) if part)
-    return 'rejected', None, reason
+    return 'rejected', None, reason, figures
 
 
 def run_once(path, transport=brief_generator.request_response, env=None, now=None, dry_run=False):
@@ -577,14 +585,44 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
                 except Exception:
                     pass  # Accounting never holds back the article.
 
-    state, article, reason = write_one(source, model, key, transport, ask_budget, finish_call)
+    state, article, reason, figures = write_one(source, model, key, transport, ask_budget, finish_call)
     if state == 'budget':
         return 'budget'
     with official_research.connect(path) as db, db:
         schema(db)
         record(db, source, state, article, reason, model)
-    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'state': state, 'reason': reason}), flush=True)
+    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'state': state, 'reason': reason,
+                      **({'figures': list(figures)} if reason == 'number-not-in-text' and figures else {})}), flush=True)
     return state
+
+
+def status(path, env=None, now=None):
+    """The lane at a glance, for the hourly log line (Dec 14: the lane's idle / budget / disabled answers were never logged, so one
+    article in six days could not be told apart from a lane that was off). Counts and codes only."""
+    import official_research
+    env = os.environ if env is None else env
+    now = time.time() if now is None else now
+    config = configuration(env, now=now)
+    result = {'event': 'research-note-article-status', 'enabled': config is not None}
+    with official_research.connect(path) as db:
+        schema(db)
+        sources = note_sources(db, datetime.fromtimestamp(now, timezone.utc))
+        waiting = pending(db, sources, write=False)
+        latest = {}
+        for row in db.execute('SELECT note_id,state FROM research_note_articles ORDER BY checked_at DESC, rowid DESC LIMIT 2000'):
+            latest.setdefault(row['note_id'], row['state'])
+        states = {}
+        for state in latest.values():
+            states[state] = states.get(state, 0) + 1
+        own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'note-article:%'",
+                         (now - 86400,)).fetchone()[0] if _table(db, 'signal_headline_translation_calls') else 0
+        used = len(headline_translation.budget_calls(db, now - 86400)) if _table(db, 'signal_headline_translation_calls') else 0
+    limit = config[2] if config else 0
+    result.update({'candidates': len(sources), 'pending': len(waiting), 'withoutBody': sum(1 for s in waiting if not s['body']),
+                   'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own,
+                   'cap': daily_cap(limit) if config else 0, 'sharedUsed24h': used, 'sharedLimit': limit,
+                   'budgetReached': bool(config) and (used >= limit or own >= daily_cap(limit))})
+    return result
 
 
 def _event(meta):

@@ -191,7 +191,7 @@ PUBLICATION_FAILURE_LANES = frozenset({
     "headline-translation-unavailable", "market-translation-unavailable",
     "analyst-news-publication-unavailable", "official-research-unavailable",
     "public-news-unavailable", "preview-summary-unavailable", "news-refresh-unavailable",
-    "pulse-title-unavailable", "deep-analysis-unavailable",
+    "pulse-title-unavailable", "deep-analysis-unavailable", "research-note-article-unavailable",
 })
 PUBLICATION_EXCEPTION_CLASSES = {
     value: value.__name__ for module in (builtins, sqlite3) for value in vars(module).values()
@@ -1293,13 +1293,32 @@ class AutomaticMonitor:
     def run_note_articles(self):
         # Research Note articles from the full announcement text (owner, Dec 6); idle unless RESEARCH_NOTE_ARTICLES_ENABLED=true.
         # Its own thread: an article takes up to two model calls, which must not hold up the issuer notes.
+        # Dec 14: once an hour the lane says what it sees (enabled, candidates, pending, results by state, calls and budget), since its
+        # idle / budget / disabled answers are otherwise silent. A busy database (SQLITE_BUSY / locked, e.g. the start-up migrations
+        # or a backup holding the lock) is waited out briefly and tried again, not reported as the lane failing.
+        last_status = -3600.0
         while not self.stop_event.is_set():
             state = None
+            if time.monotonic() - last_status >= 3600:
+                try:
+                    print(json.dumps(research_note_article.status(self.db_path)), flush=True)
+                    last_status = time.monotonic()
+                except sqlite3.OperationalError:
+                    pass  # A busy database (start-up): the status line is tried again on the next round.
+                except Exception as exc:
+                    last_status = time.monotonic()
+                    log_publication_failure("research-note-article-unavailable", exc)
             try:
                 state = research_note_article.run_once(self.db_path)
-            except Exception:
-                print("research-note-article-unavailable", flush=True)
-            self.stop_event.wait(60 if state in (None, "idle", "budget", "disabled") else 5)
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, "sqlite_errorcode", None) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or "locked" in str(exc):
+                    print(json.dumps({"event": "research-note-article-busy"}), flush=True)
+                    state = "busy"
+                else:
+                    log_publication_failure("research-note-article-unavailable", exc)
+            except Exception as exc:
+                log_publication_failure("research-note-article-unavailable", exc)
+            self.stop_event.wait(15 if state == "busy" else 60 if state in (None, "idle", "budget", "disabled") else 5)
 
     def run_deep_analysis(self):
         # PRO analysis by RESEARCH_DEEP_MODEL; idle unless configured.
