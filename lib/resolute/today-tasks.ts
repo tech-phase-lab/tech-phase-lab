@@ -262,6 +262,21 @@ function reachedStocks(ai: TodayPlan): (TodayInput["stocks"][number] & { buyLine
  * card decided from its own data, as before. The stored body is 2–4 lines (today-plan-validate.ts); the card shows one line, so
  * the first line that fits the 360px card in both languages is used (owner, Dec 13). */
 export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | undefined): TodayView {
+  const view = aiDay(input, ai);
+  if (!ai || view.source !== "ai") return view;
+  const rows = checkRows(ai);
+  return rows.length ? { ...view, tasks: rows } : view;
+}
+
+/** The rows of an AI plan's day (owner, Dec 14 案1): the plan's checks (the daily job's choice among the check candidates, each
+ * in the candidate's own words: the label, and today's figure on the right), reached lines first, three at most. Only a row that
+ * fits one line of the 360px card (taskFits, both languages) is shown; none fits: the rule-made rows. */
+function checkRows(ai: TodayPlan): TodayTask[] {
+  const ordered = [...ai.checks.filter(c => c.state === "reached"), ...ai.checks.filter(c => c.state !== "reached")];
+  return ordered.filter(c => taskFits(c.label, c.today)).slice(0, 3).map(c => ({ id: `check:${c.label.en}`, text: { ja: c.label.ja, en: c.label.en }, value: { ja: c.today.ja, en: c.today.en } }));
+}
+
+function aiDay(input: TodayTaskInput, ai: TodayPlan | null | undefined): TodayView {
   const fixed = todayView(input);
   if (!ai || ai.source !== "ai") return fixed;
   const kind = (Object.keys(TODAY_HEADLINES) as TodayKind[]).find(k => TODAY_HEADLINES[k].ja === ai.headline.ja && TODAY_HEADLINES[k].en === ai.headline.en);

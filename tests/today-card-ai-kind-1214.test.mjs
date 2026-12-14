@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {todayView,todayViewWithAi,TODAY_HEADLINES} from '../lib/resolute/today-tasks.ts';
+import {todayView,todayViewWithAi,taskFits,TODAY_HEADLINES} from '../lib/resolute/today-tasks.ts';
 import {runTodayPlanJob,withReached} from '../services/resolute-api/today-plan-job.mjs';
 import {createReviewSamplePlan} from '../lib/resolute/review-sample.ts';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
@@ -22,8 +22,8 @@ test('the AI plan\'s day is the card\'s day: headline, line and rows of that day
  const v=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,[buyCheck]));
  assert.equal(v.kind,'buy');assert.deepEqual(v.headline,TODAY_HEADLINES.buy);assert.equal(v.source,'ai');
  assert.equal(v.line.ja,'NVDAが買い増しラインに届きました。');
- assert.deepEqual(v.tasks.map(t=>t.id),['buy','cap','hold-off']);
- assert.equal(v.tasks[0].text.ja,'NVDAを5万円買い増す');assert.equal(v.tasks[0].value.ja,'−5%に到達');
+ // The rows are the plan's checks in the candidate's own words (owner, Dec 14 案1): the label, today's figure on the right.
+ assert.deepEqual(v.tasks,[{id:'check:Buy-more line −5% · NVDA',text:buyCheck.label,value:buyCheck.today}]);
  // A day the card's data cannot show (a buy-more day with no stock past a line): the card's own day and words, as before.
  const none=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,[]));assert.deepEqual(none,fixed);
  // Same day as the card: only the line changes, as before.
@@ -73,17 +73,35 @@ test('the stored checks always carry the reached lines (the model may leave one 
  const v=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,checks));assert.equal(v.kind,'buy');assert.equal(v.source,'ai');
 });
 
-test('the rows read the card\'s own data first: a still day keeps its wait row, with an AI plan of the same day or another',()=>{
+test('a still day keeps its wait row when the plan gives no row (no checks, or none that fits); the card\'s own prices first',()=>{
  const card={...input,stocks:[{symbol:'NVDA',fromReferencePct:6.2}]};
  const fixed=todayView(card);assert.equal(fixed.kind,'still');
  const rows=v=>v.tasks.map(t=>t.text.ja);
  assert.deepEqual(rows(fixed),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
  const same=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
  assert.equal(same.source,'ai');assert.deepEqual(same.tasks,fixed.tasks);assert.equal(same.tasks[1].value.ja,fixed.tasks[1].value.ja);
- // A plan's check for a stock the card already has a price for does not replace the card's price.
- const other=todayViewWithAi({...card,news:[{stars:3,changePercent:-1}]},ai(TODAY_HEADLINES.still,[{...buyCheck,state:'ok'}],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
- assert.deepEqual(rows(other),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
- // A buy-more day the card's prices do not show: the plan's reached stock, the card's price kept for the other rows.
+ // A plan whose only check is too wide for one row: that row is not shown, and the rule rows (with the wait row) stay.
+ const wide={...buyCheck,state:'ok',label:{ja:'買い増しライン −5%　NVDA',en:'Buy-more line −5% · NVDA'},today:{ja:'基準から −5.2%',en:'−5.2% from your reference'}};
+ const other=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[wide],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
+ assert.equal(other.source,'ai');assert.deepEqual(rows(other),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ // No plan: the fixed three rows.
+ assert.deepEqual(rows(todayViewWithAi(card,null)),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ // A buy-more day the card's prices do not show: the plan's day, and its checks as the rows.
  const buy=todayViewWithAi(card,ai(TODAY_HEADLINES.buy,[buyCheck]));
- assert.equal(buy.kind,'buy');assert.equal(buy.tasks[0].text.ja,'NVDAを5万円買い増す');
+ assert.equal(buy.kind,'buy');assert.deepEqual(rows(buy),['買い増しライン −5%　NVDA']);
+});
+
+test('the plan\'s checks as rows: reached first, three at most, each one line of the 360px card; an unused plan gives the fixed rows',()=>{
+ const tol={label:{ja:'許容できる下落 −30%',en:'Loss limit −30%'},rule:{ja:'いまの投資額の増減\n線まであと31.3%',en:'Change in your investments\n31.3 pts to go'},today:{ja:'+1.3%',en:'+1.3%'},state:'ok'};
+ const stop={label:{ja:'損切りのライン −20%',en:'Exit line −20%'},rule:{ja:'いまの投資額の増減\n線まであと21.3%',en:'Change in your investments\n21.3 pts to go'},today:{ja:'+1.3%',en:'+1.3%'},state:'ok'};
+ const card={...input,stocks:[{symbol:'NVDA',fromReferencePct:6.2}]};
+ const line={ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'};
+ const v=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[tol,stop,{...buyCheck,state:'ok',today:{ja:'+6.2%',en:'+6.2%'}}],line));
+ assert.deepEqual(v.tasks.map(t=>[t.text.ja,t.value.ja]),[['許容できる下落 −30%','+1.3%'],['損切りのライン −20%','+1.3%'],['買い増しライン −5%　NVDA','+6.2%']]);
+ for(const t of v.tasks)assert.equal(taskFits(t.text,t.value),true);
+ const r=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[tol,{...stop,state:'reached'}],line));
+ assert.deepEqual(r.tasks.map(t=>t.text.ja),['損切りのライン −20%','許容できる下落 −30%']);
+ // A plan not used for the day (unknown headline, no line that fits, stored fallback): the fixed rows, not the plan's checks.
+ const fixed=todayView(card);
+ for(const bad of [ai({ja:'買い増しの日です',en:'Buy day'},[tol]),{...ai(TODAY_HEADLINES.still,[tol],line),source:'fixed'}])assert.deepEqual(todayViewWithAi(card,bad),fixed);
 });
