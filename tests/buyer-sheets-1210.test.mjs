@@ -224,7 +224,7 @@ import vm from 'node:vm';
 function fakeSheets(){
  const sheets={};
  function makeSheet(name){
-  const cells={},fmt={},widths={};let maxRows=10,maxCols=12,frozen=0;
+  const cells={},fmt={},widths={},heights={};let maxRows=10,maxCols=12,frozen=0,hidden=false;
   const key=(r,c)=>r+','+c;
   const range=(r,c,nr=1,nc=1)=>{
    const each=f=>{for(let i=0;i<nr;i++)for(let j=0;j<nc;j++)f(r+i,c+j,i,j);};
@@ -235,17 +235,17 @@ function fakeSheets(){
     setValue:v=>{cells[key(r,c)]=v;return api;},
     clear:()=>{each((R,C)=>{delete cells[key(R,C)];delete fmt[key(R,C)];});return api;},
     setBackground:v=>set('bg',v),setFontColor:v=>set('font',v),setFontWeight:v=>set('weight',v),setNumberFormat:v=>set('number',v),
-    setWrapStrategy:v=>set('wrap',v),setBackgrounds:g=>setEach('bg',g),setFontColors:g=>setEach('font',g),
+    setWrapStrategy:v=>set('wrap',v),setFontSize:v=>set('size',v),setVerticalAlignment:v=>set('valign',v),setHorizontalAlignment:v=>set('halign',v),setBorder:(...a)=>set('border',a.join('|')),setBackgrounds:g=>setEach('bg',g),setFontColors:g=>setEach('font',g),
    };
    return api;
   };
   const cell=a1=>{const m=a1.match(/^([A-Z])(\d+)(?::([A-Z])(\d+))?$/);const c=m[1].charCodeAt(0)-64,r=+m[2];
    return m[3]?range(r,c,+m[4]-r+1,m[3].charCodeAt(0)-64-c+1):range(r,c);};
-  return {name,cells,fmt,widths,frozen:()=>frozen,
+  return {name,cells,fmt,widths,heights,hidden:()=>hidden,frozen:()=>frozen,
    getRange:(a,...rest)=>typeof a==='string'?cell(a):range(a,...rest),
    getMaxRows:()=>maxRows,getMaxColumns:()=>maxCols,getLastRow:()=>Math.max(0,...Object.keys(cells).map(k=>+k.split(',')[0])),
    insertRowsAfter:(_,n)=>{maxRows+=n;},insertColumnsAfter:(_,n)=>{maxCols+=n;},
-   setFrozenRows:n=>{frozen=n;},setColumnWidth:(c,w)=>{widths[c]=w;},setColumnWidths:(c,n,w)=>{for(let i=0;i<n;i++)widths[c+i]=w;},
+   setFrozenRows:n=>{frozen=n;},setHiddenGridlines:v=>{hidden=v;},setRowHeight:(r,h)=>{heights[r]=h;},setRowHeights:(r,n,h)=>{for(let i=0;i<n;i++)heights[r+i]=h;},setColumnWidth:(c,w)=>{widths[c]=w;},setColumnWidths:(c,n,w)=>{for(let i=0;i<n;i++)widths[c+i]=w;},
    row(r){const out=[];for(let c=1;c<=maxCols;c++)out.push(cells[key(r,c)]);while(out.length&&out[out.length-1]===undefined)out.pop();return out;},
    at:(r,c)=>({value:cells[key(r,c)],...fmt[key(r,c)]}),
   };
@@ -255,7 +255,7 @@ function fakeSheets(){
 function loadScript(body,{failTab}={}){
  const gs=readFileSync(new URL('../scripts/membership/google-sheets.gs',import.meta.url),'utf8');
  const {sheets,ss}=fakeSheets();
- const sandbox={SpreadsheetApp:{WrapStrategy:{CLIP:'CLIP'}},
+ const sandbox={SpreadsheetApp:{WrapStrategy:{CLIP:'CLIP',WRAP:'WRAP'},BorderStyle:{SOLID:'SOLID'}},
   UrlFetchApp:{fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(body)})},
   Utilities:{formatDate:()=>'2026/12/11 16:00'}};
  vm.createContext(sandbox);vm.runInContext(gs,sandbox);
@@ -296,11 +296,11 @@ test('Sheet: プラン/金額 split; empty 自動更新 and 金額 columns are l
  const main=sheets['RESOLUTE 購入者'];
  assert.deepEqual(header(main),['購入日時（JST）','プラン','金額','支払い方法','氏名','メールアドレス','状態','有効期限（JST）','区分','会員ID','管理ID']);
  assert.equal(main.at(6,2).value,'RESOLUTE 初回（発売記念価格）');assert.equal(main.at(6,3).value,'¥7,980');
- const widths={'購入日時（JST）':130,'プラン':150,'金額':80,'支払い方法':85,'氏名':120,'メールアドレス':210,'状態':190,'有効期限（JST）':130,'区分':110,'会員ID':70,'管理ID':70};
+ const widths={'購入日時（JST）':125,'プラン':140,'金額':75,'支払い方法':90,'氏名':150,'メールアドレス':260,'状態':300,'有効期限（JST）':125,'区分':125,'会員ID':100,'管理ID':100};
  header(main).forEach((h,i)=>assert.equal(main.widths[i+1],widths[h],h));
  for(let c=1;c<=11;c++)assert.equal(main.at(5,c).bg,'#183C34');
- for(const h of ['会員ID','管理ID'])for(const r of [5,6,10]){assert.equal(main.at(r,colOf(main,h)).font,'#777777');assert.equal(main.at(r,colOf(main,h)).wrap,'CLIP');}
- assert.equal(main.at(5,1).font,'#ffffff');
+ for(const h of ['会員ID','管理ID'])for(const r of [6,10]){assert.equal(main.at(r,colOf(main,h)).font,'#777777');assert.equal(main.at(r,colOf(main,h)).wrap,'CLIP');}
+ assert.equal(main.at(5,1).font,'#ffffff');for(const h of ['会員ID','管理ID'])assert.equal(main.at(5,colOf(main,h)).font,'#ffffff','the ID headers stay white on the green');
  const st=colOf(main,'状態');assert.equal(st,7);
  // Rows newest first: 9 決済失敗, 8 解約済み, 7 有効, 6 入金待ち, 5 停止中（要確認）
  assert.deepEqual([6,7,8,9,10].map(r=>main.at(r,st).bg),['#FFF2CC','#FCE5CD','#D9EAD3','#FFF2CC','#FFF2CC'],'解約済み is light orange');
@@ -314,7 +314,7 @@ test('Sheet: プラン/金額 split; empty 自動更新 and 金額 columns are l
  const ph=header(p.sheets['Tech Phase PRO 購入者']);
  assert.deepEqual(ph,['購入日時（JST）','プラン','支払い方法','氏名','メールアドレス','状態','有効期限（JST）','自動更新','区分','会員ID','管理ID']);
  assert.equal(p.sheets['Tech Phase PRO 購入者'].at(6,2).value,'PRO 年額');
- assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[8],90);assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[10],70);
+ assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[8],90);assert.equal(p.sheets['Tech Phase PRO 購入者'].widths[10],100);
  assert.equal(p.sheets['Tech Phase PRO 購入者'].at(6,6).bg,'#D9EAD3','status colour follows the moved 状態 column');
  assert.deepEqual(header(p.sheets['Tech Phase PRO 取消・テスト']),ph,'an empty 取消・テスト tab still gets its header');
  assert.deepEqual(ids(p.sheets['Tech Phase PRO 取消・テスト']),[]);
@@ -326,9 +326,10 @@ test('Sheet: row 2 counts; a narrower list clears old columns and formats from r
  const {sync,sheets,sandbox}=loadScript(listOf(RESOLUTE_ROWS));
  sync('resolute');
  const main=sheets['RESOLUTE 購入者'];
- assert.deepEqual(main.row(2).slice(0,9),['有効',1,'解約済み（期限まで利用可）',1,'要確認・入金待ち',3,'取消・テスト（別タブ）',4,'同期成功日時']);
- assert.equal(Object.prototype.toString.call(main.at(2,10).value),'[object Date]');assert.equal(main.at(2,10).number,'yyyy/mm/dd hh:mm:ss');
- assert.deepEqual(sheets['RESOLUTE 取消・テスト'].row(2).slice(0,9),main.row(2).slice(0,9));
+ // Owner, Dec 14: the counts are one line in A2 (nothing cut off in narrow columns).
+ assert.equal(main.at(2,1).value,'有効 1　　解約済み（期限まで利用可） 1　　要確認・入金待ち 3　　取消・テスト（別タブ） 4　　最終更新 2026/12/11 16:00');
+ assert.deepEqual(main.row(2),[main.at(2,1).value]);
+ assert.deepEqual(sheets['RESOLUTE 取消・テスト'].row(2),main.row(2));
  assert.equal(main.at(1,1).value,'RESOLUTE 購入者（本番 techphase.app）');
  assert.equal(main.at(3,1).value,'約15分ごとに更新。このシートへの手入力は次回更新で置き換わります。メモは別のシートに書いてください。');
  // Next run: one row, no price -> one column fewer; nothing of the old table remains.
@@ -355,13 +356,29 @@ test('Sheet: an incomplete list or a duplicate id changes nothing; a 取消・�
  assert.equal(t.sheets['RESOLUTE 購入者'].at(6,colOf(t.sheets['RESOLUTE 購入者'],'氏名')).value,`'=HYPERLINK("x")`);
 });
 
-test('Sheet (owner, Dec 11): any @techphase.app address and every purchase before the Dec 15 launch go to the 取消・テスト tab',()=>{
+test('Sheet (owner, Dec 11): any @techphase.app address and every purchase before the Dec 13 launch go to the 取消・テスト tab',()=>{
  const rows=[sheetRow({n:1,email:'hq-audit@techphase.app',name:'HQ Audit'}),
   sheetRow({n:2,purchasedAt:'2026-12-06T03:08:00.000Z',email:'',name:'',kind:'会員（退会済み）',status:'解約済み（期限まで利用可）'}),
-  sheetRow({n:3,purchasedAt:'2026-12-15T03:00:00.000Z'}),
+  sheetRow({n:3,purchasedAt:'2026-12-13T03:00:00.000Z'}),
   sheetRow({n:4})];
  const {sync,sheets}=loadScript(listOf(rows));
  sync('pro');
  assert.deepEqual(ids(sheets['Tech Phase PRO 取消・テスト']).sort(),['resolute:1','resolute:2']);
  assert.deepEqual(ids(sheets['Tech Phase PRO 購入者']).sort(),['resolute:3','resolute:4'],'from the launch minute on, a buyer stays');
+});
+
+// Owner, Dec 14: easier to read. One height for every row, text centred vertically, a line under each row, no grid, 金額 on the right.
+test('Sheet (owner, Dec 14): one row height, centred text, thin lines, no grid, wrapped プラン and 状態',()=>{
+ const {sync,sheets}=loadScript(listOf(RESOLUTE_ROWS));
+ sync('resolute');
+ const main=sheets['RESOLUTE 購入者'];
+ assert.equal(main.hidden(),true);
+ for(const r of [6,7,8,9,10])assert.equal(main.heights[r],36);
+ assert.equal(main.at(6,1).valign,'middle');assert.equal(main.at(6,1).halign,'left');assert.equal(main.at(6,colOf(main,'金額')).halign,'right');assert.equal(main.at(6,colOf(main,'支払い方法')).halign,'center');
+ assert.equal(main.at(6,1).border,'||true||true|true|#E3E3E3|SOLID');
+ assert.equal(main.at(6,colOf(main,'状態')).wrap,'WRAP');assert.equal(main.at(6,colOf(main,'プラン')).wrap,'WRAP');assert.equal(main.at(6,colOf(main,'氏名')).wrap,undefined);
+ assert.equal(main.at(3,1).font,'#777777');
+ // A failure while styling never stops the data.
+ const g=loadScript(listOf(RESOLUTE_ROWS));g.sandbox.SpreadsheetApp.BorderStyle=undefined;g.sync('resolute');
+ assert.deepEqual(ids(g.sheets['RESOLUTE 購入者']).length,5);
 });
