@@ -1,5 +1,5 @@
 import type { Copy } from "../research/data.ts";
-import type { TodayCheck, TodayPlan } from "./today-plan.ts";
+import { validTaskIds, type TodayCheck, type TodayPlan } from "./today-plan.ts";
 import type { CheckFact } from "./today-plan-facts.ts";
 
 /** Strict checks for 「今日やること」 (owner, Nov 25): the model's output is used only when every rule holds; otherwise it is
@@ -76,7 +76,7 @@ export function parseTodayPlan(value: unknown): TodayPlan {
   const bad = () => { throw new Error("INVALID_TODAY_PLAN"); };
   if (!value || typeof value !== "object" || Array.isArray(value)) return bad();
   const v = value as Record<string, unknown>;
-  const keys = Object.keys(v), allowed = ["date", "source", "direction", "headline", "body", "checks", "estimate"];
+  const keys = Object.keys(v), allowed = ["date", "source", "direction", "headline", "body", "checks", "estimate", "tasks"];
   if (keys.some(k => !allowed.includes(k)) || allowed.slice(0, 6).some(k => !Object.hasOwn(v, k))) return bad();
   if (typeof v.date !== "string" || !DATE.test(v.date) || !Number.isFinite(Date.parse(v.date + "T00:00:00Z"))) return bad();
   if (v.source !== "ai" && v.source !== "fixed") return bad();
@@ -97,23 +97,27 @@ export function parseTodayPlan(value: unknown): TodayPlan {
   }
   const texts = [v.headline, v.body, ...checks.flatMap(c => [c.label, c.rule, c.today])].flatMap(c => [(c as Copy).ja, (c as Copy).en]);
   if (texts.some(t => ELLIPSIS.test(t))) return bad();
+  if (v.tasks !== undefined && !validTaskIds(v.tasks)) return bad();
   return { date: v.date, source: v.source, direction: v.direction as TodayPlan["direction"], headline: { ja: v.headline.ja, en: v.headline.en },
-    body: { ja: (v.body as Copy).ja, en: (v.body as Copy).en }, checks, ...(estimate !== undefined ? { estimate } : {}) };
+    body: { ja: (v.body as Copy).ja, en: (v.body as Copy).en }, checks, ...(estimate !== undefined ? { estimate } : {}), ...(v.tasks !== undefined ? { tasks: [...v.tasks as string[]] } : {}) };
 }
 
 /** What the model returns (json_schema, strict). Checks name a candidate by id; the state always comes from the facts. */
 export type ModelTodayOutput = {
   headline: Copy; body: { ja: string[]; en: string[] };
   checks: { id: string; label: Copy; rule: Copy; today: Copy }[];
+  /** The day's action rows, by candidate id (taskCandidates); checked by the job (today-plan-job.mjs pickTasks). */
+  tasks?: string[];
 };
 const copySchema = { type: "object", additionalProperties: false, properties: { ja: { type: "string" }, en: { type: "string" } }, required: ["ja", "en"] };
 export const TODAY_OUTPUT_SCHEMA = {
-  type: "object", additionalProperties: false, required: ["headline", "body", "checks"],
+  type: "object", additionalProperties: false, required: ["headline", "body", "checks", "tasks"],
   properties: {
     headline: copySchema,
     body: { type: "object", additionalProperties: false, required: ["ja", "en"], properties: { ja: { type: "array", items: { type: "string" } }, en: { type: "array", items: { type: "string" } } } },
     checks: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "label", "rule", "today"],
       properties: { id: { type: "string" }, label: copySchema, rule: copySchema, today: copySchema } } },
+    tasks: { type: "array", items: { type: "string" } },
   },
 } as const;
 

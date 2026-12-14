@@ -182,54 +182,59 @@ const exitPage: TodayTask = { id: "exit-page", text: both("損切りのページ
 const upPage: TodayTask = { id: "up-page", text: both("上昇した日のページを開く", "Open your up-day page"), value: null, href: rulebookHref("rally") };
 const downPage: TodayTask = { id: "down-page", text: both("下落した日のページを開く", "Open your down-day page"), value: null, href: rulebookHref("decline") };
 
-function tasksFor(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]): (TodayTask | null)[] {
+/** Every action row the card can build from its own data (owner, Dec 14): the same words, numbers and links as each day's rows.
+ * A row without its material is null. `kind` keeps each day's own rows as they were (the exit day's 「決めた損切りを実行する」). */
+export const TODAY_TASK_IDS = ["exit-do", "exit-page", "reserve", "buy", "cap", "hold-off", "ratio", "up-page", "budget", "story", "wait", "down-page"] as const;
+export type TodayTaskId = typeof TODAY_TASK_IDS[number];
+function taskPool(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]): Record<TodayTaskId, TodayTask | null> {
   const rules = input.rules, story = input.topStory;
-  const readStory: TodayTask | null = story ? { id: "story", text: both(`★${story.stars}のニュースを読む`, `Read the ★${story.stars} story`), value: null, href: storyHref(story.id) } : null;
-  switch (kind) {
-    case "exit": {
-      const stop = num(input.lines.stopLossPct!), months = rules?.reserveMonths ?? null;
-      return [
-        { id: "exit-do", text: both("決めた損切りを実行する", "Carry out your exit"), value: both(`−${stop}%に到達`, `Reached −${stop}%`) },
-        exitPage,
-        months !== null && months > 0 ? { id: "reserve", text: both("生活費には手を付けない", "Keep your cash cushion"), value: both(`${num(months)}か月分`, `${num(months)} months`) } : null,
-      ];
-    }
-    case "buy": {
-      const cap = rules?.perStockCapPct ?? null;
-      const held = hits.map(h => ({ symbol: h.symbol, pct: share(input.shares, h.symbol) })).filter((h): h is { symbol: string; pct: number } => h.pct !== null).sort((a, b) => b.pct - a.pct)[0];
-      const one = hits.length === 1 ? hits[0] : null;
-      return [
-        one ? (one.amount ? { id: "buy", text: both(`${one.symbol}を${one.amount.ja}買い増す`, `Add ${one.amount.en} of ${one.symbol}`), value: both(`−${num(one.linePct)}%に到達`, `Reached −${num(one.linePct)}%`) } : null)
-          : { id: "buy", text: both(`${hits.length}銘柄を買い増す`, `Add to ${hits.length} stocks`), value: null, list: hits },
-        cap !== null && cap > 0 ? { id: "cap", text: both(`1銘柄${num(cap)}%を超えない`, `Max ${num(cap)}% per stock`), value: held ? both(`${held.symbol}は${held.pct}%`, `${held.symbol} at ${held.pct}%`) : null } : null,
-        rules ? { id: "hold-off", text: both("買わない条件を確かめる", "Check hold-off rules"), value: null, href: rulebookHref("purchases") } : null,
-      ];
-    }
-    case "overbuy": {
-      const cap = input.lines.surgeCapPct, up = cap === null ? null : [...input.stocks].sort((a, b) => b.fromReferencePct - a.fromReferencePct).find(s => s.fromReferencePct >= cap);
-      const pct = up ? share(input.shares, up.symbol) : null;
-      return [
-        up ? { id: "ratio", text: both(`${up.symbol}の比率を確かめる`, `Check ${up.symbol}’s share`), value: pct !== null ? both(`${up.symbol}は${pct}%`, `${up.symbol} at ${pct}%`) : null } : null,
-        upPage,
-        rules?.budgetSet ? { id: "budget", text: both("今月の予算の残りを見る", "See your budget left"), value: null } : null,
-      ];
-    }
-    case "chase": return [readStory, upPage];
-    case "still": {
-      const first = input.lines.buyDropPct, near = first === null ? null : [...input.stocks].sort((a, b) => a.fromReferencePct - b.fromReferencePct)[0] ?? null;
-      // How far the price still has to fall from the current price to reach the line, in % of the current price: the same number the
-      // Shock Gauge's 「最初のラインまで」 shows (lib/resolute/first-line.ts; member-audit-1208 R03). Price / reference = 1 + from/100,
-      // line / reference = 1 − first/100, so (price − line) / price = (first + from) / (100 + from).
-      const raw = near && first !== null && near.fromReferencePct > -100 ? (first + near.fromReferencePct) / (100 + near.fromReferencePct) * 100 : null;
-      const away = raw !== null && raw > 0 ? Math.max(0.1, Math.round(raw * 10) / 10) : null;
-      return [
-        readStory,
-        near && away !== null ? { id: "wait", text: both(`${near.symbol}は−${num(first!)}%まで待つ`, `Wait for ${near.symbol} −${num(first!)}%`), value: both(`あと${num(away)}%`, `${num(away)}% away`) } : null,
-        downPage,
-      ];
-    }
-    case "usual": return [];
-  }
+  const stopLoss = input.lines.stopLossPct, estimate = input.estimate ?? null;
+  const exitDay = kind === "exit" || stopLoss !== null && estimate !== null && estimate.estimatedChangePct <= -stopLoss;
+  const stop = stopLoss === null ? null : num(stopLoss), months = rules?.reserveMonths ?? null;
+  const cap = rules?.perStockCapPct ?? null;
+  const held = hits.map(h => ({ symbol: h.symbol, pct: share(input.shares, h.symbol) })).filter((h): h is { symbol: string; pct: number } => h.pct !== null).sort((a, b) => b.pct - a.pct)[0];
+  const one = hits.length === 1 ? hits[0] : null;
+  const upCap = input.lines.surgeCapPct, up = upCap === null ? null : [...input.stocks].sort((a, b) => b.fromReferencePct - a.fromReferencePct).find(s => s.fromReferencePct >= upCap);
+  const upPct = up ? share(input.shares, up.symbol) : null;
+  const first = input.lines.buyDropPct, near = first === null ? null : [...input.stocks].sort((a, b) => a.fromReferencePct - b.fromReferencePct)[0] ?? null;
+  // How far the price still has to fall from the current price to reach the line, in % of the current price: the same number the
+  // Shock Gauge's 「最初のラインまで」 shows (lib/resolute/first-line.ts; member-audit-1208 R03). Price / reference = 1 + from/100,
+  // line / reference = 1 − first/100, so (price − line) / price = (first + from) / (100 + from).
+  const raw = near && first !== null && near.fromReferencePct > -100 ? (first + near.fromReferencePct) / (100 + near.fromReferencePct) * 100 : null;
+  const away = raw !== null && raw > 0 ? Math.max(0.1, Math.round(raw * 10) / 10) : null;
+  return {
+    "exit-do": exitDay && stop !== null ? { id: "exit-do", text: both("決めた損切りを実行する", "Carry out your exit"), value: both(`−${stop}%に到達`, `Reached −${stop}%`) } : null,
+    "exit-page": exitPage,
+    reserve: months !== null && months > 0 ? { id: "reserve", text: both("生活費には手を付けない", "Keep your cash cushion"), value: both(`${num(months)}か月分`, `${num(months)} months`) } : null,
+    buy: !hits.length ? null : one ? (one.amount ? { id: "buy", text: both(`${one.symbol}を${one.amount.ja}買い増す`, `Add ${one.amount.en} of ${one.symbol}`), value: both(`−${num(one.linePct)}%に到達`, `Reached −${num(one.linePct)}%`) } : null)
+      : { id: "buy", text: both(`${hits.length}銘柄を買い増す`, `Add to ${hits.length} stocks`), value: null, list: hits },
+    cap: cap !== null && cap > 0 ? { id: "cap", text: both(`1銘柄${num(cap)}%を超えない`, `Max ${num(cap)}% per stock`), value: held ? both(`${held.symbol}は${held.pct}%`, `${held.symbol} at ${held.pct}%`) : null } : null,
+    "hold-off": rules ? { id: "hold-off", text: both("買わない条件を確かめる", "Check hold-off rules"), value: null, href: rulebookHref("purchases") } : null,
+    ratio: up ? { id: "ratio", text: both(`${up.symbol}の比率を確かめる`, `Check ${up.symbol}’s share`), value: upPct !== null ? both(`${up.symbol}は${upPct}%`, `${up.symbol} at ${upPct}%`) : null } : null,
+    "up-page": upPage,
+    budget: rules?.budgetSet ? { id: "budget", text: both("今月の予算の残りを見る", "See your budget left"), value: null } : null,
+    story: story ? { id: "story", text: both(`★${story.stars}のニュースを読む`, `Read the ★${story.stars} story`), value: null, href: storyHref(story.id) } : null,
+    wait: near && away !== null ? { id: "wait", text: both(`${near.symbol}は−${num(first!)}%まで待つ`, `Wait for ${near.symbol} −${num(first!)}%`), value: both(`あと${num(away)}%`, `${num(away)}% away`) } : null,
+    "down-page": downPage,
+  };
+}
+/** Each day's own rows, in order (owner pack resolute-home-1206 §4). */
+const DAY_TASKS: Record<TodayKind, readonly TodayTaskId[]> = {
+  exit: ["exit-do", "exit-page", "reserve"], buy: ["buy", "cap", "hold-off"], overbuy: ["ratio", "up-page", "budget"],
+  chase: ["story", "up-page"], still: ["story", "wait", "down-page"], usual: [],
+};
+/** Each day's own rows, by id (the ones the job prefers for the day). */
+export const todayDayTaskIds = (kind: TodayKind): readonly TodayTaskId[] => DAY_TASKS[kind];
+function tasksFor(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]): (TodayTask | null)[] {
+  const pool = taskPool(kind, input, hits);
+  return DAY_TASKS[kind].map(id => pool[id]);
+}
+/** The action rows the card can show today for `kind`, fitted to one 360px row (the shared list the daily job chooses from by id;
+ * owner, Dec 14). 「いつも通りでいい」 has no rows. A buy-more day's stocks: `hits`, else the ones the card's prices show. */
+export function todayTaskCandidates(kind: TodayKind, input: TodayTaskInput, hits?: TodayBuyItem[]): TodayTask[] {
+  if (kind === "usual") return [];
+  const pool = taskPool(kind, input, hits ?? buyHits(input));
+  return TODAY_TASK_IDS.map(id => pool[id]).filter((t): t is TodayTask => t !== null).map(fitted).filter((t): t is TodayTask => t !== null);
 }
 
 /** The card for a member with rules. 「いつも通りでいい」 has no list (the same rows every quiet day would mean nothing). */
@@ -262,14 +267,26 @@ function reachedStocks(ai: TodayPlan): (TodayInput["stocks"][number] & { buyLine
  * card decided from its own data, as before. The stored body is 2–4 lines (today-plan-validate.ts); the card shows one line, so
  * the first line that fits the 360px card in both languages is used (owner, Dec 13). */
 export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | undefined): TodayView {
-  const fixed = todayView(input);
-  if (!ai || ai.source !== "ai") return fixed;
+  const { view, day, hits } = aiDay(input, ai);
+  if (!ai?.tasks?.length || view.source !== "ai" || view.kind === "usual") return view;
+  // The day's action rows the job chose by id (owner, Dec 14), each built from the card's own data with the same words, numbers and
+  // links; an id the card does not know or has no material for is skipped, and the day's own rows fill the rest.
+  const byId = new Map(todayTaskCandidates(view.kind, day, hits).map(t => [t.id, t]));
+  const chosen = ai.tasks.map(id => byId.get(id)).filter((t): t is TodayTask => !!t);
+  if (!chosen.length) return view;
+  const ids = new Set(chosen.map(t => t.id));
+  return { ...view, tasks: [...chosen, ...view.tasks.filter(t => !ids.has(t.id))].slice(0, 3) };
+}
+
+function aiDay(input: TodayTaskInput, ai: TodayPlan | null | undefined): { view: TodayView; day: TodayTaskInput; hits?: TodayBuyItem[] } {
+  const fixed = todayView(input), plain = { view: fixed, day: input };
+  if (!ai || ai.source !== "ai") return plain;
   const kind = (Object.keys(TODAY_HEADLINES) as TodayKind[]).find(k => TODAY_HEADLINES[k].ja === ai.headline.ja && TODAY_HEADLINES[k].en === ai.headline.en);
-  if (!kind) return fixed;
+  if (!kind) return plain;
   const ja = ai.body.ja.split("\n").map(l => l.trim()), en = ai.body.en.split("\n").map(l => l.trim());
   const line = ja.length === en.length ? ja.map((l, i) => ({ ja: l, en: en[i] })).find(lineFits) : undefined;
-  if (!line) return fixed;
-  if (kind === fixed.kind) return { ...fixed, line, source: "ai" };
+  if (!line) return plain;
+  if (kind === fixed.kind) return { view: { ...fixed, line, source: "ai" }, day: input };
   // The rows read the card's own data first (prices, lines, story; owner, Dec 14: the wait row went missing). The plan's checks only
   // add a stock the card has no price for, and the stocks of a buy-more day the card's prices do not show past a line.
   const reached = reachedStocks(ai), priced = new Set(input.stocks.map(s => s.symbol));
@@ -283,7 +300,7 @@ export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | un
       : kind === "overbuy" ? day.thermometer?.band === 4 || cap !== null && day.stocks.some(s => s.fromReferencePct >= cap)
         : kind === "chase" || kind === "still" ? stars !== null
           : true;
-  return shown ? { ...viewOf(kind, day, hits), line, source: "ai" } : fixed;
+  return shown ? { view: { ...viewOf(kind, day, hits), line, source: "ai" }, day, hits } : plain;
 }
 
 /** 今夜のひと息 is for a rough night, after a fall or a surge (lib/resolute/tonight.ts: 変わらないもの on a down night, 深呼吸 on an up
