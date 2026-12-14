@@ -54,5 +54,7 @@ export const BANK_COPY = {
   // The 送信先 row (pay-screens-1214 §2): buyers without an account only.
   sendTo: "送信先",
   change: "変更",
-  preparing: "準備中",
+  // No account yet (pay-wait-1214 §2): the two lines under the spinner.
+  preparing: "振込先を準備しています",
+  preparingNote: "20秒ほどかかることがあります",
 } as const;
