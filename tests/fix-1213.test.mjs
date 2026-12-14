@@ -131,10 +131,10 @@ test("an opened result is one frame; the card inside has none (fix-1213 §3)", (
   assert.match(css, /\.agenda \.earningsRow\[open\] \.card\{border:0;border-radius:0;background:transparent\}/);
 });
 
-test("the chain map: a long name stays on one line and is never cut (fix-1213 §4; never set smaller since Dec 14)", () => {
+test("the chain map: a long name stays on one line, set smaller when it must be, never cut (fix-1213 §4)", () => {
   const css = read("../app/research/stocks/stock-chain-map.module.css"), tsx = read("../app/research/stocks/stock-chain-map.tsx");
-  assert.match(css, /b\[data-name\] \{ margin-top: 7px; font-size: 10\.5px; line-height: 1\.4; \}/);
-  assert.match(css, /\.chips > \.chip:not\(\.root\) b \{ white-space: nowrap; overflow-wrap: normal; \}/);
+  assert.match(css, /b\[data-name\] \{ margin-top: 5px; font-size: 10\.5px; line-height: 1\.4; white-space: nowrap; overflow-wrap: normal; \}/);
+  assert.match(css, /b\[data-long\] \{ margin-top: 5px; font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow-wrap: normal; \}/);
   assert.match(css, /padding: 4px 11px; min-width: 74px;/);
   assert.doesNotMatch(css, /text-overflow: ellipsis/);
   assert.match(tsx, /function fitChipNames\(board: HTMLElement\)/);
