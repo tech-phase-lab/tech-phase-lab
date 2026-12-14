@@ -57,7 +57,7 @@ test("#6 #7 #12 the LP says what the product does (JA and EN), plain sentences",
   const live = read("../app/resolute/checkout/live-screen.tsx");
   for (const text of [lp, en, live]) assert.ok(!/米国株を最大5銘柄|最大5銘柄まで|Add up to 5 U\.S\. stocks|Alerts cover U\.S\. stocks|ALERT_SCOPE|data-alert-scope/.test(text));
   assert.match(live, /\{salesEnabled && <PaymentRows en=\{en\} \/>\}/);
-  assert.match(live, /<dd className=\{styles\.method\}>PayPal<small>\{en\?"Credit card or bank account":"クレジットカード・銀行口座払い"\}<\/small><\/dd>/);
+  assert.match(live, /<dd className=\{styles\.method\}>\{en\?"Card · PayPal":"カード・PayPal・銀行振込"\}<\/dd>/);
 });
 
 test("owner, Dec 13: 今日やること is not added to the one-year features (LP FAQ, 特商法, terms), as before", () => {
