@@ -108,6 +108,37 @@ class BillingRecordTests(unittest.TestCase):
         with monitor.connect(app.db_path) as db:
             self.assertEqual(db.execute("SELECT category,severity,status FROM operational_incidents").fetchone()[:], ("billing", "critical", "open"))
 
+    def test_billing_token_reports_billing_jobs_only(self):
+        import service
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        app = SimpleNamespace(db_path=Path(directory.name) / "monitor.sqlite3", db_lock=threading.Lock())
+        server = service.ThreadingHTTPServer(("127.0.0.1", 0), service.Handler)
+        server.app = app
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        billing = "b" * 40
+
+        def call(path, body=None, token=billing):
+            data = None if body is None else json.dumps(body).encode()
+            try:
+                with urlopen(Request(base + path, data=data, method="POST" if body is not None else "GET",
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + token}), timeout=5) as response:
+                    return response.status
+            except HTTPError as error:
+                return error.code
+        try:
+            with mock.patch.dict(os.environ, {cron_report.TOKEN_ENV: TOKEN, cron_report.BILLING_TOKEN_ENV: billing}, clear=True):
+                self.assertEqual(call("/internal/cron-report", {"job": "billing-live", "ok": False, "codes": ["webhook-error"]}), 200)
+                self.assertEqual(call("/internal/cron-report", {"job": "daily-checks", "ok": False, "codes": ["live"]}), 401)
+                self.assertEqual(call("/health"), 401)
+                self.assertEqual(call("/internal/cron-report", {"job": "daily-checks", "ok": True, "codes": []}, TOKEN), 200)
+            with mock.patch.dict(os.environ, {cron_report.BILLING_TOKEN_ENV: billing}, clear=True):
+                self.assertEqual(call("/internal/cron-report", {"job": "resolute-payments", "ok": False, "codes": ["renewal-job-failed"]}), 200)
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

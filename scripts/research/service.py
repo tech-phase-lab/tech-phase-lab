@@ -26,6 +26,7 @@ import monitor
 import off_hours
 import brief_generator
 import incident_delivery
+import billing_alert
 import cron_report
 import persistence
 import offsite_backup
@@ -5321,11 +5322,16 @@ class Handler(BaseHTTPRequestHandler):
             if not cron_report.server_enabled():
                 self.send_json(404, {"ok": False, "error": "not-found"})
                 return
-            if not cron_report.token_ok(self.headers.get("Authorization", "")):
+            header = self.headers.get("Authorization", "")
+            billing_only = not cron_report.token_ok(header)
+            if billing_only and not cron_report.billing_token_ok(header):
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
                 payload = self.read_json(2048)
+                if billing_only and not (isinstance(payload, dict) and payload.get("job") in billing_alert.JOBS):
+                    self.send_json(401, {"ok": False, "error": "unauthorized"})
+                    return
                 with self.app.db_lock, monitor.connect(self.app.db_path) as db:
                     transition = cron_report.record(db, payload, monitor)
                 self.send_json(200, {"ok": True, "transition": transition})

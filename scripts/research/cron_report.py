@@ -26,6 +26,9 @@ from urllib.request import Request, urlopen
 import billing_alert
 
 TOKEN_ENV = "RESEARCH_CRON_REPORT_TOKEN"
+# Dec 14 (owner): the billing services live in another Railway environment than the daily cron, so they report with their own
+# token. It is accepted only for the billing jobs (billing_alert.JOBS) and opens nothing else (not /health).
+BILLING_TOKEN_ENV = "RESEARCH_BILLING_REPORT_TOKEN"
 URL_ENV = "RESEARCH_CRON_REPORT_URL"
 # daily-checks (Dec 10): the daily cron's one report covering both of its checks (daily_checks.py). The two older job names stay
 # accepted so a cron container that is still on the previous release can report.
@@ -39,17 +42,23 @@ INCIDENT_PREFIX = "cron:"
 CATEGORY = "cron-check"
 
 
-def _token(env):
-    token = str(env.get(TOKEN_ENV, ""))
+def _token(env, name=TOKEN_ENV):
+    token = str(env.get(name, ""))
     return token if 32 <= len(token) <= 512 and "\r" not in token and "\n" not in token else ""
 
 
 def server_enabled(env=None):
-    return bool(_token(os.environ if env is None else env))
+    env = os.environ if env is None else env
+    return bool(_token(env) or _token(env, BILLING_TOKEN_ENV))
 
 
 def token_ok(header, env=None):
     token = _token(os.environ if env is None else env)
+    return bool(token) and hmac.compare_digest(str(header or ""), "Bearer " + token)
+
+
+def billing_token_ok(header, env=None):
+    token = _token(os.environ if env is None else env, BILLING_TOKEN_ENV)
     return bool(token) and hmac.compare_digest(str(header or ""), "Bearer " + token)
 
 
