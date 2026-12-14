@@ -11,7 +11,7 @@ import {createCachedSplitLoader,createDailyCloseStore} from '../../lib/resolute/
 import {createSplitLoader} from '../../lib/research/stock-splits.ts';
 import {fetchDailyBatch,SYMBOL} from '../../lib/resolute/twelve-daily.ts';
 import {leaseFromEnv,unpacedLease} from '../../lib/resolute/twelve-lease.ts';
-import {latestRiskDate,dailyRunStart,parseRiskArticle,isLegacyRiskArticle} from '../../lib/resolute/risk.ts';
+import {latestRiskDate,dailyRunStart,parseRiskArticle,isLegacyRiskArticle,isShownStory} from '../../lib/resolute/risk.ts';
 import {safeThermometerSnapshot,thermometerSession} from '../../lib/resolute/thermometer-runtime.ts';
 import {fixedTodayPlan,TODAY_WORDING_RULES} from '../../lib/resolute/today-plan.ts';
 import {firstDropPct} from '../../lib/resolute/first-line.ts';
@@ -22,7 +22,7 @@ import {reserveAiSpend,serializeBudgetedRequest,todayPlanMonthlyLimit,TODAY_PLAN
 import {boundedJSON} from './risk-store.mjs';
 import {createTonightJobHook,createTonightQuestionModel} from './tonight-questions.mjs';
 import {watchJob} from '../../lib/resolute/job-log.ts';
-import {lineFits,TODAY_HEADLINES} from '../../lib/resolute/today-tasks.ts';
+import {lineFits,TODAY_HEADLINES,todayKind,buyHits,todayTaskCandidates,todayDayTaskIds} from '../../lib/resolute/today-tasks.ts';
 
 /** RESOLUTE「今日やること」 daily job (owner, Nov 25; resolute-pc-1125 §4–§5).
  * Once each U.S.-market morning (JST), after the thermometer snapshot (resolute-thermometer-refresh, 08:00 JST) and the Shock Gauge
@@ -44,6 +44,8 @@ export const TODAY_INSTRUCTIONS='You write the 「今日やること」 (what to
  +'The first body line is shown alone on the member\'s home card under the headline, on a 360px phone: one complete sentence saying why today is this day for this member, Japanese at most 22 characters and English at most 44 characters, no brackets. '
  +'Write it in your own words for today and never repeat any of recentLines (this member\'s card lines of the last days). '
  +'checks: at most 3, chosen from checkCandidates by id, reached ones first; copy label, rule and today from the candidate exactly (the card shows the candidate\'s own words). Give no checks when there are no candidates. '
+ +'tasks: the 3 actions from taskCandidates (by id) that best fit today\'s situation for this member, most important first: the day\'s headline (todayHeadline; dayTasks are its usual rows), '
+ +'lines reached or close, the Shock Gauge stories and their stars, the market gauge, today\'s moves, and the member\'s own rules. Fewer only when there are fewer candidates; none when there are none. '
  +TODAY_WORDING_RULES+' '
  +'Numbers: use only numbers that appear in the input, written exactly as given. Never calculate a new number (no sums, differences, conversions or rounding) and never invent prices, percentages, dates or counts. '
  +'Advice: frame everything against the member\'s own saved rules. Never recommend buying or selling anything beyond what their rules say, and give no outlook or prediction. '
@@ -128,7 +130,7 @@ export function createTodayModel({apiKey,pool,fetcher=fetch,limit,now=()=>new Da
 }
 
 /** Facts → TodayPlan: the model's output when it passes every check (one regeneration), else the fixed sentence. */
-export async function generateTodayPlan(facts,plan,recentLines,model){
+export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null}={}){
  // The day's headline is the fixed one (the home card shows one of six, picked by the same rules: lib/resolute/today-tasks.ts). Owner,
  // Dec 13 「ずっと同じじゃね？」: the model used to write its own headline, which the card never accepted, so the AI words never showed.
  const headline=fixedTodayPlan(facts.todayInput).headline;
@@ -139,10 +141,12 @@ export async function generateTodayPlan(facts,plan,recentLines,model){
  const ctx={date:facts.date,direction:facts.direction,checks:facts.checks,estimate:facts.estimate,inputs:[input],dayMoves:wordingFacts(facts).dayMoves};
  const reasons=[],usage=[];
  if(!model)return {plan:fixed(),reasons:['model-not-configured'],usage};
- let request=input;
+ // The day's action rows (owner, Dec 14): the card's own candidates, by id; the model picks, pickTasks checks.
+ const extra=tasks?{taskCandidates:tasks.candidates,dayTasks:tasks.day}:{};
+ let request={...input,...extra};
  for(let attempt=0;attempt<2;attempt++){
-  let result;
-  try{const r=await model(request);if(r.usage)usage.push(r.usage);result=validateTodayOutput(r.output,ctx);}
+  let result,output;
+  try{const r=await model(request);if(r.usage)usage.push(r.usage);output=r.output;result=validateTodayOutput(r.output,ctx);}
   catch(error){const code=['BUDGET_LIMIT','AI_BUDGET_NOT_CONFIGURED','AI_REQUEST_OUTSIDE_BUDGET','MODEL_NOT_CONFIGURED','MODEL_INCOMPLETE'].includes(error?.message)?error.message:'MODEL_UNAVAILABLE';
    reasons.push(code);
    // No regeneration when the budget or the configuration refuses: the fixed sentence is used at once.
@@ -150,11 +154,41 @@ export async function generateTodayPlan(facts,plan,recentLines,model){
    continue;}
   // The home card shows one body line: a body with no line that fits the 360px card (both languages) is asked again once.
   if(result.ok&&!cardLine(result.plan.body))result={ok:false,reason:'card-line'};
-  if(result.ok)return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en}},reasons,usage};
+  // Every line the facts say was reached is among the stored checks (reached first, three at most): the home card builds the
+  // plan's day from them (lib/resolute/today-tasks.ts todayViewWithAi), and the model may leave one out (owner, Dec 14).
+  if(result.ok){
+   const picked=tasks?pickTasks(output?.tasks,tasks.candidates.map(c=>c.id)):[];
+   return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en},checks:withReached(result.plan.checks,facts.checks),...(picked.length?{tasks:picked}:{})},reasons,usage};
+  }
   reasons.push(TODAY_REJECTIONS.includes(result.reason)?result.reason:'shape');
-  request={...input,previousAttemptRejected:result.reason};
+  request={...input,...extra,previousAttemptRejected:result.reason};
  }
  return {plan:fixed(),reasons,usage};
+}
+
+/** The model's choice of action rows → the stored ids, in its order: candidates only, each once, three at most. */
+export function pickTasks(raw,candidateIds){
+ const known=new Set(candidateIds);
+ return [...new Set((Array.isArray(raw)?raw:[]).filter(x=>typeof x==='string'&&known.has(x)))].slice(0,3);
+}
+
+/** The card's candidate rows for the job's facts (the same list the card builds, lib/resolute/today-tasks.ts), day's own first. */
+export function taskChoices(facts,plan,shock){
+ const top=shock.state==='ready'?shock.articles.filter(a=>a.stars!==null).sort((a,b)=>b.stars-a.stars)[0]:null;
+ const input={...facts.todayInput,rules:{currency:plan.currency,buyLines:plan.buyLines,stopLossPct:plan.stopLossPct??null,reserveMonths:plan.reserveMonths>0?plan.reserveMonths:null,
+  perStockCapPct:plan.perStockCapPct>0?plan.perStockCapPct:null,budgetSet:plan.buyBudgetPct!==null&&plan.buyBudgetPct>0},shares:null,topStory:top?{id:top.id,stars:top.stars}:null};
+ const kind=todayKind(input),day=todayDayTaskIds(kind);
+ const list=todayTaskCandidates(kind,input,buyHits(input));
+ const ordered=[...list.filter(t=>day.includes(t.id)),...list.filter(t=>!day.includes(t.id))];
+ return {kind,day:[...day].filter(id=>list.some(t=>t.id===id)),candidates:ordered.map(t=>({id:t.id,ja:t.text.ja,en:t.text.en}))};
+}
+
+/** The model's checks with every reached fact added (the facts' own words), reached ones first, three at most. */
+export function withReached(checks,facts){
+ const have=new Set(checks.map(c=>c.label.en));
+ const added=facts.filter(f=>f.state==='reached'&&!have.has(f.label.en)).map(f=>({label:{...f.label},rule:{...f.rule},today:{...f.today},state:f.state}));
+ const all=[...checks,...added];
+ return [...all.filter(c=>c.state==='reached'),...all.filter(c=>c.state!=='reached')].slice(0,3);
 }
 
 /** The line of a stored body the home card can show (lib/resolute/today-tasks.ts todayViewWithAi): the first pair that fits. */
@@ -180,14 +214,19 @@ export function memberFacts({session,snapshot,articles,shockState,shockEdition=n
  * waiting for the market's reaction, must give a new card that morning). */
 export async function readShockGauge(pool,now){
  const day=latestRiskDate(now);
- const hiddenIds=async()=>new Set((await pool.query('SELECT article_id FROM resolute.risk_hidden')).rows.map(r=>r.article_id));
+ const hiddenRows=async()=>new Map((await pool.query('SELECT article_id,hidden_at FROM resolute.risk_hidden')).rows.map(r=>[r.article_id,r.hidden_at]));
+ // The stories members see (risk-store.mjs dayFeed: not hidden, rated: isShownStory), so the plan and the home card read the same
+ // edition and the same stars (owner, Dec 14).
  const usable=(row,hidden)=>{if(!row||row.state!=='ready'||!Array.isArray(row.articles)||row.articles.some(isLegacyRiskArticle))return null;
-  const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id))articles.push(a);}catch{}}return articles.slice(0,3);};
- const row=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
+  const articles=[];for(const raw of row.articles){try{const a=parseRiskArticle(raw);if(!hidden.has(a.id)&&isShownStory(a))articles.push(a);}catch{}}return articles.slice(0,3);};
+ const row=(await pool.query('SELECT state,articles,updated_at FROM resolute.risk_days WHERE day=$1',[day])).rows[0];
  let hidden=null;
- if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenIds();const a=usable(row,hidden);if(a?.length)return {state:"ready",articles:a};}
+ if(row?.state==='ready'&&Array.isArray(row.articles)&&row.articles.length){hidden=await hiddenRows();const a=usable(row,hidden);
+  // When today's edition last changed (an owner edit, a story hidden, stars filled in): a plan from before it is built again.
+  if(a?.length){const times=[row.updated_at,...row.articles.map(x=>hidden.get(x?.id))].map(t=>t?new Date(t).getTime():NaN).filter(Number.isFinite);
+   return {state:"ready",articles:a,...(times.length?{changedAt:new Date(Math.max(...times)).toISOString()}:{})};}}
  const earlier=(await pool.query("SELECT day::text AS day,state,articles FROM resolute.risk_days WHERE day<$1::date AND day>=($1::date-60) AND state='ready' ORDER BY day DESC LIMIT 14",[day])).rows;
- hidden??=await hiddenIds();
+ hidden??=await hiddenRows();
  for(const r of earlier){const a=usable(r,hidden);if(a?.length)return {state:'previous',edition:r.day,articles:a};}
  const today=usable(row,hidden);
  return today?{state:'ready',articles:today}:{state:'unavailable',articles:[]};
@@ -195,11 +234,15 @@ export async function readShockGauge(pool,now){
 
 /** When the edition the plan reads (readShockGauge) began: its day's run hour in JST (08:00), as an ISO time; null without one.
  * A stored plan created before it was built from an older edition (owner, Dec 14: Sat/Sun/Mon share one U.S. close, and Monday's
- * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. */
+ * 08:20 edition must still give a new card). today_plans records no edition, so its created_at is compared with this. Today's
+ * edition changed later (changedAt: an owner edit, a hidden story): that time, so the plan follows the edition members see. */
 export function shockEditionStart(shock,now){
  if(!shock?.articles?.length)return null;
  const day=shock?.state==='previous'?shock.edition:shock?.state==='ready'?latestRiskDate(now):null;
- return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)?new Date(dailyRunStart(day)).toISOString():null;
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+ // A change is counted up to the run's own time (the stored plan's created_at is that time).
+ const start=dailyRunStart(day),changed=shock.state==='ready'&&shock.changedAt?Math.min(Date.parse(shock.changedAt),now.getTime()):NaN;
+ return new Date(Number.isFinite(changed)&&changed>start?changed:start).toISOString();
 }
 
 /** The whole run. Idempotent per (member, market date) and Shock Gauge edition: a stored plan is kept unless it was created
@@ -257,7 +300,9 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   // The card lines of the last days (the AI ones), so today's reads differently.
   const recent=(await pool.query(`SELECT plan->'body' AS b FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date<$2 AND source='ai' ORDER BY market_date DESC LIMIT 5`,[id,session])).rows
    .map(r=>{try{return cardLine(r.b)?.ja??null;}catch{return null;}}).filter(h=>typeof h==='string');
-  const result=await generateTodayPlan(facts,plan,recent,model),stored=result.plan;
+  // The day's action rows (owner, Dec 14): the card's own candidates; the model picks the three that fit the day best.
+  const choices=taskChoices(facts,plan,shock);
+  const result=await generateTodayPlan(facts,plan,recent,model,{tasks:{candidates:choices.candidates,day:choices.day}}),stored=result.plan;
   for(const u of result.usage){report.inputTokens+=u.input_tokens??0;report.outputTokens+=u.output_tokens??0;}
   for(const r of result.reasons)report.rejections[r]=(report.rejections[r]??0)+1;
   if(result.reasons.length&&result.plan.source==='ai')report.regenerated++;

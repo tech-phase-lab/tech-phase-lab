@@ -47,7 +47,9 @@ test('the Shock Gauge never shows a "not connected" placeholder for the first li
  for(const text of ['価格データ未接続','Price data not connected'])assert.ok(!screen.includes(text)&&!meter.includes(text),text);
  // Real members: the meter only when the view exists; the fictional numbers stay inside the labelled display sample.
  assert.match(screen,/firstLine\?<FirstLineMeter view=\{firstLine\} locale=\{locale\}\/>:null/);
- assert.match(screen,/useFirstLine\(!sample&&!locked&&!!article\)/);
+ // Asked alongside the feed from the start (owner, Dec 14: the row came in late), still drawn only with a story.
+ assert.match(screen,/useFirstLine\(!sample&&!locked\)/);
+ assert.ok(!/useFirstLine\([^)]*article/.test(screen),'the first line does not wait for the feed');
  // No provider call from the page: the site's shared, allocator-governed quote copy only.
  assert.ok(meter.includes('/api/research/market/quotes?tickers='));
  assert.ok(!/twelvedata\.com|TWELVE_DATA_API_KEY/.test(meter));

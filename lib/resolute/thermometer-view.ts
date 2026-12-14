@@ -47,3 +47,12 @@ export function expireThermometerSnapshot(snapshot: ThermometerSnapshot | undefi
  const absent = {status:'unavailable' as const,reason:'stale-data'};
  return {asOf:snapshot.asOf,validUntil:snapshot.validUntil,nas100:absent,sox:absent,vix:absent};
 }
+
+/** Coming back to the home (owner, Dec 14: after 衝撃度チェッカー the 相場の温度 card stayed at 「準備中」). A page drawn without a
+ * snapshot from the server (e.g. the sign-in cookie still refreshing) asks the server again unless this tab still holds one that has
+ * not expired; a snapshot from the server is used as it is. */
+export function thermometerNeedsReload(server: ThermometerSnapshot | undefined, kept: ThermometerSnapshot | undefined, now: number): boolean {
+ if (server) return false;
+ if (!kept) return true;
+ return kept.validUntil !== undefined && !(Number.isFinite(kept.validUntil) && now < kept.validUntil);
+}
