@@ -8,7 +8,7 @@ import { useResearchLanguage } from "../use-research-language";
 import { GROUPS, THEMES, groupOf, themesOf, tickersOf, type GroupFilter } from "@/lib/research/theme-definitions";
 import { rankThemes, sampleStockReturns } from "@/lib/research/theme-ranking";
 import { themeDetailHref, themeGroupParam } from "@/lib/research/theme-return";
-import { BasisLine, DataProblem, DivergingChart, PeriodPills, updateNote, usePeriod, useThemeData, type ThemeData } from "./parts";
+import { BasisLine, DataProblem, DivergingChart, PeriodPills, UpdateLine, usePeriod, useThemeData, type ThemeData } from "./parts";
 import styles from "./themes.module.css";
 
 const OPTIONS: { id: GroupFilter; ja: string; en: string }[] = [{ id: "all", ja: "すべて", en: "All" }, ...GROUPS];
@@ -142,9 +142,8 @@ export default function ThemeRankingScreen() {
         {rows.length ? <DivergingChart ja={ja} rows={rows.map(row => ({ id: row.id, rank: row.rank, value: row.value, href: themeDetailHref(row.id, group), name: ja ? row.ja : row.en, tag: ja ? groupOf(row.group)?.ja : groupOf(row.group)?.en }))} />
           : <p className={styles.empty}>{t("この期間のランキングを作れるだけのデータがありません。", "Not enough data to rank this period.")}</p>}
         <div className={styles.fine}>
-          <p>{t("強い順に、上から並びます。", "Ranked from the strongest, top to bottom.")}</p>
-          {!sample && <p>{updateNote(shown, ja)}</p>}
-          <p>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
+          {!sample && <UpdateLine data={shown} ja={ja} />}
+          <p className={styles.provider}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
         </div>
       </>}
     </section>}
