@@ -84,7 +84,7 @@ test('home first paint: drawn once, in its final order, when the feed and the me
  assert.match(home,/if\(!firstPaint\)return <section className=\{ds\.loadingBrand\}/);
  assert.match(card,/Promise\.allSettled\(\[requestPlan\(undefined,c\.signal\),requestSettings\(undefined,c\.signal\),reviewing\?Promise\.resolve\(null\):requestTodayPlan\(c\.signal\)\]\)/,"the AI plan is asked together with the plan and settings: no second wait");
  assert.match(card,/recall<\{at:number;member:TodayMember\|null\}>\('today'\)/);assert.match(card,/TODAY_PRICE_WAIT_MS=2500/);
- assert.match(readFileSync(new URL('../lib/resolute/view-memory.ts',import.meta.url),'utf8'),/\| "today";/);
+ assert.match(readFileSync(new URL('../lib/resolute/view-memory.ts',import.meta.url),'utf8'),/\| "today"(?: \| "thermometer")?;/);
  // The push service worker never answers page requests, so it cannot serve an old screen.
  assert.doesNotMatch(readFileSync(new URL('../public/research-sw.js',import.meta.url),'utf8'),/addEventListener\(["']fetch["']/);
 });
@@ -106,8 +106,20 @@ test('coming back to the home: a refresh that fails keeps the gauge and the Shoc
  const home=readFileSync(new URL('../app/resolute/home/screen.tsx',import.meta.url),'utf8');
  const risk=readFileSync(new URL('../app/resolute/features/use-risk.tsx',import.meta.url),'utf8');
  // router.refresh() may render without a snapshot (sign-in cookie still refreshing): the last snapshot stays.
- assert.match(home,/const \[kept,setKept\]=useState\(snapshot\);if\(snapshot&&snapshot!==kept\)setKept\(snapshot\);/);
+ assert.match(home,/const \[kept,setKept\]=useState\(\(\)=>snapshot\?\?lastGood<ThermometerSnapshot>\('thermometer'\)\);if\(snapshot&&snapshot!==kept\)setKept\(snapshot\);/);
  assert.match(home,/useThermometerSnapshot\(snapshot\?\?kept\)/);
  // The feed set aside for the redraw is still the fallback when the reload fails.
  assert.match(risk,/const kept=reviewing\?null:lastGood<RiskFeed>\('risk'\);/);
+});
+
+test('back from 衝撃度チェッカー: the home keeps the gauge this tab saw, and asks again when it has none (never stuck at 準備中)',()=>{
+ const home=readFileSync(new URL('../app/resolute/home/screen.tsx',import.meta.url),'utf8');
+ const reload=readFileSync(new URL('../app/resolute/home/use-thermometer-reload.ts',import.meta.url),'utf8');
+ // A new home (navigation from another RESOLUTE page) starts from the snapshot remembered for this sign-in.
+ assert.match(home,/useEffect\(\(\)=>\{if\(snapshot\)remember\('thermometer',snapshot\);\},\[snapshot\]\);/);
+ assert.match(home,/useThermometerReload\(snapshot,kept,identityReady\);/);
+ // No snapshot (or an expired one): router.refresh() after sign-in has loaded, a limited number of times, never when signed out.
+ assert.match(reload,/if\(!identityReady\|\|signedOut\|\|tries>=THERMOMETER_RELOAD_DELAYS_MS\.length\|\|!thermometerNeedsReload\(server,kept,Date\.now\(\)\)\)return;/);
+ assert.match(reload,/setTries\(t=>t\+1\);router\.refresh\(\);/);
+ assert.match(reload,/THERMOMETER_RELOAD_DELAYS_MS=\[400,2000,6000\]/);
 });

@@ -34,7 +34,8 @@ function News({locale}:{locale:'ja'|'en'}){const en=locale==='en',live=useRisk(l
  const sample=!!review&&review.scenario!=='live',locked=review?.scenario==='expired'||!review&&status==='denied';
  const article=feed?.articles.find(a=>a.id===selected)??feed?.articles[0],copy=article?.[locale],flash=useStoryFlash(linkedId,!!linkedId&&article?.id===linkedId),published=article?articleTime(article,locale):null,high=article?riskAction(article.stars)==='review':false;
  // 最初のラインまで: the member's own first purchase level and the shared price copy; left out entirely until all of it is real.
- const firstLine=useFirstLine(!sample&&!locked&&!!article);
+ // Asked from the start, alongside the feed, not after it (owner, Dec 14: the row came in late); it is drawn only with a story.
+ const firstLine=useFirstLine(!sample&&!locked);
  const [privateQuote,setPrivateQuote]=useState<{stars:number;quote:RizelQuote}|null>(null),[previewError,setPreviewError]=useState(false);
  const previewStars=review?.showRizel&&!locked&&article?article.stars:null;
  useEffect(()=>{if(previewStars===null)return;const c=new AbortController();void fetch(`/api/resolute/rizel-preview?stars=${previewStars}`,{cache:'no-store',signal:c.signal}).then(async r=>{if(!r.ok)throw Error();const q=parseQuote((await r.json()).quote);if(!c.signal.aborted){setPrivateQuote({stars:previewStars,quote:q});setPreviewError(false);}}).catch(()=>{if(!c.signal.aborted){setPrivateQuote(null);setPreviewError(true);}});return()=>c.abort();},[previewStars]);
