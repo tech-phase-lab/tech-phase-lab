@@ -41,7 +41,7 @@
 .chip small { font-size: 10.5px; color: var(--muted); }
 .chips > .chip:not(.root) small { white-space: nowrap; }
 /* A long name in place of a ticker (an unlisted company) stays on one line (owner pack fix-1213 §4: 「Anthropic」 took three lines and made its
-   whole row tall), in the same size as every other box: a name that does not fit widens its box instead (fitChipNames, owner, Dec 14). A long
+   whole row tall), in a box of the same size as every other box (owner, Dec 14: the box never widens); a name that does not fit is set smaller, that name only (fitChipNames). A long
    name, or any name that would reach the tone dots, starts under the dots, never beside them (「OpenAI」 ran into the dots). */
 .chips > .chip:not(.root) { grid-template-columns: minmax(0, 1fr); }
 .chips > .chip:not(.root) b { white-space: nowrap; overflow-wrap: normal; }
@@ -51,8 +51,6 @@
 /* A name of two lines starts under the tone dots and leaves room for its tallest glyphs: 「Samsung Electronics」 ran into the dots and into
    the label under it (display audit, Dec 7). */
 .chips > .chip:not(.root) b[data-name] { margin-top: 7px; font-size: 10.5px; line-height: 1.4; }
-/* A name too long for the whole row wraps onto lines of about the same length in its widest box (fitChipNames). */
-.chips > .chip:not(.root) b[data-wrap] { white-space: normal; text-wrap: balance; }
 .chips > .chip:not(.root) b[data-name] + small { margin-top: 1px; }
 .chips > .chip:has(> b[data-name]) { padding-inline: 7px; }
 .chip[data-tone] { border-color: var(--tone); }

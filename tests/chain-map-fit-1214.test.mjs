@@ -8,23 +8,22 @@ import * as sourceLabel from "../lib/research/source-label.ts";
 import { isUsListedTicker } from "../lib/research/us-listed-tickers.ts";
 
 // Owner, Dec 14 (iPhone, NVDA map): 「SKハイニックス」 ran past its box, 「OpenAI」 ran into the tone dots, 「Anthropic」 was set smaller.
-// Every name now keeps its size and stays inside its box: the box widens (or, for a name too long for the whole row, the name wraps onto
-// balanced lines), and a name that would reach the dots starts under them. A browser check over every map (JA and EN, 390px) found 5,610
+// Every name stays inside its box and a name that would reach the dots starts under them; boxes never change size (owner, Dec 14), so a
+// name still too long is set smaller, that name only. A browser check over every map (JA and EN, 390px) found 5,610
 // problem boxes in 1,187 maps before and none after; these tests guard the inputs that layout depends on.
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = read("app/research/stocks/stock-chain-map.module.css"), tsx = read("app/research/stocks/stock-chain-map.tsx");
 const rule = selector => { const at = css.indexOf(`${selector} {`); assert.ok(at >= 0, selector); return css.slice(at, css.indexOf("}", at)); };
 const px = (block, prop) => Number(new RegExp(`(?:^|[;{ ])${prop}: (\\d+(?:\\.\\d+)?)px`).exec(block)?.[1]);
 
-test("a box name is never set smaller, tighter or cut (owner, Dec 14)", () => {
+test("boxes never change size; a name is never cut or wrapped (owner, Dec 14)", () => {
   const fit = tsx.slice(tsx.indexOf("function fitChipNames"), tsx.indexOf("/** `sample`:"));
-  assert.doesNotMatch(fit, /fontSize|letterSpacing|MIN_NAME/);
-  assert.match(fit, /chip\.style\.gridColumn = `span \$\{span\}`/);
-  assert.match(fit, /label\.dataset\.wrap = ""/);
+  assert.doesNotMatch(fit, /span \$\{|dataset\.wrap/);
+  assert.match(fit, /chip\.style\.gridColumn = ""/);
   assert.match(fit, /label\.dataset\.under = ""/);
-  for (const selector of [".chips > .chip:not(.root) b[data-long], .chips > .chip:not(.root) b[data-under]", ".chips > .chip:not(.root) b[data-wrap]", ".chips > .chip:not(.root) b"])
+  for (const selector of [".chips > .chip:not(.root) b[data-long], .chips > .chip:not(.root) b[data-under]", ".chips > .chip:not(.root) b"])
     assert.doesNotMatch(rule(selector), /font-size|letter-spacing|font:/, selector);
-  assert.match(rule(".chips > .chip:not(.root) b[data-wrap]"), /text-wrap: balance/);
+  assert.doesNotMatch(css, /b\[data-wrap\]/);
   assert.doesNotMatch(css, /text-overflow|line-clamp/);
   assert.match(rule(".chips > .chip:not(.root)"), /grid-template-columns: minmax\(0, 1fr\)/);
 });

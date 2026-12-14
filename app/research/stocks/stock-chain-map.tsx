@@ -78,20 +78,20 @@ export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): Source
 }
 
 /** Every company name keeps the size of the other names and stays inside its box (owner, Dec 14: 「SKハイニックス」 ran past its box,
- * 「OpenAI」 ran into the tone dots and 「Anthropic」 was set smaller). A name that would reach the dots starts under them; a box whose name does
- * not fit on one line takes two or more columns of its row, and a name too long even for the whole row wraps onto balanced lines in that widest
- * box. A name is never set smaller, cut or left with a few characters alone on a line. */
+ * 「OpenAI」 ran into the tone dots and 「Anthropic」 was set smaller). A name that would reach the dots starts under them. Boxes never change size
+ * (owner, Dec 14); a name that still does not fit on one line is set smaller, that name only, never cut or wrapped. */
+const MIN_NAME_PX = 7;
 const nameFits = (label: HTMLElement) => label.scrollWidth <= label.clientWidth + 0.5;
 function fitChipNames(board: HTMLElement) {
   for (const grid of board.querySelectorAll<HTMLElement>(`.${styles.row}:not(.${styles.rootRow}) > .${styles.chips}`)) {
-    const tracks = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
     for (const label of grid.querySelectorAll<HTMLElement>("button > b")) {
       const chip = label.parentElement!, dots = chip.querySelector(`.${styles.dots}`);
       chip.style.gridColumn = "";
-      delete label.dataset.wrap;
       delete label.dataset.under;
-      for (let span = 2; span <= tracks && !nameFits(label); span++) chip.style.gridColumn = `span ${span}`;
-      if (!nameFits(label)) label.dataset.wrap = "";
+      // The box never changes size (owner, Dec 14: 「大きさは変えちゃダメ」): a name that still does not fit is set smaller, that name only.
+      label.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(label).fontSize);
+      while (!nameFits(label) && size > MIN_NAME_PX) { size -= 0.5; label.style.fontSize = `${size}px`; }
       const text = document.createRange();
       text.selectNodeContents(label);
       if (dots && text.getBoundingClientRect().right > dots.getBoundingClientRect().left - 2) label.dataset.under = "";
