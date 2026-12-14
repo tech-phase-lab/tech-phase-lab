@@ -43,12 +43,12 @@ test('guest screen: create goes straight to PayPal; back from PayPal it complete
   assert.equal(document.querySelector('select'),null);
   assert.ok(!/renewal eligibility|Sign in for annual renewal|Purchase type/.test(document.body.textContent));
   // Lawyer review (Nov 24): without the consent tick nothing is sent and the red line shows under the button.
-  await click('Pay with PayPal');
+  await click('Get RESOLUTE');
   assert.deepEqual(calls,[]);
   assert.equal(document.querySelector('[data-consent-error]').textContent,'Please check the box to agree');
   await React.act(async()=>{document.querySelector('[data-consent] input').click();});
   assert.equal(document.querySelector('[data-consent-error]'),null);
-  await click('Pay with PayPal');
+  await click('Get RESOLUTE');
   assert.deepEqual(calls,['/api/resolute/live-payments/guest/session','/api/resolute/live-payments/guest/orders']);
   assert.equal(new URL(window.location.href).searchParams.get('order'),id);
   assert.equal(new URL(window.location.href).searchParams.get('guest'),'1');

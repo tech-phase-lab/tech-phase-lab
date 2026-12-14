@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import ResearchToolShell from "../research-tool-shell";
+import { keepTail } from "../../keep-tail";
 import { useResearchLanguage } from "../use-research-language";
 import { aggregate, replaceSource, statusOf, valueHoldings, weights, yenGain, type Holding, type Quote, type Row } from "@/lib/portfolio/calc";
 import { BROKER_CHOICES, MANUAL, OTHER, typedBroker } from "@/lib/portfolio/brokers";
@@ -75,7 +75,6 @@ const Icon = {
   close: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>,
   check: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg>,
   bank: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500L12 4.500l8.500 5M5.500 10v7M9.500 10v7M14.500 10v7M18.500 10v7M3.500 19.500h17" /></svg>,
-  back: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500" /></svg>,
 };
 
 function Illustration() {
@@ -224,7 +223,6 @@ export default function PortfolioScreen() {
           {holdings.length > 0 && <List ja={ja} rows={rows} totals={totals} shares={shares} hide={hide} market={market} marketError={marketError} onRetry={() => { setMarketError(false); setRetry(value => value + 1); }}
             pick={pick} onManual={() => setManual(true)} colorOf={colorOf} onClear={() => { if (window.confirm(ja ? "この端末に保存した持ち株を、すべて消します。よろしいですか?" : "Delete all holdings saved on this device?")) writeHoldings([]); }} />}
         </>}
-      <p className={s.back}><Link href="/research/account"><span className={s.backIcon}>{Icon.back}</span>{ja ? "マイアカウントに戻る" : "Back to My Account"}</Link></p>
     </div>
   </ResearchToolShell>;
 }
@@ -252,7 +250,7 @@ function Empty({ ja, pick, onManual }: { ja: boolean; pick: (event: React.Change
       <li><i>2</i>{t("スクリーンショットを撮って、ここで選ぶ", "Take a screenshot, then select it here")}</li>
       <li><i>3</i>{t("読み取った内容を確認して、登録する", "Review the details, then save.")}</li>
     </ol>
-    <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? <>持ち株は、この端末の中にだけ保存されます。<br />スクショは外部のAIで読み取るだけに使い、保存しません。</> : <>Your holdings are saved only on this device.<br />Screenshots are read by an external AI service only and are not stored.</>}</p></div></section>
+    <section className={s.lockNote}>{Icon.lock}<div><p>{ja ? <>持ち株は、この端末の中にだけ保存されます。<br />{keepTail("スクショは外部のAIで読み取るだけに使い、保存しません。", false)}</> : <>Your holdings are saved only on this device.<br />{keepTail("Screenshots are read by an external AI service only and are not stored.", true)}</>}</p></div></section>
   </>;
 }
 

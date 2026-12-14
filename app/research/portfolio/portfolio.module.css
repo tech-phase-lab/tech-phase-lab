@@ -60,8 +60,11 @@
 .page .steps{list-style:none;margin:0 0 12px;padding:14px 14px;border-radius:20px;border:1px solid var(--line);background:#0c121c;display:flex;flex-direction:column;gap:14px}
 .page .steps li{display:flex;align-items:center;gap:12px;font-size:13px;color:#d3dbe6;line-height:1.5}
 .page .steps i{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;border:1.5px solid rgba(201,162,87,.6);background:#1a1710;color:var(--gold);font:600 14px ui-monospace,monospace;font-style:normal}
-.page .lockNote{display:flex;gap:10px;margin-bottom:10px;padding:12px 14px;border-radius:18px;border:1px solid #2a2314;background:#0f0d08;color:#b9a574}
+/* The lock sits beside the first line only and the box keeps a narrower side padding, so the second sentence has the box's whole width and
+   stays on one line at 390px (owner, Dec 14). On a narrower phone its last words wrap together (keepTail), never 「ん。」 alone. */
+.page .lockNote{display:flow-root;margin-bottom:10px;padding:12px 8px;border-radius:18px;border:1px solid #2a2314;background:#0f0d08;color:#b9a574}
 .page .lockNote p{font-size:12px;line-height:1.8}
+.page .lockNote svg{float:left;margin:1px 8px 0 0}
 
 /* totals */
 .page .total{margin:6px 0 14px;padding:18px 18px 16px;border-radius:24px;border:1px solid rgba(201,162,87,.5);background:linear-gradient(160deg,#241d10,#0d1018 62%)}
@@ -152,9 +155,6 @@
 .page .options b{font:700 14px ui-monospace,monospace;color:var(--gold)}
 .page .options span{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.page .back{margin-top:16px}
-.page .back a{display:inline-flex;align-items:center;gap:6px;color:#9aa6b6;font-size:14px;text-decoration:none}
-.page .backIcon{display:inline-flex}.page .backIcon svg{width:18px;height:18px}
 
 /* sheet */
 .sheetWrap{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center}
@@ -227,7 +227,10 @@
 .splitLot button:focus-visible{outline:2px solid #e3c981;outline-offset:2px}
 /* The purchase date (owner, Nov 29: the yen gain from the USD/JPY close of that day). */
 .page .fields .fieldWide{grid-column:1 / -1}
-.page input[type=date]{color-scheme:dark}
+/* iPhone Safari gives a date field its own minimum width and height, so it ran past the right edge and stood lower than the other fields
+   (owner, Dec 14). Drawn like the other fields: no native look, no minimum width, the date at the left. */
+.page input[type=date]{color-scheme:dark;-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
+.page input[type=date]::-webkit-date-and-time-value{margin:0;text-align:left}
 .purchaseDays{margin:16px 0;padding:16px;border-radius:18px;border:1px solid rgba(231,201,130,.35);background:#0d1219;display:flex;flex-direction:column;gap:12px}
 .purchaseDays h2{margin:0;font-size:15px;color:var(--ink)}
 .purchaseDays p{margin:0;font-size:12.5px;color:var(--mute)}

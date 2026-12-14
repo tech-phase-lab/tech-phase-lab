@@ -40,10 +40,11 @@ test("the weekly route is PRO-only for reading, owner-only for drafts and action
   assert.match(route, /RESEARCH_EDITOR_TOKEN/);
   assert.match(read("proxy.ts"), /\/api\/research\/weekly-issues/);
 });
-test("the screen has the past-issues list, one closed source fold, and an off-by-default auto switch", () => {
+test("the screen has the past-issues list, no source list (owner, Dec 14), and an off-by-default auto switch", () => {
   const screen = read("app/research/weekly/issues.tsx");
-  for (const text of ["これまでの号", "さらに前の号を見る", "最新", "今週のひとこと", "確認なしで自動公開", "<details className={styles.sources}>"]) assert.ok(screen.includes(text), text);
-  assert.equal((screen.match(/<details/g) ?? []).length, 5, "the sources, the owner's draft, its closed review memo fold, the closed old-drafts fold and the closed archive");
+  for (const text of ["これまでの号", "さらに前の号を見る", "最新", "今週のひとこと", "確認なしで自動公開"]) assert.ok(screen.includes(text), text);
+  assert.ok(!screen.includes("styles.sources") && !screen.includes('"出典"'), "no 出典 fold under the issue");
+  assert.equal((screen.match(/<details/g) ?? []).length, 4, "the owner's draft, its closed review memo fold, the closed old-drafts fold and the closed archive");
   assert.ok(!screen.includes("毎週木曜"));
 });
 test("a past issue is two rows: number, date and 最新 above, the short title on one line below (owner, Dec 6)", () => {
