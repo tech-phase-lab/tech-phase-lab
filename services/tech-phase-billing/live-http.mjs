@@ -134,7 +134,12 @@ async function bankAction(action,userId,body,svc,env){
  if(action==='bank-pending')return bank.pending(userId);
  if(action==='bank-order'){
   if(Object.keys(body).length!==1||!uuid.test(body.id??''))throw Error('INVALID_INPUT');
-  return bank.order(userId,body.id);
+  const view=await bank.order(userId,body.id);
+  // Bought without logging in (pay-screens-1214 §2): the address already saved at the e-mail step, shown as 送信先 on the guide.
+  // Read only; a failed read leaves the guide as before. A claimed guest's address is already removed (null).
+  if(!liveGuest(userId)||!svc.guests)return view;
+  let email=null;try{email=(await svc.guests.buyer(userId))?.email??null;}catch{email=null;}
+  return email?{...view,email}:view;
  }
  if(!liveSalesEnabled(env))throw Error('BANK_DISABLED');
  if(Object.keys(body).length!==2||body.acceptedTerms!=='pro-live-v1'||typeof body.consentAt!=='string')throw Error('INVALID_INPUT');

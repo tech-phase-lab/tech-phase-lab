@@ -36,7 +36,7 @@ export default async function ProBankPage({ searchParams }: { searchParams: Prom
   const view = await readProBankOrder(guestId, orderId);
   const leave = view ? proBankLeave(view.status) : null;
   if (leave) redirect(leave === "/research/account" ? "/research/pro/claim?paid=bank" : leave);
-  return <ProBankGuide view={view} />;
+  return <ProBankGuide view={view} guest />;
  }
  if (!userId) {
   const target = asked ? `/research/pro/bank?order=${asked}` : "/research/pro/bank";

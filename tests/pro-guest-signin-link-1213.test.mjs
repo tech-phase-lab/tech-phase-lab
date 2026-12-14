@@ -14,7 +14,8 @@ const css = read('../app/research/pay-sheet.module.css'), lp = read('../app/reso
 const memory = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k), m}; };
 
 test('the e-mail step looks the same on PRO and RESOLUTE: one-line note, placeholder, 次へ, then 「アカウントをお持ちの方 ログイン ›」', async () => {
-  assert.match(sheet, /EMAIL_STEP_NOTE = \{ ja: "お申し込みの確認と、ご案内をメールでお送りします。",/);
+  // Pay-screens-1214 §1: the wording now says the mail comes after payment (tests/pay-screens-1214.test.mjs).
+  assert.match(sheet, /EMAIL_STEP_NOTE = \{ ja: "お支払い後に、PROのご案内をメールでお送りします。",/);
   const rows = await import('../app/resolute/pay-rows.ts');
   assert.equal(rows.GUEST_BANK_EMAIL_NOTE, 'お申し込みの確認と、ご案内をメールでお送りします。');
   assert.match(card, /email=\{guestBuy \? \{ note: EMAIL_STEP_NOTE\[ja \? "ja" : "en"\], initial: guestDraft,/);

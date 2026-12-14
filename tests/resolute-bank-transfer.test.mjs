@@ -371,7 +371,7 @@ test('お振込のご案内: checked data, the sample\'s words, amount and deadl
   assert.equal(yenLabel(7980), '¥7,980');
   assert.equal(payByLabel('20261220'), '期限 12月20日（日）');
   assert.deepEqual([BANK_COPY.title, BANK_COPY.lead, BANK_COPY.amount, BANK_COPY.back, BANK_COPY.note, BANK_COPY.preparing],
-    ['お振込のご案内', '入金を確認したら、メールでお知らせします', 'お振込金額', 'Tech Phaseに戻る', '※購入した時の名前でお振り込みください', '準備中']);
+    ['お振込のご案内', '入金を確認したら、メールでお知らせします', 'お振込金額', 'Tech Phaseに戻る', '※購入した時と同じ名前でお振込ください', '準備中']);
   const page = read('../app/resolute/bank/page.tsx') + read('../app/resolute/bank/guide.tsx'), css = read('../app/resolute/bank/styles.module.css');
   assert.match(page, /href=\{TECH_PHASE_HOME\}/);
   assert.match(css, /\.note\{[^}]*white-space:nowrap/);

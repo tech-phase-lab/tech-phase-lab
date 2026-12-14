@@ -407,7 +407,10 @@ export function paymentEngine({ store, paypal, merchantId, getUser, now = Date.n
       const order=await owned(userId,id);
       if(!isBank(order)) reject('ORDER_NOT_FOUND',404);
       const row=(await store.bankReady()) ? await store.bankRow(order.id) : null;
-      return { orderId:order.id,state:order.state,provider:'bank',quote:order.quote,expiresAt:order.expires_at,sandbox,bank:bankView(order,row) };
+      // A guest order (pay-screens-1214 §2): the address kept with the order at checkout, shown as 送信先 on the guide. Read only.
+      let email=null;
+      if(isGuest(userId) && typeof store.guestCardEmail === 'function') try { email=await store.guestCardEmail(order.id); } catch { email=null; }
+      return { orderId:order.id,state:order.state,provider:'bank',quote:order.quote,expiresAt:order.expires_at,sandbox,bank:bankView(order,row),...(email ? {email} : {}) };
     },
     /** The member's bank order that still waits for money, 受付 in (LP, checkout and the RESOLUTE entry send them to 案内), or null. */
     async bankPending(userId) {

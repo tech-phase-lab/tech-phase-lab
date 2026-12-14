@@ -4,13 +4,14 @@ export type BankAccount = { bankCode: string; bankName: string; branchCode: stri
 /** preparing: ROBOT PAYMENT's 受付 notice is not in yet (the page shows 準備中 and looks again); waiting / underpaid: show the account;
  * confirming / paid: the money arrived; expired / cancelled / refused / review: no account any more. */
 export type BankStatus = "preparing" | "waiting" | "underpaid" | "confirming" | "paid" | "expired" | "cancelled" | "refused" | "review";
-export type BankOrderView = { orderId: string; status: BankStatus; amount: number; payBy: string | null; account: BankAccount | null };
+/** email (pay-screens-1214 §2): the address saved at checkout by a buyer without an account (guest orders only; never a member's). */
+export type BankOrderView = { orderId: string; status: BankStatus; amount: number; payBy: string | null; account: BankAccount | null; email?: string };
 const STATUSES = new Set<BankStatus>(["preparing", "waiting", "underpaid", "confirming", "paid", "expired", "cancelled", "refused", "review"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const text = (v: unknown, max = 80) => typeof v === "string" && v.length >= 1 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
 
 export function bankStatusFromAnswer(value: unknown): BankOrderView | null {
-  const o = value as { orderId?: unknown; provider?: unknown; sandbox?: unknown; bank?: { status?: unknown; amount?: unknown; payBy?: unknown; account?: unknown } } | null;
+  const o = value as { orderId?: unknown; provider?: unknown; sandbox?: unknown; email?: unknown; bank?: { status?: unknown; amount?: unknown; payBy?: unknown; account?: unknown } } | null;
   if (!o || typeof o !== "object" || o.sandbox !== false || o.provider !== "bank" || typeof o.orderId !== "string" || !UUID.test(o.orderId) || !o.bank) return null;
   const { status, amount, payBy, account } = o.bank;
   if (typeof status !== "string" || !STATUSES.has(status as BankStatus) || !Number.isInteger(amount) || (amount as number) < 1 || (amount as number) > 9_999_999) return null;
@@ -24,7 +25,9 @@ export function bankStatusFromAnswer(value: unknown): BankOrderView | null {
   }
   if (payBy != null && !(typeof payBy === "string" && /^\d{8}$/.test(payBy))) return null;
   if ((status === "waiting" || status === "underpaid") && (!checked || !payBy)) return null;
-  return { orderId: o.orderId, status: status as BankStatus, amount: amount as number, payBy: (payBy as string | null) ?? null, account: (status === "waiting" || status === "underpaid") ? checked : null };
+  const email = typeof o.email === "string" && o.email.length >= 6 && o.email.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[A-Za-z]{2,63}$/.test(o.email) ? o.email : null;
+  return { orderId: o.orderId, status: status as BankStatus, amount: amount as number, payBy: (payBy as string | null) ?? null, account: (status === "waiting" || status === "underpaid") ? checked : null,
+    ...(email ? { email } : {}) };
 }
 /** ¥7,980 */
 export const yenLabel = (amount: number) => `¥${amount.toLocaleString("en-US")}`;
@@ -47,6 +50,9 @@ export const BANK_COPY = {
   copy: "コピー",
   copied: "コピーしました",
   back: "Tech Phaseに戻る",
-  note: "※購入した時の名前でお振り込みください",
+  note: "※購入した時と同じ名前でお振込ください",
+  // The 送信先 row (pay-screens-1214 §2): buyers without an account only.
+  sendTo: "送信先",
+  change: "変更",
   preparing: "準備中",
 } as const;

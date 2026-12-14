@@ -5,7 +5,6 @@
 .title{margin:0 0 12px;font-family:var(--font-geist-sans),Arial,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;font-size:16px;font-weight:700;letter-spacing:normal;color:#f3e2b8}
 .row{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;margin:0 0 10px;padding:14px 16px;border:1px solid #6e5a2e;border-radius:14px;background:transparent;color:#f3e2b8;font:inherit;text-align:left;cursor:pointer}
 .row:last-child{margin-bottom:0}
-.row:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
 .text{display:flex;flex-direction:column;flex:1;min-width:0}
 .name{font-size:16px;font-weight:700}
 .sub{margin-top:3px;font-size:12px;color:#c8b68c}
@@ -23,11 +22,9 @@
 /* PayPal's second step (owner, Dec 11): the rows' height is kept, a back control on top, then one line and PayPal's button. */
 .step{display:flex;flex-direction:column}
 .back{align-self:flex-start;margin:0 0 10px;padding:4px 2px;border:0;background:transparent;color:#c8b68c;font:inherit;font-size:13.5px;cursor:pointer}
-.back:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
 /* E-mail step for a buyer without an account (owner, Dec 12): one field in the sheet's own colours, then 次へ. */
 .emailNote{margin:0 0 12px;font-size:13px;line-height:1.75;color:#c8b68c}
 .emailField{display:block;box-sizing:border-box;width:100%;min-height:50px;margin:0;padding:0 16px;border:1px solid #6e5a2e;border-radius:14px;background:#0b0906;color:#f3e2b8;font:inherit;font-size:16px}
-.emailField:focus-visible{outline:2px solid #e6c47a;outline-offset:1px}
 .emailNext{display:grid;place-items:center;box-sizing:border-box;width:100%;min-height:52px;margin:12px 0 0;border:0;border-radius:999px;background:linear-gradient(135deg,#fbeab8 0%,#e3c274 42%,#b8913f 100%);color:#1d1608;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .emailNext:disabled{opacity:.6;cursor:default}
 .emailError{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#e5838c}
@@ -35,4 +32,8 @@
 /* 「アカウントをお持ちの方 ログイン ›」 under 次へ (owner pack fix-1213 §7-2). */
 .emailLogin{margin:14px 0 0;text-align:center;font-size:12.5px;line-height:1.6;color:#a8966c}
 .emailLoginLink{display:inline;margin:0 0 0 8px;padding:0;border:0;background:transparent;color:#e6c47a;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.emailLoginLink:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
+/* Focus (pay-screens-1214 §4): gold only. On the PRO page the sheet sits inside ResearchToolShell's <main>, whose
+   `.main :focus-visible{outline:2px solid var(--mint);outline-offset:4px}` (research-tools.module.css) weighs the same as a one-class
+   rule and is loaded after this file, so it won: a mint ring 4px out. `.sheet` in front outweighs it, whatever the order. */
+.sheet .emailField:focus,.sheet .emailField:focus-visible{outline:2px solid #e6c47a;outline-offset:1px}
+.sheet .row:focus-visible,.sheet .back:focus-visible,.sheet .emailNext:focus-visible,.sheet .emailLoginLink:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
