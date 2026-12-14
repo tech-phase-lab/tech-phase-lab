@@ -14,7 +14,7 @@ var TECH_PHASE_ORIGIN = 'https://techphase.app';
 var BUYER_COLUMNS = [['購入日時（JST）',130],['プラン',150],['金額',80],['支払い方法',85],['氏名',120],['メールアドレス',210],['状態',190],
   ['有効期限（JST）',130],['自動更新',90],['区分',110],['会員ID',70],['管理ID',70]];
 // Sales open Dec 13 12:00 JST; every purchase before it was a test (owner, Dec 11).
-var LAUNCH_AT = new Date('2026-12-13T03:00:00Z');
+var LAUNCH_AT = new Date('2026-12-15T03:00:00Z');
 var SET_ASIDE_TAB = {pro:'Tech Phase PRO 取消・テスト', resolute:'RESOLUTE 取消・テスト'};
 
 function setupTechPhase() {

@@ -355,10 +355,10 @@ test('Sheet: an incomplete list or a duplicate id changes nothing; a 取消・�
  assert.equal(t.sheets['RESOLUTE 購入者'].at(6,colOf(t.sheets['RESOLUTE 購入者'],'氏名')).value,`'=HYPERLINK("x")`);
 });
 
-test('Sheet (owner, Dec 11): any @techphase.app address and every purchase before the Dec 13 launch go to the 取消・テスト tab',()=>{
+test('Sheet (owner, Dec 11): any @techphase.app address and every purchase before the Dec 15 launch go to the 取消・テスト tab',()=>{
  const rows=[sheetRow({n:1,email:'hq-audit@techphase.app',name:'HQ Audit'}),
   sheetRow({n:2,purchasedAt:'2026-12-06T03:08:00.000Z',email:'',name:'',kind:'会員（退会済み）',status:'解約済み（期限まで利用可）'}),
-  sheetRow({n:3,purchasedAt:'2026-12-13T03:00:00.000Z'}),
+  sheetRow({n:3,purchasedAt:'2026-12-15T03:00:00.000Z'}),
   sheetRow({n:4})];
  const {sync,sheets}=loadScript(listOf(rows));
  sync('pro');
