@@ -11,7 +11,7 @@
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 .title{margin:0 0 14px;font-family:var(--font-resolute-serif),"Noto Serif JP",serif;font-size:clamp(19px,5.6vw,23px);font-weight:500;line-height:1.5;color:#f1ece1}
 .lines{margin:0;font-size:12.5px;line-height:1.9;color:var(--sub,#9aa8b8)}
-.lines span{display:block;overflow-wrap:anywhere}
+.lines>span{display:block;overflow-wrap:anywhere}
 .box{width:100%;margin:26px 0 0;padding:4px 14px;border:1px solid #243149;border-radius:14px;background:#0f1828;font-size:13px}
 .box div{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
 .box div+div{border-top:1px solid #1e2a3d}

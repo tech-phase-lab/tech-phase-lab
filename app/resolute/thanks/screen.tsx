@@ -6,6 +6,7 @@ import theme from "../diagnosis.module.css";
 import { THANKS } from "./copy";
 import { thanksDelay, thanksStep, type Phase } from "./logic";
 import styles from "./styles.module.css";
+import Phrases from "../../research/phrases";
 
 function amount(order: LiveOrder | null, en: boolean) {
   if (!order) return "—";
@@ -72,7 +73,8 @@ export default function ThanksScreen({ orderId, language, guest, cancelled, gid 
         <p className={styles.word}>RESOLUTE</p>
         {mark}
         <h1 className={styles.title}>{title}</h1>
-        <p className={styles.lines}>{lines.map(line => <span key={line}>{line}</span>)}</p>
+        {/* The mail line breaks only between phrases (360px left 「した」 alone, owner rule: no line of 1–3 characters). */}
+        <p className={styles.lines}>{lines.map(line => <span key={line}>{!en && order?.email && line === c.paid.mailTo(order.email) ? <Phrases text={line} /> : line}</span>)}</p>
         {!failed && <dl className={styles.box} data-order-box="">
           <div><dt>{c.box.product}</dt><dd>RESOLUTE</dd></div>
           <div><dt>{c.box.paid}</dt><dd>{amount(order, en)}</dd></div>

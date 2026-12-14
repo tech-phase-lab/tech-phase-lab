@@ -72,6 +72,17 @@
 .page .link{display:block;width:100%;margin-top:14px;padding:8px 0;border:0;background:none;text-align:center;font:inherit;font-size:13px;color:#a9b6c6;cursor:pointer}
 .page .link:disabled{opacity:.4;cursor:not-allowed}
 .page .res{padding:16px;border-radius:20px;border:1px solid #5a3a20;background:linear-gradient(160deg,#18110b,#0e1118 65%)}
+/* RESOLUTE card stop guide (owner, Dec 14: the same as PRO's CardStopGuide, card-stop-1214 / #1431), in the RESOLUTE card's gold. */
+.page .resStop{margin-top:14px;text-align:center}
+.page .resStopTitle{margin:0;font-size:16px;font-weight:700;line-height:1.5;color:var(--gold-l)}
+.page .resStopText{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:#a9b6c6}
+.page .resStopBox{display:flex;flex-direction:column;align-items:center;gap:8px;margin:20px 0 0;padding:14px 12px;border:1px solid #5a3a20;border-radius:14px}
+.page .resStopLabel{font-size:12px;color:#8c95a8}
+.page .resStopRow{display:flex;align-items:center;justify-content:center;gap:12px}
+.page .resStopNumber{font-size:22px;font-weight:700;letter-spacing:.04em;color:#e8edf3}
+.page .resStopCopy{flex:none;padding:6px 12px;border:0;border-radius:999px;background:#e6c47a;color:#1d1608;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.page .resStopCopy:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.page .link.resStopForm{margin-top:18px}
 .page .resHead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
 .page .resIcon{width:44px;height:44px;border-radius:14px;border:1px solid #6b4528;background:rgba(240,178,124,.08);display:flex;align-items:center;justify-content:center}
 .page .resName{flex:1;font:700 15px "JetBrains Mono",monospace;letter-spacing:.16em;color:#f0b27c}
