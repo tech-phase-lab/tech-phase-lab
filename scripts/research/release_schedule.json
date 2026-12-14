@@ -751,6 +751,23 @@
       "titleJa": "米国CPI（消費者物価指数）"
     },
     {
+      "id": "orcl-fq2-2027-call-close",
+      "kind": "earnings",
+      "ticker": "ORCL",
+      "phase": "release",
+      "at": "2026-12-14T21:00:00.000Z",
+      "titleJa": "Oracle 決算（米国市場終了後）",
+      "approximate": true
+    },
+    {
+      "id": "orcl-fq2-2027-call",
+      "kind": "earnings",
+      "ticker": "ORCL",
+      "phase": "call",
+      "at": "2026-12-14T22:00:00.000Z",
+      "titleJa": "Oracle 決算説明会（2027年度Q2）"
+    },
+    {
       "id": "ppi-2026-12-15",
       "kind": "economic",
       "indicator": "ppi",
