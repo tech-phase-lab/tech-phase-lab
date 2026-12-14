@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {todayView,todayViewWithAi,TODAY_HEADLINES} from '../lib/resolute/today-tasks.ts';
+import {todayView,todayViewWithAi,taskFits,TODAY_HEADLINES} from '../lib/resolute/today-tasks.ts';
 import {runTodayPlanJob,withReached} from '../services/resolute-api/today-plan-job.mjs';
 import {createReviewSamplePlan} from '../lib/resolute/review-sample.ts';
 import {OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID} from '../lib/membership/entitlements.ts';
@@ -71,4 +71,72 @@ test('the stored checks always carry the reached lines (the model may leave one 
  assert.deepEqual(checks,[buyCheck,strip(ok)]);
  assert.deepEqual(withReached([buyCheck],[fact]),[buyCheck],'not twice');
  const v=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,checks));assert.equal(v.kind,'buy');assert.equal(v.source,'ai');
+});
+
+test('the rows read the card\'s own data first: a still day keeps its wait row, with an AI plan of the same day or another',()=>{
+ const card={...input,stocks:[{symbol:'NVDA',fromReferencePct:6.2}]};
+ const fixed=todayView(card);assert.equal(fixed.kind,'still');
+ const rows=v=>v.tasks.map(t=>t.text.ja);
+ assert.deepEqual(rows(fixed),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ const same=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
+ assert.equal(same.source,'ai');assert.deepEqual(same.tasks,fixed.tasks);assert.equal(same.tasks[1].value.ja,fixed.tasks[1].value.ja);
+ // A plan's check for a stock the card already has a price for does not replace the card's price.
+ const other=todayViewWithAi({...card,news:[{stars:3,changePercent:-1}]},ai(TODAY_HEADLINES.still,[{...buyCheck,state:'ok'}],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
+ assert.deepEqual(rows(other),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ // A buy-more day the card's prices do not show: the plan's reached stock, the card's price kept for the other rows.
+ const buy=todayViewWithAi(card,ai(TODAY_HEADLINES.buy,[buyCheck]));
+ assert.equal(buy.kind,'buy');assert.equal(buy.tasks[0].text.ja,'NVDAを5万円買い増す');
+});
+
+// Owner, Dec 14: the three rows are chosen each day by the job among the card's own action rows (by id); the card builds them.
+const stillCard={...input,stocks:[{symbol:'NVDA',fromReferencePct:6.2}],estimate:{allowedDropPct:30,estimatedChangePct:1.3,remainingPct:31.3}};
+const stillLine={ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'};
+const rowsOf=v=>v.tasks.map(t=>[t.id,t.text.ja,t.value?.ja??(t.href||t.list?'›':'')]);
+test('chosen rows: built from the card\'s data in the job\'s order; another day\'s choice gives other rows',()=>{
+ const monday=todayViewWithAi(stillCard,{...ai(TODAY_HEADLINES.still,[],stillLine),tasks:['wait','reserve','hold-off']});
+ assert.deepEqual(rowsOf(monday),[['wait','NVDAは−5%まで待つ','あと10.5%'],['reserve','生活費には手を付けない','6か月分'],['hold-off','買わない条件を確かめる','›']]);
+ const tuesday=todayViewWithAi(stillCard,{...ai(TODAY_HEADLINES.still,[],stillLine),tasks:['story','cap','down-page']});
+ assert.deepEqual(rowsOf(tuesday).map(r=>r[0]),['story','cap','down-page']);
+ assert.equal(tuesday.tasks[0].href,'/resolute/news?story=a1');
+ for(const t of [...monday.tasks,...tuesday.tasks])assert.equal(taskFits(t.text,t.value,!!t.href||!!t.list),true);
+});
+test('chosen rows: an unknown id or a row without material is skipped and the day\'s own rows fill the rest; no plan: the fixed rows',()=>{
+ const fixed=todayView(stillCard);
+ assert.deepEqual(rowsOf(fixed).map(r=>r[0]),['story','wait','down-page']);
+ const v=todayViewWithAi(stillCard,{...ai(TODAY_HEADLINES.still,[],stillLine),tasks:['buy-now','ratio','reserve']});
+ assert.deepEqual(rowsOf(v).map(r=>r[0]),['reserve','story','wait']);
+ const none=todayViewWithAi(stillCard,{...ai(TODAY_HEADLINES.still,[],stillLine),tasks:['ratio','budget-x']});
+ assert.deepEqual(none.tasks,fixed.tasks);
+ assert.deepEqual(todayViewWithAi(stillCard,null),fixed);
+ // A stored fallback (not AI words) never chooses rows.
+ assert.deepEqual(todayViewWithAi(stillCard,{...ai(TODAY_HEADLINES.still,[],stillLine),source:'fixed',tasks:['reserve']}),fixed);
+});
+test('job: the model chooses the rows by id among the card\'s candidates (owner accounts); unknown ids are dropped',async t=>{
+ const boot=new PGlite();await boot.exec('CREATE DATABASE resolute');const data=await boot.dumpDataDir();await boot.close();
+ const db=new PGlite({database:'resolute',loadDataDir:data});t.after(()=>db.close());
+ for(const f of ['001_entitlements.sql','002_plans.sql','003_plan_answers_fx.sql','004_notification_settings.sql','009_risk.sql','014_payments_live.sql'])await db.exec(sql(f));
+ await db.exec('SET search_path = resolute');await db.exec(readFileSync(new URL('../scripts/resolute/thermometer-schema.sql',import.meta.url),'utf8'));await db.exec('SET search_path = DEFAULT');
+ await db.exec(sql('027_today_plans.sql'));
+ await db.query('INSERT INTO resolute.resolute_thermometer_snapshots(session_date,snapshot) VALUES($1,$2::jsonb)',[SESSION,JSON.stringify({asOf:SESSION,nas100:reading('nas100'),sox:reading('sox'),vix:{status:'unavailable',reason:'provider-error'},moves:{},shock:{}})]);
+ const {answers,fx,...rest}=createReviewSamplePlan();
+ // Monday's edition with a ★3 story: a 「むやみに動かない」 day, whose rows are candidates.
+ const story={id:'e'.repeat(64),url:'https://example.com/1214',publishedAt:'2026-12-14T00:00:00Z',stars:3,quoteId:null,
+  market:{index:'sox',session:SESSION,reading:{from:'2026-12-10',nas100:{changePercent:-0.4,multiple:0.5,same:60,total:100},sox:{changePercent:-0.9,multiple:0.6,same:30,total:40},fearChange:1}},
+  pick:{source:'auto'},ja:{title:'半導体株が小動き',source:'Example',content:'半導体株は小動きでした。',date:'2026-12-14'},en:{title:'Chip stocks steady',source:'Example',content:'Chip stocks were steady.',date:'2026-12-14'}};
+ await db.query("INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES('2026-12-14','ready',$1::jsonb,'2026-12-13T23:22:00Z')",[JSON.stringify([story])]);
+ const owners=[OWNER_ACCOUNT_ID,PRODUCTION_OWNER_ACCOUNT_ID];
+ for(const id of owners)await db.query("INSERT INTO resolute.plans(clerk_user_id,revision,plan,created_at,updated_at) VALUES($1,1,$2::jsonb,'2026-11-21T03:00:00Z','2026-11-21T03:00:00Z')",[id,JSON.stringify({...rest,answers,fx})]);
+ const inputs=[];
+ const model=async input=>{inputs.push(input);const ids=input.taskCandidates.map(c=>c.id);
+  return {output:{headline:{ja:'x',en:'x'},body:{ja:['今日は自分のルールを確かめる日です。','決めたとおりに確かめます。'],en:['Today is a day to check your own rules.','Check them as you decided.']},checks:[],
+   tasks:['not-a-row',ids.at(-1),ids[0],ids.at(-1)]},usage:null};};
+ const report=await runTodayPlanJob({pool:db,now:new Date('2026-12-13T23:40:00Z'),model,bars:async()=>[],source:'live',log:()=>{}});
+ assert.equal(report.ai,2);assert.equal(report.notEntitled,0);assert.equal(inputs.length,2);
+ const candidates=inputs[0].taskCandidates.map(c=>c.id);
+ assert.ok(candidates.length>=1);assert.ok(Array.isArray(inputs[0].dayTasks));
+ for(const id of owners){
+  const row=(await db.query('SELECT plan FROM resolute.today_plans WHERE clerk_user_id=$1',[id])).rows[0];
+  const expected=[...new Set([candidates.at(-1),candidates[0]])];
+  assert.deepEqual(row.plan.tasks,expected);
+ }
 });

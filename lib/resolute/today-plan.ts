@@ -11,7 +11,10 @@ export type TodayPlan = {
   body: Copy;                // 2-4 lines
   checks: TodayCheck[];      // 0-3 items
   estimate?: { allowedDropPct: number; estimatedChangePct: number; remainingPct: number } | null; // §5, only for members with q08
+  tasks?: string[];          // the day's action rows the job chose, by id (lib/resolute/today-tasks.ts TODAY_TASK_IDS), 0-3
 };
+/** A stored choice of action rows: at most three distinct row ids (the card ignores an id it does not know). */
+export const validTaskIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 3 && new Set(v).size === v.length && v.every(x => typeof x === "string" && /^[a-z][a-z-]{0,15}$/.test(x));
 
 /** How the body speaks of numbers (owner, Nov 26 §4), part of the AI's instructions (services/resolute-api/today-plan-job.mjs) and
  * checked by today-plan-validate.ts (wordingIssue). A day's move and the position from the member's base are different numbers. */
@@ -160,6 +163,7 @@ export function parseTodayPlanResponse(value: unknown): TodayPlan | null {
   if (!p.checks.every(c => c && copy(c.label) && copy(c.rule) && copy(c.today) && (c.state === "ok" || c.state === "reached"))) return null;
   const e = p.estimate;
   if (!(e === undefined || e === null || finitePct(e.allowedDropPct) && finitePct(e.estimatedChangePct) && finitePct(e.remainingPct))) return null;
+  if (p.tasks !== undefined && !validTaskIds(p.tasks)) return null;
   return { date: p.date, source: p.source, direction: p.direction, headline: { ja: p.headline.ja, en: p.headline.en }, body: { ja: p.body.ja, en: p.body.en },
-    checks: p.checks.map(c => ({ label: { ...c.label }, rule: { ...c.rule }, today: { ...c.today }, state: c.state })), estimate: e ?? null };
+    checks: p.checks.map(c => ({ label: { ...c.label }, rule: { ...c.rule }, today: { ...c.today }, state: c.state })), estimate: e ?? null, ...(p.tasks ? { tasks: [...p.tasks] } : {}) };
 }
