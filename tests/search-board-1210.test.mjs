@@ -24,7 +24,7 @@ test("stock search: the chosen card shows its price at once from the row, and ne
 
 test("stock search: the route and a theme still open a stock without a row quote (navigate flag unchanged)", () => {
   const directory = read("app/research/stocks/stock-directory.tsx");
-  assert.match(directory, /async function selectStock\(entry: StockDirectoryEntry, navigate: boolean \| CardQuote = true\)/);
+  assert.match(directory, /async function selectStock\(entry: StockDirectoryEntry, navigate: boolean \| CardQuote = true, searchQuery = query\)/);
   assert.match(directory, /void selectStock\(entry, false\)/);
   assert.match(directory, /const rowQuote = typeof navigate === "object" \? navigate : undefined;/);
 });

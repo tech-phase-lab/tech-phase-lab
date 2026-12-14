@@ -74,15 +74,16 @@ test('typing an exact ticker shows its one result instead of opening it',async t
  assert.doesNotMatch(h.url(),/stock=/);assert.equal(h.requests.filter(r=>/ticker=/.test(r.url)).length,0);
  assert.equal(h.nodes().filter(n=>n.type==='div'&&n.props.hidden===true).length,0,'the results screen is showing');
 });
-test('the slim field: typing returns to results, × clears to the first screen',async t=>{
+// Owner, Dec 14: the slim field is edited in place: typing keeps the chosen stock open (its matches show under the field), × empties the field there.
+test('the slim field: typing stays on the stock, × clears the field in place',async t=>{
  const h=harness(t);await h.runSearch();h.open();
  const slim=()=>h.nodes().filter(n=>n.type==='input').at(0);
  assert.equal(slim().props.value,'VST','the slim field shows the chosen ticker, not the query');
  slim().props.onChange({target:{value:'VSX'}});h.render();
- assert.equal(new URL(h.url(),'https://example.test').searchParams.get('stock'),null);
- assert.equal(h.nodes().filter(n=>n.type==='div'&&n.props.hidden===true).length,0,'typing switches back to the results screen');
- await h.runSearch();h.open();
+ assert.equal(slim().props.value,'VSX');
+ assert.equal(new URL(h.url(),'https://example.test').searchParams.get('stock'),'VST:2:NYSE','typing keeps the stock open');
+ assert.ok(h.nodes().filter(n=>n.type==='div'&&n.props.hidden===true).length>=2,'the results screen stays folded away');
  const clear=h.nodes().find(n=>n.type==='button'&&n.props['aria-label']==='入力を消す');clear.props.onClick();h.render();
- assert.equal(h.url(),'/research/stocks');
- assert.equal(h.nodes().filter(n=>n.props?.results&&n.props?.onSelect).length,0,'no results under an empty query');
+ assert.equal(slim().props.value,'');
+ assert.equal(new URL(h.url(),'https://example.test').searchParams.get('stock'),'VST:2:NYSE');
 });

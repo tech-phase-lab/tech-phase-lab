@@ -56,17 +56,20 @@ async function secHtml(url: string) {
   return html;
 }
 
-/** The parsed SEC list, kept by this server for ten minutes (speed, owner Dec 14: search results slow to appear): each search no longer
- * parses the 10,000 companies again, and the search's own filtered list (searchListedDirectory) is built once for it. */
-let held: { at: number; entries: Promise<ReturnType<typeof parseSecDirectory>> } | null = null;
 async function directory() {
+  return parseSecDirectory(await secJson(directoryUrl, 86_400));
+}
+/** The SEC list for a search (speed, owner Dec 14: search results slow to appear), kept by this server for ten minutes: each search no longer
+ * parses the 10,000 companies again, and 銘柄検索's own filtered list (searchListedDirectory) is built once for it. A stock's profile still
+ * reads the list each time. */
+let held: { at: number; entries: Promise<ReturnType<typeof parseSecDirectory>> } | null = null;
+function searchEntries() {
   if (held && Date.now() - held.at < 10 * 60_000) return held.entries;
-  const entries = secJson(directoryUrl, 86_400).then(parseSecDirectory);
+  const entries = directory();
   held = { at: Date.now(), entries };
   entries.catch(() => { if (held?.entries === entries) held = null; });
   return entries;
 }
-
 function monitorEndpoint() {
   const value = process.env.RESEARCH_MONITOR_URL;
   if (!value) return null;
@@ -116,7 +119,7 @@ export async function GET(request: Request) {
   const ticker = normalizeTicker(url.searchParams.get("ticker") ?? "");
   const query = (url.searchParams.get("q") ?? "").slice(0, 80);
   try {
-    const entries = await directory();
+    const entries = ticker ? await directory() : await searchEntries();
     if (ticker) {
       const entry = entries.find((item) => item.ticker === ticker);
       if (!entry) return Response.json({ ok: false, error: "ticker-not-found", source: directoryUrl }, { status: 404 });
