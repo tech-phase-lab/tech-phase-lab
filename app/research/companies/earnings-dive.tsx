@@ -149,7 +149,6 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
   </section>;
 }
 
-const COMPANY_OUTLOOK: Copy = { ja: "会社見通し", en: "Company outlook" };
 const MU_MARGIN: Copy = { ja: "調整後粗利益率", en: "Adj. gross margin" }, MU_EPS: Copy = { ja: "調整後EPS", en: "Adjusted EPS" };
 /** What the dive needs from MU's live snapshot (WatchEarnings) or from a reviewed lib/research/dives/<TICKER>.json. */
 export type DiveLive = { period: string; releasedOn: string; publicAt?: string | null; dive: Dive | null };
@@ -165,8 +164,11 @@ type Props = {
   marginLabel?: Copy; epsLabel?: Copy;
   /** The note under the outlook tile; a figure Tech Phase derived (CRWV's implied quarter) must not be called the company's own. */
   outlookNote?: Copy;
+  /** The PRO deep analysis of this company's release, shown at the end of this section (owner, Dec 14: one deep-dive section, at the
+   * bottom of the stock page). */
+  analysis?: React.ReactNode;
 };
-export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS, outlookNote }: Props) {
+export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS, outlookNote, analysis }: Props) {
   const ja = lang === "ja";
   const dive = live?.dive ?? null, numbers = dive?.numbers ?? null, summary = dive?.summary ?? null;
   const period = /^FQ([1-4]) (20\d{2})$/.exec(live?.period ?? "");
@@ -190,14 +192,14 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
   if (!unlocked) return <section className={styles.dive}>{header}<p className={styles.lock}><Link href="/research/account">{ja ? "ログイン・プランを確認" : "Sign in / View your plan"} →</Link></p></section>;
   if (!numbers) return <section className={styles.dive} aria-busy="true">{header}
     <div className={styles.pills}><span className={`${styles.pill} ${styles.wait}`}><i />{ja ? "準備中" : "Coming soon"}</span><span className={`${styles.pill} ${styles.wait}`}><i />{ja ? "まとめ 確認中" : "Summary checking"}</span></div>
-    <p className={styles.checking} role="status">{ja ? "準備中" : "Coming soon"}</p></section>;
+    <p className={styles.checking} role="status">{ja ? "準備中" : "Coming soon"}</p>{analysis}</section>;
   const tiles: { label: string; value: string; unit: string; note: string; tone?: string }[] = [
     { label: ja ? "売上高" : "Revenue", value: ja ? diveScaled(numbers.revenue.current, currency, lang) : diveMoney(numbers.revenue.current, currency, lang), unit: ja ? diveUnit(currency, lang) : "",
       note: ja ? `前期比 ${pctText((numbers.revenue.current / numbers.revenue.previous - 1) * 100)}` : `${pctText((numbers.revenue.current / numbers.revenue.previous - 1) * 100)} QoQ`, tone: numbers.revenue.current >= numbers.revenue.previous ? "up" : "down" },
     ...(numbers.adjustedEPS != null ? [{ label: epsLabel[lang], value: ja ? perShare(numbers.adjustedEPS).replace(/[^\d.,−]+$/, "") : perShare(numbers.adjustedEPS), unit: ja ? perShare(numbers.adjustedEPS).replace(/^[−\d.,]+/, "") : "",
       note: numbers.epsEstimate ? (ja ? `予想比 ${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)}` : `${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)} vs. est.`) : "", tone: "up" }] : []),
     ...(numbers.guidance ? [{ label: ja ? "次期の見通し" : "Next quarter", value: range(numbers.guidance.low, numbers.guidance.high),
-      unit: ja ? `${diveUnit(currency, lang)}(売上)` : "", note: (outlookNote ?? COMPANY_OUTLOOK)[lang] }] : []),
+      unit: ja ? diveUnit(currency, lang) : "", note: outlookNote?.[lang] ?? "" }] : []),
   ];
   // On a phone the numbers keep one size across the tiles, small enough that the widest piece fits its column (display audit, Dec 7).
   const tilesStyle = { gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, "--fit-chars": Math.max(...tiles.map(tile => tileChars(tile.value))) } as React.CSSProperties;
@@ -219,5 +221,6 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     {summary?.cards.caution && <Caution card={summary.cards.caution} numbers={numbers} marginLabel={marginLabel} lang={lang} />}
     {summary?.cards.next && <Next card={summary.cards.next} numbers={numbers} currency={currency} lang={lang} />}
     {failed && <p className={styles.checking}>{ja ? "更新を完了できていない項目があります。" : "Some updates are incomplete."}</p>}
+    {analysis}
   </section>;
 }

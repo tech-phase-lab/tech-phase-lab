@@ -46,7 +46,8 @@ test("the tour's samples never ask the network: no fetch, no API address, no Nex
   // The real components the samples reuse read nothing in sample mode.
   const activity = read("../app/research/companies/company-activity.tsx");
   assert.equal((activity.match(/useEffect\(\(\) => \{\n(?:    \/\/[^\n]*\n)*    if \(!live\) return;/g) ?? []).length, 2, "news monitor: neither poller starts in a sample");
-  assert.match(activity, /\{live && <DeepAnalysisPanel /);
+  // The deep analysis moved into the stock page's deep-dive section (owner, Dec 14); the sample's monitor never drew one.
+  assert.doesNotMatch(activity, /DeepAnalysisPanel/);
   assert.match(activity, /if \(live\) markSeen\(ticker\)/);
   assert.match(read("../app/research/price/quote-card.tsx"), /const open = link && <Link/);
   // The 「新着 N」 tag is back (owner, Dec 8); the tour's sample (onOpen) still reads nothing: the hook is disabled for it.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { calendarDateKey, dateOnlyShownEvents, selectDateOnlyEvents, calendarShownEvents, selectCalendarEvents, resultPosted, type CalendarEvent, type ReportedRow } from "@/lib/research/calendar";
 import { useCalendarClock } from "../use-calendar-clock";
 import { shortCalendarTitle } from "@/lib/research/calendar-title";
@@ -105,10 +105,30 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     </section>
     </div>}
     <section className={styles.section}>
-      <details className={calendarStyles.coverage}>
-        <summary><span>{t("決算の追跡対象", "Earnings coverage")} · {coverage.length}{t("社", " companies")}</span></summary>
-        <div className={calendarStyles.coverageList} tabIndex={0} role="region" aria-label={t("決算の追跡対象一覧", "Companies covered")}><ul>{coverage.map((company) => <li key={company.ticker}><a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.name}</a></li>)}</ul></div>
-      </details>
+      <CoverageFold label={`${t("決算の追跡対象", "Earnings coverage")} · ${coverage.length}${t("社", " companies")}`} listLabel={t("決算の追跡対象一覧", "Companies covered")} />
     </section>
   </ResearchToolShell>;
+}
+
+/** 決算の追跡対象: the list opens upward, above its toggle, and the toggle keeps its place on the screen, so the opened list is in view
+ * without scrolling (owner, Dec 14: it opened downward at the foot of the page). */
+function CoverageFold({ label, listLabel }: { label: string; listLabel: string }) {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef<number | null>(null);
+  const id = useId();
+  useLayoutEffect(() => {
+    const top = before.current;
+    before.current = null;
+    if (top === null || !toggle.current) return;
+    window.scrollBy(0, toggle.current.getBoundingClientRect().top - top);
+    // Near the top of the screen there is no room above: the list's top is brought just under the page header.
+    const listTop = list.current?.getBoundingClientRect().top;
+    if (open && listTop !== undefined && listTop < 72) window.scrollBy(0, listTop - 72);
+  }, [open]);
+  return <div className={`${calendarStyles.coverage} ${open ? calendarStyles.coverageOpen : ""}`}>
+    {open && <div ref={list} id={id} className={calendarStyles.coverageList} tabIndex={0} role="region" aria-label={listLabel}><ul>{coverage.map((company) => <li key={company.ticker}><a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.name}</a></li>)}</ul></div>}
+    <button ref={toggle} type="button" className={calendarStyles.coverageToggle} aria-expanded={open} aria-controls={id} onClick={() => { before.current = toggle.current?.getBoundingClientRect().top ?? null; setOpen(!open); }}><span>{label}</span></button>
+  </div>;
 }

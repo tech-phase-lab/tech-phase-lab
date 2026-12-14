@@ -14,6 +14,7 @@ import CompanyActivity from './company-activity';
 import EarningsDive from './earnings-dive';
 import styles from './mu-watch.module.css';
 import ProTag from '../pro-experience/pro-tag';
+import DeepAnalysisPanel from '../deep-analysis-panel';
 
 type Facts={ticker:string;name:string;quoteTicker:string};
 /** A company page: the reviewed deep dive from lib/research/dives/<TICKER>.json when it exists, else the legacy cards (the fallback). */
@@ -25,7 +26,9 @@ export default function CompanyWatch({companies,watch,dive,live=null,titles,stal
   <header className={styles.heading}><h1>{name}</h1></header>
   <QuoteCard ticker={facts.quoteTicker||facts.ticker} variant="gauge" from="watch" name={facts.name} initial={initialCard} initialNow={initialNow}/>
   <CompanyActivity key={facts.ticker} ticker={facts.ticker} lang={lang}/>
-  {dive?<DiveEarnings view={dive} live={live} lang={lang} stale={stale} ownerNotice={ownerNotice}/>:watch&&<WatchEarnings watch={watch} titles={titles} lang={lang} stale={stale} ownerNotice={ownerNotice}/>}
+  {/* The PRO deep analysis sits inside the one 決算の深掘り section at the bottom, below the price card and the news monitor (owner,
+   * Dec 14); it was drawn above the news monitor by CompanyActivity and repeated the section below. */}
+  {dive?<DiveEarnings view={dive} live={live} lang={lang} stale={stale} ownerNotice={ownerNotice} analysis={<DeepAnalysisPanel lang={lang} ticker={facts.ticker} kind="earnings" embedded/>}/>:watch&&<WatchEarnings watch={watch} titles={titles} lang={lang} stale={stale} ownerNotice={ownerNotice} analysis={<DeepAnalysisPanel lang={lang} ticker={facts.ticker} kind="earnings" embedded/>}/>}
  </ResearchToolShell>;
 }
 /** 直近決算, or, when the site already knows a newer release than the one shown, a dated heading that does not call it the latest. */
@@ -39,7 +42,7 @@ function LatestHeading({period,stale,ownerNotice,ticker,lang}:{period:string;sta
 }
 /** `live`: a newer quarter read from the company's release (lib/research/company-earnings-live.ts) for the top of the section; the
  * deep dive below keeps the file's quarter, which its own header names. */
-function DiveEarnings({view,live,stale,ownerNotice,lang}:{view:CompanyDiveView;live:LiveRelease|null;stale:NewerReport|null;ownerNotice:boolean;lang:'ja'|'en'}){
+function DiveEarnings({view,live,stale,ownerNotice,lang,analysis}:{view:CompanyDiveView;live:LiveRelease|null;stale:NewerReport|null;ownerNotice:boolean;lang:'ja'|'en';analysis?:React.ReactNode}){
  const ja=lang==='ja';const paid=view.dive;
  const top=live?{period:live.period,releasedOn:live.releasedOn,periodEnd:null,tiles:live.tiles}:view;
  const sources=live?[{url:live.sourceUrl,title:live.publisher},...view.sources.filter(s=>s.url!==live.sourceUrl)]:view.sources;
@@ -53,16 +56,20 @@ function DiveEarnings({view,live,stale,ownerNotice,lang}:{view:CompanyDiveView;l
   <EarningsDive lang={lang} name={view.name} ticker={view.ticker} unlocked={!!paid} failed={false} history={paid?.history??[]}
    live={{period:view.period,releasedOn:view.releasedOn,dive:paid?{numbers:paid.numbers,summary:paid.summary,summaryAt:null,failed:false}:null}}
    currency={view.currency} periodQuarter={view.periodQuarter} reviewedOn={view.reviewedOn} marginLabel={view.labels.margin} epsLabel={view.labels.eps}
-   outlookNote={/^Implied\b/.test(view.labels.guidanceNote??'')?{ja:'通期予想から算出',en:'Derived from full-year guidance'}:undefined}/>
+   outlookNote={/^Implied\b/.test(view.labels.guidanceNote??'')?{ja:'通期予想から算出',en:'Derived from full-year guidance'}:undefined} analysis={analysis}/>
   {/* Japanese first, with the English original folded (member audit P06, Dec 8); a file without a Japanese note keeps the English line. */}
   {paid&&view.labels.guidanceNote&&(ja&&view.labels.guidanceNoteJa
-   ?<><p className={styles.dates}>次期の見通しの算出方法：{view.labels.guidanceNoteJa}</p><details className={styles.sources}><summary>算出方法の英語原文</summary><p lang="en">{view.labels.guidanceNote}</p></details></>
+   ?<p className={styles.dates}>次期の見通しの算出方法：{view.labels.guidanceNoteJa}</p>
    :<p className={styles.dates}>{ja?'次期の見通しの算出方法（会社資料の記載・英語）：':'Guidance basis: '}{view.labels.guidanceNote}</p>)}
+  {/* The two folds side by side on one row; an opened one takes the full width (owner, Dec 14: PLTR). */}
+  <div className={styles.folds}>
+  {paid&&view.labels.guidanceNote&&ja&&view.labels.guidanceNoteJa&&<details className={styles.sources}><summary>算出方法の英語原文</summary><p lang="en">{view.labels.guidanceNote}</p></details>}
   <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${view.reviewedOn}）`:`Source: company earnings materials (${view.reviewedOn}).`}</p>{sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?`単位：${view.currency==='USD'?'ドル':view.currency==='EUR'?'ユーロ':view.currency==='TWD'?'台湾ドル':'韓国ウォン'}`:`Unit: ${view.currency}`}</p></details>
+  </div>
  </>;
 }
 /** The latest results and the earnings deep dive (also shown by the PRO feature tour's fixed sample). */
-export function WatchEarnings({watch,titles,lang,stale=null,ownerNotice=false}:{watch:WatchView;titles:Copy[];lang:'ja'|'en';stale?:NewerReport|null;ownerNotice?:boolean}) {
+export function WatchEarnings({watch,titles,lang,stale=null,ownerNotice=false,analysis=null}:{watch:WatchView;titles:Copy[];lang:'ja'|'en';stale?:NewerReport|null;ownerNotice?:boolean;analysis?:React.ReactNode}) {
  const ja=lang==='ja';
  return <>
   <LatestHeading period={watch.period} stale={stale} ownerNotice={ownerNotice} ticker={watch.ticker} lang={lang}/>
@@ -70,6 +77,7 @@ export function WatchEarnings({watch,titles,lang,stale=null,ownerNotice=false}:{
   <section className={styles.numbers} aria-label={ja?'今回の決算':'Quarterly results'}>{watch.tiles.map(t=><div key={t.label.en}><span>{t.label[lang]}</span><strong>{t.value[lang]}</strong><small>{t.note[lang]}</small></div>)}</section>
   <div className={styles.sectionTitle}><h2>{ja?'決算の深掘り':'Earnings Deep Dive'}</h2><ProTag/></div>
   <div className={styles.grid}>{titles.map((title,i)=>{const card=watch.cards?.[i];return <section className={styles.card} key={title.en}><div className={styles.cardTitle}><span>0{i+1}</span><h3>{title[lang]}</h3></div>{card?<><h4>{card.headline[lang]}</h4><ul>{card.points.map(p=><li key={p.en}>{p[lang]}</li>)}</ul><details><summary>{ja?'詳しい解説':'Details & sources'}</summary><p>{card.detail[lang]}</p>{watch.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{ja?'原典を確認（英語）':'Official source'} </a>)}<small>{ja?'参照：決算発表・数値表・会社見通し':card.sourceSection}</small></details></>:<div className={styles.lock}><span aria-hidden="true">🔒</span><p>{ja?'PROで分析を読む':'Read the full analysis with PRO'}</p></div>}</section>})}</div>
+  {analysis}
   {!watch.cards&&<p className={styles.upgrade}><Link href="/research/account">{ja?'ログイン・プランを確認':'Sign in / View your plan'} →</Link></p>}
   <details className={styles.sources}><summary>{ja?'資料・更新について':'Sources & updates'}</summary><p>{ja?`出典：会社の決算資料（${watch.reviewedOn}）`:`Source: company earnings materials (${watch.reviewedOn})`}</p>{watch.sources.map(s=><p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}<p>{ja?'B＝10億・M＝100万・T＝1兆':'B = billion · M = million · T = trillion'}</p></details>
  </>;
