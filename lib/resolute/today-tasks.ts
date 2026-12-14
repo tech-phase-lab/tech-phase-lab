@@ -236,8 +236,8 @@ function tasksFor(kind: TodayKind, input: TodayTaskInput, hits: TodayBuyItem[]):
 export function todayView(input: TodayTaskInput): TodayView {
   return viewOf(todayKind(input), input);
 }
-function viewOf(kind: TodayKind, input: TodayTaskInput): TodayView {
-  const hits = kind === "buy" ? buyHits(input) : [];
+function viewOf(kind: TodayKind, input: TodayTaskInput, buyItems?: TodayBuyItem[]): TodayView {
+  const hits = kind === "buy" ? buyItems ?? buyHits(input) : [];
   const line = describe(kind, input, hits);
   const tasks = tasksFor(kind, input, hits).filter((t): t is TodayTask => t !== null).map(fitted).filter((t): t is TodayTask => t !== null).slice(0, 3);
   return { kind, headline: TODAY_HEADLINES[kind], line: line && lineFits(line) ? line : null, tasks, source: "fixed" };
@@ -245,12 +245,12 @@ function viewOf(kind: TodayKind, input: TodayTaskInput): TodayView {
 
 /** The stocks an AI plan's checks say reached a line (today-plan-facts.ts checkFacts labels: 「Buy-more line −10% · NVDA」,
  * 「Rise level +20% · NVDA」), each with its position from the reference as the check's own figure (「−10.0%」). */
-const CHECK_LABEL = /^(?:Buy-more line −|Rise level \+)\d+(?:\.\d)?% · ([A-Z][A-Z0-9.]{0,9})$/;
-function reachedStocks(ai: TodayPlan): TodayInput["stocks"] {
+const CHECK_LABEL = /^(Buy-more line −|Rise level \+)(\d+(?:\.\d)?)% · ([A-Z][A-Z0-9.]{0,9})$/;
+function reachedStocks(ai: TodayPlan): (TodayInput["stocks"][number] & { buyLinePct: number | null })[] {
   return ai.checks.flatMap(c => {
     if (c.state !== "reached") return [];
-    const symbol = CHECK_LABEL.exec(c.label.en)?.[1], m = /^([+−]?)(\d+(?:\.\d+)?)%$/.exec(c.today.en);
-    return symbol && m ? [{ symbol, fromReferencePct: (m[1] === "−" ? -1 : 1) * Number(m[2]) }] : [];
+    const l = CHECK_LABEL.exec(c.label.en), m = /^([+−]?)(\d+(?:\.\d+)?)%$/.exec(c.today.en);
+    return l && m ? [{ symbol: l[3], fromReferencePct: (m[1] === "−" ? -1 : 1) * Number(m[2]), buyLinePct: l[1].startsWith("Buy") ? Number(l[2]) : null }] : [];
   });
 }
 
@@ -270,15 +270,20 @@ export function todayViewWithAi(input: TodayTaskInput, ai: TodayPlan | null | un
   const line = ja.length === en.length ? ja.map((l, i) => ({ ja: l, en: en[i] })).find(lineFits) : undefined;
   if (!line) return fixed;
   if (kind === fixed.kind) return { ...fixed, line, source: "ai" };
-  const reached = reachedStocks(ai), symbols = new Set(reached.map(s => s.symbol));
-  const day: TodayTaskInput = { ...input, stocks: [...input.stocks.filter(s => !symbols.has(s.symbol)), ...reached] };
+  // The rows read the card's own data first (prices, lines, story; owner, Dec 14: the wait row went missing). The plan's checks only
+  // add a stock the card has no price for, and the stocks of a buy-more day the card's prices do not show past a line.
+  const reached = reachedStocks(ai), priced = new Set(input.stocks.map(s => s.symbol));
+  const day: TodayTaskInput = { ...input, stocks: [...input.stocks, ...reached.filter(s => !priced.has(s.symbol)).map(({ symbol, fromReferencePct }) => ({ symbol, fromReferencePct }))] };
+  const own = buyHits(day), lines = [...(day.rules?.buyLines ?? [])];
+  const hits = own.length ? own : reached.flatMap(s => s.buyLinePct === null ? [] : [{ symbol: s.symbol, linePct: s.buyLinePct,
+    amount: ((l) => l && day.rules ? amountCopy(l.amount, day.rules.currency) : null)(lines.find(l => l.dropPct === s.buyLinePct)) }]);
   const { stars } = todayDirection(day.news), cap = day.lines.surgeCapPct;
   const shown = kind === "exit" ? day.lines.stopLossPct !== null
-    : kind === "buy" ? buyHits(day).length > 0
+    : kind === "buy" ? hits.length > 0
       : kind === "overbuy" ? day.thermometer?.band === 4 || cap !== null && day.stocks.some(s => s.fromReferencePct >= cap)
         : kind === "chase" || kind === "still" ? stars !== null
           : true;
-  return shown ? { ...viewOf(kind, day), line, source: "ai" } : fixed;
+  return shown ? { ...viewOf(kind, day, hits), line, source: "ai" } : fixed;
 }
 
 /** 今夜のひと息 is for a rough night, after a fall or a surge (lib/resolute/tonight.ts: 変わらないもの on a down night, 深呼吸 on an up
