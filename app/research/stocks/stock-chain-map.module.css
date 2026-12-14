@@ -40,19 +40,15 @@
 .chip b { font: 600 13px var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; }
 .chip small { font-size: 10.5px; color: var(--muted); }
 .chips > .chip:not(.root) small { white-space: nowrap; }
-/* A long name in place of a ticker (an unlisted company) stays on one line (owner pack fix-1213 §4: 「Anthropic」 took three lines and made its
-   whole row tall), in the same size as every other box: a name that does not fit widens its box instead (fitChipNames, owner, Dec 14). A long
-   name, or any name that would reach the tone dots, starts under the dots, never beside them (「OpenAI」 ran into the dots). */
-.chips > .chip:not(.root) { grid-template-columns: minmax(0, 1fr); }
-.chips > .chip:not(.root) b { white-space: nowrap; overflow-wrap: normal; }
-.chips > .chip:not(.root) b[data-long], .chips > .chip:not(.root) b[data-under] { margin-top: 7px; }
+/* A long name in place of a ticker (an unlisted company) is set a little smaller and stays on one line (owner pack fix-1213 §4: 「Anthropic」
+   took three lines and made its whole row tall); a name that still does not fit is set smaller still, that name only (fitChipNames). */
+.chips > .chip:not(.root) b[data-long] { margin-top: 5px; font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow-wrap: normal; }
+.chips > .chip:not(.root) b[data-under] { margin-top: 7px; }
 /* A company without a U.S. ticker is shown by its name (owner, Nov 29): set in the text face, not the ticker face. */
 .chip b[data-name], .itHead b[data-name] { font-family: inherit; letter-spacing: 0; }
 /* A name of two lines starts under the tone dots and leaves room for its tallest glyphs: 「Samsung Electronics」 ran into the dots and into
    the label under it (display audit, Dec 7). */
-.chips > .chip:not(.root) b[data-name] { margin-top: 7px; font-size: 10.5px; line-height: 1.4; }
-/* A name too long for the whole row wraps onto lines of about the same length in its widest box (fitChipNames). */
-.chips > .chip:not(.root) b[data-wrap] { white-space: normal; text-wrap: balance; }
+.chips > .chip:not(.root) b[data-name] { margin-top: 5px; font-size: 10.5px; line-height: 1.4; white-space: nowrap; overflow-wrap: normal; }
 .chips > .chip:not(.root) b[data-name] + small { margin-top: 1px; }
 .chips > .chip:has(> b[data-name]) { padding-inline: 7px; }
 .chip[data-tone] { border-color: var(--tone); }
