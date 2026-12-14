@@ -4,7 +4,8 @@ import Link from "next/link";
 import type { GroupFilter } from "@/lib/research/theme-definitions";
 import { PERIODS, type Period, type StockReturns } from "@/lib/research/theme-ranking";
 import { formatDisplay } from "@/lib/research/display-time";
-import { isLiveBasis, liveBasisClock } from "@/lib/research/theme-basis";
+import { isLiveBasis, liveBasisClock, themeMarketStatus } from "@/lib/research/theme-basis";
+import { useSecond } from "../price/use-minute";
 import { THEME_REQUEST_MS, fetchThemeData } from "@/lib/research/theme-fetch";
 import { useIdentityRefresh } from "../identity-provider";
 import styles from "./themes.module.css";
@@ -131,10 +132,14 @@ export function DivergingChart({ rows, ja, mono = false, onSelect }: { rows: Cha
   </section>;
 }
 
-/** Clock for the note under the chart, Japan time in Japanese and U.S. Eastern in English: "更新 23:19 JST · 米国市場 取引中 / 休場中". */
-export function updateNote(data: ThemeData, ja: boolean) {
-  const time = formatDisplay(data.fetchedAt || Date.now(), ja ? "ja" : "en", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return ja ? `更新 ${time} JST ・ 米国市場 ${data.marketOpen ? "取引中" : "休場中"}` : `Updated ${time} ET · U.S. market ${data.marketOpen ? "open" : "closed"}`;
+/** The update line under the chart, Japan time in Japanese and U.S. Eastern in English: "更新 23:19 JST ・ 米国市場 取引中" / "… ・ プレ開始まで 6:12:01".
+ * The market's state comes from the clock now (themeMarketStatus, the マーケット page's words and countdown), not from the time of the read. */
+export function UpdateLine({ data, ja }: { data: ThemeData; ja: boolean }) {
+  const now = useSecond();
+  const at = data.fetchedAt || now;
+  if (at === null) return null;
+  const time = formatDisplay(at, ja ? "ja" : "en", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return <p className={styles.updateLine}><span>{ja ? `更新 ${time} JST ・` : `Updated ${time} ET ·`}</span>{now !== null && <> <span>{themeMarketStatus(now, ja ? "ja" : "en")}</span></>}</p>;
 }
 
 export function useScrolledToEnd() {

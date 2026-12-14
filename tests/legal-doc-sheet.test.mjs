@@ -155,7 +155,10 @@ test('every purchase flow and its 特定商取引法 link use the sheet', () => 
   }
   const live = read('../app/resolute/checkout/live-screen.tsx');
   assert.doesNotMatch(live, /href=\{`\/commerce|href=\{termsHref/);
-  assert.match(read('../app/research/research-dashboard.tsx'), /<LegalLink doc="commerce" en=\{lang === "en"\}>/);
+  // Home footer (owner, 12/14): 特定商取引法 opens its page like 利用規約 and プライバシーポリシー next to it, not a sheet.
+  const home = read('../app/research/research-dashboard.tsx');
+  for (const path of ['terms', 'privacy', 'commerce']) assert.match(home, new RegExp(`<Link href="/${path}">`), path);
+  assert.doesNotMatch(home, /<LegalLink /);
 });
 
 test('owner access: the legal sheet is open to everyone, the owner accounts included, and gates nothing', () => {

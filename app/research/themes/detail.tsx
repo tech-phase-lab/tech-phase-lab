@@ -8,7 +8,7 @@ import { groupOf, themeById, type GroupFilter, type ThemeDefinition } from "@/li
 import { themeGroupParam, themeStockHref } from "@/lib/research/theme-return";
 import { rankThemes, type ThemeRow } from "@/lib/research/theme-ranking";
 import namesFile from "@/lib/research/theme-stock-names.json";
-import { BasisLine, DataProblem, DivergingChart, PeriodPills, signed, toneClass, updateNote, usePeriod, useThemeData } from "./parts";
+import { BasisLine, DataProblem, DivergingChart, PeriodPills, signed, toneClass, UpdateLine, usePeriod, useThemeData } from "./parts";
 import styles from "./themes.module.css";
 
 const names = namesFile as Record<string, { ja: string; en: string }>;
@@ -57,8 +57,8 @@ export default function ThemeDetailScreen({ id }: { id: string }) {
         ? <DivergingChart ja={ja} mono rows={priced.map(member => ({ id: member.ticker, value: member.value, href: themeStockHref(member.ticker, rankingGroup), name: member.ticker, sub: names[member.ticker]?.[ja ? "ja" : "en"] }))} />
         : <p className={styles.empty}>{t("この期間の株価データがありません。", "No price data for this period.")}</p>)}
       {state === "ready" && data && <div className={styles.fine}>
-        <p>{updateNote(data, ja)}</p>
-        <p>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
+        <UpdateLine data={data} ja={ja} />
+        <p className={styles.provider}>{t("提供：Twelve Data", "Data: Twelve Data")}</p>
       </div>}
     </>}
   </ResearchToolShell>;
