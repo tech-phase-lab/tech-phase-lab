@@ -231,7 +231,10 @@ export type SlotStore = {
  * cross-instance store has lost them (production, Nov 26: Vercel's runtime cache lost costly copies within hours). */
 /** `swr` (speed, Nov 26): when this slot has no copy yet but one of the two slots before has, the reader answers with that copy at once and
  * reads the new slot in the background (the same single read the request would have waited for: no extra provider call). */
-export type ReadSpec = { name: string; slotMs: number; staleMs: number; durable?: boolean; swr?: boolean };
+/** `settled` (watchlist-history-1214): for a key whose data cannot change any more (a stock's quote or bars after the trading day ended),
+ * the time from which a stored copy is final. A last good copy taken at or after it counts as this slot's copy: no provider read and no
+ * wait. null: the key still changes (it trades now, or trades around the clock). */
+export type ReadSpec = { name: string; slotMs: number; staleMs: number; durable?: boolean; swr?: boolean; settled?: (key: string) => number | null };
 /** A store that keeps the newest copy per name and key for weeks (a miss or a failure is null; never throws to the reader). */
 export type DurableStore = {
   get(name: string, key: string): Promise<Entry<unknown> | null>;
@@ -310,6 +313,8 @@ export function createReader(store: SlotStore, now: () => number = Date.now, dur
     async read<T>(spec: ReadSpec, key: string, fetch: (() => Promise<T>) | null): Promise<Result<T> | null> {
       const f = await fresh<T>(spec, key);
       if (f) return { ...f, fresh: true };
+      const since = spec.settled?.(key) ?? null;
+      if (since !== null) { const s = await stale<T>(spec, key); if (s && s.at >= since) return { ...s, fresh: true }; }
       if (fetch || inflight.has(id(spec, key))) {
         const run = () => startFetch<T>(spec, key, async () => {
           if (!fetch) return null;
@@ -338,7 +343,10 @@ export function createReader(store: SlotStore, now: () => number = Date.now, dur
       const out: Record<string, Result<T | null>> = {};
       const wanted = [...new Set(keys)];
       const hits = await Promise.all(wanted.map(k => fresh<T | null>(spec, k)));
-      const missing = wanted.filter((k, i) => { if (hits[i]) { out[k] = { ...hits[i]!, fresh: true }; return false; } return true; });
+      const unread = wanted.filter((k, i) => { if (hits[i]) { out[k] = { ...hits[i]!, fresh: true }; return false; } return true; });
+      // A key whose data is final (`settled`) is answered with a stored copy taken after it became final, without a read.
+      const settledCopies = await Promise.all(unread.map(async k => { const since = spec.settled?.(k) ?? null; if (since === null) return null; const s = await stale<T | null>(spec, k); return s && s.at >= since ? s : null; }));
+      const missing = unread.filter((k, i) => { const s = settledCopies[i]; if (s) { out[k] = { ...s, fresh: true }; return false; } return true; });
       // swr: a key with an earlier copy is answered with it at once; its read (already running, or started below) continues in the background.
       const earlier = spec.swr ? await Promise.all(missing.map(k => stale<T | null>(spec, k))) : [];
       const answered = new Set<string>();
@@ -392,6 +400,17 @@ export function stocksTrading(now: number): boolean {
 }
 export const QUOTE_SLOT_MS = 60_000;
 export const CLOSED_SLOT_MS = 15 * 60_000;
+/** Watchlist-history-1214 (owner: the watchlist was no faster on Dec 14): outside stock hours a stock's quote and bars no longer change, yet
+ * a list no one had opened in the last half hour waited ~1.5–2.8 s on production for the provider to read the same close again (quotes and
+ * the rows' 5-minute bars, each copy kept 15 minutes). This is when the last trading stretch ended (at most 15 minutes late, plus two
+ * minutes for the provider to settle); a copy taken after it is final until trading starts again. null while stocks trade. */
+export function stocksClosedSince(now: number): number | null {
+  if (stocksTrading(now)) return null;
+  const step = 15 * 60_000;
+  let t = Math.floor(now / step) * step;
+  for (let i = 0; i < 4 * 96 && !stocksTrading(t); i++) t -= step;
+  return stocksTrading(t) ? t + step + 2 * 60_000 : null;
+}
 export const quoteSlotMs = (symbol: string, now: number) => symbol.includes("/") || stocksTrading(now) ? QUOTE_SLOT_MS : CLOSED_SLOT_MS;
 /** Bars: intraday candles one minute (the live price comes from the quote), daily and longer ten minutes; closed hours fifteen / sixty. */
 export function barSlotMs(symbol: string, interval: string, now: number): number {
