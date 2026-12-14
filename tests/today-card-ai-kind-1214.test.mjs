@@ -72,3 +72,18 @@ test('the stored checks always carry the reached lines (the model may leave one 
  assert.deepEqual(withReached([buyCheck],[fact]),[buyCheck],'not twice');
  const v=todayViewWithAi(input,ai(TODAY_HEADLINES.buy,checks));assert.equal(v.kind,'buy');assert.equal(v.source,'ai');
 });
+
+test('the rows read the card\'s own data first: a still day keeps its wait row, with an AI plan of the same day or another',()=>{
+ const card={...input,stocks:[{symbol:'NVDA',fromReferencePct:6.2}]};
+ const fixed=todayView(card);assert.equal(fixed.kind,'still');
+ const rows=v=>v.tasks.map(t=>t.text.ja);
+ assert.deepEqual(rows(fixed),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ const same=todayViewWithAi(card,ai(TODAY_HEADLINES.still,[],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
+ assert.equal(same.source,'ai');assert.deepEqual(same.tasks,fixed.tasks);assert.equal(same.tasks[1].value.ja,fixed.tasks[1].value.ja);
+ // A plan's check for a stock the card already has a price for does not replace the card's price.
+ const other=todayViewWithAi({...card,news:[{stars:3,changePercent:-1}]},ai(TODAY_HEADLINES.still,[{...buyCheck,state:'ok'}],{ja:'★3のニュースでも、決めたラインはまだ先です。',en:'A ★3 story, and your lines are still ahead.'}));
+ assert.deepEqual(rows(other),['★3のニュースを読む','NVDAは−5%まで待つ','下落した日のページを開く']);
+ // A buy-more day the card's prices do not show: the plan's reached stock, the card's price kept for the other rows.
+ const buy=todayViewWithAi(card,ai(TODAY_HEADLINES.buy,[buyCheck]));
+ assert.equal(buy.kind,'buy');assert.equal(buy.tasks[0].text.ja,'NVDAを5万円買い増す');
+});
