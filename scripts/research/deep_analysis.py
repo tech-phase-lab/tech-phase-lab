@@ -267,10 +267,10 @@ def with_derived(source, text):
     return source
 
 
-def earnings_sources(db, reference, excerpts=True):
+def earnings_sources(db, reference, excerpts=True, *, read_only=False):
     import official_research
     rows = []
-    for row in official_research.candidates(db, reference, primary_only=True):
+    for row in official_research.candidates(db, reference, primary_only=True, read_only=read_only):
         if not official_research.earnings_release(row):
             continue
         # Deep analysis is for the research roster; earnings-only companies get results only.
@@ -1187,9 +1187,12 @@ def first_check(row):
     return re.sub(r'[^A-Za-z0-9._-]+', '-', str(name)).strip('-')[:60] or 'unknown'
 
 
-def overdue(db, now=None, env=None):
-    """Earnings analyses of tracked companies still not done two hours after the release was first handled (newest first)."""
-    schema(db)
+def overdue(db, now=None, env=None, *, read_only=False):
+    """Earnings analyses of tracked companies still not done two hours after the release was first handled (newest first).
+
+    read_only=True after schema(db) and signals.prepare_official_updates(db, ...): the read on a snapshot off the shared lock."""
+    if not read_only:
+        schema(db)
     now = time.time() if now is None else now
     late = []
     for row in db.execute("SELECT subject,state,failure,detail,created_at FROM deep_analyses WHERE kind='earnings' AND state!='done' ORDER BY created_at DESC"):
@@ -1201,7 +1204,7 @@ def overdue(db, now=None, env=None):
         threshold = 0 if row['state'] == 'held' else OVERDUE_AFTER_SECONDS
         if threshold <= age <= OVERDUE_LOOKBACK_SECONDS:
             late.append({'subject': row['subject'], 'check': first_check(row), 'state': row['state'], 'ageSeconds': int(age)})
-    late += never_attempted(db, now, env)
+    late += never_attempted(db, now, env, read_only=read_only)
     late += roster_silent(db, now, env)
     return late
 
@@ -1249,14 +1252,14 @@ def roster_silent(db, now, env=None):
     return found
 
 
-def never_attempted(db, now, env=None):
+def never_attempted(db, now, env=None, *, read_only=False):
     """Earnings releases of the research roster that were found but never got a deep-analysis row (budget spent, service stopped, source not
     picked up): the same critical incident after two hours. Only where deep analysis is configured, so a service without it stays quiet."""
     config = configuration(env)
     if config is None:
         return []
     found = []
-    for source in earnings_sources(db, datetime.fromtimestamp(now, timezone.utc), excerpts=False):
+    for source in earnings_sources(db, datetime.fromtimestamp(now, timezone.utc), excerpts=False, read_only=read_only):
         if db.execute('SELECT 1 FROM deep_analyses WHERE source_ref=?', (source['ref'],)).fetchone():
             continue
         try:
