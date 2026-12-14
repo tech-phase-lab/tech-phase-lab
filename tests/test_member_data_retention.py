@@ -100,6 +100,8 @@ class MemberErasureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = fixture(folder)
             db = sqlite3.connect(path)
+            db.execute("UPDATE member_questions SET body_ja='日本語訳' WHERE id=?", ('q-' + '0' * 32,))
+            db.commit()
             result = retention.erase_member(db, {'memberId': MEMBER, 'keys': KEYS}, NOW, env=ON)
             self.assertEqual(result['status'], 'erased')
             self.assertEqual((result['pushDevices'], result['savedResearch'], result['favoriteLists'], result['deskReactions'], result['questionsAnonymized']), (2, 1, 1, 1, 1))
@@ -110,9 +112,9 @@ class MemberErasureTests(unittest.TestCase):
             self.assertEqual([r[0] for r in db.execute('SELECT owner FROM member_saved_research')], [OTHER_KEYS['savedResearch']])
             self.assertEqual([r[0] for r in db.execute('SELECT owner FROM member_favorite_lists')], [OTHER_KEYS['favorites']])
             self.assertEqual([r[0] for r in db.execute('SELECT owner_key FROM desk_reactions')], [OTHER_KEYS['deskReaction']])
-            row = db.execute("SELECT owner_key, body, body_en, deleted_at FROM member_questions WHERE id=?", ('q-' + '0' * 32,)).fetchone()
+            row = db.execute("SELECT owner_key, body, body_en, deleted_at, body_ja FROM member_questions WHERE id=?", ('q-' + '0' * 32,)).fetchone()
             self.assertNotEqual(row[0], KEYS['question'])
-            self.assertEqual((row[1], row[2]), ('', ''))
+            self.assertEqual((row[1], row[2], row[4]), ('', '', ''))
             self.assertIsNotNone(row[3])
             self.assertEqual(db.execute("SELECT body FROM member_questions WHERE id=?", ('q-' + '1' * 32,)).fetchone()[0], 'other question')
             # The log has a random receipt and counts only.
@@ -204,7 +206,7 @@ class PurgeTests(unittest.TestCase):
             device(db, 'dev-recently-off', OTHER, active=0, since=NOW - 86400)
             db.execute('INSERT INTO push_deliveries (device_id,event_key,status,attempted_at) VALUES(?,?,?,?)', ('gone', 'e', 'accepted', NOW))
             db.execute('INSERT INTO push_test_attempts VALUES(?,?)', ('dev-other', NOW - 2 * 86400))
-            db.execute("UPDATE member_questions SET deleted_at='2026-01-01T00:00:00.000+00:00' WHERE id=?", ('q-' + '1' * 32,))
+            db.execute("UPDATE member_questions SET deleted_at='2026-01-01T00:00:00.000+00:00', body_ja='日本語訳' WHERE id=?", ('q-' + '1' * 32,))
             db.commit()
             result = retention.purge_expired(db, NOW, env=ON)
             self.assertEqual(result['status'], 'purged')
@@ -215,7 +217,7 @@ class PurgeTests(unittest.TestCase):
             self.assertNotIn('dev-lapsed', ids)
             self.assertEqual(count(db, "SELECT COUNT(*) FROM push_deliveries WHERE device_id IN ('gone','dev-lapsed')"), 0)
             self.assertEqual(count(db, 'SELECT COUNT(*) FROM push_test_attempts'), 0)
-            self.assertEqual(db.execute("SELECT body FROM member_questions WHERE id=?", ('q-' + '1' * 32,)).fetchone()[0], '')
+            self.assertEqual(db.execute("SELECT body, body_ja FROM member_questions WHERE id=?", ('q-' + '1' * 32,)).fetchone(), ('', ''))
             self.assertEqual(db.execute("SELECT body FROM member_questions WHERE id=?", ('q-' + '0' * 32,)).fetchone()[0], 'my private question')
             db.close()
 
