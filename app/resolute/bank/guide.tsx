@@ -1,6 +1,6 @@
 import { BANK_COPY, payByLabel, yenLabel, type BankOrderView } from "@/lib/resolute/bank-order";
 import { TECH_PHASE_HOME } from "@/lib/resolute/tech-phase-back";
-import { CopyNumber, Preparing, Refresh } from "./parts";
+import { CopyNumber, Preparing, Refresh, SendToAddress } from "./parts";
 import styles from "./styles.module.css";
 
 /** お振込のご案内 itself (振込案内_見本.png). No account yet (ROBOT PAYMENT's 受付 notice not in): 準備中, and the page asks again. */
@@ -23,7 +23,7 @@ export default function BankGuide({ view, guest = false }: { view: BankOrderView
     <div><dt>{BANK_COPY.branch}</dt><dd>{`${account.branchName}（${account.branchCode}）`}</dd></div>
     <div><dt>{BANK_COPY.account}</dt><dd><span>{`${account.type} ${account.number}`}</span><CopyNumber value={account.number} /></dd></div>
     <div><dt>{BANK_COPY.holder}</dt><dd>{account.holder}</dd></div>
-    {sendTo && <div data-send-to=""><dt>{BANK_COPY.sendTo}</dt><dd><span className={styles.sendTo}>{sendTo}</span></dd></div>}
+    {sendTo && <div data-send-to=""><dt>{BANK_COPY.sendTo}</dt><dd><SendToAddress address={sendTo} /></dd></div>}
    </dl> : <><Preparing /><Refresh /></>}
    <a className={styles.back} href={TECH_PHASE_HOME}>{BANK_COPY.back}</a>
    <p className={styles.note}>{BANK_COPY.note}</p>
