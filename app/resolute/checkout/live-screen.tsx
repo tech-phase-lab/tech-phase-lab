@@ -15,6 +15,10 @@ import { OWNER_FREE_VIEW_COPY } from "@/lib/resolute/purchase-state";
 import PurchaseBar from "./purchase-bar";
 import { OwnedNotice, readCardAvailable, readGuestBankAvailable, useBankState, useGuestCardAvailable } from "./owned";
 import theme from "../diagnosis.module.css";
+/** The buy button's words (owner, Dec 14: 「RESOLUTEを手に入れる」 as on the landing page, restored from before #1137). The same words
+ * whichever payment rows are offered, so the button is drawn with its final words from the first paint: it read 「PayPalで支払う」
+ * until a guest's card answer arrived and then changed to 「購入する」. */
+export const BUY_LABEL: readonly [string, string] = ["RESOLUTEを手に入れる", "Get RESOLUTE"];
 const errors: Record<string,[string,string]> = {
  GUEST_SESSION_REQUIRED:["購入時と同じブラウザで開いてください。解決しない場合は注文番号を添えてお問い合わせください。","Open this page in the browser you used to purchase. If you still need help, contact support with your order number."],
  PAYMENT_DISABLED:["現在、購入の受付を停止しています。","Checkout is currently closed."],
@@ -271,7 +275,7 @@ export default function LiveCheckoutScreen({orderId,language:initialLanguage,can
     if(!sheetWanted(rows)){void act("create");return;}
     if(lock.current)return;
     const at=consent.require(); if(at)setSheet(at);
-   }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):sheetWanted(rows)?(en?"Buy now":"購入する"):(en?"Pay with PayPal":"PayPalで支払う")}</button>
+   }}>{kind==="renewal"?(en?"Check price and continue":"価格を確認して進む"):BUY_LABEL[en?1:0]}</button>
    <ConsentError en={en} consent={consent} />
    {sheet && <div style={SHEET_SPOT}><PaySheet<SheetMethod> ja={!en} card={rows.card} bank={rows.bank} paypalSub={RESOLUTE_PAYPAL_SUB[language]} cardYen={en ? cardYenRow() : undefined}
     email={rows.bank && guestBuyer ? {methods:["bank"],note:GUEST_BANK_EMAIL_NOTE,submit:async address=>{guestBankEmail.current=address;},

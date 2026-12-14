@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { noBreakUnits } from "@/lib/research/no-break-units";
+import { noBreakRange, noBreakUnits } from "@/lib/research/no-break-units";
 import type { ReleaseView } from "@/lib/research/economic-release-view";
 import { techImpact } from "@/lib/research/economic-tech-impact";
 import calendarStyles from "./event-calendar.module.css";
@@ -41,8 +41,8 @@ export default function EconomicReleaseItem({ view, time, lang, zone, withdraw }
   const move = view.move;
   const right = view.display
     ? <span className={calendarStyles.releaseRight}>
-      <strong className={calendarStyles.releaseValue}>{view.display}</strong>
-      {view.previous && <small className={calendarStyles.releasePrevious}><span data-tone={move?.tone ?? "neutral"}>{arrows[move?.direction ?? "same"]}</span> {ja ? "前回" : "Prev"} {view.previous.display}</small>}
+      <strong className={calendarStyles.releaseValue}>{noBreakRange(view.display)}</strong>
+      {view.previous && <small className={calendarStyles.releasePrevious}><span data-tone={move?.tone ?? "neutral"}>{arrows[move?.direction ?? "same"]}</span> {ja ? "前回" : "Prev"} {noBreakRange(view.previous.display)}</small>}
     </span>
     : <span className={`${calendarStyles.releaseRight} ${calendarStyles.releaseResult}`}>{text(view.summary)}</span>;
   const name = <span className={`${calendarStyles.eventName} ${calendarStyles.releaseRow}`}>
@@ -58,12 +58,12 @@ export default function EconomicReleaseItem({ view, time, lang, zone, withdraw }
     <summary>{time}{name}<span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
     <div className={`${calendarStyles.eventDetails} ${calendarStyles.releaseDetails}`}>
       {view.display && <p className={calendarStyles.releaseHead}>
-        <strong>{view.display}</strong>
+        <strong>{noBreakRange(view.display)}</strong>
         {view.label && <span>{view.label}</span>}
         {move && (move.direction === "same"
           ? <span><span data-tone="neutral">→</span> {ja ? "前回と同じ" : "Same as last time"}</span>
           : <span><span data-tone={move.tone}>{arrows[move.direction]}</span> {move.size}</span>)}
-        {view.previous && move?.direction !== "same" && <span>{ja ? "前回" : "Prev"} {view.previous.display}</span>}
+        {view.previous && move?.direction !== "same" && <span>{ja ? "前回" : "Prev"} {noBreakRange(view.previous.display)}</span>}
       </p>}
       {impact && <div className={calendarStyles.techImpact}>
         <p><span>{impact.label}</span><b data-badge={impact.badge}>{impact.badgeText}</b></p>
@@ -72,7 +72,7 @@ export default function EconomicReleaseItem({ view, time, lang, zone, withdraw }
       {!!view.history.length && <ol className={calendarStyles.releaseBars} aria-label={ja ? "過去の推移" : "Recent releases"}>
         {view.history.map(item => <li key={item.id} data-current={item.current || undefined} data-empty={item.value === null || undefined}>
           {/* a period neither stored nor on FRED keeps its place and its label, with no bar (owner, Nov 28: never close the gap) */}
-          {item.value !== null && <><b>{item.display}</b>
+          {item.value !== null && <><b>{item.display && noBreakRange(item.display)}</b>
             <i style={{ height: `${high === low ? 40 : Math.round(10 + (item.value - low) / (high - low) * 50)}px` }} aria-hidden="true" /></>}
           <small>{item.label ?? monthDay(item.releasedAt, zone)}</small>
         </li>)}

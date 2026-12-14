@@ -46,7 +46,9 @@ const networkComponent = compileComponent('company-network', {'@/lib/research/co
 // has its own cap/evidence tests and real-browser interaction checks.
 const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
 const sourceList = compileComponent('source-list', SOURCE_LIST_DEPS);
-const panel = compileComponent('company-introduction', {'./chain-map':networkComponent,'./source-list':sourceList});
+const keepTailOut = ts.transpileModule(readFileSync(new URL('../app/keep-tail.tsx', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+const keepTail = {exports:{}}; new Function('require','module','exports',keepTailOut)(require, keepTail, keepTail.exports);
+const panel = compileComponent('company-introduction', {'./chain-map':networkComponent,'./source-list':sourceList,'../../keep-tail':keepTail.exports});
 const {renderToStaticMarkup} = require('react-dom/server');
 const {createElement} = require('react');
 test('renders all six localized answers with expandable source links', () => {

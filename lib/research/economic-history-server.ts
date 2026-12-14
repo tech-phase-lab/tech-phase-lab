@@ -10,7 +10,7 @@ export async function loadEconomicBackfill(now = Date.now()): Promise<Backfill> 
   const entries = await Promise.all(Object.entries(FRED_SERIES).map(async ([key, spec]) => {
     try {
       const response = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${spec.id}&cosd=${start}`, {
-        next: { revalidate: 21600 }, signal: AbortSignal.timeout(8000),
+        next: { revalidate: 21600 }, signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) throw new Error("Source unavailable");
       return [key, fromObservations(key, readFredCsv(await response.text())).slice(-14)] as const;

@@ -35,6 +35,8 @@
 .tlRail i{position:absolute;left:1px;top:8px;width:9px;height:9px;border-radius:50%;background:#070a10;border:1px solid #566174}
 .tlFresh .tlRail i{background:#5dffb4;border-color:#5dffb4;box-shadow:0 0 0 4px rgba(93,255,180,.12),0 0 10px rgba(93,255,180,.8)}
 .tlBody{min-width:0;padding-bottom:6px}
+/* Owner, Dec 14 (公式発表): a headline without ＋ keeps the same right margin as one with it, so every row's text column is the same width. */
+.tlBody .shortStory{padding-right:30px}
 @media(max-width:380px){.tlRow{grid-template-columns:42px 12px minmax(0,1fr);gap:0 8px}}
 
 /* Flat timeline (owner, Oct 14): no card box around the news list. */
@@ -93,3 +95,7 @@
 .topicMore:focus-visible{outline:2px solid #8fe3c0;outline-offset:2px}
 .topicPublisher{margin:0;font-size:11px;line-height:1.5;color:#8e9aaa;overflow-wrap:anywhere}
 .topicCredit{margin:0;font-size:11px;line-height:1.5;color:#8e9aaa;text-align:right}
+/* audit-fixes-1214 #9: Japanese headlines break between phrases (never 「エ／ヌビディア」), and the last line is not left with one or two
+ * characters. :where() keeps the long-headline fold's own balance/pretty choice. */
+.headline:lang(ja),.topicTitle:lang(ja){word-break:auto-phrase}
+:where(.headline,.topicTitle){text-wrap:pretty}

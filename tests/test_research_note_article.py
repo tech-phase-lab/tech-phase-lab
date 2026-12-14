@@ -1,5 +1,7 @@
 """Research Note articles written from the whole announcement (owner, Dec 6): the checks, the model call and what the feed serves."""
 import copy
+from contextlib import redirect_stdout
+import io
 from datetime import timedelta
 import json
 from pathlib import Path
@@ -188,6 +190,62 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(counts, {'ok': 1, 'no-body': 1, 'idle': 1})
 
 
+class LaneVisibilityTests(GenerationTests):
+    """Dec 14: production logged 59 attempts in seven days, every one rejected (number-not-in-text 28, number-not-in-quote 7,
+    unquoted 7, 'invalid' 8, ...), and the lane's quiet answers were never logged. The figures that failed and the lane's state are now."""
+
+    def test_a_number_rejection_logs_the_digits_that_failed_and_nothing_else(self):
+        bad = changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約7億ドルで、業績への影響は'))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, NOW.timestamp()), 'rejected')
+        line = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual(line, {'event': 'research-note-article', 'note': 'ir-result-6984', 'state': 'rejected',
+                                'reason': 'number-not-in-text', 'figures': ['7']})
+
+    def test_known_check_codes_are_logged_by_name_not_as_invalid(self):
+        short = changed(points__0__ja='短い。')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            article.run_once(self.path, self.transport(short, short), ENV, NOW.timestamp())
+        self.assertEqual(json.loads(out.getvalue().strip().splitlines()[-1])['reason'], 'point-too-short')
+
+    def test_the_hourly_status_counts_candidates_results_and_budget(self):
+        self.sources.append({'id': 'nbis-q2-2026', 'ticker': 'NBIS', 'url': 'https://assets.nebius.com/x.pdf', 'title': 'Q2', 'body': None})
+        first = article.status(self.path, ENV, NOW.timestamp())
+        self.assertEqual({k: first[k] for k in ('event', 'enabled', 'candidates', 'pending', 'withoutBody', 'states', 'served', 'calls24h')},
+                         {'event': 'research-note-article-status', 'enabled': True, 'candidates': 2, 'pending': 2, 'withoutBody': 1,
+                          'states': {}, 'served': 0, 'calls24h': 0})
+        self.assertFalse(first['budgetReached'])
+        with redirect_stdout(io.StringIO()):
+            article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp())
+        after = article.status(self.path, ENV, NOW.timestamp() + 1)
+        self.assertEqual((after['pending'], after['states'], after['served'], after['calls24h']), (1, {'ok': 1}, 1, 1))
+        self.assertFalse(article.status(self.path, HEADLINE_ENV, NOW.timestamp())['enabled'])
+
+    def test_drafts_rejected_under_checks_2_are_written_again_once(self):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks) VALUES(?,?,?,?,?,?,?,?)",
+                       ('ir-result-6984', article.source_sha(self.sources[0]), 'rejected', None, 'number-not-in-text', '2026-12-12T12:48:06+00:00', 'm', 2))
+            db.commit()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp()), 'ok')
+
+
+    def test_drafts_rejected_under_checks_3_are_written_again_once_within_the_cap(self):
+        # Dec 15: CHECKS 4. The drafts rejected since #1443 (checks 3) get one more attempt; the daily cap is unchanged.
+        self.assertEqual((article.CHECKS, article.DAILY_CAP), (4, 60))
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks) VALUES(?,?,?,?,?,?,?,?)",
+                       ('ir-result-6984', article.source_sha(self.sources[0]), 'rejected', None, 'number-not-in-text', '2026-12-14T17:31:17+00:00', 'm', 3))
+            db.commit()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp()), 'ok')
+            self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp() + 1), 'idle')
+        self.assertEqual(len(self.calls), 1)
+
 class SourceTests(unittest.TestCase):
     def test_body_is_the_monitors_current_revision_of_the_url(self):
         db = sqlite3.connect(':memory:')
@@ -236,6 +294,101 @@ class VarietyTests(unittest.TestCase):
         self.assertIn('Google expects billions in new security revenue', caught.exception.detail)
         with self.assertRaisesRegex(ValueError, 'number-not-in-quote'):
             article.validate(changed(numbers=[{**REPLY['numbers'][0], 'value': {'ja': '2030年', 'en': '2030'}}]), BODY, 'GOOGL')
+
+
+class JapaneseNumberTests(unittest.TestCase):
+    """Dec 14 (owner: 「記事が1つしかない」): a correct Japanese rendering of a stated date, count or amount is not refused."""
+
+    def test_dates_counts_and_japanese_amounts_count_as_stated(self):
+        text = 'On December 8, 2026 the company agreed a $1.5 billion contract over three years, starting in the third quarter; $250 million upfront.'
+        found = article.stated_numbers(text)
+        for figure in ('12', '8', '2026', '15', '3', '2.5', '250'):
+            self.assertIn(figure, found)
+        self.assertIn('1', article.stated_numbers('a $1.2 trillion plan'))
+        self.assertIn('2000', article.stated_numbers('a $1.2 trillion plan'))
+        self.assertEqual(article.numbers_in('１２月８日'), {'12', '8'})
+
+    def test_words_that_only_look_like_months_add_nothing(self):
+        self.assertNotIn('3', article.stated_numbers('Marketing grew and the market may change.'))
+        self.assertNotIn('5', article.stated_numbers('Marketing grew and the market may change.'))
+        self.assertIn('5', article.stated_numbers('Starting May 1 the plan begins.'))
+
+    def test_a_japanese_date_and_amount_in_the_copy_pass_but_an_unstated_figure_is_still_refused(self):
+        body = BODY + ' The program was announced on December 8, 2026 with a $1.5 billion budget.'
+        point = REPLY['points'][0]['ja'].replace('業績への影響は', '12月8日に示された予算は15億ドルで、業績への影響は')
+        article.validate(changed(points__0__ja=point), body, 'GOOGL')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約7億ドルで、業績への影響は')), body, 'GOOGL')
+
+
+class ValueNumberTests(unittest.TestCase):
+    """Dec 15: production rejections (number-not-in-text with 563, 5500 / 9310, 30 and 1; number-not-in-quote) that were faithful
+    renderings of a stated amount, count or idiom. Each passes now; the same copy with a rounded or invented figure is still refused."""
+
+    def check(self, source, faithful, invented):
+        facts = article.stated_facts(source)
+        self.assertEqual(article.unstated(faithful, facts), [], faithful)
+        self.assertNotEqual(article.unstated(invented, facts), [], invented)
+
+    def test_japanese_composite_amounts_equal_to_the_stated_amount(self):
+        self.check('Revenue was $563 million.', '売上高は5億6300万ドル。', '売上高は5億6500万ドル。')
+        self.check('Revenue was $931 million.', '売上高は9億3100万ドル。', '売上高は9億ドル。')
+        self.check('Revenue was $562.7 million.', '売上高は5億6270万ドル。', '売上高は5億6300万ドル。')
+
+    def test_a_decimal_with_trailing_zeros_is_the_same_figure(self):
+        self.check('Revenue was $563.0 million.', '売上高は563百万ドル。', '売上高は564百万ドル。')
+
+    def test_million_written_mn_or_mln(self):
+        self.check('Bookings of $55mn and backlog of $93.1 mln.', '受注は5500万ドル、受注残は9310万ドル。', '受注は5600万ドル、受注残は9310万ドル。')
+        self.assertEqual(article.unstated('5500億ドル', article.stated_facts('a $5.5 billion plan')), ['5500'])
+
+    def test_plain_large_numbers_in_man_and_oku(self):
+        self.check('It shipped 300,000 units and 3,000,000,000 chips.', '30万台と30億個を出荷した。', '40万台と30億個を出荷した。')
+        self.check('It hired 440 thousand people.', 'It hired 440,000 people.', 'It hired 450,000 people.')
+        self.check('A $5.5 billion plan.', 'A $5,500 million plan.', 'A $5,600 million plan.')
+
+    def test_counted_words_past_twelve(self):
+        self.check('A thirty-day trial across twenty-five sites.', '30日間の試験を25拠点で行う。', '30日間の試験を26拠点で行う。')
+        self.check('A trial of thirty days.', '30日間の試験。', '31日間の試験。')
+
+    def test_the_one_of_per_share_and_a_year(self):
+        self.check('EPS of $1.23 per diluted share.', '1株当たり利益は1.23ドル。', '1株当たり利益は1.32ドル。')
+        self.check('The license runs for a year.', '契約期間は1年間。', '契約期間は2年間。')
+        # The 1 of a date or of an amount is not an idiom: it must be stated.
+        self.assertEqual(article.unstated('12月1日に1億ドル', article.stated_facts('paid daily, per share, for a year')), ['1', '12'])
+        self.assertEqual(article.unstated('1株当たり', article.stated_facts('The company has shares.')), ['1'])
+
+    def test_a_figure_box_with_a_japanese_amount_matches_its_quote(self):
+        body = BODY + ' Google will invest $563 million in the migration.'
+        boxes = [{'label': {'ja': '移行への投資額', 'en': 'Migration investment'}, 'value': {'ja': '5億6300万ドル', 'en': '$563 million'},
+                  'quote': 'Google will invest $563 million in the migration.'}]
+        self.assertEqual(article.validate(changed(numbers=boxes), body, 'GOOGL')['numbers'][0]['value']['ja'], '5億6300万ドル')
+        boxes[0]['value'] = {'ja': '5億7300万ドル', 'en': '$573 million'}
+        with self.assertRaisesRegex(ValueError, 'number-not-in-quote'):
+            article.validate(changed(numbers=boxes), body, 'GOOGL')
+
+    def test_in_the_article_a_faithful_amount_passes_and_an_invented_one_is_refused(self):
+        body = BODY + ' Google will invest $563 million in the migration.'
+        point = REPLY['points'][0]['ja'].replace('業績への影響は', '移行への投資額は5億6300万ドルで、業績への影響は')
+        article.validate(changed(points__0__ja=point), body, 'GOOGL')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(changed(points__0__ja=point.replace('5億6300万', '6億6300万')), body, 'GOOGL')
+
+
+class SentenceAndFeedbackTests(unittest.TestCase):
+    def test_a_stop_inside_brackets_does_not_end_the_sentence(self):
+        self.assertEqual(article.ja_sentences('同社は「量子後暗号を提供する。」と述べた。移行は2029年までに行う。'),
+                         ['同社は「量子後暗号を提供する。」と述べた。', '移行は2029年までに行う。'])
+        self.assertEqual(len(article.ja_sentences('一つ目。二つ目！三つ目？')), 3)
+
+    def test_the_retry_is_told_which_text_was_too_long_or_repeated(self):
+        with self.assertRaisesRegex(ValueError, 'copy-bounds') as caught:
+            article.validate(changed(points__1__ja='あ' * 261), BODY, 'GOOGL')
+        self.assertEqual(caught.exception.detail, 'Point 2 ja had 261 characters; the limit is 260.')
+        announced = REPLY['announced']['ja'] + OLD_FACT
+        with self.assertRaisesRegex(ValueError, 'repeated') as caught:
+            article.validate(changed(announced__ja=announced.replace('グーグル自身は2015年からこの移行を推し進めてきたとし、自社の移行時期を2029年に前倒ししたと説明した。', 'グーグルは2015年から量子後暗号の早期導入を推進し、移行時期を2029年に前倒しした。')), BODY, 'GOOGL')
+        self.assertIn('量子後暗号の導入を推進している', caught.exception.detail)
 
 
 class VarietyGenerationTests(GenerationTests):
@@ -315,3 +468,32 @@ class OlderReleaseTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LaneThreadTests(unittest.TestCase):
+    """Dec 14: SQLITE_BUSY at start-up (migrations, backups) was reported as the lane failing; it is waited out and tried again."""
+
+    def run_lane(self, error):
+        import service
+        app = service.AutomaticMonitor.__new__(service.AutomaticMonitor)
+        app.db_path = Path(tempfile.mkdtemp()) / 'never-opened.sqlite'
+        app.stop_event = mock.Mock()
+        app.stop_event.is_set.side_effect = [False, True]
+        out = io.StringIO()
+        with mock.patch.object(service.research_note_article, 'status', return_value={'event': 'research-note-article-status'}), \
+                mock.patch.object(service.research_note_article, 'run_once', side_effect=error), redirect_stdout(out):
+            app.run_note_articles()
+        return out.getvalue(), app.stop_event.wait.call_args.args[0]
+
+    def test_a_busy_database_is_retried_soon_and_the_status_line_is_logged(self):
+        output, wait = self.run_lane(sqlite3.OperationalError('database is locked'))
+        self.assertIn('"event": "research-note-article-status"', output)
+        self.assertIn('"event": "research-note-article-busy"', output)
+        self.assertNotIn('research-note-article-unavailable', output)
+        self.assertEqual(wait, 15)
+
+    def test_another_failure_is_logged_by_type_only(self):
+        output, wait = self.run_lane(RuntimeError('private text'))
+        self.assertIn('"lane":"research-note-article-unavailable"', output)
+        self.assertNotIn('private text', output)
+        self.assertEqual(wait, 60)

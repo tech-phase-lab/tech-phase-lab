@@ -93,7 +93,7 @@ test("drawn: the board's QQQ 5-minute chart (JA and EN) has the session times un
 
 test("board wiring: only ETFs get the U.S.-session band, ticks and stray-print cut; the stock page puts session times on 5 and 15 minutes", () => {
   const board = read("../app/research/price/market-board.tsx"), detail = read("../app/research/price/quote-detail.tsx");
-  assert.match(board, /live=\{shownIntraday && phase && entry\.kind === "etf" \? \{ phase \} : undefined\}/);
+  assert.match(board, /live=\{shownIntraday && phase && entry\.kind === "etf" \? \{ phase, at: now \?\? undefined, barMinutes: bandBarMinutes\(shownPeriod\) \} : undefined\}/);
   assert.match(board, /sessionTicks=\{entry\.kind === "etf" && sessionTickPeriod\(shownPeriod\)\}/);
   assert.match(board, /drawnSeries\(shownPeriod, store\.shown \?\? \{ bars: \[\], before: \[\] \}, entry\.kind === "etf"\)/);
   assert.match(detail, /sessionTicks=\{sessionTickPeriod\(shownRange\)\}/);

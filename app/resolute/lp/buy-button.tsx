@@ -225,7 +225,8 @@ export default function BuyButton({ language, shownValue, className, children, n
  }
  // A bank order waiting for money (owner pack resolute-bank-1209 §3-3): the same button, its words and address changed, no new purchase.
  if (waitingBank) return <a href={bankGuideUrl(waitingBank)} className={className} data-buy="bank-guide">お振込のご案内を見る</a>;
- // Card or bank offered (owner pack resolute-paysheet-1209): the consent row, one 「購入する」, then PRO's お支払い方法 sheet with
+ // Card or bank offered (owner pack resolute-paysheet-1209): the consent row, one 「RESOLUTEを手に入れる」 (the same words as the PayPal-only
+ // button below, so the button never changes its words when the answers arrive; owner, Dec 14), then PRO's お支払い方法 sheet with
  // カード / PayPal / 銀行振込. A row goes straight on to that payment. The tick is checked before the sheet opens (as before).
  if (sheetWanted(rows)) {
   const choose = (method: SheetMethod) => {
@@ -236,7 +237,7 @@ export default function BuyButton({ language, shownValue, className, children, n
   return <>
    <ConsentCheck en={en} consent={consent} />
    <a href={checkoutUrl(language)} className={className} aria-busy={busy || undefined} data-buy="sheet"
-    onClick={event => { event.preventDefault(); if (lock.current) return; const at = consent.require(); if (at) setSheet(at); }}>{en ? "Buy now" : "購入する"}</a>
+    onClick={event => { event.preventDefault(); if (lock.current) return; const at = consent.require(); if (at) setSheet(at); }}>{children}</a>
    {freeViewRefused && <p style={lineStyle} role="status" data-owner-free-view="">{OWNER_FREE_VIEW_COPY[language]}</p>}
    <ConsentError en={en} consent={consent} />
    {note}

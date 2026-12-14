@@ -8,10 +8,16 @@ import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID, isOwnerAccount } from ".
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("the stop guidance: room below the numbers, before the red button", () => {
+test("the stop guidance: the number box sits 20px below the text and 18px above the red button (owner pack card-stop-1214)", () => {
   const css = read("../app/research/account/cancel/styles.module.css");
-  assert.match(css, /\.doneText\.numbers\{margin-bottom:24px\}/);
-  assert.match(read("../app/research/account/cancel/card-stop.tsx"), /className=\{`\$\{styles\.doneText\} \$\{styles\.numbers\}`\} data-card-numbers=""/);
+  assert.match(css, /\.numbers\{display:flex;flex-direction:column;align-items:center;gap:8px;margin:20px 0 18px;padding:14px 12px;border:1px solid #232c42;border-radius:14px\}/);
+  assert.match(css, /\.numberLabel\{font-size:12px;color:#8c95a8\}/);
+  assert.match(css, /\.numberRow\{display:flex;align-items:center;justify-content:center;gap:12px\}/);
+  assert.match(css, /\.numberRow b\{font-size:22px;font-weight:700;letter-spacing:\.04em\}/);
+  assert.match(css, /\.balance\{text-wrap:balance\}/);
+  // The billing page's stop guidance (not inside the cancel page's .page) shows the same red button (owner, Dec 14).
+  assert.match(css, /\.page \.stop,\.done \.stop\{display:flex;[^}]*height:56px;[^}]*background:#b92a3a;color:#fff;/);
+  assert.match(read("../app/research/account/cancel/card-stop.tsx"), /\{card\.autoChargeNumber && <div className=\{styles\.numbers\} data-card-numbers="">/);
 });
 
 test("account page PRO card: tighter inside, RESOLUTE higher, 「PROを解約する」 keeps its own margin", () => {

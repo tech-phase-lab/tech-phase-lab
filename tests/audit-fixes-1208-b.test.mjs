@@ -96,7 +96,7 @@ test("B7–B11: wording", () => {
   assert.match(read("app/resolute/screen.tsx"), /\{limits\.money\?null:<span id=\{`range-\$\{q\.id\}`\}/);
   assert.match(read("app/research/compare/screen.tsx"), /t\("銘柄比較へ戻る", "Back to comparison"\)/);
   assert.match(read("app/research/compare/screen.tsx"), /shortCompanyName\(c\.name, c\.ticker\)/);
-  assert.match(read("app/research/price/quote-detail.tsx"), /1回通知します", "One alert when the price reaches this level"\)\}<\/p><p><Link/);
+  assert.match(read("app/research/price/quote-detail.tsx"), /1回お知らせします", "One alert when the price reaches this level"\)\}<\/p><p><Link/);
 });
 
 test("B13: the RESOLUTE time zone is chosen from a list, starting from the device's zone or Japan", () => {
@@ -111,7 +111,8 @@ test("B13: the RESOLUTE time zone is chosen from a list, starting from the devic
 test("B14: wording from the FREE check", () => {
   assert.match(read("app/research/notebook/stock-notebook.tsx"), /signedIn === false \? t\("ログインすると、ウォッチ銘柄の週ごとの動きを確認できます。", "Sign in to see your watchlist’s weekly moves\."\)/);
   assert.match(read("app/research/radar/screen.tsx"), /通期決算では1年分、それ以外は直近4四半期分/);
-  assert.match(read("app/research/companies/earnings-dive.tsx"), /ja: "会社見通し"/);
+  // Owner, Dec 14: the outlook tile shows only the range and its unit (no 「会社見通し」 or 「(売上)」; tests/earnings-pages-1214.test.mjs).
+  assert.doesNotMatch(read("app/research/companies/earnings-dive.tsx"), /ja: "会社見通し"/);
   assert.match(read("app/research/notification-settings.tsx"), /"ログイン・会員情報", "Sign in"\)/);
   assert.match(read("app/research/notification-settings.tsx"), /<Link href="\/research\/pro">View plans<\/Link>/);
   const relation = JSON.parse(read("lib/research/pro-experience-samples/relation-map-nvda.json"));

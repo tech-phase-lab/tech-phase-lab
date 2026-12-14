@@ -11,7 +11,9 @@ import ProOverlay from "./pro-overlay";
 type State = { status: "loading" } | { status: "locked" } | { status: "unavailable" } | { status: "ready"; items: DeepAnalysis[] };
 
 /** PRO deep analysis of earnings (by ticker) or U.S. indicators. */
-export default function DeepAnalysisPanel({ lang, ticker, kind }: { lang: Language; ticker?: string; kind: "earnings" | "indicator" }) {
+/** `embedded`: the analyses only, inside the stock page's 決算の深掘り section (owner, Dec 14: one deep-dive section at the bottom of the
+ * page, below the news monitor). The section's own heading and results stand in for this panel's heading and 「何が変わったか」. */
+export default function DeepAnalysisPanel({ lang, ticker, kind, embedded = false }: { lang: Language; ticker?: string; kind: "earnings" | "indicator"; embedded?: boolean }) {
   const signedIn = useIdentitySignedIn();
   const [fetched, setState] = useState<State>({ status: "loading" });
   // Signed out: nothing, without asking the server (which would only answer 401).
@@ -45,14 +47,20 @@ export default function DeepAnalysisPanel({ lang, ticker, kind }: { lang: Langua
   const items = state.items.filter(item => item.kind === kind && (!ticker || item.subject === ticker)).slice(0, 3);
   if (!items.length) return null;
   const format = (value: string) => formatDisplay(value, lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  if (embedded) return <div className={styles.embedded} data-deep-analysis="">{items.map(item => <DeepAnalysisArticle key={item.id} item={{ ...item, summary: null }} lang={lang} format={format} />)}</div>;
   return <section className={styles.panel} aria-label={title}><span className={styles.badge}>PRO</span><h3>{title}</h3>
     {items.map(item => <DeepAnalysisArticle key={item.id} item={item} lang={lang} format={format} />)}
   </section>;
 }
 
+/** The monitor's fixed headline (used when a model's headline fails its checks) says 決算 also for an indicator (owner, Dec 14: U.S. CPI). */
+export function shownHeadline(item: Pick<DeepAnalysis, "kind" | "headline">) {
+  return item.kind === "indicator" && item.headline.ja === "この決算の要点" ? { ja: "この指標の要点", en: item.headline.en } : item.headline;
+}
+
 const CASE_LABEL = { base: { ja: "基本線", en: "Base" }, upside: { ja: "上振れ", en: "Upside" }, reassessment: { ja: "見直し", en: "Reassessment" } } as const;
 
-/** One analysis as a short research note: the question, what changed, sections, conditional readings, unknowns, next checks, then the
+/** One analysis as a short research note: the question, what changed, sections, conditional readings, next checks, then the
  * next-day market reaction once that session has closed. An analysis stored before Nov 18 has only sections without headings and one next check. */
 export function DeepAnalysisArticle({ item, lang, format }: { item: DeepAnalysis; lang: Language; format: (value: string) => string }) {
   const ja = lang === "ja";
@@ -61,7 +69,7 @@ export function DeepAnalysisArticle({ item, lang, format }: { item: DeepAnalysis
   const structured = sections.some(section => section.heading);
   return <article className={styles.item}>
       <p className={styles.kicker}>{item.subject}{ja ? (item.kind === "earnings" ? " · この決算の問い" : " · この発表の問い") : " · The question"}</p>
-      <strong className={styles.question}>{item.headline[lang]}</strong>
+      <strong className={styles.question}>{shownHeadline(item)[lang]}</strong>
       {item.summary && <p className={styles.summary}><span>{ja ? "何が変わったか" : "What changed"}</span>{item.summary[lang]}</p>}
       {structured
         ? sections.map((section, index) => <section key={index} className={styles.section}>
@@ -70,8 +78,7 @@ export function DeepAnalysisArticle({ item, lang, format }: { item: DeepAnalysis
       {!!item.scenarios?.length && <div className={styles.block}><h4>{ja ? "読み方の分岐" : "How to read what comes next"}</h4>
         <p className={styles.blockNote}>{ja ? "次の開示で確かめる条件です。予想ではありません。" : "Conditions to test against the next disclosures, not forecasts."}</p>
         {item.scenarios.map(scenario => <p key={scenario.case} className={styles.scenario}><b>{CASE_LABEL[scenario.case][lang]}</b>{scenario[lang]}</p>)}</div>}
-      {!!item.unknowns?.length && <div className={styles.block}><h4>{ja ? "わからないこと" : "What we cannot tell yet"}</h4>
-        <ul>{item.unknowns.map((unknown, index) => <li key={index}>{unknown[lang]}</li>)}</ul></div>}
+      {/* わからないこと is not shown (owner, Dec 14). */}
       {!!next.length && (structured || next.length > 1
         ? <div className={styles.block}><h4>{ja ? "次に見ること" : "What to check next"}</h4><ol>{next.map((check, index) => <li key={index}>{check[lang]}</li>)}</ol></div>
         : <p className={styles.watch}>{ja ? "次に見るべき点：" : "What to watch: "}{next[0][lang]}</p>)}

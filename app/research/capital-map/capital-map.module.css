@@ -83,13 +83,15 @@
 .positionChange[data-change=new],.positionChange[data-change=increased] { color:#48d4aa; }
 .positionChange[data-change=reduced],.positionChange[data-change=exited] { color:#ff7c8a; }
 .option { color:#ffd086; font-size:.56rem; border:1px solid #705a36; border-radius:3px; padding:1px 3px; }
-.changeHead { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:10px 0 6px; padding:10px 12px; border:1px solid #45415f; border-left:3px solid #a68aff; border-radius:7px; background:#171b2a; }
+.changeHead { margin:10px 0 6px; padding:10px 12px; border:1px solid #45415f; border-left:3px solid #a68aff; border-radius:7px; background:#171b2a; }
 .changeHead h3 { margin:0; font-size:.8rem; line-height:1.4; color:#ddd2ff; }
 .changeHead small { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:#b6c3d5; font-size:.7rem; font-weight:400; font-variant-numeric:tabular-nums; }
 .changeHead time { white-space:nowrap; }
 .changeHead time:last-child { color:#edf1f7; font-weight:600; }
 .changeHead small>span { color:#a68aff; }
-.changeHead label { display:flex; align-items:center; gap:7px; font-size:.67rem; line-height:1.5; min-height:32px; cursor:pointer; }
+.changeLine { display:flex; justify-content:space-between; align-items:center; gap:4px 12px; margin-top:3px; }
+/* The tap area stays 32px tall without making the dates line taller. */
+.changeHead label { flex:none; display:flex; align-items:center; gap:7px; margin:-6px 0; font-size:.67rem; line-height:1.5; min-height:32px; white-space:nowrap; cursor:pointer; }
 .changeHead input { accent-color:#9875ff; color-scheme:dark; width:16px; height:16px; margin:0; flex-shrink:0; cursor:pointer; }
 .missingHistory,.footnote { font-size:.68rem; color:var(--muted); line-height:1.7; margin:10px 0; }
 .visit { margin:20px 0 0; }
@@ -208,16 +210,18 @@
 .lookupOptions input { width:17px; height:17px; accent-color:#9875ff; color-scheme:dark; }
 .searchBar label { width:min(100%,560px); }
 .searchBar input { width:100%; box-sizing:border-box; font-size:16px; }
-.resultCount { font-size:.86rem; font-weight:500; margin:24px 0 12px; }
-.resultCount span { color:#cbb6ff; margin-left:8px; }
+.holderGroupHead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:26px 0 2px;color:var(--muted);font-size:.78rem;font-weight:500}
+.holderGroupHead b{color:#edf1f7;font-size:1.1rem;font-weight:700}
+.holderAsOf{margin:0 0 8px;color:var(--muted);font-size:.7rem}
+.holderNote{margin:18px 0 0;color:var(--muted);font-size:.75rem}
 .holderHead,.holderRow { display:grid; grid-template-columns:minmax(0,1fr) 110px 130px; gap:16px; align-items:center; }
-.holderHead { color:var(--muted); font-size:.7rem; padding-bottom:9px; border-bottom:1px solid #3b4758; }
+.holderHead { align-items:end; color:var(--muted); font-size:.7rem; padding-bottom:9px; border-bottom:1px solid #3b4758; }
 .holderHead>span:not(:first-child),.holderRow>strong,.holderRow>span { text-align:right; }
 .holderRow { border-bottom:1px solid var(--line); padding:12px 0; font-variant-numeric:tabular-nums; }
 .holderRow>div { min-width:0; }
 .holderRow small { display:block; font-size:.66rem; color:var(--muted); }
 .holderRow .holderKind { font-size:.58rem; color:#a998d4; }
-.holderRow .holderLink { color:#edf1f7; font-weight:650; font-size:.9rem !important; line-height:1.4; padding:4px 0 6px; overflow-wrap:anywhere; }
+.holderRow .holderLink { color:#edf1f7; font-weight:650; font-size:.9rem !important; line-height:1.4; padding:4px 0 6px; }
 .holderRow>strong { color:#c9b4ff; font-size:.95rem; }
 .holderRow>span { font-size:.85rem; }
 .comparisonScope { font-size:.72rem; line-height:1.65; color:var(--muted); margin:14px 0 8px; }
@@ -249,8 +253,8 @@
 .searchToggle[aria-expanded=true],.searchToggle:hover { background:#151e2c; border-color:#334052; }
 .listFilters { margin:0 0 12px; }
 .listFilters input { box-sizing:border-box; width:100%; }
-.changeHead h3 { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
-.changeHead h3 small { white-space:normal; line-height:1.5; }
+.changeHead h3 { min-width:0; }
+.changeHead small { min-width:0; white-space:normal; line-height:1.5; }
 .detailPage { max-width:820px; margin:auto; padding-bottom:30px; }
 .detailBack { position:sticky; top:0; z-index:5; background:#0b111b; padding:12px 0; margin-bottom:22px; }
 .detailBack button { color:#e1d5ff; background:#231c35; border:1px solid #51466e; padding:10px 16px; min-height:44px; border-radius:6px; }

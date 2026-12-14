@@ -245,7 +245,8 @@ class OwnerPushTests(unittest.TestCase):
         self.assertEqual(delivery.hold_decision(flap, later, self.NOW + timedelta(seconds=10 * 60))[0], "send")
         # Resolutions and openings that are not for the owner are never held (the service pairs a resolution with its pushed opening).
         self.assertEqual(delivery.hold_decision({**feed, "transition": "resolved"}, start, self.NOW)[0], "send")
-        self.assertEqual(delivery.hold_decision({**feed, "category": "official-source", "errorCode": "http-503"}, start, self.NOW)[0], "send")
+        self.assertEqual(delivery.hold_decision({**feed, "category": "official-source", "errorCode": "http-503", "severity": "warning"},
+                                                start, self.NOW)[0], "send")
 
     # Dec 10 (owner): every code that reached the owner's phone before, and whether it still does.
     STILL_PUSHED = [
@@ -272,14 +273,14 @@ class OwnerPushTests(unittest.TestCase):
                                                       "feed-unreachable:site-monitor", "feed-unavailable:site-monitor", "feed-unavailable:pt-stream")]
     # Newly pushed: the members' 「更新が遅れています」 (lib/research/freshness.ts) standing for ten minutes, opened as a warning.
     NEWLY_PUSHED = [("official-discovery", "discovery-poll-stale", "warning"), ("article-body", "body-fetch-stale", "warning")]
-    NO_LONGER_PUSHED = [
+    # Dec 14 (owner: 「重大な警告は必ず届けてください」): every critical opening is pushed again, at once, listed or not.
+    CRITICAL_UNLISTED = [
         ("monitor", "worker-thread-dead", "critical"), ("monitor", "worker-thread-not-started", "critical"),
         ("publication", "headline-translation-overdue", "critical"), ("publication", "official-research-overdue", "critical"),
         ("deep-analysis", "deep-analysis-overdue:NBIS:copy-too-long", "critical"),
         ("translation", "translation-failure-rate:headline:30", "critical"), ("translation", "translation-failure-rate:x:49", "critical"),
         ("translation", "translation-failure-rate:research:90", "critical"),
         ("earnings-patrol", "dive-mismatch", "critical"), ("earnings-patrol", "dive-mismatch.dive-stale", "critical"),
-        ("leveraged-etf", "leveraged-change:adjusted:1437.2:3.2:AAOI", "critical"), ("leveraged-etf", "leveraged-change:unknown:300.0:none:IRE", "critical"),
         ("cron-check", "cron-check-failed:pro-compare:prices-2", "critical"), ("cron-check", "cron-check-failed:pro-compare:factors-1", "critical"),
         ("cron-check", "cron-check-failed:pro-compare:price-talk-1", "critical"), ("cron-check", "cron-check-failed:pro-compare:unexplained-1", "critical"),
         ("cron-check", "cron-check-failed:pro-compare:stale-4", "critical"), ("cron-check", "cron-check-failed:pro-compare:timeout", "critical"),
@@ -292,9 +293,13 @@ class OwnerPushTests(unittest.TestCase):
         ("cron-check", "cron-check-failed:production-watch:monitorHealth", "critical"),
         ("cron-check", "cron-check-failed:earnings-selfcheck:regressions", "critical"),
     ]
-    NEVER_PUSHED = [
+    CRITICAL_UNLISTED += [
         ("backup", "backup-failed", "critical"), ("backup", "backup-overdue", "critical"), ("backup", "offsite-backup-failed", "critical"),
         ("monitor", "worker-thread-failing", "critical"), ("translation", "translation-failure-rate:pulse:61", "critical"),
+    ]
+    NEVER_PUSHED = [
+        # a leveraged-ETF look-now notice (critical, but LIST_ONLY_CATEGORIES): only the list's wrong figure is pushed
+        ("leveraged-etf", "leveraged-change:adjusted:1437.2:3.2:AAOI", "critical"), ("leveraged-etf", "leveraged-change:unknown:300.0:none:IRE", "critical"),
         ("official-source", "http-503", "warning"), ("llm-cost", "daily-limit", "warning"), ("web-push", "web-push-stale", "warning"),
         ("official-discovery", "priority-source-degraded", "warning"), ("article-body", "body-fetch-failed", "warning"),
         ("publication", "headline-translation-exhausted", "warning"), ("publication", "official-research-review-overdue", "warning"),
@@ -320,7 +325,7 @@ class OwnerPushTests(unittest.TestCase):
                 sent = []
                 self.assertEqual(delivery.send_owner_push(claim, ['{}'], sender, now=self.NOW), 1)
                 self.assertTrue(sent[0]["title"].startswith((delivery.TAG_PROBLEM, delivery.TAG_ACTION)), sent[0]["title"])
-        for category, code, severity in self.NO_LONGER_PUSHED + self.NEVER_PUSHED:
+        for category, code, severity in self.NEVER_PUSHED:
             with self.subTest(code=code):
                 claim = {**self.claim(severity=severity), "category": category, "subject": self.subject(category, code), "errorCode": code}
                 self.assertFalse(delivery.urgent(claim))
@@ -330,6 +335,27 @@ class OwnerPushTests(unittest.TestCase):
                 self.assertEqual(sent, [])
                 self.assertEqual(delivery.hold_decision({**claim, "incidentStatus": "open", "incidentRevision": 1, "revision": 1},
                                                         self.NOW.isoformat(), self.NOW)[0], "send")
+
+    def test_dec_14_every_critical_opening_reaches_the_phone_at_once_and_warnings_stay_silent(self):
+        later = (self.NOW - timedelta(hours=3)).isoformat()
+        for category, code, severity in self.CRITICAL_UNLISTED:
+            with self.subTest(code=code):
+                claim = {**self.claim(severity=severity), "category": category, "subject": self.subject(category, code), "errorCode": code,
+                         "incidentStatus": "open", "incidentRevision": 1, "revision": 1}
+                self.assertFalse(delivery.owner_push_matches(claim))
+                self.assertTrue(delivery.urgent(claim))
+                self.assertEqual(delivery.owner_push_label(claim), delivery.CRITICAL_LABEL)
+                self.assertEqual(delivery.hold_decision(claim, later, self.NOW), ("send", None))  # no hold outside the start-up window
+                sent = []
+                self.assertEqual(delivery.send_owner_push(claim, ['{}'], lambda sub, msg: sent.append(msg) or 201, now=self.NOW), 1)
+                self.assertTrue(sent[0]["title"].startswith((delivery.TAG_PROBLEM, delivery.TAG_ACTION)), sent[0]["title"])
+        line = json.loads(delivery.log_line({**self.claim(), "key": "cron:daily-checks", "category": "cron-check", "subject": "daily-checks",
+                                             "errorCode": "cron-check-failed:daily-checks:watch-monitorHealth"}, "pushed"))
+        self.assertEqual(line["ownerPush"], delivery.CRITICAL_LABEL)
+        # the start-up hold still keeps a restart's own openings off the phone
+        self.assertEqual(delivery.hold_decision({**self.claim(), "category": "monitor", "errorCode": "worker-thread-dead",
+                                                 "occurredAt": self.NOW.isoformat(), "incidentStatus": "open", "incidentRevision": 1,
+                                                 "revision": 1}, self.NOW.isoformat(), self.NOW)[0], "hold")
 
     def test_dec_10_the_list_is_one_table_with_a_short_japanese_label_and_a_hold_for_flapping_conditions(self):
         self.assertTrue(delivery.OWNER_PUSH)
@@ -407,4 +433,4 @@ class OwnerPushTests(unittest.TestCase):
         self.assertEqual(set(line), {"event", "key", "transition", "severity", "errorCode", "ownerPush", "outcome"})
         self.assertEqual((line["event"], line["errorCode"], line["outcome"]), ("incident-push", "monitor-stale", "held"))
         self.assertIn("更新が遅れています", line["ownerPush"])
-        self.assertIsNone(json.loads(delivery.log_line({**self.claim(), "category": "monitor", "errorCode": "worker-thread-dead"}, "silent"))["ownerPush"])
+        self.assertIsNone(json.loads(delivery.log_line({**self.claim(severity="warning"), "category": "web-push", "errorCode": "web-push-stale"}, "silent"))["ownerPush"])

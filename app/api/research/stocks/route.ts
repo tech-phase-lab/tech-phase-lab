@@ -4,7 +4,7 @@ import { companyIntroductionFor } from "@/lib/research/company-introductions";
 import { requestMissingLogo } from "@/lib/research/logo-requests";
 import { approvedAnnualFilingBrief, validateAnnualFilingBrief } from "@/lib/research/annual-filing-briefs";
 import { COMPARISON_EXCLUSIONS, comparableEntries } from "@/lib/research/comparison-exclusions";
-import { extractBusinessSection, extractRiskSection, normalizeTicker, parseSecDirectory, parseSecProfile, searchDirectory, type BusinessSection, type RiskSection } from "@/lib/research/stock-directory";
+import { extractBusinessSection, extractRiskSection, normalizeTicker, parseSecDirectory, parseSecProfile, searchDirectory, searchListedDirectory, type BusinessSection, type RiskSection } from "@/lib/research/stock-directory";
 
 const directoryUrl = "https://www.sec.gov/files/company_tickers_exchange.json";
 const maxResponseBytes = 2_000_000;
@@ -59,7 +59,17 @@ async function secHtml(url: string) {
 async function directory() {
   return parseSecDirectory(await secJson(directoryUrl, 86_400));
 }
-
+/** The SEC list for a search (speed, owner Dec 14: search results slow to appear), kept by this server for ten minutes: each search no longer
+ * parses the 10,000 companies again, and 銘柄検索's own filtered list (searchListedDirectory) is built once for it. A stock's profile still
+ * reads the list each time. */
+let held: { at: number; entries: Promise<ReturnType<typeof parseSecDirectory>> } | null = null;
+function searchEntries() {
+  if (held && Date.now() - held.at < 10 * 60_000) return held.entries;
+  const entries = directory();
+  held = { at: Date.now(), entries };
+  entries.catch(() => { if (held?.entries === entries) held = null; });
+  return entries;
+}
 function monitorEndpoint() {
   const value = process.env.RESEARCH_MONITOR_URL;
   if (!value) return null;
@@ -109,7 +119,7 @@ export async function GET(request: Request) {
   const ticker = normalizeTicker(url.searchParams.get("ticker") ?? "");
   const query = (url.searchParams.get("q") ?? "").slice(0, 80);
   try {
-    const entries = await directory();
+    const entries = ticker ? await directory() : await searchEntries();
     if (ticker) {
       const entry = entries.find((item) => item.ticker === ticker);
       if (!entry) return Response.json({ ok: false, error: "ticker-not-found", source: directoryUrl }, { status: 404 });
@@ -166,7 +176,10 @@ export async function GET(request: Request) {
     if (!query.trim()) return Response.json({ ok: true, results: [], source: directoryUrl, notice: "query-required" });
     // The comparison's own search leaves out what it does not compare (SPACs, funds, ETNs, preferreds, warrants, units, rights; owner, Nov 19-20).
     const limit = Number(url.searchParams.get("limit") ?? 24);
-    const results = url.searchParams.get("scope") === "compare" ? searchDirectory(comparableEntries(entries, COMPARISON_EXCLUSIONS), query, limit) : searchDirectory(entries, query, limit);
+    // `scope=search` (銘柄検索 and the watchlist's add-stock search, owner Dec 14): no warrants, units, rights or second listings of a company,
+    // and the larger companies first (lib/research/stock-directory.ts searchListedDirectory).
+    const results = url.searchParams.get("scope") === "search" ? searchListedDirectory(entries, query, limit)
+      : url.searchParams.get("scope") === "compare" ? searchDirectory(comparableEntries(entries, COMPARISON_EXCLUSIONS), query, limit) : searchDirectory(entries, query, limit);
     return Response.json({ ok: true, results, source: directoryUrl, asOf: new Date().toISOString() }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" } });
   } catch (error) {
     return errorResponse(error);

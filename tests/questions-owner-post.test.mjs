@@ -137,3 +137,15 @@ test('the owner account viewing as a PRO member sees its own card like any other
   const owner = renderQuestions({ ownerMode: true, items: [answered] });
   assert.match(owner, /あなたの質問/); assert.match(owner, /この質問を削除/);
 });
+
+// Owner, Dec 14: a question written in English is shown in Japanese on the Japanese site; a Japanese question keeps its text.
+test('the Japanese view shows the Japanese copy of a non-Japanese question and the original otherwise', () => {
+  const english = { ...question('q-' + 'c'.repeat(32)), body: 'What does NVDA guidance imply?', bodyEn: 'What does NVDA guidance imply?', bodyJa: 'NVDAのガイダンスは何を示していますか？' };
+  const japanese = { ...question('q-' + 'd'.repeat(32)), bodyJa: '' };
+  for (const ownerMode of [true, false]) {
+    const html = renderQuestions({ ownerMode, items: [english, japanese] });
+    assert.ok(html.includes('NVDAのガイダンスは何を示していますか？'));
+    assert.ok(!html.includes('What does NVDA guidance imply?'));
+    assert.ok(html.includes('決算で最初に見る数字を教えてください。'));
+  }
+});

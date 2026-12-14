@@ -1,6 +1,6 @@
 .rt{--live:#5dffb4;--live-soft:rgba(93,255,180,.14);--auto:#6f93c4;--gold:#d9b46a;--hair:rgba(255,255,255,.07);position:relative;margin:20px 0 28px;background:linear-gradient(180deg,#111826 0%,#0e131c 38%);border:1px solid #26334a;border-radius:20px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.1)}
 .rtTitle{margin:0}
-.head{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;width:100%;padding:22px 22px 20px;cursor:pointer;color:#eef2f8}
+.head{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 12px;align-items:center;width:100%;padding:22px 22px 20px;cursor:pointer;color:#eef2f8}
 .head:focus-visible,.bell:focus-visible{outline:2px solid var(--live);outline-offset:2px}
 .ttl{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:21px;font-weight:700;letter-spacing:.05em}
 .chev{width:16px;height:16px;color:#586376;transition:transform .25s;flex:none}
@@ -13,9 +13,13 @@
 .badge{font-family:ui-monospace,monospace;font-size:11px;color:#06201a;background:var(--live);border-radius:999px;padding:0 9px;line-height:20px;box-shadow:0 0 12px rgba(93,255,180,.65)}
 @keyframes breathe{0%,100%{background:rgba(111,147,196,.35);box-shadow:0 0 0 0 rgba(111,147,196,0)}50%{background:rgba(111,147,196,.85);box-shadow:0 0 0 4px rgba(111,147,196,.14)}}
 @keyframes flash{0%{box-shadow:0 0 0 0 rgba(93,255,180,.8)}70%{box-shadow:0 0 0 11px rgba(93,255,180,0)}100%{box-shadow:0 0 0 0 rgba(93,255,180,0)}}
-.peek{grid-column:1/-1;display:flex;gap:12px;align-items:baseline;font-size:14.5px;color:#aab5c7;min-width:0}
+.peek{flex-basis:100%;display:flex;gap:12px;align-items:baseline;font-size:14.5px;color:#aab5c7;min-width:0}
 .peek time{font-family:ui-monospace,monospace;font-size:12px;color:#586376;flex:none}
-.peek span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* audit-fixes-1214 #2: the newest headline wraps in full (no 「…」); the head is a wrapping row, so a long title moves the state
+ * (「サンプル表示」) to its own line instead of pushing it out of the card. */
+.peek span{min-width:0;text-wrap:pretty}
+.peek span:lang(ja),.headline:lang(ja){word-break:auto-phrase}
+:where(.headline){text-wrap:pretty}
 .rule{height:1px;background:linear-gradient(90deg,transparent,var(--hair) 12%,var(--hair) 88%,transparent);margin:0 22px}
 .timeline{position:relative;padding:6px 22px 8px}
 .timeline::before{content:"";position:absolute;left:91px;top:18px;bottom:18px;width:1px;background:linear-gradient(180deg,var(--hair),var(--hair) 85%,transparent)}

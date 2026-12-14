@@ -26,6 +26,7 @@ import monitor
 import off_hours
 import brief_generator
 import incident_delivery
+import billing_alert
 import cron_report
 import persistence
 import offsite_backup
@@ -190,7 +191,7 @@ PUBLICATION_FAILURE_LANES = frozenset({
     "headline-translation-unavailable", "market-translation-unavailable",
     "analyst-news-publication-unavailable", "official-research-unavailable",
     "public-news-unavailable", "preview-summary-unavailable", "news-refresh-unavailable",
-    "pulse-title-unavailable", "deep-analysis-unavailable",
+    "pulse-title-unavailable", "deep-analysis-unavailable", "research-note-article-unavailable",
 })
 PUBLICATION_EXCEPTION_CLASSES = {
     value: value.__name__ for module in (builtins, sqlite3) for value in vars(module).values()
@@ -1063,6 +1064,7 @@ class AutomaticMonitor:
             try:
                 fresh = note_translation.run_once(self.db_path)
                 question_translation.run_once(self.db_path)
+                question_translation.run_once(self.db_path, target='ja')
                 if fresh == 'idle':
                     # One-time redo of English made under an older policy; own share of the daily limit.
                     note_translation.run_backfill_once(self.db_path)
@@ -1291,13 +1293,32 @@ class AutomaticMonitor:
     def run_note_articles(self):
         # Research Note articles from the full announcement text (owner, Dec 6); idle unless RESEARCH_NOTE_ARTICLES_ENABLED=true.
         # Its own thread: an article takes up to two model calls, which must not hold up the issuer notes.
+        # Dec 14: once an hour the lane says what it sees (enabled, candidates, pending, results by state, calls and budget), since its
+        # idle / budget / disabled answers are otherwise silent. A busy database (SQLITE_BUSY / locked, e.g. the start-up migrations
+        # or a backup holding the lock) is waited out briefly and tried again, not reported as the lane failing.
+        last_status = -3600.0
         while not self.stop_event.is_set():
             state = None
+            if time.monotonic() - last_status >= 3600:
+                try:
+                    print(json.dumps(research_note_article.status(self.db_path)), flush=True)
+                    last_status = time.monotonic()
+                except sqlite3.OperationalError:
+                    pass  # A busy database (start-up): the status line is tried again on the next round.
+                except Exception as exc:
+                    last_status = time.monotonic()
+                    log_publication_failure("research-note-article-unavailable", exc)
             try:
                 state = research_note_article.run_once(self.db_path)
-            except Exception:
-                print("research-note-article-unavailable", flush=True)
-            self.stop_event.wait(60 if state in (None, "idle", "budget", "disabled") else 5)
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, "sqlite_errorcode", None) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or "locked" in str(exc):
+                    print(json.dumps({"event": "research-note-article-busy"}), flush=True)
+                    state = "busy"
+                else:
+                    log_publication_failure("research-note-article-unavailable", exc)
+            except Exception as exc:
+                log_publication_failure("research-note-article-unavailable", exc)
+            self.stop_event.wait(15 if state == "busy" else 60 if state in (None, "idle", "budget", "disabled") else 5)
 
     def run_deep_analysis(self):
         # PRO analysis by RESEARCH_DEEP_MODEL; idle unless configured.
@@ -5320,11 +5341,16 @@ class Handler(BaseHTTPRequestHandler):
             if not cron_report.server_enabled():
                 self.send_json(404, {"ok": False, "error": "not-found"})
                 return
-            if not cron_report.token_ok(self.headers.get("Authorization", "")):
+            header = self.headers.get("Authorization", "")
+            billing_only = not cron_report.token_ok(header)
+            if billing_only and not cron_report.billing_token_ok(header):
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             try:
                 payload = self.read_json(2048)
+                if billing_only and not (isinstance(payload, dict) and payload.get("job") in billing_alert.JOBS):
+                    self.send_json(401, {"ok": False, "error": "unauthorized"})
+                    return
                 with self.app.db_lock, monitor.connect(self.app.db_path) as db:
                     transition = cron_report.record(db, payload, monitor)
                 self.send_json(200, {"ok": True, "transition": transition})

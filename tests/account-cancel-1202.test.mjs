@@ -48,7 +48,7 @@ function renderAccount({ ja = true, value, resolute = { state: "none" } }) {
     } },
     "next/link": link, "next/navigation": { useRouter: () => ({ replace: () => {} }) }, "@clerk/nextjs": { useClerk: () => ({}) },
     "../identity-provider": { useIdentityRefresh: () => () => {} }, "../member-display-provider": { forgetMemberHint: () => {} },
-    "./crown": { default: () => null }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
+    "./crown": { default: () => null }, "./copy-button": { default: () => null }, "../phrases": { default: ({ text }) => text }, "./avatars": avatars, "./account-sheets": sheets, "./account-data": data, "./billing/billing-data": billingData,
     "../pro-offer-card": { default: ({ children }) => createElement("div", null, children) }, "../plan-cards": { ProFeatures: () => null },
   });
   const html = renderToStaticMarkup(createElement(view.default, { ja, member: { status: "signed-in", plan: "pro", isAdmin: false, ownerMode: false, testing: false, canTest: false }, billingAvailable: true, upgradeFirst: false, onRecheck: () => {} }));
@@ -97,7 +97,7 @@ async function mountCancel({ lang = "ja", value = contract(), cancelWorks = true
     "../../use-research-language": { useResearchLanguage: () => [lang, () => {}] },
     "../account-data": { readContract: v => v, getJson: async url => { calls.push(url); return current; } },
     "../billing/billing-data": billingData,
-    "./card-stop": load("../app/research/account/cancel/card-stop.tsx", { "../copy-button": load("../app/research/account/copy-button.tsx"), "../account-data": data }),
+    "./card-stop": load("../app/research/account/cancel/card-stop.tsx", { "../copy-button": load("../app/research/account/copy-button.tsx"), "../../phrases": load("../app/research/phrases.tsx", { "@/lib/research/phrase-breaks": await import("../lib/research/phrase-breaks.ts") }), "../account-data": data }),
     "@/lib/membership/paypal-sdk": {}, "@/lib/membership/billing-client": { billingSummary: v => v, billingRequest: async (action, body) => {
       calls.push(body ? `${action}:${body.id}` : action);
       if (action === "status") return { subscription: { id: "sub-1", state: "active" } };

@@ -443,7 +443,7 @@ test('posting the card form sends only our origin as Referer (ROBOT PAYMENT answ
   } finally { globalThis.document = saved.document; globalThis.sessionStorage = saved.sessionStorage; }
 });
 
-test('RESOLUTE LP: card allowed (member, or signed out while card is open to everyone) → one tick, 「購入する」, お支払い方法 sheet; everyone else keeps one-press PayPal', async () => {
+test('RESOLUTE LP: card allowed (member, or signed out while card is open to everyone) → one tick, 「RESOLUTEを手に入れる」, お支払い方法 sheet; everyone else keeps one-press PayPal', async () => {
   const {build} = await import('esbuild');
   const {mkdtemp, rm} = await import('node:fs/promises');
   const {join} = await import('node:path');
@@ -489,9 +489,9 @@ test('RESOLUTE LP: card allowed (member, or signed out while card is open to eve
       assert.equal(document.querySelector('[data-pay-sheet]'), null);
       await React.act(async () => r.root.unmount()); r.dom.window.close();
     }
-    // Allowed member (owner pack resolute-paysheet-1209): no boxes on the page; the tick, 「購入する」, then the sheet.
+    // Allowed member (owner pack resolute-paysheet-1209): no boxes on the page; the tick, 「RESOLUTEを手に入れる」 (the same words as the PayPal-only button, owner Dec 14), then the sheet.
     const r = await run({card: true});
-    assert.deepEqual(r.buttons, [['sheet', '購入する']]);
+    assert.deepEqual(r.buttons, [['sheet', 'RESOLUTEを手に入れる']]);
     assert.equal(document.querySelector('[data-pay]'), null, 'no payment boxes on the purchase screen');
     // No tick: nothing starts, no sheet, the red line shows (as before).
     await click(r, document.querySelector('[data-buy]'));
@@ -520,7 +520,7 @@ test('RESOLUTE LP: card allowed (member, or signed out while card is open to eve
     await React.act(async () => p.root.unmount()); p.dom.window.close();
     // Signed out while card is open to everyone: the same sheet; card → guest session, then a guest card order, then ROBOT PAYMENT.
     const g = await run({card: false, signedIn: false, guestCard: true});
-    assert.deepEqual(g.buttons, [['sheet', '購入する']]);
+    assert.deepEqual(g.buttons, [['sheet', 'RESOLUTEを手に入れる']]);
     await React.act(async () => { document.querySelector('[data-consent] input').click(); });
     await click(g, document.querySelector('[data-buy]'));
     assert.deepEqual([...document.querySelectorAll('[data-pay-sheet] [data-pay]')].map(b => b.getAttribute('data-pay')), ['card', 'paypal']);

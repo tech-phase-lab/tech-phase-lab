@@ -125,7 +125,7 @@ function renderAccount({owner=false,profile={state:'loading'},contract={state:'l
   '@clerk/nextjs':{useClerk:()=>({})},
   '../identity-provider':{useIdentityRefresh:()=>()=>{},useIdentityWordingReady:()=>true},
   '../member-display-provider':{forgetMemberHint:()=>{}},
-  './crown':{default:()=>null},'./avatars':avatars,'./account-sheets':sheets,'./account-data':data,'./billing/billing-data':billingData,
+  './crown':{default:()=>null},'./copy-button':{default:()=>null},'../phrases':{default:({text})=>text},'./avatars':avatars,'./account-sheets':sheets,'./account-data':data,'./billing/billing-data':billingData,
   '../pro-offer-card':{default:({children,notice})=>createElement('div',null,'PayPalで申し込む',notice,children)},'../plan-cards':{ProFeatures:()=>createElement('span',null,'米国株の資産管理')},
  });
  return renderToStaticMarkup(createElement(view.default,{ja:true,member:{status:'signed-in',plan:owner?'pro':'free',isAdmin:owner,ownerMode:owner,testing:false,canTest:false},billingAvailable:true,upgradeFirst:false,onRecheck:()=>{}}));

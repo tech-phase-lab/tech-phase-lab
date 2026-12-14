@@ -27,6 +27,7 @@ const SAMPLES = "../app/research/pro-experience/samples/";
 const EarningsDive = load("../app/research/companies/earnings-dive.tsx", {
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "../pro-experience/pro-tag": { default: () => createElement("span", null, "PRO") },
+  "../../keep-tail": load("../app/keep-tail.tsx"),
 }).default;
 const dives = JSON.parse(read("../lib/research/pro-experience-samples/watch22-dives.json")).dives;
 

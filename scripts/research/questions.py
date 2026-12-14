@@ -83,6 +83,10 @@ def connect(path):
     if "body_en" not in columns:
         db.execute("ALTER TABLE member_questions ADD COLUMN body_en TEXT NOT NULL DEFAULT ''")
         db.commit()
+    if "body_ja" not in columns:
+        # Japanese copy of a question written in another language; empty for questions already in Japanese.
+        db.execute("ALTER TABLE member_questions ADD COLUMN body_ja TEXT NOT NULL DEFAULT ''")
+        db.commit()
     if "held_reason" not in columns:
         # Held posts: shown to the owner only (and to their author). A deleted post keeps its row so the day's count never goes back.
         db.execute("ALTER TABLE member_questions ADD COLUMN held INTEGER NOT NULL DEFAULT 0")
@@ -117,6 +121,7 @@ def _item(row, include_body=True, owner_view=False):
     if include_body:
         value["body"] = row["body"]
         value["bodyEn"] = row["body_en"]
+        value["bodyJa"] = row["body_ja"]
     if owner_view:
         value["held"] = bool(row["held"])
         value["heldReason"] = row["held_reason"]
@@ -362,7 +367,7 @@ def answer(db, payload):
         if row["status"] == "answered":
             raise ValueError("answer-conflict")
         content = {key: "" for key in editorial_posts.FIELDS}
-        content.update(titleJa=row["body"][:180], introJa="", bodyJa=body,
+        content.update(titleJa=(row["body_ja"] or row["body"])[:180], introJa="", bodyJa=body,
                        sourceNotes="owner-question-answer", sources=[])
         encoded = json.dumps(content, ensure_ascii=False)
         db.execute("INSERT INTO editorial_posts VALUES(?,1,'qa',?,'published',?,?)", (post_id,encoded,now,now))

@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {bounded} from './transport.mjs';
 import {GUEST_ACTIONS,OPEN_ACTIONS,liveEnabled,liveGuest,liveGuestEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
 import {relayHandler,robotPaymentConfig} from './robot-payment.mjs';
+import {monitorAlert} from './monitor-alert.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const actions=new Set(['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending',
  'guest-email','guest-claim-preview','guest-claim','guest-resend']);
@@ -39,20 +40,33 @@ export function liveGateway({env,identity,fetcher=fetch}){
   }catch(error){return reply({error:error?.message==='BODY_LIMIT'?'input':'billing-unavailable'},error?.message==='BODY_LIMIT'?400:503);}
  };
 }
-export function liveBackend({env,services}){
+/** Dec 14 (owner): our own PayPal webhook or ROBOT PAYMENT kickback failing (5xx), or PayPal signatures failing repeatedly, reach the
+ * owner's phone through the monitor (monitor-alert.mjs). Never a customer's declined card: those answers are 2xx/4xx. Not awaited. */
+export function alertOnAnswer(alert,kind,answer){
+ try{
+  if(kind==='webhook'&&answer.status===401)void alert.signatureFailed();
+  else if(answer.status>=500)void alert.report(kind==='webhook'?'webhook-error':'kickback-error');
+ }catch{ /* an alert never changes the answer */ }
+ return answer;
+}
+export function liveBackend({env,services,alert=monitorAlert({env,job:'billing-live'})}){
  return async request=>{
   const secret=env.TECH_PHASE_BILLING_LIVE_SERVICE_TOKEN;
   if(env.TECH_PHASE_BILLING_RUNTIME!=='railway-live'||!env.TECH_PHASE_BILLING_LIVE_BRANCH||env.RAILWAY_GIT_BRANCH!==env.TECH_PHASE_BILLING_LIVE_BRANCH||!validToken(secret))return reply({error:'billing-disabled'},503);
   try{
    const url=new URL(request.url),origin=liveOrigin(env);
    const handler=liveHandler({env:{...env,VERCEL_ENV:'production'},services,identity:async()=>request.headers.get('x-tech-phase-user')});
-   if(url.pathname==='/webhooks/paypal/live'&&!url.search)return handler(request,'webhook');
+   if(url.pathname==='/webhooks/paypal/live'&&!url.search){
+    const answer=await handler(request,'webhook').catch(()=>reply({error:'billing-unavailable'},503));
+    // A webhook that is switched off answers 503 billing-disabled by design: not a failure to alert on.
+    return env.TECH_PHASE_BILLING_LIVE_WEBHOOK_ENABLED==='true'?alertOnAnswer(alert,'webhook',answer):answer;
+   }
    // Static-IP relay for ROBOT PAYMENT's IP-restricted API (its own token; off unless ROBOT_PAYMENT_RELAY_SERVER=true).
    if(url.pathname==='/robot-payment/relay'&&!url.search)return relayHandler(robotPaymentConfig(env),env)(request);
    const received=Buffer.from(request.headers.get('authorization')||''),expected=Buffer.from(`Bearer ${secret}`);
    if(received.length!==expected.length||!timingSafeEqual(received,expected))return reply({error:'service-auth'},401);
    // A ROBOT PAYMENT kickback, forwarded by the web gateway after its source-address check (service token above).
-   if(url.pathname==='/robot-payment/kickback'&&!url.search)return cardKickback(request,services);
+   if(url.pathname==='/robot-payment/kickback'&&!url.search)return alertOnAnswer(alert,'kickback',await cardKickback(request,services));
    // The owner's PRO buyer list (Google spreadsheet, Dec 10): read only, service token only; the web side adds e-mail and name.
    if(url.pathname==='/admin/buyers'&&!url.search)return buyerList(request,services);
    const action=url.pathname.split('/')[2];

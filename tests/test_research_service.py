@@ -3434,14 +3434,14 @@ class ResearchServiceTests(unittest.TestCase):
         self.assertEqual([m["title"] for m in pushed], ["【異常】MRVLの決算の数値が出ていません"])
 
     def test_dec_2_what_members_do_not_see_goes_to_the_morning_report_not_the_phone(self):
-        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」."""
+        """Owner, Dec 2: 「いらない通知ばっかりきてうっとうしい」. Dec 14 (「重大な警告は必ず届けてください」): every critical is pushed; only warnings
+        stay off the phone."""
         pushed = []
         app = self.web_push_app(pushed)
         start = datetime.fromisoformat(app.state["startedAt"].replace("Z", "+00:00"))
         at = start + timedelta(hours=2)
         with monitor.connect(self.db_path) as db:
             monitor.record_operational_incident(db, "backup:database", "backup", "database", "critical", "backup-failed", at.isoformat())
-            # Dec 10 (owner): a late deep analysis is not shown wrongly to members: kept in the incident store, not pushed.
             monitor.record_operational_incident(db, "deep-analysis:NBIS", "deep-analysis", "NBIS", "critical",
                                                 "deep-analysis-overdue:NBIS:copy-too-long", at.isoformat())
             monitor.record_operational_incident(db, "translation:failure-rate", "translation", "pulse", "critical",
@@ -3452,14 +3452,17 @@ class ResearchServiceTests(unittest.TestCase):
         with monitor.connect(self.db_path) as db:
             monitor.resolve_operational_incident(db, "backup:database", (at + timedelta(minutes=10)).isoformat())
         self.assertEqual(self.deliver(app, pushed, at + timedelta(minutes=10, seconds=5)), "delivered")
-        self.assertEqual(pushed, [], "no alert and no 「復旧」 for them")
+        self.assertEqual([m["tag"] for m in pushed], ["incident-backup:database", "incident-deep-analysis:NBIS",
+                                                      "incident-translation:failure-rate", "incident-backup:database"],
+                         "the three criticals and the backup's 「復旧」; nothing for the warning")
+        self.assertTrue(pushed[-1]["title"].startswith("【復旧】"))
+        pushed.clear()
         # Dec 2, second decision (owner, about the 07:40 push: 「だからなにこれ…いらんだろ」): no morning push at all. The counts are in
         # /health and in one log line a day.
         morning = datetime(2030, 1, 2, 22, 41, tzinfo=timezone.utc)  # 07:41 JST
         with monitor.connect(self.db_path) as db:
             rows = monitor.unpushed_openings(db, (at - timedelta(hours=1)).isoformat())
-        rows = [row for row in rows if row[0] != "deep-analysis"]
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 1)
         out = io.StringIO()
         with patch.object(service.release_watch, "owner_devices", return_value=['{"endpoint":"phone"}']), \
                 patch.object(service.web_push, "send", side_effect=lambda sub, msg: pushed.append(msg) or 201), \
@@ -3468,10 +3471,10 @@ class ResearchServiceTests(unittest.TestCase):
             counts = app.log_operator_digest(morning)
             self.assertIsNone(app.log_operator_digest(morning + timedelta(hours=1)), "once a day")
         self.assertEqual(pushed, [], "never on the owner's phone")
-        self.assertEqual(counts, {"backup:backup-failed": 1, "official-source:http-503": 1, "translation:translation-failure-rate": 1})
+        self.assertEqual(counts, {"official-source:http-503": 1})
         line = json.loads(out.getvalue().strip().splitlines()[-1])
-        self.assertEqual((line["event"], line["items"]), ("operator-digest", 3))
-        self.assertIn("translation:translation-failure-rate", app.public_state()["incidents"]["unpushed24Hours"])
+        self.assertEqual((line["event"], line["items"]), ("operator-digest", 1))
+        self.assertIn("official-source:http-503", app.public_state()["incidents"]["unpushed24Hours"])
 
     def test_dec_2_a_member_notice_poll_waits_for_the_database_lock_once_and_logs_a_slow_poll(self):
         """98 「スマホ通知の確認の遅れ」 in one night: each poll took the shared lock seven times, waiting behind other workers each time."""

@@ -24,7 +24,7 @@ const load = (path, modules) => {
   return target.exports;
 };
 const icons = load("../app/research/notification-icons.tsx", {});
-const side = load("../app/research/pro-experience/phone-alerts-side.tsx", { "@/lib/research/intake": { providers, earningsOnlyProviders }, "../notification-icons": icons, "../../keep-tail": load("../app/keep-tail.tsx", {}) });
+const side = load("../app/research/pro-experience/phone-alerts-side.tsx", { "@/lib/research/intake": { providers, earningsOnlyProviders }, "../notification-icons": icons, "../../keep-tail": load("../app/keep-tail.tsx", { react: React }) });
 
 test("phone notifications: beside the video, the real settings' PRO alerts with the same names, lines and icons, in the same order", () => {
   const view = read("../app/research/notification-page-view.tsx");

@@ -194,6 +194,27 @@ export function liveBand(bars: Bar[], phase: string, ja: boolean): { from: numbe
   return { from, label: phase === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After") };
 }
 
+/** The bar length (minutes) of the stock pages' intraday periods whose live band is drawn to the clock (bandSlots); null for the others. */
+export const bandBarMinutes = (period: string): number | null => period === "5m" ? 5 : period === "15m" ? 15 : period === "1h" ? 60 : null;
+const newYorkClock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** Where the live band's bars stand on the clock (owner, Dec 14: 「プレの範囲おかしくない？」). A thin stock trades only now and then before the open
+ * (CRDO, Dec 14: 15-minute bars at 04:30 and 07:00 New York time only, at 08:51), so one slot per bar squeezed nearly five hours of pre-market into
+ * two candles at the right edge, under 「18:00」. Each bar of the part under way gets the slot of its own time, counted in `size`-minute steps from
+ * the part's start (04:00 New York time for pre-market, 16:00 for after-hours; 18:00 / 06:00 JST in winter, 17:00 / 05:00 in summer), and `now` is
+ * the slot of the current time, so the band runs from the part's start to now. `rel[i]` is the slot of bars[from + i]. null when the band's bars
+ * are not today's in New York (the band is then drawn as before). */
+export function bandSlots(bars: Bar[], from: number, phase: string, at: number, size: number): { rel: number[]; now: number } | null {
+  if (phase !== "pre" && phase !== "post" || !(size > 0) || !Number.isFinite(at)) return null;
+  const p = Object.fromEntries(newYorkClock.formatToParts(new Date(at)).map(part => [part.type, part.value]));
+  const today = `${p.year}-${p.month}-${p.day}`, start = SEGMENT_START[phase === "pre" ? "pre" : "post"];
+  const nowMinutes = Number(p.hour) * 60 + Number(p.minute);
+  const tail = bars.slice(from);
+  if (tail.some(bar => bar.at.slice(0, 10) !== today)) return null;
+  const rel: number[] = [];
+  for (const bar of tail) rel.push(Math.max(rel.length ? rel[rel.length - 1] + 1 : 0, Math.floor((minutesOf(bar.at) - start) / size)));
+  return { rel, now: Math.max(0, Math.floor((nowMinutes - start) / size)) };
+}
+
 /** The lowest drawn height (in the chart's 390-wide frame) of a bar that has any volume, so a pre-market / after-hours bar stays visible next to the session. */
 export const VOLUME_FLOOR = 1.5;
 /** The volume row of a chart, one entry per bar (owner, Nov 15: the row must run under the whole chart, not only under the session).

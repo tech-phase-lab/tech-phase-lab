@@ -9,7 +9,7 @@ import { announceFirstStar } from "./first-star-prompt";
 // Stock-page stars use the first list, including its account-scoped sync/journal.
 // Other lists and price-alert settings must remain untouched.
 export function useStockFavorites() {
-  const { lists, update, error, status, ready, editable, retry } = useFavoriteLists();
+  const { lists, alerts, update, error, status, ready, editable, retry } = useFavoriteLists();
   const primary = lists.find(list => list.id === "default") ?? lists[0];
   const signedIn = useIdentitySignedIn();
   // The first ★ a signed-out visitor taps opens the once-per-device sign-in note (owner, Nov 29).
@@ -35,5 +35,8 @@ export function useStockFavorites() {
   }
   return { favorites: ready ? primary.tickers : [], toggle,
     lists: ready ? watchlistSlots(lists) : [], setMembership, status, retry,
-    error: error || status === "error" || status === "conflict", editable: ready && editable };
+    error: error || status === "error" || status === "conflict", editable: ready && editable,
+    // The stock page's price-alert sheet (owner, Dec 14: it opened in two steps): the same lists, read with the page, so the sheet's first frame
+    // already has the saved alert. `update` is the whole document's; the sheet changes only `alerts`.
+    alertLists: { alerts: alerts ?? [], update, editable, ready } };
 }

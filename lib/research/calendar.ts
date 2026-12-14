@@ -25,7 +25,7 @@ export type DateOnlyCalendarEvent = {
   note?: Copy;
 };
 
-export const calendarReviewedOn = "2026-12-07";
+export const calendarReviewedOn = "2026-12-14";
 const blsUrl = "https://www.bls.gov/schedule/2026/";
 const monthsEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // BLS's 2027 schedule (bls.gov/schedule/2027/home.htm, read 2026-11-28) for the releases from January 2027.
@@ -47,7 +47,7 @@ const blsReleases = [
   ["jobs", "2026-12-04T08:30:00-05:00"],
   ["cpi", "2026-12-10T08:30:00-05:00"],
   ["ppi", "2026-12-15T08:30:00-05:00"],
-  // BLS 2027 schedule (blsUrl2027), checked 2026-11-28; January 8, 13 and 14 read again 2026-12-07 (bls.gov/schedule/2027/01_sched.htm)
+  // BLS 2027 schedule (blsUrl2027), checked 2026-11-28; January 8, 13 and 14 read again 2026-12-07 and 2026-12-14 (bls.gov/schedule/2027/01_sched.htm); February 5, 11 and 12 read 2026-12-14 (02_sched.htm)
   ["jobs", "2027-01-08T08:30:00-05:00"],
   ["cpi", "2027-01-13T08:30:00-05:00"],
   ["ppi", "2027-01-14T08:30:00-05:00"],
@@ -419,7 +419,15 @@ export const calendarEvents: CalendarEvent[] = [
     sourceUrl: "https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/default.aspx",
     note: { ja: "説明会の開始予定です。決算資料の公開時刻を示すものではありません。", en: "Scheduled call start, not the publication time of the earnings release." },
   },
-  // Weekly review 2026-12-07: GE Vernova's own investor events page lists the Q4 2026 webcast (the release time is not stated there).
+  // Weekly review 2026-12-14: Oracle's own release of Dec 7 (investor.oracle.com) sets fiscal Q2 2027 results for Monday, December 14,
+  // after the market close, with the call at 4:00 p.m. Central Time.
+  {
+    id: "orcl-fq2-2027-call", afterClose: true, ticker: "ORCL", kind: "earnings" as const, title: { ja: "Oracle 決算説明会（2027年度Q2）", en: "Oracle fiscal Q2 2027 earnings call" },
+    startsAt: "2026-12-14T16:00:00-06:00", sourceTimezone: "America/Chicago", sourceName: "Oracle IR (press release)",
+    sourceUrl: "https://investor.oracle.com/investor-news/news-details/2026/Oracle-Sets-the-Date-for-its-Second-Quarter-Fiscal-Year-2027-Earnings-Announcement/default.aspx",
+    note: { ja: "説明会の開始予定です。決算資料は同日の米国市場終了後に公開予定ですが、正確な公開時刻は公表されていません。", en: "Scheduled call start. Results are due after the U.S. market closes that day, but no exact publication time was announced." },
+  },
+  // Weekly review 2026-12-07 (webcast time read again 2026-12-14): GE Vernova's own investor events page lists the Q4 2026 webcast (the release time is not stated there).
   {
     id: "gev-q4-2026-webcast", ticker: "GEV", kind: "earnings" as const, title: { ja: "GE Vernova 決算説明会（2026年Q4）", en: "GE Vernova Q4 2026 earnings webcast" },
     startsAt: "2027-01-27T07:30:00-05:00", sourceTimezone: "America/New_York", sourceName: "GE Vernova IR",
@@ -483,7 +491,7 @@ export const dateOnlyEvents: DateOnlyCalendarEvent[] = [
     note: { ja: "連邦議会（下院の全議席と上院の一部）などの選挙日です。投票の締め切りと開票の時刻は州ごとに異なるため、日付のみ掲載しています。結果は日本時間の翌日以降に出そろいます。", en: "Election day for Congress (all House seats and part of the Senate) and other offices. Poll-closing and counting times differ by state, so only the date is shown." },
   },
   // Final days from the Fed's calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm, last updated Nov 18, read 2026-11-28):
-  // December 8-9, 2026, then January 26-27 and March 16-17, 2027 (2027 has seven meetings; read again 2026-12-02 and 2026-12-07).
+  // December 8-9, 2026, then January 26-27 and March 16-17, 2027 (2027 has seven meetings; read again 2026-12-02, 2026-12-07 and 2026-12-14 for the January meeting).
   // These dates must match fomcMeetings in scripts/research/indicator_sources.json, which the statement reader follows.
   ...["2026-12-09", "2027-01-27", "2027-03-17"].map((date): DateOnlyCalendarEvent => ({
     id: `fomc-${date}`, kind: "economic", date, sourceTimezone: "America/New_York",

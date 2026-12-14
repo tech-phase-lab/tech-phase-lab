@@ -5,6 +5,9 @@
 .frame svg{position:absolute;inset:0;width:100%;height:100%}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#8c98ab;font-size:13px}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:0 0 8px;padding:0 18px;font:11.5px "IBM Plex Mono",ui-monospace,monospace}
+.legendEnd{margin-left:auto;display:flex}
+/* PC: the switch sits by the period buttons instead, so a row holding only it (line mode) is not drawn. */
+@media (min-width:1024px){.legend[data-end-only]{display:none}}
 .legendName,.jp{font-family:"Zen Kaku Gothic New",sans-serif}
 .axisLabel{position:absolute;right:8px;transform:translateY(-50%);font:10.5px "IBM Plex Mono",ui-monospace,monospace;color:#8c98ab;pointer-events:none}
 .dateLabel{position:absolute;bottom:6px;transform:translateX(-50%);font:10.5px "IBM Plex Mono",ui-monospace,monospace;color:#8c98ab;pointer-events:none;white-space:nowrap}

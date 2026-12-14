@@ -137,7 +137,8 @@ test("the chain map: a long name stays on one line, set smaller when it must be,
   assert.match(css, /b\[data-long\] \{ margin-top: 5px; font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow-wrap: normal; \}/);
   assert.match(css, /padding: 4px 11px; min-width: 74px;/);
   assert.doesNotMatch(css, /text-overflow: ellipsis/);
-  assert.match(tsx, /function fitChipNames\(board: HTMLElement\)/);
+  // Owner, Dec 14: a name with no short form that fits may take two lines in the same box (tests/chain-box-names-1214.test.mjs).
+  assert.match(tsx, /function fitChipNames\(board: HTMLElement, chips:/);
 });
 
 test("the calendar's collapsed result: the first two figures, each kept whole (owner, Dec 12: AVGO took three lines)", () => {

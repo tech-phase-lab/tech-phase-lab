@@ -6,9 +6,9 @@ import { useResearchLanguage } from "../use-research-language";
 import { useMemberSettled, useOwnerMode } from "../member-display-provider";
 import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
-import { arrangeDrafts, barHeights, cardBadge, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
+import { arrangeDrafts, barHeights, cardBadge, fiscalLabel, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
-import Phrases from "../phrases";
+import { keepTail } from "../../keep-tail";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
 
@@ -46,6 +46,19 @@ export function readerIssue(issue: Issue, lang: "ja" | "en"): { issue: Issue; ja
   // An issue already written in English (the PRO feature tour's sample) is not "the Japanese original".
   return issue.en ? { issue: { ...issue, ...issue.en }, japaneseShown: false } : { issue, japaneseShown: /[\u3040-\u30ff\u4e00-\u9fff]/.test(issue.headline + issue.lead) };
 }
+/** Body text flows and wraps where the line is full (owner, Dec 14: lines broke at phrase ends, 「…18銘柄が」⏎「下げました。」, because the
+ * text was kept in phrases with keep-all). Only its last four characters and the punctuation after them stay together, so a line never
+ * ends with one to three characters alone and no earlier line is cut short. English keeps its last two words together (decided by the
+ * text itself: an English reader may be shown the Japanese original). */
+function flowing(text: string): ReactNode {
+  if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(text)) return keepTail(text, true);
+  const chars = Array.from(text);
+  let end = chars.length;
+  while (end > 0 && /[。、．，！？」』）)]/u.test(chars[end - 1])) end--;
+  const cut = end - 4;
+  if (cut < 8 || chars.slice(cut).some(c => /\s/.test(c))) return text;
+  return <>{chars.slice(0, cut).join("")}<span style={{ whiteSpace: "nowrap" }}>{chars.slice(cut).join("")}</span></>;
+}
 /** How a text is drawn. The page shows it as written; a sample (PRO feature tour) passes the desk markup (red, marker, bold). */
 type Format = (text: string) => ReactNode;
 const plain: Format = text => text;
@@ -65,7 +78,7 @@ function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>
   const items = part.items && part.items.map(item => item.text).join("\n") === lines.join("\n") ? part.items : null;
   if (!items) return <p className={styles.text}>{format(part.body)}</p>;
   return <ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
-    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? <Phrases text={item.text} /> : format(item.text)}</p></div>
+    <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? flowing(item.text) : format(item.text)}</p></div>
   </li>)}</ol>;
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
@@ -148,7 +161,7 @@ function Schedule({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja:
 function ScheduleCards({ part, ja }: { part: Extract<Part, { type: "schedule" }>; ja: boolean }) {
   return <div className={styles.schedule}>{part.items.map((item, index) => {
     const day = scheduleDate(scheduleDay(item, ja ? "ja" : "en"), ja ? "ja" : "en");
-    return <article key={index}><div className={styles.date}><small>{day.month}</small><b>{day.day}</b><span>{day.weekday}</span></div><div><h4>{item.name}</h4>{item.comment && <p>{item.comment}</p>}</div></article>;
+    return <article key={index}><div className={styles.date}><small>{day.month}</small><b>{day.day}</b><span>{day.weekday}</span></div><div><h4>{fiscalLabel(item.name)}</h4>{item.comment && <p>{flowing(item.comment)}</p>}</div></article>;
   })}</div>;
 }
 function Chart({ part, ja }: { part: Extract<Part, { type: "chart" }>; ja: boolean }) {
@@ -192,7 +205,7 @@ function Photos({ tickers, ja }: { tickers?: string[]; ja: boolean }) {
   return <div className={styles.photos} data-count={shown.length}>{shown.map(({ ticker, photo }) => <figure key={ticker}>
     {/* eslint-disable-next-line @next/next/no-img-element -- small static files with fixed credits; no image optimisation needed */}
     <img src={photo.url} alt={ja ? photo.caption.ja : photo.caption.en} loading="lazy" decoding="async" />
-    <figcaption><b>{ticker}</b><span>{ja ? <Phrases text={photo.caption.ja} /> : photo.caption.en}</span>
+    <figcaption><b>{ticker}</b><span>{ja ? flowing(photo.caption.ja) : photo.caption.en}</span>
       <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.credit}</a> / {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}{photo.modified ? (ja ? "（一部を切り抜き）" : " (cropped)") : ""}</small></figcaption>
   </figure>)}</div>;
 }
@@ -215,7 +228,7 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
     <section className={styles.hitokoto}>
       <small>{ja ? "今週のひとこと" : "This week's note"} · {shortDate(issue.date)}</small>
       <h2>{issue.headline}</h2>
-      <p>{format(issue.lead)}</p>
+      <p>{format === plain ? flowing(issue.lead) : format(issue.lead)}</p>
     </section>
     {numbered.map(({ part, label }, index) => {
       const title = part.section && part.section !== numbered[index - 1]?.part.section ? SECTION_TITLES[part.section] : undefined;
@@ -225,7 +238,6 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
         ? <blockquote className={styles.highlight}>{part.text.split("\n").map((line, at) => <Fragment key={at}>{at > 0 && <br />}{format(line)}</Fragment>)}</blockquote>
         : <section className={styles.part}><h3><span>{label}</span>{part.heading}</h3><Body part={part} ja={ja} format={format} /></section>}</div>;
     })}
-    {issue.sources.length > 0 && <details className={styles.sources}><summary>{ja ? "出典" : "Sources"}</summary><ul>{issue.sources.map((source, index) => <li key={index}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></details>}
   </article>;
 }
 

@@ -336,6 +336,9 @@ class GenerateTests(Base):
         self.assertTrue(schedule and all("物価指数）" not in e["label"] for e in schedule))
         self.assertEqual(gen.plain_title("米国PPI（生産者物価指数）（11月）"), "米国PPI")
         self.assertEqual(gen.plain_title("米国PCE物価指数（10月）"), "米国PCE物価指数")
+        # Owner, Dec 14: the fiscal quarter short, so 「MU 決算説明会（2027 Q1）」 fits one line.
+        self.assertEqual(gen.plain_title("MU 決算説明会（2027年度Q1）"), "MU 決算説明会（2027 Q1）")
+        self.assertEqual(gen.plain_title("Adobe 決算説明会（2026年度Q4・通期）"), "Adobe 決算説明会（2026 Q4・通期）")
         for phrase in ("ハイテク・半導体株にとって何を意味するか", "具体的な数字", "米国CPI、米国PPI", "「米国PPIは」と書き", "「物価の発表」のような曖昧な書き方はしません", "計算"):
             self.assertIn(phrase, gen.POLICY)
 

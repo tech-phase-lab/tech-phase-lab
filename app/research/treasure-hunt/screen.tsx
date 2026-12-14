@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
 import StockLogo from "../watchlist/stock-logo";
@@ -41,15 +41,42 @@ const Marks = ({ item, ja }: { item: ValueItem; ja: boolean }) => <>
   {item.low && <i className={styles.lowMini}>{ja ? "5年最安" : "5Y Low"}</i>}
 </>;
 
+/** Figures joined by 「・」 / " · " (audit-fixes-1214 #3): each figure stays whole (「PER 14.6・PSR 4.1」 was cut off at 360px), and a figure
+ * that moves to the next line takes its dot along, hidden, so no line starts or ends with the dot. The dot hangs just left of its figure
+ * (negative margin), so the line is laid out the same whether it shows or not; in the centred podium only a check after layout can tell
+ * which figures start a line. */
+function Joined({ parts, ja }: { parts: ReactNode[]; ja: boolean }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const mark = () => {
+      const items = [...el.children] as HTMLElement[];
+      items.forEach((item, i) => {
+        const wrapped = i > 0 && item.offsetTop > items[i - 1].offsetTop + 2;
+        item.toggleAttribute("data-wrapped", wrapped);
+        if (i) items[i - 1].toggleAttribute("data-break-after", wrapped);
+      });
+    };
+    mark();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(mark);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return <span ref={box} className={styles.joined} data-ja={ja}>
+    {parts.map((part, i) => <span key={i} className={styles.joinPart}>{i ? <span className={styles.joinSep}>{ja ? "・" : " · "}</span> : null}{part}</span>)}
+  </span>;
+}
+
 const Metrics = ({ item, ja, inline }: { item: ValueItem; ja: boolean; inline?: boolean }) => {
   // English uses the US names (P/E, P/S) and a spaced middle dot; PER / PSR and 「・」 are Japanese usage.
-  const dot = ja ? "・" : " · ";
-  const multiples = ja ? `PER ${ratio(item.pe)}・PSR ${ratio(item.ps)}` : `P/E ${ratio(item.pe)} · P/S ${ratio(item.ps)}`;
-  const sales = (lead: string) => <span className={styles.keep}>{lead}{ja ? "売上" : "Sales"} <b className={styles.up}>{growth(item.revenueGrowth)}</b></span>;
+  const pe = ja ? `PER ${ratio(item.pe)}` : `P/E ${ratio(item.pe)}`, ps = ja ? `PSR ${ratio(item.ps)}` : `P/S ${ratio(item.ps)}`;
+  const sales = <>{ja ? "売上" : "Sales"} <b className={styles.up}>{growth(item.revenueGrowth)}</b></>;
   return inline
-    // Review, Dec 1 (340px): the two unbreakable halves had no break between them and ran under the score; they may now wrap there.
-    ? <span className={styles.metrics}><span className={styles.keep}>{multiples}</span><wbr />{sales(dot)}</span>
-    : <span className={styles.podiumMetrics}><span>{multiples}</span>{sales("")}</span>;
+    // Review, Dec 1 (340px): the halves may wrap between them rather than run under the score.
+    ? <span className={styles.metrics}><Joined parts={[pe, ps, sales]} ja={ja} /></span>
+    : <span className={styles.podiumMetrics}><Joined parts={[pe, ps]} ja={ja} /><span className={styles.keep}>{sales}</span></span>;
 };
 
 function Band({ list, ja }: { list: ValueList; ja: boolean }) {
@@ -89,7 +116,7 @@ function Row({ item, rank, ja }: { item: ValueItem; rank: number; ja: boolean })
       <StockLogo ticker={item.ticker} className={styles.logo} full />
       <span className={styles.names}>
         <b className={styles.ticker}>{item.ticker}<Marks item={item} ja={ja} /></b>
-        <span className={styles.company}>{ja ? item.ja : item.en}</span>
+        <span className={styles.company} lang={ja ? "ja" : "en"}>{ja ? item.ja : item.en}</span>
         <Metrics item={item} ja={ja} inline />
         {item.period && <span className={styles.period}>{periodNote(item.period, ja)}</span>}
       </span>

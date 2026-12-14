@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { favoriteListLimit } from "@/lib/research/favorite-lists";
+import { favoriteListLimit, listDisplayName } from "@/lib/research/favorite-lists";
 import type { useStockFavorites } from "../use-stock-favorites";
 import styles from "./favorite-list-picker.module.css";
 
@@ -27,7 +27,7 @@ export function FavoriteListPicker({ ticker, name, lang, favorites }: Props) {
         {favorites.lists.map((list, index) => {
           const included = list.tickers.includes(ticker);
           const full = !included && list.tickers.length >= favoriteListLimit;
-          const label = list.name || t(`マイリスト${index + 1}`, `My list ${index + 1}`);
+          const label = listDisplayName(list.name, index, lang === "ja");
           return <label key={list.id} className={styles.option}>
             <input type="checkbox" checked={included} disabled={!favorites.editable || full}
               onChange={event => { if (favorites.setMembership(list.id, ticker, event.target.checked, name)) setEdited(true); }} />

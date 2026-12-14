@@ -64,6 +64,14 @@ export function mergeDeviceFavorites(account: FavoriteLists, device: FavoriteLis
 export function deviceFavoritesMissing(account: FavoriteLists, device: FavoriteLists) {
   return JSON.stringify(mergeDeviceFavorites(account, device).lists) !== JSON.stringify(account.lists);
 }
+/** A list's default name in the site's language: 「マイリスト1」 / "My list 1" for the first slot (`index` 0). */
+export const defaultListName = (index: number, ja: boolean) => ja ? `マイリスト${index + 1}` : `My list ${index + 1}`;
+/** The rename field starts from the shown name, so saving it untouched used to store the default of the language in use as if typed (owner, Dec 14:
+ * the English watchlist and notebook then showed a Japanese name). A name that is exactly the slot's default in either language counts as no name. */
+export const isDefaultListName = (name: string, index: number) => name === defaultListName(index, true) || name === defaultListName(index, false);
+/** The name a list is shown by: the member's own name as typed, in both languages; an unnamed list (or one saved as its default) by the default
+ * of the language in use. */
+export const listDisplayName = (name: string, index: number, ja: boolean) => !name || isDefaultListName(name, index) ? defaultListName(index, ja) : name;
 // Empty slots are presented without saving or replacing existing lists.
 export function watchlistSlots(lists: FavoriteList[]): FavoriteList[] {
   const result = [...lists];

@@ -17,7 +17,6 @@ import FreeAlertsLine from "../free-alerts-line";
 import { freeWindow } from "@/lib/research/free-flash";
 import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import styles from "./company-activity.module.css";
-import DeepAnalysisPanel from "../deep-analysis-panel";
 import StockNewsBell from "./stock-news-bell";
 import { dayLabel, displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
 
@@ -44,7 +43,7 @@ function timeCell(row: Row, lang: Language, now: number) {
 // Reads the existing public feed only; collection, translation and publication
 // rules remain owned by the news pipeline. This is a recent window, not history.
 /** `sample` (the PRO feature tour's 監視22銘柄): saved made-up items at a fixed time, shown as PRO sees them. Nothing is fetched, no
- * deep-analysis panel or bell is drawn, and the visitor's real "seen" marks for the stock are left alone. */
+ * bell is drawn, and the visitor's real "seen" marks for the stock are left alone. */
 export type ActivitySample = { items: GeneralNewsItem[]; checkedAt: string };
 /** `openOnComputer`: open at first on a screen 1024px or wider (the 監視22銘柄 sample's computer layout, owner pack pro-samples-pc2-1201);
  * phones start closed as before. */
@@ -171,12 +170,12 @@ export default function CompanyActivity({ ticker, lang, sample, openOnComputer =
         : <NewsStory lang={lang} label={row.label ?? ""} title={row.title} body={row.body} publication={detected(row, ja)}/>}
     </div>
   </article>;
-  return <>{live && <DeepAnalysisPanel lang={lang} ticker={ticker} kind="earnings" />}
+  return <>
   <section className={`${styles.rt} ${open ? styles.open : ""} ${hasFresh ? styles.fresh : ""}`} aria-label={ja?'銘柄監視':'Company monitor'}>
     <h2 className={styles.rtTitle}><button type="button" className={styles.head} aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
       <span className={styles.ttl}><svg className={styles.chev} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>{full ? (sample ? (ja ? 'サンプルニュース' : 'Demo news') : ja ? 'リアルタイム監視' : 'Live news') : (ja ? 'ニュース監視' : 'News monitor')}{!full && <small className={styles.delayTag}>{ja ? '30分遅れ' : '30-minute delay'}</small>}</span>
       <span className={styles.state} data-failed={failed}>{hasFresh ? <span className={styles.badge}>{ja ? "新着" : "New"} {freshCount > 9 ? "9+" : freshCount}</span> : <span>{status}</span>}<i className={styles.dot} data-live={!!data && !failed && !paused} aria-hidden="true"/></span>
-      {!open && <span className={styles.peek}>{newest ? <>{newest.kind === "date" ? <time>{dayLabel(newest.at, lang)}</time> : <time>{clock(newest.at, lang)}</time>}<span>{newest.title}</span></> : <span>{data ? (ja ? "現在の配信データ内に該当銘柄の記事はありません。" : "No matching articles in the current feed window.") : (ja ? "配信済み記事を読み込んでいます…" : "Loading updates…")}</span>}</span>}
+      {!open && <span className={styles.peek} lang={lang}>{newest ? <>{newest.kind === "date" ? <time>{dayLabel(newest.at, lang)}</time> : <time>{clock(newest.at, lang)}</time>}<span>{newest.title}</span></> : <span>{data ? (ja ? "現在の配信データ内に該当銘柄の記事はありません。" : "No matching articles in the current feed window.") : (ja ? "配信済み記事を読み込んでいます…" : "Loading updates…")}</span>}</span>}
     </button></h2>
     <div id={bodyId} hidden={!open}>
       {/* FREE only (never the PRO tour's sample, which counts as full): one grey line at the top of the opened panel (owner pack free-note-1202). */}

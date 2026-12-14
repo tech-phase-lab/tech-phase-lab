@@ -5,6 +5,7 @@ import ProTag from "../pro-experience/pro-tag";
 import type { Copy } from "@/lib/research/data";
 import type { Dive, DiveCard, DiveHistory, DiveNumbers, DiveSection } from "@/lib/research/watch-earnings";
 import { diveMoney, divePerShare, diveScaled, diveUnit, fixedHalfUp, type DiveCurrency } from "@/lib/research/dive-money";
+import { keepProse } from "../../keep-tail";
 import styles from "./earnings-dive.module.css";
 
 type Lang = "ja" | "en";
@@ -50,7 +51,7 @@ function Details({ card, lang }: { card: DiveCard; lang: Lang }) {
   return <details className={styles.more}>
     <summary>{lang === "ja" ? "詳しい解説" : "Details"}</summary>
     <div className={styles.moreBody}>
-      {card.sections.map(section => <section key={section.key}><h4 className={styles[`h_${section.key}`]}>{LABELS[section.key][lang]}</h4><p>{section.text[lang]}</p></section>)}
+      {card.sections.map(section => <section key={section.key}><h4 className={styles[`h_${section.key}`]}>{LABELS[section.key][lang]}</h4><p>{keepProse(section.text[lang], lang === "en")}</p></section>)}
     </div>
   </details>;
 }
@@ -143,13 +144,12 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
     <Bar label={lang === "ja" ? "予想(アナリスト平均)" : "Estimate (analyst average)"} value={divePerShare(numbers.epsEstimate, currency, lang)} width={numbers.epsEstimate / max * 100} tone="blue" />
     <Bar label={lang === "ja" ? "実績" : "Actual"} value={divePerShare(numbers.adjustedEPS, currency, lang)} width={numbers.adjustedEPS / max * 100} tone="gold" />
     <div className={styles.chips}><span className={`${styles.chip} ${beat ? styles.chip_up : styles.chip_down}`}>{lang === "ja" ? `${pctText(diff)} ${beat ? "上回る" : "下回る"}` : `${beat ? "Beat" : "Missed"} by ${Math.abs(diff).toFixed(1)}%`}</span></div>
-    <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{lang === "ja"
+    <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{keepProse(lang === "ja"
       ? "EPS＝1株あたり利益。調整後の数字です"
-      : "EPS means earnings per share. The figures here are adjusted EPS."}</p></div></details>
+      : "EPS means earnings per share. The figures here are adjusted EPS.", lang === "en")}</p></div></details>
   </section>;
 }
 
-const COMPANY_OUTLOOK: Copy = { ja: "会社見通し", en: "Company outlook" };
 const MU_MARGIN: Copy = { ja: "調整後粗利益率", en: "Adj. gross margin" }, MU_EPS: Copy = { ja: "調整後EPS", en: "Adjusted EPS" };
 /** What the dive needs from MU's live snapshot (WatchEarnings) or from a reviewed lib/research/dives/<TICKER>.json. */
 export type DiveLive = { period: string; releasedOn: string; publicAt?: string | null; dive: Dive | null };
@@ -165,8 +165,11 @@ type Props = {
   marginLabel?: Copy; epsLabel?: Copy;
   /** The note under the outlook tile; a figure Tech Phase derived (CRWV's implied quarter) must not be called the company's own. */
   outlookNote?: Copy;
+  /** The PRO deep analysis of this company's release, shown at the end of this section (owner, Dec 14: one deep-dive section, at the
+   * bottom of the stock page). */
+  analysis?: React.ReactNode;
 };
-export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS, outlookNote }: Props) {
+export default function EarningsDive({ lang, name, ticker, live, unlocked, history = [], failed, currency = "USD", periodQuarter, marginLabel = MU_MARGIN, epsLabel = MU_EPS, outlookNote, analysis }: Props) {
   const ja = lang === "ja";
   const dive = live?.dive ?? null, numbers = dive?.numbers ?? null, summary = dive?.summary ?? null;
   const period = /^FQ([1-4]) (20\d{2})$/.exec(live?.period ?? "");
@@ -190,14 +193,14 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
   if (!unlocked) return <section className={styles.dive}>{header}<p className={styles.lock}><Link href="/research/account">{ja ? "ログイン・プランを確認" : "Sign in / View your plan"} →</Link></p></section>;
   if (!numbers) return <section className={styles.dive} aria-busy="true">{header}
     <div className={styles.pills}><span className={`${styles.pill} ${styles.wait}`}><i />{ja ? "準備中" : "Coming soon"}</span><span className={`${styles.pill} ${styles.wait}`}><i />{ja ? "まとめ 確認中" : "Summary checking"}</span></div>
-    <p className={styles.checking} role="status">{ja ? "準備中" : "Coming soon"}</p></section>;
+    <p className={styles.checking} role="status">{ja ? "準備中" : "Coming soon"}</p>{analysis}</section>;
   const tiles: { label: string; value: string; unit: string; note: string; tone?: string }[] = [
     { label: ja ? "売上高" : "Revenue", value: ja ? diveScaled(numbers.revenue.current, currency, lang) : diveMoney(numbers.revenue.current, currency, lang), unit: ja ? diveUnit(currency, lang) : "",
       note: ja ? `前期比 ${pctText((numbers.revenue.current / numbers.revenue.previous - 1) * 100)}` : `${pctText((numbers.revenue.current / numbers.revenue.previous - 1) * 100)} QoQ`, tone: numbers.revenue.current >= numbers.revenue.previous ? "up" : "down" },
     ...(numbers.adjustedEPS != null ? [{ label: epsLabel[lang], value: ja ? perShare(numbers.adjustedEPS).replace(/[^\d.,−]+$/, "") : perShare(numbers.adjustedEPS), unit: ja ? perShare(numbers.adjustedEPS).replace(/^[−\d.,]+/, "") : "",
       note: numbers.epsEstimate ? (ja ? `予想比 ${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)}` : `${pctText((numbers.adjustedEPS / numbers.epsEstimate - 1) * 100)} vs. est.`) : "", tone: "up" }] : []),
     ...(numbers.guidance ? [{ label: ja ? "次期の見通し" : "Next quarter", value: range(numbers.guidance.low, numbers.guidance.high),
-      unit: ja ? `${diveUnit(currency, lang)}(売上)` : "", note: (outlookNote ?? COMPANY_OUTLOOK)[lang] }] : []),
+      unit: ja ? diveUnit(currency, lang) : "", note: outlookNote?.[lang] ?? "" }] : []),
   ];
   // On a phone the numbers keep one size across the tiles, small enough that the widest piece fits its column (display audit, Dec 7).
   const tilesStyle = { gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, "--fit-chars": Math.max(...tiles.map(tile => tileChars(tile.value))) } as React.CSSProperties;
@@ -209,7 +212,7 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     </div>}
     {summary && <section className={`${styles.card} ${styles.takeaway}`} aria-labelledby="dive-takeaway">
       <p className={styles.cardNo} id="dive-takeaway">{ja ? "結論" : "Takeaway"}</p>
-      {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{paragraph[lang]}</p>)}
+      {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{keepProse(paragraph[lang], lang === "en")}</p>)}
       <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
     </section>}
     {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em>{tile.note}</em></div>)}</div>}
@@ -219,5 +222,6 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     {summary?.cards.caution && <Caution card={summary.cards.caution} numbers={numbers} marginLabel={marginLabel} lang={lang} />}
     {summary?.cards.next && <Next card={summary.cards.next} numbers={numbers} currency={currency} lang={lang} />}
     {failed && <p className={styles.checking}>{ja ? "更新を完了できていない項目があります。" : "Some updates are incomplete."}</p>}
+    {analysis}
   </section>;
 }

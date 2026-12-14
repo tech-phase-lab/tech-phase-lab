@@ -13,7 +13,9 @@
 /* Icon above the word so icon, RESOLUTE, the reading and the headline share one centre line (owner, Nov 18). */
 .mark { display:flex; flex-direction:column; align-items:center; gap:10px; }
 .anchor { width:30px; height:30px; fill:none; stroke:var(--gold); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-.wordmark { font-family:var(--serif); font-size:22px; font-weight:500; letter-spacing:.42em; padding-left:.42em; background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+/* The wordmark has its own tiny font (the eight letters of RESOLUTE from the same Noto Serif JP), preloaded and shown only once it is
+   there (font-display: block), so RESOLUTE never changes size after the page opens (owner, Dec 14). */
+.wordmark { font-family:var(--font-resolute-wordmark),var(--serif); font-size:22px; font-weight:500; letter-spacing:.42em; padding-left:.42em; background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3)); -webkit-background-clip:text; background-clip:text; color:transparent; }
 .kana { margin-top:6px; font-size:11px; letter-spacing:.14em; padding-left:.14em; color:var(--sub); }
 .catch { margin-top:18px; font-family:var(--serif); font-size:clamp(28px,8.6vw,36px); line-height:1.5; font-weight:600; letter-spacing:.04em; }
 .catch em, .h2 em, .closing em, .final em { font-style:normal; background:linear-gradient(180deg,#fff0c0,var(--gold) 60%,var(--gold3)); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 14px rgba(216,179,106,.35)); }
@@ -108,10 +110,10 @@
 .push[hidden] { display:none; }
 .pushHead { display:flex; justify-content:space-between; font-size:11.5px; color:var(--sub); } .pushHead b { font-weight:600; color:#cdd6e2; } .pushTitle { font-size:14px; font-weight:700; } .pushBody { font-size:13px; color:#c3ccd8; }
 .tap { margin-top:4px; font-size:11px; color:var(--gold); }
-.mail { border:1px solid #3a4c66; border-radius:14px; padding:14px 16px; background:#f4efe2; color:#222; font-size:12.5px; line-height:1.85; display:flex; flex-direction:column; gap:8px; }
+.mail { border:1px solid var(--line); border-radius:14px; padding:14px 16px; background:linear-gradient(180deg,var(--panel),var(--bg2)); color:var(--ink); font-size:12.5px; line-height:1.85; display:flex; flex-direction:column; gap:8px; }
 .mail ul { margin:0; padding-left:1.2em; } .mail li { margin-bottom:4px; }
-.mailTitle { font-weight:700; font-size:13px !important; color:#111; }
-.mailClose { align-self:flex-end; padding:7px 18px; border-radius:999px; border:1px solid #9c8650; background:#fff8e6; color:#4a3a14; cursor:pointer; font-size:12.5px; }
+.mailTitle { font-weight:700; font-size:13px !important; color:var(--gold2); }
+.mailClose { align-self:flex-end; padding:7px 18px; border-radius:999px; border:1px solid rgba(216,179,106,.6); background:transparent; color:var(--gold2); cursor:pointer; font-size:12.5px; }
 .thermo { border:1px solid #2c3e58; border-radius:16px; padding:16px; background:linear-gradient(180deg,#0f1a2b,#0a1220); display:flex; flex-direction:column; gap:10px; align-items:center; }
 .thermoWord { font-family:var(--serif); font-size:26px; color:var(--gold2); } .thermoIdx { font-size:11px; letter-spacing:.2em; color:var(--sub); margin-top:-6px !important; }
 .thermo .track { width:100%; } .thermoEnds { width:100%; display:flex; justify-content:space-between; font-size:11px; color:var(--sub); }
@@ -213,9 +215,9 @@
 :global(html[data-overlay-bar="app"]) .lp { padding-top:calc(env(safe-area-inset-top, 0px) + 12px); }
 /* "‹ Tech Phase" for a visitor who came from Tech Phase: faint, small, laid over the top-left corner inside the hero's
    top padding (the page under it does not move); clears the status bar and the in-app view's floating buttons. */
-.tpBack { position:absolute; z-index:2; top:calc(env(safe-area-inset-top, 0px) + 2px); left:calc(env(safe-area-inset-left, 0px) + 6px); display:inline-flex; align-items:center; gap:2px; min-height:40px; padding:0 10px 0 4px; color:var(--sub); opacity:.45; font-size:11.5px; letter-spacing:.06em; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+.tpBack { position:absolute; z-index:2; top:calc(env(safe-area-inset-top, 0px) + 2px); left:calc(env(safe-area-inset-left, 0px) + 6px); display:inline-flex; align-items:center; gap:2px; min-height:40px; padding:0 10px 0 4px; color:var(--sub); font-size:11.5px; letter-spacing:.06em; text-decoration:none; -webkit-tap-highlight-color:transparent; }
 .tpBack svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.tpBack:active { opacity:.25; }
+.tpBack:active { opacity:.6; }
 :global(html[data-overlay-bar="1"]) .tpBack { top:calc(env(safe-area-inset-top, 0px) + 58px); }
 :global(html[data-overlay-bar="app"]) .tpBack { top:calc(env(safe-area-inset-top, 0px) + 14px); }
 

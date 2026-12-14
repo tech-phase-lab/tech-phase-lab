@@ -363,7 +363,7 @@
   background:linear-gradient(90deg,rgba(176,196,226,.42),rgba(176,196,226,0) 92%) no-repeat bottom/100% 1px; }
 .navy .grp .item:last-child { background:none; }
 .navy .itemNote { margin-top:2px; font-size:10.5px; font-weight:400; color:#8393ad; }
-.sheet.navy .cardFree { padding:16px; border-radius:18px; background:linear-gradient(120deg,#1a2436,#2a2214); box-shadow:inset 0 0 0 1px #8a7240,0 8px 24px rgba(217,181,106,.12); }
+.sheet.navy .cardFree { container-type:inline-size; padding:16px; border-radius:18px; background:linear-gradient(120deg,#1a2436,#2a2214); box-shadow:inset 0 0 0 1px #8a7240,0 8px 24px rgba(217,181,106,.12); }
 .navy .frTitle { font-size:17px; font-weight:700; }
 .navy .frPerks { grid-template-columns:repeat(3,auto); justify-content:space-between; margin-top:12px; padding-top:12px; border-top:1px solid #4a3d1f; gap:9px 6px; }
 .navy .frPerks span { font-size:11px; color:#d9d2c0; gap:6px; }
@@ -421,3 +421,7 @@
 @media (prefers-reduced-motion:reduce) { .signedNote { animation:none; transition:none; } }
 /* FREE menu: 18px between the gold 「PROで、もっと深く」 card and the 「PRO機能体験」 row (owner, menu-account-1129). */
 .sheet .cardFree + .grp { margin-top:var(--free-card-gap, 18px); }
+
+/* audit-fixes-1214 #5: in English the six perks need about 312px in three columns; a narrower card content (a 360px phone) lists them in two
+ * columns instead of running 「Mobile alerts」 into the card's edge. */
+@container (max-width:311px) { .navy .frPerks:lang(en) { grid-template-columns:repeat(2,auto); } }

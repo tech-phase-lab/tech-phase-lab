@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { CARD_HEAD_FEATURES, SAMPLE_HINTS, SAMPLE_TIME, guardedTarget, type SampleFeature } from "@/lib/research/pro-experience-samples";
+import { prose } from "../../../keep-tail";
 import styles from "./samples.module.css";
 
 type Lang = "ja" | "en";
@@ -44,6 +45,6 @@ export default function SampleFrame({ feature, lang, children }: { feature: Samp
         </div>
       </Hint.Provider>
     </Notice.Provider>
-    <p className={styles.sampleHint}>{hint ? hint[lang] : SAMPLE_HINTS[feature][lang]}</p>
+    <p className={styles.sampleHint}>{prose(hint ? hint[lang] : SAMPLE_HINTS[feature][lang])}</p>
   </section>;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFavoriteLists } from "./use-favorite-lists";
 import { useWatchlistSelection } from "./use-watchlist-selection";
-import { watchlistSlots, sortFavorites, addFavoriteToList, favoriteListLimit, type FavoriteQuote } from "@/lib/research/favorite-lists";
+import { watchlistSlots, sortFavorites, addFavoriteToList, favoriteListLimit, isDefaultListName, listDisplayName, type FavoriteQuote } from "@/lib/research/favorite-lists";
 import { useResearchLanguage } from "../use-research-language";
 import WatchlistFrame from "./watchlist-frame";
 import ResearchToolShell from "../research-tool-shell";
@@ -125,7 +125,7 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/research/stocks?q=${encodeURIComponent(q)}&limit=24`, { signal: controller.signal });
+        const response = await fetch(`/api/research/stocks?scope=search&q=${encodeURIComponent(q)}&limit=24`, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error("search-failed");
         if (!controller.signal.aborted) setMatches((data.results ?? []).map(fromEntry));
@@ -151,7 +151,7 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
   const sharedSession = sessionView !== "auto" ? sessionView : quoteSessions.length === 1 ? quoteSessions[0] : null;
   const stateLabels = { regular: t("取引中", "Market open"), pre: t("プレ", "Pre-market"), post: t("アフター", "After-hours"), closed: t("前日比", "Daily change") };
   const ordered = sortFavorites(favorites, displayedQuotes, sort);
-  const fullName = (index: number) => slots[index]?.name || t(`マイリスト${index + 1}`, `My list ${index + 1}`);
+  const fullName = (index: number) => listDisplayName(slots[index]?.name ?? "", index, lang === "ja");
   // Owner, Nov 13: names are nine characters at most and never end in "…". A name saved longer before is shown by its first nine
   // characters (the saved name is not rewritten; the next save keeps it within nine).
   const listLabel = (index: number) => shownListName(fullName(index));
@@ -218,7 +218,8 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
       {listAction && <form className={styles.listForm} onSubmit={event => {
         event.preventDefault();
         const name = listName.trim(); if (!name || Array.from(name).length > LIST_NAME_LIMIT) return;
-        if (update(current => ({ ...current, lists: watchlistSlots(current.lists).map(item => item.id === list.id ? { ...item, name } : item) }))) setListAction(null);
+        // The slot's default name saved as is stays unnamed, so each language keeps showing its own default (owner, Dec 14).
+        if (update(current => ({ ...current, lists: watchlistSlots(current.lists).map((item, index) => item.id === list.id ? { ...item, name: isDefaultListName(name, index) ? "" : name } : item) }))) setListAction(null);
       }}>
         <label className={styles.nameField} data-over={nameLength > LIST_NAME_LIMIT}>
           <input autoFocus aria-label={t("リスト名", "List name")} value={listName} onChange={event => setListName(event.target.value)} maxLength={LIST_NAME_LIMIT} required />
@@ -228,7 +229,7 @@ export default function Watchlist({ companies, quotes = {}, initialNow = null }:
         <button type="button" className={styles.cancelButton} onClick={() => setListAction(null)}>{t("取消", "Cancel")}</button>
       </form>}
       <section className={`${styles.searchPanel} ${favorites.length === 0 && !listsLoading ? styles.searchEmpty : ""}`} aria-label={t("銘柄を追加", "Add stock")}>
-        <div className={styles.searchLine}><div className={styles.searchRow}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg><input ref={searchInput} type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t("銘柄を追加：会社名・ティッカーで検索", "Add a stock: search by company name or ticker")} value={query} onChange={event => setQuery(event.target.value)} placeholder={favorites.length === 0 && !listsLoading ? t("銘柄名・ティッカーで追加", "Add by name or ticker") : t("銘柄を追加・検索", "Find a stock to add")} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }} />{query && <button className={styles.iconButton} onClick={() => { setQuery(""); searchInput.current?.focus(); }} aria-label={t("検索をクリア", "Clear search")}>×</button>}{favorites.length === 0 && !listsLoading && !query && <button type="button" className={styles.searchPlus} aria-label={t("入力欄で銘柄を探す", "Search for a stock")} onClick={() => searchInput.current?.focus()}>＋</button>}</div>
+        <div className={styles.searchLine}><div className={styles.searchRow}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg><input ref={searchInput} type="search" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-label={t("銘柄を追加：会社名・ティッカーで検索", "Add a stock: search by company name or ticker")} value={query} onChange={event => setQuery(event.target.value)} placeholder={favorites.length === 0 && !listsLoading ? t("銘柄名・ティッカーで追加", "Add by name or ticker") : t("銘柄を追加・検索", "Find a stock to add")} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }} />{query && <button className={styles.iconButton} onClick={() => { setQuery(""); searchInput.current?.focus(); }} aria-label={t("検索をクリア", "Clear search")}>×</button>}{favorites.length === 0 && !listsLoading && !query && <button type="button" className={styles.searchPlus} aria-label={t("入力欄で銘柄を探す", "Search for a stock")} onClick={() => searchInput.current?.focus()}>＋</button>}</div>
           {/* Phones (owner, watchlist-header-1209): the sort order opens from a square 「⇅」 beside the search; PCs keep it in the toolbar. */}
           {(listsLoading || (ready && favorites.length > 0)) && <span className={styles.sortSquare}><WatchMenu caret={false} buttonClass={styles.squareButton} menuClass={styles.sortMenu} label={t("並び順", "Sort order")} value={sort} options={sortOptions} onChange={setSort}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M8 20V4M4 8l4-4 4 4" /><path d="M16 4v16M12 16l4 4 4-4" /></svg>
