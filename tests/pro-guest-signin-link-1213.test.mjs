@@ -17,7 +17,7 @@ test('the e-mail step looks the same on PRO and RESOLUTE: one-line note, placeho
   // Pay-screens-1214 §1: the wording now says the mail comes after payment (tests/pay-screens-1214.test.mjs).
   assert.match(sheet, /EMAIL_STEP_NOTE = \{ ja: "お支払い後に、PROのご案内をメールでお送りします。",/);
   const rows = await import('../app/resolute/pay-rows.ts');
-  assert.equal(rows.GUEST_BANK_EMAIL_NOTE, 'お申し込みの確認と、ご案内をメールでお送りします。');
+  assert.equal(rows.GUEST_BANK_EMAIL_NOTE, 'お支払い後に、RESOLUTEのご案内をお送りします。');
   assert.match(card, /email=\{guestBuy \? \{ note: EMAIL_STEP_NOTE\[ja \? "ja" : "en"\], initial: guestDraft,/);
   assert.doesNotMatch(sheet + card + lp + checkout, /ログイン希望|ご利用開始のリンク|お振込先のご案内と、入金確認後/);
   // No label over the field; the placeholder; 次へ; the line under it.

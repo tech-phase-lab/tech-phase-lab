@@ -11,7 +11,7 @@ import { resolutePrice } from "../../lib/resolute/price.ts";
 export const GUEST_BANK_TRANSFER = true;
 /** The line over the e-mail field when a guest taps 銀行振込 (Japanese page only). */
 // One line, the same as PRO's (owner pack fix-1213 §7-1; pay-sheet.tsx EMAIL_STEP_NOTE.ja).
-export const GUEST_BANK_EMAIL_NOTE = "お申し込みの確認と、ご案内をメールでお送りします。";
+export const GUEST_BANK_EMAIL_NOTE = "お支払い後に、RESOLUTEのご案内をお送りします。";
 
 /** The PayPal row's small line on RESOLUTE (PRO keeps its own). */
 export const RESOLUTE_PAYPAL_SUB = { ja: "PayPalのアカウントで支払う", en: "Pay with your PayPal account" } as const;
