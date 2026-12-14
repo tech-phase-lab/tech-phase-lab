@@ -7,6 +7,7 @@ import { FREE_SAMPLE_TICKER } from "@/lib/research/map-access";
 import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { StockChainMap } from "./stock-chain-map";
 import { ChainCompanyNetworkMap } from "./chain-map";
+import { prose } from "../../keep-tail";
 import styles from "./map-lock.module.css";
 
 type Loaded = { chain: ChainMapData } | { graph: CompanyNetwork };
@@ -44,7 +45,7 @@ export function GatedChainMap({ root, lang }: { root: string; lang: "ja" | "en" 
   if (state.kind === "error") return <p className={styles.note} role="alert">{ja ? "会員情報を確認できなかったため、連関マップを表示できませんでした。しばらくしてから、もう一度お試しください。" : "The relationship map could not be shown because membership could not be checked. Please try again shortly."}</p>;
   if (state.kind === "locked") return <section className={styles.lock} aria-labelledby={`map-lock-${root}`}>
     <svg className={styles.gem} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 9-7 9-7-9z" /></svg>
-    <h3 id={`map-lock-${root}`}>{ja ? "連関マップはPRO会員限定です" : "Relationship maps are exclusive to PRO"}</h3>
+    <h3 id={`map-lock-${root}`}>{prose(ja ? "連関マップはPRO会員限定です" : "Relationship maps are exclusive to PRO")}</h3>
     <div className={styles.actions}>
       {root !== FREE_SAMPLE_TICKER && <Link className={styles.sample} href={`/research/stocks?q=${FREE_SAMPLE_TICKER}`}>{ja ? <>NVDAの連関マップを<wbr />無料で見る</> : "Try the NVDA map for free"}</Link>}
       <Link className={styles.cta} href="/research#tech-phase-pro">{ja ? "Tech Phase PROを見る" : "See Tech Phase PRO"}</Link>

@@ -56,7 +56,9 @@ export function Status({ quote, ja, update, updatedAt, at, initialNow = null }: 
   const time = `${clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} ${zoneLabel(ja ? "ja" : "en")}`;
   // English reads "Closed · Updated 19:56 ET" (was "Closed · 19:56 ET updated").
   // The time and 「更新」 stay together: on a phone a longer state word moves them to the next line whole, never 「新」 alone.
-  return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span>{word}{ja ? " ・ " : " · "}<span style={{ whiteSpace: "nowrap" }}>{ja ? `${time}${update ? " 更新" : ""}` : `${update ? "Updated " : ""}${time}`}</span></span></>;
+  // audit-fixes-1214 #7: when the time moves to the next line, the 「・」 goes with it and is drawn just left of the box, so neither line
+  // ends or starts with it (was 「プレ取引中 ・／22:47 JST 更新」). On one line it reads as before.
+  return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span className={styles.stateText} data-ja={ja}><span className={styles.stateWord}>{word}</span><span className={styles.stateWhen}><span className={styles.stateSep}>{ja ? " ・ " : " · "}</span><span style={{ whiteSpace: "nowrap" }}>{ja ? `${time}${update ? " 更新" : ""}` : `${update ? "Updated " : ""}${time}`}</span></span></span></>;
 }
 /** The pre-market / after-hours line: the label, a pulsing point and the time of the latest extended quote, then its price and its move from the close. */
 export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {

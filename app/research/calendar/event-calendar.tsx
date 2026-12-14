@@ -9,6 +9,7 @@ import { useResearchLanguage } from "../use-research-language";
 import ResearchToolShell from "../research-tool-shell";
 import styles from "../research-tools.module.css";
 import calendarStyles from "./event-calendar.module.css";
+import { prose } from "../../keep-tail";
 import EconomicResultsPanel, { reportedRows, uniqueBriefs } from "./economic-results-panel";
 import { zoneFor } from "@/lib/research/display-time";
 import type { FirstCalendar } from "@/lib/research/calendar-first-paint";
@@ -82,12 +83,12 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
       <details>
         <summary>
           <time dateTime={event.startsAt}>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, month: lang === "ja" ? "numeric" : "short", day: "numeric", weekday: "short" }).format(new Date(event.startsAt))}<small>{new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.startsAt))} {zoneLabel(zone)}</small></time>
-          <span className={calendarStyles.eventName}>{shortCalendarTitle(event, calendarShownEvents, lang)}{now !== null && Date.parse(event.startsAt) < now && <small>{t("予定時刻を経過", "Scheduled time passed")}</small>}</span>
+          <span className={calendarStyles.eventName}>{prose(shortCalendarTitle(event, calendarShownEvents, lang))}{now !== null && Date.parse(event.startsAt) < now && <small>{t("予定時刻を経過", "Scheduled time passed")}</small>}</span>
           <span className={calendarStyles.expand} aria-hidden="true">＋</span>
         </summary>
         <div className={calendarStyles.eventDetails}>
-          {event.note && <p>{event.note[lang]}</p>}
-          {event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}
+          {event.note && <p>{prose(event.note[lang])}</p>}
+          {event.ticker && earningsFocus[event.ticker] && <p>{prose(earningsFocus[event.ticker][lang])}</p>}
           <details className={calendarStyles.sourceDetails}><summary>{t("日時・出典", "Time & source")}</summary><small>{stamp(event.startsAt, zone)} · {zoneLabel(zone)} · {calendarDateKey(event.startsAt, zone).slice(0, 4)}<br />{stamp(event.startsAt, otherZone)} · {zoneLabel(otherZone)}</small>
           <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details>
         </div>
@@ -97,9 +98,9 @@ export default function EventCalendar({ initial = null, drawnAt = null }: { init
     <section className={styles.section}>
       {visibleDateOnly.length > 0 && <><h2>{t("時刻未公表の予定", "Time not announced")}</h2>
       <ol className={calendarStyles.agenda}>{visibleDateOnly.map((event) => <li key={event.id}><details>
-        <summary><time dateTime={event.date}>{dayLabel(event.date)}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{event.title[lang]}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
+        <summary><time dateTime={event.date}>{dayLabel(event.date)}<small>{t("時刻未定", "Time TBD")}</small></time><span className={calendarStyles.eventName}>{prose(event.title[lang])}</span><span className={calendarStyles.expand} aria-hidden="true">＋</span></summary>
         <div className={calendarStyles.eventDetails}>
-          {event.ticker && earningsFocus[event.ticker] && <p>{earningsFocus[event.ticker][lang]}</p>}{event.note?.[lang] ? <p>{event.note[lang]}</p> : null}<details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{dayLabel(event.date, true)}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
+          {event.ticker && earningsFocus[event.ticker] && <p>{prose(earningsFocus[event.ticker][lang])}</p>}{event.note?.[lang] ? <p>{prose(event.note[lang])}</p> : null}<details className={calendarStyles.sourceDetails}><summary>{t("日付・出典", "Date & source")}</summary><small>{dayLabel(event.date, true)}</small><a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceName}</a></details></div>
       </details></li>)}</ol></>}
 
     </section>

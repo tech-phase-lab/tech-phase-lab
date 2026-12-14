@@ -22,6 +22,7 @@ function load(path, stubs = {}) {
 const EarningsDive = load("../app/research/companies/earnings-dive.tsx", {
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "../pro-experience/pro-tag": { default: () => createElement("span", null, "PRO") },
+  "../../keep-tail": load("../app/keep-tail.tsx"),
 }).default;
 const text = html => html.replace(/<\/b><wbr\s*\/?><b>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const file = ticker => JSON.parse(readFileSync(new URL(`../lib/research/dives/${ticker}.json`, import.meta.url), "utf8"));

@@ -17,6 +17,7 @@ function load(path, stubs = {}) {
 const EarningsDive = load("../app/research/companies/earnings-dive.tsx", {
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "../pro-experience/pro-tag": { default: () => createElement("span", null, "PRO") },
+  "../../keep-tail": load("../app/keep-tail.tsx"),
 }).default;
 
 const c = (ja, en) => ({ ja, en });
@@ -33,7 +34,7 @@ const summary = { conclusion: [c("売上は前期から約3割増え、コア・
 const live = (dive) => ({ period: "FQ4 2026", releasedOn: "2026-09-30", ticker: "MU", publicAt: "2026-09-30T13:43:00Z", dive });
 const render = (props) => renderToStaticMarkup(createElement(EarningsDive, { lang: "ja", name: "Micron", ticker: "MU", unlocked: true, history: [], failed: false, ...props }));
 // A tile range is two <b> pieces joined by a <wbr> (display audit, Dec 7): read it as the one number it shows.
-const text = html => html.replace(/<\/b><wbr\s*\/?><b>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const text = html => html.replace(/<\/b><wbr\s*\/?><b>/g, "").replace(/<wbr\s*\/?>|<span style="(?:white-space:nowrap|word-break:keep-all;overflow-wrap:anywhere)">|<\/span>(?=[^<]*<\/p>)/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("the full dive: title, subtitle, no green 反映済み marks (owner, 11/26), takeaway, numbers and only the cards that were built", () => {
   const html = render({ live: live({ numbers, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) });

@@ -5,6 +5,7 @@ import ProTag from "../pro-experience/pro-tag";
 import type { Copy } from "@/lib/research/data";
 import type { Dive, DiveCard, DiveHistory, DiveNumbers, DiveSection } from "@/lib/research/watch-earnings";
 import { diveMoney, divePerShare, diveScaled, diveUnit, fixedHalfUp, type DiveCurrency } from "@/lib/research/dive-money";
+import { keepProse } from "../../keep-tail";
 import styles from "./earnings-dive.module.css";
 
 type Lang = "ja" | "en";
@@ -50,7 +51,7 @@ function Details({ card, lang }: { card: DiveCard; lang: Lang }) {
   return <details className={styles.more}>
     <summary>{lang === "ja" ? "詳しい解説" : "Details"}</summary>
     <div className={styles.moreBody}>
-      {card.sections.map(section => <section key={section.key}><h4 className={styles[`h_${section.key}`]}>{LABELS[section.key][lang]}</h4><p>{section.text[lang]}</p></section>)}
+      {card.sections.map(section => <section key={section.key}><h4 className={styles[`h_${section.key}`]}>{LABELS[section.key][lang]}</h4><p>{keepProse(section.text[lang], lang === "en")}</p></section>)}
     </div>
   </details>;
 }
@@ -143,9 +144,9 @@ function EpsCard({ numbers, currency, lang }: { numbers: DiveNumbers; currency: 
     <Bar label={lang === "ja" ? "予想(アナリスト平均)" : "Estimate (analyst average)"} value={divePerShare(numbers.epsEstimate, currency, lang)} width={numbers.epsEstimate / max * 100} tone="blue" />
     <Bar label={lang === "ja" ? "実績" : "Actual"} value={divePerShare(numbers.adjustedEPS, currency, lang)} width={numbers.adjustedEPS / max * 100} tone="gold" />
     <div className={styles.chips}><span className={`${styles.chip} ${beat ? styles.chip_up : styles.chip_down}`}>{lang === "ja" ? `${pctText(diff)} ${beat ? "上回る" : "下回る"}` : `${beat ? "Beat" : "Missed"} by ${Math.abs(diff).toFixed(1)}%`}</span></div>
-    <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{lang === "ja"
+    <details className={styles.more}><summary>{lang === "ja" ? "EPSとは" : "What is EPS?"}</summary><div className={styles.moreBody}><p>{keepProse(lang === "ja"
       ? "EPS＝1株あたり利益。調整後の数字です"
-      : "EPS means earnings per share. The figures here are adjusted EPS."}</p></div></details>
+      : "EPS means earnings per share. The figures here are adjusted EPS.", lang === "en")}</p></div></details>
   </section>;
 }
 
@@ -211,7 +212,7 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     </div>}
     {summary && <section className={`${styles.card} ${styles.takeaway}`} aria-labelledby="dive-takeaway">
       <p className={styles.cardNo} id="dive-takeaway">{ja ? "結論" : "Takeaway"}</p>
-      {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{paragraph[lang]}</p>)}
+      {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{keepProse(paragraph[lang], lang === "en")}</p>)}
       <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
     </section>}
     {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em>{tile.note}</em></div>)}</div>}

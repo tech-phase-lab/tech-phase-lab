@@ -20,6 +20,8 @@
 .doc em { font-style: normal; color: #e9c27a; }
 .doc small { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .block q { color: #b9c3d3; quotes: "「" "」"; font-style: normal; }
+/* English pages quote in English (audit-fixes-1214 #11). */
+.sources[data-lang="en"] .block q { quotes: "\201C" "\201D"; }
 .note { margin: 0; color: var(--muted); }
 /* Name, tag and description line up in every block (one name width for the whole list, set as --who); only the description wraps. */
 .rows { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 8px; row-gap: 5px; margin-top: 2px; }
@@ -27,4 +29,12 @@
 .row b { font: 600 12.5px var(--font-mono), ui-monospace, monospace; width: calc(var(--who, 6) * 1ch); overflow-wrap: anywhere; }
 .tg { justify-self: start; align-self: start; font-size: 11px; padding: 0 7px; border-radius: 99px; border: 1px solid; line-height: 1.6; white-space: nowrap; color: var(--tone, var(--muted)); }
 .text { min-width: 0; color: #dfe6f0; }
+/* A phone-width list (audit-fixes-1214 #1): a long tag such as 「Two connections away」 left the description ~38px and broke its words,
+ * so the name and tag share the first line and the description takes the full width below them. */
+.block { container-type: inline-size; }
+@container (max-width: 520px) {
+  .rows { grid-template-columns: max-content minmax(0, 1fr); }
+  .row b { width: auto; }
+  .text { grid-column: 1 / -1; }
+}
 .footnote { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted, #93a7ba); }

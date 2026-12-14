@@ -9,6 +9,7 @@ import { themeGroupParam, themeStockHref } from "@/lib/research/theme-return";
 import { rankThemes, type ThemeRow } from "@/lib/research/theme-ranking";
 import namesFile from "@/lib/research/theme-stock-names.json";
 import { BasisLine, DataProblem, DivergingChart, PeriodPills, signed, toneClass, UpdateLine, usePeriod, useThemeData } from "./parts";
+import { prose } from "../../keep-tail";
 import styles from "./themes.module.css";
 
 const names = namesFile as Record<string, { ja: string; en: string }>;
@@ -45,7 +46,7 @@ export default function ThemeDetailScreen({ id }: { id: string }) {
   return <ResearchToolShell lang={lang} setLang={setLang} title={ja ? theme.ja : theme.en} showHeading={false} description="">
     <Link href="/research/themes" className={styles.back}><span aria-hidden="true">‹</span>{t("テーマランキング", "Theme Ranking")}</Link>
     {plan === null && <p role="status" className={styles.note}>{t("会員情報を確認中…", "Checking membership…")}</p>}
-    {plan === "free" && <p className={styles.note}>{t("テーマランキングはPRO会員限定です。", "Theme Ranking is exclusive to PRO.")} <Link href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "See Tech Phase PRO")}</Link></p>}
+    {plan === "free" && <p className={styles.note}>{prose(t("テーマランキングはPRO会員限定です。", "Theme Ranking is exclusive to PRO."))} <Link href="/research#tech-phase-pro">{t("Tech Phase PROを見る", "See Tech Phase PRO")}</Link></p>}
     {plan === "pro" && <>
       <ThemeCard theme={theme} row={row} ja={ja} />
       <PeriodPills period={period} onChange={setPeriod} ja={ja} />

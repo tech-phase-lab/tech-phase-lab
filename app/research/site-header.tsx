@@ -1,4 +1,5 @@
 "use client";
+import { keepTail } from "../keep-tail";
 import Link from "next/link";
 import { warmWatchlist } from "@/lib/research/watchlist-warm";
 import { usePathname } from "next/navigation";
@@ -351,8 +352,8 @@ function SiteMenu({ lang, member, ownerAccount, onClose, onRefresh, onPro }: { l
             <Link className={styles.manage} href="/research/account" onClick={event => navigate(event, "/research/account")}>{ja ? "プランの管理" : "Manage plan"} ›</Link>
           </div></div>
         : <button type="button" className={styles.cardFree} aria-label={ja ? "PROの案内を見る" : "Learn more about PRO"} onClick={act(onPro)}>
-            <span className={styles.frTop}><span className={styles.frTitle}><ProBadge size={24} />{ja ? "PROで、もっと深く" : "Go deeper with PRO"}</span><span className={styles.frGo}>{ja ? "案内を見る" : "Learn more"}<Icon name="next" /></span></span>
-            <span className={styles.frPerks}>{perks.map(name => <span key={name}>{name}</span>)}</span>
+            <span className={styles.frTop}><span className={styles.frTitle}><ProBadge size={24} /><span>{keepTail(ja ? "PROで、もっと深く" : "Go deeper with PRO", !ja)}</span></span><span className={styles.frGo}>{ja ? "案内を見る" : "Learn more"}<Icon name="next" /></span></span>
+            <span className={styles.frPerks} lang={ja ? "ja" : "en"}>{perks.map(name => <span key={name}>{name}</span>)}</span>
           </button>}
       {!member && <div className={styles.grp}>
         {item("/research/pro-experience", "crown", ja ? "PRO機能体験" : "PRO feature tour", <b className={styles.proTagMini}><Icon name="crown" className={styles.proTagCrown} />PRO</b>)}

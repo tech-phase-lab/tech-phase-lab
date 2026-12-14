@@ -95,3 +95,7 @@
 .topicMore:focus-visible{outline:2px solid #8fe3c0;outline-offset:2px}
 .topicPublisher{margin:0;font-size:11px;line-height:1.5;color:#8e9aaa;overflow-wrap:anywhere}
 .topicCredit{margin:0;font-size:11px;line-height:1.5;color:#8e9aaa;text-align:right}
+/* audit-fixes-1214 #9: Japanese headlines break between phrases (never 「エ／ヌビディア」), and the last line is not left with one or two
+ * characters. :where() keeps the long-headline fold's own balance/pretty choice. */
+.headline:lang(ja),.topicTitle:lang(ja){word-break:auto-phrase}
+:where(.headline,.topicTitle){text-wrap:pretty}
