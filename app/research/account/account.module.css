@@ -229,3 +229,14 @@
 .page .contactSheet .btn:focus-visible,.page .contactSheet .sCancel:focus-visible{outline:2px solid #5fcca2;outline-offset:2px}
 .page .contactAddr{margin:0 0 20px;font-size:20px;font-weight:600;color:#e8edf3;word-break:break-all;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .page .nbtO{background:transparent;border:1px solid #2a3647;color:#e8edf3}
+/* ログアウトしますか？ (pay-screens-1214 §3, logout-confirm-pro.png). FREE: the plain sheet and the mint button. PRO and the owner: gold. */
+.page .logoutPlain .handle{background:#243449}
+.page .logoutPlain .btn:focus-visible,.page .logoutPlain .sCancel:focus-visible{outline:2px solid #5fcca2;outline-offset:2px}
+.page .scrim:has(>.logoutGold){background:rgba(0,0,0,.82)}
+.page .logoutGold{border-color:#6e5a2e;background:#12100b}
+.page .logoutGold .handle{background:#3a3220}
+.page .logoutGold .sTitle{font:600 22px/1.4 "Noto Serif JP",serif;color:#f3e2b8}
+.page .logoutGold .logoutGo{background:linear-gradient(135deg,#fbeab8 0%,#e3c274 42%,#b8913f 100%);color:#1d1608}
+.page .logoutGold .sCancel{color:#c8b68c}
+.page .logoutGold .btn:focus-visible,.page .logoutGold .sCancel:focus-visible{outline:2px solid #e6c47a;outline-offset:2px}
+.page .sCancel:disabled{opacity:.4;cursor:not-allowed}

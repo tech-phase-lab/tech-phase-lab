@@ -35,7 +35,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const view = guestToken ? await readGuestBankOrder(guestToken, asked) : null;
   if (view) {
    if (!["preparing", "waiting", "underpaid"].includes(view.status)) redirect(view.status === "paid" || view.status === "confirming" ? "/resolute/receive?lang=ja" : "/resolute");
-   return <BankGuide view={view} />;
+   return <BankGuide view={view} guest />;
   }
  }
  if (!userId) {

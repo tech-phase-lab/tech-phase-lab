@@ -6,7 +6,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import { forgetMemberHint } from "../member-display-provider";
 import Crown from "./crown";
 import { INITIAL, tileBackground, tileById } from "./avatars";
-import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, NameSheet, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startBankCheckout, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
+import { AvatarSheet, ContactSheet, SUPPORT_EMAIL, DeleteAccountSheet, LogoutSheet, NameSheet, logoutGold, hintPaypalSdk, preloadPaypal, readPaypalClient, rememberedPaypalClient, startBankCheckout, startCardCheckout, startCheckout, startPaypalButtonCheckout, type Mode } from "./account-sheets";
 import { dayLabel, untilLabel } from "./billing/billing-data";
 import ProOfferCard, { remembered, rememberOffer } from "../pro-offer-card";
 import { carriedConsent } from "@/lib/legal/consent";
@@ -18,7 +18,7 @@ import styles from "./account.module.css";
  * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
 const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 
-export type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
+export type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; ownerAccount?: boolean; canTest: boolean; testing: boolean };
 type ViewAs = "owner" | "free" | "pro";
 
 const ico = (d: ReactNode, color = "#a9b6c6", size = 18) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -99,7 +99,7 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
   const [tick, setTick] = useState(0);
   const [renewal, setRenewal] = useState<AutoRenewal>(null);
   const [renewalBusy, setRenewalBusy] = useState(false);
-  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume" | "contact">("");
+  const [sheet, setSheet] = useState<"" | "avatar" | "name" | "delete" | "resume" | "contact" | "logout">("");
   const [checkout, setCheckout] = useState<{ busy: boolean; error: "" | "failed" | "existing" }>({ busy: false, error: "" });
   // PayPal's own button in お支払い方法 (owner, Dec 8: PayPal log-in only, no guest card): the public client id of the app that creates
   // the subscriptions, read from the billing service. "none" (an older billing service, or the read failed): PayPal goes on as before.
@@ -398,7 +398,8 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {/* The owner's two-step verification is required for admin access: when it is on it is only shown (never offered to turn off);
         when it is off or cannot be read, the row opens the security page so it can be set up. */}
     {owner && twoFactor === true ? row(I.shield, t("2段階認証", "Two-step verification"), { value: twoValue, chevron: false }) : row(I.shield, t("2段階認証", "Two-step verification"), { href: "/research/account/security", value: twoValue })}
-    {row(I.out, t("ログアウト", "Log out"), { onClick: () => { if (clerk.loaded) { forgetMemberHint(); void clerk.signOut({ redirectUrl: "/research" }); } }, chevron: false, className: styles.muted })}
+    {/* Pay-screens-1214 §3: the row only opens ログアウトしますか？; the sheet's 「ログアウトする」 logs out (the same calls, same order). */}
+    {row(I.out, t("ログアウト", "Log out"), { onClick: () => setSheet("logout"), chevron: false, className: styles.muted })}
   </div>;
 
   // ---- owner menu
@@ -490,6 +491,11 @@ export default function AccountView({ ja, member, billingAvailable, cardAvailabl
     {sheet === "avatar" && me && <AvatarSheet ja={ja} initial={initial} current={tile ? tile.id : INITIAL} onSave={saveAvatar} onClose={closePlain} />}
     {sheet === "name" && me && <NameSheet ja={ja} current={display} onSave={saveName} onClose={closePlain} />}
     {sheet === "contact" && <ContactSheet ja={ja} onClose={closePlain} />}
+    {/* Gold for the members whose account page shows the gold PRO card, and always for the owner accounts (owner, Nov 13). */}
+    {sheet === "logout" && <LogoutSheet ja={ja} gold={logoutGold({ effective, owner, ownerAccount: member.ownerAccount })} onClose={closePlain} onLogout={async () => {
+      if (!clerk.loaded) throw Error("not-ready");
+      forgetMemberHint(); await clerk.signOut({ redirectUrl: "/research" });
+    }} />}
     {sheet === "delete" && <DeleteAccountSheet ja={ja} resoluteBought={resolute.state === "bought"} onClose={closePlain} onDeleted={async () => {
       (window as { techPhaseAccountLeaving?: boolean }).techPhaseAccountLeaving = true; window.dispatchEvent(new Event("tech-phase:account-leaving"));
       forgetMemberHint();
