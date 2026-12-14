@@ -55,6 +55,7 @@ test('the new story follows the rules: a natural headline naming Oracle, a real 
  const {article,checks}=buildArticle({stars:3,others:[A.rizel.ja,B.rizel.ja]});
  assert.deepEqual(checks,{title:[],style:[],roundup:false,headlineOnly:false,japanese:true,offUniverse:false});
  assert.equal(article.ja.title,'オラクル、クラウド売上80%増で市場予想を上回る');
+ assert.match(article.ja.content,/このうちクラウド基盤は146%増でした。/);assert.ok(!article.ja.content.includes('100億ドル'),'no amount the source does not give');
  assert.ok(!article.ja.content.includes('「'),'no quoted headline');assert.ok(!article.ja.content.endsWith(SUMMARY_QUESTION.ja));
  assert.deepEqual(parseRiskArticle(article),article);assert.ok(isShownStory(article));
  assert.equal(article.id,newStoryId());assert.equal(article.pick.source,'owner');assert.equal(article.rizel.by,'ai');

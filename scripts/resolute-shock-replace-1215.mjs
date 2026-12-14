@@ -27,7 +27,7 @@ import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
 export const DAY='2026-12-15';
 export const JOB='resolute-shock-replace-1215';
 /** The new third story. Facts from Oracle's Q2 FY2027 release (2026-12-14, 4:15 p.m. ET) as reported by CNBC: revenue $22.1B (+38%,
- * estimate $21.32B), adjusted EPS $2.04 (estimate $1.89), cloud revenue $14.3B (+80%), cloud infrastructure $10.0B (+146%), RPO $638B
+ * estimate $21.32B), adjusted EPS $2.04 (estimate $1.89), cloud revenue $14.3B (+80%), cloud infrastructure +146% (no amount in CNBC), RPO $638B
  * (from $664B), free cash flow −$24.4B. */
 export const NEW_STORY=Object.freeze({
  url:'https://www.cnbc.com/2026/12/14/oracle-orcl-q2-earnings-report-2027.html',
@@ -35,7 +35,7 @@ export const NEW_STORY=Object.freeze({
  company:{ticker:'ORCL',name:'オラクル'},
  ja:{title:'オラクル、クラウド売上80%増で市場予想を上回る',source:'CNBC',date:'2026年12月15日',
   content:'オラクルが14日の取引終了後に発表した9〜11月期決算は、売上高が前年同期比38%増の221億ドル、調整後1株利益が2.04ドルとなり、'
-   +'ともに市場予想を上回りました。クラウド売上高は80%増の143億ドルで、このうちクラウド基盤は146%増の100億ドルでした。'
+   +'ともに市場予想を上回りました。クラウド売上高は80%増の143億ドルで、このうちクラウド基盤は146%増でした。'
    +'一方、受注残高にあたる残存履行義務は6380億ドルと前の四半期の6640億ドルから減り、データセンター投資が膨らんでフリーキャッシュフローは244億ドルの赤字でした。'},
  en:{title:'Oracle beats on earnings and guidance as cloud revenue jumps 80%',source:'CNBC',date:'December 14, 2026',
   content:'Oracle\'s fiscal second-quarter revenue rose 38% to $22.1 billion and adjusted earnings were $2.04 a share, both above estimates. '
