@@ -39,7 +39,7 @@ export const NEW_STORY=Object.freeze({
    +'一方、受注残高にあたる残存履行義務は6380億ドルと前の四半期の6640億ドルから減り、データセンター投資が膨らんでフリーキャッシュフローは244億ドルの赤字でした。'},
  en:{title:'Oracle beats on earnings and guidance as cloud revenue jumps 80%',source:'CNBC',date:'December 14, 2026',
   content:'Oracle\'s fiscal second-quarter revenue rose 38% to $22.1 billion and adjusted earnings were $2.04 a share, both above estimates. '
-   +'Cloud revenue grew 80% to $14.3 billion, with cloud infrastructure up 146% to $10.0 billion. Remaining performance obligations fell to '
+   +'Cloud revenue grew 80% to $14.3 billion, with cloud infrastructure up 146%. Remaining performance obligations fell to '
    +'$638 billion from $664 billion, and free cash flow was negative $24.4 billion as data center spending rose.'},
 });
 /** The ★ of a single company's story without a measured move of its own stock: ★3 at most (REDO_POLICY.companyMaxStars − 1), and never
