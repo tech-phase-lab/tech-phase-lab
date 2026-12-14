@@ -538,7 +538,7 @@ function ResoluteCardRenewalRows({ ja, card, until, busy, onStop }: { ja: boolea
         <span className={styles.resStopLabel}>{t("自動課金番号", "Recurring payment number")}</span>
         <span className={styles.resStopRow}><b className={styles.resStopNumber}>{card.autoChargeNumber}</b><CopyButton ja={ja} value={card.autoChargeNumber} className={styles.resStopCopy} /></span>
       </div>}
-      {card.stopUrl && <a className={`${styles.link} ${styles.resStopForm}`} href={rpFormUrl(card.stopUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("停止フォームを開く", "Open stop form")}</a>}
+      {card.stopUrl && <a className={`${styles.link} ${styles.resStopForm}`} href={rpFormUrl(card.stopUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("退会フォームを開く", "Open cancellation form")}</a>}
     </div>}
   </>;
 }

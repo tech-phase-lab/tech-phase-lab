@@ -23,12 +23,15 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+import billing_alert
+
 TOKEN_ENV = "RESEARCH_CRON_REPORT_TOKEN"
 URL_ENV = "RESEARCH_CRON_REPORT_URL"
 # daily-checks (Dec 10): the daily cron's one report covering both of its checks (daily_checks.py). The two older job names stay
 # accepted so a cron container that is still on the previous release can report.
 DAILY_JOB = "daily-checks"
-JOBS = frozenset({"earnings-selfcheck", "production-watch", "pro-compare", DAILY_JOB})  # pro-compare: recorded by the monitor itself
+JOBS = frozenset({"earnings-selfcheck", "production-watch", "pro-compare", DAILY_JOB,  # pro-compare: recorded by the monitor itself
+                  *billing_alert.JOBS})  # Dec 14: the billing services' system-level failures (billing_alert.py)
 LEGACY_DAILY_JOBS = ("earnings-selfcheck", "production-watch")
 CODE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 MAX_CODES = 16
@@ -79,6 +82,8 @@ def record(db, payload, monitor, seen_at=None):
     that adds a check the open alert did not name is a new alert (the open one is closed without a 復旧 push). The incidents of the
     previous per-check reports are closed without a push, so they never send a 復旧 of their own."""
     job, ok, codes = parse(payload)
+    if job in billing_alert.JOBS:
+        return billing_alert.record(db, job, ok, codes, monitor, seen_at=seen_at)
     key = INCIDENT_PREFIX + job
     seen = seen_at or monitor.now()
     if job == DAILY_JOB:

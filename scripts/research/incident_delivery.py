@@ -13,6 +13,7 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
+import billing_alert
 import cron_report
 
 
@@ -215,6 +216,7 @@ CATEGORY_TEXT = {
     "official-source": "公式発表の取得", "article-body": "記事本文の取得", "publication": "日本語の掲載",
     "web-push": "スマホ通知の送信", "llm-cost": "AIの利用額", "earnings-patrol": "決算の欄の点検",
     "earnings-dive": "決算の深掘り", "earnings-reconcile": "決算の数値の照合", "site-feed": "サイトのデータ",
+    billing_alert.CATEGORY: "決済",
 }
 EARNINGS_PATROL_TEXT = {
     "section-stale": "サイトの決算の欄が新しい発表に変わっていません",
@@ -309,6 +311,9 @@ def push_message(claim):
     cron = cron_report.push_message(claim)
     if cron:
         return cron
+    billing = billing_alert.push_message(claim)
+    if billing:
+        return billing
     translation = translation_message(claim, opened_code)
     if translation:
         return translation
@@ -484,7 +489,7 @@ _OWNER_PUSH = tuple((category, re.compile(pattern), severities, label, seconds)
 # The daily cron's two older job names (cron_report.LEGACY_DAILY_JOBS) name their checks without the daily-checks prefix.
 _LEGACY_DAILY_PREFIX = {"earnings-selfcheck": "earnings", "production-watch": "watch"}
 # Alerts that are a look-now notice with nothing to restore: their resolution (the next date) is never pushed.
-SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf"})
+SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf", billing_alert.CATEGORY})
 
 
 def push_parts(category, subject, code):

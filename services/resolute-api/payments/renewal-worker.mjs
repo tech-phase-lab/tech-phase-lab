@@ -7,6 +7,7 @@ import { renewalStore } from './renewal-store.mjs';
 import { cardRenewalStore } from './card-renewal-store.mjs';
 import { robotPaymentConfig } from './robot-payment.mjs';
 import { renewalJob, renewalMailProvider } from './renewal.mjs';
+import { monitorAlert } from './monitor-alert.mjs';
 
 // RESOLUTE renewal, one run. Run on a schedule (hourly) by the Railway cron service built from services/resolute-auto-renewal/Dockerfile.
 // The renewal e-mails go out whatever the charging switches say (audit resolute-promise-1213 #2): the 30-days-before notice for
@@ -37,5 +38,10 @@ try {
     console.log(JSON.stringify({ event: 'RESOLUTE_AUTO_RENEWAL', cardRenewal, ...report }));
     if (report.errors || report.uncertain || report.review || report.noticeErrors || report.cardNoticeErrors) process.exitCode = 1;
   }
-} catch { console.log(JSON.stringify({ error: 'AUTO_RENEWAL_UNAVAILABLE' })); process.exitCode = 1; }
+} catch {
+  console.log(JSON.stringify({ error: 'AUTO_RENEWAL_UNAVAILABLE' })); process.exitCode = 1;
+  // Dec 14 (owner): the whole run failing reaches the owner's phone (monitor-alert.mjs). One customer's failed charge or e-mail (the
+  // report's counts above) does not. Only for live payments: the switch-off run never gets here.
+  if (process.env.RESOLUTE_PAYPAL_LIVE_ENABLED === 'true') await monitorAlert({ job: 'resolute-payments' }).report('renewal-job-failed');
+}
 finally { await pool?.end(); }

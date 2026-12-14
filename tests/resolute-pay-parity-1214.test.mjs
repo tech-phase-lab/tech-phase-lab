@@ -33,3 +33,13 @@ test('RESOLUTE thanks: the Japanese mail line breaks only between phrases; the o
   assert.match(screen, /\{!en && order\?\.email && line === c\.paid\.mailTo\(order\.email\) \? <Phrases text=\{line\} \/> : line\}/);
   assert.match(read('../app/resolute/thanks/styles.module.css'), /\.lines>span\{display:block;overflow-wrap:anywhere\}/);
 });
+
+// Owner, Dec 14: the RESOLUTE stop guide's link reads 「退会フォームを開く」, the same label as PRO's (card-stop.tsx), English too.
+test('RESOLUTE card stop guide link: the same 「退会フォームを開く」 / "Open cancellation form" label as PRO, same target', () => {
+  const view = read('../app/research/account/account-view.tsx');
+  const fn = view.slice(view.indexOf('function ResoluteCardRenewalRows('));
+  const pro = read('../app/research/account/cancel/card-stop.tsx');
+  assert.ok(pro.includes('{t("退会フォームを開く", "Open cancellation form")}'));
+  assert.ok(fn.includes('href={rpFormUrl(card.stopUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("退会フォームを開く", "Open cancellation form")}</a>'));
+  assert.doesNotMatch(view, /停止フォームを開く|Open stop form/);
+});
