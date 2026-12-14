@@ -59,9 +59,10 @@ test("stock status and after-hours line: the 「・」 goes with the time, the e
   assert.match(css, /\.ext\{display:flex;flex-wrap:wrap;/);
 });
 
-test("the news monitor shows its newest headline whole and its state inside the card; headlines break between phrases (#2, #9)", () => {
+test("the news monitor keeps its one-line newest headline with 「…」 and its state inside the card; headlines break between phrases (#2, #9)", () => {
   const css = read("app/research/companies/company-activity.module.css");
-  assert.doesNotMatch(css, /text-overflow:\s*ellipsis/);
+  // Owner, Dec 15: the closed monitor's newest headline (リアルタイム監視 / サンプルニュース) stays one line with 「…」, as before #1445.
+  assert.match(css, /\.peek span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0\}/);
   assert.match(css, /\.head\{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;/);
   assert.match(read("app/research/companies/company-activity.tsx"), /<span className=\{styles\.peek\} lang=\{lang\}>/);
   for (const file of ["app/research/news/general-news.module.css", "app/research/companies/company-activity.module.css"])

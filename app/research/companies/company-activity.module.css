@@ -15,10 +15,11 @@
 @keyframes flash{0%{box-shadow:0 0 0 0 rgba(93,255,180,.8)}70%{box-shadow:0 0 0 11px rgba(93,255,180,0)}100%{box-shadow:0 0 0 0 rgba(93,255,180,0)}}
 .peek{flex-basis:100%;display:flex;gap:12px;align-items:baseline;font-size:14.5px;color:#aab5c7;min-width:0}
 .peek time{font-family:ui-monospace,monospace;font-size:12px;color:#586376;flex:none}
-/* audit-fixes-1214 #2: the newest headline wraps in full (no 「…」); the head is a wrapping row, so a long title moves the state
+/* audit-fixes-1214 #2: the head is a wrapping row, so a long title moves the state
  * (「サンプル表示」) to its own line instead of pushing it out of the card. */
-.peek span{min-width:0;text-wrap:pretty}
-.peek span:lang(ja),.headline:lang(ja){word-break:auto-phrase}
+/* The closed monitor's newest headline is one line, ending in 「…」 when it does not fit (owner, Dec 15: by design; #1445 had let it wrap). */
+.peek span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.headline:lang(ja){word-break:auto-phrase}
 :where(.headline){text-wrap:pretty}
 .rule{height:1px;background:linear-gradient(90deg,transparent,var(--hair) 12%,var(--hair) 88%,transparent);margin:0 22px}
 .timeline{position:relative;padding:6px 22px 8px}
