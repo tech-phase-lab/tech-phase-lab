@@ -45,9 +45,9 @@ test("the プレ band runs from 04:00 New York time to now, each bar at its own 
   assert.equal(bandBarMinutes("15m"), 15);
   assert.equal(bandBarMinutes("5m"), 5);
   assert.equal(bandBarMinutes("1d"), null);
-  // Only the stock pages draw the band to the clock; the market board keeps its own band.
-  assert.match(read("app/research/price/quote-detail.tsx"), /live=\{intraday && now !== null \? \{ phase, at: now, barMinutes: bandBarMinutes\(shownRange\) \} : undefined\}/);
-  assert.match(read("app/research/price/market-board.tsx"), /live=\{shownIntraday && phase && entry\.kind === "etf" \? \{ phase \} : undefined\}/);
+  // The market board's chart draws its band the same way (owner, Dec 14: fixed everywhere it appears).
+  assert.match(read("app/research/price/market-board.tsx"), /live=\{shownIntraday && phase && entry\.kind === "etf" \? \{ phase, at: now \?\? undefined, barMinutes: bandBarMinutes\(shownPeriod\) \} : undefined\}/);
+  assert.match(read("app/research/stocks/favorite-list-picker.tsx"), /const label = listDisplayName\(list\.name, index, lang === "ja"\);/);
 });
 
 test("ローソク足 / ライン sits at the right end of the moving-average row on a phone, smaller; PCs keep it by the period buttons", () => {

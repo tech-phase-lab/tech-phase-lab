@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
-import { favoriteListLimit } from '../lib/research/favorite-lists.ts';
+import { favoriteListLimit, listDisplayName } from '../lib/research/favorite-lists.ts';
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../app/research/stocks/favorite-list-picker.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const mod = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(id => {
   if (id === 'react') return { useState: () => [false, () => {}] };
-  if (id === '@/lib/research/favorite-lists') return { favoriteListLimit };
+  if (id === '@/lib/research/favorite-lists') return { favoriteListLimit, listDisplayName };
   if (id.endsWith('.css')) return { default: {} };
   return require(id);
 }, mod, mod.exports);
