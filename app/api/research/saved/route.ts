@@ -22,7 +22,7 @@ async function proxy(request?: Request) {
       if (!Number.isSafeInteger(data.revision) || data.revision < 0) return reply(400, { ok: false });
       try { validateSavedDocument(data.document); } catch { return reply(400, { ok: false }); }
     }
-    const result = await fetch(url, { method: request ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "X-Saved-Research-Owner": owner, "Content-Type": "application/json" }, body, cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const result = await fetch(url, { method: request ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "X-Saved-Research-Owner": owner, "Content-Type": "application/json" }, body, cache: "no-store", signal: AbortSignal.timeout(6000) });
     if (![200, 400, 409].includes(result.status)) return reply(503, { ok: false });
     const text = await result.text();
     if (text.length > savedDocumentLimit + 1000) return reply(503, { ok: false });

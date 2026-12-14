@@ -238,6 +238,31 @@ class VarietyTests(unittest.TestCase):
             article.validate(changed(numbers=[{**REPLY['numbers'][0], 'value': {'ja': '2030年', 'en': '2030'}}]), BODY, 'GOOGL')
 
 
+class JapaneseNumberTests(unittest.TestCase):
+    """Dec 14 (owner: 「記事が1つしかない」): a correct Japanese rendering of a stated date, count or amount is not refused."""
+
+    def test_dates_counts_and_japanese_amounts_count_as_stated(self):
+        text = 'On December 8, 2026 the company agreed a $1.5 billion contract over three years, starting in the third quarter; $250 million upfront.'
+        found = article.stated_numbers(text)
+        for figure in ('12', '8', '2026', '15', '3', '2.5', '250'):
+            self.assertIn(figure, found)
+        self.assertIn('1', article.stated_numbers('a $1.2 trillion plan'))
+        self.assertIn('2000', article.stated_numbers('a $1.2 trillion plan'))
+        self.assertEqual(article.numbers_in('１２月８日'), {'12', '8'})
+
+    def test_words_that_only_look_like_months_add_nothing(self):
+        self.assertNotIn('3', article.stated_numbers('Marketing grew and the market may change.'))
+        self.assertNotIn('5', article.stated_numbers('Marketing grew and the market may change.'))
+        self.assertIn('5', article.stated_numbers('Starting May 1 the plan begins.'))
+
+    def test_a_japanese_date_and_amount_in_the_copy_pass_but_an_unstated_figure_is_still_refused(self):
+        body = BODY + ' The program was announced on December 8, 2026 with a $1.5 billion budget.'
+        point = REPLY['points'][0]['ja'].replace('業績への影響は', '12月8日に示された予算は15億ドルで、業績への影響は')
+        article.validate(changed(points__0__ja=point), body, 'GOOGL')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(changed(points__0__ja=REPLY['points'][0]['ja'].replace('業績への影響は', '費用は約7億ドルで、業績への影響は')), body, 'GOOGL')
+
+
 class VarietyGenerationTests(GenerationTests):
     def test_the_retry_names_the_quote_that_failed(self):
         bad = changed(points__1__quotes=['Google expects billions in new security revenue'])

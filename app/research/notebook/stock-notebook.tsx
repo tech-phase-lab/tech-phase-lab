@@ -10,6 +10,7 @@ import { notebookSources } from "./notebook-data";
 import { buildNotebook, type Notebook, type NotebookNews } from "@/lib/research/stock-notebook";
 import { displayClock, displayDayKey, formatDisplay } from "@/lib/research/display-time";
 import { useIdentitySignedIn } from "../identity-provider";
+import { servedFree, useFullAnswerReread } from "./use-full-answer-reread";
 import styles from "./stock-notebook.module.css";
 
 type Kind = "earnings" | "targets" | "news";
@@ -59,6 +60,11 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const signedIn = useIdentitySignedIn();
 
+  // Dec 14 (owner: CRDO and CRWV 「…更新はありません」 while ハイテク速報 listed their news): a FREE answer given to a PRO member or the owner
+  // because the sign-in was not yet renewed is read again (use-full-answer-reread.ts). What is shown never depends on the plan.
+  const [freeAnswers, setFreeAnswers] = useState(0);
+
+
   useEffect(() => {
     let active = true;
     // The page started this read already (notebook-data.ts), so a list change or a remount does not ask again.
@@ -67,9 +73,16 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
       setFeed(result.feed); setWire(result.wire); setTargets(result.targets);
       setNow(Date.now());
       setState(result.ok ? "ready" : "failed");
+      if (servedFree(result)) setFreeAnswers(count => count + 1);
     });
     return () => { active = false; };
   }, []);
+  useFullAnswerReread(freeAnswers, result => {
+    // A failed re-read keeps what is on screen.
+    if (!result.ok) return;
+    setFeed(result.feed); setWire(result.wire); setTargets(result.targets); setNow(Date.now()); setState("ready");
+    if (servedFree(result)) setFreeAnswers(count => count + 1);
+  });
 
   const notebook = useMemo(() => state === "ready" && now ? buildNotebook({
     tickers, now: now - weeksBack * 7 * 86_400_000, clock: now, lang, rows: flashRows(feed, wire, lang), targets: targets ?? [], events: calendarEvents,
