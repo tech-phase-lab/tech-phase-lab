@@ -73,7 +73,7 @@ export default function Landing({ embedded = false }: { embedded?: boolean }) {
      <li><span>01</span><b>決める</b><p>30問の診断であなたの<br />ルールができあがる</p></li>
      <li><span>02</span><b>持ち歩く</b><p>壁紙と一冊のノートにして<br />毎日を冷静に振り返る</p></li>
      <li><span>03</span><b>知らせる</b><p>決めたラインに株価が<br />届いた日はアラートが届く</p></li>
-     <li><span>04</span><b>立ち戻る</b><p>暴落の夜も急騰の夜も<br />自分のルールへ戻る</p></li>
+     <li><span>04</span><b>立ち戻る</b><p className={s.stepGold}>暴落の夜も急騰の夜も<br />自分のルールへ戻る</p></li>
     </ol>
    </section>
 

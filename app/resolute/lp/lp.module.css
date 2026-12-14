@@ -67,6 +67,7 @@
 .steps span { font-family:var(--serif); color:var(--gold); font-size:14px; letter-spacing:.1em; }
 .steps b { font-family:var(--serif); font-size:16px; color:var(--gold2); font-weight:600; }
 .steps p { font-size:13px; line-height:1.7; white-space:nowrap; color:#c3ccd8; }
+.steps .stepGold { color:var(--gold); }
 
 .group { display:flex; flex-direction:column; gap:12px; margin-top:14px; }
 .groupNo { font-family:var(--serif); font-size:13px; letter-spacing:.2em; color:var(--gold); display:flex; align-items:baseline; gap:10px; }
